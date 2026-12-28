@@ -49,7 +49,7 @@ edges:
 ```gql
 // graph: loanbook · SOURCE · example — a loan book that judgements are made from
 INSERT
- (meta:GraphMeta {id: 'meta:loanbook', graph: 'loanbook', schema: 'loanbook@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:loanbook', graph: 'loanbook', schema: 'loanbook@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (tPe:Meta:ElementType {id: 'meta:loanbook:Person', kind: 'node', name: 'Person', origin: 'source', aligns_with: 'prov:Agent'}), (meta)-[:DECLARES]->(tPe),
  (tMo:Meta:ElementType {id: 'meta:loanbook:Model', kind: 'node', name: 'Model', origin: 'source', aligns_with: 'prov:SoftwareAgent'}), (meta)-[:DECLARES]->(tMo),
  (tLo:Meta:ElementType {id: 'meta:loanbook:Loan', kind: 'node', name: 'Loan', origin: 'source'}), (meta)-[:DECLARES]->(tLo),
@@ -122,7 +122,7 @@ INSERT
 ```gql
 // graph: judgements · SOURCE · example — judgements made from the loan book; nothing in the loan book points here
 INSERT
- (meta:GraphMeta {id: 'meta:judgements', graph: 'judgements', schema: 'judgements@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:judgements', graph: 'judgements', schema: 'judgements@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (tDe:Meta:ElementType {id: 'meta:judgements:Decision', kind: 'node', name: 'Decision', origin: 'source'}), (meta)-[:DECLARES]->(tDe),
  (tPp:Meta:ElementType {id: 'meta:judgements:Proposal', kind: 'node', name: 'Proposal', origin: 'source', aligns_with: 'prov:Entity'}), (meta)-[:DECLARES]->(tPp),
  (tOp:Meta:ElementType {id: 'meta:judgements:Option', kind: 'node', name: 'Option', origin: 'source'}), (meta)-[:DECLARES]->(tOp),

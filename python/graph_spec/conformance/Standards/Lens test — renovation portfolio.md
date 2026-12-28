@@ -34,7 +34,7 @@ edges:
 ```gql
 // graph: portfolio · SOURCE · example E12
 INSERT
- (meta:GraphMeta {id: 'meta:portfolio', graph: 'portfolio', schema: 'portfolio@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:portfolio', graph: 'portfolio', schema: 'portfolio@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t0:Meta:ElementType {id: 'meta:portfolio:Programme', kind: 'node', name: 'Programme', origin: 'source'}),
  (meta)-[:DECLARES]->(t0),
  (t1:Meta:ElementType {id: 'meta:portfolio:Project', kind: 'node', name: 'Project', origin: 'source'}),

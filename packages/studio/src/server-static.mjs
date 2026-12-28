@@ -1,0 +1,141 @@
+// Static PWA file serving, /studio HTTP bridge HTML, and JSON HTTP utilities for Studio server.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildMcpAppHtml } from './mcp-handlers.mjs';
+import { Refusal } from './schema.mjs';
+
+const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const WEB_DIR = path.resolve(THIS_DIR, '..', 'web');
+const ROUTER_PATH = path.resolve(THIS_DIR, 'router.mjs');
+
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MIME = Object.freeze({
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+});
+
+const STUDIO_HTTP_BRIDGE_JS = `
+  (function () {
+    let csrfToken = '';
+    async function ensureCsrf() {
+      if (csrfToken) return csrfToken;
+      const r = await fetch('/api/status', { credentials: 'same-origin' });
+      if (r.ok) { const d = await r.json(); csrfToken = d.csrf || ''; }
+      return csrfToken;
+    }
+    window.__tkStudioCallTool = async function (name, args) {
+      const csrf = await ensureCsrf();
+      const r = await fetch('/api/studio/rpc', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-studio-csrf': csrf },
+        body: JSON.stringify({ name, arguments: args || {} }),
+      });
+      if (r.status === 403) {
+        const code = window.prompt('Enter ThoughtKnot Studio access code (from macOS Keychain com.thoughtknot.studio.session):');
+        if (!code) throw new Error('Sign-in cancelled.');
+        const lr = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: code }) });
+        if (!lr.ok) throw new Error('Invalid access code.');
+        const ld = await lr.json(); csrfToken = ld.csrf || '';
+        return window.__tkStudioCallTool(name, args);
+      }
+      const data = await r.json();
+      if (!r.ok || data.isError) throw new Error((data.content && data.content[0] && data.content[0].text) || data.error || 'RPC failed');
+      return data;
+    };
+    window.addEventListener('DOMContentLoaded', () => {
+      window.__tkStudioCallTool('studio_app_snapshot', {}).then((res) => {
+        if (typeof window.__tkStudioUpdate === 'function') window.__tkStudioUpdate(res.structuredContent);
+      }).catch((err) => {
+        const st = document.getElementById('status');
+        if (st) st.textContent = 'Sign in required or error: ' + (err.message || err);
+      });
+    });
+  })();
+`;
+
+export function sendJson(res, status, data, extraHeaders = {}) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    ...extraHeaders,
+  });
+  res.end(body);
+}
+
+export async function readJsonBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw new Refusal('schema', 'Request body exceeds 2 MB limit.');
+    chunks.push(chunk);
+  }
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Refusal('schema', 'Request body must be valid JSON.');
+  }
+}
+
+export function statusForRefusal(code) {
+  if (code === 'locked' || code === 'auth' || code === 'egress_blocked' || code === 'trust' || code === 'forbidden') return 403;
+  if (code === 'rate_limited') return 429;
+  if (code === 'not_found') return 404;
+  if (code === 'aborted' || code === 'already_exists' || code === 'conflict') return 409;
+  if (code === 'precondition') return 428;
+  if (code === 'confirm_required') return 202;
+  if (code === 'ai_auth') return 502;
+  if (code === 'ai_unavailable' || code === 'unavailable') return 503;
+  return 400;
+}
+
+export function serveStaticOrStudio(method, pathname, res) {
+  if (method !== 'GET') return false;
+  if (pathname === '/lib/router.mjs') {
+    res.writeHead(200, { 'content-type': MIME['.mjs'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+    res.end(fs.readFileSync(ROUTER_PATH, 'utf8'));
+    return true;
+  }
+  if (pathname === '/studio' || pathname === '/studio/') {
+    const html = buildMcpAppHtml({ mcpBridgeJs: STUDIO_HTTP_BRIDGE_JS });
+    res.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
+    });
+    res.end(html);
+    return true;
+  }
+  if (pathname.startsWith('/api/')) return false;
+  const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  if (rel.includes('..')) {
+    sendJson(res, 400, { error: 'Invalid path.' });
+    return true;
+  }
+  const filePath = path.resolve(WEB_DIR, rel);
+  if (!filePath.startsWith(WEB_DIR + path.sep) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    sendJson(res, 404, { error: 'Not found.' });
+    return true;
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  res.writeHead(200, {
+    'content-type': MIME[ext] || 'application/octet-stream',
+    'cache-control': rel === 'index.html' ? 'no-store' : 'no-cache',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'",
+  });
+  res.end(fs.readFileSync(filePath));
+  return true;
+}

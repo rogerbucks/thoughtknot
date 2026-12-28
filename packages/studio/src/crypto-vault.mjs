@@ -1,0 +1,286 @@
+// Zero-dependency per-record AES-256-GCM encryption for the Tier 1 private vault.
+// Keys live only in RAM while unlocked; the vault always boots locked.
+// Uses async scrypt on network paths plus failed-unlock backoff to resist brute-force/DoS.
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Refusal } from './schema.mjs';
+
+const SEAL_FORMAT = 'thoughtknot-seal-v1';
+const KDF_NAME = 'scrypt';
+const SCRYPT_PARAMS = Object.freeze({ N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+const KEY_BYTES = 32;
+const IV_BYTES = 12;
+const SALT_BYTES = 32;
+const MIN_PASSPHRASE_LENGTH = 14;
+const VERIFY_TEXT = 'thoughtknot-vault-key-check-v1';
+
+function atomicWriteJson(filePath, obj, mode = 0o600) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
+  const tmp = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', { mode });
+  fs.renameSync(tmp, filePath);
+}
+
+function validatePassphrase(passphrase) {
+  if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE_LENGTH) {
+    throw new Refusal('auth', `Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`);
+  }
+}
+
+function deriveKeySync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
+  validatePassphrase(passphrase);
+  return crypto.scryptSync(passphrase, saltBuf, KEY_BYTES, {
+    N: params.N,
+    r: params.r,
+    p: params.p,
+    maxmem: params.maxmem || 64 * 1024 * 1024,
+  });
+}
+
+function deriveKeyAsync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
+  validatePassphrase(passphrase);
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(
+      passphrase,
+      saltBuf,
+      KEY_BYTES,
+      { N: params.N, r: params.r, p: params.p, maxmem: params.maxmem || 64 * 1024 * 1024 },
+      (err, derived) => (err ? reject(err) : resolve(derived)),
+    );
+  });
+}
+
+function aadFor(collection, id) {
+  return Buffer.from(`thoughtknot:${collection}:${id}`, 'utf8');
+}
+
+export function sealBuffer(plaintextBuf, keyBuf, collection, id) {
+  const iv = crypto.randomBytes(IV_BYTES);
+  const cipher = crypto.createCipheriv('aes-256-gcm', keyBuf, iv);
+  cipher.setAAD(aadFor(collection, id));
+  const ciphertext = Buffer.concat([cipher.update(plaintextBuf), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return {
+    format: SEAL_FORMAT,
+    alg: 'aes-256-gcm',
+    collection,
+    id,
+    iv: iv.toString('base64'),
+    tag: tag.toString('base64'),
+    ct: ciphertext.toString('base64'),
+  };
+}
+
+export function unsealBuffer(envelope, keyBuf, expectedCollection, expectedId) {
+  if (!envelope || envelope.format !== SEAL_FORMAT || envelope.alg !== 'aes-256-gcm') {
+    throw new Refusal('sealed_invalid', `File for ${expectedCollection}/${expectedId} is not a valid sealed record.`);
+  }
+  if (envelope.collection !== expectedCollection || envelope.id !== expectedId) {
+    throw new Refusal('sealed_tampered', `Sealed record moved from ${envelope.collection}/${envelope.id}.`);
+  }
+  try {
+    const iv = Buffer.from(envelope.iv, 'base64');
+    const tag = Buffer.from(envelope.tag, 'base64');
+    const ct = Buffer.from(envelope.ct, 'base64');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', keyBuf, iv);
+    decipher.setAAD(aadFor(expectedCollection, expectedId));
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ct), decipher.final()]);
+  } catch {
+    throw new Refusal('sealed_tampered', `Could not decrypt ${expectedCollection}/${expectedId} with the active key.`);
+  }
+}
+
+export class PrivateKeyRing {
+  constructor(privateRoot, { autoLockMs = 30 * 60 * 1000, maxFailures = 5, baseCooldownMs = 2000 } = {}) {
+    this.privateRoot = path.resolve(privateRoot);
+    this.metaPath = path.join(this.privateRoot, '.vault-key.json');
+    this.autoLockMs = autoLockMs;
+    this.maxFailures = maxFailures;
+    this.baseCooldownMs = baseCooldownMs;
+    this._key = null;
+    this._timer = null;
+    this._unlockedAt = null;
+    this._lastTouchedAt = null;
+    this._failures = 0;
+    this._lockedUntilMs = 0;
+  }
+
+  isInitialised() {
+    return fs.existsSync(this.metaPath);
+  }
+
+  isUnlocked() {
+    return this._key !== null;
+  }
+
+  status() {
+    return {
+      initialised: this.isInitialised(),
+      unlocked: this.isUnlocked(),
+      unlockedAt: this._unlockedAt,
+      lastTouchedAt: this._lastTouchedAt,
+      autoLockMs: this.autoLockMs,
+    };
+  }
+
+  _checkBackoff() {
+    const remaining = this._lockedUntilMs - Date.now();
+    if (remaining > 0) {
+      throw new Refusal('rate_limited', `Too many failed unlock attempts. Try again in ${Math.ceil(remaining / 1000)}s.`);
+    }
+  }
+
+  _recordFailure() {
+    this._failures += 1;
+    if (this._failures >= this.maxFailures) {
+      const exp = Math.min(this._failures - this.maxFailures, 6);
+      this._lockedUntilMs = Date.now() + this.baseCooldownMs * 2 ** exp;
+    }
+  }
+
+  _clearFailures() {
+    this._failures = 0;
+    this._lockedUntilMs = 0;
+  }
+
+  _resetTimer() {
+    if (this._timer) {
+      clearTimeout(this._timer);
+      this._timer = null;
+    }
+    if (this._key && this.autoLockMs > 0) {
+      this._timer = setTimeout(() => this.lock(), this.autoLockMs);
+      this._timer.unref?.();
+    }
+  }
+
+  _setKey(keyBuf) {
+    this.lock();
+    this._key = Buffer.from(keyBuf);
+    const now = new Date().toISOString();
+    this._unlockedAt = now;
+    this._lastTouchedAt = now;
+    this._clearFailures();
+    this._resetTimer();
+  }
+
+  _finishInit(passKey, salt) {
+    const masterKey = crypto.randomBytes(KEY_BYTES);
+    const wrappedMaster = sealBuffer(masterKey, passKey, '_vault', 'master');
+    const check = sealBuffer(Buffer.from(VERIFY_TEXT, 'utf8'), masterKey, '_vault', 'verify');
+    passKey.fill(0);
+
+    const meta = {
+      format: SEAL_FORMAT,
+      kdf: KDF_NAME,
+      params: { N: SCRYPT_PARAMS.N, r: SCRYPT_PARAMS.r, p: SCRYPT_PARAMS.p },
+      salt: salt.toString('base64'),
+      wrappedMaster,
+      check,
+      createdAt: new Date().toISOString(),
+    };
+    atomicWriteJson(this.metaPath, meta, 0o600);
+    this._setKey(masterKey);
+
+    const recoveryHex = masterKey.toString('hex');
+    masterKey.fill(0);
+    return { recoveryKey: recoveryHex.match(/.{1,8}/g).join('-') };
+  }
+
+  init(passphrase) {
+    if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
+    const salt = crypto.randomBytes(SALT_BYTES);
+    const passKey = deriveKeySync(passphrase, salt, SCRYPT_PARAMS);
+    return this._finishInit(passKey, salt);
+  }
+
+  async initAsync(passphrase) {
+    if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
+    const salt = crypto.randomBytes(SALT_BYTES);
+    const passKey = await deriveKeyAsync(passphrase, salt, SCRYPT_PARAMS);
+    return this._finishInit(passKey, salt);
+  }
+
+  _finishUnlock(meta, passKey) {
+    let masterKey;
+    try {
+      masterKey = unsealBuffer(meta.wrappedMaster, passKey, '_vault', 'master');
+      const verified = unsealBuffer(meta.check, masterKey, '_vault', 'verify').toString('utf8');
+      if (verified !== VERIFY_TEXT) throw new Error('check mismatch');
+    } catch {
+      passKey.fill(0);
+      this._recordFailure();
+      throw new Refusal('auth', 'Incorrect passphrase.');
+    }
+    passKey.fill(0);
+    this._setKey(masterKey);
+    masterKey.fill(0);
+    return this.status();
+  }
+
+  unlockWithPassphrase(passphrase) {
+    this._checkBackoff();
+    if (!this.isInitialised()) throw new Refusal('not_initialised', 'Private vault has not been initialised yet.');
+    const meta = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
+    const salt = Buffer.from(meta.salt, 'base64');
+    const passKey = deriveKeySync(passphrase, salt, meta.params || SCRYPT_PARAMS);
+    return this._finishUnlock(meta, passKey);
+  }
+
+  async unlockWithPassphraseAsync(passphrase) {
+    this._checkBackoff();
+    if (!this.isInitialised()) throw new Refusal('not_initialised', 'Private vault has not been initialised yet.');
+    const meta = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
+    const salt = Buffer.from(meta.salt, 'base64');
+    const passKey = await deriveKeyAsync(passphrase, salt, meta.params || SCRYPT_PARAMS);
+    return this._finishUnlock(meta, passKey);
+  }
+
+  unlockWithRecoveryKey(recoveryKey) {
+    this._checkBackoff();
+    if (!this.isInitialised()) throw new Refusal('not_initialised', 'Private vault has not been initialised yet.');
+    const cleanHex = String(recoveryKey || '').replace(/[^a-fA-F0-9]/g, '');
+    if (cleanHex.length !== KEY_BYTES * 2) {
+      this._recordFailure();
+      throw new Refusal('auth', 'Recovery key must be 64 hexadecimal characters.');
+    }
+    const candidate = Buffer.from(cleanHex, 'hex');
+    const meta = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
+    try {
+      const verified = unsealBuffer(meta.check, candidate, '_vault', 'verify').toString('utf8');
+      if (verified !== VERIFY_TEXT) throw new Error('check mismatch');
+    } catch {
+      candidate.fill(0);
+      this._recordFailure();
+      throw new Refusal('auth', 'Incorrect recovery key.');
+    }
+    this._setKey(candidate);
+    candidate.fill(0);
+    return this.status();
+  }
+
+  requireKey() {
+    if (!this._key) {
+      throw new Refusal('locked', 'Private vault is locked. Unlock it from the host bar first.');
+    }
+    this._lastTouchedAt = new Date().toISOString();
+    this._resetTimer();
+    return this._key;
+  }
+
+  lock() {
+    if (this._timer) {
+      clearTimeout(this._timer);
+      this._timer = null;
+    }
+    if (this._key) {
+      this._key.fill(0);
+      this._key = null;
+    }
+    this._unlockedAt = null;
+    return this.status();
+  }
+}

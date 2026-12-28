@@ -49,7 +49,7 @@ edges:
 ```gql
 // graph: credit · SOURCE · example E14
 INSERT
- (meta:GraphMeta {id: 'meta:credit', graph: 'credit', schema: 'credit@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:credit', graph: 'credit', schema: 'credit@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t0:Meta:ElementType {id: 'meta:credit:Person', kind: 'node', name: 'Person', origin: 'source', aligns_with: 'prov:Agent'}),
  (meta)-[:DECLARES]->(t0),
  (t1:Meta:ElementType {id: 'meta:credit:Organisation', kind: 'node', name: 'Organisation', origin: 'source', aligns_with: 'prov:Agent'}),

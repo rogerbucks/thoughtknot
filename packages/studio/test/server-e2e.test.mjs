@@ -1,0 +1,181 @@
+// proves: storage_contract
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import test from 'node:test';
+import { createStudioServer } from '../src/server.mjs';
+
+function dispatch(server, { method = 'GET', url = '/', headers = {}, body } = {}) {
+  return new Promise((resolve) => {
+    const rawBody = body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body);
+    const req = Readable.from(rawBody ? [Buffer.from(rawBody, 'utf8')] : []);
+    req.method = method;
+    req.url = url;
+    req.headers = { host: 'localhost:8787', ...Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])) };
+
+    const res = new EventEmitter();
+    res.statusCode = 200;
+    res.headers = {};
+    const chunks = [];
+    res.writeHead = (code, hdrs = {}) => {
+      res.statusCode = code;
+      res.headers = { ...res.headers, ...hdrs };
+      return res;
+    };
+    res.write = (chunk) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8'));
+      return true;
+    };
+    res.end = (chunk) => {
+      if (chunk) res.write(chunk);
+      const text = Buffer.concat(chunks).toString('utf8');
+      resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        text,
+        json() {
+          return JSON.parse(text);
+        },
+      });
+    };
+
+    server.emit('request', req, res);
+  });
+}
+
+test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind HttpOnly cookie + CSRF + Origin, and enforces Confirm digest', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-srv-'));
+  const { server, accessSecret } = createStudioServer({ vaultRoot: dir, autoLockMs: 0 });
+
+  try {
+    // 1. HTML contains ZERO secret tokens and strict CSP without unsafe-inline scripts.
+    const htmlRes = await dispatch(server, { url: '/' });
+    assert.equal(htmlRes.status, 200);
+    assert.equal(htmlRes.text.includes(accessSecret), false);
+    assert.equal(htmlRes.headers['content-security-policy'].includes("script-src 'self'"), true);
+    assert.equal(htmlRes.headers['content-security-policy'].includes("script-src 'self' 'unsafe-inline'"), false);
+
+    // 2. Minimal /api/health leaks no internal URLs or vault metadata.
+    const healthRes = await dispatch(server, { url: '/api/health' });
+    assert.deepEqual(healthRes.json(), { ok: true });
+
+    // 3. Unauthenticated callers are rejected on ALL zone and host routes.
+    assert.equal((await dispatch(server, { url: '/api/zones/research/collections/topics' })).status, 403);
+    assert.equal((await dispatch(server, { url: '/api/zones/private/collections/topics' })).status, 403);
+    assert.equal((await dispatch(server, { url: '/api/host/confirms' })).status, 403);
+
+    // 4. Sign in -> receive HttpOnly SameSite=Strict cookie + CSRF token.
+    const loginRes = await dispatch(server, {
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'content-type': 'application/json' },
+      body: { secret: accessSecret },
+    });
+    assert.equal(loginRes.status, 200);
+    const setCookie = loginRes.headers['set-cookie'];
+    assert.ok(setCookie.includes('HttpOnly'));
+    assert.ok(setCookie.includes('SameSite=Strict'));
+    const cookie = setCookie.split(';')[0];
+    const { csrf } = loginRes.json();
+
+    // 5. Mutating call without CSRF or with cross-origin header is refused.
+    const noCsrf = await dispatch(server, {
+      method: 'POST',
+      url: '/api/host/vault/init',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: { passphrase: 'long-secret-passphrase-14' },
+    });
+    assert.equal(noCsrf.status, 403);
+
+    const crossOrigin = await dispatch(server, {
+      method: 'POST',
+      url: '/api/host/vault/init',
+      headers: { cookie, 'x-studio-csrf': csrf, origin: 'https://evil.example.com', 'content-type': 'application/json' },
+      body: { passphrase: 'long-secret-passphrase-14' },
+    });
+    assert.equal(crossOrigin.status, 403);
+
+    const authed = { cookie, 'x-studio-csrf': csrf, 'content-type': 'application/json' };
+
+    // 6. Init private vault (async scrypt) -> write encrypted -> search in RAM -> lock -> 403.
+    const initRes = await dispatch(server, {
+      method: 'POST',
+      url: '/api/host/vault/init',
+      headers: authed,
+      body: { passphrase: 'long-secret-passphrase-14' },
+    });
+    assert.equal(initRes.status, 200);
+    assert.ok(initRes.json().recoveryKey);
+
+    assert.equal(
+      (
+        await dispatch(server, {
+          method: 'PUT',
+          url: '/api/zones/private/collections/topics/p1',
+          headers: authed,
+          body: { name: 'Private Finance', rev: 1 },
+        })
+      ).status,
+      200,
+    );
+
+    const privSearch = await dispatch(server, { url: '/api/zones/private/search?q=Finance', headers: { cookie } });
+    assert.equal(privSearch.status, 200);
+    assert.equal(privSearch.json().results.length, 1);
+    assert.equal(fs.existsSync(path.join(dir, 'private', '.cache')), false);
+
+    await dispatch(server, { method: 'POST', url: '/api/host/vault/lock', headers: authed });
+    assert.equal((await dispatch(server, { url: '/api/zones/private/collections/topics/p1', headers: { cookie } })).status, 403);
+
+    // 7. Research CRUD + Confirm 202 hold + digest-verified Confirm + live search.
+    await dispatch(server, {
+      method: 'PUT',
+      url: '/api/zones/research/collections/topics/r1',
+      headers: authed,
+      body: { name: 'Open Research', rev: 1 },
+    });
+    const holdRes = await dispatch(server, {
+      method: 'PUT',
+      url: '/api/zones/research/collections/items/it1',
+      headers: authed,
+      body: { topic: 'r1', name: 'Tailscale Bridge', status: 'official', rev: 1 },
+    });
+    assert.equal(holdRes.status, 202);
+    const { confirmId, proposedDigest } = holdRes.json();
+
+    // Missing digest fails.
+    const missingDigest = await dispatch(server, {
+      method: 'POST',
+      url: `/api/host/confirms/${confirmId}`,
+      headers: authed,
+      body: { action: 'confirm' },
+    });
+    assert.equal(missingDigest.status, 400);
+
+    // Correct digest confirms official.
+    const confirmRes = await dispatch(server, {
+      method: 'POST',
+      url: `/api/host/confirms/${confirmId}`,
+      headers: authed,
+      body: { action: 'confirm', digest: proposedDigest },
+    });
+    assert.equal(confirmRes.status, 200);
+    assert.equal(confirmRes.json().record.trust_status, 'official');
+
+    const searchRes = await dispatch(server, { url: '/api/zones/research/search?q=Tailscale', headers: { cookie } });
+    assert.equal(searchRes.status, 200);
+    assert.equal(searchRes.json().results.length, 1);
+
+    // 8. Malformed Host header returns 403 cleanly instead of throwing inside createServer.
+    const badHost = await dispatch(server, { url: '/api/health', headers: { host: 'localhost:badport/evil' } });
+    assert.equal(badHost.status, 403);
+    const evilHost = await dispatch(server, { url: '/api/health', headers: { host: 'evil.example.com:80' } });
+    assert.equal(evilHost.status, 403);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

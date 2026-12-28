@@ -1,0 +1,195 @@
+// Modular MCP tool execution handlers for ThoughtKnot Studio (Tier 2 research only).
+import { runIntake } from './intake.mjs';
+import { draftMissionFromResearch } from './mission-generator.mjs';
+import { PresetRegistry } from './presets.mjs';
+import { composePage } from './publisher.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
+
+const okRes = (id, text, structuredContent) => ({
+  jsonrpc: '2.0',
+  id,
+  result: { content: [{ type: 'text', text }], structuredContent },
+});
+
+async function handleReadAndBackupTools(id, toolName, args, ctx) {
+  const { store, sqlcipherAdapter, collectSnapshot } = ctx;
+  if (toolName === 'open_thoughtknot_studio' || toolName === 'studio_app_snapshot') {
+    const snap = await collectSnapshot(args.topic || null);
+    return okRes(
+      id,
+      `ThoughtKnot Mission Studio (Tier 2 · ${snap.sqlcipherConnected ? 'SQLCipher AES-256 live' : 'local vault'} · ${snap.activeTopic}): ${snap.counts.goals} goals, ${snap.counts.now} now, ${snap.counts.risks} risks, ${snap.counts.items} notes, ${snap.counts.boardels} ink.`,
+      snap,
+    );
+  }
+  if (toolName === 'studio_backup_status') {
+    if (!sqlcipherAdapter) return okRes(id, 'SQLCipher daemon not configured for this session.', { configured: false });
+    const st = await sqlcipherAdapter.backupStatus();
+    return okRes(id, `Encrypted backups: ${st.count} snapshot(s), latest=${st.latest || 'none'}.`, { configured: true, ...st });
+  }
+  if (toolName === 'studio_backup_now') {
+    if (!sqlcipherAdapter) throw new Refusal('unavailable', 'SQLCipher daemon is not configured.');
+    const res = await sqlcipherAdapter.backupNow();
+    const st = await sqlcipherAdapter.backupStatus();
+    return okRes(id, `Encrypted SQLCipher backup written: ${st.latest} (${st.count} total).`, { ...res, backupStatus: st });
+  }
+  if (toolName === 'studio_search') {
+    const results = store.search(ZONE, String(args.query || ''), { collection: args.collection || null, goalId: args.goalId || null, limit: args.limit || 20 });
+    return okRes(id, JSON.stringify({ zone: ZONE, count: results.length, results }, null, 2), { zone: ZONE, count: results.length, results });
+  }
+  if (toolName === 'studio_list') {
+    const col = String(args.collection || '');
+    if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
+    const records = store.list(ZONE, col, args.topic ? { field: 'topic', value: String(args.topic) } : null);
+    return okRes(id, JSON.stringify({ zone: ZONE, collection: col, count: records.length, records }, null, 2), { zone: ZONE, collection: col, count: records.length, records });
+  }
+  if (toolName === 'studio_get') {
+    const col = String(args.collection || '');
+    if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
+    const rec = store.get(ZONE, col, String(args.id || ''));
+    if (!rec) throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
+    return okRes(id, JSON.stringify(rec, null, 2), { zone: ZONE, collection: col, record: rec });
+  }
+  return null;
+}
+
+async function handleProposeAndComposeTools(id, toolName, args, ctx) {
+  const { store, omlx, makeId, ensureStarterTopic } = ctx;
+  if (toolName === 'studio_propose_note') {
+    if (args.status === 'official' || args.trust_status === 'official') throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
+    const topic = String(args.topic || 'workspace-main');
+    ensureStarterTopic(topic);
+    const recId = args.id ? String(args.id) : makeId('note');
+    const existing = store.get(ZONE, 'items', recId);
+    const record = {
+      ...(existing || {}), id: recId, topic, kind: 'note',
+      name: String(args.name || existing?.name || recId),
+      note: args.note !== undefined ? String(args.note) : existing?.note || '',
+      trust_status: 'not checked', status: 'not checked',
+      rev: existing && typeof existing.rev === 'number' ? existing.rev + 1 : 1,
+      'classification': {
+        ...(existing?.classification || {}),
+        goal_ids: Array.isArray(args.goal_ids) ? args.goal_ids.map(String) : existing?.classification?.goal_ids || [],
+        topics: [topic], status: existing?.classification?.status || 'active',
+      },
+      properties: isPlainObject(args.properties) ? { ...(existing?.properties || {}), ...args.properties } : existing?.properties || {},
+      spans: Array.isArray(args.spans) ? args.spans : existing?.spans || [],
+      ...(typeof args.x === 'number' ? { x: args.x } : {}),
+      ...(typeof args.y === 'number' ? { y: args.y } : {}),
+    };
+    const saved = store.save({ zone: ZONE, collection: 'items', id: recId, record, source: 'ai' });
+    return okRes(id, `Proposed note items/${recId} in research/ (trust_status="not checked").`, saved);
+  }
+  if (toolName === 'studio_propose_connector') {
+    if (args.status === 'official' || args.trust_status === 'official') throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
+    const topic = String(args.topic || 'workspace-main');
+    ensureStarterTopic(topic);
+    const recId = args.id ? String(args.id) : makeId('rel');
+    const existing = store.get(ZONE, 'relations', recId);
+    const record = {
+      ...(existing || {}), id: recId, topic, from: String(args.from || ''), to: String(args.to || ''),
+      label: String(args.label || 'relates to'), why: args.why !== undefined ? String(args.why) : existing?.why || '',
+      routing_mode: args.routing_mode || existing?.routing_mode || 'auto_orthogonal',
+      trust_status: 'not checked', status: 'not checked',
+      rev: existing && typeof existing.rev === 'number' ? existing.rev + 1 : 1,
+    };
+    const saved = store.save({ zone: ZONE, collection: 'relations', id: recId, record, source: 'ai' });
+    return okRes(id, `Proposed connector relations/${recId} (${record.from} -> ${record.to}, trust_status="not checked").`, saved);
+  }
+  if (toolName === 'studio_compose_page') {
+    const pageId = String(args.pageId || '');
+    const page = store.get(ZONE, 'pages', pageId);
+    if (!page) throw new Refusal('not_found', `Page not found: ${pageId}`);
+    const recordsByStore = {};
+    for (const col of ALLOWED_READ_COLLECTIONS) recordsByStore[col] = store.list(ZONE, col);
+    const composed = composePage({
+      page, placements: recordsByStore.placements || [], livelists: recordsByStore.livelists || [],
+      layouts: recordsByStore.layouts || [], recordsByStore,
+      registry: new PresetRegistry(store.list(ZONE, 'page_presets')),
+      presetIdOverride: args.presetId ? String(args.presetId) : null,
+    });
+    return okRes(id, `Composed page "${composed.title}" with preset "${composed.preset.preset_id}" (${composed.blocks.length} blocks).`, composed);
+  }
+  if (toolName === 'studio_draft_mission') {
+    const draft = draftMissionFromResearch({ topic: String(args.topic || 'workspace-main'), items: store.list(ZONE, 'items'), questions: store.list(ZONE, 'questions') });
+    if (args.save) {
+      for (const g of draft.goals) store.save({ zone: ZONE, collection: 'goals', id: g.id, record: g, source: 'ai' });
+      for (const r of draft.risks) store.save({ zone: ZONE, collection: 'risks', id: r.id, record: r, source: 'ai' });
+      for (const rel of draft.relations) store.save({ zone: ZONE, collection: 'relations', id: rel.id, record: rel, source: 'ai' });
+    }
+    return okRes(id, `Drafted ${draft.goals.length} goal(s) and ${draft.risks.length} risk(s) from ${draft.sourceOfficialCount} official finding(s) (all trust_status="not checked").`, draft);
+  }
+  if (toolName === 'studio_intake_run') {
+    const out = await runIntake(store, { zone: ZONE, ocrMode: args.ocrMode || 'none', topic: args.topic || 'workspace-main', goalIds: args.goalId ? [String(args.goalId)] : [], omlx });
+    return okRes(id, JSON.stringify(out, null, 2), out);
+  }
+  return null;
+}
+
+async function handleAppWriteTools(id, toolName, args, ctx) {
+  const { store, sqlcipherAdapter, ensureStarterTopic, recordJournal, collectSnapshot } = ctx;
+  if (toolName === 'studio_app_save') {
+    const col = String(args.collection || '');
+    if (!APP_WRITABLE_COLLECTIONS.has(col)) throw new Refusal('schema', `App save not supported for collection: ${col}`);
+    const rec = args.record;
+    if (!isPlainObject(rec) || !rec.id) throw new Refusal('schema', 'record with id is required.');
+    if (rec.status === 'official' || rec.trust_status === 'official') throw new Refusal('trust', 'Confirm official records in the local Studio host bar (127.0.0.1:8787).');
+    if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
+      const { id: recId, etag: recEtag, store: _st, rev: _rev, ...patchBody } = rec;
+      if (recEtag) {
+        await sqlcipherAdapter.patch({ zone: ZONE, store: col, id: String(recId), patch: patchBody, expectedEtag: String(recEtag), reason: String(args.reason || `Updated ${col}/${recId} from ThoughtKnot Studio`) });
+      } else {
+        await sqlcipherAdapter.create({ zone: ZONE, store: col, payload: patchBody, reason: String(args.reason || `Created ${col}/${recId} from ThoughtKnot Studio`) });
+      }
+      return okRes(id, `Saved ${col}/${rec.id} to encrypted SQLCipher.`, await collectSnapshot(rec.topic || null));
+    }
+    if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
+    const before = store.get(ZONE, col, String(rec.id));
+    store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: 'mcp_app' });
+    recordJournal({ collection: col, recordId: String(rec.id), action: before ? 'update' : 'create', before, after: rec, summary: String(args.reason || (before ? `Updated ${col}/${rec.id}` : `Created ${col}/${rec.id}`)) });
+    return okRes(id, `Saved ${col}/${rec.id}.`, await collectSnapshot(rec.topic || null));
+  }
+  if (toolName === 'studio_app_restore') {
+    const ver = store.get(ZONE, 'journal', String(args.versionId || ''));
+    if (!ver || !ver.before || !APP_WRITABLE_COLLECTIONS.has(ver.collection)) throw new Refusal('not_found', `Restorable version snapshot not found: ${String(args.versionId)}`);
+    const current = store.get(ZONE, ver.collection, ver.recordId);
+    const restored = { ...ver.before, rev: Math.max(Number(current?.rev || 0), Number(ver.before.rev || 0)) + 1 };
+    if (restored.trust_status === 'official' || restored.status === 'official') {
+      restored.trust_status = 'not checked';
+      if (restored.status === 'official') restored.status = 'not checked';
+    }
+    store.save({ zone: ZONE, collection: ver.collection, id: ver.recordId, record: restored, source: 'mcp_app' });
+    recordJournal({ collection: ver.collection, recordId: ver.recordId, action: 'restore', before: current, after: restored, summary: `Restored ${ver.collection}/${ver.recordId} from ${ver.id}` });
+    return okRes(id, `Restored ${ver.collection}/${ver.recordId} from ${ver.id}.`, await collectSnapshot(restored.topic || null));
+  }
+  if (toolName === 'studio_app_delete') {
+    const col = String(args.collection || '');
+    if (!APP_WRITABLE_COLLECTIONS.has(col) || col === 'topics') throw new Refusal('schema', `App delete not supported for collection: ${col}`);
+    if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col) && args.expectedEtag) {
+      await sqlcipherAdapter.remove({ zone: ZONE, store: col, id: String(args.id || ''), expectedEtag: String(args.expectedEtag), reason: 'Deleted from ThoughtKnot Studio' });
+      return okRes(id, `Deleted ${col}/${String(args.id || '')} from encrypted SQLCipher.`, await collectSnapshot());
+    }
+    const before = store.get(ZONE, col, String(args.id || ''));
+    store.delete(ZONE, col, String(args.id || ''));
+    if (before) recordJournal({ collection: col, recordId: String(args.id || ''), action: 'delete', before, after: null, summary: `Deleted ${col}/${String(args.id || '')}` });
+    return okRes(id, `Deleted ${col}/${args.id}.`, await collectSnapshot());
+  }
+  return null;
+}
+
+export async function dispatchToolCall(id, toolName, args, ctx) {
+  if (args.zone !== undefined && args.zone !== ZONE) {
+    return { jsonrpc: '2.0', id, error: { code: -32602, message: 'MCP access is strictly limited to Tier 2 research/; private/ is forbidden.' } };
+  }
+  try {
+    const r1 = await handleReadAndBackupTools(id, toolName, args, ctx);
+    if (r1) return r1;
+    const r2 = await handleProposeAndComposeTools(id, toolName, args, ctx);
+    if (r2) return r2;
+    const r3 = await handleAppWriteTools(id, toolName, args, ctx);
+    if (r3) return r3;
+    return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${String(toolName)}` } };
+  } catch (err) {
+    return { jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }] } };
+  }
+}

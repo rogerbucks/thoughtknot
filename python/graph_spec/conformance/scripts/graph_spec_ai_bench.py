@@ -2,12 +2,12 @@
 """Runs the graph spec's AI conformance tasks — read, follow, write and judge, from views the view server serves — against named models, grades every reply by code and the checker (never by another AI), and appends the results.
 
 Usage:
-  ~/.venvs/graphspec/bin/python zzSupport/_scripts/graph_spec_ai_bench.py --model mac14-local --model claude   # run, append results
+  ~/.venvs/graphspec/bin/python zzSupport/_scripts/graph_spec_ai_bench.py --model host-a-local --model claude   # run, append results
   ~/.venvs/graphspec/bin/python zzSupport/_scripts/graph_spec_ai_bench.py --self-test                         # grade canned right and wrong answers; no model called
-  ~/.venvs/graphspec/bin/python zzSupport/_scripts/graph_spec_ai_bench.py --model mac14-local --task T4 --retries 2 --repeat 3   # one task, retrying from the checker's fix-its
+  ~/.venvs/graphspec/bin/python zzSupport/_scripts/graph_spec_ai_bench.py --model host-a-local --task T4 --retries 2 --repeat 3   # one task, retrying from the checker's fix-its
   ~/.venvs/graphspec/bin/python zzSupport/_scripts/graph_spec_ai_bench.py --show T4                            # print one task's prompt
 
-Calls to mac14's own model wait 10 seconds first, and then until macOS reports the thermal state nominal (mac_thermal.py).
+Calls to host-a's own model wait 10 seconds first, and then until macOS reports the thermal state nominal (mac_thermal.py).
 
 Writes: appends one row per model and task to Standards/Graph spec AI conformance — results.md (creating it if absent); nothing with --self-test or --show.
 
@@ -16,8 +16,8 @@ Category: Checks — graph model
 WHY (5 Oct 2026): §24 rule 8 of Standards/Graph spec model.md — how well a given AI does is measured, not assumed. Helper H9.
 Every task is built from the conformance suite's own documents and served through the view server (H3), so every model
 gets the same input; known answers are read from the graph or decided by the checker (H4), never typed. Models:
-  mac14-local  Bionic on 127.0.0.1:1234 — the private lane's small model
-  mac16        Bionic on the 16-inch, only through zoneb-llm.py (the one sanctioned channel)
+  host-a-local  Bionic on 127.0.0.1:1234 — the private lane's small model
+  host-b        Bionic on the 16-inch, only through zoneb-llm.py (the one sanctioned channel)
   claude       `claude -p` with no tools and no settings, from a neutral folder
 """
 import os, re, sys, json, time, subprocess, tempfile, urllib.request, datetime as dt
@@ -95,7 +95,7 @@ def parse(reply):
     try: return json.loads(reply[a:b + 1])
     except json.JSONDecodeError: return None
 def ask(model, prompt):
-    if model == 'mac14-local':
+    if model == 'host-a-local':
         import mac_thermal   # this Mac's own model: wait 10 s, then until macOS reports it nominal (Roger, 5 Oct 2026: it reached 106°C)
         st = mac_thermal.cool_down(say=lambda m: print(m, flush=True))
         if st >= 2: raise RuntimeError(f"thermal state {mac_thermal.NAMES[st]} after waiting — not asked")
@@ -112,11 +112,11 @@ def ask(model, prompt):
         with tempfile.TemporaryDirectory() as tmp:
             p = subprocess.run(['claude', '-p', '--tools', '', '--setting-sources', '', '--no-session-persistence', '--model', 'sonnet', '--system-prompt', SYSTEM, prompt], cwd=tmp, capture_output=True, text=True, timeout=600)
         return 'claude sonnet (claude -p)', p.stdout
-    if model == 'mac16':
+    if model == 'host-b':
         with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as f: f.write(SYSTEM + '\n\n' + prompt)
         p = subprocess.run([sys.executable, os.path.join(HERE, 'zoneb-llm.py'), '--ask-file', f.name], capture_output=True, text=True, timeout=600); os.unlink(f.name)
-        if p.returncode: raise RuntimeError(f"mac16 unreachable: {p.stderr.strip()[:120]}")
-        return 'mac16 (zoneb-llm.py)', p.stdout
+        if p.returncode: raise RuntimeError(f"host-b unreachable: {p.stderr.strip()[:120]}")
+        return 'host-b (zoneb-llm.py)', p.stdout
     raise ValueError(f"unknown model {model}")
 
 def self_test():
@@ -142,7 +142,7 @@ def append(rows):
 uuid: "{uuid.uuid4()}"
 created: {now}
 modified: {now}
-modified_by: "ea/sara@mac14"
+modified_by: "ea/sara@host-a"
 status: active
 classification: Public
 tags: [graph-model, results]

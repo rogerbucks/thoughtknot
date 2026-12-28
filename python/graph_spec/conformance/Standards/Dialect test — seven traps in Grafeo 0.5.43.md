@@ -46,7 +46,7 @@ edges:
 ```gql
 // graph: dialect · SOURCE · example — a small renovation graph for the dialect traps
 INSERT
- (meta:GraphMeta {id: 'meta:dialect', graph: 'dialect', schema: 'dialect@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:dialect', graph: 'dialect', schema: 'dialect@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (tB:Meta:ElementType {id: 'meta:dialect:Budget', kind: 'node', name: 'Budget', origin: 'source'}), (meta)-[:DECLARES]->(tB),
  (tS:Meta:ElementType {id: 'meta:dialect:Spend', kind: 'node', name: 'Spend', origin: 'source'}), (meta)-[:DECLARES]->(tS),
  (tA:Meta:ElementType {id: 'meta:dialect:Area', kind: 'node', name: 'Area', origin: 'source'}), (meta)-[:DECLARES]->(tA),

@@ -1,0 +1,1218 @@
+// Zero-build native ESM frontend for ThoughtKnot Studio.
+// Includes HttpOnly session auth, CSRF protection, and Undo/Redo (Cmd/Ctrl+Z).
+// Supports freehand ink capture, connector editing, OCR boxes, and SSE sync.
+
+import { routeConnector } from '/lib/router.mjs';
+import { buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
+
+const state = {
+  authenticated: false,
+  csrf: '',
+  zone: 'research',
+  surface: 'canvas',
+  presetId: 'tufte-doc',
+  tool: 'select',
+  routeMode: 'auto_orthogonal',
+  topics: [],
+  activeTopic: null,
+  items: [],
+  relations: [],
+  boardels: [],
+  goals: [],
+  risks: [],
+  questions: [],
+  selectedId: null,
+  connectFromId: null,
+  privateStatus: { initialised: false, unlocked: false },
+  pendingConfirms: [],
+  activeStroke: null,
+  events: null,
+  undoStack: [],
+  redoStack: [],
+};
+
+const el = {
+  zoneSelect: document.getElementById('zone-select'),
+  zoneBadge: document.getElementById('zone-badge'),
+  searchInput: document.getElementById('search-input'),
+  searchResults: document.getElementById('search-results'),
+  topicList: document.getElementById('topic-list'),
+  btnNewTopic: document.getElementById('btn-new-topic'),
+  btnVaultLock: document.getElementById('btn-vault-lock'),
+  btnConfirms: document.getElementById('btn-confirms'),
+  btnAuth: document.getElementById('btn-auth'),
+  btnUndo: document.getElementById('btn-undo'),
+  btnRedo: document.getElementById('btn-redo'),
+  btnDeleteSelected: document.getElementById('btn-delete-selected'),
+  edgeLayer: document.getElementById('edge-layer'),
+  inkLayer: document.getElementById('ink-layer'),
+  nodeLayer: document.getElementById('node-layer'),
+  canvasWrap: document.getElementById('canvas-wrap'),
+  publisherWrap: document.getElementById('publisher-wrap'),
+  btnViewCanvas: document.getElementById('btn-view-canvas'),
+  btnViewPublisher: document.getElementById('btn-view-publisher'),
+  presetSelect: document.getElementById('preset-select'),
+  btnPrintPdf: document.getElementById('btn-print-pdf'),
+  statusStrip: document.getElementById('status-strip'),
+  inspectorTitle: document.getElementById('inspector-title'),
+  inspectorBody: document.getElementById('inspector-body'),
+  routeMode: document.getElementById('route-mode'),
+  authDialog: document.getElementById('auth-dialog'),
+  authForm: document.getElementById('auth-form'),
+  authSecret: document.getElementById('auth-secret'),
+  authCancel: document.getElementById('auth-cancel'),
+  vaultDialog: document.getElementById('vault-dialog'),
+  vaultForm: document.getElementById('vault-form'),
+  vaultTitle: document.getElementById('vault-dialog-title'),
+  vaultPass: document.getElementById('vault-passphrase'),
+  vaultRecovery: document.getElementById('vault-recovery-out'),
+  vaultSubmit: document.getElementById('vault-submit'),
+  vaultCancel: document.getElementById('vault-cancel'),
+  confirmDialog: document.getElementById('confirm-dialog'),
+  confirmPreview: document.getElementById('confirm-preview'),
+  confirmAccept: document.getElementById('confirm-accept'),
+  confirmReject: document.getElementById('confirm-reject'),
+};
+
+function setStatus(msg) {
+  el.statusStrip.textContent = msg;
+}
+
+function updateHistoryButtons() {
+  el.btnUndo.disabled = state.undoStack.length === 0;
+  el.btnRedo.disabled = state.redoStack.length === 0;
+  el.btnUndo.textContent = state.undoStack.length ? `Undo (${state.undoStack.length})` : 'Undo';
+  el.btnRedo.textContent = state.redoStack.length ? `Redo (${state.redoStack.length})` : 'Redo';
+  const hasSelection = Boolean(
+    state.selectedId &&
+      (state.items.some((i) => i.id === state.selectedId) ||
+        state.relations.some((r) => r.id === state.selectedId) ||
+        state.boardels.some((b) => b.id === state.selectedId)),
+  );
+  el.btnDeleteSelected.hidden = !hasSelection;
+}
+
+function pushHistory(entry) {
+  state.undoStack.push(entry);
+  if (state.undoStack.length > 50) state.undoStack.shift();
+  state.redoStack = [];
+  updateHistoryButtons();
+}
+
+async function api(url, { method = 'GET', body } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET' && method !== 'HEAD' && state.csrf) {
+    headers['x-studio-csrf'] = state.csrf;
+  }
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
+    state.authenticated = false;
+    el.btnAuth.textContent = 'Sign In';
+    el.authDialog.showModal();
+  }
+  if (!res.ok && res.status !== 202) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+async function putRecord(collection, record) {
+  return api(`/api/zones/${state.zone}/collections/${collection}/${encodeURIComponent(record.id)}`, {
+    method: 'PUT',
+    body: record,
+  });
+}
+
+async function deleteRecord(collection, id) {
+  return api(`/api/zones/${state.zone}/collections/${collection}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+async function runUndo() {
+  const entry = state.undoStack.pop();
+  if (!entry) return;
+  try {
+    await entry.undo();
+    state.redoStack.push(entry);
+    updateHistoryButtons();
+    await loadTopicData();
+    setStatus(`Undid: ${entry.label}`);
+  } catch (err) {
+    setStatus(`Undo failed: ${err.message}`);
+  }
+}
+
+async function runRedo() {
+  const entry = state.redoStack.pop();
+  if (!entry) return;
+  try {
+    await entry.redo();
+    state.undoStack.push(entry);
+    updateHistoryButtons();
+    await loadTopicData();
+    setStatus(`Redid: ${entry.label}`);
+  } catch (err) {
+    setStatus(`Redo failed: ${err.message}`);
+  }
+}
+
+function makeId(prefix) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function connectEvents() {
+  if (state.events) state.events.close();
+  const evs = new EventSource('/api/events');
+  evs.onmessage = (msg) => {
+    let evt = null;
+    try {
+      evt = JSON.parse(msg.data);
+    } catch {
+      return;
+    }
+    refreshStatus().catch(() => {});
+    if (evt && (evt.type === 'save' || evt.type === 'delete') && evt.zone === state.zone && !state.activeStroke) {
+      loadTopicData().catch(() => {});
+    }
+  };
+  state.events = evs;
+}
+
+async function refreshStatus() {
+  const st = await api('/api/status');
+  state.authenticated = true;
+  if (st.csrf) state.csrf = st.csrf;
+  state.privateStatus = st.privateVault;
+  el.btnAuth.textContent = 'Sign Out';
+
+  const isPrivate = state.zone === 'private';
+  el.zoneBadge.textContent = isPrivate ? 'Private · Tier 1' : 'Research · Tier 2';
+  el.zoneBadge.classList.toggle('private', isPrivate);
+  el.btnVaultLock.textContent = state.privateStatus.unlocked
+    ? 'Lock Private Now'
+    : state.privateStatus.initialised
+      ? 'Unlock Private'
+      : 'Initialise Private';
+
+  const cf = await api('/api/host/confirms');
+  state.pendingConfirms = cf.pending || [];
+  el.btnConfirms.hidden = state.pendingConfirms.length === 0;
+  el.btnConfirms.textContent = `Confirm (${state.pendingConfirms.length})`;
+}
+
+async function loadZone() {
+  await refreshStatus();
+  if (state.zone === 'private' && !state.privateStatus.unlocked) {
+    state.topics = [];
+    state.items = [];
+    state.relations = [];
+    state.boardels = [];
+    renderAll();
+    setStatus('Private vault is locked. Use "Unlock Private" in the host bar.');
+    return;
+  }
+  const tRes = await api(`/api/zones/${state.zone}/collections/topics`);
+  state.topics = tRes.records || [];
+  if (!state.activeTopic || !state.topics.some((t) => t.id === state.activeTopic)) {
+    if (state.topics.length === 0) {
+      const starter = { id: 'workspace-main', name: 'Main Studio', rev: 1 };
+      await putRecord('topics', starter);
+      state.topics = [starter];
+    }
+    state.activeTopic = state.topics[0].id;
+  }
+  await loadTopicData();
+}
+
+async function loadTopicData() {
+  if (!state.activeTopic) return;
+  const q = `?field=topic&value=${encodeURIComponent(state.activeTopic)}`;
+  const [items, rels, boardels] = await Promise.all([
+    api(`/api/zones/${state.zone}/collections/items${q}`),
+    api(`/api/zones/${state.zone}/collections/relations${q}`),
+    api(`/api/zones/${state.zone}/collections/boardels${q}`),
+  ]);
+  state.items = items.records || [];
+  state.relations = rels.records || [];
+  state.boardels = boardels.records || [];
+  renderAll();
+}
+
+function itemRect(item, idx = 0) {
+  const x = typeof item.x === 'number' ? item.x : 60 + (idx % 4) * 270;
+  const y = typeof item.y === 'number' ? item.y : 60 + Math.floor(idx / 4) * 150;
+  return { x, y, w: item.w || 220, h: item.h || 96 };
+}
+
+function currentRectsMap() {
+  const rects = new Map();
+  state.items.forEach((item, idx) => rects.set(item.id, itemRect(item, idx)));
+  return rects;
+}
+
+function renderTopics() {
+  el.topicList.innerHTML = '';
+  for (const t of state.topics) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = t.name || t.id;
+    btn.classList.toggle('active', t.id === state.activeTopic);
+    btn.onclick = () => {
+      state.activeTopic = t.id;
+      state.selectedId = null;
+      loadTopicData();
+    };
+    li.appendChild(btn);
+    el.topicList.appendChild(li);
+  }
+}
+
+function renderEdges(rects = currentRectsMap()) {
+  el.edgeLayer.innerHTML = '';
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  defs.innerHTML =
+    '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker>' +
+    '<marker id="arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker>';
+  el.edgeLayer.appendChild(defs);
+
+  for (const rel of state.relations) {
+    const fromRect = rects.get(rel.from);
+    const toRect = rects.get(rel.to);
+    if (!fromRect || !toRect) continue;
+    const obstacles = [...rects.entries()]
+      .filter(([id]) => id !== rel.from && id !== rel.to)
+      .map(([, r]) => r);
+    const routed = routeConnector({
+      fromRect,
+      toRect,
+      obstacles,
+      mode: rel.routing_mode || state.routeMode,
+      waypoints: rel.waypoints || [],
+    });
+
+    const isSelected = state.selectedId === rel.id;
+
+    // Wide invisible hit-target so clicking any connector is effortless.
+    const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    hit.setAttribute('d', routed.svgPath);
+    hit.setAttribute('fill', 'none');
+    hit.setAttribute('stroke', 'transparent');
+    hit.setAttribute('stroke-width', '18');
+    hit.style.pointerEvents = 'stroke';
+    hit.style.cursor = 'pointer';
+    hit.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      state.selectedId = rel.id;
+      renderAll();
+      setStatus(`Selected connector "${rel.label || rel.id}" (${rel.from} → ${rel.to}).`);
+    });
+    el.edgeLayer.appendChild(hit);
+
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', routed.svgPath);
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', isSelected ? '#f59e0b' : '#38bdf8');
+    p.setAttribute('stroke-width', isSelected ? '3.5' : '2.5');
+    p.setAttribute('marker-end', isSelected ? 'url(#arrow-sel)' : 'url(#arrow)');
+    el.edgeLayer.appendChild(p);
+
+    if (rel.label) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', String(routed.labelAt.x));
+      t.setAttribute('y', String(routed.labelAt.y - 8));
+      t.setAttribute('fill', isSelected ? '#fde68a' : '#e2e8f0');
+      t.setAttribute('font-size', '12');
+      t.setAttribute('text-anchor', 'middle');
+      t.style.pointerEvents = 'auto';
+      t.style.cursor = 'pointer';
+      t.textContent = rel.label;
+      t.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        state.selectedId = rel.id;
+        renderAll();
+      });
+      el.edgeLayer.appendChild(t);
+    }
+  }
+}
+
+function renderInk() {
+  el.inkLayer.innerHTML = '';
+  for (const b of state.boardels) {
+    if (!Array.isArray(b.pts) || b.pts.length < 2) continue;
+    const isSelected = state.selectedId === b.id;
+
+    const hit = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    hit.setAttribute('points', b.pts.map((pt) => `${pt[0]},${pt[1]}`).join(' '));
+    hit.setAttribute('fill', 'none');
+    hit.setAttribute('stroke', 'transparent');
+    hit.setAttribute('stroke-width', '14');
+    if (state.tool !== 'ink') {
+      hit.style.pointerEvents = 'stroke';
+      hit.style.cursor = 'pointer';
+      hit.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        state.selectedId = b.id;
+        renderAll();
+        setStatus(`Selected ink stroke ${b.id}. Press Delete to remove.`);
+      });
+    }
+    el.inkLayer.appendChild(hit);
+
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    poly.setAttribute('points', b.pts.map((pt) => `${pt[0]},${pt[1]}`).join(' '));
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', isSelected ? '#fb923c' : b.color || '#facc15');
+    poly.setAttribute('stroke-width', isSelected ? '4' : '2.5');
+    poly.setAttribute('stroke-linecap', 'round');
+    poly.setAttribute('stroke-linejoin', 'round');
+    el.inkLayer.appendChild(poly);
+  }
+}
+
+function renderCanvas() {
+  el.nodeLayer.innerHTML = '';
+  const rects = new Map();
+  state.items.forEach((item, idx) => {
+    const r = itemRect(item, idx);
+    rects.set(item.id, r);
+    const card = document.createElement('div');
+    card.className = `card-node${state.selectedId === item.id ? ' selected' : ''}${
+      state.connectFromId === item.id ? ' connect-source' : ''
+    }`;
+    card.style.left = `${r.x}px`;
+    card.style.top = `${r.y}px`;
+    card.dataset.id = item.id;
+
+    const trust = item.trust_status || item.status || 'not checked';
+    const statusSlug = trust.replace(/\s+/g, '-');
+    card.innerHTML = `
+      <div class="card-title"></div>
+      <div class="card-meta">
+        <span class="trust-pill ${statusSlug}"></span>
+        <span class="kind-pill"></span>
+      </div>
+    `;
+    card.querySelector('.card-title').textContent = item.name || item.title || item.id;
+    card.querySelector('.trust-pill').textContent = trust;
+    card.querySelector('.kind-pill').textContent = item.kind || 'note';
+
+    card.addEventListener('pointerdown', (ev) => onNodePointerDown(ev, item, r, card));
+    el.nodeLayer.appendChild(card);
+  });
+
+  renderEdges(rects);
+  renderInk();
+  updateHistoryButtons();
+}
+
+function onNodePointerDown(ev, item, rect, card) {
+  if (state.tool === 'ink') return;
+  ev.stopPropagation();
+
+  if (state.tool === 'connect') {
+    if (!state.connectFromId) {
+      state.connectFromId = item.id;
+      renderCanvas();
+      setStatus(`Source (FROM): "${item.name || item.id}" — now click the TARGET (TO) card.`);
+    } else if (state.connectFromId !== item.id) {
+      const fromId = state.connectFromId;
+      state.connectFromId = null;
+      createConnector(fromId, item.id);
+    } else {
+      state.connectFromId = null;
+      renderCanvas();
+      setStatus('Cancelled link start.');
+    }
+    return;
+  }
+
+  state.selectedId = item.id;
+  renderInspector();
+  updateHistoryButtons();
+  document.querySelectorAll('.card-node').forEach((n) => n.classList.toggle('selected', n.dataset.id === item.id));
+
+  const startX = ev.clientX;
+  const startY = ev.clientY;
+  const origX = rect.x;
+  const origY = rect.y;
+  let moved = false;
+  let rafPending = false;
+
+  const onMove = (mEv) => {
+    const dx = mEv.clientX - startX;
+    const dy = mEv.clientY - startY;
+    if (Math.hypot(dx, dy) > 3) moved = true;
+    item.x = Math.max(8, Math.round(origX + dx));
+    item.y = Math.max(8, Math.round(origY + dy));
+    card.style.left = `${item.x}px`;
+    card.style.top = `${item.y}px`;
+    if (!rafPending) {
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        renderEdges();
+      });
+    }
+  };
+
+  const onUp = async () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    if (!moved) return;
+    const before = { ...item, x: origX, y: origY };
+    const finalX = item.x;
+    const finalY = item.y;
+    const next = { ...item, rev: (item.rev || 0) + 1 };
+    try {
+      await putRecord('items', next);
+      item.rev = next.rev;
+      let revCursor = next.rev;
+      pushHistory({
+        label: `Move "${item.name || item.id}"`,
+        undo: async () => {
+          revCursor += 1;
+          await putRecord('items', { ...before, rev: revCursor });
+        },
+        redo: async () => {
+          revCursor += 1;
+          await putRecord('items', { ...before, x: finalX, y: finalY, rev: revCursor });
+        },
+      });
+      setStatus(`Moved "${item.name || item.id}".`);
+    } catch (err) {
+      setStatus(err.message);
+    }
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+}
+
+async function createNoteAt(x, y) {
+  const id = makeId('note');
+  const rec = {
+    id,
+    topic: state.activeTopic,
+    kind: 'note',
+    name: 'New Note',
+    note: '',
+    trust_status: 'not checked',
+    status: 'not checked',
+    x: Math.round(x),
+    y: Math.round(y),
+    rev: 1,
+    properties: { display_keys: ['summary'] },
+    spans: [],
+  };
+  await putRecord('items', rec);
+  state.items.push(rec);
+  state.selectedId = id;
+  pushHistory({
+    label: `Create note "${rec.name}"`,
+    undo: () => deleteRecord('items', id),
+    redo: () => putRecord('items', { ...rec, rev: 1 }),
+  });
+  setTool('select');
+  renderAll();
+  setStatus(`Created note ${id}.`);
+}
+
+async function createConnector(fromId, toId) {
+  const id = makeId('rel');
+  const rec = {
+    id,
+    topic: state.activeTopic,
+    from: fromId,
+    to: toId,
+    label: 'relates to',
+    why: '',
+    trust_status: 'not checked',
+    status: 'not checked',
+    routing_mode: state.routeMode,
+    rev: 1,
+  };
+  await putRecord('relations', rec);
+  state.relations.push(rec);
+  state.selectedId = id;
+  pushHistory({
+    label: `Connect ${fromId} → ${toId}`,
+    undo: () => deleteRecord('relations', id),
+    redo: () => putRecord('relations', { ...rec, rev: 1 }),
+  });
+  setTool('select');
+  renderAll();
+  setStatus(`Connected ${fromId} → ${toId}. Click the link to reverse direction or delete.`);
+}
+
+async function reverseConnector(rel) {
+  const before = { ...rel };
+  const after = { ...rel, from: rel.to, to: rel.from, rev: (rel.rev || 0) + 1 };
+  await putRecord('relations', after);
+  let revCursor = after.rev;
+  pushHistory({
+    label: `Reverse link "${rel.label || rel.id}"`,
+    undo: async () => {
+      revCursor += 1;
+      await putRecord('relations', { ...before, rev: revCursor });
+    },
+    redo: async () => {
+      revCursor += 1;
+      await putRecord('relations', { ...after, rev: revCursor });
+    },
+  });
+  await loadTopicData();
+  setStatus(`Reversed connector: ${after.from} → ${after.to}.`);
+}
+
+async function deleteSelected() {
+  if (!state.selectedId) return;
+  const item = state.items.find((i) => i.id === state.selectedId);
+  const rel = state.relations.find((r) => r.id === state.selectedId);
+  const ink = state.boardels.find((b) => b.id === state.selectedId);
+
+  if (rel) {
+    const snap = { ...rel };
+    await deleteRecord('relations', rel.id);
+    state.selectedId = null;
+    pushHistory({
+      label: `Delete link "${snap.label || snap.id}"`,
+      undo: () => putRecord('relations', { ...snap, rev: (snap.rev || 0) + 1 }),
+      redo: () => deleteRecord('relations', snap.id),
+    });
+    await loadTopicData();
+    setStatus(`Deleted connector "${snap.label || snap.id}".`);
+    return;
+  }
+
+  if (item) {
+    const snap = { ...item };
+    const attachedRels = state.relations.filter((r) => r.from === item.id || r.to === item.id).map((r) => ({ ...r }));
+    await deleteRecord('items', item.id);
+    for (const r of attachedRels) await deleteRecord('relations', r.id);
+    state.selectedId = null;
+    pushHistory({
+      label: `Delete note "${snap.name || snap.id}"`,
+      undo: async () => {
+        await putRecord('items', { ...snap, rev: (snap.rev || 0) + 1 });
+        for (const r of attachedRels) await putRecord('relations', { ...r, rev: (r.rev || 0) + 1 });
+      },
+      redo: async () => {
+        await deleteRecord('items', snap.id);
+        for (const r of attachedRels) await deleteRecord('relations', r.id);
+      },
+    });
+    await loadTopicData();
+    setStatus(`Deleted note "${snap.name || snap.id}"${attachedRels.length ? ` and ${attachedRels.length} link(s)` : ''}.`);
+    return;
+  }
+
+  if (ink) {
+    const snap = { ...ink };
+    await deleteRecord('boardels', ink.id);
+    state.selectedId = null;
+    pushHistory({
+      label: `Delete ink ${snap.id}`,
+      undo: () => putRecord('boardels', { ...snap, rev: (snap.rev || 0) + 1 }),
+      redo: () => deleteRecord('boardels', snap.id),
+    });
+    await loadTopicData();
+    setStatus(`Deleted ink stroke ${snap.id}.`);
+  }
+}
+
+function renderInspector() {
+  const item = state.items.find((i) => i.id === state.selectedId);
+  const rel = state.relations.find((r) => r.id === state.selectedId);
+  const ink = state.boardels.find((b) => b.id === state.selectedId);
+
+  if (ink) {
+    el.inspectorTitle.textContent = `Ink Stroke · ${ink.id}`;
+    el.inspectorBody.innerHTML = `
+      <p class="muted">${ink.pts?.length || 0} points captured on canvas.</p>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button id="ins-delete" type="button" class="btn-danger">Delete Ink</button>
+      </div>
+    `;
+    document.getElementById('ins-delete').onclick = () => deleteSelected();
+    return;
+  }
+
+  if (!item && !rel) {
+    el.inspectorTitle.textContent = 'Inspector';
+    el.inspectorBody.innerHTML =
+      '<p class="muted">Select a note, connector, or ink stroke on the canvas to edit, reverse, or delete it.</p>';
+    return;
+  }
+
+  const rec = item || rel;
+  const col = item ? 'items' : 'relations';
+  el.inspectorTitle.textContent = item ? `Note · ${rec.id}` : `Connector · ${rec.id}`;
+  const goals = (rec.classification?.goal_ids || []).join(', ');
+  const displayKeys = (rec.properties?.display_keys || []).join(', ');
+  const spansCount = Array.isArray(rec.spans) ? rec.spans.length : 0;
+
+  const fromName = rel ? state.items.find((i) => i.id === rel.from)?.name || rel.from : '';
+  const toName = rel ? state.items.find((i) => i.id === rel.to)?.name || rel.to : '';
+
+  el.inspectorBody.innerHTML = `
+    ${rel ? `<p class="muted"><strong>Direction:</strong> <span id="ins-dir"></span></p>` : ''}
+    <label>Title / Label <input id="ins-name" value="" /></label>
+    <label>${item ? 'Note' : 'Why / Rationale'} <textarea id="ins-body" rows="4"></textarea></label>
+    <label>Trust status
+      <select id="ins-trust">
+        <option value="not checked">not checked</option>
+        <option value="my link">my link</option>
+        <option value="official">official (host Confirm)</option>
+      </select>
+    </label>
+    ${
+      rel
+        ? `<label>Connector routing
+            <select id="ins-route">
+              <option value="auto_orthogonal">auto_orthogonal</option>
+              <option value="auto_curved">auto_curved</option>
+              <option value="manual">manual</option>
+            </select>
+          </label>`
+        : ''
+    }
+    <label>Goal IDs (comma-separated) <input id="ins-goals" /></label>
+    <label>Display keys (properties whitelist) <input id="ins-dkeys" /></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <button id="ins-save" type="button" class="btn-primary">Save</button>
+      ${rel ? '<button id="ins-reverse" type="button">⇄ Reverse Direction</button>' : ''}
+      ${rel ? '<button id="ins-promote" type="button">Promote to Note</button>' : ''}
+      <button id="ins-delete" type="button" class="btn-danger">Delete</button>
+    </div>
+    <details>
+      <summary>Spans (${spansCount})</summary>
+      <pre class="code-box" id="ins-spans"></pre>
+    </details>
+    <details>
+      <summary>Control layer (hidden by default)</summary>
+      <pre class="code-box" id="ins-control"></pre>
+    </details>
+  `;
+
+  if (rel) document.getElementById('ins-dir').textContent = `${fromName} → ${toName}`;
+  document.getElementById('ins-name').value = item ? rec.name || '' : rec.label || '';
+  document.getElementById('ins-body').value = item ? rec.note || '' : rec.why || '';
+  document.getElementById('ins-trust').value = rec.trust_status || rec.status || 'not checked';
+  if (rel) document.getElementById('ins-route').value = rec.routing_mode || 'auto_orthogonal';
+  document.getElementById('ins-goals').value = goals;
+  document.getElementById('ins-dkeys').value = displayKeys;
+  document.getElementById('ins-spans').textContent = JSON.stringify(rec.spans || [], null, 2);
+  document.getElementById('ins-control').textContent = JSON.stringify(rec.control || {}, null, 2);
+
+  document.getElementById('ins-delete').onclick = () => deleteSelected();
+  if (rel) {
+    document.getElementById('ins-reverse').onclick = () => reverseConnector(rel);
+  }
+
+  document.getElementById('ins-save').onclick = async () => {
+    const before = { ...rec };
+    const nextTrust = document.getElementById('ins-trust').value;
+    const next = {
+      ...rec,
+      rev: (rec.rev || 0) + 1,
+      trust_status: nextTrust,
+      status: nextTrust,
+      properties: {
+        ...(rec.properties || {}),
+        display_keys: document
+          .getElementById('ins-dkeys')
+          .value.split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      },
+    };
+    const nextGoals = document
+      .getElementById('ins-goals')
+      .value.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    next['classification'] = {
+      ...(rec.classification || { topics: [state.activeTopic], status: 'active' }),
+      goal_ids: nextGoals,
+    };
+    if (item) {
+      next.name = document.getElementById('ins-name').value;
+      next.note = document.getElementById('ins-body').value;
+    } else {
+      next.label = document.getElementById('ins-name').value;
+      next.why = document.getElementById('ins-body').value;
+      next.routing_mode = document.getElementById('ins-route').value;
+    }
+    try {
+      const res = await putRecord(col, next);
+      if (res.status === 'confirm_required') {
+        setStatus('Held for host Confirm — review and confirm in the host dialog.');
+        await refreshStatus();
+        openConfirmDialog();
+        return;
+      }
+      let revCursor = next.rev;
+      pushHistory({
+        label: `Edit ${col}/${rec.id}`,
+        undo: async () => {
+          revCursor += 1;
+          await putRecord(col, { ...before, rev: revCursor });
+        },
+        redo: async () => {
+          revCursor += 1;
+          await putRecord(col, { ...next, rev: revCursor });
+        },
+      });
+      await loadTopicData();
+      setStatus(`Saved ${col}/${rec.id}.`);
+    } catch (err) {
+      setStatus(err.message);
+    }
+  };
+
+  const promoteBtn = document.getElementById('ins-promote');
+  if (promoteBtn) {
+    promoteBtn.onclick = async () => {
+      const noteId = makeId('note');
+      const promoted = {
+        id: noteId,
+        topic: state.activeTopic,
+        kind: 'note',
+        name: `Connector Note: ${rel.label || rel.id}`,
+        note: rel.why || '',
+        trust_status: 'not checked',
+        status: 'not checked',
+        x: 240,
+        y: 220,
+        rev: 1,
+        properties: { promoted_from_relation: rel.id, display_keys: ['promoted_from_relation'] },
+      };
+      await putRecord('items', promoted);
+      const updatedRel = {
+        ...rel,
+        rev: (rel.rev || 0) + 1,
+        promoted_note_file: `items/${noteId}.json`,
+      };
+      await putRecord('relations', updatedRel);
+      await loadTopicData();
+      setStatus(`Promoted connector ${rel.id} to note ${noteId}.`);
+    };
+  }
+}
+
+function renderAll() {
+  renderTopics();
+  renderCanvas();
+  renderInspector();
+}
+
+function setTool(name) {
+  state.tool = name;
+  state.connectFromId = null;
+  document.querySelectorAll('.canvas-toolbar .tool').forEach((b) => b.classList.toggle('active', b.id === `tool-${name}`));
+  el.inkLayer.classList.toggle('drawing', name === 'ink');
+  renderCanvas();
+  if (name === 'ink') setStatus('Draw Ink mode active — drag anywhere on the canvas to sketch.');
+  else if (name === 'connect') setStatus('Connect mode — click the FROM card first, then click the TO card.');
+  else if (name === 'note') setStatus('Click anywhere on empty canvas to drop a new note.');
+}
+
+// Freehand ink capture on top-most inkLayer -> saved as boardels.pts with Undo.
+el.inkLayer.addEventListener('pointerdown', (ev) => {
+  if (state.tool !== 'ink') return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const r = el.inkLayer.getBoundingClientRect();
+  state.activeStroke = [[Math.round(ev.clientX - r.left), Math.round(ev.clientY - r.top)]];
+  el.inkLayer.setPointerCapture(ev.pointerId);
+});
+
+el.inkLayer.addEventListener('pointermove', (ev) => {
+  if (!state.activeStroke) return;
+  ev.preventDefault();
+  const r = el.inkLayer.getBoundingClientRect();
+  state.activeStroke.push([Math.round(ev.clientX - r.left), Math.round(ev.clientY - r.top)]);
+  renderInk();
+  const live = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  live.setAttribute('points', state.activeStroke.map((pt) => `${pt[0]},${pt[1]}`).join(' '));
+  live.setAttribute('fill', 'none');
+  live.setAttribute('stroke', '#facc15');
+  live.setAttribute('stroke-width', '2.5');
+  live.setAttribute('stroke-linecap', 'round');
+  live.setAttribute('stroke-linejoin', 'round');
+  el.inkLayer.appendChild(live);
+});
+
+el.inkLayer.addEventListener('pointerup', async (ev) => {
+  if (!state.activeStroke || state.activeStroke.length < 2) {
+    state.activeStroke = null;
+    return;
+  }
+  ev.stopPropagation();
+  const id = makeId('ink');
+  const rec = { id, topic: state.activeTopic, kind: 'ink', pts: state.activeStroke, rev: 1 };
+  state.activeStroke = null;
+  await putRecord('boardels', rec);
+  state.boardels.push(rec);
+  pushHistory({
+    label: `Draw ink (${rec.pts.length} pts)`,
+    undo: () => deleteRecord('boardels', id),
+    redo: () => putRecord('boardels', { ...rec, rev: 1 }),
+  });
+  renderInk();
+  setStatus(`Saved freehand stroke ${id} (${rec.pts.length} points).`);
+});
+
+el.canvasWrap.addEventListener('click', (ev) => {
+  if (state.tool === 'note') {
+    const r = el.canvasWrap.getBoundingClientRect();
+    createNoteAt(ev.clientX - r.left + el.canvasWrap.scrollLeft, ev.clientY - r.top + el.canvasWrap.scrollTop);
+    return;
+  }
+  if (state.tool === 'select' && ev.target === el.canvasWrap) {
+    state.selectedId = null;
+    renderAll();
+  }
+});
+
+// Keyboard shortcuts: Cmd/Ctrl+Z (Undo), Cmd/Ctrl+Shift+Z (Redo), Delete/Backspace (delete selected).
+window.addEventListener('keydown', (ev) => {
+  const tag = (ev.target?.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !typing) {
+    ev.preventDefault();
+    if (ev.shiftKey) runRedo();
+    else runUndo();
+    return;
+  }
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && !typing && state.selectedId) {
+    ev.preventDefault();
+    deleteSelected();
+  }
+});
+
+document.getElementById('tool-select').onclick = () => setTool('select');
+document.getElementById('tool-note').onclick = () => setTool('note');
+document.getElementById('tool-connect').onclick = () => setTool('connect');
+document.getElementById('tool-ink').onclick = () => setTool('ink');
+el.btnUndo.onclick = () => runUndo();
+el.btnRedo.onclick = () => runRedo();
+el.btnDeleteSelected.onclick = () => deleteSelected();
+
+el.routeMode.onchange = () => {
+  state.routeMode = el.routeMode.value;
+  renderEdges();
+};
+
+document.getElementById('btn-rebuild').onclick = async () => {
+  const res = await api(`/api/zones/${state.zone}/rebuild-index`, { method: 'POST' });
+  setStatus(`Rebuilt ${res.zone} search index (${res.indexed} records in ${res.storage}).`);
+};
+
+document.getElementById('btn-ocr-ink').onclick = async () => {
+  const selectedStroke = state.boardels.find((b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2);
+  const strokes = selectedStroke
+    ? [selectedStroke]
+    : state.boardels.filter((b) => Array.isArray(b.pts) && b.pts.length >= 2);
+  if (strokes.length === 0) {
+    setStatus('Draw at least one ink stroke before running Vision OCR.');
+    return;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const s of strokes) {
+    for (const [x, y] of s.pts) {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  const pad = 24;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(320, Math.min(2048, Math.ceil(maxX - minX + pad * 2)));
+  canvas.height = Math.max(240, Math.min(2048, Math.ceil(maxY - minY + pad * 2)));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 3;
+  for (const b of strokes) {
+    ctx.beginPath();
+    b.pts.forEach(([x, y], i) => {
+      const cx = x - minX + pad;
+      const cy = y - minY + pad;
+      if (i === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+  }
+
+  setStatus('Sending rasterised ink to local oMLX Vision OCR…');
+  try {
+    const out = await api('/api/ai/ocr', {
+      method: 'POST',
+      body: { zone: state.zone, imageDataUrl: canvas.toDataURL('image/png') },
+    });
+    const id = makeId('ocr');
+    const spans = (out.regions || [])
+      .filter((r) => r && r.box && r.box.w > 0 && r.box.h > 0)
+      .map((r, i) => ({
+        span_id: `ocr-region-${i + 1}`,
+        type: 'region_box',
+        source_file: `boardels/${strokes[0].id}.json`,
+        box: { x: r.box.x, y: r.box.y, w: r.box.w, h: r.box.h, unit: r.box.unit || 'norm' },
+        label: r.label || `Region ${i + 1}`,
+        ocr_text: r.text || '',
+      }));
+    await putRecord('items', {
+      id,
+      topic: state.activeTopic,
+      kind: 'note',
+      name: 'Ink OCR Draft (not checked)',
+      note: out.ocrText || '(no text recognised)',
+      trust_status: 'not checked',
+      status: 'not checked',
+      x: Math.max(40, Math.round(minX)),
+      y: Math.max(40, Math.round(maxY + 20)),
+      rev: 1,
+      properties: { ocr_model: out.model, stroke_ids: strokes.map((s) => s.id), display_keys: ['ocr_model'] },
+      spans,
+    });
+    await loadTopicData();
+    setStatus(`Created OCR draft ${id} (${spans.length} region spans, marked not checked).`);
+  } catch (err) {
+    setStatus(`OCR failed: ${err.message}`);
+  }
+};
+
+el.zoneSelect.onchange = () => {
+  state.zone = el.zoneSelect.value;
+  state.activeTopic = null;
+  state.selectedId = null;
+  state.undoStack = [];
+  state.redoStack = [];
+  updateHistoryButtons();
+  loadZone();
+};
+
+el.btnNewTopic.onclick = async () => {
+  const name = window.prompt('Workspace name:');
+  if (!name || !name.trim()) return;
+  const id = makeId('topic');
+  await putRecord('topics', { id, name: name.trim(), rev: 1 });
+  state.activeTopic = id;
+  await loadZone();
+};
+
+el.searchInput.addEventListener('input', async () => {
+  const q = el.searchInput.value.trim();
+  if (!q) {
+    el.searchResults.innerHTML = '';
+    return;
+  }
+  try {
+    const res = await api(`/api/zones/${state.zone}/search?q=${encodeURIComponent(q)}`);
+    el.searchResults.innerHTML = '';
+    for (const hit of res.results || []) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = `${hit.title} (${hit.collection})`;
+      btn.onclick = async () => {
+        if (hit.topic && hit.topic !== state.activeTopic) {
+          state.activeTopic = hit.topic;
+          await loadTopicData();
+        }
+        state.selectedId = hit.record_id;
+        renderAll();
+      };
+      li.appendChild(btn);
+      el.searchResults.appendChild(li);
+    }
+  } catch (err) {
+    setStatus(err.message);
+  }
+});
+
+el.btnAuth.onclick = async () => {
+  if (state.authenticated) {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    state.authenticated = false;
+    state.csrf = '';
+    if (state.events) state.events.close();
+    el.btnAuth.textContent = 'Sign In';
+    setStatus('Signed out.');
+    return;
+  }
+  el.authSecret.value = '';
+  el.authDialog.showModal();
+};
+
+el.authCancel.onclick = () => el.authDialog.close();
+
+el.authForm.onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    const res = await api('/api/auth/login', { method: 'POST', body: { secret: el.authSecret.value } });
+    state.authenticated = true;
+    state.csrf = res.csrf || '';
+    el.authDialog.close();
+    connectEvents();
+    await loadZone();
+  } catch (err) {
+    setStatus(err.message);
+  }
+};
+
+el.btnVaultLock.onclick = async () => {
+  if (state.privateStatus.unlocked) {
+    await api('/api/host/vault/lock', { method: 'POST' });
+    setStatus('Private vault locked (key and in-memory search index cleared).');
+    await loadZone();
+    return;
+  }
+  el.vaultRecovery.hidden = true;
+  el.vaultPass.value = '';
+  el.vaultTitle.textContent = state.privateStatus.initialised ? 'Unlock Private Vault' : 'Initialise Private Vault';
+  el.vaultSubmit.textContent = state.privateStatus.initialised ? 'Unlock' : 'Initialise';
+  el.vaultDialog.showModal();
+};
+
+el.vaultCancel.onclick = () => el.vaultDialog.close();
+
+el.vaultForm.onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    if (!state.privateStatus.initialised) {
+      const res = await api('/api/host/vault/init', {
+        method: 'POST',
+        body: { passphrase: el.vaultPass.value },
+      });
+      el.vaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
+      el.vaultRecovery.hidden = false;
+      setStatus('Private vault initialised and unlocked.');
+      await loadZone();
+      return;
+    }
+    await api('/api/host/vault/unlock', {
+      method: 'POST',
+      body: { passphrase: el.vaultPass.value },
+    });
+    el.vaultDialog.close();
+    setStatus('Private vault unlocked.');
+    await loadZone();
+  } catch (err) {
+    setStatus(err.message);
+  }
+};
+
+function openConfirmDialog() {
+  if (state.pendingConfirms.length === 0) return;
+  const first = state.pendingConfirms[0];
+  el.confirmPreview.textContent = JSON.stringify(first, null, 2);
+  el.confirmDialog.showModal();
+}
+
+el.btnConfirms.onclick = openConfirmDialog;
+
+el.confirmAccept.onclick = async () => {
+  const first = state.pendingConfirms[0];
+  if (!first) return;
+  await api(`/api/host/confirms/${first.confirmId}`, {
+    method: 'POST',
+    body: { action: 'confirm', digest: first.proposedDigest },
+  });
+  el.confirmDialog.close();
+  await loadZone();
+  setStatus(`Confirmed ${first.collection}/${first.id} as official.`);
+};
+
+el.confirmReject.onclick = async () => {
+  const first = state.pendingConfirms[0];
+  if (!first) return;
+  await api(`/api/host/confirms/${first.confirmId}`, { method: 'POST', body: { action: 'cancel' } }).catch(() => {});
+  el.confirmDialog.close();
+  await refreshStatus();
+  setStatus(`Cancelled official promotion for ${first.collection}/${first.id}.`);
+};
+
+function syncPublisherView() {
+  if (!el.publisherWrap) return;
+  const isPub = state.surface === 'publisher';
+  el.canvasWrap.hidden = isPub;
+  el.publisherWrap.hidden = !isPub;
+  el.btnViewCanvas?.classList.toggle('active', !isPub);
+  el.btnViewPublisher?.classList.toggle('active', isPub);
+  if (!isPub) return;
+  const model = buildLivePublisherModel({
+    topic: state.activeTopic || 'workspace-main',
+    presetId: state.presetId,
+    items: state.items,
+    goals: state.goals,
+    risks: state.risks,
+    questions: state.questions,
+    boardels: state.boardels,
+  });
+  renderPublisherPage(el.publisherWrap, model, {
+    onSelectRecord: (_store, rec) => {
+      state.selectedId = rec.id;
+      renderInspector();
+    },
+  });
+}
+
+if (el.btnViewCanvas) {
+  el.btnViewCanvas.onclick = () => {
+    state.surface = 'canvas';
+    syncPublisherView();
+    setStatus('Switched to Canvas & Ink view.');
+  };
+}
+if (el.btnViewPublisher) {
+  el.btnViewPublisher.onclick = () => {
+    state.surface = 'publisher';
+    syncPublisherView();
+    setStatus(`Publisher Page (${state.presetId}) · ${state.items.length} notes.`);
+  };
+}
+if (el.presetSelect) {
+  el.presetSelect.onchange = () => {
+    state.presetId = el.presetSelect.value;
+    if (state.presetId === 'freeform-canvas') state.surface = 'canvas';
+    else state.surface = 'publisher';
+    syncPublisherView();
+    setStatus(`Switched Publisher preset to ${state.presetId} (canonical content unchanged).`);
+  };
+}
+if (el.btnPrintPdf) {
+  el.btnPrintPdf.onclick = () => {
+    if (state.surface !== 'publisher') {
+      state.surface = 'publisher';
+      syncPublisherView();
+    }
+    window.print();
+  };
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+loadZone()
+  .then(() => connectEvents())
+  .catch(() => {
+    setStatus('Sign in with your studio access code to open the vault.');
+  });

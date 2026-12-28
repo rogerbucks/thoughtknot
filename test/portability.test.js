@@ -37,7 +37,8 @@ describe('portable_no_servers', () => {
 
   // proves: portable_no_servers
   test('a corporate install starts no server', () => {
-    const shipped = sourceFiles();
+    // @thoughtknot/studio is an optional local-only PWA/MCP bridge, never bundled into corporate installs.
+    const shipped = sourceFiles().filter((f) => !f.startsWith('packages/studio/'));
     assert.ok(
       shipped.some((f) => f.startsWith('packages/core/')) && shipped.some((f) => f.startsWith('packages/research/')),
     );

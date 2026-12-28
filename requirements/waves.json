@@ -360,6 +360,7 @@
       "start": "2026-12-18",
       "end": "2026-12-22",
       "estimate": true,
+      "late_reason": "Carried over while Sovereign Studio MVP (thread-03) and local recall work took priority; re-dated when whiteboard board and graph resumes.",
       "workstreams": [
         "B1",
         "B2",

@@ -1,0 +1,155 @@
+// MCP tool catalog and collection allowlists for ThoughtKnot Studio (Tier 2 research only).
+import { APP_URI } from './mcp-html.mjs';
+
+export const ZONE = 'research';
+
+export const ALLOWED_READ_COLLECTIONS = new Set([
+  'topics', 'items', 'relations', 'boardels', 'decisions', 'plans', 'questions', 'sources',
+  'reviews', 'comments', 'journal', 'pages', 'sections', 'placements', 'livelists', 'layouts',
+  'page_presets', 'missions', 'goals', 'outcomes', 'now', 'risks', 'issues', 'entities',
+]);
+
+export const APP_WRITABLE_COLLECTIONS = new Set([
+  'items', 'relations', 'boardels', 'topics', 'goals', 'outcomes', 'now', 'risks', 'issues',
+  'questions', 'sources', 'comments', 'pages', 'placements', 'livelists', 'layouts', 'page_presets',
+]);
+
+export const LIVE_MISSION_STORES = [
+  'now', 'goals', 'outcomes', 'strategic_goals', 'outcome_specs', 'recurring_items',
+  'schedule', 'spend_ongoing', 'spend_one_off', 'assets', 'contracts', 'people',
+  'glossary', 'risks', 'issues', 'situations',
+];
+
+export const STUDIO_TOOLS = [
+  {
+    name: 'open_thoughtknot_studio',
+    title: 'ThoughtKnot Studio',
+    description: 'Open the live Tier 2 research ThoughtKnot Studio canvas in Antigravity.',
+    inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'Optional workspace topic id to focus.' } } },
+    _meta: {
+      ui: { resourceUri: APP_URI },
+      'com.google.antigravity/ui': {
+        entrypoints: [
+          { type: 'aux_pane', title: 'ThoughtKnot Studio', hideFloatingComposer: true },
+          { type: 'global', title: 'ThoughtKnot Studio' },
+        ],
+      },
+    },
+  },
+  {
+    name: 'studio_search',
+    title: 'Search ThoughtKnot Research',
+    description: 'Full-text search across Tier 2 research notes, links, OCR text, and goals.',
+    inputSchema: {
+      type: 'object',
+      required: ['query'],
+      properties: { query: { type: 'string' }, collection: { type: 'string' }, goalId: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 50 } },
+    },
+  },
+  {
+    name: 'studio_list',
+    title: 'List ThoughtKnot Research Records',
+    description: 'List Tier 2 research records in a collection (topics, items, relations, decisions, plans, etc.).',
+    inputSchema: { type: 'object', required: ['collection'], properties: { collection: { type: 'string' }, topic: { type: 'string' } } },
+  },
+  {
+    name: 'studio_get',
+    title: 'Read ThoughtKnot Research Record',
+    description: 'Read a single Tier 2 research record by collection and id.',
+    inputSchema: { type: 'object', required: ['collection', 'id'], properties: { collection: { type: 'string' }, id: { type: 'string' } } },
+  },
+  {
+    name: 'studio_propose_note',
+    title: 'Propose Research Note',
+    description: 'Add or update a Tier 2 research note in ThoughtKnot Studio. Always saved as trust_status="not checked" (never official).',
+    inputSchema: {
+      type: 'object',
+      required: ['name'],
+      properties: {
+        id: { type: 'string' }, topic: { type: 'string' }, name: { type: 'string' }, note: { type: 'string' },
+        goal_ids: { type: 'array', items: { type: 'string' } }, properties: { type: 'object' },
+        spans: { type: 'array', items: { type: 'object' } }, x: { type: 'number' }, y: { type: 'number' },
+      },
+    },
+  },
+  {
+    name: 'studio_propose_connector',
+    title: 'Propose Research Connector',
+    description: 'Add a semantic connector between two Tier 2 research notes. Always saved as trust_status="not checked".',
+    inputSchema: {
+      type: 'object',
+      required: ['from', 'to', 'label'],
+      properties: {
+        id: { type: 'string' }, topic: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' },
+        label: { type: 'string' }, why: { type: 'string' }, routing_mode: { type: 'string', enum: ['auto_orthogonal', 'auto_curved', 'manual'] },
+      },
+    },
+  },
+  {
+    name: 'studio_intake_run',
+    title: 'Run Research Inbox Intake',
+    description: 'Process files dropped in research/inbox/ into ThoughtKnot Studio (Tier 2 only).',
+    inputSchema: { type: 'object', properties: { ocrMode: { type: 'string', enum: ['none', 'mock', 'omlx'] }, topic: { type: 'string' }, goalId: { type: 'string' } } },
+  },
+  {
+    name: 'studio_app_snapshot',
+    title: 'Refresh ThoughtKnot Studio UI',
+    description: 'App-only live refresh of Tier 2 research collections.',
+    inputSchema: { type: 'object', properties: { topic: { type: 'string' } } },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+  {
+    name: 'studio_app_save',
+    title: 'Save Studio UI Edit',
+    description: 'App-only save for direct user edits in the Side Pane canvas (cannot self-confirm official).',
+    inputSchema: { type: 'object', required: ['collection', 'record'], properties: { collection: { type: 'string' }, record: { type: 'object' } } },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+  {
+    name: 'studio_compose_page',
+    title: 'Compose Publisher Page',
+    description: 'Compose a multi-view Publisher Page using any built-in or custom page preset without mutating content.',
+    inputSchema: {
+      type: 'object',
+      required: ['pageId'],
+      properties: {
+        pageId: { type: 'string' },
+        presetId: { type: 'string', description: 'Optional preset override (tufte-doc, magazine-brief, dashboard-grid, freeform-canvas, or custom).' },
+      },
+    },
+  },
+  {
+    name: 'studio_draft_mission',
+    title: 'Draft Mission From Official Research',
+    description: 'Generate draft Mission goals and risks from verified official research items (all outputs forced trust_status="not checked").',
+    inputSchema: { type: 'object', properties: { topic: { type: 'string' }, save: { type: 'boolean', description: 'When true, saves draft goals, risks, and derived_from relations as not checked.' } } },
+  },
+  {
+    name: 'studio_backup_status',
+    title: 'SQLCipher Encrypted Backup Status',
+    description: 'Check encrypted SQLCipher DB status and latest VACUUM INTO backup snapshot.',
+    inputSchema: { type: 'object', properties: {} },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+  {
+    name: 'studio_backup_now',
+    title: 'Run Encrypted SQLCipher Backup Now',
+    description: 'Trigger an immediate atomic encrypted VACUUM INTO snapshot via the local SQLCipher daemon.',
+    inputSchema: { type: 'object', properties: {} },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+  {
+    name: 'studio_app_restore',
+    title: 'Restore Previous Version',
+    description: 'App-only forward-logged restore of a record from its journal snapshot.',
+    inputSchema: { type: 'object', required: ['versionId'], properties: { versionId: { type: 'string' } } },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+  {
+    name: 'studio_app_delete',
+    title: 'Delete Studio UI Record',
+    description: 'App-only delete for direct user actions in the Side Pane canvas.',
+    inputSchema: { type: 'object', required: ['collection', 'id'], properties: { collection: { type: 'string' }, id: { type: 'string' } } },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+];

@@ -55,7 +55,7 @@ Follow these rules exactly.
    SET large_reader.status = 'bought' only for a current state.
 5. No schema: the graph is a draft until I say "lock the graph". Then add
    one final block: (<graph>_schema:GraphMeta {graph, schema:'<graph>@1',
-   owner_engine:'engine:mac14', written_by}), one Meta:ElementType per kind
+   owner_engine:'engine:host-a', written_by}), one Meta:ElementType per kind
    {name, kind:'node', origin:'source'} and per link type {name,
    kind:'edge', origin:'source', reading, reverse_name}, each linked
    (<graph>_schema)-[:DECLARES]->(…).
@@ -812,7 +812,7 @@ Marked `excerpt`, so the checker skips it here; remove `· excerpt` in your own 
 // The reverse readings are guesses — check each one.
 (reader_schema:GraphMeta {
     graph: 'reader', schema: 'reader@1',
-    owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+    owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
 
 // ── Kinds of thing ──
 (kind_decision:Meta:ElementType {

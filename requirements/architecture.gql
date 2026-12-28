@@ -17,6 +17,7 @@
 (graph_spec_py:Part {name: 'Graph format library (Python)', path: 'python/graph_spec', guide: 'python/graph_spec/GUIDE.md'}),
 (core_part:Part {name: 'Core', path: 'packages/core', guide: 'packages/core/GUIDE.md'}),
 (research_part:Part {name: 'The research app, inside Claude', path: 'packages/research', claims: 'packages/research/numbers', modules: 'packages/research/src/js', guide: 'packages/research/GUIDE.md'}),
+(studio_part:Part {name: 'ThoughtKnot Studio', path: 'packages/studio', guide: 'packages/studio/GUIDE.md'}),
 (built_in_exports:Part {name: 'Built-in data exports', path: 'packages/core/src/export-data.ts', guide: 'packages/core/GUIDE.md'}),
 // ── Interfaces ──
 (plugin_interface:Interface {name: 'Plug-in interface', file: 'packages/core/src/plugins.ts', contract: 'packages/core/src/plugins-contract.ts', page: 'Writing-a-plug-in', requirements: 'plugin_interface plugin_manifest_limits plugin_contract_suites plugin_theme_tokens'}),
@@ -104,6 +105,8 @@
 (core_hosts:Area {name: 'Host helpers', section: '10', does: 'Small helpers the hosts share: the matrix table, refusal words, the vault folder, the graphs and things last opened, the notes\' earlier versions.', files: 'packages/core/src/hosts/** packages/core/src/recent.ts packages/core/src/since-you-left.ts packages/core/src/note-history.ts'}),
 (core_view_types:Area {name: 'View types', section: '7', does: 'The view types drawn without Graphviz: arcs, blocks, chords, density, ego, force, grid, hive, matrix, plan, pole, treemap.', files: 'packages/core/src/view-types/**'}),
 (core_render:Area {name: 'The rendering rebuild', section: '73', does: 'The new rendering, one way down: the scene of a graph, then rooms, detail, marks and the painters (wiki/Rendering-spec.md).', files: 'packages/core/src/render/*.ts packages/core/src/card-choice.ts'}),
+(studio_core:Area {name: 'ThoughtKnot Studio core', section: '82', does: 'The local encrypted vault, intake pipeline, MCP server, and Publisher engine.', files: 'packages/studio/src/**'}),
+(studio_web:Area {name: 'ThoughtKnot Studio web UI', section: '82', does: 'The visual whiteboard, Mission Map views, Publisher canvas, and MCP App shell.', files: 'packages/studio/web/**'}),
 // ── Areas in their parts ──
 (lib_entry)-[:PART_OF]->(graph_spec_js),
 (lib_reading)-[:PART_OF]->(graph_spec_js),
@@ -183,6 +186,8 @@
 (core_tools)-[:PART_OF]->(core_part),
 (core_hosts)-[:PART_OF]->(core_part),
 (core_view_types)-[:PART_OF]->(core_part),
+(studio_core)-[:PART_OF]->(studio_part),
+(studio_web)-[:PART_OF]->(studio_part),
 // ── Links ──
 (plugins)-[:USES]->(core),
 (apps)-[:USES]->(core),
@@ -191,6 +196,7 @@
 (graph_spec_py)-[:IN_LAYER]->(library),
 (core_part)-[:IN_LAYER]->(core),
 (research_part)-[:IN_LAYER]->(apps),
+(studio_part)-[:IN_LAYER]->(apps),
 // the built-in exports are written to the plug-in interface, so they prove it, but they ship in the core: the core
 // and the apps import them. A plug-in from outside is loaded through the interface instead (plugin_interface, P1)
 (built_in_exports)-[:IN_LAYER]->(core),

@@ -301,10 +301,14 @@ describe('a GPL tool, allowed only where it runs in CI alone and is never shippe
   });
 
   test('the developer-only image installs only what the allowance names for it, and asks for no recommended packages', () => {
-    const images = walk('docker').filter((f) => f.endsWith('.Dockerfile'));
-    assert.deepEqual(images, ['docker/benchmarks.Dockerfile']);
+    const images = walk('docker').filter((f) => f.endsWith('.Dockerfile')).sort();
+    assert.deepEqual(images, ['docker/benchmarks.Dockerfile', 'docker/studio.Dockerfile']);
     for (const image of images) {
       const found = aptInstalls(image, { image: read(image).split('\n') });
+      if (image === 'docker/studio.Dockerfile') {
+        assert.equal(found.length, 0, `${image} must install zero apt packages`);
+        continue;
+      }
       assert.ok(found.length > 0, `the control: ${image}'s installs are found`);
       for (const { name, bare } of found) {
         assert.ok(tools()[name]?.images?.includes(image), `${image} installs ${name}, not on the allowance for it`);

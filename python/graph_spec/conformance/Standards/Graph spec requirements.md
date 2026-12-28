@@ -47,7 +47,7 @@ python3 zzSupport/_scripts/graph-spec-trace.py --check    # check only; exit 1 o
 ```gql
 // graph: schema · SCHEMA spec-requirements@1 · the graph spec's own rules, as a graph (§5)
 INSERT
- (meta:Meta:GraphMeta {id: 'meta:schema/spec-requirements@1', graph: 'schema', schema: 'spec-requirements@1', owner_engine: 'engine:mac14', as_of: DATE '2026-10-06', written_by: 'ea/sara@mac14'}),
+ (meta:Meta:GraphMeta {id: 'meta:schema/spec-requirements@1', graph: 'schema', schema: 'spec-requirements@1', owner_engine: 'engine:host-a', as_of: DATE '2026-10-06', written_by: 'ea/sara@host-a'}),
  (t_Section:Meta:ElementType {id: 'meta:spec-requirements@1:Section', kind: 'node', name: 'Section', origin: 'source'}), (meta)-[:DECLARES]->(t_Section),
  (t_Requirement:Meta:ElementType {id: 'meta:spec-requirements@1:Requirement', kind: 'node', name: 'Requirement', origin: 'source'}), (meta)-[:DECLARES]->(t_Requirement),
  (t_Wording:Meta:ElementType {id: 'meta:spec-requirements@1:Wording', kind: 'node', name: 'Wording', origin: 'source'}), (meta)-[:DECLARES]->(t_Wording),

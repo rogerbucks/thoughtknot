@@ -1,0 +1,122 @@
+/* Publisher Page Engine stylesheet (responsive multi-view flow, float wrapping, Tufte margin rail, and Snap-to-PDF print). */
+
+.tk-pub-page {
+  --pub-gap: 18px;
+  --pub-max: 1160px;
+  max-width: var(--pub-max);
+  margin: 0 auto;
+  padding: 20px;
+  display: block;
+}
+
+/* Preset: Tufte Document (wide reading column + right margin rail on >= 1100px) */
+.tk-pub-page[data-preset='tufte-doc'] .tk-pub-block {
+  position: relative;
+  margin-bottom: var(--pub-gap);
+}
+
+@media (min-width: 1100px) {
+  .tk-pub-page[data-preset='tufte-doc'] {
+    padding-right: 320px;
+  }
+  .tk-pub-page[data-preset='tufte-doc'] .tk-pub-margin-notes {
+    position: absolute;
+    top: 0;
+    right: -300px;
+    width: 276px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+}
+
+/* Preset: Magazine Brief (publisher flow with floated images/charts & wrapped prose) */
+.tk-pub-page[data-preset='magazine-brief'] .tk-pub-flow::after {
+  content: '';
+  display: table;
+  clear: both;
+}
+
+.tk-pub-page[data-preset='magazine-brief'] .tk-pub-block[data-span='float-right'] {
+  float: right;
+  width: 42%;
+  margin: 0 0 14px 20px;
+  shape-outside: margin-box;
+}
+
+.tk-pub-page[data-preset='magazine-brief'] .tk-pub-block[data-span='float-left'] {
+  float: left;
+  width: 40%;
+  margin: 0 20px 14px 0;
+  shape-outside: margin-box;
+}
+
+.tk-pub-page[data-preset='magazine-brief'] .tk-pub-block[data-span='full'][data-wrap='break'] {
+  clear: both;
+  width: 100%;
+  margin: 18px 0;
+}
+
+@media (max-width: 760px) {
+  .tk-pub-page[data-preset='magazine-brief'] .tk-pub-block[data-span='float-right'],
+  .tk-pub-page[data-preset='magazine-brief'] .tk-pub-block[data-span='float-left'] {
+    float: none;
+    width: 100%;
+    margin: 0 0 14px 0;
+  }
+}
+
+/* Preset: Executive Dashboard Grid */
+.tk-pub-page[data-preset='dashboard-grid'] .tk-pub-flow {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tk-pub-page[data-preset='dashboard-grid'] .tk-pub-block[data-span='full'] {
+  grid-column: span 12;
+}
+.tk-pub-page[data-preset='dashboard-grid'] .tk-pub-block[data-span='half'] {
+  grid-column: span 6;
+}
+.tk-pub-page[data-preset='dashboard-grid'] .tk-pub-block[data-span='third'] {
+  grid-column: span 4;
+}
+
+@media (max-width: 900px) {
+  .tk-pub-page[data-preset='dashboard-grid'] .tk-pub-block[data-span='half'],
+  .tk-pub-page[data-preset='dashboard-grid'] .tk-pub-block[data-span='third'] {
+    grid-column: span 12;
+  }
+}
+
+/* Opaque Tier 1 Private Stub (never shows Tier 1 text) */
+.tk-pub-private-stub {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px dashed var(--border, #64748b);
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+/* Snap-to-PDF / Print Publisher Stylesheet */
+@media print {
+  header,
+  .toolbar,
+  .inspector,
+  .tk-pub-edit-chrome {
+    display: none !important;
+  }
+  .tk-pub-page {
+    max-width: none;
+    padding: 0;
+    color: #111827;
+    background: #ffffff;
+  }
+  .tk-pub-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
