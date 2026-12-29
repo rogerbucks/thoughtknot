@@ -89,7 +89,7 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
       value: cfg.omlxUrl || 'http://127.0.0.1:8080/v1',
       placeholder: 'http://127.0.0.1:8080/v1',
     });
-    const fStepInWrap = mk('label', 'settings-field');
+    const fStepInWrap = mk('label', 'settings-field settings-checkbox');
     const fStepIn = mk('input');
     fStepIn.type = 'checkbox';
     fStepIn.checked = Boolean(cfg.stepInOnDoubleClick);

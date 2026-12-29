@@ -1,5 +1,9 @@
 /* Stage 2 Core Layouts, Chrome/Nesting, View Overrides, Slash Palette & Ink Anywhere (#3115 Slice 4) */
 
+.stage2-wrap[hidden] {
+  display: none;
+}
+
 .stage2-wrap {
   position: relative;
   flex: 1;
@@ -39,6 +43,44 @@
   position: relative;
   flex: 1;
   min-height: 280px;
+}
+
+.tk-stage2-unavailable {
+  max-width: 560px;
+  margin: 24px auto;
+  padding: 18px 20px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  background: var(--panel, rgba(30, 41, 59, 0.78));
+  color: var(--text, #f1f5f9);
+}
+
+.tk-stage2-unavailable-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.tk-stage2-unavailable-desc {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.tk-stage2-unavailable-desc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.tk-stage2-unavailable-detail {
+  margin: 0 0 14px;
+}
+
+.tk-stage2-unavailable-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .tk-ink-overlay {
