@@ -436,7 +436,7 @@ dialog::backdrop {
   min-height: 1.2em;
 }
 
-.settings-dialog {
+.settings-dialog:not(.tk-settings-dialog) {
   max-width: 620px;
   max-height: 86vh;
   overflow-y: auto;

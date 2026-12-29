@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/stage4-multimedia-ink.css" />
     <link rel="stylesheet" href="/stage2-slice5.css" />
     <link rel="stylesheet" href="/stage3-search-groupings.css" />
+    <link rel="stylesheet" href="/settings-dialog.css" />
     <title>ThoughtKnot</title>
   </head>
   <body>
@@ -30,7 +31,7 @@
         </select>
         <input id="search-input" type="search" placeholder="Search notes, OCR, goals…" aria-label="Search vault" />
         <button id="btn-vault-lock" type="button" class="btn-secondary">Private Locked</button>
-        <button id="btn-settings" type="button" class="btn-secondary">⚙ App Settings</button>
+        <button id="btn-settings" type="button" class="btn-secondary" title="Settings (⌘, / Ctrl+,)">⚙ Settings</button>
         <a id="link-unified-app" href="/app" class="btn-secondary">Open ThoughtKnot</a>
         <button id="btn-confirms" type="button" class="btn-warn" hidden>Confirm (0)</button>
         <button id="btn-auth" type="button" class="btn-secondary">Sign In</button>
@@ -186,14 +187,19 @@
       </form>
     </dialog>
 
-    <!-- Host-owned App Settings & Encrypted Secrets Dialog -->
-    <dialog id="settings-dialog" class="host-dialog settings-dialog"></dialog>
+    <!-- Unified Tabbed & Searchable Settings Dialog -->
+    <dialog
+      id="settings-dialog"
+      class="host-dialog settings-dialog tk-settings-dialog"
+      aria-labelledby="settings-dialog-title"
+    ></dialog>
 
     <!-- Host-owned Blocking Setup & Repair Dialog -->
     <dialog id="setup-repair-dialog" class="host-dialog settings-dialog"></dialog>
 
     <script src="/setup-repair-ui.js"></script>
     <script src="/passkey-client.js"></script>
+    <script src="/settings-dialog.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

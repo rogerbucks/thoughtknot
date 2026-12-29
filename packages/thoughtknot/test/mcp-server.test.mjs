@@ -86,23 +86,25 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
       html.indexOf('id="btnPrint"') > html.indexOf('id="lensPublisher"'),
       'Expected Print to appear in Publish controls, not the top icon bar',
     );
-    const settingsPanelIdx = html.indexOf('id="themeMenuPanel"');
+    const settingsBtnIdx = html.indexOf('id="themeMenuBtn"');
+    const settingsDialogIdx = html.indexOf('id="settingsDialog"');
     const settingsDisplayIdx = html.indexOf('id="settingsDisplaySection"');
     const zoomCtrlIdx = html.indexOf('class="ui-zoom-ctrl"');
     const navTabsIdx = html.indexOf('class="mm-nav-tabs"');
+    assert.ok(!html.includes('id="themeMenuPanel"'), 'Expected cramped #themeMenuPanel popover to be replaced');
     assert.ok(
-      settingsPanelIdx > 0 && settingsDisplayIdx > settingsPanelIdx,
-      'Expected Settings popover to house System + Display sections',
+      settingsDialogIdx > 0 && settingsDisplayIdx > settingsDialogIdx,
+      'Expected unified tabbed Settings dialog to house System + Display sections',
     );
     for (const movedId of ['btnBackup', 'btnRefresh', 'btnHistory']) {
       const idx = html.indexOf(`id="${movedId}"`);
       assert.ok(
-        idx > settingsPanelIdx && idx < settingsDisplayIdx,
-        `Expected ${movedId} to live inside the Settings popover`,
+        idx > settingsDialogIdx && idx < settingsDisplayIdx,
+        `Expected ${movedId} to live inside the unified Settings dialog`,
       );
     }
     assert.ok(
-      zoomCtrlIdx > settingsDisplayIdx && zoomCtrlIdx < navTabsIdx,
+      settingsBtnIdx > 0 && zoomCtrlIdx > settingsBtnIdx && zoomCtrlIdx < navTabsIdx,
       'Expected UI zoom control to be the rightmost control in the top icon bar',
     );
     assert.ok(

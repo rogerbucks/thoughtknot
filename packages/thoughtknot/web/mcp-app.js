@@ -55,6 +55,7 @@
     sqlcipherConnected: false,
     sqlcipherError: '',
     backupStatus: null,
+    appSettingsStatus: null,
     selected: null,
     connectFrom: null,
     stroke: null,
@@ -80,7 +81,10 @@
     settingsVaultMeta: $('settingsVaultMeta'),
     settingsAppMeta: $('settingsAppMeta'),
     settingsConnList: $('settingsConnList'),
-    themeMenuPanel: $('themeMenuPanel'),
+    settingsDialog: $('settingsDialog'),
+    themeMenuBtn: $('themeMenuBtn'),
+    settingsSystemSection: $('settingsSystemSection'),
+    settingsDisplaySection: $('settingsDisplaySection'),
     canvasToolbar: $('canvasToolbar'),
     stage: $('stage'),
     setupRepairOverlay: $('setupRepairOverlay'),
@@ -188,6 +192,7 @@
     state.sqlcipherConnected = Boolean(snap.sqlcipherConnected);
     state.sqlcipherError = snap.sqlcipherError || '';
     state.backupStatus = snap.backupStatus || null;
+    state.appSettingsStatus = snap.appSettingsStatus || null;
     state.setupStatus = snap.setupStatus || null;
     const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
 
@@ -229,6 +234,7 @@
       el.settingsAppMeta.textContent = `${ox} · ${fm} · ${sc} · Mailbox: ${as.fastmailMailbox || 'References'}`;
     }
     syncConnectionRows(snap.appSettingsStatus);
+    if (settingsCtrl) settingsCtrl.refreshReadOnlyStatus();
     if (el.btnBackup) {
       el.btnBackup.title = vaultConn + vaultSnapInfo;
     }
@@ -1748,9 +1754,11 @@
       renderAll();
     };
   }
+  let settingsCtrl = null;
+
   if (el.btnHistory) {
     el.btnHistory.onclick = () => {
-      if (el.themeMenuPanel) el.themeMenuPanel.hidden = true;
+      if (settingsCtrl) settingsCtrl.close();
       state.lens = state.lens === 'history' ? state.lastWorkspaceLens || 'mission' : 'history';
       renderAll();
     };
@@ -1889,7 +1897,7 @@
   }
   if (el.btnPasskeys && el.passkeysDialog && el.passkeysDialogBody) {
     el.btnPasskeys.onclick = () => {
-      if (el.themeMenuPanel) el.themeMenuPanel.hidden = true;
+      if (settingsCtrl) settingsCtrl.close();
       if (typeof window.__tkHostApi !== 'function') return;
       if (!el.passkeysDialog.open) el.passkeysDialog.showModal();
       if (window.__TK_PASSKEYS__?.mountPasskeyManager) {
@@ -1902,6 +1910,38 @@
     window.addEventListener('DOMContentLoaded', syncPasskeysButtonVisibility);
     syncPasskeysButtonVisibility();
   }
+
+  function initSettingsDialog() {
+    if (!el.settingsDialog || !window.__TK_SETTINGS_DIALOG__?.createSettingsDialog) return;
+    const hostApi = typeof window.__tkHostApi === 'function' ? (url, opts) => window.__tkHostApi(url, opts) : null;
+    settingsCtrl = window.__TK_SETTINGS_DIALOG__.createSettingsDialog({
+      dialog: el.settingsDialog,
+      openTrigger: el.themeMenuBtn,
+      titleText: 'ThoughtKnot Settings',
+      hostApi,
+      setStatus,
+      existingNodes: {
+        systemSection: el.settingsSystemSection,
+        displaySection: el.settingsDisplaySection,
+        appMeta: el.settingsAppMeta,
+        connList: el.settingsConnList,
+      },
+      getReadOnlyStatus: () => state.appSettingsStatus,
+      onSignInRequest:
+        hostApi && window.__TK_PASSKEYS__?.openNativeAuthDialog
+          ? async () => {
+              try {
+                await window.__TK_PASSKEYS__.openNativeAuthDialog();
+                await settingsCtrl?.reloadHost();
+              } catch (err) {
+                setStatus(err?.message || 'Sign-in cancelled.');
+              }
+            }
+          : null,
+    });
+  }
+  initSettingsDialog();
+
   ['Select', 'Note', 'Connect', 'Ink', 'Lasso'].forEach((k) => {
     $('tool' + k).onclick = () => setTool(k.toLowerCase());
   });

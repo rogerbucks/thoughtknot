@@ -26,10 +26,16 @@
   };
 
   const prefs = Object.assign({}, DEFAULTS);
+  const listeners = new Set();
   try {
     const saved = JSON.parse(window.localStorage.getItem('tk-studio:ui-prefs') || '{}');
     if (saved && typeof saved === 'object') Object.assign(prefs, saved);
   } catch (_) {}
+
+  function notifyListeners() {
+    const snap = Object.assign({}, prefs);
+    for (const fn of listeners) fn(snap);
+  }
 
   function savePrefs() {
     try {
@@ -70,155 +76,47 @@
     const zLbl = document.getElementById('zoomResetBtn');
     if (zLbl) zLbl.textContent = Math.round(z * 100) + '%';
     savePrefs();
+    notifyListeners();
   }
+
+  window.__TK_UI_PREFS__ = {
+    getPrefs: () => Object.assign({}, prefs),
+    activeSide,
+    setPref: (key, value) => {
+      prefs[key] = value;
+      applyPrefs();
+    },
+    setZoom: (z) => {
+      prefs.uiZoom = Math.max(0.5, Math.min(1.5, Math.round(Number(z || 1) * 10) / 10));
+      applyPrefs();
+    },
+    applyPreset: (presetId, side) => {
+      const cfg = TYPO_PRESETS[presetId];
+      if (!cfg) return;
+      const cap = (side || activeSide()) === 'dark' ? 'dark' : 'light';
+      prefs[cap + 'FontSize'] = cfg.fontSize;
+      prefs[cap + 'FontWeight'] = cfg.fontWeight;
+      prefs[cap + 'HeadWeight'] = cfg.headWeight;
+      prefs[cap + 'SmallSize'] = cfg.smallSize;
+      prefs[cap + 'SmallWeight'] = cfg.smallWeight;
+      applyPrefs();
+    },
+    resetDefaults: () => {
+      Object.assign(prefs, DEFAULTS);
+      applyPrefs();
+    },
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    applyPrefs,
+  };
 
   function mk(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
-  }
-
-  function renderThemePopover() {
-    const panel = document.getElementById('settingsDisplaySection') || document.getElementById('themeMenuPanel');
-    if (!panel) return;
-    panel.textContent = '';
-    const side = activeSide();
-    const cap = side === 'dark' ? 'dark' : 'light';
-
-    // 1. Mode (Auto / Light / Dark)
-    const secMode = mk('div', 'tp-section');
-    secMode.appendChild(mk('div', 'tp-title', 'Appearance Mode (⌥⇧T)'));
-    const modeRow = mk('div', 'tp-btn-grid');
-    for (const [m, lbl] of [
-      ['auto', 'Auto'],
-      ['light', 'Light'],
-      ['dark', 'Dark'],
-    ]) {
-      const b = mk('button', 'tp-chip' + (prefs.themeMode === m ? ' active' : ''), lbl);
-      b.type = 'button';
-      b.onclick = () => {
-        prefs.themeMode = m;
-        applyPrefs();
-        renderThemePopover();
-      };
-      modeRow.appendChild(b);
-    }
-    secMode.appendChild(modeRow);
-    panel.appendChild(secMode);
-
-    // 2. Quick Pairs
-    const secPairs = mk('div', 'tp-section');
-    secPairs.appendChild(mk('div', 'tp-title', 'Quick Theme Pairs'));
-    const pairRow = mk('div', 'tp-btn-grid');
-    for (const [lbl, l, d] of [
-      ['Blue Cockpit', 'blue-white', 'midnight-slate'],
-      ['Reading', 'soft-paper', 'near-black'],
-      ['Warm Focus', 'warm-linen', 'deep-forest'],
-    ]) {
-      const b = mk('button', 'tp-chip' + (prefs.lightTheme === l && prefs.darkTheme === d ? ' active' : ''), lbl);
-      b.type = 'button';
-      b.onclick = () => {
-        prefs.lightTheme = l;
-        prefs.darkTheme = d;
-        applyPrefs();
-        renderThemePopover();
-      };
-      pairRow.appendChild(b);
-    }
-    secPairs.appendChild(pairRow);
-    panel.appendChild(secPairs);
-
-    // 3. Light & Dark Slot Pickers
-    const secSlots = mk('div', 'tp-section');
-    secSlots.appendChild(mk('div', 'tp-title', 'Light Slot · Dark Slot'));
-    const lRow = mk('div', 'tp-btn-grid');
-    for (const [id, lbl] of [
-      ['blue-white', 'Blue & White'],
-      ['soft-paper', 'Soft Paper'],
-      ['warm-linen', 'Warm Linen'],
-    ]) {
-      const b = mk('button', 'tp-chip' + (prefs.lightTheme === id ? ' active' : ''), lbl);
-      b.type = 'button';
-      b.onclick = () => {
-        prefs.lightTheme = id;
-        applyPrefs();
-        renderThemePopover();
-      };
-      lRow.appendChild(b);
-    }
-    const dRow = mk('div', 'tp-btn-grid');
-    for (const [id, lbl] of [
-      ['midnight-slate', 'Midnight Slate'],
-      ['near-black', 'Near Black'],
-      ['deep-forest', 'Deep Forest'],
-    ]) {
-      const b = mk('button', 'tp-chip' + (prefs.darkTheme === id ? ' active' : ''), lbl);
-      b.type = 'button';
-      b.onclick = () => {
-        prefs.darkTheme = id;
-        applyPrefs();
-        renderThemePopover();
-      };
-      dRow.appendChild(b);
-    }
-    secSlots.appendChild(lRow);
-    secSlots.appendChild(dRow);
-    panel.appendChild(secSlots);
-
-    // 4. Typography Presets + 5 Knobs for active side (ArbuxSans / ArbuxMono)
-    const secTypo = mk('div', 'tp-section');
-    secTypo.appendChild(mk('div', 'tp-title', 'Arbux Typography (' + side.toUpperCase() + ' side)'));
-    const preRow = mk('div', 'tp-btn-grid');
-    for (const [pid, cfg] of Object.entries(TYPO_PRESETS)) {
-      const b = mk('button', 'tp-chip', pid.replace('-', ' '));
-      b.type = 'button';
-      b.onclick = () => {
-        prefs[cap + 'FontSize'] = cfg.fontSize;
-        prefs[cap + 'FontWeight'] = cfg.fontWeight;
-        prefs[cap + 'HeadWeight'] = cfg.headWeight;
-        prefs[cap + 'SmallSize'] = cfg.smallSize;
-        prefs[cap + 'SmallWeight'] = cfg.smallWeight;
-        applyPrefs();
-        renderThemePopover();
-      };
-      preRow.appendChild(b);
-    }
-    secTypo.appendChild(preRow);
-
-    const knobs = [
-      ['Body Size', cap + 'FontSize', [12, 13, 14, 15], 'px'],
-      ['Body Weight', cap + 'FontWeight', [350, 400, 450, 500], ''],
-      ['Heading Weight', cap + 'HeadWeight', [500, 600, 700, 800], ''],
-      ['Small Size', cap + 'SmallSize', [10, 11, 12, 13], 'px'],
-      ['Small Weight', cap + 'SmallWeight', [400, 500, 600, 700], ''],
-    ];
-    for (const [lbl, key, vals, unit] of knobs) {
-      const r = mk('div', 'tp-row');
-      r.appendChild(mk('span', '', lbl));
-      const g = mk('div', 'tp-btn-grid');
-      for (const v of vals) {
-        const b = mk('button', 'tp-chip' + (prefs[key] === v ? ' active' : ''), v + unit);
-        b.type = 'button';
-        b.onclick = () => {
-          prefs[key] = v;
-          applyPrefs();
-          renderThemePopover();
-        };
-        g.appendChild(b);
-      }
-      r.appendChild(g);
-      secTypo.appendChild(r);
-    }
-    const resetBtn = mk('button', 'tp-chip', '↺ Reset Defaults');
-    resetBtn.type = 'button';
-    resetBtn.onclick = () => {
-      Object.assign(prefs, DEFAULTS);
-      applyPrefs();
-      renderThemePopover();
-    };
-    secTypo.appendChild(resetBtn);
-    panel.appendChild(secTypo);
   }
 
   // Floating Filter Bar (highlights matches in #lensStage and steps with Enter / Shift+Enter)
@@ -289,18 +187,6 @@
 
   function wireChrome() {
     applyPrefs();
-    const btnTheme = document.getElementById('themeMenuBtn');
-    const panel = document.getElementById('themeMenuPanel');
-    if (btnTheme && panel) {
-      btnTheme.onclick = (ev) => {
-        ev.stopPropagation();
-        panel.hidden = !panel.hidden;
-        if (!panel.hidden) renderThemePopover();
-      };
-      document.addEventListener('click', (ev) => {
-        if (!panel.hidden && !panel.contains(ev.target) && !btnTheme.contains(ev.target)) panel.hidden = true;
-      });
-    }
 
     const zOut = document.getElementById('zoomOutBtn');
     const zIn = document.getElementById('zoomInBtn');
@@ -376,8 +262,7 @@
           applyPrefs();
         } else if (ev.key === 'Escape') {
           if (document.querySelector('dialog[open]')) return;
-          if (panel && !panel.hidden) panel.hidden = true;
-          else if (!bar.classList.contains('is-collapsed')) closeBar();
+          if (!bar.classList.contains('is-collapsed')) closeBar();
         }
       });
     }

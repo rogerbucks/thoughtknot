@@ -433,7 +433,7 @@ test('UI parity and safety guards for connection testing across host and MCP App
   assert.ok(html.includes('thoughtknot_test_connection'));
   assert.ok(html.includes('/api/host/settings/test-connection'));
 
-  const settingsJs = fs.readFileSync(path.join(PKG_DIR, 'web', 'settings-view.js'), 'utf8');
+  const settingsJs = fs.readFileSync(path.join(PKG_DIR, 'web', 'settings-dialog.js'), 'utf8');
   assert.ok(settingsJs.includes('/api/host/settings/test-connection'));
   assert.ok(settingsJs.includes('omlxStartupWaitSec'));
   assert.ok(settingsJs.includes('Test SQLCipher Connection'));

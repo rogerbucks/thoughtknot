@@ -2756,6 +2756,7 @@ dialog::backdrop {
   .floating-filter-bar,
   .tk-note-composer-dialog,
   .tk-notes-overlay-dialog,
+  .tk-settings-dialog,
   .theme-popover,
   .mm-drawer,
   .mm-status-bar {
