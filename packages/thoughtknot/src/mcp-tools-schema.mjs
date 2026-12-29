@@ -76,13 +76,6 @@ export const LIVE_MISSION_STORES = [
   'situations',
 ];
 
-export function normalizeLegacyToolName(name) {
-  const s = String(name || '');
-  if (s === 'open_thoughtknot_studio') return 'open_thoughtknot';
-  if (s.startsWith('studio_')) return `thoughtknot_${s.slice('studio_'.length)}`;
-  return s;
-}
-
 export const THOUGHTKNOT_TOOLS = [
   {
     name: 'open_thoughtknot',

@@ -1,5 +1,5 @@
 // Regression guard: prevent user-visible "Studio" branding from returning,
-// and verify backwards-compatible fallbacks for existing vaults, settings, tool names, and routes.
+// and verify that silent legacy studio-* runtime fallbacks are removed (fail-loud).
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -75,14 +75,12 @@ test('zero user-visible "Studio" branding across UI, MCP schemas, package metada
     const rel = path.relative(REPO_ROOT, fp);
     const lines = fs.readFileSync(fp, 'utf8').split('\n');
     lines.forEach((line, idx) => {
-      // Allow backwards-compatible matcher for pre-existing legacy starter topics.
       if (
         (rel.endsWith('stage2-slash-actions.js') || rel.endsWith('mcp-app.js')) &&
         line.includes("=== 'Main Studio'")
       ) {
         return;
       }
-      // Allow CSS migration comment.
       if (rel.endsWith('mission-theme.css') && line.trim().startsWith('/*')) return;
       const m = BANNED_BRANDING_RE.exec(line);
       if (m) violations.push(`${rel}:${idx + 1}: "${m[0]}"`);
@@ -91,7 +89,7 @@ test('zero user-visible "Studio" branding across UI, MCP schemas, package metada
   assert.deepEqual(violations, [], `Found leftover user-visible Studio branding:\n${violations.join('\n')}`);
 });
 
-test('MCP server identity and tool catalog use canonical thoughtknot names with legacy aliases working', async () => {
+test('MCP server identity and tools are strictly canonical and refuse legacy aliases', async () => {
   assert.equal(SERVER_INFO.name, 'thoughtknot');
   assert.equal(APP_URI, 'ui://thoughtknot/app.html');
 
@@ -109,15 +107,14 @@ test('MCP server identity and tool catalog use canonical thoughtknot names with 
       assert.ok(!name.toLowerCase().includes('studio'), `Tool name still contains studio: ${name}`);
     }
 
-    // Legacy tool names remain callable for backwards compatibility.
     const legacyOpen = await handleRequest({
       jsonrpc: '2.0',
       id: 2,
       method: 'tools/call',
       params: { name: 'open_thoughtknot_studio', arguments: {} },
     });
-    assert.equal(legacyOpen.result.isError, undefined);
-    assert.ok(legacyOpen.result.structuredContent.counts);
+    assert.equal(legacyOpen.error.code, -32602);
+    assert.match(legacyOpen.error.message, /Unknown tool/i);
 
     const legacySnap = await handleRequest({
       jsonrpc: '2.0',
@@ -125,50 +122,49 @@ test('MCP server identity and tool catalog use canonical thoughtknot names with 
       method: 'tools/call',
       params: { name: 'studio_app_snapshot', arguments: {} },
     });
-    assert.equal(legacySnap.result.isError, undefined);
-    assert.ok(legacySnap.result.structuredContent.activeTopic);
+    assert.equal(legacySnap.error.code, -32602);
+    assert.match(legacySnap.error.message, /Unknown tool/i);
     close();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('Backwards compatibility: legacy studio.json, studio-vault, STUDIO_VAULT_ROOT, /studio, /api/studio/rpc, and x-studio-csrf', async () => {
-  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-compat-home-'));
+test('Fail-loud: legacy studio.json, studio-vault, STUDIO_VAULT_ROOT, /studio, /api/studio/rpc, and x-studio-csrf are not silently accepted', async () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-strict-home-'));
   const cfgDir = path.join(fakeHome, '.config', 'thoughtknot');
   const legacyVault = path.join(fakeHome, '.thoughtknot', 'studio-vault');
+  const canonicalVault = path.join(fakeHome, '.thoughtknot', 'vault');
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
   fs.mkdirSync(cfgDir, { recursive: true });
   fs.mkdirSync(legacyVault, { recursive: true });
   fs.writeFileSync(path.join(cfgDir, 'studio.json'), JSON.stringify({ fastmailMailbox: 'LegacyMail' }));
 
   try {
-    // 1. Settings reads legacy studio.json when thoughtknot.json is absent.
+    // 1. Settings does NOT silently read legacy studio.json.
     const settings = new AppSettingsStore({ configDir: cfgDir });
-    assert.equal(settings.getSettings().fastmailMailbox, 'LegacyMail');
+    assert.equal(settings.getSettings().fastmailMailbox, 'References');
 
-    // 2. Default vault falls back to ~/.thoughtknot/studio-vault when ~/.thoughtknot/vault is absent.
-    assert.equal(resolveDefaultVaultRoot(fakeHome, {}), legacyVault);
-    assert.equal(resolveDefaultVaultRoot(fakeHome, { STUDIO_VAULT_ROOT: '/custom/legacy' }), '/custom/legacy');
+    // 2. Default vault ignores STUDIO_VAULT_ROOT and does NOT fall back to studio-vault.
+    assert.equal(resolveDefaultVaultRoot(fakeHome, {}), canonicalVault);
+    assert.equal(resolveDefaultVaultRoot(fakeHome, { STUDIO_VAULT_ROOT: '/custom/legacy' }), canonicalVault);
     assert.equal(
-      resolveDefaultVaultRoot(fakeHome, {
-        THOUGHTKNOT_VAULT_ROOT: '/custom/new',
-        STUDIO_VAULT_ROOT: '/custom/legacy',
-      }),
+      resolveDefaultVaultRoot(fakeHome, { THOUGHTKNOT_VAULT_ROOT: '/custom/new', STUDIO_VAULT_ROOT: '/custom/legacy' }),
       '/custom/new',
     );
 
-    // 3. Legacy /studio HTML, /api/studio/rpc, and x-studio-csrf continue to work.
+    // 3. Legacy /studio HTML, /api/studio/rpc, and x-studio-csrf are rejected.
+    const cleanVault = path.join(fakeHome, 'clean-vault');
+    fs.mkdirSync(cleanVault, { recursive: true });
     const { server, accessSecret } = createStudioServer({
-      vaultRoot: legacyVault,
+      vaultRoot: cleanVault,
       configDir: cfgDir,
       autoLockMs: 0,
       researchKeyHex,
     });
     try {
       const legacyPage = await dispatchHttp(server, { url: '/studio' });
-      assert.equal(legacyPage.status, 200);
-      assert.ok(legacyPage.text.includes('<title>ThoughtKnot</title>'));
+      assert.equal(legacyPage.status, 404);
 
       const login = await dispatchHttp(server, {
         method: 'POST',
@@ -179,14 +175,21 @@ test('Backwards compatibility: legacy studio.json, studio-vault, STUDIO_VAULT_RO
       const cookie = login.headers['set-cookie'].split(';')[0];
       const { csrf } = login.json();
 
+      const legacyCsrf = await dispatchHttp(server, {
+        method: 'POST',
+        url: '/api/thoughtknot/rpc',
+        headers: { cookie, 'x-studio-csrf': csrf, 'content-type': 'application/json' },
+        body: { name: 'thoughtknot_app_snapshot', arguments: {} },
+      });
+      assert.equal(legacyCsrf.status, 403);
+
       const legacyRpc = await dispatchHttp(server, {
         method: 'POST',
         url: '/api/studio/rpc',
-        headers: { cookie, 'x-studio-csrf': csrf, 'content-type': 'application/json' },
-        body: { name: 'studio_app_snapshot', arguments: {} },
+        headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
+        body: { name: 'thoughtknot_app_snapshot', arguments: {} },
       });
-      assert.equal(legacyRpc.status, 200);
-      assert.ok(legacyRpc.json().structuredContent.activeTopic);
+      assert.equal(legacyRpc.status, 404);
     } finally {
       await new Promise((r) => server.close(r));
     }

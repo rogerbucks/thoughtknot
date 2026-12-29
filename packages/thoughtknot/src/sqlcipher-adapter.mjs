@@ -160,8 +160,7 @@ export function resolveConfiguredSqlCipherAdapter({
       savedCfg = {};
     }
   }
-  const scUrl =
-    env.THOUGHTKNOT_SQLCIPHER_URL || env.STUDIO_SQLCIPHER_URL || userCfg.sqlcipherUrl || savedCfg.sqlcipherUrl || '';
+  const scUrl = env.THOUGHTKNOT_SQLCIPHER_URL || userCfg.sqlcipherUrl || savedCfg.sqlcipherUrl || '';
   if (!scUrl) return null;
   let sealedScTok = '';
   if (appSettings) {
@@ -176,7 +175,6 @@ export function resolveConfiguredSqlCipherAdapter({
   const scTok =
     sealedScTok ||
     env.THOUGHTKNOT_SQLCIPHER_TOKEN ||
-    env.STUDIO_SQLCIPHER_TOKEN ||
     (typeof readKeychainSecret === 'function' ? readKeychainSecret(kcService, kcAccount) : '');
   return scTok ? new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scTok, fetchImpl }) : null;
 }

@@ -80,6 +80,7 @@
     themeMenuPanel: $('themeMenuPanel'),
     canvasToolbar: $('canvasToolbar'),
     stage: $('stage'),
+    setupRepairOverlay: $('setupRepairOverlay'),
     lensStage: $('lensStage'),
     edges: $('edges'),
     ink: $('ink'),
@@ -174,17 +175,22 @@
     }
     state.sqlcipherConnected = Boolean(snap.sqlcipherConnected);
     state.backupStatus = snap.backupStatus || null;
+    state.setupStatus = snap.setupStatus || null;
 
     if (el.dbBadge) {
-      el.dbBadge.hidden = state.sqlcipherConnected;
-      if (!state.sqlcipherConnected) {
+      el.dbBadge.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
+      if (state.setupStatus?.needsSetup) {
+        el.dbBadge.textContent = '⚠ Setup Required';
+        el.dbBadge.className = 'mm-badge warn';
+        el.dbBadge.title = 'Setup & Repair required before opening vault data';
+      } else if (!state.sqlcipherConnected) {
         el.dbBadge.textContent = '⚠ Local Vault';
         el.dbBadge.className = 'mm-badge warn';
         el.dbBadge.title = 'SQLCipher daemon disconnected — using local vault fallback';
       }
     }
     if (el.settingsAlertDot) {
-      el.settingsAlertDot.hidden = state.sqlcipherConnected;
+      el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
     const vaultConn = state.sqlcipherConnected ? 'SQLCipher AES-256 · Live' : 'Local Vault (disconnected)';
     const vaultSnapInfo = state.backupStatus
@@ -1093,6 +1099,29 @@
   window.__TK_RENDER_QUICK_CANVAS__ = () => renderCanvas();
 
   function renderAll() {
+    if (state.setupStatus?.needsSetup && el.setupRepairOverlay && window.__TK_SETUP_REPAIR__) {
+      if (stage2Host) stage2Host.hideCanvasChrome();
+      el.stage.hidden = true;
+      el.canvasToolbar.hidden = true;
+      el.lensStage.hidden = true;
+      el.setupRepairOverlay.hidden = false;
+      const hostApi = typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null;
+      window.__TK_SETUP_REPAIR__.renderSetupRepairPanel(el.setupRepairOverlay, {
+        doc: document,
+        setupStatus: state.setupStatus,
+        hostApiAvailable: Boolean(hostApi),
+        onMigrate: hostApi ? () => hostApi('/api/host/setup/migrate', { method: 'POST', body: {} }) : null,
+        onPointFolder: hostApi
+          ? (vaultRoot) => hostApi('/api/host/setup/point-folder', { method: 'POST', body: { vaultRoot } })
+          : null,
+        onStartFresh: hostApi
+          ? () => hostApi('/api/host/setup/start-fresh', { method: 'POST', body: { confirm: true } })
+          : null,
+        onRecheck: () => callTool('thoughtknot_app_snapshot', {}).then((r) => applySnapshot(r.structuredContent)),
+      });
+      return;
+    }
+    if (el.setupRepairOverlay) el.setupRepairOverlay.hidden = true;
     el.topicSelect.textContent = '';
     for (const t of state.topics) {
       const label = t.id === 'workspace-main' && (!t.name || t.name === 'Main Studio') ? 'General' : t.name || t.id;

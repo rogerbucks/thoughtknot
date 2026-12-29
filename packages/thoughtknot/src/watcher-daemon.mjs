@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { assertCliSetupReady } from './setup-repair.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -255,6 +256,12 @@ export async function runWatcherCli(argv) {
   const settingsStore = new AppSettingsStore({ configDir: opts.configDir });
   const cfg = settingsStore.getSettings();
   const vaultRoot = opts.vault || cfg.resolvedVaultRoot || resolveDefaultVaultRoot();
+  try {
+    assertCliSetupReady({ vaultRoot, configDir: settingsStore.configDir });
+  } catch (err) {
+    console.error(err.message);
+    return 2;
+  }
   if (opts.launchdPlist) {
     console.log(buildLaunchdPlist({ vaultRoot, configDir: opts.configDir, intervalSeconds: opts.intervalSeconds }));
     return 0;

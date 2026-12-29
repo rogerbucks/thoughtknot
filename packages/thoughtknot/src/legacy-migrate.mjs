@@ -12,7 +12,8 @@ import { importCanonicalBundle } from './exit-hatch.mjs';
 import { createResearchKeyProvider, deriveSubkeys } from './key-ring.mjs';
 import { buildCanonicalBundleFromLegacy } from './legacy-migrate-map.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
-import { resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { assertCliSetupReady } from './setup-repair.mjs';
 import { ALL_COLLECTIONS, Refusal } from './schema.mjs';
 import { openPrivateDb, openResearchDb, zeroizeSidecars } from './sqlite-engine.mjs';
 
@@ -317,6 +318,7 @@ function printReport({ status, exitCode, summary, next, data, json, quiet }) {
 
 export async function runLegacyMigrateCli(argv = process.argv.slice(2), env = process.env) {
   const opts = parseCliArgs(argv);
+  assertCliSetupReady({ vaultRoot: opts.vault, configDir: resolveConfigDir(os.homedir(), env), env });
   if (opts.mode === 'rollback') {
     const res = rollbackLegacyMigration({ vaultRoot: opts.vault, archiveStamp: opts.archiveStamp });
     const cols = res.restoredZones.reduce((s, z) => s + z.restoredCollections, 0);

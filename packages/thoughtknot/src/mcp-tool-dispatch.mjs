@@ -6,13 +6,7 @@ import { composePage } from './publisher.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { dispatchMcpCoreRequest } from './mcp-core-dispatch.mjs';
-import {
-  ALLOWED_READ_COLLECTIONS,
-  APP_WRITABLE_COLLECTIONS,
-  LIVE_MISSION_STORES,
-  ZONE,
-  normalizeLegacyToolName,
-} from './mcp-tools-schema.mjs';
+import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 
 const okRes = (id, text, structuredContent) => ({
@@ -357,19 +351,18 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
       error: { code: -32602, message: 'MCP access is strictly limited to Tier 2 research/; private/ is forbidden.' },
     };
   }
-  const canonical = normalizeLegacyToolName(toolName);
   try {
-    const r1 = await handleReadAndBackupTools(id, canonical, args, ctx);
+    const r1 = await handleReadAndBackupTools(id, toolName, args, ctx);
     if (r1) return r1;
-    const r2 = await handleProposeAndComposeTools(id, canonical, args, ctx);
+    const r2 = await handleProposeAndComposeTools(id, toolName, args, ctx);
     if (r2) return r2;
-    const rRef = handleReferenceTools(id, canonical, args, ctx);
+    const rRef = handleReferenceTools(id, toolName, args, ctx);
     if (rRef) return rRef;
-    const rWatch = await handleWatcherToolCall(id, canonical, args, ctx);
+    const rWatch = await handleWatcherToolCall(id, toolName, args, ctx);
     if (rWatch) return rWatch;
-    const r3 = await handleAppWriteTools(id, canonical, args, ctx);
+    const r3 = await handleAppWriteTools(id, toolName, args, ctx);
     if (r3) return r3;
-    if (canonical === 'thoughtknot_core_request') return dispatchMcpCoreRequest(id, args, ctx);
+    if (toolName === 'thoughtknot_core_request') return dispatchMcpCoreRequest(id, args, ctx);
     return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${String(toolName)}` } };
   } catch (err) {
     return {

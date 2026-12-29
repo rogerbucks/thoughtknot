@@ -234,6 +234,7 @@ async function refreshStatus() {
   state.authenticated = true;
   if (st.csrf) state.csrf = st.csrf;
   state.privateStatus = st.privateVault;
+  state.setupStatus = st.setupStatus || null;
   el.btnAuth.textContent = 'Sign Out';
 
   const isPrivate = state.zone === 'private';
@@ -253,6 +254,22 @@ async function refreshStatus() {
 
 async function loadZone() {
   await refreshStatus();
+  const setupDlg = document.getElementById('setup-repair-dialog');
+  if (state.setupStatus?.needsSetup && setupDlg && window.__TK_SETUP_REPAIR__) {
+    window.__TK_SETUP_REPAIR__.renderSetupRepairPanel(setupDlg, {
+      doc: document,
+      setupStatus: state.setupStatus,
+      hostApiAvailable: true,
+      onMigrate: () => api('/api/host/setup/migrate', { method: 'POST', body: {} }),
+      onPointFolder: (vaultRoot) => api('/api/host/setup/point-folder', { method: 'POST', body: { vaultRoot } }),
+      onStartFresh: () => api('/api/host/setup/start-fresh', { method: 'POST', body: { confirm: true } }),
+      onRecheck: () => loadZone(),
+    });
+    if (!setupDlg.open && typeof setupDlg.showModal === 'function') setupDlg.showModal();
+    setStatus('Setup & Repair required before opening your vault.');
+    return;
+  }
+  if (setupDlg && setupDlg.open && typeof setupDlg.close === 'function') setupDlg.close();
   if (state.zone === 'private' && !state.privateStatus.unlocked) {
     state.topics = [];
     state.items = [];

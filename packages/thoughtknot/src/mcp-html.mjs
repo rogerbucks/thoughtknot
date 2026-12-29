@@ -66,6 +66,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
   ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],
+  ['{{SETUP_REPAIR_UI_JS}}', 'setup-repair-ui.js'],
   ['{{MCP_STAGE2_HOST_JS}}', 'mcp-stage2-host.js'],
 ];
 
@@ -97,36 +98,24 @@ export function expandHome(filePath, homeDir = os.homedir()) {
   return s;
 }
 
-export function resolveEnv(primary, legacy, fallback = '', env = process.env) {
-  return env[primary] || env[legacy] || fallback;
-}
-
 export function resolveDefaultVaultRoot(homeDir = os.homedir(), env = process.env) {
-  const configured = resolveEnv('THOUGHTKNOT_VAULT_ROOT', 'STUDIO_VAULT_ROOT', '', env);
-  if (configured) return expandHome(configured, homeDir);
-  const nextVault = path.join(homeDir, '.thoughtknot', 'vault');
-  if (fs.existsSync(nextVault)) return nextVault;
-  const legacyVault = path.join(homeDir, '.thoughtknot', 'studio-vault');
-  if (fs.existsSync(legacyVault)) return legacyVault;
-  return nextVault;
+  return env.THOUGHTKNOT_VAULT_ROOT
+    ? expandHome(env.THOUGHTKNOT_VAULT_ROOT, homeDir)
+    : path.join(homeDir, '.thoughtknot', 'vault');
 }
 
 export function resolveConfigDir(homeDir = os.homedir(), env = process.env) {
-  return expandHome(
-    resolveEnv('THOUGHTKNOT_CONFIG_DIR', 'STUDIO_CONFIG_DIR', path.join(homeDir, '.config', 'thoughtknot'), env),
-    homeDir,
-  );
+  return env.THOUGHTKNOT_CONFIG_DIR
+    ? expandHome(env.THOUGHTKNOT_CONFIG_DIR, homeDir)
+    : path.join(homeDir, '.config', 'thoughtknot');
 }
 
 export function resolveSettingsFilePath(configDir) {
-  const primary = path.join(configDir, 'thoughtknot.json');
-  if (fs.existsSync(primary)) return primary;
-  const legacy = path.join(configDir, 'studio.json');
-  return fs.existsSync(legacy) ? legacy : primary;
+  return path.join(configDir, 'thoughtknot.json');
 }
 
 export function loadUserConfig(
-  configPath = resolveEnv('THOUGHTKNOT_CONFIG_PATH', 'STUDIO_CONFIG_PATH', resolveSettingsFilePath(resolveConfigDir())),
+  configPath = process.env.THOUGHTKNOT_CONFIG_PATH || resolveSettingsFilePath(resolveConfigDir()),
   homeDir = os.homedir(),
 ) {
   try {

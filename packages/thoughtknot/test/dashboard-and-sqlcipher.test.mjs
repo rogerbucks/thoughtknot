@@ -215,7 +215,7 @@ test('Strategy view removes big-number Executive KPI Wells card', () => {
   assert.ok(!missionBody.includes('Executive KPI Wells'), 'Executive KPI Wells comment/block must be removed');
 });
 
-test('MCP handler and Studio server restore SqlCipherHttpAdapter from studio.json + sealed token and preserve SQLite3MC isolation', async () => {
+test('MCP handler and ThoughtKnot server restore SqlCipherHttpAdapter from thoughtknot.json + sealed token and preserve SQLite3MC isolation', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-sc-restore-'));
   const vaultDir = path.join(tmpDir, 'vault');
   const cfgDir = path.join(tmpDir, 'cfg');
@@ -240,7 +240,7 @@ test('MCP handler and Studio server restore SqlCipherHttpAdapter from studio.jso
 
   const mcp = createStudioMcpHandler({
     vaultRoot: vaultDir,
-    configPath: path.join(cfgDir, 'studio.json'),
+    configPath: path.join(cfgDir, 'thoughtknot.json'),
     settingsStore,
     fetchImpl: mockFetch,
   });
@@ -269,7 +269,7 @@ test('MCP handler and Studio server restore SqlCipherHttpAdapter from studio.jso
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
-      params: { name: 'studio_app_snapshot', arguments: {} },
+      params: { name: 'thoughtknot_app_snapshot', arguments: {} },
     });
     const snap = snapRes.result.structuredContent;
     assert.equal(snap.sqlcipherConnected, true);

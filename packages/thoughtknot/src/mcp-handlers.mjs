@@ -19,10 +19,10 @@ import {
   loadUserStudioConfig,
   readKeychainSecret,
   resolveDefaultVaultRoot,
-  resolveEnv,
 } from './mcp-html.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
 import { LIVE_MISSION_STORES, THOUGHTKNOT_TOOLS, ZONE } from './mcp-tools-schema.mjs';
+import { inspectSetupState } from './setup-repair.mjs';
 import { WATCHER_TEMPLATES } from './watcher-config.mjs';
 
 export { APP_URI, SERVER_INFO, buildMcpAppHtml, expandHome, loadUserConfig, loadUserStudioConfig };
@@ -70,10 +70,13 @@ async function collectStudioSnapshot(
   ensureStarterTopic,
   requestedTopic = null,
   fallbackMissionAdapter = null,
+  getSetupStatus = null,
 ) {
+  const setupStatus = typeof getSetupStatus === 'function' ? getSetupStatus() : { needsSetup: false, issues: [] };
   let topics = store.list(ZONE, 'topics');
-  if (topics.length === 0) topics = [ensureStarterTopic('workspace-main')];
-  const activeTopic = requestedTopic && topics.some((t) => t.id === requestedTopic) ? requestedTopic : topics[0].id;
+  if (topics.length === 0 && !setupStatus.needsSetup) topics = [ensureStarterTopic('workspace-main')];
+  const activeTopic =
+    requestedTopic && topics.some((t) => t.id === requestedTopic) ? requestedTopic : topics[0]?.id || 'workspace-main';
   const items = store.list(ZONE, 'items');
   const relations = store.list(ZONE, 'relations');
   const boardels = store.list(ZONE, 'boardels');
@@ -136,6 +139,7 @@ async function collectStudioSnapshot(
   return {
     zone: ZONE,
     activeTopic,
+    setupStatus,
     sqlcipherConnected,
     backupStatus,
     appSettingsStatus,
@@ -251,6 +255,7 @@ export function createStudioMcpHandler({
   mcpBridgeJsPath,
   configPath,
   settingsStore = null,
+  getSetupStatus: injectedGetSetupStatus = null,
   omlx = new OmlxClient(),
   sqlcipher = null,
   fetchImpl = globalThis.fetch,
@@ -261,17 +266,18 @@ export function createStudioMcpHandler({
     (configPath ? new AppSettingsStore({ configDir: path.dirname(expandHome(configPath)) }) : new AppSettingsStore());
   const resolvedVaultRoot =
     vaultRoot ||
-    (resolveEnv('THOUGHTKNOT_VAULT_ROOT', 'STUDIO_VAULT_ROOT')
-      ? expandHome(resolveEnv('THOUGHTKNOT_VAULT_ROOT', 'STUDIO_VAULT_ROOT'))
-      : '') ||
+    (process.env.THOUGHTKNOT_VAULT_ROOT ? expandHome(process.env.THOUGHTKNOT_VAULT_ROOT) : '') ||
     userCfg.vaultRoot ||
     resolveDefaultVaultRoot();
+  const vaultExistedBeforeBoot = fs.existsSync(path.resolve(resolvedVaultRoot));
+  const getSetupStatus =
+    injectedGetSetupStatus ||
+    (() =>
+      inspectSetupState({ vaultRoot: resolvedVaultRoot, configDir: appSettings.configDir, vaultExistedBeforeBoot }));
   const resolvedBridgeJsPath =
     mcpBridgeJsPath !== undefined
       ? mcpBridgeJsPath
-      : (resolveEnv('THOUGHTKNOT_MCP_BRIDGE_JS', 'STUDIO_MCP_BRIDGE_JS')
-          ? expandHome(resolveEnv('THOUGHTKNOT_MCP_BRIDGE_JS', 'STUDIO_MCP_BRIDGE_JS'))
-          : '') ||
+      : (process.env.THOUGHTKNOT_MCP_BRIDGE_JS ? expandHome(process.env.THOUGHTKNOT_MCP_BRIDGE_JS) : '') ||
         userCfg.mcpBridgeJsPath ||
         '';
   const store = injectedStore || new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
@@ -332,6 +338,7 @@ export function createStudioMcpHandler({
       ensureStarterTopic,
       requestedTopic,
       fallbackMissionAdapter,
+      getSetupStatus,
     );
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';

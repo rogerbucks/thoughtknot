@@ -141,17 +141,13 @@ export class EnvKeyProvider {
   }
 }
 
+export const LEGACY_RESEARCH_KEYCHAIN_SERVICE = 'thoughtknot.studio.research';
+
 /** Key provider for macOS production hosts: stores and retrieves the Tier 2 key in the macOS Keychain. */
 export class MacOsKeychainProvider {
-  constructor({
-    service = 'thoughtknot.research',
-    legacyService = 'thoughtknot.studio.research',
-    account = 'default',
-    execFileImpl = execFileSync,
-  } = {}) {
+  constructor({ service = 'thoughtknot.research', account = 'default', execFileImpl = execFileSync } = {}) {
     this.kind = 'macos-keychain';
     this.service = service;
-    this.legacyService = legacyService;
     this.account = account;
     this._execFile = execFileImpl;
   }
@@ -167,18 +163,6 @@ export class MacOsKeychainProvider {
     } catch (err) {
       const stderr = String(err?.stderr || err?.message || '');
       const notFound = err?.status === 44 || /could not be found/i.test(stderr);
-      if (notFound && this.legacyService && this.legacyService !== this.service) {
-        try {
-          const legacyOut = this._execFile(
-            'security',
-            ['find-generic-password', '-a', this.account, '-s', this.legacyService, '-w'],
-            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-          );
-          return parseHexKey(legacyOut, `macOS Keychain (${this.legacyService})`);
-        } catch {
-          // Fall through to create or refuse below.
-        }
-      }
       if (!notFound || !createIfMissing) {
         throw new Refusal('auth', `Could not read Tier 2 key from macOS Keychain (${this.service}).`);
       }
