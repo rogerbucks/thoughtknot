@@ -9,40 +9,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    # Held back: the Obsidian review rules (eslint-plugin-obsidianmd 0.4.2)
-    # need ESLint 9, @eslint/json 0.14 and a TypeScript that typescript-eslint
-    # supports (below 6.1). A new major of any of these fails npm ci. Lift each
-    # hold when the Obsidian linter supports it. Minor and patch updates, and
-    # security fixes, still come through.
-    ignore:
-      - dependency-name: eslint
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@eslint/js'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@eslint/json' # pinned exactly by the Obsidian linter: every version is held
-      - dependency-name: typescript
-        update-types: ['version-update:semver-major']
     groups:
       npm-version-updates:
-        applies-to: version-updates
-        patterns: ['*']
-
-  - package-ecosystem: uv
-    directory: /python/graph_spec
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    # Held back: Grafeo 0.6.3 is the GQL dialect the graph spec names and the reference the Python reader is proved
-    # against (python/graph_spec/pyproject.toml). A minor version of Grafeo may break it, as 0.6.0 did (#1747), so a
-    # new minor or major comes in the change that moves the dialect to it. Patches come through: the Python suite and
-    # the conformance suite prove each against the reader before it merges. Security fixes still come through, as
-    # update-types holds back version updates only.
-    ignore:
-      - dependency-name: grafeo
-        update-types: ['version-update:semver-minor', 'version-update:semver-major']
-    groups:
-      uv-version-updates:
         applies-to: version-updates
         patterns: ['*']
 
@@ -54,22 +22,5 @@ updates:
       default-days: 7
     groups:
       actions-version-updates:
-        applies-to: version-updates
-        patterns: ['*']
-
-  - package-ecosystem: docker
-    directory: /docker
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    # Held back: the benchmark image runs the Node that CI runs (node-version in ci.yml), so counts made in it
-    # compare with CI's. A new major of Node comes here in the change that moves CI to it (30 Oct 2026: #1554
-    # bumped the image to Node 26 while CI ran 24, and sat red).
-    ignore:
-      - dependency-name: node
-        update-types: ['version-update:semver-major']
-    groups:
-      docker-version-updates:
         applies-to: version-updates
         patterns: ['*']
