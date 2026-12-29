@@ -117,14 +117,30 @@
       });
     });
 
-    const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
-    fsBtn.type = 'button';
-    fsBtn.onclick = () => openSvgFullScreen('🗺️ Portfolio Map', svg);
-    head.appendChild(fsBtn);
+    const cnav = window.__TK_CONTAINER_NAV__;
+    if (!cnav) {
+      const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
+      fsBtn.type = 'button';
+      fsBtn.onclick = () => openSvgFullScreen('🗺️ Portfolio Map', svg);
+      head.appendChild(fsBtn);
+    }
     card.appendChild(head);
 
     const wrap = mk('div', 'mm-hill-wrap');
     wrap.appendChild(svg);
+    if (cnav && typeof cnav.attachContainerNav === 'function') {
+      cnav.attachContainerNav(wrap, {
+        label: 'Portfolio Map',
+        contentEl: svg,
+        fullscreenEl: wrap,
+        legend: [
+          { kind: 'dot', color: 'var(--tk-sys)', label: 'Strategy' },
+          { kind: 'dot', color: 'var(--tk-ok)', label: 'Outcomes' },
+          { kind: 'dot', color: 'var(--tk-brand)', label: 'Goals' },
+        ],
+        hints: ['Click any box to inspect', '⌘/Ctrl + scroll to zoom', 'Click % to reset 100%', '⤢ Full screen · Esc'],
+      });
+    }
     card.appendChild(wrap);
     return card;
   }
@@ -286,13 +302,34 @@
       };
     }
 
-    const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
-    fsBtn.type = 'button';
-    fsBtn.onclick = () => openSvgFullScreen('⛰️ Shape Up Progress Hill', svg);
-    tools.appendChild(fsBtn);
+    const cnav = window.__TK_CONTAINER_NAV__;
+    if (!cnav) {
+      const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
+      fsBtn.type = 'button';
+      fsBtn.onclick = () => openSvgFullScreen('⛰️ Shape Up Progress Hill', svg);
+      tools.appendChild(fsBtn);
+    }
     head.appendChild(tools);
     card.appendChild(head);
     wrap.appendChild(svg);
+    if (cnav && typeof cnav.attachContainerNav === 'function') {
+      cnav.attachContainerNav(wrap, {
+        label: 'Progress Hill',
+        contentEl: svg,
+        fullscreenEl: wrap,
+        legend: [
+          { kind: 'dot', color: 'var(--tk-brand)', label: 'Figuring things out (left)' },
+          { kind: 'dot', color: 'var(--tk-ok)', label: 'Making it happen (right)' },
+          { kind: 'line', color: 'var(--tk-warn)', label: 'Ink on Hill annotation' },
+        ],
+        hints: [
+          'Toggle Ink on Hill to annotate',
+          'Click any dot to inspect goal',
+          '⌘/Ctrl + scroll to zoom',
+          '⤢ Full screen · Esc to exit',
+        ],
+      });
+    }
     card.appendChild(wrap);
     return card;
   }

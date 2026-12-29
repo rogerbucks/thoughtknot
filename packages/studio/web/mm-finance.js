@@ -247,11 +247,36 @@
         finState.chartMode === 'cash' ? 'Monthly Closing Cash Profile' : 'Monthly Outflow Profile (Ongoing + One-Off)',
       ),
     );
-    const bFs = mk('button', 'tl-ctrl-btn', `⤢ Full Screen (${rows.length}m)`);
-    bFs.type = 'button';
-    bFs.onclick = () => openFullscreenChart(rows, finState.chartMode, todayM, currency);
-    chTop.appendChild(bFs);
-    chWell.append(chTop, buildBarChart(rows, finState.chartMode, todayM, currency, false));
+    const chartEl = buildBarChart(rows, finState.chartMode, todayM, currency, false);
+    const cnav = window.__TK_CONTAINER_NAV__;
+    if (cnav && typeof cnav.attachContainerNav === 'function') {
+      cnav.attachContainerNav(chWell, {
+        label: 'Cash & Outflow Chart',
+        mountEl: chTop,
+        viewportEl: chWell,
+        contentEl: chartEl,
+        placement: 'inline',
+        onToggleFullscreen: () => openFullscreenChart(rows, finState.chartMode, todayM, currency),
+        legend: [
+          { kind: 'dot', color: 'var(--tk-ok)', label: 'Cash In' },
+          { kind: 'dot', color: 'var(--tk-warn)', label: 'Outflow (Ongoing + One-Off)' },
+          { kind: 'dot', color: 'var(--tk-brand)', label: 'Closing Cash' },
+          { kind: 'line', color: 'var(--tk-sys)', label: 'Today' },
+        ],
+        hints: [
+          'Toggle Cash vs Outflow mode above',
+          '⌘/Ctrl + scroll to zoom',
+          'Click % to reset 100%',
+          '⤢ Full screen shows all months',
+        ],
+      });
+    } else {
+      const bFs = mk('button', 'tl-ctrl-btn', `⤢ Full Screen (${rows.length}m)`);
+      bFs.type = 'button';
+      bFs.onclick = () => openFullscreenChart(rows, finState.chartMode, todayM, currency);
+      chTop.appendChild(bFs);
+    }
+    chWell.append(chTop, chartEl);
     if (rows.length > 18) {
       chWell.appendChild(
         mk(

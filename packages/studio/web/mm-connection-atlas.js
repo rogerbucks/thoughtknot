@@ -1119,7 +1119,8 @@
       };
       ctrls.appendChild(bGaps);
     }
-    if (onToggleFullscreen) {
+    const cnav = window.__TK_CONTAINER_NAV__;
+    if (onToggleFullscreen && !cnav) {
       const bFs = mk('button', 'mm-icon-btn', isWide ? '✕ Close' : '⤢ Full Screen');
       bFs.type = 'button';
       bFs.onclick = onToggleFullscreen;
@@ -1174,6 +1175,28 @@
           onSpot,
         }),
       );
+    }
+    if (cnav && typeof cnav.attachContainerNav === 'function') {
+      const atlasLegend = [
+        { kind: 'dot', color: 'var(--tk-brand)', label: mode === 'matrix' ? 'Matrix cell' : 'Flow node' },
+        { kind: 'line', color: 'var(--tk-sys)', label: 'Connected link' },
+      ];
+      if (gaps.length) {
+        atlasLegend.push({ kind: 'dot', color: '#e11d48', label: `Diagnostic gaps (${gaps.length})` });
+      }
+      cnav.attachContainerNav(visWrap, {
+        label: lens.title || 'Connection Atlas',
+        contentEl: visWrap.firstChild,
+        isFullscreen: isWide,
+        ...(onToggleFullscreen ? { onToggleFullscreen } : {}),
+        legend: atlasLegend,
+        hints: [
+          'Click any node or cell to spotlight',
+          'Use Matrix/Diagram & Flip Axes above',
+          '⌘/Ctrl + scroll to zoom',
+          '⤢ Full screen · Esc to exit',
+        ],
+      });
     }
     card.appendChild(visWrap);
 

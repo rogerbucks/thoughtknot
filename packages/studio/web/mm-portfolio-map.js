@@ -843,11 +843,13 @@
     return { x: (pixLeft - offX) / baseScale, y: (pixTop - offY) / baseScale, k };
   }
 
-  function attachPanZoom(wrap, svg, vp, readoutEl, tb, localState) {
+  function attachPanZoom(wrap, svg, vp, readoutEl, tb, localState, onZoomRatio) {
     const applyTransform = () => {
       const t = localState.transform;
       vp.setAttribute('transform', `translate(${t.x.toFixed(1)}, ${t.y.toFixed(1)}) scale(${t.k.toFixed(3)})`);
-      if (readoutEl) readoutEl.textContent = `${Math.round((t.k / (localState.fitK || 1)) * 100)}%`;
+      const ratio = t.k / (localState.fitK || 1);
+      if (readoutEl) readoutEl.textContent = `${Math.round(ratio * 100)}%`;
+      if (onZoomRatio) onZoomRatio(ratio);
     };
     const computeFitTransform = () =>
       computeMapFit(svg.getBoundingClientRect(), svg.viewBox.baseVal, tb ? tb.getBoundingClientRect() : null);
@@ -1052,6 +1054,42 @@
     const outer = mk('div', 'map-stage-outer');
     const wrap = mk('div', 'map-canvas-wrap' + (isFs ? ' is-fs' : ''));
     const { svg, vp } = buildHierarchySvg({ derived, outcomes, goals, onSelect });
+    const localSt = isFs ? { transform: { x: 0, y: 0, k: 1 }, fitK: 1, userMoved: false } : mapState;
+    const cnav = window.__TK_CONTAINER_NAV__;
+
+    if (cnav && typeof cnav.createContainerNavBar === 'function') {
+      let ctrl = null;
+      const nav = cnav.createContainerNavBar({
+        label: 'Strategic Mission Map',
+        placement: 'floating',
+        isFullscreen: isFs,
+        legend: [
+          { kind: 'dot', color: 'var(--tk-ok)', label: 'Outcomes' },
+          { kind: 'dot', color: 'var(--tk-brand)', label: 'Goals' },
+          { kind: 'dot', color: 'var(--tk-sys)', label: 'Pillars / Strategy' },
+          { kind: 'line', color: 'var(--tk-line)', label: 'Feeds-into connection' },
+        ],
+        hints: [
+          'Drag to pan',
+          'Pinch or ⌘/Ctrl + scroll to zoom',
+          'Click any box to edit',
+          'Double-click canvas or Fit to frame',
+          '⤢ Full screen · Esc to exit',
+        ],
+        onZoomIn: () => ctrl && ctrl.zoomIn(),
+        onZoomOut: () => ctrl && ctrl.zoomOut(),
+        onResetZoom: () => ctrl && ctrl.fit(),
+        onFit: () => ctrl && ctrl.fit(),
+        onToggleFullscreen: () => {
+          if (onToggleFs) onToggleFs();
+        },
+      });
+      wrap.append(nav.el, svg);
+      (document.body || wrap).appendChild(nav.popoverEl);
+      outer.appendChild(wrap);
+      ctrl = attachPanZoom(wrap, svg, vp, null, nav.el, localSt, (ratio) => nav.setZoom(ratio));
+      return outer;
+    }
 
     const tb = mk('div', 'map-toolbar');
     tb.setAttribute('role', 'toolbar');
@@ -1093,7 +1131,6 @@
     wrap.append(tb, toast, svg);
     outer.appendChild(wrap);
 
-    const localSt = isFs ? { transform: { x: 0, y: 0, k: 1 }, fitK: 1, userMoved: false } : mapState;
     const ctrl = attachPanZoom(wrap, svg, vp, ro, tb, localSt);
     bIn.onclick = (e) => {
       e.stopPropagation();

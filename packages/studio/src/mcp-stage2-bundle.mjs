@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const STAGE2_CSS_FILES = Object.freeze([
+  'container-nav-bar.css',
   'stage2.css',
   'stage2-slice5.css',
   'stage3-search-groupings.css',
@@ -12,6 +13,8 @@ export const STAGE2_CSS_FILES = Object.freeze([
 
 // Topological order: every relative import ./dep.js must appear earlier in this list.
 export const STAGE2_JS_MODULES = Object.freeze([
+  'container-nav-bar-core.js',
+  'container-nav-bar.js',
   'tags-ui.js',
   'altitude-and-media-ui.js',
   'view-overrides.js',
@@ -103,6 +106,7 @@ export function buildStage2JsBundle(webDir) {
     '  const __m = Object.create(null);',
     ...blocks,
     '  window.__TK_STAGE2_MODULES__ = __m;',
+    "  window.__TK_CONTAINER_NAV__ = __m['./container-nav-bar.js'] || null;",
     "  window.__TK_STAGE2_WORKSPACE__ = __m['./stage2-workspace.js'] || null;",
     "  window.__TK_INK_ANYWHERE__ = __m['./ink-anywhere.js'] || null;",
     '})();',

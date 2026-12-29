@@ -3,6 +3,7 @@
 // Supports freehand ink capture, connector editing, OCR boxes, and SSE sync.
 
 import { routeConnector } from '/lib/router.mjs';
+import { attachContainerNav } from './container-nav-bar.js';
 import { buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { createStage2Workspace } from './stage2-workspace.js';
@@ -1332,6 +1333,36 @@ window.addEventListener('keydown', (ev) => {
     stage2Workspace?.openSlashPalette();
   }
 });
+
+if (el.canvasWrap) {
+  attachContainerNav(el.canvasWrap, {
+    label: 'Ideate Whiteboard',
+    contentEl: el.nodeLayer,
+    onZoomChange: (z) => {
+      const val = z === 1 ? '' : `scale(${z})`;
+      const orig = z === 1 ? '' : '0 0';
+      for (const layer of [el.edgeLayer, el.inkLayer, el.nodeLayer]) {
+        if (layer && layer.style) {
+          layer.style.transform = val;
+          layer.style.transformOrigin = orig;
+        }
+      }
+    },
+    legend: [
+      { kind: 'badge', symbol: '↖', color: '#38bdf8', label: 'Select / drag notes' },
+      { kind: 'badge', symbol: '+', color: '#10b981', label: 'Add note' },
+      { kind: 'badge', symbol: '→', color: '#94a3b8', label: 'Connect (From → To)' },
+      { kind: 'badge', symbol: '✏', color: '#e11d48', label: 'Ink Review stroke' },
+    ],
+    hints: [
+      'Scroll to pan whiteboard',
+      '⌘/Ctrl + scroll to zoom',
+      'Click % to reset 100%',
+      'Fit frames canvas in view',
+      '⤢ Full screen · Esc to exit',
+    ],
+  });
+}
 
 bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
 

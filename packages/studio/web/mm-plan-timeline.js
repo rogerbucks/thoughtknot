@@ -632,9 +632,12 @@
       return b;
     };
     const panStep = Math.max(1, Math.round(viewSpan / 3));
+    const cnav = window.__TK_CONTAINER_NAV__;
     ctrls.appendChild(mkBtn('◀', 'Pan earlier', viewStart <= fullStartIdx, () => panBy(-panStep)));
-    ctrls.appendChild(mkBtn('−', 'Zoom out (wider window)', !isZoomed, () => stepZoom('out')));
-    ctrls.appendChild(mkBtn('+', 'Zoom in (finer time periods)', viewSpan <= 2, () => stepZoom('in')));
+    if (!cnav) {
+      ctrls.appendChild(mkBtn('−', 'Zoom out (wider window)', !isZoomed, () => stepZoom('out')));
+      ctrls.appendChild(mkBtn('+', 'Zoom in (finer time periods)', viewSpan <= 2, () => stepZoom('in')));
+    }
     ctrls.appendChild(mkBtn('▶', 'Pan later', viewEnd >= fullEndIdx, () => panBy(panStep)));
     ctrls.appendChild(
       mkBtn('Today', `Centre timeline around TODAY (${fmtYmShort(todayYm)})`, false, () => {
@@ -643,18 +646,48 @@
         applyWindow(todayIdx - half, todayIdx - half + targetSpan - 1);
       }),
     );
-    ctrls.appendChild(
-      mkBtn('Fit', `Fit full horizon (${horizonLabel})`, !isZoomed, () => {
-        tlState.viewStart = null;
-        tlState.viewEnd = null;
-        hideHoverCard();
-        onRerender();
-      }),
-    );
-    if (onToggleFullscreen) {
-      ctrls.appendChild(
-        mkBtn(isWide ? '✕ Close' : '⤢ Full Screen', 'Toggle Full Screen Timeline', false, onToggleFullscreen),
-      );
+    const resetToFullHorizon = () => {
+      tlState.viewStart = null;
+      tlState.viewEnd = null;
+      hideHoverCard();
+      onRerender();
+    };
+    if (cnav && typeof cnav.createContainerNavBar === 'function') {
+      const tlNav = cnav.createContainerNavBar({
+        label: 'Plan Timeline',
+        placement: 'inline',
+        initialZoom: fullSpan / Math.max(1, viewSpan),
+        isFullscreen: isWide,
+        legend: [
+          { kind: 'line', color: '#94a3b8', label: 'Baseline' },
+          { kind: 'line', color: 'var(--tk-brand)', label: 'Tracking' },
+          { kind: 'line', color: '#e11d48', label: 'Slipped' },
+          { kind: 'badge', symbol: '◆', color: 'var(--tk-warn)', label: 'Firmed Pin' },
+          { kind: 'line', color: 'var(--tk-ok)', label: 'TODAY' },
+        ],
+        hints: [
+          'Click Year/Quarter header to zoom',
+          'Click any task row for live blockers',
+          '⌘/Ctrl + scroll to zoom',
+          'Fit / % resets full horizon',
+          '⤢ Full screen · Esc to exit',
+        ],
+        onZoomIn: () => stepZoom('in'),
+        onZoomOut: () => stepZoom('out'),
+        onResetZoom: resetToFullHorizon,
+        onFit: resetToFullHorizon,
+        ...(onToggleFullscreen ? { onToggleFullscreen } : {}),
+      });
+      tlNav.setDisabled({ zoomIn: viewSpan <= 2, zoomOut: !isZoomed, fit: !isZoomed });
+      ctrls.appendChild(tlNav.el);
+      (document.body || tlWell).appendChild(tlNav.popoverEl);
+    } else {
+      ctrls.appendChild(mkBtn('Fit', `Fit full horizon (${horizonLabel})`, !isZoomed, resetToFullHorizon));
+      if (onToggleFullscreen) {
+        ctrls.appendChild(
+          mkBtn(isWide ? '✕ Close' : '⤢ Full Screen', 'Toggle Full Screen Timeline', false, onToggleFullscreen),
+        );
+      }
     }
     tbRow.appendChild(ctrls);
     tlWell.appendChild(tbRow);
