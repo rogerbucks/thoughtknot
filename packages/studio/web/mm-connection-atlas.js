@@ -103,14 +103,36 @@
   function buildMissionBands(derived, nodes) {
     const outcomes = derived && Array.isArray(derived.strategic_outcomes) ? derived.strategic_outcomes : [];
     const palette = ['var(--mm-warn-bar)', 'var(--mm-brand)', 'var(--mm-ok)', 'var(--tk-sys, var(--mm-brand))'];
-    const parentOf = {};
-    const topOutcomes = [];
-    for (const o of outcomes) {
-      if (Array.isArray(o.feeds_into) && o.feeds_into.length) {
-        parentOf[o.id] = o.feeds_into[0];
-      } else {
-        topOutcomes.push(o);
+    let topOutcomes = [];
+    let resolveParent = null;
+    if (window.__TK_OUTCOME_GRAPH__ && typeof window.__TK_OUTCOME_GRAPH__.classifyOutcomes === 'function') {
+      const graph = window.__TK_OUTCOME_GRAPH__.classifyOutcomes(outcomes);
+      topOutcomes = graph.primary;
+      resolveParent = graph.resolvePrimaryParent;
+    } else {
+      const hasLv = outcomes.some((o) => {
+        const lv = String(o?.level || '').toLowerCase();
+        return lv === 'primary' || lv === 'sub';
+      });
+      const parentOf = {};
+      for (const o of outcomes) {
+        if (Array.isArray(o.feeds_into) && o.feeds_into.length) parentOf[o.id] = o.feeds_into[0];
+        const isSub = hasLv
+          ? String(o.level || '').toLowerCase() === 'sub'
+          : Array.isArray(o.feeds_into) && o.feeds_into.length > 0;
+        if (!isSub) topOutcomes.push(o);
       }
+      const topIds = new Set(topOutcomes.map((o) => o.id));
+      resolveParent = (id) => {
+        let cur = id;
+        const seen = new Set();
+        while (cur && !seen.has(cur)) {
+          if (topIds.has(cur)) return cur;
+          seen.add(cur);
+          cur = parentOf[cur] || '';
+        }
+        return '';
+      };
     }
     const bands = topOutcomes.map((o, idx) => ({
       id: o.id,
@@ -132,7 +154,8 @@
     const bandOf = (n) => {
       const mid = n.mission_id || '';
       if (bandIds.has(mid)) return mid;
-      if (parentOf[mid] && bandIds.has(parentOf[mid])) return parentOf[mid];
+      const pid = resolveParent ? resolveParent(mid) : '';
+      if (pid && bandIds.has(pid)) return pid;
       return '__other__';
     };
     return { bands, bandOf };

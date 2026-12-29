@@ -1,4 +1,4 @@
-// ThoughtKnot Mission Studio — Authentic Mission Map Executive UI + Canvas/Ink + Publisher + Research.
+// ThoughtKnot — Authentic Mission Map Executive UI + Canvas/Ink + Publisher + Research.
 // Disk-backed hot-reload, zero innerHTML, 100%-width floating cards + slide-over editor drawer.
 (function () {
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
@@ -1590,7 +1590,7 @@
   el.btnAttach.onclick = async () => {
     if (typeof window.__tkStudioAttach !== 'function') return;
     const rec = state.selected?.rec;
-    const label = rec ? 'Studio: ' + (rec.title || rec.name || rec.id) : 'ThoughtKnot Mission Studio';
+    const label = rec ? 'ThoughtKnot: ' + (rec.title || rec.name || rec.id) : 'ThoughtKnot';
     await window.__tkStudioAttach(label, JSON.stringify(rec || { goals: getStoreList('goals').length }, null, 2));
     setStatus('Attached "' + label + '" to chat.');
   };

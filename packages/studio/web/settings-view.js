@@ -1,4 +1,4 @@
-// Host-only App Settings & Encrypted Secrets entry screen for ThoughtKnot Studio PWA.
+// Host-only App Settings & Encrypted Secrets entry screen for ThoughtKnot PWA.
 // Calls GET/PUT /api/host/settings behind HttpOnly session + CSRF; never displays raw secrets.
 
 function mk(tag, cls, text) {
@@ -91,6 +91,25 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
     });
     secGeneral.append(fVault.wrap, fSqlUrl.wrap, fOmlxUrl.wrap);
     form.appendChild(secGeneral);
+
+    const secTls = mk('fieldset', 'settings-group');
+    secTls.appendChild(mk('legend', '', 'Local HTTPS (TLS)'));
+    const tlsRow = mk('div', 'settings-secret-head');
+    tlsRow.appendChild(mk('span', 'settings-label', 'Transport Status'));
+    tlsRow.appendChild(mk('span', 'badge', snap.tlsEnabled ? 'HTTPS Active 🔒' : 'HTTP Loopback'));
+    const fTlsCert = buildLabeledInput({
+      label: 'TLS Certificate Path (.pem)',
+      value: cfg.tlsCertPath || '',
+      placeholder: '~/.config/thoughtknot/tls/studio-cert.pem',
+    });
+    const fTlsKey = buildLabeledInput({
+      label: 'TLS Private Key Path (.pem, mode 0600)',
+      value: cfg.tlsKeyPath || '',
+      placeholder: '~/.config/thoughtknot/tls/studio-key.pem',
+      hint: 'Run "npm run tls-init --workspace packages/studio" to generate a local certificate, then restart Studio.',
+    });
+    secTls.append(tlsRow, fTlsCert.wrap, fTlsKey.wrap);
+    form.appendChild(secTls);
 
     const secFastmail = mk('fieldset', 'settings-group');
     secFastmail.appendChild(mk('legend', '', 'Fastmail References Capture'));
@@ -208,6 +227,8 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
               vaultRoot: fVault.inp.value.trim(),
               sqlcipherUrl: fSqlUrl.inp.value.trim(),
               omlxUrl: fOmlxUrl.inp.value.trim(),
+              tlsCertPath: fTlsCert.inp.value.trim(),
+              tlsKeyPath: fTlsKey.inp.value.trim(),
               fastmailMailbox: fMailbox.inp.value.trim() || 'References',
               fastmailSessionUrl: fJmapUrl.inp.value.trim(),
               tier1Markers: markers,

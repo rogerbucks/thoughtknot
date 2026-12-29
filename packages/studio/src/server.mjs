@@ -9,6 +9,7 @@
 
 import crypto from 'node:crypto';
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,7 @@ import {
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
 import { SqlCipherHttpAdapter } from './sqlcipher-adapter.mjs';
+import { loadTlsOptions } from './tls-setup.mjs';
 import { VaultStore } from './vault-store.mjs';
 
 function isAllowedHostHeader(hostHeader) {
@@ -75,11 +77,13 @@ function requireSession(req, method, sessions) {
 
 async function dispatchRequest(req, res, deps) {
   const method = (req.method || 'GET').toUpperCase();
+  const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+  if (isHttps) res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
   try {
     checkOriginAndHost(req, method);
     let url;
     try {
-      url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      url = new URL(req.url || '/', `${isHttps ? 'https' : 'http'}://${req.headers.host || 'localhost'}`);
     } catch {
       throw new Refusal('schema', 'Malformed request URL or Host header.');
     }
@@ -109,10 +113,14 @@ export function createStudioServer({
   sqlcipher = null,
   settingsStore = null,
   configDir = process.env.STUDIO_CONFIG_DIR || path.join(os.homedir(), '.config', 'thoughtknot'),
+  tls = null,
+  tlsCertPath = '',
+  tlsKeyPath = '',
   autoLockMs = Number(process.env.STUDIO_AUTO_LOCK_MS || 30 * 60 * 1000),
 } = {}) {
   const appSettings = settingsStore || new AppSettingsStore({ configDir });
   const savedCfg = appSettings.getSettings();
+  const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
   const store = new VaultStore(vaultRoot, { autoLockMs });
   let sealedSqlToken = '';
   try {
@@ -146,7 +154,11 @@ export function createStudioServer({
   });
 
   const deps = { store, accessSecret, omlx, sqlcipherAdapter, appSettings, studioRpc, sseClients, sessions };
-  const server = http.createServer((req, res) => dispatchRequest(req, res, deps));
+  const handler = (req, res) => dispatchRequest(req, res, deps);
+  const server = tlsOpts
+    ? https.createServer({ cert: tlsOpts.cert, key: tlsOpts.key, minVersion: 'TLSv1.2' }, handler)
+    : http.createServer(handler);
+  const protocol = tlsOpts ? 'https' : 'http';
   const closeSseClients = () => {
     for (const client of sseClients) client.end();
     sseClients.clear();
@@ -163,7 +175,7 @@ export function createStudioServer({
     sessions.clear();
     closeSseClients();
   });
-  return { server, store, appSettings, accessSecret };
+  return { server, store, appSettings, accessSecret, protocol, tlsEnabled: Boolean(tlsOpts) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -171,7 +183,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const host = process.env.STUDIO_BIND_HOST || '127.0.0.1';
   const vaultRoot = process.env.STUDIO_VAULT_ROOT || path.join(os.homedir(), '.thoughtknot', 'studio-vault');
   const explicitSecret = process.env.STUDIO_SESSION_SECRET;
-  const { server, store, accessSecret } = createStudioServer({ vaultRoot, accessSecret: explicitSecret });
+  const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret });
 
   const shutdown = () => {
     store.lockPrivate();
@@ -181,7 +193,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', shutdown);
 
   server.listen(port, host, () => {
-    console.log(`ThoughtKnot Studio listening on http://${host}:${port} (vault: ${vaultRoot})`);
+    console.log(`ThoughtKnot listening on ${protocol}://${host}:${port} (vault: ${vaultRoot})`);
     if (!explicitSecret)
       console.log('One-time session access code generated (set STUDIO_SESSION_SECRET to configure).');
   });

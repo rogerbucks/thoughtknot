@@ -1,4 +1,4 @@
-// Modular API route handlers for ThoughtKnot Studio HTTP + SSE bridge server.
+// Modular API route handlers for ThoughtKnot HTTP + SSE bridge server.
 import crypto from 'node:crypto';
 import { applyBackupImport } from './backup-import.mjs';
 import { runIntake } from './intake.mjs';
@@ -36,11 +36,12 @@ export async function handlePublicAuthRoutes({ req, res, method, pathname, acces
     const sid = crypto.randomBytes(24).toString('hex');
     const csrf = crypto.randomBytes(24).toString('hex');
     sessions.set(sid, { csrf, expiresAt: Date.now() + SESSION_TTL_MS });
-    const secureAttr = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+    const secureAttr = isHttps ? '; Secure' : '';
     sendJson(
       res,
       200,
-      { authenticated: true, csrf },
+      { authenticated: true, csrf, tlsEnabled: isHttps },
       { 'set-cookie': `${SESSION_COOKIE}=${sid}; HttpOnly; SameSite=Strict; Path=/${secureAttr}` },
     );
     return true;
@@ -48,11 +49,13 @@ export async function handlePublicAuthRoutes({ req, res, method, pathname, acces
   if (method === 'POST' && pathname === '/api/auth/logout') {
     const cookies = parseCookies(req.headers.cookie);
     if (cookies[SESSION_COOKIE]) sessions.delete(cookies[SESSION_COOKIE]);
+    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+    const secureAttr = isHttps ? '; Secure' : '';
     sendJson(
       res,
       200,
       { authenticated: false },
-      { 'set-cookie': `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` },
+      { 'set-cookie': `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureAttr}` },
     );
     return true;
   }
@@ -71,9 +74,11 @@ export async function handleHostRoutes({
   sseClients,
 }) {
   if (method === 'GET' && pathname === '/api/status') {
+    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
     sendJson(res, 200, {
       ok: true,
       csrf: sess.csrf,
+      tlsEnabled: isHttps,
       sqlcipherConfigured: Boolean(sqlcipherAdapter),
       privateVault: store.keyRing.status(),
       research: store.summary('research'),
@@ -129,14 +134,16 @@ export async function handleHostRoutes({
   }
   if (method === 'GET' && pathname === '/api/host/settings') {
     if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
-    sendJson(res, 200, appSettings.getPublicSnapshot());
+    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+    sendJson(res, 200, { ...appSettings.getPublicSnapshot(), tlsEnabled: isHttps });
     return true;
   }
   if (method === 'PUT' && pathname === '/api/host/settings') {
     if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
     const body = await readJsonBody(req);
     if (!isPlainObject(body)) throw new Refusal('schema', 'Settings payload must be a JSON object.');
-    sendJson(res, 200, appSettings.applyUpdate(body));
+    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+    sendJson(res, 200, { ...appSettings.applyUpdate(body), tlsEnabled: isHttps });
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/import') {

@@ -2,6 +2,17 @@
 // is kept apart from index-names.js, which joins it to the types before it, so neither file passes the test file size.
 // SavedQueries, SavedQuery and SavedQuerySave (ai_query_saved), with DeviceStore (ai_query_cache), came on 23 Nov 2026.
 export const TYPES_LATE = [
+  // Clean-Room Query Gate (Tier 1 -> Tier 2 bridge), 29 Dec 2026
+  'CleanRoomAuditEntry',
+  'CleanRoomConfig',
+  'CleanRoomIntent',
+  'CleanRoomQuerySlots',
+  'FactCard',
+  'FactClaim',
+  'GateLayer',
+  'GateNotice',
+  'GateStatus',
+  'RawFactCardInput',
   // Claude presents and decides (§49), 5 Nov 2026
   'DecisionAnswer',
   'DecisionAsk',

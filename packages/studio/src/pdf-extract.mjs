@@ -1,4 +1,4 @@
-// Zero-dependency deterministic PDF text stream extractor (raw + FlateDecode) for ThoughtKnot Studio.
+// Zero-dependency deterministic PDF text stream extractor (raw + FlateDecode) for ThoughtKnot.
 import zlib from 'node:zlib';
 
 const MAX_INFLATE_BYTES = 4 * 1024 * 1024;

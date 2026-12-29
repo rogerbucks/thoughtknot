@@ -39,7 +39,7 @@ const STUDIO_HTTP_BRIDGE_JS = `
       });
       const data = await r.json().catch(() => ({}));
       if (r.status === 403 && data.code === 'auth' && _retryDepth < 1) {
-        const code = window.prompt('Enter ThoughtKnot Studio access code (from macOS Keychain com.thoughtknot.studio.session):');
+        const code = window.prompt('Enter ThoughtKnot access code (from macOS Keychain com.thoughtknot.studio.session):');
         if (!code) throw new Error('Sign-in cancelled.');
         const lr = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: code }) });
         if (!lr.ok) throw new Error('Invalid access code.');

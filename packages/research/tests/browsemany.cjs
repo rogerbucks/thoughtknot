@@ -62,7 +62,7 @@ const fs = require('fs');
   let { ctx, p } = await start({ width: 1280, height: 1000 }, false);
   await p.keyboard.press('b');
   await p.waitForSelector(row('i2'));
-  await p.click(row('i2'), { modifiers: ['Control'] });
+  await p.click(row('i2'), { modifiers: ['ControlOrMeta'] });
   console.log('Ctrl and a press picks', await picked(p), '/', await bar(p));
   await p.click(row('i4'));
   await p.click(row('i6'), { modifiers: ['Shift'] });
@@ -84,7 +84,7 @@ const fs = require('fs');
   await settle(p);
 
   // ---------- the drag ----------
-  await p.click(row('i7'), { modifiers: ['Control'] });
+  await p.click(row('i7'), { modifiers: ['ControlOrMeta'] });
   await p.click(row('i8'));
   await p.click(row('b'));
   await p.hover(row('i8'));
@@ -105,7 +105,7 @@ const fs = require('fs');
   await p.click('#tkSide [aria-label="Close"]');
   await p.waitForFunction(() => !document.querySelector('#tkSide'));
   await p.click('#tkRail [data-browse]');
-  await p.click(row('i9'), { modifiers: ['Control'] });
+  await p.click(row('i9'), { modifiers: ['ControlOrMeta'] });
   await p.hover(row('i10'));
   await p.mouse.down();
   await p.mouse.move(700, 400, { steps: 4 });

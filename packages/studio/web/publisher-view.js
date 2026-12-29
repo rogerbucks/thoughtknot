@@ -1,4 +1,4 @@
-// Browser ES module: Safe DOM renderer for ThoughtKnot Mission Studio Publisher Pages.
+// Browser ES module: Safe DOM renderer for ThoughtKnot Publisher Pages.
 // - Zero innerHTML: uses createElement + textContent exclusively.
 // - Renders Tufte Doc (margin notes), Magazine Brief (float/wrap), Dashboard Grid, and Print/PDF.
 // - Builds an automatic live Publisher Page from the active workspace when no custom placements exist.

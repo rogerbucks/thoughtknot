@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zero-dependency stdio MCP server + MCP App UI for ThoughtKnot Studio.
+// Zero-dependency stdio MCP server + MCP App UI for ThoughtKnot.
 // Security invariant: STRICTLY bound to zone = "research" (Tier 2).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -179,8 +179,8 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
         resources: [
           {
             uri: APP_URI,
-            name: 'ThoughtKnot Studio (Research · Tier 2)',
-            description: 'Interactive drawing-first ThoughtKnot Studio canvas for Tier 2 research.',
+            name: 'ThoughtKnot (Research · Tier 2)',
+            description: 'Interactive drawing-first ThoughtKnot canvas for Tier 2 research.',
             mimeType: 'text/html;profile=mcp-app',
           },
         ],

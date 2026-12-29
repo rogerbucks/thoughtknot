@@ -1,4 +1,4 @@
-# ThoughtKnot Studio (`packages/studio`)
+# ThoughtKnot (`packages/studio`)
 
 Zero-dependency, open-file visual thinking studio built on Node 24+ and native browser ES modules (no build step).
 
@@ -16,6 +16,9 @@ Zero-dependency, open-file visual thinking studio built on Node 24+ and native b
 
 ```sh
 STUDIO_VAULT_ROOT=/tmp/thoughtknot-studio-vault node packages/studio/src/server.mjs
+
+# Enable native local HTTPS (uses mkcert when installed, or OpenSSL / Tailscale cert)
+npm run tls-init --workspace packages/studio
 ```
 
 ## Run open-file intake & cited recall

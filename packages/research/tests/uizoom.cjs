@@ -94,13 +94,13 @@ const fs = require('fs');
 
   // a drag on the canvas goes exactly as far as the pointer
   const from = await box(p, NOTE);
-  await p.keyboard.down('Control');
+  await p.keyboard.down('ControlOrMeta');
   await p.mouse.move(from.x + 40, from.y + 30);
   await p.mouse.down();
   await p.mouse.move(from.x + 90, from.y + 60, { steps: 4 });
   await p.mouse.move(from.x + 137, from.y + 121, { steps: 4 });
   await p.mouse.up();
-  await p.keyboard.up('Control');
+  await p.keyboard.up('ControlOrMeta');
   await settle(p);
   const to = await box(p, NOTE);
   console.log('a note dragged by 97, 91 moved', Math.round(to.x - from.x) + ',', Math.round(to.y - from.y));

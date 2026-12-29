@@ -1,4 +1,4 @@
-# Optional hardened Linux Docker/Podman Compose definition for ThoughtKnot Studio.
+# Optional hardened Linux Docker/Podman Compose definition for ThoughtKnot.
 # Primary Phase 1 host is native Node 26 on a local host (loopback + optional Tailscale Serve HTTPS).
 # Always terminate HTTPS via Tailscale Serve and set STUDIO_SESSION_SECRET in .env.
 

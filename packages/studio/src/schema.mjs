@@ -211,7 +211,7 @@ export function validateSpan(span, idx = 0) {
 }
 
 /**
- * Normalises a record into ThoughtKnot Studio's 3-layer metadata shape while
+ * Normalises a record into ThoughtKnot's 3-layer metadata shape while
  * preserving every original field so round-tripping stays lossless.
  */
 export function ensureThreeLayerMeta(record, { zone, nowIso = new Date().toISOString(), source = 'studio' } = {}) {

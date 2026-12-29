@@ -23,6 +23,6 @@ test('no locked minimatch falls in the range the advisory names', () => {
     .filter(([path]) => path.endsWith('node_modules/minimatch'))
     .map(([path, { version }]) => ({ path, version }));
   assert.ok(found.length > 0, 'the lock holds minimatch');
-  const flawed = found.filter(({ version }) => !before(version, '7.0.0') && before(version, '11.0.8'));
+  const flawed = found.filter(({ version }) => !before(version, '7.0.0') && before(version, '11.0.10'));
   assert.deepEqual(flawed, []);
 });
