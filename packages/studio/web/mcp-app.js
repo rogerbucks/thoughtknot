@@ -73,6 +73,7 @@
     dbBadge: $('dbBadge'),
     settingsAlertDot: $('settingsAlertDot'),
     settingsVaultMeta: $('settingsVaultMeta'),
+    settingsAppMeta: $('settingsAppMeta'),
     themeMenuPanel: $('themeMenuPanel'),
     canvasToolbar: $('canvasToolbar'),
     stage: $('stage'),
@@ -174,6 +175,12 @@
       : '';
     if (el.settingsVaultMeta) {
       el.settingsVaultMeta.textContent = vaultConn + vaultSnapInfo;
+    }
+    if (el.settingsAppMeta && snap.appSettingsStatus) {
+      const as = snap.appSettingsStatus;
+      const fm = as.fastmailConfigured ? 'Fastmail: Configured ✓' : 'Fastmail: Not set';
+      const sc = as.sqlcipherConfigured ? 'SQLCipher: Configured ✓' : 'SQLCipher: Not set';
+      el.settingsAppMeta.textContent = `${fm} · ${sc} · Mailbox: ${as.fastmailMailbox || 'References'}`;
     }
     if (el.btnBackup) {
       el.btnBackup.title = vaultConn + vaultSnapInfo;

@@ -59,7 +59,17 @@ export async function handlePublicAuthRoutes({ req, res, method, pathname, acces
   return false;
 }
 
-export async function handleHostRoutes({ req, res, method, pathname, sess, store, sqlcipherAdapter, sseClients }) {
+export async function handleHostRoutes({
+  req,
+  res,
+  method,
+  pathname,
+  sess,
+  store,
+  sqlcipherAdapter,
+  appSettings,
+  sseClients,
+}) {
   if (method === 'GET' && pathname === '/api/status') {
     sendJson(res, 200, {
       ok: true,
@@ -115,6 +125,18 @@ export async function handleHostRoutes({ req, res, method, pathname, sess, store
       expectedDigest: body.action === 'confirm' ? body.digest : null,
     });
     sendJson(res, 200, result);
+    return true;
+  }
+  if (method === 'GET' && pathname === '/api/host/settings') {
+    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+    sendJson(res, 200, appSettings.getPublicSnapshot());
+    return true;
+  }
+  if (method === 'PUT' && pathname === '/api/host/settings') {
+    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Settings payload must be a JSON object.');
+    sendJson(res, 200, appSettings.applyUpdate(body));
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/import') {

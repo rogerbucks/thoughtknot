@@ -33,8 +33,11 @@ STUDIO_VAULT_PASSPHRASE=... node packages/studio/src/intake.mjs --vault /path/to
 # Cited recall via studio.sqlite (or :memory: for private/)
 node packages/studio/src/intake.mjs --vault /path/to/vault --zone research --query "whiteboard" --goal goal-05 --json
 
-# Pull emails and PDF/CSV attachments from a Fastmail mailbox into research/sources/
-STUDIO_FASTMAIL_TOKEN=... node packages/studio/src/fastmail-intake.mjs --vault /path/to/vault --mailbox References --json
+# Pull emails and PDF/CSV attachments from Fastmail using encrypted App Settings (no env vars)
+node packages/studio/src/fastmail-intake.mjs --vault /path/to/vault --mailbox References --json
+
+# Or manage encrypted App Settings (secrets.sealed.json, AES-256-GCM via macOS Keychain)
+node packages/studio/src/app-settings.mjs show
 ```
 
 ## Import a ThoughtKnot backup

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Deterministic zero-dependency Fastmail (JMAP RFC 8620/8621) reference capture client and CLI.
-// Pulls emails and PDF/CSV attachments from a chosen mailbox into ThoughtKnot Studio's `sources` library.
+// Reads the Fastmail token from Studio's encrypted AppSettingsStore (`secrets.sealed.json`) — never env vars.
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AppSettingsStore } from './app-settings.mjs';
 import {
   DEFAULT_FASTMAIL_SESSION_URL,
   DEFAULT_TIER1_MARKERS,
@@ -46,6 +48,27 @@ function linkAttachmentToParent(store, { zone, topic, emailRefId, attachmentRefI
     },
     source: 'fastmail_intake',
   });
+}
+
+async function resolveFastmailMailbox(fetchImpl, apiUrl, token, accountId, mailbox) {
+  if (!mailbox) return null;
+  const mbResp = await jmapFetchJson(fetchImpl, apiUrl, token, {
+    using: JMAP_USING,
+    methodCalls: [['Mailbox/get', { accountId, properties: ['id', 'name', 'role'] }, 'mb0']],
+  });
+  const list = findMethodResponse(mbResp, 'Mailbox/get', 'mb0').list || [];
+  const want = String(mailbox).trim().toLowerCase();
+  const found = list.find(
+    (m) =>
+      String(m.name || '')
+        .trim()
+        .toLowerCase() === want ||
+      String(m.role || '')
+        .trim()
+        .toLowerCase() === want,
+  );
+  if (!found) throw new Refusal('not_found', `Fastmail mailbox "${mailbox}" not found.`);
+  return found.id;
 }
 
 async function processFastmailEmail(store, ctx, em) {
@@ -136,66 +159,41 @@ async function processFastmailEmail(store, ctx, em) {
   }
 }
 
-export async function pullFastmailReferences(
-  store,
-  {
-    zone = 'research',
-    topic = 'workspace-main',
-    mailbox = 'References',
-    query = '',
-    since = '',
-    limit = DEFAULT_MAX_EMAILS,
-    goalIds = [],
-    includeAttachments = true,
-    sessionUrl = DEFAULT_FASTMAIL_SESSION_URL,
-    token = process.env.STUDIO_FASTMAIL_TOKEN || process.env.FASTMAIL_API_TOKEN || '',
-    tier1Markers = DEFAULT_TIER1_MARKERS,
-    maxAttachmentBytes = DEFAULT_MAX_ATTACHMENT_BYTES,
-    fetchImpl = globalThis.fetch,
-  } = {},
-) {
+export async function pullFastmailReferences(store, opts = {}) {
+  const settingsStore = opts.settingsStore || null;
+  const savedCfg = settingsStore ? settingsStore.getSettings() : {};
+  const zone = opts.zone || 'research';
+  const topic = opts.topic || 'workspace-main';
+  const mailbox = opts.mailbox !== undefined ? opts.mailbox : savedCfg.fastmailMailbox || 'References';
+  const sessionUrl = opts.sessionUrl || savedCfg.fastmailSessionUrl || DEFAULT_FASTMAIL_SESSION_URL;
+  const customMarkers = Array.isArray(savedCfg.tier1Markers) ? savedCfg.tier1Markers : [];
+  const tier1Markers = opts.tier1Markers || [...DEFAULT_TIER1_MARKERS, ...customMarkers];
+  const token = String(opts.token || (settingsStore ? settingsStore.getSecret('fastmailToken') : '') || '').trim();
+  const fetchImpl = opts.fetchImpl || globalThis.fetch;
+
   tierForZone(zone);
   if (zone === 'private') store.keyRing.requireKey();
   if (!isSafeId(topic)) throw new Refusal('schema', `Invalid topic id: ${String(topic)}`);
-  const cleanToken = String(token || '').trim();
-  if (!cleanToken) {
-    throw new Refusal('auth', 'Fastmail API token is required (set STUDIO_FASTMAIL_TOKEN or FASTMAIL_API_TOKEN).');
+  if (!token) {
+    throw new Refusal(
+      'auth',
+      'Fastmail API token not configured. Save it in ThoughtKnot Studio App Settings (secrets.sealed.json) or pass --token-stdin.',
+    );
   }
 
-  const session = await jmapFetchJson(fetchImpl, sessionUrl, cleanToken);
+  const session = await jmapFetchJson(fetchImpl, sessionUrl, token);
   const accountId = session?.primaryAccounts?.['urn:ietf:params:jmap:mail'];
   if (!accountId || !session.apiUrl || !session.downloadUrl) {
     throw new Refusal('network', 'Fastmail JMAP session is missing mail accountId, apiUrl, or downloadUrl.');
   }
-
-  let mailboxId = null;
-  if (mailbox) {
-    const mbResp = await jmapFetchJson(fetchImpl, session.apiUrl, cleanToken, {
-      using: JMAP_USING,
-      methodCalls: [['Mailbox/get', { accountId, properties: ['id', 'name', 'role'] }, 'mb0']],
-    });
-    const list = findMethodResponse(mbResp, 'Mailbox/get', 'mb0').list || [];
-    const want = String(mailbox).trim().toLowerCase();
-    const found = list.find(
-      (m) =>
-        String(m.name || '')
-          .trim()
-          .toLowerCase() === want ||
-        String(m.role || '')
-          .trim()
-          .toLowerCase() === want,
-    );
-    if (!found) throw new Refusal('not_found', `Fastmail mailbox "${mailbox}" not found.`);
-    mailboxId = found.id;
-  }
-
+  const mailboxId = await resolveFastmailMailbox(fetchImpl, session.apiUrl, token, accountId, mailbox);
   const filter = {};
   if (mailboxId) filter.inMailbox = mailboxId;
-  if (query) filter.text = String(query);
-  if (since) filter.after = String(since);
+  if (opts.query) filter.text = String(opts.query);
+  if (opts.since) filter.after = String(opts.since);
 
-  const clampedLimit = Math.max(1, Math.min(Number(limit) || DEFAULT_MAX_EMAILS, 200));
-  const qResp = await jmapFetchJson(fetchImpl, session.apiUrl, cleanToken, {
+  const clampedLimit = Math.max(1, Math.min(Number(opts.limit) || DEFAULT_MAX_EMAILS, 200));
+  const qResp = await jmapFetchJson(fetchImpl, session.apiUrl, token, {
     using: JMAP_USING,
     methodCalls: [
       [
@@ -228,13 +226,13 @@ export async function pullFastmailReferences(
   const ctx = {
     zone,
     topic,
-    goalIds,
-    includeAttachments,
+    goalIds: opts.goalIds || [],
+    includeAttachments: opts.includeAttachments !== false,
     tier1Markers,
     accountId,
     downloadUrl: session.downloadUrl,
-    token: cleanToken,
-    maxAttachmentBytes,
+    token,
+    maxAttachmentBytes: opts.maxAttachmentBytes || DEFAULT_MAX_ATTACHMENT_BYTES,
     fetchImpl,
     summary,
   };
@@ -244,20 +242,23 @@ export async function pullFastmailReferences(
 
 function parseFastmailArgs(argv) {
   const opts = {
-    vault: process.env.STUDIO_VAULT_ROOT || path.join(os.homedir(), '.thoughtknot', 'studio-vault'),
+    configDir: path.join(os.homedir(), '.config', 'thoughtknot'),
+    vault: '',
     zone: 'research',
     topic: 'workspace-main',
-    mailbox: 'References',
+    mailbox: undefined,
     query: '',
     since: '',
     limit: DEFAULT_MAX_EMAILS,
     goalIds: [],
+    tokenStdin: false,
     json: false,
     passphraseEnv: 'STUDIO_VAULT_PASSPHRASE',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--vault') opts.vault = argv[++i];
+    if (arg === '--config-dir') opts.configDir = argv[++i];
+    else if (arg === '--vault') opts.vault = argv[++i];
     else if (arg === '--zone') opts.zone = argv[++i];
     else if (arg === '--topic') opts.topic = argv[++i];
     else if (arg === '--mailbox') opts.mailbox = argv[++i];
@@ -265,6 +266,7 @@ function parseFastmailArgs(argv) {
     else if (arg === '--since') opts.since = argv[++i];
     else if (arg === '--limit') opts.limit = Number(argv[++i]);
     else if (arg === '--goal') opts.goalIds.push(argv[++i]);
+    else if (arg === '--token-stdin') opts.tokenStdin = true;
     else if (arg === '--passphrase-env') opts.passphraseEnv = argv[++i];
     else if (arg === '--json') opts.json = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
@@ -277,11 +279,15 @@ export async function runFastmailCli(argv) {
   const opts = parseFastmailArgs(argv);
   if (opts.help) {
     console.error(
-      'Usage: STUDIO_FASTMAIL_TOKEN=... node src/fastmail-intake.mjs [--vault <dir>] [--zone research|private] [--mailbox References] [--query "<text>"] [--since <iso>] [--limit <n>] [--goal <id>] [--json]',
+      'Usage: node src/fastmail-intake.mjs [--config-dir <dir>] [--vault <dir>] [--zone research|private] [--mailbox References] [--query "<text>"] [--since <iso>] [--limit <n>] [--goal <id>] [--token-stdin] [--json]',
     );
     return 0;
   }
-  const store = new VaultStore(opts.vault, { autoLockMs: 30 * 60 * 1000 });
+  const settingsStore = new AppSettingsStore({ configDir: opts.configDir });
+  const savedCfg = settingsStore.getSettings();
+  const vaultRoot = opts.vault || savedCfg.resolvedVaultRoot || path.join(os.homedir(), '.thoughtknot', 'studio-vault');
+  const token = opts.tokenStdin ? fs.readFileSync(0, 'utf8').trim() : '';
+  const store = new VaultStore(vaultRoot, { autoLockMs: 30 * 60 * 1000 });
   if (opts.zone === 'private') {
     const pass = process.env[opts.passphraseEnv];
     if (!pass) {
@@ -291,7 +297,7 @@ export async function runFastmailCli(argv) {
     store.keyRing.unlockWithPassphrase(pass);
   }
   try {
-    const res = await pullFastmailReferences(store, opts);
+    const res = await pullFastmailReferences(store, { ...opts, token, settingsStore });
     console.log(
       opts.json
         ? JSON.stringify(res, null, 2)

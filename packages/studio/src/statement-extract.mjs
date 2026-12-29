@@ -111,14 +111,40 @@ function decodeMimeBody(rawBody, encoding) {
   return rawBody;
 }
 
+const BLOCK_CLOSE_TAGS = new Set(['p', 'div', 'tr', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+
 function stripBasicHtml(html) {
-  return String(html || '')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+  const src = String(html || '');
+  const out = [];
+  let i = 0;
+  let skipUntilTag = null;
+  while (i < src.length) {
+    if (src[i] === '<') {
+      const close = src.indexOf('>', i + 1);
+      if (close < 0) break;
+      const rawTag = src.slice(i + 1, close).trim();
+      const lower = rawTag.toLowerCase();
+      const isClosing = lower.startsWith('/');
+      const tagName = (isClosing ? lower.slice(1) : lower).split(/[\s/>]/)[0];
+      if (skipUntilTag) {
+        if (isClosing && tagName === skipUntilTag) skipUntilTag = null;
+      } else if (!isClosing && (tagName === 'script' || tagName === 'style')) {
+        skipUntilTag = tagName;
+      } else if (tagName === 'br' || (isClosing && BLOCK_CLOSE_TAGS.has(tagName))) {
+        out.push('\n');
+      } else {
+        out.push(' ');
+      }
+      i = close + 1;
+      continue;
+    }
+    if (!skipUntilTag) out.push(src[i]);
+    i += 1;
+  }
+  return out
+    .join('')
     .replace(/[ \t]+/g, ' ')
+    .replace(/[ \t]*\n[ \t]*/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

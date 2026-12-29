@@ -13,23 +13,11 @@ const MAX_PAGE_SPANS = 100;
 const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
 
 export const RESEARCH_CITING_COLLECTIONS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
-export const PLANNING_CITING_COLLECTIONS = new Set([
-  'goals',
-  'outcomes',
-  'strategic_goals',
-  'outcome_specs',
-  'now',
-  'schedule',
-  'recurring_items',
-  'spend_ongoing',
-  'spend_one_off',
-  'assets',
-  'contracts',
-  'people',
-  'risks',
-  'issues',
-  'situations',
-]);
+export const PLANNING_CITING_COLLECTIONS = new Set(
+  'goals,outcomes,strategic_goals,outcome_specs,now,schedule,recurring_items,spend_ongoing,spend_one_off,assets,contracts,people,risks,issues,situations'.split(
+    ',',
+  ),
+);
 export const CITABLE_TARGET_COLLECTIONS = new Set([...RESEARCH_CITING_COLLECTIONS, ...PLANNING_CITING_COLLECTIONS]);
 
 export function buildPageTextSpans(pages, { sourceFile, sha256, maxSpans = MAX_PAGE_SPANS } = {}) {
@@ -146,6 +134,77 @@ export function findExistingReference(store, zone, { sha256 = null, emailMessage
   return null;
 }
 
+const REF_OPT_FIELDS = [
+  ['refType', 'ref_type'],
+  ['issuer', 'issuer'],
+  ['docDate', 'doc_date'],
+  ['periodStart', 'period_start'],
+  ['periodEnd', 'period_end'],
+  ['emailMessageId', 'email_message_id'],
+  ['subject', 'subject'],
+  ['from', 'from'],
+  ['to', 'to'],
+  ['accountRef', 'account_ref'],
+  ['parentRefId', 'parent_ref_id'],
+  ['supersedes', 'supersedes'],
+];
+
+function buildReferenceMetadata(extractedMeta, opts) {
+  const out = { ...extractedMeta };
+  for (const [optKey, metaKey] of REF_OPT_FIELDS) {
+    if (opts[optKey]) out[metaKey] = String(opts[optKey]);
+  }
+  if (Array.isArray(opts.tags) && opts.tags.length > 0) out.tags = opts.tags.map(String);
+  return out;
+}
+
+function extractCapturedBody({
+  store,
+  zone,
+  id,
+  filename,
+  media,
+  rawBuf,
+  textForCheck,
+  sha256,
+  storedAsset,
+  opts,
+  intakeMeta,
+  displayKeys,
+  representations,
+}) {
+  const docRep = extractDocumentRepresentation({
+    store,
+    zone,
+    id,
+    name: filename,
+    meta: media,
+    buf: rawBuf,
+    text: textForCheck,
+    sha256,
+    sourceRel: storedAsset.rel,
+    intakeMeta,
+    displayKeys,
+    representations,
+  });
+  if (docRep) {
+    return {
+      spans: docRep.spans,
+      noteBody: docRep.noteBody,
+      extractedMeta: docRep.referenceMeta || {},
+      titleHint: docRep.titleHint || null,
+    };
+  }
+  representations.text = storedAsset.rel;
+  const sr = buildTextBlockSpans(textForCheck, { sourceFile: storedAsset.rel, sha256 });
+  return {
+    spans: sr.spans,
+    noteBody: clampNote(textForCheck, intakeMeta),
+    extractedMeta: inferStatementMetadata(textForCheck, filename, opts.refType || 'reference'),
+    titleHint: null,
+  };
+}
+
 /**
  * Captures an email, PDF, CSV, or statement directly into the immutable `sources` collection.
  * Always stamps trust_status = "not checked" so only a human Confirm raises it to official.
@@ -191,55 +250,23 @@ export function captureReference(store, opts = {}) {
   };
   const displayKeys = ['reference.ref_type', 'reference.issuer', 'reference.doc_date'];
   const representations = { original: storedAsset.rel };
-  let spans = [];
-  let noteBody = '';
-  let extractedMeta = {};
-  let titleHint = null;
-
-  const docRep = extractDocumentRepresentation({
+  const { spans, noteBody, extractedMeta, titleHint } = extractCapturedBody({
     store,
     zone,
     id,
-    name: filename,
-    meta: media,
-    buf: rawBuf,
-    text: textForCheck,
+    filename,
+    media,
+    rawBuf,
+    textForCheck,
     sha256,
-    sourceRel: storedAsset.rel,
+    storedAsset,
+    opts,
     intakeMeta,
     displayKeys,
     representations,
   });
-  if (docRep) {
-    spans = docRep.spans;
-    noteBody = docRep.noteBody;
-    extractedMeta = docRep.referenceMeta || {};
-    titleHint = docRep.titleHint || null;
-  } else {
-    representations.text = storedAsset.rel;
-    const sr = buildTextBlockSpans(textForCheck, { sourceFile: storedAsset.rel, sha256 });
-    spans = sr.spans;
-    noteBody = clampNote(textForCheck, intakeMeta);
-    extractedMeta = inferStatementMetadata(textForCheck, filename, opts.refType || 'reference');
-  }
 
-  const referenceMeta = {
-    ...extractedMeta,
-    ...(opts.refType ? { ref_type: String(opts.refType) } : {}),
-    ...(opts.issuer ? { issuer: String(opts.issuer) } : {}),
-    ...(opts.docDate ? { doc_date: String(opts.docDate) } : {}),
-    ...(opts.periodStart ? { period_start: String(opts.periodStart) } : {}),
-    ...(opts.periodEnd ? { period_end: String(opts.periodEnd) } : {}),
-    ...(opts.emailMessageId ? { email_message_id: String(opts.emailMessageId) } : {}),
-    ...(opts.subject ? { subject: String(opts.subject) } : {}),
-    ...(opts.from ? { from: String(opts.from) } : {}),
-    ...(opts.to ? { to: String(opts.to) } : {}),
-    ...(opts.accountRef ? { account_ref: String(opts.accountRef) } : {}),
-    ...(opts.parentRefId ? { parent_ref_id: String(opts.parentRefId) } : {}),
-    ...(opts.supersedes ? { supersedes: String(opts.supersedes) } : {}),
-    ...(Array.isArray(opts.tags) && opts.tags.length > 0 ? { tags: opts.tags.map(String) } : {}),
-  };
-
+  const referenceMeta = buildReferenceMetadata(extractedMeta, opts);
   const title = String(opts.title || titleHint || opts.subject || path.basename(filename, media.ext)).trim() || id;
   const cleanGoalIds = [...new Set((Array.isArray(opts.goalIds) ? opts.goalIds : []).filter(Boolean).map(String))];
   const classification = { goal_ids: cleanGoalIds, topics: [topic], status: 'reference' };
