@@ -1456,7 +1456,7 @@
     el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
   }
 
-  ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'Publisher'].forEach((k) => {
+  ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'References', 'Publisher'].forEach((k) => {
     const b = $('lens' + k);
     if (b)
       b.onclick = () => {
