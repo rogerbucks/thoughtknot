@@ -288,6 +288,27 @@ export class AppSettingsStore {
   }
 }
 
+export function buildAppSettingsStatus(appSettings) {
+  if (!appSettings) return null;
+  try {
+    const pub = appSettings.getPublicSnapshot();
+    return {
+      storage: pub.storage,
+      locked: pub.locked,
+      fastmailMailbox: pub.settings.fastmailMailbox,
+      fastmailSessionUrl: pub.settings.fastmailSessionUrl,
+      sqlcipherUrl: pub.settings.sqlcipherUrl,
+      omlxUrl: pub.settings.omlxUrl,
+      omlxStartupWaitSec: pub.settings.omlxStartupWaitSec,
+      fastmailConfigured: Boolean(pub.secrets?.fastmailToken?.configured),
+      sqlcipherConfigured: Boolean(pub.secrets?.sqlcipherToken?.configured),
+      omlxConfigured: Boolean(pub.secrets?.omlxApiKey?.configured),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function runAppSettingsCli(argv) {
   const cmd = argv[0] || 'show';
   let configDir = path.join(os.homedir(), '.config', 'thoughtknot');
