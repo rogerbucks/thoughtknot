@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/clean-room-return.test.js",
+  "test": "formatFactCardForLocalModel wraps clean claims in untrusted_reference_facts tags",
+  "seen_failing_first": false,
+  "evidence": "Per-module test file added after splitting Clean-Room Query Gate modules to satisfy unnamed-modules and requirements-drift; module code landed in the parent commit."
+}

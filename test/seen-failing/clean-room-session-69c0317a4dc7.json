@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/clean-room-session.test.js",
+  "test": "CleanRoomFactCache expires stale cards and supports JSON export/import",
+  "seen_failing_first": false,
+  "evidence": "Per-module test file added after splitting Clean-Room Query Gate modules to satisfy unnamed-modules and requirements-drift; module code landed in the parent commit."
+}
