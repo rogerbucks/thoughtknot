@@ -5,6 +5,7 @@
 import { routeConnector } from '/lib/router.mjs';
 import { buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import { bindSettingsScreen } from './settings-view.js';
+import { createStage2Workspace } from './stage2-workspace.js';
 
 const state = {
   authenticated: false,
@@ -51,8 +52,10 @@ const el = {
   nodeLayer: document.getElementById('node-layer'),
   canvasWrap: document.getElementById('canvas-wrap'),
   publisherWrap: document.getElementById('publisher-wrap'),
+  stage2Wrap: document.getElementById('stage2-wrap'),
   btnViewCanvas: document.getElementById('btn-view-canvas'),
   btnViewPublisher: document.getElementById('btn-view-publisher'),
+  btnViewStage2: document.getElementById('btn-view-stage2'),
   presetSelect: document.getElementById('preset-select'),
   btnPrintPdf: document.getElementById('btn-print-pdf'),
   statusStrip: document.getElementById('status-strip'),
@@ -1159,10 +1162,17 @@ el.confirmReject.onclick = async () => {
 function syncPublisherView() {
   if (!el.publisherWrap) return;
   const isPub = state.surface === 'publisher';
-  el.canvasWrap.hidden = isPub;
+  const isStage2 = state.surface === 'stage2';
+  el.canvasWrap.hidden = isPub || isStage2;
   el.publisherWrap.hidden = !isPub;
-  el.btnViewCanvas?.classList.toggle('active', !isPub);
+  if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
+  el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2);
   el.btnViewPublisher?.classList.toggle('active', isPub);
+  el.btnViewStage2?.classList.toggle('active', isStage2);
+  if (isStage2) {
+    stage2Workspace?.load();
+    return;
+  }
   if (!isPub) return;
   const model = buildLivePublisherModel({
     topic: state.activeTopic || 'workspace-main',
@@ -1213,6 +1223,31 @@ if (el.btnPrintPdf) {
     window.print();
   };
 }
+
+const stage2Workspace = el.stage2Wrap
+  ? createStage2Workspace({
+      hostEl: el.stage2Wrap,
+      inspectorEl: el.inspectorBody,
+      getZone: () => state.zone,
+      api,
+      setStatus,
+    })
+  : null;
+
+if (el.btnViewStage2) {
+  el.btnViewStage2.onclick = () => {
+    state.surface = 'stage2';
+    syncPublisherView();
+    setStatus('Switched to Stage 2 Layouts & Chrome view.');
+  };
+}
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === '/' && state.surface === 'stage2' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
+    ev.preventDefault();
+    stage2Workspace?.openSlashPalette();
+  }
+});
 
 bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
 

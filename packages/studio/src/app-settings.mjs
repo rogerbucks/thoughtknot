@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   omlxUrl: 'http://127.0.0.1:8080/v1',
   tlsCertPath: '',
   tlsKeyPath: '',
+  stepInOnDoubleClick: false,
   tier1Markers: [],
   settingsKeychainService: DEFAULT_SETTINGS_KEYCHAIN_SERVICE,
   settingsKeychainAccount: DEFAULT_SETTINGS_KEYCHAIN_ACCOUNT,
@@ -74,6 +75,10 @@ function createMacKeychainProvider(service, account) {
 }
 
 function normaliseSettingValue(key, value) {
+  if (key === 'stepInOnDoubleClick') {
+    if (typeof value !== 'boolean') throw new Refusal('schema', 'stepInOnDoubleClick must be a boolean.');
+    return value;
+  }
   if (key === 'tier1Markers') {
     if (!Array.isArray(value)) throw new Refusal('schema', 'tier1Markers must be a list of strings.');
     return [...new Set(value.map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 100);

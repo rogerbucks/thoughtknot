@@ -320,5 +320,19 @@ export const STUDIO_TOOLS = [
     },
     _meta: { ui: { visibility: ['app'] } },
   },
+  {
+    name: 'studio_core_query',
+    title: 'Query Stage 2 Core Nodes',
+    description:
+      'Run a safe declarative query (guard_v1 or kv_v1; raw SQL banned) against Tier 2 research.sqlite Stage 2 nodes.',
+    inputSchema: {
+      type: 'object',
+      required: ['query'],
+      properties: {
+        query: { description: 'Declarative guard_v1 object/JSON or kv_v1 string with explicit limit.' },
+        grammar: { type: 'string', enum: ['guard_v1', 'kv_v1'] },
+      },
+    },
+  },
   ...WATCHER_MCP_TOOLS,
 ];

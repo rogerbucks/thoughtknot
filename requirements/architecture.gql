@@ -105,9 +105,10 @@
 (core_hosts:Area {name: 'Host helpers', section: '10', does: 'Small helpers the hosts share: the matrix table, refusal words, the vault folder, the graphs and things last opened, the notes\' earlier versions.', files: 'packages/core/src/hosts/** packages/core/src/recent.ts packages/core/src/since-you-left.ts packages/core/src/note-history.ts'}),
 (core_view_types:Area {name: 'View types', section: '7', does: 'The view types drawn without Graphviz: arcs, blocks, chords, density, ego, force, grid, hive, matrix, plan, pole, treemap.', files: 'packages/core/src/view-types/**'}),
 (core_render:Area {name: 'The rendering rebuild', section: '73', does: 'The new rendering, one way down: the scene of a graph, then rooms, detail, marks and the painters (wiki/Rendering-spec.md).', files: 'packages/core/src/render/*.ts packages/core/src/card-choice.ts'}),
-// Raised to 56 for #3115 Slice 2 Core Repository, revisions, ephemeral protection, exit hatch, and DB rehearsal.
-(studio_core:Area {name: 'ThoughtKnot core', section: '82', does: 'The local encrypted vault, SQLite3MC storage engine, core repository, exit hatch, intake pipeline, watcher daemon, MCP server, and Publisher engine.', files: 'packages/studio/src/**', most: 56}),
-(studio_web:Area {name: 'ThoughtKnot web UI', section: '82', does: 'The visual whiteboard, Mission Map views, Publisher canvas, and MCP App shell.', files: 'packages/studio/web/**'}),
+// Raised to 59 for #3115 Slice 4 Stage 2 Core CRUD, snapshots, and HTTP routes.
+(studio_core:Area {name: 'ThoughtKnot core', section: '82', does: 'The local encrypted vault, SQLite3MC storage engine, core repository, exit hatch, intake pipeline, watcher daemon, MCP server, and Publisher engine.', files: 'packages/studio/src/**', most: 59}),
+// Raised to 42 for #3115 Slice 4 Layout Registry, Chrome/Nesting, View Overrides, Linked Inspector, Slash Commands, and Ink Anywhere.
+(studio_web:Area {name: 'ThoughtKnot web UI', section: '82', does: 'The visual whiteboard, Mission Map views, Publisher canvas, and MCP App shell.', files: 'packages/studio/web/**', most: 42}),
 // ── Areas in their parts ──
 (lib_entry)-[:PART_OF]->(graph_spec_js),
 (lib_reading)-[:PART_OF]->(graph_spec_js),

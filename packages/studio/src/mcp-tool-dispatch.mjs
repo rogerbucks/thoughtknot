@@ -71,6 +71,18 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
     if (!rec) throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
     return okRes(id, JSON.stringify(rec, null, 2), { zone: ZONE, collection: col, record: rec });
   }
+  if (toolName === 'studio_core_query') {
+    const repo = ctx.coordinator?.researchRepo;
+    if (!repo) throw new Refusal('unavailable', 'Research SQLite3MC repository is not open.');
+    const grammar = args.grammar || 'guard_v1';
+    const nodes = repo.queryNodes(args.query, grammar, { maxLimit: 200 });
+    return okRes(id, JSON.stringify({ zone: ZONE, grammar, count: nodes.length, nodes }, null, 2), {
+      zone: ZONE,
+      grammar,
+      count: nodes.length,
+      nodes,
+    });
+  }
   return null;
 }
 
