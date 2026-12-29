@@ -1,3 +1,0 @@
-/* one navigation (stream J): the side bar lists every view; tabs only when asked for */
-body.one-nav #tabs{display:none}
-.focusv .card.focused{padding:12px}

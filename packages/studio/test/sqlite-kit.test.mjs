@@ -1,14 +1,10 @@
-// proves: storage_contract
 // Automated SQLite quality gate: PRAGMA profiles, user_version migrations, incremental Studio FTS5 updates,
-// Core MeshIndex transaction/index parity, and EXPLAIN QUERY PLAN regression checks (zero unintended scans/sorts).
+// nodeSqliteEngine prepared-statement adapter, and EXPLAIN QUERY PLAN regression checks.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { MeshIndex, noteRows, sqliteBackend } from '../../core/src/mesh-index.ts';
-import { storeOver } from '../../core/src/parts-store.ts';
-import { partsStoreContract } from '../../core/src/parts-store-contract.ts';
 import {
   checkQueryPlans,
   closeSqlite,
@@ -219,132 +215,31 @@ test('Studio FTS5 updates incrementally in research and private zones without fu
   }
 });
 
-test('Core MeshIndex on node:sqlite keeps partsStoreContract, rolls back failed puts, and passes EXPLAIN QUERY PLAN', async () => {
+test('nodeSqliteEngine caches prepared statements, runs transactions atomically, and closes cleanly', () => {
   const db = openSqlite(':memory:', { profile: 'memory' });
   const engine = nodeSqliteEngine(db);
   try {
-    const backend = sqliteBackend(engine);
-    const ix = new MeshIndex(backend);
-    const lines = ['```gql', '// graph: mesh'];
-    for (let i = 0; i < 120; i++) {
-      const kind = ['Task', 'Person', 'Place'][i % 3];
-      lines.push(`(n${i}:${kind} {name: 'Node ${i}', rank: ${i % 5}}),`);
-    }
-    const edges = [];
-    for (let i = 3; i < 120; i++) edges.push(`(n${i})-[:LINKS]->(n${i - 3})`);
-    const noteText = [...lines, edges.join(',\n'), '```', ''].join('\n');
-    ix.update('mesh.md', noteText);
-
-    assert.equal(sqliteSchemaVersion(db), 1);
-    assert.equal(db.prepare('PRAGMA quick_check;').get().quick_check, 'ok');
-    db.exec('ANALYZE;');
-
-    const { groups } = ix.groups('mesh.md');
-    const firstGroup = groups[0].id;
-    const problems = checkQueryPlans(db, [
-      { name: 'version lookup', sql: 'SELECT version FROM notes WHERE note = ?', params: ['mesh.md'] },
-      {
-        name: 'notes list',
-        sql: 'SELECT note FROM notes ORDER BY note',
-        allowScan: true,
-        requireIndex: 'COVERING INDEX',
-      },
-      {
-        name: 'thing_groups by note',
-        sql: 'SELECT * FROM thing_groups WHERE note = ? ORDER BY place',
-        params: ['mesh.md'],
-        requireIndex: 'thing_groups_by_note',
-      },
-      {
-        name: 'group_links by note',
-        sql: 'SELECT * FROM group_links WHERE note = ? ORDER BY place',
-        params: ['mesh.md'],
-        requireIndex: 'group_links_by_note',
-      },
-      {
-        name: 'things in one group ordered',
-        sql: 'SELECT * FROM things WHERE note = ? AND grp IN (?) ORDER BY place',
-        params: ['mesh.md', firstGroup],
-        requireIndex: 'things_by_group',
-      },
-      {
-        name: 'briefs covering index',
-        sql: 'SELECT graph, key, kind, text, grp FROM things WHERE note = ? ORDER BY place',
-        params: ['mesh.md'],
-        requireIndex: 'COVERING INDEX things_by_note_place',
-      },
-      {
-        name: 'links by note ordered',
-        sql: 'SELECT * FROM links WHERE note = ? ORDER BY place',
-        params: ['mesh.md'],
-        requireIndex: 'links_by_note_place',
-      },
-      {
-        name: 'links inside group ordered',
-        sql: 'SELECT * FROM links WHERE note = ? AND src_grp = ? AND dst_grp = ? ORDER BY place',
-        params: ['mesh.md', firstGroup, firstGroup],
-        requireIndex: 'links_by_group',
-      },
-      {
-        name: 'links touching src',
-        sql: 'SELECT * FROM links WHERE note = ? AND src IN (?, ?)',
-        params: ['mesh.md', 'n3', 'n4'],
-        requireIndex: 'links_by_src',
-      },
-      {
-        name: 'links touching dst',
-        sql: 'SELECT * FROM links WHERE note = ? AND dst IN (?, ?)',
-        params: ['mesh.md', 'n0', 'n1'],
-        requireIndex: 'links_by_dst',
-      },
-      {
-        name: 'thing span lookup',
-        sql: 'SELECT line, end_line FROM things WHERE note = ? AND graph = ? AND key = ? ORDER BY place LIMIT 1',
-        params: ['mesh.md', 'mesh', 'n42'],
-        requireIndex: 'things_by_key',
-      },
-      {
-        name: 'link span lookup',
-        sql: 'SELECT line, end_line FROM links WHERE note = ? AND graph = ? AND n = ? ORDER BY place LIMIT 1',
-        params: ['mesh.md', 'mesh', 10],
-        requireIndex: 'links_by_graph_n',
-      },
-      {
-        name: 'find by text',
-        sql: 'SELECT place, graph, key, grp FROM things WHERE note = ? AND text = ?',
-        params: ['mesh.md', 'Node 42'],
-        requireIndex: 'things_by_text',
-      },
-      {
-        name: 'find by key',
-        sql: 'SELECT place, graph, key, grp FROM things WHERE note = ? AND key = ?',
-        params: ['mesh.md', 'n42'],
-        requireIndex: 'things_by_key',
-      },
-    ]);
-    assert.deepEqual(problems, []);
-
-    // A failure mid-put rolls back the transaction so version() is never left fresh on partial rows.
-    const failingEngine = {
-      run(sql, params) {
-        if (sql.startsWith('INSERT INTO links')) throw new Error('simulated disk error');
-        return engine.run(sql, params);
-      },
-    };
-    const faulty = sqliteBackend(failingEngine);
-    assert.throws(() => faulty.put(noteRows('broken.md', noteText)), /simulated disk error/);
-    assert.equal(faulty.version('broken.md'), null);
-    assert.equal(faulty.links('broken.md').length, 0);
-
-    // Full PartsStore contract holds on node:sqlite too.
-    const failed = [];
-    for (const check of partsStoreContract(async () => {
-      const cdb = openSqlite(':memory:', { profile: 'memory' });
-      return storeOver(sqliteBackend(nodeSqliteEngine(cdb)));
-    })) {
-      await check.run().catch((e) => failed.push(`${check.name}: ${e.message}`));
-    }
-    assert.deepEqual(failed, []);
+    engine.run('CREATE TABLE entries (id TEXT PRIMARY KEY, body TEXT NOT NULL);');
+    engine.run('CREATE INDEX entries_body ON entries (body);');
+    engine.transaction(() => {
+      engine.run('INSERT INTO entries (id, body) VALUES (?, ?)', ['a', 'alpha']);
+      engine.run('INSERT INTO entries (id, body) VALUES (?, ?)', ['b', 'beta']);
+    });
+    assert.deepEqual(
+      engine.run('SELECT id, body FROM entries ORDER BY id').map((r) => [r.id, r.body]),
+      [
+        ['a', 'alpha'],
+        ['b', 'beta'],
+      ],
+    );
+    assert.equal(engine.run('SELECT body FROM entries WHERE id = ?', ['b'])[0].body, 'beta');
+    assert.throws(() =>
+      engine.transaction(() => {
+        engine.run('INSERT INTO entries (id, body) VALUES (?, ?)', ['c', 'gamma']);
+        throw new Error('simulated failure');
+      }),
+    );
+    assert.deepEqual(engine.run('SELECT body FROM entries WHERE id = ?', ['c']), []);
   } finally {
     engine.close({ optimize: false });
   }

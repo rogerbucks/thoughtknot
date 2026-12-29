@@ -1,5 +1,0 @@
-- Old data moves to private storage
-- sharing one element makes a stub and moves it
-- unsharing removes both
-- sharing and unsharing a whole workspace
-- a shared copy saves a sync from its owner, acknowledges it and drops what the source removed.

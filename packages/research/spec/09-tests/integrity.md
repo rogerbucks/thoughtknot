@@ -1,9 +1,0 @@
-- A journal left `running` is rolled back at start-up (the half-made copy removed, the deleted original restored, the journal removed)
-- A cut-off change whose undo fails keeps its journal and says so, and the next start-up finishes the undo
-- a `javascript:` link, an unknown trust label and a record with no workspace are refused
-- a good save raises `rev`
-- a save from a stale copy that changes a different field is merged onto the newer record
-- one that changes the same field differently is refused and keeps the newer record, and one that sets the same value is accepted
-- after the page reloads the save works
-- a Claude tool cannot mark an item official
-- a person can. Sharing reports how many synced records failed the schema check.

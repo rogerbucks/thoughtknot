@@ -1,7 +1,0 @@
-- Presence label
-- group create and drag
-- tidy as hierarchy
-- comments and badge
-- Navigator filter
-- rule reordering
-- page, container and per-page views.

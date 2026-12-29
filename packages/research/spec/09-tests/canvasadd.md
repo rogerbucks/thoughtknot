@@ -1,6 +1,0 @@
-- A new note opens for typing before any save lands, and is saved once, with its words
-- A note left without a word is never saved; a failed save gives the words back
-- A tap on the link dot, or a drop on empty space, makes a linked note; one Undo takes back both
-- Pasted lines become picked notes, and blank lines split paragraphs instead
-- On a phone, a tap on empty canvas adds nothing; Note in Tools opens a note and the typing stays in it
-- On Linux, a middle press moves the canvas and pastes nothing

@@ -1,2 +1,0 @@
-- Rule check finding, Fix adds the workspace rule after the first rule involved and a Proposed `.Plan` row, and shows Fixed.
-- A fixed finding offers no second Fix, and the rule still stands after leaving the view and coming back.

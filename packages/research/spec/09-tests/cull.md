@@ -1,3 +1,0 @@
-- A small board draws every box
-- A large board draws only the boxes near the view
-- Scrolling draws the boxes that come into view and drops the far ones

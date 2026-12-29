@@ -1,2 +1,0 @@
-- Back and Forward through views, pages, the selected element and workspace changes
-- a deep link opens the named page.
