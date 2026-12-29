@@ -1,4 +1,12 @@
-// Embedded Map, editable Table, click-to-inspect Chart, and leaf Element renderers (#3115 Slice 4).
+// Embedded Map, editable Table, click-to-inspect Chart, and leaf Element renderers (#3115 Slices 4-5).
+
+import {
+  findDerivedNodesForMedia,
+  renderAltitudeBadge,
+  renderDerivedMediaDrawer,
+  renderExternalRefCard,
+} from './altitude-and-media-ui.js';
+import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -11,6 +19,8 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, call
   if (mode === 'chip') {
     const chip = mk(doc, 'button', 'tk-map-chip', `🗺️ ${childNode.title || childNode.id}`);
     chip.type = 'button';
+    chip.dataset.quicklookType = 'map_chip';
+    chip.dataset.quicklookId = childNode.id;
     chip.onclick = () => callbacks.onJumpToNode?.(childNode.id);
     return chip;
   }
@@ -84,9 +94,32 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
   return wrap;
 }
 
-export function renderLeafElement(doc, node, { readOnly, stepInOnDoubleClick, steppedIn, callbacks }) {
+export function renderLeafElement(
+  doc,
+  node,
+  {
+    readOnly,
+    stepInOnDoubleClick,
+    steppedIn,
+    placement = null,
+    nodesById = new Map(),
+    edges = [],
+    altitude = null,
+    callbacks,
+  },
+) {
+  if (node.kind === 'external_ref') {
+    return renderExternalRefCard({ doc, node, callbacks });
+  }
   const el = mk(doc, 'article', 'tk-element');
   el.dataset.nodeId = node.id;
+  if (placement && !readOnly) {
+    el.draggable = true;
+    el.addEventListener?.('dragstart', (ev) => {
+      ev.dataTransfer?.setData('application/x-tk-card', JSON.stringify(placement));
+    });
+  }
+  const titleRow = mk(doc, 'div', 'tk-element-head');
   const titleEl = mk(doc, 'div', 'tk-element-title', node.title || node.id);
   const allowDirectEdit = !readOnly && (!stepInOnDoubleClick || steppedIn);
   if (allowDirectEdit) {
@@ -95,7 +128,10 @@ export function renderLeafElement(doc, node, { readOnly, stepInOnDoubleClick, st
       if (titleEl.textContent !== node.title) callbacks.onEditTitle?.(node.id, titleEl.textContent || '');
     };
   }
-  el.appendChild(titleEl);
+  titleRow.appendChild(titleEl);
+  const altBadge = renderAltitudeBadge(doc, altitude);
+  if (altBadge) titleRow.appendChild(altBadge);
+  el.appendChild(titleRow);
   let bodyText = '';
   try {
     const parsed = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
@@ -104,9 +140,39 @@ export function renderLeafElement(doc, node, { readOnly, stepInOnDoubleClick, st
     bodyText = '';
   }
   if (bodyText) el.appendChild(mk(doc, 'p', 'tk-element-body', bodyText));
+  if (node.kind === 'media') {
+    const derivedItems = findDerivedNodesForMedia(node.id, nodesById, edges);
+    el.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
+  }
   el.onclick = (ev) => {
     ev.stopPropagation();
     callbacks.onSelect?.(node.id);
   };
   return el;
+}
+
+export function renderTabStrip(doc, { node, computed, callbacks }) {
+  const strip = mk(doc, 'div', 'tk-tab-strip');
+  strip.setAttribute('role', 'tablist');
+  for (const tab of computed.tabs) {
+    const btn = mk(doc, 'button', `tk-tab-btn${tab.active ? ' active' : ''}`, tab.title);
+    btn.type = 'button';
+    btn.dataset.tabId = tab.tabId;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', tab.active ? 'true' : 'false');
+    if (tab.searchHits > 0) btn.appendChild(mk(doc, 'span', 'tk-tab-badge', String(tab.searchHits)));
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      callbacks.onSelectTab?.(node.id, tab.tabId);
+    };
+    strip.appendChild(btn);
+  }
+  bindTabStripDragDrop({
+    stripEl: strip,
+    tabsContainerId: node.id,
+    tabPlacements: computed.tabs.map((t) => t.placement),
+    onTearOff: callbacks.onTearOffTab,
+    onDropCardToTab: callbacks.onDropCardToTab,
+  });
+  return strip;
 }

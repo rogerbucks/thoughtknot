@@ -1,0 +1,216 @@
+/* Stage 2 Slice 5 Styles: Timelines, UXIN A/B/C/E, Altitude Bands, Derived Media Drawer, external_ref (#3115) */
+
+.tk-timeline-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.tk-tl-row,
+.tk-tl-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-tl-scrubber {
+  flex: 1;
+  min-width: 140px;
+}
+
+.tk-tl-timecode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.tk-tl-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 120px;
+  overflow: auto;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  padding-top: 6px;
+}
+
+.tk-tl-transcript-line {
+  display: flex;
+  gap: 8px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+  padding: 3px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.tk-tl-transcript-line.active {
+  background: rgba(56, 189, 248, 0.22);
+  color: #f8fafc;
+}
+
+.tk-tl-highlight {
+  outline: 2px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+/* UXIN A: Breadcrumbs & Spatial Minimap */
+.tk-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.65);
+  font-size: 12px;
+}
+
+.tk-crumb {
+  background: transparent;
+  border: none;
+  color: #93c5fd;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.tk-crumb.active {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.tk-minimap-host {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 25;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  padding: 4px;
+}
+
+.tk-mm-frame {
+  fill: rgba(56, 189, 248, 0.15);
+  stroke: #38bdf8;
+  stroke-width: 1;
+}
+
+.tk-mm-node {
+  fill: rgba(148, 163, 184, 0.45);
+}
+
+.tk-mm-viewport {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 1.5;
+}
+
+/* UXIN B: Quick-Look Popover */
+.tk-quicklook-popover {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(340px, 88vw);
+  z-index: 70;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.tk-ql-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tk-ql-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+
+/* UXIN C: Drop Target & Undo Toast */
+.is-drop-target {
+  outline: 2px dashed #38bdf8;
+  outline-offset: 2px;
+}
+
+.tk-undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #1e293b;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #f8fafc;
+}
+
+/* Altitude Bands, Derived Media Drawer & External Ref */
+.tk-element-head,
+.tk-ext-ref-head,
+.tk-derived-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tk-altitude-pill {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+}
+
+.tk-altitude-pill.is-explicit {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+.tk-derived-drawer {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.tk-derived-summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #93c5fd;
+}
+
+.tk-derived-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-external-ref {
+  border: 1px dashed rgba(245, 158, 11, 0.55);
+  background: rgba(30, 41, 59, 0.5);
+  padding: 8px;
+  border-radius: 8px;
+}

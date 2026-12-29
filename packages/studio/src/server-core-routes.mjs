@@ -18,6 +18,7 @@ import {
 import { freezeContainerSnapshot, getSnapshot, listSnapshots, revertNodeToRevision } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -354,18 +355,12 @@ async function handleSurfaceAndRevisionRoutes({ req, res, method, rest, url, stu
   }
   if (method === 'POST' && rest === '/revisions/revert') {
     const body = await readJsonBody(req);
-    return (
-      void sendJson(
-        res,
-        200,
-        revertNodeToRevision(
-          repo,
-          { recordId: body.record_id, targetRevId: body.target_rev_id },
-          actorCtxFrom(req, body),
-        ),
-      ),
-      true
+    const out = revertNodeToRevision(
+      repo,
+      { recordId: body.record_id, targetRevId: body.target_rev_id },
+      actorCtxFrom(req, body),
     );
+    return (void sendJson(res, 200, out), true);
   }
   if (method === 'POST' && rest === '/revisions/compact') {
     const body = await readJsonBody(req);
@@ -375,16 +370,20 @@ async function handleSurfaceAndRevisionRoutes({ req, res, method, rest, url, stu
   return false;
 }
 
+const ROUTE_HANDLERS = [
+  handleNodeRoutes,
+  handleEntityCrud,
+  handleOverrideRoutes,
+  handleInkAndSnapshotRoutes,
+  handleSurfaceAndRevisionRoutes,
+  handleCoreSlice5Routes,
+];
+
 export async function handleCoreRoutes({ req, res, method, pathname, url, coordinator }) {
   const m = /^\/api\/core\/(research|private)(\/.*)$/.exec(pathname);
   if (!m) return false;
   const { studioDb, repo } = resolveZoneCore(coordinator, m[1]);
-  const sub = { req, res, method, rest: m[2], url, studioDb, repo };
-  return (
-    (await handleNodeRoutes(sub)) ||
-    (await handleEntityCrud(sub)) ||
-    (await handleOverrideRoutes(sub)) ||
-    (await handleInkAndSnapshotRoutes(sub)) ||
-    (await handleSurfaceAndRevisionRoutes(sub))
-  );
+  const sub = { req, res, method, rest: m[2], url, studioDb, repo, actorCtxFrom, requireExpectedRev };
+  for (const fn of ROUTE_HANDLERS) if (await fn(sub)) return true;
+  return false;
 }
