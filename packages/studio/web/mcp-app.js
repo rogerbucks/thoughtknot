@@ -1088,12 +1088,21 @@
       o.selected = t.id === state.activeTopic;
       el.topicSelect.appendChild(o);
     }
-    ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'References', 'Watchers', 'Publisher'].forEach(
-      (k) => {
-        const btn = $('lens' + k);
-        if (btn) btn.classList.toggle('active', k.toLowerCase() === state.lens);
-      },
-    );
+    [
+      // keep one tab per line
+      'Mission',
+      'Canvas',
+      'Plan',
+      'Finance',
+      'Governance',
+      'Research',
+      'References',
+      'Watchers',
+      'Publisher',
+    ].forEach((k) => {
+      const btn = $('lens' + k);
+      if (btn) btn.classList.toggle('active', k.toLowerCase() === state.lens);
+    });
     if (el.btnReview) el.btnReview.classList.toggle('active', state.lens === 'review');
     if (el.btnHistory) el.btnHistory.classList.toggle('active', state.lens === 'history');
     const isCanvas = state.lens === 'canvas';
@@ -1491,29 +1500,38 @@
     el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
   }
 
-  ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'References', 'Watchers', 'Publisher'].forEach(
-    (k) => {
-      const b = $('lens' + k);
-      if (b)
-        b.onclick = () => {
-          const next = k.toLowerCase();
-          if (next === 'publisher') {
-            if (state.lens === 'publisher') {
-              state.lens = state.lastWorkspaceLens || 'mission';
-            } else {
-              state.publishContext = state.lastWorkspaceLens || 'mission';
-              state.lens = 'publisher';
-            }
+  [
+    // keep one tab per line
+    'Mission',
+    'Canvas',
+    'Plan',
+    'Finance',
+    'Governance',
+    'Research',
+    'References',
+    'Watchers',
+    'Publisher',
+  ].forEach((k) => {
+    const b = $('lens' + k);
+    if (b)
+      b.onclick = () => {
+        const next = k.toLowerCase();
+        if (next === 'publisher') {
+          if (state.lens === 'publisher') {
+            state.lens = state.lastWorkspaceLens || 'mission';
           } else {
-            state.lens = next;
-            state.lastWorkspaceLens = next;
-            state.publishContext = next;
-            if (state.lens === 'mission') state.missionStore = 'goals';
+            state.publishContext = state.lastWorkspaceLens || 'mission';
+            state.lens = 'publisher';
           }
-          renderAll();
-        };
-    },
-  );
+        } else {
+          state.lens = next;
+          state.lastWorkspaceLens = next;
+          state.publishContext = next;
+          if (state.lens === 'mission') state.missionStore = 'goals';
+        }
+        renderAll();
+      };
+  });
   if (el.btnReview) {
     el.btnReview.onclick = () => {
       state.lens = state.lens === 'review' ? state.lastWorkspaceLens || 'mission' : 'review';
