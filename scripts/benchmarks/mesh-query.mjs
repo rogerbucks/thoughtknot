@@ -26,10 +26,7 @@ function meshNote(k) {
 /** How many times each query runs before it is counted, so the engine has compiled it as it runs from then on. */
 const WARM_RUNS = 20;
 
-/**
- * How many times each case runs the query, so the counted work (hundreds of millions of instructions) is far larger
- * than Node's 6.9-billion-instruction setup and never swamped by V8 GC jitter on multi-run spread checks.
- */
+/** How many times each case runs the query, so the counted work stands clear of Node's setup noise. */
 const COUNTED_RUNS = 20;
 
 /** The query over every note of the mesh, its finds in the notes' order; a query that finds nothing is no count. */

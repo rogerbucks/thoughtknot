@@ -210,10 +210,7 @@ export function lastLine({ tests, failed, skipped, todo }) {
   return failed ? `FAIL ${failed} of ${tests} tests\n` : `ok ${tests} tests${extras}\n`;
 }
 
-/**
- * Default per-file browser concurrency for research scenarios when `suite-run` runs `slots` files at once, so
- * parallel scenario files do not oversubscribe CPU cores and cause Playwright timeouts.
- */
+/** Default browser slots per research file when running `slots` files at once, so parallel files do not starve CPU. */
 export const researchSlotsFor = (slots, cores = availableParallelism()) =>
   String(Math.max(1, Math.floor(cores / Math.max(1, slots))));
 
