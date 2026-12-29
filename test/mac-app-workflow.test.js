@@ -10,8 +10,9 @@ const all = jobs(text);
 const job = (name) => (all[name] ?? []).map(stripComment).join('\n');
 
 describe('the Mac app workflow', () => {
-  test('it runs each night and by hand, one build at a time, and reads only unless a job says more', () => {
-    assert.match(text, /\n {2}schedule:\n {4}- cron: '30 18 \* \* \*'\n {2}workflow_dispatch:\n/);
+  test('it runs by hand only while nightly builds are paused, one build at a time, and reads only unless a job says more', () => {
+    assert.match(text, /\non:\n {2}workflow_dispatch:\n/);
+    assert.doesNotMatch(text, /\n {2}schedule:\n/);
     assert.match(text, /\npermissions:\n {2}contents: read\n/);
     assert.match(text, /\nconcurrency:\n {2}group: mac-app\n {2}cancel-in-progress: false\n/);
     assert.deepEqual(Object.keys(all), ['check', 'build', 'sign', 'feed', 'publish', 'report-failure']);

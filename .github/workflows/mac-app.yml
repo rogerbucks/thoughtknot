@@ -1,9 +1,8 @@
 name: Mac app
 
 # The Mac app of ThoughtKnot, signed, notarised and published so that an installed app updates itself
-# (packages/research/spec/64-native-apps.md, "Updates"; docs/app-signing.md). It runs at 18:30 UTC (4:30 am in
-# Brisbane), and by hand for a fix that cannot wait. A night on which nothing the app is made of has changed
-# publishes nothing.
+# (packages/research/spec/64-native-apps.md, "Updates"; docs/app-signing.md). Run by hand when a Mac build
+# is wanted; the nightly schedule is paused while web and API work leads.
 #
 # Five jobs, so no key is ever beside code of the repository (SEC-17). `check` asks GitHub, read only, what changed
 # since the last build. `build` checks out main and builds the app with no key at all. `sign` has the keys and no
@@ -14,8 +13,6 @@ name: Mac app
 # The build goes to one rolling pre-release, `mac-nightly`. The feed is uploaded last, so it never names a file
 # that is not there.
 on:
-  schedule:
-    - cron: '30 18 * * *'
   workflow_dispatch:
 
 permissions:
