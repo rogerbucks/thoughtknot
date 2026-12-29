@@ -15,6 +15,24 @@
 // ai_query_fuzzy) came on 23 Nov 2026.
 import { VALUES_LATER } from './index-values-later.js';
 export const VALUES_LATE = [
+  // Clean-Room Query Gate (Tier 1 -> Tier 2 bridge), 29 Dec 2026
+  'CLEAN_ROOM_INTENTS',
+  'CleanRoomFactCache',
+  'CleanRoomReviewSession',
+  'DEFAULT_ALLOWED_AUTHORITIES',
+  'INTENT_TTL_MS',
+  'SKIP_WEB_LENSES',
+  'canonicalQueryKey',
+  'formatFactCardForLocalModel',
+  'formatGateNotice',
+  'hasHiddenUnicode',
+  'isAllowedAuthority',
+  'normaliseAuthority',
+  'parseBlindAuditorVerdict',
+  'renderCleanRoomQuery',
+  'scrubFactCard',
+  'shouldRunCleanRoomCheck',
+  'validateCleanRoomQuery',
   // Claude presents and decides (§49), 5 Nov 2026
   'CAPTION_MOST',
   'LABEL_MOST',
