@@ -1,7 +1,7 @@
 // Stage 2 Workspace actions: auto-layout, slash commands, timeline wiring, drop-to-capture & tab tear-off (#3115 Slices 4-5).
 
 import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
-import { evaluateFocusFilter, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
+import { ensureChildSlot, evaluateFocusFilter, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
 import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
@@ -10,12 +10,23 @@ import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from
 import { renderTimelineBar } from './timeline-ui.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
-function renderGroupingsSection(ctx, groupings, activeGrouping) {
-  const { doc, ui, local, api, coreBase, setStatus, loadStage, renderStage } = ctx;
+function safePropsObj(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  try {
+    const p = JSON.parse(raw || '{}');
+    return p && typeof p === 'object' && !Array.isArray(p) ? p : {};
+  } catch {
+    return {};
+  }
+}
+
+function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.ui.focusHost) {
+  const { doc, local, api, coreBase, setStatus, loadStage, renderStage } = ctx;
   const selectedNode = local.nodes.find((n) => n.id === local.selectedNodeId) || null;
+  if (targetEl) targetEl.textContent = '';
   renderResearchGroupingsBar({
     doc,
-    targetEl: ui.focusHost,
+    targetEl,
     groupings,
     activeGroupingId: activeGrouping?.id || null,
     selectedNode,
@@ -54,10 +65,7 @@ function renderGroupingsSection(ctx, groupings, activeGrouping) {
         await loadStage();
       },
       onAnnotateGrouping: async (gid, text) => {
-        await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/annotations`, {
-          method: 'POST',
-          body: { text },
-        });
+        await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/annotations`, { method: 'POST', body: { text } });
         await loadStage();
         setStatus('Added annotation to research grouping.');
       },
@@ -80,9 +88,12 @@ export function renderFocusSection(ctx) {
     placements: local.placements,
     filter: local.focusFilter,
   });
+  const ribbonHost = ensureChildSlot(doc, ui.focusHost, 'tk-focus-ribbon-slot');
+  const searchHost = ensureChildSlot(doc, ui.focusHost, 'tk-search-bar-slot');
+  const groupingsHost = ensureChildSlot(doc, ui.focusHost, 'tk-groupings-bar-slot');
   renderFocusFilterRibbon({
     doc,
-    targetEl: ui.focusHost,
+    targetEl: ribbonHost,
     evaluation: focusEval,
     topics: scopedNodes.map((n) => n.topic),
     allTags: local.tags,
@@ -112,7 +123,7 @@ export function renderFocusSection(ctx) {
   });
   renderSearchFilterBar({
     doc,
-    targetEl: ui.focusHost,
+    targetEl: searchHost,
     params: searchEval.params,
     evaluation: searchEval,
     activeGrouping,
@@ -129,7 +140,7 @@ export function renderFocusSection(ctx) {
     },
   });
 
-  renderGroupingsSection(ctx, groupings, activeGrouping);
+  renderGroupingsSection(ctx, groupings, activeGrouping, groupingsHost);
   return focusEval;
 }
 
@@ -346,7 +357,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       const patch =
         field === 'title'
           ? { title: value }
-          : { properties_json: { ...JSON.parse(n.properties_json || '{}'), [field]: value } };
+          : { properties_json: { ...safePropsObj(n.properties_json), [field]: value } };
       return patchNode(id, patch);
     },
     onFreezeSnapshot: async ({ rootNodeId: mapId, placement }) => {

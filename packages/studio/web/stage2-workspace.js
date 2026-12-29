@@ -8,7 +8,14 @@ import {
   isFocusFilterActive,
   normalizeFocusFilter,
 } from './focus-filter.js';
-import { renderInkControls, renderInkOverlay, resolveVisibleInk } from './ink-anywhere.js';
+import {
+  bindInkSurfacePointers,
+  commitObjectInk,
+  createGlobalInkController,
+  fetchInkForTarget,
+  renderWorkspaceInk,
+  updateNodeBlocks,
+} from './ink-anywhere.js';
 import { listLayouts } from './layout-registry.js';
 import { renderLinkedInspector } from './linked-inspector.js';
 import { createSlashPalette } from './slash-commands.js';
@@ -175,31 +182,16 @@ function renderStage(ctx) {
     visible: eff.layout_mode === 'spatial' && trail.length > 1,
     onPanTo: (pt) => setStatus(`Panned spatial viewport to (${pt.x}, ${pt.y}).`),
   });
-  const inkSummary = resolveVisibleInk({
-    containerId: activeNode.id,
-    layoutMode: eff.layout_mode,
-    strokes: local.inkStrokes,
-    annotatesEdges: local.edges,
-    visibilityState: local.inkVisibility,
-    elementIdsInContainer: new Set(childPlacements.map((p) => p.child_id)),
-  });
-  renderInkControls({
+  const inkSummary = renderWorkspaceInk({
     doc,
-    targetEl: ui.inkControlHost,
-    containerId: activeNode.id,
-    inkSummary,
-    callbacks: {
-      onToggleGlobal: () => {
-        local.inkVisibility.globalVisible = !local.inkVisibility.globalVisible;
-        renderStage(ctx);
-      },
-      onToggleContainer: (cid) => {
-        local.inkVisibility.containerVisible[cid] = local.inkVisibility.containerVisible[cid] === false;
-        renderStage(ctx);
-      },
-    },
+    ui,
+    local,
+    activeNode,
+    eff,
+    childPlacements,
+    inkController: ctx.inkController,
+    onRerender: () => renderStage(ctx),
   });
-  renderInkOverlay({ doc, svgEl: ui.inkSvg, visibleStrokes: inkSummary.visibleStrokes });
   renderTimelineSection(ctx, activeNode, nodesById);
   local.renderer = renderContainerTree({
     doc,
@@ -208,6 +200,9 @@ function renderStage(ctx) {
     nodesById,
     placementsByParent,
     edges: local.edges,
+    inkStrokes: local.inkStrokes,
+    inkVisible: Boolean(inkSummary.globalVisible && inkSummary.containerVisible),
+    activeZone: ctx.getZone(),
     overridesByContainer: local.activeOverride ? new Map([[activeNode.id, local.activeOverride]]) : new Map(),
     activeTabByContainer: local.activeTabByContainer,
     collapsedIds: local.collapsedIds,
@@ -291,29 +286,20 @@ export function createStage2Workspace({
     renderer: null,
   };
   hostEl.textContent = '';
-  const ui = {
-    focusHost: mk(doc, 'div', 'tk-focus-host'),
-    toolbar: mk(doc, 'div', 'tk-stage2-bar'),
-    breadcrumbHost: mk(doc, 'div', 'tk-breadcrumb-host'),
-    overrideHost: mk(doc, 'div', 'tk-override-host'),
-    inkControlHost: mk(doc, 'div', 'tk-ink-control-host'),
-    timelineHost: mk(doc, 'div', 'tk-timeline-host'),
-    stageBody: mk(doc, 'div', 'tk-stage2-body'),
-    treeHost: mk(doc, 'div', 'tk-tree-host'),
-    minimapHost: mk(doc, 'div', 'tk-minimap-host'),
-    inkSvg: doc.createElementNS('http://www.w3.org/2000/svg', 'svg'),
-  };
+  const ui = {};
+  const add = (k, cls) => (ui[k] = mk(doc, 'div', cls));
+  ui.inkSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ui.inkSvg.setAttribute('class', 'tk-ink-overlay');
-  ui.stageBody.append(ui.treeHost, ui.inkSvg, ui.minimapHost);
   hostEl.append(
-    ui.focusHost,
-    ui.toolbar,
-    ui.breadcrumbHost,
-    ui.overrideHost,
-    ui.inkControlHost,
-    ui.timelineHost,
-    ui.stageBody,
+    add('focusHost', 'tk-focus-host'),
+    add('toolbar', 'tk-stage2-bar'),
+    add('breadcrumbHost', 'tk-breadcrumb-host'),
+    add('overrideHost', 'tk-override-host'),
+    add('inkControlHost', 'tk-ink-control-host'),
+    add('timelineHost', 'tk-timeline-host'),
+    add('stageBody', 'tk-stage2-body'),
   );
+  ui.stageBody.append(add('treeHost', 'tk-tree-host'), ui.inkSvg, add('minimapHost', 'tk-minimap-host'));
   const ctx = {
     doc,
     hostEl,
@@ -322,8 +308,10 @@ export function createStage2Workspace({
     inspectorEl,
     api,
     setStatus,
+    getZone,
     getStepInSetting,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
+    inkController: null,
     slashPalette: null,
     quickLook: null,
     loadStage: () => loadStage(ctx),
@@ -353,6 +341,18 @@ export function createStage2Workspace({
       ctx.setOverride(eff.calmMode ? null : createCalmModeOverride(local.activeContainerId));
     },
   };
+  ctx.inkController = createGlobalInkController({
+    onCommitStroke: (payload) => {
+      commitObjectInk(api, ctx.coreBase(), payload)
+        .then(() => loadStage(ctx))
+        .catch((err) => setStatus(`Ink save failed: ${err.message}`));
+    },
+  });
+  bindInkSurfacePointers({
+    surfaceEl: ui.stageBody,
+    inkController: ctx.inkController,
+    getContainerId: () => local.activeContainerId || local.rootNodeId,
+  });
   ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void runSlash(ctx, cmd) });
   ctx.quickLook = createQuickLookController({
     doc,
@@ -371,16 +371,19 @@ export function createStage2Workspace({
       renderStage(ctx);
     },
   });
+  const toggleInkDrawMode = (force) => {
+    const next = ctx.inkController.toggleDrawMode(force);
+    renderStage(ctx);
+    return next;
+  };
   return {
     load: () => loadStage(ctx),
     render: () => renderStage(ctx),
     openSlashPalette: () => ctx.slashPalette.open('/'),
-    setFocusFilter: (f) => {
-      local.focusFilter = f;
-    },
-    setSearchQuery: (q) => {
-      local.searchQuery = q;
-      renderStage(ctx);
-    },
+    setFocusFilter: (f) => void (local.focusFilter = f),
+    setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
+    toggleInkDrawMode,
+    loadTargetInk: (targetId, anchorSpace = null) => fetchInkForTarget(api, ctx.coreBase(), targetId, anchorSpace),
+    updateNodeBlocks: (nodeId, body) => updateNodeBlocks(api, ctx.coreBase(), nodeId, body),
   };
 }

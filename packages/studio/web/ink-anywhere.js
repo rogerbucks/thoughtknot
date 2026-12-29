@@ -37,7 +37,6 @@ export function createInkStrokePayload({
   refW = null,
   refH = null,
 }) {
-  const bounds = computeStrokeBounds(points);
   return {
     ink_node_id: inkNodeId,
     seq,
@@ -45,7 +44,7 @@ export function createInkStrokePayload({
     page,
     ref_w: refW,
     ref_h: refH,
-    ...bounds,
+    ...computeStrokeBounds(points),
     path_json: points,
     color,
     width: Math.max(0.5, Number(width) || 2.5),
@@ -54,24 +53,12 @@ export function createInkStrokePayload({
 
 /** Builds an annotates edge payload pinning an ink node to either an element or a container. */
 export function createInkAnnotatesEdge({ inkNodeId, targetId, anchorSpace = 'container', anchor = null }) {
-  if (anchorSpace !== 'element' && anchorSpace !== 'container') {
+  if (anchorSpace !== 'element' && anchorSpace !== 'container')
     throw new Error(`Invalid anchor_space: ${String(anchorSpace)}. Use "element" or "container".`);
-  }
-  return {
-    from_id: inkNodeId,
-    to_id: targetId,
-    kind: 'annotates',
-    anchor_space: anchorSpace,
-    anchor_json: anchor,
-  };
+  return { from_id: inkNodeId, to_id: targetId, kind: 'annotates', anchor_space: anchorSpace, anchor_json: anchor };
 }
 
-/**
- * Resolves which ink strokes are visible vs preserved-hidden for a Container:
- * - Honors globalVisible toggle and per-Container visibility toggle (containerVisible[containerId]).
- * - On non-spatial layouts, container-anchored ink (anchor_space='container') is hidden & preserved
- *   without mutating strokes, while element-anchored ink (anchor_space='element') stays visible on its element.
- */
+/** Resolves ink visibility for a Container; hides container-anchored ink on non-spatial layouts without mutating strokes. */
 export function resolveVisibleInk({
   containerId,
   layoutMode = 'spatial',
@@ -111,16 +98,11 @@ export function resolveVisibleInk({
     const isContainerAnchored = matching.anchor_space === 'container';
     if (isContainerAnchored) containerAnchoredCount += 1;
     else elementAnchoredCount += 1;
-
-    if (!globalVisible || !containerVisible) {
+    if (!globalVisible || !containerVisible)
       preservedHiddenStrokes.push({ stroke, edge: matching, reason: 'toggled_off' });
-      continue;
-    }
-    if (isContainerAnchored && isNonSpatial) {
+    else if (isContainerAnchored && isNonSpatial)
       preservedHiddenStrokes.push({ stroke, edge: matching, reason: 'non_spatial_layout' });
-      continue;
-    }
-    visibleStrokes.push({ stroke, edge: matching });
+    else visibleStrokes.push({ stroke, edge: matching });
   }
 
   return {
@@ -206,11 +188,7 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
   }
 }
 
-/**
- * Resolves the underlying target object for a cross-cutting Ink stroke (#3121):
- * - Anchors to an element (`anchor_space: 'element'`) when drawn over a `[data-node-id]` card/media/note.
- * - Falls back to the active container (`anchor_space: 'container'`) for surface-level markup.
- */
+/** Resolves the target object (`element` for `[data-node-id]` card, else `container`) for a cross-cutting Ink stroke. */
 export function resolveInkTargetFromElement(targetEl, fallbackContainerId) {
   const host = typeof targetEl?.closest === 'function' ? targetEl.closest('[data-node-id]') : null;
   const nodeId = host?.dataset?.nodeId || null;
@@ -267,11 +245,92 @@ export function buildObjectAttachedInkPayload({
   };
 }
 
-/**
- * Cross-cutting Global Ink Review controller (#3121):
- * Separates freehand review Ink from the Ideate canvas so users can toggle Ink Review over any view
- * and cleanly hide/show Ink in reading mode without mutating strokes.
- */
+export function commitObjectInk(api, coreBase, payload) {
+  return api(`${coreBase}/ink/annotate`, { method: 'POST', body: payload });
+}
+
+export function fetchInkForTarget(api, coreBase, targetId, anchorSpace = null) {
+  const qs = anchorSpace ? `?anchor_space=${encodeURIComponent(anchorSpace)}` : '';
+  return api(`${coreBase}/ink/for-target/${encodeURIComponent(targetId)}${qs}`);
+}
+
+export function updateNodeBlocks(api, coreBase, nodeId, body) {
+  return api(`${coreBase}/nodes/${encodeURIComponent(nodeId)}/blocks`, { method: 'POST', body });
+}
+
+/** Binds pointer events so Global Ink Review anchors strokes to cards/containers. */
+export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerId }) {
+  if (!surfaceEl || typeof surfaceEl.addEventListener !== 'function') return () => {};
+  const onDown = (ev) => {
+    if (!inkController?.getState().drawMode) return;
+    ev.preventDefault?.();
+    inkController.beginStroke({
+      targetEl: ev.target,
+      fallbackContainerId: getContainerId?.(),
+      x: ev.clientX ?? 0,
+      y: ev.clientY ?? 0,
+    });
+  };
+  const onMove = (ev) =>
+    inkController?.getState().drawMode && inkController.appendPoint(ev.clientX ?? 0, ev.clientY ?? 0);
+  const onUp = () => inkController?.endStroke();
+  for (const [e, fn] of [
+    ['pointerdown', onDown],
+    ['pointermove', onMove],
+    ['pointerup', onUp],
+    ['pointercancel', onUp],
+  ])
+    surfaceEl.addEventListener(e, fn);
+  return () => {
+    for (const [e, fn] of [
+      ['pointerdown', onDown],
+      ['pointermove', onMove],
+      ['pointerup', onUp],
+      ['pointercancel', onUp],
+    ])
+      surfaceEl.removeEventListener?.(e, fn);
+  };
+}
+
+/** Resolves ink visibility, renders the control bar (with drawMode toggle), and updates the SVG overlay. */
+export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlacements, inkController, onRerender }) {
+  const inkSummary = resolveVisibleInk({
+    containerId: activeNode.id,
+    layoutMode: eff.layout_mode,
+    strokes: local.inkStrokes,
+    annotatesEdges: local.edges,
+    visibilityState: local.inkVisibility,
+    elementIdsInContainer: new Set(childPlacements.map((p) => p.child_id)),
+  });
+  const drawMode = Boolean(inkController?.getState().drawMode);
+  renderInkControls({
+    doc,
+    targetEl: ui.inkControlHost,
+    containerId: activeNode.id,
+    inkSummary,
+    drawMode,
+    callbacks: {
+      onToggleDrawMode: () => {
+        inkController?.toggleDrawMode();
+        onRerender?.();
+      },
+      onToggleGlobal: () => {
+        local.inkVisibility.globalVisible = !local.inkVisibility.globalVisible;
+        onRerender?.();
+      },
+      onToggleContainer: (cid) => {
+        local.inkVisibility.containerVisible[cid] = local.inkVisibility.containerVisible[cid] === false;
+        onRerender?.();
+      },
+    },
+  });
+  ui.inkSvg?.classList?.toggle('is-drawing', drawMode);
+  ui.stageBody?.classList?.toggle('is-ink-drawing', drawMode);
+  renderInkOverlay({ doc, svgEl: ui.inkSvg, visibleStrokes: inkSummary.visibleStrokes });
+  return inkSummary;
+}
+
+/** Cross-cutting Global Ink Review controller (#3121). */
 export function createGlobalInkController({ onCommitStroke = null, onStateChange = null } = {}) {
   const state = {
     drawMode: false,
