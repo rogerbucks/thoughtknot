@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AppSettingsStore } from './app-settings.mjs';
+import { AppSettingsStore, buildAppSettingsStatus } from './app-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
@@ -47,27 +47,6 @@ async function loadSqlCipherStores(sqlcipherAdapter) {
   const derived =
     typeof sqlcipherAdapter.derived === 'function' ? await sqlcipherAdapter.derived().catch(() => null) : null;
   return { missionStores, backupStatus, derived };
-}
-
-function buildAppSettingsStatus(appSettings) {
-  if (!appSettings) return null;
-  try {
-    const pub = appSettings.getPublicSnapshot();
-    return {
-      storage: pub.storage,
-      locked: pub.locked,
-      fastmailMailbox: pub.settings.fastmailMailbox,
-      fastmailSessionUrl: pub.settings.fastmailSessionUrl,
-      sqlcipherUrl: pub.settings.sqlcipherUrl,
-      omlxUrl: pub.settings.omlxUrl,
-      omlxStartupWaitSec: pub.settings.omlxStartupWaitSec,
-      fastmailConfigured: Boolean(pub.secrets?.fastmailToken?.configured),
-      sqlcipherConfigured: Boolean(pub.secrets?.sqlcipherToken?.configured),
-      omlxConfigured: Boolean(pub.secrets?.omlxApiKey?.configured),
-    };
-  } catch {
-    return null;
-  }
 }
 
 async function collectStudioSnapshot(
