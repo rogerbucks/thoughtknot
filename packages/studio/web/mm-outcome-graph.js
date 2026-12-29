@@ -1,6 +1,6 @@
 // Shared generic outcome hierarchy classifier and parent resolver for ThoughtKnot Mission Studio.
-// Zero hardcoded personal IDs, names, or labels; derives primary/sub roles, non-crossing Band 1 order,
-// primary-to-primary feeds_into edges, and parent targets purely from record metadata.
+// Derives primary/sub roles, Band 1 order, primary edges, and parent targets from record metadata.
+// Uses zero hardcoded personal IDs, names, or labels.
 (function () {
   function normFeeds(rec) {
     if (!rec || typeof rec !== 'object') return [];
