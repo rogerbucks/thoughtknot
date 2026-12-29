@@ -3,7 +3,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ALL_COLLECTIONS } from './schema.mjs';
-import { migrateSqlite, optimizeSqlite, runInTransaction } from './sqlite-kit.mjs';
+import {
+  closeSqlite,
+  migrateSqlite,
+  openSqlite,
+  optimizeSqlite,
+  runInTransaction,
+  sqliteSchemaVersion,
+} from './sqlite-kit.mjs';
 
 export const FTS_SCHEMA_VERSION = 1;
 
@@ -164,4 +171,78 @@ export function runFtsQuery(db, fts, { collection = null, goalId = null, limit =
     LIMIT ?
   `;
   return db.prepare(sql).all(...params);
+}
+
+/** Applies one incremental upsert or delete to an in-memory private FTS5 handle; returns false on failure. */
+export function syncPrivateIndex({ db, kind, collection, id, record }) {
+  if (!db) return false;
+  try {
+    if (kind === 'upsert') upsertFtsDoc(db, collection, record);
+    else deleteFtsDoc(db, collection, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Rebuilds the in-memory private FTS5 index; plaintext never touches disk. */
+export function rebuildPrivateIndex(listFn) {
+  const db = openSqlite(':memory:', { profile: 'memory' });
+  createFtsSchema(db);
+  const indexed = populateFtsIndex(db, listFn, 'private');
+  return { db, indexed };
+}
+
+/** Applies one incremental upsert or delete to the research FTS5 index; returns false if a full rebuild is needed. */
+export function syncResearchIndex({ dbPath, openDb, kind, collection, id, record }) {
+  if (!fs.existsSync(dbPath)) return false;
+  let tempDb = null;
+  try {
+    const db = openDb ?? (tempDb = openSqlite(dbPath, { profile: 'cache' }));
+    if (sqliteSchemaVersion(db) !== FTS_SCHEMA_VERSION) return false;
+    if (kind === 'upsert') upsertFtsDoc(db, collection, record);
+    else deleteFtsDoc(db, collection, id);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (tempDb) closeSqlite(tempDb, { optimize: true });
+  }
+}
+
+/** Builds a fresh research FTS5 SQLite index into a temp file and swaps it atomically into `dbPath`. */
+export function rebuildResearchIndex({ researchRoot, dbPath, listFn, keepIndexOpen }) {
+  fs.mkdirSync(path.join(researchRoot, '.cache'), { recursive: true, mode: 0o755 });
+  const tmpPath = `${dbPath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  const db = openSqlite(tmpPath, { profile: 'ephemeral-build' });
+  try {
+    createFtsSchema(db);
+    const indexed = populateFtsIndex(db, listFn, 'research');
+    closeSqlite(db, { optimize: true });
+    for (const sidecar of [`${dbPath}-wal`, `${dbPath}-shm`]) {
+      if (fs.existsSync(sidecar)) fs.unlinkSync(sidecar);
+    }
+    fs.renameSync(tmpPath, dbPath);
+    const openDb = keepIndexOpen ? openSqlite(dbPath, { profile: 'cache' }) : null;
+    return { indexed, openDb };
+  } catch (err) {
+    try {
+      closeSqlite(db, { optimize: false });
+    } catch {
+      // Ignore close errors.
+    }
+    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    throw err;
+  }
+}
+
+/** Runs an FTS5 search against `openDb` or a short-lived read-only handle on `dbPath`. */
+export function searchResearchIndex({ dbPath, openDb, fts, opts }) {
+  if (openDb) return runFtsQuery(openDb, fts, opts);
+  const db = openSqlite(dbPath, { profile: 'readonly', readOnly: true });
+  try {
+    return runFtsQuery(db, fts, opts);
+  } finally {
+    closeSqlite(db, { optimize: false });
+  }
 }

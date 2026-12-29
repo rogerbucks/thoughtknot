@@ -17,16 +17,16 @@ import {
   isSafeId,
   tierForZone,
 } from './schema.mjs';
-import { closeSqlite, openSqlite, sqliteSchemaVersion } from './sqlite-kit.mjs';
+import { closeSqlite } from './sqlite-kit.mjs';
 import {
-  FTS_SCHEMA_VERSION,
   atomicWriteText,
-  createFtsSchema,
-  deleteFtsDoc,
-  populateFtsIndex,
+  rebuildPrivateIndex,
+  rebuildResearchIndex,
   runFtsQuery,
   sanitizeFtsQuery,
-  upsertFtsDoc,
+  searchResearchIndex,
+  syncPrivateIndex,
+  syncResearchIndex,
 } from './vault-fts.mjs';
 
 export class VaultStore {
@@ -70,14 +70,13 @@ export class VaultStore {
   }
 
   _closePrivateMemDb() {
-    if (this._privateMemDb) {
-      try {
-        closeSqlite(this._privateMemDb, { optimize: false });
-      } catch {
-        // Best-effort close.
-      }
-      this._privateMemDb = null;
+    if (!this._privateMemDb) return;
+    try {
+      closeSqlite(this._privateMemDb, { optimize: false });
+    } catch {
+      // Best-effort close.
     }
+    this._privateMemDb = null;
   }
 
   /** Optimises and closes any open SQLite index handles held by this store. */
@@ -295,57 +294,20 @@ export class VaultStore {
 
   _syncIndexChange(zone, kind, collection, id, record) {
     if (this._dirty[zone]) return;
-    if (zone === 'private') {
-      if (!this._privateMemDb) {
-        this._dirty.private = true;
-        return;
-      }
-      try {
-        if (kind === 'upsert') upsertFtsDoc(this._privateMemDb, collection, record);
-        else deleteFtsDoc(this._privateMemDb, collection, id);
-      } catch {
-        this._dirty.private = true;
-      }
-      return;
-    }
-
-    const dbPath = this._researchDbPath();
-    if (!fs.existsSync(dbPath)) {
-      this._dirty.research = true;
-      return;
-    }
-    let tempDb = null;
-    try {
-      const db = this._researchDb ?? (tempDb = openSqlite(dbPath, { profile: 'cache' }));
-      if (sqliteSchemaVersion(db) !== FTS_SCHEMA_VERSION) {
-        this._dirty.research = true;
-        return;
-      }
-      if (kind === 'upsert') upsertFtsDoc(db, collection, record);
-      else deleteFtsDoc(db, collection, id);
-    } catch {
-      this._dirty.research = true;
-    } finally {
-      if (tempDb) closeSqlite(tempDb, { optimize: true });
-    }
+    const ok =
+      zone === 'private'
+        ? syncPrivateIndex({ db: this._privateMemDb, kind, collection, id, record })
+        : syncResearchIndex({ dbPath: this._researchDbPath(), openDb: this._researchDb, kind, collection, id, record });
+    if (!ok) this._dirty[zone] = true;
   }
 
-  _populateIndex(db, zone) {
-    return populateFtsIndex(db, (z, col) => this.list(z, col), zone);
-  }
-
-  /**
-   * Rebuilds the derived FTS5 index:
-   * - private/: strictly in-memory (:memory:), zero plaintext on disk.
-   * - research/: atomic swap into research/.cache/studio.sqlite.
-   */
+  /** Rebuilds the derived FTS5 index (private: RAM-only :memory:; research: atomic swap into studio.sqlite). */
   rebuildIndex(zone) {
+    const listFn = (z, col) => this.list(z, col);
     if (zone === 'private') {
       this.keyRing.requireKey();
       this._closePrivateMemDb();
-      const db = openSqlite(':memory:', { profile: 'memory' });
-      createFtsSchema(db);
-      const indexed = this._populateIndex(db, 'private');
+      const { db, indexed } = rebuildPrivateIndex(listFn);
       this._privateMemDb = db;
       this._dirty.private = false;
       this._rebuildCounts.private += 1;
@@ -353,58 +315,33 @@ export class VaultStore {
     }
 
     this._closeResearchDb({ truncateWal: true });
-    const cacheDir = path.join(this.researchRoot, '.cache');
-    fs.mkdirSync(cacheDir, { recursive: true, mode: 0o755 });
     const dbPath = this._researchDbPath();
-    const tmpPath = `${dbPath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-
-    const db = openSqlite(tmpPath, { profile: 'ephemeral-build' });
-    try {
-      createFtsSchema(db);
-      const indexed = this._populateIndex(db, 'research');
-      closeSqlite(db, { optimize: true });
-      for (const sidecar of [`${dbPath}-wal`, `${dbPath}-shm`]) {
-        if (fs.existsSync(sidecar)) fs.unlinkSync(sidecar);
-      }
-      fs.renameSync(tmpPath, dbPath);
-      if (this._keepIndexOpen) {
-        this._researchDb = openSqlite(dbPath, { profile: 'cache' });
-      }
-      this._dirty.research = false;
-      this._rebuildCounts.research += 1;
-      return { zone: 'research', indexed, storage: dbPath };
-    } catch (err) {
-      try {
-        closeSqlite(db, { optimize: false });
-      } catch {
-        // Ignore close errors.
-      }
-      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-      throw err;
-    }
+    const { indexed, openDb } = rebuildResearchIndex({
+      researchRoot: this.researchRoot,
+      dbPath,
+      listFn,
+      keepIndexOpen: this._keepIndexOpen,
+    });
+    this._researchDb = openDb;
+    this._dirty.research = false;
+    this._rebuildCounts.research += 1;
+    return { zone: 'research', indexed, storage: dbPath };
   }
 
   search(zone, rawQuery, { collection = null, goalId = null, limit = 25 } = {}) {
     if (zone === 'private') this.keyRing.requireKey();
     const fts = sanitizeFtsQuery(rawQuery);
     if (!fts) return [];
-
-    const runQuery = (db) => runFtsQuery(db, fts, { collection, goalId, limit });
+    const opts = { collection, goalId, limit };
 
     if (zone === 'private') {
       if (!this._privateMemDb || this._dirty.private) this.rebuildIndex('private');
-      return runQuery(this._privateMemDb);
+      return runFtsQuery(this._privateMemDb, fts, opts);
     }
 
     const dbPath = this._researchDbPath();
     if (!fs.existsSync(dbPath) || this._dirty.research) this.rebuildIndex('research');
-    if (this._researchDb) return runQuery(this._researchDb);
-    const db = openSqlite(dbPath, { profile: 'readonly', readOnly: true });
-    try {
-      return runQuery(db);
-    } finally {
-      closeSqlite(db, { optimize: false });
-    }
+    return searchResearchIndex({ dbPath, openDb: this._researchDb, fts, opts });
   }
 
   lockPrivate() {
