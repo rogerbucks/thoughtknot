@@ -1,6 +1,8 @@
 // UXIN C (Drag-or-Paste Drop-to-Capture with Undo Toast) & UXIN E (Drag-to-Tear-Off Tabs) (#3115 Slice 5).
 // Zero-dependency ES module. Ethos Principle 8 compliant: only moves/creates items on explicit user gesture.
 
+import { applyFocusFilterToCreate } from './focus-filter.js';
+
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
   if (cls) n.className = cls;
@@ -55,39 +57,40 @@ export function buildCapturePlan({
   defaultTopic = 'default',
   dropCoords = null,
 }) {
-  const topic = activeFocusFilter?.topic || defaultTopic;
-  const contextId = activeFocusFilter?.context_id || null;
-  const inheritedTags = Array.isArray(activeFocusFilter?.tags) ? [...activeFocusFilter.tags] : [];
-
-  return items.map((item, idx) => ({
-    nodePayload: {
+  return items.map((item, idx) => {
+    const baseNode = {
       role: 'element',
       kind: item.kind || 'text',
       title: item.title || 'Captured item',
-      topic,
-      context_id: contextId,
+      topic: defaultTopic,
+      context_id: null,
       content_json: item.content_json || {},
       properties_json: {
         mime: item.mime || 'text/plain',
         captured_via: 'drop_or_paste',
-        ...(inheritedTags.length > 0 ? { focus_tags: inheritedTags } : {}),
       },
-    },
-    placementPayload: {
-      parent_id: containerId,
-      order_idx: Date.now() + idx,
-      ...(dropCoords ? { x: Math.round(dropCoords.x + idx * 24), y: Math.round(dropCoords.y + idx * 24) } : {}),
-    },
-    derivedPayload: item.needsDerived
-      ? {
-          kind: 'text',
-          title: item.derivedKind === 'transcript' ? `Transcript · ${item.title}` : `OCR · ${item.title}`,
-          extractor: item.derivedKind === 'transcript' ? 'local_transcript' : 'local_ocr',
-          derived_kind: item.derivedKind,
-          content_json: { text: `Pending local ${item.derivedKind} extraction for ${item.title}.` },
-        }
-      : null,
-  }));
+    };
+    const { nodePayload, inheritedTags, inheritedChips } = applyFocusFilterToCreate(baseNode, activeFocusFilter);
+    return {
+      nodePayload,
+      inheritedTags,
+      inheritedChips,
+      placementPayload: {
+        parent_id: containerId,
+        order_idx: Date.now() + idx,
+        ...(dropCoords ? { x: Math.round(dropCoords.x + idx * 24), y: Math.round(dropCoords.y + idx * 24) } : {}),
+      },
+      derivedPayload: item.needsDerived
+        ? {
+            kind: 'text',
+            title: item.derivedKind === 'transcript' ? `Transcript · ${item.title}` : `OCR · ${item.title}`,
+            extractor: item.derivedKind === 'transcript' ? 'local_transcript' : 'local_ocr',
+            derived_kind: item.derivedKind,
+            content_json: { text: `Pending local ${item.derivedKind} extraction for ${item.title}.` },
+          }
+        : null,
+    };
+  });
 }
 
 /** UXIN C: Displays an accessible live-region toast with a 1-click Undo button. */

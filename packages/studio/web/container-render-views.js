@@ -6,6 +6,7 @@ import {
   renderDerivedMediaDrawer,
   renderExternalRefCard,
 } from './altitude-and-media-ui.js';
+import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
 
 function mk(doc, tag, cls, text) {
@@ -140,6 +141,10 @@ export function renderLeafElement(
     bodyText = '';
   }
   if (bodyText) el.appendChild(mk(doc, 'p', 'tk-element-body', bodyText));
+  const nodeTags = extractNodeTags(node);
+  if (nodeTags.length > 0) {
+    el.appendChild(renderTagChips({ doc, tags: nodeTags, readOnly: true, onClickTag: callbacks.onFilterByTag }));
+  }
   if (node.kind === 'media') {
     const derivedItems = findDerivedNodesForMedia(node.id, nodesById, edges);
     el.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));

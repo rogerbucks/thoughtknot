@@ -2,6 +2,12 @@
 // Integrates Layouts, Chrome/Overrides, Inspector, Slash, Ink, Timelines, UXIN A/B/C/E, Altitude & Derived Media.
 
 import { renderContainerTree } from './container-renderer.js';
+import {
+  applyFocusFilterVisuals,
+  bindPeekAllKeyboard,
+  isFocusFilterActive,
+  normalizeFocusFilter,
+} from './focus-filter.js';
 import { renderInkControls, renderInkOverlay, resolveVisibleInk } from './ink-anywhere.js';
 import { listLayouts } from './layout-registry.js';
 import { renderLinkedInspector } from './linked-inspector.js';
@@ -10,6 +16,7 @@ import {
   applyAutoLayout,
   buildMaps,
   makeTreeCallbacks,
+  renderFocusSection,
   renderTimelineSection,
   runSlash,
 } from './stage2-workspace-actions.js';
@@ -79,6 +86,7 @@ function renderStageToolbar(ctx) {
 
 function renderInspectorPanel(ctx, nodesById, activeNode) {
   if (!ctx.inspectorEl) return;
+  const { api, coreBase, loadStage } = ctx;
   renderLinkedInspector({
     doc: ctx.doc,
     targetEl: ctx.inspectorEl,
@@ -87,20 +95,33 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
     nodesById,
     placements: ctx.local.placements,
     edges: ctx.local.edges,
+    allTags: ctx.local.tags,
     activeTab: ctx.local.inspectorTab,
     callbacks: {
       onSwitchTab: (tab) => {
         ctx.local.inspectorTab = tab;
         renderInspectorPanel(ctx, nodesById, activeNode);
       },
+      onFilterByTag: (tag) => ctx.onFilterByTag(tag),
+      onAddTag: async (nodeId, tag) => {
+        await api(`${coreBase()}/nodes/${encodeURIComponent(nodeId)}/tags`, { method: 'POST', body: { tags: [tag] } });
+        await loadStage();
+      },
+      onRemoveTag: async (nodeId, tag) => {
+        await api(`${coreBase()}/nodes/${encodeURIComponent(nodeId)}/tags/${encodeURIComponent(tag)}`, {
+          method: 'DELETE',
+        });
+        await loadStage();
+      },
     },
   });
 }
 
 function renderStage(ctx) {
-  const { doc, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
+  const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
   local.renderer?.cancel();
   renderStageToolbar(ctx);
+  const focusEval = renderFocusSection(ctx);
   const { nodesById, placementsByParent } = buildMaps(local);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
@@ -197,12 +218,13 @@ function renderStage(ctx) {
     callbacks: makeTreeCallbacks(ctx, nodesById, activeNode),
   });
   renderInspectorPanel(ctx, nodesById, activeNode);
+  applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: focusEval, peekingAll: local.peekingAll });
 }
 
 async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
-    const [n, p, e, v, i, t, c] = await Promise.all([
+    const [n, p, e, v, i, t, c, tg] = await Promise.all([
       api(`${coreBase()}/nodes?limit=500`),
       api(`${coreBase()}/placements?limit=1000`),
       api(`${coreBase()}/edges?limit=1000`),
@@ -210,6 +232,7 @@ async function loadStage(ctx) {
       api(`${coreBase()}/ink-strokes?limit=1000`),
       api(`${coreBase()}/timelines?limit=200`),
       api(`${coreBase()}/timeline-cues?limit=1000`),
+      api(`${coreBase()}/tags?limit=200`),
     ]);
     Object.assign(local, {
       nodes: n.nodes || [],
@@ -219,6 +242,7 @@ async function loadStage(ctx) {
       inkStrokes: i.ink_strokes || [],
       timelines: t.timelines || [],
       timelineCues: c.cues || [],
+      tags: tg.tags || [],
     });
     if (!local.rootNodeId || !local.nodes.some((x) => x.id === local.rootNodeId)) {
       local.rootNodeId = (local.nodes.find((x) => x.role === 'container') || local.nodes[0])?.id || null;
@@ -247,6 +271,7 @@ export function createStage2Workspace({
     inkStrokes: [],
     timelines: [],
     timelineCues: [],
+    tags: [],
     rootNodeId: null,
     activeContainerId: null,
     selectedNodeId: null,
@@ -258,6 +283,7 @@ export function createStage2Workspace({
     inspectorTab: 'auto',
     inkVisibility: { globalVisible: true, containerVisible: {} },
     focusFilter: null,
+    peekingAll: false,
     searchQuery: '',
     timelineDrawerOpen: false,
     player: null,
@@ -266,6 +292,7 @@ export function createStage2Workspace({
   };
   hostEl.textContent = '';
   const ui = {
+    focusHost: mk(doc, 'div', 'tk-focus-host'),
     toolbar: mk(doc, 'div', 'tk-stage2-bar'),
     breadcrumbHost: mk(doc, 'div', 'tk-breadcrumb-host'),
     overrideHost: mk(doc, 'div', 'tk-override-host'),
@@ -278,7 +305,15 @@ export function createStage2Workspace({
   };
   ui.inkSvg.setAttribute('class', 'tk-ink-overlay');
   ui.stageBody.append(ui.treeHost, ui.inkSvg, ui.minimapHost);
-  hostEl.append(ui.toolbar, ui.breadcrumbHost, ui.overrideHost, ui.inkControlHost, ui.timelineHost, ui.stageBody);
+  hostEl.append(
+    ui.focusHost,
+    ui.toolbar,
+    ui.breadcrumbHost,
+    ui.overrideHost,
+    ui.inkControlHost,
+    ui.timelineHost,
+    ui.stageBody,
+  );
   const ctx = {
     doc,
     hostEl,
@@ -294,6 +329,11 @@ export function createStage2Workspace({
     loadStage: () => loadStage(ctx),
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => renderInspectorPanel(ctx, nodesById, activeNode),
+    onFilterByTag: (tag) => {
+      const cur = normalizeFocusFilter(local.focusFilter);
+      local.focusFilter = { ...cur, tags: [...new Set([...cur.tags, tag])] };
+      renderStage(ctx);
+    },
     setOverride: (next) => {
       if (!local.activeContainerId) return;
       local.activeOverride = next;
@@ -323,6 +363,14 @@ export function createStage2Workspace({
     },
   });
   ctx.quickLook.bindHost(ui.treeHost);
+  bindPeekAllKeyboard({
+    isActive: () => isFocusFilterActive(local.focusFilter),
+    onPeekChange: (peeking) => {
+      if (local.peekingAll === peeking) return;
+      local.peekingAll = peeking;
+      renderStage(ctx);
+    },
+  });
   return {
     load: () => loadStage(ctx),
     render: () => renderStage(ctx),
