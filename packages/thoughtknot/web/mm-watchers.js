@@ -46,6 +46,11 @@
         raise_risks_at: 'high',
         raise_signals_at: 'medium',
       },
+      notifications: {
+        min_priority: 'high',
+        macos_notify: false,
+        email_to: '',
+      },
     };
   }
 
@@ -155,6 +160,31 @@
     enabledLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
     enabledLbl.append(enabledChk, mk('span', '', 'Enable scheduled runs'));
 
+    const alertMinSel = mk('select');
+    for (const [val, lbl] of [
+      ['low', 'Low+'],
+      ['medium', 'Medium+'],
+      ['high', 'High+'],
+      ['critical', 'Critical only'],
+    ]) {
+      const o = mk('option', '', lbl);
+      o.value = val;
+      o.selected = (d.notifications?.min_priority || 'high') === val;
+      alertMinSel.appendChild(o);
+    }
+
+    const alertEmailInp = mk('input');
+    alertEmailInp.type = 'email';
+    alertEmailInp.value = d.notifications?.email_to || '';
+    alertEmailInp.placeholder = 'alerts@example.com (optional)';
+
+    const macosChk = mk('input');
+    macosChk.type = 'checkbox';
+    macosChk.checked = Boolean(d.notifications?.macos_notify);
+    const macosLbl = mk('label');
+    macosLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
+    macosLbl.append(macosChk, mk('span', '', 'macOS Notification'));
+
     const actions = mk('div', 'mm-icon-group');
     actions.style.gridColumn = '1 / -1';
     const saveBtn = mk('button', 'mm-icon-btn active', 'Save Watcher');
@@ -180,7 +210,10 @@
       buildLabeledField('Analysis Mode', modeSel),
       buildLabeledField('Min Priority to Report', minSevSel),
       buildLabeledField('Stack Keywords (comma-separated)', keywordsInp),
+      buildLabeledField('Alert Threshold', alertMinSel),
+      buildLabeledField('Fastmail Alert Email', alertEmailInp),
       assetsLbl,
+      macosLbl,
       enabledLbl,
       actions,
     );
@@ -223,6 +256,11 @@
             preset_id: d.analysis?.preset_id || 'tufte-doc',
             raise_risks_at: d.analysis?.raise_risks_at || 'high',
             raise_signals_at: d.analysis?.raise_signals_at || 'medium',
+          },
+          notifications: {
+            min_priority: alertMinSel.value,
+            macos_notify: macosChk.checked,
+            email_to: alertEmailInp.value.trim(),
           },
         };
         await callTool('thoughtknot_save_watcher', { watcher });
@@ -335,6 +373,10 @@
             source: Object.assign({}, tpl.source),
             applicability: Object.assign({}, tpl.applicability),
             analysis: Object.assign({}, tpl.analysis),
+            notifications: Object.assign(
+              { min_priority: 'high', macos_notify: false, email_to: '' },
+              tpl.notifications,
+            ),
           };
           uiState.showForm = true;
           onRerender();
@@ -372,6 +414,13 @@
           ),
         );
         badges.appendChild(mk('span', 'mm-badge ' + statusTone(w.last_status), String(w.last_status || 'idle')));
+        const alertChannels = [];
+        if (w.notifications?.macos_notify) alertChannels.push('macOS');
+        if (w.notifications?.email_to) alertChannels.push(w.notifications.email_to);
+        const alertLabel = alertChannels.length
+          ? 'Alerts: ' + alertChannels.join(' + ') + ' @ ' + (w.notifications?.min_priority || 'high') + '+'
+          : 'Alerts: off';
+        badges.appendChild(mk('span', 'mm-badge ' + (alertChannels.length ? 'brand' : 'warn'), alertLabel));
         rh.appendChild(badges);
         row.appendChild(rh);
 

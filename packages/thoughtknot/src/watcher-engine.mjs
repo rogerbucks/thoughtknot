@@ -8,6 +8,7 @@ import { captureReference } from './references.mjs';
 import { Refusal, tierForZone } from './schema.mjs';
 import { publishWatcherArtefact } from './watcher-artefact.mjs';
 import { computeNextRunIso, normaliseWatcherRecord } from './watcher-config.mjs';
+import { dispatchWatcherNotifications } from './watcher-notify.mjs';
 import { extractCveIds, fetchFeedSafely, inspectUntrustedItem, parseFeedPayload } from './watcher-safety.mjs';
 import { assessItemApplicability } from './watcher-triage.mjs';
 
@@ -200,6 +201,8 @@ export async function runWatcher(
     omlxClient = null,
     settingsStore = null,
     extraAssets = [],
+    execFileImpl,
+    platform,
     nowIso = new Date().toISOString(),
   },
 ) {
@@ -247,6 +250,17 @@ export async function runWatcher(
     });
   }
 
+  const notifications = await dispatchWatcherNotifications({
+    zone,
+    watcher: stored,
+    assessed,
+    artefactId: published?.artefact?.id || null,
+    settingsStore,
+    fetchImpl,
+    ...(execFileImpl ? { execFileImpl } : {}),
+    ...(platform ? { platform } : {}),
+  });
+
   const runSummary = {
     watcher_id: stored.id,
     status,
@@ -263,6 +277,7 @@ export async function runWatcher(
     cited_count: published?.cited_count || 0,
     risks_created: published?.risks_created || [],
     signals_created: published?.signals_created || [],
+    notifications,
   };
 
   const updatedWatcher = normaliseWatcherRecord(
