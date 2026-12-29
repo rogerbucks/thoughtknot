@@ -7,7 +7,7 @@ import { tierForZone } from './schema.mjs';
 export const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const DEFAULT_TOPIC = 'inbox';
 export const DEFAULT_COLLECTION = 'items';
-export const INTAKE_COLLECTIONS = new Set(['items', 'entities']);
+export const INTAKE_COLLECTIONS = new Set(['items', 'entities', 'sources']);
 
 const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -34,6 +34,8 @@ export const SUPPORTED_EXTENSIONS = Object.freeze({
   '.svg': { kind: 'image', mime: 'image/svg+xml' },
   '.md': { kind: 'note', mime: 'text/markdown' },
   '.txt': { kind: 'note', mime: 'text/plain' },
+  '.eml': { kind: 'email', mime: 'message/rfc822' },
+  '.csv': { kind: 'statement', mime: 'text/csv' },
   '.pdf': { kind: 'pdf', mime: 'application/pdf' },
   '.m4a': { kind: 'audio', mime: 'audio/mp4' },
   '.wav': { kind: 'audio', mime: 'audio/wav' },
@@ -180,6 +182,34 @@ function detectZoneMismatch(text, zone) {
   return null;
 }
 
+function detectEmailHeaderZoneMismatch(text, zone) {
+  const split = /\r?\n\r?\n/.exec(String(text || ''));
+  const head = split ? text.slice(0, split.index) : String(text || '').slice(0, 4000);
+  const classKey = 'x-class' + 'ification';
+  for (const rawLine of head.split(/\r?\n/)) {
+    const kv = /^(x-tk-zone|x-privacy-tier|x-[a-z-]+)\s*:\s*(.+?)\s*$/i.exec(rawLine);
+    if (!kv) continue;
+    const key = kv[1].toLowerCase();
+    const val = kv[2].trim().toLowerCase();
+    if (zone === 'research') {
+      if ((key === 'x-privacy-tier' && val === 'tier1_private') || (key === 'x-tk-zone' && val === 'private')) {
+        return `Email header declares ${key}=${val} inside research zone.`;
+      }
+      if (key === classKey && PRIVATE_CLASS_MARKERS.has(val)) {
+        return `Email header marks message "${val}", which cannot enter research zone.`;
+      }
+    } else if (zone === 'private') {
+      if ((key === 'x-privacy-tier' && val === 'tier2_research') || (key === 'x-tk-zone' && val === 'research')) {
+        return `Email header declares ${key}=${val} inside private zone.`;
+      }
+      if (key === classKey && RESEARCH_CLASS_MARKERS.has(val)) {
+        return `Email header marks message "${val}", which mismatches private zone.`;
+      }
+    }
+  }
+  return null;
+}
+
 const failValidation = (reason, detail, sizeBytes = 0, sha256 = null) => ({
   ok: false,
   reason,
@@ -212,19 +242,19 @@ export function validateInboxFile(filePath, { zone, maxBytes = DEFAULT_MAX_FILE_
   }
   const buf = fs.readFileSync(filePath);
   const sha256 = sha256Hex(buf);
-  if (meta.kind === 'note') {
+  if (meta.kind === 'note' || meta.kind === 'email' || meta.kind === 'statement') {
     if (buf.subarray(0, 8000).includes(0))
-      return failValidation('invalid_content', 'Text note contains binary NUL bytes.', stat.size, sha256);
+      return failValidation('invalid_content', 'Text file contains binary NUL bytes.', stat.size, sha256);
     const text = decodeStrictUtf8(buf);
-    if (text === null) return failValidation('invalid_content', 'Text note is not valid UTF-8.', stat.size, sha256);
+    if (text === null) return failValidation('invalid_content', 'Text file is not valid UTF-8.', stat.size, sha256);
     if (HIDDEN_CHAR_RE.test(text))
       return failValidation(
         'hidden_unicode_chars',
-        'Text note contains disallowed hidden Unicode characters.',
+        'Text file contains disallowed hidden Unicode characters.',
         stat.size,
         sha256,
       );
-    const mismatch = detectZoneMismatch(text, zone);
+    const mismatch = meta.kind === 'email' ? detectEmailHeaderZoneMismatch(text, zone) : detectZoneMismatch(text, zone);
     if (mismatch) return failValidation('zone_mismatch', mismatch, stat.size, sha256);
     return { ok: true, meta, buf, text, sha256, sizeBytes: stat.size };
   }

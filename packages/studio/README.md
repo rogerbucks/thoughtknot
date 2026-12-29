@@ -8,13 +8,17 @@ Zero-dependency, open-file visual thinking studio built on Node 24+ and native b
 - **Locked on boot:** the Tier 1 key stays only in RAM while unlocked and clears automatically on idle timeout or **Lock Private Now**.
 - **Human-only Confirm:** raising an item or relation to `official` is held by the bridge until a person presses **Confirm Official** in the host bar.
 - **Rebuildable search index:** research FTS5 cache lives in `research/.cache/studio.sqlite`; `private/` stays strictly in RAM (`:memory:`) and clears immediately on lock or exit (`node:sqlite`).
-- **Unified open-file intake:** processes `<zone>/inbox/` (images, notes, PDFs, audio) with SHA-256 deduplication and fail-closed quarantine. OCR proposals and cited `--query` recall write through `VaultStore`.
+- **Unified open-file intake:** processes `<zone>/inbox/` (images, notes, PDFs, `.eml` emails, `.csv` statements, audio) with SHA-256 deduplication, deterministic text/page extraction, and fail-closed quarantine. OCR proposals and cited `--query` recall write through `VaultStore`.
+- **Shared references library (`sources/`):** stores immutable emails, PDFs, and statements once across both zones. Research and Planning cite the same source and page span. Includes a zero-dependency Fastmail JMAP pull CLI (`src/fastmail-intake.mjs`).
 - **Drawing-first PWA:** pan/zoom canvas, obstacle-aware routing (`src/router.mjs`), and freehand ink (`boardels.pts`). Local Vision OCR routes strictly to loopback or Tailscale oMLX endpoints.
 
 ## Local run
 
 ```sh
 STUDIO_VAULT_ROOT=/tmp/thoughtknot-studio-vault node packages/studio/src/server.mjs
+
+# Enable native local HTTPS (uses mkcert when installed, or OpenSSL / Tailscale cert)
+npm run tls-init --workspace packages/studio
 ```
 
 ## Run open-file intake & cited recall
@@ -31,6 +35,12 @@ STUDIO_VAULT_PASSPHRASE=... node packages/studio/src/intake.mjs --vault /path/to
 
 # Cited recall via studio.sqlite (or :memory: for private/)
 node packages/studio/src/intake.mjs --vault /path/to/vault --zone research --query "whiteboard" --goal goal-05 --json
+
+# Pull emails and PDF/CSV attachments from Fastmail using encrypted App Settings (no env vars)
+node packages/studio/src/fastmail-intake.mjs --vault /path/to/vault --mailbox References --json
+
+# Or manage encrypted App Settings (secrets.sealed.json, AES-256-GCM via macOS Keychain)
+node packages/studio/src/app-settings.mjs show
 ```
 
 ## Import a ThoughtKnot backup

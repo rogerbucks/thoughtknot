@@ -21,6 +21,7 @@ import {
   heard,
   lastLine,
   recorded,
+  researchSlotsFor,
   shardArg,
   shardOf,
   suiteFiles,
@@ -327,5 +328,24 @@ describe('the suite split over CI’s machines', () => {
     assert.equal(died.status, 1, died.stdout + died.stderr);
     assert.match(died.stdout, /test\/dies\.test\.js/);
     assert.match(died.stdout, /FAIL \d+ of \d+ tests\n$/);
+  });
+
+  test('caps per-file research browser slots across parallel suite slots so multi-core Macs do not starve Playwright', () => {
+    assert.equal(researchSlotsFor(6, 10), '1');
+    assert.equal(researchSlotsFor(6, 12), '2');
+    assert.equal(researchSlotsFor(6, 4), '1');
+    const folder = scratch({
+      'package.json': '{"type":"module"}',
+      'test/env.test.js':
+        "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\ntest('has cap', () => { assert.match(process.env.THOUGHTKNOT_RESEARCH_SLOTS ?? '', /^[1-9]\\d*$/); });\n",
+    });
+    const env = { ...CLEAN_ENV };
+    delete env.THOUGHTKNOT_RESEARCH_SLOTS;
+    const r = spawnSync(
+      process.execPath,
+      [path('scripts/suite-run.mjs'), '--root', folder, '--slots', '6', 'test/env.test.js'],
+      { encoding: 'utf8', env, timeout: 60000 },
+    );
+    assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 });

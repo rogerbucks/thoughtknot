@@ -4,6 +4,7 @@
 
 import { routeConnector } from '/lib/router.mjs';
 import { buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
+import { bindSettingsScreen } from './settings-view.js';
 
 const state = {
   authenticated: false,
@@ -39,6 +40,7 @@ const el = {
   topicList: document.getElementById('topic-list'),
   btnNewTopic: document.getElementById('btn-new-topic'),
   btnVaultLock: document.getElementById('btn-vault-lock'),
+  btnSettings: document.getElementById('btn-settings'),
   btnConfirms: document.getElementById('btn-confirms'),
   btnAuth: document.getElementById('btn-auth'),
   btnUndo: document.getElementById('btn-undo'),
@@ -72,6 +74,7 @@ const el = {
   confirmPreview: document.getElementById('confirm-preview'),
   confirmAccept: document.getElementById('confirm-accept'),
   confirmReject: document.getElementById('confirm-reject'),
+  settingsDialog: document.getElementById('settings-dialog'),
 };
 
 function setStatus(msg) {
@@ -1210,6 +1213,8 @@ if (el.btnPrintPdf) {
     window.print();
   };
 }
+
+bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

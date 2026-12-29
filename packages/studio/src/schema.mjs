@@ -62,7 +62,7 @@ export const ALL_COLLECTIONS = Object.freeze([
   'entities',
 ]);
 export const REV_CHECKED_COLLECTIONS = new Set(WORKSPACE_COLLECTIONS.filter((c) => c !== 'provenance'));
-export const TRUSTED_COLLECTIONS = new Set(['items', 'relations']);
+export const TRUSTED_COLLECTIONS = new Set(['items', 'relations', 'sources']);
 
 export const TRUST_LABELS = Object.freeze(['not checked', 'my link', 'official']);
 export const PRIVACY_TIERS = Object.freeze(['tier1_private', 'tier2_research']);
@@ -178,6 +178,9 @@ export function validateSpan(span, idx = 0) {
     }
     if (!Number.isInteger(span.end_line) || span.end_line < span.start_line) {
       throw new Refusal('schema', `spans[${idx}].end_line must be >= start_line.`);
+    }
+    if (span.page !== undefined && (!Number.isInteger(span.page) || span.page < 1)) {
+      throw new Refusal('schema', `spans[${idx}].page must be an integer >= 1.`);
     }
     if (span.excerpt_sha256 !== undefined && !SHA256_RE.test(String(span.excerpt_sha256))) {
       throw new Refusal('schema', `spans[${idx}].excerpt_sha256 must be 64 lowercase hex chars.`);

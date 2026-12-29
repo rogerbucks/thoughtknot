@@ -62,6 +62,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_STAGE4_JS}}', 'mm-stage4.js'],
   ['{{MM_STAGE5_JS}}', 'mm-stage5.js'],
   ['{{MM_STAGE6_JS}}', 'mm-stage6.js'],
+  ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
 ];
 
 export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {

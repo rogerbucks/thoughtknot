@@ -38,6 +38,8 @@
     issues: [],
     questions: [],
     sources: [],
+    allSources: [],
+    allRelations: [],
     comments: [],
     feeds: [],
     files: [],
@@ -71,6 +73,7 @@
     dbBadge: $('dbBadge'),
     settingsAlertDot: $('settingsAlertDot'),
     settingsVaultMeta: $('settingsVaultMeta'),
+    settingsAppMeta: $('settingsAppMeta'),
     themeMenuPanel: $('themeMenuPanel'),
     canvasToolbar: $('canvasToolbar'),
     stage: $('stage'),
@@ -137,6 +140,8 @@
     state.issues = Array.isArray(snap.issues) ? snap.issues : [];
     state.questions = byTopic(snap.questions);
     state.sources = byTopic(snap.sources);
+    state.allSources = Array.isArray(snap.sources) ? snap.sources : [];
+    state.allRelations = Array.isArray(snap.relations) ? snap.relations : [];
     state.comments = byTopic(snap.comments);
     state.feeds = byTopic(snap.feeds);
     state.files = Array.isArray(snap.files) ? snap.files : [];
@@ -170,6 +175,12 @@
       : '';
     if (el.settingsVaultMeta) {
       el.settingsVaultMeta.textContent = vaultConn + vaultSnapInfo;
+    }
+    if (el.settingsAppMeta && snap.appSettingsStatus) {
+      const as = snap.appSettingsStatus;
+      const fm = as.fastmailConfigured ? 'Fastmail: Configured ✓' : 'Fastmail: Not set';
+      const sc = as.sqlcipherConfigured ? 'SQLCipher: Configured ✓' : 'SQLCipher: Not set';
+      el.settingsAppMeta.textContent = `${fm} · ${sc} · Mailbox: ${as.fastmailMailbox || 'References'}`;
     }
     if (el.btnBackup) {
       el.btnBackup.title = vaultConn + vaultSnapInfo;
@@ -1071,7 +1082,7 @@
       o.selected = t.id === state.activeTopic;
       el.topicSelect.appendChild(o);
     }
-    ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'Publisher'].forEach((k) => {
+    ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'References', 'Publisher'].forEach((k) => {
       const btn = $('lens' + k);
       if (btn) btn.classList.toggle('active', k.toLowerCase() === state.lens);
     });
@@ -1410,7 +1421,28 @@
         el.lensStage.appendChild(stack);
       } else if (state.lens === 'publisher') renderPublisherLens(el.lensStage);
       else if (state.lens === 'research') renderResearchLens(el.lensStage);
-      else if (state.lens === 'review') renderReviewLens(el.lensStage);
+      else if (state.lens === 'references' && window.__TK_REFERENCES__) {
+        window.__TK_REFERENCES__.renderReferencesLens(el.lensStage, {
+          activeTopic: state.activeTopic,
+          sources: state.allSources,
+          relations: state.allRelations,
+          items: state.items,
+          questions: state.questions,
+          decisions: state.decisions,
+          goals: getStoreList('goals'),
+          contracts: getStoreList('contracts'),
+          risks: getStoreList('risks'),
+          spendOngoing: getStoreList('spend_ongoing'),
+          callTool,
+          setStatus,
+          onSelect: (c, r) => openDrawer(c, r),
+          onRerender: renderAll,
+          onSnapshot: () =>
+            callTool('studio_app_snapshot', { topic: state.activeTopic }).then((r) =>
+              applySnapshot(r.structuredContent),
+            ),
+        });
+      } else if (state.lens === 'review') renderReviewLens(el.lensStage);
       else if (state.lens === 'history') renderHistoryLens(el.lensStage);
     }
   }
