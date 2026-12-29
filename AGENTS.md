@@ -10,6 +10,12 @@ ThoughtKnot lives in `packages/studio/` (local-first Node 24 PWA + MCP App). Leg
 - `npm run lint` runs ESLint (`--max-warnings 0`), and `npm run format:check` runs Prettier.
 - On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`.
 
+## Studio UI
+
+The Antigravity MCP App (`packages/studio/web/mcp-shell.html`, `mcp-app.js`, `src/mcp-html.mjs`) is the main testbed.
+Every Studio UI change must update the Antigravity app in the same PR — never land browser-only (`web/index.html`) UI
+changes (target: one shared UI, see #3161).
+
 ## Pull requests
 
 Merge commits only, never squash. Sign off commits as Roger (`git commit -s`), never as an AI. Add your `agent:` label
