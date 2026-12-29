@@ -2,6 +2,7 @@
 // blobs/node_blobs, node_goals, and hybrid dataset row queries/materialization (#3115 Slice 2).
 
 import crypto from 'node:crypto';
+import { assertNodeExists, assertNonEmptyString } from './core-constraints.mjs';
 import {
   DATASET_TABLE_RE,
   assertHex64,
@@ -20,6 +21,9 @@ function toJsonStr(val, fallback = '{}') {
 }
 
 export function createEdgeRecord(studioDb, input, ctx) {
+  assertNonEmptyString(input?.from_id, 'from_id');
+  assertNonEmptyString(input?.to_id, 'to_id');
+  assertNonEmptyString(input?.kind, 'kind');
   const id = input.id || `edge-${crypto.randomUUID()}`;
   const trustStatus = input.trust_status || 'not checked';
   if (trustStatus !== 'not checked') assertActorAllowed(ctx.actorKind, { privileged: true });
@@ -51,6 +55,8 @@ export function createEdgeRecord(studioDb, input, ctx) {
     }
   }
   return studioDb.writeImmediate((db) => {
+    assertNodeExists(db, row.from_id, 'from_id');
+    assertNodeExists(db, row.to_id, 'to_id');
     db.prepare(
       `INSERT INTO edges (
         id, from_id, from_sub_kind, from_sub_id, to_id, to_sub_kind, to_sub_id, kind,
@@ -84,6 +90,8 @@ export function createEdgeRecord(studioDb, input, ctx) {
 }
 
 export function createPlacementRecord(studioDb, input, ctx) {
+  assertNonEmptyString(input?.parent_id, 'parent_id');
+  assertNonEmptyString(input?.child_id, 'child_id');
   const id = input.id || `place-${crypto.randomUUID()}`;
   const row = {
     id,
@@ -104,6 +112,8 @@ export function createPlacementRecord(studioDb, input, ctx) {
     rev: 1,
   };
   return studioDb.writeImmediate((db) => {
+    assertNodeExists(db, row.parent_id, 'parent_id');
+    assertNodeExists(db, row.child_id, 'child_id');
     db.prepare(
       `INSERT INTO placements (
         id, parent_id, child_id, x, y, w, h, col, order_idx, col_span, row_span,
@@ -138,9 +148,11 @@ export function createSnapshotRecord(
   if (ctx.actorKind !== 'human' && ctx.actorKind !== 'system') {
     throw new Refusal('forbidden', 'Snapshots may only be created by human or system actors.');
   }
+  assertNonEmptyString(rootNodeId, 'root_node_id');
   const payloadJson = canonicalJson(payload);
   const basisHash = sha256Canonical(payload);
   return studioDb.writeImmediate((db) => {
+    assertNodeExists(db, rootNodeId, 'root_node_id');
     const lastRev = db.prepare('SELECT COALESCE(MAX(rev_id), 0) AS m FROM revisions').get().m;
     db.prepare(
       `INSERT INTO snapshots (id, root_node_id, as_at_rev_id, recorded_at, basis_hash, payload_json, created_by_kind, created_at)

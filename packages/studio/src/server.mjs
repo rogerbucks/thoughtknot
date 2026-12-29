@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
+import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
@@ -102,8 +103,9 @@ async function dispatchRequest(req, res, deps) {
     if (await handleAiRoutes(ctx)) return;
     sendJson(res, 404, { error: 'Unknown API route.' });
   } catch (err) {
-    if (err instanceof Refusal) {
-      sendJson(res, statusForRefusal(err.code), { code: err.code, error: err.message });
+    const mapped = err instanceof Refusal ? err : translateSqliteConstraintError(err);
+    if (mapped) {
+      sendJson(res, statusForRefusal(mapped.code), { code: mapped.code, error: mapped.message });
       return;
     }
     sendJson(res, 500, { code: 'internal', error: 'Internal server error.' });
