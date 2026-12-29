@@ -83,6 +83,39 @@
       "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/bricolagegrotesque",
       "checked": "2026-12-21, from the family's OFL.txt at the pinned google/fonts commit, which names no reserved font name; the file and its sha256 are in packages/research/ui-fonts.json. The research app builds a Latin subset of the bold instance into its page for headings",
       "inside": []
+    },
+    "better-sqlite3-multiple-ciphers@13.2.0": {
+      "licence": "MIT",
+      "licenceText": "texts/better-sqlite3-multiple-ciphers.MIT.txt",
+      "source": "https://github.com/m4heshd/better-sqlite3-multiple-ciphers",
+      "checked": "2026-12-29, from the package's LICENSE, sqlite_version() (3.54.1), and deps/sqlite3/sqlite3.c (SQLite3 Multiple Ciphers 2.7.1). Used strictly in packages/studio/src/ as the Node storage adapter for encrypted SQLite vaults (#3115).",
+      "inside": [
+        {
+          "name": "SQLite3 Multiple Ciphers",
+          "version": "2.7.1",
+          "licence": "MIT",
+          "licenceText": "texts/better-sqlite3-multiple-ciphers/sqlite3mc.MIT.txt",
+          "provenance": "https://github.com/utelle/SQLite3MultipleCiphers/tree/v2.7.1",
+          "source": "https://github.com/utelle/SQLite3MultipleCiphers/tree/v2.7.1",
+          "note": "Multi-cipher encryption VFS layer (SQLCipher 4 compatible) compiled into the native addon."
+        },
+        {
+          "name": "SQLite",
+          "version": "3.54.1",
+          "licence": "blessing",
+          "licenceText": "texts/better-sqlite3-multiple-ciphers/sqlite.blessing.txt",
+          "provenance": "https://www.sqlite.org/src/timeline?c=version-3.54.1",
+          "source": "https://www.sqlite.org/",
+          "note": "Public-domain SQLite amalgamation compiled inside SQLite3 Multiple Ciphers."
+        }
+      ]
+    },
+    "node-addon-api@8.9.2": {
+      "licence": "MIT",
+      "licenceText": "texts/node-addon-api.MIT.txt",
+      "source": "https://github.com/nodejs/node-addon-api",
+      "checked": "2026-12-29, from the package's LICENSE.md. Header-only N-API C++ wrapper declared as a dependency of better-sqlite3-multiple-ciphers; nothing compiled inside.",
+      "inside": []
     }
   },
   "buildToolExceptions": {
