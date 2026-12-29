@@ -91,6 +91,12 @@ describe('the pre-push hook', () => {
       whole: true,
     });
     assert.equal(backups.steps.at(-1)[0], 'Swift tests', 'the research backup cases are read by Swift too');
+    const studioMig = prePushPlan({
+      files: ['packages/studio/src/migrations/002_test.sql'],
+      base: 'b',
+    });
+    assert.equal(studioMig.steps.at(-1)[0], 'local DB rehearsal');
+    assert.equal(studioMig.steps.at(-1).slice(1).join(' '), 'npm run db:rehearsal --workspace packages/studio');
   });
 
   test('keys a passed tree by the tree, every check, Node and the system, and never a checkout with changes', () => {

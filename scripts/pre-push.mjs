@@ -65,6 +65,16 @@ const SWIFT_CASES = [
 ];
 const readBySwift = (f) => f.startsWith('swift/') || SWIFT_CASES.includes(f);
 
+/** Studio SQLite migrations or storage engine files that trigger the local-only DB migration rehearsal. */
+const STUDIO_STORAGE_FILES = new Set([
+  'packages/studio/src/sqlite-engine.mjs',
+  'packages/studio/src/key-ring.mjs',
+  'packages/studio/src/blob-store.mjs',
+  'packages/studio/src/exit-hatch.mjs',
+  'packages/studio/src/db-rehearsal.mjs',
+]);
+const touchesStudioStorage = (f) => f.startsWith('packages/studio/src/migrations/') || STUDIO_STORAGE_FILES.has(f);
+
 /**
  * What the hook runs for a change to `files`, measured from `base`. Each step is [label, command, ...args]. `stages`
  * holds them in the order they run. The steps of one stage do not depend on each other, so they run at once, TOGETHER at
@@ -78,6 +88,9 @@ export function prePushPlan({ files, base, whole = false, typecheck }) {
       ? [[SUITE_STEP, 'node', 'scripts/run-ceiling.mjs', 'node', 'scripts/suite-run.mjs']]
       : [['tests the change reaches', 'npm', 'run', 'test:changed', '--', '--base', base]],
   ];
+  if (files.some(touchesStudioStorage)) {
+    stages.push([['local DB rehearsal', 'npm', 'run', 'db:rehearsal', '--workspace', 'packages/studio']]);
+  }
   if (whole && files.some((f) => f.startsWith('python/'))) stages.push([['Python tests', 'npm', 'run', 'test:ai:py']]);
   if (whole && files.some(readBySwift)) stages.push([['Swift tests', 'npm', 'run', 'test:swift']]);
   return { stages, steps: stages.flat() };
