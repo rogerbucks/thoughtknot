@@ -185,7 +185,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
   return false;
 }
 
-async function handleOverrideInkSnapshot({ req, res, method, rest, url, studioDb, repo }) {
+async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, repo }) {
   if (rest === '/view-overrides' && method === 'GET') {
     const view_overrides = listViewOverrides(studioDb, {
       targetContainerId: url.searchParams.get('target_container_id'),
@@ -221,6 +221,10 @@ async function handleOverrideInkSnapshot({ req, res, method, rest, url, studioDb
       true
     );
   }
+  return false;
+}
+
+async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioDb, repo }) {
   if (rest === '/ink-strokes' && method === 'GET') {
     const ink_strokes = listInkStrokes(studioDb, {
       inkNodeId: url.searchParams.get('ink_node_id'),
@@ -379,7 +383,8 @@ export async function handleCoreRoutes({ req, res, method, pathname, url, coordi
   return (
     (await handleNodeRoutes(sub)) ||
     (await handleEntityCrud(sub)) ||
-    (await handleOverrideInkSnapshot(sub)) ||
+    (await handleOverrideRoutes(sub)) ||
+    (await handleInkAndSnapshotRoutes(sub)) ||
     (await handleSurfaceAndRevisionRoutes(sub))
   );
 }
