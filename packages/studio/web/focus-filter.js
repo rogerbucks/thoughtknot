@@ -5,6 +5,16 @@ import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
 
 export const FOCUS_HOP_OPTIONS = Object.freeze([0, 1, 2, 3]);
 
+export function ensureChildSlot(doc, parent, cls) {
+  const found =
+    parent?.querySelector?.(`.${cls}`) || parent?.children?.find((c) => c?.className?.split?.(/\s+/).includes(cls));
+  if (found) return found;
+  const el = doc.createElement('div');
+  el.className = cls;
+  parent.appendChild(el);
+  return el;
+}
+
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
   if (cls) n.className = cls;
@@ -161,7 +171,6 @@ export function renderFocusFilterRibbon({
   callbacks = {},
 }) {
   if (!targetEl) return null;
-  targetEl.textContent = '';
   const f = evaluation?.filter || normalizeFocusFilter(null);
   const bar = mk(
     doc,
@@ -238,20 +247,35 @@ export function renderFocusFilterRibbon({
     bar.append(peekBtn, clearBtn);
   }
 
-  if (allTags.length > 0) {
-    const dl = mk(doc, 'datalist');
-    dl.id = 'tk-focus-tags-dl';
-    tagInput.setAttribute('list', dl.id);
-    for (const item of allTags.slice(0, 30)) {
-      const opt = mk(doc, 'option');
-      opt.value = typeof item === 'string' ? item : item.tag;
-      dl.appendChild(opt);
-    }
-    bar.appendChild(dl);
-  }
-
-  targetEl.appendChild(bar);
+  if (allTags.length > 0) appendFocusTagsDatalist(doc, bar, tagInput, allTags);
+  mountOrReplaceRibbon(targetEl, bar);
   return bar;
+}
+
+function appendFocusTagsDatalist(doc, bar, tagInput, allTags) {
+  const dl = mk(doc, 'datalist');
+  dl.id = 'tk-focus-tags-dl';
+  tagInput.setAttribute('list', dl.id);
+  for (const item of allTags.slice(0, 30)) {
+    const opt = mk(doc, 'option');
+    opt.value = typeof item === 'string' ? item : item.tag;
+    dl.appendChild(opt);
+  }
+  bar.appendChild(dl);
+}
+
+function mountOrReplaceRibbon(targetEl, bar) {
+  const existing =
+    targetEl.querySelector?.('.tk-focus-ribbon') ||
+    targetEl.children?.find((c) => typeof c?.className === 'string' && c.className.includes('tk-focus-ribbon'));
+  if (existing && typeof existing.replaceWith === 'function') existing.replaceWith(bar);
+  else if (existing && Array.isArray(targetEl.children)) {
+    const idx = targetEl.children.indexOf(existing);
+    if (idx >= 0) targetEl.children.splice(idx, 1, bar);
+    else targetEl.appendChild(bar);
+  } else {
+    targetEl.appendChild(bar);
+  }
 }
 
 /** Binds hold-Alt keyboard shortcut to temporarily peek all hidden items while Focus Filter is active. */

@@ -145,29 +145,45 @@ export function evaluateClientSearch({ nodes = [], params = null, focusEvaluatio
   };
 }
 
-/** Renders the compact progressive Search & Filter bar (#3118) with Aa toggle, type/field pills, and Focus indicator. */
-export function renderSearchFilterBar({
-  doc = globalThis.document,
-  targetEl,
-  params = null,
-  evaluation = null,
-  activeGrouping = null,
-  callbacks = {},
-}) {
-  if (!targetEl) return null;
-  const p = normalizeSearchParams(params);
-  const wrap = mk(doc, 'div', `tk-search-bar${evaluation?.active ? ' is-active' : ''}`);
-  wrap.setAttribute('role', 'search');
-  wrap.setAttribute('aria-label', 'Search and filter workspace');
+function findByClass(el, cls) {
+  return (
+    el?.querySelector?.(`.${cls}`) ||
+    el?.children?.find((c) => typeof c?.className === 'string' && c.className.split(/\s+/).includes(cls)) ||
+    null
+  );
+}
 
-  const row = mk(doc, 'div', 'tk-search-row');
-  const input = mk(doc, 'input', 'tk-search-input');
-  input.type = 'search';
-  input.value = p.q;
-  input.placeholder = activeGrouping ? `Search in "${activeGrouping.title}"…` : 'Search title, body, tags, fields…';
-  input.setAttribute('aria-label', 'Search query');
-  input.oninput = () => callbacks.onChangeParams?.({ ...p, q: input.value });
+function trimAfterFirstChild(parent, firstChild) {
+  if (typeof parent.removeChild === 'function' && 'lastChild' in parent) {
+    while (parent.lastChild && parent.lastChild !== firstChild) parent.removeChild(parent.lastChild);
+    return;
+  }
+  if (Array.isArray(parent.children) && parent.children.length > 1) parent.children.length = 1;
+}
 
+function captureSearchFocus(doc) {
+  const active = doc?.activeElement;
+  if (!active || typeof active.className !== 'string' || !active.className.includes('tk-search-input')) return null;
+  return {
+    el: active,
+    start: typeof active.selectionStart === 'number' ? active.selectionStart : null,
+    end: typeof active.selectionEnd === 'number' ? active.selectionEnd : null,
+  };
+}
+
+function restoreSearchFocus(input, saved) {
+  if (!saved || saved.el === input) return;
+  input.focus?.();
+  if (saved.start !== null && saved.end !== null) {
+    try {
+      input.setSelectionRange?.(saved.start, saved.end);
+    } catch {
+      /* ignore non-text inputs */
+    }
+  }
+}
+
+function buildSearchControls(doc, row, p, evaluation, callbacks) {
   const caseBtn = mk(doc, 'button', `btn-tiny tk-case-toggle${p.caseSensitive ? ' active' : ''}`, 'Aa');
   caseBtn.type = 'button';
   caseBtn.title = p.caseSensitive ? 'Case-sensitive search (on)' : 'Case-insensitive search (default)';
@@ -185,21 +201,15 @@ export function renderSearchFilterBar({
   moreBtn.setAttribute('aria-expanded', p.expanded ? 'true' : 'false');
   moreBtn.onclick = () => callbacks.onChangeParams?.({ ...p, expanded: !p.expanded });
 
-  row.append(input, caseBtn, moreBtn);
-
+  row.append(caseBtn, moreBtn);
   if (evaluation?.active) {
     const countLabel = `${evaluation.count} match${evaluation.count === 1 ? '' : 'es'}`;
     row.appendChild(mk(doc, 'span', 'tk-search-count', countLabel));
     const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
     clearBtn.type = 'button';
-    clearBtn.onclick = () =>
-      callbacks.onChangeParams?.({
-        ...normalizeSearchParams(null),
-        expanded: p.expanded,
-      });
+    clearBtn.onclick = () => callbacks.onChangeParams?.({ ...normalizeSearchParams(null), expanded: p.expanded });
     row.appendChild(clearBtn);
   }
-
   if (evaluation?.focusConstrained) {
     const badge = mk(
       doc,
@@ -210,9 +220,9 @@ export function renderSearchFilterBar({
     badge.title = 'Results are also filtered by the active Focus Filter.';
     row.appendChild(badge);
   }
+}
 
-  wrap.appendChild(row);
-
+function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
   if (p.expanded) {
     const panel = mk(doc, 'div', 'tk-search-pills');
     const typeGroup = mk(doc, 'div', 'tk-pill-group');
@@ -273,7 +283,50 @@ export function renderSearchFilterBar({
     }
     wrap.appendChild(hits);
   }
+}
 
-  targetEl.appendChild(wrap);
+/** Renders or updates the Search & Filter bar (#3118) in place without losing search input focus or caret. */
+export function renderSearchFilterBar({
+  doc = globalThis.document,
+  targetEl,
+  params = null,
+  evaluation = null,
+  activeGrouping = null,
+  callbacks = {},
+}) {
+  if (!targetEl) return null;
+  const p = normalizeSearchParams(params);
+  const savedFocus = captureSearchFocus(doc);
+  const existingWrap = findByClass(targetEl, 'tk-search-bar');
+  const existingRow = findByClass(existingWrap, 'tk-search-row');
+  const existingInput = findByClass(existingRow, 'tk-search-input');
+
+  const wrap = existingWrap && existingRow && existingInput ? existingWrap : mk(doc, 'div', 'tk-search-bar');
+  const row = existingWrap && existingRow && existingInput ? existingRow : mk(doc, 'div', 'tk-search-row');
+  const input = existingWrap && existingRow && existingInput ? existingInput : mk(doc, 'input', 'tk-search-input');
+  const reusing = wrap === existingWrap;
+
+  wrap.className = `tk-search-bar${evaluation?.active ? ' is-active' : ''}`;
+  wrap.setAttribute('role', 'search');
+  wrap.setAttribute('aria-label', 'Search and filter workspace');
+
+  input.type = 'search';
+  if (input.value !== p.q) input.value = p.q;
+  input.placeholder = activeGrouping ? `Search in "${activeGrouping.title}"…` : 'Search title, body, tags, fields…';
+  input.setAttribute('aria-label', 'Search query');
+  input.oninput = () => callbacks.onChangeParams?.({ ...p, q: input.value });
+
+  if (reusing) {
+    trimAfterFirstChild(row, input);
+    trimAfterFirstChild(wrap, row);
+  } else {
+    row.appendChild(input);
+    wrap.appendChild(row);
+    targetEl.appendChild(wrap);
+  }
+
+  buildSearchControls(doc, row, p, evaluation, callbacks);
+  buildSearchPanels(doc, wrap, p, evaluation, callbacks);
+  restoreSearchFocus(input, savedFocus);
   return wrap;
 }

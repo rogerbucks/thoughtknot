@@ -7,6 +7,7 @@ import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-a
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
+const DATA_META_KEYS = new Set(['type', 'privacy_tier', 'label', 'title', 'caption', 'fields', 'data', 'text']);
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -24,13 +25,32 @@ function safeJson(raw, fallback = {}) {
   }
 }
 
+function hasPrivatePathSegment(raw) {
+  if (typeof raw !== 'string' || !raw) return false;
+  let decoded = raw;
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    } catch {
+      break;
+    }
+  }
+  const normalized = decoded.replace(/\\/g, '/').toLowerCase();
+  return (
+    normalized.includes('/private/') ||
+    normalized.startsWith('private/') ||
+    raw.replace(/\\/g, '/').toLowerCase().includes('/private/')
+  );
+}
+
 /** Returns true if a media block belongs to Tier 1 private storage and must be blocked in a Tier 2 research view. */
 export function isMediaBlockPrivacyBlocked(block, { activeZone = 'research' } = {}) {
   if (activeZone === 'private') return false;
   const tier = String(block?.privacy_tier || '').toLowerCase();
   if (tier === 'tier1_private' || tier === 'private' || tier === 'tier1') return true;
-  if (typeof block?.src === 'string' && block.src.includes('/private/')) return true;
-  return false;
+  return ['src', 'url', 'path', 'href'].some((key) => hasPrivatePathSegment(block?.[key]));
 }
 
 /** Normalizes any Note, Comment, Data, or Media node into unified multi-media blocks, fields, and map chips. */
@@ -154,7 +174,33 @@ function renderMediaBlock(doc, block, { activeZone }) {
     );
     return chip;
   }
+  if (block.type === 'data') {
+    const rawData =
+      (block.fields && typeof block.fields === 'object' && !Array.isArray(block.fields) && block.fields) ||
+      (block.data && typeof block.data === 'object' && !Array.isArray(block.data) && block.data) ||
+      Object.fromEntries(
+        Object.entries(block).filter(([k, v]) => !DATA_META_KEYS.has(k) && v !== undefined && v !== null),
+      );
+    const grid = renderDataFieldsGrid(doc, rawData);
+    if (!grid && block.text === undefined) return null;
+    const wrap = mk(doc, 'div', 'tk-mm-data-block');
+    if (block.title || block.label) wrap.appendChild(mk(doc, 'div', 'tk-mm-data-title', block.title || block.label));
+    if (grid) wrap.appendChild(grid);
+    else wrap.appendChild(mk(doc, 'p', 'tk-mm-text', block.text));
+    return wrap;
+  }
   return null;
+}
+
+function formatDataValue(val) {
+  if (val !== null && typeof val === 'object') {
+    try {
+      return JSON.stringify(val);
+    } catch {
+      return String(val);
+    }
+  }
+  return String(val);
 }
 
 function renderDataFieldsGrid(doc, fields) {
@@ -164,7 +210,7 @@ function renderDataFieldsGrid(doc, fields) {
   for (const [k, v] of entries) {
     const row = mk(doc, 'div', 'tk-mm-field-row');
     row.appendChild(mk(doc, 'dt', 'tk-mm-field-key', k));
-    row.appendChild(mk(doc, 'dd', 'tk-mm-field-val', String(v)));
+    row.appendChild(mk(doc, 'dd', 'tk-mm-field-val', formatDataValue(v)));
     grid.appendChild(row);
   }
   return grid;
