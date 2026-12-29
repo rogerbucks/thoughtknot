@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Unified open-file intake, quarantine, OCR-proposal, and cited-recall CLI/library
-// for ThoughtKnot Studio. Writes strictly through VaultStore so both zones share one schema.
+// for ThoughtKnot. Writes strictly through VaultStore so both zones share one schema.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

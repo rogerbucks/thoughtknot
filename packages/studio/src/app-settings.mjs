@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Unified App Settings store for ThoughtKnot Studio.
+// Unified App Settings store for ThoughtKnot.
 // Non-secret settings live in `<configDir>/studio.json` (0644).
 // Connector secrets live in `<configDir>/secrets.sealed.json` (0600), sealed with AES-256-GCM.
 // One macOS Keychain master key seals them, kept separate from Tier 1 `private/`.

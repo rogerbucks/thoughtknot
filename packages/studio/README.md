@@ -1,4 +1,4 @@
-# ThoughtKnot Studio (`packages/studio`)
+# ThoughtKnot (`packages/studio`)
 
 Zero-dependency, open-file visual thinking studio built on Node 24+ and native browser ES modules (no build step).
 

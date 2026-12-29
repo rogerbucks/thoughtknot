@@ -1,4 +1,4 @@
-// Modular API route handlers for ThoughtKnot Studio HTTP + SSE bridge server.
+// Modular API route handlers for ThoughtKnot HTTP + SSE bridge server.
 import crypto from 'node:crypto';
 import { applyBackupImport } from './backup-import.mjs';
 import { runIntake } from './intake.mjs';

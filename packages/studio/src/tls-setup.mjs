@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local HTTPS (TLS) certificate loader and generator for ThoughtKnot Studio.
+// Local HTTPS (TLS) certificate loader and generator for ThoughtKnot.
 // Supports Tailscale certs, mkcert, or zero-dependency OpenSSL self-signed certs for loopback.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -120,7 +120,7 @@ export function generateLocalTlsCert({
         String(Math.max(1, Math.min(Number(days) || DEFAULT_TLS_DAYS, 825))),
         '-nodes',
         '-subj',
-        '/CN=ThoughtKnot Studio Local',
+        '/CN=ThoughtKnot Local',
         '-addext',
         `subjectAltName=${san}`,
       ],

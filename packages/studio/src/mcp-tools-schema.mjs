@@ -1,4 +1,4 @@
-// MCP tool catalog and collection allowlists for ThoughtKnot Studio (Tier 2 research only).
+// MCP tool catalog and collection allowlists for ThoughtKnot (Tier 2 research only).
 import { APP_URI } from './mcp-html.mjs';
 
 export const ZONE = 'research';
@@ -76,8 +76,8 @@ export const LIVE_MISSION_STORES = [
 export const STUDIO_TOOLS = [
   {
     name: 'open_thoughtknot_studio',
-    title: 'ThoughtKnot Studio',
-    description: 'Open the live Tier 2 research ThoughtKnot Studio canvas in Antigravity.',
+    title: 'ThoughtKnot',
+    description: 'Open the live Tier 2 research ThoughtKnot canvas in Antigravity.',
     inputSchema: {
       type: 'object',
       properties: { topic: { type: 'string', description: 'Optional workspace topic id to focus.' } },
@@ -86,8 +86,8 @@ export const STUDIO_TOOLS = [
       ui: { resourceUri: APP_URI },
       'com.google.antigravity/ui': {
         entrypoints: [
-          { type: 'aux_pane', title: 'ThoughtKnot Studio', hideFloatingComposer: true },
-          { type: 'global', title: 'ThoughtKnot Studio' },
+          { type: 'aux_pane', title: 'ThoughtKnot', hideFloatingComposer: true },
+          { type: 'global', title: 'ThoughtKnot' },
         ],
       },
     },
@@ -131,7 +131,7 @@ export const STUDIO_TOOLS = [
     name: 'studio_propose_note',
     title: 'Propose Research Note',
     description:
-      'Add or update a Tier 2 research note in ThoughtKnot Studio. Always saved as trust_status="not checked" (never official).',
+      'Add or update a Tier 2 research note in ThoughtKnot. Always saved as trust_status="not checked" (never official).',
     inputSchema: {
       type: 'object',
       required: ['name'],
@@ -171,7 +171,7 @@ export const STUDIO_TOOLS = [
     name: 'studio_intake_run',
     title: 'Run Research Inbox Intake',
     description:
-      'Process files dropped in research/inbox/ into ThoughtKnot Studio (Tier 2 only). Set collection="sources" to file them in the shared References library.',
+      'Process files dropped in research/inbox/ into ThoughtKnot (Tier 2 only). Set collection="sources" to file them in the shared References library.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -234,7 +234,7 @@ export const STUDIO_TOOLS = [
   },
   {
     name: 'studio_app_snapshot',
-    title: 'Refresh ThoughtKnot Studio UI',
+    title: 'Refresh ThoughtKnot UI',
     description: 'App-only live refresh of Tier 2 research collections.',
     inputSchema: { type: 'object', properties: { topic: { type: 'string' } } },
     _meta: { ui: { visibility: ['app'] } },

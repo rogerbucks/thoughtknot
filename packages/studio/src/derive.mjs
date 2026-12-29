@@ -1,4 +1,4 @@
-// Generic deterministic derivation engine for ThoughtKnot Mission Studio (Q5: Option C).
+// Generic deterministic derivation engine for ThoughtKnot (Q5: Option C).
 // Zero personal data, zero dependencies: computes freshness TTL decay, Shape Up Hill Chart positions,
 // Portfolio Map layout, and What-If parameter deltas for all workspaces.
 

@@ -1,4 +1,4 @@
-# ThoughtKnot Studio
+# ThoughtKnot
 
 Local-first visual thinking, mission, and research studio built on Node 24+ and native browser ES modules. It runs as
 both a local web app (PWA) and a Tier 2 Antigravity MCP App.

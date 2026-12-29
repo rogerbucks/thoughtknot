@@ -1,4 +1,4 @@
-// ThoughtKnot Studio References Library UI (shared evidence layer for Research + Planning).
+// ThoughtKnot References Library UI (shared evidence layer for Research + Planning).
 // Zero innerHTML; plain-language cards, filter bar, usage backlinks, inline capture, and citation linking.
 (function () {
   const RESEARCH_COLS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
