@@ -1,0 +1,354 @@
+// Zero-dependency Chrome/Nesting renderer, cycle mirrors, and <= 8 ms BFS scheduler (#3115 Slice 4).
+
+import {
+  renderChartLayout,
+  renderEmbeddedMapElement,
+  renderLeafElement,
+  renderTableLayout,
+} from './container-render-views.js';
+import { getLayout } from './layout-registry.js';
+
+export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
+export const NESTING_STYLES = Object.freeze(['flush', 'indented']);
+export const MAX_MIRROR_UNROLLS = 8;
+export const DEFAULT_CHUNK_BUDGET_MS = 8;
+
+export function normalizeChrome(chrome) {
+  return CHROME_MODES.includes(chrome) ? chrome : 'whisper';
+}
+
+export function normalizeNesting(nesting) {
+  return NESTING_STYLES.includes(nesting) ? nesting : 'indented';
+}
+
+/** Chooses chip, frozen preview, or live preview for an embedded Map. */
+export function resolveEmbeddedMapMode({ childNode, placement, parentNode, parentLayoutMode }) {
+  const isMap = childNode?.kind === 'map' || childNode?.default_layout === 'spatial';
+  if (!isMap) return null;
+  if (parentNode?.kind === 'comment') return 'chip';
+  if (parentLayoutMode === 'spatial' && parentNode?.kind === 'note') return 'chip';
+  if (placement?.frozen_snapshot_id) return 'frozen_preview';
+  return 'live_preview';
+}
+
+/** Classifies a placement step as an ancestor cycle, a DAG diamond, or a normal render. */
+export function classifyTraversalNode({
+  childId,
+  ancestorIds,
+  renderedIds,
+  unrolledMirrorPaths,
+  placementPath,
+  mirrorCount,
+}) {
+  if (ancestorIds.has(childId)) {
+    const canUnroll = unrolledMirrorPaths?.has(placementPath) && mirrorCount < MAX_MIRROR_UNROLLS;
+    return { kind: 'ancestor_cycle', canUnroll, capped: mirrorCount >= MAX_MIRROR_UNROLLS };
+  }
+  if (renderedIds.has(childId)) {
+    return { kind: 'dag_diamond', canUnroll: false, capped: false };
+  }
+  return { kind: 'render', canUnroll: false, capped: false };
+}
+
+/** Breadth-first progressive renderer running in <= 8 ms chunks with clean cancellation. */
+export class ProgressiveRenderer {
+  constructor({
+    chunkBudgetMs = DEFAULT_CHUNK_BUDGET_MS,
+    now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+    schedule = (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0)),
+    cancelSchedule = (id) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : clearTimeout(id)),
+  } = {}) {
+    this.chunkBudgetMs = Math.max(1, Number(chunkBudgetMs) || DEFAULT_CHUNK_BUDGET_MS);
+    this.now = now;
+    this.schedule = schedule;
+    this.cancelSchedule = cancelSchedule;
+    this._queue = [];
+    this._handle = null;
+    this._cancelled = false;
+    this.stats = { chunks: 0, tasksRun: 0, maxChunkMs: 0 };
+  }
+
+  enqueue(task, depth = 0) {
+    this._queue.push({ task, depth });
+    this._queue.sort((a, b) => a.depth - b.depth);
+  }
+
+  cancel() {
+    this._cancelled = true;
+    this._queue = [];
+    if (this._handle !== null) {
+      this.cancelSchedule(this._handle);
+      this._handle = null;
+    }
+  }
+
+  run(onDone = null) {
+    this._cancelled = false;
+    const step = () => {
+      this._handle = null;
+      if (this._cancelled) return;
+      const t0 = this.now();
+      let ran = 0;
+      while (this._queue.length > 0) {
+        this._queue.shift().task();
+        ran += 1;
+        this.stats.tasksRun += 1;
+        if (this.now() - t0 >= this.chunkBudgetMs) break;
+      }
+      if (ran > 0) {
+        this.stats.chunks += 1;
+        this.stats.maxChunkMs = Math.max(this.stats.maxChunkMs, this.now() - t0);
+      }
+      if (this._queue.length > 0 && !this._cancelled) this._handle = this.schedule(step);
+      else if (typeof onDone === 'function' && !this._cancelled) onDone(this.stats);
+    };
+    step();
+  }
+}
+
+function mk(doc, tag, cls, text) {
+  const n = doc.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+
+function renderTabsBody(ctx, body, computed, { node, depth, placementPath, ancestorIds, layoutMode, readOnly }) {
+  const { doc, callbacks } = ctx;
+  const strip = mk(doc, 'div', 'tk-tab-strip');
+  strip.setAttribute('role', 'tablist');
+  for (const tab of computed.tabs) {
+    const btn = mk(doc, 'button', `tk-tab-btn${tab.active ? ' active' : ''}`, tab.title);
+    btn.type = 'button';
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', tab.active ? 'true' : 'false');
+    if (tab.searchHits > 0) btn.appendChild(mk(doc, 'span', 'tk-tab-badge', String(tab.searchHits)));
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      callbacks.onSelectTab?.(node.id, tab.tabId);
+    };
+    strip.appendChild(btn);
+  }
+  body.appendChild(strip);
+  const activeTab = computed.tabs.find((t) => t.active);
+  if (!activeTab) return;
+  const nextAnc = new Set(ancestorIds);
+  nextAnc.add(node.id);
+  mountChild(ctx, body, activeTab.placement, {
+    depth: depth + 1,
+    parentPath: placementPath,
+    ancestorIds: nextAnc,
+    parentNode: node,
+    parentLayout: layoutMode,
+    readOnly,
+  });
+}
+
+function mountChild(
+  ctx,
+  parentEl,
+  placement,
+  { depth, parentPath, ancestorIds, parentNode, parentLayout, readOnly, gridSpan = null, spatialBox = null },
+) {
+  const { doc, nodesById, renderedIds, unrolledMirrorPaths, stateRef, stepInOnDoubleClick, steppedInIds, callbacks } =
+    ctx;
+  const child = nodesById.get(placement.child_id);
+  if (!child) return;
+  const childPath = `${parentPath}/${placement.id}`;
+  const slot = mk(doc, 'div', 'tk-slot');
+  if (gridSpan) {
+    slot.style.gridColumn = `span ${gridSpan.colSpan}`;
+    slot.style.gridRow = `span ${gridSpan.rowSpan}`;
+  }
+  if (spatialBox && typeof spatialBox.x === 'number') {
+    slot.style.left = `${spatialBox.x}px`;
+    slot.style.top = `${spatialBox.y || 0}px`;
+  }
+  const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
+  if (mapMode) {
+    slot.appendChild(renderEmbeddedMapElement(doc, { mode: mapMode, childNode: child, placement, callbacks }));
+    parentEl.appendChild(slot);
+    return;
+  }
+  const step = classifyTraversalNode({
+    childId: child.id,
+    ancestorIds,
+    renderedIds,
+    unrolledMirrorPaths,
+    placementPath: childPath,
+    mirrorCount: stateRef.mirrorCount,
+  });
+  if (step.kind === 'ancestor_cycle') {
+    const btn = mk(doc, 'button', 'tk-cycle-chip', `▸ ↩ ${child.title || child.id}`);
+    btn.type = 'button';
+    btn.onclick = () => callbacks.onToggleMirror?.(childPath);
+    slot.appendChild(btn);
+    if (step.canUnroll) {
+      stateRef.mirrorCount += 1;
+      mountContainer(ctx, slot, child.id, { depth, placementPath: childPath, ancestorIds, readOnly: true });
+    }
+    parentEl.appendChild(slot);
+    return;
+  }
+  if (step.kind === 'dag_diamond') {
+    const chip = mk(doc, 'button', 'tk-diamond-chip', `↗ ${child.title || child.id}`);
+    chip.type = 'button';
+    chip.onclick = () => callbacks.onJumpToNode?.(child.id);
+    slot.appendChild(chip);
+    parentEl.appendChild(slot);
+    return;
+  }
+  if (child.role === 'container') {
+    mountContainer(ctx, slot, child.id, { depth, placementPath: childPath, ancestorIds, readOnly });
+  } else {
+    slot.appendChild(
+      renderLeafElement(doc, child, {
+        readOnly,
+        stepInOnDoubleClick,
+        steppedIn: steppedInIds.has(parentNode?.id),
+        callbacks,
+      }),
+    );
+  }
+  parentEl.appendChild(slot);
+}
+
+function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorIds, readOnly }) {
+  const { doc, renderer, nodesById, placementsByParent, overridesByContainer, activeTabByContainer } = ctx;
+  const { collapsedIds, steppedInIds, stepInOnDoubleClick, searchQuery, renderedIds, callbacks } = ctx;
+  const node = nodesById.get(nodeId);
+  if (!node) return;
+  renderedIds.add(nodeId);
+  const ov = overridesByContainer.get(nodeId) || null;
+  const layoutMode = ov?.layout_mode || node.default_layout || 'flow';
+  const chrome = normalizeChrome(ov?.chrome || node.default_chrome);
+  const nesting = normalizeNesting(ov?.nesting_style || node.nesting_style);
+  const collapsed = collapsedIds.has(placementPath);
+  const steppedIn = steppedInIds.has(nodeId);
+
+  const frame = mk(
+    doc,
+    'section',
+    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}`,
+  );
+  frame.dataset.nodeId = nodeId;
+  frame.dataset.placementPath = placementPath;
+  const head = mk(doc, 'header', 'tk-container-head');
+  if (chrome === 'unbounded') head.appendChild(mk(doc, 'span', 'tk-drag-handle', '⋮⋮'));
+  const exp = mk(doc, 'button', 'tk-expander', collapsed ? '▸' : '▾');
+  exp.type = 'button';
+  exp.onclick = (ev) => {
+    ev.stopPropagation();
+    callbacks.onToggleCollapse?.(placementPath);
+  };
+  head.appendChild(exp);
+  const title = mk(doc, 'span', 'tk-container-title', node.title || node.id);
+  if (!readOnly && (!stepInOnDoubleClick || steppedIn)) {
+    title.contentEditable = 'true';
+    title.onblur = () => {
+      if (title.textContent !== node.title) callbacks.onEditTitle?.(node.id, title.textContent || '');
+    };
+  }
+  head.appendChild(title);
+  if (readOnly) {
+    const jump = mk(doc, 'button', 'btn-tiny', 'Jump ↑');
+    jump.type = 'button';
+    jump.onclick = () => callbacks.onJumpToNode?.(node.id);
+    head.appendChild(jump);
+  }
+  frame.appendChild(head);
+  frame.onclick = (ev) => {
+    ev.stopPropagation();
+    callbacks.onSelect?.(node.id);
+  };
+  if (stepInOnDoubleClick && !readOnly) {
+    frame.ondblclick = (ev) => {
+      ev.stopPropagation();
+      callbacks.onStepIn?.(node.id);
+    };
+  }
+  const body = mk(doc, 'div', `tk-container-body layout-body-${layoutMode}`);
+  frame.appendChild(body);
+  parentEl.appendChild(frame);
+  if (collapsed) return;
+
+  renderer.enqueue(() => {
+    const placements = placementsByParent.get(nodeId) || [];
+    const computed = getLayout(layoutMode).compute({
+      placements,
+      nodesById,
+      placementsByParent,
+      activeTabId: activeTabByContainer.get(nodeId) || null,
+      searchQuery,
+    });
+    if (computed.mode === 'table')
+      return void body.appendChild(renderTableLayout(doc, computed, { callbacks, readOnly }));
+    if (computed.mode === 'chart') return void body.appendChild(renderChartLayout(doc, computed, { callbacks }));
+    if (computed.mode === 'tabs') {
+      return renderTabsBody(ctx, body, computed, { node, depth, placementPath, ancestorIds, layoutMode, readOnly });
+    }
+    const nextAnc = new Set(ancestorIds);
+    nextAnc.add(nodeId);
+    const list =
+      computed.mode === 'columns'
+        ? computed.columns.flatMap((c) => c.items)
+        : (computed.items || []).map((it) => it.placement || it);
+    for (const p of list) {
+      mountChild(ctx, body, p, {
+        depth: depth + 1,
+        parentPath: placementPath,
+        ancestorIds: nextAnc,
+        parentNode: node,
+        parentLayout: layoutMode,
+        readOnly,
+        gridSpan: computed.mode === 'grid' ? { colSpan: p.col_span || 1, rowSpan: p.row_span || 1 } : null,
+        spatialBox: computed.mode === 'spatial' ? p : null,
+      });
+    }
+  }, depth + 1);
+}
+
+/** Renders a Stage 2 Container tree in <= 8 ms breadth-first chunks. */
+export function renderContainerTree({
+  doc = globalThis.document,
+  targetEl,
+  rootNodeId,
+  nodesById,
+  placementsByParent,
+  overridesByContainer = new Map(),
+  activeTabByContainer = new Map(),
+  collapsedIds = new Set(),
+  unrolledMirrorPaths = new Set(),
+  steppedInIds = new Set(),
+  stepInOnDoubleClick = false,
+  searchQuery = '',
+  callbacks = {},
+  chunkBudgetMs = DEFAULT_CHUNK_BUDGET_MS,
+}) {
+  const renderer = new ProgressiveRenderer({ chunkBudgetMs });
+  targetEl.textContent = '';
+  const ctx = {
+    doc,
+    renderer,
+    nodesById,
+    placementsByParent,
+    overridesByContainer,
+    activeTabByContainer,
+    collapsedIds,
+    unrolledMirrorPaths,
+    steppedInIds,
+    stepInOnDoubleClick,
+    searchQuery,
+    callbacks,
+    renderedIds: new Set(),
+    stateRef: { mirrorCount: 0 },
+  };
+  mountContainer(ctx, targetEl, rootNodeId, {
+    depth: 0,
+    placementPath: rootNodeId,
+    ancestorIds: new Set(),
+    readOnly: false,
+  });
+  renderer.run();
+  return renderer;
+}

@@ -17,6 +17,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
+import { handleCoreRoutes } from './server-core-routes.mjs';
 import {
   SESSION_COOKIE,
   handleAiRoutes,
@@ -94,6 +95,7 @@ async function dispatchRequest(req, res, deps) {
     if (await handlePublicAuthRoutes(ctx)) return;
     ctx.sess = requireSession(req, method, deps.sessions);
     if (await handleHostRoutes(ctx)) return;
+    if (await handleCoreRoutes(ctx)) return;
     if (await handleZoneAndRpcRoutes(ctx)) return;
     if (await handleWatcherRoutes(ctx)) return;
     if (await handleSqlCipherRoutes(ctx)) return;
@@ -192,7 +194,18 @@ export function createStudioServer({
   });
   coordinator.startDataVersionPolling({ intervalMs: dbPollMs, onExternalChange: broadcastSse });
 
-  const deps = { store, accessSecret, omlx, sqlcipherAdapter, appSettings, studioRpc, sseClients, sessions, fetchImpl };
+  const deps = {
+    store,
+    coordinator,
+    accessSecret,
+    omlx,
+    sqlcipherAdapter,
+    appSettings,
+    studioRpc,
+    sseClients,
+    sessions,
+    fetchImpl,
+  };
   const watcherScheduler = startWatchers
     ? startWatcherScheduler({
         store,
@@ -208,6 +221,11 @@ export function createStudioServer({
     ? https.createServer({ cert: tlsOpts.cert, key: tlsOpts.key, minVersion: 'TLSv1.2' }, handler)
     : http.createServer(handler);
   const protocol = tlsOpts ? 'https' : 'http';
+  wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions });
+  return { server, store, coordinator, appSettings, accessSecret, protocol, tlsEnabled: Boolean(tlsOpts) };
+}
+
+function wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions }) {
   const closeSseClients = () => {
     for (const client of sseClients) client.end();
     sseClients.clear();
@@ -227,7 +245,6 @@ export function createStudioServer({
     sessions.clear();
     closeSseClients();
   });
-  return { server, store, coordinator, appSettings, accessSecret, protocol, tlsEnabled: Boolean(tlsOpts) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -290,6 +290,7 @@ export function createStudioMcpHandler({
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
   const ctx = {
     store,
+    coordinator: activeCoordinator,
     omlx,
     sqlcipherAdapter,
     appSettings,

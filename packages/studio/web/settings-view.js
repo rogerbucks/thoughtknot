@@ -89,7 +89,12 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
       value: cfg.omlxUrl || 'http://127.0.0.1:8080/v1',
       placeholder: 'http://127.0.0.1:8080/v1',
     });
-    secGeneral.append(fVault.wrap, fSqlUrl.wrap, fOmlxUrl.wrap);
+    const fStepInWrap = mk('label', 'settings-field');
+    const fStepIn = mk('input');
+    fStepIn.type = 'checkbox';
+    fStepIn.checked = Boolean(cfg.stepInOnDoubleClick);
+    fStepInWrap.append(fStepIn, mk('span', 'settings-label', 'Double-click to step into nested containers'));
+    secGeneral.append(fVault.wrap, fSqlUrl.wrap, fOmlxUrl.wrap, fStepInWrap);
     form.appendChild(secGeneral);
 
     const secTls = mk('fieldset', 'settings-group');
@@ -229,6 +234,7 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
               omlxUrl: fOmlxUrl.inp.value.trim(),
               tlsCertPath: fTlsCert.inp.value.trim(),
               tlsKeyPath: fTlsKey.inp.value.trim(),
+              stepInOnDoubleClick: Boolean(fStepIn.checked),
               fastmailMailbox: fMailbox.inp.value.trim() || 'References',
               fastmailSessionUrl: fJmapUrl.inp.value.trim(),
               tier1Markers: markers,

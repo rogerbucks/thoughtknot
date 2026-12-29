@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/mission-theme.css" />
     <link rel="stylesheet" href="/publisher.css" />
+    <link rel="stylesheet" href="/stage2.css" />
     <title>ThoughtKnot</title>
   </head>
   <body>
@@ -52,6 +53,7 @@
         <div class="canvas-toolbar" role="toolbar" aria-label="Canvas tools">
           <button id="btn-view-canvas" type="button" class="tool active">Canvas &amp; Ink</button>
           <button id="btn-view-publisher" type="button" class="tool">Publisher Page</button>
+          <button id="btn-view-stage2" type="button" class="tool">Stage 2 Layouts</button>
           <label class="inline-label">
             Preset
             <select id="preset-select" aria-label="Publisher preset">
@@ -87,6 +89,7 @@
           <div id="node-layer" class="node-layer"></div>
         </div>
         <div id="publisher-wrap" class="publisher-wrap" hidden></div>
+        <div id="stage2-wrap" class="stage2-wrap" hidden></div>
         <div id="status-strip" class="status-strip" role="status" aria-live="polite">
           Sign in to connect to your vault.
         </div>
