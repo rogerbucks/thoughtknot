@@ -19,7 +19,7 @@
 
   const CONTEXT_MODES = [
     ['mission', '🧭 Cockpit'],
-    ['canvas', '✏ Ideate & Ink'],
+    ['canvas', '📦 Containers & Notes'],
     ['plan', '📅 Plan & Execute'],
     ['finance', '💳 Finance'],
     ['governance', '⚠ Governance'],

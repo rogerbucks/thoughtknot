@@ -334,5 +334,21 @@ export const STUDIO_TOOLS = [
       },
     },
   },
+  {
+    name: 'studio_core_request',
+    title: 'Call Stage 2–4 Core API (Tier 2)',
+    description:
+      'App-only Tier 2 research Core API bridge for Containers, Elements, Tags, Focus Filter, Groupings, Multi-media, Ink, and Timelines (private/ forbidden).',
+    inputSchema: {
+      type: 'object',
+      required: ['path'],
+      properties: {
+        method: { type: 'string', enum: ['GET', 'POST', 'PATCH', 'DELETE'] },
+        path: { type: 'string' },
+        body: { type: 'object' },
+      },
+    },
+    _meta: { ui: { visibility: ['app'] } },
+  },
   ...WATCHER_MCP_TOOLS,
 ];

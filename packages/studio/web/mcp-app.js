@@ -92,6 +92,17 @@
     status: $('status'),
     btnReview: $('btnReview'),
     btnHistory: $('btnHistory'),
+    btnGlobalInk: $('btnGlobalInk'),
+    globalInkBar: $('globalInkBar'),
+    btnGlobalInkVis: $('btnGlobalInkVis'),
+    btnGlobalInkDone: $('btnGlobalInkDone'),
+    globalInkOverlay: $('globalInkOverlay'),
+    canvasModeBar: $('canvasModeBar'),
+    btnCanvasStage2: $('btnCanvasStage2'),
+    btnCanvasQuick: $('btnCanvasQuick'),
+    stage2Wrap: $('mcpStage2Wrap'),
+    stage2Main: $('mcpStage2Main'),
+    stage2Inspector: $('mcpStage2Inspector'),
   };
 
   const mk = (tag, cls, text) => {
@@ -1079,6 +1090,33 @@
     el.insBody.appendChild(sep);
   }
 
+  const stage2Host = window.__TK_MCP_STAGE2_HOST__
+    ? window.__TK_MCP_STAGE2_HOST__.createUnifiedStage2Host({
+        doc: document,
+        callTool,
+        getLens: () => state.lens,
+        getTopic: () => state.activeTopic,
+        onSnapshot: (snap) => applySnapshot(snap),
+        setStatus,
+        els: {
+          btnGlobalInk: el.btnGlobalInk,
+          globalInkBar: el.globalInkBar,
+          btnGlobalInkVis: el.btnGlobalInkVis,
+          btnGlobalInkDone: el.btnGlobalInkDone,
+          globalInkOverlay: el.globalInkOverlay,
+          canvasModeBar: el.canvasModeBar,
+          btnCanvasStage2: el.btnCanvasStage2,
+          btnCanvasQuick: el.btnCanvasQuick,
+          stage2Wrap: el.stage2Wrap,
+          stage2Main: el.stage2Main,
+          stage2Inspector: el.stage2Inspector,
+          canvasToolbar: el.canvasToolbar,
+          stage: el.stage,
+        },
+      })
+    : null;
+  window.__TK_RENDER_QUICK_CANVAS__ = () => renderCanvas();
+
   function renderAll() {
     el.topicSelect.textContent = '';
     for (const t of state.topics) {
@@ -1113,16 +1151,23 @@
       state.lens === 'research' ||
       (isPub && (pubCtx === 'canvas' || pubCtx === 'research' || pubCtx === 'all'));
     if (el.researchAreaWrap) el.researchAreaWrap.hidden = !isResearchScoped;
-    el.stage.hidden = !isCanvas;
-    el.canvasToolbar.hidden = !isCanvas;
     el.lensStage.hidden = isCanvas;
     el.presetSelect.hidden = !isPub;
     el.btnSavePreset.hidden = !isPub;
     if (el.btnPresentSlides) el.btnPresentSlides.hidden = !isPub;
     if (el.btnPrint) el.btnPrint.hidden = !isPub;
 
-    if (isCanvas) renderCanvas();
-    else {
+    if (isCanvas) {
+      if (stage2Host) stage2Host.activateCanvas();
+      else {
+        el.stage.hidden = false;
+        el.canvasToolbar.hidden = false;
+        renderCanvas();
+      }
+    } else {
+      if (stage2Host) stage2Host.hideCanvasChrome();
+      el.stage.hidden = true;
+      el.canvasToolbar.hidden = true;
       el.lensStage.textContent = '';
       if (state.lens === 'mission') renderMissionLens(el.lensStage);
       else if (state.lens === 'plan') {
@@ -1488,6 +1533,7 @@
         });
       } else if (state.lens === 'review') renderReviewLens(el.lensStage);
       else if (state.lens === 'history') renderHistoryLens(el.lensStage);
+      if (stage2Host) stage2Host.syncGlobalInkForLens(state.lens, state.boardels);
     }
   }
 
