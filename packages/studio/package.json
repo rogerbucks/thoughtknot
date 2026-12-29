@@ -17,6 +17,7 @@
     "watchers": "node src/watcher-daemon.mjs",
     "settings": "node src/app-settings.mjs",
     "tls-init": "node src/tls-setup.mjs",
+    "db:rehearsal": "node src/db-rehearsal.mjs",
     "test": "node ../../scripts/run-ceiling.mjs node --test test/*.test.mjs"
   },
   "dependencies": {

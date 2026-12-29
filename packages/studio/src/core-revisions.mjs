@@ -1,0 +1,308 @@
+// Unified revisions logging, edit coalescing, pinned-safe compaction, and Tier 1 true purge (#3115 Slice 2).
+
+import crypto from 'node:crypto';
+import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { Refusal } from './schema.mjs';
+import { assertActorAllowed } from './sqlite-engine.mjs';
+
+const VALID_OPS = new Set(['insert', 'update', 'delete', 'batch', 'purge']);
+const VALID_ENTRY_KINDS = new Set(['diff', 'snapshot']);
+const VALID_PINNED = new Set(['official', 'frozen']);
+
+const PURGEABLE_TABLES = Object.freeze({
+  nodes: 'id',
+  edges: 'id',
+  placements: 'id',
+  spans: 'span_id',
+  ink_strokes: 'stroke_id',
+  timeline_tracks: 'id',
+  timeline_cues: 'id',
+  view_overrides: 'id',
+});
+
+function mergeDiffLists(prevDiffs, nextDiffs) {
+  const byPath = new Map();
+  for (const d of prevDiffs) byPath.set(d.path, { ...d });
+  for (const d of nextDiffs) {
+    const existing = byPath.get(d.path);
+    if (!existing) {
+      byPath.set(d.path, { ...d });
+    } else if (canonicalJson(existing.before) === canonicalJson(d.after) && existing.op !== 'add') {
+      byPath.delete(d.path);
+    } else {
+      byPath.set(d.path, {
+        op: existing.op === 'add' ? 'add' : d.op,
+        path: d.path,
+        before: existing.before,
+        after: d.after,
+      });
+    }
+  }
+  return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Logs a unified revision row inside an open transaction, optionally coalescing rapid unpinned edits. */
+export function logRevision(
+  db,
+  {
+    txId = crypto.randomUUID(),
+    entryKind = 'diff',
+    baseRevId = null,
+    recordRev,
+    tableName,
+    recordId,
+    op,
+    diff,
+    pinnedReason = null,
+    recordedAt = nowUtcZ(),
+    source = 'host',
+    actorKind = 'human',
+    actorId = 'human',
+    trustStatus = null,
+    confirmDigest = null,
+    verifiedAt = null,
+    coalesceWindowMs = 0,
+  },
+) {
+  assertActorAllowed(actorKind);
+  if (!VALID_ENTRY_KINDS.has(entryKind)) throw new Refusal('schema', `Invalid revision entry_kind: ${entryKind}`);
+  if (!VALID_OPS.has(op)) throw new Refusal('schema', `Invalid revision op: ${op}`);
+  if (pinnedReason !== null && !VALID_PINNED.has(pinnedReason)) {
+    throw new Refusal('schema', `Invalid pinned_reason: ${String(pinnedReason)}`);
+  }
+  if (confirmDigest !== null) assertHex64(confirmDigest, 'confirm_digest');
+  assertUtcZ(recordedAt, 'recorded_at');
+  if (verifiedAt !== null) assertUtcZ(verifiedAt, 'verified_at');
+
+  if (coalesceWindowMs > 0 && op === 'update' && entryKind === 'diff' && !pinnedReason && Array.isArray(diff)) {
+    const latest = db
+      .prepare('SELECT * FROM revisions WHERE table_name = ? AND record_id = ? ORDER BY rev_id DESC LIMIT 1')
+      .get(tableName, recordId);
+    if (
+      latest &&
+      latest.op === 'update' &&
+      latest.entry_kind === 'diff' &&
+      latest.pinned_reason === null &&
+      latest.actor_kind === actorKind &&
+      latest.actor_id === actorId &&
+      latest.source === source &&
+      Date.parse(recordedAt) - Date.parse(latest.recorded_at) <= coalesceWindowMs
+    ) {
+      const prevDiffs = JSON.parse(latest.diff_json);
+      if (Array.isArray(prevDiffs)) {
+        const merged = mergeDiffLists(prevDiffs, diff);
+        db.prepare('UPDATE revisions SET record_rev = ?, diff_json = ?, recorded_at = ? WHERE rev_id = ?').run(
+          recordRev,
+          canonicalJson(merged),
+          recordedAt,
+          latest.rev_id,
+        );
+        return latest.rev_id;
+      }
+    }
+  }
+
+  const diffJson = typeof diff === 'string' ? diff : canonicalJson(diff);
+  const info = db
+    .prepare(
+      `INSERT INTO revisions (
+        tx_id, entry_kind, base_rev_id, record_rev, table_name, record_id, op, diff_json,
+        pinned_reason, recorded_at, source, actor_kind, actor_id, trust_status, confirm_digest, verified_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      txId,
+      entryKind,
+      baseRevId,
+      recordRev,
+      tableName,
+      recordId,
+      op,
+      diffJson,
+      pinnedReason,
+      recordedAt,
+      source,
+      actorKind,
+      actorId,
+      trustStatus,
+      confirmDigest,
+      verifiedAt,
+    );
+  return Number(info.lastInsertRowid);
+}
+
+/** Lists revisions filtered by tableName/recordId/txId in ascending rev_id order. */
+export function listRevisions(studioDb, { tableName = null, recordId = null, txId = null, limit = 200 } = {}) {
+  const cap = Math.min(Math.max(1, Number(limit) || 200), 2000);
+  const clauses = [];
+  const params = [];
+  if (tableName) {
+    clauses.push('table_name = ?');
+    params.push(tableName);
+  }
+  if (recordId) {
+    clauses.push('record_id = ?');
+    params.push(recordId);
+  }
+  if (txId) {
+    clauses.push('tx_id = ?');
+    params.push(txId);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return studioDb.db.prepare(`SELECT * FROM revisions ${where} ORDER BY rev_id ASC LIMIT ?`).all(...params, cap);
+}
+
+/** Replays a sequence of diff revisions forward or backward from a base record snapshot. */
+export function replayRevisions(baseRecord, revisions, { reverse = false } = {}) {
+  let state = { ...(baseRecord || {}) };
+  const ordered = reverse ? [...revisions].reverse() : revisions;
+  for (const rev of ordered) {
+    const parsed = typeof rev.diff_json === 'string' ? JSON.parse(rev.diff_json) : rev.diff_json;
+    if (Array.isArray(parsed)) {
+      state = applyFieldDiffs(state, parsed, { reverse });
+    }
+  }
+  return state;
+}
+
+/**
+ * Compacts old unpinned micro-edit diffs older than olderThanIso while permanently preserving
+ * every revision with pinned_reason IN ('official', 'frozen') and every purge tombstone.
+ */
+export function compactRevisions(studioDb, { olderThanIso } = {}) {
+  assertUtcZ(olderThanIso, 'olderThanIso');
+  return studioDb.writeImmediate((db) => {
+    const rows = db
+      .prepare(
+        `SELECT * FROM revisions
+         WHERE recorded_at < ?
+         ORDER BY table_name ASC, record_id ASC, rev_id ASC`,
+      )
+      .all(olderThanIso);
+
+    let compactedGroups = 0;
+    let deletedRows = 0;
+    let preservedPinned = 0;
+
+    // Group contiguous runs of unpinned diff updates per (table_name, record_id) so pinned rows act as hard barriers.
+    const runs = [];
+    let current = [];
+    const flush = () => {
+      if (current.length >= 2) runs.push(current);
+      current = [];
+    };
+
+    for (const row of rows) {
+      if (row.pinned_reason !== null) {
+        preservedPinned += 1;
+        flush();
+        continue;
+      }
+      if (row.entry_kind !== 'diff' || row.op !== 'update') {
+        flush();
+        continue;
+      }
+      const sameGroup =
+        current.length > 0 && current[0].table_name === row.table_name && current[0].record_id === row.record_id;
+      if (!sameGroup) flush();
+      current.push(row);
+    }
+    flush();
+
+    const updateStmt = db.prepare('UPDATE revisions SET diff_json = ?, base_rev_id = ? WHERE rev_id = ?');
+    const deleteStmt = db.prepare('DELETE FROM revisions WHERE rev_id = ?');
+
+    for (const run of runs) {
+      let merged = [];
+      for (const r of run) {
+        const parsed = JSON.parse(r.diff_json);
+        if (Array.isArray(parsed)) merged = mergeDiffLists(merged, parsed);
+      }
+      const keep = run.at(-1);
+      updateStmt.run(canonicalJson(merged), run[0].base_rev_id, keep.rev_id);
+      for (let i = 0; i < run.length - 1; i += 1) {
+        deleteStmt.run(run[i].rev_id);
+        deletedRows += 1;
+      }
+      compactedGroups += 1;
+    }
+
+    return { compactedGroups, deletedRows, preservedPinned };
+  }).result;
+}
+
+/**
+ * True purge for Tier 1 (and explicit human purge):
+ * deletes prior revisions, removes the record + FTS5 + soft-deleted ink_strokes,
+ * writes a content-free tombstone, and for Tier 1 runs secure_delete + wal_checkpoint(TRUNCATE).
+ */
+export function purgeRecord(
+  studioDb,
+  { tableName, recordId, actorKind = 'human', actorId = 'human', source = 'host', now = nowUtcZ() } = {},
+) {
+  assertActorAllowed(actorKind, { privileged: true });
+  const pkCol = PURGEABLE_TABLES[tableName];
+  if (!pkCol) throw new Refusal('schema', `Table does not support purge: ${String(tableName)}`);
+  assertUtcZ(now, 'now');
+
+  const txId = crypto.randomUUID();
+  const outcome = studioDb.writeImmediate((db) => {
+    const existing = db.prepare(`SELECT * FROM ${tableName} WHERE ${pkCol} = ?`).get(recordId);
+    if (!existing) throw new Refusal('not_found', `Record not found for purge: ${tableName}/${recordId}`);
+
+    if (tableName === 'nodes') {
+      const snap = db.prepare('SELECT id FROM snapshots WHERE root_node_id = ? LIMIT 1').get(recordId);
+      if (snap) throw new Refusal('conflict', `Cannot purge node ${recordId}: pinned by snapshot ${snap.id}.`);
+      const ds = db.prepare('SELECT dataset_id FROM datasets WHERE dataset_id = ? LIMIT 1').get(recordId);
+      if (ds) throw new Refusal('conflict', `Cannot purge node ${recordId}: owns dataset ${ds.dataset_id}.`);
+
+      db.prepare('DELETE FROM timeline_cues WHERE target_node_id = ?').run(recordId);
+      db.prepare('DELETE FROM timeline_tracks WHERE container_id = ? OR audio_node_id = ?').run(recordId, recordId);
+      db.prepare('DELETE FROM ink_strokes WHERE ink_node_id = ?').run(recordId);
+      db.prepare('DELETE FROM spans WHERE node_id = ?').run(recordId);
+      db.prepare('DELETE FROM node_blobs WHERE node_id = ?').run(recordId);
+      db.prepare('DELETE FROM node_goals WHERE node_id = ?').run(recordId);
+      db.prepare('DELETE FROM placements WHERE parent_id = ? OR child_id = ?').run(recordId, recordId);
+      db.prepare('DELETE FROM edges WHERE from_id = ? OR to_id = ?').run(recordId, recordId);
+      db.prepare('DELETE FROM view_overrides WHERE target_container_id = ?').run(recordId);
+    }
+
+    // Also scrub any soft-deleted ink_strokes lingering in the DB when purging an ink node or stroke.
+    const purgedSoftDeletedStrokes = db.prepare('DELETE FROM ink_strokes WHERE deleted_at IS NOT NULL').run().changes;
+
+    const deletedPriorRevs = db
+      .prepare('DELETE FROM revisions WHERE table_name = ? AND record_id = ?')
+      .run(tableName, recordId).changes;
+
+    db.prepare(`DELETE FROM ${tableName} WHERE ${pkCol} = ?`).run(recordId);
+
+    const tombstoneRevId = logRevision(db, {
+      txId,
+      entryKind: 'diff',
+      recordRev: (existing.rev || 1) + 1,
+      tableName,
+      recordId,
+      op: 'purge',
+      diff: { purged: true },
+      recordedAt: now,
+      source,
+      actorKind,
+      actorId,
+    });
+
+    return {
+      purged: true,
+      tableName,
+      recordId,
+      deletedPriorRevs,
+      purgedSoftDeletedStrokes,
+      tombstoneRevId,
+    };
+  }).result;
+
+  if (studioDb.privacyTier === 'tier1_private') {
+    studioDb.db.pragma('secure_delete = ON');
+    studioDb.db.pragma('wal_checkpoint(TRUNCATE)');
+  }
+  return outcome;
+}
