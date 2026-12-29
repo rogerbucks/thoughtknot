@@ -139,8 +139,9 @@ const chromium = {
     const b = ws ? await driver.connect(ws) : await driver.launch(opts);
     const page = b.newPage.bind(b),
       context = b.newContext.bind(b);
-    b.newPage = async (...a) => settling(await page(...a));
-    b.newContext = async (...a) => wrapContext(await context(...a));
+    const withLocale = (o) => ({ locale: 'en-US', ...(o || {}) });
+    b.newPage = async (o, ...rest) => settling(await page(withLocale(o), ...rest));
+    b.newContext = async (o, ...rest) => wrapContext(await context(withLocale(o), ...rest));
     return b;
   },
 };

@@ -95,7 +95,7 @@ const fs = require('fs');
   };
   const write = async (p, text) => {
     await p.click('#tkNote .inl.rich');
-    await p.keyboard.press('Control+A');
+    await p.keyboard.press('ControlOrMeta+A');
     await p.keyboard.type(text);
   };
   const close = async (p) => {
@@ -232,7 +232,7 @@ const fs = require('fs');
   await close(p);
 
   // ---------- several notes ----------
-  await p.keyboard.press('Control+A');
+  await p.keyboard.press('ControlOrMeta+A');
   await settle(p);
   const r = await p.locator('#view .drag[data-id="b"] rect').first().boundingBox();
   await p.evaluate(() => openNotes());

@@ -53,7 +53,7 @@ const fs = require('fs');
   };
   const tool = (t) => p.click(`#tkMany [data-tool="${t}"]`);
   const undo = async (gone) => {
-    await p.keyboard.press('Control+z');
+    await p.keyboard.press('ControlOrMeta+z');
     await p.waitForFunction(gone);
     await settle(p);
   };
@@ -105,7 +105,7 @@ const fs = require('fs');
   await undo(() => Object.values(__store.boardels).filter((e) => e.type === 'link').length === 1);
   await tool('group');
   await p.waitForSelector('#view .drag.editing input, #view input, #view textarea');
-  await p.keyboard.press('Control+a');
+  await p.keyboard.press('ControlOrMeta+a');
   await p.keyboard.type('Steps');
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.label === 'Steps'));
