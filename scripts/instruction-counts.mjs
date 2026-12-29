@@ -34,7 +34,8 @@ const CASE_MS = 15 * 60 * 1000;
  *   share of the work depends on timing.
  * - It makes no decision by the clock (`--predictable`).
  * - Its collector grows the heap on a fixed schedule rather than by measured speed (`--predictable-gc-schedule`).
- * - Its random numbers start from one seed (`--random-seed=1`).
+ * - Its random numbers and hashes start from one seed (`--random-seed=1`, `--hash-seed=1`), with no incremental
+ *   marking (`--no-incremental-marking`).
  * - WebAssembly checks its bounds in code instead of by catching faults in reserved memory
  *   (`--disable-wasm-trap-handler`). Valgrind follows that plainly.
  *
@@ -238,13 +239,11 @@ async function cachegrind(benchmarks) {
           clearTimeout(timer);
           const last = said.trim().split('\n').slice(-5).join('\n');
           if (code !== 0)
-            failed(new Error(`${benchmark} ${which} failed under Cachegrind (${signal ?? code}):\n${last}`));
-          else {
-            try {
-              counted(parseCachegrind(readFileSync(out, 'utf8')).totals.Ir);
-            } catch (e) {
-              failed(e);
-            }
+            return failed(new Error(`${benchmark} ${which} failed under Cachegrind (${signal ?? code}):\n${last}`));
+          try {
+            counted(parseCachegrind(readFileSync(out, 'utf8')).totals.Ir);
+          } catch (e) {
+            failed(e);
           }
         });
       });
@@ -368,19 +367,17 @@ async function main(argv) {
     console.error(`no benchmark ${only}: ${BENCHMARKS.map((b) => b.name).join(', ')}`);
     return 2;
   }
-  const parallel = value('--parallel') === undefined ? undefined : Number(value('--parallel'));
   const reuse = value('--reuse') && JSON.parse(readFileSync(resolve(ROOT, value('--reuse')), 'utf8'));
   const result = await measureInstructions({
     benchmarks,
     runs: Number(value('--runs') ?? 1),
-    parallel,
+    parallel: value('--parallel') === undefined ? undefined : Number(value('--parallel')),
     reuse: reuse?.details?.instructions,
   });
   const { instructions } = result.details;
   if (!instructions.measured) console.error(`instruction counts: ${instructions.why}`);
   const text = `${JSON.stringify(result, null, 2)}\n`;
-  const out = value('--out');
-  if (out) writeFileSync(resolve(ROOT, out), text);
+  if (value('--out')) writeFileSync(resolve(ROOT, value('--out')), text);
   else process.stdout.write(text);
   const broken = (instructions.claims ?? []).filter((c) => !c.holds);
   for (const c of broken)
