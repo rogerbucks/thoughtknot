@@ -148,7 +148,9 @@ export function evaluateClientSearch({ nodes = [], params = null, focusEvaluatio
 function findByClass(el, cls) {
   return (
     el?.querySelector?.(`.${cls}`) ||
-    el?.children?.find((c) => typeof c?.className === 'string' && c.className.split(/\s+/).includes(cls)) ||
+    Array.from(el?.children || []).find(
+      (c) => typeof c?.className === 'string' && c.className.split(/\s+/).includes(cls),
+    ) ||
     null
   );
 }
