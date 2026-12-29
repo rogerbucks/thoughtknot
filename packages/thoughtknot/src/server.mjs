@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
-import { resolveConfigDir, resolveDefaultVaultRoot, resolveEnv } from './mcp-html.mjs';
+import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot, resolveEnv } from './mcp-html.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
@@ -32,6 +32,7 @@ import {
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
+import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { loadTlsOptions } from './tls-setup.mjs';
 import { VaultStore } from './vault-store.mjs';
 import { handleWatcherRoutes, startWatcherScheduler } from './watcher-daemon.mjs';
@@ -171,7 +172,12 @@ export function createStudioServer({
     keyHex: researchKeyHex,
   });
   wirePrivateSqliteLifecycle(store, coordinator);
-  const sqlcipherAdapter = sqlcipher || coordinator.missionAdapter || null;
+  const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex);
+  const httpSqlCipher =
+    !sqlcipher && !explicitSqlite
+      ? resolveConfiguredSqlCipherAdapter({ appSettings, readKeychainSecret, fetchImpl })
+      : null;
+  const sqlcipherAdapter = sqlcipher || httpSqlCipher || coordinator.missionAdapter || null;
   const studioRpc = createStudioMcpHandler({
     vaultRoot,
     store,

@@ -74,7 +74,6 @@ export const LIVE_MISSION_STORES = [
   'risks',
   'issues',
   'situations',
-  ...WATCHER_MCP_TOOLS,
 ];
 
 export function normalizeLegacyToolName(name) {

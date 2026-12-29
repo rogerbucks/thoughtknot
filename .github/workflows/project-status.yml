@@ -1,13 +1,18 @@
 name: Project status sync
 
 # Keeps the linked GitHub Project's Status column in sync when an issue is worked on or closed:
-# - Adds the issue to the open linked Project (if not already present) and sets Status to "In Progress"
-#   when the `in-progress` label is added or when a PR referencing `Closes/Fixes/Resolves/Part of #N` opens.
-# - Removes the `in-progress` label and sets Status to "Done" when an issue is closed.
+# - Adds the issue to the open linked Project (if not already present) and updates Status from
+#   trigger labels (`assessing` -> "Assessing" with fallback "In Progress", `awaiting-feedback` ->
+#   "Awaiting Feedback", `in-progress` -> "In Progress"), then immediately removes the trigger
+#   labels once the Status update succeeds (keeps them as fallback if the board lacks the option
+#   or `PROJECT_TOKEN` is missing).
+# - Auto-promotes linked issues to "In Progress" (and clears trigger labels) when a PR referencing
+#   `Closes/Fixes/Resolves/Part of #N` opens, reopens, is edited, or becomes ready for review.
+# - Removes leftover trigger labels and sets Status to "Done" when an issue is closed.
 # - On a 15-minute schedule (or manual dispatch), sweeps recently merged PRs on `main` to catch
 #   bot-token merges (which suppress GitHub's automatic closing keywords and downstream PR events):
-#   posts a completion comment, removes `in-progress`, closes still-open closing issues, and sets
-#   linked Project v2 Status to "Done" when `PROJECT_TOKEN` is configured.
+#   posts a completion comment, removes leftover trigger labels, closes still-open closing issues,
+#   and sets linked Project v2 Status to "Done" when `PROJECT_TOKEN` is configured.
 #
 # Uses repo secret `PROJECT_TOKEN` (a PAT with `project` scope, because GitHub's default `GITHUB_TOKEN`
 # cannot edit user-owned Projects v2). If `PROJECT_TOKEN` is not configured yet, logs a notice and exits 0.
@@ -35,17 +40,20 @@ jobs:
     permissions:
       issues: write
     steps:
-      - name: Clear in-progress label when issue closes
+      - name: Clear status trigger labels when issue closes
         if: github.event_name == 'issues' && github.event.action == 'closed'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
-          gh api -X DELETE "repos/$REPO/issues/$ISSUE_NUMBER/labels/in-progress" --silent || true
+          for lbl in assessing awaiting-feedback in-progress; do
+            gh api -X DELETE "repos/$REPO/issues/$ISSUE_NUMBER/labels/$lbl" --silent || true
+          done
 
       - name: Update linked GitHub Project status
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_ACTION: ${{ github.event.action }}
           LABEL_NAME: ${{ github.event.label.name }}
@@ -57,11 +65,19 @@ jobs:
           node - <<'EOF'
           const { execFileSync } = require('node:child_process');
 
+          const ghToken = process.env.GH_TOKEN || '';
           const token = process.env.PROJECT_TOKEN || '';
           if (!token) {
             console.log('::notice::PROJECT_TOKEN secret is not configured yet — skipping GitHub Project status sync.');
             process.exit(0);
           }
+
+          const TRIGGER_STATUS_BY_LABEL = {
+            assessing: { status: 'Assessing', fallbackStatus: 'In Progress' },
+            'awaiting-feedback': { status: 'Awaiting Feedback', fallbackStatus: null },
+            'in-progress': { status: 'In Progress', fallbackStatus: null },
+          };
+          const ALL_TRIGGER_LABELS = Object.keys(TRIGGER_STATUS_BY_LABEL);
 
           const eventName = process.env.EVENT_NAME || '';
           const action = process.env.EVENT_ACTION || '';
@@ -69,17 +85,21 @@ jobs:
           const repo = process.env.REPO || '';
           const [owner, name] = repo.split('/');
 
-          let targetStatus = '';
+          let desiredStatus = '';
+          let fallbackStatus = null;
+          let triggeredByLabel = false;
           const issueNumbers = new Set();
 
-          if (eventName === 'issues' && action === 'labeled' && labelName === 'in-progress') {
-            targetStatus = 'In Progress';
+          if (eventName === 'issues' && action === 'labeled' && Object.hasOwn(TRIGGER_STATUS_BY_LABEL, labelName)) {
+            desiredStatus = TRIGGER_STATUS_BY_LABEL[labelName].status;
+            fallbackStatus = TRIGGER_STATUS_BY_LABEL[labelName].fallbackStatus;
+            triggeredByLabel = true;
             if (process.env.ISSUE_NUMBER) issueNumbers.add(Number(process.env.ISSUE_NUMBER));
           } else if (eventName === 'issues' && action === 'closed') {
-            targetStatus = 'Done';
+            desiredStatus = 'Done';
             if (process.env.ISSUE_NUMBER) issueNumbers.add(Number(process.env.ISSUE_NUMBER));
           } else if (eventName === 'pull_request') {
-            targetStatus = 'In Progress';
+            desiredStatus = 'In Progress';
             const body = process.env.PR_BODY || '';
             const re = /\b(?:closes|fixes|resolves|part\s+of)\s+#(\d+)\b/gi;
             for (const match of body.matchAll(re)) {
@@ -87,7 +107,7 @@ jobs:
             }
           }
 
-          if (!targetStatus || issueNumbers.size === 0) {
+          if (!desiredStatus || issueNumbers.size === 0) {
             console.log('No matching issue status transition for this event.');
             process.exit(0);
           }
@@ -101,13 +121,22 @@ jobs:
               env: { ...process.env, GH_TOKEN: token },
               encoding: 'utf8',
             });
-            return JSON.parse(out);
+            const parsed = JSON.parse(out);
+            if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+              const messages = parsed.errors.map((e) => e.message).join('; ');
+              throw new Error(`GraphQL error: ${messages}`);
+            }
+            return parsed;
           }
 
           const lookupQuery = `
             query($owner: String!, $name: String!, $number: Int!) {
               repository(owner: $owner, name: $name) {
-                issue(number: $number) { id state }
+                issue(number: $number) {
+                  id
+                  state
+                  labels(first: 100) { nodes { name } }
+                }
                 projectsV2(first: 10) {
                   nodes {
                     id
@@ -147,6 +176,21 @@ jobs:
             }
           `;
 
+          function findProjectWithStatus(projects, statusName) {
+            if (!statusName) return null;
+            return (
+              projects.find(
+                (p) =>
+                  p &&
+                  !p.closed &&
+                  p.field &&
+                  p.field.id &&
+                  Array.isArray(p.field.options) &&
+                  p.field.options.some((o) => o.name === statusName)
+              ) || null
+            );
+          }
+
           for (const num of issueNumbers) {
             const res = gql(lookupQuery, { owner, name, number: num });
             const repoData = res.data && res.data.repository;
@@ -155,28 +199,30 @@ jobs:
               console.log(`Issue #${num} not found in ${repo}; skipping.`);
               continue;
             }
-            if (targetStatus === 'In Progress' && issue.state === 'CLOSED') {
-              console.log(`Issue #${num} is already CLOSED; skipping In Progress transition.`);
+            if (desiredStatus !== 'Done' && issue.state === 'CLOSED') {
+              console.log(`Issue #${num} is already CLOSED; skipping ${desiredStatus} transition.`);
               continue;
             }
 
             const projects = (repoData.projectsV2 && repoData.projectsV2.nodes) || [];
-            const project = projects.find(
-              (p) =>
-                p &&
-                !p.closed &&
-                p.field &&
-                p.field.id &&
-                Array.isArray(p.field.options) &&
-                p.field.options.some((o) => o.name === targetStatus)
-            );
+            let resolvedStatus = desiredStatus;
+            let project = findProjectWithStatus(projects, desiredStatus);
+            if (!project && fallbackStatus) {
+              project = findProjectWithStatus(projects, fallbackStatus);
+              if (project) {
+                resolvedStatus = fallbackStatus;
+                console.log(
+                  `Status option "${desiredStatus}" not found on open linked Project v2; falling back to "${fallbackStatus}".`
+                );
+              }
+            }
 
             if (!project) {
-              console.log(`::notice::No open linked Project v2 with Status option "${targetStatus}" found for ${repo}.`);
+              console.log(`::notice::No open linked Project v2 with Status option "${desiredStatus}" found for ${repo}.`);
               continue;
             }
 
-            const option = project.field.options.find((o) => o.name === targetStatus);
+            const option = project.field.options.find((o) => o.name === resolvedStatus);
             const added = gql(addMutation, { projectId: project.id, contentId: issue.id });
             const itemId = added.data.addProjectV2ItemById.item.id;
             gql(updateMutation, {
@@ -185,7 +231,31 @@ jobs:
               fieldId: project.field.id,
               optionId: option.id,
             });
-            console.log(`Updated #${num} -> "${targetStatus}" on project #${project.number} (${project.title}).`);
+            console.log(`Updated #${num} -> "${resolvedStatus}" on project #${project.number} (${project.title}).`);
+
+            if (ghToken) {
+              const labelsToRemove = new Set();
+              const existingLabels = (issue.labels && Array.isArray(issue.labels.nodes) && issue.labels.nodes) || [];
+              for (const lbl of existingLabels) {
+                if (lbl && ALL_TRIGGER_LABELS.includes(lbl.name)) {
+                  labelsToRemove.add(lbl.name);
+                }
+              }
+              if (triggeredByLabel) {
+                labelsToRemove.add(labelName);
+              }
+              for (const lbl of labelsToRemove) {
+                try {
+                  execFileSync('gh', ['api', '-X', 'DELETE', `repos/${repo}/issues/${num}/labels/${encodeURIComponent(lbl)}`], {
+                    env: { ...process.env, GH_TOKEN: ghToken },
+                    stdio: 'pipe',
+                  });
+                  console.log(`Cleared trigger label "${lbl}" from #${num}.`);
+                } catch (err) {
+                  console.log(`Skipped clearing trigger label "${lbl}" from #${num}: ${err.message}`);
+                }
+              }
+            }
           }
           EOF
 
@@ -315,6 +385,7 @@ jobs:
             .filter((p) => p && p.number)
             .sort((a, b) => Date.parse(b.mergedAt || 0) - Date.parse(a.mergedAt || 0));
 
+          const ALL_TRIGGER_LABELS = ['assessing', 'awaiting-feedback', 'in-progress'];
           const pending = [];
           const seenIssues = new Set();
 
@@ -326,15 +397,15 @@ jobs:
               if (!issueRepo || issueRepo.toLowerCase() !== repo.toLowerCase()) continue;
               if (seenIssues.has(issue.number)) continue;
               seenIssues.add(issue.number);
+              const existingLabels = (issue.labels && Array.isArray(issue.labels.nodes) && issue.labels.nodes) || [];
+              const triggerLabels = existingLabels
+                .map((l) => l && l.name)
+                .filter((lbl) => lbl && ALL_TRIGGER_LABELS.includes(lbl));
               pending.push({
                 issueNumber: issue.number,
                 issueId: issue.id,
                 prNumber: pr.number,
-                hasInProgress: Boolean(
-                  issue.labels &&
-                    Array.isArray(issue.labels.nodes) &&
-                    issue.labels.nodes.some((l) => l && l.name === 'in-progress')
-                ),
+                triggerLabels,
               });
             }
           }
@@ -395,11 +466,16 @@ jobs:
                 { env: { ...process.env, GH_TOKEN: ghToken }, stdio: 'pipe' }
               );
 
-              if (item.hasInProgress) {
-                execFileSync('gh', ['api', '-X', 'DELETE', `repos/${repo}/issues/${item.issueNumber}/labels/in-progress`], {
-                  env: { ...process.env, GH_TOKEN: ghToken },
-                  stdio: 'pipe',
-                });
+              for (const lbl of item.triggerLabels) {
+                try {
+                  execFileSync(
+                    'gh',
+                    ['api', '-X', 'DELETE', `repos/${repo}/issues/${item.issueNumber}/labels/${encodeURIComponent(lbl)}`],
+                    { env: { ...process.env, GH_TOKEN: ghToken }, stdio: 'pipe' }
+                  );
+                } catch (err) {
+                  console.log(`Skipped clearing trigger label "${lbl}" from #${item.issueNumber}: ${err.message}`);
+                }
               }
 
               execFileSync(

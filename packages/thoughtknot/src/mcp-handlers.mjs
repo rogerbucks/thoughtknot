@@ -8,6 +8,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
+import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
 import {
   APP_URI,
@@ -16,6 +17,7 @@ import {
   expandHome,
   loadUserConfig,
   loadUserStudioConfig,
+  readKeychainSecret,
   resolveDefaultVaultRoot,
   resolveEnv,
 } from './mcp-html.mjs';
@@ -61,7 +63,14 @@ function buildAppSettingsStatus(appSettings) {
   }
 }
 
-async function collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensureStarterTopic, requestedTopic = null) {
+async function collectStudioSnapshot(
+  store,
+  sqlcipherAdapter,
+  appSettings,
+  ensureStarterTopic,
+  requestedTopic = null,
+  fallbackMissionAdapter = null,
+) {
   let topics = store.list(ZONE, 'topics');
   if (topics.length === 0) topics = [ensureStarterTopic('workspace-main')];
   const activeTopic = requestedTopic && topics.some((t) => t.id === requestedTopic) ? requestedTopic : topics[0].id;
@@ -78,9 +87,23 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensur
   let backupStatus = null;
   let derived = null;
 
-  if (sqlcipherAdapter) {
-    try {
-      const live = await loadSqlCipherStores(sqlcipherAdapter);
+  if (sqlcipherAdapter || fallbackMissionAdapter) {
+    let live = null;
+    if (sqlcipherAdapter) {
+      try {
+        live = await loadSqlCipherStores(sqlcipherAdapter);
+      } catch {
+        live = null;
+      }
+    }
+    if (!live && fallbackMissionAdapter) {
+      try {
+        live = await loadSqlCipherStores(fallbackMissionAdapter);
+      } catch {
+        live = null;
+      }
+    }
+    if (live) {
       missionStores = live.missionStores;
       backupStatus = live.backupStatus;
       derived = live.derived;
@@ -90,8 +113,6 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensur
       risks = missionStores.risks || risks;
       issues = missionStores.issues || issues;
       sqlcipherConnected = true;
-    } catch {
-      /* Fall back gracefully to local VaultStore */
     }
   }
   const questions = store.list(ZONE, 'questions');
@@ -268,7 +289,14 @@ export function createStudioMcpHandler({
         if (evt.zone === ZONE) ownCoordinator.mirrorVaultChange(evt, store);
       })
     : null;
-  const sqlcipherAdapter = sqlcipher || activeCoordinator?.missionAdapter || null;
+  const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex || injectedCoordinator);
+  const httpSqlCipher =
+    !sqlcipher && !explicitSqlite
+      ? resolveConfiguredSqlCipherAdapter({ userCfg, appSettings, readKeychainSecret, fetchImpl })
+      : null;
+  const sqliteMission = activeCoordinator?.missionAdapter || null;
+  const sqlcipherAdapter = sqlcipher || httpSqlCipher || sqliteMission || null;
+  const fallbackMissionAdapter = httpSqlCipher && sqliteMission ? sqliteMission : null;
 
   const ensureStarterTopic = (topicId = 'workspace-main') => {
     const existing = store.get(ZONE, 'topics', topicId);
@@ -297,7 +325,14 @@ export function createStudioMcpHandler({
     return entry;
   };
   const collectSnapshot = (requestedTopic = null) =>
-    collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensureStarterTopic, requestedTopic);
+    collectStudioSnapshot(
+      store,
+      sqlcipherAdapter,
+      appSettings,
+      ensureStarterTopic,
+      requestedTopic,
+      fallbackMissionAdapter,
+    );
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
   const ctx = {

@@ -144,3 +144,39 @@ export class SqlCipherHttpAdapter {
     return this._request('GET', '/v1/derived');
   }
 }
+
+export function resolveConfiguredSqlCipherAdapter({
+  userCfg = {},
+  appSettings = null,
+  readKeychainSecret = null,
+  fetchImpl = globalThis.fetch,
+  env = process.env,
+} = {}) {
+  let savedCfg = {};
+  if (appSettings) {
+    try {
+      savedCfg = appSettings.getSettings() || {};
+    } catch {
+      savedCfg = {};
+    }
+  }
+  const scUrl =
+    env.THOUGHTKNOT_SQLCIPHER_URL || env.STUDIO_SQLCIPHER_URL || userCfg.sqlcipherUrl || savedCfg.sqlcipherUrl || '';
+  if (!scUrl) return null;
+  let sealedScTok = '';
+  if (appSettings) {
+    try {
+      sealedScTok = appSettings.getSecret('sqlcipherToken') || '';
+    } catch {
+      sealedScTok = '';
+    }
+  }
+  const kcService = userCfg.sqlcipherKeychainService || savedCfg.sqlcipherKeychainService || '';
+  const kcAccount = userCfg.sqlcipherKeychainAccount || savedCfg.sqlcipherKeychainAccount || '';
+  const scTok =
+    sealedScTok ||
+    env.THOUGHTKNOT_SQLCIPHER_TOKEN ||
+    env.STUDIO_SQLCIPHER_TOKEN ||
+    (typeof readKeychainSecret === 'function' ? readKeychainSecret(kcService, kcAccount) : '');
+  return scTok ? new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scTok, fetchImpl }) : null;
+}

@@ -18,7 +18,8 @@
   };
 
   const CONTEXT_MODES = [
-    ['mission', '🧭 Cockpit'],
+    ['dashboard', '📊 Dashboard'],
+    ['mission', '🧭 Strategy'],
     ['canvas', '📦 Containers & Notes'],
     ['plan', '📅 Plan & Execute'],
     ['finance', '💳 Finance'],

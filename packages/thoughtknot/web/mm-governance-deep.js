@@ -1,6 +1,6 @@
 // Pass 4 (Data Completeness + Option C):
 // Renders all remaining derived datasets generically with zero personal constants:
-//   - Cockpit: Outcome Specs Scorecard (19 Required/Desired), Rich Situations + 18-Parameter Catalog, Orchestrator Areas & Threads
+//   - Strategy: Outcome Specs Scorecard (19 Required/Desired), Rich Situations + 18-Parameter Catalog, Orchestrator Areas & Threads
 //   - Plan & Execute: 5 Exceptions Strip, Real 8 Dependencies Table, 6 Project Tolerances Table
 //   - Governance: 4 Cashflow Gates, 6 Issues, 6 Scenario Assumptions, 6 People, System Probes + Backup Matrix + Repo Stats
 //   - Option C: Generic Derived Data Explorer (auto-renders ANY key in snap.derived so future JSON files appear automatically)
@@ -59,7 +59,7 @@
     if (window.__TK_RERENDER__) window.__TK_RERENDER__();
   };
 
-  /** 1. Cockpit: Outcome Specs Scorecard (19 Required & Desired specs) */
+  /** 1. Strategy: Outcome Specs Scorecard (19 Required & Desired specs) */
   function renderOutcomeSpecsCard({ derived }) {
     const specs = derived && Array.isArray(derived.outcome_specs) ? derived.outcome_specs : [];
     if (!specs.length) return null;
@@ -130,7 +130,7 @@
     return card;
   }
 
-  /** 2. Cockpit: Rich Situations + 18-Parameter What-If Lever Catalog */
+  /** 2. Strategy: Rich Situations + 18-Parameter What-If Lever Catalog */
   function renderRichSituationsCard({ derived }) {
     const sits = derived && derived.situations;
     if (!sits || typeof sits !== 'object') return null;
@@ -219,7 +219,7 @@
     return card;
   }
 
-  /** 3. Cockpit: Orchestrator Projects, Mailboxes & Live Threads */
+  /** 3. Strategy: Orchestrator Projects, Mailboxes & Live Threads */
   function renderOrchestratorCard({ derived }) {
     const orch = derived && derived.orchestrator;
     if (!orch || !orch.enabled) return null;
