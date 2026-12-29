@@ -167,7 +167,7 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
   if (!svgEl) return;
   svgEl.textContent = '';
   for (const { stroke } of visibleStrokes) {
-    let pts = [];
+    let pts;
     try {
       pts = typeof stroke.path_json === 'string' ? JSON.parse(stroke.path_json) : stroke.path_json || [];
     } catch {

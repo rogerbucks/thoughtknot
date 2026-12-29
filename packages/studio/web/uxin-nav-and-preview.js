@@ -160,7 +160,7 @@ export function renderSpatialMinimap({ doc = globalThis.document, targetEl, mode
 export function buildQuickLookSummary({ targetType, node, nodesById = new Map(), placementsByParent = new Map() }) {
   if (!node) return null;
   if (targetType === 'external_ref' || node.kind === 'external_ref') {
-    let ref = {};
+    let ref;
     try {
       ref = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json || {};
     } catch {

@@ -24,7 +24,7 @@ export function normalizeClientTag(raw) {
 /** Extracts sorted unique normalized tags from a node's properties_json. */
 export function extractNodeTags(node) {
   if (!node) return [];
-  let props = {};
+  let props;
   try {
     props = typeof node.properties_json === 'string' ? JSON.parse(node.properties_json) : node.properties_json || {};
   } catch {

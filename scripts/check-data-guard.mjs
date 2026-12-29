@@ -172,7 +172,7 @@ export function findAuIdProblems(text) {
 /** Load optional machine-local personal blocklist (~/.config/thoughtknot/private-terms.txt). */
 export function loadPrivateTerms(termsPath = join(homedir(), '.config', 'thoughtknot', 'private-terms.txt')) {
   if (!existsSync(termsPath)) return [];
-  let rawText = '';
+  let rawText;
   try {
     rawText = readFileSync(termsPath, 'utf8');
   } catch {
@@ -323,7 +323,7 @@ function checkPush(privateTerms) {
       });
     }
   }
-  let base = 'origin/main';
+  let base;
   try {
     base = git('merge-base', 'origin/main', 'HEAD').toString('utf8').trim();
   } catch {

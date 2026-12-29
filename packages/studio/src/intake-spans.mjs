@@ -145,7 +145,7 @@ function uniqueSealedId(dir, baseId) {
 }
 
 function quarantinePrivateFile(store, qDir, sourcePath, report, originalName, nowIso) {
-  let isSymlink = false;
+  let isSymlink;
   let rawBytes = null;
   try {
     const lstat = fs.lstatSync(sourcePath);

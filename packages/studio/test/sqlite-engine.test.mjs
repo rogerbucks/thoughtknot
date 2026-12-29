@@ -285,7 +285,7 @@ test('Tier 1 enforces server-only ownership, hardened PRAGMAs, clean wal_checkpo
 });
 
 test('SQLCipher 4 CLI round-trip opens a database created by better-sqlite3-multiple-ciphers', (t) => {
-  let hasSqlcipher = false;
+  let hasSqlcipher;
   try {
     execFileSync('sqlcipher', ['--version'], { stdio: 'ignore' });
     hasSqlcipher = true;

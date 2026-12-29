@@ -171,7 +171,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
     };
     const txRepo = Object.create(repo, { studioDb: { value: txDb } });
 
-    let inkNode = null;
+    let inkNode;
     let edge = null;
     if (input.ink_node_id) {
       inkNode = db

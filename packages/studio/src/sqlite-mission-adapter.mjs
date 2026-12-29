@@ -28,7 +28,7 @@ function parseRevEtag(expectedEtag) {
 }
 
 function nodeToMissionItem(node, storeName) {
-  let payload = {};
+  let payload;
   try {
     payload = JSON.parse(node.content_json || '{}');
   } catch {
