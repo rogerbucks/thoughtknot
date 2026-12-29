@@ -22,6 +22,7 @@ import {
   updateTimelineTrack,
 } from './core-repo-timelines.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { handleCoreTagsAndFocusRoutes } from './server-core-tags-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
 async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, actorCtxFrom, requireExpectedRev }) {
@@ -164,5 +165,9 @@ async function handleAltitudeDerivedAndRefRoutes({ req, res, method, rest, url, 
 }
 
 export async function handleCoreSlice5Routes(sub) {
-  return (await handleTimelineRoutes(sub)) || (await handleAltitudeDerivedAndRefRoutes(sub));
+  return (
+    (await handleTimelineRoutes(sub)) ||
+    (await handleAltitudeDerivedAndRefRoutes(sub)) ||
+    (await handleCoreTagsAndFocusRoutes(sub))
+  );
 }

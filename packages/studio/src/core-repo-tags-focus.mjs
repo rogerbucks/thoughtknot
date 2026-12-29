@@ -1,0 +1,281 @@
+// System-wide Tags (#3116) and Focus Filter with 0-3 hop graph traversal (#3117).
+
+import crypto from 'node:crypto';
+import { assertUtcZ, canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
+import { logRevision } from './core-revisions.mjs';
+import { Refusal } from './schema.mjs';
+import { assertActorAllowed } from './sqlite-engine.mjs';
+
+const SAFE_TAG_RE = /^[a-z0-9][a-z0-9._:/-]{0,63}$/;
+
+function normCtx(raw = {}) {
+  const actorKind = raw.actorKind || 'human';
+  assertActorAllowed(actorKind);
+  return {
+    actorKind,
+    actorId: raw.actorId || actorKind,
+    source: raw.source || 'http',
+    now: raw.now ? assertUtcZ(raw.now, 'now') : nowUtcZ(),
+    txId: raw.txId || crypto.randomUUID(),
+  };
+}
+
+function safeJson(raw, fallback = {}) {
+  if (raw && typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return fallback;
+  }
+}
+
+/** Normalizes a tag string (strips leading #, lowercases, collapses spaces to "-") and validates format. */
+export function normalizeTag(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/^#+/, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-');
+  if (!cleaned || !SAFE_TAG_RE.test(cleaned)) {
+    throw new Refusal(
+      'schema',
+      `Invalid tag "${String(raw)}". Use 1-64 alphanumeric, ".", "_", ":", "/", or "-" chars.`,
+    );
+  }
+  return cleaned;
+}
+
+/** Lists all distinct tags across non-deleted nodes with usage counts, filtered by optional query prefix/substring. */
+export function listAllTags(studioDb, { q = '', limit = 100 } = {}) {
+  const cap = Math.min(Math.max(1, Number(limit) || 100), 500);
+  const needle = String(q || '')
+    .trim()
+    .replace(/^#+/, '')
+    .toLowerCase();
+  if (needle) {
+    const escaped = needle.replace(/[\\%_]/g, '\\$&');
+    return studioDb.db
+      .prepare(
+        `SELECT nt.tag, COUNT(*) AS count
+         FROM node_tags nt
+         JOIN nodes n ON n.id = nt.node_id
+         WHERE n.deleted_at IS NULL AND nt.tag LIKE ? ESCAPE '\\'
+         GROUP BY nt.tag
+         ORDER BY count DESC, nt.tag ASC
+         LIMIT ?`,
+      )
+      .all(`%${escaped}%`, cap);
+  }
+  return studioDb.db
+    .prepare(
+      `SELECT nt.tag, COUNT(*) AS count
+       FROM node_tags nt
+       JOIN nodes n ON n.id = nt.node_id
+       WHERE n.deleted_at IS NULL
+       GROUP BY nt.tag
+       ORDER BY count DESC, nt.tag ASC
+       LIMIT ?`,
+    )
+    .all(cap);
+}
+
+/** Returns sorted normalized tags for a single node. */
+export function getNodeTags(studioDb, nodeId) {
+  return studioDb.db
+    .prepare('SELECT tag FROM node_tags WHERE node_id = ? ORDER BY tag ASC')
+    .all(nodeId)
+    .map((r) => r.tag);
+}
+
+function syncNodeTagsJson(db, existing, tags, ctx) {
+  const props = safeJson(existing.properties_json);
+  const nextProps = canonicalJson({ ...props, tags });
+  const next = {
+    ...existing,
+    properties_json: nextProps,
+    updated_at: ctx.now,
+    updated_by_kind: ctx.actorKind,
+    rev: existing.rev + 1,
+  };
+  const diffs = computeFieldDiffs(existing, next, ['properties_json']);
+  db.prepare(
+    'UPDATE nodes SET properties_json = ?, updated_at = ?, updated_by_kind = ?, rev = rev + 1 WHERE id = ? AND deleted_at IS NULL',
+  ).run(nextProps, ctx.now, ctx.actorKind, existing.id);
+  if (diffs.length > 0) {
+    logRevision(db, {
+      txId: ctx.txId,
+      entryKind: 'diff',
+      recordRev: next.rev,
+      tableName: 'nodes',
+      recordId: existing.id,
+      op: 'update',
+      diff: diffs,
+      recordedAt: ctx.now,
+      source: ctx.source,
+      actorKind: ctx.actorKind,
+      actorId: ctx.actorId,
+    });
+  }
+  return db.prepare('SELECT * FROM nodes WHERE id = ?').get(existing.id);
+}
+
+/** Attaches one or more normalized tags to any non-deleted node and syncs properties_json.tags. */
+export function attachNodeTags(studioDb, nodeId, rawTags, rawCtx = {}) {
+  const ctx = normCtx(rawCtx);
+  const list = Array.isArray(rawTags) ? rawTags : [rawTags];
+  if (list.length === 0) throw new Refusal('schema', 'At least one tag is required.');
+  const normalized = [...new Set(list.map((t) => normalizeTag(t)))];
+  const existing = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
+  if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
+  return studioDb.writeImmediate((db) => {
+    const stmt = db.prepare('INSERT OR IGNORE INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)');
+    for (const tag of normalized) stmt.run(nodeId, tag, ctx.now);
+    const tags = db
+      .prepare('SELECT tag FROM node_tags WHERE node_id = ? ORDER BY tag ASC')
+      .all(nodeId)
+      .map((r) => r.tag);
+    const node = syncNodeTagsJson(db, existing, tags, ctx);
+    return { node, tags };
+  }).result;
+}
+
+/** Removes a normalized tag from a node and syncs properties_json.tags. */
+export function removeNodeTag(studioDb, nodeId, rawTag, rawCtx = {}) {
+  const ctx = normCtx(rawCtx);
+  const tag = normalizeTag(rawTag);
+  const existing = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
+  if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
+  return studioDb.writeImmediate((db) => {
+    db.prepare('DELETE FROM node_tags WHERE node_id = ? AND tag = ?').run(nodeId, tag);
+    const tags = db
+      .prepare('SELECT tag FROM node_tags WHERE node_id = ? ORDER BY tag ASC')
+      .all(nodeId)
+      .map((r) => r.tag);
+    const node = syncNodeTagsJson(db, existing, tags, ctx);
+    return { node, tags };
+  }).result;
+}
+
+function collectNodeTagMap(studioDb, nodes) {
+  const map = new Map();
+  for (const n of nodes) {
+    const props = safeJson(n.properties_json);
+    const set = new Set();
+    if (Array.isArray(props.tags)) {
+      for (const t of props.tags) {
+        try {
+          set.add(normalizeTag(t));
+        } catch {
+          // Ignore malformed legacy tag entries.
+        }
+      }
+    }
+    map.set(n.id, set);
+  }
+  const rows = studioDb.db.prepare('SELECT node_id, tag FROM node_tags').all();
+  for (const r of rows) {
+    if (map.has(r.node_id)) map.get(r.node_id).add(r.tag);
+  }
+  return map;
+}
+
+/**
+ * Evaluates a Focus Filter (#3117) with exact-match criteria (topic, context_id, kind, tags)
+ * and configurable 0-3 hop related-matter expansion across edges and placements.
+ */
+export function evaluateFocusFilterDb(
+  studioDb,
+  { topic = null, context_id = null, kind = null, tags = [], hops = 0, limit = 1000 } = {},
+) {
+  const hopLimit = Number(hops ?? 0);
+  if (!Number.isInteger(hopLimit) || hopLimit < 0 || hopLimit > 3) {
+    throw new Refusal('schema', 'Focus Filter hops must be an integer between 0 and 3.');
+  }
+  const normTags = (Array.isArray(tags) ? tags : []).filter(Boolean).map((t) => normalizeTag(t));
+  const cap = Math.min(Math.max(1, Number(limit) || 1000), 2000);
+  const allNodes = studioDb.db
+    .prepare(
+      "SELECT * FROM nodes WHERE deleted_at IS NULL AND kind != 'altitude_band' ORDER BY updated_at DESC LIMIT ?",
+    )
+    .all(cap);
+
+  const criteria = {
+    ...(topic ? { topic: String(topic) } : {}),
+    ...(context_id ? { context_id: String(context_id) } : {}),
+    ...(kind ? { kind: String(kind) } : {}),
+    ...(normTags.length > 0 ? { tags: normTags } : {}),
+  };
+  const active = Object.keys(criteria).length > 0;
+  if (!active) {
+    const hopByNodeId = Object.fromEntries(allNodes.map((n) => [n.id, 0]));
+    return {
+      active: false,
+      criteria,
+      hops: 0,
+      totalCount: allNodes.length,
+      directCount: allNodes.length,
+      visibleCount: allNodes.length,
+      directIds: allNodes.map((n) => n.id),
+      hopByNodeId,
+      nodes: allNodes.map((n) => ({ ...n, _focus_hop: 0 })),
+    };
+  }
+
+  const tagMap = collectNodeTagMap(studioDb, allNodes);
+  const directIds = [];
+  const hopByNodeId = {};
+  for (const n of allNodes) {
+    if (criteria.topic && n.topic !== criteria.topic) continue;
+    if (criteria.context_id && n.context_id !== criteria.context_id) continue;
+    if (criteria.kind && n.kind !== criteria.kind) continue;
+    if (normTags.length > 0) {
+      const nodeTags = tagMap.get(n.id) || new Set();
+      if (!normTags.every((t) => nodeTags.has(t))) continue;
+    }
+    directIds.push(n.id);
+    hopByNodeId[n.id] = 0;
+  }
+
+  if (hopLimit > 0 && directIds.length > 0) {
+    const adj = new Map();
+    const link = (a, b) => {
+      if (!adj.has(a)) adj.set(a, new Set());
+      if (!adj.has(b)) adj.set(b, new Set());
+      adj.get(a).add(b);
+      adj.get(b).add(a);
+    };
+    for (const e of studioDb.db.prepare('SELECT from_id, to_id FROM edges WHERE deleted_at IS NULL').all()) {
+      link(e.from_id, e.to_id);
+    }
+    for (const p of studioDb.db.prepare('SELECT parent_id, child_id FROM placements WHERE deleted_at IS NULL').all()) {
+      link(p.parent_id, p.child_id);
+    }
+    const queue = directIds.map((id) => ({ id, d: 0 }));
+    while (queue.length > 0) {
+      const { id, d } = queue.shift();
+      if (d >= hopLimit) continue;
+      for (const nxt of adj.get(id) || []) {
+        if (hopByNodeId[nxt] === undefined) {
+          hopByNodeId[nxt] = d + 1;
+          queue.push({ id: nxt, d: d + 1 });
+        }
+      }
+    }
+  }
+
+  const visibleNodes = allNodes
+    .filter((n) => hopByNodeId[n.id] !== undefined)
+    .map((n) => ({ ...n, _focus_hop: hopByNodeId[n.id] }));
+  return {
+    active: true,
+    criteria,
+    hops: hopLimit,
+    totalCount: allNodes.length,
+    directCount: directIds.length,
+    visibleCount: visibleNodes.length,
+    directIds,
+    hopByNodeId,
+    nodes: visibleNodes,
+  };
+}

@@ -1,11 +1,46 @@
 // Stage 2 Workspace actions: auto-layout, slash commands, timeline wiring, drop-to-capture & tab tear-off (#3115 Slices 4-5).
 
 import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
+import { evaluateFocusFilter, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
 import { executeSlashCommand } from './slash-commands.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+export function renderFocusSection(ctx) {
+  const { doc, ui, local, renderStage } = ctx;
+  const focusEval = evaluateFocusFilter({
+    nodes: local.nodes,
+    edges: local.edges,
+    placements: local.placements,
+    filter: local.focusFilter,
+  });
+  renderFocusFilterRibbon({
+    doc,
+    targetEl: ui.focusHost,
+    evaluation: focusEval,
+    topics: local.nodes.map((n) => n.topic),
+    allTags: local.tags,
+    peekingAll: local.peekingAll,
+    callbacks: {
+      onChangeFilter: (next) => {
+        local.focusFilter = normalizeFocusFilter(next);
+        renderStage();
+      },
+      onClearFilter: () => {
+        local.focusFilter = null;
+        local.peekingAll = false;
+        renderStage();
+      },
+      onTogglePeekAll: () => {
+        local.peekingAll = !local.peekingAll;
+        renderStage();
+      },
+    },
+  });
+  return focusEval;
+}
 
 export function buildMaps(local) {
   const nodesById = new Map(local.nodes.map((n) => [n.id, n]));
@@ -149,6 +184,12 @@ async function handleDropCapture(ctx, plan) {
   for (const item of plan) {
     const { node } = await api(`${coreBase()}/nodes`, { method: 'POST', body: item.nodePayload });
     createdIds.push(node.id);
+    if (Array.isArray(item.inheritedTags) && item.inheritedTags.length > 0) {
+      await api(`${coreBase()}/nodes/${encodeURIComponent(node.id)}/tags`, {
+        method: 'POST',
+        body: { tags: item.inheritedTags },
+      });
+    }
     await api(`${coreBase()}/placements`, { method: 'POST', body: { ...item.placementPayload, child_id: node.id } });
     if (item.derivedPayload) {
       await api(`${coreBase()}/nodes/${encodeURIComponent(node.id)}/derived`, {
@@ -226,6 +267,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       setStatus(`Frozen as-at snapshot for embedded Map ${mapId}.`);
     },
     onSeekTimestamp: (ms) => local.player?.seek(ms),
+    onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,
     onDropCapture: (plan) => handleDropCapture(ctx, plan),
     onTearOffTab: async (plan) => {

@@ -20,6 +20,7 @@ export const CANONICAL_TABLES = Object.freeze([
   { name: 'edges', orderBy: 'id ASC' },
   { name: 'node_blobs', orderBy: 'node_id ASC, blob_id ASC' },
   { name: 'node_goals', orderBy: 'node_id ASC, goal_id ASC' },
+  { name: 'node_tags', orderBy: 'node_id ASC, tag ASC' },
   { name: 'datasets', orderBy: 'dataset_id ASC' },
   { name: 'spans', orderBy: 'span_id ASC' },
   { name: 'ink_strokes', orderBy: 'stroke_id ASC' },

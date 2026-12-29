@@ -1,6 +1,8 @@
 // Linked Inspectors (inspector_hint -> inspector_binding='selection') with self-selection loop guard (#3115 Slice 4).
 // Always preserves a 1-click "Raw / Default" tab alongside custom Linked Inspector views.
 
+import { renderTagEditor } from './tags-ui.js';
+
 function parseHint(raw) {
   if (!raw) return null;
   if (typeof raw === 'object') return raw;
@@ -113,6 +115,7 @@ export function renderLinkedInspector({
   nodesById = new Map(),
   placements = [],
   edges = [],
+  allTags = [],
   activeTab = 'auto',
   callbacks = {},
 }) {
@@ -226,6 +229,7 @@ export function renderLinkedInspector({
         `${selectedNode.role} · ${selectedNode.kind} · rev ${selectedNode.rev || 1} · ${selectedNode.trust_status || 'not checked'}`,
       ),
     );
+    renderTagEditor({ doc, targetEl: rawBox, node: selectedNode, allTags, callbacks });
     const pre = mk(doc, 'pre', 'code-box', JSON.stringify(selectedNode, null, 2));
     rawBox.appendChild(pre);
   }
