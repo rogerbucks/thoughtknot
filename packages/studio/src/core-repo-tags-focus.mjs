@@ -99,24 +99,23 @@ function syncNodeTagsJson(db, existing, tags, ctx) {
     rev: existing.rev + 1,
   };
   const diffs = computeFieldDiffs(existing, next, ['properties_json']);
+  if (diffs.length === 0) return existing;
   db.prepare(
     'UPDATE nodes SET properties_json = ?, updated_at = ?, updated_by_kind = ?, rev = rev + 1 WHERE id = ? AND deleted_at IS NULL',
   ).run(nextProps, ctx.now, ctx.actorKind, existing.id);
-  if (diffs.length > 0) {
-    logRevision(db, {
-      txId: ctx.txId,
-      entryKind: 'diff',
-      recordRev: next.rev,
-      tableName: 'nodes',
-      recordId: existing.id,
-      op: 'update',
-      diff: diffs,
-      recordedAt: ctx.now,
-      source: ctx.source,
-      actorKind: ctx.actorKind,
-      actorId: ctx.actorId,
-    });
-  }
+  logRevision(db, {
+    txId: ctx.txId,
+    entryKind: 'diff',
+    recordRev: next.rev,
+    tableName: 'nodes',
+    recordId: existing.id,
+    op: 'update',
+    diff: diffs,
+    recordedAt: ctx.now,
+    source: ctx.source,
+    actorKind: ctx.actorKind,
+    actorId: ctx.actorId,
+  });
   return db.prepare('SELECT * FROM nodes WHERE id = ?').get(existing.id);
 }
 
@@ -126,9 +125,9 @@ export function attachNodeTags(studioDb, nodeId, rawTags, rawCtx = {}) {
   const list = Array.isArray(rawTags) ? rawTags : [rawTags];
   if (list.length === 0) throw new Refusal('schema', 'At least one tag is required.');
   const normalized = [...new Set(list.map((t) => normalizeTag(t)))];
-  const existing = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
-  if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
   return studioDb.writeImmediate((db) => {
+    const existing = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
+    if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
     const stmt = db.prepare('INSERT OR IGNORE INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)');
     for (const tag of normalized) stmt.run(nodeId, tag, ctx.now);
     const tags = db
@@ -144,14 +143,17 @@ export function attachNodeTags(studioDb, nodeId, rawTags, rawCtx = {}) {
 export function removeNodeTag(studioDb, nodeId, rawTag, rawCtx = {}) {
   const ctx = normCtx(rawCtx);
   const tag = normalizeTag(rawTag);
-  const existing = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
-  if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
   return studioDb.writeImmediate((db) => {
-    db.prepare('DELETE FROM node_tags WHERE node_id = ? AND tag = ?').run(nodeId, tag);
+    const existing = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
+    if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
+    const info = db.prepare('DELETE FROM node_tags WHERE node_id = ? AND tag = ?').run(nodeId, tag);
     const tags = db
       .prepare('SELECT tag FROM node_tags WHERE node_id = ? ORDER BY tag ASC')
       .all(nodeId)
       .map((r) => r.tag);
+    if (info.changes === 0 && !Array.isArray(safeJson(existing.properties_json).tags)) {
+      return { node: existing, tags };
+    }
     const node = syncNodeTagsJson(db, existing, tags, ctx);
     return { node, tags };
   }).result;
