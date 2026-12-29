@@ -1804,6 +1804,37 @@
     }).then((res) => applySnapshot(res.structuredContent));
   };
 
+  if (el.stage && window.__TK_CONTAINER_NAV__?.attachContainerNav) {
+    window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
+      label: 'Quick Ideate Canvas',
+      contentEl: el.nodes,
+      onZoomChange: (z) => {
+        const val = z === 1 ? '' : `scale(${z})`;
+        const orig = z === 1 ? '' : '0 0';
+        for (const layer of [el.edges, el.ink, el.nodes]) {
+          if (layer && layer.style) {
+            layer.style.transform = val;
+            layer.style.transformOrigin = orig;
+          }
+        }
+      },
+      legend: [
+        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: 'Select / move nodes' },
+        { kind: 'badge', symbol: '+', color: '#10b981', label: 'Add note on click' },
+        { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: 'Connect From → To' },
+        { kind: 'badge', symbol: '✏', color: '#e11d48', label: 'Freehand Ink' },
+        { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: 'Lasso → Spawn Goal' },
+      ],
+      hints: [
+        'Scroll or drag to pan canvas',
+        '⌘/Ctrl + scroll to zoom',
+        'Click % to reset 100%',
+        'Fit frames notes in view',
+        '⤢ Full screen · Esc to exit',
+      ],
+    });
+  }
+
   window.__TK_RERENDER__ = renderAll;
   window.__tkStudioUpdate = applySnapshot;
   window.__tkStudioSetCapabilities = (caps) => {

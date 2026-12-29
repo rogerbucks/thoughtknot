@@ -690,14 +690,37 @@
       return body;
     };
 
-    const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
-    fsBtn.type = 'button';
-    fsBtn.onclick = () => openFullScreen('📋 Project Kanban Board Map', buildBody);
-    ctrls.appendChild(fsBtn);
+    const boardBody = buildBody();
+    const boardWrap = mk('div', 'tk-cnav-host');
+    boardWrap.appendChild(boardBody);
+    const cnav = window.__TK_CONTAINER_NAV__;
+    if (cnav && typeof cnav.attachContainerNav === 'function') {
+      cnav.attachContainerNav(boardWrap, {
+        label: 'Kanban Board',
+        mountEl: ctrls,
+        viewportEl: boardWrap,
+        contentEl: boardBody,
+        placement: 'inline',
+        onToggleFullscreen: () => openFullScreen('📋 Project Kanban Board Map', buildBody),
+        legend: KANBAN_LANES.map((lane) => ({ kind: 'dot', color: 'var(--tk-brand)', label: lane.label || lane.id })),
+        hints: [
+          'Drag cards or switch grouping above',
+          '⌘/Ctrl + scroll to zoom board',
+          'Click % to reset 100%',
+          'Fit frames columns in view',
+          '⤢ Full screen · Esc to exit',
+        ],
+      });
+    } else {
+      const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
+      fsBtn.type = 'button';
+      fsBtn.onclick = () => openFullScreen('📋 Project Kanban Board Map', buildBody);
+      ctrls.appendChild(fsBtn);
+    }
 
     head.appendChild(ctrls);
     card.appendChild(head);
-    card.appendChild(buildBody());
+    card.appendChild(boardWrap);
     return card;
   }
 

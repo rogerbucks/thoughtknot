@@ -1045,6 +1045,26 @@
 
     const wrap = mk('div', 'mm-hill-wrap dep-canvas-wrap');
     wrap.appendChild(svg);
+    const cnav = window.__TK_CONTAINER_NAV__;
+    if (cnav && typeof cnav.attachContainerNav === 'function') {
+      cnav.attachContainerNav(wrap, {
+        label: 'Dependency Graph',
+        contentEl: svg,
+        fullscreenEl: wrap,
+        legend: [
+          { kind: 'dot', color: '#f59e0b', label: 'Upstream Prerequisite' },
+          { kind: 'dot', color: 'var(--tk-brand)', label: 'Selected Node' },
+          { kind: 'dot', color: '#10b981', label: 'Downstream Unlock' },
+          { kind: 'dot', color: '#e11d48', label: 'Blocked / At Risk' },
+        ],
+        hints: [
+          'Click a node to trace chain',
+          'Double-click node to edit',
+          '⌘/Ctrl + scroll to zoom',
+          '⤢ Full screen · Esc to exit',
+        ],
+      });
+    }
     card.appendChild(wrap);
 
     if (edges.length === 0) {
