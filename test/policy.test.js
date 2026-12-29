@@ -482,6 +482,16 @@ describe('the shipped source', () => {
     assert.deepEqual(offenders, []);
   });
 
+  test('only sqlite-kit.mjs opens node:sqlite directly', () => {
+    const allowed = new Set(['packages/studio/src/sqlite-kit.mjs']);
+    const offenders = sourceFiles().filter((f) => {
+      if (allowed.has(f)) return false;
+      const body = read(f);
+      return /from\s+['"]node:sqlite['"]|new\s+DatabaseSync\b/.test(body);
+    });
+    assert.deepEqual(offenders, []);
+  });
+
   // iOS before 16.4 stops the whole plugin loading on a regular expression with a lookbehind. The store's linter finds
   // only a literal one, so what is built from a string, as `new RegExp(…)` does, is found here, by the text itself.
   test('no source holds a lookbehind, in a regular expression or in a string one is built from', () => {

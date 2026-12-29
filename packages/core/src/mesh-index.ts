@@ -96,6 +96,7 @@ export class MeshIndex {
 
   /** The note lines a thing (by key) or a link (by its place among its graph's links) was read from. */
   sourceSpan(note: string, graph: string, what: string | number): Span | null {
+    if (this.backend.span) return this.backend.span(note, graph, what);
     if (typeof what === 'number')
       return this.backend.links(note).find((l) => l.graph === graph && l.n === what)?.span ?? null;
     const { groups } = this.backend.groups(note);
@@ -105,6 +106,9 @@ export class MeshIndex {
 
   /** Things whose text is `name`, or whose property `property` is `value`, each with its group. */
   find(note: string, query: { name?: string; property?: string; value?: unknown }, page: Page = {}): Found[] {
+    if (query.name !== undefined && this.backend.findByName) {
+      return paged(this.backend.findByName(note, query.name), page);
+    }
     const { groups } = this.backend.groups(note);
     const rows = this.backend.things(
       note,

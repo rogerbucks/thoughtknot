@@ -73,13 +73,22 @@ test('the filters of a note read in parts are those of the note read whole, read
       ['Kind', 'status', 'tier'],
     );
     const groups = big.parts.grouping.groups.length;
-    // one read lists the things the overview draws; every other asks for one group
-    assert.equal(asks[0], groups, 'the things listed once');
-    assert.ok(
-      asks.slice(1).every((n) => n === 1),
-      'each read asks for one group',
-    );
-    assert.equal(asks.length - 1, groups, 'each group is read once');
+    if (backend.briefs) {
+      // SQLite serves briefs from a covering index without calling things() for every group
+      assert.equal(asks.length, groups, 'each group is read once');
+      assert.ok(
+        asks.every((n) => n === 1),
+        'each read asks for one group',
+      );
+    } else {
+      // one read lists the things the overview draws; every other asks for one group
+      assert.equal(asks[0], groups, 'the things listed once');
+      assert.ok(
+        asks.slice(1).every((n) => n === 1),
+        'each read asks for one group',
+      );
+      assert.equal(asks.length - 1, groups, 'each group is read once');
+    }
     // the counts follow the filter, as for a note read whole
     const counts = (fs) =>
       new FacetIndex(

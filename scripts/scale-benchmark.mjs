@@ -27,8 +27,9 @@ import { FacetIndex } from '../packages/core/src/facet-counts.ts';
 import { LiveFilter, glide } from '../packages/core/src/filter-live.ts';
 import { overviewOf } from '../packages/core/src/overview.ts';
 import { groupsOf } from '../packages/core/src/scale-groups.ts';
-import { MeshIndex, memoryBackend } from '../packages/core/src/mesh-index.ts';
+import { MeshIndex, memoryBackend, sqliteBackend } from '../packages/core/src/mesh-index.ts';
 import { partsRefusal, storedGraphs } from '../packages/core/src/store-drawing.ts';
+import { nodeSqliteEngine, openSqlite } from '../packages/studio/src/sqlite-kit.mjs';
 import { SCALE_BUDGETS } from './benchmarks/scale-budgets.mjs';
 import { NOTE } from './make-huge-graph.mjs';
 
@@ -174,6 +175,26 @@ export const STEPS = {
     const open = await stored.parts.group(largest.id);
     const near = (await stored.parts.near(largest.keys)).length;
     return { outcome: `done: ${facets.length} facets, a group of ${open.boxes.length} things and ${near} links` };
+  },
+  async parts_sqlite({ block }) {
+    // the same huge note opened in parts on SQLite (node:sqlite through sqlite-kit.mjs), then one group and its links read
+    const note = `\`\`\`gql\n${block}\n\`\`\`\n`;
+    const refusal = partsRefusal(note);
+    if (refusal) return { outcome: `refused: over the in-parts limit on ${refusal.limit}` };
+    const engine = nodeSqliteEngine(openSqlite(':memory:', { profile: 'memory' }));
+    try {
+      const stored = (
+        await storedGraphs(new MeshIndex(sqliteBackend(engine)), 'huge.md', note, () => Promise.resolve())
+      ).get('huge');
+      const largest = stored.parts.grouping.groups.reduce((a, g) => (g.keys.length > a.keys.length ? g : a));
+      const open = await stored.parts.group(largest.id);
+      const near = (await stored.parts.near(largest.keys)).length;
+      return {
+        outcome: `done: ${stored.drawing.boxes.length} things in ${stored.parts.grouping.groups.length} groups, group ${open.boxes.length} and ${near} links`,
+      };
+    } finally {
+      engine.close({ optimize: false });
+    }
   },
 };
 

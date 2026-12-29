@@ -3,6 +3,59 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ALL_COLLECTIONS } from './schema.mjs';
+import { migrateSqlite, optimizeSqlite, runInTransaction } from './sqlite-kit.mjs';
+
+export const FTS_SCHEMA_VERSION = 1;
+
+export const FTS_MIGRATIONS = Object.freeze([
+  Object.freeze({
+    version: 1,
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS docs (
+          rowid INTEGER PRIMARY KEY,
+          collection TEXT NOT NULL,
+          record_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          topic TEXT NOT NULL,
+          status TEXT NOT NULL,
+          goal_ids TEXT NOT NULL,
+          body TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS docs_by_record ON docs (collection, record_id);
+        CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
+          title, body, topic, goal_ids,
+          content='docs', content_rowid='rowid'
+        );
+        CREATE TRIGGER IF NOT EXISTS docs_ai AFTER INSERT ON docs BEGIN
+          INSERT INTO docs_fts(rowid, title, body, topic, goal_ids)
+          VALUES (new.rowid, new.title, new.body, new.topic, new.goal_ids);
+        END;
+        CREATE TRIGGER IF NOT EXISTS docs_ad AFTER DELETE ON docs BEGIN
+          INSERT INTO docs_fts(docs_fts, rowid, title, body, topic, goal_ids)
+          VALUES ('delete', old.rowid, old.title, old.body, old.topic, old.goal_ids);
+        END;
+        CREATE TRIGGER IF NOT EXISTS docs_au AFTER UPDATE ON docs BEGIN
+          INSERT INTO docs_fts(docs_fts, rowid, title, body, topic, goal_ids)
+          VALUES ('delete', old.rowid, old.title, old.body, old.topic, old.goal_ids);
+          INSERT INTO docs_fts(rowid, title, body, topic, goal_ids)
+          VALUES (new.rowid, new.title, new.body, new.topic, new.goal_ids);
+        END;
+      `);
+    },
+  }),
+]);
+
+const UPSERT_DOC_SQL = `
+  INSERT INTO docs (collection, record_id, title, topic, status, goal_ids, body)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT (collection, record_id) DO UPDATE SET
+    title = excluded.title,
+    topic = excluded.topic,
+    status = excluded.status,
+    goal_ids = excluded.goal_ids,
+    body = excluded.body
+`;
 
 export function atomicWriteText(filePath, text, mode) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: mode === 0o600 ? 0o700 : 0o755 });
@@ -46,42 +99,45 @@ export function searchableTextFor(record) {
   return chunks.join('\n');
 }
 
+function docRowValues(collection, rec) {
+  const title = String(rec.name || rec.title || rec.label || rec.id || '');
+  const topic = String(rec.topic || '');
+  const status = String(rec.trust_status || rec.status || rec.classification?.status || '');
+  const goalList = Array.isArray(rec.classification?.goal_ids) ? rec.classification.goal_ids.map(String) : [];
+  const paddedGoals = goalList.length > 0 ? ` ${goalList.join(' ')} ` : '';
+  return [collection, String(rec.id), title, topic, status, paddedGoals, searchableTextFor(rec)];
+}
+
 export function createFtsSchema(db) {
-  db.exec(`
-    CREATE TABLE docs (
-      rowid INTEGER PRIMARY KEY AUTOINCREMENT,
-      collection TEXT NOT NULL,
-      record_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      topic TEXT NOT NULL,
-      status TEXT NOT NULL,
-      goal_ids TEXT NOT NULL,
-      body TEXT NOT NULL
-    );
-    CREATE VIRTUAL TABLE docs_fts USING fts5(
-      title, body, topic, goal_ids,
-      content='docs', content_rowid='rowid'
-    );
-  `);
+  return migrateSqlite(db, FTS_MIGRATIONS);
+}
+
+export function upsertFtsDoc(db, collection, rec) {
+  const vals = docRowValues(collection, rec);
+  return runInTransaction(db, () => {
+    db.prepare(UPSERT_DOC_SQL).run(...vals);
+  });
+}
+
+export function deleteFtsDoc(db, collection, recordId) {
+  return runInTransaction(db, () => {
+    db.prepare('DELETE FROM docs WHERE collection = ? AND record_id = ?').run(collection, String(recordId));
+  });
 }
 
 export function populateFtsIndex(db, listFn, zone) {
-  const ins = db.prepare(
-    'INSERT INTO docs (collection, record_id, title, topic, status, goal_ids, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  );
+  const ins = db.prepare(UPSERT_DOC_SQL);
   let indexed = 0;
-  for (const collection of ALL_COLLECTIONS) {
-    for (const rec of listFn(zone, collection)) {
-      const title = String(rec.name || rec.title || rec.label || rec.id || '');
-      const topic = String(rec.topic || '');
-      const status = String(rec.trust_status || rec.status || rec.classification?.status || '');
-      const goalList = Array.isArray(rec.classification?.goal_ids) ? rec.classification.goal_ids.map(String) : [];
-      const paddedGoals = goalList.length > 0 ? ` ${goalList.join(' ')} ` : '';
-      ins.run(collection, String(rec.id), title, topic, status, paddedGoals, searchableTextFor(rec));
-      indexed += 1;
+  runInTransaction(db, () => {
+    for (const collection of ALL_COLLECTIONS) {
+      for (const rec of listFn(zone, collection)) {
+        ins.run(...docRowValues(collection, rec));
+        indexed += 1;
+      }
     }
-  }
-  db.exec("INSERT INTO docs_fts(docs_fts) VALUES('rebuild');");
+    db.exec("INSERT INTO docs_fts(docs_fts) VALUES('optimize');");
+  });
+  optimizeSqlite(db);
   return indexed;
 }
 

@@ -121,7 +121,7 @@ export function createStudioServer({
   const appSettings = settingsStore || new AppSettingsStore({ configDir });
   const savedCfg = appSettings.getSettings();
   const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
-  const store = new VaultStore(vaultRoot, { autoLockMs });
+  const store = new VaultStore(vaultRoot, { autoLockMs, keepIndexOpen: true });
   let sealedSqlToken = '';
   try {
     sealedSqlToken = appSettings.getSecret('sqlcipherToken');
@@ -172,6 +172,7 @@ export function createStudioServer({
   server.on('close', () => {
     unsubscribe();
     store.lockPrivate();
+    store.close();
     sessions.clear();
     closeSseClients();
   });

@@ -92,6 +92,12 @@ export interface MeshBackend {
   inside?(note: string, group: string): LinkRow[];
   /** The links with an end among `keys`, each once, in order. Without it they are found among all the note's links. */
   touching?(note: string, keys: readonly string[]): LinkRow[];
+  /** Every thing of `note`, without its properties or lines, in order. */
+  briefs?(note: string): { graph: string; key: string; kind: string; text: string; group: string }[];
+  /** The note lines a thing (by key) or a link (by its place among its graph's links) was read from. */
+  span?(note: string, graph: string, what: string | number): Span | null;
+  /** Things whose text or key equals `name`, in order. */
+  findByName?(note: string, name: string): { graph: string; key: string; group: string }[];
 }
 
 /** A page of things: those after `after` (a key), at most `limit` of them. */
