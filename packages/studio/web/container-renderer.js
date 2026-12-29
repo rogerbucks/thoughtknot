@@ -1,12 +1,15 @@
 // Zero-dependency Chrome/Nesting renderer, cycle mirrors, and <= 8 ms BFS scheduler (#3115 Slice 4).
 
+import { renderAltitudeBadge, resolveAltitudeForNode } from './altitude-and-media-ui.js';
 import {
   renderChartLayout,
   renderEmbeddedMapElement,
   renderLeafElement,
+  renderTabStrip,
   renderTableLayout,
 } from './container-render-views.js';
 import { getLayout } from './layout-registry.js';
+import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
 
 export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);
@@ -114,22 +117,7 @@ function mk(doc, tag, cls, text) {
 }
 
 function renderTabsBody(ctx, body, computed, { node, depth, placementPath, ancestorIds, layoutMode, readOnly }) {
-  const { doc, callbacks } = ctx;
-  const strip = mk(doc, 'div', 'tk-tab-strip');
-  strip.setAttribute('role', 'tablist');
-  for (const tab of computed.tabs) {
-    const btn = mk(doc, 'button', `tk-tab-btn${tab.active ? ' active' : ''}`, tab.title);
-    btn.type = 'button';
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', tab.active ? 'true' : 'false');
-    if (tab.searchHits > 0) btn.appendChild(mk(doc, 'span', 'tk-tab-badge', String(tab.searchHits)));
-    btn.onclick = (ev) => {
-      ev.stopPropagation();
-      callbacks.onSelectTab?.(node.id, tab.tabId);
-    };
-    strip.appendChild(btn);
-  }
-  body.appendChild(strip);
+  body.appendChild(renderTabStrip(ctx.doc, { node, computed, callbacks: ctx.callbacks }));
   const activeTab = computed.tabs.find((t) => t.active);
   if (!activeTab) return;
   const nextAnc = new Set(ancestorIds);
@@ -181,6 +169,8 @@ function mountChild(
   if (step.kind === 'ancestor_cycle') {
     const btn = mk(doc, 'button', 'tk-cycle-chip', `▸ ↩ ${child.title || child.id}`);
     btn.type = 'button';
+    btn.dataset.quicklookType = 'parent_link';
+    btn.dataset.quicklookId = child.id;
     btn.onclick = () => callbacks.onToggleMirror?.(childPath);
     slot.appendChild(btn);
     if (step.canUnroll) {
@@ -201,11 +191,22 @@ function mountChild(
   if (child.role === 'container') {
     mountContainer(ctx, slot, child.id, { depth, placementPath: childPath, ancestorIds, readOnly });
   } else {
+    const alt = resolveAltitudeForNode({
+      nodeId: child.id,
+      rootNodeId: ctx.rootNodeId,
+      nodesById,
+      edges: ctx.edges,
+      placements: ctx.allPlacements,
+    });
     slot.appendChild(
       renderLeafElement(doc, child, {
         readOnly,
         stepInOnDoubleClick,
         steppedIn: steppedInIds.has(parentNode?.id),
+        placement,
+        nodesById,
+        edges: ctx.edges,
+        altitude: alt,
         callbacks,
       }),
     );
@@ -237,6 +238,10 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   if (chrome === 'unbounded') head.appendChild(mk(doc, 'span', 'tk-drag-handle', '⋮⋮'));
   const exp = mk(doc, 'button', 'tk-expander', collapsed ? '▸' : '▾');
   exp.type = 'button';
+  if (collapsed) {
+    exp.dataset.quicklookType = 'collapsed_container';
+    exp.dataset.quicklookId = nodeId;
+  }
   exp.onclick = (ev) => {
     ev.stopPropagation();
     callbacks.onToggleCollapse?.(placementPath);
@@ -250,6 +255,25 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     };
   }
   head.appendChild(title);
+  const cAlt = renderAltitudeBadge(
+    doc,
+    resolveAltitudeForNode({
+      nodeId,
+      rootNodeId: ctx.rootNodeId,
+      nodesById,
+      edges: ctx.edges,
+      placements: ctx.allPlacements,
+    }),
+  );
+  if (cAlt) head.appendChild(cAlt);
+  if (!readOnly && callbacks.onDropCapture) {
+    bindDropAndPasteCapture({
+      containerEl: frame,
+      containerId: nodeId,
+      getFocusFilter: callbacks.getFocusFilter,
+      onCapture: callbacks.onDropCapture,
+    });
+  }
   if (readOnly) {
     const jump = mk(doc, 'button', 'btn-tiny', 'Jump ↑');
     jump.type = 'button';
@@ -315,6 +339,7 @@ export function renderContainerTree({
   rootNodeId,
   nodesById,
   placementsByParent,
+  edges = [],
   overridesByContainer = new Map(),
   activeTabByContainer = new Map(),
   collapsedIds = new Set(),
@@ -327,11 +352,15 @@ export function renderContainerTree({
 }) {
   const renderer = new ProgressiveRenderer({ chunkBudgetMs });
   targetEl.textContent = '';
+  const allPlacements = [...placementsByParent.values()].flat();
   const ctx = {
     doc,
     renderer,
+    rootNodeId,
     nodesById,
     placementsByParent,
+    allPlacements,
+    edges,
     overridesByContainer,
     activeTabByContainer,
     collapsedIds,
