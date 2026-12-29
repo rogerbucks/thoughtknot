@@ -79,7 +79,7 @@ const fs = require('fs');
   console.log('a bar shows the gap', lines.includes('290,250,400,250'));
   await to(247, 90);
   console.log('from the other side too', (await place('p'))[0]);
-  await to(254, 60, 'Control');
+  await to(254, 60, 'ControlOrMeta');
   console.log('Ctrl places it exactly', (await place('p'))[0]);
   // the middle between One and Three is 435, but Two stands there
   await to(342, 340);

@@ -70,7 +70,7 @@ const fs = require('fs');
   console.log('snap left', JSON.stringify(await note('n2')));
   // 2. the same with Ctrl held: no snap
   c = await box('n2');
-  await drag(c.x + 40, c.y + 20, 30 * k, 0, ['Control']);
+  await drag(c.x + 40, c.y + 20, 30 * k, 0, ['ControlOrMeta']);
   let n2 = await note('n2');
   console.log('ctrl no snap', Math.abs(n2[0] - 90) <= 2);
   // 3. resize n1 by its right edge
@@ -150,9 +150,9 @@ const fs = require('fs');
   );
   // 7. item resize keeps its place when it is moved again
   let it = await box('i1');
-  await drag(it.x + it.width - 7, it.y + it.height - 7, 40 * k, 30 * k, ['Control']);
+  await drag(it.x + it.width - 7, it.y + it.height - 7, 40 * k, 30 * k, ['ControlOrMeta']);
   it = await box('i1');
-  await drag(it.x + 30, it.y + 15, 50 * k, 0, ['Control']);
+  await drag(it.x + 30, it.y + 15, 50 * k, 0, ['ControlOrMeta']);
   console.log(
     'item layout',
     JSON.stringify(

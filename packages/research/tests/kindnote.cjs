@@ -96,7 +96,7 @@ const fs = require('fs');
   /* types over all the words */
   const words = async (p, lines) => {
     await p.click('#tkNote .tk-npwords:not(.tk-pztext) .inl.rich');
-    await p.keyboard.press('Control+A');
+    await p.keyboard.press('ControlOrMeta+A');
     for (const [i, l] of lines.entries()) {
       if (i) await p.keyboard.press('Enter');
       await p.keyboard.type(l);

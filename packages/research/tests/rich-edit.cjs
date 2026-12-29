@@ -143,14 +143,14 @@ const TABLE = '# Plan\n\n- first\n- **second**\n\n| Name | Count |\n| --- | ---:
   console.log('unchanged', JSON.stringify(await p.evaluate(() => __store.boardels.n2.text)));
   // 7. Typing: Ctrl+B, Markdown shortcuts at a line start, and a paste whose HTML is ignored
   await open('n3');
-  await p.keyboard.press('Control+A');
+  await p.keyboard.press('ControlOrMeta+A');
   await p.keyboard.type('## ');
   await p.keyboard.type('Heading');
   await p.keyboard.press('Enter');
   await p.keyboard.type('Some ');
-  await p.keyboard.press('Control+B');
+  await p.keyboard.press('ControlOrMeta+B');
   await p.keyboard.type('strong');
-  await p.keyboard.press('Control+B');
+  await p.keyboard.press('ControlOrMeta+B');
   await p.keyboard.type(' words. ');
   await p.evaluate(() => {
     const dt = new DataTransfer();
