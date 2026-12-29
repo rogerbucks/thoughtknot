@@ -116,6 +116,7 @@ const fs = require('fs');
   );
   // a copy of the page has its own section and sub-page, and its links and cards go to those
   await p.evaluate(() => {
+    const mac = /Mac|iP/.test(navigator.platform);
     const src = document.querySelector('#sidebody .trow[data-key="p:p1"]'),
       dst = document.querySelector('#sidebody .trow[data-key="p:p3"]'),
       dt = new DataTransfer(),
@@ -128,7 +129,8 @@ const fs = require('fs');
             dataTransfer: dt,
             clientX: r.left + 20,
             clientY: r.top + r.height * 0.9,
-            ctrlKey: true,
+            altKey: mac,
+            ctrlKey: !mac,
           }),
         );
     ev('dragstart', src);

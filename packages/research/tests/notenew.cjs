@@ -82,7 +82,7 @@ const fs = require('fs');
   const inline = async (p) => {
     await p.dblclick('#view .drag[data-id="a"] rect');
     await p.waitForSelector('#view .tk-nnbar');
-    await p.keyboard.press('Control+A');
+    await p.keyboard.press('ControlOrMeta+A');
   };
   const draw = async (p, pts) => {
     const r = await p.evaluate(() => document.querySelector('#tkNote .tk-facepad').getBoundingClientRect().toJSON());

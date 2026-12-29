@@ -112,7 +112,7 @@ const fs = require('fs');
   await p.hover('.tk-docel[data-id="b"]');
   await p.click('.tk-docel[data-id="b"] .tk-docedit');
   await p.waitForSelector('.tk-docel[data-id="b"] .inl.rich');
-  await p.keyboard.press('Control+A');
+  await p.keyboard.press('ControlOrMeta+A');
   await p.keyboard.type('Second, now longer');
   await p.click('.tk-doc h1');
   await p.waitForFunction(() => /now longer/.test(__store.boardels.b.text));

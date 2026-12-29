@@ -47,6 +47,7 @@ const fs = require('fs');
   const drop = (from, to, where, copy) =>
     p.evaluate(
       ([from, to, where, copy]) => {
+        const mac = /Mac|iP/.test(navigator.platform);
         const src = document.querySelector(`#sidebody .trow[data-key="${from}"]`),
           dst = document.querySelector(`#sidebody .trow[data-key="${to}"]`),
           r = dst.getBoundingClientRect(),
@@ -60,7 +61,8 @@ const fs = require('fs');
                 dataTransfer: dt,
                 clientX: r.left + 20,
                 clientY: y,
-                ctrlKey: copy,
+                altKey: mac && copy,
+                ctrlKey: !mac && copy,
               }),
             );
         ev('dragstart', src);
@@ -103,11 +105,11 @@ const fs = require('fs');
   await settle(p);
   console.log('Alt+Down', await order());
   await p.focus('#sidebody .trow[data-key="p:p3"] a');
-  await p.keyboard.press('Control+x');
+  await p.keyboard.press('ControlOrMeta+x');
   await p.focus('#sidebody .trow[data-key="p:p1"] a');
   // the message says when a move can be taken back, so Undo waits for the paste's own
   await p.evaluate(() => (document.querySelector('#toast').textContent = ''));
-  await p.keyboard.press('Control+v');
+  await p.keyboard.press('ControlOrMeta+v');
   await p.waitForFunction(() => /^Moved/.test(document.querySelector('#toast').textContent));
   await settle(p);
   console.log('cut and paste', await order());
@@ -128,13 +130,16 @@ const fs = require('fs');
   });
   await p.waitForSelector('#sidebody .trow[data-key="p:p2"] a:text-is("Beta")');
   await settle(p);
-  await p.keyboard.press('Control+z');
+  await p.keyboard.press('ControlOrMeta+z');
   await p.waitForFunction(() => !__store.pages.p3.parent);
   await settle(p);
   console.log('Ctrl+Z', await order());
   // the row menu
   await p.click('#sidebody .trow[data-key="p:p2"] a', { button: 'right' });
-  console.log('page row menu', await p.$$eval('#ctxmenu .ctxi', (x) => x.map((y) => y.textContent).join(' | ')));
+  console.log(
+    'page row menu',
+    await p.$$eval('#ctxmenu .ctxi', (x) => x.map((y) => y.textContent.replace(/\u2318/g, 'Ctrl+')).join(' | ')),
+  );
   await p.click('#ctxmenu .ctxi:text-is("Move to…")');
   await p.selectOption('#f_to', 'w:t2');
   await p.click('dialog .btn.primary');
@@ -147,7 +152,10 @@ const fs = require('fs');
     await p.evaluate(() => __store.pages.p2.topic + ' ' + (__store.pages.p2.parent || 'top')),
   );
   await p.click('#sidebody .trow[data-key="pc:p1:c1"] a', { button: 'right' });
-  console.log('container row menu', await p.$$eval('#ctxmenu .ctxi', (x) => x.map((y) => y.textContent).join(' | ')));
+  console.log(
+    'container row menu',
+    await p.$$eval('#ctxmenu .ctxi', (x) => x.map((y) => y.textContent.replace(/\u2318/g, 'Ctrl+')).join(' | ')),
+  );
   await p.keyboard.press('Escape');
   await drop('pc:p1:c1', 'p:p3', 'in', false);
   await settle(p);
