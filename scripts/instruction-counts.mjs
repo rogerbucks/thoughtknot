@@ -51,6 +51,8 @@ export const NODE_FLAGS = [
   '--predictable',
   '--predictable-gc-schedule',
   '--random-seed=1',
+  '--hash-seed=1',
+  '--no-incremental-marking',
   '--disable-wasm-trap-handler',
   '--no-wasm-dynamic-tiering',
 ];
