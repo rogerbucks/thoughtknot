@@ -99,7 +99,12 @@
     btnPasskeys: $('btnPasskeys'),
     passkeysDialog: $('passkeysDialog'),
     passkeysDialogBody: $('passkeysDialogBody'),
-    btnGlobalInk: $('btnGlobalInk'),
+    btnGlobalInk: $('btnFloatingInk') || $('btnGlobalInk'),
+    btnFloatingNote: $('btnFloatingNote'),
+    floatingNoteDialog: $('floatingNoteDialog'),
+    notesOverlayDialog: $('notesOverlayDialog'),
+    btnCloseNotesOverlay: $('btnCloseNotesOverlay'),
+    btnOverlayNewNote: $('btnOverlayNewNote'),
     globalInkBar: $('globalInkBar'),
     btnGlobalInkVis: $('btnGlobalInkVis'),
     btnGlobalInkDone: $('btnGlobalInkDone'),
@@ -1092,6 +1097,36 @@
     sep.appendChild(intentInp);
     sep.appendChild(intentRow);
     el.insBody.appendChild(sep);
+
+    // Inline saved contextual notes attached to this record (#3174)
+    const notesSlot = mk('div', 'tk-drawer-notes-slot');
+    notesSlot.id = 'drawerNotesSection';
+    el.insBody.appendChild(notesSlot);
+    renderDrawerNotesSlot(collection, rec, notesSlot);
+  }
+
+  function renderDrawerNotesSlot(collection, rec, slot = $('drawerNotesSection')) {
+    const fnMod = window.__TK_FLOATING_NOTE__;
+    if (!slot || !fnMod || !rec) return;
+    slot.textContent = '';
+    const attached = fnMod.filterContextualNotes({
+      items: state.items,
+      targetId: rec.id,
+      targetCollection: collection,
+      activeZone: 'research',
+    });
+    slot.appendChild(
+      fnMod.renderInlineNotesSection({
+        doc: document,
+        notes: attached,
+        title: 'Attached Notes',
+        emptyText: 'No contextual notes attached to this record yet.',
+        activeZone: 'research',
+        compact: true,
+        onOpenNote: (n) => openDrawer('items', n),
+        onAddNote: () => floatingNoteComposer?.open(),
+      }),
+    );
   }
 
   const stage2Host = window.__TK_MCP_STAGE2_HOST__
@@ -1108,6 +1143,7 @@
           btnGlobalInkVis: el.btnGlobalInkVis,
           btnGlobalInkDone: el.btnGlobalInkDone,
           globalInkOverlay: el.globalInkOverlay,
+          notesOverlayDialog: el.notesOverlayDialog,
           canvasModeBar: el.canvasModeBar,
           btnCanvasStage2: el.btnCanvasStage2,
           btnCanvasQuick: el.btnCanvasQuick,
@@ -1120,6 +1156,71 @@
       })
     : null;
   window.__TK_RENDER_QUICK_CANVAS__ = () => renderCanvas();
+
+  const openNotesOverlay = () => {
+    if (stage2Host && typeof stage2Host.openNotesOverlay === 'function') {
+      stage2Host.openNotesOverlay();
+    } else if (el.notesOverlayDialog && !el.notesOverlayDialog.open) {
+      el.stage.hidden = false;
+      el.canvasToolbar.hidden = false;
+      renderCanvas();
+      if (typeof el.notesOverlayDialog.showModal === 'function') el.notesOverlayDialog.showModal();
+    }
+  };
+
+  const floatingNoteComposer = window.__TK_FLOATING_NOTE__
+    ? window.__TK_FLOATING_NOTE__.createFloatingNoteComposer({
+        doc: document,
+        dialogEl: el.floatingNoteDialog,
+        getContextInput: () => ({
+          selected: el.drawer && !el.drawer.hidden ? state.selected : null,
+          lens: state.lens,
+          activeTopic: state.activeTopic,
+        }),
+        getAvailableTopics: () => state.topics,
+        getActiveZone: () => 'research',
+        onSave: async (payload) => {
+          const res = await callTool('thoughtknot_app_save', {
+            collection: 'items',
+            record: payload.itemRecord,
+          });
+          if (stage2Host?.coreApi && payload.coreNodePayload) {
+            try {
+              const out = await stage2Host.coreApi('/nodes', {
+                method: 'POST',
+                body: payload.coreNodePayload,
+              });
+              const createdId = out?.node?.id || out?.id;
+              const containerId = payload.itemRecord?.context_container_id;
+              if (createdId && containerId) {
+                await stage2Host.coreApi('/placements', {
+                  method: 'POST',
+                  body: { parent_id: containerId, child_id: createdId, order_idx: 999 },
+                });
+              }
+            } catch (_err) {
+              // Core API unavailable or offline: Tier 2 item record is already saved cleanly.
+            }
+          }
+          if (res?.structuredContent) applySnapshot(res.structuredContent);
+          if (el.drawer && !el.drawer.hidden && state.selected) {
+            renderDrawerNotesSlot(state.selected.collection, state.selected.rec);
+          }
+          if (stage2Host) stage2Host.reloadIfActive();
+          setStatus(
+            `Saved note "${payload.itemRecord.name}"${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
+          );
+        },
+        onOpenAllNotes: () => openNotesOverlay(),
+        onStatus: setStatus,
+      })
+    : null;
+
+  if (el.btnFloatingNote) el.btnFloatingNote.onclick = () => floatingNoteComposer?.open();
+  if (el.btnOverlayNewNote) el.btnOverlayNewNote.onclick = () => floatingNoteComposer?.open();
+  if (el.btnCloseNotesOverlay) el.btnCloseNotesOverlay.onclick = () => stage2Host?.closeNotesOverlay();
+  window.__TK_OPEN_NOTES_OVERLAY__ = openNotesOverlay;
+  window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
   function renderAll() {
     if (state.setupStatus?.needsSetup && el.setupRepairOverlay && window.__TK_SETUP_REPAIR__) {
@@ -1153,11 +1254,14 @@
       o.selected = t.id === state.activeTopic;
       el.topicSelect.appendChild(o);
     }
+    if (state.lens === 'canvas') {
+      state.lens = state.lastWorkspaceLens || 'dashboard';
+      openNotesOverlay();
+    }
     [
       // keep one tab per line
       'Dashboard',
       'Mission',
-      'Canvas',
       'Plan',
       'Finance',
       'Governance',
@@ -1171,287 +1275,218 @@
     });
     if (el.btnReview) el.btnReview.classList.toggle('active', state.lens === 'review');
     if (el.btnHistory) el.btnHistory.classList.toggle('active', state.lens === 'history');
-    const isCanvas = state.lens === 'canvas';
     const isPub = state.lens === 'publisher';
     const pubCtx = state.publishContext || state.lastWorkspaceLens || 'mission';
     const isResearchScoped =
-      isCanvas ||
-      state.lens === 'research' ||
-      (isPub && (pubCtx === 'canvas' || pubCtx === 'research' || pubCtx === 'all'));
+      state.lens === 'research' || (isPub && (pubCtx === 'canvas' || pubCtx === 'research' || pubCtx === 'all'));
     if (el.researchAreaWrap) el.researchAreaWrap.hidden = !isResearchScoped;
-    el.lensStage.hidden = isCanvas;
+    el.lensStage.hidden = false;
     el.presetSelect.hidden = !isPub;
     el.btnSavePreset.hidden = !isPub;
     if (el.btnPresentSlides) el.btnPresentSlides.hidden = !isPub;
     if (el.btnPrint) el.btnPrint.hidden = !isPub;
 
-    if (isCanvas) {
-      if (stage2Host) stage2Host.activateCanvas();
-      else {
-        el.stage.hidden = false;
-        el.canvasToolbar.hidden = false;
-        renderCanvas();
-      }
-    } else {
-      if (stage2Host) stage2Host.hideCanvasChrome();
+    if (!stage2Host || !stage2Host.isOverlayOpen()) {
       el.stage.hidden = true;
       el.canvasToolbar.hidden = true;
-      el.lensStage.textContent = '';
-      if (state.lens === 'dashboard' && window.__TK_DASHBOARD__) {
-        el.lensStage.appendChild(
-          window.__TK_DASHBOARD__.renderDashboardLens({
-            state,
-            getStoreList,
-            badgeTone,
-            onSelect: (storeName, rec) => openDrawer(storeName, rec),
-            onNavigate: (targetLens, missionStore) => {
-              state.lens = targetLens;
-              if (targetLens !== 'review' && targetLens !== 'history' && targetLens !== 'publisher') {
-                state.lastWorkspaceLens = targetLens;
-                state.publishContext = targetLens;
-              }
-              if (missionStore) state.missionStore = missionStore;
-              renderAll();
-            },
-            onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
-          }),
-        );
-      } else if (state.lens === 'mission' || state.lens === 'dashboard') renderMissionLens(el.lensStage);
-      else if (state.lens === 'plan') {
-        const st3 = window.__TK_STAGE3__;
-        const planTl = window.__TK_PLAN_TIMELINE__;
-        if (st3 || planTl) {
-          const stack = mk('div');
-          stack.style.display = 'flex';
-          stack.style.flexDirection = 'column';
-          stack.style.gap = '14px';
-          if (window.__TK_EXECUTION_VIEWS__) {
-            stack.appendChild(
-              window.__TK_EXECUTION_VIEWS__.renderFocusAgendaCard({
-                schedule: getStoreList('schedule'),
-                recurringItems: getStoreList('recurring_items'),
-                contracts: getStoreList('contracts'),
-                nowItems: getStoreList('now'),
-                onSelect: (s, r) => openDrawer(s, r),
-              }),
-            );
-          }
-          if (planTl) {
-            if (window.__TK_ATLAS__ && state.derived && state.derived.connection_atlas) {
-              stack.appendChild(
-                window.__TK_ATLAS__.renderConnectionAtlasSection({
-                  derived: state.derived,
-                  lensId: 'rhythm',
-                  onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
-                }),
-              );
+      if (stage2Host) stage2Host.hideCanvasChrome();
+    }
+    el.lensStage.textContent = '';
+    if (state.lens === 'dashboard' && window.__TK_DASHBOARD__) {
+      el.lensStage.appendChild(
+        window.__TK_DASHBOARD__.renderDashboardLens({
+          state,
+          getStoreList,
+          badgeTone,
+          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+          onNavigate: (targetLens, missionStore) => {
+            state.lens = targetLens;
+            if (targetLens !== 'review' && targetLens !== 'history' && targetLens !== 'publisher') {
+              state.lastWorkspaceLens = targetLens;
+              state.publishContext = targetLens;
             }
+            if (missionStore) state.missionStore = missionStore;
+            renderAll();
+          },
+          onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+        }),
+      );
+    } else if (state.lens === 'mission' || state.lens === 'dashboard') renderMissionLens(el.lensStage);
+    else if (state.lens === 'plan') {
+      const st3 = window.__TK_STAGE3__;
+      const planTl = window.__TK_PLAN_TIMELINE__;
+      if (st3 || planTl) {
+        const stack = mk('div');
+        stack.style.display = 'flex';
+        stack.style.flexDirection = 'column';
+        stack.style.gap = '14px';
+        if (window.__TK_EXECUTION_VIEWS__) {
+          stack.appendChild(
+            window.__TK_EXECUTION_VIEWS__.renderFocusAgendaCard({
+              schedule: getStoreList('schedule'),
+              recurringItems: getStoreList('recurring_items'),
+              contracts: getStoreList('contracts'),
+              nowItems: getStoreList('now'),
+              onSelect: (s, r) => openDrawer(s, r),
+            }),
+          );
+        }
+        if (planTl) {
+          if (window.__TK_ATLAS__ && state.derived && state.derived.connection_atlas) {
             stack.appendChild(
-              planTl.renderPlanTimelineSection({
+              window.__TK_ATLAS__.renderConnectionAtlasSection({
                 derived: state.derived,
-                rawSchedule: getStoreList('schedule'),
-                outcomes: getStoreList('outcomes'),
-                onSelect: (s, r) => openDrawer(s, r),
+                lensId: 'rhythm',
+                onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
               }),
             );
-          } else if (st3) {
-            stack.appendChild(
-              st3.renderGanttPlanCard({ schedule: getStoreList('schedule'), onSelect: (s, r) => openDrawer(s, r) }),
-            );
           }
-          if (window.__TK_GOV_DEEP__ && state.derived) {
-            stack.appendChild(window.__TK_GOV_DEEP__.renderPlanDeepCards({ derived: state.derived }));
-          }
-          if (window.__TK_KANBAN_BOARD__) {
-            stack.appendChild(
-              window.__TK_KANBAN_BOARD__.renderKanbanBoardCard({
-                nowItems: getStoreList('now'),
-                goals: getStoreList('goals'),
-                issues: getStoreList('issues'),
-                outcomes: getStoreList('outcomes'),
-                relations: state.relations,
-                onSelect: (s, r) => openDrawer(s, r),
-                onMoveField: (store, rec, patch, targetLabel) => {
-                  const next = Object.assign({}, rec, patch, { rev: (rec.rev || 0) + 1 });
-                  callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
-                    applySnapshot(res.structuredContent);
-                    setStatus('Moved ' + (rec.title || rec.name || rec.id) + ' → ' + targetLabel + '.');
-                  });
-                },
-                onAddCard: (title, patch, targetLabel) => {
-                  const base = {
+          stack.appendChild(
+            planTl.renderPlanTimelineSection({
+              derived: state.derived,
+              rawSchedule: getStoreList('schedule'),
+              outcomes: getStoreList('outcomes'),
+              onSelect: (s, r) => openDrawer(s, r),
+            }),
+          );
+        } else if (st3) {
+          stack.appendChild(
+            st3.renderGanttPlanCard({ schedule: getStoreList('schedule'), onSelect: (s, r) => openDrawer(s, r) }),
+          );
+        }
+        if (window.__TK_GOV_DEEP__ && state.derived) {
+          stack.appendChild(window.__TK_GOV_DEEP__.renderPlanDeepCards({ derived: state.derived }));
+        }
+        if (window.__TK_KANBAN_BOARD__) {
+          stack.appendChild(
+            window.__TK_KANBAN_BOARD__.renderKanbanBoardCard({
+              nowItems: getStoreList('now'),
+              goals: getStoreList('goals'),
+              issues: getStoreList('issues'),
+              outcomes: getStoreList('outcomes'),
+              relations: state.relations,
+              onSelect: (s, r) => openDrawer(s, r),
+              onMoveField: (store, rec, patch, targetLabel) => {
+                const next = Object.assign({}, rec, patch, { rev: (rec.rev || 0) + 1 });
+                callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
+                  applySnapshot(res.structuredContent);
+                  setStatus('Moved ' + (rec.title || rec.name || rec.id) + ' → ' + targetLabel + '.');
+                });
+              },
+              onAddCard: (title, patch, targetLabel) => {
+                const base = {
+                  id: uid('now'),
+                  topic: state.activeTopic,
+                  title,
+                  status: 'open',
+                  trust_status: 'not checked',
+                  rev: 1,
+                };
+                callTool('thoughtknot_app_save', {
+                  collection: 'now',
+                  record: Object.assign(base, patch && typeof patch === 'object' ? patch : {}),
+                }).then((res) => {
+                  applySnapshot(res.structuredContent);
+                  setStatus('Added "' + title + '" to ' + targetLabel + '.');
+                });
+              },
+            }),
+          );
+        }
+        if (window.__TK_EXECUTION_VIEWS__) {
+          stack.appendChild(
+            window.__TK_EXECUTION_VIEWS__.renderExecutionPulseCard({
+              nowItems: getStoreList('now'),
+              goals: getStoreList('goals'),
+              issues: getStoreList('issues'),
+              outcomes: getStoreList('outcomes'),
+              schedule: getStoreList('schedule'),
+              journal: state.journal,
+            }),
+          );
+          stack.appendChild(
+            window.__TK_EXECUTION_VIEWS__.renderPriorityMatrixCard({
+              goals: getStoreList('goals'),
+              nowItems: getStoreList('now'),
+              issues: getStoreList('issues'),
+              onSelect: (s, r) => openDrawer(s, r),
+              onSetQuadrant: (store, rec, impact, effort, label) => {
+                const next = Object.assign({}, rec, { impact, effort, rev: (rec.rev || 0) + 1 });
+                callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
+                  applySnapshot(res.structuredContent);
+                  setStatus('Prioritised ' + (rec.title || rec.name || rec.id) + ' → ' + label + '.');
+                });
+              },
+            }),
+          );
+          stack.appendChild(
+            window.__TK_EXECUTION_VIEWS__.renderWorkloadHeatmapCard({
+              people: getStoreList('people'),
+              nowItems: getStoreList('now'),
+              goals: getStoreList('goals'),
+              issues: getStoreList('issues'),
+              outcomes: getStoreList('outcomes'),
+              onSelect: (s, r) => openDrawer(s, r),
+            }),
+          );
+        }
+        if (st3) {
+          stack.appendChild(
+            st3.renderMasterTasksCard({
+              nowItems: getStoreList('now'),
+              issues: getStoreList('issues'),
+              goals: getStoreList('goals'),
+              onSelect: (s, r) => openDrawer(s, r),
+              onAddNow: (title) => {
+                callTool('thoughtknot_app_save', {
+                  collection: 'now',
+                  record: {
                     id: uid('now'),
                     topic: state.activeTopic,
                     title,
+                    owner: 'Roger',
                     status: 'open',
                     trust_status: 'not checked',
                     rev: 1,
-                  };
-                  callTool('thoughtknot_app_save', {
-                    collection: 'now',
-                    record: Object.assign(base, patch && typeof patch === 'object' ? patch : {}),
-                  }).then((res) => {
-                    applySnapshot(res.structuredContent);
-                    setStatus('Added "' + title + '" to ' + targetLabel + '.');
-                  });
-                },
-              }),
-            );
-          }
-          if (window.__TK_EXECUTION_VIEWS__) {
-            stack.appendChild(
-              window.__TK_EXECUTION_VIEWS__.renderExecutionPulseCard({
-                nowItems: getStoreList('now'),
-                goals: getStoreList('goals'),
-                issues: getStoreList('issues'),
-                outcomes: getStoreList('outcomes'),
-                schedule: getStoreList('schedule'),
-                journal: state.journal,
-              }),
-            );
-            stack.appendChild(
-              window.__TK_EXECUTION_VIEWS__.renderPriorityMatrixCard({
-                goals: getStoreList('goals'),
-                nowItems: getStoreList('now'),
-                issues: getStoreList('issues'),
-                onSelect: (s, r) => openDrawer(s, r),
-                onSetQuadrant: (store, rec, impact, effort, label) => {
-                  const next = Object.assign({}, rec, { impact, effort, rev: (rec.rev || 0) + 1 });
-                  callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
-                    applySnapshot(res.structuredContent);
-                    setStatus('Prioritised ' + (rec.title || rec.name || rec.id) + ' → ' + label + '.');
-                  });
-                },
-              }),
-            );
-            stack.appendChild(
-              window.__TK_EXECUTION_VIEWS__.renderWorkloadHeatmapCard({
-                people: getStoreList('people'),
-                nowItems: getStoreList('now'),
-                goals: getStoreList('goals'),
-                issues: getStoreList('issues'),
-                outcomes: getStoreList('outcomes'),
-                onSelect: (s, r) => openDrawer(s, r),
-              }),
-            );
-          }
-          if (st3) {
-            stack.appendChild(
-              st3.renderMasterTasksCard({
-                nowItems: getStoreList('now'),
-                issues: getStoreList('issues'),
-                goals: getStoreList('goals'),
-                onSelect: (s, r) => openDrawer(s, r),
-                onAddNow: (title) => {
-                  callTool('thoughtknot_app_save', {
-                    collection: 'now',
-                    record: {
-                      id: uid('now'),
-                      topic: state.activeTopic,
-                      title,
-                      owner: 'Roger',
-                      status: 'open',
-                      trust_status: 'not checked',
-                      rev: 1,
-                    },
-                  }).then((res) => applySnapshot(res.structuredContent));
-                },
-              }),
-            );
-            stack.appendChild(
-              st3.renderDepsGraphCard({
-                goals: getStoreList('goals'),
-                outcomes: getStoreList('outcomes'),
-                nowItems: getStoreList('now'),
-                issues: getStoreList('issues'),
-                relations: state.relations,
-                derived: state.derived,
-                onSelect: (s, r) => openDrawer(s, r),
-              }),
-            );
-          }
-          el.lensStage.appendChild(stack);
-        } else {
-          state.missionStore = 'schedule';
-          renderMissionLens(el.lensStage);
-        }
-      } else if (state.lens === 'finance') {
-        const fin = window.__TK_FINANCE__;
-        const st4 = window.__TK_STAGE4__;
-        const st5 = window.__TK_STAGE5__;
-        const stack = mk('div');
-        stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
-        if (fin && state.derived && (state.derived.spend_plan || state.derived.assets)) {
-          stack.appendChild(
-            fin.renderFinanceSuite({
-              derived: state.derived,
-              onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+                  },
+                }).then((res) => applySnapshot(res.structuredContent));
+              },
             }),
           );
-          if (window.__TK_FINANCE_DEEP__) {
-            stack.appendChild(window.__TK_FINANCE_DEEP__.renderFinanceDeepSection({ derived: state.derived }));
-          }
-        } else {
-          if (window.__TK_DECISION_LOG__) {
-            stack.appendChild(
-              window.__TK_DECISION_LOG__.renderDecisionLogCard({
-                decisions: state.decisions,
-                situations: getStoreList('situations'),
-                outcomes: getStoreList('outcomes'),
-                onSelect: (s, r) => openDrawer(s, r),
-                onAddDecision: (title, why) => {
-                  callTool('thoughtknot_app_save', {
-                    collection: 'decisions',
-                    record: {
-                      id: uid('dec'),
-                      topic: state.activeTopic,
-                      title,
-                      why,
-                      status: 'proposed',
-                      decided_at: new Date().toISOString().slice(0, 10),
-                      rev: 1,
-                    },
-                  }).then((res) => {
-                    applySnapshot(res.structuredContent);
-                    setStatus('Logged decision "' + title + '".');
-                  });
-                },
-                onChangeStatus: (rec, nextStatus) => {
-                  const next = Object.assign({}, rec, { status: nextStatus, rev: (rec.rev || 0) + 1 });
-                  callTool('thoughtknot_app_save', { collection: 'decisions', record: next }).then((res) => {
-                    applySnapshot(res.structuredContent);
-                    setStatus('Updated decision status → ' + nextStatus + '.');
-                  });
-                },
-              }),
-            );
-          }
-          if (st4) {
-            stack.appendChild(
-              st4.renderFinanceSummaryCard({
-                spendOngoing: getStoreList('spend_ongoing'),
-                spendOneOff: getStoreList('spend_one_off'),
-                assets: getStoreList('assets'),
-                contracts: getStoreList('contracts'),
-              }),
-            );
-          }
-          if (st5) {
-            stack.appendChild(
-              st5.renderFinanceChartCard({
-                spendOngoing: getStoreList('spend_ongoing'),
-                spendOneOff: getStoreList('spend_one_off'),
-                onSelect: (s, r) => openDrawer(s, r),
-              }),
-            );
-          }
+          stack.appendChild(
+            st3.renderDepsGraphCard({
+              goals: getStoreList('goals'),
+              outcomes: getStoreList('outcomes'),
+              nowItems: getStoreList('now'),
+              issues: getStoreList('issues'),
+              relations: state.relations,
+              derived: state.derived,
+              onSelect: (s, r) => openDrawer(s, r),
+            }),
+          );
         }
         el.lensStage.appendChild(stack);
-      } else if (state.lens === 'governance') {
-        const st4 = window.__TK_STAGE4__;
-        const st5 = window.__TK_STAGE5__;
-        const stack = mk('div');
-        stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+      } else {
+        state.missionStore = 'schedule';
+        renderMissionLens(el.lensStage);
+      }
+    } else if (state.lens === 'finance') {
+      const fin = window.__TK_FINANCE__;
+      const st4 = window.__TK_STAGE4__;
+      const st5 = window.__TK_STAGE5__;
+      const stack = mk('div');
+      stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+      if (fin && state.derived && (state.derived.spend_plan || state.derived.assets)) {
+        stack.appendChild(
+          fin.renderFinanceSuite({
+            derived: state.derived,
+            onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+          }),
+        );
+        if (window.__TK_FINANCE_DEEP__) {
+          stack.appendChild(window.__TK_FINANCE_DEEP__.renderFinanceDeepSection({ derived: state.derived }));
+        }
+      } else {
         if (window.__TK_DECISION_LOG__) {
           stack.appendChild(
             window.__TK_DECISION_LOG__.renderDecisionLogCard({
@@ -1488,100 +1523,182 @@
         }
         if (st4) {
           stack.appendChild(
-            st4.renderRiskHeatmapCard({ risks: getStoreList('risks'), onSelect: (s, r) => openDrawer(s, r) }),
-          );
-          if (window.__TK_ATLAS__ && state.derived && state.derived.connection_atlas) {
-            stack.appendChild(
-              window.__TK_ATLAS__.renderConnectionAtlasSection({
-                derived: state.derived,
-                lensId: 'risk',
-                onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
-              }),
-            );
-          } else {
-            stack.appendChild(
-              st4.renderConnectionAtlasCard({
-                goals: getStoreList('goals'),
-                outcomes: getStoreList('outcomes'),
-                risks: getStoreList('risks'),
-                people: getStoreList('people'),
-                spend: getStoreList('spend_ongoing'),
-                onSelect: (s, r) => openDrawer(s, r),
-              }),
-            );
-          }
-          stack.appendChild(
-            st4.renderGlossaryCard({ glossary: getStoreList('glossary'), onSelect: (s, r) => openDrawer(s, r) }),
+            st4.renderFinanceSummaryCard({
+              spendOngoing: getStoreList('spend_ongoing'),
+              spendOneOff: getStoreList('spend_one_off'),
+              assets: getStoreList('assets'),
+              contracts: getStoreList('contracts'),
+            }),
           );
         }
         if (st5) {
           stack.appendChild(
-            st5.renderResilienceSimulatorCard({
-              backupStatus: state.backupStatus,
-              sqlcipherConnected: state.sqlcipherConnected,
+            st5.renderFinanceChartCard({
+              spendOngoing: getStoreList('spend_ongoing'),
+              spendOneOff: getStoreList('spend_one_off'),
+              onSelect: (s, r) => openDrawer(s, r),
             }),
           );
         }
-        if (window.__TK_GOV_DEEP__ && state.derived) {
-          stack.appendChild(window.__TK_GOV_DEEP__.renderGovernanceDeepCards({ derived: state.derived }));
-          const expCard = window.__TK_GOV_DEEP__.renderDerivedDataExplorer({ derived: state.derived });
-          if (expCard) stack.appendChild(expCard);
+      }
+      el.lensStage.appendChild(stack);
+    } else if (state.lens === 'governance') {
+      const st4 = window.__TK_STAGE4__;
+      const st5 = window.__TK_STAGE5__;
+      const stack = mk('div');
+      stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+      if (window.__TK_DECISION_LOG__) {
+        stack.appendChild(
+          window.__TK_DECISION_LOG__.renderDecisionLogCard({
+            decisions: state.decisions,
+            situations: getStoreList('situations'),
+            outcomes: getStoreList('outcomes'),
+            onSelect: (s, r) => openDrawer(s, r),
+            onAddDecision: (title, why) => {
+              callTool('thoughtknot_app_save', {
+                collection: 'decisions',
+                record: {
+                  id: uid('dec'),
+                  topic: state.activeTopic,
+                  title,
+                  why,
+                  status: 'proposed',
+                  decided_at: new Date().toISOString().slice(0, 10),
+                  rev: 1,
+                },
+              }).then((res) => {
+                applySnapshot(res.structuredContent);
+                setStatus('Logged decision "' + title + '".');
+              });
+            },
+            onChangeStatus: (rec, nextStatus) => {
+              const next = Object.assign({}, rec, { status: nextStatus, rev: (rec.rev || 0) + 1 });
+              callTool('thoughtknot_app_save', { collection: 'decisions', record: next }).then((res) => {
+                applySnapshot(res.structuredContent);
+                setStatus('Updated decision status → ' + nextStatus + '.');
+              });
+            },
+          }),
+        );
+      }
+      if (st4) {
+        stack.appendChild(
+          st4.renderRiskHeatmapCard({ risks: getStoreList('risks'), onSelect: (s, r) => openDrawer(s, r) }),
+        );
+        if (window.__TK_ATLAS__ && state.derived && state.derived.connection_atlas) {
+          stack.appendChild(
+            window.__TK_ATLAS__.renderConnectionAtlasSection({
+              derived: state.derived,
+              lensId: 'risk',
+              onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+            }),
+          );
+        } else {
+          stack.appendChild(
+            st4.renderConnectionAtlasCard({
+              goals: getStoreList('goals'),
+              outcomes: getStoreList('outcomes'),
+              risks: getStoreList('risks'),
+              people: getStoreList('people'),
+              spend: getStoreList('spend_ongoing'),
+              onSelect: (s, r) => openDrawer(s, r),
+            }),
+          );
         }
-        el.lensStage.appendChild(stack);
-      } else if (state.lens === 'publisher') renderPublisherLens(el.lensStage);
-      else if (state.lens === 'research') renderResearchLens(el.lensStage);
-      else if (state.lens === 'references' && window.__TK_REFERENCES__) {
-        window.__TK_REFERENCES__.renderReferencesLens(el.lensStage, {
-          activeTopic: state.activeTopic,
-          sources: state.allSources,
-          relations: state.allRelations,
-          items: state.items,
-          questions: state.questions,
-          decisions: state.decisions,
-          goals: getStoreList('goals'),
-          contracts: getStoreList('contracts'),
-          risks: getStoreList('risks'),
-          spendOngoing: getStoreList('spend_ongoing'),
-          callTool,
-          setStatus,
-          onSelect: (c, r) => openDrawer(c, r),
-          onRerender: renderAll,
-          onSnapshot: () =>
-            callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
-              applySnapshot(r.structuredContent),
-            ),
+        stack.appendChild(
+          st4.renderGlossaryCard({ glossary: getStoreList('glossary'), onSelect: (s, r) => openDrawer(s, r) }),
+        );
+      }
+      if (st5) {
+        stack.appendChild(
+          st5.renderResilienceSimulatorCard({
+            backupStatus: state.backupStatus,
+            sqlcipherConnected: state.sqlcipherConnected,
+          }),
+        );
+      }
+      if (window.__TK_GOV_DEEP__ && state.derived) {
+        stack.appendChild(window.__TK_GOV_DEEP__.renderGovernanceDeepCards({ derived: state.derived }));
+        const expCard = window.__TK_GOV_DEEP__.renderDerivedDataExplorer({ derived: state.derived });
+        if (expCard) stack.appendChild(expCard);
+      }
+      el.lensStage.appendChild(stack);
+    } else if (state.lens === 'publisher') renderPublisherLens(el.lensStage);
+    else if (state.lens === 'research') renderResearchLens(el.lensStage);
+    else if (state.lens === 'references' && window.__TK_REFERENCES__) {
+      window.__TK_REFERENCES__.renderReferencesLens(el.lensStage, {
+        activeTopic: state.activeTopic,
+        sources: state.allSources,
+        relations: state.allRelations,
+        items: state.items,
+        questions: state.questions,
+        decisions: state.decisions,
+        goals: getStoreList('goals'),
+        contracts: getStoreList('contracts'),
+        risks: getStoreList('risks'),
+        spendOngoing: getStoreList('spend_ongoing'),
+        callTool,
+        setStatus,
+        onSelect: (c, r) => openDrawer(c, r),
+        onRerender: renderAll,
+        onSnapshot: () =>
+          callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+            applySnapshot(r.structuredContent),
+          ),
+      });
+    } else if (state.lens === 'watchers' && window.__TK_WATCHERS__) {
+      window.__TK_WATCHERS__.renderWatchersLens(el.lensStage, {
+        activeTopic: state.activeTopic,
+        watchers: state.watchers,
+        templates: state.watcherTemplates,
+        items: state.items,
+        sources: state.allSources,
+        risks: getStoreList('risks'),
+        callTool,
+        setStatus,
+        onSelect: (c, r) => openDrawer(c, r),
+        onOpenReferences: () => {
+          state.lens = 'references';
+          state.lastWorkspaceLens = 'references';
+          renderAll();
+        },
+        onOpenPublisher: () => {
+          state.publishContext = 'research';
+          state.lens = 'publisher';
+          renderAll();
+        },
+        onRerender: renderAll,
+        onSnapshot: () =>
+          callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+            applySnapshot(r.structuredContent),
+          ),
+      });
+    } else if (state.lens === 'review') renderReviewLens(el.lensStage);
+    else if (state.lens === 'history') renderHistoryLens(el.lensStage);
+
+    // Inline contextual notes strip on active screen when matching saved notes exist (#3174)
+    const fnMod = window.__TK_FLOATING_NOTE__;
+    if (fnMod && !['publisher', 'review', 'history'].includes(state.lens)) {
+      const screenNotes = fnMod.filterContextualNotes({
+        items: state.items,
+        lens: state.lens,
+        topic: state.activeTopic,
+        activeZone: 'research',
+      });
+      if (screenNotes.length > 0) {
+        const strip = fnMod.renderInlineNotesSection({
+          doc: document,
+          notes: screenNotes,
+          title: 'Notes on this Screen',
+          activeZone: 'research',
+          onOpenNote: (n) => openDrawer('items', n),
+          onAddNote: () => floatingNoteComposer?.open(),
         });
-      } else if (state.lens === 'watchers' && window.__TK_WATCHERS__) {
-        window.__TK_WATCHERS__.renderWatchersLens(el.lensStage, {
-          activeTopic: state.activeTopic,
-          watchers: state.watchers,
-          templates: state.watcherTemplates,
-          items: state.items,
-          sources: state.allSources,
-          risks: getStoreList('risks'),
-          callTool,
-          setStatus,
-          onSelect: (c, r) => openDrawer(c, r),
-          onOpenReferences: () => {
-            state.lens = 'references';
-            state.lastWorkspaceLens = 'references';
-            renderAll();
-          },
-          onOpenPublisher: () => {
-            state.publishContext = 'research';
-            state.lens = 'publisher';
-            renderAll();
-          },
-          onRerender: renderAll,
-          onSnapshot: () =>
-            callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
-              applySnapshot(r.structuredContent),
-            ),
-        });
-      } else if (state.lens === 'review') renderReviewLens(el.lensStage);
-      else if (state.lens === 'history') renderHistoryLens(el.lensStage);
-      if (stage2Host) stage2Host.syncGlobalInkForLens(state.lens, state.boardels);
+        strip.style.marginTop = '14px';
+        el.lensStage.appendChild(strip);
+      }
     }
+    if (stage2Host) stage2Host.syncGlobalInkForLens(state.lens, state.boardels);
   }
 
   function setTool(t) {
@@ -1597,7 +1714,6 @@
     // keep one tab per line
     'Dashboard',
     'Mission',
-    'Canvas',
     'Plan',
     'Finance',
     'Governance',

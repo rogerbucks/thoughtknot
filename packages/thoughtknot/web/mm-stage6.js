@@ -20,7 +20,7 @@
   const CONTEXT_MODES = [
     ['dashboard', '📊 Dashboard'],
     ['mission', '🧭 Strategy'],
-    ['canvas', '📦 Containers & Notes'],
+    ['canvas', '📦 All Notes & Containers'],
     ['plan', '📅 Plan & Execute'],
     ['finance', '💳 Finance'],
     ['governance', '⚠ Governance'],

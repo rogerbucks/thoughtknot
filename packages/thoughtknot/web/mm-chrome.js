@@ -375,6 +375,7 @@
           prefs.themeMode = order[(order.indexOf(prefs.themeMode) + 1) % 3];
           applyPrefs();
         } else if (ev.key === 'Escape') {
+          if (document.querySelector('dialog[open]')) return;
           if (panel && !panel.hidden) panel.hidden = true;
           else if (!bar.classList.contains('is-collapsed')) closeBar();
         }
