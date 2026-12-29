@@ -178,7 +178,7 @@ function connectEvents() {
   if (state.events) state.events.close();
   const evs = new EventSource('/api/events');
   evs.onmessage = (msg) => {
-    let evt = null;
+    let evt;
     try {
       evt = JSON.parse(msg.data);
     } catch {

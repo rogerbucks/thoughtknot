@@ -227,7 +227,7 @@ function renderAttachedInkBadge(doc, strokes, { visible = true }) {
     svg.setAttribute('class', 'tk-mm-ink-preview');
     svg.setAttribute('viewBox', '0 0 100 40');
     for (const s of strokes) {
-      let pts = [];
+      let pts;
       try {
         pts = typeof s.path_json === 'string' ? JSON.parse(s.path_json) : s.path_json || [];
       } catch {

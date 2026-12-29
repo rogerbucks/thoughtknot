@@ -96,7 +96,7 @@ export function evaluateTimelineAt(cues = [], timeMs = 0, { stepIdx = null } = {
   for (const cue of ordered) {
     const start = Number(cue.at_ms) || 0;
     const dur = Math.max(0, Number(cue.duration_ms) || 0);
-    let progress = 0;
+    let progress;
 
     if (stepIdx !== null && stepIdx !== undefined) {
       if (cue.step_idx === null || cue.step_idx === undefined) continue;

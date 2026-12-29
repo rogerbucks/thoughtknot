@@ -51,7 +51,7 @@ function checkOriginAndHost(req, method) {
   if (method === 'GET' || method === 'HEAD') return;
   const origin = req.headers.origin;
   if (!origin) return;
-  let originHost = '';
+  let originHost;
   try {
     originHost = new URL(origin).host.toLowerCase();
   } catch {

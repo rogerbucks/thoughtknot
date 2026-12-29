@@ -146,7 +146,7 @@ export class OmlxClient {
       ],
     });
 
-    let parsed = null;
+    let parsed;
     try {
       const cleaned = result.text
         .trim()

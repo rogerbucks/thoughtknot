@@ -300,7 +300,7 @@ function layoutAlignDistribute(placements, { axis = 'x', mode = 'distribute' } =
 
 /** Computes explicit 1-click auto-layout coordinate patches without mutating source records. */
 export function computeAutoLayout(kind, { placements = [], edges = [], nodesById = new Map(), options = {} } = {}) {
-  let placementPatches = [];
+  let placementPatches;
   if (kind === 'hierarchy') placementPatches = layoutHierarchy(placements, edges, options);
   else if (kind === 'cluster') placementPatches = layoutCluster(placements, nodesById, options);
   else if (kind === 'tidy_grid') placementPatches = layoutTidyGrid(placements, options);
