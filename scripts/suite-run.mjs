@@ -37,7 +37,7 @@
 // Writes: nothing, but with --record scripts/suite-weights.json.
 import { spawn } from 'node:child_process';
 import { appendFileSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -211,11 +211,19 @@ export function lastLine({ tests, failed, skipped, todo }) {
 }
 
 /**
+ * Default per-file browser concurrency for research scenarios when `suite-run` runs `slots` files at once, so
+ * parallel scenario files do not oversubscribe CPU cores and cause Playwright timeouts.
+ */
+export const researchSlotsFor = (slots, cores = availableParallelism()) =>
+  String(Math.max(1, Math.floor(cores / Math.max(1, slots))));
+
+/**
  * Runs `file` from `root` in a `node --test` of its own, printing through the quiet reporter. Node's spec report is
  * kept in `report` when one is given. Gives one result when the process has ended, however it ends.
  */
-export async function* runFile(file, root, report) {
+export async function* runFile(file, root, report, slots = SLOTS) {
   const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
+  if (!env.THOUGHTKNOT_RESEARCH_SLOTS && slots > 1) env.THOUGHTKNOT_RESEARCH_SLOTS = researchSlotsFor(slots);
   const args = ['--test', '--test-timeout=300000', `--test-reporter=${QUIET}`, '--test-reporter-destination=stdout'];
   if (report) args.push('--test-reporter=spec', `--test-reporter-destination=${report}`);
   const began = Date.now();
@@ -296,7 +304,7 @@ async function main(argv) {
   const parts = report ? mkdtempSync(join(tmpdir(), 'suite-run-')) : null;
   if (report) writeFileSync(report, '');
   let made = 0;
-  const start = (file) => runFile(file, root, parts && join(parts, `${made++}.txt`));
+  const start = (file) => runFile(file, root, parts && join(parts, `${made++}.txt`), slots);
   const outcome = { files: 0, tests: 0, failed: 0, skipped: 0, todo: 0, ok: true, seconds: {} };
   // a run that ends with files never started or never ended fails, and says which, instead of stopping unexplained
   const left = new Set(files);
