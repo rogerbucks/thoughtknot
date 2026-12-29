@@ -349,6 +349,20 @@ export const THOUGHTKNOT_TOOLS = [
     },
     _meta: { ui: { visibility: ['app'] } },
   },
+  {
+    name: 'thoughtknot_test_connection',
+    title: 'Test Saved Connection',
+    description:
+      'App-only server-side connection check for saved oMLX, Fastmail, or SQLCipher settings (allows startup delay on oMLX; secrets never cross MCP).',
+    inputSchema: {
+      type: 'object',
+      required: ['connector'],
+      properties: {
+        connector: { type: 'string', enum: ['omlx', 'fastmail', 'sqlcipher'] },
+      },
+    },
+    _meta: { ui: { visibility: ['app'] } },
+  },
   ...WATCHER_MCP_TOOLS,
 ];
 

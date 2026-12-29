@@ -502,6 +502,52 @@ dialog::backdrop {
   margin-top: 4px;
 }
 
+.conn-test-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: -2px;
+  margin-bottom: 4px;
+}
+
+.conn-test-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.conn-test-bar button {
+  min-block-size: 28px;
+}
+
+.conn-test-progress {
+  width: 84px;
+  height: 8px;
+}
+
+.conn-test-elapsed {
+  font-size: 12px;
+}
+
+.conn-test-status {
+  font-size: 12px;
+  min-height: 1.2em;
+  color: var(--muted);
+}
+
+.conn-test-status.is-ok {
+  color: var(--ok);
+}
+
+.conn-test-status.is-warn {
+  color: var(--warn);
+}
+
+.conn-test-status.is-err {
+  color: var(--danger);
+}
+
 .form-error {
   margin: 8px 0 0;
   padding: 6px 10px;

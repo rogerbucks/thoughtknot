@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   fastmailSessionUrl: 'https://api.fastmail.com/jmap/session',
   fastmailMailbox: 'References',
   omlxUrl: 'http://127.0.0.1:8080/v1',
+  omlxStartupWaitSec: 30,
   tlsCertPath: '',
   tlsKeyPath: '',
   stepInOnDoubleClick: false,
@@ -83,6 +84,13 @@ function normaliseSettingValue(key, value) {
   if (key === 'tier1Markers') {
     if (!Array.isArray(value)) throw new Refusal('schema', 'tier1Markers must be a list of strings.');
     return [...new Set(value.map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 100);
+  }
+  if (key === 'omlxStartupWaitSec') {
+    const n = typeof value === 'string' ? (value.trim() === '' ? NaN : Number(value.trim())) : Number(value);
+    if (!Number.isInteger(n) || n < 0 || n > 120) {
+      throw new Refusal('schema', 'omlxStartupWaitSec must be a whole number between 0 and 120 seconds.');
+    }
+    return n;
   }
   if (typeof value !== 'string') throw new Refusal('schema', `Setting "${key}" must be text.`);
   return value.trim();

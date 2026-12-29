@@ -1,4 +1,5 @@
 // Modular MCP tool execution handlers for ThoughtKnot (Tier 2 research only).
+import { handleConnectionTestTool } from './connection-test.mjs';
 import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
@@ -367,6 +368,8 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
     if (r2) return r2;
     const rRef = handleReferenceTools(id, toolName, args, ctx);
     if (rRef) return rRef;
+    const rConn = await handleConnectionTestTool(id, toolName, args, ctx);
+    if (rConn) return rConn;
     const rWatch = await handleWatcherToolCall(id, toolName, args, ctx);
     if (rWatch) return rWatch;
     const r3 = await handleAppWriteTools(id, toolName, args, ctx);

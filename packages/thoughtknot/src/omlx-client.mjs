@@ -64,22 +64,31 @@ export class OmlxClient {
     return headers;
   }
 
+  _composeSignal(signal, timeoutMs = this.timeoutMs) {
+    const timeoutSig = AbortSignal.timeout(timeoutMs);
+    return signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
+  }
+
   _checkHttpStatus(res, op) {
     if (res.status === 401 || res.status === 403) {
-      throw new Refusal('ai_auth', `oMLX rejected ${op} (HTTP ${res.status}): check OMLX_API_KEY.`);
+      const err = new Refusal('ai_auth', `oMLX rejected ${op} (HTTP ${res.status}): check OMLX_API_KEY.`);
+      err.status = res.status;
+      throw err;
     }
     if (!res.ok) {
-      throw new Refusal('ai_unavailable', `oMLX ${op} failed with HTTP ${res.status}.`);
+      const err = new Refusal('ai_unavailable', `oMLX ${op} failed with HTTP ${res.status}.`);
+      err.status = res.status;
+      throw err;
     }
   }
 
-  async listModels({ privacyTier = 'tier2_research' } = {}) {
+  async listModels({ privacyTier = 'tier2_research', signal = null, timeoutMs = this.timeoutMs } = {}) {
     assertEgressAllowed(this.baseUrl, privacyTier);
     const res = await this.fetchImpl(`${this.baseUrl}/models`, {
       method: 'GET',
       headers: this._headers(),
       redirect: 'error',
-      signal: AbortSignal.timeout(this.timeoutMs),
+      signal: this._composeSignal(signal, timeoutMs),
     });
     this._checkHttpStatus(res, '/models');
     const body = await res.json();

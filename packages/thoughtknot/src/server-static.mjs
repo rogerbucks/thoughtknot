@@ -63,6 +63,7 @@ const HTTP_BRIDGE_JS = `
         credentials: 'same-origin',
         headers,
         body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: opts && opts.signal,
       });
       const data = await r.json().catch(() => ({}));
       if (r.status === 403 && data.code === 'auth' && _retryDepth < 1) {

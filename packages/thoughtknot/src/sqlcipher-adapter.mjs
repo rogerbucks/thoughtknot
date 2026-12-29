@@ -42,7 +42,7 @@ export class SqlCipherHttpAdapter {
     this.fetchImpl = fetchImpl;
   }
 
-  async _request(method, route, { body, query } = {}) {
+  async _request(method, route, { body, query, signal = null, timeoutMs = null } = {}) {
     if (!this.token) {
       throw new Refusal('auth', 'SQLCipher daemon Bearer token is not configured.');
     }
@@ -57,6 +57,9 @@ export class SqlCipherHttpAdapter {
       Accept: 'application/json',
     };
     const init = { method, headers, redirect: 'error' };
+    if (signal && timeoutMs) init.signal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+    else if (signal) init.signal = signal;
+    else if (timeoutMs) init.signal = AbortSignal.timeout(timeoutMs);
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
@@ -80,8 +83,8 @@ export class SqlCipherHttpAdapter {
     return data;
   }
 
-  async capabilities() {
-    return this._request('GET', '/v1/capabilities');
+  async capabilities({ signal = null, timeoutMs = null } = {}) {
+    return this._request('GET', '/v1/capabilities', { signal, timeoutMs });
   }
 
   async list({ zone = 'research', store }) {
