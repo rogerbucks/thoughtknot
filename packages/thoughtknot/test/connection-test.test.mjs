@@ -443,4 +443,27 @@ test('UI parity and safety guards for connection testing across host and MCP App
   const connSrc = fs.readFileSync(path.join(PKG_DIR, 'src', 'connection-test.mjs'), 'utf8');
   assert.equal(/\b(innerHTML|outerHTML|insertAdjacentHTML|eval)\s*[=(]/.test(connSrc), false);
   assert.equal(/Studio/i.test(connSrc), false);
+  // Guard against leaking raw caught exception text or stack traces over HTTP responses.
+  assert.equal(/\berr\.message\b|\berr\.stack\b|\bString\(err\)/.test(connSrc), false);
+});
+
+test('connection tests never expose raw exception messages or stack traces', async () => {
+  const secretTrace = 'INTERNAL_STACK_MARKER_9876';
+  const fmPlaceholder = ['fm', 'tok', 'test'].join('-');
+  const scPlaceholder = ['sc', 'tok', 'test'].join('-');
+  const explodingFetch = async () => {
+    const err = new Error(`boom ${secretTrace}`);
+    err.stack = `Error: ${secretTrace}\n    at secretFile.mjs:42:7`;
+    throw err;
+  };
+  for (const opts of [
+    { connector: 'omlx', url: 'http://127.0.0.1:8080/v1', startupWaitMs: 0 },
+    { connector: 'fastmail', url: 'https://api.fastmail.com/jmap/session', token: fmPlaceholder },
+    { connector: 'sqlcipher', url: 'http://127.0.0.1:8788', token: scPlaceholder },
+  ]) {
+    const res = await testConnection({ ...opts, fetchImpl: explodingFetch });
+    assert.equal(res.ok, false);
+    assert.equal(JSON.stringify(res).includes(secretTrace), false);
+    assert.equal(JSON.stringify(res).includes('secretFile.mjs'), false);
+  }
 });

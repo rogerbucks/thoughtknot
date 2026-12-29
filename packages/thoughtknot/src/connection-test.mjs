@@ -1,10 +1,16 @@
 // Server-side connection testing for ThoughtKnot setup connectors (oMLX, Fastmail, SQLCipher).
 // Supports configurable startup-delay retries on oMLX, cancel via AbortSignal, and strict secret redaction.
-import { DEFAULT_FASTMAIL_SESSION_URL, JMAP_USING, findMethodResponse, jmapFetchJson } from './fastmail-jmap.mjs';
+import {
+  DEFAULT_FASTMAIL_SESSION_URL,
+  JMAP_USING,
+  assertAllowedJmapUrl,
+  findMethodResponse,
+  jmapFetchJson,
+} from './fastmail-jmap.mjs';
 import { readKeychainSecret } from './mcp-html.mjs';
-import { OmlxClient, assertEgressAllowed } from './omlx-client.mjs';
+import { OmlxClient, assertEgressAllowed, isLocalOrTailscaleUrl } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
-import { SqlCipherHttpAdapter, redactSqlCipherError } from './sqlcipher-adapter.mjs';
+import { SqlCipherHttpAdapter } from './sqlcipher-adapter.mjs';
 
 export const DEFAULT_OMLX_STARTUP_WAIT_MS = 30_000;
 export const MAX_OMLX_STARTUP_WAIT_MS = 120_000;
@@ -87,14 +93,41 @@ function clampStartupWaitMs(raw, savedSec) {
   return Math.max(0, Math.min(MAX_OMLX_STARTUP_WAIT_MS, Math.round(sec * 1000)));
 }
 
-function formatOmlxError(err, apiKey) {
+const ERROR_CODE_LABELS = Object.freeze({
+  ECONNREFUSED: 'Connection refused (ECONNREFUSED)',
+  ECONNRESET: 'Connection reset (ECONNRESET)',
+  ETIMEDOUT: 'Connection timed out (ETIMEDOUT)',
+  EHOSTUNREACH: 'Host unreachable (EHOSTUNREACH)',
+  UND_ERR_CONNECT_TIMEOUT: 'Connection timed out (UND_ERR_CONNECT_TIMEOUT)',
+  ENOTFOUND: 'Host not found (ENOTFOUND)',
+  EPIPE: 'Connection closed unexpectedly (EPIPE)',
+});
+
+function describeSafeError(err, label) {
+  if (err instanceof Refusal) {
+    if (err.status) return `${label} returned HTTP ${err.status}.`;
+    if (err.code === 'egress_blocked') return `Blocked: ${label} URL must be local or Tailscale.`;
+    if (err.code === 'ai_auth' || err.code === 'auth' || err.code === 'forbidden') {
+      return `${label} authentication failed.`;
+    }
+    if (err.code === 'network') return `${label} network request failed.`;
+    return `${label} request failed.`;
+  }
+  const code = String(err?.cause?.code || err?.code || '');
+  if (Object.prototype.hasOwnProperty.call(ERROR_CODE_LABELS, code)) return ERROR_CODE_LABELS[code];
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'Connection timed out';
+  if (err?.name === 'SyntaxError') return `${label} returned invalid JSON.`;
+  return `${label} connection failed.`;
+}
+
+function formatOmlxError(err) {
   if (err instanceof Refusal && err.status === 404) {
     return 'oMLX returned HTTP 404. Check that the oMLX URL ends with /v1.';
   }
-  const raw = err instanceof Error ? err.message : String(err);
-  const causeCode = err?.cause?.code || err?.code || '';
-  const detail = causeCode && !raw.includes(causeCode) ? `${raw} (${causeCode})` : raw;
-  return redactSecret(detail, [apiKey]);
+  if (err instanceof Refusal && (err.status === 401 || err.status === 403)) {
+    return `oMLX rejected the API key (HTTP ${err.status}). Check your local API key.`;
+  }
+  return describeSafeError(err, 'oMLX');
 }
 
 export async function testOmlxConnection({
@@ -201,7 +234,7 @@ export async function testOmlxConnection({
         }
         continue;
       }
-      const reason = formatOmlxError(err, apiKey);
+      const reason = formatOmlxError(err);
       const exhaustedStartup = transient && startupWaitMs > 0;
       const message = exhaustedStartup
         ? `oMLX did not respond within ${Math.round(startupWaitMs / 1000)}s (${attempts} attempts): ${reason}. Check that oMLX is running.`
@@ -253,6 +286,18 @@ export async function testFastmailConnection({
     };
   }
   const startedAt = nowImpl();
+  try {
+    assertAllowedJmapUrl(sessionUrl);
+  } catch {
+    return {
+      ok: false,
+      connector: 'fastmail',
+      state: 'failed',
+      latencyMs: 0,
+      attempts: 1,
+      message: 'Fastmail JMAP endpoint must use https:// (or loopback http:// for local tests).',
+    };
+  }
   try {
     const session = await jmapFetchJson(fetchImpl, sessionUrl, apiToken, null, { signal, timeoutMs: 10_000 });
     const accountId = session?.primaryAccounts?.['urn:ietf:params:jmap:mail'];
@@ -339,14 +384,13 @@ export async function testFastmailConnection({
         message: `Fastmail rejected the API token (HTTP ${err.status}). Check that your read-only token is valid.`,
       };
     }
-    const reason = redactSecret(err instanceof Error ? err.message : String(err), [apiToken]);
     return {
       ok: false,
       connector: 'fastmail',
       state: 'failed',
       latencyMs,
       attempts: 1,
-      message: `Fastmail test failed: ${reason}`,
+      message: `Fastmail test failed: ${describeSafeError(err, 'Fastmail')}`,
     };
   }
 }
@@ -397,17 +441,27 @@ export async function testSqlCipherConnection({
         : 'SQLCipher Bearer token is not set. Paste a token to test (or leave unconfigured to use the local encrypted SQLite vault).',
     };
   }
-  let adapter;
-  try {
-    adapter = new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scToken, fetchImpl });
-  } catch (err) {
+  if (!isLocalOrTailscaleUrl(scUrl)) {
     return {
       ok: false,
       connector: 'sqlcipher',
       state: 'failed',
       latencyMs: 0,
       attempts: 1,
-      message: redactSecret(err instanceof Error ? err.message : String(err), [scToken]),
+      message: 'Refused non-local SQLCipher daemon URL. Only localhost/127.0.0.1 or Tailscale is allowed.',
+    };
+  }
+  let adapter;
+  try {
+    adapter = new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scToken, fetchImpl });
+  } catch {
+    return {
+      ok: false,
+      connector: 'sqlcipher',
+      state: 'failed',
+      latencyMs: 0,
+      attempts: 1,
+      message: 'Invalid SQLCipher daemon URL.',
     };
   }
   const startedAt = nowImpl();
@@ -452,7 +506,7 @@ export async function testSqlCipherConnection({
       state: 'failed',
       latencyMs,
       attempts: 1,
-      message: `SQLCipher test failed: ${redactSqlCipherError(err, adapter)}`,
+      message: `SQLCipher test failed: ${describeSafeError(err, 'SQLCipher daemon')}`,
     };
   }
 }
