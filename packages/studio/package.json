@@ -15,6 +15,7 @@
     "intake": "node src/intake.mjs",
     "fastmail-intake": "node src/fastmail-intake.mjs",
     "settings": "node src/app-settings.mjs",
+    "tls-init": "node src/tls-setup.mjs",
     "test": "node ../../scripts/run-ceiling.mjs node --test test/*.test.mjs"
   }
 }

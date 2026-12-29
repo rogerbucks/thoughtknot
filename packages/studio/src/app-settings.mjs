@@ -29,6 +29,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   fastmailSessionUrl: 'https://api.fastmail.com/jmap/session',
   fastmailMailbox: 'References',
   omlxUrl: 'http://127.0.0.1:8080/v1',
+  tlsCertPath: '',
+  tlsKeyPath: '',
   tier1Markers: [],
   settingsKeychainService: DEFAULT_SETTINGS_KEYCHAIN_SERVICE,
   settingsKeychainAccount: DEFAULT_SETTINGS_KEYCHAIN_ACCOUNT,
@@ -137,6 +139,8 @@ export class AppSettingsStore {
       ...merged,
       resolvedVaultRoot: merged.vaultRoot ? expandHome(merged.vaultRoot, this.homeDir) : '',
       resolvedMcpBridgeJsPath: merged.mcpBridgeJsPath ? expandHome(merged.mcpBridgeJsPath, this.homeDir) : '',
+      resolvedTlsCertPath: merged.tlsCertPath ? expandHome(merged.tlsCertPath, this.homeDir) : '',
+      resolvedTlsKeyPath: merged.tlsKeyPath ? expandHome(merged.tlsKeyPath, this.homeDir) : '',
     };
   }
 
