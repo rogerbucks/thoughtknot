@@ -18,6 +18,12 @@ export const PRIORITY_ORDER = Object.freeze({
   critical: 4,
 });
 
+export const DEFAULT_NOTIFICATIONS = Object.freeze({
+  min_priority: 'high',
+  macos_notify: false,
+  email_to: '',
+});
+
 export const WATCHER_TEMPLATES = Object.freeze([
   {
     template_id: 'cyber-cisa-kev',
@@ -45,6 +51,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
       raise_risks_at: 'high',
       raise_signals_at: 'medium',
     },
+    notifications: { ...DEFAULT_NOTIFICATIONS },
   },
   {
     template_id: 'cyber-acsc',
@@ -72,6 +79,35 @@ export const WATCHER_TEMPLATES = Object.freeze([
       raise_risks_at: 'high',
       raise_signals_at: 'medium',
     },
+    notifications: { ...DEFAULT_NOTIFICATIONS },
+  },
+  {
+    template_id: 'cyber-ncsc-uk',
+    name: 'Cyber Alerts · UK NCSC Advisories',
+    description: 'Daily pull of UK National Cyber Security Centre alerts into sources/ with asset triage.',
+    schedule: { cadence: 'daily', interval_minutes: 1440 },
+    source: {
+      adapter: 'rss',
+      url: 'https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml',
+      allowed_hosts: ['www.ncsc.gov.uk', 'ncsc.gov.uk'],
+      mailbox: '',
+      max_items: 20,
+    },
+    applicability: {
+      use_assets: true,
+      keywords: ['macos', 'apple', 'node', 'chrome', 'openssl', 'vpn'],
+      min_severity: 'medium',
+      only_exploited: false,
+      skip_empty: true,
+    },
+    analysis: {
+      mode: 'deterministic',
+      model: '',
+      preset_id: 'tufte-doc',
+      raise_risks_at: 'high',
+      raise_signals_at: 'medium',
+    },
+    notifications: { ...DEFAULT_NOTIFICATIONS },
   },
   {
     template_id: 'fastmail-alerts',
@@ -99,6 +135,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
       raise_risks_at: 'high',
       raise_signals_at: 'medium',
     },
+    notifications: { ...DEFAULT_NOTIFICATIONS },
   },
   {
     template_id: 'custom-https-feed',
@@ -126,6 +163,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
       raise_risks_at: 'high',
       raise_signals_at: 'medium',
     },
+    notifications: { ...DEFAULT_NOTIFICATIONS },
   },
 ]);
 
@@ -154,6 +192,31 @@ export function isWatcherDue(watcher, nowMs = Date.now()) {
 function cleanStringList(input) {
   const raw = Array.isArray(input) ? input : typeof input === 'string' ? input.split(/[\n,]+/) : [];
   return [...new Set(raw.map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 100);
+}
+
+const SAFE_ALERT_EMAIL_RE = /^[^\s@<>,;"'\\]+@[^\s@<>,;"'\\]+\.[^\s@<>,;"'\\]{2,}$/;
+
+export function normaliseAlertEmail(val) {
+  const email = String(val ?? '').trim();
+  if (!email) return '';
+  if (email.length > 254 || !SAFE_ALERT_EMAIL_RE.test(email)) {
+    throw new Refusal('schema', `Invalid notification email address: "${email.slice(0, 64)}".`);
+  }
+  return email;
+}
+
+function normaliseNotifications(notifIn, existingNotif) {
+  const src = isPlainObject(notifIn) ? notifIn : {};
+  const prev = isPlainObject(existingNotif) ? existingNotif : DEFAULT_NOTIFICATIONS;
+  const rawMin = src.min_priority !== undefined ? src.min_priority : prev.min_priority;
+  const level = normalisePriorityLevel(rawMin, 'high');
+  const minPriority = level === 'not_applicable' ? 'high' : level;
+  const rawEmail = src.email_to !== undefined ? src.email_to : prev.email_to;
+  return {
+    min_priority: minPriority,
+    macos_notify: Boolean(src.macos_notify ?? prev.macos_notify ?? false),
+    email_to: normaliseAlertEmail(rawEmail),
+  };
 }
 
 function normalisePriorityLevel(val, fallback) {
@@ -196,6 +259,7 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
 
   const appIn = isPlainObject(input.applicability) ? input.applicability : existing?.applicability || {};
   const anaIn = isPlainObject(input.analysis) ? input.analysis : existing?.analysis || {};
+  const notifIn = isPlainObject(input.notifications) ? input.notifications : existing?.notifications || {};
   const mode = String(anaIn.mode || 'deterministic').toLowerCase() === 'omlx' ? 'omlx' : 'deterministic';
 
   return {
@@ -233,6 +297,7 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
       raise_risks_at: normalisePriorityLevel(anaIn.raise_risks_at, 'high'),
       raise_signals_at: normalisePriorityLevel(anaIn.raise_signals_at, 'medium'),
     },
+    notifications: normaliseNotifications(notifIn, existing?.notifications),
     last_status: String(input.last_status ?? existing?.last_status ?? 'idle'),
     last_summary: input.last_summary !== undefined ? input.last_summary : (existing?.last_summary ?? null),
     rev: existing && typeof existing.rev === 'number' ? existing.rev + 1 : 1,
@@ -252,5 +317,6 @@ export function createWatcherFromTemplate(templateId, overrides = {}) {
     source: { ...tpl.source, ...(overrides.source || {}) },
     applicability: { ...tpl.applicability, ...(overrides.applicability || {}) },
     analysis: { ...tpl.analysis, ...(overrides.analysis || {}) },
+    notifications: { ...(tpl.notifications || DEFAULT_NOTIFICATIONS), ...(overrides.notifications || {}) },
   });
 }
