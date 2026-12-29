@@ -2,7 +2,7 @@
 
 The detail behind [AGENTS.md](../../AGENTS.md). Read the part you need when you need it.
 
-ThoughtKnot now lives in `packages/studio/` (Node 24+ PWA and Tier 2 MCP App). Legacy packages (`core`, `research`,
+ThoughtKnot now lives in `packages/thoughtknot/` (Node 24+ PWA and Tier 2 MCP App). Legacy packages (`core`, `research`,
 `graph-spec`, `python`, `swift`, `requirements/`, `docker/`) and older scripts (`tests-first.mjs`,
 `build-status-run.mjs`, `plain-docs.mjs`, and similar) are archived at git tag `archive/pre-studio-streamline`.
 
@@ -12,8 +12,8 @@ ThoughtKnot now lives in `packages/studio/` (Node 24+ PWA and Tier 2 MCP App). L
   a short expected and actual (cut at 200 characters), and the first stack frame in our code. Tests' own logging is
   dropped.
 - `npm test` — the same suite, verbosely.
-- `npm run db:rehearsal --workspace packages/studio` — database rehearsal check (also run by `pre-push`).
-- Never run bare `node --test`: only `npm test`, `npm run test:ai`, and `npm test --workspace packages/studio` are
+- `npm run db:rehearsal --workspace packages/thoughtknot` — database rehearsal check (also run by `pre-push`).
+- Never run bare `node --test`: only `npm test`, `npm run test:ai`, and `npm test --workspace packages/thoughtknot` are
   capped by `scripts/run-ceiling.mjs`. Its line `run-ceiling: stopped the run …` means a test runs away: fix the test.
 
 ## Which model, and when to use a helper
@@ -54,7 +54,7 @@ npm run lint
 npm run format:check
 node scripts/check-classification.mjs --all
 node scripts/check-data-guard.mjs --all
-npm run db:rehearsal --workspace packages/studio
+npm run db:rehearsal --workspace packages/thoughtknot
 ```
 
 On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`. Not the whole run.
@@ -87,7 +87,7 @@ Keep every SQLite database fast from its first table onwards. Do not rely on mem
 check each change for you.
 
 - **One way to open a database:** In Node code, open SQLite only through
-  [packages/studio/src/sqlite-kit.mjs](../../packages/studio/src/sqlite-kit.mjs) (`openSqlite`, `migrateSqlite`,
+  [packages/thoughtknot/src/sqlite-kit.mjs](../../packages/thoughtknot/src/sqlite-kit.mjs) (`openSqlite`, `migrateSqlite`,
   `runInTransaction`, `closeSqlite`).
 - **Version every schema change:** Use `PRAGMA user_version` with ordered migrations inside `migrateSqlite`. Never edit
   a live table ad hoc without a migration step and an upgrade test.
@@ -95,7 +95,7 @@ check each change for you.
   `runInTransaction` (or `sqliteBackend`'s transaction wrapper). Write freshness or version markers last so a failed
   write can never look fresh.
 - **Prove every hot query with a plan check:** Add every new `WHERE`, `DELETE`, `JOIN` or `ORDER BY` query to the
-  `EXPLAIN QUERY PLAN` suite in [packages/studio/test/sqlite-kit.test.mjs](../../packages/studio/test/sqlite-kit.test.mjs).
+  `EXPLAIN QUERY PLAN` suite in [packages/thoughtknot/test/sqlite-kit.test.mjs](../../packages/thoughtknot/test/sqlite-kit.test.mjs).
   An unintended full-table `SCAN` or `USE TEMP B-TREE` fails the run.
 - **Keep private search in memory:** Tier 1 (`private/`) indexes must open `:memory:` with the `memory` profile only.
   Never write private plaintext to a disk `.sqlite` file.
@@ -103,8 +103,8 @@ check each change for you.
 ## Where things live
 
 - [CONTRIBUTING.md](../../CONTRIBUTING.md) — conventions, checks, signing off, and workflow permissions.
-- [packages/studio/GUIDE.md](../../packages/studio/GUIDE.md) — Studio layout, storage rules, and tests.
-- [packages/studio/AGENTS.md](../../packages/studio/AGENTS.md) — Studio-specific agent instructions.
+- [packages/thoughtknot/GUIDE.md](../../packages/thoughtknot/GUIDE.md) — app layout, storage rules, and tests.
+- [packages/thoughtknot/AGENTS.md](../../packages/thoughtknot/AGENTS.md) — app-specific agent instructions.
 - `test/policy.test.js` — repository policy checks (licence, exact pins, allowed runtime deps, SHA-pinned Actions).
 - `scripts/` — command-line checks and helpers (`check-classification.mjs`, `check-data-guard.mjs`, `check-parse.mjs`,
   `code-scan.mjs`, `git-env.mjs`, `notices.mjs`, `pre-push.mjs`, `quality-secrets.mjs`, `quiet-reporter.mjs`,

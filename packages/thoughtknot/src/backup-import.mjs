@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+// Deterministic ThoughtKnot backup importer (CLI + library).
+// Imports all 27 collections + recycle bin + versions into the open-file vault,
+// sealing bin & versions with AES-256-GCM when importing into private/.
+// Kept binary files in backup.files are counted and reported honestly as skipped
+// (binary attachment extraction is handled separately).
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sealBuffer } from './crypto-vault.mjs';
+import { resolveEnv } from './mcp-html.mjs';
+import { RESTORED_COLLECTIONS, Refusal, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
+import { VaultStore } from './vault-store.mjs';
+
+function fingerprint(obj) {
+  const copy = { ...obj };
+  if (isPlainObject(copy.control)) {
+    const { updated_at: _u, created_at: _c, ...rest } = copy.control;
+    copy.control = rest;
+  }
+  return crypto.createHash('sha256').update(JSON.stringify(copy)).digest('hex');
+}
+
+function collectRecordsFromBackup(backup) {
+  if (!isPlainObject(backup)) {
+    throw new Refusal('schema', 'Backup file must contain a JSON object.');
+  }
+  const sourceMap = isPlainObject(backup.collections) ? backup.collections : backup;
+  const records = [];
+  for (const collection of RESTORED_COLLECTIONS) {
+    const raw = sourceMap[collection];
+    if (!raw) continue;
+    if (Array.isArray(raw)) {
+      for (const rec of raw) {
+        if (isPlainObject(rec)) records.push({ collection, id: rec.id, record: rec });
+      }
+    } else if (isPlainObject(raw)) {
+      for (const [id, rec] of Object.entries(raw)) {
+        if (isPlainObject(rec)) records.push({ collection, id: rec.id || id, record: { ...rec, id: rec.id || id } });
+      }
+    }
+  }
+  return records;
+}
+
+export function planBackupImport(store, backup, { zone = 'research' } = {}) {
+  const entries = collectRecordsFromBackup(backup);
+  const plan = {
+    zone,
+    totalInFile: entries.length,
+    toAdd: [],
+    toReplace: [],
+    unchanged: [],
+    skipped: [],
+    binCount: Array.isArray(backup.bin) ? backup.bin.length : 0,
+    versionsCount: Array.isArray(backup.versions) ? backup.versions.length : 0,
+    filesSkipped: Array.isArray(backup.files) ? backup.files.length : 0,
+  };
+
+  for (const { collection, id, record } of entries) {
+    if (!isSafeId(id)) {
+      plan.skipped.push({ collection, id: String(id), reason: 'Invalid record id.' });
+      continue;
+    }
+    if (record.shared === true) {
+      plan.skipped.push({ collection, id, reason: 'Shared records are left out of a personal vault.' });
+      continue;
+    }
+    const existing = store.get(zone, collection, id);
+    try {
+      const normalised = checkRecordSave({
+        collection,
+        id,
+        record,
+        zone,
+        source: 'restore',
+        stored: existing,
+      });
+      if (!existing) {
+        plan.toAdd.push({ collection, id, record: normalised, sha256: fingerprint(normalised) });
+      } else if (fingerprint(existing) === fingerprint(normalised)) {
+        plan.unchanged.push({ collection, id });
+      } else {
+        plan.toReplace.push({ collection, id, record: normalised, sha256: fingerprint(normalised) });
+      }
+    } catch (err) {
+      plan.skipped.push({ collection, id, reason: err.message });
+    }
+  }
+  return plan;
+}
+
+function writeHistoryBlob(store, zone, name, rows) {
+  const metaDir = path.join(store.zoneDir(zone), '_history');
+  fs.mkdirSync(metaDir, { recursive: true, mode: zone === 'private' ? 0o700 : 0o755 });
+  const plain = JSON.stringify(rows, null, 2) + '\n';
+  if (zone === 'private') {
+    const key = store.keyRing.requireKey();
+    const env = sealBuffer(Buffer.from(plain, 'utf8'), key, '_history', name);
+    fs.writeFileSync(path.join(metaDir, `${name}.sealed.json`), JSON.stringify(env, null, 2) + '\n', { mode: 0o600 });
+    return;
+  }
+  fs.writeFileSync(path.join(metaDir, `${name}.json`), plain, { mode: 0o644 });
+}
+
+export function applyBackupImport(store, backup, { zone = 'research', dryRun = false } = {}) {
+  const plan = planBackupImport(store, backup, { zone });
+  if (dryRun) {
+    return {
+      dryRun: true,
+      zone,
+      counts: {
+        totalInFile: plan.totalInFile,
+        add: plan.toAdd.length,
+        replace: plan.toReplace.length,
+        unchanged: plan.unchanged.length,
+        skipped: plan.skipped.length,
+        bin: plan.binCount,
+        versions: plan.versionsCount,
+        filesSkipped: plan.filesSkipped,
+      },
+      skipped: plan.skipped,
+    };
+  }
+
+  for (const item of [...plan.toAdd, ...plan.toReplace]) {
+    store.save({
+      zone,
+      collection: item.collection,
+      id: item.id,
+      record: item.record,
+      source: 'restore',
+    });
+  }
+
+  let binSaved = 0;
+  let versionsSaved = 0;
+  if (Array.isArray(backup.bin) && backup.bin.length > 0) {
+    writeHistoryBlob(store, zone, 'bin', backup.bin);
+    binSaved = backup.bin.length;
+  }
+  if (Array.isArray(backup.versions) && backup.versions.length > 0) {
+    writeHistoryBlob(store, zone, 'versions', backup.versions);
+    versionsSaved = backup.versions.length;
+  }
+
+  const indexResult = store.rebuildIndex(zone);
+  return {
+    dryRun: false,
+    zone,
+    counts: {
+      totalInFile: plan.totalInFile,
+      added: plan.toAdd.length,
+      replaced: plan.toReplace.length,
+      unchanged: plan.unchanged.length,
+      skipped: plan.skipped.length,
+      binSaved,
+      versionsSaved,
+      filesSkipped: plan.filesSkipped,
+      indexed: indexResult.indexed,
+    },
+    skipped: plan.skipped,
+  };
+}
+
+function parseArgs(argv) {
+  const opts = { zone: 'research', dryRun: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--backup') opts.backup = argv[++i];
+    else if (arg === '--vault') opts.vault = argv[++i];
+    else if (arg === '--zone') opts.zone = argv[++i];
+    else if (arg === '--dry-run') opts.dryRun = true;
+    else if (arg === '--passphrase-env') opts.passphraseEnv = argv[++i];
+  }
+  return opts;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const opts = parseArgs(process.argv.slice(2));
+  if (!opts.backup || !opts.vault) {
+    console.error(
+      'Usage: node src/backup-import.mjs --backup <file.json> --vault <dir> [--zone research|private] [--dry-run]',
+    );
+    process.exit(2);
+  }
+  const store = new VaultStore(opts.vault);
+  if (opts.zone === 'private') {
+    const pass = opts.passphraseEnv
+      ? process.env[opts.passphraseEnv] || process.env.STUDIO_VAULT_PASSPHRASE
+      : resolveEnv('THOUGHTKNOT_VAULT_PASSPHRASE', 'STUDIO_VAULT_PASSPHRASE');
+    if (!pass) {
+      console.error('Private zone import requires THOUGHTKNOT_VAULT_PASSPHRASE (or --passphrase-env).');
+      process.exit(2);
+    }
+    if (!store.keyRing.isInitialised()) store.keyRing.init(pass);
+    else store.keyRing.unlockWithPassphrase(pass);
+  }
+  const backup = JSON.parse(fs.readFileSync(opts.backup, 'utf8'));
+  const result = applyBackupImport(store, backup, { zone: opts.zone, dryRun: opts.dryRun });
+  console.log(JSON.stringify(result, null, 2));
+}

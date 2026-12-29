@@ -1,6 +1,6 @@
 # ThoughtKnot
 
-ThoughtKnot is a local-first visual thinking, mission, and research studio (`packages/studio/`). It runs as a Node 24+
+ThoughtKnot is a local-first visual thinking, mission, and research workspace (`packages/thoughtknot/`). It runs as a Node 24+
 local web app (PWA) and a Tier 2 MCP App, with native browser ES modules and no build step.
 
 Legacy packages (`core`, `research`, `graph-spec`, `python`, `swift`, `requirements/`, `docker/`) were archived at git
@@ -12,11 +12,11 @@ tag `archive/pre-studio-streamline`.
 | --- | --- |
 | Know what it sends, and when | [Privacy and network use](#privacy-and-network-use) |
 | Build it or change it | [Developing](#developing) and [CONTRIBUTING.md](CONTRIBUTING.md) |
-| Explore the Studio package | [packages/studio/GUIDE.md](packages/studio/GUIDE.md) and [packages/studio/README.md](packages/studio/README.md) |
+| Explore the app package | [packages/thoughtknot/GUIDE.md](packages/thoughtknot/GUIDE.md) and [packages/thoughtknot/README.md](packages/thoughtknot/README.md) |
 
 ## What is here
 
-- `packages/studio/`: the local-first visual thinking, mission, and research studio (`src/`, `src/migrations/`, `web/`,
+- `packages/thoughtknot/`: the local-first visual thinking, mission, and research app (`src/`, `src/migrations/`, `web/`,
   and `test/`).
 - `scripts/`: repository checks and test helpers (`check-classification.mjs`, `check-data-guard.mjs`,
   `check-parse.mjs`, `code-scan.mjs`, `notices.mjs`, `pre-push.mjs`, `quiet-reporter.mjs`, `run-ceiling.mjs`).
@@ -32,7 +32,7 @@ long, and how to delete it.
 
 ThoughtKnot stores data in a two-zone local vault:
 
-- **`research/` (Tier 2):** plain JSON files and a rebuildable FTS5 cache (`research/.cache/studio.sqlite`).
+- **`research/` (Tier 2):** plain JSON files and a rebuildable FTS5 cache (`research/.cache/thoughtknot.sqlite`).
 - **`private/` (Tier 1):** sealed per record with AES-256-GCM / SQLite3MC. When unlocked, the key and search index stay
   strictly in RAM (`:memory:`) and clear on lock or exit. Tier 1 never crosses the MCP server or cloud tools.
 
@@ -51,7 +51,7 @@ npm start
 To run the Tier 2 MCP server instead:
 
 ```sh
-STUDIO_VAULT_ROOT=/path/to/vault npm run mcp
+THOUGHTKNOT_VAULT_ROOT=/path/to/vault npm run mcp
 ```
 
 ### Checks and tests
@@ -63,7 +63,7 @@ npm run lint
 npm run format:check
 node scripts/check-classification.mjs --all
 node scripts/check-data-guard.mjs --all
-npm run db:rehearsal --workspace packages/studio
+npm run db:rehearsal --workspace packages/thoughtknot
 ```
 
 Never run bare `node --test`; `npm test` and `npm run test:ai` are capped by `scripts/run-ceiling.mjs`.

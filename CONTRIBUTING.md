@@ -5,7 +5,7 @@ release. Ideas, questions and bug reports are welcome in
 [GitHub Discussions](https://github.com/rogerbucks/thoughtknot/discussions), which anyone may join. To ask to join as a
 collaborator, start a discussion there and say what you would like to work on.
 
-ThoughtKnot lives in `packages/studio/` (a local-first Node 24+ PWA and Tier 2 MCP App). Legacy packages (`core`,
+ThoughtKnot lives in `packages/thoughtknot/` (a local-first Node 24+ PWA and Tier 2 MCP App). Legacy packages (`core`,
 `research`, `graph-spec`, `python`, `swift`, `requirements/`, `docker/`) and older scripts such as
 `scripts/tests-first.mjs` and `scripts/build-status-run.mjs` were archived at git tag `archive/pre-studio-streamline`.
 
@@ -32,7 +32,7 @@ npm run lint
 npm test
 node scripts/check-classification.mjs --all
 node scripts/check-data-guard.mjs --all
-npm run db:rehearsal --workspace packages/studio
+npm run db:rehearsal --workspace packages/thoughtknot
 ```
 
 - **`npm run test:ai`** runs the full test suite quietly (one line when all pass, concise failure summaries otherwise).
@@ -74,7 +74,7 @@ problems in private, as [SECURITY.md](SECURITY.md) says, never in a public issue
 - **Linter:** ESLint (`eslint.config.mjs`) via `npm run lint` with `--max-warnings 0`.
 - **Pinned tools:** Dependencies are pinned to exact versions, install scripts are disabled (`.npmrc`), and tests use
   Node's built-in test runner only. `test/policy.test.js` checks these rules.
-- **Files:** kebab-case (`sqlite-kit.mjs`). Tests mirror code under `packages/studio/test/*.test.mjs`.
+- **Files:** kebab-case (`sqlite-kit.mjs`). Tests mirror code under `packages/thoughtknot/test/*.test.mjs`.
 - **Names:** PascalCase for classes and types, camelCase for functions, methods and variables, `UPPER_SNAKE` for
   module-level constants. Prefix unused parameters with `_`.
 - **Tier boundary:** Tier 1 (`private/`) stays strictly local and in RAM (`:memory:`) when unlocked. It never crosses
@@ -82,11 +82,11 @@ problems in private, as [SECURITY.md](SECURITY.md) says, never in a public issue
 
 ## Layout
 
-- `packages/studio/src/`: Node 24+ server, SQLite3MC engine, two-zone vault store, intake, watchers, and MCP server.
-  Guide: [packages/studio/GUIDE.md](packages/studio/GUIDE.md).
-- `packages/studio/src/migrations/`: Versioned SQLite3MC schema migrations.
-- `packages/studio/web/`: Native browser ES module PWA and MCP App shell.
-- `packages/studio/test/`: Node built-in test suite for Studio (`*.test.mjs`).
+- `packages/thoughtknot/src/`: Node 24+ server, SQLite3MC engine, two-zone vault store, intake, watchers, and MCP server.
+  Guide: [packages/thoughtknot/GUIDE.md](packages/thoughtknot/GUIDE.md).
+- `packages/thoughtknot/src/migrations/`: Versioned SQLite3MC schema migrations.
+- `packages/thoughtknot/web/`: Native browser ES module PWA and MCP App shell.
+- `packages/thoughtknot/test/`: Node built-in test suite (`*.test.mjs`).
 - `scripts/`: Repo checks and helpers (`check-classification.mjs`, `check-data-guard.mjs`, `check-parse.mjs`,
   `code-scan.mjs`, `git-env.mjs`, `notices.mjs`, `pre-push.mjs`, `quality-secrets.mjs`, `quiet-reporter.mjs`,
   `run-ceiling.mjs`).

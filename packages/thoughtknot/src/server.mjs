@@ -1,0 +1,281 @@
+#!/usr/bin/env node
+// Hardened zero-dependency ThoughtKnot HTTP + SSE bridge server.
+// Security invariants:
+// - Never injects secrets into HTML.
+// - All /api/* endpoints (except minimal /api/health & /api/auth/login) require an HttpOnly
+//   SameSite=Strict session cookie; mutating calls also enforce Origin/Host + CSRF token.
+// - Host Confirm requires an explicit record digest match so stale/silent promotions fail.
+// - Tier 1 search index stays strictly in RAM (:memory:); SIGTERM/SIGINT lock & clear keys.
+
+import crypto from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { AppSettingsStore } from './app-settings.mjs';
+import { translateSqliteConstraintError } from './core-constraints.mjs';
+import { createStudioMcpHandler } from './mcp-handlers.mjs';
+import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot, resolveEnv } from './mcp-html.mjs';
+import { OmlxClient } from './omlx-client.mjs';
+import { Refusal } from './schema.mjs';
+import { handleCoreRoutes } from './server-core-routes.mjs';
+import {
+  SESSION_COOKIE,
+  handleAiRoutes,
+  handleHostRoutes,
+  handlePublicAuthRoutes,
+  handleSqlCipherRoutes,
+  handleZoneAndRpcRoutes,
+  parseCookies,
+  timingSafeEqualStr,
+} from './server-routes.mjs';
+import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
+import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
+import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
+import { loadTlsOptions } from './tls-setup.mjs';
+import { VaultStore } from './vault-store.mjs';
+import { handleWatcherRoutes, startWatcherScheduler } from './watcher-daemon.mjs';
+
+function isAllowedHostHeader(hostHeader) {
+  if (!hostHeader) return false;
+  const host = String(hostHeader)
+    .toLowerCase()
+    .replace(/:\d+$/, '')
+    .replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+  if (host.endsWith('.ts.net')) return true;
+  const m = /^100\.(\d+)\.\d+\.\d+$/.exec(host);
+  return Boolean(m && Number(m[1]) >= 64 && Number(m[1]) <= 127);
+}
+
+function checkOriginAndHost(req, method) {
+  if (!isAllowedHostHeader(req.headers.host)) throw new Refusal('auth', 'Disallowed Host header.');
+  if (method === 'GET' || method === 'HEAD') return;
+  const origin = req.headers.origin;
+  if (!origin) return;
+  let originHost;
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    throw new Refusal('auth', 'Malformed Origin header.');
+  }
+  if (originHost !== String(req.headers.host || '').toLowerCase()) {
+    throw new Refusal('auth', 'Cross-origin mutating request refused.');
+  }
+}
+
+function requireSession(req, method, sessions) {
+  const cookies = parseCookies(req.headers.cookie);
+  const sid = cookies[SESSION_COOKIE] || cookies.tk_studio_sid;
+  const sess = sid ? sessions.get(sid) : null;
+  if (!sess || sess.expiresAt <= Date.now()) {
+    if (sid) sessions.delete(sid);
+    throw new Refusal('auth', 'Session sign-in required.');
+  }
+  if (method !== 'GET' && method !== 'HEAD') {
+    const csrf = req.headers['x-thoughtknot-csrf'] || req.headers['x-studio-csrf'] || '';
+    if (!timingSafeEqualStr(String(csrf), sess.csrf)) {
+      throw new Refusal('auth', 'Missing or invalid CSRF token.');
+    }
+  }
+  return sess;
+}
+
+async function dispatchRequest(req, res, deps) {
+  const method = (req.method || 'GET').toUpperCase();
+  const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+  if (isHttps) res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
+  try {
+    checkOriginAndHost(req, method);
+    let url;
+    try {
+      url = new URL(req.url || '/', `${isHttps ? 'https' : 'http'}://${req.headers.host || 'localhost'}`);
+    } catch {
+      throw new Refusal('schema', 'Malformed request URL or Host header.');
+    }
+    const pathname = url.pathname;
+    if (serveStaticOrStudio(method, pathname, res)) return;
+    const ctx = { req, res, method, pathname, url, ...deps };
+    if (await handlePublicAuthRoutes(ctx)) return;
+    ctx.sess = requireSession(req, method, deps.sessions);
+    if (await handleHostRoutes(ctx)) return;
+    if (await handleCoreRoutes(ctx)) return;
+    if (await handleZoneAndRpcRoutes(ctx)) return;
+    if (await handleWatcherRoutes(ctx)) return;
+    if (await handleSqlCipherRoutes(ctx)) return;
+    if (await handleAiRoutes(ctx)) return;
+    sendJson(res, 404, { error: 'Unknown API route.' });
+  } catch (err) {
+    const mapped = err instanceof Refusal ? err : translateSqliteConstraintError(err);
+    if (mapped) {
+      sendJson(res, statusForRefusal(mapped.code), { code: mapped.code, error: mapped.message });
+      return;
+    }
+    sendJson(res, 500, { code: 'internal', error: 'Internal server error.' });
+  }
+}
+
+function wirePrivateSqliteLifecycle(store, coordinator) {
+  const openIfUnlocked = () => {
+    if (store.keyRing.isUnlocked()) coordinator.openPrivate(store.keyRing);
+  };
+  for (const method of ['init', 'unlockWithPassphrase', 'unlockWithRecoveryKey']) {
+    const orig = store.keyRing[method].bind(store.keyRing);
+    store.keyRing[method] = (...args) => {
+      const res = orig(...args);
+      openIfUnlocked();
+      return res;
+    };
+  }
+  for (const method of ['initAsync', 'unlockWithPassphraseAsync']) {
+    const orig = store.keyRing[method].bind(store.keyRing);
+    store.keyRing[method] = async (...args) => {
+      const res = await orig(...args);
+      openIfUnlocked();
+      return res;
+    };
+  }
+  const origLock = store.keyRing.lock.bind(store.keyRing);
+  store.keyRing.lock = () => {
+    coordinator.lockPrivate();
+    return origLock();
+  };
+}
+
+export function createStudioServer({
+  vaultRoot = resolveDefaultVaultRoot(),
+  accessSecret = resolveEnv('THOUGHTKNOT_SESSION_SECRET', 'STUDIO_SESSION_SECRET') ||
+    crypto.randomBytes(24).toString('hex'),
+  omlx = new OmlxClient(),
+  sqlcipher = null,
+  researchKeyProvider = null,
+  researchKeyHex = null,
+  dbPollMs = 500,
+  settingsStore = null,
+  configDir = resolveConfigDir(),
+  tls = null,
+  tlsCertPath = '',
+  tlsKeyPath = '',
+  autoLockMs = Number(resolveEnv('THOUGHTKNOT_AUTO_LOCK_MS', 'STUDIO_AUTO_LOCK_MS', String(30 * 60 * 1000))),
+  startWatchers = false,
+  watcherPollMs = 60_000,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const appSettings = settingsStore || new AppSettingsStore({ configDir });
+  const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
+  const store = new VaultStore(vaultRoot, { autoLockMs, keepIndexOpen: true });
+  const coordinator = new StudioSqliteCoordinator({
+    vaultRoot,
+    ownerRole: 'server',
+    keyProvider: researchKeyProvider,
+    keyHex: researchKeyHex,
+  });
+  wirePrivateSqliteLifecycle(store, coordinator);
+  const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex);
+  const httpSqlCipher =
+    !sqlcipher && !explicitSqlite
+      ? resolveConfiguredSqlCipherAdapter({ appSettings, readKeychainSecret, fetchImpl })
+      : null;
+  const sqlcipherAdapter = sqlcipher || httpSqlCipher || coordinator.missionAdapter || null;
+  const studioRpc = createStudioMcpHandler({
+    vaultRoot,
+    store,
+    omlx,
+    sqlcipher: sqlcipherAdapter,
+    coordinator,
+    settingsStore: appSettings,
+    fetchImpl,
+  });
+  const sseClients = new Set();
+  const sessions = new Map();
+  const broadcastSse = (evt) => {
+    const payload = `data: ${JSON.stringify(evt)}\n\n`;
+    for (const res of sseClients) {
+      try {
+        res.write(payload);
+      } catch {
+        sseClients.delete(res);
+      }
+    }
+  };
+
+  const unsubscribe = store.onChange((evt) => {
+    coordinator.mirrorVaultChange(evt, store);
+    broadcastSse(evt);
+  });
+  coordinator.startDataVersionPolling({ intervalMs: dbPollMs, onExternalChange: broadcastSse });
+
+  const deps = {
+    store,
+    coordinator,
+    accessSecret,
+    omlx,
+    sqlcipherAdapter,
+    appSettings,
+    studioRpc,
+    sseClients,
+    sessions,
+    fetchImpl,
+  };
+  const watcherScheduler = startWatchers
+    ? startWatcherScheduler({
+        store,
+        zone: 'research',
+        pollMs: watcherPollMs,
+        omlxClient: omlx,
+        settingsStore: appSettings,
+        fetchImpl,
+      })
+    : null;
+  const handler = (req, res) => dispatchRequest(req, res, deps);
+  const server = tlsOpts
+    ? https.createServer({ cert: tlsOpts.cert, key: tlsOpts.key, minVersion: 'TLSv1.2' }, handler)
+    : http.createServer(handler);
+  const protocol = tlsOpts ? 'https' : 'http';
+  wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions });
+  return { server, store, coordinator, appSettings, accessSecret, protocol, tlsEnabled: Boolean(tlsOpts) };
+}
+
+function wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions }) {
+  const closeSseClients = () => {
+    for (const client of sseClients) client.end();
+    sseClients.clear();
+  };
+  const origClose = server.close.bind(server);
+  server.close = (cb) => {
+    closeSseClients();
+    server.closeAllConnections?.();
+    return origClose(cb);
+  };
+  server.on('close', () => {
+    watcherScheduler?.stop();
+    unsubscribe();
+    store.lockPrivate();
+    coordinator.close();
+    store.close();
+    sessions.clear();
+    closeSseClients();
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(resolveEnv('THOUGHTKNOT_PORT', 'STUDIO_PORT', '8787'));
+  const host = resolveEnv('THOUGHTKNOT_BIND_HOST', 'STUDIO_BIND_HOST', '127.0.0.1');
+  const vaultRoot = resolveDefaultVaultRoot(os.homedir());
+  const explicitSecret = resolveEnv('THOUGHTKNOT_SESSION_SECRET', 'STUDIO_SESSION_SECRET');
+  const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret });
+
+  const shutdown = () => {
+    store.lockPrivate();
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+
+  server.listen(port, host, () => {
+    console.log(`ThoughtKnot listening on ${protocol}://${host}:${port} (vault: ${vaultRoot})`);
+    if (!explicitSecret)
+      console.log('One-time session access code generated (set THOUGHTKNOT_SESSION_SECRET to configure).');
+  });
+}

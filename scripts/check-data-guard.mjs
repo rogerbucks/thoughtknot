@@ -41,8 +41,8 @@ const ALWAYS_BLOCKED_EXT = new Set([
 ]);
 
 const ALWAYS_BLOCKED_NAME =
-  /^(?:\.env(?:\.(?!example$|sample$|template$).+)?|id_rsa|id_ed25519|credentials\.json|studio\.json)$/i;
-const SENSITIVE_DIR = /(^|\/)(?:private|quarantine|secrets?|vault|backups?|\.studio-vault)\//i;
+  /^(?:\.env(?:\.(?!example$|sample$|template$).+)?|id_rsa|id_ed25519|credentials\.json|thoughtknot\.json|studio\.json)$/i;
+const SENSITIVE_DIR = /(^|\/)(?:private|quarantine|secrets?|vault|backups?|\.thoughtknot-vault|\.studio-vault)\//i;
 
 const DATA_EXT = new Set([
   '.pdf',
@@ -367,7 +367,7 @@ function main(argv) {
     console.error(`  ${loc} — ${p.what} (${p.rule})`);
   }
   console.error(
-    'Keep personal/vault data outside git (e.g. ~/.thoughtknot/studio-vault) or move synthetic fixtures under tests/fixtures/.',
+    'Keep personal/vault data outside git (e.g. ~/.thoughtknot/vault) or move synthetic fixtures under tests/fixtures/.',
   );
   return 1;
 }

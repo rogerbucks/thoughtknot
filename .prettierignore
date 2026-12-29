@@ -7,4 +7,4 @@ licences/
 # legacy tests-first replay records retained from pre-streamline commits (archive/pre-studio-streamline)
 test/tests-first/
 # MCP HTML shell template contains {{TOKEN}} placeholders inside <script>/<style> that Prettier rewrites as JS blocks
-packages/studio/web/mcp-shell.html
+packages/thoughtknot/web/mcp-shell.html

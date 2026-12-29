@@ -88,7 +88,7 @@
       "licence": "MIT",
       "licenceText": "texts/better-sqlite3-multiple-ciphers.MIT.txt",
       "source": "https://github.com/m4heshd/better-sqlite3-multiple-ciphers",
-      "checked": "2026-12-29, from the package's LICENSE, sqlite_version() (3.54.1), and deps/sqlite3/sqlite3.c (SQLite3 Multiple Ciphers 2.7.1). Used strictly in packages/studio/src/ as the Node storage adapter for encrypted SQLite vaults (#3115).",
+      "checked": "2026-12-29, from the package's LICENSE, sqlite_version() (3.54.1), and deps/sqlite3/sqlite3.c (SQLite3 Multiple Ciphers 2.7.1). Used strictly in packages/thoughtknot/src/ as the Node storage adapter for encrypted SQLite vaults (#3115).",
       "inside": [
         {
           "name": "SQLite3 Multiple Ciphers",

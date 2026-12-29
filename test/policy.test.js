@@ -1,13 +1,13 @@
-// Repository policy checks for ThoughtKnot (packages/studio): licence, pinned dependencies, and pinned workflows.
+// Repository policy checks for ThoughtKnot (packages/thoughtknot): licence, pinned dependencies, and pinned workflows.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { exists, read, readJSON, jsPackages, workflowFiles, usesRefs } from './repository/repo.js';
 
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const SHA_PIN = /@[0-9a-f]{40}$/;
-// Only packages/studio may declare a runtime dependency, restricted to the SQLite3MC storage engine (#3115).
+// Only packages/thoughtknot may declare a runtime dependency, restricted to the SQLite3MC storage engine (#3115).
 const RUNTIME_ALLOWED = new Set();
-const STUDIO_RUNTIME_ALLOWED = new Set(['better-sqlite3-multiple-ciphers']);
+const THOUGHTKNOT_RUNTIME_ALLOWED = new Set(['better-sqlite3-multiple-ciphers']);
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 
 const allDeps = (pkg) => ({
@@ -52,7 +52,7 @@ describe('supply chain and CI hygiene', () => {
     const workspaceNames = new Set(jsPackages().map((p) => readJSON(`${p}/package.json`).name));
     for (const p of jsPackages()) {
       const deps = Object.keys(readJSON(`${p}/package.json`).dependencies ?? {});
-      const allowed = p === 'packages/studio' ? STUDIO_RUNTIME_ALLOWED : RUNTIME_ALLOWED;
+      const allowed = p === 'packages/thoughtknot' ? THOUGHTKNOT_RUNTIME_ALLOWED : RUNTIME_ALLOWED;
       const other = deps.filter((d) => !allowed.has(d) && !workspaceNames.has(d));
       assert.deepEqual(other, [], `${p} has runtime dependencies beyond the allowed`);
     }

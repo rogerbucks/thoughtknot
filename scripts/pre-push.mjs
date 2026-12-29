@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // no-report
-// Local pre-push checks for ThoughtKnot (packages/studio): format, lint, and tests.
+// Local pre-push checks for ThoughtKnot (packages/thoughtknot): format, lint, and tests.
 // Skip in an emergency with `git push --no-verify` or THOUGHTKNOT_SKIP_PRE_PUSH=1.
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -13,7 +13,7 @@ const STEPS = [
   ['format', 'npm', ['run', 'format:check']],
   ['lint', 'npm', ['run', 'lint']],
   ['tests', 'npm', ['run', 'test:ai']],
-  ['db:rehearsal', 'npm', ['run', 'db:rehearsal', '--workspace', 'packages/studio']],
+  ['db:rehearsal', 'npm', ['run', 'db:rehearsal', '--workspace', 'packages/thoughtknot']],
 ];
 
 function main() {
