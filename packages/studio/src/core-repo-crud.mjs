@@ -349,7 +349,7 @@ export function listInkStrokes(studioDb, { inkNodeId = null, page = null, limit 
 }
 
 export function updateInkStroke(studioDb, strokeId, expectedRev, patch, rawCtx = {}) {
-  const ctx = normCtx(rawCtx);
+  normCtx(rawCtx);
   const existing = studioDb.db
     .prepare('SELECT * FROM ink_strokes WHERE stroke_id = ? AND deleted_at IS NULL')
     .get(strokeId);
