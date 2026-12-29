@@ -6,6 +6,7 @@ import { computeAutoLayout } from './layout-registry.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
 import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
 import { executeSlashCommand } from './slash-commands.js';
+import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -174,42 +175,11 @@ export async function applyAutoLayout(ctx, kind) {
 }
 
 export async function runSlash(ctx, cmd) {
-  const { local, api, coreBase, setStatus, loadStage, renderStage, applyTemporaryOverride, toggleCalmMode } = ctx;
-  const activeNode = () => local.nodes.find((n) => n.id === (local.selectedNodeId || local.activeContainerId));
-  await executeSlashCommand(cmd, {
-    set_layout: (a) => applyTemporaryOverride({ layout_mode: a.layout_mode }),
-    set_chrome: (a) => applyTemporaryOverride({ chrome: a.chrome }),
-    set_nesting: (a) => applyTemporaryOverride({ nesting_style: a.nesting_style }),
-    auto_layout: (a) => applyAutoLayout(ctx, a.kind),
-    toggle_calm: () => toggleCalmMode(),
-    toggle_ink: () => {
-      local.inkVisibility.globalVisible = !local.inkVisibility.globalVisible;
-      renderStage();
-    },
-    freeze_snapshot: async () => {
-      if (!local.activeContainerId) return;
-      await api(`${coreBase()}/snapshots`, {
-        method: 'POST',
-        body: { freeze: true, root_node_id: local.activeContainerId },
-      });
-      setStatus(`Frozen as-at snapshot for ${local.activeContainerId}.`);
-    },
-    promote_surface: async () => {
-      const n = activeNode();
-      if (!n) return;
-      await api(`${coreBase()}/surfaces/promote`, {
-        method: 'POST',
-        body: { table: 'nodes', id: n.id, expected_rev: n.rev },
-      });
-      await loadStage();
-    },
-    close_surface: async () => {
-      const n = activeNode();
-      if (!n) return;
-      await api(`${coreBase()}/surfaces/close`, { method: 'POST', body: { table: 'nodes', id: n.id } });
-      await loadStage();
-    },
-  });
+  try {
+    await executeSlashCommand(cmd, createSlashHandlers(ctx, applyAutoLayout));
+  } catch (err) {
+    ctx.setStatus?.(`Slash command failed: ${err.message}`);
+  }
 }
 
 export function renderTimelineSection(ctx, activeNode, nodesById) {
@@ -373,6 +343,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     getFocusFilter: () => local.focusFilter,
     onDropCapture: (plan) => handleDropCapture(ctx, plan),
     onTearOffTab: async (plan) => {
+      if (String(plan.placementId || '').startsWith('virtual-root-')) return;
       await api(`${coreBase()}/placements/${encodeURIComponent(plan.placementId)}`, {
         method: 'PATCH',
         body: { expected_rev: plan.expectedRev, patch: plan.placementPatch },

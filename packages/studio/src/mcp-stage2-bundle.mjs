@@ -30,6 +30,7 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'timeline-ui.js',
   'container-render-views.js',
   'container-renderer.js',
+  'stage2-slash-actions.js',
   'stage2-workspace-actions.js',
   'stage2-workspace.js',
 ]);
