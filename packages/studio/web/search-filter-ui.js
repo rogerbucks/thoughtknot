@@ -90,6 +90,22 @@ function extractBody(node) {
   return parts.join('\n');
 }
 
+const NOTE_COMPAT_KINDS = new Set(['note', 'text']);
+
+function matchesNodeKind(node, selectedKinds) {
+  const k = String(node.kind || '').toLowerCase();
+  if (selectedKinds.includes(k)) return true;
+  if (!selectedKinds.includes('note')) return false;
+  if (NOTE_COMPAT_KINDS.has(k)) return true;
+  if (k !== 'items') return false;
+  const props = safeJson(node.properties_json);
+  if (props._legacy_collection && props._legacy_collection !== 'items') return false;
+  const innerKind = String(safeJson(node.content_json).kind || '')
+    .trim()
+    .toLowerCase();
+  return !innerKind || NOTE_COMPAT_KINDS.has(innerKind);
+}
+
 /**
  * Evaluates Stage 3 Search & Filter client-side over loaded nodes.
  * Respects case sensitivity, element types, fields, active Research Grouping, and Focus Filter.
@@ -107,11 +123,7 @@ export function evaluateClientSearch({ nodes = [], params = null, focusEvaluatio
   const preFocusMatches = [];
   for (const n of scoped) {
     if (p.trustStatus && n.trust_status !== p.trustStatus) continue;
-    if (p.kinds.length > 0) {
-      const k = String(n.kind || '').toLowerCase();
-      const matchKind = p.kinds.includes(k) || (p.kinds.includes('note') && k === 'text');
-      if (!matchKind) continue;
-    }
+    if (p.kinds.length > 0 && !matchesNodeKind(n, p.kinds)) continue;
     if (needle) {
       const matchedFields = [];
       if (p.fields.includes('title') && norm(n.title).includes(qNorm)) matchedFields.push('title');

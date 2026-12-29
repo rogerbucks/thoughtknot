@@ -131,27 +131,31 @@ export function renderInkControls({
   const bar = doc.createElement('div');
   bar.className = `tk-ink-controls${drawMode ? ' is-drawing' : ''}`;
 
-  const btnDraw = doc.createElement('button');
-  btnDraw.type = 'button';
-  btnDraw.className = `btn-tiny tk-ink-draw-toggle${drawMode ? ' active' : ''}`;
-  btnDraw.textContent = drawMode ? 'Ink Review: Drawing' : 'Ink Review: Off';
+  const mkBtn = (cls, label, fn) => {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    b.onclick = fn;
+    return b;
+  };
+  const btnDraw = mkBtn(
+    `btn-tiny tk-ink-draw-toggle${drawMode ? ' active' : ''}`,
+    drawMode ? 'Ink Review: Drawing' : 'Ink Review: Off',
+    () => callbacks.onToggleDrawMode?.(),
+  );
   btnDraw.setAttribute('aria-pressed', drawMode ? 'true' : 'false');
-  btnDraw.onclick = () => callbacks.onToggleDrawMode?.();
-  bar.appendChild(btnDraw);
-
-  const btnGlobal = doc.createElement('button');
-  btnGlobal.type = 'button';
-  btnGlobal.className = `btn-tiny${inkSummary.globalVisible ? ' active' : ''}`;
-  btnGlobal.textContent = inkSummary.globalVisible ? 'Global Ink: On' : 'Global Ink: Off';
-  btnGlobal.onclick = () => callbacks.onToggleGlobal?.();
-  bar.appendChild(btnGlobal);
-
-  const btnContainer = doc.createElement('button');
-  btnContainer.type = 'button';
-  btnContainer.className = `btn-tiny${inkSummary.containerVisible ? ' active' : ''}`;
-  btnContainer.textContent = inkSummary.containerVisible ? 'Container Ink: On' : 'Container Ink: Off';
-  btnContainer.onclick = () => callbacks.onToggleContainer?.(containerId);
-  bar.appendChild(btnContainer);
+  const btnGlobal = mkBtn(
+    `btn-tiny${inkSummary.globalVisible ? ' active' : ''}`,
+    inkSummary.globalVisible ? 'Global Ink: On' : 'Global Ink: Off',
+    () => callbacks.onToggleGlobal?.(),
+  );
+  const btnContainer = mkBtn(
+    `btn-tiny${inkSummary.containerVisible ? ' active' : ''}`,
+    inkSummary.containerVisible ? 'Container Ink: On' : 'Container Ink: Off',
+    () => callbacks.onToggleContainer?.(containerId),
+  );
+  bar.append(btnDraw, btnGlobal, btnContainer);
 
   if (inkSummary.preservedHiddenCount > 0) {
     const badge = doc.createElement('span');
@@ -165,6 +169,8 @@ export function renderInkControls({
 /** Renders visible SVG ink strokes into an overlay SVG element. */
 export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStrokes = [] }) {
   if (!svgEl) return;
+  svgEl.setAttribute('viewBox', '0 0 1 1');
+  svgEl.setAttribute('preserveAspectRatio', 'none');
   svgEl.textContent = '';
   for (const { stroke } of visibleStrokes) {
     let pts;
@@ -184,32 +190,32 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
     poly.setAttribute('stroke-width', String(stroke.width || 2.5));
     poly.setAttribute('stroke-linecap', 'round');
     poly.setAttribute('stroke-linejoin', 'round');
+    poly.setAttribute('vector-effect', 'non-scaling-stroke');
     svgEl.appendChild(poly);
   }
 }
 
 /** Resolves the target object (`element` for `[data-node-id]` card, else `container`) for a cross-cutting Ink stroke. */
-export function resolveInkTargetFromElement(targetEl, fallbackContainerId) {
+export function resolveInkTargetFromElement(targetEl, fallbackContainerId, surfaceEl = null) {
   const host = typeof targetEl?.closest === 'function' ? targetEl.closest('[data-node-id]') : null;
   const nodeId = host?.dataset?.nodeId || null;
-  if (nodeId && nodeId !== fallbackContainerId) {
-    const rect = host.getBoundingClientRect?.() || { left: 0, top: 0, width: 100, height: 100 };
-    return { targetId: nodeId, anchorSpace: 'element', rect };
-  }
-  const rect = targetEl?.getBoundingClientRect?.() || { left: 0, top: 0, width: 100, height: 100 };
-  return { targetId: fallbackContainerId, anchorSpace: 'container', rect };
+  const isEl = Boolean(nodeId && nodeId !== fallbackContainerId);
+  const rectHost = isEl ? host : surfaceEl || host || targetEl;
+  const rect = rectHost?.getBoundingClientRect?.() || { left: 0, top: 0, width: 100, height: 100 };
+  return { targetId: isEl ? nodeId : fallbackContainerId, anchorSpace: isEl ? 'element' : 'container', rect };
 }
 
-/** Normalizes client pointer points into [0..1] target-local coordinates so Ink moves cleanly with its target. */
+/** Normalizes client pointer points into clamped [0..1] target-local coordinates so Ink moves cleanly with its target. */
 export function normalizePointsToBounds(points = [], rect = { left: 0, top: 0, width: 100, height: 100 }) {
   const w = Math.max(1, Number(rect?.width) || 100);
   const h = Math.max(1, Number(rect?.height) || 100);
   const left = Number(rect?.left) || 0;
   const top = Number(rect?.top) || 0;
+  const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
   return points.map((pt) => {
     const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt.x);
     const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt.y);
-    return [Number(((x - left) / w).toFixed(4)), Number(((y - top) / h).toFixed(4))];
+    return [Number(clamp01((x - left) / w).toFixed(4)), Number(clamp01((y - top) / h).toFixed(4))];
   });
 }
 
@@ -266,6 +272,7 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
     ev.preventDefault?.();
     inkController.beginStroke({
       targetEl: ev.target,
+      surfaceEl,
       fallbackContainerId: getContainerId?.(),
       x: ev.clientX ?? 0,
       y: ev.clientY ?? 0,
@@ -274,22 +281,14 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
   const onMove = (ev) =>
     inkController?.getState().drawMode && inkController.appendPoint(ev.clientX ?? 0, ev.clientY ?? 0);
   const onUp = () => inkController?.endStroke();
-  for (const [e, fn] of [
+  const handlers = [
     ['pointerdown', onDown],
     ['pointermove', onMove],
     ['pointerup', onUp],
     ['pointercancel', onUp],
-  ])
-    surfaceEl.addEventListener(e, fn);
-  return () => {
-    for (const [e, fn] of [
-      ['pointerdown', onDown],
-      ['pointermove', onMove],
-      ['pointerup', onUp],
-      ['pointercancel', onUp],
-    ])
-      surfaceEl.removeEventListener?.(e, fn);
-  };
+  ];
+  for (const [e, fn] of handlers) surfaceEl.addEventListener(e, fn);
+  return () => handlers.forEach(([e, fn]) => surfaceEl.removeEventListener?.(e, fn));
 }
 
 /** Resolves ink visibility, renders the control bar (with drawMode toggle), and updates the SVG overlay. */
@@ -357,9 +356,9 @@ export function createGlobalInkController({ onCommitStroke = null, onStateChange
       if (width) state.width = Math.max(0.5, Number(width) || 2.5);
       onStateChange?.(this.getState());
     },
-    beginStroke({ targetEl, fallbackContainerId, x, y }) {
+    beginStroke({ targetEl, surfaceEl = null, fallbackContainerId, x, y }) {
       if (!state.drawMode) return false;
-      state.activeTarget = resolveInkTargetFromElement(targetEl, fallbackContainerId);
+      state.activeTarget = resolveInkTargetFromElement(targetEl, fallbackContainerId, surfaceEl);
       state.draftPoints = [[x, y]];
       return true;
     },

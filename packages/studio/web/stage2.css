@@ -91,6 +91,12 @@
   pointer-events: none;
 }
 
+.tk-stage2-body.is-ink-drawing {
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+}
+
 /* Chrome modes */
 .tk-container {
   position: relative;

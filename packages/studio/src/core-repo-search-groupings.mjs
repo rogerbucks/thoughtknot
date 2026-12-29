@@ -6,6 +6,20 @@ import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const VALID_SEARCH_FIELDS = new Set(['title', 'body', 'tags', 'properties']);
+const NOTE_COMPAT_KINDS = new Set(['note', 'text']);
+
+function matchesSelectedKinds(node, selectedKinds) {
+  const k = String(node.kind || '').toLowerCase();
+  if (selectedKinds.includes(k)) return true;
+  if (!selectedKinds.includes('note')) return false;
+  if (NOTE_COMPAT_KINDS.has(k)) return true;
+  if (k !== 'items') return false;
+  const legacy = safeJson(node.properties_json)._legacy_collection;
+  const inner = String(safeJson(node.content_json).kind || '')
+    .trim()
+    .toLowerCase();
+  return (!legacy || legacy === 'items') && (!inner || NOTE_COMPAT_KINDS.has(inner));
+}
 
 function safeJson(raw, fallback = {}) {
   if (raw && typeof raw === 'object') return raw;
@@ -88,7 +102,7 @@ function buildSearchWhere(opts, normKinds, needle, activeFields) {
     }
   }
   if (normKinds.length > 0) {
-    const sqlKinds = normKinds.includes('note') && !normKinds.includes('text') ? [...normKinds, 'text'] : normKinds;
+    const sqlKinds = [...new Set([...normKinds, ...(normKinds.includes('note') ? ['text', 'items'] : [])])];
     where.push(`LOWER(kind) IN (${sqlKinds.map(() => '?').join(',')})`);
     params.push(...sqlKinds);
   }
@@ -137,6 +151,7 @@ export function searchCoreNodes(studioDb, opts = {}) {
   const tagMap = collectTagMap(studioDb, allNodes);
   const preFocusMatches = [];
   for (const n of allNodes) {
+    if (normKinds.length > 0 && !matchesSelectedKinds(n, normKinds)) continue;
     const nodeTags = tagMap.get(n.id) || new Set();
     if (normTags.length > 0 && !normTags.every((t) => nodeTags.has(t))) continue;
     const hit = matchesQuery(n, needle, { caseSensitive, fields: activeFields, nodeTags });
@@ -188,12 +203,12 @@ function getActiveGrouping(studioDb, groupingId) {
 }
 
 function listMemberIds(studioDb, groupingId) {
-  return studioDb.db
+  const rows = studioDb.db
     .prepare(
       'SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx ASC, id ASC',
     )
-    .all(groupingId)
-    .map((r) => r.child_id);
+    .all(groupingId);
+  return rows.map((r) => r.child_id);
 }
 
 /** Lists all active Research Groupings (kind = 'grouping') with non-destructive member IDs and counts. */
@@ -206,10 +221,8 @@ export function listResearchGroupings(studioDb, { persistence = null, limit = 20
       `SELECT * FROM nodes WHERE kind = 'grouping' ${clause} AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?`,
     )
     .all(...args);
-  return rows.map((g) => {
-    const memberIds = listMemberIds(studioDb, g.id);
-    return { ...g, member_ids: memberIds, member_count: memberIds.length };
-  });
+  const withMembers = (g, ids = listMemberIds(studioDb, g.id)) => ({ ...g, member_ids: ids, member_count: ids.length });
+  return rows.map((g) => withMembers(g));
 }
 
 /** Creates an ad-hoc (ephemeral) or saved Research Grouping and non-destructively bundles initial member_ids. */
@@ -276,12 +289,7 @@ export function addGroupingMembers(studioDb, repo, groupingId, rawMemberIds, raw
     added.push(repo.createPlacement({ parent_id: groupingId, child_id: mid, order_idx: nextOrder++ }, rawCtx));
     existingSet.add(mid);
   }
-  return {
-    grouping_id: groupingId,
-    added,
-    member_ids: [...existingSet],
-    member_count: existingSet.size,
-  };
+  return { grouping_id: groupingId, added, member_ids: [...existingSet], member_count: existingSet.size };
 }
 
 /** Removes a member placement from a Research Grouping without deleting or moving the underlying node. */
@@ -306,14 +314,9 @@ export function saveResearchGrouping(studioDb, repo, groupingId, opts = {}, rawC
   const grp = getActiveGrouping(studioDb, groupingId);
   const { title = null, expectedRev = null } = opts;
   const rev = expectedRev !== null && expectedRev !== undefined ? Number(expectedRev) : grp.rev;
-  const patch = {
-    persistence: 'saved',
-    bin_state: 'open',
-    closed_at: null,
-    expires_at: null,
-    properties_json: { ...safeJson(grp.properties_json), grouping_mode: 'saved_set' },
-    ...(title ? { title: String(title).trim() } : {}),
-  };
+  const props = { ...safeJson(grp.properties_json), grouping_mode: 'saved_set' };
+  const patch = { persistence: 'saved', bin_state: 'open', closed_at: null, expires_at: null, properties_json: props };
+  if (title) patch.title = String(title).trim();
   return repo.updateNode(groupingId, rev, patch, rawCtx);
 }
 

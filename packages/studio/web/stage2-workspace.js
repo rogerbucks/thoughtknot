@@ -25,6 +25,7 @@ import {
   renderStage2Unavailable,
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
+import { pickRootNodeId, withRootFallbackPlacements } from './stage2-slash-actions.js';
 import {
   applyAutoLayout,
   buildMaps,
@@ -136,7 +137,8 @@ function renderStage(ctx) {
   local.renderer?.cancel();
   renderStageToolbar(ctx);
   const focusEval = renderFocusSection(ctx);
-  const { nodesById, placementsByParent } = buildMaps(local);
+  const { nodesById, placementsByParent: rawP } = buildMaps(local);
+  const placementsByParent = withRootFallbackPlacements(local, nodesById, rawP);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
     ui.treeHost.textContent = '';
@@ -247,7 +249,7 @@ async function loadStage(ctx) {
       tags: tg.tags || [],
     });
     if (!local.rootNodeId || !local.nodes.some((x) => x.id === local.rootNodeId)) {
-      local.rootNodeId = (local.nodes.find((x) => x.role === 'container') || local.nodes[0])?.id || null;
+      local.rootNodeId = pickRootNodeId(local.nodes);
       local.activeContainerId = local.rootNodeId;
     }
     renderStage(ctx);
@@ -283,6 +285,8 @@ export function createStage2Workspace({
   const add = (k, cls) => (ui[k] = mk(doc, 'div', cls));
   ui.inkSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ui.inkSvg.setAttribute('class', 'tk-ink-overlay');
+  ui.inkSvg.setAttribute('viewBox', '0 0 1 1');
+  ui.inkSvg.setAttribute('preserveAspectRatio', 'none');
   hostEl.append(
     add('focusHost', 'tk-focus-host'),
     add('toolbar', 'tk-stage2-bar'),
@@ -352,7 +356,8 @@ export function createStage2Workspace({
     doc,
     hostEl,
     resolvePreview: (targetType, nodeId) => {
-      const { nodesById, placementsByParent } = buildMaps(local);
+      const { nodesById, placementsByParent: rawP } = buildMaps(local);
+      const placementsByParent = withRootFallbackPlacements(local, nodesById, rawP);
       return buildQuickLookSummary({ targetType, node: nodesById.get(nodeId), nodesById, placementsByParent });
     },
   });
