@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildStage2CssBundle, buildStage2JsBundle } from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -64,6 +65,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_STAGE6_JS}}', 'mm-stage6.js'],
   ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
+  ['{{MCP_STAGE2_HOST_JS}}', 'mcp-stage2-host.js'],
 ];
 
 export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
@@ -76,7 +78,9 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{MISSION_THEME_CSS}}', () => readOpt(path.join(baseWeb, 'mission-theme.css')))
     .replace('{{MM_CHROME_CSS}}', () => readOpt(path.join(baseWeb, 'mm-chrome.css')))
     .replace('{{PUBLISHER_CSS}}', () => readOpt(path.join(baseWeb, 'publisher.css')))
-    .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()));
+    .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))
+    .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()))
+    .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));
 
   for (const [token, file] of SCRIPT_SLOTS) {
     html = html.replace(token, () => escapeHtmlScript(readOpt(path.join(baseWeb, file))));

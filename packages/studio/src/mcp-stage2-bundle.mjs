@@ -1,0 +1,109 @@
+// Zero-dependency inline bundler for Stage 2–4 CSS + ES modules inside the MCP App HTML bundle.
+// Transforms relative ESM imports/exports into an ordered module registry without eval or external tools.
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const STAGE2_CSS_FILES = Object.freeze([
+  'stage2.css',
+  'stage2-slice5.css',
+  'stage3-search-groupings.css',
+  'stage4-multimedia-ink.css',
+]);
+
+// Topological order: every relative import ./dep.js must appear earlier in this list.
+export const STAGE2_JS_MODULES = Object.freeze([
+  'tags-ui.js',
+  'altitude-and-media-ui.js',
+  'view-overrides.js',
+  'layout-registry.js',
+  'slash-commands.js',
+  'timeline-engine.js',
+  'ink-anywhere.js',
+  'stage2-fallback.js',
+  'uxin-nav-and-preview.js',
+  'research-groupings-ui.js',
+  'focus-filter.js',
+  'search-filter-ui.js',
+  'linked-inspector.js',
+  'multimedia-block-view.js',
+  'uxin-capture-and-tabs.js',
+  'timeline-ui.js',
+  'container-render-views.js',
+  'container-renderer.js',
+  'stage2-workspace-actions.js',
+  'stage2-workspace.js',
+]);
+
+const IMPORT_RE = /^import\s*\{([\s\S]*?)\}\s*from\s*['"](\.\/[^'"]+)['"];?\s*$/gm;
+const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
+const EXPORT_BLOCK_RE = /^export\s*\{([\s\S]*?)\};?\s*$/gm;
+
+function rewriteImportSpecifiers(specBlock) {
+  return specBlock
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const m = /^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/.exec(part);
+      return m ? `${m[1]}: ${m[2]}` : part;
+    })
+    .join(', ');
+}
+
+function transformEsmModule(fileName, source, registered) {
+  const exports = [];
+  let code = String(source || '').replace(IMPORT_RE, (_match, specBlock, relPath) => {
+    if (!registered.has(relPath)) {
+      throw new Error(`Stage 2 bundle order error: ${fileName} imports ${relPath} before it is registered.`);
+    }
+    return `const { ${rewriteImportSpecifiers(specBlock)} } = __m[${JSON.stringify(relPath)}];`;
+  });
+
+  code = code.replace(EXPORT_DECL_RE, (match, name) => {
+    exports.push(name);
+    return match.replace(/^export\s+/, '');
+  });
+
+  code = code.replace(EXPORT_BLOCK_RE, (_match, specBlock) => {
+    for (const part of specBlock.split(',')) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const m = /^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/.exec(trimmed);
+      exports.push(m ? `${m[2]}: ${m[1]}` : trimmed);
+    }
+    return '';
+  });
+
+  const exportList = [...new Set(exports)].join(', ');
+  return `  __m[${JSON.stringify(`./${fileName}`)}] = (function () {\n${code}\n    return { ${exportList} };\n  })();`;
+}
+
+export function buildStage2CssBundle(webDir) {
+  const parts = [];
+  for (const file of STAGE2_CSS_FILES) {
+    const fp = path.join(webDir, file);
+    if (fs.existsSync(fp)) parts.push(`/* ${file} */\n${fs.readFileSync(fp, 'utf8')}`);
+  }
+  return parts.join('\n\n');
+}
+
+export function buildStage2JsBundle(webDir) {
+  const registered = new Set();
+  const blocks = [];
+  for (const file of STAGE2_JS_MODULES) {
+    const fp = path.join(webDir, file);
+    if (!fs.existsSync(fp)) continue;
+    const src = fs.readFileSync(fp, 'utf8');
+    blocks.push(transformEsmModule(file, src, registered));
+    registered.add(`./${file}`);
+  }
+  return [
+    '(function () {',
+    '  const __m = Object.create(null);',
+    ...blocks,
+    '  window.__TK_STAGE2_MODULES__ = __m;',
+    "  window.__TK_STAGE2_WORKSPACE__ = __m['./stage2-workspace.js'] || null;",
+    "  window.__TK_INK_ANYWHERE__ = __m['./ink-anywhere.js'] || null;",
+    '})();',
+  ].join('\n');
+}

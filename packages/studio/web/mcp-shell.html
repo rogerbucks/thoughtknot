@@ -10,6 +10,38 @@
     {{MISSION_THEME_CSS}}
     {{MM_CHROME_CSS}}
     {{PUBLISHER_CSS}}
+    {{STAGE2_CSS}}
+    /* Unified Stage 2–4 & Cross-Screen Ink Review helpers */
+    .mm-zoom-body { position: relative; }
+    .tk-canvas-mode-bar, .tk-global-ink-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+    .tk-mcp-stage2-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 12px;
+      align-items: start;
+    }
+    .tk-mcp-stage2-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    .tk-mcp-stage2-inspector { position: sticky; top: 12px; max-height: 82vh; overflow: auto; }
+    .tk-global-ink-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 40;
+      pointer-events: none;
+    }
+    .tk-global-ink-overlay.drawing { pointer-events: auto; cursor: crosshair; touch-action: none; }
+    @media (max-width: 960px) {
+      .tk-mcp-stage2-wrap { grid-template-columns: 1fr; }
+      .tk-mcp-stage2-inspector { position: static; max-height: none; }
+    }
     /* Page-specific helpers */
     [hidden] { display: none !important; }
     body {
@@ -278,6 +310,7 @@
           <span>ThoughtKnot</span>
         </div>
         <div class="mm-icon-group">
+          <button id="btnGlobalInk" class="mm-icon-btn" type="button" data-global-ink-tool="true" aria-pressed="false" title="Draw Ink annotations over any screen (Esc to exit)">✏ Ink Review</button>
           <button id="btnReview" class="mm-icon-btn" type="button" title="Review Inbox (Signals, Needs Check, Notes &amp; Actions)">💬 Review (0)</button>
           <button id="btnAttach" class="mm-icon-btn" type="button" hidden>📎 Attach</button>
           <div class="theme-menu-wrap">
@@ -318,7 +351,7 @@
 
       <nav class="mm-nav-tabs" aria-label="Studio Publisher Pages">
         <button id="lensMission" class="mm-tab active" type="button">🧭 Cockpit</button>
-        <button id="lensCanvas" class="mm-tab" type="button">✏ Ideate &amp; Ink</button>
+        <button id="lensCanvas" class="mm-tab" type="button">📦 Containers &amp; Notes</button>
         <button id="lensPlan" class="mm-tab" type="button">📅 Plan &amp; Execute</button>
         <button id="lensFinance" class="mm-tab" type="button">💳 Finance</button>
         <button id="lensGovernance" class="mm-tab" type="button">⚠ Governance</button>
@@ -344,6 +377,22 @@
     </header>
 
     <div class="mm-zoom-body">
+      <div id="globalInkBar" class="mm-card tk-global-ink-bar" hidden>
+        <span style="flex:1"></span>
+        <button id="btnGlobalInkVis" class="mm-icon-btn" type="button">👁 Hide Ink</button>
+        <button id="btnGlobalInkDone" class="mm-icon-btn" type="button">✓ Done</button>
+      </div>
+
+      <div id="canvasModeBar" class="mm-card tk-canvas-mode-bar" hidden>
+        <button id="btnCanvasStage2" class="mm-icon-btn active" type="button">📦 Containers &amp; Elements</button>
+        <button id="btnCanvasQuick" class="mm-icon-btn" type="button">✏ Quick Ideate</button>
+      </div>
+
+      <div id="mcpStage2Wrap" class="tk-mcp-stage2-wrap" hidden>
+        <div id="mcpStage2Main" class="tk-mcp-stage2-main"></div>
+        <aside id="mcpStage2Inspector" class="mm-card tk-mcp-stage2-inspector" aria-label="Linked Inspector"></aside>
+      </div>
+
       <div id="canvasToolbar" class="mm-card" style="padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;" hidden>
         <button id="toolSelect" class="mm-icon-btn active" type="button">↖ Select</button>
         <button id="toolNote" class="mm-icon-btn" type="button">+ Note</button>
@@ -360,6 +409,7 @@
       </div>
 
       <main id="lensStage"></main>
+      <svg id="globalInkOverlay" class="tk-global-ink-overlay" aria-hidden="true" hidden></svg>
 
       <div class="mm-status-bar">
         <span id="status">Connecting to ThoughtKnot…</span>
@@ -449,6 +499,12 @@
   </script>
   <script>
     {{MM_WATCHERS_JS}}
+  </script>
+  <script>
+    {{STAGE2_BUNDLE_JS}}
+  </script>
+  <script>
+    {{MCP_STAGE2_HOST_JS}}
   </script>
   <script>
     {{APP_JS}}
