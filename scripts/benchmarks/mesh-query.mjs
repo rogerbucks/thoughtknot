@@ -26,10 +26,23 @@ function meshNote(k) {
 /** How many times each query runs before it is counted, so the engine has compiled it as it runs from then on. */
 const WARM_RUNS = 20;
 
+/**
+ * How many times each case runs the query, so the counted work (hundreds of millions of instructions) is far larger
+ * than Node's 6.9-billion-instruction setup and never swamped by V8 GC jitter on multi-run spread checks.
+ */
+const COUNTED_RUNS = 20;
+
 /** The query over every note of the mesh, its finds in the notes' order; a query that finds nothing is no count. */
 function query(mesh, what) {
   const found = Array.from({ length: MESH.notes }, (_, k) => mesh.find(`note${k}.md`, what)).flat();
   if (!found.length) throw new Error(`the query for ${JSON.stringify(what)} found nothing in the mesh`);
+  return found;
+}
+
+/** Runs `query` COUNTED_RUNS times and returns the last match list so callers can verify the result. */
+function repeatQuery(mesh, what) {
+  let found = [];
+  for (let i = 0; i < COUNTED_RUNS; i++) found = query(mesh, what);
   return found;
 }
 
@@ -50,8 +63,8 @@ export const BENCHMARK = {
     return { mesh };
   },
   cases: {
-    'by-name': ({ mesh }) => query(mesh, { name: 'Thing 9999' }),
-    'by-property': ({ mesh }) => query(mesh, { property: 'tag', value: 't96' }),
+    'by-name': ({ mesh }) => repeatQuery(mesh, { name: 'Thing 9999' }),
+    'by-property': ({ mesh }) => repeatQuery(mesh, { property: 'tag', value: 't96' }),
   },
   counted: ['by-name', 'by-property'],
   claims: [
