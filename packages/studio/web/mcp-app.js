@@ -20,9 +20,9 @@
   ];
 
   const state = {
-    lens: 'mission',
-    lastWorkspaceLens: 'mission',
-    publishContext: 'mission',
+    lens: 'dashboard',
+    lastWorkspaceLens: 'dashboard',
+    publishContext: 'dashboard',
     presetId: 'tufte-doc',
     missionStore: 'goals',
     tool: 'select',
@@ -360,40 +360,7 @@
     stack.style.flexDirection = 'column';
     stack.style.gap = '14px';
 
-    // 1. Executive KPI Wells Card
-    const kpiCard = mk('section', 'mm-card');
-    const wells = mk('div', 'mm-wells');
-    const kpis = [
-      ['Goals', getStoreList('goals').length, 'var(--tk-brand)', 'goals'],
-      ['Outcomes', getStoreList('outcomes').length, 'var(--tk-ok)', 'outcomes'],
-      ['Strategy', getStoreList('strategic_goals').length, 'var(--tk-sys)', 'strategic_goals'],
-      ['Open Risks', getStoreList('risks').length, 'var(--tk-warn)', 'risks'],
-      ['Issues', getStoreList('issues').length, 'var(--tk-risk)', 'issues'],
-      ['Situations', getStoreList('situations').length, 'var(--tk-brand)', 'situations'],
-      ['Schedule', getStoreList('schedule').length, 'var(--tk-sys)', 'schedule'],
-      [
-        'Spend Items',
-        getStoreList('spend_ongoing').length + getStoreList('spend_one_off').length,
-        'var(--tk-warn)',
-        'spend_ongoing',
-      ],
-    ];
-    for (const [label, num, color, jumpStore] of kpis) {
-      const w = mk('div', 'mm-well');
-      w.appendChild(mk('div', 'mm-micro', label));
-      const v = mk('div', 'mm-kpi-val', num);
-      v.style.color = color;
-      w.appendChild(v);
-      w.onclick = () => {
-        state.missionStore = jumpStore;
-        renderAll();
-      };
-      wells.appendChild(w);
-    }
-    kpiCard.appendChild(wells);
-    stack.appendChild(kpiCard);
-
-    // 2. Real Pan/Zoom Portfolio Map + 5-Lens Connection Atlas Switcher + Shape Up Hill + Situations
+    // 1. Real Pan/Zoom Portfolio Map + 5-Lens Connection Atlas Switcher + Shape Up Hill + Situations
     const goalsList = getStoreList('goals');
     const st2 = window.__TK_STAGE2__;
     const portMap = window.__TK_PORTFOLIO_MAP__;
@@ -630,6 +597,14 @@
       flow.appendChild(sec);
     };
 
+    if (ctx === 'dashboard') {
+      for (const n of getStoreList('now').slice(0, 8)) appendRecordBlock('now', n);
+      for (const o of getStoreList('outcomes').slice(0, 6)) appendRecordBlock('outcomes', o);
+      for (const g of getStoreList('goals').slice(0, 6)) appendRecordBlock('goals', g);
+      for (const r of getStoreList('risks').slice(0, 6))
+        appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
+      for (const iss of getStoreList('issues').slice(0, 6)) appendRecordBlock('issues', iss);
+    }
     if (ctx === 'canvas' || ctx === 'all') {
       appendInkBlock();
       for (const it of state.items) appendRecordBlock('items', it, { badge: it.trust_status || 'not checked' });
@@ -1128,6 +1103,7 @@
     }
     [
       // keep one tab per line
+      'Dashboard',
       'Mission',
       'Canvas',
       'Plan',
@@ -1169,7 +1145,26 @@
       el.stage.hidden = true;
       el.canvasToolbar.hidden = true;
       el.lensStage.textContent = '';
-      if (state.lens === 'mission') renderMissionLens(el.lensStage);
+      if (state.lens === 'dashboard' && window.__TK_DASHBOARD__) {
+        el.lensStage.appendChild(
+          window.__TK_DASHBOARD__.renderDashboardLens({
+            state,
+            getStoreList,
+            badgeTone,
+            onSelect: (storeName, rec) => openDrawer(storeName, rec),
+            onNavigate: (targetLens, missionStore) => {
+              state.lens = targetLens;
+              if (targetLens !== 'review' && targetLens !== 'history' && targetLens !== 'publisher') {
+                state.lastWorkspaceLens = targetLens;
+                state.publishContext = targetLens;
+              }
+              if (missionStore) state.missionStore = missionStore;
+              renderAll();
+            },
+            onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+          }),
+        );
+      } else if (state.lens === 'mission' || state.lens === 'dashboard') renderMissionLens(el.lensStage);
       else if (state.lens === 'plan') {
         const st3 = window.__TK_STAGE3__;
         const planTl = window.__TK_PLAN_TIMELINE__;
@@ -1548,6 +1543,7 @@
 
   [
     // keep one tab per line
+    'Dashboard',
     'Mission',
     'Canvas',
     'Plan',
