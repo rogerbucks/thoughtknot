@@ -9,7 +9,7 @@ name: Project status sync
 # - Auto-promotes linked issues to "In Progress" (and clears trigger labels) when a PR referencing
 #   `Closes/Fixes/Resolves/Part of #N` opens, reopens, is edited, or becomes ready for review.
 # - Removes leftover trigger labels and sets Status to "Done" when an issue is closed.
-# - On a 15-minute schedule (or manual dispatch), sweeps recently merged PRs on `main` to catch
+# - On an hourly schedule (or manual dispatch), sweeps recently merged PRs on `main` to catch
 #   bot-token merges (which suppress GitHub's automatic closing keywords and downstream PR events):
 #   posts a completion comment, removes leftover trigger labels, closes still-open closing issues,
 #   and sets linked Project v2 Status to "Done" when `PROJECT_TOKEN` is configured.
@@ -22,7 +22,7 @@ on:
   pull_request:
     types: [opened, reopened, edited, ready_for_review]
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 permissions:
