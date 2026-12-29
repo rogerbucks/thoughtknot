@@ -1,0 +1,261 @@
+// Stage 2 slash insert/mutation handlers and root workspace fallback placement synthesis (#3167).
+
+import { applyFocusFilterToCreate } from './focus-filter.js';
+
+function safeObj(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function starterContent(kind) {
+  if (kind === 'text') return { text: 'New text block' };
+  if (kind === 'note') return { note: 'New note', text: 'New note' };
+  if (kind === 'media')
+    return { filename: 'Untitled media', blocks: [{ type: 'rich_text', text: 'Attach or drop media here.' }] };
+  if (kind === 'data') return { fields: { key: 'value' } };
+  return {};
+}
+
+function starterTitle(kind, overrideTitle = null) {
+  if (overrideTitle) return overrideTitle;
+  const label = kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : 'Item';
+  return `New ${label}`;
+}
+
+function isMirroredIdeateItem(node) {
+  if (!node || node.deleted_at || node.role !== 'element') return false;
+  const props = safeObj(node.properties_json);
+  if (props._legacy_collection === 'items') return true;
+  if (String(node.kind || '').toLowerCase() !== 'items') return false;
+  return !props._legacy_collection || props._legacy_collection === 'items';
+}
+
+function isMirroredTopicNode(node) {
+  if (!node || node.deleted_at) return false;
+  if (String(node.kind || '').toLowerCase() === 'topics') return true;
+  return safeObj(node.properties_json)._legacy_collection === 'topics';
+}
+
+function isWorkspaceMainTopic(node) {
+  const props = safeObj(node.properties_json);
+  return (
+    node.topic === 'workspace-main' ||
+    props._legacy_id === 'workspace-main' ||
+    node.id === 'vs-topics-workspace-main' ||
+    node.id === 'workspace-main' ||
+    node.title === 'Main Studio'
+  );
+}
+
+/**
+ * Picks the default Stage 2 root container:
+ * 1. Explicit non-grouping containers (role === 'container' && kind !== 'grouping')
+ * 2. Mirrored topic nodes (preferring preferredTopic or workspace-main / General)
+ * 3. Grouping containers, then non-item nodes, then first live node
+ */
+export function pickRootNodeId(nodes = [], preferredTopic = '') {
+  const live = nodes.filter((x) => x && !x.deleted_at);
+  const explicit = live.find((x) => x.role === 'container' && x.kind !== 'grouping');
+  if (explicit) return explicit.id;
+
+  const topics = live.filter(isMirroredTopicNode);
+  if (topics.length > 0) {
+    const pick =
+      (preferredTopic && topics.find((x) => x.topic === preferredTopic || x.id === preferredTopic)) ||
+      topics.find(isWorkspaceMainTopic) ||
+      topics[0];
+    return pick.id;
+  }
+
+  const fallback =
+    live.find((x) => x.role === 'container') || live.find((x) => !isMirroredIdeateItem(x)) || live[0] || nodes[0];
+  return fallback?.id || null;
+}
+
+/**
+ * Augments placementsByParent with read-only virtual placements for unplaced mirrored Ideate items
+ * inside the root workspace container (e.g. General), leaving explicit placements and Research
+ * Groupings untouched.
+ */
+export function withRootFallbackPlacements(local, nodesById, placementsByParent) {
+  const rootNode = nodesById.get(local?.rootNodeId);
+  if (!rootNode || rootNode.kind === 'grouping') return placementsByParent;
+
+  const placedInNonGrouping = new Set();
+  for (const p of local.placements || []) {
+    if (p.deleted_at) continue;
+    const parent = nodesById.get(p.parent_id);
+    if (parent && parent.kind !== 'grouping') placedInNonGrouping.add(p.child_id);
+  }
+
+  const rootTopic = rootNode.topic || '';
+  const existing = placementsByParent.get(rootNode.id) || [];
+  let nextOrder = existing.reduce((m, p) => Math.max(m, Number(p.order_idx ?? -1)), -1) + 1;
+  const virtuals = [];
+
+  for (const node of local.nodes || []) {
+    if (node.id === rootNode.id || !isMirroredIdeateItem(node)) continue;
+    if (placedInNonGrouping.has(node.id)) continue;
+    if (rootTopic && node.topic && node.topic !== rootTopic && node.topic !== rootNode.id) continue;
+    virtuals.push({
+      id: `virtual-root-${node.id}`,
+      parent_id: rootNode.id,
+      child_id: node.id,
+      order_idx: nextOrder++,
+      col_span: 1,
+      row_span: 1,
+      rev: 0,
+      _virtual: true,
+    });
+  }
+
+  if (virtuals.length === 0) return placementsByParent;
+  const next = new Map(placementsByParent);
+  next.set(rootNode.id, [...existing, ...virtuals]);
+  return next;
+}
+
+function findRealPlacement(local, parentId, childId) {
+  if (!parentId || !childId) return null;
+  return (
+    (local.placements || []).find((p) => !p.deleted_at && p.parent_id === parentId && p.child_id === childId) || null
+  );
+}
+
+async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
+  const { local, api, coreBase, setStatus, loadStage } = ctx;
+  const activeContainerId = local.activeContainerId || local.rootNodeId;
+  const activeContainer = local.nodes.find((n) => n.id === activeContainerId) || null;
+  const kind = String(action.kind || 'note');
+  const nodeTitle = starterTitle(kind, title);
+  const { nodePayload, inheritedTags } = applyFocusFilterToCreate(
+    {
+      role,
+      kind,
+      title: nodeTitle,
+      topic: activeContainer?.topic || 'workspace-main',
+      persistence: 'saved',
+      ...(role === 'container' ? { default_layout: action.default_layout || 'flow' } : {}),
+      content_json: starterContent(kind),
+    },
+    local.focusFilter,
+  );
+  const out = await api(`${coreBase()}/nodes`, { method: 'POST', body: nodePayload });
+  const createdId = out?.node?.id || out?.id;
+  if (!createdId) {
+    setStatus(`Could not insert ${kind}: server did not return a node id.`);
+    return null;
+  }
+  if (inheritedTags.length > 0) {
+    await api(`${coreBase()}/nodes/${encodeURIComponent(createdId)}/tags`, {
+      method: 'POST',
+      body: { tags: inheritedTags },
+    });
+  }
+  if (activeContainerId && activeContainer) {
+    const siblings = (local.placements || []).filter((p) => !p.deleted_at && p.parent_id === activeContainerId);
+    const nextOrder = siblings.reduce((m, p) => Math.max(m, Number(p.order_idx ?? -1)), -1) + 1;
+    const placementBody = { parent_id: activeContainerId, child_id: createdId, order_idx: nextOrder };
+    if (tabOrder) placementBody.tab_order = nextOrder;
+    await api(`${coreBase()}/placements`, { method: 'POST', body: placementBody });
+  }
+  local.selectedNodeId = createdId;
+  await loadStage();
+  setStatus(`Inserted ${kind} "${nodeTitle}".`);
+  return createdId;
+}
+
+/** Builds the full action handler map for Stage 2 slash commands. */
+export function createSlashHandlers(ctx, applyAutoLayout) {
+  const { local, api, coreBase, setStatus, loadStage, renderStage, applyTemporaryOverride, toggleCalmMode } = ctx;
+  const activeNode = () => local.nodes.find((n) => n.id === (local.selectedNodeId || local.activeContainerId));
+  return {
+    set_layout: (a) => applyTemporaryOverride({ layout_mode: a.layout_mode }),
+    set_chrome: (a) => applyTemporaryOverride({ chrome: a.chrome }),
+    set_nesting: (a) => applyTemporaryOverride({ nesting_style: a.nesting_style }),
+    auto_layout: (a) => applyAutoLayout(ctx, a.kind),
+    toggle_calm: () => toggleCalmMode(),
+    toggle_ink: () => {
+      local.inkVisibility.globalVisible = !local.inkVisibility.globalVisible;
+      renderStage();
+    },
+    create_element: (a) => createSlashNode(ctx, a, 'element'),
+    create_container: (a) => createSlashNode(ctx, a, 'container'),
+    tab_add: () =>
+      createSlashNode(ctx, { kind: 'note', default_layout: 'flow' }, 'container', { title: 'New Tab', tabOrder: true }),
+    tab_tearoff: async () => {
+      const p = findRealPlacement(local, local.activeContainerId, local.selectedNodeId);
+      if (!p) return void setStatus('Select a placed tab item first to tear it off.');
+      await api(`${coreBase()}/placements/${encodeURIComponent(p.id)}`, {
+        method: 'PATCH',
+        body: { expected_rev: p.rev, patch: { col: 1 } },
+      });
+      await loadStage();
+      setStatus('Tore off tab into side-by-side column.');
+    },
+    set_span: async (a) => {
+      const p = findRealPlacement(local, local.activeContainerId, local.selectedNodeId);
+      if (!p) return void setStatus('Select a placed item first to change its grid span.');
+      await api(`${coreBase()}/placements/${encodeURIComponent(p.id)}`, {
+        method: 'PATCH',
+        body: { expected_rev: p.rev, patch: { col_span: a.col_span, row_span: a.row_span } },
+      });
+      await loadStage();
+      setStatus(`Updated grid span to ${a.col_span}×${a.row_span}.`);
+    },
+    set_lifecycle: async (a) => {
+      const n = activeNode();
+      if (!n) return void setStatus('Select a node first.');
+      await api(`${coreBase()}/nodes/${encodeURIComponent(n.id)}`, {
+        method: 'PATCH',
+        body: { expected_rev: n.rev, patch: { lifecycle_status: a.lifecycle_status } },
+      });
+      await loadStage();
+      setStatus(`Marked "${n.title || n.id}" as ${a.lifecycle_status}.`);
+    },
+    revert_revision: async () => {
+      const n = activeNode();
+      if (!n) return void setStatus('Select a node first to revert.');
+      const out = await api(`${coreBase()}/revisions?table_name=nodes&record_id=${encodeURIComponent(n.id)}&limit=5`);
+      const prev = (out?.revisions || []).find((r) => r.record_rev < n.rev);
+      const targetRevId = prev?.rev_id ?? prev?.id;
+      if (targetRevId === undefined || targetRevId === null) {
+        return void setStatus(`No earlier revision found for "${n.title || n.id}".`);
+      }
+      await api(`${coreBase()}/revisions/revert`, {
+        method: 'POST',
+        body: { record_id: n.id, target_rev_id: targetRevId },
+      });
+      await loadStage();
+      setStatus(`Reverted "${n.title || n.id}" to revision ${prev.record_rev}.`);
+    },
+    freeze_snapshot: async () => {
+      if (!local.activeContainerId) return;
+      await api(`${coreBase()}/snapshots`, {
+        method: 'POST',
+        body: { freeze: true, root_node_id: local.activeContainerId },
+      });
+      setStatus(`Frozen as-at snapshot for ${local.activeContainerId}.`);
+    },
+    promote_surface: async () => {
+      const n = activeNode();
+      if (!n) return;
+      await api(`${coreBase()}/surfaces/promote`, {
+        method: 'POST',
+        body: { table: 'nodes', id: n.id, expected_rev: n.rev },
+      });
+      await loadStage();
+    },
+    close_surface: async () => {
+      const n = activeNode();
+      if (!n) return;
+      await api(`${coreBase()}/surfaces/close`, { method: 'POST', body: { table: 'nodes', id: n.id } });
+      await loadStage();
+    },
+  };
+}

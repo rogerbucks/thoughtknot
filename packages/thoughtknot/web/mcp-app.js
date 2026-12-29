@@ -1,0 +1,1844 @@
+// ThoughtKnot — Authentic Mission Map Executive UI + Canvas/Ink + Publisher + Research.
+// Disk-backed hot-reload, zero innerHTML, 100%-width floating cards + slide-over editor drawer.
+(function () {
+  const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
+  const STORE_META = [
+    ['all', 'All Stores'],
+    ['goals', '🎯 Goals'],
+    ['outcomes', '🏁 Outcomes'],
+    ['strategic_goals', '🧭 Strategy'],
+    ['now', '⚡ Now'],
+    ['risks', '⚠ Risks'],
+    ['issues', '🔥 Issues'],
+    ['situations', '📌 Situations'],
+    ['schedule', '📅 Schedule'],
+    ['spend_ongoing', '💳 Spend'],
+    ['contracts', '📄 Contracts'],
+    ['assets', '🖥 Assets'],
+    ['people', '👥 People'],
+    ['glossary', '📖 Glossary'],
+  ];
+
+  const state = {
+    lens: 'mission',
+    lastWorkspaceLens: 'mission',
+    publishContext: 'mission',
+    presetId: 'tufte-doc',
+    missionStore: 'goals',
+    tool: 'select',
+    activeTopic: null,
+    topics: [],
+    items: [],
+    relations: [],
+    boardels: [],
+    goals: [],
+    outcomes: [],
+    now: [],
+    risks: [],
+    issues: [],
+    questions: [],
+    sources: [],
+    allSources: [],
+    allRelations: [],
+    comments: [],
+    feeds: [],
+    files: [],
+    decisions: [],
+    pagePresets: [],
+    watchers: [],
+    watcherTemplates: [],
+    pages: [],
+    journal: [],
+    missionStores: {},
+    derived: null,
+    sqlcipherConnected: false,
+    backupStatus: null,
+    selected: null,
+    connectFrom: null,
+    stroke: null,
+    lasso: null,
+    canAttach: false,
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    researchAreaWrap: $('researchAreaWrap'),
+    topicSelect: $('topicSelect'),
+    themeSelect: $('themeSelect'),
+    presetSelect: $('presetSelect'),
+    btnSavePreset: $('btnSavePreset'),
+    btnPresentSlides: $('btnPresentSlides'),
+    btnDraftMission: $('btnDraftMission'),
+    btnPrint: $('btnPrint'),
+    btnBackup: $('btnBackup'),
+    btnRefresh: $('btnRefresh'),
+    btnAttach: $('btnAttach'),
+    dbBadge: $('dbBadge'),
+    settingsAlertDot: $('settingsAlertDot'),
+    settingsVaultMeta: $('settingsVaultMeta'),
+    settingsAppMeta: $('settingsAppMeta'),
+    themeMenuPanel: $('themeMenuPanel'),
+    canvasToolbar: $('canvasToolbar'),
+    stage: $('stage'),
+    lensStage: $('lensStage'),
+    edges: $('edges'),
+    ink: $('ink'),
+    nodes: $('nodes'),
+    lassoBox: $('lassoBox'),
+    drawer: $('drawer'),
+    btnCloseDrawer: $('btnCloseDrawer'),
+    insHead: $('insHead'),
+    insBody: $('insBody'),
+    status: $('status'),
+    btnReview: $('btnReview'),
+    btnHistory: $('btnHistory'),
+    btnGlobalInk: $('btnGlobalInk'),
+    globalInkBar: $('globalInkBar'),
+    btnGlobalInkVis: $('btnGlobalInkVis'),
+    btnGlobalInkDone: $('btnGlobalInkDone'),
+    globalInkOverlay: $('globalInkOverlay'),
+    canvasModeBar: $('canvasModeBar'),
+    btnCanvasStage2: $('btnCanvasStage2'),
+    btnCanvasQuick: $('btnCanvasQuick'),
+    stage2Wrap: $('mcpStage2Wrap'),
+    stage2Main: $('mcpStage2Main'),
+    stage2Inspector: $('mcpStage2Inspector'),
+  };
+
+  const mk = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  };
+  const setStatus = (m) => {
+    el.status.textContent = m;
+  };
+  const uid = (p) => p + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+
+  async function callTool(name, args) {
+    if (typeof window.__tkStudioCallTool !== 'function') throw new Error('MCP bridge not connected yet.');
+    return window.__tkStudioCallTool(name, args || {});
+  }
+
+  function byTopic(arr) {
+    return (Array.isArray(arr) ? arr : []).filter((x) => !x.topic || x.topic === state.activeTopic);
+  }
+
+  function getStoreList(key) {
+    if (Array.isArray(state.missionStores[key]) && state.missionStores[key].length > 0) return state.missionStores[key];
+    return Array.isArray(state[key]) ? state[key] : [];
+  }
+
+  function badgeTone(val) {
+    const s = String(val || '').toLowerCase();
+    if (['official', 'done', 'green', 'ok', 'complete', 'completed', 'active', 'on_track'].includes(s)) return 'ok';
+    if (['high', 'critical', 'red', 'blocked', 'risk', 'slipped', 'open'].includes(s)) return 'risk';
+    if (['medium', 'amber', 'warn', 'watching', 'mitigating', 'not checked', 'in_progress'].includes(s)) return 'warn';
+    return 'brand';
+  }
+
+  function applySnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    state.topics = Array.isArray(snap.topics) ? snap.topics : [];
+    if (!state.activeTopic || !state.topics.some((t) => t.id === state.activeTopic)) {
+      state.activeTopic = snap.activeTopic || (state.topics[0] && state.topics[0].id) || 'workspace-main';
+    }
+    state.items = byTopic(snap.items);
+    state.relations = byTopic(snap.relations);
+    state.boardels = byTopic(snap.boardels);
+    state.goals = Array.isArray(snap.goals) ? snap.goals : [];
+    state.outcomes = Array.isArray(snap.outcomes) ? snap.outcomes : [];
+    state.now = Array.isArray(snap.now) ? snap.now : [];
+    state.risks = Array.isArray(snap.risks) ? snap.risks : [];
+    state.issues = Array.isArray(snap.issues) ? snap.issues : [];
+    state.questions = byTopic(snap.questions);
+    state.sources = byTopic(snap.sources);
+    state.allSources = Array.isArray(snap.sources) ? snap.sources : [];
+    state.allRelations = Array.isArray(snap.relations) ? snap.relations : [];
+    state.comments = byTopic(snap.comments);
+    state.feeds = byTopic(snap.feeds);
+    state.files = Array.isArray(snap.files) ? snap.files : [];
+    state.decisions = Array.isArray(snap.decisions) ? snap.decisions : [];
+    state.pagePresets = Array.isArray(snap.pagePresets) ? snap.pagePresets : [];
+    state.watchers = Array.isArray(snap.watchers) ? snap.watchers : [];
+    state.watcherTemplates = Array.isArray(snap.watcherTemplates) ? snap.watcherTemplates : [];
+    state.pages = Array.isArray(snap.pages) ? snap.pages : [];
+    state.journal = Array.isArray(snap.journal) ? snap.journal : [];
+    state.missionStores = snap.missionStores && typeof snap.missionStores === 'object' ? snap.missionStores : {};
+    state.derived = snap.derived && typeof snap.derived === 'object' ? snap.derived : null;
+    if (window.__TK_PROOF__) {
+      window.__TK_PROOF__.setRegistry(
+        state.derived && state.derived.proof_registry ? state.derived.proof_registry : {},
+      );
+    }
+    state.sqlcipherConnected = Boolean(snap.sqlcipherConnected);
+    state.backupStatus = snap.backupStatus || null;
+
+    if (el.dbBadge) {
+      el.dbBadge.hidden = state.sqlcipherConnected;
+      if (!state.sqlcipherConnected) {
+        el.dbBadge.textContent = '⚠ Local Vault';
+        el.dbBadge.className = 'mm-badge warn';
+        el.dbBadge.title = 'SQLCipher daemon disconnected — using local vault fallback';
+      }
+    }
+    if (el.settingsAlertDot) {
+      el.settingsAlertDot.hidden = state.sqlcipherConnected;
+    }
+    const vaultConn = state.sqlcipherConnected ? 'SQLCipher AES-256 · Live' : 'Local Vault (disconnected)';
+    const vaultSnapInfo = state.backupStatus
+      ? ' · Snapshots: ' + (state.backupStatus.count || 0) + ' · Latest: ' + (state.backupStatus.latest || 'none')
+      : '';
+    if (el.settingsVaultMeta) {
+      el.settingsVaultMeta.textContent = vaultConn + vaultSnapInfo;
+    }
+    if (el.settingsAppMeta && snap.appSettingsStatus) {
+      const as = snap.appSettingsStatus;
+      const fm = as.fastmailConfigured ? 'Fastmail: Configured ✓' : 'Fastmail: Not set';
+      const sc = as.sqlcipherConfigured ? 'SQLCipher: Configured ✓' : 'SQLCipher: Not set';
+      el.settingsAppMeta.textContent = `${fm} · ${sc} · Mailbox: ${as.fastmailMailbox || 'References'}`;
+    }
+    if (el.btnBackup) {
+      el.btnBackup.title = vaultConn + vaultSnapInfo;
+    }
+
+    const openReviewCount = window.__TK_REVIEW_INBOX__
+      ? window.__TK_REVIEW_INBOX__.computeInboxSummary({
+          feeds: state.feeds,
+          items: state.items,
+          files: state.files,
+          relations: state.relations,
+          comments: state.comments,
+        }).totalOpen
+      : state.comments.filter((c) => c.status !== 'resolved').length;
+    if (el.btnReview) el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';
+    if (el.btnHistory) el.btnHistory.textContent = '🕒 History (' + state.journal.length + ')';
+
+    syncPresetOptions();
+    renderAll();
+    setStatus(
+      (state.sqlcipherConnected ? 'Live encrypted SQLCipher · ' : 'Local Tier 2 · ') +
+        getStoreList('goals').length +
+        ' goals · ' +
+        getStoreList('outcomes').length +
+        ' outcomes · ' +
+        getStoreList('risks').length +
+        ' risks · ' +
+        getStoreList('issues').length +
+        ' issues · ' +
+        getStoreList('glossary').length +
+        ' glossary',
+    );
+  }
+
+  function syncPresetOptions() {
+    const builtins = [
+      ['tufte-doc', 'Tufte Doc (Margin Notes)'],
+      ['magazine-brief', '2-Col Magazine Wrap'],
+      ['dashboard-grid', 'Executive Grid'],
+    ];
+    const seen = new Set(builtins.map((b) => b[0]));
+    el.presetSelect.textContent = '';
+    for (const [id, name] of builtins) {
+      const o = mk('option', '', name);
+      o.value = id;
+      o.selected = id === state.presetId;
+      el.presetSelect.appendChild(o);
+    }
+    for (const p of state.pagePresets) {
+      const pid = p.preset_id || p.id;
+      if (!pid || seen.has(pid)) continue;
+      const o = mk('option', '', p.name || pid);
+      o.value = pid;
+      o.selected = pid === state.presetId;
+      el.presetSelect.appendChild(o);
+    }
+  }
+
+  function buildHillChartCard(goals) {
+    const card = mk('section', 'mm-card');
+    const head = mk('div', 'mm-section-head');
+    head.appendChild(mk('h2', '', 'Shape Up Progress Hill'));
+    head.appendChild(
+      mk('span', 'mm-sub', 'Figuring things out (left) → Making it happen (right) · Click any dot to inspect'),
+    );
+    card.appendChild(head);
+
+    const wrap = mk('div', 'mm-hill-wrap');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 860 190');
+    svg.style.width = '100%';
+    svg.style.maxHeight = '190px';
+
+    // Baseline + divider + smooth bell curve
+    const base = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    base.setAttribute('x1', '30');
+    base.setAttribute('y1', '156');
+    base.setAttribute('x2', '830');
+    base.setAttribute('y2', '156');
+    base.setAttribute('stroke', 'var(--tk-border)');
+    base.setAttribute('stroke-width', '1.5');
+    svg.appendChild(base);
+
+    const mid = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    mid.setAttribute('x1', '430');
+    mid.setAttribute('y1', '22');
+    mid.setAttribute('x2', '430');
+    mid.setAttribute('y2', '156');
+    mid.setAttribute('stroke', 'var(--tk-border)');
+    mid.setAttribute('stroke-dasharray', '4 4');
+    svg.appendChild(mid);
+
+    const hillY = (t) => 154 - 118 * Math.exp(-Math.pow((t - 0.5) / 0.23, 2));
+    const pts = [];
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60;
+      pts.push(Math.round(40 + t * 780) + ',' + Math.round(hillY(t)));
+    }
+    const curve = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    curve.setAttribute('points', pts.join(' '));
+    curve.setAttribute('fill', 'none');
+    curve.setAttribute('stroke', 'var(--tk-brand)');
+    curve.setAttribute('stroke-width', '2.6');
+    svg.appendChild(curve);
+
+    const lblL = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    lblL.setAttribute('x', '220');
+    lblL.setAttribute('y', '176');
+    lblL.setAttribute('text-anchor', 'middle');
+    lblL.setAttribute('fill', 'var(--tk-muted)');
+    lblL.setAttribute('font-size', '11');
+    lblL.textContent = 'FIGURING THINGS OUT';
+    svg.appendChild(lblL);
+    const lblR = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    lblR.setAttribute('x', '640');
+    lblR.setAttribute('y', '176');
+    lblR.setAttribute('text-anchor', 'middle');
+    lblR.setAttribute('fill', 'var(--tk-muted)');
+    lblR.setAttribute('font-size', '11');
+    lblR.textContent = 'MAKING IT HAPPEN';
+    svg.appendChild(lblR);
+
+    goals.forEach((g, i) => {
+      const rawPos = Number(g.hill_pos ?? g.progress ?? 25 + ((i * 17) % 65));
+      const t = Math.max(0.06, Math.min(0.94, rawPos / 100));
+      const cx = Math.round(40 + t * 780);
+      const cy = Math.round(hillY(t));
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', String(cx));
+      c.setAttribute('cy', String(cy));
+      c.setAttribute('r', '7');
+      c.setAttribute('fill', t >= 0.5 ? 'var(--tk-ok)' : 'var(--tk-brand)');
+      c.setAttribute('stroke', 'var(--tk-card)');
+      c.setAttribute('stroke-width', '2');
+      c.style.cursor = 'pointer';
+      c.onclick = () => openDrawer('goals', g);
+      svg.appendChild(c);
+
+      const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      tx.setAttribute('x', String(cx));
+      tx.setAttribute('y', String(cy - 12));
+      tx.setAttribute('text-anchor', 'middle');
+      tx.setAttribute('fill', 'var(--tk-ink)');
+      tx.setAttribute('font-size', '10.5');
+      tx.setAttribute('font-weight', '600');
+      tx.textContent = String(g.title || g.name || g.id).slice(0, 18);
+      tx.style.cursor = 'pointer';
+      tx.onclick = () => openDrawer('goals', g);
+      svg.appendChild(tx);
+    });
+
+    wrap.appendChild(svg);
+    card.appendChild(wrap);
+    return card;
+  }
+
+  function renderMissionLens(root) {
+    const stack = mk('div');
+    stack.style.display = 'flex';
+    stack.style.flexDirection = 'column';
+    stack.style.gap = '14px';
+
+    // 1. Executive KPI Wells Card
+    const kpiCard = mk('section', 'mm-card');
+    const wells = mk('div', 'mm-wells');
+    const kpis = [
+      ['Goals', getStoreList('goals').length, 'var(--tk-brand)', 'goals'],
+      ['Outcomes', getStoreList('outcomes').length, 'var(--tk-ok)', 'outcomes'],
+      ['Strategy', getStoreList('strategic_goals').length, 'var(--tk-sys)', 'strategic_goals'],
+      ['Open Risks', getStoreList('risks').length, 'var(--tk-warn)', 'risks'],
+      ['Issues', getStoreList('issues').length, 'var(--tk-risk)', 'issues'],
+      ['Situations', getStoreList('situations').length, 'var(--tk-brand)', 'situations'],
+      ['Schedule', getStoreList('schedule').length, 'var(--tk-sys)', 'schedule'],
+      [
+        'Spend Items',
+        getStoreList('spend_ongoing').length + getStoreList('spend_one_off').length,
+        'var(--tk-warn)',
+        'spend_ongoing',
+      ],
+    ];
+    for (const [label, num, color, jumpStore] of kpis) {
+      const w = mk('div', 'mm-well');
+      w.appendChild(mk('div', 'mm-micro', label));
+      const v = mk('div', 'mm-kpi-val', num);
+      v.style.color = color;
+      w.appendChild(v);
+      w.onclick = () => {
+        state.missionStore = jumpStore;
+        renderAll();
+      };
+      wells.appendChild(w);
+    }
+    kpiCard.appendChild(wells);
+    stack.appendChild(kpiCard);
+
+    // 2. Real Pan/Zoom Portfolio Map + 5-Lens Connection Atlas Switcher + Shape Up Hill + Situations
+    const goalsList = getStoreList('goals');
+    const st2 = window.__TK_STAGE2__;
+    const portMap = window.__TK_PORTFOLIO_MAP__;
+    if (portMap && state.lens === 'mission') {
+      stack.appendChild(
+        portMap.renderPortfolioAndAtlasSection({
+          derived: state.derived,
+          outcomes: getStoreList('outcomes'),
+          goals: goalsList,
+          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+          onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+        }),
+      );
+    } else if (st2 && state.lens === 'mission') {
+      stack.appendChild(
+        st2.renderPortfolioMapCard({
+          strategicGoals: getStoreList('strategic_goals'),
+          outcomes: getStoreList('outcomes'),
+          goals: goalsList,
+          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+        }),
+      );
+    }
+    if (st2 && state.lens === 'mission') {
+      if (goalsList.length > 0) {
+        stack.appendChild(
+          st2.renderHillWithInkCard({
+            goals: goalsList,
+            onSelect: (storeName, rec) => openDrawer(storeName, rec),
+            onSaveHillInk: (pts) => {
+              callTool('thoughtknot_app_save', {
+                collection: 'boardels',
+                record: { id: uid('hill-ink'), topic: state.activeTopic, kind: 'ink', pts, rev: 1 },
+              }).then((res) => {
+                applySnapshot(res.structuredContent);
+                setStatus('Saved Ink-on-Hill stroke.');
+              });
+            },
+          }),
+        );
+      }
+      stack.appendChild(
+        st2.renderSituationsAndWhatIfCard({
+          situations: getStoreList('situations'),
+          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+        }),
+      );
+    } else if (goalsList.length > 0 && (state.missionStore === 'goals' || state.missionStore === 'all')) {
+      stack.appendChild(buildHillChartCard(goalsList));
+    }
+    const govDeep = window.__TK_GOV_DEEP__;
+    if (govDeep && state.lens === 'mission' && state.derived) {
+      const osCard = govDeep.renderOutcomeSpecsCard({ derived: state.derived });
+      if (osCard) stack.appendChild(osCard);
+      const sitCard = govDeep.renderRichSituationsCard({ derived: state.derived });
+      if (sitCard) stack.appendChild(sitCard);
+      const orchCard = govDeep.renderOrchestratorCard({ derived: state.derived });
+      if (orchCard) stack.appendChild(orchCard);
+    }
+
+    // 3. Executive Store Switcher + Structured Table Card
+    const tblCard = mk('section', 'mm-card');
+    const head = mk('div', 'mm-section-head');
+    const storeBar = mk('div', 'mm-icon-group');
+    for (const [key, label] of STORE_META) {
+      const cnt = key === 'all' ? '' : ' (' + getStoreList(key).length + ')';
+      const b = mk('button', 'mm-icon-btn' + (state.missionStore === key ? ' active' : ''), label + cnt);
+      b.type = 'button';
+      b.onclick = () => {
+        state.missionStore = key;
+        renderAll();
+      };
+      storeBar.appendChild(b);
+    }
+    head.appendChild(storeBar);
+    if (state.missionStore !== 'all') {
+      const addBtn = mk('button', 'mm-icon-btn active', '+ Add Record');
+      addBtn.type = 'button';
+      addBtn.onclick = async () => {
+        const id = uid(state.missionStore.slice(0, 3));
+        const res = await callTool('thoughtknot_app_save', {
+          collection: state.missionStore,
+          record: {
+            id,
+            topic: state.activeTopic,
+            title: 'New ' + state.missionStore.replace(/_/g, ' '),
+            status: 'active',
+            trust_status: 'not checked',
+            rev: 1,
+          },
+        });
+        applySnapshot(res.structuredContent);
+      };
+      head.appendChild(addBtn);
+    }
+    tblCard.appendChild(head);
+
+    const keysToShow =
+      state.missionStore === 'all'
+        ? ['goals', 'outcomes', 'strategic_goals', 'now', 'risks', 'issues', 'situations']
+        : [state.missionStore];
+    const rows = keysToShow.flatMap((k) => getStoreList(k).map((r) => [k, r]));
+
+    if (rows.length === 0) {
+      tblCard.appendChild(
+        mk(
+          'p',
+          'mm-sub',
+          state.missionStore === 'all'
+            ? 'No records in this workspace yet. Select a store above to add one.'
+            : 'No records in this store yet. Click "+ Add Record" above to create one.',
+        ),
+      );
+    } else {
+      const tbl = mk('table', 'mm-table');
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      for (const h of ['Store', 'Title / Name', 'Status / Owner', 'Summary / Detail']) hr.appendChild(mk('th', '', h));
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      for (const [st, rec] of rows) {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td');
+        c1.appendChild(mk('span', 'mm-badge brand', st));
+        const c2 = document.createElement('td');
+        c2.appendChild(mk('strong', '', rec.title || rec.name || rec.term || rec.vendor || rec.id));
+        const c3 = document.createElement('td');
+        const stVal = rec.status || rec.lifecycle_status || rec.severity || rec.trust_status || 'active';
+        c3.appendChild(mk('span', 'mm-badge ' + badgeTone(stVal), stVal));
+        if (rec.owner) {
+          c3.appendChild(document.createTextNode(' '));
+          c3.appendChild(mk('span', 'mm-badge', rec.owner));
+        }
+        const c4 = mk(
+          'td',
+          'mm-sub',
+          String(rec.summary || rec.definition || rec.mitigation || rec.impact || rec.why || rec.note || '').slice(
+            0,
+            140,
+          ),
+        );
+        tr.appendChild(c1);
+        tr.appendChild(c2);
+        tr.appendChild(c3);
+        tr.appendChild(c4);
+        tr.onclick = () => openDrawer(st, rec);
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      tblCard.appendChild(tbl);
+    }
+    stack.appendChild(tblCard);
+    root.appendChild(stack);
+  }
+
+  function renderPublisherLens(root) {
+    const ctx = state.publishContext || state.lastWorkspaceLens || 'mission';
+    const stack = mk('div');
+    stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+    if (window.__TK_STAGE6__) {
+      stack.appendChild(
+        window.__TK_STAGE6__.renderPublishControlsCard({
+          goals: getStoreList('goals'),
+          outcomes: getStoreList('outcomes'),
+          risks: getStoreList('risks'),
+          schedule: getStoreList('schedule'),
+          publishContext: ctx,
+          backLens: state.lastWorkspaceLens || 'mission',
+          onContextChange: (nextCtx) => {
+            state.publishContext = nextCtx;
+            renderAll();
+          },
+          onBack: () => {
+            state.lens = state.lastWorkspaceLens || 'mission';
+            renderAll();
+          },
+          onSelect: (s, r) => openDrawer(s, r),
+        }),
+      );
+    }
+    const card = mk('section', 'mm-card');
+    const art = mk('article', 'tk-pub-page');
+    art.dataset.preset = state.presetId;
+    const flow = mk('div', 'tk-pub-flow');
+    const isMag = state.presetId === 'magazine-brief';
+    const isDash = state.presetId === 'dashboard-grid';
+
+    const appendRecordBlock = (store, rec, { title, badge, body, metaNote } = {}) => {
+      const sec = mk('section', 'tk-pub-block tk-pub-card');
+      sec.dataset.span = isMag ? 'half' : isDash ? 'third' : 'full';
+      sec.dataset.wrap = isMag ? 'around' : 'break';
+      const head = mk('div', 'tk-pub-block-head');
+      head.appendChild(mk('h4', 'tk-pub-block-title', title || rec.title || rec.name || rec.question || rec.id));
+      const statusText = badge || rec.status || rec.priority || rec.trust_status || 'active';
+      head.appendChild(mk('span', 'mm-badge ' + badgeTone(statusText), statusText));
+      sec.appendChild(head);
+      const prose = body || rec.summary || rec.why || rec.note || rec.description || rec.answer || '';
+      if (prose) sec.appendChild(mk('p', 'tk-pub-prose', prose));
+      const notes = state.comments.filter((c) => c.itemId === rec.id);
+      if (notes.length > 0 || state.presetId === 'tufte-doc') {
+        const rail = mk('aside', 'tk-pub-margin-notes');
+        for (const n of notes)
+          rail.appendChild(mk('div', 'tk-pub-note', (NOTE_ICON[n.kind] || 'ℹ') + ' ' + (n.body || '')));
+        if (notes.length === 0 && (metaNote || rec.owner)) {
+          rail.appendChild(mk('div', 'tk-pub-note', 'ℹ ' + (metaNote || 'Owner: ' + rec.owner)));
+        }
+        sec.appendChild(rail);
+      }
+      sec.onclick = () => openDrawer(store, rec);
+      flow.appendChild(sec);
+    };
+
+    const appendInkBlock = () => {
+      const inkStrokes = state.boardels.filter((b) => b.kind === 'ink' && Array.isArray(b.pts) && b.pts.length > 1);
+      if (inkStrokes.length === 0) return;
+      const sec = mk('section', 'tk-pub-block tk-pub-card');
+      sec.dataset.span = isMag ? 'float-right' : isDash ? 'half' : 'full';
+      sec.dataset.wrap = isMag ? 'around' : 'break';
+      sec.appendChild(mk('h4', 'tk-pub-block-title', 'Canvas Ink (' + inkStrokes.length + ' strokes)'));
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 600 280');
+      svg.classList.add('tk-pub-ink-svg');
+      for (const s of inkStrokes) {
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        poly.setAttribute('points', s.pts.map((p) => p[0] + ',' + p[1]).join(' '));
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', 'var(--tk-brand)');
+        poly.setAttribute('stroke-width', '2.5');
+        svg.appendChild(poly);
+      }
+      sec.appendChild(svg);
+      flow.appendChild(sec);
+    };
+
+    if (ctx === 'canvas' || ctx === 'all') {
+      appendInkBlock();
+      for (const it of state.items) appendRecordBlock('items', it, { badge: it.trust_status || 'not checked' });
+    }
+    if (ctx === 'mission' || ctx === 'all') {
+      for (const g of getStoreList('goals')) appendRecordBlock('goals', g);
+      for (const o of getStoreList('outcomes')) appendRecordBlock('outcomes', o);
+    }
+    if (ctx === 'plan' || ctx === 'all') {
+      for (const s of getStoreList('schedule')) {
+        appendRecordBlock('schedule', s, {
+          metaNote: s.target_date ? 'Target: ' + s.target_date : s.owner ? 'Owner: ' + s.owner : '',
+        });
+      }
+      for (const n of getStoreList('now')) appendRecordBlock('now', n);
+    }
+    if (ctx === 'finance' || ctx === 'all') {
+      for (const sp of getStoreList('spend_ongoing')) {
+        appendRecordBlock('spend_ongoing', sp, {
+          metaNote: sp.monthly ? 'Monthly: ' + sp.monthly : sp.amount ? 'Amount: ' + sp.amount : '',
+        });
+      }
+      for (const sp of getStoreList('spend_one_off')) {
+        appendRecordBlock('spend_one_off', sp, { metaNote: sp.amount ? 'One-off: ' + sp.amount : '' });
+      }
+      for (const c of getStoreList('contracts')) appendRecordBlock('contracts', c);
+      for (const a of getStoreList('assets')) appendRecordBlock('assets', a);
+    }
+    if (ctx === 'governance' || ctx === 'all') {
+      for (const r of getStoreList('risks')) appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
+      for (const iss of getStoreList('issues')) appendRecordBlock('issues', iss);
+    }
+    if (ctx === 'research' || ctx === 'all') {
+      for (const q of state.questions) {
+        appendRecordBlock('questions', q, {
+          title: q.question || q.id,
+          badge: q.priority || 'medium',
+          body: q.answer || 'Open research question',
+        });
+      }
+      if (ctx === 'research') {
+        for (const it of state.items) appendRecordBlock('items', it, { badge: it.trust_status || 'not checked' });
+      }
+    }
+
+    if (flow.children.length === 0) {
+      flow.appendChild(
+        mk(
+          'p',
+          'mm-sub',
+          'No publishable records in this context yet. Add records or switch Context above to Full Mission.',
+        ),
+      );
+    }
+
+    art.appendChild(flow);
+    card.appendChild(art);
+    stack.appendChild(card);
+    root.appendChild(stack);
+  }
+
+  function renderResearchLens(root) {
+    const card = mk('section', 'mm-card');
+    const openQs = state.questions.filter((q) => !q.answer);
+    const head = mk('div', 'mm-section-head');
+    head.appendChild(
+      mk('h2', '', 'Research Queue (' + openQs.length + ' / 12 Open) & Findings (' + state.items.length + ')'),
+    );
+    const addQ = mk('button', 'mm-icon-btn active', '+ Add Question');
+    addQ.type = 'button';
+    addQ.onclick = async () => {
+      if (openQs.length >= 12) {
+        setStatus('Max 12 open questions reached.');
+        return;
+      }
+      const id = uid('q');
+      const res = await callTool('thoughtknot_app_save', {
+        collection: 'questions',
+        record: { id, topic: state.activeTopic, question: 'New research question…', priority: 'medium', rev: 1 },
+      });
+      applySnapshot(res.structuredContent);
+    };
+    head.appendChild(addQ);
+    card.appendChild(head);
+
+    if (state.questions.length === 0 && state.items.length === 0) {
+      card.appendChild(
+        mk('p', 'mm-sub', 'No research questions or findings yet. Add a question above or sketch on Canvas & Ink.'),
+      );
+    } else {
+      const tbl = mk('table', 'mm-table');
+      const tbody = document.createElement('tbody');
+      for (const q of state.questions) {
+        const tr = document.createElement('tr');
+        tr.appendChild(mk('td', '', 'Question'));
+        tr.appendChild(mk('td', '', q.question || q.id));
+        const c3 = document.createElement('td');
+        c3.appendChild(mk('span', 'mm-badge warn', q.priority || 'medium'));
+        tr.appendChild(c3);
+        tr.onclick = () => openDrawer('questions', q);
+        tbody.appendChild(tr);
+      }
+      for (const it of state.items) {
+        const tr = document.createElement('tr');
+        tr.appendChild(mk('td', '', 'Finding'));
+        tr.appendChild(mk('td', '', it.name || it.id));
+        const c3 = document.createElement('td');
+        c3.appendChild(mk('span', 'mm-badge ' + badgeTone(it.trust_status), it.trust_status || 'not checked'));
+        tr.appendChild(c3);
+        tr.onclick = () => openDrawer('items', it);
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      card.appendChild(tbl);
+    }
+    root.appendChild(card);
+  }
+
+  function renderReviewLens(root) {
+    if (window.__TK_REVIEW_INBOX__) {
+      const card = window.__TK_REVIEW_INBOX__.renderReviewInbox({
+        feeds: state.feeds,
+        items: state.items,
+        files: state.files,
+        relations: state.relations,
+        comments: state.comments,
+        badgeTone,
+        onAddSignal: async () => {
+          const id = uid('sig');
+          const res = await callTool('thoughtknot_app_save', {
+            collection: 'feeds',
+            record: {
+              id,
+              topic: state.activeTopic,
+              title: 'New Signal…',
+              channel: 'manual',
+              status: 'open',
+              summary: '',
+              rev: 1,
+            },
+          });
+          applySnapshot(res.structuredContent);
+          const created = state.feeds.find((f) => f.id === id);
+          if (created) openDrawer('feeds', created);
+        },
+        onAddComment: async (kind) => {
+          const id = uid('ann');
+          const targetId = state.selected ? state.selected.rec.id : getStoreList('goals')[0]?.id || 'workspace';
+          const res = await callTool('thoughtknot_app_save', {
+            collection: 'comments',
+            record: {
+              id,
+              topic: state.activeTopic,
+              itemId: targetId,
+              kind,
+              status: 'open',
+              body: 'New ' + kind + '…',
+              assignee: kind === 'action' ? 'Roger' : '',
+              rev: 1,
+            },
+          });
+          applySnapshot(res.structuredContent);
+        },
+        onPromoteSignal: async (sig) => {
+          const noteId = uid('note');
+          await callTool('thoughtknot_app_save', {
+            collection: 'items',
+            record: {
+              id: noteId,
+              topic: sig.topic || state.activeTopic,
+              kind: 'note',
+              name: sig.title || sig.name || sig.id,
+              note: sig.summary || sig.body || sig.note || '',
+              trust_status: 'not checked',
+              status: 'not checked',
+              rev: 1,
+            },
+          });
+          const res = await callTool('thoughtknot_app_save', {
+            collection: 'feeds',
+            record: Object.assign({}, sig, { status: 'resolved', promoted_to: noteId, rev: (sig.rev || 0) + 1 }),
+          });
+          applySnapshot(res.structuredContent);
+          setStatus('Promoted signal to note ' + noteId + ' (not checked).');
+        },
+        onDismissSignal: async (sig) => {
+          const res = await callTool('thoughtknot_app_save', {
+            collection: 'feeds',
+            record: Object.assign({}, sig, { status: 'dismissed', rev: (sig.rev || 0) + 1 }),
+          });
+          applySnapshot(res.structuredContent);
+        },
+        onAcceptNeedsCheck: async (collection, rec) => {
+          const next = Object.assign({}, rec, { trust_status: 'my link', rev: (rec.rev || 0) + 1 });
+          if (next.status === 'not checked') next.status = 'my link';
+          const res = await callTool('thoughtknot_app_save', { collection, record: next });
+          applySnapshot(res.structuredContent);
+          setStatus('Accepted ' + collection + '/' + rec.id + ' as my link.');
+        },
+        onDismissNeedsCheck: async (collection, rec) => {
+          const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
+          applySnapshot(res.structuredContent);
+          setStatus('Dismissed ' + collection + '/' + rec.id + '.');
+        },
+        onResolveComment: async (c) => {
+          const res = await callTool('thoughtknot_app_save', {
+            collection: 'comments',
+            record: Object.assign({}, c, { status: 'resolved', rev: (c.rev || 0) + 1 }),
+          });
+          applySnapshot(res.structuredContent);
+        },
+        onOpenRecord: (collection, rec) => openDrawer(collection, rec),
+      });
+      root.appendChild(card);
+      return;
+    }
+    const card = mk('section', 'mm-card');
+    card.appendChild(mk('h2', '', 'Review Inbox'));
+    card.appendChild(mk('p', 'mm-sub', 'Review Inbox module not loaded.'));
+    root.appendChild(card);
+  }
+
+  function renderHistoryLens(root) {
+    const card = mk('section', 'mm-card');
+    card.appendChild(mk('h2', '', 'Version History & Semantic Diffs'));
+    const st6 = window.__TK_STAGE6__;
+    if (st6) card.appendChild(st6.renderHistoryControlsBar());
+    const visibleJournal = st6 ? st6.filterJournalByPreset(state.journal) : state.journal;
+    if (visibleJournal.length === 0) {
+      card.appendChild(
+        mk(
+          'p',
+          'mm-sub',
+          'Edits made in this session appear here with field-level diffs and 1-click forward-logged Restore.',
+        ),
+      );
+    }
+    for (const v of visibleJournal) {
+      const box = mk('div', 'tk-pub-card');
+      box.style.marginTop = '10px';
+      const rh = mk('div', 'tk-pub-block-head');
+      rh.appendChild(mk('strong', '', v.summary || v.action + ' ' + v.collection + '/' + v.recordId));
+      rh.appendChild(mk('span', 'mm-badge', (v.ts || '').slice(0, 19).replace('T', ' ')));
+      box.appendChild(rh);
+      if (st6 && st6.isRawJson()) {
+        box.appendChild(mk('pre', 'mm-mono', JSON.stringify({ before: v.before, after: v.after }, null, 2)));
+      } else {
+        const keys = new Set([...Object.keys(v.before || {}), ...Object.keys(v.after || {})]);
+        for (const k of keys) {
+          if (k === 'control' || k === 'rev') continue;
+          const a = JSON.stringify((v.before || {})[k]);
+          const b = JSON.stringify((v.after || {})[k]);
+          if (a === b) continue;
+          if (a === undefined) box.appendChild(mk('div', 'diff-add', '+ ' + k + ': ' + b));
+          else if (b === undefined) box.appendChild(mk('div', 'diff-del', '− ' + k + ': ' + a));
+          else box.appendChild(mk('div', 'diff-mod', '~ ' + k + ': ' + a + ' → ' + b));
+        }
+      }
+      if (v.before) {
+        const rb = mk('button', 'mm-icon-btn', '↩ Restore Prior Version');
+        rb.style.marginTop = '8px';
+        rb.onclick = async () => {
+          const res = await callTool('thoughtknot_app_restore', { versionId: v.id });
+          applySnapshot(res.structuredContent);
+        };
+        box.appendChild(rb);
+      }
+      card.appendChild(box);
+    }
+    root.appendChild(card);
+  }
+
+  function rectFor(item, idx) {
+    return {
+      x: typeof item.x === 'number' ? item.x : 40 + (idx % 3) * 240,
+      y: typeof item.y === 'number' ? item.y : 40 + Math.floor(idx / 3) * 120,
+      w: item.w || 210,
+      h: item.h || 84,
+    };
+  }
+
+  function renderCanvas() {
+    el.nodes.textContent = '';
+    el.edges.textContent = '';
+    el.ink.textContent = '';
+    const rects = new Map();
+    state.items.forEach((item, idx) => {
+      const r = rectFor(item, idx);
+      rects.set(item.id, r);
+      const d = mk('div', 'canvas-card' + (state.selected?.rec?.id === item.id ? ' selected' : ''));
+      d.style.left = r.x + 'px';
+      d.style.top = r.y + 'px';
+      d.appendChild(mk('strong', '', item.name || item.id));
+      d.appendChild(mk('div', 'mm-sub', item.trust_status || 'not checked'));
+      d.onpointerdown = (ev) => {
+        if (state.tool === 'ink' || state.tool === 'lasso') return;
+        ev.stopPropagation();
+        if (state.tool === 'connect') {
+          if (!state.connectFrom) {
+            state.connectFrom = item.id;
+            setStatus('Click target card to connect.');
+          } else if (state.connectFrom !== item.id) {
+            const from = state.connectFrom;
+            state.connectFrom = null;
+            callTool('thoughtknot_app_save', {
+              collection: 'relations',
+              record: {
+                id: uid('rel'),
+                topic: state.activeTopic,
+                from,
+                to: item.id,
+                label: 'relates to',
+                trust_status: 'not checked',
+                routing_mode: 'auto_orthogonal',
+                rev: 1,
+              },
+            }).then((res) => {
+              setTool('select');
+              applySnapshot(res.structuredContent);
+            });
+          }
+          return;
+        }
+        openDrawer('items', item);
+      };
+      el.nodes.appendChild(d);
+    });
+    for (const r of state.relations) {
+      const f = rects.get(r.from),
+        t = rects.get(r.to);
+      if (!f || !t) continue;
+      const routed = routeConnector({
+        fromRect: f,
+        toRect: t,
+        obstacles: [],
+        mode: r.routing_mode || 'auto_orthogonal',
+      });
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', routed.svgPath);
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', 'var(--tk-brand)');
+      p.setAttribute('stroke-width', '2.2');
+      el.edges.appendChild(p);
+    }
+    for (const b of state.boardels) {
+      if (!Array.isArray(b.pts) || b.pts.length < 2) continue;
+      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      poly.setAttribute('points', b.pts.map((p) => p[0] + ',' + p[1]).join(' '));
+      poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', 'var(--tk-warn)');
+      poly.setAttribute('stroke-width', '2.5');
+      poly.setAttribute('stroke-linecap', 'round');
+      el.ink.appendChild(poly);
+    }
+  }
+
+  function openDrawer(collection, rec) {
+    state.selected = { collection, rec };
+    el.drawer.hidden = false;
+    el.insHead.textContent = collection + ' · ' + rec.id;
+    el.insBody.textContent = '';
+
+    const titleKey =
+      rec.question !== undefined
+        ? 'question'
+        : rec.body !== undefined
+          ? 'body'
+          : rec.title !== undefined
+            ? 'title'
+            : rec.term !== undefined
+              ? 'term'
+              : 'name';
+    const bodyKey =
+      rec.answer !== undefined
+        ? 'answer'
+        : rec.definition !== undefined
+          ? 'definition'
+          : rec.summary !== undefined
+            ? 'summary'
+            : rec.mitigation !== undefined
+              ? 'mitigation'
+              : 'note';
+
+    const l1 = mk('label', '', titleKey);
+    const f1 = mk('input');
+    f1.value = rec[titleKey] || '';
+    l1.appendChild(f1);
+
+    const l2 = mk('label', '', bodyKey);
+    const f2 = mk('textarea');
+    f2.rows = 5;
+    f2.value = rec[bodyKey] || '';
+    l2.appendChild(f2);
+
+    const row = mk('div', 'mm-icon-group');
+    const bSave = mk('button', 'mm-icon-btn active', '💾 Save to SQLCipher');
+    bSave.type = 'button';
+    bSave.onclick = async () => {
+      const next = Object.assign({}, rec, { rev: (rec.rev || 0) + 1 });
+      next[titleKey] = f1.value;
+      if (f2.value || rec[bodyKey] !== undefined) next[bodyKey] = f2.value;
+      const res = await callTool('thoughtknot_app_save', { collection, record: next });
+      el.drawer.hidden = true;
+      applySnapshot(res.structuredContent);
+      setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+    };
+    const bDel = mk('button', 'mm-icon-btn danger', 'Delete');
+    bDel.type = 'button';
+    bDel.onclick = async () => {
+      const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
+      el.drawer.hidden = true;
+      state.selected = null;
+      applySnapshot(res.structuredContent);
+    };
+    row.appendChild(bSave);
+    row.appendChild(bDel);
+    el.insBody.appendChild(l1);
+    el.insBody.appendChild(l2);
+    el.insBody.appendChild(row);
+
+    // Stage 6: Change-as-Meant / Annotation Quick-Box inside Slide-Over Drawer
+    const sep = mk('div', 'tp-section');
+    sep.appendChild(mk('div', 'tp-title', 'Change as Meant / Annotation'));
+    const intentInp = mk('textarea');
+    intentInp.rows = 2;
+    intentInp.placeholder = 'Describe the intended change, reader note (ℹ), or action (⚡)…';
+    const intentRow = mk('div', 'mm-icon-group');
+    for (const [kind, lbl] of [
+      ['note', '+ ℹ Note'],
+      ['action', '+ ⚡ Action'],
+      ['proposal', '+ ✎ Proposal'],
+    ]) {
+      const ab = mk('button', 'mm-icon-btn', lbl);
+      ab.type = 'button';
+      ab.onclick = async () => {
+        if (!intentInp.value.trim()) return;
+        const res = await callTool('thoughtknot_app_save', {
+          collection: 'comments',
+          record: {
+            id: uid('ann'),
+            topic: state.activeTopic,
+            itemId: rec.id,
+            kind,
+            status: 'open',
+            body: intentInp.value.trim(),
+            assignee: kind === 'action' ? 'Sara' : '',
+            rev: 1,
+          },
+        });
+        intentInp.value = '';
+        applySnapshot(res.structuredContent);
+        setStatus('Added ' + kind + ' annotation on ' + rec.id + '.');
+      };
+      intentRow.appendChild(ab);
+    }
+    sep.appendChild(intentInp);
+    sep.appendChild(intentRow);
+    el.insBody.appendChild(sep);
+  }
+
+  const stage2Host = window.__TK_MCP_STAGE2_HOST__
+    ? window.__TK_MCP_STAGE2_HOST__.createUnifiedStage2Host({
+        doc: document,
+        callTool,
+        getLens: () => state.lens,
+        getTopic: () => state.activeTopic,
+        onSnapshot: (snap) => applySnapshot(snap),
+        setStatus,
+        els: {
+          btnGlobalInk: el.btnGlobalInk,
+          globalInkBar: el.globalInkBar,
+          btnGlobalInkVis: el.btnGlobalInkVis,
+          btnGlobalInkDone: el.btnGlobalInkDone,
+          globalInkOverlay: el.globalInkOverlay,
+          canvasModeBar: el.canvasModeBar,
+          btnCanvasStage2: el.btnCanvasStage2,
+          btnCanvasQuick: el.btnCanvasQuick,
+          stage2Wrap: el.stage2Wrap,
+          stage2Main: el.stage2Main,
+          stage2Inspector: el.stage2Inspector,
+          canvasToolbar: el.canvasToolbar,
+          stage: el.stage,
+        },
+      })
+    : null;
+  window.__TK_RENDER_QUICK_CANVAS__ = () => renderCanvas();
+
+  function renderAll() {
+    el.topicSelect.textContent = '';
+    for (const t of state.topics) {
+      const label = t.id === 'workspace-main' && (!t.name || t.name === 'Main Studio') ? 'General' : t.name || t.id;
+      const o = mk('option', '', label);
+      o.value = t.id;
+      o.selected = t.id === state.activeTopic;
+      el.topicSelect.appendChild(o);
+    }
+    [
+      // keep one tab per line
+      'Mission',
+      'Canvas',
+      'Plan',
+      'Finance',
+      'Governance',
+      'Research',
+      'References',
+      'Watchers',
+      'Publisher',
+    ].forEach((k) => {
+      const btn = $('lens' + k);
+      if (btn) btn.classList.toggle('active', k.toLowerCase() === state.lens);
+    });
+    if (el.btnReview) el.btnReview.classList.toggle('active', state.lens === 'review');
+    if (el.btnHistory) el.btnHistory.classList.toggle('active', state.lens === 'history');
+    const isCanvas = state.lens === 'canvas';
+    const isPub = state.lens === 'publisher';
+    const pubCtx = state.publishContext || state.lastWorkspaceLens || 'mission';
+    const isResearchScoped =
+      isCanvas ||
+      state.lens === 'research' ||
+      (isPub && (pubCtx === 'canvas' || pubCtx === 'research' || pubCtx === 'all'));
+    if (el.researchAreaWrap) el.researchAreaWrap.hidden = !isResearchScoped;
+    el.lensStage.hidden = isCanvas;
+    el.presetSelect.hidden = !isPub;
+    el.btnSavePreset.hidden = !isPub;
+    if (el.btnPresentSlides) el.btnPresentSlides.hidden = !isPub;
+    if (el.btnPrint) el.btnPrint.hidden = !isPub;
+
+    if (isCanvas) {
+      if (stage2Host) stage2Host.activateCanvas();
+      else {
+        el.stage.hidden = false;
+        el.canvasToolbar.hidden = false;
+        renderCanvas();
+      }
+    } else {
+      if (stage2Host) stage2Host.hideCanvasChrome();
+      el.stage.hidden = true;
+      el.canvasToolbar.hidden = true;
+      el.lensStage.textContent = '';
+      if (state.lens === 'mission') renderMissionLens(el.lensStage);
+      else if (state.lens === 'plan') {
+        const st3 = window.__TK_STAGE3__;
+        const planTl = window.__TK_PLAN_TIMELINE__;
+        if (st3 || planTl) {
+          const stack = mk('div');
+          stack.style.display = 'flex';
+          stack.style.flexDirection = 'column';
+          stack.style.gap = '14px';
+          if (window.__TK_EXECUTION_VIEWS__) {
+            stack.appendChild(
+              window.__TK_EXECUTION_VIEWS__.renderFocusAgendaCard({
+                schedule: getStoreList('schedule'),
+                recurringItems: getStoreList('recurring_items'),
+                contracts: getStoreList('contracts'),
+                nowItems: getStoreList('now'),
+                onSelect: (s, r) => openDrawer(s, r),
+              }),
+            );
+          }
+          if (planTl) {
+            if (window.__TK_ATLAS__ && state.derived && state.derived.connection_atlas) {
+              stack.appendChild(
+                window.__TK_ATLAS__.renderConnectionAtlasSection({
+                  derived: state.derived,
+                  lensId: 'rhythm',
+                  onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+                }),
+              );
+            }
+            stack.appendChild(
+              planTl.renderPlanTimelineSection({
+                derived: state.derived,
+                rawSchedule: getStoreList('schedule'),
+                outcomes: getStoreList('outcomes'),
+                onSelect: (s, r) => openDrawer(s, r),
+              }),
+            );
+          } else if (st3) {
+            stack.appendChild(
+              st3.renderGanttPlanCard({ schedule: getStoreList('schedule'), onSelect: (s, r) => openDrawer(s, r) }),
+            );
+          }
+          if (window.__TK_GOV_DEEP__ && state.derived) {
+            stack.appendChild(window.__TK_GOV_DEEP__.renderPlanDeepCards({ derived: state.derived }));
+          }
+          if (window.__TK_KANBAN_BOARD__) {
+            stack.appendChild(
+              window.__TK_KANBAN_BOARD__.renderKanbanBoardCard({
+                nowItems: getStoreList('now'),
+                goals: getStoreList('goals'),
+                issues: getStoreList('issues'),
+                outcomes: getStoreList('outcomes'),
+                relations: state.relations,
+                onSelect: (s, r) => openDrawer(s, r),
+                onMoveField: (store, rec, patch, targetLabel) => {
+                  const next = Object.assign({}, rec, patch, { rev: (rec.rev || 0) + 1 });
+                  callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
+                    applySnapshot(res.structuredContent);
+                    setStatus('Moved ' + (rec.title || rec.name || rec.id) + ' → ' + targetLabel + '.');
+                  });
+                },
+                onAddCard: (title, patch, targetLabel) => {
+                  const base = {
+                    id: uid('now'),
+                    topic: state.activeTopic,
+                    title,
+                    status: 'open',
+                    trust_status: 'not checked',
+                    rev: 1,
+                  };
+                  callTool('thoughtknot_app_save', {
+                    collection: 'now',
+                    record: Object.assign(base, patch && typeof patch === 'object' ? patch : {}),
+                  }).then((res) => {
+                    applySnapshot(res.structuredContent);
+                    setStatus('Added "' + title + '" to ' + targetLabel + '.');
+                  });
+                },
+              }),
+            );
+          }
+          if (window.__TK_EXECUTION_VIEWS__) {
+            stack.appendChild(
+              window.__TK_EXECUTION_VIEWS__.renderExecutionPulseCard({
+                nowItems: getStoreList('now'),
+                goals: getStoreList('goals'),
+                issues: getStoreList('issues'),
+                outcomes: getStoreList('outcomes'),
+                schedule: getStoreList('schedule'),
+                journal: state.journal,
+              }),
+            );
+            stack.appendChild(
+              window.__TK_EXECUTION_VIEWS__.renderPriorityMatrixCard({
+                goals: getStoreList('goals'),
+                nowItems: getStoreList('now'),
+                issues: getStoreList('issues'),
+                onSelect: (s, r) => openDrawer(s, r),
+                onSetQuadrant: (store, rec, impact, effort, label) => {
+                  const next = Object.assign({}, rec, { impact, effort, rev: (rec.rev || 0) + 1 });
+                  callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
+                    applySnapshot(res.structuredContent);
+                    setStatus('Prioritised ' + (rec.title || rec.name || rec.id) + ' → ' + label + '.');
+                  });
+                },
+              }),
+            );
+            stack.appendChild(
+              window.__TK_EXECUTION_VIEWS__.renderWorkloadHeatmapCard({
+                people: getStoreList('people'),
+                nowItems: getStoreList('now'),
+                goals: getStoreList('goals'),
+                issues: getStoreList('issues'),
+                outcomes: getStoreList('outcomes'),
+                onSelect: (s, r) => openDrawer(s, r),
+              }),
+            );
+          }
+          if (st3) {
+            stack.appendChild(
+              st3.renderMasterTasksCard({
+                nowItems: getStoreList('now'),
+                issues: getStoreList('issues'),
+                goals: getStoreList('goals'),
+                onSelect: (s, r) => openDrawer(s, r),
+                onAddNow: (title) => {
+                  callTool('thoughtknot_app_save', {
+                    collection: 'now',
+                    record: {
+                      id: uid('now'),
+                      topic: state.activeTopic,
+                      title,
+                      owner: 'Roger',
+                      status: 'open',
+                      trust_status: 'not checked',
+                      rev: 1,
+                    },
+                  }).then((res) => applySnapshot(res.structuredContent));
+                },
+              }),
+            );
+            stack.appendChild(
+              st3.renderDepsGraphCard({
+                goals: getStoreList('goals'),
+                outcomes: getStoreList('outcomes'),
+                nowItems: getStoreList('now'),
+                issues: getStoreList('issues'),
+                relations: state.relations,
+                derived: state.derived,
+                onSelect: (s, r) => openDrawer(s, r),
+              }),
+            );
+          }
+          el.lensStage.appendChild(stack);
+        } else {
+          state.missionStore = 'schedule';
+          renderMissionLens(el.lensStage);
+        }
+      } else if (state.lens === 'finance') {
+        const fin = window.__TK_FINANCE__;
+        const st4 = window.__TK_STAGE4__;
+        const st5 = window.__TK_STAGE5__;
+        const stack = mk('div');
+        stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+        if (fin && state.derived && (state.derived.spend_plan || state.derived.assets)) {
+          stack.appendChild(
+            fin.renderFinanceSuite({
+              derived: state.derived,
+              onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+            }),
+          );
+          if (window.__TK_FINANCE_DEEP__) {
+            stack.appendChild(window.__TK_FINANCE_DEEP__.renderFinanceDeepSection({ derived: state.derived }));
+          }
+        } else {
+          if (window.__TK_DECISION_LOG__) {
+            stack.appendChild(
+              window.__TK_DECISION_LOG__.renderDecisionLogCard({
+                decisions: state.decisions,
+                situations: getStoreList('situations'),
+                outcomes: getStoreList('outcomes'),
+                onSelect: (s, r) => openDrawer(s, r),
+                onAddDecision: (title, why) => {
+                  callTool('thoughtknot_app_save', {
+                    collection: 'decisions',
+                    record: {
+                      id: uid('dec'),
+                      topic: state.activeTopic,
+                      title,
+                      why,
+                      status: 'proposed',
+                      decided_at: new Date().toISOString().slice(0, 10),
+                      rev: 1,
+                    },
+                  }).then((res) => {
+                    applySnapshot(res.structuredContent);
+                    setStatus('Logged decision "' + title + '".');
+                  });
+                },
+                onChangeStatus: (rec, nextStatus) => {
+                  const next = Object.assign({}, rec, { status: nextStatus, rev: (rec.rev || 0) + 1 });
+                  callTool('thoughtknot_app_save', { collection: 'decisions', record: next }).then((res) => {
+                    applySnapshot(res.structuredContent);
+                    setStatus('Updated decision status → ' + nextStatus + '.');
+                  });
+                },
+              }),
+            );
+          }
+          if (st4) {
+            stack.appendChild(
+              st4.renderFinanceSummaryCard({
+                spendOngoing: getStoreList('spend_ongoing'),
+                spendOneOff: getStoreList('spend_one_off'),
+                assets: getStoreList('assets'),
+                contracts: getStoreList('contracts'),
+              }),
+            );
+          }
+          if (st5) {
+            stack.appendChild(
+              st5.renderFinanceChartCard({
+                spendOngoing: getStoreList('spend_ongoing'),
+                spendOneOff: getStoreList('spend_one_off'),
+                onSelect: (s, r) => openDrawer(s, r),
+              }),
+            );
+          }
+        }
+        el.lensStage.appendChild(stack);
+      } else if (state.lens === 'governance') {
+        const st4 = window.__TK_STAGE4__;
+        const st5 = window.__TK_STAGE5__;
+        const stack = mk('div');
+        stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+        if (window.__TK_DECISION_LOG__) {
+          stack.appendChild(
+            window.__TK_DECISION_LOG__.renderDecisionLogCard({
+              decisions: state.decisions,
+              situations: getStoreList('situations'),
+              outcomes: getStoreList('outcomes'),
+              onSelect: (s, r) => openDrawer(s, r),
+              onAddDecision: (title, why) => {
+                callTool('thoughtknot_app_save', {
+                  collection: 'decisions',
+                  record: {
+                    id: uid('dec'),
+                    topic: state.activeTopic,
+                    title,
+                    why,
+                    status: 'proposed',
+                    decided_at: new Date().toISOString().slice(0, 10),
+                    rev: 1,
+                  },
+                }).then((res) => {
+                  applySnapshot(res.structuredContent);
+                  setStatus('Logged decision "' + title + '".');
+                });
+              },
+              onChangeStatus: (rec, nextStatus) => {
+                const next = Object.assign({}, rec, { status: nextStatus, rev: (rec.rev || 0) + 1 });
+                callTool('thoughtknot_app_save', { collection: 'decisions', record: next }).then((res) => {
+                  applySnapshot(res.structuredContent);
+                  setStatus('Updated decision status → ' + nextStatus + '.');
+                });
+              },
+            }),
+          );
+        }
+        if (st4) {
+          stack.appendChild(
+            st4.renderRiskHeatmapCard({ risks: getStoreList('risks'), onSelect: (s, r) => openDrawer(s, r) }),
+          );
+          if (window.__TK_ATLAS__ && state.derived && state.derived.connection_atlas) {
+            stack.appendChild(
+              window.__TK_ATLAS__.renderConnectionAtlasSection({
+                derived: state.derived,
+                lensId: 'risk',
+                onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
+              }),
+            );
+          } else {
+            stack.appendChild(
+              st4.renderConnectionAtlasCard({
+                goals: getStoreList('goals'),
+                outcomes: getStoreList('outcomes'),
+                risks: getStoreList('risks'),
+                people: getStoreList('people'),
+                spend: getStoreList('spend_ongoing'),
+                onSelect: (s, r) => openDrawer(s, r),
+              }),
+            );
+          }
+          stack.appendChild(
+            st4.renderGlossaryCard({ glossary: getStoreList('glossary'), onSelect: (s, r) => openDrawer(s, r) }),
+          );
+        }
+        if (st5) {
+          stack.appendChild(
+            st5.renderResilienceSimulatorCard({
+              backupStatus: state.backupStatus,
+              sqlcipherConnected: state.sqlcipherConnected,
+            }),
+          );
+        }
+        if (window.__TK_GOV_DEEP__ && state.derived) {
+          stack.appendChild(window.__TK_GOV_DEEP__.renderGovernanceDeepCards({ derived: state.derived }));
+          const expCard = window.__TK_GOV_DEEP__.renderDerivedDataExplorer({ derived: state.derived });
+          if (expCard) stack.appendChild(expCard);
+        }
+        el.lensStage.appendChild(stack);
+      } else if (state.lens === 'publisher') renderPublisherLens(el.lensStage);
+      else if (state.lens === 'research') renderResearchLens(el.lensStage);
+      else if (state.lens === 'references' && window.__TK_REFERENCES__) {
+        window.__TK_REFERENCES__.renderReferencesLens(el.lensStage, {
+          activeTopic: state.activeTopic,
+          sources: state.allSources,
+          relations: state.allRelations,
+          items: state.items,
+          questions: state.questions,
+          decisions: state.decisions,
+          goals: getStoreList('goals'),
+          contracts: getStoreList('contracts'),
+          risks: getStoreList('risks'),
+          spendOngoing: getStoreList('spend_ongoing'),
+          callTool,
+          setStatus,
+          onSelect: (c, r) => openDrawer(c, r),
+          onRerender: renderAll,
+          onSnapshot: () =>
+            callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+              applySnapshot(r.structuredContent),
+            ),
+        });
+      } else if (state.lens === 'watchers' && window.__TK_WATCHERS__) {
+        window.__TK_WATCHERS__.renderWatchersLens(el.lensStage, {
+          activeTopic: state.activeTopic,
+          watchers: state.watchers,
+          templates: state.watcherTemplates,
+          items: state.items,
+          sources: state.allSources,
+          risks: getStoreList('risks'),
+          callTool,
+          setStatus,
+          onSelect: (c, r) => openDrawer(c, r),
+          onOpenReferences: () => {
+            state.lens = 'references';
+            state.lastWorkspaceLens = 'references';
+            renderAll();
+          },
+          onOpenPublisher: () => {
+            state.publishContext = 'research';
+            state.lens = 'publisher';
+            renderAll();
+          },
+          onRerender: renderAll,
+          onSnapshot: () =>
+            callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+              applySnapshot(r.structuredContent),
+            ),
+        });
+      } else if (state.lens === 'review') renderReviewLens(el.lensStage);
+      else if (state.lens === 'history') renderHistoryLens(el.lensStage);
+      if (stage2Host) stage2Host.syncGlobalInkForLens(state.lens, state.boardels);
+    }
+  }
+
+  function setTool(t) {
+    state.tool = t;
+    state.connectFrom = null;
+    ['Select', 'Note', 'Connect', 'Ink', 'Lasso'].forEach((k) =>
+      $('tool' + k).classList.toggle('active', k.toLowerCase() === t),
+    );
+    el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
+  }
+
+  [
+    // keep one tab per line
+    'Mission',
+    'Canvas',
+    'Plan',
+    'Finance',
+    'Governance',
+    'Research',
+    'References',
+    'Watchers',
+    'Publisher',
+  ].forEach((k) => {
+    const b = $('lens' + k);
+    if (b)
+      b.onclick = () => {
+        const next = k.toLowerCase();
+        if (next === 'publisher') {
+          if (state.lens === 'publisher') {
+            state.lens = state.lastWorkspaceLens || 'mission';
+          } else {
+            state.publishContext = state.lastWorkspaceLens || 'mission';
+            state.lens = 'publisher';
+          }
+        } else {
+          state.lens = next;
+          state.lastWorkspaceLens = next;
+          state.publishContext = next;
+          if (state.lens === 'mission') state.missionStore = 'goals';
+        }
+        renderAll();
+      };
+  });
+  if (el.btnReview) {
+    el.btnReview.onclick = () => {
+      state.lens = state.lens === 'review' ? state.lastWorkspaceLens || 'mission' : 'review';
+      renderAll();
+    };
+  }
+  if (el.btnHistory) {
+    el.btnHistory.onclick = () => {
+      if (el.themeMenuPanel) el.themeMenuPanel.hidden = true;
+      state.lens = state.lens === 'history' ? state.lastWorkspaceLens || 'mission' : 'history';
+      renderAll();
+    };
+  }
+  ['Select', 'Note', 'Connect', 'Ink', 'Lasso'].forEach((k) => {
+    $('tool' + k).onclick = () => setTool(k.toLowerCase());
+  });
+
+  el.btnCloseDrawer.onclick = () => {
+    el.drawer.hidden = true;
+  };
+  el.presetSelect.onchange = () => {
+    state.presetId = el.presetSelect.value;
+    renderAll();
+  };
+  el.btnSavePreset.onclick = async () => {
+    const pid = uid('preset');
+    const res = await callTool('thoughtknot_app_save', {
+      collection: 'page_presets',
+      record: {
+        id: pid,
+        preset_id: pid,
+        topic: state.activeTopic,
+        name: 'Custom Preset (' + state.presetId + ')',
+        version: '1.0.0',
+        grid: { columns: 2, gap: '18px', max_width: '1200px', margin_rail: false },
+        rev: 1,
+      },
+    });
+    state.presetId = pid;
+    applySnapshot(res.structuredContent);
+  };
+  if (el.themeSelect) {
+    el.themeSelect.onchange = () => {
+      const v = el.themeSelect.value;
+      const root = document.documentElement;
+      if (v === 'auto') root.removeAttribute('data-theme');
+      else {
+        const [mode, slot] = v.split(':');
+        root.setAttribute('data-theme', mode);
+        root.setAttribute(mode === 'light' ? 'data-light-theme' : 'data-dark-theme', slot);
+      }
+    };
+  }
+  if (el.btnPresentSlides) {
+    el.btnPresentSlides.onclick = () => {
+      if (window.__TK_STAGE4__) {
+        window.__TK_STAGE4__.openSlideDeckModal({
+          goals: getStoreList('goals'),
+          outcomes: getStoreList('outcomes'),
+          risks: getStoreList('risks'),
+          situations: getStoreList('situations'),
+        });
+      }
+    };
+  }
+  if (el.btnPrint) {
+    el.btnPrint.onclick = () => {
+      if (state.lens !== 'publisher') {
+        state.publishContext = state.lastWorkspaceLens || 'mission';
+        state.lens = 'publisher';
+      }
+      renderAll();
+      window.print();
+    };
+  }
+  el.btnBackup.onclick = async () => {
+    el.btnBackup.disabled = true;
+    setStatus('Running encrypted SQLCipher VACUUM INTO backup…');
+    try {
+      const res = await callTool('thoughtknot_backup_now', {});
+      const st = res?.structuredContent?.backupStatus;
+      if (st) {
+        state.backupStatus = st;
+        const conn = state.sqlcipherConnected ? 'SQLCipher AES-256 · Live' : 'Local Vault (disconnected)';
+        const summary = conn + ' · Snapshots: ' + (st.count || 0) + ' · Latest: ' + (st.latest || 'none');
+        el.btnBackup.title = summary;
+        if (el.settingsVaultMeta) el.settingsVaultMeta.textContent = summary;
+      }
+      setStatus('Encrypted backup saved: ' + (st?.latest || 'ok') + ' (' + (st?.count || 1) + ' snapshots).');
+    } catch (e) {
+      setStatus('Backup failed: ' + (e.message || e));
+    } finally {
+      el.btnBackup.disabled = false;
+    }
+  };
+  el.btnRefresh.onclick = () =>
+    callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) => applySnapshot(r.structuredContent));
+  el.topicSelect.onchange = () => {
+    state.activeTopic = el.topicSelect.value;
+    callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) => applySnapshot(r.structuredContent));
+  };
+  el.btnDraftMission.onclick = () => {
+    callTool('thoughtknot_draft_mission', { topic: state.activeTopic, save: true })
+      .then(() => callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }))
+      .then((res) => {
+        state.lens = 'mission';
+        applySnapshot(res.structuredContent);
+        setStatus('Drafted Mission items from official research.');
+      });
+  };
+  el.btnAttach.onclick = async () => {
+    if (typeof window.__tkStudioAttach !== 'function') return;
+    const rec = state.selected?.rec;
+    const label = rec ? 'ThoughtKnot: ' + (rec.title || rec.name || rec.id) : 'ThoughtKnot';
+    await window.__tkStudioAttach(label, JSON.stringify(rec || { goals: getStoreList('goals').length }, null, 2));
+    setStatus('Attached "' + label + '" to chat.');
+  };
+
+  el.stage.onclick = (ev) => {
+    if (state.tool !== 'note') return;
+    const r = el.stage.getBoundingClientRect();
+    const x = Math.round(ev.clientX - r.left + el.stage.scrollLeft);
+    const y = Math.round(ev.clientY - r.top + el.stage.scrollTop);
+    callTool('thoughtknot_app_save', {
+      collection: 'items',
+      record: {
+        id: uid('note'),
+        topic: state.activeTopic,
+        kind: 'note',
+        name: 'New Note',
+        note: '',
+        trust_status: 'not checked',
+        x,
+        y,
+        rev: 1,
+      },
+    }).then((res) => {
+      setTool('select');
+      applySnapshot(res.structuredContent);
+    });
+  };
+  el.ink.onpointerdown = (ev) => {
+    if (state.tool !== 'ink' && state.tool !== 'lasso') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const r = el.ink.getBoundingClientRect();
+    const x = Math.round(ev.clientX - r.left),
+      y = Math.round(ev.clientY - r.top);
+    if (state.tool === 'lasso') {
+      state.lasso = { sx: x, sy: y, x, y, w: 1, h: 1 };
+      el.lassoBox.hidden = false;
+    } else state.stroke = [[x, y]];
+    el.ink.setPointerCapture(ev.pointerId);
+  };
+  el.ink.onpointermove = (ev) => {
+    const r = el.ink.getBoundingClientRect();
+    const x = Math.round(ev.clientX - r.left),
+      y = Math.round(ev.clientY - r.top);
+    if (state.lasso) {
+      state.lasso.x = Math.min(state.lasso.sx, x);
+      state.lasso.y = Math.min(state.lasso.sy, y);
+      state.lasso.w = Math.max(1, Math.abs(x - state.lasso.sx));
+      state.lasso.h = Math.max(1, Math.abs(y - state.lasso.sy));
+      el.lassoBox.style.left = state.lasso.x + 'px';
+      el.lassoBox.style.top = state.lasso.y + 'px';
+      el.lassoBox.style.width = state.lasso.w + 'px';
+      el.lassoBox.style.height = state.lasso.h + 'px';
+      return;
+    }
+    if (!state.stroke) return;
+    state.stroke.push([x, y]);
+    renderCanvas();
+  };
+  el.ink.onpointerup = async () => {
+    if (state.lasso) {
+      const box = state.lasso;
+      state.lasso = null;
+      el.lassoBox.hidden = true;
+      const hit = state.boardels.find(
+        (b) =>
+          b.kind === 'ink' &&
+          Array.isArray(b.pts) &&
+          b.pts.some(([px, py]) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h),
+      );
+      if (!hit) {
+        setStatus('No ink strokes inside lasso box.');
+        return;
+      }
+      const gid = uid('goal');
+      const res = await callTool('thoughtknot_app_save', {
+        collection: 'goals',
+        record: {
+          id: gid,
+          topic: state.activeTopic,
+          title: 'Extracted from Ink (' + hit.id + ')',
+          status: 'active',
+          trust_status: 'not checked',
+          spans: [
+            {
+              span_id: uid('sp'),
+              type: 'region_box',
+              source_file: 'record:boardels/' + hit.id,
+              box: { x: box.x, y: box.y, w: box.w, h: box.h, unit: 'px' },
+            },
+          ],
+          rev: 1,
+        },
+      });
+      setTool('select');
+      state.lens = 'mission';
+      applySnapshot(res.structuredContent);
+      setStatus('Spawned Goal linked to raw ink ' + hit.id + ' (raw ink untouched).');
+      return;
+    }
+    if (!state.stroke || state.stroke.length < 2) {
+      state.stroke = null;
+      return;
+    }
+    const pts = state.stroke;
+    state.stroke = null;
+    callTool('thoughtknot_app_save', {
+      collection: 'boardels',
+      record: { id: uid('ink'), topic: state.activeTopic, kind: 'ink', pts, rev: 1 },
+    }).then((res) => applySnapshot(res.structuredContent));
+  };
+
+  if (el.stage && window.__TK_CONTAINER_NAV__?.attachContainerNav) {
+    window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
+      label: 'Quick Ideate Canvas',
+      contentEl: el.nodes,
+      onZoomChange: (z) => {
+        const val = z === 1 ? '' : `scale(${z})`;
+        const orig = z === 1 ? '' : '0 0';
+        for (const layer of [el.edges, el.ink, el.nodes]) {
+          if (layer && layer.style) {
+            layer.style.transform = val;
+            layer.style.transformOrigin = orig;
+          }
+        }
+      },
+      legend: [
+        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: 'Select / move nodes' },
+        { kind: 'badge', symbol: '+', color: '#10b981', label: 'Add note on click' },
+        { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: 'Connect From → To' },
+        { kind: 'badge', symbol: '✏', color: '#e11d48', label: 'Freehand Ink' },
+        { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: 'Lasso → Spawn Goal' },
+      ],
+      hints: [
+        'Scroll or drag to pan canvas',
+        '⌘/Ctrl + scroll to zoom',
+        'Click % to reset 100%',
+        'Fit frames notes in view',
+        '⤢ Full screen · Esc to exit',
+      ],
+    });
+  }
+
+  window.__TK_RERENDER__ = renderAll;
+  window.__tkStudioUpdate = applySnapshot;
+  window.__tkStudioSetCapabilities = (caps) => {
+    state.canAttach = Boolean(caps && caps.canAttach);
+    el.btnAttach.hidden = !state.canAttach;
+  };
+})();

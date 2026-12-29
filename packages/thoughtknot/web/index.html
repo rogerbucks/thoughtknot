@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/mission-theme.css" />
+    <link rel="stylesheet" href="/publisher.css" />
+    <link rel="stylesheet" href="/stage2.css" />
+    <link rel="stylesheet" href="/container-nav-bar.css" />
+    <link rel="stylesheet" href="/stage4-multimedia-ink.css" />
+    <link rel="stylesheet" href="/stage2-slice5.css" />
+    <link rel="stylesheet" href="/stage3-search-groupings.css" />
+    <title>ThoughtKnot</title>
+  </head>
+  <body>
+    <!-- Host-owned bar outside the canvas: controls Session Sign-In, Vault Lock/Unlock, and human Confirm -->
+    <header class="host-bar" role="banner">
+      <div class="host-brand">
+        <strong>ThoughtKnot</strong>
+        <span class="badge" id="zone-badge">Research · Tier 2</span>
+      </div>
+      <div class="host-controls">
+        <label class="sr-only" for="zone-select">Vault zone</label>
+        <select id="zone-select" aria-label="Vault zone">
+          <option value="research">Research (Tier 2 · Open JSON)</option>
+          <option value="private">Private (Tier 1 · AES-256-GCM)</option>
+        </select>
+        <input id="search-input" type="search" placeholder="Search notes, OCR, goals…" aria-label="Search vault" />
+        <button id="btn-vault-lock" type="button" class="btn-secondary">Private Locked</button>
+        <button id="btn-settings" type="button" class="btn-secondary">⚙ App Settings</button>
+        <a id="link-unified-app" href="/app" class="btn-secondary">Open ThoughtKnot</a>
+        <button id="btn-confirms" type="button" class="btn-warn" hidden>Confirm (0)</button>
+        <button id="btn-auth" type="button" class="btn-secondary">Sign In</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" aria-label="Workspaces and search">
+        <section>
+          <div class="panel-head">
+            <h2>Workspaces</h2>
+            <button id="btn-new-topic" type="button" class="btn-tiny">+ New</button>
+          </div>
+          <ul id="topic-list" class="nav-list"></ul>
+        </section>
+        <section>
+          <div class="panel-head">
+            <h2>Search Hits</h2>
+          </div>
+          <ul id="search-results" class="nav-list"></ul>
+        </section>
+      </aside>
+
+      <section class="stage" aria-label="Visual whiteboard">
+        <div class="canvas-toolbar" role="toolbar" aria-label="Canvas tools">
+          <button id="btn-view-canvas" type="button" class="tool active">Ideate</button>
+          <button id="btn-view-publisher" type="button" class="tool">Publisher Page</button>
+          <button id="btn-view-stage2" type="button" class="tool">Stage 2 Layouts</button>
+          <label class="inline-label">
+            Preset
+            <select id="preset-select" aria-label="Publisher preset">
+              <option value="tufte-doc">Tufte Doc</option>
+              <option value="magazine-brief">Magazine Brief</option>
+              <option value="dashboard-grid">Dashboard Grid</option>
+              <option value="freeform-canvas">Freeform Canvas</option>
+            </select>
+          </label>
+          <button id="tool-select" type="button" class="tool active">Select</button>
+          <button id="tool-note" type="button" class="tool">+ Note</button>
+          <button id="tool-connect" type="button" class="tool">Connect (From → To)</button>
+          <button id="tool-ink" type="button" class="tool" data-global-ink-tool="true" aria-pressed="false">
+            Ink Review
+          </button>
+          <button id="btn-undo" type="button" class="tool" disabled title="Undo (Cmd/Ctrl+Z)">Undo</button>
+          <button id="btn-redo" type="button" class="tool" disabled title="Redo (Cmd/Ctrl+Shift+Z)">Redo</button>
+          <button id="btn-delete-selected" type="button" class="tool btn-danger" hidden>Delete Selected</button>
+          <label class="inline-label">
+            Route
+            <select id="route-mode">
+              <option value="auto_orthogonal">Orthogonal</option>
+              <option value="auto_curved">Curved</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+          <button id="btn-ocr-ink" type="button" class="tool">OCR Ink (oMLX)</button>
+          <button id="btn-print-pdf" type="button" class="tool">Print / PDF</button>
+          <button id="btn-rebuild" type="button" class="tool">Rebuild Index</button>
+        </div>
+
+        <div id="canvas-wrap" class="canvas-wrap" tabindex="0">
+          <svg id="edge-layer" class="svg-layer" aria-hidden="true"></svg>
+          <svg id="ink-layer" class="svg-layer"></svg>
+          <div id="node-layer" class="node-layer"></div>
+        </div>
+        <div id="publisher-wrap" class="publisher-wrap" hidden></div>
+        <div id="stage2-wrap" class="stage2-wrap" hidden></div>
+        <div id="status-strip" class="status-strip" role="status" aria-live="polite">
+          Sign in to connect to your vault.
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="Record inspector">
+        <div class="panel-head">
+          <h2 id="inspector-title">Inspector</h2>
+        </div>
+        <div id="inspector-body" class="inspector-body">
+          <p class="muted">
+            Select a note or connector on the canvas to inspect its properties, spans, and trust status.
+          </p>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Session Sign-In Dialog (sets HttpOnly SameSite=Strict cookie; no secret ever in HTML) -->
+    <dialog id="auth-dialog" class="host-dialog">
+      <form method="dialog" id="auth-form">
+        <h3>Sign In to ThoughtKnot</h3>
+        <p class="muted">
+          Enter the host access code printed when ThoughtKnot started (or set via
+          <code>THOUGHTKNOT_SESSION_SECRET</code>).
+        </p>
+        <label>
+          Access code
+          <input id="auth-secret" type="password" autocomplete="current-password" required />
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="auth-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Sign In</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Host-owned Unlock / Init Dialog -->
+    <dialog id="vault-dialog" class="host-dialog">
+      <form method="dialog" id="vault-form" novalidate>
+        <h3 id="vault-dialog-title">Unlock Private Vault</h3>
+        <p id="vault-dialog-hint" class="muted">
+          Enter your passphrase (14+ characters) to unlock Tier 1 AES-256-GCM records in memory.
+        </p>
+        <label>
+          Passphrase
+          <input id="vault-passphrase" type="password" autocomplete="current-password" minlength="14" required />
+        </label>
+        <p id="vault-error" class="form-error" role="alert" hidden></p>
+        <p id="vault-recovery-out" class="recovery-box" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" id="vault-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" id="vault-submit" class="btn-primary">Unlock</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Host-owned Human Confirm Dialog (verifies exact record digest) -->
+    <dialog id="confirm-dialog" class="host-dialog">
+      <form method="dialog">
+        <h3>Confirm Official Record</h3>
+        <p class="muted">
+          Only a person may mark an item or connector as <strong>official</strong>. Review the queued change:
+        </p>
+        <pre id="confirm-preview" class="code-box"></pre>
+        <div class="dialog-actions">
+          <button type="button" id="confirm-reject" class="btn-secondary">Cancel Change</button>
+          <button type="button" id="confirm-accept" class="btn-primary">Confirm Official</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Host-owned App Settings & Encrypted Secrets Dialog -->
+    <dialog id="settings-dialog" class="host-dialog settings-dialog"></dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

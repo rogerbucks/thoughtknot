@@ -1,4 +1,4 @@
-// Lean ESLint configuration for ThoughtKnot (packages/studio + root scripts/tests).
+// Lean ESLint configuration for ThoughtKnot (packages/thoughtknot + root scripts/tests).
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 
@@ -78,7 +78,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/studio/web/**/*.js'],
+    files: ['packages/thoughtknot/web/**/*.js'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
@@ -87,7 +87,7 @@ export default defineConfig([
   },
   {
     // routeConnector is injected into the MCP App HTML bundle at runtime by src/mcp-html.mjs.
-    files: ['packages/studio/web/mcp-app.js'],
+    files: ['packages/thoughtknot/web/mcp-app.js'],
     languageOptions: {
       globals: {
         routeConnector: 'readonly',

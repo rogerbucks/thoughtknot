@@ -40,7 +40,8 @@ swift/ThoughtKnotApp/web/
 # What Xcode writes for one person inside a project.
 xcuserdata/
 
-# Local Studio vaults and SQLite/SQLCipher databases must never be committed.
+# Local ThoughtKnot vaults and SQLite/SQLCipher databases must never be committed.
+.thoughtknot-vault/
 .studio-vault/
 *.sqlite
 *.sqlite3
