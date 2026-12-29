@@ -22,6 +22,7 @@ import {
   updateTimelineTrack,
 } from './core-repo-timelines.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { handleCoreSearchAndGroupingRoutes } from './server-core-search-routes.mjs';
 import { handleCoreTagsAndFocusRoutes } from './server-core-tags-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
@@ -168,6 +169,7 @@ export async function handleCoreSlice5Routes(sub) {
   return (
     (await handleTimelineRoutes(sub)) ||
     (await handleAltitudeDerivedAndRefRoutes(sub)) ||
-    (await handleCoreTagsAndFocusRoutes(sub))
+    (await handleCoreTagsAndFocusRoutes(sub)) ||
+    (await handleCoreSearchAndGroupingRoutes(sub))
   );
 }

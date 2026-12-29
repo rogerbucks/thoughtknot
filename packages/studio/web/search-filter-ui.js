@@ -1,0 +1,279 @@
+// Zero-dependency Stage 3 Search & Filter UI (#3118).
+// Provides case-sensitivity toggle (Aa), element-type filter pills, progressive field parameters,
+// Research Grouping scoping (#3119), and explicit Focus Filter awareness (#3117).
+
+import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
+
+export const ELEMENT_TYPE_OPTIONS = Object.freeze([
+  { id: 'note', label: 'Note' },
+  { id: 'comment', label: 'Comment' },
+  { id: 'reference', label: 'Reference' },
+  { id: 'risk', label: 'Risk' },
+  { id: 'goal', label: 'Goal' },
+  { id: 'map', label: 'Map' },
+  { id: 'ink', label: 'Ink' },
+  { id: 'media', label: 'Media' },
+  { id: 'data', label: 'Data' },
+  { id: 'grouping', label: 'Grouping' },
+]);
+
+export const SEARCH_FIELD_OPTIONS = Object.freeze([
+  { id: 'title', label: 'Title' },
+  { id: 'body', label: 'Body' },
+  { id: 'tags', label: 'Tags' },
+  { id: 'properties', label: 'Fields' },
+]);
+
+function mk(doc, tag, cls, text) {
+  const n = doc.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+
+function safeJson(raw, fallback = {}) {
+  if (raw && typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return fallback;
+  }
+}
+
+/** Normalizes client search & filter parameters. Case-insensitive by default. */
+export function normalizeSearchParams(raw = null) {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      q: '',
+      caseSensitive: false,
+      kinds: [],
+      fields: ['title', 'body', 'tags', 'properties'],
+      trustStatus: '',
+      expanded: false,
+    };
+  }
+  const kinds = [
+    ...new Set((Array.isArray(raw.kinds) ? raw.kinds : []).map((k) => String(k).trim().toLowerCase()).filter(Boolean)),
+  ];
+  const rawFields = [
+    ...new Set(
+      (Array.isArray(raw.fields) ? raw.fields : []).map((f) => String(f).trim().toLowerCase()).filter(Boolean),
+    ),
+  ];
+  return {
+    q: String(raw.q || ''),
+    caseSensitive: Boolean(raw.caseSensitive),
+    kinds,
+    fields: rawFields.length > 0 ? rawFields : ['title', 'body', 'tags', 'properties'],
+    trustStatus: String(raw.trustStatus || ''),
+    expanded: Boolean(raw.expanded),
+  };
+}
+
+export function isSearchActive(params) {
+  const p = normalizeSearchParams(params);
+  return Boolean(p.q.trim() || p.kinds.length > 0 || p.trustStatus);
+}
+
+function extractBody(node) {
+  const c = safeJson(node.content_json);
+  const parts = [];
+  for (const k of ['note', 'text', 'summary', 'body', 'description', 'filename', 'url']) {
+    if (typeof c[k] === 'string' && c[k]) parts.push(c[k]);
+  }
+  if (Array.isArray(c.blocks)) {
+    for (const b of c.blocks) {
+      if (typeof b?.text === 'string') parts.push(b.text);
+      if (typeof b?.caption === 'string') parts.push(b.caption);
+    }
+  }
+  return parts.join('\n');
+}
+
+/**
+ * Evaluates Stage 3 Search & Filter client-side over loaded nodes.
+ * Respects case sensitivity, element types, fields, active Research Grouping, and Focus Filter.
+ */
+export function evaluateClientSearch({ nodes = [], params = null, focusEvaluation = null, groupingMemberIds = null }) {
+  const p = normalizeSearchParams(params);
+  const active = isSearchActive(p);
+  const needle = p.q.trim();
+  const qNorm = p.caseSensitive ? needle : needle.toLowerCase();
+  const norm = (val) => (p.caseSensitive ? String(val || '') : String(val || '').toLowerCase());
+
+  const eligible = nodes.filter((n) => !n.deleted_at && n.kind !== 'altitude_band');
+  const scoped = groupingMemberIds ? eligible.filter((n) => groupingMemberIds.has(n.id)) : eligible;
+
+  const preFocusMatches = [];
+  for (const n of scoped) {
+    if (p.trustStatus && n.trust_status !== p.trustStatus) continue;
+    if (p.kinds.length > 0) {
+      const k = String(n.kind || '').toLowerCase();
+      const matchKind = p.kinds.includes(k) || (p.kinds.includes('note') && k === 'text');
+      if (!matchKind) continue;
+    }
+    if (needle) {
+      const matchedFields = [];
+      if (p.fields.includes('title') && norm(n.title).includes(qNorm)) matchedFields.push('title');
+      if (p.fields.includes('body') && norm(extractBody(n)).includes(qNorm)) matchedFields.push('body');
+      if (p.fields.includes('tags')) {
+        const tagStr = extractNodeTags(n).map(normalizeClientTag).join(' ');
+        if (norm(tagStr).includes(qNorm)) matchedFields.push('tags');
+      }
+      if (p.fields.includes('properties') && norm(n.properties_json).includes(qNorm)) matchedFields.push('properties');
+      if (matchedFields.length === 0) continue;
+      preFocusMatches.push({ node: n, matchedFields });
+    } else {
+      preFocusMatches.push({ node: n, matchedFields: [] });
+    }
+  }
+
+  const focusConstrained = Boolean(focusEvaluation?.active);
+  const finalMatches = focusConstrained
+    ? preFocusMatches.filter(({ node }) => focusEvaluation.hopByNodeId?.has(node.id))
+    : preFocusMatches;
+
+  return {
+    active,
+    params: p,
+    focusConstrained,
+    groupingScoped: Boolean(groupingMemberIds),
+    totalBeforeFocus: preFocusMatches.length,
+    count: finalMatches.length,
+    matches: finalMatches,
+    matchedIds: new Set(finalMatches.map((m) => m.node.id)),
+  };
+}
+
+/** Renders the compact progressive Search & Filter bar (#3118) with Aa toggle, type/field pills, and Focus indicator. */
+export function renderSearchFilterBar({
+  doc = globalThis.document,
+  targetEl,
+  params = null,
+  evaluation = null,
+  activeGrouping = null,
+  callbacks = {},
+}) {
+  if (!targetEl) return null;
+  const p = normalizeSearchParams(params);
+  const wrap = mk(doc, 'div', `tk-search-bar${evaluation?.active ? ' is-active' : ''}`);
+  wrap.setAttribute('role', 'search');
+  wrap.setAttribute('aria-label', 'Search and filter workspace');
+
+  const row = mk(doc, 'div', 'tk-search-row');
+  const input = mk(doc, 'input', 'tk-search-input');
+  input.type = 'search';
+  input.value = p.q;
+  input.placeholder = activeGrouping ? `Search in "${activeGrouping.title}"…` : 'Search title, body, tags, fields…';
+  input.setAttribute('aria-label', 'Search query');
+  input.oninput = () => callbacks.onChangeParams?.({ ...p, q: input.value });
+
+  const caseBtn = mk(doc, 'button', `btn-tiny tk-case-toggle${p.caseSensitive ? ' active' : ''}`, 'Aa');
+  caseBtn.type = 'button';
+  caseBtn.title = p.caseSensitive ? 'Case-sensitive search (on)' : 'Case-insensitive search (default)';
+  caseBtn.setAttribute('aria-pressed', p.caseSensitive ? 'true' : 'false');
+  caseBtn.onclick = () => callbacks.onChangeParams?.({ ...p, caseSensitive: !p.caseSensitive });
+
+  const activeFilterCount = p.kinds.length + (p.trustStatus ? 1 : 0) + (p.fields.length < 4 ? 1 : 0);
+  const moreBtn = mk(
+    doc,
+    'button',
+    `btn-tiny${p.expanded || activeFilterCount > 0 ? ' active' : ''}`,
+    activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filters',
+  );
+  moreBtn.type = 'button';
+  moreBtn.setAttribute('aria-expanded', p.expanded ? 'true' : 'false');
+  moreBtn.onclick = () => callbacks.onChangeParams?.({ ...p, expanded: !p.expanded });
+
+  row.append(input, caseBtn, moreBtn);
+
+  if (evaluation?.active) {
+    const countLabel = `${evaluation.count} match${evaluation.count === 1 ? '' : 'es'}`;
+    row.appendChild(mk(doc, 'span', 'tk-search-count', countLabel));
+    const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
+    clearBtn.type = 'button';
+    clearBtn.onclick = () =>
+      callbacks.onChangeParams?.({
+        ...normalizeSearchParams(null),
+        expanded: p.expanded,
+      });
+    row.appendChild(clearBtn);
+  }
+
+  if (evaluation?.focusConstrained) {
+    const badge = mk(
+      doc,
+      'span',
+      'tk-search-focus-badge',
+      `Constrained by Focus Filter (${evaluation.count} of ${evaluation.totalBeforeFocus})`,
+    );
+    badge.title = 'Results are also filtered by the active Focus Filter.';
+    row.appendChild(badge);
+  }
+
+  wrap.appendChild(row);
+
+  if (p.expanded) {
+    const panel = mk(doc, 'div', 'tk-search-pills');
+    const typeGroup = mk(doc, 'div', 'tk-pill-group');
+    typeGroup.appendChild(mk(doc, 'span', 'tk-pill-label', 'Type:'));
+    for (const opt of ELEMENT_TYPE_OPTIONS) {
+      const on = p.kinds.includes(opt.id);
+      const pill = mk(doc, 'button', `tk-filter-pill${on ? ' active' : ''}`, opt.label);
+      pill.type = 'button';
+      pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+      pill.onclick = () => {
+        const nextKinds = on ? p.kinds.filter((k) => k !== opt.id) : [...p.kinds, opt.id];
+        callbacks.onChangeParams?.({ ...p, kinds: nextKinds });
+      };
+      typeGroup.appendChild(pill);
+    }
+
+    const fieldGroup = mk(doc, 'div', 'tk-pill-group');
+    fieldGroup.appendChild(mk(doc, 'span', 'tk-pill-label', 'Fields:'));
+    for (const f of SEARCH_FIELD_OPTIONS) {
+      const on = p.fields.includes(f.id);
+      const pill = mk(doc, 'button', `tk-filter-pill${on ? ' active' : ''}`, f.label);
+      pill.type = 'button';
+      pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+      pill.onclick = () => {
+        const next = on ? p.fields.filter((x) => x !== f.id) : [...p.fields, f.id];
+        if (next.length > 0) callbacks.onChangeParams?.({ ...p, fields: next });
+      };
+      fieldGroup.appendChild(pill);
+    }
+
+    const trustSel = mk(doc, 'select', 'tk-stage2-select');
+    trustSel.setAttribute('aria-label', 'Trust status filter');
+    for (const [val, lbl] of [
+      ['', 'Any trust'],
+      ['official', 'Official'],
+      ['my link', 'My link'],
+      ['not checked', 'Not checked'],
+    ]) {
+      const opt = mk(doc, 'option', '', lbl);
+      opt.value = val;
+      trustSel.appendChild(opt);
+    }
+    trustSel.value = p.trustStatus;
+    trustSel.onchange = () => callbacks.onChangeParams?.({ ...p, trustStatus: trustSel.value });
+    fieldGroup.appendChild(trustSel);
+
+    panel.append(typeGroup, fieldGroup);
+    wrap.appendChild(panel);
+  }
+
+  if (evaluation?.active && evaluation.matches.length > 0) {
+    const hits = mk(doc, 'div', 'tk-search-hits');
+    for (const m of evaluation.matches.slice(0, 8)) {
+      const hitBtn = mk(doc, 'button', 'tk-search-hit-chip', `${m.node.title || m.node.id} (${m.node.kind})`);
+      hitBtn.type = 'button';
+      hitBtn.onclick = () => callbacks.onJumpToNode?.(m.node.id);
+      hits.appendChild(hitBtn);
+    }
+    wrap.appendChild(hits);
+  }
+
+  targetEl.appendChild(wrap);
+  return wrap;
+}
