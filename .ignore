@@ -1,21 +1,14 @@
 # Generated or bulky files, kept out of code searches. ripgrep and the tools built on it read this file; git, Prettier and
-# the linter do not, so nothing here is hidden from them. AGENTS.md says why each is here. Search one on purpose with
-# `rg --no-ignore PATTERN path`.
+# the linter do not, so nothing here is hidden from them. Search one on purpose with `rg --no-ignore PATTERN path`.
 
-# built: the checker bundle
-packages/graph-spec/dist/
+# build output (if created locally)
 dist/
-main.js
 
-# lock files
+# lock file
 package-lock.json
-python/graph_spec/uv.lock
 
-# generated records and copies: made by a script, never edited by hand
+# generated records and copies: never edited by hand
+# legacy tests-first replay records retained from pre-streamline commits (archive/pre-studio-streamline)
 test/tests-first/
-test/seen-failing/
 THIRD_PARTY_NOTICES.md
-packages/research/tests/fixtures/pdf-pack.json
-packages/research/src/fonts/
-public-api.json
 licences/texts/

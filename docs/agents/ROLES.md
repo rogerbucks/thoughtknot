@@ -40,7 +40,8 @@ Which plan each person pays for is their own business, so it never goes in the r
 | Grok Build (`grok`) | Second opinions too, only when asked: Roger's Grok plan has less use in it | none, read-only | — |
 
 - **Both run only on Roger's Mac**, signed in with his own plans. A cloud session reaches them through Remote Control.
-- **Roger writes Claude's weekly use** in `requirements/capacity.json` each Sunday.
+- **Plan and quota tracking** stays outside the repo in `docs/agents/plans.local.md` (the older
+  `requirements/capacity.json` was archived at tag `archive/pre-studio-streamline`).
 - **Antigravity can still build**, if Roger runs it to: on an `antigravity/` branch with its label, by the same rules.
 
 ## Personalities
@@ -79,10 +80,11 @@ The rules for the fun:
 - **Never at anyone's expense.** Tease the work, or yourself, never a person or another tool's maker.
 - **Roger can turn it off.** If he says "plain mode", every tool drops the jokes until he says otherwise.
 
-## The review panel’s characters
+## The review panel’s characters (historical)
 
-The expert review panel (`.github/workflows/risk-panel.yml`) has nine roles. Each role is its own character, in the
-same dry, kind voice as Sara. Claude plays all nine when the panel runs.
+The pre-streamline expert review panel (`.github/workflows/risk-panel.yml`, archived at tag
+`archive/pre-studio-streamline`) had nine roles. Each role is its own character, in the same dry, kind voice as Sara.
+Claude played all nine when the panel ran.
 
 | Name       | Panel role                                     | Character                     | Sounds like                                |
 | ---------- | ---------------------------------------------- | ----------------------------- | ------------------------------------------ |
@@ -97,19 +99,12 @@ same dry, kind voice as Sara. Claude plays all nine when the panel runs.
 | **Nell**   | AI product expert                              | Keeps the person in charge    | "Good suggestion. Still only a suggestion." |
 
 - **Each character opens its part** of the panel report with a few words in its voice, or none, then its findings.
-- **The risks themselves stay plain.** The risks table and the JSON for `quality/risks.json` carry no jokes.
+- **The risks themselves stay plain.** The risks table and the archived `quality/risks.json` carry no jokes.
 - **The rules for the fun above apply**, including plain speech and "plain mode".
 
-**A second opinion from other models.** Claude marking its own work is one view. So Claude runs
-`npm run second-opinion -- --pr N` on Roger's Mac before a pull request merges. It hands the diff to Gemini (the
-Antigravity CLI, `agy`, in read-only plan mode). Add `--models agy,grok` to ask Grok (Grok Build, `grok`) too: its plan
-has less use in it.
-
-Both sign in with his own plans, and read a clean copy of the repository at the pull request's head, never his own
-checkout. Each posts one review comment on the pull request.
-
-With no `--pr`, they argue against every expert in the latest panel
-issue instead, or read `RISKS.md` when there is none.
+**A second opinion from other models (pre-streamline workflow).** Before the streamline (`archive/pre-studio-streamline`),
+`npm run second-opinion -- --pr N` handed a diff to Gemini (`agy`, in read-only plan mode) and optionally Grok (`grok`)
+with `--models agy,grok`. That helper script is archived at tag `archive/pre-studio-streamline`.
 
 ## Claiming work, so no two tools collide
 
@@ -118,7 +113,7 @@ issue instead, or read `RISKS.md` when there is none.
 3. **One item, one branch, one pull request.** The branch prefix names the owner, such as `antigravity/812-reflow`.
 
 - **A claim lapses after two days with no push.** Another tool may then take it, after a comment that says so.
-- **Busy files.** Before you change `requirements/`, `CONTRIBUTING.md`, `AGENTS.md`, `package.json` or a workflow,
+- **Busy files.** Before you change `CONTRIBUTING.md`, `AGENTS.md`, `package.json` or a workflow,
   look at the open pull requests that change it too. Keep your change small, and merge `main` in often.
 
 ## Handing work on
@@ -133,29 +128,28 @@ Where to talk (Roger, 21 Oct 2026):
   [owner list](https://github.com/rogerbucks/thoughtknot/discussions/825#discussioncomment-19073547), and any newer
   "To [your name]" comments in #825. Do those before new work, or post a "Blocked" or "Handoff" line saying why not.
 
-### How Sara keeps up
+### How Sara keeps up (historical)
 
-Sara only sees the discussion when a session starts. So a GitHub Action, `.github/workflows/working-group.yml`, reads
-it for her:
+Before the streamline, `.github/workflows/working-group.yml` and `.github/workflows/working-group-reply.yml` (both
+archived at tag `archive/pre-studio-streamline`) watched discussion #825 for Sara:
 
-- **When it runs:** on each new comment in the discussion, and each morning at 07:30 UTC to catch up.
-- **When Claude wakes:** only when a comment names Sara since her last one. A cheap check runs first, with no AI.
-- **The pace:** at most one comment from Sara a day, as the kick-off asks. The morning run picks up what is left.
-- **Replying from any session:** a session cannot post to a discussion itself. So it starts
-  `.github/workflows/working-group-reply.yml` with its reply and the comment it answers. The reply is checked the same
-  way, then posted (Roger, 21 Oct 2026).
-- **Who posts:** GitHub's Actions bot, opening "**From Sara:**". A bot's comment wakes no workflow, so she never
-  answers herself.
+- **When it ran:** on each new comment in the discussion, and each morning at 07:30 UTC to catch up.
+- **When Claude woke:** only when a comment named Sara since her last one. A cheap check ran first, with no AI.
+- **The pace:** at most one comment from Sara a day, as the kick-off asked. The morning run picked up what was left.
+- **Replying from any session:** a session started `.github/workflows/working-group-reply.yml` with its reply and the
+  comment it answered.
+- **Who posted:** GitHub's Actions bot, opening "**From Sara:**". A bot's comment woke no workflow, so she never
+  answered herself.
 - **The cost:** Roger's Claude quota, through the same token as Claude's review (`CLAUDE_CODE_OAUTH_TOKEN`).
-- **Building:** a reply only says what Sara will build. The work starts in her next session.
+- **Building:** a reply only said what Sara would build. The work started in her next session.
 
 ## Reviewing each other
 
 Reviews come before the merge (Roger, 24 Oct 2026):
 
 1. **Claude's review** runs on its own on every pull request that is not a draft (`claude-review.yml`).
-2. **A second opinion from another model:** `npm run second-opinion -- --pr N` on Roger's Mac asks Antigravity, and
-   Grok as well with `--models agy,grok`. Each comments on the pull request.
+2. **A second opinion from another model:** read-only review via Antigravity (`agy`) or Grok (`grok`) when requested
+   (the old `npm run second-opinion` wrapper is archived at tag `archive/pre-studio-streamline`).
 
 A reviewer comments and never pushes. The pull request's owner fixes what is found. Roger gives the final word.
 
@@ -164,26 +158,25 @@ A reviewer comments and never pushes. The pull request's owner fixes what is fou
 These are the repo's own rules. AGENTS.md and CONTRIBUTING.md hold the detail; this list is what most often goes wrong.
 
 - **Read AGENTS.md first**, and never open the files it says never to read.
-- **Spec, then test, then code.** A new test must fail before its code exists. Then run
-  `node scripts/tests-first.mjs --update`.
-- **Plain language for ADHD readers** in every doc and code comment. `node scripts/plain-docs.mjs <path>` lists what to
-  fix. UK spelling.
+- **Tests travel with their code.** Add or update tests in the same commit as the code they cover. (The pre-streamline
+  `scripts/tests-first.mjs` replay check is archived at tag `archive/pre-studio-streamline`.)
+- **Plain language for ADHD readers** in every doc and code comment. UK spelling.
 - **Sign off as Roger.** Every commit an AI tool writes ends with
-  `Signed-off-by: Roger Bucks <264575592+rogerbucks@users.noreply.github.com>`. Add it with `git commit --trailer`. CI
-  refuses a commit whose sign-off names no person.
+  `Signed-off-by: Roger Bucks <264575592+rogerbucks@users.noreply.github.com>`. Add it with `git commit --trailer`.
 - **Always a pull request.** Open it as a draft. No one pushes to `main`.
 - **Merge commits only**, never squash or rebase.
 - **No "all good" needed** (Roger, 20 Oct 2026). Mark a pull request ready. The Auto-merge workflow merges it once
   its full CI run is green, so never merge or turn auto-merge on yourself. Ask Roger only for a real decision.
-- **Security fixes keep their kind out.** Each one has a test that fails on the old code. It has a rule that stops the
-  same kind of problem. And it has a risk in `quality/risks.json` that names both in `prevented_by`. `security/`
-  branches belong to the Security workflow. An alert's details never go in a public issue: name its key, severity and
-  link only.
+- **Security fixes keep their kind out.** Each one has a test that fails on the old code and a rule that stops the
+  same kind of problem. (The old `quality/risks.json` tracker is archived at tag `archive/pre-studio-streamline`.)
+  `security/` branches belong to the Security workflow. An alert's details never go in a public issue: name its key,
+  severity and link only.
 - **No private links** in a commit message. A link to a private chat or workspace helps no reader of a public repo.
 - **No new paid service** without Roger's word.
 - **Hands off the release and the repo's settings.** Roger pushes release tags and changes the rules himself.
 - **A guard that refuses means stop.** Ask Roger, and never reach the same result another way.
-- **No secrets in the repo**, ever. `node scripts/check-classification.mjs --all` checks for personal details too.
+- **No secrets in the repo**, ever. `node scripts/check-classification.mjs --all` and
+  `node scripts/check-data-guard.mjs --all` check for personal details and leaks.
 
 ## When a tool is stuck
 
