@@ -115,7 +115,7 @@ function extractNodeRecord({ collection, id, record, nodeId, privacyTier, fallba
     role,
     kind: typeof record.kind === 'string' && record.kind ? record.kind : collection,
     title: String(record.name || record.title || record.label || id),
-    topic: String(record.topic || (collection === 'topics' ? id : 'workspace-main')),
+    topic: String(record.topic || record.area || (collection === 'topics' ? id : 'workspace-main')),
     context_id: record.context_id ?? null,
     privacy_tier: privacyTier,
     lifecycle_status: LIFECYCLE_STATUSES.includes(record.classification?.status)
@@ -324,9 +324,11 @@ export function buildCanonicalBundleFromLegacy({
   if (!isPrivate && isPlainObject(missionStores)) {
     for (const storeName of Object.keys(missionStores).sort()) {
       for (const r of Array.isArray(missionStores[storeName]) ? missionStores[storeName] : []) {
-        const base = isPlainObject(r.payload) ? { ...r.payload, etag: r.etag } : r;
-        const rawId = r.itemId || r.item_id || r.id || base.id;
-        if (rawId) processRecord(storeName, String(rawId), base);
+        const inner = isPlainObject(r.payload) ? r.payload : r;
+        const rawId = r.itemId || r.item_id || r.id || inner.id;
+        if (!rawId) continue;
+        const base = { ...inner, id: String(rawId), store: storeName, ...(r.etag ? { etag: r.etag } : {}) };
+        processRecord(storeName, String(rawId), base);
       }
     }
   }

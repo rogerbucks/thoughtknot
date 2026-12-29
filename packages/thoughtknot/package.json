@@ -11,6 +11,7 @@
   "scripts": {
     "start": "node src/server.mjs",
     "mcp": "node src/mcp-server.mjs",
+    "backup": "node src/backup-cli.mjs",
     "import-backup": "node src/backup-import.mjs",
     "intake": "node src/intake.mjs",
     "fastmail-intake": "node src/fastmail-intake.mjs",

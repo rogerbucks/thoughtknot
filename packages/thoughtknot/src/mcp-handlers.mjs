@@ -8,6 +8,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import {
   hasExplicitSqlCipherConfig,
   normalizeMissionRecord,
@@ -291,7 +292,6 @@ export function createStudioMcpHandler({
       : (process.env.THOUGHTKNOT_MCP_BRIDGE_JS ? expandHome(process.env.THOUGHTKNOT_MCP_BRIDGE_JS) : '') ||
         userCfg.mcpBridgeJsPath ||
         '';
-  const store = injectedStore || new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
   const ownCoordinator = injectedCoordinator
     ? null
     : new StudioSqliteCoordinator({
@@ -301,15 +301,21 @@ export function createStudioMcpHandler({
         keyHex: researchKeyHex,
       });
   const activeCoordinator = injectedCoordinator || ownCoordinator;
-  const unsubSync = ownCoordinator
-    ? store.onChange((evt) => {
-        if (evt.zone === ZONE) ownCoordinator.mirrorVaultChange(evt, store);
-      })
-    : null;
   const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex || injectedCoordinator);
   const httpSqlCipher =
     !sqlcipher && !explicitSqlite
       ? resolveConfiguredSqlCipherAdapter({ userCfg, appSettings, readKeychainSecret, fetchImpl })
+      : null;
+  const store =
+    injectedStore ||
+    (activeCoordinator?.researchDb && !httpSqlCipher
+      ? new SqliteVaultStore(resolvedVaultRoot, { coordinator: activeCoordinator, autoLockMs: 0 })
+      : new VaultStore(resolvedVaultRoot, { autoLockMs: 0 }));
+  const unsubSync =
+    ownCoordinator && !store.isSqliteBacked
+      ? store.onChange((evt) => {
+          if (evt.zone === ZONE) ownCoordinator.mirrorVaultChange(evt, store);
+        })
       : null;
   const sqliteMission = activeCoordinator?.missionAdapter || null;
   const sqlcipherAdapter = sqlcipher || httpSqlCipher || sqliteMission || null;

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { CoreRepository } from './core-repo.mjs';
 import { EnvKeyProvider, createResearchKeyProvider } from './key-ring.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
+import { computeMissionDerived } from './mission-derived.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
@@ -192,15 +193,27 @@ export class SqliteMissionAdapter {
   }
 
   async derived() {
-    return { ok: true, engine: 'sqlite3mc', changeSeq: this.studioDb.changeSeq() };
+    const stores = {};
+    for (const storeName of LIVE_MISSION_STORES) {
+      stores[storeName] = await this.list({ zone: 'research', store: storeName });
+    }
+    return { ok: true, engine: 'sqlite3mc', changeSeq: this.studioDb.changeSeq(), ...computeMissionDerived(stores) };
   }
 }
 
-/** Resolves a Tier 2 key provider when explicitly configured or when research.sqlite is enabled. */
-export function resolveOptionalResearchKeyProvider({ keyProvider = null, keyHex = null, env = process.env } = {}) {
+/** Resolves a Tier 2 key provider when explicitly configured, forced, or when research.sqlite exists locally. */
+export function resolveOptionalResearchKeyProvider({
+  keyProvider = null,
+  keyHex = null,
+  vaultRoot = null,
+  env = process.env,
+} = {}) {
   if (keyProvider) return keyProvider;
   if (keyHex) return new EnvKeyProvider({ keyHex });
   if (env.THOUGHTKNOT_RESEARCH_KEY) return createResearchKeyProvider({ env });
+  const forced = env.THOUGHTKNOT_STORAGE_ENGINE === 'sqlite';
+  const localDb = vaultRoot ? hasLocalResearchSqlite(vaultRoot) : false;
+  if ((forced || localDb) && env.THOUGHTKNOT_DISABLE_KEYCHAIN !== '1') return createResearchKeyProvider({ env });
   return null;
 }
 
@@ -212,7 +225,7 @@ export class StudioSqliteCoordinator {
   constructor({ vaultRoot, ownerRole = 'server', keyProvider = null, keyHex = null, env = process.env } = {}) {
     this.vaultRoot = path.resolve(vaultRoot);
     this.ownerRole = ownerRole;
-    this._keyProvider = resolveOptionalResearchKeyProvider({ keyProvider, keyHex, env });
+    this._keyProvider = resolveOptionalResearchKeyProvider({ keyProvider, keyHex, vaultRoot: this.vaultRoot, env });
     this.researchDb = null;
     this.researchRepo = null;
     this.missionAdapter = null;
@@ -220,9 +233,13 @@ export class StudioSqliteCoordinator {
     this.privateRepo = null;
     this._pollTimer = null;
 
-    if (this._keyProvider) {
-      this.openResearch();
+    if (hasLocalResearchSqlite(this.vaultRoot) && !this._keyProvider) {
+      throw new Refusal(
+        'auth',
+        'research.sqlite exists but no Tier 2 key provider is available (Keychain disabled or key missing).',
+      );
     }
+    if (this._keyProvider) this.openResearch();
   }
 
   openResearch() {
@@ -267,7 +284,7 @@ export class StudioSqliteCoordinator {
 
   /** Mirrors a VaultStore save/delete into research.sqlite or private.sqlite so change_seq & data_version stay live. */
   mirrorVaultChange(evt, store) {
-    if (!evt || (evt.type !== 'save' && evt.type !== 'delete')) return;
+    if (store?.isSqliteBacked || !evt || (evt.type !== 'save' && evt.type !== 'delete')) return;
     const isPrivate = evt.zone === 'private';
     const repo = isPrivate ? this.privateRepo : this.researchRepo;
     if (!repo) return;
