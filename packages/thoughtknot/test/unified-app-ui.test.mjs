@@ -194,11 +194,17 @@ test('Stage 2–4 inline bundler produces valid JS/CSS and instantiates workspac
   assert.equal(typeof ws.updateNodeBlocks, 'function');
 });
 
-test('buildMcpAppHtml ships unified Containers & Notes tab, global Ink Review, and Stage 2–4 bundle', () => {
+test('buildMcpAppHtml ships floating Note composer, unified action stack, Notes overlay, and Stage 2–4 bundle', () => {
   const html = buildMcpAppHtml();
-  assert.ok(html.includes('📦 Containers &amp; Notes'));
+  assert.ok(!html.includes('id="lensCanvas"'), 'Expected Containers & Notes removed from top nav');
+  assert.ok(!html.includes('id="btnGlobalInk"'), 'Expected Ink Review removed from top header');
   assert.ok(!html.includes('Ideate &amp; Ink'));
-  assert.ok(html.includes('id="btnGlobalInk"') && html.includes('data-global-ink-tool="true"'));
+  assert.ok(html.includes('id="floatingActionStack"'));
+  assert.ok(html.includes('id="btnFloatingNote"'));
+  assert.ok(html.includes('id="btnFloatingInk"') && html.includes('data-global-ink-tool="true"'));
+  assert.ok(html.includes('id="floatingNoteDialog"'));
+  assert.ok(html.includes('id="notesOverlayDialog"'));
+  assert.ok(html.includes('All Notes &amp; Containers'));
   assert.ok(html.includes('id="canvasModeBar"'));
   assert.ok(html.includes('id="mcpStage2Wrap"'));
   assert.ok(html.includes('id="globalInkOverlay"'));
@@ -207,6 +213,7 @@ test('buildMcpAppHtml ships unified Containers & Notes tab, global Ink Review, a
   assert.ok(html.includes('.tk-mm-unified'));
   assert.ok(html.includes('__TK_STAGE2_WORKSPACE__'));
   assert.ok(html.includes('__TK_MCP_STAGE2_HOST__'));
+  assert.ok(html.includes('__TK_FLOATING_NOTE__'));
 });
 
 test('studio_core_request bridges Tier 2 Stage 2–4 Core API and strictly blocks private/ & traversal', async () => {
@@ -362,9 +369,12 @@ test('/studio HTTP route serves unified Stage 2–4 UI and /api/thoughtknot/rpc 
 
     const studioHtml = await dispatchHttp(server, { url: '/app' });
     assert.equal(studioHtml.status, 200);
-    assert.ok(studioHtml.text.includes('📦 Containers &amp; Notes'));
-    assert.ok(studioHtml.text.includes('id="btnGlobalInk"'));
+    assert.ok(!studioHtml.text.includes('id="lensCanvas"'));
+    assert.ok(studioHtml.text.includes('id="btnFloatingNote"'));
+    assert.ok(studioHtml.text.includes('id="btnFloatingInk"'));
+    assert.ok(studioHtml.text.includes('id="notesOverlayDialog"'));
     assert.ok(studioHtml.text.includes('__TK_STAGE2_WORKSPACE__'));
+    assert.ok(studioHtml.text.includes('__TK_FLOATING_NOTE__'));
 
     const loginRes = await dispatchHttp(server, {
       method: 'POST',

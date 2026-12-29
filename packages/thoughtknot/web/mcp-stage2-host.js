@@ -91,7 +91,10 @@
     let inkVisible = true;
     let activeStroke = null;
     let latestBoardels = [];
-    let lastLens = getLens ? getLens() : 'mission';
+    let lastLens = getLens ? getLens() : 'dashboard';
+    let savedScrollPos = null;
+
+    const isOverlayOpen = () => Boolean(els.notesOverlayDialog && els.notesOverlayDialog.open);
 
     const syncInkButton = () => {
       if (!els.btnGlobalInk) return;
@@ -102,7 +105,7 @@
     const syncOverlay = () => {
       const lens = getLens ? getLens() : lastLens;
       lastLens = lens;
-      const onStage2 = lens === 'canvas' && subMode === 'stage2';
+      const onStage2 = isOverlayOpen() && subMode === 'stage2';
       const count = renderGlobalInkStrokes({
         doc,
         svgEl: els.globalInkOverlay,
@@ -162,6 +165,27 @@
 
     const activateCanvas = () => setSubMode(subMode);
 
+    const openNotesOverlay = () => {
+      if (!els.notesOverlayDialog) {
+        activateCanvas();
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        savedScrollPos = { x: window.scrollX || 0, y: window.scrollY || 0 };
+      }
+      activateCanvas();
+      if (!els.notesOverlayDialog.open && typeof els.notesOverlayDialog.showModal === 'function') {
+        els.notesOverlayDialog.showModal();
+      }
+      syncOverlay();
+    };
+
+    const closeNotesOverlay = () => {
+      if (els.notesOverlayDialog && els.notesOverlayDialog.open) {
+        els.notesOverlayDialog.close('close');
+      }
+    };
+
     const hideCanvasChrome = () => {
       if (els.canvasModeBar) els.canvasModeBar.hidden = true;
       if (els.stage2Wrap) els.stage2Wrap.hidden = true;
@@ -170,8 +194,7 @@
     const toggleGlobalInk = (force) => {
       inkActive = typeof force === 'boolean' ? force : !inkActive;
       syncInkButton();
-      const lens = getLens ? getLens() : lastLens;
-      if (lens === 'canvas' && subMode === 'stage2') {
+      if (isOverlayOpen() && subMode === 'stage2') {
         const ws = ensureStage2();
         if (ws && typeof ws.toggleInkDrawMode === 'function') ws.toggleInkDrawMode(inkActive);
       }
@@ -189,7 +212,7 @@
           await coreApi('/ink/annotate', { method: 'POST', body: payload });
         }
         setStatus(`Saved object-attached Ink on ${lens}.`);
-        if (lens === 'canvas' && subMode === 'stage2' && stage2Ws) await stage2Ws.load();
+        if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) await stage2Ws.load();
         return;
       } catch (err) {
         if (err?.status !== 503 && err?.code !== 'unavailable') {
@@ -243,6 +266,17 @@
       });
     }
 
+    if (els.notesOverlayDialog) {
+      els.notesOverlayDialog.addEventListener('close', () => {
+        els.notesOverlayDialog.returnValue = '';
+        if (savedScrollPos && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+          window.scrollTo(savedScrollPos.x, savedScrollPos.y);
+          savedScrollPos = null;
+        }
+        syncOverlay();
+      });
+    }
+
     if (doc && typeof doc.addEventListener === 'function') {
       doc.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape' && inkActive) toggleGlobalInk(false);
@@ -258,6 +292,9 @@
     syncInkButton();
     return {
       activateCanvas,
+      openNotesOverlay,
+      closeNotesOverlay,
+      isOverlayOpen,
       hideCanvasChrome,
       setSubMode,
       getSubMode: () => subMode,
@@ -268,7 +305,7 @@
         syncOverlay();
       },
       reloadIfActive: () => {
-        if (getLens && getLens() === 'canvas' && subMode === 'stage2' && stage2Ws) void stage2Ws.load();
+        if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) void stage2Ws.load();
       },
       coreApi,
     };

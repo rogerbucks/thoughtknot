@@ -294,7 +294,7 @@
     .diff-del { color: var(--tk-risk); font-family: var(--mono); font-size: 11px; }
     .diff-mod { color: var(--tk-warn); font-family: var(--mono); font-size: 11px; }
     @media print {
-      .mm-header-card, .mm-drawer, .mm-status-bar { display: none !important; }
+      .mm-header-card, .mm-drawer, .mm-status-bar, .floating-action-stack, .tk-note-composer-dialog, .tk-notes-overlay-dialog { display: none !important; }
       .mm-wrap { padding: 0; max-width: none; }
       .mm-zoom-body { zoom: 1 !important; }
       .mm-card { box-shadow: none; border: 0; padding: 0; }
@@ -310,7 +310,6 @@
           <span>ThoughtKnot</span>
         </div>
         <div class="mm-icon-group">
-          <button id="btnGlobalInk" class="mm-icon-btn" type="button" data-global-ink-tool="true" aria-pressed="false" title="Draw Ink annotations over any screen (Esc to exit)">✏ Ink Review</button>
           <button id="btnReview" class="mm-icon-btn" type="button" title="Review Inbox (Signals, Needs Check, Notes &amp; Actions)">💬 Review (0)</button>
           <button id="btnAttach" class="mm-icon-btn" type="button" hidden>📎 Attach</button>
           <div class="theme-menu-wrap">
@@ -354,7 +353,6 @@
       <nav class="mm-nav-tabs" aria-label="ThoughtKnot Publisher Pages">
         <button id="lensDashboard" class="mm-tab active" type="button">📊 Dashboard</button>
         <button id="lensMission" class="mm-tab" type="button">🧭 Strategy</button>
-        <button id="lensCanvas" class="mm-tab" type="button">📦 Containers &amp; Notes</button>
         <button id="lensPlan" class="mm-tab" type="button">📅 Plan &amp; Execute</button>
         <button id="lensFinance" class="mm-tab" type="button">💳 Finance</button>
         <button id="lensGovernance" class="mm-tab" type="button">⚠ Governance</button>
@@ -386,31 +384,6 @@
         <button id="btnGlobalInkDone" class="mm-icon-btn" type="button">✓ Done</button>
       </div>
 
-      <div id="canvasModeBar" class="mm-card tk-canvas-mode-bar" hidden>
-        <button id="btnCanvasStage2" class="mm-icon-btn active" type="button">📦 Containers &amp; Elements</button>
-        <button id="btnCanvasQuick" class="mm-icon-btn" type="button">✏ Quick Ideate</button>
-      </div>
-
-      <div id="mcpStage2Wrap" class="tk-mcp-stage2-wrap" hidden>
-        <div id="mcpStage2Main" class="tk-mcp-stage2-main"></div>
-        <aside id="mcpStage2Inspector" class="mm-card tk-mcp-stage2-inspector" aria-label="Linked Inspector"></aside>
-      </div>
-
-      <div id="canvasToolbar" class="mm-card" style="padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;" hidden>
-        <button id="toolSelect" class="mm-icon-btn active" type="button">↖ Select</button>
-        <button id="toolNote" class="mm-icon-btn" type="button">+ Note</button>
-        <button id="toolConnect" class="mm-icon-btn" type="button">⤢ Connect</button>
-        <button id="toolInk" class="mm-icon-btn" type="button">✏ Freehand Ink</button>
-        <button id="toolLasso" class="mm-icon-btn" type="button">⬚ Lasso → Spawn Goal</button>
-      </div>
-
-      <div id="stage" class="mm-canvas-box" hidden>
-        <svg id="edges" class="layer"></svg>
-        <svg id="ink" class="layer"></svg>
-        <div id="nodes" class="layer"></div>
-        <div id="lassoBox" class="lasso-box" hidden></div>
-      </div>
-
       <div id="setupRepairOverlay" hidden></div>
       <main id="lensStage"></main>
       <svg id="globalInkOverlay" class="tk-global-ink-overlay" aria-hidden="true" hidden></svg>
@@ -438,14 +411,110 @@
     </form>
   </dialog>
 
-  <div id="floatingFilterBar" class="floating-filter-bar is-collapsed" role="search" aria-label="Filter across page">
-    <button id="filterTriggerBtn" class="filter-trigger-btn" type="button" title="Filter &amp; Search (⌘F)">🔍</button>
-    <div class="filter-expanded">
-      <input id="filterInput" type="search" placeholder="Filter… (⌘F)" aria-label="Filter text" style="width:170px;" />
-      <span id="filterCount" class="mm-sub" style="min-width:28px;text-align:center;"></span>
-      <button id="filterPrevBtn" class="mm-icon-btn" type="button" title="Previous hit">↑</button>
-      <button id="filterNextBtn" class="mm-icon-btn" type="button" title="Next hit">↓</button>
-      <button id="filterCloseBtn" class="mm-icon-btn" type="button" title="Close (Esc)">✕</button>
+  <dialog id="notesOverlayDialog" class="tk-notes-overlay-dialog" aria-labelledby="notesOverlayTitle">
+    <div class="tk-notes-overlay-shell">
+      <div class="tk-notes-overlay-head">
+        <div>
+          <h1 id="notesOverlayTitle" class="tk-dialog-title">All Notes &amp; Containers</h1>
+          <span class="mm-sub">Organize notes into named containers and layouts · closing returns to your exact scroll position</span>
+        </div>
+        <div class="mm-icon-group">
+          <button id="btnOverlayNewNote" class="mm-icon-btn active" type="button">✎ New Note</button>
+          <button id="btnCloseNotesOverlay" class="mm-icon-btn" type="button" aria-label="Close All Notes and Containers">✕ Close</button>
+        </div>
+      </div>
+      <div class="tk-notes-overlay-body">
+        <div id="canvasModeBar" class="mm-card tk-canvas-mode-bar" hidden>
+          <button id="btnCanvasStage2" class="mm-icon-btn active" type="button">📦 Containers &amp; Elements</button>
+          <button id="btnCanvasQuick" class="mm-icon-btn" type="button">✏ Quick Ideate</button>
+        </div>
+
+        <div id="mcpStage2Wrap" class="tk-mcp-stage2-wrap" hidden>
+          <div id="mcpStage2Main" class="tk-mcp-stage2-main"></div>
+          <aside id="mcpStage2Inspector" class="mm-card tk-mcp-stage2-inspector" aria-label="Linked Inspector"></aside>
+        </div>
+
+        <div id="canvasToolbar" class="mm-card" style="padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;" hidden>
+          <button id="toolSelect" class="mm-icon-btn active" type="button">↖ Select</button>
+          <button id="toolNote" class="mm-icon-btn" type="button">+ Note</button>
+          <button id="toolConnect" class="mm-icon-btn" type="button">⤢ Connect</button>
+          <button id="toolInk" class="mm-icon-btn" type="button">✏ Freehand Ink</button>
+          <button id="toolLasso" class="mm-icon-btn" type="button">⬚ Lasso → Spawn Goal</button>
+        </div>
+
+        <div id="stage" class="mm-canvas-box" hidden>
+          <svg id="edges" class="layer"></svg>
+          <svg id="ink" class="layer"></svg>
+          <div id="nodes" class="layer"></div>
+          <div id="lassoBox" class="lasso-box" hidden></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="floatingNoteDialog" class="tk-modal-dialog tk-note-composer-dialog" closedby="any" aria-labelledby="floatingNoteTitle">
+    <div class="tk-fn-head">
+      <div class="tk-fn-head-left">
+        <h1 id="floatingNoteTitle" class="tk-dialog-title">New Note</h1>
+        <button id="fnContextChip" class="tk-fn-context-chip" type="button" title="Click to change or detach note context">📍 Context</button>
+      </div>
+      <button id="fnCloseBtn" class="mm-icon-btn" type="button" aria-label="Close note composer">✕</button>
+    </div>
+
+    <div id="fnContextEditor" class="tk-fn-context-editor" hidden>
+      <div class="tk-fn-context-grid">
+        <label class="mm-sub">Area
+          <select id="fnContextTopicSelect" aria-label="Note research area"></select>
+        </label>
+        <label class="mm-sub">Screen
+          <select id="fnContextLensSelect" aria-label="Note screen context"></select>
+        </label>
+      </div>
+      <div class="mm-icon-group">
+        <button id="fnContextApplyBtn" class="mm-icon-btn active" type="button">Apply</button>
+        <button id="fnContextAutoBtn" class="mm-icon-btn" type="button">Reset Auto</button>
+        <button id="fnContextDetachBtn" class="mm-icon-btn" type="button">Detach</button>
+      </div>
+    </div>
+
+    <div class="tk-fn-body">
+      <input id="fnTitleInput" type="text" placeholder="Title (optional)" aria-label="Note title" />
+      <textarea id="fnBodyInput" rows="4" autofocus placeholder="Write a note… paste or drop images &amp; files here (⌘Enter to save)" aria-label="Note body"></textarea>
+
+      <div id="fnAttachmentsList" class="tk-fn-attachments" hidden></div>
+      <div id="fnInkSlot"></div>
+      <div id="fnFieldsList" class="tk-fn-fields" hidden></div>
+
+      <div class="tk-fn-toolbar">
+        <input id="fnFileInput" type="file" multiple hidden />
+        <button id="fnAttachBtn" class="mm-icon-btn" type="button" title="Attach image or file">📎 File</button>
+        <button id="fnInkToggleBtn" class="mm-icon-btn" type="button" title="Add inline Ink sketch">🖍 Sketch</button>
+        <button id="fnAddFieldBtn" class="mm-icon-btn" type="button" title="Add key-value structured data field">{ } Field</button>
+        <input id="fnTagsInput" class="tk-fn-tags" type="text" placeholder="tags, comma-separated" aria-label="Note tags" />
+      </div>
+
+      <div id="fnFeedback" class="mm-sub" hidden role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="tk-fn-foot">
+      <button id="fnExpandAllNotesBtn" class="mm-icon-btn" type="button" title="Open full All Notes &amp; Containers workspace">All Notes &amp; Containers →</button>
+      <span class="mm-sub tk-fn-hint">⌘Enter to save · Esc to close</span>
+      <button id="fnSaveBtn" class="mm-icon-btn active" type="button">Save Note</button>
+    </div>
+  </dialog>
+
+  <div id="floatingActionStack" class="floating-action-stack" role="toolbar" aria-label="Quick tools" aria-orientation="vertical">
+    <button id="btnFloatingNote" class="fab-circle-btn" type="button" aria-label="New contextual note" title="New Note (floating quick capture)">✎</button>
+    <button id="btnFloatingInk" class="fab-circle-btn" type="button" data-global-ink-tool="true" aria-pressed="false" aria-label="Toggle Ink Review overlay" title="Draw Ink annotations over any screen (Esc to exit)">🖍</button>
+    <div id="floatingFilterBar" class="floating-filter-bar is-collapsed" role="search" aria-label="Filter across page">
+      <button id="filterTriggerBtn" class="filter-trigger-btn" type="button" aria-label="Search and filter" title="Filter &amp; Search (⌘F)">🔍</button>
+      <div class="filter-expanded">
+        <input id="filterInput" type="search" placeholder="Filter… (⌘F)" aria-label="Filter text" style="width:170px;" />
+        <span id="filterCount" class="mm-sub" style="min-width:28px;text-align:center;"></span>
+        <button id="filterPrevBtn" class="mm-icon-btn" type="button" title="Previous hit">↑</button>
+        <button id="filterNextBtn" class="mm-icon-btn" type="button" title="Next hit">↓</button>
+        <button id="filterCloseBtn" class="mm-icon-btn" type="button" title="Close (Esc)">✕</button>
+      </div>
     </div>
   </div>
 
@@ -523,6 +592,9 @@
   </script>
   <script>
     {{MCP_STAGE2_HOST_JS}}
+  </script>
+  <script>
+    {{FLOATING_NOTE_JS}}
   </script>
   <script>
     {{MM_DASHBOARD_JS}}

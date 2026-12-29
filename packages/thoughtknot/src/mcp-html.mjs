@@ -69,6 +69,7 @@ const SCRIPT_SLOTS = [
   ['{{SETUP_REPAIR_UI_JS}}', 'setup-repair-ui.js'],
   ['{{PASSKEY_CLIENT_JS}}', 'passkey-client.js'],
   ['{{MCP_STAGE2_HOST_JS}}', 'mcp-stage2-host.js'],
+  ['{{FLOATING_NOTE_JS}}', 'floating-note-composer.js'],
 ];
 
 export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {

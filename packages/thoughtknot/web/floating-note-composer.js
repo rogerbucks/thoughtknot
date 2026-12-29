@@ -1,0 +1,881 @@
+// Floating in-context Quick-Note Composer (#3174).
+// Supports smart auto-context pill (override/detach), mixed-media capture (text, images/files via
+// paste/drop/picker, inline Ink sketch, key-value data fields, tags), inline contextual note
+// rendering, and Tier 1/Tier 2 privacy enforcement with zero innerHTML.
+(function () {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const MAX_INLINE_IMAGE_BYTES = 262144;
+  const LENS_LABELS = {
+    dashboard: 'Dashboard',
+    mission: 'Strategy',
+    plan: 'Plan & Execute',
+    finance: 'Finance',
+    governance: 'Governance',
+    research: 'Research',
+    references: 'References',
+    watchers: 'Watchers',
+    publisher: 'Publish',
+    review: 'Review',
+    history: 'History',
+  };
+
+  function mk(doc, tag, cls, text) {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  function hasPrivateSegment(raw) {
+    if (typeof raw !== 'string' || !raw) return false;
+    let decoded = raw;
+    for (let i = 0; i < 2; i += 1) {
+      try {
+        const next = decodeURIComponent(decoded);
+        if (next === decoded) break;
+        decoded = next;
+      } catch {
+        break;
+      }
+    }
+    const norm = decoded.replace(/\\/g, '/').toLowerCase();
+    return (
+      norm.includes('/private/') ||
+      norm.startsWith('private/') ||
+      raw.replace(/\\/g, '/').toLowerCase().includes('/private/')
+    );
+  }
+
+  function isMediaBlockPrivacyBlocked(block, opts = { activeZone: 'research' }) {
+    const shared = window.__TK_STAGE2_MODULES__?.['./multimedia-block-view.js']?.isMediaBlockPrivacyBlocked;
+    if (typeof shared === 'function' && shared(block, opts)) return true;
+    const activeZone = opts?.activeZone || 'research';
+    if (activeZone === 'private') return false;
+    const tier = String(block?.privacy_tier || '').toLowerCase();
+    if (tier === 'tier1_private' || tier === 'private' || tier === 'tier1') return true;
+    return ['src', 'url', 'path', 'href', 'filename'].some((k) => hasPrivateSegment(block?.[k]));
+  }
+
+  function shortLabel(val, max = 34) {
+    const s = String(val || '').trim();
+    if (!s) return '';
+    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  }
+
+  function topicLabelFor(topicId, topics = []) {
+    const found = (Array.isArray(topics) ? topics : []).find((t) => t && t.id === topicId);
+    if (found) return found.id === 'workspace-main' && !found.name ? 'General' : found.name || found.id;
+    return topicId === 'workspace-main' ? 'General' : topicId || 'General';
+  }
+
+  function matchContainerId(topicId, containers = []) {
+    if (!topicId || !Array.isArray(containers)) return null;
+    const hit = containers.find(
+      (c) =>
+        c &&
+        !c.deleted_at &&
+        c.role === 'container' &&
+        c.kind !== 'grouping' &&
+        (c.topic === topicId || c.id === topicId),
+    );
+    return hit ? hit.id : null;
+  }
+
+  function resolveNoteContext({
+    selected,
+    lens = 'dashboard',
+    activeTopic = 'workspace-main',
+    topics = [],
+    containers = [],
+    override = null,
+  } = {}) {
+    if (override && override.mode === 'detached') {
+      return {
+        mode: 'detached',
+        lens: null,
+        topic: activeTopic || 'workspace-main',
+        targetCollection: null,
+        targetId: null,
+        targetLabel: null,
+        containerId: null,
+        label: 'Unattached',
+      };
+    }
+    if (override && override.mode === 'manual') {
+      const tId = override.topic || activeTopic || 'workspace-main';
+      const lId = override.lens || lens || 'dashboard';
+      const cId = override.containerId || matchContainerId(tId, containers);
+      const tLbl = topicLabelFor(tId, topics);
+      return {
+        mode: 'screen',
+        lens: lId,
+        topic: tId,
+        targetCollection: null,
+        targetId: null,
+        targetLabel: null,
+        containerId: cId,
+        label: tLbl || LENS_LABELS[lId] || lId,
+      };
+    }
+    if (selected && selected.rec && selected.rec.id) {
+      const rec = selected.rec;
+      const recTitle = rec.title || rec.name || rec.question || rec.term || rec.id;
+      const tId = rec.topic || activeTopic || 'workspace-main';
+      return {
+        mode: 'record',
+        lens: lens || 'dashboard',
+        topic: tId,
+        targetCollection: selected.collection || 'items',
+        targetId: rec.id,
+        targetLabel: shortLabel(recTitle, 30),
+        containerId: matchContainerId(tId, containers),
+        label: shortLabel(recTitle, 30),
+      };
+    }
+    const tId = activeTopic || 'workspace-main';
+    const lensName = LENS_LABELS[lens] || lens || 'Dashboard';
+    const topicName = topicLabelFor(tId, topics);
+    return {
+      mode: 'screen',
+      lens: lens || 'dashboard',
+      topic: tId,
+      targetCollection: null,
+      targetId: null,
+      targetLabel: null,
+      containerId: matchContainerId(tId, containers),
+      label: tId === 'workspace-main' ? lensName : `${topicName} · ${lensName}`,
+    };
+  }
+
+  function formatContextChipLabel(ctx) {
+    if (!ctx || ctx.mode === 'detached') return '📍 Unattached';
+    return `📍 ${shortLabel(ctx.label || ctx.topic || ctx.lens || 'Context', 34)}`;
+  }
+
+  function parseTagsInput(raw) {
+    const out = [];
+    const seen = new Set();
+    for (const part of String(raw || '').split(/[,\n]+/)) {
+      const clean = part.trim().replace(/^#+/, '').toLowerCase();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+    }
+    return out;
+  }
+
+  function normalizeDataFields(rows = []) {
+    const fields = {};
+    if (Array.isArray(rows)) {
+      for (const r of rows) {
+        const k = String(r?.key || '').trim();
+        if (!k) continue;
+        fields[k] = String(r?.value ?? '').trim();
+      }
+    } else if (rows && typeof rows === 'object') {
+      for (const [k, v] of Object.entries(rows)) {
+        const clean = String(k || '').trim();
+        if (clean) fields[clean] = String(v ?? '');
+      }
+    }
+    return fields;
+  }
+
+  function classifyAttachmentBlock(att) {
+    if (!att || typeof att !== 'object') return null;
+    const mime = String(att.mime || '').toLowerCase();
+    const filename = String(att.filename || att.name || 'attachment');
+    const size = Number(att.size) || 0;
+    const src = typeof att.src === 'string' ? att.src : '';
+    const privacyTier = att.privacy_tier || '';
+    if (att.type === 'image' || mime.startsWith('image/')) {
+      return {
+        type: 'image',
+        filename,
+        alt: att.alt || filename,
+        mime: mime || 'image/png',
+        size,
+        src,
+        ...(privacyTier ? { privacy_tier: privacyTier } : {}),
+      };
+    }
+    if (att.type === 'audio' || mime.startsWith('audio/')) {
+      return {
+        type: 'audio',
+        filename,
+        title: filename,
+        mime,
+        size,
+        src,
+        ...(privacyTier ? { privacy_tier: privacyTier } : {}),
+      };
+    }
+    if (att.type === 'video' || mime.startsWith('video/')) {
+      return {
+        type: 'video',
+        filename,
+        title: filename,
+        mime,
+        size,
+        src,
+        ...(privacyTier ? { privacy_tier: privacyTier } : {}),
+      };
+    }
+    return {
+      type: 'file',
+      filename,
+      mime: mime || 'application/octet-stream',
+      size,
+      ...(att.path ? { path: att.path } : {}),
+      ...(src ? { src } : {}),
+      ...(privacyTier ? { privacy_tier: privacyTier } : {}),
+    };
+  }
+
+  function buildMixedMediaNotePayload({
+    id = '',
+    title = '',
+    body = '',
+    tags = [],
+    fields = [],
+    attachments = [],
+    inkStrokes = [],
+    context = null,
+    activeZone = 'research',
+  } = {}) {
+    const cleanTitle = String(title || '').trim();
+    const cleanBody = String(body || '').trim();
+    const cleanTags = Array.isArray(tags) ? parseTagsInput(tags.join(',')) : parseTagsInput(tags);
+    const cleanFields = normalizeDataFields(fields);
+    const cleanStrokes = (Array.isArray(inkStrokes) ? inkStrokes : []).filter((s) => Array.isArray(s) && s.length >= 2);
+    const allowedBlocks = [];
+    let blockedCount = 0;
+
+    if (cleanBody) allowedBlocks.push({ type: 'rich_text', text: cleanBody });
+    for (const rawAtt of Array.isArray(attachments) ? attachments : []) {
+      const blk = classifyAttachmentBlock(rawAtt);
+      if (!blk) continue;
+      if (isMediaBlockPrivacyBlocked(blk, { activeZone }) || isMediaBlockPrivacyBlocked(rawAtt, { activeZone })) {
+        blockedCount += 1;
+        continue;
+      }
+      allowedBlocks.push(blk);
+    }
+    if (Object.keys(cleanFields).length > 0) allowedBlocks.push({ type: 'data', fields: cleanFields });
+    if (cleanStrokes.length > 0) {
+      allowedBlocks.push({ type: 'ink', coord_unit: 'px', stroke_count: cleanStrokes.length });
+    }
+
+    const noteId = id || 'note-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    const ctx = context || {
+      mode: 'screen',
+      lens: 'dashboard',
+      topic: 'workspace-main',
+      targetId: null,
+      targetCollection: null,
+      containerId: null,
+    };
+    const fallbackTitle =
+      cleanTitle || shortLabel(cleanBody, 48) || (cleanStrokes.length > 0 ? 'Sketch Note' : 'Quick Note');
+    const nowIso = new Date().toISOString();
+    const hasContent = Boolean(
+      cleanTitle || cleanBody || allowedBlocks.some((b) => b.type !== 'rich_text') || cleanStrokes.length > 0,
+    );
+
+    const itemRecord = {
+      id: noteId,
+      topic: ctx.topic || 'workspace-main',
+      kind: 'note',
+      role: 'element',
+      name: fallbackTitle,
+      note: cleanBody,
+      tags: cleanTags,
+      blocks: allowedBlocks,
+      fields: cleanFields,
+      ink_strokes: cleanStrokes,
+      context_mode: ctx.mode || 'screen',
+      context_lens: ctx.lens || null,
+      context_target_collection: ctx.targetCollection || null,
+      context_target_id: ctx.targetId || null,
+      context_target_label: ctx.targetLabel || null,
+      context_container_id: ctx.containerId || null,
+      captured_via: 'floating_note_composer',
+      trust_status: 'not checked',
+      created_at: nowIso,
+      updated_at: nowIso,
+      rev: 1,
+    };
+
+    // Coordinate with #3169: always create as role='element', never promote as root container.
+    const coreNodePayload = {
+      role: 'element',
+      kind: 'note',
+      title: fallbackTitle,
+      topic: ctx.topic || 'workspace-main',
+      persistence: 'saved',
+      content_json: {
+        note: cleanBody,
+        text: cleanBody,
+        blocks: allowedBlocks,
+        fields: cleanFields,
+        ink_strokes: cleanStrokes,
+        context: {
+          mode: ctx.mode || 'screen',
+          lens: ctx.lens || null,
+          target_collection: ctx.targetCollection || null,
+          target_id: ctx.targetId || null,
+          container_id: ctx.containerId || null,
+        },
+      },
+      properties_json: {
+        tags: cleanTags,
+        captured_via: 'floating_note_composer',
+        context_lens: ctx.lens || '',
+        context_target_id: ctx.targetId || '',
+        _legacy_collection: 'items',
+        _legacy_id: noteId,
+      },
+    };
+
+    return {
+      itemRecord,
+      coreNodePayload,
+      blockedCount,
+      hasContent,
+      tags: cleanTags,
+      fields: cleanFields,
+      blocks: allowedBlocks,
+      inkStrokes: cleanStrokes,
+    };
+  }
+
+  function isNoteVisibleInZone(note, activeZone = 'research') {
+    if (!note || typeof note !== 'object') return false;
+    if (activeZone === 'private') return true;
+    const blocks = Array.isArray(note.blocks) ? note.blocks : [];
+    if (blocks.length === 0) return !isMediaBlockPrivacyBlocked(note, { activeZone });
+    const nonBlocked = blocks.filter((b) => !isMediaBlockPrivacyBlocked(b, { activeZone }));
+    return nonBlocked.length > 0 || Boolean(note.note || note.name);
+  }
+
+  function filterContextualNotes({
+    items = [],
+    lens = null,
+    topic = null,
+    targetId = null,
+    targetCollection = null,
+    activeZone = 'research',
+  } = {}) {
+    const list = (Array.isArray(items) ? items : []).filter(
+      (it) => it && it.kind === 'note' && isNoteVisibleInZone(it, activeZone),
+    );
+    const matched = list.filter((it) => {
+      if (targetId) {
+        if (it.context_target_id !== targetId) return false;
+        if (targetCollection && it.context_target_collection && it.context_target_collection !== targetCollection)
+          return false;
+        return true;
+      }
+      if (it.context_mode === 'detached') return false;
+      if (lens && it.context_lens === lens) return !topic || !it.topic || it.topic === topic;
+      return false;
+    });
+    return matched.sort((a, b) =>
+      String(b.updated_at || b.created_at || b.id).localeCompare(String(a.updated_at || a.created_at || a.id)),
+    );
+  }
+
+  function renderInlineNotesSection({
+    doc = globalThis.document,
+    notes = [],
+    title = 'Contextual Notes',
+    emptyText = '',
+    activeZone = 'research',
+    compact = false,
+    onOpenNote = null,
+    onAddNote = null,
+  } = {}) {
+    const wrap = mk(doc, 'section', compact ? 'tk-inline-notes tk-inline-notes-compact' : 'mm-card tk-inline-notes');
+    const head = mk(doc, 'div', 'tk-inline-notes-head');
+    head.appendChild(mk(doc, 'span', 'tk-inline-notes-title', `✎ ${title} (${notes.length})`));
+    if (typeof onAddNote === 'function') {
+      const addBtn = mk(doc, 'button', 'mm-icon-btn', '+ Note');
+      addBtn.type = 'button';
+      addBtn.onclick = () => onAddNote();
+      head.appendChild(addBtn);
+    }
+    wrap.appendChild(head);
+    if (notes.length === 0) {
+      if (emptyText) wrap.appendChild(mk(doc, 'div', 'mm-sub', emptyText));
+      return wrap;
+    }
+    const grid = mk(doc, 'div', compact ? 'tk-inline-notes-list' : 'tk-inline-notes-grid');
+    for (const n of notes) {
+      const card = mk(doc, 'button', 'tk-inline-note-chip');
+      card.type = 'button';
+      card.appendChild(mk(doc, 'strong', 'tk-inline-note-name', n.name || n.id));
+      if (n.note) card.appendChild(mk(doc, 'span', 'mm-sub tk-inline-note-preview', shortLabel(n.note, 88)));
+      const meta = mk(doc, 'span', 'tk-inline-note-meta');
+      const blks = Array.isArray(n.blocks) ? n.blocks : [];
+      const blocked = blks.filter((b) => isMediaBlockPrivacyBlocked(b, { activeZone })).length;
+      const attachCnt = blks.filter(
+        (b) => ['image', 'audio', 'video', 'file'].includes(b.type) && !isMediaBlockPrivacyBlocked(b, { activeZone }),
+      ).length;
+      const fieldCnt = n.fields && typeof n.fields === 'object' ? Object.keys(n.fields).length : 0;
+      const inkCnt = Array.isArray(n.ink_strokes) ? n.ink_strokes.length : 0;
+      if (attachCnt > 0) meta.appendChild(mk(doc, 'span', 'mm-badge', `📎 ${attachCnt}`));
+      if (inkCnt > 0) meta.appendChild(mk(doc, 'span', 'mm-badge', `✒ ${inkCnt}`));
+      if (fieldCnt > 0) meta.appendChild(mk(doc, 'span', 'mm-badge', `{} ${fieldCnt}`));
+      if (blocked > 0) meta.appendChild(mk(doc, 'span', 'mm-badge warn', '🔒 Tier 1 hidden'));
+      for (const tg of Array.isArray(n.tags) ? n.tags.slice(0, 3) : [])
+        meta.appendChild(mk(doc, 'span', 'mm-badge brand', `#${tg}`));
+      if (meta.children.length > 0) card.appendChild(meta);
+      if (typeof onOpenNote === 'function') card.onclick = () => onOpenNote(n);
+      grid.appendChild(card);
+    }
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
+  function bindDialogLightDismiss(dialogEl) {
+    if (!dialogEl || 'closedBy' in dialogEl) return;
+    let pressedOutside = false;
+    const isOutside = (ev) => {
+      const r = dialogEl.getBoundingClientRect();
+      return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    };
+    dialogEl.addEventListener('pointerdown', (ev) => {
+      pressedOutside = isOutside(ev);
+    });
+    dialogEl.addEventListener('pointerup', (ev) => {
+      if (pressedOutside && isOutside(ev)) dialogEl.close();
+    });
+  }
+
+  function readFileAsAttachment(file) {
+    return new Promise((resolve) => {
+      const mime = String(file.type || 'application/octet-stream');
+      const relPath = file.webkitRelativePath || '';
+      const base = {
+        name: file.name || 'attachment',
+        filename: file.name || 'attachment',
+        mime,
+        size: Number(file.size) || 0,
+        ...(relPath ? { path: relPath } : {}),
+      };
+      if (mime.startsWith('image/') && base.size <= MAX_INLINE_IMAGE_BYTES && typeof FileReader !== 'undefined') {
+        const reader = new FileReader();
+        reader.onload = () => resolve({ ...base, type: 'image', src: String(reader.result || '') });
+        reader.onerror = () => resolve({ ...base, type: 'image', src: '' });
+        reader.readAsDataURL(file);
+        return;
+      }
+      const kind = mime.startsWith('image/')
+        ? 'image'
+        : mime.startsWith('audio/')
+          ? 'audio'
+          : mime.startsWith('video/')
+            ? 'video'
+            : 'file';
+      resolve({ ...base, type: kind, src: '' });
+    });
+  }
+
+  function createInkPad(doc, getStrokes, onChange) {
+    const wrap = mk(doc, 'div', 'tk-note-ink-wrap');
+    wrap.hidden = true;
+    const bar = mk(doc, 'div', 'tk-note-ink-bar');
+    bar.appendChild(mk(doc, 'span', 'mm-sub', 'Inline Ink Sketch'));
+    const undoBtn = mk(doc, 'button', 'mm-icon-btn', '↩ Undo');
+    undoBtn.type = 'button';
+    const clearBtn = mk(doc, 'button', 'mm-icon-btn', 'Clear');
+    clearBtn.type = 'button';
+    bar.append(undoBtn, clearBtn);
+
+    const svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'tk-note-ink-pad');
+    svg.setAttribute('viewBox', '0 0 360 110');
+    svg.setAttribute('aria-label', 'Inline ink sketch pad');
+    let activePts = null;
+
+    const redraw = () => {
+      svg.textContent = '';
+      const all = [...getStrokes(), ...(activePts ? [activePts] : [])];
+      for (const pts of all) {
+        if (!Array.isArray(pts) || pts.length < 2) continue;
+        const p = doc.createElementNS(SVG_NS, 'polyline');
+        p.setAttribute('points', pts.map(([x, y]) => `${x},${y}`).join(' '));
+        p.setAttribute('fill', 'none');
+        p.setAttribute('stroke', 'var(--tk-brand)');
+        p.setAttribute('stroke-width', '2.2');
+        p.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(p);
+      }
+    };
+    const toSvgPt = (ev) => {
+      const r = svg.getBoundingClientRect();
+      const sx = r.width ? 360 / r.width : 1;
+      const sy = r.height ? 110 / r.height : 1;
+      return [Math.round((ev.clientX - r.left) * sx), Math.round((ev.clientY - r.top) * sy)];
+    };
+    svg.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      activePts = [toSvgPt(ev)];
+      if (svg.setPointerCapture) svg.setPointerCapture(ev.pointerId);
+      redraw();
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!activePts) return;
+      activePts.push(toSvgPt(ev));
+      redraw();
+    });
+    svg.addEventListener('pointerup', () => {
+      if (!activePts) return;
+      const done = activePts;
+      activePts = null;
+      if (done.length >= 2) onChange([...getStrokes(), done]);
+      redraw();
+    });
+    undoBtn.onclick = () => {
+      onChange(getStrokes().slice(0, -1));
+      redraw();
+    };
+    clearBtn.onclick = () => {
+      onChange([]);
+      redraw();
+    };
+    wrap.append(bar, svg);
+    return { wrap, redraw };
+  }
+
+  function createFloatingNoteComposer({
+    doc = globalThis.document,
+    dialogEl,
+    getContextInput,
+    getAvailableTopics = () => [],
+    getAvailableContainers = () => [],
+    getActiveZone = () => 'research',
+    onSave,
+    onOpenAllNotes,
+    onStatus = () => {},
+  }) {
+    if (!dialogEl) return null;
+    bindDialogLightDismiss(dialogEl);
+
+    const state = {
+      contextOverride: null,
+      attachments: [],
+      fields: [],
+      inkStrokes: [],
+      inkOpen: false,
+      ctxEditOpen: false,
+    };
+    const q = (sel) => dialogEl.querySelector(sel);
+    const els = {
+      ctxChip: q('#fnContextChip'),
+      ctxEditor: q('#fnContextEditor'),
+      ctxTopicSel: q('#fnContextTopicSelect'),
+      ctxLensSel: q('#fnContextLensSelect'),
+      ctxApplyBtn: q('#fnContextApplyBtn'),
+      ctxDetachBtn: q('#fnContextDetachBtn'),
+      ctxAutoBtn: q('#fnContextAutoBtn'),
+      title: q('#fnTitleInput'),
+      body: q('#fnBodyInput'),
+      tags: q('#fnTagsInput'),
+      fileInput: q('#fnFileInput'),
+      btnAttach: q('#fnAttachBtn'),
+      btnInk: q('#fnInkToggleBtn'),
+      btnAddField: q('#fnAddFieldBtn'),
+      attachList: q('#fnAttachmentsList'),
+      fieldsList: q('#fnFieldsList'),
+      inkSlot: q('#fnInkSlot'),
+      feedback: q('#fnFeedback'),
+      btnSave: q('#fnSaveBtn'),
+      btnExpand: q('#fnExpandAllNotesBtn'),
+      btnClose: q('#fnCloseBtn'),
+    };
+
+    const currentCtx = () => {
+      const inp = typeof getContextInput === 'function' ? getContextInput() : {};
+      return resolveNoteContext({
+        ...inp,
+        topics: getAvailableTopics(),
+        containers: getAvailableContainers(),
+        override: state.contextOverride,
+      });
+    };
+
+    const setFeedback = (msg, isWarn = false) => {
+      if (!els.feedback) return;
+      els.feedback.textContent = msg || '';
+      els.feedback.hidden = !msg;
+      els.feedback.className = isWarn ? 'mm-badge warn' : 'mm-sub';
+    };
+
+    const syncCtxChip = () => {
+      const ctx = currentCtx();
+      if (els.ctxChip) els.ctxChip.textContent = formatContextChipLabel(ctx);
+      if (els.ctxEditor) els.ctxEditor.hidden = !state.ctxEditOpen;
+    };
+
+    const syncCtxOptions = () => {
+      if (els.ctxTopicSel) {
+        els.ctxTopicSel.textContent = '';
+        for (const t of getAvailableTopics()) {
+          const o = mk(doc, 'option', '', topicLabelFor(t.id, [t]));
+          o.value = t.id;
+          els.ctxTopicSel.appendChild(o);
+        }
+        if (els.ctxTopicSel.children.length === 0) {
+          const o = mk(doc, 'option', '', 'General');
+          o.value = 'workspace-main';
+          els.ctxTopicSel.appendChild(o);
+        }
+        els.ctxTopicSel.value = currentCtx().topic || 'workspace-main';
+      }
+      if (els.ctxLensSel) {
+        els.ctxLensSel.textContent = '';
+        for (const [k, v] of Object.entries(LENS_LABELS)) {
+          const o = mk(doc, 'option', '', v);
+          o.value = k;
+          els.ctxLensSel.appendChild(o);
+        }
+        els.ctxLensSel.value = currentCtx().lens || 'dashboard';
+      }
+    };
+
+    const renderAttachments = () => {
+      if (!els.attachList) return;
+      els.attachList.textContent = '';
+      els.attachList.hidden = state.attachments.length === 0;
+      const activeZone = getActiveZone();
+      state.attachments.forEach((att, idx) => {
+        const blocked = isMediaBlockPrivacyBlocked(att, { activeZone });
+        const chip = mk(doc, 'span', `mm-badge${blocked ? ' warn' : ''}`);
+        const sizeKb = att.size ? ` · ${Math.max(1, Math.round(att.size / 1024))} KB` : '';
+        chip.appendChild(
+          doc.createTextNode(
+            `${blocked ? '🔒 ' : '📎 '}${shortLabel(att.filename || att.name, 26)}${sizeKb}${blocked ? ' (Tier 1 blocked)' : ''} `,
+          ),
+        );
+        const rm = mk(doc, 'button', 'tk-fn-chip-rm', '×');
+        rm.type = 'button';
+        rm.setAttribute('aria-label', `Remove ${att.filename || 'attachment'}`);
+        rm.onclick = () => {
+          state.attachments.splice(idx, 1);
+          renderAttachments();
+        };
+        chip.appendChild(rm);
+        els.attachList.appendChild(chip);
+      });
+    };
+
+    const renderFields = () => {
+      if (!els.fieldsList) return;
+      els.fieldsList.textContent = '';
+      els.fieldsList.hidden = state.fields.length === 0;
+      state.fields.forEach((row, idx) => {
+        const line = mk(doc, 'div', 'tk-fn-field-row');
+        const kInp = mk(doc, 'input');
+        kInp.type = 'text';
+        kInp.placeholder = 'Field name';
+        kInp.value = row.key;
+        kInp.setAttribute('aria-label', 'Field name');
+        kInp.oninput = () => {
+          row.key = kInp.value;
+        };
+        const vInp = mk(doc, 'input');
+        vInp.type = 'text';
+        vInp.placeholder = 'Value';
+        vInp.value = row.value;
+        vInp.setAttribute('aria-label', 'Field value');
+        vInp.oninput = () => {
+          row.value = vInp.value;
+        };
+        const rm = mk(doc, 'button', 'mm-icon-btn', '×');
+        rm.type = 'button';
+        rm.setAttribute('aria-label', 'Remove data field');
+        rm.onclick = () => {
+          state.fields.splice(idx, 1);
+          renderFields();
+        };
+        line.append(kInp, vInp, rm);
+        els.fieldsList.appendChild(line);
+      });
+    };
+
+    const inkPad = createInkPad(
+      doc,
+      () => state.inkStrokes,
+      (next) => {
+        state.inkStrokes = next;
+        if (els.btnInk) els.btnInk.classList.toggle('active', state.inkOpen || next.length > 0);
+      },
+    );
+    if (els.inkSlot) els.inkSlot.appendChild(inkPad.wrap);
+
+    const ingestFiles = async (fileList) => {
+      const files = [...(fileList || [])];
+      if (files.length === 0) return;
+      const activeZone = getActiveZone();
+      let blocked = 0;
+      for (const f of files) {
+        const att = await readFileAsAttachment(f);
+        if (isMediaBlockPrivacyBlocked(att, { activeZone })) blocked += 1;
+        state.attachments.push(att);
+      }
+      renderAttachments();
+      if (blocked > 0)
+        setFeedback(`${blocked} Tier 1 private file(s) flagged and will be omitted from Tier 2 save.`, true);
+    };
+
+    const resetForm = () => {
+      state.contextOverride = null;
+      state.attachments = [];
+      state.fields = [];
+      state.inkStrokes = [];
+      state.inkOpen = false;
+      state.ctxEditOpen = false;
+      if (els.title) els.title.value = '';
+      if (els.body) els.body.value = '';
+      if (els.tags) els.tags.value = '';
+      if (els.fileInput) els.fileInput.value = '';
+      inkPad.wrap.hidden = true;
+      inkPad.redraw();
+      if (els.btnInk) els.btnInk.classList.remove('active');
+      renderAttachments();
+      renderFields();
+      setFeedback('');
+    };
+
+    const handleSave = async () => {
+      const payload = buildMixedMediaNotePayload({
+        title: els.title?.value || '',
+        body: els.body?.value || '',
+        tags: els.tags?.value || '',
+        fields: state.fields,
+        attachments: state.attachments,
+        inkStrokes: state.inkStrokes,
+        context: currentCtx(),
+        activeZone: getActiveZone(),
+      });
+      if (!payload.hasContent) {
+        setFeedback('Add note text, an attachment, a sketch, or a data field before saving.', true);
+        return;
+      }
+      if (els.btnSave) els.btnSave.disabled = true;
+      try {
+        await onSave?.(payload);
+        if (payload.blockedCount > 0) {
+          onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
+        }
+        resetForm();
+        if (dialogEl.open) dialogEl.close('saved');
+      } catch (err) {
+        setFeedback(`Could not save note: ${err?.message || err}`, true);
+      } finally {
+        if (els.btnSave) els.btnSave.disabled = false;
+      }
+    };
+
+    if (els.ctxChip)
+      els.ctxChip.onclick = () => {
+        state.ctxEditOpen = !state.ctxEditOpen;
+        syncCtxOptions();
+        syncCtxChip();
+      };
+    if (els.ctxApplyBtn)
+      els.ctxApplyBtn.onclick = () => {
+        state.contextOverride = { mode: 'manual', topic: els.ctxTopicSel?.value, lens: els.ctxLensSel?.value };
+        state.ctxEditOpen = false;
+        syncCtxChip();
+      };
+    if (els.ctxDetachBtn)
+      els.ctxDetachBtn.onclick = () => {
+        state.contextOverride = { mode: 'detached' };
+        state.ctxEditOpen = false;
+        syncCtxChip();
+      };
+    if (els.ctxAutoBtn)
+      els.ctxAutoBtn.onclick = () => {
+        state.contextOverride = null;
+        state.ctxEditOpen = false;
+        syncCtxChip();
+      };
+    if (els.btnAttach && els.fileInput) els.btnAttach.onclick = () => els.fileInput.click();
+    if (els.fileInput) els.fileInput.onchange = () => void ingestFiles(els.fileInput.files);
+    if (els.btnInk)
+      els.btnInk.onclick = () => {
+        state.inkOpen = !state.inkOpen;
+        inkPad.wrap.hidden = !state.inkOpen;
+        els.btnInk.classList.toggle('active', state.inkOpen || state.inkStrokes.length > 0);
+      };
+    if (els.btnAddField)
+      els.btnAddField.onclick = () => {
+        state.fields.push({ key: '', value: '' });
+        renderFields();
+      };
+    if (els.btnSave) els.btnSave.onclick = () => void handleSave();
+    if (els.btnClose) els.btnClose.onclick = () => dialogEl.close('cancel');
+    if (els.btnExpand)
+      els.btnExpand.onclick = () => {
+        dialogEl.close('expand');
+        onOpenAllNotes?.();
+      };
+
+    dialogEl.addEventListener('keydown', (ev) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+        ev.preventDefault();
+        void handleSave();
+      }
+    });
+    if (els.body) {
+      els.body.addEventListener('paste', (ev) => {
+        const files = [...(ev.clipboardData?.files || [])];
+        if (files.length > 0) void ingestFiles(files);
+      });
+    }
+    dialogEl.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      dialogEl.classList.add('is-dragover');
+    });
+    dialogEl.addEventListener('dragleave', () => dialogEl.classList.remove('is-dragover'));
+    dialogEl.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      dialogEl.classList.remove('is-dragover');
+      if (ev.dataTransfer?.files?.length) void ingestFiles(ev.dataTransfer.files);
+    });
+    dialogEl.addEventListener('close', () => {
+      dialogEl.returnValue = '';
+    });
+
+    return {
+      open: (overrideInput = null) => {
+        if (overrideInput) state.contextOverride = overrideInput;
+        else state.contextOverride = null;
+        state.ctxEditOpen = false;
+        syncCtxOptions();
+        syncCtxChip();
+        setFeedback('');
+        if (!dialogEl.open && typeof dialogEl.showModal === 'function') dialogEl.showModal();
+        els.body?.focus?.();
+      },
+      close: () => {
+        if (dialogEl.open) dialogEl.close('cancel');
+      },
+      isOpen: () => Boolean(dialogEl.open),
+    };
+  }
+
+  window.__TK_FLOATING_NOTE__ = {
+    isMediaBlockPrivacyBlocked,
+    resolveNoteContext,
+    formatContextChipLabel,
+    parseTagsInput,
+    normalizeDataFields,
+    buildMixedMediaNotePayload,
+    filterContextualNotes,
+    renderInlineNotesSection,
+    createFloatingNoteComposer,
+  };
+})();

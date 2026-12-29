@@ -35,7 +35,6 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
     for (const idAttr of [
       'lensDashboard',
       'lensMission',
-      'lensCanvas',
       'lensPlan',
       'lensFinance',
       'lensGovernance',
@@ -46,7 +45,12 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
       'researchAreaWrap',
       'presetSelect',
       'themeMenuBtn',
+      'floatingActionStack',
+      'btnFloatingNote',
+      'btnFloatingInk',
       'floatingFilterBar',
+      'floatingNoteDialog',
+      'notesOverlayDialog',
       'zoomResetBtn',
       'ArbuxSans',
       'toolLasso',
@@ -58,7 +62,6 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
     const navOrder = [
       'lensDashboard',
       'lensMission',
-      'lensCanvas',
       'lensPlan',
       'lensFinance',
       'lensGovernance',
@@ -68,6 +71,8 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
     for (let i = 1; i < navOrder.length; i += 1) {
       assert.ok(navOrder[i] > navOrder[i - 1], `Expected mode tab ${i} to appear after tab ${i - 1}`);
     }
+    assert.ok(!html.includes('id="lensCanvas"'), 'Expected Containers & Notes tab to be removed from top nav');
+    assert.ok(!html.includes('id="btnGlobalInk"'), 'Expected Ink Review button to be removed from top header');
     assert.ok(html.includes('📊 Dashboard'), 'Expected Dashboard tab label');
     assert.ok(html.includes('🧭 Strategy'), 'Expected Strategy tab label');
     assert.ok(!html.includes('🧭 Cockpit'), 'Expected old Cockpit tab label to be removed');

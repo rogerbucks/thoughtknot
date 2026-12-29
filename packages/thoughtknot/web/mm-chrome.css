@@ -418,12 +418,70 @@ html[data-theme='dark'] .tp-chip.active {
   color: #0f172a;
 }
 
-/* Floating Cross-Tab Filter Bar (Frosted Glass Pill collapsing to 44x44 circle) */
-.floating-filter-bar {
+/* Unified Bottom-Right Floating Action Stack (New Note, Ink Review, Search) */
+.floating-action-stack {
   position: fixed;
   bottom: 18px;
   right: 20px;
   z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.fab-circle-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--tk-brand) 52%, var(--tk-border));
+  background: color-mix(in srgb, var(--tk-card) 93%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--tk-ink);
+  font-size: 17px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow:
+    0 8px 24px rgba(15, 23, 42, 0.2),
+    0 2px 6px rgba(15, 23, 42, 0.1);
+  transition:
+    border-color 0.14s,
+    background 0.14s,
+    transform 0.12s;
+}
+
+.fab-circle-btn:hover {
+  border-color: var(--tk-brand);
+  background: var(--tk-well);
+  transform: translateY(-1px);
+}
+
+.fab-circle-btn:focus-visible,
+.filter-trigger-btn:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+.fab-circle-btn.active,
+.fab-circle-btn[aria-pressed='true'] {
+  background: var(--tk-brand);
+  border-color: var(--tk-brand);
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .fab-circle-btn.active,
+html[data-theme='dark'] .fab-circle-btn[aria-pressed='true'] {
+  color: #0f172a;
+}
+
+/* Floating Cross-Tab Filter Bar (Frosted Glass Pill collapsing to 44x44 circle) */
+.floating-filter-bar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2412,9 +2470,292 @@ dialog::backdrop {
   color: var(--tk-muted);
 }
 
+/* Floating Quick-Note Composer, Expanded Overlay Workspace & Inline Contextual Notes (#3174) */
+.tk-note-composer-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  padding: 16px;
+}
+
+.tk-note-composer-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tk-note-composer-dialog.is-dragover {
+  border-color: var(--tk-brand);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--tk-brand) 28%, transparent),
+    0 22px 54px rgba(15, 23, 42, 0.28);
+}
+
+.tk-fn-head,
+.tk-fn-foot,
+.tk-fn-toolbar,
+.tk-inline-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tk-fn-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tk-fn-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tk-brand) 42%, var(--tk-border));
+  background: color-mix(in srgb, var(--tk-brand) 10%, var(--tk-well));
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tk-fn-context-chip:hover {
+  border-color: var(--tk-brand);
+}
+
+.tk-fn-context-editor {
+  background: var(--tk-well);
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-fn-context-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.tk-fn-context-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tk-fn-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-fn-body input[type='text'],
+.tk-fn-body textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tk-fn-toolbar {
+  justify-content: flex-start;
+}
+
+.tk-fn-tags {
+  flex: 1;
+  min-width: 130px;
+}
+
+.tk-fn-attachments,
+.tk-inline-note-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tk-fn-chip-rm {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.tk-fn-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-fn-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.tk-note-ink-wrap {
+  background: var(--tk-well);
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-note-ink-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tk-note-ink-pad {
+  width: 100%;
+  height: 110px;
+  background: var(--tk-card);
+  border: 1px dashed var(--tk-border);
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.tk-fn-hint {
+  margin-right: auto;
+}
+
+.tk-notes-overlay-dialog {
+  width: min(1480px, calc(100vw - 24px));
+  height: min(92vh, calc(100dvh - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1.5px solid var(--tk-border);
+  border-radius: 16px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
+  overflow: hidden;
+}
+
+.tk-notes-overlay-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.tk-notes-overlay-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+.tk-notes-overlay-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.tk-notes-overlay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--tk-card);
+  border-bottom: 1px solid var(--tk-border);
+}
+
+.tk-notes-overlay-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tk-inline-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-inline-notes-compact {
+  background: var(--tk-well);
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.tk-inline-notes-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tk-muted);
+}
+
+.tk-inline-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.tk-inline-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-inline-note-chip {
+  text-align: left;
+  background: var(--tk-well);
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--tk-ink);
+  font: inherit;
+  transition: border-color 0.14s;
+}
+
+.tk-inline-notes-compact .tk-inline-note-chip {
+  background: var(--tk-card);
+}
+
+.tk-inline-note-chip:hover {
+  border-color: var(--tk-brand);
+}
+
+.tk-inline-note-name {
+  font-size: 12px;
+}
+
+.tk-inline-note-preview {
+  line-height: 1.35;
+}
+
 @media print {
   .mm-header-card,
+  .floating-action-stack,
   .floating-filter-bar,
+  .tk-note-composer-dialog,
+  .tk-notes-overlay-dialog,
   .theme-popover,
   .mm-drawer,
   .mm-status-bar {
