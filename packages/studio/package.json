@@ -13,6 +13,8 @@
     "mcp": "node src/mcp-server.mjs",
     "import-backup": "node src/backup-import.mjs",
     "intake": "node src/intake.mjs",
+    "fastmail-intake": "node src/fastmail-intake.mjs",
+    "settings": "node src/app-settings.mjs",
     "test": "node ../../scripts/run-ceiling.mjs node --test test/*.test.mjs"
   }
 }

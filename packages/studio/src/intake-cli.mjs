@@ -30,7 +30,12 @@ export function queryVault(store, { zone = 'research', query, goalId = null, col
         type: s.type,
         source_file: s.source_file,
         ...(s.type === 'text_block_range'
-          ? { start_line: s.start_line, end_line: s.end_line, excerpt_sha256: s.excerpt_sha256 }
+          ? {
+              ...(s.page !== undefined ? { page: s.page } : {}),
+              start_line: s.start_line,
+              end_line: s.end_line,
+              excerpt_sha256: s.excerpt_sha256,
+            }
           : {}),
         ...(s.type === 'region_box' ? { page: s.page ?? 1, box: s.box, label: s.label || null } : {}),
         ...(s.type === 'card_block' ? { block_id: s.block_id } : {}),
@@ -154,7 +159,10 @@ function formatTextResult(data, mode) {
     const lines = [`${data.count} match(es) in ${data.zone} (${data.index_storage}):`];
     for (const r of data.results) {
       const cites = r.citations.map((c) => {
-        if (c.type === 'text_block_range') return `${c.source_file}:${c.start_line}-${c.end_line}`;
+        if (c.type === 'text_block_range') {
+          const pageSuffix = c.page !== undefined ? `#p${c.page}` : '';
+          return `${c.source_file}${pageSuffix}:${c.start_line}-${c.end_line}`;
+        }
         if (c.type === 'region_box') return `${c.source_file}#p${c.page}(${c.box.x},${c.box.y},${c.box.w},${c.box.h})`;
         return c.source_file;
       });

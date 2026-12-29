@@ -12,6 +12,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AppSettingsStore } from './app-settings.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
@@ -106,18 +107,30 @@ export function createStudioServer({
   accessSecret = process.env.STUDIO_SESSION_SECRET || crypto.randomBytes(24).toString('hex'),
   omlx = new OmlxClient(),
   sqlcipher = null,
+  settingsStore = null,
+  configDir = process.env.STUDIO_CONFIG_DIR || path.join(os.homedir(), '.config', 'thoughtknot'),
   autoLockMs = Number(process.env.STUDIO_AUTO_LOCK_MS || 30 * 60 * 1000),
 } = {}) {
+  const appSettings = settingsStore || new AppSettingsStore({ configDir });
+  const savedCfg = appSettings.getSettings();
   const store = new VaultStore(vaultRoot, { autoLockMs });
+  let sealedSqlToken = '';
+  try {
+    sealedSqlToken = appSettings.getSecret('sqlcipherToken');
+  } catch {
+    sealedSqlToken = '';
+  }
+  const sqlToken = sealedSqlToken || process.env.STUDIO_SQLCIPHER_TOKEN || '';
+  const sqlUrl = savedCfg.sqlcipherUrl || process.env.STUDIO_SQLCIPHER_URL || 'http://127.0.0.1:8788';
   const sqlcipherAdapter =
-    sqlcipher ||
-    (process.env.STUDIO_SQLCIPHER_TOKEN
-      ? new SqlCipherHttpAdapter({
-          baseUrl: process.env.STUDIO_SQLCIPHER_URL || 'http://127.0.0.1:8788',
-          token: process.env.STUDIO_SQLCIPHER_TOKEN,
-        })
-      : null);
-  const studioRpc = createStudioMcpHandler({ vaultRoot, store, omlx, sqlcipher: sqlcipherAdapter });
+    sqlcipher || (sqlToken ? new SqlCipherHttpAdapter({ baseUrl: sqlUrl, token: sqlToken }) : null);
+  const studioRpc = createStudioMcpHandler({
+    vaultRoot,
+    store,
+    omlx,
+    sqlcipher: sqlcipherAdapter,
+    settingsStore: appSettings,
+  });
   const sseClients = new Set();
   const sessions = new Map();
 
@@ -132,7 +145,7 @@ export function createStudioServer({
     }
   });
 
-  const deps = { store, accessSecret, omlx, sqlcipherAdapter, studioRpc, sseClients, sessions };
+  const deps = { store, accessSecret, omlx, sqlcipherAdapter, appSettings, studioRpc, sseClients, sessions };
   const server = http.createServer((req, res) => dispatchRequest(req, res, deps));
   const closeSseClients = () => {
     for (const client of sseClients) client.end();
@@ -150,7 +163,7 @@ export function createStudioServer({
     sessions.clear();
     closeSseClients();
   });
-  return { server, store, accessSecret };
+  return { server, store, appSettings, accessSecret };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -25,6 +25,7 @@
         </select>
         <input id="search-input" type="search" placeholder="Search notes, OCR, goals…" aria-label="Search vault" />
         <button id="btn-vault-lock" type="button" class="btn-secondary">Private Locked</button>
+        <button id="btn-settings" type="button" class="btn-secondary">⚙ App Settings</button>
         <button id="btn-confirms" type="button" class="btn-warn" hidden>Confirm (0)</button>
         <button id="btn-auth" type="button" class="btn-secondary">Sign In</button>
       </div>
@@ -154,6 +155,9 @@
         </div>
       </form>
     </dialog>
+
+    <!-- Host-owned App Settings & Encrypted Secrets Dialog -->
+    <dialog id="settings-dialog" class="host-dialog settings-dialog"></dialog>
 
     <script type="module" src="/app.js"></script>
   </body>

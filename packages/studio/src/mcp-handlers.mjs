@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { AppSettingsStore } from './app-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { SqlCipherHttpAdapter } from './sqlcipher-adapter.mjs';
@@ -41,7 +42,24 @@ async function loadSqlCipherStores(sqlcipherAdapter) {
   return { missionStores, backupStatus, derived };
 }
 
-async function collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic, requestedTopic = null) {
+function buildAppSettingsStatus(appSettings) {
+  if (!appSettings) return null;
+  try {
+    const pub = appSettings.getPublicSnapshot();
+    return {
+      storage: pub.storage,
+      locked: pub.locked,
+      fastmailMailbox: pub.settings.fastmailMailbox,
+      fastmailConfigured: Boolean(pub.secrets?.fastmailToken?.configured),
+      sqlcipherConfigured: Boolean(pub.secrets?.sqlcipherToken?.configured),
+      omlxConfigured: Boolean(pub.secrets?.omlxApiKey?.configured),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensureStarterTopic, requestedTopic = null) {
   let topics = store.list(ZONE, 'topics');
   if (topics.length === 0) topics = [ensureStarterTopic('workspace-main')];
   const activeTopic = requestedTopic && topics.some((t) => t.id === requestedTopic) ? requestedTopic : topics[0].id;
@@ -89,11 +107,13 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic
     .slice()
     .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
     .slice(0, 60);
+  const appSettingsStatus = buildAppSettingsStatus(appSettings);
   return {
     zone: ZONE,
     activeTopic,
     sqlcipherConnected,
     backupStatus,
+    appSettingsStatus,
     derived,
     missionStores,
     topics,
@@ -198,10 +218,14 @@ export function createStudioMcpHandler({
   store: injectedStore = null,
   mcpBridgeJsPath,
   configPath,
+  settingsStore = null,
   omlx = new OmlxClient(),
   sqlcipher = null,
 } = {}) {
   const userCfg = loadUserStudioConfig(configPath);
+  const appSettings =
+    settingsStore ||
+    (configPath ? new AppSettingsStore({ configDir: path.dirname(expandHome(configPath)) }) : new AppSettingsStore());
   const resolvedVaultRoot =
     vaultRoot ||
     (process.env.STUDIO_VAULT_ROOT ? expandHome(process.env.STUDIO_VAULT_ROOT) : '') ||
@@ -215,7 +239,14 @@ export function createStudioMcpHandler({
         '';
   const store = injectedStore || new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
   const scUrl = process.env.STUDIO_SQLCIPHER_URL || userCfg.sqlcipherUrl || '';
+  let sealedScTok = '';
+  try {
+    sealedScTok = appSettings.getSecret('sqlcipherToken');
+  } catch {
+    sealedScTok = '';
+  }
   const scTok =
+    sealedScTok ||
     process.env.STUDIO_SQLCIPHER_TOKEN ||
     readKeychainSecret(userCfg.sqlcipherKeychainService, userCfg.sqlcipherKeychainAccount);
   const sqlcipherAdapter =
@@ -248,7 +279,7 @@ export function createStudioMcpHandler({
     return entry;
   };
   const collectSnapshot = (requestedTopic = null) =>
-    collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic, requestedTopic);
+    collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensureStarterTopic, requestedTopic);
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
   const ctx = { store, omlx, sqlcipherAdapter, makeId, ensureStarterTopic, recordJournal, collectSnapshot };

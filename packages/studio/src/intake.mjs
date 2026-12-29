@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OmlxClient } from './omlx-client.mjs';
+import { extractDocumentRepresentation } from './references.mjs';
 import { Refusal, isSafeId, tierForZone } from './schema.mjs';
 import { createWatchInbox, queryVault, runIntakeCli } from './intake-cli.mjs';
 import {
@@ -13,7 +14,7 @@ import {
   buildTextBlockSpans,
   createMockOmlxClient,
   ensureTopicExists,
-  moveResearchDuplicate,
+  handleDuplicateFile,
   quarantineFile,
   readPrivateQuarantine,
   readProposals,
@@ -61,57 +62,67 @@ function withIntakeLock(lockKey, fn) {
   return current;
 }
 
-function handleDuplicateFile({ zone, zoneDir, filePath, name, sha256, existing, summary }) {
-  if (zone === 'private') {
-    try {
-      fs.unlinkSync(filePath);
-    } catch (err) {
-      if (err && err.code === 'ENOENT') return;
-      throw err;
-    }
-    summary.items.push({
-      status: 'duplicate',
-      sha256,
-      duplicate_of: `${existing.collection}/${existing.id}`,
-      action: 'removed_plaintext_duplicate',
-    });
-  } else {
-    let moved;
-    try {
-      moved = moveResearchDuplicate(zoneDir, filePath);
-    } catch (err) {
-      if (err && err.code === 'ENOENT') return;
-      throw err;
-    }
-    summary.items.push({
-      status: 'duplicate',
-      original_filename: name,
-      sha256,
-      duplicate_of: `${existing.collection}/${existing.id}`,
-      moved_to: moved,
-    });
+async function extractImageRepresentation(ctx, intakeMeta, representations) {
+  const {
+    store,
+    zone,
+    zoneDir,
+    collection,
+    id,
+    name,
+    meta,
+    buf,
+    sha256,
+    sourceRel,
+    nowIso,
+    privacyTier,
+    ocrMode,
+    ocr,
+    summary,
+  } = ctx;
+  intakeMeta.ocr_mode = ocrMode;
+  if (!ocr) {
+    intakeMeta.ocr_status = 'none';
+    return { spans: [], proposalWrittenThisAttempt: false };
   }
-  summary.duplicates += 1;
+  try {
+    const ocrResult = await ocr.ocrDrawing({
+      imageDataUrl: `data:${meta.mime};base64,${buf.toString('base64')}`,
+      hint: slugifyStem(name).replace(/-/g, ' '),
+      privacyTier,
+    });
+    const spans = buildRegionBoxSpans(ocrResult.regions, { sourceFile: sourceRel, sha256, ocrText: ocrResult.ocrText });
+    const propFileName = zone === 'private' ? `${id}.proposals.sealed.json` : `${id}.proposals.json`;
+    const existedBefore = fs.existsSync(path.join(zoneDir, 'proposals', propFileName));
+    representations.proposals = writeProposalsFile(store, zone, id, {
+      schema_version: '1.1.0',
+      record_id: id,
+      collection,
+      zone,
+      privacy_tier: privacyTier,
+      source_file: sourceRel,
+      sha256,
+      ocr_mode: ocrMode,
+      model: ocrResult.model,
+      trust_status: 'not checked',
+      applied: false,
+      generated_at: nowIso,
+      suggestions: { ocr_text: ocrResult.ocrText, regions: spans },
+    });
+    intakeMeta.ocr_status = 'proposed';
+    intakeMeta.ocr_model = ocrResult.model;
+    summary.proposals_written += 1;
+    return { spans, proposalWrittenThisAttempt: !existedBefore };
+  } catch (err) {
+    intakeMeta.ocr_status = 'failed';
+    intakeMeta.ocr_error_code = err instanceof Refusal ? err.code : 'ocr_error';
+    intakeMeta.ocr_error = err instanceof Error ? err.message : String(err);
+    return { spans: [], proposalWrittenThisAttempt: false };
+  }
 }
 
-async function extractRepresentations({
-  store,
-  zone,
-  zoneDir,
-  collection,
-  id,
-  name,
-  meta,
-  buf,
-  text,
-  sha256,
-  sourceRel,
-  nowIso,
-  privacyTier,
-  ocrMode,
-  ocr,
-  summary,
-}) {
+async function extractRepresentations(ctx) {
+  const { name, meta, buf, text, sha256, sourceRel, nowIso } = ctx;
   const intakeMeta = {
     kind: meta.kind,
     original_filename: name,
@@ -124,6 +135,8 @@ async function extractRepresentations({
   const representations = { original: sourceRel };
   let spans = [];
   let noteBody = '';
+  let referenceMeta = null;
+  let titleHint = null;
   let proposalWrittenThisAttempt = false;
 
   if (meta.kind === 'note') {
@@ -140,52 +153,23 @@ async function extractRepresentations({
   } else if (meta.kind === 'audio') {
     intakeMeta.stt_status = 'pending';
     displayKeys.push('intake.stt_status');
-  } else if (meta.kind === 'pdf') {
-    intakeMeta.ocr_status = 'none';
-    intakeMeta.extract_status = 'pending';
-    displayKeys.push('intake.extract_status');
+  } else if (meta.kind === 'pdf' || meta.kind === 'email' || meta.kind === 'statement') {
+    const docRep = extractDocumentRepresentation({ ...ctx, intakeMeta, displayKeys, representations });
+    if (docRep) ({ spans, noteBody, referenceMeta = null, titleHint = null } = docRep);
   } else if (meta.kind === 'image') {
-    intakeMeta.ocr_mode = ocrMode;
-    if (ocr) {
-      try {
-        const ocrResult = await ocr.ocrDrawing({
-          imageDataUrl: `data:${meta.mime};base64,${buf.toString('base64')}`,
-          hint: slugifyStem(name).replace(/-/g, ' '),
-          privacyTier,
-        });
-        spans = buildRegionBoxSpans(ocrResult.regions, { sourceFile: sourceRel, sha256, ocrText: ocrResult.ocrText });
-        const propFileName = zone === 'private' ? `${id}.proposals.sealed.json` : `${id}.proposals.json`;
-        const existedBefore = fs.existsSync(path.join(zoneDir, 'proposals', propFileName));
-        representations.proposals = writeProposalsFile(store, zone, id, {
-          schema_version: '1.1.0',
-          record_id: id,
-          collection,
-          zone,
-          privacy_tier: privacyTier,
-          source_file: sourceRel,
-          sha256,
-          ocr_mode: ocrMode,
-          model: ocrResult.model,
-          trust_status: 'not checked',
-          applied: false,
-          generated_at: nowIso,
-          suggestions: { ocr_text: ocrResult.ocrText, regions: spans },
-        });
-        proposalWrittenThisAttempt = !existedBefore;
-        intakeMeta.ocr_status = 'proposed';
-        intakeMeta.ocr_model = ocrResult.model;
-        summary.proposals_written += 1;
-      } catch (err) {
-        intakeMeta.ocr_status = 'failed';
-        intakeMeta.ocr_error_code = err instanceof Refusal ? err.code : 'ocr_error';
-        intakeMeta.ocr_error = err instanceof Error ? err.message : String(err);
-      }
-    } else {
-      intakeMeta.ocr_status = 'none';
-    }
+    ({ spans, proposalWrittenThisAttempt } = await extractImageRepresentation(ctx, intakeMeta, representations));
     displayKeys.push('intake.ocr_status');
   }
-  return { intakeMeta, displayKeys, representations, spans, noteBody, proposalWrittenThisAttempt };
+  return {
+    intakeMeta,
+    displayKeys,
+    representations,
+    spans,
+    noteBody,
+    referenceMeta,
+    titleHint,
+    proposalWrittenThisAttempt,
+  };
 }
 
 function cleanupFailedIngest(ctx, { id, sha256, sizeBytes, storedAsset, rep, err }) {
@@ -216,28 +200,38 @@ async function ingestValidatedFile(ctx, validation) {
   const existing = shaIndex.get(sha256);
   if (existing) return handleDuplicateFile({ zone, zoneDir, filePath, name, sha256, existing, summary });
 
-  const id = `${collection === 'entities' ? 'ent' : 'it'}_${sha256.slice(0, 12)}`;
+  const idPrefix = collection === 'sources' ? 'ref' : collection === 'entities' ? 'ent' : 'it';
+  const id = `${idPrefix}_${sha256.slice(0, 12)}`;
   const nowIso = new Date().toISOString();
   const storedAsset = storeAssetFile(store, zone, { sha256, filename: name, ext: meta.ext, kind: meta.kind, buf });
   const sourceRel = storedAsset.rel;
   const rep = await extractRepresentations({ ...ctx, id, meta, buf, text, sha256, sourceRel, nowIso });
-  const classification = { goal_ids: cleanGoalIds, topics: collection === 'items' ? [topic] : [], status: 'seed' };
+  const isTopicScoped = collection === 'items' || collection === 'sources';
+  const classification = {
+    goal_ids: cleanGoalIds,
+    topics: isTopicScoped ? [topic] : [],
+    status: collection === 'sources' ? 'reference' : 'seed',
+  };
+  const props = { display_keys: [...new Set(rep.displayKeys)], intake: rep.intakeMeta };
+  if (rep.referenceMeta) props.reference = rep.referenceMeta;
+  const recordTitle = rep.titleHint || path.basename(name, meta.ext);
   const record = {
     id,
-    name: path.basename(name, meta.ext),
+    name: recordTitle,
+    ...(collection === 'sources' ? { title: recordTitle } : {}),
     rev: 1,
     trust_status: 'not checked',
     status: 'not checked',
     control: { privacy_tier: privacyTier, source: 'intake', version: '1.1.0', sha256 },
     classification,
-    properties: { display_keys: rep.displayKeys, intake: rep.intakeMeta },
+    properties: props,
     representations: rep.representations,
     spans: rep.spans,
-    ...(collection === 'items' ? { topic } : {}),
+    ...(isTopicScoped ? { topic } : {}),
     ...(rep.noteBody ? { note: rep.noteBody } : {}),
   };
   try {
-    if (collection === 'items') ensureTopicExists(store, zone, topic);
+    if (isTopicScoped) ensureTopicExists(store, zone, topic);
     const saved = store.save({ zone, collection, id, record, source: 'intake' });
     shaIndex.set(sha256, { collection, id });
     fs.rmSync(filePath, { force: true });
@@ -285,8 +279,12 @@ async function runIntakeUnlocked(
   if (!OCR_MODES.has(ocrMode))
     throw new Refusal('schema', `Unknown ocrMode "${String(ocrMode)}". Use none, mock, or omlx.`);
   if (!INTAKE_COLLECTIONS.has(collection))
-    throw new Refusal('schema', `Intake collection must be "items" or "entities", got "${String(collection)}".`);
-  if (collection === 'items' && !isSafeId(topic)) throw new Refusal('schema', `Invalid topic id: ${String(topic)}`);
+    throw new Refusal(
+      'schema',
+      `Intake collection must be "items", "entities", or "sources", got "${String(collection)}".`,
+    );
+  if ((collection === 'items' || collection === 'sources') && !isSafeId(topic))
+    throw new Refusal('schema', `Invalid topic id: ${String(topic)}`);
 
   const zoneDir = store.zoneDir(zone);
   if (zone === 'private') ensureDir(zoneDir, 0o700);
@@ -324,18 +322,12 @@ async function runIntakeUnlocked(
         reason: 'invalid_content',
         detail: err instanceof Error ? err.message : String(err),
       });
-      if (q) {
-        summary.items.push(q);
-        summary.quarantined += 1;
-      }
+      if (q) (summary.items.push(q), (summary.quarantined += 1));
       continue;
     }
     if (!validation.ok) {
       const q = quarantineFile(store, zone, filePath, { zone, ...validation });
-      if (q) {
-        summary.items.push(q);
-        summary.quarantined += 1;
-      }
+      if (q) (summary.items.push(q), (summary.quarantined += 1));
       continue;
     }
     await ingestValidatedFile(

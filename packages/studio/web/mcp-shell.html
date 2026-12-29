@@ -298,6 +298,13 @@
                   <button id="btnHistory" class="mm-icon-btn" type="button" title="Version History &amp; Semantic Diffs">🕒 History (0)</button>
                 </div>
               </div>
+              <div class="tp-section">
+                <div class="tp-row">
+                  <div class="tp-title">App Settings &amp; Encrypted Secrets</div>
+                </div>
+                <div id="settingsAppMeta" class="mm-sub">Fastmail &amp; SQLCipher sealed in secrets.sealed.json</div>
+                <div class="mm-sub">Edit encrypted connector keys in the local Studio host (<code>127.0.0.1:8787</code> → App Settings). Secrets never cross MCP.</div>
+              </div>
               <div id="settingsDisplaySection" class="tp-display-sections"></div>
             </div>
           </div>
@@ -316,6 +323,7 @@
         <button id="lensFinance" class="mm-tab" type="button">💳 Finance</button>
         <button id="lensGovernance" class="mm-tab" type="button">⚠ Governance</button>
         <button id="lensResearch" class="mm-tab" type="button">🔬 Research</button>
+        <button id="lensReferences" class="mm-tab" type="button">📚 References</button>
         <button id="lensPublisher" class="mm-tab" type="button" title="Publish current mode in context">📰 Publish</button>
         <span style="flex:1"></span>
         <label id="researchAreaWrap" class="mm-sub" style="display:inline-flex;align-items:center;gap:6px;" hidden>
@@ -431,6 +439,9 @@
   </script>
   <script>
     {{MM_STAGE6_JS}}
+  </script>
+  <script>
+    {{MM_REFERENCES_JS}}
   </script>
   <script>
     {{APP_JS}}
