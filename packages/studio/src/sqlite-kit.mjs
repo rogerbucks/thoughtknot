@@ -1,6 +1,6 @@
 // Shared SQLite helper for Node 24+ stores (node:sqlite).
 // Applies approved PRAGMA profiles, versioned migrations, write transactions, close-time optimisation, query-plan
-// checks, and a prepared-statement adapter for packages/core's SqlEngine interface.
+// checks, and a prepared-statement adapter for the legacy SqlEngine interface (archived at archive/pre-studio-streamline).
 //
 // Security: Tier 1 (private/) stores must always open ':memory:' with profile 'memory' so plaintext never touches disk.
 
@@ -162,8 +162,8 @@ export function checkQueryPlans(db, cases) {
 }
 
 /**
- * Adapts a node:sqlite DatabaseSync handle to packages/core's SqlEngine contract, with prepared-statement caching
- * and immediate transactions so multi-row writes stay fast.
+ * Adapts a node:sqlite DatabaseSync handle to the legacy SqlEngine contract (archived at archive/pre-studio-streamline),
+ * with prepared-statement caching and immediate transactions so multi-row writes stay fast.
  */
 export function nodeSqliteEngine(db, { maxCachedStatements = 64 } = {}) {
   const statements = new Map();
