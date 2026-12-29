@@ -5,6 +5,7 @@ import { PresetRegistry } from './presets.mjs';
 import { composePage } from './publisher.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { assertLiveMissionWrite, readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
 import { dispatchMcpCoreRequest } from './mcp-core-dispatch.mjs';
 import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
@@ -57,7 +58,10 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
   if (toolName === 'thoughtknot_list') {
     const col = String(args.collection || '');
     if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
-    const records = store.list(ZONE, col, args.topic ? { field: 'topic', value: String(args.topic) } : null);
+    const topic = args.topic ? String(args.topic) : null;
+    const records = LIVE_MISSION_STORES.includes(col)
+      ? await readLiveOrLocalList(ctx, ZONE, col, topic)
+      : store.list(ZONE, col, topic ? { field: 'topic', value: topic } : null);
     return okRes(id, JSON.stringify({ zone: ZONE, collection: col, count: records.length, records }, null, 2), {
       zone: ZONE,
       collection: col,
@@ -68,7 +72,10 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
   if (toolName === 'thoughtknot_get') {
     const col = String(args.collection || '');
     if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
-    const rec = store.get(ZONE, col, String(args.id || ''));
+    const recId = String(args.id || '');
+    const rec = LIVE_MISSION_STORES.includes(col)
+      ? await readLiveOrLocalGet(ctx, ZONE, col, recId)
+      : store.get(ZONE, col, recId);
     if (!rec) throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
     return okRes(id, JSON.stringify(rec, null, 2), { zone: ZONE, collection: col, record: rec });
   }
@@ -246,6 +253,7 @@ async function handleAppSaveTool(id, args, ctx) {
   if (incomingOfficial && !alreadyOfficial) {
     throw new Refusal('trust', 'Confirm official records in the local ThoughtKnot host bar (127.0.0.1:8787).');
   }
+  if (LIVE_MISSION_STORES.includes(col)) assertLiveMissionWrite(col, sqlcipherAdapter, ctx.sqlcipherConfigured);
   if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
     const { id: recId, etag: recEtag, store: _st, rev: _rev, ...patchBody } = rec;
     if (recEtag) {
@@ -312,6 +320,7 @@ async function handleAppWriteTools(id, toolName, args, ctx) {
     const col = String(args.collection || '');
     if (!APP_WRITABLE_COLLECTIONS.has(col) || col === 'topics')
       throw new Refusal('schema', `App delete not supported for collection: ${col}`);
+    if (LIVE_MISSION_STORES.includes(col)) assertLiveMissionWrite(col, sqlcipherAdapter, ctx.sqlcipherConfigured);
     if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
       if (!args.expectedEtag)
         throw new Refusal(

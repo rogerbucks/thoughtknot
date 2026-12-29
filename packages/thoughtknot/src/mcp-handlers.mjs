@@ -8,7 +8,12 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
-import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
+import {
+  hasExplicitSqlCipherConfig,
+  normalizeMissionRecord,
+  redactSqlCipherError,
+  resolveConfiguredSqlCipherAdapter,
+} from './sqlcipher-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
 import {
   APP_URI,
@@ -35,10 +40,7 @@ async function loadSqlCipherStores(sqlcipherAdapter) {
   const missionStores = {};
   for (const st of LIVE_MISSION_STORES) {
     const rows = await sqlcipherAdapter.list({ zone: ZONE, store: st });
-    missionStores[st] = rows.map((r) => {
-      const base = isPlainObject(r.payload) ? r.payload : r;
-      return { ...base, id: r.itemId || r.item_id || r.id || base.id, etag: r.etag, store: st };
-    });
+    missionStores[st] = rows.map((r) => normalizeMissionRecord(r, st));
   }
   const backupStatus = await sqlcipherAdapter.backupStatus().catch(() => null);
   const derived =
@@ -71,6 +73,7 @@ async function collectStudioSnapshot(
   requestedTopic = null,
   fallbackMissionAdapter = null,
   getSetupStatus = null,
+  sqlcipherConfigured = false,
 ) {
   const setupStatus = typeof getSetupStatus === 'function' ? getSetupStatus() : { needsSetup: false, issues: [] };
   let topics = store.list(ZONE, 'topics');
@@ -87,6 +90,7 @@ async function collectStudioSnapshot(
   let issues = store.list(ZONE, 'issues');
   let missionStores = {};
   let sqlcipherConnected = false;
+  let sqlcipherError = null;
   let backupStatus = null;
   let derived = null;
 
@@ -95,14 +99,17 @@ async function collectStudioSnapshot(
     if (sqlcipherAdapter) {
       try {
         live = await loadSqlCipherStores(sqlcipherAdapter);
-      } catch {
+      } catch (err) {
+        sqlcipherError = redactSqlCipherError(err, sqlcipherAdapter);
         live = null;
       }
     }
     if (!live && fallbackMissionAdapter) {
       try {
         live = await loadSqlCipherStores(fallbackMissionAdapter);
-      } catch {
+        if (live) sqlcipherError = null;
+      } catch (err) {
+        sqlcipherError = sqlcipherError || redactSqlCipherError(err, fallbackMissionAdapter);
         live = null;
       }
     }
@@ -117,6 +124,8 @@ async function collectStudioSnapshot(
       issues = missionStores.issues || issues;
       sqlcipherConnected = true;
     }
+  } else if (sqlcipherConfigured) {
+    sqlcipherError = 'SQLCipher is configured but credentials/token could not be loaded.';
   }
   const questions = store.list(ZONE, 'questions');
   const sources = store.list(ZONE, 'sources');
@@ -140,7 +149,9 @@ async function collectStudioSnapshot(
     zone: ZONE,
     activeTopic,
     setupStatus,
+    sqlcipherConfigured,
     sqlcipherConnected,
+    sqlcipherError,
     backupStatus,
     appSettingsStatus,
     derived,
@@ -303,6 +314,9 @@ export function createStudioMcpHandler({
   const sqliteMission = activeCoordinator?.missionAdapter || null;
   const sqlcipherAdapter = sqlcipher || httpSqlCipher || sqliteMission || null;
   const fallbackMissionAdapter = httpSqlCipher && sqliteMission ? sqliteMission : null;
+  const sqlcipherConfigured = Boolean(
+    sqlcipher || httpSqlCipher || sqliteMission || hasExplicitSqlCipherConfig({ userCfg, appSettings }),
+  );
 
   const ensureStarterTopic = (topicId = 'workspace-main') => {
     const existing = store.get(ZONE, 'topics', topicId);
@@ -339,6 +353,7 @@ export function createStudioMcpHandler({
       requestedTopic,
       fallbackMissionAdapter,
       getSetupStatus,
+      sqlcipherConfigured,
     );
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
@@ -347,6 +362,7 @@ export function createStudioMcpHandler({
     coordinator: activeCoordinator,
     omlx,
     sqlcipherAdapter,
+    sqlcipherConfigured,
     appSettings,
     fetchImpl,
     makeId,
