@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // Auto-reloading stdio MCP shim for ThoughtKnot (Tier 2).
 // - Re-exports all public symbols from ./mcp-handlers.mjs for tests and callers.
-// - On every incoming stdio JSON-RPC message, checks mcp-handlers.mjs mtime on disk
-//   and dynamically reloads the module if changed — eliminating plugin Off/On toggles.
+// - On every incoming stdio JSON-RPC message, fingerprints all src/**/*.mjs files
+//   and propagates a reload query token through node:module registerHooks so
+//   transitive ESM imports reload atomically — eliminating plugin Off/On toggles.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { registerHooks } from 'node:module';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,22 +21,110 @@ export {
   loadUserStudioConfig,
 } from './mcp-handlers.mjs';
 
-const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SELF_PATH = fileURLToPath(import.meta.url);
+const THIS_DIR = path.dirname(SELF_PATH);
 const HANDLERS_PATH = path.resolve(THIS_DIR, 'mcp-handlers.mjs');
+const VERSION_PARAM = 'tk_reload';
 
-async function createHotReloadDispatcher() {
-  let loadedMtime = 0;
+function collectMjsEntries(rootDir, currentDir, resolvedIgnorePath, entries) {
+  let dirents;
+  try {
+    dirents = fs.readdirSync(currentDir, { withFileTypes: true });
+  } catch (err) {
+    if (err && err.code === 'ENOENT') {
+      const rel = path.relative(rootDir, currentDir) || '.';
+      entries.push(`${rel}:missing`);
+      return;
+    }
+    throw err;
+  }
+  for (const dirent of dirents) {
+    const fullPath = path.join(currentDir, dirent.name);
+    if (dirent.isDirectory()) {
+      collectMjsEntries(rootDir, fullPath, resolvedIgnorePath, entries);
+      continue;
+    }
+    if (!dirent.isFile() || !dirent.name.endsWith('.mjs')) continue;
+    if (resolvedIgnorePath && path.resolve(fullPath) === resolvedIgnorePath) continue;
+    const rel = path.relative(rootDir, fullPath);
+    try {
+      const stat = fs.statSync(fullPath);
+      entries.push(`${rel}:${stat.size}:${stat.mtimeMs}`);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        entries.push(`${rel}:missing`);
+      } else {
+        throw err;
+      }
+    }
+  }
+}
+
+export function computeSourceFingerprint(srcDir = THIS_DIR, { ignorePath = SELF_PATH } = {}) {
+  const resolvedRoot = path.resolve(srcDir);
+  const resolvedIgnorePath = ignorePath ? path.resolve(ignorePath) : null;
+  const entries = [];
+  collectMjsEntries(resolvedRoot, resolvedRoot, resolvedIgnorePath, entries);
+  entries.sort();
+  return crypto.createHash('sha256').update(entries.join('\n')).digest('hex').slice(0, 16);
+}
+
+export async function createHotReloadDispatcher({
+  handlersPath = HANDLERS_PATH,
+  srcDir = THIS_DIR,
+  handlerOptions = undefined,
+} = {}) {
+  const realHandlersPath = fs.realpathSync(handlersPath);
+  const realSrcDir = fs.realpathSync(srcDir);
+  const handlersUrl = pathToFileURL(realHandlersPath).href;
+  const srcDirUrl = pathToFileURL(realSrcDir.endsWith(path.sep) ? realSrcDir : realSrcDir + path.sep).href;
+
+  const hook = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const res = nextResolve(specifier, context);
+      if (!context.parentURL || !context.parentURL.includes(`${VERSION_PARAM}=`)) return res;
+      if (!res?.url || !res.url.startsWith(srcDirUrl)) return res;
+      const parentVersion = new URL(context.parentURL).searchParams.get(VERSION_PARAM);
+      if (!parentVersion) return res;
+      const resolvedUrl = new URL(res.url);
+      if (!resolvedUrl.pathname.endsWith('.mjs')) return res;
+      resolvedUrl.searchParams.set(VERSION_PARAM, parentVersion);
+      return { ...res, url: resolvedUrl.href };
+    },
+  });
+
+  let loadedFingerprint = '';
+  let reloadSeq = 0;
   let handler = null;
+  let inflightReload = null;
+  let closed = false;
 
-  async function ensureFresh() {
-    const statMtime = fs.statSync(HANDLERS_PATH).mtimeMs;
-    if (handler && statMtime === loadedMtime) return handler;
+  async function performReload() {
+    const targetFingerprint = computeSourceFingerprint(realSrcDir);
+    if (handler && targetFingerprint === loadedFingerprint) return handler;
     const prev = handler;
-    const mod = await import(`${pathToFileURL(HANDLERS_PATH).href}?v=${statMtime}`);
-    handler = mod.createStudioMcpHandler();
-    loadedMtime = statMtime;
+    const versionToken = `${++reloadSeq}-${targetFingerprint}`;
+    const mod = await import(`${handlersUrl}?${VERSION_PARAM}=${versionToken}`);
+    const nextHandler = mod.createStudioMcpHandler(handlerOptions);
+    if (closed) {
+      nextHandler?.close?.();
+      throw new Error('MCP hot-reload dispatcher is closed.');
+    }
+    handler = nextHandler;
+    loadedFingerprint = targetFingerprint;
     prev?.close?.();
     return handler;
+  }
+
+  async function ensureFresh() {
+    if (closed) throw new Error('MCP hot-reload dispatcher is closed.');
+    if (inflightReload) return inflightReload;
+    const currentFingerprint = computeSourceFingerprint(realSrcDir);
+    if (handler && currentFingerprint === loadedFingerprint) return handler;
+    inflightReload = performReload().finally(() => {
+      inflightReload = null;
+    });
+    return inflightReload;
   }
 
   async function dispatch(msg) {
@@ -41,8 +132,12 @@ async function createHotReloadDispatcher() {
     return current.handleRequest(msg);
   }
   dispatch.close = () => {
+    if (closed) return;
+    closed = true;
     handler?.close?.();
     handler = null;
+    loadedFingerprint = '';
+    hook.deregister();
   };
   return dispatch;
 }
