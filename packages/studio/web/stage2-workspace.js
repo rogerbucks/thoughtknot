@@ -20,6 +20,12 @@ import { listLayouts } from './layout-registry.js';
 import { renderLinkedInspector } from './linked-inspector.js';
 import { createSlashPalette } from './slash-commands.js';
 import {
+  createStage2LocalState,
+  isStage2UnavailableError,
+  renderStage2Unavailable,
+  setStage2ChromeHidden,
+} from './stage2-fallback.js';
+import {
   applyAutoLayout,
   buildMaps,
   makeTreeCallbacks,
@@ -126,6 +132,7 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
 
 function renderStage(ctx) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
+  setStage2ChromeHidden(ui, false);
   local.renderer?.cancel();
   renderStageToolbar(ctx);
   const focusEval = renderFocusSection(ctx);
@@ -245,6 +252,17 @@ async function loadStage(ctx) {
     }
     renderStage(ctx);
   } catch (err) {
+    if (isStage2UnavailableError(err)) {
+      local.renderer?.cancel();
+      setStage2ChromeHidden(ctx.ui, true);
+      renderStage2Unavailable({
+        doc: ctx.doc,
+        targetEl: ctx.ui.treeHost,
+        error: err,
+        onRetry: () => void loadStage(ctx),
+        onBackToIdeate: ctx.onBackToIdeate,
+      });
+    }
     setStatus(`Stage 2 Core unavailable: ${err.message}`);
   }
 }
@@ -257,34 +275,9 @@ export function createStage2Workspace({
   api,
   setStatus,
   getStepInSetting = () => false,
+  onBackToIdeate = null,
 }) {
-  const local = {
-    nodes: [],
-    placements: [],
-    edges: [],
-    viewOverrides: [],
-    inkStrokes: [],
-    timelines: [],
-    timelineCues: [],
-    tags: [],
-    rootNodeId: null,
-    activeContainerId: null,
-    selectedNodeId: null,
-    activeOverride: null,
-    activeTabByContainer: new Map(),
-    collapsedIds: new Set(),
-    unrolledMirrorPaths: new Set(),
-    steppedInIds: new Set(),
-    inspectorTab: 'auto',
-    inkVisibility: { globalVisible: true, containerVisible: {} },
-    focusFilter: null,
-    peekingAll: false,
-    searchQuery: '',
-    timelineDrawerOpen: false,
-    player: null,
-    lastRecordedState: null,
-    renderer: null,
-  };
+  const local = createStage2LocalState();
   hostEl.textContent = '';
   const ui = {};
   const add = (k, cls) => (ui[k] = mk(doc, 'div', cls));
@@ -310,6 +303,7 @@ export function createStage2Workspace({
     setStatus,
     getZone,
     getStepInSetting,
+    onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
     inkController: null,
     slashPalette: null,

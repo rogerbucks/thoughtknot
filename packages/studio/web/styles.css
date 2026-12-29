@@ -29,6 +29,10 @@ body {
   overflow: hidden;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -389,6 +393,18 @@ button:disabled {
   gap: 4px;
 }
 
+.settings-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.settings-checkbox input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+
 .settings-label {
   font-size: 12px;
   font-weight: 600;
@@ -408,6 +424,16 @@ button:disabled {
   margin-top: 4px;
 }
 
+.form-error {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--danger);
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger);
+  font-size: 13px;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -416,15 +442,49 @@ button:disabled {
 }
 
 @media (max-width: 960px) {
+  body {
+    height: auto;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
   .workspace {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto minmax(360px, auto) auto;
   }
   .sidebar,
   .inspector {
-    max-height: 220px;
+    max-height: 200px;
     border: 0;
     border-bottom: 1px solid var(--border);
+  }
+  .stage {
+    min-height: 55vh;
+  }
+  .canvas-wrap {
+    min-height: 360px;
+  }
+  .canvas-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .canvas-toolbar > * {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .host-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .host-controls {
+    width: 100%;
+  }
+  .sidebar,
+  .inspector {
+    max-height: 160px;
   }
 }
 

@@ -70,6 +70,7 @@ const el = {
   vaultForm: document.getElementById('vault-form'),
   vaultTitle: document.getElementById('vault-dialog-title'),
   vaultPass: document.getElementById('vault-passphrase'),
+  vaultError: document.getElementById('vault-error'),
   vaultRecovery: document.getElementById('vault-recovery-out'),
   vaultSubmit: document.getElementById('vault-submit'),
   vaultCancel: document.getElementById('vault-cancel'),
@@ -82,6 +83,38 @@ const el = {
 
 function setStatus(msg) {
   el.statusStrip.textContent = msg;
+}
+
+function setVaultError(msg) {
+  if (!el.vaultError) return;
+  el.vaultError.textContent = msg || '';
+  el.vaultError.hidden = !msg;
+}
+
+const zoneSnapshots = new Map();
+
+function saveZoneSnapshot(zone) {
+  zoneSnapshots.set(zone, {
+    activeTopic: state.activeTopic,
+    selectedId: state.selectedId,
+    undoStack: state.undoStack,
+    redoStack: state.redoStack,
+  });
+}
+
+function restoreZoneSnapshot(zone) {
+  const snap = zoneSnapshots.get(zone);
+  if (snap) {
+    state.activeTopic = snap.activeTopic;
+    state.selectedId = snap.selectedId;
+    state.undoStack = snap.undoStack;
+    state.redoStack = snap.redoStack;
+  } else {
+    state.activeTopic = null;
+    state.selectedId = null;
+    state.undoStack = [];
+    state.redoStack = [];
+  }
 }
 
 function updateHistoryButtons() {
@@ -124,7 +157,10 @@ async function api(url, { method = 'GET', body } = {}) {
     el.authDialog.showModal();
   }
   if (!res.ok && res.status !== 202) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.code = data.code || '';
+    throw err;
   }
   return data;
 }
@@ -222,7 +258,11 @@ async function loadZone() {
     state.relations = [];
     state.boardels = [];
     renderAll();
-    setStatus('Private vault is locked. Use "Unlock Private" in the host bar.');
+    const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Initialise Private';
+    const msg = state.privateStatus.initialised
+      ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
+      : `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
+    setStatus(msg);
     return;
   }
   const tRes = await api(`/api/zones/${state.zone}/collections/topics`);
@@ -236,6 +276,10 @@ async function loadZone() {
     state.activeTopic = state.topics[0].id;
   }
   await loadTopicData();
+  const active = state.topics.find((t) => t.id === state.activeTopic);
+  const label = state.zone === 'private' ? 'Private' : 'Research';
+  const topicLabel = active?.name || active?.id || 'workspace';
+  setStatus(`Connected to ${label} vault · ${topicLabel} (${state.items.length} notes).`);
 }
 
 async function loadTopicData() {
@@ -828,6 +872,8 @@ function setTool(name) {
   document
     .querySelectorAll('.canvas-toolbar .tool')
     .forEach((b) => b.classList.toggle('active', b.id === `tool-${name}`));
+  const inkBtn = document.getElementById('tool-ink');
+  if (inkBtn) inkBtn.setAttribute('aria-pressed', name === 'ink' ? 'true' : 'false');
   el.inkLayer.classList.toggle('drawing', name === 'ink');
   renderCanvas();
   if (name === 'ink') setStatus('Draw Ink mode active — drag anywhere on the canvas to sketch.');
@@ -901,6 +947,11 @@ window.addEventListener('keydown', (ev) => {
     ev.preventDefault();
     if (ev.shiftKey) runRedo();
     else runUndo();
+    return;
+  }
+  if (ev.key === 'Escape' && !typing && state.tool !== 'select' && !document.querySelector('dialog[open]')) {
+    setTool('select');
+    setStatus('Returned to Select mode.');
     return;
   }
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && !typing && state.selectedId) {
@@ -1009,11 +1060,20 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
 };
 
 el.zoneSelect.onchange = () => {
-  state.zone = el.zoneSelect.value;
-  state.activeTopic = null;
-  state.selectedId = null;
-  state.undoStack = [];
-  state.redoStack = [];
+  const prevZone = state.zone;
+  const nextZone = el.zoneSelect.value;
+  if (prevZone !== nextZone && (prevZone !== 'private' || state.privateStatus.unlocked)) {
+    saveZoneSnapshot(prevZone);
+  }
+  state.zone = nextZone;
+  if (nextZone === 'private' && !state.privateStatus.unlocked) {
+    state.activeTopic = null;
+    state.selectedId = null;
+    state.undoStack = [];
+    state.redoStack = [];
+  } else {
+    restoreZoneSnapshot(nextZone);
+  }
   updateHistoryButtons();
   loadZone();
 };
@@ -1095,36 +1155,50 @@ el.btnVaultLock.onclick = async () => {
     return;
   }
   el.vaultRecovery.hidden = true;
+  setVaultError('');
   el.vaultPass.value = '';
   el.vaultTitle.textContent = state.privateStatus.initialised ? 'Unlock Private Vault' : 'Initialise Private Vault';
   el.vaultSubmit.textContent = state.privateStatus.initialised ? 'Unlock' : 'Initialise';
   el.vaultDialog.showModal();
 };
 
-el.vaultCancel.onclick = () => el.vaultDialog.close();
+el.vaultPass.addEventListener('input', () => setVaultError(''));
+
+el.vaultCancel.onclick = () => {
+  setVaultError('');
+  el.vaultDialog.close();
+};
 
 el.vaultForm.onsubmit = async (ev) => {
   ev.preventDefault();
+  setVaultError('');
+  const passphrase = el.vaultPass.value;
+  if (passphrase.length < 14) {
+    setVaultError('Passphrase must be at least 14 characters.');
+    el.vaultPass.focus();
+    return;
+  }
   try {
     if (!state.privateStatus.initialised) {
       const res = await api('/api/host/vault/init', {
         method: 'POST',
-        body: { passphrase: el.vaultPass.value },
+        body: { passphrase },
       });
       el.vaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
       el.vaultRecovery.hidden = false;
-      setStatus('Private vault initialised and unlocked.');
       await loadZone();
+      setStatus('Private vault initialised and unlocked.');
       return;
     }
     await api('/api/host/vault/unlock', {
       method: 'POST',
-      body: { passphrase: el.vaultPass.value },
+      body: { passphrase },
     });
     el.vaultDialog.close();
-    setStatus('Private vault unlocked.');
     await loadZone();
+    setStatus('Private vault unlocked.');
   } catch (err) {
+    setVaultError(err.message);
     setStatus(err.message);
   }
 };
@@ -1169,6 +1243,11 @@ function syncPublisherView() {
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2);
   el.btnViewPublisher?.classList.toggle('active', isPub);
   el.btnViewStage2?.classList.toggle('active', isStage2);
+  if ((isPub || isStage2) && state.tool === 'ink') {
+    setTool('select');
+  }
+  const inkBtn = document.getElementById('tool-ink');
+  if (inkBtn) inkBtn.setAttribute('aria-pressed', !isPub && !isStage2 && state.tool === 'ink' ? 'true' : 'false');
   if (isStage2) {
     stage2Workspace?.load();
     return;
@@ -1231,6 +1310,11 @@ const stage2Workspace = el.stage2Wrap
       getZone: () => state.zone,
       api,
       setStatus,
+      onBackToIdeate: () => {
+        state.surface = 'canvas';
+        syncPublisherView();
+        setStatus('Switched to Canvas & Ink view.');
+      },
     })
   : null;
 
