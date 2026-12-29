@@ -1,16 +1,15 @@
 // Local TTL Fact Cache and per-review session for the Clean-Room Query Gate.
 // Enforces cache-first lookup, per-review outbound cap, human approval, and audit logging.
+import { normaliseAuthority, validateCleanRoomQuery } from './clean-room-query.ts';
 import {
   DAY_MS,
-  normaliseAuthority,
-  validateCleanRoomQuery,
   type CleanRoomAuditEntry,
   type CleanRoomConfig,
   type CleanRoomQuerySlots,
   type FactCard,
   type GateNotice,
   type RawFactCardInput,
-} from './clean-room-query.ts';
+} from './clean-room-types.ts';
 import { scrubFactCard } from './clean-room-return.ts';
 
 const DEFAULT_MAX_QUERIES = 3;

@@ -12,38 +12,32 @@ import {
   type GateNotice,
 } from './clean-room-types.ts';
 
-export {
-  CLEAN_ROOM_INTENTS,
-  DAY_MS,
-  DEFAULT_ALLOWED_AUTHORITIES,
-  INTENT_TTL_MS,
-  SKIP_WEB_LENSES,
-} from './clean-room-types.ts';
-export type {
-  CleanRoomAuditEntry,
-  CleanRoomConfig,
-  CleanRoomIntent,
-  CleanRoomQuerySlots,
-  FactCard,
-  FactClaim,
-  GateLayer,
-  GateNotice,
-  GateStatus,
-  RawFactCardInput,
-} from './clean-room-types.ts';
-
 const MAX_TOPIC_CHARS = 80;
 const MIN_TOPIC_WORDS = 2;
 const MAX_TOPIC_WORDS = 8;
 
 const HOST_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const YEAR_OR_VERSION_RE = /^(?:\d{4}(?:-\d{2,4})?|v?\d+\.\d+(?:\.\d+)?)$/;
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
-const PATH_RE = /(?:^|[\s'"])(?:\/(?:Users|home|etc|var|tmp|private)\/|[A-Za-z]:\\|~\/)/;
+const PATH_RE = /(?:^|[\s'"])\/(?:Users|home|etc|var|tmp|private)\//;
 const CURRENCY_RE = /[$€£¥]|\b(?:AUD|USD)\s*\d/i;
 const LONG_NUMBER_RE = /\b\d{4,}\b|\b\d{2,3}[,\s-]\d{3}\b/;
 const TOPIC_ALLOWED_RE = /^[a-z0-9][a-z0-9 -]*[a-z0-9]$/;
 const HIGH_ENTROPY_TOKEN_RE = /\b[A-Za-z0-9+/=_-]{20,}\b/;
+
+function hasEmail(text: string): boolean {
+  for (const token of text.split(/\s+/)) {
+    const at = token.indexOf('@');
+    if (at <= 0 || at === token.length - 1) continue;
+    const domain = token.slice(at + 1);
+    const dot = domain.indexOf('.');
+    if (dot > 0 && dot < domain.length - 1) return true;
+  }
+  return false;
+}
+
+function hasLocalPath(text: string): boolean {
+  return text.includes('~/') || text.includes(':\\') || PATH_RE.test(text);
+}
 
 const RED_FLAG_TERMS: readonly string[] = [
   'bypass',
@@ -169,41 +163,15 @@ function hasRedFlagTerm(topicLower: string): boolean {
   return RED_FLAG_TERMS.some((term) => padded.includes(` ${term} `));
 }
 
-/** Layer 1 deterministic outbound gate. Fails closed with an actionable root-cause notice. */
-export function validateCleanRoomQuery(slots: CleanRoomQuerySlots, config: CleanRoomConfig = {}): GateNotice {
-  const allText = `${slots.intent} ${slots.authority} ${slots.topic} ${slots.yearOrVersion ?? ''}`;
-  if (hasHiddenUnicode(allText)) {
-    return blockLayer1(
-      'HIDDEN_UNICODE_CHARS',
-      'The drafted query contains invisible or control Unicode characters.',
-      'Strip invisible characters and re-draft using plain ASCII words.',
-    );
-  }
-  if (!isCleanRoomIntent(slots.intent)) {
-    return blockLayer1(
-      'INTENT_NOT_ALLOWLISTED',
-      `Query intent "${String(slots.intent)}" is not on the 8-intent allowlist.`,
-      `Use one of: ${CLEAN_ROOM_INTENTS.join(', ')}.`,
-    );
-  }
-  const allowed = [...(config.allowedAuthorities ?? DEFAULT_ALLOWED_AUTHORITIES), ...(config.extraAuthorities ?? [])];
-  const authority = normaliseAuthority(slots.authority);
-  if (!isAllowedAuthority(authority, allowed)) {
-    return blockLayer1(
-      'AUTHORITY_NOT_ALLOWLISTED',
-      `Authority "${authority || '(empty)'}" is not on the trusted primary-source allowlist.`,
-      'Pick an official primary domain or add this domain to extraAuthorities in your config.',
-    );
-  }
-  const rawTopic = slots.topic.trim();
-  if (EMAIL_RE.test(rawTopic)) {
+function validateTopicRaw(rawTopic: string, config: CleanRoomConfig): GateNotice | null {
+  if (hasEmail(rawTopic)) {
     return blockLayer1(
       'TOPIC_HAS_EMAIL',
       'The query topic contains an email address.',
       'Remove all personal contact details and keep only the generic topic name.',
     );
   }
-  if (PATH_RE.test(rawTopic)) {
+  if (hasLocalPath(rawTopic)) {
     return blockLayer1(
       'TOPIC_HAS_PATH',
       'The query topic contains a local file path.',
@@ -239,7 +207,10 @@ export function validateCleanRoomQuery(slots: CleanRoomQuerySlots, config: Clean
       'Use plain English words only — no hashes, tokens, or encoded payloads.',
     );
   }
-  const topicLower = rawTopic.toLowerCase().replace(/\s+/g, ' ');
+  return null;
+}
+
+function validateTopicNormalised(topicLower: string, config: CleanRoomConfig): GateNotice | null {
   if (config.blockedTerms?.some((t) => t.trim().length > 0 && topicLower.includes(t.trim().toLowerCase()))) {
     return blockLayer1(
       'TOPIC_HAS_BLOCKED_TERM',
@@ -269,6 +240,41 @@ export function validateCleanRoomQuery(slots: CleanRoomQuerySlots, config: Clean
       'Remove punctuation, quotes, or special symbols from the topic.',
     );
   }
+  return null;
+}
+
+/** Layer 1 deterministic outbound gate. Fails closed with an actionable root-cause notice. */
+export function validateCleanRoomQuery(slots: CleanRoomQuerySlots, config: CleanRoomConfig = {}): GateNotice {
+  const allText = `${slots.intent} ${slots.authority} ${slots.topic} ${slots.yearOrVersion ?? ''}`;
+  if (hasHiddenUnicode(allText)) {
+    return blockLayer1(
+      'HIDDEN_UNICODE_CHARS',
+      'The drafted query contains invisible or control Unicode characters.',
+      'Strip invisible characters and re-draft using plain ASCII words.',
+    );
+  }
+  if (!isCleanRoomIntent(slots.intent)) {
+    return blockLayer1(
+      'INTENT_NOT_ALLOWLISTED',
+      `Query intent "${String(slots.intent)}" is not on the 8-intent allowlist.`,
+      `Use one of: ${CLEAN_ROOM_INTENTS.join(', ')}.`,
+    );
+  }
+  const allowed = [...(config.allowedAuthorities ?? DEFAULT_ALLOWED_AUTHORITIES), ...(config.extraAuthorities ?? [])];
+  const authority = normaliseAuthority(slots.authority);
+  if (!isAllowedAuthority(authority, allowed)) {
+    return blockLayer1(
+      'AUTHORITY_NOT_ALLOWLISTED',
+      `Authority "${authority || '(empty)'}" is not on the trusted primary-source allowlist.`,
+      'Pick an official primary domain or add this domain to extraAuthorities in your config.',
+    );
+  }
+  const rawTopic = slots.topic.trim();
+  const rawErr = validateTopicRaw(rawTopic, config);
+  if (rawErr) return rawErr;
+  const topicLower = rawTopic.toLowerCase().replace(/\s+/g, ' ');
+  const normErr = validateTopicNormalised(topicLower, config);
+  if (normErr) return normErr;
   const yv = (slots.yearOrVersion ?? '').trim();
   if (yv && !YEAR_OR_VERSION_RE.test(yv)) {
     return blockLayer1(

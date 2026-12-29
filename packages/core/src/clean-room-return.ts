@@ -1,16 +1,14 @@
 // Return-path scrubber and chat notice formatting for the Clean-Room Query Gate.
 // Validates incoming Tier 2 Fact Cards before they enter Tier 1.
+import { hasHiddenUnicode, isAllowedAuthority, normaliseAuthority } from './clean-room-query.ts';
 import {
   INTENT_TTL_MS,
-  hasHiddenUnicode,
-  isAllowedAuthority,
-  normaliseAuthority,
   type CleanRoomConfig,
   type FactCard,
   type FactClaim,
   type GateNotice,
   type RawFactCardInput,
-} from './clean-room-query.ts';
+} from './clean-room-types.ts';
 
 const MAX_CLAIMS = 5;
 const MAX_CLAIM_CHARS = 300;

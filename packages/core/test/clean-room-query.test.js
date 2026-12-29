@@ -1,13 +1,9 @@
-// Deterministic Clean-Room Query Gate (Tier 1 -> Tier 2 bridge): outbound slot validation,
-// blind-auditor fail-closed parsing, TTL cache, per-review budget cap, and return-path scrubbing.
+// Deterministic Clean-Room Query Gate (editor spec §19, never_credential, record_every_send).
+// proves: never_credential, record_every_send
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  CLEAN_ROOM_INTENTS,
-  parseBlindAuditorVerdict,
-  shouldRunCleanRoomCheck,
-  validateCleanRoomQuery,
-} from '../src/clean-room-query.ts';
+import { CLEAN_ROOM_INTENTS } from '../src/clean-room-types.ts';
+import { parseBlindAuditorVerdict, shouldRunCleanRoomCheck, validateCleanRoomQuery } from '../src/clean-room-query.ts';
 import { formatFactCardForLocalModel, formatGateNotice, scrubFactCard } from '../src/clean-room-return.ts';
 import { CleanRoomFactCache, CleanRoomReviewSession } from '../src/clean-room-session.ts';
 

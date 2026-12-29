@@ -6,3 +6,28 @@ export { type SavedQueries, type SavedQuery, type SavedQuerySave } from './filte
 export { savedQueryRemove, savedQueryRenamed, savedQueryWritten } from './filter-manage-note.ts';
 export { queryCache, type DeviceStore } from './filter-cache.ts';
 export { queryFitless } from './filter-fuzzy.ts';
+export { CLEAN_ROOM_INTENTS, DEFAULT_ALLOWED_AUTHORITIES, INTENT_TTL_MS, SKIP_WEB_LENSES } from './clean-room-types.ts';
+export type {
+  CleanRoomAuditEntry,
+  CleanRoomConfig,
+  CleanRoomIntent,
+  CleanRoomQuerySlots,
+  FactCard,
+  FactClaim,
+  GateLayer,
+  GateNotice,
+  GateStatus,
+  RawFactCardInput,
+} from './clean-room-types.ts';
+export {
+  canonicalQueryKey,
+  hasHiddenUnicode,
+  isAllowedAuthority,
+  normaliseAuthority,
+  parseBlindAuditorVerdict,
+  renderCleanRoomQuery,
+  shouldRunCleanRoomCheck,
+  validateCleanRoomQuery,
+} from './clean-room-query.ts';
+export { formatFactCardForLocalModel, formatGateNotice, scrubFactCard } from './clean-room-return.ts';
+export { CleanRoomFactCache, CleanRoomReviewSession } from './clean-room-session.ts';
