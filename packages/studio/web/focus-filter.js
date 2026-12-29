@@ -7,7 +7,10 @@ export const FOCUS_HOP_OPTIONS = Object.freeze([0, 1, 2, 3]);
 
 export function ensureChildSlot(doc, parent, cls) {
   const found =
-    parent?.querySelector?.(`.${cls}`) || parent?.children?.find((c) => c?.className?.split?.(/\s+/).includes(cls));
+    parent?.querySelector?.(`.${cls}`) ||
+    Array.from(parent?.children || []).find(
+      (c) => typeof c?.className === 'string' && c.className.split(/\s+/).includes(cls),
+    );
   if (found) return found;
   const el = doc.createElement('div');
   el.className = cls;
@@ -267,7 +270,9 @@ function appendFocusTagsDatalist(doc, bar, tagInput, allTags) {
 function mountOrReplaceRibbon(targetEl, bar) {
   const existing =
     targetEl.querySelector?.('.tk-focus-ribbon') ||
-    targetEl.children?.find((c) => typeof c?.className === 'string' && c.className.includes('tk-focus-ribbon'));
+    Array.from(targetEl.children || []).find(
+      (c) => typeof c?.className === 'string' && c.className.includes('tk-focus-ribbon'),
+    );
   if (existing && typeof existing.replaceWith === 'function') existing.replaceWith(bar);
   else if (existing && Array.isArray(targetEl.children)) {
     const idx = targetEl.children.indexOf(existing);
