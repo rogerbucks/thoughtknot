@@ -207,6 +207,15 @@ export function validateSpan(span, idx = 0) {
     }
     return;
   }
+  if (span.type === 'media_time') {
+    if (!Number.isInteger(span.start_ms) || span.start_ms < 0) {
+      throw new Refusal('schema', `spans[${idx}].start_ms must be an integer >= 0.`);
+    }
+    if (span.end_ms !== undefined && (!Number.isInteger(span.end_ms) || span.end_ms < span.start_ms)) {
+      throw new Refusal('schema', `spans[${idx}].end_ms must be an integer >= start_ms.`);
+    }
+    return;
+  }
   throw new Refusal('schema', `spans[${idx}].type is not supported: ${String(span.type)}`);
 }
 

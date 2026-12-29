@@ -25,8 +25,9 @@ import {
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 // No runtime dependency is allowed in general (§13): the layout engine is our own (layout_own_engine), and SQLite is
-// read in plain JavaScript (§20).
+// read in plain JavaScript (§20). packages/studio is the local Node host and allows one direct storage engine (#3115).
 const RUNTIME_ALLOWED = new Set();
+const STUDIO_RUNTIME_ALLOWED = new Set(['better-sqlite3-multiple-ciphers']);
 // The places that may reach the network (§13).
 // the research app's PDF loader fetches its own pdf/ folder; a note's PDF view reads back only the copy it stored (86b)
 const PDF_READS = ['packages/research/src/js/34c-pdf.js', 'packages/research/src/js/89zzv-note-pdf.js'];
@@ -143,7 +144,8 @@ describe('the supply chain', () => {
     const workspaceNames = new Set(jsPackages().map((p) => readJSON(`${p}/package.json`).name));
     for (const p of jsPackages()) {
       const deps = Object.keys(readJSON(`${p}/package.json`).dependencies ?? {});
-      const other = deps.filter((d) => !RUNTIME_ALLOWED.has(d) && !workspaceNames.has(d));
+      const allowed = p === 'packages/studio' ? STUDIO_RUNTIME_ALLOWED : RUNTIME_ALLOWED;
+      const other = deps.filter((d) => !allowed.has(d) && !workspaceNames.has(d));
       assert.deepEqual(other, [], `${p} has runtime dependencies beyond the allowed`);
     }
   });

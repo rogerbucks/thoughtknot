@@ -94,10 +94,12 @@ describe('the allow-list', () => {
 });
 
 describe('what is bundled into a release', () => {
-  test('no package from npm is bundled by the lockfile’s own dependencies', () => {
+  test('only packages/studio’s SQLite3MC storage adapter is bundled by the lockfile’s own dependencies', () => {
     assert.deepEqual(
-      bundledPackages().map((p) => p.name),
-      [],
+      bundledPackages()
+        .map((p) => p.name)
+        .sort(),
+      ['better-sqlite3-multiple-ciphers', 'node-addon-api'],
     );
   });
 
