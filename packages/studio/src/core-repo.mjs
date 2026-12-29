@@ -3,6 +3,7 @@
 // declarative query validation, hybrid datasets, and unified revision logging.
 
 import crypto from 'node:crypto';
+import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import {
   attachBlobToNodeRecord,
   createEdgeRecord,
@@ -62,14 +63,6 @@ function toJsonStr(val, fallback = '{}') {
   if (val === undefined) return fallback;
   if (val === null) return null;
   return typeof val === 'string' ? val : canonicalJson(val);
-}
-
-function assertLensNoData(role, contentJson) {
-  if (role !== 'lens') return;
-  const parsed = typeof contentJson === 'string' ? JSON.parse(contentJson) : contentJson;
-  if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
-    throw new Refusal('schema', 'Lens nodes (role="lens") must not hold inline content_json data.');
-  }
 }
 
 export class CoreRepository {
@@ -140,6 +133,7 @@ export class CoreRepository {
       updated_at: ctx.now,
     };
 
+    validateNodeFields(row);
     if (trustStatus === 'official') {
       const expected = computeConfirmDigest(row);
       if (!ctx.confirmDigest || assertHex64(ctx.confirmDigest, 'confirmDigest') !== expected) {
@@ -238,6 +232,7 @@ export class CoreRepository {
       updated_at: ctx.now,
       rev: existing.rev + 1,
     };
+    validateNodeFields(next);
     const diffs = computeFieldDiffs(existing, next, Object.keys(updates));
     const setCols = [...Object.keys(updates), 'updated_by_kind', 'updated_at'];
     const isOfficial = updates.trust_status === 'official';
