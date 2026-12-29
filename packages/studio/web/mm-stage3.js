@@ -223,13 +223,6 @@
     return 'brand';
   }
 
-  function depToneColor(tone) {
-    if (tone === 'risk') return 'var(--tk-risk)';
-    if (tone === 'warn') return 'var(--tk-warn)';
-    if (tone === 'ok') return 'var(--tk-ok)';
-    return 'var(--tk-brand)';
-  }
-
   function wrapLines(text, maxChars, maxLines = 2) {
     const words = String(text || '')
       .trim()

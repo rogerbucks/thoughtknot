@@ -8,6 +8,7 @@ export { DEFAULT_MAX_ITEMS, extractCveIds, parseFeedPayload, stripHtmlToPlainTex
 export const DEFAULT_MAX_FEED_BYTES = 5 * 1024 * 1024;
 export const DEFAULT_FETCH_TIMEOUT_MS = 20_000;
 
+// eslint-disable-next-line no-misleading-character-class
 const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
 
 const INJECTION_PATTERNS = Object.freeze([

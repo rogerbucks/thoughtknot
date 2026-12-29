@@ -78,22 +78,18 @@ export default defineConfig([
     },
   },
   {
-    // packages/studio was previously ignored by the legacy Obsidian ESLint config;
-    // keep pre-existing studio warnings off here so this streamline PR touches no app logic.
-    files: ['packages/studio/**/*.mjs', 'packages/studio/**/*.js'],
-    rules: {
-      'no-dupe-class-members': 'off',
-      'no-misleading-character-class': 'off',
-      'no-unused-vars': 'off',
-    },
-  },
-  {
     files: ['packages/studio/web/**/*.js'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
+      globals: BROWSER_GLOBALS,
+    },
+  },
+  {
+    // routeConnector is injected into the MCP App HTML bundle at runtime by src/mcp-html.mjs.
+    files: ['packages/studio/web/mcp-app.js'],
+    languageOptions: {
       globals: {
-        ...BROWSER_GLOBALS,
         routeConnector: 'readonly',
       },
     },
