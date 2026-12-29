@@ -98,3 +98,31 @@ export {
 export * from './index-repo.ts';
 export * from './index-storage.ts';
 export * from './index-vault-lenses.ts';
+export {
+  CLEAN_ROOM_INTENTS,
+  DEFAULT_ALLOWED_AUTHORITIES,
+  INTENT_TTL_MS,
+  SKIP_WEB_LENSES,
+  canonicalQueryKey,
+  hasHiddenUnicode,
+  isAllowedAuthority,
+  normaliseAuthority,
+  parseBlindAuditorVerdict,
+  renderCleanRoomQuery,
+  shouldRunCleanRoomCheck,
+  validateCleanRoomQuery,
+} from './clean-room-query.ts';
+export type {
+  CleanRoomAuditEntry,
+  CleanRoomConfig,
+  CleanRoomIntent,
+  CleanRoomQuerySlots,
+  FactCard,
+  FactClaim,
+  GateLayer,
+  GateNotice,
+  GateStatus,
+  RawFactCardInput,
+} from './clean-room-query.ts';
+export { formatFactCardForLocalModel, formatGateNotice, scrubFactCard } from './clean-room-return.ts';
+export { CleanRoomFactCache, CleanRoomReviewSession } from './clean-room-session.ts';

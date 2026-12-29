@@ -3,6 +3,24 @@
 
 /** The values added since, each with its day. */
 export const VALUES_LATER = [
+  // Clean-Room Query Gate (Tier 1 -> Tier 2 bridge), 29 Dec 2026
+  'CLEAN_ROOM_INTENTS',
+  'CleanRoomFactCache',
+  'CleanRoomReviewSession',
+  'DEFAULT_ALLOWED_AUTHORITIES',
+  'INTENT_TTL_MS',
+  'SKIP_WEB_LENSES',
+  'canonicalQueryKey',
+  'formatFactCardForLocalModel',
+  'formatGateNotice',
+  'hasHiddenUnicode',
+  'isAllowedAuthority',
+  'normaliseAuthority',
+  'parseBlindAuditorVerdict',
+  'renderCleanRoomQuery',
+  'scrubFactCard',
+  'shouldRunCleanRoomCheck',
+  'validateCleanRoomQuery',
   // the scale a drawing's smallest words need (drawing_words_readable), 22 Dec 2026. The letters a font is measured by
   // (drawing_follows_theme_font) came the same day.
   'FONT_LETTERS',
