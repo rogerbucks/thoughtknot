@@ -51,7 +51,9 @@
     journal: [],
     missionStores: {},
     derived: null,
+    sqlcipherConfigured: false,
     sqlcipherConnected: false,
+    sqlcipherError: '',
     backupStatus: null,
     selected: null,
     connectFrom: null,
@@ -173,9 +175,12 @@
         state.derived && state.derived.proof_registry ? state.derived.proof_registry : {},
       );
     }
+    state.sqlcipherConfigured = Boolean(snap.sqlcipherConfigured);
     state.sqlcipherConnected = Boolean(snap.sqlcipherConnected);
+    state.sqlcipherError = snap.sqlcipherError || '';
     state.backupStatus = snap.backupStatus || null;
     state.setupStatus = snap.setupStatus || null;
+    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
 
     if (el.dbBadge) {
       el.dbBadge.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
@@ -183,6 +188,10 @@
         el.dbBadge.textContent = '⚠ Setup Required';
         el.dbBadge.className = 'mm-badge warn';
         el.dbBadge.title = 'Setup & Repair required before opening vault data';
+      } else if (sqlcipherOffline) {
+        el.dbBadge.textContent = '⚠ SQLCipher Offline';
+        el.dbBadge.className = 'mm-badge risk';
+        el.dbBadge.title = state.sqlcipherError || 'SQLCipher is configured but offline';
       } else if (!state.sqlcipherConnected) {
         el.dbBadge.textContent = '⚠ Local Vault';
         el.dbBadge.className = 'mm-badge warn';
@@ -192,7 +201,11 @@
     if (el.settingsAlertDot) {
       el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
-    const vaultConn = state.sqlcipherConnected ? 'SQLCipher AES-256 · Live' : 'Local Vault (disconnected)';
+    const vaultConn = state.sqlcipherConnected
+      ? 'SQLCipher AES-256 · Live'
+      : sqlcipherOffline
+        ? 'SQLCipher Offline' + (state.sqlcipherError ? ' — ' + state.sqlcipherError : '')
+        : 'Local Vault (disconnected)';
     const vaultSnapInfo = state.backupStatus
       ? ' · Snapshots: ' + (state.backupStatus.count || 0) + ' · Latest: ' + (state.backupStatus.latest || 'none')
       : '';
@@ -224,7 +237,11 @@
     syncPresetOptions();
     renderAll();
     setStatus(
-      (state.sqlcipherConnected ? 'Live encrypted SQLCipher · ' : 'Local Tier 2 · ') +
+      (state.sqlcipherConnected
+        ? 'Live encrypted SQLCipher · '
+        : sqlcipherOffline
+          ? 'SQLCipher Offline' + (state.sqlcipherError ? ' (' + state.sqlcipherError + ')' : '') + ' · '
+          : 'Local Tier 2 · ') +
         getStoreList('goals').length +
         ' goals · ' +
         getStoreList('outcomes').length +
@@ -1686,7 +1703,11 @@
       const st = res?.structuredContent?.backupStatus;
       if (st) {
         state.backupStatus = st;
-        const conn = state.sqlcipherConnected ? 'SQLCipher AES-256 · Live' : 'Local Vault (disconnected)';
+        const conn = state.sqlcipherConnected
+          ? 'SQLCipher AES-256 · Live'
+          : state.sqlcipherConfigured
+            ? 'SQLCipher Offline' + (state.sqlcipherError ? ' — ' + state.sqlcipherError : '')
+            : 'Local Vault (disconnected)';
         const summary = conn + ' · Snapshots: ' + (st.count || 0) + ' · Latest: ' + (st.latest || 'none');
         el.btnBackup.title = summary;
         if (el.settingsVaultMeta) el.settingsVaultMeta.textContent = summary;

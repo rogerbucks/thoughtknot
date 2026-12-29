@@ -4,7 +4,8 @@
 // - Loopback / Tailscale endpoint only (rejects public remote hosts).
 // - Runs server-side in Node; the daemon Bearer token never reaches the browser.
 
-import { Refusal, isSafeId } from './schema.mjs';
+import fs from 'node:fs';
+import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
@@ -177,4 +178,73 @@ export function resolveConfiguredSqlCipherAdapter({
     env.THOUGHTKNOT_SQLCIPHER_TOKEN ||
     (typeof readKeychainSecret === 'function' ? readKeychainSecret(kcService, kcAccount) : '');
   return scTok ? new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scTok, fetchImpl }) : null;
+}
+
+export function normalizeMissionRecord(r, storeName) {
+  const base = isPlainObject(r?.payload) ? r.payload : r;
+  return { ...base, id: r?.itemId || r?.item_id || r?.id || base?.id, etag: r?.etag, store: storeName };
+}
+
+export function redactSqlCipherError(err, adapter = null) {
+  let msg = err instanceof Error ? err.message : String(err);
+  const tok = adapter?.token;
+  if (typeof tok === 'string' && tok.length >= 4) msg = msg.split(tok).join('[REDACTED]');
+  return msg.replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]');
+}
+
+export function hasExplicitSqlCipherConfig({ userCfg = {}, appSettings = null, env = process.env } = {}) {
+  if (env.THOUGHTKNOT_SQLCIPHER_URL || userCfg.sqlcipherUrl || userCfg.sqlcipherKeychainService) return true;
+  if (!appSettings) return false;
+  try {
+    if (appSettings.settingsPath && fs.existsSync(appSettings.settingsPath)) {
+      const raw = JSON.parse(fs.readFileSync(appSettings.settingsPath, 'utf8'));
+      if (isPlainObject(raw) && (raw.sqlcipherUrl || raw.sqlcipherKeychainService)) return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (appSettings.listSecretStatus?.().secrets?.sqlcipherToken?.configured) return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+export async function readLiveOrLocalList(ctx, zone, col, topic) {
+  if (ctx.sqlcipherAdapter) {
+    const rows = await ctx.sqlcipherAdapter.list({ zone, store: col });
+    const records = rows.map((r) => normalizeMissionRecord(r, col));
+    return topic ? records.filter((r) => r.topic === topic || r.area === topic) : records;
+  }
+  if (ctx.sqlcipherConfigured) {
+    throw new Refusal(
+      'unavailable',
+      `SQLCipher is configured but unavailable; refusing local JSON fallback read for ${col}.`,
+    );
+  }
+  return ctx.store.list(zone, col, topic ? { field: 'topic', value: topic } : null);
+}
+
+export async function readLiveOrLocalGet(ctx, zone, col, id) {
+  if (ctx.sqlcipherAdapter) {
+    const raw = await ctx.sqlcipherAdapter.get({ zone, store: col, id });
+    return raw ? normalizeMissionRecord(raw, col) : null;
+  }
+  if (ctx.sqlcipherConfigured) {
+    throw new Refusal(
+      'unavailable',
+      `SQLCipher is configured but unavailable; refusing local JSON fallback read for ${col}.`,
+    );
+  }
+  return ctx.store.get(zone, col, id);
+}
+
+export function assertLiveMissionWrite(col, sqlcipherAdapter, sqlcipherConfigured) {
+  if (sqlcipherConfigured && !sqlcipherAdapter) {
+    throw new Refusal(
+      'unavailable',
+      `SQLCipher is configured but unavailable; refusing local JSON fallback write for ${col}.`,
+    );
+  }
 }
