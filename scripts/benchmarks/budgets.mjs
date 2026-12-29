@@ -16,8 +16,8 @@ export const SPEED_BUDGETS = {
     why: 'the highest of its two cases over four counts, 6.35 billion, on the release runner (Linux x86-64, Node 24.20.0, each benchmark bundled on its own, 18 Oct 2026), and a fifth more',
   },
   mesh_query: {
-    most: 16_400_000,
-    why: 'the release runner counted 13.6 million for the larger of its two queries, each run warm, on 9 Nov 2026 (Linux x86-64, Node 24.20.0), and a fifth more. The 26.5 million of 3 Nov counted the compiling of a cold first run, not a slower query (#1804)',
+    most: 730_000_000,
+    why: '20 warm queries over 10 000 things so the signal towers over Node setup noise; the release runner counted 30.3 million per query for the larger case on 28 Dec 2026 (Linux x86-64, Node 26.15.1), times 20 and a fifth more',
   },
 };
 
