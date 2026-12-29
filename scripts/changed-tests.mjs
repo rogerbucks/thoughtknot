@@ -110,7 +110,17 @@ export function testsForChanges(changed, tracked, reach) {
     let m;
     if (JS_TEST.test(path) || PY_TEST.test(path)) add([path]);
     else if ((m = READERS.find(([pattern]) => pattern.test(path)))) add(m[1]);
-    else if (reach && /^(packages\/[^/]+\/(src|bin|page|test)|test)\/.+\.(?:ts|js|mjs)$/.test(path)) {
+    else if (/^packages\/studio\//.test(path)) {
+      const studioTests = tracked.filter((f) => f.startsWith('packages/studio/test/') && JS_TEST.test(f));
+      if (!studioTests.length) return shared(path, ': no studio test exists');
+      add([
+        ...studioTests,
+        'test/code-structure.test.js',
+        'test/plain-docs.test.js',
+        'test/policy.test.js',
+        'test/requirements-drift.test.js',
+      ]);
+    } else if (reach && /^(packages\/[^/]+\/(src|bin|page|test)|test)\/.+\.(?:ts|js|mjs)$/.test(path)) {
       const mirrored = /^packages\/[^/]+\/(src|bin)\//.test(path) ? namedTests(path, tracked) : [];
       const reached = [...mirrored, ...reach(path)];
       if (!reached.length) return shared(path, ': no test reaches it');

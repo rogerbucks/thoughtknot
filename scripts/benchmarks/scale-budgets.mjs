@@ -42,4 +42,13 @@ export const SCALE_BUDGETS = {
   // the values counted a group at a time, and the largest group read with its links. About 10 ms, 16 ms, 81 ms and
   // 0.67 s: every value is counted once, so the time grows with the things
   parts_filter: { 1: { ms: 100, mb: 20 }, 2: { ms: 100, mb: 20 }, 10: { ms: 300, mb: 20 }, 100: { ms: 2500, mb: 50 } },
+  // the same huge note opened in parts on SQLite (node:sqlite through sqlite-kit.mjs), then one group and its links read.
+  // Takes about 0.24 s at 1×, 0.36 s at 2× and 2.4 s at 10× (29 Dec 2026).
+  // Keeps under 1 MB of JS heap, with room for busy CI runners while catching missing transactions or full scans
+  parts_sqlite: {
+    1: { ms: 2000, mb: 50 },
+    2: { ms: 3500, mb: 60 },
+    10: { ms: 35_000, mb: 100 },
+    100: { ms: 280_000, mb: 500 },
+  },
 };

@@ -58,9 +58,11 @@ export function storeOver(backend: MeshBackend, lasting = false): PartsStore {
     groups: async (note) => backend.groups(note),
     things: async (note, groups) => backend.things(note, groups),
     briefs: async (note) =>
-      backend
-        .things(note, all(note))
-        .map((t) => ({ graph: t.graph, key: t.key, kind: t.kind, text: t.text, group: t.group })),
+      backend.briefs
+        ? backend.briefs(note)
+        : backend
+            .things(note, all(note))
+            .map((t) => ({ graph: t.graph, key: t.key, kind: t.kind, text: t.text, group: t.group })),
     inside: async (note, group) =>
       backend.inside
         ? backend.inside(note, group)

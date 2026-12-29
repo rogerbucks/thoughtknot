@@ -6,6 +6,7 @@ import { composePage } from './publisher.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
+import { handleWatcherToolCall } from './watcher-mcp.mjs';
 
 const okRes = (id, text, structuredContent) => ({
   jsonrpc: '2.0',
@@ -344,6 +345,8 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
     if (r2) return r2;
     const rRef = handleReferenceTools(id, toolName, args, ctx);
     if (rRef) return rRef;
+    const rWatch = await handleWatcherToolCall(id, toolName, args, ctx);
+    if (rWatch) return rWatch;
     const r3 = await handleAppWriteTools(id, toolName, args, ctx);
     if (r3) return r3;
     return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${String(toolName)}` } };
