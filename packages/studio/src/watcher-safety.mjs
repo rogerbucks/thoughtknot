@@ -85,30 +85,94 @@ export function assertSafeFeedUrl(rawUrl, allowedHosts = []) {
   return parsed.toString();
 }
 
+const NAMED_XML_ENTITIES = Object.freeze({
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+});
+
 function decodeXmlEntities(text) {
-  return String(text || '')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&apos;|&#39;/gi, "'")
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&#(\d+);/g, (_, dec) => {
+  return String(text || '').replace(/&(amp|lt|gt|quot|apos|nbsp|#(\d+)|#x([0-9a-f]+));/gi, (match, body, dec, hex) => {
+    if (dec !== undefined) {
       const code = Number(dec);
       return code >= 32 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+    }
+    if (hex !== undefined) {
       const code = Number.parseInt(hex, 16);
       return code >= 32 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
-    });
+    }
+    return NAMED_XML_ENTITIES[body.toLowerCase()] ?? match;
+  });
+}
+
+function stripRawElementBlocks(html, tagName) {
+  const openToken = `<${tagName}`;
+  const closeToken = `</${tagName}`;
+  const lower = html.toLowerCase();
+  let start = 0;
+  let result = '';
+  while (start < html.length) {
+    const openIdx = lower.indexOf(openToken, start);
+    if (openIdx === -1) {
+      result += html.slice(start);
+      break;
+    }
+    const afterOpen = openIdx + openToken.length;
+    const nextChar = html[afterOpen] || '';
+    if (nextChar && !/[\s/>]/.test(nextChar)) {
+      result += html.slice(start, afterOpen);
+      start = afterOpen;
+      continue;
+    }
+    result += html.slice(start, openIdx) + ' ';
+    const openEnd = html.indexOf('>', afterOpen);
+    if (openEnd === -1) break;
+    let searchFrom = openEnd + 1;
+    let closedAt = -1;
+    while (searchFrom < html.length) {
+      const closeIdx = lower.indexOf(closeToken, searchFrom);
+      if (closeIdx === -1) break;
+      const afterClose = closeIdx + closeToken.length;
+      const closeNext = html[afterClose] || '';
+      if (!closeNext || /[\s/>]/.test(closeNext)) {
+        const closeEnd = html.indexOf('>', afterClose);
+        closedAt = closeEnd === -1 ? html.length : closeEnd + 1;
+        break;
+      }
+      searchFrom = afterClose;
+    }
+    if (closedAt === -1) break;
+    start = closedAt;
+  }
+  return result;
+}
+
+function stripHtmlComments(html) {
+  let out = '';
+  let start = 0;
+  while (start < html.length) {
+    const openIdx = html.indexOf('<!--', start);
+    if (openIdx === -1) {
+      out += html.slice(start);
+      break;
+    }
+    out += html.slice(start, openIdx) + ' ';
+    const closeIdx = html.indexOf('-->', openIdx + 4);
+    if (closeIdx === -1) break;
+    start = closeIdx + 3;
+  }
+  return out;
 }
 
 export function stripHtmlToPlainText(raw) {
   let out = String(raw || '');
   out = out.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
-  out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ');
-  out = out.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ');
-  out = out.replace(/<!--[\s\S]*?-->/g, ' ');
+  out = stripRawElementBlocks(out, 'script');
+  out = stripRawElementBlocks(out, 'style');
+  out = stripHtmlComments(out);
   out = out.replace(/<[^>]+>/g, ' ');
   out = decodeXmlEntities(out);
   return out.replace(/\s+/g, ' ').trim();

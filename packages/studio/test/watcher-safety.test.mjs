@@ -86,6 +86,9 @@ test('parseFeedPayload parses CISA KEV JSON, RSS, and Atom while stripping HTML 
   assert.throws(() => parseFeedPayload({ adapter: 'rss', text: xxe }), /DOCTYPE or ENTITY/);
 
   assert.equal(stripHtmlToPlainText('<p>Hello &amp; <script>evil()</script >World</p>'), 'Hello & World');
+  assert.equal(stripHtmlToPlainText('<p>Safe <script>evil()</script\t\n bar>Text</p>'), 'Safe Text');
+  assert.equal(stripHtmlToPlainText('<style>body{}</style\t\n bar><p>Clean<!-- hidden --></p>'), 'Clean');
+  assert.equal(stripHtmlToPlainText('&amp;lt;script&amp;gt;&#39;ok&#x27;'), "&lt;script&gt;'ok'");
   assert.ok(WATCHER_TEMPLATES.length >= 4);
 });
 

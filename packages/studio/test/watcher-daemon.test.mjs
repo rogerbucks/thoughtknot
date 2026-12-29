@@ -53,7 +53,10 @@ test('runDueWatchers respects enabled/next_run_at, isolates feed errors, and bui
 
     const rss = `<rss><channel><title>ACSC</title><item><title>Node.js CVE-2026-8888</title><link>https://www.cyber.gov.au/n</link><description>Update Node.js.</description></item></channel></rss>`;
     const fetchImpl = async (url) => {
-      if (String(url).includes('cisa.gov')) return { ok: false, status: 503, arrayBuffer: async () => Buffer.alloc(0) };
+      const hostname = new URL(String(url)).hostname.toLowerCase();
+      if (hostname === 'cisa.gov' || hostname.endsWith('.cisa.gov')) {
+        return { ok: false, status: 503, arrayBuffer: async () => Buffer.alloc(0) };
+      }
       return { ok: true, status: 200, arrayBuffer: async () => Buffer.from(rss) };
     };
 
