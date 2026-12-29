@@ -1,0 +1,256 @@
+// Declarative Watcher definitions, starter templates, validation, and schedule helpers (recipes collection).
+import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
+import { assertSafeFeedUrl } from './watcher-safety.mjs';
+
+export const CADENCE_MINUTES = Object.freeze({
+  hourly: 60,
+  '6h': 360,
+  daily: 1440,
+  weekly: 10080,
+});
+
+export const SUPPORTED_ADAPTERS = Object.freeze(['cisa_kev', 'rss', 'atom', 'json_feed', 'fastmail']);
+export const PRIORITY_ORDER = Object.freeze({
+  not_applicable: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+});
+
+export const WATCHER_TEMPLATES = Object.freeze([
+  {
+    template_id: 'cyber-cisa-kev',
+    name: 'Cyber Alerts · CISA Known Exploited (KEV)',
+    description: 'Daily pull of actively exploited vulnerabilities from CISA KEV, matched against your Assets.',
+    schedule: { cadence: 'daily', interval_minutes: 1440 },
+    source: {
+      adapter: 'cisa_kev',
+      url: 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json',
+      allowed_hosts: ['www.cisa.gov'],
+      mailbox: '',
+      max_items: 25,
+    },
+    applicability: {
+      use_assets: true,
+      keywords: ['macos', 'apple', 'node', 'chrome', 'openssl', 'tailscale'],
+      min_severity: 'medium',
+      only_exploited: false,
+      skip_empty: true,
+    },
+    analysis: {
+      mode: 'deterministic',
+      model: '',
+      preset_id: 'tufte-doc',
+      raise_risks_at: 'high',
+      raise_signals_at: 'medium',
+    },
+  },
+  {
+    template_id: 'cyber-acsc',
+    name: 'Cyber Alerts · ACSC Advisories (Australia)',
+    description: 'Daily pull of Australian Cyber Security Centre alerts into sources/ with asset triage.',
+    schedule: { cadence: 'daily', interval_minutes: 1440 },
+    source: {
+      adapter: 'rss',
+      url: 'https://www.cyber.gov.au/rss.xml',
+      allowed_hosts: ['www.cyber.gov.au', 'cyber.gov.au'],
+      mailbox: '',
+      max_items: 20,
+    },
+    applicability: {
+      use_assets: true,
+      keywords: ['macos', 'apple', 'node', 'chrome', 'router', 'vpn'],
+      min_severity: 'medium',
+      only_exploited: false,
+      skip_empty: true,
+    },
+    analysis: {
+      mode: 'deterministic',
+      model: '',
+      preset_id: 'tufte-doc',
+      raise_risks_at: 'high',
+      raise_signals_at: 'medium',
+    },
+  },
+  {
+    template_id: 'fastmail-alerts',
+    name: 'Fastmail Mailbox · Security & Vendor Alerts',
+    description: 'Scheduled Fastmail JMAP pull into sources/ with Tier 1 skip markers and applicability triage.',
+    schedule: { cadence: 'hourly', interval_minutes: 60 },
+    source: {
+      adapter: 'fastmail',
+      url: '',
+      allowed_hosts: [],
+      mailbox: 'Security',
+      max_items: 25,
+    },
+    applicability: {
+      use_assets: true,
+      keywords: ['security', 'advisory', 'vulnerability', 'breach', 'patch'],
+      min_severity: 'medium',
+      only_exploited: false,
+      skip_empty: true,
+    },
+    analysis: {
+      mode: 'deterministic',
+      model: '',
+      preset_id: 'tufte-doc',
+      raise_risks_at: 'high',
+      raise_signals_at: 'medium',
+    },
+  },
+  {
+    template_id: 'custom-https-feed',
+    name: 'Custom HTTPS Feed Watcher',
+    description: 'Any allowlisted HTTPS RSS, Atom, or JSON feed captured safely to sources/ and analysed.',
+    schedule: { cadence: 'daily', interval_minutes: 1440 },
+    source: {
+      adapter: 'rss',
+      url: '',
+      allowed_hosts: [],
+      mailbox: '',
+      max_items: 20,
+    },
+    applicability: {
+      use_assets: true,
+      keywords: [],
+      min_severity: 'low',
+      only_exploited: false,
+      skip_empty: true,
+    },
+    analysis: {
+      mode: 'deterministic',
+      model: '',
+      preset_id: 'tufte-doc',
+      raise_risks_at: 'high',
+      raise_signals_at: 'medium',
+    },
+  },
+]);
+
+export function resolveIntervalMinutes(schedule = {}) {
+  const cadence = String(schedule?.cadence || 'daily').toLowerCase();
+  if (Number.isFinite(Number(schedule?.interval_minutes)) && Number(schedule.interval_minutes) >= 5) {
+    return Math.min(Math.round(Number(schedule.interval_minutes)), 43200);
+  }
+  return CADENCE_MINUTES[cadence] || CADENCE_MINUTES.daily;
+}
+
+export function computeNextRunIso(fromIso, schedule = {}) {
+  const baseMs = Date.parse(fromIso || '') || Date.now();
+  const mins = resolveIntervalMinutes(schedule);
+  return new Date(baseMs + mins * 60 * 1000).toISOString();
+}
+
+export function isWatcherDue(watcher, nowMs = Date.now()) {
+  if (!watcher || watcher.kind !== 'watcher' || !watcher.enabled) return false;
+  const nextIso = watcher.schedule?.next_run_at;
+  if (!nextIso) return true;
+  const nextMs = Date.parse(nextIso);
+  return !Number.isFinite(nextMs) || nowMs >= nextMs;
+}
+
+function cleanStringList(input) {
+  const raw = Array.isArray(input) ? input : typeof input === 'string' ? input.split(/[\n,]+/) : [];
+  return [...new Set(raw.map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 100);
+}
+
+function normalisePriorityLevel(val, fallback) {
+  const k = String(val || '').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(PRIORITY_ORDER, k) ? k : fallback;
+}
+
+export function normaliseWatcherRecord(input = {}, existing = null) {
+  if (!isPlainObject(input)) throw new Refusal('schema', 'Watcher payload must be an object.');
+  const id = String(input.id || existing?.id || '').trim();
+  if (!isSafeId(id)) throw new Refusal('schema', `Invalid watcher id: "${id}".`);
+  const topic = String(input.topic || existing?.topic || 'workspace-main').trim();
+  if (!isSafeId(topic)) throw new Refusal('schema', `Invalid watcher topic: "${topic}".`);
+
+  const srcIn = isPlainObject(input.source) ? input.source : existing?.source || {};
+  const adapter = String(srcIn.adapter || 'rss').toLowerCase();
+  if (!SUPPORTED_ADAPTERS.includes(adapter)) {
+    throw new Refusal('schema', `Unsupported watcher adapter: "${adapter}".`);
+  }
+  let url = String(srcIn.url || '').trim();
+  let allowedHosts = cleanStringList(srcIn.allowed_hosts);
+  const mailbox = String(srcIn.mailbox || '').trim();
+  if (adapter !== 'fastmail') {
+    if (!url) throw new Refusal('schema', `Watcher "${id}" (${adapter}) requires an https:// source.url.`);
+    if (allowedHosts.length === 0) {
+      try {
+        allowedHosts = [new URL(url).hostname.toLowerCase()];
+      } catch {
+        allowedHosts = [];
+      }
+    }
+    url = assertSafeFeedUrl(url, allowedHosts);
+  }
+
+  const schedIn = isPlainObject(input.schedule) ? input.schedule : existing?.schedule || {};
+  const intervalMinutes = resolveIntervalMinutes(schedIn);
+  const cadence = Object.keys(CADENCE_MINUTES).includes(String(schedIn.cadence || '').toLowerCase())
+    ? String(schedIn.cadence).toLowerCase()
+    : 'custom';
+
+  const appIn = isPlainObject(input.applicability) ? input.applicability : existing?.applicability || {};
+  const anaIn = isPlainObject(input.analysis) ? input.analysis : existing?.analysis || {};
+  const mode = String(anaIn.mode || 'deterministic').toLowerCase() === 'omlx' ? 'omlx' : 'deterministic';
+
+  return {
+    ...(existing || {}),
+    id,
+    topic,
+    kind: 'watcher',
+    name: String(input.name || existing?.name || id).trim(),
+    description: String(input.description ?? existing?.description ?? '').trim(),
+    enabled: Boolean(input.enabled ?? existing?.enabled ?? false),
+    schedule: {
+      cadence,
+      interval_minutes: intervalMinutes,
+      last_run_at: schedIn.last_run_at ?? existing?.schedule?.last_run_at ?? null,
+      next_run_at: schedIn.next_run_at ?? existing?.schedule?.next_run_at ?? null,
+    },
+    source: {
+      adapter,
+      url,
+      allowed_hosts: allowedHosts,
+      mailbox,
+      max_items: Math.max(1, Math.min(Number(srcIn.max_items) || 25, 100)),
+    },
+    applicability: {
+      use_assets: appIn.use_assets !== false,
+      keywords: cleanStringList(appIn.keywords),
+      min_severity: normalisePriorityLevel(appIn.min_severity, 'medium'),
+      only_exploited: Boolean(appIn.only_exploited),
+      skip_empty: appIn.skip_empty !== false,
+    },
+    analysis: {
+      mode,
+      model: String(anaIn.model || '').trim(),
+      preset_id: String(anaIn.preset_id || 'tufte-doc').trim(),
+      raise_risks_at: normalisePriorityLevel(anaIn.raise_risks_at, 'high'),
+      raise_signals_at: normalisePriorityLevel(anaIn.raise_signals_at, 'medium'),
+    },
+    last_status: String(input.last_status ?? existing?.last_status ?? 'idle'),
+    last_summary: input.last_summary !== undefined ? input.last_summary : (existing?.last_summary ?? null),
+    rev: existing && typeof existing.rev === 'number' ? existing.rev + 1 : 1,
+  };
+}
+
+export function createWatcherFromTemplate(templateId, overrides = {}) {
+  const tpl = WATCHER_TEMPLATES.find((t) => t.template_id === templateId);
+  if (!tpl) throw new Refusal('not_found', `Unknown watcher template: "${String(templateId)}".`);
+  return normaliseWatcherRecord({
+    id: overrides.id || `watch-${tpl.template_id}`,
+    topic: overrides.topic || 'workspace-main',
+    name: overrides.name || tpl.name,
+    description: overrides.description ?? tpl.description,
+    enabled: Boolean(overrides.enabled ?? false),
+    schedule: { ...tpl.schedule, ...(overrides.schedule || {}) },
+    source: { ...tpl.source, ...(overrides.source || {}) },
+    applicability: { ...tpl.applicability, ...(overrides.applicability || {}) },
+    analysis: { ...tpl.analysis, ...(overrides.analysis || {}) },
+  });
+}
