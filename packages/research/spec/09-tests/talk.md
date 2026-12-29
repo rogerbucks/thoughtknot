@@ -1,9 +1,0 @@
-- A review finding offers "Discuss", and discussing keeps the words and leaves everything else as it was
-- Claude gets the finding, its test and its choices, and no tools
-- Closing keeps the conversation, Stop brings the words back, and a pick does what the button does
-- A pick keeps a change made to another finding in the meantime
-- A form's dropdown goes back to its value, and a pick fills it without saving
-- A decision's pick opens the Decide form on that option
-- None fit adds a Proposed to-do
-- The name and details of an item held back from Obsidian are not sent
-- Without Claude the option is not offered

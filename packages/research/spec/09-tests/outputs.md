@@ -1,4 +1,0 @@
-- Audience presets
-- writing per audience records what it was built from
-- changing one item makes only the output that includes it out of date, with the reason
-- Rebuild rewrites only that one.

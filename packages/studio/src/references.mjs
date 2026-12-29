@@ -10,6 +10,7 @@ import { extractCsvStatement, extractEmailEml, extractPdfText, inferStatementMet
 
 const MAX_NOTE_RECORD_CHARS = 120_000;
 const MAX_PAGE_SPANS = 100;
+// eslint-disable-next-line no-misleading-character-class
 const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
 
 export const RESEARCH_CITING_COLLECTIONS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
@@ -74,7 +75,7 @@ export function extractDocumentRepresentation({
   buf,
   text,
   sha256,
-  sourceRel,
+  sourceRel: _sourceRel,
   intakeMeta,
   displayKeys,
   representations,

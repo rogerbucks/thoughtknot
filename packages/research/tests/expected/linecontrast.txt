@@ -1,4 +1,0 @@
-planted faults found field, focus, graph line, icon
-faults 0
-every kind of line measured true
-errors []

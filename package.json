@@ -2,7 +2,7 @@
   "name": "thoughtknot",
   "version": "0.10.0",
   "private": true,
-  "description": "Draw the graphs written in notes, and edit them by typing or by dragging the drawing.",
+  "description": "Local-first visual thinking, mission, and research studio.",
   "license": "MPL-2.0",
   "type": "module",
   "workspaces": [
@@ -12,46 +12,18 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "npm run build --workspace packages/graph-spec",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/graph-spec --noEmit",
+    "start": "npm run start --workspace packages/studio",
+    "mcp": "npm run mcp --workspace packages/studio",
     "lint": "eslint . --max-warnings 0",
-    "test": "node scripts/run-ceiling.mjs node --test --test-timeout=300000",
-    "test:ai": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 --test-reporter=./scripts/quiet-reporter.mjs",
-    "test:ai:py": "node scripts/run-ceiling.mjs uv run --locked --directory python/graph_spec python ../../scripts/quiet_unittest.py",
-    "test:swift": "node scripts/run-ceiling.mjs node scripts/swift-run.mjs",
-    "prepare-pr": "node scripts/prepare-pr.mjs",
-    "test:changed": "node scripts/run-ceiling.mjs node scripts/changed-tests.mjs",
-    "build:layout": "node packages/core/esbuild.layout.mjs",
-    "bench:local": "node scripts/bench-local.mjs",
-    "bench:scale": "node --expose-gc scripts/scale-benchmark.mjs",
-    "bench:board": "node scripts/benchmarks/board-speed.mjs",
-    "project:plan": "node scripts/github-project.mjs --dry-run",
+    "test": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 packages/studio/test/*.test.mjs test/*.test.js",
+    "test:ai": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 --test-reporter=./scripts/quiet-reporter.mjs packages/studio/test/*.test.mjs test/*.test.js",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "release:prepare": "node scripts/release-prepare.mjs",
-    "second-opinion": "node scripts/second-opinion.mjs"
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
-    "@eslint/json": "0.14.0",
-    "@types/node": "26.6.11",
-    "axe-core": "4.14.1",
-    "bidi-js": "1.1.0",
     "esbuild": "0.28.2",
     "eslint": "9.39.5",
-    "eslint-plugin-obsidianmd": "0.6.0",
-    "fast-check": "4.11.0",
-    "harfbuzzjs": "1.6.4",
-    "jsdom": "31.0.1",
-    "obsidian": "1.14.4",
-    "playwright-core": "1.65.1",
-    "prettier": "3.10.1",
-    "sql.js": "1.17.0",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
-  },
-  "overrides": {
-    "moment": "2.31.0",
-    "minimatch@>=7.0.0 <11.0.10": "11.0.22"
+    "prettier": "3.10.3"
   }
 }

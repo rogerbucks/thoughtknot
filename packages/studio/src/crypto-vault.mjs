@@ -153,15 +153,6 @@ export class PrivateKeyRing {
     this._asyncQueue = Promise.resolve();
   }
 
-  _serializeAsync(fn) {
-    const run = this._asyncQueue.then(fn, fn);
-    this._asyncQueue = run.then(
-      () => {},
-      () => {},
-    );
-    return run;
-  }
-
   _resetTimer() {
     if (this._timer) {
       clearTimeout(this._timer);
