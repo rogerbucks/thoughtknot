@@ -1,0 +1,309 @@
+// Drop-in SQLCipher 4 VaultStore backed by StudioSqliteCoordinator (research.sqlite / private.sqlite).
+// Stores every collection as encrypted `nodes` rows with ZERO .json files written to research/ or private/.
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { PrivateKeyRing } from './crypto-vault.mjs';
+import {
+  ALL_COLLECTIONS,
+  Refusal,
+  TRUSTED_COLLECTIONS,
+  TRUST_LABELS,
+  checkRecordSave,
+  isSafeId,
+  tierForZone,
+} from './schema.mjs';
+import {
+  COL_EXPR,
+  mapLegacyEdge,
+  mapLegacyPlacement,
+  rowCollection,
+  rowToRecord,
+  safeJson,
+  sanitizeFts,
+  writeVaultNode,
+} from './sqlite-vault-helpers.mjs';
+
+/** Drop-in SQLCipher-backed VaultStore over research.sqlite (Tier 2) and private.sqlite (Tier 1). */
+export class SqliteVaultStore {
+  constructor(vaultRoot, { coordinator, autoLockMs = 30 * 60 * 1000 } = {}) {
+    if (!coordinator) throw new Refusal('schema', 'SqliteVaultStore requires a StudioSqliteCoordinator.');
+    this.vaultRoot = path.resolve(vaultRoot);
+    this.researchRoot = path.join(this.vaultRoot, 'research');
+    this.privateRoot = path.join(this.vaultRoot, 'private');
+    this.coordinator = coordinator;
+    this.isSqliteBacked = true;
+    fs.mkdirSync(this.privateRoot, { recursive: true, mode: 0o700 });
+    this.keyRing = new PrivateKeyRing(this.privateRoot, { autoLockMs });
+    this._pendingConfirms = new Map();
+    this._listeners = new Set();
+    const origLock = this.keyRing.lock.bind(this.keyRing);
+    this.keyRing.lock = () => {
+      this.coordinator.lockPrivate();
+      return origLock();
+    };
+  }
+
+  zoneDir(zone) {
+    tierForZone(zone);
+    return zone === 'private' ? this.privateRoot : this.researchRoot;
+  }
+
+  _requireRepo(zone) {
+    tierForZone(zone);
+    if (zone === 'private') {
+      this.keyRing.requireKey();
+      if (!this.coordinator.privateDb?.isOpen() || !this.coordinator.privateRepo) {
+        this.coordinator.openPrivate(this.keyRing);
+      }
+      return { studioDb: this.coordinator.privateDb, repo: this.coordinator.privateRepo };
+    }
+    if (!this.coordinator.researchDb?.isOpen() || !this.coordinator.researchRepo) {
+      throw new Refusal('unavailable', 'Research SQLite3MC database is not open.');
+    }
+    return { studioDb: this.coordinator.researchDb, repo: this.coordinator.researchRepo };
+  }
+
+  _findNode(studioDb, collection, id, includeDeleted = false) {
+    const del = includeDeleted ? '' : 'AND deleted_at IS NULL';
+    const direct = studioDb.db.prepare(`SELECT * FROM nodes WHERE id = ? ${del}`).get(id);
+    if (direct && rowCollection(direct) === collection) return direct;
+    return (
+      studioDb.db
+        .prepare(
+          `SELECT * FROM nodes WHERE (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
+           AND (json_extract(properties_json,'$._legacy_id')=? OR id=?) ${del} LIMIT 1`,
+        )
+        .get(collection, collection, id, id) || null
+    );
+  }
+
+  onChange(fn) {
+    this._listeners.add(fn);
+    return () => this._listeners.delete(fn);
+  }
+
+  _emit(evt) {
+    for (const fn of this._listeners) {
+      try {
+        fn(evt);
+      } catch {
+        /* Listener errors must never break storage writes. */
+      }
+    }
+  }
+
+  get(zone, collection, id) {
+    if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
+    if (!isSafeId(id)) throw new Refusal('schema', `Invalid record id: ${String(id)}`);
+    const { studioDb } = this._requireRepo(zone);
+    const row = this._findNode(studioDb, collection, id);
+    if (row) return rowToRecord(row);
+    if (collection === 'relations' || collection === 'placements') {
+      const tbl = collection === 'relations' ? 'edges' : 'placements';
+      const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
+      const r = studioDb.db
+        .prepare(
+          `SELECT * FROM ${tbl} WHERE deleted_at IS NULL AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
+        )
+        .get(id, id);
+      return r ? mapper(r) : null;
+    }
+    return null;
+  }
+
+  list(zone, collection, filter = null) {
+    if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
+    const { studioDb } = this._requireRepo(zone);
+    const rows = studioDb.db
+      .prepare(
+        `SELECT * FROM nodes WHERE deleted_at IS NULL
+         AND (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
+         ORDER BY id ASC`,
+      )
+      .all(collection, collection);
+    const out = rows.map(rowToRecord);
+    const seen = new Set(out.map((r) => r.id));
+    if (collection === 'relations' || collection === 'placements') {
+      const tbl = collection === 'relations' ? 'edges' : 'placements';
+      const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
+      for (const r of studioDb.db.prepare(`SELECT * FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`).all()) {
+        const m = mapper(r);
+        if (!seen.has(m.id)) out.push(m);
+      }
+    }
+    return filter?.field ? out.filter((rec) => rec[filter.field] === filter.value) : out;
+  }
+
+  save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
+    const { studioDb, repo } = this._requireRepo(zone);
+    const stored = this.get(zone, collection, id);
+    try {
+      const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
+      const existing = this._findNode(studioDb, collection, id, true);
+      writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost });
+      this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });
+      return { status: 'saved', record: checked };
+    } catch (err) {
+      if (err instanceof Refusal && err.code === 'confirm_required' && source === 'page') {
+        const confirmId = `cfm_${crypto.randomBytes(8).toString('hex')}`;
+        const proposed = { ...record, id };
+        const proposedDigest = crypto.createHash('sha256').update(JSON.stringify(proposed)).digest('hex').slice(0, 12);
+        const pending = {
+          confirmId,
+          zone,
+          collection,
+          id,
+          proposed,
+          proposedDigest,
+          storedSnapshot: stored ? JSON.stringify(stored) : null,
+          createdAt: new Date().toISOString(),
+        };
+        this._pendingConfirms.set(confirmId, pending);
+        this._emit({ type: 'confirm_queued', confirmId, zone, collection, id });
+        return { status: 'confirm_required', confirmId, proposedDigest, pending };
+      }
+      throw err;
+    }
+  }
+
+  listPendingConfirms() {
+    return [...this._pendingConfirms.values()].map((p) => ({
+      confirmId: p.confirmId,
+      zone: p.zone,
+      collection: p.collection,
+      id: p.id,
+      title: p.proposed.name || p.proposed.title || p.proposed.label || p.id,
+      nextStatus: p.proposed.trust_status || p.proposed.status,
+      proposedDigest: p.proposedDigest,
+      createdAt: p.createdAt,
+    }));
+  }
+
+  resolveConfirm(confirmId, action, { expectedDigest = null } = {}) {
+    const pending = this._pendingConfirms.get(confirmId);
+    if (!pending) throw new Refusal('not_found', `No pending confirm with id ${confirmId}.`);
+    if (action === 'cancel') {
+      this._pendingConfirms.delete(confirmId);
+      this._emit({ type: 'confirm_cancelled', confirmId });
+      throw new Refusal('cancelled', 'Confirm was cancelled by the person.');
+    }
+    if (action !== 'confirm') throw new Refusal('schema', 'Action must be "confirm" or "cancel".');
+    if (expectedDigest !== null && expectedDigest !== pending.proposedDigest) {
+      throw new Refusal('aborted', 'Confirm digest mismatch — review the latest record before confirming.');
+    }
+    const current = this.get(pending.zone, pending.collection, pending.id);
+    if ((current ? JSON.stringify(current) : null) !== pending.storedSnapshot) {
+      this._pendingConfirms.delete(confirmId);
+      throw new Refusal('aborted', 'The stored record changed while waiting for Confirm.');
+    }
+    const stamped = { ...pending.proposed, trust_status: 'official', verifiedAt: new Date().toISOString() };
+    if (
+      TRUSTED_COLLECTIONS.has(pending.collection) ||
+      pending.proposed.status === undefined ||
+      TRUST_LABELS.includes(pending.proposed.status)
+    ) {
+      stamped.status = 'official';
+    }
+    const saved = this.save({
+      zone: pending.zone,
+      collection: pending.collection,
+      id: pending.id,
+      record: stamped,
+      source: 'host',
+      confirmedByHost: true,
+    });
+    this._pendingConfirms.delete(confirmId);
+    return saved;
+  }
+
+  delete(zone, collection, id) {
+    if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
+    if (!isSafeId(id)) throw new Refusal('schema', `Invalid record id: ${String(id)}`);
+    const { studioDb, repo } = this._requireRepo(zone);
+    const existing = this._findNode(studioDb, collection, id);
+    if (!existing) return { deleted: false };
+    repo.softDeleteNode(existing.id, { actorKind: 'human', source: 'vault_store' });
+    this._emit({ type: 'delete', zone, collection, id });
+    return { deleted: true };
+  }
+
+  search(zone, rawQuery, { collection = null, goalId = null, limit = 25 } = {}) {
+    const { studioDb } = this._requireRepo(zone);
+    const fts = sanitizeFts(rawQuery);
+    if (!fts) return [];
+    const clauses = ['nodes_fts MATCH ?', 'n.deleted_at IS NULL'];
+    const params = [fts];
+    if (collection) {
+      clauses.push(
+        "(json_extract(n.properties_json,'$._legacy_collection')=? OR json_extract(n.properties_json,'$._mission_store')=? OR n.kind=?)",
+      );
+      params.push(collection, collection, collection);
+    }
+    if (goalId) {
+      clauses.push(
+        '(EXISTS (SELECT 1 FROM node_goals ng WHERE ng.node_id=n.id AND ng.goal_id=?) OR n.content_json LIKE ?)',
+      );
+      params.push(String(goalId), `%"${String(goalId).replace(/[%_]/g, '')}"%`);
+    }
+    params.push(Math.max(1, Math.min(Number(limit) || 25, 100)));
+    const rows = studioDb.db
+      .prepare(
+        `SELECT n.id,n.kind,n.title,n.topic,n.trust_status,n.properties_json,
+                snippet(nodes_fts,1,'[',']','...',14) AS snippet, bm25(nodes_fts) AS rank
+         FROM nodes_fts JOIN nodes n ON n.rowid=nodes_fts.rowid
+         WHERE ${clauses.join(' AND ')} ORDER BY rank LIMIT ?`,
+      )
+      .all(...params);
+    return rows.map((r) => {
+      const props = safeJson(r.properties_json, {});
+      return {
+        collection: String(props._legacy_collection || props._mission_store || r.kind || ''),
+        record_id: String(props._legacy_id || r.id),
+        title: r.title,
+        topic: r.topic,
+        status: r.trust_status || 'not checked',
+        snippet: r.snippet || '',
+        rank: r.rank,
+      };
+    });
+  }
+
+  rebuildIndex(zone) {
+    const { studioDb } = this._requireRepo(zone);
+    studioDb.db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('rebuild')");
+    const indexed = studioDb.db.prepare('SELECT count(*) AS n FROM nodes WHERE deleted_at IS NULL').get().n;
+    return { zone, indexed, storage: studioDb.dbPath };
+  }
+
+  summary(zone) {
+    if (zone === 'private' && (!this.keyRing.isUnlocked() || !this.coordinator.privateDb?.isOpen())) {
+      return { zone, locked: true, collections: {}, total: 0 };
+    }
+    const { studioDb } = this._requireRepo(zone);
+    const collections = {};
+    let total = 0;
+    const rows = studioDb.db
+      .prepare(`SELECT ${COL_EXPR} AS col, count(*) AS n FROM nodes WHERE deleted_at IS NULL GROUP BY col`)
+      .all();
+    for (const r of rows) {
+      if (r.col && r.n > 0) {
+        collections[r.col] = r.n;
+        total += r.n;
+      }
+    }
+    return { zone, locked: false, collections, total };
+  }
+
+  lockPrivate() {
+    this.coordinator.lockPrivate();
+    const status = this.keyRing.lock();
+    this._emit({ type: 'vault_locked', zone: 'private' });
+    return status;
+  }
+
+  close() {
+    // Coordinator owns and closes the underlying SQLite3MC handles.
+  }
+}

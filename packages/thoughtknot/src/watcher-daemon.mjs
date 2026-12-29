@@ -9,6 +9,8 @@ import { assertCliSetupReady } from './setup-repair.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
+import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { VaultStore } from './vault-store.mjs';
 import { WATCHER_TEMPLATES, computeNextRunIso, isWatcherDue, normaliseWatcherRecord } from './watcher-config.mjs';
 import { listWatchers, runWatcher, saveWatcher } from './watcher-engine.mjs';
@@ -266,7 +268,12 @@ export async function runWatcherCli(argv) {
     console.log(buildLaunchdPlist({ vaultRoot, configDir: opts.configDir, intervalSeconds: opts.intervalSeconds }));
     return 0;
   }
-  const store = new VaultStore(vaultRoot, { autoLockMs: 30 * 60 * 1000 });
+  const coordinator = hasLocalResearchSqlite(vaultRoot)
+    ? new StudioSqliteCoordinator({ vaultRoot, ownerRole: 'watcher' })
+    : null;
+  const store = coordinator?.researchDb
+    ? new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs: 30 * 60 * 1000 })
+    : new VaultStore(vaultRoot, { autoLockMs: 30 * 60 * 1000 });
   const omlx = new OmlxClient({ baseUrl: cfg.omlxUrl || undefined });
   if (opts.daemon) {
     const sched = startWatcherScheduler({
@@ -280,19 +287,25 @@ export async function runWatcherCli(argv) {
     const stop = () => {
       sched.stop();
       store.lockPrivate();
+      coordinator?.close();
       process.exit(0);
     };
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
     return 0;
   }
-  const out = await runDueWatchers(store, {
-    zone: opts.zone,
-    watcherId: opts.watcherId,
-    force: opts.force,
-    omlxClient: omlx,
-    settingsStore,
-  });
+  let out;
+  try {
+    out = await runDueWatchers(store, {
+      zone: opts.zone,
+      watcherId: opts.watcherId,
+      force: opts.force,
+      omlxClient: omlx,
+      settingsStore,
+    });
+  } finally {
+    coordinator?.close();
+  }
   if (opts.json) {
     console.log(JSON.stringify(out, null, 2));
   } else if (!opts.quiet) {

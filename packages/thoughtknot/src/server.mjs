@@ -35,6 +35,7 @@ import {
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { loadTlsOptions } from './tls-setup.mjs';
 import { VaultStore } from './vault-store.mjs';
@@ -170,19 +171,22 @@ export function createStudioServer({
   const getSetupStatus = () =>
     inspectSetupState({ vaultRoot: resolvedVaultRoot, configDir: appSettings.configDir, vaultExistedBeforeBoot });
   const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
-  const store = new VaultStore(resolvedVaultRoot, { autoLockMs, keepIndexOpen: true });
   const coordinator = new StudioSqliteCoordinator({
     vaultRoot: resolvedVaultRoot,
     ownerRole: 'server',
     keyProvider: researchKeyProvider,
     keyHex: researchKeyHex,
   });
-  wirePrivateSqliteLifecycle(store, coordinator);
   const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex);
   const httpSqlCipher =
     !sqlcipher && !explicitSqlite
       ? resolveConfiguredSqlCipherAdapter({ appSettings, readKeychainSecret, fetchImpl })
       : null;
+  const store =
+    coordinator.researchDb && !httpSqlCipher
+      ? new SqliteVaultStore(resolvedVaultRoot, { coordinator, autoLockMs })
+      : new VaultStore(resolvedVaultRoot, { autoLockMs, keepIndexOpen: true });
+  wirePrivateSqliteLifecycle(store, coordinator);
   const sqlcipherAdapter = sqlcipher || httpSqlCipher || coordinator.missionAdapter || null;
   const studioRpc = createStudioMcpHandler({
     vaultRoot: resolvedVaultRoot,

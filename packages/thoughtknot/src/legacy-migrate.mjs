@@ -7,46 +7,44 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrivateBlobStore, ResearchBlobStore } from './blob-store.mjs';
+import { AppSettingsStore } from './app-settings.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { importCanonicalBundle } from './exit-hatch.mjs';
 import { createResearchKeyProvider, deriveSubkeys } from './key-ring.mjs';
 import { buildCanonicalBundleFromLegacy } from './legacy-migrate-map.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
-import { resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { loadUserConfig, readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
 import { ALL_COLLECTIONS, Refusal } from './schema.mjs';
+import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { openPrivateDb, openResearchDb, zeroizeSidecars } from './sqlite-engine.mjs';
 
 const ROLLBACK_DIR_NAME = '.legacy-rollback';
 const COUNT_TABLES = Object.freeze(['nodes', 'edges', 'placements', 'spans', 'blobs', 'node_blobs', 'node_goals']);
-
-function timestampSlug(date = new Date()) {
-  return date.toISOString().replace(/[:.]/g, '-');
-}
+const timestampSlug = (date = new Date()) => date.toISOString().replace(/[:.]/g, '-');
+const fmtCounts = (c) =>
+  COUNT_TABLES.filter((t) => c[t] !== undefined)
+    .map((t) => `${t}=${c[t]}`)
+    .join(', ');
 
 /** Verifies PRAGMA integrity_check, foreign_key_check, FTS5 integrity + search parity, and exact counts. */
 export function verifyMigratedDb(studioDb, { expectedCounts = null, sampleTokens = [] } = {}) {
   const integrity = studioDb.db.pragma('integrity_check');
-  if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') {
+  if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok')
     throw new Refusal('corrupt', 'PRAGMA integrity_check failed on migrated database.');
-  }
   const fkViolations = studioDb.db.pragma('foreign_key_check');
-  if (fkViolations.length > 0) {
+  if (fkViolations.length > 0)
     throw new Refusal('corrupt', `PRAGMA foreign_key_check found ${fkViolations.length} violations.`);
-  }
   studioDb.db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('integrity-check')");
-
   const actualCounts = {};
   for (const table of COUNT_TABLES) {
     actualCounts[table] = studioDb.db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
-    if (expectedCounts && expectedCounts[table] !== undefined && actualCounts[table] !== expectedCounts[table]) {
+    if (expectedCounts && expectedCounts[table] !== undefined && actualCounts[table] !== expectedCounts[table])
       throw new Refusal(
         'corrupt',
         `Count mismatch on ${table}: expected ${expectedCounts[table]}, got ${actualCounts[table]}.`,
       );
-    }
   }
-
   let ftsVerified = 0;
   for (const { nodeId, token } of sampleTokens) {
     const safeToken = String(token || '').replace(/[^A-Za-z0-9]/g, '');
@@ -54,12 +52,9 @@ export function verifyMigratedDb(studioDb, { expectedCounts = null, sampleTokens
     const hit = studioDb.db
       .prepare('SELECT n.id FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid WHERE nodes_fts MATCH ? AND n.id = ?')
       .get(`"${safeToken}"`, nodeId);
-    if (!hit) {
-      throw new Refusal('corrupt', `FTS5 search parity check missed migrated node ${nodeId}.`);
-    }
+    if (!hit) throw new Refusal('corrupt', `FTS5 search parity check missed migrated node ${nodeId}.`);
     ftsVerified += 1;
   }
-
   return { integrityOk: true, fkViolations: 0, ftsOk: true, ftsVerified, counts: actualCounts };
 }
 
@@ -288,50 +283,54 @@ export function rollbackLegacyMigration({ vaultRoot, archiveStamp = null } = {})
 }
 
 function parseCliArgs(argv) {
-  const opts = { vault: '', mode: 'migrate', archiveStamp: null, json: false, quiet: false };
+  const opts = { vault: '', mode: 'migrate', archiveStamp: null, fromSqlCipher: false, json: false, quiet: false };
+  const modes = { '--dry-run': 'dry-run', '--verify': 'verify', '--rollback': 'rollback' };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--vault') opts.vault = argv[++i] || '';
-    else if (a === '--dry-run') opts.mode = 'dry-run';
-    else if (a === '--verify') opts.mode = 'verify';
-    else if (a === '--rollback') opts.mode = 'rollback';
+    else if (modes[a]) opts.mode = modes[a];
+    else if (a === '--from-sqlcipher') opts.fromSqlCipher = true;
     else if (a === '--archive') opts.archiveStamp = argv[++i] || null;
     else if (a === '--json') opts.json = true;
     else if (a === '--quiet') opts.quiet = true;
     else throw new Refusal('schema', `Unknown option: ${a}`);
   }
-  opts.vault = opts.vault || resolveDefaultVaultRoot(os.homedir());
-  return opts;
+  return { ...opts, vault: opts.vault || resolveDefaultVaultRoot(os.homedir()) };
+}
+
+function resolveFromSqlCipher(configDir, env) {
+  const appSettings = new AppSettingsStore({ configDir });
+  const userCfg = loadUserConfig(undefined, os.homedir());
+  const adapter = resolveConfiguredSqlCipherAdapter({ userCfg, appSettings, readKeychainSecret, env });
+  if (!adapter) throw new Refusal('auth', '--from-sqlcipher requested, but no SQLCipher URL/token could be loaded.');
+  return adapter;
 }
 
 function printReport({ status, exitCode, summary, next, data, json, quiet }) {
-  if (json) {
-    console.log(JSON.stringify({ status, exitCode, summary, ...(data || {}) }));
-    return;
-  }
-  if (quiet) return;
-  console.log('\n=== SCRIPT REPORT ===');
-  console.log(`Status: ${status} (exit ${exitCode})`);
-  console.log(`Summary: ${summary}`);
-  console.log(`Consider next (for Sara): ${next}`);
+  if (json) return void console.log(JSON.stringify({ status, exitCode, summary, ...(data || {}) }));
+  if (!quiet)
+    console.log(
+      `\n=== SCRIPT REPORT ===\nStatus: ${status} (exit ${exitCode})\nSummary: ${summary}\nConsider next (for Sara): ${next}`,
+    );
 }
 
 export async function runLegacyMigrateCli(argv = process.argv.slice(2), env = process.env) {
   const opts = parseCliArgs(argv);
-  assertCliSetupReady({ vaultRoot: opts.vault, configDir: resolveConfigDir(os.homedir(), env), env });
+  const configDir = resolveConfigDir(os.homedir(), env);
+  assertCliSetupReady({ vaultRoot: opts.vault, configDir, env });
+  const rpt = (summary, next, data) =>
+    printReport({ status: 'OK', exitCode: 0, summary, next, data, json: opts.json, quiet: opts.quiet });
   if (opts.mode === 'rollback') {
     const res = rollbackLegacyMigration({ vaultRoot: opts.vault, archiveStamp: opts.archiveStamp });
     const cols = res.restoredZones.reduce((s, z) => s + z.restoredCollections, 0);
-    printReport({
-      status: 'OK',
-      exitCode: 0,
-      summary: `Rolled back archive ${res.stamp}: restored ${cols} collection folder(s) across ${res.restoredZones.length} zone(s).`,
-      next: 'Verify legacy JSON vault state before re-attempting migration.',
-      data: res,
-      json: opts.json,
-      quiet: opts.quiet,
-    });
-    return 0;
+    return (
+      rpt(
+        `Rolled back archive ${res.stamp}: restored ${cols} collection folder(s) across ${res.restoredZones.length} zone(s).`,
+        'Verify legacy JSON vault state before re-attempting migration.',
+        res,
+      ),
+      0
+    );
   }
   const keyProvider = createResearchKeyProvider({ env });
   if (opts.mode === 'verify') {
@@ -339,36 +338,33 @@ export async function runLegacyMigrateCli(argv = process.argv.slice(2), env = pr
     if (!fs.existsSync(dbPath)) throw new Refusal('not_found', `Migrated database not found: ${dbPath}`);
     const handle = openResearchDb({ dbPath, keyProvider });
     try {
-      const check = verifyMigratedDb(handle);
-      printReport({
-        status: 'OK',
-        exitCode: 0,
-        summary: `Verified research.sqlite: nodes=${check.counts.nodes}, edges=${check.counts.edges}, placements=${check.counts.placements}, spans=${check.counts.spans}, blobs=${check.counts.blobs}, integrity/FK/FTS5 OK.`,
-        next: 'Safe to keep SQLite3MC storage active.',
-        data: check,
-        json: opts.json,
-        quiet: opts.quiet,
-      });
-      return 0;
+      const c = verifyMigratedDb(handle);
+      return (
+        rpt(
+          `Verified research.sqlite: ${fmtCounts(c.counts)}, integrity/FK/FTS5 OK.`,
+          'Safe to keep SQLite3MC storage active.',
+          c,
+        ),
+        0
+      );
     } finally {
       handle.close();
     }
   }
-  const res = await migrateLegacyVault({ vaultRoot: opts.vault, keyProvider, dryRun: opts.mode === 'dry-run' });
-  const t2 = res.tiers[0];
-  printReport({
-    status: 'OK',
-    exitCode: 0,
-    summary: `${opts.mode === 'dry-run' ? 'Dry-run' : 'Cutover'} passed: nodes=${t2.counts.nodes}, edges=${t2.counts.edges}, placements=${t2.counts.placements}, spans=${t2.counts.spans}, blobs=${t2.counts.blobs}, node_goals=${t2.counts.node_goals}, fts_verified=${t2.ftsVerified}.`,
-    next:
-      opts.mode === 'dry-run'
-        ? 'Re-run without --dry-run to cut over with rollback archive.'
-        : 'Run --verify or db:rehearsal to confirm cutover health.',
-    data: res,
-    json: opts.json,
-    quiet: opts.quiet,
+  const sqlcipherAdapter = opts.fromSqlCipher ? resolveFromSqlCipher(configDir, env) : null;
+  const res = await migrateLegacyVault({
+    vaultRoot: opts.vault,
+    keyProvider,
+    sqlcipherAdapter,
+    dryRun: opts.mode === 'dry-run',
   });
-  return 0;
+  const c = res.tiers[0].counts;
+  const label = opts.mode === 'dry-run' ? 'Dry-run' : 'Cutover';
+  const next =
+    opts.mode === 'dry-run'
+      ? 'Re-run without --dry-run to cut over with rollback archive.'
+      : 'Run --verify or db:rehearsal to confirm cutover health.';
+  return (rpt(`${label} passed: ${fmtCounts(c)}, fts_verified=${res.tiers[0].ftsVerified}.`, next, res), 0);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

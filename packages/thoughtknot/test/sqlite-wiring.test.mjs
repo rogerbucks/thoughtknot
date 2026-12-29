@@ -229,11 +229,15 @@ test('Tier 1 private.sqlite is server-exclusive, checkpoints + zeroizes sidecars
       body: { name: 'Server Owned Private Topic', rev: 1 },
     });
     assert.equal(putRes.status, 200);
-    assert.ok(coordinator.privateRepo.getNode('vs-topics-priv-1'));
+    assert.ok(coordinator.privateRepo.getNode('priv-1'));
 
     // MCP coordinator refuses opening private.sqlite fail-closed.
-    const mcpCoord = new StudioSqliteCoordinator({ vaultRoot: dir, ownerRole: 'mcp' });
-    assert.throws(() => mcpCoord.openPrivate({}), /exclusively by server\.mjs/);
+    const mcpCoord = new StudioSqliteCoordinator({ vaultRoot: dir, ownerRole: 'mcp', keyHex: TEST_KEY });
+    try {
+      assert.throws(() => mcpCoord.openPrivate({}), /exclusively by server\.mjs/);
+    } finally {
+      mcpCoord.close();
+    }
     const mcpPrivRefusal = await mcp.handleRequest({
       jsonrpc: '2.0',
       id: 20,
