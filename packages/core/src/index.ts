@@ -387,3 +387,34 @@ export type { PhaseAltitudePart, PhaseView, WalkedTransition } from './phase-alt
 export * from './index-process.ts';
 export * from './index-profiles.ts';
 export * from './index-rules.ts';
+export {
+  CLEAN_ROOM_INTENTS,
+  CleanRoomFactCache,
+  CleanRoomReviewSession,
+  DEFAULT_ALLOWED_AUTHORITIES,
+  INTENT_TTL_MS,
+  SKIP_WEB_LENSES,
+  canonicalQueryKey,
+  formatFactCardForLocalModel,
+  formatGateNotice,
+  hasHiddenUnicode,
+  isAllowedAuthority,
+  normaliseAuthority,
+  parseBlindAuditorVerdict,
+  renderCleanRoomQuery,
+  scrubFactCard,
+  shouldRunCleanRoomCheck,
+  validateCleanRoomQuery,
+} from './clean-room-query.ts';
+export type {
+  CleanRoomAuditEntry,
+  CleanRoomConfig,
+  CleanRoomIntent,
+  CleanRoomQuerySlots,
+  FactCard,
+  FactClaim,
+  GateLayer,
+  GateNotice,
+  GateStatus,
+  RawFactCardInput,
+} from './clean-room-query.ts';
