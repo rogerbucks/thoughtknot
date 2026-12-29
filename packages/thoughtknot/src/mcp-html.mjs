@@ -68,6 +68,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],
   ['{{SETUP_REPAIR_UI_JS}}', 'setup-repair-ui.js'],
   ['{{PASSKEY_CLIENT_JS}}', 'passkey-client.js'],
+  ['{{SETTINGS_DIALOG_JS}}', 'settings-dialog.js'],
   ['{{MCP_STAGE2_HOST_JS}}', 'mcp-stage2-host.js'],
   ['{{FLOATING_NOTE_JS}}', 'floating-note-composer.js'],
 ];
@@ -82,6 +83,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{MISSION_THEME_CSS}}', () => readOpt(path.join(baseWeb, 'mission-theme.css')))
     .replace('{{MM_CHROME_CSS}}', () => readOpt(path.join(baseWeb, 'mm-chrome.css')))
     .replace('{{PUBLISHER_CSS}}', () => readOpt(path.join(baseWeb, 'publisher.css')))
+    .replace('{{SETTINGS_DIALOG_CSS}}', () => readOpt(path.join(baseWeb, 'settings-dialog.css')))
     .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))
     .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()))
     .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));

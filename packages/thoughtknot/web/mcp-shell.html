@@ -10,6 +10,7 @@
     {{MISSION_THEME_CSS}}
     {{MM_CHROME_CSS}}
     {{PUBLISHER_CSS}}
+    {{SETTINGS_DIALOG_CSS}}
     {{STAGE2_CSS}}
     /* Unified Stage 2–4 & Cross-Screen Ink Review helpers */
     .mm-zoom-body { position: relative; }
@@ -294,7 +295,7 @@
     .diff-del { color: var(--tk-risk); font-family: var(--mono); font-size: 11px; }
     .diff-mod { color: var(--tk-warn); font-family: var(--mono); font-size: 11px; }
     @media print {
-      .mm-header-card, .mm-drawer, .mm-status-bar, .floating-action-stack, .tk-note-composer-dialog, .tk-notes-overlay-dialog { display: none !important; }
+      .mm-header-card, .mm-drawer, .mm-status-bar, .floating-action-stack, .tk-note-composer-dialog, .tk-notes-overlay-dialog, .tk-settings-dialog { display: none !important; }
       .mm-wrap { padding: 0; max-width: none; }
       .mm-zoom-body { zoom: 1 !important; }
       .mm-card { box-shadow: none; border: 0; padding: 0; }
@@ -312,36 +313,10 @@
         <div class="mm-icon-group">
           <button id="btnReview" class="mm-icon-btn" type="button" title="Review Inbox (Signals, Needs Check, Notes &amp; Actions)">💬 Review (0)</button>
           <button id="btnAttach" class="mm-icon-btn" type="button" hidden>📎 Attach</button>
-          <div class="theme-menu-wrap">
-            <button id="themeMenuBtn" class="mm-icon-btn" type="button" title="Settings: Vault, Backup, Sync, History, Theme &amp; Typography (⌥⇧T)">
-              ⚙ Settings
-              <span id="settingsAlertDot" class="mm-alert-dot" hidden aria-label="Vault attention needed"></span>
-            </button>
-            <div id="themeMenuPanel" class="theme-popover" hidden>
-              <div id="settingsSystemSection" class="tp-section">
-                <div class="tp-row">
-                  <div class="tp-title">Vault, Backup &amp; Sync</div>
-                  <span id="dbBadge" class="mm-badge warn" hidden>⚠ Local Vault</span>
-                </div>
-                <div id="settingsVaultMeta" class="mm-sub">Checking vault status…</div>
-                <div class="tp-btn-grid">
-                  <button id="btnBackup" class="mm-icon-btn" type="button">🔒 Backup</button>
-                  <button id="btnRefresh" class="mm-icon-btn" type="button">↻ Sync</button>
-                  <button id="btnHistory" class="mm-icon-btn" type="button" title="Version History &amp; Semantic Diffs">🕒 History (0)</button>
-                  <button id="btnPasskeys" class="mm-icon-btn" type="button" title="Manage WebAuthn Passkeys" hidden>🔑 Passkeys</button>
-                </div>
-              </div>
-              <div class="tp-section">
-                <div class="tp-row">
-                  <div class="tp-title">App Settings &amp; Encrypted Secrets</div>
-                </div>
-                <div id="settingsAppMeta" class="mm-sub">Fastmail &amp; SQLCipher sealed in secrets.sealed.json</div>
-                <div id="settingsConnList" class="conn-test-list"></div>
-                <div class="mm-sub">Edit encrypted connector keys in the local ThoughtKnot host (<code>127.0.0.1:8787</code> → App Settings). Secrets never cross MCP.</div>
-              </div>
-              <div id="settingsDisplaySection" class="tp-display-sections"></div>
-            </div>
-          </div>
+          <button id="themeMenuBtn" class="mm-icon-btn" type="button" title="Settings: Appearance, Workspace, Vault, Connectors &amp; Security (⌘, / ⌥⇧T)">
+            ⚙ Settings
+            <span id="settingsAlertDot" class="mm-alert-dot" hidden aria-label="Vault attention needed"></span>
+          </button>
           <div class="ui-zoom-ctrl" role="group" aria-label="UI zoom">
             <button id="zoomOutBtn" type="button" title="Zoom out (⌘-)">−</button>
             <button id="zoomResetBtn" type="button" title="Reset zoom (⌘0)">100%</button>
@@ -402,6 +377,25 @@
     </div>
     <div id="insBody" style="display:flex;flex-direction:column;gap:8px;"></div>
   </aside>
+
+  <dialog id="settingsDialog" class="tk-modal-dialog tk-settings-dialog" aria-labelledby="settingsDialogTitle">
+    <div id="settingsSystemSection" class="tk-settings-card">
+      <div class="tk-settings-row">
+        <div class="tk-settings-card-title">Vault, Backup &amp; Sync</div>
+        <span id="dbBadge" class="mm-badge warn" hidden>⚠ Local Vault</span>
+      </div>
+      <div id="settingsVaultMeta" class="mm-sub">Checking vault status…</div>
+      <div class="tp-btn-grid">
+        <button id="btnBackup" class="mm-icon-btn" type="button">🔒 Backup</button>
+        <button id="btnRefresh" class="mm-icon-btn" type="button">↻ Sync</button>
+        <button id="btnHistory" class="mm-icon-btn" type="button" title="Version History &amp; Semantic Diffs">🕒 History (0)</button>
+        <button id="btnPasskeys" class="mm-icon-btn" type="button" title="Manage WebAuthn Passkeys" hidden>🔑 Passkeys</button>
+      </div>
+    </div>
+    <div id="settingsAppMeta" class="mm-sub">Fastmail &amp; SQLCipher sealed in secrets.sealed.json</div>
+    <div id="settingsConnList" class="conn-test-list"></div>
+    <div id="settingsDisplaySection" class="tk-settings-panel"></div>
+  </dialog>
 
   <dialog id="passkeysDialog" class="tk-modal-dialog" aria-labelledby="passkeysDialogTitle">
     <h1 id="passkeysDialogTitle" class="tk-dialog-title">Passkeys</h1>
@@ -589,6 +583,9 @@
   </script>
   <script>
     {{PASSKEY_CLIENT_JS}}
+  </script>
+  <script>
+    {{SETTINGS_DIALOG_JS}}
   </script>
   <script>
     {{MCP_STAGE2_HOST_JS}}

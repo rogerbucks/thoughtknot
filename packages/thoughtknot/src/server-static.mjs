@@ -66,7 +66,7 @@ const HTTP_BRIDGE_JS = `
         signal: opts && opts.signal,
       });
       const data = await r.json().catch(() => ({}));
-      if (r.status === 403 && data.code === 'auth' && _retryDepth < 1) {
+      if (r.status === 403 && data.code === 'auth' && _retryDepth < 1 && !(opts && opts.skipAuthPrompt)) {
         await signInWithModal();
         return window.__tkHostApi(url, opts, _retryDepth + 1);
       }

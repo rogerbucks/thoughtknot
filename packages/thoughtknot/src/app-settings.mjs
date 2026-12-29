@@ -295,6 +295,9 @@ export function buildAppSettingsStatus(appSettings) {
     return {
       storage: pub.storage,
       locked: pub.locked,
+      hasSealedFile: Boolean(pub.hasSealedFile),
+      tlsConfigured: Boolean(pub.settings.tlsCertPath && pub.settings.tlsKeyPath),
+      stepInOnDoubleClick: Boolean(pub.settings.stepInOnDoubleClick),
       fastmailMailbox: pub.settings.fastmailMailbox,
       fastmailSessionUrl: pub.settings.fastmailSessionUrl,
       sqlcipherUrl: pub.settings.sqlcipherUrl,

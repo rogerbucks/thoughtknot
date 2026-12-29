@@ -219,7 +219,8 @@ test('Fix 6: Private locked status message matches Initialise Private vs Unlock 
 test('Fix 7: Accessibility & polish — ink aria-pressed, float clearance, inline checkbox, zone undo snapshot', () => {
   const appJs = readWeb('app.js');
   const publisherCss = readWeb('publisher.css');
-  const settingsJs = readWeb('settings-view.js');
+  const settingsJs = readWeb('settings-dialog.js');
+  const settingsCss = readWeb('settings-dialog.css');
   const stylesCss = readWeb('styles.css');
 
   // #tool-ink aria-pressed sync in setTool, Escape handling, and view switches.
@@ -235,7 +236,8 @@ test('Fix 7: Accessibility & polish — ink aria-pressed, float clearance, inlin
   );
 
   // App Settings checkbox row renders inline.
-  assert.match(settingsJs, /settings-field settings-checkbox/);
+  assert.match(settingsJs, /tk-settings-checkbox/);
+  assert.match(settingsCss, /\.tk-settings-checkbox\s*\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center/);
   assert.match(stylesCss, /\.settings-checkbox\s*\{[^}]*flex-direction:\s*row[^}]*align-items:\s*center/);
 
   // Zone switching preserves Research workspace and Undo stack when Private is locked.
