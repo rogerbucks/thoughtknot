@@ -8,9 +8,11 @@ import {
   removeNodeTag,
 } from './core-repo-tags-focus.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { handleCoreStage4Routes } from './server-core-stage4-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
-export async function handleCoreTagsAndFocusRoutes({ req, res, method, rest, url, studioDb, actorCtxFrom }) {
+export async function handleCoreTagsAndFocusRoutes(sub) {
+  const { req, res, method, rest, url, studioDb, actorCtxFrom } = sub;
   if (rest === '/tags' && method === 'GET') {
     const tags = listAllTags(studioDb, {
       q: url.searchParams.get('q') || '',
@@ -58,5 +60,5 @@ export async function handleCoreTagsAndFocusRoutes({ req, res, method, rest, url
     return (void sendJson(res, 200, result), true);
   }
 
-  return false;
+  return handleCoreStage4Routes(sub);
 }

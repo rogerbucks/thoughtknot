@@ -135,12 +135,27 @@ export function resolveVisibleInk({
   };
 }
 
-/** Renders the Ink Anywhere visibility control bar (global toggle, per-Container toggle, preserved badge). */
-export function renderInkControls({ doc = globalThis.document, targetEl, containerId, inkSummary, callbacks = {} }) {
+/** Renders the Ink Anywhere visibility & cross-cutting draw control bar (#3121). */
+export function renderInkControls({
+  doc = globalThis.document,
+  targetEl,
+  containerId,
+  inkSummary,
+  drawMode = false,
+  callbacks = {},
+}) {
   if (!targetEl) return;
   targetEl.textContent = '';
   const bar = doc.createElement('div');
-  bar.className = 'tk-ink-controls';
+  bar.className = `tk-ink-controls${drawMode ? ' is-drawing' : ''}`;
+
+  const btnDraw = doc.createElement('button');
+  btnDraw.type = 'button';
+  btnDraw.className = `btn-tiny tk-ink-draw-toggle${drawMode ? ' active' : ''}`;
+  btnDraw.textContent = drawMode ? 'Ink Review: Drawing' : 'Ink Review: Off';
+  btnDraw.setAttribute('aria-pressed', drawMode ? 'true' : 'false');
+  btnDraw.onclick = () => callbacks.onToggleDrawMode?.();
+  bar.appendChild(btnDraw);
 
   const btnGlobal = doc.createElement('button');
   btnGlobal.type = 'button';
@@ -189,4 +204,128 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
     poly.setAttribute('stroke-linejoin', 'round');
     svgEl.appendChild(poly);
   }
+}
+
+/**
+ * Resolves the underlying target object for a cross-cutting Ink stroke (#3121):
+ * - Anchors to an element (`anchor_space: 'element'`) when drawn over a `[data-node-id]` card/media/note.
+ * - Falls back to the active container (`anchor_space: 'container'`) for surface-level markup.
+ */
+export function resolveInkTargetFromElement(targetEl, fallbackContainerId) {
+  const host = typeof targetEl?.closest === 'function' ? targetEl.closest('[data-node-id]') : null;
+  const nodeId = host?.dataset?.nodeId || null;
+  if (nodeId && nodeId !== fallbackContainerId) {
+    const rect = host.getBoundingClientRect?.() || { left: 0, top: 0, width: 100, height: 100 };
+    return { targetId: nodeId, anchorSpace: 'element', rect };
+  }
+  const rect = targetEl?.getBoundingClientRect?.() || { left: 0, top: 0, width: 100, height: 100 };
+  return { targetId: fallbackContainerId, anchorSpace: 'container', rect };
+}
+
+/** Normalizes client pointer points into [0..1] target-local coordinates so Ink moves cleanly with its target. */
+export function normalizePointsToBounds(points = [], rect = { left: 0, top: 0, width: 100, height: 100 }) {
+  const w = Math.max(1, Number(rect?.width) || 100);
+  const h = Math.max(1, Number(rect?.height) || 100);
+  const left = Number(rect?.left) || 0;
+  const top = Number(rect?.top) || 0;
+  return points.map((pt) => {
+    const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt.x);
+    const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt.y);
+    return [Number(((x - left) / w).toFixed(4)), Number(((y - top) / h).toFixed(4))];
+  });
+}
+
+/** Builds a POST /api/core/:zone/ink/annotate payload anchoring normalized strokes to any target object. */
+export function buildObjectAttachedInkPayload({
+  targetId,
+  anchorSpace = 'element',
+  points = [],
+  rect = null,
+  color = '#facc15',
+  width = 2.5,
+  page = null,
+}) {
+  if (!targetId) throw new Error('targetId is required to build object-attached Ink payload.');
+  const normPts = rect ? normalizePointsToBounds(points, rect) : points;
+  const bounds = computeStrokeBounds(normPts);
+  return {
+    target_id: targetId,
+    anchor_space: anchorSpace,
+    strokes: [
+      {
+        seq: 1,
+        coord_unit: rect ? 'norm' : 'px',
+        page,
+        ref_w: rect ? Math.round(rect.width || 0) : null,
+        ref_h: rect ? Math.round(rect.height || 0) : null,
+        ...bounds,
+        path_json: normPts,
+        color,
+        width: Math.max(0.5, Number(width) || 2.5),
+      },
+    ],
+  };
+}
+
+/**
+ * Cross-cutting Global Ink Review controller (#3121):
+ * Separates freehand review Ink from the Ideate canvas so users can toggle Ink Review over any view
+ * and cleanly hide/show Ink in reading mode without mutating strokes.
+ */
+export function createGlobalInkController({ onCommitStroke = null, onStateChange = null } = {}) {
+  const state = {
+    drawMode: false,
+    color: '#facc15',
+    width: 2.5,
+    activeSurface: 'ideate',
+    activeTarget: null,
+    draftPoints: [],
+  };
+
+  return {
+    getState: () => ({ ...state, draftPoints: [...state.draftPoints] }),
+    setSurface(surface) {
+      state.activeSurface = String(surface || 'ideate');
+      onStateChange?.(this.getState());
+    },
+    toggleDrawMode(force) {
+      state.drawMode = typeof force === 'boolean' ? force : !state.drawMode;
+      onStateChange?.(this.getState());
+      return state.drawMode;
+    },
+    setPen({ color, width } = {}) {
+      if (color) state.color = String(color);
+      if (width) state.width = Math.max(0.5, Number(width) || 2.5);
+      onStateChange?.(this.getState());
+    },
+    beginStroke({ targetEl, fallbackContainerId, x, y }) {
+      if (!state.drawMode) return false;
+      state.activeTarget = resolveInkTargetFromElement(targetEl, fallbackContainerId);
+      state.draftPoints = [[x, y]];
+      return true;
+    },
+    appendPoint(x, y) {
+      if (!state.drawMode || !state.activeTarget) return;
+      state.draftPoints.push([x, y]);
+    },
+    endStroke() {
+      if (!state.activeTarget || state.draftPoints.length < 2) {
+        state.activeTarget = null;
+        state.draftPoints = [];
+        return null;
+      }
+      const payload = buildObjectAttachedInkPayload({
+        targetId: state.activeTarget.targetId,
+        anchorSpace: state.activeTarget.anchorSpace,
+        points: state.draftPoints,
+        rect: state.activeTarget.rect,
+        color: state.color,
+        width: state.width,
+      });
+      state.activeTarget = null;
+      state.draftPoints = [];
+      onCommitStroke?.(payload);
+      return payload;
+    },
+  };
 }

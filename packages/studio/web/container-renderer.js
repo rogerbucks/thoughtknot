@@ -15,14 +15,8 @@ export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);
 export const MAX_MIRROR_UNROLLS = 8;
 export const DEFAULT_CHUNK_BUDGET_MS = 8;
-
-export function normalizeChrome(chrome) {
-  return CHROME_MODES.includes(chrome) ? chrome : 'whisper';
-}
-
-export function normalizeNesting(nesting) {
-  return NESTING_STYLES.includes(nesting) ? nesting : 'indented';
-}
+export const normalizeChrome = (chrome) => (CHROME_MODES.includes(chrome) ? chrome : 'whisper');
+export const normalizeNesting = (nesting) => (NESTING_STYLES.includes(nesting) ? nesting : 'indented');
 
 /** Chooses chip, frozen preview, or live preview for an embedded Map. */
 export function resolveEmbeddedMapMode({ childNode, placement, parentNode, parentLayoutMode }) {
@@ -206,6 +200,9 @@ function mountChild(
         placement,
         nodesById,
         edges: ctx.edges,
+        inkStrokes: ctx.inkStrokes,
+        inkVisible: ctx.inkVisible,
+        activeZone: ctx.activeZone,
         altitude: alt,
         callbacks,
       }),
@@ -340,6 +337,9 @@ export function renderContainerTree({
   nodesById,
   placementsByParent,
   edges = [],
+  inkStrokes = [],
+  inkVisible = true,
+  activeZone = 'research',
   overridesByContainer = new Map(),
   activeTabByContainer = new Map(),
   collapsedIds = new Set(),
@@ -361,6 +361,9 @@ export function renderContainerTree({
     placementsByParent,
     allPlacements,
     edges,
+    inkStrokes,
+    inkVisible,
+    activeZone,
     overridesByContainer,
     activeTabByContainer,
     collapsedIds,

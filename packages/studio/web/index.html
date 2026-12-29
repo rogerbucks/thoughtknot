@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/mission-theme.css" />
     <link rel="stylesheet" href="/publisher.css" />
     <link rel="stylesheet" href="/stage2.css" />
+    <link rel="stylesheet" href="/stage4-multimedia-ink.css" />
     <link rel="stylesheet" href="/stage2-slice5.css" />
     <title>ThoughtKnot</title>
   </head>
@@ -52,7 +53,7 @@
 
       <section class="stage" aria-label="Visual whiteboard">
         <div class="canvas-toolbar" role="toolbar" aria-label="Canvas tools">
-          <button id="btn-view-canvas" type="button" class="tool active">Canvas &amp; Ink</button>
+          <button id="btn-view-canvas" type="button" class="tool active">Ideate</button>
           <button id="btn-view-publisher" type="button" class="tool">Publisher Page</button>
           <button id="btn-view-stage2" type="button" class="tool">Stage 2 Layouts</button>
           <label class="inline-label">
@@ -67,7 +68,9 @@
           <button id="tool-select" type="button" class="tool active">Select</button>
           <button id="tool-note" type="button" class="tool">+ Note</button>
           <button id="tool-connect" type="button" class="tool">Connect (From → To)</button>
-          <button id="tool-ink" type="button" class="tool">Draw Ink</button>
+          <button id="tool-ink" type="button" class="tool" data-global-ink-tool="true" aria-pressed="false">
+            Ink Review
+          </button>
           <button id="btn-undo" type="button" class="tool" disabled title="Undo (Cmd/Ctrl+Z)">Undo</button>
           <button id="btn-redo" type="button" class="tool" disabled title="Redo (Cmd/Ctrl+Shift+Z)">Redo</button>
           <button id="btn-delete-selected" type="button" class="tool btn-danger" hidden>Delete Selected</button>
