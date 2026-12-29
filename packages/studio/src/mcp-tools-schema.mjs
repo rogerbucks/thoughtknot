@@ -1,5 +1,6 @@
 // MCP tool catalog and collection allowlists for ThoughtKnot (Tier 2 research only).
 import { APP_URI } from './mcp-html.mjs';
+import { WATCHER_MCP_TOOLS } from './watcher-mcp.mjs';
 
 export const ZONE = 'research';
 
@@ -17,6 +18,7 @@ export const ALLOWED_READ_COLLECTIONS = new Set([
   'feeds',
   'files',
   'journal',
+  'recipes',
   'pages',
   'sections',
   'placements',
@@ -47,6 +49,7 @@ export const APP_WRITABLE_COLLECTIONS = new Set([
   'comments',
   'feeds',
   'files',
+  'recipes',
   'pages',
   'placements',
   'livelists',
@@ -71,6 +74,7 @@ export const LIVE_MISSION_STORES = [
   'risks',
   'issues',
   'situations',
+  ...WATCHER_MCP_TOOLS,
 ];
 
 export const STUDIO_TOOLS = [
@@ -316,4 +320,5 @@ export const STUDIO_TOOLS = [
     },
     _meta: { ui: { visibility: ['app'] } },
   },
+  ...WATCHER_MCP_TOOLS,
 ];

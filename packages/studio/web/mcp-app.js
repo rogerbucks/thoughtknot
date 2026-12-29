@@ -45,6 +45,9 @@
     files: [],
     decisions: [],
     pagePresets: [],
+    watchers: [],
+    watcherTemplates: [],
+    pages: [],
     journal: [],
     missionStores: {},
     derived: null,
@@ -147,6 +150,9 @@
     state.files = Array.isArray(snap.files) ? snap.files : [];
     state.decisions = Array.isArray(snap.decisions) ? snap.decisions : [];
     state.pagePresets = Array.isArray(snap.pagePresets) ? snap.pagePresets : [];
+    state.watchers = Array.isArray(snap.watchers) ? snap.watchers : [];
+    state.watcherTemplates = Array.isArray(snap.watcherTemplates) ? snap.watcherTemplates : [];
+    state.pages = Array.isArray(snap.pages) ? snap.pages : [];
     state.journal = Array.isArray(snap.journal) ? snap.journal : [];
     state.missionStores = snap.missionStores && typeof snap.missionStores === 'object' ? snap.missionStores : {};
     state.derived = snap.derived && typeof snap.derived === 'object' ? snap.derived : null;
@@ -1082,10 +1088,12 @@
       o.selected = t.id === state.activeTopic;
       el.topicSelect.appendChild(o);
     }
-    ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'References', 'Publisher'].forEach((k) => {
-      const btn = $('lens' + k);
-      if (btn) btn.classList.toggle('active', k.toLowerCase() === state.lens);
-    });
+    ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'References', 'Watchers', 'Publisher'].forEach(
+      (k) => {
+        const btn = $('lens' + k);
+        if (btn) btn.classList.toggle('active', k.toLowerCase() === state.lens);
+      },
+    );
     if (el.btnReview) el.btnReview.classList.toggle('active', state.lens === 'review');
     if (el.btnHistory) el.btnHistory.classList.toggle('active', state.lens === 'history');
     const isCanvas = state.lens === 'canvas';
@@ -1442,6 +1450,33 @@
               applySnapshot(r.structuredContent),
             ),
         });
+      } else if (state.lens === 'watchers' && window.__TK_WATCHERS__) {
+        window.__TK_WATCHERS__.renderWatchersLens(el.lensStage, {
+          activeTopic: state.activeTopic,
+          watchers: state.watchers,
+          templates: state.watcherTemplates,
+          items: state.items,
+          sources: state.allSources,
+          risks: getStoreList('risks'),
+          callTool,
+          setStatus,
+          onSelect: (c, r) => openDrawer(c, r),
+          onOpenReferences: () => {
+            state.lens = 'references';
+            state.lastWorkspaceLens = 'references';
+            renderAll();
+          },
+          onOpenPublisher: () => {
+            state.publishContext = 'research';
+            state.lens = 'publisher';
+            renderAll();
+          },
+          onRerender: renderAll,
+          onSnapshot: () =>
+            callTool('studio_app_snapshot', { topic: state.activeTopic }).then((r) =>
+              applySnapshot(r.structuredContent),
+            ),
+        });
       } else if (state.lens === 'review') renderReviewLens(el.lensStage);
       else if (state.lens === 'history') renderHistoryLens(el.lensStage);
     }
@@ -1456,27 +1491,29 @@
     el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
   }
 
-  ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'Publisher'].forEach((k) => {
-    const b = $('lens' + k);
-    if (b)
-      b.onclick = () => {
-        const next = k.toLowerCase();
-        if (next === 'publisher') {
-          if (state.lens === 'publisher') {
-            state.lens = state.lastWorkspaceLens || 'mission';
+  ['Mission', 'Canvas', 'Plan', 'Finance', 'Governance', 'Research', 'References', 'Watchers', 'Publisher'].forEach(
+    (k) => {
+      const b = $('lens' + k);
+      if (b)
+        b.onclick = () => {
+          const next = k.toLowerCase();
+          if (next === 'publisher') {
+            if (state.lens === 'publisher') {
+              state.lens = state.lastWorkspaceLens || 'mission';
+            } else {
+              state.publishContext = state.lastWorkspaceLens || 'mission';
+              state.lens = 'publisher';
+            }
           } else {
-            state.publishContext = state.lastWorkspaceLens || 'mission';
-            state.lens = 'publisher';
+            state.lens = next;
+            state.lastWorkspaceLens = next;
+            state.publishContext = next;
+            if (state.lens === 'mission') state.missionStore = 'goals';
           }
-        } else {
-          state.lens = next;
-          state.lastWorkspaceLens = next;
-          state.publishContext = next;
-          if (state.lens === 'mission') state.missionStore = 'goals';
-        }
-        renderAll();
-      };
-  });
+          renderAll();
+        };
+    },
+  );
   if (el.btnReview) {
     el.btnReview.onclick = () => {
       state.lens = state.lens === 'review' ? state.lastWorkspaceLens || 'mission' : 'review';

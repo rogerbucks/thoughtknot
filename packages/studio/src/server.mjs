@@ -31,6 +31,7 @@ import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static
 import { SqlCipherHttpAdapter } from './sqlcipher-adapter.mjs';
 import { loadTlsOptions } from './tls-setup.mjs';
 import { VaultStore } from './vault-store.mjs';
+import { handleWatcherRoutes, startWatcherScheduler } from './watcher-daemon.mjs';
 
 function isAllowedHostHeader(hostHeader) {
   if (!hostHeader) return false;
@@ -94,6 +95,7 @@ async function dispatchRequest(req, res, deps) {
     ctx.sess = requireSession(req, method, deps.sessions);
     if (await handleHostRoutes(ctx)) return;
     if (await handleZoneAndRpcRoutes(ctx)) return;
+    if (await handleWatcherRoutes(ctx)) return;
     if (await handleSqlCipherRoutes(ctx)) return;
     if (await handleAiRoutes(ctx)) return;
     sendJson(res, 404, { error: 'Unknown API route.' });
@@ -117,6 +119,9 @@ export function createStudioServer({
   tlsCertPath = '',
   tlsKeyPath = '',
   autoLockMs = Number(process.env.STUDIO_AUTO_LOCK_MS || 30 * 60 * 1000),
+  startWatchers = false,
+  watcherPollMs = 60_000,
+  fetchImpl = globalThis.fetch,
 } = {}) {
   const appSettings = settingsStore || new AppSettingsStore({ configDir });
   const savedCfg = appSettings.getSettings();
@@ -138,6 +143,7 @@ export function createStudioServer({
     omlx,
     sqlcipher: sqlcipherAdapter,
     settingsStore: appSettings,
+    fetchImpl,
   });
   const sseClients = new Set();
   const sessions = new Map();
@@ -153,7 +159,17 @@ export function createStudioServer({
     }
   });
 
-  const deps = { store, accessSecret, omlx, sqlcipherAdapter, appSettings, studioRpc, sseClients, sessions };
+  const deps = { store, accessSecret, omlx, sqlcipherAdapter, appSettings, studioRpc, sseClients, sessions, fetchImpl };
+  const watcherScheduler = startWatchers
+    ? startWatcherScheduler({
+        store,
+        zone: 'research',
+        pollMs: watcherPollMs,
+        omlxClient: omlx,
+        settingsStore: appSettings,
+        fetchImpl,
+      })
+    : null;
   const handler = (req, res) => dispatchRequest(req, res, deps);
   const server = tlsOpts
     ? https.createServer({ cert: tlsOpts.cert, key: tlsOpts.key, minVersion: 'TLSv1.2' }, handler)
@@ -170,6 +186,7 @@ export function createStudioServer({
     return origClose(cb);
   };
   server.on('close', () => {
+    watcherScheduler?.stop();
     unsubscribe();
     store.lockPrivate();
     sessions.clear();

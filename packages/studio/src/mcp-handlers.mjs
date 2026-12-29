@@ -20,6 +20,7 @@ import {
 } from './mcp-html.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
 import { LIVE_MISSION_STORES, STUDIO_TOOLS, ZONE } from './mcp-tools-schema.mjs';
+import { WATCHER_TEMPLATES } from './watcher-config.mjs';
 
 export { APP_URI, SERVER_INFO, buildMcpAppHtml, expandHome, loadUserStudioConfig };
 
@@ -102,6 +103,8 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensur
     if (!Array.isArray(missionStores[ls]) || missionStores[ls].length === 0) missionStores[ls] = store.list(ZONE, ls);
   }
   const pagePresets = store.list(ZONE, 'page_presets');
+  const watchers = store.list(ZONE, 'recipes').filter((r) => r && r.kind === 'watcher');
+  const pages = store.list(ZONE, 'pages');
   const journal = store
     .list(ZONE, 'journal')
     .slice()
@@ -132,6 +135,9 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensur
     files,
     decisions,
     pagePresets,
+    watchers,
+    watcherTemplates: WATCHER_TEMPLATES,
+    pages,
     journal,
     counts: {
       topics: topics.length,
@@ -148,6 +154,7 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensur
       comments: comments.length,
       feeds: feeds.length,
       files: files.length,
+      watchers: watchers.length,
       journal: journal.length,
     },
   };
@@ -221,6 +228,7 @@ export function createStudioMcpHandler({
   settingsStore = null,
   omlx = new OmlxClient(),
   sqlcipher = null,
+  fetchImpl = globalThis.fetch,
 } = {}) {
   const userCfg = loadUserStudioConfig(configPath);
   const appSettings =
@@ -282,7 +290,17 @@ export function createStudioMcpHandler({
     collectStudioSnapshot(store, sqlcipherAdapter, appSettings, ensureStarterTopic, requestedTopic);
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
-  const ctx = { store, omlx, sqlcipherAdapter, makeId, ensureStarterTopic, recordJournal, collectSnapshot };
+  const ctx = {
+    store,
+    omlx,
+    sqlcipherAdapter,
+    appSettings,
+    fetchImpl,
+    makeId,
+    ensureStarterTopic,
+    recordJournal,
+    collectSnapshot,
+  };
   const handleRequest = (msg) => handleMcpRequest(msg, ctx, loadBridgeJs);
 
   return { store, handleRequest };
