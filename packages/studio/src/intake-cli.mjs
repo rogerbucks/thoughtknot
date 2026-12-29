@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
+import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
 import { DEFAULT_COLLECTION, DEFAULT_MAX_FILE_BYTES, DEFAULT_TOPIC, shouldSkipEntry } from './intake-validate.mjs';
 
@@ -187,6 +188,13 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
   }
   tierForZone(opts.zone);
   const store = new VaultStore(opts.vault, { autoLockMs: opts.mode === 'watch' ? 0 : 30 * 60 * 1000 });
+  const coordinator =
+    opts.zone === 'research' ? new StudioSqliteCoordinator({ vaultRoot: opts.vault, ownerRole: 'cli' }) : null;
+  const unsubSync = coordinator
+    ? store.onChange((evt) => {
+        if (evt.zone === 'research') coordinator.mirrorVaultChange(evt, store);
+      })
+    : null;
   if (opts.zone === 'private') {
     const pass = process.env[opts.passphraseEnv];
     if (!pass) {
@@ -248,6 +256,9 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
     console.log(opts.json ? JSON.stringify(result, null, 2) : formatTextResult(result, 'once'));
     return 0;
   } finally {
+    unsubSync?.();
+    coordinator?.close();
     store.lockPrivate();
+    store.close();
   }
 }

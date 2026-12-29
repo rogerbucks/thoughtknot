@@ -28,7 +28,7 @@ import {
   timingSafeEqualStr,
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
-import { SqlCipherHttpAdapter } from './sqlcipher-adapter.mjs';
+import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { loadTlsOptions } from './tls-setup.mjs';
 import { VaultStore } from './vault-store.mjs';
 import { handleWatcherRoutes, startWatcherScheduler } from './watcher-daemon.mjs';
@@ -108,11 +108,41 @@ async function dispatchRequest(req, res, deps) {
   }
 }
 
+function wirePrivateSqliteLifecycle(store, coordinator) {
+  const openIfUnlocked = () => {
+    if (store.keyRing.isUnlocked()) coordinator.openPrivate(store.keyRing);
+  };
+  for (const method of ['init', 'unlockWithPassphrase', 'unlockWithRecoveryKey']) {
+    const orig = store.keyRing[method].bind(store.keyRing);
+    store.keyRing[method] = (...args) => {
+      const res = orig(...args);
+      openIfUnlocked();
+      return res;
+    };
+  }
+  for (const method of ['initAsync', 'unlockWithPassphraseAsync']) {
+    const orig = store.keyRing[method].bind(store.keyRing);
+    store.keyRing[method] = async (...args) => {
+      const res = await orig(...args);
+      openIfUnlocked();
+      return res;
+    };
+  }
+  const origLock = store.keyRing.lock.bind(store.keyRing);
+  store.keyRing.lock = () => {
+    coordinator.lockPrivate();
+    return origLock();
+  };
+}
+
 export function createStudioServer({
   vaultRoot = process.env.STUDIO_VAULT_ROOT || path.join(os.homedir(), '.thoughtknot', 'studio-vault'),
   accessSecret = process.env.STUDIO_SESSION_SECRET || crypto.randomBytes(24).toString('hex'),
   omlx = new OmlxClient(),
   sqlcipher = null,
+  researchKeyProvider = null,
+  researchKeyHex = null,
+  dbPollMs = 500,
   settingsStore = null,
   configDir = process.env.STUDIO_CONFIG_DIR || path.join(os.homedir(), '.config', 'thoughtknot'),
   tls = null,
@@ -124,31 +154,28 @@ export function createStudioServer({
   fetchImpl = globalThis.fetch,
 } = {}) {
   const appSettings = settingsStore || new AppSettingsStore({ configDir });
-  const savedCfg = appSettings.getSettings();
   const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
   const store = new VaultStore(vaultRoot, { autoLockMs, keepIndexOpen: true });
-  let sealedSqlToken = '';
-  try {
-    sealedSqlToken = appSettings.getSecret('sqlcipherToken');
-  } catch {
-    sealedSqlToken = '';
-  }
-  const sqlToken = sealedSqlToken || process.env.STUDIO_SQLCIPHER_TOKEN || '';
-  const sqlUrl = savedCfg.sqlcipherUrl || process.env.STUDIO_SQLCIPHER_URL || 'http://127.0.0.1:8788';
-  const sqlcipherAdapter =
-    sqlcipher || (sqlToken ? new SqlCipherHttpAdapter({ baseUrl: sqlUrl, token: sqlToken }) : null);
+  const coordinator = new StudioSqliteCoordinator({
+    vaultRoot,
+    ownerRole: 'server',
+    keyProvider: researchKeyProvider,
+    keyHex: researchKeyHex,
+  });
+  wirePrivateSqliteLifecycle(store, coordinator);
+  const sqlcipherAdapter = sqlcipher || coordinator.missionAdapter || null;
   const studioRpc = createStudioMcpHandler({
     vaultRoot,
     store,
     omlx,
     sqlcipher: sqlcipherAdapter,
+    coordinator,
     settingsStore: appSettings,
     fetchImpl,
   });
   const sseClients = new Set();
   const sessions = new Map();
-
-  const unsubscribe = store.onChange((evt) => {
+  const broadcastSse = (evt) => {
     const payload = `data: ${JSON.stringify(evt)}\n\n`;
     for (const res of sseClients) {
       try {
@@ -157,7 +184,13 @@ export function createStudioServer({
         sseClients.delete(res);
       }
     }
+  };
+
+  const unsubscribe = store.onChange((evt) => {
+    coordinator.mirrorVaultChange(evt, store);
+    broadcastSse(evt);
   });
+  coordinator.startDataVersionPolling({ intervalMs: dbPollMs, onExternalChange: broadcastSse });
 
   const deps = { store, accessSecret, omlx, sqlcipherAdapter, appSettings, studioRpc, sseClients, sessions, fetchImpl };
   const watcherScheduler = startWatchers
@@ -189,11 +222,12 @@ export function createStudioServer({
     watcherScheduler?.stop();
     unsubscribe();
     store.lockPrivate();
+    coordinator.close();
     store.close();
     sessions.clear();
     closeSseClients();
   });
-  return { server, store, appSettings, accessSecret, protocol, tlsEnabled: Boolean(tlsOpts) };
+  return { server, store, coordinator, appSettings, accessSecret, protocol, tlsEnabled: Boolean(tlsOpts) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

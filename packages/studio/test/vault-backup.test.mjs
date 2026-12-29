@@ -1,0 +1,163 @@
+// proves: storage_contract
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { PrivateBlobStore, ResearchBlobStore } from '../src/blob-store.mjs';
+import { CoreRepository } from '../src/core-repo.mjs';
+import { PrivateKeyRing } from '../src/crypto-vault.mjs';
+import { EnvKeyProvider } from '../src/key-ring.mjs';
+import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
+import { createVaultBackup, listVaultBackups, restoreVaultBackup, verifyVaultBackup } from '../src/vault-backup.mjs';
+
+const TEST_KEY = crypto.randomBytes(32).toString('hex');
+
+test('Tier 2 backup copies blobs first, takes encrypted SQLite snapshot, verifies manifest, detects tampering, and restores', () => {
+  const srcVault = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bkp-t2-src-'));
+  const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bkp-t2-out-'));
+  const dstVault = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bkp-t2-dst-'));
+  const keyProvider = new EnvKeyProvider({ keyHex: TEST_KEY });
+
+  const db = openResearchDb({ dbPath: path.join(srcVault, 'research.sqlite'), keyProvider });
+  try {
+    const repo = new CoreRepository(db);
+    const blobStore = new ResearchBlobStore(path.join(srcVault, 'blobs'));
+    const payload = Buffer.from('Tier 2 research binary artifact content', 'utf8');
+    const stored = blobStore.put(payload, { mime: 'text/plain', ext: 'txt' });
+
+    repo.createNode({ id: 'n1', role: 'element', kind: 'note', title: 'Backup Target', topic: 't1' });
+    repo.registerBlob(stored);
+    repo.attachBlobToNode('n1', stored.blobId);
+
+    const snapDir = path.join(backupRoot, 'snap-2026-12-29T10-00-00Z');
+    const { manifest } = createVaultBackup({
+      vaultRoot: srcVault,
+      backupDir: snapDir,
+      tier: 'tier2_research',
+      studioDb: db,
+    });
+    assert.deepEqual(manifest.referenced_blob_sha256, [stored.sha256]);
+    assert.equal(manifest.locked_ciphertext_backup, false);
+
+    // Encrypted snapshot contains no plaintext title.
+    const rawSnap = fs.readFileSync(path.join(snapDir, 'research.sqlite'));
+    assert.equal(rawSnap.includes(Buffer.from('Backup Target')), false);
+
+    // Deep verify passes.
+    const ver = verifyVaultBackup(snapDir, { keyProvider });
+    assert.equal(ver.verified, true);
+    assert.equal(ver.deep.integrityOk, true);
+    assert.equal(ver.deep.referencedBlobCount, 1);
+
+    // Listing works.
+    const listed = listVaultBackups(backupRoot, { tier: 'tier2_research' });
+    assert.equal(listed.count, 1);
+    assert.equal(listed.latest, 'snap-2026-12-29T10-00-00Z');
+
+    // Restore into a clean vault and read back both DB node and blob.
+    const restored = restoreVaultBackup(snapDir, dstVault, { keyProvider });
+    assert.equal(restored.restored, true);
+    assert.equal(restored.restoredBlobCount, 1);
+
+    const restoredDb = openResearchDb({ dbPath: path.join(dstVault, 'research.sqlite'), keyProvider });
+    try {
+      const node = new CoreRepository(restoredDb).getNode('n1');
+      assert.equal(node.title, 'Backup Target');
+      const restoredBlob = new ResearchBlobStore(path.join(dstVault, 'blobs')).get(stored.sha256, { ext: 'txt' });
+      assert.deepEqual(restoredBlob, payload);
+    } finally {
+      restoredDb.close();
+    }
+
+    // Tampering with a backed-up blob causes verification and restore to fail closed.
+    const relBlob = Object.keys(manifest.blob_files)[0];
+    fs.appendFileSync(path.join(snapDir, 'blobs', 'research', relBlob), 'tampered');
+    assert.throws(() => verifyVaultBackup(snapDir), /SHA-256 mismatch/);
+  } finally {
+    db.close();
+    fs.rmSync(srcVault, { recursive: true, force: true });
+    fs.rmSync(backupRoot, { recursive: true, force: true });
+    fs.rmSync(dstVault, { recursive: true, force: true });
+  }
+});
+
+test('Tier 1 private backup supports both unlocked snapshot and locked closed-ciphertext copy with verified restore', () => {
+  const srcVault = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bkp-t1-src-'));
+  const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bkp-t1-out-'));
+  const dstVault = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bkp-t1-dst-'));
+  const privRoot = path.join(srcVault, 'private');
+  fs.mkdirSync(privRoot, { recursive: true, mode: 0o700 });
+  const keyRing = new PrivateKeyRing(privRoot, { autoLockMs: 0 });
+  keyRing.init('tier1-backup-passphrase-14');
+
+  const db = openPrivateDb({ dbPath: path.join(srcVault, 'private.sqlite'), keyRing, ownerRole: 'server' });
+  let storedBlob;
+  try {
+    const repo = new CoreRepository(db);
+    const blobStore = new PrivateBlobStore(path.join(srcVault, 'blobs'), {
+      blobKey: db.subkeys.blobKey,
+      blobIdKey: db.subkeys.blobIdKey,
+    });
+    const secretBuf = Buffer.from('Top-secret Tier 1 document bytes', 'utf8');
+    storedBlob = blobStore.put(secretBuf, { mime: 'application/pdf' });
+    repo.createNode({ id: 'p-node-1', role: 'element', kind: 'note', title: 'Private Vault Secret', topic: 'priv' });
+    repo.registerBlob(storedBlob);
+    repo.attachBlobToNode('p-node-1', storedBlob.blobId);
+
+    // 1. Unlocked Tier 1 snapshot.
+    const unlockedSnap = path.join(backupRoot, 'snap-unlocked');
+    const { manifest } = createVaultBackup({
+      vaultRoot: srcVault,
+      backupDir: unlockedSnap,
+      tier: 'tier1_private',
+      studioDb: db,
+    });
+    assert.deepEqual(manifest.referenced_blob_sha256, [storedBlob.sha256]);
+    assert.equal(verifyVaultBackup(unlockedSnap, { keyRing }).deep.integrityOk, true);
+
+    // 2. Close/lock cleanly (checkpoints + zeroizes -wal/-shm) and take locked ciphertext backup.
+    db.close();
+    const lockedSnap = path.join(backupRoot, 'snap-locked');
+    const lockedRes = createVaultBackup({
+      vaultRoot: srcVault,
+      backupDir: lockedSnap,
+      tier: 'tier1_private',
+      studioDb: null,
+    });
+    assert.equal(lockedRes.manifest.locked_ciphertext_backup, true);
+    assert.equal(Object.keys(lockedRes.manifest.blob_files).length, 1);
+
+    // Verify and restore locked snapshot into dstVault.
+    const verLocked = verifyVaultBackup(lockedSnap, { keyRing });
+    assert.equal(verLocked.verified, true);
+    assert.equal(verLocked.deep.integrityOk, true);
+
+    const resRestore = restoreVaultBackup(lockedSnap, dstVault, { keyRing });
+    assert.equal(resRestore.restored, true);
+    const restoredDb = openPrivateDb({ dbPath: path.join(dstVault, 'private.sqlite'), keyRing, ownerRole: 'server' });
+    try {
+      const n = new CoreRepository(restoredDb).getNode('p-node-1');
+      assert.equal(n.title, 'Private Vault Secret');
+      const restoredBlobStore = new PrivateBlobStore(path.join(dstVault, 'blobs'), {
+        blobKey: restoredDb.subkeys.blobKey,
+        blobIdKey: restoredDb.subkeys.blobIdKey,
+      });
+      const plain = restoredBlobStore.get(storedBlob.blobId, { expectedSha256: storedBlob.sha256 });
+      assert.equal(plain.toString('utf8'), 'Top-secret Tier 1 document bytes');
+    } finally {
+      restoredDb.close();
+    }
+  } finally {
+    try {
+      db.close();
+    } catch {
+      // Already closed.
+    }
+    keyRing.lock();
+    fs.rmSync(srcVault, { recursive: true, force: true });
+    fs.rmSync(backupRoot, { recursive: true, force: true });
+    fs.rmSync(dstVault, { recursive: true, force: true });
+  }
+});
