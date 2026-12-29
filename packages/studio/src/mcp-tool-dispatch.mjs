@@ -3,6 +3,7 @@ import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
 import { composePage } from './publisher.mjs';
+import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 
@@ -107,6 +108,35 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
   return okRes(id, `Proposed note items/${recId} in research/ (trust_status="not checked").`, saved);
 }
 
+function handleReferenceTools(id, toolName, args, { store }) {
+  if (toolName === 'studio_capture_reference') {
+    const out = captureReference(store, { ...args, zone: ZONE, source: 'mcp_reference_capture' });
+    return okRes(
+      id,
+      `${out.status === 'duplicate' ? 'Duplicate reference' : 'Captured reference'} sources/${out.record.id} (trust_status="${out.record.trust_status}").`,
+      out,
+    );
+  }
+  if (toolName === 'studio_cite_reference') {
+    const out = citeReference(store, {
+      zone: ZONE,
+      referenceId: String(args.referenceId || ''),
+      targetCollection: String(args.targetCollection || ''),
+      targetId: String(args.targetId || ''),
+      topic: args.topic ? String(args.topic) : null,
+      spanId: args.spanId ? String(args.spanId) : null,
+      quote: args.quote ? String(args.quote) : '',
+      why: args.why ? String(args.why) : '',
+    });
+    return okRes(
+      id,
+      `Cited sources/${args.referenceId} from ${args.targetCollection}/${args.targetId} (${out.domain}, trust_status="not checked").`,
+      out,
+    );
+  }
+  return null;
+}
+
 async function handleProposeAndComposeTools(id, toolName, args, ctx) {
   const { store, omlx, makeId, ensureStarterTopic } = ctx;
   if (toolName === 'studio_propose_note') return handleProposeNote(id, args, ctx);
@@ -179,6 +209,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
   if (toolName === 'studio_intake_run') {
     const out = await runIntake(store, {
       zone: ZONE,
+      collection: args.collection || 'items',
       ocrMode: args.ocrMode || 'none',
       topic: args.topic || 'workspace-main',
       goalIds: args.goalId ? [String(args.goalId)] : [],
@@ -311,6 +342,8 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
     if (r1) return r1;
     const r2 = await handleProposeAndComposeTools(id, toolName, args, ctx);
     if (r2) return r2;
+    const rRef = handleReferenceTools(id, toolName, args, ctx);
+    if (rRef) return rRef;
     const r3 = await handleAppWriteTools(id, toolName, args, ctx);
     if (r3) return r3;
     return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${String(toolName)}` } };

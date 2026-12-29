@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { applyBackupImport } from './backup-import.mjs';
 import { runIntake } from './intake.mjs';
+import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
@@ -158,6 +159,22 @@ export async function handleZoneAndRpcRoutes({ req, res, method, pathname, url, 
       ocrMode: body.ocrMode || 'none',
       omlxClient: omlx,
     });
+    sendJson(res, 200, result);
+    return true;
+  }
+  const refCaptureMatch = /^\/api\/zones\/(research|private)\/references\/capture$/.exec(pathname);
+  if (method === 'POST' && refCaptureMatch) {
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Request body must be a JSON object.');
+    const result = captureReference(store, { ...body, zone: refCaptureMatch[1], source: 'http_reference_capture' });
+    sendJson(res, result.status === 'captured' ? 201 : 200, result);
+    return true;
+  }
+  const refCiteMatch = /^\/api\/zones\/(research|private)\/references\/cite$/.exec(pathname);
+  if (method === 'POST' && refCiteMatch) {
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Request body must be a JSON object.');
+    const result = citeReference(store, { ...body, zone: refCiteMatch[1] });
     sendJson(res, 200, result);
     return true;
   }

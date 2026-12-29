@@ -170,13 +170,65 @@ export const STUDIO_TOOLS = [
   {
     name: 'studio_intake_run',
     title: 'Run Research Inbox Intake',
-    description: 'Process files dropped in research/inbox/ into ThoughtKnot Studio (Tier 2 only).',
+    description:
+      'Process files dropped in research/inbox/ into ThoughtKnot Studio (Tier 2 only). Set collection="sources" to file them in the shared References library.',
     inputSchema: {
       type: 'object',
       properties: {
+        collection: { type: 'string', enum: ['items', 'entities', 'sources'] },
         ocrMode: { type: 'string', enum: ['none', 'mock', 'omlx'] },
         topic: { type: 'string' },
         goalId: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'studio_capture_reference',
+    title: 'Capture Reference Document',
+    description:
+      'Capture an email, PDF, CSV, or statement into the Tier 2 shared References library (sources/). Deduplicates by SHA-256 or email_message_id and always stamps trust_status="not checked".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string' },
+        title: { type: 'string' },
+        filename: { type: 'string' },
+        mime: { type: 'string' },
+        bodyText: { type: 'string' },
+        rawBase64: { type: 'string' },
+        refType: { type: 'string' },
+        issuer: { type: 'string' },
+        docDate: { type: 'string' },
+        periodStart: { type: 'string' },
+        periodEnd: { type: 'string' },
+        emailMessageId: { type: 'string' },
+        subject: { type: 'string' },
+        from: { type: 'string' },
+        to: { type: 'string' },
+        accountRef: { type: 'string' },
+        parentRefId: { type: 'string' },
+        supersedes: { type: 'string' },
+        goalIds: { type: 'array', items: { type: 'string' } },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  {
+    name: 'studio_cite_reference',
+    title: 'Cite Reference From Research or Planning',
+    description:
+      'Link any Research record (items, questions, decisions, plans) or Planning record (goals, contracts, spend, assets, risks) to a canonical sources/ Reference (always trust_status="not checked").',
+    inputSchema: {
+      type: 'object',
+      required: ['referenceId', 'targetCollection', 'targetId'],
+      properties: {
+        referenceId: { type: 'string' },
+        targetCollection: { type: 'string' },
+        targetId: { type: 'string' },
+        topic: { type: 'string' },
+        spanId: { type: 'string' },
+        quote: { type: 'string' },
+        why: { type: 'string' },
       },
     },
   },

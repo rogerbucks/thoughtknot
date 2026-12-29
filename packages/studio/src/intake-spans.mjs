@@ -345,3 +345,36 @@ export function moveResearchDuplicate(zoneDir, sourcePath) {
   fs.renameSync(sourcePath, destPath);
   return path.posix.join('inbox', '_duplicates', path.basename(destPath));
 }
+
+export function handleDuplicateFile({ zone, zoneDir, filePath, name, sha256, existing, summary }) {
+  if (zone === 'private') {
+    try {
+      fs.unlinkSync(filePath);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return;
+      throw err;
+    }
+    summary.items.push({
+      status: 'duplicate',
+      sha256,
+      duplicate_of: `${existing.collection}/${existing.id}`,
+      action: 'removed_plaintext_duplicate',
+    });
+  } else {
+    let moved;
+    try {
+      moved = moveResearchDuplicate(zoneDir, filePath);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return;
+      throw err;
+    }
+    summary.items.push({
+      status: 'duplicate',
+      original_filename: name,
+      sha256,
+      duplicate_of: `${existing.collection}/${existing.id}`,
+      moved_to: moved,
+    });
+  }
+  summary.duplicates += 1;
+}
