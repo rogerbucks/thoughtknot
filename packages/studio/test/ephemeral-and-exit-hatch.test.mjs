@@ -49,7 +49,7 @@ test('Ephemeral Surface 3-tier protection runs fixed-point BFS Strong promotion,
     repo.createPlacement({ parent_id: savedRoot.id, child_id: ephemA.id }, { actorKind: 'human', now: DAY0 });
     repo.createPlacement({ parent_id: ephemA.id, child_id: ephemB.id }, { actorKind: 'human', now: DAY0 });
 
-    // Medium: linked via a Saved human edge -> paused_linked (expiry paused).
+    // Medium: linked through a Saved human edge -> paused_linked (expiry paused).
     const ephemMed = repo.createNode(
       { id: 'ephem-med', role: 'container', kind: 'map', title: 'Med', topic: 't', persistence: 'ephemeral' },
       { actorKind: 'human', now: DAY0 },

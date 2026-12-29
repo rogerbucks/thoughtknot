@@ -1,6 +1,6 @@
 // Zero-Lock-In Canonical Interchange Bundle (#3115 Slice 2).
 // Exports and imports a deterministic bundle (manifest.json + RFC 8785 sorted .jsonl tables +
-// datasets/*.csv + blobs/) verified via dbA -> bundle -> dbB exact hash parity.
+// datasets/*.csv + blobs/) verified through dbA -> bundle -> dbB exact hash parity.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';

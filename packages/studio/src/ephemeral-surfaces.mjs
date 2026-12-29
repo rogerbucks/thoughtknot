@@ -128,7 +128,7 @@ function hasStrongNodeReference(db, node, savedHumanIds, officialOrDecisionIds) 
 }
 
 function hasMediumNodeReference(db, node, savedHumanIds, savedGroupingIds) {
-  // 1. Linked via a Saved human edge (excluding element-pinned annotates).
+  // 1. Linked through a Saved human edge (excluding element-pinned annotates).
   const edges = db
     .prepare(
       `SELECT from_id, to_id, kind, anchor_space FROM edges

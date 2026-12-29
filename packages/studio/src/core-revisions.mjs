@@ -232,9 +232,9 @@ export function compactRevisions(studioDb, { olderThanIso } = {}) {
 }
 
 /**
- * True purge for Tier 1 (and explicit human purge):
- * deletes prior revisions, removes the record + FTS5 + soft-deleted ink_strokes,
- * writes a content-free tombstone, and for Tier 1 runs secure_delete + wal_checkpoint(TRUNCATE).
+ * True human purge for Tier 1 and explicit deletes.
+ * Deletes prior revisions, removes the record, FTS5 entry, and soft-deleted ink strokes, and writes a content-free tombstone.
+ * For Tier 1, enforces secure_delete and runs wal_checkpoint(TRUNCATE).
  */
 export function purgeRecord(
   studioDb,
