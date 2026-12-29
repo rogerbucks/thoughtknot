@@ -74,17 +74,17 @@ export function closeEphemeralSurface(
   }).result;
 }
 
-function hasStrongNodeReference(db, node, savedHumanIds, officialOrDecisionIds) {
+function hasStrongNodeReference(db, node, savedHumanIds, officialOrDecisionIds, savedGroupingIds) {
   const props = parseJsonSafe(node.properties_json);
   // 5. Explicitly renamed or pinned by a human.
   if (node.updated_by_kind === 'human' && (props.pinned === true || props.renamed_by_human === true)) {
     return 'human_pin_or_rename';
   }
-  // 1. Placed in a Saved human Container/Note.
+  // 1. Placed in a Saved human Container/Note (Research Groupings are Medium-reference protection, not Strong).
   const parentPlacements = db
     .prepare('SELECT parent_id FROM placements WHERE child_id = ? AND deleted_at IS NULL AND created_by_kind = ?')
     .all(node.id, 'human');
-  if (parentPlacements.some((p) => savedHumanIds.has(p.parent_id))) {
+  if (parentPlacements.some((p) => savedHumanIds.has(p.parent_id) && !savedGroupingIds.has(p.parent_id))) {
     return 'placed_in_saved_container';
   }
   // 2. Surface-level annotates edge (anchor_space = 'container') from a Saved human node.
@@ -148,7 +148,10 @@ function hasMediumNodeReference(db, node, savedHumanIds, savedGroupingIds) {
   return null;
 }
 
-function promoteStrongSurfaces(db, { privacyTier, savedHumanIds, officialOrDecisionIds, txId, now, source, actorId }) {
+function promoteStrongSurfaces(
+  db,
+  { privacyTier, savedHumanIds, officialOrDecisionIds, savedGroupingIds, txId, now, source, actorId },
+) {
   const promotedNodes = [];
   const promotedOverrides = [];
   let changed = true;
@@ -163,7 +166,7 @@ function promoteStrongSurfaces(db, { privacyTier, savedHumanIds, officialOrDecis
       )
       .all(privacyTier);
     for (const node of ephemeralNodes) {
-      const reason = hasStrongNodeReference(db, node, savedHumanIds, officialOrDecisionIds);
+      const reason = hasStrongNodeReference(db, node, savedHumanIds, officialOrDecisionIds, savedGroupingIds);
       if (!reason) continue;
       db.prepare(
         `UPDATE nodes
@@ -311,6 +314,7 @@ export function sweepEphemeralSurfaces(
       privacyTier: studioDb.privacyTier,
       savedHumanIds,
       officialOrDecisionIds,
+      savedGroupingIds,
       txId,
       now,
       source,

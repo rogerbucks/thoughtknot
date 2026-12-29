@@ -3,15 +3,79 @@
 import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
 import { evaluateFocusFilter, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
+import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
+import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
 import { executeSlashCommand } from './slash-commands.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
+function renderGroupingsSection(ctx, groupings, activeGrouping) {
+  const { doc, ui, local, api, coreBase, setStatus, loadStage, renderStage } = ctx;
+  const selectedNode = local.nodes.find((n) => n.id === local.selectedNodeId) || null;
+  renderResearchGroupingsBar({
+    doc,
+    targetEl: ui.focusHost,
+    groupings,
+    activeGroupingId: activeGrouping?.id || null,
+    selectedNode,
+    callbacks: {
+      onSelectGrouping: (gid) => {
+        local.activeGroupingId = gid;
+        local.activeContainerId = gid || local.rootNodeId;
+        renderStage();
+      },
+      onCreateGrouping: async (payload) => {
+        const out = await api(`${coreBase()}/groupings`, { method: 'POST', body: payload });
+        local.activeGroupingId = out.grouping?.id || null;
+        local.activeContainerId = local.activeGroupingId || local.rootNodeId;
+        await loadStage();
+        setStatus(`Created research grouping "${payload.title}".`);
+      },
+      onSaveGrouping: async (grp) => {
+        await api(`${coreBase()}/groupings/${encodeURIComponent(grp.id)}/save`, {
+          method: 'POST',
+          body: { expected_rev: grp.rev },
+        });
+        await loadStage();
+        setStatus(`Saved grouping "${grp.title}" (bundled ephemeral surfaces protected).`);
+      },
+      onAddMember: async (gid, memberId) => {
+        await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/members`, {
+          method: 'POST',
+          body: { member_ids: [memberId] },
+        });
+        await loadStage();
+      },
+      onRemoveMember: async (gid, memberId) => {
+        await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/members/${encodeURIComponent(memberId)}`, {
+          method: 'DELETE',
+        });
+        await loadStage();
+      },
+      onAnnotateGrouping: async (gid, text) => {
+        await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/annotations`, {
+          method: 'POST',
+          body: { text },
+        });
+        await loadStage();
+        setStatus('Added annotation to research grouping.');
+      },
+    },
+  });
+}
+
 export function renderFocusSection(ctx) {
   const { doc, ui, local, renderStage } = ctx;
+  const groupings = listGroupingsFromState(local.nodes, local.placements);
+  const activeGrouping = groupings.find((g) => g.id === local.activeGroupingId) || null;
+  const groupingMemberIds = getGroupingMemberSet(activeGrouping?.id || null, local.placements);
+  const scopedNodes = groupingMemberIds
+    ? local.nodes.filter((n) => n.id === activeGrouping.id || groupingMemberIds.has(n.id))
+    : local.nodes;
+
   const focusEval = evaluateFocusFilter({
-    nodes: local.nodes,
+    nodes: scopedNodes,
     edges: local.edges,
     placements: local.placements,
     filter: local.focusFilter,
@@ -20,7 +84,7 @@ export function renderFocusSection(ctx) {
     doc,
     targetEl: ui.focusHost,
     evaluation: focusEval,
-    topics: local.nodes.map((n) => n.topic),
+    topics: scopedNodes.map((n) => n.topic),
     allTags: local.tags,
     peekingAll: local.peekingAll,
     callbacks: {
@@ -39,6 +103,33 @@ export function renderFocusSection(ctx) {
       },
     },
   });
+
+  const searchEval = evaluateClientSearch({
+    nodes: local.nodes,
+    params: local.searchParams || { q: local.searchQuery || '' },
+    focusEvaluation: focusEval,
+    groupingMemberIds,
+  });
+  renderSearchFilterBar({
+    doc,
+    targetEl: ui.focusHost,
+    params: searchEval.params,
+    evaluation: searchEval,
+    activeGrouping,
+    callbacks: {
+      onChangeParams: (next) => {
+        local.searchParams = normalizeSearchParams(next);
+        local.searchQuery = local.searchParams.q;
+        renderStage();
+      },
+      onJumpToNode: (id) => {
+        local.selectedNodeId = id;
+        renderStage();
+      },
+    },
+  });
+
+  renderGroupingsSection(ctx, groupings, activeGrouping);
   return focusEval;
 }
 
