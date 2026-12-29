@@ -65,12 +65,15 @@ export function fillDownloadTemplate(template, { accountId, blobId, name, type }
     .replace(/\{type\}/g, encodeURIComponent(type || 'application/octet-stream'));
 }
 
-export async function jmapFetchJson(fetchImpl, url, token, body = null) {
+export async function jmapFetchJson(fetchImpl, url, token, body = null, { signal = null, timeoutMs = 15_000 } = {}) {
   const safeUrl = assertAllowedJmapUrl(url);
+  const timeoutSig = AbortSignal.timeout(timeoutMs);
+  const reqSignal = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
   const init = {
     method: body ? 'POST' : 'GET',
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     redirect: 'error',
+    signal: reqSignal,
   };
   if (body) {
     init.headers['Content-Type'] = 'application/json';
@@ -78,7 +81,11 @@ export async function jmapFetchJson(fetchImpl, url, token, body = null) {
   }
   const res = await fetchImpl(safeUrl, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Refusal('network', data.detail || `JMAP request failed with HTTP ${res.status}.`);
+  if (!res.ok) {
+    const err = new Refusal('network', data.detail || `JMAP request failed with HTTP ${res.status}.`);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 

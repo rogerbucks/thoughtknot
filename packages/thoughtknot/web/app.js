@@ -144,7 +144,7 @@ function pushHistory(entry) {
   updateHistoryButtons();
 }
 
-async function api(url, { method = 'GET', body } = {}) {
+async function api(url, { method = 'GET', body, signal } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && method !== 'HEAD' && state.csrf) {
@@ -155,6 +155,7 @@ async function api(url, { method = 'GET', body } = {}) {
     credentials: 'same-origin',
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {

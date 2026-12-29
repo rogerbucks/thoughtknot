@@ -1,6 +1,7 @@
 // Modular API route handlers for ThoughtKnot HTTP + SSE bridge server.
 import crypto from 'node:crypto';
 import { applyBackupImport } from './backup-import.mjs';
+import { testConnection } from './connection-test.mjs';
 import { runIntake } from './intake.mjs';
 import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
@@ -143,6 +144,31 @@ export async function handleHostRoutes(ctx) {
     if (!isPlainObject(body)) throw new Refusal('schema', 'Settings payload must be a JSON object.');
     const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
     sendJson(res, 200, { ...appSettings.applyUpdate(body), tlsEnabled: isHttps });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/settings/test-connection') {
+    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Connection test payload must be a JSON object.');
+    const abortCtrl = new AbortController();
+    if (typeof res.on === 'function') {
+      res.on('close', () => {
+        if (!res.writableEnded) abortCtrl.abort();
+      });
+    }
+    const result = await testConnection({
+      connector: String(body.connector || ''),
+      url: typeof body.url === 'string' ? body.url.trim() : undefined,
+      mailbox: typeof body.mailbox === 'string' ? body.mailbox.trim() : undefined,
+      token: typeof body.token === 'string' ? body.token.trim() : undefined,
+      useSavedSecret: body.useSavedSecret !== false,
+      startupWaitMs: body.startupWaitMs !== undefined ? Number(body.startupWaitMs) : undefined,
+      appSettings,
+      fetchImpl: ctx.fetchImpl,
+      signal: abortCtrl.signal,
+      allowOverrides: true,
+    });
+    if (!res.writableEnded) sendJson(res, 200, result);
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/import') {

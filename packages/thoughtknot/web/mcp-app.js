@@ -79,6 +79,7 @@
     settingsAlertDot: $('settingsAlertDot'),
     settingsVaultMeta: $('settingsVaultMeta'),
     settingsAppMeta: $('settingsAppMeta'),
+    settingsConnList: $('settingsConnList'),
     themeMenuPanel: $('themeMenuPanel'),
     canvasToolbar: $('canvasToolbar'),
     stage: $('stage'),
@@ -219,8 +220,10 @@
       const as = snap.appSettingsStatus;
       const fm = as.fastmailConfigured ? 'Fastmail: Configured ✓' : 'Fastmail: Not set';
       const sc = as.sqlcipherConfigured ? 'SQLCipher: Configured ✓' : 'SQLCipher: Not set';
-      el.settingsAppMeta.textContent = `${fm} · ${sc} · Mailbox: ${as.fastmailMailbox || 'References'}`;
+      const ox = as.omlxConfigured ? 'oMLX: Key set ✓' : 'oMLX: Local';
+      el.settingsAppMeta.textContent = `${ox} · ${fm} · ${sc} · Mailbox: ${as.fastmailMailbox || 'References'}`;
     }
+    syncConnectionRows(snap.appSettingsStatus);
     if (el.btnBackup) {
       el.btnBackup.title = vaultConn + vaultSnapInfo;
     }
@@ -1636,6 +1639,134 @@
       renderAll();
     };
   }
+  const CONN_DEFS = [
+    { key: 'omlx', label: 'oMLX', startupAware: true },
+    { key: 'fastmail', label: 'Fastmail', startupAware: false },
+    { key: 'sqlcipher', label: 'SQLCipher', startupAware: false },
+  ];
+  const connRows = new Map();
+
+  function ensureConnectionRows() {
+    if (!el.settingsConnList || connRows.size > 0) return;
+    for (const def of CONN_DEFS) {
+      const row = mk('div', 'conn-test-row');
+      const head = mk('div', 'conn-test-head');
+      const meta = mk('div', 'conn-test-meta');
+      const name = mk('span', 'conn-test-name', def.label);
+      const badge = mk('span', 'mm-sub conn-test-badge', 'Saved settings');
+      meta.append(name, badge);
+      const actions = mk('div', 'conn-test-actions');
+      const testBtn = mk('button', 'tp-chip conn-test-btn', 'Test');
+      testBtn.type = 'button';
+      testBtn.setAttribute('aria-label', `Test ${def.label} connection`);
+      const cancelBtn = mk('button', 'tp-chip conn-test-btn', 'Cancel');
+      cancelBtn.type = 'button';
+      cancelBtn.hidden = true;
+      cancelBtn.setAttribute('aria-label', `Cancel ${def.label} connection test`);
+      actions.append(testBtn, cancelBtn);
+      head.append(meta, actions);
+
+      const progRow = mk('div', 'conn-test-prog-row');
+      progRow.hidden = true;
+      const progress = mk('progress', 'conn-test-progress');
+      progress.setAttribute('aria-label', `Testing ${def.label} connection`);
+      const elapsed = mk('span', 'mm-sub conn-test-elapsed', '');
+      progRow.append(progress, elapsed);
+
+      const statusEl = mk('div', 'mm-sub conn-test-status', '');
+      statusEl.setAttribute('role', 'status');
+      statusEl.setAttribute('aria-live', 'polite');
+      statusEl.setAttribute('aria-atomic', 'true');
+
+      row.append(head, progRow, statusEl);
+      el.settingsConnList.appendChild(row);
+
+      const entry = { def, row, badge, testBtn, cancelBtn, progRow, elapsed, statusEl, activeCtrl: null, waitSec: 30 };
+      connRows.set(def.key, entry);
+
+      cancelBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        if (entry.activeCtrl) entry.activeCtrl.abort();
+      };
+
+      testBtn.onclick = async (ev) => {
+        ev.stopPropagation();
+        if (entry.activeCtrl) return;
+        const hasHostApi = typeof window.__tkHostApi === 'function';
+        const ctrl = new AbortController();
+        entry.activeCtrl = ctrl;
+        testBtn.disabled = true;
+        cancelBtn.hidden = !hasHostApi;
+        progRow.hidden = false;
+        statusEl.className = 'mm-sub conn-test-status';
+        statusEl.textContent = '';
+
+        const startedAt = Date.now();
+        const tick = () => {
+          const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+          elapsed.textContent =
+            def.startupAware && entry.waitSec > 0
+              ? `Waiting for startup… ${sec}s / ${entry.waitSec}s`
+              : `Testing… ${sec}s`;
+        };
+        tick();
+        const timer = setInterval(tick, 1000);
+
+        try {
+          const res = hasHostApi
+            ? await window.__tkHostApi('/api/host/settings/test-connection', {
+                method: 'POST',
+                body: { connector: def.key },
+                signal: ctrl.signal,
+              })
+            : (await callTool('thoughtknot_test_connection', { connector: def.key }))?.structuredContent;
+          const msg = res?.message || (res?.ok ? `${def.label} connected.` : `${def.label} test failed.`);
+          statusEl.textContent = msg;
+          if (res?.ok) statusEl.className = 'mm-sub conn-test-status is-ok';
+          else if (res?.state === 'not_configured' || res?.state === 'cancelled') {
+            statusEl.className = 'mm-sub conn-test-status is-warn';
+          } else {
+            statusEl.className = 'mm-sub conn-test-status is-err';
+          }
+          setStatus(msg);
+        } catch (err) {
+          const cancelled = err?.name === 'AbortError';
+          const msg = cancelled ? 'Connection test cancelled.' : `Test failed: ${err?.message || err}`;
+          statusEl.textContent = msg;
+          statusEl.className = cancelled ? 'mm-sub conn-test-status is-warn' : 'mm-sub conn-test-status is-err';
+          setStatus(msg);
+        } finally {
+          clearInterval(timer);
+          entry.activeCtrl = null;
+          progRow.hidden = true;
+          cancelBtn.hidden = true;
+          testBtn.disabled = false;
+        }
+      };
+    }
+  }
+
+  function syncConnectionRows(as) {
+    ensureConnectionRows();
+    if (!as || connRows.size === 0) return;
+    const omlx = connRows.get('omlx');
+    if (omlx) {
+      omlx.waitSec = Number.isFinite(Number(as.omlxStartupWaitSec)) ? Number(as.omlxStartupWaitSec) : 30;
+      omlx.badge.textContent = as.omlxConfigured ? 'Key set ✓' : 'Local';
+      omlx.badge.title = `${as.omlxUrl || 'http://127.0.0.1:8080/v1'} · Startup wait: ${omlx.waitSec}s`;
+    }
+    const fm = connRows.get('fastmail');
+    if (fm) {
+      fm.badge.textContent = as.fastmailConfigured ? 'Configured ✓' : 'Not set';
+      fm.badge.title = `Mailbox: ${as.fastmailMailbox || 'References'}`;
+    }
+    const sc = connRows.get('sqlcipher');
+    if (sc) {
+      sc.badge.textContent = as.sqlcipherConfigured ? 'Configured ✓' : 'Not set';
+      sc.badge.title = as.sqlcipherUrl || 'http://127.0.0.1:8788';
+    }
+  }
+
   function syncPasskeysButtonVisibility() {
     if (!el.btnPasskeys) return;
     el.btnPasskeys.hidden = typeof window.__tkHostApi !== 'function';

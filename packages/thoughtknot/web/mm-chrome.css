@@ -320,6 +320,82 @@ html[data-theme='dark'] .mm-icon-btn.active {
   flex-wrap: wrap;
 }
 
+.conn-test-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.conn-test-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-well);
+}
+
+.conn-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.conn-test-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.conn-test-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tk-ink);
+}
+
+.conn-test-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.conn-test-btn {
+  min-block-size: 26px;
+}
+
+.conn-test-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.conn-test-progress {
+  width: 72px;
+  height: 7px;
+}
+
+.conn-test-status {
+  min-height: 0;
+  word-break: break-word;
+}
+
+.conn-test-status.is-ok {
+  color: var(--tk-ok, #16a34a);
+}
+
+.conn-test-status.is-warn {
+  color: var(--tk-warn, #d97706);
+}
+
+.conn-test-status.is-err {
+  color: var(--tk-risk, #dc2626);
+}
+
 .tp-chip {
   font: inherit;
   font-size: 11px;

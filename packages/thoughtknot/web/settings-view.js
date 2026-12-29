@@ -14,21 +14,129 @@ const SECRET_META = [
   { key: 'omlxApiKey', label: 'oMLX Local API Key (optional)', placeholder: 'Paste local oMLX key if required…' },
 ];
 
-function buildLabeledInput({ label, value = '', type = 'text', placeholder = '', hint = '' }) {
-  const wrap = mk('label', 'settings-field');
-  wrap.appendChild(mk('span', 'settings-label', label));
+function buildLabeledInput({ id = '', label, value = '', type = 'text', placeholder = '', hint = '', attrs = {} }) {
+  const wrap = mk('div', 'settings-field');
+  const lbl = mk('label', 'settings-label', label);
   const inp = mk('input');
   inp.type = type;
   inp.value = value;
+  if (id) {
+    lbl.setAttribute('for', id);
+    inp.id = id;
+  }
   if (placeholder) inp.placeholder = placeholder;
   if (type === 'password') inp.autocomplete = 'new-password';
-  wrap.appendChild(inp);
-  if (hint) wrap.appendChild(mk('span', 'muted', hint));
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v !== undefined && v !== null) inp.setAttribute(k, String(v));
+  }
+  wrap.append(lbl, inp);
+  if (hint) {
+    const hintEl = mk('span', 'muted', hint);
+    if (id) {
+      hintEl.id = `${id}-hint`;
+      inp.setAttribute('aria-describedby', hintEl.id);
+    }
+    wrap.appendChild(hintEl);
+  }
   return { wrap, inp };
 }
 
 export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
   if (!dialog || !btnOpen) return;
+
+  const activeControllers = new Set();
+
+  function abortActiveTests() {
+    for (const ctrl of activeControllers) ctrl.abort();
+    activeControllers.clear();
+  }
+
+  dialog.addEventListener('close', abortActiveTests);
+
+  function buildConnectionTestControl({ connector, buttonLabel, getPayload, isStartupAware = false }) {
+    const wrap = mk('div', 'conn-test-bar');
+    const row = mk('div', 'conn-test-controls');
+    const testBtn = mk('button', 'btn-secondary btn-tiny', buttonLabel);
+    testBtn.type = 'button';
+    const cancelBtn = mk('button', 'btn-tiny', 'Cancel');
+    cancelBtn.type = 'button';
+    cancelBtn.hidden = true;
+    const progress = mk('progress', 'conn-test-progress');
+    progress.hidden = true;
+    progress.setAttribute('aria-label', buttonLabel);
+    const elapsed = mk('span', 'muted conn-test-elapsed');
+    elapsed.hidden = true;
+    row.append(testBtn, cancelBtn, progress, elapsed);
+
+    const statusEl = mk('div', 'conn-test-status');
+    statusEl.setAttribute('role', 'status');
+    statusEl.setAttribute('aria-live', 'polite');
+    statusEl.setAttribute('aria-atomic', 'true');
+    wrap.append(row, statusEl);
+
+    let activeCtrl = null;
+    cancelBtn.onclick = () => {
+      if (activeCtrl) activeCtrl.abort();
+    };
+
+    testBtn.onclick = async () => {
+      if (activeCtrl) return;
+      const payload = getPayload();
+      const ctrl = new AbortController();
+      activeCtrl = ctrl;
+      activeControllers.add(ctrl);
+      testBtn.disabled = true;
+      cancelBtn.hidden = false;
+      progress.hidden = false;
+      elapsed.hidden = false;
+      statusEl.className = 'conn-test-status';
+      statusEl.textContent = '';
+
+      const maxSec = isStartupAware ? Math.round(Number(payload.startupWaitMs ?? 30_000) / 1000) : 0;
+      const startedAt = Date.now();
+      const tick = () => {
+        const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+        elapsed.textContent =
+          isStartupAware && maxSec > 0 ? `Waiting for oMLX startup… ${sec}s / ${maxSec}s` : `Testing… ${sec}s`;
+      };
+      tick();
+      const timer = setInterval(tick, 1000);
+
+      try {
+        const res = await api('/api/host/settings/test-connection', {
+          method: 'POST',
+          body: { connector, ...payload },
+          signal: ctrl.signal,
+        });
+        const msg = res?.message || (res?.ok ? 'Connected.' : 'Connection test failed.');
+        statusEl.textContent = msg;
+        if (res?.ok) statusEl.className = 'conn-test-status is-ok';
+        else if (res?.state === 'not_configured' || res?.state === 'cancelled') {
+          statusEl.className = 'conn-test-status is-warn';
+        } else {
+          statusEl.className = 'conn-test-status is-err';
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          statusEl.textContent = 'Connection test cancelled.';
+          statusEl.className = 'conn-test-status is-warn';
+        } else {
+          statusEl.textContent = `Test failed: ${err?.message || err}`;
+          statusEl.className = 'conn-test-status is-err';
+        }
+      } finally {
+        clearInterval(timer);
+        activeControllers.delete(ctrl);
+        activeCtrl = null;
+        progress.hidden = true;
+        elapsed.hidden = true;
+        cancelBtn.hidden = true;
+        testBtn.disabled = false;
+      }
+    };
+
+    return wrap;
+  }
 
   async function openAndRender() {
     dialog.textContent = '';
@@ -49,9 +157,12 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
   }
 
   function renderForm(snap) {
+    abortActiveTests();
     dialog.textContent = '';
     const cfg = snap.settings || {};
     const secrets = snap.secrets || {};
+    const secretInputs = new Map();
+    const pendingClears = new Set();
     const form = mk('form', 'settings-form');
 
     form.appendChild(mk('h3', '', 'App Settings & Encrypted Secrets'));
@@ -75,26 +186,61 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
     const secGeneral = mk('fieldset', 'settings-group');
     secGeneral.appendChild(mk('legend', '', 'General & Endpoints'));
     const fVault = buildLabeledInput({
+      id: 'settings-vault-root',
       label: 'Vault Root Folder',
       value: cfg.vaultRoot || '',
       placeholder: '~/.thoughtknot/vault',
     });
     const fSqlUrl = buildLabeledInput({
+      id: 'settings-sqlcipher-url',
       label: 'SQLCipher Daemon URL',
       value: cfg.sqlcipherUrl || 'http://127.0.0.1:8788',
       placeholder: 'http://127.0.0.1:8788',
     });
+    const testSqlCipher = buildConnectionTestControl({
+      connector: 'sqlcipher',
+      buttonLabel: 'Test SQLCipher Connection',
+      getPayload: () => ({
+        url: fSqlUrl.inp.value.trim(),
+        token: secretInputs.get('sqlcipherToken')?.value.trim() || undefined,
+        useSavedSecret: !pendingClears.has('sqlcipherToken'),
+      }),
+    });
     const fOmlxUrl = buildLabeledInput({
+      id: 'settings-omlx-url',
       label: 'Local oMLX Vision URL',
       value: cfg.omlxUrl || 'http://127.0.0.1:8080/v1',
       placeholder: 'http://127.0.0.1:8080/v1',
+    });
+    const fOmlxWait = buildLabeledInput({
+      id: 'settings-omlx-wait',
+      label: 'oMLX Startup Wait (seconds)',
+      value: String(cfg.omlxStartupWaitSec ?? 30),
+      type: 'number',
+      hint: 'Wait up to this many seconds if oMLX is starting or loading a model.',
+      attrs: { min: 0, max: 120, step: 5 },
+    });
+    const testOmlx = buildConnectionTestControl({
+      connector: 'omlx',
+      buttonLabel: 'Test oMLX Connection',
+      isStartupAware: true,
+      getPayload: () => {
+        const parsedSec = Number(fOmlxWait.inp.value.trim());
+        const waitSec = Number.isFinite(parsedSec) ? Math.max(0, Math.min(120, Math.round(parsedSec))) : 30;
+        return {
+          url: fOmlxUrl.inp.value.trim(),
+          token: secretInputs.get('omlxApiKey')?.value.trim() || undefined,
+          useSavedSecret: !pendingClears.has('omlxApiKey'),
+          startupWaitMs: waitSec * 1000,
+        };
+      },
     });
     const fStepInWrap = mk('label', 'settings-field settings-checkbox');
     const fStepIn = mk('input');
     fStepIn.type = 'checkbox';
     fStepIn.checked = Boolean(cfg.stepInOnDoubleClick);
     fStepInWrap.append(fStepIn, mk('span', 'settings-label', 'Double-click to step into nested containers'));
-    secGeneral.append(fVault.wrap, fSqlUrl.wrap, fOmlxUrl.wrap, fStepInWrap);
+    secGeneral.append(fVault.wrap, fSqlUrl.wrap, testSqlCipher, fOmlxUrl.wrap, fOmlxWait.wrap, testOmlx, fStepInWrap);
     form.appendChild(secGeneral);
 
     const secTls = mk('fieldset', 'settings-group');
@@ -119,28 +265,39 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
     const secFastmail = mk('fieldset', 'settings-group');
     secFastmail.appendChild(mk('legend', '', 'Fastmail References Capture'));
     const fMailbox = buildLabeledInput({
+      id: 'settings-fastmail-mailbox',
       label: 'Fastmail Mailbox / Label',
       value: cfg.fastmailMailbox || 'References',
       placeholder: 'References',
     });
     const fJmapUrl = buildLabeledInput({
+      id: 'settings-fastmail-url',
       label: 'Fastmail JMAP Session URL',
       value: cfg.fastmailSessionUrl || 'https://api.fastmail.com/jmap/session',
       placeholder: 'https://api.fastmail.com/jmap/session',
     });
+    const testFastmail = buildConnectionTestControl({
+      connector: 'fastmail',
+      buttonLabel: 'Test Fastmail Connection',
+      getPayload: () => ({
+        url: fJmapUrl.inp.value.trim(),
+        mailbox: fMailbox.inp.value.trim(),
+        token: secretInputs.get('fastmailToken')?.value.trim() || undefined,
+        useSavedSecret: !pendingClears.has('fastmailToken'),
+      }),
+    });
     const fMarkers = buildLabeledInput({
+      id: 'settings-tier1-markers',
       label: 'Extra Tier 1 Skip Markers (comma-separated)',
       value: Array.isArray(cfg.tier1Markers) ? cfg.tier1Markers.join(', ') : '',
       placeholder: 'e.g. family trust, clinic',
       hint: 'Messages matching Tier 1 markers are skipped when pulling into Tier 2 research/.',
     });
-    secFastmail.append(fMailbox.wrap, fJmapUrl.wrap, fMarkers.wrap);
+    secFastmail.append(fMailbox.wrap, fJmapUrl.wrap, testFastmail, fMarkers.wrap);
     form.appendChild(secFastmail);
 
     const secSecrets = mk('fieldset', 'settings-group');
     secSecrets.appendChild(mk('legend', '', 'Encrypted App Secrets (AES-256-GCM · Keychain Master Key)'));
-    const secretInputs = new Map();
-    const pendingClears = new Set();
 
     const extraKeys = Object.keys(secrets).filter((k) => !SECRET_META.some((m) => m.key === k));
     const allSecretRows = [
@@ -243,6 +400,10 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
               vaultRoot: fVault.inp.value.trim(),
               sqlcipherUrl: fSqlUrl.inp.value.trim(),
               omlxUrl: fOmlxUrl.inp.value.trim(),
+              omlxStartupWaitSec:
+                fOmlxWait.inp.value.trim() === ''
+                  ? 30
+                  : Math.max(0, Math.min(120, Math.round(Number(fOmlxWait.inp.value)))),
               tlsCertPath: fTlsCert.inp.value.trim(),
               tlsKeyPath: fTlsKey.inp.value.trim(),
               stepInOnDoubleClick: Boolean(fStepIn.checked),
