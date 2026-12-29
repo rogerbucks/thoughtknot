@@ -68,6 +68,76 @@
     return 0;
   }
 
+  const LIKELIHOOD_WORDS = {
+    rare: 1,
+    'very low': 1,
+    minimal: 1,
+    unlikely: 2,
+    possible: 2,
+    low: 2,
+    moderate: 3,
+    medium: 3,
+    likely: 3,
+    probable: 3,
+    high: 4,
+    'very high': 4,
+    'almost certain': 4,
+    certain: 4,
+    critical: 4,
+  };
+
+  const IMPACT_WORDS = {
+    minimal: 1,
+    'very low': 1,
+    insignificant: 1,
+    negligible: 1,
+    low: 2,
+    minor: 2,
+    medium: 3,
+    moderate: 3,
+    major: 3,
+    high: 4,
+    'very high': 4,
+    severe: 4,
+    critical: 4,
+    catastrophic: 4,
+  };
+
+  /** Parse a numeric or word risk scale value into an integer between 1 and 4. */
+  function parseRiskScale(raw, wordMap, fallback) {
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      return Math.max(1, Math.min(4, Math.round(raw)));
+    }
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim().toLowerCase();
+      if (trimmed) {
+        const asNum = Number(trimmed);
+        if (Number.isFinite(asNum)) return Math.max(1, Math.min(4, Math.round(asNum)));
+        if (Object.prototype.hasOwnProperty.call(wordMap, trimmed)) return wordMap[trimmed];
+      }
+    }
+    return Math.max(1, Math.min(4, fallback));
+  }
+
+  /** Score one risk into a valid 4x4 heatmap coordinate (1..4 x 1..4). */
+  function scoreRiskCell(r, index = 0) {
+    const rec = r || {};
+    const likelihood = parseRiskScale(rec.likelihood ?? rec.probability, LIKELIHOOD_WORDS, (index % 4) + 1);
+    const impact = parseRiskScale(rec.impact_score ?? rec.impact ?? rec.severity, IMPACT_WORDS, 2);
+    return { likelihood, impact, key: likelihood + 'x' + impact };
+  }
+
+  /** Group risks into 4x4 heatmap buckets keyed by "<likelihood>x<impact>". */
+  function bucketRisksForHeatmap(risks = []) {
+    const buckets = new Map();
+    (Array.isArray(risks) ? risks : []).forEach((r, i) => {
+      const { key } = scoreRiskCell(r, i);
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(r);
+    });
+    return buckets;
+  }
+
   /** Widget 1: 4x4 Risk Appetite Heatmap */
   function renderRiskHeatmapCard({ risks = [], onSelect }) {
     const card = mk('section', 'mm-card');
@@ -88,17 +158,7 @@
 
     const grid = mk('div');
     grid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;';
-    const buckets = new Map();
-    risks.forEach((r, i) => {
-      const lik = Math.max(1, Math.min(4, Number(r.likelihood || (i % 4) + 1)));
-      const imp = Math.max(
-        1,
-        Math.min(4, Number(r.impact_score || (r.severity === 'high' ? 4 : r.severity === 'medium' ? 3 : 2))),
-      );
-      const key = lik + 'x' + imp;
-      if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push(r);
-    });
+    const buckets = bucketRisksForHeatmap(risks);
 
     for (let imp = 4; imp >= 1; imp--) {
       for (let lik = 1; lik <= 4; lik++) {
@@ -443,6 +503,8 @@
   }
 
   window.__TK_STAGE4__ = {
+    scoreRiskCell,
+    bucketRisksForHeatmap,
     renderRiskHeatmapCard,
     renderConnectionAtlasCard,
     renderGlossaryCard,

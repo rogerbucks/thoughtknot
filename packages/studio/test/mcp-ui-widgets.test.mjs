@@ -531,3 +531,53 @@ test('Kanban Board Map supports pivoting columns by curated and auto-detected re
   assert.equal(growthCol.cards.length, 1);
   assert.equal(growthCol.patch.pillar, 'Growth');
 });
+
+test('Every lens tab in mcp-shell.html is wired in both active-state and click loops of mcp-app.js', () => {
+  const html = fs.readFileSync(new URL('../web/mcp-shell.html', import.meta.url), 'utf8');
+  const appSrc = fs.readFileSync(new URL('../web/mcp-app.js', import.meta.url), 'utf8');
+  const tabIds = Array.from(html.matchAll(/<button[^>]+id="lens([A-Za-z]+)"/g), (m) => m[1]);
+  assert.ok(tabIds.includes('References'), 'mcp-shell.html must include the References tab');
+
+  const loops = Array.from(appSrc.matchAll(/\[([^\]]*'Mission'[^\]]+)\]\.forEach\(\(k\) =>/g), (m) => m[1]);
+  assert.ok(loops.length >= 2, 'mcp-app.js must have both active-toggle and click-handler lens loops');
+  for (const tab of tabIds) {
+    for (const [idx, loopList] of loops.entries()) {
+      assert.ok(
+        loopList.includes(`'${tab}'`),
+        `lens loop #${idx + 1} in mcp-app.js must include '${tab}' so clicking it switches views`,
+      );
+    }
+  }
+});
+
+test('Risk Appetite heatmap scores word and numeric likelihood/impact values without NaN zeros', () => {
+  const src = fs.readFileSync(new URL('../web/mm-stage4.js', import.meta.url), 'utf8');
+  const sandbox = { window: {} };
+  vm.runInNewContext(src, sandbox);
+  const { scoreRiskCell, bucketRisksForHeatmap } = sandbox.window.__TK_STAGE4__;
+  assert.equal(typeof scoreRiskCell, 'function', 'scoreRiskCell must be exported on __TK_STAGE4__');
+  assert.equal(typeof bucketRisksForHeatmap, 'function', 'bucketRisksForHeatmap must be exported on __TK_STAGE4__');
+
+  const sampleRisks = [
+    { id: 'r1', title: 'Word high/high', likelihood: 'high', impact: 'high' },
+    { id: 'r2', title: 'Word possible/medium', likelihood: 'possible', severity: 'Medium' },
+    { id: 'r3', title: 'Word rare/low', likelihood: 'rare', impact_score: 'low' },
+    { id: 'r4', title: 'Numeric 3/4', likelihood: 3, impact_score: 4 },
+    { id: 'r5', title: 'Numeric strings', likelihood: '2', impact_score: '1' },
+    { id: 'r6', title: 'Missing fields', severity: 'critical' },
+  ];
+
+  const buckets = bucketRisksForHeatmap(sampleRisks);
+  let total = 0;
+  for (const [key, list] of buckets.entries()) {
+    assert.match(key, /^[1-4]x[1-4]$/, `bucket key ${key} must be a valid 1..4 coordinate`);
+    total += list.length;
+  }
+  assert.equal(total, sampleRisks.length, 'every risk must land in a visible 4x4 heatmap cell');
+  assert.deepEqual({ ...scoreRiskCell(sampleRisks[0], 0) }, { likelihood: 4, impact: 4, key: '4x4' });
+  assert.deepEqual({ ...scoreRiskCell(sampleRisks[1], 1) }, { likelihood: 2, impact: 3, key: '2x3' });
+  assert.deepEqual({ ...scoreRiskCell(sampleRisks[2], 2) }, { likelihood: 1, impact: 2, key: '1x2' });
+  assert.deepEqual({ ...scoreRiskCell(sampleRisks[3], 3) }, { likelihood: 3, impact: 4, key: '3x4' });
+  assert.deepEqual({ ...scoreRiskCell(sampleRisks[4], 4) }, { likelihood: 2, impact: 1, key: '2x1' });
+  assert.equal(scoreRiskCell(sampleRisks[5], 5).impact, 4);
+});
