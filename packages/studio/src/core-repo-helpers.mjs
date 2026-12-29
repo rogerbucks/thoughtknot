@@ -220,13 +220,13 @@ export function validateDeclarativeQuery(
     `trust_status IN (${trustList.map(() => '?').join(', ')})`,
   ];
   const params = [privacyTier, ...trustList];
-  let explicitAltitude = false;
+  let explicitBandKind = false;
 
   for (const c of parsed.where) {
     if (!QUERY_ALLOWLIST.has(c.field)) {
       throw new Refusal('forbidden', `Field "${String(c.field)}" is not in the declarative query allowlist.`);
     }
-    if (c.field === 'kind' && c.value === 'altitude_band') explicitAltitude = true;
+    if (c.field === 'kind' && c.value === 'altitude_band') explicitBandKind = true;
     if (c.op === '=' || c.op === '!=' || c.op === '>=' || c.op === '<=') {
       clauses.push(`${c.field} ${c.op} ?`);
       params.push(c.value);
@@ -241,7 +241,7 @@ export function validateDeclarativeQuery(
       throw new Refusal('schema', `Unsupported declarative operator "${String(c.op)}" on "${c.field}".`);
     }
   }
-  if (!explicitAltitude) clauses.push("kind != 'altitude_band'");
+  if (!explicitBandKind) clauses.push("kind != 'altitude_band'");
 
   let orderSql = 'ORDER BY updated_at DESC, id ASC';
   if (parsed.sort) {

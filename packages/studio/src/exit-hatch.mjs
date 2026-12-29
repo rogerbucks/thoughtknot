@@ -182,6 +182,51 @@ function coerceDatasetValue(raw, type) {
   return raw;
 }
 
+function verifyAndReadBundleFiles(absIn, manifest, blobStore) {
+  const parsedTables = new Map();
+  for (const { name } of CANONICAL_TABLES) {
+    const filePath = path.join(absIn, 'tables', `${name}.jsonl`);
+    if (!fs.existsSync(filePath)) throw new Refusal('corrupt', `Missing table file: tables/${name}.jsonl`);
+    const buf = fs.readFileSync(filePath);
+    if (sha256Buf(buf) !== manifest.table_hashes[name]) {
+      throw new Refusal('corrupt', `Hash mismatch on tables/${name}.jsonl.`);
+    }
+    parsedTables.set(
+      name,
+      buf
+        .toString('utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line)),
+    );
+  }
+
+  const parsedDatasets = new Map();
+  for (const [tableName, expectedSha] of Object.entries(manifest.dataset_hashes || {})) {
+    if (!DATASET_TABLE_RE.test(tableName)) throw new Refusal('schema', `Unsafe dataset table in bundle: ${tableName}`);
+    const csvPath = path.join(absIn, 'datasets', `${tableName}.csv`);
+    if (!fs.existsSync(csvPath)) throw new Refusal('corrupt', `Missing dataset CSV: datasets/${tableName}.csv`);
+    const buf = fs.readFileSync(csvPath);
+    if (sha256Buf(buf) !== expectedSha) throw new Refusal('corrupt', `Hash mismatch on datasets/${tableName}.csv.`);
+    parsedDatasets.set(tableName, parseCsvRows(buf.toString('utf8')));
+  }
+
+  if (blobStore) {
+    const bySha = new Map((parsedTables.get('blobs') || []).map((b) => [b.sha256, b]));
+    for (const [sha, expectedSha] of Object.entries(manifest.blob_hashes || {})) {
+      const blobFile = path.join(absIn, 'blobs', `${sha}.bin`);
+      if (!fs.existsSync(blobFile)) throw new Refusal('corrupt', `Missing blob file: blobs/${sha}.bin`);
+      const buf = fs.readFileSync(blobFile);
+      if (sha256Buf(buf) !== expectedSha || expectedSha !== sha) {
+        throw new Refusal('corrupt', `Hash mismatch on blobs/${sha}.bin.`);
+      }
+      const metaRow = bySha.get(sha);
+      blobStore.put(buf, { mime: metaRow?.mime || 'application/octet-stream' });
+    }
+  }
+  return { parsedTables, parsedDatasets };
+}
+
 /** Verifies manifest hashes and imports a Canonical Interchange Bundle into a target StudioSqliteDb. */
 export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } = {}) {
   const absIn = path.resolve(bundleDir);
@@ -200,47 +245,7 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
     );
   }
 
-  // Verify every table, dataset, and blob file before mutating the target DB.
-  const parsedTables = new Map();
-  for (const { name } of CANONICAL_TABLES) {
-    const filePath = path.join(absIn, 'tables', `${name}.jsonl`);
-    if (!fs.existsSync(filePath)) throw new Refusal('corrupt', `Missing table file: tables/${name}.jsonl`);
-    const buf = fs.readFileSync(filePath);
-    if (sha256Buf(buf) !== manifest.table_hashes[name]) {
-      throw new Refusal('corrupt', `Hash mismatch on tables/${name}.jsonl.`);
-    }
-    const rows = buf
-      .toString('utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-    parsedTables.set(name, rows);
-  }
-
-  const parsedDatasets = new Map();
-  for (const [tableName, expectedSha] of Object.entries(manifest.dataset_hashes || {})) {
-    if (!DATASET_TABLE_RE.test(tableName)) throw new Refusal('schema', `Unsafe dataset table in bundle: ${tableName}`);
-    const csvPath = path.join(absIn, 'datasets', `${tableName}.csv`);
-    if (!fs.existsSync(csvPath)) throw new Refusal('corrupt', `Missing dataset CSV: datasets/${tableName}.csv`);
-    const buf = fs.readFileSync(csvPath);
-    if (sha256Buf(buf) !== expectedSha) throw new Refusal('corrupt', `Hash mismatch on datasets/${tableName}.csv.`);
-    parsedDatasets.set(tableName, parseCsvRows(buf.toString('utf8')));
-  }
-
-  if (blobStore) {
-    const blobRows = parsedTables.get('blobs') || [];
-    const bySha = new Map(blobRows.map((b) => [b.sha256, b]));
-    for (const [sha, expectedSha] of Object.entries(manifest.blob_hashes || {})) {
-      const blobFile = path.join(absIn, 'blobs', `${sha}.bin`);
-      if (!fs.existsSync(blobFile)) throw new Refusal('corrupt', `Missing blob file: blobs/${sha}.bin`);
-      const buf = fs.readFileSync(blobFile);
-      if (sha256Buf(buf) !== expectedSha || expectedSha !== sha) {
-        throw new Refusal('corrupt', `Hash mismatch on blobs/${sha}.bin.`);
-      }
-      const metaRow = bySha.get(sha);
-      blobStore.put(buf, { mime: metaRow?.mime || 'application/octet-stream' });
-    }
-  }
+  const { parsedTables, parsedDatasets } = verifyAndReadBundleFiles(absIn, manifest, blobStore);
 
   studioDb.writeImmediate((db) => {
     // Drop existing dataset tables before clearing registry.
