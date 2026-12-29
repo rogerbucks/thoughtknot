@@ -1,4 +1,4 @@
-// Static PWA file serving, /app (and legacy /studio) HTTP bridge HTML, and JSON HTTP utilities.
+// Static PWA file serving, /app HTTP bridge HTML, and JSON HTTP utilities.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +47,21 @@ const HTTP_BRIDGE_JS = `
         return window.__tkStudioCallTool(name, args, _retryDepth + 1);
       }
       if (!r.ok || data.isError) throw new Error((data.content && data.content[0] && data.content[0].text) || data.error || 'RPC failed');
+      return data;
+    };
+    window.__tkHostApi = async function (url, opts) {
+      const csrf = await ensureCsrf();
+      const method = (opts && opts.method) || 'GET';
+      const headers = { 'x-thoughtknot-csrf': csrf };
+      if (opts && opts.body !== undefined) headers['content-type'] = 'application/json';
+      const r = await fetch(url, {
+        method,
+        credentials: 'same-origin',
+        headers,
+        body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || data.message || ('HTTP ' + r.status));
       return data;
     };
     window.addEventListener('DOMContentLoaded', () => {
@@ -112,7 +127,7 @@ export function serveStaticOrStudio(method, pathname, res) {
     res.end(fs.readFileSync(ROUTER_PATH, 'utf8'));
     return true;
   }
-  if (pathname === '/app' || pathname === '/app/' || pathname === '/studio' || pathname === '/studio/') {
+  if (pathname === '/app' || pathname === '/app/') {
     const html = buildMcpAppHtml({ mcpBridgeJs: HTTP_BRIDGE_JS });
     res.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',

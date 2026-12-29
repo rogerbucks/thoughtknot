@@ -49,7 +49,6 @@ export async function handlePublicAuthRoutes({ req, res, method, pathname, acces
   if (method === 'POST' && pathname === '/api/auth/logout') {
     const cookies = parseCookies(req.headers.cookie);
     if (cookies[SESSION_COOKIE]) sessions.delete(cookies[SESSION_COOKIE]);
-    if (cookies.tk_studio_sid) sessions.delete(cookies.tk_studio_sid);
     const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
     const secureAttr = isHttps ? '; Secure' : '';
     sendJson(
@@ -73,6 +72,7 @@ export async function handleHostRoutes({
   sqlcipherAdapter,
   appSettings,
   sseClients,
+  getSetupStatus,
 }) {
   if (method === 'GET' && pathname === '/api/status') {
     const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
@@ -81,6 +81,7 @@ export async function handleHostRoutes({
       csrf: sess.csrf,
       tlsEnabled: isHttps,
       sqlcipherConfigured: Boolean(sqlcipherAdapter),
+      setupStatus: typeof getSetupStatus === 'function' ? getSetupStatus() : { needsSetup: false, issues: [] },
       privateVault: store.keyRing.status(),
       research: store.summary('research'),
       private: store.summary('private'),
@@ -235,7 +236,7 @@ export async function handleZoneAndRpcRoutes({ req, res, method, pathname, url, 
       return true;
     }
   }
-  if (method === 'POST' && (pathname === '/api/thoughtknot/rpc' || pathname === '/api/studio/rpc')) {
+  if (method === 'POST' && pathname === '/api/thoughtknot/rpc') {
     const body = await readJsonBody(req);
     const rpc = await studioRpc.handleRequest({
       jsonrpc: '2.0',

@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
-import { resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { assertCliSetupReady } from './setup-repair.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
 import { DEFAULT_COLLECTION, DEFAULT_MAX_FILE_BYTES, DEFAULT_TOPIC, shouldSkipEntry } from './intake-validate.mjs';
@@ -188,6 +189,12 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
     return 0;
   }
   tierForZone(opts.zone);
+  try {
+    assertCliSetupReady({ vaultRoot: opts.vault, configDir: resolveConfigDir() });
+  } catch (err) {
+    console.error(err.message);
+    return 2;
+  }
   const store = new VaultStore(opts.vault, { autoLockMs: opts.mode === 'watch' ? 0 : 30 * 60 * 1000 });
   const coordinator =
     opts.zone === 'research' ? new StudioSqliteCoordinator({ vaultRoot: opts.vault, ownerRole: 'cli' }) : null;
@@ -197,7 +204,7 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
       })
     : null;
   if (opts.zone === 'private') {
-    const pass = process.env[opts.passphraseEnv] || process.env.STUDIO_VAULT_PASSPHRASE;
+    const pass = process.env[opts.passphraseEnv];
     if (!pass) {
       console.error('Private zone intake requires the configured vault unlock environment variable.');
       return 2;

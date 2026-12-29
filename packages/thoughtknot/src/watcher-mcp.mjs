@@ -59,10 +59,7 @@ const okRes = (id, text, structuredContent) => ({
 
 export async function handleWatcherToolCall(id, toolName, args, ctx) {
   const { store, omlx, appSettings, fetchImpl, collectSnapshot } = ctx;
-  const canonical = String(toolName || '').startsWith('studio_')
-    ? `thoughtknot_${String(toolName).slice('studio_'.length)}`
-    : String(toolName || '');
-  if (canonical === 'thoughtknot_list_watchers') {
+  if (toolName === 'thoughtknot_list_watchers') {
     const watchers = listWatchers(store, ZONE);
     return okRes(id, `Found ${watchers.length} watcher(s) and ${WATCHER_TEMPLATES.length} template(s).`, {
       zone: ZONE,
@@ -70,7 +67,7 @@ export async function handleWatcherToolCall(id, toolName, args, ctx) {
       templates: WATCHER_TEMPLATES,
     });
   }
-  if (canonical === 'thoughtknot_save_watcher') {
+  if (toolName === 'thoughtknot_save_watcher') {
     const raw = isPlainObject(args.watcher) ? args.watcher : {};
     const payload = args.templateId ? createWatcherFromTemplate(String(args.templateId), raw) : raw;
     if (!payload.id) throw new Refusal('schema', 'watcher.id (or templateId) is required.');
@@ -82,7 +79,7 @@ export async function handleWatcherToolCall(id, toolName, args, ctx) {
       snap ? { ...snap, watcher: saved } : { watcher: saved },
     );
   }
-  if (canonical === 'thoughtknot_run_watcher') {
+  if (toolName === 'thoughtknot_run_watcher') {
     const out = args.watcherId
       ? await runWatcher(store, {
           zone: ZONE,

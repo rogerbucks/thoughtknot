@@ -8,6 +8,7 @@
 // - Tier 1 search index stays strictly in RAM (:memory:); SIGTERM/SIGINT lock & clear keys.
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
@@ -16,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
-import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot, resolveEnv } from './mcp-html.mjs';
+import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
@@ -66,16 +68,14 @@ function checkOriginAndHost(req, method) {
 }
 
 function requireSession(req, method, sessions) {
-  const cookies = parseCookies(req.headers.cookie);
-  const sid = cookies[SESSION_COOKIE] || cookies.tk_studio_sid;
+  const sid = parseCookies(req.headers.cookie)[SESSION_COOKIE];
   const sess = sid ? sessions.get(sid) : null;
   if (!sess || sess.expiresAt <= Date.now()) {
     if (sid) sessions.delete(sid);
     throw new Refusal('auth', 'Session sign-in required.');
   }
   if (method !== 'GET' && method !== 'HEAD') {
-    const csrf = req.headers['x-thoughtknot-csrf'] || req.headers['x-studio-csrf'] || '';
-    if (!timingSafeEqualStr(String(csrf), sess.csrf)) {
+    if (!timingSafeEqualStr(String(req.headers['x-thoughtknot-csrf'] || ''), sess.csrf)) {
       throw new Refusal('auth', 'Missing or invalid CSRF token.');
     }
   }
@@ -100,6 +100,7 @@ async function dispatchRequest(req, res, deps) {
     if (await handlePublicAuthRoutes(ctx)) return;
     ctx.sess = requireSession(req, method, deps.sessions);
     if (await handleHostRoutes(ctx)) return;
+    if (await handleSetupRoutes(ctx)) return;
     if (await handleCoreRoutes(ctx)) return;
     if (await handleZoneAndRpcRoutes(ctx)) return;
     if (await handleWatcherRoutes(ctx)) return;
@@ -145,8 +146,7 @@ function wirePrivateSqliteLifecycle(store, coordinator) {
 
 export function createStudioServer({
   vaultRoot = resolveDefaultVaultRoot(),
-  accessSecret = resolveEnv('THOUGHTKNOT_SESSION_SECRET', 'STUDIO_SESSION_SECRET') ||
-    crypto.randomBytes(24).toString('hex'),
+  accessSecret = process.env.THOUGHTKNOT_SESSION_SECRET || crypto.randomBytes(24).toString('hex'),
   omlx = new OmlxClient(),
   sqlcipher = null,
   researchKeyProvider = null,
@@ -157,16 +157,20 @@ export function createStudioServer({
   tls = null,
   tlsCertPath = '',
   tlsKeyPath = '',
-  autoLockMs = Number(resolveEnv('THOUGHTKNOT_AUTO_LOCK_MS', 'STUDIO_AUTO_LOCK_MS', String(30 * 60 * 1000))),
+  autoLockMs = Number(process.env.THOUGHTKNOT_AUTO_LOCK_MS || 30 * 60 * 1000),
   startWatchers = false,
   watcherPollMs = 60_000,
   fetchImpl = globalThis.fetch,
 } = {}) {
+  const resolvedVaultRoot = path.resolve(vaultRoot);
+  const vaultExistedBeforeBoot = fs.existsSync(resolvedVaultRoot);
   const appSettings = settingsStore || new AppSettingsStore({ configDir });
+  const getSetupStatus = () =>
+    inspectSetupState({ vaultRoot: resolvedVaultRoot, configDir: appSettings.configDir, vaultExistedBeforeBoot });
   const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
-  const store = new VaultStore(vaultRoot, { autoLockMs, keepIndexOpen: true });
+  const store = new VaultStore(resolvedVaultRoot, { autoLockMs, keepIndexOpen: true });
   const coordinator = new StudioSqliteCoordinator({
-    vaultRoot,
+    vaultRoot: resolvedVaultRoot,
     ownerRole: 'server',
     keyProvider: researchKeyProvider,
     keyHex: researchKeyHex,
@@ -179,12 +183,13 @@ export function createStudioServer({
       : null;
   const sqlcipherAdapter = sqlcipher || httpSqlCipher || coordinator.missionAdapter || null;
   const studioRpc = createStudioMcpHandler({
-    vaultRoot,
+    vaultRoot: resolvedVaultRoot,
     store,
     omlx,
     sqlcipher: sqlcipherAdapter,
     coordinator,
     settingsStore: appSettings,
+    getSetupStatus,
     fetchImpl,
   });
   const sseClients = new Set();
@@ -207,6 +212,9 @@ export function createStudioServer({
   coordinator.startDataVersionPolling({ intervalMs: dbPollMs, onExternalChange: broadcastSse });
 
   const deps = {
+    vaultRoot: resolvedVaultRoot,
+    configDir: appSettings.configDir,
+    getSetupStatus,
     store,
     coordinator,
     accessSecret,
@@ -260,10 +268,10 @@ function wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, st
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(resolveEnv('THOUGHTKNOT_PORT', 'STUDIO_PORT', '8787'));
-  const host = resolveEnv('THOUGHTKNOT_BIND_HOST', 'STUDIO_BIND_HOST', '127.0.0.1');
+  const port = Number(process.env.THOUGHTKNOT_PORT || '8787');
+  const host = process.env.THOUGHTKNOT_BIND_HOST || '127.0.0.1';
   const vaultRoot = resolveDefaultVaultRoot(os.homedir());
-  const explicitSecret = resolveEnv('THOUGHTKNOT_SESSION_SECRET', 'STUDIO_SESSION_SECRET');
+  const explicitSecret = process.env.THOUGHTKNOT_SESSION_SECRET || '';
   const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret });
 
   const shutdown = () => {

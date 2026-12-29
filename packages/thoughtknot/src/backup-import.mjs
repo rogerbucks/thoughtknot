@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sealBuffer } from './crypto-vault.mjs';
-import { resolveEnv } from './mcp-html.mjs';
+import { resolveConfigDir } from './mcp-html.mjs';
+import { assertCliSetupReady } from './setup-repair.mjs';
 import { RESTORED_COLLECTIONS, Refusal, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
 import { VaultStore } from './vault-store.mjs';
 
@@ -186,11 +187,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     );
     process.exit(2);
   }
+  try {
+    assertCliSetupReady({ vaultRoot: opts.vault, configDir: resolveConfigDir() });
+  } catch (err) {
+    console.error(err.message);
+    process.exit(2);
+  }
   const store = new VaultStore(opts.vault);
   if (opts.zone === 'private') {
-    const pass = opts.passphraseEnv
-      ? process.env[opts.passphraseEnv] || process.env.STUDIO_VAULT_PASSPHRASE
-      : resolveEnv('THOUGHTKNOT_VAULT_PASSPHRASE', 'STUDIO_VAULT_PASSPHRASE');
+    const pass = opts.passphraseEnv ? process.env[opts.passphraseEnv] : process.env.THOUGHTKNOT_VAULT_PASSPHRASE;
     if (!pass) {
       console.error('Private zone import requires THOUGHTKNOT_VAULT_PASSPHRASE (or --passphrase-env).');
       process.exit(2);

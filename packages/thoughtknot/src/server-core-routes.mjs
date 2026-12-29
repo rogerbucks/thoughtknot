@@ -37,8 +37,7 @@ function resolveZoneCore(coordinator, zone) {
 }
 
 function actorCtxFrom(req, body = {}) {
-  const rawKind =
-    body.actor_kind || req.headers['x-thoughtknot-actor-kind'] || req.headers['x-studio-actor-kind'] || 'human';
+  const rawKind = body.actor_kind || req.headers['x-thoughtknot-actor-kind'] || 'human';
   assertActorAllowed(rawKind);
   return {
     actorKind: rawKind,

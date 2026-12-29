@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { assertCliSetupReady } from './setup-repair.mjs';
 import {
   DEFAULT_FASTMAIL_SESSION_URL,
   DEFAULT_TIER1_MARKERS,
@@ -287,10 +288,16 @@ export async function runFastmailCli(argv) {
   const settingsStore = new AppSettingsStore({ configDir: opts.configDir });
   const savedCfg = settingsStore.getSettings();
   const vaultRoot = opts.vault || savedCfg.resolvedVaultRoot || resolveDefaultVaultRoot();
+  try {
+    assertCliSetupReady({ vaultRoot, configDir: settingsStore.configDir });
+  } catch (err) {
+    console.error(err.message);
+    return 2;
+  }
   const token = opts.tokenStdin ? fs.readFileSync(0, 'utf8').trim() : '';
   const store = new VaultStore(vaultRoot, { autoLockMs: 30 * 60 * 1000 });
   if (opts.zone === 'private') {
-    const pass = process.env[opts.passphraseEnv] || process.env.STUDIO_VAULT_PASSPHRASE;
+    const pass = process.env[opts.passphraseEnv];
     if (!pass) {
       console.error('Private zone capture requires the configured vault unlock environment variable.');
       return 2;

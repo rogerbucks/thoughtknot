@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Unified App Settings store for ThoughtKnot.
-// Non-secret settings live in `<configDir>/thoughtknot.json` (0600; reads legacy `studio.json`).
+// Non-secret settings live in `<configDir>/thoughtknot.json` (0600).
 // Connector secrets live in `<configDir>/secrets.sealed.json` (0600), sealed with AES-256-GCM.
 // One macOS Keychain master key seals them, kept separate from Tier 1 `private/`.
 import { execFileSync } from 'node:child_process';
@@ -97,7 +97,6 @@ export class AppSettingsStore {
     this.homeDir = homeDir;
     this.configDir = path.resolve(expandHome(configDir, homeDir));
     this.settingsPath = path.join(this.configDir, 'thoughtknot.json');
-    this.legacySettingsPath = path.join(this.configDir, 'studio.json');
     this.secretsPath = path.join(this.configDir, 'secrets.sealed.json');
     this._customKeyProvider = keyProvider;
   }
@@ -113,24 +112,11 @@ export class AppSettingsStore {
 
   _getExistingMasterKey() {
     const key = this._provider().getKey();
-    if (key) {
-      if (!Buffer.isBuffer(key) || key.length !== 32) {
-        throw new Refusal('crypto', 'App settings master key must be a 32-byte Buffer.');
-      }
-      return key;
+    if (!key) return null;
+    if (!Buffer.isBuffer(key) || key.length !== 32) {
+      throw new Refusal('crypto', 'App settings master key must be a 32-byte Buffer.');
     }
-    if (!this._customKeyProvider) {
-      const cfg = this.getSettings();
-      const service = cfg.settingsKeychainService || DEFAULT_SETTINGS_KEYCHAIN_SERVICE;
-      if (service === DEFAULT_SETTINGS_KEYCHAIN_SERVICE) {
-        const legacy = createMacKeychainProvider(
-          LEGACY_SETTINGS_KEYCHAIN_SERVICE,
-          cfg.settingsKeychainAccount || DEFAULT_SETTINGS_KEYCHAIN_ACCOUNT,
-        ).getKey();
-        if (legacy && Buffer.isBuffer(legacy) && legacy.length === 32) return legacy;
-      }
-    }
-    return null;
+    return key;
   }
 
   _ensureMasterKey() {
@@ -143,17 +129,12 @@ export class AppSettingsStore {
 
   getSettings() {
     let raw = {};
-    const readPath = fs.existsSync(this.settingsPath)
-      ? this.settingsPath
-      : fs.existsSync(this.legacySettingsPath)
-        ? this.legacySettingsPath
-        : '';
-    if (readPath) {
+    if (fs.existsSync(this.settingsPath)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(readPath, 'utf8'));
+        const parsed = JSON.parse(fs.readFileSync(this.settingsPath, 'utf8'));
         if (isPlainObject(parsed)) raw = parsed;
       } catch {
-        throw new Refusal('unavailable', `Corrupt JSON in ${readPath}.`);
+        throw new Refusal('unavailable', `Corrupt JSON in ${this.settingsPath}.`);
       }
     }
     const merged = { ...DEFAULT_SETTINGS };
