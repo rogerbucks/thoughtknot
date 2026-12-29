@@ -80,6 +80,26 @@ Roger has already said yes to these (22 Dec 2026), so do not ask again:
 Neither covers merging, a release, the repository's settings or a check that fails. Never add a claude.ai session link
 to a commit or a pull request.
 
+## SQLite standard
+
+Keep every SQLite database fast from its first table onwards. Do not rely on memory; let the shared helper and tests
+check each change for you.
+
+- **One way to open a database:** In Node code, open SQLite only through
+  [packages/studio/src/sqlite-kit.mjs](../../packages/studio/src/sqlite-kit.mjs) (`openSqlite`, `migrateSqlite`,
+  `runInTransaction`, `closeSqlite`). `test/policy.test.js` refuses any other file importing `node:sqlite` or calling
+  `new DatabaseSync`.
+- **Version every schema change:** Use `PRAGMA user_version` with ordered migrations inside `migrateSqlite`. Never edit
+  a live table ad hoc without a migration step and an upgrade test.
+- **Batch every multi-row write:** Wrap multi-row inserts, updates and deletes in `BEGIN IMMEDIATE ... COMMIT` through
+  `runInTransaction` (or `sqliteBackend`'s transaction wrapper). Write freshness or version markers last so a failed
+  write can never look fresh.
+- **Prove every hot query with a plan check:** Add every new `WHERE`, `DELETE`, `JOIN` or `ORDER BY` query to the
+  `EXPLAIN QUERY PLAN` suite in [packages/studio/test/sqlite-kit.test.mjs](../../packages/studio/test/sqlite-kit.test.mjs).
+  An unintended full-table `SCAN` or `USE TEMP B-TREE` fails the run.
+- **Keep private search in memory:** Tier 1 (`private/`) indexes must open `:memory:` with the `memory` profile only.
+  Never write private plaintext to a disk `.sqlite` file.
+
 ## Where things live
 
 - [CONTRIBUTING.md](../../CONTRIBUTING.md) — how a change is made (spec, then test, then code), the conventions, the naming.
