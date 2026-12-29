@@ -1,11 +1,7 @@
 // Embedded Map, editable Table, click-to-inspect Chart, and leaf Element renderers (#3115 Slices 4-5).
 
-import {
-  findDerivedNodesForMedia,
-  renderAltitudeBadge,
-  renderDerivedMediaDrawer,
-  renderExternalRefCard,
-} from './altitude-and-media-ui.js';
+import { renderAltitudeBadge, renderExternalRefCard } from './altitude-and-media-ui.js';
+import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
 
@@ -105,6 +101,9 @@ export function renderLeafElement(
     placement = null,
     nodesById = new Map(),
     edges = [],
+    inkStrokes = [],
+    inkVisible = true,
+    activeZone = 'research',
     altitude = null,
     callbacks,
   },
@@ -133,21 +132,34 @@ export function renderLeafElement(
   const altBadge = renderAltitudeBadge(doc, altitude);
   if (altBadge) titleRow.appendChild(altBadge);
   el.appendChild(titleRow);
-  let bodyText = '';
-  try {
-    const parsed = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
-    bodyText = parsed?.note || parsed?.text || parsed?.summary || '';
-  } catch {
-    bodyText = '';
+
+  if (UNIFIED_BLOCK_KINDS.has(node.kind || 'note')) {
+    el.appendChild(
+      renderUnifiedMultimediaBody({
+        doc,
+        node,
+        activeZone,
+        nodesById,
+        edges,
+        inkStrokes,
+        inkVisible,
+        callbacks,
+      }),
+    );
+  } else {
+    let bodyText = '';
+    try {
+      const parsed = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
+      bodyText = parsed?.note || parsed?.text || parsed?.summary || '';
+    } catch {
+      bodyText = '';
+    }
+    if (bodyText) el.appendChild(mk(doc, 'p', 'tk-element-body', bodyText));
   }
-  if (bodyText) el.appendChild(mk(doc, 'p', 'tk-element-body', bodyText));
+
   const nodeTags = extractNodeTags(node);
   if (nodeTags.length > 0) {
     el.appendChild(renderTagChips({ doc, tags: nodeTags, readOnly: true, onClickTag: callbacks.onFilterByTag }));
-  }
-  if (node.kind === 'media') {
-    const derivedItems = findDerivedNodesForMedia(node.id, nodesById, edges);
-    el.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
   }
   el.onclick = (ev) => {
     ev.stopPropagation();

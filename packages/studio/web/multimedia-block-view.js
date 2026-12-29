@@ -1,0 +1,267 @@
+// Zero-dependency Unified Multi-media Block Renderer (#3120).
+// Shared by Notes, Comments, Data, and Media records: renders rich text, images, files,
+// audio/video clips, derived_from OCR/transcript drawer, element-attached ink, structured data fields,
+// and embedded Map chips while enforcing Tier 1 / Tier 2 privacy boundaries.
+
+import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-and-media-ui.js';
+
+export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
+const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
+
+function mk(doc, tag, cls, text) {
+  const n = doc.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+
+function safeJson(raw, fallback = {}) {
+  if (raw && typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return fallback;
+  }
+}
+
+/** Returns true if a media block belongs to Tier 1 private storage and must be blocked in a Tier 2 research view. */
+export function isMediaBlockPrivacyBlocked(block, { activeZone = 'research' } = {}) {
+  if (activeZone === 'private') return false;
+  const tier = String(block?.privacy_tier || '').toLowerCase();
+  if (tier === 'tier1_private' || tier === 'private' || tier === 'tier1') return true;
+  if (typeof block?.src === 'string' && block.src.includes('/private/')) return true;
+  return false;
+}
+
+/** Normalizes any Note, Comment, Data, or Media node into unified multi-media blocks, fields, and map chips. */
+export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], inkStrokes = [] } = {}) {
+  const content = safeJson(node?.content_json);
+  const props = safeJson(node?.properties_json);
+  const blocks = [];
+
+  if (Array.isArray(content.blocks) && content.blocks.length > 0) {
+    for (const b of content.blocks) {
+      if (b && typeof b === 'object' && b.type) blocks.push(b);
+    }
+  } else {
+    const text = content.note || content.text || content.summary || content.body || '';
+    if (text) blocks.push({ type: 'rich_text', text });
+    if (content.filename || content.mime) {
+      const mime = String(content.mime || '');
+      if (mime.startsWith('image/')) {
+        blocks.push({ type: 'image', src: content.src || '', alt: content.filename || node.title || 'Image', mime });
+      } else if (mime.startsWith('audio/')) {
+        blocks.push({ type: 'audio', src: content.src || '', title: content.filename || node.title || 'Audio', mime });
+      } else if (mime.startsWith('video/')) {
+        blocks.push({ type: 'video', src: content.src || '', title: content.filename || node.title || 'Video', mime });
+      } else {
+        blocks.push({
+          type: 'file',
+          filename: content.filename || 'attachment',
+          mime,
+          size: Number(content.size) || 0,
+        });
+      }
+    }
+  }
+
+  // Structured data fields from content_json.fields / content_json.data + custom properties_json
+  const fields = {};
+  if (content.fields && typeof content.fields === 'object' && !Array.isArray(content.fields)) {
+    Object.assign(fields, content.fields);
+  }
+  if (content.data && typeof content.data === 'object' && !Array.isArray(content.data)) {
+    Object.assign(fields, content.data);
+  }
+  for (const [k, v] of Object.entries(props)) {
+    if (!INTERNAL_PROP_KEYS.has(k) && v !== undefined && v !== null && typeof v !== 'object') {
+      if (!(k in fields)) fields[k] = v;
+    }
+  }
+
+  // Embedded Map chips referenced by this Note/Comment/Data record
+  const mapChips = [];
+  const seenMaps = new Set();
+  const addMapChip = (mapId) => {
+    if (!mapId || seenMaps.has(mapId)) return;
+    const m = nodesById.get(mapId);
+    if (m && !m.deleted_at && (m.kind === 'map' || m.default_layout === 'spatial')) {
+      seenMaps.add(mapId);
+      mapChips.push(m);
+    }
+  };
+  if (Array.isArray(content.map_refs)) {
+    for (const mid of content.map_refs) addMapChip(mid);
+  }
+  for (const b of blocks) {
+    if (b.type === 'map_chip' && b.map_id) addMapChip(b.map_id);
+  }
+  for (const e of edges) {
+    if (e.deleted_at) continue;
+    if (e.from_id === node.id && (e.kind === 'cites' || e.kind === 'links_to' || e.kind === 'annotates')) {
+      addMapChip(e.to_id);
+    }
+  }
+
+  // Element-attached Ink strokes anchored specifically to this node
+  const attachedInkNodeIds = new Set(
+    edges
+      .filter((e) => !e.deleted_at && e.kind === 'annotates' && e.anchor_space === 'element' && e.to_id === node.id)
+      .map((e) => e.from_id),
+  );
+  const attachedStrokes = inkStrokes.filter((s) => !s.deleted_at && attachedInkNodeIds.has(s.ink_node_id));
+
+  // Derived OCR / transcript nodes linked via derived_from
+  const derivedItems = findDerivedNodesForMedia(node.id, nodesById, edges);
+
+  return { blocks, fields, mapChips, attachedStrokes, derivedItems };
+}
+
+function renderMediaBlock(doc, block, { activeZone }) {
+  if (isMediaBlockPrivacyBlocked(block, { activeZone })) {
+    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', `🔒 Tier 1 private ${block.type} hidden in Tier 2 view`);
+    locked.setAttribute('data-privacy-blocked', 'true');
+    return locked;
+  }
+  if (block.type === 'rich_text' || block.type === 'text') {
+    return mk(doc, 'p', 'tk-element-body tk-mm-text', block.text || '');
+  }
+  if (block.type === 'image') {
+    const fig = mk(doc, 'figure', 'tk-mm-figure');
+    const img = mk(doc, 'img', 'tk-mm-image');
+    img.setAttribute('src', block.src || '');
+    img.setAttribute('alt', block.alt || block.caption || 'Embedded image');
+    fig.appendChild(img);
+    if (block.caption) fig.appendChild(mk(doc, 'figcaption', 'muted', block.caption));
+    return fig;
+  }
+  if (block.type === 'audio' || block.type === 'video') {
+    const box = mk(doc, 'div', `tk-mm-av tk-mm-${block.type}`);
+    if (block.title) box.appendChild(mk(doc, 'div', 'tk-mm-av-title', block.title));
+    const mediaEl = mk(doc, block.type, 'tk-mm-media-el');
+    mediaEl.setAttribute('controls', 'true');
+    if (block.src) mediaEl.setAttribute('src', block.src);
+    box.appendChild(mediaEl);
+    return box;
+  }
+  if (block.type === 'file') {
+    const sizeKb = block.size ? `${Math.max(1, Math.round(block.size / 1024))} KB` : '';
+    const chip = mk(
+      doc,
+      'div',
+      'tk-mm-file-chip',
+      `📎 ${block.filename || 'Attachment'}${block.mime ? ` · ${block.mime}` : ''}${sizeKb ? ` · ${sizeKb}` : ''}`,
+    );
+    return chip;
+  }
+  return null;
+}
+
+function renderDataFieldsGrid(doc, fields) {
+  const entries = Object.entries(fields);
+  if (entries.length === 0) return null;
+  const grid = mk(doc, 'dl', 'tk-mm-fields');
+  for (const [k, v] of entries) {
+    const row = mk(doc, 'div', 'tk-mm-field-row');
+    row.appendChild(mk(doc, 'dt', 'tk-mm-field-key', k));
+    row.appendChild(mk(doc, 'dd', 'tk-mm-field-val', String(v)));
+    grid.appendChild(row);
+  }
+  return grid;
+}
+
+function renderAttachedInkBadge(doc, strokes, { visible = true }) {
+  if (!strokes || strokes.length === 0) return null;
+  const wrap = mk(doc, 'div', `tk-mm-ink-attached${visible ? '' : ' is-hidden'}`);
+  wrap.appendChild(
+    mk(doc, 'span', 'badge', visible ? `✒ ${strokes.length} ink stroke(s)` : `✒ ${strokes.length} ink hidden`),
+  );
+  if (visible && typeof doc.createElementNS === 'function') {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'tk-mm-ink-preview');
+    svg.setAttribute('viewBox', '0 0 100 40');
+    for (const s of strokes) {
+      let pts = [];
+      try {
+        pts = typeof s.path_json === 'string' ? JSON.parse(s.path_json) : s.path_json || [];
+      } catch {
+        pts = [];
+      }
+      if (!Array.isArray(pts) || pts.length < 2) continue;
+      const poly = doc.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      poly.setAttribute(
+        'points',
+        pts
+          .map((pt) => {
+            const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt.x);
+            const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt.y);
+            const sx = s.coord_unit === 'norm' ? x * 100 : x;
+            const sy = s.coord_unit === 'norm' ? y * 40 : y;
+            return `${sx},${sy}`;
+          })
+          .join(' '),
+      );
+      poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', s.color || '#facc15');
+      poly.setAttribute('stroke-width', String(s.width || 2));
+      svg.appendChild(poly);
+    }
+    wrap.appendChild(svg);
+  }
+  return wrap;
+}
+
+/**
+ * Renders the unified multi-media body for Notes, Comments, Data, and Media elements.
+ * Combines prose, images, files, audio/video, derived_from OCR/transcript drawer,
+ * object-attached ink annotations, structured data fields, and embedded Map chips.
+ */
+export function renderUnifiedMultimediaBody({
+  doc = globalThis.document,
+  node,
+  activeZone = 'research',
+  nodesById = new Map(),
+  edges = [],
+  inkStrokes = [],
+  inkVisible = true,
+  callbacks = {},
+}) {
+  const { blocks, fields, mapChips, attachedStrokes, derivedItems } = extractUnifiedBlocks(node, {
+    nodesById,
+    edges,
+    inkStrokes,
+  });
+
+  const container = mk(doc, 'div', `tk-mm-unified tk-mm-kind-${node.kind || 'note'}`);
+  for (const b of blocks) {
+    if (b.type === 'map_chip') continue;
+    const rendered = renderMediaBlock(doc, b, { activeZone });
+    if (rendered) container.appendChild(rendered);
+  }
+
+  const fieldsEl = renderDataFieldsGrid(doc, fields);
+  if (fieldsEl) container.appendChild(fieldsEl);
+
+  if (mapChips.length > 0) {
+    const chipsRow = mk(doc, 'div', 'tk-mm-map-chips');
+    for (const mapNode of mapChips) {
+      const chip = mk(doc, 'button', 'tk-map-chip', `🗺️ ${mapNode.title || mapNode.id}`);
+      chip.type = 'button';
+      chip.onclick = (ev) => {
+        ev.stopPropagation();
+        callbacks.onJumpToNode?.(mapNode.id);
+      };
+      chipsRow.appendChild(chip);
+    }
+    container.appendChild(chipsRow);
+  }
+
+  const inkBadge = renderAttachedInkBadge(doc, attachedStrokes, { visible: inkVisible });
+  if (inkBadge) container.appendChild(inkBadge);
+
+  if (node.kind === 'media' || derivedItems.length > 0) {
+    container.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
+  }
+
+  return container;
+}

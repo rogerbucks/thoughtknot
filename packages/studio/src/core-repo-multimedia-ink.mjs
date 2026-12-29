@@ -1,0 +1,202 @@
+// Stage 4 Backend: Multi-media unified blocks (#3120) & Object-attached Ink Anywhere (#3121).
+// Enforces Tier 1 / Tier 2 privacy boundaries on embedded media blocks and anchors Ink strokes cleanly.
+
+import { Refusal, isPlainObject } from './schema.mjs';
+
+const UNIFIED_MEDIA_KINDS = new Set(['note', 'text', 'comment', 'data', 'media']);
+const VALID_BLOCK_TYPES = new Set(['rich_text', 'text', 'image', 'file', 'audio', 'video', 'data', 'map_chip']);
+
+function safeJson(raw, fallback = {}) {
+  if (raw && typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return fallback;
+  }
+}
+
+function isTier1PrivacyTag(val) {
+  const s = String(val || '').toLowerCase();
+  return s === 'tier1_private' || s === 'private' || s === 'tier1';
+}
+
+/** Validates multi-media blocks and enforces Tier 1 / Tier 2 privacy boundaries. */
+export function validateMediaBlocks(blocks, { privacyTier }) {
+  if (!Array.isArray(blocks)) throw new Refusal('schema', 'blocks must be an array.');
+  const normalized = [];
+  for (const raw of blocks) {
+    if (!isPlainObject(raw)) throw new Refusal('schema', 'Each media block must be an object.');
+    const type = String(raw.type || '').trim();
+    if (!VALID_BLOCK_TYPES.has(type)) {
+      throw new Refusal('schema', `Unsupported media block type: ${type || '(empty)'}`);
+    }
+    const blockTier = raw.privacy_tier || null;
+    if (
+      privacyTier === 'tier2_research' &&
+      (isTier1PrivacyTag(blockTier) || String(raw.src || '').includes('/private/'))
+    ) {
+      throw new Refusal('forbidden', 'Tier 1 private media cannot be embedded inside a Tier 2 research node.');
+    }
+    normalized.push({
+      ...raw,
+      type,
+      privacy_tier: blockTier || privacyTier,
+    });
+  }
+  return normalized;
+}
+
+/** Updates or appends multi-media blocks and structured data fields on a Note, Comment, Data, or Media node. */
+export function updateNodeMultimediaBlocks(
+  studioDb,
+  repo,
+  nodeId,
+  { expectedRev, blocks = null, appendBlocks = null, fields = null } = {},
+  rawCtx = {},
+) {
+  const existing = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
+  if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
+  if (!UNIFIED_MEDIA_KINDS.has(existing.kind)) {
+    throw new Refusal('schema', `Node kind "${existing.kind}" does not support unified multi-media blocks.`);
+  }
+
+  const content = safeJson(existing.content_json);
+  const currentBlocks = Array.isArray(content.blocks) ? content.blocks : [];
+  let nextBlocks = currentBlocks;
+
+  if (blocks !== null) {
+    nextBlocks = validateMediaBlocks(blocks, { privacyTier: studioDb.privacyTier });
+  } else if (appendBlocks !== null) {
+    const added = validateMediaBlocks(appendBlocks, { privacyTier: studioDb.privacyTier });
+    nextBlocks = [...currentBlocks, ...added];
+  }
+
+  const nextFields = isPlainObject(fields)
+    ? { ...(isPlainObject(content.fields) ? content.fields : {}), ...fields }
+    : content.fields;
+  const nextContent = {
+    ...content,
+    blocks: nextBlocks,
+    ...(nextFields !== undefined ? { fields: nextFields } : {}),
+  };
+
+  const rev = expectedRev !== undefined && expectedRev !== null ? Number(expectedRev) : existing.rev;
+  return repo.updateNode(nodeId, rev, { content_json: nextContent }, rawCtx);
+}
+
+/**
+ * Atomically creates (or reuses) an Ink annotation node anchored to any target Container, Note, Page, or Media
+ * via an `annotates` edge (`anchor_space: 'element' | 'container'`) and inserts its `ink_strokes`.
+ */
+export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {}) {
+  const targetId = String(input.target_id || '').trim();
+  if (!targetId) throw new Refusal('schema', 'target_id is required for object-attached Ink.');
+  const target = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(targetId);
+  if (!target) throw new Refusal('not_found', `Ink target node not found: ${targetId}`);
+
+  const anchorSpace = input.anchor_space || (target.role === 'container' ? 'container' : 'element');
+  if (anchorSpace !== 'element' && anchorSpace !== 'container') {
+    throw new Refusal('schema', `Invalid anchor_space "${anchorSpace}". Use "element" or "container".`);
+  }
+
+  const rawStrokes = Array.isArray(input.strokes) ? input.strokes : [];
+  if (rawStrokes.length === 0) throw new Refusal('schema', 'At least one ink stroke is required.');
+
+  let inkNode = null;
+  let edge = null;
+  if (input.ink_node_id) {
+    inkNode = studioDb.db
+      .prepare("SELECT * FROM nodes WHERE id = ? AND kind = 'ink' AND deleted_at IS NULL")
+      .get(input.ink_node_id);
+    if (!inkNode) throw new Refusal('not_found', `Ink node not found: ${input.ink_node_id}`);
+  } else {
+    inkNode = repo.createNode(
+      {
+        role: 'element',
+        kind: 'ink',
+        title: String(input.title || `Ink on ${target.title || target.id}`),
+        topic: target.topic || 'default',
+        context_id: target.context_id ?? null,
+        content_json: { target_id: target.id, anchor_space: anchorSpace },
+        properties_json: { ink_tool: 'global_review' },
+      },
+      rawCtx,
+    );
+    edge = repo.createEdge(
+      {
+        from_id: inkNode.id,
+        to_id: target.id,
+        kind: 'annotates',
+        anchor_space: anchorSpace,
+        anchor_json: input.anchor_json ?? null,
+      },
+      rawCtx,
+    );
+  }
+
+  const normalizedStrokes = rawStrokes.map((s, idx) => {
+    const pts = Array.isArray(s.path_json) ? s.path_json : Array.isArray(s.points) ? s.points : [];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const pt of pts) {
+      const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt?.x);
+      const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt?.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    if (!Number.isFinite(minX)) minX = minY = maxX = maxY = 0;
+    return {
+      ink_node_id: inkNode.id,
+      seq: Number.isInteger(s.seq) ? s.seq : idx + 1,
+      coord_unit: s.coord_unit || 'norm',
+      page: s.page ?? null,
+      ref_w: s.ref_w ?? null,
+      ref_h: s.ref_h ?? null,
+      min_x: s.min_x ?? minX,
+      min_y: s.min_y ?? minY,
+      max_x: s.max_x ?? maxX,
+      max_y: s.max_y ?? maxY,
+      path_json: pts,
+      color: s.color || '#facc15',
+      width: Math.max(0.5, Number(s.width) || 2.5),
+    };
+  });
+
+  const strokeIds = repo.createInkStrokes(normalizedStrokes, rawCtx);
+  return { ink_node: inkNode, edge, stroke_ids: strokeIds };
+}
+
+/** Lists all non-deleted Ink annotations and strokes anchored to a specific target node. */
+export function listInkForTarget(studioDb, targetId, { anchorSpace = null } = {}) {
+  const edges = studioDb.db
+    .prepare(
+      `SELECT * FROM edges
+       WHERE to_id = ? AND kind = 'annotates' AND deleted_at IS NULL
+       ORDER BY created_at ASC`,
+    )
+    .all(targetId)
+    .filter((e) => !anchorSpace || e.anchor_space === anchorSpace);
+
+  const inkNodeIds = [...new Set(edges.map((e) => e.from_id))];
+  const inkNodes = inkNodeIds
+    .map((id) =>
+      studioDb.db.prepare("SELECT * FROM nodes WHERE id = ? AND kind = 'ink' AND deleted_at IS NULL").get(id),
+    )
+    .filter(Boolean);
+  const validInkSet = new Set(inkNodes.map((n) => n.id));
+  const validEdges = edges.filter((e) => validInkSet.has(e.from_id));
+
+  const strokes = [];
+  for (const id of validInkSet) {
+    const rows = studioDb.db
+      .prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq ASC')
+      .all(id);
+    strokes.push(...rows);
+  }
+  return { target_id: targetId, ink_nodes: inkNodes, edges: validEdges, strokes };
+}
