@@ -310,11 +310,11 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     }
     const nextAnc = new Set(ancestorIds);
     nextAnc.add(nodeId);
-    const list =
+    const entries =
       computed.mode === 'columns'
-        ? computed.columns.flatMap((c) => c.items)
-        : (computed.items || []).map((it) => it.placement || it);
-    for (const p of list) {
+        ? computed.columns.flatMap((c) => c.items.map((p) => ({ placement: p, item: null })))
+        : (computed.items || []).map((it) => ({ placement: it.placement || it, item: it }));
+    for (const { placement: p, item } of entries) {
       mountChild(ctx, body, p, {
         depth: depth + 1,
         parentPath: placementPath,
@@ -323,7 +323,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
         parentLayout: layoutMode,
         readOnly,
         gridSpan: computed.mode === 'grid' ? { colSpan: p.col_span || 1, rowSpan: p.row_span || 1 } : null,
-        spatialBox: computed.mode === 'spatial' ? p : null,
+        spatialBox: computed.mode === 'spatial' ? item : null,
       });
     }
   }, depth + 1);

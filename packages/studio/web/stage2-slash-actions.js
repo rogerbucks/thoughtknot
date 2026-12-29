@@ -35,13 +35,46 @@ function isMirroredIdeateItem(node) {
   return !props._legacy_collection || props._legacy_collection === 'items';
 }
 
-/** Picks the default Stage 2 root container, preferring non-grouping containers over Research Groupings. */
-export function pickRootNodeId(nodes = []) {
-  const root =
-    nodes.find((x) => x.role === 'container' && x.kind !== 'grouping') ||
-    nodes.find((x) => x.role === 'container') ||
-    nodes[0];
-  return root?.id || null;
+function isMirroredTopicNode(node) {
+  if (!node || node.deleted_at) return false;
+  if (String(node.kind || '').toLowerCase() === 'topics') return true;
+  return safeObj(node.properties_json)._legacy_collection === 'topics';
+}
+
+function isWorkspaceMainTopic(node) {
+  const props = safeObj(node.properties_json);
+  return (
+    node.topic === 'workspace-main' ||
+    props._legacy_id === 'workspace-main' ||
+    node.id === 'vs-topics-workspace-main' ||
+    node.id === 'workspace-main' ||
+    node.title === 'Main Studio'
+  );
+}
+
+/**
+ * Picks the default Stage 2 root container:
+ * 1. Explicit non-grouping containers (role === 'container' && kind !== 'grouping')
+ * 2. Mirrored topic nodes (preferring preferredTopic or workspace-main / Main Studio)
+ * 3. Grouping containers, then non-item nodes, then first live node
+ */
+export function pickRootNodeId(nodes = [], preferredTopic = '') {
+  const live = nodes.filter((x) => x && !x.deleted_at);
+  const explicit = live.find((x) => x.role === 'container' && x.kind !== 'grouping');
+  if (explicit) return explicit.id;
+
+  const topics = live.filter(isMirroredTopicNode);
+  if (topics.length > 0) {
+    const pick =
+      (preferredTopic && topics.find((x) => x.topic === preferredTopic || x.id === preferredTopic)) ||
+      topics.find(isWorkspaceMainTopic) ||
+      topics[0];
+    return pick.id;
+  }
+
+  const fallback =
+    live.find((x) => x.role === 'container') || live.find((x) => !isMirroredIdeateItem(x)) || live[0] || nodes[0];
+  return fallback?.id || null;
 }
 
 /**
