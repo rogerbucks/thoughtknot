@@ -1,10 +1,12 @@
 // Stage 4 Backend: Multi-media unified blocks (#3120) & Object-attached Ink Anywhere (#3121).
 // Enforces Tier 1 / Tier 2 privacy boundaries on embedded media blocks and anchors Ink strokes cleanly.
 
+import crypto from 'node:crypto';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const UNIFIED_MEDIA_KINDS = new Set(['note', 'text', 'comment', 'data', 'media']);
 const VALID_BLOCK_TYPES = new Set(['rich_text', 'text', 'image', 'file', 'audio', 'video', 'data', 'map_chip']);
+const PRIVATE_PATH_FIELDS = ['src', 'url', 'path', 'href'];
 
 function safeJson(raw, fallback = {}) {
   if (raw && typeof raw === 'object') return raw;
@@ -20,6 +22,31 @@ function isTier1PrivacyTag(val) {
   return s === 'tier1_private' || s === 'private' || s === 'tier1';
 }
 
+function decodeSafe(val) {
+  try {
+    return decodeURIComponent(val);
+  } catch {
+    return val.replace(/%([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  }
+}
+
+function containsPrivatePathSegment(rawVal) {
+  if (rawVal === null || rawVal === undefined) return false;
+  let cur = String(rawVal);
+  for (let i = 0; i < 4; i += 1) {
+    const normalized = cur.replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
+    if (/(?:^|\/)private(?:\/|$|[?#])/.test(normalized)) return true;
+    const next = decodeSafe(cur);
+    if (next === cur) break;
+    cur = next;
+  }
+  return false;
+}
+
+function hasPrivateMediaRef(raw) {
+  return PRIVATE_PATH_FIELDS.some((field) => containsPrivatePathSegment(raw[field]));
+}
+
 /** Validates multi-media blocks and enforces Tier 1 / Tier 2 privacy boundaries. */
 export function validateMediaBlocks(blocks, { privacyTier }) {
   if (!Array.isArray(blocks)) throw new Refusal('schema', 'blocks must be an array.');
@@ -31,10 +58,7 @@ export function validateMediaBlocks(blocks, { privacyTier }) {
       throw new Refusal('schema', `Unsupported media block type: ${type || '(empty)'}`);
     }
     const blockTier = raw.privacy_tier || null;
-    if (
-      privacyTier === 'tier2_research' &&
-      (isTier1PrivacyTag(blockTier) || String(raw.src || '').includes('/private/'))
-    ) {
+    if (privacyTier === 'tier2_research' && (isTier1PrivacyTag(blockTier) || hasPrivateMediaRef(raw))) {
       throw new Refusal('forbidden', 'Tier 1 private media cannot be embedded inside a Tier 2 research node.');
     }
     normalized.push({
@@ -84,57 +108,8 @@ export function updateNodeMultimediaBlocks(
   return repo.updateNode(nodeId, rev, { content_json: nextContent }, rawCtx);
 }
 
-/**
- * Atomically creates (or reuses) an Ink annotation node anchored to any target Container, Note, Page, or Media
- * via an `annotates` edge (`anchor_space: 'element' | 'container'`) and inserts its `ink_strokes`.
- */
-export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {}) {
-  const targetId = String(input.target_id || '').trim();
-  if (!targetId) throw new Refusal('schema', 'target_id is required for object-attached Ink.');
-  const target = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(targetId);
-  if (!target) throw new Refusal('not_found', `Ink target node not found: ${targetId}`);
-
-  const anchorSpace = input.anchor_space || (target.role === 'container' ? 'container' : 'element');
-  if (anchorSpace !== 'element' && anchorSpace !== 'container') {
-    throw new Refusal('schema', `Invalid anchor_space "${anchorSpace}". Use "element" or "container".`);
-  }
-
-  const rawStrokes = Array.isArray(input.strokes) ? input.strokes : [];
-  if (rawStrokes.length === 0) throw new Refusal('schema', 'At least one ink stroke is required.');
-
-  let inkNode = null;
-  let edge = null;
-  if (input.ink_node_id) {
-    inkNode = studioDb.db
-      .prepare("SELECT * FROM nodes WHERE id = ? AND kind = 'ink' AND deleted_at IS NULL")
-      .get(input.ink_node_id);
-    if (!inkNode) throw new Refusal('not_found', `Ink node not found: ${input.ink_node_id}`);
-  } else {
-    inkNode = repo.createNode(
-      {
-        role: 'element',
-        kind: 'ink',
-        title: String(input.title || `Ink on ${target.title || target.id}`),
-        topic: target.topic || 'default',
-        context_id: target.context_id ?? null,
-        content_json: { target_id: target.id, anchor_space: anchorSpace },
-        properties_json: { ink_tool: 'global_review' },
-      },
-      rawCtx,
-    );
-    edge = repo.createEdge(
-      {
-        from_id: inkNode.id,
-        to_id: target.id,
-        kind: 'annotates',
-        anchor_space: anchorSpace,
-        anchor_json: input.anchor_json ?? null,
-      },
-      rawCtx,
-    );
-  }
-
-  const normalizedStrokes = rawStrokes.map((s, idx) => {
+function normalizeInkStrokes(inkNodeId, rawStrokes) {
+  return rawStrokes.map((s, idx) => {
     const pts = Array.isArray(s.path_json) ? s.path_json : Array.isArray(s.points) ? s.points : [];
     let minX = Infinity;
     let minY = Infinity;
@@ -151,7 +126,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
     }
     if (!Number.isFinite(minX)) minX = minY = maxX = maxY = 0;
     return {
-      ink_node_id: inkNode.id,
+      ink_node_id: inkNodeId,
       seq: Number.isInteger(s.seq) ? s.seq : idx + 1,
       coord_unit: s.coord_unit || 'norm',
       page: s.page ?? null,
@@ -166,9 +141,71 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
       width: Math.max(0.5, Number(s.width) || 2.5),
     };
   });
+}
 
-  const strokeIds = repo.createInkStrokes(normalizedStrokes, rawCtx);
-  return { ink_node: inkNode, edge, stroke_ids: strokeIds };
+/**
+ * Atomically creates (or reuses) an Ink annotation node anchored to any target Container, Note, Page, or Media
+ * via an `annotates` edge (`anchor_space: 'element' | 'container'`) and inserts its `ink_strokes`.
+ */
+export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {}) {
+  const targetId = String(input.target_id || '').trim();
+  if (!targetId) throw new Refusal('schema', 'target_id is required for object-attached Ink.');
+  const rawStrokes = Array.isArray(input.strokes) ? input.strokes : [];
+  if (rawStrokes.length === 0) throw new Refusal('schema', 'At least one ink stroke is required.');
+  const txCtx = { ...rawCtx, txId: rawCtx.txId || crypto.randomUUID() };
+
+  return studioDb.writeImmediate((db) => {
+    const target = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(targetId);
+    if (!target) throw new Refusal('not_found', `Ink target node not found: ${targetId}`);
+
+    const anchorSpace = input.anchor_space || (target.role === 'container' ? 'container' : 'element');
+    if (anchorSpace !== 'element' && anchorSpace !== 'container') {
+      throw new Refusal('schema', `Invalid anchor_space "${anchorSpace}". Use "element" or "container".`);
+    }
+
+    // Bind repo writes to the active writeImmediate connection so node, edge, and strokes commit atomically.
+    const txDb = {
+      db,
+      privacyTier: studioDb.privacyTier,
+      writeImmediate: (fn) => ({ result: fn(db), changeSeq: studioDb.changeSeq() }),
+    };
+    const txRepo = Object.create(repo, { studioDb: { value: txDb } });
+
+    let inkNode = null;
+    let edge = null;
+    if (input.ink_node_id) {
+      inkNode = db
+        .prepare("SELECT * FROM nodes WHERE id = ? AND kind = 'ink' AND deleted_at IS NULL")
+        .get(input.ink_node_id);
+      if (!inkNode) throw new Refusal('not_found', `Ink node not found: ${input.ink_node_id}`);
+    } else {
+      inkNode = txRepo.createNode(
+        {
+          role: 'element',
+          kind: 'ink',
+          title: String(input.title || `Ink on ${target.title || target.id}`),
+          topic: target.topic || 'default',
+          context_id: target.context_id ?? null,
+          content_json: { target_id: target.id, anchor_space: anchorSpace },
+          properties_json: { ink_tool: 'global_review' },
+        },
+        txCtx,
+      );
+      edge = txRepo.createEdge(
+        {
+          from_id: inkNode.id,
+          to_id: target.id,
+          kind: 'annotates',
+          anchor_space: anchorSpace,
+          anchor_json: input.anchor_json ?? null,
+        },
+        txCtx,
+      );
+    }
+
+    const strokeIds = txRepo.createInkStrokes(normalizeInkStrokes(inkNode.id, rawStrokes), txCtx);
+    return { ink_node: inkNode, edge, stroke_ids: strokeIds };
+  }).result;
 }
 
 /** Lists all non-deleted Ink annotations and strokes anchored to a specific target node. */

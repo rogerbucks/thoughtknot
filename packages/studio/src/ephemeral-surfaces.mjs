@@ -140,8 +140,10 @@ function hasMediumNodeReference(db, node, savedHumanIds, savedGroupingIds) {
     const other = e.from_id === node.id ? e.to_id : e.from_id;
     if (savedHumanIds.has(other)) return 'linked_by_saved_edge';
   }
-  // 2. Included in a Saved Research Grouping.
-  const places = db.prepare('SELECT parent_id FROM placements WHERE child_id = ? AND deleted_at IS NULL').all(node.id);
+  // 2. Included in a Saved human Research Grouping.
+  const places = db
+    .prepare('SELECT parent_id FROM placements WHERE child_id = ? AND deleted_at IS NULL AND created_by_kind = ?')
+    .all(node.id, 'human');
   if (places.some((p) => savedGroupingIds.has(p.parent_id))) {
     return 'in_saved_grouping';
   }

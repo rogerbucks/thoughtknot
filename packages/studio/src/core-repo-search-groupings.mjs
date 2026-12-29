@@ -74,74 +74,69 @@ function matchesQuery(node, needle, { caseSensitive, fields, nodeTags }) {
   return { matched: matchedFields.length > 0, matchedFields };
 }
 
+function buildSearchWhere(opts, normKinds, needle, activeFields) {
+  const where = ['deleted_at IS NULL', "kind != 'altitude_band'"];
+  const params = [];
+  if (opts.grouping_id) {
+    where.push('id IN (SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL)');
+    params.push(opts.grouping_id);
+  }
+  for (const col of ['role', 'topic', 'context_id', 'trust_status', 'lifecycle_status']) {
+    if (opts[col]) {
+      where.push(`${col} = ?`);
+      params.push(opts[col]);
+    }
+  }
+  if (normKinds.length > 0) {
+    const sqlKinds = normKinds.includes('note') && !normKinds.includes('text') ? [...normKinds, 'text'] : normKinds;
+    where.push(`LOWER(kind) IN (${sqlKinds.map(() => '?').join(',')})`);
+    params.push(...sqlKinds);
+  }
+  // Safe ASCII superset prefilter for q so older text matches survive LIMIT 2000; JS matchesQuery verifies exact hits.
+  const hasTags = activeFields.includes('tags');
+  if (needle && /^[ -~]+$/.test(needle) && !/["\\]/.test(needle) && !(hasTags && needle.includes('-'))) {
+    const like = `%${needle.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+    const colMap = { title: 'title', body: 'content_json', properties: 'properties_json', tags: 'properties_json' };
+    const qOr = [...new Set(activeFields.map((f) => colMap[f]).filter(Boolean))].map(
+      (c) => `LOWER(${c}) LIKE ? ESCAPE '\\'`,
+    );
+    if (hasTags) qOr.push("id IN (SELECT node_id FROM node_tags WHERE LOWER(tag) LIKE ? ESCAPE '\\')");
+    if (qOr.length > 0) {
+      where.push(`(${qOr.join(' OR ')})`);
+      params.push(...qOr.map(() => like));
+    }
+  }
+  return { whereSql: where.join(' AND '), params };
+}
+
 /**
  * Evaluates Stage 3 Search & Filter (#3118) with optional case sensitivity, element-type filter,
  * field parameters, Research Grouping scoping (#3119), and Focus Filter awareness (#3117).
  */
-export function searchCoreNodes(
-  studioDb,
-  {
-    q = '',
-    case_sensitive = false,
-    kinds = [],
-    role = null,
-    topic = null,
-    context_id = null,
-    trust_status = null,
-    lifecycle_status = null,
-    tags = [],
-    fields = [],
-    grouping_id = null,
-    focus_filter = null,
-    limit = 200,
-  } = {},
-) {
+export function searchCoreNodes(studioDb, opts = {}) {
+  const { q = '', case_sensitive = false, kinds = [], tags = [], fields = [], grouping_id = null } = opts;
+  const { focus_filter = null, limit = 200 } = opts;
   const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
   const caseSensitive = case_sensitive === true || case_sensitive === 'true' || case_sensitive === '1';
   const normKinds = normalizeStringList(kinds).map((k) => k.toLowerCase());
   const normTags = normalizeStringList(tags).map((t) => normalizeTag(t));
   const rawFields = normalizeStringList(fields).map((f) => f.toLowerCase());
-  const activeFields =
-    rawFields.length > 0
-      ? rawFields.filter((f) => VALID_SEARCH_FIELDS.has(f))
-      : ['title', 'body', 'tags', 'properties'];
+  const activeFields = rawFields.length
+    ? rawFields.filter((f) => VALID_SEARCH_FIELDS.has(f))
+    : ['title', 'body', 'tags', 'properties'];
   if (rawFields.length > 0 && activeFields.length === 0) {
     throw new Refusal('schema', 'Invalid search fields. Use title, body, tags, or properties.');
   }
+  if (grouping_id) getActiveGrouping(studioDb, grouping_id);
 
-  let groupingMemberIds = null;
-  if (grouping_id) {
-    const grp = studioDb.db
-      .prepare("SELECT * FROM nodes WHERE id = ? AND kind = 'grouping' AND deleted_at IS NULL")
-      .get(grouping_id);
-    if (!grp) throw new Refusal('not_found', `Research grouping not found: ${grouping_id}`);
-    const memberRows = studioDb.db
-      .prepare('SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL')
-      .all(grouping_id);
-    groupingMemberIds = new Set(memberRows.map((r) => r.child_id));
-  }
-
-  const allNodes = studioDb.db
-    .prepare(
-      "SELECT * FROM nodes WHERE deleted_at IS NULL AND kind != 'altitude_band' ORDER BY updated_at DESC LIMIT 2000",
-    )
-    .all();
-  const tagMap = collectTagMap(studioDb, allNodes);
   const needle = String(q || '').trim();
-
+  const { whereSql, params } = buildSearchWhere(opts, normKinds, needle, activeFields);
+  const allNodes = studioDb.db
+    .prepare(`SELECT * FROM nodes WHERE ${whereSql} ORDER BY updated_at DESC LIMIT 2000`)
+    .all(...params);
+  const tagMap = collectTagMap(studioDb, allNodes);
   const preFocusMatches = [];
   for (const n of allNodes) {
-    if (groupingMemberIds && !groupingMemberIds.has(n.id)) continue;
-    if (role && n.role !== role) continue;
-    if (topic && n.topic !== topic) continue;
-    if (context_id && n.context_id !== context_id) continue;
-    if (trust_status && n.trust_status !== trust_status) continue;
-    if (lifecycle_status && n.lifecycle_status !== lifecycle_status) continue;
-    if (normKinds.length > 0) {
-      const k = String(n.kind || '').toLowerCase();
-      const kindMatch = normKinds.includes(k) || (normKinds.includes('note') && k === 'text');
-      if (!kindMatch) continue;
-    }
     const nodeTags = tagMap.get(n.id) || new Set();
     if (normTags.length > 0 && !normTags.every((t) => nodeTags.has(t))) continue;
     const hit = matchesQuery(n, needle, { caseSensitive, fields: activeFields, nodeTags });
@@ -161,8 +156,15 @@ export function searchCoreNodes(
         .map((n) => ({ ...n, _focus_hop: focusEval.hopByNodeId[n.id] }));
     }
   }
-
   const results = filtered.slice(0, cap);
+  const focusSummary = focusConstrained
+    ? {
+        criteria: focusEval.criteria,
+        hops: focusEval.hops,
+        directCount: focusEval.directCount,
+        visibleCount: focusEval.visibleCount,
+      }
+    : null;
   return {
     query: needle,
     case_sensitive: caseSensitive,
@@ -170,14 +172,7 @@ export function searchCoreNodes(
     fields: activeFields,
     grouping_id: grouping_id || null,
     focus_constrained: focusConstrained,
-    focus_summary: focusConstrained
-      ? {
-          criteria: focusEval.criteria,
-          hops: focusEval.hops,
-          directCount: focusEval.directCount,
-          visibleCount: focusEval.visibleCount,
-        }
-      : null,
+    focus_summary: focusSummary,
     total_before_focus: preFocusMatches.length,
     count: results.length,
     results,
@@ -204,16 +199,13 @@ function listMemberIds(studioDb, groupingId) {
 /** Lists all active Research Groupings (kind = 'grouping') with non-destructive member IDs and counts. */
 export function listResearchGroupings(studioDb, { persistence = null, limit = 200 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 500);
-  const rows = persistence
-    ? studioDb.db
-        .prepare(
-          "SELECT * FROM nodes WHERE kind = 'grouping' AND persistence = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?",
-        )
-        .all(persistence, cap)
-    : studioDb.db
-        .prepare("SELECT * FROM nodes WHERE kind = 'grouping' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?")
-        .all(cap);
-
+  const clause = persistence ? 'AND persistence = ?' : '';
+  const args = persistence ? [persistence, cap] : [cap];
+  const rows = studioDb.db
+    .prepare(
+      `SELECT * FROM nodes WHERE kind = 'grouping' ${clause} AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?`,
+    )
+    .all(...args);
   return rows.map((g) => {
     const memberIds = listMemberIds(studioDb, g.id);
     return { ...g, member_ids: memberIds, member_count: memberIds.length };
@@ -284,7 +276,12 @@ export function addGroupingMembers(studioDb, repo, groupingId, rawMemberIds, raw
     added.push(repo.createPlacement({ parent_id: groupingId, child_id: mid, order_idx: nextOrder++ }, rawCtx));
     existingSet.add(mid);
   }
-  return { grouping_id: groupingId, added, member_ids: [...existingSet], member_count: existingSet.size };
+  return {
+    grouping_id: groupingId,
+    added,
+    member_ids: [...existingSet],
+    member_count: existingSet.size,
+  };
 }
 
 /** Removes a member placement from a Research Grouping without deleting or moving the underlying node. */
@@ -294,25 +291,20 @@ export function removeGroupingMember(studioDb, softDeletePlacementFn, groupingId
     .get(groupingId, memberId);
   if (!row) throw new Refusal('not_found', `Member ${memberId} is not in grouping ${groupingId}.`);
   softDeletePlacementFn(studioDb, row.id, rawCtx);
-  const remaining = listMemberIds(studioDb, groupingId);
+  const memberIds = listMemberIds(studioDb, groupingId);
   return {
     grouping_id: groupingId,
     removed_member_id: memberId,
-    member_ids: remaining,
-    member_count: remaining.length,
+    member_ids: memberIds,
+    member_count: memberIds.length,
   };
 }
 
 /** Promotes an ad-hoc grouping to a saved named grouping (activates Medium-ref paused_linked protection). */
-export function saveResearchGrouping(
-  studioDb,
-  repo,
-  groupingId,
-  { title = null, expectedRev = null } = {},
-  rawCtx = {},
-) {
+export function saveResearchGrouping(studioDb, repo, groupingId, opts = {}, rawCtx = {}) {
   assertActorAllowed(rawCtx.actorKind || 'human', { privileged: true });
   const grp = getActiveGrouping(studioDb, groupingId);
+  const { title = null, expectedRev = null } = opts;
   const rev = expectedRev !== null && expectedRev !== undefined ? Number(expectedRev) : grp.rev;
   const patch = {
     persistence: 'saved',
@@ -360,7 +352,11 @@ export function annotateResearchGrouping(studioDb, repo, groupingId, input = {},
   const grp = getActiveGrouping(studioDb, groupingId);
   const text = String(input.text || input.note || '').trim();
   if (!text) throw new Refusal('schema', 'Annotation text is required.');
-  const targetId = input.target_node_id || groupingId;
+  const targetId = String(input.target_node_id || '').trim() || groupingId;
+  if (targetId !== groupingId) {
+    const target = studioDb.db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(targetId);
+    if (!target) throw new Refusal('not_found', `Target node not found: ${targetId}`);
+  }
   const anchorSpace = targetId === groupingId ? 'container' : 'element';
   const note = repo.createNode(
     {
