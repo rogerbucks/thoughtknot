@@ -5,9 +5,9 @@ import { exists, read, readJSON, jsPackages, workflowFiles, usesRefs } from './r
 
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const SHA_PIN = /@[0-9a-f]{40}$/;
-// Only packages/thoughtknot may declare a runtime dependency, restricted to the SQLite3MC storage engine (#3115).
+// Only packages/thoughtknot may declare runtime dependencies: SQLite3MC storage engine (#3115) and @simplewebauthn/server for WebAuthn Passkeys (#3193).
 const RUNTIME_ALLOWED = new Set();
-const THOUGHTKNOT_RUNTIME_ALLOWED = new Set(['better-sqlite3-multiple-ciphers']);
+const THOUGHTKNOT_RUNTIME_ALLOWED = new Set(['better-sqlite3-multiple-ciphers', '@simplewebauthn/server']);
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 
 const allDeps = (pkg) => ({

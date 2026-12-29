@@ -1,6 +1,6 @@
 // Hardened Service Worker: caches only static read-only UI assets (never '/', never /api/, never Tier 1 data).
-const CACHE = 'thoughtknot-studio-assets-v3';
-const STATIC_ASSETS = ['/styles.css', '/app.js', '/lib/router.mjs', '/manifest.json'];
+const CACHE = 'thoughtknot-studio-assets-v4';
+const STATIC_ASSETS = ['/styles.css', '/passkey-client.js', '/app.js', '/lib/router.mjs', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(STATIC_ASSETS)));

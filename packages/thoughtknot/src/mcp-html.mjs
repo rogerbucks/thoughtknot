@@ -67,6 +67,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
   ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],
   ['{{SETUP_REPAIR_UI_JS}}', 'setup-repair-ui.js'],
+  ['{{PASSKEY_CLIENT_JS}}', 'passkey-client.js'],
   ['{{MCP_STAGE2_HOST_JS}}', 'mcp-stage2-host.js'],
 ];
 
