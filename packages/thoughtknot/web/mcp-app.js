@@ -95,6 +95,9 @@
     status: $('status'),
     btnReview: $('btnReview'),
     btnHistory: $('btnHistory'),
+    btnPasskeys: $('btnPasskeys'),
+    passkeysDialog: $('passkeysDialog'),
+    passkeysDialogBody: $('passkeysDialogBody'),
     btnGlobalInk: $('btnGlobalInk'),
     globalInkBar: $('globalInkBar'),
     btnGlobalInkVis: $('btnGlobalInkVis'),
@@ -1632,6 +1635,25 @@
       state.lens = state.lens === 'history' ? state.lastWorkspaceLens || 'mission' : 'history';
       renderAll();
     };
+  }
+  function syncPasskeysButtonVisibility() {
+    if (!el.btnPasskeys) return;
+    el.btnPasskeys.hidden = typeof window.__tkHostApi !== 'function';
+  }
+  if (el.btnPasskeys && el.passkeysDialog && el.passkeysDialogBody) {
+    el.btnPasskeys.onclick = () => {
+      if (el.themeMenuPanel) el.themeMenuPanel.hidden = true;
+      if (typeof window.__tkHostApi !== 'function') return;
+      if (!el.passkeysDialog.open) el.passkeysDialog.showModal();
+      if (window.__TK_PASSKEYS__?.mountPasskeyManager) {
+        void window.__TK_PASSKEYS__.mountPasskeyManager(el.passkeysDialogBody, {
+          apiCall: (url, opts) => window.__tkHostApi(url, opts),
+          onStatus: setStatus,
+        });
+      }
+    };
+    window.addEventListener('DOMContentLoaded', syncPasskeysButtonVisibility);
+    syncPasskeysButtonVisibility();
   }
   ['Select', 'Note', 'Connect', 'Ink', 'Lasso'].forEach((k) => {
     $('tool' + k).onclick = () => setTool(k.toLowerCase());

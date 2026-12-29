@@ -329,6 +329,7 @@
                   <button id="btnBackup" class="mm-icon-btn" type="button">🔒 Backup</button>
                   <button id="btnRefresh" class="mm-icon-btn" type="button">↻ Sync</button>
                   <button id="btnHistory" class="mm-icon-btn" type="button" title="Version History &amp; Semantic Diffs">🕒 History (0)</button>
+                  <button id="btnPasskeys" class="mm-icon-btn" type="button" title="Manage WebAuthn Passkeys" hidden>🔑 Passkeys</button>
                 </div>
               </div>
               <div class="tp-section">
@@ -428,6 +429,14 @@
     <div id="insBody" style="display:flex;flex-direction:column;gap:8px;"></div>
   </aside>
 
+  <dialog id="passkeysDialog" class="tk-modal-dialog" aria-labelledby="passkeysDialogTitle">
+    <h1 id="passkeysDialogTitle" class="tk-dialog-title">Passkeys</h1>
+    <div id="passkeysDialogBody"></div>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" class="mm-icon-btn">Close</button>
+    </form>
+  </dialog>
+
   <div id="floatingFilterBar" class="floating-filter-bar is-collapsed" role="search" aria-label="Filter across page">
     <button id="filterTriggerBtn" class="filter-trigger-btn" type="button" title="Filter &amp; Search (⌘F)">🔍</button>
     <div class="filter-expanded">
@@ -507,6 +516,9 @@
   </script>
   <script>
     {{SETUP_REPAIR_UI_JS}}
+  </script>
+  <script>
+    {{PASSKEY_CLIENT_JS}}
   </script>
   <script>
     {{MCP_STAGE2_HOST_JS}}

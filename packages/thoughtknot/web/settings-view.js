@@ -193,6 +193,17 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
     secSecrets.appendChild(customWrap);
     form.appendChild(secSecrets);
 
+    const secPasskeys = mk('fieldset', 'settings-group');
+    secPasskeys.appendChild(mk('legend', '', 'Passkeys (WebAuthn · 1Password, iCloud Keychain & Hardware Keys)'));
+    const passkeysHost = mk('div', 'passkeys-host');
+    secPasskeys.appendChild(passkeysHost);
+    form.appendChild(secPasskeys);
+    if (window.__TK_PASSKEYS__?.mountPasskeyManager) {
+      void window.__TK_PASSKEYS__.mountPasskeyManager(passkeysHost, { apiCall: api, onStatus: setStatus });
+    } else {
+      passkeysHost.appendChild(mk('p', 'muted', 'Passkey manager unavailable in this browser.'));
+    }
+
     const statusMsg = mk('p', 'muted', '');
     form.appendChild(statusMsg);
 

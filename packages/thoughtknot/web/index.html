@@ -115,17 +115,35 @@
     </main>
 
     <!-- Session Sign-In Dialog (sets HttpOnly SameSite=Strict cookie; no secret ever in HTML) -->
-    <dialog id="auth-dialog" class="host-dialog">
-      <form method="dialog" id="auth-form">
-        <h3>Sign In to ThoughtKnot</h3>
+    <dialog id="auth-dialog" class="host-dialog" aria-labelledby="auth-dialog-title">
+      <h1 id="auth-dialog-title" class="tk-dialog-title">Sign In to ThoughtKnot</h1>
+      <p id="auth-passkey-hint" class="recovery-box" hidden></p>
+      <div id="auth-passkey-block" class="auth-passkey-block" hidden>
+        <button type="button" id="auth-passkey-btn" class="btn-primary auth-passkey-btn">
+          🔑 Sign in with Passkey
+        </button>
+      </div>
+      <form method="dialog" id="auth-form" novalidate>
         <p class="muted">
-          Enter the host access code printed when ThoughtKnot started (or set via
-          <code>THOUGHTKNOT_SESSION_SECRET</code>).
+          Use a saved Passkey (1Password, iCloud Keychain, or hardware key) or enter the host access code printed when
+          ThoughtKnot started (<code>THOUGHTKNOT_SESSION_SECRET</code>).
         </p>
-        <label>
-          Access code
-          <input id="auth-secret" type="password" autocomplete="current-password" required />
+        <label for="auth-username" class="settings-field">
+          <span class="settings-label">Passkey account (optional)</span>
+          <input
+            id="auth-username"
+            name="username"
+            type="text"
+            autocomplete="username webauthn"
+            aria-describedby="auth-dialog-title"
+            autofocus
+          />
         </label>
+        <label for="auth-secret" class="settings-field">
+          <span class="settings-label">Access code</span>
+          <input id="auth-secret" name="password" type="password" autocomplete="current-password" />
+        </label>
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
           <button type="button" id="auth-cancel" class="btn-secondary">Cancel</button>
           <button type="submit" class="btn-primary">Sign In</button>
@@ -175,6 +193,7 @@
     <dialog id="setup-repair-dialog" class="host-dialog settings-dialog"></dialog>
 
     <script src="/setup-repair-ui.js"></script>
+    <script src="/passkey-client.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

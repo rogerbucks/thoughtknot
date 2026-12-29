@@ -29,6 +29,14 @@ const HTTP_BRIDGE_JS = `
       if (r.ok) { const d = await r.json(); csrfToken = d.csrf || ''; }
       return csrfToken;
     }
+    async function signInWithModal() {
+      if (!window.__TK_PASSKEYS__ || typeof window.__TK_PASSKEYS__.openNativeAuthDialog !== 'function') {
+        throw new Error('Sign-in dialog unavailable.');
+      }
+      const data = await window.__TK_PASSKEYS__.openNativeAuthDialog();
+      csrfToken = (data && data.csrf) || '';
+      return data;
+    }
     window.__tkStudioCallTool = async function (name, args, _retryDepth = 0) {
       const csrf = await ensureCsrf();
       const r = await fetch('/api/thoughtknot/rpc', {
@@ -39,17 +47,13 @@ const HTTP_BRIDGE_JS = `
       });
       const data = await r.json().catch(() => ({}));
       if (r.status === 403 && data.code === 'auth' && _retryDepth < 1) {
-        const code = window.prompt('Enter ThoughtKnot access code (from macOS Keychain com.thoughtknot.session):');
-        if (!code) throw new Error('Sign-in cancelled.');
-        const lr = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: code }) });
-        if (!lr.ok) throw new Error('Invalid access code.');
-        const ld = await lr.json(); csrfToken = ld.csrf || '';
+        await signInWithModal();
         return window.__tkStudioCallTool(name, args, _retryDepth + 1);
       }
       if (!r.ok || data.isError) throw new Error((data.content && data.content[0] && data.content[0].text) || data.error || 'RPC failed');
       return data;
     };
-    window.__tkHostApi = async function (url, opts) {
+    window.__tkHostApi = async function (url, opts, _retryDepth = 0) {
       const csrf = await ensureCsrf();
       const method = (opts && opts.method) || 'GET';
       const headers = { 'x-thoughtknot-csrf': csrf };
@@ -61,6 +65,10 @@ const HTTP_BRIDGE_JS = `
         body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       });
       const data = await r.json().catch(() => ({}));
+      if (r.status === 403 && data.code === 'auth' && _retryDepth < 1) {
+        await signInWithModal();
+        return window.__tkHostApi(url, opts, _retryDepth + 1);
+      }
       if (!r.ok) throw new Error(data.error || data.message || ('HTTP ' + r.status));
       return data;
     };

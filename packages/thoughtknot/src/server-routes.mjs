@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { applyBackupImport } from './backup-import.mjs';
 import { runIntake } from './intake.mjs';
+import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -25,7 +26,22 @@ export function parseCookies(cookieHeader) {
   return out;
 }
 
-export async function handlePublicAuthRoutes({ req, res, method, pathname, accessSecret, sessions }) {
+export function issueSessionCookie(req, res, sessions, extraPayload = {}) {
+  const sid = crypto.randomBytes(24).toString('hex');
+  const csrf = crypto.randomBytes(24).toString('hex');
+  sessions.set(sid, { csrf, expiresAt: Date.now() + SESSION_TTL_MS });
+  const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+  const secureAttr = isHttps ? '; Secure' : '';
+  sendJson(
+    res,
+    200,
+    { authenticated: true, csrf, tlsEnabled: isHttps, ...extraPayload },
+    { 'set-cookie': `${SESSION_COOKIE}=${sid}; HttpOnly; SameSite=Strict; Path=/${secureAttr}` },
+  );
+}
+
+export async function handlePublicAuthRoutes(ctx) {
+  const { req, res, method, pathname, accessSecret, sessions } = ctx;
   if (method === 'GET' && pathname === '/api/health') {
     sendJson(res, 200, { ok: true });
     return true;
@@ -33,17 +49,7 @@ export async function handlePublicAuthRoutes({ req, res, method, pathname, acces
   if (method === 'POST' && pathname === '/api/auth/login') {
     const body = await readJsonBody(req);
     if (!timingSafeEqualStr(body.secret, accessSecret)) throw new Refusal('auth', 'Invalid ThoughtKnot access code.');
-    const sid = crypto.randomBytes(24).toString('hex');
-    const csrf = crypto.randomBytes(24).toString('hex');
-    sessions.set(sid, { csrf, expiresAt: Date.now() + SESSION_TTL_MS });
-    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
-    const secureAttr = isHttps ? '; Secure' : '';
-    sendJson(
-      res,
-      200,
-      { authenticated: true, csrf, tlsEnabled: isHttps },
-      { 'set-cookie': `${SESSION_COOKIE}=${sid}; HttpOnly; SameSite=Strict; Path=/${secureAttr}` },
-    );
+    issueSessionCookie(req, res, sessions);
     return true;
   }
   if (method === 'POST' && pathname === '/api/auth/logout') {
@@ -59,21 +65,12 @@ export async function handlePublicAuthRoutes({ req, res, method, pathname, acces
     );
     return true;
   }
-  return false;
+  return handlePublicPasskeyRoutes({ ...ctx, issueSession: issueSessionCookie });
 }
 
-export async function handleHostRoutes({
-  req,
-  res,
-  method,
-  pathname,
-  sess,
-  store,
-  sqlcipherAdapter,
-  appSettings,
-  sseClients,
-  getSetupStatus,
-}) {
+export async function handleHostRoutes(ctx) {
+  const { req, res, method, pathname, sess, store, sqlcipherAdapter, appSettings, sseClients, getSetupStatus } = ctx;
+  if (await handleHostPasskeyRoutes(ctx)) return true;
   if (method === 'GET' && pathname === '/api/status') {
     const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
     sendJson(res, 200, {

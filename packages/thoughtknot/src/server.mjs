@@ -20,6 +20,7 @@ import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
 import { OmlxClient } from './omlx-client.mjs';
+import { PasskeyAuthService } from './passkey-auth.mjs';
 import { Refusal } from './schema.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
 import {
@@ -165,6 +166,7 @@ export function createStudioServer({
   const resolvedVaultRoot = path.resolve(vaultRoot);
   const vaultExistedBeforeBoot = fs.existsSync(resolvedVaultRoot);
   const appSettings = settingsStore || new AppSettingsStore({ configDir });
+  const passkeyAuth = new PasskeyAuthService({ configDir: appSettings.configDir });
   const getSetupStatus = () =>
     inspectSetupState({ vaultRoot: resolvedVaultRoot, configDir: appSettings.configDir, vaultExistedBeforeBoot });
   const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
@@ -221,6 +223,7 @@ export function createStudioServer({
     omlx,
     sqlcipherAdapter,
     appSettings,
+    passkeyAuth,
     studioRpc,
     sseClients,
     sessions,

@@ -65,7 +65,12 @@ const el = {
   routeMode: document.getElementById('route-mode'),
   authDialog: document.getElementById('auth-dialog'),
   authForm: document.getElementById('auth-form'),
+  authUsername: document.getElementById('auth-username'),
   authSecret: document.getElementById('auth-secret'),
+  authError: document.getElementById('auth-error'),
+  authPasskeyBlock: document.getElementById('auth-passkey-block'),
+  authPasskeyBtn: document.getElementById('auth-passkey-btn'),
+  authPasskeyHint: document.getElementById('auth-passkey-hint'),
   authCancel: document.getElementById('auth-cancel'),
   vaultDialog: document.getElementById('vault-dialog'),
   vaultForm: document.getElementById('vault-form'),
@@ -155,7 +160,7 @@ async function api(url, { method = 'GET', body } = {}) {
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
     el.btnAuth.textContent = 'Sign In';
-    el.authDialog.showModal();
+    openAuthDialog();
   }
   if (!res.ok && res.status !== 202) {
     const err = new Error(data.error || `Request failed (${res.status})`);
@@ -1135,6 +1140,70 @@ el.searchInput.addEventListener('input', async () => {
   }
 });
 
+function setAuthError(msg) {
+  if (!el.authError) return;
+  el.authError.textContent = msg || '';
+  el.authError.hidden = !msg;
+}
+
+async function finishAuthSignIn(res) {
+  state.authenticated = true;
+  state.csrf = res.csrf || '';
+  window.__TK_PASSKEYS__?.abortConditionalSignIn();
+  el.authDialog.returnValue = '';
+  if (el.authDialog.open) el.authDialog.close();
+  connectEvents();
+  await loadZone();
+}
+
+function openAuthDialog() {
+  setAuthError('');
+  if (el.authUsername) el.authUsername.value = '';
+  el.authSecret.value = '';
+  if (el.authPasskeyBlock) el.authPasskeyBlock.hidden = true;
+  if (el.authPasskeyHint) el.authPasskeyHint.hidden = true;
+  if (!el.authDialog.open) el.authDialog.showModal();
+  const pk = window.__TK_PASSKEYS__;
+  if (!pk) return;
+  void pk.fetchPasskeyStatus().then((status) => {
+    if (!el.authDialog.open) return;
+    if (!status.supported && status.reason && el.authPasskeyHint) {
+      el.authPasskeyHint.textContent = status.reason;
+      el.authPasskeyHint.hidden = false;
+    } else if (status.supported && status.hasPasskeys && el.authPasskeyBlock) {
+      el.authPasskeyBlock.hidden = false;
+      void pk.startConditionalSignIn({
+        status,
+        onSuccess: (verified) => void finishAuthSignIn(verified),
+        onError: (err) => setAuthError(err.message || 'Passkey sign-in failed.'),
+      });
+    }
+  });
+}
+
+el.authDialog.addEventListener('close', () => {
+  window.__TK_PASSKEYS__?.abortConditionalSignIn();
+  el.authDialog.returnValue = '';
+});
+
+if (el.authPasskeyBtn) {
+  el.authPasskeyBtn.onclick = async () => {
+    const pk = window.__TK_PASSKEYS__;
+    if (!pk) return;
+    setAuthError('');
+    el.authPasskeyBtn.disabled = true;
+    try {
+      const out = await pk.signInWithPasskey();
+      if (out && out.cancelled) return;
+      await finishAuthSignIn(out);
+    } catch (err) {
+      setAuthError(err.message || 'Passkey sign-in failed.');
+    } finally {
+      el.authPasskeyBtn.disabled = false;
+    }
+  };
+}
+
 el.btnAuth.onclick = async () => {
   if (state.authenticated) {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
@@ -1145,22 +1214,29 @@ el.btnAuth.onclick = async () => {
     setStatus('Signed out.');
     return;
   }
-  el.authSecret.value = '';
-  el.authDialog.showModal();
+  openAuthDialog();
 };
 
-el.authCancel.onclick = () => el.authDialog.close();
+el.authCancel.onclick = () => {
+  window.__TK_PASSKEYS__?.abortConditionalSignIn();
+  el.authDialog.returnValue = '';
+  el.authDialog.close();
+};
 
 el.authForm.onsubmit = async (ev) => {
   ev.preventDefault();
+  setAuthError('');
+  const secret = el.authSecret.value;
+  if (!secret) {
+    setAuthError('Enter your access code or use Passkey.');
+    el.authSecret.focus();
+    return;
+  }
   try {
-    const res = await api('/api/auth/login', { method: 'POST', body: { secret: el.authSecret.value } });
-    state.authenticated = true;
-    state.csrf = res.csrf || '';
-    el.authDialog.close();
-    connectEvents();
-    await loadZone();
+    const res = await api('/api/auth/login', { method: 'POST', body: { secret } });
+    await finishAuthSignIn(res);
   } catch (err) {
+    setAuthError(err.message);
     setStatus(err.message);
   }
 };
