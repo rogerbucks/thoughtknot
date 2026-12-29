@@ -177,7 +177,7 @@ export async function pullFastmailReferences(store, opts = {}) {
   if (!token) {
     throw new Refusal(
       'auth',
-      'Fastmail API token not configured. Save it in ThoughtKnot Studio App Settings (secrets.sealed.json) or pass --token-stdin.',
+      'Fastmail API token not configured. Save it in ThoughtKnot App Settings (secrets.sealed.json) or pass --token-stdin.',
     );
   }
 

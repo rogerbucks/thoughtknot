@@ -1,4 +1,4 @@
-// Zero-build native ESM frontend for ThoughtKnot Studio.
+// Zero-build native ESM frontend for ThoughtKnot.
 // Includes HttpOnly session auth, CSRF protection, and Undo/Redo (Cmd/Ctrl+Z).
 // Supports freehand ink capture, connector editing, OCR boxes, and SSE sync.
 

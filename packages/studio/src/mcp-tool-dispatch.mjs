@@ -1,4 +1,4 @@
-// Modular MCP tool execution handlers for ThoughtKnot Studio (Tier 2 research only).
+// Modular MCP tool execution handlers for ThoughtKnot (Tier 2 research only).
 import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
@@ -19,7 +19,7 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
     const snap = await collectSnapshot(args.topic || null);
     return okRes(
       id,
-      `ThoughtKnot Mission Studio (Tier 2 · ${snap.sqlcipherConnected ? 'SQLCipher AES-256 live' : 'local vault'} · ${snap.activeTopic}): ${snap.counts.goals} goals, ${snap.counts.now} now, ${snap.counts.risks} risks, ${snap.counts.items} notes, ${snap.counts.boardels} ink.`,
+      `ThoughtKnot (Tier 2 · ${snap.sqlcipherConnected ? 'SQLCipher AES-256 live' : 'local vault'} · ${snap.activeTopic}): ${snap.counts.goals} goals, ${snap.counts.now} now, ${snap.counts.risks} risks, ${snap.counts.items} notes, ${snap.counts.boardels} ink.`,
       snap,
     );
   }
@@ -241,14 +241,14 @@ async function handleAppSaveTool(id, args, ctx) {
         id: String(recId),
         patch: patchBody,
         expectedEtag: String(recEtag),
-        reason: String(args.reason || `Updated ${col}/${recId} from ThoughtKnot Studio`),
+        reason: String(args.reason || `Updated ${col}/${recId} from ThoughtKnot`),
       });
     } else {
       await sqlcipherAdapter.create({
         zone: ZONE,
         store: col,
         payload: patchBody,
-        reason: String(args.reason || `Created ${col}/${recId} from ThoughtKnot Studio`),
+        reason: String(args.reason || `Created ${col}/${recId} from ThoughtKnot`),
       });
     }
     return okRes(id, `Saved ${col}/${rec.id} to encrypted SQLCipher.`, await collectSnapshot(rec.topic || null));
@@ -309,7 +309,7 @@ async function handleAppWriteTools(id, toolName, args, ctx) {
         store: col,
         id: String(args.id || ''),
         expectedEtag: String(args.expectedEtag),
-        reason: 'Deleted from ThoughtKnot Studio',
+        reason: 'Deleted from ThoughtKnot',
       });
       return okRes(id, `Deleted ${col}/${String(args.id || '')} from encrypted SQLCipher.`, await collectSnapshot());
     }

@@ -1,4 +1,4 @@
-// Shared Reference library helpers for ThoughtKnot Studio (sources collection).
+// Shared Reference library helpers for ThoughtKnot (sources collection).
 // Keeps original statements immutable and lets both Research and Planning cite them by ID and span.
 import fs from 'node:fs';
 import path from 'node:path';

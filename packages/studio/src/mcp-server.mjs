@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Auto-reloading stdio MCP shim for ThoughtKnot Mission Studio (Tier 2).
+// Auto-reloading stdio MCP shim for ThoughtKnot (Tier 2).
 // - Re-exports all public symbols from ./mcp-handlers.mjs for tests and callers.
 // - On every incoming stdio JSON-RPC message, checks mcp-handlers.mjs mtime on disk
 //   and dynamically reloads the module if changed — eliminating plugin Off/On toggles.

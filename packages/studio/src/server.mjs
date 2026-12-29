@@ -193,7 +193,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', shutdown);
 
   server.listen(port, host, () => {
-    console.log(`ThoughtKnot Studio listening on ${protocol}://${host}:${port} (vault: ${vaultRoot})`);
+    console.log(`ThoughtKnot listening on ${protocol}://${host}:${port} (vault: ${vaultRoot})`);
     if (!explicitSecret)
       console.log('One-time session access code generated (set STUDIO_SESSION_SECRET to configure).');
   });

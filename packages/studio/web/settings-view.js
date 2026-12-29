@@ -1,4 +1,4 @@
-// Host-only App Settings & Encrypted Secrets entry screen for ThoughtKnot Studio PWA.
+// Host-only App Settings & Encrypted Secrets entry screen for ThoughtKnot PWA.
 // Calls GET/PUT /api/host/settings behind HttpOnly session + CSRF; never displays raw secrets.
 
 function mk(tag, cls, text) {

@@ -30,7 +30,7 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
 
     const resRead = await handleRequest({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: APP_URI } });
     const html = resRead.result.contents[0].text;
-    assert.ok(html.includes('ThoughtKnot Mission Studio'));
+    assert.ok(html.includes('<title>ThoughtKnot</title>'));
     assert.ok(html.includes('routeConnector'));
     for (const idAttr of [
       'lensMission',

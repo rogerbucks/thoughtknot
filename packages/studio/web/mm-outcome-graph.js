@@ -1,4 +1,4 @@
-// Shared generic outcome hierarchy classifier and parent resolver for ThoughtKnot Mission Studio.
+// Shared generic outcome hierarchy classifier and parent resolver for ThoughtKnot.
 // Derives primary/sub roles, Band 1 order, primary edges, and parent targets from record metadata.
 // Uses zero hardcoded personal IDs, names, or labels.
 (function () {
