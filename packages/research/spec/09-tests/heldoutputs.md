@@ -1,3 +1,0 @@
-- Writing for a publishable audience stays internal while it uses content from Obsidian the owner has not cleared
-- its Copy is held, with a reason
-- once the owner clears the content, the rebuilt writing is publishable.

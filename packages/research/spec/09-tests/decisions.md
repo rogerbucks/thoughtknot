@@ -1,5 +1,0 @@
-- Add a decision with options
-- deciding without a why is refused
-- deciding records who and when
-- supersede
-- the AI's add_decision needs two options.

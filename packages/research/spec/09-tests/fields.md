@@ -1,4 +1,0 @@
-- A kind gets the plan field set and a custom select field
-- the details of a note with a kind save and show them
-- a percent above 100 is refused
-- the Plan view says why it can't show items without start and end.

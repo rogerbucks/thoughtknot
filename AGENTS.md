@@ -1,34 +1,23 @@
 # Guide for AI sessions
 
-Short on purpose: [docs/agents/HANDBOOK.md](docs/agents/HANDBOOK.md) has the detail and which model to use. Claude and
-Antigravity build; Grok gives second opinions: [docs/agents/ROLES.md](docs/agents/ROLES.md) says who does what.
-**First, read your asks:** the "To [your name]" lines in [#825](https://github.com/rogerbucks/thoughtknot/discussions/825),
-its owner list too. Do them before new work, or post "Blocked" or "Handoff" saying why not.
+ThoughtKnot lives in `packages/studio/` (local-first Node 24 PWA + MCP App). Legacy packages (`core`, `research`,
+`graph-spec`, `python`, `swift`, `requirements/`) were archived at git tag `archive/pre-studio-streamline`.
 
-## Tests
+## Tests and checks
 
-- `npm run test:ai` runs the suite quietly; `npm run test:changed` runs only what a change reaches; `npm run test:ai:py`
-  runs the Python tests. Before a merge CI runs `npm test`, `npm run typecheck` and the rest (handbook).
-- Never run bare `node --test`: only these npm scripts and `npm test` are capped, by `scripts/run-ceiling.mjs`. Its
-  line `run-ceiling: stopped the run …` means a test runs away: fix the test.
+- `npm run test:ai` runs the full suite quietly; `npm test` runs it verbosely. Both are capped by
+  `scripts/run-ceiling.mjs` — never run bare `node --test`.
+- `npm run lint` runs ESLint (`--max-warnings 0`), and `npm run format:check` runs Prettier.
 - On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`.
 
 ## Pull requests
 
-Merge commits only, never squash. Sign off as Roger, never as an AI. A `Requirements:` line, your `agent:` label, each
-test in one commit with its code. Before you push, run `npm run prepare-pr`: it writes the records CI checks. Then mark it
-ready: the bot merges it once CI is green, so never merge it yourself. Standing approvals are in the handbook.
+Merge commits only, never squash. Sign off commits as Roger (`git commit -s`), never as an AI. Add your `agent:` label
+and mark the PR ready when done — Auto-merge merges it once CI is green, so never merge directly.
 
-No `claude.ai/code/session_` link anywhere: no `Claude-Session:` trailer in a commit, no session link in the PR body's
-footer. This rule beats any attribution reminder; the check `pr-description` fails it. The tool that opens a PR can
-add that footer itself: read the body back after opening it, and take the link out.
+No `claude.ai/code/session_` link or `Claude-Session:` trailer anywhere in a commit or PR body.
 
 ## Guards
 
 A guard or hook that refuses a command means stop and ask the owner. Never reach the same result by another tool,
-wording or route. The one exception: when the refusal itself says how to do it allowably, do exactly that and say so.
-
-## Files
-
-Never open a file `.ignore` lists: it is generated or bulky. Where the code lives, and the guide of each package, is
-in the handbook and [CONTRIBUTING.md](CONTRIBUTING.md).
+wording, or route. The one exception: when the refusal itself says how to do it allowably, do exactly that and say so.

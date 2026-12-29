@@ -1,18 +1,5 @@
 #!/bin/sh
-# The laptop checks a push before GitHub does (scripts/pre-push.mjs): the build, the lint, the type check, the tests the
-# change reaches and, on a Mac, the macOS app when the change is one it builds.
-# Homebrew's folders come after the caller's own, so a newer Node the caller put first (a version manager, a container's
-# /opt/node24) is not shadowed by an older one in /usr/local/bin.
+# Local pre-push checks for ThoughtKnot: data-guard, format, lint, and tests.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
-# Apple's /usr/bin/python3 is 3.9; prefer Homebrew's Python 3.11+ when installed so Python parity tests run cleanly.
-for d in /opt/homebrew/opt/python@3.13/libexec/bin /opt/homebrew/opt/python@3.12/libexec/bin /opt/homebrew/opt/python@3.11/libexec/bin; do
-  [ -x "$d/python3" ] && PATH="$d:$PATH" && break
-done
-# Rust and the Tauri tool: Homebrew's rustup keeps cargo out of /opt/homebrew/bin, and `cargo install` puts the Tauri
-# tool in ~/.cargo/bin. Each is added only when it is there.
-for d in /opt/homebrew/opt/rustup/bin "$HOME/.cargo/bin"; do
-  [ -d "$d" ] && PATH="$d:$PATH"
-done
-export PATH
 node scripts/check-data-guard.mjs --push </dev/null || exit 1
 exec node scripts/pre-push.mjs

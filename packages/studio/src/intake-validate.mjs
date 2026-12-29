@@ -9,6 +9,7 @@ export const DEFAULT_TOPIC = 'inbox';
 export const DEFAULT_COLLECTION = 'items';
 export const INTAKE_COLLECTIONS = new Set(['items', 'entities', 'sources']);
 
+// eslint-disable-next-line no-misleading-character-class
 const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true });
