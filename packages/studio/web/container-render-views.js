@@ -150,7 +150,7 @@ export function renderLeafElement(
     let bodyText;
     try {
       const parsed = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
-      bodyText = parsed?.note || parsed?.text || parsed?.summary || '';
+      bodyText = parsed?.note || parsed?.text || parsed?.summary || parsed?.body || '';
     } catch {
       bodyText = '';
     }
