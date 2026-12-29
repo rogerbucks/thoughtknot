@@ -8,16 +8,9 @@ import path from 'node:path';
 import { AppSettingsStore } from './app-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
-import { SqlCipherHttpAdapter } from './sqlcipher-adapter.mjs';
+import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
-import {
-  APP_URI,
-  SERVER_INFO,
-  buildMcpAppHtml,
-  expandHome,
-  loadUserStudioConfig,
-  readKeychainSecret,
-} from './mcp-html.mjs';
+import { APP_URI, SERVER_INFO, buildMcpAppHtml, expandHome, loadUserStudioConfig } from './mcp-html.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
 import { LIVE_MISSION_STORES, STUDIO_TOOLS, ZONE } from './mcp-tools-schema.mjs';
 import { WATCHER_TEMPLATES } from './watcher-config.mjs';
@@ -223,6 +216,9 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
 export function createStudioMcpHandler({
   vaultRoot,
   store: injectedStore = null,
+  coordinator: injectedCoordinator = null,
+  researchKeyProvider = null,
+  researchKeyHex = null,
   mcpBridgeJsPath,
   configPath,
   settingsStore = null,
@@ -246,19 +242,21 @@ export function createStudioMcpHandler({
         userCfg.mcpBridgeJsPath ||
         '';
   const store = injectedStore || new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
-  const scUrl = process.env.STUDIO_SQLCIPHER_URL || userCfg.sqlcipherUrl || '';
-  let sealedScTok = '';
-  try {
-    sealedScTok = appSettings.getSecret('sqlcipherToken');
-  } catch {
-    sealedScTok = '';
-  }
-  const scTok =
-    sealedScTok ||
-    process.env.STUDIO_SQLCIPHER_TOKEN ||
-    readKeychainSecret(userCfg.sqlcipherKeychainService, userCfg.sqlcipherKeychainAccount);
-  const sqlcipherAdapter =
-    sqlcipher || (scUrl && scTok ? new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scTok }) : null);
+  const ownCoordinator = injectedCoordinator
+    ? null
+    : new StudioSqliteCoordinator({
+        vaultRoot: resolvedVaultRoot,
+        ownerRole: 'mcp',
+        keyProvider: researchKeyProvider,
+        keyHex: researchKeyHex,
+      });
+  const activeCoordinator = injectedCoordinator || ownCoordinator;
+  const unsubSync = ownCoordinator
+    ? store.onChange((evt) => {
+        if (evt.zone === ZONE) ownCoordinator.mirrorVaultChange(evt, store);
+      })
+    : null;
+  const sqlcipherAdapter = sqlcipher || activeCoordinator?.missionAdapter || null;
 
   const ensureStarterTopic = (topicId = 'workspace-main') => {
     const existing = store.get(ZONE, 'topics', topicId);
@@ -302,6 +300,11 @@ export function createStudioMcpHandler({
     collectSnapshot,
   };
   const handleRequest = (msg) => handleMcpRequest(msg, ctx, loadBridgeJs);
+  const close = () => {
+    unsubSync?.();
+    ownCoordinator?.close();
+    if (!injectedStore) store.close();
+  };
 
-  return { store, handleRequest };
+  return { store, coordinator: activeCoordinator, handleRequest, close };
 }

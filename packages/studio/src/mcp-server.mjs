@@ -28,21 +28,37 @@ async function createHotReloadDispatcher() {
   async function ensureFresh() {
     const statMtime = fs.statSync(HANDLERS_PATH).mtimeMs;
     if (handler && statMtime === loadedMtime) return handler;
+    const prev = handler;
     const mod = await import(`${pathToFileURL(HANDLERS_PATH).href}?v=${statMtime}`);
     handler = mod.createStudioMcpHandler();
     loadedMtime = statMtime;
+    prev?.close?.();
     return handler;
   }
 
-  return async function dispatch(msg) {
+  async function dispatch(msg) {
     const current = await ensureFresh();
     return current.handleRequest(msg);
+  }
+  dispatch.close = () => {
+    handler?.close?.();
+    handler = null;
   };
+  return dispatch;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dispatch = await createHotReloadDispatcher();
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on('close', () => dispatch.close());
+  process.on('SIGINT', () => {
+    dispatch.close();
+    process.exit(0);
+  });
+  process.on('SIGTERM', () => {
+    dispatch.close();
+    process.exit(0);
+  });
   rl.on('line', async (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
