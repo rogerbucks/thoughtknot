@@ -5,8 +5,9 @@ both a local web app (PWA) and a Tier 2 Antigravity MCP App.
 
 ## Where things live
 
-- `src/`: Node 24 server, storage adapters, two-zone vault store, AES-256-GCM sealing, open-file intake, obstacle-aware
-  connector router, local oMLX Vision client, and stdio MCP server (`mcp-server.mjs`).
+- `src/`: Node 24 server, Tier-split SQLite3MC engine (`sqlite-engine.mjs`, `key-ring.mjs`, `blob-store.mjs`), and
+  two-zone vault store. Also holds AES-256-GCM sealing, intake, connector routing, oMLX Vision, and `mcp-server.mjs`.
+- `src/migrations/`: Versioned SQLite3MC DDL migrations (`001_init.sql`).
 - `web/`: Browser ES module app (`index.html`, `app.js`, `styles.css`, `manifest.json`, `sw.js`) and publisher page
   renderer.
 - `test/`: Node test suite (`*.test.mjs`), run with `npm test --workspace packages/studio`.

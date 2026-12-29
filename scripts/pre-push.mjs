@@ -13,6 +13,7 @@ const STEPS = [
   ['format', 'npm', ['run', 'format:check']],
   ['lint', 'npm', ['run', 'lint']],
   ['tests', 'npm', ['run', 'test:ai']],
+  ['db:rehearsal', 'npm', ['run', 'db:rehearsal', '--workspace', 'packages/studio']],
 ];
 
 function main() {

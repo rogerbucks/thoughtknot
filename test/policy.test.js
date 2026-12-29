@@ -5,6 +5,9 @@ import { exists, read, readJSON, jsPackages, workflowFiles, usesRefs } from './r
 
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const SHA_PIN = /@[0-9a-f]{40}$/;
+// Only packages/studio may declare a runtime dependency, restricted to the SQLite3MC storage engine (#3115).
+const RUNTIME_ALLOWED = new Set();
+const STUDIO_RUNTIME_ALLOWED = new Set(['better-sqlite3-multiple-ciphers']);
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 
 const allDeps = (pkg) => ({
@@ -42,6 +45,16 @@ describe('supply chain and CI hygiene', () => {
     for (const p of jsPackages()) {
       const deps = Object.keys(allDeps(readJSON(`${p}/package.json`)));
       for (const fw of TEST_FRAMEWORKS) assert.ok(!deps.includes(fw), `${p} should not depend on ${fw}`);
+    }
+  });
+
+  test('only allowed runtime dependencies are declared', () => {
+    const workspaceNames = new Set(jsPackages().map((p) => readJSON(`${p}/package.json`).name));
+    for (const p of jsPackages()) {
+      const deps = Object.keys(readJSON(`${p}/package.json`).dependencies ?? {});
+      const allowed = p === 'packages/studio' ? STUDIO_RUNTIME_ALLOWED : RUNTIME_ALLOWED;
+      const other = deps.filter((d) => !allowed.has(d) && !workspaceNames.has(d));
+      assert.deepEqual(other, [], `${p} has runtime dependencies beyond the allowed`);
     }
   });
 
