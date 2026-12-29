@@ -53,9 +53,35 @@
     const spend = (derived && derived.spend) || {};
     const probes = (derived && derived.probes) || {};
 
-    const topOutcomes = dOutcomes.filter((o) => !Array.isArray(o.feeds_into) || o.feeds_into.length === 0);
-    const subOutcomes = dOutcomes.filter((o) => Array.isArray(o.feeds_into) && o.feeds_into.length > 0);
-    const missionList = topOutcomes.length ? topOutcomes.slice(0, 5) : dOutcomes.slice(0, 4);
+    const classify =
+      window.__TK_OUTCOME_GRAPH__ && typeof window.__TK_OUTCOME_GRAPH__.classifyOutcomes === 'function'
+        ? window.__TK_OUTCOME_GRAPH__.classifyOutcomes
+        : (list) => {
+            const arr = Array.isArray(list) ? list : [];
+            const hasLv = arr.some((o) => {
+              const lv = String(o?.level || '').toLowerCase();
+              return lv === 'primary' || lv === 'sub';
+            });
+            const primary = hasLv
+              ? arr.filter((o) => String(o?.level || '').toLowerCase() !== 'sub')
+              : arr.filter((o) => !Array.isArray(o?.feeds_into) || o.feeds_into.length === 0);
+            const sub = hasLv
+              ? arr.filter((o) => String(o?.level || '').toLowerCase() === 'sub')
+              : arr.filter((o) => Array.isArray(o?.feeds_into) && o.feeds_into.length > 0);
+            return {
+              primary,
+              orderedPrimary: primary,
+              sub,
+              primaryEdges: [],
+              subTargetIds: [],
+              pillarTargetIds: [],
+            };
+          };
+
+    const graph = classify(dOutcomes, dPillars);
+    const subOutcomes = graph.sub;
+    const missionList = graph.orderedPrimary.length ? graph.orderedPrimary.slice(0, 5) : dOutcomes.slice(0, 4);
+    const primaryEdges = graph.primaryEdges || [];
 
     const svgW = 1120;
     const portX = 560;
@@ -66,10 +92,19 @@
     const missionY = 148;
     const missionH = 78;
     const mCount = Math.max(1, missionList.length);
-    const missionW = Math.min(238, Math.floor((svgW - 80 - (mCount - 1) * 20) / mCount));
-    const totalMW = mCount * missionW + (mCount - 1) * 20;
+    const mGap = primaryEdges.length > 0 ? 36 : 20;
+    const missionW = Math.min(238, Math.floor((svgW - 80 - (mCount - 1) * mGap) / mCount));
+    const totalMW = mCount * missionW + (mCount - 1) * mGap;
     const mStartX = (svgW - totalMW) / 2 + missionW / 2;
-    const mXs = missionList.map((_, i) => mStartX + i * (missionW + 20));
+    const mXs = missionList.map((_, i) => mStartX + i * (missionW + mGap));
+    const missionIdxById = new Map();
+    const missionXById = new Map();
+    missionList.forEach((o, i) => {
+      if (o && o.id) {
+        missionIdxById.set(String(o.id), i);
+        missionXById.set(String(o.id), mXs[i]);
+      }
+    });
     const palette = [
       'var(--tk-sys, var(--mm-brand))',
       'var(--mm-warn-bar)',
@@ -250,7 +285,7 @@
       const accent = palette[idx % palette.length];
       const isOngoing = String(o.mission_type || '').toLowerCase() === 'ongoing';
       const kindTag = isOngoing ? '🧭 ONGOING' : o.target_date ? `🎯 ${o.target_date}` : '🎯 MISSION';
-      const g = svgEl('g', { class: 'm-node' });
+      const g = svgEl('g', { class: 'm-node', 'data-outcome-id': o.id || '' });
       g.appendChild(
         svgEl('rect', {
           class: 'm-box',
@@ -311,6 +346,46 @@
       g.onclick = () => onSelect && onSelect('outcomes', o);
       nodesG.appendChild(g);
     });
+
+    // Band 1 horizontal/curved feeds_into arrows between primary outcomes (data-driven)
+    for (const edge of primaryEdges) {
+      const fi = missionIdxById.get(edge.from);
+      const ti = missionIdxById.get(edge.to);
+      if (fi === undefined || ti === undefined || fi === ti) continue;
+      const fx = mXs[fi];
+      const tx = mXs[ti];
+      if (Math.abs(fi - ti) === 1) {
+        const dir = tx > fx ? 1 : -1;
+        const x1 = fx + dir * (missionW / 2 + 4);
+        const x2 = tx - dir * (missionW / 2 + 6);
+        linesG.appendChild(
+          svgEl('line', {
+            x1,
+            y1: missionY,
+            x2,
+            y2: missionY,
+            stroke: 'var(--mm-brand)',
+            'stroke-width': 2.2,
+            'marker-end': 'url(#mm-arrow)',
+            'data-edge-from': edge.from,
+            'data-edge-to': edge.to,
+          }),
+        );
+      } else {
+        const arcY = missionY + missionH / 2 + 18;
+        linesG.appendChild(
+          svgEl('path', {
+            d: `M ${fx} ${missionY + missionH / 2 + 2} Q ${(fx + tx) / 2} ${arcY + 18} ${tx} ${missionY + missionH / 2 + 6}`,
+            fill: 'none',
+            stroke: 'var(--mm-brand)',
+            'stroke-width': 2,
+            'marker-end': 'url(#mm-arrow)',
+            'data-edge-from': edge.from,
+            'data-edge-to': edge.to,
+          }),
+        );
+      }
+    }
 
     // Band 2 Left: Active Areas / Projects
     if (lifeBoxH) {
@@ -378,19 +453,46 @@
 
     // Band 2 Right: Sub-Missions / Precedents
     if (subBoxH) {
-      const parentIdx = missionList.length - 1;
-      const targetX = mXs[parentIdx] || subBoxX + subBoxW / 2;
-      linesG.appendChild(
-        svgEl('line', {
-          x1: targetX,
-          y1: subBoxY,
-          x2: targetX,
-          y2: missionY + missionH / 2 + 6,
-          stroke: 'var(--mm-ok)',
-          'stroke-width': 2.2,
-          'marker-end': 'url(#mm-arrow-ok)',
-        }),
-      );
+      const resolvedSubTargets = (graph.subTargetIds || []).filter((tid) => missionXById.has(tid));
+      const subTargets = resolvedSubTargets.length
+        ? resolvedSubTargets
+        : missionList.length && missionList[missionList.length - 1].id
+          ? [String(missionList[missionList.length - 1].id)]
+          : [];
+      for (const tid of subTargets) {
+        const targetX = missionXById.get(tid);
+        if (targetX === undefined) continue;
+        const inSubSpan = targetX >= subBoxX + 12 && targetX <= subBoxX + subBoxW - 12;
+        if (inSubSpan) {
+          linesG.appendChild(
+            svgEl('line', {
+              x1: targetX,
+              y1: subBoxY,
+              x2: targetX,
+              y2: missionY + missionH / 2 + 6,
+              stroke: 'var(--mm-ok)',
+              'stroke-width': 2.2,
+              'marker-end': 'url(#mm-arrow-ok)',
+              'data-edge-from': 'sub-missions',
+              'data-edge-to': tid,
+            }),
+          );
+        } else {
+          const startX = subBoxX + subBoxW / 2;
+          const midY = Math.round((subBoxY + missionY + missionH / 2) / 2);
+          linesG.appendChild(
+            svgEl('path', {
+              d: `M ${startX} ${subBoxY} L ${startX} ${midY} L ${targetX} ${midY} L ${targetX} ${missionY + missionH / 2 + 6}`,
+              fill: 'none',
+              stroke: 'var(--mm-ok)',
+              'stroke-width': 2.2,
+              'marker-end': 'url(#mm-arrow-ok)',
+              'data-edge-from': 'sub-missions',
+              'data-edge-to': tid,
+            }),
+          );
+        }
+      }
       nodesG.appendChild(
         svgEl('rect', {
           x: subBoxX,
@@ -474,8 +576,30 @@
         'stroke-dasharray': '5 4',
       }),
     );
-    if (subBoxH) {
-      const busUpX = mXs[mXs.length - 1] || 920;
+    const resolvedPillarTargets = (graph.pillarTargetIds || []).filter((tid) => missionXById.has(tid));
+    if (resolvedPillarTargets.length) {
+      for (const tid of resolvedPillarTargets) {
+        const busUpX = missionXById.get(tid);
+        if (busUpX === undefined) continue;
+        const underSub = subBoxH && busUpX >= subBoxX + 12 && busUpX <= subBoxX + subBoxW - 12;
+        const endY = underSub ? subBoxY + subBoxH + 4 : hasBand2 ? band2Bottom + 4 : missionY + missionH / 2 + 6;
+        linesG.appendChild(
+          svgEl('line', {
+            x1: busUpX,
+            y1: eaBusY,
+            x2: busUpX,
+            y2: endY,
+            stroke: 'var(--mm-ok)',
+            'stroke-width': 2.2,
+            'stroke-dasharray': '5 3',
+            'marker-end': 'url(#mm-arrow-ok)',
+            'data-edge-from': 'pillars-bus',
+            'data-edge-to': tid,
+          }),
+        );
+      }
+    } else if (subBoxH) {
+      const busUpX = subBoxX + subBoxW / 2;
       linesG.appendChild(
         svgEl('line', {
           x1: busUpX,
@@ -486,6 +610,8 @@
           'stroke-width': 2.2,
           'stroke-dasharray': '5 3',
           'marker-end': 'url(#mm-arrow-ok)',
+          'data-edge-from': 'pillars-bus',
+          'data-edge-to': 'sub-missions',
         }),
       );
     }
@@ -1116,6 +1242,7 @@
 
   window.__TK_PORTFOLIO_MAP__ = {
     renderPortfolioAndAtlasSection,
+    buildHierarchySvg,
     computeMapFit,
   };
 })();
