@@ -33,6 +33,7 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
     assert.ok(html.includes('<title>ThoughtKnot</title>'));
     assert.ok(html.includes('routeConnector'));
     for (const idAttr of [
+      'lensDashboard',
       'lensMission',
       'lensCanvas',
       'lensPlan',
@@ -55,6 +56,7 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
       assert.ok(html.includes(idAttr), `Expected Side Pane HTML to include ${idAttr}`);
     }
     const navOrder = [
+      'lensDashboard',
       'lensMission',
       'lensCanvas',
       'lensPlan',
@@ -66,6 +68,10 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
     for (let i = 1; i < navOrder.length; i += 1) {
       assert.ok(navOrder[i] > navOrder[i - 1], `Expected mode tab ${i} to appear after tab ${i - 1}`);
     }
+    assert.ok(html.includes('📊 Dashboard'), 'Expected Dashboard tab label');
+    assert.ok(html.includes('🧭 Strategy'), 'Expected Strategy tab label');
+    assert.ok(!html.includes('🧭 Cockpit'), 'Expected old Cockpit tab label to be removed');
+    assert.ok(html.includes('__TK_DASHBOARD__'), 'Expected Dashboard module in MCP App HTML');
     assert.ok(html.includes('publishContext'), 'Expected Publisher lens to track active mode context');
     assert.ok(
       html.includes('id="btnPrint" class="mm-icon-btn" type="button" hidden'),

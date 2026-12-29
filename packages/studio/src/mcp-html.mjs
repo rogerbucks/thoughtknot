@@ -65,6 +65,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_STAGE6_JS}}', 'mm-stage6.js'],
   ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
+  ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],
   ['{{MCP_STAGE2_HOST_JS}}', 'mcp-stage2-host.js'],
 ];
 
