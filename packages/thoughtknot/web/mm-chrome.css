@@ -3461,6 +3461,151 @@ html[data-theme='dark'] .tk-ctx-chip.is-expiry {
   }
 }
 
+/* Review Inbox v2: Clustered Queue, Focus Deck (Next 3), bundles, and snooze controls */
+.mm-rv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mm-rv-group-switch {
+  gap: 5px;
+}
+
+.mm-rv-trust-hint {
+  margin: 0 0 10px;
+}
+
+.mm-rv-group {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+}
+
+.mm-rv-group-summary,
+.mm-rv-bundle-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  color: var(--tk-ink);
+}
+
+.mm-rv-group-summary::-webkit-details-marker,
+.mm-rv-bundle-summary::-webkit-details-marker,
+.mm-rv-snooze-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.mm-rv-group-body,
+.mm-rv-bundle-body,
+.mm-rv-backlog-body,
+.mm-rv-snoozed-body,
+.mm-rv-handled-body {
+  margin-top: 8px;
+}
+
+.mm-rv-bundle {
+  margin-bottom: 8px;
+  border-style: dashed;
+  background: var(--tk-well);
+}
+
+.mm-rv-card-actions {
+  margin-top: 6px;
+  align-items: center;
+}
+
+.mm-rv-more-btn {
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+.mm-rv-snooze-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.mm-rv-snooze-trigger {
+  list-style: none;
+}
+
+.mm-rv-snooze-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.mm-rv-snooze-opt {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+.mm-rv-nudge {
+  border: 1px solid color-mix(in srgb, var(--tk-warn) 50%, var(--tk-border));
+}
+
+.mm-rv-backlog,
+.mm-rv-snoozed,
+.mm-rv-handled {
+  margin-top: 12px;
+}
+
+.mm-rv-focus-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html[data-theme='dark'] .mm-rv-bundle,
+html[data-theme='dark'] .mm-rv-snooze-options {
+  background: color-mix(in srgb, var(--tk-well) 88%, var(--tk-card));
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) .mm-rv-bundle,
+  html:not([data-theme='light']) .mm-rv-snooze-options {
+    background: color-mix(in srgb, var(--tk-well) 88%, var(--tk-card));
+  }
+}
+
+@container mm-shell (max-width: 640px) {
+  .mm-rv-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .mm-rv-group-summary,
+  .mm-rv-bundle-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .mm-rv-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .mm-rv-group-summary,
+  .mm-rv-bundle-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 @media (max-width: 420px) {
   .tk-note-ctx-row {
     grid-template-columns: 1fr;

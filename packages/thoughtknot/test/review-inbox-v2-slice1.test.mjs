@@ -127,13 +127,13 @@ test('Review Inbox v2 Slice 1: sweeps all TRUSTED_COLLECTIONS, caps per collecti
   let restored = null;
   const tree = api.renderReviewInbox({
     ...input,
-    perCollectionCap: 2,
     onRestoreNeedsCheck: (col, rec) => {
       restored = `${col}/${rec.id}`;
     },
   });
   const text = collectText(tree);
-  assert.ok(text.includes('Show 2 more in items'));
+  // Slice 2 collapses 4 low/medium same-source notes into one routine bundle card.
+  assert.ok(text.includes('note bundle (4)'));
   assert.ok(text.includes('Critical CVE'));
   assert.ok(text.includes('Workback Step'));
   assert.ok(text.includes('Handled (1)'));

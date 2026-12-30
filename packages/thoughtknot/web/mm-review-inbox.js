@@ -1,16 +1,53 @@
-// Unified Review Inbox: Incoming Signals (feeds), Needs Check (all TRUSTED_COLLECTIONS),
-// and Reader Notes / Actions / Proposals (comments) in one clean, folded triage queue.
-// Zero innerHTML; respects trust rules (my link / working 30d in Side Pane, official only via local host Confirm).
+// Unified Review Inbox v2: Clustered Queue (default) & Focus Deck (Next 3),
+// anti-wall caps (max-2 auto-expand, 5/3 per open group, 3+ routine same-source bundling),
+// and snooze presets persisted under properties.review.{snoozed_until, snooze_count}.
+// Zero innerHTML/outerHTML/insertAdjacentHTML/window.prompt; respects human-only trust rules.
 (function () {
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const CLOSED_SIGNAL_STATES = new Set(['resolved', 'dismissed', 'archived']);
   const CLOSED_COMMENT_STATES = new Set(['resolved', 'dismissed', 'archived']);
   const DEFAULT_TRUSTED_COLS = ['items', 'files', 'relations', 'sources', 'risks', 'now'];
-  const PER_COLLECTION_CAP = 20;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const DEFAULT_MAX_AUTO_EXPAND = 2;
+  const FOCUS_DECK_SIZE = 3;
+  const BUNDLE_THRESHOLD = 3;
+  const SNOOZE_NUDGE_THRESHOLD = 3;
+  const NARROW_PANE_WIDTH = 640;
+  const DESKTOP_CARD_CAP = 5;
+  const NARROW_CARD_CAP = 3;
+
+  const SNOOZE_PRESETS = [
+    { id: 'tomorrow', label: 'Tomorrow', days: 1 },
+    { id: '3d', label: '3 days', days: 3 },
+    { id: 'week', label: 'Next week', days: 7 },
+    { id: '30d', label: '30 days', days: 30 },
+  ];
+
+  const DEFAULT_LANES = [
+    { key: 'conflicts', label: 'Conflicts & Checks', icon: '⚠' },
+    { key: 'urgent', label: 'Urgent', icon: '🔥' },
+    { key: 'goal_area', label: 'Goal / Area', icon: '🎯' },
+    { key: 'routine', label: 'Routine Bundles', icon: '📦' },
+  ];
+
+  const URGENCY_LANES = [
+    { key: 'u_critical', label: 'Critical / Conflicts', icon: '⚠' },
+    { key: 'u_high', label: 'Urgent & High', icon: '🔥' },
+    { key: 'u_medium', label: 'Medium', icon: '▪' },
+    { key: 'u_low', label: 'Low / Routine', icon: '·' },
+  ];
 
   const inboxState = {
-    filter: 'all', // 'all' | 'signals' | 'needs_check' | 'comments'
+    mode: 'clustered', // 'clustered' | 'focus'
+    groupBy: 'default', // 'default' | 'urgency' | 'source'
+    filter: 'all', // kept for backward compatibility
     expandedCols: new Set(),
+    expandedGroups: new Set(),
+    collapsedGroups: new Set(),
+    groupVisibleCounts: {},
+    expandedBundles: new Set(),
+    snoozedOpen: false,
+    handledOpen: false,
   };
 
   const mk = (tag, cls, text) => {
@@ -19,6 +56,34 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
+
+  function rerender() {
+    if (typeof window !== 'undefined' && typeof window.__TK_RERENDER__ === 'function') {
+      window.__TK_RERENDER__();
+    }
+  }
+
+  function resolveNowMs(opts) {
+    return opts && typeof opts.nowMs === 'number' && Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+  }
+
+  function resolveViewportWidth(opts) {
+    if (opts && typeof opts.viewportWidth === 'number' && Number.isFinite(opts.viewportWidth)) {
+      return opts.viewportWidth;
+    }
+    if (opts && typeof opts.paneWidth === 'number' && Number.isFinite(opts.paneWidth)) {
+      return opts.paneWidth;
+    }
+    if (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && Number.isFinite(window.innerWidth)) {
+      return window.innerWidth;
+    }
+    return 1024;
+  }
+
+  function resolveCardCap(opts) {
+    if (opts && typeof opts.cardCap === 'number' && opts.cardCap > 0) return Math.floor(opts.cardCap);
+    return resolveViewportWidth(opts) < NARROW_PANE_WIDTH ? NARROW_CARD_CAP : DESKTOP_CARD_CAP;
+  }
 
   function appendDetailText(container, text) {
     if (!text) return;
@@ -45,12 +110,55 @@
   }
 
   function isInteractiveClick(ev) {
-    return Boolean(ev && ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button'));
+    return Boolean(
+      ev && ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button, summary'),
+    );
+  }
+
+  function getReviewMeta(rec) {
+    const rv = rec && rec.properties && rec.properties.review;
+    return rv && typeof rv === 'object' ? rv : {};
   }
 
   function isReviewDismissed(rec) {
-    const rv = rec && rec.properties && rec.properties.review;
-    return String((rv && rv.state) || '').toLowerCase() === 'dismissed';
+    return String(getReviewMeta(rec).state || '').toLowerCase() === 'dismissed';
+  }
+
+  function parseSnoozeState(rec, nowMs) {
+    const rv = getReviewMeta(rec);
+    const rawUntil = rv.snoozed_until ? String(rv.snoozed_until).trim() : '';
+    const untilMs = rawUntil ? Date.parse(rawUntil) : NaN;
+    const rawCount = Number(rv.snooze_count || 0);
+    const snoozeCount = Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 0;
+    const isSnoozed = Number.isFinite(untilMs) && untilMs > nowMs;
+    return {
+      snoozedUntil: rawUntil || null,
+      snoozedUntilMs: Number.isFinite(untilMs) ? untilMs : null,
+      snoozeCount,
+      isSnoozed,
+    };
+  }
+
+  function computeSnoozePatch(rec, presetOrIso, nowMs = Date.now()) {
+    const { snoozeCount } = parseSnoozeState(rec, nowMs);
+    if (!presetOrIso || presetOrIso === 'unsnooze') {
+      return { snoozed_until: null, snooze_count: snoozeCount, preset: 'unsnooze', label: 'Unsnooze' };
+    }
+    const preset = SNOOZE_PRESETS.find((p) => p.id === presetOrIso);
+    if (preset) {
+      return {
+        snoozed_until: new Date(nowMs + preset.days * DAY_MS).toISOString(),
+        snooze_count: snoozeCount + 1,
+        preset: preset.id,
+        label: preset.label,
+      };
+    }
+    return {
+      snoozed_until: String(presetOrIso),
+      snooze_count: snoozeCount + 1,
+      preset: 'custom',
+      label: 'Custom',
+    };
   }
 
   function isSignalOpen(rec) {
@@ -82,6 +190,14 @@
   }
 
   function sourceTagFor(collection, rec) {
+    if (collection === 'feeds') {
+      return (
+        String((rec && (rec.channel || rec.source)) || 'signal')
+          .trim()
+          .toLowerCase() || 'signal'
+      );
+    }
+    if (collection === 'comments') return 'comment';
     if (collection === 'files') return 'intake file';
     if (collection === 'relations') return 'connector';
     if (collection === 'sources') return 'reference';
@@ -94,6 +210,8 @@
   }
 
   function titleFor(collection, rec) {
+    if (collection === 'feeds') return String(rec.title || rec.name || rec.id || 'Signal');
+    if (collection === 'comments') return String(rec.itemId || 'General');
     if (collection === 'relations') {
       return `${rec.from || '?'} → ${rec.to || '?'} (${rec.label || 'relates to'})`;
     }
@@ -108,6 +226,8 @@
   }
 
   function detailFor(collection, rec) {
+    if (collection === 'feeds') return String(rec.summary || rec.body || rec.note || '').trim();
+    if (collection === 'comments') return String(rec.body || '').trim();
     if (collection === 'relations') return String(rec.why || '').trim();
     if (collection === 'files') {
       return String(
@@ -115,6 +235,251 @@
       ).trim();
     }
     return String(rec.note || rec.summary || rec.why || rec.definition || '').trim();
+  }
+
+  function hasConflictMarker(collection, rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    const rv = getReviewMeta(rec);
+    if (rec.conflict === true || rec.has_conflict === true || rv.conflict === true) return true;
+    if (rec.properties && rec.properties.conflict) return true;
+    if (Array.isArray(rec.conflict_with) && rec.conflict_with.length > 0) return true;
+    if (Array.isArray(rec.conflicts_with) && rec.conflicts_with.length > 0) return true;
+    if (typeof rec.conflict_with === 'string' && rec.conflict_with.trim()) return true;
+    if (typeof rec.conflicts_with === 'string' && rec.conflicts_with.trim()) return true;
+    const statusText = `${rec.status || ''} ${rec.trust_status || ''} ${rec.check_status || ''} ${rv.check_status || ''}`;
+    if (/conflict|contradict|mismatch|check_fail|broken/i.test(statusText)) return true;
+    if (/conflict|contradict|check_fail/i.test(String(rec.kind || ''))) return true;
+    if (collection === 'relations') {
+      const relText = `${rec.kind || ''} ${rec.label || ''}`;
+      if (/conflict|contradict|supersede|dispute/i.test(relText)) return true;
+    }
+    if (Array.isArray(rec.tags) && rec.tags.some((t) => /^(?:conflict|check-failed)$/i.test(String(t)))) return true;
+    return false;
+  }
+
+  function goalOrAreaFor(collection, rec) {
+    if (!rec || typeof rec !== 'object') return '';
+    const props = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+    const direct = rec.goal || rec.goal_id || rec.area || rec.project || rec.outcome_id || props.goal || props.area;
+    if (direct) return String(direct).trim();
+    if (collection === 'now') return 'now';
+    return '';
+  }
+
+  function rawPriorityFor(rec) {
+    const props = rec && rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+    return String(rec.priority || rec.urgency || rec.severity || rec.level || props.priority || props.urgency || '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function isDueSoon(rec, nowMs) {
+    const raw = rec && (rec.due_date || rec.due_at || rec.deadline);
+    if (!raw) return false;
+    const ms = Date.parse(String(raw));
+    return Number.isFinite(ms) && ms <= nowMs + 2 * DAY_MS;
+  }
+
+  function classifyEntry(itemType, collection, rec, nowMs) {
+    const isConflict = hasConflictMarker(collection, rec);
+    const rawP = rawPriorityFor(rec);
+    const goalOrArea = goalOrAreaFor(collection, rec);
+    const dueSoon = isDueSoon(rec, nowMs);
+
+    let priority = 'low';
+    let lane = 'routine';
+    if (isConflict) {
+      priority = 'conflict';
+      lane = 'conflicts';
+    } else if (
+      /^(?:urgent|critical|p0|p1|blocker)$/.test(rawP) ||
+      (collection === 'risks' && /^(?:high|critical|blocker)$/.test(rawP)) ||
+      dueSoon
+    ) {
+      priority = 'urgent';
+      lane = 'urgent';
+    } else if (
+      rawP === 'high' ||
+      (itemType === 'signal' && rawP !== 'low' && rawP !== 'medium') ||
+      (itemType === 'comment' && String(rec.kind || '').toLowerCase() === 'action' && rawP !== 'low') ||
+      collection === 'risks'
+    ) {
+      priority = 'high';
+      lane = 'urgent';
+    } else if (
+      rawP === 'medium' ||
+      Boolean(goalOrArea) ||
+      (itemType === 'comment' && String(rec.kind || '').toLowerCase() === 'proposal') ||
+      sourceTagFor(collection, rec) === 'workback proposal'
+    ) {
+      priority = 'medium';
+      lane = 'goal_area';
+    }
+
+    const urgencyRankMap = { conflict: 0, urgent: 1, high: 2, medium: 3, low: 4 };
+    const urgencyRank = urgencyRankMap[priority];
+    const updatedRaw = rec && (rec.updated_at || rec.created_at || rec.ts || rec.date);
+    const updatedMs =
+      updatedRaw && Number.isFinite(Date.parse(String(updatedRaw))) ? Date.parse(String(updatedRaw)) : 0;
+    return { isConflict, priority, lane, urgencyRank, goalOrArea, updatedMs };
+  }
+
+  function makeNormalizedEntry({ itemType, collection, rec, foldedCitations = 0, nowMs }) {
+    const snooze = parseSnoozeState(rec, nowMs);
+    const cls = classifyEntry(itemType, collection, rec, nowMs);
+    const id = rec && rec.id ? String(rec.id) : titleFor(collection, rec);
+    const key = `${itemType}:${collection}:${id}`;
+    const sourceTag = sourceTagFor(collection, rec);
+    const sortScore =
+      (cls.isConflict ? 1000 : 0) +
+      (cls.priority === 'urgent' ? 500 : cls.priority === 'high' ? 300 : cls.priority === 'medium' ? 100 : 0) +
+      (itemType === 'signal' ? 40 : itemType === 'comment' ? 20 : 0) +
+      Math.min(foldedCitations * 5, 25) +
+      (snooze.snoozeCount >= SNOOZE_NUDGE_THRESHOLD ? 15 : 0);
+
+    return {
+      key,
+      itemType,
+      collection,
+      rec,
+      sourceTag,
+      title: titleFor(collection, rec),
+      detail: detailFor(collection, rec),
+      foldedCitations,
+      ...cls,
+      ...snooze,
+      sortScore,
+    };
+  }
+
+  function sortEntriesByPriority(entries) {
+    return entries.slice().sort((a, b) => {
+      if (a.urgencyRank !== b.urgencyRank) return a.urgencyRank - b.urgencyRank;
+      if (a.sortScore !== b.sortScore) return b.sortScore - a.sortScore;
+      if (a.updatedMs !== b.updatedMs) return b.updatedMs - a.updatedMs;
+      return a.key.localeCompare(b.key);
+    });
+  }
+
+  function bundleGroupEntries(groupKey, entries) {
+    const sorted = sortEntriesByPriority(entries);
+    const bySource = new Map();
+    const standalone = [];
+    for (const entry of sorted) {
+      const bundleable = !entry.isConflict && (entry.priority === 'low' || entry.priority === 'medium');
+      if (!bundleable) {
+        standalone.push(entry);
+        continue;
+      }
+      const list = bySource.get(entry.sourceTag) || [];
+      list.push(entry);
+      bySource.set(entry.sourceTag, list);
+    }
+
+    const units = [];
+    for (const entry of standalone) units.push({ kind: 'item', key: entry.key, entry });
+    for (const [sourceTag, list] of bySource.entries()) {
+      if (list.length >= BUNDLE_THRESHOLD) {
+        const topPriority = list.some((e) => e.priority === 'medium') ? 'medium' : 'low';
+        units.push({
+          kind: 'bundle',
+          key: `bundle:${groupKey}:${sourceTag}`,
+          sourceTag,
+          entries: list,
+          count: list.length,
+          priority: topPriority,
+          hasNudge: list.some((e) => e.snoozeCount >= SNOOZE_NUDGE_THRESHOLD),
+        });
+      } else {
+        for (const entry of list) units.push({ kind: 'item', key: entry.key, entry });
+      }
+    }
+    return units;
+  }
+
+  function buildClusters(entries, groupBy = 'default') {
+    const axis = groupBy === 'urgency' || groupBy === 'source' ? groupBy : 'default';
+    if (axis === 'source') {
+      const bySource = new Map();
+      for (const e of entries) {
+        const list = bySource.get(e.sourceTag) || [];
+        list.push(e);
+        bySource.set(e.sourceTag, list);
+      }
+      return Array.from(bySource.entries())
+        .map(([sourceTag, list]) => {
+          const sorted = sortEntriesByPriority(list);
+          const hasConflict = sorted.some((e) => e.isConflict);
+          const minUrgency = sorted[0] ? sorted[0].urgencyRank : 4;
+          const groupKey = `source:${sourceTag}`;
+          return {
+            key: groupKey,
+            label: sourceTag,
+            icon: '🏷',
+            axis,
+            hasConflict,
+            minUrgency,
+            itemCount: sorted.length,
+            entries: sorted,
+            units: bundleGroupEntries(groupKey, sorted),
+          };
+        })
+        .sort((a, b) => {
+          if (a.hasConflict !== b.hasConflict) return a.hasConflict ? -1 : 1;
+          if (a.minUrgency !== b.minUrgency) return a.minUrgency - b.minUrgency;
+          if (b.itemCount !== a.itemCount) return b.itemCount - a.itemCount;
+          return a.label.localeCompare(b.label);
+        });
+    }
+
+    const defs = axis === 'urgency' ? URGENCY_LANES : DEFAULT_LANES;
+    const keyFn = (e) => {
+      if (axis === 'urgency') {
+        if (e.priority === 'conflict') return 'u_critical';
+        if (e.priority === 'urgent' || e.priority === 'high') return 'u_high';
+        if (e.priority === 'medium') return 'u_medium';
+        return 'u_low';
+      }
+      return e.lane;
+    };
+
+    const buckets = new Map();
+    for (const e of entries) {
+      const k = keyFn(e);
+      const list = buckets.get(k) || [];
+      list.push(e);
+      buckets.set(k, list);
+    }
+
+    const clusters = [];
+    for (const def of defs) {
+      const list = buckets.get(def.key);
+      if (!list || list.length === 0) continue;
+      const sorted = sortEntriesByPriority(list);
+      clusters.push({
+        key: def.key,
+        label: def.label,
+        icon: def.icon,
+        axis,
+        hasConflict: sorted.some((e) => e.isConflict),
+        minUrgency: sorted[0] ? sorted[0].urgencyRank : 4,
+        itemCount: sorted.length,
+        entries: sorted,
+        units: bundleGroupEntries(def.key, sorted),
+      });
+    }
+    return clusters;
+  }
+
+  function resolveAutoExpandedKeys(clusters) {
+    const auto = new Set();
+    const conflictCluster = clusters.find((c) => c.hasConflict || c.key === 'conflicts' || c.key === 'u_critical');
+    if (conflictCluster) auto.add(conflictCluster.key);
+    for (const c of clusters) {
+      if (auto.size >= DEFAULT_MAX_AUTO_EXPAND) break;
+      auto.add(c.key);
+    }
+    return auto;
   }
 
   function resolveTrustedCollections(collectionsMap, baseInputs) {
@@ -183,18 +548,33 @@
     sources = [],
     comments = [],
     collections = null,
+    groupBy = 'default',
+    nowMs = Date.now(),
   } = {}) {
-    const openSignals = feeds.filter(isSignalOpen);
     const handledSignals = feeds.filter((f) => !isSignalOpen(f));
-    const openComments = comments.filter(isCommentOpen);
     const handledComments = comments.filter((c) => !isCommentOpen(c));
+    const rawOpenSignals = feeds.filter(isSignalOpen);
+    const rawOpenComments = comments.filter(isCommentOpen);
 
     const { ordered, resolved } = resolveTrustedCollections(collections, { items, files, relations, sources });
     const { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount } = indexParentsAndCitations(resolved);
 
+    const openSignals = [];
+    const openComments = [];
     const needsCheck = [];
     const handledNeedsCheck = [];
+    const snoozedItems = [];
     const perCollectionCounts = {};
+    const activeEntries = [];
+
+    for (const f of rawOpenSignals) {
+      const entry = makeNormalizedEntry({ itemType: 'signal', collection: 'feeds', rec: f, nowMs });
+      if (entry.isSnoozed) snoozedItems.push(entry);
+      else {
+        openSignals.push(f);
+        activeEntries.push(entry);
+      }
+    }
 
     for (const col of ordered) {
       const list = resolved[col];
@@ -203,26 +583,35 @@
         if (!rec || !isNeedsCheck(rec)) continue;
         if (col === 'relations' && foldedEdgeIds.has(rec.id)) continue;
         if (col === 'sources' && foldedSourceIds.has(rec.id)) continue;
-
         const parentKey = `${col}/${rec.id}`;
-        const entry = {
-          collection: col,
-          rec,
-          sourceTag: sourceTagFor(col, rec),
-          title: titleFor(col, rec),
-          detail: detailFor(col, rec),
-          foldedCitations: foldedEdgesByParent[parentKey] ? foldedEdgesByParent[parentKey].length : 0,
-        };
+        const foldedCitations = foldedEdgesByParent[parentKey] ? foldedEdgesByParent[parentKey].length : 0;
+        const entry = makeNormalizedEntry({ itemType: 'needs_check', collection: col, rec, foldedCitations, nowMs });
         if (isReviewDismissed(rec)) {
           handledNeedsCheck.push(entry);
+        } else if (entry.isSnoozed) {
+          snoozedItems.push(entry);
         } else {
           needsCheck.push(entry);
+          activeEntries.push(entry);
           perCollectionCounts[col] = (perCollectionCounts[col] || 0) + 1;
         }
       }
     }
 
+    for (const c of rawOpenComments) {
+      const entry = makeNormalizedEntry({ itemType: 'comment', collection: 'comments', rec: c, nowMs });
+      if (entry.isSnoozed) snoozedItems.push(entry);
+      else {
+        openComments.push(c);
+        activeEntries.push(entry);
+      }
+    }
+
+    snoozedItems.sort((a, b) => (a.snoozedUntilMs || 0) - (b.snoozedUntilMs || 0));
+    const clusters = buildClusters(activeEntries, groupBy);
+    const actionableClusterCount = clusters.reduce((sum, c) => sum + c.units.length, 0);
     const handledCount = handledSignals.length + handledComments.length + handledNeedsCheck.length;
+
     return {
       openSignals,
       needsCheck,
@@ -235,57 +624,133 @@
       handledComments,
       handledNeedsCheck,
       perCollectionCounts,
+      clusters,
+      snoozedCount: snoozedItems.length,
+      snoozedItems,
+      actionableClusterCount,
     };
   }
 
-  function renderNeedsCheckRow(entry, handlers) {
-    const { onAcceptNeedsCheck, onMarkWorkingNeedsCheck, onDismissNeedsCheck, onOpenRecord, contextState } = handlers;
-    const row = mk('div', 'tk-pub-card');
+  function renderSnoozeControl(entry, { onSnoozeReviewItem, nowMs }) {
+    if (!onSnoozeReviewItem) return null;
+    const menu = mk('details', 'mm-rv-snooze-menu');
+    menu.open = false;
+    const sum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', '💤 Snooze');
+    sum.onclick = (ev) => ev.stopPropagation();
+    menu.appendChild(sum);
+    const list = mk('div', 'mm-rv-snooze-options');
+    for (const preset of SNOOZE_PRESETS) {
+      const b = mk('button', 'mm-icon-btn mm-rv-snooze-opt', preset.label);
+      b.type = 'button';
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        menu.open = false;
+        onSnoozeReviewItem(entry.collection, entry.rec, computeSnoozePatch(entry.rec, preset.id, nowMs));
+      };
+      list.appendChild(b);
+    }
+    menu.appendChild(list);
+    return menu;
+  }
+
+  function appendPriorityBadges(badges, entry) {
+    if (entry.isConflict) badges.appendChild(mk('span', 'mm-badge risk', 'conflict'));
+    else if (entry.priority === 'urgent') badges.appendChild(mk('span', 'mm-badge risk', 'urgent'));
+    else if (entry.priority === 'high') badges.appendChild(mk('span', 'mm-badge warn', 'high'));
+    if (entry.snoozeCount >= SNOOZE_NUDGE_THRESHOLD) {
+      badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', `↻ ${entry.snoozeCount}× snoozed — decide?`));
+    }
+  }
+
+  function makeActionBtn(label, onClick) {
+    const btn = mk('button', 'mm-icon-btn', label);
+    btn.type = 'button';
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      onClick();
+    };
+    return btn;
+  }
+
+  function buildEntryActions(entry, handlers) {
+    const {
+      onPromoteSignal,
+      onDismissSignal,
+      onAcceptNeedsCheck,
+      onMarkWorkingNeedsCheck,
+      onDismissNeedsCheck,
+      onResolveComment,
+      onSnoozeReviewItem,
+      nowMs,
+    } = handlers;
+    const actions = mk('div', 'mm-icon-group mm-rv-card-actions');
+    if (entry.itemType === 'signal') {
+      if (onPromoteSignal) actions.appendChild(makeActionBtn('→ Promote to Note', () => onPromoteSignal(entry.rec)));
+      if (onDismissSignal) actions.appendChild(makeActionBtn('✓ Dismiss', () => onDismissSignal(entry.rec)));
+    } else if (entry.itemType === 'needs_check') {
+      if (onAcceptNeedsCheck) {
+        actions.appendChild(makeActionBtn('✓ Accept (My Link)', () => onAcceptNeedsCheck(entry.collection, entry.rec)));
+      }
+      if (onMarkWorkingNeedsCheck) {
+        actions.appendChild(
+          makeActionBtn('⏱ Mark Working (30d)', () => onMarkWorkingNeedsCheck(entry.collection, entry.rec)),
+        );
+      }
+      if (onDismissNeedsCheck) {
+        actions.appendChild(makeActionBtn('✕ Dismiss', () => onDismissNeedsCheck(entry.collection, entry.rec)));
+      }
+    } else if (onResolveComment) {
+      actions.appendChild(makeActionBtn('✓ Mark Resolved', () => onResolveComment(entry.rec)));
+    }
+    const snoozeEl = renderSnoozeControl(entry, { onSnoozeReviewItem, nowMs });
+    if (snoozeEl) actions.appendChild(snoozeEl);
+    return actions;
+  }
+
+  function renderEntryCard(entry, handlers) {
+    const { badgeTone, contextState, onOpenRecord } = handlers;
+    const row = mk('div', 'tk-pub-card mm-rv-card');
     row.style.marginBottom = '8px';
     const rh = mk('div', 'tk-pub-block-head');
-    rh.appendChild(mk('strong', '', entry.title));
+    const titlePrefix =
+      entry.itemType === 'signal'
+        ? '📡 '
+        : entry.itemType === 'comment'
+          ? (NOTE_ICON[entry.rec.kind] || 'ℹ') + ' '
+          : '';
+    rh.appendChild(mk('strong', '', titlePrefix + entry.title));
+
     const badges = mk('div', 'mm-icon-group');
-    badges.appendChild(mk('span', 'mm-badge brand', entry.sourceTag));
-    if (entry.foldedCitations > 0) {
+    if (entry.itemType === 'needs_check') {
+      badges.appendChild(mk('span', 'mm-badge brand', entry.sourceTag));
+      if (entry.foldedCitations > 0) {
+        badges.appendChild(
+          mk('span', 'mm-badge', `📎 ${entry.foldedCitations} ${entry.foldedCitations === 1 ? 'ref' : 'refs'}`),
+        );
+      }
+      badges.appendChild(mk('span', 'mm-badge warn', 'not checked'));
+    } else if (entry.itemType === 'signal') {
+      if (entry.rec.channel || entry.rec.source) {
+        badges.appendChild(mk('span', 'mm-badge brand', String(entry.rec.channel || entry.rec.source)));
+      }
       badges.appendChild(
-        mk('span', 'mm-badge', `📎 ${entry.foldedCitations} ${entry.foldedCitations === 1 ? 'ref' : 'refs'}`),
+        mk('span', 'mm-badge ' + badgeTone(entry.rec.status || 'open'), String(entry.rec.status || 'open')),
+      );
+    } else {
+      badges.appendChild(
+        mk('span', 'mm-badge ' + badgeTone(entry.rec.status || 'open'), String(entry.rec.status || 'open')),
       );
     }
-    badges.appendChild(mk('span', 'mm-badge warn', 'not checked'));
+    appendPriorityBadges(badges, entry);
     rh.appendChild(badges);
     row.appendChild(rh);
+
     appendDetailText(row, entry.detail);
     appendContextChips(row, entry.collection, entry.rec, { contextState, onOpenRecord });
-    const actions = mk('div', 'mm-icon-group');
-    actions.style.marginTop = '6px';
-    if (onAcceptNeedsCheck) {
-      const ab = mk('button', 'mm-icon-btn', '✓ Accept (My Link)');
-      ab.type = 'button';
-      ab.onclick = (ev) => {
-        ev.stopPropagation();
-        onAcceptNeedsCheck(entry.collection, entry.rec);
-      };
-      actions.appendChild(ab);
-    }
-    if (onMarkWorkingNeedsCheck) {
-      const wb = mk('button', 'mm-icon-btn', '⏱ Mark Working (30d)');
-      wb.type = 'button';
-      wb.onclick = (ev) => {
-        ev.stopPropagation();
-        onMarkWorkingNeedsCheck(entry.collection, entry.rec);
-      };
-      actions.appendChild(wb);
-    }
-    if (onDismissNeedsCheck) {
-      const db = mk('button', 'mm-icon-btn', '✕ Dismiss');
-      db.type = 'button';
-      db.onclick = (ev) => {
-        ev.stopPropagation();
-        onDismissNeedsCheck(entry.collection, entry.rec);
-      };
-      actions.appendChild(db);
-    }
-    row.appendChild(actions);
+
+    const actions = buildEntryActions(entry, handlers);
+    if (actions.children.length > 0) row.appendChild(actions);
+
     row.onclick = (ev) => {
       if (isInteractiveClick(ev)) return;
       if (onOpenRecord) onOpenRecord(entry.collection, entry.rec);
@@ -293,16 +758,181 @@
     return row;
   }
 
+  function renderBundleCard(bundle, handlers, pageStep) {
+    const details = mk('details', 'tk-pub-card mm-rv-bundle');
+    details.open = inboxState.expandedBundles.has(bundle.key);
+    const summary = mk('summary', 'mm-rv-bundle-summary');
+    summary.appendChild(mk('strong', '', `📦 ${bundle.sourceTag} bundle (${bundle.count})`));
+    const badges = mk('div', 'mm-icon-group');
+    badges.appendChild(mk('span', 'mm-badge brand', `${bundle.count} routine items`));
+    badges.appendChild(mk('span', 'mm-badge', bundle.priority));
+    if (bundle.hasNudge) badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', '↻ repeat snooze'));
+    summary.appendChild(badges);
+    summary.onclick = () => {
+      if (inboxState.expandedBundles.has(bundle.key)) inboxState.expandedBundles.delete(bundle.key);
+      else inboxState.expandedBundles.add(bundle.key);
+    };
+    details.appendChild(summary);
+
+    const body = mk('div', 'mm-rv-bundle-body');
+    const vis = inboxState.groupVisibleCounts[bundle.key] || pageStep;
+    const shown = bundle.entries.slice(0, vis);
+    for (const entry of shown) body.appendChild(renderEntryCard(entry, handlers));
+    const remaining = bundle.entries.length - shown.length;
+    if (remaining > 0) {
+      const step = Math.min(pageStep, remaining);
+      const moreBtn = mk('button', 'mm-icon-btn mm-rv-more-btn', `Show next ${step} of ${remaining}`);
+      moreBtn.type = 'button';
+      moreBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        inboxState.groupVisibleCounts[bundle.key] = vis + pageStep;
+        inboxState.expandedBundles.add(bundle.key);
+        rerender();
+      };
+      body.appendChild(moreBtn);
+    }
+    details.appendChild(body);
+    return details;
+  }
+
+  function renderClusterGroup(cluster, isExpanded, handlers, pageStep) {
+    const details = mk('details', 'tk-pub-card mm-rv-group');
+    details.open = isExpanded;
+    const sum = mk('summary', 'mm-rv-group-summary');
+    const left = mk('span', 'mm-rv-group-title', `${cluster.icon} ${cluster.label} (${cluster.itemCount})`);
+    sum.appendChild(left);
+    const meta = mk('span', 'mm-icon-group');
+    if (cluster.units.length !== cluster.itemCount) {
+      meta.appendChild(mk('span', 'mm-badge brand', `${cluster.units.length} cards`));
+    }
+    if (cluster.hasConflict) meta.appendChild(mk('span', 'mm-badge risk', 'needs check'));
+    sum.appendChild(meta);
+    sum.onclick = () => {
+      if (isExpanded) {
+        inboxState.expandedGroups.delete(cluster.key);
+        inboxState.collapsedGroups.add(cluster.key);
+      } else {
+        inboxState.collapsedGroups.delete(cluster.key);
+        inboxState.expandedGroups.add(cluster.key);
+      }
+    };
+    details.appendChild(sum);
+
+    const body = mk('div', 'mm-rv-group-body');
+    const visibleLimit = inboxState.groupVisibleCounts[cluster.key] || pageStep;
+    const shownUnits = cluster.units.slice(0, visibleLimit);
+    for (const unit of shownUnits) {
+      if (unit.kind === 'bundle') body.appendChild(renderBundleCard(unit, handlers, pageStep));
+      else body.appendChild(renderEntryCard(unit.entry, handlers));
+    }
+    const remaining = cluster.units.length - shownUnits.length;
+    if (remaining > 0) {
+      const nextStep = Math.min(pageStep, remaining);
+      const moreBtn = mk('button', 'mm-icon-btn mm-rv-more-btn', `Show next ${nextStep} of ${remaining}`);
+      moreBtn.type = 'button';
+      moreBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        inboxState.groupVisibleCounts[cluster.key] = visibleLimit + pageStep;
+        inboxState.collapsedGroups.delete(cluster.key);
+        inboxState.expandedGroups.add(cluster.key);
+        rerender();
+      };
+      body.appendChild(moreBtn);
+    }
+    details.appendChild(body);
+    return details;
+  }
+
+  function renderFocusDeck(summary, handlers) {
+    const allActive = sortEntriesByPriority(summary.clusters.flatMap((c) => c.entries));
+    const top = allActive.slice(0, FOCUS_DECK_SIZE);
+    const backlog = allActive.slice(FOCUS_DECK_SIZE);
+
+    const wrap = mk('div', 'mm-rv-focus-deck');
+    wrap.appendChild(
+      mk('p', 'mm-sub', 'Focus Deck (Next 3) — top priority unsnoozed items. Switch back anytime for the full queue.'),
+    );
+    for (const entry of top) wrap.appendChild(renderEntryCard(entry, handlers));
+
+    if (backlog.length > 0) {
+      const details = mk('details', 'tk-pub-card mm-rv-backlog');
+      details.open = false;
+      const laneCounts = {};
+      for (const e of backlog) laneCounts[e.lane] = (laneCounts[e.lane] || 0) + 1;
+      const parts = DEFAULT_LANES.filter((l) => laneCounts[l.key] > 0).map((l) => `${laneCounts[l.key]} ${l.label}`);
+      const label = `Backlog (${backlog.length} more waiting)${parts.length ? ' — ' + parts.join(' · ') : ''}`;
+      details.appendChild(mk('summary', 'mm-sub', label));
+      const inner = mk('div', 'mm-rv-backlog-body');
+      const switchBtn = mk('button', 'mm-icon-btn', 'Open Clustered Queue');
+      switchBtn.type = 'button';
+      switchBtn.onclick = () => {
+        inboxState.mode = 'clustered';
+        rerender();
+      };
+      inner.appendChild(switchBtn);
+      details.appendChild(inner);
+      wrap.appendChild(details);
+    }
+    return wrap;
+  }
+
+  function renderSnoozedSection(summary, { onSnoozeReviewItem, onOpenRecord, nowMs }) {
+    if (!summary.snoozedCount) return null;
+    const details = mk('details', 'tk-pub-card mm-rv-snoozed');
+    details.open = inboxState.snoozedOpen;
+    const sum = mk('summary', 'mm-sub', `Snoozed (${summary.snoozedCount}) — quiet until scheduled time`);
+    sum.onclick = () => {
+      inboxState.snoozedOpen = !inboxState.snoozedOpen;
+    };
+    details.appendChild(sum);
+
+    const wrap = mk('div', 'mm-rv-snoozed-body');
+    for (const entry of summary.snoozedItems) {
+      const row = mk('div', 'tk-pub-card');
+      row.style.marginBottom = '6px';
+      const rh = mk('div', 'tk-pub-block-head');
+      rh.appendChild(mk('strong', '', entry.title));
+      const badges = mk('div', 'mm-icon-group');
+      badges.appendChild(mk('span', 'mm-badge brand', entry.sourceTag));
+      if (entry.snoozedUntil) {
+        badges.appendChild(mk('span', 'mm-badge', `until ${String(entry.snoozedUntil).slice(0, 10)}`));
+      }
+      if (entry.snoozeCount >= SNOOZE_NUDGE_THRESHOLD) {
+        badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', `↻ ${entry.snoozeCount}× snoozed — decide?`));
+      }
+      rh.appendChild(badges);
+      row.appendChild(rh);
+      if (onSnoozeReviewItem) {
+        const ub = mk('button', 'mm-icon-btn', '↺ Unsnooze');
+        ub.type = 'button';
+        ub.style.marginTop = '6px';
+        ub.onclick = (ev) => {
+          ev.stopPropagation();
+          onSnoozeReviewItem(entry.collection, entry.rec, computeSnoozePatch(entry.rec, 'unsnooze', nowMs));
+        };
+        row.appendChild(ub);
+      }
+      row.onclick = (ev) => {
+        if (isInteractiveClick(ev)) return;
+        if (onOpenRecord) onOpenRecord(entry.collection, entry.rec);
+      };
+      wrap.appendChild(row);
+    }
+    details.appendChild(wrap);
+    return details;
+  }
+
   function renderHandledSection(summary, { badgeTone, onRestoreNeedsCheck, onOpenRecord }) {
     if (summary.handledCount === 0) return null;
-    const details = mk('details', 'tk-pub-card');
-    details.style.marginTop = '14px';
-    details.open = false;
-    details.appendChild(mk('summary', 'mm-sub', `Handled (${summary.handledCount}) — resolved & dismissed`));
+    const details = mk('details', 'tk-pub-card mm-rv-handled');
+    details.open = inboxState.handledOpen;
+    const sum = mk('summary', 'mm-sub', `Handled (${summary.handledCount}) — resolved & dismissed`);
+    sum.onclick = () => {
+      inboxState.handledOpen = !inboxState.handledOpen;
+    };
+    details.appendChild(sum);
 
-    const wrap = mk('div');
-    wrap.style.marginTop = '8px';
-
+    const wrap = mk('div', 'mm-rv-handled-body');
     for (const entry of summary.handledNeedsCheck) {
       const row = mk('div', 'tk-pub-card');
       row.style.marginBottom = '6px';
@@ -353,51 +983,26 @@
     return details;
   }
 
-  function renderReviewInbox(opts) {
-    const {
-      feeds = [],
-      items = [],
-      files = [],
-      relations = [],
-      sources = [],
-      comments = [],
-      collections = null,
-      contextState = null,
-      perCollectionCap = PER_COLLECTION_CAP,
-      badgeTone = () => 'brand',
-      onAddSignal,
-      onAddComment,
-      onPromoteSignal,
-      onDismissSignal,
-      onAcceptNeedsCheck,
-      onMarkWorkingNeedsCheck,
-      onDismissNeedsCheck,
-      onRestoreNeedsCheck,
-      onResolveComment,
-      onOpenRecord,
-    } = opts || {};
-
-    const summary = computeInboxSummary({ feeds, items, files, relations, sources, comments, collections });
-    const effectiveContextState = contextState || { items, files, relations, sources, feeds, comments, collections };
-    const card = mk('section', 'mm-card');
-
+  function renderHeaderControls(card, summary, activeMode, activeGroupBy, opts) {
     const head = mk('div', 'mm-section-head');
     const titleWrap = mk('div');
-    titleWrap.appendChild(mk('h2', '', 'Review Inbox (📡 Signals · 🔍 Needs Check · 💬 Notes & Actions)'));
+    titleWrap.appendChild(mk('h2', '', 'Review Inbox'));
     const subParts = [
-      'One triage queue for incoming signals, unverified records across trusted collections, and notes.',
+      'Incoming Signals · Needs Check · Notes & Actions — clustered by priority.',
+      `${summary.actionableClusterCount} actionable ${summary.actionableClusterCount === 1 ? 'cluster' : 'clusters'}`,
     ];
     if (summary.foldedEdgeCount > 0) {
-      subParts.push(`${summary.foldedEdgeCount} citation links folded into parent cards.`);
+      subParts.push(`${summary.foldedEdgeCount} citation links folded.`);
     }
+    if (summary.snoozedCount > 0) subParts.push(`${summary.snoozedCount} snoozed.`);
     titleWrap.appendChild(mk('span', 'mm-sub', subParts.join(' ')));
     head.appendChild(titleWrap);
 
     const bar = mk('div', 'mm-icon-group');
-    if (onAddSignal) {
+    if (opts.onAddSignal) {
       const sb = mk('button', 'mm-icon-btn active', '+ 📡 Signal');
       sb.type = 'button';
-      sb.onclick = () => onAddSignal();
+      sb.onclick = () => opts.onAddSignal();
       bar.appendChild(sb);
     }
     for (const [kind, lbl] of [
@@ -407,183 +1012,174 @@
     ]) {
       const b = mk('button', 'mm-icon-btn', lbl);
       b.type = 'button';
-      b.onclick = () => onAddComment && onAddComment(kind);
+      b.onclick = () => opts.onAddComment && opts.onAddComment(kind);
       bar.appendChild(b);
     }
     head.appendChild(bar);
     card.appendChild(head);
 
-    // Filter tabs
-    const filterRow = mk('div', 'mm-icon-group');
-    filterRow.style.marginBottom = '12px';
-    const filters = [
-      ['all', `All (${summary.totalOpen})`],
-      ['signals', `📡 Signals (${summary.openSignals.length})`],
-      ['needs_check', `🔍 Needs Check (${summary.needsCheck.length})`],
-      ['comments', `💬 Notes & Actions (${summary.openComments.length})`],
-    ];
-    for (const [k, lbl] of filters) {
-      const fb = mk('button', 'mm-icon-btn' + (inboxState.filter === k ? ' active' : ''), lbl);
-      fb.type = 'button';
-      fb.onclick = () => {
-        inboxState.filter = k;
-        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    const modeBar = mk('div', 'mm-rv-toolbar');
+    const modes = mk('div', 'mm-icon-group');
+    for (const [modeKey, lbl] of [
+      ['clustered', `Clustered Queue (${summary.actionableClusterCount})`],
+      ['focus', `Focus Deck (Next ${FOCUS_DECK_SIZE})`],
+    ]) {
+      const mb = mk('button', 'mm-icon-btn' + (activeMode === modeKey ? ' active' : ''), lbl);
+      mb.type = 'button';
+      mb.onclick = () => {
+        inboxState.mode = modeKey;
+        if (opts.onModeChange) opts.onModeChange(modeKey);
+        rerender();
       };
-      filterRow.appendChild(fb);
+      modes.appendChild(mb);
     }
-    card.appendChild(filterRow);
+    modeBar.appendChild(modes);
 
-    const showSignals = inboxState.filter === 'all' || inboxState.filter === 'signals';
-    const showNeedsCheck = inboxState.filter === 'all' || inboxState.filter === 'needs_check';
-    const showComments = inboxState.filter === 'all' || inboxState.filter === 'comments';
-
-    let renderedAny = false;
-
-    // 1. Incoming Signals (open only)
-    if (showSignals && summary.openSignals.length > 0) {
-      renderedAny = true;
-      const sh = mk('h3', 'mm-sub', '📡 Incoming Signals');
-      sh.style.margin = '10px 0 6px';
-      card.appendChild(sh);
-      for (const f of summary.openSignals) {
-        const row = mk('div', 'tk-pub-card');
-        row.style.marginBottom = '8px';
-        const rh = mk('div', 'tk-pub-block-head');
-        rh.appendChild(mk('strong', '', '📡 ' + String(f.title || f.name || f.id || 'Signal')));
-        const badges = mk('div', 'mm-icon-group');
-        if (f.channel || f.source) badges.appendChild(mk('span', 'mm-badge brand', String(f.channel || f.source)));
-        badges.appendChild(mk('span', 'mm-badge ' + badgeTone(f.status || 'open'), String(f.status || 'open')));
-        rh.appendChild(badges);
-        row.appendChild(rh);
-        const bodyText = String(f.summary || f.body || f.note || '').trim();
-        appendDetailText(row, bodyText);
-        appendContextChips(row, 'feeds', f, { contextState: effectiveContextState, onOpenRecord });
-        const actions = mk('div', 'mm-icon-group');
-        actions.style.marginTop = '6px';
-        if (onPromoteSignal) {
-          const pb = mk('button', 'mm-icon-btn', '→ Promote to Note');
-          pb.type = 'button';
-          pb.onclick = (ev) => {
-            ev.stopPropagation();
-            onPromoteSignal(f);
-          };
-          actions.appendChild(pb);
-        }
-        if (onDismissSignal) {
-          const db = mk('button', 'mm-icon-btn', '✓ Dismiss');
-          db.type = 'button';
-          db.onclick = (ev) => {
-            ev.stopPropagation();
-            onDismissSignal(f);
-          };
-          actions.appendChild(db);
-        }
-        row.appendChild(actions);
-        row.onclick = (ev) => {
-          if (isInteractiveClick(ev)) return;
-          if (onOpenRecord) onOpenRecord('feeds', f);
+    if (activeMode === 'clustered') {
+      const groupSwitch = mk('div', 'mm-icon-group mm-rv-group-switch');
+      groupSwitch.appendChild(mk('span', 'mm-sub', 'Group:'));
+      for (const [axisKey, lbl] of [
+        ['default', 'Default'],
+        ['urgency', 'Urgency'],
+        ['source', 'Source'],
+      ]) {
+        const gb = mk('button', 'mm-icon-btn' + (activeGroupBy === axisKey ? ' active' : ''), lbl);
+        gb.type = 'button';
+        gb.onclick = () => {
+          inboxState.groupBy = axisKey;
+          if (opts.onGroupByChange) opts.onGroupByChange(axisKey);
+          rerender();
         };
-        card.appendChild(row);
+        groupSwitch.appendChild(gb);
       }
+      modeBar.appendChild(groupSwitch);
     }
+    card.appendChild(modeBar);
+  }
 
-    // 2. Needs Check (all TRUSTED_COLLECTIONS, per-collection capped, citations folded)
-    if (showNeedsCheck && summary.needsCheck.length > 0) {
-      renderedAny = true;
-      const nh = mk('h3', 'mm-sub', '🔍 Needs Check — Unverified Records');
-      nh.style.margin = '12px 0 4px';
-      card.appendChild(nh);
+  function renderReviewInbox(opts = {}) {
+    const {
+      feeds = [],
+      items = [],
+      files = [],
+      relations = [],
+      sources = [],
+      comments = [],
+      collections = null,
+      contextState = null,
+      badgeTone = () => 'brand',
+      onPromoteSignal,
+      onDismissSignal,
+      onAcceptNeedsCheck,
+      onMarkWorkingNeedsCheck,
+      onDismissNeedsCheck,
+      onRestoreNeedsCheck,
+      onResolveComment,
+      onSnoozeReviewItem,
+      onOpenRecord,
+    } = opts;
+
+    const activeMode = opts.mode === 'focus' || opts.mode === 'clustered' ? opts.mode : inboxState.mode;
+    const activeGroupBy =
+      opts.groupBy === 'urgency' || opts.groupBy === 'source' || opts.groupBy === 'default'
+        ? opts.groupBy
+        : inboxState.groupBy;
+    const nowMs = resolveNowMs(opts);
+    const pageStep = resolveCardCap(opts);
+
+    const summary = computeInboxSummary({
+      feeds,
+      items,
+      files,
+      relations,
+      sources,
+      comments,
+      collections,
+      groupBy: activeGroupBy,
+      nowMs,
+    });
+    const effectiveContextState = contextState || { items, files, relations, sources, feeds, comments, collections };
+    const card = mk('section', 'mm-card mm-rv-inbox');
+    renderHeaderControls(card, summary, activeMode, activeGroupBy, opts);
+
+    const handlers = {
+      badgeTone,
+      contextState: effectiveContextState,
+      onOpenRecord,
+      onPromoteSignal,
+      onDismissSignal,
+      onAcceptNeedsCheck,
+      onMarkWorkingNeedsCheck,
+      onDismissNeedsCheck,
+      onResolveComment,
+      onSnoozeReviewItem,
+      nowMs,
+    };
+
+    if (summary.totalOpen === 0) {
       card.appendChild(
         mk(
           'p',
           'mm-sub',
-          'Accept marks "my link". Mark Working trusts for discussion with 30-day fade-to-archive. Dismiss is reversible (permanent Delete stays in the record drawer). Confirming "official" stays in the local host bar (127.0.0.1:8787).',
+          summary.snoozedCount > 0
+            ? 'Active queue clear. Snoozed items will re-surface automatically when due.'
+            : 'Inbox clear. Incoming signals, unverified records across trusted collections, and review notes will appear here.',
         ),
       );
-      const shownByCol = {};
-      const skippedByCol = {};
-      const handlers = {
-        onAcceptNeedsCheck,
-        onMarkWorkingNeedsCheck,
-        onDismissNeedsCheck,
-        onOpenRecord,
-        contextState: effectiveContextState,
-      };
-      for (const entry of summary.needsCheck) {
-        const col = entry.collection;
-        const cap = inboxState.expandedCols.has(col) ? Infinity : perCollectionCap;
-        const count = shownByCol[col] || 0;
-        if (count >= cap) {
-          skippedByCol[col] = (skippedByCol[col] || 0) + 1;
-          continue;
-        }
-        shownByCol[col] = count + 1;
-        card.appendChild(renderNeedsCheckRow(entry, handlers));
-      }
-      for (const [col, hidden] of Object.entries(skippedByCol)) {
-        const moreBtn = mk('button', 'mm-icon-btn', `Show ${hidden} more in ${col}`);
-        moreBtn.type = 'button';
-        moreBtn.style.marginBottom = '8px';
-        moreBtn.onclick = () => {
-          inboxState.expandedCols.add(col);
-          if (window.__TK_RERENDER__) window.__TK_RERENDER__();
-        };
-        card.appendChild(moreBtn);
-      }
-    }
-
-    // 3. Reader Notes, Actions & Proposals (open only)
-    if (showComments && summary.openComments.length > 0) {
-      renderedAny = true;
-      const ch = mk('h3', 'mm-sub', '💬 Reader Notes, Actions & Proposals');
-      ch.style.margin = '12px 0 6px';
-      card.appendChild(ch);
-      for (const c of summary.openComments) {
-        const row = mk('div', 'tk-pub-card');
-        row.style.marginBottom = '8px';
-        const rh = mk('div', 'tk-pub-block-head');
-        rh.appendChild(mk('strong', '', (NOTE_ICON[c.kind] || 'ℹ') + ' ' + (c.itemId || 'General')));
-        rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status), c.status || 'open'));
-        row.appendChild(rh);
-        appendDetailText(row, c.body || '');
-        appendContextChips(row, 'comments', c, { contextState: effectiveContextState, onOpenRecord });
-        if (onResolveComment) {
-          const rb = mk('button', 'mm-icon-btn', '✓ Mark Resolved');
-          rb.type = 'button';
-          rb.style.marginTop = '6px';
-          rb.onclick = (ev) => {
-            ev.stopPropagation();
-            onResolveComment(c);
-          };
-          row.appendChild(rb);
-        }
-        row.onclick = (ev) => {
-          if (isInteractiveClick(ev)) return;
-          if (onOpenRecord) onOpenRecord('comments', c);
-        };
-        card.appendChild(row);
-      }
-    }
-
-    if (!renderedAny) {
+    } else if (activeMode === 'focus') {
+      card.appendChild(renderFocusDeck(summary, handlers));
+    } else {
       card.appendChild(
         mk(
           'p',
-          'mm-sub',
-          'Inbox clear. Incoming signals, unverified records across trusted collections, and review notes will appear here.',
+          'mm-sub mm-rv-trust-hint',
+          'Accept marks "my link". Mark Working trusts for 30 days. Dismiss is reversible in Handled. Confirming "official" stays in the local host bar.',
         ),
       );
+      const autoExpanded = resolveAutoExpandedKeys(summary.clusters);
+      for (const cluster of summary.clusters) {
+        const isExpanded = inboxState.collapsedGroups.has(cluster.key)
+          ? false
+          : inboxState.expandedGroups.has(cluster.key) || autoExpanded.has(cluster.key);
+        card.appendChild(renderClusterGroup(cluster, isExpanded, handlers, pageStep));
+      }
     }
 
+    const snoozedEl = renderSnoozedSection(summary, { onSnoozeReviewItem, onOpenRecord, nowMs });
+    if (snoozedEl) card.appendChild(snoozedEl);
     const handledEl = renderHandledSection(summary, { badgeTone, onRestoreNeedsCheck, onOpenRecord });
     if (handledEl) card.appendChild(handledEl);
 
     return card;
   }
 
+  function resetViewState() {
+    inboxState.mode = 'clustered';
+    inboxState.groupBy = 'default';
+    inboxState.filter = 'all';
+    inboxState.expandedCols.clear();
+    inboxState.expandedGroups.clear();
+    inboxState.collapsedGroups.clear();
+    inboxState.groupVisibleCounts = {};
+    inboxState.expandedBundles.clear();
+    inboxState.snoozedOpen = false;
+    inboxState.handledOpen = false;
+  }
+
   window.__TK_REVIEW_INBOX__ = {
     computeInboxSummary,
     renderReviewInbox,
+    computeSnoozePatch,
+    SNOOZE_PRESETS,
+    resetViewState,
+    getMode: () => inboxState.mode,
+    setMode: (m) => {
+      if (m === 'clustered' || m === 'focus') inboxState.mode = m;
+    },
+    getGroupBy: () => inboxState.groupBy,
+    setGroupBy: (g) => {
+      if (g === 'default' || g === 'urgency' || g === 'source') inboxState.groupBy = g;
+    },
     getFilter: () => inboxState.filter,
     setFilter: (f) => {
       inboxState.filter = f;
