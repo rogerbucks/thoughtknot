@@ -71,18 +71,41 @@ export function computeSourceFingerprint(srcDir = THIS_DIR, { ignorePath = SELF_
   return crypto.createHash('sha256').update(entries.join('\n')).digest('hex').slice(0, 16);
 }
 
-export async function createHotReloadDispatcher({
-  handlersPath = HANDLERS_PATH,
-  srcDir = THIS_DIR,
-  handlerOptions = undefined,
-  eagerInit = false,
-} = {}) {
-  const realHandlersPath = fs.realpathSync(handlersPath);
-  const realSrcDir = fs.realpathSync(srcDir);
-  const handlersUrl = pathToFileURL(realHandlersPath).href;
-  const srcDirUrl = pathToFileURL(realSrcDir.endsWith(path.sep) ? realSrcDir : realSrcDir + path.sep).href;
+const DEFAULT_WATCH_INTERVAL_MS = 2000;
 
-  const hook = registerHooks({
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map((item) => stableJson(item) ?? 'null').join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .filter((k) => value[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+async function computeToolsDigest(targetHandler) {
+  try {
+    const resp = await targetHandler.handleRequest({
+      jsonrpc: '2.0',
+      id: '__tk_tools_digest__',
+      method: 'tools/list',
+      params: {},
+    });
+    const tools = resp?.result?.tools;
+    if (!Array.isArray(tools)) return null;
+    const catalog = tools
+      .map((t) => ({ name: t?.name ?? '', inputSchema: t?.inputSchema ?? null }))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return crypto.createHash('sha256').update(stableJson(catalog)).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+function registerReloadHook(srcDirUrl) {
+  return registerHooks({
     resolve(specifier, context, nextResolve) {
       const res = nextResolve(specifier, context);
       if (!context.parentURL || !context.parentURL.includes(`${VERSION_PARAM}=`)) return res;
@@ -95,8 +118,41 @@ export async function createHotReloadDispatcher({
       return { ...res, url: resolvedUrl.href };
     },
   });
+}
+
+function startIdleWatcher({ watchIntervalMs, realSrcDir, shouldCheck, onChange }) {
+  if (!Number.isFinite(watchIntervalMs) || watchIntervalMs <= 0) return null;
+  const timer = setInterval(() => {
+    if (!shouldCheck()) return;
+    let currentFingerprint;
+    try {
+      currentFingerprint = computeSourceFingerprint(realSrcDir);
+    } catch {
+      return;
+    }
+    onChange(currentFingerprint);
+  }, watchIntervalMs);
+  timer.unref?.();
+  return timer;
+}
+
+export async function createHotReloadDispatcher({
+  handlersPath = HANDLERS_PATH,
+  srcDir = THIS_DIR,
+  handlerOptions = undefined,
+  eagerInit = false,
+  onToolsChanged = null,
+  watchIntervalMs = 0,
+} = {}) {
+  const realHandlersPath = fs.realpathSync(handlersPath);
+  const realSrcDir = fs.realpathSync(srcDir);
+  const handlersUrl = pathToFileURL(realHandlersPath).href;
+  const srcDirUrl = pathToFileURL(realSrcDir.endsWith(path.sep) ? realSrcDir : realSrcDir + path.sep).href;
+  const hook = registerReloadHook(srcDirUrl);
 
   let loadedFingerprint = '';
+  let toolsDigest = null;
+  let initialized = false;
   let reloadSeq = 0;
   let handler = null;
   let inflightReload = null;
@@ -106,6 +162,7 @@ export async function createHotReloadDispatcher({
     const targetFingerprint = computeSourceFingerprint(realSrcDir);
     if (handler && targetFingerprint === loadedFingerprint) return handler;
     const prev = handler;
+    const prevToolsDigest = toolsDigest;
     const versionToken = `${++reloadSeq}-${targetFingerprint}`;
     const mod = await import(`${handlersUrl}?${VERSION_PARAM}=${versionToken}`);
     const nextHandler = mod.createStudioMcpHandler(handlerOptions);
@@ -113,9 +170,17 @@ export async function createHotReloadDispatcher({
       nextHandler?.close?.();
       throw new Error('MCP hot-reload dispatcher is closed.');
     }
+    const nextToolsDigest = await computeToolsDigest(nextHandler);
+    if (closed) {
+      nextHandler?.close?.();
+      throw new Error('MCP hot-reload dispatcher is closed.');
+    }
     handler = nextHandler;
     loadedFingerprint = targetFingerprint;
+    if (nextToolsDigest !== null) toolsDigest = nextToolsDigest;
     prev?.close?.();
+    const changed = prevToolsDigest !== null && nextToolsDigest !== null && nextToolsDigest !== prevToolsDigest;
+    if (initialized && changed && typeof onToolsChanged === 'function') onToolsChanged();
     return handler;
   }
 
@@ -130,16 +195,30 @@ export async function createHotReloadDispatcher({
     return inflightReload;
   }
 
+  const watchTimer = startIdleWatcher({
+    watchIntervalMs,
+    realSrcDir,
+    shouldCheck: () => !closed && initialized && !inflightReload,
+    onChange: (fp) => {
+      if (handler && fp === loadedFingerprint) return;
+      ensureFresh().catch(() => {});
+    },
+  });
+
   async function dispatch(msg) {
     const current = await ensureFresh();
-    return current.handleRequest(msg);
+    const resp = await current.handleRequest(msg);
+    if (msg?.method === 'initialize' && resp && !resp.error) initialized = true;
+    return resp;
   }
   dispatch.close = () => {
     if (closed) return;
     closed = true;
+    if (watchTimer) clearInterval(watchTimer);
     handler?.close?.();
     handler = null;
     loadedFingerprint = '';
+    toolsDigest = null;
     hook.deregister();
   };
   if (eagerInit) await ensureFresh();
@@ -155,9 +234,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   }
   const handlerOptions = { scope, ...(scope.vaultRoot ? { vaultRoot: scope.vaultRoot } : {}) };
+  const watchIntervalMs = process.env.THOUGHTKNOT_MCP_WATCH === '0' ? 0 : DEFAULT_WATCH_INTERVAL_MS;
+  const onToolsChanged = () => {
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }) + '\n');
+  };
   let dispatch;
   try {
-    dispatch = await createHotReloadDispatcher({ handlerOptions, eagerInit: scope.isExternal });
+    dispatch = await createHotReloadDispatcher({
+      handlerOptions,
+      eagerInit: scope.isExternal,
+      onToolsChanged,
+      watchIntervalMs,
+    });
   } catch (err) {
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(1);

@@ -160,7 +160,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
   const params = isPlainObject(msg.params) ? msg.params : {};
   if (method === 'notifications/initialized' || id === undefined || id === null) return null;
   if (method === 'initialize') {
-    const capabilities = ctx.scope?.isExternal ? { tools: {} } : { tools: {}, resources: {} };
+    const capabilities = { tools: { listChanged: true }, ...(ctx.scope?.isExternal ? {} : { resources: {} }) };
     return {
       jsonrpc: '2.0',
       id,
