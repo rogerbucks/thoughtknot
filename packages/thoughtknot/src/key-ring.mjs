@@ -153,7 +153,8 @@ export class MacOsKeychainProvider {
     this._execFile = execFileImpl;
   }
 
-  getMasterKey({ createIfMissing = true } = {}) {
+  /** Returns the stored key, or null when the Keychain has no such item. Any other failure is refused. */
+  findMasterKey() {
     try {
       const stdout = this._execFile(
         'security',
@@ -163,25 +164,38 @@ export class MacOsKeychainProvider {
       return parseHexKey(stdout, `macOS Keychain (${this.service})`);
     } catch (err) {
       const stderr = String(err?.stderr || err?.message || '');
-      const notFound = err?.status === 44 || /could not be found/i.test(stderr);
-      if (!notFound || !createIfMissing) {
-        throw new Refusal('auth', `Could not read Tier 2 key from macOS Keychain (${this.service}).`);
-      }
-      const fresh = crypto.randomBytes(KEY_BYTES);
-      const hex = fresh.toString('hex');
-      try {
-        const cmd = `add-generic-password -U -a ${quoteSecurityInteractiveArg(this.account, 'Keychain account')} -s ${quoteSecurityInteractiveArg(this.service, 'Keychain service')} -w ${quoteSecurityInteractiveArg(hex, 'master key')}\n`;
-        this._execFile('security', ['-i'], {
-          input: cmd,
-          encoding: 'utf8',
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
-      } catch {
-        fresh.fill(0);
-        throw new Refusal('auth', `Could not store Tier 2 key in macOS Keychain (${this.service}).`);
-      }
-      return fresh;
+      if (err?.status === 44 || /could not be found/i.test(stderr)) return null;
+      throw new Refusal('auth', `Could not read Tier 2 key from macOS Keychain (${this.service}).`);
     }
+  }
+
+  storeMasterKey(key) {
+    try {
+      const cmd = `add-generic-password -U -a ${quoteSecurityInteractiveArg(this.account, 'Keychain account')} -s ${quoteSecurityInteractiveArg(this.service, 'Keychain service')} -w ${quoteSecurityInteractiveArg(key.toString('hex'), 'master key')}\n`;
+      this._execFile('security', ['-i'], {
+        input: cmd,
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    } catch {
+      throw new Refusal('auth', `Could not store Tier 2 key in macOS Keychain (${this.service}).`);
+    }
+  }
+
+  getMasterKey({ createIfMissing = true } = {}) {
+    const found = this.findMasterKey();
+    if (found) return found;
+    if (!createIfMissing) {
+      throw new Refusal('auth', `Could not read Tier 2 key from macOS Keychain (${this.service}).`);
+    }
+    const fresh = crypto.randomBytes(KEY_BYTES);
+    try {
+      this.storeMasterKey(fresh);
+    } catch (err) {
+      fresh.fill(0);
+      throw err;
+    }
+    return fresh;
   }
 }
 
