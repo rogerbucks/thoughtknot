@@ -261,7 +261,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   const out = await api(`${coreBase()}/nodes`, { method: 'POST', body: nodePayload });
   const createdId = out?.node?.id || out?.id;
   if (!createdId) {
-    setStatus(`Could not insert ${kind}: server did not return a node id.`);
+    setStatus('That could not be added.');
     return null;
   }
   if (inheritedTags.length > 0) {
@@ -279,7 +279,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   }
   local.selectedNodeId = createdId;
   await loadStage();
-  setStatus(`Inserted ${kind} "${nodeTitle}".`);
+  setStatus(`Added "${nodeTitle}".`);
   return createdId;
 }
 
@@ -303,58 +303,58 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
       createSlashNode(ctx, { kind: 'note', default_layout: 'flow' }, 'container', { title: 'New Tab', tabOrder: true }),
     tab_tearoff: async () => {
       const p = findRealPlacement(local, local.activeContainerId, local.selectedNodeId);
-      if (!p) return void setStatus('Select a placed tab item first to tear it off.');
+      if (!p) return void setStatus('Choose an item in this note first.');
       await api(`${coreBase()}/placements/${encodeURIComponent(p.id)}`, {
         method: 'PATCH',
         body: { expected_rev: p.rev, patch: { col: 1 } },
       });
       await loadStage();
-      setStatus('Tore off tab into side-by-side column.');
+      setStatus('The tab is now beside the others.');
     },
     set_span: async (a) => {
       const p = findRealPlacement(local, local.activeContainerId, local.selectedNodeId);
-      if (!p) return void setStatus('Select a placed item first to change its grid span.');
+      if (!p) return void setStatus('Choose an item in this note first.');
       await api(`${coreBase()}/placements/${encodeURIComponent(p.id)}`, {
         method: 'PATCH',
         body: { expected_rev: p.rev, patch: { col_span: a.col_span, row_span: a.row_span } },
       });
       await loadStage();
-      setStatus(`Updated grid span to ${a.col_span}×${a.row_span}.`);
+      setStatus(`Size changed to ${a.col_span} by ${a.row_span}.`);
     },
     set_lifecycle: async (a) => {
       const n = activeNode();
-      if (!n) return void setStatus('Select a node first.');
+      if (!n) return void setStatus('Choose an item first.');
       await api(`${coreBase()}/nodes/${encodeURIComponent(n.id)}`, {
         method: 'PATCH',
         body: { expected_rev: n.rev, patch: { lifecycle_status: a.lifecycle_status } },
       });
       await loadStage();
-      setStatus(`Marked "${n.title || n.id}" as ${a.lifecycle_status}.`);
+      setStatus(`"${n.title || 'This item'}" is now ${a.lifecycle_status}.`);
     },
     revert_revision: async () => {
       const n = activeNode();
-      if (!n) return void setStatus('Select a node first to revert.');
+      if (!n) return void setStatus('Choose an item first.');
       const out = await api(`${coreBase()}/revisions?table_name=nodes&record_id=${encodeURIComponent(n.id)}&limit=5`);
       const prev = (out?.revisions || []).find((r) => r.record_rev < n.rev);
       const targetRevId = prev?.rev_id ?? prev?.id;
       if (targetRevId === undefined || targetRevId === null) {
-        return void setStatus(`No earlier revision found for "${n.title || n.id}".`);
+        return void setStatus(`"${n.title || 'This item'}" has no earlier version.`);
       }
       await api(`${coreBase()}/revisions/revert`, {
         method: 'POST',
         body: { record_id: n.id, target_rev_id: targetRevId },
       });
       await loadStage();
-      setStatus(`Reverted "${n.title || n.id}" to revision ${prev.record_rev}.`);
+      setStatus(`"${n.title || 'This item'}" is back to the version before.`);
     },
     freeze_snapshot: async () => {
       if (!local.activeContainerId) return;
-      if (isAllAreas(local.activeContainerId)) return void setStatus('Open an area or a page first to freeze it.');
+      if (isAllAreas(local.activeContainerId)) return void setStatus('Open an area or a note first.');
       await api(`${coreBase()}/snapshots`, {
         method: 'POST',
         body: { freeze: true, root_node_id: local.activeContainerId },
       });
-      setStatus(`Frozen as-at snapshot for ${local.activeContainerId}.`);
+      setStatus('A copy of this note as it is now has been kept.');
     },
     promote_surface: async () => {
       const n = activeNode();

@@ -94,10 +94,10 @@ export function buildCapturePlan({
 }
 
 /** UXIN C: Displays an accessible live-region toast with a 1-click Undo button. */
-export function showUndoToast({ doc = globalThis.document, hostEl, message, onUndo, durationMs = 6000 }) {
+export function showUndoToast({ doc = globalThis.document, hostEl, message, onUndo = null, durationMs = 6000 }) {
   if (!hostEl) return null;
   const existing = hostEl.querySelector?.('.tk-undo-toast');
-  if (existing) existing.remove();
+  if (existing) existing.remove?.();
   const toast = mk(doc, 'div', 'tk-undo-toast');
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
@@ -107,13 +107,13 @@ export function showUndoToast({ doc = globalThis.document, hostEl, message, onUn
   let timer = null;
   const dismiss = () => {
     if (timer) clearTimeout(timer);
-    toast.remove();
+    toast.remove?.();
   };
   undoBtn.onclick = () => {
     dismiss();
     onUndo?.();
   };
-  toast.appendChild(undoBtn);
+  if (onUndo) toast.appendChild(undoBtn);
   hostEl.appendChild(toast);
   if (durationMs > 0) timer = setTimeout(dismiss, durationMs);
   return { toast, dismiss };

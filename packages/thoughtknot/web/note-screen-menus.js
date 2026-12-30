@@ -1,0 +1,188 @@
+// Buttons, icons and pop-up panels for the note screen (#3352). On a phone the same panels open as sheets from the bottom.
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const ICONS = Object.freeze({
+  back: 'M15 5l-7 7 7 7',
+  layout: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  options: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  more: 'M5 11v2h2v-2zM11 11v2h2v-2zM17 11v2h2v-2z',
+  add: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
+  pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  tools: 'M14 6a4 4 0 0 0 5 5l-9 9-4-4 9-9zM14 6l3-2',
+  details: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5M12 8h.01',
+  check: 'M5 12l5 5 9-10',
+});
+
+export function mk(doc, tag, cls, text) {
+  const n = doc.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+
+export function icon(doc, name) {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'tk-i');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = doc.createElementNS(SVG_NS, 'path');
+  p.setAttribute('d', ICONS[name] || '');
+  svg.appendChild(p);
+  return svg;
+}
+
+/** One button style for every bar. `key` lets focus return to the same button after the bar is drawn again. */
+export function barButton(doc, { key, label, text = null, iconName = null, cls = '', run, pressed, menu = false }) {
+  const b = mk(doc, 'button', `tk-nb${cls ? ` ${cls}` : ''}`);
+  b.type = 'button';
+  b.dataset.k = key;
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  if (iconName) b.appendChild(icon(doc, iconName));
+  if (text) b.appendChild(mk(doc, 'span', 'tk-nb-text', text));
+  if (pressed !== undefined) b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+  if (menu) {
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-expanded', 'false');
+  }
+  b.onclick = (ev) => {
+    ev?.stopPropagation?.();
+    run?.(b);
+  };
+  return b;
+}
+
+/** One row in a panel. A `checked` row says so in words for screen readers, and shows a tick. */
+export function menuRow(doc, { key, label, hint = null, run, checked, disabled = false }) {
+  const b = mk(doc, 'button', `tk-nm-row${checked ? ' is-on' : ''}`);
+  b.type = 'button';
+  b.dataset.k = key;
+  b.disabled = disabled;
+  b.appendChild(mk(doc, 'span', 'tk-nm-label', label));
+  if (hint) b.appendChild(mk(doc, 'span', 'tk-nm-hint', hint));
+  if (checked !== undefined) b.setAttribute('aria-pressed', checked ? 'true' : 'false');
+  if (checked) b.appendChild(icon(doc, 'check'));
+  b.onclick = () => run?.();
+  return b;
+}
+
+export function menuHeading(doc, text) {
+  return mk(doc, 'h3', 'tk-nm-head', text);
+}
+
+const FOCUSABLE = 'button:not([disabled]), input, select, [tabindex="0"]';
+
+function findKey(root, key) {
+  return key ? root.querySelector?.(`[data-k="${key}"]`) || null : null;
+}
+
+/** Runs `draw` and puts focus back on the same control, because drawing replaces it. */
+export function keepFocus(doc, hostEl, draw) {
+  const active = doc.activeElement;
+  const key = active?.dataset?.k && hostEl.contains?.(active) ? active.dataset.k : null;
+  const out = draw();
+  if (key && active.isConnected === false) findKey(hostEl, key)?.focus?.();
+  return out;
+}
+
+function placeUnder(hostEl, panel, anchor) {
+  const host = hostEl.getBoundingClientRect?.();
+  const a = anchor?.getBoundingClientRect?.();
+  if (!host || !a) return;
+  const width = panel.offsetWidth || 320;
+  const left = Math.min(Math.max(8, a.left - host.left), Math.max(8, host.width - width - 8));
+  const below = a.top - host.top < host.height / 2;
+  const room = below ? host.bottom - a.bottom : a.top - host.top;
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.top = below ? `${Math.round(a.bottom - host.top + 6)}px` : 'auto';
+  panel.style.bottom = below ? 'auto' : `${Math.round(host.bottom - a.top + 6)}px`;
+  panel.style.maxHeight = `${Math.max(160, Math.round(room - 18))}px`;
+}
+
+/** Keeps the panels of the screen. Only one is open at a time. */
+export function createPanels({ doc, hostEl, onChange = null }) {
+  const panels = new Map();
+  let openKey = null;
+  let anchorKey = null;
+
+  const syncButtons = () => {
+    for (const b of hostEl.querySelectorAll?.('[aria-haspopup="dialog"]') || []) {
+      b.setAttribute('aria-expanded', openKey && b.dataset.panel === openKey ? 'true' : 'false');
+    }
+  };
+  const close = ({ refocus = true } = {}) => {
+    if (!openKey) return;
+    panels.get(openKey).hidden = true;
+    openKey = null;
+    syncButtons();
+    if (refocus) findKey(hostEl, anchorKey)?.focus?.();
+    onChange?.(null);
+  };
+  const open = (key, anchor) => {
+    if (openKey) close({ refocus: false });
+    const panel = panels.get(key);
+    if (!panel) return;
+    openKey = key;
+    anchorKey = anchor?.dataset?.k || null;
+    onChange?.(key);
+    panel.hidden = false;
+    placeUnder(hostEl, panel, anchor);
+    syncButtons();
+    (panel.querySelector?.('[data-first]') || panel.querySelector?.(FOCUSABLE))?.focus?.();
+  };
+
+  hostEl.addEventListener?.('pointerdown', (ev) => {
+    if (!openKey || panels.get(openKey).contains?.(ev.target)) return;
+    if (ev.target?.closest?.('[aria-haspopup="dialog"]')) return;
+    close({ refocus: false });
+  });
+  // On the document, because focus can be on nothing just after a control was drawn again.
+  const onKey = (ev) => {
+    if (ev.key !== 'Escape' || !openKey) return;
+    // The screen itself can be a dialog, and Escape would close that too.
+    ev.preventDefault();
+    ev.stopPropagation();
+    close();
+  };
+  doc.addEventListener?.('keydown', onKey, true);
+
+  return {
+    add(key, label) {
+      const panel = mk(doc, 'div', `tk-nm tk-nm-${key}`);
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-label', label);
+      panel.hidden = true;
+      panel.tabIndex = -1;
+      const head = mk(doc, 'div', 'tk-nm-top');
+      head.appendChild(mk(doc, 'span', 'tk-nm-title', label));
+      head.appendChild(
+        barButton(doc, { key: `${key}-close`, label: `Close ${label}`, iconName: 'close', run: () => close() }),
+      );
+      const body = mk(doc, 'div', 'tk-nm-body');
+      panel.append(head, body);
+      panels.set(key, panel);
+      hostEl.appendChild(panel);
+      return body;
+    },
+    toggle: (key, anchor) => (openKey === key ? close() : open(key, anchor)),
+    open,
+    close,
+    /** Keeps focus in the open panel when the control that had it was drawn again. */
+    holdFocus() {
+      if (openKey && doc.activeElement === doc.body) panels.get(openKey).focus?.();
+    },
+    syncButtons,
+    current: () => openKey,
+  };
+}
+
+/** A button that opens one of the screen's panels. */
+export function panelButton(screen, doc, key, panel, props) {
+  const b = barButton(doc, { key, menu: true, run: (el) => screen.panels.toggle(panel, el), ...props });
+  b.dataset.panel = panel;
+  return b;
+}

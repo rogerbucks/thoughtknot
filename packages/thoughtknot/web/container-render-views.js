@@ -61,16 +61,24 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, call
   return box;
 }
 
+const COLUMN_NAMES = Object.freeze({
+  title: 'Title',
+  kind: 'Type',
+  lifecycle_status: 'State',
+  trust_status: 'Checked',
+});
+
 export function renderTableLayout(doc, layoutData, { callbacks, readOnly }) {
   const table = mk(doc, 'table', 'tk-layout-table');
   const thead = mk(doc, 'thead');
   const headRow = mk(doc, 'tr');
-  for (const col of layoutData.columns) headRow.appendChild(mk(doc, 'th', '', col));
+  for (const col of layoutData.columns) headRow.appendChild(mk(doc, 'th', '', COLUMN_NAMES[col] || col));
   thead.appendChild(headRow);
   table.appendChild(thead);
   const tbody = mk(doc, 'tbody');
   for (const row of layoutData.rows) {
     const tr = mk(doc, 'tr');
+    tr.dataset.nodeId = row.node?.id || row.placement.child_id;
     tr.onclick = () => callbacks.onSelect?.(row.node?.id || row.placement.child_id);
     for (const col of layoutData.columns) {
       const td = mk(doc, 'td');

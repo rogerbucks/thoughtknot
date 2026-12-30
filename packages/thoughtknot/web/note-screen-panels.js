@@ -1,0 +1,222 @@
+// What is inside the Layout, Options, More and item panels of the note screen (#3352).
+
+import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { isAllAreas } from './research-scope.js';
+import { createSlashHandlers } from './stage2-slash-actions.js';
+import { applyAutoLayout } from './stage2-workspace-actions.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+export const LAYOUT_NAMES = Object.freeze([
+  ['flow', 'List', 'one under the other'],
+  ['columns', 'Columns', 'side by side'],
+  ['grid', 'Grid', 'cards in rows'],
+  ['tabs', 'Tabs', 'one at a time'],
+  ['spatial', 'Map', 'place them anywhere'],
+  ['table', 'Table', 'fields as columns'],
+  ['chart', 'Chart', 'bars'],
+]);
+
+const TIDY = Object.freeze([
+  ['hierarchy', 'From the top down'],
+  ['cluster', 'Linked items together'],
+  ['tidy_grid', 'In a grid'],
+  ['align_distribute', 'Line up and space out'],
+]);
+
+export const layoutName = (mode) => LAYOUT_NAMES.find(([m]) => m === mode)?.[1] || 'List';
+
+export function renderLayoutPanel(ctx, body, { eff, run }) {
+  const { doc } = ctx;
+  body.textContent = '';
+  for (const [mode, label, hint] of LAYOUT_NAMES) {
+    body.appendChild(
+      menuRow(doc, {
+        key: `layout-${mode}`,
+        label,
+        hint,
+        checked: eff.layout_mode === mode,
+        run: () => ctx.applyTemporaryOverride({ layout_mode: mode }),
+      }),
+    );
+  }
+  body.appendChild(menuHeading(doc, 'Tidy up the map'));
+  for (const [kind, label] of TIDY) {
+    body.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
+  }
+}
+
+export function renderLookSection(ctx, body, { eff }) {
+  const { doc } = ctx;
+  body.textContent = '';
+  const group = (title, field, options) => {
+    body.appendChild(menuHeading(doc, title));
+    const seg = mk(doc, 'div', 'tk-nm-seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', title);
+    for (const [value, label] of options) {
+      seg.appendChild(
+        menuRow(doc, {
+          key: `look-${value}`,
+          label,
+          checked: eff[field] === value,
+          run: () => ctx.applyTemporaryOverride({ [field]: value }),
+        }),
+      );
+    }
+    body.appendChild(seg);
+  };
+  group('Borders', 'chrome', [
+    ['unbounded', 'None'],
+    ['whisper', 'Light'],
+    ['boxed', 'Boxed'],
+  ]);
+  group('Notes inside', 'nesting_style', [
+    ['indented', 'Indented'],
+    ['flush', 'Full width'],
+  ]);
+  body.appendChild(
+    menuRow(doc, {
+      key: 'look-calm',
+      label: 'Calm view',
+      hint: 'just the words',
+      checked: Boolean(eff.calmMode),
+      run: () => ctx.toggleCalmMode(),
+    }),
+  );
+}
+
+/** Commands that act on one item take the selected one, or the open note when `target` is the note itself. */
+function actOn(ctx, target, type, action = {}) {
+  const { local } = ctx;
+  const before = local.selectedNodeId;
+  if (target === 'note') local.selectedNodeId = null;
+  const done = createSlashHandlers(ctx, applyAutoLayout)[type](action);
+  if (target === 'note') local.selectedNodeId = before;
+  return done;
+}
+
+async function archive(ctx, target, node) {
+  const { doc, hostEl, api, coreBase, local } = ctx;
+  const before = node.lifecycle_status;
+  await actOn(ctx, target, 'set_lifecycle', { lifecycle_status: 'archived' });
+  showUndoToast({
+    doc,
+    hostEl,
+    message: `Archived "${node.title || 'Untitled'}".`,
+    onUndo: async () => {
+      const now = local.nodes.find((n) => n.id === node.id);
+      if (!now) return;
+      await api(`${coreBase()}/nodes/${encodeURIComponent(node.id)}`, {
+        method: 'PATCH',
+        body: { expected_rev: now.rev, patch: { lifecycle_status: before } },
+      });
+      await ctx.loadStage();
+    },
+  });
+}
+
+function historyRows(ctx, body, { node, target, run }) {
+  const { doc } = ctx;
+  const row = (key, label, fn, hint = null) =>
+    body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: () => run(fn) }));
+  row('earlier', 'Go back to the version before', () => actOn(ctx, target, 'revert_revision'));
+  if (node.lifecycle_status !== 'archived') row('archive', 'Archive', () => archive(ctx, target, node));
+  if (node.persistence === 'ephemeral') {
+    row('keep', 'Keep this', () => actOn(ctx, target, 'promote_surface'), 'it is temporary');
+    row('close', 'Close this', () => actOn(ctx, target, 'close_surface'), 'kept for 30 days');
+  }
+}
+
+export function renderMoreTop(ctx, body, view) {
+  const { doc, local } = ctx;
+  const { run, activeNode, nav, commands } = view;
+  body.textContent = '';
+  const toggle = (key, label, checked, fn, hint = null) =>
+    body.appendChild(menuRow(doc, { key, label, hint, checked, run: fn }));
+  toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
+  if (!activeNode._virtual) {
+    toggle('more-timeline', 'Timeline', local.timelineOpen, () => {
+      local.timelineOpen = !local.timelineOpen;
+      ctx.renderStage();
+    });
+  }
+  const ink = local.inkVisibility;
+  toggle('more-ink-all', 'Show all drawings', ink.globalVisible, () => {
+    ink.globalVisible = !ink.globalVisible;
+    ctx.renderStage();
+  });
+  const here = ink.containerVisible[activeNode.id] !== false;
+  const unseen = view.hiddenInk > 0 ? `${view.hiddenInk} hidden for now` : null;
+  const flip = () => {
+    ink.containerVisible[activeNode.id] = !here;
+    ctx.renderStage();
+  };
+  toggle('more-ink-here', 'Show drawings in this note', here, flip, unseen);
+
+  const zoom = mk(doc, 'div', 'tk-nm-seg tk-nm-zoom');
+  zoom.setAttribute('role', 'group');
+  zoom.setAttribute('aria-label', 'Zoom');
+  for (const [key, label, name] of [
+    ['zoomOut', '−', 'Zoom out'],
+    ['zoomPct', '100%', 'Zoom to 100%'],
+    ['zoomIn', '+', 'Zoom in'],
+    ['fit', 'Fit', 'Fit it all in'],
+    ['fullscreen', '⤢', 'Full screen'],
+  ]) {
+    const press = () => nav?.buttons[key].onclick?.({ stopPropagation() {} });
+    // Full screen closes this menu, so the next Escape leaves full screen.
+    const b = menuRow(doc, { key: `more-${key}`, label, run: () => (key === 'fullscreen' ? run(press) : press()) });
+    b.setAttribute('aria-label', name);
+    zoom.appendChild(b);
+  }
+  body.append(menuHeading(doc, 'Zoom'), zoom);
+
+  if (!isAllAreas(activeNode.id)) {
+    body.appendChild(menuHeading(doc, 'This note'));
+    body.appendChild(
+      menuRow(doc, {
+        key: 'more-freeze',
+        label: 'Freeze a copy',
+        hint: 'as it is now',
+        run: () => run(() => actOn(ctx, 'note', 'freeze_snapshot')),
+      }),
+    );
+    historyRows(ctx, body, { node: activeNode, target: 'note', run });
+  }
+  body.appendChild(menuHeading(doc, 'Everything else'));
+  body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
+}
+
+export function renderItemPanel(ctx, body, { node, placement, eff, run }) {
+  const { doc } = ctx;
+  body.textContent = '';
+  if (placement && eff.layout_mode === 'grid') {
+    body.appendChild(menuHeading(doc, 'Size'));
+    const seg = mk(doc, 'div', 'tk-nm-seg');
+    for (const [label, cols, rows] of [
+      ['Normal', 1, 1],
+      ['Wide', 2, 1],
+      ['Large', 2, 2],
+    ]) {
+      seg.appendChild(
+        menuRow(doc, {
+          key: `size-${cols}x${rows}`,
+          label,
+          checked: (placement.col_span || 1) === cols && (placement.row_span || 1) === rows,
+          run: () => run(() => actOn(ctx, 'item', 'set_span', { col_span: cols, row_span: rows })),
+        }),
+      );
+    }
+    body.appendChild(seg);
+  }
+  if (placement && eff.layout_mode === 'tabs') {
+    body.appendChild(
+      menuRow(doc, {
+        key: 'item-tab',
+        label: 'Move this tab beside the others',
+        run: () => run(() => actOn(ctx, 'item', 'tab_tearoff')),
+      }),
+    );
+  }
+  historyRows(ctx, body, { node, target: 'item', run });
+}

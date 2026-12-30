@@ -84,6 +84,7 @@
     onScopeChange = null,
     onSnapshot,
     setStatus,
+    onNewNote = null,
     els,
   }) {
     const coreApi = createMcpCoreApi(callTool);
@@ -145,6 +146,17 @@
         api: coreApi,
         setStatus,
         onBackToIdeate: () => setSubMode('quick'),
+        host: {
+          onClose: () => closeNotesOverlay(),
+          onNewNote,
+          onToggleDetails: (open) => {
+            if (els.stage2Side) els.stage2Side.hidden = !open;
+          },
+          menu: () => [
+            { label: 'Quick Ideate', wide: true, run: () => setSubMode('quick') },
+            { label: 'Close all notes', run: () => closeNotesOverlay() },
+          ],
+        },
       });
       return stage2Ws;
     };
@@ -254,6 +266,7 @@
       setStatus(`Saved Ink annotation on ${lens}.`);
     };
 
+    if (els.btnCloseStage2Side) els.btnCloseStage2Side.onclick = () => stage2Ws?.setDetails(false);
     if (els.btnCanvasStage2) els.btnCanvasStage2.onclick = () => setSubMode('stage2');
     if (els.btnCanvasQuick) els.btnCanvasQuick.onclick = () => setSubMode('quick');
     if (els.btnGlobalInk) els.btnGlobalInk.onclick = () => toggleGlobalInk();
@@ -317,6 +330,11 @@
     if (doc && typeof doc.addEventListener === 'function') {
       doc.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape' && inkActive) toggleGlobalInk(false);
+        const typing = /INPUT|TEXTAREA|SELECT/.test(ev.target?.tagName || '') || ev.target?.isContentEditable;
+        if (ev.key === '/' && !typing && isOverlayOpen() && subMode === 'stage2') {
+          ev.preventDefault();
+          stage2Ws?.openSlashPalette?.();
+        }
       });
     }
 

@@ -142,6 +142,8 @@
     stage2Wrap: $('mcpStage2Wrap'),
     stage2Main: $('mcpStage2Main'),
     stage2Inspector: $('mcpStage2Inspector'),
+    stage2Side: $('mcpStage2Side'),
+    btnCloseStage2Side: $('btnCloseStage2Side'),
   };
 
   const mk = (tag, cls, text) => {
@@ -2139,6 +2141,12 @@
         onScopeChange: (scope) => setResearchScope(scope),
         onSnapshot: (snap) => applySnapshot(snap),
         setStatus,
+        onNewNote: (note) =>
+          floatingNoteComposer?.open(
+            note?._virtual || !note?.id
+              ? null
+              : { mode: 'manual', topic: note.topic, lens: state.lens, containerId: note.id },
+          ),
         els: {
           btnGlobalInk: el.btnGlobalInk,
           globalInkBar: el.globalInkBar,
@@ -2152,6 +2160,8 @@
           stage2Wrap: el.stage2Wrap,
           stage2Main: el.stage2Main,
           stage2Inspector: el.stage2Inspector,
+          stage2Side: el.stage2Side,
+          btnCloseStage2Side: el.btnCloseStage2Side,
           canvasToolbar: el.canvasToolbar,
           stage: el.stage,
         },

@@ -47,7 +47,7 @@ export function isStage2UnavailableError(err) {
 }
 
 export function setStage2ChromeHidden(ui, hidden) {
-  const keys = ['focusHost', 'toolbar', 'breadcrumbHost', 'overrideHost', 'inkControlHost', 'timelineHost'];
+  const keys = ['toolbar', 'subline', 'timelineHost', 'zoomHost', 'floats', 'phoneBar', 'itemBar'];
   for (const k of keys) {
     if (ui[k]) ui[k].hidden = hidden;
   }

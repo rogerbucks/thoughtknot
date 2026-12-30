@@ -1,0 +1,694 @@
+/* The note screen: one toolbar, panels, the selected-item bar and the phone bar (#3352). */
+
+.tk-note-screen {
+  container: note-screen / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+}
+
+.tk-note-bar {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 60px;
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--tk-border);
+  border-radius: 0;
+  background: var(--tk-card);
+}
+
+.tk-note-where {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.tk-note-path {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.tk-note-path .tk-crumb {
+  min-height: 44px;
+  padding: 0 6px;
+  font-size: 15px;
+  color: var(--tk-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-note-path .tk-crumb:hover {
+  color: var(--tk-ink);
+  text-decoration: underline;
+}
+
+.tk-crumb-sep {
+  color: var(--tk-muted);
+}
+
+.tk-note-title {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 60px;
+}
+
+.tk-note-title[contenteditable]:hover {
+  background: var(--tk-well);
+}
+
+.tk-note-title[contenteditable]:focus {
+  text-overflow: clip;
+}
+
+.tk-note-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+/* Buttons */
+.tk-note-screen .tk-nb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tk-note-screen .tk-nb:hover,
+.tk-note-screen .tk-nb[aria-expanded='true'],
+.tk-note-screen .tk-nb[aria-pressed='true'] {
+  background: var(--tk-well);
+}
+
+.tk-note-screen .tk-nb[aria-expanded='true'],
+.tk-note-screen .tk-nb[aria-pressed='true'] {
+  color: var(--tk-brand);
+}
+
+.tk-note-screen .tk-nb.is-main {
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-weight: 650;
+}
+
+.tk-note-screen .tk-nb.is-main:hover {
+  filter: brightness(1.08);
+}
+
+.tk-i {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tk-note-screen :focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+.tk-note-bar :focus-visible {
+  outline-offset: -2px;
+}
+
+/* The line under the toolbar */
+.tk-note-sub {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--tk-border);
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-note-sub .tk-nb {
+  padding: 0 8px;
+  color: var(--tk-brand);
+  font-size: 14px;
+}
+
+.tk-note-changed:not(:first-child) {
+  margin-left: 16px;
+}
+
+/* The note itself */
+.tk-note-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tk-nm:focus,
+.tk-note-scroll:focus {
+  outline: none;
+}
+
+.tk-note-scroll .tk-stage2-body {
+  min-height: 100%;
+  padding: 16px 20px 88px;
+}
+
+.tk-container.is-root {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+.tk-container.is-root > .tk-container-body {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.tk-container.is-root > .tk-container-head {
+  display: none;
+}
+
+.tk-note-screen .is-selected {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+/* Floating parts */
+.tk-note-floats {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  display: flex;
+  gap: 10px;
+}
+
+.tk-note-screen .tk-nb-round {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--tk-brand) 55%, var(--tk-border));
+  border-radius: 50%;
+  background: var(--tk-card);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.27);
+}
+
+.tk-note-screen .tk-nb-round[aria-pressed='true'] {
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+}
+
+.tk-note-zoom {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 29;
+}
+
+.tk-note-screen .tk-minimap-host {
+  bottom: 76px;
+}
+
+.tk-note-screen .tk-minimap-host:empty {
+  display: none;
+}
+
+.tk-note-item {
+  position: absolute;
+  z-index: 31;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-card);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.32);
+}
+
+.tk-note-item[hidden],
+.tk-note-phone[hidden],
+.tk-note-floats[hidden],
+.tk-note-sub[hidden],
+.tk-nm[hidden],
+.tk-note-screen[hidden] {
+  display: none;
+}
+
+/* Panels */
+.tk-nm {
+  position: absolute;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100% - 16px));
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  box-shadow: 0 16px 44px rgba(15, 23, 42, 0.42);
+}
+
+.tk-nm-options,
+.tk-nm-search {
+  width: min(460px, calc(100% - 16px));
+}
+
+.tk-nm-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 0 14px;
+}
+
+.tk-nm-title {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.tk-nm-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 8px;
+}
+
+.tk-nm-head {
+  margin: 12px 10px 4px;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tk-nm-note {
+  margin: 8px 10px;
+  color: var(--tk-muted);
+}
+
+.tk-note-screen .tk-nm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tk-note-screen .tk-nm-row:hover:not(:disabled) {
+  background: var(--tk-well);
+}
+
+.tk-note-screen .tk-nm-row:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tk-note-screen .tk-nm-row.is-on {
+  color: var(--tk-brand);
+  font-weight: 600;
+}
+
+.tk-nm-row .tk-i {
+  margin-left: auto;
+}
+
+.tk-nm-hint {
+  margin-left: auto;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.tk-nm-hint + .tk-i {
+  margin-left: 0;
+}
+
+.tk-nm-seg {
+  display: flex;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.tk-note-screen .tk-nm-seg .tk-nm-row {
+  justify-content: center;
+  border: 1px solid var(--tk-border);
+}
+
+.tk-note-screen .tk-nm-seg .tk-nm-row.is-on {
+  border-color: var(--tk-brand);
+  background: var(--tk-well);
+}
+
+.tk-nm-seg .tk-nm-row .tk-i {
+  margin-left: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.tk-note-screen .tk-nm-input {
+  width: calc(100% - 8px);
+  min-height: 44px;
+  margin: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* The filter, search, groupings and saved views keep their own controls. Inside a panel they lose their boxes. */
+.tk-nm :is(.tk-focus-ribbon, .tk-search-bar, .tk-groupings-bar, .tk-override-bar) {
+  position: static;
+  margin: 0;
+  padding: 4px;
+  gap: 8px;
+  border: 0;
+  background: none;
+  color: var(--tk-ink);
+}
+
+.tk-nm :is(select, input:not(.tk-nm-input)) {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.tk-nm :is(.btn-tiny, .tk-filter-pill, .tk-search-hit-chip, .tk-grouping-chip, .tk-tag-chip) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tk-nm :is(.btn-tiny, .tk-filter-pill, .tk-grouping-chip).active {
+  border-color: var(--tk-brand);
+  background: var(--tk-well);
+  color: var(--tk-brand);
+}
+
+.tk-nm :is(.tk-focus-pill, .tk-focus-pill.is-filtered, .tk-search-count, .tk-pill-label, .tk-override-label) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tk-nm .tk-search-row {
+  flex-wrap: wrap;
+}
+
+.tk-nm .tk-search-input {
+  flex: 1 1 100%;
+}
+
+.tk-nm .tk-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-nm-search .tk-search-hit-chip {
+  text-align: left;
+}
+
+/* Phone */
+.tk-note-phone,
+.tk-only-phone {
+  display: none;
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-note-bar {
+    min-height: 54px;
+    padding: 4px 6px;
+  }
+
+  .tk-note-tools,
+  .tk-note-zoom,
+  .tk-note-floats,
+  .tk-note-path,
+  .tk-only-wide,
+  .tk-minimap-host {
+    display: none;
+  }
+
+  .tk-only-phone {
+    display: block;
+  }
+
+  .tk-note-sub {
+    padding: 0 12px;
+  }
+
+  .tk-note-scroll .tk-stage2-body {
+    padding: 10px 10px 20px;
+  }
+
+  .tk-note-phone {
+    flex: none;
+    order: 9;
+    display: flex;
+    justify-content: space-around;
+    padding: 4px 4px max(6px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--tk-border);
+    background: var(--tk-card);
+  }
+
+  .tk-note-screen .tk-note-phone .tk-nb {
+    flex-direction: column;
+    gap: 1px;
+    min-width: 58px;
+    min-height: 50px;
+    padding: 2px 6px;
+    font-size: 13px;
+  }
+
+  /* Four cards across are too thin to read on a phone. */
+  .tk-container-body.layout-body-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tk-container-body.layout-body-grid > .tk-slot {
+    grid-column: auto !important;
+    grid-row: auto !important;
+  }
+
+  .has-item .tk-note-phone {
+    display: none;
+  }
+
+  .tk-note-item {
+    position: static;
+    order: 9;
+    justify-content: space-around;
+    padding: 4px 4px max(6px, env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .tk-nm {
+    inset: auto 0 0 !important;
+    width: auto;
+    max-height: 78% !important;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 18px 18px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tk-nm,
+  .tk-note-item {
+    animation: tk-note-in 0.16s ease-out;
+  }
+
+  @keyframes tk-note-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Details: a side panel that is closed at first */
+.tk-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tk-details-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.tk-note-screen .tk-undo-toast {
+  position: absolute;
+  top: 72px;
+  bottom: auto;
+  border-color: var(--tk-border);
+  background: var(--tk-ink);
+  color: var(--tk-base);
+}
+
+.tk-note-screen .tk-undo-toast button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* Browser app: while a note is open, only the row of views stays above it. */
+.tk-only-notes {
+  display: none;
+}
+
+.is-note-screen .tk-only-notes {
+  display: inline-flex;
+}
+
+.is-note-screen .canvas-toolbar > :not([id^='btn-view-']) {
+  display: none;
+}
+
+.is-note-screen .workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.is-note-screen .status-strip,
+.is-note-screen .sidebar,
+.is-note-screen .inspector {
+  display: none;
+}
+
+.is-note-screen .workspace:has(#search-results > li) {
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.is-note-screen .workspace:has(#search-results > li) .sidebar {
+  display: block;
+}
+
+.is-note-screen.is-note-details .workspace {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.is-note-screen.is-note-details .workspace:has(#search-results > li) {
+  grid-template-columns: 240px minmax(0, 1fr) 320px;
+}
+
+.is-note-screen.is-note-details .inspector {
+  display: block;
+}
+
+@media (max-width: 960px) {
+  .is-note-screen {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .is-note-screen .workspace {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .is-note-screen.is-note-details .inspector {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 60;
+    max-height: 70%;
+    border-top: 1px solid var(--border);
+    border-radius: 18px 18px 0 0;
+  }
+
+  .is-note-screen.is-note-details .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .is-note-screen .host-controls,
+  .is-note-screen .canvas-toolbar {
+    display: none;
+  }
+}
+
+/* These had fixed dark colours, unreadable in light mode. */
+.tk-note-screen .tk-mm-fields {
+  background: var(--tk-well);
+  border-color: var(--tk-border);
+}
+
+.tk-note-screen :is(.tk-mm-field-key, .tk-expander) {
+  color: var(--tk-muted);
+}
+
+.tk-note-screen :is(.tk-mm-field-val, .tk-tag-chip) {
+  color: var(--tk-ink);
+}

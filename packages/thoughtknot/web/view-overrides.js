@@ -107,7 +107,7 @@ export function renderViewOverrideBar({
   const label = doc.createElement('span');
   label.className = 'tk-override-label';
   const modeTag = eff.calmMode ? 'Calm Focus' : activeOverride?.name || 'Temporary View';
-  label.textContent = `${modeTag} · ${eff.layout_mode} · ${eff.chrome} · ${eff.nesting_style}`;
+  label.textContent = modeTag;
   bar.appendChild(label);
 
   if (savedOverrides.length > 0) {
@@ -115,7 +115,7 @@ export function renderViewOverrideBar({
     sel.setAttribute('aria-label', 'Saved views');
     const optDef = doc.createElement('option');
     optDef.value = '';
-    optDef.textContent = 'Container Default';
+    optDef.textContent = 'The saved view';
     sel.appendChild(optDef);
     for (const ov of savedOverrides) {
       const opt = doc.createElement('option');
@@ -141,7 +141,7 @@ export function renderViewOverrideBar({
   const btnSave = doc.createElement('button');
   btnSave.type = 'button';
   btnSave.className = 'btn-tiny';
-  btnSave.textContent = 'Save as My View';
+  btnSave.textContent = 'Save as my view';
   btnSave.onclick = () => callbacks.onSaveMyView?.(buildSaveMyViewPayload(container.id, activeOverride));
   actions.appendChild(btnSave);
 
@@ -149,7 +149,7 @@ export function renderViewOverrideBar({
     const btnDefault = doc.createElement('button');
     btnDefault.type = 'button';
     btnDefault.className = 'btn-tiny btn-primary';
-    btnDefault.textContent = 'Update Default';
+    btnDefault.textContent = 'Keep for this note';
     btnDefault.onclick = () => callbacks.onUpdateDefault?.(buildUpdateDefaultPatch(container, activeOverride));
     actions.appendChild(btnDefault);
   }

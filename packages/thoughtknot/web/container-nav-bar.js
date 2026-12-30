@@ -302,33 +302,6 @@ export function attachContainerNav(containerEl, options = {}) {
   return nav;
 }
 
-export function attachStage2ContainerNav({ doc, frame, head, body, node, layoutMode, chrome, depth, readOnly }) {
-  const legend = [
-    { kind: 'badge', symbol: layoutMode, color: '#38bdf8', label: 'Layout mode' },
-    { kind: 'badge', symbol: chrome, color: '#94a3b8', label: 'Container chrome' },
-  ];
-  if (readOnly) legend.push({ kind: 'dot', color: '#f59e0b', label: 'Read-only mirror' });
-  return attachContainerNav(frame, {
-    doc,
-    mountEl: head,
-    viewportEl: frame,
-    contentEl: body,
-    fullscreenEl: frame,
-    placement: 'inline',
-    quiet: depth > 0,
-    label: node.title || node.id || 'Container',
-    metaText: readOnly ? 'Mirror' : layoutMode,
-    legend,
-    hints: [
-      'Double-click container to step in',
-      '⌘/Ctrl + scroll to zoom',
-      'Click % to reset 100%',
-      'Fit frames content in view',
-      '/ for slash commands · Esc closes full screen',
-    ],
-  });
-}
-
 export { DEFAULT_NAV_HINTS, clampZoom, stepZoom, computeContainerFitScale };
 
 if (typeof window !== 'undefined') {
@@ -339,6 +312,5 @@ if (typeof window !== 'undefined') {
     computeContainerFitScale,
     createContainerNavBar,
     attachContainerNav,
-    attachStage2ContainerNav,
   };
 }
