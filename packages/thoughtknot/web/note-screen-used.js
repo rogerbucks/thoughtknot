@@ -22,6 +22,9 @@ export const partNote = (local) =>
     ? 'You have more notes or links than are checked here, so some may be missing.'
     : '';
 
+/** A titled group: a heading with items under it (#3366). */
+export const isGroup = (node) => node?.kind === 'section' && node.role === 'container';
+
 /** The live places an item has. A research grouping only points at things, so being in one is not a place. */
 export function placesOf(local, id) {
   return local.placements.filter((p) => {

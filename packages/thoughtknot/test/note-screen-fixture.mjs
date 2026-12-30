@@ -111,6 +111,11 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     byKey,
     refreshed,
     click,
+    /** Presses one of several elements for the same item, as a pointer does: the page hears of it first. */
+    pressOn: (el) => {
+      el.closest('.tk-tree-host').dispatch('click', { target: el });
+      return click(el);
+    },
     press: (key) => click(byKey(key)),
     select: (id) => click(all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'))),
     said: () => words(toast()),

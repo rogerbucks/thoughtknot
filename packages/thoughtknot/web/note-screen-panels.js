@@ -2,6 +2,7 @@
 
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
+import { groupRow } from './note-screen-group.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { removeRows } from './note-screen-remove.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
@@ -183,6 +184,7 @@ export function renderMoreTop(ctx, body, view) {
         }),
       );
     }
+    groupRow(ctx, body, { node: activeNode, target: 'note', run });
     historyRows(ctx, body, { node: activeNode, target: 'note', run });
     removeRows(ctx, body, { node: activeNode, place: view.place, from: view.placedIn, target: 'note', run });
   }
@@ -192,7 +194,7 @@ export function renderMoreTop(ctx, body, view) {
   body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
 }
 
-export function renderItemPanel(ctx, body, { node, placement, eff, run }) {
+export function renderItemPanel(ctx, body, { node, placement, place = placement, from = null, eff, run }) {
   const { doc } = ctx;
   body.textContent = '';
   // A note that holds others has its own tick box once it is open.
@@ -209,6 +211,7 @@ export function renderItemPanel(ctx, body, { node, placement, eff, run }) {
       ['Normal', 1, 1],
       ['Wide', 2, 1],
       ['Large', 2, 2],
+      ['Across', 4, 1],
     ]) {
       seg.appendChild(
         menuRow(doc, {
@@ -231,6 +234,7 @@ export function renderItemPanel(ctx, body, { node, placement, eff, run }) {
     );
   }
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
+  groupRow(ctx, body, { node, target: 'item', run });
   historyRows(ctx, body, { node, target: 'item', run });
-  removeRows(ctx, body, { node, place: placement, target: 'item', run });
+  removeRows(ctx, body, { node, place, from, target: 'item', run });
 }

@@ -2,7 +2,7 @@
 
 import { menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
-import { placesOf } from './note-screen-used.js';
+import { isGroup, placesOf } from './note-screen-used.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -10,6 +10,11 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 const SHOWN_MS = 10_000;
 const named = (node) => `"${node?.title || 'Untitled'}"`;
 const counted = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Deleting a group keeps what is under it, so while it has items the button says what happens: it is ungrouped. */
+const ungroups = (local, node) =>
+  isGroup(node) && local.placements.some((p) => !p.deleted_at && p.parent_id === node.id);
+export const deleteWord = (local, node) => (ungroups(local, node) ? 'Ungroup' : 'Delete');
 
 /** An area also lists what belongs to it by subject, so taking such an item out would change nothing on screen. */
 function staysAnyway(local, place) {
@@ -80,6 +85,7 @@ export async function putBack(ctx, item) {
 /** Deletes an item. What was inside it moves up into every note that held it. */
 export async function deleteItem(ctx, node) {
   const { local, coreBase } = ctx;
+  const word = ungroups(local, node) ? 'Ungrouped' : 'Deleted';
   const wasOpen = local.activeContainerId === node.id;
   const back = wasOpen ? ctx.backTo()?.id || local.rootNodeId : null;
   const out = await ctx.api(`${coreBase()}/nodes/${encodeURIComponent(node.id)}`, { method: 'DELETE' });
@@ -88,7 +94,7 @@ export async function deleteItem(ctx, node) {
   await refresh(ctx);
   const went = [...new Set((out?.moved || []).map((m) => m.parent_id))];
   const held = out?.inside?.length || 0;
-  const words = [`Deleted ${named(node)}.`];
+  const words = [`${word} ${named(node)}.`];
   if (held > 0) {
     words.push(`What was in it is now ${went.length ? `in ${nameNotes(local, went)}` : 'under "Not in any note"'}.`);
   }
@@ -113,17 +119,21 @@ export function removeRows(ctx, body, { node, place, target, run, from = null })
   }
   if (!canDelete) return;
   const everywhere = notes > 1;
-  const label = everywhere ? 'Delete everywhere' : `Delete${target === 'note' ? ' this note' : ''}`;
-  row('delete', label, everywhere ? `it is in ${notes} notes` : 'goes to the Bin', () => deleteItem(ctx, node));
+  const word = deleteWord(ctx.local, node);
+  const label = everywhere
+    ? `${word} everywhere`
+    : `${word}${target === 'note' && word === 'Delete' ? ' this note' : ''}`;
+  const hint = word === 'Delete' ? 'goes to the Bin' : 'its items move up';
+  row('delete', label, everywhere ? `it is in ${notes} notes` : hint, () => deleteItem(ctx, node));
 }
 
 /** Deletes at once, or asks first when the item is in several notes. */
-export function pressDelete(ctx, screen, { node, place, button }) {
+export function pressDelete(ctx, screen, { node, place, from = null, button }) {
   if (removeChoices(ctx, node, place).notes < 2) return screen.run(() => deleteItem(ctx, node));
   const { doc } = ctx;
   const body = screen.body.remove;
   body.textContent = '';
   body.appendChild(mk(doc, 'p', 'tk-nm-note', `${named(node)} is in more than one note.`));
-  removeRows(ctx, body, { node, place, target: 'ask', run: screen.run });
+  removeRows(ctx, body, { node, place, from, target: 'ask', run: screen.run });
   return screen.panels.toggle('remove', button);
 }

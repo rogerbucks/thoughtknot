@@ -250,6 +250,48 @@
   display: none;
 }
 
+/* A titled group: a heading with its items under it */
+.tk-container.is-group:not(.is-root) > .tk-container-head {
+  margin: 12px 0 8px;
+  gap: 2px;
+}
+
+.is-group > .tk-container-head > .tk-container-title {
+  flex: 0 1 auto;
+  min-width: 120px;
+  max-width: calc(100% - 60px);
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 6px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  color: var(--tk-ink);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.is-group > .tk-container-head > .tk-container-title:hover {
+  background: var(--tk-well);
+}
+
+.is-group > .tk-container-head > .tk-container-title[contenteditable] {
+  cursor: text;
+}
+
+.is-group > .tk-container-head > .tk-expander {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--tk-muted);
+}
+
+.tk-container.is-group:not(.is-root) > .tk-note-page {
+  margin: 0 0 12px;
+  padding: 0 8px;
+}
+
 /* The open note's own tags, fields and words */
 .tk-note-page {
   max-width: 78ch;

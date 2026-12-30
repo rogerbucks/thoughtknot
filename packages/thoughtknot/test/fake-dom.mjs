@@ -62,6 +62,9 @@ export function makeFakeDoc() {
         el._text = String(v ?? '');
         if (v === '') el.children = [];
       },
+      get parentElement() {
+        return el.parentNode ?? null;
+      },
       get lastChild() {
         return el.children.length > 0 ? el.children[el.children.length - 1] : null;
       },
@@ -144,6 +147,14 @@ export function makeFakeDoc() {
       focus() {
         el.focused = true;
         doc.activeElement = el;
+      },
+      blur() {
+        if (doc.activeElement === el) doc.activeElement = null;
+        el.onblur?.();
+      },
+      contains(other) {
+        for (let cur = other; cur; cur = cur.parentNode) if (cur === el) return true;
+        return false;
       },
       setSelectionRange(start, end) {
         el.selectionStart = start;

@@ -8,7 +8,16 @@ import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems, renderUnsaved } from './note-page.js';
 import { followItem } from './note-screen-item.js';
 import { renderCheckBox } from './note-screen-check.js';
-import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
+import {
+  barButton,
+  createPanels,
+  editTitle,
+  keepFocus,
+  menuHeading,
+  menuRow,
+  mk,
+  panelButton,
+} from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { bindUndoKeys } from './note-screen-undo.js';
 import { placesOf, warnShared } from './note-screen-used.js';
@@ -83,6 +92,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ui.scroll.setAttribute('autofocus', '');
   add('stageBody', 'tk-stage2-body', ui.scroll);
   add('treeHost', 'tk-tree-host', ui.stageBody);
+  ui.treeHost.addEventListener?.('click', (ev) => (local.pressed = ev.target), true);
   ui.stageBody.appendChild(ui.inkSvg);
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
   add('itemBar', 'tk-note-item');
@@ -174,29 +184,12 @@ function renderTitle(ctx, view) {
   const title = mk(doc, 'h2', 'tk-note-title', activeNode.title || 'Untitled');
   title.dataset.k = 'title';
   if (activeNode._virtual) return title;
-  title.contentEditable = 'plaintext-only';
-  title.spellcheck = true;
   title.setAttribute('role', 'textbox');
   title.setAttribute('aria-label', 'Title');
   // Another note is open now, so the warning is given again when the user comes back.
   if (ctx.local.warnedAbout !== activeNode.id) ctx.local.warnedAbout = null;
   title.onfocus = () => warnShared(ctx, activeNode);
-  title.onkeydown = (ev) => {
-    if (ev.key === 'Enter') {
-      ev.preventDefault();
-      title.blur();
-    } else if (ev.key === 'Escape') {
-      ev.preventDefault();
-      ev.stopPropagation();
-      title.textContent = activeNode.title || 'Untitled';
-      title.blur();
-    }
-  };
-  title.onblur = () => {
-    const next = String(title.textContent || '').trim();
-    if (next && next !== (activeNode.title || 'Untitled')) onEditTitle(activeNode.id, next);
-    else title.textContent = activeNode.title || 'Untitled';
-  };
+  editTitle(title, activeNode.title || 'Untitled', (next) => onEditTitle(activeNode.id, next));
   return title;
 }
 

@@ -3,7 +3,7 @@
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
 
-function safeObj(raw) {
+export function safeObj(raw) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
   try {
     const parsed = JSON.parse(raw || '{}');
@@ -24,6 +24,7 @@ function starterContent(kind) {
 
 function starterTitle(kind, overrideTitle = null) {
   if (overrideTitle) return overrideTitle;
+  if (kind === 'section') return 'New group';
   const label = kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : 'Item';
   return `New ${label}`;
 }
@@ -275,9 +276,12 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
     const nextOrder = siblings.reduce((m, p) => Math.max(m, Number(p.order_idx ?? -1)), -1) + 1;
     const placementBody = { parent_id: activeContainerId, child_id: createdId, order_idx: nextOrder };
     if (tabOrder) placementBody.tab_order = nextOrder;
+    // A heading runs across the whole grid.
+    if (kind === 'section') placementBody.col_span = 4;
     await api(`${coreBase()}/placements`, { method: 'POST', body: placementBody });
   }
   local.selectedNodeId = createdId;
+  if (kind === 'section') local.nameNext = createdId;
   await loadStage();
   setStatus(`Added "${nodeTitle}".`);
   return createdId;

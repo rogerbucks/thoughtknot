@@ -1,40 +1,55 @@
 // The bar for the selected item of the note screen (#3352).
 
 import { barButton, panelButton } from './note-screen-menus.js';
+import { endNaming, nameGroup } from './note-screen-group.js';
 import { renderItemPanel } from './note-screen-panels.js';
-import { pressDelete, removeChoices } from './note-screen-remove.js';
-import { markUsed } from './note-screen-used.js';
+import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
+import { isGroup, markUsed } from './note-screen-used.js';
+
+const holderOf = (el) => el.parentElement?.closest?.('[data-node-id]')?.dataset.nodeId;
+
+/** The selected item on the page. One that shows twice is the one that was pressed, also after it is drawn again. */
+function findShown({ ui, local }, id) {
+  const all = [...(ui.treeHost.querySelectorAll?.('[data-node-id]') || [])].filter((x) => x.dataset.nodeId === id);
+  const pressed = all.find((x) => x.contains?.(local.pressed));
+  if (pressed) local.selectedIn = holderOf(pressed);
+  return pressed || all.find((x) => holderOf(x) === local.selectedIn) || all[0] || null;
+}
 
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
 export function placeItemBar(ctx, screen) {
   const { doc, ui, local, hostEl } = ctx;
   markUsed(ctx);
   const view = screen.lastView;
+  const naming = local.nameNext;
+  local.nameNext = null;
   for (const el of ui.treeHost.querySelectorAll?.('.is-selected') || []) el.classList.remove('is-selected');
   const id = local.selectedNodeId;
+  endNaming(ctx);
   // While drawing, the phone bar keeps its Stop button.
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
   const node = !drawing && id && id !== local.activeContainerId ? local.nodes.find((n) => n.id === id) : null;
-  const el = node
-    ? [...(ui.treeHost.querySelectorAll?.('[data-node-id]') || [])].find((x) => x.dataset.nodeId === id)
-    : null;
+  const el = node ? findShown(ctx, id) : null;
   ui.itemBar.textContent = '';
   ui.itemBar.hidden = !el;
   hostEl.classList?.toggle('has-item', Boolean(el));
   if (!el || !view) return;
   el.classList.add('is-selected');
-  const placement = local.placements.find(
-    (p) => !p.deleted_at && p.parent_id === local.activeContainerId && p.child_id === id,
-  );
-  renderItemPanel(ctx, screen.body.item, { node, placement, eff: view.eff, run: screen.run });
-  const choices = removeChoices(ctx, node, placement);
+  const placeIn = (note) => local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
+  // An item under a heading is taken out of that group, not out of the note.
+  const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId && isGroup(n));
+  const placement = holder ? null : placeIn(local.activeContainerId);
+  const place = holder ? placeIn(holder.id) : placement;
+  renderItemPanel(ctx, screen.body.item, { node, placement, place, from: holder, eff: view.eff, run: screen.run });
+  const choices = removeChoices(ctx, node, place);
+  const word = deleteWord(local, node);
   const remove = barButton(doc, {
     key: 'item-bar-delete',
-    label: 'Delete',
-    text: 'Delete',
-    iconName: 'bin',
+    label: word,
+    text: word,
+    iconName: word === 'Delete' ? 'bin' : 'group',
     menu: choices.notes > 1,
-    run: (button) => pressDelete(ctx, screen, { node, place: placement, button }),
+    run: (button) => pressDelete(ctx, screen, { node, place, from: holder, button }),
   });
   remove.dataset.panel = 'remove';
   ui.itemBar.setAttribute('role', 'toolbar');
@@ -66,6 +81,7 @@ export function placeItemBar(ctx, screen) {
     el.scrollIntoView?.({ block: 'center' });
   }
   holdBeside(ctx, el);
+  nameGroup(ctx, node, el, naming === id);
 }
 
 /** Keeps the bar next to its item while the note is scrolled or zoomed, and hides it when the item is out of sight. */

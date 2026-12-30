@@ -87,9 +87,9 @@ export function groupItems(repo, { parent_id: parentId, places, title = 'New gro
       ctx,
     );
     const { x, y, col, order_idx, tab_order } = first;
-    // Items at the same spot show in the order of their ids, so this one follows the first item.
+    // A heading runs across the whole grid. Items at the same spot show in the order of their ids, so this one follows the first item.
     const id = `${first.id}-${crypto.randomUUID().slice(0, 8)}`;
-    const own = { id, parent_id: parentId, child_id: group.id, x, y, col, order_idx, tab_order };
+    const own = { id, parent_id: parentId, child_id: group.id, x, y, col, order_idx, tab_order, col_span: 4 };
     const placement = joined.createPlacement(own, ctx);
     const inside = new Set();
     for (const row of rows) {

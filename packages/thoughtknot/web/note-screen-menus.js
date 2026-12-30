@@ -18,6 +18,7 @@ const ICONS = Object.freeze({
   check: 'M5 12l5 5 9-10',
   dash: 'M6 12h12',
   link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  group: 'M4 5h16M8 10.5h12M8 15h12M8 19.5h12',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
 
@@ -58,6 +59,26 @@ export function barButton(doc, { key, label, text = null, iconName = null, cls =
     run?.(b);
   };
   return b;
+}
+
+/** Lets the user change a title where it stands. Enter and leaving it save, Escape puts the old words back. */
+export function editTitle(title, saved, save) {
+  title.contentEditable = 'plaintext-only';
+  title.spellcheck = true;
+  title.onkeydown = (ev) => {
+    if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
+    ev.preventDefault();
+    if (ev.key === 'Escape') {
+      ev.stopPropagation();
+      title.textContent = saved;
+    }
+    title.blur();
+  };
+  title.onblur = () => {
+    const next = String(title.textContent || '').trim();
+    if (next && next !== saved) save(next);
+    else title.textContent = saved;
+  };
 }
 
 /** One row in a panel. A `checked` row says so in words for screen readers, and shows a tick. */
