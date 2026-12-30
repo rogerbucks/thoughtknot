@@ -760,6 +760,40 @@ function buildDetailsBox(summaryText, preId, content) {
   return details;
 }
 
+function buildMarkdownPreviewDetails(textarea, initialText) {
+  const details = document.createElement('details');
+  details.className = 'tk-md-preview-details';
+  details.open = Boolean(String(initialText || '').trim());
+  const summary = document.createElement('summary');
+  summary.textContent = 'Formatted Preview';
+  const preview = document.createElement('div');
+  preview.className = 'tk-md-preview';
+  preview.id = 'ins-body-preview';
+  const sync = () => {
+    preview.textContent = '';
+    const text = String(textarea.value || '');
+    if (!text.trim()) {
+      const empty = document.createElement('span');
+      empty.className = 'muted';
+      empty.textContent = 'Nothing to preview yet.';
+      preview.appendChild(empty);
+      return;
+    }
+    if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
+      preview.appendChild(window.__TK_MARKDOWN__.renderMarkdown(text, { compact: true }));
+    } else {
+      const p = document.createElement('p');
+      p.style.whiteSpace = 'pre-wrap';
+      p.textContent = text;
+      preview.appendChild(p);
+    }
+  };
+  sync();
+  textarea.addEventListener('input', sync);
+  details.append(summary, preview);
+  return { details, sync };
+}
+
 function renderInspector() {
   const item = state.items.find((i) => i.id === state.selectedId);
   const rel = state.relations.find((r) => r.id === state.selectedId);
@@ -816,9 +850,13 @@ function renderInspector() {
     dirP.append(strong, document.createTextNode(' '), dirSpan);
     el.inspectorBody.appendChild(dirP);
   }
+  const bodyField = buildInputField(item ? 'Note' : 'Why / Rationale', 'ins-body', 'textarea', 4);
+  const bodyTextarea = bodyField.querySelector('textarea');
+  const bodyPreview = buildMarkdownPreviewDetails(bodyTextarea, item ? rec.note || '' : rec.why || '');
   el.inspectorBody.append(
     buildInputField('Title / Label', 'ins-name'),
-    buildInputField(item ? 'Note' : 'Why / Rationale', 'ins-body', 'textarea', 4),
+    bodyField,
+    bodyPreview.details,
     buildSelectField('Trust status', 'ins-trust', [
       ['not checked', 'not checked'],
       ['my link', 'my link'],
@@ -894,6 +932,7 @@ function renderInspector() {
 
   document.getElementById('ins-name').value = item ? rec.name || '' : rec.label || '';
   document.getElementById('ins-body').value = item ? rec.note || '' : rec.why || '';
+  bodyPreview.sync();
   document.getElementById('ins-trust').value = rec.trust_status || rec.status || 'not checked';
   document.getElementById('ins-expires').value = typeof rec.expires_at === 'string' ? rec.expires_at.slice(0, 10) : '';
   if (rel) document.getElementById('ins-route').value = rec.routing_mode || 'auto_orthogonal';
