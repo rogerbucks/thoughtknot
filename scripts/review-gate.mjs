@@ -47,6 +47,7 @@ export const RISKY = {
     `${SRC}schema.mjs`,
     `${SRC}core-constraints.mjs`,
     `${SRC}core-security.mjs`,
+    `${SRC}server-core-*`,
     `${SRC}working-autorules.mjs`,
     `${SRC}sqlcipher-adapter.mjs`,
   ],

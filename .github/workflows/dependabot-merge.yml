@@ -37,6 +37,21 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # Auto-merge left on from an earlier push goes off before anything else here can fail, so a new commit never
+      # merges on the strength of the old one's review. The last step turns it back on where that is right.
+      - name: Turn auto-merge off until this commit has been looked at
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr merge "$N" --repo "$REPO" --disable-auto || echo "auto-merge was not on"
+          on=$(gh api "repos/$REPO/pulls/$N" --jq '.auto_merge != null')
+          if [ "$on" != false ]; then
+            echo "::error::auto-merge is still on; turn it off by hand"
+            exit 1
+          fi
       # main's own copy of the risky list, so no code from the pull request runs with this job's token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,13 +75,6 @@ jobs:
               risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
             fi
             if [ "$risky" = true ]; then
-              # off first, then checked, so a failure here can never leave it able to merge
-              gh pr merge "$N" --repo "$REPO" --disable-auto || echo "auto-merge was not on"
-              on=$(gh api "repos/$REPO/pulls/$N" --jq '.auto_merge != null')
-              if [ "$on" != false ]; then
-                echo "::error::auto-merge is still on for a risky change; turn it off by hand"
-                exit 1
-              fi
               gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=awaiting-review' --silent
               echo "this touches a risky area, so it waits for the review"
               exit 0

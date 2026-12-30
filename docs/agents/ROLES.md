@@ -11,6 +11,8 @@ Every AI tool reads this page before it starts. Roger decides anything it does n
 | **Sara** (Google Gemini, Antigravity) | Researcher, MCP App UI tester, and secondary coder. Gives independent second opinions when asked           | `sara/` or `antigravity/` | `agent:antigravity` |
 | **Grok** (xAI)                        | Helps with research, as an MCP user                                            | None                      | —                   |
 
+- **Claude is primary coder until the end of Saturday 2 January 2027 (Brisbane).** From 3 January, Sara is primary coder
+  and researcher, and Claude is secondary coder.
 - **One tool for each item.** Two tools on the same item pay twice for one result.
 - **Grok connects with the `external-research` profile**, limited to named topics. See the
   [app README](../../packages/thoughtknot/README.md).
