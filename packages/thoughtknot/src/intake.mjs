@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { OmlxClient } from './omlx-client.mjs';
 import { extractDocumentRepresentation } from './references.mjs';
 import { Refusal, isSafeId, tierForZone } from './schema.mjs';
+import {
+  autoRuleMetaFields,
+  listIntakeEntries,
+  listWorkingAutoRules,
+  matchWorkingAutoRule,
+} from './working-autorules.mjs';
 import { createWatchInbox, queryVault, runIntakeCli } from './intake-cli.mjs';
 import {
   buildRegionBoxSpans,
@@ -195,7 +201,8 @@ function cleanupFailedIngest(ctx, { id, sha256, sizeBytes, storedAsset, rep, err
 }
 
 async function ingestValidatedFile(ctx, validation) {
-  const { store, zone, zoneDir, collection, topic, cleanGoalIds, filePath, name, shaIndex, privacyTier, summary } = ctx;
+  const { store, zone, zoneDir, collection, topic, cleanGoalIds, filePath, name, folder = '', autoRules = [] } = ctx;
+  const { shaIndex, privacyTier, summary } = ctx;
   const { meta, buf, text, sha256, sizeBytes } = validation;
   const existing = shaIndex.get(sha256);
   if (existing) return handleDuplicateFile({ zone, zoneDir, filePath, name, sha256, existing, summary });
@@ -203,9 +210,11 @@ async function ingestValidatedFile(ctx, validation) {
   const idPrefix = collection === 'sources' ? 'ref' : collection === 'entities' ? 'ent' : 'it';
   const id = `${idPrefix}_${sha256.slice(0, 12)}`;
   const nowIso = new Date().toISOString();
+  const autoMatch = folder ? matchWorkingAutoRule(autoRules, { source: 'intake', folder, nowIso }) : null;
   const storedAsset = storeAssetFile(store, zone, { sha256, filename: name, ext: meta.ext, kind: meta.kind, buf });
   const sourceRel = storedAsset.rel;
   const rep = await extractRepresentations({ ...ctx, id, meta, buf, text, sha256, sourceRel, nowIso });
+  if (folder) rep.intakeMeta.folder = folder;
   const isTopicScoped = collection === 'items' || collection === 'sources';
   const classification = {
     goal_ids: cleanGoalIds,
@@ -214,14 +223,19 @@ async function ingestValidatedFile(ctx, validation) {
   };
   const props = { display_keys: [...new Set(rep.displayKeys)], intake: rep.intakeMeta };
   if (rep.referenceMeta) props.reference = rep.referenceMeta;
+  if (autoMatch) props.working_autorule_id = autoMatch.rule_id;
   const recordTitle = rep.titleHint || path.basename(name, meta.ext);
+  const trustLabel = autoMatch ? 'working' : 'not checked';
   const record = {
     id,
     name: recordTitle,
     ...(collection === 'sources' ? { title: recordTitle } : {}),
     rev: 1,
-    trust_status: 'not checked',
-    status: 'not checked',
+    trust_status: trustLabel,
+    status: trustLabel,
+    ...(autoMatch
+      ? { expires_at: autoMatch.working_expires_at, working_expires_at: autoMatch.working_expires_at }
+      : {}),
     control: { privacy_tier: privacyTier, source: 'intake', version: '1.1.0', sha256 },
     classification,
     properties: props,
@@ -249,6 +263,7 @@ async function ingestValidatedFile(ctx, validation) {
       ocr_status: rep.intakeMeta.ocr_status || null,
       stt_status: rep.intakeMeta.stt_status || null,
       trust_status: saved.record.trust_status,
+      ...autoRuleMetaFields(autoMatch),
     });
   } catch (err) {
     cleanupFailedIngest(ctx, { id, sha256, sizeBytes, storedAsset, rep, err });
@@ -291,10 +306,8 @@ async function runIntakeUnlocked(
   const inboxDir = path.join(zoneDir, 'inbox');
   ensureDir(inboxDir, zone === 'private' ? 0o700 : 0o755);
 
-  const entries = fs
-    .readdirSync(inboxDir)
-    .filter((name) => !shouldSkipEntry(name))
-    .sort();
+  const entries = listIntakeEntries(inboxDir, shouldSkipEntry);
+  const autoRules = listWorkingAutoRules(store, zone);
   const shaIndex = buildShaIndex(store, zone);
   const ocr = ocrMode === 'mock' ? createMockOmlxClient() : ocrMode === 'omlx' ? omlxClient || new OmlxClient() : null;
   const cleanGoalIds = [...new Set((Array.isArray(goalIds) ? goalIds : []).filter(Boolean).map(String))];
@@ -310,8 +323,7 @@ async function runIntakeUnlocked(
     items: [],
   };
 
-  for (const name of entries) {
-    const filePath = path.join(inboxDir, name);
+  for (const { filePath, name, folder } of entries) {
     let validation;
     try {
       validation = validateInboxFile(filePath, { zone, maxBytes });
@@ -330,24 +342,8 @@ async function runIntakeUnlocked(
       if (q) (summary.items.push(q), (summary.quarantined += 1));
       continue;
     }
-    await ingestValidatedFile(
-      {
-        store,
-        zone,
-        zoneDir,
-        collection,
-        topic,
-        cleanGoalIds,
-        filePath,
-        name,
-        shaIndex,
-        privacyTier,
-        ocrMode,
-        ocr,
-        summary,
-      },
-      validation,
-    );
+    const base = { store, zone, zoneDir, collection, topic, cleanGoalIds, shaIndex, privacyTier, ocrMode, ocr };
+    await ingestValidatedFile({ ...base, filePath, name, folder, autoRules, summary }, validation);
   }
   if (zone === 'research' && summary.ingested > 0) store.rebuildIndex('research');
   return summary;

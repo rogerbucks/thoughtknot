@@ -877,6 +877,37 @@
       }
     }
 
+    const workingConflictAlerts = [];
+    const scorer = typeof window !== 'undefined' ? window.__TK_REVIEW_SCORING__ : null;
+    if (scorer && typeof scorer.collectWorkingConflictAlerts === 'function') {
+      const alerts = scorer.collectWorkingConflictAlerts({
+        collections: resolved,
+        ordered,
+        context: scoringContext,
+        nowMs,
+      });
+      for (const alert of alerts) {
+        const entry = makeEntry('working_conflict', alert.collection, alert.rec);
+        if (isReviewDismissed(alert.rec)) {
+          handledNeedsCheck.push(entry);
+          continue;
+        }
+        entry.isConflict = true;
+        entry.priority = 'conflict';
+        entry.lane = 'conflicts';
+        entry.urgencyRank = 0;
+        entry.conflicts = alert.conflicts;
+        entry.sourceTag = `conflict alert · ${alert.origin}`;
+        entry.alertKind = 'conflict_alert';
+        entry.workingOrigin = alert.origin;
+        if (entry.isSnoozed) snoozedItems.push(entry);
+        else {
+          workingConflictAlerts.push(entry);
+          activeEntries.push(entry);
+        }
+      }
+    }
+
     snoozedItems.sort((a, b) => (a.snoozedUntilMs || 0) - (b.snoozedUntilMs || 0));
     const clusters = buildClusters(activeEntries, groupBy);
     const actionableClusterCount = clusters.reduce((sum, c) => sum + c.units.length, 0);
@@ -886,7 +917,8 @@
       openSignals,
       needsCheck,
       openComments,
-      totalOpen: openSignals.length + needsCheck.length + openComments.length,
+      workingConflictAlerts,
+      totalOpen: openSignals.length + needsCheck.length + openComments.length + workingConflictAlerts.length,
       foldedEdgeCount,
       foldedEdgesByParent,
       handledCount,
