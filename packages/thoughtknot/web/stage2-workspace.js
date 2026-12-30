@@ -1,6 +1,7 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
 // Integrates Layouts, Chrome/Overrides, Inspector, Slash, Ink, Timelines, UXIN A/B/C/E, Altitude & Derived Media.
 
+import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
 import {
   applyFocusFilterVisuals,
@@ -27,10 +28,12 @@ import {
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
 import { ALL_AREAS, isAllAreas } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
+import { acceptDrops, arrive, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { placeItemBar } from './note-screen-item.js';
 import {
   buildMaps,
+  handleDropCapture,
   makeTreeCallbacks,
   renderFocusSection,
   renderTimelineSection,
@@ -151,6 +154,7 @@ function renderStage(ctx) {
     eff,
     childPlacements,
     inkController: ctx.inkController,
+    hasOwnInk: (id) => showsOwnInk(nodesById.get(id), eff.layout_mode),
   });
   renderNoteScreen(ctx, ctx.screen, {
     activeNode,
@@ -159,8 +163,8 @@ function renderStage(ctx) {
     shown,
     areaName: areaNameOf(ctx),
     hiddenInk: inkSummary.preservedHiddenCount,
-    onNavigate: (id) => ctx.openNote(id),
-    onEditTitle: (id, title) => void makeTreeCallbacks(ctx, nodesById, activeNode).onEditTitle(id, title),
+    onNavigate: (id) => ctx.openNote(id, { back: true }),
+    onEditTitle: (id, title) => void ctx.saveTitle(id, title),
     onClearFilter: () => clearFilter(ctx),
     onKeepView: () => void saveDefaultView(ctx, activeNode, buildUpdateDefaultPatch(activeNode, local.activeOverride)),
   });
@@ -186,8 +190,15 @@ function renderStage(ctx) {
       ...makeTreeCallbacks(ctx, nodesById, activeNode),
       // Long containers are drawn in several steps, so mark the items once they are all there.
       onDone: () => {
+        renderNothingHere(ctx, {
+          activeNode,
+          shown,
+          isEmpty: !(placementsByParent.get(activeNode.id) || []).some((p) => !p.deleted_at),
+          onClearFilter: () => clearFilter(ctx),
+        });
         applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
         placeItemBar(ctx, ctx.screen);
+        arrive(ctx);
       },
     },
   });
@@ -291,11 +302,8 @@ export function createStage2Workspace({
       renderInspectorPanel(ctx, nodesById, activeNode);
       placeItemBar(ctx, ctx.screen);
     },
-    openNote: (id) => {
-      Object.assign(local, { activeContainerId: id, selectedNodeId: null, activeOverride: null });
-      ui.scroll.scrollTop = 0;
-      renderStage(ctx);
-    },
+    openNote: (id, { back = false } = {}) => openNote(ctx, id, back),
+    saveTitle: (id, title) => saveTitle(ctx, id, title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
     onFilterByTag: (tag) => (
       (local.focusFilter = {
@@ -329,6 +337,8 @@ export function createStage2Workspace({
     surfaceEl: ui.stageBody,
     inkController: ctx.inkController,
     getContainerId: () => local.activeContainerId || local.rootNodeId,
+    // A plain note has no layout that could move its words, so a drawing on it always shows.
+    getSpace: () => (canHoldItems(local.nodes.find((n) => n.id === local.activeContainerId)) ? 'container' : 'element'),
     // All research is not a stored record, so ink needs a card, a page or an area to belong to.
     canStart: (ev) => {
       const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
@@ -348,6 +358,7 @@ export function createStage2Workspace({
     },
   });
   ctx.quickLook.bindHost(ui.treeHost);
+  acceptDrops(ctx, (plan) => handleDropCapture(ctx, plan));
   bindPeekAllKeyboard({
     isActive: () => isFocusFilterActive(local.focusFilter),
     onPeekChange: (peeking) => {
@@ -357,10 +368,7 @@ export function createStage2Workspace({
     },
   });
   renderEmptyScreen(ctx);
-  const toggleInkDrawMode = (force) => {
-    const next = ctx.inkController.toggleDrawMode(force);
-    return (renderStage(ctx), next);
-  };
+  const toggleInkDrawMode = (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0];
   return {
     load: () => loadStage(ctx),
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),

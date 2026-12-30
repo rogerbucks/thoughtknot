@@ -139,6 +139,35 @@ test('SERVER_INFO.version matches package.json and getRuntimeInfo reads release.
   }
 });
 
+test('the link to the app uses https when it is set up, and unreadable settings do not stop the plugin', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-runtime-https-'));
+  const addressWith = async (getSettings) => {
+    const mcp = createStudioMcpHandler({
+      vaultRoot: tmp,
+      configPath: path.join(tmp, 'missing.json'),
+      settingsStore: { configDir: tmp, getSettings, getPublicStatus: () => ({ settings: {} }) },
+    });
+    try {
+      const params = { name: 'thoughtknot_app_snapshot', arguments: {} };
+      const out = await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+      return out.result.structuredContent.runtime.appAddress;
+    } finally {
+      mcp.close?.();
+    }
+  };
+  try {
+    assert.match(await addressWith(() => ({ tlsCertPath: '/made/up.pem' })), /^https:/);
+    assert.match(
+      await addressWith(() => {
+        throw new Error('bad JSON');
+      }),
+      /^http:/,
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('collectStudioSnapshot().runtime and GET /api/status expose version and mode', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-runtime-status-'));
   const vaultRoot = path.join(tmp, 'vault');

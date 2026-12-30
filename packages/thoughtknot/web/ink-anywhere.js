@@ -147,13 +147,13 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
 }
 
 /** Resolves the target object (`element` for `[data-node-id]` card, else `container`) for a cross-cutting Ink stroke. */
-export function resolveInkTargetFromElement(targetEl, fallbackContainerId, surfaceEl = null) {
+export function resolveInkTargetFromElement(targetEl, fallbackContainerId, surfaceEl = null, openSpace = 'container') {
   const host = typeof targetEl?.closest === 'function' ? targetEl.closest('[data-node-id]') : null;
   const nodeId = host?.dataset?.nodeId || null;
   const isEl = Boolean(nodeId && nodeId !== fallbackContainerId);
   const rectHost = isEl ? host : surfaceEl || host || targetEl;
   const rect = rectHost?.getBoundingClientRect?.() || { left: 0, top: 0, width: 100, height: 100 };
-  return { targetId: isEl ? nodeId : fallbackContainerId, anchorSpace: isEl ? 'element' : 'container', rect };
+  return { targetId: isEl ? nodeId : fallbackContainerId, anchorSpace: isEl ? 'element' : openSpace, rect };
 }
 
 /** Normalizes client pointer points into clamped [0..1] target-local coordinates so Ink moves cleanly with its target. */
@@ -216,7 +216,7 @@ export function updateNodeBlocks(api, coreBase, nodeId, body) {
 }
 
 /** Binds pointer events so Global Ink Review anchors strokes to cards/containers. */
-export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerId, canStart = () => true }) {
+export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerId, getSpace, canStart = () => true }) {
   if (!surfaceEl || typeof surfaceEl.addEventListener !== 'function') return () => {};
   const onDown = (ev) => {
     if (!inkController?.getState().drawMode) return;
@@ -226,6 +226,7 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
       targetEl: ev.target,
       surfaceEl,
       fallbackContainerId: getContainerId?.(),
+      openSpace: getSpace?.(),
       x: ev.clientX ?? 0,
       y: ev.clientY ?? 0,
     });
@@ -244,7 +245,7 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
 }
 
 /** Resolves ink visibility, renders the control bar (with drawMode toggle), and updates the SVG overlay. */
-export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlacements, inkController }) {
+export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlacements, inkController, hasOwnInk }) {
   const inkSummary = resolveVisibleInk({
     containerId: activeNode.id,
     layoutMode: eff.layout_mode,
@@ -256,7 +257,11 @@ export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlace
   const drawMode = Boolean(inkController?.getState().drawMode);
   ui.inkSvg?.classList?.toggle('is-drawing', drawMode);
   ui.stageBody?.classList?.toggle('is-ink-drawing', drawMode);
-  renderInkOverlay({ doc, svgEl: ui.inkSvg, visibleStrokes: inkSummary.visibleStrokes });
+  // An item that shows its own drawings does not need them here too, stretched over the whole page.
+  const onPage = inkSummary.visibleStrokes.filter(
+    ({ edge }) => edge.to_id === activeNode.id || !hasOwnInk?.(edge.to_id),
+  );
+  renderInkOverlay({ doc, svgEl: ui.inkSvg, visibleStrokes: onPage });
   return inkSummary;
 }
 
@@ -287,9 +292,9 @@ export function createGlobalInkController({ onCommitStroke = null, onStateChange
       if (width) state.width = Math.max(0.5, Number(width) || 2.5);
       onStateChange?.(this.getState());
     },
-    beginStroke({ targetEl, surfaceEl = null, fallbackContainerId, x, y }) {
+    beginStroke({ targetEl, surfaceEl = null, fallbackContainerId, openSpace, x, y }) {
       if (!state.drawMode) return false;
-      state.activeTarget = resolveInkTargetFromElement(targetEl, fallbackContainerId, surfaceEl);
+      state.activeTarget = resolveInkTargetFromElement(targetEl, fallbackContainerId, surfaceEl, openSpace);
       state.draftPoints = [[x, y]];
       return true;
     },

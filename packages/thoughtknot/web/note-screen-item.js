@@ -27,6 +27,7 @@ export function placeItemBar(ctx, screen) {
   ui.itemBar.setAttribute('role', 'toolbar');
   ui.itemBar.setAttribute('aria-label', node.title || 'Selected item');
   ui.itemBar.append(
+    barButton(doc, { key: 'item-open', label: 'Open', text: 'Open', iconName: 'open', run: () => ctx.openNote(id) }),
     barButton(doc, {
       key: 'item-details',
       label: 'Details and tags',

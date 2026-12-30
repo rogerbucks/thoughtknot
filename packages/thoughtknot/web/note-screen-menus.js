@@ -14,6 +14,7 @@ const ICONS = Object.freeze({
   menu: 'M4 7h16M4 12h16M4 17h16',
   tools: 'M14 6a4 4 0 0 0 5 5l-9 9-4-4 9-9zM14 6l3-2',
   details: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5M12 8h.01',
+  open: 'M9 5H5v14h14v-4M13 5h6v6M19 5l-8 8',
   check: 'M5 12l5 5 9-10',
   dash: 'M6 12h12',
 });

@@ -118,6 +118,10 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
   return wrap;
 }
 
+/** Only these items show the drawings made on them. Boxes, table rows and other kinds do not. */
+export const showsOwnInk = (node, layoutMode) =>
+  node?.role === 'element' && UNIFIED_BLOCK_KINDS.has(node.kind || 'note') && !['table', 'chart'].includes(layoutMode);
+
 export function renderLeafElement(
   doc,
   node,
@@ -192,6 +196,22 @@ export function renderLeafElement(
     ev.stopPropagation();
     if (!isBodyControlClick(ev)) callbacks.onSelect?.(node.id);
   };
+  if (allowDirectEdit) {
+    el.tabIndex = 0;
+    el.setAttribute('aria-label', node.title || 'Untitled');
+    el.onkeydown = (ev) => {
+      if (ev.key !== 'Enter' || ev.target !== el) return;
+      ev.preventDefault();
+      callbacks.onOpen?.(node.id);
+    };
+    el.ondblclick = (ev) => {
+      // In the title, a double-click picks a word to change.
+      const onControl = ev.target?.closest?.('button, a, summary, input, audio, video');
+      if (onControl || ev.target === titleEl) return;
+      ev.stopPropagation();
+      callbacks.onOpen?.(node.id);
+    };
+  }
   return el;
 }
 

@@ -1,0 +1,190 @@
+// The top of an open note: its tags, fields and words, and one plain line when there is nothing to show (#3357).
+// Every note uses it, whether or not it holds others.
+
+import { renderExternalRefCard } from './altitude-and-media-ui.js';
+import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
+import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { barButton, mk } from './note-screen-menus.js';
+import { extractNodeTags, renderTagChips } from './tags-ui.js';
+import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
+
+/** Only a note made to hold others can have items put in it, until step 2d of #3337. */
+export const canHoldItems = (node) => node?.role !== 'element';
+
+function blocksOf(node) {
+  try {
+    const content = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
+    return Array.isArray(content?.blocks) ? content.blocks : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The summary that folds away above the items, unless the note's blocks already hold the same words. */
+function summaryOf(node) {
+  const lead = canHoldItems(node) ? extractContainerLeadInfo(node) : null;
+  const inBlocks = lead && blocksOf(node).some((b) => String(b?.text || '').includes(lead.text));
+  return inBlocks ? null : lead;
+}
+
+/** Draws the open note's own part. `view` carries what the tree was drawn with: edges, strokes, zone and callbacks. */
+export function renderNotePage(doc, node, frame, view) {
+  const { callbacks } = view;
+  const page = mk(doc, 'div', 'tk-note-page');
+  const tags = extractNodeTags(node);
+  if (tags.length > 0) {
+    page.appendChild(renderTagChips({ doc, tags, readOnly: true, onClickTag: callbacks.onFilterByTag }));
+  }
+  if (node.kind === 'external_ref') {
+    page.appendChild(renderExternalRefCard({ doc, node, callbacks }));
+  } else if (!node._virtual) {
+    // With no blocks, the words here would be the summary a second time.
+    const showBlocks = blocksOf(node).length > 0 || !summaryOf(node);
+    const body = renderUnifiedMultimediaBody({ ...view, doc, node, asPage: true, showBlocks });
+    if (body.children.length > 0) page.appendChild(body);
+  }
+  if (page.children.length > 0) frame.appendChild(page);
+  if (summaryOf(node)) renderContainerLeadBody(doc, node, frame);
+}
+
+/** Says why a page is blank and what can be done, once everything has been drawn. */
+export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter }) {
+  const { doc, ui } = ctx;
+  if (!isEmpty) return;
+  const hasOwn = ['.tk-note-page', '.tk-container-lead'].some((cls) => ui.treeHost.querySelector?.(cls));
+  const box = mk(doc, 'div', 'tk-note-none');
+  const say = (text) => box.appendChild(mk(doc, 'p', '', text));
+  if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
+    say('Nothing here matches.');
+    if (shown.canClear !== false) {
+      box.appendChild(
+        barButton(doc, { key: 'none-clear', label: 'Clear the filter', text: 'Clear the filter', run: onClearFilter }),
+      );
+    }
+  } else if (!canHoldItems(activeNode)) {
+    if (hasOwn) return;
+    say('There are no words in this note yet.');
+  } else {
+    say(
+      hasOwn
+        ? 'There are no items in this note yet. Add some, or drop them here.'
+        : 'Nothing is in this note yet. Add words, photos or notes, or drop them here.',
+    );
+    box.appendChild(
+      barButton(doc, {
+        key: 'none-add',
+        label: 'Add to this note',
+        text: 'Add',
+        iconName: 'add',
+        cls: 'is-main',
+        run: (el) => ctx.screen.panels.open('add', el),
+      }),
+    );
+  }
+  ui.treeHost.appendChild(box);
+}
+
+/** Takes what is dropped or pasted anywhere on the page, so the browser never opens the file in place of the app. */
+export function acceptDrops(ctx, onCapture) {
+  const { local, ui } = ctx;
+  const open = () => local.nodes.find((n) => n.id === local.activeContainerId);
+  bindDropAndPasteCapture({
+    containerEl: ui.scroll,
+    getFocusFilter: () => local.focusFilter,
+    getTarget: () => {
+      const node = open();
+      return node && canHoldItems(node) ? { containerId: node.id, defaultTopic: node.topic || undefined } : null;
+    },
+    onCapture,
+    onRefused: () =>
+      ctx.setStatus(open() ? "This note can't hold other items yet." : 'Open a note first, then add it there.'),
+  });
+}
+
+/** Private and research are separate, so words from one never show in the other. */
+const unsavedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
+
+/** The line shown while a title could not be saved. Each one stays until it is saved or let go. */
+export const renderUnsaved = (ctx) =>
+  [...ctx.local.unsaved]
+    .filter(([key, it]) => key === unsavedKey(ctx, it.id))
+    .flatMap(([key, it]) => renderOneUnsaved(ctx, key, it));
+
+function renderOneUnsaved(ctx, key, unsaved) {
+  const { doc, local } = ctx;
+  const drop = () => {
+    local.unsaved.delete(key);
+    ctx.renderStage();
+  };
+  const again = async () => {
+    // Read the note again first, because its version may be what was out of date.
+    await ctx.loadStage();
+    await ctx.saveTitle(unsaved.id, unsaved.title);
+  };
+  const copy = async () => {
+    try {
+      await globalThis.navigator.clipboard.writeText(unsaved.title);
+      ctx.setStatus('Copied.');
+    } catch {
+      ctx.setStatus(`Copy this by hand: ${unsaved.title}`);
+    }
+  };
+  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: "${unsaved.title}"`);
+  words.setAttribute('role', 'alert');
+  words.title = unsaved.why;
+  return [
+    words,
+    barButton(doc, {
+      key: `unsaved-again-${unsaved.id}`,
+      label: 'Try to save again',
+      text: 'Try again',
+      run: () => void again(),
+    }),
+    barButton(doc, {
+      key: `unsaved-copy-${unsaved.id}`,
+      label: 'Copy the words',
+      text: 'Copy',
+      run: () => void copy(),
+    }),
+    barButton(doc, { key: `unsaved-drop-${unsaved.id}`, label: 'Let go of the words', text: 'Discard', run: drop }),
+  ];
+}
+
+/** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
+export function openNote(ctx, id, back) {
+  const { local, ui } = ctx;
+  const plain = local.nodes.find((n) => n.id === id)?.role === 'element';
+  local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
+  const was = (back && local.leftAt.get(id)) || { top: 0, item: null };
+  Object.assign(local, { activeContainerId: id, selectedNodeId: was.item, activeOverride: null, returnTop: was.top });
+  ui.scroll.scrollTop = 0;
+  ctx.renderStage();
+}
+
+/** Puts the page back where it was, once it has been drawn. The keyboard carries on from the item that was opened. */
+export function arrive(ctx) {
+  const { local, ui } = ctx;
+  if (local.returnTop === null) return;
+  ui.scroll.scrollTop = local.returnTop;
+  local.returnTop = null;
+  (ui.treeHost.querySelector?.('.is-selected') || ui.scroll).focus?.({ preventScroll: true });
+}
+
+/** Saves a title. If that fails, the words are kept on screen until they are saved, copied or let go. */
+export async function saveTitle(ctx, id, title) {
+  const { local } = ctx;
+  const key = unsavedKey(ctx, id);
+  const node = local.nodes.find((n) => n.id === id);
+  if (!node) return void ctx.setStatus('That note is no longer here. Copy the words if you still need them.');
+  try {
+    await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { expected_rev: node.rev, patch: { title } },
+    });
+    local.unsaved.delete(key);
+    await ctx.loadStage();
+  } catch (err) {
+    local.unsaved.set(key, { id, title, why: err.message });
+    ctx.renderStage();
+  }
+}

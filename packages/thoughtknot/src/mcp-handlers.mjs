@@ -103,6 +103,15 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
 
+/** Only decides how a link starts, so settings that can't be read must not stop the plugin. */
+function usesHttps(appSettings) {
+  try {
+    return Boolean(appSettings?.getSettings().tlsCertPath);
+  } catch {
+    return false;
+  }
+}
+
 export function createStudioMcpHandler({
   vaultRoot,
   store: injectedStore = null,
@@ -140,8 +149,12 @@ export function createStudioMcpHandler({
         : isDev
           ? new AppSettingsStore({ configDir: path.join(path.resolve(resolvedVaultRoot), '.dev-config') })
           : new AppSettingsStore());
-  const https = Boolean(appSettings?.getSettings().tlsCertPath);
-  const runtime = getRuntimeInfo({ devMode: isDev, hotReload: Boolean(hotReload), releaseDir, https });
+  const runtime = getRuntimeInfo({
+    devMode: isDev,
+    hotReload: Boolean(hotReload),
+    releaseDir,
+    https: usesHttps(appSettings),
+  });
   const vaultExistedBeforeBoot = fs.existsSync(path.resolve(resolvedVaultRoot));
   const getSetupStatus =
     injectedGetSetupStatus ||
