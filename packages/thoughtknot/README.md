@@ -95,10 +95,11 @@ node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --v
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 
-`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (20 AI-callable tools and 8 app-only tools):
+`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (21 AI-callable tools and 8 app-only tools):
 
 - **Tier 2 boundary enforced in code:** `private/` is never opened, listed, searched, or written; any attempt to pass `zone: "private"` is rejected.
-- **Human-only trust gate:** AI-created notes, records, connectors, work-back steps, and watcher outputs are always forced to `trust_status: "not checked"`.
+- **Human-only trust gate:** AI-created notes, records, connectors, curated Publisher Pages (`thoughtknot_propose_page`), work-back steps, and watcher outputs are always forced to `trust_status: "not checked"`.
+- **Curated Publisher Pages:** `thoughtknot_propose_page` saves topic-scoped `pages` records plus ordered `placements` (`at`, `section`, optional `preset_id`) without mutating canonical content; both the MCP App and browser PWA render curated pages with section headers and fall back to live view when none exists.
 - **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, or `macos_notify` unless approved by a human in the local host UI.
 
 ```sh

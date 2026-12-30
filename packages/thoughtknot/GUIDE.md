@@ -8,7 +8,8 @@ both a local web app (PWA) and a Tier 2 Antigravity MCP App, using `@simplewebau
 
 - `src/`: Node 24 server, Tier-split SQLCipher 4 engine (`sqlite-engine.mjs`, `sqlite-migrations.mjs`,
   `sqlite-vault-store.mjs`, `key-ring.mjs`, `blob-store.mjs`), online encrypted `VACUUM INTO` backups and recovery
-  (`vault-backup.mjs`, `backup-restore.mjs`, `backup-cli.mjs`, `db-rehearsal.mjs`), and declarative Type & Field
+  (`vault-backup.mjs`, `backup-restore.mjs`, `backup-cli.mjs`, `db-rehearsal.mjs`), curated Publisher Pages
+  (`publisher.mjs`, `publisher-mcp.mjs` with `thoughtknot_propose_page`), and declarative Type & Field
   Registry (47 collections, 16 live Mission stores read/write including `glossary` parity). Also holds legacy JSON
   sealing (`intake-cli.mjs` retains JSON fallback, while `fastmail-intake.mjs` routes to `SqliteVaultStore` when local
   `research.sqlite` exists), canonical bundle export/import (`exit-hatch.mjs`, v1→v2 upcast), backup import routing

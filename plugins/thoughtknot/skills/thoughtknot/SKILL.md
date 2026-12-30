@@ -11,7 +11,7 @@ ThoughtKnot is a local-first Tier 2 research and planning workspace (Node 24+, S
 
 All MCP tools operate strictly on `zone = "research"` (Tier 2). Any attempt to access `private/` is refused in code.
 
-### AI-callable MCP tools (20)
+### AI-callable MCP tools (21)
 
 | Goal | Tool | Notes |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ All MCP tools operate strictly on `zone = "research"` (Tier 2). Any attempt to a
 | Full-text search | `thoughtknot_search` | Searches FTS5 across Tier 2 notes, OCR text, links, and goals (`query`, optional `collection`, `goalId`, `limit`). |
 | Read derived summaries | `thoughtknot_get_derived` | Fetches computed Mission totals, rollups, and proof metrics (`sections`, `today`, `cashFloor`). Wave 2 (`#3232`) adds optional `section` and `detail: 'summary' \| 'full'`. |
 | Compose a Publisher Page | `thoughtknot_compose_page` | Composes a multi-view Publisher Page using a built-in or custom preset (`pageId`, optional `presetId`) without mutating content. |
+| Propose a Publisher Page | `thoughtknot_propose_page` | Creates or updates a topic-scoped `pages` record and ordered `placements` (`title`, `placements` of `{ store, id, section?, at? }`, optional `id`, `topic`, `preset_id`, `summary`). Validates target records exist without mutating them and always stamps `trust_status: "not checked"`. |
 | Draft Mission from research | `thoughtknot_draft_mission` | Generates draft Mission goals, risks, and `derived_from` links from `official` research items (`topic`, `save`). All outputs stay `not checked`. |
 | Plan backwards from goals | `thoughtknot_workback_plan` | Read-only critical path, readiness, shared prerequisites, conflicts, and reviewable step proposals (`goalIds`, `targetDates`, `today`, `includeProposals`). |
 | Save reviewed work-back steps | `thoughtknot_workback_propose_steps` | Saves user-reviewed step proposals into Tier 2 `now` (`steps`, optional `topic`). Always stamps `trust_status: "not checked"` and refuses `official`. |

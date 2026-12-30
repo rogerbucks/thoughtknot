@@ -113,15 +113,11 @@ async function collectStudioSnapshot(
   }
   const pick = (n) => (Array.isArray(missionStores[n]) ? missionStores[n] : []);
   const [goals, outcomes, now, risks, issues] = ['goals', 'outcomes', 'now', 'risks', 'issues'].map(pick);
-  const questions = store.list(ZONE, 'questions');
-  const sources = store.list(ZONE, 'sources');
-  const comments = store.list(ZONE, 'comments');
-  const feeds = store.list(ZONE, 'feeds');
-  const files = store.list(ZONE, 'files');
-  const decisions = store.list(ZONE, 'decisions');
-  const pagePresets = store.list(ZONE, 'page_presets');
+  const [questions, sources, comments, feeds, files, decisions, pagePresets, pages, placements, livelists, layouts] =
+    'questions,sources,comments,feeds,files,decisions,page_presets,pages,placements,livelists,layouts'
+      .split(',')
+      .map((c) => store.list(ZONE, c));
   const watchers = store.list(ZONE, 'recipes').filter((r) => r && r.kind === 'watcher');
-  const pages = store.list(ZONE, 'pages');
   const journal =
     typeof store.listRecent === 'function'
       ? store.listRecent(ZONE, 'journal', 60)
@@ -131,26 +127,28 @@ async function collectStudioSnapshot(
           .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
           .slice(0, 60);
   const appSettingsStatus = buildAppSettingsStatus(appSettings);
-  const counts = Object.fromEntries(
-    Object.entries({
-      topics,
-      items,
-      relations,
-      boardels,
-      goals,
-      outcomes,
-      now,
-      risks,
-      issues,
-      questions,
-      sources,
-      comments,
-      feeds,
-      files,
-      watchers,
-      journal,
-    }).map(([k, v]) => [k, v.length]),
-  );
+  const countMap = {
+    topics,
+    items,
+    relations,
+    boardels,
+    goals,
+    outcomes,
+    now,
+    risks,
+    issues,
+    questions,
+    sources,
+    comments,
+    feeds,
+    files,
+    watchers,
+    placements,
+    livelists,
+    layouts,
+    journal,
+  };
+  const counts = Object.fromEntries(Object.entries(countMap).map(([k, v]) => [k, v.length]));
   return {
     zone: ZONE,
     activeTopic,
@@ -181,6 +179,9 @@ async function collectStudioSnapshot(
     watchers,
     watcherTemplates: WATCHER_TEMPLATES,
     pages,
+    placements,
+    livelists,
+    layouts,
     journal,
     counts,
   };
