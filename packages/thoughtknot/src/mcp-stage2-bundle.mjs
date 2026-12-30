@@ -15,6 +15,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
 export const STAGE2_JS_MODULES = Object.freeze([
   'container-nav-bar-core.js',
   'container-nav-bar.js',
+  'markdown-body.js',
   'tags-ui.js',
   'altitude-and-media-ui.js',
   'view-overrides.js',

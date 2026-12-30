@@ -12,7 +12,7 @@
   gap: 8px;
   padding: 12px;
   overflow: auto;
-  background: var(--bg-canvas, #0b1120);
+  background: var(--bg-canvas, var(--tk-base, #0b1120));
 }
 
 .tk-stage2-bar,
@@ -111,13 +111,13 @@
 }
 
 .tk-container.chrome-whisper {
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(15, 23, 42, 0.25);
+  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.16));
+  background: color-mix(in srgb, var(--tk-well, #1e2b45) 45%, var(--tk-base, #0f172a));
 }
 
 .tk-container.chrome-boxed {
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.35));
+  background: var(--tk-well, rgba(30, 41, 59, 0.7));
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
@@ -194,6 +194,52 @@
 
 .layout-body-spatial > .tk-slot {
   position: absolute;
+  max-height: var(--tk-slot-h, 110px);
+  overflow: auto;
+  border-radius: 8px;
+}
+
+/* The slot draws the outline, so a clipped card still has a bottom edge. */
+.layout-body-spatial > .tk-slot:has(> .tk-element) {
+  box-shadow: inset 0 0 0 1px var(--tk-border, rgba(148, 163, 184, 0.25));
+  background: var(--tk-card, rgba(15, 23, 42, 0.55));
+}
+
+.layout-body-spatial > .tk-slot > .tk-element {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* A Map card keeps its own box, then opens for reading when pointed at or focused. */
+.layout-body-spatial > .tk-slot:hover,
+.layout-body-spatial > .tk-slot:focus-within {
+  z-index: 5;
+  max-height: max(420px, var(--tk-slot-h, 110px));
+  outline: 1px solid var(--tk-brand, #38bdf8);
+}
+
+/* Element cards (#3281) */
+.tk-element {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.25));
+  border-radius: 8px;
+  background: var(--tk-card, rgba(15, 23, 42, 0.55));
+  color: var(--tk-ink, inherit);
+}
+
+.tk-element-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-element-body {
+  margin: 4px 0 0;
+}
+
+p.tk-element-body,
+p.tk-mm-text {
+  white-space: pre-wrap;
 }
 
 /* Tabs */
@@ -398,6 +444,9 @@
 
 .tk-container-lead-text {
   margin: 0;
+}
+
+p.tk-container-lead-text {
   white-space: pre-wrap;
 }
 

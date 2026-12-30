@@ -4,6 +4,7 @@
 // and embedded Map chips while enforcing Tier 1 / Tier 2 privacy boundaries.
 
 import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-and-media-ui.js';
+import { renderMarkdownBody } from './markdown-body.js';
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
@@ -166,7 +167,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
     return locked;
   }
   if (block.type === 'rich_text' || block.type === 'text') {
-    return mk(doc, 'p', 'tk-element-body tk-mm-text', block.text || '');
+    return renderMarkdownBody(doc, block.text || '', 'tk-element-body tk-mm-text');
   }
   if (block.type === 'image') {
     const fig = mk(doc, 'figure', 'tk-mm-figure');
@@ -208,7 +209,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
     const wrap = mk(doc, 'div', 'tk-mm-data-block');
     if (block.title || block.label) wrap.appendChild(mk(doc, 'div', 'tk-mm-data-title', block.title || block.label));
     if (grid) wrap.appendChild(grid);
-    else wrap.appendChild(mk(doc, 'p', 'tk-mm-text', block.text));
+    else wrap.appendChild(renderMarkdownBody(doc, block.text, 'tk-mm-text'));
     return wrap;
   }
   return null;

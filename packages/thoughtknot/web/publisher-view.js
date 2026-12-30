@@ -3,6 +3,8 @@
 // - Renders Tufte Doc (margin notes), Magazine Brief (float/wrap), Dashboard Grid, and Print/PDF.
 // - Builds an automatic live Publisher Page from the active workspace when no custom placements exist.
 
+import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -386,7 +388,7 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
     : `${model.topic} — ${model.preset.name}`;
   header.appendChild(el('h2', 'tk-pub-title', headingText));
   if (model.isCurated && model.summary) {
-    header.appendChild(el('p', 'tk-pub-summary', model.summary));
+    header.appendChild(renderMarkdownBody(document, model.summary, 'tk-pub-summary'));
   }
   pageEl.appendChild(header);
 
@@ -450,12 +452,14 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
       table.appendChild(tbody);
       card.appendChild(table);
     } else {
-      if (blk.body) card.appendChild(el('p', 'tk-pub-prose', blk.body));
+      if (blk.body) card.appendChild(renderMarkdownBody(document, blk.body, 'tk-pub-prose'));
       if (blk.privateStub) {
         card.appendChild(el('div', 'tk-pub-private-stub', '🔒 Private dependency — open in Local PWA'));
       }
       if (onSelectRecord && blk.record) {
-        card.addEventListener('click', () => onSelectRecord(blk.store, blk.record));
+        card.addEventListener('click', (ev) => {
+          if (!isBodyControlClick(ev)) onSelectRecord(blk.store, blk.record);
+        });
       }
     }
 
