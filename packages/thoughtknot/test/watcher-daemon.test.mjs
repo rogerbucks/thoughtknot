@@ -32,7 +32,7 @@ test('runDueWatchers respects enabled/next_run_at, isolates feed errors, and bui
       watcher: createWatcherFromTemplate('cyber-acsc', {
         id: 'w-future',
         enabled: true,
-        schedule: { cadence: 'daily', next_run_at: '2027-01-05T00:00:00.000Z' },
+        schedule: { cadence: 'daily', next_run_at: new Date(Date.now() + 7 * 86_400_000).toISOString() },
       }),
     });
     saveWatcher(store, {
@@ -62,7 +62,7 @@ test('runDueWatchers respects enabled/next_run_at, isolates feed errors, and bui
 
     const res = await runDueWatchers(store, {
       zone: 'research',
-      nowIso: '2026-12-29T04:00:00.000Z',
+      nowIso: new Date().toISOString(),
       fetchImpl,
     });
     assert.equal(res.total_watchers, 4);

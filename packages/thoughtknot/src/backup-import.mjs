@@ -10,10 +10,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sealBuffer } from './crypto-vault.mjs';
+import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveConfigDir } from './mcp-html.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
 import { ALL_COLLECTIONS, Refusal, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
+import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from './sqlite-vault-store.mjs';
+import { atomicWriteText } from './vault-fts.mjs';
 import { VaultStore } from './vault-store.mjs';
+
+const isSqliteVault = (vaultRoot) =>
+  fs.existsSync(path.join(path.resolve(vaultRoot), 'research.sqlite')) ||
+  fs.existsSync(path.join(path.resolve(vaultRoot), 'private.sqlite'));
 
 const KNOWN_COLLECTIONS = new Set(ALL_COLLECTIONS);
 const BACKUP_META_KEYS = new Set([
@@ -125,16 +133,33 @@ export function planBackupImport(store, backup, { zone = 'research' } = {}) {
 }
 
 function writeHistoryBlob(store, zone, name, rows) {
+  if (store.isSqliteBacked) {
+    let studioDb;
+    if (zone === 'private') {
+      store.keyRing.requireKey();
+      if (!store.coordinator.privateDb?.isOpen()) store.coordinator.openPrivate(store.keyRing);
+      studioDb = store.coordinator.privateDb;
+    } else {
+      studioDb = store.coordinator.researchDb;
+    }
+    if (!studioDb?.isOpen()) throw new Refusal('unavailable', `SQLite database for zone "${zone}" is not open.`);
+    studioDb.writeImmediate((db) => {
+      db.prepare(
+        'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      ).run(`backup_history_${name}`, JSON.stringify(rows));
+    });
+    return;
+  }
   const metaDir = path.join(store.zoneDir(zone), '_history');
   fs.mkdirSync(metaDir, { recursive: true, mode: zone === 'private' ? 0o700 : 0o755 });
   const plain = JSON.stringify(rows, null, 2) + '\n';
   if (zone === 'private') {
     const key = store.keyRing.requireKey();
     const env = sealBuffer(Buffer.from(plain, 'utf8'), key, '_history', name);
-    fs.writeFileSync(path.join(metaDir, `${name}.sealed.json`), JSON.stringify(env, null, 2) + '\n', { mode: 0o600 });
+    atomicWriteText(path.join(metaDir, `${name}.sealed.json`), JSON.stringify(env, null, 2) + '\n', 0o600);
     return;
   }
-  fs.writeFileSync(path.join(metaDir, `${name}.json`), plain, { mode: 0o644 });
+  atomicWriteText(path.join(metaDir, `${name}.json`), plain, 0o644);
 }
 
 export function applyBackupImport(store, backup, { zone = 'research', dryRun = false } = {}) {
@@ -228,17 +253,31 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(err.message);
     process.exit(2);
   }
-  const store = new VaultStore(opts.vault);
-  if (opts.zone === 'private') {
-    const pass = opts.passphraseEnv ? process.env[opts.passphraseEnv] : process.env.THOUGHTKNOT_VAULT_PASSPHRASE;
-    if (!pass) {
-      console.error('Private zone import requires THOUGHTKNOT_VAULT_PASSPHRASE (or --passphrase-env).');
-      process.exit(2);
+  const useSqlite = isSqliteVault(opts.vault);
+  const coordinator = useSqlite
+    ? new StudioSqliteCoordinator({
+        vaultRoot: opts.vault,
+        ownerRole: 'server',
+        keyProvider:
+          hasLocalResearchSqlite(opts.vault) || opts.zone === 'research' ? createResearchKeyProvider() : null,
+      })
+    : null;
+  const store = useSqlite ? new SqliteVaultStore(opts.vault, { coordinator }) : new VaultStore(opts.vault);
+  try {
+    if (opts.zone === 'private') {
+      const pass = opts.passphraseEnv ? process.env[opts.passphraseEnv] : process.env.THOUGHTKNOT_VAULT_PASSPHRASE;
+      if (!pass) {
+        console.error('Private zone import requires THOUGHTKNOT_VAULT_PASSPHRASE (or --passphrase-env).');
+        process.exit(2);
+      }
+      if (!store.keyRing.isInitialised()) store.keyRing.init(pass);
+      else store.keyRing.unlockWithPassphrase(pass);
     }
-    if (!store.keyRing.isInitialised()) store.keyRing.init(pass);
-    else store.keyRing.unlockWithPassphrase(pass);
+    const backup = JSON.parse(fs.readFileSync(opts.backup, 'utf8'));
+    const result = applyBackupImport(store, backup, { zone: opts.zone, dryRun: opts.dryRun });
+    console.log(JSON.stringify(result, null, 2));
+  } finally {
+    if (coordinator) coordinator.close();
+    else store.close();
   }
-  const backup = JSON.parse(fs.readFileSync(opts.backup, 'utf8'));
-  const result = applyBackupImport(store, backup, { zone: opts.zone, dryRun: opts.dryRun });
-  console.log(JSON.stringify(result, null, 2));
 }

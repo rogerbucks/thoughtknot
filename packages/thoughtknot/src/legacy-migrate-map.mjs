@@ -5,9 +5,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { computeTier1BlobId, sha256Hex } from './blob-store.mjs';
-import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
 import { unsealBuffer } from './crypto-vault.mjs';
-import { CANONICAL_TABLES } from './exit-hatch.mjs';
+import { makeLegacyIdResolver, writeCanonicalBundleFiles } from './legacy-migrate-util.mjs';
+import { getLatestSchemaVersion } from './sqlite-migrations.mjs';
 import {
   ALL_COLLECTIONS,
   LIFECYCLE_STATUSES,
@@ -188,11 +189,10 @@ function collectBlobsForRecord(nodeId, record, ctx) {
 function mapEdgesAndPlacements(rawRelations, rawPlacements, idByLegacy, nodeIds, fallbackTs) {
   const edges = [];
   const placements = [];
-  const resolveId = (raw) =>
-    typeof raw === 'string' && raw ? (nodeIds.has(raw) ? raw : idByLegacy.get(raw) || null) : null;
+  const resolveId = makeLegacyIdResolver(idByLegacy, nodeIds, CONTAINER_COLS);
   for (const { id, record } of rawRelations) {
-    const fromId = resolveId(record.from || record.from_id);
-    const toId = resolveId(record.to || record.to_id);
+    const fromId = resolveId(record.from || record.from_id, record.from_collection || null, false);
+    const toId = resolveId(record.to || record.to_id, record.to_collection || null, false);
     if (!fromId || !toId) continue;
     const createdAt = normalizeIso(record.control?.created_at || record.createdAt, fallbackTs);
     const { trustStatus, verifiedAt } = normalizeTrust(record, createdAt);
@@ -216,8 +216,16 @@ function mapEdgesAndPlacements(rawRelations, rawPlacements, idByLegacy, nodeIds,
     });
   }
   for (const { id, record } of rawPlacements) {
-    const parentId = resolveId(record.parent_id || record.page_id || record.container_id);
-    const childId = resolveId(record.child_id || record.item_id || record.record_id);
+    const parentId = resolveId(
+      record.parent_id || record.page_id || record.container_id,
+      record.parent_collection || null,
+      true,
+    );
+    const childId = resolveId(
+      record.child_id || record.item_id || record.record_id,
+      record.child_collection || null,
+      false,
+    );
     if (!parentId || !childId) continue;
     placements.push({
       id: `place-${sha256Text(`${id}:${parentId}:${childId}`).slice(0, 20)}`,
@@ -241,40 +249,6 @@ function mapEdgesAndPlacements(rawRelations, rawPlacements, idByLegacy, nodeIds,
     });
   }
   return { edges, placements };
-}
-
-function writeCanonicalBundleFiles({ absOut, isPrivate, privacyTier, stableVaultId, tables, blobBytesMap }) {
-  const dirMode = isPrivate ? 0o700 : 0o755;
-  const fileMode = isPrivate ? 0o600 : 0o644;
-  for (const sub of ['tables', 'datasets', 'blobs'])
-    fs.mkdirSync(path.join(absOut, sub), { recursive: true, mode: dirMode });
-  const tableHashes = {};
-  const rowCounts = {};
-  for (const { name } of CANONICAL_TABLES) {
-    const rows = tables.get(name) || [];
-    const buf = Buffer.from(rows.map((r) => `${canonicalJson(r)}\n`).join(''), 'utf8');
-    fs.writeFileSync(path.join(absOut, 'tables', `${name}.jsonl`), buf, { mode: fileMode });
-    tableHashes[name] = sha256Hex(buf);
-    rowCounts[name] = rows.length;
-  }
-  const blobHashes = {};
-  for (const sha of [...blobBytesMap.keys()].sort()) {
-    fs.writeFileSync(path.join(absOut, 'blobs', `${sha}.bin`), blobBytesMap.get(sha), { mode: fileMode });
-    blobHashes[sha] = sha;
-  }
-  const manifestBody = {
-    format_version: 1,
-    privacy_tier: privacyTier,
-    vault_id: stableVaultId,
-    schema_version: 1,
-    table_hashes: tableHashes,
-    dataset_hashes: {},
-    blob_hashes: blobHashes,
-    row_counts: rowCounts,
-  };
-  const manifest = { ...manifestBody, bundle_sha256: sha256Canonical(manifestBody) };
-  fs.writeFileSync(path.join(absOut, 'manifest.json'), `${canonicalJson(manifest)}\n`, { mode: fileMode });
-  return { manifest, rowCounts };
 }
 
 /** Builds a deterministic Canonical Interchange Bundle directory from a legacy JSON zone + :8788 stores. */
@@ -310,7 +284,7 @@ export function buildCanonicalBundleFromLegacy({
     if (collection === 'relations') return rawRelations.push({ id, record });
     if (collection === 'placements') return rawPlacements.push({ id, record });
     const nodeId = deterministicNodeId(collection, id, usedIds);
-    idByLegacy.set(id, nodeId);
+    idByLegacy.set(`${collection}:${id}`, nodeId);
     nodes.push(extractNodeRecord({ collection, id, record, nodeId, privacyTier, fallbackTs }));
     collectSpansAndGoals({ nodeId, record, fallbackTs, spansOut: spans, nodeGoalsOut: nodeGoals, seenSpanIds });
     collectBlobsForRecord(nodeId, record, blobCtx);
@@ -336,13 +310,14 @@ export function buildCanonicalBundleFromLegacy({
   const { edges, placements } = mapEdgesAndPlacements(rawRelations, rawPlacements, idByLegacy, usedIds, fallbackTs);
 
   const stableVaultId = vaultId || `vault-${sha256Text(`${privacyTier}:${absZone}`).slice(0, 16)}`;
+  const schemaVersion = getLatestSchemaVersion();
   const tables = new Map([
     [
       'vault_meta',
       [
         { key: 'blob_format_ver', value: '1' },
         { key: 'privacy_tier', value: privacyTier },
-        { key: 'schema_version', value: '1' },
+        { key: 'schema_version', value: String(schemaVersion) },
         { key: 'vault_id', value: stableVaultId },
       ],
     ],
@@ -364,6 +339,7 @@ export function buildCanonicalBundleFromLegacy({
     isPrivate,
     privacyTier,
     stableVaultId,
+    schemaVersion,
     tables,
     blobBytesMap,
   });

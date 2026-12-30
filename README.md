@@ -30,11 +30,15 @@ tag `archive/pre-studio-streamline`.
 The short version is the [privacy page](https://thoughtknot.app/privacy.html). It explains what is kept, where, for how
 long, and how to delete it.
 
-ThoughtKnot stores data in a two-zone local vault:
+ThoughtKnot stores data in two separate encrypted SQLCipher 4 databases (via `better-sqlite3-multiple-ciphers`,
+using WAL mode with zeroized sidecars on lock/exit for Tier 1):
 
-- **`research/` (Tier 2):** plain JSON files and a rebuildable FTS5 cache (`research/.cache/thoughtknot.sqlite`).
-- **`private/` (Tier 1):** sealed per record with AES-256-GCM / SQLite3MC. When unlocked, the key and search index stay
-  strictly in RAM (`:memory:`) and clear on lock or exit. Tier 1 never crosses the MCP server or cloud tools.
+- **`research.sqlite` (Tier 2):** encrypted workspace store holding all 47 collections (from the declarative Type &
+  Field Registry) and all 16 live Mission stores (including `glossary` read/write parity). Supports legacy JSON vaults
+  via `src/legacy-migrate.mjs`.
+- **`private.sqlite` (Tier 1):** encrypted host-exclusive store unlocked only in RAM via the local passphrase /
+  WebAuthn passkey flow. WAL/SHM sidecars are checkpointed and zeroized on lock or exit. Tier 1 never crosses the MCP
+  server or cloud tools.
 
 No code here sends your notes to a server of ours, as there is none.
 
@@ -84,7 +88,9 @@ opens. Ideas and questions are welcome in [GitHub Discussions](https://github.co
 
 ## Supply chain
 
-- **Exact pins.** Every dependency is pinned to an exact version. The lockfile is committed, and installs use `npm ci`.
+- **Exact pins.** Every dependency is pinned to an exact version (`packages/thoughtknot` declares only two runtime
+  dependencies: `@simplewebauthn/server` `14.2.1` and `better-sqlite3-multiple-ciphers` `13.2.0`). The lockfile is
+  committed, and installs use `npm ci`.
 - **No install scripts.** `.npmrc` sets `ignore-scripts=true`.
 - **Verified.** CI runs `npm audit signatures` before linting.
 - **Slow to adopt, quick to patch.** Dependabot proposes version updates each week, after a seven-day wait. Security
