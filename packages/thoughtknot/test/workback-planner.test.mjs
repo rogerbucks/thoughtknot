@@ -1,0 +1,300 @@
+// Tests for Work-Back Planning engine, MCP tools, fail-closed reads, and shared UI bundle (#3105).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { createStudioMcpHandler } from '../src/mcp-server.mjs';
+import { dispatchToolCall } from '../src/mcp-tool-dispatch.mjs';
+import {
+  buildWorkbackGraph,
+  classifyWorkbackReadiness,
+  computeWorkbackPlan,
+  formatWorkbackSummary,
+} from '../src/workback-planner.mjs';
+
+const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
+const SRC_DIR = path.join(PKG_DIR, 'src');
+const WEB_DIR = path.join(PKG_DIR, 'web');
+
+test('single-goal backward trace classifies readiness, dates, critical path, and handles cycles safely', () => {
+  const stores = {
+    goals: [{ id: 'g-launch', title: 'Launch Alpha', status: 'active', owner: 'Alice', target_date: '2026-06-20' }],
+    now: [
+      { id: 'n-spec', title: 'Spec complete', status: 'done', owner: 'Alice', duration_days: 2 },
+      { id: 'n-api', title: 'Build API', status: 'open', owner: 'Alice', duration_days: 5, depends_on: ['n-spec'] },
+      { id: 'n-qa', title: 'Run QA', status: 'open', owner: 'Bob', duration_days: 3, depends_on: ['n-api'] },
+      { id: 'n-ui', title: 'Polish UI', status: 'open', owner: 'Cara', duration_days: 2, depends_on: ['n-spec'] },
+      { id: 'n-pick', title: 'Confirm floor', status: 'open', owner: 'Cara', floor_status: 'unconfirmed' },
+      { id: 'n-deploy', title: 'Deploy', status: 'blocked', owner: 'Bob', depends_on: ['n-qa', 'n-ui', 'n-pick'] },
+      { id: 'n-cyc-a', title: 'Cycle A', status: 'open', owner: 'Bob', depends_on: ['n-cyc-b'] },
+      { id: 'n-cyc-b', title: 'Cycle B', status: 'open', owner: 'Bob', depends_on: ['n-cyc-a'] },
+    ],
+    issues: [{ id: 'iss-1', title: 'Staging outage', status: 'open', affects: ['n-deploy'] }],
+  };
+  const relations = [
+    { from: 'n-deploy', to: 'g-launch', type: 'enables' },
+    { from: 'n-cyc-a', to: 'g-launch', type: 'enables' },
+  ];
+
+  const plan = computeWorkbackPlan({ goalIds: ['g-launch'], stores, relations, today: '2026-06-15' });
+  const byId = new Map(plan.nodes.map((n) => [n.id, n]));
+
+  assert.equal(byId.get('n-spec').readiness.state, 'met');
+  assert.equal(byId.get('n-api').readiness.state, 'actionable');
+  assert.equal(byId.get('n-qa').readiness.state, 'gap');
+  assert.equal(byId.get('n-pick').readiness.state, 'unknown');
+  assert.equal(byId.get('n-deploy').readiness.state, 'blocked');
+  assert.ok(byId.get('n-deploy').blockerIds.includes('iss-1'));
+
+  // Backward date propagation & overdue flagging
+  assert.equal(byId.get('g-launch').latestFinish, '2026-06-20');
+  assert.equal(byId.get('g-launch').latestStart, '2026-06-19');
+  assert.equal(byId.get('n-deploy').latestFinish, '2026-06-19');
+  assert.equal(byId.get('n-qa').latestFinish, '2026-06-18');
+  assert.equal(byId.get('n-qa').latestStart, '2026-06-15');
+  assert.equal(byId.get('n-api').latestFinish, '2026-06-15');
+  assert.equal(byId.get('n-api').latestStart, '2026-06-10');
+  assert.equal(byId.get('n-api').overdue, true);
+
+  // Critical path picks longest unfinished chain (n-api -> n-qa -> n-deploy -> g-launch)
+  assert.ok(plan.criticalPathIds.includes('n-api'));
+  assert.ok(plan.criticalPathIds.includes('n-qa'));
+  assert.ok(plan.criticalPathIds.includes('n-deploy'));
+  assert.ok(plan.criticalPathIds.includes('g-launch'));
+
+  // Cycle detected without infinite loop
+  assert.ok(plan.cycles.length >= 1);
+
+  // Proposals are always reviewable and stamped not checked
+  assert.ok(plan.proposals.length >= 2);
+  for (const prop of plan.proposals) {
+    assert.equal(prop.trust_status, 'not checked');
+    assert.equal(prop.source, 'workback_proposal');
+  }
+
+  // Missing-all-fields node classifies as unknown
+  const bare = classifyWorkbackReadiness({ id: 'x', status: '', owner: '', due: '', raw: {} });
+  assert.equal(bare.state, 'unknown');
+
+  const md = formatWorkbackSummary(plan);
+  assert.match(md, /Work-Back Plan/);
+  assert.match(md, /Launch Alpha/);
+  assert.match(md, /trust_status: "not checked"/);
+});
+
+test('multi-goal alignment surfaces shared prerequisites, contradictions, owner clashes, cashflow crunches, and reinforcements', () => {
+  const stores = {
+    goals: [
+      { id: 'g-1', title: 'Ship API v2', status: 'active', owner: 'Alice', target_date: '2026-07-10' },
+      { id: 'g-2', title: 'Onboard Pilot', status: 'active', owner: 'Bob', target_date: '2026-07-11' },
+    ],
+    now: [
+      {
+        id: 'n-auth',
+        title: 'Unified Auth',
+        status: 'open',
+        owner: 'Alice',
+        effort: 'high',
+        duration_days: 5,
+        goal_ids: ['g-1', 'g-2'],
+      },
+      {
+        id: 'n-docs',
+        title: 'API Docs',
+        status: 'open',
+        owner: 'Alice',
+        effort: 'high',
+        duration_days: 5,
+        due: '2026-07-08',
+        goal_ids: ['g-1'],
+      },
+      { id: 'n-billing', title: 'Billing Setup', status: 'open', owner: 'Bob', due: '2026-08-12', goal_ids: ['g-2'] },
+    ],
+  };
+  const relations = [
+    { from: 'g-1', to: 'g-2', type: 'supports', why: 'v2 enables pilot onboarding' },
+    { from: 'n-docs', to: 'n-billing', type: 'contradicts', why: 'scope freeze conflict' },
+  ];
+  const derived = { spend_plan: { crunch_months: ['2026-08'] } };
+
+  const graph = buildWorkbackGraph({ stores, relations });
+  assert.equal(graph.contradictEdges.length, 1);
+
+  const plan = computeWorkbackPlan({
+    goalIds: ['g-1', 'g-2'],
+    stores,
+    relations,
+    today: '2026-07-01',
+    derived,
+  });
+
+  // Shared prerequisite
+  assert.equal(plan.sharedPrerequisites.length, 1);
+  assert.equal(plan.sharedPrerequisites[0].id, 'n-auth');
+  assert.equal(plan.sharedPrerequisites[0].unlocksCount, 2);
+  assert.match(plan.sharedPrerequisites[0].label, /Unlocks 2 goals/);
+
+  // Conflicts: contradiction, owner clash, cashflow crunch
+  const kinds = new Set(plan.conflicts.map((c) => c.kind));
+  assert.ok(kinds.has('contradiction'), 'expected contradiction conflict');
+  assert.ok(kinds.has('owner_clash'), 'expected owner_clash conflict');
+  assert.ok(kinds.has('cashflow_crunch'), 'expected cashflow_crunch conflict');
+
+  // Reinforcements
+  assert.equal(plan.reinforcements.length, 1);
+  assert.equal(plan.reinforcements[0].from, 'g-1');
+  assert.equal(plan.reinforcements[0].to, 'g-2');
+});
+
+test('MCP tools return structured plan, refuse private zone, refuse official proposals, and fail closed when SQLCipher offline', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-workback-mcp-'));
+  const { handleRequest, store, close } = createStudioMcpHandler({
+    vaultRoot: dir,
+    configPath: path.join(dir, 'none.json'),
+  });
+  try {
+    store.save({
+      zone: 'research',
+      collection: 'goals',
+      id: 'g-1',
+      record: { id: 'g-1', topic: 'workspace-main', title: 'Goal One', status: 'active', target_date: '2026-08-01' },
+      source: 'test',
+    });
+    store.save({
+      zone: 'research',
+      collection: 'now',
+      id: 'n-1',
+      record: { id: 'n-1', topic: 'workspace-main', title: 'Step One', status: 'blocked', goal_ids: ['g-1'] },
+      source: 'test',
+    });
+
+    // Tools listed
+    const listRes = await handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
+    const toolNames = listRes.result.tools.map((t) => t.name);
+    assert.ok(toolNames.includes('thoughtknot_workback_plan'));
+    assert.ok(toolNames.includes('thoughtknot_workback_propose_steps'));
+
+    // Plan call
+    const planRes = await handleRequest({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'thoughtknot_workback_plan', arguments: { goalIds: ['g-1'], today: '2026-07-20' } },
+    });
+    assert.ok(!planRes.result.isError);
+    assert.match(planRes.result.content[0].text, /Goal One/);
+    assert.equal(planRes.result.structuredContent.readiness.counts.blocked, 1);
+
+    // Reject private zone
+    const privRes = await handleRequest({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'thoughtknot_workback_plan', arguments: { zone: 'private' } },
+    });
+    assert.equal(privRes.error.code, -32602);
+
+    // Refuse official status on propose_steps
+    const officialRes = await handleRequest({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: {
+        name: 'thoughtknot_workback_propose_steps',
+        arguments: { steps: [{ title: 'Fake official', trust_status: 'official' }] },
+      },
+    });
+    assert.equal(officialRes.result.isError, true);
+    assert.match(officialRes.result.content[0].text, /official/i);
+
+    // Accept valid reviewed proposal -> stamped not checked
+    const saveRes = await handleRequest({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: {
+        name: 'thoughtknot_workback_propose_steps',
+        arguments: { steps: [{ id: 'wb-step-1', title: 'Unblock Step One', why: 'Clear blocker', goal_ids: ['g-1'] }] },
+      },
+    });
+    assert.ok(!saveRes.result.isError);
+    assert.equal(saveRes.result.structuredContent.savedCount, 1);
+    const saved = store.get('research', 'now', 'wb-step-1');
+    assert.equal(saved.trust_status, 'not checked');
+    assert.equal(saved.source, 'workback_proposal');
+
+    // Fail-closed read when SQLCipher is configured but disconnected
+    const failClosedRes = await dispatchToolCall(
+      6,
+      'thoughtknot_workback_plan',
+      {},
+      {
+        store,
+        sqlcipherConfigured: true,
+        sqlcipherAdapter: null,
+        collectSnapshot: async () => ({
+          sqlcipherConnected: false,
+          missionStores: {},
+          relations: [],
+          items: [],
+          decisions: [],
+        }),
+      },
+    );
+    assert.equal(failClosedRes.result.isError, true);
+    assert.match(failClosedRes.result.content[0].text, /SQLCipher is configured but unavailable/i);
+  } finally {
+    close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('shared UI bundle inlines workback core and widget with zero unsafe sinks or Studio branding', () => {
+  const html = buildMcpAppHtml();
+  assert.ok(html.includes('window.__TK_WORKBACK_CORE__'), 'Expected inlined workback core');
+  assert.ok(html.includes('window.__TK_WORKBACK__'), 'Expected workback UI widget');
+  assert.ok(html.includes('workbackPlannerCard'), 'Expected card id wired in mcp-app.js');
+
+  // Verify the inlined core executes identically inside a clean browser-like VM context
+  const stripEsm = (src) =>
+    src
+      .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];?\s*$/gm, '')
+      .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
+      .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
+  const coreSrc =
+    stripEsm(fs.readFileSync(path.join(SRC_DIR, 'workback-graph.mjs'), 'utf8')) +
+    '\n' +
+    stripEsm(fs.readFileSync(path.join(SRC_DIR, 'workback-planner.mjs'), 'utf8'));
+  const win = {};
+  vm.runInNewContext(
+    `(function () {\n${coreSrc}\n  window.__TK_WORKBACK_CORE__ = { computeWorkbackPlan, formatWorkbackSummary };\n})();`,
+    { window: win, Date, Map, Set, Math, Object, Array, String, Number, Boolean, RegExp },
+  );
+  const vmPlan = win.__TK_WORKBACK_CORE__.computeWorkbackPlan({
+    goalIds: ['g1'],
+    stores: { goals: [{ id: 'g1', title: 'Browser Parity', status: 'active', target_date: '2026-09-01' }] },
+    today: '2026-08-20',
+  });
+  assert.equal(vmPlan.targets[0].id, 'g1');
+
+  // Guards: line counts, zero unsafe HTML sinks, zero banned Studio branding
+  const banned = /\b(?:ThoughtKnot Studio|Mission Studio|Visual Studio|Unified Studio|Studio UI|Main Studio)\b/i;
+  for (const fp of [
+    path.join(SRC_DIR, 'workback-graph.mjs'),
+    path.join(SRC_DIR, 'workback-planner.mjs'),
+    path.join(SRC_DIR, 'workback-mcp.mjs'),
+    path.join(SRC_DIR, 'mcp-tool-dispatch.mjs'),
+    path.join(SRC_DIR, 'mcp-tools-schema.mjs'),
+    path.join(SRC_DIR, 'mcp-html.mjs'),
+    path.join(WEB_DIR, 'mm-workback.js'),
+  ]) {
+    const text = fs.readFileSync(fp, 'utf8');
+    const lines = text.trimEnd().split('\n').length;
+    if (fp.startsWith(SRC_DIR)) assert.ok(lines <= 390, `${path.basename(fp)} has ${lines} lines (> 390)`);
+    assert.equal(/\b(innerHTML|outerHTML|insertAdjacentHTML|eval)\s*[=(]/.test(text), false, `${fp} uses unsafe sink`);
+    assert.equal(banned.test(text), false, `${fp} contains banned Studio branding`);
+  }
+});

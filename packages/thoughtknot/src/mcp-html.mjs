@@ -9,6 +9,8 @@ import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROUTER_PATH = path.resolve(THIS_DIR, 'router.mjs');
+const WORKBACK_GRAPH_PATH = path.resolve(THIS_DIR, 'workback-graph.mjs');
+const WORKBACK_CORE_PATH = path.resolve(THIS_DIR, 'workback-planner.mjs');
 const MCP_SHELL_PATH = path.resolve(THIS_DIR, '..', 'web', 'mcp-shell.html');
 const MCP_APP_JS_PATH = path.resolve(THIS_DIR, '..', 'web', 'mcp-app.js');
 const _fontCssCache = new Map();
@@ -22,6 +24,17 @@ function escapeHtmlScript(code) {
 
 function inlineRouterModule() {
   return fs.readFileSync(ROUTER_PATH, 'utf8').replace(/\bexport\s+function\b/g, 'function');
+}
+
+function inlineWorkbackCore() {
+  const stripEsm = (src) =>
+    src
+      .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];?\s*$/gm, '')
+      .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
+      .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
+  const graph = stripEsm(fs.readFileSync(WORKBACK_GRAPH_PATH, 'utf8'));
+  const planner = stripEsm(fs.readFileSync(WORKBACK_CORE_PATH, 'utf8'));
+  return `(function () {\n${graph}\n${planner}\n  window.__TK_WORKBACK_CORE__ = { classifyWorkbackReadiness, buildWorkbackGraph, computeWorkbackPlan, formatWorkbackSummary };\n})();`;
 }
 
 function buildArbuxFontCss(baseWeb) {
@@ -66,6 +79,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
   ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],
+  ['{{MM_WORKBACK_JS}}', 'mm-workback.js'],
   ['{{SETUP_REPAIR_UI_JS}}', 'setup-repair-ui.js'],
   ['{{PASSKEY_CLIENT_JS}}', 'passkey-client.js'],
   ['{{SETTINGS_DIALOG_JS}}', 'settings-dialog.js'],
@@ -86,6 +100,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{SETTINGS_DIALOG_CSS}}', () => readOpt(path.join(baseWeb, 'settings-dialog.css')))
     .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))
     .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()))
+    .replace('{{WORKBACK_CORE_JS}}', () => escapeHtmlScript(inlineWorkbackCore()))
     .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));
 
   for (const [token, file] of SCRIPT_SLOTS) {
