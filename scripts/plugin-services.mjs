@@ -58,15 +58,24 @@ function readArgs(ctx, job) {
   }
 }
 
-/** Matches the job's script wherever it sits in an argument, and captures the folder in front of it. */
-function scriptPattern(job) {
-  return new RegExp(`(/[^\\s'"]*)/${job.script.replaceAll('.', '\\.')}(?![\\w.])`);
+/**
+ * Splits an argument around the job's script: a whole path to a real file, or a plain absolute path inside a shell
+ * command. Returns null for a path it could only match in part, such as one that starts with `$HOME`.
+ */
+function splitAtScript(job, arg) {
+  if (arg.startsWith('/') && arg.endsWith(`/${job.script}`) && fs.existsSync(arg)) {
+    return { before: '', folder: arg.slice(0, -job.script.length - 1), after: '' };
+  }
+  const found = new RegExp(`(^|[\\s'"=])(/[^\\s'"]*)/${job.script.replaceAll('.', '\\.')}(?![\\w.])`).exec(arg);
+  if (!found) return null;
+  const start = found.index + found[1].length;
+  return { before: arg.slice(0, start), folder: found[2], after: arg.slice(found.index + found[0].length) };
 }
 
 function folderOf(job, args) {
   for (const arg of args) {
-    const found = scriptPattern(job).exec(arg);
-    if (found) return found[1];
+    const split = splitAtScript(job, arg);
+    if (split) return split.folder;
   }
   return null;
 }
@@ -95,7 +104,8 @@ function waitUntilUp(ctx, job, folder) {
   ctx.tryRun('launchctl', ['kickstart', `${ctx.domain}/${job.label}`]);
   return ctx.waitFor(() => {
     const pid = pidOf(describe(ctx, job));
-    if (!pid || !ctx.tryRun('ps', ['-o', 'command=', '-p', pid])?.includes(`${folder}/`)) return false;
+    // -ww: without it, macOS shortens the command and the folder is cut off.
+    if (!pid || !ctx.tryRun('ps', ['-ww', '-o', 'command=', '-p', pid])?.includes(`${folder}/`)) return false;
     return Boolean(ctx.tryRun('lsof', ['-nP', '-a', '-p', pid, '-iTCP', '-sTCP:LISTEN'])?.trim());
   }, START_MS);
 }
@@ -104,7 +114,10 @@ function writePlist(ctx, job, releaseDir, args) {
   const file = plistPath(ctx, job);
   // Not named *.plist, so launchd never loads a half-written copy.
   const tmp = `${file}.tmp-${process.pid}`;
-  const next = args.map((arg) => arg.replace(scriptPattern(job), () => `${releaseDir}/${job.script}`));
+  const next = args.map((arg) => {
+    const split = splitAtScript(job, arg);
+    return split ? `${split.before}${releaseDir}/${job.script}${split.after}` : arg;
+  });
   try {
     fs.copyFileSync(file, tmp);
     ctx.run('plutil', ['-replace', 'ProgramArguments', '-json', JSON.stringify(next), tmp]);
@@ -139,11 +152,18 @@ function plan(ctx, releaseDir) {
   return { moves, report };
 }
 
+/** Never stop a backup or a watcher half-way. */
+function waitUntilIdle(ctx, job) {
+  if (job.name === 'web' || ctx.waitFor(() => !pidOf(describe(ctx, job)), BUSY_MS, 1_000)) return;
+  throw new Error(`${job.label} is still running, so try again when it has finished.`);
+}
+
 function putBack(ctx, touched) {
   const broken = [];
   for (const { job, folder, original } of touched) {
     try {
       fs.writeFileSync(plistPath(ctx, job), original);
+      waitUntilIdle(ctx, job);
       reload(ctx, job);
       if (job.name === 'web' && !waitUntilUp(ctx, job, folder)) broken.push(job.label);
     } catch {
@@ -159,15 +179,12 @@ function putBack(ctx, touched) {
  */
 export function moveServices(releaseDir, ctx = launchdContext()) {
   const { moves, report } = plan(ctx, releaseDir);
-  // Never stop a backup or a watcher half-way.
-  for (const { job } of moves.filter((move) => move.job.name !== 'web')) {
-    if (!ctx.waitFor(() => !pidOf(describe(ctx, job)), BUSY_MS, 1_000)) {
-      throw new Error(`${job.label} is still running. Nothing was changed; try again when it has finished.`);
-    }
-  }
+  for (const { job } of moves) waitUntilIdle(ctx, job);
   const touched = [];
   try {
     for (const move of moves) {
+      // Again, because a timer can fire while the web service restarts.
+      waitUntilIdle(ctx, move.job);
       touched.push(move);
       writePlist(ctx, move.job, releaseDir, move.args);
       reload(ctx, move.job);

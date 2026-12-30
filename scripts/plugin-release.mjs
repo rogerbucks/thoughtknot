@@ -170,6 +170,7 @@ export function runInstall(opts) {
 
   fs.mkdirSync(poolDir, { recursive: true });
   const stagingDir = path.join(poolDir, `.staging-${releaseId}-${process.pid}`);
+  let unused = stagingDir;
   try {
     copyDirClean(pkgDir, path.join(stagingDir, 'packages', 'thoughtknot'));
     copyDirClean(pluginSrc, path.join(stagingDir, 'plugins', 'thoughtknot'));
@@ -180,16 +181,18 @@ export function runInstall(opts) {
     const release = { version, tag: releaseId, commit, installedAt: new Date().toISOString() };
     fs.writeFileSync(path.join(stagingDir, 'release.json'), JSON.stringify(release, null, 2) + '\n', 'utf8');
     fs.renameSync(stagingDir, finalDir);
+    unused = finalDir;
     writeReleasePluginConfig(finalDir);
     // Services first: if they cannot run this release, `current` stays on the old one.
     const services = switchServices(opts, finalDir);
+    unused = null;
     const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
     const prevTarget = readLinkTarget(currentLink);
     if (prevTarget && prevTarget !== finalDir && fs.existsSync(prevTarget)) atomicSymlink(previousLink, prevTarget);
     atomicSymlink(currentLink, finalDir);
     return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services });
   } catch (err) {
-    fs.rmSync(stagingDir, { recursive: true, force: true });
+    if (unused) fs.rmSync(unused, { recursive: true, force: true });
     throw err;
   }
 }
