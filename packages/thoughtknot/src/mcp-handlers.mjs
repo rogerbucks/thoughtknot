@@ -27,9 +27,10 @@ import {
   resolveDefaultVaultRoot,
 } from './mcp-html.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
-import { LIVE_MISSION_STORES, THOUGHTKNOT_TOOLS, ZONE } from './mcp-tools-schema.mjs';
+import { THOUGHTKNOT_TOOLS, ZONE } from './mcp-tools-schema.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
 import { inspectSetupState } from './setup-repair.mjs';
+import { deriveCollectionLists } from './type-registry.mjs';
 import { WATCHER_TEMPLATES } from './watcher-config.mjs';
 
 export { APP_URI, SERVER_INFO, buildMcpAppHtml, expandHome, loadUserConfig, loadUserStudioConfig };
@@ -40,7 +41,7 @@ function makeId(prefix) {
 
 async function loadSqlCipherStores(sqlcipherAdapter) {
   const missionStores = {};
-  for (const st of LIVE_MISSION_STORES) {
+  for (const st of deriveCollectionLists().LIVE_MISSION_STORES) {
     const rows = await sqlcipherAdapter.list({ zone: ZONE, store: st });
     missionStores[st] = rows.map((r) => normalizeMissionRecord(r, st));
   }
@@ -105,20 +106,13 @@ async function collectStudioSnapshot(
     sqlcipherConfigured,
   );
   const readLocal = !sqlcipherConnected && !sqlcipherConfigured;
-  const pick = (n) =>
-    sqlcipherConnected
-      ? Array.isArray(missionStores[n])
-        ? missionStores[n]
-        : []
-      : readLocal
-        ? store.list(ZONE, n)
-        : [];
-  const [goals, outcomes, now, risks, issues] = ['goals', 'outcomes', 'now', 'risks', 'issues'].map(pick);
   if (!sqlcipherConnected) {
-    for (const ls of ['schedule', 'recurring_items', 'contracts', 'people', 'situations']) {
+    for (const ls of deriveCollectionLists().LIVE_MISSION_STORES) {
       missionStores[ls] = readLocal ? store.list(ZONE, ls) : [];
     }
   }
+  const pick = (n) => (Array.isArray(missionStores[n]) ? missionStores[n] : []);
+  const [goals, outcomes, now, risks, issues] = ['goals', 'outcomes', 'now', 'risks', 'issues'].map(pick);
   const questions = store.list(ZONE, 'questions');
   const sources = store.list(ZONE, 'sources');
   const comments = store.list(ZONE, 'comments');

@@ -132,22 +132,39 @@ test('collectStudioSnapshot reads each LIVE_MISSION_STORE once, skips stale loca
     assert.equal(snap.journal[0].id, 'ver-074');
     assert.equal(snap.journal[59].id, 'ver-015');
 
-    // Pagination on thoughtknot_list: backwards-compatible when omitted, reports total/truncated when paginated.
-    const unpaged = (await callTool(mcp, 2, 'thoughtknot_list', { collection: 'journal' })).result.structuredContent;
-    assert.equal(unpaged.count, 75);
-    assert.equal(unpaged.truncated, undefined);
+    // Pagination on thoughtknot_list: defaults to limit=50/offset=0 with total/hasMore metadata, caps at 200.
+    const defaultPage = await callTool(mcp, 2, 'thoughtknot_list', { collection: 'journal' });
+    assert.equal(defaultPage.result.structuredContent.count, 50);
+    assert.equal(defaultPage.result.structuredContent.total, 75);
+    assert.equal(defaultPage.result.structuredContent.offset, 0);
+    assert.equal(defaultPage.result.structuredContent.limit, 50);
+    assert.equal(defaultPage.result.structuredContent.hasMore, true);
+    assert.equal(defaultPage.result.structuredContent.truncated, true);
+    assert.equal(
+      defaultPage.result.content[0].text.includes('"records"'),
+      false,
+      'text must be concise 1-line summary',
+    );
 
     const page1 = (await callTool(mcp, 3, 'thoughtknot_list', { collection: 'journal', limit: 10, offset: 5 })).result
       .structuredContent;
     assert.equal(page1.count, 10);
     assert.equal(page1.total, 75);
     assert.equal(page1.offset, 5);
+    assert.equal(page1.hasMore, true);
     assert.equal(page1.truncated, true);
 
     const tail = (await callTool(mcp, 4, 'thoughtknot_list', { collection: 'journal', limit: 20, offset: 70 })).result
       .structuredContent;
     assert.equal(tail.count, 5);
+    assert.equal(tail.hasMore, false);
     assert.equal(tail.truncated, false);
+
+    const capped = (await callTool(mcp, 5, 'thoughtknot_list', { collection: 'journal', limit: 999 })).result
+      .structuredContent;
+    assert.equal(capped.limit, 200);
+    assert.equal(capped.count, 75);
+    assert.equal(capped.hasMore, false);
   } finally {
     mcp.close();
     coord.close();

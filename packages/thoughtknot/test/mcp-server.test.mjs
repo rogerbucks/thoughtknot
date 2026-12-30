@@ -170,7 +170,7 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
         },
       },
     });
-    assert.equal(n1.result.structuredContent.record.trust_status, 'not checked');
+    assert.equal(n1.result.structuredContent.trust_status, 'not checked');
 
     const n2 = await handleRequest({
       jsonrpc: '2.0',
@@ -181,7 +181,7 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
         arguments: { id: 'note-beta', name: 'MCP Bridge', note: 'Connects Gemini cleanly' },
       },
     });
-    assert.equal(n2.result.structuredContent.record.trust_status, 'not checked');
+    assert.equal(n2.result.structuredContent.trust_status, 'not checked');
 
     const c1 = await handleRequest({
       jsonrpc: '2.0',
@@ -192,7 +192,7 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
         arguments: { id: 'rel-1', from: 'note-alpha', to: 'note-beta', label: 'uses', why: 'Tier 2 research only' },
       },
     });
-    assert.equal(c1.result.structuredContent.record.trust_status, 'not checked');
+    assert.equal(c1.result.structuredContent.trust_status, 'not checked');
 
     // 4. Search & open_thoughtknot return live structuredContent.
     const srch = await handleRequest({
@@ -397,7 +397,7 @@ test('Unified Review Inbox surfaces signals (feeds), not-checked intake/AI propo
         arguments: { id: 'note-1', name: 'Draft finding', note: 'Needs human check' },
       },
     });
-    assert.equal(noteProp.result.structuredContent.record.trust_status, 'not checked');
+    assert.equal(noteProp.result.structuredContent.trust_status, 'not checked');
 
     const commSave = await handleRequest({
       jsonrpc: '2.0',

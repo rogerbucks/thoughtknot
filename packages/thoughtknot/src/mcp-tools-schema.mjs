@@ -1,6 +1,6 @@
 // MCP tool catalog and collection allowlists for ThoughtKnot (Tier 2 research only).
 import { APP_URI } from './mcp-html.mjs';
-import { DATA_MCP_TOOLS } from './mcp-data-tools.mjs';
+import { DATA_MCP_TOOLS } from './mcp-data-tools-schema.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 import { WATCHER_MCP_TOOLS } from './watcher-mcp.mjs';
 import { WORKBACK_MCP_TOOLS } from './workback-mcp.mjs';
@@ -53,8 +53,13 @@ export const THOUGHTKNOT_TOOLS = [
       properties: {
         collection: { type: 'string' },
         topic: { type: 'string' },
-        limit: { type: 'integer', minimum: 1, maximum: 500 },
-        offset: { type: 'integer', minimum: 0 },
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 200,
+          description: 'Max records per page (default 50, max 200).',
+        },
+        offset: { type: 'integer', minimum: 0, description: 'Zero-based start offset (default 0).' },
       },
     },
   },
@@ -253,7 +258,14 @@ export const THOUGHTKNOT_TOOLS = [
     inputSchema: {
       type: 'object',
       required: ['collection', 'id'],
-      properties: { collection: { type: 'string' }, id: { type: 'string' } },
+      properties: {
+        collection: { type: 'string' },
+        id: { type: 'string' },
+        expectedEtag: {
+          type: 'string',
+          description: 'Optimistic concurrency ETag required when deleting live SQLCipher Mission records.',
+        },
+      },
     },
     _meta: { ui: { visibility: ['app'] } },
   },

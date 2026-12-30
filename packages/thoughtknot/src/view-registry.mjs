@@ -106,7 +106,7 @@ export const BUILTIN_VIEWS = Object.freeze([
     researchScoped: false,
     publishable: false,
     supportsNotes: true,
-    stores: Object.freeze(['watchers', 'items', 'sources', 'risks']),
+    stores: Object.freeze(['recipes', 'items', 'sources', 'risks']),
     group: 'research',
   }),
   Object.freeze({

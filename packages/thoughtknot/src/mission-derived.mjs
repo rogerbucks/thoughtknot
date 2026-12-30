@@ -1,7 +1,7 @@
 // Pure, zero-dependency Mission derived rollup engine over LIVE_MISSION_STORES (#3188).
 // Computes strategy, finance, governance lenses, schedule, situations, people, proof_registry, and 5-lens atlas.
 
-import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
+import { deriveCollectionLists } from './type-registry.mjs';
 import {
   computeAssetsRollup,
   computeContractsRollup,
@@ -365,7 +365,7 @@ export async function loadMissionDerivedFromAdapter(adapter, opts = {}) {
   const { preloadedStores = null, ...derivedOpts } = opts;
   const stores = preloadedStores && typeof preloadedStores === 'object' ? preloadedStores : {};
   if (!preloadedStores) {
-    for (const storeName of LIVE_MISSION_STORES) {
+    for (const storeName of deriveCollectionLists().LIVE_MISSION_STORES) {
       stores[storeName] = await adapter.list({ zone: 'research', store: storeName });
     }
   }
