@@ -9,6 +9,8 @@ import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROUTER_PATH = path.resolve(THIS_DIR, 'router.mjs');
+const TYPE_REGISTRY_DEFS_PATH = path.resolve(THIS_DIR, 'type-registry-defs.mjs');
+const TYPE_REGISTRY_PATH = path.resolve(THIS_DIR, 'type-registry.mjs');
 const WORKBACK_GRAPH_PATH = path.resolve(THIS_DIR, 'workback-graph.mjs');
 const WORKBACK_CORE_PATH = path.resolve(THIS_DIR, 'workback-planner.mjs');
 const MCP_SHELL_PATH = path.resolve(THIS_DIR, '..', 'web', 'mcp-shell.html');
@@ -26,14 +28,22 @@ function inlineRouterModule() {
   return fs.readFileSync(ROUTER_PATH, 'utf8').replace(/\bexport\s+function\b/g, 'function');
 }
 
+function stripEsmModule(src) {
+  return src
+    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];?\s*$/gm, '')
+    .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
+    .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
+}
+
+function inlineTypeRegistry() {
+  const defs = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_DEFS_PATH, 'utf8'));
+  const reg = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_PATH, 'utf8'));
+  return `(function () {\n${defs}\n${reg}\n  window.__TK_TYPE_REGISTRY__ = { BUILTIN_TYPES, registerDataType, getTypeDef, listTypes, deriveCollectionLists, buildDefaultRecord, extractSearchableText, getQueryableFieldKeys };\n})();`;
+}
+
 function inlineWorkbackCore() {
-  const stripEsm = (src) =>
-    src
-      .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];?\s*$/gm, '')
-      .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
-      .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
-  const graph = stripEsm(fs.readFileSync(WORKBACK_GRAPH_PATH, 'utf8'));
-  const planner = stripEsm(fs.readFileSync(WORKBACK_CORE_PATH, 'utf8'));
+  const graph = stripEsmModule(fs.readFileSync(WORKBACK_GRAPH_PATH, 'utf8'));
+  const planner = stripEsmModule(fs.readFileSync(WORKBACK_CORE_PATH, 'utf8'));
   return `(function () {\n${graph}\n${planner}\n  window.__TK_WORKBACK_CORE__ = { classifyWorkbackReadiness, buildWorkbackGraph, computeWorkbackPlan, formatWorkbackSummary };\n})();`;
 }
 
@@ -107,7 +117,10 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     html = html.replace(token, () => escapeHtmlScript(readOpt(path.join(baseWeb, file))));
   }
   const appJs = escapeHtmlScript(readOpt(path.join(baseWeb, 'mcp-app.js')) || readOpt(MCP_APP_JS_PATH));
-  return html.replace('{{APP_JS}}', () => appJs).replace('{{BRIDGE_JS}}', () => escapeHtmlScript(mcpBridgeJs));
+  return html
+    .replace('{{TYPE_REGISTRY_JS}}', () => escapeHtmlScript(inlineTypeRegistry()))
+    .replace('{{APP_JS}}', () => appJs)
+    .replace('{{BRIDGE_JS}}', () => escapeHtmlScript(mcpBridgeJs));
 }
 
 export function expandHome(filePath, homeDir = os.homedir()) {

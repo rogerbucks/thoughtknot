@@ -15,16 +15,12 @@ import {
 } from './intake-validate.mjs';
 import { Refusal, isPlainObject, isSafeId, tierForZone } from './schema.mjs';
 import { extractCsvStatement, extractEmailEml, extractPdfText, inferStatementMetadata } from './statement-extract.mjs';
+import { deriveCollectionLists } from './type-registry.mjs';
 
 const MAX_NOTE_RECORD_CHARS = 120_000;
 const MAX_PAGE_SPANS = 100;
 
-export const RESEARCH_CITING_COLLECTIONS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
-export const PLANNING_CITING_COLLECTIONS = new Set(
-  'goals,outcomes,strategic_goals,outcome_specs,now,schedule,recurring_items,spend_ongoing,spend_one_off,assets,contracts,people,risks,issues,situations'.split(
-    ',',
-  ),
-);
+export const { RESEARCH_CITING_COLLECTIONS, PLANNING_CITING_COLLECTIONS } = deriveCollectionLists();
 export const CITABLE_TARGET_COLLECTIONS = new Set([...RESEARCH_CITING_COLLECTIONS, ...PLANNING_CITING_COLLECTIONS]);
 
 export function buildPageTextSpans(pages, { sourceFile, sha256, maxSpans = MAX_PAGE_SPANS } = {}) {

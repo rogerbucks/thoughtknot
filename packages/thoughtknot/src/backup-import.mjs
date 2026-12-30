@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Deterministic ThoughtKnot backup importer (CLI + library).
-// Imports all 27 collections + recycle bin + versions into the open-file vault,
+// Imports all 47 collections + recycle bin + versions into the open-file vault,
 // sealing bin & versions with AES-256-GCM when importing into private/.
-// Kept binary files in backup.files are counted and reported honestly as skipped
-// (binary attachment extraction is handled separately).
+// Kept binary files in top-level backup.files are counted and reported honestly as skipped
+// (binary attachment extraction is handled separately). Unknown collections are reported explicitly.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -12,8 +12,26 @@ import { fileURLToPath } from 'node:url';
 import { sealBuffer } from './crypto-vault.mjs';
 import { resolveConfigDir } from './mcp-html.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
-import { RESTORED_COLLECTIONS, Refusal, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
+import { ALL_COLLECTIONS, Refusal, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
 import { VaultStore } from './vault-store.mjs';
+
+const KNOWN_COLLECTIONS = new Set(ALL_COLLECTIONS);
+const BACKUP_META_KEYS = new Set([
+  'format',
+  'version',
+  'schemaVersion',
+  'app',
+  'bin',
+  'versions',
+  'files',
+  'collections',
+  'meta',
+  'exportedAt',
+  'createdAt',
+  'updatedAt',
+  'note',
+  'summary',
+]);
 
 function fingerprint(obj) {
   const copy = { ...obj };
@@ -28,9 +46,12 @@ function collectRecordsFromBackup(backup) {
   if (!isPlainObject(backup)) {
     throw new Refusal('schema', 'Backup file must contain a JSON object.');
   }
-  const sourceMap = isPlainObject(backup.collections) ? backup.collections : backup;
+  const hasNested = isPlainObject(backup.collections);
+  const sourceMap = hasNested ? backup.collections : backup;
   const records = [];
-  for (const collection of RESTORED_COLLECTIONS) {
+  for (const collection of ALL_COLLECTIONS) {
+    // Top-level backup.files holds binary file metadata reported separately as filesSkipped.
+    if (collection === 'files' && !hasNested) continue;
     const raw = sourceMap[collection];
     if (!raw) continue;
     if (Array.isArray(raw)) {
@@ -43,11 +64,20 @@ function collectRecordsFromBackup(backup) {
       }
     }
   }
-  return records;
+  const skippedCollections = [];
+  for (const [key, val] of Object.entries(sourceMap)) {
+    if (KNOWN_COLLECTIONS.has(key)) continue;
+    if (!hasNested && BACKUP_META_KEYS.has(key)) continue;
+    if (Array.isArray(val) || isPlainObject(val)) {
+      const count = Array.isArray(val) ? val.length : Object.keys(val).length;
+      skippedCollections.push({ collection: key, count, reason: 'Unknown collection not in registry.' });
+    }
+  }
+  return { records, skippedCollections };
 }
 
 export function planBackupImport(store, backup, { zone = 'research' } = {}) {
-  const entries = collectRecordsFromBackup(backup);
+  const { records: entries, skippedCollections } = collectRecordsFromBackup(backup);
   const plan = {
     zone,
     totalInFile: entries.length,
@@ -55,6 +85,7 @@ export function planBackupImport(store, backup, { zone = 'research' } = {}) {
     toReplace: [],
     unchanged: [],
     skipped: [],
+    skippedCollections,
     binCount: Array.isArray(backup.bin) ? backup.bin.length : 0,
     versionsCount: Array.isArray(backup.versions) ? backup.versions.length : 0,
     filesSkipped: Array.isArray(backup.files) ? backup.files.length : 0,
@@ -118,11 +149,13 @@ export function applyBackupImport(store, backup, { zone = 'research', dryRun = f
         replace: plan.toReplace.length,
         unchanged: plan.unchanged.length,
         skipped: plan.skipped.length,
+        skippedCollections: plan.skippedCollections.length,
         bin: plan.binCount,
         versions: plan.versionsCount,
         filesSkipped: plan.filesSkipped,
       },
       skipped: plan.skipped,
+      skippedCollections: plan.skippedCollections,
     };
   }
 
@@ -157,12 +190,14 @@ export function applyBackupImport(store, backup, { zone = 'research', dryRun = f
       replaced: plan.toReplace.length,
       unchanged: plan.unchanged.length,
       skipped: plan.skipped.length,
+      skippedCollections: plan.skippedCollections.length,
       binSaved,
       versionsSaved,
       filesSkipped: plan.filesSkipped,
       indexed: indexResult.indexed,
     },
     skipped: plan.skipped,
+    skippedCollections: plan.skippedCollections,
   };
 }
 

@@ -1,69 +1,17 @@
 // Shared schema constants, 3-layer metadata helpers, span checks, and save validation.
 // Zero external dependencies; aligned with backbone v1.1 and ThoughtKnot's trust rules.
 import { validateSpanWith } from './schema-spans.mjs';
+import { deriveCollectionLists } from './type-registry.mjs';
 
-export const WORKSPACE_COLLECTIONS = Object.freeze([
-  'topics',
-  'items',
-  'relations',
-  'questions',
-  'plans',
-  'sources',
-  'reviews',
-  'boardels',
-  'layout',
-  'pages',
-  'containers',
-  'comments',
-  'outputs',
-  'decisions',
-  'feedback',
-  'feeds',
-  'provenance',
-]);
-
-export const LATER_COLLECTIONS = Object.freeze([
-  'placements',
-  'sections',
-  'livelists',
-  'recipes',
-  'layouts',
-  'templates',
-  'captures',
-  'highlights',
-  'copies',
-  'missions',
-]);
-
-export const MISSION_COLLECTIONS = Object.freeze([
-  'now',
-  'outcomes',
-  'strategic_goals',
-  'outcome_specs',
-  'recurring_items',
-  'schedule',
-  'spend_ongoing',
-  'spend_one_off',
-  'assets',
-  'contracts',
-  'people',
-  'glossary',
-  'risks',
-  'issues',
-  'situations',
-]);
-export const RESTORED_COLLECTIONS = Object.freeze([...WORKSPACE_COLLECTIONS, ...LATER_COLLECTIONS]);
-export const ALL_COLLECTIONS = Object.freeze([
-  ...RESTORED_COLLECTIONS,
-  ...MISSION_COLLECTIONS,
-  'page_presets',
-  'files',
-  'journal',
-  'goals',
-  'entities',
-]);
-export const REV_CHECKED_COLLECTIONS = new Set(WORKSPACE_COLLECTIONS.filter((c) => c !== 'provenance'));
-export const TRUSTED_COLLECTIONS = new Set(['items', 'relations', 'sources']);
+export const {
+  WORKSPACE_COLLECTIONS,
+  LATER_COLLECTIONS,
+  MISSION_COLLECTIONS,
+  RESTORED_COLLECTIONS,
+  ALL_COLLECTIONS,
+  REV_CHECKED_COLLECTIONS,
+  TRUSTED_COLLECTIONS,
+} = deriveCollectionLists();
 
 export const TRUST_LABELS = Object.freeze(['not checked', 'my link', 'official']);
 export const PRIVACY_TIERS = Object.freeze(['tier1_private', 'tier2_research']);

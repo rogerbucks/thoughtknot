@@ -2,22 +2,16 @@
 // Disk-backed hot-reload, zero innerHTML, 100%-width floating cards + slide-over editor drawer.
 (function () {
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
-  const STORE_META = [
-    ['all', 'All Stores'],
-    ['goals', '🎯 Goals'],
-    ['outcomes', '🏁 Outcomes'],
-    ['strategic_goals', '🧭 Strategy'],
-    ['now', '⚡ Now'],
-    ['risks', '⚠ Risks'],
-    ['issues', '🔥 Issues'],
-    ['situations', '📌 Situations'],
-    ['schedule', '📅 Schedule'],
-    ['spend_ongoing', '💳 Spend'],
-    ['contracts', '📄 Contracts'],
-    ['assets', '🖥 Assets'],
-    ['people', '👥 People'],
-    ['glossary', '📖 Glossary'],
-  ];
+  const TYPE_REG = window.__TK_TYPE_REGISTRY__ || null;
+  const STORE_META = TYPE_REG
+    ? [
+        ['all', 'All Stores'],
+        ...TYPE_REG.listTypes({ liveMission: true })
+          .slice()
+          .sort((a, b) => (a.liveOrder ?? 999) - (b.liveOrder ?? 999))
+          .map((d) => [d.id, d.icon + ' ' + d.label]),
+      ]
+    : [['all', 'All Stores']];
 
   const state = {
     lens: 'dashboard',
@@ -504,16 +498,19 @@
       addBtn.type = 'button';
       addBtn.onclick = async () => {
         const id = uid(state.missionStore.slice(0, 3));
+        const record = TYPE_REG
+          ? TYPE_REG.buildDefaultRecord(state.missionStore, { id, topic: state.activeTopic })
+          : {
+              id,
+              topic: state.activeTopic,
+              title: 'New ' + state.missionStore.replace(/_/g, ' '),
+              status: 'active',
+              trust_status: 'not checked',
+              rev: 1,
+            };
         const res = await callTool('thoughtknot_app_save', {
           collection: state.missionStore,
-          record: {
-            id,
-            topic: state.activeTopic,
-            title: 'New ' + state.missionStore.replace(/_/g, ' '),
-            status: 'active',
-            trust_status: 'not checked',
-            rev: 1,
-          },
+          record,
         });
         applySnapshot(res.structuredContent);
       };
@@ -1024,51 +1021,136 @@
     }
   }
 
+  function buildTypedFieldControl(field, rec) {
+    const labelText = field.label + (field.unit ? ' (' + field.unit + ')' : '');
+    const wrap = mk('label', '', labelText);
+    const val = rec[field.key];
+    let control;
+    let read;
+
+    if (field.type === 'textarea') {
+      control = mk('textarea');
+      control.rows = 4;
+      control.value = val === undefined || val === null ? '' : String(val);
+      read = () => control.value;
+    } else if (field.type === 'number') {
+      control = mk('input');
+      control.type = 'number';
+      control.step = 'any';
+      control.value = val === undefined || val === null || val === '' ? '' : String(val);
+      read = () => (control.value === '' ? undefined : Number(control.value));
+    } else if (field.type === 'date') {
+      control = mk('input');
+      control.type = 'date';
+      control.value = typeof val === 'string' ? val.slice(0, 10) : '';
+      read = () => control.value || undefined;
+    } else if (field.type === 'select') {
+      control = mk('select');
+      const opts = Array.isArray(field.enum) ? field.enum.slice() : [];
+      if (val !== undefined && val !== null && val !== '' && !opts.includes(String(val))) {
+        opts.unshift(String(val));
+      }
+      if (!field.required) {
+        const emptyOpt = mk('option', '', '—');
+        emptyOpt.value = '';
+        control.appendChild(emptyOpt);
+      }
+      for (const opt of opts) {
+        const o = mk('option', '', opt);
+        o.value = opt;
+        o.selected = val !== undefined && val !== null && String(val) === opt;
+        control.appendChild(o);
+      }
+      read = () => control.value || undefined;
+    } else if (field.type === 'boolean') {
+      wrap.style.flexDirection = 'row';
+      wrap.style.alignItems = 'center';
+      wrap.style.gap = '8px';
+      control = mk('input');
+      control.type = 'checkbox';
+      control.checked = Boolean(val);
+      read = () => Boolean(control.checked);
+    } else if (field.type === 'tags') {
+      control = mk('input');
+      control.type = 'text';
+      control.placeholder = 'tag1, tag2';
+      control.value = Array.isArray(val) ? val.join(', ') : typeof val === 'string' ? val : '';
+      read = () =>
+        control.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+    } else {
+      control = mk('input');
+      control.type = 'text';
+      control.value = val === undefined || val === null ? '' : String(val);
+      read = () => control.value;
+    }
+
+    control.dataset.fieldKey = field.key;
+    control.dataset.fieldType = field.type;
+    if (field.required) control.required = true;
+    wrap.appendChild(control);
+    return { wrap, key: field.key, read };
+  }
+
   function openDrawer(collection, rec) {
     state.selected = { collection, rec };
     el.drawer.hidden = false;
-    el.insHead.textContent = collection + ' · ' + rec.id;
+    const typeDef = TYPE_REG ? TYPE_REG.getTypeDef(collection) : null;
+    el.insHead.textContent = (typeDef ? typeDef.icon + ' ' + typeDef.label : collection) + ' · ' + rec.id;
     el.insBody.textContent = '';
 
-    const titleKey =
-      rec.question !== undefined
-        ? 'question'
-        : rec.body !== undefined
-          ? 'body'
-          : rec.title !== undefined
-            ? 'title'
-            : rec.term !== undefined
-              ? 'term'
-              : 'name';
-    const bodyKey =
-      rec.answer !== undefined
-        ? 'answer'
-        : rec.definition !== undefined
-          ? 'definition'
-          : rec.summary !== undefined
-            ? 'summary'
-            : rec.mitigation !== undefined
-              ? 'mitigation'
-              : 'note';
-
-    const l1 = mk('label', '', titleKey);
-    const f1 = mk('input');
-    f1.value = rec[titleKey] || '';
-    l1.appendChild(f1);
-
-    const l2 = mk('label', '', bodyKey);
-    const f2 = mk('textarea');
-    f2.rows = 5;
-    f2.value = rec[bodyKey] || '';
-    l2.appendChild(f2);
+    const bindings = [];
+    if (typeDef && Array.isArray(typeDef.fields) && typeDef.fields.length > 0) {
+      for (const field of typeDef.fields) {
+        const b = buildTypedFieldControl(field, rec);
+        bindings.push(b);
+        el.insBody.appendChild(b.wrap);
+      }
+    } else {
+      const titleKey =
+        rec.question !== undefined
+          ? 'question'
+          : rec.body !== undefined
+            ? 'body'
+            : rec.title !== undefined
+              ? 'title'
+              : rec.term !== undefined
+                ? 'term'
+                : 'name';
+      const bodyKey =
+        rec.answer !== undefined
+          ? 'answer'
+          : rec.definition !== undefined
+            ? 'definition'
+            : rec.summary !== undefined
+              ? 'summary'
+              : rec.mitigation !== undefined
+                ? 'mitigation'
+                : 'note';
+      const b1 = buildTypedFieldControl({ key: titleKey, label: titleKey, type: 'text' }, rec);
+      const b2 = buildTypedFieldControl({ key: bodyKey, label: bodyKey, type: 'textarea' }, rec);
+      bindings.push(b1, b2);
+      el.insBody.appendChild(b1.wrap);
+      el.insBody.appendChild(b2.wrap);
+    }
 
     const row = mk('div', 'mm-icon-group');
     const bSave = mk('button', 'mm-icon-btn active', '💾 Save to SQLCipher');
     bSave.type = 'button';
     bSave.onclick = async () => {
       const next = Object.assign({}, rec, { rev: (rec.rev || 0) + 1 });
-      next[titleKey] = f1.value;
-      if (f2.value || rec[bodyKey] !== undefined) next[bodyKey] = f2.value;
+      for (const b of bindings) {
+        const v = b.read();
+        if (v === undefined) {
+          if (rec[b.key] !== undefined) delete next[b.key];
+        } else if (v === '' && rec[b.key] === undefined) {
+          continue;
+        } else {
+          next[b.key] = v;
+        }
+      }
       const res = await callTool('thoughtknot_app_save', { collection, record: next });
       el.drawer.hidden = true;
       applySnapshot(res.structuredContent);
@@ -1084,8 +1166,6 @@
     };
     row.appendChild(bSave);
     row.appendChild(bDel);
-    el.insBody.appendChild(l1);
-    el.insBody.appendChild(l2);
     el.insBody.appendChild(row);
 
     // Stage 6: Change-as-Meant / Annotation Quick-Box inside Slide-Over Drawer
