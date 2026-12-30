@@ -400,6 +400,25 @@
     stack.style.flexDirection = 'column';
     stack.style.gap = '14px';
 
+    if (state.lens === 'mission' && window.__TK_WORKBACK__) {
+      const wbBar = mk('div', 'mm-card wb-strategy-bar');
+      wbBar.appendChild(mk('span', 'mm-sub', 'Trace prerequisites backwards from active goals to today.'));
+      const wbBtn = mk('button', 'mm-icon-btn active', '⏪ Work-Back Plan');
+      wbBtn.type = 'button';
+      wbBtn.onclick = () => {
+        state.lens = 'plan';
+        state.lastWorkspaceLens = 'plan';
+        state.publishContext = 'plan';
+        renderAll();
+        const card = document.getElementById('workbackPlannerCard');
+        if (card && typeof card.scrollIntoView === 'function') {
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+      wbBar.appendChild(wbBtn);
+      stack.appendChild(wbBar);
+    }
+
     // 1. Real Pan/Zoom Portfolio Map + 5-Lens Connection Atlas Switcher + Shape Up Hill + Situations
     const goalsList = getStoreList('goals');
     const st2 = window.__TK_STAGE2__;
@@ -1321,7 +1340,7 @@
     else if (state.lens === 'plan') {
       const st3 = window.__TK_STAGE3__;
       const planTl = window.__TK_PLAN_TIMELINE__;
-      if (st3 || planTl) {
+      if (st3 || planTl || window.__TK_WORKBACK__) {
         const stack = mk('div');
         stack.style.display = 'flex';
         stack.style.flexDirection = 'column';
@@ -1334,6 +1353,53 @@
               contracts: getStoreList('contracts'),
               nowItems: getStoreList('now'),
               onSelect: (s, r) => openDrawer(s, r),
+            }),
+          );
+        }
+        if (window.__TK_WORKBACK__) {
+          const wbStores = {};
+          for (const k of [
+            'goals',
+            'strategic_goals',
+            'outcomes',
+            'outcome_specs',
+            'now',
+            'schedule',
+            'risks',
+            'issues',
+          ]) {
+            wbStores[k] = getStoreList(k);
+          }
+          wbStores.decisions = state.decisions;
+          wbStores.items = state.items;
+          stack.appendChild(
+            window.__TK_WORKBACK__.renderWorkbackCard({
+              stores: wbStores,
+              relations: state.allRelations.length > 0 ? state.allRelations : state.relations,
+              derived: state.derived,
+              activeTopic: state.activeTopic,
+              onSelect: (s, r) => openDrawer(s, r),
+              onAcceptProposal: async (proposal) => {
+                const res = await callTool('thoughtknot_app_save', {
+                  collection: 'now',
+                  record: {
+                    id: uid('wb'),
+                    topic: state.activeTopic,
+                    title: proposal.title,
+                    summary: proposal.why || proposal.summary || '',
+                    why: proposal.why || '',
+                    owner: proposal.owner || '',
+                    due: proposal.due || '',
+                    goal_ids: Array.isArray(proposal.goal_ids) ? proposal.goal_ids : [],
+                    status: 'open',
+                    trust_status: 'not checked',
+                    source: 'workback_proposal',
+                    rev: 1,
+                  },
+                });
+                applySnapshot(res.structuredContent);
+                setStatus('Added work-back proposal to Now (not checked).');
+              },
             }),
           );
         }

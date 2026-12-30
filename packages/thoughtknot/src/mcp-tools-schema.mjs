@@ -1,6 +1,7 @@
 // MCP tool catalog and collection allowlists for ThoughtKnot (Tier 2 research only).
 import { APP_URI } from './mcp-html.mjs';
 import { WATCHER_MCP_TOOLS } from './watcher-mcp.mjs';
+import { WORKBACK_MCP_TOOLS } from './workback-mcp.mjs';
 
 export const ZONE = 'research';
 
@@ -364,6 +365,7 @@ export const THOUGHTKNOT_TOOLS = [
     _meta: { ui: { visibility: ['app'] } },
   },
   ...WATCHER_MCP_TOOLS,
+  ...WORKBACK_MCP_TOOLS,
 ];
 
 export const STUDIO_TOOLS = THOUGHTKNOT_TOOLS;

@@ -10,6 +10,7 @@ import { assertLiveMissionWrite, readLiveOrLocalGet, readLiveOrLocalList } from 
 import { dispatchMcpCoreRequest } from './mcp-core-dispatch.mjs';
 import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
+import { handleWorkbackToolCall } from './workback-mcp.mjs';
 
 const okRes = (id, text, structuredContent) => ({
   jsonrpc: '2.0',
@@ -353,6 +354,15 @@ async function handleAppWriteTools(id, toolName, args, ctx) {
   return null;
 }
 
+const TOOL_HANDLERS = [
+  handleReadAndBackupTools,
+  handleProposeAndComposeTools,
+  handleReferenceTools,
+  handleConnectionTestTool,
+  handleWatcherToolCall,
+  handleWorkbackToolCall,
+  handleAppWriteTools,
+];
 export async function dispatchToolCall(id, toolName, args, ctx) {
   if (args.zone !== undefined && args.zone !== ZONE) {
     return {
@@ -362,25 +372,14 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
     };
   }
   try {
-    const r1 = await handleReadAndBackupTools(id, toolName, args, ctx);
-    if (r1) return r1;
-    const r2 = await handleProposeAndComposeTools(id, toolName, args, ctx);
-    if (r2) return r2;
-    const rRef = handleReferenceTools(id, toolName, args, ctx);
-    if (rRef) return rRef;
-    const rConn = await handleConnectionTestTool(id, toolName, args, ctx);
-    if (rConn) return rConn;
-    const rWatch = await handleWatcherToolCall(id, toolName, args, ctx);
-    if (rWatch) return rWatch;
-    const r3 = await handleAppWriteTools(id, toolName, args, ctx);
-    if (r3) return r3;
+    for (const fn of TOOL_HANDLERS) {
+      const res = await fn(id, toolName, args, ctx);
+      if (res) return res;
+    }
     if (toolName === 'thoughtknot_core_request') return dispatchMcpCoreRequest(id, args, ctx);
     return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${String(toolName)}` } };
   } catch (err) {
-    return {
-      jsonrpc: '2.0',
-      id,
-      result: { isError: true, content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }] },
-    };
+    const text = err instanceof Error ? err.message : String(err);
+    return { jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text }] } };
   }
 }
