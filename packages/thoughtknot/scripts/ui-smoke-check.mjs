@@ -3,7 +3,7 @@
 // Modes:
 //   --ephemeral (default)  Starts a temp server on a loopback port against a temp vault & configDir.
 //   --live <url>           Checks <url>/api/health and <url>/app over HTTP/HTTPS.
-//   --insecure             Allow self-signed/local dev TLS certs in --live mode only.
+//   --ca <path>            Trust an explicit CA or self-signed cert PEM file in --live HTTPS mode.
 //   --json / --quiet       Suppress human-readable SCRIPT REPORT footer for machine piping.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -11,6 +11,7 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
@@ -74,25 +75,94 @@ function stripJsComments(src) {
   return stripBlockComments(src, '/*', '*/').replace(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
 }
 
-function extractInlineScripts(html) {
-  const scripts = [];
-  const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-  let m;
-  while ((m = re.exec(html)) !== null) {
-    scripts.push(m[1] || '');
+function findTagOpenEnd(html, fromIdx) {
+  let quote = '';
+  for (let i = fromIdx; i < html.length; i += 1) {
+    const ch = html[i];
+    if (quote) {
+      if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      return i;
+    }
   }
-  return scripts;
+  return -1;
 }
 
-function stripScriptsAndStyles(html) {
-  return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ');
+function findTagClose(lowerHtml, tagName, fromIdx) {
+  const needle = `</${tagName}`;
+  let pos = fromIdx;
+  while (pos < lowerHtml.length) {
+    const idx = lowerHtml.indexOf(needle, pos);
+    if (idx === -1) return null;
+    const after = lowerHtml[idx + needle.length] || '';
+    if (!after || after === '>' || after === '/' || /\s/.test(after)) {
+      const end = lowerHtml.indexOf('>', idx + needle.length);
+      return { start: idx, end: end === -1 ? lowerHtml.length - 1 : end };
+    }
+    pos = idx + needle.length;
+  }
+  return null;
+}
+
+function scanHtmlTagBlocks(html, tagName) {
+  const lower = html.toLowerCase();
+  const needle = `<${tagName}`;
+  const blocks = [];
+  let pos = 0;
+  while (pos < lower.length) {
+    const openStart = lower.indexOf(needle, pos);
+    if (openStart === -1) break;
+    const after = lower[openStart + needle.length] || '';
+    if (after && after !== '>' && after !== '/' && !/\s/.test(after)) {
+      pos = openStart + needle.length;
+      continue;
+    }
+    const openEnd = findTagOpenEnd(html, openStart + needle.length);
+    if (openEnd === -1) {
+      blocks.push({ start: openStart, end: html.length, content: '' });
+      break;
+    }
+    const close = findTagClose(lower, tagName, openEnd + 1);
+    if (!close) {
+      blocks.push({ start: openStart, end: html.length, content: html.slice(openEnd + 1) });
+      break;
+    }
+    blocks.push({
+      start: openStart,
+      end: close.end + 1,
+      content: html.slice(openEnd + 1, close.start),
+    });
+    pos = close.end + 1;
+  }
+  return blocks;
+}
+
+export function extractInlineScripts(html) {
+  return scanHtmlTagBlocks(html, 'script').map((b) => b.content);
+}
+
+function stripHtmlTag(html, tagName) {
+  const blocks = scanHtmlTagBlocks(html, tagName);
+  if (!blocks.length) return html;
+  let out = '';
+  let cursor = 0;
+  for (const b of blocks) {
+    out += `${html.slice(cursor, b.start)} `;
+    cursor = b.end;
+  }
+  return out + html.slice(cursor);
+}
+
+export function stripScriptsAndStyles(html) {
+  let out = stripHtmlTag(html, 'script');
+  out = stripHtmlTag(out, 'style');
+  return stripBlockComments(out, '<!--', '-->');
 }
 
 function parseCliArgs(argv) {
-  const opts = { mode: 'ephemeral', liveUrl: '', insecure: false, json: false, quiet: false, help: false };
+  const opts = { mode: 'ephemeral', liveUrl: '', caPath: '', json: false, quiet: false, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--ephemeral') {
@@ -101,8 +171,9 @@ function parseCliArgs(argv) {
       opts.mode = 'live';
       opts.liveUrl = argv[++i] || '';
       if (!opts.liveUrl) throw new Error('--live requires a target URL.');
-    } else if (arg === '--insecure') {
-      opts.insecure = true;
+    } else if (arg === '--ca') {
+      opts.caPath = argv[++i] || '';
+      if (!opts.caPath) throw new Error('--ca requires a PEM file path.');
     } else if (arg === '--json') {
       opts.json = true;
     } else if (arg === '--quiet') {
@@ -113,8 +184,8 @@ function parseCliArgs(argv) {
       throw new Error(`Unknown option: ${arg}`);
     }
   }
-  if (opts.insecure && opts.mode !== 'live') {
-    throw new Error('--insecure is only valid with --live <url>.');
+  if (opts.caPath && opts.mode !== 'live') {
+    throw new Error('--ca is only valid with --live <url>.');
   }
   if (opts.mode === 'live') {
     const parsed = new URL(opts.liveUrl);
@@ -137,7 +208,7 @@ function printReport({ status, exitCode, summary, next, checks, json, quiet }) {
   console.log(`Consider next (for Sara): ${next}`);
 }
 
-function httpGet(targetUrl, { insecure = false, timeoutMs = 15_000 } = {}) {
+function httpGet(targetUrl, { ca = null, timeoutMs = 15_000 } = {}) {
   const u = new URL(targetUrl);
   const lib = u.protocol === 'https:' ? https : http;
   const reqOpts = {
@@ -146,7 +217,7 @@ function httpGet(targetUrl, { insecure = false, timeoutMs = 15_000 } = {}) {
     port: u.port || (u.protocol === 'https:' ? 443 : 80),
     path: `${u.pathname}${u.search}`,
     timeout: timeoutMs,
-    ...(u.protocol === 'https:' && insecure ? { rejectUnauthorized: false } : {}),
+    ...(u.protocol === 'https:' && ca ? { ca } : {}),
   };
   return new Promise((resolve, reject) => {
     const req = lib.request(reqOpts, (res) => {
@@ -303,12 +374,18 @@ async function runEphemeralSmoke() {
   return { checks, failures };
 }
 
-async function runLiveSmoke(liveUrl, { insecure }) {
+async function runLiveSmoke(liveUrl, { caPath = '' }) {
   const base = liveUrl.replace(/\/+$/, '');
   const failures = [];
   const checks = [];
+  let ca = null;
+  if (caPath) {
+    const resolvedCa = path.resolve(caPath);
+    if (!fs.existsSync(resolvedCa)) throw new Error(`CA certificate file not found: ${resolvedCa}`);
+    ca = [...tls.rootCertificates, fs.readFileSync(resolvedCa)];
+  }
 
-  const healthRes = await httpGet(`${base}/api/health`, { insecure });
+  const healthRes = await httpGet(`${base}/api/health`, { ca });
   if (healthRes.status !== 200) {
     failures.push(`GET /api/health returned HTTP ${healthRes.status}`);
   } else {
@@ -321,7 +398,7 @@ async function runLiveSmoke(liveUrl, { insecure }) {
   }
   checks.push('GET /api/health 200');
 
-  const appRes = await httpGet(`${base}/app`, { insecure });
+  const appRes = await httpGet(`${base}/app`, { ca });
   if (appRes.status !== 200) failures.push(`GET /app returned HTTP ${appRes.status}`);
   checkCsp(appRes.headers['content-security-policy'], 'GET /app', failures);
   checkHtmlSafetyAndCopy(appRes.text, 'GET /app', failures);
@@ -335,11 +412,11 @@ async function runLiveSmoke(liveUrl, { insecure }) {
 export async function runUiSmokeCli(argv = process.argv.slice(2)) {
   const opts = parseCliArgs(argv);
   if (opts.help) {
-    console.log('Usage: node scripts/ui-smoke-check.mjs [--ephemeral | --live <url> [--insecure]] [--json] [--quiet]');
+    console.log('Usage: node scripts/ui-smoke-check.mjs [--ephemeral | --live <url> [--ca <path>]] [--json] [--quiet]');
     return 0;
   }
   const { checks, failures } =
-    opts.mode === 'live' ? await runLiveSmoke(opts.liveUrl, { insecure: opts.insecure }) : await runEphemeralSmoke();
+    opts.mode === 'live' ? await runLiveSmoke(opts.liveUrl, { caPath: opts.caPath }) : await runEphemeralSmoke();
   const ok = failures.length === 0;
   const summary = ok
     ? `UI smoke (${opts.mode}) passed ${checks.length}/${checks.length} checks.`

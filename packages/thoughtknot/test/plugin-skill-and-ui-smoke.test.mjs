@@ -9,7 +9,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { extractInlineScripts, stripScriptsAndStyles } from '../scripts/ui-smoke-check.mjs';
+import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import { generateLocalTlsCert } from '../src/tls-setup.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -137,6 +140,81 @@ test('scripts/ui-smoke-check.mjs --live validates /api/health and /app on a runn
         encoding: 'utf8',
         timeout: 30_000,
       },
+    );
+    const parsed = JSON.parse(stdout);
+    assert.equal(parsed.status, 'OK');
+    assert.equal(parsed.exitCode, 0);
+    assert.equal(parsed.checks.length, 2);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('extractInlineScripts and stripScriptsAndStyles handle </script > end tags, unclosed tags, and comments', () => {
+  const html = [
+    '<scripts>not a script</scripts>',
+    '<script type="module" data-x=">">const a = 1;</script >',
+    '<script>const b = 2;</SCRIPT\t\nfoo>',
+    '<style>body::after{content:"Studio";}</style >',
+    '<!-- Studio comment <!-<!--nested-->-> -->',
+    '<p>ThoughtKnot Workspace</p>',
+  ].join('\n');
+
+  const scripts = extractInlineScripts(html);
+  assert.deepEqual(scripts, ['const a = 1;', 'const b = 2;']);
+
+  const stripped = stripScriptsAndStyles(html);
+  assert.equal(/\bStudio\b/.test(stripped), false);
+  assert.equal(stripped.includes('const a = 1'), false);
+  assert.equal(stripped.includes('ThoughtKnot Workspace'), true);
+
+  const unclosed = stripScriptsAndStyles('<p>Safe</p><script>Studio');
+  assert.equal(/\bStudio\b/.test(unclosed), false);
+  assert.equal(unclosed.includes('Safe'), true);
+});
+
+test('ui-smoke-check.mjs keeps TLS verification enabled, validates --ca, and rejects --insecure', async () => {
+  const src = fs.readFileSync(UI_SMOKE_PATH, 'utf8');
+  assert.equal(/\brejectUnauthorized\b/.test(src), false, 'ui-smoke-check.mjs must never disable TLS verification');
+  assert.equal(/<(?:script|style)\\b/.test(src), false, 'ui-smoke-check.mjs must not use regex HTML tag filtering');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-tls-smoke-test-'));
+  const vaultRoot = path.join(tmpDir, 'vault');
+  const configDir = path.join(tmpDir, 'config');
+  fs.mkdirSync(vaultRoot, { recursive: true });
+  fs.mkdirSync(configDir, { recursive: true });
+  const settingsStore = new AppSettingsStore({ configDir });
+  const gen = generateLocalTlsCert({ tlsDir: path.join(configDir, 'tls'), mode: 'openssl', settingsStore });
+  const researchKeyHex = crypto.randomBytes(32).toString('hex');
+  const { server } = createStudioServer({ vaultRoot, configDir, settingsStore, autoLockMs: 0, researchKeyHex });
+
+  try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const addr = server.address();
+    const liveUrl = `https://127.0.0.1:${addr.port}`;
+
+    // Untrusted self-signed cert must fail when --ca is omitted
+    await assert.rejects(
+      () => execFileAsync(process.execPath, [UI_SMOKE_PATH, '--live', liveUrl, '--json'], { cwd: PKG_DIR }),
+      (err) => err.code === 1,
+    );
+
+    // Passing --insecure must be rejected
+    await assert.rejects(
+      () =>
+        execFileAsync(process.execPath, [UI_SMOKE_PATH, '--live', liveUrl, '--insecure', '--json'], { cwd: PKG_DIR }),
+      (err) => err.code === 1 && /Unknown option: --insecure/.test(err.stdout || err.stderr || ''),
+    );
+
+    // Passing explicit --ca succeeds with full certificate validation
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [UI_SMOKE_PATH, '--live', liveUrl, '--ca', gen.certPath, '--json'],
+      { cwd: PKG_DIR, encoding: 'utf8', timeout: 30_000 },
     );
     const parsed = JSON.parse(stdout);
     assert.equal(parsed.status, 'OK');

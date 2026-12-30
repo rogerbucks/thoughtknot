@@ -85,6 +85,6 @@ node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --json
 # Repeatable UI smoke check (ephemeral loopback server by default; zero external deps)
 npm run test:ui-smoke --workspace packages/thoughtknot
 
-# Live UI smoke check against a running local/Tailscale URL (add --insecure only for local mkcert dev certs)
+# Live UI smoke check against a running local/Tailscale URL (pass --ca <pem-path> for local mkcert/self-signed certs)
 node packages/thoughtknot/scripts/ui-smoke-check.mjs --live https://localhost:8787
 ```
