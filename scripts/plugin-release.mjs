@@ -136,9 +136,8 @@ function switchServices(opts, targetDir, backupWith) {
   if (opts.moveServices) return opts.moveServices(targetDir);
   if (!opts.ctx && !managesServices({ ...opts, noRestart: false })) return { services: [], backup: null };
   const ctx = opts.ctx || launchdContext();
-  settleInterruptedMove(ctx, { home: opts.home });
-  // Read before anything stops, so an unclear vault changes nothing.
-  const vaultRoot = opts.noBackup ? '' : serviceVault(ctx);
+  const settled = settleInterruptedMove(ctx, { home: opts.home });
+  let vaultRoot = '';
   const backup = () => {
     if (opts.noBackup) return { skipped: '--no-backup was used', snapshots: [] };
     return (
@@ -148,7 +147,15 @@ function switchServices(opts, targetDir, backupWith) {
       }
     );
   };
-  return opts.noRestart ? { services: [], backup: backup() } : moveServices(targetDir, ctx, backup);
+  try {
+    // Read before anything stops, so an unclear vault changes nothing.
+    if (!opts.noBackup) vaultRoot = serviceVault(ctx);
+    const switched = opts.noRestart ? { services: [], backup: backup() } : moveServices(targetDir, ctx, backup);
+    return { ...switched, settled };
+  } catch (err) {
+    if (settled) err.message = `${settled} ${err.message}`;
+    throw err;
+  }
 }
 
 function buildSwitchResult(action, releasesDir, targetDir, prevDir, extra = {}) {
@@ -202,28 +209,35 @@ export function runInstall(opts) {
     unused = finalDir;
     writeReleasePluginConfig(finalDir);
     // Services first: if they cannot run this release, `current` stays on the old one.
-    const { services, backup } = switchServices(opts, finalDir, finalDir);
+    const { services, backup, settled } = switchServices(opts, finalDir, finalDir);
     unused = null;
     const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
     const prevTarget = readLinkTarget(currentLink);
     if (prevTarget && prevTarget !== finalDir && fs.existsSync(prevTarget)) atomicSymlink(previousLink, prevTarget);
     atomicSymlink(currentLink, finalDir);
-    result = buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services, backup });
+    result = buildSwitchResult('install', releasesDir, finalDir, prevTarget, {
+      depsMode,
+      release,
+      services,
+      backup,
+      settled,
+    });
   } catch (err) {
     if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });
     throw err;
   }
   // Last, so a vault that cannot move never costs the release.
-  return { ...result, vaultMove: moveVaultIfNeeded(opts, finalDir) };
+  return { ...result, vaultMove: moveVaultIfNeeded(opts, finalDir, result.settled) };
 }
 
-function moveVaultIfNeeded(opts, releaseDir) {
+function moveVaultIfNeeded(opts, releaseDir, settled) {
   if (opts.moveServices || opts.noRestart || opts.noBackup || (!opts.ctx && !managesServices(opts))) return null;
   const { ctx = launchdContext(), backupDir, home, env } = opts;
   try {
     return moveScratchVault(releaseDir, ctx, { backupDir, home, env });
   } catch (err) {
-    throw new Error(`The release is installed, but the vault did not move. ${err.message}`, { cause: err });
+    const before = settled ? `${settled} ` : '';
+    throw new Error(`${before}The release is installed, but the vault did not move. ${err.message}`, { cause: err });
   }
 }
 
@@ -234,10 +248,10 @@ export function runRollback(opts) {
   if (!prevTarget || !fs.existsSync(prevTarget)) throw new Error('No previous release available to roll back to.');
   const currTarget = readLinkTarget(currentLink);
   const newer = currTarget && fs.existsSync(currTarget) ? currTarget : prevTarget;
-  const { services, backup } = switchServices(opts, prevTarget, newer);
+  const { services, backup, settled } = switchServices(opts, prevTarget, newer);
   atomicSymlink(currentLink, prevTarget);
   if (currTarget && currTarget !== prevTarget && fs.existsSync(currTarget)) atomicSymlink(previousLink, currTarget);
-  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services, backup });
+  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services, backup, settled });
 }
 
 function runStatus(opts) {
@@ -312,7 +326,11 @@ function formatBackup(r) {
   return ` Vault ${r.backup.vault} backed up and checked: ${r.backup.snapshots.join(', ')}.${missing}${unsealed}`;
 }
 
-function formatVaultMove({ vaultMove: move }) {
+export function formatVaultMove({ settled, vaultMove }) {
+  return (settled ? ` ${settled}` : '') + formatMove(vaultMove);
+}
+
+function formatMove(move) {
   if (!move) return '';
   if (!move.moved) return ` VAULT NOT MOVED out of the scratch folder: ${move.why} It is still ${move.from}.`;
   return ` VAULT MOVED to ${move.to}: ${move.files} file(s) checked. The old one is kept, read-only, in ${move.from}.`;
