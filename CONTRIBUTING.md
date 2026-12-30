@@ -72,20 +72,26 @@ problems in private, as [SECURITY.md](SECURITY.md) says, never in a public issue
 - **Formatter:** Prettier for JavaScript, CSS, JSON and YAML (`.prettierrc.json`: 120 characters, single quotes). Run
   `npm run format` to fix formatting and `npm run format:check` to verify.
 - **Linter:** ESLint (`eslint.config.mjs`) via `npm run lint` with `--max-warnings 0`.
-- **Pinned tools:** Dependencies are pinned to exact versions, install scripts are disabled (`.npmrc`), and tests use
-  Node's built-in test runner only. `test/policy.test.js` checks these rules.
+- **Pinned tools:** Dependencies are pinned to exact versions (`@simplewebauthn/server` `14.2.1` and
+  `better-sqlite3-multiple-ciphers` `13.2.0`), install scripts are disabled (`.npmrc`), and tests use Node's built-in
+  test runner only. `test/policy.test.js` checks these rules.
 - **Files:** kebab-case (`sqlite-kit.mjs`). Tests mirror code under `packages/thoughtknot/test/*.test.mjs`.
 - **Names:** PascalCase for classes and types, camelCase for functions, methods and variables, `UPPER_SNAKE` for
   module-level constants. Prefix unused parameters with `_`.
-- **Tier boundary:** Tier 1 (`private/`) stays strictly local and in RAM (`:memory:`) when unlocked. It never crosses
-  the MCP server or cloud tools.
+- **Tier boundary:** Tier 1 (`private.sqlite`) stays strictly local, encrypted at rest with SQLCipher 4, and unlocked
+  only in RAM (WAL/SHM sidecars are checkpointed and zeroized on clean lock or exit). It never crosses the MCP server
+  or cloud tools.
 
 ## Layout
 
-- `packages/thoughtknot/src/`: Node 24+ server, SQLite3MC engine, two-zone vault store, intake, watchers, and MCP server.
-  Guide: [packages/thoughtknot/GUIDE.md](packages/thoughtknot/GUIDE.md).
-- `packages/thoughtknot/src/migrations/`: Versioned SQLite3MC schema migrations.
-- `packages/thoughtknot/web/`: Native browser ES module PWA and MCP App shell.
+- `packages/thoughtknot/src/`: Node 24+ server, embedded SQLCipher 4 engine (`research.sqlite` / `private.sqlite`),
+  declarative Type & Field Registry (47 collections, 16 live Mission stores including `glossary` parity), intake,
+  watchers, and MCP server. Guide: [packages/thoughtknot/GUIDE.md](packages/thoughtknot/GUIDE.md).
+- `packages/thoughtknot/src/migrations/`: Versioned SQLCipher 4 schema migrations (`001_init.sql`,
+  `002_node_tags.sql`, `003_nodes_fts_integrity.sql`, `004_scale_indexes.sql`).
+- `packages/thoughtknot/web/`: Native browser ES module host app (`/`, `index.html`: auth, Tier 1 unlock, Confirm) and
+  unified Tier 2 shell (`/app`, `mcp-shell.html` + `mcp-app.js`, shared with the Antigravity MCP App until `#3161`
+  converges).
 - `packages/thoughtknot/test/`: Node built-in test suite (`*.test.mjs`).
 - `scripts/`: Repo checks and helpers (`check-classification.mjs`, `check-data-guard.mjs`, `check-parse.mjs`,
   `code-scan.mjs`, `git-env.mjs`, `notices.mjs`, `pre-push.mjs`, `quality-secrets.mjs`, `quiet-reporter.mjs`,

@@ -7,25 +7,25 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrivateBlobStore, ResearchBlobStore } from './blob-store.mjs';
-import { AppSettingsStore } from './app-settings.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { importCanonicalBundle } from './exit-hatch.mjs';
 import { createResearchKeyProvider, deriveSubkeys } from './key-ring.mjs';
 import { buildCanonicalBundleFromLegacy } from './legacy-migrate-map.mjs';
+import {
+  COUNT_TABLES,
+  fmtCounts,
+  parseLegacyMigrateArgs,
+  printLegacyMigrateReport,
+  resolveFromSqlCipher,
+  timestampSlug,
+} from './legacy-migrate-util.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
-import { loadUserConfig, readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { resolveConfigDir } from './mcp-html.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
 import { ALL_COLLECTIONS, Refusal } from './schema.mjs';
-import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { openPrivateDb, openResearchDb, zeroizeSidecars } from './sqlite-engine.mjs';
 
 const ROLLBACK_DIR_NAME = '.legacy-rollback';
-const COUNT_TABLES = Object.freeze(['nodes', 'edges', 'placements', 'spans', 'blobs', 'node_blobs', 'node_goals']);
-const timestampSlug = (date = new Date()) => date.toISOString().replace(/[:.]/g, '-');
-const fmtCounts = (c) =>
-  COUNT_TABLES.filter((t) => c[t] !== undefined)
-    .map((t) => `${t}=${c[t]}`)
-    .join(', ');
 
 /** Verifies PRAGMA integrity_check, foreign_key_check, FTS5 integrity + search parity, and exact counts. */
 export function verifyMigratedDb(studioDb, { expectedCounts = null, sampleTokens = [] } = {}) {
@@ -282,44 +282,12 @@ export function rollbackLegacyMigration({ vaultRoot, archiveStamp = null } = {})
   return { rolledBack: true, stamp: chosen, restoredZones };
 }
 
-function parseCliArgs(argv) {
-  const opts = { vault: '', mode: 'migrate', archiveStamp: null, fromSqlCipher: false, json: false, quiet: false };
-  const modes = { '--dry-run': 'dry-run', '--verify': 'verify', '--rollback': 'rollback' };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--vault') opts.vault = argv[++i] || '';
-    else if (modes[a]) opts.mode = modes[a];
-    else if (a === '--from-sqlcipher') opts.fromSqlCipher = true;
-    else if (a === '--archive') opts.archiveStamp = argv[++i] || null;
-    else if (a === '--json') opts.json = true;
-    else if (a === '--quiet') opts.quiet = true;
-    else throw new Refusal('schema', `Unknown option: ${a}`);
-  }
-  return { ...opts, vault: opts.vault || resolveDefaultVaultRoot(os.homedir()) };
-}
-
-function resolveFromSqlCipher(configDir, env) {
-  const appSettings = new AppSettingsStore({ configDir });
-  const userCfg = loadUserConfig(undefined, os.homedir());
-  const adapter = resolveConfiguredSqlCipherAdapter({ userCfg, appSettings, readKeychainSecret, env });
-  if (!adapter) throw new Refusal('auth', '--from-sqlcipher requested, but no SQLCipher URL/token could be loaded.');
-  return adapter;
-}
-
-function printReport({ status, exitCode, summary, next, data, json, quiet }) {
-  if (json) return void console.log(JSON.stringify({ status, exitCode, summary, ...(data || {}) }));
-  if (!quiet)
-    console.log(
-      `\n=== SCRIPT REPORT ===\nStatus: ${status} (exit ${exitCode})\nSummary: ${summary}\nConsider next (for Sara): ${next}`,
-    );
-}
-
 export async function runLegacyMigrateCli(argv = process.argv.slice(2), env = process.env) {
-  const opts = parseCliArgs(argv);
+  const opts = parseLegacyMigrateArgs(argv);
   const configDir = resolveConfigDir(os.homedir(), env);
   assertCliSetupReady({ vaultRoot: opts.vault, configDir, env });
   const rpt = (summary, next, data) =>
-    printReport({ status: 'OK', exitCode: 0, summary, next, data, json: opts.json, quiet: opts.quiet });
+    printLegacyMigrateReport({ status: 'OK', exitCode: 0, summary, next, data, json: opts.json, quiet: opts.quiet });
   if (opts.mode === 'rollback') {
     const res = rollbackLegacyMigration({ vaultRoot: opts.vault, archiveStamp: opts.archiveStamp });
     const cols = res.restoredZones.reduce((s, z) => s + z.restoredCollections, 0);
@@ -371,7 +339,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   runLegacyMigrateCli().then(
     (code) => (process.exitCode = code),
     (err) => {
-      printReport({
+      printLegacyMigrateReport({
         status: 'FAIL',
         exitCode: 1,
         summary: `Legacy migration failed: ${err?.code || 'error'} (${err?.message || 'unknown failure'}).`,
