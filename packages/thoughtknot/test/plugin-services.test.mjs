@@ -12,7 +12,7 @@ const [WEB, BACKUP, WATCHERS] = JOBS;
 const DEV = '/work/checkout';
 
 /** A pretend Mac: plists are JSON files, and a web service from a folder in `broken` never starts listening. */
-function fakeMac(t, { off = [], busy = [], broken = [], webArgs } = {}) {
+function fakeMac(t, { off = [], busy = [], broken = [], webArgs, backupArgs, onCall = () => {} } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-services-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const agentsDir = path.join(tmp, 'LaunchAgents');
@@ -22,7 +22,8 @@ function fakeMac(t, { off = [], busy = [], broken = [], webArgs } = {}) {
   const calls = [];
   const load = (job) => loaded.set(job.label, JSON.parse(fs.readFileSync(file(job), 'utf8')).ProgramArguments);
   for (const job of JOBS) {
-    const args = (job === WEB && webArgs) || ['node', `${DEV}/${job.script}`, '--keep', '30'];
+    const args = (job === WEB && webArgs) ||
+      (job === BACKUP && backupArgs) || ['node', `${DEV}/${job.script}`, '--keep', '30'];
     const plist = { ProgramArguments: args, EnvironmentVariables: { SECRET: 'kept' } };
     fs.writeFileSync(file(job), JSON.stringify(plist), { mode: 0o600 });
     if (!off.includes(job)) load(job);
@@ -34,6 +35,7 @@ function fakeMac(t, { off = [], busy = [], broken = [], webArgs } = {}) {
   const launchctl = ([verb, target, plist]) => {
     const job = byLabel(plist ? path.basename(plist, '.plist') : target);
     if (verb !== 'print') calls.push(`${verb} ${job.name}`);
+    onCall(verb, job);
     if (verb === 'bootstrap') return loaded.has(job.label) ? fail() : (load(job), '');
     if (!loaded.has(job.label)) return fail();
     if (verb === 'bootout') loaded.delete(job.label);
@@ -48,10 +50,13 @@ function fakeMac(t, { off = [], busy = [], broken = [], webArgs } = {}) {
   };
   const webCommand = () => loaded.get(WEB.label).join(' ');
   const lsof = () => (broken.some((folder) => webCommand().includes(`${folder}/`)) ? fail() : 'node LISTEN');
-  const tools = { launchctl, plutil, ps: webCommand, lsof };
+  // Without -ww, macOS cuts the command to 79 columns when nothing is a terminal.
+  const ps = (args) => (args.includes('-ww') ? webCommand() : webCommand().slice(0, 79));
+  const tools = { launchctl, plutil, ps, lsof };
   const ctx = launchdContext({ agentsDir, domain: 'gui/501', run: (cmd, args) => tools[cmd](args), sleep: () => {} });
   const release = (id) => {
-    const dir = path.join(tmp, 'releases', id);
+    // As long as a real release folder, so a shortened `ps` line cannot show all of it.
+    const dir = path.join(tmp, 'plugin-releases', 'releases', '0.10.0-20261230T135534Z-f049da102', id);
     for (const job of JOBS) {
       fs.mkdirSync(path.dirname(path.join(dir, job.script)), { recursive: true });
       fs.writeFileSync(path.join(dir, job.script), '');
@@ -109,13 +114,45 @@ test('moveServices says so when the old release does not come back either', (t) 
 
 test('moveServices never stops a running backup, and leaves a job that is off alone', (t) => {
   const busy = fakeMac(t, { busy: [BACKUP] });
-  assert.throws(() => moveServices(busy.release('v2'), busy.ctx), /backup is still running\. Nothing was changed/);
+  assert.throws(() => moveServices(busy.release('v2'), busy.ctx), /backup is still running, so try again/);
   assert.deepEqual(busy.calls, []);
 
   const mac = fakeMac(t, { off: [WATCHERS] });
   const report = moveServices(mac.release('v2'), mac.ctx);
   assert.equal(report.find((r) => r.name === 'watchers').result, 'off');
   assert.equal(mac.loaded.has(WATCHERS.label), false);
+});
+
+test('moveServices never stops a backup that started while the web service was restarting', (t) => {
+  const busy = [];
+  let started = false;
+  const onCall = (verb, job) => {
+    if (verb === 'bootstrap' && job === WEB && !started) busy.push(BACKUP);
+    if (busy.length) started = true;
+  };
+  const mac = fakeMac(t, { busy, onCall });
+  assert.throws(() => moveServices(mac.release('v2'), mac.ctx), /backup is still running/);
+  assert.equal(mac.calls.includes('bootout backup'), false);
+  assert.equal(mac.loaded.get(WEB.label)[1], `${DEV}/${WEB.script}`);
+});
+
+test('moveServices rewrites a whole path that has a space, and leaves a path it only partly matches', (t) => {
+  const spaced = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-spaced-')), 'My Code');
+  t.after(() => fs.rmSync(path.dirname(spaced), { recursive: true, force: true }));
+  fs.mkdirSync(path.dirname(path.join(spaced, BACKUP.script)), { recursive: true });
+  fs.writeFileSync(path.join(spaced, BACKUP.script), '');
+  const whole = fakeMac(t, { backupArgs: ['node', `${spaced}/${BACKUP.script}`] });
+  const dir = whole.release('v2');
+  moveServices(dir, whole.ctx);
+  assert.deepEqual(whole.loaded.get(BACKUP.label), ['node', `${dir}/${BACKUP.script}`]);
+
+  for (const folder of ['$HOME/tk', '~/tk', '/gone/My Code/tk']) {
+    const backupArgs = ['/bin/sh', '-c', `exec node "${folder}/${BACKUP.script}"`];
+    const mac = fakeMac(t, { backupArgs });
+    const report = moveServices(mac.release('v2'), mac.ctx);
+    assert.equal(report.find((r) => r.name === 'backup').result, 'left alone');
+    assert.deepEqual(mac.loaded.get(BACKUP.label), backupArgs);
+  }
 });
 
 test('moveServices refuses a web job it does not recognise, before changing anything', (t) => {
@@ -159,4 +196,9 @@ test('install and rollback switch the services, and keep `current` when that fai
   assert.throws(() => runInstall({ ...opts, tag: 'v3', moveServices: failing }), /did not come up/);
   assert.throws(() => runRollback({ ...opts, moveServices: failing }), /did not come up/);
   assert.equal(current(), 'v1');
+  assert.deepEqual(
+    fs.readdirSync(path.join(releasesDir, 'releases')).sort(),
+    ['v1', 'v2'],
+    'the failed release is gone',
+  );
 });
