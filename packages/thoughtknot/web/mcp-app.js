@@ -2139,6 +2139,7 @@
         getTopic: () => state.activeTopic,
         getScope: () => state.researchScope,
         onScopeChange: (scope) => setResearchScope(scope),
+        getPort: () => state.runtime?.port,
         onSnapshot: (snap) => applySnapshot(snap),
         setStatus,
         onNewNote: (note) =>

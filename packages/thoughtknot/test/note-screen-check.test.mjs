@@ -88,9 +88,22 @@ test('a press sends the note and what is showing, and leaves out what is folded 
     holder('tabs', false, { default_layout: 'tabs' }),
     node('open'),
     node('closed'),
+    holder('shed', false),
+    node('rake'),
   ];
-  const placements = [place('plan', 'gate'), place('plan', 'tabs'), place('tabs', 'open'), place('tabs', 'closed')];
+  const placements = [
+    place('plan', 'gate'),
+    place('plan', 'tabs'),
+    place('tabs', 'open'),
+    place('tabs', 'closed'),
+    place('plan', 'shed'),
+    place('shed', 'rake'),
+  ];
   const fx = await openNote(nodes, placements);
+  const shed = fx.all().find((el) => el.dataset.nodeId === 'shed');
+  fx.all(shed)
+    .find((el) => el.classList.contains('tk-expander'))
+    .onclick({ stopPropagation() {} });
   await fx.press();
   assert.equal(fx.posts[0][0], '/checks');
   assert.deepEqual(
