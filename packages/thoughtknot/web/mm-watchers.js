@@ -23,6 +23,12 @@
     return 'warn';
   }
 
+  function parseWorkingTtlDays(raw) {
+    const trimmed = String(raw ?? '').trim();
+    const parsed = trimmed === '' ? NaN : Number(trimmed);
+    return Number.isFinite(parsed) ? Math.min(365, Math.max(1, Math.round(parsed))) : 30;
+  }
+
   function makeBlankDraft(topic) {
     return {
       id: 'watch-' + Date.now().toString(36),
@@ -30,6 +36,8 @@
       name: '',
       description: '',
       enabled: false,
+      trust_level: 'not checked',
+      working_ttl_days: 30,
       schedule: { cadence: 'daily', interval_minutes: 1440 },
       source: { adapter: 'rss', url: '', allowed_hosts: [], mailbox: '', max_items: 20 },
       applicability: {
@@ -160,6 +168,31 @@
     enabledLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
     enabledLbl.append(enabledChk, mk('span', '', 'Enable scheduled runs'));
 
+    const trustLevelSel = mk('select');
+    const initialTrust = d.trust_level || 'not checked';
+    for (const [val, lbl] of [
+      ['not checked', 'Not Checked (Review Inbox)'],
+      ['working', 'Working · Trusted (Auto-Fade)'],
+    ]) {
+      const o = mk('option', '', lbl);
+      o.value = val;
+      o.selected = initialTrust === val;
+      trustLevelSel.appendChild(o);
+    }
+    trustLevelSel.value = initialTrust;
+
+    const ttlInp = mk('input');
+    ttlInp.type = 'number';
+    ttlInp.min = '1';
+    ttlInp.max = '365';
+    ttlInp.step = '1';
+    ttlInp.value = String(d.working_ttl_days ?? 30);
+    const syncTtlDisabled = () => {
+      ttlInp.disabled = trustLevelSel.value !== 'working';
+    };
+    syncTtlDisabled();
+    trustLevelSel.onchange = syncTtlDisabled;
+
     const alertMinSel = mk('select');
     for (const [val, lbl] of [
       ['low', 'Low+'],
@@ -212,6 +245,8 @@
       buildLabeledField('Stack Keywords (comma-separated)', keywordsInp),
       buildLabeledField('Alert Threshold', alertMinSel),
       buildLabeledField('Fastmail Alert Email', alertEmailInp),
+      buildLabeledField('Capture Trust Level', trustLevelSel),
+      buildLabeledField('Working Auto-Fade (days)', ttlInp),
       assetsLbl,
       macosLbl,
       enabledLbl,
@@ -235,6 +270,8 @@
           name: nameInp.value.trim(),
           description: d.description || '',
           enabled: enabledChk.checked,
+          trust_level: trustLevelSel.value,
+          ...(trustLevelSel.value === 'working' ? { working_ttl_days: parseWorkingTtlDays(ttlInp.value) } : {}),
           schedule: { cadence: cadenceSel.value },
           source: {
             adapter: adapterSel.value,
@@ -369,6 +406,8 @@
             name: tpl.name,
             description: tpl.description || '',
             enabled: false,
+            trust_level: tpl.trust_level || 'not checked',
+            working_ttl_days: tpl.working_ttl_days ?? 30,
             schedule: Object.assign({}, tpl.schedule),
             source: Object.assign({}, tpl.source),
             applicability: Object.assign({}, tpl.applicability),
@@ -406,6 +445,9 @@
         rh.appendChild(mk('strong', '', w.name || w.id));
         const badges = mk('div', 'mm-icon-group');
         badges.appendChild(mk('span', 'mm-badge ' + (w.enabled ? 'ok' : 'warn'), w.enabled ? 'Enabled' : 'Disabled'));
+        if (w.trust_level === 'working') {
+          badges.appendChild(mk('span', 'mm-badge ok', `Working · ${w.working_ttl_days || 30}d`));
+        }
         badges.appendChild(
           mk(
             'span',
