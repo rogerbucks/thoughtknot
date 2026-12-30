@@ -26,6 +26,7 @@
     usageFilter: 'all',
     showCaptureForm: false,
     linkingRefId: null,
+    showList: false,
   };
 
   const mk = (tag, cls, text) => {
@@ -242,8 +243,51 @@
     return out;
   }
 
+  const isArchived = (src) => src?.classification?.status === 'archived';
+
+  /** Switches between the saved References and the downloaded security list. */
+  function renderViewSwitch(ctx) {
+    const row = mk('div', 'mm-icon-group');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'What to show');
+    for (const [showList, label] of [
+      [false, 'My References'],
+      [true, 'Security list'],
+    ]) {
+      const on = refState.showList === showList;
+      const b = mk('button', 'mm-icon-btn' + (on ? ' active' : ''), label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      b.onclick = () => {
+        refState.showList = showList;
+        ctx.onRerender();
+      };
+      row.appendChild(b);
+    }
+    return row;
+  }
+
+  function renderRestoreButton(src, ctx) {
+    const btn = mk('button', 'mm-icon-btn', 'Restore');
+    btn.type = 'button';
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await ctx.callTool('thoughtknot_list_action', { action: 'restore', referenceId: src.id });
+        await ctx.onSnapshot();
+        ctx.setStatus('Restored to your References.');
+      } catch (err) {
+        ctx.setStatus('Could not restore it: ' + (err?.message || err));
+        btn.disabled = false;
+      }
+    };
+    return btn;
+  }
+
   function renderReferencesLens(root, ctx) {
-    const sources = Array.isArray(ctx.sources) ? ctx.sources : [];
+    const everySource = Array.isArray(ctx.sources) ? ctx.sources : [];
+    const showArchived = refState.usageFilter === 'archived';
+    const sources = everySource.filter((s) => !isArchived(s));
     const relations = Array.isArray(ctx.relations) ? ctx.relations : [];
     const usageMap = summariseReferenceUsage(sources, relations);
     const targets = collectLinkableTargets(ctx);
@@ -260,6 +304,15 @@
 
     const wrap = mk('div');
     wrap.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+
+    if (window.__TK_FEEDS__) {
+      wrap.appendChild(renderViewSwitch(ctx));
+      if (refState.showList) {
+        root.appendChild(wrap);
+        window.__TK_FEEDS__.renderSecurityList(wrap, ctx);
+        return;
+      }
+    }
 
     // Header + KPI wells
     const headCard = mk('section', 'mm-card');
@@ -340,6 +393,7 @@
       ['research', 'Used in Research'],
       ['planning', 'Used in Planning'],
       ['uncited', 'Uncited'],
+      ['archived', 'Archived'],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -354,7 +408,7 @@
     listCard.appendChild(bar);
 
     const qLower = refState.query.trim().toLowerCase();
-    const filtered = sources.filter((s) => {
+    const filtered = (showArchived ? everySource.filter(isArchived) : sources).filter((s) => {
       const rType = refTypeOf(s);
       if (refState.typeFilter !== 'all' && typeBucket(rType) !== refState.typeFilter) return false;
       const u = usageMap.get(s.id) || { research: [], planning: [] };
@@ -454,7 +508,7 @@
         refState.linkingRefId = refState.linkingRefId === s.id ? null : s.id;
         ctx.onRerender();
       };
-      tdAct.appendChild(citeBtn);
+      tdAct.appendChild(showArchived ? renderRestoreButton(s, ctx) : citeBtn);
       tr.appendChild(tdAct);
       tbody.appendChild(tr);
     }

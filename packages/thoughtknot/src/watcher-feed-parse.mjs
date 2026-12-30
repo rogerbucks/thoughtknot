@@ -251,7 +251,9 @@ function parseRssOrAtom(text, adapter, maxItems, fallbackUrl) {
 
 /** Parse a CISA KEV, JSON Feed, RSS, or Atom payload into normalised watcher items. */
 export function parseFeedPayload({ adapter = 'rss', text = '', url = '', maxItems = DEFAULT_MAX_ITEMS } = {}) {
-  const limit = Math.max(1, Math.min(Number(maxItems) || DEFAULT_MAX_ITEMS, 100));
+  // KEV is one list of everything, not a feed of the latest items, so it may be read whole.
+  const cap = adapter === 'cisa_kev' ? 20_000 : 100;
+  const limit = Math.max(1, Math.min(Number(maxItems) || DEFAULT_MAX_ITEMS, cap));
   const raw = String(text || '');
   if (!raw.trim()) return [];
   if (adapter === 'cisa_kev') return parseCisaKev(raw, limit);

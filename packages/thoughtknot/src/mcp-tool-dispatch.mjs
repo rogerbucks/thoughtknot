@@ -1,5 +1,6 @@
 // Modular MCP tool execution handlers for ThoughtKnot (Tier 2 research only).
 import { handleConnectionTestTool } from './connection-test.mjs';
+import { handleFeedToolCall } from './feed-mcp.mjs';
 import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
@@ -333,6 +334,7 @@ const TOOL_HANDLERS = [
   handleConnectionTestTool,
   handleChangeFastmailKeyTool,
   handleWatcherToolCall,
+  handleFeedToolCall,
   handleWorkbackToolCall,
   handleAppWriteTools,
 ];
