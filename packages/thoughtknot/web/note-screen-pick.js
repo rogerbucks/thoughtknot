@@ -1,0 +1,168 @@
+// Selecting several items on the note screen, and putting them in a titled group (#3366). A press with Shift, Ctrl or
+// Command adds an item, and so does Shift and Space on the keyboard. On a touch screen, Select in an item's menu starts it.
+
+import { barButton, mk } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+const ITEM = '[data-node-id]';
+const CONTROL = 'a, button, summary, select, audio, video';
+
+/** The note or group that an item is drawn in. */
+export const holderOf = (el) => el.parentElement?.closest?.(ITEM)?.dataset.nodeId;
+
+const placeOf = (local, holder, id) =>
+  local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
+
+/** Only the user can group, so an assistant's window has nothing to select several items for. */
+const canPick = (ctx) => Boolean(ctx.userApi()) && !ctx.inkController?.getState().drawMode;
+
+export function stopPicking(ctx) {
+  ctx.local.picked = null;
+  ctx.drawItemBar();
+}
+
+export function startPicking(ctx, holder, id) {
+  Object.assign(ctx.local, { picked: { holder, ids: [id], many: true }, selectedNodeId: null });
+  ctx.drawItemBar();
+}
+
+/** Adds an item to the selected ones, or takes it off. All of them have to be in one note or group. */
+function toggle(ctx, target) {
+  const { local, ui } = ctx;
+  const pressed = target.closest?.(ITEM);
+  if (!pressed) return;
+  const first = ui.treeHost.querySelector?.('.is-selected');
+  const start = first
+    ? { holder: holderOf(first), ids: [first.dataset.nodeId] }
+    : { holder: holderOf(pressed), ids: [] };
+  const picked = local.picked || start;
+  // A press inside a note that is one of the choices means that note.
+  let el = pressed;
+  while (el && holderOf(el) !== picked.holder) el = el.parentElement?.closest?.(ITEM);
+  if (!el || !holderOf(el)) return void ctx.setStatus('Select items that are in the same note.');
+  const id = el.dataset.nodeId;
+  if (!placeOf(local, picked.holder, id)) {
+    const name = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
+    return void ctx.setStatus(`"${name}" shows here because it belongs to this area, so it can't be grouped.`);
+  }
+  const ids = picked.ids.includes(id) ? picked.ids.filter((one) => one !== id) : [...picked.ids, id];
+  local.picked = ids.length > 0 || picked.many ? { ...picked, ids } : null;
+  local.selectedNodeId = null;
+  ctx.drawItemBar();
+}
+
+/** Puts the selected items in a new group, which is then ready to be named. */
+async function groupPicked(ctx, { holder, ids }) {
+  const { local } = ctx;
+  const places = ids.map((id) => placeOf(local, holder, id)).map(({ id, rev }) => ({ id, rev }));
+  let out;
+  try {
+    out = await ctx.userApi()(`${ctx.coreBase()}/groups`, { method: 'POST', body: { parent_id: holder, places } });
+  } catch (err) {
+    // What is on the screen may be out of date, so the next try starts from what is there now.
+    await ctx.loadStage();
+    throw err;
+  }
+  Object.assign(local, { picked: null, selectedNodeId: out.group.id, nameNext: out.group.id });
+  await ctx.loadStage();
+  await ctx.onChecked().catch(() => {});
+  showUndoToast({
+    doc: ctx.doc,
+    hostEl: ctx.hostEl,
+    message: `${out.count === 1 ? '1 item is' : `${out.count} items are`} in a new group. Give it a name.`,
+    onUndo: undoThis(ctx),
+    durationMs: SHOWN_MS,
+  });
+}
+
+/** Marks the selected items and shows their bar at the foot of the screen. Returns whether there are any. */
+export function drawPicked(ctx, screen) {
+  const { doc, local, ui, hostEl } = ctx;
+  const all = [...(ui.treeHost.querySelectorAll?.(ITEM) || [])];
+  for (const el of all) el.classList.remove('is-picked');
+  ui.itemBar.classList.remove('is-foot');
+  if (!local.picked) return false;
+  const { holder, many } = local.picked;
+  const shown = all.filter((el) => holderOf(el) === holder && local.picked.ids.includes(el.dataset.nodeId));
+  const ids = local.picked.ids.filter(
+    (id) => shown.some((el) => el.dataset.nodeId === id) && placeOf(local, holder, id),
+  );
+  // They were removed, or another note is open.
+  if (!canPick(ctx) || (ids.length === 0 && !many) || !all.some((el) => el.dataset.nodeId === holder)) {
+    local.picked = null;
+    return false;
+  }
+  local.picked = { ...local.picked, ids };
+  for (const el of shown) el.classList.add('is-picked');
+  const count = mk(doc, 'span', 'tk-pick-count', ids.length > 0 ? `${ids.length} selected` : 'Press items to select');
+  count.setAttribute('role', 'status');
+  const group = barButton(doc, {
+    key: 'pick-group',
+    label: 'Put these in a group',
+    text: 'Group',
+    iconName: 'group',
+    run: () => screen.run(() => groupPicked(ctx, local.picked)),
+  });
+  group.disabled = ids.length === 0;
+  const done = barButton(doc, {
+    key: 'pick-done',
+    label: 'Unselect all',
+    iconName: 'close',
+    run: () => stopPicking(ctx),
+  });
+  ui.itemBar.textContent = '';
+  ui.itemBar.hidden = false;
+  ui.itemBar.classList.add('is-foot');
+  Object.assign(ui.itemBar.style, { top: '', left: '', visibility: '' });
+  ui.itemBar.setAttribute('role', 'toolbar');
+  ui.itemBar.setAttribute('aria-label', 'Selected items');
+  ui.itemBar.append(count, group, done);
+  hostEl.classList?.toggle('has-item', true);
+  return true;
+}
+
+export function bindPicking(ctx) {
+  const { doc, local, ui, hostEl } = ctx;
+  const wants = (ev) => {
+    if (!canPick(ctx) || ev.target?.closest?.(CONTROL)) return false;
+    return Boolean(local.picked || ev.shiftKey || ev.ctrlKey || ev.metaKey);
+  };
+  const take = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+  // Without this a press would put the cursor in a title, or select the words in between.
+  ui.treeHost.addEventListener?.('mousedown', (ev) => wants(ev) && ev.preventDefault(), true);
+  ui.treeHost.addEventListener?.(
+    'click',
+    (ev) => {
+      local.pressed = ev.target;
+      if (!wants(ev)) return;
+      take(ev);
+      toggle(ctx, ev.target);
+    },
+    true,
+  );
+  ui.treeHost.addEventListener?.(
+    'keydown',
+    (ev) => {
+      const at = ev.target;
+      const onItem = at?.dataset?.nodeId || at?.classList?.contains('tk-container-title');
+      if (ev.key !== ' ' || !onItem || at.isContentEditable || !(ev.shiftKey || local.picked) || !canPick(ctx)) return;
+      take(ev);
+      toggle(ctx, at);
+    },
+    true,
+  );
+  doc.addEventListener?.(
+    'keydown',
+    (ev) => {
+      if (ev.key !== 'Escape' || !local.picked || ev.defaultPrevented || !hostEl.getClientRects?.().length) return;
+      take(ev);
+      stopPicking(ctx);
+    },
+    true,
+  );
+}

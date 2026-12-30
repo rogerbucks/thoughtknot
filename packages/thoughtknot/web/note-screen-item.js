@@ -2,11 +2,10 @@
 
 import { barButton, panelButton } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
+import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
 import { isGroup, markUsed } from './note-screen-used.js';
-
-const holderOf = (el) => el.parentElement?.closest?.('[data-node-id]')?.dataset.nodeId;
 
 /** The selected item on the page. One that shows twice is the one that was pressed, also after it is drawn again. */
 function findShown({ ui, local }, id) {
@@ -24,8 +23,9 @@ export function placeItemBar(ctx, screen) {
   const naming = local.nameNext;
   local.nameNext = null;
   for (const el of ui.treeHost.querySelectorAll?.('.is-selected') || []) el.classList.remove('is-selected');
-  const id = local.selectedNodeId;
   endNaming(ctx);
+  if (drawPicked(ctx, screen)) return;
+  const id = local.selectedNodeId;
   // While drawing, the phone bar keeps its Stop button.
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
   const node = !drawing && id && id !== local.activeContainerId ? local.nodes.find((n) => n.id === id) : null;
@@ -40,7 +40,9 @@ export function placeItemBar(ctx, screen) {
   const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId && isGroup(n));
   const placement = holder ? null : placeIn(local.activeContainerId);
   const place = holder ? placeIn(holder.id) : placement;
-  renderItemPanel(ctx, screen.body.item, { node, placement, place, from: holder, eff: view.eff, run: screen.run });
+  const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
+  const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run };
+  renderItemPanel(ctx, screen.body.item, panel);
   const choices = removeChoices(ctx, node, place);
   const word = deleteWord(local, node);
   const remove = barButton(doc, {

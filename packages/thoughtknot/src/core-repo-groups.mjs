@@ -153,8 +153,8 @@ export function convertGroup(studioDb, { id, to, expected_rev: rev }, rawCtx) {
       to === 'group'
         ? { kind: GROUP_KIND, role: 'container', default_layout: node.default_layout ?? 'flow' }
         : wasBefore(db, node);
-    const holds = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1');
-    // It holds items by now, so it stays able to.
+    const holds = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? LIMIT 1');
+    // It holds items by now, or did, and those can come back from the bin. So it stays able to.
     if (patch.role === 'element' && holds.get(node.id)) {
       delete patch.role;
       delete patch.default_layout;

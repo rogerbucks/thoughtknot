@@ -234,3 +234,14 @@ test('a search result says where it is when another item has its name', () => {
     ['Costs (note, in Jobs)', 'Costs (note, in Home)', 'Diary (note)'],
   );
 });
+
+test('in a very large vault the list and the Add panel both say that some may be missing', async (t) => {
+  const fx = await open(t);
+  for (let i = 0; i < 1000; i += 1) link(fx, `many-${i}`, 'gate', 'seeds', `kind_${i}`);
+  await fx.ws.load();
+  await fx.press('note-used');
+  assert.match(fx.panel('used'), /some may be missing/);
+  await fx.press('add');
+  typeName(fx, 'Costs');
+  assert.match(fx.panel('add'), /some may be missing/);
+});

@@ -194,7 +194,7 @@ export function renderMoreTop(ctx, body, view) {
   body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
 }
 
-export function renderItemPanel(ctx, body, { node, placement, place = placement, from = null, eff, run }) {
+export function renderItemPanel(ctx, body, { node, placement, place = placement, from = null, pick = null, eff, run }) {
   const { doc } = ctx;
   body.textContent = '';
   // A note that holds others has its own tick box once it is open.
@@ -232,6 +232,10 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
         run: () => run(() => actOn(ctx, 'item', 'tab_tearoff')),
       }),
     );
+  }
+  if (pick) {
+    const hint = 'then press others';
+    body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
   }
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   groupRow(ctx, body, { node, target: 'item', run });

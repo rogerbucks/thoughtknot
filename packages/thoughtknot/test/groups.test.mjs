@@ -227,3 +227,35 @@ test('an item that the older part of the app would lose sight of can not become 
   const { node } = await post(fx, '/groups/convert', { id: 'listed', to: 'group', expected_rev: 1 });
   assert.equal(node.kind, 'section');
 });
+
+test('undo of a group asks first when an item was taken out of it since, on another device', async (t) => {
+  const fx = await open(t);
+  const { group } = await post(fx, '/groups', { parent_id: 'garden', places: places(fx, 'garden', ['jobs', 'diary']) });
+  const [diary] = places(fx, group.id, ['diary']);
+  await fx.api(`${HERE}/placements/${diary.id}?by=device-of-the-phone`, { method: 'DELETE' });
+  const asked = await undo(fx);
+  assert.equal(asked.status, 'changed');
+  assert.deepEqual([asked.parts[0].title, asked.parts[0].now], ['diary', 'Taken out of it']);
+  assert.deepEqual(fx.inside('garden'), [group.id], 'nothing changes until the user picks');
+  await post(fx, '/steps/undo', { step: asked.step, pick: 'earlier', seen: asked.seen });
+  assert.deepEqual(fx.inside('garden'), ['jobs', 'diary']);
+});
+
+test('grouping one of two places of an item, and undoing it, leaves it there twice', async (t) => {
+  const fx = await open(t);
+  const again = { id: 'again', parent_id: 'garden', child_id: 'diary', order_idx: 7 };
+  const { id, rev } = fx.repo.createPlacement(again);
+  await post(fx, '/groups', { parent_id: 'garden', places: [{ id, rev }] });
+  assert.equal((await undo(fx)).status, 'done');
+  assert.deepEqual(fx.inside('garden'), ['jobs', 'diary', 'diary']);
+});
+
+test('a note that was a group can hold what comes back to it from the bin', async (t) => {
+  const fx = await open(t, 'jobs');
+  await post(fx, '/groups/convert', { id: 'gate', to: 'group', expected_rev: 1 });
+  await post(fx, '/placements', { parent_id: 'gate', child_id: 'diary' });
+  await fx.api(`${HERE}/nodes/diary?${by}`, { method: 'DELETE' });
+  await post(fx, '/groups/convert', { id: 'gate', to: 'note', expected_rev: 2 });
+  await post(fx, '/bin/put-back', { id: 'diary' });
+  assert.deepEqual([fx.inside('gate'), fx.repo.getNode('gate').role], [['diary'], 'container']);
+});

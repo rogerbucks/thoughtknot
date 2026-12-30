@@ -50,6 +50,7 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'note-screen-remove.js',
   'note-screen-bin.js',
   'note-screen-panels.js',
+  'note-screen-pick.js',
   'note-screen-item.js',
   'note-screen.js',
   'stage2-workspace.js',
