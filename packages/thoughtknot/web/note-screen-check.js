@@ -102,7 +102,7 @@ async function putOn(ctx, note, nodes, hidden = 0) {
     doc,
     hostEl,
     message: `Checked ${whatWas(out.checked, note)}.${left}${changedNote(out)}`,
-    onUndo: out.checked.length ? undoThis(ctx) : null,
+    onUndo: out.checked.length ? undoThis(ctx, out) : null,
   });
 }
 
@@ -114,7 +114,7 @@ async function takeOff(ctx, note, nodes = null) {
     doc,
     hostEl,
     message: `Took off ${n} ${n === 1 ? 'check' : 'checks'}.${changedNote(out)}`,
-    onUndo: n > 0 ? undoThis(ctx) : null,
+    onUndo: n > 0 ? undoThis(ctx, out) : null,
   });
 }
 

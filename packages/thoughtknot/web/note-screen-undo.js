@@ -5,6 +5,8 @@ import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js'
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
+const WAIT_MS = 8_000;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DEVICE_KEY = 'thoughtknot-device';
 /** Told apart from every other one, on any page. It is only a name, so it does not have to be hard to guess. */
 const newName = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(8, '0')}`;
@@ -31,9 +33,11 @@ function deviceName() {
 export function createDoors({ api, userApi }) {
   const device = deviceName();
   let step = null;
-  let [latest, before] = [null, null];
+  let wrote = false;
+  let last = Promise.resolve();
   const isChange = (opts) => Boolean(opts?.method) && opts.method !== 'GET';
   const named = (url, opts) => {
+    if (isChange(opts)) wrote = true;
     const marks = `by=${device}${step && isChange(opts) ? `&step=${step}` : ''}`;
     return `${url}${url.includes('?') ? '&' : '?'}${marks}`;
   };
@@ -42,24 +46,34 @@ export function createDoors({ api, userApi }) {
     return door && ((url, opts) => door(named(url, opts), opts));
   };
   const door = () => user() ?? ((url, opts) => api(named(url, opts), opts));
+  /** Resolves once the action that is being saved has finished. */
+  const settled = () => (step && wrote ? Promise.race([last, pause(WAIT_MS)]) : Promise.resolve());
   return {
     userApi: user,
     api: (url, opts) => (isChange(opts) ? door() : api)(url, opts),
     async asStep(fn) {
+      // Another action that is still saving finishes first, so that each has a step of its own. One that never ends is
+      // not waited for.
+      while (step && wrote) {
+        const held = step;
+        await settled();
+        if (step === held) step = null;
+      }
       if (step) return fn();
-      [step, before] = [newName(), latest];
+      const mine = newName();
+      [step, wrote] = [mine, false];
+      const done = Promise.resolve().then(fn);
+      last = done.catch(() => {});
       try {
-        return await fn();
+        return await done;
       } finally {
-        step = null;
+        if (step === mine) step = null;
       }
     },
+    settled,
     /** Reads what can be undone and redone here. A failure only means that nothing is offered. */
     async readSteps(ctx) {
-      const steps = await door()(`${ctx.coreBase()}/steps`).catch(() => ({}));
-      latest = steps.undo?.step ?? null;
-      // An action that changed nothing has nothing of its own to undo.
-      ctx.steps = { ...steps, justMade: step && latest === before ? null : latest };
+      ctx.steps = await door()(`${ctx.coreBase()}/steps${step ? `?step=${step}` : ''}`).catch(() => ({}));
     },
   };
 }
@@ -108,21 +122,27 @@ async function takeStep(ctx, kind, { step, after = null, ...more }) {
 function go(ctx, kind, given = null) {
   const run = async () => {
     try {
+      await ctx.settled();
       if (!given) await ctx.readSteps(ctx);
       const input = given ?? (ctx.steps[kind] && { step: ctx.steps[kind].step });
       if (input) await takeStep(ctx, kind, input);
       else ctx.setStatus(kind === 'undo' ? 'Nothing to undo.' : 'Nothing to redo.');
     } catch (err) {
       ctx.setStatus(`That could not be ${kind === 'undo' ? 'undone' : 'done again'}: ${err.message}`);
+      // Another device may have been first, so what the menu offers is read again.
+      await ctx.loadStage();
     }
   };
   ctx.undoing = (ctx.undoing ?? Promise.resolve()).then(run);
   return ctx.undoing;
 }
 
-/** For the message about a change that was just made: undoes that one, whatever is done in the meantime. */
-export function undoThis(ctx, after = null) {
-  const step = ctx.steps?.justMade;
+/**
+ * For the message about a change that was just made: undoes that one, whatever else is done here or in another tab.
+ * `entry` is for a change that the server gave a name of its own. An action that changed nothing has nothing to undo.
+ */
+export function undoThis(ctx, { entry = null, after = null } = {}) {
+  const step = entry ?? ctx.steps?.made;
   return step ? () => go(ctx, 'undo', { step, after }) : null;
 }
 
@@ -132,6 +152,7 @@ const PARTS = [
   [/^(?:x|y|col|order_idx|tab_order)$/, 'Place', false],
   [/^(?:w|h|col_span|row_span)$/, 'Size', false],
 ];
+const lastName = (part) => part.split('.').at(-1).replaceAll('_', ' ');
 
 /** Both versions of what changed since, side by side. Nothing is written until one is chosen. */
 function askWhich(ctx, kind, { label, parts, seen, step, after }) {
@@ -141,7 +162,7 @@ function askWhich(ctx, kind, { label, parts, seen, step, after }) {
   body.append(mk(doc, 'p', 'tk-nm-note', `This has changed since: ${label}. Which version do you want?`));
   const shown = new Set();
   for (const { title, part, was, now } of parts) {
-    const [, name, inWords] = PARTS.find(([re]) => re.test(part)) ?? [null, 'Details', false];
+    const [, name, inWords] = PARTS.find(([re]) => re.test(part)) ?? [null, lastName(part), true];
     const head = `${title}: ${name.toLowerCase()}`;
     if (!inWords && shown.has(head)) continue;
     shown.add(head);

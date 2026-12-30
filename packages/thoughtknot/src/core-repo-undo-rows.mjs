@@ -94,6 +94,13 @@ function needEnds(db, table, row) {
   if (gone) throw new CannotUndo(`"${nameOf(db, row[gone])}" is no longer there.`);
 }
 
+/** Says that a row was hidden since. An item that was taken out of a note can still be somewhere else. */
+function notThere(db, table, row) {
+  const name = nameOf(db, row[TABLES[table].node]);
+  const from = table === 'placements' ? `in "${nameOf(db, row.parent_id)}"` : 'there';
+  return new CannotUndo(`"${name}" is no longer ${from}.`);
+}
+
 /** Brings back a row that the entry hid. */
 function show(db, ctx, table, row) {
   needEnds(db, table, row);
@@ -109,6 +116,13 @@ function show(db, ctx, table, row) {
 
 function returnEffect(db, ctx, row) {
   needEnds(db, 'timeline_cues', row);
+  const track = readRow(db, 'timeline_tracks', row.track_id);
+  if (track?.deleted_at !== null) throw new CannotUndo('Its timeline is no longer there.');
+  const on = [
+    ['ink_strokes', row.target_stroke_id],
+    ['spans', row.target_span_id],
+  ].find(([table, id]) => id && readRow(db, table, id)?.deleted_at !== null);
+  if (on) throw new CannotUndo('What it was made for is no longer there.');
   const next = { ...row, rev: row.rev + 2 };
   const cols = Object.keys(next);
   db.prepare(`INSERT INTO timeline_cues (${cols.join(', ')}) VALUES (${cols.map((c) => `@${c}`).join(', ')})`).run(
@@ -117,17 +131,25 @@ function returnEffect(db, ctx, row) {
   log(db, ctx, 'timeline_cues', next, { op: 'insert', entryKind: 'snapshot', diff: next });
 }
 
-/** Whether a record says just what it said when this entry was made. Changes that were taken back do not count. */
-function saysTheSame(db, revision, row) {
-  const { substantive } = TABLES[revision.table_name];
+/** What a record said just after this entry, or null when a later way of saving kept only part of what was there. */
+function stateAfter(db, revision, row) {
   const later = db
     .prepare('SELECT * FROM revisions WHERE table_name = ? AND record_id = ? AND rev_id > ? ORDER BY rev_id DESC')
     .all(revision.table_name, revision.record_id, revision.rev_id);
   let then = row;
   for (const one of later) {
     const diff = diffOf(one);
-    if (diff) then = applyFieldDiffs(then, diff, { reverse: true });
+    if (!diff) return null;
+    then = applyFieldDiffs(then, diff, { reverse: true });
   }
+  return then;
+}
+
+/** Whether a record says just what it said when this entry was made. Changes that were taken back do not count. */
+function saysTheSame(db, revision, row) {
+  const then = stateAfter(db, revision, row);
+  if (!then) return false;
+  const { substantive } = TABLES[revision.table_name];
   return [...substantive].every((name) => sameColumn(name, then[name] ?? null, row[name] ?? null));
 }
 
@@ -152,6 +174,15 @@ function syncTags(db, ctx, row, patch) {
   for (const tag of now) add.run(row.id, String(tag), ctx.now);
 }
 
+const holdsItems = (db, id) =>
+  Boolean(db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1').get(id));
+
+/** Whether a change was made to a checked record and kept its check, as adding a tag does. Then so does undoing it. */
+const leftCheckAlone = (db, revision, row, diff) =>
+  row.trust_status === 'official' &&
+  !diff.some((d) => d.path === '/trust_status') &&
+  stateAfter(db, revision, row)?.trust_status === 'official';
+
 function takeBackFields(db, ctx, revision, row, out) {
   const table = revision.table_name;
   const diff = diffOf(revision);
@@ -170,9 +201,16 @@ function takeBackFields(db, ctx, revision, row, out) {
   const restores = diff.some((d) => d.path === '/trust_status' && d.before === 'official');
   if (restores && check.trust_status === undefined && row.trust_status !== 'official') out.unchecked += 1;
   Object.assign(patch, check);
+  if (table === 'nodes' && patch.role === 'element' && holdsItems(db, row.id)) {
+    delete patch.role;
+    out.why = `"${row.title || 'Untitled'}" holds items now.`;
+  }
   if (Object.keys(patch).length === 0) return;
   if (TABLES[table].substantive) {
-    if (check.trust_status === undefined) applyOfficialDemotion(row, patch, TABLES[table].substantive);
+    if (check.trust_status === undefined && !leftCheckAlone(db, revision, row, diff)) {
+      applyOfficialDemotion(row, patch, TABLES[table].substantive);
+      if (row.trust_status === 'official' && patch.trust_status) out.unchecked += 1;
+    }
     if ((patch.trust_status ?? row.trust_status) !== 'official') agreeWithRowOnWrite(patch, { ...row, ...patch }, row);
   }
   if (table === 'nodes') {
@@ -214,7 +252,7 @@ function takeBackRow(db, ctx, revision, out) {
     }
     show(db, ctx, table, row);
   } else {
-    if (row.deleted_at) throw new CannotUndo(`"${nameOf(db, row[TABLES[table].node])}" is no longer there.`);
+    if (row.deleted_at) throw notThere(db, table, row);
     takeBackFields(db, ctx, revision, row, out);
   }
 }

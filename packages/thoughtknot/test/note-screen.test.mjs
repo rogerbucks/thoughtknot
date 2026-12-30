@@ -37,8 +37,8 @@ async function openScreen(id, { nodes = NODES, load = true, host = {} } = {}) {
   const notes = [];
   const api = async (address, opts = {}) => {
     const url = bare(address);
-    // Whatever was changed last is what can be undone.
-    if (url.endsWith('/steps')) return { undo: { step: `step-${calls.filter((c) => c.method !== 'GET').length}` } };
+    // The action that is asking has just made a change.
+    if (url.endsWith('/steps')) return { made: `step-${calls.filter((c) => c.method !== 'GET').length}` };
     calls.push({ url, method: opts.method || 'GET', body: opts.body });
     if (url.includes('/nodes?')) return { nodes };
     if (url.includes('/placements?')) return { placements: PLACEMENTS };

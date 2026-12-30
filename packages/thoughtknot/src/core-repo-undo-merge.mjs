@@ -3,7 +3,7 @@
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { isPlainObject } from './schema.mjs';
 
-/** Version numbers, times and copies of the check inside a record. They follow the row, so they never disagree. */
+/** Version numbers, times and copies of the check in a record's own first level. They follow the row, so they agree. */
 const FOLLOWS = new Set(['rev', 'trust_status', 'verifiedAt', 'verified_at', 'updatedAt', 'updated_at']);
 
 const same = (a, b) => canonicalJson(a ?? null) === canonicalJson(b ?? null);
@@ -21,8 +21,9 @@ const parse = (raw) => {
 function mergeObject(change, path, out) {
   const { before, after, now } = change;
   const next = { ...now };
+  const isRecord = path.length === 1 || (path.length === 2 && path[1] === '_lens_meta');
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (FOLLOWS.has(key) || same(before[key], after[key])) continue;
+    if ((isRecord && FOLLOWS.has(key)) || same(before[key], after[key])) continue;
     const value = mergeValue({ before: before[key], after: after[key], now: now[key] }, [...path, key], out);
     if (value === undefined) delete next[key];
     else next[key] = value;

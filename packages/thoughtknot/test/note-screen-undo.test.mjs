@@ -120,24 +120,35 @@ test('beside an assistant, Undo is for that window only and the list is not show
   assert.doesNotMatch(fx.panel('changes'), /Jobs list/);
 });
 
-test('everything one press does shares a mark, and an action that changed nothing offers no Undo', async () => {
+test('everything one press does shares a mark, and an action pressed meanwhile gets its own', async () => {
   const seen = [];
-  const doors = createDoors({ api: async (url) => void seen.push(url), userApi: () => null });
-  await doors.asStep(async () => {
+  const api = async (url) => void (await new Promise((resolve) => setTimeout(resolve, 5)), seen.push(url));
+  const doors = createDoors({ api, userApi: () => null });
+  const one = doors.asStep(async () => {
     await doors.api(`${HERE}/nodes`, { method: 'POST' });
-    await doors.asStep(() => doors.api(`${HERE}/placements`, { method: 'POST' }));
+    await doors.api(`${HERE}/placements`, { method: 'POST' });
     await doors.api(`${HERE}/nodes?limit=5`);
   });
+  await Promise.resolve();
+  const two = doors.asStep(() => doors.api(`${HERE}/edges`, { method: 'POST' }));
+  await Promise.all([one, two]);
   await doors.api(`${HERE}/nodes`, { method: 'POST' });
   const step = (url) => new URL(url, 'http://x').searchParams.get('step');
   assert.ok(step(seen[0]));
   assert.equal(step(seen[0]), step(seen[1]));
-  assert.deepEqual([seen[2], step(seen[3])], [`${HERE}/nodes?limit=5`, null]);
+  assert.equal(seen[2], `${HERE}/nodes?limit=5`);
+  assert.ok(step(seen[3]) && step(seen[3]) !== step(seen[0]));
+  assert.equal(step(seen[4]), null);
+});
 
-  const last = { undo: { step: 'older', label: 'x' } };
-  const quiet = createDoors({ api: async () => last, userApi: () => null });
-  const ctx = { coreBase: () => HERE };
-  await quiet.readSteps(ctx);
-  await quiet.asStep(() => quiet.readSteps(ctx));
-  assert.equal(ctx.steps.justMade, null);
+test('a message undoes the change it is about, also when another tab changed something since', async (t) => {
+  const fx = await open(t);
+  await fx.select('jobs');
+  const body = { expected_rev: 1, patch: { title: 'From the other tab' } };
+  fx.afterChange = () => fx.api(`${HERE}/nodes/diary?by=${fx.device}`, { method: 'PATCH', body });
+  await fx.press('note-archive');
+  assert.match(fx.said(), /Archived "jobs"/);
+  await fx.click(fx.toastButton('Undo'));
+  assert.equal(fx.repo.getNode('jobs').lifecycle_status, 'active');
+  assert.equal(fx.repo.getNode('diary').title, 'From the other tab');
 });

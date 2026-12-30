@@ -105,7 +105,7 @@ export async function deleteItem(ctx, node) {
   const url = ctx.userApi() ? '' : ctx.checkUrl(back || local.activeContainerId);
   if (!ctx.userApi()) words.push('You can put it back from the Bin in ThoughtKnot.');
   if (url) more.push({ label: 'Open ThoughtKnot', href: url });
-  const onUndo = undoThis(ctx, wasOpen ? () => ctx.openNote(node.id) : null);
+  const onUndo = undoThis(ctx, { entry: out.entry, after: wasOpen ? () => ctx.openNote(node.id) : null });
   say(ctx, words.join(' '), { more, onUndo: ctx.userApi() ? onUndo : null });
 }
 

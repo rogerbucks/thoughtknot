@@ -11,11 +11,13 @@ import test from 'node:test';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { listInkStrokes, listPlacements } from '../src/core-repo-crud.mjs';
+import { promoteNodeToContainer } from '../src/core-constraints.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { createResearchKeyProvider } from '../src/key-ring.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { handleCoreRoutes } from '../src/server-core-routes.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
+import { writeVaultEdge } from '../src/sqlite-vault-links.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -373,7 +375,7 @@ test('an assistant’s window steps through its own changes, never the user’s,
   const gone = fx.db.db.prepare("SELECT tx_id FROM revisions WHERE tx_id LIKE 'delete/diary/%' LIMIT 1").get().tx_id;
   assert.equal((await fx.ai('POST', `/steps/undo?${by}`, { step: gone })).code, 'forbidden');
   await fx.mac.del('/nodes/gate');
-  assert.deepEqual(await next(), { undo: null, redo: null });
+  assert.deepEqual(await next(), { undo: null, redo: null, made: null });
   await fx.mac.go('undo');
   await fx.mac.go('redo');
   await fx.mac.del('/placements/jobs-seeds');
@@ -391,4 +393,194 @@ test('a failure half way changes nothing', async (t) => {
   const before = fx.showing();
   assert.equal((await fx.mac.go('undo')).status, 'changed');
   assert.deepEqual(fx.showing(), before);
+});
+
+const next = async (fx) => (await fx.mac.get('/steps')).undo?.label ?? null;
+const titleTo = (fx, who, id, title) => fx[who].patch(`/nodes/${id}`, fx.node(id).rev, { title });
+const check = async (fx, id) => {
+  const { nodes } = await fx.mac.get('/nodes?fingerprints=true');
+  const { fingerprint } = nodes.find((n) => n.id === id);
+  await fx.mac.post('/checks', { note_id: id, items: [{ id, fingerprint }] });
+};
+
+test('tidying the change log never folds in what someone else did, and leaves alone what Undo can reach', async (t) => {
+  const fx = start(t);
+  await fx.phone.patch('/nodes/gate', 1, { content_json: { text: 'By the phone' } });
+  await titleTo(fx, 'mac', 'gate', 'One');
+  await titleTo(fx, 'mac', 'gate', 'Two');
+  const olderThanIso = '2999-01-01T00:00:00.000Z';
+  assert.equal(fx.repo.compactRevisions({ olderThanIso }).deletedRows, 0);
+  assert.equal(fx.repo.compactRevisions({ olderThanIso, keepNewest: 0 }).deletedRows, 1, 'only the two by the Mac');
+  await fx.mac.go('undo');
+  assert.deepEqual([fx.node('gate').title, JSON.parse(fx.node('gate').content_json).text], ['gate', 'By the phone']);
+});
+
+test('a change that the user undid somewhere else is passed over, here and in an assistant’s window', async (t) => {
+  const fx = start(t);
+  await titleTo(fx, 'mac', 'diary', 'First');
+  await titleTo(fx, 'mac', 'gate', 'Second');
+  const { step } = (await fx.mac.get('/steps')).undo;
+  await fx.phone.post('/steps/undo', { step });
+  assert.equal(await next(fx), 'Renamed "diary" to "First"');
+  await fx.phone.post('/steps/redo', { step });
+  assert.equal(await next(fx), 'Renamed "gate" to "Second"');
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+
+  const by = '?by=window-of-a-tool';
+  await fx.ai('PATCH', `/nodes/seeds${by}`, { expected_rev: 1, patch: { title: 'By a tool' } });
+  await fx.phone.post('/steps/undo', { step: (await fx.ai('GET', `/steps${by}`)).data.undo.step });
+  const { data } = await fx.ai('GET', `/steps${by}`);
+  assert.deepEqual([data.undo, data.redo], [null, null]);
+});
+
+test('a change that arrives after its action was undone can be undone too', async (t) => {
+  const fx = start(t);
+  const add = (id) =>
+    fx.mac.post('/nodes', { id, role: 'element', kind: 'note', title: id, topic: 'garden' }, 'add-both-1');
+  await add('n1');
+  assert.equal((await fx.mac.get('/steps?step=add-both-1')).made, 'step/add-both-1');
+  await fx.mac.go('undo');
+  assert.equal((await fx.mac.get('/steps?step=add-both-1')).made, null);
+  await add('n2');
+  await fx.mac.go('undo');
+  assert.ok(fx.node('n2').deleted_at);
+});
+
+test('a check never comes back over words that an older way of saving changed', async (t) => {
+  const fx = start(t);
+  const link = { id: 'rel', from: 'gate', to: 'seeds', kind: 'supports' };
+  const save = (why, more, by) =>
+    writeVaultEdge({ studioDb: fx.db, id: 'rel', checked: { ...link, why, ...more }, ...by });
+  save('Checked words', { trust_status: 'official' }, { source: 'host', confirmedByHost: true });
+  const edge = () => fx.db.db.prepare("SELECT * FROM edges WHERE id = 'rel'").get();
+  assert.equal(edge().trust_status, 'official');
+  await fx.mac.patch('/edges/rel', 1, { anchor_space: 'element' });
+  save('Words by a tool', {}, { source: 'mcp', confirmedByHost: false });
+  await fx.mac.go('undo');
+  assert.notEqual(edge().trust_status, 'official');
+});
+
+test('undoing a Put back and then the deletion before it brings the note back', async (t) => {
+  const fx = start(t);
+  const before = fx.showing();
+  await fx.mac.del('/nodes/jobs');
+  await fx.mac.post('/bin/put-back', { id: 'jobs' });
+  for (const deleted of [true, false]) {
+    assert.equal((await fx.mac.go('undo')).status, 'done');
+    assert.equal(Boolean(fx.node('jobs').deleted_at), deleted);
+  }
+  assert.deepEqual(fx.showing(), before);
+});
+
+test('undoing a tag leaves the user’s check alone, as adding it did', async (t) => {
+  const fx = start(t);
+  await check(fx, 'gate');
+  await fx.mac.post('/nodes/gate/tags', { tags: ['iron'] });
+  await fx.mac.go('undo');
+  assert.deepEqual([fx.node('gate').trust_status, fx.repo.getNodeTags?.('gate') ?? []], ['official', []]);
+  await titleTo(fx, 'mac', 'seeds', 'Seed list');
+  await check(fx, 'seeds');
+  const { changes } = await fx.mac.get('/steps/changes');
+  const { step } = changes.find((c) => c.label === 'Renamed "seeds" to "Seed list"');
+  assert.equal((await fx.mac.post('/steps/undo', { step })).unchecked, 1, 'a check that goes is said');
+});
+
+test('what was done after a deletion is done again too, on the places the deletion made', async (t) => {
+  const fx = start(t);
+  await fx.mac.del('/nodes/jobs');
+  const place = (id) => listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === id);
+  await fx.mac.del(`/placements/${place('gate').id}`);
+  await fx.mac.patch(`/placements/${place('seeds').id}`, place('seeds').rev, { col_span: 3 });
+  const after = fx.showing();
+  for (const kind of ['undo', 'undo', 'undo', 'redo', 'redo', 'redo']) {
+    assert.equal((await fx.mac.go(kind)).status, 'done', kind);
+  }
+  assert.deepEqual(fx.showing(), after);
+});
+
+test('an effect comes back only while its timeline is there, and leaves the log with it', async (t) => {
+  const fx = start(t);
+  await titleTo(fx, 'mac', 'diary', 'First');
+  fx.repo.createTimelineTrack({ id: 'tour', container_id: 'jobs', name: 'Tour' });
+  const cue = { id: 'c1', track_id: 'tour', target_node_id: 'diary', props_json: { say: 'zucchini' } };
+  fx.repo.createTimelineCue(cue);
+  await fx.mac.del('/timeline-cues/c1');
+  const { step } = (await fx.mac.get('/steps')).undo;
+  await fx.mac.del('/nodes/jobs');
+  assert.match((await fx.mac.post('/steps/undo', { step })).why, /timeline is no longer there/);
+  emptyBin(fx.db, { asAt: listBin(fx.db).as_at, zoneDir: fx.dir, blobsDir: fx.dir });
+  const log = fx.db.db.prepare("SELECT count(*) AS n FROM revisions WHERE diff_json LIKE '%zucchini%'").get();
+  assert.equal(log.n, 0);
+  assert.equal(await next(fx), 'Renamed "diary" to "First"');
+});
+
+test('a note that an assistant made able to hold items stays that way while it holds some', async (t) => {
+  const fx = start(t);
+  const ctx = { actorKind: 'ai', actorId: 'mcp', source: 'mcp_core', txId: 'made-a-holder' };
+  promoteNodeToContainer(fx.db, fx.repo, 'gate', {}, ctx);
+  fx.repo.createPlacement({ parent_id: 'gate', child_id: 'diary' });
+  await fx.mac.post('/steps/undo', { step: 'made-a-holder' });
+  assert.equal(fx.node('gate').role, 'container');
+  assert.deepEqual(fx.inside('gate'), ['diary']);
+});
+
+test('the two versions always show what differs: far into long words, in pictures and in tags', async (t) => {
+  const fx = start(t);
+  const long = 'word '.repeat(300);
+  const image = (n) => ({ blocks: [{ type: 'image', url: `https://a.example/${n}.png` }] });
+  const write = (who, id, content_json) => fx[who].patch(`/nodes/${id}`, fx.node(id).rev, { content_json });
+  for (const [id, was, mine, now] of [
+    ['gate', { text: `${long}one` }, { text: `${long}two` }, { text: `${long}three` }],
+    ['seeds', image(1), image(2), image(3)],
+  ]) {
+    await write('phone', id, was);
+    await write('mac', id, mine);
+    await write('phone', id, now);
+    const { status, parts } = await fx.mac.go('undo');
+    assert.equal(status, 'changed');
+    const [last, first] = id === 'gate' ? ['three', 'one'] : ['3.png', '1.png'];
+    assert.ok(parts[0].now.endsWith(last) && parts[0].was.endsWith(first), JSON.stringify(parts[0]));
+    await fx.mac.go('undo', { pick: 'now' });
+  }
+  await fx.mac.post('/nodes/diary/tags', { tags: ['iron'] });
+  await fx.phone.post('/nodes/diary/tags', { tags: ['steel'] });
+  const [tags] = (await fx.mac.go('undo')).parts;
+  assert.deepEqual([tags.part, tags.was, tags.now], ['properties_json.tags', '', 'iron\nsteel']);
+});
+
+test('a change picked from further back stays on offer when a later one is in its way', async (t) => {
+  const fx = start(t);
+  await fx.mac.patch('/placements/jobs-gate', 1, { col_span: 2 });
+  const { step } = (await fx.mac.get('/steps')).undo;
+  await fx.mac.del('/nodes/jobs');
+  assert.equal((await fx.mac.post('/steps/undo', { step })).why, '"gate" is no longer in "jobs".');
+  await fx.mac.go('undo');
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.equal(listPlacements(fx.db, { parentId: 'jobs' })[0].col_span, 1);
+});
+
+test('a field of the user’s own goes back whatever it is called', async (t) => {
+  const fx = start(t);
+  const write = (who, fields) => fx[who].patch('/nodes/gate', fx.node('gate').rev, { content_json: { fields } });
+  await write('mac', { rev: 'A', note: 1 });
+  await write('mac', { rev: 'B', note: 1 });
+  await write('phone', { rev: 'B', note: 2 });
+  await fx.mac.go('undo');
+  assert.deepEqual(JSON.parse(fx.node('gate').content_json).fields, { rev: 'A', note: 2 });
+});
+
+test('an assistant is not told the names of devices or of other windows', async (t) => {
+  const fx = start(t);
+  await titleTo(fx, 'mac', 'gate', 'Mine');
+  await fx.ai('PATCH', '/nodes/seeds?by=window-of-a-tool', { expected_rev: 1, patch: { title: 'Theirs' } });
+  const { data } = await fx.ai('GET', '/revisions?limit=2000');
+  assert.ok(data.revisions.length > 0);
+  assert.doesNotMatch(JSON.stringify(data), new RegExp(`${MAC}|window-of-a-tool`));
+});
+
+test('a save that changed nothing is not something to undo', async (t) => {
+  const fx = start(t);
+  await titleTo(fx, 'mac', 'diary', 'First');
+  await fx.mac.patch('/nodes/gate', 1, { lifecycle_status: 'active' });
+  assert.equal(await next(fx), 'Renamed "diary" to "First"');
 });

@@ -41,6 +41,8 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     repo.createPlacement({ id: `${parent_id}>${child_id}`, parent_id, child_id, order_idx: i, col_span: 2 });
 
   const refreshed = [];
+  /** `afterChange` runs once, after the next edit is saved and before the screen hears of it. */
+  const fx = { device: null, afterChange: null };
   /** The real routes, as the user or as an assistant. */
   const serve =
     (user) =>
@@ -48,10 +50,16 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
       const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
       Object.assign(req, { method, headers: {} }, user ? {} : { _trustedActorKind: 'ai' });
       const url = new URL(at, 'http://127.0.0.1');
+      if (url.searchParams.get('by')) fx.device = url.searchParams.get('by');
       let [status, text] = [200, ''];
       const res = { writeHead: (code) => ((status = code), res), end: (part = '') => (text += part) };
       const coordinator = { researchDb: db, researchRepo: repo };
       await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator });
+      if (method === 'PATCH' && fx.afterChange) {
+        const next = fx.afterChange;
+        fx.afterChange = null;
+        await next();
+      }
       const answer = JSON.parse(text || '{}');
       if (status >= 400) throw new Error(answer.error?.message || answer.message || String(answer.error));
       return url.pathname.endsWith('/bin') ? { ...answer, backups: ['~/copies'] } : answer;
@@ -92,7 +100,8 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     await settle();
     return taken;
   };
-  return {
+  return Object.assign(fx, {
+    api: serve(true),
     db,
     repo,
     doc,
@@ -109,5 +118,5 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     panel: (key) => words(all().find((el) => el.classList.contains(`tk-nm-${key}`))),
     isOpen: (key) => !all().find((el) => el.classList.contains(`tk-nm-${key}`)).hidden,
     inside: (id) => listPlacements(db, { parentId: id }).map((p) => p.child_id),
-  };
+  });
 }

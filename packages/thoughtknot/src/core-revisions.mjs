@@ -9,6 +9,9 @@ const VALID_OPS = new Set(['insert', 'update', 'delete', 'batch', 'purge']);
 const VALID_ENTRY_KINDS = new Set(['diff', 'snapshot']);
 const VALID_PINNED = new Set(['official', 'frozen']);
 
+/** Undo reaches back through this many rows of the change log, so tidying it leaves those whole. */
+export const UNDO_REACH = 20_000;
+
 const PURGEABLE_TABLES = Object.freeze({
   nodes: 'id',
   edges: 'id',
@@ -171,18 +174,19 @@ export function replayRevisions(baseRecord, revisions, { reverse = false } = {})
 
 /**
  * Compacts old unpinned micro-edit diffs older than olderThanIso while permanently preserving
- * every revision with pinned_reason IN ('official', 'frozen') and every purge tombstone.
+ * every revision with pinned_reason IN ('official', 'frozen') and every purge tombstone. Changes by different people or
+ * tools are never folded into one, and neither is anything that Undo can still reach.
  */
-export function compactRevisions(studioDb, { olderThanIso } = {}) {
+export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REACH } = {}) {
   assertUtcZ(olderThanIso, 'olderThanIso');
   return studioDb.writeImmediate((db) => {
     const rows = db
       .prepare(
         `SELECT * FROM revisions
-         WHERE recorded_at < ?
+         WHERE recorded_at < ? AND rev_id <= (SELECT MAX(rev_id) FROM revisions) - ?
          ORDER BY table_name ASC, record_id ASC, rev_id ASC`,
       )
-      .all(olderThanIso);
+      .all(olderThanIso, keepNewest);
 
     let compactedGroups = 0;
     let deletedRows = 0;
@@ -207,8 +211,8 @@ export function compactRevisions(studioDb, { olderThanIso } = {}) {
         flush();
         continue;
       }
-      const sameGroup =
-        current.length > 0 && current[0].table_name === row.table_name && current[0].record_id === row.record_id;
+      const same = (name) => current[0][name] === row[name];
+      const sameGroup = current.length > 0 && ['table_name', 'record_id', 'actor_kind', 'actor_id'].every(same);
       if (!sameGroup) flush();
       current.push(row);
     }
@@ -267,6 +271,13 @@ export function purgeNodes(db, nodeIds, log) {
   };
   dropSound(db, ids, log);
   const theirTracks = `SELECT id FROM timeline_tracks WHERE container_id ${IN_IDS}`;
+  // An effect that was deleted before has no row, and its entry in the log still says all of it.
+  run(
+    `DELETE FROM revisions WHERE table_name = 'timeline_cues' AND record_id NOT IN (SELECT id FROM timeline_cues)
+       AND record_id IN (SELECT record_id FROM revisions WHERE table_name = 'timeline_cues' AND op = 'delete'
+         AND (json_extract(diff_json, '$[0].before.target_node_id') ${IN_IDS}
+              OR json_extract(diff_json, '$[0].before.track_id') IN (${theirTracks})))`,
+  );
   purgeRows('timeline_cues', `target_node_id ${IN_IDS} OR track_id IN (${theirTracks})`);
   purgeRows('timeline_tracks', `container_id ${IN_IDS}`);
   purgeRows('ink_strokes', `ink_node_id ${IN_IDS}`);

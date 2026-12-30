@@ -2,9 +2,8 @@
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
+import { UNDO_REACH } from './core-revisions.mjs';
 
-/** Undo reaches back through this many rows of the change log. */
-const REACH = 20_000;
 export const STEPS = 'steps';
 const CHECKS = { 'check/': 'Checked', 'uncheck/': 'Took the check off' };
 
@@ -16,16 +15,21 @@ export const noteOf = (entry) => decodeURIComponent(entry.split('/')[1]);
 export const rowsOfEntry = (db, entry) =>
   db.prepare(`SELECT * FROM revisions WHERE tx_id = ? AND table_name <> '${STEPS}' ORDER BY rev_id ASC`).all(entry);
 
-/** Whether Undo knows how to take back every row. Some older ways of saving kept only part of what was there. */
-export const canTakeBack = (rows) =>
-  rows.length > 0 &&
-  rows.every(
-    (r) =>
-      TABLES[r.table_name] &&
-      (r.op === 'insert' ||
-        (r.op === 'batch' && r.table_name === 'ink_strokes') ||
-        (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/')))),
-  );
+const isKnown = (r) =>
+  TABLES[r.table_name] &&
+  (r.op === 'insert' ||
+    (r.op === 'batch' && r.table_name === 'ink_strokes') ||
+    (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/'))));
+
+/** A save that changed nothing still has a new version and time. */
+const STAMPS = new Set(['/rev', '/updated_at', '/updated_by_kind']);
+const saysSomething = (r) => r.op !== 'update' || diffOf(r).some((d) => !STAMPS.has(d.path) && d.before !== d.after);
+
+/**
+ * Whether there is something to take back, and Undo knows how to take back every row. Some older ways of saving kept
+ * only part of what was there.
+ */
+export const canTakeBack = (rows) => rows.every(isKnown) && rows.some(saysSomething);
 
 function changeOf(rows) {
   const fields = new Set(rows.filter((r) => r.op === 'update').flatMap((r) => (diffOf(r) || []).map((d) => d.path)));
@@ -96,27 +100,57 @@ export function describeEntry(db, rows) {
   return { label: `${verb} ${what}${others}`, node };
 }
 
-const recent = (db, where, ...params) =>
+/** Whether a change was last undone or done again. */
+export const lastMark = (db, step) =>
   db
+    .prepare(`SELECT * FROM revisions WHERE table_name = '${STEPS}' AND record_id = ? ORDER BY rev_id DESC`)
+    .all(step)
+    .map(readSteps)
+    .find((mark) => mark.kind !== 'skip') || null;
+
+export const wasUndone = (db, step) => lastMark(db, step)?.kind === 'undo';
+
+/** Where Undo's reach starts. Anything older is left as it is. */
+export const reachOf = (db) => (db.prepare('SELECT MAX(rev_id) AS last FROM revisions').get().last ?? 0) - UNDO_REACH;
+
+const kept = new WeakMap();
+
+/**
+ * The log as far back as Undo reaches, oldest first, without what each change says. Rows are only ever added, so they
+ * are read once and then only the new ones. One that has been removed since is noticed when its entry is read.
+ */
+function recentRows(db) {
+  const from = reachOf(db);
+  let rows = kept.get(db) ?? [];
+  if (rows.length > 0 && rows.at(-1).rev_id > from + UNDO_REACH) rows = [];
+  const added = db
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
-              CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json FROM revisions
-       WHERE rev_id > (SELECT COALESCE(MAX(rev_id), 0) FROM revisions) - ${REACH} AND ${where} ORDER BY rev_id ASC`,
+              CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
+       FROM revisions WHERE rev_id > ? ORDER BY rev_id ASC`,
     )
-    .all(...params);
+    .all(Math.max(from, rows.at(-1)?.rev_id ?? 0));
+  const all = [...rows, ...added];
+  rows = all.length > UNDO_REACH ? all.filter((r) => r.rev_id > from) : all;
+  kept.set(db, rows);
+  return rows;
+}
 
 /**
  * What one device can undo and redo, oldest first. A step holds the entries that are in force: its own, or the ones
- * that redoing it wrote.
+ * that redoing it wrote. A change that was undone on another device, or by the user for an assistant, is not here.
  */
 export function stacksOf(db, { actorKind, actorId }) {
   const undo = new Map();
   const redo = new Map();
-  const rows = recent(db, 'actor_kind = ? AND actor_id = ?', actorKind, actorId);
+  const mine = new Set();
+  const rows = recentRows(db);
   const part = partsOf(rows);
   for (const row of rows) {
+    const own = row.actor_kind === actorKind && row.actor_id === actorId;
     if (row.table_name !== STEPS) {
-      if (part.has(row.tx_id)) continue;
+      if (!own || part.has(row.tx_id)) continue;
+      mine.add(row.tx_id);
       // Last in the list, because that is where its newest row is.
       undo.delete(row.tx_id);
       undo.set(row.tx_id, [row.tx_id]);
@@ -125,10 +159,11 @@ export function stacksOf(db, { actorKind, actorId }) {
     }
     const { kind, entries } = readSteps(row);
     const target = row.record_id;
+    if (kind === 'skip' && !own) continue;
     undo.delete(target);
     redo.delete(target);
-    if (kind === 'undo') redo.set(target, entries);
-    if (kind === 'redo') undo.set(target, entries);
+    if (kind === 'undo' && own) redo.set(target, entries);
+    if (kind === 'redo' && (own || (actorKind === 'human' && mine.has(target)))) undo.set(target, entries);
   }
   return { undo: [...undo].map(asStep), redo: [...redo].map(asStep) };
 }
@@ -142,7 +177,7 @@ const asStep = ([step, entries]) => ({ step, entries });
 export function recentEntries(db) {
   const found = new Map();
   const undone = new Set();
-  const rows = recent(db, "actor_kind IN ('human', 'ai')");
+  const rows = recentRows(db).filter((r) => ['human', 'ai'].includes(r.actor_kind));
   const part = partsOf(rows);
   for (const row of rows) {
     if (row.table_name === STEPS) {

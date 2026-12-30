@@ -114,7 +114,7 @@ function drawingsOnlyOn(db, id) {
 }
 
 /** Puts what was inside a note where the note was, in every note that held it. An item already there is not doubled. */
-function moveContentsUp(db, ctx, { holders, inside, entry }) {
+function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
   const nextPlace = db.prepare(
     'SELECT MIN(order_idx) AS at FROM placements WHERE parent_id = ? AND order_idx > ? AND deleted_at IS NULL',
   );
@@ -125,13 +125,26 @@ function moveContentsUp(db, ctx, { holders, inside, entry }) {
      VALUES (@id, @parent_id, @child_id, @col, @order_idx, @col_span, @row_span, @frozen_snapshot_id,
              @properties_json, @created_by_kind)`,
   );
+  // A deletion that is done again uses the places it made before, because later changes name those.
+  const [from, to] = [`${DELETED}${encodeURIComponent(id)}/`, `${DELETED}${encodeURIComponent(id)}0`];
+  const earlier = db.prepare(
+    `SELECT p.id FROM revisions r JOIN placements p ON p.id = r.record_id
+     WHERE r.tx_id >= ? AND r.tx_id < ? AND r.table_name = 'placements' AND r.op = 'insert'
+       AND p.parent_id = ? AND p.child_id = ? AND p.deleted_at IS NOT NULL ORDER BY r.rev_id DESC LIMIT 1`,
+  );
+  const reuse = db.prepare(
+    `UPDATE placements SET col = @col, order_idx = @order_idx, col_span = @col_span, row_span = @row_span,
+       frozen_snapshot_id = @frozen_snapshot_id, properties_json = @properties_json, deleted_at = NULL, rev = rev + 1
+     WHERE id = @id`,
+  );
   const moved = [];
   for (const holder of holders) {
     const after = nextPlace.get(holder.parent_id, holder.order_idx).at ?? holder.order_idx + 1;
     inside.forEach((place, i) => {
       if (has.get(holder.parent_id, place.child_id)) return;
+      const again = ctx.again && earlier.get(from, to, holder.parent_id, place.child_id)?.id;
       const row = {
-        id: `place-${crypto.randomUUID()}`,
+        id: again || `place-${crypto.randomUUID()}`,
         parent_id: holder.parent_id,
         child_id: place.child_id,
         col: holder.col,
@@ -143,7 +156,10 @@ function moveContentsUp(db, ctx, { holders, inside, entry }) {
         // Whoever put it inside still owns its place, so a tool that tidies its own places leaves the user's alone.
         created_by_kind: place.created_by_kind,
       };
-      insert.run(row);
+      if (again) {
+        const { parent_id: _p, child_id: _c, created_by_kind: _k, ...rest } = row;
+        reuse.run(rest);
+      } else insert.run(row);
       const { deleted_at: _live, ...saved } = db.prepare('SELECT * FROM placements WHERE id = ?').get(row.id);
       log(db, ctx, PLACES, saved, { entry, op: 'insert', diff: saved });
       moved.push({ parent_id: row.parent_id, child_id: row.child_id });
@@ -173,7 +189,7 @@ export function hideNode(db, node, ctx) {
     for (const version of versionsOf(db, gone)) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
-  const moved = moveContentsUp(db, ctx, { holders, inside, entry });
+  const moved = moveContentsUp(db, ctx, { holders, inside, entry, id: node.id });
   return { id: node.id, deleted_at: ctx.now, entry, cascaded, moved, inside: inside.map((p) => p.child_id) };
 }
 
