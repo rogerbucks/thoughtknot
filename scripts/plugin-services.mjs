@@ -16,6 +16,7 @@ export const JOBS = [
 const STOP_MS = 30_000;
 const START_MS = 30_000;
 const BUSY_MS = 60_000;
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 const defaultRun = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const defaultSleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -92,10 +93,17 @@ export function inspectServices(ctx = launchdContext()) {
   }));
 }
 
-function reload(ctx, job) {
+/** The vault the web service uses, when its job names one. Only this one setting is read, never the others. */
+export function serviceVault(ctx = launchdContext()) {
+  const key = 'EnvironmentVariables.THOUGHTKNOT_VAULT_ROOT';
+  return ctx.tryRun('plutil', ['-extract', key, 'raw', '-o', '-', plistPath(ctx, JOBS[0])])?.trim() || '';
+}
+
+function reload(ctx, job, whileStopped = () => {}) {
   const target = `${ctx.domain}/${job.label}`;
   ctx.tryRun('launchctl', ['bootout', target]);
   if (!ctx.waitFor(() => describe(ctx, job) === null, STOP_MS)) throw new Error(`${job.label} did not stop.`);
+  whileStopped();
   // launchd can refuse for a moment after a job stops, so try again before giving up.
   const started = () => ctx.tryRun('launchctl', ['bootstrap', ctx.domain, plistPath(ctx, job)]) !== null;
   if (!ctx.waitFor(started, 5_000, 1_000)) throw new Error(`launchd would not start ${job.label}.`);
@@ -177,19 +185,32 @@ function putBack(ctx, touched) {
 
 /**
  * Points every job that is on at `releaseDir` and restarts it. If one fails, all of them go back to where they ran
- * before, and this throws.
+ * before, and this throws. `backup` runs while the web service is stopped, because that locks the private vault and
+ * nothing is half-written. If it throws, nothing moves.
  */
-export function moveServices(releaseDir, ctx = launchdContext()) {
+export function moveServices(releaseDir, ctx = launchdContext(), backup = () => null) {
   const { moves, report } = plan(ctx, releaseDir);
   for (const { job } of moves) waitUntilIdle(ctx, job);
   const touched = [];
+  let saved = null;
+  const takeBackup = () => {
+    saved = backup();
+  };
+  // Ctrl-C or a closed window must not leave the web service stopped. It ends the running command, which then fails and
+  // puts everything back.
+  const ignore = () => {};
+  for (const signal of SIGNALS) process.on(signal, ignore);
   try {
+    if (moves[0]?.job.name !== 'web') takeBackup();
     for (const move of moves) {
       // Again, because a timer can fire while the web service restarts.
       waitUntilIdle(ctx, move.job);
       touched.push(move);
-      writePlist(ctx, move.job, releaseDir, move.args);
-      reload(ctx, move.job);
+      reload(ctx, move.job, () => {
+        // The job points at the new release only once the backup is safe.
+        if (move.job.name === 'web') takeBackup();
+        writePlist(ctx, move.job, releaseDir, move.args);
+      });
       if (move.job.name === 'web' && !waitUntilUp(ctx, move.job, releaseDir)) {
         throw new Error('The web service did not come up on the new release.');
       }
@@ -201,7 +222,12 @@ export function moveServices(releaseDir, ctx = launchdContext()) {
       ? `Putting the old release back also failed for ${broken.join(', ')}: check it by hand.`
       : 'The old release is back and running.';
     // A job that could not go back may still run from the new release, so its folder has to stay.
-    throw Object.assign(new Error(`${err.message} ${after}`, { cause: err }), { releaseInUse: broken.length > 0 });
+    const copy = saved ? ` Your vault's backup is in ${saved.snapshots.join(' and ')}.` : '';
+    throw Object.assign(new Error(`${err.message} ${after}${copy}`, { cause: err }), {
+      releaseInUse: broken.length > 0,
+    });
+  } finally {
+    for (const signal of SIGNALS) process.off(signal, ignore);
   }
-  return report;
+  return { services: report, backup: saved };
 }

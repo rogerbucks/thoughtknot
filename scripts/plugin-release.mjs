@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectServices, moveServices } from './plugin-services.mjs';
+import { backupVault } from './plugin-backup.mjs';
+import { inspectServices, launchdContext, moveServices, serviceVault } from './plugin-services.mjs';
 
 const DEFAULT_SOURCE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_RELEASES_DIR = path.join(os.homedir(), '.thoughtknot', 'plugin-releases');
@@ -129,9 +130,13 @@ export function managesServices({ releasesDir, noRestart = false }, platform = p
   return platform === 'darwin' && !noRestart && path.resolve(releasesDir) === DEFAULT_RELEASES_DIR;
 }
 
-function switchServices(opts, targetDir) {
+/** Backs up the vault, then moves the services. `backupWith` is the newer release, which can read the live vault. */
+function switchServices(opts, targetDir, backupWith) {
   if (opts.moveServices) return opts.moveServices(targetDir);
-  return managesServices(opts) ? moveServices(targetDir) : [];
+  if (!managesServices({ ...opts, noRestart: false })) return { services: [], backup: null };
+  const ctx = launchdContext();
+  const backup = () => (opts.noBackup ? null : backupVault(backupWith, { vaultRoot: serviceVault(ctx) }));
+  return opts.noRestart ? { services: [], backup: backup() } : moveServices(targetDir, ctx, backup);
 }
 
 function buildSwitchResult(action, releasesDir, targetDir, prevDir, extra = {}) {
@@ -184,13 +189,13 @@ export function runInstall(opts) {
     unused = finalDir;
     writeReleasePluginConfig(finalDir);
     // Services first: if they cannot run this release, `current` stays on the old one.
-    const services = switchServices(opts, finalDir);
+    const { services, backup } = switchServices(opts, finalDir, finalDir);
     unused = null;
     const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
     const prevTarget = readLinkTarget(currentLink);
     if (prevTarget && prevTarget !== finalDir && fs.existsSync(prevTarget)) atomicSymlink(previousLink, prevTarget);
     atomicSymlink(currentLink, finalDir);
-    return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services });
+    return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services, backup });
   } catch (err) {
     if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });
     throw err;
@@ -203,10 +208,11 @@ export function runRollback(opts) {
   const prevTarget = readLinkTarget(previousLink);
   if (!prevTarget || !fs.existsSync(prevTarget)) throw new Error('No previous release available to roll back to.');
   const currTarget = readLinkTarget(currentLink);
-  const services = switchServices(opts, prevTarget);
+  const newer = currTarget && fs.existsSync(currTarget) ? currTarget : prevTarget;
+  const { services, backup } = switchServices(opts, prevTarget, newer);
   atomicSymlink(currentLink, prevTarget);
   if (currTarget && currTarget !== prevTarget && fs.existsSync(currTarget)) atomicSymlink(previousLink, currTarget);
-  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services });
+  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services, backup });
 }
 
 function runStatus(opts) {
@@ -246,6 +252,7 @@ function parseCliArgs(argv) {
     copyNodeModules: false,
     skipNpmInstall: false,
     noRestart: false,
+    noBackup: false,
     json: false,
     quiet: false,
   };
@@ -255,6 +262,7 @@ function parseCliArgs(argv) {
     if (arg === '--copy-node-modules') opts.copyNodeModules = true;
     else if (arg === '--skip-npm-install') opts.skipNpmInstall = true;
     else if (arg === '--no-restart') opts.noRestart = true;
+    else if (arg === '--no-backup') opts.noBackup = true;
     else if (arg === '--json') opts.json = true;
     else if (arg === '--quiet') opts.quiet = true;
     else if (Object.prototype.hasOwnProperty.call(flags, arg)) {
@@ -267,6 +275,15 @@ function parseCliArgs(argv) {
     throw new Error('Cannot combine --copy-node-modules and --skip-npm-install.');
   }
   return opts;
+}
+
+function formatBackup(r) {
+  if (!r.backup) return '';
+  const missing = r.backup.missingFiles ? ` ${r.backup.missingFiles} file(s) were already missing from the vault.` : '';
+  const unsealed = r.backup.unsealedFiles
+    ? ` ${r.backup.unsealedFiles} unencrypted private file(s) were left out of the backup.`
+    : '';
+  return ` Vault backed up and checked: ${r.backup.snapshots.join(', ')}.${missing}${unsealed}`;
 }
 
 function formatServices(r) {
@@ -310,7 +327,7 @@ function main(argv = process.argv.slice(2)) {
       throw new Error(`Unknown command "${opts.command}". Expected: install | update | rollback | status | list.`);
     }
     const result = handlers[cmd](opts);
-    const summary = formatSummary(result) + formatServices(result);
+    const summary = formatSummary(result) + formatBackup(result) + formatServices(result);
     if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     else if (!opts.quiet) {
       process.stdout.write(`${summary}\n`);
