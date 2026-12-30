@@ -248,3 +248,22 @@ test('two programs that update the same vault at once both open it, and the copy
     assert.deepEqual(copy, research.before, moment);
   }
 });
+
+test('an app that loses the race to a newer one, whose format it cannot open, stays out', (t) => {
+  const { dir, research } = setUp(t);
+  const newer = openEncryptedSqlite(research.dbPath, research.keyHex);
+  const older = openEncryptedSqlite(research.dbPath, research.keyHex);
+  const { exec } = older;
+  let raced = false;
+  older.exec = (sql) => {
+    if (!raced) {
+      raced = true;
+      const migrations = withFutureUpgrades(dir, ['CREATE TABLE made_once (id TEXT);']);
+      applyMigrations(newer, { privacyTier: research.tier, migrations });
+    }
+    return exec.call(older, sql);
+  };
+  assert.throws(() => applyMigrations(older, { privacyTier: research.tier }), { code: 'schema_too_new' });
+  newer.close();
+  older.close();
+});

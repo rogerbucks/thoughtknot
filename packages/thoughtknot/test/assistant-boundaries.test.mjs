@@ -441,6 +441,44 @@ test('a change to a checked note takes its check away for good, and moving it do
   }
 });
 
+test('no raw request can uncheck a note through the copy of the check inside it, or change its date', async (t) => {
+  const app = openApp(t);
+  put(app.store, 'research', 'livelists', { id: 'due', name: 'Due', ...OFFICIAL });
+  const later = '2030-01-01T00:00:00.000Z';
+  for (const id of ['roses', 'due']) {
+    const collection = id === 'due' ? 'livelists' : 'items';
+    for (const change of [{ trust_status: 'not checked', status: 'not checked' }, { verifiedAt: later }]) {
+      const row = rowOf(app, id);
+      const props = JSON.parse(row.properties_json);
+      const patch =
+        id === 'due'
+          ? { properties_json: { ...props, _lens_meta: { ...props._lens_meta, ...change } } }
+          : { content_json: { ...JSON.parse(row.content_json), ...change }, verified_at: later };
+      const body = { expected_rev: row.rev, patch };
+      const { result } = await app.call('thoughtknot_core_request', {
+        method: 'PATCH',
+        path: `/nodes/${row.id}`,
+        body,
+      });
+      assert.equal(result.structuredContent.ok, true);
+      const shown = app.store.get('research', collection, id);
+      assert.equal(shown.trust_status, 'official');
+      assert.equal(shown.status, 'official');
+      assert.equal(shown.verifiedAt, OFFICIAL.verifiedAt);
+      assert.equal(rowOf(app, id).trust_status, 'official');
+      assert.equal(rowOf(app, id).verified_at, OFFICIAL.verifiedAt);
+    }
+  }
+
+  // The user can still uncheck a goal, whose check travels inside its content.
+  const mission = app.coordinator.missionAdapter;
+  const goal = await mission.get({ store: 'goals', id: 'grow' });
+  const patch = { trust_status: 'not checked', status: 'not checked' };
+  await mission.patch({ store: 'goals', id: 'grow', patch, expectedEtag: goal.etag });
+  assert.equal(app.store.get('research', 'goals', 'grow').trust_status, 'not checked');
+  assert.equal(rowOf(app, 'grow').trust_status, 'not checked');
+});
+
 test('an assistant is never told that a change was saved when it was not', async (t) => {
   const app = openApp(t);
   for (const name of ['store', 'etag', 'rev', 'control', 'verified_at']) {

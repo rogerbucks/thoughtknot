@@ -180,9 +180,8 @@ function refuseTooNew(found, latest) {
 }
 
 /** Refuses a vault that newer code upgraded, unless every upgrade since only added things this copy can ignore. */
-export function assertKnownSchemaVersion(db) {
+export function assertKnownSchemaVersion(db, latest = getLatestSchemaVersion()) {
   const { found, oldestReader } = readFormat(db);
-  const latest = getLatestSchemaVersion();
   if (found > latest && oldestReader > latest) refuseTooNew(found, latest);
 }
 
@@ -262,7 +261,11 @@ export function applyMigrations(db, { privacyTier, vaultId = null, migrations = 
   }
   if (pending.length > 0) {
     const upgrade = { pending, currentVersion, metaMap, missingChecksums, privacyTier, vaultId };
-    if (!runPendingMigrations(db, upgrade)) return applyMigrations(db, { privacyTier, vaultId, migrations });
+    if (!runPendingMigrations(db, upgrade)) {
+      // The other process may be a newer app, whose format this one must not open.
+      assertKnownSchemaVersion(db, migrations.at(-1).version);
+      return applyMigrations(db, { privacyTier, vaultId, migrations });
+    }
   } else if (missingChecksums.length > 0 && !db.readonly) {
     runInTransaction(db, () =>
       recordMigrationMeta(db, {

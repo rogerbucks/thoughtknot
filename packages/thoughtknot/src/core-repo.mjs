@@ -208,7 +208,7 @@ export class CoreRepository {
       assertLensNoData(existing.role, updates.content_json);
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
-    applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS);
+    applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS, ctx.source !== 'mcp_core');
 
     const next = {
       ...existing,

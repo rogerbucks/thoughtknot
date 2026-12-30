@@ -53,11 +53,47 @@ function withoutCheck(record) {
   return { ...rest, trust_status: 'not checked', ...(rest.status === 'official' ? { status: 'not checked' } : {}) };
 }
 
+/** Puts back the check that `before` holds, for an update that says the same and may not touch it. */
+function withCheckOf(before, after) {
+  const { trust_status: _t, verifiedAt: _a, verified_at: _b, ...rest } = after;
+  const kept = Object.entries(before).filter(
+    ([k]) =>
+      ['trust_status', 'verifiedAt', 'verified_at'].includes(k) ||
+      (k === 'status' && isChecked({ status: before.status })),
+  );
+  return { ...rest, ...Object.fromEntries(kept) };
+}
+
+/** Keeps the check, and its date, in every copy that an update carries. */
+function keepCheck(existing, updates) {
+  if ('verified_at' in updates && existing.trust_status === 'official') updates.verified_at = existing.verified_at;
+  const content = parse(existing.content_json);
+  if (updates.content_json !== undefined && isChecked(content)) {
+    updates.content_json = canonicalJson(withCheckOf(content, parse(updates.content_json)));
+  }
+  const list = parse(existing.properties_json)._lens_meta;
+  if (updates.properties_json !== undefined && isChecked(list)) {
+    const props = parse(updates.properties_json);
+    updates.properties_json = canonicalJson({ ...props, _lens_meta: withCheckOf(list, props._lens_meta || {}) });
+  }
+}
+
+/** Whether an update leaves out a check that a stored copy holds. */
+function unchecksCopy(existing, updates) {
+  const gone = (before, after) => isChecked(before) && !isChecked(after);
+  return (
+    (updates.content_json !== undefined && gone(parse(existing.content_json), parse(updates.content_json))) ||
+    (updates.properties_json !== undefined &&
+      gone(parse(existing.properties_json)._lens_meta, parse(updates.properties_json)._lens_meta))
+  );
+}
+
 /**
  * Takes the check off a row, and off the copy of it inside the stored record, when an update changes what it says.
  * Leaving the copy would show the change as checked, and let the next save put the check back.
+ * Unchecking the copy unchecks the row too, unless `mayUncheck` is false, as it is for an assistant's raw request.
  */
-export function applyOfficialDemotion(existing, updates, substantiveFields = null) {
+export function applyOfficialDemotion(existing, updates, substantiveFields = null, mayUncheck = true) {
   if (updates.trust_status === 'official' && existing.trust_status !== 'official') return;
   const contentChecked = isChecked(parse(existing.content_json));
   const listChecked = isChecked(parse(existing.properties_json)._lens_meta);
@@ -67,7 +103,10 @@ export function applyOfficialDemotion(existing, updates, substantiveFields = nul
     if (substantiveFields && !substantiveFields.has(k)) return false;
     return !sameColumn(k, existing[k], updates[k]);
   });
-  if (!changed) return;
+  if (!changed && !(mayUncheck && unchecksCopy(existing, updates))) {
+    if ((updates.trust_status ?? 'official') === 'official') keepCheck(existing, updates);
+    return;
+  }
   updates.trust_status = 'not checked';
   updates.verified_at = null;
   const content = parse(updates.content_json ?? existing.content_json);
