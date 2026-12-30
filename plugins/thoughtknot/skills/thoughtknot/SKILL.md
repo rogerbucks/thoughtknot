@@ -51,7 +51,8 @@ Reserved for the local UI host and not exposed to models directly: `thoughtknot_
   real `packages/thoughtknot/package.json` version (plus optional `release.json` metadata) in `SERVER_INFO`,
   `collectStudioSnapshot().runtime`, `GET /api/status`, and the UI version badge.
 - Manage immutable release snapshots with `npm run plugin:install`, `npm run plugin:status`, and 1-step
-  `npm run plugin:rollback` (`scripts/plugin-release.mjs`).
+  `npm run plugin:rollback` (`scripts/plugin-release.mjs`). On the Mac, install and rollback also restart the web, backup
+  and watcher jobs on that release.
 - `plugins/thoughtknot-dev/` (`disabled: true` by default) launches `src/mcp-server.mjs --dev` with hot-reload **ON**
   and defaults to a disposable temp vault while ignoring ambient config, remote SQLCipher, and Keychain lookups.
   `--dev` cannot be combined with `--profile external-research`.

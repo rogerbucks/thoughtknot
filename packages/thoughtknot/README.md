@@ -153,6 +153,10 @@ hot-reload state.
   npm run plugin:status
   npm run plugin:rollback   # 1-step atomic swap back to `previous`
   ```
+  On the Mac, install and rollback also move the web service (`com.thoughtknot.studio-pwa`) and the backup and watcher
+  jobs to that release and restart them. Sign in to the web page again afterwards. If the web service doesn't come up, the
+  old release is put back and the command fails. `plugin:status` shows what each job runs from. `--no-restart` leaves the
+  jobs alone, and so does any `--releases-dir` other than the default.
   Pass `--copy-node-modules`, `--skip-npm-install`, `--tag <id>`, `--releases-dir <dir>`, or `--json` directly to
   `node scripts/plugin-release.mjs <command>`.
 - **Development plugin (`plugins/thoughtknot-dev/`, `disabled: true` by default):** launches `mcp-server.mjs --dev`
