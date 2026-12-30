@@ -11,6 +11,7 @@ import { computeNextRunIso, normaliseWatcherRecord } from './watcher-config.mjs'
 import { dispatchWatcherNotifications } from './watcher-notify.mjs';
 import { extractCveIds, fetchFeedSafely, inspectUntrustedItem, parseFeedPayload } from './watcher-safety.mjs';
 import { assessItemApplicability } from './watcher-triage.mjs';
+import { computeWorkingExpiryIso } from './working-trust.mjs';
 
 export { assessItemApplicability };
 
@@ -34,10 +35,12 @@ function buildSourceBody(item, watcher) {
     .trim();
 }
 
-async function captureFastmailStage(store, { zone, watcher, fetchImpl, settingsStore, tier1Markers }) {
+async function captureFastmailStage(store, { zone, watcher, fetchImpl, settingsStore, tier1Markers, nowIso }) {
   const captured = [];
   const duplicates = [];
   const quarantined = [];
+  const useWorking = watcher.trust_level === 'working';
+  const workingExpiresAt = useWorking ? computeWorkingExpiryIso(nowIso, watcher.working_ttl_days) : null;
   const fm = await pullFastmailReferences(store, {
     zone,
     topic: watcher.topic,
@@ -83,6 +86,21 @@ async function captureFastmailStage(store, { zone, watcher, fetchImpl, settingsS
     if (!check.safe) {
       quarantined.push({ external_id: item.external_id, title: item.title, code: check.code, reason: check.reason });
     } else {
+      if (useWorking) {
+        store.save({
+          zone,
+          collection: 'sources',
+          id: rec.id,
+          record: {
+            ...rec,
+            trust_status: 'working',
+            status: 'working',
+            expires_at: workingExpiresAt,
+            rev: (rec.rev || 1) + 1,
+          },
+          source: 'watcher_capture',
+        });
+      }
       captured.push({ reference_id: rec.id, item: check.item });
     }
   }
@@ -91,11 +109,13 @@ async function captureFastmailStage(store, { zone, watcher, fetchImpl, settingsS
 
 async function captureFeedStage(store, ctx) {
   if (ctx.watcher.source.adapter === 'fastmail') return captureFastmailStage(store, ctx);
-  const { zone, watcher, fetchImpl, tier1Markers } = ctx;
+  const { zone, watcher, fetchImpl, tier1Markers, nowIso } = ctx;
   const captured = [];
   const duplicates = [];
   const quarantined = [];
   let skippedTier1 = 0;
+  const useWorking = watcher.trust_level === 'working';
+  const workingExpiresAt = useWorking ? computeWorkingExpiryIso(nowIso, watcher.working_ttl_days) : null;
 
   const fetched = await fetchFeedSafely({
     url: watcher.source.url,
@@ -144,6 +164,7 @@ async function captureFeedStage(store, ctx) {
       screenPromptInjection: true,
       tier1Markers,
       source: 'watcher_capture',
+      ...(useWorking ? { allowWorkingTrust: true, trust_status: 'working', expires_at: workingExpiresAt } : {}),
     });
     if (cap.status === 'duplicate') duplicates.push(cap.record.id);
     else captured.push({ reference_id: cap.record.id, item: clean });
@@ -230,7 +251,14 @@ export async function runWatcher(
   const customMarkers = settingsStore ? settingsStore.getSettings().tier1Markers || [] : [];
   const tier1Markers = [...DEFAULT_TIER1_MARKERS, ...customMarkers];
 
-  const stage1 = await captureFeedStage(store, { zone, watcher: stored, fetchImpl, settingsStore, tier1Markers });
+  const stage1 = await captureFeedStage(store, {
+    zone,
+    watcher: stored,
+    fetchImpl,
+    settingsStore,
+    tier1Markers,
+    nowIso,
+  });
   const storeAssets = stored.applicability?.use_assets ? [...store.list(zone, 'assets'), ...extraAssets] : [];
   const assessed = stage1.captured.map((entry) => ({
     reference_id: entry.reference_id,

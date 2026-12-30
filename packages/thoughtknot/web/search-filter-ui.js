@@ -272,6 +272,7 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
     for (const [val, lbl] of [
       ['', 'Any trust'],
       ['official', 'Official'],
+      ['working', 'Working · Trusted'],
       ['my link', 'My link'],
       ['not checked', 'Not checked'],
     ]) {

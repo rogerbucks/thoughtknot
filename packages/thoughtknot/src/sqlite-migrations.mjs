@@ -10,6 +10,41 @@ import { Refusal } from './schema.mjs';
 const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 
 const sha256Sql = (sql) => crypto.createHash('sha256').update(sql, 'utf8').digest('hex');
+const FK_OFF_DIRECTIVE_RE = /^--\s*pragma:\s*foreign_keys\s*=\s*off\s*$/im;
+
+function requiresForeignKeysOff(sql) {
+  return FK_OFF_DIRECTIVE_RE.test(sql);
+}
+
+function recordMigrationMeta(tdb, { privacyTier, vaultId, schemaVersion, checksums, initBaseMeta }) {
+  const upsert = tdb.prepare(
+    'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+  );
+  const insertOnce = tdb.prepare('INSERT OR IGNORE INTO vault_meta (key, value) VALUES (?, ?)');
+  if (initBaseMeta) {
+    insertOnce.run('vault_id', vaultId || crypto.randomUUID());
+    insertOnce.run('privacy_tier', privacyTier);
+    insertOnce.run('blob_format_ver', '1');
+    insertOnce.run('change_seq', '0');
+  }
+  if (schemaVersion !== null) upsert.run('schema_version', String(schemaVersion));
+  for (const [k, v] of checksums) insertOnce.run(k, v);
+}
+
+function buildMigrationBatches(pending) {
+  const batches = [];
+  for (const mig of pending) {
+    const sql = fs.readFileSync(mig.fullPath, 'utf8');
+    const fkOff = requiresForeignKeysOff(sql);
+    const entry = { mig, sql, fkOff };
+    if (fkOff || batches.length === 0 || batches[batches.length - 1].fkOff) {
+      batches.push({ fkOff, entries: [entry] });
+    } else {
+      batches[batches.length - 1].entries.push(entry);
+    }
+  }
+  return batches;
+}
 
 export function listMigrations() {
   return fs
@@ -145,28 +180,52 @@ export function applyMigrations(db, { privacyTier, vaultId = null } = {}) {
   if (pending.length > 0 && hasMeta && currentVersion > 0) {
     snapshotBeforeMigration(db, { currentVersion, privacyTier });
   }
-  if (pending.length > 0 || (missingChecksums.length > 0 && !db.readonly)) {
+  if (pending.length > 0) {
+    const batches = buildMigrationBatches(pending);
+    let wroteBaseMeta = false;
+    let wroteMissing = false;
+    for (const batch of batches) {
+      const runBatch = (tdb) => {
+        const applied = [];
+        for (const { mig, sql } of batch.entries) {
+          tdb.exec(sql);
+          applied.push([`migration_checksum_${mig.version}`, sha256Sql(sql)]);
+          currentVersion = mig.version;
+        }
+        const checksums = !wroteMissing ? [...missingChecksums, ...applied] : applied;
+        recordMigrationMeta(tdb, {
+          privacyTier,
+          vaultId,
+          schemaVersion: currentVersion,
+          checksums,
+          initBaseMeta: !wroteBaseMeta,
+        });
+        wroteBaseMeta = true;
+        wroteMissing = true;
+      };
+      if (batch.fkOff) {
+        rebuildTableWithForeignKeysOff(db, runBatch);
+      } else {
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          runBatch(db);
+          db.exec('COMMIT');
+        } catch (err) {
+          if (db.inTransaction) db.exec('ROLLBACK');
+          throw err;
+        }
+      }
+    }
+  } else if (missingChecksums.length > 0 && !db.readonly) {
     db.exec('BEGIN IMMEDIATE');
     try {
-      const applied = [];
-      for (const mig of pending) {
-        const sql = fs.readFileSync(mig.fullPath, 'utf8');
-        db.exec(sql);
-        applied.push([`migration_checksum_${mig.version}`, sha256Sql(sql)]);
-        currentVersion = mig.version;
-      }
-      const upsert = db.prepare(
-        'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-      );
-      const insertOnce = db.prepare('INSERT OR IGNORE INTO vault_meta (key, value) VALUES (?, ?)');
-      if (pending.length > 0) {
-        insertOnce.run('vault_id', vaultId || crypto.randomUUID());
-        insertOnce.run('privacy_tier', privacyTier);
-        insertOnce.run('blob_format_ver', '1');
-        insertOnce.run('change_seq', '0');
-        upsert.run('schema_version', String(currentVersion));
-      }
-      for (const [k, v] of [...missingChecksums, ...applied]) insertOnce.run(k, v);
+      recordMigrationMeta(db, {
+        privacyTier,
+        vaultId,
+        schemaVersion: null,
+        checksums: missingChecksums,
+        initBaseMeta: false,
+      });
       db.exec('COMMIT');
     } catch (err) {
       if (db.inTransaction) db.exec('ROLLBACK');

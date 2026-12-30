@@ -488,7 +488,9 @@ function renderCanvas() {
     metaEl.className = 'card-meta';
     const trustEl = document.createElement('span');
     trustEl.className = `trust-pill ${statusSlug}`;
-    trustEl.textContent = trust;
+    const expiryStr = trust === 'working' && item.expires_at ? String(item.expires_at).slice(0, 10) : '';
+    const trustLabel = trust === 'working' ? 'Working · Trusted' : trust;
+    trustEl.textContent = expiryStr ? `${trustLabel} · exp ${expiryStr}` : trustLabel;
     const kindEl = document.createElement('span');
     kindEl.className = 'kind-pill';
     kindEl.textContent = item.kind || 'note';
@@ -820,8 +822,29 @@ function renderInspector() {
     buildSelectField('Trust status', 'ins-trust', [
       ['not checked', 'not checked'],
       ['my link', 'my link'],
+      ['working', 'Working · Trusted'],
       ['official', 'official (host Confirm)'],
     ]),
+    (() => {
+      const wrap = document.createElement('label');
+      wrap.textContent = 'Expiry (optional, fades to archive)';
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:6px;align-items:center;';
+      const inp = document.createElement('input');
+      inp.id = 'ins-expires';
+      inp.type = 'date';
+      inp.style.flex = '1';
+      const btn = document.createElement('button');
+      btn.id = 'ins-expires-30d';
+      btn.type = 'button';
+      btn.textContent = '+30d';
+      btn.onclick = () => {
+        inp.value = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      };
+      row.append(inp, btn);
+      wrap.appendChild(row);
+      return wrap;
+    })(),
   );
   if (rel) {
     el.inspectorBody.appendChild(
@@ -872,6 +895,7 @@ function renderInspector() {
   document.getElementById('ins-name').value = item ? rec.name || '' : rec.label || '';
   document.getElementById('ins-body').value = item ? rec.note || '' : rec.why || '';
   document.getElementById('ins-trust').value = rec.trust_status || rec.status || 'not checked';
+  document.getElementById('ins-expires').value = typeof rec.expires_at === 'string' ? rec.expires_at.slice(0, 10) : '';
   if (rel) document.getElementById('ins-route').value = rec.routing_mode || 'auto_orthogonal';
   document.getElementById('ins-goals').value = goals;
   document.getElementById('ins-dkeys').value = displayKeys;
@@ -884,11 +908,18 @@ function renderInspector() {
   document.getElementById('ins-save').onclick = async () => {
     const before = { ...rec };
     const nextTrust = document.getElementById('ins-trust').value;
+    const rawExpires = document.getElementById('ins-expires').value.trim();
+    const nextExpires = rawExpires
+      ? typeof rec.expires_at === 'string' && rec.expires_at.startsWith(rawExpires)
+        ? rec.expires_at
+        : `${rawExpires}T00:00:00.000Z`
+      : null;
     const next = {
       ...rec,
       rev: (rec.rev || 0) + 1,
       trust_status: nextTrust,
       status: nextTrust,
+      expires_at: nextExpires,
       properties: {
         ...(rec.properties || {}),
         display_keys: document

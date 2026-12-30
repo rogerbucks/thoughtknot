@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
+import { sweepExpiredWorkingNodes } from './working-trust.mjs';
 
 const DEFAULT_TTL_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -332,6 +333,7 @@ export function sweepEphemeralSurfaces(
       source,
       actorId,
     });
-    return { ...strong, ...rest };
+    const workingArchived = sweepExpiredWorkingNodes(db, { now, actorId });
+    return { ...strong, ...rest, workingArchived };
   }).result;
 }

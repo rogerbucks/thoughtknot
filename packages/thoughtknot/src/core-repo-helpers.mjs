@@ -33,7 +33,7 @@ export const QUERY_ALLOWLIST = new Set([
   'updated_at',
 ]);
 
-const VALID_TRUST = new Set(['not checked', 'my link', 'official']);
+const VALID_TRUST = new Set(['not checked', 'my link', 'working', 'official']);
 
 /** Returns the current UTC timestamp in strict ISO-8601 Z format. */
 export function nowUtcZ() {
@@ -224,7 +224,7 @@ function parseGuardQuery(raw) {
 export function validateDeclarativeQuery(
   query,
   grammar,
-  { privacyTier, allowedTrust = ['official', 'my link', 'not checked'], maxLimit = 200 } = {},
+  { privacyTier, allowedTrust = ['official', 'working', 'my link', 'not checked'], maxLimit = 200 } = {},
 ) {
   if (grammar !== 'guard_v1' && grammar !== 'kv_v1') {
     throw new Refusal('schema', `Unsupported query_grammar: ${String(grammar)}. Use guard_v1 or kv_v1.`);

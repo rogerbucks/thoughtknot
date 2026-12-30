@@ -3254,6 +3254,13 @@ dialog::backdrop {
   }
 }
 
+.mm-badge.info,
+.mm-badge.working {
+  color: var(--tk-sys);
+  border-color: var(--tk-sys);
+  background: color-mix(in srgb, var(--tk-sys) 12%, transparent);
+}
+
 @media print {
   .skip-link,
   .wb-tablist,

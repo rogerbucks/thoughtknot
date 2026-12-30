@@ -1,6 +1,9 @@
 // Declarative Watcher definitions, starter templates, validation, and schedule helpers (recipes collection).
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { assertSafeFeedUrl } from './watcher-safety.mjs';
+import { DEFAULT_WORKING_TTL_DAYS, MAX_WORKING_TTL_DAYS } from './working-trust.mjs';
+
+export const WATCHER_TRUST_LEVELS = Object.freeze(['not checked', 'working']);
 
 export const CADENCE_MINUTES = Object.freeze({
   hourly: 60,
@@ -231,6 +234,24 @@ function normalisePriorityLevel(val, fallback) {
   return Object.prototype.hasOwnProperty.call(PRIORITY_ORDER, k) ? k : fallback;
 }
 
+function normaliseWatcherTrustLevel(val, fallback = 'not checked') {
+  if (val === undefined || val === null || val === '') return fallback;
+  const s = String(val).trim().toLowerCase();
+  if (!WATCHER_TRUST_LEVELS.includes(s)) {
+    throw new Refusal('schema', `Unsupported watcher trust_level: "${String(val)}". Use "not checked" or "working".`);
+  }
+  return s;
+}
+
+function normaliseWorkingTtlDays(val, fallback = DEFAULT_WORKING_TTL_DAYS) {
+  if (val === undefined || val === null || val === '') return fallback;
+  const n = Number(val);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_WORKING_TTL_DAYS) {
+    throw new Refusal('schema', `watcher working_ttl_days must be an integer between 1 and ${MAX_WORKING_TTL_DAYS}.`);
+  }
+  return n;
+}
+
 function assertFeedUrlOrThrow(id, adapter, url, allowedHosts) {
   if (!url) throw new Refusal('schema', `Watcher "${id}" (${adapter}) requires an https:// source.url.`);
   return assertSafeFeedUrl(url, allowedHosts);
@@ -263,6 +284,12 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
   const anaIn = isPlainObject(input.analysis) ? input.analysis : existing?.analysis || {};
   const notifIn = isPlainObject(input.notifications) ? input.notifications : existing?.notifications || {};
   const mode = String(anaIn.mode || 'deterministic').toLowerCase() === 'omlx' ? 'omlx' : 'deterministic';
+  const trustLevel = normaliseWatcherTrustLevel(input.trust_level, existing?.trust_level || 'not checked');
+  const hasTtl =
+    input.working_ttl_days !== undefined || trustLevel === 'working' || existing?.working_ttl_days !== undefined;
+  const workingTtlDays = hasTtl
+    ? normaliseWorkingTtlDays(input.working_ttl_days, existing?.working_ttl_days ?? DEFAULT_WORKING_TTL_DAYS)
+    : undefined;
 
   return {
     ...(existing || {}),
@@ -272,6 +299,8 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
     name: String(input.name || existing?.name || id).trim(),
     description: String(input.description ?? existing?.description ?? '').trim(),
     enabled: Boolean(input.enabled ?? existing?.enabled ?? false),
+    trust_level: trustLevel,
+    ...(workingTtlDays !== undefined ? { working_ttl_days: workingTtlDays } : {}),
     schedule: {
       cadence,
       interval_minutes: intervalMinutes,
@@ -315,6 +344,8 @@ export function createWatcherFromTemplate(templateId, overrides = {}) {
     name: overrides.name || tpl.name,
     description: overrides.description ?? tpl.description,
     enabled: Boolean(overrides.enabled ?? false),
+    ...(overrides.trust_level !== undefined ? { trust_level: overrides.trust_level } : {}),
+    ...(overrides.working_ttl_days !== undefined ? { working_ttl_days: overrides.working_ttl_days } : {}),
     schedule: { ...tpl.schedule, ...(overrides.schedule || {}) },
     source: { ...tpl.source, ...(overrides.source || {}) },
     applicability: { ...tpl.applicability, ...(overrides.applicability || {}) },

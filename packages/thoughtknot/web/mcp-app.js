@@ -173,9 +173,20 @@
   function badgeTone(val) {
     const s = String(val || '').toLowerCase();
     if (['official', 'done', 'green', 'ok', 'complete', 'completed', 'active', 'on_track'].includes(s)) return 'ok';
+    if (s === 'working') return 'info';
     if (['high', 'critical', 'red', 'blocked', 'risk', 'slipped', 'open'].includes(s)) return 'risk';
     if (['medium', 'amber', 'warn', 'watching', 'mitigating', 'not checked', 'in_progress'].includes(s)) return 'warn';
     return 'brand';
+  }
+
+  function formatTrustLabel(val) {
+    const s = String(val || 'not checked').trim();
+    return s.toLowerCase() === 'working' ? 'Working · Trusted' : s;
+  }
+
+  function formatExpiryCue(rec) {
+    const raw = rec && rec.expires_at ? String(rec.expires_at).slice(0, 10) : '';
+    return raw ? `expires ${raw}` : '';
   }
 
   const LIVE_MISSION_SET = new Set(TYPE_REG ? TYPE_REG.listTypes({ liveMission: true }).map((d) => d.id) : []);
@@ -836,7 +847,12 @@
         tr.appendChild(mk('td', '', 'Finding'));
         tr.appendChild(mk('td', '', it.name || it.id));
         const c3 = document.createElement('td');
-        c3.appendChild(mk('span', 'mm-badge ' + badgeTone(it.trust_status), it.trust_status || 'not checked'));
+        const trustRaw = it.trust_status || 'not checked';
+        const trustLbl = formatTrustLabel(trustRaw);
+        const expiryCue = trustRaw === 'working' ? formatExpiryCue(it) : '';
+        c3.appendChild(
+          mk('span', 'mm-badge ' + badgeTone(trustRaw), expiryCue ? `${trustLbl} · ${expiryCue}` : trustLbl),
+        );
         tr.appendChild(c3);
         makeAct(tr, `Inspect finding ${it.name || it.id}`, () => openDrawer('items', it));
         tbody.appendChild(tr);
@@ -927,6 +943,20 @@
           const res = await callTool('thoughtknot_app_save', { collection, record: next });
           applySnapshot(res.structuredContent);
           setStatus('Accepted ' + collection + '/' + rec.id + ' as my link.');
+        },
+        onMarkWorkingNeedsCheck: async (collection, rec) => {
+          const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+          const next = Object.assign({}, rec, {
+            trust_status: 'working',
+            expires_at: expiresAt,
+            rev: (rec.rev || 0) + 1,
+          });
+          if (next.status === 'not checked') next.status = 'working';
+          const res = await callTool('thoughtknot_app_save', { collection, record: next });
+          applySnapshot(res.structuredContent);
+          setStatus(
+            'Marked ' + collection + '/' + rec.id + ' as Working · Trusted (expires ' + expiresAt.slice(0, 10) + ').',
+          );
         },
         onDismissNeedsCheck: async (collection, rec) => {
           const confirmFn = window.__TK_CONFIRM__;
@@ -1179,7 +1209,7 @@
         control.appendChild(emptyOpt);
       }
       for (const opt of opts) {
-        const o = mk('option', '', opt);
+        const o = mk('option', '', field.key === 'trust_status' ? formatTrustLabel(opt) : opt);
         o.value = opt;
         o.selected = val !== undefined && val !== null && String(val) === opt;
         control.appendChild(o);
@@ -1275,6 +1305,38 @@
       bindings.push(b1, b2);
       el.insBody.appendChild(b1.wrap);
       el.insBody.appendChild(b2.wrap);
+    }
+
+    const hasTrustControl = bindings.some((b) => b.key === 'trust_status');
+    const hasExpiresControl = bindings.some((b) => b.key === 'expires_at');
+    if ((hasTrustControl || rec.trust_status === 'working' || rec.expires_at) && !hasExpiresControl) {
+      const expWrap = mk('label', '', 'Expires (optional, fades to archive)');
+      const expRow = mk('div', 'mm-icon-group');
+      const expInput = mk('input');
+      expInput.type = 'date';
+      expInput.dataset.fieldKey = 'expires_at';
+      expInput.value = typeof rec.expires_at === 'string' ? rec.expires_at.slice(0, 10) : '';
+      const expBtn = mk('button', 'mm-icon-btn', '+30d');
+      expBtn.type = 'button';
+      expBtn.onclick = () => {
+        expInput.value = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      };
+      expRow.append(expInput, expBtn);
+      expWrap.appendChild(expRow);
+      if (rec.expires_at) {
+        expWrap.appendChild(mk('span', 'mm-sub', formatExpiryCue(rec)));
+      }
+      el.insBody.appendChild(expWrap);
+      bindings.push({
+        wrap: expWrap,
+        key: 'expires_at',
+        read: () => {
+          const v = expInput.value.trim();
+          if (!v) return null;
+          if (typeof rec.expires_at === 'string' && rec.expires_at.startsWith(v)) return rec.expires_at;
+          return `${v}T00:00:00.000Z`;
+        },
+      });
     }
 
     const row = mk('div', 'mm-icon-group');

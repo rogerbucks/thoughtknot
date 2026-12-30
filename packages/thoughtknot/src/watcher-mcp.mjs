@@ -117,6 +117,19 @@ function assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, 
     throw new Refusal('trust', 'Changing watcher email_to requires approval in the local ThoughtKnot host UI.');
   }
 
+  const nextTrustLevel = payload?.trust_level || 'not checked';
+  const prevTrustLevel = existing?.trust_level || 'not checked';
+  if (nextTrustLevel !== prevTrustLevel) {
+    throw new Refusal('trust', 'Changing watcher trust_level requires approval in the local ThoughtKnot host UI.');
+  }
+
+  const rawHasTtl = isPlainObject(raw) && Object.prototype.hasOwnProperty.call(raw, 'working_ttl_days');
+  const nextTtl = payload?.working_ttl_days ?? null;
+  const prevTtl = existing?.working_ttl_days ?? null;
+  if ((rawHasTtl && raw.working_ttl_days !== undefined && !existing) || (existing && nextTtl !== prevTtl)) {
+    throw new Refusal('trust', 'Changing watcher working_ttl_days requires approval in the local ThoughtKnot host UI.');
+  }
+
   const nextHosts = normHostList(payload?.source?.allowed_hosts);
   if (existing) {
     const prevHosts = normHostList(existing?.source?.allowed_hosts);
