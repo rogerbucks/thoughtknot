@@ -46,14 +46,28 @@ export function placeItemBar(ctx, screen) {
       },
     }),
   );
+  holdBeside(ctx, el);
+}
+
+/** Keeps the bar next to its item while the note is scrolled or zoomed, and hides it when the item is out of sight. */
+function holdBeside(ctx, el) {
+  const { ui, hostEl } = ctx;
   const a = el.getBoundingClientRect?.();
   const s = ui.scroll.getBoundingClientRect?.();
   const h = hostEl.getBoundingClientRect?.();
   if (!a || !s || !h) return;
+  const phone = h.width <= 700;
+  ui.itemBar.style.visibility = !phone && (a.bottom < s.top || a.top > s.bottom) ? 'hidden' : '';
   const barH = ui.itemBar.offsetHeight || 52;
   const barW = ui.itemBar.offsetWidth || 240;
   const above = a.top - barH - 6;
   const top = above >= s.top ? above : Math.min(a.bottom + 6, s.bottom - barH - 8);
   ui.itemBar.style.top = `${Math.round(Math.max(s.top, top) - h.top)}px`;
   ui.itemBar.style.left = `${Math.round(Math.max(8, Math.min(a.right - barW, s.right - barW - 8) - h.left))}px`;
+}
+
+export function followItem(ctx) {
+  const id = ctx.local.selectedNodeId;
+  const el = id && !ctx.ui.itemBar.hidden ? ctx.ui.treeHost.querySelector?.('.is-selected') : null;
+  if (el) holdBeside(ctx, el);
 }

@@ -147,6 +147,8 @@
         setStatus,
         onBackToIdeate: () => setSubMode('quick'),
         host: {
+          // The bridge above acts as an assistant. On the user's own local page, their jobs go in by its own door.
+          userApi: () => (typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null),
           onClose: () => closeNotesOverlay(),
           onNewNote,
           onToggleDetails: (open) => {

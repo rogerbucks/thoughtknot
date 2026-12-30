@@ -9,7 +9,15 @@ import { makeFakeDoc } from './fake-dom.mjs';
 
 const NODES = [
   { id: 'c-root', role: 'container', kind: 'page', title: 'Garden plan', default_layout: 'grid', rev: 1 },
-  { id: 'c-jobs', role: 'container', kind: 'note', title: 'Spring jobs', default_layout: 'grid', rev: 1 },
+  {
+    id: 'c-jobs',
+    role: 'container',
+    kind: 'note',
+    title: 'Spring jobs',
+    default_layout: 'grid',
+    lifecycle_status: 'active',
+    rev: 1,
+  },
   { id: 'n-gate', role: 'element', kind: 'note', title: 'Fix the gate', rev: 1 },
   { id: 'n-spare', role: 'element', kind: 'note', title: 'Birdbath', rev: 1 },
 ];
@@ -19,16 +27,17 @@ const PLACEMENTS = [
   { id: 'p-3', parent_id: 'c-root', child_id: 'n-spare', order_idx: 1, rev: 1 },
 ];
 
-async function openScreen(id) {
+async function openScreen(id, { nodes = NODES, load = true, host = {} } = {}) {
   const doc = makeFakeDoc();
   const hostEl = doc.createElement('div');
   const calls = [];
   const notes = [];
   const api = async (url, opts = {}) => {
     calls.push({ url, method: opts.method || 'GET', body: opts.body });
-    if (url.includes('/nodes?')) return { nodes: NODES };
+    if (url.includes('/nodes?')) return { nodes };
     if (url.includes('/placements?')) return { placements: PLACEMENTS };
     if (opts.method === 'POST' && url.endsWith('/placements')) return { placement: { id: 'p-new' } };
+    if (opts.method === 'POST' && url.endsWith('/nodes')) return { node: { id: 'n-new' } };
     return {};
   };
   const ws = createStage2Workspace({
@@ -41,14 +50,17 @@ async function openScreen(id) {
       onClose: () => notes.push('closed'),
       onNewNote: (node) => notes.push(node.id),
       menu: () => [{ label: 'Quick Ideate', wide: true, run: () => notes.push('quick') }],
+      ...host,
     },
   });
-  await ws.load();
-  await ws.focusContainer(id);
+  if (load) {
+    await ws.load();
+    await ws.focusContainer(id);
+  }
   const all = (el = hostEl) => el.children.flatMap((c) => [c, ...all(c)]);
   const byKey = (key) => all().find((el) => el.dataset.k === key);
   const byClass = (name) => all().filter((el) => el.classList.contains(name));
-  return { hostEl, calls, notes, all, byKey, byClass };
+  return { ws, hostEl, calls, notes, all, byKey, byClass };
 }
 
 test('every control of the old bars has a place in the note screen', async () => {
@@ -114,4 +126,54 @@ test('note screen files stay small, safe and in the Antigravity bundle', () => {
     assert.ok(bundle.includes(file), `${file} is not in the bundle`);
   }
   assert.ok(bundle.includes('note-screen.css'));
+});
+
+const pressNow = async (el) => {
+  await el.onclick({ stopPropagation() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+const undo = (fx) => pressNow(fx.byClass('tk-undo-toast').at(-1).children.at(-1));
+
+test('Undo takes back just what was added, and an archive', async () => {
+  const fx = await openScreen('c-jobs');
+  await pressNow(fx.byKey('add-text'));
+  await undo(fx);
+  assert.deepEqual(
+    fx.calls.filter((c) => c.method === 'DELETE').map((c) => c.url),
+    ['/api/core/research/nodes/n-new'],
+  );
+  await pressNow(fx.byKey('add-have'));
+  await pressNow(fx.byKey('have-n-spare'));
+  await undo(fx);
+  assert.equal(fx.calls.filter((c) => c.method === 'DELETE')[1].url, '/api/core/research/placements/p-new');
+  await pressNow(fx.byKey('note-archive'));
+  await undo(fx);
+  assert.deepEqual(
+    fx.calls.filter((c) => c.method === 'PATCH').map((c) => c.body.patch),
+    [{ lifecycle_status: 'archived' }, { lifecycle_status: 'active' }],
+  );
+});
+
+test('Add opens on its first list again after the chooser was left', async () => {
+  const fx = await openScreen('c-jobs');
+  await pressNow(fx.byKey('add'));
+  await pressNow(fx.byKey('add-have'));
+  assert.equal(fx.byKey('add-text'), undefined);
+  await pressNow(fx.byKey('add-close'));
+  await pressNow(fx.byKey('add'));
+  assert.ok(fx.byKey('add-text'));
+});
+
+test('an empty vault, and one that is still opening, have every button', async () => {
+  const fx = await openScreen('c-jobs', { nodes: [], load: false });
+  for (const when of ['opening', 'empty']) {
+    for (const key of ['add', 'add-note', 'close', 'p-menu', 'm-host-0']) assert.ok(fx.byKey(key), `${key} ${when}`);
+    await fx.ws.load();
+  }
+});
+
+test('beside an assistant, jobs that only the user can do are not offered', async () => {
+  const fx = await openScreen('c-jobs', { host: { userApi: () => null } });
+  assert.equal(fx.byKey('note-earlier'), undefined);
+  assert.ok(fx.byKey('note-archive'));
 });

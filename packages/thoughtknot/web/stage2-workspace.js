@@ -25,7 +25,7 @@ import {
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
-import { isAllAreas } from './research-scope.js';
+import { ALL_AREAS, isAllAreas } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { placeItemBar } from './note-screen-item.js';
@@ -90,6 +90,12 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
   });
 }
 
+/** The bars with no note in them, for an empty vault and until the first notes arrive. */
+function renderEmptyScreen(ctx) {
+  const activeNode = { id: ALL_AREAS, title: 'Notes', _virtual: true };
+  renderNoteScreen(ctx, ctx.screen, { activeNode, trail: [], eff: resolveEffectiveView(activeNode, null) });
+}
+
 function renderStage(ctx) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
   setStage2ChromeHidden(ui, false);
@@ -97,6 +103,7 @@ function renderStage(ctx) {
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
+    renderEmptyScreen(ctx);
     ui.treeHost.textContent = '';
     ui.treeHost.appendChild(mk(doc, 'p', 'muted', 'No notes here yet.'));
     return;
@@ -272,6 +279,7 @@ export function createStage2Workspace({
     getStepInSetting,
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
+    userApi: host.userApi || (() => api),
     inkController: null,
     slashPalette: null,
     quickLook: null,
@@ -313,7 +321,7 @@ export function createStage2Workspace({
     onCommitStroke: (p) =>
       commitObjectInk(api, ctx.coreBase(), p)
         .then(() => loadStage(ctx))
-        .catch((err) => setStatus(`The drawing was not saved: ${err.message}`)),
+        .catch((err) => ctx.setStatus(`The drawing was not saved: ${err.message}`)),
   });
   bindInkSurfacePointers({
     surfaceEl: ui.stageBody,
@@ -323,7 +331,7 @@ export function createStage2Workspace({
     canStart: (ev) => {
       const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
       if (!isAllAreas(id)) return true;
-      setStatus('Open a note or an area to draw. All research can not hold drawings.');
+      ctx.setStatus('Open a note or an area to draw. All research can not hold drawings.');
       return false;
     },
   });
@@ -346,6 +354,7 @@ export function createStage2Workspace({
       renderStage(ctx);
     },
   });
+  renderEmptyScreen(ctx);
   const toggleInkDrawMode = (force) => {
     const next = ctx.inkController.toggleDrawMode(force);
     return (renderStage(ctx), next);

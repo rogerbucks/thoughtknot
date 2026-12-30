@@ -119,10 +119,11 @@ function historyRows(ctx, body, { node, target, run }) {
   const { doc } = ctx;
   const row = (key, label, fn, hint = null) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: () => run(fn) }));
-  row('earlier', 'Go back to the version before', () => actOn(ctx, target, 'revert_revision'));
+  const canBeUser = Boolean(ctx.userApi());
+  if (canBeUser) row('earlier', 'Go back to the version before', () => actOn(ctx, target, 'revert_revision'));
   if (node.lifecycle_status !== 'archived') row('archive', 'Archive', () => archive(ctx, target, node));
   if (node.persistence === 'ephemeral') {
-    row('keep', 'Keep this', () => actOn(ctx, target, 'promote_surface'), 'it is temporary');
+    if (canBeUser) row('keep', 'Keep this', () => actOn(ctx, target, 'promote_surface'), 'it is temporary');
     row('close', 'Close this', () => actOn(ctx, target, 'close_surface'), 'kept for 30 days');
   }
 }

@@ -4,6 +4,7 @@
 import { attachContainerNav } from './container-nav-bar.js';
 import { computeContainerFitScale, measureContentSize } from './container-nav-bar-core.js';
 import { renderAddPanel } from './note-screen-add.js';
+import { followItem } from './note-screen-item.js';
 import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 
@@ -20,6 +21,7 @@ function createZoom(ctx, ui, hostEl) {
   const setZoom = (z) => {
     zoom = z;
     apply();
+    followItem(ctx);
   };
   const nav = attachContainerNav(hostEl, {
     doc: ctx.doc,
@@ -78,6 +80,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('stageBody', 'tk-stage2-body', ui.scroll);
   add('treeHost', 'tk-tree-host', ui.stageBody);
   ui.stageBody.appendChild(ui.inkSvg);
+  ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
   add('itemBar', 'tk-note-item');
   add('minimapHost', 'tk-minimap-host');
   add('zoomHost', 'tk-note-zoom');
@@ -92,7 +95,10 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     showUndoToast({ doc, hostEl, message });
   };
 
-  const panels = createPanels({ doc, hostEl });
+  const screen = { run: null, host, lastView: null };
+  // Add always opens on its first list, even if it was last left on "Something you already have".
+  const onChange = (key) => (key === 'add' && screen.lastView ? drawAdd(ctx, screen) : undefined);
+  const panels = createPanels({ doc, hostEl, onChange });
   const body = {
     layout: panels.add('layout', 'Layout'),
     options: panels.add('options', 'Options'),
@@ -125,7 +131,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
       ctx.setStatus?.(`That did not work: ${err.message}`);
     }
   };
-  const screen = { panels, body, run, host, lastView: null };
+  Object.assign(screen, { panels, body, run });
   ctx.setDetails = (open) => {
     local.detailsOpen = Boolean(open);
     host.onToggleDetails?.(local.detailsOpen);
@@ -133,6 +139,13 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   };
   ctx.closeDetails = () => ctx.setDetails(false);
   return screen;
+}
+
+/** Full screen sits on top of everything, so leave it before going anywhere else. */
+function leaving(ctx, go) {
+  const button = ctx.ui.nav?.buttons.fullscreen;
+  if (button?.getAttribute('aria-pressed') === 'true') button.onclick({ stopPropagation() {} });
+  return go();
 }
 
 function renderTitle(ctx, view) {
@@ -204,7 +217,7 @@ function renderTopBar(ctx, screen, view) {
         label: 'Close',
         iconName: 'close',
         cls: 'tk-nb-close',
-        run: () => host.onClose(),
+        run: () => leaving(ctx, host.onClose),
       }),
     );
   }
@@ -281,7 +294,7 @@ function renderMenu(ctx, screen, view) {
           key: `${prefix}-${i}`,
           label: it.label,
           checked: it.current || undefined,
-          run: () => screen.run(it.run),
+          run: () => screen.run(() => leaving(ctx, it.run)),
         }),
       );
     }
@@ -304,6 +317,14 @@ function renderMenu(ctx, screen, view) {
   );
 }
 
+function drawAdd(ctx, screen) {
+  const { onNewNote } = screen.host;
+  renderAddPanel(ctx, screen.body.add, {
+    run: screen.run,
+    onNewNote: onNewNote ? () => leaving(ctx, () => onNewNote(screen.lastView.activeNode)) : null,
+  });
+}
+
 export function renderNoteScreen(ctx, screen, view) {
   const { doc, ui, local, hostEl } = ctx;
   screen.lastView = view;
@@ -319,13 +340,7 @@ export function renderNoteScreen(ctx, screen, view) {
       nav: ui.nav,
       commands: () => ctx.slashPalette.open('/'),
     });
-    if (screen.panels.current() !== 'add') {
-      const { onNewNote } = screen.host;
-      renderAddPanel(ctx, screen.body.add, {
-        run: screen.run,
-        onNewNote: onNewNote ? () => onNewNote(view.activeNode) : null,
-      });
-    }
+    if (screen.panels.current() !== 'add') drawAdd(ctx, screen);
     renderMenu(ctx, screen, view);
   });
   ui.timelineHost.hidden = !local.timelineOpen || Boolean(view.activeNode._virtual);

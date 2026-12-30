@@ -287,6 +287,12 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
 export function createSlashHandlers(ctx, applyAutoLayout) {
   const { local, api, coreBase, setStatus, loadStage, renderStage, applyTemporaryOverride, toggleCalmMode } = ctx;
   const activeNode = () => local.nodes.find((n) => n.id === (local.selectedNodeId || local.activeContainerId));
+  // Some jobs are the user's alone, and an assistant's window has no way to ask for them.
+  const asUser = (url, opts) => {
+    const userApi = ctx.userApi ? ctx.userApi() : api;
+    if (!userApi) throw new Error('only you can do this, in ThoughtKnot itself.');
+    return userApi(url, opts);
+  };
   return {
     set_layout: (a) => applyTemporaryOverride({ layout_mode: a.layout_mode }),
     set_chrome: (a) => applyTemporaryOverride({ chrome: a.chrome }),
@@ -340,7 +346,7 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
       if (targetRevId === undefined || targetRevId === null) {
         return void setStatus(`"${n.title || 'This item'}" has no earlier version.`);
       }
-      await api(`${coreBase()}/revisions/revert`, {
+      await asUser(`${coreBase()}/revisions/revert`, {
         method: 'POST',
         body: { record_id: n.id, target_rev_id: targetRevId },
       });
@@ -359,7 +365,7 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
     promote_surface: async () => {
       const n = activeNode();
       if (!n) return;
-      await api(`${coreBase()}/surfaces/promote`, {
+      await asUser(`${coreBase()}/surfaces/promote`, {
         method: 'POST',
         body: { table: 'nodes', id: n.id, expected_rev: n.rev },
       });
