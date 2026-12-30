@@ -37,10 +37,12 @@ step). Active runtime dependencies are `@simplewebauthn/server` (`14.2.1`) and `
   routes directly to `SqliteVaultStore` when local `research.sqlite` is active.
 - **Online encrypted backups (`src/backup-cli.mjs`):** creates consistent encrypted SQLCipher 4 snapshots via
   `VACUUM INTO` (opening `research.sqlite` read-only and copying locked `private.sqlite` ciphertext plus wrapped
-  `private/.vault-key.json`), with `verify` and `restore` subcommands and `db-rehearsal.mjs --vault <path>` for
+  `private/.vault-key.json`), plus the captured files that records point to, always sealed, with `verify` and `restore` subcommands and `db-rehearsal.mjs --vault <path>` for
   disposable parity checks.
 - **Shared references library (`sources/`):** stores immutable emails, PDFs, and statements once across both zones,
   plus a Fastmail JMAP pull CLI (`src/fastmail-intake.mjs`).
+- **Captured files (`src/stored-files.mjs`):** originals, extracted text, and OCR proposals are AES-256-GCM sealed in both
+  zones when the vault uses `research.sqlite`. Losing the Tier 2 key loses these files as well as the database.
 - **Scheduled Watchers (`src/watcher-engine.mjs`, `src/watcher-daemon.mjs`):** pulls allowlisted HTTPS feeds or
   Fastmail mailboxes into `sources/` through a Clean-Room safety gate, publishing cited records stamped `not checked`.
 - **Drawing-first UI:** pan/zoom canvas, obstacle-aware routing (`src/router.mjs`), and freehand ink (`boardels.pts`).
@@ -92,6 +94,12 @@ node packages/thoughtknot/src/backup-cli.mjs verify --from /path/to/backups/rese
 
 # Restore a verified snapshot into a clean vault directory (--force allows overwriting)
 node packages/thoughtknot/src/backup-cli.mjs restore --from /path/to/backups/research-<stamp> --to /path/to/restored-vault --force
+
+# Open one captured original as a normal file (originals are sealed inside the vault)
+node packages/thoughtknot/src/stored-files-cli.mjs open --source <sources id> --to ~/Desktop/statement.eml
+
+# Seal plain research files left by earlier versions: reports first, changes files only with --apply
+node packages/thoughtknot/src/stored-files-cli.mjs seal
 
 # Disposable migration & Canonical Bundle parity rehearsal (never mutates the source DB)
 node packages/thoughtknot/src/db-rehearsal.mjs --vault /path/to/vault

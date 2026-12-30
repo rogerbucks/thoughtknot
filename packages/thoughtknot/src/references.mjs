@@ -1,21 +1,17 @@
 // Shared Reference library helpers for ThoughtKnot (sources collection).
 // Keeps original statements immutable and lets both Research and Planning cite them by ID and span.
-import fs from 'node:fs';
 import path from 'node:path';
 import { REF_OPT_FIELDS, decodeReferenceBuffer, screenReferenceContent } from './core-security.mjs';
-import { sealBuffer } from './crypto-vault.mjs';
 import { DEFAULT_TIER1_MARKERS, detectTier1Marker } from './fastmail-jmap.mjs';
-import { buildTextBlockSpans, ensureTopicExists, storeAssetFile } from './intake-spans.mjs';
+import { buildTextBlockSpans, ensureTopicExists } from './intake-spans.mjs';
 import {
   DEFAULT_MAX_FILE_BYTES,
-  atomicWriteBuffer,
-  atomicWriteJson,
   detectEmailHeaderZoneMismatch,
   detectMediaKind,
-  ensureDir,
   sha256Hex,
 } from './intake-validate.mjs';
 import { Refusal, isPlainObject, isSafeId, tierForZone } from './schema.mjs';
+import { storeAssetFile, storeExtractedTextFile } from './stored-files.mjs';
 import { extractCsvStatement, extractEmailEml, extractPdfText, inferStatementMetadata } from './statement-extract.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 
@@ -44,24 +40,6 @@ export function buildPageTextSpans(pages, { sourceFile, sha256, maxSpans = MAX_P
     }
   }
   return spans;
-}
-
-export function storeExtractedTextFile(store, zone, { sha256, id, text }) {
-  const plainBuf = Buffer.from(String(text || ''), 'utf8');
-  const dir = path.join(store.zoneDir(zone), 'extracted');
-  if (zone === 'private') {
-    const key = store.keyRing.requireKey();
-    ensureDir(dir, 0o700);
-    const fileName = `${id}.extracted.sealed.json`;
-    const dest = path.join(dir, fileName);
-    if (!fs.existsSync(dest)) atomicWriteJson(dest, sealBuffer(plainBuf, key, 'extracted', id), 0o600);
-    return path.posix.join('extracted', fileName);
-  }
-  ensureDir(dir, 0o755);
-  const fileName = `${sha256.slice(0, 12)}-${id}.txt`;
-  const dest = path.join(dir, fileName);
-  if (!fs.existsSync(dest)) atomicWriteBuffer(dest, plainBuf, 0o644);
-  return path.posix.join('extracted', fileName);
 }
 
 function clampNote(text, intakeMeta) {

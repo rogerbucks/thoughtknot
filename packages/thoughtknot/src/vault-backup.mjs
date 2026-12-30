@@ -15,10 +15,11 @@ import {
 } from './backup-restore.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
+import { SEALED_SUFFIX, listStoredFiles, queryStoredFileRefs, sealResearchFile } from './stored-files.mjs';
 
 export { restoreVaultBackup, verifyVaultBackup };
 
-const BACKUP_FORMAT_VERSION = 1;
+const BACKUP_FORMAT_VERSION = 2;
 const SQLITE_PLAINTEXT_HEADER = Buffer.from('SQLite format 3\0', 'ascii');
 const TIER1_KEY_REL_PATH = 'private/.vault-key.json';
 
@@ -55,6 +56,34 @@ function snapshotOpenEncryptedDb(studioDb, destDbPath, { mode, dirMode }) {
   }
 }
 
+/** Copies the files records point to. Plain research files are sealed on the way, so a backup never holds plain text. */
+function copyStoredFiles({ srcZoneDir, destZoneDir, isPrivate, studioDb }) {
+  const storedFiles = {};
+  let unsealedSkipped = 0;
+  for (const rel of listStoredFiles(srcZoneDir)) {
+    const src = path.join(srcZoneDir, rel);
+    const sealed = rel.endsWith(SEALED_SUFFIX);
+    if (!sealed && isPrivate) {
+      unsealedSkipped += 1;
+      continue;
+    }
+    const destRel = sealed ? rel : `${rel}${SEALED_SUFFIX}`;
+    const dest = path.join(destZoneDir, destRel);
+    if (sealed) {
+      copyFileAtomic(src, dest, { mode: 0o600, dirMode: 0o700 });
+    } else {
+      if (!studioDb?.isOpen()) {
+        throw new Refusal('precondition', 'Open research.sqlite first: this vault has files that must be sealed.');
+      }
+      const env = sealResearchFile(fs.readFileSync(src), studioDb.subkeys.blobKey, destRel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(dest, `${JSON.stringify(env)}\n`, { mode: 0o600 });
+    }
+    storedFiles[destRel] = sha256File(dest);
+  }
+  return { storedFiles, unsealedSkipped };
+}
+
 function assertCleanLockedDb(dbPath) {
   if (!fs.existsSync(dbPath)) throw new Refusal('not_found', `Database file not found: ${dbPath}`);
   const walPath = `${dbPath}-wal`;
@@ -70,7 +99,8 @@ function assertCleanLockedDb(dbPath) {
  * Creates a consistent encrypted backup snapshot:
  * 1. Copies immutable blobs/<tier>/ (and passphrase-wrapped private/.vault-key.json for Tier 1) first.
  * 2. Takes an atomic encrypted SQLite snapshot (VACUUM INTO if open, or closed ciphertext copy if locked).
- * 3. Writes versioned backup-manifest.json with db_sha256, referenced_blob_sha256[], and vault_key_sha256.
+ * 3. Copies the files records point to, always sealed.
+ * 4. Writes versioned backup-manifest.json with db_sha256, referenced_blob_sha256[], and vault_key_sha256.
  */
 export function createVaultBackup({
   vaultRoot,
@@ -121,10 +151,12 @@ export function createVaultBackup({
   const destDbPath = path.join(absSnap, dbFile);
   let referencedBlobSha256 = [];
   let lockedCiphertextBackup = false;
+  let storedFileRefs = null;
 
   if (studioDb && studioDb.isOpen()) {
     snapshotOpenEncryptedDb(studioDb, destDbPath, { mode: fileMode, dirMode });
     referencedBlobSha256 = queryReferencedBlobShas(studioDb);
+    storedFileRefs = queryStoredFileRefs(studioDb);
   } else {
     assertCleanLockedDb(srcDbPath);
     lockedCiphertextBackup = true;
@@ -132,10 +164,22 @@ export function createVaultBackup({
     assertEncryptedSnapshotHeader(destDbPath);
   }
 
+  // 2b. Copy the files records point to AFTER the snapshot. Capture writes a file before its record, so every
+  // record in the snapshot already has its file on disk.
+  const { storedFiles, unsealedSkipped } = copyStoredFiles({
+    srcZoneDir: path.join(absVault, tierSubdir),
+    destZoneDir: path.join(absSnap, tierSubdir),
+    isPrivate,
+    studioDb,
+  });
+  const missingStoredFiles = storedFileRefs?.filter(
+    (rel) => !storedFiles[rel] && !storedFiles[`${rel}${SEALED_SUFFIX}`],
+  );
+
   const dbSha256 = sha256File(destDbPath);
   const dbByteSize = fs.statSync(destDbPath).size;
 
-  // 3. Write versioned manifest.
+  // 4. Write versioned manifest.
   const manifestBody = {
     format_version: BACKUP_FORMAT_VERSION,
     privacy_tier: tier,
@@ -146,6 +190,9 @@ export function createVaultBackup({
     locked_ciphertext_backup: lockedCiphertextBackup,
     referenced_blob_sha256: referencedBlobSha256,
     blob_files: blobFiles,
+    stored_files: storedFiles,
+    ...(missingStoredFiles ? { missing_stored_files: missingStoredFiles } : {}),
+    ...(unsealedSkipped ? { unsealed_files_skipped: unsealedSkipped } : {}),
     ...(vaultKeyFile ? { vault_key_file: vaultKeyFile, vault_key_sha256: vaultKeySha256 } : {}),
   };
   const manifest = {

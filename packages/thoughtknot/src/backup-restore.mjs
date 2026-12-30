@@ -8,6 +8,7 @@ import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { Refusal, isSafeRelPath } from './schema.mjs';
 import { openPrivateDb, openResearchDb, zeroizeSidecars } from './sqlite-engine.mjs';
+import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
 
 const SHA_CHUNK_BYTES = 64 * 1024;
 
@@ -29,7 +30,8 @@ export function sha256File(filePath) {
 export function copyFileAtomic(src, dest, { mode, dirMode }) {
   fs.mkdirSync(path.dirname(dest), { recursive: true, mode: dirMode });
   const tmp = `${dest}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
-  fs.copyFileSync(src, tmp);
+  // Clone where the disk supports it (APFS), so repeated backups of unchanged files take no extra space.
+  fs.copyFileSync(src, tmp, fs.constants.COPYFILE_FICLONE);
   fs.chmodSync(tmp, mode);
   fs.renameSync(tmp, dest);
 }
@@ -67,7 +69,15 @@ export function queryReferencedBlobShas(studioDb) {
   return rows.map((r) => r.sha256);
 }
 
-function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing }) {
+/** `missing` is every file a record needs and the backup lacks; `lost` leaves out those already gone at backup time. */
+function findMissingStoredFiles(handle, manifest) {
+  const held = manifest.stored_files || {};
+  const missing = queryStoredFileRefs(handle).filter((rel) => !held[rel] && !held[`${rel}${SEALED_SUFFIX}`]);
+  const known = new Set(manifest.missing_stored_files || []);
+  return { missing, lost: missing.filter((rel) => !known.has(rel)) };
+}
+
+function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMissingFiles }) {
   const isPrivate = manifest.privacy_tier === 'tier1_private';
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bkp-verify-'));
   fs.chmodSync(tmpDir, 0o700);
@@ -104,7 +114,11 @@ function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing }) {
         throw new Refusal('corrupt', `Referenced blob ${r.blob_id} is missing from backup blobs/.`);
       }
     }
-    return { integrityOk: true, fkViolations: 0, referencedBlobCount: rows.length };
+    const { missing, lost } = findMissingStoredFiles(handle, manifest);
+    if (lost.length > 0 && !allowMissingFiles) {
+      throw new Refusal('corrupt', `Backup is missing ${lost.length} file(s) that records depend on.`);
+    }
+    return { integrityOk: true, fkViolations: 0, referencedBlobCount: rows.length, missingStoredFiles: missing };
   } finally {
     try {
       handle?.close();
@@ -116,8 +130,19 @@ function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing }) {
   }
 }
 
+function verifyFileHashes(baseDir, files, label) {
+  for (const [rel, expectedSha] of Object.entries(files || {})) {
+    if (!isSafeRelPath(rel)) throw new Refusal('corrupt', `Unsafe ${label} path in backup manifest: ${rel}`);
+    const full = path.join(baseDir, rel);
+    if (!fs.existsSync(full)) throw new Refusal('corrupt', `Missing backup ${label} file: ${rel}`);
+    if (sha256File(full) !== expectedSha) {
+      throw new Refusal('corrupt', `Backup ${label} SHA-256 mismatch: ${rel}`);
+    }
+  }
+}
+
 /** Verifies backup manifest signature, DB SHA-256, optional wrapped vault key, blob hashes, and deep SQLite integrity. */
-export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = null } = {}) {
+export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = null, allowMissingFiles = false } = {}) {
   const absSnap = path.resolve(snapshotDir);
   const manifestPath = path.join(absSnap, 'backup-manifest.json');
   if (!fs.existsSync(manifestPath)) throw new Refusal('not_found', 'backup-manifest.json not found.');
@@ -150,27 +175,22 @@ export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = n
   }
 
   const tierSubdir = manifest.privacy_tier === 'tier1_private' ? 'private' : 'research';
-  const blobsBase = path.join(absSnap, 'blobs', tierSubdir);
-  for (const [rel, expectedSha] of Object.entries(manifest.blob_files || {})) {
-    if (!isSafeRelPath(rel)) throw new Refusal('corrupt', `Unsafe blob path in backup manifest: ${rel}`);
-    const full = path.join(blobsBase, rel);
-    if (!fs.existsSync(full)) throw new Refusal('corrupt', `Missing backup blob file: ${rel}`);
-    if (sha256File(full) !== expectedSha) {
-      throw new Refusal('corrupt', `Backup blob SHA-256 mismatch: ${rel}`);
-    }
-  }
+  verifyFileHashes(path.join(absSnap, 'blobs', tierSubdir), manifest.blob_files, 'blob');
+  verifyFileHashes(path.join(absSnap, tierSubdir), manifest.stored_files, 'stored');
 
   let deep = null;
   if (
     (manifest.privacy_tier === 'tier2_research' && keyProvider) ||
     (manifest.privacy_tier === 'tier1_private' && keyRing)
   ) {
-    deep = deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing });
+    deep = deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMissingFiles });
   }
   return {
     verified: true,
     privacyTier: manifest.privacy_tier,
     dbSha256: actualDbSha,
+    storedFilesIncluded: Boolean(manifest.stored_files),
+    storedFileCount: Object.keys(manifest.stored_files || {}).length,
     blobFileCount: Object.keys(manifest.blob_files || {}).length,
     referencedBlobCount: (manifest.referenced_blob_sha256 || []).length,
     lockedCiphertextBackup: Boolean(manifest.locked_ciphertext_backup),
@@ -187,7 +207,8 @@ export function restoreVaultBackup(
   targetVaultRoot,
   { overwrite = false, keyProvider = null, keyRing = null } = {},
 ) {
-  const verification = verifyVaultBackup(snapshotDir, { keyProvider, keyRing });
+  // One lost original must not block getting the records back, so restore reports missing files instead of refusing.
+  const verification = verifyVaultBackup(snapshotDir, { keyProvider, keyRing, allowMissingFiles: true });
   const { manifest } = verification;
   const isPrivate = manifest.privacy_tier === 'tier1_private';
   const dirMode = isPrivate ? 0o700 : 0o755;
@@ -213,6 +234,12 @@ export function restoreVaultBackup(
   const dstBlobs = path.join(absTarget, 'blobs', tierSubdir);
   const restoredBlobs = copyTreeImmutable(srcBlobs, dstBlobs, { fileMode, dirMode });
 
+  const storedFiles = Object.keys(manifest.stored_files || {});
+  for (const rel of storedFiles) {
+    const dest = path.join(absTarget, tierSubdir, rel);
+    copyFileAtomic(path.join(absSnap, tierSubdir, rel), dest, { mode: 0o600, dirMode: 0o700 });
+  }
+
   let restoredVaultKey = false;
   if (manifest.vault_key_file) {
     const srcKey = path.join(absSnap, manifest.vault_key_file);
@@ -231,6 +258,8 @@ export function restoreVaultBackup(
     dbPath: targetDbPath,
     dbSha256: manifest.db_sha256,
     restoredBlobCount: Object.keys(restoredBlobs).length,
+    restoredStoredFileCount: storedFiles.length,
+    missingStoredFiles: verification.deep?.missingStoredFiles || manifest.missing_stored_files || [],
     restoredVaultKey,
   };
 }
