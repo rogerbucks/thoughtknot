@@ -3,6 +3,8 @@
 import crypto from 'node:crypto';
 import { canonicalJson, computeConfirmDigest } from './core-repo-helpers.mjs';
 import { LIFECYCLE_STATUSES, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
+export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
+export { resolveVaultNodeId, writeVaultEdge, writeVaultPlacement } from './sqlite-vault-links.mjs';
 
 export const COL_EXPR =
   "COALESCE(json_extract(properties_json,'$._legacy_collection'),json_extract(properties_json,'$._mission_store'),kind)";
@@ -13,11 +15,6 @@ export function safeJson(raw, fb = {}) {
   } catch {
     return fb;
   }
-}
-
-export function sanitizeFts(raw) {
-  const tokens = String(raw || '').match(/[\p{L}\p{N}_-]+/gu);
-  return tokens?.length ? tokens.map((t) => `"${t.replace(/"/g, '""')}"*`).join(' ') : '';
 }
 
 export function rowToRecord(row) {
@@ -44,14 +41,18 @@ export function mapLegacyEdge(e) {
   const props = safeJson(e.properties_json, {});
   return {
     id: String(props._legacy_id || e.id),
-    from: e.from_id,
-    to: e.to_id,
+    from: props.from_ref || e.from_id,
+    to: props.to_ref || e.to_id,
     kind: e.kind,
     label: props.label || e.kind || '',
     why: props.why || '',
     routing_mode: props.routing_mode || 'auto_orthogonal',
+    ...(props.topic !== undefined ? { topic: props.topic } : {}),
+    ...(props.span_id !== undefined ? { span_id: props.span_id } : {}),
+    ...(props.quote !== undefined ? { quote: props.quote } : {}),
     trust_status: e.trust_status || 'not checked',
     status: e.trust_status || 'not checked',
+    ...(e.verified_at ? { verifiedAt: e.verified_at } : {}),
     rev: e.rev || 1,
     properties: props,
   };
@@ -72,6 +73,10 @@ export function mapLegacyPlacement(p) {
     col_span: p.col_span,
     row_span: p.row_span,
     tab_order: p.tab_order,
+    ...(props.page !== undefined ? { page: props.page } : {}),
+    ...(props.at !== undefined ? { at: props.at } : {}),
+    ...(props.el !== undefined ? { el: props.el } : {}),
+    ...(props.topic !== undefined ? { topic: props.topic } : {}),
     rev: p.rev || 1,
     properties: props,
   };

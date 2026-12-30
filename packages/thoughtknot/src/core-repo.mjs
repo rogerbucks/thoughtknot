@@ -258,12 +258,26 @@ export class CoreRepository {
   /** Soft-deletes a node and performs app-controlled soft-cascade across dependent records. */
   softDeleteNode(id, rawCtx = {}) {
     const ctx = this._ctx(rawCtx);
-    const existing = this.getNode(id);
-    if (!existing) throw new Refusal('not_found', `Node not found: ${id}`);
+    const expectedRev = rawCtx.expectedRev ?? null;
+    if (expectedRev !== null && (!Number.isInteger(expectedRev) || expectedRev < 1)) {
+      throw new Refusal('precondition', 'expectedRev must be a positive integer.');
+    }
     return this.studioDb.writeImmediate((db) => {
-      db.prepare(
-        'UPDATE nodes SET deleted_at = ?, updated_at = ?, updated_by_kind = ?, rev = rev + 1 WHERE id = ?',
-      ).run(ctx.now, ctx.now, ctx.actorKind, id);
+      const existing = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
+      if (!existing) throw new Refusal('not_found', `Node not found: ${id}`);
+      if (expectedRev !== null && existing.rev !== expectedRev) {
+        throw new Refusal('conflict', `Revision mismatch on nodes/${id} (expected rev ${expectedRev}).`);
+      }
+      const sql =
+        'UPDATE nodes SET deleted_at = ?, updated_at = ?, updated_by_kind = ?, rev = rev + 1 WHERE id = ? AND deleted_at IS NULL' +
+        (expectedRev !== null ? ' AND rev = ?' : '');
+      const args =
+        expectedRev !== null
+          ? [ctx.now, ctx.now, ctx.actorKind, id, expectedRev]
+          : [ctx.now, ctx.now, ctx.actorKind, id];
+      if (db.prepare(sql).run(...args).changes === 0) {
+        throw new Refusal('conflict', `Revision mismatch on nodes/${id}.`);
+      }
       const cascaded = {
         edges: db
           .prepare(

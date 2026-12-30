@@ -49,7 +49,12 @@ export const THOUGHTKNOT_TOOLS = [
     inputSchema: {
       type: 'object',
       required: ['collection'],
-      properties: { collection: { type: 'string' }, topic: { type: 'string' } },
+      properties: {
+        collection: { type: 'string' },
+        topic: { type: 'string' },
+        limit: { type: 'integer', minimum: 1, maximum: 500 },
+        offset: { type: 'integer', minimum: 0 },
+      },
     },
   },
   {

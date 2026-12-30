@@ -159,9 +159,13 @@ export function removeNodeTag(studioDb, nodeId, rawTag, rawCtx = {}) {
   }).result;
 }
 
-function collectNodeTagMap(studioDb, nodes) {
+/** Batched tag loader for a slice of nodes (avoids full node_tags table scan). */
+export function collectNodeTagMap(studioDb, nodes) {
   const map = new Map();
+  if (!nodes || nodes.length === 0) return map;
+  const ids = [];
   for (const n of nodes) {
+    ids.push(n.id);
     const props = safeJson(n.properties_json);
     const set = new Set();
     if (Array.isArray(props.tags)) {
@@ -175,16 +179,58 @@ function collectNodeTagMap(studioDb, nodes) {
     }
     map.set(n.id, set);
   }
-  const rows = studioDb.db.prepare('SELECT node_id, tag FROM node_tags').all();
-  for (const r of rows) {
-    if (map.has(r.node_id)) map.get(r.node_id).add(r.tag);
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = ids.slice(i, i + 400);
+    const ph = batch.map(() => '?').join(',');
+    const rows = studioDb.db.prepare(`SELECT node_id, tag FROM node_tags WHERE node_id IN (${ph})`).all(...batch);
+    for (const r of rows) {
+      if (map.has(r.node_id)) map.get(r.node_id).add(r.tag);
+    }
   }
   return map;
 }
 
+function expandFocusFrontier(studioDb, directIds, hopByNodeId, hopLimit) {
+  let frontier = directIds;
+  for (let d = 0; d < hopLimit && frontier.length > 0; d += 1) {
+    const nextFrontier = [];
+    for (let i = 0; i < frontier.length; i += 200) {
+      const batch = frontier.slice(i, i + 200);
+      const ph = batch.map(() => '?').join(',');
+      const edgeRows = studioDb.db
+        .prepare(
+          `SELECT from_id, to_id FROM edges WHERE deleted_at IS NULL AND (from_id IN (${ph}) OR to_id IN (${ph}))`,
+        )
+        .all(...batch, ...batch);
+      for (const e of edgeRows) {
+        for (const nxt of [e.from_id, e.to_id]) {
+          if (hopByNodeId[nxt] === undefined) {
+            hopByNodeId[nxt] = d + 1;
+            nextFrontier.push(nxt);
+          }
+        }
+      }
+      const placeRows = studioDb.db
+        .prepare(
+          `SELECT parent_id, child_id FROM placements WHERE deleted_at IS NULL AND (parent_id IN (${ph}) OR child_id IN (${ph}))`,
+        )
+        .all(...batch, ...batch);
+      for (const p of placeRows) {
+        for (const nxt of [p.parent_id, p.child_id]) {
+          if (hopByNodeId[nxt] === undefined) {
+            hopByNodeId[nxt] = d + 1;
+            nextFrontier.push(nxt);
+          }
+        }
+      }
+    }
+    frontier = nextFrontier;
+  }
+}
+
 /**
  * Evaluates a Focus Filter (#3117) with exact-match criteria (topic, context_id, kind, tags)
- * and configurable 0-3 hop related-matter expansion across edges and placements.
+ * and configurable 0-3 hop related-matter expansion via batched IN(...) frontier BFS.
  */
 export function evaluateFocusFilterDb(
   studioDb,
@@ -196,11 +242,13 @@ export function evaluateFocusFilterDb(
   }
   const normTags = (Array.isArray(tags) ? tags : []).filter(Boolean).map((t) => normalizeTag(t));
   const cap = Math.min(Math.max(1, Number(limit) || 1000), 2000);
-  const allNodes = studioDb.db
+  const rawNodes = studioDb.db
     .prepare(
       "SELECT * FROM nodes WHERE deleted_at IS NULL AND kind != 'altitude_band' ORDER BY updated_at DESC LIMIT ?",
     )
-    .all(cap);
+    .all(cap + 1);
+  const truncated = rawNodes.length > cap;
+  const allNodes = truncated ? rawNodes.slice(0, cap) : rawNodes;
 
   const criteria = {
     ...(topic ? { topic: String(topic) } : {}),
@@ -208,13 +256,13 @@ export function evaluateFocusFilterDb(
     ...(kind ? { kind: String(kind) } : {}),
     ...(normTags.length > 0 ? { tags: normTags } : {}),
   };
-  const active = Object.keys(criteria).length > 0;
-  if (!active) {
+  if (Object.keys(criteria).length === 0) {
     const hopByNodeId = Object.fromEntries(allNodes.map((n) => [n.id, 0]));
     return {
       active: false,
       criteria,
       hops: 0,
+      truncated,
       totalCount: allNodes.length,
       directCount: allNodes.length,
       visibleCount: allNodes.length,
@@ -231,40 +279,12 @@ export function evaluateFocusFilterDb(
     if (criteria.topic && n.topic !== criteria.topic) continue;
     if (criteria.context_id && n.context_id !== criteria.context_id) continue;
     if (criteria.kind && n.kind !== criteria.kind) continue;
-    if (normTags.length > 0) {
-      const nodeTags = tagMap.get(n.id) || new Set();
-      if (!normTags.every((t) => nodeTags.has(t))) continue;
-    }
+    if (normTags.length > 0 && !normTags.every((t) => (tagMap.get(n.id) || new Set()).has(t))) continue;
     directIds.push(n.id);
     hopByNodeId[n.id] = 0;
   }
 
-  if (hopLimit > 0 && directIds.length > 0) {
-    const adj = new Map();
-    const link = (a, b) => {
-      if (!adj.has(a)) adj.set(a, new Set());
-      if (!adj.has(b)) adj.set(b, new Set());
-      adj.get(a).add(b);
-      adj.get(b).add(a);
-    };
-    for (const e of studioDb.db.prepare('SELECT from_id, to_id FROM edges WHERE deleted_at IS NULL').all()) {
-      link(e.from_id, e.to_id);
-    }
-    for (const p of studioDb.db.prepare('SELECT parent_id, child_id FROM placements WHERE deleted_at IS NULL').all()) {
-      link(p.parent_id, p.child_id);
-    }
-    const queue = directIds.map((id) => ({ id, d: 0 }));
-    while (queue.length > 0) {
-      const { id, d } = queue.shift();
-      if (d >= hopLimit) continue;
-      for (const nxt of adj.get(id) || []) {
-        if (hopByNodeId[nxt] === undefined) {
-          hopByNodeId[nxt] = d + 1;
-          queue.push({ id: nxt, d: d + 1 });
-        }
-      }
-    }
-  }
+  if (hopLimit > 0 && directIds.length > 0) expandFocusFrontier(studioDb, directIds, hopByNodeId, hopLimit);
 
   const visibleNodes = allNodes
     .filter((n) => hopByNodeId[n.id] !== undefined)
@@ -273,6 +293,7 @@ export function evaluateFocusFilterDb(
     active: true,
     criteria,
     hops: hopLimit,
+    truncated,
     totalCount: allNodes.length,
     directCount: directIds.length,
     visibleCount: visibleNodes.length,

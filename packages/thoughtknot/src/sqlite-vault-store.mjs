@@ -22,7 +22,9 @@ import {
   rowToRecord,
   safeJson,
   sanitizeFts,
+  writeVaultEdge,
   writeVaultNode,
+  writeVaultPlacement,
 } from './sqlite-vault-helpers.mjs';
 
 /** Drop-in SQLCipher-backed VaultStore over research.sqlite (Tier 2) and private.sqlite (Tier 1). */
@@ -98,8 +100,6 @@ export class SqliteVaultStore {
     if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
     if (!isSafeId(id)) throw new Refusal('schema', `Invalid record id: ${String(id)}`);
     const { studioDb } = this._requireRepo(zone);
-    const row = this._findNode(studioDb, collection, id);
-    if (row) return rowToRecord(row);
     if (collection === 'relations' || collection === 'placements') {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
@@ -108,14 +108,26 @@ export class SqliteVaultStore {
           `SELECT * FROM ${tbl} WHERE deleted_at IS NULL AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
         )
         .get(id, id);
-      return r ? mapper(r) : null;
+      if (r) return mapper(r);
     }
-    return null;
+    const row = this._findNode(studioDb, collection, id);
+    return row ? rowToRecord(row) : null;
   }
 
   list(zone, collection, filter = null) {
     if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
     const { studioDb } = this._requireRepo(zone);
+    const out = [];
+    const seen = new Set();
+    if (collection === 'relations' || collection === 'placements') {
+      const tbl = collection === 'relations' ? 'edges' : 'placements';
+      const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
+      for (const r of studioDb.db.prepare(`SELECT * FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`).all()) {
+        const m = mapper(r);
+        out.push(m);
+        seen.add(m.id);
+      }
+    }
     const rows = studioDb.db
       .prepare(
         `SELECT * FROM nodes WHERE deleted_at IS NULL
@@ -123,17 +135,26 @@ export class SqliteVaultStore {
          ORDER BY id ASC`,
       )
       .all(collection, collection);
-    const out = rows.map(rowToRecord);
-    const seen = new Set(out.map((r) => r.id));
-    if (collection === 'relations' || collection === 'placements') {
-      const tbl = collection === 'relations' ? 'edges' : 'placements';
-      const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
-      for (const r of studioDb.db.prepare(`SELECT * FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`).all()) {
-        const m = mapper(r);
-        if (!seen.has(m.id)) out.push(m);
-      }
+    for (const row of rows) {
+      const rec = rowToRecord(row);
+      if (!seen.has(rec.id)) out.push(rec);
     }
     return filter?.field ? out.filter((rec) => rec[filter.field] === filter.value) : out;
+  }
+
+  listRecent(zone, collection, limit = 60) {
+    if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
+    const { studioDb } = this._requireRepo(zone);
+    const cap = Math.max(1, Math.min(Number(limit) || 60, 500));
+    const rows = studioDb.db
+      .prepare(
+        `SELECT * FROM nodes WHERE deleted_at IS NULL
+         AND (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
+         ORDER BY COALESCE(json_extract(content_json,'$.ts'), updated_at) DESC, id DESC
+         LIMIT ?`,
+      )
+      .all(collection, collection, cap);
+    return rows.map(rowToRecord);
   }
 
   save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
@@ -141,8 +162,14 @@ export class SqliteVaultStore {
     const stored = this.get(zone, collection, id);
     try {
       const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
-      const existing = this._findNode(studioDb, collection, id, true);
-      writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost });
+      if (collection === 'relations') {
+        writeVaultEdge({ studioDb, id, checked, source, confirmedByHost });
+      } else if (collection === 'placements') {
+        writeVaultPlacement({ studioDb, id, checked, source });
+      } else {
+        const existing = this._findNode(studioDb, collection, id, true);
+        writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost });
+      }
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });
       return { status: 'saved', record: checked };
     } catch (err) {
@@ -222,9 +249,30 @@ export class SqliteVaultStore {
     if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
     if (!isSafeId(id)) throw new Refusal('schema', `Invalid record id: ${String(id)}`);
     const { studioDb, repo } = this._requireRepo(zone);
+    let deleted = false;
+    if (collection === 'relations' || collection === 'placements') {
+      const tbl = collection === 'relations' ? 'edges' : 'placements';
+      const hit = studioDb.db
+        .prepare(
+          `SELECT id FROM ${tbl} WHERE deleted_at IS NULL AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
+        )
+        .get(id, id);
+      if (hit) {
+        studioDb.writeImmediate((db) => {
+          db.prepare(`UPDATE ${tbl} SET deleted_at = ?, rev = rev + 1 WHERE id = ? AND deleted_at IS NULL`).run(
+            new Date().toISOString(),
+            hit.id,
+          );
+        });
+        deleted = true;
+      }
+    }
     const existing = this._findNode(studioDb, collection, id);
-    if (!existing) return { deleted: false };
-    repo.softDeleteNode(existing.id, { actorKind: 'human', source: 'vault_store' });
+    if (existing) {
+      repo.softDeleteNode(existing.id, { actorKind: 'human', source: 'vault_store' });
+      deleted = true;
+    }
+    if (!deleted) return { deleted: false };
     this._emit({ type: 'delete', zone, collection, id });
     return { deleted: true };
   }

@@ -11,6 +11,7 @@ import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
+import { sanitizeFts } from './sqlite-vault-helpers.mjs';
 import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
 
 function assertTier2Zone(zone) {
@@ -93,10 +94,11 @@ export class SqliteMissionAdapter {
     return nodeToMissionItem(row, store);
   }
 
-  async create({ zone = 'research', store, payload, reason = '' }) {
+  async create({ zone = 'research', store, payload, reason = '', actorKind = 'human', actorId = null }) {
     assertTier2Zone(zone);
     if (!isSafeId(store)) throw new Refusal('schema', `Invalid store: ${String(store)}`);
     const body = isPlainObject(payload) ? payload : {};
+    const resolvedActor = actorKind || 'human';
     const id = body.id && isSafeId(String(body.id)) ? String(body.id) : `${store}-${crypto.randomUUID().slice(0, 12)}`;
     const node = this.repo.createNode(
       {
@@ -108,15 +110,16 @@ export class SqliteMissionAdapter {
         content_json: { ...body, id },
         properties_json: { _mission_store: store, _legacy_collection: store },
       },
-      { actorKind: 'human', source: reason || 'sqlite_mission' },
+      { actorKind: resolvedActor, actorId: actorId || resolvedActor, source: reason || 'sqlite_mission' },
     );
     return { item: nodeToMissionItem(node, store), itemId: node.id, etag: `rev:${node.rev}` };
   }
 
-  async patch({ zone = 'research', store, id, patch, expectedEtag, reason = '' }) {
+  async patch({ zone = 'research', store, id, patch, expectedEtag, reason = '', actorKind = 'human', actorId = null }) {
     assertTier2Zone(zone);
     if (!isSafeId(store) || !isSafeId(id)) throw new Refusal('schema', `Invalid store/id: ${store}/${id}`);
     const expectedRev = parseRevEtag(expectedEtag);
+    const resolvedActor = actorKind || 'human';
     const existing = this.repo.getNode(id);
     if (!existing) throw new Refusal('not_found', `Mission record not found: ${store}/${id}`);
     const prevContent = JSON.parse(existing.content_json || '{}');
@@ -128,33 +131,28 @@ export class SqliteMissionAdapter {
         title: String(merged.title || merged.name || existing.title || id),
         content_json: merged,
       },
-      { actorKind: 'human', source: reason || 'sqlite_mission' },
+      { actorKind: resolvedActor, actorId: actorId || resolvedActor, source: reason || 'sqlite_mission' },
     );
     return { item: nodeToMissionItem(updated, store), itemId: updated.id, etag: `rev:${updated.rev}` };
   }
 
-  async remove({ zone = 'research', store, id, expectedEtag, reason = '' }) {
+  async remove({ zone = 'research', store, id, expectedEtag, reason = '', actorKind = 'human', actorId = null }) {
     assertTier2Zone(zone);
     if (!isSafeId(store) || !isSafeId(id)) throw new Refusal('schema', `Invalid store/id: ${store}/${id}`);
     const expectedRev = parseRevEtag(expectedEtag);
-    const existing = this.repo.getNode(id);
-    if (!existing) throw new Refusal('not_found', `Mission record not found: ${store}/${id}`);
-    if (existing.rev !== expectedRev) {
-      throw new Refusal('conflict', `Revision mismatch on ${store}/${id} (expected rev ${expectedRev}).`);
-    }
-    this.repo.softDeleteNode(id, { actorKind: 'human', source: reason || 'sqlite_mission' });
+    const resolvedActor = actorKind || 'human';
+    this.repo.softDeleteNode(id, {
+      expectedRev,
+      actorKind: resolvedActor,
+      actorId: actorId || resolvedActor,
+      source: reason || 'sqlite_mission',
+    });
     return { deleted: true, itemId: id };
   }
 
   async search({ zone = 'research', query, store = null, limit = 50 }) {
     assertTier2Zone(zone);
-    const clean = String(query || '')
-      .replace(/[^\p{L}\p{N}\s_-]+/gu, ' ')
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((t) => `"${t}"`)
-      .join(' ');
+    const clean = sanitizeFts(query);
     if (!clean) return { query, count: 0, items: [] };
     const cap = Math.min(Math.max(1, Number(limit) || 50), 200);
     const sql = store
@@ -192,10 +190,12 @@ export class SqliteMissionAdapter {
     return { snapshot: stamp, manifest };
   }
 
-  async derived() {
-    const stores = {};
-    for (const storeName of LIVE_MISSION_STORES) {
-      stores[storeName] = await this.list({ zone: 'research', store: storeName });
+  async derived(preloadedStores = null) {
+    const stores = preloadedStores && typeof preloadedStores === 'object' ? preloadedStores : {};
+    if (!preloadedStores) {
+      for (const storeName of LIVE_MISSION_STORES) {
+        stores[storeName] = await this.list({ zone: 'research', store: storeName });
+      }
     }
     return { ok: true, engine: 'sqlite3mc', changeSeq: this.studioDb.changeSeq(), ...computeMissionDerived(stores) };
   }

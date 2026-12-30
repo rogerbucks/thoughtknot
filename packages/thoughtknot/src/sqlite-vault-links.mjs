@@ -1,0 +1,270 @@
+// Direct Core-table writers for legacy `relations` -> `edges` and `placements` -> `placements` (#3213).
+
+import crypto from 'node:crypto';
+import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { logRevision } from './core-revisions.mjs';
+import { Refusal, TRUST_LABELS, isPlainObject } from './schema.mjs';
+
+function safeJson(raw, fb = {}) {
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return fb;
+  }
+}
+
+export function resolveVaultNodeId(db, ref) {
+  if (!ref || typeof ref !== 'string') return null;
+  const direct = db.prepare('SELECT id FROM nodes WHERE id = ?').get(ref);
+  if (direct) return direct.id;
+  const slash = ref.indexOf('/');
+  if (slash > 0) {
+    const col = ref.slice(0, slash);
+    const legId = ref.slice(slash + 1);
+    const byId = db.prepare('SELECT id FROM nodes WHERE id = ?').get(legId);
+    if (byId) return byId.id;
+    const byLeg = db
+      .prepare(
+        `SELECT id FROM nodes
+         WHERE (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
+           AND json_extract(properties_json,'$._legacy_id')=? LIMIT 1`,
+      )
+      .get(col, col, legId);
+    if (byLeg) return byLeg.id;
+  }
+  const anyLeg = db
+    .prepare("SELECT id FROM nodes WHERE json_extract(properties_json,'$._legacy_id')=? LIMIT 1")
+    .get(ref);
+  return anyLeg ? anyLeg.id : null;
+}
+
+function actorForWrite(isOfficial, source, confirmedByHost) {
+  const canPromote = confirmedByHost || source === 'restore' || source === 'sync' || source === 'host';
+  return isOfficial && canPromote ? 'human' : source === 'ai' ? 'ai' : 'human';
+}
+
+function resolveTrust(checked) {
+  const raw = checked.trust_status ?? (TRUST_LABELS.includes(checked.status) ? checked.status : 'not checked');
+  const trustStatus = TRUST_LABELS.includes(raw) ? raw : 'not checked';
+  const verifiedAt = trustStatus === 'official' ? checked.verifiedAt || nowUtcZ() : null;
+  return { trustStatus, verifiedAt, isOfficial: trustStatus === 'official' };
+}
+
+/** Routes legacy `relations` writes directly to the Core `edges` table with revision logging. */
+export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost }) {
+  const rawFrom = String(checked.from || checked.from_id || '');
+  const rawTo = String(checked.to || checked.to_id || '');
+  const kind = String(checked.kind || checked.label || 'relates_to');
+  const anchorSpace = kind === 'annotates' ? String(checked.anchor_space || 'element') : (checked.anchor_space ?? null);
+  const { trustStatus, verifiedAt, isOfficial } = resolveTrust(checked);
+  const actorKind = actorForWrite(isOfficial, source, confirmedByHost);
+  const now = nowUtcZ();
+  return studioDb.writeImmediate((db) => {
+    const fromId = resolveVaultNodeId(db, rawFrom);
+    const toId = resolveVaultNodeId(db, rawTo);
+    if (!fromId || !toId) {
+      throw new Refusal('not_found', `Relation endpoints not found in nodes: ${rawFrom} -> ${rawTo}`);
+    }
+    const existing = db
+      .prepare("SELECT * FROM edges WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
+      .get(id, id);
+    const prevProps = existing ? safeJson(existing.properties_json) : {};
+    const propsObj = {
+      ...(isPlainObject(checked.properties) ? checked.properties : prevProps),
+      _legacy_collection: 'relations',
+      _legacy_id: id,
+      ...(checked.topic !== undefined ? { topic: checked.topic } : {}),
+      ...(checked.label !== undefined ? { label: checked.label } : {}),
+      ...(checked.why !== undefined ? { why: checked.why } : {}),
+      ...(checked.routing_mode !== undefined ? { routing_mode: checked.routing_mode } : {}),
+      ...(checked.span_id !== undefined ? { span_id: checked.span_id } : {}),
+      ...(checked.quote !== undefined ? { quote: checked.quote } : {}),
+      ...(rawFrom !== fromId ? { from_ref: rawFrom } : {}),
+      ...(rawTo !== toId ? { to_ref: rawTo } : {}),
+    };
+    const propsJson = canonicalJson(propsObj);
+    if (existing) {
+      db.prepare(
+        `UPDATE edges SET from_id=?, to_id=?, kind=?, anchor_space=?, properties_json=?,
+         trust_status=?, verified_at=?, deleted_at=NULL, rev=rev+1 WHERE id=?`,
+      ).run(fromId, toId, kind, anchorSpace, propsJson, trustStatus, verifiedAt, existing.id);
+      const updated = db.prepare('SELECT * FROM edges WHERE id = ?').get(existing.id);
+      logRevision(db, {
+        txId: crypto.randomUUID(),
+        entryKind: 'diff',
+        recordRev: updated.rev,
+        tableName: 'edges',
+        recordId: existing.id,
+        op: 'update',
+        diff: { from_id: fromId, to_id: toId, kind, trust_status: trustStatus },
+        pinnedReason: isOfficial ? 'official' : null,
+        recordedAt: now,
+        source,
+        actorKind,
+        actorId: actorKind,
+        trustStatus,
+        verifiedAt,
+      });
+      return updated;
+    }
+    db.prepare(
+      `INSERT INTO edges (id, from_id, to_id, kind, direction_mode, anchor_space, properties_json,
+       trust_status, verified_at, created_by_kind, rev, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    ).run(
+      id,
+      fromId,
+      toId,
+      kind,
+      checked.direction_mode || 'directed',
+      anchorSpace,
+      propsJson,
+      trustStatus,
+      verifiedAt,
+      actorKind,
+      now,
+    );
+    const created = db.prepare('SELECT * FROM edges WHERE id = ?').get(id);
+    logRevision(db, {
+      txId: crypto.randomUUID(),
+      entryKind: 'snapshot',
+      recordRev: 1,
+      tableName: 'edges',
+      recordId: id,
+      op: 'insert',
+      diff: created,
+      pinnedReason: isOfficial ? 'official' : null,
+      recordedAt: now,
+      source,
+      actorKind,
+      actorId: actorKind,
+      trustStatus,
+      verifiedAt,
+    });
+    return created;
+  }).result;
+}
+
+function upsertPlacementRow(
+  db,
+  { existing, id, parentId, childId, checked, orderIdx, propsJson, actorKind, now, source },
+) {
+  const w = checked.w > 0 ? checked.w : null;
+  const h = checked.h > 0 ? checked.h : null;
+  const colSpan = Math.max(1, Number(checked.col_span) || 1);
+  const rowSpan = Math.max(1, Number(checked.row_span) || 1);
+  if (existing) {
+    db.prepare(
+      `UPDATE placements SET parent_id=?, child_id=?, x=?, y=?, w=?, h=?, col=?, order_idx=?,
+       col_span=?, row_span=?, tab_order=?, properties_json=?, deleted_at=NULL, rev=rev+1 WHERE id=?`,
+    ).run(
+      parentId,
+      childId,
+      checked.x ?? null,
+      checked.y ?? null,
+      w,
+      h,
+      checked.col ?? null,
+      orderIdx,
+      colSpan,
+      rowSpan,
+      checked.tab_order ?? null,
+      propsJson,
+      existing.id,
+    );
+    const updated = db.prepare('SELECT * FROM placements WHERE id = ?').get(existing.id);
+    logRevision(db, {
+      txId: crypto.randomUUID(),
+      entryKind: 'diff',
+      recordRev: updated.rev,
+      tableName: 'placements',
+      recordId: existing.id,
+      op: 'update',
+      diff: { parent_id: parentId, child_id: childId, order_idx: orderIdx },
+      recordedAt: now,
+      source,
+      actorKind,
+      actorId: actorKind,
+    });
+    return updated;
+  }
+  db.prepare(
+    `INSERT INTO placements (id, parent_id, child_id, x, y, w, h, col, order_idx, col_span,
+     row_span, tab_order, properties_json, created_by_kind, rev)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+  ).run(
+    id,
+    parentId,
+    childId,
+    checked.x ?? null,
+    checked.y ?? null,
+    w,
+    h,
+    checked.col ?? null,
+    orderIdx,
+    colSpan,
+    rowSpan,
+    checked.tab_order ?? null,
+    propsJson,
+    actorKind,
+  );
+  const created = db.prepare('SELECT * FROM placements WHERE id = ?').get(id);
+  logRevision(db, {
+    txId: crypto.randomUUID(),
+    entryKind: 'snapshot',
+    recordRev: 1,
+    tableName: 'placements',
+    recordId: id,
+    op: 'insert',
+    diff: created,
+    recordedAt: now,
+    source,
+    actorKind,
+    actorId: actorKind,
+  });
+  return created;
+}
+
+/** Routes legacy `placements` writes directly to the Core `placements` table with revision logging. */
+export function writeVaultPlacement({ studioDb, id, checked, source }) {
+  const rawParent = String(checked.parent_id || checked.page || '');
+  const el = isPlainObject(checked.el) ? checked.el : null;
+  const rawChild = String(checked.child_id || (el?.c && el?.id ? `${el.c}/${el.id}` : el?.id || ''));
+  const orderIdx = Number.isFinite(Number(checked.order_idx ?? checked.at))
+    ? Number(checked.order_idx ?? checked.at)
+    : 0;
+  const actorKind = source === 'ai' ? 'ai' : 'human';
+  const now = nowUtcZ();
+  return studioDb.writeImmediate((db) => {
+    const parentId = resolveVaultNodeId(db, rawParent);
+    const childId = resolveVaultNodeId(db, rawChild);
+    if (!parentId || !childId) {
+      throw new Refusal('not_found', `Placement nodes not found: ${rawParent} -> ${rawChild}`);
+    }
+    const existing = db
+      .prepare("SELECT * FROM placements WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
+      .get(id, id);
+    const prevProps = existing ? safeJson(existing.properties_json) : {};
+    const propsObj = {
+      ...(isPlainObject(checked.properties) ? checked.properties : prevProps),
+      _legacy_collection: 'placements',
+      _legacy_id: id,
+      ...(checked.page !== undefined ? { page: checked.page } : {}),
+      ...(checked.at !== undefined ? { at: checked.at } : {}),
+      ...(el ? { el } : {}),
+      ...(checked.topic !== undefined ? { topic: checked.topic } : {}),
+    };
+    return upsertPlacementRow(db, {
+      existing,
+      id,
+      parentId,
+      childId,
+      checked,
+      orderIdx,
+      propsJson: canonicalJson(propsObj),
+      actorKind,
+      now,
+      source,
+    });
+  }).result;
+}
