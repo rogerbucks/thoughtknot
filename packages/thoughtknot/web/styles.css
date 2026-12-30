@@ -620,3 +620,204 @@ dialog::backdrop {
     animation: none !important;
   }
 }
+
+/* Note Context & Provenance card inside / inspector (#3244) */
+.tk-note-ctx {
+  background: var(--well);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text);
+}
+
+.tk-note-ctx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tk-note-ctx-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.tk-note-ctx-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tk-note-ctx-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tk-note-ctx-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.tk-note-ctx-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tk-note-ctx-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tk-note-ctx-link-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tk-note-ctx-link-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tk-note-ctx-arrow {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.tk-note-ctx-rel-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tk-note-ctx-why {
+  font-size: 11.5px;
+  color: var(--muted);
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tk-note-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.tk-note-ctx-chip.is-link {
+  cursor: pointer;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+.tk-note-ctx-chip.is-link:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+}
+
+.tk-note-ctx-chip.is-anchor {
+  color: var(--tk-sys);
+  border-color: color-mix(in srgb, var(--tk-sys) 45%, var(--border));
+  background: color-mix(in srgb, var(--tk-sys) 8%, var(--panel));
+}
+
+.tk-note-ctx-expiry {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+}
+
+.tk-note-ctx-ext-link {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.mm-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.mm-badge.ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.mm-badge.info,
+.mm-badge.working {
+  color: var(--tk-sys);
+  border-color: var(--tk-sys);
+}
+
+.mm-badge.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.mm-badge.brand {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+html[data-theme='dark'] .tk-note-ctx-chip.is-link {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+}
+
+html[data-theme='dark'] .tk-note-ctx-chip.is-anchor {
+  background: color-mix(in srgb, var(--tk-sys) 14%, var(--panel));
+}
+
+html[data-theme='dark'] .tk-note-ctx-expiry {
+  background: color-mix(in srgb, var(--warn) 16%, var(--panel));
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) .tk-note-ctx-chip.is-link {
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  }
+
+  html:not([data-theme='light']) .tk-note-ctx-chip.is-anchor {
+    background: color-mix(in srgb, var(--tk-sys) 14%, var(--panel));
+  }
+
+  html:not([data-theme='light']) .tk-note-ctx-expiry {
+    background: color-mix(in srgb, var(--warn) 16%, var(--panel));
+  }
+}

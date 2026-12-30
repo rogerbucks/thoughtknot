@@ -3261,6 +3261,213 @@ dialog::backdrop {
   background: color-mix(in srgb, var(--tk-sys) 12%, transparent);
 }
 
+/* Note Context & Provenance Card + Compact Review Inbox Context Chips (#3244) */
+.tk-note-ctx {
+  background: var(--tk-well);
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: var(--tk-ink);
+}
+
+.tk-note-ctx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tk-note-ctx-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tk-muted);
+}
+
+.tk-note-ctx-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--tk-muted);
+}
+
+.tk-note-ctx-row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 6px 8px;
+  align-items: start;
+  min-width: 0;
+}
+
+.tk-note-ctx-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tk-muted);
+  padding-top: 2px;
+}
+
+.tk-note-ctx-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tk-note-ctx-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tk-note-ctx-link-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tk-note-ctx-link-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tk-note-ctx-arrow {
+  font-weight: 700;
+  color: var(--tk-brand);
+  font-size: 12px;
+}
+
+.tk-note-ctx-rel-label {
+  font-size: 11px;
+  color: var(--tk-muted);
+}
+
+.tk-note-ctx-why {
+  font-size: 11.5px;
+  color: var(--tk-muted);
+  padding-left: 14px;
+  overflow-wrap: anywhere;
+}
+
+.tk-note-ctx-chip,
+.tk-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--tk-ink);
+  background: var(--tk-card);
+  border: 1px solid var(--tk-border);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.tk-note-ctx-chip.is-link,
+.tk-ctx-chip.is-link {
+  cursor: pointer;
+  color: var(--tk-brand);
+  border-color: color-mix(in srgb, var(--tk-brand) 45%, var(--tk-border));
+  background: color-mix(in srgb, var(--tk-brand) 8%, var(--tk-card));
+}
+
+.tk-note-ctx-chip.is-link:hover,
+.tk-ctx-chip.is-link:hover {
+  border-color: var(--tk-brand);
+  background: color-mix(in srgb, var(--tk-brand) 16%, var(--tk-card));
+}
+
+.tk-note-ctx-chip.is-anchor,
+.tk-ctx-chip.is-anchor {
+  color: var(--tk-sys);
+  border-color: color-mix(in srgb, var(--tk-sys) 45%, var(--tk-border));
+  background: color-mix(in srgb, var(--tk-sys) 8%, var(--tk-card));
+}
+
+.tk-note-ctx-expiry,
+.tk-ctx-chip.is-expiry {
+  color: var(--tk-warn);
+  border-color: color-mix(in srgb, var(--tk-warn) 45%, var(--tk-border));
+  background: color-mix(in srgb, var(--tk-warn) 10%, var(--tk-card));
+}
+
+.tk-note-ctx-ext-link {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tk-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.tk-ctx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+html[data-theme='dark'] .tk-note-ctx-chip.is-link,
+html[data-theme='dark'] .tk-ctx-chip.is-link {
+  background: color-mix(in srgb, var(--tk-brand) 14%, var(--tk-card));
+}
+
+html[data-theme='dark'] .tk-note-ctx-chip.is-anchor,
+html[data-theme='dark'] .tk-ctx-chip.is-anchor {
+  background: color-mix(in srgb, var(--tk-sys) 14%, var(--tk-card));
+}
+
+html[data-theme='dark'] .tk-note-ctx-expiry,
+html[data-theme='dark'] .tk-ctx-chip.is-expiry {
+  background: color-mix(in srgb, var(--tk-warn) 16%, var(--tk-card));
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) .tk-note-ctx-chip.is-link,
+  html:not([data-theme='light']) .tk-ctx-chip.is-link {
+    background: color-mix(in srgb, var(--tk-brand) 14%, var(--tk-card));
+  }
+
+  html:not([data-theme='light']) .tk-note-ctx-chip.is-anchor,
+  html:not([data-theme='light']) .tk-ctx-chip.is-anchor {
+    background: color-mix(in srgb, var(--tk-sys) 14%, var(--tk-card));
+  }
+
+  html:not([data-theme='light']) .tk-note-ctx-expiry,
+  html:not([data-theme='light']) .tk-ctx-chip.is-expiry {
+    background: color-mix(in srgb, var(--tk-warn) 16%, var(--tk-card));
+  }
+}
+
+@container mm-shell (max-width: 540px) {
+  .tk-note-ctx-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 420px) {
+  .tk-note-ctx-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}
+
 @media print {
   .skip-link,
   .wb-tablist,

@@ -839,6 +839,19 @@ function renderInspector() {
   const toName = rel ? state.items.find((i) => i.id === rel.to)?.name || rel.to : '';
 
   el.inspectorBody.textContent = '';
+  if (window.__TK_NOTE_CONTEXT__ && typeof window.__TK_NOTE_CONTEXT__.renderNoteContextCard === 'function') {
+    const ctxCard = window.__TK_NOTE_CONTEXT__.renderNoteContextCard({
+      collection: col,
+      rec,
+      state,
+      onNavigate: (_targetStore, targetRec) => {
+        if (!targetRec || !targetRec.id) return;
+        state.selectedId = targetRec.id;
+        renderAll();
+      },
+    });
+    if (ctxCard) el.inspectorBody.appendChild(ctxCard);
+  }
   if (rel) {
     const dirP = document.createElement('p');
     dirP.className = 'muted';
