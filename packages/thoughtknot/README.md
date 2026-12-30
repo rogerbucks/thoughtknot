@@ -104,9 +104,26 @@ node packages/thoughtknot/src/stored-files-cli.mjs seal
 # Disposable migration & Canonical Bundle parity rehearsal (never mutates the source DB)
 node packages/thoughtknot/src/db-rehearsal.mjs --vault /path/to/vault
 
+# Show the Tier 2 recovery key once, in your own Terminal window (macOS or Linux)
+node packages/thoughtknot/src/recovery-key.mjs show
+
 # Import a legacy JSON ThoughtKnot backup
 node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --vault /path/to/vault --zone research --dry-run
 ```
+
+### Recovery drill
+
+A backup is only proven once it has opened without this Mac's Keychain. Do this once, and again after any key change.
+
+1. Run `recovery-key.mjs show` and save the key offline, away from the backups.
+2. Make a backup on another disk: `backup-cli.mjs --once --backup-dir /Volumes/<disk>/thoughtknot`.
+3. Sign in to a clean macOS user account, or another Mac, that has never run ThoughtKnot.
+4. Restore and type the key when asked:
+   `backup-cli.mjs restore --from <snapshot> --to ~/drill-vault --recovery-key`.
+5. Put the key in that account's Keychain: `recovery-key.mjs store --vault ~/drill-vault`.
+6. Open the vault, compare the record count, and open one attachment:
+   `stored-files-cli.mjs open --vault ~/drill-vault --source <sources id> --to ~/Desktop/drill.eml`.
+7. Delete the drill vault and the exported attachment.
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 

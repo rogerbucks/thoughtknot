@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
 import { Refusal } from './schema.mjs';
 import { openResearchDb } from './sqlite-engine.mjs';
 import { createVaultBackup, listVaultBackups, restoreVaultBackup, verifyVaultBackup } from './vault-backup.mjs';
@@ -152,7 +153,8 @@ export function runDualTierBackup({
     pruned.private = pruneTierSnapshots(absBackupRoot, 'tier1_private', keep);
   }
 
-  return { ok: true, vaultRoot: absVault, backupRoot: absBackupRoot, keep, stamp, results, pruned };
+  const sameDisk = fs.statSync(absVault).dev === fs.statSync(absBackupRoot).dev;
+  return { ok: true, vaultRoot: absVault, backupRoot: absBackupRoot, sameDisk, keep, stamp, results, pruned };
 }
 
 function resolveOptionalKeyProvider(env = process.env) {
@@ -161,6 +163,17 @@ function resolveOptionalKeyProvider(env = process.env) {
     return createResearchKeyProvider({ env });
   }
   return null;
+}
+
+/** With --recovery-key the person types the key in the terminal, so no Keychain item is needed. */
+function resolveCliKeyProvider(opts, env) {
+  if (!opts.askRecoveryKey) return resolveOptionalKeyProvider(env);
+  const terminal = openTerminal();
+  try {
+    return askRecoveryKey(terminal);
+  } finally {
+    terminal.close();
+  }
 }
 
 function takeOptValue(argv, i, flag) {
@@ -177,6 +190,7 @@ function parseCliArgs(argv) {
     from: '',
     to: '',
     force: false,
+    askRecoveryKey: false,
     keep: 30,
     once: false,
     launchdPlist: false,
@@ -207,6 +221,7 @@ function parseCliArgs(argv) {
     else if (a === '--to') opts.to = takeOptValue(argv, i++, '--to');
     else if (a.startsWith('--to=')) opts.to = a.slice('--to='.length);
     else if (a === '--force') opts.force = true;
+    else if (a === '--recovery-key') opts.askRecoveryKey = true;
     else if (a === '--keep') opts.keep = Number(takeOptValue(argv, i++, '--keep'));
     else if (a.startsWith('--keep=')) opts.keep = Number(a.slice('--keep='.length));
     else if (a === '--once') opts.once = true;
@@ -238,13 +253,13 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const opts = parseCliArgs(argv);
   if (opts.help) {
     console.log(
-      'Usage: node src/backup-cli.mjs [backup | verify --from <dir> | restore --from <dir> --to <dir> [--force]] [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--backup-dir <dir>] [--backup-root <dir>] [--json] [--quiet]',
+      'Usage: node src/backup-cli.mjs [backup | verify --from <dir> | restore --from <dir> --to <dir> [--force]] [--recovery-key] [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--backup-dir <dir>] [--backup-root <dir>] [--json] [--quiet]',
     );
     return 0;
   }
   if (opts.command === 'verify') {
     if (!opts.from) throw new Refusal('schema', 'verify requires --from <snapshotDir>.');
-    const kp = resolveOptionalKeyProvider(env);
+    const kp = resolveCliKeyProvider(opts, env);
     const out = verifyVaultBackup(opts.from, { keyProvider: kp });
     printReport({
       status: 'OK',
@@ -260,7 +275,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   if (opts.command === 'restore') {
     if (!opts.from || !opts.to)
       throw new Refusal('schema', 'restore requires --from <snapshotDir> and --to <targetVaultRoot>.');
-    const kp = resolveOptionalKeyProvider(env);
+    const kp = resolveCliKeyProvider(opts, env);
     const out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp });
     printReport({
       status: 'OK',
@@ -305,11 +320,13 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
       ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
       : missingFiles || unsealedSkipped
         ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`
-        : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
+        : out.sameDisk
+          ? 'This backup is on the same disk as the vault, so one disk failure loses both. Use --backup-dir on another disk.'
+          : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
     exitCode,
-    summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}.`,
+    summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}.${out.sameDisk ? ' Warning: same disk as the vault.' : ''}`,
     next,
     data: out,
     json: opts.json,
