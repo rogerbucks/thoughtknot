@@ -381,7 +381,7 @@
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) void stage2Ws.load();
       },
       // As the user where it can, as saving a drawing does.
-      coreApi: (at, opts) => (stage2Ws?.api || coreApi)(`/api/core/research${at}`, opts),
+      coreApi: (at, opts) => (ensureStage2()?.api || coreApi)(`/api/core/research${at}`, opts),
     };
   }
 

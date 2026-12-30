@@ -199,15 +199,15 @@ test('a drawing on another screen of the Antigravity app goes through the same d
     setStatus() {},
     els: { globalInkOverlay: overlay, stage2Main: doc.createElement('div') },
   });
+  // So does a note written beside the screen, also before the note screen was ever opened.
+  await host.coreApi('/placements', { method: 'POST' });
+  assert.deepEqual(saved.splice(0), [['/api/core/research/placements', 'POST']]);
   host.toggleGlobalInk(true);
   overlay.dispatch('pointerdown', { clientX: 1, clientY: 1 });
   overlay.dispatch('pointermove', { clientX: 9, clientY: 9 });
   overlay.dispatch('pointerup');
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(saved, [['/api/core/research/ink/annotate', 'POST']]);
-  // A note written beside the screen is put in the open note the same way.
-  await host.coreApi('/placements', { method: 'POST' });
-  assert.deepEqual(saved[1], ['/api/core/research/placements', 'POST']);
 });
 
 test('beside an assistant, undoing something that was added says where it is, and offers no Redo that would fail', async (t) => {
