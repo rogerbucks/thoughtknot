@@ -5,6 +5,9 @@ import { captureReference } from './references.mjs';
 import { ALL_COLLECTIONS, Refusal } from './schema.mjs';
 
 const CVE_ID_RE = /^CVE-\d{4}-\d{4,12}$/;
+const KEV_ISSUER = 'CISA KEV';
+/** Written on a Reference that the tidy-up archived, so it is not mistaken for one that a person archived. */
+const TIDIED = 'list_tidy';
 /** Marks a Reference that came from a list on purpose, so the tidy-up below leaves it alone. */
 const FROM_LIST_TAG = 'from-list';
 
@@ -17,7 +20,8 @@ export function savedListReferences(store, { zone = 'research', issuer = null } 
   for (const rec of store.list(zone, 'sources')) {
     const tags = referenceOf(rec).tags;
     if (isArchived(rec) || !Array.isArray(tags) || (issuer && referenceOf(rec).issuer !== issuer)) continue;
-    // A bulletin can name many CVEs. Only a Reference about one entry stands for that entry.
+    // A news item can name a CVE too. Only one saved from the list, or a known exploited alert, stands for the entry.
+    if (!tags.includes(FROM_LIST_TAG) && referenceOf(rec).issuer !== KEV_ISSUER) continue;
     const ids = tags.filter((t) => CVE_ID_RE.test(t));
     if (ids.length === 1 && !saved.has(ids[0])) saved.set(ids[0], rec.id);
   }
@@ -53,10 +57,13 @@ export function saveListRecordAsReference(store, { source, recordId, topic = 'wo
       .filter((line, i) => line || i === 8)
       .join('\n'),
     refType: 'advisory',
-    issuer: source === 'cve' ? 'CVE Program' : 'CISA KEV',
+    issuer: source === 'cve' ? 'CVE Program' : KEV_ISSUER,
     docDate: rec.published,
     tags: listReferenceTags(rec.record_id),
     source: 'list_save',
+    // The private-word check would refuse any public CVE that mentions a password or a secret. This text comes from
+    // the public list alone, so there is nothing private in it to stop.
+    tier1Markers: [],
   });
   if (isArchived(out.record)) restoreReference(store, out.record.id);
   return { status: 'saved', reference_id: out.record.id };
@@ -87,7 +94,7 @@ export function archiveUnusedKevReferences(store, zone = 'research') {
     const ref = referenceOf(rec);
     return (
       rec.control?.source === 'watcher_capture' &&
-      ref.issuer === 'CISA KEV' &&
+      ref.issuer === KEV_ISSUER &&
       ['not checked', 'working'].includes(rec.trust_status) &&
       rec.rev === 1 &&
       !isArchived(rec) &&
@@ -102,9 +109,18 @@ export function archiveUnusedKevReferences(store, zone = 'research') {
 }
 
 function setReferenceStatus(store, rec, status, zone) {
-  const record = { ...rec, classification: { ...rec.classification, status }, rev: (rec.rev || 1) + 1 };
+  const reference = { ...referenceOf(rec), archived_by: status === 'archived' ? TIDIED : null };
+  const record = {
+    ...rec,
+    classification: { ...rec.classification, status },
+    properties: { ...rec.properties, reference },
+    rev: (rec.rev || 1) + 1,
+  };
   store.save({ zone, collection: 'sources', id: rec.id, record, source: 'list_tidy' });
 }
+
+/** True for an alert that the tidy-up archived, not a person. */
+export const wasTidiedAway = (rec) => isArchived(rec) && referenceOf(rec).archived_by === TIDIED;
 
 export function restoreReference(store, referenceId, zone = 'research') {
   const rec = store.get(zone, 'sources', referenceId);

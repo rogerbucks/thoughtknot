@@ -11,7 +11,7 @@ import { computeNextRunIso, normaliseWatcherRecord } from './watcher-config.mjs'
 import { dispatchWatcherNotifications } from './watcher-notify.mjs';
 import { extractCveIds, fetchFeedSafely, inspectUntrustedItem, parseFeedPayload } from './watcher-safety.mjs';
 import { canHaveFeedFile } from './feed-file.mjs';
-import { restoreReference } from './feed-references.mjs';
+import { restoreReference, wasTidiedAway } from './feed-references.mjs';
 import { pickKevItems } from './watcher-kev.mjs';
 import { assessItemApplicability } from './watcher-triage.mjs';
 import { computeWorkingExpiryIso } from './working-trust.mjs';
@@ -178,9 +178,9 @@ async function captureFeedStage(store, ctx) {
       ...(useWorking ? { allowWorkingTrust: true, trust_status: 'working', expires_at: workingExpiresAt } : {}),
     });
     // An alert that was tidied away and now matches comes back, as if it were new.
-    const archived = cap.record.classification?.status === 'archived';
-    if (archived) restoreReference(store, cap.record.id, zone);
-    if (cap.status === 'duplicate' && !archived) duplicates.push(cap.record.id);
+    const returning = wasTidiedAway(cap.record);
+    if (returning) restoreReference(store, cap.record.id, zone);
+    if (cap.status === 'duplicate' && !returning) duplicates.push(cap.record.id);
     else captured.push({ reference_id: cap.record.id, item: clean });
   }
   return { captured, duplicates, known, quarantined, skippedTier1, scanned };

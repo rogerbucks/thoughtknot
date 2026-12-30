@@ -276,6 +276,39 @@ test('A failed update keeps its place, is shown, and waits before it tries again
   assert.equal((await refresh())[0].counts.added, 1);
 });
 
+test('A CVE whose public text mentions passwords or secrets can still be saved', async (t) => {
+  const { store } = makeVault(t);
+  const summary = 'A password reset flaw exposes the client secret and private key.';
+  const { fetchImpl } = makeWeb({ kev: [kevEntry('CVE-2026-1002')], cves: [cveJson('CVE-2026-1001', { summary })] });
+  queueFeeds(store);
+  await refreshDueFeeds(store, { fetchImpl });
+  const args = { action: 'save', recordId: 'CVE-2026-1001' };
+  const out = handleFeedToolCall(1, 'thoughtknot_list_action', args, { store }).result.structuredContent;
+  assert.equal(out.status, 'saved');
+  assert.throws(() => captureReference(store, { title: 'Mine', bodyText: summary }), /Tier 1/);
+});
+
+test('A first download that fails is not tried again until a person asks', async (t) => {
+  const { store } = makeVault(t);
+  let tries = 0;
+  const fetchImpl = async () => {
+    tries += 1;
+    return new Response('', { status: 503 });
+  };
+  let clock = Date.now();
+  const refresh = () => refreshDueFeeds(store, { fetchImpl, now: () => clock });
+  queueFeeds(store);
+  assert.deepEqual(
+    (await refresh()).map((r) => r.status),
+    ['error', 'error'],
+  );
+  clock += 48 * 3_600_000;
+  assert.deepEqual(await refresh(), []);
+  assert.equal(tries, 2);
+  queueFeeds(store);
+  assert.equal((await refresh()).length, 2);
+});
+
 test('A running app starts a refresh only when a list is on, due and not already being fetched', (t) => {
   const { store, root } = makeVault(t);
   const started = [];
@@ -369,8 +402,16 @@ test('A KEV alert is not lost to a news item, an archived alert or a long outage
   assert.equal(first.watcher.schedule.last_ok_at, NOW);
 
   const alert = store.list('research', 'sources').find((s) => s.properties.reference.issuer === 'CISA KEV');
-  const archived = { ...alert, classification: { ...alert.classification, status: 'archived' }, rev: 2 };
-  store.save({ zone: 'research', collection: 'sources', id: alert.id, record: archived });
+  const archive = (by) => {
+    const rec = store.get('research', 'sources', alert.id);
+    const properties = { ...rec.properties, reference: { ...rec.properties.reference, archived_by: by } };
+    const classification = { ...rec.classification, status: 'archived' };
+    const record = { ...rec, properties, classification, rev: rec.rev + 1 };
+    store.save({ zone: 'research', collection: 'sources', id: alert.id, record });
+  };
+  archive(null);
+  assert.equal((await run('2026-12-20T00:00:00.000Z')).captured_sources, 0, 'one a person archived stays archived');
+  archive('list_tidy');
   assert.equal((await run('2026-12-20T00:00:00.000Z')).captured_sources, 1);
   assert.equal(store.get('research', 'sources', alert.id).classification.status, 'reference');
 });
@@ -466,6 +507,7 @@ test('The search tool filters, shows what is saved, and saving twice makes one R
   assert.deepEqual(save(), { status: 'duplicate', reference_id: referenceId });
   assert.equal(store.get('research', 'sources', referenceId).trust_status, 'not checked');
 
+  captureReference(store, { title: 'News', bodyText: 'About it', issuer: 'A blog', tags: ['CVE-2026-1001'] });
   const found = call('thoughtknot_search_lists', { exploitedOnly: true });
   assert.deepEqual(
     found.structuredContent.records.map((r) => [r.record_id, r.reference_id]),

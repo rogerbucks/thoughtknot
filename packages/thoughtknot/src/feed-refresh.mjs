@@ -15,6 +15,8 @@ import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 
 const HOUR_MS = 3_600_000;
 const RETRY_MS = HOUR_MS;
+/** After this long without success, an update may need the whole list again, so it is tried less often. */
+const LONG_OUTAGE_MS = 7 * 24 * HOUR_MS;
 const CHECK_MS = 10 * 60_000;
 /** How long a queued refresh may wait before the app says that it did not start. */
 const START_LIMIT_MS = 3 * 60_000;
@@ -35,7 +37,10 @@ function isDue(state, feed, nowMs) {
   const okAt = Date.parse(state.last_ok_at) || 0;
   const triedAt = Date.parse(state.last_try_at) || 0;
   if (state.status === 'queued') return true;
-  return nowMs - okAt >= feed.everyMs && nowMs - triedAt >= RETRY_MS;
+  // The first download is large. If it failed, a person decides whether to try again.
+  if (!okAt) return false;
+  const retryMs = nowMs - okAt > LONG_OUTAGE_MS ? feed.everyMs : RETRY_MS;
+  return nowMs - okAt >= feed.everyMs && nowMs - triedAt >= retryMs;
 }
 
 async function refreshOne(db, feed, { fetchImpl, now }) {
