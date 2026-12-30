@@ -46,6 +46,46 @@ function sameColumn(name, before, after) {
   return canonicalJson(restA) === canonicalJson(restB) && sameWords(a || {}, b || {}, NOT_CONTENT);
 }
 
+/** Whether a trust label reads as checked, whatever its case or type. */
+export const saysChecked = (value) => /^\s*official\s*$/i.test(String(value ?? ''));
+
+/**
+ * The row's own columns say whether a record is checked, and when. This gives a record that agrees with them, whatever
+ * the copy of the check inside it claims.
+ */
+export function agreeWithRow(record, row) {
+  if (row.trust_status === 'official') {
+    const label = record.status === record.trust_status || record.status === 'not checked';
+    return {
+      ...record,
+      trust_status: 'official',
+      ...(label && record.status !== undefined ? { status: 'official' } : {}),
+      ...(row.verified_at ? { verifiedAt: row.verified_at } : {}),
+    };
+  }
+  if (row.trust_status === undefined || !(saysChecked(record.trust_status) || saysChecked(record.status)))
+    return record;
+  const { verifiedAt: _a, verified_at: _b, ...rest } = record;
+  for (const key of ['trust_status', 'status']) if (saysChecked(rest[key])) rest[key] = row.trust_status;
+  return rest;
+}
+
+/** Makes what an assistant writes agree with the row it lands in, whose check columns only the user can set. */
+export function agreeWithRowOnWrite(fields, row) {
+  const tidy = (record) => {
+    const agreed = agreeWithRow(record, row);
+    if (row.trust_status === 'official' || !('verifiedAt' in agreed || 'verified_at' in agreed)) return agreed;
+    const { verifiedAt: _a, verified_at: _b, ...rest } = agreed;
+    return rest;
+  };
+  if (row.trust_status !== 'official' && 'verified_at' in fields) fields.verified_at = null;
+  if (fields.content_json !== undefined) fields.content_json = canonicalJson(tidy(parse(fields.content_json)));
+  const props = parse(fields.properties_json);
+  if (isPlainObject(props._lens_meta)) {
+    fields.properties_json = canonicalJson({ ...props, _lens_meta: tidy(props._lens_meta) });
+  }
+}
+
 const isChecked = (record) => (record?.trust_status ?? record?.status) === 'official';
 
 function withoutCheck(record) {

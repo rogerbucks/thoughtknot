@@ -22,7 +22,7 @@ function normalizeCorePath(rawPath) {
   } catch {
     throw new Refusal('schema', 'Malformed URL encoding in Core API path.');
   }
-  if (decoded.includes('\\') || decoded.includes('\0') || /(^|\/)\.\.(\/|$)/.test(decoded)) {
+  if (decoded.includes('\\') || /[\p{Cc}]/u.test(decoded) || /(^|\/)\.\.(\/|$)/.test(decoded)) {
     throw new Refusal('forbidden', 'Invalid traversal sequence in Core API path.');
   }
   if (!rawPath.startsWith('/')) {
@@ -116,6 +116,9 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
       throw new Refusal('schema', 'Core API body must be a JSON object.');
     }
     const url = new URL(`/api/core/research${rawPath}`, 'http://127.0.0.1');
+    if (!url.pathname.startsWith('/api/core/research/')) {
+      throw new Refusal('forbidden', 'MCP Core bridge is strictly limited to Tier 2 research/; private/ is forbidden.');
+    }
     assertMcpRouteAllowed(url);
     const req = makeInMemoryReq(method, args.body);
     const res = makeInMemoryRes();

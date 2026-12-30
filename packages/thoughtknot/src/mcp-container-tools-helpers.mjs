@@ -35,7 +35,7 @@ export function safeJson(raw, fallback = {}) {
 
 export function cleanProps(raw) {
   if (!isPlainObject(raw)) return {};
-  return Object.fromEntries(Object.entries(raw).filter(([k]) => !RESERVED_PROPS.has(k)));
+  return Object.fromEntries(Object.entries(raw).filter(([k]) => !RESERVED_PROPS.has(k) && k !== '_lens_meta'));
 }
 
 export function isAiPlacement(row) {

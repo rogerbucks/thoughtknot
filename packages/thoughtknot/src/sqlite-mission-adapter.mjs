@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { agreeWithRow } from './checked-records.mjs';
 import { CoreRepository } from './core-repo.mjs';
 import { EnvKeyProvider, createResearchKeyProvider } from './key-ring.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
@@ -41,7 +42,7 @@ function nodeToMissionItem(node, storeName) {
     store: storeName,
     etag: `rev:${node.rev}`,
     rev: node.rev,
-    payload: { ...payload, id: node.id },
+    payload: { ...agreeWithRow(payload, node), id: node.id },
   };
 }
 

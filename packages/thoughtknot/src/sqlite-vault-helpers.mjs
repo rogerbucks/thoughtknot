@@ -7,6 +7,7 @@ import {
   computeFieldDiffs,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
+import { agreeWithRow } from './checked-records.mjs';
 import { validateNodeFields } from './core-constraints.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
@@ -39,7 +40,7 @@ export function rowToRecord(row) {
   for (const key of NODE_META_KEYS) {
     if (row[key] !== null && row[key] !== undefined) out[key] = row[key];
   }
-  return out;
+  return agreeWithRow(out, row);
 }
 
 export function rowCollection(row) {

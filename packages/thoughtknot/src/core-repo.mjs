@@ -3,7 +3,7 @@
 // declarative query validation, hybrid datasets, and unified revision logging.
 
 import crypto from 'node:crypto';
-import { applyOfficialDemotion } from './checked-records.mjs';
+import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import {
   attachBlobToNodeRecord,
@@ -114,6 +114,7 @@ export class CoreRepository {
       updated_at: ctx.now,
     };
 
+    if (ctx.actorKind === 'ai') agreeWithRowOnWrite(row, row);
     validateNodeFields(row, { actorKind: ctx.actorKind });
     if (trustStatus === 'official') {
       const expected = computeConfirmDigest(row);
@@ -209,6 +210,7 @@ export class CoreRepository {
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
     applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS, ctx.source !== 'mcp_core');
+    if (ctx.actorKind === 'ai') agreeWithRowOnWrite(updates, { ...existing, ...updates });
 
     const next = {
       ...existing,

@@ -13,6 +13,7 @@
     "mcp": "node src/mcp-server.mjs",
     "backup": "node src/backup-cli.mjs",
     "recovery-key": "node src/recovery-key.mjs",
+    "check-count": "node src/check-count-cli.mjs",
     "stored-files": "node src/stored-files-cli.mjs",
     "import-backup": "node src/backup-import.mjs",
     "intake": "node src/intake.mjs",
