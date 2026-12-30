@@ -8,6 +8,7 @@ import {
   DEFAULT_MAX_FILE_BYTES,
   detectEmailHeaderZoneMismatch,
   detectMediaKind,
+  flagSuspectText,
   sha256Hex,
 } from './intake-validate.mjs';
 import { Refusal, isPlainObject, isSafeId, tierForZone } from './schema.mjs';
@@ -239,6 +240,7 @@ export function captureReference(store, opts = {}) {
     representations,
   });
 
+  flagSuspectText(noteBody, intakeMeta, displayKeys);
   const referenceMeta = buildReferenceMetadata(extractedMeta, opts);
   const title = String(opts.title || titleHint || opts.subject || path.basename(filename, media.ext)).trim() || id;
   const cleanGoalIds = [...new Set((Array.isArray(opts.goalIds) ? opts.goalIds : []).filter(Boolean).map(String))];

@@ -81,7 +81,11 @@ export function createLoginRateLimiter({
   const buckets = new Map();
 
   function clientKey(req) {
-    return String(req?.socket?.remoteAddress || 'local');
+    // Behind a trusted proxy every request comes from the proxy, so count per forwarded client. The proxy adds the
+    // last entry itself; earlier ones are whatever the client sent.
+    const forwarded = String(req?.headers?.['x-forwarded-for'] || '');
+    const viaProxy = process.env.THOUGHTKNOT_TRUST_PROXY === '1' && forwarded.split(',').pop().trim();
+    return viaProxy || String(req?.socket?.remoteAddress || 'local');
   }
 
   function sweep(now) {

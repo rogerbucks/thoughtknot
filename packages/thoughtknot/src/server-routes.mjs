@@ -18,7 +18,7 @@ import { readJsonBody, sendJson } from './server-static.mjs';
 export { SESSION_COOKIE, issueSessionCookie, parseCookies, timingSafeEqualStr };
 
 export async function handlePublicAuthRoutes(ctx) {
-  const { req, res, method, pathname, accessSecret, sessions, loginLimiter } = ctx;
+  const { req, res, method, pathname, accessSecret, sessions, loginLimiter, store } = ctx;
   if (method === 'GET' && pathname === '/api/health') {
     sendJson(res, 200, { ok: true });
     return true;
@@ -36,7 +36,8 @@ export async function handlePublicAuthRoutes(ctx) {
   }
   if (method === 'POST' && pathname === '/api/auth/logout') {
     const cookies = parseCookies(req.headers.cookie);
-    if (cookies[SESSION_COOKIE]) sessions.delete(cookies[SESSION_COOKIE]);
+    // Only a signed-in person can lock the vault this way; a stranger's logout request changes nothing.
+    if (sessions.delete(cookies[SESSION_COOKIE])) store.lockPrivate();
     const isHttps = isTrustedHttpsRequest(req);
     const secureAttr = isHttps ? '; Secure' : '';
     sendJson(
