@@ -118,7 +118,7 @@ export class CoreRepository {
       updated_at: ctx.now,
     };
 
-    validateNodeFields(row);
+    validateNodeFields(row, { actorKind: ctx.actorKind });
     if (trustStatus === 'official') {
       const expected = computeConfirmDigest(row);
       if (!ctx.confirmDigest || assertHex64(ctx.confirmDigest, 'confirmDigest') !== expected) {
@@ -221,7 +221,7 @@ export class CoreRepository {
       updated_at: ctx.now,
       rev: existing.rev + 1,
     };
-    validateNodeFields(next);
+    validateNodeFields(next, { actorKind: ctx.actorKind, before: existing });
     const diffs = computeFieldDiffs(existing, next, Object.keys(updates));
     const setCols = [...Object.keys(updates), 'updated_by_kind', 'updated_at'];
     const isOfficial = updates.trust_status === 'official';

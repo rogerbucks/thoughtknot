@@ -14,6 +14,7 @@ import { sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { atomicWriteJson, ensureDir } from './intake-validate.mjs';
 import { expandHome } from './mcp-html.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { normaliseAlertEmailList } from './watcher-config.mjs';
 
 export const DEFAULT_SETTINGS_KEYCHAIN_SERVICE = 'thoughtknot-settings';
 export const LEGACY_SETTINGS_KEYCHAIN_SERVICE = 'thoughtknot-studio-settings';
@@ -36,6 +37,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   tlsKeyPath: '',
   stepInOnDoubleClick: false,
   tier1Markers: [],
+  watcherAllowedEmails: [],
   settingsKeychainService: DEFAULT_SETTINGS_KEYCHAIN_SERVICE,
   settingsKeychainAccount: DEFAULT_SETTINGS_KEYCHAIN_ACCOUNT,
   sqlcipherKeychainService: '',
@@ -87,6 +89,7 @@ function normaliseSettingValue(key, value) {
     if (!Array.isArray(value)) throw new Refusal('schema', 'tier1Markers must be a list of strings.');
     return [...new Set(value.map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 100);
   }
+  if (key === 'watcherAllowedEmails') return normaliseAlertEmailList(value);
   if (key === 'omlxStartupWaitSec') {
     const n = typeof value === 'string' ? (value.trim() === '' ? NaN : Number(value.trim())) : Number(value);
     if (!Number.isInteger(n) || n < 0 || n > 120) {

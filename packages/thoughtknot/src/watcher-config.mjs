@@ -208,6 +208,12 @@ export function normaliseAlertEmail(val) {
   return email;
 }
 
+/** Checks the `watcherAllowedEmails` setting: the extra addresses that may receive Watcher alerts. */
+export function normaliseAlertEmailList(value) {
+  if (!Array.isArray(value)) throw new Refusal('schema', 'watcherAllowedEmails must be a list of email addresses.');
+  return [...new Set(value.map((s) => normaliseAlertEmail(s).toLowerCase()).filter(Boolean))].slice(0, 20);
+}
+
 function normaliseNotifications(notifIn, existingNotif) {
   const src = isPlainObject(notifIn) ? notifIn : {};
   const prev = isPlainObject(existingNotif) ? existingNotif : DEFAULT_NOTIFICATIONS;

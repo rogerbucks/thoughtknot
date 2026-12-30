@@ -76,7 +76,7 @@ function resolveAllowedAlertEmails(ctx) {
   const fromCtx = Array.isArray(ctx?.watcherEmailAllowlist) ? ctx.watcherEmailAllowlist : null;
   const fromSettings = ctx?.appSettings?.getSettings?.().watcherAllowedEmails;
   const raw = fromCtx || (Array.isArray(fromSettings) ? fromSettings : null);
-  return raw
+  return raw?.length
     ? new Set(
         raw
           .map((e) =>
@@ -87,6 +87,34 @@ function resolveAllowedAlertEmails(ctx) {
           .filter(Boolean),
       )
     : null;
+}
+
+const hadAssets = (existing) => Boolean(existing?.notifications?.include_matched_assets);
+
+const mailSourceOf = (watcher) =>
+  String(watcher?.source?.adapter || '').toLowerCase() === 'fastmail'
+    ? `fastmail:${String(watcher.source.mailbox || '').trim()}`
+    : '';
+
+/** Which mailbox a watcher reads is a person's choice: an AI may only use the template's own mailbox. */
+function assertMailSourceUnchanged({ payload, existing, templateId }) {
+  const baseline = existing || WATCHER_TEMPLATES.find((t) => t.template_id === templateId);
+  // An update may leave `source` out, which keeps the stored one.
+  const next = isPlainObject(payload?.source) ? mailSourceOf(payload) : mailSourceOf(existing);
+  if (next && next !== mailSourceOf(baseline)) {
+    throw new Refusal(
+      'trust',
+      'Choosing the mailbox a watcher reads requires approval in the local ThoughtKnot host UI.',
+    );
+  }
+}
+
+/** A disabled mailbox watcher has not been approved, so an AI may not run it. */
+function assertMcpWatcherRunAllowed(watcher, ctx) {
+  if (ctx?.actorKind === 'human' && ctx?.hostApproved === true) return;
+  if (watcher?.source?.adapter === 'fastmail' && !watcher.enabled) {
+    throw new Refusal('trust', 'Turn this mailbox watcher on in the local ThoughtKnot host UI before running it.');
+  }
 }
 
 function assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, ctx }) {
@@ -117,6 +145,15 @@ function assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, 
   if (emailTo !== prevEmail) {
     throw new Refusal('trust', 'Changing watcher email_to requires approval in the local ThoughtKnot host UI.');
   }
+
+  if (Boolean(payload?.notifications?.include_matched_assets) !== hadAssets(existing)) {
+    throw new Refusal(
+      'trust',
+      'Changing watcher include_matched_assets requires approval in the local ThoughtKnot host UI.',
+    );
+  }
+
+  assertMailSourceUnchanged({ payload, existing, templateId });
 
   const nextTrustLevel = payload?.trust_level || 'not checked';
   const prevTrustLevel = existing?.trust_level || 'not checked';
@@ -167,6 +204,9 @@ export async function handleWatcherToolCall(id, toolName, args, ctx) {
     const templateId = args.templateId ? String(args.templateId) : '';
     const rawId = String(raw.id || (templateId ? `watch-${templateId}` : '')).trim();
     const existing = rawId ? store.get(ZONE, 'recipes', rawId) : null;
+    if (existing && existing.kind !== 'watcher') {
+      throw new Refusal('trust', `recipes/${rawId} is not a watcher, so it cannot be turned into one here.`);
+    }
     const payload = templateId ? createWatcherFromTemplate(templateId, raw) : raw;
     if (!payload.id) throw new Refusal('schema', 'watcher.id (or templateId) is required.');
     assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, ctx });
@@ -179,6 +219,7 @@ export async function handleWatcherToolCall(id, toolName, args, ctx) {
     );
   }
   if (toolName === 'thoughtknot_run_watcher') {
+    if (args.watcherId) assertMcpWatcherRunAllowed(store.get(ZONE, 'recipes', String(args.watcherId)), ctx);
     const out = args.watcherId
       ? await runWatcher(store, {
           zone: ZONE,
