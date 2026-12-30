@@ -81,24 +81,42 @@ Roger has already said yes to these (22 Dec 2026), so do not ask again:
 Neither covers merging, a release, the repository's settings or a check that fails. Never add a `claude.ai/code/session_`
 link to a commit or a pull request.
 
-## SQLite standard
+## SQLCipher 4 storage standard
 
-Keep every SQLite database fast from its first table onwards. Do not rely on memory; let the shared helper and tests
-check each change for you.
+Keep every encrypted SQLCipher 4 database fast, consistent, and safe from its first table onwards. Let the shared
+engine, migrations, backup CLI, and tests check each change for you.
 
-- **One way to open a database:** In Node code, open SQLite only through
-  [packages/thoughtknot/src/sqlite-kit.mjs](../../packages/thoughtknot/src/sqlite-kit.mjs) (`openSqlite`, `migrateSqlite`,
-  `runInTransaction`, `closeSqlite`).
-- **Version every schema change:** Use `PRAGMA user_version` with ordered migrations inside `migrateSqlite`. Never edit
-  a live table ad hoc without a migration step and an upgrade test.
-- **Batch every multi-row write:** Wrap multi-row inserts, updates and deletes in `BEGIN IMMEDIATE ... COMMIT` through
-  `runInTransaction` (or `sqliteBackend`'s transaction wrapper). Write freshness or version markers last so a failed
-  write can never look fresh.
-- **Prove every hot query with a plan check:** Add every new `WHERE`, `DELETE`, `JOIN` or `ORDER BY` query to the
-  `EXPLAIN QUERY PLAN` suite in [packages/thoughtknot/test/sqlite-kit.test.mjs](../../packages/thoughtknot/test/sqlite-kit.test.mjs).
-  An unintended full-table `SCAN` or `USE TEMP B-TREE` fails the run.
-- **Keep private search in memory:** Tier 1 (`private/`) indexes must open `:memory:` with the `memory` profile only.
-  Never write private plaintext to a disk `.sqlite` file.
+- **One way to open encrypted vaults:** In Node code, open on-disk vaults only through
+  [packages/thoughtknot/src/sqlite-engine.mjs](../../packages/thoughtknot/src/sqlite-engine.mjs) (`openEncryptedSqlite`,
+  `openResearchDb`, `openPrivateDb`, `StudioSqliteDb`). Mandatory SQLCipher 4 PRAGMA order: `cipher = 'sqlcipher'` and
+  `legacy = 4` must run before `key = "x'...'"`.
+- **Two separate encrypted databases (`better-sqlite3-multiple-ciphers`):**
+  - **`research.sqlite` (Tier 2):** encrypted workspace database (`cache_size = -16000`, `temp_store = MEMORY`, WAL
+    mode, cross-process change detection via `PRAGMA data_version` and `vault_meta.change_seq`).
+  - **`private.sqlite` (Tier 1):** encrypted on-disk database owned exclusively by `server.mjs` (`mode 0600`,
+    `temp_store = MEMORY`, `mmap_size = 0`, `secure_delete = ON`). Its key lives only in RAM while unlocked via
+    `PrivateKeyRing`; clean lock/close verifies `wal_checkpoint(TRUNCATE)` before zeroizing `-wal` and `-shm` sidecars
+    (`zeroizeSidecars`). Tier 1 never crosses MCP or cloud tools.
+- **Version every schema change:** Add numbered `.sql` files under `packages/thoughtknot/src/migrations/` (`001`–`004`)
+  and run them through `applyMigrations` in
+  [packages/thoughtknot/src/sqlite-migrations.mjs](../../packages/thoughtknot/src/sqlite-migrations.mjs). Migrations
+  enforce SHA-256 checksum drift detection in `vault_meta` and create pre-migration encrypted `VACUUM INTO` snapshots
+  (retaining the latest 3) before upgrading existing databases.
+- **Batch writes and detect conflicts:** Wrap multi-row writes in `BEGIN IMMEDIATE ... COMMIT` through
+  `StudioSqliteDb.writeImmediate` (which atomically bumps `vault_meta.change_seq`), and use `casUpdate` for optimistic
+  `WHERE rev = ?` updates.
+- **Online encrypted backups and recovery:** Take consistent snapshots with `VACUUM INTO` via
+  [packages/thoughtknot/src/vault-backup.mjs](../../packages/thoughtknot/src/vault-backup.mjs) and
+  [packages/thoughtknot/src/backup-restore.mjs](../../packages/thoughtknot/src/backup-restore.mjs) (copying immutable
+  blobs and wrapped Tier 1 `.vault-key.json` first, and checking that snapshots never carry plaintext SQLite headers).
+  Use [packages/thoughtknot/src/backup-cli.mjs](../../packages/thoughtknot/src/backup-cli.mjs) for `backup` (default,
+  `--once`, `--keep`, `--backup-dir` / `--backup-root`, `--launchd-plist`), `verify --from <dir>`, and
+  `restore --from <dir> --to <dir> [--force]`. Rehearse migrations and Canonical Bundle round-trip parity on disposable
+  copies with `node packages/thoughtknot/src/db-rehearsal.mjs --vault <path>` (never mutates the source DB).
+- **Legacy JSON fallback note:** `packages/thoughtknot/src/sqlite-kit.mjs` (`node:sqlite`) remains only for legacy JSON
+  vault FTS caches (`research/.cache/thoughtknot.sqlite` and `:memory:` for `private/`), never for primary SQLCipher 4
+  vaults. `src/fastmail-intake.mjs` routes to `SqliteVaultStore` when local `research.sqlite` exists, while
+  `src/intake-cli.mjs` still uses legacy `VaultStore` JSON storage with SQLite mirroring.
 
 ## Where things live
 

@@ -22,9 +22,16 @@ step). Active runtime dependencies are `@simplewebauthn/server` (`14.2.1`) and `
   `research/.cache/thoughtknot.sqlite` and `:memory:` for `private/`.
 - **Web routes (`/` vs `/app`):** `/` (`web/index.html`) serves local host auth, Tier 1 unlock/lock, and Confirm;
   `/app` (`web/mcp-shell.html` + `mcp-app.js`) serves the unified Tier 2 shell shared with the Antigravity MCP App
-  until `#3161` converges them into one UI.
+  until `#3161` converges them into one UI. On `/app`, `#hostAuthBar` stays hidden in MCP App mode and appears only when
+  `window.__tkHostApi` is injected, and `{{BRIDGE_JS}}` is always placed before `{{APP_JS}}`.
 - **Unified open-file intake:** processes `<zone>/inbox/` (images, notes, PDFs, `.eml` emails, `.csv` statements, audio)
-  with SHA-256 deduplication, deterministic text/page extraction, and fail-closed quarantine.
+  with SHA-256 deduplication, deterministic text/page extraction, and fail-closed quarantine. `src/intake-cli.mjs` still
+  uses legacy JSON `VaultStore` storage (with SQLite mirroring when a coordinator runs), while `src/fastmail-intake.mjs`
+  routes directly to `SqliteVaultStore` when local `research.sqlite` is active.
+- **Online encrypted backups (`src/backup-cli.mjs`):** creates consistent encrypted SQLCipher 4 snapshots via
+  `VACUUM INTO` (opening `research.sqlite` read-only and copying locked `private.sqlite` ciphertext plus wrapped
+  `private/.vault-key.json`), with `verify` and `restore` subcommands and `db-rehearsal.mjs --vault <path>` for
+  disposable parity checks.
 - **Shared references library (`sources/`):** stores immutable emails, PDFs, and statements once across both zones,
   plus a Fastmail JMAP pull CLI (`src/fastmail-intake.mjs`).
 - **Scheduled Watchers (`src/watcher-engine.mjs`, `src/watcher-daemon.mjs`):** pulls allowlisted HTTPS feeds or
@@ -67,18 +74,32 @@ node packages/thoughtknot/src/watcher-daemon.mjs --vault /path/to/vault --launch
 node packages/thoughtknot/src/app-settings.mjs show
 ```
 
-## Import a ThoughtKnot backup
+## Backup, verify, restore, and rehearsal
 
 ```sh
+# Dual-tier encrypted SQLCipher backup (research.sqlite read-only + locked private.sqlite ciphertext)
+node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path/to/backups --json
+
+# Verify a snapshot manifest, DB/blob SHA-256 hashes, and SQLite integrity
+node packages/thoughtknot/src/backup-cli.mjs verify --from /path/to/backups/research-<stamp> --json
+
+# Restore a verified snapshot into a clean vault directory (--force allows overwriting)
+node packages/thoughtknot/src/backup-cli.mjs restore --from /path/to/backups/research-<stamp> --to /path/to/restored-vault --force
+
+# Disposable migration & Canonical Bundle parity rehearsal (never mutates the source DB)
+node packages/thoughtknot/src/db-rehearsal.mjs --vault /path/to/vault
+
+# Import a legacy JSON ThoughtKnot backup
 node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --vault /path/to/vault --zone research --dry-run
 ```
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 
-`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting:
+`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (20 AI-callable tools and 8 app-only tools):
 
 - **Tier 2 boundary enforced in code:** `private/` is never opened, listed, searched, or written; any attempt to pass `zone: "private"` is rejected.
-- **Human-only trust gate:** AI-created notes and connectors are always forced to `trust_status: "not checked"`.
+- **Human-only trust gate:** AI-created notes, records, connectors, work-back steps, and watcher outputs are always forced to `trust_status: "not checked"`.
+- **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, or `macos_notify` unless approved by a human in the local host UI.
 
 ```sh
 THOUGHTKNOT_VAULT_ROOT=/path/to/vault npm run mcp --workspace packages/thoughtknot

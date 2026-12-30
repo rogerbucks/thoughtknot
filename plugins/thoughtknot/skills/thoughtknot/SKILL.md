@@ -11,51 +11,73 @@ ThoughtKnot is a local-first Tier 2 research and planning workspace (Node 24+, S
 
 All MCP tools operate strictly on `zone = "research"` (Tier 2). Any attempt to access `private/` is refused in code.
 
+### AI-callable MCP tools (20)
+
 | Goal | Tool | Notes |
 | --- | --- | --- |
-| Discover collections & fields | `thoughtknot_list_types` | Inspect built-in types, allowed fields, enums, and queryable keys before querying or proposing records. |
-| List records in a collection | `thoughtknot_list` | Supports `collection`, optional `topic`, `limit` (1–500), and `offset`. |
+| Open the canvas UI | `open_thoughtknot` | Opens the live Tier 2 research ThoughtKnot canvas in the host app (`topic` optional). |
+| Discover collections & fields | `thoughtknot_list_types` | Inspect built-in types (`group`, `writableOnly`, `includeViews`), fields, enums, and views. Wave 2 (`#3232`) adds `detail: 'summary' \| 'full'` (default `'summary'`). |
+| List records in a collection | `thoughtknot_list` | Supports `collection`, optional `topic`, `limit` (1–500), and `offset`. Wave 2 (`#3232`) defaults to paginated responses (`limit: 50`, `offset`, `hasMore`). |
+| Read one record | `thoughtknot_get` | Reads a single Tier 2 record by `collection` and `id`. |
 | Structured declarative query | `thoughtknot_core_query` | Uses `guard_v1` or `kv_v1` with explicit limit; raw SQL is banned. |
 | Full-text search | `thoughtknot_search` | Searches FTS5 across Tier 2 notes, OCR text, links, and goals (`query`, optional `collection`, `goalId`, `limit`). |
-| Read derived summaries | `thoughtknot_get_derived` | Fetches computed Mission totals, rollups, and proof metrics without recomputing by hand. |
-| Plan backwards from goals | `thoughtknot_workback_plan` | Read-only critical path, readiness, shared prerequisites, conflicts, and reviewable step proposals. |
-| Propose a record write | `thoughtknot_propose_record` | Always stamped `trust_status: "not checked"`. Cannot set `official`. |
+| Read derived summaries | `thoughtknot_get_derived` | Fetches computed Mission totals, rollups, and proof metrics (`sections`, `today`, `cashFloor`). Wave 2 (`#3232`) adds optional `section` and `detail: 'summary' \| 'full'`. |
+| Compose a Publisher Page | `thoughtknot_compose_page` | Composes a multi-view Publisher Page using a built-in or custom preset (`pageId`, optional `presetId`) without mutating content. |
+| Draft Mission from research | `thoughtknot_draft_mission` | Generates draft Mission goals, risks, and `derived_from` links from `official` research items (`topic`, `save`). All outputs stay `not checked`. |
+| Plan backwards from goals | `thoughtknot_workback_plan` | Read-only critical path, readiness, shared prerequisites, conflicts, and reviewable step proposals (`goalIds`, `targetDates`, `today`, `includeProposals`). |
+| Save reviewed work-back steps | `thoughtknot_workback_propose_steps` | Saves user-reviewed step proposals into Tier 2 `now` (`steps`, optional `topic`). Always stamps `trust_status: "not checked"` and refuses `official`. |
+| Propose a research note | `thoughtknot_propose_note` | Creates or updates a Tier 2 research note (`name`, optional `id`, `topic`, `note`, `goal_ids`, `properties`, `spans`, `x`, `y`), always `not checked`. |
+| Propose a connector | `thoughtknot_propose_connector` | Adds a semantic connector (`from`, `to`, `label`, optional `id`, `topic`, `why`, `routing_mode`), always `not checked`. |
+| Propose typed record(s) | `thoughtknot_propose_record` | Creates/updates one `record` or a batch `records` (max 50) in a writable Tier 2 collection. Always stamped `trust_status: "not checked"`; cannot set `official`. |
+| Run inbox intake | `thoughtknot_intake_run` | Processes `research/inbox/` (`collection`: `items`, `entities`, or `sources`; `ocrMode`: `none`, `mock`, or `omlx`; optional `topic`, `goalId`). |
 | Capture a shared reference | `thoughtknot_capture_reference` | Stores PDFs, emails, CSVs, or statements in `sources/` with SHA-256 / `email_message_id` dedupe (`not checked`). |
 | Cite a reference | `thoughtknot_cite_reference` | Links a research or planning record to a canonical `sources/` entry (`not checked`). |
 | Inspect Watchers | `thoughtknot_list_watchers` | Lists declarative Watchers and built-in starter templates. |
-| Save a Watcher | `thoughtknot_save_watcher` | Creates or updates a Watcher; enforces HTTPS host allowlist and defaults `enabled: false`. |
-| Run Watchers | `thoughtknot_run_watcher` | Runs one Watcher (`watcherId`) or all due enabled Watchers into `sources/` (`not checked`). |
+| Save a Watcher | `thoughtknot_save_watcher` | Creates or updates a Watcher (`templateId` and/or `watcher`). Enforces HTTPS host allowlist and defaults `enabled: false`. **Host-approval gate:** AI calls cannot set `enabled: true` or change `allowed_hosts`, `email_to`, or `macos_notify` (requires local host UI approval; `email_to` is also checked against the host allowlist when configured). |
+| Run Watchers | `thoughtknot_run_watcher` | Runs one Watcher (`watcherId`) or all due enabled Watchers (`force` optional) into `sources/` (`not checked`). |
+
+### App-only MCP tools (8, `_meta.ui.visibility: ['app']`)
+
+Reserved for the local UI host and not exposed to models directly: `thoughtknot_app_snapshot`, `thoughtknot_app_save`,
+`thoughtknot_app_restore`, `thoughtknot_app_delete`, `thoughtknot_backup_status`, `thoughtknot_backup_now`,
+`thoughtknot_core_request`, and `thoughtknot_test_connection`.
 
 ### Recommended workflow
 
-1. Call `thoughtknot_list_types` to confirm exact collection ids and field shapes.
-2. Read existing context with `thoughtknot_search`, `thoughtknot_list`, `thoughtknot_core_query`, `thoughtknot_get_derived`, or `thoughtknot_workback_plan`.
-3. Write proposals with `thoughtknot_propose_record`, `thoughtknot_capture_reference`, or `thoughtknot_cite_reference`.
-4. Leave trust promotion to a human pressing **Confirm Official** in the local host bar.
+1. Call `thoughtknot_list_types` (use `detail: 'summary'` first once Wave 2 `#3232` lands, then `'full'` for field shapes) to confirm exact collection ids and writable fields.
+2. Read existing context with `thoughtknot_search`, `thoughtknot_list` (paginate with `limit`/`offset`), `thoughtknot_get`, `thoughtknot_core_query`, `thoughtknot_get_derived`, or `thoughtknot_workback_plan`.
+3. Write proposals with `thoughtknot_propose_record`, `thoughtknot_propose_note`, `thoughtknot_propose_connector`, `thoughtknot_workback_propose_steps`, `thoughtknot_capture_reference`, or `thoughtknot_cite_reference`.
+4. Leave trust promotion and sensitive watcher settings (`enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`) to a human in the local host UI (**Confirm Official** / host-approved save).
 
-## 2. Extending ThoughtKnot (1-file recipes)
+## 2. Extending ThoughtKnot
 
 ### Add a new data type
 
 1. Add one entry to `BUILTIN_TYPES` in `packages/thoughtknot/src/type-registry-defs.mjs` using `mkType(id, label, icon, group, opts, fields)` and field helpers (`txt`, `area`, `num`, `dt`, `sel`, `bool`, `tags`).
-2. `src/type-registry.mjs` automatically derives allowlists, search text extraction, queryable keys, and UI metadata from that single definition — no duplicate lists needed.
+2. `src/type-registry.mjs` derives allowlists, trust gating (default-on for user-facing stores), search text extraction, queryable keys, and UI metadata from that single definition.
 3. Add or update unit tests covering the new type's validation and CRUD behavior.
 
-### Add a new top-level view
+### Add a new top-level view (all touchpoints)
 
-1. Add one entry to `BUILTIN_VIEWS` in `packages/thoughtknot/src/view-registry.mjs` (`id`, `buttonId`, `label`, `icon`, `researchScoped`, `publishable`, `supportsNotes`, `stores`, `group`).
-2. Add the renderer module at `packages/thoughtknot/web/mm-<view>.js` (DOM-safe, zero `innerHTML`, scoped to CSS tokens `--tk-*` and `@container mm-shell`).
-3. Register its slot in `SCRIPT_SLOTS` inside `packages/thoughtknot/src/mcp-html.mjs` and place the matching `{{MM_<VIEW>_JS}}` script placeholder in `packages/thoughtknot/web/mcp-shell.html`.
-4. Update the Antigravity MCP App (`web/mcp-shell.html`, `web/mcp-app.js`, `src/mcp-html.mjs`) in the same PR as any UI change — never update `web/index.html` alone.
+Adding a view is not a 1-file change — update all of these together:
+
+1. **Registry:** add an entry to `BUILTIN_VIEWS` in `packages/thoughtknot/src/view-registry.mjs` (`id`, `buttonId`, `label`, `icon`, `researchScoped`, `publishable`, `supportsNotes`, `stores`, `group`).
+2. **Renderer module:** add `packages/thoughtknot/web/mm-<view>.js` (DOM-safe, zero `innerHTML`, scoped to `--tk-*` tokens and `@container mm-shell`).
+3. **HTML bundler slots:** register the script slot in `SCRIPT_SLOTS` inside `packages/thoughtknot/src/mcp-html.mjs` (and add any new standalone stylesheet to `STATIC_CSS_FILES`).
+4. **Unified shell markup:** add the nav tab button (`id` matching `buttonId`) and the `{{MM_<VIEW>_JS}}` script tag inside `packages/thoughtknot/web/mcp-shell.html`, keeping `{{BRIDGE_JS}}` immediately before `{{APP_JS}}` so host bridge hooks exist before app init.
+5. **App controller wiring:** update `packages/thoughtknot/web/mcp-app.js` for state initialization, snapshot hydration, and `state.lens === '<view>'` render dispatch.
+6. **Shared CSS/JS modules (when reusing Stage 2–4 components):** register any new stylesheet in `STAGE2_CSS_FILES` and any new ES module in topological dependency order in `STAGE2_JS_MODULES` inside `packages/thoughtknot/src/mcp-stage2-bundle.mjs` (plus shared styles such as `mission-theme.css`, `mm-chrome.css`, or `publisher.css` as needed).
+7. **Parity and tests:** always update the Antigravity MCP App (`web/mcp-shell.html`, `web/mcp-app.js`, `src/mcp-html.mjs`) in the same PR — never update `web/index.html` alone. Add/update unit tests and smoke checks covering the new tab and `buildMcpAppHtml`.
 
 ### Update docs
 
-Keep `packages/thoughtknot/README.md`, `packages/thoughtknot/GUIDE.md`, and this skill file aligned whenever MCP tool names, collection rules, or CLI flags change.
+Keep `packages/thoughtknot/README.md`, `packages/thoughtknot/GUIDE.md`, `docs/agents/HANDBOOK.md`, and this skill file aligned whenever MCP tool names, collection rules, watcher policies, or CLI flags change.
 
 ## 3. Hard invariants
 
-- **Tier 1 isolation:** `private/` and `private.sqlite` stay strictly local in RAM while unlocked and zeroize WAL/SHM sidecars on lock/exit. Never expose Tier 1 records over MCP or cloud tools.
-- **Human-only trust gate:** Every AI-created record, relation, citation, or watcher output must stay `trust_status: "not checked"`. Only a human Confirm action in the local host bar promotes a record to `official`.
+- **Tier 1 isolation:** `private/` and `private.sqlite` stay strictly local on disk (`mode 0600`), unlocked only in RAM while in use, and checkpoint/zeroize WAL/SHM sidecars on clean lock/exit. Never expose Tier 1 records over MCP or cloud tools.
+- **Human-only trust gate:** Every AI-created record, relation, citation, work-back step, or watcher output must stay `trust_status: "not checked"`. Only a human Confirm action in the local host bar promotes a record to `official`.
+- **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, or `macos_notify` unless performed by a human in the local host UI.
 - **Module and function size caps:** Keep every file under `packages/thoughtknot/src/` at `<= 385` lines and functions at `<= 100` lines.
 - **DOM and security hygiene:** Zero `innerHTML`, `outerHTML`, or `insertAdjacentHTML`; zero `window.prompt(`. Keep strict CSP directives (`frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`).
 - **Branding and public safety:** Zero user-visible legacy `"Studio"` copy, zero absolute home-folder paths, zero emails/phones/card numbers, and zero personal data in code, tests, docs, or commits.
@@ -78,9 +100,14 @@ node scripts/notices.mjs --check
 
 # Disposable migration & round-trip rehearsal on local Tier 2 SQLite (never mutates source DB)
 npm run db:rehearsal --workspace packages/thoughtknot
+node packages/thoughtknot/src/db-rehearsal.mjs --vault /path/to/vault
 
-# Dual-tier encrypted SQLCipher backup (research.sqlite + locked private.sqlite ciphertext)
-node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --json
+# Dual-tier encrypted SQLCipher backup (research.sqlite read-only + locked private.sqlite ciphertext)
+node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path/to/backups --json
+
+# Verify and restore an encrypted backup snapshot into a clean target directory
+node packages/thoughtknot/src/backup-cli.mjs verify --from /path/to/backups/research-<stamp> --json
+node packages/thoughtknot/src/backup-cli.mjs restore --from /path/to/backups/research-<stamp> --to /path/to/restored-vault --force
 
 # Repeatable UI smoke check (ephemeral loopback server by default; zero external deps)
 npm run test:ui-smoke --workspace packages/thoughtknot
