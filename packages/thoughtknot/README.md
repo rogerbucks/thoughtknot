@@ -162,6 +162,12 @@ hot-reload state.
   launch script works too: only the script's start line changes. The last 10 are kept in `~/.thoughtknot/release-backups/`, on the same disk
   as the vault, so keep the regular backup on another disk too. `--no-backup` skips it. With
   `--no-restart` the web service keeps running, so lock the private vault first or the backup refuses.
+  If the live vault is inside `~/.gemini/antigravity/scratch/`, install then moves it to `~/.thoughtknot/vault`
+  (`scripts/plugin-vault-move.mjs`), because that folder is for temporary work. It stops the jobs, restores a new checked
+  backup, compares every file, and points the jobs, the launch script and `thoughtknot.json` at the new folder. Quit
+  Antigravity first: while another program has the vault open, the release installs but the vault stays. A failed move puts
+  everything back, and the next install or rollback tidies up one that a power cut stopped. The old vault is kept, but
+  read-only. `--no-restart` and `--no-backup` skip the move.
   Pass `--copy-node-modules`, `--skip-npm-install`, `--tag <id>`, `--releases-dir <dir>`, or `--json` directly to
   `node scripts/plugin-release.mjs <command>`.
 - **Development plugin (`plugins/thoughtknot-dev/`, `disabled: true` by default):** launches `mcp-server.mjs --dev`

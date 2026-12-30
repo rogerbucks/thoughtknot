@@ -1,0 +1,265 @@
+// Tests for #3338: a release install moves the live vault out of Antigravity's scratch folder.
+// The Mac is a stand-in, but the vault, its backup and the restore are real.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { JOBS, serviceVault } from '../../../scripts/plugin-services.mjs';
+import { moveScratchVault, settleInterruptedMove } from '../../../scripts/plugin-vault-move.mjs';
+import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
+import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { fakeMac } from './fake-launchd.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const [WEB, BACKUP, WATCHERS] = JOBS;
+
+/** Deletes a folder that may hold a vault the move has locked. */
+function removeAll(dir) {
+  execFileSync('chmod', ['-R', 'u+rwX', dir]);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/** A home folder like the real one: vault and start-up script in scratch, and every part naming that vault. */
+function scratchHome(t, { scriptLine = '', withPrivate = false, watcherVault, setting = {}, ...macOptions } = {}) {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-vault-move-')));
+  t.after(() => removeAll(home));
+  const from = path.join(home, '.gemini', 'antigravity', 'scratch', 'my-mission');
+  const to = path.join(home, '.thoughtknot', 'vault');
+  const keyHex = crypto.randomBytes(32).toString('hex');
+  const keyProvider = new EnvKeyProvider({ keyHex });
+  const c = new StudioSqliteCoordinator({ vaultRoot: from, keyProvider });
+  c.researchRepo.createNode({ id: 'r1', role: 'element', kind: 'note', title: 'Kept', topic: 'main' });
+  c.close();
+  if (withPrivate) {
+    const keyRing = new PrivateKeyRing(path.join(from, 'private'), { autoLockMs: 0 });
+    keyRing.init('vault-move-passphrase-14');
+    openPrivateDb({ dbPath: path.join(from, 'private.sqlite'), keyRing, ownerRole: 'server' }).close();
+  }
+  const put = (file, text, mode = 0o600) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text, { mode });
+  };
+  put(path.join(from, 'research', 'media', 'old.txt'), 'captured');
+  put(path.join(from, 'backups', 'research-1', 'copy.txt'), 'an earlier backup');
+  put(path.join(from, 'research', 'inbox', 'waiting.txt'), 'not taken in yet');
+  for (const zone of ['private', 'research']) fs.mkdirSync(path.join(to, zone), { recursive: true });
+
+  const script = path.join(from, 'backend', 'ops', 'run_web.sh');
+  const exec = `exec node ${REPO_ROOT}/${WEB.script}`;
+  const text = `#!/bin/bash\n# in ${from}\nexport THOUGHTKNOT_VAULT_ROOT="${from}"\n${scriptLine}\nmkdir -p "\${THOUGHTKNOT_VAULT_ROOT}"\n${exec}\n`;
+  put(script, text, 0o750);
+  const settings = path.join(home, '.config', 'thoughtknot', 'thoughtknot.json');
+  put(settings, JSON.stringify({ vaultRoot: '~/.gemini/antigravity/scratch/my-mission', theme: 'dark', ...setting }));
+  const mac = fakeMac(t, {
+    webArgs: ['/bin/bash', script],
+    backupArgs: ['node', `${REPO_ROOT}/${BACKUP.script}`, '--vault', from, '--backup-root', `${from}/backups`],
+    jobArgs: { watchers: ['node', `${REPO_ROOT}/${WATCHERS.script}`, `--vault=${watcherVault || from}`] },
+    plistExtra: { StandardOutPath: `${from}/web.log` },
+    ...macOptions,
+  });
+  const env = { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1', THOUGHTKNOT_RESEARCH_KEY: keyHex };
+  const backupDir = path.join(home, 'copies');
+  const move = () => moveScratchVault(REPO_ROOT, mac.ctx, { home, backupDir, env });
+  const titles = (vault) => {
+    const db = openResearchDb({ dbPath: path.join(vault, 'research.sqlite'), keyProvider, readonly: true });
+    try {
+      return db.db
+        .prepare('SELECT title FROM nodes WHERE id = ?')
+        .all('r1')
+        .map((row) => row.title);
+    } finally {
+      db.close();
+    }
+  };
+  /** Everything a failed or refused move has to leave as it was. */
+  const state = () => ({
+    settings: fs.readFileSync(settings, 'utf8'),
+    script: fs.readFileSync(script, 'utf8'),
+    plists: JOBS.map((job) => fs.readFileSync(mac.file(job), 'utf8')),
+    running: JSON.stringify([...mac.loaded].sort()),
+    modes: ['research.sqlite', 'research', 'research/inbox'].map((rel) => fs.statSync(path.join(from, rel)).mode),
+    bin: fs.existsSync(path.join(home, '.thoughtknot', 'bin', 'run_web.sh')),
+  });
+  return { home, from, to, script, settings, mac, move, titles, state };
+}
+
+test('the vault, its start-up script and every setting move, and the old vault is kept read-only', (t) => {
+  const h = scratchHome(t, { withPrivate: true });
+  const result = h.move();
+  assert.equal(result.moved, true);
+  assert.deepEqual(h.titles(h.to), ['Kept']);
+  assert.ok(fs.existsSync(path.join(h.to, 'private.sqlite')));
+  assert.ok(fs.existsSync(path.join(h.to, 'private', '.vault-key.json')));
+  assert.ok(fs.existsSync(path.join(h.to, 'research', 'media', 'old.txt.sealed.json')), 'a captured file is sealed');
+  assert.equal(fs.readFileSync(path.join(h.to, 'research', 'inbox', 'waiting.txt'), 'utf8'), 'not taken in yet');
+  assert.ok(fs.existsSync(path.join(h.to, 'backups', 'research-1', 'copy.txt')));
+  assert.equal(fs.statSync(path.join(h.from, 'research', 'inbox')).mode & 0o222, 0, 'the old inbox is closed');
+  assert.equal(fs.existsSync(path.join(h.home, '.thoughtknot', 'vault-move.json')), false);
+
+  const script = path.join(h.home, '.thoughtknot', 'bin', 'run_web.sh');
+  assert.deepEqual(h.mac.loaded.get(WEB.label), ['/bin/bash', script]);
+  assert.equal(fs.statSync(script).mode & 0o777, 0o750);
+  assert.equal(
+    fs.readFileSync(script, 'utf8'),
+    fs.readFileSync(h.script, 'utf8').replace(`="${h.from}"`, `="${h.to}"`),
+    'only the vault line changed',
+  );
+  assert.equal(serviceVault(h.mac.ctx), h.to);
+  assert.deepEqual(h.mac.loaded.get(BACKUP.label).slice(2), ['--vault', h.to, '--backup-root', `${h.to}/backups`]);
+  assert.equal(h.mac.loaded.get(WATCHERS.label)[2], `--vault=${h.to}`);
+  const plist = JSON.parse(fs.readFileSync(h.mac.file(WEB), 'utf8'));
+  assert.equal(plist.StandardOutPath, path.join(h.home, '.thoughtknot', 'web.log'));
+  assert.equal(plist.EnvironmentVariables.SECRET, 'kept');
+  assert.deepEqual(JSON.parse(fs.readFileSync(h.settings, 'utf8')), { vaultRoot: h.to, theme: 'dark' });
+
+  if (process.getuid() !== 0) {
+    assert.throws(() => fs.writeFileSync(path.join(h.from, 'research', 'inbox', 'late.txt'), 'late'), /EACCES/);
+  }
+  assert.deepEqual(h.titles(h.from), ['Kept'], 'the old vault still opens');
+  assert.equal(fs.statSync(path.join(h.from, 'research.sqlite')).mode & 0o777, 0o400);
+  assert.deepEqual(h.mac.calls.filter((call) => call.startsWith('bootstrap')).at(-1), 'bootstrap web');
+  assert.equal(h.move(), null, 'nothing to do the next time');
+});
+
+test('nothing stops while another program has the vault open, or when a setting is unclear', (t) => {
+  const cases = [
+    [{ inUse: () => ['999'] }, /Quit Antigravity/],
+    [{ off: [WEB] }, /web service is off/],
+    [{ busy: [BACKUP] }, /still running/],
+    [{ watcherVault: '/data/other' }, /uses another vault/],
+    [{ scriptLine: 'cd "$(dirname "$0")"' }, /depends on the folder/],
+    [{ scriptLine: 'cd ../..' }, /depends on the folder/],
+    [{ scriptLine: '. "${THOUGHTKNOT_VAULT_ROOT}/backend/.env"' }, /depends on the folder/],
+    [{ scriptLine: 'PATH="$HOME/.gemini/antigravity/scratch/bin:$PATH"' }, /depends on the folder/],
+    [{ setting: { tlsCertPath: '~/.gemini/antigravity/scratch/my-mission/cert.pem' } }, /tlsCertPath/],
+  ];
+  for (const [options, why] of cases) {
+    const h = scratchHome(t, options);
+    const before = h.state();
+    const result = h.move();
+    assert.equal(result.moved, false);
+    assert.match(result.why, why);
+    assert.deepEqual(h.state(), before);
+    assert.deepEqual(h.mac.calls, []);
+  }
+});
+
+test('a new vault folder that already has files is never touched', (t) => {
+  const h = scratchHome(t);
+  const mine = path.join(h.to, 'research', 'mine.txt');
+  fs.writeFileSync(mine, 'mine');
+  assert.match(h.move().why, /already has files/);
+  assert.equal(fs.readFileSync(mine, 'utf8'), 'mine');
+  assert.deepEqual(h.mac.calls, []);
+});
+
+test('a failure at any point puts everything back', (t) => {
+  // The first check passes, then a program opens the vault while it is being copied.
+  let checks = 0;
+  const opened = scratchHome(t, { inUse: () => (++checks > 1 ? ['999'] : []) });
+  let before = opened.state();
+  assert.throws(opened.move, /used the vault during the move.*old set-up is back and running\. Its backup is in/);
+  assert.deepEqual(opened.state(), before);
+  assert.deepEqual(fs.readdirSync(path.dirname(opened.to)), ['vault'], 'no half-made copy is left');
+
+  const written = scratchHome(t, {
+    onCall: (verb, job) => {
+      if (verb === 'bootout' && job === WEB) fs.rmSync(path.join(written.from, 'research.sqlite'));
+    },
+  });
+  assert.throws(written.move, /could not be backed up/);
+
+  // The web service starts with the old script only.
+  const h = scratchHome(t);
+  before = h.state();
+  const { tryRun } = h.mac.ctx;
+  h.mac.ctx.tryRun = (cmd, args) => {
+    const usesNew = h.mac.loaded.get(WEB.label)?.[1].includes(`${path.sep}bin${path.sep}`);
+    return cmd === 'lsof' && args[0] !== '-t' && usesNew ? null : tryRun(cmd, args);
+  };
+  assert.throws(h.move, /did not start with the moved vault\. The old set-up is back.*may hold notes added since/);
+  assert.deepEqual(h.state(), before);
+  assert.equal(fs.existsSync(h.to), false);
+  assert.ok(
+    fs.readdirSync(path.dirname(h.to)).some((name) => name.startsWith('vault.failed-')),
+    'the copy is kept',
+  );
+});
+
+test('an older vault beside the new folder is reported, because the app would stop at Setup & Repair', (t) => {
+  const h = scratchHome(t);
+  fs.mkdirSync(path.join(h.home, '.thoughtknot', 'studio-vault'));
+  assert.match(h.move().why, /older vault/);
+  assert.deepEqual(h.mac.calls, []);
+});
+
+test('the next install undoes or finishes a move that a crash stopped', (t) => {
+  /** Runs a move that dies when `job` starts or stops, as a power cut would: nothing gets to tidy up. */
+  const crashAt = (verb, job, times = 1) => {
+    let journal = null;
+    let seen = 0;
+    const h = scratchHome(t, {
+      onCall: (called, on) => {
+        if (journal || called !== verb || on !== job || ++seen < times) return;
+        const read = (dir) => fs.readFileSync(path.join(dir, '.thoughtknot', 'vault-move.json'));
+        journal = read(h.home);
+        fs.cpSync(h.home, `${h.home}-crash`, { recursive: true, preserveTimestamps: true });
+        h.plists = JOBS.map((each) => fs.readFileSync(h.mac.file(each)));
+        h.jobs = new Map(h.mac.loaded);
+      },
+    });
+    h.before = h.state();
+    h.move();
+    // Back to the moment of the crash.
+    removeAll(h.home);
+    fs.renameSync(`${h.home}-crash`, h.home);
+    JOBS.forEach((each, i) => fs.writeFileSync(h.mac.file(each), h.plists[i]));
+    h.mac.loaded.clear();
+    for (const [label, args] of h.jobs) h.mac.loaded.set(label, args);
+    return h;
+  };
+  const journal = (h) => path.join(h.home, '.thoughtknot', 'vault-move.json');
+
+  const early = crashAt('bootout', WEB);
+  assert.equal(early.mac.loaded.has(BACKUP.label), false, 'the crash left a job stopped');
+  settleInterruptedMove(early.mac.ctx, { home: early.home });
+  assert.deepEqual(early.state(), early.before);
+  assert.equal(fs.existsSync(journal(early)), false);
+
+  const late = crashAt('bootstrap', WEB);
+  assert.equal(late.mac.loaded.has(WEB.label), false);
+  settleInterruptedMove(late.mac.ctx, { home: late.home });
+  assert.equal(serviceVault(late.mac.ctx), late.to);
+  assert.equal(late.mac.loaded.size, JOBS.length);
+  assert.equal(fs.existsSync(journal(late)), false);
+
+  // The worst moment: the vault has moved, the old one is read-only, and only some settings are written.
+  const half = crashAt('bootstrap', WATCHERS);
+  const saved = JSON.parse(fs.readFileSync(journal(half), 'utf8'));
+  fs.writeFileSync(journal(half), JSON.stringify({ ...saved, settled: false }));
+  const original = saved.originals.find(({ file }) => file === half.mac.file(BACKUP));
+  fs.writeFileSync(original.file, Buffer.from(original.data, 'base64'));
+  assert.throws(() => serviceVault(half.mac.ctx), /unclear/);
+  settleInterruptedMove(half.mac.ctx, { home: half.home });
+  assert.deepEqual(half.state(), half.before);
+  assert.deepEqual(half.titles(half.from), ['Kept']);
+  assert.equal(half.move().moved, true, 'and the move works the next time');
+});
+
+test('a vault outside the scratch folder stays where it is', (t) => {
+  const h = scratchHome(t);
+  const other = path.join(h.home, 'elsewhere');
+  fs.renameSync(h.from, other);
+  const script = path.join(other, 'backend', 'ops', 'run_web.sh');
+  fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replaceAll(h.from, other));
+  const plist = JSON.parse(fs.readFileSync(h.mac.file(WEB), 'utf8'));
+  fs.writeFileSync(h.mac.file(WEB), JSON.stringify({ ...plist, ProgramArguments: ['/bin/bash', script] }));
+  const backup = JSON.parse(fs.readFileSync(h.mac.file(BACKUP), 'utf8'));
+  fs.writeFileSync(h.mac.file(BACKUP), JSON.stringify(backup).replaceAll(h.from, other));
+  assert.equal(h.move(), null);
+});
