@@ -52,29 +52,74 @@ function isWorkspaceMainTopic(node) {
   );
 }
 
+function matchesPreferredTopic(node, preferredTopic) {
+  if (!preferredTopic || !node) return false;
+  const props = safeObj(node.properties_json);
+  return (
+    node.id === preferredTopic ||
+    node.id === `vs-topics-${preferredTopic}` ||
+    node.topic === preferredTopic ||
+    props._legacy_id === preferredTopic
+  );
+}
+
 /**
  * Picks the default Stage 2 root container:
- * 1. Explicit non-grouping containers (role === 'container' && kind !== 'grouping')
- * 2. Mirrored topic nodes (preferring preferredTopic or workspace-main / General)
- * 3. Grouping containers, then non-item nodes, then first live node
+ * 1. When preferredTopic is set, prefer its own container (role === 'container', preferring topic root)
+ *    or mirrored topic node over unrelated topics' containers.
+ * 2. Explicit non-grouping containers (role === 'container' && kind !== 'grouping')
+ * 3. Mirrored topic nodes (preferring workspace-main / General)
+ * 4. Grouping containers, then non-item nodes, then first live node
  */
 export function pickRootNodeId(nodes = [], preferredTopic = '') {
   const live = nodes.filter((x) => x && !x.deleted_at);
-  const explicit = live.find((x) => x.role === 'container' && x.kind !== 'grouping');
-  if (explicit) return explicit.id;
-
+  const explicitContainers = live.filter((x) => x.role === 'container' && x.kind !== 'grouping');
   const topics = live.filter(isMirroredTopicNode);
-  if (topics.length > 0) {
-    const pick =
-      (preferredTopic && topics.find((x) => x.topic === preferredTopic || x.id === preferredTopic)) ||
-      topics.find(isWorkspaceMainTopic) ||
-      topics[0];
-    return pick.id;
+
+  if (preferredTopic) {
+    const topicContainers = explicitContainers.filter((x) => matchesPreferredTopic(x, preferredTopic));
+    if (topicContainers.length > 0) {
+      const topicRoot =
+        topicContainers.find(
+          (x) => isMirroredTopicNode(x) || x.id === preferredTopic || x.id === `vs-topics-${preferredTopic}`,
+        ) || topicContainers[0];
+      return topicRoot.id;
+    }
+    const mirroredPick = topics.find((x) => matchesPreferredTopic(x, preferredTopic));
+    if (mirroredPick) return mirroredPick.id;
   }
+
+  if (explicitContainers.length > 0) return explicitContainers[0].id;
+  if (topics.length > 0) return (topics.find(isWorkspaceMainTopic) || topics[0]).id;
 
   const fallback =
     live.find((x) => x.role === 'container') || live.find((x) => !isMirroredIdeateItem(x)) || live[0] || nodes[0];
   return fallback?.id || null;
+}
+
+/** Syncs local Stage 2 root/active container when preferredTopic changes or a container focus is queued. */
+export function syncRootForTopicAndFocus(local, preferredTopic = '') {
+  const topic = String(preferredTopic || '').trim();
+  const topicChanged = Boolean(topic && local.lastPreferredTopic && topic !== local.lastPreferredTopic);
+  if (topicChanged || !local.rootNodeId || !local.nodes.some((x) => x.id === local.rootNodeId)) {
+    local.rootNodeId = pickRootNodeId(local.nodes, topic);
+    local.activeContainerId = local.rootNodeId;
+    local.activeOverride = null;
+    local.activeGroupingId = null;
+  }
+  if (topic) local.lastPreferredTopic = topic;
+  if (local.pendingFocusContainerId) {
+    const targetId = local.pendingFocusContainerId;
+    local.pendingFocusContainerId = null;
+    const target = local.nodes.find((x) => x && x.id === targetId && !x.deleted_at);
+    if (target) {
+      local.activeContainerId = target.id;
+      local.activeOverride = null;
+      local.activeGroupingId = target.kind === 'grouping' ? target.id : null;
+      const hasParentPlc = local.placements.some((p) => p && !p.deleted_at && p.child_id === target.id);
+      if (!hasParentPlc || !local.rootNodeId) local.rootNodeId = target.id;
+    }
+  }
 }
 
 /**

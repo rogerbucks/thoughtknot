@@ -46,6 +46,8 @@
     watchers: [],
     watcherTemplates: [],
     pages: [],
+    containers: [],
+    sections: [],
     placements: [],
     livelists: [],
     layouts: [],
@@ -218,6 +220,8 @@
     state.watchers = [];
     state.watcherTemplates = [];
     state.pages = [];
+    state.containers = [];
+    state.sections = [];
     state.placements = [];
     state.livelists = [];
     state.layouts = [];
@@ -256,6 +260,8 @@
     state.watchers = Array.isArray(snap.watchers) ? snap.watchers : [];
     state.watcherTemplates = Array.isArray(snap.watcherTemplates) ? snap.watcherTemplates : [];
     state.pages = Array.isArray(snap.pages) ? snap.pages : [];
+    state.containers = Array.isArray(snap.containers) ? snap.containers : [];
+    state.sections = Array.isArray(snap.sections) ? snap.sections : [];
     state.placements = Array.isArray(snap.placements) ? snap.placements : [];
     state.livelists = Array.isArray(snap.livelists) ? snap.livelists : [];
     state.layouts = Array.isArray(snap.layouts) ? snap.layouts : [];
@@ -1064,6 +1070,35 @@
   }
 
   function renderResearchLens(root) {
+    const stack = mk('div');
+    stack.style.display = 'flex';
+    stack.style.flexDirection = 'column';
+    stack.style.gap = '14px';
+
+    const ctrUi = window.__TK_CONTAINERS_UI__;
+    if (ctrUi && typeof ctrUi.collectTopicContainers === 'function') {
+      const mergedPlacements = [...state.placements, ...(stage2Host?.getCachedPlacements?.() || [])];
+      const topicContainers = ctrUi.collectTopicContainers({
+        activeTopic: state.activeTopic,
+        containers: state.containers,
+        pages: state.pages,
+        sections: state.sections,
+        items: state.items,
+        nodes: stage2Host?.getCachedNodes?.() || [],
+        placements: mergedPlacements,
+      });
+      stack.appendChild(
+        ctrUi.renderContainersAndNarrativesSection({
+          doc: document,
+          containers: topicContainers,
+          onOpenContainer: (entry) => stage2Host?.openContainer?.(entry.id),
+          onInspectContainer: (entry) => {
+            if (entry.collection && entry.record) openDrawer(entry.collection, entry.record);
+          },
+        }),
+      );
+    }
+
     const card = mk('section', 'mm-card');
     const openQs = state.questions.filter((q) => !q.answer);
     const head = mk('div', 'mm-section-head');
@@ -1122,7 +1157,8 @@
       tbl.appendChild(tbody);
       card.appendChild(wrapTableScroll(tbl, 'Research questions and findings table'));
     }
-    root.appendChild(card);
+    stack.appendChild(card);
+    root.appendChild(stack);
   }
 
   function collectReviewCollections() {
@@ -1908,6 +1944,81 @@
     row.appendChild(bSave);
     row.appendChild(bDel);
     el.insBody.appendChild(row);
+
+    const ctrUi = window.__TK_CONTAINERS_UI__;
+    const showContainerActions =
+      ctrUi &&
+      (collection === 'items' || rec.role === 'container' || ['containers', 'pages', 'sections'].includes(collection));
+    if (showContainerActions) {
+      const allPlcs = [...state.placements, ...(stage2Host?.getCachedPlacements?.() || [])];
+      const candidates = ctrUi.listPlaceableElements({
+        containerId: rec.id,
+        items: state.items,
+        placements: allPlcs,
+        activeTopic: state.activeTopic,
+      });
+      const placeChild = async (parentId, childId) => {
+        const orderIdx = ctrUi.nextChildOrderIndex(allPlcs, parentId);
+        return callTool('thoughtknot_app_save', {
+          collection: 'placements',
+          record: {
+            id: uid('plc'),
+            topic: rec.topic || state.activeTopic,
+            parent_id: parentId,
+            child_id: childId,
+            order_idx: orderIdx,
+            rev: 1,
+          },
+        });
+      };
+      el.insBody.appendChild(
+        ctrUi.renderNoteContainerActions({
+          doc: document,
+          rec,
+          collection,
+          candidateElements: candidates,
+          placements: allPlcs,
+          onPromoteNote:
+            collection === 'items'
+              ? async (target, layoutMode, childId) => {
+                  try {
+                    const promoted = ctrUi.buildPromotedNoteRecord(target, layoutMode);
+                    let res = await callTool('thoughtknot_app_save', { collection: 'items', record: promoted });
+                    if (childId && childId !== target.id) {
+                      res = await placeChild(target.id, childId);
+                    }
+                    applySnapshot(res.structuredContent);
+                    stage2Host?.reloadIfActive?.();
+                    const refreshed = state.items.find((x) => x.id === target.id) || promoted;
+                    openDrawer('items', refreshed);
+                    setStatus(
+                      `Converted "${target.name || target.id}" to ${ctrUi.formatContainerLayoutLabel(layoutMode)} container${childId ? ' and added element' : ''}.`,
+                    );
+                  } catch (err) {
+                    setStatus('Convert to container failed: ' + (err?.message || err));
+                  }
+                }
+              : null,
+          onAddElement: async (target, childId) => {
+            try {
+              const res = await placeChild(target.id, childId);
+              applySnapshot(res.structuredContent);
+              stage2Host?.reloadIfActive?.();
+              const list = Array.isArray(state[collection]) ? state[collection] : [];
+              const refreshed = list.find((x) => x.id === target.id) || target;
+              openDrawer(collection, refreshed);
+              setStatus(`Added element to container "${target.name || target.title || target.id}".`);
+            } catch (err) {
+              setStatus('Add element failed: ' + (err?.message || err));
+            }
+          },
+          onOpenContainer: (target) => {
+            closeDrawer({ restoreFocus: false });
+            stage2Host?.openContainer?.(target.id);
+          },
+        }),
+      );
+    }
 
     // Stage 6: Change-as-Meant / Annotation Quick-Box inside Slide-Over Drawer
     const sep = mk('div', 'tp-section');
@@ -3156,7 +3267,10 @@
   };
   el.topicSelect.onchange = () => {
     state.activeTopic = el.topicSelect.value;
-    callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) => applySnapshot(r.structuredContent));
+    callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) => {
+      applySnapshot(r.structuredContent);
+      stage2Host?.reloadIfActive?.();
+    });
   };
   el.btnDraftMission.onclick = () => {
     callTool('thoughtknot_draft_mission', { topic: state.activeTopic, save: true })

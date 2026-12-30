@@ -370,3 +370,108 @@
   gap: 4px;
   margin-bottom: 8px;
 }
+
+/* Container lead body prose (#3264) */
+.tk-container-lead {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border-left: 2px solid var(--tk-brand, #38bdf8);
+  background: color-mix(in srgb, var(--tk-well, rgba(30, 41, 59, 0.55)) 80%, transparent);
+  color: var(--tk-ink, inherit);
+}
+
+.tk-container-lead-toggle {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tk-muted, #94a3b8);
+}
+
+.tk-container-lead-body {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tk-container-lead-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* Research Containers & Narratives + Inspector Container Actions (#3264) */
+.tk-containers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-container-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.25));
+  background: var(--tk-well, rgba(15, 23, 42, 0.35));
+}
+
+.tk-container-row-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tk-container-row-title {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--tk-ink, inherit);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tk-container-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-note-container-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tk-note-container-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tk-note-container-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tk-research-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+}
+
+.tk-research-wrap[hidden] {
+  display: none;
+}

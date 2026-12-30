@@ -33,6 +33,7 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'timeline-ui.js',
   'container-render-views.js',
   'container-renderer.js',
+  'containers-ui.js',
   'stage2-slash-actions.js',
   'stage2-workspace-actions.js',
   'stage2-workspace.js',
@@ -108,6 +109,7 @@ export function buildStage2JsBundle(webDir) {
     '  window.__TK_STAGE2_MODULES__ = __m;',
     "  window.__TK_CONTAINER_NAV__ = __m['./container-nav-bar.js'] || null;",
     "  window.__TK_STAGE2_WORKSPACE__ = __m['./stage2-workspace.js'] || null;",
+    "  window.__TK_CONTAINERS_UI__ = __m['./containers-ui.js'] || null;",
     "  window.__TK_INK_ANYWHERE__ = __m['./ink-anywhere.js'] || null;",
     '})();',
   ].join('\n');

@@ -13,6 +13,8 @@ export function createStage2LocalState() {
     rootNodeId: null,
     activeContainerId: null,
     selectedNodeId: null,
+    lastPreferredTopic: '',
+    pendingFocusContainerId: null,
     activeOverride: null,
     activeTabByContainer: new Map(),
     collapsedIds: new Set(),
