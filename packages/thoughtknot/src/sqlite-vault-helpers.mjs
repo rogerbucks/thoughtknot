@@ -102,11 +102,14 @@ export function mapLegacyPlacement(p) {
   };
 }
 
-function resolveVaultRole(collection, checked, existing) {
+function resolveVaultRole(collection, checked, existing, db) {
   const baseRole = roleForCollection(collection);
   if (baseRole === 'lens') return 'lens';
-  // A page that was opened before a note became a titled group still says what it was.
+  // A page that was opened before a note became a titled group, or was given items, still says what it was.
   if (checked.role === 'container' || existing?.kind === 'section') return 'container';
+  const holds = 'SELECT 1 FROM placements WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1';
+  const isHolder = baseRole === 'element' && existing?.role === 'container';
+  if (isHolder && db.prepare(holds).get(existing.id)) return 'container';
   if (checked.role === 'element') return 'element';
   if (existing?.role === 'container') return 'container';
   return baseRole;
@@ -123,9 +126,10 @@ function buildLensMeta(checked) {
 function pickNodeMeta(checked, existing, collection, role) {
   const has = (k) => Object.prototype.hasOwnProperty.call(checked, k) && checked[k] !== undefined;
   return {
-    default_layout: has('default_layout')
-      ? (checked.default_layout ?? null)
-      : (existing?.default_layout ?? (role === 'container' ? defaultLayoutForCollection(collection) : null)),
+    default_layout:
+      has('default_layout') && (checked.default_layout || checked.role !== 'element')
+        ? (checked.default_layout ?? null)
+        : (existing?.default_layout ?? (role === 'container' ? defaultLayoutForCollection(collection) : null)),
     default_chrome: has('default_chrome') ? (checked.default_chrome ?? null) : (existing?.default_chrome ?? null),
     nesting_style: has('nesting_style') ? (checked.nesting_style ?? null) : (existing?.nesting_style ?? null),
     source_query: has('source_query') ? (checked.source_query ?? null) : (existing?.source_query ?? null),
@@ -287,7 +291,7 @@ function buildNodePatch({
 /** Writes or updates a workspace record inside `nodes`, keeping roles, layout metadata, and official digests valid. */
 export function writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost }) {
   const baseRole = roleForCollection(collection);
-  const role = resolveVaultRole(collection, checked, existing);
+  const role = resolveVaultRole(collection, checked, existing, studioDb.db);
   const meta = pickNodeMeta(checked, existing, collection, role);
   const title = String(checked.name || checked.title || checked.label || id);
   const topic = String(checked.topic || (collection === 'topics' ? id : 'workspace-main'));

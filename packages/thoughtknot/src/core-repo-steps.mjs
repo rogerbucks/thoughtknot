@@ -59,6 +59,7 @@ function wordsFor(db, rows) {
     [find('ink_strokes', 'batch'), 'Drew on'],
     [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
+    [find('placements', 'delete') && find('placements', 'insert'), 'Moved'],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],

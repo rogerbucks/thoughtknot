@@ -220,6 +220,7 @@ function takeBackFields(db, ctx, revision, row, out) {
   Object.assign(patch, check);
   if (table === 'nodes' && patch.role === 'element' && holdsItems(db, row.id)) {
     delete patch.role;
+    delete patch.default_layout;
     out.why = `"${row.title || 'Untitled'}" holds items now.`;
   }
   if (Object.keys(patch).length === 0) return;
@@ -325,9 +326,14 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   if (words.length > 0) ask({ path: 'added_since', now: words.join(', ') });
 }
 
-/** Undoing a group puts its items back in the note, so it asks first when one was taken out of the group since. */
+const isShowing = (r) => diffOf(r)?.some((d) => d.path === '/deleted_at' && d.after === null);
+
+/** Undoing a group or a move puts items back where they were, so it asks first when one was taken out since. */
 function askAboutTakenOut(db, moves, out) {
-  for (const { record_id: placeId } of moves.filter((r) => r.op === 'insert')) {
+  const gone = new Set(moves.filter((r) => r.op === 'delete').map((r) => r.record_id));
+  // A change that was done again shows its places once more in place of making them.
+  const put = (r) => r.op === 'insert' || (r.op === 'update' && isShowing(r));
+  for (const { record_id: placeId } of moves.filter((r) => put(r) && !gone.has(r.record_id))) {
     const place = readRow(db, 'placements', placeId);
     const group = place && readRow(db, 'nodes', place.parent_id);
     if (!place?.deleted_at || group?.deleted_at !== null) continue;
@@ -350,8 +356,9 @@ export function takeBackRows(db, ctx, revisions, out) {
   const made = new Set(newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));
   // Items that were put in a new group go back to where they were before the group goes, or they would only move up.
   const isPlace = (r) => r.table_name === 'placements' && !made.has(readRow(db, 'placements', r.record_id)?.child_id);
-  const moves = made.size > 0 && newest.some((r) => isPlace(r) && r.op === 'delete') ? newest.filter(isPlace) : [];
-  askAboutTakenOut(db, moves, out);
+  const moved = newest.some((r) => isPlace(r) && r.op === 'delete') ? newest.filter(isPlace) : [];
+  askAboutTakenOut(db, moved, out);
+  const moves = made.size > 0 ? moved : [];
   for (const revision of moves) takeBackRow(db, ctx, revision, out);
   if (moves.length > 0) entries.push(ctx.entry);
   for (const { record_id: id } of newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert')) {
