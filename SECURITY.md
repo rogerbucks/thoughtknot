@@ -38,13 +38,15 @@ ThoughtKnot is run by one person in their own time. These times are a promise to
 
 In scope:
 
-- The Obsidian plugin, the standalone app and the JavaScript and Python libraries in this repository.
-- The build, the release and the GitHub workflows that make them.
+- The ThoughtKnot app and MCP server in `packages/thoughtknot/` (embedded SQLCipher 4 storage via
+  `better-sqlite3-multiple-ciphers`, WebAuthn passkeys via `@simplewebauthn/server`, and native browser ES modules).
+- The repository checks, tooling, and GitHub workflows in `scripts/` and `.github/workflows/`.
 
 Out of scope:
 
-- A problem in Obsidian itself, or in another plugin. Please report it to its own makers.
-- A problem in a library we use. Please report it to that library first, then tell us.
+- A problem in an external MCP host or browser itself. Please report it to its own makers.
+- A problem in a library we use (`better-sqlite3-multiple-ciphers`, `@simplewebauthn/server`). Please report it to that
+  library first, then tell us.
 
 ## Testing in good faith
 

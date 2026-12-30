@@ -1,15 +1,15 @@
 // Tier-split SQLite3 Multiple Ciphers storage engine for ThoughtKnot Studio (#3115 Slice 1).
 // Enforces SQLCipher 4 PRAGMA order, WAL multi-process Tier 2, and server-exclusive hardened Tier 1.
 
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { deriveSubkeys, parseHexKey } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
+import { applyMigrations, getLatestSchemaVersion, rebuildTableWithForeignKeysOff } from './sqlite-migrations.mjs';
 
-const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
+export { applyMigrations, getLatestSchemaVersion, rebuildTableWithForeignKeysOff };
+
 const VALID_ACTORS = new Set(['human', 'ai', 'importer', 'system']);
 const CAS_TABLES = Object.freeze({
   nodes: 'id',
@@ -31,17 +31,6 @@ export function assertActorAllowed(actorKind, { privileged = false } = {}) {
   }
 }
 
-function listMigrations() {
-  return fs
-    .readdirSync(MIGRATIONS_DIR)
-    .map((file) => {
-      const m = /^(\d+)_.*\.sql$/.exec(file);
-      return m ? { version: Number(m[1]), file, fullPath: path.join(MIGRATIONS_DIR, file) } : null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.version - b.version);
-}
-
 /** Overwrites -wal and -shm sidecar files with zeroes and removes them after a clean checkpoint. */
 export function zeroizeSidecars(dbPath) {
   for (const suffix of ['-wal', '-shm']) {
@@ -53,11 +42,8 @@ export function zeroizeSidecars(dbPath) {
         const fd = fs.openSync(filePath, 'r+');
         try {
           const zeros = Buffer.alloc(Math.min(stat.size, 65536), 0);
-          let pos = 0;
-          while (pos < stat.size) {
-            const len = Math.min(zeros.length, stat.size - pos);
-            fs.writeSync(fd, zeros, 0, len, pos);
-            pos += len;
+          for (let pos = 0; pos < stat.size; pos += zeros.length) {
+            fs.writeSync(fd, zeros, 0, Math.min(zeros.length, stat.size - pos), pos);
           }
           fs.fsyncSync(fd);
         } finally {
@@ -115,49 +101,6 @@ export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false } = {}
     if (err instanceof Refusal) throw err;
     throw new Refusal('auth', `Failed to open encrypted SQLite database: ${err?.message || 'invalid key'}`);
   }
-}
-
-/** Applies pending SQL migrations and validates the vault_meta identity header. */
-export function applyMigrations(db, { privacyTier, vaultId = null } = {}) {
-  if (privacyTier !== 'tier1_private' && privacyTier !== 'tier2_research') {
-    throw new Refusal('schema', `Invalid privacy_tier: ${String(privacyTier)}`);
-  }
-  const hasMeta = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vault_meta'").get());
-  let currentVersion = 0;
-  if (hasMeta) {
-    const existingTier = db.prepare("SELECT value FROM vault_meta WHERE key = 'privacy_tier'").get()?.value;
-    if (existingTier && existingTier !== privacyTier) {
-      throw new Refusal('privacy', `Database privacy_tier "${existingTier}" does not match expected "${privacyTier}".`);
-    }
-    currentVersion = Number(db.prepare("SELECT value FROM vault_meta WHERE key = 'schema_version'").get()?.value || 0);
-  }
-
-  const pending = listMigrations().filter((m) => m.version > currentVersion);
-  if (pending.length > 0) {
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      for (const mig of pending) {
-        db.exec(fs.readFileSync(mig.fullPath, 'utf8'));
-        currentVersion = mig.version;
-      }
-      const upsert = db.prepare(
-        'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-      );
-      const insertOnce = db.prepare('INSERT OR IGNORE INTO vault_meta (key, value) VALUES (?, ?)');
-      insertOnce.run('vault_id', vaultId || crypto.randomUUID());
-      insertOnce.run('privacy_tier', privacyTier);
-      insertOnce.run('blob_format_ver', '1');
-      insertOnce.run('change_seq', '0');
-      upsert.run('schema_version', String(currentVersion));
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
-  }
-
-  const rows = db.prepare('SELECT key, value FROM vault_meta').all();
-  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
 /** Managed SQLite3MC connection for a single privacy tier with change watermarks and clean lock/close. */

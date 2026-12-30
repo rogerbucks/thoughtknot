@@ -8,7 +8,7 @@ import path from 'node:path';
 import { DATASET_TABLE_RE, buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
 
-const BUNDLE_FORMAT_VERSION = 1;
+export const BUNDLE_FORMAT_VERSION = 2;
 
 /** FK-safe topological order for deterministic export and transactional import. */
 export const CANONICAL_TABLES = Object.freeze([
@@ -183,13 +183,40 @@ function coerceDatasetValue(raw, type) {
   return raw;
 }
 
-function verifyAndReadBundleFiles(absIn, manifest, blobStore) {
+function upcastBundleManifest(manifest) {
+  const ver = manifest.format_version;
+  if (ver === BUNDLE_FORMAT_VERSION) {
+    return { manifest, upcastedFrom: null, optionalMissingTables: new Set() };
+  }
+  if (ver === 1) {
+    const optionalMissingTables = new Set();
+    const rowCounts = { ...(manifest.row_counts || {}) };
+    if (!manifest.table_hashes || manifest.table_hashes.node_tags === undefined) {
+      optionalMissingTables.add('node_tags');
+      if (rowCounts.node_tags === undefined) rowCounts.node_tags = 0;
+    }
+    return {
+      manifest: { ...manifest, format_version: BUNDLE_FORMAT_VERSION, row_counts: rowCounts },
+      upcastedFrom: 1,
+      optionalMissingTables,
+    };
+  }
+  throw new Refusal('schema', `Unsupported canonical bundle format_version: ${String(ver)}`);
+}
+
+function verifyAndReadBundleFiles(absIn, manifest, blobStore, optionalMissingTables = new Set()) {
   const parsedTables = new Map();
   for (const { name } of CANONICAL_TABLES) {
     const filePath = path.join(absIn, 'tables', `${name}.jsonl`);
-    if (!fs.existsSync(filePath)) throw new Refusal('corrupt', `Missing table file: tables/${name}.jsonl`);
+    if (!fs.existsSync(filePath)) {
+      if (optionalMissingTables.has(name)) {
+        parsedTables.set(name, []);
+        continue;
+      }
+      throw new Refusal('corrupt', `Missing table file: tables/${name}.jsonl`);
+    }
     const buf = fs.readFileSync(filePath);
-    if (sha256Buf(buf) !== manifest.table_hashes[name]) {
+    if (sha256Buf(buf) !== manifest.table_hashes?.[name]) {
       throw new Refusal('corrupt', `Hash mismatch on tables/${name}.jsonl.`);
     }
     parsedTables.set(
@@ -246,7 +273,8 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
     );
   }
 
-  const { parsedTables, parsedDatasets } = verifyAndReadBundleFiles(absIn, manifest, blobStore);
+  const { manifest: upcasted, upcastedFrom, optionalMissingTables } = upcastBundleManifest(manifest);
+  const { parsedTables, parsedDatasets } = verifyAndReadBundleFiles(absIn, upcasted, blobStore, optionalMissingTables);
 
   studioDb.writeImmediate((db) => {
     // Drop existing dataset tables before clearing registry.
@@ -295,6 +323,8 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
   return {
     imported: true,
     bundle_sha256: expectedBundleSha,
-    row_counts: manifest.row_counts,
+    format_version: upcasted.format_version,
+    upcasted_from: upcastedFrom,
+    row_counts: upcasted.row_counts,
   };
 }

@@ -1,5 +1,9 @@
 # Use a private model from Obsidian on your iPhone
 
+> **Historical / Archived note:** This guide documents the pre-streamline Obsidian plugin (archived at git tag
+> `archive/pre-studio-streamline`). Active ThoughtKnot lives in `packages/thoughtknot/` as a local Node 24+ PWA and
+> Tier 2 MCP App using embedded SQLCipher 4 storage and loopback/Tailscale oMLX Vision endpoints.
+
 A private model runs on your own computer, so what you send it stays on your own machines. On a phone, `localhost`
 means the phone itself. So the phone needs another way to reach the computer. This page shows one, using Tailscale.
 
