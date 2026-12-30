@@ -25,24 +25,45 @@ function safeJson(raw, fallback = {}) {
   }
 }
 
+function decodeSafeOnce(val) {
+  try {
+    return decodeURIComponent(val);
+  } catch {
+    return val.replace(/%([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  }
+}
+
 function hasPrivatePathSegment(raw) {
   if (typeof raw !== 'string' || !raw) return false;
-  let decoded = raw;
-  for (let i = 0; i < 2; i += 1) {
-    try {
-      const next = decodeURIComponent(decoded);
-      if (next === decoded) break;
-      decoded = next;
-    } catch {
-      break;
-    }
+  let cur = raw;
+  for (let i = 0; i <= 4; i += 1) {
+    const normalized = cur.replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
+    if (/(?:^|\/)private(?:\/|$|[?#])/.test(normalized)) return true;
+    const next = decodeSafeOnce(cur);
+    if (next === cur) break;
+    cur = next;
   }
-  const normalized = decoded.replace(/\\/g, '/').toLowerCase();
-  return (
-    normalized.includes('/private/') ||
-    normalized.startsWith('private/') ||
-    raw.replace(/\\/g, '/').toLowerCase().includes('/private/')
-  );
+  return false;
+}
+
+function isSafeBrowserMediaUrl(raw) {
+  if (raw === null || raw === undefined || raw === '') return true;
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (/[\0\r\n]/.test(trimmed)) return false;
+  if (/^data:(?:image|audio|video)\//i.test(trimmed)) return true;
+  if (/^https:\/\//i.test(trimmed)) return true;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return false;
+  let cur = trimmed;
+  for (let i = 0; i <= 4; i += 1) {
+    const normalized = cur.replace(/\\/g, '/');
+    if (/(?:^|\/)\.\.(?:\/|$|[?#])/.test(normalized)) return false;
+    const next = decodeSafeOnce(cur);
+    if (next === cur) break;
+    cur = next;
+  }
+  return true;
 }
 
 /** Returns true if a media block belongs to Tier 1 private storage and must be blocked in a Tier 2 research view. */
@@ -149,7 +170,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
   if (block.type === 'image') {
     const fig = mk(doc, 'figure', 'tk-mm-figure');
     const img = mk(doc, 'img', 'tk-mm-image');
-    img.setAttribute('src', block.src || '');
+    if (isSafeBrowserMediaUrl(block.src)) img.setAttribute('src', block.src || '');
     img.setAttribute('alt', block.alt || block.caption || 'Embedded image');
     fig.appendChild(img);
     if (block.caption) fig.appendChild(mk(doc, 'figcaption', 'muted', block.caption));
@@ -160,7 +181,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
     if (block.title) box.appendChild(mk(doc, 'div', 'tk-mm-av-title', block.title));
     const mediaEl = mk(doc, block.type, 'tk-mm-media-el');
     mediaEl.setAttribute('controls', 'true');
-    if (block.src) mediaEl.setAttribute('src', block.src);
+    if (block.src && isSafeBrowserMediaUrl(block.src)) mediaEl.setAttribute('src', block.src);
     box.appendChild(mediaEl);
     return box;
   }

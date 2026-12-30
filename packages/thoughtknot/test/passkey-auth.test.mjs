@@ -241,7 +241,7 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
     assert.equal(regOpts.options.rp.id, 'localhost');
     assert.equal(regOpts.options.authenticatorSelection.residentKey, 'required');
     assert.equal(regOpts.options.authenticatorSelection.requireResidentKey, true);
-    assert.equal(regOpts.options.authenticatorSelection.userVerification, 'preferred');
+    assert.equal(regOpts.options.authenticatorSelection.userVerification, 'required');
     assert.equal(regOpts.options.authenticatorSelection.authenticatorAttachment, undefined);
     assert.equal(isValidBase64Url(regOpts.options.user.id), true);
 
@@ -297,7 +297,7 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
     const loginOpts = loginOptsRes.json();
     assert.equal(loginOpts.options.rpId, 'localhost');
     assert.deepEqual(loginOpts.options.allowCredentials, []);
-    assert.equal(loginOpts.options.userVerification, 'preferred');
+    assert.equal(loginOpts.options.userVerification, 'required');
 
     const assertion = auth.assert({
       challenge: loginOpts.options.challenge,

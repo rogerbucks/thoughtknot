@@ -8,10 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
+import { hasDisallowedHiddenChars, screenRawEmailBuffer } from './core-security.mjs';
 import {
   DEFAULT_FASTMAIL_SESSION_URL,
   DEFAULT_TIER1_MARKERS,
   JMAP_USING,
+  assertAllowedJmapUrl,
   detectTier1Marker,
   extractInlineAttachments,
   fillDownloadTemplate,
@@ -19,10 +21,12 @@ import {
   formatAddressList,
   jmapDownloadBlob,
   jmapFetchJson,
+  resolveFastmailMailbox,
 } from './fastmail-jmap.mjs';
-import { sha256Hex } from './intake-validate.mjs';
+import { detectEmailHeaderZoneMismatch, sha256Hex } from './intake-validate.mjs';
 import { captureReference, findExistingReference } from './references.mjs';
 import { Refusal, isSafeId, tierForZone } from './schema.mjs';
+import { extractEmailEml } from './statement-extract.mjs';
 import { VaultStore } from './vault-store.mjs';
 
 export { DEFAULT_FASTMAIL_SESSION_URL, DEFAULT_TIER1_MARKERS };
@@ -52,25 +56,33 @@ function linkAttachmentToParent(store, { zone, topic, emailRefId, attachmentRefI
   });
 }
 
-async function resolveFastmailMailbox(fetchImpl, apiUrl, token, accountId, mailbox) {
-  if (!mailbox) return null;
-  const mbResp = await jmapFetchJson(fetchImpl, apiUrl, token, {
-    using: JMAP_USING,
-    methodCalls: [['Mailbox/get', { accountId, properties: ['id', 'name', 'role'] }, 'mb0']],
+async function captureAttachmentSafe(store, ctx, em, att) {
+  const attUrl = fillDownloadTemplate(ctx.downloadUrl, {
+    accountId: ctx.accountId,
+    blobId: att.blobId,
+    name: att.name,
+    type: att.type,
   });
-  const list = findMethodResponse(mbResp, 'Mailbox/get', 'mb0').list || [];
-  const want = String(mailbox).trim().toLowerCase();
-  const found = list.find(
-    (m) =>
-      String(m.name || '')
-        .trim()
-        .toLowerCase() === want ||
-      String(m.role || '')
-        .trim()
-        .toLowerCase() === want,
-  );
-  if (!found) throw new Refusal('not_found', `Fastmail mailbox "${mailbox}" not found.`);
-  return found.id;
+  const attBuf = await jmapDownloadBlob(ctx.fetchImpl, attUrl, ctx.token, ctx.maxAttachmentBytes, ctx.jmapOpts);
+  try {
+    return captureReference(store, {
+      zone: ctx.zone,
+      topic: ctx.topic,
+      filename: att.name,
+      mime: att.type,
+      rawBase64: attBuf.toString('base64'),
+      issuer: formatAddressList(em.from),
+      docDate: em.receivedAt ? String(em.receivedAt).slice(0, 10) : null,
+      parentRefId: ctx._emailRefId,
+      goalIds: ctx.goalIds,
+      screenPromptInjection: ctx.screenPromptInjection,
+      source: 'fastmail_intake',
+    });
+  } catch (err) {
+    if (err instanceof Refusal && (err.code === 'security' || err.code === 'zone_mismatch'))
+      return { blocked: err.code };
+    throw err;
+  }
 }
 
 async function processFastmailEmail(store, ctx, em) {
@@ -85,20 +97,24 @@ async function processFastmailEmail(store, ctx, em) {
     token,
     maxAttachmentBytes,
     fetchImpl,
+    jmapOpts,
+    screenPromptInjection,
     summary,
   } = ctx;
   const messageId = Array.isArray(em.messageId) ? em.messageId[0] : em.messageId || `jmap:${em.id}`;
   const attList = includeAttachments ? extractInlineAttachments(em) : [];
-  if (zone === 'research') {
-    const hit = detectTier1Marker(
-      [em.subject, formatAddressList(em.from), ...attList.map((a) => a.name)],
-      tier1Markers,
-    );
-    if (hit) {
-      summary.skipped_tier1 += 1;
-      summary.items.push({ status: 'skipped_tier1', jmap_id: em.id, reason: 'tier1_marker_detected' });
-      return;
-    }
+  if (
+    zone === 'research' &&
+    detectTier1Marker([em.subject, formatAddressList(em.from), ...attList.map((a) => a.name)], tier1Markers)
+  ) {
+    summary.skipped_tier1 += 1;
+    summary.items.push({ status: 'skipped_tier1', jmap_id: em.id, reason: 'tier1_marker_detected' });
+    return;
+  }
+  if (hasDisallowedHiddenChars([em.subject, formatAddressList(em.from), ...attList.map((a) => a.name)].join('\n'))) {
+    summary.quarantined = (summary.quarantined || 0) + 1;
+    summary.items.push({ status: 'quarantined', jmap_id: em.id, reason: 'hidden_unicode_chars' });
+    return;
   }
   const existing = findExistingReference(store, zone, { emailMessageId: messageId });
   let emailRefId = existing?.record?.id || null;
@@ -112,7 +128,22 @@ async function processFastmailEmail(store, ctx, em) {
       name: `${em.id}.eml`,
       type: 'message/rfc822',
     });
-    const emlBuf = await jmapDownloadBlob(fetchImpl, emlUrl, token, maxAttachmentBytes);
+    const emlBuf = await jmapDownloadBlob(fetchImpl, emlUrl, token, maxAttachmentBytes, jmapOpts);
+    const blocked = screenRawEmailBuffer(emlBuf, {
+      zone,
+      tier1Markers,
+      screenPromptInjection,
+      detectHeaderMismatch: detectEmailHeaderZoneMismatch,
+      detectTier1: detectTier1Marker,
+      parseEmail: extractEmailEml,
+    });
+    if (blocked) {
+      const isTier1 = blocked === 'tier1_marker_detected' || blocked === 'zone_mismatch';
+      if (isTier1) summary.skipped_tier1 += 1;
+      else summary.quarantined = (summary.quarantined || 0) + 1;
+      summary.items.push({ status: isTier1 ? 'skipped_tier1' : 'quarantined', jmap_id: em.id, reason: blocked });
+      return;
+    }
     const cap = captureReference(store, {
       zone,
       topic,
@@ -126,6 +157,7 @@ async function processFastmailEmail(store, ctx, em) {
       to: formatAddressList(em.to),
       docDate: em.receivedAt ? String(em.receivedAt).slice(0, 10) : null,
       goalIds,
+      screenPromptInjection,
       source: 'fastmail_intake',
     });
     emailRefId = cap.record.id;
@@ -134,20 +166,12 @@ async function processFastmailEmail(store, ctx, em) {
     summary.items.push({ status: cap.status, kind: 'email', jmap_id: em.id, reference_id: emailRefId });
   }
   for (const att of attList) {
-    const attUrl = fillDownloadTemplate(downloadUrl, { accountId, blobId: att.blobId, name: att.name, type: att.type });
-    const attBuf = await jmapDownloadBlob(fetchImpl, attUrl, token, maxAttachmentBytes);
-    const capAtt = captureReference(store, {
-      zone,
-      topic,
-      filename: att.name,
-      mime: att.type,
-      rawBase64: attBuf.toString('base64'),
-      issuer: formatAddressList(em.from),
-      docDate: em.receivedAt ? String(em.receivedAt).slice(0, 10) : null,
-      parentRefId: emailRefId,
-      goalIds,
-      source: 'fastmail_intake',
-    });
+    const capAtt = await captureAttachmentSafe(store, { ...ctx, _emailRefId: emailRefId }, em, att);
+    if (capAtt.blocked) {
+      summary.quarantined = (summary.quarantined || 0) + 1;
+      summary.items.push({ status: 'quarantined', kind: 'attachment', filename: att.name, reason: capAtt.blocked });
+      continue;
+    }
     if (emailRefId) linkAttachmentToParent(store, { zone, topic, emailRefId, attachmentRefId: capAtt.record.id });
     if (capAtt.status === 'captured') summary.captured_attachments += 1;
     else summary.duplicates += 1;
@@ -183,37 +207,46 @@ export async function pullFastmailReferences(store, opts = {}) {
     );
   }
 
-  const session = await jmapFetchJson(fetchImpl, sessionUrl, token);
+  const jmapOpts = { allowLoopbackForTest: Boolean(opts.allowLoopbackForTest) };
+  const session = await jmapFetchJson(fetchImpl, sessionUrl, token, null, jmapOpts);
   const accountId = session?.primaryAccounts?.['urn:ietf:params:jmap:mail'];
   if (!accountId || !session.apiUrl || !session.downloadUrl) {
     throw new Refusal('network', 'Fastmail JMAP session is missing mail accountId, apiUrl, or downloadUrl.');
   }
-  const mailboxId = await resolveFastmailMailbox(fetchImpl, session.apiUrl, token, accountId, mailbox);
+  assertAllowedJmapUrl(session.apiUrl, jmapOpts);
+  assertAllowedJmapUrl(session.downloadUrl, jmapOpts);
+  const mailboxId = await resolveFastmailMailbox(fetchImpl, session.apiUrl, token, accountId, mailbox, jmapOpts);
   const filter = {};
   if (mailboxId) filter.inMailbox = mailboxId;
   if (opts.query) filter.text = String(opts.query);
   if (opts.since) filter.after = String(opts.since);
 
   const clampedLimit = Math.max(1, Math.min(Number(opts.limit) || DEFAULT_MAX_EMAILS, 200));
-  const qResp = await jmapFetchJson(fetchImpl, session.apiUrl, token, {
-    using: JMAP_USING,
-    methodCalls: [
-      [
-        'Email/query',
-        { accountId, filter, sort: [{ property: 'receivedAt', isAscending: false }], limit: clampedLimit },
-        'q0',
+  const qResp = await jmapFetchJson(
+    fetchImpl,
+    session.apiUrl,
+    token,
+    {
+      using: JMAP_USING,
+      methodCalls: [
+        [
+          'Email/query',
+          { accountId, filter, sort: [{ property: 'receivedAt', isAscending: false }], limit: clampedLimit },
+          'q0',
+        ],
+        [
+          'Email/get',
+          {
+            accountId,
+            '#ids': { resultOf: 'q0', name: 'Email/query', path: '/ids' },
+            properties: ['id', 'blobId', 'messageId', 'subject', 'from', 'to', 'receivedAt', 'attachments'],
+          },
+          'g0',
+        ],
       ],
-      [
-        'Email/get',
-        {
-          accountId,
-          '#ids': { resultOf: 'q0', name: 'Email/query', path: '/ids' },
-          properties: ['id', 'blobId', 'messageId', 'subject', 'from', 'to', 'receivedAt', 'attachments'],
-        },
-        'g0',
-      ],
-    ],
-  });
+    },
+    jmapOpts,
+  );
   const emails = findMethodResponse(qResp, 'Email/get', 'g0').list || [];
   const summary = {
     zone,
@@ -223,6 +256,7 @@ export async function pullFastmailReferences(store, opts = {}) {
     captured_attachments: 0,
     duplicates: 0,
     skipped_tier1: 0,
+    quarantined: 0,
     items: [],
   };
   const ctx = {
@@ -236,6 +270,8 @@ export async function pullFastmailReferences(store, opts = {}) {
     token,
     maxAttachmentBytes: opts.maxAttachmentBytes || DEFAULT_MAX_ATTACHMENT_BYTES,
     fetchImpl,
+    jmapOpts,
+    screenPromptInjection: Boolean(opts.screenPromptInjection),
     summary,
   };
   for (const em of emails) await processFastmailEmail(store, ctx, em);

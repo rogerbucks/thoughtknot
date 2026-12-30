@@ -46,8 +46,18 @@ async function captureFastmailStage(store, { zone, watcher, fetchImpl, settingsS
     fetchImpl,
     settingsStore,
     tier1Markers,
+    screenPromptInjection: true,
   });
   for (const entry of fm.items || []) {
+    if (entry.status === 'quarantined') {
+      quarantined.push({
+        external_id: entry.jmap_id || '',
+        title: entry.filename || '',
+        code: entry.reason,
+        reason: 'Blocked before save by pre-save screening.',
+      });
+      continue;
+    }
     if (entry.status !== 'captured' || !entry.reference_id) {
       if (entry.status === 'duplicate') duplicates.push(entry.reference_id);
       continue;
@@ -110,7 +120,10 @@ async function captureFeedStage(store, ctx) {
       continue;
     }
     const clean = check.item;
-    if (zone === 'research' && detectTier1Marker([clean.title, clean.summary, clean.issuer], tier1Markers)) {
+    if (
+      zone === 'research' &&
+      detectTier1Marker([clean.title, clean.summary, clean.body, clean.issuer], tier1Markers)
+    ) {
       skippedTier1 += 1;
       continue;
     }

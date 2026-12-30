@@ -51,7 +51,11 @@ function dispatch(server, { method = 'GET', url = '/', headers = {}, body } = {}
 
 test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind HttpOnly cookie + CSRF + Origin, and enforces Confirm digest', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-srv-'));
-  const { server, accessSecret } = createStudioServer({ vaultRoot: dir, autoLockMs: 0 });
+  const { server, accessSecret } = createStudioServer({
+    vaultRoot: dir,
+    configDir: path.join(dir, '.cfg'),
+    autoLockMs: 0,
+  });
 
   try {
     // 1. HTML contains ZERO secret tokens and strict CSP without unsafe-inline scripts.
@@ -250,7 +254,11 @@ test('studio_app_delete refuses missing expectedEtag on live SQLCipher Mission s
       throw new Error('should not be called without expectedEtag');
     },
   };
-  const { server, accessSecret } = createStudioServer({ vaultRoot: dir, sqlcipher: fakeSqlCipher });
+  const { server, accessSecret } = createStudioServer({
+    vaultRoot: dir,
+    configDir: path.join(dir, '.cfg'),
+    sqlcipher: fakeSqlCipher,
+  });
   try {
     const loginRes = await dispatch(server, { method: 'POST', url: '/api/auth/login', body: { secret: accessSecret } });
     const cookie = String(loginRes.headers['set-cookie']).split(';')[0];

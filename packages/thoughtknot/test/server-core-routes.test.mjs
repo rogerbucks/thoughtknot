@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
+import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
@@ -196,13 +197,21 @@ test('Stage 2 Core HTTP endpoints enforce session/CSRF, CRUD + CAS rev, queries,
     });
     assert.equal(eRes.status, 201);
 
-    const aiOfficial = await reqJson(env.baseUrl, '/api/core/research/edges/edge-1', {
-      method: 'PATCH',
-      cookie,
-      csrf,
-      body: { expected_rev: 1, actor_kind: 'ai', patch: { trust_status: 'official' } },
-    });
-    assert.equal(aiOfficial.status, 403);
+    const aiOfficial = await dispatchMcpCoreRequest(
+      1,
+      {
+        method: 'PATCH',
+        path: '/edges/edge-1',
+        body: {
+          expected_rev: 1,
+          actor_kind: 'human',
+          confirm_digest: computeConfirmDigest(eRes.data.edge),
+          patch: { trust_status: 'official' },
+        },
+      },
+      { coordinator: env.srv.coordinator },
+    );
+    assert.equal(aiOfficial.result.structuredContent.status, 403);
 
     const digest = computeConfirmDigest(eRes.data.edge);
     const humanOfficial = await reqJson(env.baseUrl, '/api/core/research/edges/edge-1', {
@@ -215,13 +224,16 @@ test('Stage 2 Core HTTP endpoints enforce session/CSRF, CRUD + CAS rev, queries,
     assert.equal(humanOfficial.data.edge.trust_status, 'official');
 
     // View overrides CRUD + AI default refusal
-    const aiDefaultVo = await reqJson(env.baseUrl, '/api/core/research/view-overrides', {
-      method: 'POST',
-      cookie,
-      csrf,
-      body: { target_container_id: 'map-root', owner_id: 'default', layout_mode: 'grid', actor_kind: 'ai' },
-    });
-    assert.equal(aiDefaultVo.status, 403);
+    const aiDefaultVo = await dispatchMcpCoreRequest(
+      2,
+      {
+        method: 'POST',
+        path: '/view-overrides',
+        body: { target_container_id: 'map-root', owner_id: 'default', layout_mode: 'grid', actor_kind: 'human' },
+      },
+      { coordinator: env.srv.coordinator },
+    );
+    assert.equal(aiDefaultVo.result.structuredContent.status, 403);
 
     const voRes = await reqJson(env.baseUrl, '/api/core/research/view-overrides', {
       method: 'POST',
@@ -317,13 +329,16 @@ test('Stage 2 Core HTTP endpoints enforce session/CSRF, CRUD + CAS rev, queries,
     assert.equal(closed.status, 200);
     assert.equal(closed.data.surface.bin_state, 'binned');
 
-    const aiPromote = await reqJson(env.baseUrl, '/api/core/research/surfaces/promote', {
-      method: 'POST',
-      cookie,
-      csrf,
-      body: { table: 'nodes', id: 'eph-1', expected_rev: closed.data.surface.rev, actor_kind: 'ai' },
-    });
-    assert.equal(aiPromote.status, 403);
+    const aiPromote = await dispatchMcpCoreRequest(
+      3,
+      {
+        method: 'POST',
+        path: '/surfaces/promote',
+        body: { table: 'nodes', id: 'eph-1', expected_rev: closed.data.surface.rev, actor_kind: 'human' },
+      },
+      { coordinator: env.srv.coordinator },
+    );
+    assert.equal(aiPromote.result.structuredContent.status, 403);
 
     const promoted = await reqJson(env.baseUrl, '/api/core/research/surfaces/promote', {
       method: 'POST',
@@ -350,13 +365,16 @@ test('Stage 2 Core HTTP endpoints enforce session/CSRF, CRUD + CAS rev, queries,
     assert.ok(revs.data.revisions.length >= 2);
     const firstRevId = revs.data.revisions[0].rev_id;
 
-    const aiRevert = await reqJson(env.baseUrl, '/api/core/research/revisions/revert', {
-      method: 'POST',
-      cookie,
-      csrf,
-      body: { record_id: 'note-1', target_rev_id: firstRevId, actor_kind: 'ai' },
-    });
-    assert.equal(aiRevert.status, 403);
+    const aiRevert = await dispatchMcpCoreRequest(
+      4,
+      {
+        method: 'POST',
+        path: '/revisions/revert',
+        body: { record_id: 'note-1', target_rev_id: firstRevId, actor_kind: 'human' },
+      },
+      { coordinator: env.srv.coordinator },
+    );
+    assert.equal(aiRevert.result.structuredContent.status, 403);
 
     const reverted = await reqJson(env.baseUrl, '/api/core/research/revisions/revert', {
       method: 'POST',

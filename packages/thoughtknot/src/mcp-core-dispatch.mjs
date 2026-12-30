@@ -3,11 +3,13 @@
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
+import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
 import { statusForRefusal } from './server-static.mjs';
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
+const PRIVILEGED_ROUTE_RE = /\/(?:compact|revert)(?:\/|$)|\/surfaces(?:\/[^/]+)?\/promote(?:\/|$)/i;
 
 function normalizeCorePath(rawPath) {
   if (typeof rawPath !== 'string' || !rawPath) {
@@ -37,12 +39,33 @@ function normalizeCorePath(rawPath) {
   return rawPath;
 }
 
+function assertMcpRouteAllowed(url) {
+  if (url.searchParams.get('purge') === 'true') {
+    throw new Refusal('forbidden', 'Privileged purge route is not allowed over MCP.');
+  }
+  const pathPart = url.pathname.toLowerCase();
+  if (PRIVILEGED_ROUTE_RE.test(pathPart)) {
+    throw new Refusal('forbidden', 'Privileged route is not allowed over MCP.');
+  }
+}
+
+function sanitizeMcpBody(body) {
+  if (body === undefined) return undefined;
+  const clean = { ...body };
+  delete clean.actor_kind;
+  delete clean.confirm_digest;
+  delete clean.purge;
+  return clean;
+}
+
 function makeInMemoryReq(method, body) {
-  const hasBody = method !== 'GET' && method !== 'DELETE' && body !== undefined;
-  const raw = hasBody ? Buffer.from(JSON.stringify(body), 'utf8') : null;
+  const sanitized = sanitizeMcpBody(body);
+  const hasBody = method !== 'GET' && method !== 'DELETE' && sanitized !== undefined;
+  const raw = hasBody ? Buffer.from(JSON.stringify(sanitized), 'utf8') : null;
   const req = Readable.from(raw ? [raw] : []);
   req.method = method;
-  req.headers = { 'content-type': 'application/json', 'x-thoughtknot-actor-kind': 'human' };
+  req._trustedActorKind = 'ai';
+  req.headers = { 'content-type': 'application/json', 'x-thoughtknot-actor-kind': 'ai' };
   return req;
 }
 
@@ -92,6 +115,7 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
       throw new Refusal('schema', 'Core API body must be a JSON object.');
     }
     const url = new URL(`/api/core/research${rawPath}`, 'http://127.0.0.1');
+    assertMcpRouteAllowed(url);
     const req = makeInMemoryReq(method, args.body);
     const res = makeInMemoryRes();
     const handled = await handleCoreRoutes({
@@ -127,4 +151,49 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
     const message = mapped ? mapped.message : 'Internal Core error.';
     return structuredFailure(id, status, code, message);
   }
+}
+
+export function handleReferenceTools(id, toolName, args, { store, zone = 'research' }) {
+  if (toolName === 'thoughtknot_capture_reference') {
+    const out = captureReference(store, { ...args, zone, source: 'mcp_reference_capture' });
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        content: [
+          {
+            type: 'text',
+            text: `${out.status === 'duplicate' ? 'Duplicate reference' : 'Captured reference'} sources/${out.record.id} (trust_status="${out.record.trust_status}").`,
+          },
+        ],
+        structuredContent: out,
+      },
+    };
+  }
+  if (toolName === 'thoughtknot_cite_reference') {
+    const out = citeReference(store, {
+      zone,
+      referenceId: String(args.referenceId || ''),
+      targetCollection: String(args.targetCollection || ''),
+      targetId: String(args.targetId || ''),
+      topic: args.topic ? String(args.topic) : null,
+      spanId: args.spanId ? String(args.spanId) : null,
+      quote: args.quote ? String(args.quote) : '',
+      why: args.why ? String(args.why) : '',
+    });
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        content: [
+          {
+            type: 'text',
+            text: `Cited sources/${args.referenceId} from ${args.targetCollection}/${args.targetId} (${out.domain}, trust_status="not checked").`,
+          },
+        ],
+        structuredContent: out,
+      },
+    };
+  }
+  return null;
 }

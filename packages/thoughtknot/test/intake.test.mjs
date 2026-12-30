@@ -315,7 +315,11 @@ test('quarantine refuses symlinks without following targets and HTTP intake rout
   const dir = makeTempVault();
   const outsideFile = path.join(dir, 'outside-target.md');
   fs.writeFileSync(outsideFile, 'Outside secret that must never be indexed.\n');
-  const { server, accessSecret } = createStudioServer({ vaultRoot: dir, autoLockMs: 0 });
+  const { server, accessSecret } = createStudioServer({
+    vaultRoot: dir,
+    configDir: path.join(dir, '.cfg'),
+    autoLockMs: 0,
+  });
 
   const dispatch = ({ method = 'GET', url = '/', headers = {}, body } = {}) =>
     new Promise((resolve) => {

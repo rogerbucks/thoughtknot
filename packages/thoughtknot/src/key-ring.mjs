@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -147,8 +148,8 @@ export const LEGACY_RESEARCH_KEYCHAIN_SERVICE = 'thoughtknot.studio.research';
 export class MacOsKeychainProvider {
   constructor({ service = 'thoughtknot.research', account = 'default', execFileImpl = execFileSync } = {}) {
     this.kind = 'macos-keychain';
-    this.service = service;
-    this.account = account;
+    this.service = validateKeychainIdentifier(service, { label: 'Keychain service' });
+    this.account = validateKeychainAccount(account, { label: 'Keychain account' });
     this._execFile = execFileImpl;
   }
 

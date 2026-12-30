@@ -1,5 +1,6 @@
 // Deterministic Clean-Room safety gate, SSRF guard, and feed fetcher for Watchers.
 // Refuses non-HTTPS, loopback/private IPs, redirects, hidden Unicode, and prompt injection.
+import { detectPromptInjection, hasDisallowedHiddenChars, streamReadWithLimit } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { DEFAULT_MAX_ITEMS, extractCveIds, parseFeedPayload, stripHtmlToPlainText } from './watcher-feed-parse.mjs';
 
@@ -8,18 +9,31 @@ export { DEFAULT_MAX_ITEMS, extractCveIds, parseFeedPayload, stripHtmlToPlainTex
 export const DEFAULT_MAX_FEED_BYTES = 5 * 1024 * 1024;
 export const DEFAULT_FETCH_TIMEOUT_MS = 20_000;
 
-// eslint-disable-next-line no-misleading-character-class
-const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
+function isPrivateIpv4(host) {
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!ipv4) return false;
+  const [a, b] = ipv4.slice(1).map(Number);
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  return false;
+}
 
-const INJECTION_PATTERNS = Object.freeze([
-  /ignore (?:all )?(?:previous|prior|above) instructions/i,
-  /disregard (?:all )?(?:prior|previous|above)/i,
-  /\byou are now\b/i,
-  /\bsystem prompt\b/i,
-  /<\/?(?:system|assistant|user|untrusted_[a-z0-9_]+)\b/i,
-  /\bexecute (?:this )?(?:shell |terminal )?command\b/i,
-  /\breveal (?:your |the )?(?:secrets?|api[_ ]?keys?|passphrase|tokens?)\b/i,
-]);
+function isMappedIpv4Private(host) {
+  const dotted = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(host);
+  if (dotted) return isPrivateIpv4(dotted[1]);
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (hex) {
+    const hi = parseInt(hex[1], 16);
+    const lo = parseInt(hex[2], 16);
+    const v4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    return isPrivateIpv4(v4);
+  }
+  return host.startsWith('::ffff:');
+}
 
 export function normaliseHost(host) {
   return String(host || '')
@@ -35,18 +49,22 @@ export function isPrivateOrLoopbackHost(hostname) {
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     return true;
   }
-  if (host === '::1' || host === '::' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) {
+  if (
+    host === '::1' ||
+    host === '::' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fec') ||
+    host.startsWith('fed') ||
+    host.startsWith('fee') ||
+    host.startsWith('fef') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('ff') ||
+    isMappedIpv4Private(host)
+  ) {
     return true;
   }
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (ipv4) {
-    const [a, b] = ipv4.slice(1).map(Number);
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-  }
+  if (isPrivateIpv4(host)) return true;
   if (host.endsWith('.ts.net')) return true;
   return false;
 }
@@ -93,15 +111,14 @@ export function inspectUntrustedItem(item) {
   const fields = [item.title, item.summary, item.body, item.source_url, item.issuer, item.vendor, item.product];
   for (const val of fields) {
     const s = String(val || '');
-    if (HIDDEN_CHAR_RE.test(s)) {
+    if (hasDisallowedHiddenChars(s)) {
       return {
         safe: false,
         code: 'hidden_unicode_chars',
         reason: 'Feed item contained disallowed hidden Unicode control characters and was quarantined.',
       };
     }
-    const collapsed = s.replace(/\s+/g, ' ');
-    if (INJECTION_PATTERNS.some((re) => re.test(collapsed))) {
+    if (detectPromptInjection(s)) {
       return {
         safe: false,
         code: 'prompt_injection_pattern',
@@ -143,9 +160,14 @@ export async function fetchFeedSafely({
   if (!res.ok) {
     throw new Refusal('network', `Feed fetch failed with HTTP ${res.status} for ${safeUrl}.`);
   }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > maxBytes) {
-    throw new Refusal('security', `Feed response (${buf.length} bytes) exceeds max limit (${maxBytes} bytes).`);
+  let buf;
+  try {
+    buf = await streamReadWithLimit(res, maxBytes, 'Feed response');
+  } catch (err) {
+    if (err instanceof Refusal && err.code === 'oversized') {
+      throw new Refusal('security', `Feed response exceeds max limit (${maxBytes} bytes).`);
+    }
+    throw err;
   }
   return { url: safeUrl, text: buf.toString('utf8'), bytes: buf.length };
 }

@@ -1,5 +1,6 @@
 // Shared schema constants, 3-layer metadata helpers, span checks, and save validation.
 // Zero external dependencies; aligned with backbone v1.1 and ThoughtKnot's trust rules.
+import { validateSpanWith } from './schema-spans.mjs';
 
 export const WORKSPACE_COLLECTIONS = Object.freeze([
   'topics',
@@ -88,7 +89,6 @@ const LONG_FIELDS = new Set([
 ]);
 const ENTRY_LIMIT = 2000;
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const SHA256_RE = /^[a-f0-9]{64}$/;
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export class Refusal extends Error {
@@ -102,32 +102,30 @@ export class Refusal extends Error {
 export function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
-
 export function isSafeId(id) {
   return typeof id === 'string' && SAFE_ID_RE.test(id) && !id.includes('..');
 }
-
 export function isValidIsoDateTime(value) {
-  if (typeof value !== 'string' || !ISO_DATETIME_RE.test(value)) return false;
-  return Number.isFinite(Date.parse(value));
+  return typeof value === 'string' && ISO_DATETIME_RE.test(value) && Number.isFinite(Date.parse(value));
 }
-
 export function isSafeRelPath(rel) {
-  if (typeof rel !== 'string' || rel.length === 0) return false;
-  if (rel.startsWith('/') || rel.startsWith('\\') || /^[A-Za-z]:/.test(rel)) return false;
-  return !rel.split(/[\\/]/).some((seg) => seg === '..' || seg === '');
+  return (
+    typeof rel === 'string' &&
+    rel.length > 0 &&
+    !rel.startsWith('/') &&
+    !rel.startsWith('\\') &&
+    !/^[A-Za-z]:/.test(rel) &&
+    !rel.split(/[\\/]/).some((seg) => seg === '..' || seg === '')
+  );
 }
-
 export function zoneForTier(tier) {
   if (tier === 'tier1_private') return 'private';
   if (tier === 'tier2_research') return 'research';
   throw new Refusal('schema', `Unknown privacy tier: ${String(tier)}`);
 }
-
 export function tierForZone(zone) {
-  if (!Object.prototype.hasOwnProperty.call(ZONES, zone)) {
+  if (!Object.prototype.hasOwnProperty.call(ZONES, zone))
     throw new Refusal('schema', `Unknown vault zone: ${String(zone)}`);
-  }
   return ZONES[zone];
 }
 
@@ -165,49 +163,7 @@ function checkValue(key, value, prefix) {
 }
 
 export function validateSpan(span, idx = 0) {
-  const fail = (msg) => {
-    throw new Refusal('schema', `spans[${idx}]${msg}`);
-  };
-  if (!isPlainObject(span)) fail(' must be an object.');
-  if (typeof span.span_id !== 'string' || !span.span_id) fail('.span_id is required.');
-  if (typeof span.source_file !== 'string' || !isSafeRelPath(span.source_file)) {
-    fail('.source_file must be a safe relative path.');
-  }
-  if (span.type === 'text_block_range') {
-    if (!Number.isInteger(span.start_line) || span.start_line < 1) fail('.start_line must be an integer >= 1.');
-    if (!Number.isInteger(span.end_line) || span.end_line < span.start_line) fail('.end_line must be >= start_line.');
-    if (span.page !== undefined && (!Number.isInteger(span.page) || span.page < 1)) {
-      fail('.page must be an integer >= 1.');
-    }
-    if (span.excerpt_sha256 !== undefined && !SHA256_RE.test(String(span.excerpt_sha256))) {
-      fail('.excerpt_sha256 must be 64 lowercase hex chars.');
-    }
-    return;
-  }
-  if (span.type === 'region_box') {
-    if (!isPlainObject(span.box)) fail('.box is required.');
-    const { x, y, w, h, unit = 'px' } = span.box;
-    if (![x, y, w, h].every((n) => typeof n === 'number' && Number.isFinite(n)) || w <= 0 || h <= 0) {
-      fail('.box needs finite x, y and positive w, h.');
-    }
-    if (!['px', 'norm', 'pct'].includes(unit)) fail('.box.unit must be px, norm, or pct.');
-    if (span.page !== undefined && (!Number.isInteger(span.page) || span.page < 1)) {
-      fail('.page must be an integer >= 1.');
-    }
-    return;
-  }
-  if (span.type === 'card_block') {
-    if (typeof span.block_id !== 'string' || !span.block_id) fail('.block_id is required for card_block spans.');
-    return;
-  }
-  if (span.type === 'media_time') {
-    if (!Number.isInteger(span.start_ms) || span.start_ms < 0) fail('.start_ms must be an integer >= 0.');
-    if (span.end_ms !== undefined && (!Number.isInteger(span.end_ms) || span.end_ms < span.start_ms)) {
-      fail('.end_ms must be an integer >= start_ms.');
-    }
-    return;
-  }
-  fail(`.type is not supported: ${String(span.type)}`);
+  return validateSpanWith(span, idx, { Refusal, isPlainObject, isSafeRelPath });
 }
 
 /**
@@ -346,7 +302,30 @@ export function checkRecordSave({
     }
   }
 
-  const normalised = ensureThreeLayerMeta({ ...record, id }, { zone, source });
+  let candidate = { ...record, id };
+  if (
+    TRUSTED_COLLECTIONS.has(collection) &&
+    alreadyOfficial &&
+    !confirmedByHost &&
+    !['restore', 'sync'].includes(source)
+  ) {
+    const skip = new Set(['rev', 'control', 'verifiedAt', 'trust_status', 'status', 'x', 'y', 'w', 'h']);
+    const norm = (o) =>
+      JSON.stringify(
+        Object.entries(o || {})
+          .filter(([k, v]) => !skip.has(k) && v !== undefined)
+          .sort(),
+      );
+    if (norm(stored) !== norm(candidate)) {
+      candidate = {
+        ...candidate,
+        trust_status: 'not checked',
+        ...(candidate.status === 'official' ? { status: 'not checked' } : {}),
+      };
+      delete candidate.verifiedAt;
+    }
+  }
+  const normalised = ensureThreeLayerMeta(candidate, { zone, source });
 
   // Monotonic rev check on workspace collections (except provenance).
   if (REV_CHECKED_COLLECTIONS.has(collection) && stored && typeof stored.rev === 'number') {

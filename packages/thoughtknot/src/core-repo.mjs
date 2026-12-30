@@ -30,34 +30,18 @@ import {
   sha256Canonical,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
+import {
+  NODE_EDITABLE_FIELDS,
+  NODE_SUBSTANTIVE_FIELDS,
+  applyOfficialDemotion,
+  validateContentMediaBlocks,
+} from './core-security.mjs';
+import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
-const NODE_EDITABLE = new Set([
-  'title',
-  'topic',
-  'context_id',
-  'lifecycle_status',
-  'trust_status',
-  'verified_at',
-  'default_layout',
-  'default_chrome',
-  'nesting_style',
-  'source_query',
-  'query_grammar',
-  'inspector_binding',
-  'inspector_hint',
-  'representations',
-  'content_json',
-  'properties_json',
-  'persistence',
-  'bin_state',
-  'closed_at',
-  'expires_at',
-  'valid_from',
-  'valid_to',
-]);
+const NODE_EDITABLE = NODE_EDITABLE_FIELDS;
 
 function toJsonStr(val, fallback = '{}') {
   if (val === undefined) return fallback;
@@ -98,6 +82,7 @@ export class CoreRepository {
     }
     const contentJson = toJsonStr(input.content_json, '{}');
     assertLensNoData(input.role, contentJson);
+    validateContentMediaBlocks(contentJson, this.privacyTier, validateMediaBlocks);
 
     const row = {
       id,
@@ -223,7 +208,11 @@ export class CoreRepository {
       const nextG = 'query_grammar' in updates ? updates.query_grammar : existing.query_grammar;
       if (nextQ !== null) validateDeclarativeQuery(nextQ, nextG, { privacyTier: this.privacyTier });
     }
-    if ('content_json' in updates) assertLensNoData(existing.role, updates.content_json);
+    if ('content_json' in updates) {
+      assertLensNoData(existing.role, updates.content_json);
+      validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
+    }
+    applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS);
 
     const next = {
       ...existing,

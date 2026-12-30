@@ -19,6 +19,7 @@ import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
+import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { PasskeyAuthService } from './passkey-auth.mjs';
 import { Refusal } from './schema.mjs';
@@ -86,7 +87,7 @@ function requireSession(req, method, sessions) {
 
 async function dispatchRequest(req, res, deps) {
   const method = (req.method || 'GET').toUpperCase();
-  const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+  const isHttps = isTrustedHttpsRequest(req);
   if (isHttps) res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
   try {
     checkOriginAndHost(req, method);
@@ -146,6 +147,34 @@ function wirePrivateSqliteLifecycle(store, coordinator) {
   };
 }
 
+function createServerStores({
+  resolvedVaultRoot,
+  researchKeyProvider,
+  researchKeyHex,
+  sqlcipher,
+  appSettings,
+  autoLockMs,
+  fetchImpl,
+}) {
+  const coordinator = new StudioSqliteCoordinator({
+    vaultRoot: resolvedVaultRoot,
+    ownerRole: 'server',
+    keyProvider: researchKeyProvider,
+    keyHex: researchKeyHex,
+  });
+  const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex);
+  const httpSqlCipher =
+    !sqlcipher && !explicitSqlite
+      ? resolveConfiguredSqlCipherAdapter({ appSettings, readKeychainSecret, fetchImpl })
+      : null;
+  const store =
+    coordinator.researchDb && !httpSqlCipher
+      ? new SqliteVaultStore(resolvedVaultRoot, { coordinator, autoLockMs })
+      : new VaultStore(resolvedVaultRoot, { autoLockMs, keepIndexOpen: true });
+  wirePrivateSqliteLifecycle(store, coordinator);
+  return { coordinator, store, sqlcipherAdapter: sqlcipher || httpSqlCipher || coordinator.missionAdapter || null };
+}
+
 export function createStudioServer({
   vaultRoot = resolveDefaultVaultRoot(),
   accessSecret = process.env.THOUGHTKNOT_SESSION_SECRET || crypto.randomBytes(24).toString('hex'),
@@ -171,23 +200,15 @@ export function createStudioServer({
   const getSetupStatus = () =>
     inspectSetupState({ vaultRoot: resolvedVaultRoot, configDir: appSettings.configDir, vaultExistedBeforeBoot });
   const tlsOpts = loadTlsOptions({ tls, tlsCertPath, tlsKeyPath, settingsStore: appSettings });
-  const coordinator = new StudioSqliteCoordinator({
-    vaultRoot: resolvedVaultRoot,
-    ownerRole: 'server',
-    keyProvider: researchKeyProvider,
-    keyHex: researchKeyHex,
+  const { coordinator, store, sqlcipherAdapter } = createServerStores({
+    resolvedVaultRoot,
+    researchKeyProvider,
+    researchKeyHex,
+    sqlcipher,
+    appSettings,
+    autoLockMs,
+    fetchImpl,
   });
-  const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex);
-  const httpSqlCipher =
-    !sqlcipher && !explicitSqlite
-      ? resolveConfiguredSqlCipherAdapter({ appSettings, readKeychainSecret, fetchImpl })
-      : null;
-  const store =
-    coordinator.researchDb && !httpSqlCipher
-      ? new SqliteVaultStore(resolvedVaultRoot, { coordinator, autoLockMs })
-      : new VaultStore(resolvedVaultRoot, { autoLockMs, keepIndexOpen: true });
-  wirePrivateSqliteLifecycle(store, coordinator);
-  const sqlcipherAdapter = sqlcipher || httpSqlCipher || coordinator.missionAdapter || null;
   const studioRpc = createStudioMcpHandler({
     vaultRoot: resolvedVaultRoot,
     store,
@@ -200,6 +221,7 @@ export function createStudioServer({
   });
   const sseClients = new Set();
   const sessions = new Map();
+  const loginLimiter = createLoginRateLimiter();
   const broadcastSse = (evt) => {
     const payload = `data: ${JSON.stringify(evt)}\n\n`;
     for (const res of sseClients) {
@@ -231,6 +253,7 @@ export function createStudioServer({
     studioRpc,
     sseClients,
     sessions,
+    loginLimiter,
     fetchImpl,
   };
   const watcherScheduler = startWatchers
@@ -279,7 +302,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const host = process.env.THOUGHTKNOT_BIND_HOST || '127.0.0.1';
   const vaultRoot = resolveDefaultVaultRoot(os.homedir());
   const explicitSecret = process.env.THOUGHTKNOT_SESSION_SECRET || '';
-  const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret });
+  const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret || undefined });
 
   const shutdown = () => {
     store.lockPrivate();

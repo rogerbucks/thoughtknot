@@ -407,7 +407,11 @@ test('Fastmail JMAP pull captures emails and PDF attachments idempotently and sk
 test('MCP reference capture/cite tools enforce Tier 2 boundary and expose References UI tab', async () => {
   const dir = makeTempVault();
   try {
-    const { store, handleRequest } = createStudioMcpHandler({ vaultRoot: dir, mcpBridgeJsPath: '' });
+    const { store, handleRequest } = createStudioMcpHandler({
+      vaultRoot: dir,
+      mcpBridgeJsPath: '',
+      configPath: path.join(dir, '.cfg', 'thoughtknot.json'),
+    });
 
     // Capture reference over MCP.
     const capRes = await handleRequest({

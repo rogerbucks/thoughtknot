@@ -2,16 +2,22 @@
 // Keeps original statements immutable and lets both Research and Planning cite them by ID and span.
 import fs from 'node:fs';
 import path from 'node:path';
+import { REF_OPT_FIELDS, screenReferenceContent } from './core-security.mjs';
 import { sealBuffer } from './crypto-vault.mjs';
 import { buildTextBlockSpans, ensureTopicExists, storeAssetFile } from './intake-spans.mjs';
-import { atomicWriteBuffer, atomicWriteJson, detectMediaKind, ensureDir, sha256Hex } from './intake-validate.mjs';
+import {
+  atomicWriteBuffer,
+  atomicWriteJson,
+  detectEmailHeaderZoneMismatch,
+  detectMediaKind,
+  ensureDir,
+  sha256Hex,
+} from './intake-validate.mjs';
 import { Refusal, isPlainObject, isSafeId, tierForZone } from './schema.mjs';
 import { extractCsvStatement, extractEmailEml, extractPdfText, inferStatementMetadata } from './statement-extract.mjs';
 
 const MAX_NOTE_RECORD_CHARS = 120_000;
 const MAX_PAGE_SPANS = 100;
-// eslint-disable-next-line no-misleading-character-class
-const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
 
 export const RESEARCH_CITING_COLLECTIONS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
 export const PLANNING_CITING_COLLECTIONS = new Set(
@@ -135,21 +141,6 @@ export function findExistingReference(store, zone, { sha256 = null, emailMessage
   return null;
 }
 
-const REF_OPT_FIELDS = [
-  ['refType', 'ref_type'],
-  ['issuer', 'issuer'],
-  ['docDate', 'doc_date'],
-  ['periodStart', 'period_start'],
-  ['periodEnd', 'period_end'],
-  ['emailMessageId', 'email_message_id'],
-  ['subject', 'subject'],
-  ['from', 'from'],
-  ['to', 'to'],
-  ['accountRef', 'account_ref'],
-  ['parentRefId', 'parent_ref_id'],
-  ['supersedes', 'supersedes'],
-];
-
 function buildReferenceMetadata(extractedMeta, opts) {
   const out = { ...extractedMeta };
   for (const [optKey, metaKey] of REF_OPT_FIELDS) {
@@ -230,9 +221,16 @@ export function captureReference(store, opts = {}) {
   const media = detectMediaKind(filename) || { ext: '.txt', kind: 'note', mime: String(opts.mime || 'text/plain') };
   const textForCheck =
     media.kind === 'note' || media.kind === 'email' || media.kind === 'statement' ? rawBuf.toString('utf8') : '';
-  if (textForCheck && HIDDEN_CHAR_RE.test(textForCheck)) {
-    throw new Refusal('security', 'Refused reference containing disallowed hidden Unicode characters.');
-  }
+  screenReferenceContent({
+    zone,
+    mediaKind: media.kind,
+    filename,
+    rawBuf,
+    textForCheck,
+    screenPromptInjection: Boolean(opts.screenPromptInjection),
+    detectHeaderMismatch: detectEmailHeaderZoneMismatch,
+    extractPdf: extractPdfText,
+  });
 
   const sha256 = sha256Hex(rawBuf);
   const dup = findExistingReference(store, zone, { sha256, emailMessageId: opts.emailMessageId || null });
