@@ -19,6 +19,18 @@ The Antigravity MCP App (`packages/thoughtknot/web/mcp-shell.html`, `mcp-app.js`
 Every UI change must update the Antigravity app in the same PR — never land browser-only (`web/index.html`) UI
 changes (target: one shared UI, see #3161).
 
+## Board card
+
+Keep the issue's card on the project board current. Add a label, and `project-status.yml` moves the card and removes the
+label:
+
+- `assessing`: as soon as you pick up the issue, before you read the code.
+- `awaiting-feedback`: when a question for Roger holds the issue up. Ask the question too, because the label does not.
+- `in-progress`: when Roger has answered and work resumes. Opening a pull request that says `Closes #N` or `Part of #N`
+  also does this.
+
+`gh api -X POST repos/{owner}/{repo}/issues/N/labels -f 'labels[]=assessing'`
+
 ## Pull requests
 
 Work in a sibling git worktree (never edit the primary checkout directly). Merge commits only, never squash. Sign off
