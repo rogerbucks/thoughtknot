@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { listBin } from '../src/core-repo-bin.mjs';
+import { listBin, putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
@@ -692,6 +692,63 @@ test('the older file-based store also leaves the check alone when nothing change
   assert.equal(store.get('research', 'items', 'roses').trust_status, 'official');
   save({ id: 'roses', name: 'Other', rev: 3, trust_status: 'not checked' });
   assert.equal(store.get('research', 'items', 'roses').trust_status, 'not checked');
+});
+
+test('an item that moved up when its note was deleted has a place of its own to save', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const { studioDb } = store._requireRepo('research');
+  const save = (record, source = 'mcp_app') =>
+    store.save({
+      zone: 'research',
+      collection: 'placements',
+      id: record.id,
+      record: { topic: 'garden', ...record },
+      source,
+    });
+  put(store, 'research', 'topics', { id: 'shed', name: 'Shed', role: 'container', default_layout: 'spatial' });
+  save({ id: 'beds-in-shed', parent_id: 'topics/shed', child_id: 'sections/beds', order_idx: 0 });
+  save({ id: 'roses-in-beds', page: 'beds', at: 4, el: { c: 'items', id: 'roses' }, order_idx: 4 });
+  const roses = () => store.list('research', 'placements').filter((p) => String(p.el?.id) === 'roses');
+  const shed = store.get('research', 'placements', 'beds-in-shed').parent_id;
+  store.delete('research', 'sections', 'beds');
+  const [moved] = roses();
+  assert.equal(moved.parent_id, shed);
+  assert.notEqual(moved.id, 'roses-in-beds');
+  assert.equal(moved.page, undefined);
+  save({ ...moved, order_idx: 9 });
+  assert.deepEqual(
+    roses().map((p) => [p.parent_id, p.order_idx]),
+    [[shed, 9]],
+  );
+  const again = { id: 'roses', name: 'Roses', topic: 'garden', parent_id: 'topics/shed', order_idx: 2 };
+  assert.equal((await app.call('thoughtknot_propose_note', again)).result.isError, undefined);
+  assert.equal(roses().length, 1);
+  const beds = listBin(studioDb).items.find((n) => n.title === 'Beds');
+  putBackNode(studioDb, beds.id);
+  assert.deepEqual(
+    roses().map((p) => [p.parent_id, p.id]),
+    [[beds.id, 'roses-in-beds']],
+  );
+});
+
+test('an assistant running intake on a deleted file keeps the file and brings nothing back', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const zoneDir = store.zoneDir('research');
+  const drop = () => {
+    fs.mkdirSync(path.join(zoneDir, 'inbox'), { recursive: true });
+    fs.writeFileSync(path.join(zoneDir, 'inbox', 'soil.md'), 'Soil notes');
+  };
+  const run = async () => (await app.call('thoughtknot_intake_run', { topic: 'garden' })).result.structuredContent;
+  drop();
+  const [{ id, source_file: file }] = (await run()).items;
+  store.delete('research', 'items', id);
+  drop();
+  const again = await run();
+  assert.deepEqual([again.ingested, again.quarantined], [0, 1]);
+  assert.equal(store.get('research', 'items', id), null);
+  assert.ok(fs.existsSync(path.join(zoneDir, file)), 'the deleted item still has its file, for putting back');
 });
 
 test('capturing the same words again does not bring back what the user deleted', async (t) => {

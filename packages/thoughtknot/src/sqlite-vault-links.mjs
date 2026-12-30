@@ -46,6 +46,17 @@ export function mayRevive(source) {
   throw new Refusal('already_exists', 'That id can not be used. Use another one.');
 }
 
+/** What a new place keeps when its item moves up. The app's own id and page number belong to the old place alone. */
+export function propertiesToMove(propertiesJson) {
+  const { _legacy_id: _id, _legacy_collection: _collection, page: _page, at: _at, ...kept } = safeJson(propertiesJson);
+  return canonicalJson(kept);
+}
+
+/** Finds a link or place by its own id or the one the app uses. One that is showing is always chosen over a deleted one. */
+const byEitherId = (table) =>
+  `SELECT * FROM ${table} WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ?
+   ORDER BY deleted_at IS NOT NULL LIMIT 1`;
+
 export function resolveVaultNodeId(db, ref) {
   if (!ref || typeof ref !== 'string') return null;
   const direct = db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(ref);
@@ -98,9 +109,7 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost 
     if (!fromId || !toId) {
       throw new Refusal('not_found', `Relation endpoints not found in nodes: ${rawFrom} -> ${rawTo}`);
     }
-    const existing = db
-      .prepare("SELECT * FROM edges WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
-      .get(id, id);
+    const existing = db.prepare(byEitherId('edges')).get(id, id);
     if (existing?.deleted_at && !mayRevive(source)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
@@ -279,9 +288,7 @@ export function writeVaultPlacement({ studioDb, id, checked, source }) {
       throw new Refusal('not_found', `Placement nodes not found: ${rawParent} -> ${rawChild}`);
     }
     assertValidPlacement(db, parentId, childId);
-    const existing = db
-      .prepare("SELECT * FROM placements WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
-      .get(id, id);
+    const existing = db.prepare(byEitherId('placements')).get(id, id);
     if (existing?.deleted_at && !mayRevive(source)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {

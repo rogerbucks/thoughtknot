@@ -220,6 +220,21 @@ test('what the user moved by hand stays there', (t) => {
   assert.deepEqual([inside('jobs'), inside('shed')], [['seeds'], ['gate', 'rake']], 'still where the user put it');
 });
 
+test('only the user moving an item keeps it where it is, not an assistant', (t) => {
+  const { db, repo, holder, plain, place, inside } = start(t);
+  for (const id of ['plan', 'shed', 'jobs', 'lone']) holder(id);
+  for (const id of ['gate', 'rake']) plain(id);
+  place('plan', 'jobs');
+  place('jobs', 'gate');
+  place('lone', 'rake');
+  repo.softDeleteNode('lone');
+  repo.createPlacement({ parent_id: 'shed', child_id: 'rake' }, { actorKind: 'ai', actorId: 'ai' });
+  repo.softDeleteNode('jobs');
+  softDeletePlacement(db, listPlacements(db, { parentId: 'plan' })[0].id, { actorKind: 'ai' });
+  assert.deepEqual([putBackNode(db, 'lone').stayed, putBackNode(db, 'jobs').stayed], [[], []]);
+  assert.deepEqual([inside('lone'), inside('shed'), inside('jobs')], [['rake'], ['rake'], ['gate']]);
+});
+
 test('a link comes back only when both its ends are back, in either order', (t) => {
   for (const order of [
     ['a', 'b'],

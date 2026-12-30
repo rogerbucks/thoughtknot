@@ -6,6 +6,7 @@ import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { propertiesToMove } from './sqlite-vault-links.mjs';
 
 const DELETED = 'delete/';
 const PUT_BACK = 'putback/';
@@ -136,7 +137,7 @@ function moveContentsUp(db, ctx, { holders, inside, entry }) {
         col_span: place.col_span,
         row_span: place.row_span,
         frozen_snapshot_id: place.frozen_snapshot_id,
-        properties_json: place.properties_json,
+        properties_json: propertiesToMove(place.properties_json),
         // Whoever put it inside still owns its place, so a tool that tidies its own places leaves the user's alone.
         created_by_kind: place.created_by_kind,
       };
@@ -199,15 +200,16 @@ function movedByHand(db, childId, deletion) {
       const last = lastRevision(db, 'placements', id);
       if (last?.op !== 'delete') return true;
       if (last.tx_id.startsWith(PUT_BACK) || isEntryOf(last, childId)) return false;
-      return !last.tx_id.startsWith(DELETED) || movedByHand(db, childId, last);
+      return last.tx_id.startsWith(DELETED) ? movedByHand(db, childId, last) : last.actor_kind === 'human';
     });
   }
   const now = db.prepare('SELECT id FROM placements WHERE child_id = ? AND deleted_at IS NULL').all(childId);
   const added = db.prepare(
-    `SELECT 1 FROM revisions WHERE table_name = 'placements' AND record_id = ? AND op = 'insert' AND rev_id > ?
+    `SELECT actor_kind FROM revisions WHERE table_name = 'placements' AND record_id = ? AND op = 'insert' AND rev_id > ?
      AND tx_id NOT LIKE '${DELETED}%'`,
   );
-  return now.length > 0 && now.every((p) => added.get(p.id, deletion.rev_id));
+  const since = now.map((p) => added.get(p.id, deletion.rev_id));
+  return since.every(Boolean) && since.some((one) => one.actor_kind === 'human');
 }
 
 /** A place, and where later deletions took the item from there. */

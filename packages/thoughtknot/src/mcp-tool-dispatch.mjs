@@ -309,6 +309,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
       topic: args.topic || 'workspace-main',
       goalIds: args.goalId ? [String(args.goalId)] : [],
       omlxClient: omlx,
+      source: 'intake_by_ai',
     });
     return okRes(
       id,
