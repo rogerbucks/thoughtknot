@@ -238,12 +238,12 @@ function renderSubline(ctx, view) {
   const { shown, eff, onClearFilter, onKeepView, activeNode } = view;
   ui.subline.textContent = '';
   const parts = renderUnsaved(ctx);
-  if (shown?.active && canHoldItems(activeNode)) {
+  if (shown?.active) {
     const f = shown.filter || {};
     const tags = (f.tags || []).map((t) => `#${t}`).join(' ');
-    const text = [`Showing ${shown.visibleCount} of ${shown.totalCount}`, view.areaName, tags]
-      .filter(Boolean)
-      .join(' · ');
+    // A plain note holds nothing to count, but a tag pressed on it still sets the filter, so say that it is on.
+    const what = canHoldItems(activeNode) ? `Showing ${shown.visibleCount} of ${shown.totalCount}` : 'Filter on';
+    const text = [what, view.areaName, tags].filter(Boolean).join(' · ');
     parts.push(mk(doc, 'span', 'tk-note-filter', text));
     if (shown.canClear !== false) {
       parts.push(barButton(doc, { key: 'clear-filter', label: 'Clear the filter', text: 'Clear', run: onClearFilter }));

@@ -245,7 +245,7 @@ export function renderTimelineSection(ctx, activeNode, nodesById) {
   });
 }
 
-async function handleDropCapture(ctx, plan) {
+export async function handleDropCapture(ctx, plan) {
   const { doc, hostEl, api, coreBase, loadStage } = ctx;
   const createdIds = [];
   for (const item of plan) {

@@ -120,9 +120,29 @@ export function showUndoToast({ doc = globalThis.document, hostEl, message, onUn
 }
 
 /** UXIN C: Wires Drag-and-Drop and Paste capture listeners onto a Container DOM element. */
-export function bindDropAndPasteCapture({ containerEl, containerId, defaultTopic, getFocusFilter, onCapture }) {
+export function bindDropAndPasteCapture({
+  containerEl,
+  containerId,
+  defaultTopic,
+  getFocusFilter,
+  onCapture,
+  getTarget = () => ({ containerId, defaultTopic }),
+  onRefused = null,
+}) {
   if (!containerEl) return;
+  const capture = (ev, transfer, dropCoords) => {
+    const items = extractCaptureItems(transfer);
+    if (items.length === 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const target = getTarget();
+    if (!target) return void onRefused?.();
+    const activeFocusFilter = getFocusFilter?.() || null;
+    onCapture?.(buildCapturePlan({ ...target, items, activeFocusFilter, dropCoords }));
+  };
   containerEl.addEventListener('dragover', (ev) => {
+    // A note inside this one has already said it will take it.
+    if (ev.defaultPrevented) return containerEl.classList.remove('is-drop-target');
     if (
       ev.dataTransfer?.types?.includes('application/x-tk-tab') ||
       ev.dataTransfer?.types?.includes('application/x-tk-card')
@@ -130,7 +150,7 @@ export function bindDropAndPasteCapture({ containerEl, containerId, defaultTopic
       return;
     }
     ev.preventDefault();
-    containerEl.classList.add('is-drop-target');
+    if (getTarget()) containerEl.classList.add('is-drop-target');
   });
   containerEl.addEventListener('dragleave', () => containerEl.classList.remove('is-drop-target'));
   containerEl.addEventListener('drop', (ev) => {
@@ -138,33 +158,12 @@ export function bindDropAndPasteCapture({ containerEl, containerId, defaultTopic
     if (ev.dataTransfer?.getData?.('application/x-tk-tab') || ev.dataTransfer?.getData?.('application/x-tk-card')) {
       return;
     }
-    const items = extractCaptureItems(ev.dataTransfer);
-    if (items.length === 0) return;
-    ev.preventDefault();
-    ev.stopPropagation();
     const rect = containerEl.getBoundingClientRect?.() || { left: 0, top: 0 };
-    const plan = buildCapturePlan({
-      containerId,
-      items,
-      defaultTopic,
-      activeFocusFilter: getFocusFilter?.() || null,
-      dropCoords: { x: (ev.clientX || 0) - rect.left, y: (ev.clientY || 0) - rect.top },
-    });
-    onCapture?.(plan);
+    capture(ev, ev.dataTransfer, { x: (ev.clientX || 0) - rect.left, y: (ev.clientY || 0) - rect.top });
   });
   containerEl.addEventListener('paste', (ev) => {
     if (ev.target?.isContentEditable || ['INPUT', 'TEXTAREA'].includes(ev.target?.tagName)) return;
-    const items = extractCaptureItems(ev.clipboardData);
-    if (items.length === 0) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const plan = buildCapturePlan({
-      containerId,
-      items,
-      defaultTopic,
-      activeFocusFilter: getFocusFilter?.() || null,
-    });
-    onCapture?.(plan);
+    capture(ev, ev.clipboardData);
   });
 }
 

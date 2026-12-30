@@ -6,6 +6,7 @@ import { extractContainerLeadInfo, renderContainerLeadBody } from './container-r
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
+import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
 
 /** Only a note made to hold others can have items put in it, until step 2d of #3337. */
 export const canHoldItems = (node) => node?.role !== 'element';
@@ -83,13 +84,36 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   ui.treeHost.appendChild(box);
 }
 
-/** The line shown while a title could not be saved. Each one stays until it is saved or let go. */
-export const renderUnsaved = (ctx) => [...ctx.local.unsaved.values()].flatMap((it) => renderOneUnsaved(ctx, it));
+/** Takes what is dropped or pasted anywhere on the page, so the browser never opens the file in place of the app. */
+export function acceptDrops(ctx, onCapture) {
+  const { local, ui } = ctx;
+  const open = () => local.nodes.find((n) => n.id === local.activeContainerId);
+  bindDropAndPasteCapture({
+    containerEl: ui.scroll,
+    getFocusFilter: () => local.focusFilter,
+    getTarget: () => {
+      const node = open();
+      return node && canHoldItems(node) ? { containerId: node.id, defaultTopic: node.topic || undefined } : null;
+    },
+    onCapture,
+    onRefused: () =>
+      ctx.setStatus(open() ? "This note can't hold other items yet." : 'Open a note first, then add it there.'),
+  });
+}
 
-function renderOneUnsaved(ctx, unsaved) {
+/** Private and research are separate, so words from one never show in the other. */
+const unsavedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
+
+/** The line shown while a title could not be saved. Each one stays until it is saved or let go. */
+export const renderUnsaved = (ctx) =>
+  [...ctx.local.unsaved]
+    .filter(([key, it]) => key === unsavedKey(ctx, it.id))
+    .flatMap(([key, it]) => renderOneUnsaved(ctx, key, it));
+
+function renderOneUnsaved(ctx, key, unsaved) {
   const { doc, local } = ctx;
   const drop = () => {
-    local.unsaved.delete(unsaved.id);
+    local.unsaved.delete(key);
     ctx.renderStage();
   };
   const again = async () => {
@@ -149,17 +173,18 @@ export function arrive(ctx) {
 /** Saves a title. If that fails, the words are kept on screen until they are saved, copied or let go. */
 export async function saveTitle(ctx, id, title) {
   const { local } = ctx;
+  const key = unsavedKey(ctx, id);
   const node = local.nodes.find((n) => n.id === id);
-  if (!node) return;
+  if (!node) return void ctx.setStatus('That note is no longer here. Copy the words if you still need them.');
   try {
     await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: { expected_rev: node.rev, patch: { title } },
     });
-    local.unsaved.delete(id);
+    local.unsaved.delete(key);
     await ctx.loadStage();
   } catch (err) {
-    local.unsaved.set(id, { id, title, why: err.message });
+    local.unsaved.set(key, { id, title, why: err.message });
     ctx.renderStage();
   }
 }

@@ -37,7 +37,7 @@ const PLACEMENTS = ['diary', 'blank', 'empty'].map((id, i) => ({
 }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function open(id, { host = {}, fail = {}, ink = [], edges = [], ...given } = {}) {
+async function open(id, { host = {}, fail = {}, zone = { now: 'research' }, ink = [], edges = [], ...given } = {}) {
   const doc = makeFakeDoc();
   const hostEl = doc.createElement('div');
   const nodes = structuredClone(given.nodes || NODES);
@@ -48,6 +48,7 @@ async function open(id, { host = {}, fail = {}, ink = [], edges = [], ...given }
     if (url.includes('/ink-strokes?')) return { ink_strokes: ink };
     if (url.includes('/edges?')) return { edges };
     if (opts.method) calls.push([opts.method, url.replace('/api/core/research', ''), opts.body]);
+    if (opts.method === 'POST' && url.endsWith('/nodes')) return { node: { id: 'made', ...opts.body } };
     if (opts.method === 'PATCH') {
       if (fail.on) throw new Error('disk is full');
       Object.assign(
@@ -61,7 +62,7 @@ async function open(id, { host = {}, fail = {}, ink = [], edges = [], ...given }
     doc,
     hostEl,
     inspectorEl: doc.createElement('div'),
-    getZone: () => 'research',
+    getZone: () => zone.now,
     api,
     host,
   });
@@ -150,8 +151,23 @@ test('nothing can be put in a plain note by button, command, paste or drop', asy
   for (const key of ['add', 'p-add', 'layout', 'options', 'p-layout', 'more-timeline']) {
     assert.equal(fx.byKey(key), undefined, key);
   }
-  const [root] = fx.byClass('is-root');
-  for (const type of ['drop', 'paste']) root.dispatch(type, { dataTransfer: {}, clipboardData: {} });
+  const [page] = fx.byClass('tk-note-scroll');
+  for (const files of [[{ name: 'rose.png', type: 'image/png', size: 9 }], []]) {
+    const transfer = { files, getData: (type) => (type === 'text/plain' ? 'Some words' : '') };
+    for (const type of ['dragover', 'drop', 'paste']) {
+      let kept = false;
+      const ev = {
+        dataTransfer: transfer,
+        clipboardData: transfer,
+        stopPropagation() {},
+        preventDefault: () => (kept = true),
+      };
+      page.dispatch(type, ev);
+      await settle();
+      assert.ok(kept, `${type} never reaches the browser, which could open the file in place of the app`);
+    }
+  }
+  assert.match(fx.words(), /This note can't hold other items yet\./);
   const [input] = fx.byClass('tk-slash-input');
   for (const command of ['/text', '/grid']) {
     await fx.press(fx.byKey('more-commands'));
@@ -162,6 +178,25 @@ test('nothing can be put in a plain note by button, command, paste or drop', asy
   }
   assert.deepEqual(fx.calls, []);
   assert.match(fx.words(), /This note can't hold other items yet\./);
+});
+
+test('a photo dropped anywhere on the page of an empty note goes into it', async () => {
+  const fx = await open('empty');
+  const [page] = fx.byClass('tk-note-scroll');
+  const dataTransfer = { files: [{ name: 'rose.png', type: 'image/png', size: 9 }], getData: () => '' };
+  page.dispatch('drop', { dataTransfer, preventDefault() {}, stopPropagation() {} });
+  await settle();
+  await settle();
+  const placed = fx.calls.find(([, url]) => url === '/placements');
+  assert.equal(placed?.[2].parent_id, 'empty');
+});
+
+test('a tag pressed on a plain note says that the filter is on', async () => {
+  const fx = await open('diary');
+  await fx.press(fx.all().find((el) => el._text === '#weekly' && el.onclick));
+  await settle();
+  assert.match(fx.words(), /Filter on · #weekly/);
+  assert.ok(fx.byKey('clear-filter'));
 });
 
 test('an empty note says so, and offers Add only if it can hold items', async () => {
@@ -187,8 +222,9 @@ test('a filter that matches nothing says so, and can be cleared from there', asy
 });
 
 test('a title that could not be saved stays on screen until it is saved or let go', async () => {
+  const zone = { now: 'research' };
   const fail = { on: true };
-  const fx = await open('diary', { fail });
+  const fx = await open('diary', { fail, zone });
   const rename = async (to) => {
     fx.byKey('title').textContent = to;
     fx.byKey('title').onblur();
@@ -212,6 +248,14 @@ test('a title that could not be saved stays on screen until it is saved or let g
   await rename('Third');
   await fx.press(fx.byKey('unsaved-drop-diary'));
   assert.equal(fx.byKey('unsaved-again-diary'), undefined);
+
+  await rename('Fourth');
+  zone.now = 'private';
+  fx.ws.render();
+  assert.doesNotMatch(fx.words(), /Fourth/, 'words from one side never show in the other');
+  zone.now = 'research';
+  fx.ws.render();
+  assert.match(fx.words(), /Fourth/);
 });
 
 test('a photo that cannot be found is named', () => {
