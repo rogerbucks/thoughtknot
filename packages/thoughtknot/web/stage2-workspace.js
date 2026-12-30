@@ -25,7 +25,7 @@ import {
   renderStage2Unavailable,
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
-import { pickRootNodeId, withRootFallbackPlacements } from './stage2-slash-actions.js';
+import { syncRootForTopicAndFocus, withRootFallbackPlacements } from './stage2-slash-actions.js';
 import {
   applyAutoLayout,
   buildMaps,
@@ -248,10 +248,7 @@ async function loadStage(ctx) {
       timelineCues: c.cues || [],
       tags: tg.tags || [],
     });
-    if (!local.rootNodeId || !local.nodes.some((x) => x.id === local.rootNodeId)) {
-      local.rootNodeId = pickRootNodeId(local.nodes);
-      local.activeContainerId = local.rootNodeId;
-    }
+    syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx);
   } catch (err) {
     if (isStage2UnavailableError(err)) {
@@ -274,6 +271,7 @@ export function createStage2Workspace({
   hostEl,
   inspectorEl,
   getZone,
+  getTopic = () => '',
   api,
   setStatus,
   getStepInSetting = () => false,
@@ -306,6 +304,7 @@ export function createStage2Workspace({
     api,
     setStatus,
     getZone,
+    getTopic,
     getStepInSetting,
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
@@ -315,22 +314,19 @@ export function createStage2Workspace({
     loadStage: () => loadStage(ctx),
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => renderInspectorPanel(ctx, nodesById, activeNode),
-    onFilterByTag: (tag) => {
-      const cur = normalizeFocusFilter(local.focusFilter);
-      local.focusFilter = { ...cur, tags: [...new Set([...cur.tags, tag])] };
-      renderStage(ctx);
-    },
-    setOverride: (next) => {
-      if (!local.activeContainerId) return;
-      local.activeOverride = next;
-      renderStage(ctx);
-    },
-    applyTemporaryOverride: (patch) => {
+    onFilterByTag: (tag) => (
+      (local.focusFilter = {
+        ...normalizeFocusFilter(local.focusFilter),
+        tags: [...new Set([...normalizeFocusFilter(local.focusFilter).tags, tag])],
+      }),
+      renderStage(ctx)
+    ),
+    setOverride: (next) => (local.activeContainerId ? ((local.activeOverride = next), renderStage(ctx)) : undefined),
+    applyTemporaryOverride: (patch) =>
       ctx.setOverride({
         ...(local.activeOverride || { target_container_id: local.activeContainerId, owner_id: 'reader', name: '' }),
         ...patch,
-      });
-    },
+      }),
     toggleCalmMode: () => {
       const eff = resolveEffectiveView(
         local.nodes.find((n) => n.id === local.activeContainerId),
@@ -340,11 +336,10 @@ export function createStage2Workspace({
     },
   };
   ctx.inkController = createGlobalInkController({
-    onCommitStroke: (payload) => {
-      commitObjectInk(api, ctx.coreBase(), payload)
+    onCommitStroke: (p) =>
+      commitObjectInk(api, ctx.coreBase(), p)
         .then(() => loadStage(ctx))
-        .catch((err) => setStatus(`Ink save failed: ${err.message}`));
-    },
+        .catch((err) => setStatus(`Ink save failed: ${err.message}`)),
   });
   bindInkSurfacePointers({
     surfaceEl: ui.stageBody,
@@ -372,17 +367,21 @@ export function createStage2Workspace({
   });
   const toggleInkDrawMode = (force) => {
     const next = ctx.inkController.toggleDrawMode(force);
-    renderStage(ctx);
-    return next;
+    return (renderStage(ctx), next);
   };
   return {
     load: () => loadStage(ctx),
+    focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
     render: () => renderStage(ctx),
     openSlashPalette: () => ctx.slashPalette.open('/'),
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode,
-    loadTargetInk: (targetId, anchorSpace = null) => fetchInkForTarget(api, ctx.coreBase(), targetId, anchorSpace),
+    getRootNodeId: () => local.rootNodeId,
+    getActiveContainerId: () => local.activeContainerId,
+    getNodes: () => local.nodes,
+    getPlacements: () => local.placements,
+    loadTargetInk: (id, space = null) => fetchInkForTarget(api, ctx.coreBase(), id, space),
     updateNodeBlocks: (nodeId, body) => updateNodeBlocks(api, ctx.coreBase(), nodeId, body),
   };
 }

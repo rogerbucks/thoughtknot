@@ -193,3 +193,44 @@ export function renderTabStrip(doc, { node, computed, callbacks }) {
   });
   return strip;
 }
+
+/** Extracts a container's own summary or note prose from content_json safely. */
+export function extractContainerLeadInfo(node) {
+  let parsed = null;
+  if (node?.content_json && typeof node.content_json === 'object' && !Array.isArray(node.content_json)) {
+    parsed = node.content_json;
+  } else if (typeof node?.content_json === 'string' && node.content_json.trim()) {
+    try {
+      const val = JSON.parse(node.content_json);
+      if (val && typeof val === 'object' && !Array.isArray(val)) parsed = val;
+    } catch {
+      parsed = null;
+    }
+  }
+  const summary = typeof parsed?.summary === 'string' ? parsed.summary.trim() : '';
+  const note = typeof parsed?.note === 'string' ? parsed.note.trim() : '';
+  if (!summary && !note) return null;
+  const text = summary && note && summary !== note ? `${summary}\n\n${note}` : summary || note;
+  return { label: summary ? 'Summary' : 'Notes', text };
+}
+
+/** Renders a collapsible, DOM-safe lead body block above a container's placed children. */
+export function renderContainerLeadBody(doc, node, parentEl = null) {
+  const lead = extractContainerLeadInfo(node);
+  if (!lead) return null;
+  const details = mk(doc, 'details', 'tk-container-lead');
+  details.open = true;
+  const toggle = mk(doc, 'summary', 'tk-container-lead-toggle', lead.label);
+  toggle.onclick = (ev) => ev?.stopPropagation?.();
+  details.appendChild(toggle);
+  const body = mk(doc, 'div', 'tk-container-lead-body');
+  const md = globalThis.window?.__TK_MARKDOWN__;
+  if (md && typeof md.renderMarkdown === 'function') {
+    body.appendChild(md.renderMarkdown(lead.text, { compact: true }));
+  } else {
+    body.appendChild(mk(doc, 'p', 'tk-container-lead-text', lead.text));
+  }
+  details.appendChild(body);
+  if (parentEl) parentEl.appendChild(details);
+  return details;
+}

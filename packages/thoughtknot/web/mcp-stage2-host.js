@@ -138,6 +138,7 @@
         hostEl: els.stage2Main,
         inspectorEl: els.stage2Inspector,
         getZone: () => 'research',
+        getTopic: () => (getTopic ? getTopic() : ''),
         api: coreApi,
         setStatus,
         onBackToIdeate: () => setSubMode('quick'),
@@ -177,6 +178,26 @@
       if (!els.notesOverlayDialog.open && typeof els.notesOverlayDialog.showModal === 'function') {
         els.notesOverlayDialog.showModal();
       }
+      syncOverlay();
+    };
+
+    const openContainer = (containerId) => {
+      subMode = 'stage2';
+      if (els.btnCanvasStage2) els.btnCanvasStage2.classList.add('active');
+      if (els.btnCanvasQuick) els.btnCanvasQuick.classList.remove('active');
+      if (els.canvasModeBar) els.canvasModeBar.hidden = false;
+      if (els.stage2Wrap) els.stage2Wrap.hidden = false;
+      if (els.canvasToolbar) els.canvasToolbar.hidden = true;
+      if (els.stage) els.stage.hidden = true;
+      if (els.notesOverlayDialog) {
+        if (typeof window !== 'undefined') savedScrollPos = { x: window.scrollX || 0, y: window.scrollY || 0 };
+        if (!els.notesOverlayDialog.open && typeof els.notesOverlayDialog.showModal === 'function') {
+          els.notesOverlayDialog.showModal();
+        }
+      }
+      const ws = ensureStage2();
+      if (ws && typeof ws.focusContainer === 'function') void ws.focusContainer(containerId);
+      else if (ws) void ws.load();
       syncOverlay();
     };
 
@@ -306,11 +327,15 @@
     return {
       activateCanvas,
       openNotesOverlay,
+      openContainer,
       closeNotesOverlay,
       isOverlayOpen,
       hideCanvasChrome,
       setSubMode,
       getSubMode: () => subMode,
+      getCachedNodes: () => (stage2Ws && typeof stage2Ws.getNodes === 'function' ? stage2Ws.getNodes() : []),
+      getCachedPlacements: () =>
+        stage2Ws && typeof stage2Ws.getPlacements === 'function' ? stage2Ws.getPlacements() : [],
       toggleGlobalInk,
       syncGlobalInkForLens: (lens, boardels) => {
         lastLens = lens;

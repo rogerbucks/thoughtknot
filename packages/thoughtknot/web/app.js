@@ -4,6 +4,15 @@
 
 import { routeConnector } from '/lib/router.mjs';
 import { attachContainerNav } from './container-nav-bar.js';
+import {
+  buildPromotedNoteRecord,
+  collectTopicContainers,
+  formatContainerLayoutLabel,
+  listPlaceableElements,
+  nextChildOrderIndex,
+  renderContainersAndNarrativesSection,
+  renderNoteContainerActions,
+} from './containers-ui.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { createStage2Workspace } from './stage2-workspace.js';
@@ -39,6 +48,8 @@ const state = {
   files: [],
   comments: [],
   pages: [],
+  containers: [],
+  sections: [],
   placements: [],
   livelists: [],
   layouts: [],
@@ -74,10 +85,12 @@ const el = {
   canvasWrap: document.getElementById('canvas-wrap'),
   publisherWrap: document.getElementById('publisher-wrap'),
   stage2Wrap: document.getElementById('stage2-wrap'),
+  researchWrap: document.getElementById('research-wrap'),
   reviewWrap: document.getElementById('review-wrap'),
   btnViewCanvas: document.getElementById('btn-view-canvas'),
   btnViewPublisher: document.getElementById('btn-view-publisher'),
   btnViewStage2: document.getElementById('btn-view-stage2'),
+  btnViewResearch: document.getElementById('btn-view-research'),
   btnViewReview: document.getElementById('btn-view-review'),
   presetSelect: document.getElementById('preset-select'),
   btnPrintPdf: document.getElementById('btn-print-pdf'),
@@ -337,6 +350,8 @@ async function loadTopicData() {
     rels,
     boardels,
     pages,
+    containers,
+    sections,
     placements,
     livelists,
     layouts,
@@ -360,6 +375,8 @@ async function loadTopicData() {
     api(`/api/zones/${state.zone}/collections/relations${q}`),
     api(`/api/zones/${state.zone}/collections/boardels${q}`),
     opt('pages'),
+    opt('containers'),
+    opt('sections'),
     opt('placements'),
     opt('livelists'),
     opt('layouts'),
@@ -383,6 +400,8 @@ async function loadTopicData() {
   state.relations = rels.records || [];
   state.boardels = boardels.records || [];
   state.pages = pages.records || [];
+  state.containers = containers.records || [];
+  state.sections = sections.records || [];
   state.placements = placements.records || [];
   state.livelists = livelists.records || [];
   state.layouts = layouts.records || [];
@@ -427,7 +446,9 @@ function renderTopics() {
     btn.onclick = () => {
       state.activeTopic = t.id;
       state.selectedId = null;
-      loadTopicData();
+      loadTopicData().then(() => {
+        if (state.surface === 'stage2') stage2Workspace?.load();
+      });
     };
     li.appendChild(btn);
     el.topicList.appendChild(li);
@@ -1043,6 +1064,66 @@ function renderInspector() {
     buildDetailsBox(`Spans (${spansCount})`, 'ins-spans', JSON.stringify(rec.spans || [], null, 2)),
     buildDetailsBox('Control layer (hidden by default)', 'ins-control', JSON.stringify(rec.control || {}, null, 2)),
   );
+  if (item) {
+    const allPlcs = [...state.placements, ...(stage2Workspace?.getPlacements?.() || [])];
+    const candidates = listPlaceableElements({
+      containerId: item.id,
+      items: state.items,
+      placements: allPlcs,
+      activeTopic: state.activeTopic,
+    });
+    const placeChild = async (parentId, childId) => {
+      const orderIdx = nextChildOrderIndex(allPlcs, parentId);
+      return putRecord('placements', {
+        id: makeId('plc'),
+        topic: item.topic || state.activeTopic,
+        parent_id: parentId,
+        child_id: childId,
+        order_idx: orderIdx,
+        rev: 1,
+      });
+    };
+    el.inspectorBody.appendChild(
+      renderNoteContainerActions({
+        doc: document,
+        rec: item,
+        collection: 'items',
+        candidateElements: candidates,
+        placements: allPlcs,
+        onPromoteNote: async (target, layoutMode, childId) => {
+          try {
+            const promoted = buildPromotedNoteRecord(target, layoutMode);
+            await putRecord('items', promoted);
+            if (childId && childId !== target.id) {
+              await placeChild(target.id, childId);
+            }
+            await loadTopicData();
+            if (state.surface === 'stage2') stage2Workspace?.load();
+            setStatus(
+              `Converted "${target.name || target.id}" to ${formatContainerLayoutLabel(layoutMode)} container${childId ? ' and added element' : ''}.`,
+            );
+          } catch (err) {
+            setStatus(`Convert to container failed: ${err.message}`);
+          }
+        },
+        onAddElement: async (target, childId) => {
+          try {
+            await placeChild(target.id, childId);
+            await loadTopicData();
+            if (state.surface === 'stage2') stage2Workspace?.load();
+            setStatus(`Added element to container "${target.name || target.id}".`);
+          } catch (err) {
+            setStatus(`Add element failed: ${err.message}`);
+          }
+        },
+        onOpenContainer: (target) => {
+          state.surface = 'stage2';
+          syncPublisherView({ skipStage2Load: true });
+          void stage2Workspace?.focusContainer(target.id);
+        },
+      }),
+    );
+  }
 
   document.getElementById('ins-name').value = item ? rec.name || '' : rec.label || '';
   document.getElementById('ins-body').value = item ? rec.note || '' : rec.why || '';
@@ -1161,6 +1242,7 @@ function renderAll() {
   renderCanvas();
   renderInspector();
   updateReviewBadge();
+  if (state.surface === 'research') renderResearchLens();
   if (state.surface === 'review') renderReviewView();
 }
 
@@ -2014,32 +2096,156 @@ function renderReviewView() {
   }
 }
 
-function syncPublisherView() {
+function renderResearchLens() {
+  if (!el.researchWrap) return;
+  el.researchWrap.textContent = '';
+  const mergedPlacements = [...state.placements, ...(stage2Workspace?.getPlacements?.() || [])];
+  const topicContainers = collectTopicContainers({
+    activeTopic: state.activeTopic,
+    containers: state.containers,
+    pages: state.pages,
+    sections: state.sections,
+    items: state.items,
+    nodes: stage2Workspace?.getNodes?.() || [],
+    placements: mergedPlacements,
+  });
+  el.researchWrap.appendChild(
+    renderContainersAndNarrativesSection({
+      doc: document,
+      containers: topicContainers,
+      onOpenContainer: (entry) => {
+        state.surface = 'stage2';
+        syncPublisherView({ skipStage2Load: true });
+        void stage2Workspace?.focusContainer(entry.id);
+      },
+      onInspectContainer: (entry) => {
+        if (!entry?.record) return;
+        if (entry.collection === 'items') {
+          state.selectedReviewRecord = null;
+          state.selectedId = entry.id;
+        } else {
+          state.selectedId = null;
+          state.selectedReviewRecord = { collection: entry.collection, rec: entry.record };
+        }
+        renderInspector();
+      },
+    }),
+  );
+
+  const qCard = document.createElement('section');
+  qCard.className = 'mm-card';
+  const head = document.createElement('div');
+  head.className = 'mm-section-head';
+  const topicQs = state.questions.filter((q) => q && (!q.topic || q.topic === state.activeTopic));
+  const openQs = topicQs.filter((q) => !q.answer);
+  const h2 = document.createElement('h2');
+  h2.textContent = `Research Queue (${openQs.length} / 12 Open) & Findings (${state.items.length})`;
+  head.appendChild(h2);
+  const addQ = document.createElement('button');
+  addQ.type = 'button';
+  addQ.className = 'btn-primary';
+  addQ.textContent = '+ Add Question';
+  addQ.onclick = async () => {
+    if (openQs.length >= 12) {
+      setStatus('Max 12 open questions reached.');
+      return;
+    }
+    const id = makeId('q');
+    await putRecord('questions', {
+      id,
+      topic: state.activeTopic,
+      question: 'New research question…',
+      priority: 'medium',
+      rev: 1,
+    });
+    await loadTopicData();
+  };
+  head.appendChild(addQ);
+  qCard.appendChild(head);
+
+  if (topicQs.length === 0 && state.items.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = 'No research questions or findings yet.';
+    qCard.appendChild(empty);
+  } else {
+    const tbl = document.createElement('table');
+    tbl.className = 'mm-table';
+    const tbody = document.createElement('tbody');
+    for (const q of topicQs) {
+      const tr = document.createElement('tr');
+      const c1 = document.createElement('td');
+      c1.textContent = 'Question';
+      const c2 = document.createElement('td');
+      c2.textContent = q.question || q.id;
+      const c3 = document.createElement('td');
+      c3.textContent = q.priority || 'medium';
+      tr.append(c1, c2, c3);
+      tr.onclick = () => {
+        state.selectedId = null;
+        state.selectedReviewRecord = { collection: 'questions', rec: q };
+        renderInspector();
+      };
+      tbody.appendChild(tr);
+    }
+    for (const it of state.items) {
+      const tr = document.createElement('tr');
+      const c1 = document.createElement('td');
+      c1.textContent = 'Finding';
+      const c2 = document.createElement('td');
+      c2.textContent = it.name || it.id;
+      const c3 = document.createElement('td');
+      c3.textContent = it.trust_status || 'not checked';
+      tr.append(c1, c2, c3);
+      tr.onclick = () => {
+        state.selectedReviewRecord = null;
+        state.selectedId = it.id;
+        renderInspector();
+      };
+      tbody.appendChild(tr);
+    }
+    tbl.appendChild(tbody);
+    qCard.appendChild(tbl);
+  }
+  el.researchWrap.appendChild(qCard);
+}
+
+function syncPublisherView({ skipStage2Load = false } = {}) {
   if (!el.publisherWrap) return;
   const isPub = state.surface === 'publisher';
   const isStage2 = state.surface === 'stage2';
+  const isResearch = state.surface === 'research';
   const isReview = state.surface === 'review';
-  el.canvasWrap.hidden = isPub || isStage2 || isReview;
+  el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
+  if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
-  el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isReview);
+  el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);
   el.btnViewPublisher?.classList.toggle('active', isPub);
   el.btnViewStage2?.classList.toggle('active', isStage2);
+  el.btnViewResearch?.classList.toggle('active', isResearch);
   el.btnViewReview?.classList.toggle('active', isReview);
-  if ((isPub || isStage2 || isReview) && state.tool === 'ink') {
+  if ((isPub || isStage2 || isResearch || isReview) && state.tool === 'ink') {
     setTool('select');
   }
   const inkBtn = document.getElementById('tool-ink');
   if (inkBtn) {
-    inkBtn.setAttribute('aria-pressed', !isPub && !isStage2 && !isReview && state.tool === 'ink' ? 'true' : 'false');
+    inkBtn.setAttribute(
+      'aria-pressed',
+      !isPub && !isStage2 && !isResearch && !isReview && state.tool === 'ink' ? 'true' : 'false',
+    );
+  }
+  if (isResearch) {
+    renderResearchLens();
+    return;
   }
   if (isReview) {
     renderReviewView();
     return;
   }
   if (isStage2) {
-    stage2Workspace?.load();
+    if (!skipStage2Load) stage2Workspace?.load();
     return;
   }
   if (!isPub) return;
@@ -2160,6 +2366,7 @@ const stage2Workspace = el.stage2Wrap
       hostEl: el.stage2Wrap,
       inspectorEl: el.inspectorBody,
       getZone: () => state.zone,
+      getTopic: () => state.activeTopic || '',
       api,
       setStatus,
       onBackToIdeate: () => {
@@ -2175,6 +2382,14 @@ if (el.btnViewStage2) {
     state.surface = 'stage2';
     syncPublisherView();
     setStatus('Switched to Stage 2 Layouts & Chrome view.');
+  };
+}
+
+if (el.btnViewResearch) {
+  el.btnViewResearch.onclick = () => {
+    state.surface = 'research';
+    syncPublisherView();
+    setStatus('Switched to Research view.');
   };
 }
 

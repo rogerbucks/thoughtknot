@@ -112,11 +112,11 @@ async function collectStudioSnapshot(
     }
   }
   const pick = (n) => (Array.isArray(missionStores[n]) ? missionStores[n] : []);
-  const [goals, outcomes, now, risks, issues] = ['goals', 'outcomes', 'now', 'risks', 'issues'].map(pick);
-  const [questions, sources, comments, feeds, files, decisions, pagePresets, pages, placements, livelists, layouts] =
-    'questions,sources,comments,feeds,files,decisions,page_presets,pages,placements,livelists,layouts'
-      .split(',')
-      .map((c) => store.list(ZONE, c));
+  const mCols = Object.fromEntries(['goals', 'outcomes', 'now', 'risks', 'issues'].map((c) => [c, pick(c)]));
+  const sKeys =
+    'questions,sources,comments,feeds,files,decisions,pages,containers,sections,placements,livelists,layouts';
+  const sCols = Object.fromEntries(sKeys.split(',').map((c) => [c, store.list(ZONE, c)]));
+  const pagePresets = store.list(ZONE, 'page_presets');
   const watchers = store.list(ZONE, 'recipes').filter((r) => r && r.kind === 'watcher');
   const journal =
     typeof store.listRecent === 'function'
@@ -127,28 +127,13 @@ async function collectStudioSnapshot(
           .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
           .slice(0, 60);
   const appSettingsStatus = buildAppSettingsStatus(appSettings);
-  const countMap = {
-    topics,
-    items,
-    relations,
-    boardels,
-    goals,
-    outcomes,
-    now,
-    risks,
-    issues,
-    questions,
-    sources,
-    comments,
-    feeds,
-    files,
-    watchers,
-    placements,
-    livelists,
-    layouts,
-    journal,
-  };
-  const counts = Object.fromEntries(Object.entries(countMap).map(([k, v]) => [k, v.length]));
+  const base = { topics, items, relations, boardels, ...mCols, ...sCols, watchers, journal };
+  const skipCounts = new Set(['decisions', 'pages', 'containers', 'sections']);
+  const counts = Object.fromEntries(
+    Object.entries(base)
+      .filter(([k]) => !skipCounts.has(k))
+      .map(([k, v]) => [k, v.length]),
+  );
   return {
     zone: ZONE,
     activeTopic,
@@ -160,29 +145,9 @@ async function collectStudioSnapshot(
     appSettingsStatus,
     derived,
     missionStores,
-    topics,
-    items,
-    relations,
-    boardels,
-    goals,
-    outcomes,
-    now,
-    risks,
-    issues,
-    questions,
-    sources,
-    comments,
-    feeds,
-    files,
-    decisions,
     pagePresets,
-    watchers,
     watcherTemplates: WATCHER_TEMPLATES,
-    pages,
-    placements,
-    livelists,
-    layouts,
-    journal,
+    ...base,
     counts,
   };
 }

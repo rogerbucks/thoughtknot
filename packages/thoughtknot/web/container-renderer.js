@@ -4,6 +4,7 @@ import { renderAltitudeBadge, resolveAltitudeForNode } from './altitude-and-medi
 import { attachStage2ContainerNav } from './container-nav-bar.js';
 import {
   renderChartLayout,
+  renderContainerLeadBody,
   renderEmbeddedMapElement,
   renderLeafElement,
   renderTabStrip,
@@ -289,6 +290,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
       callbacks.onStepIn?.(node.id);
     };
   }
+  if (!collapsed) renderContainerLeadBody(doc, node, frame);
   const body = mk(doc, 'div', `tk-container-body layout-body-${layoutMode}`);
   frame.appendChild(body);
   attachStage2ContainerNav({ doc, frame, head, body, node, layoutMode, chrome, depth, readOnly });
