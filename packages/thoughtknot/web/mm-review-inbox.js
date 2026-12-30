@@ -324,12 +324,68 @@
     return { isConflict, priority, lane, urgencyRank, goalOrArea, updatedMs };
   }
 
-  function makeNormalizedEntry({ itemType, collection, rec, foldedCitations = 0, nowMs }) {
+  function buildScoringContext(opts, resolved) {
+    const pick = (k) => (Array.isArray(opts[k]) ? opts[k] : Array.isArray(resolved[k]) ? resolved[k] : []);
+    return {
+      feeds: pick('feeds'),
+      items: pick('items'),
+      files: pick('files'),
+      relations: pick('relations'),
+      sources: pick('sources'),
+      comments: pick('comments'),
+      goals: pick('goals'),
+      outcomes: pick('outcomes'),
+      decisions: pick('decisions'),
+      risks: pick('risks'),
+      issues: pick('issues'),
+      schedule: pick('schedule'),
+      spend_ongoing: pick('spend_ongoing'),
+      spend_one_off: pick('spend_one_off'),
+      contracts: pick('contracts'),
+      watchers: pick('watchers'),
+      derived: opts.derived || null,
+    };
+  }
+
+  function makeNormalizedEntry({
+    itemType,
+    collection,
+    rec,
+    foldedCitations = 0,
+    nowMs,
+    scoringContext = null,
+    semanticFindings = null,
+  }) {
     const snooze = parseSnoozeState(rec, nowMs);
     const cls = classifyEntry(itemType, collection, rec, nowMs);
     const id = rec && rec.id ? String(rec.id) : titleFor(collection, rec);
     const key = `${itemType}:${collection}:${id}`;
     const sourceTag = sourceTagFor(collection, rec);
+
+    let scoring = null;
+    const scorer = typeof window !== 'undefined' ? window.__TK_REVIEW_SCORING__ : null;
+    if (scorer && typeof scorer.scoreReviewRecord === 'function') {
+      const extra = [];
+      if (Array.isArray(semanticFindings)) {
+        for (const f of semanticFindings) {
+          if (f && (f.incomingId === id || f.incomingRef === `${collection}/${id}`)) extra.push(f);
+        }
+      }
+      scoring = scorer.scoreReviewRecord({
+        collection,
+        rec,
+        context: scoringContext || {},
+        extraConflicts: extra,
+        nowMs,
+      });
+      if (scoring && scoring.hasHardConflict) {
+        cls.isConflict = true;
+        cls.priority = 'conflict';
+        cls.lane = 'conflicts';
+        cls.urgencyRank = 0;
+      }
+    }
+
     const sortScore =
       (cls.isConflict ? 1000 : 0) +
       (cls.priority === 'urgent' ? 500 : cls.priority === 'high' ? 300 : cls.priority === 'medium' ? 100 : 0) +
@@ -346,6 +402,10 @@
       title: titleFor(collection, rec),
       detail: detailFor(collection, rec),
       foldedCitations,
+      scoring,
+      confidence: scoring ? scoring.score : null,
+      confidenceBand: scoring ? scoring.band : null,
+      conflicts: scoring ? scoring.conflicts : [],
       ...cls,
       ...snooze,
       sortScore,
@@ -540,17 +600,19 @@
     return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount };
   }
 
-  function computeInboxSummary({
-    feeds = [],
-    items = [],
-    files = [],
-    relations = [],
-    sources = [],
-    comments = [],
-    collections = null,
-    groupBy = 'default',
-    nowMs = Date.now(),
-  } = {}) {
+  function computeInboxSummary(opts = {}) {
+    const {
+      feeds = [],
+      items = [],
+      files = [],
+      relations = [],
+      sources = [],
+      comments = [],
+      collections = null,
+      groupBy = 'default',
+      semanticFindings = null,
+      nowMs = Date.now(),
+    } = opts;
     const handledSignals = feeds.filter((f) => !isSignalOpen(f));
     const handledComments = comments.filter((c) => !isCommentOpen(c));
     const rawOpenSignals = feeds.filter(isSignalOpen);
@@ -558,6 +620,9 @@
 
     const { ordered, resolved } = resolveTrustedCollections(collections, { items, files, relations, sources });
     const { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount } = indexParentsAndCitations(resolved);
+    const scoringContext = buildScoringContext(opts, resolved);
+    const makeEntry = (itemType, collection, rec, foldedCitations = 0) =>
+      makeNormalizedEntry({ itemType, collection, rec, foldedCitations, nowMs, scoringContext, semanticFindings });
 
     const openSignals = [];
     const openComments = [];
@@ -568,7 +633,7 @@
     const activeEntries = [];
 
     for (const f of rawOpenSignals) {
-      const entry = makeNormalizedEntry({ itemType: 'signal', collection: 'feeds', rec: f, nowMs });
+      const entry = makeEntry('signal', 'feeds', f);
       if (entry.isSnoozed) snoozedItems.push(entry);
       else {
         openSignals.push(f);
@@ -585,7 +650,7 @@
         if (col === 'sources' && foldedSourceIds.has(rec.id)) continue;
         const parentKey = `${col}/${rec.id}`;
         const foldedCitations = foldedEdgesByParent[parentKey] ? foldedEdgesByParent[parentKey].length : 0;
-        const entry = makeNormalizedEntry({ itemType: 'needs_check', collection: col, rec, foldedCitations, nowMs });
+        const entry = makeEntry('needs_check', col, rec, foldedCitations);
         if (isReviewDismissed(rec)) {
           handledNeedsCheck.push(entry);
         } else if (entry.isSnoozed) {
@@ -599,7 +664,7 @@
     }
 
     for (const c of rawOpenComments) {
-      const entry = makeNormalizedEntry({ itemType: 'comment', collection: 'comments', rec: c, nowMs });
+      const entry = makeEntry('comment', 'comments', c);
       if (entry.isSnoozed) snoozedItems.push(entry);
       else {
         openComments.push(c);
@@ -657,6 +722,12 @@
     if (entry.isConflict) badges.appendChild(mk('span', 'mm-badge risk', 'conflict'));
     else if (entry.priority === 'urgent') badges.appendChild(mk('span', 'mm-badge risk', 'urgent'));
     else if (entry.priority === 'high') badges.appendChild(mk('span', 'mm-badge warn', 'high'));
+    if (entry.scoring && typeof entry.confidence === 'number') {
+      const tone = entry.confidenceBand === 'High' ? 'ok' : entry.confidenceBand === 'Medium' ? 'warn' : 'risk';
+      badges.appendChild(
+        mk('span', `mm-badge ${tone} mm-rv-score-badge`, `${entry.confidenceBand} ${entry.confidence}`),
+      );
+    }
     if (entry.snoozeCount >= SNOOZE_NUDGE_THRESHOLD) {
       badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', `↻ ${entry.snoozeCount}× snoozed — decide?`));
     }
@@ -746,6 +817,13 @@
     row.appendChild(rh);
 
     appendDetailText(row, entry.detail);
+    if (Array.isArray(entry.conflicts) && entry.conflicts.length > 0) {
+      const cWrap = mk('div', 'mm-rv-conflict-lines');
+      for (const cf of entry.conflicts.slice(0, 2)) {
+        cWrap.appendChild(mk('div', 'mm-sub mm-rv-conflict-line', `⚠ ${cf.line}`));
+      }
+      row.appendChild(cWrap);
+    }
     appendContextChips(row, entry.collection, entry.rec, { contextState, onOpenRecord });
 
     const actions = buildEntryActions(entry, handlers);
@@ -999,6 +1077,12 @@
     head.appendChild(titleWrap);
 
     const bar = mk('div', 'mm-icon-group');
+    if (opts.onRunLocalSemanticCheck) {
+      const scBtn = mk('button', 'mm-icon-btn mm-rv-omlx-btn', '🧠 Check Conflicts (Local)');
+      scBtn.type = 'button';
+      scBtn.onclick = () => opts.onRunLocalSemanticCheck(summary);
+      bar.appendChild(scBtn);
+    }
     if (opts.onAddSignal) {
       const sb = mk('button', 'mm-icon-btn active', '+ 📡 Signal');
       sb.type = 'button';
@@ -1087,20 +1171,13 @@
     const nowMs = resolveNowMs(opts);
     const pageStep = resolveCardCap(opts);
 
-    const summary = computeInboxSummary({
-      feeds,
-      items,
-      files,
-      relations,
-      sources,
-      comments,
-      collections,
-      groupBy: activeGroupBy,
-      nowMs,
-    });
+    const summary = computeInboxSummary({ ...opts, groupBy: activeGroupBy, nowMs });
     const effectiveContextState = contextState || { items, files, relations, sources, feeds, comments, collections };
     const card = mk('section', 'mm-card mm-rv-inbox');
     renderHeaderControls(card, summary, activeMode, activeGroupBy, opts);
+    if (opts.semanticCheckStatus) {
+      card.appendChild(mk('p', 'mm-sub mm-rv-omlx-status', String(opts.semanticCheckStatus)));
+    }
 
     const handlers = {
       badgeTone,

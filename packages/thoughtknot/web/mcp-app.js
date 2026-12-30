@@ -331,6 +331,17 @@
           relations: state.relations,
           sources: state.sources,
           comments: state.comments,
+          goals: getStoreList('goals'),
+          outcomes: getStoreList('outcomes'),
+          decisions: getStoreList('decisions'),
+          risks: getStoreList('risks'),
+          issues: getStoreList('issues'),
+          schedule: getStoreList('schedule'),
+          spend_ongoing: getStoreList('spend_ongoing'),
+          spend_one_off: getStoreList('spend_one_off'),
+          contracts: getStoreList('contracts'),
+          watchers: state.watchers,
+          derived: state.derived,
           collections: reviewCols,
         })
       : null;
@@ -1130,8 +1141,16 @@
     return out;
   }
 
+  const reviewSemanticState = { findings: [], statusNote: '', running: false };
+
   function renderReviewLens(root) {
     if (window.__TK_REVIEW_INBOX__) {
+      const scorer = window.__TK_REVIEW_SCORING__;
+      const hasLocalOmlx =
+        scorer &&
+        typeof scorer.runLocalSemanticCheck === 'function' &&
+        typeof window.__tkHostApi === 'function' &&
+        Boolean(state.appSettingsStatus && state.appSettingsStatus.omlxUrl);
       const card = window.__TK_REVIEW_INBOX__.renderReviewInbox({
         feeds: state.feeds,
         items: state.items,
@@ -1139,8 +1158,51 @@
         relations: state.relations,
         sources: state.sources,
         comments: state.comments,
+        goals: getStoreList('goals'),
+        outcomes: getStoreList('outcomes'),
+        decisions: getStoreList('decisions'),
+        risks: getStoreList('risks'),
+        issues: getStoreList('issues'),
+        schedule: getStoreList('schedule'),
+        spend_ongoing: getStoreList('spend_ongoing'),
+        spend_one_off: getStoreList('spend_one_off'),
+        contracts: getStoreList('contracts'),
+        watchers: state.watchers,
+        derived: state.derived,
         collections: collectReviewCollections(),
         contextState: state,
+        semanticFindings: reviewSemanticState.findings,
+        semanticCheckStatus: reviewSemanticState.statusNote,
+        onRunLocalSemanticCheck: hasLocalOmlx
+          ? async (summary) => {
+              if (reviewSemanticState.running) return;
+              reviewSemanticState.running = true;
+              reviewSemanticState.statusNote = 'Running local oMLX semantic check…';
+              renderAll();
+              const incoming = []
+                .concat((summary && summary.openSignals) || [])
+                .concat(((summary && summary.needsCheck) || []).map((e) => e.rec));
+              const existing = []
+                .concat(getStoreList('decisions'), getStoreList('goals'), getStoreList('outcomes'), state.sources)
+                .filter((r) => r && (r.trust_status === 'official' || r.trust_status === 'working'));
+              const out = await scorer.runLocalSemanticCheck({
+                incoming,
+                existing,
+                baseUrl: state.appSettingsStatus.omlxUrl,
+                privacyTier: 'tier2_research',
+                omlxChatFn: ({ messages, model }) =>
+                  window.__tkHostApi('/api/ai/chat', {
+                    method: 'POST',
+                    body: { messages, model, zone: 'research' },
+                  }),
+              });
+              reviewSemanticState.running = false;
+              reviewSemanticState.findings = Array.isArray(out.findings) ? out.findings : [];
+              reviewSemanticState.statusNote = out.note || '';
+              setStatus(reviewSemanticState.statusNote || 'Local semantic check finished.');
+              renderAll();
+            }
+          : null,
         badgeTone,
         onAddSignal: async () => {
           const id = uid('sig');

@@ -115,6 +115,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_KANBAN_JS}}', 'mm-kanban-board.js'],
   ['{{MM_EXECUTION_VIEWS_JS}}', 'mm-execution-views.js'],
   ['{{MM_DECISION_LOG_JS}}', 'mm-decision-log.js'],
+  ['{{MM_REVIEW_SCORING_JS}}', 'mm-review-scoring.js'],
   ['{{MM_REVIEW_INBOX_JS}}', 'mm-review-inbox.js'],
   ['{{MM_STAGE4_JS}}', 'mm-stage4.js'],
   ['{{MM_STAGE5_JS}}', 'mm-stage5.js'],
