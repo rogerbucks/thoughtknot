@@ -128,7 +128,7 @@ export const BUILTIN_TYPES = [
     txt('kind', 'Kind', { queryable: true }),
     area('result', 'Result', { searchable: true }),
   ]),
-  mkType('decisions', 'Decisions', '⚖', 'workspace', { r: 1, cite: 'research', rev: 1 }, [
+  mkType('decisions', 'Decisions', '⚖', 'workspace', { r: 1, w: 1, cite: 'research', rev: 1 }, [
     txt('title', 'Title', { required: true, searchable: true }),
     sel('status', 'Status', ['proposed', 'accepted', 'superseded', 'rejected'], { queryable: true }),
     dt('decided_at', 'Decided Date', { queryable: true }),
