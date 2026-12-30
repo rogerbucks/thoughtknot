@@ -110,9 +110,10 @@ export function archiveUnusedKevReferences(store, zone = 'research') {
 
 function setReferenceStatus(store, rec, status, zone) {
   const reference = { ...referenceOf(rec), archived_by: status === 'archived' ? TIDIED : null };
+  const classification = { ...rec.classification, status };
   const record = {
     ...rec,
-    classification: { ...rec.classification, status },
+    classification,
     properties: { ...rec.properties, reference },
     rev: (rec.rev || 1) + 1,
   };
