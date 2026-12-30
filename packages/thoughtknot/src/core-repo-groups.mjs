@@ -13,7 +13,7 @@ export const GROUP_KIND = 'section';
 /** What can become a group. A research area, a map, a drawing or a photo is something else as well, so it can't. */
 const NOTE_KINDS = new Set(['note', 'items', 'page', 'container']);
 /** The older part of the app finds an item by the list it is in. With no list named, that is its kind, which stays. */
-const isNote = ({ kind, properties_json: props }) =>
+export const isNote = ({ kind, properties_json: props }) =>
   NOTE_KINDS.has(kind) && (kind !== 'items' || Boolean(JSON.parse(props || '{}')._legacy_collection));
 /** Layouts that a new group takes over from its note, so that the items keep the look they had. */
 const SHARED_LAYOUTS = new Set(['flow', 'grid', 'columns']);
@@ -21,10 +21,11 @@ const MAX_GROUPED = 500;
 /** How many columns the grid has. */
 const ACROSS = 4;
 
-const nodeRow = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id) || null;
+export const nodeRow = (db, id) =>
+  db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id) || null;
 
 /** Writes the given fields of a row and logs what each one was before. */
-function change(db, ctx, table, row, patch, op = 'update') {
+export function change(db, ctx, table, row, patch, op = 'update') {
   const next = { ...row, ...patch, rev: row.rev + 1 };
   const all = table === 'nodes' ? { ...patch, updated_at: ctx.now, updated_by_kind: ctx.actorKind } : patch;
   const set = Object.keys(all).map((c) => `${c} = @${c}`);
@@ -43,8 +44,14 @@ function change(db, ctx, table, row, patch, op = 'update') {
   });
 }
 
+/** Puts places in the order the screen shows them in. */
+export function asShown({ default_layout: layout }, places) {
+  const lane = (p) => (layout === 'columns' ? (p.col ?? 0) : layout === 'tabs' ? (p.tab_order ?? p.order_idx) : 0);
+  return [...places].sort((a, b) => lane(a) - lane(b) || a.order_idx - b.order_idx || (a.id < b.id ? -1 : 1));
+}
+
 /** Reads the places to group, in the order they show. One that changed or moved since it was read stops everything. */
-function readPlaces(db, parent, places) {
+export function readPlaces(db, parent, places) {
   const wanted = new Map(places.map((p) => [p?.id, p?.rev]));
   if (wanted.size !== places.length) throw new Refusal('schema', 'An item is listed twice.');
   const find = db.prepare('SELECT * FROM placements WHERE id = ? AND parent_id = ? AND deleted_at IS NULL');
@@ -53,13 +60,21 @@ function readPlaces(db, parent, places) {
     if (!row || row.rev !== rev) throw new Refusal('conflict', 'Some of these items have changed or moved since.');
     return row;
   });
-  const by = { columns: 'col', tabs: 'tab_order' }[parent.default_layout];
-  const lane = (row) => (by ? (row[by] ?? Number.MAX_SAFE_INTEGER) : 0);
-  return rows.sort((a, b) => lane(a) - lane(b) || a.order_idx - b.order_idx || (a.id < b.id ? -1 : 1));
+  return asShown(parent, rows);
 }
 
+/** What a place keeps when its item moves to another note. */
+export const keptOf = (row) => ({
+  w: row.w,
+  h: row.h,
+  col_span: row.col_span,
+  row_span: row.row_span,
+  frozen_snapshot_id: row.frozen_snapshot_id,
+  properties_json: propertiesToMove(row.properties_json),
+});
+
 /** The usual ways to add a note and its place check and log everything. This makes them join an open transaction. */
-function joinedTo(repo, db) {
+export function joinedTo(repo, db) {
   const inHere = { db, privacyTier: repo.studioDb.privacyTier, writeImmediate: (fn) => ({ result: fn(db) }) };
   return Object.create(repo, { studioDb: { value: inHere } });
 }
@@ -103,10 +118,7 @@ export function groupItems(repo, { parent_id: parentId, places, title = 'New gro
         child_id: row.child_id,
         order_idx: inside.size,
         col: layout === 'columns' ? row.col : null,
-        col_span: row.col_span,
-        row_span: row.row_span,
-        frozen_snapshot_id: row.frozen_snapshot_id,
-        properties_json: propertiesToMove(row.properties_json),
+        ...keptOf(row),
       };
       joined.createPlacement(place, ctx);
       inside.add(row.child_id);

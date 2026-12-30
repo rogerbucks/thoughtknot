@@ -1,13 +1,15 @@
-// HTTP routes for titled groups (#3366).
+// HTTP routes for titled groups (#3366), and for moving items from one note to another (#3369).
 import { convertGroup, groupItems } from './core-repo-groups.mjs';
+import { moveItems } from './core-repo-move.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
 export async function handleCoreGroupRoutes({ req, res, method, rest, studioDb, repo, actorCtxFrom }) {
-  if (method !== 'POST' || (rest !== '/groups' && rest !== '/groups/convert')) return false;
+  if (method !== 'POST' || !['/groups', '/groups/convert', '/groups/move'].includes(rest)) return false;
   const body = await readJsonBody(req);
   if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
   const ctx = actorCtxFrom(req, body);
   if (rest === '/groups') return (void sendJson(res, 201, groupItems(repo, body, ctx)), true);
+  if (rest === '/groups/move') return (void sendJson(res, 200, moveItems(repo, body, ctx)), true);
   return (void sendJson(res, 200, { node: convertGroup(studioDb, body, ctx) }), true);
 }

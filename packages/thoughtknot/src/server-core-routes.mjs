@@ -17,6 +17,7 @@ import {
   updatePlacement,
   updateViewOverride,
 } from './core-repo-crud.mjs';
+import { placeItem } from './core-repo-move.mjs';
 import { withFingerprint } from './core-repo-checks.mjs';
 import { decodeRouteParam } from './core-security.mjs';
 import { freezeContainerSnapshot, getSnapshot, listSnapshots } from './core-repo-snapshots.mjs';
@@ -137,7 +138,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
   }
   if (rest === '/placements' && method === 'POST') {
     const body = await readJsonBody(req);
-    return (void sendJson(res, 201, { placement: repo.createPlacement(body, actorCtxFrom(req, body)) }), true);
+    return (void sendJson(res, 201, { placement: placeItem(repo, body, actorCtxFrom(req, body)) }), true);
   }
   const pm = /^\/placements\/([^/]+)$/.exec(rest);
   if (pm && method === 'PATCH') {

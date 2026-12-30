@@ -256,7 +256,7 @@ test('SqliteVaultStore persists container roles and layout metadata on create an
   }
 });
 
-test('composite note promotion persists role=container and refuses downgrade while active child placements exist', () => {
+test('a note that holds others stays able to while items are in it, also when an older page saves it', () => {
   const ctx = openVault('tk-roles-composite-');
   try {
     ctx.store.save({
@@ -293,7 +293,7 @@ test('composite note promotion persists role=container and refuses downgrade whi
     });
     assert.equal(ctx.db.prepare('SELECT role FROM nodes WHERE id = ?').get('note-parent').role, 'container');
 
-    // Add active child placement -> downgrade must fail with conflict.
+    // With an item in it, a page that still has it as a plain note saves its words, and it keeps its items (#3369).
     ctx.store.save({
       zone: 'research',
       collection: 'placements',
@@ -301,17 +301,15 @@ test('composite note promotion persists role=container and refuses downgrade whi
       record: { topic: 't-comp', parent_id: 'note-parent', child_id: 'note-child', order_idx: 0, rev: 1 },
       source: 'host',
     });
-    assert.throws(
-      () =>
-        ctx.store.save({
-          zone: 'research',
-          collection: 'items',
-          id: 'note-parent',
-          record: { topic: 't-comp', name: 'Try Downgrade', role: 'element', rev: 3 },
-          source: 'host',
-        }),
-      /active child placements/i,
-    );
+    ctx.store.save({
+      zone: 'research',
+      collection: 'items',
+      id: 'note-parent',
+      record: { topic: 't-comp', name: 'From an older page', role: 'element', default_layout: null, rev: 3 },
+      source: 'host',
+    });
+    const kept = ctx.db.prepare('SELECT title, role, default_layout FROM nodes WHERE id = ?').get('note-parent');
+    assert.deepEqual({ ...kept }, { title: 'From an older page', role: 'container', default_layout: 'flow' });
 
     // Delete placement -> downgrade now succeeds cleanly.
     ctx.store.delete('research', 'placements', 'pl-comp-1');
@@ -319,7 +317,7 @@ test('composite note promotion persists role=container and refuses downgrade whi
       zone: 'research',
       collection: 'items',
       id: 'note-parent',
-      record: { topic: 't-comp', name: 'Plain Note Again', role: 'element', rev: 3 },
+      record: { topic: 't-comp', name: 'Plain Note Again', role: 'element', rev: 4 },
       source: 'host',
     });
     assert.equal(ctx.db.prepare('SELECT role FROM nodes WHERE id = ?').get('note-parent').role, 'element');
