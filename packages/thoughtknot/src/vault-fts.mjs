@@ -148,9 +148,23 @@ export function populateFtsIndex(db, listFn, zone) {
   return indexed;
 }
 
-export function runFtsQuery(db, fts, { collection = null, goalId = null, limit = 25 } = {}) {
+export function runFtsQuery(
+  db,
+  fts,
+  { collection = null, goalId = null, limit = 25, allowedCollections = null, allowedTopics = null } = {},
+) {
   const clauses = ['docs_fts MATCH ?'];
   const params = [fts];
+  if (Array.isArray(allowedCollections)) {
+    if (allowedCollections.length === 0) return [];
+    clauses.push(`d.collection IN (${allowedCollections.map(() => '?').join(',')})`);
+    params.push(...allowedCollections);
+  }
+  if (Array.isArray(allowedTopics)) {
+    if (allowedTopics.length === 0) return [];
+    clauses.push(`d.topic IN (${allowedTopics.map(() => '?').join(',')})`);
+    params.push(...allowedTopics);
+  }
   if (collection) {
     clauses.push('d.collection = ?');
     params.push(collection);

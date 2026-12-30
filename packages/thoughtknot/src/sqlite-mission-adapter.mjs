@@ -1,6 +1,5 @@
 // Local SQLite3MC Mission adapter & two-tier DB lifecycle coordinator (#3115 Slice 3).
-// Replaces the legacy :8788 HTTP proxy with direct WAL research.sqlite access.
-// Keeps Tier 1 private.sqlite owned by server.mjs and pushes SSE through data_version polling.
+// Direct WAL research.sqlite access; Tier 1 private.sqlite stays server-exclusive with data_version polling.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -226,14 +225,21 @@ export function resolveOptionalResearchKeyProvider({
   return null;
 }
 
-/**
- * Coordinates Tier 2 (research.sqlite, multi-process WAL + data_version polling) and
- * Tier 1 (private.sqlite, server-exclusive ownership with clean checkpoint + zeroize on lock/exit).
- */
+/** Coordinates Tier 2 research.sqlite (WAL + data_version polling) and Tier 1 private.sqlite (server-exclusive). */
 export class StudioSqliteCoordinator {
-  constructor({ vaultRoot, ownerRole = 'server', keyProvider = null, keyHex = null, env = process.env } = {}) {
+  constructor({
+    vaultRoot,
+    ownerRole = 'server',
+    keyProvider = null,
+    keyHex = null,
+    env = process.env,
+    readOnly = false,
+    disableMission = false,
+  } = {}) {
     this.vaultRoot = path.resolve(vaultRoot);
     this.ownerRole = ownerRole;
+    this.readOnly = Boolean(readOnly);
+    this.disableMission = Boolean(disableMission);
     this._keyProvider = resolveOptionalResearchKeyProvider({ keyProvider, keyHex, vaultRoot: this.vaultRoot, env });
     this.researchDb = null;
     this.researchRepo = null;
@@ -241,12 +247,8 @@ export class StudioSqliteCoordinator {
     this.privateDb = null;
     this.privateRepo = null;
     this._pollTimer = null;
-
     if (hasLocalResearchSqlite(this.vaultRoot) && !this._keyProvider) {
-      throw new Refusal(
-        'auth',
-        'research.sqlite exists but no Tier 2 key provider is available (Keychain disabled or key missing).',
-      );
+      throw new Refusal('auth', 'research.sqlite exists but no Tier 2 key provider is available.');
     }
     if (this._keyProvider) this.openResearch();
   }
@@ -254,16 +256,12 @@ export class StudioSqliteCoordinator {
   openResearch() {
     if (this.researchDb && this.researchDb.isOpen()) return this.researchDb;
     if (!this._keyProvider) return null;
-    this.researchDb = openResearchDb({
-      dbPath: path.join(this.vaultRoot, 'research.sqlite'),
-      keyProvider: this._keyProvider,
-    });
+    const dbPath = path.join(this.vaultRoot, 'research.sqlite');
+    this.researchDb = openResearchDb({ dbPath, keyProvider: this._keyProvider, readonly: this.readOnly });
     this.researchRepo = new CoreRepository(this.researchDb);
-    this.missionAdapter = new SqliteMissionAdapter({
-      studioDb: this.researchDb,
-      repo: this.researchRepo,
-      vaultRoot: this.vaultRoot,
-    });
+    this.missionAdapter = this.disableMission
+      ? null
+      : new SqliteMissionAdapter({ studioDb: this.researchDb, repo: this.researchRepo, vaultRoot: this.vaultRoot });
     return this.researchDb;
   }
 

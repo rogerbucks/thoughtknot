@@ -20,6 +20,8 @@ export {
   expandHome,
   loadUserStudioConfig,
 } from './mcp-handlers.mjs';
+export { parseMcpCliArgs, resolveMcpScope } from './mcp-scope.mjs';
+import { parseMcpCliArgs } from './mcp-scope.mjs';
 
 const SELF_PATH = fileURLToPath(import.meta.url);
 const THIS_DIR = path.dirname(SELF_PATH);
@@ -73,6 +75,7 @@ export async function createHotReloadDispatcher({
   handlersPath = HANDLERS_PATH,
   srcDir = THIS_DIR,
   handlerOptions = undefined,
+  eagerInit = false,
 } = {}) {
   const realHandlersPath = fs.realpathSync(handlersPath);
   const realSrcDir = fs.realpathSync(srcDir);
@@ -139,11 +142,26 @@ export async function createHotReloadDispatcher({
     loadedFingerprint = '';
     hook.deregister();
   };
+  if (eagerInit) await ensureFresh();
   return dispatch;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const dispatch = await createHotReloadDispatcher();
+  let scope;
+  try {
+    scope = parseMcpCliArgs(process.argv.slice(2));
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  }
+  const handlerOptions = { scope, ...(scope.vaultRoot ? { vaultRoot: scope.vaultRoot } : {}) };
+  let dispatch;
+  try {
+    dispatch = await createHotReloadDispatcher({ handlerOptions, eagerInit: scope.isExternal });
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  }
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   rl.on('close', () => dispatch.close());
   process.on('SIGINT', () => {

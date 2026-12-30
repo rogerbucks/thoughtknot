@@ -12,6 +12,18 @@ import { handleContainerToolCall } from './mcp-container-tools.mjs';
 import { dispatchMcpCoreRequest, handleReferenceTools } from './mcp-core-dispatch.mjs';
 import { handleDataToolCall } from './mcp-data-tools.mjs';
 import { assertValidTargetParent, upsertAutoItemPlacement } from './placement-auto.mjs';
+import {
+  assertScopedWriteAllowed,
+  auditToolInvocation,
+  isCollectionAllowed,
+  isToolAllowed,
+  recordInTopicScope,
+  resolveProposalTopic,
+  runScopedSearch,
+  sanitizeRecordForScope,
+  stampExternalProvenance,
+  uniformScopeRefusal,
+} from './mcp-scope.mjs';
 import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText } from './mcp-text-format.mjs';
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
@@ -64,24 +76,29 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
   }
   if (toolName === 'thoughtknot_search') {
     const query = String(args.query || '');
-    const results = store.search(ZONE, query, {
-      collection: args.collection || null,
-      goalId: args.goalId || null,
-      limit: args.limit || 20,
-    });
-    return okRes(id, formatSearchText(query, results), {
-      zone: ZONE,
-      count: results.length,
-      results,
-    });
+    const results = ctx.scope?.isExternal
+      ? runScopedSearch(store, ZONE, query, args, ctx.scope)
+      : store.search(ZONE, query, {
+          collection: args.collection || null,
+          goalId: args.goalId || null,
+          limit: args.limit || 20,
+        });
+    return okRes(id, formatSearchText(query, results), { zone: ZONE, count: results.length, results });
   }
   if (toolName === 'thoughtknot_list') {
+    const scope = ctx.scope || null;
     const col = String(args.collection || '');
+    if (scope?.isExternal && !isCollectionAllowed(scope, col)) throw uniformScopeRefusal();
     if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
     const topic = args.topic ? String(args.topic) : null;
-    const allRecords = LIVE_MISSION_STORES.includes(col)
-      ? await readLiveOrLocalList(ctx, ZONE, col, topic)
-      : store.list(ZONE, col, topic ? { field: 'topic', value: topic } : null);
+    if (scope?.isExternal && topic && !scope.topics.has(topic)) throw uniformScopeRefusal();
+    const raw =
+      !scope?.isExternal && LIVE_MISSION_STORES.includes(col)
+        ? await readLiveOrLocalList(ctx, ZONE, col, topic)
+        : store.list(ZONE, col, topic ? { field: 'topic', value: topic } : null);
+    const allRecords = scope?.isExternal
+      ? raw.filter((r) => recordInTopicScope(col, r, scope, store)).map((r) => sanitizeRecordForScope(col, r, scope))
+      : raw;
     const offset =
       args.offset !== undefined && args.offset !== null ? Math.max(0, Math.floor(Number(args.offset) || 0)) : 0;
     const rawLimit =
@@ -106,13 +123,21 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
     return okRes(id, formatListText(col, records, { total, offset, limit, hasMore }), payload);
   }
   if (toolName === 'thoughtknot_get') {
+    const scope = ctx.scope || null;
     const col = String(args.collection || '');
+    if (scope?.isExternal && !isCollectionAllowed(scope, col)) throw uniformScopeRefusal();
     if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
     const recId = String(args.id || '');
-    const rec = LIVE_MISSION_STORES.includes(col)
-      ? await readLiveOrLocalGet(ctx, ZONE, col, recId)
-      : store.get(ZONE, col, recId);
-    if (!rec) throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
+    const rawRec =
+      !scope?.isExternal && LIVE_MISSION_STORES.includes(col)
+        ? await readLiveOrLocalGet(ctx, ZONE, col, recId)
+        : store.get(ZONE, col, recId);
+    if (!rawRec) {
+      if (scope?.isExternal) throw uniformScopeRefusal();
+      throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
+    }
+    if (scope?.isExternal && !recordInTopicScope(col, rawRec, scope, store)) throw uniformScopeRefusal();
+    const rec = scope?.isExternal ? sanitizeRecordForScope(col, rawRec, scope) : rawRec;
     return okRes(id, formatRecordText(col, recId, rec), { zone: ZONE, collection: col, record: rec });
   }
   if (toolName === 'thoughtknot_core_query') {
@@ -130,22 +155,34 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
   return null;
 }
 
-function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
+function handleProposeNote(id, args, { store, makeId, ensureStarterTopic, scope = null }) {
+  assertScopedWriteAllowed(scope, { col: 'items' });
   if (args.status === 'official' || args.trust_status === 'official')
     throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
-  const topic = String(args.topic || 'workspace-main');
+  const topic = resolveProposalTopic(scope, args.topic);
   const recId = args.id ? String(args.id) : makeId('note');
   const parentId = args.parent_id ? String(args.parent_id) : null;
-  if (parentId) assertValidTargetParent(store, { zone: ZONE, parentId, childId: recId });
-  else ensureStarterTopic(topic);
   const existing = store.get(ZONE, 'items', recId);
+  assertScopedWriteAllowed(scope, {
+    col: 'items',
+    existing,
+    store,
+    refs: parentId ? [{ value: parentId, store }] : [],
+  });
+  if (parentId) assertValidTargetParent(store, { zone: ZONE, parentId, childId: recId });
+  else if (!scope?.readOnly) ensureStarterTopic(topic);
+  const goalIds = scope?.isExternal
+    ? []
+    : Array.isArray(args.goal_ids)
+      ? args.goal_ids.map(String)
+      : existing?.classification?.goal_ids || [];
   const classification = {
     ...(existing?.classification || {}),
-    goal_ids: Array.isArray(args.goal_ids) ? args.goal_ids.map(String) : existing?.classification?.goal_ids || [],
+    goal_ids: goalIds,
     topics: [topic],
     status: existing?.classification?.status || 'active',
   };
-  const record = {
+  const baseRecord = {
     ...(existing || {}),
     id: recId,
     topic,
@@ -163,6 +200,7 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
     ...(typeof args.x === 'number' ? { x: args.x } : {}),
     ...(typeof args.y === 'number' ? { y: args.y } : {}),
   };
+  const record = stampExternalProvenance(baseRecord, scope);
   const saved = store.save({ zone: ZONE, collection: 'items', id: recId, record, source: 'ai' });
   upsertAutoItemPlacement(store, {
     zone: ZONE,
@@ -186,18 +224,31 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
   const { store, omlx, makeId, ensureStarterTopic } = ctx;
   if (toolName === 'thoughtknot_propose_note') return handleProposeNote(id, args, ctx);
   if (toolName === 'thoughtknot_propose_connector') {
+    const scope = ctx.scope || null;
+    assertScopedWriteAllowed(scope, { col: 'relations' });
     if (args.status === 'official' || args.trust_status === 'official')
       throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
-    const topic = String(args.topic || 'workspace-main');
-    ensureStarterTopic(topic);
+    const topic = resolveProposalTopic(scope, args.topic);
     const recId = args.id ? String(args.id) : makeId('rel');
     const existing = store.get(ZONE, 'relations', recId);
-    const record = {
+    const fromRef = String(args.from || '');
+    const toRef = String(args.to || '');
+    assertScopedWriteAllowed(scope, {
+      col: 'relations',
+      existing,
+      store,
+      refs: [
+        { value: fromRef, store },
+        { value: toRef, store },
+      ],
+    });
+    if (!scope?.readOnly) ensureStarterTopic(topic);
+    const baseRecord = {
       ...(existing || {}),
       id: recId,
       topic,
-      from: String(args.from || ''),
-      to: String(args.to || ''),
+      from: fromRef,
+      to: toRef,
       label: String(args.label || 'relates to'),
       why: args.why !== undefined ? String(args.why) : existing?.why || '',
       routing_mode: args.routing_mode || existing?.routing_mode || 'auto_orthogonal',
@@ -205,6 +256,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
       status: 'not checked',
       rev: existing && typeof existing.rev === 'number' ? existing.rev + 1 : 1,
     };
+    const record = stampExternalProvenance(baseRecord, scope);
     const saved = store.save({ zone: ZONE, collection: 'relations', id: recId, record, source: 'ai' });
     return okRes(
       id,
@@ -282,7 +334,14 @@ const TOOL_HANDLERS = [
   handleAppWriteTools,
 ];
 export async function dispatchToolCall(id, toolName, args, ctx) {
+  const scope = ctx?.scope || null;
+  const audit = (status) => auditToolInvocation(scope, toolName, args, status, ctx?.auditWriter);
+  if (scope?.isExternal && !isToolAllowed(scope, toolName)) {
+    audit('refused');
+    return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Tool not available in current scope profile.' } };
+  }
   if (args.zone !== undefined && args.zone !== ZONE) {
+    audit('refused');
     return {
       jsonrpc: '2.0',
       id,
@@ -292,11 +351,20 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
   try {
     for (const fn of TOOL_HANDLERS) {
       const res = await fn(id, toolName, args, ctx);
-      if (res) return res;
+      if (res) {
+        audit(res?.result?.isError ? 'error' : 'ok');
+        return res;
+      }
     }
-    if (toolName === 'thoughtknot_core_request') return dispatchMcpCoreRequest(id, args, ctx);
+    if (toolName === 'thoughtknot_core_request') {
+      const res = await dispatchMcpCoreRequest(id, args, ctx);
+      audit(res?.result?.isError ? 'error' : 'ok');
+      return res;
+    }
+    audit('refused');
     return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${String(toolName)}` } };
   } catch (err) {
+    audit(err?.code === 'not_found' ? 'not_found' : 'error');
     const text = err instanceof Error ? err.message : String(err);
     return { jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text }] } };
   }
