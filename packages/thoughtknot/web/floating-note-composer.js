@@ -5,19 +5,18 @@
 (function () {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const MAX_INLINE_IMAGE_BYTES = 262144;
-  const LENS_LABELS = {
-    dashboard: 'Dashboard',
-    mission: 'Strategy',
-    plan: 'Plan & Execute',
-    finance: 'Finance',
-    governance: 'Governance',
-    research: 'Research',
-    references: 'References',
-    watchers: 'Watchers',
-    publisher: 'Publish',
-    review: 'Review',
-    history: 'History',
-  };
+  function getLensLabels() {
+    const reg = window.__TK_VIEW_REGISTRY__;
+    if (reg && typeof reg.getLensLabels === 'function') return reg.getLensLabels();
+    return { dashboard: 'Dashboard', review: 'Review', history: 'History' };
+  }
+
+  function lensDisplayLabel(id) {
+    const labels = getLensLabels();
+    if (id && labels[id]) return labels[id];
+    const s = String(id || '').trim();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Dashboard';
+  }
 
   function mk(doc, tag, cls, text) {
     const n = doc.createElement(tag);
@@ -114,7 +113,7 @@
         targetId: null,
         targetLabel: null,
         containerId: cId,
-        label: tLbl || LENS_LABELS[lId] || lId,
+        label: tLbl || lensDisplayLabel(lId),
       };
     }
     if (selected && selected.rec && selected.rec.id) {
@@ -133,7 +132,7 @@
       };
     }
     const tId = activeTopic || 'workspace-main';
-    const lensName = LENS_LABELS[lens] || lens || 'Dashboard';
+    const lensName = lensDisplayLabel(lens || 'dashboard');
     const topicName = topicLabelFor(tId, topics);
     return {
       mode: 'screen',
@@ -635,7 +634,7 @@
       }
       if (els.ctxLensSel) {
         els.ctxLensSel.textContent = '';
-        for (const [k, v] of Object.entries(LENS_LABELS)) {
+        for (const [k, v] of Object.entries(getLensLabels())) {
           const o = mk(doc, 'option', '', v);
           o.value = k;
           els.ctxLensSel.appendChild(o);

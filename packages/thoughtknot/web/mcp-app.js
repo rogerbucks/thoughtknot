@@ -3,6 +3,8 @@
 (function () {
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const TYPE_REG = window.__TK_TYPE_REGISTRY__ || null;
+  const VIEW_REG = window.__TK_VIEW_REGISTRY__ || null;
+  const getViewList = () => (VIEW_REG ? VIEW_REG.listViews() : []);
   const STORE_META = TYPE_REG
     ? [
         ['all', 'All Stores'],
@@ -61,7 +63,6 @@
   const el = {
     researchAreaWrap: $('researchAreaWrap'),
     topicSelect: $('topicSelect'),
-    themeSelect: $('themeSelect'),
     presetSelect: $('presetSelect'),
     btnSavePreset: $('btnSavePreset'),
     btnPresentSlides: $('btnPresentSlides'),
@@ -946,10 +947,31 @@
     };
   }
 
+  let liveStrokeEl = null;
+
+  function renderLiveStroke() {
+    if (!state.stroke || state.stroke.length < 2) {
+      if (liveStrokeEl && liveStrokeEl.parentNode) liveStrokeEl.parentNode.removeChild(liveStrokeEl);
+      liveStrokeEl = null;
+      return;
+    }
+    if (!liveStrokeEl || liveStrokeEl.parentNode !== el.ink) {
+      liveStrokeEl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      liveStrokeEl.setAttribute('data-live-stroke', 'true');
+      liveStrokeEl.setAttribute('fill', 'none');
+      liveStrokeEl.setAttribute('stroke', 'var(--tk-warn)');
+      liveStrokeEl.setAttribute('stroke-width', '2.5');
+      liveStrokeEl.setAttribute('stroke-linecap', 'round');
+      el.ink.appendChild(liveStrokeEl);
+    }
+    liveStrokeEl.setAttribute('points', state.stroke.map((p) => p[0] + ',' + p[1]).join(' '));
+  }
+
   function renderCanvas() {
     el.nodes.textContent = '';
     el.edges.textContent = '';
     el.ink.textContent = '';
+    liveStrokeEl = null;
     const rects = new Map();
     state.items.forEach((item, idx) => {
       const r = rectFor(item, idx);
@@ -1019,6 +1041,7 @@
       poly.setAttribute('stroke-linecap', 'round');
       el.ink.appendChild(poly);
     }
+    if (state.stroke && state.stroke.length >= 2) renderLiveStroke();
   }
 
   function buildTypedFieldControl(field, rec) {
@@ -1367,27 +1390,20 @@
       state.lens = state.lastWorkspaceLens || 'dashboard';
       openNotesOverlay();
     }
-    [
-      // keep one tab per line
-      'Dashboard',
-      'Mission',
-      'Plan',
-      'Finance',
-      'Governance',
-      'Research',
-      'References',
-      'Watchers',
-      'Publisher',
-    ].forEach((k) => {
-      const btn = $('lens' + k);
-      if (btn) btn.classList.toggle('active', k.toLowerCase() === state.lens);
-    });
+    for (const v of getViewList()) {
+      const btn = $(v.buttonId);
+      if (btn) btn.classList.toggle('active', v.id === state.lens);
+    }
     if (el.btnReview) el.btnReview.classList.toggle('active', state.lens === 'review');
     if (el.btnHistory) el.btnHistory.classList.toggle('active', state.lens === 'history');
     const isPub = state.lens === 'publisher';
     const pubCtx = state.publishContext || state.lastWorkspaceLens || 'mission';
-    const isResearchScoped =
-      state.lens === 'research' || (isPub && (pubCtx === 'canvas' || pubCtx === 'research' || pubCtx === 'all'));
+    const activeViewDef = VIEW_REG ? VIEW_REG.getViewDef(state.lens) : null;
+    const pubViewDef = VIEW_REG ? VIEW_REG.getViewDef(pubCtx) : null;
+    const isResearchScoped = Boolean(
+      activeViewDef?.researchScoped ||
+      (isPub && (pubCtx === 'canvas' || pubCtx === 'all' || pubViewDef?.researchScoped)),
+    );
     if (el.researchAreaWrap) el.researchAreaWrap.hidden = !isResearchScoped;
     el.lensStage.hidden = false;
     el.presetSelect.hidden = !isPub;
@@ -1834,7 +1850,10 @@
 
     // Inline contextual notes strip on active screen when matching saved notes exist (#3174)
     const fnMod = window.__TK_FLOATING_NOTE__;
-    if (fnMod && !['publisher', 'review', 'history'].includes(state.lens)) {
+    const supportsNotes = activeViewDef
+      ? activeViewDef.supportsNotes
+      : !['publisher', 'review', 'history'].includes(state.lens);
+    if (fnMod && supportsNotes) {
       const screenNotes = fnMod.filterContextualNotes({
         items: state.items,
         lens: state.lens,
@@ -1855,6 +1874,7 @@
       }
     }
     if (stage2Host) stage2Host.syncGlobalInkForLens(state.lens, state.boardels);
+    if (typeof window.__TK_REFRESH_FILTER__ === 'function') window.__TK_REFRESH_FILTER__();
   }
 
   function setTool(t) {
@@ -1866,22 +1886,11 @@
     el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
   }
 
-  [
-    // keep one tab per line
-    'Dashboard',
-    'Mission',
-    'Plan',
-    'Finance',
-    'Governance',
-    'Research',
-    'References',
-    'Watchers',
-    'Publisher',
-  ].forEach((k) => {
-    const b = $('lens' + k);
-    if (b)
+  for (const v of getViewList()) {
+    const b = $(v.buttonId);
+    if (b) {
       b.onclick = () => {
-        const next = k.toLowerCase();
+        const next = v.id;
         if (next === 'publisher') {
           if (state.lens === 'publisher') {
             state.lens = state.lastWorkspaceLens || 'mission';
@@ -1897,7 +1906,8 @@
         }
         renderAll();
       };
-  });
+    }
+  }
   if (el.btnReview) {
     el.btnReview.onclick = () => {
       state.lens = state.lens === 'review' ? state.lastWorkspaceLens || 'mission' : 'review';
@@ -2122,18 +2132,6 @@
     state.presetId = pid;
     applySnapshot(res.structuredContent);
   };
-  if (el.themeSelect) {
-    el.themeSelect.onchange = () => {
-      const v = el.themeSelect.value;
-      const root = document.documentElement;
-      if (v === 'auto') root.removeAttribute('data-theme');
-      else {
-        const [mode, slot] = v.split(':');
-        root.setAttribute('data-theme', mode);
-        root.setAttribute(mode === 'light' ? 'data-light-theme' : 'data-dark-theme', slot);
-      }
-    };
-  }
   if (el.btnPresentSlides) {
     el.btnPresentSlides.onclick = () => {
       if (window.__TK_STAGE4__) {
@@ -2256,7 +2254,7 @@
     }
     if (!state.stroke) return;
     state.stroke.push([x, y]);
-    renderCanvas();
+    renderLiveStroke();
   };
   el.ink.onpointerup = async () => {
     if (state.lasso) {
@@ -2301,10 +2299,12 @@
     }
     if (!state.stroke || state.stroke.length < 2) {
       state.stroke = null;
+      renderLiveStroke();
       return;
     }
     const pts = state.stroke;
     state.stroke = null;
+    renderLiveStroke();
     callTool('thoughtknot_app_save', {
       collection: 'boardels',
       record: { id: uid('ink'), topic: state.activeTopic, kind: 'ink', pts, rev: 1 },

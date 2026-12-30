@@ -240,7 +240,8 @@
     if (cnt) cnt.textContent = '';
   }
 
-  function runSearch(query) {
+  function runSearch(query, opts) {
+    const scroll = !opts || opts.scroll !== false;
     clearHighlights();
     const q = String(query || '').trim();
     if (!q) return;
@@ -272,10 +273,11 @@
       if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
       if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
     }
-    stepHit(1);
+    stepHit(1, { scroll });
   }
 
-  function stepHit(delta) {
+  function stepHit(delta, opts) {
+    const scroll = !opts || opts.scroll !== false;
     const cnt = document.getElementById('filterCount');
     if (hits.length === 0) {
       if (cnt) cnt.textContent = '0';
@@ -284,9 +286,14 @@
     if (hitIdx >= 0 && hits[hitIdx]) hits[hitIdx].classList.remove('is-active');
     hitIdx = (hitIdx + delta + hits.length) % hits.length;
     hits[hitIdx].classList.add('is-active');
-    hits[hitIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (scroll) hits[hitIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (cnt) cnt.textContent = hitIdx + 1 + '/' + hits.length;
   }
+
+  window.__TK_REFRESH_FILTER__ = () => {
+    const fi = document.getElementById('filterInput');
+    if (fi && fi.value && fi.value.trim()) runSearch(fi.value, { scroll: false });
+  };
 
   function wireChrome() {
     applyPrefs();

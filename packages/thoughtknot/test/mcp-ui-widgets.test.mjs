@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
+import { BUILTIN_VIEWS } from '../src/view-registry.mjs';
 
 test('Strategic Mission Map computeMapFit fills top-to-bottom and only shifts/shrinks when vertical toolbar overlaps', () => {
   const src = fs.readFileSync(new URL('../web/mm-portfolio-map.js', import.meta.url), 'utf8');
@@ -532,22 +533,24 @@ test('Kanban Board Map supports pivoting columns by curated and auto-detected re
   assert.equal(growthCol.patch.pillar, 'Growth');
 });
 
-test('Every lens tab in mcp-shell.html is wired in both active-state and click loops of mcp-app.js', () => {
+test('Every lens tab in mcp-shell.html is wired in both active-state and click loops of mcp-app.js via view registry', () => {
   const html = fs.readFileSync(new URL('../web/mcp-shell.html', import.meta.url), 'utf8');
   const appSrc = fs.readFileSync(new URL('../web/mcp-app.js', import.meta.url), 'utf8');
-  const tabIds = Array.from(html.matchAll(/<button[^>]+id="lens([A-Za-z]+)"/g), (m) => m[1]);
-  assert.ok(tabIds.includes('References'), 'mcp-shell.html must include the References tab');
+  const tabButtonIds = Array.from(html.matchAll(/<button[^>]+id="(lens[A-Za-z]+)"/g), (m) => m[1]);
+  assert.ok(tabButtonIds.includes('lensReferences'), 'mcp-shell.html must include the References tab');
 
-  const loops = Array.from(appSrc.matchAll(/\[([^\]]*'Mission'[^\]]+)\]\.forEach\(\(k\) =>/g), (m) => m[1]);
-  assert.ok(loops.length >= 2, 'mcp-app.js must have both active-toggle and click-handler lens loops');
-  for (const tab of tabIds) {
-    for (const [idx, loopList] of loops.entries()) {
-      assert.ok(
-        loopList.includes(`'${tab}'`),
-        `lens loop #${idx + 1} in mcp-app.js must include '${tab}' so clicking it switches views`,
-      );
-    }
+  const registeredButtonIds = new Set(BUILTIN_VIEWS.map((v) => v.buttonId));
+  for (const btnId of tabButtonIds) {
+    assert.ok(registeredButtonIds.has(btnId), `view-registry.mjs must register '${btnId}' from mcp-shell.html`);
   }
+
+  const loops = Array.from(appSrc.matchAll(/for\s*\(\s*const\s+v\s+of\s+getViewList\(\)\s*\)/g));
+  assert.ok(loops.length >= 2, 'mcp-app.js must iterate getViewList() for both active-toggle and click handlers');
+  assert.ok(
+    appSrc.includes("btn.classList.toggle('active', v.id === state.lens)"),
+    'mcp-app.js must toggle active state using view registry entries',
+  );
+  assert.ok(appSrc.includes('const next = v.id;'), 'mcp-app.js click handler must switch views using v.id');
 });
 
 test('Risk Appetite heatmap scores word and numeric likelihood/impact values without NaN zeros', () => {
