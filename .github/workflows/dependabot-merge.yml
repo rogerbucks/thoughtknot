@@ -4,8 +4,8 @@ name: Auto-merge
 # other pull request turns auto-merge on once its full CI run is green (AGENTS.md), so this does the same for
 # Dependabot's. GitHub merges it as a merge commit once every required check passes; a red one waits for a person.
 # The gates stay: a version update waits seven days after publication (.github/dependabot.yml), dependency review
-# fails a package with a known advisory, and the lint job checks npm signatures. This checks nothing out and runs
-# no code from the pull request. Pattern: GitHub's "Automate Dependabot with Actions" guide.
+# fails a package with a known advisory, and the lint job checks npm signatures. This runs no code from
+# the pull request. Pattern: GitHub's "Automate Dependabot with Actions" guide.
 # The owner's own pull requests, once out of draft, get the same: the merge
 # commit then names the bot, not a person, and a red check still waits for a person.
 # One that touches a risky area (scripts/review-gate.mjs) is labelled awaiting-review instead, and claude-review.yml
@@ -37,8 +37,10 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # main's own copy of the risky list, so no code from the pull request runs with this job's token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       # While CI on main fails, a pull request waits, labelled held-main-red, unless it is labelled fixes-main. The
       # Main after merge workflow turns its auto-merge on once main passes again.
@@ -53,7 +55,10 @@ jobs:
           set -o pipefail
           # Dependabot's runs get no review, and its own gates are above
           if [ "$AUTHOR" != 'dependabot[bot]' ]; then
-            risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
+            risky=true
+            if [ -f scripts/review-gate.mjs ]; then
+              risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
+            fi
             if [ "$risky" = true ]; then
               gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=awaiting-review' --silent
               gh pr merge "$N" --repo "$REPO" --disable-auto || echo "auto-merge was not on"

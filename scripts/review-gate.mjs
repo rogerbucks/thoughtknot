@@ -22,6 +22,7 @@ export const RISKY = {
     `${SRC}blob-store.mjs`,
     `${SRC}stored-files*`,
     `${SRC}app-settings.mjs`,
+    `${SRC}tls-setup.mjs`,
   ],
   'sign-in': [
     `${SRC}passkey-*`,
@@ -39,6 +40,7 @@ export const RISKY = {
     `${SRC}schema.mjs`,
     `${SRC}core-constraints.mjs`,
     `${SRC}core-security.mjs`,
+    `${SRC}sqlcipher-adapter.mjs`,
   ],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
 };

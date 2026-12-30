@@ -1,6 +1,7 @@
 name: Claude review
 
-# Claude reads each pull request once and leaves a review on it: a summary page, and a note on each line it questions.
+# Claude reads a pull request when it is ready, and leaves a review on it: a summary page, and a note on each line it
+# questions.
 # Every conversation here is locked (lock-conversations.yml) and the workflow's token may not comment on a locked one,
 # so reviews used to leave nothing (#3294). The result now goes into the check itself. The job fails on a serious
 # finding, or when there is no review to read.
@@ -13,9 +14,9 @@ name: Claude review
 # forks, drafts and Dependabot, whose runs are given none of the repository's secrets anyway. The token is
 # CLAUDE_CODE_OAUTH_TOKEN (made by `claude setup-token`); without it the job fails and says so.
 #
-# It reviews once: when a pull request opens ready, or when a draft is marked ready. A later push gets a new review
-# only when the pull request touches a risky area, as each review costs the owner's Claude use (64 reviews in 7 hours on 24 Oct 2026, one per push). It runs on Sonnet
-# with a cap of 45 turns, for the same reason. A large pull request needed 21 on 22 Nov 2026, past the old cap of 15.
+# It reviews when a pull request opens ready, or when a draft is marked ready. A later push gets a new review only when
+# the pull request touches a risky area, as each review costs the owner's Claude use (64 reviews in 7 hours on
+# 24 Oct 2026, one per push). It runs on Sonnet with a cap of 45 turns, for the same reason. A large pull request needed 21 on 22 Nov 2026, past the old cap of 15.
 # On 23 Dec 2026, reviews took 26 to 35 turns and hit the cap of 25. A review that hits the cap posts nothing, so
 # its whole cost is lost. The prompt now saves turns: AGENTS.md is already
 # loaded, and independent reads go in one turn. Even so, six reviews that
@@ -33,11 +34,6 @@ on:
 permissions:
   contents: read
 
-# One review per pull request at a time: a newer push cancels the review of the older one.
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   scope:
     if: >-
@@ -52,8 +48,10 @@ jobs:
     outputs:
       risky: ${{ steps.scope.outputs.risky }}
     steps:
+      # main's own copy of the list, so a pull request cannot take itself off it
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - id: scope
         env:
@@ -62,7 +60,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -o pipefail
-          risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
+          risky=true
+          if [ -f scripts/review-gate.mjs ]; then
+            risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
+          fi
           echo "risky=$risky" | tee -a "$GITHUB_OUTPUT"
 
   review:
@@ -70,6 +71,11 @@ jobs:
     if: >-
       needs.scope.outputs.risky == 'true' ||
       github.event.action == 'opened' || github.event.action == 'ready_for_review'
+    # One review per pull request at a time. This is on the job, so a push that gets no new review leaves the first one
+    # running.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -115,14 +121,27 @@ jobs:
             --model claude-sonnet-5-6 --max-turns 45
             --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*)"
             --json-schema '{"type":"object","properties":{"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","properties":{"severity":{"type":"string","enum":["serious","minor"]},"path":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}},"required":["severity","path","line","text"]}}},"required":["summary","findings"]}'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: from-main
+          persist-credentials: false
       - name: Show the review, and fail on a serious finding or no review
         env:
           REVIEW: ${{ steps.claude.outputs.structured_output }}
-        run: node scripts/review-gate.mjs verdict
+        run: |
+          # main's own copy decides; the pull request's is used only while main has none
+          gate=from-main/scripts/review-gate.mjs
+          [ -f "$gate" ] || gate=scripts/review-gate.mjs
+          node "$gate" verdict
 
   release:
     needs: [scope, review]
-    if: needs.scope.outputs.risky == 'true'
+    # the owner's pull requests only, as in dependabot-merge.yml; anyone else's waits for a person
+    if: >-
+      needs.scope.outputs.risky == 'true' &&
+      github.repository == 'rogerbucks/thoughtknot' &&
+      github.event.pull_request.user.login == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
