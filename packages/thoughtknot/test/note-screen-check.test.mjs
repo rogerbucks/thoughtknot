@@ -2,6 +2,7 @@
 // The tick box on screen: what it says, what a press covers, and who may press it (#3352).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { renderTableLayout } from '../web/container-render-views.js';
 import { listInside, readCheckState } from '../web/note-screen-check.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -78,7 +79,11 @@ async function openNote(nodes, placements, { mine = [], host = {}, focus = 'plan
   const all = (el = hostEl) => el.children.flatMap((c) => [c, ...all(c)]);
   const byKey = (key) => all().find((el) => el.dataset.k === key);
   const toast = () => all().findLast((el) => el.classList.contains('tk-undo-toast'));
-  return { posts, byKey, all, toast, press: () => byKey('check').onclick() };
+  const select = (id) =>
+    all()
+      .find((el) => el.dataset.nodeId === id)
+      .onclick({ target: hostEl, stopPropagation() {} });
+  return { posts, byKey, all, toast, select, ws, press: () => byKey('check').onclick() };
 }
 
 test('a press sends the note and what is showing, and leaves out what is folded or on a closed tab', async () => {
@@ -170,6 +175,75 @@ test('a vault too large to load at once never says that everything is checked', 
   const nodes = [holder('plan', true), ...Array.from({ length: 999 }, (_, i) => node(`n${i}`, true))];
   const s = readCheckState(nodes, [place('plan', 'n0'), place('plan', 'not-loaded')], nodes[0]);
   assert.deepEqual([s.state, s.text, s.missing], ['mixed', '1 of 2 checked', 1]);
+});
+
+test('a very large vault never says that an area is fully checked, because loose items may not have loaded', () => {
+  const area = holder('garden', true, { kind: 'topics', properties_json: '{"_legacy_collection":"topics"}' });
+  const nodes = [area, ...Array.from({ length: 999 }, (_, i) => node(`n${i}`, true))];
+  const s = readCheckState(nodes, [place('garden', 'n0')], area);
+  assert.deepEqual([s.state, s.text], ['mixed', '1 of 1 or more checked']);
+});
+
+test('a second press while the first is saving sends nothing', async () => {
+  const fx = await openNote([holder('plan', false)], []);
+  await Promise.all([fx.press(), fx.press()]);
+  assert.equal(fx.posts.length, 1);
+  await fx.press();
+  assert.equal(fx.posts.length, 2);
+});
+
+test('one item is checked, or has its check taken off, from its own menu', async () => {
+  const nodes = [holder('plan', false), node('gate'), node('seeds', true)];
+  const fx = await openNote(nodes, [place('plan', 'gate'), place('plan', 'seeds')]);
+  for (const [id, path] of [
+    ['gate', '/checks'],
+    ['seeds', '/checks/off'],
+  ]) {
+    fx.select(id);
+    fx.byKey('item-more').onclick();
+    await fx.byKey('item-check').onclick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(fx.posts.pop(), [path, { note_id: id, items: [{ id, fingerprint: `fp-${id}` }] }]);
+  }
+});
+
+test('items not showing can be checked too, and what is checked is listed and opens where it is', async () => {
+  const nodes = [
+    holder('plan', true),
+    holder('tabs', true, { default_layout: 'tabs' }),
+    node('open', true),
+    node('closed'),
+    node('later', true),
+  ];
+  const placements = [place('plan', 'tabs'), place('tabs', 'open'), place('tabs', 'closed'), place('tabs', 'later')];
+  const fx = await openNote(nodes, placements, { mine: ['plan', 'tabs', 'open', 'later'] });
+  await fx.press();
+  fx.byKey('check-show').onclick();
+  const listed = fx.all().filter((el) => el.dataset.k?.startsWith('checked-'));
+  assert.deepEqual(
+    listed.map((el) => el.dataset.k),
+    ['checked-plan', 'checked-tabs', 'checked-open', 'checked-later'],
+  );
+  await fx.byKey('checked-later').onclick();
+  assert.equal(fx.ws.getActiveContainerId(), 'tabs');
+
+  await fx.ws.focusContainer('plan');
+  await fx.press();
+  await fx.byKey('check-hidden').onclick();
+  assert.deepEqual(fx.posts, [['/checks', { note_id: 'plan', items: [{ id: 'closed', fingerprint: 'fp-closed' }] }]]);
+});
+
+test('a table says "checked" in plain words', () => {
+  const row = { node: node('gate', true), props: {}, placement: { child_id: 'gate' } };
+  const table = renderTableLayout(makeFakeDoc(), { columns: ['trust_status'], rows: [row] }, { callbacks: {} });
+  assert.equal(table.querySelector('td').textContent, 'checked');
+});
+
+test('beside an assistant with no known address, the box explains and shows no link', async () => {
+  const fx = await openNote([holder('plan', false)], [], { host: { userApi: () => null } });
+  await fx.press();
+  assert.equal(fx.byKey('check-open'), undefined);
+  assert.ok(fx.all().some((el) => /Only you can check a note/.test(el.textContent)));
 });
 
 test('an Undo that fails says so', async () => {

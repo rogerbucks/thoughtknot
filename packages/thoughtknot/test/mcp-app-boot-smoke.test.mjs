@@ -532,9 +532,9 @@ test('mcp-app.js keeps #hostAuthBar hidden when window.__tkHostApi is absent (MC
   assert.equal(byId.get('hostAuthBar').hidden, true, '#hostAuthBar must stay hidden without __tkHostApi');
 });
 
-test('beside an assistant, a link opens the named note, uses the set port, and a check refreshes the app', async () => {
+test('beside an assistant, a link opens the named note, uses the set address, and a check refreshes the app', async () => {
   const html = buildMcpAppHtml({ mcpBridgeJs: '' });
-  const snap = { ...makeFixtureSnapshot(), runtime: { version: '1.0.0', port: 9100 } };
+  const snap = { ...makeFixtureSnapshot(), runtime: { version: '1.0.0', appAddress: 'http://localhost:9100' } };
   const { win, byId, ctx } = createFakeBrowserContext(html, {
     bridgeGlobals: { __tkStudioCallTool: async () => ({ structuredContent: snap }) },
   });
@@ -557,12 +557,12 @@ test('beside an assistant, a link opens the named note, uses the set port, and a
   for (const fn of onReady) fn();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(opened, ['it1']);
-  assert.equal(options.host.checkUrl('a b'), 'http://127.0.0.1:9100/app?note=a%20b');
+  assert.equal(options.host.checkUrl('a b'), 'http://localhost:9100/app?note=a%20b');
 
-  snap.runtime = { version: '1.0.1', port: 9200 };
+  snap.runtime = { version: '1.0.1', appAddress: '' };
   await options.host.onChecked();
   assert.match(byId.get('appVersionBadge').textContent, /1\.0\.1/);
-  assert.equal(options.host.checkUrl('a'), 'http://127.0.0.1:9200/app?note=a');
+  assert.equal(options.host.checkUrl('a'), '');
 });
 
 const signedOut = { ok: false, status: 401, json: async () => ({ code: 'auth', error: 'Sign in required' }) };

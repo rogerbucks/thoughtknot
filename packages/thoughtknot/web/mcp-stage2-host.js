@@ -82,7 +82,7 @@
     getTopic,
     getScope,
     onScopeChange = null,
-    getPort = null,
+    getAppAddress = null,
     onSnapshot,
     setStatus,
     onNewNote = null,
@@ -150,7 +150,10 @@
         host: {
           // The bridge above acts as an assistant. On the user's own local page, their jobs go in by its own door.
           userApi: () => (typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null),
-          checkUrl: (id) => `http://127.0.0.1:${Number(getPort?.()) || 8787}/app?note=${encodeURIComponent(id)}`,
+          checkUrl: (id) => {
+            const address = getAppAddress?.();
+            return address ? `${address}/app?note=${encodeURIComponent(id)}` : '';
+          },
           // The rest of the app keeps its own copies, and would save an older one over a new check.
           onChecked: async () => {
             const res = await callTool('thoughtknot_app_snapshot', {});

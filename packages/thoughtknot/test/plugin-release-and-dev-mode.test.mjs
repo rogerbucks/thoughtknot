@@ -117,7 +117,7 @@ test('SERVER_INFO.version matches package.json and getRuntimeInfo reads release.
       releaseTag: '0.10.0-test',
       commit: 'abc1234',
       hotReload: false,
-      port: Number(process.env.THOUGHTKNOT_PORT) || 8787,
+      appAddress: `http://localhost:${Number(process.env.THOUGHTKNOT_PORT) || 8787}`,
     });
     const devInfo = getRuntimeInfo({ devMode: true, hotReload: true, releaseDir: tmp });
     assert.equal(devInfo.mode, 'dev');
@@ -126,7 +126,10 @@ test('SERVER_INFO.version matches package.json and getRuntimeInfo reads release.
     const before = process.env.THOUGHTKNOT_PORT;
     process.env.THOUGHTKNOT_PORT = '9100';
     try {
-      assert.equal(getRuntimeInfo().port, 9100);
+      assert.equal(getRuntimeInfo({ https: true }).appAddress, 'https://localhost:9100');
+      assert.equal(getRuntimeInfo({ devMode: true }).appAddress, 'http://localhost:9100');
+      delete process.env.THOUGHTKNOT_PORT;
+      assert.equal(getRuntimeInfo({ devMode: true }).appAddress, '', 'a test plugin never points at the real notes');
     } finally {
       if (before === undefined) delete process.env.THOUGHTKNOT_PORT;
       else process.env.THOUGHTKNOT_PORT = before;

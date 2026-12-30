@@ -1,7 +1,7 @@
 // The tick box beside the title (#3352). It checks the note and what is showing in it, and only the user can use it.
 
 import { icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { buildScopedMaps } from './stage2-slash-actions.js';
+import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -50,11 +50,13 @@ export function readCheckState(nodes, placements, note) {
   const { items, missing } = listInside(nodes, placements, note.id);
   const done = items.filter((it) => isChecked(it.node)).length;
   const all = items.length + missing;
+  // An area's own items have no stored link, so in a very large vault the ones that did not load can't be counted.
+  const unsure = nodes.length >= MAX_LOADED && isMirroredTopicNode(note);
   const on = isChecked(note);
   const fresh = on ? items.filter((it) => !isChecked(it.node) && it.placedAt > (note.verified_at || '')).length : 0;
   let state = 'mixed';
-  let text = done === all ? 'Note not checked' : `${done} of ${all} checked`;
-  if (on && done === all) [state, text] = ['true', 'Checked'];
+  let text = done === all && !unsure ? 'Note not checked' : `${done} of ${all}${unsure ? ' or more' : ''} checked`;
+  if (on && done === all && !unsure) [state, text] = ['true', 'Checked'];
   else if (!on && done === 0) [state, text] = ['false', 'Not checked'];
   return { state, text, fresh, missing, inside: items.map((it) => it.node) };
 }
@@ -132,16 +134,16 @@ export const toggleOne = (ctx, node) => (isChecked(node) ? takeOff(ctx, node, [n
 function renderElsewhere(ctx, body, note) {
   const { doc } = ctx;
   const url = ctx.checkUrl(note.id);
+  body.append(
+    mk(doc, 'p', 'tk-nm-note', 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.'),
+  );
+  if (!url) return;
   const link = mk(doc, 'a', 'tk-nm-row tk-nc-link', 'Open this note in ThoughtKnot');
   link.href = url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.dataset.k = 'check-open';
-  body.append(
-    mk(doc, 'p', 'tk-nm-note', 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.'),
-    link,
-    mk(doc, 'p', 'tk-nm-note tk-nc-url', url),
-  );
+  body.append(link, mk(doc, 'p', 'tk-nm-note tk-nc-url', url));
 }
 
 function renderQuestion(ctx, screen, body, { text, rows }) {
@@ -252,10 +254,15 @@ export function renderCheckBox(ctx, screen, note) {
   b.append(box, mk(doc, 'span', 'tk-nb-text', added ? `${text} · ${fresh} new` : text));
   b.onclick = async (ev) => {
     ev?.stopPropagation?.();
+    // A second press before the first is saved would send words that the first has just changed.
+    if (ctx.isChecking) return;
+    ctx.isChecking = true;
     try {
       await press(ctx, screen, note, b);
     } catch (err) {
       ctx.setStatus?.(`That did not work: ${err.message}`);
+    } finally {
+      ctx.isChecking = false;
     }
   };
   return b;
