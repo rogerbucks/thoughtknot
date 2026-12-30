@@ -5,6 +5,7 @@ import {
   WB_MET,
   buildWorkbackGraph,
   classifyWorkbackReadiness,
+  traceGoalChain,
   wbAddDays,
   wbAddTo,
   wbDiffDays,
@@ -14,75 +15,6 @@ import {
 } from './workback-graph.mjs';
 
 export { buildWorkbackGraph, classifyWorkbackReadiness };
-
-function traceGoalChain(goal, graph, deadline) {
-  const [visited, stack, reach] = [new Set(), new Set(), new Set([goal.id])];
-  const [lf, ls] = [new Map(), new Map()];
-  const [edges, cycles] = [[], []];
-  if (deadline) {
-    lf.set(goal.id, deadline);
-    ls.set(goal.id, wbAddDays(deadline, -goal.durationDays));
-  }
-  const walk = (id) => {
-    visited.add(id);
-    stack.add(id);
-    const pStart = ls.get(id) || '';
-    for (const pid of graph.prereqsOf.get(id) || []) {
-      edges.push({ from: pid, to: id });
-      if (stack.has(pid)) {
-        cycles.push({ from: pid, to: id });
-        continue;
-      }
-      reach.add(pid);
-      const pn = graph.nodesById.get(pid);
-      if (pStart && (!lf.has(pid) || pStart < lf.get(pid))) {
-        lf.set(pid, pStart);
-        ls.set(pid, wbAddDays(pStart, -(pn?.durationDays || 1)));
-      } else if (!pStart && pn?.due && !lf.has(pid)) {
-        lf.set(pid, pn.due);
-        ls.set(pid, wbAddDays(pn.due, -pn.durationDays));
-      }
-      if (!visited.has(pid)) walk(pid);
-    }
-    stack.delete(id);
-  };
-  walk(goal.id);
-
-  const memo = new Map();
-  const longest = (id, on) => {
-    if (memo.has(id)) return memo.get(id);
-    const n = graph.nodesById.get(id);
-    if (!n || WB_MET.has(n.status)) return { days: 0, path: [], cyc: false };
-    on.add(id);
-    let best = { days: 0, path: [], cyc: false };
-    let cyc = false;
-    for (const pid of graph.prereqsOf.get(id) || []) {
-      if (on.has(pid)) {
-        cyc = true;
-        continue;
-      }
-      const sub = longest(pid, on);
-      if (sub.cyc) cyc = true;
-      if (sub.days > best.days || (sub.days === best.days && sub.path.length > best.path.length)) best = sub;
-    }
-    on.delete(id);
-    const res = { days: best.days + n.durationDays, path: [...best.path, id], cyc };
-    if (!cyc) memo.set(id, res);
-    return res;
-  };
-  const crit = longest(goal.id, new Set());
-  return {
-    goalId: goal.id,
-    deadline: deadline || '',
-    nodeIds: [...reach],
-    edges,
-    cycles,
-    criticalPath: crit.path,
-    criticalDays: crit.days,
-    lf,
-    ls,
-  };
-}
 
 function findMultiGoalFindings(targets, chains, graph, nodeMap, criticalIds, derived) {
   const targetSet = new Set(targets.map((t) => t.id));
@@ -287,10 +219,10 @@ export function computeWorkbackPlan({
   stores = {},
   relations = [],
   targetDates = {},
-  today = new Date().toISOString().slice(0, 10),
+  today = wbIsoDate(new Date()),
   derived = null,
 } = {}) {
-  const todayIso = wbIsoDate(today) || new Date().toISOString().slice(0, 10);
+  const todayIso = wbIsoDate(today) || wbIsoDate(new Date());
   const graph = buildWorkbackGraph({ stores, relations });
   const explicit =
     Array.isArray(goalIds) && goalIds.length
@@ -341,6 +273,7 @@ export function computeWorkbackPlan({
     chains,
     nodes,
     edges: [...edgeMap.values()],
+    inferredEdges: graph.inferredEdges.filter((e) => reach.has(e.to)),
     cycles,
     criticalPathIds: [...criticalIds],
     ...align,
@@ -359,6 +292,12 @@ export function formatWorkbackSummary(plan) {
     `**Targets (${plan.targets.length}):** ${targetText}`,
     `**Readiness:** ${c.met} met · ${c.actionable} ready now · ${c.gap} gap · ${c.blocked} blocked · ${c.unknown} unknown`,
   ];
+  if (Array.isArray(plan.cycles) && plan.cycles.length > 0) {
+    const cycleText = plan.cycles.map((cy) => `${cy.from} → ${cy.to}`).join(', ');
+    lines.push(
+      `**⚠️ Cycle Warning (${plan.cycles.length}):** Cycle detected across ${cycleText} — back-edges removed for deterministic scheduling.`,
+    );
+  }
   const pushSec = (head, items) => items.length && lines.push('', head, ...items);
   if (plan.criticalPathIds.length)
     lines.push(`**Critical Path:** ${plan.criticalPathIds.map((id) => byId.get(id)?.title || id).join(' → ')}`);

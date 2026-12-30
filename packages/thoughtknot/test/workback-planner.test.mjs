@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
@@ -14,6 +15,7 @@ import {
   computeWorkbackPlan,
   formatWorkbackSummary,
 } from '../src/workback-planner.mjs';
+import { wbIsoDate } from '../src/workback-graph.mjs';
 
 const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 const SRC_DIR = path.join(PKG_DIR, 'src');
@@ -293,8 +295,131 @@ test('shared UI bundle inlines workback core and widget with zero unsafe sinks o
   ]) {
     const text = fs.readFileSync(fp, 'utf8');
     const lines = text.trimEnd().split('\n').length;
-    if (fp.startsWith(SRC_DIR)) assert.ok(lines <= 390, `${path.basename(fp)} has ${lines} lines (> 390)`);
+    if (fp.startsWith(SRC_DIR)) assert.ok(lines <= 385, `${path.basename(fp)} has ${lines} lines (> 385)`);
     assert.equal(/\b(innerHTML|outerHTML|insertAdjacentHTML|eval)\s*[=(]/.test(text), false, `${fp} uses unsafe sink`);
     assert.equal(banned.test(text), false, `${fp} contains banned Studio branding`);
   }
+});
+
+test('iterative relaxation propagates tightened deadlines across diamond prerequisites', () => {
+  // Goal (due 2026-06-20, dur 1 -> ls 2026-06-19) depends on short (dur 1) FIRST, then long (dur 6).
+  // Both depend on shared node X (dur 2), which depends on Y (dur 3).
+  // Single-visit walk() visited X via short first and left Y stuck at 2026-06-16 instead of 2026-06-11.
+  const stores = {
+    goals: [
+      {
+        id: 'g-d',
+        title: 'Launch',
+        status: 'active',
+        owner: 'Alice',
+        target_date: '2026-06-20',
+        duration_days: 1,
+        depends_on: ['n-short', 'n-long'],
+      },
+    ],
+    now: [
+      { id: 'n-short', title: 'Short', status: 'open', owner: 'Alice', duration_days: 1, depends_on: ['n-x'] },
+      { id: 'n-long', title: 'Long', status: 'open', owner: 'Alice', duration_days: 6, depends_on: ['n-x'] },
+      { id: 'n-x', title: 'Shared X', status: 'open', owner: 'Bob', duration_days: 2, depends_on: ['n-y'] },
+      { id: 'n-y', title: 'Root Y', status: 'open', owner: 'Cara', duration_days: 3 },
+    ],
+  };
+
+  const plan = computeWorkbackPlan({ goalIds: ['g-d'], stores, today: '2026-06-01' });
+  const byId = new Map(plan.nodes.map((n) => [n.id, n]));
+
+  assert.equal(byId.get('n-long').latestStart, '2026-06-13');
+  assert.equal(byId.get('n-x').latestFinish, '2026-06-13');
+  assert.equal(byId.get('n-x').latestStart, '2026-06-11');
+  assert.equal(byId.get('n-y').latestFinish, '2026-06-11');
+  assert.equal(byId.get('n-y').latestStart, '2026-06-08');
+});
+
+test('cyclic diamond graph completes fast (<50ms) and surfaces cycle warnings in summary', () => {
+  const depth = 25;
+  const nowItems = [];
+  for (let i = 0; i < depth; i += 1) {
+    const nextA = i === depth - 1 ? 'cyc-a' : `d-${i + 1}-a`;
+    const nextB = i === depth - 1 ? 'cyc-b' : `d-${i + 1}-b`;
+    nowItems.push({
+      id: `d-${i}-a`,
+      title: `Stage ${i}A`,
+      status: 'open',
+      owner: 'Alice',
+      duration_days: 1,
+      depends_on: [nextA, nextB],
+    });
+    nowItems.push({
+      id: `d-${i}-b`,
+      title: `Stage ${i}B`,
+      status: 'open',
+      owner: 'Bob',
+      duration_days: 1,
+      depends_on: [nextA, nextB],
+    });
+  }
+  nowItems.push(
+    { id: 'cyc-a', title: 'Cycle A', status: 'open', owner: 'Alice', duration_days: 1, depends_on: ['cyc-b'] },
+    { id: 'cyc-b', title: 'Cycle B', status: 'open', owner: 'Bob', duration_days: 1, depends_on: ['cyc-a'] },
+  );
+  const stores = {
+    goals: [
+      {
+        id: 'g-cyc',
+        title: 'Cyclic Diamond',
+        status: 'active',
+        owner: 'Alice',
+        target_date: '2026-12-30',
+        depends_on: ['d-0-a', 'd-0-b'],
+      },
+    ],
+    now: nowItems,
+  };
+
+  const t0 = performance.now();
+  const plan = computeWorkbackPlan({ goalIds: ['g-cyc'], stores, today: '2026-10-01' });
+  const elapsedMs = performance.now() - t0;
+
+  assert.ok(elapsedMs < 50, `Expected <50ms on cyclic diamond graph, got ${elapsedMs.toFixed(1)}ms`);
+  assert.ok(plan.cycles.length >= 1, 'Expected detected cycle');
+  const md = formatWorkbackSummary(plan);
+  assert.match(md, /Cycle Warning/i);
+  assert.match(md, /cyc-a/);
+});
+
+test('wbIsoDate validates real calendar dates and avoids UTC day shift', () => {
+  assert.equal(wbIsoDate('2026-02-31'), '');
+  assert.equal(wbIsoDate('2026-13-01'), '');
+  assert.equal(wbIsoDate('2026-02-29'), '');
+  assert.equal(wbIsoDate('2024-02-29'), '2024-02-29');
+  assert.equal(wbIsoDate('2026-06-15'), '2026-06-15');
+  assert.equal(wbIsoDate('2026-06-15T23:45:00+11:00'), '2026-06-15');
+});
+
+test('inferred same-area siblings are tagged inferred: true and never falsely block explicit goals', () => {
+  const stores = {
+    goals: [
+      { id: 'g-area', title: 'Ship Feature', status: 'active', owner: 'Alice', area: 'platform', due: '2026-09-01' },
+    ],
+    issues: [{ id: 'iss-unlinked', title: 'Unrelated Note', status: 'open', owner: 'Bob', area: 'platform' }],
+    risks: [
+      { id: 'rsk-unlinked', title: 'Area Risk', status: 'open', severity: 'high', owner: 'Bob', area: 'platform' },
+    ],
+    now: [{ id: 'n-sibling', title: 'Unrelated Task', status: 'open', owner: 'Cara', area: 'platform' }],
+  };
+
+  const graph = buildWorkbackGraph({ stores });
+  assert.equal(graph.blockersOf.get('g-area'), undefined);
+  assert.equal(graph.prereqsOf.get('g-area'), undefined);
+  assert.equal(graph.inferredEdges.length, 3);
+  for (const edge of graph.inferredEdges) {
+    assert.equal(edge.inferred, true);
+    assert.equal(edge.to, 'g-area');
+  }
+
+  const plan = computeWorkbackPlan({ goalIds: ['g-area'], stores, today: '2026-08-01' });
+  const goal = plan.nodes.find((n) => n.id === 'g-area');
+  assert.equal(goal.readiness.state, 'actionable');
+  assert.equal(goal.blockerIds.length, 0);
+  assert.equal(plan.inferredEdges.length, 3);
 });
