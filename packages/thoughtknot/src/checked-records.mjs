@@ -100,7 +100,7 @@ export function agreeWithRowOnWrite(fields, row, existing = {}) {
   };
   if (row.trust_status !== 'official' && 'verified_at' in fields) fields.verified_at = null;
   // Anything but an object is left as sent, for the usual checks to accept or refuse.
-  const content = parse(fields.content_json, null);
+  const content = fields.content_json ? parse(fields.content_json, null) : null;
   if (content) fields.content_json = canonicalJson(tidy(content, parse(existing.content_json)));
   const props = parse(fields.properties_json);
   if (isPlainObject(props._lens_meta)) {

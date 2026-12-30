@@ -585,7 +585,9 @@ test('the check a note shows is always the one the user gave it', async (t) => {
     verified_at: OFFICIAL.verifiedAt,
   });
   assert.equal(made.result.structuredContent.data.edge.verified_at, null);
-  await core('PATCH', '/edges/dated', { expected_rev: 1, patch: { verified_at: OFFICIAL.verifiedAt } });
+  const dated = { expected_rev: 1, patch: { verified_at: OFFICIAL.verifiedAt, kind: 'close' } };
+  assert.equal((await core('PATCH', '/edges/dated', dated)).result.structuredContent.ok, true);
+  assert.equal(app.research().edges.find((e) => e.id === 'dated').kind, 'close');
   assert.equal(app.research().edges.find((e) => e.id === 'dated').verified_at, null);
 });
 
@@ -615,6 +617,37 @@ test('when the user checks or unchecks only the row, the note shows it and the n
         assert.equal(rowOf(app, id).trust_status, trust_status, `${id} after a move`);
         assert.equal(shown().trust_status ?? 'not checked', trust_status, id);
       }
+    }
+  }
+});
+
+test('an assistant that changes one field leaves every other field as it was', async (t) => {
+  const app = openApp(t);
+  put(app.store, 'research', 'livelists', { id: 'due', name: 'Due', ...OFFICIAL });
+  const BY_CHECK = ['trust_status', 'verified_at', 'updated_at', 'updated_by_kind', 'rev'];
+  // Taking a check away also changes the copies of it, so those are left out of the comparison.
+  const content = (row) => {
+    const { trust_status: _t, status: _s, verifiedAt: _v, ...rest } = JSON.parse(row.content_json);
+    const { _lens_meta, ...props } = JSON.parse(row.properties_json);
+    return { rest, props, name: _lens_meta?.name };
+  };
+  for (const id of ['tulips', 'roses', 'due', 'grow']) {
+    for (const patch of [{ title: 'Renamed' }, { lifecycle_status: 'paused' }, { topic: 'pond' }]) {
+      const before = rowOf(app, id);
+      const { result } = await app.call('thoughtknot_core_request', {
+        method: 'PATCH',
+        path: `/nodes/${before.id}`,
+        body: { expected_rev: before.rev, patch },
+      });
+      assert.equal(result.structuredContent.ok, true, id);
+      const after = rowOf(app, id);
+      assert.deepEqual(content(after), content(before), id);
+      const changed = Object.keys(after).filter((k) => after[k] !== before[k] && !BY_CHECK.includes(k));
+      assert.deepEqual(
+        changed.filter((k) => !['content_json', 'properties_json'].includes(k)),
+        Object.keys(patch),
+        id,
+      );
     }
   }
 });
