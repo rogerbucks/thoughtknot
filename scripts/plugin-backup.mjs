@@ -11,7 +11,7 @@ const KEEP = 10;
 const SET_NAME = /^release-\d{8}T\d{9}Z$/;
 const CLI = path.join('packages', 'thoughtknot', 'src', 'backup-cli.mjs');
 
-function runCli(releaseDir, args, env) {
+export function runCli(releaseDir, args, env) {
   const cli = [path.join(releaseDir, CLI), ...args, '--json'];
   // No cap on the output: checking a copy lists every stored file.
   const done = spawnSync(process.execPath, cli, { encoding: 'utf8', env, maxBuffer: Infinity });

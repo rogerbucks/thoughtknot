@@ -17,7 +17,7 @@ export const JOBS = [
 const STOP_MS = 30_000;
 const START_MS = 30_000;
 const BUSY_MS = 60_000;
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+export const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 const defaultRun = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const defaultSleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -46,8 +46,8 @@ export function launchdContext({
   return { agentsDir, domain, run, tryRun, waitFor };
 }
 
-const plistPath = (ctx, job) => path.join(ctx.agentsDir, `${job.label}.plist`);
-const describe = (ctx, job) => ctx.tryRun('launchctl', ['print', `${ctx.domain}/${job.label}`]);
+export const plistPath = (ctx, job) => path.join(ctx.agentsDir, `${job.label}.plist`);
+export const describe = (ctx, job) => ctx.tryRun('launchctl', ['print', `${ctx.domain}/${job.label}`]);
 const pidOf = (printed) => /^\s*pid = (\d+)/m.exec(printed || '')?.[1] || null;
 
 function readArgs(ctx, job) {
@@ -79,7 +79,7 @@ function splitAtScript(job, arg) {
 const LAUNCH_SCRIPT_MAX = 64 * 1024;
 
 /** The shell script a job starts, such as `/bin/bash /path/run.sh`, as its real path and lines. */
-function readLaunchScript(args) {
+export function readLaunchScript(args) {
   for (const arg of args.slice(0, 2)) {
     if (!arg.startsWith('/') || !fs.existsSync(arg)) continue;
     const file = fs.realpathSync(arg);
@@ -92,7 +92,7 @@ function readLaunchScript(args) {
   return null;
 }
 
-const isComment = (line) => /^\s*#/.test(line);
+export const isComment = (line) => /^\s*#/.test(line);
 const isExec = (line) => /^\s*exec\s/.test(line);
 
 /** Finds where a job says which folder it runs from: its own plist, or one line of its launch script. */
@@ -160,18 +160,25 @@ export function serviceVault(ctx = launchdContext()) {
   return vault;
 }
 
-function reload(ctx, job, whileStopped = () => {}) {
-  const target = `${ctx.domain}/${job.label}`;
-  ctx.tryRun('launchctl', ['bootout', target]);
+export function stopJob(ctx, job) {
+  ctx.tryRun('launchctl', ['bootout', `${ctx.domain}/${job.label}`]);
   if (!ctx.waitFor(() => describe(ctx, job) === null, STOP_MS)) throw new Error(`${job.label} did not stop.`);
-  whileStopped();
+}
+
+export function startJob(ctx, job) {
   // launchd can refuse for a moment after a job stops, so try again before giving up.
   const started = () => ctx.tryRun('launchctl', ['bootstrap', ctx.domain, plistPath(ctx, job)]) !== null;
   if (!ctx.waitFor(started, 5_000, 1_000)) throw new Error(`launchd would not start ${job.label}.`);
 }
 
+function reload(ctx, job, whileStopped = () => {}) {
+  stopJob(ctx, job);
+  whileStopped();
+  startJob(ctx, job);
+}
+
 /** Up means launchd's own process runs from this folder and is listening, not just that something answers the port. */
-function waitUntilUp(ctx, job, folder) {
+export function waitUntilUp(ctx, job, folder) {
   ctx.tryRun('launchctl', ['kickstart', `${ctx.domain}/${job.label}`]);
   return ctx.waitFor(() => {
     const pid = pidOf(describe(ctx, job));
@@ -228,7 +235,7 @@ function plan(ctx, releaseDir) {
 }
 
 /** Never stop a backup or a watcher half-way. */
-function waitUntilIdle(ctx, job) {
+export function waitUntilIdle(ctx, job) {
   if (job.name === 'web' || ctx.waitFor(() => !pidOf(describe(ctx, job)), BUSY_MS, 1_000)) return;
   throw new Error(`${job.label} is still running, so try again when it has finished.`);
 }

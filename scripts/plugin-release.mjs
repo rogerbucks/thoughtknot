@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backupVault } from './plugin-backup.mjs';
+import { moveScratchVault, settleInterruptedMove } from './plugin-vault-move.mjs';
 import { inspectServices, launchdContext, moveServices, serviceVault } from './plugin-services.mjs';
 
 const DEFAULT_SOURCE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -135,12 +136,13 @@ function switchServices(opts, targetDir, backupWith) {
   if (opts.moveServices) return opts.moveServices(targetDir);
   if (!opts.ctx && !managesServices({ ...opts, noRestart: false })) return { services: [], backup: null };
   const ctx = opts.ctx || launchdContext();
+  settleInterruptedMove(ctx, { home: opts.home });
   // Read before anything stops, so an unclear vault changes nothing.
   const vaultRoot = opts.noBackup ? '' : serviceVault(ctx);
   const backup = () => {
     if (opts.noBackup) return { skipped: '--no-backup was used', snapshots: [] };
     return (
-      backupVault(backupWith, { vaultRoot, backupDir: opts.backupDir }) || {
+      backupVault(backupWith, { vaultRoot, backupDir: opts.backupDir, env: opts.env }) || {
         skipped: 'there is no vault yet',
         snapshots: [],
       }
@@ -186,6 +188,7 @@ export function runInstall(opts) {
   fs.mkdirSync(poolDir, { recursive: true });
   const stagingDir = path.join(poolDir, `.staging-${releaseId}-${process.pid}`);
   let unused = stagingDir;
+  let result;
   try {
     copyDirClean(pkgDir, path.join(stagingDir, 'packages', 'thoughtknot'));
     copyDirClean(pluginSrc, path.join(stagingDir, 'plugins', 'thoughtknot'));
@@ -205,10 +208,22 @@ export function runInstall(opts) {
     const prevTarget = readLinkTarget(currentLink);
     if (prevTarget && prevTarget !== finalDir && fs.existsSync(prevTarget)) atomicSymlink(previousLink, prevTarget);
     atomicSymlink(currentLink, finalDir);
-    return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services, backup });
+    result = buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services, backup });
   } catch (err) {
     if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });
     throw err;
+  }
+  // Last, so a vault that cannot move never costs the release.
+  return { ...result, vaultMove: moveVaultIfNeeded(opts, finalDir) };
+}
+
+function moveVaultIfNeeded(opts, releaseDir) {
+  if (opts.moveServices || opts.noRestart || opts.noBackup || (!opts.ctx && !managesServices(opts))) return null;
+  const { ctx = launchdContext(), backupDir, home, env } = opts;
+  try {
+    return moveScratchVault(releaseDir, ctx, { backupDir, home, env });
+  } catch (err) {
+    throw new Error(`The release is installed, but the vault did not move. ${err.message}`, { cause: err });
   }
 }
 
@@ -297,6 +312,12 @@ function formatBackup(r) {
   return ` Vault ${r.backup.vault} backed up and checked: ${r.backup.snapshots.join(', ')}.${missing}${unsealed}`;
 }
 
+function formatVaultMove({ vaultMove: move }) {
+  if (!move) return '';
+  if (!move.moved) return ` VAULT NOT MOVED out of the scratch folder: ${move.why} It is still ${move.from}.`;
+  return ` VAULT MOVED to ${move.to}: ${move.files} file(s) checked. The old one is kept, read-only, in ${move.from}.`;
+}
+
 function formatServices(r) {
   if (!r.services?.length) return '';
   const words = r.services.map((s) => {
@@ -338,7 +359,7 @@ function main(argv = process.argv.slice(2)) {
       throw new Error(`Unknown command "${opts.command}". Expected: install | update | rollback | status | list.`);
     }
     const result = handlers[cmd](opts);
-    const summary = formatSummary(result) + formatBackup(result) + formatServices(result);
+    const summary = formatSummary(result) + formatBackup(result) + formatServices(result) + formatVaultMove(result);
     if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     else if (!opts.quiet) {
       process.stdout.write(`${summary}\n`);
