@@ -102,13 +102,15 @@ function notThere(db, table, row) {
 }
 
 /** Brings back a row that the entry hid. */
-function show(db, ctx, table, row) {
+function show(db, ctx, table, row, entry) {
   needEnds(db, table, row);
   if (table === 'placements') {
-    // An item that was in the note twice gets back both places. One that was put there since is enough by itself.
+    // An item that was in the note twice gets back both places. One that was put there since is enough by itself, but
+    // not one that this same undo brought back.
     const since = db.prepare(`SELECT 1 FROM placements p WHERE parent_id = ? AND child_id = ? AND deleted_at IS NULL
-      AND NOT EXISTS (SELECT 1 FROM revisions WHERE tx_id = ? AND table_name = 'placements' AND record_id = p.id)`);
-    if (since.get(row.parent_id, row.child_id, ctx.entry)) return;
+      AND EXISTS (SELECT 1 FROM revisions WHERE table_name = 'placements' AND record_id = p.id AND rev_id > ?
+        AND tx_id NOT IN (?, ?) AND (op = 'insert' OR instr(diff_json, '"/deleted_at"') > 0))`);
+    if (since.get(row.parent_id, row.child_id, entry.rev_id, entry.tx_id, ctx.entry)) return;
     if (detectPlacementCycle(db, row.parent_id, row.child_id)) {
       throw new CannotUndo(`"${nameOf(db, row.parent_id)}" is now inside "${nameOf(db, row.child_id)}".`);
     }
@@ -273,7 +275,7 @@ function takeBackRow(db, ctx, revision, out) {
     if (lastRevision(db, table, id)?.rev_id !== revision.rev_id) {
       throw new CannotUndo(`"${nameOf(db, row[TABLES[table].node])}" was changed again since.`);
     }
-    show(db, ctx, table, row);
+    show(db, ctx, table, row, revision);
   } else {
     if (row.deleted_at) throw notThere(db, table, row);
     takeBackFields(db, ctx, revision, row, out);
@@ -323,6 +325,20 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   if (words.length > 0) ask({ path: 'added_since', now: words.join(', ') });
 }
 
+/** Undoing a group puts its items back in the note, so it asks first when one was taken out of the group since. */
+function askAboutTakenOut(db, moves, out) {
+  for (const { record_id: placeId } of moves.filter((r) => r.op === 'insert')) {
+    const place = readRow(db, 'placements', placeId);
+    const group = place && readRow(db, 'nodes', place.parent_id);
+    if (!place?.deleted_at || group?.deleted_at !== null) continue;
+    const item = readRow(db, 'nodes', place.child_id);
+    if (item?.deleted_at !== null) continue;
+    const id = item.id;
+    const part = { path: 'taken_out_since', was: `In "${group.title || 'Untitled'}"`, now: 'Taken out of it' };
+    out.clashes.push({ ...part, table: 'nodes', id, node: id, title: item.title });
+  }
+}
+
 /**
  * Takes back every row of one entry, the last one first. A note that the entry added goes to the bin with what is on it.
  * Returns the entries that were written, in order.
@@ -335,6 +351,7 @@ export function takeBackRows(db, ctx, revisions, out) {
   // Items that were put in a new group go back to where they were before the group goes, or they would only move up.
   const isPlace = (r) => r.table_name === 'placements' && !made.has(readRow(db, 'placements', r.record_id)?.child_id);
   const moves = made.size > 0 && newest.some((r) => isPlace(r) && r.op === 'delete') ? newest.filter(isPlace) : [];
+  askAboutTakenOut(db, moves, out);
   for (const revision of moves) takeBackRow(db, ctx, revision, out);
   if (moves.length > 0) entries.push(ctx.entry);
   for (const { record_id: id } of newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert')) {

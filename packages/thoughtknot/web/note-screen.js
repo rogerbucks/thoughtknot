@@ -6,7 +6,8 @@ import { computeContainerFitScale, measureContentSize } from './container-nav-ba
 import { renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems, renderUnsaved } from './note-page.js';
-import { followItem } from './note-screen-item.js';
+import { followItem, placeItemBar } from './note-screen-item.js';
+import { bindPicking } from './note-screen-pick.js';
 import { renderCheckBox } from './note-screen-check.js';
 import {
   barButton,
@@ -92,7 +93,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ui.scroll.setAttribute('autofocus', '');
   add('stageBody', 'tk-stage2-body', ui.scroll);
   add('treeHost', 'tk-tree-host', ui.stageBody);
-  ui.treeHost.addEventListener?.('click', (ev) => (local.pressed = ev.target), true);
+  bindPicking(ctx);
   ui.stageBody.appendChild(ui.inkSvg);
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
   add('itemBar', 'tk-note-item');
@@ -160,6 +161,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   };
   const canHoldHere = () => canHoldItems(screen.lastView?.activeNode);
   Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
+  ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
   ctx.setDetails = (open) => {
     local.detailsOpen = Boolean(open);

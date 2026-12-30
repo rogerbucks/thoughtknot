@@ -197,7 +197,13 @@ export function openNote(ctx, id, back) {
   recordStep(local, id, back);
   local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
   const was = (back && local.leftAt.get(id)) || { top: 0, item: null };
-  Object.assign(local, { activeContainerId: id, selectedNodeId: was.item, activeOverride: null, returnTop: was.top });
+  Object.assign(local, {
+    activeContainerId: id,
+    selectedNodeId: was.item,
+    picked: null,
+    activeOverride: null,
+    returnTop: was.top,
+  });
   ui.scroll.scrollTop = 0;
   ctx.renderStage();
 }

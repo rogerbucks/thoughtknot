@@ -159,3 +159,58 @@ test('a note from the older list is offered it, and one that the server would re
   await fx.press('item-to-group');
   assert.equal(fx.repo.getNode('listed').kind, 'section');
 });
+
+test('the title of a note inside another is saved by Enter, and put back by Escape or when it is empty', async (t) => {
+  const fx = await open(t);
+  const type = (text, key) => {
+    const title = headingOf(fx, fx.repo.getNode('jobs').title);
+    fx.doc.activeElement = title;
+    title.textContent = text;
+    title.onkeydown({ key, preventDefault() {}, stopPropagation() {} });
+    title.onblur?.();
+    return wait(30);
+  };
+  await type('Odd jobs', 'Enter');
+  assert.equal(fx.repo.getNode('jobs').title, 'Odd jobs');
+  await type('Nothing', 'Escape');
+  assert.ok(headingOf(fx, 'Odd jobs'));
+  await type('  ', 'Enter');
+  assert.ok(headingOf(fx, 'Odd jobs'));
+  assert.equal(fx.repo.getNode('jobs').rev, 2, 'nothing else was saved');
+});
+
+test('an item of a note inside the open one is taken out of the note it was pressed in', async (t) => {
+  const fx = await open(t);
+  fx.repo.createPlacement({ id: 'twice', parent_id: 'garden', child_id: 'gate', order_idx: 9 });
+  await fx.ws.load();
+  const inJobs = fx.all().find((el) => el.dataset.nodeId === 'gate');
+  await fx.pressOn(inJobs);
+  await fx.press('item-more');
+  assert.match(fx.panel('item'), /Take out of "jobs"/);
+  await fx.press('item-take-out');
+  assert.deepEqual([fx.inside('jobs'), fx.inside('garden').includes('gate')], [['seeds'], true]);
+});
+
+test('Across is one of the sizes in a grid', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('garden', 1, { default_layout: 'grid' });
+  await fx.ws.load();
+  await fx.select('diary');
+  await fx.press('size-4x1');
+  const { col_span, row_span } = listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === 'diary');
+  assert.deepEqual([col_span, row_span], [4, 1]);
+});
+
+test('the /group command adds one as well', async (t) => {
+  const fx = await open(t);
+  await fx.press('more');
+  await fx.press('more-commands');
+  const find = (name) => fx.all().find((el) => el.classList.contains(name));
+  const input = find('tk-slash-input');
+  input.value = '/group';
+  input.oninput?.();
+  await find('tk-slash-item').onclick();
+  await wait(30);
+  const added = fx.repo.getNode(fx.inside('garden').at(-1));
+  assert.deepEqual([added.kind, added.title], ['section', 'New group']);
+});

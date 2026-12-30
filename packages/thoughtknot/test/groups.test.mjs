@@ -69,7 +69,10 @@ test('a note made a group keeps its id, words, links, places and check, and beco
   assert.deepEqual([node.kind, node.role, node.trust_status], ['section', 'container', 'official']);
   assert.equal(node.verified_at, was.verified_at);
   assert.equal(node.content_json, was.content_json);
-  assert.deepEqual([rows(fx, 'edges'), rows(fx, 'placements')], [edges, held]);
+  assert.deepEqual(rows(fx, 'edges'), edges);
+  // Only the width of its place changes, as a heading runs across the grid.
+  const asWas = rows(fx, 'placements').map((p, i) => ({ ...p, col_span: held[i].col_span, rev: held[i].rev }));
+  assert.deepEqual(asWas, held);
   const { node: back } = await post(fx, '/groups/convert', { id: 'gate', to: 'note', expected_rev: node.rev });
   assert.deepEqual([back.kind, back.role, back.default_layout], [was.kind, was.role, was.default_layout]);
   assert.equal(back.trust_status, 'official');
@@ -226,4 +229,62 @@ test('an item that the older part of the app would lose sight of can not become 
   await assert.rejects(post(fx, '/groups/convert', { id: 'loose', to: 'group', expected_rev: 1 }), /Only a note/);
   const { node } = await post(fx, '/groups/convert', { id: 'listed', to: 'group', expected_rev: 1 });
   assert.equal(node.kind, 'section');
+});
+
+test('undo of a group asks first when an item was taken out of it since, on another device', async (t) => {
+  const fx = await open(t);
+  const { group } = await post(fx, '/groups', { parent_id: 'garden', places: places(fx, 'garden', ['jobs', 'diary']) });
+  const [diary] = places(fx, group.id, ['diary']);
+  await fx.api(`${HERE}/placements/${diary.id}?by=device-of-the-phone`, { method: 'DELETE' });
+  const asked = await undo(fx);
+  assert.equal(asked.status, 'changed');
+  assert.deepEqual([asked.parts[0].title, asked.parts[0].now], ['diary', 'Taken out of it']);
+  assert.deepEqual(fx.inside('garden'), [group.id], 'nothing changes until the user picks');
+  await post(fx, '/steps/undo', { step: asked.step, pick: 'earlier', seen: asked.seen });
+  assert.deepEqual(fx.inside('garden'), ['jobs', 'diary']);
+});
+
+test('grouping one of two places of an item, and undoing it, leaves it there twice', async (t) => {
+  const fx = await open(t);
+  const again = { id: 'again', parent_id: 'garden', child_id: 'diary', order_idx: 7 };
+  const { id, rev } = fx.repo.createPlacement(again);
+  await post(fx, '/groups', { parent_id: 'garden', places: [{ id, rev }] });
+  assert.equal((await undo(fx)).status, 'done');
+  assert.deepEqual(fx.inside('garden'), ['jobs', 'diary', 'diary']);
+});
+
+test('a note that was a group can hold what comes back to it from the bin', async (t) => {
+  const fx = await open(t, 'jobs');
+  await post(fx, '/groups/convert', { id: 'gate', to: 'group', expected_rev: 1 });
+  await post(fx, '/placements', { parent_id: 'gate', child_id: 'diary' });
+  await fx.api(`${HERE}/nodes/diary?${by}`, { method: 'DELETE' });
+  await post(fx, '/groups/convert', { id: 'gate', to: 'note', expected_rev: 2 });
+  await post(fx, '/bin/put-back', { id: 'diary' });
+  assert.deepEqual([fx.inside('gate'), fx.repo.getNode('gate').role], [['diary'], 'container']);
+});
+
+test('a note made a group runs across the grid in every note, and going back gives each place its width', async (t) => {
+  const fx = await open(t);
+  const width = (id) => fx.db.db.prepare('SELECT col_span FROM placements WHERE id = ?').get(id).col_span;
+  const both = () => [width('garden>diary'), width('allotment>diary')];
+  const convert = (to) => post(fx, '/groups/convert', { id: 'diary', to, expected_rev: fx.repo.getNode('diary').rev });
+  const before = rows(fx, 'placements').map(({ rev: _rev, ...row }) => row);
+  await convert('group');
+  assert.deepEqual(both(), [4, 4]);
+  assert.equal((await undo(fx)).status, 'done');
+  assert.deepEqual(
+    rows(fx, 'placements').map(({ rev: _rev, ...row }) => row),
+    before,
+  );
+  await convert('group');
+  const { rev } = listPlacements(fx.db, { parentId: 'allotment' })[0];
+  const patch = { method: 'PATCH', body: { expected_rev: rev, patch: { col_span: 1 } } };
+  await fx.api(`${HERE}/placements/${encodeURIComponent('allotment>diary')}?${by}`, patch);
+  await convert('note');
+  assert.deepEqual(both(), [2, 1], 'one that was changed since stays');
+  // One that was added as a group takes the usual width.
+  fx.repo.createNode({ id: 'head', role: 'container', kind: 'section', title: 'head', topic: 'garden' });
+  fx.repo.createPlacement({ id: 'h', parent_id: 'garden', child_id: 'head', order_idx: 9, col_span: 4 });
+  await post(fx, '/groups/convert', { id: 'head', to: 'note', expected_rev: 1 });
+  assert.equal(width('h'), 1);
 });

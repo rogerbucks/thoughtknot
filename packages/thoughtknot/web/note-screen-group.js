@@ -55,6 +55,8 @@ export function endNaming({ local }) {
   // While it is still the one selected, the cursor may be in it.
   if (!heading || id === local.selectedNodeId) return;
   local.editable = null;
+  // A press that adds an item to the selection does not take the cursor out, so save the new words here.
+  heading.blur?.();
   heading.removeAttribute('contenteditable');
   Object.assign(heading, { contentEditable: 'inherit', onkeydown, onblur: null });
 }

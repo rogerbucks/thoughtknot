@@ -349,6 +349,7 @@
   font-weight: 600;
 }
 
+.tk-note-screen .is-picked,
 .tk-note-screen .is-selected {
   outline: 2px solid var(--tk-brand);
   outline-offset: 2px;
@@ -404,6 +405,20 @@
   border-radius: 14px;
   background: var(--tk-card);
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.32);
+}
+
+.tk-note-item.is-foot {
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tk-pick-count {
+  align-self: center;
+  padding: 0 12px;
+  color: var(--tk-ink);
+  font-size: 15px;
+  white-space: nowrap;
 }
 
 .tk-note-item[hidden],
@@ -688,6 +703,12 @@
     justify-content: space-between;
   }
 
+  /* While a new group is being named, the message would cover its heading. */
+  .tk-note-screen:has(.tk-container-title:focus) .tk-undo-toast {
+    top: auto;
+    bottom: 84px;
+  }
+
   .has-item .tk-note-phone {
     display: none;
   }
@@ -700,6 +721,10 @@
     border-width: 1px 0 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  .tk-note-item.is-foot {
+    transform: none;
   }
 
   .tk-nm {
