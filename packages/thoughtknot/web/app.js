@@ -4,7 +4,7 @@
 
 import { routeConnector } from '/lib/router.mjs';
 import { attachContainerNav } from './container-nav-bar.js';
-import { buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
+import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 
@@ -14,6 +14,8 @@ const state = {
   zone: 'research',
   surface: 'canvas',
   presetId: 'tufte-doc',
+  presetOverridden: false,
+  activePageId: null,
   tool: 'select',
   routeMode: 'auto_orthogonal',
   topics: [],
@@ -24,6 +26,13 @@ const state = {
   goals: [],
   risks: [],
   questions: [],
+  decisions: [],
+  sources: [],
+  comments: [],
+  pages: [],
+  placements: [],
+  livelists: [],
+  layouts: [],
   selectedId: null,
   connectFromId: null,
   privateStatus: { initialised: false, unlocked: false },
@@ -309,14 +318,49 @@ async function loadZone() {
 async function loadTopicData() {
   if (!state.activeTopic) return;
   const q = `?field=topic&value=${encodeURIComponent(state.activeTopic)}`;
-  const [items, rels, boardels] = await Promise.all([
+  const opt = (col) => api(`/api/zones/${state.zone}/collections/${col}`).catch(() => ({ records: [] }));
+  const [
+    items,
+    rels,
+    boardels,
+    pages,
+    placements,
+    livelists,
+    layouts,
+    goals,
+    risks,
+    questions,
+    decisions,
+    sources,
+    comments,
+  ] = await Promise.all([
     api(`/api/zones/${state.zone}/collections/items${q}`),
     api(`/api/zones/${state.zone}/collections/relations${q}`),
     api(`/api/zones/${state.zone}/collections/boardels${q}`),
+    opt('pages'),
+    opt('placements'),
+    opt('livelists'),
+    opt('layouts'),
+    opt('goals'),
+    opt('risks'),
+    opt('questions'),
+    opt('decisions'),
+    opt('sources'),
+    opt('comments'),
   ]);
   state.items = items.records || [];
   state.relations = rels.records || [];
   state.boardels = boardels.records || [];
+  state.pages = pages.records || [];
+  state.placements = placements.records || [];
+  state.livelists = livelists.records || [];
+  state.layouts = layouts.records || [];
+  state.goals = goals.records || [];
+  state.risks = risks.records || [];
+  state.questions = questions.records || [];
+  state.decisions = decisions.records || [];
+  state.sources = sources.records || [];
+  state.comments = comments.records || [];
   renderAll();
 }
 
@@ -1633,21 +1677,82 @@ function syncPublisherView() {
     return;
   }
   if (!isPub) return;
-  const model = buildLivePublisherModel({
-    topic: state.activeTopic || 'workspace-main',
-    presetId: state.presetId,
+  const topic = state.activeTopic || 'workspace-main';
+  const topicPages = state.pages.filter((p) => p && (!p.topic || p.topic === topic));
+  const activePage =
+    state.activePageId === '__live__'
+      ? null
+      : topicPages.find((p) => p.id === state.activePageId) || topicPages[0] || null;
+  const effectivePresetId = state.presetOverridden
+    ? state.presetId
+    : activePage?.preset_id || state.presetId || 'tufte-doc';
+  const recordsByStore = {
     items: state.items,
+    relations: state.relations,
+    boardels: state.boardels,
     goals: state.goals,
     risks: state.risks,
     questions: state.questions,
-    boardels: state.boardels,
-  });
+    decisions: state.decisions,
+    sources: state.sources,
+    pages: state.pages,
+    livelists: state.livelists,
+    layouts: state.layouts,
+  };
+  const model = activePage
+    ? buildCuratedPublisherModel({
+        page: activePage,
+        placements: state.placements,
+        livelists: state.livelists,
+        layouts: state.layouts,
+        recordsByStore,
+        annotations: state.comments,
+        presetId: effectivePresetId,
+      })
+    : buildLivePublisherModel({
+        topic,
+        presetId: effectivePresetId,
+        items: state.items,
+        goals: state.goals,
+        risks: state.risks,
+        questions: state.questions,
+        boardels: state.boardels,
+        annotations: state.comments,
+      });
   renderPublisherPage(el.publisherWrap, model, {
     onSelectRecord: (_store, rec) => {
       state.selectedId = rec.id;
       renderInspector();
     },
   });
+  if (topicPages.length > 0) {
+    const bar = document.createElement('div');
+    bar.className = 'tk-pub-page-bar tk-pub-edit-chrome';
+    const label = document.createElement('label');
+    label.textContent = 'Curated Page ';
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', 'Curated Publisher page');
+    for (const p of topicPages) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.title || p.id;
+      opt.selected = Boolean(activePage && activePage.id === p.id);
+      sel.appendChild(opt);
+    }
+    const liveOpt = document.createElement('option');
+    liveOpt.value = '__live__';
+    liveOpt.textContent = 'Live View (auto)';
+    liveOpt.selected = !activePage;
+    sel.appendChild(liveOpt);
+    sel.onchange = () => {
+      state.activePageId = sel.value;
+      state.presetOverridden = false;
+      syncPublisherView();
+    };
+    label.appendChild(sel);
+    bar.appendChild(label);
+    el.publisherWrap.prepend(bar);
+  }
 }
 
 if (el.btnViewCanvas) {
@@ -1667,6 +1772,7 @@ if (el.btnViewPublisher) {
 if (el.presetSelect) {
   el.presetSelect.onchange = () => {
     state.presetId = el.presetSelect.value;
+    state.presetOverridden = true;
     if (state.presetId === 'freeform-canvas') state.surface = 'canvas';
     else state.surface = 'publisher';
     syncPublisherView();

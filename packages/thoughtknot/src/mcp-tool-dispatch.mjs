@@ -3,6 +3,7 @@ import { handleConnectionTestTool } from './connection-test.mjs';
 import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
+import { handlePublisherToolCall } from './publisher-mcp.mjs';
 import { composePage } from './publisher.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
@@ -257,6 +258,7 @@ const TOOL_HANDLERS = [
   handleReadAndBackupTools,
   handleProposeAndComposeTools,
   handleDataToolCall,
+  handlePublisherToolCall,
   handleReferenceTools,
   handleConnectionTestTool,
   handleWatcherToolCall,

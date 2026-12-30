@@ -20,6 +20,8 @@
     lastWorkspaceLens: 'dashboard',
     publishContext: 'dashboard',
     presetId: 'tufte-doc',
+    presetOverridden: false,
+    activePageId: null,
     missionStore: 'goals',
     tool: 'select',
     activeTopic: null,
@@ -44,6 +46,9 @@
     watchers: [],
     watcherTemplates: [],
     pages: [],
+    placements: [],
+    livelists: [],
+    layouts: [],
     journal: [],
     missionStores: {},
     derived: null,
@@ -213,6 +218,10 @@
     state.watchers = [];
     state.watcherTemplates = [];
     state.pages = [];
+    state.placements = [];
+    state.livelists = [];
+    state.layouts = [];
+    state.activePageId = null;
     state.journal = [];
     state.missionStores = {};
     state.derived = null;
@@ -247,6 +256,9 @@
     state.watchers = Array.isArray(snap.watchers) ? snap.watchers : [];
     state.watcherTemplates = Array.isArray(snap.watcherTemplates) ? snap.watcherTemplates : [];
     state.pages = Array.isArray(snap.pages) ? snap.pages : [];
+    state.placements = Array.isArray(snap.placements) ? snap.placements : [];
+    state.livelists = Array.isArray(snap.livelists) ? snap.livelists : [];
+    state.layouts = Array.isArray(snap.layouts) ? snap.layouts : [];
     state.journal = Array.isArray(snap.journal) ? snap.journal : [];
     state.missionStores = snap.missionStores && typeof snap.missionStores === 'object' ? snap.missionStores : {};
     state.derived = snap.derived && typeof snap.derived === 'object' ? snap.derived : null;
@@ -670,6 +682,75 @@
     root.appendChild(stack);
   }
 
+  function evalCuratedLiveList(queryStr, recordsByStore) {
+    const filters = {};
+    const terms = [];
+    for (const tok of String(queryStr || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)) {
+      const idx = tok.indexOf(':');
+      if (idx > 0 && idx < tok.length - 1) {
+        filters[tok.slice(0, idx).toLowerCase()] = tok.slice(idx + 1).toLowerCase();
+      } else {
+        terms.push(tok.toLowerCase());
+      }
+    }
+    const storeNames = filters.store ? [filters.store] : Object.keys(recordsByStore);
+    const matches = [];
+    for (const store of storeNames) {
+      const list = Array.isArray(recordsByStore[store]) ? recordsByStore[store] : [];
+      for (const rec of list) {
+        if (!rec || rec.deleted) continue;
+        let ok = true;
+        for (const [k, want] of Object.entries(filters)) {
+          if (k === 'store') continue;
+          const val =
+            k === 'trust'
+              ? (rec.trust_status ?? rec.status)
+              : k === 'lifecycle'
+                ? (rec.lifecycle_status ?? rec.status)
+                : (rec[k] ?? rec.properties?.[k]);
+          if (String(val ?? '').toLowerCase() !== want) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        if (terms.length > 0) {
+          const hay = JSON.stringify(rec).toLowerCase();
+          if (!terms.every((t) => hay.includes(t))) continue;
+        }
+        matches.push({ store, record: rec });
+      }
+    }
+    return matches;
+  }
+
+  function buildMcpRecordsByStore() {
+    const out = {
+      items: state.items,
+      relations: state.allRelations.length > 0 ? state.allRelations : state.relations,
+      boardels: state.boardels,
+      questions: state.questions,
+      sources: state.allSources.length > 0 ? state.allSources : state.sources,
+      comments: state.comments,
+      feeds: state.feeds,
+      files: state.files,
+      decisions: state.decisions,
+      pages: state.pages,
+      livelists: state.livelists,
+      layouts: state.layouts,
+    };
+    for (const key of LIVE_MISSION_SET) {
+      out[key] = getStoreList(key);
+    }
+    for (const [key, list] of Object.entries(state.missionStores || {})) {
+      if (Array.isArray(list) && (!out[key] || out[key].length === 0)) out[key] = list;
+    }
+    return out;
+  }
+
   function renderPublisherLens(root) {
     const ctx = state.publishContext || state.lastWorkspaceLens || 'mission';
     const stack = mk('div');
@@ -685,6 +766,7 @@
           backLens: state.lastWorkspaceLens || 'mission',
           onContextChange: (nextCtx) => {
             state.publishContext = nextCtx;
+            state.activePageId = '__live__';
             renderAll();
           },
           onBack: () => {
@@ -695,23 +777,71 @@
         }),
       );
     }
-    const card = mk('section', 'mm-card');
-    const art = mk('article', 'tk-pub-page');
-    art.dataset.preset = state.presetId;
-    const flow = mk('div', 'tk-pub-flow');
-    const isMag = state.presetId === 'magazine-brief';
-    const isDash = state.presetId === 'dashboard-grid';
 
-    const appendRecordBlock = (store, rec, { title, badge, body, metaNote } = {}) => {
+    const topicPages = state.pages.filter((p) => p && (!p.topic || p.topic === state.activeTopic));
+    const activePage =
+      state.activePageId === '__live__'
+        ? null
+        : topicPages.find((p) => p.id === state.activePageId) || topicPages[0] || null;
+    const activePresetId = state.presetOverridden
+      ? state.presetId
+      : activePage?.preset_id || state.presetId || 'tufte-doc';
+
+    const card = mk('section', 'mm-card');
+    if (topicPages.length > 0) {
+      const pageBar = mk('div', 'tk-pub-page-bar tk-pub-edit-chrome');
+      const lbl = mk('label', 'mm-sub', 'Curated Page ');
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', 'Curated Publisher page');
+      for (const p of topicPages) {
+        const opt = mk('option', '', p.title || p.id);
+        opt.value = p.id;
+        opt.selected = activePage && activePage.id === p.id;
+        sel.appendChild(opt);
+      }
+      const liveOpt = mk('option', '', 'Live View (auto)');
+      liveOpt.value = '__live__';
+      liveOpt.selected = !activePage;
+      sel.appendChild(liveOpt);
+      sel.onchange = () => {
+        state.activePageId = sel.value;
+        state.presetOverridden = false;
+        renderAll();
+      };
+      lbl.appendChild(sel);
+      pageBar.appendChild(lbl);
+      if (activePage) {
+        pageBar.appendChild(
+          mk(
+            'span',
+            'mm-badge ' + badgeTone(activePage.trust_status || 'not checked'),
+            activePage.trust_status || 'not checked',
+          ),
+        );
+      }
+      card.appendChild(pageBar);
+    }
+
+    const art = mk('article', 'tk-pub-page');
+    art.dataset.preset = activePresetId;
+    const flow = mk('div', 'tk-pub-flow');
+    const isMag = activePresetId === 'magazine-brief';
+    const isDash = activePresetId === 'dashboard-grid';
+
+    const appendRecordBlock = (store, rec, { title, badge, body, metaNote, layoutOverride } = {}) => {
       const sec = mk('section', 'tk-pub-block tk-pub-card');
-      sec.dataset.span = isMag ? 'half' : isDash ? 'third' : 'full';
-      sec.dataset.wrap = isMag ? 'around' : 'break';
+      const defaultSpan = isMag ? 'half' : isDash ? 'third' : 'full';
+      const defaultWrap = isMag ? 'around' : 'break';
+      sec.dataset.span = layoutOverride?.span || defaultSpan;
+      sec.dataset.wrap = layoutOverride?.wrap || defaultWrap;
       const head = mk('div', 'tk-pub-block-head');
-      head.appendChild(mk('h4', 'tk-pub-block-title', title || rec.title || rec.name || rec.question || rec.id));
+      head.appendChild(
+        mk('h4', 'tk-pub-block-title', title || rec.title || rec.name || rec.question || rec.term || rec.id),
+      );
       const statusText = badge || rec.status || rec.priority || rec.trust_status || 'active';
       head.appendChild(mk('span', 'mm-badge ' + badgeTone(statusText), statusText));
       sec.appendChild(head);
-      const prose = body || rec.summary || rec.why || rec.note || rec.description || rec.answer || '';
+      const prose = body || rec.summary || rec.why || rec.note || rec.description || rec.answer || rec.definition || '';
       if (prose) {
         if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
           const mdEl = window.__TK_MARKDOWN__.renderMarkdown(prose, { compact: true });
@@ -721,8 +851,11 @@
           sec.appendChild(mk('p', 'tk-pub-prose', prose));
         }
       }
+      if (rec.private_ref_id) {
+        sec.appendChild(mk('div', 'tk-pub-private-stub', '🔒 Private dependency — open in Local PWA'));
+      }
       const notes = state.comments.filter((c) => c.itemId === rec.id);
-      if (notes.length > 0 || state.presetId === 'tufte-doc') {
+      if (notes.length > 0 || activePresetId === 'tufte-doc') {
         const rail = mk('aside', 'tk-pub-margin-notes');
         for (const n of notes)
           rail.appendChild(mk('div', 'tk-pub-note', (NOTE_ICON[n.kind] || 'ℹ') + ' ' + (n.body || '')));
@@ -738,13 +871,23 @@
       flow.appendChild(sec);
     };
 
-    const appendInkBlock = () => {
-      const inkStrokes = state.boardels.filter((b) => b.kind === 'ink' && Array.isArray(b.pts) && b.pts.length > 1);
+    const appendInkBlock = (singleStroke = null, layoutOverride = null) => {
+      const inkStrokes = singleStroke
+        ? [singleStroke].filter((b) => b && Array.isArray(b.pts) && b.pts.length > 1)
+        : state.boardels.filter((b) => b.kind === 'ink' && Array.isArray(b.pts) && b.pts.length > 1);
       if (inkStrokes.length === 0) return;
       const sec = mk('section', 'tk-pub-block tk-pub-card');
-      sec.dataset.span = isMag ? 'float-right' : isDash ? 'half' : 'full';
-      sec.dataset.wrap = isMag ? 'around' : 'break';
-      sec.appendChild(mk('h4', 'tk-pub-block-title', 'Canvas Ink (' + inkStrokes.length + ' strokes)'));
+      sec.dataset.span = layoutOverride?.span || (isMag ? 'float-right' : isDash ? 'half' : 'full');
+      sec.dataset.wrap = layoutOverride?.wrap || (isMag ? 'around' : 'break');
+      sec.appendChild(
+        mk(
+          'h4',
+          'tk-pub-block-title',
+          singleStroke
+            ? singleStroke.name || singleStroke.title || 'Canvas Ink (' + singleStroke.pts.length + ' pts)'
+            : 'Canvas Ink (' + inkStrokes.length + ' strokes)',
+        ),
+      );
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 600 280');
       svg.classList.add('tk-pub-ink-svg');
@@ -757,70 +900,150 @@
         svg.appendChild(poly);
       }
       sec.appendChild(svg);
+      if (singleStroke) sec.onclick = () => openDrawer('boardels', singleStroke);
       flow.appendChild(sec);
     };
 
-    if (ctx === 'dashboard') {
-      for (const n of getStoreList('now').slice(0, 8)) appendRecordBlock('now', n);
-      for (const o of getStoreList('outcomes').slice(0, 6)) appendRecordBlock('outcomes', o);
-      for (const g of getStoreList('goals').slice(0, 6)) appendRecordBlock('goals', g);
-      for (const r of getStoreList('risks').slice(0, 6))
-        appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
-      for (const iss of getStoreList('issues').slice(0, 6)) appendRecordBlock('issues', iss);
-    }
-    if (ctx === 'canvas' || ctx === 'all') {
-      appendInkBlock();
-      for (const it of state.items) appendRecordBlock('items', it, { badge: it.trust_status || 'not checked' });
-    }
-    if (ctx === 'mission' || ctx === 'all') {
-      for (const g of getStoreList('goals')) appendRecordBlock('goals', g);
-      for (const o of getStoreList('outcomes')) appendRecordBlock('outcomes', o);
-    }
-    if (ctx === 'plan' || ctx === 'all') {
-      for (const s of getStoreList('schedule')) {
-        appendRecordBlock('schedule', s, {
-          metaNote: s.target_date ? 'Target: ' + s.target_date : s.owner ? 'Owner: ' + s.owner : '',
-        });
+    if (activePage) {
+      const pHead = mk('div', 'tk-pub-header');
+      pHead.appendChild(mk('h2', 'tk-pub-title', activePage.title || activePage.id));
+      if (activePage.summary) pHead.appendChild(mk('p', 'tk-pub-summary', activePage.summary));
+      art.appendChild(pHead);
+
+      const recordsByStore = buildMcpRecordsByStore();
+      const livelistById = new Map(state.livelists.map((l) => [l.id, l]));
+      const layoutByEl = new Map();
+      for (const lay of state.layouts) {
+        if (lay && lay.page === activePage.id && lay.el?.id) {
+          layoutByEl.set(lay.el.c + ':' + lay.el.id, lay);
+        }
       }
-      for (const n of getStoreList('now')) appendRecordBlock('now', n);
-    }
-    if (ctx === 'finance' || ctx === 'all') {
-      for (const sp of getStoreList('spend_ongoing')) {
-        appendRecordBlock('spend_ongoing', sp, {
-          metaNote: sp.monthly ? 'Monthly: ' + sp.monthly : sp.amount ? 'Amount: ' + sp.amount : '',
-        });
+      const pagePlacements = state.placements
+        .filter((p) => p && p.page === activePage.id && !p.in)
+        .slice()
+        .sort((a, b) => (a.at || 0) - (b.at || 0));
+
+      let lastSection = null;
+      for (const plc of pagePlacements) {
+        const store = plc.el?.c;
+        const elId = plc.el?.id;
+        if (!store || !elId) continue;
+        const secLabel = plc.section ? String(plc.section).trim() || null : null;
+        if (secLabel && secLabel !== lastSection) {
+          flow.appendChild(mk('h3', 'tk-pub-section-head', secLabel));
+        }
+        lastSection = secLabel;
+        const layoutOverride = layoutByEl.get(store + ':' + elId) || null;
+        if (store === 'livelists') {
+          const ll = livelistById.get(elId);
+          if (!ll) continue;
+          const matches = evalCuratedLiveList(ll.query, recordsByStore);
+          const sec = mk('section', 'tk-pub-block tk-pub-card');
+          sec.dataset.span = layoutOverride?.span || 'full';
+          sec.dataset.wrap = layoutOverride?.wrap || 'break';
+          sec.appendChild(mk('h4', 'tk-pub-block-title', ll.title || ll.query || elId));
+          const tbl = mk('table', 'tk-pub-table');
+          const thead = document.createElement('thead');
+          const hr = document.createElement('tr');
+          for (const col of ['Store', 'Item', 'Trust / Status']) hr.appendChild(mk('th', '', col));
+          thead.appendChild(hr);
+          tbl.appendChild(thead);
+          const tbody = document.createElement('tbody');
+          for (const m of matches) {
+            const tr = document.createElement('tr');
+            tr.className = 'tk-pub-row-clickable';
+            tr.appendChild(mk('td', '', m.store));
+            tr.appendChild(mk('td', '', m.record.title || m.record.name || m.record.question || m.record.id));
+            tr.appendChild(
+              mk('td', '', m.record.trust_status || m.record.status || m.record.severity || 'not checked'),
+            );
+            tr.onclick = () => openDrawer(m.store, m.record);
+            tbody.appendChild(tr);
+          }
+          tbl.appendChild(tbody);
+          sec.appendChild(tbl);
+          flow.appendChild(sec);
+          continue;
+        }
+        const list = Array.isArray(recordsByStore[store]) ? recordsByStore[store] : [];
+        const rec = list.find((r) => r && (r.id === elId || r.itemId === elId));
+        if (!rec) continue;
+        if (store === 'boardels' && rec.kind === 'ink') {
+          appendInkBlock(rec, layoutOverride);
+        } else {
+          appendRecordBlock(store, rec, {
+            badge: rec.trust_status || rec.status || rec.priority || 'not checked',
+            layoutOverride,
+          });
+        }
       }
-      for (const sp of getStoreList('spend_one_off')) {
-        appendRecordBlock('spend_one_off', sp, { metaNote: sp.amount ? 'One-off: ' + sp.amount : '' });
+      if (flow.children.length === 0) {
+        flow.appendChild(mk('p', 'mm-sub', 'No resolved blocks on this curated page yet.'));
       }
-      for (const c of getStoreList('contracts')) appendRecordBlock('contracts', c);
-      for (const a of getStoreList('assets')) appendRecordBlock('assets', a);
-    }
-    if (ctx === 'governance' || ctx === 'all') {
-      for (const r of getStoreList('risks')) appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
-      for (const iss of getStoreList('issues')) appendRecordBlock('issues', iss);
-    }
-    if (ctx === 'research' || ctx === 'all') {
-      for (const q of state.questions) {
-        appendRecordBlock('questions', q, {
-          title: q.question || q.id,
-          badge: q.priority || 'medium',
-          body: q.answer || 'Open research question',
-        });
+    } else {
+      if (ctx === 'dashboard') {
+        for (const n of getStoreList('now').slice(0, 8)) appendRecordBlock('now', n);
+        for (const o of getStoreList('outcomes').slice(0, 6)) appendRecordBlock('outcomes', o);
+        for (const g of getStoreList('goals').slice(0, 6)) appendRecordBlock('goals', g);
+        for (const r of getStoreList('risks').slice(0, 6))
+          appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
+        for (const iss of getStoreList('issues').slice(0, 6)) appendRecordBlock('issues', iss);
       }
-      if (ctx === 'research') {
+      if (ctx === 'canvas' || ctx === 'all') {
+        appendInkBlock();
         for (const it of state.items) appendRecordBlock('items', it, { badge: it.trust_status || 'not checked' });
       }
-    }
+      if (ctx === 'mission' || ctx === 'all') {
+        for (const g of getStoreList('goals')) appendRecordBlock('goals', g);
+        for (const o of getStoreList('outcomes')) appendRecordBlock('outcomes', o);
+      }
+      if (ctx === 'plan' || ctx === 'all') {
+        for (const s of getStoreList('schedule')) {
+          appendRecordBlock('schedule', s, {
+            metaNote: s.target_date ? 'Target: ' + s.target_date : s.owner ? 'Owner: ' + s.owner : '',
+          });
+        }
+        for (const n of getStoreList('now')) appendRecordBlock('now', n);
+      }
+      if (ctx === 'finance' || ctx === 'all') {
+        for (const sp of getStoreList('spend_ongoing')) {
+          appendRecordBlock('spend_ongoing', sp, {
+            metaNote: sp.monthly ? 'Monthly: ' + sp.monthly : sp.amount ? 'Amount: ' + sp.amount : '',
+          });
+        }
+        for (const sp of getStoreList('spend_one_off')) {
+          appendRecordBlock('spend_one_off', sp, { metaNote: sp.amount ? 'One-off: ' + sp.amount : '' });
+        }
+        for (const c of getStoreList('contracts')) appendRecordBlock('contracts', c);
+        for (const a of getStoreList('assets')) appendRecordBlock('assets', a);
+      }
+      if (ctx === 'governance' || ctx === 'all') {
+        for (const r of getStoreList('risks'))
+          appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
+        for (const iss of getStoreList('issues')) appendRecordBlock('issues', iss);
+      }
+      if (ctx === 'research' || ctx === 'all') {
+        for (const q of state.questions) {
+          appendRecordBlock('questions', q, {
+            title: q.question || q.id,
+            badge: q.priority || 'medium',
+            body: q.answer || 'Open research question',
+          });
+        }
+        if (ctx === 'research') {
+          for (const it of state.items) appendRecordBlock('items', it, { badge: it.trust_status || 'not checked' });
+        }
+      }
 
-    if (flow.children.length === 0) {
-      flow.appendChild(
-        mk(
-          'p',
-          'mm-sub',
-          'No publishable records in this context yet. Add records or switch Context above to Full Mission.',
-        ),
-      );
+      if (flow.children.length === 0) {
+        flow.appendChild(
+          mk(
+            'p',
+            'mm-sub',
+            'No publishable records in this context yet. Add records or switch Context above to Full Mission.',
+          ),
+        );
+      }
     }
 
     art.appendChild(flow);
@@ -2731,6 +2954,7 @@
   });
   el.presetSelect.onchange = () => {
     state.presetId = el.presetSelect.value;
+    state.presetOverridden = true;
     renderAll();
   };
   el.btnSavePreset.onclick = async () => {

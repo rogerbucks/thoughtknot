@@ -117,6 +117,42 @@
   opacity: 0.9;
 }
 
+/* Curated Topic Page section headers and selector strip */
+.tk-pub-section-head {
+  grid-column: 1 / -1;
+  clear: both;
+  margin: 20px 0 8px 0;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid var(--tk-border, var(--border, #cbd5e1));
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--tk-muted, #64748b);
+}
+
+.tk-pub-section-head:first-child {
+  margin-top: 4px;
+}
+
+.tk-pub-summary {
+  margin: 4px 0 0 0;
+  font-size: 13px;
+  color: var(--tk-muted, #64748b);
+}
+
+.tk-pub-page-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.tk-pub-table tbody tr.tk-pub-row-clickable {
+  cursor: pointer;
+}
+
 /* Snap-to-PDF / Print Publisher Stylesheet */
 @media print {
   header,
