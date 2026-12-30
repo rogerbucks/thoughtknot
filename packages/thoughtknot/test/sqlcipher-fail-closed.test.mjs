@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
+import { deriveCollectionLists } from '../src/type-registry.mjs';
 
 function makeMemoryKeyProvider() {
   let key = null;
@@ -226,9 +227,150 @@ test('Unconfigured local-only mode keeps DEFAULT_SETTINGS.sqlcipherUrl inert and
 
     const afterDel = await callTool(mcp, 6, 'thoughtknot_list', { collection: 'now' });
     assert.equal(afterDel.result.structuredContent.count, 0);
+
+    // Local-vault fallback populates ALL 16 LIVE_MISSION_STORES dynamically in snapshot
+    const allLiveStores = deriveCollectionLists().LIVE_MISSION_STORES;
+    assert.equal(allLiveStores.length, 16);
+    for (const s of allLiveStores) {
+      assert.ok(Array.isArray(snap.missionStores[s]), `local snapshot missing missionStores.${s}`);
+    }
   } finally {
     mcp.close();
     fs.rmSync(root, { recursive: true, force: true });
+    if (prevUrl !== undefined) process.env.THOUGHTKNOT_SQLCIPHER_URL = prevUrl;
+    if (prevTok !== undefined) process.env.THOUGHTKNOT_SQLCIPHER_TOKEN = prevTok;
+  }
+});
+
+test('thoughtknot_app_restore routes live SQLCipher restores with current etag, official downgrade, create-on-deleted, and fails closed', async () => {
+  const { root, vaultRoot, cfgDir, configPath } = makeTempDirs('tk-sc-restore-');
+  const settingsStore = new AppSettingsStore({ configDir: cfgDir, keyProvider: makeMemoryKeyProvider() });
+  const calls = [];
+  const liveData = {
+    risks: [
+      {
+        itemId: 'r-1',
+        etag: 'rev:5',
+        payload: { id: 'r-1', title: 'Changed Risk', trust_status: 'not checked', topic: 'workspace-main' },
+      },
+    ],
+  };
+  const fakeSqlCipher = {
+    async list({ store }) {
+      return liveData[store] || [];
+    },
+    async get({ store, id }) {
+      return (liveData[store] || []).find((r) => (r.itemId || r.id) === id) || null;
+    },
+    async patch({ zone, store, id, patch, expectedEtag, reason, actorKind }) {
+      calls.push({ op: 'patch', zone, store, id, patch, expectedEtag, reason, actorKind });
+      const item = { itemId: id, id, etag: 'rev:6', payload: { ...patch, id } };
+      liveData[store] = [item];
+      return { item, itemId: id, etag: 'rev:6' };
+    },
+    async create({ zone, store, payload, reason, actorKind }) {
+      calls.push({ op: 'create', zone, store, payload, reason, actorKind });
+      const item = { itemId: payload.id, id: payload.id, etag: 'rev:1', payload: { ...payload } };
+      liveData[store] = [...(liveData[store] || []), item];
+      return { item, itemId: payload.id, etag: 'rev:1' };
+    },
+    async backupStatus() {
+      return null;
+    },
+  };
+  const mcp = createStudioMcpHandler({ vaultRoot, configPath, settingsStore, sqlcipher: fakeSqlCipher });
+  try {
+    mcp.store.save({
+      zone: 'research',
+      collection: 'journal',
+      id: 'ver-risk-patch',
+      record: {
+        id: 'ver-risk-patch',
+        collection: 'risks',
+        recordId: 'r-1',
+        action: 'update',
+        before: {
+          id: 'r-1',
+          title: 'Original Official Risk',
+          trust_status: 'official',
+          status: 'official',
+          verifiedAt: '2026-12-01T00:00:00.000Z',
+          verified_at: '2026-12-01T00:00:00.000Z',
+          etag: 'rev:1',
+          rev: 1,
+        },
+      },
+      source: 'mcp_app',
+    });
+    const patchRes = await callTool(mcp, 1, 'thoughtknot_app_restore', { versionId: 'ver-risk-patch' });
+    assert.equal(patchRes.result.isError, undefined);
+    assert.match(patchRes.result.content[0].text, /SQLCipher/);
+    const patchCall = calls.find((c) => c.op === 'patch');
+    assert.ok(patchCall, 'restore must route through sqlcipherAdapter.patch');
+    assert.equal(patchCall.expectedEtag, 'rev:5', 'must use current etag, not stale ver.before.etag');
+    assert.equal(patchCall.patch.trust_status, 'not checked');
+    assert.equal(patchCall.patch.status, 'not checked');
+    assert.equal(patchCall.patch.verifiedAt, undefined);
+    assert.equal(patchCall.patch.verified_at, undefined);
+    assert.equal(mcp.store.get('research', 'risks', 'r-1'), null, 'must not write to local JSON');
+
+    // Restore a deleted live record -> routes through create
+    mcp.store.save({
+      zone: 'research',
+      collection: 'journal',
+      id: 'ver-risk-del',
+      record: {
+        id: 'ver-risk-del',
+        collection: 'risks',
+        recordId: 'r-deleted',
+        action: 'delete',
+        before: { id: 'r-deleted', title: 'Deleted Risk', trust_status: 'not checked', rev: 2 },
+      },
+      source: 'mcp_app',
+    });
+    const createRes = await callTool(mcp, 2, 'thoughtknot_app_restore', { versionId: 'ver-risk-del' });
+    assert.equal(createRes.result.isError, undefined);
+    const createCall = calls.find((c) => c.op === 'create');
+    assert.ok(createCall, 'restoring missing live record must call sqlcipherAdapter.create');
+    assert.equal(createCall.payload.id, 'r-deleted');
+  } finally {
+    mcp.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+
+  // Configured but unavailable SQLCipher must fail closed on restore
+  const prevUrl = process.env.THOUGHTKNOT_SQLCIPHER_URL;
+  const prevTok = process.env.THOUGHTKNOT_SQLCIPHER_TOKEN;
+  delete process.env.THOUGHTKNOT_SQLCIPHER_URL;
+  delete process.env.THOUGHTKNOT_SQLCIPHER_TOKEN;
+  const off = makeTempDirs('tk-sc-restore-off-');
+  const offSettings = new AppSettingsStore({ configDir: off.cfgDir, keyProvider: makeMemoryKeyProvider() });
+  offSettings.updateSettings({ sqlcipherUrl: 'http://127.0.0.1:8788' });
+  const offMcp = createStudioMcpHandler({
+    vaultRoot: off.vaultRoot,
+    configPath: off.configPath,
+    settingsStore: offSettings,
+  });
+  try {
+    offMcp.store.save({
+      zone: 'research',
+      collection: 'journal',
+      id: 'ver-off',
+      record: {
+        id: 'ver-off',
+        collection: 'risks',
+        recordId: 'r-off',
+        action: 'update',
+        before: { id: 'r-off', title: 'Offline Risk', rev: 1 },
+      },
+      source: 'mcp_app',
+    });
+    const res = await callTool(offMcp, 3, 'thoughtknot_app_restore', { versionId: 'ver-off' });
+    assert.equal(res.result.isError, true);
+    assert.match(res.result.content[0].text, /refusing local JSON fallback write for risks/i);
+  } finally {
+    offMcp.close();
+    fs.rmSync(off.root, { recursive: true, force: true });
     if (prevUrl !== undefined) process.env.THOUGHTKNOT_SQLCIPHER_URL = prevUrl;
     if (prevTok !== undefined) process.env.THOUGHTKNOT_SQLCIPHER_TOKEN = prevTok;
   }

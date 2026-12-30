@@ -13,10 +13,22 @@ import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
 
+const DEFAULT_LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 200;
 const okRes = (id, text, structuredContent) => ({
   jsonrpc: '2.0',
   id,
   result: { content: [{ type: 'text', text }], structuredContent },
+});
+const compactWriteMeta = (col, recId, action, saved) => ({
+  id: recId,
+  collection: col,
+  action,
+  rev: saved?.record?.rev ?? 1,
+  trust_status: saved?.record?.trust_status ?? 'not checked',
+  status: saved?.record?.status ?? 'not checked',
+  source: 'ai',
+  topic: saved?.record?.topic ?? 'workspace-main',
 });
 
 async function handleReadAndBackupTools(id, toolName, args, ctx) {
@@ -47,12 +59,13 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
     });
   }
   if (toolName === 'thoughtknot_search') {
-    const results = store.search(ZONE, String(args.query || ''), {
+    const query = String(args.query || '');
+    const results = store.search(ZONE, query, {
       collection: args.collection || null,
       goalId: args.goalId || null,
       limit: args.limit || 20,
     });
-    return okRes(id, JSON.stringify({ zone: ZONE, count: results.length, results }, null, 2), {
+    return okRes(id, `Found ${results.length} research match(es) for "${query}".`, {
       zone: ZONE,
       count: results.length,
       results,
@@ -65,21 +78,32 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
     const allRecords = LIVE_MISSION_STORES.includes(col)
       ? await readLiveOrLocalList(ctx, ZONE, col, topic)
       : store.list(ZONE, col, topic ? { field: 'topic', value: topic } : null);
-    const hasLimit = args.limit !== undefined && args.limit !== null;
-    const paginated = hasLimit || (args.offset !== undefined && args.offset !== null);
-    const offset = paginated ? Math.max(0, Math.floor(Number(args.offset) || 0)) : 0;
-    const limit = hasLimit ? Math.max(1, Math.min(Math.floor(Number(args.limit) || 50), 500)) : allRecords.length;
-    const records = paginated ? allRecords.slice(offset, offset + limit) : allRecords;
+    const offset =
+      args.offset !== undefined && args.offset !== null ? Math.max(0, Math.floor(Number(args.offset) || 0)) : 0;
+    const rawLimit =
+      args.limit !== undefined && args.limit !== null
+        ? Math.floor(Number(args.limit) || DEFAULT_LIST_LIMIT)
+        : DEFAULT_LIST_LIMIT;
+    const limit = Math.max(1, Math.min(rawLimit, MAX_LIST_LIMIT));
+    const records = allRecords.slice(offset, offset + limit);
+    const total = allRecords.length;
+    const hasMore = offset + records.length < total;
     const payload = {
       zone: ZONE,
       collection: col,
       count: records.length,
-      ...(paginated
-        ? { total: allRecords.length, truncated: offset + records.length < allRecords.length, offset }
-        : {}),
+      total,
+      offset,
+      limit,
+      hasMore,
+      truncated: hasMore,
       records,
     };
-    return okRes(id, JSON.stringify(payload, null, 2), payload);
+    return okRes(
+      id,
+      `Listed ${records.length} of ${total} record(s) in ${col} (offset=${offset}, limit=${limit}, hasMore=${hasMore}).`,
+      payload,
+    );
   }
   if (toolName === 'thoughtknot_get') {
     const col = String(args.collection || '');
@@ -89,14 +113,14 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
       ? await readLiveOrLocalGet(ctx, ZONE, col, recId)
       : store.get(ZONE, col, recId);
     if (!rec) throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
-    return okRes(id, JSON.stringify(rec, null, 2), { zone: ZONE, collection: col, record: rec });
+    return okRes(id, `Loaded ${col}/${recId} from research/.`, { zone: ZONE, collection: col, record: rec });
   }
   if (toolName === 'thoughtknot_core_query') {
     const repo = ctx.coordinator?.researchRepo;
     if (!repo) throw new Refusal('unavailable', 'Research SQLite3MC repository is not open.');
     const grammar = args.grammar || 'guard_v1';
     const nodes = repo.queryNodes(args.query, grammar, { maxLimit: 200 });
-    return okRes(id, JSON.stringify({ zone: ZONE, grammar, count: nodes.length, nodes }, null, 2), {
+    return okRes(id, `Queried ${nodes.length} core node(s) via ${grammar}.`, {
       zone: ZONE,
       grammar,
       count: nodes.length,
@@ -138,7 +162,11 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
     ...(typeof args.y === 'number' ? { y: args.y } : {}),
   };
   const saved = store.save({ zone: ZONE, collection: 'items', id: recId, record, source: 'ai' });
-  return okRes(id, `Proposed note items/${recId} in research/ (trust_status="not checked").`, saved);
+  return okRes(
+    id,
+    `Proposed note items/${recId} in research/ (trust_status="not checked").`,
+    compactWriteMeta('items', recId, existing ? 'update' : 'create', saved),
+  );
 }
 
 async function handleProposeAndComposeTools(id, toolName, args, ctx) {
@@ -168,7 +196,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
     return okRes(
       id,
       `Proposed connector relations/${recId} (${record.from} -> ${record.to}, trust_status="not checked").`,
-      saved,
+      compactWriteMeta('relations', recId, existing ? 'update' : 'create', saved),
     );
   }
   if (toolName === 'thoughtknot_compose_page') {
@@ -219,7 +247,11 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
       goalIds: args.goalId ? [String(args.goalId)] : [],
       omlxClient: omlx,
     });
-    return okRes(id, JSON.stringify(out, null, 2), out);
+    return okRes(
+      id,
+      `Intake complete: ${out.ingested ?? 0} ingested, ${out.quarantined ?? 0} quarantined, ${out.skipped ?? 0} skipped.`,
+      out,
+    );
   }
   return null;
 }

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import {
   buildStage2CssBundle,
   buildStage2JsBundle,
@@ -61,8 +62,24 @@ function inlineWorkbackCore() {
   return `(function () {\n${graph}\n${planner}\n  window.__TK_WORKBACK_CORE__ = { classifyWorkbackReadiness, buildWorkbackGraph, computeWorkbackPlan, formatWorkbackSummary };\n})();`;
 }
 
+function computeFontVersionKey(baseWeb) {
+  const parts = [];
+  for (const fname of ['ArbuxSans-Variable.woff2', 'ArbuxMono-Variable.woff2']) {
+    const fp = path.join(baseWeb, 'fonts', fname);
+    try {
+      const st = fs.statSync(fp);
+      parts.push(`${fname}:${st.mtimeMs}:${st.size}`);
+    } catch {
+      parts.push(`${fname}:missing`);
+    }
+  }
+  return parts.join('|');
+}
+
 function buildArbuxFontCss(baseWeb) {
-  if (_fontCssCache.has(baseWeb)) return _fontCssCache.get(baseWeb);
+  const fontKey = computeFontVersionKey(baseWeb);
+  const cached = _fontCssCache.get(baseWeb);
+  if (cached && cached.key === fontKey) return cached.css;
   const rules = [];
   for (const [family, fname] of [
     ['ArbuxSans', 'ArbuxSans-Variable.woff2'],
@@ -77,7 +94,7 @@ function buildArbuxFontCss(baseWeb) {
     }
   }
   const css = rules.join('\n');
-  _fontCssCache.set(baseWeb, css);
+  _fontCssCache.set(baseWeb, { key: fontKey, css });
   return css;
 }
 
@@ -261,8 +278,16 @@ export const loadUserStudioConfig = loadUserConfig;
 
 export function readKeychainSecret(service, account) {
   if (!service || !account || process.platform !== 'darwin') return '';
+  let safeService;
+  let safeAccount;
   try {
-    return execFileSync('security', ['find-generic-password', '-s', service, '-a', account, '-w'], {
+    safeService = validateKeychainIdentifier(service, { label: 'sqlcipherKeychainService' });
+    safeAccount = validateKeychainAccount(account, { label: 'sqlcipherKeychainAccount' });
+  } catch {
+    return '';
+  }
+  try {
+    return execFileSync('security', ['find-generic-password', '-s', safeService, '-a', safeAccount, '-w'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();

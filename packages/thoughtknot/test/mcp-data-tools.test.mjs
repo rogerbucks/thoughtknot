@@ -1,5 +1,6 @@
 // proves: mcp_data_tools_tier2_contract
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -119,11 +120,13 @@ test('thoughtknot_propose_record handles single & batch local writes, rev bumps,
     assert.equal(created.saved.id, 'note-alpha');
     assert.equal(created.saved.action, 'create');
     assert.equal(created.saved.storage, 'local');
-    assert.equal(created.saved.record.trust_status, 'not checked');
-    assert.equal(created.saved.record.source, 'ai');
+    assert.equal(created.saved.trust_status, 'not checked');
+    assert.equal(created.saved.source, 'ai');
+    assert.equal(created.saved.record, undefined, 'compact confirmation must not echo full record blob');
+    assert.equal(store.get('research', 'items', 'note-alpha').source, 'ai');
     assert.equal(journal.length, 1);
 
-    // Seed official record and verify AI update demotes it back to not checked
+    // Seed official record (with both verifiedAt and verified_at) and verify AI update demotes it back to not checked
     store.save({
       zone: 'research',
       collection: 'items',
@@ -135,6 +138,7 @@ test('thoughtknot_propose_record handles single & batch local writes, rev bumps,
         trust_status: 'official',
         status: 'official',
         verifiedAt: '2026-12-01T00:00:00.000Z',
+        verified_at: '2026-12-01T00:00:00.000Z',
         rev: 2,
       },
       source: 'page',
@@ -143,14 +147,25 @@ test('thoughtknot_propose_record handles single & batch local writes, rev bumps,
     const updRes = await dispatchToolCall(
       2,
       'thoughtknot_propose_record',
-      { collection: 'items', id: 'note-off', record: { note: 'AI addendum' } },
+      {
+        collection: 'items',
+        id: 'note-off',
+        record: { note: 'AI addendum', verified_at: '2026-12-02T00:00:00.000Z' },
+      },
       ctx,
     );
     assert.equal(updRes.result.isError, undefined);
-    const updated = updRes.result.structuredContent.saved.record;
+    const updatedMeta = updRes.result.structuredContent.saved;
+    assert.equal(updatedMeta.trust_status, 'not checked');
+    assert.equal(updatedMeta.status, 'not checked');
+    assert.equal(updatedMeta.rev, 3);
+    assert.equal(updatedMeta.source, 'ai');
+    assert.equal(updatedMeta.record, undefined);
+    const updated = store.get('research', 'items', 'note-off');
     assert.equal(updated.trust_status, 'not checked');
     assert.equal(updated.status, 'not checked');
     assert.equal(updated.verifiedAt, undefined);
+    assert.equal(updated.verified_at, undefined);
     assert.equal(updated.rev, 3);
     assert.equal(updated.source, 'ai');
 
@@ -266,7 +281,84 @@ test('thoughtknot_propose_record enforces trust, zone, writable, batch, and medi
       ctx,
     );
     assert.equal(okBlock.result.isError, undefined);
-    assert.equal(okBlock.result.structuredContent.saved.record.blocks[0].privacy_tier, 'tier2_research');
+    assert.equal(store.get('research', 'items', 'media-ok').blocks[0].privacy_tier, 'tier2_research');
+
+    // Duplicate IDs in batch must refuse before writing any record
+    const dupBatch = await dispatchToolCall(
+      9,
+      'thoughtknot_propose_record',
+      {
+        collection: 'items',
+        records: [
+          { id: 'dup-1', name: 'First' },
+          { id: 'dup-2', name: 'Second' },
+          { id: 'dup-1', name: 'Duplicate' },
+        ],
+      },
+      ctx,
+    );
+    assert.equal(dupBatch.result.isError, true);
+    assert.match(dupBatch.result.content[0].text, /duplicate/i);
+    assert.equal(store.get('research', 'items', 'dup-1'), null);
+    assert.equal(store.get('research', 'items', 'dup-2'), null);
+
+    // content_json.blocks and top-level/nested src, source_url, media_url validation
+    const badContentBlock = await dispatchToolCall(
+      10,
+      'thoughtknot_propose_record',
+      {
+        collection: 'items',
+        record: {
+          name: 'Bad content_json block',
+          content_json: { blocks: [{ type: 'image', src: 'javascript:alert(1)' }] },
+        },
+      },
+      ctx,
+    );
+    assert.equal(badContentBlock.result.isError, true);
+    const badContentJsonStr = await dispatchToolCall(
+      11,
+      'thoughtknot_propose_record',
+      {
+        collection: 'items',
+        record: {
+          name: 'Bad content_json str',
+          content_json: JSON.stringify({ blocks: [{ type: 'image', src: '/private/id.png' }] }),
+        },
+      },
+      ctx,
+    );
+    assert.equal(badContentJsonStr.result.isError, true);
+    for (const [field, badVal] of [
+      ['src', 'javascript:alert(1)'],
+      ['source_url', '/private/doc.pdf'],
+      ['media_url', 'file:///etc/passwd'],
+    ]) {
+      const r = await dispatchToolCall(
+        12,
+        'thoughtknot_propose_record',
+        { collection: 'items', record: { name: `Bad ${field}`, [field]: badVal } },
+        ctx,
+      );
+      assert.equal(r.result.isError, true, `${field}=${badVal} must be refused`);
+    }
+    const okContentBlock = await dispatchToolCall(
+      13,
+      'thoughtknot_propose_record',
+      {
+        collection: 'items',
+        id: 'cj-ok',
+        record: {
+          name: 'Valid content_json',
+          source_url: 'https://example.com/source',
+          media_url: 'assets/pic.png',
+          content_json: { blocks: [{ type: 'image', src: 'https://example.com/a.png' }] },
+        },
+      },
+      ctx,
+    );
+    assert.equal(okContentBlock.result.isError, undefined);
+    assert.equal(store.get('research', 'items', 'cj-ok').content_json.blocks[0].privacy_tier, 'tier2_research');
   } finally {
     cleanup();
   }
@@ -344,6 +436,24 @@ test('thoughtknot_get_derived returns summary, section filtering, mixed-currency
   });
   const live = makeCtx({ sqlcipherAdapter: mock.adapter, sqlcipherConfigured: true });
   try {
+    // Default summary mode is compact (no full derived dump)
+    const sumRes = await dispatchToolCall(1, 'thoughtknot_get_derived', {}, live.ctx);
+    assert.equal(sumRes.result.isError, undefined);
+    const sumSc = sumRes.result.structuredContent;
+    assert.equal(sumSc.detail, 'summary');
+    assert.equal(sumSc.derived, undefined);
+    assert.ok(sumSc.sectionCounts && typeof sumSc.sectionCounts === 'object');
+    assert.ok(sumSc.sections.includes('spend_plan'));
+    const fullRes = await dispatchToolCall(11, 'thoughtknot_get_derived', { detail: 'full' }, live.ctx);
+    assert.equal(fullRes.result.structuredContent.detail, 'full');
+    assert.ok(fullRes.result.structuredContent.derived.spend_plan);
+    assert.ok(JSON.stringify(sumSc).length < JSON.stringify(fullRes.result.structuredContent).length);
+
+    // Single `section` parameter works and returns requested slice
+    const singleSec = await dispatchToolCall(12, 'thoughtknot_get_derived', { section: 'assets' }, live.ctx);
+    assert.deepEqual(singleSec.result.structuredContent.sections, ['assets']);
+    assert.deepEqual(Object.keys(singleSec.result.structuredContent.derived), ['assets']);
+
     const res = await dispatchToolCall(
       2,
       'thoughtknot_get_derived',
@@ -361,8 +471,8 @@ test('thoughtknot_get_derived returns summary, section filtering, mixed-currency
     assert.ok(sc.summary.crunch_months.includes('2027-02'));
     assert.ok(sc.summary.mixed_currency_warnings.length >= 1);
     assert.match(res.result.content[0].text, /Warnings:/);
-    // Loaded each LIVE_MISSION_STORE exactly once.
-    assert.equal(mock.calls.filter((c) => c.op === 'list').length, LIVE_MISSION_STORES.length);
+    // Loaded each LIVE_MISSION_STORE 4 times across 4 calls above.
+    assert.equal(mock.calls.filter((c) => c.op === 'list').length, LIVE_MISSION_STORES.length * 4);
 
     const badSec = await dispatchToolCall(
       3,
@@ -376,17 +486,25 @@ test('thoughtknot_get_derived returns summary, section filtering, mixed-currency
   }
 });
 
-test('thoughtknot_list_types returns 47 types, 9 views, fields[], and supports filters', async () => {
+test('thoughtknot_list_types defaults to compact summary, returns full fields[] on detail=full, and supports filters', async () => {
   const { ctx, cleanup } = makeCtx();
   try {
-    const allRes = await dispatchToolCall(1, 'thoughtknot_list_types', {}, ctx);
-    assert.equal(allRes.result.isError, undefined);
-    const all = allRes.result.structuredContent;
-    assert.equal(all.typeCount, 47);
-    assert.equal(all.viewCount, 9);
-    assert.equal(all.types.length, 47);
-    assert.equal(all.views.length, 9);
-    assert.ok(Array.isArray(all.types.find((t) => t.id === 'decisions').fields));
+    const sumRes = await dispatchToolCall(1, 'thoughtknot_list_types', {}, ctx);
+    assert.equal(sumRes.result.isError, undefined);
+    const sum = sumRes.result.structuredContent;
+    assert.equal(sum.detail, 'summary');
+    assert.equal(sum.typeCount, 47);
+    assert.equal(sum.viewCount, 9);
+    assert.equal(sum.types.length, 47);
+    assert.equal(sum.views.length, 9);
+    const decSum = sum.types.find((t) => t.id === 'decisions');
+    assert.deepEqual(Object.keys(decSum).sort(), ['group', 'id', 'label', 'liveMission', 'trusted', 'writable']);
+
+    const fullRes = await dispatchToolCall(3, 'thoughtknot_list_types', { detail: 'full' }, ctx);
+    const full = fullRes.result.structuredContent;
+    assert.equal(full.detail, 'full');
+    assert.ok(Array.isArray(full.types.find((t) => t.id === 'decisions').fields));
+    assert.ok(JSON.stringify(sum).length < JSON.stringify(full).length / 3);
 
     const missionWritable = await dispatchToolCall(
       2,
@@ -399,9 +517,19 @@ test('thoughtknot_list_types returns 47 types, 9 views, fields[], and supports f
     assert.equal(mw.viewCount, 0);
     assert.equal(mw.views, undefined);
     assert.ok(mw.types.every((t) => t.group === 'mission' && t.writable === true));
+
+    const badDetail = await dispatchToolCall(4, 'thoughtknot_list_types', { detail: 'verbose' }, ctx);
+    assert.equal(badDetail.result.isError, true);
   } finally {
     cleanup();
   }
+});
+
+test('cold-start import of mcp-data-tools.mjs succeeds without circular ESM crash and expectedEtag is in app_delete schema', () => {
+  const pkgRoot = path.resolve(THIS_DIR, '..');
+  execFileSync(process.execPath, ['-e', "import('./src/mcp-data-tools.mjs')"], { cwd: pkgRoot, stdio: 'pipe' });
+  const delTool = THOUGHTKNOT_TOOLS.find((t) => t.name === 'thoughtknot_app_delete');
+  assert.ok(delTool?.inputSchema?.properties?.expectedEtag, 'thoughtknot_app_delete schema must declare expectedEtag');
 });
 
 test('decisions collection is writable and preserves workflow status via thoughtknot_propose_record', async () => {

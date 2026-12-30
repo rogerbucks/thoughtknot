@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { buildMcpAppHtml, readKeychainSecret } from '../src/mcp-html.mjs';
 import {
   BUILTIN_VIEWS,
   getContextModes,
@@ -115,6 +115,7 @@ test('BUILTIN_VIEWS defines all 9 top-level views with expected metadata', () =>
   assert.equal(getViewDef('dashboard')?.researchScoped, false);
   assert.equal(getViewDef('publisher')?.supportsNotes, false);
   assert.equal(getViewDef('publisher')?.title, 'Publish current mode in context');
+  assert.deepEqual(getViewDef('watchers')?.stores, ['recipes', 'items', 'sources', 'risks']);
   assert.equal(getViewDef('missing'), null);
   assert.equal(listViews({ researchScoped: true }).length, 1);
   assert.equal(listViews({ publishable: true }).length, 6);
@@ -192,9 +193,12 @@ test('buildMcpAppHtml caches HTML, invalidates on bridge/mtime change, and omits
   const tmpWeb = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-html-cache-'));
   try {
     fs.copyFileSync(path.join(WEB_DIR, 'mcp-shell.html'), path.join(tmpWeb, 'mcp-shell.html'));
+    fs.mkdirSync(path.join(tmpWeb, 'fonts'), { recursive: true });
+    fs.writeFileSync(path.join(tmpWeb, 'fonts', 'ArbuxSans-Variable.woff2'), Buffer.from('font-v1'));
     fs.writeFileSync(path.join(tmpWeb, 'mm-chrome.js'), '// v1\n');
     const first = buildMcpAppHtml({ webDir: tmpWeb });
     assert.ok(first.includes('// v1'));
+    assert.ok(first.includes(Buffer.from('font-v1').toString('base64')));
     const cached = buildMcpAppHtml({ webDir: tmpWeb });
     assert.equal(cached, first);
 
@@ -205,9 +209,22 @@ test('buildMcpAppHtml caches HTML, invalidates on bridge/mtime change, and omits
     const reloaded = buildMcpAppHtml({ webDir: tmpWeb });
     assert.notEqual(reloaded, first);
     assert.ok(reloaded.includes('// v2 hot reload'));
+
+    // Changing a font file invalidates _fontCssCache immediately via mtime/size key
+    const fontPath = path.join(tmpWeb, 'fonts', 'ArbuxSans-Variable.woff2');
+    fs.writeFileSync(fontPath, Buffer.from('font-v2-updated'));
+    fs.utimesSync(fontPath, future, future);
+    const reloadedFont = buildMcpAppHtml({ webDir: tmpWeb });
+    assert.ok(reloadedFont.includes(Buffer.from('font-v2-updated').toString('base64')));
+    assert.equal(reloadedFont.includes(Buffer.from('font-v1').toString('base64')), false);
   } finally {
     fs.rmSync(tmpWeb, { recursive: true, force: true });
   }
+
+  // Invalid Keychain identifiers return '' without executing security CLI
+  assert.equal(readKeychainSecret('not-thoughtknot', 'master-key'), '');
+  assert.equal(readKeychainSecret('thoughtknot\n-w', 'master-key'), '');
+  assert.equal(readKeychainSecret('thoughtknot-ok', 'bad account;id'), '');
 });
 
 test('mm-stage6 and floating-note-composer derive views dynamically from __TK_VIEW_REGISTRY__', () => {

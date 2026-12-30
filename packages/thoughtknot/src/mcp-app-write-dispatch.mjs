@@ -84,11 +84,61 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
     const ver = store.get(ZONE, 'journal', String(args.versionId || ''));
     if (!ver || !ver.before || !APP_WRITABLE_COLLECTIONS.has(ver.collection))
       throw new Refusal('not_found', `Restorable version snapshot not found: ${String(args.versionId)}`);
-    const current = store.get(ZONE, ver.collection, ver.recordId);
+    const isLiveMission = LIVE_MISSION_STORES.includes(ver.collection);
+    if (isLiveMission) assertLiveMissionWrite(ver.collection, sqlcipherAdapter, ctx.sqlcipherConfigured);
+    const current =
+      sqlcipherAdapter && isLiveMission
+        ? await readLiveOrLocalGet(ctx, ZONE, ver.collection, ver.recordId)
+        : store.get(ZONE, ver.collection, ver.recordId);
     const restored = { ...ver.before, rev: Math.max(Number(current?.rev || 0), Number(ver.before.rev || 0)) + 1 };
     if (restored.trust_status === 'official' || restored.status === 'official') {
       restored.trust_status = 'not checked';
       if (restored.status === 'official') restored.status = 'not checked';
+      delete restored.verifiedAt;
+      delete restored.verified_at;
+    }
+    const summary = `Restored ${ver.collection}/${ver.recordId} from ${ver.id}`;
+    if (sqlcipherAdapter && isLiveMission) {
+      const { id: _id, etag: _etag, store: _st, rev: _rev, ...patchBody } = restored;
+      const actorKind = resolveWriteActor(ctx, args);
+      if (current && !current.etag) {
+        throw new Refusal(
+          'precondition',
+          `expectedEtag is required to restore live SQLCipher record ${ver.collection}/${ver.recordId}.`,
+        );
+      }
+      const saved = current
+        ? await sqlcipherAdapter.patch({
+            zone: ZONE,
+            store: ver.collection,
+            id: ver.recordId,
+            patch: patchBody,
+            expectedEtag: String(current.etag),
+            reason: summary,
+            actorKind,
+          })
+        : await sqlcipherAdapter.create({
+            zone: ZONE,
+            store: ver.collection,
+            payload: { ...patchBody, id: ver.recordId },
+            reason: summary,
+            actorKind,
+          });
+      const savedId = String(saved?.itemId || saved?.item?.id || ver.recordId);
+      const after = saved?.item?.payload ? { ...saved.item.payload, id: savedId } : { ...restored, id: savedId };
+      recordJournal({
+        collection: ver.collection,
+        recordId: savedId,
+        action: 'restore',
+        before: current,
+        after,
+        summary,
+      });
+      return okRes(
+        id,
+        `Restored ${ver.collection}/${savedId} from ${ver.id} in encrypted SQLCipher.`,
+        await collectSnapshot(after.topic || null),
+      );
     }
     store.save({ zone: ZONE, collection: ver.collection, id: ver.recordId, record: restored, source: 'mcp_app' });
     recordJournal({
@@ -97,13 +147,9 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
       action: 'restore',
       before: current,
       after: restored,
-      summary: `Restored ${ver.collection}/${ver.recordId} from ${ver.id}`,
+      summary,
     });
-    return okRes(
-      id,
-      `Restored ${ver.collection}/${ver.recordId} from ${ver.id}.`,
-      await collectSnapshot(restored.topic || null),
-    );
+    return okRes(id, `${summary}.`, await collectSnapshot(restored.topic || null));
   }
   if (toolName === 'thoughtknot_app_delete') {
     const col = String(args.collection || '');
