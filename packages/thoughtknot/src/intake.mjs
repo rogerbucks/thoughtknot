@@ -23,10 +23,8 @@ import {
   handleDuplicateFile,
   quarantineFile,
   readPrivateQuarantine,
-  readProposals,
-  storeAssetFile,
-  writeProposalsFile,
 } from './intake-spans.mjs';
+import { readProposals, storeAssetFile, writeProposalsFile } from './stored-files.mjs';
 import {
   DEFAULT_COLLECTION,
   DEFAULT_MAX_FILE_BYTES,
@@ -72,7 +70,6 @@ async function extractImageRepresentation(ctx, intakeMeta, representations) {
   const {
     store,
     zone,
-    zoneDir,
     collection,
     id,
     name,
@@ -98,9 +95,7 @@ async function extractImageRepresentation(ctx, intakeMeta, representations) {
       privacyTier,
     });
     const spans = buildRegionBoxSpans(ocrResult.regions, { sourceFile: sourceRel, sha256, ocrText: ocrResult.ocrText });
-    const propFileName = zone === 'private' ? `${id}.proposals.sealed.json` : `${id}.proposals.json`;
-    const existedBefore = fs.existsSync(path.join(zoneDir, 'proposals', propFileName));
-    representations.proposals = writeProposalsFile(store, zone, id, {
+    const written = writeProposalsFile(store, zone, id, {
       schema_version: '1.1.0',
       record_id: id,
       collection,
@@ -115,10 +110,11 @@ async function extractImageRepresentation(ctx, intakeMeta, representations) {
       generated_at: nowIso,
       suggestions: { ocr_text: ocrResult.ocrText, regions: spans },
     });
+    representations.proposals = written.rel;
     intakeMeta.ocr_status = 'proposed';
     intakeMeta.ocr_model = ocrResult.model;
     summary.proposals_written += 1;
-    return { spans, proposalWrittenThisAttempt: !existedBefore };
+    return { spans, proposalWrittenThisAttempt: !written.existed };
   } catch (err) {
     intakeMeta.ocr_status = 'failed';
     intakeMeta.ocr_error_code = err instanceof Refusal ? err.code : 'ocr_error';

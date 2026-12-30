@@ -3,15 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { OmlxClient } from './omlx-client.mjs';
-import { Refusal, isPlainObject, isSafeId, tierForZone } from './schema.mjs';
+import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import {
   DEFAULT_TOPIC,
   INTAKE_COLLECTIONS,
-  atomicWriteBuffer,
   atomicWriteJson,
   ensureDir,
   sha256Hex,
-  slugifyStem,
   uniqueDestPath,
 } from './intake-validate.mjs';
 
@@ -288,54 +286,6 @@ export function ensureTopicExists(store, zone, topicId) {
     record: { name: topicId === DEFAULT_TOPIC ? 'Inbox' : topicId, rev: 1 },
     source: 'intake',
   });
-}
-
-export function writeProposalsFile(store, zone, id, proposalPayload) {
-  const dir = path.join(store.zoneDir(zone), 'proposals');
-  const plainBuf = Buffer.from(JSON.stringify(proposalPayload, null, 2) + '\n', 'utf8');
-  if (zone === 'private') {
-    const env = sealBuffer(plainBuf, store.keyRing.requireKey(), 'proposals', id);
-    const fileName = `${id}.proposals.sealed.json`;
-    atomicWriteJson(path.join(dir, fileName), env, 0o600);
-    return path.posix.join('proposals', fileName);
-  }
-  const fileName = `${id}.proposals.json`;
-  atomicWriteBuffer(path.join(dir, fileName), plainBuf, 0o644);
-  return path.posix.join('proposals', fileName);
-}
-
-export function readProposals(store, zone, id) {
-  tierForZone(zone);
-  if (!isSafeId(id)) throw new Refusal('schema', `Invalid proposal id: ${String(id)}`);
-  if (zone === 'private') {
-    const key = store.keyRing.requireKey();
-    const filePath = path.join(store.zoneDir('private'), 'proposals', `${id}.proposals.sealed.json`);
-    if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(
-      unsealBuffer(JSON.parse(fs.readFileSync(filePath, 'utf8')), key, 'proposals', id).toString('utf8'),
-    );
-  }
-  const filePath = path.join(store.zoneDir('research'), 'proposals', `${id}.proposals.json`);
-  return fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : null;
-}
-
-export function storeAssetFile(store, zone, { sha256, filename, ext, kind, buf }) {
-  if (zone === 'private') {
-    const key = store.keyRing.requireKey();
-    const storedName = `${sha256}.sealed.json`;
-    const mediaDir = path.join(store.zoneDir('private'), 'media');
-    ensureDir(mediaDir, 0o700);
-    const destPath = path.join(mediaDir, storedName);
-    const existed = fs.existsSync(destPath);
-    if (!existed) atomicWriteJson(destPath, sealBuffer(buf, key, '_media', sha256), 0o600);
-    return { rel: path.posix.join('media', storedName), existed };
-  }
-  const subDir = kind === 'note' ? 'notes' : 'media';
-  const storedName = `${sha256.slice(0, 12)}-${slugifyStem(filename)}${ext}`;
-  const destPath = path.join(store.zoneDir('research'), subDir, storedName);
-  const existed = fs.existsSync(destPath);
-  if (!existed) atomicWriteBuffer(destPath, buf, 0o644);
-  return { rel: path.posix.join(subDir, storedName), existed };
 }
 
 export function moveResearchDuplicate(zoneDir, sourcePath) {

@@ -112,6 +112,8 @@ export function runDualTierBackup({
         dbSha256: manifest.db_sha256,
         dbByteSize: manifest.db_byte_size,
         blobCount: Object.keys(manifest.blob_files || {}).length,
+        storedFileCount: Object.keys(manifest.stored_files || {}).length,
+        missingStoredFiles: manifest.missing_stored_files || [],
       };
       pruned.research = pruneTierSnapshots(absBackupRoot, 'tier2_research', keep);
     } finally {
@@ -142,6 +144,8 @@ export function runDualTierBackup({
       dbSha256: manifest.db_sha256,
       dbByteSize: manifest.db_byte_size,
       blobCount: Object.keys(manifest.blob_files || {}).length,
+      storedFileCount: Object.keys(manifest.stored_files || {}).length,
+      unsealedFilesSkipped: manifest.unsealed_files_skipped || 0,
       vaultKeyIncluded: Boolean(manifest.vault_key_file),
       lockedCiphertextBackup: true,
     };
@@ -245,7 +249,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     printReport({
       status: 'OK',
       exitCode: 0,
-      summary: `Verified ${out.privacyTier} snapshot: blobs=${out.blobFileCount}, vault_key=${out.vaultKeyIncluded}, deep=${out.deep ? 'ok' : 'skipped'}.`,
+      summary: `Verified ${out.privacyTier} snapshot: blobs=${out.blobFileCount}, files=${out.storedFilesIncluded ? out.storedFileCount : 'not in this older backup'}, vault_key=${out.vaultKeyIncluded}, deep=${out.deep ? 'ok' : 'skipped'}.`,
       next: 'Use restore --from <snapshotDir> --to <targetVaultRoot> to recover into a clean directory.',
       data: out,
       json: opts.json,
@@ -261,7 +265,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     printReport({
       status: 'OK',
       exitCode: 0,
-      summary: `Restored ${out.privacyTier} snapshot to ${out.dbPath}: blobs=${out.restoredBlobCount}, vault_key=${out.restoredVaultKey}.`,
+      summary: `Restored ${out.privacyTier} snapshot to ${out.dbPath}: blobs=${out.restoredBlobCount}, files=${out.restoredStoredFileCount}, missing_files=${out.missingStoredFiles.length}, vault_key=${out.restoredVaultKey}.`,
       next: 'Open the restored vault in ThoughtKnot and verify records before replacing any live vault.',
       data: out,
       json: opts.json,
@@ -291,13 +295,17 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const privateWalSkipped = Boolean(
     out.results.private?.skipped && String(out.results.private.reason || '').includes('active WAL'),
   );
-  const hasWarn = Boolean(out.results.research?.skipped || privateWalSkipped);
+  const missingFiles = out.results.research?.missingStoredFiles?.length || 0;
+  const unsealedSkipped = out.results.private?.unsealedFilesSkipped || 0;
+  const hasWarn = Boolean(out.results.research?.skipped || privateWalSkipped || missingFiles || unsealedSkipped);
   const exitCode = privateWalSkipped ? 1 : 0;
   const next = out.results.research?.skipped
     ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
     : privateWalSkipped
       ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
-      : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
+      : missingFiles || unsealedSkipped
+        ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`
+        : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
     exitCode,
