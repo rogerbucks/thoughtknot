@@ -8,6 +8,7 @@ import { Refusal, isPlainObject } from './schema.mjs';
 import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
 import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
 import { dispatchMcpCoreRequest, handleReferenceTools } from './mcp-core-dispatch.mjs';
+import { handleDataToolCall } from './mcp-data-tools.mjs';
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
@@ -226,6 +227,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
 const TOOL_HANDLERS = [
   handleReadAndBackupTools,
   handleProposeAndComposeTools,
+  handleDataToolCall,
   handleReferenceTools,
   handleConnectionTestTool,
   handleWatcherToolCall,
