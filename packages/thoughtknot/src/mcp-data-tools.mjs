@@ -9,6 +9,7 @@ import {
 } from './mcp-data-tools-helpers.mjs';
 import { DATA_MCP_TOOLS, DATA_TOOL_MAX_BATCH as MAX_BATCH } from './mcp-data-tools-schema.mjs';
 import { formatDerivedText, formatTypesText } from './mcp-text-format.mjs';
+import { isCollectionAllowed } from './mcp-scope.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
 import { Refusal, TRUST_LABELS, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
 import { assertLiveMissionWrite, readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
@@ -207,14 +208,21 @@ async function handleGetDerived(id, args, ctx) {
   return okRes(id, outText, sc);
 }
 
-function handleListTypes(id, args) {
+function handleListTypes(id, args, ctx) {
+  const scope = ctx?.scope || null;
   const detail = parseDetail(args.detail);
   const filter = {};
   if (args.group) filter.group = String(args.group);
   if (args.writableOnly === true) filter.writable = true;
-  const rawTypes = listTypes(Object.keys(filter).length ? filter : null);
+  const rawTypes = listTypes(Object.keys(filter).length ? filter : null).filter((t) =>
+    scope?.isExternal ? isCollectionAllowed(scope, t.id) : true,
+  );
   const includeViews = args.includeViews !== false;
-  const rawViews = includeViews ? listViews() : [];
+  const rawViews = includeViews
+    ? listViews().filter((v) =>
+        scope?.isExternal ? v.researchScoped === true && v.stores.every((s) => isCollectionAllowed(scope, s)) : true,
+      )
+    : [];
   const types =
     detail === 'full'
       ? rawTypes
@@ -251,6 +259,6 @@ function handleListTypes(id, args) {
 export async function handleDataToolCall(id, toolName, args, ctx) {
   if (toolName === 'thoughtknot_propose_record') return handleProposeRecord(id, args, ctx);
   if (toolName === 'thoughtknot_get_derived') return handleGetDerived(id, args, ctx);
-  if (toolName === 'thoughtknot_list_types') return handleListTypes(id, args);
+  if (toolName === 'thoughtknot_list_types') return handleListTypes(id, args, ctx);
   return null;
 }

@@ -22,17 +22,22 @@ import {
 
 /** Drop-in SQLCipher-backed VaultStore over research.sqlite (Tier 2) and private.sqlite (Tier 1). */
 export class SqliteVaultStore {
-  constructor(vaultRoot, { coordinator, autoLockMs = 30 * 60 * 1000 } = {}) {
+  constructor(vaultRoot, { coordinator, autoLockMs = 30 * 60 * 1000, disablePrivate = false } = {}) {
     if (!coordinator) throw new Refusal('schema', 'SqliteVaultStore requires a StudioSqliteCoordinator.');
     this.vaultRoot = path.resolve(vaultRoot);
     this.researchRoot = path.join(this.vaultRoot, 'research');
     this.privateRoot = path.join(this.vaultRoot, 'private');
     this.coordinator = coordinator;
     this.isSqliteBacked = true;
-    fs.mkdirSync(this.privateRoot, { recursive: true, mode: 0o700 });
-    this.keyRing = new PrivateKeyRing(this.privateRoot, { autoLockMs });
+    this.disablePrivate = Boolean(disablePrivate);
     this._pendingConfirms = new Map();
     this._listeners = new Set();
+    if (this.disablePrivate) {
+      this.keyRing = null;
+      return;
+    }
+    fs.mkdirSync(this.privateRoot, { recursive: true, mode: 0o700 });
+    this.keyRing = new PrivateKeyRing(this.privateRoot, { autoLockMs });
     const origLock = this.keyRing.lock.bind(this.keyRing);
     this.keyRing.lock = () => {
       this.coordinator.lockPrivate();
@@ -48,6 +53,9 @@ export class SqliteVaultStore {
   _requireRepo(zone) {
     tierForZone(zone);
     if (zone === 'private') {
+      if (this.disablePrivate || !this.keyRing) {
+        throw new Refusal('privacy', 'private.sqlite access is disabled in this session.');
+      }
       this.keyRing.requireKey();
       if (!this.coordinator.privateDb?.isOpen() || !this.coordinator.privateRepo) {
         this.coordinator.openPrivate(this.keyRing);
@@ -266,17 +274,33 @@ export class SqliteVaultStore {
     return { deleted: true };
   }
 
-  search(zone, rawQuery, { collection = null, goalId = null, limit = 25 } = {}) {
+  search(
+    zone,
+    rawQuery,
+    { collection = null, goalId = null, limit = 25, allowedCollections = null, allowedTopics = null } = {},
+  ) {
     const { studioDb } = this._requireRepo(zone);
     const fts = sanitizeFts(rawQuery);
     if (!fts) return [];
     const clauses = ['nodes_fts MATCH ?', 'n.deleted_at IS NULL'];
     const params = [fts];
+    if (Array.isArray(allowedCollections)) {
+      if (allowedCollections.length === 0) return [];
+      const colExpr =
+        "COALESCE(json_extract(n.properties_json,'$._legacy_collection'),json_extract(n.properties_json,'$._mission_store'),n.kind)";
+      clauses.push(`${colExpr} IN (${allowedCollections.map(() => '?').join(',')})`);
+      params.push(...allowedCollections);
+    }
+    if (Array.isArray(allowedTopics)) {
+      if (allowedTopics.length === 0) return [];
+      clauses.push(`n.topic IN (${allowedTopics.map(() => '?').join(',')})`);
+      params.push(...allowedTopics);
+    }
     if (collection) {
-      clauses.push(
-        "(json_extract(n.properties_json,'$._legacy_collection')=? OR json_extract(n.properties_json,'$._mission_store')=? OR n.kind=?)",
-      );
-      params.push(collection, collection, collection);
+      const colExpr =
+        "COALESCE(json_extract(n.properties_json,'$._legacy_collection'),json_extract(n.properties_json,'$._mission_store'),n.kind)";
+      clauses.push(`${colExpr} = ?`);
+      params.push(collection);
     }
     if (goalId) {
       clauses.push(

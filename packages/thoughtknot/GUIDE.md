@@ -67,3 +67,13 @@ ThoughtKnot enforces `Content != Placement != Layout`:
   Raising a record to `official` requires a human Confirm action in the local host bar.
 - In `thoughtknot_propose_placements`, `mode: "replace_ai_only"` only replaces or removes AI-created placements;
   human-created placements are always preserved.
+- For third-party/external local stdio MCP clients, launch `src/mcp-server.mjs` with
+  `--profile external-research --topics <ids> [--collections <ids>] [--read-only | --allow-propose] [--vault <path>] [--expect-vault-id <id>] [--client-id <label>]`
+  (implemented in `src/mcp-scope.mjs` and `src/mcp-scope-helpers.mjs`). It skips ambient config, Keychain lookups,
+  remote SQLCipher adapters, and `private.sqlite`, hard-blocks all 16 live Mission stores plus `sources`, `files`,
+  `journal`, `recipes`, `feeds`, `provenance`, and `page_presets`, opens `research.sqlite` read-only by default, hides
+  and rejects all non-allowlisted tools (including `thoughtknot_propose_container` and
+  `thoughtknot_propose_placements`) and `resources/*`, strips cross-topic/Mission references from reads and FTS5
+  search, and emits structured `stderr` audit logs without secrets or record bodies. Always run third-party local
+  clients in **MCP-only mode** (no shell or filesystem tools), because OS-level shell access sits outside any MCP
+  server boundary.

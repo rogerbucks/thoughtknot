@@ -45,6 +45,26 @@ Reserved for the local UI host and not exposed to models directly: `thoughtknot_
 `thoughtknot_app_restore`, `thoughtknot_app_delete`, `thoughtknot_backup_status`, `thoughtknot_backup_now`,
 `thoughtknot_core_request`, and `thoughtknot_test_connection`.
 
+### Fail-closed `external-research` scope profile
+
+For third-party/non-trusted local stdio MCP clients, launch with `--profile external-research --topics <id1,id2>` (see
+`src/mcp-scope.mjs`). Supported flags: `--profile trusted | external-research`, `--topics <ids>` (required in
+`external-research`), `--collections <ids>` (narrow only), `--read-only` (default ON in `external-research`),
+`--allow-propose` (mutually exclusive with `--read-only`), `--vault <path>`, `--expect-vault-id <id>`, and
+`--client-id <label>`.
+
+- Never loads `~/.config/thoughtknot/thoughtknot.json`, `AppSettingsStore`, remote SQLCipher Mission adapters, Keychain
+  secrets, or `private.sqlite` (pass `THOUGHTKNOT_RESEARCH_KEY` explicitly for encrypted `research.sqlite`).
+- Hard-blocks all 16 live Mission stores plus `sources`, `files`, `journal`, `recipes`, `feeds`, `provenance`, and
+  `page_presets` even if listed in `--collections`.
+- Exposes only `thoughtknot_list_types`, `thoughtknot_list`, `thoughtknot_get`, and `thoughtknot_search` (plus
+  topic-scoped `thoughtknot_propose_note` and `thoughtknot_propose_connector` stamped `not checked` only when
+  `--allow-propose` is set); hides and rejects all other tools (including `thoughtknot_propose_container`,
+  `thoughtknot_propose_placements`) and `resources/*`.
+- Returns uniform `not_found` refusals for out-of-scope records, strips cross-topic/Mission references, emits structured
+  `stderr` audit metadata (never secrets or bodies), and requires running third-party clients in **MCP-only mode**
+  (no arbitrary shell or filesystem tools).
+
 ### Canonical model: Elements vs. Containers-with-Layouts vs. Lenses
 
 ThoughtKnot enforces `Content != Placement != Layout`:

@@ -27,6 +27,7 @@ import {
   resolveDefaultVaultRoot,
 } from './mcp-html.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
+import { filterToolsForScope, resolveMcpScope, verifyExpectedVaultId } from './mcp-scope.mjs';
 import { THOUGHTKNOT_TOOLS, ZONE } from './mcp-tools-schema.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
 import { inspectSetupState } from './setup-repair.mjs';
@@ -159,17 +160,21 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
   const params = isPlainObject(msg.params) ? msg.params : {};
   if (method === 'notifications/initialized' || id === undefined || id === null) return null;
   if (method === 'initialize') {
+    const capabilities = ctx.scope?.isExternal ? { tools: {} } : { tools: {}, resources: {} };
     return {
       jsonrpc: '2.0',
       id,
-      result: {
-        protocolVersion: params.protocolVersion || '2024-11-05',
-        capabilities: { tools: {}, resources: {} },
-        serverInfo: SERVER_INFO,
-      },
+      result: { protocolVersion: params.protocolVersion || '2024-11-05', capabilities, serverInfo: SERVER_INFO },
     };
   }
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
+  if (ctx.scope?.isExternal && (method === 'resources/list' || method === 'resources/read')) {
+    return {
+      jsonrpc: '2.0',
+      id,
+      error: { code: -32601, message: 'Resources are not available in external-research profile.' },
+    };
+  }
   if (method === 'resources/list') {
     return {
       jsonrpc: '2.0',
@@ -205,7 +210,9 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
       },
     };
   }
-  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: THOUGHTKNOT_TOOLS } };
+  if (method === 'tools/list') {
+    return { jsonrpc: '2.0', id, result: { tools: filterToolsForScope(THOUGHTKNOT_TOOLS, ctx.scope) } };
+  }
   if (method === 'tools/call') {
     return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
   }
@@ -225,12 +232,18 @@ export function createStudioMcpHandler({
   omlx = new OmlxClient(),
   sqlcipher = null,
   fetchImpl = globalThis.fetch,
+  scope = null,
+  auditWriter = null,
 } = {}) {
-  const userCfg = loadUserStudioConfig(configPath);
-  const appSettings =
-    settingsStore ||
-    (configPath ? new AppSettingsStore({ configDir: path.dirname(expandHome(configPath)) }) : new AppSettingsStore());
+  const activeScope = scope || resolveMcpScope({ profile: 'trusted' });
+  const isExt = activeScope.isExternal;
+  const userCfg = isExt ? {} : loadUserStudioConfig(configPath);
+  const appSettings = isExt
+    ? null
+    : settingsStore ||
+      (configPath ? new AppSettingsStore({ configDir: path.dirname(expandHome(configPath)) }) : new AppSettingsStore());
   const resolvedVaultRoot =
+    activeScope.vaultRoot ||
     vaultRoot ||
     (process.env.THOUGHTKNOT_VAULT_ROOT ? expandHome(process.env.THOUGHTKNOT_VAULT_ROOT) : '') ||
     userCfg.vaultRoot ||
@@ -238,14 +251,22 @@ export function createStudioMcpHandler({
   const vaultExistedBeforeBoot = fs.existsSync(path.resolve(resolvedVaultRoot));
   const getSetupStatus =
     injectedGetSetupStatus ||
-    (() =>
-      inspectSetupState({ vaultRoot: resolvedVaultRoot, configDir: appSettings.configDir, vaultExistedBeforeBoot }));
-  const resolvedBridgeJsPath =
-    mcpBridgeJsPath !== undefined
+    (isExt
+      ? () => ({ needsSetup: false, issues: [] })
+      : () =>
+          inspectSetupState({
+            vaultRoot: resolvedVaultRoot,
+            configDir: appSettings.configDir,
+            vaultExistedBeforeBoot,
+          }));
+  const resolvedBridgeJsPath = isExt
+    ? ''
+    : mcpBridgeJsPath !== undefined
       ? mcpBridgeJsPath
       : (process.env.THOUGHTKNOT_MCP_BRIDGE_JS ? expandHome(process.env.THOUGHTKNOT_MCP_BRIDGE_JS) : '') ||
         userCfg.mcpBridgeJsPath ||
         '';
+  const coordEnv = isExt ? { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' } : process.env;
   const ownCoordinator = injectedCoordinator
     ? null
     : new StudioSqliteCoordinator({
@@ -253,34 +274,47 @@ export function createStudioMcpHandler({
         ownerRole: 'mcp',
         keyProvider: researchKeyProvider,
         keyHex: researchKeyHex,
+        env: coordEnv,
+        readOnly: activeScope.readOnly,
+        disableMission: isExt,
       });
   const activeCoordinator = injectedCoordinator || ownCoordinator;
+  try {
+    verifyExpectedVaultId({ scope: activeScope, coordinator: activeCoordinator, vaultRoot: resolvedVaultRoot });
+  } catch (err) {
+    ownCoordinator?.close();
+    throw err;
+  }
   const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex || injectedCoordinator);
   const httpSqlCipher =
-    !sqlcipher && !explicitSqlite
+    !isExt && !sqlcipher && !explicitSqlite
       ? resolveConfiguredSqlCipherAdapter({ userCfg, appSettings, readKeychainSecret, fetchImpl })
       : null;
   const store =
     injectedStore ||
     (activeCoordinator?.researchDb && !httpSqlCipher
-      ? new SqliteVaultStore(resolvedVaultRoot, { coordinator: activeCoordinator, autoLockMs: 0 })
-      : new VaultStore(resolvedVaultRoot, { autoLockMs: 0 }));
+      ? new SqliteVaultStore(resolvedVaultRoot, {
+          coordinator: activeCoordinator,
+          autoLockMs: 0,
+          disablePrivate: isExt,
+        })
+      : new VaultStore(resolvedVaultRoot, { autoLockMs: 0, disablePrivate: isExt, readOnly: activeScope.readOnly }));
   const unsubSync =
-    ownCoordinator && !store.isSqliteBacked
+    ownCoordinator && !store.isSqliteBacked && !activeScope.readOnly
       ? store.onChange((evt) => {
           if (evt.zone === ZONE) ownCoordinator.mirrorVaultChange(evt, store);
         })
       : null;
-  const sqliteMission = activeCoordinator?.missionAdapter || null;
-  const sqlcipherAdapter = sqlcipher || httpSqlCipher || sqliteMission || null;
-  const fallbackMissionAdapter = httpSqlCipher && sqliteMission ? sqliteMission : null;
-  const sqlcipherConfigured = Boolean(
-    sqlcipher || httpSqlCipher || sqliteMission || hasExplicitSqlCipherConfig({ userCfg, appSettings }),
-  );
+  const sqliteMission = isExt ? null : activeCoordinator?.missionAdapter || null;
+  const sqlcipherAdapter = isExt ? null : sqlcipher || httpSqlCipher || sqliteMission || null;
+  const fallbackMissionAdapter = !isExt && httpSqlCipher && sqliteMission ? sqliteMission : null;
+  const sqlcipherConfigured = isExt
+    ? false
+    : Boolean(sqlcipher || httpSqlCipher || sqliteMission || hasExplicitSqlCipherConfig({ userCfg, appSettings }));
 
   const ensureStarterTopic = (topicId = 'workspace-main') => {
     const existing = store.get(ZONE, 'topics', topicId);
-    if (existing) return existing;
+    if (existing || activeScope.readOnly) return existing || null;
     const rec = {
       id: topicId,
       name: topicId === 'workspace-main' ? 'General' : topicId,
@@ -292,6 +326,7 @@ export function createStudioMcpHandler({
     return rec;
   };
   const recordJournal = ({ collection, recordId, action, before, after, summary }) => {
+    if (activeScope.readOnly) return null;
     const jid = makeId('ver');
     const entry = {
       id: jid,
@@ -331,6 +366,8 @@ export function createStudioMcpHandler({
     sqlcipherConfigured,
     appSettings,
     fetchImpl,
+    scope: activeScope,
+    auditWriter,
     makeId,
     ensureStarterTopic,
     recordJournal,

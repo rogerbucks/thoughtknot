@@ -23,14 +23,16 @@ import {
 } from './vault-fts.mjs';
 
 export class VaultStore {
-  constructor(vaultRoot, { autoLockMs = 30 * 60 * 1000, keepIndexOpen = false } = {}) {
+  constructor(
+    vaultRoot,
+    { autoLockMs = 30 * 60 * 1000, keepIndexOpen = false, disablePrivate = false, readOnly = false } = {},
+  ) {
     this.vaultRoot = path.resolve(vaultRoot);
     this.researchRoot = path.join(this.vaultRoot, 'research');
     this.privateRoot = path.join(this.vaultRoot, 'private');
-    fs.mkdirSync(this.researchRoot, { recursive: true });
-    fs.mkdirSync(this.privateRoot, { recursive: true, mode: 0o700 });
-
-    this.keyRing = new PrivateKeyRing(this.privateRoot, { autoLockMs });
+    this.disablePrivate = Boolean(disablePrivate);
+    this.readOnly = Boolean(readOnly);
+    if (!this.readOnly) fs.mkdirSync(this.researchRoot, { recursive: true });
     this._pendingConfirms = new Map();
     this._listeners = new Set();
     this._dirty = { research: true, private: true };
@@ -38,7 +40,12 @@ export class VaultStore {
     this._researchDb = null;
     this._privateMemDb = null;
     this._rebuildCounts = { research: 0, private: 0 };
-
+    if (this.disablePrivate) {
+      this.keyRing = null;
+      return;
+    }
+    fs.mkdirSync(this.privateRoot, { recursive: true, mode: 0o700 });
+    this.keyRing = new PrivateKeyRing(this.privateRoot, { autoLockMs });
     // Ensure auto-lock timer also drops the in-memory private FTS5 index.
     const origLock = this.keyRing.lock.bind(this.keyRing);
     this.keyRing.lock = () => {
@@ -95,6 +102,9 @@ export class VaultStore {
 
   zoneDir(zone) {
     tierForZone(zone);
+    if (zone === 'private' && (this.disablePrivate || !this.keyRing)) {
+      throw new Refusal('privacy', 'private/ access is disabled in this session.');
+    }
     return zone === 'private' ? this.privateRoot : this.researchRoot;
   }
 
@@ -169,19 +179,11 @@ export class VaultStore {
   }
 
   save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
+    if (this.readOnly) throw new Refusal('forbidden', 'VaultStore is read-only.');
     if (zone === 'private') this.keyRing.requireKey();
     const stored = this._readFile(zone, collection, id);
-
     try {
-      const checked = checkRecordSave({
-        collection,
-        id,
-        record,
-        zone,
-        source,
-        stored,
-        confirmedByHost,
-      });
+      const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
       this._writeFile(zone, collection, id, checked);
       this._syncIndexChange(zone, 'upsert', collection, id, checked);
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });
@@ -272,6 +274,7 @@ export class VaultStore {
   }
 
   delete(zone, collection, id) {
+    if (this.readOnly) throw new Refusal('forbidden', 'VaultStore is read-only.');
     if (zone === 'private') this.keyRing.requireKey();
     const filePath = this.recordPath(zone, collection, id);
     if (!fs.existsSync(filePath)) return { deleted: false };
@@ -292,6 +295,7 @@ export class VaultStore {
 
   /** Rebuilds the derived FTS5 index (private: RAM-only :memory:; research: atomic swap into thoughtknot.sqlite). */
   rebuildIndex(zone) {
+    if (this.readOnly) throw new Refusal('forbidden', 'VaultStore is read-only.');
     const listFn = (z, col) => this.list(z, col);
     if (zone === 'private') {
       this.keyRing.requireKey();
@@ -317,11 +321,18 @@ export class VaultStore {
     return { zone: 'research', indexed, storage: dbPath };
   }
 
-  search(zone, rawQuery, { collection = null, goalId = null, limit = 25 } = {}) {
-    if (zone === 'private') this.keyRing.requireKey();
+  search(
+    zone,
+    rawQuery,
+    { collection = null, goalId = null, limit = 25, allowedCollections = null, allowedTopics = null } = {},
+  ) {
+    if (zone === 'private') {
+      if (this.disablePrivate || !this.keyRing) throw new Refusal('privacy', 'private/ access is disabled.');
+      this.keyRing.requireKey();
+    }
     const fts = sanitizeFtsQuery(rawQuery);
     if (!fts) return [];
-    const opts = { collection, goalId, limit };
+    const opts = { collection, goalId, limit, allowedCollections, allowedTopics };
 
     if (zone === 'private') {
       if (!this._privateMemDb || this._dirty.private) this.rebuildIndex('private');
@@ -329,7 +340,12 @@ export class VaultStore {
     }
 
     const dbPath = this._researchDbPath();
-    if (!fs.existsSync(dbPath) || this._dirty.research) this.rebuildIndex('research');
+    if (!fs.existsSync(dbPath)) {
+      if (this.readOnly) return [];
+      this.rebuildIndex('research');
+    } else if (this._dirty.research && !this.readOnly) {
+      this.rebuildIndex('research');
+    }
     return searchResearchIndex({ dbPath, openDb: this._researchDb, fts, opts });
   }
 
