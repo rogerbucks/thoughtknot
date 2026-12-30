@@ -109,8 +109,9 @@ dialog::backdrop {
   box-sizing: border-box;
 }
 
-.tk-settings-search:focus {
-  outline: none;
+.tk-settings-search:focus-visible {
+  outline: 2px solid var(--tks-brand);
+  outline-offset: 2px;
   border-color: var(--tks-brand);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tks-brand) 22%, transparent);
 }
@@ -306,8 +307,9 @@ dialog::backdrop {
   font-size: 12.5px;
 }
 
-.tk-settings-field input:focus {
-  outline: none;
+.tk-settings-field input:focus-visible {
+  outline: 2px solid var(--tks-brand);
+  outline-offset: 2px;
   border-color: var(--tks-brand);
 }
 

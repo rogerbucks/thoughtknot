@@ -13,7 +13,6 @@
     {{SETTINGS_DIALOG_CSS}}
     {{STAGE2_CSS}}
     /* Unified Stage 2–4 & Cross-Screen Ink Review helpers */
-    .mm-zoom-body { position: relative; }
     .tk-canvas-mode-bar, .tk-global-ink-bar {
       display: flex;
       align-items: center;
@@ -55,72 +54,6 @@
       line-height: 1.48;
       -webkit-font-smoothing: antialiased;
     }
-    .mm-wrap {
-      width: 100%;
-      max-width: 1640px;
-      margin: 0 auto;
-      padding: clamp(10px, 1.8vw, 20px);
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .mm-card {
-      background: var(--tk-card);
-      border: 1px solid var(--tk-border);
-      border-radius: 14px;
-      padding: clamp(12px, 1.8vw, 20px);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-    .mm-header-card {
-      border-top: 3px solid var(--tk-brand);
-      padding: 12px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .mm-icon-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .mm-brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: -0.015em;
-    }
-    .mm-brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--tk-brand);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--tk-brand) 22%, transparent);
-    }
-    .mm-icon-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .mm-icon-btn, select, input, textarea {
-      font: inherit;
-      font-size: 12px;
-      color: var(--tk-ink);
-      background: var(--tk-card);
-      border: 1px solid var(--tk-border);
-      border-radius: 9px;
-      padding: 5px 10px;
-    }
-    .mm-icon-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: border-color 0.14s, background 0.14s;
-    }
-    .mm-icon-btn:hover { border-color: var(--tk-brand); background: var(--tk-well); }
-    .mm-icon-btn.active { background: var(--tk-brand); border-color: var(--tk-brand); color: var(--tk-on-brand); }
-    .mm-icon-btn.danger { background: var(--tk-risk); border-color: var(--tk-risk); color: var(--tk-on-risk); }
     .mm-mode-pill {
       display: inline-flex;
       background: var(--tk-well);
@@ -280,26 +213,13 @@
     }
     .mm-drawer[hidden] { display: none; }
     .mm-drawer label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--tk-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .mm-status-bar {
-      font-size: 11px;
-      color: var(--tk-muted);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 4px 4px 12px;
-    }
     .diff-add { color: var(--tk-ok); font-family: var(--mono); font-size: 11px; }
     .diff-del { color: var(--tk-risk); font-family: var(--mono); font-size: 11px; }
     .diff-mod { color: var(--tk-warn); font-family: var(--mono); font-size: 11px; }
-    @media print {
-      .mm-header-card, .mm-drawer, .mm-status-bar, .floating-action-stack, .tk-note-composer-dialog, .tk-notes-overlay-dialog, .tk-settings-dialog { display: none !important; }
-      .mm-wrap { padding: 0; max-width: none; }
-      .mm-zoom-body { zoom: 1 !important; }
-      .mm-card { box-shadow: none; border: 0; padding: 0; }
-    }
   </style>
 </head>
 <body class="mm-shell">
+  <a class="skip-link" href="#lensStage">Skip to content</a>
   <div class="mm-wrap">
     <header class="mm-card mm-header-card">
       <div class="mm-icon-bar">
@@ -308,6 +228,11 @@
           <span>ThoughtKnot</span>
         </div>
         <div class="mm-icon-group">
+          <div id="hostAuthBar" class="mm-icon-group" role="group" aria-label="Host controls" hidden>
+            <button id="hostVaultBtn" class="mm-icon-btn" type="button" hidden>Private Locked</button>
+            <button id="hostConfirmsBtn" class="mm-icon-btn danger" type="button" hidden>Confirm (0)</button>
+            <button id="hostAuthBtn" class="mm-icon-btn" type="button">Sign In</button>
+          </div>
           <button id="btnReview" class="mm-icon-btn" type="button" title="Review Inbox (Signals, Needs Check, Notes &amp; Actions)">💬 Review (0)</button>
           <button id="btnAttach" class="mm-icon-btn" type="button" hidden>📎 Attach</button>
           <button id="themeMenuBtn" class="mm-icon-btn" type="button" title="Settings: Appearance, Workspace, Vault, Connectors &amp; Security (⌘, / ⌥⇧T)">
@@ -315,9 +240,9 @@
             <span id="settingsAlertDot" class="mm-alert-dot" hidden aria-label="Vault attention needed"></span>
           </button>
           <div class="ui-zoom-ctrl" role="group" aria-label="UI zoom">
-            <button id="zoomOutBtn" type="button" title="Zoom out (⌘-)">−</button>
+            <button id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out (⌘-)">−</button>
             <button id="zoomResetBtn" type="button" title="Reset zoom (⌘0)">100%</button>
-            <button id="zoomInBtn" type="button" title="Zoom in (⌘+)">+</button>
+            <button id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in (⌘+)">+</button>
           </div>
         </div>
       </div>
@@ -357,7 +282,8 @@
       </div>
 
       <div id="setupRepairOverlay" hidden></div>
-      <main id="lensStage"></main>
+      <h1 id="activeViewHeading" class="sr-only">Dashboard</h1>
+      <main id="lensStage" tabindex="-1"></main>
       <svg id="globalInkOverlay" class="tk-global-ink-overlay" aria-hidden="true" hidden></svg>
 
       <div class="mm-status-bar">
@@ -367,13 +293,41 @@
     </div>
   </div>
 
-  <aside id="drawer" class="mm-drawer" hidden>
+  <aside id="drawer" class="mm-drawer" role="dialog" aria-modal="false" aria-labelledby="insHead" hidden>
     <div class="mm-section-head" style="margin-bottom:4px;">
       <h2 id="insHead" style="font-size:14px;">Inspector</h2>
-      <button id="btnCloseDrawer" class="mm-icon-btn" type="button">✕</button>
+      <button id="btnCloseDrawer" class="mm-icon-btn" type="button" aria-label="Close inspector">✕</button>
     </div>
     <div id="insBody" style="display:flex;flex-direction:column;gap:8px;"></div>
   </aside>
+
+  <dialog id="hostVaultDialog" class="tk-modal-dialog" aria-labelledby="hostVaultTitle">
+    <form method="dialog" id="hostVaultForm" novalidate>
+      <h1 id="hostVaultTitle" class="tk-dialog-title">Unlock Private Vault</h1>
+      <p class="mm-sub">Enter your passphrase (14+ characters) to unlock Tier 1 AES-256-GCM records in memory.</p>
+      <label class="mm-sub" for="hostVaultPass">Passphrase
+        <input id="hostVaultPass" type="password" autocomplete="current-password" minlength="14" required autofocus />
+      </label>
+      <p id="hostVaultError" class="form-error" role="alert" hidden></p>
+      <pre id="hostVaultRecovery" class="code-box" hidden></pre>
+      <div class="dialog-actions">
+        <button type="button" id="hostVaultCancel" class="mm-icon-btn">Cancel</button>
+        <button type="submit" id="hostVaultSubmit" class="mm-icon-btn active">Unlock</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="hostConfirmDialog" class="tk-modal-dialog" aria-labelledby="hostConfirmTitle">
+    <form method="dialog">
+      <h1 id="hostConfirmTitle" class="tk-dialog-title">Confirm Official Record</h1>
+      <p class="mm-sub">Only a person may mark a record as <strong>official</strong>. Review the queued change:</p>
+      <pre id="hostConfirmPreview" class="code-box"></pre>
+      <div class="dialog-actions">
+        <button type="button" id="hostConfirmReject" class="mm-icon-btn">Cancel Change</button>
+        <button type="button" id="hostConfirmAccept" class="mm-icon-btn active">Confirm Official</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="settingsDialog" class="tk-modal-dialog tk-settings-dialog" aria-labelledby="settingsDialogTitle">
     <div id="settingsSystemSection" class="tk-settings-card">
@@ -502,9 +456,9 @@
       <div class="filter-expanded">
         <input id="filterInput" type="search" placeholder="Filter… (⌘F)" aria-label="Filter text" style="width:170px;" />
         <span id="filterCount" class="mm-sub" style="min-width:28px;text-align:center;"></span>
-        <button id="filterPrevBtn" class="mm-icon-btn" type="button" title="Previous hit">↑</button>
-        <button id="filterNextBtn" class="mm-icon-btn" type="button" title="Next hit">↓</button>
-        <button id="filterCloseBtn" class="mm-icon-btn" type="button" title="Close (Esc)">✕</button>
+        <button id="filterPrevBtn" class="mm-icon-btn" type="button" aria-label="Previous search match" title="Previous hit">↑</button>
+        <button id="filterNextBtn" class="mm-icon-btn" type="button" aria-label="Next search match" title="Next hit">↓</button>
+        <button id="filterCloseBtn" class="mm-icon-btn" type="button" aria-label="Close search filter" title="Close (Esc)">✕</button>
       </div>
     </div>
   </div>

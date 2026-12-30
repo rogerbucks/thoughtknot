@@ -8,6 +8,11 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
+  const makeAct = (node, label, fn) =>
+    window.__TK_A11Y__ && typeof window.__TK_A11Y__.makeActivatable === 'function'
+      ? window.__TK_A11Y__.makeActivatable(node, label, fn)
+      : (node.onclick = fn);
+
   const svgEl = (tag, attrs = {}) => {
     const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
@@ -178,10 +183,10 @@
         val.style.color = tone;
         val.style.fontSize = '18px';
         cell.appendChild(val);
-        cell.onclick = () => {
+        makeAct(cell, `Filter risks likelihood ${lik} impact ${imp} (${items.length})`, () => {
           st4.riskCellFilter = st4.riskCellFilter === key ? null : key;
           if (window.__TK_RERENDER__) window.__TK_RERENDER__();
-        };
+        });
         grid.appendChild(cell);
       }
     }
@@ -197,11 +202,13 @@
       c2.appendChild(mk('span', 'mm-badge warn', r.status || 'open'));
       tr.appendChild(c2);
       tr.appendChild(mk('td', 'mm-sub', String(r.mitigation || r.summary || '').slice(0, 120)));
-      tr.onclick = () => onSelect && onSelect('risks', r);
+      makeAct(tr, `Inspect risk ${r.title || r.id}`, () => onSelect && onSelect('risks', r));
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
-    card.appendChild(tbl);
+    const tblScroll = mk('div', 'mm-table-scroll');
+    tblScroll.appendChild(tbl);
+    card.appendChild(tblScroll);
     return card;
   }
 
@@ -266,7 +273,11 @@
       const t = svgEl('text', { x: 32, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
       t.textContent = String(l.title || l.name || l.vendor || l.id).slice(0, 34);
       g.appendChild(t);
-      g.onclick = () => onSelect && onSelect(leftStore, l);
+      makeAct(
+        g,
+        `Inspect ${leftStore} ${l.title || l.name || l.vendor || l.id}`,
+        () => onSelect && onSelect(leftStore, l),
+      );
       svg.appendChild(g);
 
       if (rightList.length > 0) {
@@ -309,7 +320,7 @@
       const t = svgEl('text', { x: 652, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
       t.textContent = String(r.title || r.name || r.id).slice(0, 34);
       g.appendChild(t);
-      g.onclick = () => onSelect && onSelect(rightStore, r);
+      makeAct(g, `Inspect ${rightStore} ${r.title || r.name || r.id}`, () => onSelect && onSelect(rightStore, r));
       svg.appendChild(g);
     });
 

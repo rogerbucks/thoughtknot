@@ -111,10 +111,60 @@ pre,
 }
 
 .mm-zoom-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: clamp(12px, 1.8vw, 20px);
   zoom: var(--mm-ui-zoom, 1);
+}
+
+.mm-status-bar {
+  font-size: 11px;
+  color: var(--tk-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 4px 12px;
+}
+
+.mm-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-inline-size: 100%;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 300;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+}
+
+.skip-link:not(:focus):not(:focus-visible):not(:active),
+.sr-only {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+:where(button, a, input, select, textarea, [role='button'], .mm-table tbody tr, .mm-well):focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
 }
 
 .mm-card {
@@ -2066,7 +2116,10 @@ button.proof-row-btn.is-selected {
 .dep-node {
   cursor: pointer;
   transition: opacity 0.16s ease;
-  outline: none;
+}
+.dep-node:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
 }
 .dep-node .dep-box {
   transition:
@@ -2451,6 +2504,17 @@ dialog::backdrop {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+.code-box {
+  background: var(--tk-well);
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  padding: 10px;
+  font-family: var(--mm-mono);
+  font-size: 11.5px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  max-height: 280px;
 }
 .passkey-toolbar,
 .passkey-row,
@@ -3169,19 +3233,33 @@ dialog::backdrop {
   flex-wrap: wrap;
 }
 
-@media print {
-  .wb-tablist,
-  .wb-picker,
-  .wb-proposal-tray,
-  .wb-strategy-bar {
-    display: none !important;
+@container mm-shell (max-width: 540px) {
+  .tl-row-btn {
+    grid-template-columns: 1fr;
+    gap: 4px;
   }
-  .wb-svg-wrap {
-    overflow: visible;
+  .kb-board {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: visible;
+  }
+  .wb-flow-svg {
+    min-width: 0;
+  }
+  .mm-header-card {
+    padding: 10px 12px;
+  }
+  .mm-icon-bar,
+  .mm-icon-group {
+    gap: 6px;
   }
 }
 
 @media print {
+  .skip-link,
+  .wb-tablist,
+  .wb-picker,
+  .wb-proposal-tray,
+  .wb-strategy-bar,
   .mm-header-card,
   .floating-action-stack,
   .floating-filter-bar,
@@ -3193,10 +3271,16 @@ dialog::backdrop {
   .mm-status-bar {
     display: none !important;
   }
+  .wb-svg-wrap {
+    overflow: visible;
+  }
   .mm-wrap {
     padding: 0;
     max-width: none;
     zoom: 1;
+  }
+  .mm-zoom-body {
+    zoom: 1 !important;
   }
   .mm-card {
     box-shadow: none;
