@@ -8,6 +8,7 @@ import {
   validateCandidateMedia,
 } from './mcp-data-tools-helpers.mjs';
 import { DATA_MCP_TOOLS, DATA_TOOL_MAX_BATCH as MAX_BATCH } from './mcp-data-tools-schema.mjs';
+import { formatDerivedText, formatTypesText } from './mcp-text-format.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
 import { Refusal, TRUST_LABELS, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
 import { assertLiveMissionWrite, readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
@@ -198,7 +199,12 @@ async function handleGetDerived(id, args, ctx) {
     sections: keys,
     ...(effectiveDetail === 'full' ? { derived: selected } : { sectionCounts }),
   };
-  return okRes(id, text, sc);
+  const outText = formatDerivedText(text, {
+    detail: effectiveDetail,
+    sectionCounts,
+    derived: effectiveDetail === 'full' ? selected : null,
+  });
+  return okRes(id, outText, sc);
 }
 
 function handleListTypes(id, args) {
@@ -231,9 +237,7 @@ function handleListTypes(id, args) {
           publishable,
           supportsNotes,
         }));
-  const text = includeViews
-    ? `Listed ${types.length} data type(s) and ${views.length} view(s) (${detail}).`
-    : `Listed ${types.length} data type(s) (${detail}).`;
+  const text = formatTypesText(types, views, detail, includeViews);
   return okRes(id, text, {
     zone: ZONE,
     detail,

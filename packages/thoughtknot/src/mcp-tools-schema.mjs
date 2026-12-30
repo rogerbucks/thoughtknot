@@ -273,12 +273,15 @@ export const THOUGHTKNOT_TOOLS = [
     name: 'thoughtknot_core_query',
     title: 'Query Stage 2 Core Nodes',
     description:
-      'Run a safe declarative query (guard_v1 or kv_v1; raw SQL banned) against Tier 2 research.sqlite Stage 2 nodes.',
+      'Run a safe declarative query (guard_v1 or kv_v1; raw SQL banned) against Tier 2 research.sqlite Stage 2 nodes. Use role/kind (not type); for collections like topics use thoughtknot_list. Allowed core fields: id, role, kind, title, topic, context_id, lifecycle_status, trust_status, persistence, bin_state, created_by_kind, updated_by_kind, created_at, updated_at, plus queryable content.*/properties.* keys.',
     inputSchema: {
       type: 'object',
       required: ['query'],
       properties: {
-        query: { description: 'Declarative guard_v1 object/JSON or kv_v1 string with explicit limit.' },
+        query: {
+          description:
+            'Declarative guard_v1 object/JSON or kv_v1 string with explicit limit (e.g. "kind:note limit:20"). Allowed core fields: id, role, kind, title, topic, context_id, lifecycle_status, trust_status, persistence, bin_state, created_by_kind, updated_by_kind, created_at, updated_at, plus queryable content.*/properties.* keys (use role/kind instead of type; use thoughtknot_list for collections such as topics).',
+        },
         grammar: { type: 'string', enum: ['guard_v1', 'kv_v1'] },
       },
     },

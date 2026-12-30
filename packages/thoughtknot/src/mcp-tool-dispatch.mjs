@@ -9,6 +9,7 @@ import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs
 import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
 import { dispatchMcpCoreRequest, handleReferenceTools } from './mcp-core-dispatch.mjs';
 import { handleDataToolCall } from './mcp-data-tools.mjs';
+import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText } from './mcp-text-format.mjs';
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
@@ -65,7 +66,7 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
       goalId: args.goalId || null,
       limit: args.limit || 20,
     });
-    return okRes(id, `Found ${results.length} research match(es) for "${query}".`, {
+    return okRes(id, formatSearchText(query, results), {
       zone: ZONE,
       count: results.length,
       results,
@@ -99,11 +100,7 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
       truncated: hasMore,
       records,
     };
-    return okRes(
-      id,
-      `Listed ${records.length} of ${total} record(s) in ${col} (offset=${offset}, limit=${limit}, hasMore=${hasMore}).`,
-      payload,
-    );
+    return okRes(id, formatListText(col, records, { total, offset, limit, hasMore }), payload);
   }
   if (toolName === 'thoughtknot_get') {
     const col = String(args.collection || '');
@@ -113,14 +110,14 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
       ? await readLiveOrLocalGet(ctx, ZONE, col, recId)
       : store.get(ZONE, col, recId);
     if (!rec) throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
-    return okRes(id, `Loaded ${col}/${recId} from research/.`, { zone: ZONE, collection: col, record: rec });
+    return okRes(id, formatRecordText(col, recId, rec), { zone: ZONE, collection: col, record: rec });
   }
   if (toolName === 'thoughtknot_core_query') {
     const repo = ctx.coordinator?.researchRepo;
     if (!repo) throw new Refusal('unavailable', 'Research SQLite3MC repository is not open.');
     const grammar = args.grammar || 'guard_v1';
     const nodes = repo.queryNodes(args.query, grammar, { maxLimit: 200 });
-    return okRes(id, `Queried ${nodes.length} core node(s) via ${grammar}.`, {
+    return okRes(id, formatCoreQueryText(grammar, nodes), {
       zone: ZONE,
       grammar,
       count: nodes.length,
