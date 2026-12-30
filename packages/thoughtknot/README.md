@@ -11,8 +11,15 @@ step). Active runtime dependencies are `@simplewebauthn/server` (`14.2.1`) and `
   Legacy JSON vaults (`research/` plain JSON, `private/` AES-256-GCM) migrate via `src/legacy-migrate.mjs`.
 - **Declarative Type & Field Registry (47 collections):** single source of truth across all 47 collections, including
   all 16 live Mission stores read/write (`glossary` included with read/write parity).
-- **Schema migrations (`001`–`004`):** `001_init.sql`, `002_node_tags.sql`, `003_nodes_fts_integrity.sql`, and
-  `004_scale_indexes.sql`. Migrations record SHA-256 checksums in `vault_meta` and snapshot existing DBs before upgrading.
+- **Schema migrations (`001`–`006`):** `001_init.sql`, `002_node_tags.sql`, `003_nodes_fts_integrity.sql`,
+  `004_scale_indexes.sql`, `005_working_trust_tier.sql`, and `006_container_roles.sql`. Migrations record SHA-256
+  checksums in `vault_meta` and snapshot existing DBs before upgrading.
+- **Canonical content model (`Content != Placement != Layout`):** separates reusable **Elements** (`role="element"`
+  for notes, items, and media), **Containers-with-Layouts** (`role="container"` for topics, pages, sections, missions,
+  groupings, and promoted notes with `default_layout`, `default_chrome`, and `nesting_style`), and **Lenses**
+  (`role="lens"` for live query views with empty `content_json`). Elements can be reused across multiple containers or
+  groupings; removing a placement never deletes the underlying element, and `note`/`items` elements can be promoted to
+  containers non-destructively (`promoteNodeToContainer` / `promoteParent: true`).
 - **Locked on boot:** the Tier 1 key stays only in RAM while unlocked and clears automatically on idle timeout or
   **Lock Private Now** (checkpointing and zeroizing WAL/SHM sidecars when idle).
 - **Human-only Confirm:** raising an item or relation to `official` is held by the bridge until a person presses
@@ -95,12 +102,13 @@ node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --v
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 
-`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (21 AI-callable tools and 8 app-only tools):
+`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (23 AI-callable tools and 8 app-only tools; 31 total in `THOUGHTKNOT_TOOLS`):
 
 - **Tier 2 boundary enforced in code:** `private/` is never opened, listed, searched, or written; any attempt to pass `zone: "private"` is rejected.
-- **Human-only trust gate:** AI-created notes, records, connectors, curated Publisher Pages (`thoughtknot_propose_page`), work-back steps, and watcher outputs are always forced to `trust_status: "not checked"`.
+- **Human-only trust gate:** AI-created notes, records, connectors, containers (`thoughtknot_propose_container`), placements (`thoughtknot_propose_placements`), curated Publisher Pages (`thoughtknot_propose_page`), work-back steps, and watcher outputs are always forced to `trust_status: "not checked"` and `created_by_kind: "ai"` (never `official`).
+- **Containers, layouts & placements:** `thoughtknot_propose_container` creates or updates Tier 2 containers (`container`, `topic`, `page`, `note`, `section`, `mission`, `grouping`) with `default_layout` (`flow`, `spatial`, `columns`, `grid`, `tabs`, `table`, `chart`), optional `default_chrome` (`unbounded`, `whisper`, `boxed`), `nesting_style` (`flush`, `indented`), and atomic child placements without mutating canonical child records. `thoughtknot_propose_placements` creates, reorders, or positions placements, supports `promoteParent: true` for `note`/`items` elements, rejects missing children/self-loops/cycles, and supports `mode: "replace_ai_only"` (never deletes or overwrites human-created placements).
 - **Curated Publisher Pages:** `thoughtknot_propose_page` saves topic-scoped `pages` records plus ordered `placements` (`at`, `section`, optional `preset_id`) without mutating canonical content; both the MCP App and browser PWA render curated pages with section headers and fall back to live view when none exists.
-- **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, or `macos_notify` unless approved by a human in the local host UI.
+- **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, or `working_ttl_days` unless approved by a human in the local host UI.
 
 ```sh
 THOUGHTKNOT_VAULT_ROOT=/path/to/vault npm run mcp --workspace packages/thoughtknot
