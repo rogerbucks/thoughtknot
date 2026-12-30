@@ -13,10 +13,27 @@ function readWeb(file) {
   return fs.readFileSync(path.join(WEB_DIR, file), 'utf8');
 }
 
+function stripBlockComments(src, open, close) {
+  let out = '';
+  let start = 0;
+  while (start < src.length) {
+    const openIdx = src.indexOf(open, start);
+    if (openIdx === -1) {
+      out += src.slice(start);
+      break;
+    }
+    out += `${src.slice(start, openIdx)} `;
+    const closeIdx = src.indexOf(close, openIdx + open.length);
+    if (closeIdx === -1) break;
+    start = closeIdx + close.length;
+  }
+  return out;
+}
+
 function stripCommentsForScan(src, ext) {
-  if (ext === '.html') return src.replace(/<!--[\s\S]*?-->/g, '');
-  if (ext === '.css') return src.replace(/\/\*[\s\S]*?\*\//g, '');
-  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
+  if (ext === '.html') return stripBlockComments(src, '<!--', '-->');
+  if (ext === '.css') return stripBlockComments(src, '/*', '*/');
+  return stripBlockComments(src, '/*', '*/').replace(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
 }
 
 function listFilesRecursive(dir) {
@@ -88,6 +105,20 @@ function loadChromeA11y() {
   new vm.Script(code, { filename: 'mm-chrome.js' }).runInContext(ctx);
   return win.__TK_A11Y__;
 }
+
+test('stripCommentsForScan strips nested or unclosed HTML comments without leaving delimiters', () => {
+  const sinkRe = /\.(?:innerHTML|outerHTML)\s*=|\binsertAdjacentHTML\s*\(/;
+  const nested = stripCommentsForScan('<!-<!--hidden-->->', '.html');
+  assert.equal(nested.includes('<!--'), false);
+  assert.equal(nested.includes('-->'), false);
+
+  const unclosed = stripCommentsForScan('<div><!-- unclosed', '.html');
+  assert.equal(unclosed.includes('<!--'), false);
+
+  assert.equal(sinkRe.test(stripCommentsForScan('<!-- el.innerHTML = x -->', '.html')), false);
+  assert.equal(sinkRe.test(stripCommentsForScan('// el.innerHTML = x\nel.textContent = y;', '.js')), false);
+  assert.equal(sinkRe.test(stripCommentsForScan('el.innerHTML/*comment*/= x;', '.js')), true);
+});
 
 test('web/ contains zero executable innerHTML, outerHTML, or insertAdjacentHTML calls', () => {
   const files = listFilesRecursive(WEB_DIR).filter((fp) => ['.js', '.mjs', '.html'].includes(path.extname(fp)));
