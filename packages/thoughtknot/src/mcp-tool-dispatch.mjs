@@ -22,6 +22,7 @@ import {
   runScopedSearch,
   sanitizeRecordForScope,
   stampExternalProvenance,
+  topicInScope,
   uniformScopeRefusal,
 } from './mcp-scope.mjs';
 import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText } from './mcp-text-format.mjs';
@@ -91,7 +92,7 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
     if (scope?.isExternal && !isCollectionAllowed(scope, col)) throw uniformScopeRefusal();
     if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
     const topic = args.topic ? String(args.topic) : null;
-    if (scope?.isExternal && topic && !scope.topics.has(topic)) throw uniformScopeRefusal();
+    if (scope?.isExternal && topic && !topicInScope(scope, topic)) throw uniformScopeRefusal();
     const raw =
       !scope?.isExternal && LIVE_MISSION_STORES.includes(col)
         ? await readLiveOrLocalList(ctx, ZONE, col, topic)

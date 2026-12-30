@@ -1,6 +1,10 @@
 // Generic Tier 2 MCP data tools: propose records, read derived rollups, and list types/views.
 import crypto from 'node:crypto';
 import {
+  applyExternalProposalScope,
+  assertExternalProposalCollection,
+  assertExternalProposalRefs,
+  assertExternalProposalTopicId,
   buildDerivedSummary,
   compactCommit,
   parseDetail,
@@ -56,23 +60,27 @@ async function prepareProposalItem(raw, { col, args, ctx, isLiveMission, restore
   if (raw.trust_status === 'official' || raw.status === 'official') {
     throw new Refusal('trust', 'AI proposals cannot set trust_status="official" or status="official".');
   }
+  const scope = ctx.scope || null;
   const hasCallerId = raw.id !== undefined && raw.id !== null && raw.id !== '';
-  const recId = hasCallerId ? String(raw.id) : genId(col, ctx);
+  assertExternalProposalTopicId(scope, col, raw, hasCallerId);
+  const recId = hasCallerId ? (scope?.isExternal ? String(raw.id).trim() : String(raw.id)) : genId(col, ctx);
   if (!isSafeId(recId)) throw new Refusal('schema', `Invalid record id: ${String(recId)}`);
   const existing = hasCallerId
     ? isLiveMission && ctx.sqlcipherAdapter
       ? await readLiveOrLocalGet(ctx, ZONE, col, recId)
       : ctx.store.get(ZONE, col, recId)
     : null;
-  const candidate = { ...(existing || {}), ...raw, id: recId, trust_status: 'not checked', source: 'ai' };
+  assertExternalProposalRefs(scope, col, raw, existing, ctx.store);
+  let candidate = { ...(existing || {}), ...raw, id: recId, trust_status: 'not checked', source: 'ai' };
   delete candidate.verifiedAt;
   delete candidate.verified_at;
-  if (col !== 'topics' && (restoredSet.has(col) || isLiveMission)) {
+  if (col !== 'topics' && (restoredSet.has(col) || isLiveMission) && !scope?.isExternal) {
     candidate.topic = String(raw.topic || args.topic || existing?.topic || 'workspace-main');
   }
   if (trustedSet.has(col) && (raw.status === undefined || TRUST_LABELS.includes(raw.status))) {
     candidate.status = 'not checked';
   }
+  candidate = applyExternalProposalScope(candidate, { scope, col, recId, raw, args, existing });
   validateCandidateMedia(candidate);
   const baseRev = existing && typeof existing.rev === 'number' ? existing.rev : 0;
   candidate.rev = typeof raw.rev === 'number' && raw.rev > baseRev ? raw.rev : baseRev + 1;
@@ -128,6 +136,7 @@ async function commitProposalItem(item, { col, reason, ctx, isLiveMission, resto
 async function handleProposeRecord(id, args, ctx) {
   const lists = deriveCollectionLists();
   const col = String(args.collection || '');
+  assertExternalProposalCollection(ctx.scope || null, col, args);
   if (!lists.APP_WRITABLE_COLLECTIONS.has(col)) {
     throw new Refusal('schema', `Collection is not writable via MCP: ${col}`);
   }

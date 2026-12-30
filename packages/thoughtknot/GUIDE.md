@@ -68,12 +68,18 @@ ThoughtKnot enforces `Content != Placement != Layout`:
 - In `thoughtknot_propose_placements`, `mode: "replace_ai_only"` only replaces or removes AI-created placements;
   human-created placements are always preserved.
 - For third-party/external local stdio MCP clients, launch `src/mcp-server.mjs` with
-  `--profile external-research --topics <ids> [--collections <ids>] [--read-only | --allow-propose] [--vault <path>] [--expect-vault-id <id>] [--client-id <label>]`
+  `--profile external-research --topics <ids> [--collections <ids>] [--read-only | --allow-propose [--allow-create-topics --topic-prefix <prefix>]] [--vault <path>] [--expect-vault-id <id>] [--client-id <label>]`
   (implemented in `src/mcp-scope.mjs` and `src/mcp-scope-helpers.mjs`). It skips ambient config, Keychain lookups,
   remote SQLCipher adapters, and `private.sqlite`, hard-blocks all 16 live Mission stores plus `sources`, `files`,
-  `journal`, `recipes`, `feeds`, `provenance`, and `page_presets`, opens `research.sqlite` read-only by default, hides
-  and rejects all non-allowlisted tools (including `thoughtknot_propose_container` and
-  `thoughtknot_propose_placements`) and `resources/*`, strips cross-topic/Mission references from reads and FTS5
-  search, and emits structured `stderr` audit logs without secrets or record bodies. Always run third-party local
-  clients in **MCP-only mode** (no shell or filesystem tools), because OS-level shell access sits outside any MCP
-  server boundary.
+  `journal`, `recipes`, `feeds`, `provenance`, and `page_presets`, opens `research.sqlite` read-only by default, and
+  exposes `thoughtknot_propose_note`, `thoughtknot_propose_connector`, `thoughtknot_propose_record`,
+  `thoughtknot_propose_container`, and `thoughtknot_propose_placements` only when `--allow-propose` is set (all stamped
+  `trust_status: "not checked"` and `created_by_kind: "ai"` with optional `--client-id` provenance). Prefixed topic
+  creation requires both `--allow-create-topics` and `--topic-prefix <prefix>` matching
+  `/^[a-z0-9][a-z0-9_-]{1,31}-$/` (rejected outside `external-research`, without `--allow-propose`, or with
+  `--read-only`). All other tools (including `thoughtknot_propose_page`, `thoughtknot_compose_page`, app, backup, core,
+  derived, mission, intake, reference, and watcher tools) and `resources/*` remain hidden and rejected; cross-topic and
+  Mission references are stripped from reads and FTS5 search; out-of-scope records and refs return uniform refusals;
+  `replace_ai_only` preserves human-created placements; and structured `stderr` audit logs omit secrets and record
+  bodies. Always run third-party local clients in **MCP-only mode** (no shell or filesystem tools), because OS-level
+  shell access sits outside any MCP server boundary.

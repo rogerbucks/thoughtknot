@@ -50,20 +50,27 @@ Reserved for the local UI host and not exposed to models directly: `thoughtknot_
 For third-party/non-trusted local stdio MCP clients, launch with `--profile external-research --topics <id1,id2>` (see
 `src/mcp-scope.mjs`). Supported flags: `--profile trusted | external-research`, `--topics <ids>` (required in
 `external-research`), `--collections <ids>` (narrow only), `--read-only` (default ON in `external-research`),
-`--allow-propose` (mutually exclusive with `--read-only`), `--vault <path>`, `--expect-vault-id <id>`, and
-`--client-id <label>`.
+`--allow-propose` (mutually exclusive with `--read-only`), `--allow-create-topics` (requires `--allow-propose`,
+forbidden with `--read-only` or outside `external-research`), `--topic-prefix <prefix>` (required with and only allowed
+with `--allow-create-topics`; must match `/^[a-z0-9][a-z0-9_-]{1,31}-$/`), `--vault <path>`, `--expect-vault-id <id>`,
+and `--client-id <label>`.
 
 - Never loads `~/.config/thoughtknot/thoughtknot.json`, `AppSettingsStore`, remote SQLCipher Mission adapters, Keychain
   secrets, or `private.sqlite` (pass `THOUGHTKNOT_RESEARCH_KEY` explicitly for encrypted `research.sqlite`).
 - Hard-blocks all 16 live Mission stores plus `sources`, `files`, `journal`, `recipes`, `feeds`, `provenance`, and
   `page_presets` even if listed in `--collections`.
-- Exposes only `thoughtknot_list_types`, `thoughtknot_list`, `thoughtknot_get`, and `thoughtknot_search` (plus
-  topic-scoped `thoughtknot_propose_note` and `thoughtknot_propose_connector` stamped `not checked` only when
-  `--allow-propose` is set); hides and rejects all other tools (including `thoughtknot_propose_container`,
-  `thoughtknot_propose_placements`) and `resources/*`.
-- Returns uniform `not_found` refusals for out-of-scope records, strips cross-topic/Mission references, emits structured
-  `stderr` audit metadata (never secrets or bodies), and requires running third-party clients in **MCP-only mode**
-  (no arbitrary shell or filesystem tools).
+- Exposes only `thoughtknot_list_types`, `thoughtknot_list`, `thoughtknot_get`, and `thoughtknot_search` by default.
+  With `--allow-propose`, adds topic-scoped `thoughtknot_propose_note`, `thoughtknot_propose_connector`,
+  `thoughtknot_propose_record`, `thoughtknot_propose_container`, and `thoughtknot_propose_placements` — all forced to
+  `trust_status: "not checked"` with `created_by_kind: "ai"` and optional `--client-id` provenance. Creating/updating
+  `topics` requires `--allow-create-topics` and a prefixed ID starting with `--topic-prefix` (omitted container topic
+  IDs are auto-prefixed); out-of-scope parent/child refs and blocked collections return uniform refusals, and
+  `mode: "replace_ai_only"` preserves human-created placements. Hides and rejects all other tools (including
+  `thoughtknot_propose_page`, `thoughtknot_compose_page`, app, backup, core, derived, mission, intake, reference, and
+  watcher tools) and `resources/*`.
+- Returns uniform `not_found` refusals for out-of-scope records, strips cross-topic/Mission references, includes live
+  prefixed topics in FTS5 search, emits structured `stderr` audit metadata (never secrets or bodies), and requires
+  running third-party clients in **MCP-only mode** (no arbitrary shell or filesystem tools).
 
 ### Canonical model: Elements vs. Containers-with-Layouts vs. Lenses
 

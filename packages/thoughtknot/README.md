@@ -126,13 +126,24 @@ node packages/thoughtknot/src/mcp-server.mjs \
   --vault /path/to/vault \
   --expect-vault-id <vault-id> \
   --client-id my-cli
+
+# Optional: allow creating new topics under a dedicated prefix (requires --allow-propose, no --read-only)
+node packages/thoughtknot/src/mcp-server.mjs \
+  --profile external-research \
+  --allow-propose \
+  --allow-create-topics \
+  --topic-prefix ext- \
+  --topics topic-a \
+  --vault /path/to/vault \
+  --expect-vault-id <vault-id> \
+  --client-id my-cli
 ```
 
-- **Fail-closed startup:** refuses unknown `--profile` values, conflicting flags (`--read-only` together with `--allow-propose`), missing/empty `--topics`, and `--expect-vault-id` mismatches.
+- **Fail-closed startup:** refuses unknown `--profile` values, conflicting flags (`--read-only` together with `--allow-propose`), missing/empty `--topics`, and `--expect-vault-id` mismatches. `--allow-create-topics` and `--topic-prefix <prefix>` are rejected outside `external-research`; `--allow-create-topics` requires `--allow-propose` (forbidden with `--read-only`) plus a valid `--topic-prefix` matching `/^[a-z0-9][a-z0-9_-]{1,31}-$/` (lowercase ASCII ending with `-`, no wildcards or slashes); and `--topic-prefix` requires `--allow-create-topics`.
 - **Zero ambient config:** never loads `~/.config/thoughtknot/thoughtknot.json`, `AppSettingsStore`, remote SQLCipher Mission adapters, macOS Keychain lookups, or `private.sqlite` (for encrypted `research.sqlite`, pass `THOUGHTKNOT_RESEARCH_KEY` explicitly).
 - **Default-deny collections:** allows `topics`, `items`, `relations`, `questions`, `decisions`, `plans`, `pages`, `placements`, `sections`, `livelists`, `containers`, `comments`, and `boardels` (narrowable via `--collections`). Hard-blocks all 16 live Mission stores plus `sources`, `files`, `journal`, `recipes`, `feeds`, `provenance`, and `page_presets`, even if passed via `--collections`.
-- **Narrowed tools & read-only SQLite:** `--read-only` is ON by default and opens `research.sqlite` read-only, exposing only `thoughtknot_list_types`, `thoughtknot_list`, `thoughtknot_get`, and `thoughtknot_search`. Passing `--allow-propose` (without `--read-only`) adds only topic-scoped `thoughtknot_propose_note` and `thoughtknot_propose_connector`, forced to `trust_status: "not checked"` with `created_by_kind: "ai"` and optional `--client-id` provenance. All other tools (including app, backup, core, derived, mission, intake, reference, watcher, `thoughtknot_propose_container`, `thoughtknot_propose_placements`) plus `resources/*` are hidden and rejected.
-- **Query isolation & audit log:** `thoughtknot_search` filters FTS5 by allowed collections and topics and strips out-of-scope references; out-of-scope lookups return uniform `not_found` refusals (no existence oracle). Tool calls emit structured JSON metadata (`{ ts, profile, client_id, tool, collection, topic, status }`) to `stderr` without secrets or record bodies.
+- **Narrowed tools & read-only SQLite:** `--read-only` is ON by default and opens `research.sqlite` read-only, exposing only `thoughtknot_list_types`, `thoughtknot_list`, `thoughtknot_get`, and `thoughtknot_search`. Passing `--allow-propose` (without `--read-only`) adds topic-scoped `thoughtknot_propose_note`, `thoughtknot_propose_connector`, `thoughtknot_propose_record`, `thoughtknot_propose_container`, and `thoughtknot_propose_placements` — all forced to `trust_status: "not checked"` with `created_by_kind: "ai"` and optional `--client-id` provenance. Creating/updating `topics` (via `thoughtknot_propose_record` or `thoughtknot_propose_container` with `kind: "topic"`) requires `--allow-create-topics` and a topic ID starting with `--topic-prefix` (omitted IDs in `thoughtknot_propose_container` are auto-prefixed); out-of-scope parent/child references and unprefixed topics return uniform refusals, and `mode: "replace_ai_only"` preserves human-created placements. All other tools (including app, backup, core, derived, mission, intake, reference, watcher, `thoughtknot_propose_page`, and `thoughtknot_compose_page`) plus `resources/*` are hidden and rejected.
+- **Query isolation & audit log:** `thoughtknot_search` filters FTS5 by allowed collections and live allowlisted + prefixed topics (when `--allow-create-topics` is enabled) and strips out-of-scope references; out-of-scope lookups return uniform `not_found` refusals (no existence oracle). Tool calls emit structured JSON metadata (`{ ts, profile, client_id, tool, collection, topic, status }`) to `stderr` without secrets or record bodies.
 - **Host-side hardening:** run third-party local clients in **MCP-only mode** (disable arbitrary shell and filesystem tools). OS-level shell access sits outside any MCP server boundary, while SQLCipher 4 encryption continues to protect `research.sqlite` and `private.sqlite` on disk.
 
 ## Run tests

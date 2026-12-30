@@ -47,11 +47,8 @@ const HARD_DISABLED_TOOLS = [
   'thoughtknot_save_watcher',
   'thoughtknot_run_watcher',
   'thoughtknot_test_connection',
-  'thoughtknot_propose_record',
   'thoughtknot_propose_page',
   'thoughtknot_compose_page',
-  'thoughtknot_propose_container',
-  'thoughtknot_propose_placements',
 ];
 
 function makeKeyHex() {
@@ -275,6 +272,92 @@ test('CLI flag parser fails closed on invalid profiles, missing topics, conflict
   assert.equal(extNarrow.clientId, 'cli-test');
   assert.deepEqual([...extNarrow.collectionList], ['items', 'questions']);
   assert.deepEqual([...extNarrow.allowedTools], [...EXTERNAL_READ_TOOLS, ...EXTERNAL_PROPOSE_TOOLS]);
+
+  // Fail-closed checks for --allow-create-topics and --topic-prefix (#3285).
+  assert.throws(
+    () => parseMcpCliArgs(['--allow-create-topics', '--topic-prefix', 'ext-']),
+    /require --profile external-research/,
+  );
+  assert.throws(() => parseMcpCliArgs(['--topic-prefix', 'ext-']), /require --profile external-research/);
+  assert.throws(
+    () => parseMcpCliArgs(['--profile', 'external-research', '--topics', 'topic-a', '--allow-create-topics']),
+    /requires --allow-propose/,
+  );
+  assert.throws(
+    () =>
+      parseMcpCliArgs([
+        '--profile',
+        'external-research',
+        '--topics',
+        'topic-a',
+        '--read-only',
+        '--allow-create-topics',
+        '--topic-prefix',
+        'ext-',
+      ]),
+    /requires --allow-propose/,
+  );
+  assert.throws(
+    () =>
+      parseMcpCliArgs([
+        '--profile',
+        'external-research',
+        '--topics',
+        'topic-a',
+        '--allow-propose',
+        '--topic-prefix',
+        'ext-',
+      ]),
+    /--topic-prefix requires --allow-create-topics/,
+  );
+  assert.throws(
+    () =>
+      parseMcpCliArgs([
+        '--profile',
+        'external-research',
+        '--topics',
+        'topic-a',
+        '--allow-propose',
+        '--allow-create-topics',
+      ]),
+    /--topic-prefix/,
+  );
+  for (const badPrefix of [
+    '',
+    'a-',
+    'ext',
+    'EXT-',
+    '-ext-',
+    'ext/*-',
+    'ext/sub-',
+    'ext with-',
+    `a${'b'.repeat(32)}-`,
+  ]) {
+    assert.throws(
+      () =>
+        parseMcpCliArgs([
+          '--profile',
+          'external-research',
+          '--topics',
+          'topic-a',
+          '--allow-propose',
+          '--allow-create-topics',
+          `--topic-prefix=${badPrefix}`,
+        ]),
+      /--topic-prefix/,
+      `Expected invalid prefix "${badPrefix}" to be rejected`,
+    );
+  }
+  const extTopics = parseMcpCliArgs([
+    '--profile=external-research',
+    '--topics=topic-a',
+    '--allow-propose',
+    '--allow-create-topics',
+    '--topic-prefix=ext_1-',
+  ]);
+  assert.equal(extTopics.allowCreateTopics, true);
+  assert.equal(extTopics.topicPrefix, 'ext_1-');
+  assert.equal(EXTERNAL_PROPOSE_TOOLS.length, 5);
 });
 
 test('trusted profile default behavior remains unchanged', async () => {
@@ -657,16 +740,300 @@ test('external-research --allow-propose enforces not checked, topic scoping, and
     assert.equal(badRelSrc.result.isError, true);
     assert.equal(badRelSrc.result.content[0].text, UNIFORM_REFUSAL);
 
-    // Container and placement proposals remain hard-disabled even when --allow-propose is enabled.
-    for (const blockedTool of ['thoughtknot_propose_container', 'thoughtknot_propose_placements']) {
+    // Hard-blocked tools (including propose_page and compose_page) remain disabled even with --allow-propose.
+    for (const blockedTool of ['thoughtknot_propose_page', 'thoughtknot_compose_page', 'thoughtknot_get_derived']) {
       const resp = await handler.handleRequest({
         jsonrpc: '2.0',
         id: 9,
         method: 'tools/call',
-        params: { name: blockedTool, arguments: { title: 'Blocked', parent_id: 'topic-a', placements: [] } },
+        params: { name: blockedTool, arguments: { title: 'Blocked', pageId: 'p1', topic: 'topic-a' } },
       });
       assert.equal(resp.error?.code, -32602);
     }
+
+    // Without --allow-create-topics, creating topics via propose_record or propose_container is uniformly refused.
+    const denyTopicRec = await handler.handleRequest({
+      jsonrpc: '2.0',
+      id: 10,
+      method: 'tools/call',
+      params: {
+        name: 'thoughtknot_propose_record',
+        arguments: { collection: 'topics', record: { id: 'ext-nope', name: 'Nope' } },
+      },
+    });
+    assert.equal(denyTopicRec.result.isError, true);
+    assert.equal(denyTopicRec.result.content[0].text, UNIFORM_REFUSAL);
+
+    const denyTopicContainer = await handler.handleRequest({
+      jsonrpc: '2.0',
+      id: 11,
+      method: 'tools/call',
+      params: { name: 'thoughtknot_propose_container', arguments: { kind: 'topic', id: 'ext-nope', title: 'Nope' } },
+    });
+    assert.equal(denyTopicContainer.result.isError, true);
+    assert.equal(denyTopicContainer.result.content[0].text, UNIFORM_REFUSAL);
+  } finally {
+    handler.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('external-research --allow-create-topics enforces prefixed topic isolation, scoped proposals, provenance, and human placement protection', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-scope-pfx-'));
+  const keyHex = makeKeyHex();
+  const vaultRoot = path.join(dir, 'vault');
+  const vaultId = seedEncryptedVault(vaultRoot, keyHex);
+
+  // Seed a human-owned placement on topic-a and a lookalike topic to catch LIKE wildcard bugs (`_` vs `X`).
+  const setupCoord = new StudioSqliteCoordinator({ vaultRoot, ownerRole: 'host', keyHex });
+  const setupStore = new SqliteVaultStore(vaultRoot, { coordinator: setupCoord, autoLockMs: 0, disablePrivate: true });
+  setupStore.save({
+    zone: ZONE,
+    collection: 'topics',
+    id: 'extXp-secret',
+    record: { id: 'extXp-secret', name: 'Wildcard Lookalike', role: 'container', default_layout: 'spatial', rev: 1 },
+    source: 'host',
+  });
+  setupStore.save({
+    zone: ZONE,
+    collection: 'items',
+    id: 'note-lookalike',
+    record: {
+      id: 'note-lookalike',
+      topic: 'extXp-secret',
+      kind: 'note',
+      name: 'Wildcard Leak',
+      note: 'pfxsearchtoken lookalike must stay hidden',
+      trust_status: 'not checked',
+      status: 'not checked',
+      rev: 1,
+    },
+    source: 'host',
+  });
+  setupCoord.researchDb.writeImmediate((db) => {
+    db.prepare(
+      `INSERT INTO placements (id,parent_id,child_id,x,y,w,h,col,order_idx,col_span,row_span,tab_order,frozen_snapshot_id,properties_json,created_by_kind,rev)
+       VALUES ('place-human-1','topic-a','note-a1',0,0,NULL,NULL,NULL,0,1,1,NULL,NULL,'{"source":"page"}','human',1)`,
+    ).run();
+  });
+  setupCoord.close();
+
+  const auditEvents = [];
+  const scope = resolveMcpScope({
+    profile: 'external-research',
+    topics: 'topic-a',
+    allowPropose: true,
+    allowCreateTopics: true,
+    topicPrefix: 'ext_p-',
+    vaultRoot,
+    expectVaultId: vaultId,
+    clientId: 'ext-pfx-client',
+  });
+  const handler = createStudioMcpHandler({
+    scope,
+    researchKeyHex: keyHex,
+    configPath: path.join(dir, 'missing.json'),
+    auditWriter: (e) => auditEvents.push(e),
+  });
+  const call = (tool, args) =>
+    handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } });
+
+  try {
+    // 1. Prefixed topic creation via propose_record works and is immediately readable.
+    const tRec = await call('thoughtknot_propose_record', {
+      collection: 'topics',
+      record: { id: 'ext_p-lab', name: 'Prefixed Lab pfxsearchtoken' },
+    });
+    assert.ok(!tRec.result.isError, tRec.result.content[0].text);
+    const gotTopic = await call('thoughtknot_get', { collection: 'topics', id: 'ext_p-lab' });
+    assert.equal(gotTopic.result.structuredContent.record.id, 'ext_p-lab');
+    assert.equal(gotTopic.result.structuredContent.record.trust_status, 'not checked');
+    assert.equal(gotTopic.result.structuredContent.record.created_by_kind, 'ai');
+    assert.equal(gotTopic.result.structuredContent.record.properties.external_client_id, 'ext-pfx-client');
+
+    // 2. Omitted or unprefixed topic IDs are uniformly refused (no existence oracle).
+    for (const badRec of [
+      { name: 'No ID' },
+      { id: 'unprefixed-topic', name: 'Bad' },
+      { id: 'topic-b', name: 'Hijack' },
+    ]) {
+      const r = await call('thoughtknot_propose_record', { collection: 'topics', record: badRec });
+      assert.equal(r.result.isError, true);
+      assert.equal(r.result.content[0].text, UNIFORM_REFUSAL);
+    }
+
+    // 3. Prefixed topic creation via propose_container (explicit + auto-prefixed omitted ID).
+    const tCont = await call('thoughtknot_propose_container', {
+      kind: 'topic',
+      title: 'Auto Prefixed Topic pfxsearchtoken',
+    });
+    assert.ok(!tCont.result.isError, tCont.result.content[0].text);
+    const autoTopicId = tCont.result.structuredContent.id;
+    assert.ok(autoTopicId.startsWith('ext_p-'), `Expected auto-prefixed topic id, got ${autoTopicId}`);
+    assert.equal(tCont.result.structuredContent.trust_status, 'not checked');
+    assert.equal(tCont.result.structuredContent.created_by_kind, 'ai');
+    assert.equal(tCont.result.structuredContent.external_client_id, 'ext-pfx-client');
+
+    const badContTopic = await call('thoughtknot_propose_container', {
+      kind: 'topic',
+      id: 'topic-b',
+      title: 'Hijack',
+    });
+    assert.equal(badContTopic.result.isError, true);
+    assert.equal(badContTopic.result.content[0].text, UNIFORM_REFUSAL);
+
+    // 4. Hard-blocked collections & official spoof refused via propose_record.
+    for (const blockedCol of ['goals', 'assets', 'sources', 'recipes', 'now']) {
+      const r = await call('thoughtknot_propose_record', {
+        collection: blockedCol,
+        record: { id: `${blockedCol}-1`, title: 'Blocked', name: 'Blocked' },
+      });
+      assert.equal(r.result.isError, true);
+      assert.equal(r.result.content[0].text, UNIFORM_REFUSAL, `Expected uniform refusal for ${blockedCol}`);
+    }
+    const spoofRec = await call('thoughtknot_propose_record', {
+      collection: 'questions',
+      record: { id: 'q-spoof', topic: 'ext_p-lab', question: 'Spoof?', status: 'official' },
+    });
+    assert.equal(spoofRec.result.isError, true);
+
+    // 5. Out-of-scope record overwrite refused uniformly via propose_record.
+    const hijackRec = await call('thoughtknot_propose_record', {
+      collection: 'items',
+      record: { id: 'note-b1', topic: 'ext_p-lab', name: 'Hijack' },
+    });
+    assert.equal(hijackRec.result.isError, true);
+    assert.equal(hijackRec.result.content[0].text, UNIFORM_REFUSAL);
+
+    // 6. Propose notes, questions, decisions, plans inside the new prefixed topic.
+    const noteRes = await call('thoughtknot_propose_note', {
+      id: 'note-pfx-1',
+      topic: 'ext_p-lab',
+      name: 'Prefixed Note',
+      note: 'Body with pfxsearchtoken inside prefixed topic',
+    });
+    assert.ok(!noteRes.result.isError, noteRes.result.content[0].text);
+    const relRes = await call('thoughtknot_propose_connector', {
+      id: 'rel-pfx-1',
+      topic: 'ext_p-lab',
+      from: 'note-pfx-1',
+      to: 'note-a1',
+      label: 'links',
+    });
+    assert.ok(!relRes.result.isError, relRes.result.content[0].text);
+    assert.equal(handler.store.get(ZONE, 'relations', 'rel-pfx-1').properties.external_client_id, 'ext-pfx-client');
+    const qRes = await call('thoughtknot_propose_record', {
+      collection: 'questions',
+      record: { id: 'q-pfx-1', topic: 'ext_p-lab', question: 'Does pfxsearchtoken work?' },
+    });
+    assert.ok(!qRes.result.isError, qRes.result.content[0].text);
+    const dRes = await call('thoughtknot_propose_record', {
+      collection: 'decisions',
+      record: { id: 'd-pfx-1', topic: 'ext_p-lab', title: 'Decision pfxsearchtoken' },
+    });
+    assert.ok(!dRes.result.isError, dRes.result.content[0].text);
+    const pRes = await call('thoughtknot_propose_record', {
+      collection: 'plans',
+      record: { id: 'p-pfx-1', topic: 'ext_p-lab', title: 'Plan pfxsearchtoken' },
+    });
+    assert.ok(!pRes.result.isError, pRes.result.content[0].text);
+    for (const [col, recId] of [
+      ['items', 'note-pfx-1'],
+      ['questions', 'q-pfx-1'],
+      ['decisions', 'd-pfx-1'],
+      ['plans', 'p-pfx-1'],
+    ]) {
+      const rec = handler.store.get(ZONE, col, recId);
+      assert.equal(rec.topic, 'ext_p-lab');
+      assert.equal(rec.trust_status, 'not checked');
+      assert.equal(rec.created_by_kind, 'ai');
+      assert.equal(rec.properties.external_client_id, 'ext-pfx-client');
+    }
+
+    // 7. FTS5 search includes live prefixed topics while blocking wildcard lookalike (`extXp-secret`).
+    const srch = await call('thoughtknot_search', { query: 'pfxsearchtoken' });
+    const hitIds = srch.result.structuredContent.results.map((r) => `${r.collection}/${r.record_id}`);
+    assert.ok(hitIds.includes('items/note-pfx-1'));
+    assert.ok(hitIds.includes('questions/q-pfx-1'));
+    assert.ok(hitIds.includes('decisions/d-pfx-1'));
+    assert.ok(hitIds.includes('plans/p-pfx-1'));
+    assert.ok(hitIds.includes('topics/ext_p-lab'));
+    assert.ok(hitIds.includes(`topics/${autoTopicId}`));
+    assert.ok(!hitIds.includes('items/note-lookalike'), 'SQL LIKE underscore wildcard must not leak');
+    const lookalikeGet = await call('thoughtknot_get', { collection: 'topics', id: 'extXp-secret' });
+    assert.equal(lookalikeGet.result.isError, true);
+    assert.equal(lookalikeGet.result.content[0].text, UNIFORM_REFUSAL);
+
+    // 8. Scoped container creation with in-scope child succeeds; out-of-scope child or mission kind refuses atomically.
+    const goodCont = await call('thoughtknot_propose_container', {
+      id: 'grp-pfx-1',
+      kind: 'grouping',
+      title: 'Scoped Group',
+      topic: 'ext_p-lab',
+      children: [{ child_id: 'note-pfx-1' }],
+    });
+    assert.ok(!goodCont.result.isError, goodCont.result.content[0].text);
+    const contProps = JSON.parse(goodCont.result.structuredContent.container.properties_json);
+    assert.equal(contProps.external_client_id, 'ext-pfx-client');
+    const childPlcProps = JSON.parse(goodCont.result.structuredContent.placements[0].properties_json);
+    assert.equal(childPlcProps.external_client_id, 'ext-pfx-client');
+
+    const badMission = await call('thoughtknot_propose_container', {
+      id: 'msn-blocked',
+      kind: 'mission',
+      title: 'Blocked Mission',
+      topic: 'ext_p-lab',
+    });
+    assert.equal(badMission.result.isError, true);
+    assert.equal(badMission.result.content[0].text, UNIFORM_REFUSAL);
+
+    const badContChild = await call('thoughtknot_propose_container', {
+      id: 'grp-should-not-exist',
+      kind: 'grouping',
+      title: 'Atomic Fail',
+      topic: 'ext_p-lab',
+      children: [{ child_id: 'note-b1' }],
+    });
+    assert.equal(badContChild.result.isError, true);
+    assert.equal(badContChild.result.content[0].text, UNIFORM_REFUSAL);
+    assert.equal(handler.store.get(ZONE, 'containers', 'grp-should-not-exist'), null);
+
+    // 9. Scoped placements enforce parent & child scope and preserve replace_ai_only human-placement protection.
+    const badParent = await call('thoughtknot_propose_placements', {
+      parent_id: 'topic-b',
+      placements: [{ child_id: 'note-pfx-1' }],
+    });
+    assert.equal(badParent.result.isError, true);
+    assert.equal(badParent.result.content[0].text, UNIFORM_REFUSAL);
+
+    const badChildPlc = await call('thoughtknot_propose_placements', {
+      parent_id: 'ext_p-lab',
+      placements: [{ child_id: 'note-b1' }],
+    });
+    assert.equal(badChildPlc.result.isError, true);
+    assert.equal(badChildPlc.result.content[0].text, UNIFORM_REFUSAL);
+
+    const replaceRes = await call('thoughtknot_propose_placements', {
+      parent_id: 'topic-a',
+      mode: 'replace_ai_only',
+      placements: [{ child_id: 'note-a2' }],
+    });
+    assert.ok(!replaceRes.result.isError, replaceRes.result.content[0].text);
+    assert.ok(replaceRes.result.structuredContent.protected_placement_ids.includes('place-human-1'));
+    const aiPlcProps = JSON.parse(
+      replaceRes.result.structuredContent.placements.find((p) => p.child_id === 'note-a2').properties_json,
+    );
+    assert.equal(aiPlcProps.external_client_id, 'ext-pfx-client');
+    assert.equal(aiPlcProps.created_by_kind, 'ai');
+
+    // 10. Audit events cover all 5 propose tools cleanly without leaking bodies or queries.
+    const auditedTools = new Set(auditEvents.map((e) => e.tool));
+    for (const t of EXTERNAL_PROPOSE_TOOLS) {
+      assert.ok(auditedTools.has(t), `Expected ${t} in audit events`);
+    }
+    const auditBlob = JSON.stringify(auditEvents);
+    assert.ok(!auditBlob.includes('pfxsearchtoken'));
+    assert.ok(!auditBlob.includes(keyHex));
   } finally {
     handler.close();
     fs.rmSync(dir, { recursive: true, force: true });

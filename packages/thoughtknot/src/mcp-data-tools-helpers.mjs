@@ -1,6 +1,14 @@
 // Pure helpers for generic Tier 2 MCP data tools: media URL checks, compact commits, and derived summaries.
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { containsPrivatePathSegment, isSafeMediaUrl, validateContentMediaBlocks } from './core-security.mjs';
+import {
+  assertScopedWriteAllowed,
+  isCollectionAllowed,
+  resolveProposalTopic,
+  stampExternalProvenance,
+  topicInScope,
+  uniformScopeRefusal,
+} from './mcp-scope.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const EXTRA_URL_FIELDS = ['src', 'source_url', 'media_url'];
@@ -116,4 +124,53 @@ export function buildDerivedSummary(derived) {
     summary: { currency, crunch_months, net_equity, monthly_ongoing_total, one_off_12m, mixed_currency_warnings },
     text: parts.join(' · '),
   };
+}
+
+export function assertExternalProposalCollection(scope, col, args) {
+  if (!scope?.isExternal) return;
+  assertScopedWriteAllowed(scope, { col });
+  if (!isCollectionAllowed(scope, col)) throw uniformScopeRefusal();
+  if (col === 'topics' && !scope.allowCreateTopics) throw uniformScopeRefusal();
+  const argTopic = args.topic !== undefined && args.topic !== null ? String(args.topic).trim() : '';
+  if (col === 'topics' && argTopic && !topicInScope(scope, argTopic)) throw uniformScopeRefusal();
+}
+
+export function assertExternalProposalTopicId(scope, col, raw, hasCallerId) {
+  if (!scope?.isExternal || col !== 'topics') return;
+  const callerId = hasCallerId ? String(raw.id).trim() : '';
+  if (!callerId || !callerId.startsWith(scope.topicPrefix)) throw uniformScopeRefusal();
+}
+
+export function assertExternalProposalRefs(scope, col, raw, existing, store) {
+  if (!scope?.isExternal) return;
+  const refs = [];
+  if (col === 'relations') {
+    const fromRef = raw.from ?? existing?.from;
+    const toRef = raw.to ?? existing?.to;
+    if (fromRef) refs.push({ value: String(fromRef), store });
+    if (toRef) refs.push({ value: String(toRef), store });
+  }
+  if (col === 'placements') {
+    const parentRef = raw.parent_id ?? raw.page ?? existing?.parent_id ?? existing?.page;
+    const childRef = raw.child_id ?? raw.el?.id ?? existing?.child_id ?? existing?.el?.id;
+    if (parentRef) refs.push({ value: String(parentRef), store });
+    if (childRef) refs.push({ value: String(childRef), store });
+  }
+  assertScopedWriteAllowed(scope, { col, existing, refs, store });
+}
+
+export function applyExternalProposalScope(candidate, { scope, col, recId, raw, args, existing }) {
+  if (!scope?.isExternal) return candidate;
+  const next = { ...candidate };
+  if (col === 'topics') {
+    const rawTopic = raw.topic !== undefined && raw.topic !== null ? String(raw.topic).trim() : '';
+    if (rawTopic && !topicInScope(scope, rawTopic)) throw uniformScopeRefusal();
+    next.topic = recId;
+  } else {
+    next.topic = resolveProposalTopic(scope, raw.topic ?? args.topic ?? existing?.topic);
+  }
+  if (isPlainObject(next.classification)) {
+    next.classification = { ...next.classification, goal_ids: [] };
+  }
+  return stampExternalProvenance(next, scope);
 }
