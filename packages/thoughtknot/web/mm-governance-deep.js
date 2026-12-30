@@ -18,6 +18,14 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
+  const wrapScroll = (tbl, label) => {
+    const w = mk('div', 'mm-table-scroll');
+    w.tabIndex = 0;
+    w.setAttribute('role', 'region');
+    if (label) w.setAttribute('aria-label', label);
+    w.appendChild(tbl);
+    return w;
+  };
   function badgeCls(status) {
     const s = String(status || '').toLowerCase();
     if (
@@ -126,7 +134,7 @@
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
-    card.appendChild(tbl);
+    card.appendChild(wrapScroll(tbl, 'Governance table'));
     return card;
   }
 
@@ -214,7 +222,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
     }
     return card;
   }
@@ -259,7 +267,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
     }
     return card;
   }
@@ -307,7 +315,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
       frag.appendChild(card);
     }
 
@@ -338,7 +346,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
       frag.appendChild(card);
     }
     return frag;
@@ -364,13 +372,13 @@
       for (const g of gates) {
         const tr = document.createElement('tr');
         const cTitle = document.createElement('td');
-        cTitle.appendChild(proofVal(g.id, g.title || g.id));
+        cTitle.appendChild(proofVal(g.id, g.title || g.gate || g.id));
         const cSt = document.createElement('td');
         cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(g.status), g.status || '—'));
         tr.append(
           mk('td', 'mm-mono', g.stage || '—'),
           cTitle,
-          mk('td', 'mm-mono', g.target_window || '—'),
+          mk('td', 'mm-mono', g.target_window || g.window || '—'),
           cSt,
           mk('td', 'mm-sub', g.budget_note || ''),
           mk('td', 'mm-sub', g.unlocks || ''),
@@ -378,7 +386,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
       frag.appendChild(card);
     }
 
@@ -410,7 +418,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
       frag.appendChild(card);
     }
 
@@ -441,7 +449,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
       frag.appendChild(card);
     }
 
@@ -474,7 +482,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Governance table'));
       frag.appendChild(card);
     }
 
@@ -533,7 +541,7 @@
           tbody.appendChild(tr);
         }
         btbl.appendChild(tbody);
-        card.appendChild(btbl);
+        card.appendChild(wrapScroll(btbl, 'Backup snapshots'));
       }
       frag.appendChild(card);
     }
@@ -589,6 +597,7 @@
         const cols = Array.from(new Set(rows.slice(0, 10).flatMap((r) => Object.keys(r || {})))).slice(0, 8);
         const inp = document.createElement('input');
         inp.type = 'search';
+        inp.dataset.tkSearchId = 'gov-explorer';
         inp.placeholder = `Filter ${rows.length} rows in ${gdState.explorerKey}…`;
         inp.value = gdState.explorerQuery;
         inp.oninput = () => {
@@ -599,7 +608,10 @@
 
         const q = gdState.explorerQuery.trim().toLowerCase();
         const filtered = q ? rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q)) : rows;
-        const wrap = mk('div');
+        const wrap = mk('div', 'mm-table-scroll');
+        wrap.tabIndex = 0;
+        wrap.setAttribute('role', 'region');
+        wrap.setAttribute('aria-label', `${gdState.explorerKey} records`);
         wrap.style.cssText =
           'overflow-x:auto;max-height:380px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
         const tbl = mk('table', 'mm-table');

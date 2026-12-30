@@ -244,9 +244,13 @@
     if (els.globalInkOverlay) {
       const toOverlayPoint = (ev) => {
         const r = els.globalInkOverlay.getBoundingClientRect();
+        const cw = Number(els.globalInkOverlay.clientWidth) || 0;
+        const ch = Number(els.globalInkOverlay.clientHeight) || 0;
         const rawZoom = window.__TK_UI_PREFS__?.getPrefs?.().uiZoom || 1;
         const zoom = Number.isFinite(Number(rawZoom)) && Number(rawZoom) > 0 ? Number(rawZoom) : 1;
-        return [Math.round((ev.clientX - r.left) / zoom), Math.round((ev.clientY - r.top) / zoom)];
+        const scaleX = r.width && cw ? cw / r.width : 1 / zoom;
+        const scaleY = r.height && ch ? ch / r.height : 1 / zoom;
+        return [Math.round((ev.clientX - r.left) * scaleX), Math.round((ev.clientY - r.top) * scaleY)];
       };
       els.globalInkOverlay.addEventListener('pointerdown', (ev) => {
         if (!inkActive) return;
@@ -266,6 +270,11 @@
         const pts = activeStroke;
         activeStroke = null;
         if (pts.length >= 2) void saveScreenInk(pts, getLens ? getLens() : lastLens);
+        syncOverlay();
+      });
+      els.globalInkOverlay.addEventListener('pointercancel', () => {
+        if (!activeStroke) return;
+        activeStroke = null;
         syncOverlay();
       });
     }

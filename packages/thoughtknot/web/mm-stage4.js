@@ -339,6 +339,7 @@
     );
     const inp = mk('input');
     inp.type = 'search';
+    inp.dataset.tkSearchId = 'glossary-filter';
     inp.placeholder = 'Filter glossary…';
     inp.value = st4.glossaryQuery;
     inp.oninput = () => {

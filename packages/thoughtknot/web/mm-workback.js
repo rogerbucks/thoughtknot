@@ -114,7 +114,7 @@
     const selectedList = candidates.filter((g) => activeSet.has(g.id));
     if (selectedList.length > 0) {
       const dateGrid = mk('div', 'wb-date-grid');
-      for (const g of selectedList.slice(0, 6)) {
+      for (const g of selectedList) {
         const row = mk('label', 'wb-date-item');
         row.appendChild(mk('span', 'mm-sub', g.title.slice(0, 26)));
         const inp = mk('input');
@@ -390,7 +390,12 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      spSec.appendChild(tbl);
+      const tScroll = mk('div', 'mm-table-scroll');
+      tScroll.tabIndex = 0;
+      tScroll.setAttribute('role', 'region');
+      tScroll.setAttribute('aria-label', 'Shared prerequisites');
+      tScroll.appendChild(tbl);
+      spSec.appendChild(tScroll);
     }
     panel.appendChild(spSec);
 
@@ -430,8 +435,27 @@
     return panel;
   }
 
-  function buildProposalTray(plan, onAcceptProposal, refresh) {
-    const visible = plan.proposals.filter((p) => !wbState.dismissedIds.has(p.id));
+  function isAcceptedProposal(prop, nowItems) {
+    const pTitle = String(prop?.title || '')
+      .trim()
+      .toLowerCase();
+    for (const n of Array.isArray(nowItems) ? nowItems : []) {
+      if (!n || n.source !== 'workback_proposal') continue;
+      if (n.proposal_id && n.proposal_id === prop.id) return true;
+      if (
+        pTitle &&
+        String(n.title || '')
+          .trim()
+          .toLowerCase() === pTitle
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function buildProposalTray(plan, nowItems, onAcceptProposal, refresh) {
+    const visible = plan.proposals.filter((p) => !wbState.dismissedIds.has(p.id) && !isAcceptedProposal(p, nowItems));
     const tray = mk('section', 'wb-proposal-tray');
     const head = mk('div', 'wb-picker-head');
     head.appendChild(mk('span', 'mm-micro', `Reviewable Proposals (${visible.length}) — Never Auto-Applied`));
@@ -446,6 +470,19 @@
       const titleLine = mk('div', 'wb-prop-title-line');
       titleLine.append(mk('strong', '', prop.title), mk('span', 'mm-badge warn', 'not checked'));
       info.append(titleLine, mk('div', 'mm-sub', prop.why));
+      const fieldsRow = mk('div', 'wb-date-grid');
+      fieldsRow.style.marginTop = '6px';
+      const ownerInp = mk('input');
+      ownerInp.type = 'text';
+      ownerInp.placeholder = 'Owner (optional)';
+      ownerInp.value = prop.owner || '';
+      ownerInp.setAttribute('aria-label', `Owner for ${prop.title}`);
+      const dueInp = mk('input');
+      dueInp.type = 'date';
+      dueInp.value = String(prop.due || '').slice(0, 10);
+      dueInp.setAttribute('aria-label', `Due date for ${prop.title}`);
+      fieldsRow.append(ownerInp, dueInp);
+      info.appendChild(fieldsRow);
       const btns = mk('div', 'mm-icon-group');
       const acceptBtn = mk('button', 'mm-icon-btn active wb-mini-btn', 'Accept → Add to Now');
       acceptBtn.type = 'button';
@@ -453,7 +490,13 @@
         if (typeof onAcceptProposal !== 'function') return;
         acceptBtn.disabled = true;
         try {
-          await onAcceptProposal(Object.assign({}, prop, { trust_status: 'not checked' }));
+          await onAcceptProposal(
+            Object.assign({}, prop, {
+              owner: ownerInp.value.trim(),
+              due: dueInp.value.trim(),
+              trust_status: 'not checked',
+            }),
+          );
           wbState.dismissedIds.add(prop.id);
           refresh();
         } finally {
@@ -573,7 +616,7 @@
       else panelWrap.appendChild(buildAlignmentPanel(plan, nodeById, onSelect));
       card.appendChild(panelWrap);
 
-      card.appendChild(buildProposalTray(plan, onAcceptProposal, () => renderInner()));
+      card.appendChild(buildProposalTray(plan, stores?.now || [], onAcceptProposal, () => renderInner()));
 
       if (focusTabId) {
         const el = card.querySelector(`#${focusTabId}`);

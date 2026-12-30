@@ -1,5 +1,5 @@
 // Zero-dependency Focus Filter engine, 0-3 hop traversal, auto-attach on create & always-visible UX (#3117).
-// Implements Roger's approved UX: tinted viewport border + sticky scope ribbon + live X of Y pill + hold-Alt / 1-click Peek all.
+// Approved UX: tinted viewport border + sticky scope ribbon + live X of Y pill + hold-Alt / 1-click Peek all.
 
 import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
 

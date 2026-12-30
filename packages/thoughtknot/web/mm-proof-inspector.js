@@ -187,7 +187,7 @@
           const txt = mk('div');
           txt.style.cssText = 'min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;';
           const nm = mk('div');
-          nm.appendChild(document.createTextNode(row.item || ''));
+          nm.appendChild(document.createTextNode(row.item || row.label || ''));
           const canDrill = Boolean(row.proof_id && reg[row.proof_id] && row.proof_id !== pr.id);
           if (canDrill) {
             const dc = mk('button', 'proof-drill-chip', '∑ ↗');
@@ -216,7 +216,7 @@
           const td1 = document.createElement('td');
           const cl = mk('div', 'proof-calc-line');
           if (row.op_label) cl.appendChild(mk('span', `proof-op-pill sign-${sign}`, row.op_label));
-          cl.appendChild(mk('span', `proof-amt sign-${sign}`, row.amount || ''));
+          cl.appendChild(mk('span', `proof-amt sign-${sign}`, row.amount || row.value || ''));
           td1.appendChild(cl);
           tr.append(td0, td1);
           tbody.appendChild(tr);
@@ -230,7 +230,12 @@
       };
       appendRows(rows, 0, new Set([pr.id]));
       tbl.appendChild(tbody);
-      sw.appendChild(tbl);
+      const tScroll = mk('div', 'mm-table-scroll');
+      tScroll.tabIndex = 0;
+      tScroll.setAttribute('role', 'region');
+      tScroll.setAttribute('aria-label', 'Calculation proof sheet');
+      tScroll.appendChild(tbl);
+      sw.appendChild(tScroll);
       frag.appendChild(sw);
     }
 

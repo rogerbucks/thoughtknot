@@ -469,7 +469,7 @@
     const board = mk('div', 'kb-board');
     board.setAttribute('role', 'region');
     board.setAttribute('aria-label', 'Project Kanban Board');
-    board.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(6, columns.length))}, minmax(185px, 1fr))`;
+    board.style.setProperty('--kb-cols', String(Math.max(1, Math.min(6, columns.length))));
 
     columns.forEach((lane, colIdx) => {
       const laneCards = lane.cards;

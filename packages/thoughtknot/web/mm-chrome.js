@@ -222,6 +222,60 @@
     });
   };
 
+  window.__TK_CONFIRM__ = function openConfirmDialog(opts) {
+    const cfg = typeof opts === 'string' ? { message: opts } : opts || {};
+    const titleText = String(cfg.title || 'Confirm action');
+    const prevActive = document.activeElement;
+    return new Promise((resolve) => {
+      const dlg = mk('dialog', 'tk-modal-dialog tk-prompt-dialog');
+      const titleId = 'tk-confirm-title-' + ++promptSeq;
+      dlg.setAttribute('aria-labelledby', titleId);
+
+      const heading = mk('h1', 'tk-dialog-title', titleText);
+      heading.id = titleId;
+      dlg.appendChild(heading);
+      if (cfg.message) dlg.appendChild(mk('p', 'tk-prompt-msg', cfg.message));
+
+      const actions = mk('div', 'tk-prompt-actions');
+      const cancelBtn = mk('button', 'mm-icon-btn', cfg.cancelLabel || 'Cancel');
+      cancelBtn.type = 'button';
+      const okBtn = mk(
+        'button',
+        cfg.danger ? 'mm-icon-btn danger' : 'mm-icon-btn active',
+        cfg.confirmLabel || 'Confirm',
+      );
+      okBtn.type = 'button';
+      actions.append(cancelBtn, okBtn);
+      dlg.appendChild(actions);
+
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        dlg.returnValue = '';
+        if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+        if (prevActive && prevActive.isConnected && typeof prevActive.focus === 'function') {
+          try {
+            prevActive.focus();
+          } catch (_) {}
+        }
+        resolve(Boolean(ok));
+      };
+      cancelBtn.onclick = () => {
+        dlg.close('cancel');
+        finish(false);
+      };
+      okBtn.onclick = () => {
+        dlg.close('ok');
+        finish(true);
+      };
+      dlg.addEventListener('close', () => finish(dlg.returnValue === 'ok'));
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      cancelBtn.focus();
+    });
+  };
+
   // Floating Filter Bar (highlights matches in #lensStage and steps with Enter / Shift+Enter)
   let hits = [];
   let hitIdx = -1;
@@ -248,7 +302,14 @@
     const root = document.getElementById('lensStage');
     if (!root) return;
     const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const SKIP_TAGS = new Set(['OPTION', 'TEXTAREA', 'INPUT', 'SCRIPT', 'STYLE']);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        const tag = node.parentNode && node.parentNode.tagName ? String(node.parentNode.tagName).toUpperCase() : '';
+        if (SKIP_TAGS.has(tag)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
     const nodes = [];
     let n;
     while ((n = walker.nextNode())) {
@@ -350,6 +411,13 @@
       };
 
       window.addEventListener('keydown', (ev) => {
+        const dialogOpen = Boolean(document.querySelector('dialog[open]'));
+        if (ev.key === 'Escape') {
+          if (dialogOpen) return;
+          if (!bar.classList.contains('is-collapsed')) closeBar();
+          return;
+        }
+        if (dialogOpen) return;
         if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'f') {
           ev.preventDefault();
           openBar();
@@ -370,9 +438,6 @@
           const order = ['auto', 'light', 'dark'];
           prefs.themeMode = order[(order.indexOf(prefs.themeMode) + 1) % 3];
           applyPrefs();
-        } else if (ev.key === 'Escape') {
-          if (document.querySelector('dialog[open]')) return;
-          if (!bar.classList.contains('is-collapsed')) closeBar();
         }
       });
     }
@@ -390,6 +455,7 @@
           t && t !== el && typeof t.closest === 'function' && t.closest('button, a, input, select, textarea'),
         );
       };
+      let spaceDown = false;
       el.addEventListener('click', (ev) => {
         if (skipNested(ev)) return;
         onActivate(ev);
@@ -401,11 +467,18 @@
           onActivate(ev);
         } else if (ev.key === ' ') {
           if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          spaceDown = true;
         }
       });
       el.addEventListener('keyup', (ev) => {
-        if (skipNested(ev)) return;
-        if (ev.key === ' ') onActivate(ev);
+        if (ev.key === ' ') {
+          const shouldFire = spaceDown && !skipNested(ev);
+          spaceDown = false;
+          if (shouldFire) onActivate(ev);
+        }
+      });
+      el.addEventListener('blur', () => {
+        spaceDown = false;
       });
     }
     return el;

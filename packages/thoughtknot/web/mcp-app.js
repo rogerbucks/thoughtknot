@@ -178,6 +178,38 @@
     return 'brand';
   }
 
+  const LIVE_MISSION_SET = new Set(TYPE_REG ? TYPE_REG.listTypes({ liveMission: true }).map((d) => d.id) : []);
+
+  function clearSessionData() {
+    state.topics = [];
+    state.items = [];
+    state.relations = [];
+    state.boardels = [];
+    state.goals = [];
+    state.outcomes = [];
+    state.now = [];
+    state.risks = [];
+    state.issues = [];
+    state.questions = [];
+    state.sources = [];
+    state.allSources = [];
+    state.allRelations = [];
+    state.comments = [];
+    state.feeds = [];
+    state.files = [];
+    state.decisions = [];
+    state.pagePresets = [];
+    state.watchers = [];
+    state.watcherTemplates = [];
+    state.pages = [];
+    state.journal = [];
+    state.missionStores = {};
+    state.derived = null;
+    state.selected = null;
+    if (window.__TK_PROOF__) window.__TK_PROOF__.setRegistry({});
+    closeDrawer({ restoreFocus: false });
+  }
+
   function applySnapshot(snap) {
     if (!snap || typeof snap !== 'object') return;
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
@@ -854,7 +886,7 @@
               kind,
               status: 'open',
               body: 'New ' + kind + '…',
-              assignee: kind === 'action' ? 'Roger' : '',
+              assignee: '',
               rev: 1,
             },
           });
@@ -897,9 +929,23 @@
           setStatus('Accepted ' + collection + '/' + rec.id + ' as my link.');
         },
         onDismissNeedsCheck: async (collection, rec) => {
-          const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
-          applySnapshot(res.structuredContent);
-          setStatus('Dismissed ' + collection + '/' + rec.id + '.');
+          const confirmFn = window.__TK_CONFIRM__;
+          if (typeof confirmFn === 'function') {
+            const ok = await confirmFn({
+              title: 'Dismiss record?',
+              message: `Delete ${collection}/${rec.id} permanently?`,
+              confirmLabel: 'Delete',
+              danger: true,
+            });
+            if (!ok) return;
+          }
+          try {
+            const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
+            applySnapshot(res.structuredContent);
+            setStatus('Dismissed ' + collection + '/' + rec.id + '.');
+          } catch (err) {
+            setStatus('Dismiss failed: ' + (err?.message || err));
+          }
         },
         onResolveComment: async (c) => {
           const res = await callTool('thoughtknot_app_save', {
@@ -959,8 +1005,31 @@
         const rb = mk('button', 'mm-icon-btn', '↩ Restore Prior Version');
         rb.style.marginTop = '8px';
         rb.onclick = async () => {
-          const res = await callTool('thoughtknot_app_restore', { versionId: v.id });
-          applySnapshot(res.structuredContent);
+          try {
+            if (state.sqlcipherConnected && LIVE_MISSION_SET.has(v.collection)) {
+              const current = getStoreList(v.collection).find((r) => r && r.id === v.recordId) || null;
+              const restored = Object.assign({}, v.before, {
+                id: v.recordId,
+                rev: Math.max(Number(current?.rev || 0), Number(v.before.rev || 0)) + 1,
+                ...(current?.etag ? { etag: current.etag } : {}),
+              });
+              if (restored.trust_status === 'official') restored.trust_status = 'not checked';
+              if (restored.status === 'official') restored.status = 'not checked';
+              const res = await callTool('thoughtknot_app_save', {
+                collection: v.collection,
+                record: restored,
+                reason: `Restored ${v.collection}/${v.recordId} from ${v.id}`,
+              });
+              applySnapshot(res.structuredContent);
+              setStatus(`Restored ${v.collection}/${v.recordId} in SQLCipher.`);
+            } else {
+              const res = await callTool('thoughtknot_app_restore', { versionId: v.id });
+              applySnapshot(res.structuredContent);
+              setStatus(`Restored ${v.collection}/${v.recordId}.`);
+            }
+          } catch (err) {
+            setStatus('Restore failed: ' + (err?.message || err));
+          }
         };
         box.appendChild(rb);
       }
@@ -1223,18 +1292,61 @@
           next[b.key] = v;
         }
       }
-      const res = await callTool('thoughtknot_app_save', { collection, record: next });
-      closeDrawer();
-      applySnapshot(res.structuredContent);
-      setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+      const alreadyOfficial = (rec.trust_status ?? rec.status) === 'official';
+      const incomingOfficial = next.trust_status === 'official' || next.status === 'official';
+      try {
+        if (incomingOfficial && !alreadyOfficial) {
+          if (typeof window.__tkHostApi !== 'function') {
+            setStatus('Official promotion requires the local ThoughtKnot host bar (Confirm dialog).');
+            return;
+          }
+          const resp = await window.__tkHostApi(
+            `/api/zones/research/collections/${encodeURIComponent(collection)}/${encodeURIComponent(rec.id)}`,
+            { method: 'PUT', body: next },
+          );
+          closeDrawer();
+          if (typeof window.__TK_REFRESH_HOST_STATUS__ === 'function') {
+            await window.__TK_REFRESH_HOST_STATUS__();
+          }
+          if (resp?.status === 'confirm_required') {
+            setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
+            return;
+          }
+          const snapRes = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic });
+          applySnapshot(snapRes.structuredContent);
+          setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+          return;
+        }
+        const res = await callTool('thoughtknot_app_save', { collection, record: next });
+        closeDrawer();
+        applySnapshot(res.structuredContent);
+        setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+      } catch (err) {
+        setStatus('Save failed: ' + (err?.message || err));
+      }
     };
     const bDel = mk('button', 'mm-icon-btn danger', 'Delete');
     bDel.type = 'button';
     bDel.onclick = async () => {
-      const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
-      closeDrawer();
-      state.selected = null;
-      applySnapshot(res.structuredContent);
+      const confirmFn = window.__TK_CONFIRM__;
+      if (typeof confirmFn === 'function') {
+        const ok = await confirmFn({
+          title: 'Delete record?',
+          message: `Delete ${collection}/${rec.id}? You can inspect history after deletion.`,
+          confirmLabel: 'Delete',
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      try {
+        const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
+        closeDrawer();
+        state.selected = null;
+        applySnapshot(res.structuredContent);
+        setStatus('Deleted ' + collection + '/' + rec.id + '.');
+      } catch (err) {
+        setStatus('Delete failed: ' + (err?.message || err));
+      }
     };
     row.appendChild(bSave);
     row.appendChild(bDel);
@@ -1265,7 +1377,7 @@
             kind,
             status: 'open',
             body: intentInp.value.trim(),
-            assignee: kind === 'action' ? 'Sara' : '',
+            assignee: '',
             rev: 1,
           },
         });
@@ -1411,6 +1523,15 @@
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
   function renderAll() {
+    const activeSearch = document.activeElement;
+    const savedSearch =
+      activeSearch && activeSearch.dataset && activeSearch.dataset.tkSearchId
+        ? {
+            id: activeSearch.dataset.tkSearchId,
+            start: activeSearch.selectionStart,
+            end: activeSearch.selectionEnd,
+          }
+        : null;
     if (state.setupStatus?.needsSetup && el.setupRepairOverlay && window.__TK_SETUP_REPAIR__) {
       if (stage2Host) stage2Host.hideCanvasChrome();
       el.stage.hidden = true;
@@ -1546,6 +1667,8 @@
                   collection: 'now',
                   record: {
                     id: uid('wb'),
+                    proposal_id: proposal.id || '',
+                    target_id: proposal.target_id || '',
                     topic: state.activeTopic,
                     title: proposal.title,
                     summary: proposal.why || proposal.summary || '',
@@ -1678,7 +1801,7 @@
                     id: uid('now'),
                     topic: state.activeTopic,
                     title,
-                    owner: 'Roger',
+                    owner: '',
                     status: 'open',
                     trust_status: 'not checked',
                     rev: 1,
@@ -1710,6 +1833,37 @@
       const st5 = window.__TK_STAGE5__;
       const stack = mk('div');
       stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+      const hasFinanceRows =
+        getStoreList('spend_ongoing').length > 0 ||
+        getStoreList('spend_one_off').length > 0 ||
+        getStoreList('assets').length > 0 ||
+        getStoreList('contracts').length > 0;
+      if (!hasFinanceRows) {
+        const emptyCard = mk('section', 'mm-card');
+        emptyCard.appendChild(mk('h2', '', '💳 Finance'));
+        emptyCard.appendChild(
+          mk('p', 'mm-sub', 'Add your first spend line, asset, or contract to power cashflow and net-equity rollups.'),
+        );
+        const addRow = mk('div', 'mm-icon-group');
+        for (const [col, lbl] of [
+          ['spend_ongoing', '+ Ongoing Spend'],
+          ['spend_one_off', '+ One-Off Spend'],
+          ['assets', '+ Asset'],
+          ['contracts', '+ Contract'],
+        ]) {
+          const btn = mk('button', 'mm-icon-btn active', lbl);
+          btn.type = 'button';
+          btn.onclick = () => {
+            const def = TYPE_REG
+              ? TYPE_REG.buildDefaultRecord(col, { id: uid(col.slice(0, 3)), topic: state.activeTopic })
+              : { id: uid(col.slice(0, 3)), topic: state.activeTopic, title: 'New ' + col, rev: 1 };
+            openDrawer(col, def);
+          };
+          addRow.appendChild(btn);
+        }
+        emptyCard.appendChild(addRow);
+        stack.appendChild(emptyCard);
+      }
       if (fin && state.derived && (state.derived.spend_plan || state.derived.assets)) {
         stack.appendChild(
           fin.renderFinanceSuite({
@@ -1937,6 +2091,17 @@
     }
     if (stage2Host) stage2Host.syncGlobalInkForLens(state.lens, state.boardels);
     if (typeof window.__TK_REFRESH_FILTER__ === 'function') window.__TK_REFRESH_FILTER__();
+    if (savedSearch && el.lensStage && typeof el.lensStage.querySelector === 'function') {
+      const restoredInp = el.lensStage.querySelector(`[data-tk-search-id="${savedSearch.id}"]`);
+      if (restoredInp && typeof restoredInp.focus === 'function') {
+        try {
+          restoredInp.focus();
+          if (typeof savedSearch.start === 'number' && typeof restoredInp.setSelectionRange === 'function') {
+            restoredInp.setSelectionRange(savedSearch.start, savedSearch.end ?? savedSearch.start);
+          }
+        } catch (_) {}
+      }
+    }
   }
 
   function setTool(t) {
@@ -2222,8 +2387,11 @@
         if (hostState.signedIn) {
           await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
           hostState.signedIn = false;
+          hostState.privateStatus = { initialised: false, unlocked: false };
           hostState.pendingConfirms = [];
+          clearSessionData();
           renderHostBar();
+          renderAll();
           setStatus('Signed out.');
           return;
         }
@@ -2307,16 +2475,20 @@
       el.hostConfirmAccept.onclick = async () => {
         const first = hostState.pendingConfirms[0];
         if (!first) return;
-        await window.__tkHostApi(`/api/host/confirms/${encodeURIComponent(first.confirmId)}`, {
-          method: 'POST',
-          body: { action: 'confirm', digest: first.proposedDigest },
-        });
-        el.hostConfirmDialog?.close();
-        await refreshHostStatus();
-        await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
-          applySnapshot(r.structuredContent),
-        );
-        setStatus(`Confirmed ${first.collection}/${first.id} as official.`);
+        try {
+          await window.__tkHostApi(`/api/host/confirms/${encodeURIComponent(first.confirmId)}`, {
+            method: 'POST',
+            body: { action: 'confirm', digest: first.proposedDigest },
+          });
+          el.hostConfirmDialog?.close();
+          await refreshHostStatus();
+          await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+            applySnapshot(r.structuredContent),
+          );
+          setStatus(`Confirmed ${first.collection}/${first.id} as official.`);
+        } catch (err) {
+          setStatus(`Confirm failed: ${err?.message || err}`);
+        }
       };
     }
     if (el.hostConfirmReject) {

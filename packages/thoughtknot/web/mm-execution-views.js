@@ -377,7 +377,12 @@
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
-    card.appendChild(tbl);
+    const tScroll = mk('div', 'mm-table-scroll');
+    tScroll.tabIndex = 0;
+    tScroll.setAttribute('role', 'region');
+    tScroll.setAttribute('aria-label', 'Team workload heatmap');
+    tScroll.appendChild(tbl);
+    card.appendChild(tScroll);
     return card;
   }
 

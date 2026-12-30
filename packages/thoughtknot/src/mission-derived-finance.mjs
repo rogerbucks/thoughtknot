@@ -280,11 +280,17 @@ export function computeSpend12m({ spendPlan, currency = 'AUD', today = null, now
   };
   for (const l of ongoingOut) {
     const cur = normCurrency(l.currency, primaryCur);
-    const annual = round2(l.monthly * 12);
+    let activeMonths = 0;
+    for (let i = 0; i < 12; i += 1) {
+      const ym = addMonths(todayMonth, i);
+      if ((!l.startMonth || ym >= l.startMonth) && (!l.endMonth || ym <= l.endMonth)) activeMonths += 1;
+    }
+    if (activeMonths === 0) continue;
+    const annual = round2(l.monthly * activeMonths);
     const b = ensure(cur);
     b.ongoing_annual = fromCents(toCents(b.ongoing_annual) + toCents(annual));
     b.total_observed = fromCents(toCents(b.total_observed) + toCents(annual));
-    if (cur === primaryCur) addTheme(l.category || 'Ongoing', annual, 12);
+    if (cur === primaryCur) addTheme(l.category || 'Ongoing', annual, activeMonths);
   }
   for (const l of oneOffOut) {
     const cur = normCurrency(l.currency, primaryCur);
@@ -334,6 +340,8 @@ export function computeContractsRollup(rawContracts = [], currency = 'AUD', now 
       return {
         ...c,
         title: c.title || c.name || c.id,
+        counterparty: c.counterparty || c.vendor || '',
+        vendor: c.vendor || c.counterparty || '',
         category: c.category || c.kind || 'Other',
         currency: normCurrency(c.currency, primaryCur),
         end_date: endRaw,

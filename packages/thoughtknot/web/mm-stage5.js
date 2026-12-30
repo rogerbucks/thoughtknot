@@ -74,7 +74,12 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      const tScroll = mk('div', 'mm-table-scroll');
+      tScroll.tabIndex = 0;
+      tScroll.setAttribute('role', 'region');
+      tScroll.setAttribute('aria-label', 'Spend and cashflow items');
+      tScroll.appendChild(tbl);
+      card.appendChild(tScroll);
       return card;
     }
 
@@ -162,7 +167,7 @@
 
     const scenarios = {
       normal: [
-        ['Primary Store', sqlcipherConnected ? 'SQLCipher AES-256 Live (:8788)' : 'Local Vault', 'ok'],
+        ['Primary Store', sqlcipherConnected ? 'SQLCipher AES-256 Live' : 'Local Vault', 'ok'],
         [
           'Encrypted Backups',
           backupStatus

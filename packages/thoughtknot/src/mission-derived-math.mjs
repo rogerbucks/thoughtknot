@@ -73,7 +73,7 @@ export function parseValidDate(val) {
 /** Extracts the first valid YYYY-MM month from standard mission date/month fields. */
 export function extractMonth(rec) {
   if (!rec || typeof rec !== 'object') return null;
-  for (const key of ['month', 'due_month', 'target_month', 'date', 'due_date', 'target_date', 'when']) {
+  for (const key of ['month', 'due', 'due_month', 'target_month', 'date', 'due_date', 'target_date', 'when']) {
     const parsed = parseValidMonth(rec[key]);
     if (parsed) return parsed;
   }
@@ -103,20 +103,20 @@ export function resolveTodayDate(today, now = new Date()) {
   return Number.isFinite(dt.getTime()) ? dateKey(dt) : dateKey(new Date());
 }
 
-/** Computes whole calendar days from YYYY-MM-DD/Date `start` to `end` without timezone shift. */
+/** Computes whole calendar days from strict YYYY-MM-DD/Date `start` to `end` without rollover or timezone shift. */
 export function diffCalendarDays(startVal, endVal) {
-  const [startIso, endIso] = [
-    typeof startVal === 'string' ? parseValidDate(startVal) : null,
-    typeof endVal === 'string' ? parseValidDate(endVal) : null,
-  ];
-  if (startIso && endIso) {
-    const [y1, m1, d1] = startIso.split('-').map(Number);
-    const [y2, m2, d2] = endIso.split('-').map(Number);
-    return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / DAY_MS);
-  }
-  const sMs = startVal instanceof Date ? startVal.getTime() : Date.parse(String(startVal));
-  const eMs = endVal instanceof Date ? endVal.getTime() : Date.parse(String(endVal));
-  return Number.isFinite(sMs) && Number.isFinite(eMs) ? Math.floor((eMs - sMs) / DAY_MS) : null;
+  const toUtcDayMs = (v) => {
+    if (v instanceof Date) {
+      return Number.isFinite(v.getTime()) ? Date.UTC(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate()) : null;
+    }
+    const iso = typeof v === 'string' ? parseValidDate(v) : null;
+    if (!iso) return null;
+    const [y, m, d] = iso.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  const sMs = toUtcDayMs(startVal);
+  const eMs = toUtcDayMs(endVal);
+  return sMs !== null && eMs !== null ? Math.round((eMs - sMs) / DAY_MS) : null;
 }
 
 export const addMonths = (ym, delta) => {
@@ -132,6 +132,7 @@ export const monthsBetween = (a, b) => {
 
 /** Converts an ongoing record's cadence amount to a monthly equivalent (signed, preserves credits/refunds). */
 export function toMonthlyAmount(rec) {
+  if (rec.monthly !== undefined && rec.monthly !== null && rec.monthly !== '') return num(rec.monthly);
   if (rec.monthly_amount !== undefined) return num(rec.monthly_amount);
   if (rec.amount_monthly !== undefined) return num(rec.amount_monthly);
   if (rec.monthly_forecast !== undefined) return num(rec.monthly_forecast);

@@ -52,6 +52,7 @@ function isSafeBrowserMediaUrl(raw) {
   const trimmed = raw.trim();
   if (!trimmed) return true;
   if (/[\0\r\n]/.test(trimmed)) return false;
+  if (/^data:image\/svg\+xml/i.test(trimmed)) return false;
   if (/^data:(?:image|audio|video)\//i.test(trimmed)) return true;
   if (/^https:\/\//i.test(trimmed)) return true;
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return false;

@@ -273,7 +273,10 @@
     };
 
     const nodeColors = buildAtlasColorMap(nodes);
-    const wrap = mk('div', 'atlas-matrix-wrap');
+    const wrap = mk('div', 'atlas-matrix-wrap mm-table-scroll');
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', `${rowLabel} by ${colLabel} matrix`);
     const tbl = mk('table', 'atlas-matrix');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
