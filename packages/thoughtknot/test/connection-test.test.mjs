@@ -296,6 +296,11 @@ test('Fastmail connection test names the real cause when the token is accepted b
   assert.match(oddType.message, /did not return your mailboxes/);
   assert.equal(JSON.stringify(oddType).includes(token), false);
 
+  const regional = await run('https://phl.api.fastmail.com/jmap/api/', [
+    ['Mailbox/get', { list: [{ id: 'mb-1', name: 'References' }] }, 'mb0'],
+  ]);
+  assert.equal(regional.ok, true);
+
   const otherHost = await run('https://other.example.com/jmap/api/', []);
   assert.match(otherHost.message, /does not allow: other\.example\.com/);
 });

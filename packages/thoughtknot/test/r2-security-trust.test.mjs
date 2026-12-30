@@ -455,6 +455,18 @@ test('DNS-pinned SSRF guard and strict JMAP host/port/credential checks fail clo
     assertAllowedJmapUrl('https://www.fastmailusercontent.com/jmap/download/a/b/c'),
     'https://www.fastmailusercontent.com/jmap/download/a/b/c',
   );
+  for (const region of ['ams', 'phl', 'stl']) {
+    assert.ok(assertAllowedJmapUrl(`https://${region}.api.fastmail.com/jmap/api/`));
+    assert.ok(assertAllowedJmapUrl(`https://${region}-www.fastmailusercontent.com/jmap/download/a/b/c`));
+  }
+  for (const host of [
+    'evil.api.fastmail.com',
+    'phl.api.fastmail.com.evil.example',
+    'phl-api.fastmail.com',
+    'x-www.fastmailusercontent.com',
+  ]) {
+    assert.throws(() => assertAllowedJmapUrl(`https://${host}/jmap/api/`), host);
+  }
   assert.throws(() => assertAllowedJmapUrl('https://evil.fastmail.com/jmap/session'));
   assert.throws(() => assertAllowedJmapUrl('https://api.fastmail.com:8443/jmap/session'));
   const credJmapUrl = new URL('https://api.fastmail.com/jmap/session');

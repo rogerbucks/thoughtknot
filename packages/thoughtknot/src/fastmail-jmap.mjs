@@ -6,7 +6,13 @@ import { Refusal } from './schema.mjs';
 export const DEFAULT_FASTMAIL_SESSION_URL = 'https://api.fastmail.com/jmap/session';
 export const JMAP_USING = Object.freeze(['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail']);
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-const ALLOWED_FASTMAIL_HOSTS = new Set(['api.fastmail.com', 'www.fastmailusercontent.com']);
+// Fastmail sends some accounts to a regional data centre. Exact names only: a new region must be added here.
+const FASTMAIL_REGIONS = ['ams', 'phl', 'stl'];
+const ALLOWED_FASTMAIL_HOSTS = new Set([
+  'api.fastmail.com',
+  'www.fastmailusercontent.com',
+  ...FASTMAIL_REGIONS.flatMap((r) => [`${r}.api.fastmail.com`, `${r}-www.fastmailusercontent.com`]),
+]);
 
 export const DEFAULT_TIER1_MARKERS = Object.freeze([
   'passport',
