@@ -69,7 +69,7 @@ function fakeMac(t, { off = [], busy = [], broken = [], webArgs, backupArgs, onC
 test('moveServices points every job at the release, restarts it, and keeps its other settings', (t) => {
   const mac = fakeMac(t);
   const dir = mac.release('v2');
-  const report = moveServices(dir, mac.ctx);
+  const { services: report } = moveServices(dir, mac.ctx);
   assert.deepEqual(
     report.map((r) => [r.name, r.result, r.from]),
     JOBS.map((job) => [job.name, 'restarted', DEV]),
@@ -118,7 +118,7 @@ test('moveServices never stops a running backup, and leaves a job that is off al
   assert.deepEqual(busy.calls, []);
 
   const mac = fakeMac(t, { off: [WATCHERS] });
-  const report = moveServices(mac.release('v2'), mac.ctx);
+  const { services: report } = moveServices(mac.release('v2'), mac.ctx);
   assert.equal(report.find((r) => r.name === 'watchers').result, 'off');
   assert.equal(mac.loaded.has(WATCHERS.label), false);
 });
@@ -134,6 +134,40 @@ test('moveServices never stops a backup that started while the web service was r
   assert.throws(() => moveServices(mac.release('v2'), mac.ctx), /backup is still running/);
   assert.equal(mac.calls.includes('bootout backup'), false);
   assert.equal(mac.loaded.get(WEB.label)[1], `${DEV}/${WEB.script}`);
+});
+
+test('the vault is backed up while the web service is stopped, and nothing moves if that fails', (t) => {
+  const mac = fakeMac(t);
+  const saved = { snapshots: ['/copies/research-1'], missingFiles: 0 };
+  const signalsBefore = process.listenerCount('SIGINT');
+  const seen = [];
+  const backup = () => {
+    const stillOld = fs.readFileSync(mac.file(WEB), 'utf8').includes(DEV);
+    seen.push([mac.loaded.has(WEB.label), stillOld]);
+    process.kill(process.pid, 'SIGINT');
+    return saved;
+  };
+  assert.equal(moveServices(mac.release('v2'), mac.ctx, backup).backup, saved);
+  assert.deepEqual(seen, [[false, true]], 'once, with the web service stopped and its job still on the old release');
+  assert.equal(process.listenerCount('SIGINT'), signalsBefore, 'Ctrl-C works as usual again');
+
+  const other = fakeMac(t);
+  const failing = () => {
+    throw new Error('The vault could not be backed up.');
+  };
+  assert.throws(
+    () => moveServices(other.release('v2'), other.ctx, failing),
+    /could not be backed up\. The old release is back/,
+  );
+  assert.deepEqual(
+    [...new Set(other.calls)],
+    ['bootout web', 'bootstrap web', 'kickstart web'],
+    'only the web service restarted',
+  );
+  assert.equal(other.loaded.get(WEB.label)[1], `${DEV}/${WEB.script}`);
+
+  const noWeb = fakeMac(t, { off: [WEB] });
+  assert.equal(moveServices(noWeb.release('v2'), noWeb.ctx, () => saved).backup, saved);
 });
 
 test('a release stays when a job that already moved to it could not be moved back', (t) => {
@@ -169,7 +203,7 @@ test('moveServices rewrites a whole path that has a space, and leaves a path it 
   for (const folder of ['$HOME/tk', '$HOME"/tk', '~/tk', '/gone/My Code/tk']) {
     const backupArgs = ['/bin/sh', '-c', `exec node "${folder}/${BACKUP.script}"`];
     const mac = fakeMac(t, { backupArgs });
-    const report = moveServices(mac.release('v2'), mac.ctx);
+    const { services: report } = moveServices(mac.release('v2'), mac.ctx);
     assert.equal(report.find((r) => r.name === 'backup').result, 'left alone');
     assert.deepEqual(mac.loaded.get(BACKUP.label), backupArgs);
   }
