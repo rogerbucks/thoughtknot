@@ -12,7 +12,9 @@ import {
   sizeSpatialFrame,
 } from './container-render-views.js';
 import { getLayout } from './layout-registry.js';
-import { canHoldItems, renderNotePage } from './note-page.js';
+import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
+import { editTitle } from './note-screen-menus.js';
+import { isGroup } from './note-screen-used.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
 
 export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
@@ -220,19 +222,20 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   renderedIds.add(nodeId);
   const ov = overridesByContainer.get(nodeId) || null;
   const layoutMode = ov?.layout_mode || node.default_layout || 'flow';
-  const chrome = normalizeChrome(ov?.chrome || node.default_chrome);
-  const nesting = normalizeNesting(ov?.nesting_style || node.nesting_style);
+  const group = isGroup(node); // It has no box unless the user gives it one.
+  const chrome = normalizeChrome(ov?.chrome || node.default_chrome || (group ? 'unbounded' : null));
+  const nesting = normalizeNesting(ov?.nesting_style || node.nesting_style || (group ? 'flush' : null));
   const collapsed = collapsedIds.has(placementPath);
   const steppedIn = steppedInIds.has(nodeId);
   const frame = mk(
     doc,
     'section',
-    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? ' is-root' : ''}${collapsed ? ' is-folded' : ''}`,
+    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? ' is-root' : ''}${collapsed ? ' is-folded' : ''}${group ? ' is-group' : ''}`,
   );
   frame.dataset.nodeId = nodeId;
   frame.dataset.placementPath = placementPath;
   const head = mk(doc, 'header', 'tk-container-head');
-  if (chrome === 'unbounded') head.appendChild(mk(doc, 'span', 'tk-drag-handle', '⋮⋮'));
+  if (chrome === 'unbounded' && !group) head.appendChild(mk(doc, 'span', 'tk-drag-handle', '⋮⋮'));
   const exp = mk(doc, 'button', 'tk-expander', collapsed ? '▸' : '▾');
   exp.type = 'button';
   if (collapsed) {
@@ -244,12 +247,10 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     callbacks.onToggleCollapse?.(placementPath);
   };
   head.appendChild(exp);
-  const title = mk(doc, 'span', 'tk-container-title', node.title || node.id);
-  if (!readOnly && !node._virtual && (!stepInOnDoubleClick || steppedIn)) {
-    title.contentEditable = 'true';
-    title.onblur = () => {
-      if (title.textContent !== node.title) callbacks.onEditTitle?.(node.id, title.textContent || '');
-    };
+  const title = mk(doc, group ? 'h3' : 'span', 'tk-container-title', node.title || node.id);
+  if (group) asGroupHeading(title, { depth, select: () => callbacks.onSelect?.(node.id) });
+  else if (!readOnly && !node._virtual && (!stepInOnDoubleClick || steppedIn)) {
+    editTitle(title, node.title || node.id, (next) => callbacks.onEditTitle?.(node.id, next));
   }
   head.appendChild(title);
   const cAlt = renderAltitudeBadge(
@@ -289,7 +290,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
       callbacks.onStepIn?.(node.id);
     };
   }
-  if (!collapsed) (depth === 0 ? renderNotePage : renderContainerLeadBody)(doc, node, frame, ctx);
+  if (!collapsed) (depth === 0 || group ? renderNotePage : renderContainerLeadBody)(doc, node, frame, ctx);
   const body = mk(doc, 'div', `tk-container-body layout-body-${layoutMode}`);
   frame.appendChild(body);
   parentEl.appendChild(frame);

@@ -13,7 +13,7 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
-import { tellApartIfNeeded } from './note-screen-used.js';
+import { isGroup, tellApartIfNeeded } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 function safePropsObj(raw) {
@@ -286,9 +286,12 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     else set.add(key);
     renderStage();
   };
-  const selectAndInspect = (id) => {
-    if (nodesById.get(id)?._virtual || ctx.inkController?.getState().drawMode) return;
-    if (nodesById.get(id)?.role === 'container' && id !== local.activeContainerId) return void ctx.openNote(id);
+  const selectAndInspect = (id, { open = true } = {}) => {
+    const node = nodesById.get(id);
+    if (node?._virtual || ctx.inkController?.getState().drawMode) return;
+    // A group is part of the note it is in, so pressing it selects it as any item does.
+    const opens = node?.role === 'container' && (open || !isGroup(node));
+    if (opens && id !== local.activeContainerId) return void ctx.openNote(id);
     local.selectedNodeId = id;
     renderInspector(nodesById, activeNode);
   };
@@ -301,11 +304,11 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     await loadStage();
   };
   return {
-    onSelect: selectAndInspect,
+    onSelect: (id) => selectAndInspect(id, { open: false }),
     onOpen: (id) => {
       if (!ctx.inkController?.getState().drawMode) ctx.openNote(id);
     },
-    onJumpToNode: selectAndInspect,
+    onJumpToNode: (id) => selectAndInspect(id),
     onSelectTab: (cid, tabId) => {
       local.activeTabByContainer.set(cid, tabId);
       renderStage();

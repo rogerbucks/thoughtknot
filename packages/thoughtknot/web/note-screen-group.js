@@ -1,0 +1,61 @@
+// Titled groups on the note screen (#3366): turning a note into one and back, and naming one where it stands. Taking a
+// group apart is in note-screen-remove.js, because it is the same as deleting it.
+
+import { editTitle, menuRow } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
+import { isGroup } from './note-screen-used.js';
+import { isMirroredTopicNode } from './stage2-slash-actions.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+/** The same list as the server's, so that nothing is offered that it would refuse. */
+const NOTE_KINDS = new Set(['note', 'items', 'page', 'container']);
+const inOldList = ({ properties_json: props }) => /"_legacy_collection"/.test(JSON.stringify(props ?? ''));
+
+const canBeGroup = (node) =>
+  !node._virtual &&
+  !isMirroredTopicNode(node) &&
+  NOTE_KINDS.has(node.kind) &&
+  (node.kind !== 'items' || inOldList(node));
+
+async function convert(ctx, node, to) {
+  await ctx.userApi()(`${ctx.coreBase()}/groups/convert`, {
+    method: 'POST',
+    body: { id: node.id, to, expected_rev: node.rev },
+  });
+  await ctx.loadStage();
+  // The rest of the app keeps its own copies, and saving an old one would undo this.
+  await ctx.onChecked().catch(() => {});
+  showUndoToast({
+    doc: ctx.doc,
+    hostEl: ctx.hostEl,
+    message: `"${node.title || 'Untitled'}" is now a ${to}. Its words, links and check stay.`,
+    onUndo: undoThis(ctx),
+    durationMs: SHOWN_MS,
+  });
+}
+
+/** The row that turns a note into a group or back. What kind of thing a note is, is for the user to say. */
+export function groupRow(ctx, body, { node, target, run }) {
+  const to = isGroup(node) ? 'note' : 'group';
+  if (!ctx.userApi() || (to === 'group' && !canBeGroup(node))) return;
+  body.appendChild(
+    menuRow(ctx.doc, {
+      key: `${target}-to-${to}`,
+      label: `Make this a ${to}`,
+      hint: to === 'group' ? 'a heading with items under it' : null,
+      run: () => run(() => convert(ctx, node, to)),
+    }),
+  );
+}
+
+/** Lets the heading of a selected group be changed. With `now`, it is ready to be typed over. */
+export function nameGroup(ctx, node, el, now) {
+  const heading = isGroup(node) ? el.querySelector?.('.tk-container-title') : null;
+  if (heading) editTitle(heading, node.title || 'Untitled', (next) => void ctx.saveTitle(node.id, next));
+  const field = heading || el.querySelector?.('input');
+  if (!now || !field) return;
+  field.focus?.();
+  if (field.select) return void field.select();
+  globalThis.getSelection?.()?.selectAllChildren(field);
+}

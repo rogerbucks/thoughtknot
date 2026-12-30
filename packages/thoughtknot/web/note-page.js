@@ -14,6 +14,17 @@ import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.
 /** Only a note made to hold others can have items put in it, until step 2d of #3337. */
 export const canHoldItems = (node) => node?.role !== 'element';
 
+/** Pressing the heading of a group selects the group. Its words can be changed once it is selected. */
+export function asGroupHeading(title, { depth, select }) {
+  title.setAttribute('aria-level', String(Math.min(6, depth + 2)));
+  title.tabIndex = 0;
+  title.onkeydown = (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    select();
+  };
+}
+
 function blocksOf(node) {
   try {
     const content = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;

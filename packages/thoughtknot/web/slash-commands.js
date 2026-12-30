@@ -168,6 +168,13 @@ export const SLASH_COMMANDS = Object.freeze([
     action: { type: 'create_container', kind: 'note' },
   },
   {
+    id: 'group',
+    command: '/group',
+    category: 'element',
+    label: 'Add a group: a heading with items under it',
+    action: { type: 'create_container', kind: 'section' },
+  },
+  {
     id: 'media',
     command: '/media',
     category: 'element',

@@ -170,6 +170,8 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   if (onNewNote) row('add-note', 'Note', 'words, photos, files', () => run(() => onNewNote()));
   row('add-text', 'Text', 'a block of words', make('create_element', { kind: 'text' }));
   row('add-holder', 'Note that holds others', null, make('create_container', { kind: 'note', default_layout: 'flow' }));
+  const group = make('create_container', { kind: 'section', default_layout: 'flow' });
+  row('add-group', 'Group', 'a heading with items under it', group);
   row('add-media', 'Photo, sound or file', 'a space to drop one on', make('create_element', { kind: 'media' }));
   row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
   row('add-map', 'Map', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));

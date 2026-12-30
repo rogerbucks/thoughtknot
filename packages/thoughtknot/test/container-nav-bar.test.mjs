@@ -401,7 +401,7 @@ test('buildMcpAppHtml and index.html ship container nav bar assets and guards pa
   }
 });
 
-test('a section, or a layout this app does not know, is drawn as an ordinary container with everything in it', () => {
+test('a section is a heading over the same items, and a layout this app does not know still shows everything', () => {
   const draw = (kind, default_layout) => {
     const doc = makeFakeDoc();
     const targetEl = doc.createElement('div');
@@ -429,10 +429,13 @@ test('a section, or a layout this app does not know, is drawn as an ordinary con
       chunkBudgetMs: 10_000,
     });
     const outline = (el) => [el.tagName, el.className, el.textContent, el.children.map(outline)];
-    return { targetEl, outline: JSON.stringify(outline(targetEl)) };
+    const bodyOf = (el) => el.children.find((c) => /tk-container-body/.test(c.className));
+    const inside = bodyOf(bodyOf(targetEl.children[0]).children[0].children[0]);
+    return { inside: JSON.stringify(outline(inside)), outline: JSON.stringify(outline(targetEl)) };
   };
   const plain = draw('container', 'flow');
-  assert.equal(draw('section', 'flow').outline, plain.outline);
+  assert.equal(draw('section', 'flow').inside, plain.inside);
+  assert.match(draw('section', 'flow').outline, /is-group.*"H3","tk-container-title","Group"/);
   assert.match(plain.outline, /Group.*Note a.*Note b/);
   assert.match(draw('section', 'mindmap').outline, /Group.*Note a.*Note b/);
 });

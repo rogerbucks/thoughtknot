@@ -151,7 +151,7 @@ test('the group goes where the first item shows, also in columns and when two it
     parent_id: 'board',
     places: places(fx, 'board', ['gate', 'seeds']),
   });
-  assert.deepEqual([placement.col, placement.order_idx], [1, 3]);
+  assert.deepEqual([placement.col, placement.order_idx, placement.col_span], [1, 3, 4], 'a heading runs across a grid');
   assert.deepEqual(fx.inside(group.id), ['seeds', 'gate']);
   await undo(fx);
   const spots = (list) => list.map(({ rev: _rev, ...row }) => row);
