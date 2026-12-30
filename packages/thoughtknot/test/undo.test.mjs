@@ -628,3 +628,53 @@ test('an assistant can’t undo a note that it added once the user has changed i
   assert.equal(said.status, 'stuck');
   assert.equal(fx.node('hinge').deleted_at, null);
 });
+
+test('an assistant can undo its own add, and is told that only the user can bring it back', async (t) => {
+  const fx = start(t);
+  const by = 'by=window-of-an-assistant';
+  const steps = async () => (await fx.ai('GET', `/steps?${by}`)).data;
+  await fx.ai('POST', `/nodes?${by}`, { id: 'hinge', role: 'element', kind: 'note', title: 'Hinge', topic: 'garden' });
+  await fx.ai('PATCH', `/nodes/hinge?${by}`, { expected_rev: 1, patch: { title: 'Brass hinge' } });
+  const undo = async () => (await fx.ai('POST', `/steps/undo?${by}`, { step: (await steps()).undo.step })).data;
+  assert.equal((await undo()).can_return, true);
+  assert.equal((await undo()).can_return, false);
+  assert.ok(fx.node('hinge').deleted_at);
+  assert.doesNotMatch(JSON.stringify((await steps()).redo), /Added/);
+});
+
+test('an assistant can’t undo an add that the user has drawn on, linked or placed, nor write over their words', async (t) => {
+  const fx = start(t);
+  const by = 'by=window-of-an-assistant';
+  const undo = async (more) => {
+    const { step } = (await fx.ai('GET', `/steps?${by}`)).data.undo;
+    return (await fx.ai('POST', `/steps/undo?${by}`, { step, ...more })).data;
+  };
+  const uses = {
+    drawn: (id) => fx.mac.post('/ink/annotate', { target_id: id, strokes: [stroke] }),
+    linked: (id) => fx.mac.post('/edges', { from_id: 'gate', to_id: id, kind: 'related' }),
+    placed: (id) => fx.mac.post('/placements', { parent_id: 'shed', child_id: id }),
+  };
+  for (const [id, use] of Object.entries(uses)) {
+    await fx.ai('POST', `/nodes?${by}`, { id, role: 'element', kind: 'note', title: id, topic: 'garden' });
+    await use(id);
+    assert.equal((await undo()).status, 'stuck', id);
+    assert.equal(fx.node(id).deleted_at, null);
+  }
+  await fx.ai('PATCH', `/nodes/seeds?${by}`, { expected_rev: 1, patch: { title: 'By a tool' } });
+  await fx.mac.patch('/nodes/seeds', 2, { title: 'By hand' });
+  assert.equal((await undo({ pick: 'earlier' })).status, 'stuck');
+  assert.equal(fx.node('seeds').title, 'By hand');
+});
+
+test('undoing an add names what was put on the item since, and asks nothing once that is undone', async (t) => {
+  const fx = start(t);
+  await fx.mac.post('/nodes', { id: 'hinge', role: 'element', kind: 'note', title: 'Hinge', topic: 'garden' });
+  await fx.phone.post('/ink/annotate', { target_id: 'hinge', strokes: [stroke] });
+  await fx.phone.post('/edges', { from_id: 'gate', to_id: 'hinge', kind: 'related' });
+  const { status, parts } = await fx.mac.go('undo');
+  assert.equal(status, 'changed');
+  assert.deepEqual(parts, [{ title: 'Hinge', part: 'added_since', was: 'Not there yet', now: 'a drawing, a link' }]);
+  await fx.phone.go('undo');
+  await fx.phone.go('undo');
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+});

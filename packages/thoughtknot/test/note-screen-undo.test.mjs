@@ -197,3 +197,14 @@ test('a drawing on another screen of the Antigravity app goes through the same d
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(saved, [['/api/core/research/ink/annotate', 'POST']]);
 });
+
+test('beside an assistant, undoing something that was added says where it is, and offers no Redo that would fail', async (t) => {
+  const fx = await open(t, 'garden', { assistant: true });
+  await fx.press('add');
+  await fx.press('add-text');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await fx.click(fx.toastButton('Undo'));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.match(fx.said(), /Undone: .*You can put it back from the Bin\./);
+  assert.equal(fx.toastButton('Redo'), undefined);
+});

@@ -115,6 +115,7 @@ async function takeStep(ctx, kind, { step, after = null, ...more }) {
   if (out.status === 'stuck') return void say(`${out.label} can’t be ${verb}. ${out.why}`);
   const back = { step };
   if (kind === 'redo') return void say(describeDone(kind, out), { onUndo: () => go(ctx, 'undo', back) });
+  if (out.can_return === false) return void say(`${describeDone(kind, out)} You can put it back from the Bin.`);
   return void say(describeDone(kind, out), { more: [{ label: 'Redo', run: () => go(ctx, 'redo', back) }] });
 }
 

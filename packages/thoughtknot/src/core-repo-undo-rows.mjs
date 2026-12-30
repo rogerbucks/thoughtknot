@@ -131,6 +131,18 @@ function returnEffect(db, ctx, row) {
   log(db, ctx, 'timeline_cues', next, { op: 'insert', entryKind: 'snapshot', diff: next });
 }
 
+/** Stops an assistant from taking back what someone else has changed since. */
+function refuseOthers(db, ctx, table, id, after) {
+  if (ctx.actorKind === 'human') return;
+  const byOthers = db.prepare(
+    `SELECT 1 FROM revisions WHERE table_name = ? AND record_id = ? AND rev_id > ?
+      AND NOT (actor_kind = ? AND actor_id IS ?) LIMIT 1`,
+  );
+  if (byOthers.get(table, id, after, ctx.actorKind, ctx.actorId)) {
+    throw new CannotUndo('Someone else has changed it since.');
+  }
+}
+
 /** What a record said just after this entry, or null when a later way of saving kept only part of what was there. */
 function stateAfter(db, revision, row) {
   const later = db
@@ -196,6 +208,7 @@ function takeBackFields(db, ctx, revision, row, out) {
     const value = mergeField(field, change, clashes, { check: check.trust_status !== undefined });
     if (value !== row[field]) patch[field] = value ?? null;
   }
+  if (clashes.length > 0) refuseOthers(db, ctx, table, revision.record_id, revision.rev_id);
   const node = row[TABLES[table].node];
   out.clashes.push(...clashes.map((c) => ({ ...c, table, id: revision.record_id, node, title: nameOf(db, node) })));
   const restores = diff.some((d) => d.path === '/trust_status' && d.before === 'official');
@@ -231,7 +244,9 @@ function takeBackRow(db, ctx, revision, out) {
   if (op === 'batch') {
     for (const stroke of JSON.parse(revision.diff_json).stroke_ids) {
       const row = readRow(db, table, stroke);
-      if (row?.deleted_at === null) hide(db, ctx, table, row);
+      if (row?.deleted_at !== null) continue;
+      refuseOthers(db, ctx, table, stroke, revision.rev_id);
+      hide(db, ctx, table, row);
     }
     return;
   }
@@ -244,7 +259,9 @@ function takeBackRow(db, ctx, revision, out) {
   if (!row) throw new CannotUndo('It was removed for good.');
   const mark = diff?.find((d) => d.path === '/deleted_at');
   if (op === 'insert' || mark?.after === null) {
-    if (!row.deleted_at) hide(db, ctx, table, row);
+    if (row.deleted_at) return;
+    refuseOthers(db, ctx, table, id, revision.rev_id);
+    hide(db, ctx, table, row);
   } else if (op === 'delete') {
     if (!row.deleted_at) return;
     if (lastRevision(db, table, id)?.rev_id !== revision.rev_id) {
@@ -257,32 +274,45 @@ function takeBackRow(db, ctx, revision, out) {
   }
 }
 
+/** What a row is to the user, for saying what was added to an item. The app adds the altitude links by itself. */
+function addedAs(table, row, id) {
+  if (row.kind === 'at_altitude') return null;
+  if (table === 'edges') return row.kind === 'annotates' ? 'a drawing' : 'a link';
+  if (table === 'placements') return row.parent_id === id ? 'an item inside it' : 'a place in another note';
+  return { spans: 'a highlight', view_overrides: 'a saved view', ink_strokes: 'a line' }[table] ?? 'a timeline';
+}
+
+/** The live rows of other tables that hang on an item, such as its drawings, links and places. */
+const rowsOn = (db, id) =>
+  Object.entries(TABLES).flatMap(([table, { ends, noMark }]) => {
+    if (ends.length === 0) return [];
+    const isOn = `(${ends.map((end) => `${end} = ?`).join(' OR ')})`;
+    const sql = `SELECT * FROM ${table} WHERE ${isOn}${noMark ? '' : ' AND deleted_at IS NULL'}`;
+    const rows = db.prepare(sql).all(...ends.map(() => id));
+    return rows.map((row) => ({ table, row, key: row[TABLES[table].pk] }));
+  });
+
 /**
- * Undoing an item that was added, or put back, moves it to the bin. What was written in it since would go too, so that
- * is reported first. An assistant can't do it at all once someone else has changed the item.
+ * Undoing an item that was added, or put back, moves it to the bin. What was written in it or put on it since would go
+ * too, so that is reported first. An assistant can't do it at all once someone else has changed the item.
  */
 export function askBeforeHiding(db, ctx, revisions, node, out) {
   const last = revisions.findLast((r) => r.table_name === 'nodes' && r.record_id === node.id);
   if (!last) return;
-  const later = db
-    .prepare("SELECT actor_kind, actor_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND rev_id > ?")
-    .all(node.id, last.rev_id);
-  if (ctx.actorKind !== 'human' && later.some((r) => r.actor_kind !== ctx.actorKind || r.actor_id !== ctx.actorId)) {
-    throw new CannotUndo('Someone else has changed it since.');
-  }
-  const then = later.length > 0 ? (stateAfter(db, last, node) ?? {}) : node;
+  const until = revisions.at(-1).rev_id;
+  const on = rowsOn(db, node.id);
+  refuseOthers(db, ctx, 'nodes', node.id, last.rev_id);
+  for (const { table, key } of on) refuseOthers(db, ctx, table, key, until);
+  const ask = (part, was = 'Not there yet') =>
+    out.clashes.push({ ...part, was, table: 'nodes', id: node.id, node: node.id, title: node.title });
+  const then = stateAfter(db, last, node) ?? {};
   for (const field of ['title', 'content_json', 'properties_json']) {
-    for (const part of changedParts(field, then[field], node[field])) {
-      out.clashes.push({
-        ...part,
-        was: 'Not there yet',
-        table: 'nodes',
-        id: node.id,
-        node: node.id,
-        title: node.title,
-      });
-    }
+    for (const part of changedParts(field, then[field], node[field])) ask(part);
   }
+  const first = db.prepare('SELECT min(rev_id) AS at FROM revisions WHERE table_name = ? AND record_id = ?');
+  const added = on.filter(({ table, key }) => first.get(table, key).at > until);
+  const words = [...new Set(added.map(({ table, row }) => addedAs(table, row, node.id)).filter(Boolean))].sort();
+  if (words.length > 0) ask({ path: 'added_since', now: words.join(', ') });
 }
 
 /**
