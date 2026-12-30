@@ -16,8 +16,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
+import { ExternalMcpTokenStore } from './external-mcp-tokens.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
+import {
+  clearExternalMcpHandlerCache,
+  handleExternalMcpRoute,
+  handleExternalTokenHostRoutes,
+} from './server-external-mcp.mjs';
 import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
 import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs';
 import { OmlxClient } from './omlx-client.mjs';
@@ -101,8 +107,10 @@ async function dispatchRequest(req, res, deps) {
     if (serveStaticOrStudio(method, pathname, res)) return;
     const ctx = { req, res, method, pathname, url, ...deps };
     if (await handlePublicAuthRoutes(ctx)) return;
+    if (await handleExternalMcpRoute(ctx)) return;
     ctx.sess = requireSession(req, method, deps.sessions);
     if (await handleHostRoutes(ctx)) return;
+    if (await handleExternalTokenHostRoutes(ctx)) return;
     if (await handleSetupRoutes(ctx)) return;
     if (await handleCoreRoutes(ctx)) return;
     if (await handleZoneAndRpcRoutes(ctx)) return;
@@ -196,6 +204,8 @@ export function createStudioServer({
   const resolvedVaultRoot = path.resolve(vaultRoot);
   const vaultExistedBeforeBoot = fs.existsSync(resolvedVaultRoot);
   const appSettings = settingsStore || new AppSettingsStore({ configDir });
+  const externalTokens = new ExternalMcpTokenStore({ configDir: appSettings.configDir });
+  const externalMcpHandlers = new Map();
   const passkeyAuth = new PasskeyAuthService({ configDir: appSettings.configDir });
   const getSetupStatus = () =>
     inspectSetupState({ vaultRoot: resolvedVaultRoot, configDir: appSettings.configDir, vaultExistedBeforeBoot });
@@ -249,6 +259,8 @@ export function createStudioServer({
     omlx,
     sqlcipherAdapter,
     appSettings,
+    externalTokens,
+    externalMcpHandlers,
     passkeyAuth,
     studioRpc,
     sseClients,
@@ -271,11 +283,31 @@ export function createStudioServer({
     ? https.createServer({ cert: tlsOpts.cert, key: tlsOpts.key, minVersion: 'TLSv1.2' }, handler)
     : http.createServer(handler);
   const protocol = tlsOpts ? 'https' : 'http';
-  wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions });
-  return { server, store, coordinator, appSettings, accessSecret, protocol, tlsEnabled: Boolean(tlsOpts) };
+  wireServerClose(server, {
+    sseClients,
+    watcherScheduler,
+    unsubscribe,
+    store,
+    coordinator,
+    sessions,
+    externalMcpHandlers,
+  });
+  return {
+    server,
+    store,
+    coordinator,
+    appSettings,
+    externalTokens,
+    accessSecret,
+    protocol,
+    tlsEnabled: Boolean(tlsOpts),
+  };
 }
 
-function wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions }) {
+function wireServerClose(
+  server,
+  { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions, externalMcpHandlers },
+) {
   const closeSseClients = () => {
     for (const client of sseClients) client.end();
     sseClients.clear();
@@ -289,6 +321,7 @@ function wireServerClose(server, { sseClients, watcherScheduler, unsubscribe, st
   server.on('close', () => {
     watcherScheduler?.stop();
     unsubscribe();
+    clearExternalMcpHandlerCache(externalMcpHandlers);
     store.lockPrivate();
     coordinator.close();
     store.close();

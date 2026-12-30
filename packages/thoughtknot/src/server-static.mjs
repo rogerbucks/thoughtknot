@@ -155,7 +155,7 @@ export function serveStaticOrStudio(method, pathname, res) {
     res.end(html);
     return true;
   }
-  if (pathname.startsWith('/api/')) return false;
+  if (pathname.startsWith('/api/') || pathname === '/mcp/external') return false;
   const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   if (rel.includes('..')) {
     sendJson(res, 400, { error: 'Invalid path.' });
