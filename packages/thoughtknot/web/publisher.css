@@ -135,7 +135,12 @@
   margin-top: 4px;
 }
 
+.tk-pub-header:has(> .tk-pub-summary) {
+  flex-wrap: wrap;
+}
+
 .tk-pub-summary {
+  flex-basis: 100%;
   margin: 4px 0 0 0;
   font-size: 13px;
   color: var(--tk-muted, #64748b);

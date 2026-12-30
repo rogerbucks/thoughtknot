@@ -860,6 +860,13 @@
     const isMag = activePresetId === 'magazine-brief';
     const isDash = activePresetId === 'dashboard-grid';
 
+    const mkMarkdown = (text, cls) => {
+      if (typeof window.__TK_MARKDOWN__?.renderMarkdown !== 'function') return mk('p', cls, text);
+      const mdEl = window.__TK_MARKDOWN__.renderMarkdown(text, { compact: true });
+      mdEl.classList.add(cls);
+      return mdEl;
+    };
+
     const appendRecordBlock = (store, rec, { title, badge, body, metaNote, layoutOverride } = {}) => {
       const sec = mk('section', 'tk-pub-block tk-pub-card');
       const defaultSpan = isMag ? 'half' : isDash ? 'third' : 'full';
@@ -875,13 +882,7 @@
       sec.appendChild(head);
       const prose = body || rec.summary || rec.why || rec.note || rec.description || rec.answer || rec.definition || '';
       if (prose) {
-        if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
-          const mdEl = window.__TK_MARKDOWN__.renderMarkdown(prose, { compact: true });
-          mdEl.classList.add('tk-pub-prose');
-          sec.appendChild(mdEl);
-        } else {
-          sec.appendChild(mk('p', 'tk-pub-prose', prose));
-        }
+        sec.appendChild(mkMarkdown(prose, 'tk-pub-prose'));
       }
       if (rec.private_ref_id) {
         sec.appendChild(mk('div', 'tk-pub-private-stub', '🔒 Private dependency — open in Local PWA'));
@@ -939,7 +940,7 @@
     if (activePage) {
       const pHead = mk('div', 'tk-pub-header');
       pHead.appendChild(mk('h2', 'tk-pub-title', activePage.title || activePage.id));
-      if (activePage.summary) pHead.appendChild(mk('p', 'tk-pub-summary', activePage.summary));
+      if (activePage.summary) pHead.appendChild(mkMarkdown(activePage.summary, 'tk-pub-summary'));
       art.appendChild(pHead);
 
       const recordsByStore = buildMcpRecordsByStore();

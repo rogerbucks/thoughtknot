@@ -3,12 +3,14 @@
 import { renderAltitudeBadge, resolveAltitudeForNode } from './altitude-and-media-ui.js';
 import { attachStage2ContainerNav } from './container-nav-bar.js';
 import {
+  placeSpatialSlot,
   renderChartLayout,
   renderContainerLeadBody,
   renderEmbeddedMapElement,
   renderLeafElement,
   renderTabStrip,
   renderTableLayout,
+  sizeSpatialFrame,
 } from './container-render-views.js';
 import { getLayout } from './layout-registry.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
@@ -144,10 +146,7 @@ function mountChild(
     slot.style.gridColumn = `span ${gridSpan.colSpan}`;
     slot.style.gridRow = `span ${gridSpan.rowSpan}`;
   }
-  if (spatialBox && typeof spatialBox.x === 'number') {
-    slot.style.left = `${spatialBox.x}px`;
-    slot.style.top = `${spatialBox.y || 0}px`;
-  }
+  if (spatialBox) placeSpatialSlot(slot, spatialBox);
   const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
   if (mapMode) {
     slot.appendChild(renderEmbeddedMapElement(doc, { mode: mapMode, childNode: child, placement, callbacks }));
@@ -312,6 +311,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     if (computed.mode === 'tabs') {
       return renderTabsBody(ctx, body, computed, { node, depth, placementPath, ancestorIds, layoutMode, readOnly });
     }
+    if (computed.mode === 'spatial') sizeSpatialFrame(frame, body, computed.items);
     const nextAnc = new Set(ancestorIds);
     nextAnc.add(nodeId);
     const entries =

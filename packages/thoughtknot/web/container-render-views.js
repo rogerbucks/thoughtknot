@@ -1,6 +1,7 @@
 // Embedded Map, editable Table, click-to-inspect Chart, and leaf Element renderers (#3115 Slices 4-5).
 
 import { renderAltitudeBadge, renderExternalRefCard } from './altitude-and-media-ui.js';
+import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
 import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
@@ -10,6 +11,24 @@ function mk(doc, tag, cls, text) {
   if (cls) n.className = cls;
   if (text !== undefined && text !== null) n.textContent = String(text);
   return n;
+}
+
+/** Puts a Map card in its own box, so a long note can't run over its neighbours. */
+export function placeSpatialSlot(slot, box) {
+  if (typeof box.x !== 'number') return;
+  slot.style.left = `${box.x}px`;
+  slot.style.top = `${box.y || 0}px`;
+  slot.style.width = `${box.w}px`;
+  slot.style.setProperty?.('--tk-slot-h', `${box.h}px`);
+}
+
+/** Grows a Map frame to hold its absolutely placed cards, which add no size of their own. */
+export function sizeSpatialFrame(frame, body, items) {
+  const pad = 40;
+  const right = Math.max(0, ...items.map((it) => (it.x || 0) + it.w));
+  const bottom = Math.max(0, ...items.map((it) => (it.y || 0) + it.h));
+  frame.style.minWidth = `${right + pad}px`;
+  body.style.minHeight = `${Math.max(360, bottom + pad)}px`;
 }
 
 export function renderEmbeddedMapElement(doc, { mode, childNode, placement, callbacks }) {
@@ -154,7 +173,7 @@ export function renderLeafElement(
     } catch {
       bodyText = '';
     }
-    if (bodyText) el.appendChild(mk(doc, 'p', 'tk-element-body', bodyText));
+    if (bodyText) el.appendChild(renderMarkdownBody(doc, bodyText, 'tk-element-body'));
   }
 
   const nodeTags = extractNodeTags(node);
@@ -163,7 +182,7 @@ export function renderLeafElement(
   }
   el.onclick = (ev) => {
     ev.stopPropagation();
-    callbacks.onSelect?.(node.id);
+    if (!isBodyControlClick(ev)) callbacks.onSelect?.(node.id);
   };
   return el;
 }
@@ -224,12 +243,7 @@ export function renderContainerLeadBody(doc, node, parentEl = null) {
   toggle.onclick = (ev) => ev?.stopPropagation?.();
   details.appendChild(toggle);
   const body = mk(doc, 'div', 'tk-container-lead-body');
-  const md = globalThis.window?.__TK_MARKDOWN__;
-  if (md && typeof md.renderMarkdown === 'function') {
-    body.appendChild(md.renderMarkdown(lead.text, { compact: true }));
-  } else {
-    body.appendChild(mk(doc, 'p', 'tk-container-lead-text', lead.text));
-  }
+  body.appendChild(renderMarkdownBody(doc, lead.text, 'tk-container-lead-text'));
   details.appendChild(body);
   if (parentEl) parentEl.appendChild(details);
   return details;
