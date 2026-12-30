@@ -419,6 +419,32 @@ test('host-vs-MCP secret boundary keeps secrets read-only in MCP and never expos
   assert.ok(mcpSecPanel.textContent.includes('never cross MCP'));
   assert.ok(mcpSecPanel.textContent.includes('Configured ✓'));
 
+  // 1b. MCP mode with the key action: Change key runs it, shows progress, and survives a re-render (#3300).
+  const keyEnv = createFakeDom();
+  const keyDialog = keyEnv.doc.createElement('dialog');
+  let finishChange = null;
+  let calls = 0;
+  const keyCtrl = loadSettingsDialogInVm(keyEnv).createSettingsDialog({
+    dialog: keyDialog,
+    getReadOnlyStatus: () => ({ fastmailConfigured: true }),
+    changeFastmailKey: () => {
+      calls += 1;
+      return new Promise((resolve) => (finishChange = resolve));
+    },
+  });
+  keyCtrl.open({ tab: 'security' });
+  const keyBlock = () => keyDialog.querySelector('.tk-key-change');
+  assert.equal(keyBlock().querySelector('button').textContent, 'Change key');
+  keyBlock().querySelector('button').dispatch('click');
+  keyCtrl.refreshReadOnlyStatus();
+  keyBlock().querySelector('button').dispatch('click');
+  assert.equal(calls, 1);
+  assert.ok(keyBlock().textContent.includes('Look for the ThoughtKnot window'));
+  finishChange({ ok: true, message: 'New Fastmail key saved.' });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(keyBlock().textContent.includes('New Fastmail key saved.'));
+  assert.equal(keyDialog.querySelectorAll('input[type="password"]').length, 0);
+
   // 2. Host mode: full editable secrets, TLS inputs, Test Connection buttons, Passkeys mount.
   const hostEnv = createFakeDom();
   const hostMod = loadSettingsDialogInVm(hostEnv);

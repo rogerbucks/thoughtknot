@@ -2968,6 +2968,21 @@
     syncPasskeysButtonVisibility();
   }
 
+  async function changeFastmailKey() {
+    const res = await callTool('thoughtknot_change_fastmail_key', {});
+    const out = res?.structuredContent;
+    if (!out) throw new Error(res?.content?.[0]?.text || 'No answer from ThoughtKnot.');
+    if (!out.ok) return out;
+    const snap = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).catch(() => null);
+    if (snap?.structuredContent) applySnapshot(snap.structuredContent);
+    const test = await callTool('thoughtknot_test_connection', { connector: 'fastmail' }).catch(() => null);
+    const check = test?.structuredContent;
+    if (!check) return { ok: true, message: `${out.message} Use Test under Connectors to check it.` };
+    return check.ok
+      ? { ok: true, message: `${out.message} Fastmail accepted it.` }
+      : { ok: false, message: `${out.message} ${check.message}` };
+  }
+
   function initSettingsDialog() {
     if (!el.settingsDialog || !window.__TK_SETTINGS_DIALOG__?.createSettingsDialog) return;
     const hostApi = typeof window.__tkHostApi === 'function' ? (url, opts) => window.__tkHostApi(url, opts) : null;
@@ -2984,6 +2999,7 @@
         connList: el.settingsConnList,
       },
       getReadOnlyStatus: () => state.appSettingsStatus,
+      changeFastmailKey: hostApi ? null : changeFastmailKey,
       onSignInRequest:
         hostApi && window.__TK_PASSKEYS__?.openNativeAuthDialog
           ? async () => {

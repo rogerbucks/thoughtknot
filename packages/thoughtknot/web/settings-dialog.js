@@ -544,6 +544,7 @@
     existingNodes = null,
     getReadOnlyStatus = () => null,
     onSignInRequest = null,
+    changeFastmailKey = null,
   }) {
     if (!dialog) return null;
     const doc = dialog.ownerDocument || document;
@@ -555,6 +556,8 @@
     let isSaving = false;
     let loadedHostSnap = null;
     let hostAuthNeeded = false;
+    // Kept outside the DOM because every snapshot re-renders the read-only tabs, even while the key window is open.
+    const keyChange = { busy: false, message: '', tone: '' };
 
     const titleId = dialog.getAttribute('aria-labelledby') || 'settingsDialogTitle';
     dialog.setAttribute('aria-labelledby', titleId);
@@ -806,6 +809,55 @@
       if (searchInput.value.trim()) applySearch();
     }
 
+    async function runFastmailKeyChange() {
+      if (keyChange.busy) return;
+      const show = (busy, message, tone) => {
+        Object.assign(keyChange, { busy, message, tone });
+        for (const node of dialog.querySelectorAll('.tk-key-change')) paintKeyChange(node);
+        setStatus(message);
+      };
+      show(true, 'Look for the ThoughtKnot window on your Mac and paste the new key there.', '');
+      try {
+        const res = await changeFastmailKey();
+        const message = res?.message || 'No answer from ThoughtKnot. Check the key status and try again.';
+        show(false, message, res?.ok ? 'is-ok' : 'is-warn');
+      } catch (err) {
+        show(false, `Key not changed: ${err?.message || err}`, 'is-warn');
+      }
+    }
+
+    function paintKeyChange(node) {
+      const btn = node.querySelector('button');
+      const note = node.querySelector('.tk-key-change-status');
+      const configured = Boolean(getReadOnlyStatus()?.fastmailConfigured);
+      btn.textContent = keyChange.busy ? 'Waiting for your Mac…' : configured ? 'Change key' : 'Add key';
+      btn.setAttribute('aria-disabled', keyChange.busy ? 'true' : 'false');
+      note.textContent = keyChange.message;
+      note.className = `tk-settings-hint tk-key-change-status ${keyChange.tone}`.trim();
+    }
+
+    function buildKeyChange() {
+      const node = mk(doc, 'div', 'tk-settings-field tk-key-change');
+      const row = mk(doc, 'div', 'tk-settings-row');
+      const configured = Boolean(getReadOnlyStatus()?.fastmailConfigured);
+      const right = mk(doc, 'div', 'tk-settings-row');
+      const btn = mk(doc, 'button', 'tk-settings-btn');
+      btn.type = 'button';
+      btn.setAttribute('aria-describedby', 'tk-key-change-status');
+      btn.onclick = () => void runFastmailKeyChange();
+      right.append(
+        mk(doc, 'span', `tk-settings-badge${configured ? ' is-ok' : ''}`, configured ? 'Configured ✓' : 'Not set'),
+        btn,
+      );
+      row.append(mk(doc, 'span', 'tk-settings-label', 'Fastmail API Token'), right);
+      const note = mk(doc, 'span', 'tk-settings-hint tk-key-change-status');
+      note.id = 'tk-key-change-status';
+      note.setAttribute('role', 'status');
+      node.append(row, note);
+      paintKeyChange(node);
+      return node;
+    }
+
     function renderReadOnlyHostTabs(reasonText = '') {
       hostFormState = null;
       saveBtn.hidden = true;
@@ -923,10 +975,13 @@
 
       // Security & Secrets (STRICT READ-ONLY in MCP!)
       securityHost.textContent = '';
+      const canChangeKey = !hostApi && typeof changeFastmailKey === 'function';
       const secBanner = mk(doc, 'div', 'tk-settings-callout');
       secBanner.textContent =
         reasonText ||
-        'Encrypted secrets, TLS keys, and Passkeys are strictly host-only and never cross MCP. Open the local ThoughtKnot host (http://127.0.0.1:8787) → Settings to edit sealed credentials.';
+        (canChangeKey
+          ? 'Keys never cross MCP. Change key opens a window on your Mac, and the new key is encrypted there. For TLS, passkeys and other secrets, open the local ThoughtKnot host (http://127.0.0.1:8787) → Settings.'
+          : 'Encrypted secrets, TLS keys, and Passkeys are strictly host-only and never cross MCP. Open the local ThoughtKnot host (http://127.0.0.1:8787) → Settings to edit sealed credentials.');
       tagSearchable(secBanner, {
         tabId: 'security',
         section: 'Privacy Boundary',
@@ -937,7 +992,9 @@
       securityHost.appendChild(secBanner);
 
       const secCard = mk(doc, 'div', 'tk-settings-card');
-      secCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Security & Secrets Status (Read-Only)'));
+      secCard.appendChild(
+        mk(doc, 'h3', 'tk-settings-card-title', `Security & Secrets Status${canChangeKey ? '' : ' (Read-Only)'}`),
+      );
       if (existingNodes?.appMeta) {
         secCard.appendChild(existingNodes.appMeta);
       }
@@ -947,11 +1004,12 @@
           ro.locked ? 'Locked (Keychain unavailable)' : ro.hasSealedFile ? 'Sealed (AES-256-GCM)' : 'Ready',
         ],
         ['Local HTTPS (TLS)', ro.tlsConfigured ? 'Configured 🔒' : 'HTTP Loopback / Unconfigured'],
-        ['Fastmail API Token', ro.fastmailConfigured ? 'Configured ✓' : 'Not set'],
+        ...(canChangeKey ? [] : [['Fastmail API Token', ro.fastmailConfigured ? 'Configured ✓' : 'Not set']]),
         ['SQLCipher Bearer Token', ro.sqlcipherConfigured ? 'Configured ✓' : 'Not set'],
         ['oMLX Local API Key', ro.omlxConfigured ? 'Configured ✓' : 'Local / Optional'],
         ['Passkeys (WebAuthn)', 'Host-only (open local host)'],
       ];
+      if (canChangeKey) secCard.appendChild(buildKeyChange());
       for (const [label, val] of statusPairs) {
         const r = mk(doc, 'div', 'tk-settings-row');
         const cls =
@@ -1319,7 +1377,9 @@
         const inp = mk(doc, 'input');
         inp.type = 'password';
         inp.autocomplete = 'new-password';
-        inp.placeholder = info.configured ? 'Leave blank to keep existing sealed secret' : meta.placeholder;
+        inp.placeholder = info.configured
+          ? 'Paste a new value to replace it, or leave blank to keep it'
+          : meta.placeholder;
         inp.setAttribute('aria-label', meta.label);
         inp.addEventListener('input', () => markDirty(true));
         secretInputs.set(meta.key, inp);
