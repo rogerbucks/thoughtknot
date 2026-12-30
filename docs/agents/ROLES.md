@@ -16,6 +16,7 @@ Every AI tool reads this page before it starts. Roger decides anything it does n
   [app README](../../packages/thoughtknot/README.md).
 - **Plans and quotas stay out of the repo.** Keep them in `docs/agents/plans.local.md`, which git ignores. Write only plan
   names and limits, never a password, key or token.
+- **If Antigravity is unavailable**, follow [Carrying on without Antigravity](FALLBACK.md).
 
 ## Claiming work
 

@@ -20,13 +20,13 @@ ThoughtKnot now lives in `packages/thoughtknot/` (Node 24+ PWA and Tier 2 MCP Ap
 
 Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 
-| Job | Antigravity | Claude |
-| --- | --- | --- |
-| Building features, fixing hard bugs | Orchestrator (Neon) | Opus (medium) |
-| Data integrity and security changes | Orchestrator (Carbon) | Opus (high) |
-| The weekly architecture review | Carbon (high) | Fable (high) |
-| Fixed, scripted checks, and the review of each pull request | Hydrogen / flash | Sonnet (default) |
-| Read-only checks that are easy to verify, and wide searches | flash or flash_lite | Haiku (default) |
+| Job                                                         | Antigravity           | Claude           |
+| ----------------------------------------------------------- | --------------------- | ---------------- |
+| Building features, fixing hard bugs                         | Orchestrator (Neon)   | Opus (medium)    |
+| Data integrity and security changes                         | Orchestrator (Carbon) | Opus (high)      |
+| The weekly architecture review                              | Carbon (high)         | Fable (high)     |
+| Fixed, scripted checks, and the review of each pull request | Hydrogen / flash      | Sonnet (default) |
+| Read-only checks that are easy to verify, and wide searches | flash or flash_lite   | Haiku (default)  |
 
 - **Work alone by default.** A helper (subagent) pays off when the work is too big for one conversation, or when a wide
   search would fill it. Otherwise it costs more and loses detail.
@@ -45,7 +45,7 @@ Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 
 - `lint`: `npm ci`, `npm audit signatures`, `npm run format:check`, `npm run lint`,
   `node scripts/check-classification.mjs --all`, and `node scripts/check-data-guard.mjs --all`.
-- `test`: `npm ci` and `npm test`.
+- `test`: `npm ci` and `npm test`, on Node 26 and again on Node 24, the lowest supported version.
 - `code-scan`: CodeQL analysis (`javascript-typescript, actions`) checked by `scripts/code-scan.mjs`.
 - `public-readiness`: `node scripts/check-classification.mjs --all` and `node scripts/check-data-guard.mjs --all`.
 
