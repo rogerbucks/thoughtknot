@@ -1,0 +1,113 @@
+// A small vault with the real change log and the real routes, and the note screen on top of it, for pressing in tests.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { listPlacements } from '../src/core-repo-crud.mjs';
+import { CoreRepository } from '../src/core-repo.mjs';
+import { createResearchKeyProvider } from '../src/key-ring.mjs';
+import { handleCoreRoutes } from '../src/server-core-routes.mjs';
+import { openResearchDb } from '../src/sqlite-engine.mjs';
+import { createStage2Workspace } from '../web/stage2-workspace.js';
+import { makeFakeDoc } from './fake-dom.mjs';
+
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+/** garden > (jobs > (gate, seeds), diary); allotment > diary. */
+export async function openRealScreen(t, at = 'garden', { assistant = false, bridge = false, area = false } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-remove-'));
+  const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
+  const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
+  t.after(() => {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const repo = new CoreRepository(db);
+  for (const id of ['garden', 'allotment', 'jobs']) {
+    const props = area && id === 'garden' ? { _legacy_collection: 'topics', _legacy_id: id } : {};
+    repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden', properties_json: props });
+  }
+  for (const id of ['gate', 'seeds', 'diary'])
+    repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
+  for (const [i, [parent_id, child_id]] of [
+    ['garden', 'jobs'],
+    ['garden', 'diary'],
+    ['jobs', 'gate'],
+    ['jobs', 'seeds'],
+    ['allotment', 'diary'],
+  ].entries())
+    repo.createPlacement({ id: `${parent_id}>${child_id}`, parent_id, child_id, order_idx: i, col_span: 2 });
+
+  const refreshed = [];
+  /** The real routes, as the user or as an assistant. */
+  const serve =
+    (user) =>
+    async (at, { method = 'GET', body } = {}) => {
+      const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
+      Object.assign(req, { method, headers: {} }, user ? {} : { _trustedActorKind: 'ai' });
+      const url = new URL(at, 'http://127.0.0.1');
+      let [status, text] = [200, ''];
+      const res = { writeHead: (code) => ((status = code), res), end: (part = '') => (text += part) };
+      const coordinator = { researchDb: db, researchRepo: repo };
+      await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator });
+      const answer = JSON.parse(text || '{}');
+      if (status >= 400) throw new Error(answer.error?.message || answer.message || String(answer.error));
+      return url.pathname.endsWith('/bin') ? { ...answer, backups: ['~/copies'] } : answer;
+    };
+  const doc = makeFakeDoc();
+  const keys = [];
+  doc.addEventListener = (type, fn) => void (type === 'keydown' && keys.push(fn));
+  const hostEl = doc.createElement('div');
+  hostEl.getClientRects = () => [{}];
+  const ws = createStage2Workspace({
+    doc,
+    hostEl,
+    inspectorEl: doc.createElement('div'),
+    getZone: () => 'research',
+    // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
+    api: serve(!assistant && !bridge),
+    host: {
+      userApi: () => (assistant ? null : serve(true)),
+      checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
+      onChecked: async () => refreshed.push(1),
+    },
+  });
+  await ws.load();
+  await ws.focusContainer(at);
+  const all = (el = hostEl) => el.children.flatMap((c) => [c, ...all(c)]);
+  const words = (el) => [el, ...all(el)].map((x) => x._text).join(' ');
+  const byKey = (key) => all().find((el) => el.dataset.k === key);
+  const toast = () => all().findLast((el) => el.classList.contains('tk-undo-toast'));
+  const click = async (el) => {
+    await el.onclick({ stopPropagation() {}, target: el });
+    await settle();
+  };
+  /** Presses a key with Ctrl held, and says whether the app took it. */
+  const pressKey = async (key, more = {}) => {
+    let taken = false;
+    const ev = { key, ctrlKey: true, preventDefault: () => (taken = true), stopPropagation() {}, ...more };
+    for (const fn of keys) fn(ev);
+    await settle();
+    return taken;
+  };
+  return {
+    db,
+    repo,
+    doc,
+    all,
+    pressKey,
+    ws,
+    byKey,
+    refreshed,
+    click,
+    press: (key) => click(byKey(key)),
+    select: (id) => click(all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'))),
+    said: () => words(toast()),
+    toastButton: (label) => all(toast()).find((el) => el._text === label),
+    panel: (key) => words(all().find((el) => el.classList.contains(`tk-nm-${key}`))),
+    isOpen: (key) => !all().find((el) => el.classList.contains(`tk-nm-${key}`)).hidden,
+    inside: (id) => listPlacements(db, { parentId: id }).map((p) => p.child_id),
+  };
+}

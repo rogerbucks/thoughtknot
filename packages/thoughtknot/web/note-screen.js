@@ -11,6 +11,7 @@ import { renderCheckBox } from './note-screen-check.js';
 import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { placesOf } from './note-screen-remove.js';
+import { bindUndoKeys } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -114,6 +115,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     remove: panels.add('remove', 'Delete'),
     bin: panels.add('bin', 'Bin'),
     loose: panels.add('loose', 'Not in any note'),
+    changes: panels.add('changes', 'Recent changes'),
+    pick: panels.add('pick', 'Changed since'),
   };
   body.options.appendChild(menuHeading(doc, 'Filter'));
   add('filterHost', 'tk-focus-host', body.options);
@@ -133,7 +136,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   const run = async (fn) => {
     panels.close();
     try {
-      await fn();
+      await ctx.asStep(fn);
     } catch (err) {
       ctx.setStatus?.(`That did not work: ${err.message}`);
     }
@@ -152,6 +155,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     host.onToggleDetails?.(local.detailsOpen);
     if (screen.lastView) ctx.renderStage();
   };
+  bindUndoKeys(ctx);
   ctx.closeDetails = () => ctx.setDetails(false);
   return screen;
 }

@@ -60,11 +60,16 @@ test('the box has a plain name for every state', () => {
   assert.equal(say(true, false, false), 'mixed: 0 of 2 checked');
 });
 
+/** An address without the device and the action that the app adds to it. */
+const bare = (url) => url.replace(/\?(?:by|step)=[^?]*$/, '');
+
 async function openNote(nodes, placements, { mine = [], host = {}, focus = 'plan', failOn = null } = {}) {
   const doc = makeFakeDoc();
   const hostEl = doc.createElement('div');
   const posts = [];
-  const api = async (url, opts = {}) => {
+  const api = async (address, opts = {}) => {
+    const url = bare(address);
+    if (url.endsWith('/steps')) return { undo: { step: 'last', label: 'Checked' } };
     if (url.includes('/nodes?')) return { nodes };
     if (url.includes('/placements?')) return { placements };
     if (url.includes('/checks?')) return { ids: mine };
@@ -248,7 +253,7 @@ test('beside an assistant with no known address, the box explains and shows no l
 });
 
 test('an Undo that fails says so', async () => {
-  const fx = await openNote([holder('plan', false)], [], { failOn: '/checks/off' });
+  const fx = await openNote([holder('plan', false)], [], { failOn: '/steps/undo' });
   await fx.press();
   await fx.toast().children.at(-1).onclick();
   await new Promise((resolve) => setTimeout(resolve, 0));

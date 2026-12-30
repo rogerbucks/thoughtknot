@@ -140,7 +140,7 @@ test('Fix 2: Global Ink Review drawMode toggle, pointer commit, Stage 4 API help
   stageBody.dispatch('pointermove', { clientX: 60, clientY: 45 });
   stageBody.dispatch('pointerup', {});
 
-  const annotateCall = fx.calls.find((c) => c.url === '/api/core/research/ink/annotate' && c.method === 'POST');
+  const annotateCall = fx.calls.find((c) => c.url.startsWith('/api/core/research/ink/annotate') && c.method === 'POST');
   assert.ok(annotateCall);
   assert.equal(annotateCall.body.target_id, 'n-mm');
   assert.equal(annotateCall.body.anchor_space, 'element');

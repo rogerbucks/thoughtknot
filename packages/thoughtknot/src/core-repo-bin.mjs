@@ -10,7 +10,7 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 import { propertiesToMove } from './sqlite-vault-links.mjs';
 
 export const DELETED = 'delete/';
-const PUT_BACK = 'putback/';
+export const PUT_BACK = 'putback/';
 export const EMPTIED = 'empty/';
 const newEntry = (prefix, id) => `${prefix}${encodeURIComponent(id)}/${crypto.randomUUID()}`;
 
@@ -287,7 +287,11 @@ function showRowsOf(db, ctx, id, entry, out) {
 }
 
 /** Puts a deleted note back, with its places, links, highlights, drawings and contents. Only the user can. */
-export function putBackNode(studioDb, id, rawCtx = {}) {
+export const putBackNode = (studioDb, id, rawCtx = {}) =>
+  studioDb.writeImmediate((db) => showNode(db, id, rawCtx)).result;
+
+/** The same, inside an open transaction. */
+export function showNode(db, id, rawCtx = {}) {
   assertActorAllowed(rawCtx.actorKind || 'human', { privileged: true });
   const ctx = {
     actorKind: 'human',
@@ -295,34 +299,32 @@ export function putBackNode(studioDb, id, rawCtx = {}) {
     source: rawCtx.source || 'host',
     now: nowUtcZ(),
   };
-  return studioDb.writeImmediate((db) => {
-    const node = nodeRow(db, id);
-    if (!node) throw new Refusal('not_found', 'That item is no longer in the bin.');
-    if (node.deleted_at === null) throw new Refusal('conflict', 'That item is already back.');
-    const entry = newEntry(PUT_BACK, id);
-    const deletion = lastRevision(db, 'nodes', id);
-    // A deletion from before #3359 named only the note, so only the note can come back.
-    const complete = Boolean(deletion?.tx_id.startsWith(DELETED));
-    const own = isEntryOf(deletion, id);
-    const out = {
-      id,
-      entry,
-      complete,
-      restored: Object.fromEntries(PARTS.map((part) => [part.table, 0])),
-      waiting: 0,
-      stayed: [],
-      pairs: new Set(),
-    };
-    const ids = own ? inEntry(db, deletion.tx_id, 'nodes', 'delete').map((r) => r.record_id) : [id];
-    const back = [...ids.map((one) => nodeRow(db, one)), ...drawingsHiddenElsewhere(db, id)].filter(
-      (n, i, all) => n && n.deleted_at !== null && all.findIndex((x) => x?.id === n.id) === i,
-    );
-    for (const one of back) show(db, ctx, NODES, one, entry);
-    if (own) out.stayed.push(...takeContentsBack(db, ctx, id, deletion, entry));
-    for (const one of back) showRowsOf(db, ctx, one.id, entry, out);
-    const { pairs: _pairs, ...result } = out;
-    return result;
-  }).result;
+  const node = nodeRow(db, id);
+  if (!node) throw new Refusal('not_found', 'That item is no longer in the bin.');
+  if (node.deleted_at === null) throw new Refusal('conflict', 'That item is already back.');
+  const entry = newEntry(PUT_BACK, id);
+  const deletion = lastRevision(db, 'nodes', id);
+  // A deletion from before #3359 named only the note, so only the note can come back.
+  const complete = Boolean(deletion?.tx_id.startsWith(DELETED));
+  const own = isEntryOf(deletion, id);
+  const out = {
+    id,
+    entry,
+    complete,
+    restored: Object.fromEntries(PARTS.map((part) => [part.table, 0])),
+    waiting: 0,
+    stayed: [],
+    pairs: new Set(),
+  };
+  const ids = own ? inEntry(db, deletion.tx_id, 'nodes', 'delete').map((r) => r.record_id) : [id];
+  const back = [...ids.map((one) => nodeRow(db, one)), ...drawingsHiddenElsewhere(db, id)].filter(
+    (n, i, all) => n && n.deleted_at !== null && all.findIndex((x) => x?.id === n.id) === i,
+  );
+  for (const one of back) show(db, ctx, NODES, one, entry);
+  if (own) out.stayed.push(...takeContentsBack(db, ctx, id, deletion, entry));
+  for (const one of back) showRowsOf(db, ctx, one.id, entry, out);
+  const { pairs: _pairs, ...result } = out;
+  return result;
 }
 
 /** Leaves out of the change log what would tell an assistant about the bin (#3337 section 8). */
@@ -334,6 +336,9 @@ export const WITHOUT_BIN = [
   `tx_id NOT LIKE '${DELETED}%'`,
   `tx_id NOT LIKE '${PUT_BACK}%'`,
   `tx_id NOT LIKE '${EMPTIED}%'`,
+  // Which change was undone names the change, and that can be a deletion.
+  "table_name <> 'steps'",
+  `NOT (tx_id LIKE 'undo/%' AND diff_json LIKE '%"/deleted_at"%')`,
   ...[NODES, ...PARTS].map((part) => live(part.table, part.pk)),
   live('timeline_cues', 'id', 'target_node_id'),
   live('snapshots', 'id', 'root_node_id'),

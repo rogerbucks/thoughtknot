@@ -37,7 +37,7 @@ function sameWords(a, b, ignored = []) {
 }
 
 /** Whether a stored column still says the same. A live list keeps its record inside its properties. */
-function sameColumn(name, before, after) {
+export function sameColumn(name, before, after) {
   if (before === after) return true;
   if (name === 'content_json') return sameWords(parse(before), parse(after), NOT_CONTENT);
   if (name !== 'properties_json') return false;

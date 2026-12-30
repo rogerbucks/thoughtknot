@@ -78,9 +78,14 @@ function looseRow(ctx, screen, item) {
 const some = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
 /** What to say after the bin was emptied. */
-export function describeEmptied({ removed, kept, files_left: left }) {
+export function describeEmptied({ removed, kept, media_kept: media = 0, files_left: left }) {
   const words = [`${some(removed)} removed for good.`];
   if (kept > 0) words.push(`${some(kept)} stayed, because a frozen copy in another note still shows it.`);
+  if (media > 0) {
+    words.push(
+      `${media} of their photos or files stayed, because a frozen copy may need ${media === 1 ? 'it' : 'them'}.`,
+    );
+  }
   if (left > 0)
     words.push(`${left} ${left === 1 ? 'file' : 'files'} could not be removed. Opening the Bin tries again.`);
   return words.join(' ');

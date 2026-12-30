@@ -160,6 +160,22 @@ test('SHA-256 deduplication skips duplicate notes across sweeps without duplicat
   }
 });
 
+test('files that go missing while an item is being saved are put back', async (t) => {
+  const dir = makeTempVault();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = new VaultStore(dir);
+  drop(dir, 'research', 'first.md', 'A note whose file is removed by another window.\n');
+  const save = store.save.bind(store);
+  t.mock.method(store, 'save', (request) => {
+    if (request.collection === 'items') fs.rmSync(path.join(dir, 'research', 'notes'), { recursive: true });
+    return save(request);
+  });
+  assert.equal((await runIntake(store, { zone: 'research' })).ingested, 1);
+  const [item] = store.list('research', 'items');
+  const { original } = item.representations;
+  assert.ok(fs.existsSync(path.join(dir, 'research', original)));
+});
+
 test('fail-closed quarantine blocks unsupported, oversized, spoofed, and zone-mismatched files without indexing', async () => {
   const dir = makeTempVault();
   try {

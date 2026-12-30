@@ -6,11 +6,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { checkItems, listChecksOf, restoreChecks, uncheckItems, withFingerprint } from '../src/core-repo-checks.mjs';
+import { checkItems, listChecksOf, uncheckItems, withFingerprint } from '../src/core-repo-checks.mjs';
+import { undoStep } from '../src/core-repo-undo.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+const USER = { actorKind: 'human', actorId: 'human', source: 'host' };
 
 async function start(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-checks-'));
@@ -94,8 +96,7 @@ test('undo gives each check back its own date and owner, unless the item has cha
   await new Promise((resolve) => setTimeout(resolve, 5));
   const off = uncheckItems(db, { noteId: 'bed', items: seen('plan', 'gate', 'seeds') }, {});
   repo.updateNode('gate', repo.getNode('gate').rev, { title: 'New words' });
-  const back = restoreChecks(db, { entry: off.entry }, {});
-  assert.deepEqual(back.changed, ['gate']);
+  assert.equal(undoStep(db, { step: off.entry }, USER).unchecked, 1);
   assert.deepEqual(checked(), ['plan', 'seeds']);
   assert.equal(repo.getNode('seeds').verified_at, date);
   assert.deepEqual(listChecksOf(db, 'plan').sort(), ['plan', 'seeds']);
@@ -118,7 +119,6 @@ test('bad requests change nothing', async (t) => {
     { noteId: 'plan', items: Array.from({ length: 1001 }, (_, i) => ({ id: `x${i}`, fingerprint: '' })) },
     'oversized',
   );
-  assert.throws(() => restoreChecks(db, { entry: 'check/plan/x' }, {}), { code: 'schema' });
   assert.deepEqual(checked(), []);
 });
 
@@ -133,7 +133,8 @@ test('the web routes work for the signed-in user, and need the page token', asyn
   const off = await call('/checks/off', { method: 'POST', body: { note_id: 'plan', ids: ['gate'] } });
   assert.deepEqual(off.data.unchecked, ['gate']);
   assert.equal(checked().length, 3);
-  assert.equal((await call('/checks/restore', { method: 'POST', body: { entry: off.data.entry } })).status, 200);
+  const back = await call('/steps/undo', { method: 'POST', body: { step: off.data.entry } });
+  assert.equal(back.data.status, 'done');
   assert.equal(checked().length, 4);
   assert.equal((await call('/nodes')).data.nodes[0].fingerprint, undefined);
 });
@@ -146,7 +147,6 @@ test('an assistant can not check, uncheck, undo or ask who checked', async (t) =
     ['POST', '/checks', { note_id: 'plan', items }],
     ['POST', '/checks', { note_id: 'plan', items, actor_kind: 'human', actor_id: 'human' }],
     ['POST', '/checks/off', { note_id: 'plan' }],
-    ['POST', '/checks/restore', { entry: 'uncheck/plan/x' }],
     ['GET', '/checks?note_id=plan'],
     ['POST', '/%63hecks', { note_id: 'plan', items }],
   ]) {
@@ -156,7 +156,7 @@ test('an assistant can not check, uncheck, undo or ask who checked', async (t) =
   const log = await dispatchMcpCoreRequest(1, { method: 'GET', path: '/revisions?limit=2000' }, { coordinator });
   assert.doesNotMatch(JSON.stringify(log), /check\/plan/);
   assert.deepEqual(checked(), ['seeds']);
-  for (const act of [checkItems, uncheckItems, restoreChecks]) {
+  for (const act of [checkItems, uncheckItems]) {
     assert.throws(() => act(db, { noteId: 'plan', items }, { actorKind: 'ai' }), { code: 'forbidden' });
   }
 });
@@ -194,6 +194,6 @@ test('checks that were taken off can still be put back after the change log is t
   repo.updateNode('gate', repo.getNode('gate').rev, { title: 'One' });
   repo.updateNode('gate', repo.getNode('gate').rev, { title: 'Two' });
   repo.compactRevisions({ olderThanIso: '2999-01-01T00:00:00.000Z' });
-  assert.deepEqual(restoreChecks(db, { entry: off.entry }, {}).changed, ['gate']);
+  assert.equal(undoStep(db, { step: off.entry }, USER).unchecked, 1);
   assert.deepEqual(checked(), ['plan']);
 });

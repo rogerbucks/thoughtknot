@@ -27,12 +27,18 @@ const PLACEMENTS = [
   { id: 'p-3', parent_id: 'c-root', child_id: 'n-spare', order_idx: 1, rev: 1 },
 ];
 
+/** An address without the device and the action that the app adds to it. */
+const bare = (url) => url.replace(/\?(?:by|step)=[^?]*$/, '');
+
 async function openScreen(id, { nodes = NODES, load = true, host = {} } = {}) {
   const doc = makeFakeDoc();
   const hostEl = doc.createElement('div');
   const calls = [];
   const notes = [];
-  const api = async (url, opts = {}) => {
+  const api = async (address, opts = {}) => {
+    const url = bare(address);
+    // Whatever was changed last is what can be undone.
+    if (url.endsWith('/steps')) return { undo: { step: `step-${calls.filter((c) => c.method !== 'GET').length}` } };
     calls.push({ url, method: opts.method || 'GET', body: opts.body });
     if (url.includes('/nodes?')) return { nodes };
     if (url.includes('/placements?')) return { placements: PLACEMENTS };
@@ -118,7 +124,7 @@ test('adding something you already have places it, and never offers a loop', asy
 test('note screen files stay small, safe and in the Antigravity bundle', () => {
   const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
   const bundle = read('../src/mcp-stage2-bundle.mjs');
-  for (const name of ['', '-add', '-check', '-item', '-menus', '-panels', 'page']) {
+  for (const name of ['', '-add', '-check', '-item', '-menus', '-panels', '-remove', '-bin', '-undo', 'page']) {
     const file = name === 'page' ? 'note-page.js' : `note-screen${name}.js`;
     const text = read(`../web/${file}`);
     assert.ok(text.split('\n').length <= 391, `${file} is too long`);
@@ -136,22 +142,17 @@ const undo = (fx) => pressNow(fx.byClass('tk-undo-toast').at(-1).children.at(-1)
 
 test('Undo takes back just what was added, and an archive', async () => {
   const fx = await openScreen('c-jobs');
+  const undone = () => fx.calls.filter((c) => c.url.endsWith('/steps/undo')).map((c) => c.body.step);
   await pressNow(fx.byKey('add-text'));
   await undo(fx);
-  assert.deepEqual(
-    fx.calls.filter((c) => c.method === 'DELETE').map((c) => c.url),
-    ['/api/core/research/nodes/n-new'],
-  );
+  assert.deepEqual(undone(), ['step-2']);
   await pressNow(fx.byKey('add-have'));
   await pressNow(fx.byKey('have-n-spare'));
   await undo(fx);
-  assert.equal(fx.calls.filter((c) => c.method === 'DELETE')[1].url, '/api/core/research/placements/p-new');
+  assert.deepEqual(undone(), ['step-2', 'step-4'], 'one request to undo it, whatever was made');
   await pressNow(fx.byKey('note-archive'));
   await undo(fx);
-  assert.deepEqual(
-    fx.calls.filter((c) => c.method === 'PATCH').map((c) => c.body.patch),
-    [{ lifecycle_status: 'archived' }, { lifecycle_status: 'active' }],
-  );
+  assert.deepEqual(undone(), ['step-2', 'step-4', 'step-6']);
 });
 
 test('Add opens on its first list again after the chooser was left', async () => {

@@ -1,6 +1,7 @@
 // The tick box beside the title (#3352). It checks the note and what is showing in it, and only the user can use it.
 
 import { icon, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -93,17 +94,6 @@ function whatWas(ids, note) {
   return ids.length > 1 ? `this note and ${count(ids.length - 1)} in it` : `"${note.title || 'Untitled'}"`;
 }
 
-/** Undoes a press, and says so if something could not be undone. */
-const undoWith = (ctx, path, body) => async () => {
-  try {
-    const out = await send(ctx, path, body);
-    if (out.changed.length > 0)
-      ctx.setStatus(`${count(out.changed.length)} changed since, so its check was left as it is.`);
-  } catch (err) {
-    ctx.setStatus(`That could not be undone: ${err.message}`);
-  }
-};
-
 async function putOn(ctx, note, nodes, hidden = 0) {
   const { doc, hostEl } = ctx;
   const out = await send(ctx, '/checks', { note_id: note.id, items: asItems(nodes) });
@@ -112,7 +102,7 @@ async function putOn(ctx, note, nodes, hidden = 0) {
     doc,
     hostEl,
     message: `Checked ${whatWas(out.checked, note)}.${left}${changedNote(out)}`,
-    onUndo: out.checked.length ? undoWith(ctx, '/checks/off', { note_id: note.id, ids: out.checked }) : null,
+    onUndo: out.checked.length ? undoThis(ctx) : null,
   });
 }
 
@@ -124,7 +114,7 @@ async function takeOff(ctx, note, nodes = null) {
     doc,
     hostEl,
     message: `Took off ${n} ${n === 1 ? 'check' : 'checks'}.${changedNote(out)}`,
-    onUndo: n > 0 ? undoWith(ctx, '/checks/restore', { entry: out.entry }) : null,
+    onUndo: n > 0 ? undoThis(ctx) : null,
   });
 }
 

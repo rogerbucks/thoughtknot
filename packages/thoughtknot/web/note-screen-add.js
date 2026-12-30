@@ -2,6 +2,7 @@
 
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -49,7 +50,7 @@ export function whereItIs(local, id) {
 }
 
 async function createThing(ctx, type, action, after = null) {
-  const { api, coreBase, doc, hostEl } = ctx;
+  const { doc, hostEl } = ctx;
   const id = await createSlashHandlers(ctx, applyAutoLayout)[type](action);
   if (!id) return;
   after?.(id);
@@ -57,33 +58,24 @@ async function createThing(ctx, type, action, after = null) {
     doc,
     hostEl,
     message: 'Added.',
-    onUndo: async () => {
-      await api(`${coreBase()}/nodes/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      await ctx.loadStage();
-    },
+    onUndo: undoThis(ctx),
   });
 }
 
 export async function addExisting(ctx, node) {
-  const { local, coreBase, doc, hostEl } = ctx;
-  // Where the user has a door of their own, the change log names the user, so a tool leaves this place alone.
-  const api = ctx.userApi() || ctx.api;
+  const { local, api, coreBase, doc, hostEl } = ctx;
   const parentId = local.activeContainerId;
   const elsewhere = whereItIs(local, node.id);
-  const out = await api(`${coreBase()}/placements`, {
+  await api(`${coreBase()}/placements`, {
     method: 'POST',
     body: { parent_id: parentId, child_id: node.id, order_idx: nextChildOrderIndex(local.placements, parentId) },
   });
   await ctx.loadStage();
-  const placementId = out?.placement?.id;
   showUndoToast({
     doc,
     hostEl,
     message: `Added "${node.title || 'Untitled'}".${elsewhere ? ' It is still everywhere else it was.' : ''}`,
-    onUndo: async () => {
-      if (placementId) await api(`${coreBase()}/placements/${encodeURIComponent(placementId)}`, { method: 'DELETE' });
-      await ctx.loadStage();
-    },
+    onUndo: undoThis(ctx),
   });
 }
 

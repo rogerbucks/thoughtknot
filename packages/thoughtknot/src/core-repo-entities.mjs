@@ -21,6 +21,22 @@ function toJsonStr(val, fallback = '{}') {
   return typeof val === 'string' ? val : canonicalJson(val);
 }
 
+function logNew(db, ctx, tableName, recordId, row) {
+  logRevision(db, {
+    txId: ctx.txId,
+    entryKind: 'snapshot',
+    recordRev: 1,
+    tableName,
+    recordId,
+    op: 'insert',
+    diff: row,
+    recordedAt: ctx.now,
+    source: ctx.source,
+    actorKind: ctx.actorKind,
+    actorId: ctx.actorId,
+  });
+}
+
 export function createEdgeRecord(studioDb, input, ctx) {
   assertNonEmptyString(input?.from_id, 'from_id');
   assertNonEmptyString(input?.to_id, 'to_id');
@@ -124,19 +140,7 @@ export function createPlacementRecord(studioDb, input, ctx) {
         @tab_order, @frozen_snapshot_id, @properties_json, @created_by_kind, @rev
       )`,
     ).run(row);
-    logRevision(db, {
-      txId: ctx.txId,
-      entryKind: 'snapshot',
-      recordRev: 1,
-      tableName: 'placements',
-      recordId: id,
-      op: 'insert',
-      diff: row,
-      recordedAt: ctx.now,
-      source: ctx.source,
-      actorKind: ctx.actorKind,
-      actorId: ctx.actorId,
-    });
+    logNew(db, ctx, 'placements', id, row);
     return db.prepare('SELECT * FROM placements WHERE id = ?').get(id);
   }).result;
 }
@@ -206,19 +210,7 @@ export function createSpanRecord(studioDb, input, ctx) {
       `INSERT INTO spans (span_id, node_id, blob_id, source_file, span_type, locator_json, excerpt_sha256, created_at)
        VALUES (@span_id, @node_id, @blob_id, @source_file, @span_type, @locator_json, @excerpt_sha256, @created_at)`,
     ).run(row);
-    logRevision(db, {
-      txId: ctx.txId,
-      entryKind: 'snapshot',
-      recordRev: 1,
-      tableName: 'spans',
-      recordId: spanId,
-      op: 'insert',
-      diff: row,
-      recordedAt: ctx.now,
-      source: ctx.source,
-      actorKind: ctx.actorKind,
-      actorId: ctx.actorId,
-    });
+    logNew(db, ctx, 'spans', spanId, row);
     return db.prepare('SELECT * FROM spans WHERE span_id = ?').get(spanId);
   }).result;
 }
@@ -337,7 +329,10 @@ export function createViewOverrideRecord(studioDb, input, ctx) {
       ctx.actorKind,
       ctx.now,
     );
-    return db.prepare('SELECT * FROM view_overrides WHERE id = ?').get(id);
+    const row = db.prepare('SELECT * FROM view_overrides WHERE id = ?').get(id);
+    const { deleted_at: _live, ...saved } = row;
+    logNew(db, ctx, 'view_overrides', id, saved);
+    return row;
   }).result;
 }
 

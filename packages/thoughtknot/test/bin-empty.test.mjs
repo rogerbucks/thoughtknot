@@ -84,7 +84,7 @@ test('an item with everything on it leaves no trace of its words, and its conten
 
   repo.softDeleteNode('beds');
   assert.ok(fx.isKept(rel) && fs.existsSync(blobFile), 'in the bin, its files are kept');
-  assert.deepEqual(fx.empty(), { removed: 1, kept: 0, files_left: 0 });
+  assert.deepEqual(fx.empty(), { removed: 1, kept: 0, media_kept: 0, files_left: 0 });
   assert.doesNotMatch(fx.everything(), new RegExp(WORD));
   assert.deepEqual([fx.isKept(rel), fs.existsSync(blobFile)], [false, false]);
   assert.equal(listBin(db).count, 0);
@@ -160,6 +160,44 @@ test('a file stays while anything else uses it: a note, an item still in the bin
   assert.deepEqual(files.map(fx.isKept), [true, true, true, false]);
 });
 
+test('media that a frozen copy may need stays and is said to, and goes once no frozen copy is left', (t) => {
+  const fx = start(t);
+  const blob = new ResearchBlobStore(path.dirname(fx.dirs.blobsDir)).put(Buffer.from('rose'), { ext: 'png' });
+  const isThere = () => fs.existsSync(path.join(path.dirname(fx.dirs.blobsDir), blob.relPath));
+  for (const id of ['beds', 'other']) fx.note(id);
+  fx.repo.registerBlob(blob);
+  fx.repo.attachBlobToNode('beds', blob.blobId);
+  freezeContainerSnapshot(fx.db, { rootNodeId: 'beds' });
+  freezeContainerSnapshot(fx.db, { rootNodeId: 'other' });
+  fx.repo.softDeleteNode('beds');
+  assert.deepEqual([fx.empty().media_kept, isThere()], [1, true]);
+  assert.deepEqual([fx.empty().media_kept, isThere()], [0, true], 'it is only said once');
+  fx.repo.softDeleteNode('other');
+  assert.deepEqual([fx.empty().media_kept, isThere()], [0, false]);
+});
+
+test('what another program deletes while the list is being made is not removed with it', (t) => {
+  const fx = start(t);
+  for (const id of ['seen', 'late']) fx.note(id);
+  fx.repo.softDeleteNode('seen');
+  const prepare = fx.db.db.prepare.bind(fx.db.db);
+  const mock = t.mock.method(fx.db.db, 'prepare', (sql) => {
+    const query = prepare(sql);
+    if (!sql.includes('WHERE deleted_at IS NOT NULL ORDER BY')) return query;
+    return { all: () => (mock.mock.restore(), [query.all(), fx.repo.softDeleteNode('late')][0]) };
+  });
+  const { items, as_at } = listBin(fx.db);
+  assert.deepEqual(
+    items.map((n) => n.id),
+    ['seen'],
+  );
+  assert.equal(fx.empty(as_at).removed, 1);
+  assert.deepEqual(
+    listBin(fx.db).items.map((n) => n.id),
+    ['late'],
+  );
+});
+
 test('another note keeps its timeline when the sound it played is removed', (t) => {
   const fx = start(t);
   for (const id of ['plan', 'gate']) fx.note(id);
@@ -181,9 +219,9 @@ test('an item stays while a place on show is held to a frozen copy of it', (t) =
   const snap = fx.repo.createSnapshot({ rootNodeId: 'beds', payload: { title: 'Beds' } });
   fx.repo.createPlacement({ id: 'p', parent_id: 'plan', child_id: 'gate', frozen_snapshot_id: snap.id });
   fx.repo.softDeleteNode('beds');
-  assert.deepEqual(fx.empty(), { removed: 0, kept: 1, files_left: 0 });
+  assert.deepEqual(fx.empty(), { removed: 0, kept: 1, media_kept: 0, files_left: 0 });
   fx.repo.softDeleteNode('gate');
-  assert.deepEqual(fx.empty(), { removed: 2, kept: 0, files_left: 0 });
+  assert.deepEqual(fx.empty(), { removed: 2, kept: 0, media_kept: 0, files_left: 0 });
 });
 
 test('a failure half way changes nothing, and a file that could not be removed goes the next time', (t) => {
@@ -204,7 +242,7 @@ test('a failure half way changes nothing, and a file that could not be removed g
   t.mock.method(fs, 'rmSync', () => {
     throw new Error('busy');
   });
-  assert.deepEqual(fx.empty(), { removed: 2, kept: 0, files_left: 1 });
+  assert.deepEqual(fx.empty(), { removed: 2, kept: 0, media_kept: 0, files_left: 1 });
   t.mock.restoreAll();
   assert.ok(fx.isKept(rel));
   assert.equal(fx.empty().files_left, 0);

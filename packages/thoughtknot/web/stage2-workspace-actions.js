@@ -12,6 +12,7 @@ import { buildMaps, changeFilter, clearFilter, listAreas, scopeActiveContainer }
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
+import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 function safePropsObj(raw) {
@@ -227,7 +228,9 @@ export function renderTimelineSection(ctx, activeNode, nodesById) {
           nextState: next,
         });
         local.lastRecordedState = next;
-        for (const c of diffCues) await api(`${coreBase()}/timeline-cues`, { method: 'POST', body: c });
+        await ctx.asStep(async () => {
+          for (const c of diffCues) await api(`${coreBase()}/timeline-cues`, { method: 'POST', body: c });
+        });
         await loadStage();
         setStatus(`Recorded step ${nextStep + 1}.`);
       },
@@ -270,10 +273,7 @@ export async function handleDropCapture(ctx, plan) {
     doc,
     hostEl,
     message: `Captured ${createdIds.length} item(s).`,
-    onUndo: async () => {
-      for (const id of createdIds) await api(`${coreBase()}/nodes/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      await loadStage();
-    },
+    onUndo: undoThis(ctx),
   });
 }
 

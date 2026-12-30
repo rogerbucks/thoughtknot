@@ -15,6 +15,8 @@ import { SEALED_SUFFIX, isStoredFileRel } from './stored-files.mjs';
 
 /** Files still to remove. Kept with the vault, so that a removal which was cut short is finished the next time. */
 const TO_REMOVE = 'bin_files_to_remove';
+/** Media that only a frozen copy may still need. It is looked at again each time the bin is emptied. */
+const MEDIA_HELD = 'bin_media_held';
 /** A file's name as the whole of a value. In a frozen copy the quotes around it have a backslash before them. */
 const FILE_IN_TEXT = /"((?:media|notes|extracted|proposals)\/[^"\\]+)\\?"/g;
 const SAFE_TABLE = /^[a-z][a-z0-9_]{0,63}$/;
@@ -187,7 +189,7 @@ function removeNodes(db, nodes, log) {
   }
 }
 
-/** Forgets media that nothing uses any more, and says which files held it. */
+/** Forgets media that nothing uses any more, and says which files held it. Media that a frozen copy may need is `held`. */
 function dropUnusedBlobs(db, blobIds, blobsDir) {
   const isUsed = db.prepare(
     `SELECT 1 WHERE EXISTS (SELECT 1 FROM node_blobs WHERE blob_id = @id)
@@ -197,9 +199,13 @@ function dropUnusedBlobs(db, blobIds, blobsDir) {
   const pinned = db.prepare(
     'SELECT 1 FROM blobs WHERE blob_id = ? AND pinned_at IS NOT NULL AND EXISTS (SELECT 1 FROM snapshots)',
   );
-  const files = [];
+  const [files, held] = [[], []];
   for (const id of blobIds) {
-    if (isUsed.get({ id }) || pinned.get(id)) continue;
+    if (isUsed.get({ id })) continue;
+    if (pinned.get(id)) {
+      held.push(id);
+      continue;
+    }
     db.prepare('DELETE FROM blobs WHERE blob_id = ?').run(id);
     if (!/^[a-f0-9]{64}$/.test(id)) continue;
     const dir = blobsDir.endsWith('private') ? '' : id.slice(0, 2);
@@ -207,17 +213,17 @@ function dropUnusedBlobs(db, blobIds, blobsDir) {
     const names = fs.existsSync(abs) ? fs.readdirSync(abs).filter((name) => name.startsWith(`${id}.`)) : [];
     files.push(...names.map((name) => `blobs/${path.posix.join(dir, name)}`));
   }
-  return files;
+  return { files, held };
 }
 
-const waiting = (db) =>
-  JSON.parse(db.prepare('SELECT value FROM vault_meta WHERE key = ?').get(TO_REMOVE)?.value || '[]');
+const waiting = (db, key = TO_REMOVE) =>
+  JSON.parse(db.prepare('SELECT value FROM vault_meta WHERE key = ?').get(key)?.value || '[]');
 
-function keepWaiting(db, names) {
-  if (names.length === 0) return void db.prepare('DELETE FROM vault_meta WHERE key = ?').run(TO_REMOVE);
+function keepWaiting(db, names, key = TO_REMOVE) {
+  if (names.length === 0) return void db.prepare('DELETE FROM vault_meta WHERE key = ?').run(key);
   db.prepare(
     'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-  ).run(TO_REMOVE, JSON.stringify([...new Set(names)]));
+  ).run(key, JSON.stringify([...new Set(names)]));
 }
 
 /**
@@ -309,8 +315,11 @@ export function emptyBin(studioDb, { asAt, zoneDir, blobsDir }, rawCtx = {}) {
         // The search index keeps words of removed rows until its parts are merged.
         db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')");
       }
-      keepWaiting(db, [...waiting(db), ...files, ...dropUnusedBlobs(db, blobIds, blobsDir)]);
-      return { removed: going.length, kept: items.length - going.length };
+      const blobs = dropUnusedBlobs(db, new Set([...blobIds, ...waiting(db, MEDIA_HELD)]), blobsDir);
+      keepWaiting(db, [...waiting(db), ...files, ...blobs.files]);
+      keepWaiting(db, blobs.held, MEDIA_HELD);
+      const media_kept = blobs.held.filter((id) => blobIds.has(id)).length;
+      return { removed: going.length, kept: items.length - going.length, media_kept };
     }).result;
     clearLog(studioDb.db);
   } finally {

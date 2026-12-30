@@ -597,7 +597,7 @@ test('the user reaches the bin over HTTP', async (t) => {
   await call('DELETE', '/nodes/gate');
   const { as_at, backups } = await call('GET', '/bin');
   assert.deepEqual(backups, []);
-  assert.deepEqual(await call('POST', '/bin/empty', { as_at }), { removed: 1, kept: 0, files_left: 0 });
+  assert.deepEqual(await call('POST', '/bin/empty', { as_at }), { removed: 1, kept: 0, media_kept: 0, files_left: 0 });
   assert.equal((await call('GET', '/bin')).count, 0);
 });
 
