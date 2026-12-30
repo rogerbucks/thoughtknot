@@ -2,6 +2,7 @@
 
 import { barButton, panelButton } from './note-screen-menus.js';
 import { renderItemPanel } from './note-screen-panels.js';
+import { pressDelete, removeChoices } from './note-screen-remove.js';
 
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
 export function placeItemBar(ctx, screen) {
@@ -24,6 +25,16 @@ export function placeItemBar(ctx, screen) {
     (p) => !p.deleted_at && p.parent_id === local.activeContainerId && p.child_id === id,
   );
   renderItemPanel(ctx, screen.body.item, { node, placement, eff: view.eff, run: screen.run });
+  const choices = removeChoices(ctx, node, placement);
+  const remove = barButton(doc, {
+    key: 'item-bar-delete',
+    label: 'Delete',
+    text: 'Delete',
+    iconName: 'bin',
+    menu: choices.notes > 1,
+    run: (button) => pressDelete(ctx, screen, { node, place: placement, button }),
+  });
+  remove.dataset.panel = 'remove';
   ui.itemBar.setAttribute('role', 'toolbar');
   ui.itemBar.setAttribute('aria-label', node.title || 'Selected item');
   ui.itemBar.append(
@@ -37,6 +48,7 @@ export function placeItemBar(ctx, screen) {
       run: () => ctx.setDetails(!local.detailsOpen),
     }),
     panelButton(screen, doc, 'item-more', 'item', { label: 'More for this item', text: 'More', iconName: 'more' }),
+    ...(choices.canDelete ? [remove] : []),
     barButton(doc, {
       key: 'item-clear',
       label: 'Unselect',

@@ -67,6 +67,7 @@ async function createThing(ctx, type, action, after = null) {
 export async function addExisting(ctx, node) {
   const { local, api, coreBase, doc, hostEl } = ctx;
   const parentId = local.activeContainerId;
+  const elsewhere = whereItIs(local, node.id);
   const out = await api(`${coreBase()}/placements`, {
     method: 'POST',
     body: { parent_id: parentId, child_id: node.id, order_idx: nextChildOrderIndex(local.placements, parentId) },
@@ -76,7 +77,7 @@ export async function addExisting(ctx, node) {
   showUndoToast({
     doc,
     hostEl,
-    message: `Added "${node.title || 'Untitled'}". It is still everywhere else it was.`,
+    message: `Added "${node.title || 'Untitled'}".${elsewhere ? ' It is still everywhere else it was.' : ''}`,
     onUndo: async () => {
       if (placementId) await api(`${coreBase()}/placements/${encodeURIComponent(placementId)}`, { method: 'DELETE' });
       await ctx.loadStage();

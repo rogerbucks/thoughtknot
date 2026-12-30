@@ -136,6 +136,46 @@ test('Back returns to the same place, with the item that was opened still select
   assert.ok(fx.item('diary').focused, 'the keyboard carries on from the same item');
 });
 
+test('Back goes to the note this one was opened from, even when another note holds it', async () => {
+  const nodes = [...NODES, holder('shed'), plain('tools')];
+  const placements = [
+    ...PLACEMENTS,
+    { id: 'p-shed', parent_id: 'garden', child_id: 'shed', order_idx: 4, rev: 1 },
+    { id: 'p-tools-1', parent_id: 'empty', child_id: 'tools', order_idx: 0, rev: 1 },
+    { id: 'p-tools-2', parent_id: 'shed', child_id: 'tools', order_idx: 0, rev: 1 },
+  ];
+  const fx = await open('garden', { nodes, placements });
+  const seen = [];
+  await fx.press(fx.item('shed'));
+  await fx.press(fx.item('tools'));
+  await fx.press(fx.byKey('item-open'));
+  for (let i = 0; i < 2; i += 1) {
+    await fx.press(fx.byKey('back'));
+    seen.push(fx.ws.getActiveContainerId());
+  }
+  assert.deepEqual(seen, ['shed', 'garden']);
+});
+
+test('a drawing on a plain note belongs to the note itself, so it always shows', async () => {
+  const fx = await open('diary');
+  fx.ws.toggleInkDrawMode(true);
+  const [surface] = fx.byClass('tk-stage2-body');
+  const at = (x) => ({ target: surface, clientX: x, clientY: x });
+  surface.dispatch('pointerdown', at(10));
+  surface.dispatch('pointermove', at(40));
+  surface.dispatch('pointermove', at(90));
+  surface.dispatch('pointerup', at(90));
+  await settle();
+  assert.match(JSON.stringify(fx.calls), /"anchor_space":"element"/);
+});
+
+test('a map inside a note offers to freeze it only to the user', async () => {
+  const nodes = [...NODES, holder('beds', { kind: 'map', default_layout: 'spatial' })];
+  const placements = [...PLACEMENTS, { id: 'p-beds', parent_id: 'garden', child_id: 'beds', order_idx: 5, rev: 1 }];
+  const offers = async (host) => (await open('garden', { nodes, placements, host })).words().includes('Freeze as-at');
+  assert.deepEqual([await offers({}), await offers({ userApi: () => null })], [true, false]);
+});
+
 test('Enter opens the item that has the focus, but not while its title is being typed', async () => {
   const fx = await open('garden');
   const el = fx.item('diary');

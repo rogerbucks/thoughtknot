@@ -5,6 +5,7 @@ import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
 
@@ -150,10 +151,37 @@ function renderOneUnsaved(ctx, key, unsaved) {
   ];
 }
 
+const MAX_STEPS = 50;
+
+/** Where Back goes: the note this one was opened from, or the one that holds it. */
+export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
+  const { local } = ctx;
+  const step = local.steps.at(-1);
+  if (step && step.to === local.activeContainerId) {
+    if (isAllAreas(step.from)) return { id: step.from, title: ALL_AREAS_LABEL };
+    const from = local.nodes.find((n) => n.id === step.from && !n.deleted_at);
+    if (from) return { id: from.id, title: from.title || 'Untitled' };
+  }
+  return trail.at(-2) || null;
+}
+
+/** Keeps the way back. A jump up the path that skips it starts again from there. */
+function recordStep(local, id, back) {
+  const last = local.steps.at(-1);
+  if (last && last.to !== local.activeContainerId) local.steps = [];
+  if (back) {
+    const at = local.steps.findLastIndex((s) => s.from === id);
+    local.steps = at > -1 ? local.steps.slice(0, at) : [];
+  } else if (id !== local.activeContainerId) {
+    local.steps = [...local.steps, { from: local.activeContainerId, to: id }].slice(-MAX_STEPS);
+  }
+}
+
 /** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
 export function openNote(ctx, id, back) {
   const { local, ui } = ctx;
   const plain = local.nodes.find((n) => n.id === id)?.role === 'element';
+  recordStep(local, id, back);
   local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
   const was = (back && local.leftAt.get(id)) || { top: 0, item: null };
   Object.assign(local, { activeContainerId: id, selectedNodeId: was.item, activeOverride: null, returnTop: was.top });

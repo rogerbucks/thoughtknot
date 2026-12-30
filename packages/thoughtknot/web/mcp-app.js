@@ -1959,7 +1959,7 @@
       if (typeof confirmFn === 'function') {
         const ok = await confirmFn({
           title: 'Delete record?',
-          message: `Delete ${collection}/${rec.id}? You can inspect history after deletion.`,
+          message: `Delete ${collection}/${rec.id}? You can put it back from the Bin.`,
           confirmLabel: 'Delete',
           danger: true,
         });

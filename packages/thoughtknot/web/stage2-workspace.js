@@ -28,7 +28,7 @@ import {
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
 import { ALL_AREAS, isAllAreas } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
-import { acceptDrops, arrive, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
+import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { placeItemBar } from './note-screen-item.js';
 import {
@@ -303,6 +303,7 @@ export function createStage2Workspace({
       placeItemBar(ctx, ctx.screen);
     },
     openNote: (id, { back = false } = {}) => openNote(ctx, id, back),
+    backTo: () => backTo(ctx),
     saveTitle: (id, title) => saveTitle(ctx, id, title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
     onFilterByTag: (tag) => (

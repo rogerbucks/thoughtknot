@@ -4,11 +4,13 @@
 import { attachContainerNav } from './container-nav-bar.js';
 import { computeContainerFitScale, measureContentSize } from './container-nav-bar-core.js';
 import { renderAddPanel } from './note-screen-add.js';
-import { canHoldItems, renderUnsaved } from './note-page.js';
+import { openList } from './note-screen-bin.js';
+import { backTo, canHoldItems, renderUnsaved } from './note-page.js';
 import { followItem } from './note-screen-item.js';
 import { renderCheckBox } from './note-screen-check.js';
 import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
+import { placesOf } from './note-screen-remove.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -109,6 +111,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     item: panels.add('item', 'This item'),
     menu: panels.add('menu', 'Menu'),
     check: panels.add('check', 'Check'),
+    remove: panels.add('remove', 'Delete'),
+    bin: panels.add('bin', 'Bin'),
+    loose: panels.add('loose', 'Not in any note'),
   };
   body.options.appendChild(menuHeading(doc, 'Filter'));
   add('filterHost', 'tk-focus-host', body.options);
@@ -133,7 +138,15 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
       ctx.setStatus?.(`That did not work: ${err.message}`);
     }
   };
-  Object.assign(screen, { panels, body, run });
+  // On a phone the toolbar has no More button, so its panels open from Tools.
+  const moreButton = () => {
+    const find = (bar, key) => bar.querySelector?.(`[data-k="${key}"]`);
+    const wide = find(ui.toolbar, 'more');
+    return wide?.offsetParent ? wide : find(ui.phoneBar, 'p-more') || wide;
+  };
+  const canHoldHere = () => canHoldItems(screen.lastView?.activeNode);
+  Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
+  ctx.openList = (key) => openList(ctx, screen, key);
   ctx.setDetails = (open) => {
     local.detailsOpen = Boolean(open);
     host.onToggleDetails?.(local.detailsOpen);
@@ -184,7 +197,7 @@ function renderTopBar(ctx, screen, view) {
   const { trail, eff, onNavigate } = view;
   const { host } = screen;
   ui.toolbar.textContent = '';
-  const up = trail.at(-2);
+  const up = backTo(ctx, trail);
   if (up) {
     const label = `Back to ${up.title}`;
     ui.toolbar.appendChild(barButton(doc, { key: 'back', label, iconName: 'back', run: () => onNavigate(up.id) }));
@@ -341,6 +354,11 @@ function drawAdd(ctx, screen) {
 export function renderNoteScreen(ctx, screen, view) {
   const { doc, ui, local, hostEl } = ctx;
   screen.lastView = view;
+  // The note it was opened from, when it is in that one, and otherwise the one above it.
+  const above = [backTo(ctx, view.trail), view.trail.at(-2)].filter(Boolean);
+  const placeIn = (note) => placesOf(local, view.activeNode.id).find((p) => p.parent_id === note.id);
+  const placedIn = above.find(placeIn) || view.trail.at(-2) || null;
+  const place = placedIn && placeIn(placedIn);
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
     renderSubline(ctx, view);
@@ -351,6 +369,8 @@ export function renderNoteScreen(ctx, screen, view) {
       run: screen.run,
       activeNode: view.activeNode,
       nav: ui.nav,
+      place,
+      placedIn,
       commands: () => ctx.slashPalette.open('/'),
     });
     if (screen.panels.current() !== 'add') drawAdd(ctx, screen);

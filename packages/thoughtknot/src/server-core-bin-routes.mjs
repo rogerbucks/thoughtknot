@@ -1,5 +1,6 @@
 // HTTP routes for the bin (#3359). An assistant is refused on all of them, so it never learns what the bin holds.
-import { listBin, listNotInAnyNote, putBackNode } from './core-repo-bin.mjs';
+import { listBin, listNotInAnyNote } from './core-repo-bin-lists.mjs';
+import { putBackNode } from './core-repo-bin.mjs';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';

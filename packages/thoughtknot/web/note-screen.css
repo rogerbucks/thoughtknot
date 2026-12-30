@@ -388,7 +388,9 @@
 }
 
 .tk-nm-options,
-.tk-nm-search {
+.tk-nm-search,
+.tk-nm-bin,
+.tk-nm-loose {
   width: min(460px, calc(100% - 16px));
 }
 
@@ -710,6 +712,52 @@
   background: none;
   color: inherit;
   text-decoration: underline;
+}
+
+/* A panel opens at the right, so a message moves to the left of it. */
+@media (min-width: 1001px) {
+  .tk-note-screen:has(.tk-nm:not([hidden])) .tk-undo-toast {
+    left: 16px;
+    max-width: calc(100% - 510px);
+    transform: none;
+  }
+}
+
+/* The Bin, and Not in any note */
+.tk-bin-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-bin-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 10px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-bin-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.tk-bin-title,
+.tk-bin-hint {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.tk-bin-hint {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-bin-row .tk-nb {
+  flex: none;
+  color: var(--tk-brand);
+  font-weight: 600;
 }
 
 /* Browser app: while a note is open, only the row of views stays above it. */

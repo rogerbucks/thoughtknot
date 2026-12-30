@@ -325,17 +325,22 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
           : { properties_json: { ...safePropsObj(n.properties_json), [field]: value } };
       return patchNode(id, patch);
     },
-    onFreezeSnapshot: async ({ rootNodeId: mapId, placement }) => {
-      // Only the user can keep a copy, so it goes in as their own request.
-      const userApi = ctx.userApi();
-      if (!userApi) return void setStatus('Only you can do this, in ThoughtKnot itself.');
-      await userApi(`${coreBase()}/snapshots`, {
-        method: 'POST',
-        body: { freeze: true, root_node_id: mapId, placement_id: placement.id, expected_placement_rev: placement.rev },
-      });
-      await loadStage();
-      setStatus('The map in this note will stay as it is now.');
-    },
+    // Only the user can keep a copy, so an assistant's window does not offer it.
+    onFreezeSnapshot:
+      ctx.userApi?.() &&
+      (async ({ rootNodeId: mapId, placement }) => {
+        await ctx.userApi()(`${coreBase()}/snapshots`, {
+          method: 'POST',
+          body: {
+            freeze: true,
+            root_node_id: mapId,
+            placement_id: placement.id,
+            expected_placement_rev: placement.rev,
+          },
+        });
+        await loadStage();
+        setStatus('The map in this note will stay as it is now.');
+      }),
     onSeekTimestamp: (ms) => local.player?.seek(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,
