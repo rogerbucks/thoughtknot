@@ -1,0 +1,279 @@
+// Tier 2 MCP handlers for thoughtknot_propose_container and thoughtknot_propose_placements (#3263).
+// Enforces Content != Placement != Layout, Tier 2 isolation, cycle checks, and AI-only replacement safety.
+
+import crypto from 'node:crypto';
+import { promoteNodeToContainer } from './core-constraints.mjs';
+import { nowUtcZ } from './core-repo-helpers.mjs';
+import {
+  ZONE,
+  applyPlacementsTx,
+  assertNoOfficial,
+  assertNotPrivate,
+  cleanProps,
+  resolveLiveNode,
+  upsertContainerNodeTx,
+  validateChildren,
+} from './mcp-container-tools-helpers.mjs';
+import {
+  CONTAINER_CHROME,
+  CONTAINER_KINDS,
+  CONTAINER_LAYOUTS,
+  NESTING_STYLES,
+  PLACEMENT_MODES,
+} from './mcp-container-tools-schema.mjs';
+import { MAX_TEXT_BYTES } from './mcp-text-format.mjs';
+import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
+
+const KIND_SET = new Set(CONTAINER_KINDS);
+const LAYOUT_SET = new Set(CONTAINER_LAYOUTS);
+const CHROME_SET = new Set(CONTAINER_CHROME);
+const NESTING_SET = new Set(NESTING_STYLES);
+const MODE_SET = new Set(PLACEMENT_MODES);
+const PROMOTABLE_KINDS = new Set(['note', 'items']);
+
+const okRes = (id, text, structuredContent) => ({
+  jsonrpc: '2.0',
+  id,
+  result: { content: [{ type: 'text', text }], structuredContent },
+});
+
+function requireResearchSqlite(ctx) {
+  const studioDb = ctx?.coordinator?.researchDb;
+  const repo = ctx?.coordinator?.researchRepo;
+  if (!studioDb?.isOpen?.() || !repo) throw new Refusal('unavailable', 'Research SQLite3MC repository is not open.');
+  return { studioDb, repo };
+}
+
+function boundedSummary(header, lines) {
+  const out = [header];
+  let used = Buffer.byteLength(header, 'utf8');
+  for (let i = 0; i < lines.length; i += 1) {
+    const cost = Buffer.byteLength(`\n${lines[i]}`, 'utf8');
+    if (used + cost + 48 > MAX_TEXT_BYTES) {
+      out.push(`... (+${lines.length - i} more truncated)`);
+      break;
+    }
+    out.push(lines[i]);
+    used += cost;
+  }
+  return out.join('\n');
+}
+
+function optNum(val, label, { int = false, pos = false, min = null } = {}) {
+  if (val === undefined || val === null) return null;
+  const n = Number(val);
+  if (!Number.isFinite(n)) throw new Refusal('schema', `${label} must be a finite number.`);
+  if (int && !Number.isInteger(n)) throw new Refusal('schema', `${label} must be an integer.`);
+  if (pos && n <= 0) throw new Refusal('schema', `${label} must be greater than 0.`);
+  if (min !== null && n < min) throw new Refusal('schema', `${label} must be >= ${min}.`);
+  return n;
+}
+
+function normalizeEntries(rawList, field) {
+  if (!Array.isArray(rawList)) throw new Refusal('schema', `${field} must be an array.`);
+  return rawList.map((e, i) => {
+    const p = `${field}[${i}]`;
+    if (!isPlainObject(e)) throw new Refusal('schema', `${p} must be a plain object.`);
+    if (e.zone !== undefined && e.zone !== ZONE) {
+      throw new Refusal('forbidden', 'MCP access is strictly limited to Tier 2 research/; private/ is forbidden.');
+    }
+    assertNoOfficial(e, p);
+    const childRef = typeof e.child_id === 'string' ? e.child_id.trim() : '';
+    if (!childRef) throw new Refusal('schema', `${p}.child_id must be a non-empty string.`);
+    assertNotPrivate(childRef, `${p}.child_id`);
+    return {
+      child_ref: childRef,
+      order_idx: optNum(e.order_idx, `${p}.order_idx`) ?? i,
+      x: optNum(e.x, `${p}.x`),
+      y: optNum(e.y, `${p}.y`),
+      w: optNum(e.w, `${p}.w`, { pos: true }),
+      h: optNum(e.h, `${p}.h`, { pos: true }),
+      col: optNum(e.col, `${p}.col`, { int: true }),
+      col_span: optNum(e.col_span, `${p}.col_span`, { int: true, min: 1 }) ?? 1,
+      row_span: optNum(e.row_span, `${p}.row_span`, { int: true, min: 1 }) ?? 1,
+      tab_order: optNum(e.tab_order, `${p}.tab_order`, { int: true }),
+      section: e.section !== undefined && e.section !== null ? String(e.section).trim() || null : null,
+      properties: cleanProps(e.properties),
+    };
+  });
+}
+
+function parseContainerArgs(args, ctx) {
+  assertNoOfficial(args, 'AI container proposals');
+  const title = typeof args.title === 'string' ? args.title.trim() : '';
+  if (!title) throw new Refusal('schema', 'title must be a non-empty string.');
+  const kind = args.kind ? String(args.kind).trim() : 'container';
+  if (!KIND_SET.has(kind)) throw new Refusal('schema', `Invalid container kind: ${kind}.`);
+  const topic = args.topic ? String(args.topic).trim() : 'workspace-main';
+  assertNotPrivate(topic, 'topic');
+  const defaultLayout =
+    args.default_layout !== undefined && args.default_layout !== null ? String(args.default_layout).trim() : null;
+  if (defaultLayout !== null && !LAYOUT_SET.has(defaultLayout)) {
+    throw new Refusal('schema', `Invalid default_layout: ${defaultLayout}.`);
+  }
+  const defaultChrome = args.default_chrome ?? null;
+  if (defaultChrome !== null && !CHROME_SET.has(defaultChrome)) {
+    throw new Refusal('schema', `Invalid default_chrome: ${String(defaultChrome)}.`);
+  }
+  const nestingStyle = args.nesting_style ?? null;
+  if (nestingStyle !== null && !NESTING_SET.has(nestingStyle)) {
+    throw new Refusal('schema', `Invalid nesting_style: ${String(nestingStyle)}.`);
+  }
+  const containerId =
+    args.id !== undefined && args.id !== null && String(args.id).trim() !== ''
+      ? String(args.id).trim()
+      : typeof ctx.makeId === 'function'
+        ? ctx.makeId(kind)
+        : `${kind}-${crypto.randomUUID().slice(0, 8)}`;
+  assertNotPrivate(containerId, 'id');
+  if (!isSafeId(containerId)) throw new Refusal('schema', `Invalid container id: ${containerId}.`);
+  return {
+    containerId,
+    kind,
+    title,
+    topic,
+    defaultLayout,
+    defaultChrome,
+    nestingStyle,
+    summary: args.summary !== undefined ? String(args.summary) : undefined,
+    note: args.note !== undefined ? String(args.note) : undefined,
+    tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
+    properties: cleanProps(args.properties),
+    children: args.children !== undefined ? normalizeEntries(args.children, 'children') : [],
+  };
+}
+
+function handleProposeContainer(id, args, ctx) {
+  const { studioDb } = requireResearchSqlite(ctx);
+  const spec = parseContainerArgs(args, ctx);
+  const now = nowUtcZ();
+  const txId = crypto.randomUUID();
+  const out = studioDb.writeImmediate((db) => {
+    const existing = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(spec.containerId);
+    if (existing && existing.role !== 'container') {
+      throw new Refusal(
+        'schema',
+        `Existing node "${spec.containerId}" is role="${existing.role}". Use thoughtknot_propose_placements with promoteParent=true.`,
+      );
+    }
+    const children = validateChildren(db, spec.containerId, spec.children);
+    const { action, node } = upsertContainerNodeTx(db, existing, spec, now, txId);
+    const txOut = applyPlacementsTx(db, { parentId: node.id, entries: children, mode: 'upsert', now, txId });
+    return { action, node, txOut };
+  }).result;
+  if (typeof ctx.recordJournal === 'function') {
+    ctx.recordJournal({
+      collection: 'containers',
+      recordId: out.node.id,
+      action: out.action,
+      summary: `${out.action === 'update' ? 'Updated' : 'Proposed'} container "${out.node.title}" (${out.txOut.active.length} placements)`,
+    });
+  }
+  const style = [
+    `layout=${out.node.default_layout}`,
+    out.node.default_chrome && `chrome=${out.node.default_chrome}`,
+    out.node.nesting_style && `nesting=${out.node.nesting_style}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const header = `${out.action === 'update' ? 'Updated' : 'Created'} container ${out.node.id} (${out.node.kind}, topic=${out.node.topic}, ${style}, trust_status="${out.node.trust_status}", created_by_kind="${out.node.created_by_kind}") with ${out.txOut.active.length} placement(s) (+${out.txOut.created.length} created, ${out.txOut.updated.length} updated).`;
+  const lines = out.txOut.active.map((p) => `- ${p.order_idx}. ${p.child_id} (${p.id})`);
+  return okRes(id, boundedSummary(header, lines), {
+    zone: ZONE,
+    action: out.action,
+    id: out.node.id,
+    kind: out.node.kind,
+    role: out.node.role,
+    topic: out.node.topic,
+    title: out.node.title,
+    default_layout: out.node.default_layout,
+    default_chrome: out.node.default_chrome,
+    nesting_style: out.node.nesting_style,
+    trust_status: out.node.trust_status,
+    created_by_kind: out.node.created_by_kind,
+    placement_count: out.txOut.active.length,
+    created_placement_count: out.txOut.created.length,
+    updated_placement_count: out.txOut.updated.length,
+    protected_placement_ids: out.txOut.protectedIds,
+    container: out.node,
+    placements: out.txOut.active,
+  });
+}
+
+function handleProposePlacements(id, args, ctx) {
+  const { studioDb, repo } = requireResearchSqlite(ctx);
+  assertNoOfficial(args, 'AI placement proposals');
+  const parentRef = typeof args.parent_id === 'string' ? args.parent_id.trim() : '';
+  if (!parentRef) throw new Refusal('schema', 'parent_id must be a non-empty string.');
+  assertNotPrivate(parentRef, 'parent_id');
+  const mode = args.mode ? String(args.mode).trim() : 'upsert';
+  if (!MODE_SET.has(mode)) throw new Refusal('schema', `Invalid placement mode: ${mode}.`);
+  const promoteLayout = args.default_layout ? String(args.default_layout).trim() : 'flow';
+  if (!LAYOUT_SET.has(promoteLayout)) throw new Refusal('schema', `Invalid default_layout: ${promoteLayout}.`);
+  const entries = normalizeEntries(args.placements, 'placements');
+  const now = nowUtcZ();
+  const txId = crypto.randomUUID();
+
+  let parentNode = resolveLiveNode(studioDb.db, parentRef);
+  if (!parentNode) throw new Refusal('not_found', `Parent node not found in research/: ${parentRef}`);
+  validateChildren(studioDb.db, parentNode.id, entries);
+  let promoted = false;
+  if (parentNode.role !== 'container') {
+    if (!args.promoteParent) {
+      throw new Refusal(
+        'schema',
+        `Placement parent_id must be a container (role="container"), got role="${parentNode.role}" for ${parentNode.id}. Set promoteParent=true for note/items elements.`,
+      );
+    }
+    if (parentNode.role !== 'element' || !PROMOTABLE_KINDS.has(String(parentNode.kind || '').toLowerCase())) {
+      throw new Refusal(
+        'schema',
+        `Only note/items elements may be promoted to container (got role="${parentNode.role}", kind="${parentNode.kind}").`,
+      );
+    }
+    parentNode = promoteNodeToContainer(
+      studioDb,
+      repo,
+      parentNode.id,
+      { default_layout: promoteLayout },
+      { actorKind: 'ai', source: 'mcp', now, txId },
+    );
+    promoted = true;
+  }
+  const txOut = studioDb.writeImmediate((db) =>
+    applyPlacementsTx(db, {
+      parentId: parentNode.id,
+      entries: validateChildren(db, parentNode.id, entries),
+      mode,
+      now,
+      txId,
+    }),
+  ).result;
+  const protTag = txOut.protectedIds.length ? `, ${txOut.protectedIds.length} human protected` : '';
+  const header = `Updated placements for ${parentNode.id}${promoted ? ' [promoted]' : ''} (mode=${mode}, layout=${parentNode.default_layout || 'flow'}, trust_status="not checked", created_by_kind="ai"): +${txOut.created.length} created, ${txOut.updated.length} updated, ${txOut.removed.length} removed${protTag}.`;
+  const lines = txOut.active.map((p) => `- ${p.order_idx}. ${p.child_id} (${p.id}, by=${p.created_by_kind})`);
+  return okRes(id, boundedSummary(header, lines), {
+    zone: ZONE,
+    parent_id: parentNode.id,
+    mode,
+    promoted,
+    trust_status: 'not checked',
+    created_by_kind: 'ai',
+    placement_count: txOut.active.length,
+    created_count: txOut.created.length,
+    updated_count: txOut.updated.length,
+    removed_count: txOut.removed.length,
+    protected_count: txOut.protectedIds.length,
+    placements: txOut.active,
+    created_placement_ids: txOut.created.map((p) => p.id),
+    updated_placement_ids: txOut.updated.map((p) => p.id),
+    removed_placement_ids: txOut.removed,
+    protected_placement_ids: txOut.protectedIds,
+  });
+}
+
+export function handleContainerToolCall(id, toolName, args, ctx) {
+  if (toolName === 'thoughtknot_propose_container') return handleProposeContainer(id, args, ctx);
+  if (toolName === 'thoughtknot_propose_placements') return handleProposePlacements(id, args, ctx);
+  return null;
+}
