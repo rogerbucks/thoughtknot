@@ -3,10 +3,12 @@
 import { barButton, panelButton } from './note-screen-menus.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { pressDelete, removeChoices } from './note-screen-remove.js';
+import { markUsed } from './note-screen-used.js';
 
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
 export function placeItemBar(ctx, screen) {
   const { doc, ui, local, hostEl } = ctx;
+  markUsed(ctx);
   const view = screen.lastView;
   for (const el of ui.treeHost.querySelectorAll?.('.is-selected') || []) el.classList.remove('is-selected');
   const id = local.selectedNodeId;
@@ -59,6 +61,10 @@ export function placeItemBar(ctx, screen) {
       },
     }),
   );
+  if (local.bringIntoView === id) {
+    local.bringIntoView = null;
+    el.scrollIntoView?.({ block: 'center' });
+  }
   holdBeside(ctx, el);
 }
 

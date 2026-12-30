@@ -664,6 +664,13 @@ test('an assistant can’t undo an add that the user has drawn on, linked or pla
   await fx.mac.patch('/nodes/seeds', 2, { title: 'By hand' });
   assert.equal((await undo({ pick: 'earlier' })).status, 'stuck');
   assert.equal(fx.node('seeds').title, 'By hand');
+  await fx.ai('PATCH', `/nodes/diary?${by}`, { expected_rev: 1, patch: { title: 'By a tool' } });
+  const { nodes } = await fx.mac.get('/nodes?fingerprints=true');
+  const items = nodes.filter((n) => n.id === 'diary').map(({ id, fingerprint }) => ({ id, fingerprint }));
+  await fx.mac.post('/checks', { note_id: 'garden', items });
+  assert.equal(fx.node('diary').trust_status, 'official');
+  assert.equal((await undo()).status, 'stuck');
+  assert.deepEqual([fx.node('diary').title, fx.node('diary').trust_status], ['By a tool', 'official']);
 });
 
 test('undoing an add names what was put on the item since, and asks nothing once that is undone', async (t) => {

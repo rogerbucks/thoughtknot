@@ -3,12 +3,14 @@
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
+import { namesakes, tellApart, whereItIs } from './note-screen-used.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const MAX_LISTED = 40;
+const MAX_NAMED = 6;
 
 /** Everything that holds `id`, at any depth. Putting one of these inside `id` would make a loop. */
 export function listHolders(id, placements = []) {
@@ -40,13 +42,6 @@ export function listExistingToAdd(local, containerId, query = '') {
           .toLowerCase()
           .includes(q)),
   );
-}
-
-/** Says where an item is, so two with the same name can be told apart. */
-export function whereItIs(local, id) {
-  const held = local.placements.find((p) => !p.deleted_at && p.child_id === id);
-  const parent = held && local.nodes.find((n) => n.id === held.parent_id);
-  return parent ? `in ${parent.title || 'an untitled note'}` : '';
 }
 
 async function createThing(ctx, type, action, after = null) {
@@ -97,7 +92,7 @@ function renderChooser(ctx, body, run) {
         menuRow(doc, {
           key: `have-${n.id}`,
           label: n.title || 'Untitled',
-          hint: whereItIs(local, n.id),
+          hint: tellApart(local, n),
           run: () => run(() => addExisting(ctx, n)),
         }),
       );
@@ -112,12 +107,64 @@ function renderChooser(ctx, body, run) {
   input.focus?.();
 }
 
+/** What to offer for a typed name: the ones that have it first, then a new one, then others that contain it. */
+function renderNamed(ctx, list, name, run) {
+  const { doc, local } = ctx;
+  const parentId = local.activeContainerId;
+  const row = (props) => list.appendChild(menuRow(doc, props));
+  const usable = isAllAreas(parentId) ? [] : listExistingToAdd(local, parentId, name);
+  const same = namesakes(local, name);
+  const canUse = same.filter((n) => usable.includes(n));
+  const isHere = (n) => local.placements.some((p) => !p.deleted_at && p.parent_id === parentId && p.child_id === n.id);
+  if (same.length > 0) list.appendChild(menuHeading(doc, `You already have "${name}"`));
+  for (const [i, n] of canUse.slice(0, MAX_NAMED).entries()) {
+    const label = canUse.length === 1 ? 'Use the one you have' : 'Use this one';
+    row({ key: `use-${i}`, label, hint: tellApart(local, n), run: () => run(() => addExisting(ctx, n)) });
+  }
+  // The ones that can't be added are named too, so that the choice is clear.
+  for (const n of same.filter((one) => !canUse.includes(one)).slice(0, MAX_NAMED)) {
+    const where = isHere(n) ? 'in this note already' : tellApart(local, n) || 'in no note';
+    list.appendChild(mk(doc, 'p', 'tk-nm-note', `One is ${where}.`));
+  }
+  const make = () => run(() => createThing(ctx, 'create_element', { kind: 'note', title: name }));
+  row({ key: 'add-named', label: same.length > 0 ? 'Make another' : `New note: ${name}`, run: make });
+  const others = usable.filter((n) => !same.includes(n)).slice(0, MAX_NAMED);
+  if (others.length === 0) return;
+  list.appendChild(menuHeading(doc, 'Already in ThoughtKnot'));
+  for (const n of others) {
+    const label = n.title || 'Untitled';
+    row({ key: `have-${n.id}`, label, hint: tellApart(local, n), run: () => run(() => addExisting(ctx, n)) });
+  }
+}
+
 export function renderAddPanel(ctx, body, { run, onNewNote }) {
   const { doc, local } = ctx;
   body.textContent = '';
   const inAll = isAllAreas(local.activeContainerId);
+  const input = mk(doc, 'input', 'tk-nm-input');
+  input.type = 'text';
+  input.dataset.k = 'add-name';
+  input.placeholder = 'Name a new note, or find one you have';
+  input.setAttribute('aria-label', 'Name a new note, or find one you have');
+  const named = mk(doc, 'div', 'tk-nm-list');
+  const kinds = mk(doc, 'div', 'tk-nm-list');
+  input.oninput = () => {
+    const name = input.value.trim();
+    named.textContent = '';
+    kinds.hidden = Boolean(name);
+    if (name) renderNamed(ctx, named, name, run);
+  };
+  // Enter makes the note when the name is new. When it isn't, the choice is the user's.
+  input.onkeydown = (ev) => {
+    if (ev.key !== 'Enter' || !input.value.trim()) return;
+    ev.preventDefault();
+    const [first] = named.querySelectorAll?.('button') || [];
+    if (namesakes(local, input.value).length > 0) first?.focus?.();
+    else void first?.onclick?.(ev);
+  };
+  body.append(input, named, kinds);
   const row = (key, label, hint, fn, disabled = false) =>
-    body.appendChild(menuRow(doc, { key, label, hint, disabled, run: fn }));
+    kinds.appendChild(menuRow(doc, { key, label, hint, disabled, run: fn }));
   const make = (type, action) => () => run(() => createThing(ctx, type, action));
   if (onNewNote) row('add-note', 'Note', 'words, photos, files', () => run(() => onNewNote()));
   row('add-text', 'Text', 'a block of words', make('create_element', { kind: 'text' }));
@@ -133,5 +180,5 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
     () => renderChooser(ctx, body, run),
     inAll,
   );
-  if (inAll) body.appendChild(menuHeading(doc, 'New items go in the General area.'));
+  if (inAll) kinds.appendChild(menuHeading(doc, 'New items go in the General area.'));
 }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { listLayouts } from '../web/layout-registry.js';
-import { listExistingToAdd, listHolders, whereItIs } from '../web/note-screen-add.js';
+import { listExistingToAdd, listHolders } from '../web/note-screen-add.js';
+import { whereItIs } from '../web/note-screen-used.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 

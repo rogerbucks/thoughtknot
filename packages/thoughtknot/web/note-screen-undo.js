@@ -6,6 +6,7 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
 const WAIT_MS = 8_000;
+const START_MS = 250;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DEVICE_KEY = 'thoughtknot-device';
 /** Told apart from every other one, on any page. It is only a name, so it does not have to be hard to guess. */
@@ -52,14 +53,14 @@ export function createDoors({ api, userApi }) {
     userApi: user,
     api: (url, opts) => (isChange(opts) ? door() : api)(url, opts),
     async asStep(fn) {
-      // Another action that is still saving finishes first, so that each has a step of its own. One that never ends is
-      // not waited for.
-      while (step && wrote) {
+      // Another action that is still going finishes first, so that each has a step of its own. One that never ends, or
+      // that has nothing to save yet, is not waited for.
+      while (step) {
         const held = step;
-        await settled();
+        await Promise.race([last, pause(START_MS)]);
+        if (wrote) await settled();
         if (step === held) step = null;
       }
-      if (step) return fn();
       const mine = newName();
       [step, wrote] = [mine, false];
       const done = Promise.resolve().then(fn);

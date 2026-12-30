@@ -5,6 +5,7 @@ import { toggleOne } from './note-screen-check.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { removeRows } from './note-screen-remove.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
+import { usedRow } from './note-screen-used.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -170,6 +171,7 @@ export function renderMoreTop(ctx, body, view) {
 
   if (!isAllAreas(activeNode.id)) {
     body.appendChild(menuHeading(doc, 'This note'));
+    if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
     // Only the user can keep a copy, so an assistant's window does not offer it.
     if (ctx.userApi()) {
       body.appendChild(
@@ -228,6 +230,7 @@ export function renderItemPanel(ctx, body, { node, placement, eff, run }) {
       }),
     );
   }
+  if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   historyRows(ctx, body, { node, target: 'item', run });
   removeRows(ctx, body, { node, place: placement, target: 'item', run });
 }

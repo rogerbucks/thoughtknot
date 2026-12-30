@@ -139,6 +139,8 @@ test('Fix 2: Global Ink Review drawMode toggle, pointer commit, Stage 4 API help
   stageBody.dispatch('pointerdown', { target: card, clientX: 20, clientY: 30 });
   stageBody.dispatch('pointermove', { clientX: 60, clientY: 45 });
   stageBody.dispatch('pointerup', {});
+  // The stroke waits its turn behind any change that is still being saved.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 
   const annotateCall = fx.calls.find((c) => c.url.startsWith('/api/core/research/ink/annotate') && c.method === 'POST');
   assert.ok(annotateCall);
@@ -306,6 +308,7 @@ test('Fix 5: onEditCell safely parses object, malformed, array, null, and JSON s
         steppedInIds: new Set(),
       },
       api: async (url, opts) => (patches.push({ url, body: opts.body }), { ok: true }),
+      asStep: (fn) => fn(),
       coreBase: () => '/api/core/research',
       setStatus: () => {},
       loadStage: async () => {},

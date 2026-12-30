@@ -10,8 +10,8 @@ import { followItem } from './note-screen-item.js';
 import { renderCheckBox } from './note-screen-check.js';
 import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
-import { placesOf } from './note-screen-remove.js';
 import { bindUndoKeys } from './note-screen-undo.js';
+import { placesOf, warnShared } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -117,6 +117,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     loose: panels.add('loose', 'Not in any note'),
     changes: panels.add('changes', 'Recent changes'),
     pick: panels.add('pick', 'Changed since'),
+    used: panels.add('used', 'Where it is used'),
   };
   body.options.appendChild(menuHeading(doc, 'Filter'));
   add('filterHost', 'tk-focus-host', body.options);
@@ -177,6 +178,7 @@ function renderTitle(ctx, view) {
   title.spellcheck = true;
   title.setAttribute('role', 'textbox');
   title.setAttribute('aria-label', 'Title');
+  title.onfocus = () => warnShared(ctx, activeNode);
   title.onkeydown = (ev) => {
     if (ev.key === 'Enter') {
       ev.preventDefault();

@@ -303,7 +303,7 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
       local.inkVisibility.globalVisible = !local.inkVisibility.globalVisible;
       renderStage();
     },
-    create_element: (a) => createSlashNode(ctx, a, 'element'),
+    create_element: (a) => createSlashNode(ctx, a, 'element', { title: a.title || null }),
     create_container: (a) => createSlashNode(ctx, a, 'container'),
     tab_add: () =>
       createSlashNode(ctx, { kind: 'note', default_layout: 'flow' }, 'container', { title: 'New Tab', tabOrder: true }),
