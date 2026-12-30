@@ -14,6 +14,7 @@ test('only the agreed areas wait for a review, and every entry still names a rea
   assert.equal(isRisky(['packages/thoughtknot/test/key-ring.test.mjs']), false);
   assert.equal(isRisky(['README.md', 'packages/thoughtknot/src/passkey-store.mjs']), true);
   assert.equal(isRisky(['packages/thoughtknot/src/vault-store.mjs']), true);
+  assert.equal(isRisky(['packages/thoughtknot/src/server-core-routes.mjs']), true, 'holds the human or AI check');
   assert.equal(isRisky(['scripts/review-gate.mjs']), true, 'the list is on the list');
   for (const entry of Object.values(RISKY).flat()) {
     const dir = path.join(ROOT, entry.endsWith('/') ? entry : path.dirname(entry));
