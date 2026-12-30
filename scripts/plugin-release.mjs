@@ -133,9 +133,19 @@ export function managesServices({ releasesDir, noRestart = false }, platform = p
 /** Backs up the vault, then moves the services. `backupWith` is the newer release, which can read the live vault. */
 function switchServices(opts, targetDir, backupWith) {
   if (opts.moveServices) return opts.moveServices(targetDir);
-  if (!managesServices({ ...opts, noRestart: false })) return { services: [], backup: null };
-  const ctx = launchdContext();
-  const backup = () => (opts.noBackup ? null : backupVault(backupWith, { vaultRoot: serviceVault(ctx) }));
+  if (!opts.ctx && !managesServices({ ...opts, noRestart: false })) return { services: [], backup: null };
+  const ctx = opts.ctx || launchdContext();
+  // Read before anything stops, so an unclear vault changes nothing.
+  const vaultRoot = opts.noBackup ? '' : serviceVault(ctx);
+  const backup = () => {
+    if (opts.noBackup) return { skipped: '--no-backup was used', snapshots: [] };
+    return (
+      backupVault(backupWith, { vaultRoot, backupDir: opts.backupDir }) || {
+        skipped: 'there is no vault yet',
+        snapshots: [],
+      }
+    );
+  };
   return opts.noRestart ? { services: [], backup: backup() } : moveServices(targetDir, ctx, backup);
 }
 
@@ -279,11 +289,12 @@ function parseCliArgs(argv) {
 
 function formatBackup(r) {
   if (!r.backup) return '';
+  if (r.backup.skipped) return ` NO BACKUP was made: ${r.backup.skipped}.`;
   const missing = r.backup.missingFiles ? ` ${r.backup.missingFiles} file(s) were already missing from the vault.` : '';
   const unsealed = r.backup.unsealedFiles
     ? ` ${r.backup.unsealedFiles} unencrypted private file(s) were left out of the backup.`
     : '';
-  return ` Vault backed up and checked: ${r.backup.snapshots.join(', ')}.${missing}${unsealed}`;
+  return ` Vault ${r.backup.vault} backed up and checked: ${r.backup.snapshots.join(', ')}.${missing}${unsealed}`;
 }
 
 function formatServices(r) {

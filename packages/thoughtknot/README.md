@@ -158,7 +158,8 @@ hot-reload state.
   old release is put back and the command fails. `plugin:status` shows what each job runs from. `--no-restart` leaves the
   jobs alone, and so does any `--releases-dir` other than the default.
   While the web service is stopped, both commands first take an encrypted backup of both databases and their files, and
-  check it. If that fails, nothing is updated. The last 10 are kept in `~/.thoughtknot/release-backups/`, on the same disk
+  check it. If that fails, or it is unclear which vault is live, nothing is updated. A web service started by a small
+  launch script works too: only the script's start line changes. The last 10 are kept in `~/.thoughtknot/release-backups/`, on the same disk
   as the vault, so keep the regular backup on another disk too. `--no-backup` skips it. With
   `--no-restart` the web service keeps running, so lock the private vault first or the backup refuses.
   Pass `--copy-node-modules`, `--skip-npm-install`, `--tag <id>`, `--releases-dir <dir>`, or `--json` directly to

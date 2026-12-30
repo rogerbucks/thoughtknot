@@ -1,5 +1,6 @@
 // Moves the Mac's ThoughtKnot launchd jobs to a release copy and restarts them (#3318).
-// Each job keeps its own settings: only the folder its script runs from changes. Every plist gets the release's
+// Each job keeps its own settings: only the folder its script runs from changes, in its plist or in the launch script
+// that the plist starts. Every plist gets the release's
 // real path, not the `current` symlink, because the scripts do not start when they are run through a symlink.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -75,12 +76,35 @@ function splitAtScript(job, arg) {
   return { before: arg.slice(0, start), folder: found[2], after: arg.slice(found.index + found[0].length) };
 }
 
-function folderOf(job, args) {
-  for (const arg of args) {
-    const split = splitAtScript(job, arg);
-    if (split) return split.folder;
+const LAUNCH_SCRIPT_MAX = 64 * 1024;
+
+/** The shell script a job starts, such as `/bin/bash /path/run.sh`, as its real path and lines. */
+function readLaunchScript(args) {
+  for (const arg of args.slice(0, 2)) {
+    if (!arg.startsWith('/') || !fs.existsSync(arg)) continue;
+    const file = fs.realpathSync(arg);
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size > LAUNCH_SCRIPT_MAX) continue;
+    // latin1 keeps every byte as it is, whatever the script's own encoding.
+    const text = fs.readFileSync(file, 'latin1');
+    if (!text.includes('\0') && !/\.[cm]?js$/.test(file)) return { file, lines: text.split('\n') };
   }
   return null;
+}
+
+const isComment = (line) => /^\s*#/.test(line);
+const isExec = (line) => /^\s*exec\s/.test(line);
+
+/** Finds where a job says which folder it runs from: its own plist, or one line of its launch script. */
+function findTarget(ctx, job) {
+  const args = readArgs(ctx, job);
+  const inArgs = args.map((arg) => splitAtScript(job, arg)).find(Boolean);
+  if (inArgs) return { kind: 'plist', file: plistPath(ctx, job), folder: inArgs.folder, args };
+  const script = readLaunchScript(args);
+  // Without `exec`, launchd sees the shell and not the server, so its start could never be confirmed.
+  const found = (script?.lines || []).filter((line) => isExec(line) && splitAtScript(job, line));
+  if (found.length !== 1) return null;
+  return { kind: 'script', ...script, folder: splitAtScript(job, found[0]).folder };
 }
 
 /** Lists each installed job, whether it is on, and the folder it runs from. Changes nothing. */
@@ -89,14 +113,51 @@ export function inspectServices(ctx = launchdContext()) {
     name: job.name,
     label: job.label,
     on: describe(ctx, job) !== null,
-    runsFrom: folderOf(job, readArgs(ctx, job)),
+    runsFrom: findTarget(ctx, job)?.folder ?? null,
   }));
 }
 
-/** The vault the web service uses, when its job names one. Only this one setting is read, never the others. */
+function webVault(ctx) {
+  const [web] = JOBS;
+  const setting = 'THOUGHTKNOT_VAULT_ROOT';
+  const args = readArgs(ctx, web);
+  const unclear = (what) => new Error(`${what} ${setting} in a way that cannot be read, so the live vault is unclear.`);
+  if (args.some((arg) => arg.includes(setting))) throw unclear(`${web.label} sets`);
+  const script = readLaunchScript(args);
+  const code = (script?.lines || []).filter((line) => !isComment(line));
+  // Reading the setting is fine. Every other mention, such as `unset`, could change it.
+  const reads = new RegExp(`\\$(?:${setting}\\b|\\{${setting}\\})`, 'g');
+  const set = code.filter((line) => line.replace(reads, '').includes(setting));
+  if (set.length) {
+    // The script's value wins over the plist's. Only a plain, unconditional path can be read safely.
+    const plain = new RegExp(`^(?:export\\s+)?${setting}=(?:"(/[^"$\`\\\\]+)"|'(/[^']+)'|(/[^\\s"'$\`\\\\;&|]+))\\s*$`);
+    const match = set.length === 1 ? plain.exec(set[0]) : null;
+    if (!match) throw unclear(`${script.file} sets`);
+    return Buffer.from(match[1] || match[2] || match[3], 'latin1').toString('utf8');
+  }
+  // Another file that the script loads could set it.
+  if (code.some((line) => /(?:^|[\s;&|])(?:source|\.)\s+\S/.test(line))) {
+    throw unclear(`${script.file} loads another file, which may set`);
+  }
+  const key = `EnvironmentVariables.${setting}`;
+  return ctx.tryRun('plutil', ['-extract', key, 'raw', '-o', '-', plistPath(ctx, web)])?.trim() || '';
+}
+
+/**
+ * The vault the web service names, or '' when it uses the default. Only this one setting is read, never the others.
+ * Throws when it is unclear, because backing up the wrong vault is worse than not updating.
+ */
 export function serviceVault(ctx = launchdContext()) {
-  const key = 'EnvironmentVariables.THOUGHTKNOT_VAULT_ROOT';
-  return ctx.tryRun('plutil', ['-extract', key, 'raw', '-o', '-', plistPath(ctx, JOBS[0])])?.trim() || '';
+  const vault = webVault(ctx);
+  const args = readArgs(ctx, JOBS[1]);
+  const joined = args.find((arg) => arg.startsWith('--vault='))?.slice('--vault='.length);
+  const backedUp = joined ?? (args.includes('--vault') ? args[args.indexOf('--vault') + 1] : '');
+  const real = (dir) => (fs.existsSync(dir) ? fs.realpathSync(dir) : path.resolve(dir));
+  const live = vault || path.join(os.homedir(), '.thoughtknot', 'vault');
+  if (backedUp && real(live) !== real(backedUp)) {
+    throw new Error(`The web service uses ${live} but the backup job uses ${backedUp}, so the live vault is unclear.`);
+  }
+  return vault;
 }
 
 function reload(ctx, job, whileStopped = () => {}) {
@@ -120,17 +181,20 @@ function waitUntilUp(ctx, job, folder) {
   }, START_MS);
 }
 
-function writePlist(ctx, job, releaseDir, args) {
-  const file = plistPath(ctx, job);
+function pointAt(ctx, job, releaseDir, { kind, file, args, lines }) {
   // Not named *.plist, so launchd never loads a half-written copy.
   const tmp = `${file}.tmp-${process.pid}`;
-  const next = args.map((arg) => {
-    const split = splitAtScript(job, arg);
-    return split ? `${split.before}${releaseDir}/${job.script}${split.after}` : arg;
-  });
+  const move = (text) => {
+    const split = splitAtScript(job, text);
+    return split ? `${split.before}${releaseDir}/${job.script}${split.after}` : text;
+  };
   try {
     fs.copyFileSync(file, tmp);
-    ctx.run('plutil', ['-replace', 'ProgramArguments', '-json', JSON.stringify(next), tmp]);
+    if (kind === 'script') {
+      fs.writeFileSync(tmp, lines.map((line) => (isExec(line) ? move(line) : line)).join('\n'), 'latin1');
+    } else {
+      ctx.run('plutil', ['-replace', 'ProgramArguments', '-json', JSON.stringify(args.map(move)), tmp]);
+    }
     fs.chmodSync(tmp, fs.statSync(file).mode & 0o777);
     fs.renameSync(tmp, file);
   } finally {
@@ -147,17 +211,18 @@ function plan(ctx, releaseDir) {
       report.push({ name: job.name, label: job.label, result: 'off' });
       continue;
     }
-    const args = readArgs(ctx, job);
-    const folder = folderOf(job, args);
-    if (!folder || !fs.existsSync(path.join(releaseDir, job.script))) {
+    const target = findTarget(ctx, job);
+    if (!target || !fs.existsSync(path.join(releaseDir, job.script))) {
       if (job.name === 'web') {
-        const why = folder ? `The release has no ${job.script}` : `${job.label} does not start ${job.script} directly`;
+        const why = target
+          ? `The release has no ${job.script}`
+          : `Neither ${job.label} nor its launch script starts ${job.script} in a way that can be read`;
         throw new Error(`${why}, so the web service was left as it was.`);
       }
       report.push({ name: job.name, label: job.label, result: 'left alone' });
       continue;
     }
-    moves.push({ job, args, folder, original: fs.readFileSync(plistPath(ctx, job)) });
+    moves.push({ job, target, folder: target.folder, original: fs.readFileSync(target.file) });
   }
   return { moves, report };
 }
@@ -170,9 +235,9 @@ function waitUntilIdle(ctx, job) {
 
 function putBack(ctx, touched) {
   const broken = [];
-  for (const { job, folder, original } of touched) {
+  for (const { job, target, folder, original } of touched) {
     try {
-      fs.writeFileSync(plistPath(ctx, job), original);
+      fs.writeFileSync(target.file, original);
       waitUntilIdle(ctx, job);
       reload(ctx, job);
       if (job.name === 'web' && !waitUntilUp(ctx, job, folder)) broken.push(job.label);
@@ -209,7 +274,7 @@ export function moveServices(releaseDir, ctx = launchdContext(), backup = () => 
       reload(ctx, move.job, () => {
         // The job points at the new release only once the backup is safe.
         if (move.job.name === 'web') takeBackup();
-        writePlist(ctx, move.job, releaseDir, move.args);
+        pointAt(ctx, move.job, releaseDir, move.target);
       });
       if (move.job.name === 'web' && !waitUntilUp(ctx, move.job, releaseDir)) {
         throw new Error('The web service did not come up on the new release.');
@@ -222,7 +287,7 @@ export function moveServices(releaseDir, ctx = launchdContext(), backup = () => 
       ? `Putting the old release back also failed for ${broken.join(', ')}: check it by hand.`
       : 'The old release is back and running.';
     // A job that could not go back may still run from the new release, so its folder has to stay.
-    const copy = saved ? ` Your vault's backup is in ${saved.snapshots.join(' and ')}.` : '';
+    const copy = saved?.snapshots.length ? ` Your vault's backup is in ${saved.snapshots.join(' and ')}.` : '';
     throw Object.assign(new Error(`${err.message} ${after}${copy}`, { cause: err }), {
       releaseInUse: broken.length > 0,
     });

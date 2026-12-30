@@ -6,13 +6,19 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { managesServices, runInstall, runRollback } from '../../../scripts/plugin-release.mjs';
-import { JOBS, inspectServices, launchdContext, moveServices } from '../../../scripts/plugin-services.mjs';
+import {
+  JOBS,
+  inspectServices,
+  launchdContext,
+  moveServices,
+  serviceVault,
+} from '../../../scripts/plugin-services.mjs';
 
 const [WEB, BACKUP, WATCHERS] = JOBS;
 const DEV = '/work/checkout';
 
 /** A pretend Mac: plists are JSON files, and a web service from a folder in `broken` never starts listening. */
-function fakeMac(t, { off = [], busy = [], broken = [], webArgs, backupArgs, onCall = () => {} } = {}) {
+function fakeMac(t, { off = [], busy = [], broken = [], webArgs, backupArgs, webEnv = {}, onCall = () => {} } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-services-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const agentsDir = path.join(tmp, 'LaunchAgents');
@@ -24,7 +30,7 @@ function fakeMac(t, { off = [], busy = [], broken = [], webArgs, backupArgs, onC
   for (const job of JOBS) {
     const args = (job === WEB && webArgs) ||
       (job === BACKUP && backupArgs) || ['node', `${DEV}/${job.script}`, '--keep', '30'];
-    const plist = { ProgramArguments: args, EnvironmentVariables: { SECRET: 'kept' } };
+    const plist = { ProgramArguments: args, EnvironmentVariables: { SECRET: 'kept', ...(job === WEB && webEnv) } };
     fs.writeFileSync(file(job), JSON.stringify(plist), { mode: 0o600 });
     if (!off.includes(job)) load(job);
   }
@@ -44,11 +50,18 @@ function fakeMac(t, { off = [], busy = [], broken = [], webArgs, backupArgs, onC
   };
   const plutil = (args) => {
     const plist = JSON.parse(fs.readFileSync(args.at(-1), 'utf8'));
+    if (args[0] === '-extract' && args[2] === 'raw')
+      return args[1].split('.').reduce((at, key) => at[key], plist) ?? fail();
     if (args[0] === '-extract') return JSON.stringify(plist[args[1]]);
     fs.writeFileSync(args.at(-1), JSON.stringify({ ...plist, [args[1]]: JSON.parse(args[3]) }));
     return '';
   };
-  const webCommand = () => loaded.get(WEB.label).join(' ');
+  // A launch script replaces itself with node, so `ps` shows the last command it runs.
+  const webCommand = () => {
+    const args = loaded.get(WEB.label);
+    const script = args.find((arg) => arg.endsWith('.sh') && fs.existsSync(arg));
+    return script ? /^exec (.*)$/m.exec(fs.readFileSync(script, 'utf8'))[1] : args.join(' ');
+  };
   const lsof = () => (broken.some((folder) => webCommand().includes(`${folder}/`)) ? fail() : 'node LISTEN');
   // Without -ww, macOS cuts the command to 79 columns when nothing is a terminal.
   const ps = (args) => (args.includes('-ww') ? webCommand() : webCommand().slice(0, 79));
@@ -211,7 +224,7 @@ test('moveServices rewrites a whole path that has a space, and leaves a path it 
 
 test('moveServices refuses a web job it does not recognise, before changing anything', (t) => {
   const mac = fakeMac(t, { webArgs: ['/usr/local/bin/my-wrapper'] });
-  assert.throws(() => moveServices(mac.release('v2'), mac.ctx), /does not start .*server\.mjs directly/);
+  assert.throws(() => moveServices(mac.release('v2'), mac.ctx), /Neither .* starts .*server\.mjs/);
   assert.deepEqual(mac.calls, []);
 });
 
@@ -255,4 +268,105 @@ test('install and rollback switch the services, and keep `current` when that fai
     ['v1', 'v2'],
     'the failed release is gone',
   );
+});
+
+/** The set-up on the real Mac: launchd starts a script, which names the vault and then becomes the server. */
+function withLaunchScript(t, vaultLine, options = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-launch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const script = path.join(dir, 'run_web.sh');
+  const text = [
+    '#!/bin/bash',
+    `# was: exec node ${DEV}/${WEB.script}`,
+    vaultLine,
+    `exec node ${DEV}/${WEB.script}`,
+    '',
+  ];
+  fs.writeFileSync(script, text.join('\n'), { mode: 0o750 });
+  return { dir, script, before: text.join('\n'), mac: fakeMac(t, { webArgs: ['/bin/bash', script], ...options }) };
+}
+
+test('a web service started by a launch script moves too, and only its start line changes', (t) => {
+  const { script, before, mac } = withLaunchScript(t, 'export THOUGHTKNOT_VAULT_ROOT="/data/live"');
+  const dir = mac.release('v2');
+  assert.equal(moveServices(dir, mac.ctx).services[0].from, DEV);
+  const expected = before.replace(`\nexec node ${DEV}/`, `\nexec node ${dir}/`);
+  assert.equal(fs.readFileSync(script, 'utf8'), expected);
+  assert.equal(fs.statSync(script).mode & 0o777, 0o750);
+  assert.equal(inspectServices(mac.ctx)[0].runsFrom, dir);
+});
+
+test('a launch script keeps its other bytes, and one without exec is refused before anything stops', (t) => {
+  const { script, mac } = withLaunchScript(t, '');
+  const extra = Buffer.from([0x23, 0xe9, 0x0a]);
+  fs.appendFileSync(script, extra);
+  moveServices(mac.release('v2'), mac.ctx);
+  assert.deepEqual(fs.readFileSync(script).subarray(-3), extra);
+
+  const plain = withLaunchScript(t, '');
+  fs.writeFileSync(plain.script, `#!/bin/bash\nnode ${DEV}/${WEB.script}\n`);
+  assert.throws(() => moveServices(plain.mac.release('v2'), plain.mac.ctx), /in a way that can be read/);
+  assert.deepEqual(plain.mac.calls, []);
+});
+
+test('a launch script goes back as it was when the release does not start', (t) => {
+  const { script, before, mac } = withLaunchScript(t, '', { broken: ['bad'] });
+  assert.throws(
+    () => moveServices(mac.release('bad'), mac.ctx),
+    /did not come up on the new release\. The old release is back/,
+  );
+  assert.equal(fs.readFileSync(script, 'utf8'), before);
+});
+
+test('serviceVault finds the live vault, and refuses to guess', (t) => {
+  const vaultOf = (line, options) => serviceVault(withLaunchScript(t, line, options).mac.ctx);
+  assert.equal(vaultOf('export THOUGHTKNOT_VAULT_ROOT="/data/my live"'), '/data/my live');
+  assert.equal(vaultOf("THOUGHTKNOT_VAULT_ROOT='/data/live'"), '/data/live');
+  assert.equal(vaultOf('', { webEnv: { THOUGHTKNOT_VAULT_ROOT: '/data/plist' } }), '/data/plist');
+  assert.equal(vaultOf(''), '');
+  assert.equal(vaultOf('export THOUGHTKNOT_VAULT_ROOT=/data/live\nmkdir -p "${THOUGHTKNOT_VAULT_ROOT}"'), '/data/live');
+  for (const unclear of [
+    'export THOUGHTKNOT_VAULT_ROOT="$HOME/live"',
+    'export THOUGHTKNOT_VAULT_ROOT="${THOUGHTKNOT_VAULT_ROOT:-/data/live}"',
+    '[ -d /a ] && export THOUGHTKNOT_VAULT_ROOT=/a',
+    'export THOUGHTKNOT_VAULT_ROOT=/a\nexport THOUGHTKNOT_VAULT_ROOT=/b',
+    'export THOUGHTKNOT_VAULT_ROOT=/a\nunset THOUGHTKNOT_VAULT_ROOT',
+    'if false; then\n  export THOUGHTKNOT_VAULT_ROOT=/a\nfi',
+    ': "${THOUGHTKNOT_VAULT_ROOT:=/data/live}"',
+    'source /etc/thoughtknot.env',
+  ]) {
+    assert.throws(() => vaultOf(unclear), /the live vault is unclear/, unclear);
+  }
+  const backupArgs = ['node', `${DEV}/${BACKUP.script}`, '--vault', '/data/other'];
+  assert.throws(() => vaultOf('export THOUGHTKNOT_VAULT_ROOT=/data/live', { backupArgs }), /the live vault is unclear/);
+  assert.throws(() => vaultOf('', { backupArgs }), /the live vault is unclear/);
+  const joined = ['node', `${DEV}/${BACKUP.script}`, '--vault=/data/other'];
+  assert.throws(() => vaultOf('', { backupArgs: joined }), /the live vault is unclear/);
+  const webArgs = ['/bin/sh', '-c', `export THOUGHTKNOT_VAULT_ROOT=/a; exec node ${DEV}/${WEB.script}`];
+  assert.throws(() => vaultOf('', { webArgs }), /the live vault is unclear/);
+});
+
+test('install and rollback back up the vault the launch script names', (t) => {
+  const live = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-live-'));
+  t.after(() => fs.rmSync(live, { recursive: true, force: true }));
+  const { dir, mac } = withLaunchScript(t, `export THOUGHTKNOT_VAULT_ROOT="${live}"`);
+  const sourceDir = mac.release('source');
+  fs.mkdirSync(path.join(sourceDir, 'plugins', 'thoughtknot'), { recursive: true });
+  // A stand-in for the backup command that notes which vault it was given.
+  const log = path.join(dir, 'vaults.log');
+  fs.writeFileSync(
+    path.join(sourceDir, BACKUP.script),
+    `import fs from 'node:fs';
+    const at = process.argv.indexOf('--vault');
+    if (at > 0) fs.appendFileSync(${JSON.stringify(log)}, process.argv[at + 1] + '\\n');
+    console.log(JSON.stringify(at > 0 ? { results: { research: { snapshot: 'research-1' } } } : { verified: true }));`,
+  );
+  const backupDir = path.join(dir, 'copies');
+  const opts = { sourceDir, releasesDir: path.join(mac.tmp, 'pool'), skipNpmInstall: true, ctx: mac.ctx, backupDir };
+  assert.equal(runInstall({ ...opts, tag: 'v1' }).backup.vault, live);
+  runInstall({ ...opts, tag: 'v2' });
+  runRollback(opts);
+  assert.equal(fs.readFileSync(log, 'utf8'), `${live}\n`.repeat(3));
+  assert.match(runInstall({ ...opts, tag: 'v3', noBackup: true }).backup.skipped, /--no-backup/);
+  assert.equal(fs.readFileSync(log, 'utf8'), `${live}\n`.repeat(3), 'no backup with --no-backup');
 });
