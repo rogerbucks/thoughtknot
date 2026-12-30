@@ -2,12 +2,14 @@
 // Immutable release manager for the ThoughtKnot Antigravity plugin.
 // Subcommands: install (alias: update), rollback, status, list.
 // Flips `current` and `previous` symlinks atomically for 1-step rollback.
+// On the Mac, install and rollback also move the web, backup and watcher jobs to that release (#3318).
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspectServices, moveServices } from './plugin-services.mjs';
 
 const DEFAULT_SOURCE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_RELEASES_DIR = path.join(os.homedir(), '.thoughtknot', 'plugin-releases');
@@ -122,6 +124,16 @@ function describeLink(linkPath) {
   return { id: path.basename(target), path: target, exists, release };
 }
 
+/** Only the real releases folder drives the real services, so a test folder can never restart them. */
+export function managesServices({ releasesDir, noRestart = false }, platform = process.platform) {
+  return platform === 'darwin' && !noRestart && path.resolve(releasesDir) === DEFAULT_RELEASES_DIR;
+}
+
+function switchServices(opts, targetDir) {
+  if (opts.moveServices) return opts.moveServices(targetDir);
+  return managesServices(opts) ? moveServices(targetDir) : [];
+}
+
 function buildSwitchResult(action, releasesDir, targetDir, prevDir, extra = {}) {
   return {
     ok: true,
@@ -136,7 +148,7 @@ function buildSwitchResult(action, releasesDir, targetDir, prevDir, extra = {}) 
   };
 }
 
-function runInstall(opts) {
+export function runInstall(opts) {
   const sourceDir = path.resolve(opts.sourceDir);
   const releasesDir = path.resolve(opts.releasesDir);
   const poolDir = path.join(releasesDir, 'releases');
@@ -169,26 +181,29 @@ function runInstall(opts) {
     fs.writeFileSync(path.join(stagingDir, 'release.json'), JSON.stringify(release, null, 2) + '\n', 'utf8');
     fs.renameSync(stagingDir, finalDir);
     writeReleasePluginConfig(finalDir);
+    // Services first: if they cannot run this release, `current` stays on the old one.
+    const services = switchServices(opts, finalDir);
     const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
     const prevTarget = readLinkTarget(currentLink);
     if (prevTarget && prevTarget !== finalDir && fs.existsSync(prevTarget)) atomicSymlink(previousLink, prevTarget);
     atomicSymlink(currentLink, finalDir);
-    return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release });
+    return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services });
   } catch (err) {
     fs.rmSync(stagingDir, { recursive: true, force: true });
     throw err;
   }
 }
 
-function runRollback(opts) {
+export function runRollback(opts) {
   const releasesDir = path.resolve(opts.releasesDir);
   const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
   const prevTarget = readLinkTarget(previousLink);
   if (!prevTarget || !fs.existsSync(prevTarget)) throw new Error('No previous release available to roll back to.');
   const currTarget = readLinkTarget(currentLink);
+  const services = switchServices(opts, prevTarget);
   atomicSymlink(currentLink, prevTarget);
   if (currTarget && currTarget !== prevTarget && fs.existsSync(currTarget)) atomicSymlink(previousLink, currTarget);
-  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget);
+  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services });
 }
 
 function runStatus(opts) {
@@ -196,7 +211,8 @@ function runStatus(opts) {
   const current = describeLink(path.join(releasesDir, 'current'));
   const previous = describeLink(path.join(releasesDir, 'previous'));
   const dailyPluginPath = path.join(releasesDir, 'current', 'plugins', 'thoughtknot');
-  return { ok: true, action: 'status', releasesDir, current, previous, dailyPluginPath };
+  const services = managesServices(opts) ? inspectServices() : [];
+  return { ok: true, action: 'status', releasesDir, current, previous, dailyPluginPath, services };
 }
 
 function runList(opts) {
@@ -226,6 +242,7 @@ function parseCliArgs(argv) {
     sourceDir: DEFAULT_SOURCE_DIR,
     copyNodeModules: false,
     skipNpmInstall: false,
+    noRestart: false,
     json: false,
     quiet: false,
   };
@@ -234,6 +251,7 @@ function parseCliArgs(argv) {
     const arg = String(argv[i]);
     if (arg === '--copy-node-modules') opts.copyNodeModules = true;
     else if (arg === '--skip-npm-install') opts.skipNpmInstall = true;
+    else if (arg === '--no-restart') opts.noRestart = true;
     else if (arg === '--json') opts.json = true;
     else if (arg === '--quiet') opts.quiet = true;
     else if (Object.prototype.hasOwnProperty.call(flags, arg)) {
@@ -246,6 +264,16 @@ function parseCliArgs(argv) {
     throw new Error('Cannot combine --copy-node-modules and --skip-npm-install.');
   }
   return opts;
+}
+
+function formatServices(r) {
+  if (!r.services?.length) return '';
+  const words = r.services.map((s) => {
+    if (s.result) return `${s.name} ${s.result}`;
+    if (!s.on) return `${s.name} off`;
+    return `${s.name} ${s.runsFrom && s.runsFrom === r.current?.path ? 'on current' : `NOT on current (${s.runsFrom || 'unknown'})`}`;
+  });
+  return ` Services: ${words.join(', ')}.`;
 }
 
 function formatSummary(r) {
@@ -279,7 +307,7 @@ function main(argv = process.argv.slice(2)) {
       throw new Error(`Unknown command "${opts.command}". Expected: install | update | rollback | status | list.`);
     }
     const result = handlers[cmd](opts);
-    const summary = formatSummary(result);
+    const summary = formatSummary(result) + formatServices(result);
     if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     else if (!opts.quiet) {
       process.stdout.write(`${summary}\n`);
