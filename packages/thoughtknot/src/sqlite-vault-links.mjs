@@ -14,9 +14,52 @@ function safeJson(raw, fb = {}) {
   }
 }
 
+/** What the user does by hand. Only these bring back something the user deleted, when it is saved again (#3359). */
+const BY_USER = new Set([
+  'page',
+  'host',
+  'mcp_app',
+  'restore',
+  'sync',
+  'intake',
+  'http_reference_capture',
+  'http_reference_cite',
+  'http_watcher_config',
+  'list_save',
+  'working_autorule_config',
+]);
+
+/** Jobs that run by themselves, and may meet something the user deleted. They leave it in the bin and carry on. */
+const BY_ITSELF = new Set([
+  'starter_topic',
+  'system',
+  'fastmail_intake',
+  'watcher_artefact',
+  'watcher_capture',
+  'watcher_run',
+]);
+
+/** Whether a save may bring back a deleted record. Anything else is refused, without saying that it was deleted. */
+export function mayRevive(source) {
+  if (BY_USER.has(source)) return true;
+  if (BY_ITSELF.has(source)) return false;
+  throw new Refusal('already_exists', 'That id can not be used. Use another one.');
+}
+
+/** What a new place keeps when its item moves up. The app's own id and page number belong to the old place alone. */
+export function propertiesToMove(propertiesJson) {
+  const { _legacy_id: _id, _legacy_collection: _collection, page: _page, at: _at, ...kept } = safeJson(propertiesJson);
+  return canonicalJson(kept);
+}
+
+/** Finds a link or place by its own id or the one the app uses. One that is showing is always chosen over a deleted one. */
+const byEitherId = (table) =>
+  `SELECT * FROM ${table} WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ?
+   ORDER BY deleted_at IS NOT NULL LIMIT 1`;
+
 export function resolveVaultNodeId(db, ref) {
   if (!ref || typeof ref !== 'string') return null;
-  const direct = db.prepare('SELECT id FROM nodes WHERE id = ?').get(ref);
+  const direct = db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(ref);
   if (direct) return direct.id;
   const slash = ref.indexOf('/');
   if (slash > 0) {
@@ -26,15 +69,15 @@ export function resolveVaultNodeId(db, ref) {
       .prepare(
         `SELECT id FROM nodes
          WHERE (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
-           AND json_extract(properties_json,'$._legacy_id')=? LIMIT 1`,
+           AND json_extract(properties_json,'$._legacy_id')=? AND deleted_at IS NULL LIMIT 1`,
       )
       .get(col, col, legId);
     if (byLeg) return byLeg.id;
-    const byId = db.prepare('SELECT id FROM nodes WHERE id = ?').get(legId);
+    const byId = db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(legId);
     if (byId) return byId.id;
   }
   const anyLeg = db
-    .prepare("SELECT id FROM nodes WHERE json_extract(properties_json,'$._legacy_id')=? LIMIT 1")
+    .prepare("SELECT id FROM nodes WHERE json_extract(properties_json,'$._legacy_id')=? AND deleted_at IS NULL LIMIT 1")
     .get(ref);
   return anyLeg ? anyLeg.id : null;
 }
@@ -66,9 +109,8 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost 
     if (!fromId || !toId) {
       throw new Refusal('not_found', `Relation endpoints not found in nodes: ${rawFrom} -> ${rawTo}`);
     }
-    const existing = db
-      .prepare("SELECT * FROM edges WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
-      .get(id, id);
+    const existing = db.prepare(byEitherId('edges')).get(id, id);
+    if (existing?.deleted_at && !mayRevive(source)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),
@@ -246,9 +288,8 @@ export function writeVaultPlacement({ studioDb, id, checked, source }) {
       throw new Refusal('not_found', `Placement nodes not found: ${rawParent} -> ${rawChild}`);
     }
     assertValidPlacement(db, parentId, childId);
-    const existing = db
-      .prepare("SELECT * FROM placements WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
-      .get(id, id);
+    const existing = db.prepare(byEitherId('placements')).get(id, id);
+    if (existing?.deleted_at && !mayRevive(source)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),

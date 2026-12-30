@@ -96,7 +96,7 @@ export function createScopedStoreView(store, scope) {
     delete(zone, collection, id) {
       assertResearchZone(zone);
       assertWritable(scope);
-      return store.delete('research', collection, id);
+      return store.delete('research', collection, id, { actorKind: 'ai' });
     },
     remove(zone, collection, id, ...rest) {
       assertResearchZone(zone);

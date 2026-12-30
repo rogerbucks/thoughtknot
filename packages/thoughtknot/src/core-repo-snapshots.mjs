@@ -20,18 +20,20 @@ function normCtx(raw = {}) {
   };
 }
 
+// A copy of a deleted note is hidden with it (#3359).
+const ROOT_IS_LIVE = 'EXISTS (SELECT 1 FROM nodes n WHERE n.id = root_node_id AND n.deleted_at IS NULL)';
+
 export function listSnapshots(studioDb, { rootNodeId = null, limit = 100 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 100), 500);
-  if (rootNodeId) {
-    return studioDb.db
-      .prepare('SELECT * FROM snapshots WHERE root_node_id = ? ORDER BY recorded_at DESC LIMIT ?')
-      .all(rootNodeId, cap);
-  }
-  return studioDb.db.prepare('SELECT * FROM snapshots ORDER BY recorded_at DESC LIMIT ?').all(cap);
+  return studioDb.db
+    .prepare(
+      `SELECT * FROM snapshots WHERE ${ROOT_IS_LIVE} AND (? IS NULL OR root_node_id = ?) ORDER BY recorded_at DESC LIMIT ?`,
+    )
+    .all(rootNodeId || null, rootNodeId || null, cap);
 }
 
 export function getSnapshot(studioDb, id) {
-  return studioDb.db.prepare('SELECT * FROM snapshots WHERE id = ?').get(id) || null;
+  return studioDb.db.prepare(`SELECT * FROM snapshots WHERE id = ? AND ${ROOT_IS_LIVE}`).get(id) || null;
 }
 
 /** Captures an immutable Freeze as-at snapshot of a container subtree and optionally pins a placement. */

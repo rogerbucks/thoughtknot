@@ -6,6 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import zlib from 'node:zlib';
 import { pullFastmailReferences } from '../src/fastmail-intake.mjs';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { queryVault, runIntake } from '../src/intake.mjs';
 import { APP_URI, createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { captureReference, citeReference, getReferenceUsage } from '../src/references.mjs';
@@ -389,6 +391,30 @@ test('Fastmail JMAP pull captures emails and PDF attachments idempotently and sk
     assert.equal(second.captured_emails, 0);
     assert.equal(second.captured_attachments, 0);
     assert.equal(second.duplicates, 2);
+
+    // An email or attachment that the user deleted stays deleted, and nothing is linked to it (#3359).
+    const coordinator = new StudioSqliteCoordinator({ vaultRoot: path.join(dir, 'db'), keyHex: 'c3'.repeat(32) });
+    const vault = new SqliteVaultStore(path.join(dir, 'db'), { coordinator, autoLockMs: 0 });
+    try {
+      const pull = () =>
+        pullFastmailReferences(vault, { mailbox: 'References', token: mockAuth, fetchImpl: mockFetch });
+      const ids = () => vault.list('research', 'sources').map((s) => s.id);
+      const links = () => vault.list('research', 'relations').length;
+      await pull();
+      const both = ids();
+      assert.deepEqual([both.length, links()], [2, 1]);
+      const attachment = vault.list('research', 'relations')[0].from.replace('sources/', '');
+      const email = both.find((id) => id !== attachment);
+      vault.delete('research', 'sources', attachment);
+      assert.equal((await pull()).captured_attachments, 0);
+      assert.deepEqual([ids(), links()], [[email], 0]);
+      vault.delete('research', 'sources', email);
+      assert.equal((await pull()).captured_emails, 0);
+      assert.deepEqual([ids(), links()], [[], 0]);
+    } finally {
+      vault.close?.();
+      coordinator.close();
+    }
 
     // Refuses non-HTTPS non-loopback endpoint.
     await assert.rejects(

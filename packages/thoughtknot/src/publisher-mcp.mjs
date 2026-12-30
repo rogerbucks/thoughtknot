@@ -1,6 +1,7 @@
 // Tier 2 MCP tool definitions and handlers for proposing ordered Publisher Pages (#3255).
 // Enforces Content != Placement != Layout: validates targets without mutating canonical records.
 import crypto from 'node:crypto';
+import { wasPlaceRemoved } from './placement-auto.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { readLiveOrLocalGet } from './sqlcipher-adapter.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
@@ -60,7 +61,7 @@ function assertNotOfficial(obj, label) {
   }
 }
 
-function allocatePlacementId(pageId, index, reservedIds, makeId) {
+function allocatePlacementId(pageId, index, isTaken, makeId) {
   const shortPrefix = String(pageId)
     .replace(/[^A-Za-z0-9_-]/g, '-')
     .slice(0, 40);
@@ -71,7 +72,7 @@ function allocatePlacementId(pageId, index, reservedIds, makeId) {
       .digest('hex')
       .slice(0, 8);
     const candidate = `pl-${shortPrefix}-${index + 1}-${hash}`;
-    if (isSafeId(candidate) && !reservedIds.has(candidate)) return candidate;
+    if (isSafeId(candidate) && !isTaken(candidate)) return candidate;
   }
   const fallback =
     typeof makeId === 'function' ? makeId('pl') : `pl-${index + 1}-${crypto.randomBytes(4).toString('hex')}`;
@@ -93,13 +94,14 @@ function syncPagePlacements(pageId, topic, ordered, ctx) {
     return pool && pool.length > 0 ? pool.shift() : null;
   });
   const reservedIds = new Set(existingById.keys());
+  const isTaken = (id) => reservedIds.has(id) || wasPlaceRemoved(ctx.store, ZONE, id);
   const keptIds = new Set();
   const savedPlacements = [];
 
   for (let i = 0; i < ordered.length; i += 1) {
     const item = ordered[i];
     const reused = reusedSlots[i];
-    const plId = reused ? reused.id : allocatePlacementId(pageId, i, reservedIds, ctx.makeId);
+    const plId = reused ? reused.id : allocatePlacementId(pageId, i, isTaken, ctx.makeId);
     reservedIds.add(plId);
     keptIds.add(plId);
     const prev = reused || existingById.get(plId) || null;
@@ -128,7 +130,7 @@ function syncPagePlacements(pageId, topic, ordered, ctx) {
   const removedPlacementIds = [];
   for (const oldPl of existingPlacements) {
     if (!keptIds.has(oldPl.id)) {
-      ctx.store.delete(ZONE, 'placements', oldPl.id);
+      ctx.store.delete(ZONE, 'placements', oldPl.id, { actorKind: 'ai' });
       removedPlacementIds.push(oldPl.id);
     }
   }

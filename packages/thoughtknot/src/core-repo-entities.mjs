@@ -201,10 +201,24 @@ export function createSpanRecord(studioDb, input, ctx) {
     created_at: ctx.now,
   };
   return studioDb.writeImmediate((db) => {
+    assertNodeExists(db, row.node_id, 'node_id');
     db.prepare(
       `INSERT INTO spans (span_id, node_id, blob_id, source_file, span_type, locator_json, excerpt_sha256, created_at)
        VALUES (@span_id, @node_id, @blob_id, @source_file, @span_type, @locator_json, @excerpt_sha256, @created_at)`,
     ).run(row);
+    logRevision(db, {
+      txId: ctx.txId,
+      entryKind: 'snapshot',
+      recordRev: 1,
+      tableName: 'spans',
+      recordId: spanId,
+      op: 'insert',
+      diff: row,
+      recordedAt: ctx.now,
+      source: ctx.source,
+      actorKind: ctx.actorKind,
+      actorId: ctx.actorId,
+    });
     return db.prepare('SELECT * FROM spans WHERE span_id = ?').get(spanId);
   }).result;
 }
@@ -223,6 +237,7 @@ export function createInkStrokeBatch(studioDb, strokes, ctx) {
     );
     const inserted = [];
     for (const s of list) {
+      assertNodeExists(db, s.ink_node_id, 'ink_node_id');
       const row = {
         stroke_id: s.stroke_id || `stroke-${crypto.randomUUID()}`,
         ink_node_id: s.ink_node_id,
@@ -300,6 +315,7 @@ export function createViewOverrideRecord(studioDb, input, ctx) {
   if (input.persistence === 'saved') assertActorAllowed(ctx.actorKind, { privileged: true });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
+    assertNodeExists(db, input.target_container_id, 'target_container_id');
     db.prepare(
       `INSERT INTO view_overrides (
         id, target_container_id, owner_id, name, layout_mode, chrome, nesting_style, deltas_json,

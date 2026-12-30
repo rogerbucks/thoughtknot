@@ -218,7 +218,7 @@ export async function handleZoneAndRpcRoutes({ req, res, method, pathname, url, 
   if (method === 'POST' && refCiteMatch) {
     const body = await readJsonBody(req);
     if (!isPlainObject(body)) throw new Refusal('schema', 'Request body must be a JSON object.');
-    const result = citeReference(store, { ...body, zone: refCiteMatch[1] });
+    const result = citeReference(store, { ...body, zone: refCiteMatch[1], source: 'http_reference_cite' });
     sendJson(res, 200, result);
     return true;
   }

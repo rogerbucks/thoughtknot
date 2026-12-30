@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { listBin, putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
@@ -13,6 +14,8 @@ import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
+import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
+import { runWatcher, saveWatcher } from '../src/watcher-engine.mjs';
 import { dumpVault, fillVault } from './full-vault-fixture.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
@@ -689,6 +692,192 @@ test('the older file-based store also leaves the check alone when nothing change
   assert.equal(store.get('research', 'items', 'roses').trust_status, 'official');
   save({ id: 'roses', name: 'Other', rev: 3, trust_status: 'not checked' });
   assert.equal(store.get('research', 'items', 'roses').trust_status, 'not checked');
+});
+
+test('an item that moved up when its note was deleted has a place of its own to save', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const { studioDb } = store._requireRepo('research');
+  const save = (record, source = 'mcp_app') =>
+    store.save({
+      zone: 'research',
+      collection: 'placements',
+      id: record.id,
+      record: { topic: 'garden', ...record },
+      source,
+    });
+  put(store, 'research', 'topics', { id: 'shed', name: 'Shed', role: 'container', default_layout: 'spatial' });
+  save({ id: 'beds-in-shed', parent_id: 'topics/shed', child_id: 'sections/beds', order_idx: 0 });
+  save({ id: 'roses-in-beds', page: 'beds', at: 4, el: { c: 'items', id: 'roses' }, order_idx: 4 });
+  const roses = () => store.list('research', 'placements').filter((p) => String(p.el?.id) === 'roses');
+  const shed = store.get('research', 'placements', 'beds-in-shed').parent_id;
+  store.delete('research', 'sections', 'beds');
+  const [moved] = roses();
+  assert.equal(moved.parent_id, shed);
+  assert.notEqual(moved.id, 'roses-in-beds');
+  assert.equal(moved.page, undefined);
+  save({ ...moved, order_idx: 9 });
+  assert.deepEqual(
+    roses().map((p) => [p.parent_id, p.order_idx]),
+    [[shed, 9]],
+  );
+  const again = { id: 'roses', name: 'Roses', topic: 'garden', parent_id: 'topics/shed', order_idx: 2 };
+  assert.equal((await app.call('thoughtknot_propose_note', again)).result.isError, undefined);
+  assert.equal(roses().length, 1);
+  const beds = listBin(studioDb).items.find((n) => n.title === 'Beds');
+  putBackNode(studioDb, beds.id);
+  assert.deepEqual(
+    roses().map((p) => [p.parent_id, p.id]),
+    [[beds.id, 'roses-in-beds']],
+  );
+});
+
+test('an assistant running intake on a deleted file keeps the file and brings nothing back', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const zoneDir = store.zoneDir('research');
+  const drop = () => {
+    fs.mkdirSync(path.join(zoneDir, 'inbox'), { recursive: true });
+    fs.writeFileSync(path.join(zoneDir, 'inbox', 'soil.md'), 'Soil notes');
+  };
+  const run = async () => (await app.call('thoughtknot_intake_run', { topic: 'garden' })).result.structuredContent;
+  drop();
+  const [{ id, source_file: file }] = (await run()).items;
+  store.delete('research', 'items', id);
+  drop();
+  const again = await run();
+  assert.deepEqual([again.ingested, again.quarantined], [0, 1]);
+  assert.equal(store.get('research', 'items', id), null);
+  assert.ok(fs.existsSync(path.join(zoneDir, file)), 'the deleted item still has its file, for putting back');
+});
+
+test('capturing the same words again does not bring back what the user deleted', async (t) => {
+  const app = openApp(t);
+  const capture = () =>
+    app.call('thoughtknot_capture_reference', { title: 'Leaflet', bodyText: 'Water weekly', topic: 'garden' });
+  await capture();
+  const { id } = app.store.list('research', 'sources').find((s) => s.title === 'Leaflet');
+  app.store.delete('research', 'sources', id);
+  const { result } = await capture();
+  assert.equal(result.isError, true);
+  assert.doesNotMatch(JSON.stringify(result), /delet|\bbin\b/i);
+  assert.equal(app.store.get('research', 'sources', id), null);
+  assert.equal(listBin(app.coordinator.researchDb).count, 1);
+});
+
+test('a deleted topic stays deleted, and notes can still be saved under its name', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  store.delete('research', 'topics', 'garden');
+  for (const [tool, args] of [
+    ['thoughtknot_propose_note', { id: 'by-ai', name: 'Mulch', note: 'Bark', topic: 'garden' }],
+    ['thoughtknot_app_save', { collection: 'items', record: { id: 'by-hand', name: 'Hose', topic: 'garden' } }],
+    ['thoughtknot_capture_reference', { title: 'Card', bodyText: 'Sow in April', topic: 'garden' }],
+  ]) {
+    const { result } = await app.call(tool, args);
+    assert.equal(result.isError, undefined, `${tool}: ${JSON.stringify(result.content)}`);
+  }
+  assert.ok(store.get('research', 'items', 'by-ai') && store.get('research', 'items', 'by-hand'));
+  assert.equal(store.get('research', 'topics', 'garden'), null);
+});
+
+test('a note taken out of its topic stays out when it is saved again, unless a note to put it in is named', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const propose = (more = {}) =>
+    app.call('thoughtknot_propose_note', { id: 'mulch', name: 'Mulch', note: 'Bark', topic: 'garden', ...more });
+  const places = () => store.list('research', 'placements').filter((p) => String(p.child_id).endsWith('mulch'));
+  await propose();
+  assert.equal(places().length, 1);
+  store.delete('research', 'placements', places()[0].id);
+  for (const { result } of [
+    await propose({ note: 'Straw' }),
+    await app.call('thoughtknot_app_save', {
+      collection: 'items',
+      record: { ...store.get('research', 'items', 'mulch'), note: 'Leaves', rev: 9 },
+    }),
+  ])
+    assert.equal(result.isError, undefined, JSON.stringify(result.content));
+  assert.equal(store.get('research', 'items', 'mulch').note, 'Leaves');
+  assert.equal(places().length, 0);
+  assert.equal((await propose({ parent_id: 'topics/garden' })).result.isError, undefined);
+  assert.equal(places().length, 1);
+});
+
+test('a page can shrink and grow again, and the log names the tool that removed its place', async (t) => {
+  const app = openApp(t);
+  const publish = (...ids) =>
+    app.call('thoughtknot_propose_page', {
+      id: 'weekly',
+      title: 'Weekly',
+      topic: 'garden',
+      placements: ids.map((id) => ({ store: 'items', id })),
+    });
+  for (const ids of [['roses', 'tulips'], ['roses'], ['roses', 'tulips'], ['roses'], ['roses', 'tulips']]) {
+    const { result } = await publish(...ids);
+    assert.equal(result.isError, undefined, JSON.stringify(result.content));
+    const shown = app.store.list('research', 'placements').filter((p) => p.page === 'weekly');
+    assert.deepEqual(shown.map((p) => p.el.id).toSorted(), ids.toSorted());
+  }
+  const removed = app.research().revisions.filter((r) => r.table_name === 'placements' && r.op === 'delete');
+  assert.deepEqual([...new Set(removed.map((r) => r.actor_kind))], ['ai']);
+});
+
+test('drafting a mission again leaves out what the user deleted and saves the rest', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  put(store, 'research', 'items', { id: 'lawn', kind: 'finding', name: 'Lawn', ...OFFICIAL });
+  put(store, 'research', 'items', { id: 'pond', kind: 'finding', name: 'Pond', ...OFFICIAL });
+  const draft = async () => (await app.call('thoughtknot_draft_mission', { topic: 'garden', save: true })).result;
+  const first = (await draft()).structuredContent;
+  assert.ok(first.goals.length > 1, 'more than one goal is drafted');
+  const [gone, kept] = first.goals.map((g) => g.id);
+  store.delete('research', 'goals', gone);
+  store.delete('research', 'relations', first.relations.find((r) => r.from.includes(kept) || r.to.includes(kept)).id);
+  const again = await draft();
+  assert.equal(again.isError, undefined, JSON.stringify(again.content));
+  assert.equal(store.get('research', 'goals', gone), null);
+  assert.ok(store.get('research', 'goals', kept));
+});
+
+test('a watcher leaves what the user deleted alone, and still does its job', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const watcher = createWatcherFromTemplate('cyber-acsc', {
+    id: 'daily',
+    enabled: true,
+    topic: 'garden',
+    applicability: { use_assets: false, keywords: ['openssl'], min_severity: 'low' },
+    analysis: { mode: 'deterministic', raise_risks_at: 'low', raise_signals_at: 'low' },
+  });
+  saveWatcher(store, { watcher });
+  const run = (hour, ...numbers) => {
+    const items = numbers.map(
+      (n) =>
+        `<item><title>OpenSSL CVE-2026-777${n}</title><link>https://www.cyber.gov.au/${n}</link><description>Patch OpenSSL.</description></item>`,
+    );
+    const feed = Buffer.from(`<rss><channel><title>A</title>${items.join('')}</channel></rss>`);
+    const fetchImpl = async () => ({ ok: true, status: 200, arrayBuffer: async () => feed });
+    return runWatcher(store, { watcherId: 'daily', fetchImpl, nowIso: `2026-12-29T0${hour}:00:00.000Z` });
+  };
+  const first = await run(1, 1);
+  assert.ok(first.page_id && first.risks_created.length && first.signals_created.length, JSON.stringify(first));
+  const source = store.list('research', 'sources').find((s) => /7771/.test(s.title));
+  const gone = [
+    ['pages', first.page_id],
+    ['risks', first.risks_created[0]],
+    ['feeds', first.signals_created[0]],
+    ['items', first.artefact_id],
+    ['sources', source.id],
+  ];
+  for (const [collection, id] of gone) store.delete('research', collection, id);
+  const again = await run(1, 1);
+  assert.deepEqual([again.captured_sources, again.duplicates], [0, 1]);
+  const next = await run(2, 1, 2);
+  assert.equal(next.captured_sources, 1);
+  assert.ok(store.get('research', 'items', next.artefact_id), 'the new brief is saved');
+  assert.equal(next.page_id, null);
+  for (const [collection, id] of gone) assert.equal(store.get('research', collection, id), null, `${collection}/${id}`);
 });
 
 test('no tool can empty the bin, or undo as the user', async (t) => {

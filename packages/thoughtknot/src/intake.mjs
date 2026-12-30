@@ -244,7 +244,7 @@ async function ingestValidatedFile(ctx, validation) {
   };
   try {
     if (isTopicScoped) ensureTopicExists(store, zone, topic);
-    const saved = store.save({ zone, collection, id, record, source: 'intake' });
+    const saved = store.save({ zone, collection, id, record, source: ctx.source });
     shaIndex.set(sha256, { collection, id });
     fs.rmSync(filePath, { force: true });
     summary.ingested += 1;
@@ -285,6 +285,7 @@ async function runIntakeUnlocked(
     ocrMode = 'none',
     omlxClient = null,
     maxBytes = DEFAULT_MAX_FILE_BYTES,
+    source = 'intake',
   } = {},
 ) {
   const privacyTier = tierForZone(zone);
@@ -340,7 +341,7 @@ async function runIntakeUnlocked(
       if (q) (summary.items.push(q), (summary.quarantined += 1));
       continue;
     }
-    const base = { store, zone, zoneDir, collection, topic, cleanGoalIds, shaIndex, privacyTier, ocrMode, ocr };
+    const base = { store, zone, zoneDir, collection, topic, cleanGoalIds, shaIndex, privacyTier, ocrMode, ocr, source };
     await ingestValidatedFile({ ...base, filePath, name, folder, autoRules, summary }, validation);
   }
   if (zone === 'research' && summary.ingested > 0) store.rebuildIndex('research');

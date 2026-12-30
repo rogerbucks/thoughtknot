@@ -163,7 +163,8 @@ async function processFastmailEmail(store, ctx, em) {
       maxBytes: ctx.maxAttachmentBytes,
       source: 'fastmail_intake',
     });
-    emailRefId = cap.record.id;
+    // One that the user deleted has nothing to attach to.
+    emailRefId = store.get(zone, 'sources', cap.record.id) ? cap.record.id : null;
     const isCap = cap.status === 'captured';
     if (isCap && autoMatch)
       applyWorkingAutoRule(store, { zone, record: cap.record, match: autoMatch, source: 'fastmail_intake' });
@@ -179,7 +180,8 @@ async function processFastmailEmail(store, ctx, em) {
       summary.items.push({ status: 'quarantined', kind: 'attachment', filename: att.name, reason: capAtt.blocked });
       continue;
     }
-    if (emailRefId) linkAttachmentToParent(store, { zone, topic, emailRefId, attachmentRefId: capAtt.record.id });
+    if (emailRefId && store.get(zone, 'sources', capAtt.record.id))
+      linkAttachmentToParent(store, { zone, topic, emailRefId, attachmentRefId: capAtt.record.id });
     if (capAtt.status === 'captured') {
       if (autoMatch)
         applyWorkingAutoRule(store, { zone, record: capAtt.record, match: autoMatch, source: 'fastmail_intake' });

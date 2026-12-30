@@ -15,11 +15,12 @@ import {
   updatePlacement,
   updateViewOverride,
 } from './core-repo-crud.mjs';
-import { withFingerprint, withoutTicks } from './core-repo-checks.mjs';
+import { withFingerprint } from './core-repo-checks.mjs';
 import { decodeRouteParam } from './core-security.mjs';
-import { freezeContainerSnapshot, getSnapshot, listSnapshots, revertNodeToRevision } from './core-repo-snapshots.mjs';
+import { freezeContainerSnapshot, getSnapshot, listSnapshots } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -86,7 +87,8 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
   if (!m) return false;
   const id = decodeRouteParam(m[1]);
   if (method === 'GET') {
-    const node = repo.getNode(id, { includeDeleted: url.searchParams.get('include_deleted') === 'true' });
+    const includeDeleted = req._trustedActorKind !== 'ai' && url.searchParams.get('include_deleted') === 'true';
+    const node = repo.getNode(id, { includeDeleted });
     if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
     return (void sendJson(res, 200, { node }), true);
   }
@@ -305,7 +307,7 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
   return false;
 }
 
-async function handleSurfaceAndRevisionRoutes({ req, res, method, rest, url, studioDb, repo }) {
+async function handleSurfaceRoutes({ req, res, method, rest, studioDb, repo }) {
   if (method === 'POST' && rest === '/surfaces/close') {
     const body = await readJsonBody(req);
     const surface = closeEphemeralSurface(studioDb, {
@@ -339,30 +341,6 @@ async function handleSurfaceAndRevisionRoutes({ req, res, method, rest, url, stu
       true
     );
   }
-  if (method === 'GET' && rest === '/revisions') {
-    const all = repo.listRevisions({
-      tableName: url.searchParams.get('table_name'),
-      recordId: url.searchParams.get('record_id'),
-      txId: url.searchParams.get('tx_id'),
-      limit: url.searchParams.get('limit') || 200,
-    });
-    const revisions = req._trustedActorKind === 'ai' ? withoutTicks(all) : all;
-    return (void sendJson(res, 200, { count: revisions.length, revisions }), true);
-  }
-  if (method === 'POST' && rest === '/revisions/revert') {
-    const body = await readJsonBody(req);
-    const out = revertNodeToRevision(
-      repo,
-      { recordId: body.record_id, targetRevId: body.target_rev_id },
-      actorCtxFrom(req, body),
-    );
-    return (void sendJson(res, 200, out), true);
-  }
-  if (method === 'POST' && rest === '/revisions/compact') {
-    const body = await readJsonBody(req);
-    assertActorAllowed(actorCtxFrom(req, body).actorKind, { privileged: true });
-    return (void sendJson(res, 200, repo.compactRevisions({ olderThanIso: body.older_than_iso })), true);
-  }
   return false;
 }
 
@@ -371,7 +349,8 @@ const ROUTE_HANDLERS = [
   handleEntityCrud,
   handleOverrideRoutes,
   handleInkAndSnapshotRoutes,
-  handleSurfaceAndRevisionRoutes,
+  handleSurfaceRoutes,
+  handleCoreRevisionRoutes,
   handleCoreSlice5Routes,
 ];
 

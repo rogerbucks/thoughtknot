@@ -8,6 +8,16 @@ import { resolveVaultNodeId } from './sqlite-vault-links.mjs';
 const DEFAULT_TOPIC = 'workspace-main';
 const CONTAINER_COLLECTIONS = ['topics', 'pages', 'containers', 'sections', 'missions'];
 
+/** Whether a place with this id was taken away. Its id is not used again, so nothing the user removed returns. */
+export function wasPlaceRemoved(store, zone, id) {
+  const db = getSqliteDb(store, zone);
+  if (!db) return false;
+  const row = db.prepare(
+    "SELECT 1 FROM placements WHERE (id = ? OR json_extract(properties_json,'$._legacy_id') = ?) AND deleted_at IS NOT NULL",
+  );
+  return Boolean(row.get(id, id));
+}
+
 function getSqliteDb(store, zone) {
   if (!store?.isSqliteBacked || !store?.coordinator) return null;
   const handle = zone === 'private' ? store.coordinator.privateDb : store.coordinator.researchDb;
@@ -22,7 +32,8 @@ export function autoPlacementId(parentKey, childKey) {
   return `auto-plc-${digest}`;
 }
 
-function ensureTopicContainer(store, zone, topicId, source, ensureStarterTopicFn = null) {
+/** Makes the topic an item names, if there is none. One that the user deleted stays deleted (#3359). */
+function ensureTopicContainer(store, zone, topicId, ensureStarterTopicFn = null) {
   if (typeof ensureStarterTopicFn === 'function') return ensureStarterTopicFn(topicId);
   const existing = store.get(zone, 'topics', topicId);
   if (existing) return existing;
@@ -33,7 +44,7 @@ function ensureTopicContainer(store, zone, topicId, source, ensureStarterTopicFn
     default_layout: 'spatial',
     rev: 1,
   };
-  store.save({ zone, collection: 'topics', id: topicId, record: rec, source });
+  store.save({ zone, collection: 'topics', id: topicId, record: rec, source: 'starter_topic' });
   return rec;
 }
 
@@ -131,13 +142,15 @@ export function upsertAutoItemPlacement(
   if (!cleanParent && !cleanTopic) return null;
 
   const db = getSqliteDb(store, zone);
-  if (!cleanParent && cleanTopic) ensureTopicContainer(store, zone, cleanTopic, source, ensureStarterTopic);
+  if (!cleanParent && cleanTopic) ensureTopicContainer(store, zone, cleanTopic, ensureStarterTopic);
 
   const parentKey = cleanParent || cleanTopic;
   const rawParent = cleanParent || (db ? `topics/${cleanTopic}` : cleanTopic);
   const rawChild = db ? `items/${itemId}` : String(itemId);
   const resolvedParentId = db ? resolveVaultNodeId(db, rawParent) : null;
   const resolvedChildId = db ? resolveVaultNodeId(db, rawChild) : null;
+  // The topic was deleted, so there is no note to put the item in.
+  if (db && !cleanParent && !resolvedParentId) return null;
   if (db && resolvedParentId) {
     const parentRow = db.prepare('SELECT role FROM nodes WHERE id = ? AND deleted_at IS NULL').get(resolvedParentId);
     if (!parentRow || parentRow.role !== 'container') return null;
@@ -169,7 +182,11 @@ export function upsertAutoItemPlacement(
     return store.save({ zone, collection: 'placements', id: existing.id, record: updated, source }).record;
   }
 
-  const plcId = autoPlacementId(parentKey, String(itemId));
+  const usualId = autoPlacementId(parentKey, String(itemId));
+  const removed = wasPlaceRemoved(store, zone, usualId);
+  // Saving an item again does not put it back in its topic once it was taken out. Naming a note to put it in does.
+  if (removed && !cleanParent) return null;
+  const plcId = removed ? autoPlacementId(parentKey, crypto.randomUUID()) : usualId;
   const record = {
     id: plcId,
     parent_id: rawParent,
@@ -257,6 +274,10 @@ export function backfillTopicPlacements(store, { zone = 'research', source = 'sy
       ...(isFiniteNum(item.y) ? { y: item.y } : {}),
       rev: 1,
     };
+    if (wasPlaceRemoved(store, zone, plcId)) {
+      skipped.push({ itemId, topic: topicId, reason: 'taken_out' });
+      continue;
+    }
     if (!dryRun) store.save({ zone, collection: 'placements', id: plcId, record, source });
     createdPlacements.push(record);
     placedKeys.add(itemId);

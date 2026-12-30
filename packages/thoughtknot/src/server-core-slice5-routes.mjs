@@ -23,6 +23,7 @@ import {
 } from './core-repo-timelines.mjs';
 import { decodeRouteParam } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { handleCoreBinRoutes } from './server-core-bin-routes.mjs';
 import { handleCoreCheckRoutes } from './server-core-check-routes.mjs';
 import { handleCoreSearchAndGroupingRoutes } from './server-core-search-routes.mjs';
 import { handleCoreTagsAndFocusRoutes } from './server-core-tags-routes.mjs';
@@ -172,6 +173,7 @@ export async function handleCoreSlice5Routes(sub) {
     (await handleTimelineRoutes(sub)) ||
     (await handleAltitudeDerivedAndRefRoutes(sub)) ||
     (await handleCoreCheckRoutes(sub)) ||
+    (await handleCoreBinRoutes(sub)) ||
     (await handleCoreTagsAndFocusRoutes(sub)) ||
     (await handleCoreSearchAndGroupingRoutes(sub))
   );

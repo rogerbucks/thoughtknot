@@ -341,21 +341,25 @@ test('undelete logs a revision with updated_by_kind, proposedDigest is 64-hex ca
     });
     assert.equal(saved.status, 'saved');
     sqlStore.delete('research', 'items', 'it-undel');
-    const restored = sqlStore.save({
-      zone: 'research',
-      collection: 'items',
-      id: 'it-undel',
-      record: { topic: 't1', name: 'Restored', note: 'back', rev: 1 },
-      source: 'ai',
-    });
-    assert.equal(restored.status, 'saved');
+    const saveAs = (source) =>
+      sqlStore.save({
+        zone: 'research',
+        collection: 'items',
+        id: 'it-undel',
+        record: { topic: 't1', name: 'Restored', note: 'back', rev: 1 },
+        source,
+      });
+    // Only the user brings something back from the bin (#3359).
+    assert.throws(() => saveAs('ai'), /Use another one/);
+    assert.equal(coordinator.researchRepo.getNode('it-undel'), null);
+    assert.equal(saveAs('page').status, 'saved');
     const node = coordinator.researchRepo.getNode('it-undel');
     assert.equal(node.deleted_at, null);
-    assert.equal(node.updated_by_kind, 'ai');
+    assert.equal(node.updated_by_kind, 'human');
     const revs = coordinator.researchRepo.listRevisions({ tableName: 'nodes', recordId: 'it-undel' });
-    const undelRev = revs.at(-1);
+    const undelRev = revs.find((r) => r.tx_id.startsWith('putback/'));
     assert.equal(undelRev.op, 'update');
-    assert.equal(undelRev.actor_kind, 'ai');
+    assert.equal(undelRev.actor_kind, 'human');
     const diffs = JSON.parse(undelRev.diff_json);
     assert.ok(diffs.some((d) => d.path === '/deleted_at' && d.after === null));
 

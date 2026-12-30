@@ -100,6 +100,7 @@ function savePublisherPageAndPlacements(store, { zone, topic, watcher, artefactI
     record: pageRecord,
     source: 'watcher_artefact',
   });
+  if (savedPage.status === 'left_out') return null;
 
   const plcId = `plc-${sha256Hex(`${pageId}:${artefactId}`).slice(0, 12)}`;
   const existingPlc = store.get(zone, 'placements', plcId);
@@ -119,7 +120,7 @@ function savePublisherPageAndPlacements(store, { zone, topic, watcher, artefactI
 
   const llId = `ll-risks-${watcher.id}`.slice(0, 120);
   const existingLl = store.get(zone, 'livelists', llId);
-  store.save({
+  const savedLl = store.save({
     zone,
     collection: 'livelists',
     id: llId,
@@ -136,7 +137,7 @@ function savePublisherPageAndPlacements(store, { zone, topic, watcher, artefactI
   });
   const llPlcId = `plc-ll-${sha256Hex(`${pageId}:${llId}`).slice(0, 12)}`;
   const existingLlPlc = store.get(zone, 'placements', llPlcId);
-  if (!existingLlPlc) {
+  if (!existingLlPlc && savedLl.status !== 'left_out') {
     store.save({
       zone,
       collection: 'placements',
@@ -191,16 +192,19 @@ function raiseRiskAndSignal(store, { zone, topic, watcher, row }) {
       },
       source: 'watcher_artefact',
     });
-    citeReference(store, {
-      zone,
-      referenceId: row.reference_id,
-      targetCollection: 'risks',
-      targetId: riskId,
-      topic,
-      quote: String(row.item.summary || '').slice(0, 400),
-      why: row.rationale,
-    });
-    risk = savedRisk.record;
+    if (savedRisk.status !== 'left_out') {
+      citeReference(store, {
+        zone,
+        referenceId: row.reference_id,
+        targetCollection: 'risks',
+        targetId: riskId,
+        topic,
+        quote: String(row.item.summary || '').slice(0, 400),
+        why: row.rationale,
+        source: 'watcher_artefact',
+      });
+      risk = savedRisk.record;
+    }
   }
 
   if (row.applicable && score >= signalThreshold) {
@@ -229,7 +233,7 @@ function raiseRiskAndSignal(store, { zone, topic, watcher, row }) {
       },
       source: 'watcher_artefact',
     });
-    signal = savedSig.record;
+    if (savedSig.status !== 'left_out') signal = savedSig.record;
   }
 
   return { risk, signal };
@@ -300,6 +304,8 @@ export function publishWatcherArtefact(
     source: 'watcher_artefact',
   });
 
+  if (savedArtefact.status === 'left_out') return null;
+
   let citedCount = 0;
   const risksCreated = [];
   const signalsCreated = [];
@@ -313,6 +319,7 @@ export function publishWatcherArtefact(
       topic,
       quote: String(row.item.summary || '').slice(0, 400),
       why: `${PRIORITY_BADGE[row.priority] || row.priority}: ${row.rationale}`,
+      source: 'watcher_artefact',
     });
     citedCount += 1;
     const raised = raiseRiskAndSignal(store, { zone, topic, watcher, row });

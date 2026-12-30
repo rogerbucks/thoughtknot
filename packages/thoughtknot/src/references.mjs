@@ -266,6 +266,8 @@ export function captureReference(store, opts = {}) {
     ...(noteBody ? { note: noteBody } : {}),
   };
   const saved = store.save({ zone, collection: 'sources', id, record, source: opts.source || 'reference_capture' });
+  // The user deleted it, so a job that reads the same thing again counts it as one it has seen.
+  if (saved.status === 'left_out') return { status: 'duplicate', matched_by: 'sha256', record: saved.record };
   if (zone === 'research') store.rebuildIndex('research');
   return { status: 'captured', record: saved.record };
 }
@@ -285,6 +287,7 @@ export function citeReference(
     spanId = null,
     quote = '',
     why = '',
+    source = 'reference_cite',
   } = {},
 ) {
   tierForZone(zone);
@@ -333,7 +336,7 @@ export function citeReference(
       ...(quote ? { quote: String(quote).slice(0, 1000) } : {}),
     },
   };
-  const saved = store.save({ zone, collection: 'relations', id: relId, record, source: 'reference_cite' });
+  const saved = store.save({ zone, collection: 'relations', id: relId, record, source });
   return { status: 'cited', domain, relation: saved.record, usage: getReferenceUsage(store, zone, referenceId) };
 }
 
