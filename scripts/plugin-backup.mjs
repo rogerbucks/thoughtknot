@@ -41,6 +41,7 @@ function copyAndCheck(releaseDir, vault, setDir, env) {
     if (!checked.ok || !checked.verified) throw new Error(`the copy did not pass its check. ${checked.summary}`);
   }
   return {
+    vault,
     snapshots,
     missingFiles: made.results.research?.missingStoredFiles?.length || 0,
     unsealedFiles: made.results.private?.unsealedFilesSkipped || 0,
