@@ -31,6 +31,19 @@
     container.appendChild(mk('p', 'tk-pub-prose', text));
   }
 
+  function appendContextChips(row, collection, rec, { contextState, onOpenRecord }) {
+    if (!window.__TK_NOTE_CONTEXT__ || typeof window.__TK_NOTE_CONTEXT__.renderCompactContextChips !== 'function') {
+      return;
+    }
+    const chips = window.__TK_NOTE_CONTEXT__.renderCompactContextChips({
+      collection,
+      rec,
+      state: contextState,
+      onNavigate: onOpenRecord,
+    });
+    if (chips) row.appendChild(chips);
+  }
+
   function isInteractiveClick(ev) {
     return Boolean(ev && ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button'));
   }
@@ -226,7 +239,7 @@
   }
 
   function renderNeedsCheckRow(entry, handlers) {
-    const { onAcceptNeedsCheck, onMarkWorkingNeedsCheck, onDismissNeedsCheck, onOpenRecord } = handlers;
+    const { onAcceptNeedsCheck, onMarkWorkingNeedsCheck, onDismissNeedsCheck, onOpenRecord, contextState } = handlers;
     const row = mk('div', 'tk-pub-card');
     row.style.marginBottom = '8px';
     const rh = mk('div', 'tk-pub-block-head');
@@ -242,6 +255,7 @@
     rh.appendChild(badges);
     row.appendChild(rh);
     appendDetailText(row, entry.detail);
+    appendContextChips(row, entry.collection, entry.rec, { contextState, onOpenRecord });
     const actions = mk('div', 'mm-icon-group');
     actions.style.marginTop = '6px';
     if (onAcceptNeedsCheck) {
@@ -348,6 +362,7 @@
       sources = [],
       comments = [],
       collections = null,
+      contextState = null,
       perCollectionCap = PER_COLLECTION_CAP,
       badgeTone = () => 'brand',
       onAddSignal,
@@ -363,6 +378,7 @@
     } = opts || {};
 
     const summary = computeInboxSummary({ feeds, items, files, relations, sources, comments, collections });
+    const effectiveContextState = contextState || { items, files, relations, sources, feeds, comments, collections };
     const card = mk('section', 'mm-card');
 
     const head = mk('div', 'mm-section-head');
@@ -441,6 +457,7 @@
         row.appendChild(rh);
         const bodyText = String(f.summary || f.body || f.note || '').trim();
         appendDetailText(row, bodyText);
+        appendContextChips(row, 'feeds', f, { contextState: effectiveContextState, onOpenRecord });
         const actions = mk('div', 'mm-icon-group');
         actions.style.marginTop = '6px';
         if (onPromoteSignal) {
@@ -485,7 +502,13 @@
       );
       const shownByCol = {};
       const skippedByCol = {};
-      const handlers = { onAcceptNeedsCheck, onMarkWorkingNeedsCheck, onDismissNeedsCheck, onOpenRecord };
+      const handlers = {
+        onAcceptNeedsCheck,
+        onMarkWorkingNeedsCheck,
+        onDismissNeedsCheck,
+        onOpenRecord,
+        contextState: effectiveContextState,
+      };
       for (const entry of summary.needsCheck) {
         const col = entry.collection;
         const cap = inboxState.expandedCols.has(col) ? Infinity : perCollectionCap;
@@ -523,6 +546,7 @@
         rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status), c.status || 'open'));
         row.appendChild(rh);
         appendDetailText(row, c.body || '');
+        appendContextChips(row, 'comments', c, { contextState: effectiveContextState, onOpenRecord });
         if (onResolveComment) {
           const rb = mk('button', 'mm-icon-btn', '✓ Mark Resolved');
           rb.type = 'button';

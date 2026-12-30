@@ -903,6 +903,7 @@
         sources: state.sources,
         comments: state.comments,
         collections: collectReviewCollections(),
+        contextState: state,
         badgeTone,
         onAddSignal: async () => {
           const id = uid('sig');
@@ -1350,6 +1351,20 @@
     const typeDef = TYPE_REG ? TYPE_REG.getTypeDef(collection) : null;
     el.insHead.textContent = (typeDef ? typeDef.icon + ' ' + typeDef.label : collection) + ' · ' + rec.id;
     el.insBody.textContent = '';
+
+    const ctxMod = window.__TK_NOTE_CONTEXT__;
+    if (ctxMod && typeof ctxMod.renderNoteContextCard === 'function') {
+      const ctxCard = ctxMod.renderNoteContextCard({
+        collection,
+        rec,
+        state,
+        badgeTone,
+        onNavigate: (targetStore, targetRec) => {
+          if (targetStore && targetRec) openDrawer(targetStore, targetRec);
+        },
+      });
+      if (ctxCard) el.insBody.appendChild(ctxCard);
+    }
 
     const appendFieldWithPreview = (b, fieldType) => {
       el.insBody.appendChild(b.wrap);

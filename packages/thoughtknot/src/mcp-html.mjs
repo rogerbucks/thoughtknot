@@ -101,6 +101,7 @@ function buildArbuxFontCss(baseWeb) {
 const SCRIPT_SLOTS = [
   ['{{MM_CHROME_JS}}', 'mm-chrome.js'],
   ['{{MM_MARKDOWN_JS}}', 'mm-markdown.js'],
+  ['{{MM_NOTE_CONTEXT_JS}}', 'mm-note-context.js'],
   ['{{MM_OUTCOME_GRAPH_JS}}', 'mm-outcome-graph.js'],
   ['{{MM_PLAN_TIMELINE_JS}}', 'mm-plan-timeline.js'],
   ['{{MM_ATLAS_JS}}', 'mm-connection-atlas.js'],
