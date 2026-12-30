@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Automated dual-tier encrypted SQLCipher backup CLI, retention pruner, and LaunchAgent generator (#3188).
-// Backs up Tier 2 research.sqlite (checkpointed) and Tier 1 private.sqlite (locked ciphertext, zero passphrase).
+// Automated dual-tier encrypted SQLCipher backup, verify & restore CLI, retention pruner, and LaunchAgent generator (#3188, #3231).
+// Tier 2 research.sqlite is opened read-only (never auto-migrated); Tier 1 private.sqlite copies locked ciphertext + wrapped .vault-key.json.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { Refusal } from './schema.mjs';
 import { openResearchDb } from './sqlite-engine.mjs';
-import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
+import { createVaultBackup, listVaultBackups, restoreVaultBackup, verifyVaultBackup } from './vault-backup.mjs';
 
 function escapeXml(s) {
   return String(s || '')
@@ -30,14 +30,16 @@ export function buildBackupLaunchdPlist({
   scriptPath = fileURLToPath(import.meta.url),
   vaultRoot = resolveDefaultVaultRoot(),
   backupRoot = '',
+  backupDir = '',
   keep = 30,
   intervalSeconds = 21_600,
   logPath = path.join(os.homedir(), '.thoughtknot', 'backup.log'),
 } = {}) {
   const secs = Math.max(300, Math.round(Number(intervalSeconds) || 21_600));
   const keepCount = Math.max(1, Math.round(Number(keep) || 30));
+  const targetDir = backupDir || backupRoot;
   const args = [nodePath, scriptPath, '--once', '--keep', String(keepCount), '--vault', vaultRoot];
-  if (backupRoot) args.push('--backup-root', backupRoot);
+  if (targetDir) args.push('--backup-root', targetDir);
   args.push('--json');
   const argLines = args.map((a) => `    <string>${escapeXml(a)}</string>`).join('\n');
   return [
@@ -73,28 +75,29 @@ export function pruneTierSnapshots(backupRoot, tier, keep) {
   return pruned;
 }
 
-/** Runs one dual-tier encrypted backup pass across research.sqlite and private.sqlite with retention pruning. */
+/** Runs one dual-tier encrypted backup pass across research.sqlite (read-only) and private.sqlite with retention pruning. */
 export function runDualTierBackup({
   vaultRoot,
   backupRoot = null,
+  backupDir = null,
   keep = 30,
   keyProvider = null,
   env = process.env,
   now = new Date(),
 } = {}) {
   const absVault = path.resolve(vaultRoot);
-  const absBackupRoot = path.resolve(backupRoot || path.join(absVault, 'backups'));
+  const absBackupRoot = path.resolve(backupDir || backupRoot || path.join(absVault, 'backups'));
   const stamp = timestampSlug(now);
   fs.mkdirSync(absBackupRoot, { recursive: true, mode: 0o700 });
 
   const results = { research: null, private: null };
   const pruned = { research: [], private: [] };
 
-  // Tier 2: research.sqlite (opened via keyProvider and checkpointed cleanly).
+  // Tier 2: research.sqlite opened read-only so backups never auto-migrate or mutate the live DB.
   const researchPath = path.join(absVault, 'research.sqlite');
   if (fs.existsSync(researchPath)) {
     const kp = keyProvider || createResearchKeyProvider({ env });
-    const db = openResearchDb({ dbPath: researchPath, keyProvider: kp });
+    const db = openResearchDb({ dbPath: researchPath, keyProvider: kp, readonly: true });
     try {
       const snapName = `research-${stamp}`;
       const { manifest } = createVaultBackup({
@@ -118,7 +121,7 @@ export function runDualTierBackup({
     results.research = { skipped: true, reason: 'research.sqlite not found' };
   }
 
-  // Tier 1: private.sqlite (locked ciphertext backup — zero passphrase required).
+  // Tier 1: private.sqlite (locked ciphertext backup + wrapped .vault-key.json — zero passphrase required).
   const privatePath = path.join(absVault, 'private.sqlite');
   const privateWal = `${privatePath}-wal`;
   if (!fs.existsSync(privatePath)) {
@@ -139,6 +142,7 @@ export function runDualTierBackup({
       dbSha256: manifest.db_sha256,
       dbByteSize: manifest.db_byte_size,
       blobCount: Object.keys(manifest.blob_files || {}).length,
+      vaultKeyIncluded: Boolean(manifest.vault_key_file),
       lockedCiphertextBackup: true,
     };
     pruned.private = pruneTierSnapshots(absBackupRoot, 'tier1_private', keep);
@@ -147,10 +151,28 @@ export function runDualTierBackup({
   return { ok: true, vaultRoot: absVault, backupRoot: absBackupRoot, keep, stamp, results, pruned };
 }
 
+function resolveOptionalKeyProvider(env = process.env) {
+  if (env.THOUGHTKNOT_RESEARCH_KEY) return createResearchKeyProvider({ env });
+  if (process.platform === 'darwin' && env.THOUGHTKNOT_DISABLE_KEYCHAIN !== '1') {
+    return createResearchKeyProvider({ env });
+  }
+  return null;
+}
+
+function takeOptValue(argv, i, flag) {
+  const next = argv[i + 1];
+  if (!next || next.startsWith('--')) throw new Refusal('schema', `${flag} requires a value.`);
+  return next;
+}
+
 function parseCliArgs(argv) {
   const opts = {
+    command: 'backup',
     vault: '',
     backupRoot: '',
+    from: '',
+    to: '',
+    force: false,
     keep: 30,
     once: false,
     launchdPlist: false,
@@ -159,14 +181,33 @@ function parseCliArgs(argv) {
     quiet: false,
     help: false,
   };
-  for (let i = 0; i < argv.length; i += 1) {
+  let start = 0;
+  if (argv[0] && !argv[0].startsWith('-')) {
+    if (argv[0] === 'verify' || argv[0] === 'restore' || argv[0] === 'backup') {
+      opts.command = argv[0];
+      start = 1;
+    } else {
+      throw new Refusal('schema', `Unknown subcommand: ${argv[0]}`);
+    }
+  }
+  for (let i = start; i < argv.length; i += 1) {
     const a = argv[i];
-    if (a === '--vault') opts.vault = argv[++i] || '';
-    else if (a === '--backup-root') opts.backupRoot = argv[++i] || '';
-    else if (a === '--keep') opts.keep = Number(argv[++i]);
+    if (a === '--vault') opts.vault = takeOptValue(argv, i++, '--vault');
+    else if (a.startsWith('--vault=')) opts.vault = a.slice('--vault='.length);
+    else if (a === '--backup-root') opts.backupRoot = takeOptValue(argv, i++, '--backup-root');
+    else if (a.startsWith('--backup-root=')) opts.backupRoot = a.slice('--backup-root='.length);
+    else if (a === '--backup-dir') opts.backupRoot = takeOptValue(argv, i++, '--backup-dir');
+    else if (a.startsWith('--backup-dir=')) opts.backupRoot = a.slice('--backup-dir='.length);
+    else if (a === '--from') opts.from = takeOptValue(argv, i++, '--from');
+    else if (a.startsWith('--from=')) opts.from = a.slice('--from='.length);
+    else if (a === '--to') opts.to = takeOptValue(argv, i++, '--to');
+    else if (a.startsWith('--to=')) opts.to = a.slice('--to='.length);
+    else if (a === '--force') opts.force = true;
+    else if (a === '--keep') opts.keep = Number(takeOptValue(argv, i++, '--keep'));
+    else if (a.startsWith('--keep=')) opts.keep = Number(a.slice('--keep='.length));
     else if (a === '--once') opts.once = true;
     else if (a === '--launchd-plist') opts.launchdPlist = true;
-    else if (a === '--interval-seconds') opts.intervalSeconds = Number(argv[++i]);
+    else if (a === '--interval-seconds') opts.intervalSeconds = Number(takeOptValue(argv, i++, '--interval-seconds'));
     else if (a === '--json') opts.json = true;
     else if (a === '--quiet') opts.quiet = true;
     else if (a === '--help' || a === '-h') opts.help = true;
@@ -193,15 +234,46 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const opts = parseCliArgs(argv);
   if (opts.help) {
     console.log(
-      'Usage: node src/backup-cli.mjs [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--backup-root <dir>] [--json] [--quiet]',
+      'Usage: node src/backup-cli.mjs [backup | verify --from <dir> | restore --from <dir> --to <dir> [--force]] [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--backup-dir <dir>] [--backup-root <dir>] [--json] [--quiet]',
     );
+    return 0;
+  }
+  if (opts.command === 'verify') {
+    if (!opts.from) throw new Refusal('schema', 'verify requires --from <snapshotDir>.');
+    const kp = resolveOptionalKeyProvider(env);
+    const out = verifyVaultBackup(opts.from, { keyProvider: kp });
+    printReport({
+      status: 'OK',
+      exitCode: 0,
+      summary: `Verified ${out.privacyTier} snapshot: blobs=${out.blobFileCount}, vault_key=${out.vaultKeyIncluded}, deep=${out.deep ? 'ok' : 'skipped'}.`,
+      next: 'Use restore --from <snapshotDir> --to <targetVaultRoot> to recover into a clean directory.',
+      data: out,
+      json: opts.json,
+      quiet: opts.quiet,
+    });
+    return 0;
+  }
+  if (opts.command === 'restore') {
+    if (!opts.from || !opts.to)
+      throw new Refusal('schema', 'restore requires --from <snapshotDir> and --to <targetVaultRoot>.');
+    const kp = resolveOptionalKeyProvider(env);
+    const out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp });
+    printReport({
+      status: 'OK',
+      exitCode: 0,
+      summary: `Restored ${out.privacyTier} snapshot to ${out.dbPath}: blobs=${out.restoredBlobCount}, vault_key=${out.restoredVaultKey}.`,
+      next: 'Open the restored vault in ThoughtKnot and verify records before replacing any live vault.',
+      data: out,
+      json: opts.json,
+      quiet: opts.quiet,
+    });
     return 0;
   }
   if (opts.launchdPlist) {
     console.log(
       buildBackupLaunchdPlist({
         vaultRoot: opts.vault,
-        backupRoot: opts.backupRoot,
+        backupDir: opts.backupRoot,
         keep: opts.keep,
         intervalSeconds: opts.intervalSeconds,
       }),
@@ -210,7 +282,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   }
   const out = runDualTierBackup({
     vaultRoot: opts.vault,
-    backupRoot: opts.backupRoot || null,
+    backupDir: opts.backupRoot || null,
     keep: opts.keep,
     env,
   });
@@ -220,6 +292,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     out.results.private?.skipped && String(out.results.private.reason || '').includes('active WAL'),
   );
   const hasWarn = Boolean(out.results.research?.skipped || privateWalSkipped);
+  const exitCode = privateWalSkipped ? 1 : 0;
   const next = out.results.research?.skipped
     ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
     : privateWalSkipped
@@ -227,14 +300,14 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
       : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
-    exitCode: 0,
+    exitCode,
     summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}.`,
     next,
     data: out,
     json: opts.json,
     quiet: opts.quiet,
   });
-  return 0;
+  return exitCode;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

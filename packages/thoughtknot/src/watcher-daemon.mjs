@@ -85,29 +85,60 @@ export function startWatcherScheduler({
   settingsStore = null,
   fetchImpl = globalThis.fetch,
   onTick = null,
+  onError = null,
+  alertAfterFailures = 3,
+  unrefTimer = false,
+  logger = console,
 }) {
   let busy = false;
   let stopped = false;
+  let consecutiveFailures = 0;
+  let lastError = null;
+  let lastRunAt = null;
+  const threshold = Math.max(1, Math.floor(Number(alertAfterFailures) || 3));
+  const recordFailure = (err) => {
+    consecutiveFailures += 1;
+    lastError = err instanceof Error ? err.message : String(err);
+    logger.error(`[watcher-daemon] tick failed (${consecutiveFailures} consecutive): ${lastError}`);
+    if (consecutiveFailures >= threshold) {
+      logger.error(
+        `[watcher-daemon] ALERT: watcher scheduler failed ${consecutiveFailures} consecutive times (last: ${lastError}).`,
+      );
+    }
+    if (typeof onError === 'function') onError(err, { consecutiveFailures, lastError });
+  };
   const tick = async () => {
     if (busy || stopped) return null;
     busy = true;
     try {
       const out = await runDueWatchers(store, { zone, fetchImpl, omlxClient, settingsStore });
+      consecutiveFailures = 0;
+      lastError = null;
+      lastRunAt = out?.run_at || new Date().toISOString();
       if (typeof onTick === 'function') onTick(out);
       return out;
+    } catch (err) {
+      recordFailure(err);
+      return null;
     } finally {
       busy = false;
     }
   };
   const timer = setInterval(
     () => {
-      tick().catch(() => {});
+      tick().catch((err) => {
+        recordFailure(err);
+      });
     },
     Math.max(1000, Number(pollMs) || 60_000),
   );
-  if (typeof timer.unref === 'function') timer.unref();
+  if (unrefTimer && typeof timer.unref === 'function') timer.unref();
   return {
     tick,
+    timer,
+    status() {
+      return { busy, stopped, consecutiveFailures, lastError, lastRunAt };
+    },
     stop() {
       stopped = true;
       clearInterval(timer);
@@ -282,6 +313,8 @@ export async function runWatcherCli(argv) {
       pollMs: opts.pollSeconds * 1000,
       omlxClient: omlx,
       settingsStore,
+      unrefTimer: false,
+      logger: console,
     });
     await sched.tick();
     const stop = () => {

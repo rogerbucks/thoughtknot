@@ -163,10 +163,29 @@ function printReport({ status, exitCode, summary, next, json, quiet }) {
   console.log(`Consider next (for Sara): ${next}`);
 }
 
-function runCli(argv = process.argv.slice(2), env = process.env) {
-  const json = argv.includes('--json');
-  const quiet = argv.includes('--quiet');
-  const includeTier1 = argv.includes('--tier1');
+function parseRehearsalArgs(argv) {
+  const opts = { json: false, quiet: false, includeTier1: false, vault: '' };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === '--json') opts.json = true;
+    else if (a === '--quiet') opts.quiet = true;
+    else if (a === '--tier1') opts.includeTier1 = true;
+    else if (a === '--vault') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) throw new Refusal('schema', '--vault requires a directory path.');
+      opts.vault = argv[++i];
+    } else if (a.startsWith('--vault=')) {
+      opts.vault = a.slice('--vault='.length);
+      if (!opts.vault) throw new Refusal('schema', '--vault= requires a directory path.');
+    } else {
+      throw new Refusal('schema', `Unknown option: ${a}`);
+    }
+  }
+  return opts;
+}
+
+export function runCli(argv = process.argv.slice(2), env = process.env) {
+  const { json, quiet, includeTier1, vault } = parseRehearsalArgs(argv);
 
   if (env.CI === 'true' || env.CI === '1') {
     printReport({
@@ -185,14 +204,14 @@ function runCli(argv = process.argv.slice(2), env = process.env) {
       status: 'WARN',
       exitCode: 1,
       summary: 'Tier 1 private.sqlite rehearsal requires an explicit interactive unlock and never caches passphrases.',
-      next: 'Unlock the private vault locally via the Studio host and invoke rehearseDbFile with an unlocked PrivateKeyRing.',
+      next: 'Unlock the private vault locally via the ThoughtKnot host and invoke rehearseDbFile with an unlocked PrivateKeyRing.',
       json,
       quiet,
     });
     return 1;
   }
 
-  const vaultRoot = discoverVaultRoot(env);
+  const vaultRoot = vault ? path.resolve(vault) : discoverVaultRoot(env);
   const researchDbPath = vaultRoot ? path.join(vaultRoot, 'research.sqlite') : null;
   if (!researchDbPath || !fs.existsSync(researchDbPath)) {
     printReport({
