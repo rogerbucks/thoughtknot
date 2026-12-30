@@ -118,6 +118,10 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
   return wrap;
 }
 
+/** Only these items show the drawings made on them. Boxes, table rows and other kinds do not. */
+export const showsOwnInk = (node, layoutMode) =>
+  node?.role === 'element' && UNIFIED_BLOCK_KINDS.has(node.kind || 'note') && !['table', 'chart'].includes(layoutMode);
+
 export function renderLeafElement(
   doc,
   node,

@@ -2,6 +2,8 @@
 // One screen for every note: opening, going back, and what shows when there is little or nothing (#3357).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { renderContainerTree } from '../web/container-renderer.js';
+import { showsOwnInk } from '../web/container-render-views.js';
 import { renderWorkspaceInk } from '../web/ink-anywhere.js';
 import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
@@ -35,14 +37,16 @@ const PLACEMENTS = ['diary', 'blank', 'empty'].map((id, i) => ({
 }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function open(id, { host = {}, fail = {} } = {}) {
+async function open(id, { host = {}, fail = {}, ink = [], edges = [], ...given } = {}) {
   const doc = makeFakeDoc();
   const hostEl = doc.createElement('div');
-  const nodes = structuredClone(NODES);
+  const nodes = structuredClone(given.nodes || NODES);
   const calls = [];
   const api = async (url, opts = {}) => {
     if (url.includes('/nodes?')) return { nodes };
-    if (url.includes('/placements?')) return { placements: PLACEMENTS };
+    if (url.includes('/placements?')) return { placements: given.placements || PLACEMENTS };
+    if (url.includes('/ink-strokes?')) return { ink_strokes: ink };
+    if (url.includes('/edges?')) return { edges };
     if (opts.method) calls.push([opts.method, url.replace('/api/core/research', ''), opts.body]);
     if (opts.method === 'PATCH') {
       if (fail.on) throw new Error('disk is full');
@@ -192,17 +196,22 @@ test('a title that could not be saved stays on screen until it is saved or let g
   };
   await rename('Planting diary');
   assert.match(fx.words(), /Not saved: "Planting diary"/);
-  assert.ok(fx.byKey('unsaved-copy'));
+  await fx.ws.focusContainer('blank');
+  await rename('Winter');
+  assert.match(fx.words(), /Not saved: "Planting diary".*Not saved: "Winter"/s, 'one failure never replaces another');
+  await fx.press(fx.byKey('unsaved-drop-blank'));
+  await fx.ws.focusContainer('diary');
+  assert.ok(fx.byKey('unsaved-copy-diary'));
   fail.on = false;
-  await fx.press(fx.byKey('unsaved-again'));
+  await fx.press(fx.byKey('unsaved-again-diary'));
   await settle();
   assert.equal(fx.byKey('title').textContent, 'Planting diary');
-  assert.equal(fx.byKey('unsaved-again'), undefined);
+  assert.equal(fx.byKey('unsaved-again-diary'), undefined);
 
   fail.on = true;
   await rename('Third');
-  await fx.press(fx.byKey('unsaved-drop'));
-  assert.equal(fx.byKey('unsaved-again'), undefined);
+  await fx.press(fx.byKey('unsaved-drop-diary'));
+  assert.equal(fx.byKey('unsaved-again-diary'), undefined);
 });
 
 test('a photo that cannot be found is named', () => {
@@ -233,6 +242,7 @@ test('a drawing shows on the note it was made on, and is not stretched over the 
     edges: [{ from_id: 'ink-1', to_id: 'diary', kind: 'annotates', anchor_space: 'element' }],
     inkVisibility: {},
   };
+  let ownInk = true;
   const draw = (id) => {
     renderWorkspaceInk({
       doc,
@@ -241,10 +251,72 @@ test('a drawing shows on the note it was made on, and is not stretched over the 
       activeNode: { id },
       eff: { layout_mode: 'flow' },
       childPlacements: [{ child_id: 'diary' }],
+      hasOwnInk: () => ownInk,
     });
     return svg.children.length;
   };
   assert.deepEqual([draw('diary'), draw('garden')], [1, 0]);
+  ownInk = false;
+  assert.equal(draw('garden'), 1, 'an item that can not show its drawings keeps them on the page');
+  assert.equal(showsOwnInk(plain('a'), 'flow'), true);
+  assert.equal(showsOwnInk(plain('a'), 'table'), false);
+  assert.equal(showsOwnInk(plain('a', { kind: 'external_ref' }), 'flow'), false);
+  assert.equal(showsOwnInk(holder('box'), 'flow'), false);
+});
+
+test('a drawing on a box inside the open note stays in sight', async () => {
+  const ink = {
+    ink_node_id: 'ink-1',
+    path_json: [
+      [0, 0],
+      [1, 1],
+    ],
+  };
+  const edge = { from_id: 'ink-1', kind: 'annotates', anchor_space: 'element' };
+  const drawnOn = async (id) => {
+    const fx = await open('garden', { ink: [ink], edges: [{ ...edge, to_id: id }] });
+    return fx.byClass('tk-ink-overlay')[0].children.length;
+  };
+  assert.deepEqual([await drawnOn('empty'), await drawnOn('diary')], [1, 0]);
+});
+
+test('a note with both a summary and blocks shows both, and never the same words twice', () => {
+  const wordsOf = (content_json) => {
+    const doc = makeFakeDoc();
+    const targetEl = doc.createElement('div');
+    const nodesById = new Map([['jobs', holder('jobs', { content_json })]]);
+    renderContainerTree({ doc, targetEl, rootNodeId: 'jobs', nodesById, placementsByParent: new Map() });
+    const all = (el) => el.children.flatMap((c) => [c, ...all(c)]);
+    return all(targetEl).map((el) => el._text);
+  };
+  const both = wordsOf({ summary: 'Short.', blocks: [{ type: 'rich_text', text: 'Long.' }] });
+  assert.ok(both.includes('Short.') && both.includes('Long.'));
+  const same = wordsOf({ note: 'Short.', blocks: [{ type: 'rich_text', text: 'Short.' }] });
+  assert.equal(same.filter((t) => t === 'Short.').length, 1);
+});
+
+test('a note with words but no items does not say that nothing is in it', async () => {
+  const nodes = [holder('empty', { content_json: { note: 'Ideas.' } })];
+  const fx = await open('empty', { nodes });
+  assert.match(fx.words(), /There are no items in this note yet\./);
+  assert.ok(fx.byKey('none-add'));
+});
+
+test('keeping a copy goes in as the user, and never as an assistant', async () => {
+  const asUser = [];
+  const host = { userApi: () => async (url) => void asUser.push(url) };
+  const fx = await open('diary', { host });
+  await fx.press(fx.byKey('more-freeze'));
+  assert.deepEqual(asUser, ['/api/core/research/snapshots']);
+  assert.deepEqual(fx.calls, []);
+
+  const nodes = [holder('garden'), holder('map', { kind: 'map', default_layout: 'spatial' })];
+  const placements = [{ id: 'p-map', parent_id: 'garden', child_id: 'map', order_idx: 0, rev: 1 }];
+  const page = await open('garden', { host, nodes, placements });
+  const button = page.all().find((el) => /Freeze/.test(el._text) && !el.dataset.k && el.type === 'button');
+  await page.press(button);
+  assert.equal(asUser.length, 2);
+  assert.deepEqual(page.calls, []);
 });
 
 test('beside an assistant, keeping a copy is not offered, because only the user can', async () => {

@@ -245,7 +245,7 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
 }
 
 /** Resolves ink visibility, renders the control bar (with drawMode toggle), and updates the SVG overlay. */
-export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlacements, inkController }) {
+export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlacements, inkController, hasOwnInk }) {
   const inkSummary = resolveVisibleInk({
     containerId: activeNode.id,
     layoutMode: eff.layout_mode,
@@ -257,8 +257,10 @@ export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlace
   const drawMode = Boolean(inkController?.getState().drawMode);
   ui.inkSvg?.classList?.toggle('is-drawing', drawMode);
   ui.stageBody?.classList?.toggle('is-ink-drawing', drawMode);
-  // A drawing on an item shows on that item. Here it would be stretched over the whole page.
-  const onPage = inkSummary.visibleStrokes.filter(({ edge }) => edge.to_id === activeNode.id);
+  // An item that shows its own drawings does not need them here too, stretched over the whole page.
+  const onPage = inkSummary.visibleStrokes.filter(
+    ({ edge }) => edge.to_id === activeNode.id || !hasOwnInk?.(edge.to_id),
+  );
   renderInkOverlay({ doc, svgEl: ui.inkSvg, visibleStrokes: onPage });
   return inkSummary;
 }

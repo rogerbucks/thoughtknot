@@ -1,6 +1,7 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
 // Integrates Layouts, Chrome/Overrides, Inspector, Slash, Ink, Timelines, UXIN A/B/C/E, Altitude & Derived Media.
 
+import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
 import {
   applyFocusFilterVisuals,
@@ -152,6 +153,7 @@ function renderStage(ctx) {
     eff,
     childPlacements,
     inkController: ctx.inkController,
+    hasOwnInk: (id) => showsOwnInk(nodesById.get(id), eff.layout_mode),
   });
   renderNoteScreen(ctx, ctx.screen, {
     activeNode,

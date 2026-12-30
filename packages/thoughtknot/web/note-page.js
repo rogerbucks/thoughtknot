@@ -10,13 +10,20 @@ import { extractNodeTags, renderTagChips } from './tags-ui.js';
 /** Only a note made to hold others can have items put in it, until step 2d of #3337. */
 export const canHoldItems = (node) => node?.role !== 'element';
 
-function hasBlocks(node) {
+function blocksOf(node) {
   try {
     const content = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
-    return Array.isArray(content?.blocks) && content.blocks.length > 0;
+    return Array.isArray(content?.blocks) ? content.blocks : [];
   } catch {
-    return false;
+    return [];
   }
+}
+
+/** The summary that folds away above the items, unless the note's blocks already hold the same words. */
+function summaryOf(node) {
+  const lead = canHoldItems(node) ? extractContainerLeadInfo(node) : null;
+  const inBlocks = lead && blocksOf(node).some((b) => String(b?.text || '').includes(lead.text));
+  return inBlocks ? null : lead;
 }
 
 /** Draws the open note's own part. `view` carries what the tree was drawn with: edges, strokes, zone and callbacks. */
@@ -30,19 +37,20 @@ export function renderNotePage(doc, node, frame, view) {
   if (node.kind === 'external_ref') {
     page.appendChild(renderExternalRefCard({ doc, node, callbacks }));
   } else if (!node._virtual) {
-    // A summary folds away above the items, so it is not shown a second time here.
-    const wordsBelow = canHoldItems(node) && extractContainerLeadInfo(node) && !hasBlocks(node);
-    const body = renderUnifiedMultimediaBody({ ...view, doc, node, asPage: true, showBlocks: !wordsBelow });
+    // With no blocks, the words here would be the summary a second time.
+    const showBlocks = blocksOf(node).length > 0 || !summaryOf(node);
+    const body = renderUnifiedMultimediaBody({ ...view, doc, node, asPage: true, showBlocks });
     if (body.children.length > 0) page.appendChild(body);
   }
   if (page.children.length > 0) frame.appendChild(page);
-  if (canHoldItems(node) && !hasBlocks(node)) renderContainerLeadBody(doc, node, frame);
+  if (summaryOf(node)) renderContainerLeadBody(doc, node, frame);
 }
 
 /** Says why a page is blank and what can be done, once everything has been drawn. */
 export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter }) {
   const { doc, ui } = ctx;
   if (!isEmpty) return;
+  const hasOwn = ['.tk-note-page', '.tk-container-lead'].some((cls) => ui.treeHost.querySelector?.(cls));
   const box = mk(doc, 'div', 'tk-note-none');
   const say = (text) => box.appendChild(mk(doc, 'p', '', text));
   if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
@@ -53,10 +61,14 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
       );
     }
   } else if (!canHoldItems(activeNode)) {
-    if (ui.treeHost.querySelector?.('.tk-note-page')) return;
+    if (hasOwn) return;
     say('There are no words in this note yet.');
   } else {
-    say('Nothing is in this note yet. Add words, photos or notes, or drop them here.');
+    say(
+      hasOwn
+        ? 'There are no items in this note yet. Add some, or drop them here.'
+        : 'Nothing is in this note yet. Add words, photos or notes, or drop them here.',
+    );
     box.appendChild(
       barButton(doc, {
         key: 'none-add',
@@ -71,13 +83,13 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   ui.treeHost.appendChild(box);
 }
 
-/** The line shown while a title could not be saved. The words stay until they are saved or let go. */
-export function renderUnsaved(ctx) {
+/** The line shown while a title could not be saved. Each one stays until it is saved or let go. */
+export const renderUnsaved = (ctx) => [...ctx.local.unsaved.values()].flatMap((it) => renderOneUnsaved(ctx, it));
+
+function renderOneUnsaved(ctx, unsaved) {
   const { doc, local } = ctx;
-  const { unsaved } = local;
-  if (!unsaved) return [];
   const drop = () => {
-    local.unsaved = null;
+    local.unsaved.delete(unsaved.id);
     ctx.renderStage();
   };
   const again = async () => {
@@ -98,9 +110,19 @@ export function renderUnsaved(ctx) {
   words.title = unsaved.why;
   return [
     words,
-    barButton(doc, { key: 'unsaved-again', label: 'Try to save again', text: 'Try again', run: () => void again() }),
-    barButton(doc, { key: 'unsaved-copy', label: 'Copy the words', text: 'Copy', run: () => void copy() }),
-    barButton(doc, { key: 'unsaved-drop', label: 'Let go of the words', text: 'Discard', run: drop }),
+    barButton(doc, {
+      key: `unsaved-again-${unsaved.id}`,
+      label: 'Try to save again',
+      text: 'Try again',
+      run: () => void again(),
+    }),
+    barButton(doc, {
+      key: `unsaved-copy-${unsaved.id}`,
+      label: 'Copy the words',
+      text: 'Copy',
+      run: () => void copy(),
+    }),
+    barButton(doc, { key: `unsaved-drop-${unsaved.id}`, label: 'Let go of the words', text: 'Discard', run: drop }),
   ];
 }
 
@@ -134,10 +156,10 @@ export async function saveTitle(ctx, id, title) {
       method: 'PATCH',
       body: { expected_rev: node.rev, patch: { title } },
     });
-    if (local.unsaved?.id === id) local.unsaved = null;
+    local.unsaved.delete(id);
     await ctx.loadStage();
   } catch (err) {
-    local.unsaved = { id, title, why: err.message };
+    local.unsaved.set(id, { id, title, why: err.message });
     ctx.renderStage();
   }
 }

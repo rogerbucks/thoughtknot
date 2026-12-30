@@ -326,7 +326,10 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       return patchNode(id, patch);
     },
     onFreezeSnapshot: async ({ rootNodeId: mapId, placement }) => {
-      await api(`${coreBase()}/snapshots`, {
+      // Only the user can keep a copy, so it goes in as their own request.
+      const userApi = ctx.userApi();
+      if (!userApi) return void setStatus('Only you can do this, in ThoughtKnot itself.');
+      await userApi(`${coreBase()}/snapshots`, {
         method: 'POST',
         body: { freeze: true, root_node_id: mapId, placement_id: placement.id, expected_placement_rev: placement.rev },
       });
