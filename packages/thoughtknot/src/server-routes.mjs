@@ -10,6 +10,7 @@ import {
   timingSafeEqualStr,
 } from './http-guards.mjs';
 import { runIntake } from './intake.mjs';
+import { getRuntimeInfo } from './mcp-html.mjs';
 import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
@@ -105,6 +106,7 @@ export async function handleHostRoutes(ctx) {
       ok: true,
       csrf: sess.csrf,
       tlsEnabled: isHttps,
+      runtime: getRuntimeInfo({ devMode: process.env.THOUGHTKNOT_DEV === '1', hotReload: false }),
       sqlcipherConfigured: Boolean(sqlcipherAdapter),
       setupStatus: typeof getSetupStatus === 'function' ? getSetupStatus() : { needsSetup: false, issues: [] },
       privateVault: store.keyRing.status(),

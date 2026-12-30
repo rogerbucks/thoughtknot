@@ -24,6 +24,17 @@ both a local web app (PWA) and a Tier 2 Antigravity MCP App, using `@simplewebau
   placed before `{{APP_JS}}`.
 - `test/`: Node test suite (`*.test.mjs`), run with `npm test --workspace packages/thoughtknot` (or `npm run test:ai`).
 
+## Plugin releases vs. `--dev` mode
+
+- Daily plugin (`plugins/thoughtknot/`): runs `mcp-server.mjs` with hot-reload **OFF** by default. Manage immutable
+  release copies under `~/.thoughtknot/plugin-releases/` with `npm run plugin:install`, `npm run plugin:status`, and
+  1-step `npm run plugin:rollback` (backed by `scripts/plugin-release.mjs` and atomic `current`/`previous` symlinks).
+- Dev plugin (`plugins/thoughtknot-dev/`, `disabled: true` by default): runs `mcp-server.mjs --dev` with hot-reload
+  **ON** and defaults to a disposable temp vault (`thoughtknot-dev-vault` under the OS temp dir), ignoring ambient
+  `thoughtknot.json`, remote SQLCipher, and Keychain lookups.
+- Both `/app` (MCP App) and `/` (PWA) display the live package version badge (`v0.10.0` or `v0.10.0 · dev`) sourced
+  from `packages/thoughtknot/package.json` and optional `release.json`.
+
 ## Backup, verify, restore, and rehearsal
 
 ```sh

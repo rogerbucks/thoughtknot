@@ -3,154 +3,36 @@
 // Security invariant: STRICTLY bound to zone = "research" (Tier 2).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { AppSettingsStore, buildAppSettingsStatus } from './app-settings.mjs';
+import { AppSettingsStore } from './app-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
-import {
-  hasExplicitSqlCipherConfig,
-  normalizeMissionRecord,
-  redactSqlCipherError,
-  resolveConfiguredSqlCipherAdapter,
-} from './sqlcipher-adapter.mjs';
+import { hasExplicitSqlCipherConfig, resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
 import {
   APP_URI,
   SERVER_INFO,
   buildMcpAppHtml,
   expandHome,
+  getRuntimeInfo,
   loadUserConfig,
   loadUserStudioConfig,
   readKeychainSecret,
   resolveDefaultVaultRoot,
 } from './mcp-html.mjs';
+import { collectStudioSnapshot } from './mcp-snapshot.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
 import { filterToolsForScope, resolveMcpScope, verifyExpectedVaultId } from './mcp-scope.mjs';
 import { THOUGHTKNOT_TOOLS, ZONE } from './mcp-tools-schema.mjs';
-import { computeMissionDerived } from './mission-derived.mjs';
 import { inspectSetupState } from './setup-repair.mjs';
-import { deriveCollectionLists } from './type-registry.mjs';
-import { WATCHER_TEMPLATES } from './watcher-config.mjs';
 
 export { APP_URI, SERVER_INFO, buildMcpAppHtml, expandHome, loadUserConfig, loadUserStudioConfig };
 
 function makeId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
-}
-
-async function loadSqlCipherStores(sqlcipherAdapter) {
-  const missionStores = {};
-  for (const st of deriveCollectionLists().LIVE_MISSION_STORES) {
-    const rows = await sqlcipherAdapter.list({ zone: ZONE, store: st });
-    missionStores[st] = rows.map((r) => normalizeMissionRecord(r, st));
-  }
-  const backupStatus = await sqlcipherAdapter.backupStatus().catch(() => null);
-  const derived =
-    typeof sqlcipherAdapter.derived === 'function'
-      ? await sqlcipherAdapter.derived(missionStores).catch(() => null)
-      : computeMissionDerived(missionStores);
-  return { missionStores, backupStatus, derived };
-}
-
-async function resolveLiveMissionState(sqlcipherAdapter, fallbackMissionAdapter, sqlcipherConfigured) {
-  let live = null;
-  let sqlcipherError = null;
-  if (sqlcipherAdapter) {
-    try {
-      live = await loadSqlCipherStores(sqlcipherAdapter);
-    } catch (err) {
-      sqlcipherError = redactSqlCipherError(err, sqlcipherAdapter);
-    }
-  }
-  if (!live && fallbackMissionAdapter) {
-    try {
-      live = await loadSqlCipherStores(fallbackMissionAdapter);
-      if (live) sqlcipherError = null;
-    } catch (err) {
-      sqlcipherError = sqlcipherError || redactSqlCipherError(err, fallbackMissionAdapter);
-    }
-  } else if (!sqlcipherAdapter && sqlcipherConfigured) {
-    sqlcipherError = 'SQLCipher is configured but credentials/token could not be loaded.';
-  }
-  return {
-    missionStores: live?.missionStores || {},
-    backupStatus: live?.backupStatus || null,
-    derived: live?.derived || null,
-    sqlcipherConnected: Boolean(live),
-    sqlcipherError,
-  };
-}
-
-async function collectStudioSnapshot(
-  store,
-  sqlcipherAdapter,
-  appSettings,
-  ensureStarterTopic,
-  requestedTopic = null,
-  fallbackMissionAdapter = null,
-  getSetupStatus = null,
-  sqlcipherConfigured = false,
-) {
-  const setupStatus = typeof getSetupStatus === 'function' ? getSetupStatus() : { needsSetup: false, issues: [] };
-  let topics = store.list(ZONE, 'topics');
-  if (topics.length === 0 && !setupStatus.needsSetup) topics = [ensureStarterTopic('workspace-main')];
-  const activeTopic =
-    requestedTopic && topics.some((t) => t.id === requestedTopic) ? requestedTopic : topics[0]?.id || 'workspace-main';
-  const items = store.list(ZONE, 'items');
-  const relations = store.list(ZONE, 'relations');
-  const boardels = store.list(ZONE, 'boardels');
-  const { missionStores, backupStatus, derived, sqlcipherConnected, sqlcipherError } = await resolveLiveMissionState(
-    sqlcipherAdapter,
-    fallbackMissionAdapter,
-    sqlcipherConfigured,
-  );
-  const readLocal = !sqlcipherConnected && !sqlcipherConfigured;
-  if (!sqlcipherConnected) {
-    for (const ls of deriveCollectionLists().LIVE_MISSION_STORES) {
-      missionStores[ls] = readLocal ? store.list(ZONE, ls) : [];
-    }
-  }
-  const pick = (n) => (Array.isArray(missionStores[n]) ? missionStores[n] : []);
-  const mCols = Object.fromEntries(['goals', 'outcomes', 'now', 'risks', 'issues'].map((c) => [c, pick(c)]));
-  const sKeys =
-    'questions,sources,comments,feeds,files,decisions,pages,containers,sections,placements,livelists,layouts';
-  const sCols = Object.fromEntries(sKeys.split(',').map((c) => [c, store.list(ZONE, c)]));
-  const pagePresets = store.list(ZONE, 'page_presets');
-  const watchers = store.list(ZONE, 'recipes').filter((r) => r && r.kind === 'watcher');
-  const journal =
-    typeof store.listRecent === 'function'
-      ? store.listRecent(ZONE, 'journal', 60)
-      : store
-          .list(ZONE, 'journal')
-          .slice()
-          .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
-          .slice(0, 60);
-  const appSettingsStatus = buildAppSettingsStatus(appSettings);
-  const base = { topics, items, relations, boardels, ...mCols, ...sCols, watchers, journal };
-  const skipCounts = new Set(['decisions', 'pages', 'containers', 'sections']);
-  const counts = Object.fromEntries(
-    Object.entries(base)
-      .filter(([k]) => !skipCounts.has(k))
-      .map(([k, v]) => [k, v.length]),
-  );
-  return {
-    zone: ZONE,
-    activeTopic,
-    setupStatus,
-    sqlcipherConfigured,
-    sqlcipherConnected,
-    sqlcipherError,
-    backupStatus,
-    appSettingsStatus,
-    derived,
-    missionStores,
-    pagePresets,
-    watcherTemplates: WATCHER_TEMPLATES,
-    ...base,
-    counts,
-  };
 }
 
 async function handleMcpRequest(msg, ctx, loadBridgeJs) {
@@ -234,20 +116,29 @@ export function createStudioMcpHandler({
   fetchImpl = globalThis.fetch,
   scope = null,
   auditWriter = null,
+  devMode = false,
+  hotReload = false,
+  releaseDir = null,
 } = {}) {
   const activeScope = scope || resolveMcpScope({ profile: 'trusted' });
   const isExt = activeScope.isExternal;
-  const userCfg = isExt ? {} : loadUserStudioConfig(configPath);
-  const appSettings = isExt
-    ? null
-    : settingsStore ||
-      (configPath ? new AppSettingsStore({ configDir: path.dirname(expandHome(configPath)) }) : new AppSettingsStore());
+  const isDev = Boolean(devMode || activeScope.devMode);
+  const isolateAmbient = isExt || isDev;
+  const userCfg = isolateAmbient ? {} : loadUserStudioConfig(configPath);
   const resolvedVaultRoot =
     activeScope.vaultRoot ||
     vaultRoot ||
     (process.env.THOUGHTKNOT_VAULT_ROOT ? expandHome(process.env.THOUGHTKNOT_VAULT_ROOT) : '') ||
-    userCfg.vaultRoot ||
-    resolveDefaultVaultRoot();
+    (isDev ? path.join(os.tmpdir(), 'thoughtknot-dev-vault') : userCfg.vaultRoot || resolveDefaultVaultRoot());
+  const appSettings = isExt
+    ? null
+    : settingsStore ||
+      (configPath
+        ? new AppSettingsStore({ configDir: path.dirname(expandHome(configPath)) })
+        : isDev
+          ? new AppSettingsStore({ configDir: path.join(path.resolve(resolvedVaultRoot), '.dev-config') })
+          : new AppSettingsStore());
+  const runtime = getRuntimeInfo({ devMode: isDev, hotReload: Boolean(hotReload), releaseDir });
   const vaultExistedBeforeBoot = fs.existsSync(path.resolve(resolvedVaultRoot));
   const getSetupStatus =
     injectedGetSetupStatus ||
@@ -259,14 +150,14 @@ export function createStudioMcpHandler({
             configDir: appSettings.configDir,
             vaultExistedBeforeBoot,
           }));
-  const resolvedBridgeJsPath = isExt
+  const resolvedBridgeJsPath = isolateAmbient
     ? ''
     : mcpBridgeJsPath !== undefined
       ? mcpBridgeJsPath
       : (process.env.THOUGHTKNOT_MCP_BRIDGE_JS ? expandHome(process.env.THOUGHTKNOT_MCP_BRIDGE_JS) : '') ||
         userCfg.mcpBridgeJsPath ||
         '';
-  const coordEnv = isExt ? { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' } : process.env;
+  const coordEnv = isolateAmbient ? { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' } : process.env;
   const ownCoordinator = injectedCoordinator
     ? null
     : new StudioSqliteCoordinator({
@@ -287,7 +178,7 @@ export function createStudioMcpHandler({
   }
   const explicitSqlite = Boolean(researchKeyProvider || researchKeyHex || injectedCoordinator);
   const httpSqlCipher =
-    !isExt && !sqlcipher && !explicitSqlite
+    !isolateAmbient && !sqlcipher && !explicitSqlite
       ? resolveConfiguredSqlCipherAdapter({ userCfg, appSettings, readKeychainSecret, fetchImpl })
       : null;
   const store =
@@ -355,6 +246,7 @@ export function createStudioMcpHandler({
       fallbackMissionAdapter,
       getSetupStatus,
       sqlcipherConfigured,
+      runtime,
     );
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
