@@ -192,7 +192,7 @@ export function runInstall(opts) {
     atomicSymlink(currentLink, finalDir);
     return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release, services });
   } catch (err) {
-    if (unused) fs.rmSync(unused, { recursive: true, force: true });
+    if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });
     throw err;
   }
 }

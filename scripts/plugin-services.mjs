@@ -60,13 +60,15 @@ function readArgs(ctx, job) {
 
 /**
  * Splits an argument around the job's script: a whole path to a real file, or a plain absolute path inside a shell
- * command. Returns null for a path it could only match in part, such as one that starts with `$HOME`.
+ * command. Returns null for a path it could only match in part, such as one that starts with `$HOME`, quoted or not.
  */
 function splitAtScript(job, arg) {
   if (arg.startsWith('/') && arg.endsWith(`/${job.script}`) && fs.existsSync(arg)) {
     return { before: '', folder: arg.slice(0, -job.script.length - 1), after: '' };
   }
-  const found = new RegExp(`(^|[\\s'"=])(/[^\\s'"]*)/${job.script.replaceAll('.', '\\.')}(?![\\w.])`).exec(arg);
+  const found = new RegExp(
+    `(^|[\\s=]|(?<=^|[\\s=])['"])(/[^\\s'"]*)/${job.script.replaceAll('.', '\\.')}(?![\\w.])`,
+  ).exec(arg);
   if (!found) return null;
   const start = found.index + found[1].length;
   return { before: arg.slice(0, start), folder: found[2], after: arg.slice(found.index + found[0].length) };
@@ -198,7 +200,8 @@ export function moveServices(releaseDir, ctx = launchdContext()) {
     const after = broken.length
       ? `Putting the old release back also failed for ${broken.join(', ')}: check it by hand.`
       : 'The old release is back and running.';
-    throw new Error(`${err.message} ${after}`, { cause: err });
+    // A job that could not go back may still run from the new release, so its folder has to stay.
+    throw Object.assign(new Error(`${err.message} ${after}`, { cause: err }), { releaseInUse: broken.length > 0 });
   }
   return report;
 }
