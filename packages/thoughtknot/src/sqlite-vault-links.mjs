@@ -1,6 +1,7 @@
 // Direct Core-table writers for legacy `relations` -> `edges` and `placements` -> `placements` (#3213).
 
 import crypto from 'node:crypto';
+import { assertValidPlacement } from './core-constraints.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, TRUST_LABELS, isPlainObject } from './schema.mjs';
@@ -21,8 +22,6 @@ export function resolveVaultNodeId(db, ref) {
   if (slash > 0) {
     const col = ref.slice(0, slash);
     const legId = ref.slice(slash + 1);
-    const byId = db.prepare('SELECT id FROM nodes WHERE id = ?').get(legId);
-    if (byId) return byId.id;
     const byLeg = db
       .prepare(
         `SELECT id FROM nodes
@@ -31,6 +30,8 @@ export function resolveVaultNodeId(db, ref) {
       )
       .get(col, col, legId);
     if (byLeg) return byLeg.id;
+    const byId = db.prepare('SELECT id FROM nodes WHERE id = ?').get(legId);
+    if (byId) return byId.id;
   }
   const anyLeg = db
     .prepare("SELECT id FROM nodes WHERE json_extract(properties_json,'$._legacy_id')=? LIMIT 1")
@@ -233,14 +234,18 @@ export function writeVaultPlacement({ studioDb, id, checked, source }) {
   const orderIdx = Number.isFinite(Number(checked.order_idx ?? checked.at))
     ? Number(checked.order_idx ?? checked.at)
     : 0;
-  const actorKind = source === 'ai' ? 'ai' : 'human';
+  const actorKind = source === 'ai' ? 'ai' : source === 'system' ? 'system' : 'human';
   const now = nowUtcZ();
+  if (rawParent && rawChild && rawParent === rawChild) {
+    throw new Refusal('schema', `Self-placement is not allowed (parent_id and child_id are both "${rawParent}").`);
+  }
   return studioDb.writeImmediate((db) => {
     const parentId = resolveVaultNodeId(db, rawParent);
     const childId = resolveVaultNodeId(db, rawChild);
     if (!parentId || !childId) {
       throw new Refusal('not_found', `Placement nodes not found: ${rawParent} -> ${rawChild}`);
     }
+    assertValidPlacement(db, parentId, childId);
     const existing = db
       .prepare("SELECT * FROM placements WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
       .get(id, id);

@@ -1,8 +1,13 @@
-// Pre-write node schema validation, FK existence guards, and SQLite constraint error translation (#3157).
+// Pre-write node/placement schema validation, FK guards, cycle detection, promotion & SQLite error mapping (#3157, #3262).
 
+import crypto from 'node:crypto';
+import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
+import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS } from './schema.mjs';
+import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const NODE_ROLES = new Set(['element', 'container', 'lens']);
+const PROMOTABLE_TO_CONTAINER_KINDS = new Set(['note', 'items']);
 const NODE_LIFECYCLE = new Set(LIFECYCLE_STATUSES);
 const NODE_TRUST = new Set(TRUST_LABELS);
 const NODE_PERSISTENCE = new Set(['saved', 'ephemeral']);
@@ -68,6 +73,107 @@ export function assertNodeExists(db, id, label) {
   assertNonEmptyString(id, label);
   const exists = db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!exists) throw new Refusal('not_found', `Referenced node not found (${label}): ${id}`);
+}
+
+/**
+ * Validates server-side placement invariants before writing to SQLite:
+ * rejects self-placement, confirms both nodes exist and are live, and enforces role === 'container' on parent_id.
+ */
+export function assertValidPlacement(db, parentId, childId) {
+  assertNonEmptyString(parentId, 'parent_id');
+  assertNonEmptyString(childId, 'child_id');
+  if (parentId === childId) {
+    throw new Refusal('schema', `Self-placement is not allowed (parent_id and child_id are both "${parentId}").`);
+  }
+  const parent = db.prepare('SELECT id, role, kind FROM nodes WHERE id = ? AND deleted_at IS NULL').get(parentId);
+  if (!parent) throw new Refusal('not_found', `Referenced node not found (parent_id): ${parentId}`);
+  if (parent.role !== 'container') {
+    throw new Refusal(
+      'schema',
+      `Placement parent_id must be a container (role="container"), got role="${parent.role}" for ${parentId}. Use promoteNodeToContainer() for note/items elements.`,
+    );
+  }
+  assertNodeExists(db, childId, 'child_id');
+}
+
+/**
+ * Deterministically checks whether adding placement (parentId -> childId) introduces a cycle
+ * (self-placement or ancestor loop). DAG diamonds (shared children across branches) return false.
+ */
+export function detectPlacementCycle(db, parentId, childId) {
+  if (!parentId || !childId) return false;
+  if (parentId === childId) return true;
+  const stmt = db.prepare(
+    'SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY child_id ASC',
+  );
+  const visited = new Set([childId]);
+  const queue = [childId];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    for (const row of stmt.all(cur)) {
+      if (row.child_id === parentId) return true;
+      if (!visited.has(row.child_id)) {
+        visited.add(row.child_id);
+        queue.push(row.child_id);
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Opt-in, non-destructive helper promoting a note/items element node to role="container".
+ * Preserves content_json, rev, trust_status, verified_at, and prior revision history without mutating children.
+ */
+export function promoteNodeToContainer(studioDb, repo, nodeId, { default_layout = 'flow' } = {}, rawCtx = {}) {
+  const activeDb = studioDb || repo?.studioDb;
+  assertNonEmptyString(nodeId, 'nodeId');
+  const actorKind = rawCtx.actorKind || 'human';
+  assertActorAllowed(actorKind);
+  const now = rawCtx.now ? assertUtcZ(rawCtx.now, 'now') : nowUtcZ();
+  const txId = rawCtx.txId || crypto.randomUUID();
+  const source = rawCtx.source || 'host';
+  const actorId = rawCtx.actorId || actorKind;
+  const layout = typeof default_layout === 'string' && default_layout.trim() ? default_layout.trim() : 'flow';
+
+  return activeDb.writeImmediate((db) => {
+    const existing = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(nodeId);
+    if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
+    if (existing.role === 'container') return existing;
+    if (existing.role !== 'element' || !PROMOTABLE_TO_CONTAINER_KINDS.has(String(existing.kind || '').toLowerCase())) {
+      throw new Refusal(
+        'schema',
+        `Only note/items elements may be promoted to container (got role="${existing.role}", kind="${existing.kind}").`,
+      );
+    }
+    const nextLayout = existing.default_layout ?? layout;
+    validateNodeFields({ ...existing, role: 'container', default_layout: nextLayout });
+    const info = db
+      .prepare(
+        `UPDATE nodes SET role = 'container', default_layout = ?, updated_by_kind = ?, updated_at = ?
+         WHERE id = ? AND rev = ? AND deleted_at IS NULL`,
+      )
+      .run(nextLayout, actorKind, now, existing.id, existing.rev);
+    if (info.changes === 0) throw new Refusal('conflict', `Revision mismatch while promoting nodes/${existing.id}.`);
+    const diff = [{ op: 'replace', path: '/role', before: existing.role, after: 'container' }];
+    if (existing.default_layout !== nextLayout) {
+      diff.push({ op: 'replace', path: '/default_layout', before: existing.default_layout, after: nextLayout });
+    }
+    logRevision(db, {
+      txId,
+      entryKind: 'diff',
+      recordRev: existing.rev,
+      tableName: 'nodes',
+      recordId: existing.id,
+      op: 'update',
+      diff,
+      recordedAt: now,
+      source,
+      actorKind,
+      actorId,
+    });
+    return db.prepare('SELECT * FROM nodes WHERE id = ?').get(existing.id);
+  }).result;
 }
 
 /** Maps SQLite constraint errors to safe client-facing Refusal errors (returns null for other errors). */

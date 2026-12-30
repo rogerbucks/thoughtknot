@@ -1,5 +1,6 @@
 // App-only MCP write tool handlers (save, restore, delete) for Tier 2 research (#3213).
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
+import { assertValidTargetParent, upsertAutoItemPlacement } from './placement-auto.mjs';
 import { assertLiveMissionWrite, readLiveOrLocalGet } from './sqlcipher-adapter.mjs';
 import { APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 
@@ -63,8 +64,25 @@ async function handleAppSaveTool(id, args, ctx) {
     });
     return okRes(id, `Saved ${col}/${savedId} to encrypted SQLCipher.`, await collectSnapshot(rec.topic || null));
   }
-  if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
+  const explicitParentId =
+    col === 'items' && (args.parent_id || rec.parent_id) ? String(args.parent_id || rec.parent_id) : null;
+  if (explicitParentId)
+    assertValidTargetParent(store, { zone: ZONE, parentId: explicitParentId, childId: String(rec.id) });
+  else if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
   store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: 'mcp_app' });
+  if (col === 'items' && (rec.topic || explicitParentId)) {
+    upsertAutoItemPlacement(store, {
+      zone: ZONE,
+      itemId: String(rec.id),
+      topic: rec.topic ? String(rec.topic) : null,
+      parentId: explicitParentId,
+      x: rec.x,
+      y: rec.y,
+      orderIdx: args.order_idx ?? rec.order_idx,
+      source: 'mcp_app',
+      ensureStarterTopic,
+    });
+  }
   const summary = String(args.reason || (before ? `Updated ${col}/${rec.id}` : `Created ${col}/${rec.id}`));
   recordJournal({
     collection: col,

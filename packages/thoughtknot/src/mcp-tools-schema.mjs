@@ -90,6 +90,8 @@ export const THOUGHTKNOT_TOOLS = [
         goal_ids: { type: 'array', items: { type: 'string' } },
         properties: { type: 'object' },
         spans: { type: 'array', items: { type: 'object' } },
+        parent_id: { type: 'string' },
+        order_idx: { type: 'number' },
         x: { type: 'number' },
         y: { type: 'number' },
       },
