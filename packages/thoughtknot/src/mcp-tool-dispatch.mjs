@@ -8,6 +8,7 @@ import { composePage } from './publisher.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
 import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
+import { handleContainerToolCall } from './mcp-container-tools.mjs';
 import { dispatchMcpCoreRequest, handleReferenceTools } from './mcp-core-dispatch.mjs';
 import { handleDataToolCall } from './mcp-data-tools.mjs';
 import { assertValidTargetParent, upsertAutoItemPlacement } from './placement-auto.mjs';
@@ -271,6 +272,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
 const TOOL_HANDLERS = [
   handleReadAndBackupTools,
   handleProposeAndComposeTools,
+  handleContainerToolCall,
   handleDataToolCall,
   handlePublisherToolCall,
   handleReferenceTools,
