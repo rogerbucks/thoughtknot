@@ -12,6 +12,8 @@ import { captureReference, citeReference, getReferenceUsage } from '../src/refer
 import { extractCsvStatement, extractEmailEml, extractPdfText } from '../src/statement-extract.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeTempVault() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-refs-'));
 }

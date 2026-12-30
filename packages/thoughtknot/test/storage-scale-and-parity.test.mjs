@@ -21,6 +21,8 @@ import { sanitizeFts } from '../src/sqlite-vault-helpers.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { sanitizeFtsQuery } from '../src/vault-fts.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const TEST_KEY = crypto.randomBytes(32).toString('hex');
 
 function makeTempVault(prefix = 'tk-b2-') {

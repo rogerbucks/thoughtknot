@@ -12,6 +12,8 @@ import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
 import { buildLaunchdPlist, runDueWatchers, startWatcherScheduler } from '../src/watcher-daemon.mjs';
 import { saveWatcher } from '../src/watcher-engine.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }

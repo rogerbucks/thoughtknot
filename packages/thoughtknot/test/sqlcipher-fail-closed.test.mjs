@@ -7,6 +7,8 @@ import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeMemoryKeyProvider() {
   let key = null;
   return {

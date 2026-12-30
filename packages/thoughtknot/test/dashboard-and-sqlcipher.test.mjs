@@ -11,6 +11,8 @@ import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { LIVE_MISSION_STORES } from '../src/mcp-tools-schema.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const WEB_DIR = path.resolve(import.meta.dirname, '../web');
 const SRC_DIR = path.resolve(import.meta.dirname, '../src');
 
@@ -278,11 +280,90 @@ test('MCP handler and ThoughtKnot server restore SqlCipherHttpAdapter from thoug
     assert.equal(snap.derived.assets.totals.net_equity, 99000);
     assert.ok(snap.derived.spend_plan);
 
-    // 2. createStudioServer also wires HTTP SQLCipher adapter (via /api/sqlcipher/capabilities)
-    assert.equal(srv.coordinator.missionAdapter, null);
+    // 2. HTTP-configured server exposes /api/sqlcipher/capabilities via the restored HTTP adapter.
+    await new Promise((resolve, reject) => {
+      srv.server.once('error', reject);
+      srv.server.listen(0, '127.0.0.1', resolve);
+    });
+    const srvAddr = srv.server.address();
+    const loginRes = await fetch(`http://127.0.0.1:${srvAddr.port}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ secret: srv.accessSecret }),
+    });
+    assert.equal(loginRes.status, 200);
+    const srvCookie = loginRes.headers.get('set-cookie').split(';')[0];
+    const capsRes = await fetch(`http://127.0.0.1:${srvAddr.port}/api/sqlcipher/capabilities`, {
+      headers: { cookie: srvCookie },
+    });
+    assert.equal(capsRes.status, 200);
+    const srvCaps = await capsRes.json();
+    assert.equal(srvCaps.adapter, 'sqlcipher-http');
+
+    // 3. Connected local SQLCipher mission adapter (research.sqlite) is non-null and performs real CRUD + persistence.
     assert.equal(isolated.coordinator.researchDb?.isOpen(), true);
+    assert.ok(isolated.coordinator.missionAdapter, 'Expected non-null SQLite3MC missionAdapter');
     const isoCaps = await isolated.coordinator.missionAdapter.capabilities();
     assert.equal(isoCaps.adapter, 'sqlite3mc');
+
+    const created = await isolated.coordinator.missionAdapter.create({
+      zone: 'research',
+      store: 'goals',
+      payload: { id: 'g-iso-rw', title: 'Persist SQLCipher Goal', status: 'active' },
+      reason: 'test-rw',
+    });
+    assert.equal(created.itemId, 'g-iso-rw');
+    const fetched = await isolated.coordinator.missionAdapter.get({
+      zone: 'research',
+      store: 'goals',
+      id: 'g-iso-rw',
+    });
+    assert.equal(fetched?.payload?.title, 'Persist SQLCipher Goal');
+    const listed = await isolated.coordinator.missionAdapter.list({ zone: 'research', store: 'goals' });
+    assert.ok(listed.some((r) => r.itemId === 'g-iso-rw'));
+
+    const patched = await isolated.coordinator.missionAdapter.patch({
+      zone: 'research',
+      store: 'goals',
+      id: 'g-iso-rw',
+      patch: { title: 'Updated SQLCipher Goal' },
+      expectedEtag: created.etag,
+      reason: 'test-patch',
+    });
+    assert.equal(patched.item?.payload?.title, 'Updated SQLCipher Goal');
+
+    await new Promise((resolve) => isolated.server.close(resolve));
+    const reopened = createStudioServer({
+      vaultRoot: path.join(tmpDir, 'vault-iso'),
+      configDir: cfgDir,
+      settingsStore,
+      researchKeyHex,
+      autoLockMs: 0,
+    });
+    try {
+      assert.ok(reopened.coordinator.missionAdapter, 'Reopened SQLite3MC missionAdapter must be non-null');
+      const persisted = await reopened.coordinator.missionAdapter.get({
+        zone: 'research',
+        store: 'goals',
+        id: 'g-iso-rw',
+      });
+      assert.equal(persisted?.payload?.title, 'Updated SQLCipher Goal');
+      await reopened.coordinator.missionAdapter.remove({
+        zone: 'research',
+        store: 'goals',
+        id: 'g-iso-rw',
+        expectedEtag: persisted.etag,
+        reason: 'test-remove',
+      });
+      const afterRemove = await reopened.coordinator.missionAdapter.get({
+        zone: 'research',
+        store: 'goals',
+        id: 'g-iso-rw',
+      });
+      assert.equal(afterRemove, null);
+    } finally {
+      reopened.server.close();
+    }
   } finally {
     mcp.close();
     srv.server.close();

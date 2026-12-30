@@ -16,6 +16,8 @@ import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { inspectSetupState, runMigrateLegacy, runPointToFolder, runStartFresh } from '../src/setup-repair.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 const INTAKE_CLI = path.join(PKG_DIR, 'src', 'intake.mjs');
 

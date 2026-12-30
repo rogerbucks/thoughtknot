@@ -8,6 +8,8 @@ import test from 'node:test';
 import { translateSqliteConstraintError } from '../src/core-constraints.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 async function startTestServer() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-constraints-'));
   const researchKeyHex = crypto.randomBytes(32).toString('hex');

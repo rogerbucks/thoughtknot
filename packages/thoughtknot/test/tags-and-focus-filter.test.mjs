@@ -16,6 +16,8 @@ import {
 } from '../web/focus-filter.js';
 import { extractNodeTags, filterTagSuggestions, normalizeClientTag, renderTagEditor } from '../web/tags-ui.js';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }

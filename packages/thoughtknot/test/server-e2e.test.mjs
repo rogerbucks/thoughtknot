@@ -8,6 +8,8 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { createStudioServer } from '../src/server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function dispatch(server, { method = 'GET', url = '/', headers = {}, body } = {}) {
   return new Promise((resolve) => {
     const rawBody = body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body);

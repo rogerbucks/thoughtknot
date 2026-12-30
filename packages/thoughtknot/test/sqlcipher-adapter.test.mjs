@@ -8,6 +8,8 @@ import test from 'node:test';
 import { createStudioServer } from '../src/server.mjs';
 import { SqlCipherHttpAdapter } from '../src/sqlcipher-adapter.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 test('SqlCipherHttpAdapter enforces Tier 2 boundary, loopback host, mandatory ETag, and maps CRUD + search', async () => {
   // 1. Refuses public remote daemon hosts before any network call.
   assert.throws(() => new SqlCipherHttpAdapter({ baseUrl: 'https://evil.example.com', token: 'tok' }), /non-local/i);

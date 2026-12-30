@@ -250,6 +250,16 @@ function checkCsp(cspHeader, label, failures) {
       failures.push(`${label}: CSP missing "${directive}"`);
     }
   }
+  const directives = csp
+    .split(';')
+    .map((d) => d.trim())
+    .filter(Boolean);
+  const scriptSrc = directives.find((d) => /^script-src\s+/i.test(d));
+  if (!scriptSrc) {
+    failures.push(`${label}: CSP missing "script-src" directive`);
+  } else if (/\bunsafe-eval\b|\bdata:|\*/i.test(scriptSrc.slice('script-src'.length))) {
+    failures.push(`${label}: CSP script-src contains unsafe source (${scriptSrc})`);
+  }
 }
 
 function checkHtmlSafetyAndCopy(html, label, failures) {
@@ -274,7 +284,7 @@ function checkHtmlSafetyAndCopy(html, label, failures) {
   }
 }
 
-function checkMcpAppMarkers(html, label, failures) {
+function checkMcpAppMarkers(html, label, failures, { expectBridge = false } = {}) {
   const hostBarTag = (/<div[^>]*id="hostAuthBar"[^>]*>/.exec(html) || [])[0] || '';
   if (!hostBarTag) failures.push(`${label}: missing #hostAuthBar`);
   else if (!/\bhidden\b/.test(hostBarTag)) failures.push(`${label}: #hostAuthBar must be hidden in MCP App HTML`);
@@ -282,6 +292,85 @@ function checkMcpAppMarkers(html, label, failures) {
   if (!html.includes('--tk-on-brand')) failures.push(`${label}: missing --tk-on-brand contrast token`);
   if (!html.includes('--tk-on-risk')) failures.push(`${label}: missing --tk-on-risk contrast token`);
   if (!/@container\s+mm-shell\b/.test(html)) failures.push(`${label}: missing @container mm-shell rules`);
+
+  const scripts = extractInlineScripts(html);
+  const appIdx = scripts.findIndex(
+    (s) => s.includes('function initHostAuthBar()') && s.includes('window.__tkStudioUpdate ='),
+  );
+  if (appIdx === -1) {
+    failures.push(`${label}: missing inline app script defining initHostAuthBar/__tkStudioUpdate`);
+  } else {
+    const appCode = scripts[appIdx];
+    if (
+      !/typeof\s+window\.__tkHostApi\s*!==\s*['"]function['"]/.test(appCode) ||
+      !/el\.hostAuthBar\.hidden\s*=\s*false/.test(appCode)
+    ) {
+      failures.push(`${label}: initHostAuthBar() must unhide #hostAuthBar when window.__tkHostApi is present`);
+    }
+  }
+  if (expectBridge) {
+    const bridgeIdx = scripts.findIndex(
+      (s) => s.includes('window.__tkStudioCallTool =') && s.includes('window.__tkHostApi ='),
+    );
+    if (bridgeIdx === -1) {
+      failures.push(`${label}: missing inline bridge script defining __tkStudioCallTool/__tkHostApi`);
+    } else if (appIdx !== -1 && bridgeIdx >= appIdx) {
+      failures.push(`${label}: bridge script (#${bridgeIdx}) must load before app script (#${appIdx})`);
+    }
+  }
+}
+
+function runHostAuthBarSmokeInVm(html, label, failures, { expectVisible = false } = {}) {
+  const scripts = extractInlineScripts(html);
+  const appCode = scripts.find((s) => s.includes('function initHostAuthBar()'));
+  if (!appCode) return;
+  const start = appCode.indexOf('function initHostAuthBar()');
+  const end = appCode.indexOf('initHostAuthBar();', start);
+  if (start === -1 || end === -1) {
+    failures.push(`${label}: could not locate initHostAuthBar() invocation`);
+    return;
+  }
+  const hostAuthBar = { hidden: true };
+  const makeBtn = () => ({ hidden: true, textContent: '', onclick: null, addEventListener() {} });
+  const el = {
+    hostAuthBar,
+    hostAuthBtn: makeBtn(),
+    hostVaultBtn: makeBtn(),
+    hostConfirmsBtn: makeBtn(),
+    hostVaultError: { textContent: '', hidden: true },
+    hostVaultDialog: null,
+    hostVaultCancel: null,
+    hostVaultPass: null,
+    hostVaultForm: null,
+    hostConfirmDialog: null,
+    hostConfirmAccept: null,
+    hostConfirmReject: null,
+  };
+  const win = expectVisible
+    ? {
+        __tkHostApi: async () => ({ privateVault: { initialised: false, unlocked: false }, pendingConfirms: 0 }),
+      }
+    : {};
+  const ctx = vm.createContext({
+    window: win,
+    el,
+    setStatus() {},
+    clearSessionData() {},
+    renderAll() {},
+    callTool: async () => ({}),
+  });
+  try {
+    const snippet = appCode.slice(start, end + 'initHostAuthBar();'.length);
+    new vm.Script(snippet, { filename: 'initHostAuthBar.inline.js' }).runInContext(ctx);
+    if (expectVisible && hostAuthBar.hidden !== false) {
+      failures.push(`${label}: #hostAuthBar stayed hidden when window.__tkHostApi was defined`);
+    }
+    if (!expectVisible && hostAuthBar.hidden !== true) {
+      failures.push(`${label}: #hostAuthBar unexpectedly unhid without window.__tkHostApi`);
+    }
+  } catch (err) {
+    failures.push(`${label}: initHostAuthBar threw in vm sandbox: ${err?.message || err}`);
+  }
 }
 
 function runCoreScriptsInVm(html, label, failures) {
@@ -358,14 +447,16 @@ async function runEphemeralSmoke() {
     if (appRes.status !== 200) failures.push(`GET /app returned HTTP ${appRes.status}`);
     checkCsp(appRes.headers['content-security-policy'], 'GET /app', failures);
     checkHtmlSafetyAndCopy(appRes.text, 'GET /app', failures);
-    checkMcpAppMarkers(appRes.text, 'GET /app', failures);
+    checkMcpAppMarkers(appRes.text, 'GET /app', failures, { expectBridge: true });
     runCoreScriptsInVm(appRes.text, 'GET /app', failures);
-    checks.push('GET /app 200 + CSP + safety + tokens + @container + VM');
+    runHostAuthBarSmokeInVm(appRes.text, 'GET /app', failures, { expectVisible: true });
+    checks.push('GET /app 200 + CSP + safety + tokens + @container + bridge/auth + VM');
 
     const mcpHtml = buildMcpAppHtml({ mcpBridgeJs: '' });
     checkHtmlSafetyAndCopy(mcpHtml, 'buildMcpAppHtml', failures);
-    checkMcpAppMarkers(mcpHtml, 'buildMcpAppHtml', failures);
+    checkMcpAppMarkers(mcpHtml, 'buildMcpAppHtml', failures, { expectBridge: false });
     runCoreScriptsInVm(mcpHtml, 'buildMcpAppHtml', failures);
+    runHostAuthBarSmokeInVm(mcpHtml, 'buildMcpAppHtml', failures, { expectVisible: false });
     checks.push('buildMcpAppHtml safety + #hostAuthBar hidden + VM');
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -402,9 +493,9 @@ async function runLiveSmoke(liveUrl, { caPath = '' }) {
   if (appRes.status !== 200) failures.push(`GET /app returned HTTP ${appRes.status}`);
   checkCsp(appRes.headers['content-security-policy'], 'GET /app', failures);
   checkHtmlSafetyAndCopy(appRes.text, 'GET /app', failures);
-  checkMcpAppMarkers(appRes.text, 'GET /app', failures);
-  runCoreScriptsInVm(appRes.text, 'GET /app', failures);
-  checks.push('GET /app 200 + CSP + safety + tokens + @container + VM');
+  checkMcpAppMarkers(appRes.text, 'GET /app', failures, { expectBridge: true });
+  // Security: never execute untrusted inline <script> fetched from --live <url> inside node:vm.
+  checks.push('GET /app 200 + CSP + safety + tokens + @container + bridge/auth');
 
   return { checks, failures };
 }

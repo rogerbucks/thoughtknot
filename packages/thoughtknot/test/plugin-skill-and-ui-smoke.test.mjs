@@ -14,6 +14,8 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { generateLocalTlsCert } from '../src/tls-setup.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const execFileAsync = promisify(execFile);
 
 const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

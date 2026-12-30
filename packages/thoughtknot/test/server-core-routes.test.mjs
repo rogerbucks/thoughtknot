@@ -10,6 +10,8 @@ import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }

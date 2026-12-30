@@ -7,6 +7,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { APP_URI, createStudioMcpHandler, expandHome, loadUserStudioConfig } from '../src/mcp-server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-checked proposals, and blocks private zone', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-mcp-'));
   try {

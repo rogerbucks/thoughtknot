@@ -13,6 +13,8 @@ import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const INTAKE_CLI = path.resolve(THIS_DIR, '../src/intake.mjs');
 const TEST_KEY = crypto.randomBytes(32).toString('hex');

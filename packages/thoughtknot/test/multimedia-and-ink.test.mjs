@@ -18,6 +18,8 @@ import {
   renderUnifiedMultimediaBody,
 } from '../web/multimedia-block-view.js';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }

@@ -1,0 +1,555 @@
+// Boot and render smoke tests executing real web/mcp-app.js (assembled via buildMcpAppHtml)
+// and web/app.js in a lightweight fake DOM/VM over fixture rollups.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
+import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { computeMissionDerived } from '../src/mission-derived.mjs';
+
+const PKG_DIR = path.resolve(import.meta.dirname, '..');
+const WEB_DIR = path.join(PKG_DIR, 'web');
+
+function makeClassList(el) {
+  const tokens = () =>
+    String(el.className || '')
+      .split(/\s+/)
+      .filter(Boolean);
+  const save = (arr) => {
+    el.className = Array.from(new Set(arr)).join(' ');
+  };
+  return {
+    add: (...names) => save([...tokens(), ...names]),
+    remove: (...names) => save(tokens().filter((t) => !names.includes(t))),
+    contains: (name) => tokens().includes(name),
+    toggle: (name, force) => {
+      const has = tokens().includes(name);
+      const next = force === undefined ? !has : Boolean(force);
+      if (next && !has) save([...tokens(), name]);
+      if (!next && has) save(tokens().filter((t) => t !== name));
+      return next;
+    },
+  };
+}
+
+function makeFakeElement(tag = 'div', id = '') {
+  const attrs = new Map();
+  const listeners = new Map();
+  const el = {
+    nodeType: 1,
+    tagName: String(tag).toUpperCase(),
+    id,
+    className: '',
+    _text: '',
+    title: '',
+    type: '',
+    value: '',
+    placeholder: '',
+    tabIndex: 0,
+    colSpan: 1,
+    rows: 4,
+    scrollLeft: 0,
+    scrollTop: 0,
+    scrollWidth: 0,
+    scrollHeight: 0,
+    clientWidth: 800,
+    clientHeight: 600,
+    selectionStart: 0,
+    selectionEnd: 0,
+    hidden: false,
+    disabled: false,
+    open: false,
+    selected: false,
+    checked: false,
+    dataset: {},
+    parentNode: null,
+    style: {
+      cssText: '',
+      setProperty() {},
+      removeProperty() {},
+      getPropertyValue: () => '',
+    },
+    children: [],
+    get textContent() {
+      return el._text;
+    },
+    set textContent(v) {
+      el._text = v === null || v === undefined ? '' : String(v);
+      el.children = [];
+    },
+    get firstChild() {
+      return el.children[0] || null;
+    },
+    get lastChild() {
+      return el.children[el.children.length - 1] || null;
+    },
+    get parentElement() {
+      return el.parentNode;
+    },
+    get options() {
+      return el.children.filter((c) => c.tagName === 'OPTION');
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n !== null && n !== undefined && n !== false) el.appendChild(n);
+      }
+    },
+    prepend(...nodes) {
+      for (const n of nodes.reverse()) {
+        if (n !== null && n !== undefined && n !== false) {
+          if (typeof n === 'object') n.parentNode = el;
+          el.children.unshift(n);
+        }
+      }
+    },
+    appendChild(child) {
+      if (child && typeof child === 'object') {
+        if (child.tagName === '#FRAGMENT') {
+          for (const ch of child.children.slice()) el.appendChild(ch);
+          return child;
+        }
+        child.parentNode = el;
+      }
+      el.children.push(child);
+      return child;
+    },
+    insertBefore(child, ref) {
+      const idx = el.children.indexOf(ref);
+      if (idx === -1) return el.appendChild(child);
+      if (child && typeof child === 'object') child.parentNode = el;
+      el.children.splice(idx, 0, child);
+      return child;
+    },
+    removeChild(child) {
+      const idx = el.children.indexOf(child);
+      if (idx >= 0) {
+        el.children.splice(idx, 1);
+        if (child && typeof child === 'object') child.parentNode = null;
+      }
+      return child;
+    },
+    remove() {
+      if (el.parentNode && typeof el.parentNode.removeChild === 'function') {
+        el.parentNode.removeChild(el);
+      }
+    },
+    replaceChildren(...nodes) {
+      el.children = [];
+      el._text = '';
+      el.append(...nodes);
+    },
+    setAttribute(k, v) {
+      const key = String(k).toLowerCase();
+      const val = String(v);
+      attrs.set(key, val);
+      if (key === 'id') el.id = val;
+      if (key === 'class') el.className = val;
+      if (key === 'hidden') el.hidden = true;
+      if (key === 'viewbox') {
+        const parts = val
+          .trim()
+          .split(/[\s,]+/)
+          .map(Number);
+        if (parts.length === 4 && parts.every(Number.isFinite)) {
+          el.viewBox = { baseVal: { x: parts[0], y: parts[1], width: parts[2], height: parts[3] } };
+        }
+      }
+    },
+    getAttribute(k) {
+      const key = String(k).toLowerCase();
+      if (key === 'id') return el.id || null;
+      return attrs.has(key) ? attrs.get(key) : null;
+    },
+    hasAttribute(k) {
+      const key = String(k).toLowerCase();
+      if (key === 'hidden') return Boolean(el.hidden);
+      return attrs.has(key);
+    },
+    removeAttribute(k) {
+      const key = String(k).toLowerCase();
+      attrs.delete(key);
+      if (key === 'hidden') el.hidden = false;
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(ev = {}) {
+      const evt = { target: el, preventDefault() {}, stopPropagation() {}, ...ev };
+      if (evt.type === 'click' && typeof el.onclick === 'function') el.onclick(evt);
+      for (const fn of listeners.get(evt.type) || []) fn(evt);
+      return true;
+    },
+    click() {
+      el.dispatchEvent({ type: 'click' });
+    },
+    focus() {},
+    blur() {},
+    scrollIntoView() {},
+    setPointerCapture() {},
+    releasePointerCapture() {},
+    showModal() {
+      el.open = true;
+    },
+    close() {
+      el.open = false;
+    },
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 }),
+    getClientRects: () => [],
+    closest: () => null,
+    contains: (other) => {
+      if (other === el) return true;
+      for (const ch of el.children) {
+        if (ch && typeof ch === 'object' && typeof ch.contains === 'function' && ch.contains(other)) return true;
+      }
+      return false;
+    },
+    querySelector(sel) {
+      return el.querySelectorAll(sel)[0] || null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const visit = (node) => {
+        if (!node || typeof node !== 'object') return;
+        if (node !== el) {
+          if (sel.startsWith('#') && node.id === sel.slice(1)) out.push(node);
+          else if (sel.startsWith('.') && node.classList?.contains(sel.slice(1))) out.push(node);
+          else if (node.tagName === String(sel).toUpperCase()) out.push(node);
+        }
+        for (const ch of node.children || []) visit(ch);
+      };
+      visit(el);
+      return out;
+    },
+    cloneNode() {
+      return makeFakeElement(el.tagName, '');
+    },
+  };
+  el.classList = makeClassList(el);
+  return el;
+}
+
+function registerHtmlElements(html, byId, body) {
+  const tagRe = /<([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*\bid="([^"]+)"[^>]*)>/g;
+  let m;
+  while ((m = tagRe.exec(html)) !== null) {
+    const [, tag, attrsText, id] = m;
+    if (byId.has(id)) continue;
+    const node = makeFakeElement(tag, id);
+    if (/\bhidden\b/.test(attrsText)) node.hidden = true;
+    byId.set(id, node);
+    body.appendChild(node);
+  }
+}
+
+function collectText(node) {
+  if (!node) return '';
+  if (typeof node === 'string') return node;
+  const parts = [];
+  if (node.textContent) parts.push(String(node.textContent));
+  for (const ch of node.children || []) parts.push(collectText(ch));
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function createFakeBrowserContext(html, { bridgeGlobals = {} } = {}) {
+  const byId = new Map();
+  const body = makeFakeElement('body', '');
+  registerHtmlElements(html, byId, body);
+
+  const storage = new Map();
+  const localStorage = {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(String(k), String(v)),
+    removeItem: (k) => storage.delete(k),
+  };
+
+  const doc = {
+    readyState: 'complete',
+    activeElement: null,
+    documentElement: makeFakeElement('html', ''),
+    head: makeFakeElement('head', ''),
+    body,
+    createElement: (tag) => makeFakeElement(tag, ''),
+    createElementNS: (_ns, tag) => {
+      const node = makeFakeElement(tag, '');
+      node.viewBox = { baseVal: { x: 0, y: 0, width: 800, height: 600 } };
+      return node;
+    },
+    createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt ?? ''), children: [] }),
+    createDocumentFragment: () => makeFakeElement('#fragment', ''),
+    createTreeWalker: () => ({ nextNode: () => null }),
+    getElementById: (id) => byId.get(id) || null,
+    querySelector: (sel) => (sel.startsWith('#') ? byId.get(sel.slice(1)) || null : body.querySelector(sel)),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const pendingRaf = [];
+  const win = {
+    document: doc,
+    localStorage,
+    sessionStorage: localStorage,
+    navigator: { clipboard: { writeText: async () => {} } },
+    location: { origin: 'http://127.0.0.1:8787', href: 'http://127.0.0.1:8787/app', pathname: '/app', search: '' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    requestAnimationFrame: (cb) => {
+      pendingRaf.push(cb);
+      return pendingRaf.length;
+    },
+    cancelAnimationFrame: (id) => {
+      if (id >= 1 && id <= pendingRaf.length) pendingRaf[id - 1] = null;
+    },
+    setTimeout: () => 0,
+    clearTimeout() {},
+    setInterval: () => 0,
+    clearInterval() {},
+    addEventListener() {},
+    removeEventListener() {},
+    print() {},
+    confirm: () => true,
+    ...bridgeGlobals,
+  };
+  win.window = win;
+  win.self = win;
+
+  const ctx = vm.createContext({
+    window: win,
+    self: win,
+    document: doc,
+    localStorage,
+    sessionStorage: localStorage,
+    navigator: win.navigator,
+    location: win.location,
+    Node: { TEXT_NODE: 3, ELEMENT_NODE: 1 },
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
+    HTMLElement: function HTMLElement() {},
+    SVGElement: function SVGElement() {},
+    Event: function Event(type) {
+      this.type = type;
+    },
+    CustomEvent: function CustomEvent(type, init = {}) {
+      this.type = type;
+      this.detail = init.detail;
+    },
+    AbortController,
+    URL,
+    URLSearchParams,
+    console,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Object,
+    Array,
+    JSON,
+    Set,
+    Map,
+    WeakMap,
+    WeakSet,
+    RegExp,
+    Date,
+    Intl,
+    Error,
+    TypeError,
+    RangeError,
+    Symbol,
+    Promise,
+    parseInt,
+    parseFloat,
+    isFinite,
+    isNaN,
+    encodeURIComponent,
+    decodeURIComponent,
+    structuredClone,
+    setTimeout: win.setTimeout,
+    clearTimeout: win.clearTimeout,
+    setInterval: win.setInterval,
+    clearInterval: win.clearInterval,
+    requestAnimationFrame: win.requestAnimationFrame,
+    cancelAnimationFrame: win.cancelAnimationFrame,
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+  });
+
+  const flushRaf = () => {
+    const queue = pendingRaf.splice(0, pendingRaf.length);
+    for (const cb of queue) {
+      if (typeof cb === 'function') cb(0);
+    }
+  };
+  return { win, doc, byId, body, ctx, flushRaf };
+}
+
+function makeFixtureSnapshot() {
+  const missionStores = {
+    goals: [{ id: 'g1', title: 'Ship Unified Boot Smoke', status: 'active', hill_pos: 60, owner: 'Team' }],
+    outcomes: [
+      { id: 'o1', title: 'Zero Blank Views', status: 'on_track', level: 'primary', target_date: '2027-04-01' },
+    ],
+    now: [{ id: 'n1', title: 'Verify Finance Rollup', status: 'open', owner: 'Team' }],
+    risks: [{ id: 'r1', title: 'Silent UI Regression', severity: 'high', status: 'open' }],
+    issues: [{ id: 'i1', title: 'Missing Gate Row', severity: 'medium', status: 'open' }],
+    situations: [{ id: 'sit1', title: 'Renewal Review', severity: 'warn', status: 'active' }],
+    assets: [{ id: 'a1', name: 'Checking', value: 15000, debt: 0, liquid: true, currency: 'AUD' }],
+    spend_ongoing: [{ id: 's1', title: 'Internet', monthly: 90, currency: 'AUD' }],
+    spend_one_off: [{ id: 'x1', title: 'Desk', amount: 600, due: '2027-01', currency: 'AUD' }],
+    contracts: [{ id: 'c1', title: 'Fiber Contract', vendor: 'TelCo', renewal_date: '2027-02-01', currency: 'AUD' }],
+    schedule: [{ id: 'gate1', title: 'Go-Live Gate', kind: 'gate', target_date: '2027-03-01', status: 'planned' }],
+  };
+  const derived = computeMissionDerived(missionStores, { today: '2026-12-01', currency: 'AUD', horizonMonths: 12 });
+  return {
+    zone: 'research',
+    activeTopic: 'workspace-main',
+    setupStatus: { needsSetup: false, issues: [] },
+    sqlcipherConfigured: true,
+    sqlcipherConnected: true,
+    sqlcipherError: '',
+    backupStatus: { count: 1, latest: 'snap-1' },
+    appSettingsStatus: { omlxConfigured: false, fastmailConfigured: false, fastmailMailbox: 'References' },
+    derived,
+    missionStores,
+    topics: [{ id: 'workspace-main', name: 'General', rev: 1 }],
+    items: [{ id: 'it1', topic: 'workspace-main', name: 'Research Note', trust_status: 'not checked' }],
+    relations: [],
+    boardels: [],
+    goals: missionStores.goals,
+    outcomes: missionStores.outcomes,
+    now: missionStores.now,
+    risks: missionStores.risks,
+    issues: missionStores.issues,
+    questions: [{ id: 'q1', topic: 'workspace-main', question: 'Check boot smoke?', priority: 'high' }],
+    sources: [],
+    comments: [],
+    feeds: [],
+    files: [],
+    decisions: [{ id: 'd1', title: 'Add Boot Smoke Test', status: 'proposed', decided_at: '2026-12-01' }],
+    pagePresets: [],
+    watchers: [{ id: 'w1', name: 'Release Watcher', kind: 'watcher', enabled: true }],
+    watcherTemplates: [],
+    pages: [],
+    journal: [],
+  };
+}
+
+test('mcp-app.js boots cleanly, unhides #hostAuthBar with __tkHostApi, and renders non-blank Finance/Proof/Cashflow/Contracts/Gates', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const scripts = extractInlineScripts(html);
+  assert.ok(scripts.length > 5, 'Expected assembled MCP App inline scripts');
+
+  const hostApiCalls = [];
+  const { win, byId, body, ctx, flushRaf } = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
+      __tkHostApi: async (url) => {
+        hostApiCalls.push(url);
+        return { privateVault: { initialised: false, unlocked: false }, pendingConfirms: 0 };
+      },
+    },
+  });
+
+  // Execute every inline script assembled into the real MCP App HTML in DOM order.
+  for (let i = 0; i < scripts.length; i += 1) {
+    new vm.Script(scripts[i], { filename: `mcp-app-inline-${i}.js` }).runInContext(ctx);
+  }
+  await Promise.resolve();
+
+  // #hostAuthBar must unhide when window.__tkHostApi is defined.
+  assert.equal(byId.get('hostAuthBar').hidden, false, '#hostAuthBar must unhide when __tkHostApi is present');
+  assert.ok(hostApiCalls.includes('/api/status'), 'Expected initHostAuthBar() to probe /api/status');
+  assert.equal(typeof win.__tkStudioUpdate, 'function', 'Expected mcp-app.js to register window.__tkStudioUpdate');
+
+  // Feed fixture snapshot produced by real computeMissionDerived().
+  win.__tkStudioUpdate(makeFixtureSnapshot());
+  const stage = byId.get('lensStage');
+
+  // Dashboard renders non-blank content.
+  assert.match(collectText(stage), /Zero Blank Views|Ship Unified Boot Smoke/);
+
+  // Finance renders non-blank cashflow, ongoing/one-off spend, assets, contracts with vendor fallback, and Reserve Pool.
+  byId.get('lensFinance').click();
+  const finText = collectText(stage);
+  assert.match(finText, /Desk/, 'Finance must render one-off spend row');
+  assert.match(finText, /Internet/, 'Finance must render ongoing spend row');
+  assert.match(finText, /Contracts & Payment Terms \(1\)/, 'Finance must render Contracts section');
+  assert.match(finText, /1 expiring/, 'Finance Contracts summary row must report expiring contract');
+  assert.match(finText, /Reserve Pool/, 'Finance Deep must render Reserve Pool');
+
+  // Expanding the collapsed Contracts category row must reveal the contract title and vendor fallback.
+  const contractsSection = stage
+    .querySelectorAll('section')
+    .find((s) => collectText(s).includes('Contracts & Payment Terms'));
+  assert.ok(contractsSection, 'Expected Contracts section element');
+  const contractRow = contractsSection.querySelectorAll('tr').find((r) => collectText(r).includes('▸ Other'));
+  assert.ok(contractRow && typeof contractRow.onclick === 'function', 'Expected expandable Contracts category row');
+  contractRow.onclick();
+  assert.match(collectText(stage), /Fiber Contract \(TelCo\)/, 'Expanded Contracts row must render title and vendor');
+
+  // Proof Inspector renders non-blank provenance rows over fixture proof_registry.
+  assert.equal(typeof win.__TK_PROOF__?.openProof, 'function');
+  win.__TK_PROOF__.openProof('kpi-net-equity');
+  const proofText = collectText(body);
+  assert.match(proofText, /Gross Assets/);
+  assert.match(proofText, /15,000/);
+
+  // Governance renders non-blank cashflow_gates rows.
+  byId.get('lensGovernance').click();
+  const govText = collectText(stage);
+  assert.match(govText, /Go-Live Gate/, 'Governance must render cashflow_gates title');
+  assert.match(govText, /2027-03-01/, 'Governance must render cashflow_gates target_date');
+
+  // Remaining primary lenses render non-blank content with zero uncaught errors.
+  for (const btnId of ['lensMission', 'lensPlan', 'lensResearch', 'lensReferences', 'lensWatchers', 'lensPublisher']) {
+    byId.get(btnId).click();
+    assert.ok(collectText(stage).length > 0, `Expected non-blank stage after clicking #${btnId}`);
+  }
+  flushRaf();
+});
+
+test('mcp-app.js keeps #hostAuthBar hidden when window.__tkHostApi is absent (MCP host mode)', () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const scripts = extractInlineScripts(html);
+  const { byId, ctx } = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
+    },
+  });
+  for (let i = 0; i < scripts.length; i += 1) {
+    new vm.Script(scripts[i], { filename: `mcp-app-nohost-${i}.js` }).runInContext(ctx);
+  }
+  assert.equal(byId.get('hostAuthBar').hidden, true, '#hostAuthBar must stay hidden without __tkHostApi');
+});
+
+test('web/app.js boot path executes cleanly against web/index.html IDs with zero uncaught errors', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  let appSrc = fs.readFileSync(path.join(WEB_DIR, 'app.js'), 'utf8');
+  appSrc = appSrc.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '');
+  const { byId, ctx } = createFakeBrowserContext(indexHtml);
+  ctx.routeConnector = () => [];
+  ctx.attachContainerNav = () => {};
+  ctx.buildLivePublisherModel = () => ({});
+  ctx.renderPublisherPage = () => {};
+  ctx.bindSettingsScreen = () => {};
+  ctx.createStage2Workspace = () => ({ openSlashPalette() {}, render() {}, hide() {} });
+  ctx.fetch = async () => ({
+    ok: false,
+    status: 401,
+    json: async () => ({ code: 'auth', error: 'Sign in required' }),
+  });
+
+  new vm.Script(`(async () => {\n${appSrc}\n})()`, { filename: 'web-app-boot.js' }).runInContext(ctx);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const statusText = byId.get('status-strip').textContent;
+  assert.match(statusText, /Sign in/i, `Expected sign-in status after unauthenticated boot, got "${statusText}"`);
+});
