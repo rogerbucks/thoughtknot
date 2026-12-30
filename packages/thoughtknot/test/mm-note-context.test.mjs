@@ -343,16 +343,16 @@ test('renderCompactContextChips renders concise triage chips and integrates into
   goalChip.onclick({ stopPropagation() {} });
   assert.deepEqual(navCalls, ['goals/g-42']);
 
-  // Verify Review Inbox renders compact context chips on Needs Check card
+  // Verify Review Inbox renders Note Context & Provenance info on Needs Check card (anchor + Preview card)
   const inboxTree = inboxApi.renderReviewInbox({
     items: state.items,
     relations: state.relations,
     contextState: state,
     onOpenRecord: (col, target) => navCalls.push(`inbox:${col}/${target.id}`),
   });
-  assert.ok(inboxTree.textContent.includes('From: Watcher'));
+  assert.ok(inboxTree.textContent.includes('Watcher'));
   assert.ok(inboxTree.textContent.includes('Goal: Audit Readiness'));
-  assert.ok(inboxTree.textContent.includes('1 link'));
+  assert.ok(inboxTree.textContent.includes('Links (1)'));
 });
 
 test('mm-note-context is wired into both /app and / with dark/auto CSS and mcp-html line budget', () => {

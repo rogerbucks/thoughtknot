@@ -15,6 +15,30 @@
   const NARROW_PANE_WIDTH = 640;
   const DESKTOP_CARD_CAP = 5;
   const NARROW_CARD_CAP = 3;
+  const TITLE_MAX_CHARS = 90;
+  const HOUR_MS = 60 * 60 * 1000;
+  const TRUST_TIERS = new Set(['official', 'working', 'my link', 'not checked']);
+  const CONFLICT_LOOKUP_COLS = [
+    'items',
+    'files',
+    'sources',
+    'feeds',
+    'goals',
+    'outcomes',
+    'strategic_goals',
+    'decisions',
+    'risks',
+    'issues',
+    'schedule',
+    'spend_ongoing',
+    'spend_one_off',
+    'contracts',
+    'watchers',
+    'assets',
+    'now',
+    'relations',
+    'comments',
+  ];
 
   const SNOOZE_PRESETS = [
     { id: 'tomorrow', label: 'Tomorrow', days: 1 },
@@ -57,6 +81,10 @@
     return n;
   };
 
+  const setAttr = (el, k, v) => {
+    if (el && typeof el.setAttribute === 'function') el.setAttribute(k, String(v));
+  };
+
   function rerender() {
     if (typeof window !== 'undefined' && typeof window.__TK_RERENDER__ === 'function') {
       window.__TK_RERENDER__();
@@ -87,26 +115,203 @@
 
   function appendDetailText(container, text) {
     if (!text) return;
-    if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
+    if (
+      typeof window !== 'undefined' &&
+      window.__TK_MARKDOWN__ &&
+      typeof window.__TK_MARKDOWN__.renderMarkdown === 'function'
+    ) {
       const mdEl = window.__TK_MARKDOWN__.renderMarkdown(text, { compact: true });
-      mdEl.classList.add('tk-pub-prose');
+      if (mdEl && mdEl.classList && typeof mdEl.classList.add === 'function') mdEl.classList.add('tk-pub-prose');
+      else if (mdEl) mdEl.className = (mdEl.className ? mdEl.className + ' ' : '') + 'tk-pub-prose';
       container.appendChild(mdEl);
       return;
     }
     container.appendChild(mk('p', 'tk-pub-prose', text));
   }
 
-  function appendContextChips(row, collection, rec, { contextState, onOpenRecord }) {
-    if (!window.__TK_NOTE_CONTEXT__ || typeof window.__TK_NOTE_CONTEXT__.renderCompactContextChips !== 'function') {
-      return;
+  function clampTitleText(raw, maxLen = TITLE_MAX_CHARS) {
+    const clean = String(raw == null ? '' : raw)
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (clean.length <= maxLen) return clean;
+    if (maxLen <= 1) return clean.slice(0, Math.max(0, maxLen));
+    const hard = clean.slice(0, maxLen - 1);
+    const spaceIdx = hard.lastIndexOf(' ');
+    const cut = spaceIdx >= Math.floor(maxLen * 0.65) ? hard.slice(0, spaceIdx) : hard;
+    return cut.trimEnd() + '…';
+  }
+
+  function formatRelativeAge(updatedMs, nowMs) {
+    if (!Number.isFinite(updatedMs) || updatedMs <= 0) return '';
+    const diff = nowMs - updatedMs;
+    if (diff < 0) return 'upcoming';
+    if (diff < HOUR_MS) {
+      const mins = Math.max(1, Math.floor(diff / (60 * 1000)));
+      return mins <= 1 ? 'just now' : `${mins}m ago`;
     }
-    const chips = window.__TK_NOTE_CONTEXT__.renderCompactContextChips({
-      collection,
-      rec,
-      state: contextState,
-      onNavigate: onOpenRecord,
-    });
-    if (chips) row.appendChild(chips);
+    if (diff < DAY_MS) return `${Math.floor(diff / HOUR_MS)}h ago`;
+    const days = Math.floor(diff / DAY_MS);
+    if (days < 14) return `${days}d ago`;
+    if (days < 60) return `${Math.floor(days / 7)}w ago`;
+    if (days < 365) return `${Math.floor(days / 30)}mo ago`;
+    return `${Math.floor(days / 365)}y ago`;
+  }
+
+  function formatExpiryCue(rec, nowMs) {
+    if (!rec || typeof rec !== 'object') return null;
+    const props = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+    const rv = props.review && typeof props.review === 'object' ? props.review : {};
+    const raw = rec.working_expires_at || rec.expires_at || props.working_expires_at || rv.working_expires_at || '';
+    const str = String(raw || '').trim();
+    if (!str) return null;
+    const isoDate = str.slice(0, 10);
+    const ms = Date.parse(str);
+    if (!Number.isFinite(ms)) return { label: `exp ${isoDate}`, title: `Expires ${str}`, expired: false };
+    if (ms <= nowMs) return { label: `expired ${isoDate}`, title: `Expired ${str}`, expired: true };
+    const days = Math.max(1, Math.ceil((ms - nowMs) / DAY_MS));
+    return { label: `expires in ${days}d`, title: `Expires ${isoDate}`, expired: false };
+  }
+
+  function normaliseTrustBadge(entry, badgeTone, nowMs) {
+    const rec = entry.rec || {};
+    const explicit = typeof rec.trust_status === 'string' ? rec.trust_status.trim().toLowerCase() : '';
+    const statusVal = typeof rec.status === 'string' ? rec.status.trim().toLowerCase() : '';
+    const raw = explicit || (TRUST_TIERS.has(statusVal) ? statusVal : '');
+    const expiry = formatExpiryCue(rec, nowMs);
+    if (raw === 'working') return { label: 'Working · Trusted', tone: 'info', expiry };
+    if (raw === 'official') return { label: 'Official', tone: 'ok', expiry };
+    if (raw === 'my link') return { label: 'My Link', tone: 'brand', expiry };
+    if (raw === 'not checked' || entry.itemType === 'needs_check') {
+      return { label: 'Not Checked', tone: 'warn', expiry };
+    }
+    const fallback = String(rec.status || 'open');
+    return { label: fallback, tone: badgeTone(fallback), expiry };
+  }
+
+  function resolveActionTag(entry) {
+    const conflicts = Array.isArray(entry.conflicts) ? entry.conflicts : [];
+    const hasUnanchored = conflicts.some((c) => c && c.kind === 'unanchored_claim');
+    const hasHardConflict = conflicts.some((c) => c && c.kind !== 'unanchored_claim');
+    const kind = String((entry.rec && entry.rec.kind) || '').toLowerCase();
+    if (hasHardConflict || (entry.isConflict && !hasUnanchored)) {
+      return { verb: 'Resolve conflict', tone: 'risk' };
+    }
+    if (
+      entry.collection === 'decisions' ||
+      entry.collection === 'questions' ||
+      (entry.itemType === 'comment' && (kind === 'proposal' || kind === 'action')) ||
+      entry.sourceTag === 'workback proposal' ||
+      entry.priority === 'urgent'
+    ) {
+      return { verb: 'Decide', tone: entry.priority === 'urgent' ? 'risk' : 'warn' };
+    }
+    if (entry.collection === 'relations' || hasUnanchored) {
+      return { verb: 'Link', tone: 'brand' };
+    }
+    if (
+      (entry.itemType === 'signal' && (entry.priority === 'low' || entry.priority === 'medium')) ||
+      (entry.itemType === 'comment' && kind === 'note') ||
+      (entry.collection === 'sources' && entry.priority === 'low')
+    ) {
+      return { verb: 'Read', tone: 'info' };
+    }
+    if (entry.itemType === 'needs_check') {
+      return { verb: 'Verify', tone: entry.priority === 'high' ? 'warn' : 'brand' };
+    }
+    return { verb: 'Read', tone: 'info' };
+  }
+
+  function resolveUrgencyBadge(entry) {
+    if (entry.isConflict) return { label: 'conflict', tone: 'risk' };
+    if (entry.priority === 'urgent') return { label: 'urgent', tone: 'risk' };
+    if (entry.priority === 'high') return { label: 'high', tone: 'warn' };
+    if (entry.priority === 'medium') return { label: 'medium', tone: 'info' };
+    return { label: 'low', tone: '' };
+  }
+
+  function getMatchedAssetLabels(rec) {
+    if (!rec || typeof rec !== 'object') return [];
+    const props = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+    const raw = []
+      .concat(Array.isArray(rec.matched_assets) ? rec.matched_assets : [])
+      .concat(Array.isArray(props.matched_assets) ? props.matched_assets : []);
+    const out = [];
+    const seen = new Set();
+    for (const item of raw) {
+      const lbl =
+        typeof item === 'string'
+          ? item.trim()
+          : item && typeof item === 'object'
+            ? String(item.name || item.title || item.label || item.id || '').trim()
+            : '';
+      if (!lbl || seen.has(lbl)) continue;
+      seen.add(lbl);
+      out.push(lbl);
+    }
+    return out;
+  }
+
+  function gatherLookupLists(contextState) {
+    const out = [];
+    if (!contextState || typeof contextState !== 'object') return out;
+    const addPool = (pool) => {
+      if (!pool || typeof pool !== 'object') return;
+      for (const col of Object.keys(pool)) {
+        if (Array.isArray(pool[col])) out.push([col, pool[col]]);
+      }
+    };
+    for (const col of CONFLICT_LOOKUP_COLS) {
+      if (Array.isArray(contextState[col])) out.push([col, contextState[col]]);
+    }
+    addPool(contextState.collections);
+    addPool(contextState.missionStores);
+    return out;
+  }
+
+  function resolveConflictTarget(existingRef, contextState) {
+    const ref = String(existingRef || '').trim();
+    if (!ref || !contextState) return null;
+    const slash = ref.indexOf('/');
+    const explicitCol = slash > 0 ? ref.slice(0, slash) : '';
+    const bareId = slash > 0 ? ref.slice(slash + 1) : ref;
+    const lists = gatherLookupLists(contextState);
+    if (explicitCol) {
+      for (const [col, list] of lists) {
+        if (col !== explicitCol) continue;
+        const hit = list.find((r) => r && String(r.id || '') === bareId);
+        if (hit) return { collection: col, rec: hit, label: titleFor(col, hit) };
+      }
+    }
+    for (const [col, list] of lists) {
+      const hit = list.find((r) => r && String(r.id || '') === bareId);
+      if (hit) return { collection: col, rec: hit, label: titleFor(col, hit) };
+    }
+    return null;
+  }
+
+  function getSimilarMatches(entry) {
+    const rec = entry.rec || {};
+    const selfId = String(rec.id || '');
+    const seen = new Set();
+    const matches = [];
+    const add = (val) => {
+      const id = String(val || '').trim();
+      if (!id || id === selfId || seen.has(id)) return;
+      seen.add(id);
+      matches.push(id);
+    };
+    for (const cf of Array.isArray(entry.conflicts) ? entry.conflicts : []) {
+      if (cf && cf.kind === 'duplicate') add(cf.existingRef || cf.existingLabel);
+    }
+    for (const key of ['similar_ids', 'duplicate_ids', 'duplicates', 'cluster_ids']) {
+      if (!Array.isArray(rec[key])) continue;
+      for (const item of rec[key]) {
+        if (typeof item === 'string') add(item);
+        else if (item && typeof item === 'object') add(item.id || item.ref);
+      }
+    }
+    const explicitCount = Math.max(Number(rec.similar_count || 0) || 0, Number(rec.duplicate_count || 0) || 0);
+    return { count: Math.max(matches.length, explicitCount), matches };
   }
 
   function isInteractiveClick(ev) {
@@ -700,7 +905,8 @@
     if (!onSnoozeReviewItem) return null;
     const menu = mk('details', 'mm-rv-snooze-menu');
     menu.open = false;
-    const sum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', '💤 Snooze');
+    const sum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', '💤 Snooze ▾');
+    setAttr(sum, 'aria-label', 'Snooze');
     sum.onclick = (ev) => ev.stopPropagation();
     menu.appendChild(sum);
     const list = mk('div', 'mm-rv-snooze-options');
@@ -718,24 +924,192 @@
     return menu;
   }
 
-  function appendPriorityBadges(badges, entry) {
-    if (entry.isConflict) badges.appendChild(mk('span', 'mm-badge risk', 'conflict'));
-    else if (entry.priority === 'urgent') badges.appendChild(mk('span', 'mm-badge risk', 'urgent'));
-    else if (entry.priority === 'high') badges.appendChild(mk('span', 'mm-badge warn', 'high'));
-    if (entry.scoring && typeof entry.confidence === 'number') {
-      const tone = entry.confidenceBand === 'High' ? 'ok' : entry.confidenceBand === 'Medium' ? 'warn' : 'risk';
-      badges.appendChild(
-        mk('span', `mm-badge ${tone} mm-rv-score-badge`, `${entry.confidenceBand} ${entry.confidence}`),
-      );
+  function renderWhyItMattersLine(entry, contextState, onOpenRecord) {
+    const nc = typeof window !== 'undefined' ? window.__TK_NOTE_CONTEXT__ : null;
+    let anchors = [];
+    if (nc && typeof nc.computeNoteContext === 'function') {
+      const ctx = nc.computeNoteContext(entry.collection, entry.rec, contextState);
+      const rawAnchors = Array.isArray(ctx && ctx.biggerPicture) ? ctx.biggerPicture : [];
+      anchors = rawAnchors
+        .filter((a) => a && a.roleLabel !== 'Topic')
+        .concat(rawAnchors.filter((a) => a && a.roleLabel === 'Topic'));
     }
-    if (entry.snoozeCount >= SNOOZE_NUDGE_THRESHOLD) {
-      badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', `↻ ${entry.snoozeCount}× snoozed — decide?`));
+    const assets = getMatchedAssetLabels(entry.rec);
+    if (anchors.length === 0 && assets.length === 0) {
+      return mk('div', 'mm-rv-why-line is-unlinked', 'Unlinked — no goal yet');
     }
+    const line = mk('div', 'mm-rv-why-line');
+    line.appendChild(mk('span', 'mm-rv-why-label', 'Why it matters:'));
+    const primary = anchors[0] || null;
+    if (primary) {
+      const text = `${primary.roleLabel}: ${primary.title}`;
+      if (primary.rec && onOpenRecord) {
+        const btn = mk('button', 'mm-rv-why-anchor is-link', text);
+        btn.type = 'button';
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          onOpenRecord(primary.collection, primary.rec);
+        };
+        line.appendChild(btn);
+      } else {
+        line.appendChild(mk('span', 'mm-rv-why-anchor', text));
+      }
+    }
+    if (assets.length > 0) {
+      const assetText = primary
+        ? ` · Asset: ${assets.slice(0, 2).join(', ')}`
+        : `Asset: ${assets.slice(0, 2).join(', ')}`;
+      line.appendChild(mk('span', 'mm-rv-why-assets', assetText));
+    }
+    return line;
   }
 
-  function makeActionBtn(label, onClick) {
-    const btn = mk('button', 'mm-icon-btn', label);
+  function renderConflictRow(cf, contextState, onOpenRecord) {
+    const line = mk('div', 'mm-rv-conflict-line');
+    line.appendChild(mk('span', 'mm-rv-conflict-text', `⚠ ${cf.line}`));
+    const target = cf.existingRef ? resolveConflictTarget(cf.existingRef, contextState) : null;
+    if (target && onOpenRecord) {
+      const navBtn = mk('button', 'mm-rv-conflict-link', 'Open clash →');
+      navBtn.type = 'button';
+      navBtn.title = `Open ${target.collection}/${target.rec.id}`;
+      setAttr(navBtn, 'aria-label', `Open conflicting record ${target.label}`);
+      navBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        onOpenRecord(target.collection, target.rec);
+      };
+      line.appendChild(navBtn);
+    }
+    return line;
+  }
+
+  function renderConflictBanner(entry, contextState, onOpenRecord) {
+    const conflicts = Array.isArray(entry.conflicts) ? entry.conflicts : [];
+    if (conflicts.length === 0 && !entry.isConflict) return null;
+    const wrap = mk('div', 'mm-rv-conflict-lines');
+    setAttr(wrap, 'role', 'note');
+    if (conflicts.length === 0) {
+      wrap.appendChild(mk('div', 'mm-rv-conflict-line', '⚠ Marked as conflict — review before accepting.'));
+      return wrap;
+    }
+    const row = renderConflictRow(conflicts[0], contextState, onOpenRecord);
+    if (conflicts.length > 1) {
+      const more = mk('span', 'mm-rv-conflict-more', `+${conflicts.length - 1} more`);
+      more.title = conflicts
+        .slice(1)
+        .map((c) => c.line)
+        .join(' | ');
+      row.appendChild(more);
+    }
+    wrap.appendChild(row);
+    return wrap;
+  }
+
+  function renderConfidenceChip(entry) {
+    if (!entry.scoring || typeof entry.confidence !== 'number') return null;
+    const tone = entry.confidenceBand === 'High' ? 'ok' : entry.confidenceBand === 'Medium' ? 'warn' : 'risk';
+    const factors = Array.isArray(entry.scoring.factors) ? entry.scoring.factors : [];
+    const details = mk('details', 'mm-rv-conf-details');
+    details.open = false;
+    const sum = mk('summary', `mm-badge ${tone} mm-rv-score-badge`, `${entry.confidenceBand} ${entry.confidence}`);
+    sum.title = factors.map((f) => `${f.label} (${f.delta >= 0 ? '+' : ''}${f.delta}): ${f.explanation}`).join(' · ');
+    setAttr(sum, 'aria-label', `Confidence ${entry.confidenceBand} ${entry.confidence} — click for breakdown`);
+    sum.onclick = (ev) => ev.stopPropagation();
+    details.appendChild(sum);
+    if (factors.length > 0) {
+      const panel = mk('div', 'mm-rv-conf-breakdown');
+      for (const f of factors) {
+        const fRow = mk('div', 'mm-rv-conf-factor');
+        const head = mk('div', 'mm-rv-conf-factor-head');
+        head.appendChild(mk('span', 'mm-rv-conf-factor-label', f.label));
+        const signed = f.delta >= 0 ? `+${f.delta}` : String(f.delta);
+        head.appendChild(
+          mk('span', `mm-rv-conf-factor-delta ${f.delta > 0 ? 'is-pos' : f.delta < 0 ? 'is-neg' : ''}`, signed),
+        );
+        fRow.appendChild(head);
+        if (f.explanation) fRow.appendChild(mk('div', 'mm-rv-conf-factor-exp', f.explanation));
+        panel.appendChild(fRow);
+      }
+      details.appendChild(panel);
+    }
+    return details;
+  }
+
+  function renderChipRow(entry, handlers, similar) {
+    const { badgeTone, nowMs } = handlers;
+    const row = mk('div', 'mm-rv-chip-row');
+
+    const confChip = renderConfidenceChip(entry);
+    if (confChip) row.appendChild(confChip);
+
+    const trust = normaliseTrustBadge(entry, badgeTone, nowMs);
+    row.appendChild(mk('span', `mm-badge ${trust.tone} mm-rv-trust-chip`, trust.label));
+    if (trust.expiry) {
+      const expEl = mk('span', `mm-badge ${trust.expiry.expired ? 'risk' : ''} mm-rv-expiry-chip`, trust.expiry.label);
+      expEl.title = trust.expiry.title;
+      row.appendChild(expEl);
+    }
+
+    const age = formatRelativeAge(entry.updatedMs, nowMs);
+    const sourceLabel = age ? `${entry.sourceTag} · ${age}` : entry.sourceTag;
+    row.appendChild(mk('span', 'mm-badge brand mm-rv-source-chip', sourceLabel));
+
+    if (entry.foldedCitations > 0) {
+      row.appendChild(
+        mk(
+          'span',
+          'mm-badge mm-rv-refs-chip',
+          `📎 ${entry.foldedCitations} ${entry.foldedCitations === 1 ? 'ref' : 'refs'}`,
+        ),
+      );
+    }
+
+    if (similar.count > 0) {
+      row.appendChild(mk('span', 'mm-badge brand mm-rv-similar-chip', `+${similar.count} similar`));
+    }
+    return row;
+  }
+
+  function renderPreviewPanel(entry, { contextState, onOpenRecord, badgeTone }) {
+    const details = mk('details', 'mm-rv-preview');
+    details.open = false;
+    const sum = mk('summary', 'mm-rv-preview-toggle', 'Preview');
+    sum.onclick = (ev) => ev.stopPropagation();
+    details.appendChild(sum);
+
+    const body = mk('div', 'mm-rv-preview-body');
+    if (entry.detail) appendDetailText(body, entry.detail);
+    else body.appendChild(mk('p', 'mm-sub mm-rv-preview-empty', 'No additional detail.'));
+
+    if (Array.isArray(entry.conflicts) && entry.conflicts.length > 1) {
+      const allCf = mk('div', 'mm-rv-preview-conflicts');
+      for (const cf of entry.conflicts) {
+        allCf.appendChild(renderConflictRow(cf, contextState, onOpenRecord));
+      }
+      body.appendChild(allCf);
+    }
+
+    const nc = typeof window !== 'undefined' ? window.__TK_NOTE_CONTEXT__ : null;
+    if (nc && typeof nc.renderNoteContextCard === 'function') {
+      const ctxCard = nc.renderNoteContextCard({
+        collection: entry.collection,
+        rec: entry.rec,
+        state: contextState,
+        onNavigate: onOpenRecord,
+        badgeTone,
+      });
+      if (ctxCard) body.appendChild(ctxCard);
+    }
+
+    details.appendChild(body);
+    return details;
+  }
+
+  function makeActionBtn(label, onClick, opts = {}) {
+    const cls = opts.cls ? `mm-icon-btn ${opts.cls}` : 'mm-icon-btn';
+    const btn = mk('button', cls, label);
     btn.type = 'button';
+    if (opts.title) btn.title = opts.title;
+    if (opts.ariaLabel) setAttr(btn, 'aria-label', opts.ariaLabel);
     btn.onclick = (ev) => {
       ev.stopPropagation();
       onClick();
@@ -743,15 +1117,17 @@
     return btn;
   }
 
-  function buildEntryActions(entry, handlers) {
+  function buildEntryActions(entry, handlers, similar = { count: 0, matches: [] }) {
     const {
       onPromoteSignal,
       onDismissSignal,
       onAcceptNeedsCheck,
       onMarkWorkingNeedsCheck,
+      onRequestOfficialConfirm,
       onDismissNeedsCheck,
       onResolveComment,
       onSnoozeReviewItem,
+      onGroupReviewItem,
       nowMs,
     } = handlers;
     const actions = mk('div', 'mm-icon-group mm-rv-card-actions');
@@ -760,21 +1136,50 @@
       if (onDismissSignal) actions.appendChild(makeActionBtn('✓ Dismiss', () => onDismissSignal(entry.rec)));
     } else if (entry.itemType === 'needs_check') {
       if (onAcceptNeedsCheck) {
-        actions.appendChild(makeActionBtn('✓ Accept (My Link)', () => onAcceptNeedsCheck(entry.collection, entry.rec)));
+        actions.appendChild(
+          makeActionBtn('✓ Accept (My Link)', () => onAcceptNeedsCheck(entry.collection, entry.rec), {
+            title: 'Accept as my link',
+            ariaLabel: 'Accept (my link)',
+          }),
+        );
       }
       if (onMarkWorkingNeedsCheck) {
         actions.appendChild(
-          makeActionBtn('⏱ Mark Working (30d)', () => onMarkWorkingNeedsCheck(entry.collection, entry.rec)),
+          makeActionBtn('⏱ Mark Working (30d)', () => onMarkWorkingNeedsCheck(entry.collection, entry.rec), {
+            title: 'Trust as Working · Trusted for 30 days',
+            ariaLabel: 'Working 30d',
+          }),
+        );
+      }
+      if (onRequestOfficialConfirm) {
+        actions.appendChild(
+          makeActionBtn('★ Official*', () => onRequestOfficialConfirm(entry.collection, entry.rec), {
+            cls: 'mm-rv-official-btn',
+            title: 'Queue local host Confirm bar to mark official (human-only)',
+            ariaLabel: 'Official (requires local host Confirm)',
+          }),
         );
       }
       if (onDismissNeedsCheck) {
-        actions.appendChild(makeActionBtn('✕ Dismiss', () => onDismissNeedsCheck(entry.collection, entry.rec)));
+        actions.appendChild(
+          makeActionBtn('✕ Dismiss', () => onDismissNeedsCheck(entry.collection, entry.rec), {
+            title: 'Dismiss (reversible in Handled)',
+          }),
+        );
       }
     } else if (onResolveComment) {
       actions.appendChild(makeActionBtn('✓ Mark Resolved', () => onResolveComment(entry.rec)));
     }
     const snoozeEl = renderSnoozeControl(entry, { onSnoozeReviewItem, nowMs });
     if (snoozeEl) actions.appendChild(snoozeEl);
+    if (similar.count > 0 && onGroupReviewItem) {
+      actions.appendChild(
+        makeActionBtn('⇄ Group', () => onGroupReviewItem(entry.collection, entry.rec, similar.matches), {
+          cls: 'mm-rv-group-btn',
+          title: `Group with ${similar.count} similar ${similar.count === 1 ? 'record' : 'records'}`,
+        }),
+      );
+    }
     return actions;
   }
 
@@ -782,51 +1187,50 @@
     const { badgeTone, contextState, onOpenRecord } = handlers;
     const row = mk('div', 'tk-pub-card mm-rv-card');
     row.style.marginBottom = '8px';
-    const rh = mk('div', 'tk-pub-block-head');
+
+    // 1. Header line: verb-first action tag + urgency tone badge (+ repeat-snooze nudge)
+    const head = mk('div', 'mm-rv-card-head');
+    const actionTag = resolveActionTag(entry);
+    head.appendChild(mk('span', `mm-badge ${actionTag.tone} mm-rv-action-tag`, actionTag.verb));
+    const urgency = resolveUrgencyBadge(entry);
+    const urgencyCls = urgency.tone ? `mm-badge ${urgency.tone} mm-rv-urgency-badge` : 'mm-badge mm-rv-urgency-badge';
+    head.appendChild(mk('span', urgencyCls, urgency.label));
+    if (entry.snoozeCount >= SNOOZE_NUDGE_THRESHOLD) {
+      head.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', `↻ ${entry.snoozeCount}× snoozed — decide?`));
+    }
+    row.appendChild(head);
+
+    // 2. Clamped 2-line title (<= 90 chars)
     const titlePrefix =
       entry.itemType === 'signal'
         ? '📡 '
         : entry.itemType === 'comment'
           ? (NOTE_ICON[entry.rec.kind] || 'ℹ') + ' '
           : '';
-    rh.appendChild(mk('strong', '', titlePrefix + entry.title));
+    const fullTitle = titlePrefix + entry.title;
+    const clampedTitle = clampTitleText(fullTitle, TITLE_MAX_CHARS);
+    const titleWrap = mk('div', 'mm-rv-card-title');
+    const titleEl = mk('strong', 'mm-rv-title-text', clampedTitle);
+    if (clampedTitle !== fullTitle.replace(/\s+/g, ' ').trim()) titleEl.title = entry.title;
+    titleWrap.appendChild(titleEl);
+    row.appendChild(titleWrap);
 
-    const badges = mk('div', 'mm-icon-group');
-    if (entry.itemType === 'needs_check') {
-      badges.appendChild(mk('span', 'mm-badge brand', entry.sourceTag));
-      if (entry.foldedCitations > 0) {
-        badges.appendChild(
-          mk('span', 'mm-badge', `📎 ${entry.foldedCitations} ${entry.foldedCitations === 1 ? 'ref' : 'refs'}`),
-        );
-      }
-      badges.appendChild(mk('span', 'mm-badge warn', 'not checked'));
-    } else if (entry.itemType === 'signal') {
-      if (entry.rec.channel || entry.rec.source) {
-        badges.appendChild(mk('span', 'mm-badge brand', String(entry.rec.channel || entry.rec.source)));
-      }
-      badges.appendChild(
-        mk('span', 'mm-badge ' + badgeTone(entry.rec.status || 'open'), String(entry.rec.status || 'open')),
-      );
-    } else {
-      badges.appendChild(
-        mk('span', 'mm-badge ' + badgeTone(entry.rec.status || 'open'), String(entry.rec.status || 'open')),
-      );
-    }
-    appendPriorityBadges(badges, entry);
-    rh.appendChild(badges);
-    row.appendChild(rh);
+    // 3. 1-line "Why it matters" anchor
+    row.appendChild(renderWhyItMattersLine(entry, contextState, onOpenRecord));
 
-    appendDetailText(row, entry.detail);
-    if (Array.isArray(entry.conflicts) && entry.conflicts.length > 0) {
-      const cWrap = mk('div', 'mm-rv-conflict-lines');
-      for (const cf of entry.conflicts.slice(0, 2)) {
-        cWrap.appendChild(mk('div', 'mm-sub mm-rv-conflict-line', `⚠ ${cf.line}`));
-      }
-      row.appendChild(cWrap);
-    }
-    appendContextChips(row, entry.collection, entry.rec, { contextState, onOpenRecord });
+    // 4. Optional 1-line conflict banner
+    const conflictBanner = renderConflictBanner(entry, contextState, onOpenRecord);
+    if (conflictBanner) row.appendChild(conflictBanner);
 
-    const actions = buildEntryActions(entry, handlers);
+    // 5. Compact chip row
+    const similar = getSimilarMatches(entry);
+    row.appendChild(renderChipRow(entry, handlers, similar));
+
+    // 6. Collapsed-by-default expandable Preview (safe Markdown + Note Context)
+    row.appendChild(renderPreviewPanel(entry, { contextState, onOpenRecord, badgeTone }));
+
+    // 7. 1-click actions bar
+    const actions = buildEntryActions(entry, handlers, similar);
     if (actions.children.length > 0) row.appendChild(actions);
 
     row.onclick = (ev) => {
@@ -1156,10 +1560,12 @@
       onDismissSignal,
       onAcceptNeedsCheck,
       onMarkWorkingNeedsCheck,
+      onRequestOfficialConfirm,
       onDismissNeedsCheck,
       onRestoreNeedsCheck,
       onResolveComment,
       onSnoozeReviewItem,
+      onGroupReviewItem,
       onOpenRecord,
     } = opts;
 
@@ -1172,7 +1578,16 @@
     const pageStep = resolveCardCap(opts);
 
     const summary = computeInboxSummary({ ...opts, groupBy: activeGroupBy, nowMs });
-    const effectiveContextState = contextState || { items, files, relations, sources, feeds, comments, collections };
+    const effectiveContextState = contextState || {
+      ...opts,
+      items,
+      files,
+      relations,
+      sources,
+      feeds,
+      comments,
+      collections,
+    };
     const card = mk('section', 'mm-card mm-rv-inbox');
     renderHeaderControls(card, summary, activeMode, activeGroupBy, opts);
     if (opts.semanticCheckStatus) {
@@ -1187,9 +1602,11 @@
       onDismissSignal,
       onAcceptNeedsCheck,
       onMarkWorkingNeedsCheck,
+      onRequestOfficialConfirm,
       onDismissNeedsCheck,
       onResolveComment,
       onSnoozeReviewItem,
+      onGroupReviewItem,
       nowMs,
     };
 

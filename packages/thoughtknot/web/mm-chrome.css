@@ -3517,9 +3517,239 @@ html[data-theme='dark'] .tk-ctx-chip.is-expiry {
   background: var(--tk-well);
 }
 
-.mm-rv-card-actions {
-  margin-top: 6px;
+.mm-rv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mm-rv-card-head {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
+}
+
+.mm-rv-action-tag {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.mm-rv-card-title {
+  min-width: 0;
+}
+
+.mm-rv-title-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.32;
+  color: var(--tk-ink);
+}
+
+.mm-rv-why-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--tk-muted);
+  min-width: 0;
+}
+
+.mm-rv-why-line.is-unlinked {
+  font-style: italic;
+}
+
+.mm-rv-why-label {
+  font-weight: 600;
+}
+
+.mm-rv-why-anchor.is-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--tk-brand);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mm-rv-conflict-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--tk-risk) 42%, var(--tk-border));
+  background: color-mix(in srgb, var(--tk-risk) 8%, var(--tk-card));
+}
+
+.mm-rv-conflict-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--tk-ink);
+  min-width: 0;
+}
+
+.mm-rv-conflict-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mm-rv-conflict-link {
+  border: 1px solid color-mix(in srgb, var(--tk-risk) 50%, var(--tk-border));
+  border-radius: 999px;
+  background: var(--tk-card);
+  color: var(--tk-risk);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mm-rv-conflict-link:hover {
+  border-color: var(--tk-risk);
+}
+
+.mm-rv-conflict-more {
+  font-size: 11px;
+  color: var(--tk-muted);
+  white-space: nowrap;
+}
+
+.mm-rv-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mm-rv-conf-details {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.mm-rv-score-badge {
+  cursor: pointer;
+  list-style: none;
+}
+
+.mm-rv-score-badge::-webkit-details-marker,
+.mm-rv-preview-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.mm-rv-conf-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-well);
+  font-size: 11px;
+}
+
+.mm-rv-conf-factor {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mm-rv-conf-factor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-rv-conf-factor-label {
+  font-weight: 600;
+  color: var(--tk-ink);
+}
+
+.mm-rv-conf-factor-delta {
+  font-family: var(--mm-mono);
+  font-weight: 700;
+}
+
+.mm-rv-conf-factor-delta.is-pos {
+  color: var(--tk-ok);
+}
+
+.mm-rv-conf-factor-delta.is-neg {
+  color: var(--tk-risk);
+}
+
+.mm-rv-conf-factor-exp {
+  color: var(--tk-muted);
+}
+
+.mm-rv-preview {
+  border-top: 1px solid color-mix(in srgb, var(--tk-border) 65%, transparent);
+  padding-top: 4px;
+}
+
+.mm-rv-preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tk-brand);
+  padding: 2px 0;
+}
+
+.mm-rv-preview-toggle::before {
+  content: '▸';
+  font-size: 10px;
+}
+
+.mm-rv-preview[open] > .mm-rv-preview-toggle::before {
+  content: '▾';
+}
+
+.mm-rv-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.mm-rv-preview-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mm-rv-card-actions {
+  margin-top: 2px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mm-rv-official-btn {
+  border-color: color-mix(in srgb, var(--tk-ok) 45%, var(--tk-border));
+}
+
+.mm-rv-group-btn {
+  border-color: color-mix(in srgb, var(--tk-brand) 45%, var(--tk-border));
 }
 
 .mm-rv-more-btn {
