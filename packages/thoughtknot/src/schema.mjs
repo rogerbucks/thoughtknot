@@ -184,6 +184,41 @@ export function ensureThreeLayerMeta(record, { zone, nowIso = new Date().toISOSt
   return out;
 }
 
+const AUTOMATION_KINDS = new Set(['watcher', 'working_autorule']);
+const AI_CHANNEL_SOURCES = new Set(['ai', 'mcp', 'mcp_app']);
+
+/** True for records that act on their own once saved (Watchers and working auto-rules). */
+export function isAutomationRecord(record) {
+  return isPlainObject(record) && AUTOMATION_KINDS.has(String(record.kind || ''));
+}
+
+/** Refuses AI-channel writes that create or change an automation; only the dedicated, gated tools may. */
+export function assertAutomationWriteAllowed(before, after) {
+  if (!isAutomationRecord(before) && !isAutomationRecord(after)) return;
+  throw new Refusal(
+    'trust',
+    'Watchers and auto-rules cannot be created or changed with this tool. Use thoughtknot_save_watcher, or the local ThoughtKnot host UI.',
+  );
+}
+
+function nodeRowAsRecord(row) {
+  const parse = (raw) => {
+    try {
+      const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return isPlainObject(v) ? v : {};
+    } catch {
+      return {};
+    }
+  };
+  const lensMeta = parse(row?.properties_json)._lens_meta;
+  return { ...(isPlainObject(lensMeta) ? lensMeta : {}), ...parse(row?.content_json) };
+}
+
+/** Same rule for raw `nodes` rows, so the Core API cannot reach an automation by its node id. */
+export function assertNodeAutomationAllowed(actorKind, beforeRow, afterRow) {
+  if (actorKind === 'ai') assertAutomationWriteAllowed(nodeRowAsRecord(beforeRow), nodeRowAsRecord(afterRow));
+}
+
 /**
  * Checks every invariant before a record hits disk.
  * Mirrors Swift SaveChecks: size cap, safe links, collection membership, trust labels,
@@ -212,6 +247,7 @@ export function checkRecordSave({
     throw new Refusal('schema', `That ${collection} record is too big to save.`);
   }
   for (const [k, v] of Object.entries(record)) checkValue(k, v, '');
+  if (AI_CHANNEL_SOURCES.has(source)) assertAutomationWriteAllowed(stored, record);
 
   if (collection !== 'topics' && RESTORED_COLLECTIONS.includes(collection)) {
     if (typeof record.topic !== 'string' || !record.topic) {

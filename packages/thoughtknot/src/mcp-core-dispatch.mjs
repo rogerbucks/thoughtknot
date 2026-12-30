@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { captureReference, citeReference } from './references.mjs';
+import { THOUGHTKNOT_TOOLS } from './mcp-tools-schema.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
 import { statusForRefusal } from './server-static.mjs';
@@ -153,9 +154,15 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
   }
 }
 
+/** Passes on only the arguments the tool declares, so a caller cannot reach captureReference's internal options. */
+function pickCaptureArgs(args) {
+  const tool = THOUGHTKNOT_TOOLS.find((t) => t.name === 'thoughtknot_capture_reference');
+  return Object.fromEntries(Object.keys(tool.inputSchema.properties).flatMap((k) => (k in args ? [[k, args[k]]] : [])));
+}
+
 export function handleReferenceTools(id, toolName, args, { store, zone = 'research' }) {
   if (toolName === 'thoughtknot_capture_reference') {
-    const out = captureReference(store, { ...args, zone, source: 'mcp_reference_capture' });
+    const out = captureReference(store, { ...pickCaptureArgs(args), zone, source: 'mcp_reference_capture' });
     return {
       jsonrpc: '2.0',
       id,

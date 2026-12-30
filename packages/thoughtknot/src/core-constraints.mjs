@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
-import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS } from './schema.mjs';
+import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, assertNodeAutomationAllowed } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const NODE_ROLES = new Set(['element', 'container', 'lens']);
@@ -48,8 +48,9 @@ export function assertLensNoData(role, contentJson) {
   }
 }
 
-/** Validates node enum, required-string, and cross-field constraints before writing to SQLite. */
-export function validateNodeFields(row) {
+/** Validates node enum, required-string, cross-field, and AI automation constraints before writing to SQLite. */
+export function validateNodeFields(row, { actorKind = null, before = null } = {}) {
+  assertNodeAutomationAllowed(actorKind, before, row);
   assertEnum(row.role, NODE_ROLES, 'role');
   assertNonEmptyString(row.kind, 'kind');
   assertNonEmptyString(row.topic, 'topic');

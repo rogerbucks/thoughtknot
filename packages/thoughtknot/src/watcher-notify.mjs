@@ -81,6 +81,23 @@ function sendMacOsNotification({ title, body, execFileImpl, platform }) {
   return { sent: true };
 }
 
+/** Alerts go only to the person's own Fastmail addresses, or to one listed in watcherAllowedEmails. */
+function assertAlertRecipientAllowed(toEmail, allowedEmails, identities) {
+  const allowed = new Set(
+    [...(Array.isArray(allowedEmails) ? allowedEmails : []), ...identities.map((i) => i.email)].map((e) =>
+      String(e || '')
+        .trim()
+        .toLowerCase(),
+    ),
+  );
+  if (!allowed.has(toEmail)) {
+    throw new Refusal(
+      'trust',
+      'Alert email_to address is not one of your Fastmail addresses or in the watcherAllowedEmails setting.',
+    );
+  }
+}
+
 async function sendFastmailAlert({ toEmail, subject, textBody, settingsStore, fetchImpl }) {
   const token = String(settingsStore ? settingsStore.getSecret('fastmailToken') : '').trim();
   if (!token) {
@@ -113,6 +130,7 @@ async function sendFastmailAlert({ toEmail, subject, textBody, settingsStore, fe
   const sentBox = mailboxes.find((m) => String(m.role || '').toLowerCase() === 'sent') || null;
   const identities = findMethodResponse(metaResp, 'Identity/get', 'id0').list || [];
   const want = toEmail.toLowerCase();
+  assertAlertRecipientAllowed(want, savedCfg.watcherAllowedEmails, identities);
   const identity =
     identities.find(
       (i) =>
@@ -229,21 +247,6 @@ export async function dispatchWatcherNotifications({
     } else {
       try {
         const toEmail = normaliseAlertEmail(rawEmail);
-        const cfgAllow = settingsStore ? settingsStore.getSettings()?.watcherAllowedEmails : null;
-        if (Array.isArray(cfgAllow) && cfgAllow.length > 0) {
-          const allowedSet = new Set(
-            cfgAllow
-              .map((e) =>
-                String(e || '')
-                  .trim()
-                  .toLowerCase(),
-              )
-              .filter(Boolean),
-          );
-          if (!allowedSet.has(toEmail.toLowerCase())) {
-            throw new Refusal('trust', 'Alert email_to address is not in the host-configured allowlist.');
-          }
-        }
         result.channels.email = await sendFastmailAlert({
           toEmail,
           subject: msg.subject,
