@@ -88,6 +88,21 @@ function normCtx(raw = {}) {
   };
 }
 
+function logChange(db, ctx, tableName, recordId, { op, before, after, fields }) {
+  logRevision(db, {
+    txId: ctx.txId,
+    recordRev: after.rev,
+    tableName,
+    recordId,
+    op,
+    diff: computeFieldDiffs(before, after, fields),
+    recordedAt: ctx.now,
+    source: ctx.source,
+    actorKind: ctx.actorKind,
+    actorId: ctx.actorId,
+  });
+}
+
 function pickPatch(patch, allowSet, tableName) {
   const out = {};
   for (const [k, v] of Object.entries(patch || {})) {
@@ -123,7 +138,6 @@ export function updatePlacement(studioDb, id, expectedRev, patch, rawCtx = {}) {
   const cols = Object.keys(updates);
   if (cols.length === 0) return existing;
   const next = { ...existing, ...updates, rev: existing.rev + 1 };
-  const diffs = computeFieldDiffs(existing, next, cols);
   return studioDb.writeImmediate((db) => {
     const info = db
       .prepare(
@@ -131,19 +145,7 @@ export function updatePlacement(studioDb, id, expectedRev, patch, rawCtx = {}) {
       )
       .run(...cols.map((c) => next[c]), id, expectedRev);
     if (info.changes === 0) throw new Refusal('conflict', `Revision mismatch on placements/${id}.`);
-    logRevision(db, {
-      txId: ctx.txId,
-      entryKind: 'diff',
-      recordRev: next.rev,
-      tableName: 'placements',
-      recordId: id,
-      op: 'update',
-      diff: diffs,
-      recordedAt: ctx.now,
-      source: ctx.source,
-      actorKind: ctx.actorKind,
-      actorId: ctx.actorId,
-    });
+    logChange(db, ctx, 'placements', id, { op: 'update', before: existing, after: next, fields: cols });
     return db.prepare('SELECT * FROM placements WHERE id = ?').get(id);
   }).result;
 }
@@ -154,19 +156,8 @@ export function softDeletePlacement(studioDb, id, rawCtx = {}) {
   if (!existing) throw new Refusal('not_found', `Placement not found: ${id}`);
   return studioDb.writeImmediate((db) => {
     db.prepare('UPDATE placements SET deleted_at = ?, rev = rev + 1 WHERE id = ?').run(ctx.now, id);
-    logRevision(db, {
-      txId: ctx.txId,
-      entryKind: 'diff',
-      recordRev: existing.rev + 1,
-      tableName: 'placements',
-      recordId: id,
-      op: 'delete',
-      diff: [{ op: 'replace', path: '/deleted_at', before: null, after: ctx.now }],
-      recordedAt: ctx.now,
-      source: ctx.source,
-      actorKind: ctx.actorKind,
-      actorId: ctx.actorId,
-    });
+    const after = { ...existing, deleted_at: ctx.now, rev: existing.rev + 1 };
+    logChange(db, ctx, 'placements', id, { op: 'delete', before: existing, after, fields: ['deleted_at'] });
     return { id, deleted_at: ctx.now };
   }).result;
 }
@@ -249,19 +240,8 @@ export function softDeleteEdge(studioDb, id, rawCtx = {}) {
   if (!existing) throw new Refusal('not_found', `Edge not found: ${id}`);
   return studioDb.writeImmediate((db) => {
     db.prepare('UPDATE edges SET deleted_at = ?, rev = rev + 1 WHERE id = ?').run(ctx.now, id);
-    logRevision(db, {
-      txId: ctx.txId,
-      entryKind: 'diff',
-      recordRev: existing.rev + 1,
-      tableName: 'edges',
-      recordId: id,
-      op: 'delete',
-      diff: [{ op: 'replace', path: '/deleted_at', before: null, after: ctx.now }],
-      recordedAt: ctx.now,
-      source: ctx.source,
-      actorKind: ctx.actorKind,
-      actorId: ctx.actorId,
-    });
+    const after = { ...existing, deleted_at: ctx.now, rev: existing.rev + 1 };
+    logChange(db, ctx, 'edges', id, { op: 'delete', before: existing, after, fields: ['deleted_at'] });
     return { id, deleted_at: ctx.now };
   }).result;
 }
@@ -291,7 +271,6 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
   }
   const cols = [...Object.keys(updates), 'updated_at'];
   const next = { ...existing, ...updates, updated_at: ctx.now, rev: existing.rev + 1 };
-  const diffs = computeFieldDiffs(existing, next, Object.keys(updates));
   return studioDb.writeImmediate((db) => {
     const info = db
       .prepare(
@@ -299,18 +278,11 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
       )
       .run(...cols.map((c) => next[c]), id, expectedRev);
     if (info.changes === 0) throw new Refusal('conflict', `Revision mismatch on view_overrides/${id}.`);
-    logRevision(db, {
-      txId: ctx.txId,
-      entryKind: 'diff',
-      recordRev: next.rev,
-      tableName: 'view_overrides',
-      recordId: id,
+    logChange(db, ctx, 'view_overrides', id, {
       op: 'update',
-      diff: diffs,
-      recordedAt: ctx.now,
-      source: ctx.source,
-      actorKind: ctx.actorKind,
-      actorId: ctx.actorId,
+      before: existing,
+      after: next,
+      fields: Object.keys(updates),
     });
     return db.prepare('SELECT * FROM view_overrides WHERE id = ?').get(id);
   }).result;
@@ -327,6 +299,8 @@ export function softDeleteViewOverride(studioDb, id, rawCtx = {}) {
       ctx.now,
       id,
     );
+    const after = { ...existing, deleted_at: ctx.now, rev: existing.rev + 1 };
+    logChange(db, ctx, 'view_overrides', id, { op: 'delete', before: existing, after, fields: ['deleted_at'] });
     return { id, deleted_at: ctx.now };
   }).result;
 }
@@ -349,7 +323,7 @@ export function listInkStrokes(studioDb, { inkNodeId = null, page = null, limit 
 }
 
 export function updateInkStroke(studioDb, strokeId, expectedRev, patch, rawCtx = {}) {
-  normCtx(rawCtx);
+  const ctx = normCtx(rawCtx);
   const existing = studioDb.db
     .prepare('SELECT * FROM ink_strokes WHERE stroke_id = ? AND deleted_at IS NULL')
     .get(strokeId);
@@ -366,6 +340,7 @@ export function updateInkStroke(studioDb, strokeId, expectedRev, patch, rawCtx =
       )
       .run(...cols.map((c) => next[c]), strokeId, expectedRev);
     if (info.changes === 0) throw new Refusal('conflict', `Revision mismatch on ink_strokes/${strokeId}.`);
+    logChange(db, ctx, 'ink_strokes', strokeId, { op: 'update', before: existing, after: next, fields: cols });
     return db.prepare('SELECT * FROM ink_strokes WHERE stroke_id = ?').get(strokeId);
   }).result;
 }
@@ -378,6 +353,8 @@ export function softDeleteInkStroke(studioDb, strokeId, rawCtx = {}) {
   if (!existing) throw new Refusal('not_found', `Ink stroke not found: ${strokeId}`);
   return studioDb.writeImmediate((db) => {
     db.prepare('UPDATE ink_strokes SET deleted_at = ?, rev = rev + 1 WHERE stroke_id = ?').run(ctx.now, strokeId);
+    const after = { ...existing, deleted_at: ctx.now, rev: existing.rev + 1 };
+    logChange(db, ctx, 'ink_strokes', strokeId, { op: 'delete', before: existing, after, fields: ['deleted_at'] });
     return { stroke_id: strokeId, deleted_at: ctx.now };
   }).result;
 }

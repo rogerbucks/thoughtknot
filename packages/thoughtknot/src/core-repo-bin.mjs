@@ -10,7 +10,7 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 import { propertiesToMove } from './sqlite-vault-links.mjs';
 
 export const DELETED = 'delete/';
-const PUT_BACK = 'putback/';
+export const PUT_BACK = 'putback/';
 export const EMPTIED = 'empty/';
 const newEntry = (prefix, id) => `${prefix}${encodeURIComponent(id)}/${crypto.randomUUID()}`;
 
@@ -114,7 +114,7 @@ function drawingsOnlyOn(db, id) {
 }
 
 /** Puts what was inside a note where the note was, in every note that held it. An item already there is not doubled. */
-function moveContentsUp(db, ctx, { holders, inside, entry }) {
+function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
   const nextPlace = db.prepare(
     'SELECT MIN(order_idx) AS at FROM placements WHERE parent_id = ? AND order_idx > ? AND deleted_at IS NULL',
   );
@@ -125,13 +125,26 @@ function moveContentsUp(db, ctx, { holders, inside, entry }) {
      VALUES (@id, @parent_id, @child_id, @col, @order_idx, @col_span, @row_span, @frozen_snapshot_id,
              @properties_json, @created_by_kind)`,
   );
+  // A deletion that is done again uses the places it made before, because later changes name those.
+  const [from, to] = [`${DELETED}${encodeURIComponent(id)}/`, `${DELETED}${encodeURIComponent(id)}0`];
+  const earlier = db.prepare(
+    `SELECT p.id FROM revisions r JOIN placements p ON p.id = r.record_id
+     WHERE r.tx_id >= ? AND r.tx_id < ? AND r.table_name = 'placements' AND r.op = 'insert'
+       AND p.parent_id = ? AND p.child_id = ? AND p.deleted_at IS NOT NULL ORDER BY r.rev_id DESC LIMIT 1`,
+  );
+  const reuse = db.prepare(
+    `UPDATE placements SET col = @col, order_idx = @order_idx, col_span = @col_span, row_span = @row_span,
+       frozen_snapshot_id = @frozen_snapshot_id, properties_json = @properties_json, deleted_at = NULL, rev = rev + 1
+     WHERE id = @id`,
+  );
   const moved = [];
   for (const holder of holders) {
     const after = nextPlace.get(holder.parent_id, holder.order_idx).at ?? holder.order_idx + 1;
     inside.forEach((place, i) => {
       if (has.get(holder.parent_id, place.child_id)) return;
+      const again = ctx.again && earlier.get(from, to, holder.parent_id, place.child_id)?.id;
       const row = {
-        id: `place-${crypto.randomUUID()}`,
+        id: again || `place-${crypto.randomUUID()}`,
         parent_id: holder.parent_id,
         child_id: place.child_id,
         col: holder.col,
@@ -143,7 +156,10 @@ function moveContentsUp(db, ctx, { holders, inside, entry }) {
         // Whoever put it inside still owns its place, so a tool that tidies its own places leaves the user's alone.
         created_by_kind: place.created_by_kind,
       };
-      insert.run(row);
+      if (again) {
+        const { parent_id: _p, child_id: _c, created_by_kind: _k, ...rest } = row;
+        reuse.run(rest);
+      } else insert.run(row);
       const { deleted_at: _live, ...saved } = db.prepare('SELECT * FROM placements WHERE id = ?').get(row.id);
       log(db, ctx, PLACES, saved, { entry, op: 'insert', diff: saved });
       moved.push({ parent_id: row.parent_id, child_id: row.child_id });
@@ -173,7 +189,7 @@ export function hideNode(db, node, ctx) {
     for (const version of versionsOf(db, gone)) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
-  const moved = moveContentsUp(db, ctx, { holders, inside, entry });
+  const moved = moveContentsUp(db, ctx, { holders, inside, entry, id: node.id });
   return { id: node.id, deleted_at: ctx.now, entry, cascaded, moved, inside: inside.map((p) => p.child_id) };
 }
 
@@ -287,7 +303,11 @@ function showRowsOf(db, ctx, id, entry, out) {
 }
 
 /** Puts a deleted note back, with its places, links, highlights, drawings and contents. Only the user can. */
-export function putBackNode(studioDb, id, rawCtx = {}) {
+export const putBackNode = (studioDb, id, rawCtx = {}) =>
+  studioDb.writeImmediate((db) => showNode(db, id, rawCtx)).result;
+
+/** The same, inside an open transaction. */
+export function showNode(db, id, rawCtx = {}) {
   assertActorAllowed(rawCtx.actorKind || 'human', { privileged: true });
   const ctx = {
     actorKind: 'human',
@@ -295,34 +315,32 @@ export function putBackNode(studioDb, id, rawCtx = {}) {
     source: rawCtx.source || 'host',
     now: nowUtcZ(),
   };
-  return studioDb.writeImmediate((db) => {
-    const node = nodeRow(db, id);
-    if (!node) throw new Refusal('not_found', 'That item is no longer in the bin.');
-    if (node.deleted_at === null) throw new Refusal('conflict', 'That item is already back.');
-    const entry = newEntry(PUT_BACK, id);
-    const deletion = lastRevision(db, 'nodes', id);
-    // A deletion from before #3359 named only the note, so only the note can come back.
-    const complete = Boolean(deletion?.tx_id.startsWith(DELETED));
-    const own = isEntryOf(deletion, id);
-    const out = {
-      id,
-      entry,
-      complete,
-      restored: Object.fromEntries(PARTS.map((part) => [part.table, 0])),
-      waiting: 0,
-      stayed: [],
-      pairs: new Set(),
-    };
-    const ids = own ? inEntry(db, deletion.tx_id, 'nodes', 'delete').map((r) => r.record_id) : [id];
-    const back = [...ids.map((one) => nodeRow(db, one)), ...drawingsHiddenElsewhere(db, id)].filter(
-      (n, i, all) => n && n.deleted_at !== null && all.findIndex((x) => x?.id === n.id) === i,
-    );
-    for (const one of back) show(db, ctx, NODES, one, entry);
-    if (own) out.stayed.push(...takeContentsBack(db, ctx, id, deletion, entry));
-    for (const one of back) showRowsOf(db, ctx, one.id, entry, out);
-    const { pairs: _pairs, ...result } = out;
-    return result;
-  }).result;
+  const node = nodeRow(db, id);
+  if (!node) throw new Refusal('not_found', 'That item is no longer in the bin.');
+  if (node.deleted_at === null) throw new Refusal('conflict', 'That item is already back.');
+  const entry = newEntry(PUT_BACK, id);
+  const deletion = lastRevision(db, 'nodes', id);
+  // A deletion from before #3359 named only the note, so only the note can come back.
+  const complete = Boolean(deletion?.tx_id.startsWith(DELETED));
+  const own = isEntryOf(deletion, id);
+  const out = {
+    id,
+    entry,
+    complete,
+    restored: Object.fromEntries(PARTS.map((part) => [part.table, 0])),
+    waiting: 0,
+    stayed: [],
+    pairs: new Set(),
+  };
+  const ids = own ? inEntry(db, deletion.tx_id, 'nodes', 'delete').map((r) => r.record_id) : [id];
+  const back = [...ids.map((one) => nodeRow(db, one)), ...drawingsHiddenElsewhere(db, id)].filter(
+    (n, i, all) => n && n.deleted_at !== null && all.findIndex((x) => x?.id === n.id) === i,
+  );
+  for (const one of back) show(db, ctx, NODES, one, entry);
+  if (own) out.stayed.push(...takeContentsBack(db, ctx, id, deletion, entry));
+  for (const one of back) showRowsOf(db, ctx, one.id, entry, out);
+  const { pairs: _pairs, ...result } = out;
+  return result;
 }
 
 /** Leaves out of the change log what would tell an assistant about the bin (#3337 section 8). */
@@ -334,6 +352,9 @@ export const WITHOUT_BIN = [
   `tx_id NOT LIKE '${DELETED}%'`,
   `tx_id NOT LIKE '${PUT_BACK}%'`,
   `tx_id NOT LIKE '${EMPTIED}%'`,
+  // Which change was undone names the change, and that can be a deletion.
+  "table_name <> 'steps'",
+  `NOT (tx_id LIKE 'undo/%' AND diff_json LIKE '%"/deleted_at"%')`,
   ...[NODES, ...PARTS].map((part) => live(part.table, part.pk)),
   live('timeline_cues', 'id', 'target_node_id'),
   live('snapshots', 'id', 'root_node_id'),

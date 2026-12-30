@@ -23,6 +23,8 @@ export function itemsInBin(db) {
 export function listBin(studioDb, { limit = 200 } = {}) {
   const { db } = studioDb;
   const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
+  // Read before the list. An item that another program deletes in between then counts as deleted since.
+  const as_at = db.prepare('SELECT COALESCE(MAX(rev_id), 0) AS at FROM revisions').get().at;
   const rows = itemsInBin(db);
   const items = rows.slice(0, cap).map(({ node, last }) => {
     const complete = Boolean(last?.tx_id.startsWith(DELETED));
@@ -39,7 +41,6 @@ export function listBin(studioDb, { limit = 200 } = {}) {
     const held = places.filter((p) => p.parent_id === node.id).length;
     return { ...node, complete, was_in, held, deleted_by: last?.actor_kind ?? null };
   });
-  const as_at = db.prepare('SELECT COALESCE(MAX(rev_id), 0) AS at FROM revisions').get().at;
   return { count: rows.length, items, as_at };
 }
 

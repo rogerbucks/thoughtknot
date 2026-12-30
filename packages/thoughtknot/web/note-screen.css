@@ -863,3 +863,25 @@
 .tk-note-screen :is(.tk-mm-field-val, .tk-tag-chip) {
   color: var(--tk-ink);
 }
+
+/* Two versions of the same words, side by side, and one above the other on a phone (#3359). */
+.tk-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px 8px;
+}
+
+.tk-pick-side {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--tk-line, currentColor);
+  border-radius: 8px;
+}
+
+.tk-pick-side dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

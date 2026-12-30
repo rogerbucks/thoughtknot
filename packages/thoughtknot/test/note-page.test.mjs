@@ -37,12 +37,16 @@ const PLACEMENTS = ['diary', 'blank', 'empty'].map((id, i) => ({
 }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** An address without the device and the action that the app adds to it. */
+const bare = (url) => url.replace(/\?(?:by|step)=[^?]*$/, '');
+
 async function open(id, { host = {}, fail = {}, zone = { now: 'research' }, ink = [], edges = [], ...given } = {}) {
   const doc = makeFakeDoc();
   const hostEl = doc.createElement('div');
   const nodes = structuredClone(given.nodes || NODES);
   const calls = [];
-  const api = async (url, opts = {}) => {
+  const api = async (address, opts = {}) => {
+    const url = bare(address);
     if (url.includes('/nodes?')) return { nodes };
     if (url.includes('/placements?')) return { placements: given.placements || PLACEMENTS };
     if (url.includes('/ink-strokes?')) return { ink_strokes: ink };
@@ -388,7 +392,7 @@ test('a note with words but no items does not say that nothing is in it', async 
 
 test('keeping a copy goes in as the user, and never as an assistant', async () => {
   const asUser = [];
-  const host = { userApi: () => async (url) => void asUser.push(url) };
+  const host = { userApi: () => async (url) => (url.includes('/steps') ? {} : void asUser.push(bare(url))) };
   const fx = await open('diary', { host });
   await fx.press(fx.byKey('more-freeze'));
   assert.deepEqual(asUser, ['/api/core/research/snapshots']);

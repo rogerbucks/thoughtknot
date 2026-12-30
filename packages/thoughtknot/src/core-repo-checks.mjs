@@ -44,12 +44,12 @@ function requireNote(db, noteId) {
   return note;
 }
 
-/** The latest entry that checked a record, whoever or whatever made it. */
+/** The latest entry that checked a record, whoever or whatever made it. An Undo only brings an earlier one back. */
 const latestCheck = (db, id) =>
   db
     .prepare(
       `SELECT * FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND pinned_reason = 'official'
-       ORDER BY rev_id DESC LIMIT 1`,
+       AND tx_id NOT LIKE 'undo/%' ORDER BY rev_id DESC LIMIT 1`,
     )
     .get(id) || null;
 
@@ -181,30 +181,6 @@ export function uncheckItems(studioDb, { noteId, items = null, ids = null }, raw
       else if (node.trust_status === 'official') {
         saveCheck(db, ctx, node, { label: labelBefore(latestCheck(db, id)), verifiedAt: null, entry });
         out.unchecked.push(id);
-      }
-    }
-    return out;
-  }).result;
-}
-
-/** Undoes a take-off: each check returns with its own date and entry, unless the item has changed since. */
-export function restoreChecks(studioDb, { entry }, rawCtx) {
-  const ctx = humanCtx(rawCtx);
-  if (typeof entry !== 'string' || !entry.startsWith('uncheck/')) {
-    throw new Refusal('schema', 'entry must name checks that were taken off.');
-  }
-  return studioDb.writeImmediate((db) => {
-    const rows = db.prepare(`SELECT * FROM revisions WHERE table_name = 'nodes' AND tx_id = ?`).all(entry);
-    if (rows.length === 0) throw new Refusal('not_found', 'Those checks are not in the change log.');
-    const out = { checked: [], changed: [] };
-    for (const row of rows) {
-      const node = liveNode(db, row.record_id);
-      if (!node || node.rev !== row.record_rev) out.changed.push(row.record_id);
-      else {
-        const verifiedAt = valueBefore(row, 'verified_at') || ctx.now;
-        const first = latestCheck(db, node.id)?.tx_id || newEntry('check', node.id);
-        saveCheck(db, ctx, node, { label: 'official', verifiedAt, entry: first });
-        out.checked.push(node.id);
       }
     }
     return out;

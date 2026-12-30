@@ -4,6 +4,7 @@ import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { removeRows } from './note-screen-remove.js';
+import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -99,22 +100,13 @@ function actOn(ctx, target, type, action = {}) {
 }
 
 async function archive(ctx, target, node) {
-  const { doc, hostEl, api, coreBase, local } = ctx;
-  const before = node.lifecycle_status;
+  const { doc, hostEl } = ctx;
   await actOn(ctx, target, 'set_lifecycle', { lifecycle_status: 'archived' });
   showUndoToast({
     doc,
     hostEl,
     message: `Archived "${node.title || 'Untitled'}".`,
-    onUndo: async () => {
-      const now = local.nodes.find((n) => n.id === node.id);
-      if (!now) return;
-      await api(`${coreBase()}/nodes/${encodeURIComponent(node.id)}`, {
-        method: 'PATCH',
-        body: { expected_rev: now.rev, patch: { lifecycle_status: before } },
-      });
-      await ctx.loadStage();
-    },
+    onUndo: undoThis(ctx),
   });
 }
 
@@ -137,6 +129,7 @@ export function renderMoreTop(ctx, body, view) {
   body.textContent = '';
   const toggle = (key, label, checked, fn, hint = null) =>
     body.appendChild(menuRow(doc, { key, label, hint, checked, run: fn }));
+  renderUndoRows(ctx, body, run);
   toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
   if (!activeNode._virtual && canHoldItems(activeNode)) {
     toggle('more-timeline', 'Timeline', local.timelineOpen, () => {

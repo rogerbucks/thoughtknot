@@ -5,6 +5,9 @@ import { revertNodeToRevision } from './core-repo-snapshots.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
+/** An assistant sees whether the user or a tool made a change, and not on which device or in which window. */
+const withoutDevice = (row) => ({ ...row, actor_id: String(row.actor_id).split('/')[0] });
+
 export async function handleCoreRevisionRoutes({ req, res, method, rest, url, repo, actorCtxFrom }) {
   if (method === 'GET' && rest === '/revisions') {
     const all = repo.listRevisions({
@@ -14,7 +17,7 @@ export async function handleCoreRevisionRoutes({ req, res, method, rest, url, re
       limit: url.searchParams.get('limit') || 200,
       only: req._trustedActorKind === 'ai' ? WITHOUT_BIN : null,
     });
-    const revisions = req._trustedActorKind === 'ai' ? withoutTicks(all) : all;
+    const revisions = req._trustedActorKind === 'ai' ? withoutTicks(all).map(withoutDevice) : all;
     return (void sendJson(res, 200, { count: revisions.length, revisions }), true);
   }
   if (method === 'POST' && rest === '/revisions/revert') {

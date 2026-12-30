@@ -253,11 +253,13 @@
     const saveScreenInk = async (pts, lens) => {
       const inkMod = window.__TK_INK_ANYWHERE__;
       const payload = buildScreenInkPayload(pts, lens);
+      // The workspace saves as the user where it can, and says which device drew it, so that it can be undone here.
+      const save = ensureStage2()?.api || coreApi;
       try {
         if (inkMod && typeof inkMod.commitObjectInk === 'function') {
-          await inkMod.commitObjectInk(coreApi, '/api/core/research', payload);
+          await inkMod.commitObjectInk(save, '/api/core/research', payload);
         } else {
-          await coreApi('/ink/annotate', { method: 'POST', body: payload });
+          await save('/api/core/research/ink/annotate', { method: 'POST', body: payload });
         }
         setStatus(`Saved object-attached Ink on ${lens}.`);
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) await stage2Ws.load();

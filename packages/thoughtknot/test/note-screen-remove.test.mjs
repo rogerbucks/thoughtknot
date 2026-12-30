@@ -1,112 +1,11 @@
 // Requirements: storage_contract
 // Take out, Delete, the Bin and Not in any note, pressed on the real screen against the real change log (#3359).
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import test from 'node:test';
-import { emptyBin } from '../src/core-repo-bin-empty.mjs';
-import { listBin, listNotInAnyNote } from '../src/core-repo-bin-lists.mjs';
-import { putBackNode } from '../src/core-repo-bin.mjs';
-import { listEdges, listPlacements, softDeletePlacement } from '../src/core-repo-crud.mjs';
-import { CoreRepository } from '../src/core-repo.mjs';
-import { createResearchKeyProvider } from '../src/key-ring.mjs';
-import { openResearchDb } from '../src/sqlite-engine.mjs';
+import { listBin } from '../src/core-repo-bin-lists.mjs';
+import { listPlacements } from '../src/core-repo-crud.mjs';
 import { describeDeleted, describeEmptied } from '../web/note-screen-bin.js';
-import { createStage2Workspace } from '../web/stage2-workspace.js';
-import { makeFakeDoc } from './fake-dom.mjs';
-
-process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
-
-/** garden > (jobs > (gate, seeds), diary); allotment > diary. */
-async function open(t, at = 'garden', { assistant = false, bridge = false, area = false } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-remove-'));
-  const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
-  const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
-  t.after(() => {
-    db.close();
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-  const repo = new CoreRepository(db);
-  for (const id of ['garden', 'allotment', 'jobs']) {
-    const props = area && id === 'garden' ? { _legacy_collection: 'topics', _legacy_id: id } : {};
-    repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden', properties_json: props });
-  }
-  for (const id of ['gate', 'seeds', 'diary'])
-    repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
-  for (const [i, [parent_id, child_id]] of [
-    ['garden', 'jobs'],
-    ['garden', 'diary'],
-    ['jobs', 'gate'],
-    ['jobs', 'seeds'],
-    ['allotment', 'diary'],
-  ].entries())
-    repo.createPlacement({ id: `${parent_id}>${child_id}`, parent_id, child_id, order_idx: i, col_span: 2 });
-
-  const refreshed = [];
-  const serve =
-    (user) =>
-    async (url, opts = {}) => {
-      const rest = url.replace('/api/core/research', '').split('?')[0];
-      const [, , id] = rest.split('/').map(decodeURIComponent);
-      const actorKind = user ? 'human' : 'ai';
-      if (rest.startsWith('/bin') && !user) throw new Error('not for an assistant');
-      if (rest === '/bin') return { ...listBin(db), backups: ['~/copies'] };
-      if (rest === '/bin/empty') return emptyBin(db, { asAt: opts.body.as_at, zoneDir: dir, blobsDir: dir });
-      if (rest === '/bin/not-in-any-note') return listNotInAnyNote(db);
-      if (rest === '/bin/put-back') return putBackNode(db, opts.body.id);
-      if (rest === '/nodes') return { nodes: repo.queryNodes({ limit: 1000 }, 'guard_v1', { maxLimit: 1000 }) };
-      if (opts.method === 'DELETE' && rest.startsWith('/nodes/')) return repo.softDeleteNode(id, { actorKind });
-      if (opts.method === 'DELETE' && rest.startsWith('/placements/'))
-        return softDeletePlacement(db, id, repo._ctx({ actorKind }));
-      if (opts.method === 'POST' && rest === '/placements')
-        return { placement: repo.createPlacement(opts.body, { actorKind }) };
-      if (rest === '/placements') return { placements: listPlacements(db) };
-      if (rest === '/edges') return { edges: listEdges(db) };
-      return {};
-    };
-  const doc = makeFakeDoc();
-  const hostEl = doc.createElement('div');
-  const ws = createStage2Workspace({
-    doc,
-    hostEl,
-    inspectorEl: doc.createElement('div'),
-    getZone: () => 'research',
-    // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
-    api: serve(!assistant && !bridge),
-    host: {
-      userApi: () => (assistant ? null : serve(true)),
-      checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
-      onChecked: async () => refreshed.push(1),
-    },
-  });
-  await ws.load();
-  await ws.focusContainer(at);
-  const all = (el = hostEl) => el.children.flatMap((c) => [c, ...all(c)]);
-  const words = (el) => [el, ...all(el)].map((x) => x._text).join(' ');
-  const byKey = (key) => all().find((el) => el.dataset.k === key);
-  const toast = () => all().findLast((el) => el.classList.contains('tk-undo-toast'));
-  const click = async (el) => {
-    await el.onclick({ stopPropagation() {}, target: el });
-    await settle();
-  };
-  return {
-    db,
-    ws,
-    byKey,
-    refreshed,
-    click,
-    press: (key) => click(byKey(key)),
-    select: (id) => click(all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'))),
-    said: () => words(toast()),
-    toastButton: (label) => all(toast()).find((el) => el._text === label),
-    panel: (key) => words(all().find((el) => el.classList.contains(`tk-nm-${key}`))),
-    isOpen: (key) => !all().find((el) => el.classList.contains(`tk-nm-${key}`)).hidden,
-    inside: (id) => listPlacements(db, { parentId: id }).map((p) => p.child_id),
-  };
-}
+import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 test('Take out leaves an item in its other notes, and Undo puts it back as it was', async (t) => {
   const fx = await open(t);
@@ -176,7 +75,7 @@ test('deleting the open note goes back to where it was opened from, and Undo ope
   assert.equal(fx.ws.getActiveContainerId(), 'garden');
   await fx.click(fx.toastButton('Undo'));
   assert.equal(fx.ws.getActiveContainerId(), 'jobs');
-  assert.match(fx.said(), /Put "jobs" back\./);
+  assert.match(fx.said(), /Undone: Deleted "jobs"\./);
 });
 
 test('the Bin says where each item was and puts it back', async (t) => {
@@ -212,8 +111,8 @@ test('emptying the Bin needs a second press on another button, and says what sti
   assert.match(fx.said(), /1 item removed for good\./);
   assert.equal(fx.toastButton('Undo'), undefined);
   assert.equal(fx.db.db.prepare("SELECT count(*) AS n FROM nodes WHERE id = 'jobs'").get().n, 0);
-  const words = describeEmptied({ removed: 3, kept: 1, files_left: 2 });
-  assert.match(words, /3 items removed.*1 item stayed.*2 files could not/);
+  const words = describeEmptied({ removed: 3, kept: 1, media_kept: 1, files_left: 2 });
+  assert.match(words, /3 items removed.*1 item stayed.*1 of their photos.*may need it.*2 files could not/);
 });
 
 test('beside an assistant, items can go but the Bin and Undo of a delete are only in ThoughtKnot', async (t) => {

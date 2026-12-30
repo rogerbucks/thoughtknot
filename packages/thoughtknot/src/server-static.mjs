@@ -70,7 +70,7 @@ const HTTP_BRIDGE_JS = `
         await signInWithModal();
         return window.__tkHostApi(url, opts, _retryDepth + 1);
       }
-      if (!r.ok) throw new Error(data.error || data.message || ('HTTP ' + r.status));
+      if (!r.ok) throw Object.assign(new Error(data.error || data.message || ('HTTP ' + r.status)), { status: r.status });
       return data;
     };
     window.addEventListener('DOMContentLoaded', () => {

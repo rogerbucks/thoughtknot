@@ -31,6 +31,7 @@ import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { placeItemBar } from './note-screen-item.js';
+import { createDoors } from './note-screen-undo.js';
 import {
   buildMaps,
   handleDropCapture,
@@ -232,6 +233,7 @@ async function loadStage(ctx) {
       api(`${coreBase()}/timelines?limit=200`),
       api(`${coreBase()}/timeline-cues?limit=1000`),
       api(`${coreBase()}/tags?limit=200`),
+      ctx.readSteps(ctx),
     ]);
     Object.assign(local, {
       nodes: n.nodes || [],
@@ -282,7 +284,6 @@ export function createStage2Workspace({
     ui,
     local,
     inspectorEl,
-    api,
     setStatus,
     getZone,
     getTopic,
@@ -290,7 +291,7 @@ export function createStage2Workspace({
     getStepInSetting,
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
-    userApi: host.userApi || (() => api),
+    ...createDoors({ api, userApi: host.userApi || (() => api) }),
     checkUrl: host.checkUrl || (() => ''),
     onChecked: host.onChecked || (async () => {}),
     inkController: null,
@@ -330,7 +331,7 @@ export function createStage2Workspace({
   ctx.screen = createNoteScreen(ctx, hostEl, host);
   ctx.inkController = createGlobalInkController({
     onCommitStroke: (p) =>
-      commitObjectInk(api, ctx.coreBase(), p)
+      commitObjectInk(ctx.api, ctx.coreBase(), p)
         .then(() => loadStage(ctx))
         .catch((err) => ctx.setStatus(`The drawing was not saved: ${err.message}`)),
   });
@@ -348,7 +349,7 @@ export function createStage2Workspace({
       return false;
     },
   });
-  ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void runSlash(ctx, cmd) });
+  ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void ctx.asStep(() => runSlash(ctx, cmd)) });
   ctx.quickLook = createQuickLookController({
     doc,
     hostEl,
@@ -359,7 +360,7 @@ export function createStage2Workspace({
     },
   });
   ctx.quickLook.bindHost(ui.treeHost);
-  acceptDrops(ctx, (plan) => handleDropCapture(ctx, plan));
+  acceptDrops(ctx, (plan) => ctx.asStep(() => handleDropCapture(ctx, plan)));
   bindPeekAllKeyboard({
     isActive: () => isFocusFilterActive(local.focusFilter),
     onPeekChange: (peeking) => {
@@ -369,7 +370,6 @@ export function createStage2Workspace({
     },
   });
   renderEmptyScreen(ctx);
-  const toggleInkDrawMode = (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0];
   return {
     load: () => loadStage(ctx),
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
@@ -378,7 +378,8 @@ export function createStage2Workspace({
     openSlashPalette: () => ctx.slashPalette.open('/'),
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
-    toggleInkDrawMode,
+    toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
+    api: ctx.api,
     getRootNodeId: () => local.rootNodeId,
     getActiveContainerId: () => local.activeContainerId,
     getNodes: () => local.nodes,

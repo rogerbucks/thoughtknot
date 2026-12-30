@@ -1,6 +1,8 @@
 // Stage 2 Core HTTP endpoints (/api/core/:zone/*) behind session + CSRF + Origin guards (#3115 Slice 4).
 // Enforces strict actor_kind = 'human' vs AI write gates and CAS rev optimistic concurrency.
 
+import crypto from 'node:crypto';
+import { wasUndone } from './core-repo-steps.mjs';
 import {
   listEdges,
   listInkStrokes,
@@ -21,6 +23,7 @@ import { freezeContainerSnapshot, getSnapshot, listSnapshots } from './core-repo
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
+import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -39,13 +42,23 @@ function resolveZoneCore(coordinator, zone) {
   return { studioDb: coordinator.researchDb, repo: coordinator.researchRepo };
 }
 
+/** The entry that this request's changes go in. One request is one entry, and several that make one action share it. */
+function entryFor(req, isAi) {
+  if (!req._step) return crypto.randomUUID();
+  const entry = `${isAi ? 'ai-step' : 'step'}/${req._step}`;
+  // A change that arrives after its action was undone is one of its own, or nothing could undo it.
+  return req._isUndone?.(entry) ? crypto.randomUUID() : entry;
+}
+
 function actorCtxFrom(req, body = {}) {
   const actorKind = req._trustedActorKind || 'human';
   assertActorAllowed(actorKind);
   const isAi = actorKind === 'ai';
   return {
     actorKind,
-    actorId: isAi ? 'mcp' : String(body.actor_id || actorKind),
+    // The device is part of the name, so Undo steps back through the changes made on this one.
+    actorId: [isAi ? 'mcp' : String(body.actor_id || actorKind), req._device].filter(Boolean).join('/'),
+    txId: entryFor(req, isAi),
     source: isAi ? 'mcp_core' : String(body.source || 'http_core'),
     confirmDigest: isAi ? null : (body.confirm_digest ?? null),
     now: isAi ? undefined : body.now || undefined,
@@ -351,6 +364,7 @@ const ROUTE_HANDLERS = [
   handleInkAndSnapshotRoutes,
   handleSurfaceRoutes,
   handleCoreRevisionRoutes,
+  handleCoreStepRoutes,
   handleCoreSlice5Routes,
 ];
 
@@ -358,6 +372,10 @@ export async function handleCoreRoutes({ req, res, method, pathname, url, coordi
   const m = /^\/api\/core\/(research|private)(\/.*)$/.exec(pathname);
   if (!m) return false;
   const { studioDb, repo } = resolveZoneCore(coordinator, m[1]);
+  const named = (key) =>
+    /^[a-z0-9-]{8,64}$/i.test(url.searchParams.get(key) || '') ? url.searchParams.get(key) : null;
+  const isUndone = (entry) => method !== 'GET' && wasUndone(studioDb.db, entry);
+  Object.assign(req, { _device: named('by'), _step: named('step'), _isUndone: isUndone });
   const sub = { req, res, method, rest: m[2], url, studioDb, repo, actorCtxFrom, requireExpectedRev };
   for (const fn of ROUTE_HANDLERS) if (await fn(sub)) return true;
   return false;

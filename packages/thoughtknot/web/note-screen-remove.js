@@ -1,6 +1,7 @@
 // Taking an item out of a note, deleting it, and putting it back (#3359). Every one of these can be undone.
 
 import { menuRow, mk } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -34,9 +35,6 @@ export function removeChoices(ctx, node, place) {
   return { notes, canDelete: !fixed, canTakeOut: Boolean(place), stays: Boolean(place) && staysAnyway(local, place) };
 }
 
-/** On the user's own page the change log names the user. Beside an assistant it names the assistant. */
-const asUser = (ctx) => ctx.userApi() || ctx.api;
-
 async function refresh(ctx) {
   await ctx.loadStage();
   // The rest of the app keeps its own copies, and saving an old one would bring a deleted item back.
@@ -46,15 +44,6 @@ async function refresh(ctx) {
 const say = (ctx, message, more = {}) =>
   showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, durationMs: SHOWN_MS, ...more });
 
-/** Runs an Undo, and says so if it could not be done. */
-const undo = (ctx, fn) => async () => {
-  try {
-    await fn();
-  } catch (err) {
-    ctx.setStatus(`That could not be undone: ${err.message}`);
-  }
-};
-
 const showLoose = (ctx) => ({ label: 'Show', run: () => ctx.openList('loose') });
 const showNote = (ctx, id) => ({ label: 'Show', run: () => ctx.openNote(id) });
 
@@ -63,18 +52,14 @@ export async function takeOut(ctx, node, place) {
   const { local, coreBase } = ctx;
   const parent = local.nodes.find((n) => n.id === place.parent_id);
   const wasOpen = local.activeContainerId === node.id;
-  await asUser(ctx)(`${coreBase()}/placements/${encodeURIComponent(place.id)}`, { method: 'DELETE' });
+  await ctx.api(`${coreBase()}/placements/${encodeURIComponent(place.id)}`, { method: 'DELETE' });
   if (local.selectedNodeId === node.id) local.selectedNodeId = null;
   if (wasOpen) ctx.openNote(place.parent_id, { back: true });
   await refresh(ctx);
   const left = new Set(placesOf(local, node.id).map((p) => p.parent_id)).size;
   const now = left > 0 ? `It is still in ${counted(left, 'other note')}.` : 'It is now under "Not in any note".';
   say(ctx, `Took ${named(node)} out of ${named(parent)}. ${now}`, {
-    onUndo: undo(ctx, async () => {
-      const { id: _id, rev: _rev, created_at: _at, created_by_kind: _by, deleted_at: _gone, ...same } = place;
-      await asUser(ctx)(`${coreBase()}/placements`, { method: 'POST', body: same });
-      await refresh(ctx);
-    }),
+    onUndo: undoThis(ctx),
     more: left > 0 ? [] : [showLoose(ctx)],
   });
 }
@@ -105,7 +90,7 @@ export async function deleteItem(ctx, node) {
   const { local, coreBase } = ctx;
   const wasOpen = local.activeContainerId === node.id;
   const back = wasOpen ? ctx.backTo()?.id || local.rootNodeId : null;
-  const out = await asUser(ctx)(`${coreBase()}/nodes/${encodeURIComponent(node.id)}`, { method: 'DELETE' });
+  const out = await ctx.api(`${coreBase()}/nodes/${encodeURIComponent(node.id)}`, { method: 'DELETE' });
   if (wasOpen) ctx.openNote(back, { back: true });
   if (local.selectedNodeId === node.id) local.selectedNodeId = null;
   await refresh(ctx);
@@ -120,11 +105,7 @@ export async function deleteItem(ctx, node) {
   const url = ctx.userApi() ? '' : ctx.checkUrl(back || local.activeContainerId);
   if (!ctx.userApi()) words.push('You can put it back from the Bin in ThoughtKnot.');
   if (url) more.push({ label: 'Open ThoughtKnot', href: url });
-  const onUndo = undo(ctx, async () => {
-    const message = await putBack(ctx, node);
-    if (wasOpen) ctx.openNote(node.id);
-    say(ctx, message);
-  });
+  const onUndo = undoThis(ctx, { entry: out.entry, after: wasOpen ? () => ctx.openNote(node.id) : null });
   say(ctx, words.join(' '), { more, onUndo: ctx.userApi() ? onUndo : null });
 }
 

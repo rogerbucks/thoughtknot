@@ -321,7 +321,7 @@ test('Revisions support reversible diffs, compaction preserving pinned_reason, a
     assert.equal(replayRevisions(n, diffRevs, { reverse: true }).title, 'Secret v1');
 
     // Compaction folds T1+T2 unpinned micro-edits while permanently preserving pinned_reason='official'.
-    const compact = repo.compactRevisions({ olderThanIso: T3 });
+    const compact = repo.compactRevisions({ olderThanIso: T3, keepNewest: 0 });
     assert.equal(compact.compactedGroups, 1);
     assert.equal(compact.deletedRows, 1);
     assert.equal(compact.preservedPinned, 1);
