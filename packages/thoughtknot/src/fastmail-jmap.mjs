@@ -123,7 +123,19 @@ export async function jmapDownloadBlob(
 export function findMethodResponse(resp, methodName, callId) {
   const list = Array.isArray(resp?.methodResponses) ? resp.methodResponses : [];
   const hit = list.find((entry) => Array.isArray(entry) && entry[0] === methodName && entry[2] === callId);
-  if (!hit) throw new Refusal('network', `Missing JMAP response for ${methodName} (${callId}).`);
+  if (!hit) {
+    const failed = list.find((entry) => Array.isArray(entry) && entry[0] === 'error' && entry[2] === callId);
+    const rawType = String(failed?.[1]?.type || '');
+    // Only a plain error name is kept, so server text can never reach a message.
+    const type = /^[A-Za-z]{1,40}$/.test(rawType) ? rawType : '';
+    const err = new Refusal(
+      'network',
+      type ? `Fastmail refused ${methodName} (${type}).` : `Missing JMAP response for ${methodName} (${callId}).`,
+    );
+    err.jmapMethod = methodName;
+    err.jmapType = type;
+    throw err;
+  }
   return hit[1] || {};
 }
 

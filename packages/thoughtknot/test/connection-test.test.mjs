@@ -268,6 +268,38 @@ test('Fastmail connection test checks missing token, mailbox match/miss, 401 red
   assert.match(insecure.message, /https:\/\//i);
 });
 
+test('Fastmail connection test names the real cause when the token is accepted but the mailbox check fails (#3304)', async () => {
+  const token = ['fm', 'test', 'tok', '67890'].join('-');
+  const run = (apiUrl, methodResponses) =>
+    testConnection({
+      connector: 'fastmail',
+      token,
+      mailbox: 'References',
+      fetchImpl: async (url) =>
+        new Response(
+          JSON.stringify(
+            url.endsWith('/jmap/session')
+              ? { apiUrl, primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acc-1' } }
+              : { methodResponses },
+          ),
+          { status: 200 },
+        ),
+    });
+  const api = 'https://api.fastmail.com/jmap/api/';
+
+  const refused = await run(api, [['error', { type: 'forbidden', description: token }, 'mb0']]);
+  assert.equal(refused.ok, false);
+  assert.match(refused.message, /refused to list your mailboxes \(forbidden\).*JMAP/);
+  assert.equal(JSON.stringify(refused).includes(token), false);
+
+  const oddType = await run(api, [['error', { type: `x ${token}` }, 'mb0']]);
+  assert.match(oddType.message, /did not return your mailboxes/);
+  assert.equal(JSON.stringify(oddType).includes(token), false);
+
+  const otherHost = await run('https://other.example.com/jmap/api/', []);
+  assert.match(otherHost.message, /does not allow: other\.example\.com/);
+});
+
 test('SQLCipher connection test checks missing token, capabilities, 403 redaction, and local host guard', async () => {
   const missing = await testConnection({ connector: 'sqlcipher', useSavedSecret: false });
   assert.equal(missing.ok, false);
