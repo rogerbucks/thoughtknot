@@ -1,0 +1,311 @@
+/* Safe Markdown & syntax-highlighted code styles for ThoughtKnot (/app and /).
+ * Narrow-pane friendly with WCAG AA (>= 4.5:1) token contrast in both light and dark modes.
+ */
+
+:root {
+  --tk-tok-kw: #1d4ed8;
+  --tk-tok-str: #065f46;
+  --tk-tok-num: #9a3412;
+  --tk-tok-cm: #475569;
+  --tk-tok-fn: #6d28d9;
+  --tk-tok-op: #334155;
+  --tk-tok-attr: #9f1239;
+}
+
+html[data-theme='dark'] {
+  --tk-tok-kw: #93c5fd;
+  --tk-tok-str: #6ee7b7;
+  --tk-tok-num: #fdba74;
+  --tk-tok-cm: #94a3b8;
+  --tk-tok-fn: #d8b4fe;
+  --tk-tok-op: #cbd5e1;
+  --tk-tok-attr: #fda4af;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) {
+    --tk-tok-kw: #93c5fd;
+    --tk-tok-str: #6ee7b7;
+    --tk-tok-num: #fdba74;
+    --tk-tok-cm: #94a3b8;
+    --tk-tok-fn: #d8b4fe;
+    --tk-tok-op: #cbd5e1;
+    --tk-tok-attr: #fda4af;
+  }
+}
+
+.mm-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-inline-size: 100%;
+}
+
+.tk-md {
+  color: var(--tk-ink);
+  font-size: 13px;
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.tk-md > :first-child {
+  margin-top: 0;
+}
+
+.tk-md > :last-child {
+  margin-bottom: 0;
+}
+
+.tk-md-compact {
+  font-size: 12.5px;
+  line-height: 1.46;
+}
+
+.tk-md-h1,
+.tk-md-h2,
+.tk-md-h3,
+.tk-md-h4 {
+  margin: 0.9em 0 0.35em;
+  color: var(--tk-ink);
+  font-weight: 700;
+  line-height: 1.28;
+}
+
+.tk-md-h1 {
+  font-size: 1.28em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--tk-border);
+}
+
+.tk-md-h2 {
+  font-size: 1.14em;
+}
+
+.tk-md-h3 {
+  font-size: 1.04em;
+}
+
+.tk-md-h4 {
+  font-size: 0.96em;
+  color: var(--tk-muted);
+}
+
+.tk-md-p {
+  margin: 0.45em 0;
+}
+
+.tk-md-ul,
+.tk-md-ol {
+  margin: 0.45em 0;
+  padding-left: 1.35em;
+}
+
+.tk-md-ul li,
+.tk-md-ol li {
+  margin: 0.18em 0;
+}
+
+.tk-md-task {
+  list-style: none;
+  margin-left: -1.1em;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.tk-md-check {
+  margin: 0.24em 0 0;
+  flex-shrink: 0;
+  accent-color: var(--tk-brand);
+}
+
+.tk-md-task-done {
+  color: var(--tk-muted);
+  text-decoration: line-through;
+}
+
+.tk-md-quote {
+  margin: 0.6em 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--tk-brand);
+  background: var(--tk-well);
+  border-radius: 0 6px 6px 0;
+  color: var(--tk-ink);
+}
+
+.tk-md-quote > :first-child {
+  margin-top: 0;
+}
+
+.tk-md-quote > :last-child {
+  margin-bottom: 0;
+}
+
+.tk-md-hr {
+  border: 0;
+  border-top: 1px solid var(--tk-border);
+  margin: 0.8em 0;
+}
+
+.tk-md-link {
+  color: var(--tk-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tk-md-link:hover {
+  opacity: 0.88;
+}
+
+.tk-md-inline-code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--tk-well);
+  border: 1px solid var(--tk-border);
+  border-radius: 4px;
+  padding: 0.08em 0.32em;
+  color: var(--tk-ink);
+}
+
+.tk-md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 0.55em 0;
+}
+
+.tk-md-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tk-muted);
+  background: var(--tk-well);
+  padding: 6px 8px;
+  border: 1px solid var(--tk-border);
+  white-space: nowrap;
+}
+
+.tk-md-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--tk-border);
+  vertical-align: top;
+}
+
+.tk-md-code-block {
+  margin: 0.6em 0;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  background: var(--tk-well);
+  overflow: hidden;
+  max-inline-size: 100%;
+}
+
+.tk-md-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--tk-border);
+  background: var(--tk-card);
+  font-size: 11px;
+  color: var(--tk-muted);
+}
+
+.tk-md-code-lang {
+  font-family: var(--mono);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tk-muted);
+}
+
+.tk-md-code-copy {
+  appearance: none;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tk-md-code-copy:hover {
+  border-color: var(--tk-brand);
+}
+
+.tk-md-pre {
+  margin: 0;
+  padding: 9px 11px;
+  overflow-x: auto;
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.48;
+  tab-size: 2;
+}
+
+.tk-md-code {
+  font-family: var(--mono);
+  white-space: pre;
+}
+
+.tk-tok-kw {
+  color: var(--tk-tok-kw);
+  font-weight: 600;
+}
+
+.tk-tok-str {
+  color: var(--tk-tok-str);
+}
+
+.tk-tok-num {
+  color: var(--tk-tok-num);
+}
+
+.tk-tok-cm {
+  color: var(--tk-tok-cm);
+  font-style: italic;
+}
+
+.tk-tok-fn {
+  color: var(--tk-tok-fn);
+}
+
+.tk-tok-op {
+  color: var(--tk-tok-op);
+}
+
+.tk-tok-attr {
+  color: var(--tk-tok-attr);
+}
+
+/* Collapsible Formatted Preview pane for drawers and inspector */
+.tk-md-preview-details {
+  margin-top: 4px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  background: var(--tk-card);
+  padding: 6px 9px;
+}
+
+.tk-md-preview-details > summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tk-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.tk-md-preview {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--tk-border);
+  max-height: 260px;
+  overflow-y: auto;
+}

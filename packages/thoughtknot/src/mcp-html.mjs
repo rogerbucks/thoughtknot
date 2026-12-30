@@ -100,6 +100,7 @@ function buildArbuxFontCss(baseWeb) {
 
 const SCRIPT_SLOTS = [
   ['{{MM_CHROME_JS}}', 'mm-chrome.js'],
+  ['{{MM_MARKDOWN_JS}}', 'mm-markdown.js'],
   ['{{MM_OUTCOME_GRAPH_JS}}', 'mm-outcome-graph.js'],
   ['{{MM_PLAN_TIMELINE_JS}}', 'mm-plan-timeline.js'],
   ['{{MM_ATLAS_JS}}', 'mm-connection-atlas.js'],
@@ -132,6 +133,7 @@ const STATIC_CSS_FILES = [
   'mcp-shell.html',
   'mission-theme.css',
   'mm-chrome.css',
+  'mm-markdown.css',
   'publisher.css',
   'settings-dialog.css',
   'mcp-app.js',
@@ -195,6 +197,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{ARBUX_FONT_CSS}}', () => buildArbuxFontCss(baseWeb))
     .replace('{{MISSION_THEME_CSS}}', () => readOpt(path.join(baseWeb, 'mission-theme.css')))
     .replace('{{MM_CHROME_CSS}}', () => readOpt(path.join(baseWeb, 'mm-chrome.css')))
+    .replace('{{MM_MARKDOWN_CSS}}', () => readOpt(path.join(baseWeb, 'mm-markdown.css')))
     .replace('{{PUBLISHER_CSS}}', () => readOpt(path.join(baseWeb, 'publisher.css')))
     .replace('{{SETTINGS_DIALOG_CSS}}', () => readOpt(path.join(baseWeb, 'settings-dialog.css')))
     .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))

@@ -16,6 +16,21 @@
     return n;
   };
 
+  function appendDetailText(container, text) {
+    if (!text) return;
+    if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
+      const mdEl = window.__TK_MARKDOWN__.renderMarkdown(text, { compact: true });
+      mdEl.classList.add('tk-pub-prose');
+      container.appendChild(mdEl);
+      return;
+    }
+    container.appendChild(mk('p', 'tk-pub-prose', text));
+  }
+
+  function isInteractiveClick(ev) {
+    return Boolean(ev && ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button'));
+  }
+
   function isSignalOpen(rec) {
     const s = String((rec && rec.status) || 'open')
       .trim()
@@ -180,7 +195,7 @@
         rh.appendChild(badges);
         row.appendChild(rh);
         const bodyText = String(f.summary || f.body || f.note || '').trim();
-        if (bodyText) row.appendChild(mk('p', 'tk-pub-prose', bodyText));
+        appendDetailText(row, bodyText);
         if (isSignalOpen(f)) {
           const actions = mk('div', 'mm-icon-group');
           actions.style.marginTop = '6px';
@@ -204,7 +219,10 @@
           }
           row.appendChild(actions);
         }
-        row.onclick = () => onOpenRecord && onOpenRecord('feeds', f);
+        row.onclick = (ev) => {
+          if (isInteractiveClick(ev)) return;
+          if (onOpenRecord) onOpenRecord('feeds', f);
+        };
         card.appendChild(row);
       }
     }
@@ -232,7 +250,7 @@
         badges.appendChild(mk('span', 'mm-badge warn', 'not checked'));
         rh.appendChild(badges);
         row.appendChild(rh);
-        if (entry.detail) row.appendChild(mk('p', 'tk-pub-prose', entry.detail));
+        appendDetailText(row, entry.detail);
         const actions = mk('div', 'mm-icon-group');
         actions.style.marginTop = '6px';
         if (onAcceptNeedsCheck) {
@@ -263,7 +281,10 @@
           actions.appendChild(db);
         }
         row.appendChild(actions);
-        row.onclick = () => onOpenRecord && onOpenRecord(entry.collection, entry.rec);
+        row.onclick = (ev) => {
+          if (isInteractiveClick(ev)) return;
+          if (onOpenRecord) onOpenRecord(entry.collection, entry.rec);
+        };
         card.appendChild(row);
       }
     }
@@ -281,7 +302,7 @@
         rh.appendChild(mk('strong', '', (NOTE_ICON[c.kind] || 'ℹ') + ' ' + (c.itemId || 'General')));
         rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status), c.status || 'open'));
         row.appendChild(rh);
-        row.appendChild(mk('p', 'tk-pub-prose', c.body || ''));
+        appendDetailText(row, c.body || '');
         if (c.status !== 'resolved' && onResolveComment) {
           const rb = mk('button', 'mm-icon-btn', '✓ Mark Resolved');
           rb.type = 'button';
@@ -292,7 +313,10 @@
           };
           row.appendChild(rb);
         }
-        row.onclick = () => onOpenRecord && onOpenRecord('comments', c);
+        row.onclick = (ev) => {
+          if (isInteractiveClick(ev)) return;
+          if (onOpenRecord) onOpenRecord('comments', c);
+        };
         card.appendChild(row);
       }
     }

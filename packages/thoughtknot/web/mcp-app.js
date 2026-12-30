@@ -695,7 +695,15 @@
       head.appendChild(mk('span', 'mm-badge ' + badgeTone(statusText), statusText));
       sec.appendChild(head);
       const prose = body || rec.summary || rec.why || rec.note || rec.description || rec.answer || '';
-      if (prose) sec.appendChild(mk('p', 'tk-pub-prose', prose));
+      if (prose) {
+        if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
+          const mdEl = window.__TK_MARKDOWN__.renderMarkdown(prose, { compact: true });
+          mdEl.classList.add('tk-pub-prose');
+          sec.appendChild(mdEl);
+        } else {
+          sec.appendChild(mk('p', 'tk-pub-prose', prose));
+        }
+      }
       const notes = state.comments.filter((c) => c.itemId === rec.id);
       if (notes.length > 0 || state.presetId === 'tufte-doc') {
         const rail = mk('aside', 'tk-pub-margin-notes');
@@ -706,7 +714,10 @@
         }
         sec.appendChild(rail);
       }
-      sec.onclick = () => openDrawer(store, rec);
+      sec.onclick = (ev) => {
+        if (ev && ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button')) return;
+        openDrawer(store, rec);
+      };
       flow.appendChild(sec);
     };
 
@@ -1261,6 +1272,32 @@
     }
   }
 
+  function buildMarkdownPreview(textarea, initialText) {
+    const details = mk('details', 'tk-md-preview-details');
+    details.open = Boolean(String(initialText || '').trim());
+    details.appendChild(mk('summary', '', 'Formatted Preview'));
+    const preview = mk('div', 'tk-md-preview');
+    const sync = () => {
+      preview.textContent = '';
+      const text = String(textarea.value || '');
+      if (!text.trim()) {
+        preview.appendChild(mk('span', 'mm-sub', 'Nothing to preview yet.'));
+        return;
+      }
+      if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
+        preview.appendChild(window.__TK_MARKDOWN__.renderMarkdown(text, { compact: true }));
+      } else {
+        preview.appendChild(mk('p', 'tk-pub-prose', text));
+      }
+    };
+    sync();
+    if (typeof textarea.addEventListener === 'function') {
+      textarea.addEventListener('input', sync);
+    }
+    details.appendChild(preview);
+    return details;
+  }
+
   function openDrawer(collection, rec) {
     const active = document.activeElement;
     if (el.drawer.hidden && active && (!el.drawer.contains || !el.drawer.contains(active))) {
@@ -1272,12 +1309,20 @@
     el.insHead.textContent = (typeDef ? typeDef.icon + ' ' + typeDef.label : collection) + ' · ' + rec.id;
     el.insBody.textContent = '';
 
+    const appendFieldWithPreview = (b, fieldType) => {
+      el.insBody.appendChild(b.wrap);
+      if (fieldType === 'textarea') {
+        const ta = b.wrap.querySelector ? b.wrap.querySelector('textarea') : null;
+        if (ta) el.insBody.appendChild(buildMarkdownPreview(ta, ta.value));
+      }
+    };
+
     const bindings = [];
     if (typeDef && Array.isArray(typeDef.fields) && typeDef.fields.length > 0) {
       for (const field of typeDef.fields) {
         const b = buildTypedFieldControl(field, rec);
         bindings.push(b);
-        el.insBody.appendChild(b.wrap);
+        appendFieldWithPreview(b, field.type);
       }
     } else {
       const titleKey =
@@ -1304,7 +1349,7 @@
       const b2 = buildTypedFieldControl({ key: bodyKey, label: bodyKey, type: 'textarea' }, rec);
       bindings.push(b1, b2);
       el.insBody.appendChild(b1.wrap);
-      el.insBody.appendChild(b2.wrap);
+      appendFieldWithPreview(b2, 'textarea');
     }
 
     const hasTrustControl = bindings.some((b) => b.key === 'trust_status');
