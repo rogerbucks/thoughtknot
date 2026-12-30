@@ -3,6 +3,7 @@ import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 
 const CLIENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+export const TOPIC_PREFIX_RE = /^[a-z0-9][a-z0-9_-]{1,31}-$/;
 const REF_STRIP_KEYS = new Set([
   'goal_ids',
   'goalId',
@@ -61,7 +62,64 @@ export const EXTERNAL_READ_TOOLS = Object.freeze([
   'thoughtknot_search',
 ]);
 
-export const EXTERNAL_PROPOSE_TOOLS = Object.freeze(['thoughtknot_propose_note', 'thoughtknot_propose_connector']);
+export const EXTERNAL_PROPOSE_TOOLS = Object.freeze([
+  'thoughtknot_propose_note',
+  'thoughtknot_propose_connector',
+  'thoughtknot_propose_record',
+  'thoughtknot_propose_container',
+  'thoughtknot_propose_placements',
+]);
+
+export function topicInScope(scope, topicId) {
+  if (!scope?.isExternal) return true;
+  const tid = typeof topicId === 'string' ? topicId.trim() : '';
+  if (!tid) return false;
+  if (scope.topics?.has(tid)) return true;
+  return Boolean(scope.allowCreateTopics && scope.topicPrefix && tid.startsWith(scope.topicPrefix));
+}
+
+export function effectiveTopicList(scope, store = null) {
+  if (!scope?.isExternal) return null;
+  const base = Array.isArray(scope.topicList) ? [...scope.topicList] : [];
+  if (!scope.allowCreateTopics || !scope.topicPrefix || !store) return base;
+  const seen = new Set(base);
+  const pfx = scope.topicPrefix;
+  const add = (tid) => {
+    if (typeof tid === 'string' && tid.startsWith(pfx) && !seen.has(tid)) {
+      seen.add(tid);
+      base.push(tid);
+    }
+  };
+  const db = store?.coordinator?.researchDb;
+  if (db?.isOpen?.()) {
+    const len = pfx.length;
+    const rows = db.db
+      .prepare(
+        `SELECT id, topic, kind, properties_json FROM nodes
+         WHERE deleted_at IS NULL AND (substr(topic, 1, ?) = ? OR (kind = 'topic' AND (substr(id, 1, ?) = ? OR substr(json_extract(properties_json,'$._legacy_id'), 1, ?) = ?)))`,
+      )
+      .all(len, pfx, len, pfx, len, pfx);
+    for (const r of rows) {
+      add(r.topic);
+      if (r.kind === 'topic') {
+        add(r.id);
+        try {
+          const p = JSON.parse(r.properties_json || '{}');
+          if (p._legacy_id) add(String(p._legacy_id));
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    return base;
+  }
+  try {
+    for (const t of store.list('research', 'topics') || []) add(t?.id);
+  } catch {
+    /* ignore */
+  }
+  return base;
+}
 
 export function uniformScopeRefusal() {
   return new Refusal('not_found', 'Record not found or out of scope.');
@@ -139,10 +197,14 @@ function lookupNodeMeta(store, ref) {
     } catch {
       props = {};
     }
-    return {
-      collection: String(props._legacy_collection || props._mission_store || row.kind || ''),
-      topic: row.topic ? String(row.topic) : null,
-    };
+    const collection = String(props._legacy_collection || props._mission_store || row.kind || '');
+    const topic =
+      collection === 'topics' || row.kind === 'topic'
+        ? String(props._legacy_id || row.id || '')
+        : row.topic
+          ? String(row.topic)
+          : null;
+    return { collection, topic };
   }
   const slash = ref.indexOf('/');
   const colPart = slash > 0 ? ref.slice(0, slash) : null;
@@ -173,15 +235,15 @@ export function nodeRefInScope(ref, scope, store = null) {
   const meta = lookupNodeMeta(store, ref);
   if (!meta) return true;
   if (!isCollectionAllowed(scope, meta.collection)) return false;
-  return Boolean(meta.topic && scope.topics?.has(meta.topic));
+  return Boolean(meta.topic && topicInScope(scope, meta.topic));
 }
 
 export function recordInTopicScope(col, rec, scope, store = null) {
   if (!scope?.isExternal) return true;
   if (!rec || !isCollectionAllowed(scope, col)) return false;
-  if (col === 'topics') return scope.topics.has(String(rec.id || ''));
+  if (col === 'topics') return topicInScope(scope, String(rec.id || ''));
   const recTopic = rec.topic ? String(rec.topic) : '';
-  if (!scope.topics.has(recTopic)) return false;
+  if (!topicInScope(scope, recTopic)) return false;
   if (col === 'relations') {
     if (!nodeRefInScope(rec.from, scope, store) || !nodeRefInScope(rec.to, scope, store)) return false;
   }
@@ -230,7 +292,7 @@ export function sanitizeRecordForScope(col, rec, scope) {
     const nextClass = { ...rec.classification };
     nextClass.goal_ids = [];
     if (Array.isArray(nextClass.topics)) {
-      nextClass.topics = nextClass.topics.map(String).filter((t) => scope.topics.has(t));
+      nextClass.topics = nextClass.topics.map(String).filter((t) => topicInScope(scope, t));
     }
     out.classification = nextClass;
   }
@@ -254,7 +316,7 @@ export function sanitizeSearchHit(hit, scope, store = null) {
   if (!scope?.isExternal || !hit) return hit;
   const col = String(hit.collection || '');
   const topic = String(hit.topic || '');
-  if (!isCollectionAllowed(scope, col) || !scope.topics.has(topic)) return null;
+  if (!isCollectionAllowed(scope, col) || !topicInScope(scope, topic)) return null;
   if (col === 'relations' && store) {
     const rec = store.get('research', 'relations', String(hit.record_id || ''));
     if (!rec || !recordInTopicScope('relations', rec, scope, store)) return null;

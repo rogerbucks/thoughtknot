@@ -21,6 +21,14 @@ import {
   NESTING_STYLES,
   PLACEMENT_MODES,
 } from './mcp-container-tools-schema.mjs';
+import {
+  assertScopedWriteAllowed,
+  isCollectionAllowed,
+  nodeRefInScope,
+  resolveProposalTopic,
+  topicInScope,
+  uniformScopeRefusal,
+} from './mcp-scope.mjs';
 import { MAX_TEXT_BYTES } from './mcp-text-format.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 
@@ -30,6 +38,35 @@ const CHROME_SET = new Set(CONTAINER_CHROME);
 const NESTING_SET = new Set(NESTING_STYLES);
 const MODE_SET = new Set(PLACEMENT_MODES);
 const PROMOTABLE_KINDS = new Set(['note', 'items']);
+const KIND_COLLECTION = {
+  topic: 'topics',
+  page: 'pages',
+  section: 'sections',
+  mission: 'missions',
+  note: 'items',
+  container: 'containers',
+  grouping: 'containers',
+};
+
+function stampExternalProps(props, scope, topic = null) {
+  if (!scope?.isExternal) return props;
+  return {
+    ...props,
+    created_by_kind: 'ai',
+    scope_profile: scope.profile,
+    ...(scope.clientId ? { external_client_id: scope.clientId } : {}),
+    ...(topic ? { topic } : {}),
+  };
+}
+
+function assertExternalRefsInScope(db, entries, scope, store) {
+  if (!scope?.isExternal) return;
+  for (const e of entries) {
+    if (!nodeRefInScope(e.child_ref, scope, store)) throw uniformScopeRefusal();
+    const node = resolveLiveNode(db, e.child_ref);
+    if (!node || !nodeRefInScope(node.id, scope, store)) throw uniformScopeRefusal();
+  }
+}
 
 const okRes = (id, text, structuredContent) => ({
   jsonrpc: '2.0',
@@ -99,12 +136,42 @@ function normalizeEntries(rawList, field) {
 }
 
 function parseContainerArgs(args, ctx) {
+  const scope = ctx?.scope || null;
   assertNoOfficial(args, 'AI container proposals');
   const title = typeof args.title === 'string' ? args.title.trim() : '';
   if (!title) throw new Refusal('schema', 'title must be a non-empty string.');
   const kind = args.kind ? String(args.kind).trim() : 'container';
   if (!KIND_SET.has(kind)) throw new Refusal('schema', `Invalid container kind: ${kind}.`);
-  const topic = args.topic ? String(args.topic).trim() : 'workspace-main';
+  const col = KIND_COLLECTION[kind] || 'containers';
+  if (scope?.isExternal) {
+    assertScopedWriteAllowed(scope, { col });
+    if (!isCollectionAllowed(scope, col)) throw uniformScopeRefusal();
+    if (kind === 'topic' && !scope.allowCreateTopics) throw uniformScopeRefusal();
+  }
+  const hasCallerId = args.id !== undefined && args.id !== null && String(args.id).trim() !== '';
+  let containerId = hasCallerId
+    ? String(args.id).trim()
+    : typeof ctx.makeId === 'function'
+      ? ctx.makeId(kind)
+      : `${kind}-${crypto.randomUUID().slice(0, 8)}`;
+  if (scope?.isExternal && kind === 'topic') {
+    if (hasCallerId && !containerId.startsWith(scope.topicPrefix)) throw uniformScopeRefusal();
+    if (!hasCallerId) containerId = `${scope.topicPrefix}${containerId}`;
+  }
+  assertNotPrivate(containerId, 'id');
+  if (!isSafeId(containerId)) throw new Refusal('schema', `Invalid container id: ${containerId}.`);
+  let topic;
+  if (scope?.isExternal) {
+    if (kind === 'topic') {
+      const reqTopic = args.topic !== undefined && args.topic !== null ? String(args.topic).trim() : '';
+      if (reqTopic && !topicInScope(scope, reqTopic)) throw uniformScopeRefusal();
+      topic = containerId;
+    } else {
+      topic = resolveProposalTopic(scope, args.topic);
+    }
+  } else {
+    topic = args.topic ? String(args.topic).trim() : 'workspace-main';
+  }
   assertNotPrivate(topic, 'topic');
   const defaultLayout =
     args.default_layout !== undefined && args.default_layout !== null ? String(args.default_layout).trim() : null;
@@ -119,14 +186,10 @@ function parseContainerArgs(args, ctx) {
   if (nestingStyle !== null && !NESTING_SET.has(nestingStyle)) {
     throw new Refusal('schema', `Invalid nesting_style: ${String(nestingStyle)}.`);
   }
-  const containerId =
-    args.id !== undefined && args.id !== null && String(args.id).trim() !== ''
-      ? String(args.id).trim()
-      : typeof ctx.makeId === 'function'
-        ? ctx.makeId(kind)
-        : `${kind}-${crypto.randomUUID().slice(0, 8)}`;
-  assertNotPrivate(containerId, 'id');
-  if (!isSafeId(containerId)) throw new Refusal('schema', `Invalid container id: ${containerId}.`);
+  const children = args.children !== undefined ? normalizeEntries(args.children, 'children') : [];
+  if (scope?.isExternal) {
+    for (const c of children) c.properties = stampExternalProps(c.properties, scope, topic);
+  }
   return {
     containerId,
     kind,
@@ -138,24 +201,27 @@ function parseContainerArgs(args, ctx) {
     summary: args.summary !== undefined ? String(args.summary) : undefined,
     note: args.note !== undefined ? String(args.note) : undefined,
     tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
-    properties: cleanProps(args.properties),
-    children: args.children !== undefined ? normalizeEntries(args.children, 'children') : [],
+    properties: stampExternalProps(cleanProps(args.properties), scope),
+    children,
   };
 }
 
 function handleProposeContainer(id, args, ctx) {
   const { studioDb } = requireResearchSqlite(ctx);
+  const scope = ctx?.scope || null;
   const spec = parseContainerArgs(args, ctx);
   const now = nowUtcZ();
   const txId = crypto.randomUUID();
   const out = studioDb.writeImmediate((db) => {
     const existing = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(spec.containerId);
+    if (scope?.isExternal && existing && !nodeRefInScope(existing.id, scope, ctx.store)) throw uniformScopeRefusal();
     if (existing && existing.role !== 'container') {
       throw new Refusal(
         'schema',
         `Existing node "${spec.containerId}" is role="${existing.role}". Use thoughtknot_propose_placements with promoteParent=true.`,
       );
     }
+    assertExternalRefsInScope(db, spec.children, scope, ctx.store);
     const children = validateChildren(db, spec.containerId, spec.children);
     const { action, node } = upsertContainerNodeTx(db, existing, spec, now, txId);
     const txOut = applyPlacementsTx(db, { parentId: node.id, entries: children, mode: 'upsert', now, txId });
@@ -191,6 +257,7 @@ function handleProposeContainer(id, args, ctx) {
     nesting_style: out.node.nesting_style,
     trust_status: out.node.trust_status,
     created_by_kind: out.node.created_by_kind,
+    ...(scope?.isExternal && scope.clientId ? { external_client_id: scope.clientId } : {}),
     placement_count: out.txOut.active.length,
     created_placement_count: out.txOut.created.length,
     updated_placement_count: out.txOut.updated.length,
@@ -202,10 +269,13 @@ function handleProposeContainer(id, args, ctx) {
 
 function handleProposePlacements(id, args, ctx) {
   const { studioDb, repo } = requireResearchSqlite(ctx);
+  const scope = ctx?.scope || null;
+  if (scope?.isExternal) assertScopedWriteAllowed(scope, { col: 'placements' });
   assertNoOfficial(args, 'AI placement proposals');
   const parentRef = typeof args.parent_id === 'string' ? args.parent_id.trim() : '';
   if (!parentRef) throw new Refusal('schema', 'parent_id must be a non-empty string.');
   assertNotPrivate(parentRef, 'parent_id');
+  if (scope?.isExternal && !nodeRefInScope(parentRef, scope, ctx.store)) throw uniformScopeRefusal();
   const mode = args.mode ? String(args.mode).trim() : 'upsert';
   if (!MODE_SET.has(mode)) throw new Refusal('schema', `Invalid placement mode: ${mode}.`);
   const promoteLayout = args.default_layout ? String(args.default_layout).trim() : 'flow';
@@ -215,7 +285,16 @@ function handleProposePlacements(id, args, ctx) {
   const txId = crypto.randomUUID();
 
   let parentNode = resolveLiveNode(studioDb.db, parentRef);
-  if (!parentNode) throw new Refusal('not_found', `Parent node not found in research/: ${parentRef}`);
+  if (!parentNode) {
+    if (scope?.isExternal) throw uniformScopeRefusal();
+    throw new Refusal('not_found', `Parent node not found in research/: ${parentRef}`);
+  }
+  if (scope?.isExternal) {
+    if (!nodeRefInScope(parentNode.id, scope, ctx.store)) throw uniformScopeRefusal();
+    assertExternalRefsInScope(studioDb.db, entries, scope, ctx.store);
+    const parentTopic = parentNode.kind === 'topic' ? parentNode.id : parentNode.topic;
+    for (const e of entries) e.properties = stampExternalProps(e.properties, scope, parentTopic);
+  }
   validateChildren(studioDb.db, parentNode.id, entries);
   let promoted = false;
   if (parentNode.role !== 'container') {
@@ -259,6 +338,7 @@ function handleProposePlacements(id, args, ctx) {
     promoted,
     trust_status: 'not checked',
     created_by_kind: 'ai',
+    ...(scope?.isExternal && scope.clientId ? { external_client_id: scope.clientId } : {}),
     placement_count: txOut.active.length,
     created_count: txOut.created.length,
     updated_count: txOut.updated.length,

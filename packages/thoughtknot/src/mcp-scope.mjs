@@ -10,6 +10,8 @@ import {
   EXTERNAL_READ_TOOLS,
   HARD_BLOCKED_SET,
   PROFILES,
+  TOPIC_PREFIX_RE,
+  effectiveTopicList,
   emitScopeAudit,
   filterToolsForScope,
   isCollectionAllowed,
@@ -18,6 +20,7 @@ import {
   recordInTopicScope,
   sanitizeRecordForScope,
   sanitizeSearchHit,
+  topicInScope,
   uniformScopeRefusal,
   validateClientId,
 } from './mcp-scope-helpers.mjs';
@@ -29,6 +32,8 @@ export {
   EXTERNAL_PROPOSE_TOOLS,
   EXTERNAL_READ_TOOLS,
   PROFILES,
+  TOPIC_PREFIX_RE,
+  effectiveTopicList,
   emitScopeAudit,
   filterToolsForScope,
   isCollectionAllowed,
@@ -37,6 +42,7 @@ export {
   recordInTopicScope,
   sanitizeRecordForScope,
   sanitizeSearchHit,
+  topicInScope,
   uniformScopeRefusal,
 };
 
@@ -44,10 +50,19 @@ const VALUE_FLAGS = new Map([
   ['--profile', 'profile'],
   ['--topics', 'topics'],
   ['--collections', 'collections'],
+  ['--topic-prefix', 'topicPrefix'],
   ['--vault', 'vaultRoot'],
   ['--expect-vault-id', 'expectVaultId'],
   ['--client-id', 'clientId'],
 ]);
+
+function validateTopicPrefix(raw) {
+  const prefix = typeof raw === 'string' ? raw.trim() : '';
+  if (!prefix || !TOPIC_PREFIX_RE.test(prefix)) {
+    throw new Refusal('schema', 'Invalid or missing --topic-prefix (must match /^[a-z0-9][a-z0-9_-]{1,31}-$/).');
+  }
+  return prefix;
+}
 
 function splitListFlag(raw, flagName) {
   if (Array.isArray(raw)) return raw.map((s) => String(s).trim()).filter(Boolean);
@@ -96,6 +111,8 @@ export function resolveMcpScope({
   readOnly = undefined,
   explicitReadOnly = false,
   allowPropose = false,
+  allowCreateTopics = false,
+  topicPrefix = null,
   vaultRoot = null,
   expectVaultId = null,
   clientId = null,
@@ -106,10 +123,15 @@ export function resolveMcpScope({
   }
   const wantsReadOnly = Boolean(explicitReadOnly || readOnly === true);
   const wantsPropose = Boolean(allowPropose);
+  const wantsCreateTopics = Boolean(allowCreateTopics);
+  const hasTopicPrefix = topicPrefix !== null && topicPrefix !== undefined;
   if (wantsReadOnly && wantsPropose) {
     throw new Refusal('schema', 'Conflicting flags: --read-only and --allow-propose cannot both be set.');
   }
   const isExternal = normProfile === 'external-research';
+  if (!isExternal && (wantsCreateTopics || hasTopicPrefix)) {
+    throw new Refusal('schema', '--allow-create-topics and --topic-prefix require --profile external-research.');
+  }
   const effectiveReadOnly = isExternal ? !wantsPropose : wantsReadOnly;
   const effectiveVaultRoot = vaultRoot ? expandHome(String(vaultRoot).trim()) : null;
   if (expectVaultId !== null && expectVaultId !== undefined && !String(expectVaultId).trim()) {
@@ -124,6 +146,8 @@ export function resolveMcpScope({
       isExternal: false,
       readOnly: effectiveReadOnly,
       allowPropose: false,
+      allowCreateTopics: false,
+      topicPrefix: null,
       explicitReadOnly: Boolean(explicitReadOnly),
       topics: null,
       topicList: null,
@@ -136,6 +160,13 @@ export function resolveMcpScope({
     });
   }
 
+  if (wantsCreateTopics && (wantsReadOnly || !wantsPropose)) {
+    throw new Refusal('schema', '--allow-create-topics requires --allow-propose and cannot be used with --read-only.');
+  }
+  if (hasTopicPrefix && !wantsCreateTopics) {
+    throw new Refusal('schema', '--topic-prefix requires --allow-create-topics.');
+  }
+  const cleanTopicPrefix = wantsCreateTopics ? validateTopicPrefix(topicPrefix) : null;
   if (topics === undefined || topics === null) {
     throw new Refusal('schema', 'external-research profile requires an explicit --topics <id1,id2,...> allowlist.');
   }
@@ -148,6 +179,8 @@ export function resolveMcpScope({
     isExternal: true,
     readOnly: effectiveReadOnly,
     allowPropose: wantsPropose,
+    allowCreateTopics: wantsCreateTopics,
+    topicPrefix: cleanTopicPrefix,
     explicitReadOnly: Boolean(explicitReadOnly),
     topics: new Set(topicList),
     topicList,
@@ -168,6 +201,8 @@ export function parseMcpCliArgs(argv = []) {
     collections: undefined,
     explicitReadOnly: false,
     allowPropose: false,
+    allowCreateTopics: false,
+    topicPrefix: null,
     vaultRoot: null,
     expectVaultId: null,
     clientId: null,
@@ -180,6 +215,10 @@ export function parseMcpCliArgs(argv = []) {
     }
     if (raw === '--allow-propose') {
       opts.allowPropose = true;
+      continue;
+    }
+    if (raw === '--allow-create-topics') {
+      opts.allowCreateTopics = true;
       continue;
     }
     const eq = raw.indexOf('=');
@@ -229,7 +268,7 @@ export function resolveProposalTopic(scope, requestedTopic) {
     requestedTopic !== undefined && requestedTopic !== null && String(requestedTopic).trim() !== ''
       ? String(requestedTopic).trim()
       : scope.topicList[0];
-  if (!scope.topics.has(candidate)) throw uniformScopeRefusal();
+  if (!topicInScope(scope, candidate)) throw uniformScopeRefusal();
   return candidate;
 }
 
@@ -259,7 +298,7 @@ export function runScopedSearch(store, zone, query, args, scope) {
     collection: args.collection || null,
     limit: Math.min(Math.max(limit * 3, 50), 100),
     allowedCollections: scope.collectionList,
-    allowedTopics: scope.topicList,
+    allowedTopics: effectiveTopicList(scope, store),
   });
   return raw
     .map((r) => sanitizeSearchHit(r, scope, store))
@@ -282,11 +321,15 @@ export function assertScopedWriteAllowed(scope, { col, existing = null, refs = [
 /** Audits an external-research MCP tool call without logging secrets or record bodies. */
 export function auditToolInvocation(scope, toolName, args, status, writer) {
   if (!scope?.isExternal) return;
-  const col =
-    toolName === 'thoughtknot_propose_note'
-      ? 'items'
-      : toolName === 'thoughtknot_propose_connector'
-        ? 'relations'
-        : args?.collection || null;
+  const colByTool = {
+    thoughtknot_propose_note: 'items',
+    thoughtknot_propose_connector: 'relations',
+    thoughtknot_propose_record: args?.collection || null,
+    thoughtknot_propose_container: args?.kind === 'topic' ? 'topics' : 'containers',
+    thoughtknot_propose_placements: 'placements',
+  };
+  const col = Object.prototype.hasOwnProperty.call(colByTool, toolName)
+    ? colByTool[toolName]
+    : args?.collection || null;
   emitScopeAudit(scope, { tool: toolName, collection: col, topic: args?.topic || null, status, writer });
 }

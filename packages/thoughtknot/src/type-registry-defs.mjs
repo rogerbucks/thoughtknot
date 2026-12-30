@@ -83,7 +83,7 @@ export const BUILTIN_TYPES = [
     sel('status', 'Status', ['open', 'answered', 'deferred', 'archived'], { queryable: true }),
     tags(),
   ]),
-  mkType('plans', 'Plans', '🗺', 'workspace', { r: 1, cite: 'research', rev: 1 }, [
+  mkType('plans', 'Plans', '🗺', 'workspace', { r: 1, w: 1, cite: 'research', rev: 1 }, [
     txt('title', 'Title', { required: true, searchable: true }),
     sel('status', 'Status', WORK_STATUS, { queryable: true }),
     txt('owner', 'Owner', { queryable: true }),
