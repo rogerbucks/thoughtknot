@@ -132,3 +132,30 @@ test('an item that shows in the note and in a group is taken out of the one that
   assert.deepEqual([fx.inside('steps'), fx.inside('garden')], [['seeds'], ['jobs', 'diary', 'steps']]);
   assert.equal((await convert(fx, 'steps', 'note')).node.kind, 'note');
 });
+
+test('after another item is selected, Enter on the heading selects the group again', async (t) => {
+  const fx = await withGroup(t);
+  await fx.select('steps');
+  const heading = headingOf(fx, 'First steps');
+  assert.equal(heading.contentEditable, 'plaintext-only');
+  await fx.select('diary');
+  assert.equal(heading.contentEditable, 'inherit');
+  heading.onkeydown({ key: 'Enter', preventDefault() {} });
+  assert.ok(heading.closest('.is-group').classList.contains('is-selected'));
+});
+
+test('a note from the older list is offered it, and one that the server would refuse is not', async (t) => {
+  const fx = await open(t);
+  const add = (id, properties_json) => {
+    fx.repo.createNode({ id, role: 'element', kind: 'items', title: id, topic: 'garden', properties_json });
+    fx.repo.createPlacement({ id: `p-${id}`, parent_id: 'garden', child_id: id, order_idx: 9 });
+  };
+  add('listed', { _legacy_collection: 'items', _legacy_id: 'listed' });
+  add('loose', {});
+  await fx.ws.load();
+  await fx.select('loose');
+  assert.equal(fx.byKey('item-to-group'), undefined);
+  await fx.select('listed');
+  await fx.press('item-to-group');
+  assert.equal(fx.repo.getNode('listed').kind, 'section');
+});

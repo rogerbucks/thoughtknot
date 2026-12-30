@@ -3,7 +3,7 @@
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
 
-function safeObj(raw) {
+export function safeObj(raw) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
   try {
     const parsed = JSON.parse(raw || '{}');

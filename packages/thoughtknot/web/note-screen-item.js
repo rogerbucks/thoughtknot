@@ -1,7 +1,7 @@
 // The bar for the selected item of the note screen (#3352).
 
 import { barButton, panelButton } from './note-screen-menus.js';
-import { nameGroup } from './note-screen-group.js';
+import { endNaming, nameGroup } from './note-screen-group.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
 import { isGroup, markUsed } from './note-screen-used.js';
@@ -25,6 +25,7 @@ export function placeItemBar(ctx, screen) {
   local.nameNext = null;
   for (const el of ui.treeHost.querySelectorAll?.('.is-selected') || []) el.classList.remove('is-selected');
   const id = local.selectedNodeId;
+  endNaming(ctx);
   // While drawing, the phone bar keeps its Stop button.
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
   const node = !drawing && id && id !== local.activeContainerId ? local.nodes.find((n) => n.id === id) : null;

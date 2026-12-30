@@ -4,13 +4,13 @@
 import { editTitle, menuRow } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { isGroup } from './note-screen-used.js';
-import { isMirroredTopicNode } from './stage2-slash-actions.js';
+import { isMirroredTopicNode, safeObj } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
 /** The same list as the server's, so that nothing is offered that it would refuse. */
 const NOTE_KINDS = new Set(['note', 'items', 'page', 'container']);
-const inOldList = ({ properties_json: props }) => /"_legacy_collection"/.test(JSON.stringify(props ?? ''));
+const inOldList = (node) => Boolean(safeObj(node.properties_json)._legacy_collection);
 
 const canBeGroup = (node) =>
   !node._virtual &&
@@ -49,10 +49,23 @@ export function groupRow(ctx, body, { node, target, run }) {
   );
 }
 
+/** Once another item is selected, the first press on the heading selects the group again. */
+export function endNaming({ local }) {
+  const { heading, onkeydown, id } = local.editable || {};
+  // While it is still the one selected, the cursor may be in it.
+  if (!heading || id === local.selectedNodeId) return;
+  local.editable = null;
+  heading.removeAttribute('contenteditable');
+  Object.assign(heading, { contentEditable: 'inherit', onkeydown, onblur: null });
+}
+
 /** Lets the heading of a selected group be changed. With `now`, it is ready to be typed over. */
 export function nameGroup(ctx, node, el, now) {
   const heading = isGroup(node) ? el.querySelector?.('.tk-container-title') : null;
-  if (heading) editTitle(heading, node.title || 'Untitled', (next) => void ctx.saveTitle(node.id, next));
+  if (heading && ctx.local.editable?.heading !== heading) {
+    ctx.local.editable = { heading, id: node.id, onkeydown: heading.onkeydown };
+    editTitle(heading, node.title || 'Untitled', (next) => void ctx.saveTitle(node.id, next));
+  }
   const field = heading || el.querySelector?.('input');
   if (!now || !field) return;
   field.focus?.();
