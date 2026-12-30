@@ -1,8 +1,11 @@
 // Requirements: storage_contract
 // Undo and redo, pressed on the real screen against the real change log (#3359).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 import { createDoors, readUndoKey } from '../web/note-screen-undo.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -151,4 +154,46 @@ test('a message undoes the change it is about, also when another tab changed som
   await fx.click(fx.toastButton('Undo'));
   assert.equal(fx.repo.getNode('jobs').lifecycle_status, 'active');
   assert.equal(fx.repo.getNode('diary').title, 'From the other tab');
+});
+
+test('what is dropped on the open note, or on one inside it, is one change with Undo in its message', async (t) => {
+  const fx = await open(t);
+  const all = () => fx.db.db.prepare('SELECT count(*) AS n FROM nodes WHERE deleted_at IS NULL').get().n;
+  const before = all();
+  for (const id of ['garden', 'jobs']) {
+    const frame = fx.all().find((el) => el.dataset.nodeId === id && el.className.startsWith('tk-container'));
+    const dataTransfer = { getData: (type) => (type === 'text/plain' ? 'Compost needs turning' : ''), types: [] };
+    frame.dispatch('drop', { dataTransfer });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(all(), before + 1);
+    assert.match(fx.said(), /Captured 1 item/);
+    await fx.click(fx.toastButton('Undo'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(all(), before, 'nothing is left behind');
+  }
+});
+
+test('a drawing on another screen of the Antigravity app goes through the same door as the note screen', async () => {
+  const saved = [];
+  const overlay = makeFakeDoc().createElement('svg');
+  overlay.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  const doc = makeFakeDoc();
+  doc.createElementNS = (_ns, tag) => doc.createElement(tag);
+  const api = async (url, opts) => void saved.push([url, opts.method]);
+  const window = { __TK_STAGE2_WORKSPACE__: { createStage2Workspace: () => ({ api }) } };
+  const code = fs.readFileSync(new URL('../web/mcp-stage2-host.js', import.meta.url), 'utf8');
+  vm.runInNewContext(code, { window, globalThis: { document: doc } });
+  const host = window.__TK_MCP_STAGE2_HOST__.createUnifiedStage2Host({
+    doc,
+    callTool: async () => assert.fail('it was saved as an assistant'),
+    getLens: () => 'dashboard',
+    setStatus() {},
+    els: { globalInkOverlay: overlay, stage2Main: doc.createElement('div') },
+  });
+  host.toggleGlobalInk(true);
+  overlay.dispatch('pointerdown', { clientX: 1, clientY: 1 });
+  overlay.dispatch('pointermove', { clientX: 9, clientY: 9 });
+  overlay.dispatch('pointerup');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(saved, [['/api/core/research/ink/annotate', 'POST']]);
 });

@@ -4,7 +4,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, canonicalJson, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
-import { mergeField } from './core-repo-undo-merge.mjs';
+import { changedParts, mergeField } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
 
@@ -258,6 +258,34 @@ function takeBackRow(db, ctx, revision, out) {
 }
 
 /**
+ * Undoing an item that was added, or put back, moves it to the bin. What was written in it since would go too, so that
+ * is reported first. An assistant can't do it at all once someone else has changed the item.
+ */
+export function askBeforeHiding(db, ctx, revisions, node, out) {
+  const last = revisions.findLast((r) => r.table_name === 'nodes' && r.record_id === node.id);
+  if (!last) return;
+  const later = db
+    .prepare("SELECT actor_kind, actor_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND rev_id > ?")
+    .all(node.id, last.rev_id);
+  if (ctx.actorKind !== 'human' && later.some((r) => r.actor_kind !== ctx.actorKind || r.actor_id !== ctx.actorId)) {
+    throw new CannotUndo('Someone else has changed it since.');
+  }
+  const then = later.length > 0 ? (stateAfter(db, last, node) ?? {}) : node;
+  for (const field of ['title', 'content_json', 'properties_json']) {
+    for (const part of changedParts(field, then[field], node[field])) {
+      out.clashes.push({
+        ...part,
+        was: 'Not there yet',
+        table: 'nodes',
+        id: node.id,
+        node: node.id,
+        title: node.title,
+      });
+    }
+  }
+}
+
+/**
  * Takes back every row of one entry, the last one first. A note that the entry added goes to the bin with what is on it.
  * Returns the entries that were written, in order.
  */
@@ -268,7 +296,10 @@ export function takeBackRows(db, ctx, revisions, out) {
   for (const { record_id: id } of newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert')) {
     const node = readRow(db, 'nodes', id);
     if (!node) throw new CannotUndo('It was removed for good.');
-    if (node.deleted_at === null) entries.push(hideNode(db, node, ctx).entry);
+    if (node.deleted_at === null) {
+      askBeforeHiding(db, ctx, revisions, node, out);
+      entries.push(hideNode(db, node, ctx).entry);
+    }
     binned.add(id);
   }
   const goneWith = (r) => {

@@ -41,6 +41,15 @@ function mergeValue({ before, after, now }, path, out) {
   return before;
 }
 
+/** The parts of a field that differ between two times, by name, leaving out what only follows the row. */
+export function changedParts(field, then, now) {
+  if (!field.endsWith('_json')) return same(then, now) ? [] : [{ path: field, now }];
+  const [a, b] = [parse(then) ?? {}, parse(now) ?? {}];
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((key) => !FOLLOWS.has(key) && key !== '_lens_meta' && !same(a[key], b[key]))
+    .map((key) => ({ path: `${field}.${key}`, now: b[key] ?? null }));
+}
+
 /** The copy of the check that `from` holds, laid over a record. */
 export function withCheckFrom(record, from) {
   const { verifiedAt: _a, verified_at: _b, trust_status: _t, ...rest } = record;

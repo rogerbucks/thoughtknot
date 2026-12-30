@@ -370,7 +370,6 @@ export function createStage2Workspace({
     },
   });
   renderEmptyScreen(ctx);
-  const toggleInkDrawMode = (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0];
   return {
     load: () => loadStage(ctx),
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
@@ -379,7 +378,8 @@ export function createStage2Workspace({
     openSlashPalette: () => ctx.slashPalette.open('/'),
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
-    toggleInkDrawMode,
+    toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
+    api: ctx.api,
     getRootNodeId: () => local.rootNodeId,
     getActiveContainerId: () => local.activeContainerId,
     getNodes: () => local.nodes,

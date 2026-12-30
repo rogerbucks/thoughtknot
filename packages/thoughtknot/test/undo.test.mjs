@@ -301,7 +301,10 @@ test('undoing a note that was added puts it in the Bin, and undoing a Put back d
   const fx = start(t);
   await fx.mac.post('/nodes', { id: 'hinge', role: 'element', kind: 'note', title: 'Hinge', topic: 'garden' });
   await fx.phone.patch('/nodes/hinge', 1, { title: 'Hinge, brass' });
-  await fx.mac.go('undo');
+  await fx.phone.go('undo');
+  await fx.phone.go('redo');
+  const { seen } = await fx.mac.go('undo');
+  await fx.mac.go('undo', { pick: 'earlier', seen });
   assert.deepEqual(
     listBin(fx.db).items.map((i) => i.title),
     ['Hinge, brass'],
@@ -583,4 +586,45 @@ test('a save that changed nothing is not something to undo', async (t) => {
   await titleTo(fx, 'mac', 'diary', 'First');
   await fx.mac.patch('/nodes/gate', 1, { lifecycle_status: 'active' });
   assert.equal(await next(fx), 'Renamed "diary" to "First"');
+});
+
+test('undoing a note that was added asks first when something was written in it since', async (t) => {
+  const fx = start(t);
+  const words = { content_json: { text: 'Two screws' } };
+  await fx.mac.post(
+    '/nodes',
+    { id: 'hinge', role: 'element', kind: 'note', title: 'Hinge', topic: 'garden' },
+    'one-action-2',
+  );
+  await fx.mac.post('/nodes/hinge/tags', { tags: ['iron'] }, 'one-action-2');
+  // The older editor saves without naming the device, so its words are not next under the keys.
+  await fx.repo.updateNode('hinge', fx.node('hinge').rev, words, { actorKind: 'human', actorId: 'human/older-editor' });
+  const asked = await fx.mac.go('undo');
+  assert.equal(asked.status, 'changed');
+  assert.deepEqual(asked.parts, [
+    { title: 'Hinge', part: 'content_json.text', was: 'Not there yet', now: 'Two screws' },
+  ]);
+  assert.equal(fx.node('hinge').deleted_at, null);
+  assert.equal((await fx.mac.go('undo', { pick: 'earlier', seen: asked.seen })).status, 'done');
+  assert.ok(fx.node('hinge').deleted_at);
+  // It is the same once it is back: only what was written after that is asked about.
+  await fx.mac.go('redo');
+  await fx.phone.patch('/nodes/hinge', fx.node('hinge').rev, { title: 'Brass hinge' });
+  assert.deepEqual((await fx.mac.go('undo')).parts, [
+    { title: 'Brass hinge', part: 'title', was: 'Not there yet', now: 'Brass hinge' },
+  ]);
+  await fx.phone.go('undo');
+  assert.equal((await fx.mac.go('undo')).status, 'done', 'nothing is asked once the change is taken back');
+});
+
+test('an assistant can’t undo a note that it added once the user has changed it', async (t) => {
+  const fx = start(t);
+  const by = 'by=window-of-an-assistant';
+  const made = { id: 'hinge', role: 'element', kind: 'note', title: 'Hinge', topic: 'garden' };
+  await fx.ai('POST', `/nodes?${by}`, made);
+  const { step } = (await fx.ai('GET', `/steps?${by}`)).data.undo;
+  await fx.mac.patch('/nodes/hinge', 1, { title: 'Brass hinge' });
+  const said = (await fx.ai('POST', `/steps/undo?${by}`, { step })).data;
+  assert.equal(said.status, 'stuck');
+  assert.equal(fx.node('hinge').deleted_at, null);
 });

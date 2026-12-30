@@ -15,7 +15,7 @@ import {
   rowsOfEntry,
   stacksOf,
 } from './core-repo-steps.mjs';
-import { CannotUndo, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
+import { CannotUndo, askBeforeHiding, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
@@ -144,6 +144,7 @@ function takeBackEntry(db, ctx, entry, out) {
   if (entry.startsWith(PUT_BACK)) {
     const node = readRow(db, 'nodes', noteOf(entry));
     if (!node || node.deleted_at !== null) throw new CannotUndo('It is already in the Bin.');
+    askBeforeHiding(db, ctx, rowsOfEntry(db, entry), node, out);
     return [hideNode(db, node, { ...ctx, again: true }).entry];
   }
   const rows = rowsOfEntry(db, entry);
