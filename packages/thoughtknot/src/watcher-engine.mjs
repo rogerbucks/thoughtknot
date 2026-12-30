@@ -141,6 +141,8 @@ async function captureFeedStage(store, ctx) {
       issuer: clean.issuer || watcher.name,
       docDate: clean.published_date,
       tags: ['watcher', watcher.id, ...(clean.cve_ids || [])],
+      screenPromptInjection: true,
+      tier1Markers,
       source: 'watcher_capture',
     });
     if (cap.status === 'duplicate') duplicates.push(cap.record.id);

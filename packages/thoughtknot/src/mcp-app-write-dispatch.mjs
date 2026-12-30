@@ -9,8 +9,8 @@ const okRes = (id, text, structuredContent) => ({
   result: { content: [{ type: 'text', text }], structuredContent },
 });
 
-function resolveWriteActor(ctx, args) {
-  return ctx.actorKind || (args.source === 'ai' ? 'ai' : 'human');
+function resolveWriteActor(ctx) {
+  return ctx.actorKind === 'human' ? 'human' : 'ai';
 }
 
 async function handleAppSaveTool(id, args, ctx) {

@@ -178,14 +178,20 @@ export function containsPrivatePathSegment(rawVal) {
   return false;
 }
 
-/** Enforces safe media URL schemes (`data:image|audio|video/*`, `https://`, or safe relative paths without `..`). */
+/** Enforces safe media URL schemes (allowlisted raster/audio/video base64 data URIs, `https://`, or safe relative paths). */
 export function isSafeMediaUrl(rawVal) {
   if (rawVal === null || rawVal === undefined || rawVal === '') return true;
   if (typeof rawVal !== 'string') return false;
   const trimmed = rawVal.trim();
   if (!trimmed) return true;
   if (/[\0\r\n]/.test(trimmed)) return false;
-  if (/^data:(?:image|audio|video)\//i.test(trimmed)) return true;
+  if (
+    /^data:(?:image\/(?:png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)|audio\/(?:mpeg|mp3|mp4|wav|ogg|opus|webm|aac|flac)|video\/(?:mp4|webm|ogg))(?:;[a-z0-9._+-]+=[^;,]+)*;base64,/i.test(
+      trimmed,
+    )
+  ) {
+    return true;
+  }
   if (/^https:\/\//i.test(trimmed)) return true;
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return false;
   let cur = trimmed;
@@ -246,6 +252,28 @@ export function applyOfficialDemotion(existing, updates, substantiveFields = nul
   }
 }
 
+/** Decodes reference rawBase64/bodyText while enforcing maxBytes before allocating or extracting. */
+export function decodeReferenceBuffer(opts, defaultMaxBytes) {
+  const maxBytes =
+    Number.isFinite(Number(opts.maxBytes)) && Number(opts.maxBytes) > 0 ? Number(opts.maxBytes) : defaultMaxBytes;
+  if (opts.rawBase64) {
+    const b64 = String(opts.rawBase64);
+    const strippedLen = b64.replace(/\s+/g, '').length;
+    if (Math.floor((strippedLen * 3) / 4) > maxBytes) {
+      throw new Refusal('oversized', `Reference payload exceeds max limit (${maxBytes} bytes).`);
+    }
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length > maxBytes)
+      throw new Refusal('oversized', `Reference payload exceeds max limit (${maxBytes} bytes).`);
+    return buf;
+  }
+  const text = String(opts.bodyText || opts.text || '');
+  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+    throw new Refusal('oversized', `Reference payload exceeds max limit (${maxBytes} bytes).`);
+  }
+  return Buffer.from(text, 'utf8');
+}
+
 /** Screens untrusted reference payloads (text, email headers, extracted PDF text) before saving to disk. */
 export function screenReferenceContent({
   zone,
@@ -256,6 +284,8 @@ export function screenReferenceContent({
   screenPromptInjection = false,
   detectHeaderMismatch = null,
   extractPdf = null,
+  tier1Markers = null,
+  detectTier1 = null,
 }) {
   if (textForCheck && hasDisallowedHiddenChars(textForCheck)) {
     throw new Refusal('security', 'Refused reference containing disallowed hidden Unicode characters.');
@@ -264,10 +294,18 @@ export function screenReferenceContent({
     const mismatch = detectHeaderMismatch(textForCheck, zone);
     if (mismatch) throw new Refusal('zone_mismatch', mismatch);
   }
+  if (zone === 'research' && textForCheck && detectTier1 && tier1Markers && detectTier1([textForCheck], tier1Markers)) {
+    throw new Refusal('zone_mismatch', 'Refused Tier 1 marker content entering research zone.');
+  }
   if (mediaKind === 'pdf' && extractPdf) {
     const prePdf = extractPdf(rawBuf, { filename });
     if (prePdf.ok && prePdf.fullText && hasDisallowedHiddenChars(prePdf.fullText)) {
       throw new Refusal('security', 'Refused PDF reference containing disallowed hidden Unicode characters.');
+    }
+    if (zone === 'research' && prePdf.ok && prePdf.fullText && detectTier1 && tier1Markers) {
+      if (detectTier1([prePdf.fullText], tier1Markers)) {
+        throw new Refusal('zone_mismatch', 'Refused PDF containing Tier 1 marker entering research zone.');
+      }
     }
     if (screenPromptInjection && prePdf.ok && detectPromptInjection(prePdf.fullText)) {
       throw new Refusal('security', 'Refused PDF reference matching a prompt-injection pattern.');
@@ -288,9 +326,8 @@ export function screenRawEmailBuffer(
   const parsed = parseEmail(rawText);
   if (zone === 'research') {
     if (detectHeaderMismatch(rawText, zone)) return 'zone_mismatch';
-    if (detectTier1([parsed.headers.subject, parsed.headers.from, parsed.bodyText], tier1Markers)) {
-      return 'tier1_marker_detected';
-    }
+    const fields = [parsed.headers.subject, parsed.headers.from, parsed.headers.to, parsed.headers.cc, parsed.bodyText];
+    if (detectTier1(fields, tier1Markers)) return 'tier1_marker_detected';
   }
   if (screenPromptInjection && detectPromptInjection(`${parsed.headers.subject || ''}\n${parsed.bodyText}`)) {
     return 'prompt_injection_pattern';

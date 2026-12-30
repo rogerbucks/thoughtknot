@@ -142,6 +142,7 @@ export function serveStaticOrStudio(method, pathname, res) {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
       'content-security-policy':
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
     });
@@ -164,6 +165,7 @@ export function serveStaticOrStudio(method, pathname, res) {
     'content-type': MIME[ext] || 'application/octet-stream',
     'cache-control': rel === 'index.html' ? 'no-store' : 'no-cache',
     'x-content-type-options': 'nosniff',
+    ...(ext === '.html' ? { 'referrer-policy': 'no-referrer' } : {}),
     'content-security-policy':
       "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
   });

@@ -1,4 +1,5 @@
 // Shared error formatting, secret redaction, SQLCipher probe, and timing helpers for connector tests.
+import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import { readKeychainSecret } from './mcp-html.mjs';
 import { isLocalOrTailscaleUrl } from './omlx-client.mjs';
 import { Refusal } from './schema.mjs';
@@ -57,6 +58,17 @@ export function defaultAbortableSleep(ms, signal) {
     };
     signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+export function shouldUseSavedSecret(draftUrl, savedUrl, allowOverrides = true, useSavedSecret = true) {
+  if (useSavedSecret === false) return false;
+  if (!allowOverrides || !draftUrl) return true;
+  if (!savedUrl) return false;
+  try {
+    return new URL(draftUrl).origin === new URL(savedUrl).origin;
+  } catch {
+    return false;
+  }
 }
 
 export function resolveSecret(appSettings, key, { draftToken = '', useSavedSecret = true, envFallback = '' } = {}) {
@@ -169,18 +181,20 @@ export async function testSqlCipherConnection({
   env = process.env,
 } = {}) {
   const saved = appSettings ? appSettings.getSettings() : {};
-  const scUrl = String(
-    (allowOverrides && url) || env.THOUGHTKNOT_SQLCIPHER_URL || saved.sqlcipherUrl || 'http://127.0.0.1:8788',
-  ).trim();
+  const savedScUrl = env.THOUGHTKNOT_SQLCIPHER_URL || saved.sqlcipherUrl || '';
+  const scUrl = String((allowOverrides && url) || savedScUrl || 'http://127.0.0.1:8788').trim();
   if (!scUrl) return sqlCipherFail('not_configured', 'SQLCipher daemon URL is not configured.');
+  const effectiveUseSaved = shouldUseSavedSecret(allowOverrides ? url : '', savedScUrl, allowOverrides, useSavedSecret);
   let kcFallback = '';
-  if (useSavedSecret !== false && saved.sqlcipherKeychainService && saved.sqlcipherKeychainAccount) {
-    kcFallback = readKeychainSecret(saved.sqlcipherKeychainService, saved.sqlcipherKeychainAccount);
+  if (effectiveUseSaved && saved.sqlcipherKeychainService && saved.sqlcipherKeychainAccount) {
+    const svc = validateKeychainIdentifier(saved.sqlcipherKeychainService, { label: 'sqlcipherKeychainService' });
+    const acct = validateKeychainAccount(saved.sqlcipherKeychainAccount, { label: 'sqlcipherKeychainAccount' });
+    kcFallback = readKeychainSecret(svc, acct);
   }
   const { value: scToken, locked } = resolveSecret(appSettings, 'sqlcipherToken', {
     draftToken: allowOverrides ? token : '',
-    useSavedSecret,
-    envFallback: env.THOUGHTKNOT_SQLCIPHER_TOKEN || kcFallback,
+    useSavedSecret: effectiveUseSaved,
+    envFallback: effectiveUseSaved ? env.THOUGHTKNOT_SQLCIPHER_TOKEN || kcFallback : '',
   });
   if (!scToken) {
     return sqlCipherFail(

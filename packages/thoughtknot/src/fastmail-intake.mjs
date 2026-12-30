@@ -27,6 +27,8 @@ import { detectEmailHeaderZoneMismatch, sha256Hex } from './intake-validate.mjs'
 import { captureReference, findExistingReference } from './references.mjs';
 import { Refusal, isSafeId, tierForZone } from './schema.mjs';
 import { extractEmailEml } from './statement-extract.mjs';
+import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { VaultStore } from './vault-store.mjs';
 
 export { DEFAULT_FASTMAIL_SESSION_URL, DEFAULT_TIER1_MARKERS };
@@ -76,6 +78,8 @@ async function captureAttachmentSafe(store, ctx, em, att) {
       parentRefId: ctx._emailRefId,
       goalIds: ctx.goalIds,
       screenPromptInjection: ctx.screenPromptInjection,
+      tier1Markers: ctx.tier1Markers,
+      maxBytes: ctx.maxAttachmentBytes,
       source: 'fastmail_intake',
     });
   } catch (err) {
@@ -103,15 +107,13 @@ async function processFastmailEmail(store, ctx, em) {
   } = ctx;
   const messageId = Array.isArray(em.messageId) ? em.messageId[0] : em.messageId || `jmap:${em.id}`;
   const attList = includeAttachments ? extractInlineAttachments(em) : [];
-  if (
-    zone === 'research' &&
-    detectTier1Marker([em.subject, formatAddressList(em.from), ...attList.map((a) => a.name)], tier1Markers)
-  ) {
+  const headerFields = [em.subject, formatAddressList(em.from), formatAddressList(em.to), formatAddressList(em.cc)];
+  if (zone === 'research' && detectTier1Marker([...headerFields, ...attList.map((a) => a.name)], tier1Markers)) {
     summary.skipped_tier1 += 1;
     summary.items.push({ status: 'skipped_tier1', jmap_id: em.id, reason: 'tier1_marker_detected' });
     return;
   }
-  if (hasDisallowedHiddenChars([em.subject, formatAddressList(em.from), ...attList.map((a) => a.name)].join('\n'))) {
+  if (hasDisallowedHiddenChars([...headerFields, ...attList.map((a) => a.name)].join('\n'))) {
     summary.quarantined = (summary.quarantined || 0) + 1;
     summary.items.push({ status: 'quarantined', jmap_id: em.id, reason: 'hidden_unicode_chars' });
     return;
@@ -158,6 +160,8 @@ async function processFastmailEmail(store, ctx, em) {
       docDate: em.receivedAt ? String(em.receivedAt).slice(0, 10) : null,
       goalIds,
       screenPromptInjection,
+      tier1Markers,
+      maxBytes: maxAttachmentBytes,
       source: 'fastmail_intake',
     });
     emailRefId = cap.record.id;
@@ -239,7 +243,7 @@ export async function pullFastmailReferences(store, opts = {}) {
           {
             accountId,
             '#ids': { resultOf: 'q0', name: 'Email/query', path: '/ids' },
-            properties: ['id', 'blobId', 'messageId', 'subject', 'from', 'to', 'receivedAt', 'attachments'],
+            properties: ['id', 'blobId', 'messageId', 'subject', 'from', 'to', 'cc', 'receivedAt', 'attachments'],
           },
           'g0',
         ],
@@ -331,10 +335,16 @@ export async function runFastmailCli(argv) {
     return 2;
   }
   const token = opts.tokenStdin ? fs.readFileSync(0, 'utf8').trim() : '';
-  const store = new VaultStore(vaultRoot, { autoLockMs: 30 * 60 * 1000 });
+  const coordinator = hasLocalResearchSqlite(vaultRoot)
+    ? new StudioSqliteCoordinator({ vaultRoot, ownerRole: 'fastmail-intake' })
+    : null;
+  const store = coordinator?.researchDb
+    ? new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs: 30 * 60 * 1000 })
+    : new VaultStore(vaultRoot, { autoLockMs: 30 * 60 * 1000 });
   if (opts.zone === 'private') {
     const pass = process.env[opts.passphraseEnv];
     if (!pass) {
+      coordinator?.close();
       console.error('Private zone capture requires the configured vault unlock environment variable.');
       return 2;
     }
@@ -350,6 +360,7 @@ export async function runFastmailCli(argv) {
     return 0;
   } finally {
     store.lockPrivate();
+    coordinator?.close();
   }
 }
 

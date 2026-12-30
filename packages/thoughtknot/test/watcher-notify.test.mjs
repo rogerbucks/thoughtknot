@@ -227,7 +227,26 @@ test('dispatchWatcherNotifications sends Fastmail JMAP self-alert and strictly r
   const emailPayload = sendCall.body.methodCalls[0][1].create.alertEmail;
   assert.deepEqual(emailPayload.to, [{ email: 'alerts@example.com' }]);
   assert.ok(emailPayload.bodyValues.body.value.includes('CVE-2026-9001'));
-  assert.ok(emailPayload.bodyValues.body.value.includes('Mac Studio'));
+  assert.equal(emailPayload.bodyValues.body.value.includes('Mac Studio'), false);
+
+  const optInJmap = makeJmapMock();
+  const optInWatcher = createWatcherFromTemplate('cyber-ncsc-uk', {
+    notifications: {
+      min_priority: 'high',
+      macos_notify: false,
+      email_to: 'alerts@example.com',
+      include_matched_assets: true,
+    },
+  });
+  await dispatchWatcherNotifications({
+    zone: 'research',
+    watcher: optInWatcher,
+    assessed,
+    artefactId: 'art-1',
+    settingsStore: makeFakeSettings(),
+    fetchImpl: optInJmap.fetchImpl,
+  });
+  assert.ok(optInJmap.calls[2].body.methodCalls[0][1].create.alertEmail.bodyValues.body.value.includes('Mac Studio'));
 
   const privJmap = makeJmapMock();
   const privRes = await dispatchWatcherNotifications({

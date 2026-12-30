@@ -57,6 +57,87 @@ const okRes = (id, text, structuredContent) => ({
   result: { content: [{ type: 'text', text }], structuredContent },
 });
 
+function normHostList(list) {
+  return [
+    ...new Set(
+      (Array.isArray(list) ? list : [])
+        .map((h) =>
+          String(h || '')
+            .trim()
+            .toLowerCase(),
+        )
+        .filter(Boolean),
+    ),
+  ].sort();
+}
+
+function resolveAllowedAlertEmails(ctx) {
+  const fromCtx = Array.isArray(ctx?.watcherEmailAllowlist) ? ctx.watcherEmailAllowlist : null;
+  const fromSettings = ctx?.appSettings?.getSettings?.().watcherAllowedEmails;
+  const raw = fromCtx || (Array.isArray(fromSettings) ? fromSettings : null);
+  return raw
+    ? new Set(
+        raw
+          .map((e) =>
+            String(e || '')
+              .trim()
+              .toLowerCase(),
+          )
+          .filter(Boolean),
+      )
+    : null;
+}
+
+function assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, ctx }) {
+  const emailTo = String(payload?.notifications?.email_to || '')
+    .trim()
+    .toLowerCase();
+  const prevEmail = String(existing?.notifications?.email_to || '')
+    .trim()
+    .toLowerCase();
+  const allowlist = resolveAllowedAlertEmails(ctx);
+  if (emailTo && allowlist && !allowlist.has(emailTo)) {
+    throw new Refusal('trust', 'Watcher email_to address is not in the host-configured alert allowlist.');
+  }
+  if (ctx?.actorKind === 'human' && ctx?.hostApproved === true) return;
+
+  const wantEnabled = Boolean(payload?.enabled);
+  const wasEnabled = Boolean(existing?.enabled);
+  if (wantEnabled && !wasEnabled) {
+    throw new Refusal('trust', 'Enabling a watcher requires approval in the local ThoughtKnot host UI.');
+  }
+
+  const nextMacos = Boolean(payload?.notifications?.macos_notify);
+  const prevMacos = Boolean(existing?.notifications?.macos_notify);
+  if (nextMacos !== prevMacos) {
+    throw new Refusal('trust', 'Changing watcher macos_notify requires approval in the local ThoughtKnot host UI.');
+  }
+
+  if (emailTo !== prevEmail) {
+    throw new Refusal('trust', 'Changing watcher email_to requires approval in the local ThoughtKnot host UI.');
+  }
+
+  const nextHosts = normHostList(payload?.source?.allowed_hosts);
+  if (existing) {
+    const prevHosts = normHostList(existing?.source?.allowed_hosts);
+    if (JSON.stringify(nextHosts) !== JSON.stringify(prevHosts)) {
+      throw new Refusal('trust', 'Changing watcher allowed_hosts requires approval in the local ThoughtKnot host UI.');
+    }
+  } else if (templateId) {
+    const tpl = WATCHER_TEMPLATES.find((t) => t.template_id === templateId);
+    const tplHosts = normHostList(tpl?.source?.allowed_hosts);
+    const rawHostsProvided = raw?.source && Object.prototype.hasOwnProperty.call(raw.source, 'allowed_hosts');
+    if (rawHostsProvided && JSON.stringify(nextHosts) !== JSON.stringify(tplHosts)) {
+      throw new Refusal(
+        'trust',
+        'Customizing watcher allowed_hosts requires approval in the local ThoughtKnot host UI.',
+      );
+    }
+  } else if (nextHosts.length > 0) {
+    throw new Refusal('trust', 'Adding watcher allowed_hosts requires approval in the local ThoughtKnot host UI.');
+  }
+}
+
 export async function handleWatcherToolCall(id, toolName, args, ctx) {
   const { store, omlx, appSettings, fetchImpl, collectSnapshot } = ctx;
   if (toolName === 'thoughtknot_list_watchers') {
@@ -69,8 +150,12 @@ export async function handleWatcherToolCall(id, toolName, args, ctx) {
   }
   if (toolName === 'thoughtknot_save_watcher') {
     const raw = isPlainObject(args.watcher) ? args.watcher : {};
-    const payload = args.templateId ? createWatcherFromTemplate(String(args.templateId), raw) : raw;
+    const templateId = args.templateId ? String(args.templateId) : '';
+    const rawId = String(raw.id || (templateId ? `watch-${templateId}` : '')).trim();
+    const existing = rawId ? store.get(ZONE, 'recipes', rawId) : null;
+    const payload = templateId ? createWatcherFromTemplate(templateId, raw) : raw;
     if (!payload.id) throw new Refusal('schema', 'watcher.id (or templateId) is required.');
+    assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, ctx });
     const saved = saveWatcher(store, { zone: ZONE, watcher: payload, source: 'mcp_watcher_config' });
     const snap = collectSnapshot ? await collectSnapshot(saved.topic) : null;
     return okRes(

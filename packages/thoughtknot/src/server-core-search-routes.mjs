@@ -11,6 +11,7 @@ import {
   saveResearchGrouping,
   searchCoreNodes,
 } from './core-repo-search-groupings.mjs';
+import { decodeRouteParam } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
@@ -79,7 +80,7 @@ async function handleGroupingRoutes({ req, res, method, rest, url, studioDb, rep
 
   const gm = /^\/groupings\/([^/]+)$/.exec(rest);
   if (gm && method === 'GET') {
-    const detail = getResearchGroupingDetail(studioDb, decodeURIComponent(gm[1]));
+    const detail = getResearchGroupingDetail(studioDb, decodeRouteParam(gm[1]));
     return (void sendJson(res, 200, detail), true);
   }
 
@@ -88,7 +89,7 @@ async function handleGroupingRoutes({ req, res, method, rest, url, studioDb, rep
     const body = await readJsonBody(req);
     if (!isPlainObject(body)) throw new Refusal('schema', 'Members payload must be a JSON object.');
     const rawIds = body.member_ids !== undefined ? body.member_ids : body.node_id;
-    const out = addGroupingMembers(studioDb, repo, decodeURIComponent(gMem[1]), rawIds, actorCtxFrom(req, body));
+    const out = addGroupingMembers(studioDb, repo, decodeRouteParam(gMem[1]), rawIds, actorCtxFrom(req, body));
     return (void sendJson(res, 200, out), true);
   }
 
@@ -98,8 +99,8 @@ async function handleGroupingRoutes({ req, res, method, rest, url, studioDb, rep
     const out = removeGroupingMember(
       studioDb,
       softDeletePlacement,
-      decodeURIComponent(gMemDel[1]),
-      decodeURIComponent(gMemDel[2]),
+      decodeRouteParam(gMemDel[1]),
+      decodeRouteParam(gMemDel[2]),
       actorCtxFrom(req, body),
     );
     return (void sendJson(res, 200, out), true);
@@ -111,7 +112,7 @@ async function handleGroupingRoutes({ req, res, method, rest, url, studioDb, rep
     const grouping = saveResearchGrouping(
       studioDb,
       repo,
-      decodeURIComponent(gSave[1]),
+      decodeRouteParam(gSave[1]),
       { title: body.title, expectedRev: body.expected_rev },
       actorCtxFrom(req, body),
     );
@@ -122,7 +123,7 @@ async function handleGroupingRoutes({ req, res, method, rest, url, studioDb, rep
   if (gAnn && method === 'POST') {
     const body = await readJsonBody(req);
     if (!isPlainObject(body)) throw new Refusal('schema', 'Annotation payload must be a JSON object.');
-    const out = annotateResearchGrouping(studioDb, repo, decodeURIComponent(gAnn[1]), body, actorCtxFrom(req, body));
+    const out = annotateResearchGrouping(studioDb, repo, decodeRouteParam(gAnn[1]), body, actorCtxFrom(req, body));
     return (void sendJson(res, 201, out), true);
   }
 

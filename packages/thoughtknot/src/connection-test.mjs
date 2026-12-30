@@ -12,6 +12,7 @@ import {
   isTransientOmlxStartupError,
   redactSecret,
   resolveSecret,
+  shouldUseSavedSecret,
   testSqlCipherConnection,
 } from './connection-test-helpers.mjs';
 import {
@@ -129,13 +130,18 @@ export async function testOmlxConnection({
   env = process.env,
 } = {}) {
   const saved = appSettings ? appSettings.getSettings() : {};
-  const baseUrl = String(
-    (allowOverrides && url) || saved.omlxUrl || env.OMLX_BASE_URL || 'http://127.0.0.1:8080/v1',
-  ).replace(/\/+$/, '');
+  const savedOmlxUrl = saved.omlxUrl || env.OMLX_BASE_URL || '';
+  const baseUrl = String((allowOverrides && url) || savedOmlxUrl || 'http://127.0.0.1:8080/v1').replace(/\/+$/, '');
+  const effectiveUseSaved = shouldUseSavedSecret(
+    allowOverrides ? url : '',
+    savedOmlxUrl,
+    allowOverrides,
+    useSavedSecret,
+  );
   const { value: apiKey } = resolveSecret(appSettings, 'omlxApiKey', {
     draftToken: allowOverrides ? token : '',
-    useSavedSecret,
-    envFallback: env.OMLX_API_KEY,
+    useSavedSecret: effectiveUseSaved,
+    envFallback: effectiveUseSaved ? env.OMLX_API_KEY : '',
   });
   const startupWaitMs = clampStartupWaitMs(allowOverrides ? rawStartupWaitMs : undefined, saved.omlxStartupWaitSec);
   try {

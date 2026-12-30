@@ -114,7 +114,11 @@ function hasValidMagic(ext, buf) {
       return buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
     case '.svg': {
       const text = decodeStrictUtf8(buf);
-      return text !== null && /<svg[\s>]/i.test(text) && !/<script\b/i.test(text);
+      if (text === null || !/<svg[\s>]/i.test(text)) return false;
+      if (/<script\b|<foreignobject\b/i.test(text)) return false;
+      if (/(?:^|[\s"'/])on[a-z]+\s*=/i.test(text)) return false;
+      if (/(?:javascript|vbscript)\s*:|data:\s*text\/html/i.test(text)) return false;
+      return true;
     }
     case '.pdf':
       return buf.length >= 5 && buf.toString('ascii', 0, 5) === '%PDF-';

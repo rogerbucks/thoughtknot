@@ -301,15 +301,26 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
     // Recreate dataset tables and load CSV rows.
     for (const ds of parsedTables.get('datasets') || []) {
       const cols = buildDatasetSchema(ds.table_name, JSON.parse(ds.columns_json));
-      const colDdl = cols.map((c) => `${c.col} ${c.type}`).join(', ');
-      db.exec(`CREATE TABLE ${ds.table_name} (row_id INTEGER PRIMARY KEY, ${colDdl})`);
+      const colDdl = cols.map((c) => `"${c.col}" ${c.type}`).join(', ');
+      db.exec(`CREATE TABLE "${ds.table_name}" (row_id INTEGER PRIMARY KEY, ${colDdl})`);
       const csvRows = parsedDatasets.get(ds.table_name) || [];
       if (csvRows.length <= 1) continue;
       const header = csvRows[0];
-      const stmt = db.prepare(
-        `INSERT INTO ${ds.table_name} (${header.join(', ')}) VALUES (${header.map(() => '?').join(', ')})`,
-      );
       const typeByCol = new Map([['row_id', 'INTEGER'], ...cols.map((c) => [c.col, c.type])]);
+      const seenCols = new Set();
+      for (const colName of header) {
+        if (typeof colName !== 'string' || !typeByCol.has(colName) || seenCols.has(colName)) {
+          throw new Refusal(
+            'corrupt',
+            `Unsafe or unexpected CSV header column "${String(colName)}" in dataset ${ds.table_name}.`,
+          );
+        }
+        seenCols.add(colName);
+      }
+      const quotedHeader = header.map((colName) => `"${colName}"`).join(', ');
+      const stmt = db.prepare(
+        `INSERT INTO "${ds.table_name}" (${quotedHeader}) VALUES (${header.map(() => '?').join(', ')})`,
+      );
       for (let i = 1; i < csvRows.length; i += 1) {
         const vals = header.map((colName, idx) => coerceDatasetValue(csvRows[i][idx] ?? '', typeByCol.get(colName)));
         stmt.run(...vals);

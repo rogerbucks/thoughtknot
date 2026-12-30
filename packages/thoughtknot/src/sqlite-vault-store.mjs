@@ -5,15 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PrivateKeyRing } from './crypto-vault.mjs';
-import {
-  ALL_COLLECTIONS,
-  Refusal,
-  TRUSTED_COLLECTIONS,
-  TRUST_LABELS,
-  checkRecordSave,
-  isSafeId,
-  tierForZone,
-} from './schema.mjs';
+import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
   COL_EXPR,
   mapLegacyEdge,
@@ -226,11 +218,7 @@ export class SqliteVaultStore {
       throw new Refusal('aborted', 'The stored record changed while waiting for Confirm.');
     }
     const stamped = { ...pending.proposed, trust_status: 'official', verifiedAt: new Date().toISOString() };
-    if (
-      TRUSTED_COLLECTIONS.has(pending.collection) ||
-      pending.proposed.status === undefined ||
-      TRUST_LABELS.includes(pending.proposed.status)
-    ) {
+    if (pending.proposed.status === undefined || TRUST_LABELS.includes(pending.proposed.status)) {
       stamped.status = 'official';
     }
     const saved = this.save({

@@ -7,6 +7,7 @@ import {
   listAllTags,
   removeNodeTag,
 } from './core-repo-tags-focus.mjs';
+import { decodeRouteParam } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { handleCoreStage4Routes } from './server-core-stage4-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -23,7 +24,7 @@ export async function handleCoreTagsAndFocusRoutes(sub) {
 
   const nt = /^\/nodes\/([^/]+)\/tags$/.exec(rest);
   if (nt) {
-    const nodeId = decodeURIComponent(nt[1]);
+    const nodeId = decodeRouteParam(nt[1]);
     if (method === 'GET') {
       const tags = getNodeTags(studioDb, nodeId);
       return (void sendJson(res, 200, { node_id: nodeId, count: tags.length, tags }), true);
@@ -39,8 +40,8 @@ export async function handleCoreTagsAndFocusRoutes(sub) {
 
   const ntd = /^\/nodes\/([^/]+)\/tags\/([^/]+)$/.exec(rest);
   if (ntd && method === 'DELETE') {
-    const nodeId = decodeURIComponent(ntd[1]);
-    const tag = decodeURIComponent(ntd[2]);
+    const nodeId = decodeRouteParam(ntd[1]);
+    const tag = decodeRouteParam(ntd[2]);
     const body = await readJsonBody(req).catch(() => ({}));
     const out = removeNodeTag(studioDb, nodeId, tag, actorCtxFrom(req, body));
     return (void sendJson(res, 200, out), true);
