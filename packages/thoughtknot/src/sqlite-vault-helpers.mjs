@@ -103,6 +103,8 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
     _legacy_collection: collection,
     _legacy_id: id,
   };
+  const hasExplicitExpiry = Object.prototype.hasOwnProperty.call(checked, 'expires_at');
+  const nextExpiresAt = hasExplicitExpiry ? (checked.expires_at ?? null) : (existing?.expires_at ?? null);
 
   if (!existing) {
     const nodeInput = {
@@ -114,6 +116,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
       lifecycle_status: lifecycle,
       trust_status: trustStatus,
       verified_at: verifiedAt,
+      expires_at: nextExpiresAt,
       content_json: checked,
       properties_json: propsObj,
     };
@@ -202,18 +205,17 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   }
 
   const digest = isOfficial && existing.trust_status !== 'official' ? computeConfirmDigest(existing) : null;
-  return repo.updateNode(
-    existing.id,
-    existing.rev,
-    {
-      title,
-      topic,
-      lifecycle_status: lifecycle,
-      trust_status: trustStatus,
-      verified_at: verifiedAt,
-      content_json: checked,
-      properties_json: propsObj,
-    },
-    { actorKind, source, confirmDigest: digest },
-  );
+  const patch = {
+    title,
+    topic,
+    lifecycle_status: lifecycle,
+    trust_status: trustStatus,
+    verified_at: verifiedAt,
+    content_json: checked,
+    properties_json: propsObj,
+  };
+  if (existing.persistence !== 'ephemeral' && hasExplicitExpiry) {
+    patch.expires_at = nextExpiresAt;
+  }
+  return repo.updateNode(existing.id, existing.rev, patch, { actorKind, source, confirmDigest: digest });
 }

@@ -266,14 +266,18 @@ export function captureReference(store, opts = {}) {
   const cleanGoalIds = [...new Set((Array.isArray(opts.goalIds) ? opts.goalIds : []).filter(Boolean).map(String))];
   const classification = { goal_ids: cleanGoalIds, topics: [topic], status: 'reference' };
   ensureTopicExists(store, zone, topic);
+  const requestedTrust = opts.trust_status === 'working' && opts.allowWorkingTrust === true ? 'working' : 'not checked';
+  const workingExpiresAt =
+    requestedTrust === 'working' && typeof opts.expires_at === 'string' && opts.expires_at ? opts.expires_at : null;
   const record = {
     id,
     topic,
     name: title,
     title,
     rev: 1,
-    trust_status: 'not checked',
-    status: 'not checked',
+    trust_status: requestedTrust,
+    status: requestedTrust,
+    ...(workingExpiresAt ? { expires_at: workingExpiresAt } : {}),
     control: { privacy_tier: privacyTier, source: opts.source || 'reference_capture', version: '1.1.0', sha256 },
     classification,
     properties: { display_keys: [...new Set(displayKeys)], intake: intakeMeta, reference: referenceMeta },

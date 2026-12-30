@@ -10,7 +10,7 @@ const sel = (key, label, options, extra) => fld(key, label, 'select', { enum: op
 const bool = (key, label, extra) => fld(key, label, 'boolean', extra);
 const tags = (key = 'tags', label = 'Tags') => fld(key, label, 'tags');
 
-const TRUST_ENUM = ['not checked', 'my link', 'official'];
+const TRUST_ENUM = ['not checked', 'my link', 'working', 'official'];
 const LIFE_ENUM = ['seed', 'active', 'paused', 'planned', 'reference', 'archived'];
 const PRIO_ENUM = ['low', 'medium', 'high', 'critical'];
 const SEV_ENUM = ['low', 'medium', 'high', 'critical'];

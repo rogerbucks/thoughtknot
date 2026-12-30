@@ -299,6 +299,11 @@ button:disabled {
   color: #dbeafe;
 }
 
+.trust-pill.working {
+  background: #0f766e;
+  color: #f0fdfa;
+}
+
 .status-strip {
   padding: 6px 12px;
   font-size: 12px;

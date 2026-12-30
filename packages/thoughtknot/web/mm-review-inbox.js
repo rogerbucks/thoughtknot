@@ -99,6 +99,7 @@
       onPromoteSignal,
       onDismissSignal,
       onAcceptNeedsCheck,
+      onMarkWorkingNeedsCheck,
       onDismissNeedsCheck,
       onResolveComment,
       onOpenRecord,
@@ -218,7 +219,7 @@
         mk(
           'p',
           'mm-sub',
-          'Accepting marks an item "my link". Confirming "official" stays in the local ThoughtKnot host bar (127.0.0.1:8787).',
+          'Accepting marks an item "my link". Marking "working" trusts it for discussion with a 30-day fade-to-archive expiry. Confirming "official" stays in the local ThoughtKnot host bar (127.0.0.1:8787).',
         ),
       );
       for (const entry of summary.needsCheck) {
@@ -242,6 +243,15 @@
             onAcceptNeedsCheck(entry.collection, entry.rec);
           };
           actions.appendChild(ab);
+        }
+        if (onMarkWorkingNeedsCheck) {
+          const wb = mk('button', 'mm-icon-btn', '⏱ Mark Working (30d)');
+          wb.type = 'button';
+          wb.onclick = (ev) => {
+            ev.stopPropagation();
+            onMarkWorkingNeedsCheck(entry.collection, entry.rec);
+          };
+          actions.appendChild(wb);
         }
         if (onDismissNeedsCheck) {
           const db = mk('button', 'mm-icon-btn', '✕ Dismiss');

@@ -13,7 +13,7 @@ export const {
   TRUSTED_COLLECTIONS,
 } = deriveCollectionLists();
 
-export const TRUST_LABELS = Object.freeze(['not checked', 'my link', 'official']);
+export const TRUST_LABELS = Object.freeze(['not checked', 'my link', 'working', 'official']);
 export const PRIVACY_TIERS = Object.freeze(['tier1_private', 'tier2_research']);
 export const LIFECYCLE_STATUSES = Object.freeze(['seed', 'active', 'paused', 'planned', 'reference', 'archived']);
 export const ROUTING_MODES = Object.freeze(['auto_orthogonal', 'auto_curved', 'manual']);

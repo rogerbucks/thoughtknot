@@ -32,6 +32,7 @@
   const TRUST_COLUMNS = [
     { id: 'not checked', label: 'Not Checked', tone: 'warn', patch: { trust_status: 'not checked' }, readOnly: false },
     { id: 'my link', label: 'My Link', tone: 'brand', patch: { trust_status: 'my link' }, readOnly: false },
+    { id: 'working', label: 'Working · Trusted', tone: 'info', patch: { trust_status: 'working' }, readOnly: false },
     { id: 'official', label: 'Official (Human Confirm)', tone: 'ok', patch: null, readOnly: true },
   ];
 
@@ -148,6 +149,7 @@
       .trim()
       .toLowerCase();
     if (raw === 'official') return 'official';
+    if (raw === 'working') return 'working';
     if (raw === 'my link') return 'my link';
     return 'not checked';
   }
