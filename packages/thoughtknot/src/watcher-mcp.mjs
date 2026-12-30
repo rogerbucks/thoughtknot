@@ -1,4 +1,5 @@
 // Tier 2 MCP tool definitions and dispatcher for ThoughtKnot Watchers (strictly research/ zone).
+import { formatWatchersText } from './mcp-text-format.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { WATCHER_TEMPLATES, createWatcherFromTemplate } from './watcher-config.mjs';
 import { runDueWatchers } from './watcher-daemon.mjs';
@@ -155,7 +156,7 @@ export async function handleWatcherToolCall(id, toolName, args, ctx) {
   const { store, omlx, appSettings, fetchImpl, collectSnapshot } = ctx;
   if (toolName === 'thoughtknot_list_watchers') {
     const watchers = listWatchers(store, ZONE);
-    return okRes(id, `Found ${watchers.length} watcher(s) and ${WATCHER_TEMPLATES.length} template(s).`, {
+    return okRes(id, formatWatchersText(watchers, WATCHER_TEMPLATES), {
       zone: ZONE,
       watchers,
       templates: WATCHER_TEMPLATES,

@@ -152,22 +152,22 @@ function assertNoRawSql(text, label = 'query') {
 
 /** Resolves an allowlisted column or queryable JSON field to a safe SQL expression. */
 export function resolveQueryFieldExpr(field) {
-  if (typeof field !== 'string' || !field) {
-    throw new Refusal('forbidden', `Field "${String(field)}" is not in the declarative query allowlist.`);
-  }
-  if (QUERY_ALLOWLIST.has(field)) return field;
-  const queryable = getQueryableFieldKeys();
-  const dot = field.indexOf('.');
-  if (dot > 0) {
-    const scope = field.slice(0, dot);
-    const key = field.slice(dot + 1);
-    if ((scope === 'content' || scope === 'properties') && SAFE_QUERY_KEY_RE.test(key) && queryable.has(key)) {
-      return `json_extract(${scope}_json, '$.${key}')`;
+  if (typeof field === 'string' && field) {
+    if (QUERY_ALLOWLIST.has(field)) return field;
+    const queryable = getQueryableFieldKeys();
+    const dot = field.indexOf('.');
+    if (dot > 0) {
+      const [scope, key] = [field.slice(0, dot), field.slice(dot + 1)];
+      if ((scope === 'content' || scope === 'properties') && SAFE_QUERY_KEY_RE.test(key) && queryable.has(key))
+        return `json_extract(${scope}_json, '$.${key}')`;
+    } else if (SAFE_QUERY_KEY_RE.test(field) && queryable.has(field)) {
+      return `COALESCE(json_extract(content_json, '$.${field}'), json_extract(properties_json, '$.${field}'))`;
     }
-  } else if (SAFE_QUERY_KEY_RE.test(field) && queryable.has(field)) {
-    return `COALESCE(json_extract(content_json, '$.${field}'), json_extract(properties_json, '$.${field}'))`;
   }
-  throw new Refusal('forbidden', `Field "${String(field)}" is not in the declarative query allowlist.`);
+  throw new Refusal(
+    'forbidden',
+    `Field "${String(field)}" is not in the declarative query allowlist. Allowed core fields: ${[...QUERY_ALLOWLIST].join(', ')}, plus queryable content.*/properties.* keys.`,
+  );
 }
 
 function parseKvQuery(raw) {
