@@ -65,6 +65,14 @@ function formatFastmailProbeError(err, latencyMs, signal) {
       { latencyMs },
     );
   }
+  if (err?.jmapMethod) {
+    const why = err.jmapType ? `refused to list your mailboxes (${err.jmapType})` : 'did not return your mailboxes';
+    return fastmailFail(
+      'failed',
+      `Fastmail accepted the token but ${why}. In Fastmail, check that the token type is JMAP and that Email is ticked.`,
+      { latencyMs, details: { authOk: true, jmapError: err.jmapType || null } },
+    );
+  }
   return fastmailFail('failed', `Fastmail test failed: ${describeSafeError(err, 'Fastmail')}`, { latencyMs });
 }
 
@@ -267,7 +275,16 @@ export async function testFastmailConnection({
         latencyMs: Math.max(0, nowImpl() - startedAt),
       });
     }
-    assertAllowedJmapUrl(session.apiUrl, { allowLoopbackForTest });
+    try {
+      assertAllowedJmapUrl(session.apiUrl, { allowLoopbackForTest });
+    } catch {
+      const host = URL.canParse(session.apiUrl) ? new URL(session.apiUrl).hostname.slice(0, 100) : 'an invalid address';
+      return fastmailFail(
+        'failed',
+        `Fastmail accepted the token but pointed to a server ThoughtKnot does not allow: ${host}.`,
+        { latencyMs: Math.max(0, nowImpl() - startedAt), details: { authOk: true } },
+      );
+    }
     if (mailbox) {
       return await verifyFastmailMailbox({
         fetchImpl,
