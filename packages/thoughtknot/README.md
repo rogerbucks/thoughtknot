@@ -146,6 +146,37 @@ node packages/thoughtknot/src/mcp-server.mjs \
 - **Query isolation & audit log:** `thoughtknot_search` filters FTS5 by allowed collections and live allowlisted + prefixed topics (when `--allow-create-topics` is enabled) and strips out-of-scope references; out-of-scope lookups return uniform `not_found` refusals (no existence oracle). Tool calls emit structured JSON metadata (`{ ts, profile, client_id, tool, collection, topic, status }`) to `stderr` without secrets or record bodies.
 - **Host-side hardening:** run third-party local clients in **MCP-only mode** (disable arbitrary shell and filesystem tools). OS-level shell access sits outside any MCP server boundary, while SQLCipher 4 encryption continues to protect `research.sqlite` and `private.sqlite` on disk.
 
+### Private `/mcp/external` HTTP endpoint & revocable Bearer tokens
+
+To keep the Tier 2 `research.sqlite` encryption key isolated inside the local ThoughtKnot server daemon, external clients can connect over the private Streamable HTTP endpoint `/mcp/external` using per-client revocable Bearer tokens instead of launching a subprocess with database keys:
+
+```sh
+# 1. Mint a scoped token (plaintext is printed once; only SHA-256 digest is saved at 0600)
+node packages/thoughtknot/src/external-token-cli.mjs mint \
+  --client-id my-client \
+  --topics topic-a,topic-b \
+  --allow-propose \
+  --allow-create-topics --topic-prefix ext- \
+  --ttl-days 30
+
+# 2. List or revoke tokens (live servers hot-reload changes automatically)
+node packages/thoughtknot/src/external-token-cli.mjs list
+node packages/thoughtknot/src/external-token-cli.mjs revoke <token-id>
+
+# 3. Optional zero-secret stdio -> HTTPS bridge for stdio-only MCP clients
+export THOUGHTKNOT_EXTERNAL_TOKEN='tk_ext_...'
+node packages/thoughtknot/src/mcp-http-bridge.mjs \
+  --url https://127.0.0.1:8787/mcp/external \
+  --token-env THOUGHTKNOT_EXTERNAL_TOKEN \
+  --ca /path/to/local-ca.pem
+```
+
+- **Hashed storage & hot-reload:** token records live in `<configDir>/external-mcp-tokens.json` (`0600`, atomic writes) containing only SHA-256 digests (`timingSafeEqual` verification), metadata, and fail-closed `external-research` scope configs. Default TTL is `30` days (`1..365`, or explicit `none`/`null` for non-expiring).
+- **Endpoint hardening:** `POST /mcp/external` rejects cross-origin `Origin` headers (`403`, zero CORS headers), requires `Authorization: Bearer <token>` (`401` + `WWW-Authenticate: Bearer`), bounds bodies to `512 KB` and batches to `20`, rate-limits requests (`120`/min per token) and auth failures (`20`/min per IP), returns `202` for notifications and `200` (`no-store`) for responses, returns `405` on `GET` (`Allow: POST, DELETE`), and returns `204` on `DELETE`.
+- **Tier 1 isolation:** the live store and coordinator are wrapped in a `research`-only view so Tier 1 `private/` remains completely unreachable even when unlocked on the host server.
+- **Host token API:** authenticated host sessions (plus CSRF on writes) can manage tokens via `GET /api/host/external-tokens`, `POST /api/host/external-tokens`, `POST /api/host/external-tokens/:id/revoke`, and `DELETE /api/host/external-tokens/:id`.
+- **Zero-secret stdio bridge:** `src/mcp-http-bridge.mjs` allows only `https://` or loopback `http://` (`127.0.0.1`, `localhost`, `[::1]`) and strictly refuses `--token` on argv so plaintext tokens never leak in process listings.
+
 ## Run tests
 
 ```sh

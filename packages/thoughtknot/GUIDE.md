@@ -83,3 +83,14 @@ ThoughtKnot enforces `Content != Placement != Layout`:
   `replace_ai_only` preserves human-created placements; and structured `stderr` audit logs omit secrets and record
   bodies. Always run third-party local clients in **MCP-only mode** (no shell or filesystem tools), because OS-level
   shell access sits outside any MCP server boundary.
+- **Private `/mcp/external` Streamable HTTP & revocable Bearer tokens:** Instead of passing database encryption keys
+  to external stdio subprocesses, connect clients to `POST /mcp/external` on the local ThoughtKnot server using
+  per-client `tk_ext_...` Bearer tokens minted via `src/external-token-cli.mjs` (`mint`, `list`, `revoke`) or the
+  host-session + CSRF routes under `/api/host/external-tokens`. Token files (`<configDir>/external-mcp-tokens.json`,
+  mode `0600`) store only SHA-256 digests and validated `external-research` scope configs (default TTL `30` days,
+  `1..365` or explicit `null`), hot-reloading automatically on file changes. Requests enforce `403` on cross-origin
+  `Origin` (no CORS), `401` on missing/invalid/expired/revoked tokens, `512 KB` body and `20`-item batch caps, sliding
+  rate limits (`120`/min per token, `20` auth failures/min per IP), `405` on `GET`, `204` on `DELETE`, and strict
+  `research`-only store/coordinator isolation even when Tier 1 `private/` is unlocked. For stdio-only clients, use
+  `src/mcp-http-bridge.mjs --url <https://...|http://127.0.0.1:...> --token-env <ENV_VAR> [--ca <pem>]` (refuses
+  non-loopback `http://` and plaintext `--token` CLI flags).

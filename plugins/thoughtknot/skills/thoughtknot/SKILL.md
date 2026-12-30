@@ -71,6 +71,14 @@ and `--client-id <label>`.
 - Returns uniform `not_found` refusals for out-of-scope records, strips cross-topic/Mission references, includes live
   prefixed topics in FTS5 search, emits structured `stderr` audit metadata (never secrets or bodies), and requires
   running third-party clients in **MCP-only mode** (no arbitrary shell or filesystem tools).
+- To keep SQLCipher keys isolated inside the local ThoughtKnot server daemon, use the private Streamable HTTP endpoint
+  `POST /mcp/external` with per-client revocable Bearer tokens (`src/external-token-cli.mjs mint|list|revoke`,
+  `<configDir>/external-mcp-tokens.json` mode `0600`, SHA-256 digests only, hot-reloaded live) and host-session + CSRF
+  routes under `/api/host/external-tokens`. It enforces `403` on cross-origin `Origin` (no CORS), `401` on invalid,
+  expired, or revoked tokens, `research`-only store/coordinator isolation even when Tier 1 `private/` is unlocked,
+  `405` on `GET`, `204` on `DELETE`, and sliding rate limits. Stdio-only clients can connect via
+  `src/mcp-http-bridge.mjs --url <https://...|http://127.0.0.1:...> --token-env <ENV_VAR> [--ca <pem>]` (refuses
+  non-loopback `http://` and `--token` on argv).
 
 ### Canonical model: Elements vs. Containers-with-Layouts vs. Lenses
 
