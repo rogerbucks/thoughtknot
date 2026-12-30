@@ -594,4 +594,23 @@ test('the user reaches the bin over HTTP', async (t) => {
   assert.equal((await call('GET', '/bin')).count, 0);
   assert.equal((await call('GET', '/bin/not-in-any-note')).count, 0);
   assert.ok((await call('GET', '/revisions?limit=2000')).revisions.some((r) => r.op === 'delete'));
+  await call('DELETE', '/nodes/gate');
+  const { as_at, backups } = await call('GET', '/bin');
+  assert.deepEqual(backups, []);
+  assert.deepEqual(await call('POST', '/bin/empty', { as_at }), { removed: 1, kept: 0, files_left: 0 });
+  assert.equal((await call('GET', '/bin')).count, 0);
+});
+
+test('the version entry an assistant writes for a note it proposed is hidden with the note, whatever its kind', (t) => {
+  const { db, repo, holder } = start(t);
+  for (const kind of ['note', 'map', 'page']) {
+    holder(kind, { kind });
+    const summary = `Proposed container "${kind}"`;
+    const content_json = { collection: 'containers', recordId: kind, summary };
+    repo.createNode({ id: `v-${kind}`, role: 'element', kind: 'journal', topic: 'garden', content_json });
+    repo.softDeleteNode(kind);
+    assert.equal(repo.getNode(`v-${kind}`), null);
+    putBackNode(db, kind);
+    assert.ok(repo.getNode(`v-${kind}`));
+  }
 });

@@ -24,7 +24,7 @@ import {
   quarantineFile,
   readPrivateQuarantine,
 } from './intake-spans.mjs';
-import { readProposals, storeAssetFile, writeProposalsFile } from './stored-files.mjs';
+import { holdStoredFiles, readProposals, storeAssetFile, writeProposalsFile } from './stored-files.mjs';
 import {
   DEFAULT_COLLECTION,
   DEFAULT_MAX_FILE_BYTES,
@@ -244,7 +244,10 @@ async function ingestValidatedFile(ctx, validation) {
   };
   try {
     if (isTopicScoped) ensureTopicExists(store, zone, topic);
+    storeAssetFile(store, zone, { sha256, filename: name, ext: meta.ext, kind: meta.kind, buf });
+    const restoreFiles = holdStoredFiles(store, zone, Object.values(rep.representations));
     const saved = store.save({ zone, collection, id, record, source: ctx.source });
+    restoreFiles();
     shaIndex.set(sha256, { collection, id });
     fs.rmSync(filePath, { force: true });
     summary.ingested += 1;

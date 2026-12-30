@@ -24,7 +24,7 @@ export function unsealResearchFile(filePath, key, sealedRel) {
   return unsealBuffer(JSON.parse(fs.readFileSync(filePath, 'utf8')), key, RESEARCH_AAD, sealedRel);
 }
 
-function isStoredFileRel(rel) {
+export function isStoredFileRel(rel) {
   return isSafeRelPath(rel) && rel.includes('/') && STORED_FILE_DIRS.includes(rel.split('/')[0]);
 }
 
@@ -110,6 +110,21 @@ export function storeExtractedTextFile(store, zone, { sha256, id, text }) {
   const file = writeResearchFile(store, { plainRel: `extracted/${sha256.slice(0, 12)}-${id}.txt`, sealedRel, buf });
   if (!file.existed) file.write();
   return file.rel;
+}
+
+/**
+ * Keeps the bytes of a record's files while it is saved. The function it returns writes back any that went missing. The
+ * user may empty the bin from another window at that moment, and an item removed there can have had the same file.
+ */
+export function holdStoredFiles(store, zone, rels) {
+  const held = rels
+    .filter((rel) => typeof rel === 'string' && isStoredFileRel(rel))
+    .map((rel) => path.join(store.zoneDir(zone), rel))
+    .filter((file) => fs.existsSync(file))
+    .map((file) => ({ file, buf: fs.readFileSync(file) }));
+  return () => {
+    for (const { file, buf } of held) if (!fs.existsSync(file)) atomicWriteBuffer(file, buf, 0o600);
+  };
 }
 
 /** Writes the OCR proposals of one record. `existed` says whether an earlier attempt had already written them. */

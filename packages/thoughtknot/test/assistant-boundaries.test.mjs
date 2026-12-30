@@ -964,6 +964,8 @@ test('no tool can empty the bin, or undo as the user', async (t) => {
     ['DELETE', `/nodes/${roses.id}?purge=true`],
     ['POST', '/surfaces/prune', { now: new Date(expires + DAY_MS).toISOString() }],
     ['POST', '/surfaces/prune', {}],
+    ['POST', '/bin/empty', { as_at: 1e9 }],
+    ['POST', '/%62in/empty', { as_at: 1e9 }],
     ['POST', '/revisions/compact', { older_than_iso: '2099-01-01T00:00:00.000Z' }],
     ['POST', '/revisions/revert', { record_id: roses.id, target_rev_id: revisions[0].rev_id, actor_kind: 'human' }],
     ['POST', '/revisions/%72evert', { record_id: roses.id, target_rev_id: revisions[0].rev_id }],

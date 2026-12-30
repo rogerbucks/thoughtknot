@@ -1,11 +1,13 @@
 // What is in the bin, and what is in no note (#3359). Only the user can see either.
 import { DELETED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
 
-/** What is in the bin, newest first. A drawing that went with its note is not listed apart from it. */
-export function listBin(studioDb, { limit = 200 } = {}) {
-  const { db } = studioDb;
-  const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
-  const rows = db
+/** Items whose note was removed for good. The entry names the item, so it is still listed as in no note. */
+const LOST_PLACES = `SELECT json_extract(diff_json, '$.child_id') FROM revisions
+  WHERE table_name = 'placements' AND op = 'purge' AND json_extract(diff_json, '$.child_id') IS NOT NULL`;
+
+/** Every item in the bin with the deletion that put it there, newest first. A drawing that went with its note is not one. */
+export function itemsInBin(db) {
+  return db
     .prepare(
       'SELECT id, title, kind, role, topic, deleted_at FROM nodes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id',
     )
@@ -15,6 +17,13 @@ export function listBin(studioDb, { limit = 200 } = {}) {
       if (last?.source === 'vault_sync') return false;
       return !last?.tx_id.startsWith(DELETED) || isEntryOf(last, node.id);
     });
+}
+
+/** What is in the bin. `as_at` marks how far the list goes, so emptying it never takes what was deleted since. */
+export function listBin(studioDb, { limit = 200 } = {}) {
+  const { db } = studioDb;
+  const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
+  const rows = itemsInBin(db);
   const items = rows.slice(0, cap).map(({ node, last }) => {
     const complete = Boolean(last?.tx_id.startsWith(DELETED));
     const places = complete
@@ -30,7 +39,8 @@ export function listBin(studioDb, { limit = 200 } = {}) {
     const held = places.filter((p) => p.parent_id === node.id).length;
     return { ...node, complete, was_in, held, deleted_by: last?.actor_kind ?? null };
   });
-  return { count: rows.length, items };
+  const as_at = db.prepare('SELECT COALESCE(MAX(rev_id), 0) AS at FROM revisions').get().at;
+  return { count: rows.length, items, as_at };
 }
 
 /** Live items that were once inside a note and now are in none. A note made at the top level is not one of them. */
@@ -40,8 +50,9 @@ export function listNotInAnyNote(studioDb, { limit = 200 } = {}) {
     .prepare(
       `SELECT id, title, kind, role, topic, updated_at FROM nodes n
        WHERE n.deleted_at IS NULL AND n.kind NOT IN ('ink', 'grouping', 'altitude_band')
-         AND n.id IN (SELECT p.child_id FROM placements p JOIN nodes h ON h.id = p.parent_id
-                      WHERE p.deleted_at IS NOT NULL AND h.kind <> 'grouping')
+         AND (n.id IN (SELECT p.child_id FROM placements p JOIN nodes h ON h.id = p.parent_id
+                       WHERE p.deleted_at IS NOT NULL AND h.kind <> 'grouping')
+              OR n.id IN (${LOST_PLACES}))
          AND NOT EXISTS (SELECT 1 FROM placements p JOIN nodes h ON h.id = p.parent_id
                          WHERE p.child_id = n.id AND p.deleted_at IS NULL AND h.kind <> 'grouping')
        ORDER BY n.updated_at DESC, n.id`,

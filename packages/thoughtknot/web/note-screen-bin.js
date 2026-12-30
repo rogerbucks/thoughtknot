@@ -75,6 +75,61 @@ function looseRow(ctx, screen, item) {
   return row;
 }
 
+const some = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
+
+/** What to say after the bin was emptied. */
+export function describeEmptied({ removed, kept, files_left: left }) {
+  const words = [`${some(removed)} removed for good.`];
+  if (kept > 0) words.push(`${some(kept)} stayed, because a frozen copy in another note still shows it.`);
+  if (left > 0)
+    words.push(`${left} ${left === 1 ? 'file' : 'files'} could not be removed. Opening the Bin tries again.`);
+  return words.join(' ');
+}
+
+/** The one thing that can’t be undone, so the first press only asks, and the second is on another button. */
+function emptyRow(ctx, screen, { count, as_at, backups = [], frozen_copies: frozen = 0 }) {
+  const { doc, hostEl } = ctx;
+  const box = mk(doc, 'div', 'tk-bin-empty');
+  const start = () => {
+    box.textContent = '';
+    box.removeAttribute('role');
+    box.append(barButton(doc, { key: 'bin-empty', label: 'Empty the Bin', text: 'Empty the Bin', run: () => ask() }));
+  };
+  const empty = async () => {
+    try {
+      const url = `${ctx.coreBase()}/bin/empty`;
+      const out = await ctx.userApi()(url, { method: 'POST', body: { as_at } });
+      showUndoToast({ doc, hostEl, message: describeEmptied(out), durationMs: 10_000 });
+    } catch (err) {
+      ctx.setStatus(`The Bin could not be emptied: ${err.message}`);
+    }
+    await openList(ctx, screen, 'bin');
+  };
+  const ask = () => {
+    box.textContent = '';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'Empty the Bin');
+    const where = backups.length > 0 ? ` Look in ${backups.join(' and ')}.` : '';
+    const copies = frozen > 0 ? ' Frozen copies of other notes keep what they showed.' : '';
+    const sure = `Remove ${some(count)} for good`;
+    const keep = barButton(doc, { key: 'bin-empty-keep', label: 'Keep them', text: 'Keep them', run: start });
+    box.append(
+      mk(doc, 'p', 'tk-bin-ask', `Remove ${some(count)} for good? This can’t be undone.`),
+      mk(
+        doc,
+        'p',
+        'tk-nm-note',
+        `Backups and exports made before now still hold them, until you delete those.${where}${copies}`,
+      ),
+      barButton(doc, { key: 'bin-empty-yes', label: sure, text: sure, cls: 'tk-bin-sure', run: () => void empty() }),
+      keep,
+    );
+    keep.focus?.();
+  };
+  start();
+  return box;
+}
+
 /** Opens one of the two lists, and reads it afresh each time. */
 export async function openList(ctx, screen, key) {
   const { doc } = ctx;
@@ -93,11 +148,13 @@ export async function openList(ctx, screen, key) {
   }
   const parts = [];
   try {
-    const { count, items } = await ctx.userApi()(`${ctx.coreBase()}${path}`);
+    const answer = await ctx.userApi()(`${ctx.coreBase()}${path}`);
+    const { count, items } = answer;
     const list = mk(doc, 'ul', 'tk-bin-list');
     list.append(...items.map((item) => (key === 'bin' ? deletedRow : looseRow)(ctx, screen, item)));
     parts.push(mk(doc, 'p', 'tk-nm-note', items.length > 0 ? intro : empty), list);
     if (count > items.length) parts.push(mk(doc, 'p', 'tk-nm-note', `${count - items.length} older ones not shown.`));
+    if (key === 'bin' && count > 0) parts.push(emptyRow(ctx, screen, answer));
   } catch (err) {
     parts.push(mk(doc, 'p', 'tk-nm-note', `The list could not be opened: ${err.message}`));
   }

@@ -11,6 +11,7 @@ import { propertiesToMove } from './sqlite-vault-links.mjs';
 
 export const DELETED = 'delete/';
 const PUT_BACK = 'putback/';
+export const EMPTIED = 'empty/';
 const newEntry = (prefix, id) => `${prefix}${encodeURIComponent(id)}/${crypto.randomUUID()}`;
 
 /** The rows that go with a note. `ends` are the notes a row needs: it shows only while all of them are live. */
@@ -332,7 +333,11 @@ export const WITHOUT_BIN = [
   "op NOT IN ('delete', 'purge')",
   `tx_id NOT LIKE '${DELETED}%'`,
   `tx_id NOT LIKE '${PUT_BACK}%'`,
+  `tx_id NOT LIKE '${EMPTIED}%'`,
   ...[NODES, ...PARTS].map((part) => live(part.table, part.pk)),
   live('timeline_cues', 'id', 'target_node_id'),
   live('snapshots', 'id', 'root_node_id'),
+  live('datasets', 'dataset_id', 'dataset_id'),
+  `table_name NOT IN (SELECT d.table_name FROM datasets d JOIN nodes n ON n.id = d.dataset_id
+    WHERE n.deleted_at IS NOT NULL)`,
 ].join(' AND ');
