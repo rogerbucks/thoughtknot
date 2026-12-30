@@ -1290,6 +1290,55 @@
             'Marked ' + collection + '/' + rec.id + ' as Working · Trusted (expires ' + expiresAt.slice(0, 10) + ').',
           );
         },
+        onRequestOfficialConfirm: async (collection, rec) => {
+          if (typeof window.__tkHostApi !== 'function') {
+            setStatus('Official promotion requires the local ThoughtKnot host bar (Confirm dialog).');
+            return;
+          }
+          const next = Object.assign({}, rec, { trust_status: 'official', rev: (rec.rev || 0) + 1 });
+          if (next.status === 'not checked' || next.status === 'my link' || next.status === 'working') {
+            next.status = 'official';
+          }
+          try {
+            const resp = await window.__tkHostApi(
+              `/api/zones/research/collections/${encodeURIComponent(collection)}/${encodeURIComponent(rec.id)}`,
+              { method: 'PUT', body: next },
+            );
+            if (typeof window.__TK_REFRESH_HOST_STATUS__ === 'function') {
+              await window.__TK_REFRESH_HOST_STATUS__();
+            }
+            if (resp && resp.status === 'confirm_required') {
+              setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
+              return;
+            }
+            setStatus('Local host Confirm dialog required to mark ' + collection + '/' + rec.id + ' official.');
+          } catch (err) {
+            setStatus('Official confirm queue failed: ' + (err?.message || err));
+          }
+        },
+        onGroupReviewItem: async (collection, rec, matches) => {
+          const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+          const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+          const prevGroup = Array.isArray(prevReview.grouped_with) ? prevReview.grouped_with : [];
+          const incoming = Array.isArray(matches) ? matches.map((m) => String(m || '').trim()).filter(Boolean) : [];
+          const merged = Array.from(new Set([...prevGroup, ...incoming]));
+          const next = Object.assign({}, rec, {
+            properties: Object.assign({}, prevProps, {
+              review: Object.assign({}, prevReview, {
+                grouped_with: merged,
+                grouped_at: new Date().toISOString(),
+              }),
+            }),
+            rev: (rec.rev || 0) + 1,
+          });
+          try {
+            const res = await callTool('thoughtknot_app_save', { collection, record: next });
+            applySnapshot(res.structuredContent);
+            setStatus('Grouped ' + collection + '/' + rec.id + ' with ' + merged.length + ' similar record(s).');
+          } catch (err) {
+            setStatus('Group failed: ' + (err?.message || err));
+          }
+        },
         onDismissNeedsCheck: async (collection, rec) => {
           const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
           const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
