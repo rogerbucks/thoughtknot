@@ -24,16 +24,27 @@ const state = {
   relations: [],
   boardels: [],
   goals: [],
+  outcomes: [],
   risks: [],
+  issues: [],
+  schedule: [],
+  spend_ongoing: [],
+  spend_one_off: [],
+  contracts: [],
+  watchers: [],
   questions: [],
   decisions: [],
   sources: [],
+  feeds: [],
+  files: [],
   comments: [],
   pages: [],
   placements: [],
   livelists: [],
   layouts: [],
+  derived: null,
   selectedId: null,
+  selectedReviewRecord: null,
   connectFromId: null,
   privateStatus: { initialised: false, unlocked: false },
   pendingConfirms: [],
@@ -63,9 +74,11 @@ const el = {
   canvasWrap: document.getElementById('canvas-wrap'),
   publisherWrap: document.getElementById('publisher-wrap'),
   stage2Wrap: document.getElementById('stage2-wrap'),
+  reviewWrap: document.getElementById('review-wrap'),
   btnViewCanvas: document.getElementById('btn-view-canvas'),
   btnViewPublisher: document.getElementById('btn-view-publisher'),
   btnViewStage2: document.getElementById('btn-view-stage2'),
+  btnViewReview: document.getElementById('btn-view-review'),
   presetSelect: document.getElementById('preset-select'),
   btnPrintPdf: document.getElementById('btn-print-pdf'),
   statusStrip: document.getElementById('status-strip'),
@@ -328,10 +341,19 @@ async function loadTopicData() {
     livelists,
     layouts,
     goals,
+    outcomes,
     risks,
+    issues,
+    schedule,
+    spendOngoing,
+    spendOneOff,
+    contracts,
+    watchers,
     questions,
     decisions,
     sources,
+    feeds,
+    files,
     comments,
   ] = await Promise.all([
     api(`/api/zones/${state.zone}/collections/items${q}`),
@@ -342,10 +364,19 @@ async function loadTopicData() {
     opt('livelists'),
     opt('layouts'),
     opt('goals'),
+    opt('outcomes'),
     opt('risks'),
+    opt('issues'),
+    opt('schedule'),
+    opt('spend_ongoing'),
+    opt('spend_one_off'),
+    opt('contracts'),
+    opt('watchers'),
     opt('questions'),
     opt('decisions'),
     opt('sources'),
+    opt('feeds'),
+    opt('files'),
     opt('comments'),
   ]);
   state.items = items.records || [];
@@ -356,10 +387,19 @@ async function loadTopicData() {
   state.livelists = livelists.records || [];
   state.layouts = layouts.records || [];
   state.goals = goals.records || [];
+  state.outcomes = outcomes.records || [];
   state.risks = risks.records || [];
+  state.issues = issues.records || [];
+  state.schedule = schedule.records || [];
+  state.spend_ongoing = spendOngoing.records || [];
+  state.spend_one_off = spendOneOff.records || [];
+  state.contracts = contracts.records || [];
+  state.watchers = watchers.records || [];
   state.questions = questions.records || [];
   state.decisions = decisions.records || [];
   state.sources = sources.records || [];
+  state.feeds = feeds.records || [];
+  state.files = files.records || [];
   state.comments = comments.records || [];
   renderAll();
 }
@@ -862,6 +902,23 @@ function renderInspector() {
     return;
   }
 
+  if (!item && !rel && state.selectedReviewRecord) {
+    const { collection, rec } = state.selectedReviewRecord;
+    el.inspectorTitle.textContent = `${collection} · ${rec.id || 'record'}`;
+    el.inspectorBody.textContent = '';
+    const titleP = document.createElement('p');
+    const strong = document.createElement('strong');
+    strong.textContent = rec.title || rec.name || rec.question || rec.id || 'Record';
+    titleP.appendChild(strong);
+    const metaP = document.createElement('p');
+    metaP.className = 'muted';
+    metaP.textContent = `Trust: ${rec.trust_status || rec.status || 'not checked'} · Collection: ${collection}`;
+    const bodyP = document.createElement('p');
+    bodyP.textContent = rec.summary || rec.note || rec.body || rec.why || 'No additional text.';
+    el.inspectorBody.append(titleP, metaP, bodyP);
+    return;
+  }
+
   if (!item && !rel) {
     el.inspectorTitle.textContent = 'Inspector';
     el.inspectorBody.textContent = '';
@@ -1103,6 +1160,8 @@ function renderAll() {
   renderTopics();
   renderCanvas();
   renderInspector();
+  updateReviewBadge();
+  if (state.surface === 'review') renderReviewView();
 }
 
 function setTool(name) {
@@ -1657,21 +1716,328 @@ el.confirmReject.onclick = async () => {
   setStatus(`Cancelled official promotion for ${first.collection}/${first.id}.`);
 };
 
+function reviewBadgeTone(status) {
+  const s = String(status || '').toLowerCase();
+  if (/official|approved|done|resolved|ok/.test(s)) return 'ok';
+  if (/working|my link|info|open/.test(s)) return 'info';
+  if (/conflict|risk|urgent|critical|blocked|rejected/.test(s)) return 'risk';
+  if (/not checked|warn|pending|medium/.test(s)) return 'warn';
+  return 'brand';
+}
+
+function collectReviewCollectionsForHome() {
+  const out = {};
+  const map = {
+    items: state.items,
+    files: state.files,
+    relations: state.relations,
+    sources: state.sources,
+    goals: state.goals,
+    outcomes: state.outcomes,
+    risks: state.risks,
+    issues: state.issues,
+    schedule: state.schedule,
+    spend_ongoing: state.spend_ongoing,
+    spend_one_off: state.spend_one_off,
+    contracts: state.contracts,
+    watchers: state.watchers,
+    questions: state.questions,
+    decisions: state.decisions,
+  };
+  for (const [k, list] of Object.entries(map)) {
+    if (Array.isArray(list) && list.length > 0) out[k] = list;
+  }
+  return out;
+}
+
+function reviewPayloadArgs() {
+  return {
+    feeds: state.feeds,
+    items: state.items,
+    files: state.files,
+    relations: state.relations,
+    sources: state.sources,
+    comments: state.comments,
+    goals: state.goals,
+    outcomes: state.outcomes,
+    decisions: state.decisions,
+    risks: state.risks,
+    issues: state.issues,
+    schedule: state.schedule,
+    spend_ongoing: state.spend_ongoing,
+    spend_one_off: state.spend_one_off,
+    contracts: state.contracts,
+    watchers: state.watchers,
+    derived: state.derived,
+    collections: collectReviewCollectionsForHome(),
+  };
+}
+
+function updateReviewBadge() {
+  if (!el.btnViewReview) return;
+  const inbox = window.__TK_REVIEW_INBOX__;
+  const summary =
+    inbox && typeof inbox.computeInboxSummary === 'function' ? inbox.computeInboxSummary(reviewPayloadArgs()) : null;
+  const count = summary
+    ? (summary.actionableClusterCount ?? summary.totalOpen)
+    : state.comments.filter((c) => c && c.status !== 'resolved').length;
+  el.btnViewReview.textContent = `Review (${count})`;
+  el.btnViewReview.title =
+    summary && summary.snoozedCount > 0
+      ? `${count} actionable cluster${count === 1 ? '' : 's'} · ${summary.snoozedCount} snoozed`
+      : `${count} actionable cluster${count === 1 ? '' : 's'}`;
+}
+
+function getLatestRecordRev(collection, id, fallbackRev = 0) {
+  const list = Array.isArray(state[collection]) ? state[collection] : [];
+  const hit = list.find((r) => r && r.id === id);
+  return Math.max(Number(hit?.rev || 0), Number(fallbackRev || 0));
+}
+
+function renderReviewView() {
+  if (!el.reviewWrap) return;
+  const active = document.activeElement;
+  const restoreInboxFocus = Boolean(
+    active &&
+    typeof el.reviewWrap.contains === 'function' &&
+    el.reviewWrap.contains(active) &&
+    !/^(INPUT|TEXTAREA|SELECT)$/.test(String(active.tagName || '').toUpperCase()),
+  );
+  el.reviewWrap.textContent = '';
+  const inbox = window.__TK_REVIEW_INBOX__;
+  if (!inbox || typeof inbox.renderReviewInbox !== 'function') {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = 'Review Inbox module not loaded.';
+    el.reviewWrap.appendChild(p);
+    return;
+  }
+
+  const refreshAfterSave = async (msg) => {
+    await loadTopicData();
+    if (msg) setStatus(msg);
+  };
+
+  const card = inbox.renderReviewInbox({
+    ...reviewPayloadArgs(),
+    contextState: state,
+    badgeTone: reviewBadgeTone,
+    onRerender: () => renderReviewView(),
+    onAddSignal: async () => {
+      const id = makeId('sig');
+      await putRecord('feeds', {
+        id,
+        topic: state.activeTopic,
+        title: 'New Signal…',
+        channel: 'manual',
+        status: 'open',
+        summary: '',
+        rev: 1,
+      });
+      await refreshAfterSave(`Added signal ${id}.`);
+    },
+    onAddComment: async (kind) => {
+      const id = makeId('ann');
+      const targetId = state.selectedId || state.goals[0]?.id || 'workspace';
+      await putRecord('comments', {
+        id,
+        topic: state.activeTopic,
+        itemId: targetId,
+        kind,
+        status: 'open',
+        body: `New ${kind}…`,
+        assignee: '',
+        rev: 1,
+      });
+      await refreshAfterSave(`Added ${kind} ${id}.`);
+    },
+    onPromoteSignal: async (sig) => {
+      const noteId = makeId('note');
+      await putRecord('items', {
+        id: noteId,
+        topic: sig.topic || state.activeTopic,
+        kind: 'note',
+        name: sig.title || sig.name || sig.id,
+        note: sig.summary || sig.body || sig.note || '',
+        trust_status: 'not checked',
+        status: 'not checked',
+        rev: 1,
+      });
+      await putRecord(
+        'feeds',
+        Object.assign({}, sig, { status: 'resolved', promoted_to: noteId, rev: (sig.rev || 0) + 1 }),
+      );
+      await refreshAfterSave(`Promoted signal to note ${noteId} (not checked).`);
+    },
+    onDismissSignal: async (sig) => {
+      await putRecord('feeds', Object.assign({}, sig, { status: 'dismissed', rev: (sig.rev || 0) + 1 }));
+      await refreshAfterSave(`Dismissed signal ${sig.id} (reversible in Handled).`);
+    },
+    onAcceptNeedsCheck: async (collection, rec) => {
+      const next = Object.assign({}, rec, { trust_status: 'my link', rev: (rec.rev || 0) + 1 });
+      if (next.status === 'not checked') next.status = 'my link';
+      await putRecord(collection, next);
+      await refreshAfterSave(`Accepted ${collection}/${rec.id} as my link.`);
+    },
+    onMarkWorkingNeedsCheck: async (collection, rec) => {
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const next = Object.assign({}, rec, {
+        trust_status: 'working',
+        expires_at: expiresAt,
+        rev: (rec.rev || 0) + 1,
+      });
+      if (next.status === 'not checked') next.status = 'working';
+      await putRecord(collection, next);
+      await refreshAfterSave(`Marked ${collection}/${rec.id} as Working (expires ${expiresAt.slice(0, 10)}).`);
+    },
+    onRequestOfficialConfirm: async (collection, rec) => {
+      const next = Object.assign({}, rec, { trust_status: 'official', rev: (rec.rev || 0) + 1 });
+      if (next.status === 'not checked' || next.status === 'my link' || next.status === 'working') {
+        next.status = 'official';
+      }
+      try {
+        const resp = await api(
+          `/api/zones/${state.zone}/collections/${encodeURIComponent(collection)}/${encodeURIComponent(rec.id)}`,
+          { method: 'PUT', body: next },
+        );
+        await refreshStatus();
+        if (resp && resp.status === 'confirm_required') {
+          setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
+          return;
+        }
+        setStatus(`Local host Confirm dialog required to mark ${collection}/${rec.id} official.`);
+      } catch (err) {
+        setStatus(`Official confirm queue failed: ${err?.message || err}`);
+      }
+    },
+    onGroupReviewItem: async (collection, rec, matches) => {
+      const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+      const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+      const prevGroup = Array.isArray(prevReview.grouped_with) ? prevReview.grouped_with : [];
+      const incoming = Array.isArray(matches) ? matches.map((m) => String(m || '').trim()).filter(Boolean) : [];
+      const merged = Array.from(new Set([...prevGroup, ...incoming]));
+      const next = Object.assign({}, rec, {
+        properties: Object.assign({}, prevProps, {
+          review: Object.assign({}, prevReview, {
+            grouped_with: merged,
+            grouped_at: new Date().toISOString(),
+          }),
+        }),
+        rev: (rec.rev || 0) + 1,
+      });
+      await putRecord(collection, next);
+      await refreshAfterSave(`Grouped ${collection}/${rec.id} with ${merged.length} similar record(s).`);
+    },
+    onDismissNeedsCheck: async (collection, rec) => {
+      const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+      const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+      const next = Object.assign({}, rec, {
+        properties: Object.assign({}, prevProps, {
+          review: Object.assign({}, prevReview, {
+            state: 'dismissed',
+            dismissed_at: new Date().toISOString(),
+          }),
+        }),
+        rev: (rec.rev || 0) + 1,
+      });
+      await putRecord(collection, next);
+      await refreshAfterSave(`Dismissed ${collection}/${rec.id} (reversible in Handled).`);
+    },
+    onRestoreNeedsCheck: async (collection, rec) => {
+      const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+      const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+      const next = Object.assign({}, rec, {
+        properties: Object.assign({}, prevProps, {
+          review: Object.assign({}, prevReview, {
+            state: 'open',
+            dismissed_at: null,
+          }),
+        }),
+        rev: (rec.rev || 0) + 1,
+      });
+      await putRecord(collection, next);
+      await refreshAfterSave(`Restored ${collection}/${rec.id} to Review Inbox.`);
+    },
+    onResolveComment: async (c) => {
+      await putRecord('comments', Object.assign({}, c, { status: 'resolved', rev: (c.rev || 0) + 1 }));
+      await refreshAfterSave(`Resolved comment ${c.id}.`);
+    },
+    onSnoozeReviewItem: async (collection, rec, info) => {
+      const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+      const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+      const isUnsnooze = !info || !info.snoozed_until;
+      const prevCount = Number(prevReview.snooze_count || 0) || 0;
+      const nextCount = isUnsnooze ? prevCount : Math.max(prevCount + 1, Number(info.snooze_count || 0) || 0);
+      const next = Object.assign({}, rec, {
+        properties: Object.assign({}, prevProps, {
+          review: Object.assign({}, prevReview, {
+            snoozed_until: isUnsnooze ? null : String(info.snoozed_until),
+            snooze_count: nextCount,
+          }),
+        }),
+        rev: (rec.rev || 0) + 1,
+      });
+      await putRecord(collection, next);
+      await refreshAfterSave(
+        isUnsnooze
+          ? `Unsnoozed ${collection}/${rec.id} back to Review Inbox.`
+          : `Snoozed ${collection}/${rec.id} until ${String(info.snoozed_until).slice(0, 10)}.`,
+      );
+    },
+    onUndoAction: async (snapshots) => {
+      for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+        if (!snap || !snap.collection || !snap.rec || !snap.rec.id) continue;
+        const nextRev = getLatestRecordRev(snap.collection, snap.rec.id, snap.rec.rev) + 1;
+        await putRecord(snap.collection, Object.assign({}, snap.rec, { rev: nextRev }));
+      }
+      await refreshAfterSave('Undid last review action.');
+    },
+    onOpenRecord: (collection, rec) => {
+      if (!rec) return;
+      if (collection === 'items' || collection === 'relations' || collection === 'boardels') {
+        state.selectedReviewRecord = null;
+        state.selectedId = rec.id;
+      } else {
+        state.selectedId = null;
+        state.selectedReviewRecord = { collection, rec };
+      }
+      renderInspector();
+    },
+  });
+  el.reviewWrap.appendChild(card);
+  if (restoreInboxFocus && typeof card.focus === 'function') {
+    try {
+      card.focus({ preventScroll: true });
+    } catch {
+      card.focus();
+    }
+  }
+}
+
 function syncPublisherView() {
   if (!el.publisherWrap) return;
   const isPub = state.surface === 'publisher';
   const isStage2 = state.surface === 'stage2';
-  el.canvasWrap.hidden = isPub || isStage2;
+  const isReview = state.surface === 'review';
+  el.canvasWrap.hidden = isPub || isStage2 || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
-  el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2);
+  if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
+  el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isReview);
   el.btnViewPublisher?.classList.toggle('active', isPub);
   el.btnViewStage2?.classList.toggle('active', isStage2);
-  if ((isPub || isStage2) && state.tool === 'ink') {
+  el.btnViewReview?.classList.toggle('active', isReview);
+  if ((isPub || isStage2 || isReview) && state.tool === 'ink') {
     setTool('select');
   }
   const inkBtn = document.getElementById('tool-ink');
-  if (inkBtn) inkBtn.setAttribute('aria-pressed', !isPub && !isStage2 && state.tool === 'ink' ? 'true' : 'false');
+  if (inkBtn) {
+    inkBtn.setAttribute('aria-pressed', !isPub && !isStage2 && !isReview && state.tool === 'ink' ? 'true' : 'false');
+  }
+  if (isReview) {
+    renderReviewView();
+    return;
+  }
   if (isStage2) {
     stage2Workspace?.load();
     return;
@@ -1809,6 +2175,14 @@ if (el.btnViewStage2) {
     state.surface = 'stage2';
     syncPublisherView();
     setStatus('Switched to Stage 2 Layouts & Chrome view.');
+  };
+}
+
+if (el.btnViewReview) {
+  el.btnViewReview.onclick = () => {
+    state.surface = 'review';
+    syncPublisherView();
+    setStatus('Switched to Review Inbox view.');
   };
 }
 

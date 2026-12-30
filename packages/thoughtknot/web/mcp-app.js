@@ -1414,6 +1414,23 @@
             setStatus('Snooze failed: ' + (err?.message || err));
           }
         },
+        onRerender: () => renderAll(),
+        onUndoAction: async (snapshots) => {
+          let lastSnap = null;
+          for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+            if (!snap || !snap.collection || !snap.rec || !snap.rec.id) continue;
+            const list = getStoreList(snap.collection);
+            const cur = Array.isArray(list) ? list.find((r) => r && r.id === snap.rec.id) : null;
+            const nextRev = Math.max(Number(cur?.rev || 0), Number(snap.rec.rev || 0)) + 1;
+            const res = await callTool('thoughtknot_app_save', {
+              collection: snap.collection,
+              record: Object.assign({}, snap.rec, { rev: nextRev }),
+            });
+            lastSnap = res.structuredContent;
+          }
+          if (lastSnap) applySnapshot(lastSnap);
+          setStatus('Undid last review action.');
+        },
         onOpenRecord: (collection, rec) => openDrawer(collection, rec),
       });
       root.appendChild(card);
