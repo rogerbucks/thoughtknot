@@ -140,7 +140,8 @@ export function createStudioMcpHandler({
         : isDev
           ? new AppSettingsStore({ configDir: path.join(path.resolve(resolvedVaultRoot), '.dev-config') })
           : new AppSettingsStore());
-  const runtime = getRuntimeInfo({ devMode: isDev, hotReload: Boolean(hotReload), releaseDir });
+  const https = Boolean(appSettings?.getSettings().tlsCertPath);
+  const runtime = getRuntimeInfo({ devMode: isDev, hotReload: Boolean(hotReload), releaseDir, https });
   const vaultExistedBeforeBoot = fs.existsSync(path.resolve(resolvedVaultRoot));
   const getSetupStatus =
     injectedGetSetupStatus ||

@@ -70,7 +70,17 @@ export const SERVER_INFO = Object.freeze({
   icons: APP_ICONS,
 });
 
-export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir = null } = {}) {
+/**
+ * Where the user's own app is, so a link from an assistant's window opens the right page. Passkeys need `localhost`.
+ * A test plugin gives none unless its port is set, because the usual port is the app with the user's real notes.
+ */
+function readAppAddress(devMode, https) {
+  const port = Number(process.env.THOUGHTKNOT_PORT) || 0;
+  if (devMode && !port) return '';
+  return `${https ? 'https' : 'http'}://localhost:${port || 8787}`;
+}
+
+export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir = null, https = false } = {}) {
   const meta = readReleaseMetadata(releaseDir);
   const version = typeof meta?.version === 'string' && meta.version.trim() ? meta.version.trim() : PKG_VERSION;
   const releaseTag =
@@ -86,8 +96,7 @@ export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir 
     releaseTag,
     commit,
     hotReload: Boolean(hotReload),
-    // Where the user's own app is, so a link from an assistant's window opens the right page.
-    port: Number(process.env.THOUGHTKNOT_PORT) || 8787,
+    appAddress: readAppAddress(devMode, https),
   };
 }
 
