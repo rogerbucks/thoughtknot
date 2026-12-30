@@ -5,6 +5,7 @@ import { BUILTIN_TYPES } from './type-registry-defs.mjs';
 export { BUILTIN_TYPES };
 
 const VALID_GROUPS = new Set(['workspace', 'later', 'mission', 'system']);
+const VALID_ROLES = new Set(['element', 'container', 'lens']);
 const VALID_FIELD_TYPES = new Set(['text', 'textarea', 'number', 'date', 'select', 'boolean', 'tags']);
 const VALID_CITABLE = new Set(['research', 'planning', false]);
 const TRUST_OPT_OUT_IDS = new Set([
@@ -75,6 +76,10 @@ function normalizeTypeDef(def) {
   if (!VALID_CITABLE.has(citable)) {
     throw new TypeError(`Type "${id}" has invalid citable value: "${String(citable)}".`);
   }
+  const role = def.role === undefined ? 'element' : String(def.role);
+  if (!VALID_ROLES.has(role)) {
+    throw new TypeError(`Type "${id}" has invalid role: "${role}".`);
+  }
   const rawFields = Array.isArray(def.fields) ? def.fields : [];
   const fields = Object.freeze(rawFields.map((f) => normalizeField(f, id)));
   const out = {
@@ -82,6 +87,7 @@ function normalizeTypeDef(def) {
     label: String(def.label || id),
     icon: String(def.icon || '📄'),
     group,
+    role,
     readable: Boolean(def.readable),
     writable: Boolean(def.writable),
     liveMission: Boolean(def.liveMission),
@@ -90,6 +96,9 @@ function normalizeTypeDef(def) {
     trusted: def.trusted === undefined ? !TRUST_OPT_OUT_IDS.has(id) : Boolean(def.trusted),
     fields,
   };
+  if (typeof def.defaultLayout === 'string' && def.defaultLayout) {
+    out.defaultLayout = def.defaultLayout;
+  }
   if (typeof def.liveOrder === 'number' && Number.isFinite(def.liveOrder)) {
     out.liveOrder = def.liveOrder;
   }
@@ -114,6 +123,16 @@ for (const builtin of BUILTIN_TYPES) {
 export function getTypeDef(id) {
   if (typeof id !== 'string' || !id) return null;
   return registry.get(id) || null;
+}
+
+/** Returns the canonical node role ('element' | 'container' | 'lens') for a collection. */
+export function roleForCollection(collection) {
+  return getTypeDef(collection)?.role || 'element';
+}
+
+/** Returns the canonical defaultLayout for a container collection, or null if none. */
+export function defaultLayoutForCollection(collection) {
+  return getTypeDef(collection)?.defaultLayout || null;
 }
 
 /** Lists registered type definitions matching an optional property filter object. */

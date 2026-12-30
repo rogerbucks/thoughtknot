@@ -48,7 +48,7 @@ function stripEsmModule(src) {
 function inlineTypeRegistry() {
   const defs = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_DEFS_PATH, 'utf8'));
   const reg = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_PATH, 'utf8'));
-  return `(function () {\n${defs}\n${reg}\n  window.__TK_TYPE_REGISTRY__ = { BUILTIN_TYPES, registerDataType, getTypeDef, listTypes, deriveCollectionLists, buildDefaultRecord, extractSearchableText, getQueryableFieldKeys };\n})();`;
+  return `(function () {\n${defs}\n${reg}\n  window.__TK_TYPE_REGISTRY__ = { BUILTIN_TYPES, registerDataType, getTypeDef, listTypes, deriveCollectionLists, buildDefaultRecord, extractSearchableText, getQueryableFieldKeys, roleForCollection, defaultLayoutForCollection };\n})();`;
 }
 
 function inlineViewRegistry() {

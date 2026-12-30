@@ -9,6 +9,7 @@ import { canonicalJson } from './core-repo-helpers.mjs';
 import { unsealBuffer } from './crypto-vault.mjs';
 import { makeLegacyIdResolver, writeCanonicalBundleFiles } from './legacy-migrate-util.mjs';
 import { getLatestSchemaVersion } from './sqlite-migrations.mjs';
+import { defaultLayoutForCollection, listTypes, roleForCollection } from './type-registry.mjs';
 import {
   ALL_COLLECTIONS,
   LIFECYCLE_STATUSES,
@@ -20,8 +21,6 @@ import {
   isValidIsoDateTime,
 } from './schema.mjs';
 
-const CONTAINER_COLS = new Set(['topics', 'pages', 'containers', 'missions', 'sections']);
-const LENS_COLS = new Set(['livelists']);
 const VALID_SPANS = new Set(['text_block_range', 'region_box', 'card_block', 'media_time']);
 const HEX64_RE = /^[a-f0-9]{64}$/;
 const MIME_MAP = {
@@ -101,7 +100,7 @@ function readZoneBlobBytes(zoneDir, relPath, { isPrivate, masterKey }) {
 }
 
 function extractNodeRecord({ collection, id, record, nodeId, privacyTier, fallbackTs }) {
-  const role = CONTAINER_COLS.has(collection) ? 'container' : LENS_COLS.has(collection) ? 'lens' : 'element';
+  const role = roleForCollection(collection);
   const createdAt = normalizeIso(record.control?.created_at || record.createdAt || record.ts, fallbackTs);
   const updatedAt = normalizeIso(record.control?.updated_at || record.updatedAt || createdAt, createdAt);
   const { trustStatus, verifiedAt } = normalizeTrust(record, updatedAt);
@@ -124,7 +123,7 @@ function extractNodeRecord({ collection, id, record, nodeId, privacyTier, fallba
       : 'active',
     trust_status: trustStatus,
     verified_at: verifiedAt,
-    default_layout: record.default_layout ?? null,
+    default_layout: record.default_layout ?? defaultLayoutForCollection(collection),
     representations: canonicalJson(isPlainObject(record.representations) ? record.representations : {}),
     content_json: canonicalJson(role === 'lens' ? {} : record),
     properties_json: canonicalJson(props),
@@ -189,7 +188,8 @@ function collectBlobsForRecord(nodeId, record, ctx) {
 function mapEdgesAndPlacements(rawRelations, rawPlacements, idByLegacy, nodeIds, fallbackTs) {
   const edges = [];
   const placements = [];
-  const resolveId = makeLegacyIdResolver(idByLegacy, nodeIds, CONTAINER_COLS);
+  const containerCols = new Set(listTypes({ role: 'container' }).map((t) => t.id));
+  const resolveId = makeLegacyIdResolver(idByLegacy, nodeIds, containerCols);
   for (const { id, record } of rawRelations) {
     const fromId = resolveId(record.from || record.from_id, record.from_collection || null, false);
     const toId = resolveId(record.to || record.to_id, record.to_collection || null, false);

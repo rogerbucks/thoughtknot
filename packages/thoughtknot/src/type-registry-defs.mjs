@@ -25,6 +25,13 @@ const BASE_WORK_FIELDS = [
   tags(),
 ];
 
+const LAYOUTS = ['spatial', 'flow', 'columns', 'grid', 'table', 'timeline', 'kanban', 'document'];
+const CONTAINER_FIELDS = [
+  sel('default_layout', 'Layout', LAYOUTS, { queryable: true }),
+  sel('default_chrome', 'Chrome', ['unbounded', 'whisper', 'boxed'], { queryable: true }),
+  sel('nesting_style', 'Nesting', ['flush', 'indented'], { queryable: true }),
+];
+
 const mkType = (id, label, icon, group, opts, fields) => ({
   id,
   label,
@@ -36,17 +43,20 @@ const mkType = (id, label, icon, group, opts, fields) => ({
   citable: opts.cite || false,
   revChecked: Boolean(opts.rev),
   trusted: Boolean(opts.trust),
+  role: opts.ctr ? 'container' : opts.lens ? 'lens' : 'element',
+  ...(opts.ctr ? { defaultLayout: opts.ctr } : {}),
   ...(opts.liveOrder !== undefined ? { liveOrder: opts.liveOrder } : {}),
   fields,
 });
 
-// Flags: r=readable, w=writable, live=LIVE_MISSION_STORES, cite='research'|'planning', rev=REV_CHECKED, trust=TRUSTED
+// Flags: r=readable, w=writable, live=LIVE_MISSION_STORES, cite='research'|'planning', rev=REV_CHECKED, trust=TRUSTED, ctr=defaultLayout, lens=1
 export const BUILTIN_TYPES = [
   // Workspace collections (17)
-  mkType('topics', 'Topics', '🗂', 'workspace', { r: 1, w: 1, rev: 1 }, [
+  mkType('topics', 'Topics', '🗂', 'workspace', { r: 1, w: 1, rev: 1, ctr: 'spatial' }, [
     txt('name', 'Name', { required: true, searchable: true }),
     area('description', 'Description', { searchable: true }),
     sel('status', 'Status', LIFE_ENUM, { queryable: true }),
+    ...CONTAINER_FIELDS,
     tags(),
   ]),
   mkType('items', 'Notes & Items', '📝', 'workspace', { r: 1, w: 1, cite: 'research', rev: 1, trust: 1 }, [
@@ -104,17 +114,19 @@ export const BUILTIN_TYPES = [
     txt('name', 'Name', { searchable: true }),
     txt('kind', 'Kind', { queryable: true }),
   ]),
-  mkType('pages', 'Pages', '📰', 'workspace', { r: 1, w: 1, cite: 'research', rev: 1 }, [
+  mkType('pages', 'Pages', '📰', 'workspace', { r: 1, w: 1, cite: 'research', rev: 1, ctr: 'flow' }, [
     txt('title', 'Title', { required: true, searchable: true }),
     txt('preset_id', 'Preset', { queryable: true }),
     area('summary', 'Summary', { searchable: true }),
     sel('status', 'Status', LIFE_ENUM, { queryable: true }),
+    ...CONTAINER_FIELDS,
     tags(),
   ]),
-  mkType('containers', 'Containers', '📦', 'workspace', { rev: 1 }, [
+  mkType('containers', 'Containers', '📦', 'workspace', { r: 1, w: 1, rev: 1, ctr: 'flow' }, [
     txt('title', 'Title', { required: true, searchable: true }),
     txt('kind', 'Kind', { queryable: true }),
     area('summary', 'Description', { searchable: true }),
+    ...CONTAINER_FIELDS,
   ]),
   mkType('comments', 'Comments', '💬', 'workspace', { r: 1, w: 1, rev: 1 }, [
     txt('kind', 'Kind', { queryable: true }),
@@ -159,11 +171,12 @@ export const BUILTIN_TYPES = [
     num('x', 'X', { unit: 'px' }),
     num('y', 'Y', { unit: 'px' }),
   ]),
-  mkType('sections', 'Sections', '§', 'later', { r: 1 }, [
+  mkType('sections', 'Sections', '§', 'later', { r: 1, w: 1, ctr: 'flow' }, [
     txt('title', 'Title', { required: true, searchable: true }),
     area('summary', 'Summary', { searchable: true }),
+    ...CONTAINER_FIELDS,
   ]),
-  mkType('livelists', 'Live Lists', '📋', 'later', { r: 1, w: 1 }, [
+  mkType('livelists', 'Live Lists', '📋', 'later', { r: 1, w: 1, lens: 1 }, [
     txt('title', 'Title', { required: true, searchable: true }),
     area('summary', 'Description', { searchable: true }),
   ]),
@@ -192,10 +205,11 @@ export const BUILTIN_TYPES = [
     txt('title', 'Title', { searchable: true }),
     txt('source_id', 'Source ID'),
   ]),
-  mkType('missions', 'Missions', '🚀', 'later', { r: 1 }, [
+  mkType('missions', 'Missions', '🚀', 'later', { r: 1, w: 1, ctr: 'flow' }, [
     txt('name', 'Name', { required: true, searchable: true }),
     area('goal', 'Goal', { searchable: true }),
     sel('status', 'Status', LIFE_ENUM, { queryable: true }),
+    ...CONTAINER_FIELDS,
   ]),
 
   // Mission collections (15) — all liveMission, readable, and writable
