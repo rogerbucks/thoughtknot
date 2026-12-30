@@ -18,6 +18,8 @@ import {
 } from '../src/mcp-stage2-bundle.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const WEB_DIR = path.resolve(new URL('../web', import.meta.url).pathname);
 const SRC_DIR = path.resolve(new URL('../src', import.meta.url).pathname);
 

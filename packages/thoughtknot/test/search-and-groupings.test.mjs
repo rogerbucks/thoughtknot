@@ -14,6 +14,8 @@ import {
 } from '../web/research-groupings-ui.js';
 import { evaluateClientSearch, renderSearchFilterBar } from '../web/search-filter-ui.js';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }

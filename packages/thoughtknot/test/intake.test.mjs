@@ -14,6 +14,8 @@ import { VaultStore } from '../src/vault-store.mjs';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const INTAKE_CLI = path.resolve(THIS_DIR, '..', 'src', 'intake.mjs');
 

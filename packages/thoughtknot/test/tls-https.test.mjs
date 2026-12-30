@@ -9,6 +9,8 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { generateLocalTlsCert, loadTlsOptions } from '../src/tls-setup.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }

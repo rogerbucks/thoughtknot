@@ -8,6 +8,8 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { deriveCollectionLists } from '../src/type-registry.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 function makeMemoryKeyProvider() {
   let key = null;
   return {

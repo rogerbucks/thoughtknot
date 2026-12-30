@@ -13,6 +13,8 @@ import { APP_URI, SERVER_INFO, resolveDefaultVaultRoot } from '../src/mcp-html.m
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 const REPO_ROOT = path.resolve(PKG_DIR, '..', '..');
 

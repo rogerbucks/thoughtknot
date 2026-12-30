@@ -8,6 +8,8 @@ import { buildInkRegionSpan, selectStrokesInBox } from '../src/ink-region.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 test('Ink lasso region selection isolates only circled strokes and emits a valid region_box span', () => {
   const boardels = [
     {

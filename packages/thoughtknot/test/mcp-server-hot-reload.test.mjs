@@ -5,6 +5,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { createHotReloadDispatcher } from '../src/mcp-server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 let bumpCounter = 1;
 
 function writeModule(filePath, content) {

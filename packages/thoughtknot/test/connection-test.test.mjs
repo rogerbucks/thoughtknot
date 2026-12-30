@@ -10,6 +10,8 @@ import { buildMcpAppHtml, createStudioMcpHandler } from '../src/mcp-handlers.mjs
 import { Refusal } from '../src/schema.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 
 function makeTempDir(prefix) {

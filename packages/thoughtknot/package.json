@@ -21,6 +21,7 @@
     "db:rehearsal": "node src/db-rehearsal.mjs",
     "migrate-legacy": "node src/legacy-migrate.mjs",
     "test:ui-smoke": "node scripts/ui-smoke-check.mjs",
+    "test:one": "node ../../scripts/run-ceiling.mjs node --test",
     "test": "node ../../scripts/run-ceiling.mjs node --test test/*.test.mjs"
   },
   "dependencies": {

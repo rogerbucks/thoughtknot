@@ -17,6 +17,8 @@ import {
 } from '../src/workback-planner.mjs';
 import { wbIsoDate } from '../src/workback-graph.mjs';
 
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
 const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 const SRC_DIR = path.join(PKG_DIR, 'src');
 const WEB_DIR = path.join(PKG_DIR, 'web');
