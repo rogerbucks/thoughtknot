@@ -553,6 +553,16 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+.tk-key-change-status.is-ok {
+  color: var(--tks-ok);
+  font-weight: 600;
+}
+
+.tk-key-change-status.is-warn {
+  color: var(--tks-warn);
+  font-weight: 600;
+}
+
 .tk-settings-foot-actions {
   display: flex;
   align-items: center;

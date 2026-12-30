@@ -39,11 +39,11 @@ All MCP tools operate strictly on `zone = "research"` (Tier 2). Any attempt to a
 | Save a Watcher | `thoughtknot_save_watcher` | Creates or updates a Watcher (`templateId` and/or `watcher`). Enforces HTTPS host allowlist and defaults `enabled: false`. **Host-approval gate:** AI calls cannot set `enabled: true` or change `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, or `working_ttl_days` (requires local host UI approval; `email_to` is also checked against the host allowlist when configured). |
 | Run Watchers | `thoughtknot_run_watcher` | Runs one Watcher (`watcherId`) or all due enabled Watchers (`force` optional) into `sources/` (`not checked`). |
 
-### App-only MCP tools (8, `_meta.ui.visibility: ['app']`)
+### App-only MCP tools (9, `_meta.ui.visibility: ['app']`)
 
 Reserved for the local UI host and not exposed to models directly: `thoughtknot_app_snapshot`, `thoughtknot_app_save`,
 `thoughtknot_app_restore`, `thoughtknot_app_delete`, `thoughtknot_backup_status`, `thoughtknot_backup_now`,
-`thoughtknot_core_request`, and `thoughtknot_test_connection`.
+`thoughtknot_core_request`, `thoughtknot_test_connection`, and `thoughtknot_change_fastmail_key`.
 
 ### Fail-closed `external-research` scope profile
 

@@ -121,7 +121,7 @@ engine, migrations, backup CLI, and tests check each change for you.
 ## Content model & container authoring
 
 ThoughtKnot separates canonical data from arrangement (`Content != Placement != Layout`) across `THOUGHTKNOT_TOOLS`
-(**31 total: 23 AI-callable, 8 app-only**):
+(**32 total: 23 AI-callable, 9 app-only**):
 
 - **Three roles (`006_container_roles.sql`):**
   - **Elements (`role="element"`):** reusable content records (`note`, `items`, `media`). Creating a note via

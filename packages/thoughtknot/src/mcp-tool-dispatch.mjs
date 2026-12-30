@@ -27,6 +27,7 @@ import {
 } from './mcp-scope.mjs';
 import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText } from './mcp-text-format.mjs';
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
+import { handleChangeFastmailKeyTool } from './secret-prompt.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
 
@@ -330,6 +331,7 @@ const TOOL_HANDLERS = [
   handlePublisherToolCall,
   handleReferenceTools,
   handleConnectionTestTool,
+  handleChangeFastmailKeyTool,
   handleWatcherToolCall,
   handleWorkbackToolCall,
   handleAppWriteTools,
