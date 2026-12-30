@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { formatVaultMove, runInstall } from '../../../scripts/plugin-release.mjs';
 import { JOBS, serviceVault } from '../../../scripts/plugin-services.mjs';
 import { moveScratchVault, settleInterruptedMove } from '../../../scripts/plugin-vault-move.mjs';
 import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
@@ -25,7 +26,18 @@ function removeAll(dir) {
 }
 
 /** A home folder like the real one: vault and start-up script in scratch, and every part naming that vault. */
-function scratchHome(t, { scriptLine = '', withPrivate = false, watcherVault, setting = {}, ...macOptions } = {}) {
+function scratchHome(
+  t,
+  {
+    scriptLine = '',
+    withPrivate = false,
+    watcherVault,
+    watcherScript,
+    backupTo = 'backups',
+    setting = {},
+    ...macOptions
+  } = {},
+) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-vault-move-')));
   t.after(() => removeAll(home));
   const from = path.join(home, '.gemini', 'antigravity', 'scratch', 'my-mission');
@@ -55,10 +67,13 @@ function scratchHome(t, { scriptLine = '', withPrivate = false, watcherVault, se
   put(script, text, 0o750);
   const settings = path.join(home, '.config', 'thoughtknot', 'thoughtknot.json');
   put(settings, JSON.stringify({ vaultRoot: '~/.gemini/antigravity/scratch/my-mission', theme: 'dark', ...setting }));
+  const watch = path.join(home, 'watch.sh');
+  put(watch, `#!/bin/bash\nexec node ${REPO_ROOT}/${WATCHERS.script} --vault ${from}\n`);
+  const watcherArgs = ['node', `${REPO_ROOT}/${WATCHERS.script}`, `--vault=${watcherVault || from}`];
   const mac = fakeMac(t, {
     webArgs: ['/bin/bash', script],
-    backupArgs: ['node', `${REPO_ROOT}/${BACKUP.script}`, '--vault', from, '--backup-root', `${from}/backups`],
-    jobArgs: { watchers: ['node', `${REPO_ROOT}/${WATCHERS.script}`, `--vault=${watcherVault || from}`] },
+    backupArgs: ['node', `${REPO_ROOT}/${BACKUP.script}`, '--vault', from, '--backup-root', `${from}/${backupTo}`],
+    jobArgs: { watchers: watcherScript ? ['/bin/bash', '-l', watch] : watcherArgs },
     plistExtra: { StandardOutPath: `${from}/web.log` },
     ...macOptions,
   });
@@ -85,7 +100,7 @@ function scratchHome(t, { scriptLine = '', withPrivate = false, watcherVault, se
     modes: ['research.sqlite', 'research', 'research/inbox'].map((rel) => fs.statSync(path.join(from, rel)).mode),
     bin: fs.existsSync(path.join(home, '.thoughtknot', 'bin', 'run_web.sh')),
   });
-  return { home, from, to, script, settings, mac, move, titles, state };
+  return { env, home, from, to, script, settings, mac, move, titles, state };
 }
 
 test('the vault, its start-up script and every setting move, and the old vault is kept read-only', (t) => {
@@ -136,6 +151,8 @@ test('nothing stops while another program has the vault open, or when a setting 
     [{ scriptLine: 'cd ../..' }, /depends on the folder/],
     [{ scriptLine: '. "${THOUGHTKNOT_VAULT_ROOT}/backend/.env"' }, /depends on the folder/],
     [{ scriptLine: 'PATH="$HOME/.gemini/antigravity/scratch/bin:$PATH"' }, /depends on the folder/],
+    [{ watcherScript: true }, /names the old vault/],
+    [{ backupTo: 'mine' }, /does not move with the vault/],
     [{ setting: { tlsCertPath: '~/.gemini/antigravity/scratch/my-mission/cert.pem' } }, /tlsCertPath/],
   ];
   for (const [options, why] of cases) {
@@ -249,6 +266,49 @@ test('the next install undoes or finishes a move that a crash stopped', (t) => {
   assert.deepEqual(half.state(), half.before);
   assert.deepEqual(half.titles(half.from), ['Kept']);
   assert.equal(half.move().moved, true, 'and the move works the next time');
+});
+
+test('plugin:install moves the vault, and first settles a move that a crash stopped', (t) => {
+  // On the first install, a program opens the vault once the move has begun.
+  let checks = 0;
+  const h = scratchHome(t, { inUse: () => (++checks === 2 ? ['999'] : []) });
+  // Just enough of a source folder to install, with the real app code behind it.
+  const sourceDir = path.join(h.home, 'source');
+  for (const dir of ['packages/thoughtknot', 'plugins/thoughtknot']) {
+    fs.cpSync(path.join(REPO_ROOT, dir), path.join(sourceDir, dir), {
+      recursive: true,
+      filter: (file) => !['node_modules', 'test'].includes(path.basename(file)),
+    });
+  }
+  // Node finds the packages here, above the releases folder, so they need no copy.
+  fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(h.home, 'node_modules'));
+  const releasesDir = path.join(h.home, 'pool');
+  const common = { sourceDir, releasesDir, skipNpmInstall: true, ctx: h.mac.ctx, home: h.home, env: h.env };
+  const install = (tag) => runInstall({ ...common, tag, backupDir: path.join(h.home, 'copies') });
+
+  const journal = path.join(h.home, '.thoughtknot', 'vault-move.json');
+  const jobs = JOBS.map((job) => job.name);
+  const releaseDir = REPO_ROOT;
+  const undone = { to: h.to, staging: `${h.to}.new-1`, stamp: '1', releaseDir, jobs, modes: [], originals: [] };
+  fs.writeFileSync(path.join(h.to, 'research', 'late.txt'), 'added after the crash');
+  fs.writeFileSync(journal, JSON.stringify({ ...undone, settled: false }));
+
+  const settledFirst = /was undone\. .*vault\.failed-1, and may hold notes.*/.source;
+  assert.throws(() => install('v0'), new RegExp(`${settledFirst}the vault did not move\\. Another program`));
+  fs.mkdirSync(path.join(h.to, 'research'), { recursive: true });
+  fs.rmSync(`${h.to}.failed-1`, { recursive: true });
+  fs.writeFileSync(path.join(h.to, 'research', 'late.txt'), 'added after the crash');
+  fs.writeFileSync(
+    journal,
+    JSON.stringify({ ...undone, releaseDir: path.join(releasesDir, 'releases', 'v0'), settled: false }),
+  );
+  const result = install('v1');
+  assert.equal(result.vaultMove.moved, true);
+  assert.deepEqual(h.titles(h.to), ['Kept']);
+  const report = formatVaultMove(result);
+  assert.match(report, /was undone\. The old set-up is back.*vault\.failed-1, and may hold notes.*VAULT MOVED to/);
+  assert.equal(fs.existsSync(path.join(`${h.to}.failed-1`, 'research', 'late.txt')), true);
+  assert.equal(formatVaultMove(install('v2')), '', 'nothing left to report');
 });
 
 test('a vault outside the scratch folder stays where it is', (t) => {

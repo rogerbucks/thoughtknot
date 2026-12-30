@@ -103,7 +103,18 @@ function planJob(ctx, job, where) {
   const after = structuredClone(before);
   const extra = [];
   const args = (before.ProgramArguments || []).map(String);
-  const script = job.name === 'web' ? readLaunchScript(args) : null;
+  const web = job.name === 'web';
+  // Another job's script can come after shell options, and it only has to be read, so look at every argument.
+  const launch = web ? readLaunchScript(args) : args.map((arg) => readLaunchScript([arg])).find(Boolean);
+  const script = web ? launch : null;
+  if (launch && !script) {
+    const text = [launch.file, ...launch.lines.filter((line) => !isComment(line))].join('\n');
+    if (names.some((name) => text.includes(Buffer.from(name, 'utf8').toString('latin1'))) || text.includes(SCRATCH)) {
+      throw new Error(
+        `${job.label} is started by ${launch.file}, which names the old vault. Change that script first.`,
+      );
+    }
+  }
   let scriptTo = null;
   if (script) {
     scriptTo = names.some((name) => isInside(name, script.file))
@@ -127,6 +138,10 @@ function planJob(ctx, job, where) {
     const [, flag, value] = /^(--[a-z-]+)=(.*)$/.exec(arg) || [null, args[i - 1], arg];
     if (flag !== '--vault' && !BACKUP_FLAGS.includes(flag)) return arg;
     if (flag === '--vault' && !names.includes(value)) throw new Error(`${job.label} uses another vault, ${value}.`);
+    // Only the usual folder is copied, so another one would lose its history.
+    if (flag !== '--vault' && moved(value) !== value && moved(value) !== path.join(to, 'backups')) {
+      throw new Error(`${job.label} keeps its backups in ${value}, which does not move with the vault.`);
+    }
     return arg.slice(0, arg.length - value.length) + moved(value);
   });
   if (names.includes(before.EnvironmentVariables?.[SETTING])) after.EnvironmentVariables[SETTING] = to;
@@ -344,22 +359,23 @@ export function moveScratchVault(releaseDir, ctx, { home = os.homedir(), backupD
 
 /**
  * Finishes or undoes a move that never ended, such as after a power cut. Call it before anything reads the live vault.
- * Throws if that fails, and keeps the journal so the next try can do it.
+ * Throws if that fails, and keeps the journal so the next try can do it. Returns what it did, or ''.
  */
 export function settleInterruptedMove(ctx, { home = os.homedir() } = {}) {
   const file = journalFile(home);
-  if (!fs.existsSync(file)) return;
+  if (!fs.existsSync(file)) return '';
   const journal = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!journal.settled) {
     const result = putBack(ctx, home, journal);
     if (fs.existsSync(file)) throw new Error(`An earlier vault move stopped half-way. ${result}`);
-    return;
+    return `An earlier vault move had stopped half-way, so it was undone. ${result}`;
   }
   // Every setting already names the new vault, so only the services may be missing.
   for (const job of JOBS.filter(({ name }) => journal.jobs.includes(name)).reverse()) {
     if (describe(ctx, job) === null) startJob(ctx, job);
   }
   fs.rmSync(file, { force: true });
+  return `An earlier vault move had stopped just before its end, so it was finished. The vault is ${journal.to}.`;
 }
 
 /** Every step runs even if an earlier one fails, because the services have to come back. Returns what to report. */
