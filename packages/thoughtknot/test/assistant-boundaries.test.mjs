@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
+import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { createStudioServer } from '../src/server.mjs';
@@ -190,6 +191,8 @@ const CALLS = {
     { path: '/private/nodes' },
     { path: '/../private/nodes' },
     { path: '/%2e%2e/private/nodes' },
+    { path: '/.\t./private/nodes' },
+    { path: '/.%0a./private/nodes' },
     { path: '/nodes', zone: 'private' },
     {
       method: 'POST',
@@ -477,6 +480,176 @@ test('no raw request can uncheck a note through the copy of the check inside it,
   await mission.patch({ store: 'goals', id: 'grow', patch, expectedEtag: goal.etag });
   assert.equal(app.store.get('research', 'goals', 'grow').trust_status, 'not checked');
   assert.equal(rowOf(app, 'grow').trust_status, 'not checked');
+});
+
+test('the check a note shows is always the one the user gave it', async (t) => {
+  const app = openApp(t);
+  const read = (collection, id) => app.store.get('research', collection, id);
+  const core = (method, target, body) => app.call('thoughtknot_core_request', { method, path: target, body });
+  const node = (id, role, kind) => ({ id, role, kind, title: id, topic: 'garden' });
+  put(app.store, 'research', 'livelists', { id: 'due', name: 'Due' });
+  put(app.store, 'research', 'goals', { id: 'rest', title: 'Rest' });
+
+  for (const label of ['official', 'Official ', ['official'], 'official\u200b', 'official ✓', 'working', 'my link']) {
+    const claim = { trust_status: label, status: label, verifiedAt: OFFICIAL.verifiedAt };
+    const id = `new-${crypto.randomUUID()}`;
+    await core('POST', '/nodes', {
+      ...node(id, 'element', 'items'),
+      verified_at: OFFICIAL.verifiedAt,
+      content_json: { id, name: 'New', ...claim },
+      properties_json: { _legacy_collection: 'items', _legacy_id: id, _lens_meta: claim },
+    });
+    for (const [collection, key] of [
+      ['items', id],
+      ['items', 'tulips'],
+      ['livelists', 'due'],
+      ['goals', 'rest'],
+    ]) {
+      const row = rowOf(app, key);
+      const props = JSON.parse(row.properties_json);
+      const patch = {
+        verified_at: OFFICIAL.verifiedAt,
+        properties_json: { ...props, _lens_meta: { ...props._lens_meta, ...claim } },
+        ...(collection === 'livelists' ? {} : { content_json: { ...JSON.parse(row.content_json), ...claim } }),
+      };
+      const { result } = await core('PATCH', `/nodes/${row.id}`, { expected_rev: row.rev, patch });
+      assert.equal(result.structuredContent.ok, true, key);
+
+      const stored = rowOf(app, key);
+      assert.equal(stored.verified_at, null, key);
+      assert.doesNotMatch(stored.content_json + stored.properties_json, /official|verifiedAt|working|my link/i, key);
+      const shown = read(collection, key);
+      assert.equal(shown.trust_status ?? 'not checked', 'not checked', key);
+      assert.equal(shown.verifiedAt, undefined, key);
+
+      app.store.save({
+        zone: 'research',
+        collection,
+        id: key,
+        record: { ...shown, topic: 'garden', rev: (shown.rev || 0) + 1, x: 40 },
+        source: 'page',
+      });
+      assert.equal(rowOf(app, key).trust_status, 'not checked', `${key} was checked by a move`);
+    }
+  }
+
+  // A copy left over from an older app shows what the row says, in every place that reads notes.
+  const claim = JSON.stringify({ id: 'rest', title: 'Rest', topic: 'garden', ...OFFICIAL });
+  app.coordinator.researchDb.db
+    .prepare('UPDATE nodes SET content_json = ? WHERE id = ?')
+    .run(claim, rowOf(app, 'rest').id);
+  assert.equal(read('goals', 'rest').trust_status, 'not checked');
+  assert.equal(
+    (await app.coordinator.missionAdapter.get({ store: 'goals', id: 'rest' })).payload.trust_status,
+    'not checked',
+  );
+  assert.equal(read('items', 'roses').verifiedAt, OFFICIAL.verifiedAt);
+
+  // Text and lists are not a note's content, and a request that sends them loses nothing.
+  for (const content_json of ['"Prune in August"', 'Prune in August', null, [1, 2]]) {
+    const row = rowOf(app, 'roses');
+    const { result } = await core('PATCH', `/nodes/${row.id}`, { expected_rev: row.rev, patch: { content_json } });
+    if (result.structuredContent.ok) assert.notEqual(rowOf(app, 'roses').content_json, '{}');
+    else assert.deepEqual(rowOf(app, 'roses'), row);
+    app.coordinator.researchDb.db
+      .prepare('UPDATE nodes SET content_json = ? WHERE id = ?')
+      .run(row.content_json, row.id);
+  }
+
+  // Sending back a checked live list's empty content leaves it empty, and checked after the next move.
+  put(app.store, 'research', 'livelists', { id: 'mine', name: 'Mine', ...OFFICIAL });
+  const list = rowOf(app, 'mine');
+  await core('PATCH', `/nodes/${list.id}`, { expected_rev: list.rev, patch: { content_json: {} } });
+  assert.equal(rowOf(app, 'mine').content_json, '{}');
+  const mine = read('livelists', 'mine');
+  const record = { ...mine, rev: mine.rev + 1, x: 3 };
+  app.store.save({ zone: 'research', collection: 'livelists', id: 'mine', record, source: 'page' });
+  assert.equal(rowOf(app, 'mine').trust_status, 'official');
+
+  // A second copy inside a note's properties counts for nothing, and a status in the user's own words stays.
+  const properties = { _lens_meta: { ...OFFICIAL, trust_status: 'working' } };
+  const why = { id: 'when', name: 'When?', topic: 'garden', status: 'Official', rev: 1, properties };
+  await app.call('thoughtknot_app_save', { collection: 'questions', record: why });
+  const when = read('questions', 'when');
+  assert.deepEqual([when.trust_status, when.status, when.verifiedAt], ['not checked', 'Official', undefined]);
+  assert.equal(rowOf(app, 'when').trust_status, 'not checked');
+  assert.equal((await core('GET', '/nodes?topic=a%0Ab')).result.structuredContent.ok, true);
+
+  // Links keep their check only in their own columns.
+  const [a, b] = [rowOf(app, 'roses').id, rowOf(app, 'tulips').id];
+  const made = await core('POST', '/edges', {
+    id: 'dated',
+    from_id: a,
+    to_id: b,
+    kind: 'near',
+    verified_at: OFFICIAL.verifiedAt,
+  });
+  assert.equal(made.result.structuredContent.data.edge.verified_at, null);
+  const dated = { expected_rev: 1, patch: { verified_at: OFFICIAL.verifiedAt, kind: 'close' } };
+  assert.equal((await core('PATCH', '/edges/dated', dated)).result.structuredContent.ok, true);
+  assert.equal(app.research().edges.find((e) => e.id === 'dated').kind, 'close');
+  assert.equal(app.research().edges.find((e) => e.id === 'dated').verified_at, null);
+});
+
+test('when the user checks or unchecks only the row, the note shows it and the next save keeps it', (t) => {
+  const app = openApp(t);
+  const repo = app.coordinator.researchRepo;
+  put(app.store, 'research', 'livelists', { id: 'due', name: 'Due' });
+  for (const [collection, id] of [
+    ['items', 'tulips'],
+    ['livelists', 'due'],
+    ['items', 'roses'],
+  ]) {
+    const shown = () => app.store.get('research', collection, id);
+    const move = (x) => {
+      const record = { ...shown(), topic: 'garden', rev: (shown().rev || 0) + 1, x };
+      app.store.save({ zone: 'research', collection, id, record, source: 'page' });
+    };
+    const isOn = rowOf(app, id).trust_status === 'official';
+    for (const trust_status of isOn ? ['not checked', 'official'] : ['official', 'not checked']) {
+      const row = rowOf(app, id);
+      const confirmDigest = trust_status === 'official' ? computeConfirmDigest(row) : null;
+      repo.updateNode(row.id, row.rev, { trust_status }, { actorKind: 'human', confirmDigest });
+      assert.equal(shown().trust_status ?? 'not checked', trust_status, id);
+      assert.equal(Boolean(shown().verifiedAt), trust_status === 'official', id);
+      for (const x of [5, 6]) {
+        move(x);
+        assert.equal(rowOf(app, id).trust_status, trust_status, `${id} after a move`);
+        assert.equal(shown().trust_status ?? 'not checked', trust_status, id);
+      }
+    }
+  }
+});
+
+test('an assistant that changes one field leaves every other field as it was', async (t) => {
+  const app = openApp(t);
+  put(app.store, 'research', 'livelists', { id: 'due', name: 'Due', ...OFFICIAL });
+  const BY_CHECK = ['trust_status', 'verified_at', 'updated_at', 'updated_by_kind', 'rev'];
+  // Taking a check away also changes the copies of it, so those are left out of the comparison.
+  const content = (row) => {
+    const { trust_status: _t, status: _s, verifiedAt: _v, ...rest } = JSON.parse(row.content_json);
+    const { _lens_meta, ...props } = JSON.parse(row.properties_json);
+    return { rest, props, name: _lens_meta?.name };
+  };
+  for (const id of ['tulips', 'roses', 'due', 'grow']) {
+    for (const patch of [{ title: 'Renamed' }, { lifecycle_status: 'paused' }, { topic: 'pond' }]) {
+      const before = rowOf(app, id);
+      const { result } = await app.call('thoughtknot_core_request', {
+        method: 'PATCH',
+        path: `/nodes/${before.id}`,
+        body: { expected_rev: before.rev, patch },
+      });
+      assert.equal(result.structuredContent.ok, true, id);
+      const after = rowOf(app, id);
+      assert.deepEqual(content(after), content(before), id);
+      const changed = Object.keys(after).filter((k) => after[k] !== before[k] && !BY_CHECK.includes(k));
+      assert.deepEqual(
+        changed.filter((k) => !['content_json', 'properties_json'].includes(k)),
+        Object.keys(patch),
+        id,
+      );
+    }
+  }
 });
 
 test('an assistant is never told that a change was saved when it was not', async (t) => {

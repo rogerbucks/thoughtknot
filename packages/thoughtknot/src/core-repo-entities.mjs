@@ -2,6 +2,7 @@
 // blobs/node_blobs, node_goals, and hybrid dataset row queries/materialization (#3115 Slice 2).
 
 import crypto from 'node:crypto';
+import { agreeWithRowOnWrite } from './checked-records.mjs';
 import { assertNodeExists, assertNonEmptyString, assertValidPlacement } from './core-constraints.mjs';
 import {
   DATASET_TABLE_RE,
@@ -48,6 +49,7 @@ export function createEdgeRecord(studioDb, input, ctx) {
     rev: 1,
     created_at: ctx.now,
   };
+  if (ctx.actorKind === 'ai') agreeWithRowOnWrite(row, row);
   if (trustStatus === 'official') {
     const expected = computeConfirmDigest(row);
     if (!ctx.confirmDigest || assertHex64(ctx.confirmDigest, 'confirmDigest') !== expected) {

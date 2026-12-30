@@ -1,7 +1,7 @@
 // Stage 2 Core CRUD and CAS revision update helpers for placements, edges, view_overrides, and ink (#3115 Slice 4).
 
 import crypto from 'node:crypto';
-import { applyOfficialDemotion } from './checked-records.mjs';
+import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
 import {
   assertHex64,
   assertUtcZ,
@@ -209,6 +209,7 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
     }
   }
   applyOfficialDemotion(existing, updates);
+  if (ctx.actorKind === 'ai') agreeWithRowOnWrite(updates, { ...existing, ...updates }, existing);
   const cols = Object.keys(updates);
   if (cols.length === 0) return existing;
   const next = { ...existing, ...updates, rev: existing.rev + 1 };

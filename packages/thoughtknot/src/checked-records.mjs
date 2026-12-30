@@ -16,12 +16,12 @@ const isEmpty = (v) =>
   (Array.isArray(v) && v.length === 0) ||
   (isPlainObject(v) && Object.keys(v).length === 0);
 
-const parse = (raw) => {
+const parse = (raw, other = {}) => {
   try {
     const v = JSON.parse(raw || '{}');
-    return isPlainObject(v) ? v : {};
+    return isPlainObject(v) ? v : other;
   } catch {
-    return {};
+    return other;
   }
 };
 
@@ -44,6 +44,69 @@ function sameColumn(name, before, after) {
   const { _lens_meta: a, ...restA } = parse(before);
   const { _lens_meta: b, ...restB } = parse(after);
   return canonicalJson(restA) === canonicalJson(restB) && sameWords(a || {}, b || {}, NOT_CONTENT);
+}
+
+/** Whether a trust label reads as checked, whatever its case or type. */
+export const saysChecked = (value) => /^\s*official\s*$/i.test(String(value ?? ''));
+
+/** The labels anyone may give a record. Any other text in a trust label is not one, however it looks on screen. */
+const isOpenLabel = (value) => TRUST_LABELS.includes(value) && value !== 'official';
+
+function withoutDates(record) {
+  const { verifiedAt: _a, verified_at: _b, ...rest } = record;
+  return rest;
+}
+
+/**
+ * The row's own columns say whether a record is checked, and when. This gives a record that agrees with them, whatever
+ * the copy of the check inside it claims.
+ */
+export function agreeWithRow(record, row, isAllowed = isOpenLabel) {
+  if (row.trust_status === undefined) return record;
+  const { trust_status: trust, status } = record;
+  if (row.trust_status === 'official') {
+    const label = status !== undefined && (status === trust || status === 'not checked');
+    return {
+      ...record,
+      trust_status: 'official',
+      ...(label ? { status: 'official' } : {}),
+      ...(row.verified_at ? { verifiedAt: row.verified_at } : {}),
+    };
+  }
+  // A status can also be the record's own word, such as "active". It is a trust label only when it reads as one.
+  const isLabel = TRUST_LABELS.includes(status) || (typeof status !== 'string' && saysChecked(status));
+  const badTrust = (trust ?? null) !== null && !isAllowed(trust);
+  const badStatus = (isLabel && !isAllowed(status)) || (badTrust && String(status) === String(trust));
+  const out = badTrust || badStatus ? withoutDates(record) : { ...record };
+  if (badTrust) out.trust_status = row.trust_status;
+  if (badStatus) out.status = row.trust_status;
+  // Without a trust label, a screen would show the status in its place.
+  else if ((trust ?? null) === null && (status ?? null) !== null && !isLabel) out.trust_status = row.trust_status;
+  return out;
+}
+
+/**
+ * Makes what an assistant writes agree with the row it lands in, whose trust columns only the user can set. A label
+ * that the user gave the stored copy may stay. A copy that says nothing about a check is left that way.
+ */
+export function agreeWithRowOnWrite(fields, row, existing = {}) {
+  const tidy = (record, stored) => {
+    if (row.trust_status === 'official') {
+      const claims = BOOKKEEPING.slice(2).some((k) => k in record) || TRUST_LABELS.includes(record.status);
+      return claims ? agreeWithRow(record, row) : record;
+    }
+    const known = [row.trust_status, stored?.trust_status, stored?.status];
+    return withoutDates(agreeWithRow(record, row, (label) => isOpenLabel(label) && known.includes(label)));
+  };
+  if (row.trust_status !== 'official' && 'verified_at' in fields) fields.verified_at = null;
+  // Anything but an object is left as sent, for the usual checks to accept or refuse.
+  const content = fields.content_json ? parse(fields.content_json, null) : null;
+  if (content) fields.content_json = canonicalJson(tidy(content, parse(existing.content_json)));
+  const props = parse(fields.properties_json);
+  if (isPlainObject(props._lens_meta)) {
+    const stored = parse(existing.properties_json)._lens_meta;
+    fields.properties_json = canonicalJson({ ...props, _lens_meta: tidy(props._lens_meta, stored) });
+  }
 }
 
 const isChecked = (record) => (record?.trust_status ?? record?.status) === 'official';
