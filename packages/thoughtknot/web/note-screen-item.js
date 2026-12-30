@@ -42,7 +42,8 @@ export function placeItemBar(ctx, screen) {
   const place = holder ? placeIn(holder.id) : placement;
   const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
   const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run };
-  renderItemPanel(ctx, screen.body.item, panel);
+  screen.fill.item = () => renderItemPanel(ctx, screen.body.item, panel);
+  screen.fill.item();
   const choices = removeChoices(ctx, node, place);
   const word = deleteWord(local, node);
   const remove = barButton(doc, {

@@ -30,6 +30,7 @@ function makeClassList(el) {
 
 function matchesSelector(el, sel) {
   if (!el || !sel) return false;
+  if (sel.includes(', ')) return sel.split(', ').some((one) => matchesSelector(el, one));
   if (sel.startsWith('.')) return (el.className || '').split(/\s+/).includes(sel.slice(1));
   if (sel === '[data-node-id]') return Boolean(el.dataset?.nodeId);
   return el.tagName === sel.toUpperCase();

@@ -3,20 +3,12 @@
 
 import { editTitle, menuRow } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
-import { isGroup } from './note-screen-used.js';
-import { isMirroredTopicNode, safeObj } from './stage2-slash-actions.js';
+import { isGroup, isNote } from './note-screen-used.js';
+import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
-/** The same list as the server's, so that nothing is offered that it would refuse. */
-const NOTE_KINDS = new Set(['note', 'items', 'page', 'container']);
-const inOldList = (node) => Boolean(safeObj(node.properties_json)._legacy_collection);
-
-const canBeGroup = (node) =>
-  !node._virtual &&
-  !isMirroredTopicNode(node) &&
-  NOTE_KINDS.has(node.kind) &&
-  (node.kind !== 'items' || inOldList(node));
+const canBeGroup = (node) => !node._virtual && !isMirroredTopicNode(node) && isNote(node);
 
 async function convert(ctx, node, to) {
   await ctx.userApi()(`${ctx.coreBase()}/groups/convert`, {

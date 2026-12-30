@@ -205,6 +205,9 @@ test('a drawing on another screen of the Antigravity app goes through the same d
   overlay.dispatch('pointerup');
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(saved, [['/api/core/research/ink/annotate', 'POST']]);
+  // A note written beside the screen is put in the open note the same way.
+  await host.coreApi('/placements', { method: 'POST' });
+  assert.deepEqual(saved[1], ['/api/core/research/placements', 'POST']);
 });
 
 test('beside an assistant, undoing something that was added says where it is, and offers no Redo that would fail', async (t) => {

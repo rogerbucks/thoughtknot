@@ -1,13 +1,14 @@
 // Selecting several items on the note screen, and putting them in a titled group (#3366). A press with Shift, Ctrl or
 // Command adds an item, and so does Shift and Space on the keyboard. On a touch screen, Select in an item's menu starts it.
 
-import { barButton, mk } from './note-screen-menus.js';
-import { undoThis } from './note-screen-undo.js';
+import { barButton, menuHeading, mk } from './note-screen-menus.js';
+import { moveRows } from './note-screen-move.js';
+import { isBehind, undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
 const ITEM = '[data-node-id]';
-const CONTROL = 'a, button, summary, select, audio, video';
+const CONTROL = 'a, button, summary, select, input, textarea, audio, video';
 
 /** The note or group that an item is drawn in. */
 export const holderOf = (el) => el.parentElement?.closest?.(ITEM)?.dataset.nodeId;
@@ -77,11 +78,32 @@ async function groupPicked(ctx, { holder, ids }) {
   });
 }
 
+/** Fills the menu of the selected items with the ways to move them. */
+function showMoves(ctx, screen) {
+  const { local } = ctx;
+  const { holder, ids } = local.picked;
+  const body = screen.body.item;
+  body.textContent = '';
+  body.appendChild(menuHeading(ctx.doc, `${ids.length} selected`));
+  const nodes = ids.map((id) => local.nodes.find((n) => n.id === id)).filter(Boolean);
+  const places = ids.map((id) => placeOf(local, holder, id));
+  moveRows(ctx, body, { nodes, places, from: holder, target: 'pick', run: screen.run });
+}
+
 /** Marks the selected items and shows their bar at the foot of the screen. Returns whether there are any. */
 export function drawPicked(ctx, screen) {
   const { doc, local, ui, hostEl } = ctx;
   const all = [...(ui.treeHost.querySelectorAll?.(ITEM) || [])];
-  for (const el of all) el.classList.remove('is-picked');
+  for (const el of all) {
+    el.classList.remove('is-picked');
+    // A note inside this one can be reached with Tab too, so that it can be selected from the keyboard.
+    if (
+      el.classList.contains('tk-container') &&
+      !el.classList.contains('is-root') &&
+      !el.classList.contains('is-group')
+    )
+      el.tabIndex = 0;
+  }
   ui.itemBar.classList.remove('is-foot');
   if (!local.picked) return false;
   const { holder, many } = local.picked;
@@ -106,6 +128,17 @@ export function drawPicked(ctx, screen) {
     run: () => screen.run(() => groupPicked(ctx, local.picked)),
   });
   group.disabled = ids.length === 0;
+  screen.fill.item = () => showMoves(ctx, screen);
+  const move = barButton(doc, {
+    key: 'pick-move',
+    label: 'Move these',
+    text: 'Move',
+    iconName: 'open',
+    menu: true,
+    run: (button) => screen.panels.toggle('item', button),
+  });
+  move.dataset.panel = 'item';
+  move.disabled = ids.length === 0;
   const done = barButton(doc, {
     key: 'pick-done',
     label: 'Unselect all',
@@ -118,7 +151,7 @@ export function drawPicked(ctx, screen) {
   Object.assign(ui.itemBar.style, { top: '', left: '', visibility: '' });
   ui.itemBar.setAttribute('role', 'toolbar');
   ui.itemBar.setAttribute('aria-label', 'Selected items');
-  ui.itemBar.append(count, group, done);
+  ui.itemBar.append(count, group, move, done);
   hostEl.classList?.toggle('has-item', true);
   return true;
 }
@@ -127,7 +160,10 @@ export function bindPicking(ctx) {
   const { doc, local, ui, hostEl } = ctx;
   const wants = (ev) => {
     if (!canPick(ctx) || ev.target?.closest?.(CONTROL)) return false;
-    return Boolean(local.picked || ev.shiftKey || ev.ctrlKey || ev.metaKey);
+    if (local.picked) return true;
+    // On the open note's own words, Shift and a press selects text, as anywhere else.
+    if (ev.target?.closest?.(ITEM)?.classList.contains('is-root')) return false;
+    return Boolean(ev.shiftKey || ev.ctrlKey || ev.metaKey);
   };
   const take = (ev) => {
     ev.preventDefault();
@@ -149,6 +185,10 @@ export function bindPicking(ctx) {
     'keydown',
     (ev) => {
       const at = ev.target;
+      if (ev.key === 'Enter' && at?.classList?.contains('tk-container') && at.dataset.nodeId) {
+        take(ev);
+        return void (local.picked ? toggle(ctx, at) : ctx.openNote(at.dataset.nodeId));
+      }
       const onItem = at?.dataset?.nodeId || at?.classList?.contains('tk-container-title');
       if (ev.key !== ' ' || !onItem || at.isContentEditable || !(ev.shiftKey || local.picked) || !canPick(ctx)) return;
       take(ev);
@@ -160,6 +200,8 @@ export function bindPicking(ctx) {
     'keydown',
     (ev) => {
       if (ev.key !== 'Escape' || !local.picked || ev.defaultPrevented || !hostEl.getClientRects?.().length) return;
+      // An open menu, or a window on top of this screen, closes first.
+      if (ctx.screen?.panels.current() || isBehind(doc, hostEl)) return;
       take(ev);
       stopPicking(ctx);
     },

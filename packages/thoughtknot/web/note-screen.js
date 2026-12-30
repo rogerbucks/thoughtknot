@@ -21,7 +21,7 @@ import {
 } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { bindUndoKeys } from './note-screen-undo.js';
-import { placesOf, warnShared } from './note-screen-used.js';
+import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -110,9 +110,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     showUndoToast({ doc, hostEl, message });
   };
 
-  const screen = { run: null, host, lastView: null };
-  // Add always opens on its first list, even if it was last left on "Something you already have".
-  const onChange = (key) => (key === 'add' && screen.lastView ? drawAdd(ctx, screen) : undefined);
+  // A panel is filled again when it opens, because it may have been left on a list inside it, such as notes to choose.
+  const screen = { run: null, host, lastView: null, fill: {} };
+  const onChange = (key) => screen.fill[key]?.();
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
     layout: panels.add('layout', 'Layout'),
@@ -159,7 +159,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     const wide = find(ui.toolbar, 'more');
     return wide?.offsetParent ? wide : find(ui.phoneBar, 'p-more') || wide;
   };
-  const canHoldHere = () => canHoldItems(screen.lastView?.activeNode);
+  const canHoldHere = () => [canHoldItems, (n) => canTakeItems(ctx, n)].some((can) => can(screen.lastView?.activeNode));
   Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
   ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
@@ -230,7 +230,7 @@ function renderTopBar(ctx, screen, view) {
   right.append(
     ...(holds ? forItems : []),
     panelButton(screen, doc, 'more', 'more', { label: 'More', iconName: 'more' }),
-    ...(holds
+    ...(screen.canHoldHere()
       ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
   );
@@ -286,7 +286,6 @@ function renderSubline(ctx, view) {
 function renderFloats(ctx, screen) {
   const { doc, ui } = ctx;
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
-  const holds = canHoldItems(screen.lastView.activeNode);
   const pen = {
     label: drawing ? 'Stop drawing' : 'Draw',
     iconName: 'pen',
@@ -304,7 +303,7 @@ function renderFloats(ctx, screen) {
       ? [panelButton(screen, doc, 'p-menu', 'menu', { label: 'Menu', text: 'Menu', iconName: 'menu' })]
       : []),
     barButton(doc, { key: 'p-pen', text: drawing ? 'Stop' : 'Draw', ...pen }),
-    ...(holds
+    ...(screen.canHoldHere()
       ? [panelButton(screen, doc, 'p-add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
     panelButton(screen, doc, 'p-search', 'search', { label: 'Search', text: 'Search', iconName: 'search' }),
@@ -368,15 +367,13 @@ export function renderNoteScreen(ctx, screen, view) {
     renderFloats(ctx, screen);
     renderLayoutPanel(ctx, screen.body.layout, { eff: view.eff, run: screen.run });
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });
-    renderMoreTop(ctx, ui.moreTop, {
-      run: screen.run,
-      activeNode: view.activeNode,
-      nav: ui.nav,
-      place,
-      placedIn,
-      commands: () => ctx.slashPalette.open('/'),
+    const more = { run: screen.run, activeNode: view.activeNode, nav: ui.nav, place, placedIn };
+    Object.assign(screen.fill, {
+      add: () => drawAdd(ctx, screen),
+      more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),
     });
-    if (screen.panels.current() !== 'add') drawAdd(ctx, screen);
+    screen.fill.more();
+    if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);
   });
   ui.timelineHost.hidden = !local.timelineOpen || Boolean(view.activeNode._virtual) || !canHoldItems(view.activeNode);

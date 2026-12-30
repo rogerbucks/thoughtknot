@@ -1,17 +1,8 @@
 // Stage 2 slash insert/mutation handlers and root workspace fallback placement synthesis (#3167).
 
 import { applyFocusFilterToCreate } from './focus-filter.js';
+import { safeObj } from './note-screen-used.js';
 import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
-
-export function safeObj(raw) {
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
-  try {
-    const parsed = JSON.parse(raw || '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
 
 function starterContent(kind) {
   if (kind === 'text') return { text: 'New text block' };
@@ -280,7 +271,8 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
     if (kind === 'section') placementBody.col_span = 4;
     await api(`${coreBase()}/placements`, { method: 'POST', body: placementBody });
   }
-  local.selectedNodeId = createdId;
+  // A long note can end below the screen.
+  Object.assign(local, { selectedNodeId: createdId, bringIntoView: createdId });
   if (kind === 'section') local.nameNext = createdId;
   await loadStage();
   setStatus(`Added "${nodeTitle}".`);

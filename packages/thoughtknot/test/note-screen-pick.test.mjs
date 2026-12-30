@@ -130,3 +130,45 @@ test('a name being typed is saved when another item is added to the selection', 
   assert.equal(fx.repo.getNode(id).title, 'Water');
   assert.deepEqual(picked(fx).sort(), ['jobs', id].sort());
 });
+
+test('Escape closes an open menu first, and only then unselects', async (t) => {
+  const fx = await open(t);
+  add(fx, 'diary');
+  await fx.press('more');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(barSays(fx), '1 selected');
+  assert.equal(fx.isOpen('more'), false);
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(barSays(fx), undefined);
+});
+
+test("Shift and a press on the open note's own words, or in a text field, is left to the browser", async (t) => {
+  const fx = await open(t);
+  const root = fx.all().find((el) => el.classList.contains('is-root'));
+  press(fx, root.children.at(-1), { shiftKey: true });
+  assert.deepEqual([picked(fx), barSays(fx)], [[], undefined]);
+  const field = fx.doc.createElement('input');
+  itemsOf(fx, 'diary')[0].appendChild(field);
+  press(fx, field, { shiftKey: true });
+  assert.deepEqual(picked(fx), []);
+});
+
+test('a note inside this one can be reached with Tab, opened with Enter and selected with Shift and Space', async (t) => {
+  const fx = await open(t);
+  const [jobs] = itemsOf(fx, 'jobs');
+  assert.equal(jobs.tabIndex, 0);
+  const key = (name, more = {}) =>
+    jobs.closest('.tk-tree-host').dispatch('keydown', {
+      key: name,
+      target: jobs,
+      preventDefault() {},
+      stopPropagation() {},
+      ...more,
+    });
+  key(' ', { shiftKey: true });
+  assert.deepEqual(picked(fx), ['jobs']);
+  key('Escape');
+  await fx.press('pick-done');
+  key('Enter');
+  assert.equal(fx.byKey('title').textContent, 'jobs');
+});

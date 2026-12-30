@@ -69,10 +69,11 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
   doc.addEventListener = (type, fn) => void (type === 'keydown' && keys.push(fn));
   const hostEl = doc.createElement('div');
   hostEl.getClientRects = () => [{}];
+  const inspectorEl = doc.createElement('div');
   const ws = createStage2Workspace({
     doc,
     hostEl,
-    inspectorEl: doc.createElement('div'),
+    inspectorEl,
     getZone: () => 'research',
     // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
     api: serve(!assistant && !bridge),
@@ -119,6 +120,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     press: (key) => click(byKey(key)),
     select: (id) => click(all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'))),
     said: () => words(toast()),
+    details: () => words(inspectorEl),
     toastButton: (label) => all(toast()).find((el) => el._text === label),
     panel: (key) => words(all().find((el) => el.classList.contains(`tk-nm-${key}`))),
     isOpen: (key) => !all().find((el) => el.classList.contains(`tk-nm-${key}`)).hidden,
