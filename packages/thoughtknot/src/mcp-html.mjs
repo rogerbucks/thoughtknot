@@ -179,6 +179,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_STAGE4_JS}}', 'mm-stage4.js'],
   ['{{MM_STAGE5_JS}}', 'mm-stage5.js'],
   ['{{MM_STAGE6_JS}}', 'mm-stage6.js'],
+  ['{{MM_FEEDS_JS}}', 'mm-feeds.js'],
   ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
   ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],

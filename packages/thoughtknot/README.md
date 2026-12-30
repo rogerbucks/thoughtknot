@@ -127,13 +127,15 @@ A backup is only proven once it has opened without this Mac's Keychain. Do this 
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 
-`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (23 AI-callable tools and 9 app-only tools; 32 total in `THOUGHTKNOT_TOOLS`):
+`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (24 AI-callable tools and 10 app-only tools; 34 total in `THOUGHTKNOT_TOOLS`):
 
 - **Tier 2 boundary enforced in code:** `private/` is never opened, listed, searched, or written; any attempt to pass `zone: "private"` is rejected.
 - **Human-only trust gate:** AI-created notes, records, connectors, containers (`thoughtknot_propose_container`), placements (`thoughtknot_propose_placements`), curated Publisher Pages (`thoughtknot_propose_page`), work-back steps, and watcher outputs are always forced to `trust_status: "not checked"` and `created_by_kind: "ai"` (never `official`).
 - **Containers, layouts & placements:** `thoughtknot_propose_container` creates or updates Tier 2 containers (`container`, `topic`, `page`, `note`, `section`, `mission`, `grouping`) with `default_layout` (`flow`, `spatial`, `columns`, `grid`, `tabs`, `table`, `chart`), optional `default_chrome` (`unbounded`, `whisper`, `boxed`), `nesting_style` (`flush`, `indented`), and atomic child placements without mutating canonical child records. `thoughtknot_propose_placements` creates, reorders, or positions placements, supports `promoteParent: true` for `note`/`items` elements, rejects missing children/self-loops/cycles, and supports `mode: "replace_ai_only"` (never deletes or overwrites human-created placements).
 - **Curated Publisher Pages:** `thoughtknot_propose_page` saves topic-scoped `pages` records plus ordered `placements` (`at`, `section`, optional `preset_id`) without mutating canonical content; both the MCP App and browser PWA render curated pages with section headers and fall back to live view when none exists.
 - **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, or `working_ttl_days` unless approved by a human in the local host UI. The same gate covers the mailbox a watcher reads, and running a mailbox watcher that is still off. No other MCP tool can create or change a watcher or auto-rule. Alert email goes only to your own Fastmail addresses, or to one in the `watcherAllowedEmails` setting.
+
+- **Security lists:** `thoughtknot_search_lists` searches every published CVE and CISA KEV. The lists sit in `feeds.sqlite` beside `research.sqlite`: encrypted, public data only, and left out of backups because it can be downloaded again. If the file is lost or damaged, use References → Security list → Download. Entries saved to References are in the vault and in backups. `src/feed-refresh.mjs` updates the lists daily once a person has turned them on.
 
 ```sh
 THOUGHTKNOT_VAULT_ROOT=/path/to/vault npm run mcp --workspace packages/thoughtknot

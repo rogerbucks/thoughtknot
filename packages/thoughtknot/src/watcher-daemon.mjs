@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { refreshDueFeeds } from './feed-refresh.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
@@ -154,12 +155,7 @@ export function startWatcherScheduler({
   };
 }
 
-function escapeXml(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
+const escapeXml = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 export function buildLaunchdPlist({
   label = 'com.thoughtknot.watchers',
@@ -321,8 +317,7 @@ export async function runWatcherCli(argv) {
       pollMs: opts.pollSeconds * 1000,
       omlxClient: omlx,
       settingsStore,
-      unrefTimer: false,
-      logger: console,
+      onTick: () => refreshDueFeeds(store).catch((err) => console.error(`[lists] ${err.message}`)),
     });
     await sched.tick();
     const stop = () => {
@@ -344,6 +339,8 @@ export async function runWatcherCli(argv) {
       omlxClient: omlx,
       settingsStore,
     });
+    // One watcher run by hand should not also start a large download.
+    if (!opts.watcherId) out.lists = await refreshDueFeeds(store);
   } finally {
     coordinator?.close();
   }

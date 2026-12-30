@@ -10,6 +10,8 @@ import { publishWatcherArtefact } from './watcher-artefact.mjs';
 import { computeNextRunIso, normaliseWatcherRecord } from './watcher-config.mjs';
 import { dispatchWatcherNotifications } from './watcher-notify.mjs';
 import { extractCveIds, fetchFeedSafely, inspectUntrustedItem, parseFeedPayload } from './watcher-safety.mjs';
+import { canHaveFeedFile } from './feed-file.mjs';
+import { pickKevItems } from './watcher-kev.mjs';
 import { assessItemApplicability } from './watcher-triage.mjs';
 import { computeWorkingExpiryIso } from './working-trust.mjs';
 
@@ -107,16 +109,10 @@ async function captureFastmailStage(store, { zone, watcher, fetchImpl, settingsS
   return { captured, duplicates, quarantined, skippedTier1: fm.skipped_tier1 || 0, scanned: fm.scanned || 0 };
 }
 
-async function captureFeedStage(store, ctx) {
-  if (ctx.watcher.source.adapter === 'fastmail') return captureFastmailStage(store, ctx);
-  const { zone, watcher, fetchImpl, tier1Markers, nowIso } = ctx;
-  const captured = [];
-  const duplicates = [];
-  const quarantined = [];
-  let skippedTier1 = 0;
-  const useWorking = watcher.trust_level === 'working';
-  const workingExpiresAt = useWorking ? computeWorkingExpiryIso(nowIso, watcher.working_ttl_days) : null;
-
+/** Fetches the feed. KEV goes to the public list first, and only the entries worth a Reference come back. */
+async function readFeedEntries(store, ctx) {
+  const { watcher, fetchImpl } = ctx;
+  if (watcher.source.adapter === 'cisa_kev' && canHaveFeedFile(store)) return pickKevItems(store, ctx);
   const fetched = await fetchFeedSafely({
     url: watcher.source.url,
     allowedHosts: watcher.source.allowed_hosts,
@@ -128,7 +124,21 @@ async function captureFeedStage(store, ctx) {
     url: fetched.url,
     maxItems: watcher.source.max_items,
   });
-  for (const rawItem of parsed) {
+  return { entries: parsed.map((item) => ({ item, tags: null })), duplicates: 0, scanned: parsed.length };
+}
+
+async function captureFeedStage(store, ctx) {
+  if (ctx.watcher.source.adapter === 'fastmail') return captureFastmailStage(store, ctx);
+  const { zone, watcher, tier1Markers, nowIso } = ctx;
+  const captured = [];
+  const duplicates = [];
+  const quarantined = [];
+  let skippedTier1 = 0;
+  const useWorking = watcher.trust_level === 'working';
+  const workingExpiresAt = useWorking ? computeWorkingExpiryIso(nowIso, watcher.working_ttl_days) : null;
+
+  const { entries, duplicates: known, scanned } = await readFeedEntries(store, ctx);
+  for (const { item: rawItem, tags } of entries) {
     const check = inspectUntrustedItem(rawItem);
     if (!check.safe) {
       quarantined.push({
@@ -160,7 +170,7 @@ async function captureFeedStage(store, ctx) {
       refType: 'advisory',
       issuer: clean.issuer || watcher.name,
       docDate: clean.published_date,
-      tags: ['watcher', watcher.id, ...(clean.cve_ids || [])],
+      tags: tags || ['watcher', watcher.id, ...(clean.cve_ids || [])],
       screenPromptInjection: true,
       tier1Markers,
       source: 'watcher_capture',
@@ -169,7 +179,7 @@ async function captureFeedStage(store, ctx) {
     if (cap.status === 'duplicate') duplicates.push(cap.record.id);
     else captured.push({ reference_id: cap.record.id, item: clean });
   }
-  return { captured, duplicates, quarantined, skippedTier1, scanned: parsed.length };
+  return { captured, duplicates, known, quarantined, skippedTier1, scanned };
 }
 
 async function maybeEnrichWithLocalOmlx({ omlxClient, watcher, assessed, zone }) {
@@ -251,7 +261,16 @@ export async function runWatcher(
   const customMarkers = settingsStore ? settingsStore.getSettings().tier1Markers || [] : [];
   const tier1Markers = [...DEFAULT_TIER1_MARKERS, ...customMarkers];
 
+  const storeAssets = stored.applicability?.use_assets ? [...store.list(zone, 'assets'), ...extraAssets] : [];
+  const assess = (item) =>
+    assessItemApplicability(item, {
+      assets: storeAssets,
+      keywords: stored.applicability?.keywords || [],
+      minSeverity: stored.applicability?.min_severity || 'medium',
+      onlyExploited: Boolean(stored.applicability?.only_exploited),
+    });
   const stage1 = await captureFeedStage(store, {
+    assess,
     zone,
     watcher: stored,
     fetchImpl,
@@ -259,16 +278,10 @@ export async function runWatcher(
     tier1Markers,
     nowIso,
   });
-  const storeAssets = stored.applicability?.use_assets ? [...store.list(zone, 'assets'), ...extraAssets] : [];
   const assessed = stage1.captured.map((entry) => ({
     reference_id: entry.reference_id,
     item: entry.item,
-    ...assessItemApplicability(entry.item, {
-      assets: storeAssets,
-      keywords: stored.applicability?.keywords || [],
-      minSeverity: stored.applicability?.min_severity || 'medium',
-      onlyExploited: Boolean(stored.applicability?.only_exploited),
-    }),
+    ...assess(entry.item),
   }));
 
   const applicableCount = assessed.filter((r) => r.applicable).length;
@@ -310,7 +323,7 @@ export async function runWatcher(
     run_at: nowIso,
     scanned: stage1.scanned,
     captured_sources: stage1.captured.length,
-    duplicates: stage1.duplicates.length,
+    duplicates: stage1.duplicates.length + (stage1.known || 0),
     quarantined: stage1.quarantined.length,
     skipped_tier1: stage1.skippedTier1,
     applicable: applicableCount,
