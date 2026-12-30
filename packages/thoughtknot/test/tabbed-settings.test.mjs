@@ -486,3 +486,175 @@ test('host-vs-MCP secret boundary keeps secrets read-only in MCP and never expos
     fs.rmSync(cfgDir, { recursive: true, force: true });
   }
 });
+
+test('Settings dialog hides obsolete SQLCipher daemon controls in default embedded mode and preserves legacy remote mode', async () => {
+  // 1. Default embedded SQLCipher 4 mode (empty sqlcipherUrl, no sqlcipherToken).
+  let savedPayload = null;
+  const embeddedEnv = createFakeDom();
+  const embeddedMod = loadSettingsDialogInVm(embeddedEnv);
+  const embeddedDialog = embeddedEnv.doc.createElement('dialog');
+  const embeddedCtrl = embeddedMod.createSettingsDialog({
+    dialog: embeddedDialog,
+    hostApi: async (url, opts) => {
+      if (url === '/api/host/settings' && opts?.method === 'PUT') {
+        savedPayload = opts.body;
+        return {
+          locked: false,
+          tlsEnabled: false,
+          settings: {
+            vaultRoot: '',
+            sqlcipherUrl: '',
+            omlxUrl: 'http://127.0.0.1:8080/v1',
+            omlxStartupWaitSec: 30,
+            fastmailMailbox: 'References',
+            fastmailSessionUrl: 'https://api.fastmail.com/jmap/session',
+            tlsCertPath: '',
+            tlsKeyPath: '',
+            stepInOnDoubleClick: false,
+            tier1Markers: [],
+          },
+          secrets: {
+            fastmailToken: { configured: false, updatedAt: null },
+            sqlcipherToken: { configured: false, updatedAt: null },
+            omlxApiKey: { configured: false, updatedAt: null },
+          },
+        };
+      }
+      if (url === '/api/host/settings') {
+        return {
+          locked: false,
+          tlsEnabled: false,
+          settings: {
+            vaultRoot: '',
+            sqlcipherUrl: '',
+            omlxUrl: 'http://127.0.0.1:8080/v1',
+            omlxStartupWaitSec: 30,
+            fastmailMailbox: 'References',
+            fastmailSessionUrl: 'https://api.fastmail.com/jmap/session',
+            tlsCertPath: '',
+            tlsKeyPath: '',
+            stepInOnDoubleClick: false,
+            tier1Markers: [],
+          },
+          secrets: {
+            fastmailToken: { configured: false, updatedAt: null },
+            sqlcipherToken: { configured: false, updatedAt: null },
+            omlxApiKey: { configured: false, updatedAt: null },
+          },
+        };
+      }
+      return {};
+    },
+  });
+  embeddedCtrl.open({ tab: 'connectors' });
+  await new Promise((r) => setTimeout(r, 20));
+  const embConn = embeddedDialog.querySelector('#tk-set-panel-connectors');
+  const embSec = embeddedDialog.querySelector('#tk-set-panel-security');
+  assert.equal(embConn.querySelector('#settings-sqlcipher-url'), null);
+  assert.equal(embConn.textContent.includes('Test SQLCipher Connection'), false);
+  assert.ok(embConn.textContent.includes('Embedded SQLCipher 4 (active locally)'));
+  assert.equal(embSec.textContent.includes('SQLCipher Daemon Bearer Token'), false);
+  assert.equal(embSec.querySelectorAll('input[type="password"]').length, 3); // fastmail, omlx, custom
+
+  // Save in embedded mode must not include sqlcipherUrl or write :8788.
+  const mailboxInp = embConn.querySelector('#settings-fastmail-mailbox');
+  mailboxInp.value = 'Bills';
+  mailboxInp.dispatch('input');
+  const saveBtn = embeddedDialog.querySelectorAll('button').find((b) => b.textContent === 'Save Encrypted Settings');
+  saveBtn.dispatch('click');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(savedPayload);
+  assert.equal(Object.prototype.hasOwnProperty.call(savedPayload.settings, 'sqlcipherUrl'), false);
+
+  // 2. Existing sqlcipherToken still renders even with empty sqlcipherUrl so it can be cleared.
+  const tokEnv = createFakeDom();
+  const tokMod = loadSettingsDialogInVm(tokEnv);
+  const tokDialog = tokEnv.doc.createElement('dialog');
+  const tokCtrl = tokMod.createSettingsDialog({
+    dialog: tokDialog,
+    hostApi: async (url) =>
+      url === '/api/host/settings'
+        ? {
+            locked: false,
+            tlsEnabled: false,
+            settings: { sqlcipherUrl: '', omlxUrl: 'http://127.0.0.1:8080/v1', fastmailMailbox: 'References' },
+            secrets: {
+              fastmailToken: { configured: false, updatedAt: null },
+              sqlcipherToken: { configured: true, updatedAt: '2026-12-01T00:00:00.000Z' },
+              omlxApiKey: { configured: false, updatedAt: null },
+            },
+          }
+        : {},
+  });
+  tokCtrl.open({ tab: 'security' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(tokDialog.querySelector('#settings-sqlcipher-url'), null);
+  assert.ok(tokDialog.querySelector('#tk-set-panel-security').textContent.includes('SQLCipher Daemon Bearer Token'));
+
+  // 3. Explicit legacy remote sqlcipherUrl renders URL input, test button, token row, and persists on save.
+  let legacySavedPayload = null;
+  const legacyEnv = createFakeDom();
+  const legacyMod = loadSettingsDialogInVm(legacyEnv);
+  const legacyDialog = legacyEnv.doc.createElement('dialog');
+  const legacyCtrl = legacyMod.createSettingsDialog({
+    dialog: legacyDialog,
+    hostApi: async (url, opts) => {
+      if (url === '/api/host/settings' && opts?.method === 'PUT') {
+        legacySavedPayload = opts.body;
+        return {
+          locked: false,
+          tlsEnabled: false,
+          settings: { ...opts.body.settings },
+          secrets: {
+            fastmailToken: { configured: false, updatedAt: null },
+            sqlcipherToken: { configured: false, updatedAt: null },
+            omlxApiKey: { configured: false, updatedAt: null },
+          },
+        };
+      }
+      return {
+        locked: false,
+        tlsEnabled: false,
+        settings: {
+          sqlcipherUrl: 'http://127.0.0.1:8788',
+          omlxUrl: 'http://127.0.0.1:8080/v1',
+          fastmailMailbox: 'References',
+        },
+        secrets: {
+          fastmailToken: { configured: false, updatedAt: null },
+          sqlcipherToken: { configured: false, updatedAt: null },
+          omlxApiKey: { configured: false, updatedAt: null },
+        },
+      };
+    },
+  });
+  legacyCtrl.open({ tab: 'connectors' });
+  await new Promise((r) => setTimeout(r, 20));
+  const legConn = legacyDialog.querySelector('#tk-set-panel-connectors');
+  const legUrl = legConn.querySelector('#settings-sqlcipher-url');
+  assert.ok(legUrl);
+  assert.equal(legUrl.value, 'http://127.0.0.1:8788');
+  assert.ok(legConn.textContent.includes('Test SQLCipher Connection'));
+  assert.ok(legacyDialog.querySelector('#tk-set-panel-security').textContent.includes('SQLCipher Daemon Bearer Token'));
+  legUrl.dispatch('input');
+  const legSaveBtn = legacyDialog.querySelectorAll('button').find((b) => b.textContent === 'Save Encrypted Settings');
+  legSaveBtn.dispatch('click');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(legacySavedPayload.settings.sqlcipherUrl, 'http://127.0.0.1:8788');
+
+  // 4. Read-only MCP connectors summary uses Database / Embedded SQLCipher 4 label when empty.
+  const roEnv = createFakeDom();
+  const roMod = loadSettingsDialogInVm(roEnv);
+  const roDialog = roEnv.doc.createElement('dialog');
+  const connList = roEnv.doc.createElement('div');
+  const roCtrl = roMod.createSettingsDialog({
+    dialog: roDialog,
+    hostApi: null,
+    existingNodes: { connList },
+    getReadOnlyStatus: () => ({ sqlcipherUrl: '', omlxUrl: 'http://127.0.0.1:8080/v1', fastmailMailbox: 'References' }),
+  });
+  roCtrl.open({ tab: 'connectors' });
+  const roConn = roDialog.querySelector('#tk-set-panel-connectors');
+  assert.ok(roConn.textContent.includes('Database'));
+  assert.ok(roConn.textContent.includes('Embedded SQLCipher 4'));
+});

@@ -40,6 +40,9 @@ test('thoughtknot_list and thoughtknot_get return live SQLCipher records and fil
       { id: 'now-3', etag: 'rev:3', payload: { title: 'Unrelated task', topic: 'gamma' } },
     ],
     risks: [{ itemId: 'risk-1', etag: 'rev:4', payload: { title: 'Daemon outage', topic: 'alpha', severity: 'high' } }],
+    glossary: [
+      { itemId: 'gloss-1', etag: 'rev:5', payload: { term: 'SQLCipher', definition: 'Encrypted SQLite storage' } },
+    ],
   };
   const fakeSqlCipher = {
     async list({ zone, store }) {
@@ -96,6 +99,15 @@ test('thoughtknot_list and thoughtknot_get return live SQLCipher records and fil
     const getRisk = await callTool(mcp, 6, 'thoughtknot_get', { collection: 'risks', id: 'risk-1' });
     assert.equal(getRisk.result.isError, undefined);
     assert.equal(getRisk.result.structuredContent.record.severity, 'high');
+
+    const glossaryList = await callTool(mcp, 7, 'thoughtknot_list', { collection: 'glossary' });
+    assert.equal(glossaryList.result.isError, undefined);
+    assert.equal(glossaryList.result.structuredContent.count, 1);
+    assert.equal(glossaryList.result.structuredContent.records[0].term, 'SQLCipher');
+
+    const getGlossary = await callTool(mcp, 8, 'thoughtknot_get', { collection: 'glossary', id: 'gloss-1' });
+    assert.equal(getGlossary.result.isError, undefined);
+    assert.equal(getGlossary.result.structuredContent.record.definition, 'Encrypted SQLite storage');
   } finally {
     mcp.close();
     fs.rmSync(root, { recursive: true, force: true });

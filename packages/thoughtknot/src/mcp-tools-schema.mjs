@@ -32,6 +32,7 @@ export const ALLOWED_READ_COLLECTIONS = new Set([
   'risks',
   'issues',
   'entities',
+  'glossary',
 ]);
 
 export const APP_WRITABLE_COLLECTIONS = new Set([

@@ -229,9 +229,13 @@
     if (el.settingsAppMeta && snap.appSettingsStatus) {
       const as = snap.appSettingsStatus;
       const fm = as.fastmailConfigured ? 'Fastmail: Configured ✓' : 'Fastmail: Not set';
-      const sc = as.sqlcipherConfigured ? 'SQLCipher: Configured ✓' : 'SQLCipher: Not set';
       const ox = as.omlxConfigured ? 'oMLX: Key set ✓' : 'oMLX: Local';
-      el.settingsAppMeta.textContent = `${ox} · ${fm} · ${sc} · Mailbox: ${as.fastmailMailbox || 'References'}`;
+      const parts = [ox, fm];
+      if (as.sqlcipherUrl || as.sqlcipherConfigured) {
+        parts.push(as.sqlcipherConfigured ? 'SQLCipher: Configured ✓' : 'SQLCipher: Not set');
+      }
+      parts.push(`Mailbox: ${as.fastmailMailbox || 'References'}`);
+      el.settingsAppMeta.textContent = parts.join(' · ');
     }
     syncConnectionRows(snap.appSettingsStatus);
     if (settingsCtrl) settingsCtrl.refreshReadOnlyStatus();
@@ -1774,6 +1778,7 @@
     if (!el.settingsConnList || connRows.size > 0) return;
     for (const def of CONN_DEFS) {
       const row = mk('div', 'conn-test-row');
+      if (def.key === 'sqlcipher') row.hidden = true;
       const head = mk('div', 'conn-test-head');
       const meta = mk('div', 'conn-test-meta');
       const name = mk('span', 'conn-test-name', def.label);
@@ -1886,8 +1891,9 @@
     }
     const sc = connRows.get('sqlcipher');
     if (sc) {
+      sc.row.hidden = !(as.sqlcipherUrl || as.sqlcipherConfigured);
       sc.badge.textContent = as.sqlcipherConfigured ? 'Configured ✓' : 'Not set';
-      sc.badge.title = as.sqlcipherUrl || 'http://127.0.0.1:8788';
+      sc.badge.title = as.sqlcipherUrl || '';
     }
   }
 
