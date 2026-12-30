@@ -119,8 +119,9 @@ function makeWeb(web) {
   const calls = [];
   const fetchImpl = async (url) => {
     calls.push(url);
-    if (url.includes('cisa.gov')) return new Response(JSON.stringify({ vulnerabilities: web.kev }));
-    if (url.includes('codeload'))
+    const { hostname } = new URL(url);
+    if (hostname === 'www.cisa.gov') return new Response(JSON.stringify({ vulnerabilities: web.kev }));
+    if (hostname === 'codeload.github.com')
       return new Response(makeZip(web.cves.map((c) => [cvePath(c.cveMetadata.cveId), JSON.stringify(c)])));
     if (url.endsWith('deltaLog.json')) return new Response(JSON.stringify(web.log));
     const hit = web.cves.find((c) => url.endsWith(`/${c.cveMetadata.cveId}.json`));
