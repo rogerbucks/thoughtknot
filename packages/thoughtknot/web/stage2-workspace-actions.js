@@ -3,6 +3,7 @@
 import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
+import { canHoldItems } from './note-page.js';
 import { isAllAreas } from './research-scope.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
 import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
@@ -157,8 +158,19 @@ export async function applyAutoLayout(ctx, kind) {
   setStatus(`Tidied up ${placementPatches.length} item${placementPatches.length === 1 ? '' : 's'}.`);
 }
 
+const NEEDS_ITEMS = new Set(
+  'create_element create_container tab_add tab_tearoff set_layout set_chrome set_nesting set_span auto_layout toggle_calm'.split(
+    ' ',
+  ),
+);
+
 export async function runSlash(ctx, cmd) {
   try {
+    // Some commands add to the open note or arrange what is in it, and a plain note holds nothing yet.
+    const open = ctx.local.nodes.find((n) => n.id === ctx.local.activeContainerId);
+    if (!canHoldItems(open) && NEEDS_ITEMS.has(cmd?.action?.type)) {
+      return void ctx.setStatus?.("This note can't hold other items yet.");
+    }
     await executeSlashCommand(cmd, createSlashHandlers(ctx, applyAutoLayout));
   } catch (err) {
     ctx.setStatus?.(`Slash command failed: ${err.message}`);
@@ -274,14 +286,8 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
   };
   const selectAndInspect = (id) => {
     if (nodesById.get(id)?._virtual || ctx.inkController?.getState().drawMode) return;
+    if (nodesById.get(id)?.role === 'container' && id !== local.activeContainerId) return void ctx.openNote(id);
     local.selectedNodeId = id;
-    if (nodesById.get(id)?.role === 'container' && id !== local.activeContainerId) {
-      local.activeContainerId = id;
-      // A temporary view belongs to the note it was chosen for.
-      local.activeOverride = null;
-      renderStage();
-      return;
-    }
     renderInspector(nodesById, activeNode);
   };
   const patchNode = async (id, patch) => {
@@ -295,6 +301,9 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
   };
   return {
     onSelect: selectAndInspect,
+    onOpen: (id) => {
+      if (!ctx.inkController?.getState().drawMode) ctx.openNote(id);
+    },
     onJumpToNode: selectAndInspect,
     onSelectTab: (cid, tabId) => {
       local.activeTabByContainer.set(cid, tabId);
@@ -306,7 +315,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       local.steppedInIds.add(id);
       renderStage();
     },
-    onEditTitle: (id, title) => patchNode(id, { title }),
+    onEditTitle: (id, title) => ctx.saveTitle(id, title),
     onEditCell: (id, field, value) => {
       const n = nodesById.get(id);
       if (!n) return;

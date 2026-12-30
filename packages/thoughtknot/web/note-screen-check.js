@@ -56,6 +56,7 @@ export function readCheckState(nodes, placements, note) {
   const fresh = on ? items.filter((it) => !isChecked(it.node) && it.placedAt > (note.verified_at || '')).length : 0;
   let state = 'mixed';
   let text = done === all && !unsure ? 'Note not checked' : `${done} of ${all}${unsure ? ' or more' : ''} checked`;
+  if (all === 0 && on && unsure) text = 'Items not loaded';
   if (on && done === all && !unsure) [state, text] = ['true', 'Checked'];
   else if (!on && done === 0) [state, text] = ['false', 'Not checked'];
   return { state, text, fresh, missing, inside: items.map((it) => it.node) };

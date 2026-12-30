@@ -1,5 +1,6 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
+import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { isAllAreas } from './research-scope.js';
@@ -136,7 +137,7 @@ export function renderMoreTop(ctx, body, view) {
   const toggle = (key, label, checked, fn, hint = null) =>
     body.appendChild(menuRow(doc, { key, label, hint, checked, run: fn }));
   toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
-  if (!activeNode._virtual) {
+  if (!activeNode._virtual && canHoldItems(activeNode)) {
     toggle('more-timeline', 'Timeline', local.timelineOpen, () => {
       local.timelineOpen = !local.timelineOpen;
       ctx.renderStage();
@@ -175,14 +176,17 @@ export function renderMoreTop(ctx, body, view) {
 
   if (!isAllAreas(activeNode.id)) {
     body.appendChild(menuHeading(doc, 'This note'));
-    body.appendChild(
-      menuRow(doc, {
-        key: 'more-freeze',
-        label: 'Freeze a copy',
-        hint: 'as it is now',
-        run: () => run(() => actOn(ctx, 'note', 'freeze_snapshot')),
-      }),
-    );
+    // Only the user can keep a copy, so an assistant's window does not offer it.
+    if (ctx.userApi()) {
+      body.appendChild(
+        menuRow(doc, {
+          key: 'more-freeze',
+          label: 'Freeze a copy',
+          hint: 'as it is now',
+          run: () => run(() => actOn(ctx, 'note', 'freeze_snapshot')),
+        }),
+      );
+    }
     historyRows(ctx, body, { node: activeNode, target: 'note', run });
   }
   body.appendChild(menuHeading(doc, 'Everything else'));

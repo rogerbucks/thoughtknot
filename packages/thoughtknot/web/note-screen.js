@@ -4,6 +4,7 @@
 import { attachContainerNav } from './container-nav-bar.js';
 import { computeContainerFitScale, measureContentSize } from './container-nav-bar-core.js';
 import { renderAddPanel } from './note-screen-add.js';
+import { canHoldItems, renderUnsaved } from './note-page.js';
 import { followItem } from './note-screen-item.js';
 import { renderCheckBox } from './note-screen-check.js';
 import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
@@ -201,15 +202,21 @@ function renderTopBar(ctx, screen, view) {
   where.append(ui.breadcrumbHost, renderTitle(ctx, view));
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
   const right = mk(doc, 'div', 'tk-note-tools');
-  right.append(
+  const holds = canHoldItems(view.activeNode);
+  const forItems = [
     panelButton(screen, doc, 'layout', 'layout', {
       label: `Layout: ${layoutName(eff.layout_mode)}`,
       text: layoutName(eff.layout_mode),
       iconName: 'layout',
     }),
     panelButton(screen, doc, 'options', 'options', { label: 'Options', text: 'Options', iconName: 'options' }),
+  ];
+  right.append(
+    ...(holds ? forItems : []),
     panelButton(screen, doc, 'more', 'more', { label: 'More', iconName: 'more' }),
-    panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' }),
+    ...(holds
+      ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
+      : []),
   );
   ui.toolbar.append(where, right);
   if (host.onClose) {
@@ -230,8 +237,8 @@ function renderSubline(ctx, view) {
   const { doc, ui } = ctx;
   const { shown, eff, onClearFilter, onKeepView, activeNode } = view;
   ui.subline.textContent = '';
-  const parts = [];
-  if (shown?.active) {
+  const parts = renderUnsaved(ctx);
+  if (shown?.active && canHoldItems(activeNode)) {
     const f = shown.filter || {};
     const tags = (f.tags || []).map((t) => `#${t}`).join(' ');
     const text = [`Showing ${shown.visibleCount} of ${shown.totalCount}`, view.areaName, tags]
@@ -263,6 +270,7 @@ function renderSubline(ctx, view) {
 function renderFloats(ctx, screen) {
   const { doc, ui } = ctx;
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
+  const holds = canHoldItems(screen.lastView.activeNode);
   const pen = {
     label: drawing ? 'Stop drawing' : 'Draw',
     iconName: 'pen',
@@ -280,7 +288,9 @@ function renderFloats(ctx, screen) {
       ? [panelButton(screen, doc, 'p-menu', 'menu', { label: 'Menu', text: 'Menu', iconName: 'menu' })]
       : []),
     barButton(doc, { key: 'p-pen', text: drawing ? 'Stop' : 'Draw', ...pen }),
-    panelButton(screen, doc, 'p-add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' }),
+    ...(holds
+      ? [panelButton(screen, doc, 'p-add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
+      : []),
     panelButton(screen, doc, 'p-search', 'search', { label: 'Search', text: 'Search', iconName: 'search' }),
     panelButton(screen, doc, 'p-more', 'more', { label: 'Tools', text: 'Tools', iconName: 'tools' }),
   );
@@ -313,6 +323,7 @@ function renderMenu(ctx, screen, view) {
   const from = (panel) => () => screen.panels.open(panel, ui.phoneBar.querySelector?.('[data-k="p-more"]'));
   const hint = layoutName(view.eff.layout_mode);
   ui.phoneMore.textContent = '';
+  if (!canHoldItems(view.activeNode)) return;
   ui.phoneMore.append(
     menuRow(doc, { key: 'p-layout', label: 'Layout', hint, run: from('layout') }),
     menuRow(doc, { key: 'p-options', label: 'Options', hint: 'filter and look', run: from('options') }),
@@ -345,7 +356,7 @@ export function renderNoteScreen(ctx, screen, view) {
     if (screen.panels.current() !== 'add') drawAdd(ctx, screen);
     renderMenu(ctx, screen, view);
   });
-  ui.timelineHost.hidden = !local.timelineOpen || Boolean(view.activeNode._virtual);
+  ui.timelineHost.hidden = !local.timelineOpen || Boolean(view.activeNode._virtual) || !canHoldItems(view.activeNode);
   screen.panels.syncButtons();
   screen.panels.holdFocus();
 }

@@ -12,6 +12,7 @@ import {
   sizeSpatialFrame,
 } from './container-render-views.js';
 import { getLayout } from './layout-registry.js';
+import { canHoldItems, renderNotePage } from './note-page.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
 
 export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
@@ -262,7 +263,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     }),
   );
   if (cAlt) head.appendChild(cAlt);
-  if (!readOnly && !node._virtual && callbacks.onDropCapture) {
+  if (!readOnly && !node._virtual && canHoldItems(node) && callbacks.onDropCapture) {
     bindDropAndPasteCapture({
       containerEl: frame,
       containerId: nodeId,
@@ -288,7 +289,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
       callbacks.onStepIn?.(node.id);
     };
   }
-  if (!collapsed) renderContainerLeadBody(doc, node, frame);
+  if (!collapsed) (depth === 0 ? renderNotePage : renderContainerLeadBody)(doc, node, frame, ctx);
   const body = mk(doc, 'div', `tk-container-body layout-body-${layoutMode}`);
   frame.appendChild(body);
   parentEl.appendChild(frame);

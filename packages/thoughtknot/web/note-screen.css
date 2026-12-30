@@ -250,6 +250,63 @@
   display: none;
 }
 
+/* The open note's own tags, fields and words */
+.tk-note-page {
+  max-width: 78ch;
+  margin-bottom: 20px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.tk-note-page > .tk-tag-list {
+  margin: 0 0 12px;
+}
+
+.tk-note-page .tk-tag-chip {
+  padding: 0;
+  background: transparent;
+  border-color: var(--tk-border);
+}
+
+.tk-note-page .tk-tag-label {
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--tk-ink);
+  font-size: 14px;
+}
+
+.tk-note-page .tk-mm-fields {
+  margin: 0 0 16px;
+}
+
+.tk-note-page .tk-element-body {
+  color: var(--tk-ink);
+  font-size: inherit;
+}
+
+.tk-mm-missing {
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--tk-line);
+  border-radius: 10px;
+  color: var(--tk-muted);
+}
+
+.tk-note-none {
+  padding: 24px 0;
+  color: var(--tk-muted);
+  font-size: 16px;
+}
+
+.tk-note-none p {
+  margin: 0 0 12px;
+}
+
+.tk-note-unsaved {
+  color: var(--tk-ink);
+  font-weight: 600;
+}
+
 .tk-note-screen .is-selected {
   outline: 2px solid var(--tk-brand);
   outline-offset: 2px;

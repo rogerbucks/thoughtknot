@@ -29,6 +29,9 @@ export function createStage2LocalState() {
     player: null,
     lastRecordedState: null,
     renderer: null,
+    leftAt: new Map(),
+    returnTop: null,
+    unsaved: null,
   };
 }
 
@@ -59,11 +62,13 @@ export function renderStage2Unavailable({ doc, targetEl, error, onRetry, onBackT
   const box = mk(doc, 'div', 'tk-stage2-unavailable');
   box.setAttribute('role', 'status');
 
-  const heading = mk(doc, 'h3', 'tk-stage2-unavailable-title', 'Stage 2 Layouts Unavailable');
+  const heading = mk(doc, 'h3', 'tk-stage2-unavailable-title', "Your notes can't be opened yet");
   const desc = mk(doc, 'p', 'tk-stage2-unavailable-desc');
-  desc.appendChild(doc.createTextNode('Stage 2 Layouts requires Research Tier 2 SQLite3MC (configure '));
+  desc.appendChild(
+    doc.createTextNode('The key that opens your research notes is missing or does not fit. Nothing is lost. Set '),
+  );
   desc.appendChild(mk(doc, 'code', '', 'THOUGHTKNOT_RESEARCH_KEY'));
-  desc.appendChild(doc.createTextNode(' and restart ThoughtKnot, then retry).'));
+  desc.appendChild(doc.createTextNode(' and restart ThoughtKnot, then try again.'));
 
   box.append(heading, desc);
   const detailText = error?.message ? String(error.message) : '';
@@ -72,14 +77,14 @@ export function renderStage2Unavailable({ doc, targetEl, error, onRetry, onBackT
   }
 
   const actions = mk(doc, 'div', 'tk-stage2-unavailable-actions');
-  const retryBtn = mk(doc, 'button', 'btn-primary tk-stage2-retry', 'Retry');
+  const retryBtn = mk(doc, 'button', 'btn-primary tk-stage2-retry', 'Try again');
   retryBtn.type = 'button';
   retryBtn.onclick = () => {
     if (typeof onRetry === 'function') onRetry();
   };
   actions.appendChild(retryBtn);
 
-  const backBtn = mk(doc, 'button', 'btn-secondary tk-stage2-back', 'Back to Ideate');
+  const backBtn = mk(doc, 'button', 'btn-secondary tk-stage2-back', 'Go back');
   backBtn.type = 'button';
   backBtn.onclick = () => {
     if (typeof onBackToIdeate === 'function') onBackToIdeate();

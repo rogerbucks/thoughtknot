@@ -117,7 +117,7 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
     Object.assign(fields, content.data);
   }
   for (const [k, v] of Object.entries(props)) {
-    if (!INTERNAL_PROP_KEYS.has(k) && v !== undefined && v !== null && typeof v !== 'object') {
+    if (!INTERNAL_PROP_KEYS.has(k) && !k.startsWith('_') && v !== undefined && v !== null && typeof v !== 'object') {
       if (!(k in fields)) fields[k] = v;
     }
   }
@@ -174,6 +174,18 @@ function renderMediaBlock(doc, block, { activeZone }) {
     const img = mk(doc, 'img', 'tk-mm-image');
     if (isSafeBrowserMediaUrl(block.src)) img.setAttribute('src', block.src || '');
     img.setAttribute('alt', block.alt || block.caption || 'Embedded image');
+    // Its name still says what was there, and where to look for it.
+    img.onerror = () => {
+      const name =
+        block.alt ||
+        block.caption ||
+        String(block.src || '')
+          .split('/')
+          .at(-1) ||
+        'a photo';
+      img.hidden = true;
+      fig.insertBefore(mk(doc, 'p', 'tk-mm-missing', `This photo can't be found: ${name}`), img);
+    };
     fig.appendChild(img);
     if (block.caption) fig.appendChild(mk(doc, 'figcaption', 'muted', block.caption));
     return fig;
@@ -294,6 +306,8 @@ export function renderUnifiedMultimediaBody({
   inkStrokes = [],
   inkVisible = true,
   callbacks = {},
+  asPage = false, // The open note: fields come first, and its drawings are already on the page.
+  showBlocks = true,
 }) {
   const { blocks, fields, mapChips, attachedStrokes, derivedItems } = extractUnifiedBlocks(node, {
     nodesById,
@@ -302,14 +316,15 @@ export function renderUnifiedMultimediaBody({
   });
 
   const container = mk(doc, 'div', `tk-mm-unified tk-mm-kind-${node.kind || 'note'}`);
-  for (const b of blocks) {
+  const fieldsEl = renderDataFieldsGrid(doc, fields);
+  if (fieldsEl && asPage) container.appendChild(fieldsEl);
+  for (const b of showBlocks ? blocks : []) {
     if (b.type === 'map_chip') continue;
     const rendered = renderMediaBlock(doc, b, { activeZone });
     if (rendered) container.appendChild(rendered);
   }
 
-  const fieldsEl = renderDataFieldsGrid(doc, fields);
-  if (fieldsEl) container.appendChild(fieldsEl);
+  if (fieldsEl && !asPage) container.appendChild(fieldsEl);
 
   if (mapChips.length > 0) {
     const chipsRow = mk(doc, 'div', 'tk-mm-map-chips');
@@ -326,7 +341,7 @@ export function renderUnifiedMultimediaBody({
   }
 
   const inkBadge = renderAttachedInkBadge(doc, attachedStrokes, { visible: inkVisible });
-  if (inkBadge) container.appendChild(inkBadge);
+  if (inkBadge && !asPage) container.appendChild(inkBadge);
 
   if (node.kind === 'media' || derivedItems.length > 0) {
     container.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));

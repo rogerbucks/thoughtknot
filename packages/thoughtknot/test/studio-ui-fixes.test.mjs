@@ -162,8 +162,8 @@ test('Fix 2: Stage 2 renders in-panel 503 fallback with Retry and Back to Ideate
   const retryBtn = findByClass(fallback, 'tk-stage2-retry')[0];
   const backBtn = findByClass(fallback, 'tk-stage2-back')[0];
   assert.ok(retryBtn && backBtn);
-  assert.equal(retryBtn.textContent, 'Retry');
-  assert.equal(backBtn.textContent, 'Back to Ideate');
+  assert.equal(retryBtn.textContent, 'Try again');
+  assert.equal(backBtn.textContent, 'Go back');
 
   const callsBeforeRetry = retries;
   retryBtn.onclick();

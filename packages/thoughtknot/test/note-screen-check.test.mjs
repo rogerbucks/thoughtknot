@@ -182,6 +182,7 @@ test('a very large vault never says that an area is fully checked, because loose
   const nodes = [area, ...Array.from({ length: 999 }, (_, i) => node(`n${i}`, true))];
   const s = readCheckState(nodes, [place('garden', 'n0')], area);
   assert.deepEqual([s.state, s.text], ['mixed', '1 of 1 or more checked']);
+  assert.equal(readCheckState(nodes, [], area).text, 'Items not loaded');
 });
 
 test('a second press while the first is saving sends nothing', async () => {
