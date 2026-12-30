@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATASET_TABLE_RE, buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
+import { assertWholeSchemaKnown, getLatestSchemaVersion } from './sqlite-migrations.mjs';
 
 export const BUNDLE_FORMAT_VERSION = 2;
 
@@ -95,6 +96,7 @@ function readBlobFromStore(blobStore, blobRow) {
 
 /** Exports an encrypted SQLite3MC database to a deterministic Canonical Interchange Bundle directory. */
 export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {}) {
+  assertWholeSchemaKnown(studioDb.db);
   const absOut = path.resolve(outDir);
   const tablesDir = path.join(absOut, 'tables');
   const datasetsDir = path.join(absOut, 'datasets');
@@ -255,8 +257,19 @@ function verifyAndReadBundleFiles(absIn, manifest, blobStore, optionalMissingTab
   return { parsedTables, parsedDatasets };
 }
 
+/** A vault keeps its own format details, because its tables stay as they are whatever format the bundle came from. */
+const describesFormat = (key) =>
+  key === 'schema_version' || key === 'oldest_reader_version' || key.startsWith('migration_checksum_');
+
+function clearImportedMeta(db) {
+  for (const { key } of db.prepare('SELECT key FROM vault_meta').all()) {
+    if (key !== 'change_seq' && !describesFormat(key)) db.prepare('DELETE FROM vault_meta WHERE key = ?').run(key);
+  }
+}
+
 /** Verifies manifest hashes and imports a Canonical Interchange Bundle into a target StudioSqliteDb. */
 export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } = {}) {
+  assertWholeSchemaKnown(studioDb.db);
   const absIn = path.resolve(bundleDir);
   const manifestPath = path.join(absIn, 'manifest.json');
   if (!fs.existsSync(manifestPath)) throw new Refusal('not_found', 'Bundle manifest.json not found.');
@@ -273,6 +286,14 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
     );
   }
 
+  const latest = getLatestSchemaVersion();
+  if (Number(manifest.schema_version) > latest) {
+    throw new Refusal(
+      'schema_too_new',
+      `This bundle came from a newer ThoughtKnot (format ${manifest.schema_version}; this copy knows ${latest}). Update ThoughtKnot, then import it again. Nothing was changed.`,
+    );
+  }
+
   const { manifest: upcasted, upcastedFrom, optionalMissingTables } = upcastBundleManifest(manifest);
   const { parsedTables, parsedDatasets } = verifyAndReadBundleFiles(absIn, upcasted, blobStore, optionalMissingTables);
 
@@ -284,13 +305,13 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
     }
     // Clear core tables in reverse FK order.
     for (const { name } of [...CANONICAL_TABLES].reverse()) {
-      if (name === 'vault_meta') db.prepare("DELETE FROM vault_meta WHERE key != 'change_seq'").run();
+      if (name === 'vault_meta') clearImportedMeta(db);
       else db.prepare(`DELETE FROM ${name}`).run();
     }
 
     // Insert core tables in FK-safe topological order.
     for (const { name } of CANONICAL_TABLES) {
-      const rows = parsedTables.get(name) || [];
+      const rows = (parsedTables.get(name) || []).filter((r) => name !== 'vault_meta' || !describesFormat(r.key));
       if (rows.length === 0) continue;
       const cols = Object.keys(rows[0]);
       const placeholders = cols.map(() => '?').join(', ');
