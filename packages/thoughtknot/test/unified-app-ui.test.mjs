@@ -382,6 +382,15 @@ test('/studio HTTP route serves unified Stage 2–4 UI and /api/thoughtknot/rpc 
     assert.ok(studioHtml.text.includes('id="notesOverlayDialog"'));
     assert.ok(studioHtml.text.includes('__TK_STAGE2_WORKSPACE__'));
     assert.ok(studioHtml.text.includes('__TK_FLOATING_NOTE__'));
+    assert.ok(studioHtml.text.includes('<link rel="manifest" href="/manifest.json" />'));
+    assert.ok(studioHtml.text.includes('<meta name="apple-mobile-web-app-capable" content="yes" />'));
+    assert.ok(!buildMcpAppHtml().includes('<link rel="manifest"'));
+
+    const manifestRes = await dispatchHttp(server, { url: '/manifest.json' });
+    assert.equal(manifestRes.status, 200);
+    const manifestJson = manifestRes.json();
+    assert.equal(manifestJson.start_url, '/app');
+    assert.equal(manifestJson.scope, '/');
 
     const loginRes = await dispatchHttp(server, {
       method: 'POST',
