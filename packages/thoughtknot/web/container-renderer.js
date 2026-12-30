@@ -246,7 +246,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   };
   head.appendChild(exp);
   const title = mk(doc, 'span', 'tk-container-title', node.title || node.id);
-  if (!readOnly && (!stepInOnDoubleClick || steppedIn)) {
+  if (!readOnly && !node._virtual && (!stepInOnDoubleClick || steppedIn)) {
     title.contentEditable = 'true';
     title.onblur = () => {
       if (title.textContent !== node.title) callbacks.onEditTitle?.(node.id, title.textContent || '');
@@ -264,7 +264,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     }),
   );
   if (cAlt) head.appendChild(cAlt);
-  if (!readOnly && callbacks.onDropCapture) {
+  if (!readOnly && !node._virtual && callbacks.onDropCapture) {
     bindDropAndPasteCapture({
       containerEl: frame,
       containerId: nodeId,
@@ -385,6 +385,6 @@ export function renderContainerTree({
     ancestorIds: new Set(),
     readOnly: false,
   });
-  renderer.run();
+  renderer.run(callbacks.onDone);
   return renderer;
 }

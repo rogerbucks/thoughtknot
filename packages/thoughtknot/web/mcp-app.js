@@ -4,6 +4,7 @@
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const TYPE_REG = window.__TK_TYPE_REGISTRY__ || null;
   const VIEW_REG = window.__TK_VIEW_REGISTRY__ || null;
+  const SCOPE = window.__TK_RESEARCH_SCOPE__;
   const getViewList = () => (VIEW_REG ? VIEW_REG.listViews() : []);
   const STORE_META = TYPE_REG
     ? [
@@ -24,7 +25,8 @@
     activePageId: null,
     missionStore: 'goals',
     tool: 'select',
-    activeTopic: null,
+    researchScope: '*', // the area chosen for every research screen; '*' is All research
+    activeTopic: null, // the area new records are saved in
     topics: [],
     items: [],
     relations: [],
@@ -170,8 +172,13 @@
     return window.__tkStudioCallTool(name, args || {});
   }
 
+  function scopeLabel() {
+    const hit = SCOPE.buildAreaOptions(state.topics).find(([value]) => value === state.researchScope);
+    return hit ? hit[1] : '';
+  }
+
   function byTopic(arr) {
-    return (Array.isArray(arr) ? arr : []).filter((x) => !x.topic || x.topic === state.activeTopic);
+    return (Array.isArray(arr) ? arr : []).filter((x) => SCOPE.inScope(x, state.researchScope));
   }
 
   function getStoreList(key) {
@@ -239,9 +246,8 @@
   function applySnapshot(snap) {
     if (!snap || typeof snap !== 'object') return;
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
-    if (!state.activeTopic || !state.topics.some((t) => t.id === state.activeTopic)) {
-      state.activeTopic = snap.activeTopic || (state.topics[0] && state.topics[0].id) || 'workspace-main';
-    }
+    if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = SCOPE.ALL_AREAS;
+    state.activeTopic = SCOPE.saveAreaFor(state.researchScope, state.topics);
     state.items = byTopic(snap.items);
     state.relations = byTopic(snap.relations);
     state.boardels = byTopic(snap.boardels);
@@ -259,7 +265,7 @@
     state.files = Array.isArray(snap.files) ? snap.files : [];
     state.decisions = Array.isArray(snap.decisions) ? snap.decisions : [];
     state.pagePresets = Array.isArray(snap.pagePresets) ? snap.pagePresets : [];
-    state.watchers = Array.isArray(snap.watchers) ? snap.watchers : [];
+    state.watchers = byTopic(snap.watchers);
     state.watcherTemplates = Array.isArray(snap.watcherTemplates) ? snap.watcherTemplates : [];
     state.pages = Array.isArray(snap.pages) ? snap.pages : [];
     state.containers = Array.isArray(snap.containers) ? snap.containers : [];
@@ -810,7 +816,7 @@
       );
     }
 
-    const topicPages = state.pages.filter((p) => p && (!p.topic || p.topic === state.activeTopic));
+    const topicPages = state.pages.filter((p) => p && SCOPE.inScope(p, state.researchScope));
     const activePage =
       state.activePageId === '__live__'
         ? null
@@ -1095,7 +1101,7 @@
     if (ctrUi && typeof ctrUi.collectTopicContainers === 'function') {
       const mergedPlacements = [...state.placements, ...(stage2Host?.getCachedPlacements?.() || [])];
       const topicContainers = ctrUi.collectTopicContainers({
-        activeTopic: state.activeTopic,
+        activeTopic: SCOPE.isAllAreas(state.researchScope) ? '' : state.researchScope,
         containers: state.containers,
         pages: state.pages,
         sections: state.sections,
@@ -1107,6 +1113,10 @@
         ctrUi.renderContainersAndNarrativesSection({
           doc: document,
           containers: topicContainers,
+          areaName: scopeLabel(),
+          areaNameOf: SCOPE.isAllAreas(state.researchScope)
+            ? (id) => SCOPE.areaLabel(state.topics.find((t) => t.id === id))
+            : null,
           onOpenContainer: (entry) => stage2Host?.openContainer?.(entry.id),
           onInspectContainer: (entry) => {
             if (entry.collection && entry.record) openDrawer(entry.collection, entry.record);
@@ -1117,14 +1127,17 @@
 
     const card = mk('section', 'mm-card');
     const openQs = state.questions.filter((q) => !q.answer);
+    // The limit of 12 is for each area, so All research shows no limit and checks the area it saves to.
+    const openInArea = openQs.filter((q) => SCOPE.inScope(q, state.activeTopic)).length;
+    const limitText = SCOPE.isAllAreas(state.researchScope) ? ' Open' : ' / 12 Open';
     const head = mk('div', 'mm-section-head');
     head.appendChild(
-      mk('h2', '', 'Research Queue (' + openQs.length + ' / 12 Open) & Findings (' + state.items.length + ')'),
+      mk('h2', '', 'Research Queue (' + openQs.length + limitText + ') & Findings (' + state.items.length + ')'),
     );
     const addQ = mk('button', 'mm-icon-btn active', '+ Add Question');
     addQ.type = 'button';
     addQ.onclick = async () => {
-      if (openQs.length >= 12) {
+      if (openInArea >= 12) {
         setStatus('Max 12 open questions reached.');
         return;
       }
@@ -2119,6 +2132,8 @@
         callTool,
         getLens: () => state.lens,
         getTopic: () => state.activeTopic,
+        getScope: () => state.researchScope,
+        onScopeChange: (scope) => setResearchScope(scope),
         onSnapshot: (snap) => applySnapshot(snap),
         setStatus,
         els: {
@@ -2240,11 +2255,10 @@
     }
     if (el.setupRepairOverlay) el.setupRepairOverlay.hidden = true;
     el.topicSelect.textContent = '';
-    for (const t of state.topics) {
-      const label = t.id === 'workspace-main' && (!t.name || t.name === 'Main Studio') ? 'General' : t.name || t.id;
+    for (const [value, label] of SCOPE.buildAreaOptions(state.topics)) {
       const o = mk('option', '', label);
-      o.value = t.id;
-      o.selected = t.id === state.activeTopic;
+      o.value = value;
+      o.selected = value === state.researchScope;
       el.topicSelect.appendChild(o);
     }
     if (state.lens === 'canvas') {
@@ -2262,7 +2276,8 @@
     const activeViewDef = VIEW_REG ? VIEW_REG.getViewDef(state.lens) : null;
     const pubViewDef = VIEW_REG ? VIEW_REG.getViewDef(pubCtx) : null;
     const isResearchScoped = Boolean(
-      activeViewDef?.researchScoped ||
+      activeViewDef?.group === 'research' ||
+      state.lens === 'review' ||
       (isPub && (pubCtx === 'canvas' || pubCtx === 'all' || pubViewDef?.researchScoped)),
     );
     if (el.researchAreaWrap) el.researchAreaWrap.hidden = !isResearchScoped;
@@ -2700,7 +2715,12 @@
     else if (state.lens === 'references' && window.__TK_REFERENCES__) {
       window.__TK_REFERENCES__.renderReferencesLens(el.lensStage, {
         activeTopic: state.activeTopic,
-        sources: state.allSources,
+        sources: SCOPE.sourcesInScope({
+          sources: state.allSources,
+          relations: state.allRelations,
+          records: [...state.items, ...state.questions],
+          scope: state.researchScope,
+        }),
         relations: state.allRelations,
         items: state.items,
         questions: state.questions,
@@ -2757,7 +2777,7 @@
       const screenNotes = fnMod.filterContextualNotes({
         items: state.items,
         lens: state.lens,
-        topic: state.activeTopic,
+        topic: SCOPE.isAllAreas(state.researchScope) ? null : state.researchScope,
         activeZone: 'research',
       });
       if (screenNotes.length > 0) {
@@ -3297,13 +3317,18 @@
       applySnapshot(r.structuredContent),
     );
   };
-  el.topicSelect.onchange = () => {
-    state.activeTopic = el.topicSelect.value;
-    callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) => {
-      applySnapshot(r.structuredContent);
-      stage2Host?.reloadIfActive?.();
-    });
-  };
+  // Research area: one choice, made here or in a container, for every research screen (#3336).
+  function setResearchScope(scope) {
+    state.researchScope = scope;
+    state.activeTopic = SCOPE.saveAreaFor(scope, state.topics);
+    return callTool('thoughtknot_app_snapshot', { topic: state.activeTopic })
+      .then((r) => {
+        applySnapshot(r.structuredContent);
+        stage2Host?.reloadIfActive?.();
+      })
+      .catch((err) => setStatus('Could not change the research area: ' + (err?.message || err)));
+  }
+  el.topicSelect.onchange = () => void setResearchScope(el.topicSelect.value);
   el.btnDraftMission.onclick = () => {
     callTool('thoughtknot_draft_mission', { topic: state.activeTopic, save: true })
       .then(() => callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }))

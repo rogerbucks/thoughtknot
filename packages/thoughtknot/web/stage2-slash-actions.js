@@ -1,6 +1,7 @@
 // Stage 2 slash insert/mutation handlers and root workspace fallback placement synthesis (#3167).
 
 import { applyFocusFilterToCreate } from './focus-filter.js';
+import { ALL_AREAS, ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
 
 function safeObj(raw) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
@@ -35,7 +36,7 @@ function isMirroredIdeateItem(node) {
   return !props._legacy_collection || props._legacy_collection === 'items';
 }
 
-function isMirroredTopicNode(node) {
+export function isMirroredTopicNode(node) {
   if (!node || node.deleted_at) return false;
   if (String(node.kind || '').toLowerCase() === 'topics') return true;
   return safeObj(node.properties_json)._legacy_collection === 'topics';
@@ -65,6 +66,7 @@ function matchesPreferredTopic(node, preferredTopic) {
 
 /**
  * Picks the default Stage 2 root container:
+ * 0. All research has its own root, which is not a stored record.
  * 1. When preferredTopic is set, prefer its own container (role === 'container', preferring topic root)
  *    or mirrored topic node over unrelated topics' containers.
  * 2. Explicit non-grouping containers (role === 'container' && kind !== 'grouping')
@@ -73,20 +75,19 @@ function matchesPreferredTopic(node, preferredTopic) {
  */
 export function pickRootNodeId(nodes = [], preferredTopic = '') {
   const live = nodes.filter((x) => x && !x.deleted_at);
+  if (isAllAreas(preferredTopic)) return live.length > 0 ? ALL_AREAS : null;
   const explicitContainers = live.filter((x) => x.role === 'container' && x.kind !== 'grouping');
   const topics = live.filter(isMirroredTopicNode);
 
   if (preferredTopic) {
     const topicContainers = explicitContainers.filter((x) => matchesPreferredTopic(x, preferredTopic));
-    if (topicContainers.length > 0) {
-      const topicRoot =
-        topicContainers.find(
-          (x) => isMirroredTopicNode(x) || x.id === preferredTopic || x.id === `vs-topics-${preferredTopic}`,
-        ) || topicContainers[0];
-      return topicRoot.id;
-    }
-    const mirroredPick = topics.find((x) => matchesPreferredTopic(x, preferredTopic));
-    if (mirroredPick) return mirroredPick.id;
+    const topicRoot =
+      topicContainers.find(
+        (x) => isMirroredTopicNode(x) || x.id === preferredTopic || x.id === `vs-topics-${preferredTopic}`,
+      ) ||
+      topics.find((x) => matchesPreferredTopic(x, preferredTopic)) ||
+      topicContainers[0];
+    if (topicRoot) return topicRoot.id;
   }
 
   if (explicitContainers.length > 0) return explicitContainers[0].id;
@@ -101,7 +102,8 @@ export function pickRootNodeId(nodes = [], preferredTopic = '') {
 export function syncRootForTopicAndFocus(local, preferredTopic = '') {
   const topic = String(preferredTopic || '').trim();
   const topicChanged = Boolean(topic && local.lastPreferredTopic && topic !== local.lastPreferredTopic);
-  if (topicChanged || !local.rootNodeId || !local.nodes.some((x) => x.id === local.rootNodeId)) {
+  const rootExists = isAllAreas(local.rootNodeId) || local.nodes.some((x) => x.id === local.rootNodeId);
+  if (topicChanged || !local.rootNodeId || !rootExists) {
     local.rootNodeId = pickRootNodeId(local.nodes, topic);
     local.activeContainerId = local.rootNodeId;
     local.activeOverride = null;
@@ -117,36 +119,33 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
       local.activeOverride = null;
       local.activeGroupingId = target.kind === 'grouping' ? target.id : null;
       const hasParentPlc = local.placements.some((p) => p && !p.deleted_at && p.child_id === target.id);
-      if (!hasParentPlc || !local.rootNodeId) local.rootNodeId = target.id;
+      const root = local.nodes.find((x) => x.id === local.rootNodeId);
+      const underArea = target.kind !== 'grouping' && (isAllAreas(local.rootNodeId) || isMirroredTopicNode(root));
+      if ((!hasParentPlc && !underArea) || !local.rootNodeId) local.rootNodeId = target.id;
     }
   }
 }
 
-/**
- * Augments placementsByParent with read-only virtual placements for unplaced mirrored Ideate items
- * inside the root workspace container (e.g. General), leaving explicit placements and Research
- * Groupings untouched.
- */
-export function withRootFallbackPlacements(local, nodesById, placementsByParent) {
-  const rootNode = nodesById.get(local?.rootNodeId);
-  if (!rootNode || rootNode.kind === 'grouping') return placementsByParent;
-
-  const placedInNonGrouping = new Set();
+/** Lists read-only placements for the notes and containers of an area that no container of that area holds. */
+function virtualPlacementsFor(local, nodesById, rootNode, existing) {
+  const rootTopic = rootNode.topic || '';
+  const rootIsArea = isMirroredTopicNode(rootNode);
+  const sameArea = (node) => !rootTopic || !node.topic || node.topic === rootTopic || node.topic === rootNode.id;
+  const placed = new Set();
   for (const p of local.placements || []) {
     if (p.deleted_at) continue;
     const parent = nodesById.get(p.parent_id);
-    if (parent && parent.kind !== 'grouping') placedInNonGrouping.add(p.child_id);
+    if (parent && !parent.deleted_at && parent.kind !== 'grouping' && (!rootIsArea || sameArea(parent))) {
+      placed.add(p.child_id);
+    }
   }
-
-  const rootTopic = rootNode.topic || '';
-  const existing = placementsByParent.get(rootNode.id) || [];
   let nextOrder = existing.reduce((m, p) => Math.max(m, Number(p.order_idx ?? -1)), -1) + 1;
   const virtuals = [];
-
   for (const node of local.nodes || []) {
-    if (node.id === rootNode.id || !isMirroredIdeateItem(node)) continue;
-    if (placedInNonGrouping.has(node.id)) continue;
-    if (rootTopic && node.topic && node.topic !== rootTopic && node.topic !== rootNode.id) continue;
+    if (node.id === rootNode.id || node.deleted_at || placed.has(node.id) || !sameArea(node)) continue;
+    const looseContainer =
+      rootIsArea && node.role === 'container' && node.kind !== 'grouping' && !isMirroredTopicNode(node);
+    if (!looseContainer && !isMirroredIdeateItem(node)) continue;
     virtuals.push({
       id: `virtual-root-${node.id}`,
       parent_id: rootNode.id,
@@ -158,11 +157,71 @@ export function withRootFallbackPlacements(local, nodesById, placementsByParent)
       _virtual: true,
     });
   }
+  return virtuals;
+}
 
+/**
+ * Augments placementsByParent with read-only virtual placements for unplaced notes and containers
+ * inside the root area (e.g. General), leaving explicit placements and Research Groupings untouched.
+ */
+export function withRootFallbackPlacements(local, nodesById, placementsByParent) {
+  const rootNode = nodesById.get(local?.rootNodeId);
+  if (!rootNode || rootNode.kind === 'grouping' || isAllAreas(rootNode.id)) return placementsByParent;
+  const existing = placementsByParent.get(rootNode.id) || [];
+  const virtuals = virtualPlacementsFor(local, nodesById, rootNode, existing);
   if (virtuals.length === 0) return placementsByParent;
-  const next = new Map(placementsByParent);
-  next.set(rootNode.id, [...existing, ...virtuals]);
-  return next;
+  return new Map(placementsByParent).set(rootNode.id, [...existing, ...virtuals]);
+}
+
+/**
+ * Adds what the stored records don't hold: the virtual placements of the root area or, for
+ * All research, a root that lists every area with its notes and containers.
+ */
+export function buildScopedMaps(local, nodesById, placementsByParent) {
+  if (!isAllAreas(local.rootNodeId)) {
+    return { nodesById, placementsByParent: withRootFallbackPlacements(local, nodesById, placementsByParent) };
+  }
+  const nodes = new Map(nodesById);
+  const placements = new Map(placementsByParent);
+  const areas = (local.nodes || []).filter(isMirroredTopicNode);
+  const link = (child, i) => ({
+    id: `virtual-root-${child.id}`,
+    parent_id: ALL_AREAS,
+    child_id: child.id,
+    order_idx: i,
+    rev: 0,
+    _virtual: true,
+  });
+  nodes.set(ALL_AREAS, {
+    id: ALL_AREAS,
+    role: 'container',
+    kind: 'all_areas',
+    title: ALL_AREAS_LABEL,
+    default_layout: 'flow',
+    _virtual: true,
+  });
+  const held = new Set(areas.map((a) => a.id));
+  for (const area of areas) {
+    const existing = placements.get(area.id) || [];
+    const list = [...existing, ...virtualPlacementsFor(local, nodesById, area, existing)];
+    placements.set(area.id, list);
+    for (const p of list) held.add(p.child_id);
+    // Listed under All research, an area shows its items as a plain list, whatever its own layout is.
+    if (local.activeContainerId === ALL_AREAS)
+      nodes.set(area.id, { ...area, role: 'container', default_layout: 'flow' });
+  }
+  // Records whose area has no record of its own still have to be found somewhere.
+  const placed = new Set((local.placements || []).filter((p) => !p.deleted_at).map((p) => p.child_id));
+  const strays = (local.nodes || []).filter(
+    (n) =>
+      !n.deleted_at &&
+      !held.has(n.id) &&
+      !placed.has(n.id) &&
+      n.kind !== 'grouping' &&
+      (n.role === 'container' || isMirroredIdeateItem(n)),
+  );
+  placements.set(ALL_AREAS, [...areas, ...strays].map(link));
+  return { nodesById: nodes, placementsByParent: placements };
 }
 
 function findRealPlacement(local, parentId, childId) {

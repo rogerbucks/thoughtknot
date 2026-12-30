@@ -1,11 +1,13 @@
 // Stage 2 Workspace actions: auto-layout, slash commands, timeline wiring, drop-to-capture & tab tear-off (#3115 Slices 4-5).
 
 import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
-import { ensureChildSlot, evaluateFocusFilter, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
+import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
+import { isAllAreas } from './research-scope.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
 import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
 import { executeSlashCommand } from './slash-commands.js';
+import { buildMaps, changeFilter, listAreas, scopeActiveContainer } from './stage2-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
@@ -76,38 +78,32 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
 
 export function renderFocusSection(ctx) {
   const { doc, ui, local, renderStage } = ctx;
+  if (ctx.onAreaChange) {
+    const area = ctx.getTopic();
+    local.focusFilter = {
+      ...normalizeFocusFilter(local.focusFilter),
+      topic: area && !isAllAreas(area) ? area : null,
+    };
+  }
   const groupings = listGroupingsFromState(local.nodes, local.placements);
   const activeGrouping = groupings.find((g) => g.id === local.activeGroupingId) || null;
   const groupingMemberIds = getGroupingMemberSet(activeGrouping?.id || null, local.placements);
-  const scopedNodes = groupingMemberIds
-    ? local.nodes.filter((n) => n.id === activeGrouping.id || groupingMemberIds.has(n.id))
-    : local.nodes;
-
-  const focusEval = evaluateFocusFilter({
-    nodes: scopedNodes,
-    edges: local.edges,
-    placements: local.placements,
-    filter: local.focusFilter,
-  });
+  const scoped = scopeActiveContainer(ctx);
   const ribbonHost = ensureChildSlot(doc, ui.focusHost, 'tk-focus-ribbon-slot');
   const searchHost = ensureChildSlot(doc, ui.focusHost, 'tk-search-bar-slot');
   const groupingsHost = ensureChildSlot(doc, ui.focusHost, 'tk-groupings-bar-slot');
   renderFocusFilterRibbon({
     doc,
     targetEl: ribbonHost,
-    evaluation: focusEval,
-    topics: scopedNodes.map((n) => n.topic),
+    evaluation: scoped.shown,
+    topics: listAreas(local.nodes),
     allTags: local.tags,
     peekingAll: local.peekingAll,
     callbacks: {
-      onChangeFilter: (next) => {
-        local.focusFilter = normalizeFocusFilter(next);
-        renderStage();
-      },
+      onChangeFilter: (next) => changeFilter(ctx, next),
       onClearFilter: () => {
-        local.focusFilter = null;
         local.peekingAll = false;
-        renderStage();
+        changeFilter(ctx, null);
       },
       onTogglePeekAll: () => {
         local.peekingAll = !local.peekingAll;
@@ -119,7 +115,7 @@ export function renderFocusSection(ctx) {
   const searchEval = evaluateClientSearch({
     nodes: local.nodes,
     params: local.searchParams || { q: local.searchQuery || '' },
-    focusEvaluation: focusEval,
+    focusEvaluation: scoped.evaluation,
     groupingMemberIds,
   });
   renderSearchFilterBar({
@@ -142,17 +138,7 @@ export function renderFocusSection(ctx) {
   });
 
   renderGroupingsSection(ctx, groupings, activeGrouping, groupingsHost);
-  return focusEval;
-}
-
-export function buildMaps(local) {
-  const nodesById = new Map(local.nodes.map((n) => [n.id, n]));
-  const placementsByParent = new Map();
-  for (const p of local.placements) {
-    if (!placementsByParent.has(p.parent_id)) placementsByParent.set(p.parent_id, []);
-    placementsByParent.get(p.parent_id).push(p);
-  }
-  return { nodesById, placementsByParent };
+  return scoped;
 }
 
 export async function applyAutoLayout(ctx, kind) {
@@ -358,3 +344,5 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     },
   };
 }
+
+export { buildMaps };

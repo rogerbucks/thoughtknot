@@ -409,7 +409,9 @@ test('Bug 3: Main Studio renders mirrored Ideate items across all 7 layouts with
   });
   await ws.load();
   for (const mode of ['flow', 'columns', 'grid', 'spatial', 'tabs', 'table', 'chart']) {
-    const sel = host.querySelector('.tk-stage2-select');
+    const sel = host
+      .querySelectorAll('.tk-stage2-select')
+      .find((x) => x.getAttribute('aria-label') === 'Container layout');
     sel.value = mode;
     sel.onchange();
     const body = host.querySelector('.tk-container-body');

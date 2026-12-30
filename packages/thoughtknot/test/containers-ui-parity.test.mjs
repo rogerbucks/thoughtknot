@@ -413,7 +413,7 @@ test('anti-inception guards (embedded map modes, ancestor_cycle, dag_diamond, 8m
   assert.ok(target.querySelector('.tk-diamond-chip'), 'dag_diamond must render jump chip');
 });
 
-test('Research Containers & Narratives lists topic containers with layout badge, child count, and Open Container', () => {
+test('Research Containers & Narratives lists topic containers with its kind, item count, and Open Container', () => {
   const containers = collectTopicContainers({
     activeTopic: 't1',
     containers: [{ id: 'c1', topic: 't1', title: 'Grid Board', default_layout: 'grid' }],
@@ -460,9 +460,10 @@ test('Research Containers & Narratives lists topic containers with layout badge,
   });
   const rows = section.querySelectorAll('.tk-container-row');
   assert.equal(rows.length, 5);
-  assert.equal(rows[0].querySelector('.tk-layout-badge').textContent, 'Grid');
-  assert.equal(rows[0].querySelector('.tk-child-count').textContent, '1 item');
-  assert.equal(rows[1].querySelector('.tk-child-count').textContent, '2 items');
+  // What a container is and holds is plain text: nothing but Open may look like a button (#3336).
+  assert.equal(rows[0].querySelector('.tk-container-facts').textContent, 'Container · 1 item');
+  assert.equal(rows[1].querySelector('.tk-container-facts').textContent, 'Page · 2 items');
+  assert.equal(section.querySelectorAll('.mm-badge').length, 0);
   const openBtns = section.querySelectorAll('.tk-open-container-btn');
   openBtns[4].onclick({ stopPropagation() {} });
   assert.deepEqual(opened, ['g1']);

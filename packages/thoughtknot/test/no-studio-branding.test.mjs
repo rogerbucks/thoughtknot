@@ -78,7 +78,7 @@ test('zero user-visible "Studio" branding across UI, MCP schemas, package metada
     const lines = fs.readFileSync(fp, 'utf8').split('\n');
     lines.forEach((line, idx) => {
       if (
-        (rel.endsWith('stage2-slash-actions.js') || rel.endsWith('mcp-app.js')) &&
+        (rel.endsWith('stage2-slash-actions.js') || rel.endsWith('research-scope.js')) &&
         line.includes("=== 'Main Studio'")
       ) {
         return;

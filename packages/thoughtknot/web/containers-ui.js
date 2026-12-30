@@ -218,29 +218,26 @@ export function listPlaceableElements({ containerId, items = [], placements = []
   });
 }
 
-/** Renders the Research view Containers & Narratives card with layout badges, child counts & 1-click Open Container. */
+/** Renders the Research view list of containers. What each one is and holds is plain text, so only Open looks like a button. */
 export function renderContainersAndNarrativesSection({
   doc = globalThis.document,
   containers = [],
   onOpenContainer = null,
   onInspectContainer = null,
+  areaName = '',
+  areaNameOf = null,
 } = {}) {
   const card = mk(doc, 'section', 'mm-card tk-containers-section');
   card.setAttribute('aria-label', 'Containers and Narratives');
 
   const head = mk(doc, 'div', 'mm-section-head');
   head.appendChild(mk(doc, 'h2', '', `Containers & Narratives (${containers.length})`));
-  head.appendChild(mk(doc, 'span', 'mm-sub', 'Pages, sections, groupings & composite notes in this topic'));
+  head.appendChild(mk(doc, 'span', 'mm-sub', areaName ? `Pages and groups in ${areaName}` : 'Pages and groups'));
   card.appendChild(head);
 
   if (containers.length === 0) {
     card.appendChild(
-      mk(
-        doc,
-        'p',
-        'mm-sub',
-        'No containers in this topic yet. Promote any note in the Inspector or create one in Containers & Elements.',
-      ),
+      mk(doc, 'p', 'mm-sub', 'Nothing here yet. Open a note and choose Convert to Container to start one.'),
     );
     return card;
   }
@@ -257,10 +254,10 @@ export function renderContainersAndNarrativesSection({
       titleEl.onclick = () => onInspectContainer(entry);
     }
     const meta = mk(doc, 'div', 'tk-container-row-meta');
-    meta.appendChild(mk(doc, 'span', 'mm-badge', entry.kindLabel));
-    meta.appendChild(mk(doc, 'span', 'mm-badge brand tk-layout-badge', entry.layoutLabel));
     const countText = `${entry.childCount} ${entry.childCount === 1 ? 'item' : 'items'}`;
-    meta.appendChild(mk(doc, 'span', 'mm-sub tk-child-count', countText));
+    const area = areaNameOf ? areaNameOf(entry.record?.topic) : '';
+    const facts = [entry.kindLabel, countText, area].filter(Boolean).join(' · ');
+    meta.appendChild(mk(doc, 'span', 'mm-sub tk-container-facts', facts));
     info.append(titleEl, meta);
 
     const openBtn = mk(doc, 'button', 'mm-icon-btn tk-open-container-btn', 'Open Container');
