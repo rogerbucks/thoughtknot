@@ -20,18 +20,21 @@ ThoughtKnot now lives in `packages/thoughtknot/` (Node 24+ PWA and Tier 2 MCP Ap
 
 Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 
-| Job | Model | Effort |
+| Job | Antigravity | Claude |
 | --- | --- | --- |
-| Building features, fixing hard bugs | Opus | medium |
-| Data integrity and security changes | Opus | high |
-| The weekly architecture review | Fable | high |
-| Fixed, scripted checks, and the review of each pull request | Sonnet | default |
-| Read-only checks that are easy to verify, and wide searches | Haiku | default |
+| Building features, fixing hard bugs | Orchestrator (Neon) | Opus (medium) |
+| Data integrity and security changes | Orchestrator (Carbon) | Opus (high) |
+| The weekly architecture review | Carbon (high) | Fable (high) |
+| Fixed, scripted checks, and the review of each pull request | Hydrogen / flash | Sonnet (default) |
+| Read-only checks that are easy to verify, and wide searches | flash or flash_lite | Haiku (default) |
 
 - **Work alone by default.** A helper (subagent) pays off when the work is too big for one conversation, or when a wide
   search would fill it. Otherwise it costs more and loses detail.
-- **Name the model for every helper.** Without one it runs on the session's own model. `.claude/agents/` has two:
-  `scout` searches on Haiku, and `reviewer` looks at a risky change on Opus.
+- **Name the model for every helper.** Without one it runs on the session's own model. Antigravity uses
+  `.agents/agents/`: `scout` searches on `flash`, and `reviewer` looks at a risky change on `pro`. Claude Code uses
+  `.claude/agents/`: `scout` searches on Haiku, and `reviewer` looks at a risky change on Opus.
+- **Use `/swarm` only for independent parallel slices.** Run workers on the execution model and `@verifier` on the
+  planning model.
 - **Raise the effort before you change the model.** Never review at low effort: it misses too much.
 - **One feature, one session.** A long conversation is read again at every turn, so start a new one for the next feature.
 - **Run slow checks side by side or in the background**, but stay inside one worktree per task.
