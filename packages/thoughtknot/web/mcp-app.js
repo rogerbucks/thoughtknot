@@ -310,13 +310,16 @@
       el.btnBackup.title = vaultConn + vaultSnapInfo;
     }
 
+    const reviewCols = collectReviewCollections();
     const openReviewCount = window.__TK_REVIEW_INBOX__
       ? window.__TK_REVIEW_INBOX__.computeInboxSummary({
           feeds: state.feeds,
           items: state.items,
           files: state.files,
           relations: state.relations,
+          sources: state.sources,
           comments: state.comments,
+          collections: reviewCols,
         }).totalOpen
       : state.comments.filter((c) => c.status !== 'resolved').length;
     if (el.btnReview) el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';
@@ -863,6 +866,22 @@
     root.appendChild(card);
   }
 
+  function collectReviewCollections() {
+    const out = {
+      items: state.items,
+      files: state.files,
+      relations: state.relations,
+      sources: state.sources,
+    };
+    const trustedDefs = TYPE_REG ? TYPE_REG.listTypes({ trusted: true }) : [];
+    for (const def of trustedDefs) {
+      if (out[def.id]) continue;
+      const list = getStoreList(def.id);
+      if (Array.isArray(list) && list.length > 0) out[def.id] = list;
+    }
+    return out;
+  }
+
   function renderReviewLens(root) {
     if (window.__TK_REVIEW_INBOX__) {
       const card = window.__TK_REVIEW_INBOX__.renderReviewInbox({
@@ -870,7 +889,9 @@
         items: state.items,
         files: state.files,
         relations: state.relations,
+        sources: state.sources,
         comments: state.comments,
+        collections: collectReviewCollections(),
         badgeTone,
         onAddSignal: async () => {
           const id = uid('sig');
@@ -959,22 +980,43 @@
           );
         },
         onDismissNeedsCheck: async (collection, rec) => {
-          const confirmFn = window.__TK_CONFIRM__;
-          if (typeof confirmFn === 'function') {
-            const ok = await confirmFn({
-              title: 'Dismiss record?',
-              message: `Delete ${collection}/${rec.id} permanently?`,
-              confirmLabel: 'Delete',
-              danger: true,
-            });
-            if (!ok) return;
-          }
+          const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+          const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+          const next = Object.assign({}, rec, {
+            properties: Object.assign({}, prevProps, {
+              review: Object.assign({}, prevReview, {
+                state: 'dismissed',
+                dismissed_at: new Date().toISOString(),
+              }),
+            }),
+            rev: (rec.rev || 0) + 1,
+          });
           try {
-            const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
+            const res = await callTool('thoughtknot_app_save', { collection, record: next });
             applySnapshot(res.structuredContent);
-            setStatus('Dismissed ' + collection + '/' + rec.id + '.');
+            setStatus('Dismissed ' + collection + '/' + rec.id + ' (reversible in Handled).');
           } catch (err) {
             setStatus('Dismiss failed: ' + (err?.message || err));
+          }
+        },
+        onRestoreNeedsCheck: async (collection, rec) => {
+          const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+          const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+          const next = Object.assign({}, rec, {
+            properties: Object.assign({}, prevProps, {
+              review: Object.assign({}, prevReview, {
+                state: 'open',
+                dismissed_at: null,
+              }),
+            }),
+            rev: (rec.rev || 0) + 1,
+          });
+          try {
+            const res = await callTool('thoughtknot_app_save', { collection, record: next });
+            applySnapshot(res.structuredContent);
+            setStatus('Restored ' + collection + '/' + rec.id + ' to Review Inbox.');
+          } catch (err) {
+            setStatus('Restore failed: ' + (err?.message || err));
           }
         },
         onResolveComment: async (c) => {
