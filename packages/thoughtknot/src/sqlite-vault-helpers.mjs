@@ -15,7 +15,7 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 import { listProperties, mergeStoredProperties } from './sqlite-vault-properties.mjs';
 import { defaultLayoutForCollection, roleForCollection } from './type-registry.mjs';
 export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
-export { resolveVaultNodeId, writeVaultEdge, writeVaultPlacement } from './sqlite-vault-links.mjs';
+export { assertMayRevive, resolveVaultNodeId, writeVaultEdge, writeVaultPlacement } from './sqlite-vault-links.mjs';
 
 export const COL_EXPR =
   "COALESCE(json_extract(properties_json,'$._legacy_collection'),json_extract(properties_json,'$._mission_store'),kind)";

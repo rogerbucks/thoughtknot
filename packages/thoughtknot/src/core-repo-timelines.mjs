@@ -221,7 +221,13 @@ export function softDeleteTimelineTrack(studioDb, id, rawCtx = {}) {
 
 export function listTimelineCues(studioDb, { trackId = null, targetNodeId = null, limit = 1000 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 1000), 5000);
-  const clauses = [];
+  // An effect has no delete mark of its own, so it is left out while anything it needs is deleted (#3359).
+  const clauses = [
+    'EXISTS (SELECT 1 FROM nodes n WHERE n.id = target_node_id AND n.deleted_at IS NULL)',
+    'EXISTS (SELECT 1 FROM timeline_tracks t WHERE t.id = track_id AND t.deleted_at IS NULL)',
+    'NOT EXISTS (SELECT 1 FROM ink_strokes s WHERE s.stroke_id = target_stroke_id AND s.deleted_at IS NOT NULL)',
+    'NOT EXISTS (SELECT 1 FROM spans s WHERE s.span_id = target_span_id AND s.deleted_at IS NOT NULL)',
+  ];
   const params = [];
   if (trackId) {
     clauses.push('track_id = ?');
@@ -231,9 +237,10 @@ export function listTimelineCues(studioDb, { trackId = null, targetNodeId = null
     clauses.push('target_node_id = ?');
     params.push(targetNodeId);
   }
-  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
   return studioDb.db
-    .prepare(`SELECT * FROM timeline_cues ${where} ORDER BY at_ms ASC, step_idx ASC, id ASC LIMIT ?`)
+    .prepare(
+      `SELECT * FROM timeline_cues WHERE ${clauses.join(' AND ')} ORDER BY at_ms ASC, step_idx ASC, id ASC LIMIT ?`,
+    )
     .all(...params, cap);
 }
 

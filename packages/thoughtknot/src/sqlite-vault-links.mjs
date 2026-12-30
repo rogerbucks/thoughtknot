@@ -14,9 +14,16 @@ function safeJson(raw, fb = {}) {
   }
 }
 
+/** What an assistant asked for. None of it may bring back something the user deleted, or say that it was deleted. */
+const ASSISTANT_SOURCES = new Set(['ai', 'mcp', 'workback_proposal', 'reference_capture', 'reference_cite']);
+
+export function assertMayRevive(source) {
+  if (ASSISTANT_SOURCES.has(source)) throw new Refusal('already_exists', 'That id can not be used. Use another one.');
+}
+
 export function resolveVaultNodeId(db, ref) {
   if (!ref || typeof ref !== 'string') return null;
-  const direct = db.prepare('SELECT id FROM nodes WHERE id = ?').get(ref);
+  const direct = db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(ref);
   if (direct) return direct.id;
   const slash = ref.indexOf('/');
   if (slash > 0) {
@@ -26,15 +33,15 @@ export function resolveVaultNodeId(db, ref) {
       .prepare(
         `SELECT id FROM nodes
          WHERE (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
-           AND json_extract(properties_json,'$._legacy_id')=? LIMIT 1`,
+           AND json_extract(properties_json,'$._legacy_id')=? AND deleted_at IS NULL LIMIT 1`,
       )
       .get(col, col, legId);
     if (byLeg) return byLeg.id;
-    const byId = db.prepare('SELECT id FROM nodes WHERE id = ?').get(legId);
+    const byId = db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(legId);
     if (byId) return byId.id;
   }
   const anyLeg = db
-    .prepare("SELECT id FROM nodes WHERE json_extract(properties_json,'$._legacy_id')=? LIMIT 1")
+    .prepare("SELECT id FROM nodes WHERE json_extract(properties_json,'$._legacy_id')=? AND deleted_at IS NULL LIMIT 1")
     .get(ref);
   return anyLeg ? anyLeg.id : null;
 }
@@ -69,6 +76,7 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost 
     const existing = db
       .prepare("SELECT * FROM edges WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
       .get(id, id);
+    if (existing?.deleted_at) assertMayRevive(source);
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),
@@ -249,6 +257,7 @@ export function writeVaultPlacement({ studioDb, id, checked, source }) {
     const existing = db
       .prepare("SELECT * FROM placements WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
       .get(id, id);
+    if (existing?.deleted_at) assertMayRevive(source);
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),

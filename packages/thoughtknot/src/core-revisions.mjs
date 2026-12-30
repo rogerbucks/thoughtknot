@@ -132,9 +132,12 @@ export function logRevision(
 }
 
 /** Lists revisions filtered by tableName/recordId/txId in ascending rev_id order. */
-export function listRevisions(studioDb, { tableName = null, recordId = null, txId = null, limit = 200 } = {}) {
+export function listRevisions(
+  studioDb,
+  { tableName = null, recordId = null, txId = null, limit = 200, only = null } = {},
+) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 2000);
-  const clauses = [];
+  const clauses = only ? [only] : [];
   const params = [];
   if (tableName) {
     clauses.push('table_name = ?');
@@ -193,8 +196,8 @@ export function compactRevisions(studioDb, { olderThanIso } = {}) {
     };
 
     for (const row of rows) {
-      // Checks that were taken off can be put back from their own entry, so it stays whole.
-      if (row.pinned_reason !== null || row.tx_id.startsWith('uncheck/')) {
+      // Checks that were taken off, and notes that were put back, are followed by their own entry, so it stays whole.
+      if (row.pinned_reason !== null || /^(?:uncheck|putback)\//.test(row.tx_id)) {
         preservedPinned += 1;
         flush();
         continue;

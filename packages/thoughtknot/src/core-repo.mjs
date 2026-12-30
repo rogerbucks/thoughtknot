@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
+import { deleteNode } from './core-repo-bin.mjs';
 import {
   attachBlobToNodeRecord,
   createEdgeRecord,
@@ -253,71 +254,14 @@ export class CoreRepository {
     }).result;
   }
 
-  /** Soft-deletes a node and performs app-controlled soft-cascade across dependent records. */
+  /** Hides a node with everything that goes with it, as one entry. Its contents move up (#3359). */
   softDeleteNode(id, rawCtx = {}) {
     const ctx = this._ctx(rawCtx);
     const expectedRev = rawCtx.expectedRev ?? null;
     if (expectedRev !== null && (!Number.isInteger(expectedRev) || expectedRev < 1)) {
       throw new Refusal('precondition', 'expectedRev must be a positive integer.');
     }
-    return this.studioDb.writeImmediate((db) => {
-      const existing = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
-      if (!existing) throw new Refusal('not_found', `Node not found: ${id}`);
-      if (expectedRev !== null && existing.rev !== expectedRev) {
-        throw new Refusal('conflict', `Revision mismatch on nodes/${id} (expected rev ${expectedRev}).`);
-      }
-      const sql =
-        'UPDATE nodes SET deleted_at = ?, updated_at = ?, updated_by_kind = ?, rev = rev + 1 WHERE id = ? AND deleted_at IS NULL' +
-        (expectedRev !== null ? ' AND rev = ?' : '');
-      const args =
-        expectedRev !== null
-          ? [ctx.now, ctx.now, ctx.actorKind, id, expectedRev]
-          : [ctx.now, ctx.now, ctx.actorKind, id];
-      if (db.prepare(sql).run(...args).changes === 0) {
-        throw new Refusal('conflict', `Revision mismatch on nodes/${id}.`);
-      }
-      const cascaded = {
-        edges: db
-          .prepare(
-            'UPDATE edges SET deleted_at = ?, rev = rev + 1 WHERE (from_id = ? OR to_id = ?) AND deleted_at IS NULL',
-          )
-          .run(ctx.now, id, id).changes,
-        placements: db
-          .prepare(
-            'UPDATE placements SET deleted_at = ?, rev = rev + 1 WHERE (parent_id = ? OR child_id = ?) AND deleted_at IS NULL',
-          )
-          .run(ctx.now, id, id).changes,
-        spans: db.prepare('UPDATE spans SET deleted_at = ? WHERE node_id = ? AND deleted_at IS NULL').run(ctx.now, id)
-          .changes,
-        ink_strokes: db
-          .prepare('UPDATE ink_strokes SET deleted_at = ?, rev = rev + 1 WHERE ink_node_id = ? AND deleted_at IS NULL')
-          .run(ctx.now, id).changes,
-        timeline_tracks: db
-          .prepare(
-            'UPDATE timeline_tracks SET deleted_at = ?, rev = rev + 1 WHERE container_id = ? AND deleted_at IS NULL',
-          )
-          .run(ctx.now, id).changes,
-        view_overrides: db
-          .prepare(
-            'UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE target_container_id = ? AND deleted_at IS NULL',
-          )
-          .run(ctx.now, ctx.now, id).changes,
-      };
-      logRevision(db, {
-        txId: ctx.txId,
-        entryKind: 'diff',
-        recordRev: existing.rev + 1,
-        tableName: 'nodes',
-        recordId: id,
-        op: 'delete',
-        diff: [{ op: 'replace', path: '/deleted_at', before: null, after: ctx.now }],
-        recordedAt: ctx.now,
-        source: ctx.source,
-        actorKind: ctx.actorKind,
-        actorId: ctx.actorId,
-      });
-      return { id, deleted_at: ctx.now, cascaded };
-    }).result;
+    return deleteNode(this.studioDb, id, ctx, expectedRev);
   }
 
   createEdge(input, rawCtx = {}) {

@@ -5,11 +5,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { repeatsCheckedRecord } from './checked-records.mjs';
+import { putBackNode } from './core-repo-bin.mjs';
+import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
   COL_EXPR,
+  assertMayRevive,
   mapLegacyEdge,
   mapLegacyPlacement,
   rowCollection,
@@ -170,7 +173,13 @@ export class SqliteVaultStore {
       } else if (collection === 'placements') {
         writeVaultPlacement({ studioDb, id, checked, source });
       } else {
-        const existing = this._findNode(studioDb, collection, id, true);
+        let existing = this._findNode(studioDb, collection, id, true);
+        if (existing?.deleted_at) {
+          assertMayRevive(source);
+          // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
+          putBackNode(studioDb, existing.id, { source });
+          existing = this._findNode(studioDb, collection, id, true);
+        }
         writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost });
       }
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });
@@ -257,12 +266,8 @@ export class SqliteVaultStore {
         )
         .get(id, id);
       if (hit) {
-        studioDb.writeImmediate((db) => {
-          db.prepare(`UPDATE ${tbl} SET deleted_at = ?, rev = rev + 1 WHERE id = ? AND deleted_at IS NULL`).run(
-            new Date().toISOString(),
-            hit.id,
-          );
-        });
+        const remove = collection === 'relations' ? softDeleteEdge : softDeletePlacement;
+        remove(studioDb, hit.id, { actorKind: 'human', source: 'vault_store' });
         deleted = true;
       }
     }

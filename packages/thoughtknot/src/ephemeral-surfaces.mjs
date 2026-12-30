@@ -5,6 +5,7 @@
 //   Weak/None -> auto-prune after 30-day TTL
 
 import crypto from 'node:crypto';
+import { hideNode } from './core-repo-bin.mjs';
 import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
@@ -220,10 +221,7 @@ function promoteStrongSurfaces(
   return { promotedNodes, promotedOverrides };
 }
 
-function pauseOrPruneRemaining(
-  db,
-  { privacyTier, savedHumanIds, savedGroupingIds, txId, now, nowMs, source, actorId },
-) {
+function pauseOrPruneRemaining(db, { privacyTier, savedHumanIds, savedGroupingIds, now, nowMs, source, actorId }) {
   const pausedNodes = [];
   const prunedNodes = [];
   const prunedOverrides = [];
@@ -248,20 +246,7 @@ function pauseOrPruneRemaining(
       continue;
     }
     if (node.bin_state === 'binned' && node.expires_at && Date.parse(node.expires_at) <= nowMs) {
-      db.prepare('UPDATE nodes SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?').run(now, now, node.id);
-      logRevision(db, {
-        txId,
-        entryKind: 'diff',
-        recordRev: node.rev + 1,
-        tableName: 'nodes',
-        recordId: node.id,
-        op: 'delete',
-        diff: [{ op: 'replace', path: '/deleted_at', before: null, after: now }],
-        recordedAt: now,
-        source,
-        actorKind: 'system',
-        actorId,
-      });
+      hideNode(db, node, { now, source, actorKind: 'system', actorId });
       prunedNodes.push(node.id);
     }
   }
@@ -327,7 +312,6 @@ export function sweepEphemeralSurfaces(
       privacyTier: studioDb.privacyTier,
       savedHumanIds,
       savedGroupingIds,
-      txId,
       now,
       nowMs,
       source,
