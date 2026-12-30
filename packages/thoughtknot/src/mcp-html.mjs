@@ -86,6 +86,8 @@ export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir 
     releaseTag,
     commit,
     hotReload: Boolean(hotReload),
+    // Where the user's own app is, so a link from an assistant's window opens the right page.
+    port: Number(process.env.THOUGHTKNOT_PORT) || 8787,
   };
 }
 

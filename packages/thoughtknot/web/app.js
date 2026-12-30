@@ -2422,6 +2422,8 @@ const stage2Workspace = el.stage2Wrap
       },
       host: {
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
+        // The other screens keep their own copies, and would be refused when saving one older than the check.
+        onChecked: loadTopicData,
         // On a phone the row of views is hidden while a note is open, so it is in the note's own menu.
         menu: () =>
           [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnSettings]

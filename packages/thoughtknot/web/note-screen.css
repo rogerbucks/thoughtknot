@@ -84,6 +84,48 @@
   text-overflow: clip;
 }
 
+.tk-note-screen .tk-nc {
+  flex: none;
+  gap: 8px;
+}
+
+.tk-nc-box {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--tk-muted);
+  border-radius: 6px;
+  color: var(--tk-card);
+}
+
+.tk-nc-box .tk-i {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+.tk-nc.is-true .tk-nc-box {
+  border-color: var(--tk-ok);
+  background: var(--tk-ok);
+}
+
+.tk-nc.is-mixed .tk-nc-box {
+  border-color: var(--tk-warn);
+  background: var(--tk-warn);
+}
+
+.tk-nc-link {
+  color: var(--tk-brand);
+  text-decoration: underline;
+}
+
+.tk-nc-url {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
 .tk-note-tools {
   display: flex;
   align-items: center;
@@ -538,6 +580,13 @@
     grid-row: auto !important;
   }
 
+  .tk-note-screen .tk-undo-toast {
+    right: 10px;
+    left: 10px;
+    transform: none;
+    justify-content: space-between;
+  }
+
   .has-item .tk-note-phone {
     display: none;
   }
@@ -591,6 +640,7 @@
   position: absolute;
   top: 72px;
   bottom: auto;
+  z-index: 28;
   border-color: var(--tk-border);
   background: var(--tk-ink);
   color: var(--tk-base);

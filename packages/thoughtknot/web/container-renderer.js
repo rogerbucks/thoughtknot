@@ -226,7 +226,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   const frame = mk(
     doc,
     'section',
-    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? ' is-root' : ''}`,
+    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? ' is-root' : ''}${collapsed ? ' is-folded' : ''}`,
   );
   frame.dataset.nodeId = nodeId;
   frame.dataset.placementPath = placementPath;

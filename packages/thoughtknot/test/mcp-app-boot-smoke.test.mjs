@@ -532,26 +532,83 @@ test('mcp-app.js keeps #hostAuthBar hidden when window.__tkHostApi is absent (MC
   assert.equal(byId.get('hostAuthBar').hidden, true, '#hostAuthBar must stay hidden without __tkHostApi');
 });
 
-test('web/app.js boot path executes cleanly against web/index.html IDs with zero uncaught errors', async () => {
-  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+test('beside an assistant, a link opens the named note, uses the set port, and a check refreshes the app', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const snap = { ...makeFixtureSnapshot(), runtime: { version: '1.0.0', port: 9100 } };
+  const { win, byId, ctx } = createFakeBrowserContext(html, {
+    bridgeGlobals: { __tkStudioCallTool: async () => ({ structuredContent: snap }) },
+  });
+  win.location.search = '?note=it1';
+  const onReady = [];
+  win.addEventListener = (type, fn) => type === 'DOMContentLoaded' && onReady.push(fn);
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-link-${i}.js` }).runInContext(ctx),
+  );
+  win.__tkStudioUpdate(snap);
+
+  let options = null;
+  const opened = [];
+  win.__TK_STAGE2_WORKSPACE__ = {
+    createStage2Workspace: (opts) => {
+      options = opts;
+      return { load: async () => {}, focusContainer: async (id) => opened.push(id), hide() {}, render() {} };
+    },
+  };
+  for (const fn of onReady) fn();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(opened, ['it1']);
+  assert.equal(options.host.checkUrl('a b'), 'http://127.0.0.1:9100/app?note=a%20b');
+
+  snap.runtime = { version: '1.0.1', port: 9200 };
+  await options.host.onChecked();
+  assert.match(byId.get('appVersionBadge').textContent, /1\.0\.1/);
+  assert.equal(options.host.checkUrl('a'), 'http://127.0.0.1:9200/app?note=a');
+});
+
+const signedOut = { ok: false, status: 401, json: async () => ({ code: 'auth', error: 'Sign in required' }) };
+
+/** Runs the real web/app.js signed out, then answers its later requests with `respond`. */
+async function bootWebApp(indexHtml, respond) {
   let appSrc = fs.readFileSync(path.join(WEB_DIR, 'app.js'), 'utf8');
   appSrc = appSrc.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '');
   const { byId, ctx } = createFakeBrowserContext(indexHtml);
+  const seen = {};
   ctx.routeConnector = () => [];
   Object.assign(ctx, researchScope);
   ctx.attachContainerNav = () => {};
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
-  ctx.createStage2Workspace = () => ({ openSlashPalette() {}, render() {}, hide() {} });
-  ctx.fetch = async () => ({
-    ok: false,
-    status: 401,
-    json: async () => ({ code: 'auth', error: 'Sign in required' }),
-  });
-
-  new vm.Script(`(async () => {\n${appSrc}\n})()`, { filename: 'web-app-boot.js' }).runInContext(ctx);
+  ctx.createStage2Workspace = (options) => {
+    seen.options = options;
+    return { openSlashPalette() {}, render() {}, hide() {} };
+  };
+  ctx.keepState = (state) => {
+    seen.state = state;
+  };
+  ctx.fetch = async () => signedOut;
+  const run = new vm.Script(`(async () => {\n${appSrc}\nkeepState(state);\n})()`, { filename: 'web-app-boot.js' });
+  await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));
+  ctx.fetch = respond;
+  return { byId, ...seen };
+}
+
+test('in the browser app, a check refreshes the copies the other screens save from', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { state, options } = await bootWebApp(indexHtml, async (url) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ records: String(url).includes('/items') ? [{ id: 'it1', topic: 'garden', rev: 2 }] : [] }),
+  }));
+  Object.assign(state, { activeTopic: 'garden', researchScope: 'garden', items: [{ id: 'it1', rev: 1 }] });
+  await options.host.onChecked();
+  assert.equal(state.items[0].rev, 2);
+});
+
+test('web/app.js boot path executes cleanly against web/index.html IDs with zero uncaught errors', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId } = await bootWebApp(indexHtml, async () => signedOut);
   const statusText = byId.get('status-strip').textContent;
   assert.match(statusText, /Sign in/i, `Expected sign-in status after unauthenticated boot, got "${statusText}"`);
 });

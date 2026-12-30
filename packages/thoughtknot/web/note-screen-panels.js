@@ -1,5 +1,6 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
+import { toggleOne } from './note-screen-check.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
@@ -191,6 +192,13 @@ export function renderMoreTop(ctx, body, view) {
 export function renderItemPanel(ctx, body, { node, placement, eff, run }) {
   const { doc } = ctx;
   body.textContent = '';
+  // A note that holds others has its own tick box once it is open.
+  if (node.role !== 'container' && ctx.userApi()) {
+    const checked = node.trust_status === 'official';
+    body.appendChild(
+      menuRow(doc, { key: 'item-check', label: 'Checked', checked, run: () => run(() => toggleOne(ctx, node)) }),
+    );
+  }
   if (placement && eff.layout_mode === 'grid') {
     body.appendChild(menuHeading(doc, 'Size'));
     const seg = mk(doc, 'div', 'tk-nm-seg');
