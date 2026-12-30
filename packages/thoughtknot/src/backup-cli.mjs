@@ -216,14 +216,20 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   });
   const t2 = out.results.research?.skipped ? `skipped (${out.results.research.reason})` : out.results.research.snapshot;
   const t1 = out.results.private?.skipped ? `skipped (${out.results.private.reason})` : out.results.private.snapshot;
-  const hasWarn = Boolean(out.results.research?.skipped);
+  const privateWalSkipped = Boolean(
+    out.results.private?.skipped && String(out.results.private.reason || '').includes('active WAL'),
+  );
+  const hasWarn = Boolean(out.results.research?.skipped || privateWalSkipped);
+  const next = out.results.research?.skipped
+    ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
+    : privateWalSkipped
+      ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
+      : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
     exitCode: 0,
     summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}.`,
-    next: hasWarn
-      ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
-      : 'Use --launchd-plist to inspect or install automated 6-hour backups.',
+    next,
     data: out,
     json: opts.json,
     quiet: opts.quiet,

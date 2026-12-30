@@ -132,8 +132,25 @@ test('migrations create all 16 tables, 19 core indexes, CHECK constraints, FTS5 
     assert.equal(hit1.length, 1);
 
     handle.db.prepare("UPDATE nodes SET title = 'Gamma Wind Map', deleted_at = ? WHERE id = ?").run(NOW, n1);
-    assert.equal(handle.db.prepare("SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH 'Gamma'").all().length, 0);
-    assert.equal(handle.db.prepare("SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH 'photovoltaic'").all().length, 0);
+    assert.equal(
+      handle.db
+        .prepare(
+          "SELECT n.rowid FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid WHERE nodes_fts MATCH 'Gamma' AND n.deleted_at IS NULL",
+        )
+        .all().length,
+      0,
+    );
+    assert.equal(
+      handle.db
+        .prepare(
+          "SELECT n.rowid FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid WHERE nodes_fts MATCH 'photovoltaic' AND n.deleted_at IS NULL",
+        )
+        .all().length,
+      0,
+    );
+    handle.db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('integrity-check')");
+    handle.db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('rebuild')");
+    handle.db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('integrity-check')");
 
     handle.db.prepare('UPDATE nodes SET deleted_at = NULL WHERE id = ?').run(n1);
     assert.equal(handle.db.prepare("SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH 'Gamma'").all().length, 1);

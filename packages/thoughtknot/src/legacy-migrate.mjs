@@ -46,14 +46,14 @@ export function verifyMigratedDb(studioDb, { expectedCounts = null, sampleTokens
       );
   }
   let ftsVerified = 0;
+  const ftsStmt = studioDb.db.prepare(
+    'SELECT n.id FROM nodes_fts f JOIN nodes n ON n.rowid=f.rowid WHERE nodes_fts MATCH ? AND n.id=? AND n.deleted_at IS NULL',
+  );
   for (const { nodeId, token } of sampleTokens) {
     const safeToken = String(token || '').replace(/[^A-Za-z0-9]/g, '');
-    if (!safeToken) continue;
-    const hit = studioDb.db
-      .prepare('SELECT n.id FROM nodes_fts f JOIN nodes n ON n.rowid = f.rowid WHERE nodes_fts MATCH ? AND n.id = ?')
-      .get(`"${safeToken}"`, nodeId);
-    if (!hit) throw new Refusal('corrupt', `FTS5 search parity check missed migrated node ${nodeId}.`);
-    ftsVerified += 1;
+    if (safeToken && !ftsStmt.get(`"${safeToken}"`, nodeId))
+      throw new Refusal('corrupt', `FTS5 search parity check missed migrated node ${nodeId}.`);
+    if (safeToken) ftsVerified += 1;
   }
   return { integrityOk: true, fkViolations: 0, ftsOk: true, ftsVerified, counts: actualCounts };
 }

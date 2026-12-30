@@ -147,7 +147,7 @@
 .tk-cnav-btn[aria-pressed='true'],
 .tk-cnav-btn[aria-expanded='true'] {
   background: var(--tk-brand, #1d4ed8);
-  color: #fff;
+  color: var(--tk-on-brand, #ffffff);
   border-color: var(--tk-brand, #1d4ed8);
 }
 

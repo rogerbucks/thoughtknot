@@ -179,11 +179,7 @@ dialog::backdrop {
 .tk-settings-tab[aria-selected='true'] {
   background: var(--tks-brand);
   border-color: var(--tks-brand);
-  color: #ffffff;
-}
-
-html[data-theme='dark'] .tk-settings-tab[aria-selected='true'] {
-  color: #0f172a;
+  color: var(--tk-on-brand, #ffffff);
 }
 
 .tk-settings-tab.is-search-empty {
@@ -364,11 +360,7 @@ html[data-theme='dark'] .tk-settings-tab[aria-selected='true'] {
 .tk-settings-chip.active {
   background: var(--tks-brand);
   border-color: var(--tks-brand);
-  color: #ffffff;
-}
-
-html[data-theme='dark'] .tk-settings-chip.active {
-  color: #0f172a;
+  color: var(--tk-on-brand, #ffffff);
 }
 
 .tk-settings-btn {
@@ -394,11 +386,7 @@ html[data-theme='dark'] .tk-settings-chip.active {
 .tk-settings-btn.is-primary {
   background: var(--tks-brand);
   border-color: var(--tks-brand);
-  color: #ffffff;
-}
-
-html[data-theme='dark'] .tk-settings-btn.is-primary {
-  color: #0f172a;
+  color: var(--tk-on-brand, #ffffff);
 }
 
 .tk-settings-btn:disabled {
