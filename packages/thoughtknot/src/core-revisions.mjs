@@ -250,6 +250,7 @@ export function purgeRecord(
     const existing = db.prepare(`SELECT * FROM ${tableName} WHERE ${pkCol} = ?`).get(recordId);
     if (!existing) throw new Refusal('not_found', `Record not found for purge: ${tableName}/${recordId}`);
 
+    let purgedSoftDeletedStrokes = 0;
     if (tableName === 'nodes') {
       const snap = db.prepare('SELECT id FROM snapshots WHERE root_node_id = ? LIMIT 1').get(recordId);
       if (snap) throw new Refusal('conflict', `Cannot purge node ${recordId}: pinned by snapshot ${snap.id}.`);
@@ -258,6 +259,9 @@ export function purgeRecord(
 
       db.prepare('DELETE FROM timeline_cues WHERE target_node_id = ?').run(recordId);
       db.prepare('DELETE FROM timeline_tracks WHERE container_id = ? OR audio_node_id = ?').run(recordId, recordId);
+      purgedSoftDeletedStrokes = db
+        .prepare('SELECT count(*) AS n FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NOT NULL')
+        .get(recordId).n;
       db.prepare('DELETE FROM ink_strokes WHERE ink_node_id = ?').run(recordId);
       db.prepare('DELETE FROM spans WHERE node_id = ?').run(recordId);
       db.prepare('DELETE FROM node_blobs WHERE node_id = ?').run(recordId);
@@ -265,10 +269,9 @@ export function purgeRecord(
       db.prepare('DELETE FROM placements WHERE parent_id = ? OR child_id = ?').run(recordId, recordId);
       db.prepare('DELETE FROM edges WHERE from_id = ? OR to_id = ?').run(recordId, recordId);
       db.prepare('DELETE FROM view_overrides WHERE target_container_id = ?').run(recordId);
+    } else if (tableName === 'ink_strokes' && existing.deleted_at !== null) {
+      purgedSoftDeletedStrokes = 1;
     }
-
-    // Also scrub any soft-deleted ink_strokes lingering in the DB when purging an ink node or stroke.
-    const purgedSoftDeletedStrokes = db.prepare('DELETE FROM ink_strokes WHERE deleted_at IS NOT NULL').run().changes;
 
     const deletedPriorRevs = db
       .prepare('DELETE FROM revisions WHERE table_name = ? AND record_id = ?')

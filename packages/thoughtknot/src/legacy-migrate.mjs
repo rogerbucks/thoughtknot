@@ -134,10 +134,10 @@ function migrateSingleTier({
 
     let archivedCollections = [];
     if (!dryRun) {
-      archivedCollections = archiveLegacyZoneCollections(zoneDir, path.join(archiveDir, zoneName));
       zeroizeSidecars(targetDbPath);
       fs.renameSync(stagingDbPath, targetDbPath);
       zeroizeSidecars(stagingDbPath);
+      archivedCollections = archiveLegacyZoneCollections(zoneDir, path.join(archiveDir, zoneName));
     }
 
     return {

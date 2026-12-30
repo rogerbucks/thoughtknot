@@ -1,8 +1,10 @@
 // Pure row/query/node mapping helpers for SqliteVaultStore (#3188).
 
 import crypto from 'node:crypto';
-import { canonicalJson, computeConfirmDigest } from './core-repo-helpers.mjs';
-import { LIFECYCLE_STATUSES, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
+import { canonicalJson, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
+import { logRevision } from './core-revisions.mjs';
+import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
+import { assertActorAllowed } from './sqlite-engine.mjs';
 export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
 export { resolveVaultNodeId, writeVaultEdge, writeVaultPlacement } from './sqlite-vault-links.mjs';
 
@@ -127,20 +129,74 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   }
 
   if (existing.deleted_at) {
+    assertActorAllowed(actorKind);
+    const now = new Date().toISOString();
+    const contentStr = canonicalJson(checked);
+    const propsStr = canonicalJson(propsObj);
+    const digest = isOfficial && existing.trust_status !== 'official' ? computeConfirmDigest(existing) : null;
+    const next = {
+      ...existing,
+      title,
+      topic,
+      lifecycle_status: lifecycle,
+      trust_status: trustStatus,
+      verified_at: verifiedAt,
+      content_json: contentStr,
+      properties_json: propsStr,
+      deleted_at: null,
+      updated_by_kind: actorKind,
+      updated_at: now,
+      rev: existing.rev + 1,
+    };
+    const diffs = computeFieldDiffs(existing, next, [
+      'title',
+      'topic',
+      'lifecycle_status',
+      'trust_status',
+      'verified_at',
+      'content_json',
+      'properties_json',
+      'deleted_at',
+      'updated_by_kind',
+    ]);
     studioDb.writeImmediate((db) => {
-      db.prepare(
-        'UPDATE nodes SET title=?,topic=?,lifecycle_status=?,trust_status=?,verified_at=?,content_json=?,properties_json=?,deleted_at=NULL,updated_at=?,rev=rev+1 WHERE id=?',
-      ).run(
-        title,
-        topic,
-        lifecycle,
+      const info = db
+        .prepare(
+          'UPDATE nodes SET title=?,topic=?,lifecycle_status=?,trust_status=?,verified_at=?,content_json=?,properties_json=?,deleted_at=NULL,updated_by_kind=?,updated_at=?,rev=rev+1 WHERE id=? AND rev=? AND deleted_at IS NOT NULL',
+        )
+        .run(
+          title,
+          topic,
+          lifecycle,
+          trustStatus,
+          verifiedAt,
+          contentStr,
+          propsStr,
+          actorKind,
+          now,
+          existing.id,
+          existing.rev,
+        );
+      if (info.changes === 0) {
+        throw new Refusal('conflict', `Revision mismatch while restoring nodes/${existing.id}.`);
+      }
+      logRevision(db, {
+        txId: crypto.randomUUID(),
+        entryKind: 'diff',
+        recordRev: next.rev,
+        tableName: 'nodes',
+        recordId: existing.id,
+        op: 'update',
+        diff: diffs,
+        pinnedReason: isOfficial ? 'official' : null,
+        recordedAt: now,
+        source,
+        actorKind,
+        actorId: actorKind,
         trustStatus,
+        confirmDigest: digest,
         verifiedAt,
-        canonicalJson(checked),
-        canonicalJson(propsObj),
-        new Date().toISOString(),
-        existing.id,
-      );
+      });
     });
     return repo.getNode(existing.id);
   }

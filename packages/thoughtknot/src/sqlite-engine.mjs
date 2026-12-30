@@ -58,16 +58,21 @@ export function zeroizeSidecars(dbPath) {
 }
 
 /** Opens an encrypted SQLite3MC database enforcing SQLCipher 4 PRAGMAs before PRAGMA key. */
-export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false } = {}) {
+export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false, readonly = false } = {}) {
   const checked = parseHexKey(dbKeyHex, 'db_key');
   const cleanHex = checked.toString('hex');
   checked.fill(0);
 
   const absPath = path.resolve(dbPath);
   const existed = fs.existsSync(absPath);
-  fs.mkdirSync(path.dirname(absPath), { recursive: true, mode: isPrivate ? 0o700 : 0o755 });
+  if (readonly && !existed) {
+    throw new Refusal('not_found', `Database file not found: ${absPath}`);
+  }
+  if (!readonly) {
+    fs.mkdirSync(path.dirname(absPath), { recursive: true, mode: isPrivate ? 0o700 : 0o755 });
+  }
 
-  const db = new Database(absPath);
+  const db = readonly ? new Database(absPath, { readonly: true }) : new Database(absPath);
   try {
     // Mandatory SQLCipher 4 PRAGMA contract: cipher + legacy MUST precede key.
     db.pragma("cipher = 'sqlcipher'");
@@ -77,18 +82,18 @@ export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false } = {}
     // Verify key immediately so wrong-key opens fail fast instead of deferring errors.
     db.prepare('SELECT count(*) AS n FROM sqlite_master').get();
 
-    db.pragma('journal_mode = WAL');
+    if (!readonly) db.pragma('journal_mode = WAL');
     db.pragma('busy_timeout = 5000');
     db.pragma('foreign_keys = ON');
     if (isPrivate) {
       db.pragma('temp_store = MEMORY');
       db.pragma('mmap_size = 0');
-      db.pragma('secure_delete = ON');
+      if (!readonly) db.pragma('secure_delete = ON');
     } else {
       db.pragma('cache_size = -16000');
       db.pragma('temp_store = MEMORY');
     }
-    if (isPrivate && !existed && fs.existsSync(absPath)) {
+    if (isPrivate && !readonly && !existed && fs.existsSync(absPath)) {
       fs.chmodSync(absPath, 0o600);
     }
     return db;
@@ -99,7 +104,15 @@ export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false } = {}
       // Ignore close error during failed open.
     }
     if (err instanceof Refusal) throw err;
-    throw new Refusal('auth', `Failed to open encrypted SQLite database: ${err?.message || 'invalid key'}`);
+    const code = String(err?.code || '');
+    const msg = String(err?.message || '');
+    if (code === 'SQLITE_CORRUPT' || /database disk image is malformed/i.test(msg)) {
+      throw new Refusal('corrupt', `Encrypted SQLite database is corrupt: ${msg || code}`);
+    }
+    if (code === 'SQLITE_FULL' || /database or disk is full/i.test(msg)) {
+      throw new Refusal('unavailable', `Database or disk is full while opening SQLite database: ${msg || code}`);
+    }
+    throw new Refusal('auth', `Failed to open encrypted SQLite database: ${msg || 'invalid key'}`);
   }
 }
 
@@ -197,14 +210,14 @@ export class StudioSqliteDb {
     this._closed = true;
     let safeToZeroize = false;
     try {
-      if (this.db.open) {
+      if (this.db.open && !this.db.readonly) {
         try {
           this.db.pragma('optimize');
         } catch {
           // Best-effort query planner maintenance on close.
         }
       }
-      if (this.privacyTier === 'tier1_private' && this.db.open) {
+      if (this.privacyTier === 'tier1_private' && this.db.open && !this.db.readonly) {
         const res = this._checkpointTruncateCleanly();
         safeToZeroize = res.ok;
         if (!res.ok) {
@@ -231,22 +244,33 @@ export class StudioSqliteDb {
 }
 
 /** Opens the Tier 2 research.sqlite database using a pluggable key provider or explicit 32-byte master key. */
-export function openResearchDb({ dbPath, keyProvider = null, masterKey = null, vaultId = null } = {}) {
+export function openResearchDb({
+  dbPath,
+  keyProvider = null,
+  masterKey = null,
+  vaultId = null,
+  readonly = false,
+} = {}) {
   if (!dbPath) throw new Refusal('schema', 'dbPath is required to open research.sqlite.');
+  const absPath = path.resolve(dbPath);
+  const dbExists = fs.existsSync(absPath);
+  if (readonly && !dbExists) {
+    throw new Refusal('not_found', `Database file not found: ${absPath}`);
+  }
   let ownKey = false;
   let dek = masterKey;
   if (!dek) {
     if (!keyProvider) throw new Refusal('auth', 'A keyProvider or masterKey is required for research.sqlite.');
-    dek = keyProvider.getMasterKey();
+    dek = keyProvider.getMasterKey({ createIfMissing: !dbExists });
     ownKey = true;
   }
   const subkeys = deriveSubkeys(dek, 'tier2_research');
   if (ownKey) dek.fill(0);
 
   try {
-    const db = openEncryptedSqlite(dbPath, subkeys.dbKeyHex, { isPrivate: false });
-    applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
-    return new StudioSqliteDb({ db, dbPath, privacyTier: 'tier2_research', subkeys });
+    const db = openEncryptedSqlite(absPath, subkeys.dbKeyHex, { isPrivate: false, readonly });
+    if (!readonly) applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
+    return new StudioSqliteDb({ db, dbPath: absPath, privacyTier: 'tier2_research', subkeys });
   } catch (err) {
     subkeys.zeroize();
     throw err;

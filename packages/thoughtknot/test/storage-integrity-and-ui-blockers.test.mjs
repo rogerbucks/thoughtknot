@@ -240,7 +240,7 @@ test('online encrypted backup produces ciphertext header, captures live WAL writ
   }
 });
 
-test('backup-cli emits WARN status when Tier 1 private.sqlite is skipped due to active WAL', () => {
+test('backup-cli emits WARN status and exits non-zero when Tier 1 private.sqlite is skipped due to active WAL', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-a3-bkpcli-warn-'));
   const backupRoot = path.join(dir, 'backups');
   const keyHex = crypto.randomBytes(32).toString('hex');
@@ -252,12 +252,19 @@ test('backup-cli emits WARN status when Tier 1 private.sqlite is skipped due to 
     fs.writeFileSync(path.join(dir, 'private.sqlite-wal'), 'active-wal-bytes');
 
     const cliPath = path.join(SRC_DIR, 'backup-cli.mjs');
-    const stdout = execFileSync(process.execPath, [cliPath, '--once', '--vault', dir, '--backup-root', backupRoot], {
-      env: { ...process.env, THOUGHTKNOT_RESEARCH_KEY: keyHex, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' },
-      encoding: 'utf8',
-    });
-    assert.match(stdout, /Status: WARN/);
-    assert.match(stdout, /active WAL/);
+    let caught = null;
+    try {
+      execFileSync(process.execPath, [cliPath, '--once', '--vault', dir, '--backup-root', backupRoot], {
+        env: { ...process.env, THOUGHTKNOT_RESEARCH_KEY: keyHex, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' },
+        encoding: 'utf8',
+      });
+    } catch (err) {
+      caught = err;
+    }
+    assert.ok(caught, 'Expected backup-cli to exit non-zero when Tier 1 is skipped due to active WAL.');
+    assert.equal(caught.status, 1);
+    assert.match(caught.stdout || '', /Status: WARN/);
+    assert.match(caught.stdout || '', /active WAL/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

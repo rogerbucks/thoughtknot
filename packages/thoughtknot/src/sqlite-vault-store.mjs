@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import {
   ALL_COLLECTIONS,
@@ -176,7 +177,7 @@ export class SqliteVaultStore {
       if (err instanceof Refusal && err.code === 'confirm_required' && source === 'page') {
         const confirmId = `cfm_${crypto.randomBytes(8).toString('hex')}`;
         const proposed = { ...record, id };
-        const proposedDigest = crypto.createHash('sha256').update(JSON.stringify(proposed)).digest('hex').slice(0, 12);
+        const proposedDigest = sha256Canonical(proposed);
         const pending = {
           confirmId,
           zone,

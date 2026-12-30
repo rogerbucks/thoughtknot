@@ -54,6 +54,31 @@ export function rebuildTableWithForeignKeysOff(db, fn) {
   }
 }
 
+const PRE_MIG_BACKUP_KEEP = 3;
+
+function prunePreMigrationSnapshots(dbFile, keep = PRE_MIG_BACKUP_KEEP) {
+  const maxKeep = Math.max(1, Math.floor(Number(keep) || PRE_MIG_BACKUP_KEEP));
+  const dir = path.dirname(dbFile);
+  const prefix = `${path.basename(dbFile)}.pre-mig-v`;
+  const entries = fs
+    .readdirSync(dir)
+    .map((name) => {
+      if (!name.startsWith(prefix) || !name.endsWith('.bak')) return null;
+      const verStr = name.slice(prefix.length, -4);
+      if (!/^\d+$/.test(verStr)) return null;
+      return { name, version: Number(verStr), fullPath: path.join(dir, name) };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.version - a.version);
+  for (const stale of entries.slice(maxKeep)) {
+    try {
+      fs.unlinkSync(stale.fullPath);
+    } catch {
+      /* Best-effort snapshot pruning. */
+    }
+  }
+}
+
 function snapshotBeforeMigration(db, { currentVersion, privacyTier }) {
   const dbFile = db.name;
   if (!dbFile || dbFile === ':memory:' || !fs.existsSync(dbFile) || fs.statSync(dbFile).size === 0) return null;
@@ -63,6 +88,7 @@ function snapshotBeforeMigration(db, { currentVersion, privacyTier }) {
     db.prepare('VACUUM INTO ?').run(tmp);
     fs.chmodSync(tmp, privacyTier === 'tier1_private' ? 0o600 : 0o644);
     fs.renameSync(tmp, snapPath);
+    prunePreMigrationSnapshots(dbFile);
     return snapPath;
   } catch (err) {
     try {
