@@ -4,12 +4,14 @@
 import crypto from 'node:crypto';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { getQueryableFieldKeys } from './type-registry.mjs';
 
 const UTC_Z_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 const HEX64_RE = /^[a-f0-9]{64}$/;
 export const DATASET_TABLE_RE = /^ds_[a-z0-9_]{1,48}$/;
 const VALID_COL_TYPES = new Set(['TEXT', 'INTEGER', 'REAL', 'BLOB', 'NUMERIC']);
 const MAX_QUERY_LIMIT = 1000;
+const SAFE_QUERY_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
 
 const RAW_SQL_RE =
   /(?:;|--|\/\*|\*\/|\0|\b(?:select|union|insert|update|delete|drop|alter|create|attach|detach|pragma|exec|execute|where|from|join|having|group\s+by|order\s+by|sqlite_master)\b)/i;
@@ -148,6 +150,26 @@ function assertNoRawSql(text, label = 'query') {
   }
 }
 
+/** Resolves an allowlisted column or queryable JSON field to a safe SQL expression. */
+export function resolveQueryFieldExpr(field) {
+  if (typeof field !== 'string' || !field) {
+    throw new Refusal('forbidden', `Field "${String(field)}" is not in the declarative query allowlist.`);
+  }
+  if (QUERY_ALLOWLIST.has(field)) return field;
+  const queryable = getQueryableFieldKeys();
+  const dot = field.indexOf('.');
+  if (dot > 0) {
+    const scope = field.slice(0, dot);
+    const key = field.slice(dot + 1);
+    if ((scope === 'content' || scope === 'properties') && SAFE_QUERY_KEY_RE.test(key) && queryable.has(key)) {
+      return `json_extract(${scope}_json, '$.${key}')`;
+    }
+  } else if (SAFE_QUERY_KEY_RE.test(field) && queryable.has(field)) {
+    return `COALESCE(json_extract(content_json, '$.${field}'), json_extract(properties_json, '$.${field}'))`;
+  }
+  throw new Refusal('forbidden', `Field "${String(field)}" is not in the declarative query allowlist.`);
+}
+
 function parseKvQuery(raw) {
   if (typeof raw !== 'string' || !raw.trim()) {
     throw new Refusal('schema', 'kv_v1 query must be a non-empty string.');
@@ -157,16 +179,21 @@ function parseKvQuery(raw) {
   const where = [];
   let limit = null;
   for (const tok of tokens) {
-    const m = /^([a-z_]+)(!=|=|~|:)(.+)$/.exec(tok);
+    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(>=|<=|!=|=|~|:)(.+)$/.exec(tok);
     if (!m) throw new Refusal('schema', `Invalid kv_v1 token: ${tok}`);
     const [, field, rawOp, rawVal] = m;
-    const val = rawVal.startsWith('"') && rawVal.endsWith('"') ? rawVal.slice(1, -1) : rawVal;
+    const quoted = rawVal.startsWith('"') && rawVal.endsWith('"');
+    const strVal = quoted ? rawVal.slice(1, -1) : rawVal;
     if (field === 'limit') {
-      limit = Number(val);
+      limit = Number(strVal);
       continue;
     }
     const op = rawOp === ':' ? '=' : rawOp === '~' ? 'contains' : rawOp;
-    where.push({ field, op, value: val });
+    const value =
+      !quoted && op !== 'contains' && !QUERY_ALLOWLIST.has(field) && /^-?\d+(?:\.\d+)?$/.test(strVal)
+        ? Number(strVal)
+        : strVal;
+    where.push({ field, op, value });
   }
   return { where, limit };
 }
@@ -223,19 +250,17 @@ export function validateDeclarativeQuery(
   let explicitBandKind = false;
 
   for (const c of parsed.where) {
-    if (!QUERY_ALLOWLIST.has(c.field)) {
-      throw new Refusal('forbidden', `Field "${String(c.field)}" is not in the declarative query allowlist.`);
-    }
+    const expr = resolveQueryFieldExpr(c.field);
     if (c.field === 'kind' && c.value === 'altitude_band') explicitBandKind = true;
     if (c.op === '=' || c.op === '!=' || c.op === '>=' || c.op === '<=') {
-      clauses.push(`${c.field} ${c.op} ?`);
+      clauses.push(`${expr} ${c.op} ?`);
       params.push(c.value);
     } else if (c.op === 'contains') {
       const escaped = String(c.value).replace(/[\\%_]/g, '\\$&');
-      clauses.push(`${c.field} LIKE ? ESCAPE '\\'`);
+      clauses.push(`${expr} LIKE ? ESCAPE '\\'`);
       params.push(`%${escaped}%`);
     } else if (c.op === 'in' && Array.isArray(c.value) && c.value.length > 0 && c.value.length <= 50) {
-      clauses.push(`${c.field} IN (${c.value.map(() => '?').join(', ')})`);
+      clauses.push(`${expr} IN (${c.value.map(() => '?').join(', ')})`);
       params.push(...c.value);
     } else {
       throw new Refusal('schema', `Unsupported declarative operator "${String(c.op)}" on "${c.field}".`);
@@ -245,11 +270,9 @@ export function validateDeclarativeQuery(
 
   let orderSql = 'ORDER BY updated_at DESC, id ASC';
   if (parsed.sort) {
-    if (!QUERY_ALLOWLIST.has(parsed.sort.field)) {
-      throw new Refusal('forbidden', `Sort field "${String(parsed.sort.field)}" is not allowlisted.`);
-    }
+    const sortExpr = resolveQueryFieldExpr(parsed.sort.field);
     const dir = String(parsed.sort.dir || 'asc').toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
-    orderSql = `ORDER BY ${parsed.sort.field} ${dir}, id ASC`;
+    orderSql = `ORDER BY ${sortExpr} ${dir}, id ASC`;
   }
   return { whereSql: clauses.join(' AND '), orderSql, limit: parsed.limit, params };
 }

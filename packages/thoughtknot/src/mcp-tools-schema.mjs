@@ -1,82 +1,12 @@
 // MCP tool catalog and collection allowlists for ThoughtKnot (Tier 2 research only).
 import { APP_URI } from './mcp-html.mjs';
+import { deriveCollectionLists } from './type-registry.mjs';
 import { WATCHER_MCP_TOOLS } from './watcher-mcp.mjs';
 import { WORKBACK_MCP_TOOLS } from './workback-mcp.mjs';
 
 export const ZONE = 'research';
 
-export const ALLOWED_READ_COLLECTIONS = new Set([
-  'topics',
-  'items',
-  'relations',
-  'boardels',
-  'decisions',
-  'plans',
-  'questions',
-  'sources',
-  'reviews',
-  'comments',
-  'feeds',
-  'files',
-  'journal',
-  'recipes',
-  'pages',
-  'sections',
-  'placements',
-  'livelists',
-  'layouts',
-  'page_presets',
-  'missions',
-  'goals',
-  'outcomes',
-  'now',
-  'risks',
-  'issues',
-  'entities',
-  'glossary',
-]);
-
-export const APP_WRITABLE_COLLECTIONS = new Set([
-  'items',
-  'relations',
-  'boardels',
-  'topics',
-  'goals',
-  'outcomes',
-  'now',
-  'risks',
-  'issues',
-  'questions',
-  'sources',
-  'comments',
-  'feeds',
-  'files',
-  'recipes',
-  'pages',
-  'placements',
-  'livelists',
-  'layouts',
-  'page_presets',
-]);
-
-export const LIVE_MISSION_STORES = [
-  'now',
-  'goals',
-  'outcomes',
-  'strategic_goals',
-  'outcome_specs',
-  'recurring_items',
-  'schedule',
-  'spend_ongoing',
-  'spend_one_off',
-  'assets',
-  'contracts',
-  'people',
-  'glossary',
-  'risks',
-  'issues',
-  'situations',
-];
+export const { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES } = deriveCollectionLists();
 
 export const THOUGHTKNOT_TOOLS = [
   {

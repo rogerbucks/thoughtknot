@@ -1,9 +1,11 @@
 // Stage 3 Core Search & Filter (#3118) and Research Groupings / Working Sets (#3119).
 // Non-destructive grouping membership via kind='grouping' containers + placements (integrates with paused_linked).
 
+import { resolveQueryFieldExpr } from './core-repo-helpers.mjs';
 import { evaluateFocusFilterDb, normalizeTag } from './core-repo-tags-focus.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { extractSearchableText } from './type-registry.mjs';
 
 const VALID_SEARCH_FIELDS = new Set(['title', 'body', 'tags', 'properties']);
 const NOTE_COMPAT_KINDS = new Set(['note', 'text']);
@@ -61,14 +63,14 @@ function collectTagMap(studioDb, nodes) {
 function extractBodyText(node) {
   const c = safeJson(node.content_json);
   const parts = [];
+  const typedText = extractSearchableText(node.kind, c);
+  if (typedText) parts.push(typedText);
   for (const k of ['note', 'text', 'summary', 'body', 'description', 'filename', 'url']) {
-    if (typeof c[k] === 'string' && c[k]) parts.push(c[k]);
+    if (typeof c[k] === 'string' && c[k] && !parts.includes(c[k])) parts.push(c[k]);
   }
-  if (Array.isArray(c.blocks)) {
-    for (const b of c.blocks) {
-      if (typeof b?.text === 'string') parts.push(b.text);
-      if (typeof b?.caption === 'string') parts.push(b.caption);
-    }
+  for (const b of Array.isArray(c.blocks) ? c.blocks : []) {
+    if (typeof b?.text === 'string') parts.push(b.text);
+    if (typeof b?.caption === 'string') parts.push(b.caption);
   }
   return parts.join('\n');
 }
@@ -99,6 +101,15 @@ function buildSearchWhere(opts, normKinds, needle, activeFields) {
     if (opts[col]) {
       where.push(`${col} = ?`);
       params.push(opts[col]);
+    }
+  }
+  if (opts.filters && typeof opts.filters === 'object') {
+    const entries = Array.isArray(opts.filters)
+      ? opts.filters
+      : Object.entries(opts.filters).map(([field, value]) => ({ field, op: '=', value }));
+    for (const f of entries) {
+      where.push(`${resolveQueryFieldExpr(f?.field)} ${['=', '!=', '>=', '<='].includes(f?.op) ? f.op : '='} ?`);
+      params.push(f.value);
     }
   }
   if (normKinds.length > 0) {
@@ -173,12 +184,7 @@ export function searchCoreNodes(studioDb, opts = {}) {
   }
   const results = filtered.slice(0, cap);
   const focusSummary = focusConstrained
-    ? {
-        criteria: focusEval.criteria,
-        hops: focusEval.hops,
-        directCount: focusEval.directCount,
-        visibleCount: focusEval.visibleCount,
-      }
+    ? (({ criteria, hops, directCount, visibleCount }) => ({ criteria, hops, directCount, visibleCount }))(focusEval)
     : null;
   return {
     query: needle,
@@ -203,26 +209,23 @@ function getActiveGrouping(studioDb, groupingId) {
 }
 
 function listMemberIds(studioDb, groupingId) {
-  const rows = studioDb.db
-    .prepare(
-      'SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx ASC, id ASC',
-    )
-    .all(groupingId);
-  return rows.map((r) => r.child_id);
+  const sql =
+    'SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx ASC, id ASC';
+  return studioDb.db
+    .prepare(sql)
+    .all(groupingId)
+    .map((r) => r.child_id);
 }
 
 /** Lists all active Research Groupings (kind = 'grouping') with non-destructive member IDs and counts. */
 export function listResearchGroupings(studioDb, { persistence = null, limit = 200 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 500);
-  const clause = persistence ? 'AND persistence = ?' : '';
-  const args = persistence ? [persistence, cap] : [cap];
-  const rows = studioDb.db
-    .prepare(
-      `SELECT * FROM nodes WHERE kind = 'grouping' ${clause} AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?`,
-    )
-    .all(...args);
-  const withMembers = (g, ids = listMemberIds(studioDb, g.id)) => ({ ...g, member_ids: ids, member_count: ids.length });
-  return rows.map((g) => withMembers(g));
+  const sql = `SELECT * FROM nodes WHERE kind = 'grouping' ${persistence ? 'AND persistence = ?' : ''} AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?`;
+  const rows = studioDb.db.prepare(sql).all(...(persistence ? [persistence, cap] : [cap]));
+  return rows.map((g) => {
+    const ids = listMemberIds(studioDb, g.id);
+    return { ...g, member_ids: ids, member_count: ids.length };
+  });
 }
 
 /** Creates an ad-hoc (ephemeral) or saved Research Grouping and non-destructively bundles initial member_ids. */
@@ -257,15 +260,10 @@ export function createResearchGrouping(studioDb, repo, input = {}, rawCtx = {}) 
     rawCtx,
   );
 
-  const placements = [];
-  for (let i = 0; i < memberIds.length; i += 1) {
-    const p = repo.createPlacement({ parent_id: grouping.id, child_id: memberIds[i], order_idx: i }, rawCtx);
-    placements.push(p);
-  }
-  return {
-    grouping: { ...grouping, member_ids: memberIds, member_count: memberIds.length },
-    placements,
-  };
+  const placements = memberIds.map((child_id, i) =>
+    repo.createPlacement({ parent_id: grouping.id, child_id, order_idx: i }, rawCtx),
+  );
+  return { grouping: { ...grouping, member_ids: memberIds, member_count: memberIds.length }, placements };
 }
 
 /** Adds one or more member nodes to a Research Grouping non-destructively (never moves existing placements). */
@@ -330,24 +328,17 @@ export function getResearchGroupingDetail(studioDb, groupingId) {
   const memberSet = new Set(memberIds);
   const getNode = (id) => studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
   const members = memberIds.map(getNode).filter(Boolean);
-  const scopedEdges = studioDb.db
-    .prepare('SELECT * FROM edges WHERE deleted_at IS NULL')
-    .all()
-    .filter(
-      (e) =>
-        (memberSet.has(e.from_id) && memberSet.has(e.to_id)) ||
-        (e.kind === 'annotates' && (e.to_id === groupingId || memberSet.has(e.to_id))),
-    );
+  const rawEdges = studioDb.db.prepare('SELECT * FROM edges WHERE deleted_at IS NULL').all();
+  const scopedEdges = rawEdges.filter(
+    (e) =>
+      (memberSet.has(e.from_id) && memberSet.has(e.to_id)) ||
+      (e.kind === 'annotates' && (e.to_id === groupingId || memberSet.has(e.to_id))),
+  );
   const annIds = [
     ...new Set(scopedEdges.filter((e) => e.kind === 'annotates' && e.to_id === groupingId).map((e) => e.from_id)),
   ];
-  return {
-    grouping: { ...grp, member_ids: memberIds, member_count: memberIds.length },
-    placements,
-    members,
-    edges: scopedEdges,
-    annotations: annIds.map(getNode).filter(Boolean),
-  };
+  const grouping = { ...grp, member_ids: memberIds, member_count: memberIds.length };
+  return { grouping, placements, members, edges: scopedEdges, annotations: annIds.map(getNode).filter(Boolean) };
 }
 
 /** Creates an annotation note/comment scoped to a Research Grouping (or a specific member inside it). */
@@ -356,9 +347,11 @@ export function annotateResearchGrouping(studioDb, repo, groupingId, input = {},
   const text = String(input.text || input.note || '').trim();
   if (!text) throw new Refusal('schema', 'Annotation text is required.');
   const targetId = String(input.target_node_id || '').trim() || groupingId;
-  if (targetId !== groupingId) {
-    const target = studioDb.db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(targetId);
-    if (!target) throw new Refusal('not_found', `Target node not found: ${targetId}`);
+  if (
+    targetId !== groupingId &&
+    !studioDb.db.prepare('SELECT id FROM nodes WHERE id = ? AND deleted_at IS NULL').get(targetId)
+  ) {
+    throw new Refusal('not_found', `Target node not found: ${targetId}`);
   }
   const anchorSpace = targetId === groupingId ? 'container' : 'element';
   const note = repo.createNode(
