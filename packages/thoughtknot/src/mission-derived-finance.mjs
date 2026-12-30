@@ -1,70 +1,44 @@
-// Pure, zero-dependency finance rollups for ThoughtKnot derived Mission payloads (#3188).
+// Pure, zero-dependency finance rollups for ThoughtKnot derived Mission payloads (#3188, #3210).
 // Computes assets balance sheet, multi-month cashflow projection, 12m spend, and contracts expiry.
 
-const DAY_MS = 86_400_000;
+import {
+  PROJECTION_MAX_MONTHS,
+  addMonths,
+  buildCashWaterfall,
+  buildMixedCurrencyWarning,
+  diffCalendarDays,
+  extractMonth,
+  fromCents,
+  monthsBetween,
+  normCurrency,
+  normalizeOneOffLines,
+  normalizeOngoingLines,
+  num,
+  resolveTodayDate,
+  resolveTodayMonth,
+  round2,
+  sumMoney,
+  summarizeSpendByCurrency,
+  toCents,
+  toMonthlyAmount,
+  unwrapMissionRecord,
+} from './mission-derived-math.mjs';
+
+export { extractMonth, round2, toMonthlyAmount, unwrapMissionRecord };
+
 const LIQUID_RE = /cash|bank|savings|offset|liquid|deposit|everyday|checking|current/i;
-const INFLOW_RE = /^(income|inflow|revenue|sale|salary|dividend|proceeds)$/i;
-
-const num = (v, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const monthKey = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-const addMonths = (ym, delta) => {
-  const [y, m] = String(ym).split('-').map(Number);
-  return monthKey(new Date(Date.UTC(y, m - 1 + delta, 1)));
-};
-const monthsBetween = (a, b) => {
-  const [y1, m1] = a.split('-').map(Number);
-  const [y2, m2] = b.split('-').map(Number);
-  return (y2 - y1) * 12 + (m2 - m1);
-};
-
-/** Unwraps either normalized records ({ id, ...fields }) or SQLCipher envelopes ({ itemId, payload }). */
-export function unwrapMissionRecord(row) {
-  if (!row || typeof row !== 'object') return null;
-  const base = row.payload && typeof row.payload === 'object' ? row.payload : row;
-  return { ...base, id: String(row.itemId || row.item_id || row.id || base.id || '') };
-}
 
 /** Detects the primary currency from live finance records, defaulting to AUD. */
 export function detectCurrency(stores, fallback = 'AUD') {
   for (const name of ['assets', 'spend_ongoing', 'spend_one_off', 'contracts']) {
     for (const raw of stores[name] || []) {
       const r = unwrapMissionRecord(raw);
-      if (r && typeof r.currency === 'string' && /^[A-Z]{3}$/.test(r.currency)) return r.currency;
+      if (r && typeof r.currency === 'string' && /^[A-Z]{3}$/i.test(r.currency.trim())) {
+        return r.currency.trim().toUpperCase();
+      }
     }
   }
-  return fallback;
-}
-
-function extractMonth(rec) {
-  for (const key of ['month', 'due_month', 'target_month', 'date', 'due_date', 'target_date', 'when']) {
-    const val = rec[key];
-    if (typeof val === 'string' && /^\d{4}-\d{2}/.test(val)) return val.slice(0, 7);
-  }
-  return null;
-}
-
-const isInflow = (rec) =>
-  rec.is_income === true ||
-  rec.inflow === true ||
-  INFLOW_RE.test(String(rec.direction || '')) ||
-  INFLOW_RE.test(String(rec.type || '')) ||
-  INFLOW_RE.test(String(rec.kind || ''));
-
-function toMonthlyAmount(rec) {
-  if (rec.monthly_amount !== undefined) return num(rec.monthly_amount);
-  if (rec.amount_monthly !== undefined) return num(rec.amount_monthly);
-  if (rec.monthly_forecast !== undefined) return num(rec.monthly_forecast);
-  const amt = num(
-    rec.amount ?? rec.forecast ?? rec.budget ?? rec.monthly_max ?? rec.monthly_min ?? rec.monthly_fixed_max ?? 0,
-  );
-  const cad = String(rec.cadence || rec.frequency || 'monthly').toLowerCase();
-  if (cad.includes('week')) return amt * (52 / 12);
-  if (cad.includes('fortnight') || cad.includes('biweek')) return amt * (26 / 12);
-  if (cad.includes('quarter')) return amt / 3;
-  if (cad.includes('semi') || cad.includes('half')) return amt / 6;
-  if (cad.includes('annual') || cad.includes('year')) return amt / 12;
-  return amt;
+  return normCurrency(fallback, 'AUD');
 }
 
 function isLiquidAsset(rec) {
@@ -76,79 +50,54 @@ function isLiquidAsset(rec) {
   return LIQUID_RE.test(`${rec.category || ''} ${rec.kind || ''} ${rec.type || ''}`);
 }
 
-/** Computes assets balance sheet rollup (gross, debt, net_equity, liquid_cash). */
+/** Computes assets balance sheet rollup with mixed-currency segregation. */
 export function computeAssetsRollup(rawAssets = [], currency = 'AUD') {
+  const primaryCur = normCurrency(currency, 'AUD');
   const items = rawAssets
     .map(unwrapMissionRecord)
     .filter(Boolean)
     .map((a) => {
       const grossValue = round2(a.gross_value ?? a.value ?? a.balance ?? a.amount ?? 0);
       const debt = round2(a.debt ?? a.liability ?? a.residual ?? a.balance_owed ?? 0);
-      const netEquity = round2(a.net_equity !== undefined ? num(a.net_equity) : grossValue - debt);
+      const netEquity = round2(
+        a.net_equity !== undefined ? num(a.net_equity) : fromCents(toCents(grossValue) - toCents(debt)),
+      );
       return {
         ...a,
         title: a.title || a.name || a.id,
         category: a.category || a.kind || 'Other',
-        currency: a.currency || currency,
+        currency: normCurrency(a.currency, primaryCur),
         gross_value: grossValue,
         debt,
         net_equity: netEquity,
         liquid: isLiquidAsset(a),
       };
     });
-  const gross = round2(items.reduce((s, a) => s + a.gross_value, 0));
-  const debt = round2(items.reduce((s, a) => s + a.debt, 0));
-  const netEquity = round2(items.reduce((s, a) => s + a.net_equity, 0));
-  const liquidCash = round2(items.filter((a) => a.liquid).reduce((s, a) => s + a.net_equity, 0));
+  const byCurrency = {};
+  for (const item of items) {
+    const b = byCurrency[item.currency] || { gross: 0, debt: 0, net_equity: 0, liquid_cash: 0, count: 0 };
+    b.gross = fromCents(toCents(b.gross) + toCents(item.gross_value));
+    b.debt = fromCents(toCents(b.debt) + toCents(item.debt));
+    b.net_equity = fromCents(toCents(b.net_equity) + toCents(item.net_equity));
+    if (item.liquid) b.liquid_cash = fromCents(toCents(b.liquid_cash) + toCents(item.net_equity));
+    b.count += 1;
+    byCurrency[item.currency] = b;
+  }
+  const primary = byCurrency[primaryCur] || { gross: 0, debt: 0, net_equity: 0, liquid_cash: 0 };
   return {
-    currency,
+    currency: primaryCur,
     items,
-    liquid_cash: liquidCash,
-    totals: { gross, debt, net_equity: netEquity, gross_value: gross, total_debt: debt },
+    by_currency: byCurrency,
+    mixed_currency_warning: buildMixedCurrencyWarning(primaryCur, Object.keys(byCurrency)),
+    liquid_cash: primary.liquid_cash,
+    totals: {
+      gross: primary.gross,
+      debt: primary.debt,
+      net_equity: primary.net_equity,
+      gross_value: primary.gross,
+      total_debt: primary.debt,
+    },
   };
-}
-
-function normalizeOngoingLines(rawRows) {
-  return rawRows
-    .map(unwrapMissionRecord)
-    .filter((r) => r && r.active !== false && r.status !== 'archived' && r.status !== 'cancelled')
-    .map((r) => {
-      const monthly = round2(Math.abs(toMonthlyAmount(r)));
-      return {
-        ...r,
-        label: r.title || r.name || r.label || r.id,
-        cadence: r.cadence || r.frequency || 'monthly',
-        budget: round2(r.budget ?? monthly),
-        forecast: round2(r.forecast ?? monthly),
-        variance: round2(num(r.forecast ?? monthly) - num(r.budget ?? monthly)),
-        monthly,
-        inflow: isInflow(r),
-        startMonth: extractMonth({ month: r.start_month || r.start_date }) || null,
-        endMonth: extractMonth({ month: r.end_month || r.end_date }) || null,
-        status: r.status || 'active',
-      };
-    });
-}
-
-function normalizeOneOffLines(rawRows, todayMonth) {
-  return rawRows
-    .map(unwrapMissionRecord)
-    .filter((r) => r && r.status !== 'archived' && r.status !== 'cancelled')
-    .map((r) => {
-      const amount = round2(Math.abs(num(r.amount ?? r.forecast ?? r.budget ?? r.value ?? 0)));
-      return {
-        ...r,
-        label: r.title || r.name || r.label || r.id,
-        cadence: 'one-off',
-        budget: round2(r.budget ?? amount),
-        forecast: round2(r.forecast ?? amount),
-        variance: round2(num(r.forecast ?? amount) - num(r.budget ?? amount)),
-        amount,
-        month: extractMonth(r) || todayMonth,
-        inflow: isInflow(r),
-        status: r.status || 'planned',
-      };
-    });
 }
 
 function projectScenarioMonths({
@@ -162,26 +111,26 @@ function projectScenarioMonths({
   floor,
 }) {
   const rows = [];
-  let running = round2(openingCash);
+  let runningCents = toCents(openingCash);
+  const floorCents = toCents(floor);
   for (let i = 0; i < totalMonths; i += 1) {
     const month = addMonths(todayMonth, i);
     const active = ongoingLines.filter(
       (ln) => (!ln.startMonth || month >= ln.startMonth) && (!ln.endMonth || month <= ln.endMonth),
     );
     const oneOffs = oneOffLines.filter((ln) => ln.month === month);
-    const cashIn = round2(
-      active.filter((l) => l.inflow).reduce((s, l) => s + l.monthly, 0) +
-        oneOffs.filter((l) => l.inflow).reduce((s, l) => s + l.amount, 0),
-    );
-    const ongoing = round2(active.filter((l) => !l.inflow).reduce((s, l) => s + l.monthly, 0) * ongoingFactor);
-    const oneOff = round2(oneOffs.filter((l) => !l.inflow).reduce((s, l) => s + l.amount, 0) * oneOffFactor);
-    const totalOut = round2(ongoing + oneOff);
-    const netDelta = round2(cashIn - totalOut);
-    running = round2(running + netDelta);
+    const cashInCents =
+      active.filter((l) => l.inflow).reduce((s, l) => s + toCents(l.monthly), 0) +
+      oneOffs.filter((l) => l.inflow).reduce((s, l) => s + toCents(l.amount), 0);
+    const ongoingCents = toCents(sumMoney(active.filter((l) => !l.inflow).map((l) => l.monthly)) * ongoingFactor);
+    const oneOffCents = toCents(sumMoney(oneOffs.filter((l) => !l.inflow).map((l) => l.amount)) * oneOffFactor);
+    const totalOutCents = ongoingCents + oneOffCents;
+    const netDeltaCents = cashInCents - totalOutCents;
+    runningCents += netDeltaCents;
     const events = oneOffs.map((ln) => ({
       id: ln.id,
       title: ln.label,
-      amount: ln.inflow ? ln.amount : -round2(ln.amount * oneOffFactor),
+      amount: ln.inflow ? ln.amount : fromCents(-toCents(ln.amount * oneOffFactor)),
       direction: ln.inflow ? 'inflow' : 'outflow',
       category: ln.category || 'one-off',
     }));
@@ -203,13 +152,13 @@ function projectScenarioMonths({
       month,
       year: month.slice(0, 4),
       type: i === 0 ? 'current' : 'projected',
-      cash_in: cashIn,
-      ongoing,
-      one_off: oneOff,
-      total_out: totalOut,
-      net_delta: netDelta,
-      closing_cash: running,
-      crunch: running < floor,
+      cash_in: fromCents(cashInCents),
+      ongoing: fromCents(ongoingCents),
+      one_off: fromCents(oneOffCents),
+      total_out: fromCents(totalOutCents),
+      net_delta: fromCents(netDeltaCents),
+      closing_cash: fromCents(runningCents),
+      crunch: runningCents < floorCents,
       events,
       bills,
       milestone: oneOffs.map((l) => l.label).join(' · ') || '',
@@ -226,28 +175,38 @@ export function computeSpendPlan({
   assetsRollup,
   currency = 'AUD',
   now = new Date(),
+  today = null,
   horizonMonths = 24,
   cashFloor = 0,
 }) {
-  const todayMonth = monthKey(now instanceof Date ? now : new Date(now));
-  const ongoingLines = normalizeOngoingLines(ongoingRows);
-  const oneOffLines = normalizeOneOffLines(oneOffRows, todayMonth);
-  let totalMonths = Math.max(12, Number(horizonMonths) || 24);
-  for (const ln of oneOffLines) {
+  const primaryCur = normCurrency(currency, 'AUD');
+  const todayMonth = resolveTodayMonth(today, now);
+  const safeFloor = round2(num(cashFloor, 0));
+  const ongoingLines = normalizeOngoingLines(ongoingRows, primaryCur);
+  const oneOffLines = normalizeOneOffLines(oneOffRows, todayMonth, primaryCur);
+  const primaryOngoing = ongoingLines.filter((l) => l.currency === primaryCur);
+  const primaryOneOff = oneOffLines.filter((l) => l.currency === primaryCur);
+  const oneOffInHorizon = primaryOneOff.filter((ln) => {
     const diff = monthsBetween(todayMonth, ln.month);
-    if (diff >= totalMonths && diff < 60) totalMonths = diff + 1;
+    return diff >= 0 && diff < PROJECTION_MAX_MONTHS;
+  });
+  const beyondHorizonLines = primaryOneOff.filter((ln) => monthsBetween(todayMonth, ln.month) >= PROJECTION_MAX_MONTHS);
+  let totalMonths = Math.max(12, Math.min(PROJECTION_MAX_MONTHS, num(horizonMonths, 24)));
+  for (const ln of oneOffInHorizon) {
+    const diff = monthsBetween(todayMonth, ln.month);
+    if (diff >= totalMonths) totalMonths = diff + 1;
   }
   const openingCash = round2(assetsRollup?.liquid_cash ?? 0);
   const scenarios = [
-    { id: 'base', label: 'Base', ongoing_factor: 1.0, one_off_factor: 1.0, cash_floor: cashFloor },
-    { id: 'stress', label: 'Stress (+15%)', ongoing_factor: 1.15, one_off_factor: 1.1, cash_floor: cashFloor },
-    { id: 'lean', label: 'Lean (-15%)', ongoing_factor: 0.85, one_off_factor: 1.0, cash_floor: cashFloor },
+    { id: 'base', label: 'Base', ongoing_factor: 1.0, one_off_factor: 1.0, cash_floor: safeFloor },
+    { id: 'stress', label: 'Stress (+15%)', ongoing_factor: 1.15, one_off_factor: 1.1, cash_floor: safeFloor },
+    { id: 'lean', label: 'Lean (-15%)', ongoing_factor: 0.85, one_off_factor: 1.0, cash_floor: safeFloor },
   ];
   const monthlyByScenario = {};
   for (const sc of scenarios) {
     monthlyByScenario[sc.id] = projectScenarioMonths({
-      ongoingLines,
-      oneOffLines,
+      ongoingLines: primaryOngoing,
+      oneOffLines: oneOffInHorizon,
       openingCash,
       todayMonth,
       totalMonths,
@@ -261,21 +220,27 @@ export function computeSpendPlan({
     if (sc.id === 'base') continue;
     monthlyByScenario[sc.id] = monthlyByScenario[sc.id].map((r, i) => ({
       ...r,
-      baseline_delta: round2(r.closing_cash - baseRows[i].closing_cash),
+      baseline_delta: fromCents(toCents(r.closing_cash) - toCents(baseRows[i].closing_cash)),
     }));
   }
   const minClosing = baseRows.reduce((m, r) => Math.min(m, r.closing_cash), openingCash);
-  const totalOngoingMonthly = round2(ongoingLines.filter((l) => !l.inflow).reduce((s, l) => s + l.monthly, 0));
-  const totalOneOff = round2(oneOffLines.filter((l) => !l.inflow).reduce((s, l) => s + l.amount, 0));
+  const totalOngoingMonthly = sumMoney(primaryOngoing.filter((l) => !l.inflow).map((l) => l.monthly));
+  const totalOneOff = sumMoney(oneOffInHorizon.filter((l) => !l.inflow).map((l) => l.amount));
+  const oneOffBeyond = sumMoney(beyondHorizonLines.filter((l) => !l.inflow).map((l) => l.amount));
   const endCash = baseRows.length ? baseRows[baseRows.length - 1].closing_cash : openingCash;
+  const byCurrency = summarizeSpendByCurrency(ongoingLines, oneOffLines);
   return {
-    currency,
+    currency: primaryCur,
     today_month: todayMonth,
     opening_cash: openingCash,
-    cash_floor: cashFloor,
+    cash_floor: safeFloor,
     min_closing_cash: round2(minClosing),
     monthly_ongoing_total: totalOngoingMonthly,
     one_off_total: totalOneOff,
+    one_off_beyond_horizon: oneOffBeyond,
+    beyond_horizon_lines: beyondHorizonLines,
+    by_currency: byCurrency,
+    mixed_currency_warning: buildMixedCurrencyWarning(primaryCur, Object.keys(byCurrency)),
     crunch_months: baseRows.filter((r) => r.crunch).map((r) => r.month),
     scenarios,
     monthly_by_scenario: monthlyByScenario,
@@ -283,7 +248,7 @@ export function computeSpendPlan({
     one_off_lines: oneOffLines,
     variance_tasks: [...ongoingLines, ...oneOffLines]
       .filter((l) => Math.abs(l.variance) > 0)
-      .map((l) => ({ id: l.id, label: l.label, variance: l.variance, status: l.status })),
+      .map((l) => ({ id: l.id, label: l.label, variance: l.variance, currency: l.currency, status: l.status })),
     assumptions: scenarios.map((sc) => ({
       id: `sc-${sc.id}`,
       label: sc.label,
@@ -291,52 +256,65 @@ export function computeSpendPlan({
       one_off_factor: sc.one_off_factor,
     })),
     change_log: [],
-    cash_waterfall: {
-      liquid_today_aud: openingCash,
-      post_beck_pool_aud: null,
-      uk_post_setup_reserve_aud: round2(endCash),
-      uk_post_setup_reserve_gbp: null,
-      stages: [
-        { id: 'opening', label: 'Liquid Cash Today', delta: openingCash, balance: openingCash },
-        {
-          id: 'ongoing-12m',
-          label: '12m Ongoing Outflow',
-          delta: -round2(totalOngoingMonthly * 12),
-          balance: round2(openingCash - totalOngoingMonthly * 12),
-        },
-        {
-          id: 'one-offs',
-          label: 'Planned One-Offs',
-          delta: -totalOneOff,
-          balance: round2(openingCash - totalOngoingMonthly * 12 - totalOneOff),
-        },
-      ],
-    },
+    cash_waterfall: buildCashWaterfall({ openingCash, totalOngoingMonthly, totalOneOff, endCash }),
   };
 }
 
-/** Computes trailing/annualized 12-month spend rollup grouped by category theme. */
-export function computeSpend12m({ spendPlan, currency = 'AUD' }) {
+/** Computes annualized 12-month spend rollup grouped by theme and segregated by currency. */
+export function computeSpend12m({ spendPlan, currency = 'AUD', today = null, now = null }) {
+  const primaryCur = normCurrency(currency || spendPlan?.currency, 'AUD');
+  const todayMonth = spendPlan?.today_month || resolveTodayMonth(today, now || new Date());
   const ongoingOut = (spendPlan?.ongoing_lines || []).filter((l) => !l.inflow);
   const oneOffOut = (spendPlan?.one_off_lines || []).filter((l) => !l.inflow);
+  const byCurrency = {};
+  const ensure = (cur) =>
+    byCurrency[cur] ||
+    (byCurrency[cur] = { ongoing_annual: 0, one_off_12m: 0, one_off_beyond_horizon: 0, total_observed: 0 });
   const themeMap = new Map();
   const addTheme = (theme, amount, count = 1) => {
     const key = String(theme || 'General');
     const cur = themeMap.get(key) || { theme: key, txns: 0, total_observed: 0 };
     cur.txns += count;
-    cur.total_observed = round2(cur.total_observed + amount);
+    cur.total_observed = fromCents(toCents(cur.total_observed) + toCents(amount));
     themeMap.set(key, cur);
   };
-  for (const l of ongoingOut) addTheme(l.category || 'Ongoing', round2(l.monthly * 12), 12);
-  for (const l of oneOffOut) addTheme(l.category || 'One-off', l.amount, 1);
+  for (const l of ongoingOut) {
+    const cur = normCurrency(l.currency, primaryCur);
+    const annual = round2(l.monthly * 12);
+    const b = ensure(cur);
+    b.ongoing_annual = fromCents(toCents(b.ongoing_annual) + toCents(annual));
+    b.total_observed = fromCents(toCents(b.total_observed) + toCents(annual));
+    if (cur === primaryCur) addTheme(l.category || 'Ongoing', annual, 12);
+  }
+  for (const l of oneOffOut) {
+    const cur = normCurrency(l.currency, primaryCur);
+    const offset = monthsBetween(todayMonth, l.month || todayMonth);
+    const b = ensure(cur);
+    if (offset >= 0 && offset < 12) {
+      b.one_off_12m = fromCents(toCents(b.one_off_12m) + toCents(l.amount));
+      b.total_observed = fromCents(toCents(b.total_observed) + toCents(l.amount));
+      if (cur === primaryCur) addTheme(l.category || 'One-off', l.amount, 1);
+    } else if (offset >= PROJECTION_MAX_MONTHS) {
+      b.one_off_beyond_horizon = fromCents(toCents(b.one_off_beyond_horizon) + toCents(l.amount));
+    }
+  }
+  const primary = byCurrency[primaryCur] || {
+    ongoing_annual: 0,
+    one_off_12m: 0,
+    one_off_beyond_horizon: 0,
+    total_observed: 0,
+  };
   const themes = [...themeMap.values()]
     .map((t) => ({ ...t, monthly_avg: round2(t.total_observed / 12) }))
     .sort((a, b) => b.total_observed - a.total_observed);
   return {
-    currency,
-    total_observed: round2(themes.reduce((s, t) => s + t.total_observed, 0)),
-    ongoing_annual: round2(ongoingOut.reduce((s, l) => s + l.monthly * 12, 0)),
-    one_off_12m: round2(oneOffOut.reduce((s, l) => s + l.amount, 0)),
+    currency: primaryCur,
+    total_observed: primary.total_observed,
+    ongoing_annual: primary.ongoing_annual,
+    one_off_12m: primary.one_off_12m,
+    one_off_beyond_horizon: primary.one_off_beyond_horizon,
+    by_currency: byCurrency,
+    mixed_currency_warning: buildMixedCurrencyWarning(primaryCur, Object.keys(byCurrency)),
     themes,
     sources: [],
     transactions: [],
@@ -344,24 +322,24 @@ export function computeSpend12m({ spendPlan, currency = 'AUD' }) {
 }
 
 /** Computes contracts rollup and flags contracts expiring within the next 90 days. */
-export function computeContractsRollup(rawContracts = [], currency = 'AUD', now = new Date()) {
-  const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
+export function computeContractsRollup(rawContracts = [], currency = 'AUD', now = new Date(), today = null) {
+  const primaryCur = normCurrency(currency, 'AUD');
+  const todayIso = resolveTodayDate(today, now);
   const items = rawContracts
     .map(unwrapMissionRecord)
     .filter(Boolean)
     .map((c) => {
       const endRaw = c.end_date || c.renewal_date || c.expiry_date || c.expires_at || null;
-      const endMs = endRaw ? Date.parse(String(endRaw)) : Number.NaN;
-      const daysUntilExpiry = Number.isFinite(endMs) ? Math.floor((endMs - nowMs) / DAY_MS) : null;
+      const daysUntilExpiry = endRaw ? diffCalendarDays(todayIso, endRaw) : null;
       return {
         ...c,
         title: c.title || c.name || c.id,
         category: c.category || c.kind || 'Other',
-        currency: c.currency || currency,
+        currency: normCurrency(c.currency, primaryCur),
         end_date: endRaw,
         days_until_expiry: daysUntilExpiry,
         expiring_soon: daysUntilExpiry !== null && daysUntilExpiry >= 0 && daysUntilExpiry <= 90,
       };
     });
-  return { currency, items, expiring_soon: items.filter((c) => c.expiring_soon) };
+  return { currency: primaryCur, items, expiring_soon: items.filter((c) => c.expiring_soon) };
 }

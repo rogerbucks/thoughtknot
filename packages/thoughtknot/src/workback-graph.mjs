@@ -17,17 +17,36 @@ export const wbArr = (v) =>
   Array.isArray(v) ? v.map(wbStr).filter(Boolean) : typeof v === 'string' && v.trim() ? [wbStr(v)] : [];
 export const wbAddTo = (m, k, v) => (m.has(k) ? m.get(k) : m.set(k, new Set()).get(k)).add(v);
 
+function isValidYmd(y, m, d) {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function fmtLocalYmd(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+/** Validates and formats a real calendar date as YYYY-MM-DD without UTC day shift. */
 export function wbIsoDate(v) {
+  if (v instanceof Date) return Number.isFinite(v.getTime()) ? fmtLocalYmd(v) : '';
   const s = wbStr(v);
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(s);
-  if (m) return m[1];
-  const ms = s ? Date.parse(s) : NaN;
-  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '';
+  if (!s) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(s);
+  if (m) {
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    return isValidYmd(y, mo, d) ? `${m[1]}-${m[2]}-${m[3]}` : '';
+  }
+  const ms = Date.parse(s);
+  return Number.isFinite(ms) ? fmtLocalYmd(new Date(ms)) : '';
 }
 
 function isoMs(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(wbStr(iso));
-  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return isValidYmd(y, mo, d) ? Date.UTC(y, mo - 1, d) : null;
 }
 
 export const wbAddDays = (iso, d) =>
@@ -115,6 +134,7 @@ export function buildWorkbackGraph({ stores = {}, relations = [] } = {}) {
   const blockersOf = new Map();
   const areaGroups = new Map();
   const supportsEdges = [];
+  const inferredEdges = [];
   const contradictEdges = [];
   const addP = (p, t) => {
     if (!p || !t || p === t || !nodesById.has(p) || !nodesById.has(t)) return;
@@ -144,11 +164,19 @@ export function buildWorkbackGraph({ stores = {}, relations = [] } = {}) {
       else if (!WB_GOAL_STORES.includes(n.store)) addP(n.id, g);
     }
     for (const a of wbArr(r.affects || r.blocks)) if (isBlockerRec(n)) addB(n.id, a);
+    // Keep same-area inferred siblings advisory/supporting; never mark explicit goals blocked by inference.
     if (!gRefs.length && !WB_GOAL_STORES.includes(n.store) && n.area && n.area !== 'workspace-main') {
       for (const peer of areaGroups.get(n.area) || []) {
         if (!WB_GOAL_STORES.includes(nodesById.get(peer)?.store)) continue;
-        if (isBlockerRec(n)) addB(n.id, peer);
-        else addP(n.id, peer);
+        const edge = {
+          from: n.id,
+          to: peer,
+          type: isBlockerRec(n) ? 'area_advisory' : 'supports',
+          inferred: true,
+          why: `Shared area: ${n.area}`,
+        };
+        supportsEdges.push(edge);
+        inferredEdges.push(edge);
       }
     }
   }
@@ -176,7 +204,107 @@ export function buildWorkbackGraph({ stores = {}, relations = [] } = {}) {
     dependentsOf,
     blockersOf,
     supportsEdges,
+    inferredEdges,
     contradictEdges,
     areaGroups,
+  };
+}
+
+/**
+ * Traces a goal's backward dependency chain deterministically:
+ * - Removes DFS back-edges to yield an acyclic DAG and explicit cycle list.
+ * - Uses bounded iterative relaxation so tightened deadlines propagate across diamonds.
+ * - Computes critical path via O(V + E) memoized longest-path on the DAG.
+ */
+export function traceGoalChain(goal, graph, deadline) {
+  const color = new Map();
+  const reach = new Set([goal.id]);
+  const dagPrereqs = new Map();
+  const [edges, cycles] = [[], []];
+
+  const dfs = (id) => {
+    color.set(id, 1);
+    const keep = [];
+    for (const pid of graph.prereqsOf.get(id) || []) {
+      edges.push({ from: pid, to: id });
+      if (color.get(pid) === 1) {
+        cycles.push({ from: pid, to: id });
+        continue;
+      }
+      reach.add(pid);
+      keep.push(pid);
+      if (!color.get(pid)) dfs(pid);
+    }
+    dagPrereqs.set(id, keep);
+    color.set(id, 2);
+  };
+  dfs(goal.id);
+
+  const [lf, ls] = [new Map(), new Map()];
+  const relaxCount = new Map();
+  const maxRelax = Math.max(1, reach.size);
+  const queue = [goal.id];
+  const inQueue = new Set([goal.id]);
+  if (deadline) {
+    lf.set(goal.id, deadline);
+    ls.set(goal.id, wbAddDays(deadline, -goal.durationDays));
+  }
+  while (queue.length) {
+    const id = queue.shift();
+    inQueue.delete(id);
+    const pStart = ls.get(id) || '';
+    for (const pid of dagPrereqs.get(id) || []) {
+      const pn = graph.nodesById.get(pid);
+      const dur = pn?.durationDays || 1;
+      let changed = false;
+      if (pStart && (!lf.has(pid) || pStart < lf.get(pid))) {
+        lf.set(pid, pStart);
+        ls.set(pid, wbAddDays(pStart, -dur));
+        changed = true;
+      } else if (!pStart && pn?.due && !lf.has(pid)) {
+        lf.set(pid, pn.due);
+        ls.set(pid, wbAddDays(pn.due, -dur));
+        changed = true;
+      }
+      if (changed) {
+        const cnt = (relaxCount.get(pid) || 0) + 1;
+        relaxCount.set(pid, cnt);
+        if (cnt <= maxRelax && !inQueue.has(pid)) {
+          queue.push(pid);
+          inQueue.add(pid);
+        }
+      }
+    }
+  }
+
+  const memo = new Map();
+  const longest = (id) => {
+    if (memo.has(id)) return memo.get(id);
+    const n = graph.nodesById.get(id);
+    if (!n || WB_MET.has(n.status)) {
+      const empty = { days: 0, path: [] };
+      memo.set(id, empty);
+      return empty;
+    }
+    let best = { days: 0, path: [] };
+    for (const pid of dagPrereqs.get(id) || []) {
+      const sub = longest(pid);
+      if (sub.days > best.days || (sub.days === best.days && sub.path.length > best.path.length)) best = sub;
+    }
+    const res = { days: best.days + n.durationDays, path: [...best.path, id] };
+    memo.set(id, res);
+    return res;
+  };
+  const crit = longest(goal.id);
+  return {
+    goalId: goal.id,
+    deadline: deadline || '',
+    nodeIds: [...reach],
+    edges,
+    cycles,
+    criticalPath: crit.path,
+    criticalDays: crit.days,
+    lf,
+    ls,
   };
 }

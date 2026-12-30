@@ -10,6 +10,7 @@ import {
   detectCurrency,
   unwrapMissionRecord,
 } from './mission-derived-finance.mjs';
+import { buildOwnerEdges, resolveTodayMonth } from './mission-derived-math.mjs';
 
 function fmtCurrency(amount, currency) {
   const n = Number(amount) || 0;
@@ -42,21 +43,21 @@ function computeOutcomeSpecs(rawSpecs) {
   };
 }
 
-function computeScheduleRollup(rawSchedule, now) {
-  const nowMonth = (now instanceof Date ? now : new Date(now)).toISOString().slice(0, 7);
+function computeScheduleRollup(rawSchedule, now, today = null) {
+  const nowMonth = resolveTodayMonth(today, now);
   const milestones = rawSchedule
     .map((m) => ({
       ...m,
       title: m.title || m.name || m.id,
       date: m.date || m.target_date || m.due_date || m.month || '',
     }))
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    .sort((a, b) => {
+      const [da, db] = [String(a.date || '').trim(), String(b.date || '').trim()];
+      if (!da || !db) return da ? -1 : db ? 1 : 0;
+      return da.localeCompare(db);
+    });
   const dated = milestones.map((m) => String(m.date).slice(0, 7)).filter((s) => /^\d{4}-\d{2}$/.test(s));
-  return {
-    horizon_start: dated[0] || nowMonth,
-    horizon_end: dated[dated.length - 1] || nowMonth,
-    milestones,
-  };
+  return { horizon_start: dated[0] || nowMonth, horizon_end: dated[dated.length - 1] || nowMonth, milestones };
 }
 
 function computeSituationsRollup(rawSituations) {
@@ -116,7 +117,7 @@ function computeLenses({ goals, outcomes, outcomeSpecs, risks, issues, schedule,
     parameter: sc.label,
     base: `${Math.round(sc.ongoing_factor * 100)}% ongoing`,
     stress: `${Math.round(sc.one_off_factor * 100)}% one-off`,
-    lean_uk: sc.id === 'lean' ? 'Active' : '—',
+    lean_mode: sc.id === 'lean' ? 'Active' : '—',
     confirmed: sc.id === 'base',
     impact_note: `Cash floor ${fmtCurrency(sc.cash_floor, spendPlan.currency)}`,
   }));
@@ -181,7 +182,7 @@ function buildProofRegistry({ assets, spendPlan, currency }) {
       headline: fmtCurrency(spendPlan.monthly_ongoing_total, currency),
       rows: spendPlan.ongoing_lines
         .filter((l) => !l.inflow)
-        .map((l) => ({ id: l.id, label: l.label, value: fmtCurrency(l.monthly, currency) })),
+        .map((l) => ({ id: l.id, label: l.label, value: fmtCurrency(l.monthly, l.currency || currency) })),
       components: [],
     },
     'kpi-one-off-spend': {
@@ -190,7 +191,11 @@ function buildProofRegistry({ assets, spendPlan, currency }) {
       headline: fmtCurrency(spendPlan.one_off_total, currency),
       rows: spendPlan.one_off_lines
         .filter((l) => !l.inflow)
-        .map((l) => ({ id: l.id, label: `${l.label} (${l.month})`, value: fmtCurrency(l.amount, currency) })),
+        .map((l) => ({
+          id: l.id,
+          label: `${l.label} (${l.month})`,
+          value: fmtCurrency(l.amount, l.currency || currency),
+        })),
       components: [],
     },
   };
@@ -270,7 +275,7 @@ function buildConnectionAtlas({ outcomes, strategicGoals, goals, schedule, asset
         icon: '👥',
         subtitle: 'People connected to workstreams and milestones.',
         nodes: [...people.map((p) => mkNode(p, 'people')), ...goals.map((w) => mkNode(w, 'goals'))],
-        edges: linkEdges(goals, 'owner'),
+        edges: buildOwnerEdges(people, goals),
       }),
     },
   };
@@ -280,7 +285,10 @@ function buildConnectionAtlas({ outcomes, strategicGoals, goals, schedule, asset
  * Pure, deterministic rollup engine computing the full `derived` payload from LIVE_MISSION_STORES.
  * Zero hardcoded personal data, zero network/disk I/O.
  */
-export function computeMissionDerived(stores = {}, { now = new Date(), currency = null, horizonMonths = 24 } = {}) {
+export function computeMissionDerived(
+  stores = {},
+  { now = new Date(), today = null, currency = null, horizonMonths = 24, cashFloor = 0 } = {},
+) {
   const safeStores = stores && typeof stores === 'object' ? stores : {};
   const resolvedCurrency = currency || detectCurrency(safeStores, 'AUD');
 
@@ -302,11 +310,13 @@ export function computeMissionDerived(stores = {}, { now = new Date(), currency 
     assetsRollup: assets,
     currency: resolvedCurrency,
     now,
+    today,
     horizonMonths,
+    cashFloor,
   });
-  const spend12m = computeSpend12m({ spendPlan, currency: resolvedCurrency });
-  const contracts = computeContractsRollup(safeStores.contracts || [], resolvedCurrency, now);
-  const schedule = computeScheduleRollup(listRecords(safeStores, 'schedule'), now);
+  const spend12m = computeSpend12m({ spendPlan, currency: resolvedCurrency, today, now });
+  const contracts = computeContractsRollup(safeStores.contracts || [], resolvedCurrency, now, today);
+  const schedule = computeScheduleRollup(listRecords(safeStores, 'schedule'), now, today);
   const situations = computeSituationsRollup(listRecords(safeStores, 'situations'));
   const lenses = computeLenses({
     goals: workstreams,

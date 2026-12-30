@@ -51,11 +51,11 @@
     const wells = mk('div', 'mm-wells');
     const topKpis = [
       ['Liquid Today', fmtMoney(wf.liquid_today_aud, cur), 'var(--mm-brand)', 'kpi-cash-floor'],
-      ['Post-Sale Pool', fmtMoney(wf.post_beck_pool_aud, cur), 'var(--mm-ok)', 'kpi-net-equity'],
-      ['Post-Setup Reserve', fmtMoney(wf.uk_post_setup_reserve_aud, cur), 'var(--mm-ok)', 'kpi-uk-reserve'],
+      ['Post-Sale Pool', fmtMoney(wf.reserve_pool, cur), 'var(--mm-ok)', 'kpi-net-equity'],
+      ['Post-Setup Reserve', fmtMoney(wf.post_milestone_reserve, cur), 'var(--mm-ok)', 'kpi-uk-reserve'],
       [
         'Target Reserve (FX)',
-        wf.uk_post_setup_reserve_gbp != null ? fmtMoney(wf.uk_post_setup_reserve_gbp, 'GBP') : '—',
+        wf.secondary_reserve != null ? fmtMoney(wf.secondary_reserve, 'GBP') : '—',
         'var(--mm-brand)',
         'kpi-uk-reserve',
       ],

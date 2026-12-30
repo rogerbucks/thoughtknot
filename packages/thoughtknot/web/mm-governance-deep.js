@@ -434,7 +434,7 @@
           mk('td', '', a.parameter || a.id),
           mk('td', 'mm-mono', String(a.base ?? '—')),
           mk('td', 'mm-mono', String(a.stress ?? '—')),
-          mk('td', 'mm-mono', String(a.lean_uk ?? '—')),
+          mk('td', 'mm-mono', String(a.lean_mode ?? '—')),
           cC,
           mk('td', 'mm-sub', a.impact_note || ''),
         );
