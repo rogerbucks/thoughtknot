@@ -119,3 +119,54 @@ test('something added to a plain note on the Antigravity page is one step of Und
   await fx.click(fx.toastButton('Undo'));
   assert.deepEqual([fx.repo.getNode('diary').role, fx.inside('diary')], ['element', []]);
 });
+
+test('a menu that was closed while choosing a note opens on its own rows again', async (t) => {
+  const fx = await open(t);
+  const reopened = async (button, panel, row) => {
+    await fx.press(button);
+    await fx.press(row);
+    assert.ok(listed(fx).length > 0);
+    await fx.pressKey('Escape', { ctrlKey: false });
+    assert.ok(!fx.isOpen(panel));
+    await fx.press(button);
+    assert.deepEqual([listed(fx), Boolean(fx.byKey(row))], [[], true], panel);
+    await fx.pressKey('Escape', { ctrlKey: false });
+  };
+  await reopened('more', 'more', 'note-inside');
+  await fx.select('diary');
+  await reopened('item-more', 'item', 'item-inside');
+  pressIn(fx, 'diary', { shiftKey: true });
+  pressIn(fx, 'jobs', { shiftKey: true });
+  await reopened('pick-move', 'item', 'pick-inside');
+});
+
+test('an item that went out of sight is no longer selected', async (t) => {
+  const fx = await open(t, 'jobs');
+  fx.ws.setDetails(true);
+  await fx.select('gate');
+  assert.match(fx.details(), /gate/);
+  await fx.press('item-move-out');
+  await wait();
+  assert.deepEqual(fx.inside('garden'), ['jobs', 'gate', 'diary']);
+  assert.doesNotMatch(fx.details(), /gate/, 'Details is about the open note again');
+});
+
+test('moving an item that an area shows without a place for it, and moving one out to an area', async (t) => {
+  const fx = await open(t, 'garden', { area: true });
+  const props = { _legacy_collection: 'items' };
+  for (const id of ['loose', 'inner'])
+    fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden', properties_json: props });
+  fx.repo.createPlacement({ parent_id: 'allotment', child_id: 'inner', order_idx: 5 });
+  await fx.ws.load();
+  await fx.select('loose');
+  assert.ok(!fx.byKey('item-move-out') && !fx.byKey('item-also'), 'it has no place here to take away or keep');
+  await fx.press('item-inside');
+  await fx.press('into-gate');
+  await wait();
+  assert.deepEqual([fx.inside('gate'), fx.inside('garden')], [['loose'], ['jobs', 'diary']]);
+  await fx.ws.focusContainer('allotment');
+  await fx.select('inner');
+  await fx.press('item-move-out');
+  await wait();
+  assert.deepEqual([fx.inside('allotment'), fx.inside('garden')], [['diary'], ['jobs', 'diary', 'inner']]);
+});

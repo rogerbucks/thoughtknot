@@ -152,6 +152,12 @@ test('adding something to a plain note opens it up, and one Undo closes it again
   assert.deepEqual([fx.repo.getNode('gate').role, fx.inside('gate')], ['element', []]);
 });
 
+test('something added without saying where goes at the end', async (t) => {
+  const fx = await open(t);
+  await post(fx, '/placements', { parent_id: 'jobs', child_id: 'diary' });
+  assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds', 'diary']);
+});
+
 test('undoing a move asks first when the item was taken out of its new note since', async (t) => {
   const fx = await open(t);
   await move(fx, 'garden', ['diary'], 'jobs');

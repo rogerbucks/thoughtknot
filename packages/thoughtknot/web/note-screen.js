@@ -110,9 +110,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     showUndoToast({ doc, hostEl, message });
   };
 
-  const screen = { run: null, host, lastView: null };
-  // Add always opens on its first list, even if it was last left on "Something you already have".
-  const onChange = (key) => (key === 'add' && screen.lastView ? drawAdd(ctx, screen) : undefined);
+  // A panel is filled again when it opens, because it may have been left on a list inside it, such as notes to choose.
+  const screen = { run: null, host, lastView: null, fill: {} };
+  const onChange = (key) => screen.fill[key]?.();
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
     layout: panels.add('layout', 'Layout'),
@@ -367,15 +367,13 @@ export function renderNoteScreen(ctx, screen, view) {
     renderFloats(ctx, screen);
     renderLayoutPanel(ctx, screen.body.layout, { eff: view.eff, run: screen.run });
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });
-    renderMoreTop(ctx, ui.moreTop, {
-      run: screen.run,
-      activeNode: view.activeNode,
-      nav: ui.nav,
-      place,
-      placedIn,
-      commands: () => ctx.slashPalette.open('/'),
+    const more = { run: screen.run, activeNode: view.activeNode, nav: ui.nav, place, placedIn };
+    Object.assign(screen.fill, {
+      add: () => drawAdd(ctx, screen),
+      more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),
     });
-    if (screen.panels.current() !== 'add') drawAdd(ctx, screen);
+    screen.fill.more();
+    if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);
   });
   ui.timelineHost.hidden = !local.timelineOpen || Boolean(view.activeNode._virtual) || !canHoldItems(view.activeNode);

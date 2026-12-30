@@ -87,6 +87,11 @@ async function moveTo(ctx, what, to, { say, ...how }) {
     Object.assign(local, { selectedNodeId: id, bringIntoView: id });
   }
   await ctx.loadStage();
+  if (!isOpen && !ctx.ui.treeHost.querySelector('.is-selected')) {
+    // It went to a note that is not on the screen. Left selected, it would still be what a command or Details acts on.
+    Object.assign(local, { selectedNodeId: null, bringIntoView: null });
+    ctx.renderStage();
+  }
   // The rest of the app keeps its own copies, and saving an old one would undo this.
   await ctx.onChecked().catch(() => {});
   const show = to.id === local.activeContainerId ? [] : [{ label: 'Show', run: () => ctx.openNote(to.id) }];

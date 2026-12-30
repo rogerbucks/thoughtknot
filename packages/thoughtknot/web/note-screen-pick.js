@@ -128,16 +128,14 @@ export function drawPicked(ctx, screen) {
     run: () => screen.run(() => groupPicked(ctx, local.picked)),
   });
   group.disabled = ids.length === 0;
+  screen.fill.item = () => showMoves(ctx, screen);
   const move = barButton(doc, {
     key: 'pick-move',
     label: 'Move these',
     text: 'Move',
     iconName: 'open',
     menu: true,
-    run: (button) => {
-      showMoves(ctx, screen);
-      screen.panels.toggle('item', button);
-    },
+    run: (button) => screen.panels.toggle('item', button),
   });
   move.dataset.panel = 'item';
   move.disabled = ids.length === 0;
