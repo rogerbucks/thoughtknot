@@ -84,6 +84,8 @@ const ALLOWED_DATA_PATH = [
   /^packages\/research\/rebuild\/pictures\//,
   /^(?:docs|wiki|assets)\//,
   /^swift\/icons\//,
+  // One exact file: an iPhone home screen icon must be a PNG (Roger, 31 Dec 2026, #3321).
+  /^packages\/thoughtknot\/web\/apple-touch-icon\.png$/,
 ];
 
 const DATA_TEXT_EXT = new Set(['.md', '.json', '.jsonl', '.yaml', '.yml', '.txt']);

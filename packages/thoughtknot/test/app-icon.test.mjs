@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { APP_ICONS, SERVER_INFO, buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { checkFileEntry } from '../../../scripts/check-data-guard.mjs';
 import { serveStaticOrStudio } from '../src/server-static.mjs';
 
 const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,6 +29,26 @@ test('both web pages name the tab icon, and the server serves it', () => {
     assert.ok(html.includes('<link rel="icon" href="/icon.svg" type="image/svg+xml" />'), page);
   }
   assert.equal(get('/icon.svg').type, 'image/svg+xml');
+});
+
+test('both web pages name the iPhone home screen icon, a 180 x 180 PNG', () => {
+  for (const page of ['/', '/app']) {
+    const html = get(page).body.toString('utf8');
+    assert.ok(html.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />'), page);
+  }
+  const { type, body } = get('/apple-touch-icon.png');
+  assert.equal(type, 'image/png');
+  assert.equal(body.subarray(1, 4).toString('latin1'), 'PNG');
+  assert.deepEqual([body.readUInt32BE(16), body.readUInt32BE(20)], [180, 180]);
+});
+
+test('the data guard allows that one PNG and still refuses any other in the app folder', () => {
+  const rules = (name) => checkFileEntry(name, Buffer.from([0])).map((p) => p.rule);
+  const web = 'packages/thoughtknot/web';
+  assert.deepEqual(rules(`${web}/apple-touch-icon.png`), []);
+  for (const name of [`${web}/photo.png`, `${web}/apple-touch-icon.png.png`, `x/${web}/apple-touch-icon.png`]) {
+    assert.deepEqual(rules(name), ['unapproved-data-file'], name);
+  }
 });
 
 test('every icon in the web manifest exists and has the type it claims', () => {
