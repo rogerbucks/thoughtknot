@@ -139,6 +139,7 @@ export function serveStaticOrStudio(method, pathname, res) {
   if (pathname === '/app' || pathname === '/app/') {
     const pwaHeadTags = [
       '  <link rel="manifest" href="/manifest.json" />',
+      '  <link rel="icon" href="/icon.svg" type="image/svg+xml" />',
       '  <meta name="theme-color" content="#0f172a" />',
       '  <meta name="apple-mobile-web-app-capable" content="yes" />',
       '  <meta name="apple-mobile-web-app-title" content="ThoughtKnot" />',

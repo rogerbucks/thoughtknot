@@ -202,12 +202,12 @@ pre,
   letter-spacing: -0.015em;
 }
 
-.mm-brand-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--tk-brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tk-brand) 22%, transparent);
+.mm-brand-icon,
+.mm-brand-icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: none;
 }
 
 .mm-icon-group {

@@ -14,6 +14,7 @@ import { hasExplicitSqlCipherConfig, resolveConfiguredSqlCipherAdapter } from '.
 import { VaultStore } from './vault-store.mjs';
 import {
   APP_URI,
+  APP_ICONS,
   SERVER_INFO,
   buildMcpAppHtml,
   expandHome,
@@ -67,6 +68,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
             uri: APP_URI,
             name: 'ThoughtKnot (Research · Tier 2)',
             description: 'Interactive drawing-first ThoughtKnot canvas for Tier 2 research.',
+            icons: APP_ICONS,
             mimeType: 'text/html;profile=mcp-app',
           },
         ],
