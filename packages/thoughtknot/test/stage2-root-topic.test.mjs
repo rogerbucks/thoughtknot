@@ -292,11 +292,12 @@ test('slash inserts (/text, /note, /data) place cleanly into mirrored Main Studi
   const studioDb = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider: provider });
   const repo = new CoreRepository(studioDb);
   try {
-    repo.createNode(MIRRORED_MAIN, { actorKind: 'system', source: 'vault_sync' });
+    const mainTopic = { ...MIRRORED_MAIN, role: 'container', default_layout: 'spatial' };
+    repo.createNode(mainTopic, { actorKind: 'system', source: 'vault_sync' });
     repo.createNode(ALPHA_NOTE, { actorKind: 'system', source: 'vault_sync' });
 
     const local = {
-      nodes: [ALPHA_NOTE, MIRRORED_MAIN],
+      nodes: [ALPHA_NOTE, mainTopic],
       placements: [],
       rootNodeId: 'vs-topics-workspace-main',
       activeContainerId: 'vs-topics-workspace-main',

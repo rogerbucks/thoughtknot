@@ -316,7 +316,13 @@ export function createStudioMcpHandler({
   const ensureStarterTopic = (topicId = 'workspace-main') => {
     const existing = store.get(ZONE, 'topics', topicId);
     if (existing) return existing;
-    const rec = { id: topicId, name: topicId === 'workspace-main' ? 'General' : topicId, rev: 1 };
+    const rec = {
+      id: topicId,
+      name: topicId === 'workspace-main' ? 'General' : topicId,
+      role: 'container',
+      default_layout: 'spatial',
+      rev: 1,
+    };
     store.save({ zone: ZONE, collection: 'topics', id: topicId, record: rec, source: 'mcp' });
     return rec;
   };

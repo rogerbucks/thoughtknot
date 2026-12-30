@@ -10,6 +10,7 @@ import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs
 import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
 import { dispatchMcpCoreRequest, handleReferenceTools } from './mcp-core-dispatch.mjs';
 import { handleDataToolCall } from './mcp-data-tools.mjs';
+import { assertValidTargetParent, upsertAutoItemPlacement } from './placement-auto.mjs';
 import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText } from './mcp-text-format.mjs';
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
@@ -132,8 +133,10 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
   if (args.status === 'official' || args.trust_status === 'official')
     throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
   const topic = String(args.topic || 'workspace-main');
-  ensureStarterTopic(topic);
   const recId = args.id ? String(args.id) : makeId('note');
+  const parentId = args.parent_id ? String(args.parent_id) : null;
+  if (parentId) assertValidTargetParent(store, { zone: ZONE, parentId, childId: recId });
+  else ensureStarterTopic(topic);
   const existing = store.get(ZONE, 'items', recId);
   const classification = {
     ...(existing?.classification || {}),
@@ -160,6 +163,17 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
     ...(typeof args.y === 'number' ? { y: args.y } : {}),
   };
   const saved = store.save({ zone: ZONE, collection: 'items', id: recId, record, source: 'ai' });
+  upsertAutoItemPlacement(store, {
+    zone: ZONE,
+    itemId: recId,
+    topic,
+    parentId,
+    x: args.x,
+    y: args.y,
+    orderIdx: args.order_idx,
+    source: 'ai',
+    ensureStarterTopic,
+  });
   return okRes(
     id,
     `Proposed note items/${recId} in research/ (trust_status="not checked").`,

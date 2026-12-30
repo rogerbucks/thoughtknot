@@ -2,7 +2,7 @@
 // blobs/node_blobs, node_goals, and hybrid dataset row queries/materialization (#3115 Slice 2).
 
 import crypto from 'node:crypto';
-import { assertNodeExists, assertNonEmptyString } from './core-constraints.mjs';
+import { assertNodeExists, assertNonEmptyString, assertValidPlacement } from './core-constraints.mjs';
 import {
   DATASET_TABLE_RE,
   assertHex64,
@@ -112,8 +112,7 @@ export function createPlacementRecord(studioDb, input, ctx) {
     rev: 1,
   };
   return studioDb.writeImmediate((db) => {
-    assertNodeExists(db, row.parent_id, 'parent_id');
-    assertNodeExists(db, row.child_id, 'child_id');
+    assertValidPlacement(db, row.parent_id, row.child_id);
     db.prepare(
       `INSERT INTO placements (
         id, parent_id, child_id, x, y, w, h, col, order_idx, col_span, row_span,
