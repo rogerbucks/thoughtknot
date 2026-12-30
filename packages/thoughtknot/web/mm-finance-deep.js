@@ -20,6 +20,14 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
+  const wrapScroll = (tbl, label) => {
+    const w = mk('div', 'mm-table-scroll');
+    w.tabIndex = 0;
+    w.setAttribute('role', 'region');
+    if (label) w.setAttribute('aria-label', label);
+    w.appendChild(tbl);
+    return w;
+  };
   function fmtMoney(val, currency) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
     const n = Number(val);
@@ -49,15 +57,16 @@
     card.appendChild(mk('h2', '', '🌊 Cash Waterfall & Liquidity Stages'));
 
     const wells = mk('div', 'mm-wells');
+    const secCur = wf.secondary_currency || cur;
     const topKpis = [
       ['Liquid Today', fmtMoney(wf.liquid_today_aud, cur), 'var(--mm-brand)', 'kpi-cash-floor'],
-      ['Post-Sale Pool', fmtMoney(wf.reserve_pool, cur), 'var(--mm-ok)', 'kpi-net-equity'],
-      ['Post-Setup Reserve', fmtMoney(wf.post_milestone_reserve, cur), 'var(--mm-ok)', 'kpi-uk-reserve'],
+      ['Reserve Pool', fmtMoney(wf.reserve_pool, cur), 'var(--mm-ok)', 'kpi-net-equity'],
+      ['Post-Milestone Reserve', fmtMoney(wf.post_milestone_reserve, cur), 'var(--mm-ok)', 'kpi-cash-floor'],
       [
-        'Target Reserve (FX)',
-        wf.secondary_reserve != null ? fmtMoney(wf.secondary_reserve, 'GBP') : '—',
+        'Secondary Reserve',
+        wf.secondary_reserve != null ? fmtMoney(wf.secondary_reserve, secCur) : '—',
         'var(--mm-brand)',
-        'kpi-uk-reserve',
+        'kpi-cash-floor',
       ],
     ];
     for (const [lbl, val, col, pid] of topKpis) {
@@ -104,7 +113,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Cash waterfall stages'));
     }
     return card;
   }
@@ -159,7 +168,7 @@
         const cSt = document.createElement('td');
         cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(ln.status), ln.status || '—'));
         tr.append(
-          mk('td', '', ln.name || ln.id),
+          mk('td', '', ln.name || ln.label || ln.id),
           mk('td', 'mm-sub', ln.cadence || ln.cost_type || '—'),
           mk('td', 'mm-mono', fmtMoney(ln.budget, cur)),
           mk('td', 'mm-mono', fmtMoney(ln.forecast, cur)),
@@ -174,7 +183,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Budget lines'));
     } else if (fdState.planTab === 'variance') {
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
@@ -186,31 +195,40 @@
       for (const vt of vTasks) {
         const tr = document.createElement('tr');
         tr.append(
-          mk('td', '', vt.line_name || vt.line_id || '—'),
-          mk('td', '', vt.title || '—'),
+          mk('td', '', vt.line_name || vt.label || vt.line_id || '—'),
+          mk('td', '', vt.title || vt.status || '—'),
           mk('td', 'mm-mono', fmtMoney(vt.variance, cur)),
           mk('td', 'mm-sub', vt.owner || '—'),
         );
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapScroll(tbl, 'Variance tasks'));
     } else {
       if (assump.length) {
         card.appendChild(mk('strong', '', 'Model Assumptions'));
         const atbl = mk('table', 'mm-table');
         const atb = document.createElement('tbody');
         for (const a of assump) {
+          const valText =
+            a.value !== undefined
+              ? String(a.value)
+              : [
+                  a.ongoing_factor != null ? `${Math.round(a.ongoing_factor * 100)}% ongoing` : '',
+                  a.one_off_factor != null ? `${Math.round(a.one_off_factor * 100)}% one-off` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
           const tr = document.createElement('tr');
           tr.append(
-            mk('td', 'mm-mono', a.key || ''),
-            mk('td', '', String(a.value ?? '')),
+            mk('td', 'mm-mono', a.key || a.label || a.id || ''),
+            mk('td', '', valText),
             mk('td', 'mm-sub', a.source || ''),
           );
           atb.appendChild(tr);
         }
         atbl.appendChild(atb);
-        card.appendChild(atbl);
+        card.appendChild(wrapScroll(atbl, 'Model assumptions'));
       }
       if (chLog.length) {
         card.appendChild(mk('strong', '', 'Plan Change Log'));
@@ -227,7 +245,7 @@
           ctb.appendChild(tr);
         }
         ctbl.appendChild(ctb);
-        card.appendChild(ctbl);
+        card.appendChild(wrapScroll(ctbl, 'Plan change log'));
       }
     }
     return card;
@@ -311,7 +329,7 @@
         tbody.appendChild(tr);
       }
       ttbl.appendChild(tbody);
-      card.appendChild(ttbl);
+      card.appendChild(wrapScroll(ttbl, 'Spend themes'));
     }
 
     // Searchable & Paginated Transactions Explorer
@@ -330,6 +348,7 @@
     searchBar.style.marginBottom = '0';
     const inp = document.createElement('input');
     inp.type = 'search';
+    inp.dataset.tkSearchId = 'finance-txns';
     inp.placeholder = `Search ${txns.length} transactions (merchant, theme, date)…`;
     inp.value = fdState.txnQuery;
     inp.style.minWidth = '260px';
@@ -372,7 +391,10 @@
     searchBar.appendChild(pager);
     card.appendChild(searchBar);
 
-    const wrap = mk('div');
+    const wrap = mk('div', 'mm-table-scroll');
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', 'Observed spend transactions');
     wrap.style.cssText =
       'overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
     const tbl = mk('table', 'mm-table');

@@ -1596,7 +1596,7 @@ button.proof-row-btn.is-selected {
 }
 .kb-board {
   display: grid;
-  grid-template-columns: repeat(5, minmax(185px, 1fr));
+  grid-template-columns: repeat(var(--kb-cols, 5), minmax(185px, 1fr));
   gap: 10px;
   overflow-x: auto;
   padding-bottom: 4px;

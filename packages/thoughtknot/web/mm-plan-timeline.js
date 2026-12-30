@@ -1040,7 +1040,12 @@
         }
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      const tScroll = mk('div', 'mm-table-scroll');
+      tScroll.tabIndex = 0;
+      tScroll.setAttribute('role', 'region');
+      tScroll.setAttribute('aria-label', 'Schedule milestones rollup');
+      tScroll.appendChild(tbl);
+      card.appendChild(tScroll);
     }
 
     // Recurring Items Card (from derived.recurring_items)
@@ -1072,7 +1077,12 @@
         rtbody.appendChild(tr);
       }
       rtbl.appendChild(rtbody);
-      card.appendChild(rtbl);
+      const rtScroll = mk('div', 'mm-table-scroll');
+      rtScroll.tabIndex = 0;
+      rtScroll.setAttribute('role', 'region');
+      rtScroll.setAttribute('aria-label', 'Recurring cadence and ceremonies');
+      rtScroll.appendChild(rtbl);
+      card.appendChild(rtScroll);
     }
 
     return card;

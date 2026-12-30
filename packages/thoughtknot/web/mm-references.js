@@ -36,7 +36,23 @@
   };
 
   function refTypeOf(src) {
-    return String(src?.properties?.reference?.ref_type || src?.properties?.intake?.kind || src?.kind || 'reference');
+    return String(
+      src?.ref_type ||
+        src?.properties?.reference?.ref_type ||
+        src?.properties?.intake?.kind ||
+        src?.kind ||
+        'reference',
+    );
+  }
+
+  function refMetaOf(src) {
+    const r = src?.properties?.reference || {};
+    return {
+      issuer: src?.issuer || r.issuer || '',
+      doc_date: src?.doc_date || r.doc_date || '',
+      period_start: src?.period_start || r.period_start || '',
+      period_end: src?.period_end || r.period_end || '',
+    };
   }
 
   function typeBucket(refType) {
@@ -293,6 +309,7 @@
     bar.style.marginBottom = '12px';
     const qInp = mk('input');
     qInp.type = 'search';
+    qInp.dataset.tkSearchId = 'references-search';
     qInp.placeholder = 'Search statements, issuers, emails…';
     qInp.value = refState.query;
     qInp.oninput = () => {
@@ -345,13 +362,14 @@
       if (refState.usageFilter === 'planning' && u.planning.length === 0) return false;
       if (refState.usageFilter === 'uncited' && u.research.length + u.planning.length > 0) return false;
       if (qLower) {
+        const rMeta = refMetaOf(s);
         const hay = [
           s.title,
           s.name,
           s.id,
           rType,
-          s.properties?.reference?.issuer,
-          s.properties?.reference?.doc_date,
+          rMeta.issuer,
+          rMeta.doc_date,
           s.properties?.intake?.original_filename,
           s.note,
         ]
@@ -388,7 +406,7 @@
     const tbody = document.createElement('tbody');
     for (const s of filtered) {
       const tr = document.createElement('tr');
-      const rMeta = s.properties?.reference || {};
+      const rMeta = refMetaOf(s);
       const iMeta = s.properties?.intake || {};
       const u = usageMap.get(s.id) || { research: [], planning: [] };
       const spansCount = Array.isArray(s.spans) ? s.spans.length : 0;
@@ -441,7 +459,12 @@
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
-    listCard.appendChild(tbl);
+    const tScroll = mk('div', 'mm-table-scroll');
+    tScroll.tabIndex = 0;
+    tScroll.setAttribute('role', 'region');
+    tScroll.setAttribute('aria-label', 'Shared references library');
+    tScroll.appendChild(tbl);
+    listCard.appendChild(tScroll);
     wrap.appendChild(listCard);
     root.appendChild(wrap);
   }

@@ -140,12 +140,20 @@
     const head = mk('div', 'mm-section-head');
     head.appendChild(mk('h2', '', '⚡ Master Tasks & Actions'));
 
+    const unifiedAll = [
+      ...nowItems.map((r) => ({ store: 'now', source: 'Now', rec: r })),
+      ...issues
+        .filter((i) => String(i.status || 'open').toLowerCase() !== 'closed')
+        .map((r) => ({ store: 'issues', source: 'Issue', rec: r })),
+      ...goals
+        .filter((g) => String(g.status || '').toLowerCase() === 'blocked')
+        .map((r) => ({ store: 'goals', source: 'Blocked Goal', rec: r })),
+    ];
+    const ownerNames = Array.from(
+      new Set(unifiedAll.map((x) => String(x.rec.owner || '').trim()).filter(Boolean)),
+    ).sort();
     const ctrls = mk('div', 'mm-icon-group');
-    for (const [own, lbl] of [
-      ['all', 'All Owners'],
-      ['Roger', 'Roger'],
-      ['Sara', 'Sara'],
-    ]) {
+    for (const [own, lbl] of [['all', 'All Owners'], ...ownerNames.map((o) => [o, o])]) {
       const b = mk('button', 'mm-icon-btn' + (st3.taskOwner === own ? ' active' : ''), lbl);
       b.type = 'button';
       b.onclick = () => {
@@ -170,15 +178,9 @@
     head.appendChild(ctrls);
     card.appendChild(head);
 
-    const unified = [
-      ...nowItems.map((r) => ({ store: 'now', source: 'Now', rec: r })),
-      ...issues
-        .filter((i) => String(i.status || 'open').toLowerCase() !== 'closed')
-        .map((r) => ({ store: 'issues', source: 'Issue', rec: r })),
-      ...goals
-        .filter((g) => String(g.status || '').toLowerCase() === 'blocked')
-        .map((r) => ({ store: 'goals', source: 'Blocked Goal', rec: r })),
-    ].filter((x) => st3.taskOwner === 'all' || String(x.rec.owner || '').toLowerCase() === st3.taskOwner.toLowerCase());
+    const unified = unifiedAll.filter(
+      (x) => st3.taskOwner === 'all' || String(x.rec.owner || '').toLowerCase() === st3.taskOwner.toLowerCase(),
+    );
 
     if (unified.length === 0) {
       card.appendChild(mk('p', 'mm-sub', 'No matching open tasks for this filter. Click "+ Add Action" to log one.'));
@@ -209,7 +211,12 @@
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
-    card.appendChild(tbl);
+    const tScroll = mk('div', 'mm-table-scroll');
+    tScroll.tabIndex = 0;
+    tScroll.setAttribute('role', 'region');
+    tScroll.setAttribute('aria-label', 'Master tasks and actions');
+    tScroll.appendChild(tbl);
+    card.appendChild(tScroll);
     return card;
   }
 

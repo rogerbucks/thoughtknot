@@ -725,8 +725,8 @@
     });
 
     // Band 4: Engine Room Foundation Cards (100% data-driven)
-    const openActions = Number(metrics.now_open_roger || metrics.now_open || 0);
-    const openDecs = Number(metrics.roger_open_decisions || metrics.open_decisions || 0);
+    const openActions = Number(metrics.now_open || 0);
+    const openDecs = Number(metrics.open_decisions || 0);
     const hubsN = (orch.hubs || []).length;
     const threadsN = (orch.live_threads || []).length;
     const probeStatus = (probes.omlx && probes.omlx.status) || 'local';

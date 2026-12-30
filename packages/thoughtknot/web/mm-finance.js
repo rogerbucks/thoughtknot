@@ -18,6 +18,14 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
+  const wrapScroll = (tbl, label) => {
+    const w = mk('div', 'mm-table-scroll');
+    w.tabIndex = 0;
+    w.setAttribute('role', 'region');
+    if (label) w.setAttribute('aria-label', label);
+    w.appendChild(tbl);
+    return w;
+  };
 
   function fmtMoney(val, currency) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
@@ -63,7 +71,8 @@
       const col = mk('div');
       col.style.cssText =
         'display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;';
-      col.title = `${r.month}: Closing ${fmtMoney(r.closing_cash, currency)} · Out ${fmtMoney(r.total_out, currency)}${r.event ? ' · ' + r.event : ''}`;
+      const evText = r.event || r.milestone || '';
+      col.title = `${r.month}: Closing ${fmtMoney(r.closing_cash, currency)} · Out ${fmtMoney(r.total_out, currency)}${evText ? ' · ' + evText : ''}`;
       const bar = mk('div');
       bar.style.cssText = `width:100%;max-width:30px;height:${hPct}%;background:${barCol};border-radius:4px 4px 0 0;opacity:${r.kind === 'actual' ? 1 : 0.78};border:${r.month === todayM ? '2px solid var(--mm-ink)' : 'none'};`;
       const lbl = mk('span', 'mm-mono', String(r.month || '').slice(2));
@@ -289,7 +298,10 @@
     card.appendChild(chWell);
 
     // Expandable Monthly Table
-    const tblWrap = mk('div');
+    const tblWrap = mk('div', 'mm-table-scroll');
+    tblWrap.tabIndex = 0;
+    tblWrap.setAttribute('role', 'region');
+    tblWrap.setAttribute('aria-label', 'Monthly cashflow projection');
     tblWrap.style.cssText =
       'overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
     const tbl = mk('table', 'mm-table');
@@ -335,13 +347,17 @@
       tr.append(cM, cT, cIn, cOng, cOne, cTot, cCl);
 
       if (finState.showBaselineDelta) {
-        const dv = finState.chartMode === 'cash' ? r.delta_closing : r.delta_vs_baseline;
+        const dv =
+          finState.chartMode === 'cash'
+            ? (r.delta_closing ?? r.baseline_delta)
+            : (r.delta_vs_baseline ?? r.baseline_delta);
         const cD = mk('td', 'mm-mono', fmtSignedMoney(dv, currency));
         cD.style.fontWeight = '700';
         tr.appendChild(cD);
       }
-      const cEv = mk('td', 'mm-sub', r.event || r.phase || '');
-      if (r.event) cEv.style.fontWeight = '600';
+      const evLabel = r.event || r.milestone || r.phase || '';
+      const cEv = mk('td', 'mm-sub', evLabel);
+      if (r.event || r.milestone) cEv.style.fontWeight = '600';
       tr.appendChild(cEv);
 
       tr.onclick = () => {
@@ -350,7 +366,9 @@
       };
       tbody.appendChild(tr);
 
-      const mItems = Array.isArray(r.items) ? r.items : [];
+      const rawItems = Array.isArray(r.items) ? r.items : Array.isArray(r.bills) ? r.bills : [];
+      const normKind = (k) => (k === 'one-off' ? 'one_off' : k === 'income' ? 'in' : k);
+      const mItems = rawItems.map((it) => Object.assign({}, it, { kind: normKind(it.kind) }));
       if (isOpen && mItems.length) {
         const dtr = document.createElement('tr');
         const dtd = document.createElement('td');
@@ -373,7 +391,7 @@
           for (const it of gItems) {
             const line = mk('div');
             line.style.cssText = 'display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0;';
-            line.appendChild(mk('span', '', it.name || ''));
+            line.appendChild(mk('span', '', it.name || it.label || ''));
             const amt = mk('span', 'mm-mono', `${grp === 'in' ? '+' : '−'}${fmtMoney(it.amount, currency)}`);
             amt.style.cssText = `font-weight:600;color:${gCol};`;
             line.appendChild(amt);
@@ -486,13 +504,13 @@
           stbody.appendChild(str);
         }
         stbl.appendChild(stbody);
-        dtd.appendChild(stbl);
+        dtd.appendChild(wrapScroll(stbl, `${cat} assets`));
         dtr.appendChild(dtd);
         tbody.appendChild(dtr);
       }
     }
     tbl.appendChild(tbody);
-    card.appendChild(tbl);
+    card.appendChild(wrapScroll(tbl, 'Assets balance sheet'));
     return card;
   }
 
@@ -534,10 +552,13 @@
       tr.append(mk('td', '', `${isOpen ? '▾' : '▸'} ${cat}`), mk('td', 'mm-mono', String(list.length)));
       const cSt = document.createElement('td');
       cSt.appendChild(mk('span', 'mm-badge ' + (expN ? 'warn' : 'ok'), expN ? `${expN} expiring` : 'Active'));
-      tr.append(
-        cSt,
-        mk('td', 'mm-mono', mMax ? `${fmtMoney(mMin, currency)}–${fmtMoney(mMax, currency)}/mo` : 'Milestone'),
-      );
+      const annualSum = list.reduce((s, c) => s + (Number(c.cost) || 0), 0);
+      const rangeText = mMax
+        ? `${fmtMoney(mMin, currency)}–${fmtMoney(mMax, currency)}/mo`
+        : annualSum
+          ? `${fmtMoney(annualSum, currency)}/yr`
+          : 'Milestone';
+      tr.append(cSt, mk('td', 'mm-mono', rangeText));
       tr.onclick = () => {
         finState.expandedContractCats[cat] = !isOpen;
         onRerender();
@@ -555,7 +576,7 @@
           const str = document.createElement('tr');
           const terms = c.payment_terms || {};
           str.append(
-            mk('td', '', `${c.title || c.id} (${c.counterparty || '—'})`),
+            mk('td', '', `${c.title || c.id} (${c.counterparty || c.vendor || '—'})`),
             mk('td', 'mm-sub', `${c.start_date || '—'} → ${c.end_date || 'Ongoing'}`),
             mk('td', 'mm-sub', terms.cadence || terms.due_rule || '—'),
             mk('td', 'mm-mono', c.status || 'active'),
@@ -563,13 +584,13 @@
           stbody.appendChild(str);
         }
         stbl.appendChild(stbody);
-        dtd.appendChild(stbl);
+        dtd.appendChild(wrapScroll(stbl, `${cat} contracts`));
         dtr.appendChild(dtd);
         tbody.appendChild(dtr);
       }
     }
     tbl.appendChild(tbody);
-    card.appendChild(tbl);
+    card.appendChild(wrapScroll(tbl, 'Contracts rollup'));
     return card;
   }
 

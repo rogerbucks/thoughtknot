@@ -40,7 +40,14 @@
   }) {
     const contextModes = getContextModes();
     const ctxMeta = contextModes.find((c) => c[0] === publishContext) || contextModes[0];
-    const backMeta = contextModes.find((c) => c[0] === backLens) || contextModes[0];
+    const lensLabels =
+      window.__TK_VIEW_REGISTRY__ && typeof window.__TK_VIEW_REGISTRY__.getLensLabels === 'function'
+        ? window.__TK_VIEW_REGISTRY__.getLensLabels()
+        : {};
+    const backMeta = contextModes.find((c) => c[0] === backLens) || null;
+    const backLabel = backMeta
+      ? backMeta[1].replace(/^[^\s]+\s+/, '')
+      : lensLabels[backLens] || (backLens ? backLens.charAt(0).toUpperCase() + backLens.slice(1) : 'Dashboard');
     const card = mk('section', 'mm-card tk-pub-edit-chrome');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
@@ -52,7 +59,7 @@
 
     const ctrls = mk('div', 'mm-icon-group');
     if (onBack) {
-      const backBtn = mk('button', 'mm-icon-btn', '← Back to ' + backMeta[1].replace(/^[^\s]+\s+/, ''));
+      const backBtn = mk('button', 'mm-icon-btn', '← Back to ' + backLabel);
       backBtn.type = 'button';
       backBtn.onclick = () => onBack();
       ctrls.appendChild(backBtn);

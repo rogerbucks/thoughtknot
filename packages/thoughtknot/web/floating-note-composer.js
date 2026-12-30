@@ -469,6 +469,7 @@
         reader.readAsDataURL(file);
         return;
       }
+      const tooLarge = mime.startsWith('image/') && base.size > MAX_INLINE_IMAGE_BYTES;
       const kind = mime.startsWith('image/')
         ? 'image'
         : mime.startsWith('audio/')
@@ -476,7 +477,7 @@
           : mime.startsWith('video/')
             ? 'video'
             : 'file';
-      resolve({ ...base, type: kind, src: '' });
+      resolve({ ...base, type: kind, src: '', ...(tooLarge ? { tooLarge: true } : {}) });
     });
   }
 
@@ -718,14 +719,25 @@
       if (files.length === 0) return;
       const activeZone = getActiveZone();
       let blocked = 0;
+      let oversized = 0;
       for (const f of files) {
         const att = await readFileAsAttachment(f);
+        if (att.tooLarge) {
+          oversized += 1;
+          continue;
+        }
         if (isMediaBlockPrivacyBlocked(att, { activeZone })) blocked += 1;
         state.attachments.push(att);
       }
       renderAttachments();
-      if (blocked > 0)
+      if (oversized > 0) {
+        setFeedback(
+          `${oversized} image(s) exceeded the 256 KB inline limit and were not attached. Resize or save to vault files instead.`,
+          true,
+        );
+      } else if (blocked > 0) {
         setFeedback(`${blocked} Tier 1 private file(s) flagged and will be omitted from Tier 2 save.`, true);
+      }
     };
 
     const resetForm = () => {

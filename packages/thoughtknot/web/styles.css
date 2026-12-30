@@ -1,7 +1,7 @@
 :root {
-  --panel-alt: #0b1220;
-  --card: #1e293b;
-  --card-selected: #0ea5e9;
+  --panel-alt: var(--tk-well);
+  --card: var(--tk-card);
+  --card-selected: var(--tk-brand);
 }
 
 * {
@@ -90,16 +90,19 @@ button:hover {
 .btn-primary {
   background: #0284c7;
   border-color: #0284c7;
+  color: #fff;
 }
 
 .btn-warn {
   background: #b45309;
   border-color: #f59e0b;
+  color: #fff;
 }
 
 .btn-danger {
   background: #991b1b;
   border-color: #ef4444;
+  color: #fff;
 }
 
 button:disabled {
@@ -190,6 +193,7 @@ button:disabled {
 .tool.active {
   background: #0284c7;
   border-color: #38bdf8;
+  color: #fff;
 }
 
 .inline-label {
@@ -204,7 +208,7 @@ button:disabled {
   position: relative;
   flex: 1;
   overflow: auto;
-  background-image: radial-gradient(#334155 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--muted) 45%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
   touch-action: none;
 }
@@ -251,7 +255,7 @@ button:disabled {
   padding: 10px;
   user-select: none;
   pointer-events: auto;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 14%, transparent);
 }
 
 .card-node.connect-source {
@@ -281,7 +285,8 @@ button:disabled {
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: #334155;
+  background: var(--well);
+  color: var(--text);
 }
 
 .trust-pill.official {
@@ -320,7 +325,9 @@ button:disabled {
 
 .code-box,
 .recovery-box {
-  background: #020617;
+  background: var(--well);
+  color: var(--text);
+  border: 1px solid var(--border);
   padding: 10px;
   border-radius: 6px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -354,7 +361,7 @@ dialog::backdrop {
 }
 
 .host-dialog::backdrop {
-  background: rgba(2, 6, 23, 0.72);
+  background: color-mix(in srgb, #020617 55%, transparent);
 }
 
 .tk-dialog-title {
