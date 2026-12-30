@@ -136,6 +136,26 @@ test('moveServices never stops a backup that started while the web service was r
   assert.equal(mac.loaded.get(WEB.label)[1], `${DEV}/${WEB.script}`);
 });
 
+test('a release stays when a job that already moved to it could not be moved back', (t) => {
+  const busy = [];
+  // The backup moves and starts running, then the watchers are busy, so neither can be touched again.
+  const onCall = (verb, job) => {
+    if (verb === 'bootstrap' && job === BACKUP) busy.push(BACKUP, WATCHERS);
+  };
+  const mac = fakeMac(t, { busy, onCall });
+  const sourceDir = mac.release('source');
+  fs.mkdirSync(path.join(sourceDir, 'plugins', 'thoughtknot'), { recursive: true });
+  const releasesDir = path.join(mac.tmp, 'pool');
+  const moveTo = (dir) => moveServices(dir, mac.ctx);
+  assert.throws(
+    () => runInstall({ sourceDir, releasesDir, tag: 'v1', skipNpmInstall: true, moveServices: moveTo }),
+    /also failed for com\.thoughtknot\.backup/,
+  );
+  assert.equal(mac.calls.filter((call) => call === 'bootout backup').length, 1, 'the running backup was not stopped');
+  assert.ok(fs.existsSync(mac.loaded.get(BACKUP.label)[1]), 'the running backup still has its release');
+  assert.equal(fs.existsSync(path.join(releasesDir, 'current')), false);
+});
+
 test('moveServices rewrites a whole path that has a space, and leaves a path it only partly matches', (t) => {
   const spaced = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-spaced-')), 'My Code');
   t.after(() => fs.rmSync(path.dirname(spaced), { recursive: true, force: true }));
@@ -146,7 +166,7 @@ test('moveServices rewrites a whole path that has a space, and leaves a path it 
   moveServices(dir, whole.ctx);
   assert.deepEqual(whole.loaded.get(BACKUP.label), ['node', `${dir}/${BACKUP.script}`]);
 
-  for (const folder of ['$HOME/tk', '~/tk', '/gone/My Code/tk']) {
+  for (const folder of ['$HOME/tk', '$HOME"/tk', '~/tk', '/gone/My Code/tk']) {
     const backupArgs = ['/bin/sh', '-c', `exec node "${folder}/${BACKUP.script}"`];
     const mac = fakeMac(t, { backupArgs });
     const report = moveServices(mac.release('v2'), mac.ctx);
