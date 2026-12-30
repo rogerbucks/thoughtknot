@@ -1987,7 +1987,7 @@
         containerId: rec.id,
         items: state.items,
         placements: allPlcs,
-        activeTopic: state.activeTopic,
+        activeTopic: SCOPE.hasNoArea(rec) ? '' : rec.topic,
       });
       const placeChild = async (parentId, childId) => {
         const orderIdx = ctrUi.nextChildOrderIndex(allPlcs, parentId);
@@ -3409,7 +3409,7 @@
       const box = state.lasso;
       state.lasso = null;
       el.lassoBox.hidden = true;
-      const hit = state.boardels.find(
+      const hit = onCanvas(state.boardels).find(
         (b) =>
           b.kind === 'ink' &&
           Array.isArray(b.pts) &&

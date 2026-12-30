@@ -12,7 +12,12 @@ import {
 } from '../web/research-scope.js';
 import { bindDropAndPasteCapture } from '../web/uxin-capture-and-tabs.js';
 import { renderFocusSection } from '../web/stage2-workspace-actions.js';
-import { buildScopedMaps, pickRootNodeId, syncRootForTopicAndFocus } from '../web/stage2-slash-actions.js';
+import {
+  buildScopedMaps,
+  createSlashHandlers,
+  pickRootNodeId,
+  syncRootForTopicAndFocus,
+} from '../web/stage2-slash-actions.js';
 import { buildMaps } from '../web/stage2-scope.js';
 
 const area = (id, title) => ({
@@ -198,6 +203,54 @@ test('Clear keeps the research area, and the picker lists only areas that have a
   find(ribbon(), (e) => e.textContent === 'Clear').onclick();
   assert.deepEqual(areaChanges, []);
   assert.deepEqual(ctx.local.focusFilter, { topic: 'garden', context_id: null, kind: null, tags: [], hops: 0 });
+});
+
+test('the area picker in a container changes the area for the whole app', () => {
+  const { ctx, areaChanges, ribbon } = makeFocusContext('garden');
+  ctx.local.focusFilter = { topic: 'garden' };
+  renderFocusSection(ctx);
+  const picker = find(ribbon(), (e) => e.attrs['aria-label'] === 'Research area');
+  picker.value = 'cycling';
+  picker.onchange();
+  picker.value = '';
+  picker.onchange();
+  assert.deepEqual(areaChanges, ['cycling', ALL_AREAS]);
+});
+
+async function insertUnderAll(local) {
+  const placed = [];
+  const handlers = createSlashHandlers({
+    local,
+    coreBase: () => '/core',
+    setStatus() {},
+    loadStage: async () => {},
+    api: async (url, { body }) => {
+      if (url.endsWith('/nodes')) {
+        local.nodes.push({ id: 'new', properties_json: {}, ...body });
+        return { node: { id: 'new' } };
+      }
+      placed.push(body);
+      local.placements.push({ id: 'p-new', ...body });
+      return {};
+    },
+  });
+  await handlers.create_element({ kind: 'text' });
+  return placed;
+}
+
+test('something inserted under All research goes in General and stays on the screen', async () => {
+  const local = makeLocal(ALL_AREAS);
+  local.nodes.push(area('workspace-main', 'Main Studio'));
+  const placed = await insertUnderAll(local);
+  assert.equal(placed[0].parent_id, 'vs-topics-workspace-main');
+  assert.ok(show(local, {}, ALL_AREAS).drawn.includes('new'));
+  assert.ok(show(local, { topic: 'workspace-main' }, 'vs-topics-workspace-main').drawn.includes('new'));
+});
+
+test('something inserted under All research still shows when General has no record yet', async () => {
+  const local = makeLocal(ALL_AREAS);
+  assert.deepEqual(await insertUnderAll(local), []);
+  assert.ok(show(local, {}, ALL_AREAS).drawn.includes('new'));
 });
 
 function find(el, match) {

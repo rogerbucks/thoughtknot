@@ -36,6 +36,12 @@ function isMirroredIdeateItem(node) {
   return !props._legacy_collection || props._legacy_collection === 'items';
 }
 
+/** Something added in a container screen, rather than a copy of a stored record such as a question. */
+function isLooseElement(node) {
+  if (node.role !== 'element' || ['ink', 'altitude_band'].includes(node.kind)) return false;
+  return !safeObj(node.properties_json)._legacy_collection;
+}
+
 export function isMirroredTopicNode(node) {
   if (!node || node.deleted_at) return false;
   if (String(node.kind || '').toLowerCase() === 'topics') return true;
@@ -218,7 +224,7 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
       !held.has(n.id) &&
       !placed.has(n.id) &&
       n.kind !== 'grouping' &&
-      (n.role === 'container' || isMirroredIdeateItem(n)),
+      (n.role === 'container' || isMirroredIdeateItem(n) || isLooseElement(n)),
   );
   placements.set(ALL_AREAS, [...areas, ...strays].map(link));
   return { nodesById: nodes, placementsByParent: placements };
@@ -233,8 +239,11 @@ function findRealPlacement(local, parentId, childId) {
 
 async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
   const { local, api, coreBase, setStatus, loadStage } = ctx;
-  const activeContainerId = local.activeContainerId || local.rootNodeId;
-  const activeContainer = local.nodes.find((n) => n.id === activeContainerId) || null;
+  const openId = local.activeContainerId || local.rootNodeId;
+  // All research holds nothing itself, so what is added there goes in General.
+  const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);
+  const activeContainer = local.nodes.find(isAllAreas(openId) ? general : (n) => n.id === openId) || null;
+  const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
   const nodeTitle = starterTitle(kind, title);
   const { nodePayload, inheritedTags } = applyFocusFilterToCreate(
@@ -261,7 +270,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
       body: { tags: inheritedTags },
     });
   }
-  if (activeContainerId && activeContainer) {
+  if (activeContainer) {
     const siblings = (local.placements || []).filter((p) => !p.deleted_at && p.parent_id === activeContainerId);
     const nextOrder = siblings.reduce((m, p) => Math.max(m, Number(p.order_idx ?? -1)), -1) + 1;
     const placementBody = { parent_id: activeContainerId, child_id: createdId, order_idx: nextOrder };

@@ -19,6 +19,7 @@ import {
   ALL_AREAS_LABEL,
   areaLabel,
   buildAreaOptions,
+  hasNoArea,
   inScope,
   isAllAreas,
   saveAreaFor,
@@ -1106,7 +1107,7 @@ function renderInspector() {
       containerId: item.id,
       items: state.items,
       placements: allPlcs,
-      activeTopic: state.activeTopic,
+      activeTopic: hasNoArea(item) ? '' : item.topic,
     });
     const placeChild = async (parentId, childId) => {
       const orderIdx = nextChildOrderIndex(allPlcs, parentId);
@@ -1395,12 +1396,9 @@ document.getElementById('btn-rebuild').onclick = async () => {
 };
 
 document.getElementById('btn-ocr-ink').onclick = async () => {
-  const selectedStroke = state.boardels.find(
-    (b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2,
-  );
-  const strokes = selectedStroke
-    ? [selectedStroke]
-    : state.boardels.filter((b) => Array.isArray(b.pts) && b.pts.length >= 2);
+  const drawn = onCanvas(state.boardels);
+  const selectedStroke = drawn.find((b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2);
+  const strokes = selectedStroke ? [selectedStroke] : drawn.filter((b) => Array.isArray(b.pts) && b.pts.length >= 2);
   if (strokes.length === 0) {
     setStatus('Draw at least one ink stroke before running Vision OCR.');
     return;
@@ -1633,7 +1631,9 @@ el.searchInput.addEventListener('input', async () => {
       btn.type = 'button';
       btn.textContent = `${hit.title} (${hit.collection})`;
       btn.onclick = async () => {
-        if (hit.topic && !inScope(hit, state.researchScope)) {
+        // The canvas draws one area, so a hit from another area has to open that area to be seen.
+        const drawnHere = ['items', 'boardels', 'relations'].includes(hit.collection);
+        if (hit.topic && !inScope(hit, drawnHere ? state.activeTopic : state.researchScope)) {
           state.researchScope = hit.topic;
           state.activeTopic = hit.topic;
           await loadTopicData();
