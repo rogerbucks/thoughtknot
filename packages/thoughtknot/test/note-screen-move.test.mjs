@@ -170,3 +170,55 @@ test('moving an item that an area shows without a place for it, and moving one o
   await wait();
   assert.deepEqual([fx.inside('allotment'), fx.inside('garden')], [['diary'], ['jobs', 'diary', 'inner']]);
 });
+
+test('a note that was opened through a link is moved from the note it is in, and not shown there twice', async (t) => {
+  const fx = await open(t);
+  fx.repo.createNode({ id: 'shed', role: 'container', kind: 'note', title: 'shed', topic: 'garden' });
+  for (const id of ['inner', 'both'])
+    fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
+  for (const [parent_id, child_id] of [
+    ['allotment', 'inner'],
+    ['allotment', 'both'],
+    ['shed', 'both'],
+  ])
+    fx.repo.createPlacement({ parent_id, child_id, order_idx: 5 });
+
+  await fx.ws.focusContainer('inner');
+  await fx.press('note-inside');
+  assert.ok(!listed(fx).includes('allotment'), 'the note that has it is not offered');
+  await fx.press('into-jobs');
+  await wait();
+  assert.deepEqual(
+    [fx.inside('allotment'), fx.inside('jobs')],
+    [
+      ['diary', 'both'],
+      ['gate', 'seeds', 'inner'],
+    ],
+  );
+
+  await fx.ws.focusContainer('both');
+  assert.ok(!fx.byKey('note-inside') && !fx.byKey('note-move-out'), 'it is in two notes, and neither is the one meant');
+  await fx.press('note-also');
+  assert.ok(!listed(fx).includes('allotment') && !listed(fx).includes('shed'));
+  await fx.press('into-gate');
+  await wait();
+  assert.deepEqual(
+    [fx.inside('allotment'), fx.inside('shed'), fx.inside('gate')],
+    [['diary', 'both'], ['both'], ['both']],
+  );
+});
+
+test('something added at the end of a long note is brought into view', async (t) => {
+  const fx = await open(t);
+  const seen = [];
+  const make = fx.doc.createElement;
+  fx.doc.createElement = (tag) => {
+    const el = make(tag);
+    el.scrollIntoView = () => seen.push(el.dataset.nodeId);
+    return el;
+  };
+  await fx.press('add');
+  await fx.press('add-text');
+  await wait();
+  assert.deepEqual(seen, [fx.inside('garden').at(-1)]);
+});

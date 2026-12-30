@@ -244,15 +244,18 @@ test('the user can add to a plain note by button, command and paste, and arrangi
   assert.deepEqual(placed(), ['diary', 'diary']);
 });
 
-test('a photo dropped anywhere on the page of an empty note goes into it', async () => {
-  const fx = await open('empty');
-  const [page] = fx.byClass('tk-note-scroll');
-  const dataTransfer = { files: [{ name: 'rose.png', type: 'image/png', size: 9 }], getData: () => '' };
-  page.dispatch('drop', { dataTransfer, preventDefault() {}, stopPropagation() {} });
-  await settle();
-  await settle();
-  const placed = fx.calls.find(([, url]) => url === '/placements');
-  assert.equal(placed?.[2].parent_id, 'empty');
+test('a photo dropped anywhere on the page of an empty note, or of a research grouping, goes into it', async () => {
+  const nodes = [...NODES, holder('theme', { kind: 'grouping' })];
+  for (const id of ['empty', 'theme']) {
+    const fx = await open(id, { nodes });
+    const [page] = fx.byClass('tk-note-scroll');
+    const dataTransfer = { files: [{ name: 'rose.png', type: 'image/png', size: 9 }], getData: () => '' };
+    page.dispatch('drop', { dataTransfer, preventDefault() {}, stopPropagation() {} });
+    await settle();
+    await settle();
+    const placed = fx.calls.find(([, url]) => url === '/placements');
+    assert.equal(placed?.[2].parent_id, id);
+  }
 });
 
 test('a tag pressed on a plain note says that the filter is on', async () => {

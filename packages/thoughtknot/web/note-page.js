@@ -107,7 +107,9 @@ export function acceptDrops(ctx, onCapture) {
     getFocusFilter: () => local.focusFilter,
     getTarget: () => {
       const node = open();
-      return canTakeItems(ctx, node) ? { containerId: node.id, defaultTopic: node.topic || undefined } : null;
+      // A research grouping takes new things, as its own frame does, though nothing is moved into one.
+      const takes = node && (canHoldItems(node) || canTakeItems(ctx, node));
+      return takes ? { containerId: node.id, defaultTopic: node.topic || undefined } : null;
     },
     onCapture,
     onRefused: () => ctx.setStatus(open() ? "This can't hold other items." : 'Open a note first, then add it there.'),

@@ -61,13 +61,24 @@ function noteAbove(ctx, from) {
   return area ? { note: area, after: null } : null;
 }
 
+/**
+ * Finds the place of an item that the screen showed without one: a note that was opened through a link, or one that an
+ * area lists. With several places it is not clear which one is meant, so it can only be shown in one more.
+ */
+function placed(ctx, what) {
+  if (what.places.length > 0) return what;
+  const [place, ...others] = placesOf(ctx.local, what.nodes[0].id);
+  if (!place) return what;
+  return others.length > 0 ? { ...what, onlyAlso: true } : { ...what, places: [place], from: place.parent_id };
+}
+
 async function send(ctx, { nodes, places, from }, to, { keep = false, after = null } = {}) {
   const post = (at, body) => ctx.userApi()(`${ctx.coreBase()}${at}`, { method: 'POST', body });
   if (places.length > 0) {
     const sent = places.map(({ id, rev }) => ({ id, rev }));
     return post('/groups/move', { from, to, keep, after, places: sent });
   }
-  // It shows only because it belongs to the area, so it has no place to take away.
+  // There is no place to take away: it has none, or it stays in the ones it has.
   return post('/placements', { parent_id: to, child_id: nodes[0].id });
 }
 
@@ -143,17 +154,22 @@ function chooseNote(ctx, body, what, { keep, run }) {
 }
 
 /** The rows for moving. `places` are the stored places of the items in `from`, and there are none for an area's own. */
-export function moveRows(ctx, body, { nodes, places, from, target, run }) {
+export function moveRows(ctx, body, { target, run, ...shown }) {
   const { doc } = ctx;
+  const { nodes } = shown;
   const cannot = (n) => n._virtual || isMirroredTopicNode(n) || n.kind === 'grouping';
   // Only the user can move things, so an assistant's window does not offer it.
   if (!ctx.userApi() || nodes.length === 0 || nodes.some(cannot)) return;
-  const what = { nodes, places, from };
+  const what = placed(ctx, shown);
+  const { places, from, onlyAlso } = what;
   const row = (key, label, hint, go) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: go }));
-  row('inside', 'Put inside...', 'another note', () => chooseNote(ctx, body, what, { keep: false, run }));
-  if (places.length > 0) {
-    row('also', 'Also show in...', 'it stays here too', () => chooseNote(ctx, body, what, { keep: true, run }));
+  if (!onlyAlso)
+    row('inside', 'Put inside...', 'another note', () => chooseNote(ctx, body, what, { keep: false, run }));
+  if (places.length > 0 || onlyAlso) {
+    row('also', 'Also show in...', onlyAlso ? 'it stays where it is' : 'it stays here too', () =>
+      chooseNote(ctx, body, what, { keep: true, run }),
+    );
   }
   const up = places.length > 0 ? noteAbove(ctx, from) : null;
   if (!up?.note || nodes.some((n) => n.id === up.note.id)) return;
