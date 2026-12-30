@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_SETTINGS_KEYCHAIN_SERVICE, LEGACY_SETTINGS_KEYCHAIN_SERVICE } from './app-settings.mjs';
+import { quoteSecurityInteractiveArg, validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import { atomicWriteJson, ensureDir } from './intake-validate.mjs';
 import { expandHome } from './mcp-html.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -21,13 +22,15 @@ export { LEGACY_ENV_MAP, assertCliSetupReady, inspectSetupState };
 
 function defaultCopyKeychainEntry(fromService, toService, account) {
   if (process.platform !== 'darwin') return false;
-  const secret = execFileSync('security', ['find-generic-password', '-s', fromService, '-a', account, '-w'], {
+  const safeFrom = validateKeychainIdentifier(fromService, { label: 'legacy Keychain service' });
+  const safeTo = validateKeychainIdentifier(toService, { label: 'target Keychain service' });
+  const safeAccount = validateKeychainAccount(account, { label: 'Keychain account' });
+  const secret = execFileSync('security', ['find-generic-password', '-s', safeFrom, '-a', safeAccount, '-w'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   }).trim();
   if (!secret) return false;
-  const safeArg = (s) => `"${String(s).replace(/["\\]/g, '')}"`;
-  const cmd = `add-generic-password -U -s ${safeArg(toService)} -a ${safeArg(account)} -w ${safeArg(secret)}\n`;
+  const cmd = `add-generic-password -U -s ${quoteSecurityInteractiveArg(safeTo, 'target Keychain service')} -a ${quoteSecurityInteractiveArg(safeAccount, 'Keychain account')} -w ${quoteSecurityInteractiveArg(secret, 'Keychain secret')}\n`;
   execFileSync('security', ['-i'], { input: cmd, stdio: ['pipe', 'ignore', 'pipe'] });
   return true;
 }
@@ -99,8 +102,11 @@ export function runMigrateLegacy({
       try {
         const raw = JSON.parse(fs.readFileSync(legacySettingsPath, 'utf8'));
         if (isPlainObject(raw)) parsed = raw;
-      } catch {
-        throw new Refusal('schema', `Legacy settings file "${legacySettingsPath}" is not valid JSON.`);
+      } catch (err) {
+        if (err instanceof SyntaxError) {
+          throw new Refusal('schema', `Legacy settings file "${legacySettingsPath}" is not valid JSON.`);
+        }
+        throw err;
       }
       if (migratedVault && typeof parsed.vaultRoot === 'string') {
         const oldResolved = path.resolve(expandHome(parsed.vaultRoot, homeDir));

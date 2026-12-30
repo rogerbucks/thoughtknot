@@ -8,6 +8,8 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
+import { decodeRouteParam } from './core-security.mjs';
+import { MAX_CHALLENGES, sweepAndCapMap } from './http-guards.mjs';
 import {
   AAGUID_LABELS,
   CHALLENGE_TTL_MS,
@@ -48,9 +50,10 @@ export class PasskeyAuthService {
   }
 
   _storeChallenge(payload) {
-    this._pruneExpired();
+    const now = Date.now();
+    sweepAndCapMap(this.challenges, MAX_CHALLENGES, (entry) => !entry || entry.expiresAt <= now);
     const challengeId = crypto.randomBytes(24).toString('base64url');
-    this.challenges.set(challengeId, { ...payload, expiresAt: Date.now() + this.ttlMs });
+    this.challenges.set(challengeId, { ...payload, expiresAt: now + this.ttlMs });
     return challengeId;
   }
 
@@ -84,13 +87,13 @@ export class PasskeyAuthService {
     const options = await generateAuthenticationOptions({
       rpID: ctx.rpId,
       allowCredentials: [],
-      userVerification: 'preferred',
+      userVerification: 'required',
     });
     const challengeId = this._storeChallenge({
       challenge: options.challenge,
       expectedOrigin: ctx.origin,
       expectedRpId: ctx.rpId,
-      expectedUserVerification: 'preferred',
+      expectedUserVerification: 'required',
       kind: 'login',
     });
     return { challengeId, options };
@@ -116,7 +119,7 @@ export class PasskeyAuthService {
           counter: Number(cred.counter || 0),
           transports: Array.isArray(cred.transports) ? cred.transports : undefined,
         },
-        requireUserVerification: stored.expectedUserVerification === 'required',
+        requireUserVerification: true,
       });
     } catch {
       throw new Refusal('auth', 'Passkey verification failed.');
@@ -146,7 +149,7 @@ export class PasskeyAuthService {
       authenticatorSelection: {
         residentKey: 'required',
         requireResidentKey: true,
-        userVerification: 'preferred',
+        userVerification: 'required',
       },
       supportedAlgorithmIDs,
     });
@@ -154,7 +157,7 @@ export class PasskeyAuthService {
       challenge: options.challenge,
       expectedOrigin: ctx.origin,
       expectedRpId: ctx.rpId,
-      expectedUserVerification: 'preferred',
+      expectedUserVerification: 'required',
       supportedAlgorithmIDs,
       kind: 'register',
     });
@@ -174,7 +177,7 @@ export class PasskeyAuthService {
         expectedOrigin: stored.expectedOrigin,
         expectedRPID: stored.expectedRpId,
         requireUserPresence: true,
-        requireUserVerification: stored.expectedUserVerification === 'required',
+        requireUserVerification: true,
         supportedAlgorithmIDs: stored.supportedAlgorithmIDs,
       });
     } catch {
@@ -248,7 +251,7 @@ export async function handlePublicPasskeyRoutes({ req, res, method, pathname, pa
   return false;
 }
 
-export async function handleHostPasskeyRoutes({ req, res, method, pathname, passkeyAuth }) {
+export async function handleHostPasskeyRoutes({ req, res, method, pathname, passkeyAuth, sessions }) {
   if (!passkeyAuth || !pathname.startsWith('/api/host/passkeys')) return false;
   if (method === 'GET' && pathname === '/api/host/passkeys') {
     sendJson(res, 200, passkeyAuth.listCredentials(req));
@@ -269,14 +272,16 @@ export async function handleHostPasskeyRoutes({ req, res, method, pathname, pass
   }
   const idMatch = /^\/api\/host\/passkeys\/([^/]+)$/.exec(pathname);
   if (idMatch) {
-    const id = decodeURIComponent(idMatch[1]);
+    const id = decodeRouteParam(idMatch[1]);
     if (method === 'PUT') {
       const body = await readJsonBody(req);
       sendJson(res, 200, passkeyAuth.renameCredential(id, body.name));
       return true;
     }
     if (method === 'DELETE') {
-      sendJson(res, 200, passkeyAuth.deleteCredential(req, id));
+      const result = passkeyAuth.deleteCredential(req, id);
+      sessions?.clear();
+      sendJson(res, 200, result);
       return true;
     }
   }

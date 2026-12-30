@@ -15,6 +15,7 @@ import {
   updatePlacement,
   updateViewOverride,
 } from './core-repo-crud.mjs';
+import { decodeRouteParam } from './core-security.mjs';
 import { freezeContainerSnapshot, getSnapshot, listSnapshots, revertNodeToRevision } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -37,13 +38,14 @@ function resolveZoneCore(coordinator, zone) {
 }
 
 function actorCtxFrom(req, body = {}) {
-  const rawKind = body.actor_kind || req.headers['x-thoughtknot-actor-kind'] || 'human';
-  assertActorAllowed(rawKind);
+  const actorKind = req._trustedActorKind || 'human';
+  assertActorAllowed(actorKind);
+  const isAi = actorKind === 'ai';
   return {
-    actorKind: rawKind,
-    actorId: String(body.actor_id || rawKind),
-    source: String(body.source || 'http_core'),
-    confirmDigest: body.confirm_digest ?? null,
+    actorKind,
+    actorId: isAi ? 'mcp' : String(body.actor_id || actorKind),
+    source: isAi ? 'mcp_core' : String(body.source || 'http_core'),
+    confirmDigest: isAi ? null : (body.confirm_digest ?? null),
     now: body.now || undefined,
   };
 }
@@ -66,7 +68,7 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
     });
     return (void sendJson(res, 200, { grammar, count: rows.length, nodes: rows }), true);
   }
-  if (rest === '/nodes' && method === 'GET') {
+  if (method === 'GET' && rest === '/nodes') {
     const where = [];
     for (const f of ['topic', 'role', 'kind', 'context_id', 'lifecycle_status', 'persistence', 'bin_state']) {
       const v = url.searchParams.get(f);
@@ -83,7 +85,7 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
   }
   const m = /^\/nodes\/([^/]+)$/.exec(rest);
   if (!m) return false;
-  const id = decodeURIComponent(m[1]);
+  const id = decodeRouteParam(m[1]);
   if (method === 'GET') {
     const node = repo.getNode(id, { includeDeleted: url.searchParams.get('include_deleted') === 'true' });
     if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
@@ -91,13 +93,11 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
   }
   if (method === 'PATCH') {
     const body = await readJsonBody(req);
-    const node = repo.updateNode(
-      id,
-      requireExpectedRev(body),
-      isPlainObject(body.patch) ? body.patch : {},
-      actorCtxFrom(req, body),
+    const patch = isPlainObject(body.patch) ? body.patch : {};
+    return (
+      void sendJson(res, 200, { node: repo.updateNode(id, requireExpectedRev(body), patch, actorCtxFrom(req, body)) }),
+      true
     );
-    return (void sendJson(res, 200, { node }), true);
   }
   if (method === 'DELETE') {
     const body = await readJsonBody(req).catch(() => ({}));
@@ -131,7 +131,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
       void sendJson(res, 200, {
         placement: updatePlacement(
           studioDb,
-          decodeURIComponent(pm[1]),
+          decodeRouteParam(pm[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
           actorCtxFrom(req, body),
@@ -143,7 +143,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
   if (pm && method === 'DELETE') {
     const body = await readJsonBody(req).catch(() => ({}));
     return (
-      void sendJson(res, 200, softDeletePlacement(studioDb, decodeURIComponent(pm[1]), actorCtxFrom(req, body))),
+      void sendJson(res, 200, softDeletePlacement(studioDb, decodeRouteParam(pm[1]), actorCtxFrom(req, body))),
       true
     );
   }
@@ -167,7 +167,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
       void sendJson(res, 200, {
         edge: updateEdge(
           studioDb,
-          decodeURIComponent(em[1]),
+          decodeRouteParam(em[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
           actorCtxFrom(req, body),
@@ -178,10 +178,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
   }
   if (em && method === 'DELETE') {
     const body = await readJsonBody(req).catch(() => ({}));
-    return (
-      void sendJson(res, 200, softDeleteEdge(studioDb, decodeURIComponent(em[1]), actorCtxFrom(req, body))),
-      true
-    );
+    return (void sendJson(res, 200, softDeleteEdge(studioDb, decodeRouteParam(em[1]), actorCtxFrom(req, body))), true);
   }
   return false;
 }
@@ -206,7 +203,7 @@ async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, rep
       void sendJson(res, 200, {
         view_override: updateViewOverride(
           studioDb,
-          decodeURIComponent(vm[1]),
+          decodeRouteParam(vm[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
           actorCtxFrom(req, body),
@@ -218,7 +215,7 @@ async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, rep
   if (vm && method === 'DELETE') {
     const body = await readJsonBody(req).catch(() => ({}));
     return (
-      void sendJson(res, 200, softDeleteViewOverride(studioDb, decodeURIComponent(vm[1]), actorCtxFrom(req, body))),
+      void sendJson(res, 200, softDeleteViewOverride(studioDb, decodeRouteParam(vm[1]), actorCtxFrom(req, body))),
       true
     );
   }
@@ -250,7 +247,7 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
       void sendJson(res, 200, {
         ink_stroke: updateInkStroke(
           studioDb,
-          decodeURIComponent(im[1]),
+          decodeRouteParam(im[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
           actorCtxFrom(req, body),
@@ -262,7 +259,7 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
   if (im && method === 'DELETE') {
     const body = await readJsonBody(req).catch(() => ({}));
     return (
-      void sendJson(res, 200, softDeleteInkStroke(studioDb, decodeURIComponent(im[1]), actorCtxFrom(req, body))),
+      void sendJson(res, 200, softDeleteInkStroke(studioDb, decodeRouteParam(im[1]), actorCtxFrom(req, body))),
       true
     );
   }
@@ -302,7 +299,7 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
   }
   const sm = /^\/snapshots\/([^/]+)$/.exec(rest);
   if (sm && method === 'GET') {
-    const snapshot = getSnapshot(studioDb, decodeURIComponent(sm[1]));
+    const snapshot = getSnapshot(studioDb, decodeRouteParam(sm[1]));
     if (!snapshot) throw new Refusal('not_found', `Snapshot not found: ${sm[1]}`);
     return (void sendJson(res, 200, { snapshot }), true);
   }
@@ -333,8 +330,7 @@ async function handleSurfaceAndRevisionRoutes({ req, res, method, rest, url, stu
     return (void sendJson(res, 200, { surface }), true);
   }
   if (method === 'POST' && rest === '/surfaces/prune') {
-    const body = await readJsonBody(req).catch(() => ({}));
-    const ctx = actorCtxFrom(req, body);
+    const ctx = actorCtxFrom(req, await readJsonBody(req).catch(() => ({})));
     return (
       void sendJson(
         res,

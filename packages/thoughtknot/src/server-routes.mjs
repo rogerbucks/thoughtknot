@@ -1,62 +1,43 @@
 // Modular API route handlers for ThoughtKnot HTTP + SSE bridge server.
-import crypto from 'node:crypto';
 import { applyBackupImport } from './backup-import.mjs';
 import { testConnection } from './connection-test.mjs';
+import { decodeRouteParam } from './core-security.mjs';
+import {
+  SESSION_COOKIE,
+  isTrustedHttpsRequest,
+  issueSessionCookie,
+  parseCookies,
+  timingSafeEqualStr,
+} from './http-guards.mjs';
 import { runIntake } from './intake.mjs';
 import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
-export const SESSION_COOKIE = 'tk_sid';
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-
-export function timingSafeEqualStr(a, b) {
-  const ab = Buffer.from(String(a || ''), 'utf8');
-  const bb = Buffer.from(String(b || ''), 'utf8');
-  return ab.length === bb.length && ab.length > 0 && crypto.timingSafeEqual(ab, bb);
-}
-
-export function parseCookies(cookieHeader) {
-  const out = {};
-  for (const part of String(cookieHeader || '').split(';')) {
-    const idx = part.indexOf('=');
-    if (idx <= 0) continue;
-    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
-  }
-  return out;
-}
-
-export function issueSessionCookie(req, res, sessions, extraPayload = {}) {
-  const sid = crypto.randomBytes(24).toString('hex');
-  const csrf = crypto.randomBytes(24).toString('hex');
-  sessions.set(sid, { csrf, expiresAt: Date.now() + SESSION_TTL_MS });
-  const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
-  const secureAttr = isHttps ? '; Secure' : '';
-  sendJson(
-    res,
-    200,
-    { authenticated: true, csrf, tlsEnabled: isHttps, ...extraPayload },
-    { 'set-cookie': `${SESSION_COOKIE}=${sid}; HttpOnly; SameSite=Strict; Path=/${secureAttr}` },
-  );
-}
+export { SESSION_COOKIE, issueSessionCookie, parseCookies, timingSafeEqualStr };
 
 export async function handlePublicAuthRoutes(ctx) {
-  const { req, res, method, pathname, accessSecret, sessions } = ctx;
+  const { req, res, method, pathname, accessSecret, sessions, loginLimiter } = ctx;
   if (method === 'GET' && pathname === '/api/health') {
     sendJson(res, 200, { ok: true });
     return true;
   }
   if (method === 'POST' && pathname === '/api/auth/login') {
+    loginLimiter?.check(req);
     const body = await readJsonBody(req);
-    if (!timingSafeEqualStr(body.secret, accessSecret)) throw new Refusal('auth', 'Invalid ThoughtKnot access code.');
+    if (!timingSafeEqualStr(body.secret, accessSecret)) {
+      loginLimiter?.recordFailure(req);
+      throw new Refusal('auth', 'Invalid ThoughtKnot access code.');
+    }
+    loginLimiter?.recordSuccess(req);
     issueSessionCookie(req, res, sessions);
     return true;
   }
   if (method === 'POST' && pathname === '/api/auth/logout') {
     const cookies = parseCookies(req.headers.cookie);
     if (cookies[SESSION_COOKIE]) sessions.delete(cookies[SESSION_COOKIE]);
-    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+    const isHttps = isTrustedHttpsRequest(req);
     const secureAttr = isHttps ? '; Secure' : '';
     sendJson(
       res,
@@ -69,11 +50,56 @@ export async function handlePublicAuthRoutes(ctx) {
   return handlePublicPasskeyRoutes({ ...ctx, issueSession: issueSessionCookie });
 }
 
+async function handleHostSettingsRoutes(ctx) {
+  const { req, res, method, pathname, appSettings } = ctx;
+  if (method === 'GET' && pathname === '/api/host/settings') {
+    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+    const isHttps = isTrustedHttpsRequest(req);
+    sendJson(res, 200, { ...appSettings.getPublicSnapshot(), tlsEnabled: isHttps });
+    return true;
+  }
+  if (method === 'PUT' && pathname === '/api/host/settings') {
+    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Settings payload must be a JSON object.');
+    const isHttps = isTrustedHttpsRequest(req);
+    sendJson(res, 200, { ...appSettings.applyUpdate(body), tlsEnabled: isHttps });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/settings/test-connection') {
+    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Connection test payload must be a JSON object.');
+    const abortCtrl = new AbortController();
+    if (typeof res.on === 'function') {
+      res.on('close', () => {
+        if (!res.writableEnded) abortCtrl.abort();
+      });
+    }
+    const result = await testConnection({
+      connector: String(body.connector || ''),
+      url: typeof body.url === 'string' ? body.url.trim() : undefined,
+      mailbox: typeof body.mailbox === 'string' ? body.mailbox.trim() : undefined,
+      token: typeof body.token === 'string' ? body.token.trim() : undefined,
+      useSavedSecret: body.useSavedSecret !== false,
+      startupWaitMs: body.startupWaitMs !== undefined ? Number(body.startupWaitMs) : undefined,
+      appSettings,
+      fetchImpl: ctx.fetchImpl,
+      signal: abortCtrl.signal,
+      allowOverrides: true,
+    });
+    if (!res.writableEnded) sendJson(res, 200, result);
+    return true;
+  }
+  return false;
+}
+
 export async function handleHostRoutes(ctx) {
-  const { req, res, method, pathname, sess, store, sqlcipherAdapter, appSettings, sseClients, getSetupStatus } = ctx;
+  const { req, res, method, pathname, sess, store, sqlcipherAdapter, sseClients, getSetupStatus } = ctx;
   if (await handleHostPasskeyRoutes(ctx)) return true;
+  if (await handleHostSettingsRoutes(ctx)) return true;
   if (method === 'GET' && pathname === '/api/status') {
-    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
+    const isHttps = isTrustedHttpsRequest(req);
     sendJson(res, 200, {
       ok: true,
       csrf: sess.csrf,
@@ -126,49 +152,10 @@ export async function handleHostRoutes(ctx) {
     if (body.action === 'confirm' && typeof body.digest !== 'string') {
       throw new Refusal('schema', 'Confirming an official record requires its proposedDigest.');
     }
-    const result = store.resolveConfirm(decodeURIComponent(confirmMatch[1]), body.action, {
+    const result = store.resolveConfirm(decodeRouteParam(confirmMatch[1]), body.action, {
       expectedDigest: body.action === 'confirm' ? body.digest : null,
     });
     sendJson(res, 200, result);
-    return true;
-  }
-  if (method === 'GET' && pathname === '/api/host/settings') {
-    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
-    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
-    sendJson(res, 200, { ...appSettings.getPublicSnapshot(), tlsEnabled: isHttps });
-    return true;
-  }
-  if (method === 'PUT' && pathname === '/api/host/settings') {
-    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
-    const body = await readJsonBody(req);
-    if (!isPlainObject(body)) throw new Refusal('schema', 'Settings payload must be a JSON object.');
-    const isHttps = Boolean(req.socket?.encrypted) || req.headers['x-forwarded-proto'] === 'https';
-    sendJson(res, 200, { ...appSettings.applyUpdate(body), tlsEnabled: isHttps });
-    return true;
-  }
-  if (method === 'POST' && pathname === '/api/host/settings/test-connection') {
-    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
-    const body = await readJsonBody(req);
-    if (!isPlainObject(body)) throw new Refusal('schema', 'Connection test payload must be a JSON object.');
-    const abortCtrl = new AbortController();
-    if (typeof res.on === 'function') {
-      res.on('close', () => {
-        if (!res.writableEnded) abortCtrl.abort();
-      });
-    }
-    const result = await testConnection({
-      connector: String(body.connector || ''),
-      url: typeof body.url === 'string' ? body.url.trim() : undefined,
-      mailbox: typeof body.mailbox === 'string' ? body.mailbox.trim() : undefined,
-      token: typeof body.token === 'string' ? body.token.trim() : undefined,
-      useSavedSecret: body.useSavedSecret !== false,
-      startupWaitMs: body.startupWaitMs !== undefined ? Number(body.startupWaitMs) : undefined,
-      appSettings,
-      fetchImpl: ctx.fetchImpl,
-      signal: abortCtrl.signal,
-      allowOverrides: true,
-    });
-    if (!res.writableEnded) sendJson(res, 200, result);
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/import') {
@@ -243,7 +230,7 @@ export async function handleZoneAndRpcRoutes({ req, res, method, pathname, url, 
   const recMatch = /^\/api\/zones\/(research|private)\/collections\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (recMatch) {
     const [, zone, collection, rawId] = recMatch;
-    const id = decodeURIComponent(rawId);
+    const id = decodeRouteParam(rawId);
     if (method === 'GET') {
       const rec = store.get(zone, collection, id);
       sendJson(res, rec ? 200 : 404, rec ? { zone, collection, id, record: rec } : { error: 'Record not found.' });
@@ -293,7 +280,7 @@ export async function handleSqlCipherRoutes({ req, res, method, pathname, url, s
   }
   const scStore = /^\/api\/sqlcipher\/stores\/([^/]+)\/items$/.exec(pathname);
   if (scStore) {
-    const storeName = decodeURIComponent(scStore[1]);
+    const storeName = decodeRouteParam(scStore[1]);
     if (method === 'GET') {
       sendJson(res, 200, {
         store: storeName,
@@ -315,8 +302,8 @@ export async function handleSqlCipherRoutes({ req, res, method, pathname, url, s
   }
   const scItem = /^\/api\/sqlcipher\/stores\/([^/]+)\/items\/([^/]+)$/.exec(pathname);
   if (scItem) {
-    const storeName = decodeURIComponent(scItem[1]);
-    const itemId = decodeURIComponent(scItem[2]);
+    const storeName = decodeRouteParam(scItem[1]);
+    const itemId = decodeRouteParam(scItem[2]);
     if (method === 'GET') {
       sendJson(res, 200, { item: await sqlcipherAdapter.get({ zone: 'research', store: storeName, id: itemId }) });
       return true;

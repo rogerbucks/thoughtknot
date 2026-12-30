@@ -360,7 +360,12 @@ test('studio_core_request bridges Tier 2 Stage 2–4 Core API and strictly block
 test('/studio HTTP route serves unified Stage 2–4 UI and /api/thoughtknot/rpc executes studio_core_request', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-unified-srv-'));
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
-  const { server, accessSecret } = createStudioServer({ vaultRoot: dir, autoLockMs: 0, researchKeyHex });
+  const { server, accessSecret } = createStudioServer({
+    vaultRoot: dir,
+    configDir: path.join(dir, '.cfg'),
+    autoLockMs: 0,
+    researchKeyHex,
+  });
   try {
     const rootHtml = await dispatchHttp(server, { url: '/' });
     assert.equal(rootHtml.status, 200);

@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { quoteSecurityInteractiveArg, validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import { sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { atomicWriteJson, ensureDir } from './intake-validate.mjs';
 import { expandHome } from './mcp-html.mjs';
@@ -44,11 +45,13 @@ const DEFAULT_SETTINGS = Object.freeze({
 const ALLOWED_SETTING_KEYS = new Set(Object.keys(DEFAULT_SETTINGS));
 
 function createMacKeychainProvider(service, account) {
+  const safeService = validateKeychainIdentifier(service, { label: 'settingsKeychainService' });
+  const safeAccount = validateKeychainAccount(account, { label: 'settingsKeychainAccount' });
   return {
     getKey() {
       if (process.platform !== 'darwin') return null;
       try {
-        const b64 = execFileSync('security', ['find-generic-password', '-s', service, '-a', account, '-w'], {
+        const b64 = execFileSync('security', ['find-generic-password', '-s', safeService, '-a', safeAccount, '-w'], {
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
         }).trim();
@@ -69,8 +72,7 @@ function createMacKeychainProvider(service, account) {
       if (!Buffer.isBuffer(keyBuf) || keyBuf.length !== 32) {
         throw new Refusal('schema', 'Settings master key must be 32 bytes.');
       }
-      const safeArg = (s) => `"${String(s).replace(/["\\]/g, '')}"`;
-      const cmd = `add-generic-password -U -s ${safeArg(service)} -a ${safeArg(account)} -w ${safeArg(keyBuf.toString('base64'))}\n`;
+      const cmd = `add-generic-password -U -s ${quoteSecurityInteractiveArg(safeService, 'settingsKeychainService')} -a ${quoteSecurityInteractiveArg(safeAccount, 'settingsKeychainAccount')} -w ${quoteSecurityInteractiveArg(keyBuf.toString('base64'), 'master key')}\n`;
       execFileSync('security', ['-i'], { input: cmd, stdio: ['pipe', 'ignore', 'pipe'] });
     },
   };
@@ -92,6 +94,10 @@ function normaliseSettingValue(key, value) {
     }
     return n;
   }
+  if (key === 'settingsKeychainService') return validateKeychainIdentifier(value, { label: key });
+  if (key === 'sqlcipherKeychainService') return validateKeychainIdentifier(value, { label: key, allowEmpty: true });
+  if (key === 'settingsKeychainAccount') return validateKeychainAccount(value, { label: key });
+  if (key === 'sqlcipherKeychainAccount') return validateKeychainAccount(value, { label: key, allowEmpty: true });
   if (typeof value !== 'string') throw new Refusal('schema', `Setting "${key}" must be text.`);
   return value.trim();
 }
@@ -141,8 +147,11 @@ export class AppSettingsStore {
       try {
         const parsed = JSON.parse(fs.readFileSync(this.settingsPath, 'utf8'));
         if (isPlainObject(parsed)) raw = parsed;
-      } catch {
-        throw new Refusal('unavailable', `Corrupt JSON in ${this.settingsPath}.`);
+      } catch (err) {
+        if (err instanceof SyntaxError) {
+          throw new Refusal('unavailable', `Corrupt JSON in ${this.settingsPath}.`);
+        }
+        throw err;
       }
     }
     const merged = { ...DEFAULT_SETTINGS };
@@ -184,8 +193,9 @@ export class AppSettingsStore {
     let env;
     try {
       env = JSON.parse(fs.readFileSync(this.secretsPath, 'utf8'));
-    } catch {
-      throw new Refusal('unavailable', 'Corrupt encrypted app secrets file.');
+    } catch (err) {
+      if (err instanceof SyntaxError) throw new Refusal('unavailable', 'Corrupt encrypted app secrets file.');
+      throw err;
     }
     const plain = unsealBuffer(env, key, SETTINGS_AAD_COLLECTION, SETTINGS_AAD_ID);
     const parsed = JSON.parse(plain.toString('utf8'));

@@ -4,10 +4,9 @@ import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
 import { composePage } from './publisher.mjs';
-import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertLiveMissionWrite, readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
-import { dispatchMcpCoreRequest } from './mcp-core-dispatch.mjs';
+import { dispatchMcpCoreRequest, handleReferenceTools } from './mcp-core-dispatch.mjs';
 import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
@@ -131,35 +130,6 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
   return okRes(id, `Proposed note items/${recId} in research/ (trust_status="not checked").`, saved);
 }
 
-function handleReferenceTools(id, toolName, args, { store }) {
-  if (toolName === 'thoughtknot_capture_reference') {
-    const out = captureReference(store, { ...args, zone: ZONE, source: 'mcp_reference_capture' });
-    return okRes(
-      id,
-      `${out.status === 'duplicate' ? 'Duplicate reference' : 'Captured reference'} sources/${out.record.id} (trust_status="${out.record.trust_status}").`,
-      out,
-    );
-  }
-  if (toolName === 'thoughtknot_cite_reference') {
-    const out = citeReference(store, {
-      zone: ZONE,
-      referenceId: String(args.referenceId || ''),
-      targetCollection: String(args.targetCollection || ''),
-      targetId: String(args.targetId || ''),
-      topic: args.topic ? String(args.topic) : null,
-      spanId: args.spanId ? String(args.spanId) : null,
-      quote: args.quote ? String(args.quote) : '',
-      why: args.why ? String(args.why) : '',
-    });
-    return okRes(
-      id,
-      `Cited sources/${args.referenceId} from ${args.targetCollection}/${args.targetId} (${out.domain}, trust_status="not checked").`,
-      out,
-    );
-  }
-  return null;
-}
-
 async function handleProposeAndComposeTools(id, toolName, args, ctx) {
   const { store, omlx, makeId, ensureStarterTopic } = ctx;
   if (toolName === 'thoughtknot_propose_note') return handleProposeNote(id, args, ctx);
@@ -249,7 +219,10 @@ async function handleAppSaveTool(id, args, ctx) {
   if (!APP_WRITABLE_COLLECTIONS.has(col)) throw new Refusal('schema', `App save not supported for collection: ${col}`);
   const rec = args.record;
   if (!isPlainObject(rec) || !rec.id) throw new Refusal('schema', 'record with id is required.');
-  const before = store.get(ZONE, col, String(rec.id));
+  const before =
+    LIVE_MISSION_STORES.includes(col) && sqlcipherAdapter
+      ? await readLiveOrLocalGet(ctx, ZONE, col, String(rec.id))
+      : store.get(ZONE, col, String(rec.id));
   const alreadyOfficial = (before?.trust_status ?? before?.status) === 'official';
   const incomingOfficial = rec.status === 'official' || rec.trust_status === 'official';
   if (incomingOfficial && !alreadyOfficial) {
@@ -279,13 +252,14 @@ async function handleAppSaveTool(id, args, ctx) {
   }
   if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
   store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: 'mcp_app' });
+  const summary = String(args.reason || (before ? `Updated ${col}/${rec.id}` : `Created ${col}/${rec.id}`));
   recordJournal({
     collection: col,
     recordId: String(rec.id),
     action: before ? 'update' : 'create',
     before,
     after: rec,
-    summary: String(args.reason || (before ? `Updated ${col}/${rec.id}` : `Created ${col}/${rec.id}`)),
+    summary,
   });
   return okRes(id, `Saved ${col}/${rec.id}.`, await collectSnapshot(rec.topic || null));
 }

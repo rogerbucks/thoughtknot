@@ -143,7 +143,7 @@ export function serveStaticOrStudio(method, pathname, res) {
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
       'content-security-policy':
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
     });
     res.end(html);
     return true;
@@ -165,7 +165,7 @@ export function serveStaticOrStudio(method, pathname, res) {
     'cache-control': rel === 'index.html' ? 'no-store' : 'no-cache',
     'x-content-type-options': 'nosniff',
     'content-security-policy':
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'",
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
   });
   res.end(fs.readFileSync(filePath));
   return true;

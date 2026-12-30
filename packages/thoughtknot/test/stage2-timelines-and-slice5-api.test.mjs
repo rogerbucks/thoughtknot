@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
 function makeTmpDir(prefix) {
@@ -125,14 +126,13 @@ test('Slice 5 HTTP API: timelines & cues CRUD, CAS rev, AI gate, ownership trigg
       },
     });
 
-    // AI actor refused on timeline creation
-    const aiTrack = await reqJson(env.baseUrl, '/api/core/research/timelines', {
-      method: 'POST',
-      cookie,
-      csrf,
-      body: { container_id: 'map-1', name: 'AI Track', actor_kind: 'ai' },
-    });
-    assert.equal(aiTrack.status, 403);
+    // AI actor refused on timeline creation (even if body spoofs actor_kind: 'human')
+    const aiTrack = await dispatchMcpCoreRequest(
+      1,
+      { method: 'POST', path: '/timelines', body: { container_id: 'map-1', name: 'AI Track', actor_kind: 'human' } },
+      { coordinator: env.srv.coordinator },
+    );
+    assert.equal(aiTrack.result.structuredContent.status, 403);
 
     // Human creates timeline track with synced audio
     const tr = await reqJson(env.baseUrl, '/api/core/research/timelines', {
@@ -168,14 +168,17 @@ test('Slice 5 HTTP API: timelines & cues CRUD, CAS rev, AI gate, ownership trigg
     });
     assert.equal(trStale.status, 409);
 
-    // AI refused on cue creation
-    const aiCue = await reqJson(env.baseUrl, '/api/core/research/timeline-cues', {
-      method: 'POST',
-      cookie,
-      csrf,
-      body: { track_id: 'tl-1', target_node_id: 'ink-1', props_json: { opacity: 0.5 }, actor_kind: 'ai' },
-    });
-    assert.equal(aiCue.status, 403);
+    // AI refused on cue creation (even if body spoofs actor_kind: 'human')
+    const aiCue = await dispatchMcpCoreRequest(
+      2,
+      {
+        method: 'POST',
+        path: '/timeline-cues',
+        body: { track_id: 'tl-1', target_node_id: 'ink-1', props_json: { opacity: 0.5 }, actor_kind: 'human' },
+      },
+      { coordinator: env.srv.coordinator },
+    );
+    assert.equal(aiCue.result.structuredContent.status, 403);
 
     // Invalid visual prop rejected
     const badProp = await reqJson(env.baseUrl, '/api/core/research/timeline-cues', {

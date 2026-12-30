@@ -111,7 +111,11 @@ test('Studio server proxies /api/sqlcipher/* server-side behind session+CSRF wit
     token: secretToken,
     fetchImpl: fakeFetch,
   });
-  const { server, accessSecret } = createStudioServer({ vaultRoot: dir, sqlcipher });
+  const { server, accessSecret } = createStudioServer({
+    vaultRoot: dir,
+    configDir: path.join(dir, '.cfg'),
+    sqlcipher,
+  });
   const origin = 'http://127.0.0.1:8787';
   try {
     // 1. Unauthenticated proxy call is rejected.

@@ -2,6 +2,7 @@
 // Enforces Tier 1 / Tier 2 privacy boundaries on embedded media blocks and anchors Ink strokes cleanly.
 
 import crypto from 'node:crypto';
+import { containsPrivatePathSegment, isSafeMediaUrl } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const UNIFIED_MEDIA_KINDS = new Set(['note', 'text', 'comment', 'data', 'media']);
@@ -22,32 +23,15 @@ function isTier1PrivacyTag(val) {
   return s === 'tier1_private' || s === 'private' || s === 'tier1';
 }
 
-function decodeSafe(val) {
-  try {
-    return decodeURIComponent(val);
-  } catch {
-    return val.replace(/%([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  }
-}
-
-function containsPrivatePathSegment(rawVal) {
-  if (rawVal === null || rawVal === undefined) return false;
-  let cur = String(rawVal);
-  for (let i = 0; i < 4; i += 1) {
-    const normalized = cur.replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
-    if (/(?:^|\/)private(?:\/|$|[?#])/.test(normalized)) return true;
-    const next = decodeSafe(cur);
-    if (next === cur) break;
-    cur = next;
-  }
-  return false;
-}
-
 function hasPrivateMediaRef(raw) {
   return PRIVATE_PATH_FIELDS.some((field) => containsPrivatePathSegment(raw[field]));
 }
 
-/** Validates multi-media blocks and enforces Tier 1 / Tier 2 privacy boundaries. */
+function hasUnsafeMediaUrl(raw) {
+  return PRIVATE_PATH_FIELDS.some((field) => !isSafeMediaUrl(raw[field]));
+}
+
+/** Validates multi-media blocks and enforces Tier 1 / Tier 2 privacy boundaries and safe URL schemes. */
 export function validateMediaBlocks(blocks, { privacyTier }) {
   if (!Array.isArray(blocks)) throw new Refusal('schema', 'blocks must be an array.');
   const normalized = [];
@@ -60,6 +44,12 @@ export function validateMediaBlocks(blocks, { privacyTier }) {
     const blockTier = raw.privacy_tier || null;
     if (privacyTier === 'tier2_research' && (isTier1PrivacyTag(blockTier) || hasPrivateMediaRef(raw))) {
       throw new Refusal('forbidden', 'Tier 1 private media cannot be embedded inside a Tier 2 research node.');
+    }
+    if (hasUnsafeMediaUrl(raw)) {
+      throw new Refusal(
+        'schema',
+        'Media block URL must use https://, data:image|audio|video/*, or a safe relative path.',
+      );
     }
     normalized.push({
       ...raw,

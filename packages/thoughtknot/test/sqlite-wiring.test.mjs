@@ -105,11 +105,16 @@ test('Tier 2 research.sqlite replaces :8788 proxy, supports CRUD+backup, and pus
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-wire-t2-'));
   const { server, accessSecret } = createStudioServer({
     vaultRoot: dir,
+    configDir: path.join(dir, '.cfg'),
     researchKeyHex: TEST_KEY,
     dbPollMs: 30,
     autoLockMs: 0,
   });
-  const mcp = createStudioMcpHandler({ vaultRoot: dir, researchKeyHex: TEST_KEY });
+  const mcp = createStudioMcpHandler({
+    vaultRoot: dir,
+    configPath: path.join(dir, '.cfg', 'thoughtknot.json'),
+    researchKeyHex: TEST_KEY,
+  });
 
   try {
     const login = await dispatch(server, {
@@ -194,11 +199,16 @@ test('Tier 1 private.sqlite is server-exclusive, checkpoints + zeroizes sidecars
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-wire-t1-'));
   const { server, coordinator, accessSecret } = createStudioServer({
     vaultRoot: dir,
+    configDir: path.join(dir, '.cfg'),
     researchKeyHex: TEST_KEY,
     dbPollMs: 0,
     autoLockMs: 0,
   });
-  const mcp = createStudioMcpHandler({ vaultRoot: dir, researchKeyHex: TEST_KEY });
+  const mcp = createStudioMcpHandler({
+    vaultRoot: dir,
+    configPath: path.join(dir, '.cfg', 'thoughtknot.json'),
+    researchKeyHex: TEST_KEY,
+  });
 
   try {
     const login = await dispatch(server, {

@@ -1,4 +1,5 @@
 // Low-level JMAP (RFC 8620/8621) HTTP transport and Tier 1 marker helpers for Fastmail intake.
+import { streamReadWithLimit } from './core-security.mjs';
 import { detectMediaKind } from './intake-validate.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -23,19 +24,19 @@ export const DEFAULT_TIER1_MARKERS = Object.freeze([
   'private key',
 ]);
 
-export function assertAllowedJmapUrl(rawUrl) {
+export function assertAllowedJmapUrl(rawUrl, { allowLoopbackForTest = false } = {}) {
   let parsed;
   try {
     parsed = new URL(rawUrl);
   } catch {
     throw new Refusal('network', `Invalid JMAP URL: ${String(rawUrl)}`);
   }
-  const host = parsed.hostname.toLowerCase();
-  const isLoopback = LOOPBACK_HOSTS.has(host);
-  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopback)) {
-    throw new Refusal('network', `JMAP endpoint must use https:// (or loopback http:// for local tests): ${rawUrl}`);
-  }
-  return parsed.toString();
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const isFastmail = host === 'api.fastmail.com' || host.endsWith('.fastmail.com');
+  const isLoopback = allowLoopbackForTest && LOOPBACK_HOSTS.has(host);
+  if (parsed.protocol === 'https:' && isFastmail) return parsed.toString();
+  if (isLoopback && (parsed.protocol === 'http:' || parsed.protocol === 'https:')) return parsed.toString();
+  throw new Refusal('network', `JMAP endpoint must use https:// on fastmail.com: ${rawUrl}`);
 }
 
 export function detectTier1Marker(fields, markers = DEFAULT_TIER1_MARKERS) {
@@ -65,8 +66,14 @@ export function fillDownloadTemplate(template, { accountId, blobId, name, type }
     .replace(/\{type\}/g, encodeURIComponent(type || 'application/octet-stream'));
 }
 
-export async function jmapFetchJson(fetchImpl, url, token, body = null, { signal = null, timeoutMs = 15_000 } = {}) {
-  const safeUrl = assertAllowedJmapUrl(url);
+export async function jmapFetchJson(
+  fetchImpl,
+  url,
+  token,
+  body = null,
+  { signal = null, timeoutMs = 15_000, allowLoopbackForTest = false } = {},
+) {
+  const safeUrl = assertAllowedJmapUrl(url, { allowLoopbackForTest });
   const timeoutSig = AbortSignal.timeout(timeoutMs);
   const reqSignal = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
   const init = {
@@ -89,19 +96,24 @@ export async function jmapFetchJson(fetchImpl, url, token, body = null, { signal
   return data;
 }
 
-export async function jmapDownloadBlob(fetchImpl, url, token, maxBytes) {
-  const safeUrl = assertAllowedJmapUrl(url);
+export async function jmapDownloadBlob(
+  fetchImpl,
+  url,
+  token,
+  maxBytes,
+  { signal = null, timeoutMs = 30_000, allowLoopbackForTest = false } = {},
+) {
+  const safeUrl = assertAllowedJmapUrl(url, { allowLoopbackForTest });
+  const timeoutSig = AbortSignal.timeout(timeoutMs);
+  const reqSignal = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
   const res = await fetchImpl(safeUrl, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     redirect: 'error',
+    signal: reqSignal,
   });
   if (!res.ok) throw new Refusal('network', `JMAP blob download failed with HTTP ${res.status}.`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > maxBytes) {
-    throw new Refusal('oversized', `Attachment size ${buf.length} exceeds limit ${maxBytes} bytes.`);
-  }
-  return buf;
+  return streamReadWithLimit(res, maxBytes, 'Attachment');
 }
 
 export function findMethodResponse(resp, methodName, callId) {
@@ -122,4 +134,28 @@ export function extractInlineAttachments(email) {
     out.push({ blobId: att.blobId, name: fname, type: String(att.type || 'application/octet-stream') });
   }
   return out;
+}
+
+export async function resolveFastmailMailbox(fetchImpl, apiUrl, token, accountId, mailbox, jmapOpts = {}) {
+  if (!mailbox) return null;
+  const mbResp = await jmapFetchJson(
+    fetchImpl,
+    apiUrl,
+    token,
+    { using: JMAP_USING, methodCalls: [['Mailbox/get', { accountId, properties: ['id', 'name', 'role'] }, 'mb0']] },
+    jmapOpts,
+  );
+  const list = findMethodResponse(mbResp, 'Mailbox/get', 'mb0').list || [];
+  const want = String(mailbox).trim().toLowerCase();
+  const found = list.find(
+    (m) =>
+      String(m.name || '')
+        .trim()
+        .toLowerCase() === want ||
+      String(m.role || '')
+        .trim()
+        .toLowerCase() === want,
+  );
+  if (!found) throw new Refusal('not_found', `Fastmail mailbox "${mailbox}" not found.`);
+  return found.id;
 }

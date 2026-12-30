@@ -21,6 +21,7 @@ import {
   updateTimelineCue,
   updateTimelineTrack,
 } from './core-repo-timelines.mjs';
+import { decodeRouteParam } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { handleCoreSearchAndGroupingRoutes } from './server-core-search-routes.mjs';
 import { handleCoreTagsAndFocusRoutes } from './server-core-tags-routes.mjs';
@@ -42,7 +43,7 @@ async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, act
   }
   const tm = /^\/timelines\/([^/]+)$/.exec(rest);
   if (tm) {
-    const id = decodeURIComponent(tm[1]);
+    const id = decodeRouteParam(tm[1]);
     if (method === 'GET') {
       const timeline = getTimelineTrack(studioDb, id);
       if (!timeline) throw new Refusal('not_found', `Timeline track not found: ${id}`);
@@ -84,7 +85,7 @@ async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, act
     const body = await readJsonBody(req);
     const cue = updateTimelineCue(
       studioDb,
-      decodeURIComponent(cm[1]),
+      decodeRouteParam(cm[1]),
       requireExpectedRev(body),
       isPlainObject(body.patch) ? body.patch : {},
       actorCtxFrom(req, body),
@@ -94,7 +95,7 @@ async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, act
   if (cm && method === 'DELETE') {
     const body = await readJsonBody(req).catch(() => ({}));
     return (
-      void sendJson(res, 200, deleteTimelineCue(studioDb, decodeURIComponent(cm[1]), actorCtxFrom(req, body))),
+      void sendJson(res, 200, deleteTimelineCue(studioDb, decodeRouteParam(cm[1]), actorCtxFrom(req, body))),
       true
     );
   }
@@ -127,14 +128,14 @@ async function handleAltitudeDerivedAndRefRoutes({ req, res, method, rest, url, 
   const am = /^\/nodes\/([^/]+)\/altitude$/.exec(rest);
   if (am && method === 'GET') {
     const altitude = resolveNodeAltitude(studioDb, {
-      nodeId: decodeURIComponent(am[1]),
+      nodeId: decodeRouteParam(am[1]),
       rootNodeId: url.searchParams.get('root_node_id'),
     });
     return (void sendJson(res, 200, { altitude }), true);
   }
   const dm = /^\/nodes\/([^/]+)\/derived$/.exec(rest);
   if (dm) {
-    const sourceNodeId = decodeURIComponent(dm[1]);
+    const sourceNodeId = decodeRouteParam(dm[1]);
     if (method === 'GET') {
       const derived = listDerivedMedia(studioDb, { sourceNodeId, limit: url.searchParams.get('limit') });
       return (void sendJson(res, 200, { count: derived.length, derived }), true);

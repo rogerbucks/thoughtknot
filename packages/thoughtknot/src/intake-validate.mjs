@@ -2,15 +2,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { hasDisallowedHiddenChars } from './core-security.mjs';
 import { tierForZone } from './schema.mjs';
 
 export const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const DEFAULT_TOPIC = 'inbox';
 export const DEFAULT_COLLECTION = 'items';
 export const INTAKE_COLLECTIONS = new Set(['items', 'entities', 'sources']);
-
-// eslint-disable-next-line no-misleading-character-class
-const HIDDEN_CHAR_RE = /[\u{E0000}-\u{E007F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}]/u;
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true });
 const IGNORED_SUFFIXES = ['.tmp', '.part', '.swp', '.crdownload'];
@@ -155,7 +153,7 @@ function parseFrontmatterEntries(text) {
   return entries;
 }
 
-function detectZoneMismatch(text, zone) {
+export function detectZoneMismatch(text, zone) {
   const classKey = 'class' + 'ification';
   for (const [key, val] of parseFrontmatterEntries(text)) {
     if (zone === 'research') {
@@ -183,7 +181,7 @@ function detectZoneMismatch(text, zone) {
   return null;
 }
 
-function detectEmailHeaderZoneMismatch(text, zone) {
+export function detectEmailHeaderZoneMismatch(text, zone) {
   const split = /\r?\n\r?\n/.exec(String(text || ''));
   const head = split ? text.slice(0, split.index) : String(text || '').slice(0, 4000);
   const classKey = 'x-class' + 'ification';
@@ -248,7 +246,7 @@ export function validateInboxFile(filePath, { zone, maxBytes = DEFAULT_MAX_FILE_
       return failValidation('invalid_content', 'Text file contains binary NUL bytes.', stat.size, sha256);
     const text = decodeStrictUtf8(buf);
     if (text === null) return failValidation('invalid_content', 'Text file is not valid UTF-8.', stat.size, sha256);
-    if (HIDDEN_CHAR_RE.test(text))
+    if (hasDisallowedHiddenChars(text))
       return failValidation(
         'hidden_unicode_chars',
         'Text file contains disallowed hidden Unicode characters.',
@@ -267,7 +265,7 @@ export function validateInboxFile(filePath, { zone, maxBytes = DEFAULT_MAX_FILE_
       sha256,
     );
   }
-  if (meta.ext === '.svg' && HIDDEN_CHAR_RE.test(decodeStrictUtf8(buf) || '')) {
+  if (meta.ext === '.svg' && hasDisallowedHiddenChars(decodeStrictUtf8(buf) || '')) {
     return failValidation(
       'hidden_unicode_chars',
       'SVG contains disallowed hidden Unicode characters.',
