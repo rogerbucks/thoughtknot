@@ -490,7 +490,7 @@ test('the check a note shows is always the one the user gave it', async (t) => {
   put(app.store, 'research', 'livelists', { id: 'due', name: 'Due' });
   put(app.store, 'research', 'goals', { id: 'rest', title: 'Rest' });
 
-  for (const label of ['official', 'Official ', ['official']]) {
+  for (const label of ['official', 'Official ', ['official'], 'official\u200b', 'official ✓', 'working', 'my link']) {
     const claim = { trust_status: label, status: label, verifiedAt: OFFICIAL.verifiedAt };
     const id = `new-${crypto.randomUUID()}`;
     await core('POST', '/nodes', {
@@ -517,7 +517,7 @@ test('the check a note shows is always the one the user gave it', async (t) => {
 
       const stored = rowOf(app, key);
       assert.equal(stored.verified_at, null, key);
-      assert.doesNotMatch(stored.content_json + stored.properties_json, /official|verifiedAt/i, key);
+      assert.doesNotMatch(stored.content_json + stored.properties_json, /official|verifiedAt|working|my link/i, key);
       const shown = read(collection, key);
       assert.equal(shown.trust_status ?? 'not checked', 'not checked', key);
       assert.equal(shown.verifiedAt, undefined, key);
@@ -544,6 +544,36 @@ test('the check a note shows is always the one the user gave it', async (t) => {
     'not checked',
   );
   assert.equal(read('items', 'roses').verifiedAt, OFFICIAL.verifiedAt);
+
+  // Text and lists are not a note's content, and a request that sends them loses nothing.
+  for (const content_json of ['"Prune in August"', 'Prune in August', null, [1, 2]]) {
+    const row = rowOf(app, 'roses');
+    const { result } = await core('PATCH', `/nodes/${row.id}`, { expected_rev: row.rev, patch: { content_json } });
+    if (result.structuredContent.ok) assert.notEqual(rowOf(app, 'roses').content_json, '{}');
+    else assert.deepEqual(rowOf(app, 'roses'), row);
+    app.coordinator.researchDb.db
+      .prepare('UPDATE nodes SET content_json = ? WHERE id = ?')
+      .run(row.content_json, row.id);
+  }
+
+  // Sending back a checked live list's empty content leaves it empty, and checked after the next move.
+  put(app.store, 'research', 'livelists', { id: 'mine', name: 'Mine', ...OFFICIAL });
+  const list = rowOf(app, 'mine');
+  await core('PATCH', `/nodes/${list.id}`, { expected_rev: list.rev, patch: { content_json: {} } });
+  assert.equal(rowOf(app, 'mine').content_json, '{}');
+  const mine = read('livelists', 'mine');
+  const record = { ...mine, rev: mine.rev + 1, x: 3 };
+  app.store.save({ zone: 'research', collection: 'livelists', id: 'mine', record, source: 'page' });
+  assert.equal(rowOf(app, 'mine').trust_status, 'official');
+
+  // A second copy inside a note's properties counts for nothing, and a status in the user's own words stays.
+  const properties = { _lens_meta: { ...OFFICIAL, trust_status: 'working' } };
+  const why = { id: 'when', name: 'When?', topic: 'garden', status: 'Official', rev: 1, properties };
+  await app.call('thoughtknot_app_save', { collection: 'questions', record: why });
+  const when = read('questions', 'when');
+  assert.deepEqual([when.trust_status, when.status, when.verifiedAt], ['not checked', 'Official', undefined]);
+  assert.equal(rowOf(app, 'when').trust_status, 'not checked');
+  assert.equal((await core('GET', '/nodes?topic=a%0Ab')).result.structuredContent.ok, true);
 
   // Links keep their check only in their own columns.
   const [a, b] = [rowOf(app, 'roses').id, rowOf(app, 'tulips').id];

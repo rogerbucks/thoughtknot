@@ -16,5 +16,7 @@ export function mergeStoredProperties(stored, storedContent, checked, role) {
   const unseen = Object.fromEntries(Object.entries(stored).filter(([k]) => !Object.hasOwn(shown, k)));
   // Containers made by an assistant keep a second copy of their tags here. The record's own tags are the ones shown.
   if (Object.hasOwn(unseen, 'tags') && Array.isArray(checked.tags)) unseen.tags = checked.tags;
-  return { ...unseen, ...checked.properties };
+  // A live list's own record is written separately, so a caller can't send another one.
+  const { _lens_meta: _drop, ...given } = checked.properties;
+  return { ...unseen, ...given };
 }

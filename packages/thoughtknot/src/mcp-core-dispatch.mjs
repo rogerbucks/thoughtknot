@@ -22,7 +22,11 @@ function normalizeCorePath(rawPath) {
   } catch {
     throw new Refusal('schema', 'Malformed URL encoding in Core API path.');
   }
-  if (decoded.includes('\\') || /[\p{Cc}]/u.test(decoded) || /(^|\/)\.\.(\/|$)/.test(decoded)) {
+  if (
+    decoded.includes('\\') ||
+    /[\p{Cc}]/u.test(decodeURIComponent(rawPath.split('?')[0])) ||
+    /(^|\/)\.\.(\/|$)/.test(decoded)
+  ) {
     throw new Refusal('forbidden', 'Invalid traversal sequence in Core API path.');
   }
   if (!rawPath.startsWith('/')) {

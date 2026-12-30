@@ -35,13 +35,15 @@ test('the count sorts checks by who gave them, and leaves the vault as it was', 
     });
   add('plain', {});
   add('mine', CHECK);
-  assert.match(count(), /Notes: 2, of which checked: 1\n[^]*no false checks found/);
+  assert.match(count(), /Notes: 2, of which checked: 1\n[^]*nothing needs a look/);
 
   // Rows as an older app could leave them: the check is in the copy, and the history says who wrote it.
   add('older', CHECK);
   add('waiting', CHECK);
   add('kept', CHECK);
   add('unknown', CHECK);
+  add('nested', { properties: { _lens_meta: CHECK } });
+  db.exec("UPDATE revisions SET source = 'mcp_app' WHERE record_id = 'nested'");
   db.exec("UPDATE nodes SET trust_status = 'not checked', verified_at = NULL WHERE id IN ('older', 'waiting')");
   db.exec(
     "UPDATE revisions SET actor_kind = 'ai', trust_status = 'not checked' WHERE record_id IN ('waiting', 'kept')",
@@ -50,9 +52,9 @@ test('the count sorts checks by who gave them, and leaves the vault as it was', 
 
   const before = dumpVault(db);
   const text = count();
-  assert.match(text, /Notes: 6, of which checked: 3/);
-  for (const line of [/^A\..*: 1$/m, /^B\..*: 1$/m, /^C\..*: 1$/m, /^D\..*: 1$/m]) assert.match(text, line);
-  assert.match(text, /some checks need a look/);
+  assert.match(text, /Notes: 7, of which checked: 3/);
+  for (const line of [/^A\..*: 1$/m, /^B\..*: 2$/m, /^C\..*: 1$/m, /^D\..*: 1$/m]) assert.match(text, line);
+  assert.match(text, /some notes need a look/);
   assert.doesNotMatch(text, /Zanzibar|garden/);
   assert.deepEqual(dumpVault(db), before);
 });

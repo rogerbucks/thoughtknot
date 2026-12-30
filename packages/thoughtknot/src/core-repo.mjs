@@ -210,7 +210,7 @@ export class CoreRepository {
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
     applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS, ctx.source !== 'mcp_core');
-    if (ctx.actorKind === 'ai') agreeWithRowOnWrite(updates, { ...existing, ...updates });
+    if (ctx.actorKind === 'ai') agreeWithRowOnWrite(updates, { ...existing, ...updates }, existing);
 
     const next = {
       ...existing,

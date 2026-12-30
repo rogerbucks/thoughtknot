@@ -209,7 +209,7 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
     }
   }
   applyOfficialDemotion(existing, updates);
-  if (ctx.actorKind === 'ai') agreeWithRowOnWrite(updates, { ...existing, ...updates });
+  if (ctx.actorKind === 'ai') agreeWithRowOnWrite(updates, { ...existing, ...updates }, existing);
   const cols = Object.keys(updates);
   if (cols.length === 0) return existing;
   const next = { ...existing, ...updates, rev: existing.rev + 1 };
