@@ -3,6 +3,7 @@
 // declarative query validation, hybrid datasets, and unified revision logging.
 
 import crypto from 'node:crypto';
+import { applyOfficialDemotion } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import {
   attachBlobToNodeRecord,
@@ -30,12 +31,7 @@ import {
   sha256Canonical,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
-import {
-  NODE_EDITABLE_FIELDS,
-  NODE_SUBSTANTIVE_FIELDS,
-  applyOfficialDemotion,
-  validateContentMediaBlocks,
-} from './core-security.mjs';
+import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
@@ -224,7 +220,7 @@ export class CoreRepository {
     validateNodeFields(next, { actorKind: ctx.actorKind, before: existing });
     const diffs = computeFieldDiffs(existing, next, Object.keys(updates));
     const setCols = [...Object.keys(updates), 'updated_by_kind', 'updated_at'];
-    const isOfficial = updates.trust_status === 'official';
+    const isOfficial = updates.trust_status === 'official' && existing.trust_status !== 'official';
 
     return this.studioDb.writeImmediate((db) => {
       const info = db

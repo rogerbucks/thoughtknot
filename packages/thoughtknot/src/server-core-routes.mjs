@@ -46,7 +46,7 @@ function actorCtxFrom(req, body = {}) {
     actorId: isAi ? 'mcp' : String(body.actor_id || actorKind),
     source: isAi ? 'mcp_core' : String(body.source || 'http_core'),
     confirmDigest: isAi ? null : (body.confirm_digest ?? null),
-    now: body.now || undefined,
+    now: isAi ? undefined : body.now || undefined,
   };
 }
 
@@ -312,7 +312,7 @@ async function handleSurfaceAndRevisionRoutes({ req, res, method, rest, url, stu
     const surface = closeEphemeralSurface(studioDb, {
       table: body.table || 'nodes',
       id: body.id,
-      ttlDays: body.ttl_days,
+      ttlDays: req._trustedActorKind === 'ai' ? undefined : body.ttl_days,
       ...actorCtxFrom(req, body),
     });
     return (void sendJson(res, 200, { surface }), true);

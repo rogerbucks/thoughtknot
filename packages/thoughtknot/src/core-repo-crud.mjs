@@ -1,7 +1,7 @@
 // Stage 2 Core CRUD and CAS revision update helpers for placements, edges, view_overrides, and ink (#3115 Slice 4).
 
 import crypto from 'node:crypto';
-import { applyOfficialDemotion } from './core-security.mjs';
+import { applyOfficialDemotion } from './checked-records.mjs';
 import {
   assertHex64,
   assertUtcZ,

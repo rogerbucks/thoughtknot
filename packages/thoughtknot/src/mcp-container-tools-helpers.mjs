@@ -2,9 +2,10 @@
 
 import crypto from 'node:crypto';
 import { assertValidPlacement, detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
+import { applyOfficialDemotion, repeatsCheckedContainer } from './checked-records.mjs';
 import { canonicalJson, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
-import { NODE_SUBSTANTIVE_FIELDS, applyOfficialDemotion } from './core-security.mjs';
+import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 export const ZONE = 'research';
@@ -376,6 +377,8 @@ export function upsertContainerNodeTx(db, existing, spec, now, txId) {
   const legProps =
     legacyCol && !prevProps._legacy_collection ? { _legacy_collection: legacyCol, _legacy_id: spec.containerId } : {};
   const propsObj = { ...prevProps, ...spec.properties, tags, source: 'ai', ...legProps };
+  const said = { prevContent, prevProps, content: contentObj, props: propsObj, fallbackLayout };
+  if (repeatsCheckedContainer(existing, said)) return { action: 'update', node: existing };
   return existing
     ? updateContainerNodeTx(db, existing, spec, layout, contentObj, propsObj, now, txId)
     : insertContainerNodeTx(db, spec, layout, contentObj, propsObj, now, txId);

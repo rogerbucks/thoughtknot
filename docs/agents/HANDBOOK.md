@@ -135,6 +135,13 @@ engine, migrations, backup CLI, and tests check each change for you.
   [packages/thoughtknot/src/sqlite-migrations.mjs](../../packages/thoughtknot/src/sqlite-migrations.mjs). Migrations
   enforce SHA-256 checksum drift detection in `vault_meta` and create pre-migration encrypted `VACUUM INTO` snapshots
   (retaining the latest 3) before upgrading existing databases.
+  - All pending files run in one transaction, so a stop part-way leaves the vault at its old format.
+  - A file that only adds tables or columns should say so with `-- oldest_reader: N`, the oldest format whose app can
+    still open the vault. Without that line, older apps refuse the vault. Changing or removing anything old needs no
+    line. Both cases are tested in `test/going-back-to-an-older-app.test.mjs`.
+  - A new table or column needs a row in `test/full-vault-fixture.mjs`, and a new MCP tool needs its calls in
+    `test/assistant-boundaries.test.mjs`. The tests fail until they are there.
+  - `view_overrides` rows with an `owner_id` starting `app:` are kept for layout settings, not saved views.
 - **Batch writes and detect conflicts:** Wrap multi-row writes in `BEGIN IMMEDIATE ... COMMIT` through
   `StudioSqliteDb.writeImmediate` (which atomically bumps `vault_meta.change_seq`), and use `casUpdate` for optimistic
   `WHERE rev = ?` updates.

@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { repeatsCheckedRecord } from './checked-records.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
@@ -184,6 +185,7 @@ export class VaultStore {
     const stored = this._readFile(zone, collection, id);
     try {
       const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
+      if (source === 'ai' && repeatsCheckedRecord(stored, checked, zone)) return { status: 'saved', record: stored };
       this._writeFile(zone, collection, id, checked);
       this._syncIndexChange(zone, 'upsert', collection, id, checked);
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });

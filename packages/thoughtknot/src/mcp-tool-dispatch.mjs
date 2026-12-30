@@ -218,7 +218,7 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic, scope 
   });
   return okRes(
     id,
-    `Proposed note items/${recId} in research/ (trust_status="not checked").`,
+    `Proposed note items/${recId} in research/ (trust_status="${saved.record.trust_status}").`,
     compactWriteMeta('items', recId, existing ? 'update' : 'create', saved),
   );
 }
@@ -263,7 +263,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
     const saved = store.save({ zone: ZONE, collection: 'relations', id: recId, record, source: 'ai' });
     return okRes(
       id,
-      `Proposed connector relations/${recId} (${record.from} -> ${record.to}, trust_status="not checked").`,
+      `Proposed connector relations/${recId} (${record.from} -> ${record.to}, trust_status="${saved.record.trust_status}").`,
       compactWriteMeta('relations', recId, existing ? 'update' : 'create', saved),
     );
   }
