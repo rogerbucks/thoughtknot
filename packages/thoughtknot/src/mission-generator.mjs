@@ -4,6 +4,7 @@
 // Security/Trust invariant: every drafted record is ALWAYS stamped trust_status = "not checked".
 
 import { buildSpawnedRecord } from './publisher.mjs';
+import { Refusal } from './schema.mjs';
 
 function slugId(prefix, seed, idx) {
   const clean = String(seed || idx)
@@ -80,4 +81,24 @@ export function draftMissionFromResearch({ topic = 'workspace-main', items = [],
     risks,
     relations,
   };
+}
+
+/** Saves a draft. Its ids are always the same, so one the user deleted is met again: it and its links are left out. */
+export function saveMissionDraft(store, zone, draft) {
+  const isThere = (ref) => {
+    const [collection, id] = String(ref).split('/');
+    return !['goals', 'risks'].includes(collection) || Boolean(store.get(zone, collection, id));
+  };
+  for (const collection of ['goals', 'risks', 'relations']) {
+    for (const record of draft[collection]) {
+      if (collection === 'relations') {
+        if (store.get(zone, collection, record.id) || !isThere(record.from) || !isThere(record.to)) continue;
+      }
+      try {
+        store.save({ zone, collection, id: record.id, record, source: 'ai' });
+      } catch (err) {
+        if (!(err instanceof Refusal) || err.code !== 'already_exists') throw err;
+      }
+    }
+  }
 }

@@ -724,6 +724,65 @@ test('a deleted topic stays deleted, and notes can still be saved under its name
   assert.equal(store.get('research', 'topics', 'garden'), null);
 });
 
+test('a note taken out of its topic stays out when it is saved again, unless a note to put it in is named', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const propose = (more = {}) =>
+    app.call('thoughtknot_propose_note', { id: 'mulch', name: 'Mulch', note: 'Bark', topic: 'garden', ...more });
+  const places = () => store.list('research', 'placements').filter((p) => String(p.child_id).endsWith('mulch'));
+  await propose();
+  assert.equal(places().length, 1);
+  store.delete('research', 'placements', places()[0].id);
+  for (const { result } of [
+    await propose({ note: 'Straw' }),
+    await app.call('thoughtknot_app_save', {
+      collection: 'items',
+      record: { ...store.get('research', 'items', 'mulch'), note: 'Leaves', rev: 9 },
+    }),
+  ])
+    assert.equal(result.isError, undefined, JSON.stringify(result.content));
+  assert.equal(store.get('research', 'items', 'mulch').note, 'Leaves');
+  assert.equal(places().length, 0);
+  assert.equal((await propose({ parent_id: 'topics/garden' })).result.isError, undefined);
+  assert.equal(places().length, 1);
+});
+
+test('a page can shrink and grow again, and the log names the tool that removed its place', async (t) => {
+  const app = openApp(t);
+  const publish = (...ids) =>
+    app.call('thoughtknot_propose_page', {
+      id: 'weekly',
+      title: 'Weekly',
+      topic: 'garden',
+      placements: ids.map((id) => ({ store: 'items', id })),
+    });
+  for (const ids of [['roses', 'tulips'], ['roses'], ['roses', 'tulips'], ['roses'], ['roses', 'tulips']]) {
+    const { result } = await publish(...ids);
+    assert.equal(result.isError, undefined, JSON.stringify(result.content));
+    const shown = app.store.list('research', 'placements').filter((p) => p.page === 'weekly');
+    assert.deepEqual(shown.map((p) => p.el.id).toSorted(), ids.toSorted());
+  }
+  const removed = app.research().revisions.filter((r) => r.table_name === 'placements' && r.op === 'delete');
+  assert.deepEqual([...new Set(removed.map((r) => r.actor_kind))], ['ai']);
+});
+
+test('drafting a mission again leaves out what the user deleted and saves the rest', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  put(store, 'research', 'items', { id: 'lawn', kind: 'finding', name: 'Lawn', ...OFFICIAL });
+  put(store, 'research', 'items', { id: 'pond', kind: 'finding', name: 'Pond', ...OFFICIAL });
+  const draft = async () => (await app.call('thoughtknot_draft_mission', { topic: 'garden', save: true })).result;
+  const first = (await draft()).structuredContent;
+  assert.ok(first.goals.length > 1, 'more than one goal is drafted');
+  const [gone, kept] = first.goals.map((g) => g.id);
+  store.delete('research', 'goals', gone);
+  store.delete('research', 'relations', first.relations.find((r) => r.from.includes(kept) || r.to.includes(kept)).id);
+  const again = await draft();
+  assert.equal(again.isError, undefined, JSON.stringify(again.content));
+  assert.equal(store.get('research', 'goals', gone), null);
+  assert.ok(store.get('research', 'goals', kept));
+});
+
 test('a watcher leaves what the user deleted alone, and still does its job', async (t) => {
   const app = openApp(t);
   const { store } = app;

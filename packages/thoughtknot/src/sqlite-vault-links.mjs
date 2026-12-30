@@ -26,6 +26,7 @@ const BY_USER = new Set([
   'http_reference_cite',
   'http_watcher_config',
   'list_save',
+  'working_autorule_config',
 ]);
 
 /** Jobs that run by themselves, and may meet something the user deleted. They leave it in the bin and carry on. */

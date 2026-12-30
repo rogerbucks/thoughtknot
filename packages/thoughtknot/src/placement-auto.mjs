@@ -8,6 +8,16 @@ import { resolveVaultNodeId } from './sqlite-vault-links.mjs';
 const DEFAULT_TOPIC = 'workspace-main';
 const CONTAINER_COLLECTIONS = ['topics', 'pages', 'containers', 'sections', 'missions'];
 
+/** Whether a place with this id was taken away. Its id is not used again, so nothing the user removed returns. */
+export function wasPlaceRemoved(store, zone, id) {
+  const db = getSqliteDb(store, zone);
+  if (!db) return false;
+  const row = db.prepare(
+    "SELECT 1 FROM placements WHERE (id = ? OR json_extract(properties_json,'$._legacy_id') = ?) AND deleted_at IS NOT NULL",
+  );
+  return Boolean(row.get(id, id));
+}
+
 function getSqliteDb(store, zone) {
   if (!store?.isSqliteBacked || !store?.coordinator) return null;
   const handle = zone === 'private' ? store.coordinator.privateDb : store.coordinator.researchDb;
@@ -172,7 +182,11 @@ export function upsertAutoItemPlacement(
     return store.save({ zone, collection: 'placements', id: existing.id, record: updated, source }).record;
   }
 
-  const plcId = autoPlacementId(parentKey, String(itemId));
+  const usualId = autoPlacementId(parentKey, String(itemId));
+  const removed = wasPlaceRemoved(store, zone, usualId);
+  // Saving an item again does not put it back in its topic once it was taken out. Naming a note to put it in does.
+  if (removed && !cleanParent) return null;
+  const plcId = removed ? autoPlacementId(parentKey, crypto.randomUUID()) : usualId;
   const record = {
     id: plcId,
     parent_id: rawParent,
@@ -260,6 +274,10 @@ export function backfillTopicPlacements(store, { zone = 'research', source = 'sy
       ...(isFiniteNum(item.y) ? { y: item.y } : {}),
       rev: 1,
     };
+    if (wasPlaceRemoved(store, zone, plcId)) {
+      skipped.push({ itemId, topic: topicId, reason: 'taken_out' });
+      continue;
+    }
     if (!dryRun) store.save({ zone, collection: 'placements', id: plcId, record, source });
     createdPlacements.push(record);
     placedKeys.add(itemId);

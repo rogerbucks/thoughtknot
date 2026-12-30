@@ -2,7 +2,7 @@
 import { handleConnectionTestTool } from './connection-test.mjs';
 import { handleFeedToolCall } from './feed-mcp.mjs';
 import { runIntake } from './intake.mjs';
-import { draftMissionFromResearch } from './mission-generator.mjs';
+import { draftMissionFromResearch, saveMissionDraft } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
 import { handlePublisherToolCall } from './publisher-mcp.mjs';
 import { composePage } from './publisher.mjs';
@@ -294,12 +294,7 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
       items: store.list(ZONE, 'items'),
       questions: store.list(ZONE, 'questions'),
     });
-    if (args.save) {
-      for (const g of draft.goals) store.save({ zone: ZONE, collection: 'goals', id: g.id, record: g, source: 'ai' });
-      for (const r of draft.risks) store.save({ zone: ZONE, collection: 'risks', id: r.id, record: r, source: 'ai' });
-      for (const rel of draft.relations)
-        store.save({ zone: ZONE, collection: 'relations', id: rel.id, record: rel, source: 'ai' });
-    }
+    if (args.save) saveMissionDraft(store, ZONE, draft);
     return okRes(
       id,
       `Drafted ${draft.goals.length} goal(s) and ${draft.risks.length} risk(s) from ${draft.sourceOfficialCount} official finding(s) (all trust_status="not checked").`,
