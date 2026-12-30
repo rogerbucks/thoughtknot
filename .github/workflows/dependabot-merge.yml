@@ -4,10 +4,12 @@ name: Auto-merge
 # other pull request turns auto-merge on once its full CI run is green (AGENTS.md), so this does the same for
 # Dependabot's. GitHub merges it as a merge commit once every required check passes; a red one waits for a person.
 # The gates stay: a version update waits seven days after publication (.github/dependabot.yml), dependency review
-# fails a package with a known advisory, and the lint job checks npm signatures. This checks nothing out and runs
-# no code from the pull request. Pattern: GitHub's "Automate Dependabot with Actions" guide.
+# fails a package with a known advisory, and the lint job checks npm signatures. This runs no code from
+# the pull request. Pattern: GitHub's "Automate Dependabot with Actions" guide.
 # The owner's own pull requests, once out of draft, get the same: the merge
 # commit then names the bot, not a person, and a red check still waits for a person.
+# One that touches a risky area (scripts/review-gate.mjs) is labelled awaiting-review instead, and claude-review.yml
+# turns its auto-merge on once the review of its newest commit has passed (#3294).
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
@@ -35,6 +37,11 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # main's own copy of the risky list, so no code from the pull request runs with this job's token
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
       # While CI on main fails, a pull request waits, labelled held-main-red, unless it is labelled fixes-main. The
       # Main after merge workflow turns its auto-merge on once main passes again.
       - name: Turn auto-merge on, as a merge commit, so the pull request merges when CI is green
@@ -43,7 +50,29 @@ jobs:
           PR: ${{ github.event.pull_request.html_url }}
           N: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
+          set -o pipefail
+          # Dependabot's runs get no review, and its own gates are above
+          if [ "$AUTHOR" != 'dependabot[bot]' ]; then
+            risky=true
+            if [ -f scripts/review-gate.mjs ]; then
+              risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
+            fi
+            if [ "$risky" = true ]; then
+              # off first, then checked, so a failure here can never leave it able to merge
+              gh pr merge "$N" --repo "$REPO" --disable-auto || echo "auto-merge was not on"
+              on=$(gh api "repos/$REPO/pulls/$N" --jq '.auto_merge != null')
+              if [ "$on" != false ]; then
+                echo "::error::auto-merge is still on for a risky change; turn it off by hand"
+                exit 1
+              fi
+              gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=awaiting-review' --silent
+              echo "this touches a risky area, so it waits for the review"
+              exit 0
+            fi
+            gh api -X DELETE "repos/$REPO/issues/$N/labels/awaiting-review" --silent || echo "no awaiting-review label"
+          fi
           state=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and (.conclusion == "success" or .conclusion == "failure"))][0].conclusion // "none"')
           fix=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "fixes-main")')
           if [ "$state" = failure ] && [ "$fix" = false ]; then

@@ -43,8 +43,9 @@ The tools cannot talk directly, so GitHub is the shared channel.
 
 ## Reviews
 
-- **Claude's review** runs once on each pull request that changes more than docs, when it is ready
-  (`claude-review.yml`). It is advice, not a gate.
+- **Claude's review** runs on each pull request that changes more than docs, when it is ready
+  (`claude-review.yml`). It is advice, except in the risky areas listed in `scripts/review-gate.mjs`, where it runs
+  again on each push and nothing merges until it passes.
 - **High-risk PRs need fresh eyes before marking ready:** before marking ready any PR touching SQLCipher/migrations,
   Tier 1 (`private.sqlite`), auth/passkeys, MCP scope/tokens, watchers, or backup/restore, run
   `.claude/agents/reviewer.md` (`model: opus`, `effort: high`) — or ask Antigravity for an independent second opinion.
