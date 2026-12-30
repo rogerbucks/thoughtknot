@@ -896,7 +896,7 @@
         const rows = [
           ['oMLX Vision URL', ro.omlxUrl || 'http://127.0.0.1:8080/v1'],
           ['Fastmail Mailbox', ro.fastmailMailbox || 'References'],
-          ['SQLCipher Endpoint', ro.sqlcipherUrl || 'Embedded SQLCipher 4'],
+          ['Database', ro.sqlcipherUrl ? ro.sqlcipherUrl : 'Embedded SQLCipher 4'],
         ];
         for (const [k, v] of rows) {
           const r = mk(doc, 'div', 'tk-settings-row');
@@ -1062,33 +1062,55 @@
       connectorsHost.textContent = '';
       const endCard = mk(doc, 'div', 'tk-settings-card');
       endCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Database & Local AI Endpoints'));
-      const fSqlUrl = buildLabeledInput(doc, {
-        id: 'settings-sqlcipher-url',
-        label: 'SQLCipher Daemon URL',
-        value: cfg.sqlcipherUrl || 'http://127.0.0.1:8788',
-        placeholder: 'http://127.0.0.1:8788',
-        hint: 'Optional HTTP daemon URL for live Mission stores (embedded SQLCipher 4 runs automatically when local DB exists).',
-      });
-      const testSqlCipher = createConnectionTestControl(doc, {
-        api: hostApi,
-        activeControllers,
-        connector: 'sqlcipher',
-        buttonLabel: 'Test SQLCipher Connection',
-        getPayload: () => ({
-          url: fSqlUrl.inp.value.trim(),
-          token: secretInputs.get('sqlcipherToken')?.value.trim() || undefined,
-          useSavedSecret: !pendingClears.has('sqlcipherToken'),
-        }),
-      });
+      const remoteSqlCipherUrl = String(cfg.sqlcipherUrl || '').trim();
+      const hasRemoteSqlCipher = remoteSqlCipherUrl.length > 0;
+      let fSqlUrl = null;
       const sqlBlock = mk(doc, 'div', 'tk-settings-field');
-      sqlBlock.append(fSqlUrl.wrap, testSqlCipher);
-      tagSearchable(sqlBlock, {
-        tabId: 'connectors',
-        section: 'Database & Local AI',
-        label: 'SQLCipher Daemon URL',
-        hint: 'Endpoint and Test SQLCipher Connection check',
-        keywords: 'sqlcipher daemon url database encrypted port 8788 test connection',
-      });
+      if (hasRemoteSqlCipher) {
+        fSqlUrl = buildLabeledInput(doc, {
+          id: 'settings-sqlcipher-url',
+          label: 'SQLCipher Daemon URL',
+          value: remoteSqlCipherUrl,
+          placeholder: 'http://127.0.0.1:8788',
+          hint: 'Legacy remote HTTP daemon URL for live Mission stores (embedded SQLCipher 4 runs automatically when cleared).',
+        });
+        const testSqlCipher = createConnectionTestControl(doc, {
+          api: hostApi,
+          activeControllers,
+          connector: 'sqlcipher',
+          buttonLabel: 'Test SQLCipher Connection',
+          getPayload: () => ({
+            url: fSqlUrl.inp.value.trim(),
+            token: secretInputs.get('sqlcipherToken')?.value.trim() || undefined,
+            useSavedSecret: !pendingClears.has('sqlcipherToken'),
+          }),
+        });
+        sqlBlock.append(fSqlUrl.wrap, testSqlCipher);
+        tagSearchable(sqlBlock, {
+          tabId: 'connectors',
+          section: 'Database & Local AI',
+          label: 'SQLCipher Daemon URL',
+          hint: 'Legacy remote endpoint and Test SQLCipher Connection check',
+          keywords: 'sqlcipher daemon url database encrypted port 8788 test connection',
+        });
+      } else {
+        const dbRow = mk(doc, 'div', 'tk-settings-row');
+        dbRow.append(
+          mk(doc, 'span', 'tk-settings-label', 'Database'),
+          mk(doc, 'span', 'tk-settings-badge is-ok', 'Embedded SQLCipher 4 (active locally)'),
+        );
+        sqlBlock.append(
+          dbRow,
+          mk(doc, 'span', 'tk-settings-hint', 'Encrypted local SQLCipher 4 runs automatically inside ThoughtKnot.'),
+        );
+        tagSearchable(sqlBlock, {
+          tabId: 'connectors',
+          section: 'Database & Local AI',
+          label: 'Database Embedded SQLCipher 4 (active locally)',
+          hint: 'Local encrypted database runs automatically inside ThoughtKnot',
+          keywords: 'sqlcipher database embedded local encrypted',
+        });
+      }
 
       const fOmlxUrl = buildLabeledInput(doc, {
         id: 'settings-omlx-url',
@@ -1248,9 +1270,11 @@
         ),
       );
 
+      const showSqlCipherSecret = hasRemoteSqlCipher || Boolean(secrets.sqlcipherToken?.configured);
+      const builtinSecretMeta = SECRET_META.filter((m) => m.key !== 'sqlcipherToken' || showSqlCipherSecret);
       const extraKeys = Object.keys(secrets).filter((k) => !SECRET_META.some((m) => m.key === k));
       const allSecretRows = [
-        ...SECRET_META,
+        ...builtinSecretMeta,
         ...extraKeys.map((key) => ({
           key,
           label: `Custom Secret: ${key}`,
@@ -1357,7 +1381,7 @@
       for (const el of [
         fVault.inp,
         fStepIn,
-        fSqlUrl.inp,
+        fSqlUrl?.inp,
         fOmlxUrl.inp,
         fOmlxWait.inp,
         fMailbox.inp,
@@ -1366,6 +1390,7 @@
         fTlsCert.inp,
         fTlsKey.inp,
       ]) {
+        if (!el) continue;
         el.addEventListener('input', () => markDirty(true));
         el.addEventListener('change', () => markDirty(true));
       }
@@ -1415,24 +1440,25 @@
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean);
+        const nextSettings = {
+          vaultRoot: st.fVault.inp.value.trim(),
+          omlxUrl: st.fOmlxUrl.inp.value.trim(),
+          omlxStartupWaitSec:
+            st.fOmlxWait.inp.value.trim() === ''
+              ? 30
+              : Math.max(0, Math.min(120, Math.round(Number(st.fOmlxWait.inp.value)))),
+          tlsCertPath: st.fTlsCert.inp.value.trim(),
+          tlsKeyPath: st.fTlsKey.inp.value.trim(),
+          stepInOnDoubleClick: Boolean(st.fStepIn.checked),
+          fastmailMailbox: st.fMailbox.inp.value.trim() || 'References',
+          fastmailSessionUrl: st.fJmapUrl.inp.value.trim(),
+          tier1Markers: markers,
+        };
+        if (st.fSqlUrl) nextSettings.sqlcipherUrl = st.fSqlUrl.inp.value.trim();
         const updated = await hostApi('/api/host/settings', {
           method: 'PUT',
           body: {
-            settings: {
-              vaultRoot: st.fVault.inp.value.trim(),
-              sqlcipherUrl: st.fSqlUrl.inp.value.trim(),
-              omlxUrl: st.fOmlxUrl.inp.value.trim(),
-              omlxStartupWaitSec:
-                st.fOmlxWait.inp.value.trim() === ''
-                  ? 30
-                  : Math.max(0, Math.min(120, Math.round(Number(st.fOmlxWait.inp.value)))),
-              tlsCertPath: st.fTlsCert.inp.value.trim(),
-              tlsKeyPath: st.fTlsKey.inp.value.trim(),
-              stepInOnDoubleClick: Boolean(st.fStepIn.checked),
-              fastmailMailbox: st.fMailbox.inp.value.trim() || 'References',
-              fastmailSessionUrl: st.fJmapUrl.inp.value.trim(),
-              tier1Markers: markers,
-            },
+            settings: nextSettings,
             secrets: nextSecrets,
             clearSecrets: [...st.pendingClears],
           },

@@ -26,7 +26,7 @@ const SETTINGS_AAD_ID = 'secrets';
 const DEFAULT_SETTINGS = Object.freeze({
   vaultRoot: '',
   mcpBridgeJsPath: '',
-  sqlcipherUrl: 'http://127.0.0.1:8788',
+  sqlcipherUrl: '',
   fastmailSessionUrl: 'https://api.fastmail.com/jmap/session',
   fastmailMailbox: 'References',
   omlxUrl: 'http://127.0.0.1:8080/v1',

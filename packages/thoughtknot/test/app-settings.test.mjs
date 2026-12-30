@@ -34,6 +34,7 @@ test('AppSettingsStore seals secrets with AES-256-GCM, hides raw values in snaps
   try {
     const provider = makeMemoryKeyProvider();
     const store = new AppSettingsStore({ configDir: cfgDir, keyProvider: provider });
+    assert.equal(store.getSettings().sqlcipherUrl, '');
     const fmVal = ['fm', 'readonly', 'value', '987'].join('-');
     const customVal = ['custom', 'connector', 'val', '456'].join('-');
 
