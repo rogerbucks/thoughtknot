@@ -399,7 +399,7 @@ test('external-research enforces fail-closed vault-id, zero ambient config, read
 
     // Initialize omits resources capability; resources/* are rejected.
     const init = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
-    assert.deepEqual(init.result.capabilities, { tools: {} });
+    assert.deepEqual(init.result.capabilities, { tools: { listChanged: true } });
     const rl = await handler.handleRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list', params: {} });
     assert.equal(rl.error.code, -32601);
     const rr = await handler.handleRequest({
