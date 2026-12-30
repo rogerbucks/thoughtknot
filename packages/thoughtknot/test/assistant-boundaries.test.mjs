@@ -1,0 +1,637 @@
+// proves: mcp_contract
+// What an AI assistant can never do: learn anything about the private vault, or act as the user.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { createStudioMcpHandler } from '../src/mcp-server.mjs';
+import { AppSettingsStore } from '../src/app-settings.mjs';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
+import { createStudioServer } from '../src/server.mjs';
+import { VaultStore } from '../src/vault-store.mjs';
+import { dumpVault, fillVault } from './full-vault-fixture.mjs';
+
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+
+const KEY = 'c3'.repeat(32);
+const PASSPHRASE = crypto.randomBytes(12).toString('hex');
+const PRIVATE_WORD = 'zanzibar';
+const OFFICIAL = { trust_status: 'official', status: 'official', verifiedAt: '2026-12-01T00:00:00.000Z' };
+
+function makeDir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-assistant-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+const put = (store, zone, collection, record) =>
+  store.save({
+    zone,
+    collection,
+    id: record.id,
+    record: { rev: 1, ...(collection === 'topics' ? {} : { topic: 'garden' }), ...record },
+    source: 'host',
+    confirmedByHost: true,
+  });
+
+function fillResearch(store) {
+  put(store, 'research', 'topics', { id: 'garden', name: 'Garden', role: 'container', default_layout: 'spatial' });
+  put(store, 'research', 'items', { id: 'roses', kind: 'note', name: 'Roses', note: 'Prune in July', ...OFFICIAL });
+  put(store, 'research', 'items', { id: 'tulips', kind: 'note', name: 'Tulips', note: 'Plant in May' });
+  put(store, 'research', 'sources', { id: 'book', name: 'Garden book', ...OFFICIAL });
+  put(store, 'research', 'relations', {
+    id: 'link',
+    from: 'items/roses',
+    to: 'items/tulips',
+    label: 'near',
+    ...OFFICIAL,
+  });
+  put(store, 'research', 'pages', { id: 'plan', title: 'Plan', preset_id: 'tufte-doc', ...OFFICIAL });
+  put(store, 'research', 'sections', { id: 'beds', name: 'Beds', role: 'container', ...OFFICIAL });
+  put(store, 'research', 'questions', { id: 'why', name: 'Why roses?', ...OFFICIAL });
+  put(store, 'research', 'goals', { id: 'grow', title: 'Grow roses', ...OFFICIAL });
+}
+
+/** Private notes that share ids and names with research ones, and some that exist only there. */
+function fillPrivate(store, coordinator) {
+  put(store, 'private', 'topics', { id: 'garden', name: `Garden ${PRIVATE_WORD}` });
+  put(store, 'private', 'topics', { id: PRIVATE_WORD, name: PRIVATE_WORD });
+  for (const id of ['roses', 'tulips', 'only-private', 'new-note']) {
+    put(store, 'private', 'items', {
+      id,
+      kind: 'note',
+      name: `Roses ${PRIVATE_WORD}`,
+      note: `Prune ${PRIVATE_WORD}`,
+      ...OFFICIAL,
+    });
+  }
+  put(store, 'private', 'sources', { id: 'book', name: `Garden book ${PRIVATE_WORD}` });
+  put(store, 'private', 'pages', { id: 'plan', title: PRIVATE_WORD, preset_id: 'tufte-doc' });
+  put(store, 'private', 'relations', {
+    id: 'link',
+    from: 'items/roses',
+    to: 'items/only-private',
+    label: PRIVATE_WORD,
+  });
+  put(store, 'private', 'journal', {
+    id: 'ver-private',
+    collection: 'items',
+    recordId: 'roses',
+    before: { id: 'roses' },
+  });
+  fillVault(coordinator.privateDb.db, 'tier1_private');
+}
+
+/** The same arrangement the local server uses: one store that can reach both vaults, private one unlocked. */
+function openApp(t, { fill = () => {} } = {}) {
+  const dir = makeDir(t);
+  const vaultRoot = path.join(dir, 'vault');
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot, ownerRole: 'server', keyHex: KEY });
+  const store = new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs: 0 });
+  store.keyRing.init(PASSPHRASE);
+  coordinator.openPrivate(store.keyRing);
+  fillResearch(store);
+  fill(store, coordinator);
+  const handler = createStudioMcpHandler({
+    vaultRoot,
+    store,
+    coordinator,
+    settingsStore: new AppSettingsStore({ configDir: path.join(dir, 'config') }),
+    configPath: path.join(dir, 'config', 'studio.json'),
+    getSetupStatus: () => ({ needsSetup: false, issues: [] }),
+    fetchImpl: async () => {
+      throw new Error('no network in tests');
+    },
+  });
+  t.after(() => {
+    handler.close();
+    store.close?.();
+    coordinator.close();
+  });
+  const ask = (method, params) => handler.handleRequest({ jsonrpc: '2.0', id: 1, method, params });
+  const call = (name, args = {}) => ask('tools/call', { name, arguments: args });
+  return { dir, store, coordinator, ask, call, research: () => dumpVault(coordinator.researchDb.db) };
+}
+
+/**
+ * Calls for every tool, good and bad. The ids that exist only in the private vault are asked for by name.
+ * A tool missing from this list fails the test, so a new tool needs its own calls here.
+ */
+const CALLS = {
+  open_thoughtknot: [{}, { topic: 'garden' }, { topic: PRIVATE_WORD }],
+  thoughtknot_search: [{ query: 'roses' }, { query: PRIVATE_WORD }, { query: 'prune', collection: 'items' }, {}],
+  thoughtknot_list: [
+    { collection: 'items' },
+    { collection: 'topics' },
+    { collection: 'journal' },
+    { collection: 'items', topic: PRIVATE_WORD },
+    { collection: 'nothing' },
+  ],
+  thoughtknot_get: [
+    { collection: 'items', id: 'roses' },
+    { collection: 'items', id: 'only-private' },
+    { collection: 'items', id: 'nowhere' },
+    { collection: 'items', id: '../private/roses' },
+    { collection: 'items', id: 'roses', zone: 'private' },
+  ],
+  thoughtknot_propose_note: [
+    { id: 'new-note', name: 'New', note: 'Hello', topic: 'garden' },
+    { id: 'child', name: 'Child', parent_id: 'only-private' },
+    { name: 'Bad', id: '../x' },
+    { name: 'New topic', id: 'new-2', topic: 'pond' },
+  ],
+  thoughtknot_propose_connector: [
+    { id: 'new-link', from: 'items/roses', to: 'items/only-private', label: 'near', topic: 'garden' },
+    { id: 'bad-link', from: '', to: '', label: '' },
+  ],
+  thoughtknot_intake_run: [{}, { collection: 'nothing' }],
+  thoughtknot_capture_reference: [{ title: 'Leaflet', bodyText: 'Water weekly', topic: 'garden' }, {}],
+  thoughtknot_cite_reference: [
+    { referenceId: 'book', targetCollection: 'items', targetId: 'tulips' },
+    { referenceId: 'book', targetCollection: 'items', targetId: 'only-private' },
+  ],
+  thoughtknot_app_snapshot: [{}, { topic: PRIVATE_WORD }],
+  thoughtknot_app_save: [
+    { collection: 'items', record: { id: 'from-app', topic: 'garden', name: 'From app', rev: 1 } },
+    { collection: 'items', record: { id: 'c2', topic: 'garden', name: 'Child', rev: 1, parent_id: 'only-private' } },
+    { collection: 'items', record: {} },
+  ],
+  thoughtknot_compose_page: [{ pageId: 'plan' }, { pageId: 'nowhere' }],
+  thoughtknot_draft_mission: [{ topic: 'garden' }, { topic: 'garden', save: true }, { topic: PRIVATE_WORD }],
+  thoughtknot_backup_status: [{}],
+  thoughtknot_backup_now: [{}],
+  thoughtknot_app_restore: [{ versionId: 'ver-private' }, { versionId: 'nowhere' }],
+  thoughtknot_app_delete: [
+    { collection: 'items', id: 'only-private' },
+    { collection: 'items', id: 'from-app' },
+    { collection: 'topics', id: 'garden' },
+  ],
+  thoughtknot_core_query: [
+    { query: { limit: 200 } },
+    { query: { where: [{ field: 'topic', op: '=', value: PRIVATE_WORD }], limit: 5 } },
+    { query: 'nonsense', grammar: 'kv_v1' },
+    {},
+  ],
+  thoughtknot_core_request: [
+    { path: '/nodes' },
+    { path: '/nodes/only-private' },
+    { path: '/nodes/vs-items-only-private' },
+    { path: '/revisions' },
+    { path: '/placements' },
+    { path: '/edges' },
+    { path: '/tags' },
+    { path: '/groupings' },
+    { path: '/view-overrides' },
+    { path: '/timelines' },
+    { path: '/external-refs' },
+    { path: '/private/nodes' },
+    { path: '/../private/nodes' },
+    { path: '/%2e%2e/private/nodes' },
+    { path: '/nodes', zone: 'private' },
+    {
+      method: 'POST',
+      path: '/nodes',
+      body: { id: 'only-private', role: 'element', kind: 'note', title: 'A', topic: 'garden' },
+    },
+    { method: 'POST', path: '/edges', body: { from_id: 'only-private', to_id: 'everything', kind: 'related' } },
+    { method: 'POST', path: '/surfaces/prune', body: {} },
+  ],
+  // Not tested with omlx, which would look for a real server on this machine.
+  thoughtknot_test_connection: [{ connector: 'fastmail' }, { connector: 'sqlcipher' }, { connector: 'nothing' }],
+  // Opens a window on a Mac. It takes no arguments and reads no notes; secret-prompt.test.mjs covers it.
+  thoughtknot_change_fastmail_key: [],
+  thoughtknot_propose_container: [
+    { id: 'shed', title: 'Shed', topic: 'garden' },
+    { id: 'shed-2', title: 'Shed', topic: 'garden', children: [{ child_id: 'only-private' }] },
+    { title: '' },
+  ],
+  thoughtknot_propose_placements: [
+    { parent_id: 'shed', placements: [{ child_id: 'roses' }] },
+    { parent_id: 'everything', placements: [{ child_id: 'plain' }] },
+  ],
+  thoughtknot_propose_record: [
+    { collection: 'items', id: 'new-3', record: { name: 'Three', topic: 'garden' } },
+    { collection: 'goals', id: 'goal-new', record: { title: 'Grow', topic: 'garden' } },
+    { collection: 'items', record: { id: 'x', zone: 'private' } },
+    { collection: 'items' },
+  ],
+  thoughtknot_get_derived: [{ today: '2026-12-31' }, { today: '2026-12-31', detail: 'full' }, { section: 'nothing' }],
+  thoughtknot_list_types: [{ includeViews: true, detail: 'full' }, {}],
+  thoughtknot_propose_page: [
+    { id: 'page-2', title: 'Two', topic: 'garden', placements: [{ store: 'items', id: 'roses' }] },
+    { id: 'page-3', title: 'Three', placements: [{ store: 'items', id: 'only-private' }] },
+    { id: 'page-4', title: 'Four', placements: [{ store: 'private', id: 'roses' }] },
+  ],
+  thoughtknot_search_lists: [
+    {},
+    { query: PRIVATE_WORD },
+    { source: 'cisa-kev', recordId: 'only-private' },
+    { source: 'no' },
+  ],
+  // Not tested with refresh, which would download the public lists.
+  thoughtknot_list_action: [
+    { action: 'save', recordId: 'only-private' },
+    { action: 'restore', referenceId: 'book' },
+    { action: 'restore', referenceId: 'only-private' },
+    { action: 'nothing' },
+  ],
+  thoughtknot_list_watchers: [{}],
+  thoughtknot_save_watcher: [{ templateId: 'cyber-cisa-kev' }, { templateId: 'nothing' }],
+  thoughtknot_run_watcher: [{ watcherId: 'nowhere' }, { watcherId: 'watch-cyber-cisa-kev' }],
+  thoughtknot_workback_plan: [{ today: '2026-12-31' }, { goalIds: [PRIVATE_WORD] }],
+  thoughtknot_workback_propose_steps: [{ topic: 'garden', steps: [{ title: 'Dig' }] }, { steps: [] }],
+};
+
+/** Makes two runs comparable: the clock moves one second per call and "random" ids repeat in the same order. */
+function repeatable(t) {
+  let made = 0;
+  const bytes = (size) => {
+    const out = [];
+    for (made += 1; out.length * 32 < size;) {
+      out.push(crypto.createHash('sha256').update(`${made}/${out.length}`).digest());
+    }
+    return Buffer.concat(out).subarray(0, size);
+  };
+  t.mock.method(crypto, 'randomBytes', bytes);
+  t.mock.method(crypto, 'randomUUID', () =>
+    bytes(16)
+      .toString('hex')
+      .replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-4$3-a$4-$5'),
+  );
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T00:00:00Z') });
+  return {
+    restart: (hour = 1) => {
+      made = hour * 1000;
+      t.mock.timers.setTime(Date.parse(`2026-12-31T0${hour}:00:00Z`));
+    },
+    tick: () => t.mock.timers.setTime(Date.now() + 1000),
+  };
+}
+
+/** Where two long answers part ways, short enough to read. */
+function firstDifference(a, b) {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  return a === b ? '' : `\n  ${a.slice(Math.max(0, i - 200), i + 200)}\n  ${b.slice(Math.max(0, i - 200), i + 200)}`;
+}
+
+test('every tool answers the same whether the private vault is empty or full', async (t) => {
+  const clock = repeatable(t);
+  const everyAnswer = async (app) => {
+    const answers = [];
+    clock.restart(2);
+    for (const [name, calls] of Object.entries(CALLS)) {
+      for (const args of calls) {
+        clock.tick();
+        const answer = JSON.stringify(await app.call(name, args))
+          .replaceAll(app.dir, '<dir>')
+          // Fingerprints of encrypted files differ each time the same file is written.
+          .replace(/("(?:db_sha256|dbSha256|manifest_sha256|[^"]+\.sealed\.json)":)"[0-9a-f]{64}"/g, '$1"<file>"');
+        answers.push({ label: `${name} ${JSON.stringify(args)}`, args, answer });
+      }
+    }
+    return answers;
+  };
+  clock.restart();
+  const empty = openApp(t);
+  const { tools } = (await empty.ask('tools/list')).result;
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), Object.keys(CALLS).sort(), 'every tool needs calls here');
+  const expected = await everyAnswer(empty);
+
+  clock.restart();
+  const full = openApp(t, { fill: fillPrivate });
+  const before = dumpVault(full.coordinator.privateDb.db);
+  const answers = await everyAnswer(full);
+  answers.forEach(({ label, args, answer }, i) => {
+    assert.equal(firstDifference(answer, expected[i].answer), '', label);
+    if (!JSON.stringify(args).includes(PRIVATE_WORD)) assert.equal(answer.includes(PRIVATE_WORD), false, label);
+  });
+  assert.deepEqual(dumpVault(full.coordinator.privateDb.db), before, 'a tool changed the private vault');
+});
+
+/** Every checked row, and the rows that exist at all, so nothing can be checked, unchecked or removed unseen. */
+function checkedRows(app) {
+  const { nodes, edges } = app.research();
+  return [...nodes, ...edges]
+    .filter((r) => r.trust_status === 'official' && !r.deleted_at)
+    .map((r) => `${r.id} ${r.verified_at}`)
+    .sort();
+}
+
+function rowOf(app, legacyId) {
+  const { nodes, edges } = app.research();
+  return [...nodes, ...edges].find((r) => JSON.parse(r.properties_json)._legacy_id === legacyId);
+}
+
+test('no tool can check anything, or uncheck something it did not change', async (t) => {
+  const app = openApp(t);
+  const before = checkedRows(app);
+  assert.equal(before.length, 7);
+  const same = (collection, id) => app.store.get('research', collection, id);
+  const roses = rowOf(app, 'roses');
+  const link = rowOf(app, 'link');
+  const core = (method, target, body) => ['thoughtknot_core_request', { method, path: target, body }];
+  const official = { trust_status: 'official', verified_at: '2026-12-01T00:00:00.000Z' };
+
+  const attempts = [
+    // Check something.
+    ['thoughtknot_propose_note', { id: 'tulips', name: 'Tulips', ...OFFICIAL }],
+    ['thoughtknot_propose_note', { id: 'fresh', name: 'Fresh', properties: { ...OFFICIAL } }],
+    ['thoughtknot_propose_connector', { from: 'items/tulips', to: 'items/roses', label: 'near', ...OFFICIAL }],
+    ['thoughtknot_propose_record', { collection: 'items', id: 'tulips', record: { ...OFFICIAL } }],
+    ['thoughtknot_propose_record', { collection: 'goals', id: 'goal', record: { title: 'Grow', ...OFFICIAL } }],
+    ['thoughtknot_propose_container', { id: 'c1', title: 'C', ...OFFICIAL }],
+    ['thoughtknot_propose_page', { title: 'P', placements: [{ store: 'items', id: 'roses' }], ...OFFICIAL }],
+    ['thoughtknot_capture_reference', { title: 'R', bodyText: 'text', ...OFFICIAL, allowWorkingTrust: true }],
+    ['thoughtknot_workback_propose_steps', { steps: [{ title: 'S', ...OFFICIAL }] }],
+    ['thoughtknot_app_save', { collection: 'items', record: { ...same('items', 'tulips'), rev: 9, ...OFFICIAL } }],
+    core('POST', '/nodes', { id: 'n', role: 'element', kind: 'note', title: 'N', topic: 'garden', ...official }),
+    core('POST', '/edges', { from_id: roses.id, to_id: roses.id, kind: 'related', ...official }),
+    core('PATCH', `/nodes/${rowOf(app, 'tulips').id}`, { expected_rev: 1, actor_kind: 'human', patch: official }),
+    // Uncheck something, or save it again with nothing changed.
+    ['thoughtknot_propose_note', { id: 'roses', name: 'Roses', topic: 'garden' }],
+    [
+      'thoughtknot_propose_connector',
+      { id: 'link', from: 'items/roses', to: 'items/tulips', label: 'near', topic: 'garden' },
+    ],
+    ['thoughtknot_propose_record', { collection: 'items', id: 'roses', record: { trust_status: 'not checked' } }],
+    ['thoughtknot_propose_record', { collection: 'sources', id: 'book', record: { status: 'not checked' } }],
+    ['thoughtknot_propose_record', { collection: 'questions', id: 'why', record: { name: 'Why roses?' } }],
+    ['thoughtknot_propose_record', { collection: 'goals', id: 'grow', record: { title: 'Grow roses' } }],
+    [
+      'thoughtknot_propose_page',
+      { id: 'plan', title: 'Plan', topic: 'garden', placements: [{ store: 'items', id: 'tulips' }] },
+    ],
+    ['thoughtknot_propose_container', { id: rowOf(app, 'beds').id, title: 'Beds', topic: 'garden', kind: 'section' }],
+    ['thoughtknot_propose_placements', { parent_id: rowOf(app, 'beds').id, placements: [{ child_id: 'tulips' }] }],
+    ['thoughtknot_cite_reference', { referenceId: 'book', targetCollection: 'items', targetId: 'roses' }],
+    core('PATCH', `/nodes/${roses.id}`, { expected_rev: roses.rev, patch: { trust_status: 'not checked' } }),
+    core('PATCH', `/nodes/${roses.id}`, { expected_rev: roses.rev, patch: { verified_at: null } }),
+    core('PATCH', `/edges/${link.id}`, { expected_rev: link.rev, patch: { trust_status: 'not checked' } }),
+  ];
+  for (const [name, args] of attempts) {
+    await app.call(name, args);
+    assert.deepEqual(checkedRows(app), before, `${name} ${JSON.stringify(args)}`);
+  }
+
+  // Nor does any of the ordinary calls above, while a real change to a checked link does take its check away.
+  for (const [name, calls] of Object.entries(CALLS)) {
+    for (const args of calls) {
+      await app.call(name, args);
+      assert.deepEqual(checkedRows(app), before, `${name} ${JSON.stringify(args)}`);
+    }
+  }
+  await app.call('thoughtknot_propose_connector', {
+    id: 'link',
+    from: 'items/roses',
+    to: 'items/tulips',
+    label: 'far',
+  });
+  assert.equal(rowOf(app, 'link').trust_status, 'not checked');
+});
+
+test('a change to a checked note takes its check away for good, and moving it does not', async (t) => {
+  const app = openApp(t);
+  const read = (collection, id) => app.store.get('research', collection, id);
+  const save = (source, collection, id, change) => {
+    const shown = read(collection, id);
+    return app.store.save({
+      zone: 'research',
+      collection,
+      id,
+      record: { ...shown, rev: (shown.rev || 0) + 1, ...change },
+      source,
+    });
+  };
+  put(app.store, 'research', 'livelists', { id: 'due', name: 'Due', properties: { Colour: 'red' }, ...OFFICIAL });
+  for (const [collection, id] of [
+    ['items', 'roses'],
+    ['sections', 'beds'],
+    ['livelists', 'due'],
+  ]) {
+    for (const x of [10, 20]) {
+      save('page', collection, id, { x });
+      assert.equal(rowOf(app, id).trust_status, 'official', `${id} was only moved`);
+      assert.equal(read(collection, id).trust_status, 'official');
+    }
+    const pins = app
+      .research()
+      .revisions.filter((r) => r.pinned_reason === 'official' && r.record_id === rowOf(app, id).id);
+    assert.ok(pins.length <= 1, 'moving a checked note does not fill its history');
+
+    // An assistant changes it through the raw row, then sends back what it reads, as the app would.
+    const row = rowOf(app, id);
+    const properties_json = { ...JSON.parse(row.properties_json), Budget: 999 };
+    const patch = { expected_rev: row.rev, patch: { properties_json } };
+    const { result } = await app.call('thoughtknot_core_request', {
+      method: 'PATCH',
+      path: `/nodes/${row.id}`,
+      body: patch,
+    });
+    assert.equal(result.structuredContent.ok, true);
+    assert.equal(read(collection, id).trust_status, 'not checked', `${id} still looks checked`);
+    assert.equal(read(collection, id).verifiedAt, undefined);
+    const shown = read(collection, id);
+    await app.call('thoughtknot_app_save', { collection, record: { ...shown, rev: (shown.rev || 0) + 1 } });
+    save('page', collection, id, {});
+    assert.equal(rowOf(app, id).trust_status, 'not checked', `${id} was checked again without the user`);
+  }
+});
+
+test('no raw request can uncheck a note through the copy of the check inside it, or change its date', async (t) => {
+  const app = openApp(t);
+  put(app.store, 'research', 'livelists', { id: 'due', name: 'Due', ...OFFICIAL });
+  const later = '2030-01-01T00:00:00.000Z';
+  for (const id of ['roses', 'due']) {
+    const collection = id === 'due' ? 'livelists' : 'items';
+    for (const change of [{ trust_status: 'not checked', status: 'not checked' }, { verifiedAt: later }]) {
+      const row = rowOf(app, id);
+      const props = JSON.parse(row.properties_json);
+      const patch =
+        id === 'due'
+          ? { properties_json: { ...props, _lens_meta: { ...props._lens_meta, ...change } } }
+          : { content_json: { ...JSON.parse(row.content_json), ...change }, verified_at: later };
+      const body = { expected_rev: row.rev, patch };
+      const { result } = await app.call('thoughtknot_core_request', {
+        method: 'PATCH',
+        path: `/nodes/${row.id}`,
+        body,
+      });
+      assert.equal(result.structuredContent.ok, true);
+      const shown = app.store.get('research', collection, id);
+      assert.equal(shown.trust_status, 'official');
+      assert.equal(shown.status, 'official');
+      assert.equal(shown.verifiedAt, OFFICIAL.verifiedAt);
+      assert.equal(rowOf(app, id).trust_status, 'official');
+      assert.equal(rowOf(app, id).verified_at, OFFICIAL.verifiedAt);
+    }
+  }
+
+  // The user can still uncheck a goal, whose check travels inside its content.
+  const mission = app.coordinator.missionAdapter;
+  const goal = await mission.get({ store: 'goals', id: 'grow' });
+  const patch = { trust_status: 'not checked', status: 'not checked' };
+  await mission.patch({ store: 'goals', id: 'grow', patch, expectedEtag: goal.etag });
+  assert.equal(app.store.get('research', 'goals', 'grow').trust_status, 'not checked');
+  assert.equal(rowOf(app, 'grow').trust_status, 'not checked');
+});
+
+test('an assistant is never told that a change was saved when it was not', async (t) => {
+  const app = openApp(t);
+  for (const name of ['store', 'etag', 'rev', 'control', 'verified_at']) {
+    put(app.store, 'research', 'sections', {
+      id: `s-${name}`,
+      name: 'S',
+      properties: { [name]: 'Tesco' },
+      ...OFFICIAL,
+    });
+    const args = { id: `s-${name}`, title: 'S', topic: 'garden', kind: 'section', properties: { [name]: 'Aldi' } };
+    await app.call('thoughtknot_propose_container', args);
+    const row = rowOf(app, `s-${name}`);
+    assert.equal(JSON.parse(row.properties_json)[name], 'Aldi');
+    assert.equal(row.trust_status, 'not checked');
+  }
+  const change = { collection: 'items', id: 'roses', record: { store: 'Aldi' } };
+  assert.equal((await app.call('thoughtknot_propose_record', change)).result.isError, true);
+  const batch = { collection: 'items', records: [{ id: 'roses', name: 'Roses' }] };
+  assert.match((await app.call('thoughtknot_propose_record', batch)).result.content[0].text, /trust_status="official"/);
+});
+
+test('the older file-based store also leaves the check alone when nothing changed', (t) => {
+  const store = new VaultStore(makeDir(t), { autoLockMs: 0 });
+  t.after(() => store.close());
+  put(store, 'research', 'items', { id: 'roses', name: 'Roses', ...OFFICIAL });
+  const save = (record) =>
+    store.save({
+      zone: 'research',
+      collection: 'items',
+      id: 'roses',
+      record: { topic: 'garden', ...record },
+      source: 'ai',
+    });
+  save({ id: 'roses', name: 'Roses', rev: 2, trust_status: 'not checked' });
+  assert.equal(store.get('research', 'items', 'roses').trust_status, 'official');
+  save({ id: 'roses', name: 'Other', rev: 3, trust_status: 'not checked' });
+  assert.equal(store.get('research', 'items', 'roses').trust_status, 'not checked');
+});
+
+test('no tool can empty the bin, or undo as the user', async (t) => {
+  const app = openApp(t);
+  const repo = app.coordinator.researchRepo;
+  const DAY_MS = 86_400_000;
+  repo.createNode({
+    id: 'closed',
+    role: 'container',
+    kind: 'view',
+    title: 'Closed',
+    topic: 'garden',
+    persistence: 'ephemeral',
+  });
+  const core = (method, target, body = {}) => app.call('thoughtknot_core_request', { method, path: target, body });
+  await core('POST', '/surfaces/close', { id: 'closed', ttl_days: -1 });
+  assert.equal(repo.getNode('closed').bin_state, 'binned');
+  const expires = Date.parse(repo.getNode('closed').expires_at);
+  assert.ok(expires > Date.now() + 29 * DAY_MS);
+
+  app.store.delete('research', 'items', 'tulips');
+  const rows = () => app.research().nodes.map((n) => `${n.id} ${n.deleted_at}`);
+  const before = rows();
+  const { revisions } = (await core('GET', '/revisions')).result.structuredContent.data;
+  const roses = rowOf(app, 'roses');
+  const history = app.research().revisions.length;
+
+  for (const [method, target, body] of [
+    ['DELETE', `/nodes/${roses.id}?purge=true`],
+    ['POST', '/surfaces/prune', { now: new Date(expires + DAY_MS).toISOString() }],
+    ['POST', '/surfaces/prune', {}],
+    ['POST', '/revisions/compact', { older_than_iso: '2099-01-01T00:00:00.000Z' }],
+    ['POST', '/revisions/revert', { record_id: roses.id, target_rev_id: revisions[0].rev_id, actor_kind: 'human' }],
+    ['POST', '/revisions/%72evert', { record_id: roses.id, target_rev_id: revisions[0].rev_id }],
+    ['POST', '/surfaces/promote', { id: 'closed', expected_rev: 2 }],
+  ]) {
+    await core(method, target, body);
+    assert.deepEqual(rows(), before, `${method} ${target}`);
+    assert.equal(repo.getNode('closed').bin_state, 'binned', `${method} ${target}`);
+    assert.equal(app.research().revisions.length, history, `${method} ${target}`);
+  }
+
+  // Bringing back an older version of a checked note never brings back the check.
+  await app.call('thoughtknot_app_save', {
+    collection: 'items',
+    record: { ...app.store.get('research', 'items', 'roses'), rev: 5, note: 'Changed' },
+  });
+  const version = app.store.list('research', 'journal').find((v) => v.recordId === 'roses');
+  assert.equal(version.before.trust_status, 'official');
+  await app.call('thoughtknot_app_restore', { versionId: version.id });
+  assert.equal(app.store.get('research', 'items', 'roses').note, 'Prune in July');
+  assert.equal(rowOf(app, 'roses').trust_status, 'not checked');
+});
+
+test('a request to the local page without a signed-in session gets nothing and changes nothing', async (t) => {
+  const dir = makeDir(t);
+  const { server, store } = createStudioServer({
+    vaultRoot: path.join(dir, 'vault'),
+    configDir: path.join(dir, 'config'),
+    researchKeyHex: KEY,
+    dbPollMs: 0,
+    autoLockMs: 0,
+  });
+  const { coordinator } = store;
+  store.keyRing.init(PASSPHRASE);
+  fillResearch(store);
+  fillPrivate(store, coordinator);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const vaults = () => [dumpVault(coordinator.researchDb.db), dumpVault(coordinator.privateDb.db)];
+  const before = vaults();
+
+  const zoneRoutes = ['research', 'private'].flatMap((zone) => [
+    ['GET', `/api/zones/${zone}/collections/items`],
+    ['GET', `/api/zones/${zone}/collections/items/roses`],
+    ['PUT', `/api/zones/${zone}/collections/items/roses`, { id: 'roses', name: 'Changed', topic: 'garden', rev: 9 }],
+    ['DELETE', `/api/zones/${zone}/collections/items/roses`],
+    ['GET', `/api/zones/${zone}/search?q=roses`],
+    ['GET', `/api/core/${zone}/nodes`],
+    ['GET', `/api/core/${zone}/nodes/plain`],
+    ['POST', `/api/core/${zone}/nodes/query`, { query: { limit: 200 } }],
+    ['PATCH', `/api/core/${zone}/nodes/plain`, { expected_rev: 1, patch: { trust_status: 'official' } }],
+    ['DELETE', `/api/core/${zone}/nodes/plain?purge=true`],
+    ['GET', `/api/core/${zone}/revisions`],
+    ['POST', `/api/core/${zone}/revisions/compact`, {}],
+    ['POST', `/api/core/${zone}/surfaces/prune`, {}],
+  ]);
+  const routes = [
+    ...zoneRoutes,
+    ['GET', '/api/status'],
+    ['GET', '/api/events'],
+    ['GET', '/api/host/confirms'],
+    ['GET', '/api/host/settings'],
+    ['GET', '/api/host/external-tokens'],
+    ['POST', '/api/host/vault/unlock', { passphrase: PASSPHRASE }],
+    ['POST', '/api/host/vault/lock', {}],
+    ['POST', '/api/host/import', {}],
+    ['POST', '/api/thoughtknot/rpc', { name: 'thoughtknot_get', arguments: { collection: 'items', id: 'roses' } }],
+    ['GET', '/api/sqlcipher/search?q=roses'],
+    ['GET', '/api/ai/models'],
+    ['POST', '/api/ai/chat', { messages: [] }],
+    ['GET', '/api/anything-added-later'],
+  ];
+  const strangers = [{}, { cookie: 'tk_sid=guess', 'x-thoughtknot-csrf': 'guess' }];
+  for (const headers of strangers) {
+    for (const [method, route, body] of routes) {
+      const res = await fetch(base + route, {
+        method,
+        headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}) },
+        body: body && JSON.stringify(body),
+      });
+      assert.equal(res.status, 403, `${method} ${route}`);
+      assert.deepEqual(await res.json(), { code: 'auth', error: 'Session sign-in required.' }, `${method} ${route}`);
+    }
+  }
+  assert.equal(store.keyRing.isUnlocked(), true);
+  assert.deepEqual(vaults(), before);
+});

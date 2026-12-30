@@ -11,6 +11,7 @@ import { validateNodeFields } from './core-constraints.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { listProperties, mergeStoredProperties } from './sqlite-vault-properties.mjs';
 import { defaultLayoutForCollection, roleForCollection } from './type-registry.mjs';
 export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
 export { resolveVaultNodeId, writeVaultEdge, writeVaultPlacement } from './sqlite-vault-links.mjs';
@@ -34,6 +35,7 @@ export function rowToRecord(row) {
   const lensMeta = isPlainObject(props._lens_meta) ? props._lens_meta : {};
   const out = { ...lensMeta, ...parsed, id: String(props._legacy_id || parsed.id || row.id) };
   if (row.role) out.role = row.role;
+  if (row.role === 'lens') out.properties = listProperties(props);
   for (const key of NODE_META_KEYS) {
     if (row[key] !== null && row[key] !== undefined) out[key] = row[key];
   }
@@ -296,9 +298,8 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   const isOfficial = trustStatus === 'official';
   const canPromote = confirmedByHost || source === 'restore' || source === 'sync' || source === 'host';
   const actorKind = isOfficial && canPromote ? 'human' : source === 'ai' ? 'ai' : 'human';
-  const prevProps = existing ? safeJson(existing.properties_json) : {};
   const propsObj = {
-    ...(isPlainObject(checked.properties) ? checked.properties : prevProps),
+    ...mergeStoredProperties(safeJson(existing?.properties_json), safeJson(existing?.content_json), checked, role),
     _legacy_collection: collection,
     _legacy_id: id,
   };

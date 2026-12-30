@@ -404,3 +404,39 @@ test('buildMcpAppHtml and index.html ship container nav bar assets and guards pa
     );
   }
 });
+
+test('a section, or a layout this app does not know, is drawn as an ordinary container with everything in it', () => {
+  const draw = (kind, default_layout) => {
+    const doc = makeFakeDoc();
+    const targetEl = doc.createElement('div');
+    const element = (id) => [id, { id, role: 'element', kind: 'note', title: `Note ${id}`, content_json: '{}' }];
+    renderContainerTree({
+      doc,
+      targetEl,
+      rootNodeId: 'page',
+      nodesById: new Map([
+        ['page', { id: 'page', role: 'container', kind: 'page', title: 'Page', default_layout: 'flow' }],
+        ['group', { id: 'group', role: 'container', kind, title: 'Group', default_layout }],
+        element('a'),
+        element('b'),
+      ]),
+      placementsByParent: new Map([
+        ['page', [{ id: 'p1', parent_id: 'page', child_id: 'group', order_idx: 1 }]],
+        [
+          'group',
+          [
+            { id: 'p2', parent_id: 'group', child_id: 'a', order_idx: 1 },
+            { id: 'p3', parent_id: 'group', child_id: 'b', order_idx: 2 },
+          ],
+        ],
+      ]),
+      chunkBudgetMs: 10_000,
+    });
+    const outline = (el) => [el.tagName, el.className, el.textContent, el.children.map(outline)];
+    return { targetEl, outline: JSON.stringify(outline(targetEl)) };
+  };
+  const plain = draw('container', 'flow');
+  assert.equal(draw('section', 'flow').outline, plain.outline);
+  assert.match(plain.outline, /Group.*Note a.*Note b/);
+  assert.match(draw('section', 'mindmap').outline, /Group.*Note a.*Note b/);
+});

@@ -237,21 +237,6 @@ export function validateContentMediaBlocks(contentJson, privacyTier, validateMed
   }
 }
 
-/** Demotes an already-official record to 'not checked' when substantive fields change without re-confirm. */
-export function applyOfficialDemotion(existing, updates, substantiveFields = null) {
-  const confirmedOfficial = updates.trust_status === 'official' && updates.trust_status !== existing.trust_status;
-  if (existing.trust_status !== 'official' || confirmedOfficial) return;
-  const changed = Object.keys(updates).some((k) => {
-    if (k === 'trust_status' || k === 'verified_at') return false;
-    if (substantiveFields && !substantiveFields.has(k)) return false;
-    return updates[k] !== existing[k];
-  });
-  if (changed) {
-    updates.trust_status = 'not checked';
-    updates.verified_at = null;
-  }
-}
-
 /** Decodes reference rawBase64/bodyText while enforcing maxBytes before allocating or extracting. */
 export function decodeReferenceBuffer(opts, defaultMaxBytes) {
   const maxBytes =

@@ -1,7 +1,7 @@
 // Stage 2 Core CRUD and CAS revision update helpers for placements, edges, view_overrides, and ink (#3115 Slice 4).
 
 import crypto from 'node:crypto';
-import { applyOfficialDemotion } from './core-security.mjs';
+import { applyOfficialDemotion } from './checked-records.mjs';
 import {
   assertHex64,
   assertUtcZ,
@@ -267,15 +267,12 @@ export function softDeleteEdge(studioDb, id, rawCtx = {}) {
 
 export function listViewOverrides(studioDb, { targetContainerId = null, ownerId = null, limit = 200 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
-  const clauses = ['deleted_at IS NULL'];
-  const params = [];
+  // Rows owned by `app:...` hold a newer app's layout settings. They are not saved views, so only a call naming one sees it.
+  const clauses = ['deleted_at IS NULL', ownerId ? 'owner_id = ?' : "owner_id NOT LIKE 'app:%'"];
+  const params = ownerId ? [ownerId] : [];
   if (targetContainerId) {
     clauses.push('target_container_id = ?');
     params.push(targetContainerId);
-  }
-  if (ownerId) {
-    clauses.push('owner_id = ?');
-    params.push(ownerId);
   }
   return studioDb.db
     .prepare(`SELECT * FROM view_overrides WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC, id ASC LIMIT ?`)

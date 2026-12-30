@@ -11,6 +11,7 @@ import {
   summarizeSection,
   validateCandidateMedia,
 } from './mcp-data-tools-helpers.mjs';
+import { repeatsCheckedRecord } from './checked-records.mjs';
 import { DATA_MCP_TOOLS, DATA_TOOL_MAX_BATCH as MAX_BATCH } from './mcp-data-tools-schema.mjs';
 import { formatDerivedText, formatTypesText } from './mcp-text-format.mjs';
 import { isCollectionAllowed } from './mcp-scope.mjs';
@@ -100,6 +101,10 @@ async function commitProposalItem(item, { col, reason, ctx, isLiveMission, resto
   const entryReason = reason || `${item.existing ? 'Proposed update to' : 'Proposed'} ${col}/${item.recId}`;
   const log = (recordId, action, after) =>
     recordJournal?.({ collection: col, recordId, action, before: item.existing, after, summary: entryReason });
+  if (repeatsCheckedRecord(item.existing, item.checked, ZONE, isLiveMission ? ['etag', 'store'] : [])) {
+    const storage = sqlcipherAdapter && isLiveMission ? 'sqlcipher' : 'local';
+    return compactCommit(item.recId, 'unchanged', storage, item.existing, [], item.existing.etag || null);
+  }
   if (sqlcipherAdapter && isLiveMission) {
     const { id: _id, etag: _etag, store: _store, rev: _rev, ...body } = item.checked;
     const expectedEtag = item.rawEtag || item.existing?.etag || null;
@@ -161,8 +166,8 @@ async function handleProposeRecord(id, args, ctx) {
   const storage = results[0]?.storage || (isLiveMission && ctx.sqlcipherAdapter ? 'sqlcipher' : 'local');
   const text =
     mode === 'single'
-      ? `Proposed ${col}/${results[0].id} (${results[0].action}, ${storage}, trust_status="not checked").`
-      : `Proposed ${results.length} ${col} record(s) (${storage}, trust_status="not checked").`;
+      ? `Proposed ${col}/${results[0].id} (${results[0].action}, ${storage}, trust_status="${results[0].trust_status}").`
+      : `Proposed ${results.length} ${col} record(s) (${storage}, trust_status="${[...new Set(results.map((r) => r.trust_status))].join('", "')}").`;
   const sc = {
     zone: ZONE,
     collection: col,
