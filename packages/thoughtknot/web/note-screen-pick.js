@@ -7,17 +7,17 @@ import { isBehind, undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
-const ITEM = '[data-node-id]';
-const CONTROL = 'a, button, summary, select, input, textarea, audio, video';
+export const ITEM = '[data-node-id]';
+export const CONTROL = 'a, button, summary, select, input, textarea, audio, video';
 
 /** The note or group that an item is drawn in. */
 export const holderOf = (el) => el.parentElement?.closest?.(ITEM)?.dataset.nodeId;
 
-const placeOf = (local, holder, id) =>
+export const placeOf = (local, holder, id) =>
   local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
 
 /** Only the user can group, so an assistant's window has nothing to select several items for. */
-const canPick = (ctx) => Boolean(ctx.userApi()) && !ctx.inkController?.getState().drawMode;
+export const canPick = (ctx) => Boolean(ctx.userApi()) && !ctx.inkController?.getState().drawMode;
 
 export function stopPicking(ctx) {
   ctx.local.picked = null;

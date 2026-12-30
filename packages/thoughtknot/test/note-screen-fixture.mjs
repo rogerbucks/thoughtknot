@@ -65,8 +65,8 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
       return url.pathname.endsWith('/bin') ? { ...answer, backups: ['~/copies'] } : answer;
     };
   const doc = makeFakeDoc();
-  const keys = [];
-  doc.addEventListener = (type, fn) => void (type === 'keydown' && keys.push(fn));
+  const heard = {};
+  doc.addEventListener = (type, fn) => void (heard[type] ??= []).push(fn);
   const hostEl = doc.createElement('div');
   hostEl.getClientRects = () => [{}];
   const inspectorEl = doc.createElement('div');
@@ -96,10 +96,20 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
   /** Presses a key with Ctrl held, and says whether the app took it. */
   const pressKey = async (key, more = {}) => {
     let taken = false;
-    const ev = { key, ctrlKey: true, preventDefault: () => (taken = true), stopPropagation() {}, ...more };
-    for (const fn of keys) fn(ev);
+    let isStopped = false;
+    const ev = { type: 'keydown', key, ctrlKey: true, preventDefault: () => (taken = true), stopPropagation() {} };
+    Object.assign(ev, { stopImmediatePropagation: () => (isStopped = true) }, more);
+    for (const fn of heard[ev.type] || []) if (!isStopped) fn(ev);
     await settle();
     return taken;
+  };
+  /** Moves a mouse or a finger over an element. Only pressing down is heard by the note, and the rest by the page. */
+  const point = async (type, el, more = {}) => {
+    const ev = { target: el, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0, ...more };
+    doc.elementFromPoint = () => el;
+    if (type === 'pointerdown') el.closest('.tk-tree-host').dispatch(type, ev);
+    else for (const fn of heard[type] || []) fn(ev);
+    await settle();
   };
   return Object.assign(fx, {
     api: serve(true),
@@ -108,6 +118,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     doc,
     all,
     pressKey,
+    point,
     ws,
     byKey,
     refreshed,
