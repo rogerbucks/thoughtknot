@@ -165,21 +165,25 @@
     return false;
   }
 
+  function escapeHrefMeta(href) {
+    return String(href).replace(/["'<>]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+  }
+
   function isSafeUrl(raw) {
     const s = String(raw || '').trim();
     if (!s || hasControlChar(s)) return null;
-    if (SAFE_ANCHOR_RE.test(s)) return s;
+    if (SAFE_ANCHOR_RE.test(s)) return '#' + encodeURIComponent(s.slice(1));
     if (!SAFE_HTTPS_RE.test(s)) return null;
     if (typeof URL === 'function') {
       try {
         const parsed = new URL(s);
         if (parsed.protocol !== 'https:' || !parsed.hostname) return null;
-        return s;
+        return escapeHrefMeta(parsed.href);
       } catch {
         return null;
       }
     }
-    return s;
+    return escapeHrefMeta('https://' + s.slice(8));
   }
 
   function highlightCode(code, lang, opts) {

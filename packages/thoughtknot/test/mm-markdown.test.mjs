@@ -107,6 +107,8 @@ test('mm-markdown.js exposes renderMarkdown and highlightCode with zero unsafe H
   for (const token of forbidden) {
     assert.equal(src.includes(token), false, `mm-markdown.js must not contain ${token}`);
   }
+  assert.ok(src.includes('escapeHrefMeta'), 'mm-markdown.js must escape href meta-characters');
+  assert.ok(src.includes('encodeURIComponent'), 'mm-markdown.js must encode anchor fragments');
   const { api } = loadMarkdownSandbox();
   assert.equal(typeof api.renderMarkdown, 'function');
   assert.equal(typeof api.highlightCode, 'function');
@@ -233,6 +235,34 @@ test('renderMarkdown renders inline formatting and strictly filters unsafe link 
   for (const bad of ['javascript:alert(1)', 'data:text/html', 'http://example.com', 'vbscript:msgbox(1)']) {
     assert.ok(text.includes(bad), `unsafe link text should remain plain text: ${bad}`);
   }
+});
+
+test('renderMarkdown canonicalizes https links and escapes href meta-characters without double-encoding', () => {
+  const { api } = loadMarkdownSandbox();
+  const md = [
+    '[Query & Escaped](https://example.com/search?q=a%20b&page=2#sec)',
+    '[Uppercase Scheme](HTTPS://EXAMPLE.COM/Docs)',
+    "[Quoted](https://example.com/a'b\"c#frag'ment)",
+    '[Bad Angle](https://example.com/a<script>)',
+    '[Bad Anchor](#bad"quote)',
+  ].join('\n');
+
+  const root = api.renderMarkdown(md);
+  const links = findAll(root, (n) => n.tagName === 'A');
+  assert.deepEqual(
+    links.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('rel')]),
+    [
+      ['Query & Escaped', 'https://example.com/search?q=a%20b&page=2#sec', 'noopener noreferrer'],
+      ['Uppercase Scheme', 'https://example.com/Docs', 'noopener noreferrer'],
+      ['Quoted', 'https://example.com/a%27b%22c#frag%27ment', 'noopener noreferrer'],
+    ],
+  );
+  for (const a of links) {
+    const href = a.getAttribute('href');
+    assert.equal(/["'<>]/.test(href), false, `href must not contain raw meta-characters: ${href}`);
+  }
+  assert.ok(root.textContent.includes('https://example.com/a<script>'));
+  assert.ok(root.textContent.includes('#bad"quote'));
 });
 
 test('fenced code blocks include language header, working copy button, and syntax tokens across languages', async () => {
