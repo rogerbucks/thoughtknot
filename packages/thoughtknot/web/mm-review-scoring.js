@@ -72,6 +72,7 @@
     'superseded',
   ]);
   const HIGH_IMPACT_WORDS = new Set(['high', 'critical', 'urgent', 'p0', 'p1', 'blocker', 'severe']);
+  const HARD_WORKING_CONFLICT_KINDS = new Set(['contradiction', 'date_clash', 'budget_collision', 'budget_clash']);
 
   // Prompt-injection & hidden-char patterns matching core-security.mjs / watcher-engine.mjs.
   const EXPLICIT_HIDDEN_RE =
@@ -1277,6 +1278,73 @@
     }
   }
 
+  function workingOriginFor(rec) {
+    const props = (rec && rec.properties) || {};
+    if (str(props.working_autorule_id)) return 'autorule';
+    const src = key((rec && rec.control && rec.control.source) || (rec && rec.source));
+    if (src === 'watcher_capture' || src === 'watcher_artefact' || src === 'watcher') return 'watcher';
+    return 'working';
+  }
+
+  function collectWorkingConflictAlerts({ collections = null, ordered = null, context = {}, nowMs = Date.now() } = {}) {
+    const effectiveContext = { ...(context && typeof context === 'object' ? context : {}) };
+    if (collections && typeof collections === 'object') {
+      for (const [col, list] of Object.entries(collections)) {
+        if (!Array.isArray(list)) continue;
+        if (!Array.isArray(effectiveContext[col]) || effectiveContext[col].length === 0) {
+          effectiveContext[col] = list;
+        }
+      }
+    }
+    const candidates = [];
+    const seen = new Set();
+    const pushRec = (col, rec) => {
+      if (!rec || typeof rec !== 'object') return;
+      const t = key(rec.trust_status || rec.status);
+      if (t !== 'working') return;
+      if (key(rec.lifecycle_status) === 'archived') return;
+      const id = str(rec.id || recTitle(rec));
+      const rk = `${col}/${id}`;
+      if (seen.has(rk)) return;
+      seen.add(rk);
+      candidates.push({ col, id, rec });
+    };
+    if (collections && typeof collections === 'object') {
+      const cols = Array.isArray(ordered) && ordered.length > 0 ? ordered : Object.keys(collections);
+      for (const col of cols) {
+        const list = Array.isArray(collections[col]) ? collections[col] : [];
+        for (const rec of list) pushRec(col, rec);
+      }
+    } else {
+      for (const p of flattenContextRecords(effectiveContext)) pushRec(p.col, p.rec);
+    }
+
+    const alerts = [];
+    for (const { col, id, rec } of candidates) {
+      const hardConflicts = detectRecordConflicts({ collection: col, rec, context: effectiveContext, nowMs }).filter(
+        (c) => c && HARD_WORKING_CONFLICT_KINDS.has(c.kind),
+      );
+      if (hardConflicts.length === 0) continue;
+      const origin = workingOriginFor(rec);
+      alerts.push({
+        key: `working_conflict:${col}:${id}`,
+        itemType: 'working_conflict',
+        alertKind: 'conflict_alert',
+        collection: col,
+        id,
+        rec,
+        origin,
+        conflicts: hardConflicts,
+        conflictKinds: [...new Set(hardConflicts.map((c) => c.kind))],
+        lines: hardConflicts.map((c) => c.line),
+        hasHardConflict: true,
+        priority: 'conflict',
+        lane: 'conflicts',
+      });
+    }
+    return alerts;
+  }
+
   window.__TK_REVIEW_SCORING__ = {
     CONFLICT_LINE_MAX_CHARS: CONFLICT_LINE_MAX,
     FACTOR_RANGES,
@@ -1290,6 +1358,7 @@
     tokenOverlap,
     formatConflictLine,
     detectRecordConflicts,
+    collectWorkingConflictAlerts,
     scoreReviewRecord,
     runLocalSemanticCheck,
   };

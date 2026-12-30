@@ -30,6 +30,12 @@ import { extractEmailEml } from './statement-extract.mjs';
 import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { VaultStore } from './vault-store.mjs';
+import {
+  applyWorkingAutoRule,
+  autoRuleMetaFields,
+  listWorkingAutoRules,
+  matchWorkingAutoRule,
+} from './working-autorules.mjs';
 
 export { DEFAULT_FASTMAIL_SESSION_URL, DEFAULT_TIER1_MARKERS };
 
@@ -90,24 +96,17 @@ async function captureAttachmentSafe(store, ctx, em, att) {
 }
 
 async function processFastmailEmail(store, ctx, em) {
-  const {
-    zone,
-    topic,
-    goalIds,
-    includeAttachments,
-    tier1Markers,
-    accountId,
-    downloadUrl,
-    token,
-    maxAttachmentBytes,
-    fetchImpl,
-    jmapOpts,
-    screenPromptInjection,
-    summary,
-  } = ctx;
+  const { zone, topic, summary, tier1Markers, jmapOpts } = ctx;
+  const fromStr = formatAddressList(em.from);
+  const autoMatch = matchWorkingAutoRule(ctx.autoRules, {
+    source: 'fastmail',
+    from: fromStr,
+    mailbox: ctx.mailbox,
+    nowIso: ctx.nowIso,
+  });
   const messageId = Array.isArray(em.messageId) ? em.messageId[0] : em.messageId || `jmap:${em.id}`;
-  const attList = includeAttachments ? extractInlineAttachments(em) : [];
-  const headerFields = [em.subject, formatAddressList(em.from), formatAddressList(em.to), formatAddressList(em.cc)];
+  const attList = ctx.includeAttachments ? extractInlineAttachments(em) : [];
+  const headerFields = [em.subject, fromStr, formatAddressList(em.to), formatAddressList(em.cc)];
   if (zone === 'research' && detectTier1Marker([...headerFields, ...attList.map((a) => a.name)], tier1Markers)) {
     summary.skipped_tier1 += 1;
     summary.items.push({ status: 'skipped_tier1', jmap_id: em.id, reason: 'tier1_marker_detected' });
@@ -124,17 +123,17 @@ async function processFastmailEmail(store, ctx, em) {
     summary.duplicates += 1;
     summary.items.push({ status: 'duplicate', jmap_id: em.id, reference_id: emailRefId });
   } else {
-    const emlUrl = fillDownloadTemplate(downloadUrl, {
-      accountId,
+    const emlUrl = fillDownloadTemplate(ctx.downloadUrl, {
+      accountId: ctx.accountId,
       blobId: em.blobId,
       name: `${em.id}.eml`,
       type: 'message/rfc822',
     });
-    const emlBuf = await jmapDownloadBlob(fetchImpl, emlUrl, token, maxAttachmentBytes, jmapOpts);
+    const emlBuf = await jmapDownloadBlob(ctx.fetchImpl, emlUrl, ctx.token, ctx.maxAttachmentBytes, jmapOpts);
     const blocked = screenRawEmailBuffer(emlBuf, {
       zone,
       tier1Markers,
-      screenPromptInjection,
+      screenPromptInjection: ctx.screenPromptInjection,
       detectHeaderMismatch: detectEmailHeaderZoneMismatch,
       detectTier1: detectTier1Marker,
       parseEmail: extractEmailEml,
@@ -155,19 +154,23 @@ async function processFastmailEmail(store, ctx, em) {
       rawBase64: emlBuf.toString('base64'),
       emailMessageId: messageId,
       subject: em.subject || '',
-      from: formatAddressList(em.from),
+      from: fromStr,
       to: formatAddressList(em.to),
       docDate: em.receivedAt ? String(em.receivedAt).slice(0, 10) : null,
-      goalIds,
-      screenPromptInjection,
+      goalIds: ctx.goalIds,
+      screenPromptInjection: ctx.screenPromptInjection,
       tier1Markers,
-      maxBytes: maxAttachmentBytes,
+      maxBytes: ctx.maxAttachmentBytes,
       source: 'fastmail_intake',
     });
     emailRefId = cap.record.id;
-    if (cap.status === 'captured') summary.captured_emails += 1;
+    const isCap = cap.status === 'captured';
+    if (isCap && autoMatch)
+      applyWorkingAutoRule(store, { zone, record: cap.record, match: autoMatch, source: 'fastmail_intake' });
+    if (isCap) summary.captured_emails += 1;
     else summary.duplicates += 1;
-    summary.items.push({ status: cap.status, kind: 'email', jmap_id: em.id, reference_id: emailRefId });
+    const meta = isCap ? autoRuleMetaFields(autoMatch) : {};
+    summary.items.push({ status: cap.status, kind: 'email', jmap_id: em.id, reference_id: emailRefId, ...meta });
   }
   for (const att of attList) {
     const capAtt = await captureAttachmentSafe(store, { ...ctx, _emailRefId: emailRefId }, em, att);
@@ -177,8 +180,11 @@ async function processFastmailEmail(store, ctx, em) {
       continue;
     }
     if (emailRefId) linkAttachmentToParent(store, { zone, topic, emailRefId, attachmentRefId: capAtt.record.id });
-    if (capAtt.status === 'captured') summary.captured_attachments += 1;
-    else summary.duplicates += 1;
+    if (capAtt.status === 'captured') {
+      if (autoMatch)
+        applyWorkingAutoRule(store, { zone, record: capAtt.record, match: autoMatch, source: 'fastmail_intake' });
+      summary.captured_attachments += 1;
+    } else summary.duplicates += 1;
     summary.items.push({
       status: capAtt.status,
       kind: 'attachment',
@@ -226,31 +232,23 @@ export async function pullFastmailReferences(store, opts = {}) {
   if (opts.since) filter.after = String(opts.since);
 
   const clampedLimit = Math.max(1, Math.min(Number(opts.limit) || DEFAULT_MAX_EMAILS, 200));
-  const qResp = await jmapFetchJson(
-    fetchImpl,
-    session.apiUrl,
-    token,
-    {
-      using: JMAP_USING,
-      methodCalls: [
-        [
-          'Email/query',
-          { accountId, filter, sort: [{ property: 'receivedAt', isAscending: false }], limit: clampedLimit },
-          'q0',
-        ],
-        [
-          'Email/get',
-          {
-            accountId,
-            '#ids': { resultOf: 'q0', name: 'Email/query', path: '/ids' },
-            properties: ['id', 'blobId', 'messageId', 'subject', 'from', 'to', 'cc', 'receivedAt', 'attachments'],
-          },
-          'g0',
-        ],
-      ],
-    },
-    jmapOpts,
-  );
+  const methodCalls = [
+    [
+      'Email/query',
+      { accountId, filter, sort: [{ property: 'receivedAt', isAscending: false }], limit: clampedLimit },
+      'q0',
+    ],
+    [
+      'Email/get',
+      {
+        accountId,
+        '#ids': { resultOf: 'q0', name: 'Email/query', path: '/ids' },
+        properties: ['id', 'blobId', 'messageId', 'subject', 'from', 'to', 'cc', 'receivedAt', 'attachments'],
+      },
+      'g0',
+    ],
+  ];
+  const qResp = await jmapFetchJson(fetchImpl, session.apiUrl, token, { using: JMAP_USING, methodCalls }, jmapOpts);
   const emails = findMethodResponse(qResp, 'Email/get', 'g0').list || [];
   const summary = {
     zone,
@@ -266,6 +264,9 @@ export async function pullFastmailReferences(store, opts = {}) {
   const ctx = {
     zone,
     topic,
+    mailbox: mailbox || null,
+    autoRules: listWorkingAutoRules(store, zone),
+    nowIso: opts.nowIso || new Date().toISOString(),
     goalIds: opts.goalIds || [],
     includeAttachments: opts.includeAttachments !== false,
     tier1Markers,
@@ -281,6 +282,17 @@ export async function pullFastmailReferences(store, opts = {}) {
   for (const em of emails) await processFastmailEmail(store, ctx, em);
   return summary;
 }
+
+const FM_VAL_FLAGS = {
+  '--config-dir': 'configDir',
+  '--vault': 'vault',
+  '--zone': 'zone',
+  '--topic': 'topic',
+  '--mailbox': 'mailbox',
+  '--query': 'query',
+  '--since': 'since',
+  '--passphrase-env': 'passphraseEnv',
+};
 
 function parseFastmailArgs(argv) {
   const opts = {
@@ -299,17 +311,10 @@ function parseFastmailArgs(argv) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--config-dir') opts.configDir = argv[++i];
-    else if (arg === '--vault') opts.vault = argv[++i];
-    else if (arg === '--zone') opts.zone = argv[++i];
-    else if (arg === '--topic') opts.topic = argv[++i];
-    else if (arg === '--mailbox') opts.mailbox = argv[++i];
-    else if (arg === '--query') opts.query = argv[++i];
-    else if (arg === '--since') opts.since = argv[++i];
+    if (FM_VAL_FLAGS[arg]) opts[FM_VAL_FLAGS[arg]] = argv[++i];
     else if (arg === '--limit') opts.limit = Number(argv[++i]);
     else if (arg === '--goal') opts.goalIds.push(argv[++i]);
     else if (arg === '--token-stdin') opts.tokenStdin = true;
-    else if (arg === '--passphrase-env') opts.passphraseEnv = argv[++i];
     else if (arg === '--json') opts.json = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else throw new Refusal('schema', `Unknown option: ${arg}`);
