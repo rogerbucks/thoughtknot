@@ -43,6 +43,12 @@ export function changeFilter(ctx, next) {
   renderStage();
 }
 
+/** Clears the filter but keeps the research area, which belongs to every screen. */
+export function clearFilter(ctx) {
+  ctx.local.peekingAll = false;
+  changeFilter(ctx, ctx.onAreaChange ? { topic: normalizeFocusFilter(ctx.local.focusFilter).topic } : null);
+}
+
 /** Works out what the open container shows for the current filter, and how many items that is. */
 export function scopeActiveContainer(ctx) {
   const { local } = ctx;

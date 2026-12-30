@@ -2262,6 +2262,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
+  document.body.classList.toggle('is-note-screen', isStage2);
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);
@@ -2419,14 +2420,24 @@ const stage2Workspace = el.stage2Wrap
         syncPublisherView();
         setStatus('Switched to Canvas & Ink view.');
       },
+      host: {
+        onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
+        // On a phone the row of views is hidden while a note is open, so it is in the note's own menu.
+        menu: () =>
+          [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnSettings]
+            .filter(Boolean)
+            .map((b) => ({ label: b.textContent.replace('⚙ ', ''), run: () => b.click() })),
+      },
     })
   : null;
+
+document.getElementById('btn-close-details')?.addEventListener('click', () => stage2Workspace?.setDetails(false));
 
 if (el.btnViewStage2) {
   el.btnViewStage2.onclick = () => {
     state.surface = 'stage2';
     syncPublisherView();
-    setStatus('Switched to Stage 2 Layouts & Chrome view.');
+    setStatus('Showing your notes.');
   };
 }
 
@@ -2447,7 +2458,9 @@ if (el.btnViewReview) {
 }
 
 window.addEventListener('keydown', (ev) => {
-  if (ev.key === '/' && state.surface === 'stage2' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
+  const at = document.activeElement;
+  const typing = /INPUT|TEXTAREA|SELECT/.test(at?.tagName || '') || at?.isContentEditable;
+  if (ev.key === '/' && state.surface === 'stage2' && !typing) {
     ev.preventDefault();
     stage2Workspace?.openSlashPalette();
   }

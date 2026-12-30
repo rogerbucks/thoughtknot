@@ -33,30 +33,6 @@ export function computeBreadcrumbTrail(rootNodeId, activeContainerId, placements
   return chain.length > 1 && chain[0].id === rootNodeId ? chain : [];
 }
 
-/** UXIN A: Renders Breadcrumb Trail (`A › B › C`) and auto-hides when at root. */
-export function renderBreadcrumbTrail({ doc = globalThis.document, targetEl, trail = [], onNavigate }) {
-  if (!targetEl) return null;
-  targetEl.textContent = '';
-  if (!trail || trail.length <= 1) {
-    targetEl.hidden = true;
-    return null;
-  }
-  targetEl.hidden = false;
-  const nav = mk(doc, 'nav', 'tk-breadcrumbs');
-  nav.setAttribute('aria-label', 'Container breadcrumb trail');
-  trail.forEach((crumb, idx) => {
-    const isLast = idx === trail.length - 1;
-    const btn = mk(doc, 'button', `tk-crumb${isLast ? ' active' : ''}`, crumb.title);
-    btn.type = 'button';
-    if (isLast) btn.setAttribute('aria-current', 'location');
-    btn.onclick = () => onNavigate?.(crumb.id);
-    nav.appendChild(btn);
-    if (!isLast) nav.appendChild(mk(doc, 'span', 'tk-crumb-sep', '›'));
-  });
-  targetEl.appendChild(nav);
-  return nav;
-}
-
 /** UXIN A: Computes normalized Spatial Minimap rects and viewport box for a spatial Map container. */
 export function computeMinimapModel({
   placements = [],

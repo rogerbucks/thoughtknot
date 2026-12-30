@@ -25,8 +25,10 @@ import {
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
-import { isAllAreas } from './research-scope.js';
-import { renderStageToolbar } from './stage2-toolbar.js';
+import { ALL_AREAS, isAllAreas } from './research-scope.js';
+import { clearFilter, listAreas } from './stage2-scope.js';
+import { createNoteScreen, renderNoteScreen } from './note-screen.js';
+import { placeItemBar } from './note-screen-item.js';
 import {
   buildMaps,
   makeTreeCallbacks,
@@ -39,10 +41,14 @@ import {
   computeBreadcrumbTrail,
   computeMinimapModel,
   createQuickLookController,
-  renderBreadcrumbTrail,
   renderSpatialMinimap,
 } from './uxin-nav-and-preview.js';
-import { createCalmModeOverride, renderViewOverrideBar, resolveEffectiveView } from './view-overrides.js';
+import {
+  buildUpdateDefaultPatch,
+  createCalmModeOverride,
+  renderViewOverrideBar,
+  resolveEffectiveView,
+} from './view-overrides.js';
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -57,7 +63,7 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
   renderLinkedInspector({
     doc: ctx.doc,
     targetEl: ctx.inspectorEl,
-    selectedNode: nodesById.get(ctx.local.selectedNodeId) || null,
+    selectedNode: nodesById.get(ctx.local.selectedNodeId) || (activeNode?._virtual ? null : activeNode) || null,
     activeContainer: activeNode,
     nodesById,
     placements: ctx.local.placements,
@@ -84,16 +90,22 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
   });
 }
 
+/** The bars with no note in them, for an empty vault and until the first notes arrive. */
+function renderEmptyScreen(ctx) {
+  const activeNode = { id: ALL_AREAS, title: 'Notes', _virtual: true };
+  renderNoteScreen(ctx, ctx.screen, { activeNode, trail: [], eff: resolveEffectiveView(activeNode, null) });
+}
+
 function renderStage(ctx) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
   setStage2ChromeHidden(ui, false);
   local.renderer?.cancel();
-  renderStageToolbar(ctx);
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
+    renderEmptyScreen(ctx);
     ui.treeHost.textContent = '';
-    ui.treeHost.appendChild(mk(doc, 'p', 'muted', 'No Stage 2 containers yet in this zone.'));
+    ui.treeHost.appendChild(mk(doc, 'p', 'muted', 'No notes here yet.'));
     return;
   }
   const trail = computeBreadcrumbTrail(
@@ -102,15 +114,6 @@ function renderStage(ctx) {
     [...placementsByParent.values()].flat(),
     nodesById,
   );
-  renderBreadcrumbTrail({
-    doc,
-    targetEl: ui.breadcrumbHost,
-    trail,
-    onNavigate: (id) => {
-      local.activeContainerId = id;
-      renderStage(ctx);
-    },
-  });
   const savedOverrides = local.viewOverrides.filter((v) => v.target_container_id === activeNode.id);
   renderViewOverrideBar({
     doc,
@@ -123,20 +126,12 @@ function renderStage(ctx) {
       onReset: () => ctx.setOverride(null),
       onSelectSaved: (id) => ctx.setOverride(savedOverrides.find((v) => v.id === id) || null),
       onSaveMyView: async (payload) => {
-        if (activeNode._virtual) return void setStatus('Open an area or a page first to save a view of it.');
+        if (activeNode._virtual) return void setStatus('Open an area or a note first to save a view of it.');
         await api(`${coreBase()}/view-overrides`, { method: 'POST', body: payload });
         await loadStage(ctx);
-        setStatus(`Saved "${payload.name}" view override.`);
+        setStatus(`Saved the view "${payload.name}".`);
       },
-      onUpdateDefault: async (patch) => {
-        await api(`${coreBase()}/nodes/${encodeURIComponent(activeNode.id)}`, {
-          method: 'PATCH',
-          body: { expected_rev: activeNode.rev, patch },
-        });
-        local.activeOverride = null;
-        await loadStage(ctx);
-        setStatus(`Updated default layout/chrome for "${activeNode.title || activeNode.id}".`);
-      },
+      onUpdateDefault: (patch) => saveDefaultView(ctx, activeNode, patch),
     },
   });
   const eff = resolveEffectiveView(activeNode, local.activeOverride);
@@ -146,7 +141,7 @@ function renderStage(ctx) {
     targetEl: ui.minimapHost,
     model: computeMinimapModel({ placements: childPlacements, nodesById }),
     visible: eff.layout_mode === 'spatial' && trail.length > 1,
-    onPanTo: (pt) => setStatus(`Panned spatial viewport to (${pt.x}, ${pt.y}).`),
+    onPanTo: (pt) => setStatus(`Moved to ${pt.x}, ${pt.y}.`),
   });
   const inkSummary = renderWorkspaceInk({
     doc,
@@ -156,9 +151,19 @@ function renderStage(ctx) {
     eff,
     childPlacements,
     inkController: ctx.inkController,
-    onRerender: () => renderStage(ctx),
   });
-  ui.timelineHost.hidden = Boolean(activeNode._virtual);
+  renderNoteScreen(ctx, ctx.screen, {
+    activeNode,
+    trail,
+    eff,
+    shown,
+    areaName: areaNameOf(ctx),
+    hiddenInk: inkSummary.preservedHiddenCount,
+    onNavigate: (id) => ctx.openNote(id),
+    onEditTitle: (id, title) => void makeTreeCallbacks(ctx, nodesById, activeNode).onEditTitle(id, title),
+    onClearFilter: () => clearFilter(ctx),
+    onKeepView: () => void saveDefaultView(ctx, activeNode, buildUpdateDefaultPatch(activeNode, local.activeOverride)),
+  });
   if (!activeNode._virtual) renderTimelineSection(ctx, activeNode, nodesById);
   local.renderer = renderContainerTree({
     doc,
@@ -180,11 +185,28 @@ function renderStage(ctx) {
     callbacks: {
       ...makeTreeCallbacks(ctx, nodesById, activeNode),
       // Long containers are drawn in several steps, so mark the items once they are all there.
-      onDone: () =>
-        applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll }),
+      onDone: () => {
+        applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
+        placeItemBar(ctx, ctx.screen);
+      },
     },
   });
   renderInspectorPanel(ctx, nodesById, activeNode);
+}
+
+async function saveDefaultView(ctx, node, patch) {
+  await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(node.id)}`, {
+    method: 'PATCH',
+    body: { expected_rev: node.rev, patch },
+  });
+  ctx.local.activeOverride = null;
+  await loadStage(ctx);
+  ctx.setStatus(`"${node.title || 'This note'}" now opens this way.`);
+}
+
+function areaNameOf(ctx) {
+  const topic = normalizeFocusFilter(ctx.local.focusFilter).topic;
+  return topic ? listAreas(ctx.local.nodes).find((a) => a.id === topic)?.label || '' : '';
 }
 
 async function loadStage(ctx) {
@@ -224,7 +246,7 @@ async function loadStage(ctx) {
         onBackToIdeate: ctx.onBackToIdeate,
       });
     }
-    setStatus(`Stage 2 Core unavailable: ${err.message}`);
+    setStatus(`Your notes could not be opened: ${err.message}`);
   }
 }
 
@@ -239,25 +261,10 @@ export function createStage2Workspace({
   setStatus,
   getStepInSetting = () => false,
   onBackToIdeate = null,
+  host = {},
 }) {
   const local = createStage2LocalState();
-  hostEl.textContent = '';
   const ui = {};
-  const add = (k, cls) => (ui[k] = mk(doc, 'div', cls));
-  ui.inkSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  ui.inkSvg.setAttribute('class', 'tk-ink-overlay');
-  ui.inkSvg.setAttribute('viewBox', '0 0 1 1');
-  ui.inkSvg.setAttribute('preserveAspectRatio', 'none');
-  hostEl.append(
-    add('focusHost', 'tk-focus-host'),
-    add('toolbar', 'tk-stage2-bar'),
-    add('breadcrumbHost', 'tk-breadcrumb-host'),
-    add('overrideHost', 'tk-override-host'),
-    add('inkControlHost', 'tk-ink-control-host'),
-    add('timelineHost', 'tk-timeline-host'),
-    add('stageBody', 'tk-stage2-body'),
-  );
-  ui.stageBody.append(add('treeHost', 'tk-tree-host'), ui.inkSvg, add('minimapHost', 'tk-minimap-host'));
   const ctx = {
     doc,
     hostEl,
@@ -272,12 +279,22 @@ export function createStage2Workspace({
     getStepInSetting,
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
+    userApi: host.userApi || (() => api),
     inkController: null,
     slashPalette: null,
     quickLook: null,
     loadStage: () => loadStage(ctx),
     renderStage: () => renderStage(ctx),
-    renderInspector: (nodesById, activeNode) => renderInspectorPanel(ctx, nodesById, activeNode),
+    renderInspector: (nodesById, activeNode) => {
+      renderInspectorPanel(ctx, nodesById, activeNode);
+      placeItemBar(ctx, ctx.screen);
+    },
+    openNote: (id) => {
+      Object.assign(local, { activeContainerId: id, selectedNodeId: null, activeOverride: null });
+      ui.scroll.scrollTop = 0;
+      renderStage(ctx);
+    },
+    toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
     onFilterByTag: (tag) => (
       (local.focusFilter = {
         ...normalizeFocusFilter(local.focusFilter),
@@ -299,11 +316,12 @@ export function createStage2Workspace({
       ctx.setOverride(eff.calmMode ? null : createCalmModeOverride(local.activeContainerId));
     },
   };
+  ctx.screen = createNoteScreen(ctx, hostEl, host);
   ctx.inkController = createGlobalInkController({
     onCommitStroke: (p) =>
       commitObjectInk(api, ctx.coreBase(), p)
         .then(() => loadStage(ctx))
-        .catch((err) => setStatus(`Ink save failed: ${err.message}`)),
+        .catch((err) => ctx.setStatus(`The drawing was not saved: ${err.message}`)),
   });
   bindInkSurfacePointers({
     surfaceEl: ui.stageBody,
@@ -313,7 +331,7 @@ export function createStage2Workspace({
     canStart: (ev) => {
       const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
       if (!isAllAreas(id)) return true;
-      setStatus('Draw on a note, a page or an area. All research itself can not hold ink.');
+      ctx.setStatus('Open a note or an area to draw. All research can not hold drawings.');
       return false;
     },
   });
@@ -336,6 +354,7 @@ export function createStage2Workspace({
       renderStage(ctx);
     },
   });
+  renderEmptyScreen(ctx);
   const toggleInkDrawMode = (force) => {
     const next = ctx.inkController.toggleDrawMode(force);
     return (renderStage(ctx), next);
@@ -344,6 +363,7 @@ export function createStage2Workspace({
     load: () => loadStage(ctx),
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
     render: () => renderStage(ctx),
+    setDetails: (open) => ctx.setDetails(open),
     openSlashPalette: () => ctx.slashPalette.open('/'),
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),

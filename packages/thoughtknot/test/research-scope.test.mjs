@@ -289,7 +289,7 @@ function makeFocusContext(scope) {
   const focusHost = makeEl('div');
   const ctx = {
     doc,
-    ui: { focusHost },
+    ui: { filterHost: focusHost, searchHost: makeEl('div'), groupingsHost: makeEl('div') },
     local,
     getTopic: () => scope,
     onAreaChange: (s) => areaChanges.push(s),

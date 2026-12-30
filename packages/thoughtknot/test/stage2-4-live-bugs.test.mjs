@@ -306,7 +306,7 @@ test('Bug 2: /text, /note, /media, /data & other slash commands call create/plac
     assert.equal(local.selectedNodeId, `new-${seq}`);
   }
   assert.equal(reloads, 6);
-  assert.ok(statuses.length === 6 && statuses.every((s) => s.startsWith('Inserted ')));
+  assert.ok(statuses.length === 6 && statuses.every((s) => s.startsWith('Added ')));
 
   // /span 2x1, /tab tearoff, /archive, /revert
   local.selectedNodeId = 'n-existing';
@@ -409,11 +409,10 @@ test('Bug 3: Main Studio renders mirrored Ideate items across all 7 layouts with
   });
   await ws.load();
   for (const mode of ['flow', 'columns', 'grid', 'spatial', 'tabs', 'table', 'chart']) {
-    const sel = host
-      .querySelectorAll('.tk-stage2-select')
-      .find((x) => x.getAttribute('aria-label') === 'Container layout');
-    sel.value = mode;
-    sel.onchange();
+    host
+      .querySelectorAll('.tk-nm-row')
+      .find((x) => x.dataset.k === `layout-${mode}`)
+      .onclick();
     const body = host.querySelector('.tk-container-body');
     assert.ok(body.children.length >= 1, `layout ${mode} must render mirrored Ideate items in Main Studio`);
   }

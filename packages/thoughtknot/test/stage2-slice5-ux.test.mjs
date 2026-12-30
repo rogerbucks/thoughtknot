@@ -29,7 +29,6 @@ import {
   computeBreadcrumbTrail,
   computeMinimapModel,
   createQuickLookController,
-  renderBreadcrumbTrail,
   renderSpatialMinimap,
 } from '../web/uxin-nav-and-preview.js';
 
@@ -251,13 +250,6 @@ test('UXIN A (Minimap + Breadcrumbs) and UXIN B (Quick-Look Preview for collapse
   );
 
   const doc = createMockDoc();
-  const bcEl = doc.createElement('div');
-  renderBreadcrumbTrail({ doc, targetEl: bcEl, trail: [] });
-  assert.equal(bcEl.hidden, true);
-  renderBreadcrumbTrail({ doc, targetEl: bcEl, trail });
-  assert.equal(bcEl.hidden, false);
-  assert.equal(bcEl.querySelectorAll('.tk-crumb').length, 3);
-
   const mmEl = doc.createElement('div');
   const model = computeMinimapModel({ placements: [placements[0]], nodesById });
   renderSpatialMinimap({ doc, targetEl: mmEl, model, visible: true });

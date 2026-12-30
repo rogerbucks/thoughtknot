@@ -9,6 +9,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'stage2-slice5.css',
   'stage3-search-groupings.css',
   'stage4-multimedia-ink.css',
+  'note-screen.css',
 ]);
 
 // Topological order: every relative import ./dep.js must appear earlier in this list.
@@ -39,7 +40,11 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'stage2-slash-actions.js',
   'stage2-scope.js',
   'stage2-workspace-actions.js',
-  'stage2-toolbar.js',
+  'note-screen-menus.js',
+  'note-screen-add.js',
+  'note-screen-panels.js',
+  'note-screen-item.js',
+  'note-screen.js',
   'stage2-workspace.js',
 ]);
 

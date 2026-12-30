@@ -358,7 +358,7 @@ test('attachContainerNav wires zoom, reset %, fit, dialog fullscreen reparenting
   nav.destroy();
 });
 
-test('renderContainerTree mounts inline nav bar on root and quiet nav bar on nested containers', () => {
+test('renderContainerTree puts no zoom bar inside notes: the screen has one for the open note', () => {
   const doc = makeFakeDoc();
   const host = doc.createElement('div');
   const nodesById = new Map([
@@ -376,11 +376,7 @@ test('renderContainerTree mounts inline nav bar on root and quiet nav bar on nes
   });
 
   const bars = findByClass(host, 'tk-cnav-bar');
-  assert.equal(bars.length, 2, 'both root and nested containers must mount a nav bar');
-  assert.equal(bars[0].classList.contains('is-inline'), true);
-  assert.equal(bars[0].classList.contains('is-quiet'), false);
-  assert.equal(bars[1].classList.contains('is-inline'), true);
-  assert.equal(bars[1].classList.contains('is-quiet'), true);
+  assert.equal(bars.length, 0);
 });
 
 test('buildMcpAppHtml and index.html ship container nav bar assets and guards pass', () => {

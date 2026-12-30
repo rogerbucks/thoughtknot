@@ -117,55 +117,6 @@ export function resolveVisibleInk({
   };
 }
 
-/** Renders the Ink Anywhere visibility & cross-cutting draw control bar (#3121). */
-export function renderInkControls({
-  doc = globalThis.document,
-  targetEl,
-  containerId,
-  inkSummary,
-  drawMode = false,
-  callbacks = {},
-}) {
-  if (!targetEl) return;
-  targetEl.textContent = '';
-  const bar = doc.createElement('div');
-  bar.className = `tk-ink-controls${drawMode ? ' is-drawing' : ''}`;
-
-  const mkBtn = (cls, label, fn) => {
-    const b = doc.createElement('button');
-    b.type = 'button';
-    b.className = cls;
-    b.textContent = label;
-    b.onclick = fn;
-    return b;
-  };
-  const btnDraw = mkBtn(
-    `btn-tiny tk-ink-draw-toggle${drawMode ? ' active' : ''}`,
-    drawMode ? 'Ink Review: Drawing' : 'Ink Review: Off',
-    () => callbacks.onToggleDrawMode?.(),
-  );
-  btnDraw.setAttribute('aria-pressed', drawMode ? 'true' : 'false');
-  const btnGlobal = mkBtn(
-    `btn-tiny${inkSummary.globalVisible ? ' active' : ''}`,
-    inkSummary.globalVisible ? 'Global Ink: On' : 'Global Ink: Off',
-    () => callbacks.onToggleGlobal?.(),
-  );
-  const btnContainer = mkBtn(
-    `btn-tiny${inkSummary.containerVisible ? ' active' : ''}`,
-    inkSummary.containerVisible ? 'Container Ink: On' : 'Container Ink: Off',
-    () => callbacks.onToggleContainer?.(containerId),
-  );
-  bar.append(btnDraw, btnGlobal, btnContainer);
-
-  if (inkSummary.preservedHiddenCount > 0) {
-    const badge = doc.createElement('span');
-    badge.className = 'badge';
-    badge.textContent = `${inkSummary.preservedHiddenCount} ink stroke(s) preserved`;
-    bar.appendChild(badge);
-  }
-  targetEl.appendChild(bar);
-}
-
 /** Renders visible SVG ink strokes into an overlay SVG element. */
 export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStrokes = [] }) {
   if (!svgEl) return;
@@ -293,7 +244,7 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
 }
 
 /** Resolves ink visibility, renders the control bar (with drawMode toggle), and updates the SVG overlay. */
-export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlacements, inkController, onRerender }) {
+export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlacements, inkController }) {
   const inkSummary = resolveVisibleInk({
     containerId: activeNode.id,
     layoutMode: eff.layout_mode,
@@ -303,27 +254,6 @@ export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlace
     elementIdsInContainer: new Set(childPlacements.map((p) => p.child_id)),
   });
   const drawMode = Boolean(inkController?.getState().drawMode);
-  renderInkControls({
-    doc,
-    targetEl: ui.inkControlHost,
-    containerId: activeNode.id,
-    inkSummary,
-    drawMode,
-    callbacks: {
-      onToggleDrawMode: () => {
-        inkController?.toggleDrawMode();
-        onRerender?.();
-      },
-      onToggleGlobal: () => {
-        local.inkVisibility.globalVisible = !local.inkVisibility.globalVisible;
-        onRerender?.();
-      },
-      onToggleContainer: (cid) => {
-        local.inkVisibility.containerVisible[cid] = local.inkVisibility.containerVisible[cid] === false;
-        onRerender?.();
-      },
-    },
-  });
   ui.inkSvg?.classList?.toggle('is-drawing', drawMode);
   ui.stageBody?.classList?.toggle('is-ink-drawing', drawMode);
   renderInkOverlay({ doc, svgEl: ui.inkSvg, visibleStrokes: inkSummary.visibleStrokes });

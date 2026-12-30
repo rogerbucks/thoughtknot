@@ -1,0 +1,160 @@
+// A small stand-in for the browser's document, enough to build and press the note screen's controls.
+
+function makeClassList(el) {
+  const tokens = () => new Set((el.className || '').split(/\s+/).filter(Boolean));
+  const save = (set) => {
+    el.className = [...set].join(' ');
+  };
+  return {
+    add: (...names) => {
+      const s = tokens();
+      for (const n of names) if (n) s.add(n);
+      save(s);
+    },
+    remove: (...names) => {
+      const s = tokens();
+      for (const n of names) s.delete(n);
+      save(s);
+    },
+    contains: (name) => tokens().has(name),
+    toggle: (name, force) => {
+      const s = tokens();
+      const next = typeof force === 'boolean' ? force : !s.has(name);
+      if (next) s.add(name);
+      else s.delete(name);
+      save(s);
+      return next;
+    },
+  };
+}
+
+function matchesSelector(el, sel) {
+  if (!el || !sel) return false;
+  if (sel.startsWith('.')) return (el.className || '').split(/\s+/).includes(sel.slice(1));
+  if (sel === '[data-node-id]') return Boolean(el.dataset?.nodeId);
+  return el.tagName === sel.toUpperCase();
+}
+
+export function makeFakeDoc() {
+  const doc = { activeElement: null };
+  function makeEl(tag) {
+    const listeners = new Map();
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      className: '',
+      _text: '',
+      value: '',
+      type: '',
+      placeholder: '',
+      title: '',
+      dataset: {},
+      style: {},
+      attrs: {},
+      children: [],
+      parentNode: null,
+      selectionStart: 0,
+      selectionEnd: 0,
+      focused: false,
+      get textContent() {
+        return el._text;
+      },
+      set textContent(v) {
+        el._text = String(v ?? '');
+        if (v === '') el.children = [];
+      },
+      get lastChild() {
+        return el.children.length > 0 ? el.children[el.children.length - 1] : null;
+      },
+      setAttribute(k, v) {
+        el.attrs[k] = String(v);
+        if (k === 'class') el.className = String(v);
+      },
+      getAttribute(k) {
+        return el.attrs[k] ?? null;
+      },
+      removeAttribute(k) {
+        delete el.attrs[k];
+      },
+      appendChild(child) {
+        if (child.parentNode && child.parentNode !== el) {
+          child.parentNode.removeChild(child);
+        } else if (child.parentNode === el) {
+          el.children = el.children.filter((c) => c !== child);
+        }
+        child.parentNode = el;
+        el.children.push(child);
+        return child;
+      },
+      append(...nodes) {
+        for (const n of nodes) el.appendChild(n);
+      },
+      removeChild(child) {
+        el.children = el.children.filter((c) => c !== child);
+        if (child.parentNode === el) child.parentNode = null;
+        return child;
+      },
+      replaceWith(next) {
+        const parent = el.parentNode;
+        if (!parent) return;
+        const idx = parent.children.indexOf(el);
+        if (idx >= 0) {
+          next.parentNode = parent;
+          parent.children.splice(idx, 1, next);
+          el.parentNode = null;
+        }
+      },
+      closest(sel) {
+        let cur = el;
+        while (cur) {
+          if (matchesSelector(cur, sel)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (node) => {
+          for (const c of node.children || []) {
+            if (matchesSelector(c, sel)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(el);
+        return out;
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = listeners.get(type);
+        if (!arr) return;
+        listeners.set(
+          type,
+          arr.filter((f) => f !== fn),
+        );
+      },
+      dispatch(type, ev = {}) {
+        const payload = { target: el, preventDefault() {}, stopPropagation() {}, ...ev };
+        for (const fn of listeners.get(type) || []) fn(payload);
+      },
+      focus() {
+        el.focused = true;
+        doc.activeElement = el;
+      },
+      setSelectionRange(start, end) {
+        el.selectionStart = start;
+        el.selectionEnd = end;
+      },
+      getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 50 }),
+    };
+    el.classList = makeClassList(el);
+    return el;
+  }
+  doc.createElement = (tag) => makeEl(tag);
+  doc.createElementNS = (_ns, tag) => makeEl(tag);
+  return doc;
+}

@@ -6,12 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createStudioServer } from '../src/server.mjs';
-import {
-  buildObjectAttachedInkPayload,
-  createGlobalInkController,
-  renderInkControls,
-  resolveVisibleInk,
-} from '../web/ink-anywhere.js';
+import { buildObjectAttachedInkPayload, createGlobalInkController, resolveVisibleInk } from '../web/ink-anywhere.js';
 import {
   extractUnifiedBlocks,
   isMediaBlockPrivacyBlocked,
@@ -374,19 +369,4 @@ test('#3121 UI: Ideate separated from global Ink Review controller with object-a
   });
   assert.equal(summaryHidden.visibleStrokes.length, 0);
   assert.equal(summaryHidden.preservedHiddenCount, 1);
-
-  const ctrlHost = makeEl('div');
-  let drawToggled = false;
-  renderInkControls({
-    doc: fakeDoc,
-    targetEl: ctrlHost,
-    containerId: 'page-1',
-    inkSummary: summaryHidden,
-    drawMode: true,
-    callbacks: { onToggleDrawMode: () => (drawToggled = true) },
-  });
-  const drawBtn = ctrlHost.findAll((el) => el.className.includes('tk-ink-draw-toggle'))[0];
-  assert.ok(drawBtn);
-  drawBtn.onclick();
-  assert.equal(drawToggled, true);
 });

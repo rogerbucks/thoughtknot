@@ -7,7 +7,7 @@ import { isAllAreas } from './research-scope.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
 import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
 import { executeSlashCommand } from './slash-commands.js';
-import { buildMaps, changeFilter, listAreas, scopeActiveContainer } from './stage2-scope.js';
+import { buildMaps, changeFilter, clearFilter, listAreas, scopeActiveContainer } from './stage2-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
@@ -23,7 +23,7 @@ function safePropsObj(raw) {
   }
 }
 
-function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.ui.focusHost) {
+function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.ui.groupingsHost) {
   const { doc, local, api, coreBase, setStatus, loadStage, renderStage } = ctx;
   const selectedNode = local.nodes.find((n) => n.id === local.selectedNodeId) || null;
   if (targetEl) targetEl.textContent = '';
@@ -52,7 +52,7 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
           body: { expected_rev: grp.rev },
         });
         await loadStage();
-        setStatus(`Saved grouping "${grp.title}" (bundled ephemeral surfaces protected).`);
+        setStatus(`Saved the grouping "${grp.title}".`);
       },
       onAddMember: async (gid, memberId) => {
         await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/members`, {
@@ -70,7 +70,7 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
       onAnnotateGrouping: async (gid, text) => {
         await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/annotations`, { method: 'POST', body: { text } });
         await loadStage();
-        setStatus('Added annotation to research grouping.');
+        setStatus('Added your comment to the grouping.');
       },
     },
   });
@@ -89,9 +89,9 @@ export function renderFocusSection(ctx) {
   const activeGrouping = groupings.find((g) => g.id === local.activeGroupingId) || null;
   const groupingMemberIds = getGroupingMemberSet(activeGrouping?.id || null, local.placements);
   const scoped = scopeActiveContainer(ctx);
-  const ribbonHost = ensureChildSlot(doc, ui.focusHost, 'tk-focus-ribbon-slot');
-  const searchHost = ensureChildSlot(doc, ui.focusHost, 'tk-search-bar-slot');
-  const groupingsHost = ensureChildSlot(doc, ui.focusHost, 'tk-groupings-bar-slot');
+  const ribbonHost = ensureChildSlot(doc, ui.filterHost, 'tk-focus-ribbon-slot');
+  const searchHost = ensureChildSlot(doc, ui.searchHost, 'tk-search-bar-slot');
+  const groupingsHost = ensureChildSlot(doc, ui.groupingsHost, 'tk-groupings-bar-slot');
   renderFocusFilterRibbon({
     doc,
     targetEl: ribbonHost,
@@ -101,11 +101,7 @@ export function renderFocusSection(ctx) {
     peekingAll: local.peekingAll,
     callbacks: {
       onChangeFilter: (next) => changeFilter(ctx, next),
-      onClearFilter: () => {
-        local.peekingAll = false;
-        // Clearing the filter keeps the research area, which belongs to every screen.
-        changeFilter(ctx, ctx.onAreaChange ? { topic: normalizeFocusFilter(local.focusFilter).topic } : null);
-      },
+      onClearFilter: () => clearFilter(ctx),
       onTogglePeekAll: () => {
         local.peekingAll = !local.peekingAll;
         renderStage();
@@ -158,7 +154,7 @@ export async function applyAutoLayout(ctx, kind) {
     });
   }
   await loadStage();
-  setStatus(`Applied 1-click "${kind}" auto-layout to ${placementPatches.length} placement(s).`);
+  setStatus(`Tidied up ${placementPatches.length} item${placementPatches.length === 1 ? '' : 's'}.`);
 }
 
 export async function runSlash(ctx, cmd) {
@@ -221,7 +217,7 @@ export function renderTimelineSection(ctx, activeNode, nodesById) {
         local.lastRecordedState = next;
         for (const c of diffCues) await api(`${coreBase()}/timeline-cues`, { method: 'POST', body: c });
         await loadStage();
-        setStatus(`Recorded Step ${nextStep + 1} (${diffCues.length} cue change(s)).`);
+        setStatus(`Recorded step ${nextStep + 1}.`);
       },
       onDeleteCue: async (cue) => {
         await api(`${coreBase()}/timeline-cues/${encodeURIComponent(cue.id)}`, { method: 'DELETE' });
@@ -277,10 +273,12 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     renderStage();
   };
   const selectAndInspect = (id) => {
-    if (nodesById.get(id)?._virtual) return;
+    if (nodesById.get(id)?._virtual || ctx.inkController?.getState().drawMode) return;
     local.selectedNodeId = id;
     if (nodesById.get(id)?.role === 'container' && id !== local.activeContainerId) {
       local.activeContainerId = id;
+      // A temporary view belongs to the note it was chosen for.
+      local.activeOverride = null;
       renderStage();
       return;
     }
@@ -324,7 +322,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
         body: { freeze: true, root_node_id: mapId, placement_id: placement.id, expected_placement_rev: placement.rev },
       });
       await loadStage();
-      setStatus(`Frozen as-at snapshot for embedded Map ${mapId}.`);
+      setStatus('The map in this note will stay as it is now.');
     },
     onSeekTimestamp: (ms) => local.player?.seek(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
@@ -337,12 +335,12 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
         body: { expected_rev: plan.expectedRev, patch: plan.placementPatch },
       });
       await loadStage();
-      setStatus('Tore off tab into side-by-side layout.');
+      setStatus('The tab is now beside the others.');
     },
     onDropCardToTab: async (plan) => {
       await api(`${coreBase()}/placements`, { method: 'POST', body: plan.newPlacementPayload });
       await loadStage();
-      setStatus('Added card to tab strip.');
+      setStatus('Added it as a tab.');
     },
   };
 }

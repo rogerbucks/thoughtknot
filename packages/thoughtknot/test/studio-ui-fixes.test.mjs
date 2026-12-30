@@ -172,13 +172,13 @@ test('Fix 2: Stage 2 renders in-panel 503 fallback with Retry and Back to Ideate
 
   backBtn.onclick();
   assert.equal(backs, 1, 'Back to Ideate button should call onBackToIdeate');
-  assert.ok(statuses.some((m) => /Stage 2 Core unavailable/.test(m)));
+  assert.ok(statuses.some((m) => /Your notes could not be opened/.test(m)));
 
   // Direct unit check on renderStage2Unavailable + chrome toggle.
   const target = doc.createElement('div');
   renderStage2Unavailable({ doc, targetEl: target, error: err });
   assert.equal(findByClass(target, 'tk-stage2-unavailable').length, 1);
-  const fakeUi = { toolbar: doc.createElement('div'), focusHost: doc.createElement('div') };
+  const fakeUi = { toolbar: doc.createElement('div'), phoneBar: doc.createElement('div') };
   setStage2ChromeHidden(fakeUi, true);
   assert.equal(fakeUi.toolbar.hidden, true);
   setStage2ChromeHidden(fakeUi, false);

@@ -256,12 +256,9 @@ test('withRootFallbackPlacements nests Alpha Live Note inside Main Studio and re
   await ws.load();
 
   for (const mode of ['flow', 'columns', 'grid', 'spatial']) {
-    const sel = host
-      .querySelectorAll('.tk-stage2-select')
-      .find((s) => s.getAttribute('aria-label') === 'Container layout');
-    assert.ok(sel, 'Container layout select must exist');
-    sel.value = mode;
-    sel.onchange();
+    const row = host.querySelectorAll('.tk-nm-row').find((s) => s.dataset.k === `layout-${mode}`);
+    assert.ok(row, `${mode} must be in the Layout panel`);
+    row.onclick();
 
     const headerTitle = host.querySelector('.tk-container-title');
     assert.equal(headerTitle.textContent, 'Main Studio', `${mode}: root header must be Main Studio`);
@@ -333,7 +330,7 @@ test('slash inserts (/text, /note, /data) place cleanly into mirrored Main Studi
     for (const cmd of ['/text', '/note', '/data']) await runSlash(ctx, cmd);
 
     assert.ok(
-      statuses.every((s) => s.startsWith('Inserted ')),
+      statuses.every((s) => s.startsWith('Added ')),
       `Unexpected slash status: ${statuses.join('; ')}`,
     );
     assert.equal(local.placements.length, 3);

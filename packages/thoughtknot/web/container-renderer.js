@@ -1,7 +1,6 @@
 // Zero-dependency Chrome/Nesting renderer, cycle mirrors, and <= 8 ms BFS scheduler (#3115 Slice 4).
 
 import { renderAltitudeBadge, resolveAltitudeForNode } from './altitude-and-media-ui.js';
-import { attachStage2ContainerNav } from './container-nav-bar.js';
 import {
   placeSpatialSlot,
   renderChartLayout,
@@ -227,7 +226,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   const frame = mk(
     doc,
     'section',
-    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}`,
+    `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? ' is-root' : ''}`,
   );
   frame.dataset.nodeId = nodeId;
   frame.dataset.placementPath = placementPath;
@@ -292,7 +291,6 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   if (!collapsed) renderContainerLeadBody(doc, node, frame);
   const body = mk(doc, 'div', `tk-container-body layout-body-${layoutMode}`);
   frame.appendChild(body);
-  attachStage2ContainerNav({ doc, frame, head, body, node, layoutMode, chrome, depth, readOnly });
   parentEl.appendChild(frame);
   if (collapsed) return;
 

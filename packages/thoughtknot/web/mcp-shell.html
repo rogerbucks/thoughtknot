@@ -22,14 +22,15 @@
       padding: 8px 12px;
       margin-bottom: 10px;
     }
-    .tk-mcp-stage2-wrap {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 310px;
-      gap: 12px;
-      align-items: start;
+    .tk-mcp-stage2-wrap { flex: 1; min-height: 0; display: flex; position: relative; }
+    .tk-mcp-stage2-main { flex: 1; min-width: 0; min-height: 0; }
+    .tk-mcp-stage2-side { flex: none; width: 320px; overflow: auto; padding: 8px 14px 20px; border-left: 1px solid var(--tk-border); background: var(--tk-card); }
+    /* The note screen has its own title and Close, so the window's heading is for screen readers only. */
+    .tk-notes-overlay-shell:has(.tk-mcp-stage2-wrap:not([hidden]) .tk-note-bar:not([hidden])) .tk-notes-overlay-head {
+      position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); visibility: hidden;
     }
-    .tk-mcp-stage2-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-    .tk-mcp-stage2-inspector { position: sticky; top: 12px; max-height: 82vh; overflow: auto; }
+    .tk-notes-overlay-shell:has(.tk-mcp-stage2-wrap:not([hidden]) .tk-note-bar:not([hidden])) .tk-notes-overlay-body { padding: 0; overflow: hidden; }
+    .tk-notes-overlay-shell:has(.tk-mcp-stage2-wrap:not([hidden]) .tk-note-bar:not([hidden])) .tk-canvas-mode-bar { display: none; }
     .tk-global-ink-overlay {
       position: absolute;
       inset: 0;
@@ -39,9 +40,9 @@
       pointer-events: none;
     }
     .tk-global-ink-overlay.drawing { pointer-events: auto; cursor: crosshair; touch-action: none; }
-    @media (max-width: 960px) {
-      .tk-mcp-stage2-wrap { grid-template-columns: 1fr; }
-      .tk-mcp-stage2-inspector { position: static; max-height: none; }
+    @media (max-width: 700px) {
+      .tk-notes-overlay-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; }
+      .tk-mcp-stage2-side { position: absolute; inset: auto 0 0; z-index: 60; width: auto; max-height: 70%; border: 1px solid var(--tk-border); border-radius: 18px 18px 0 0; }
     }
     /* Page-specific helpers */
     [hidden] { display: none !important; }
@@ -372,13 +373,19 @@
       </div>
       <div class="tk-notes-overlay-body">
         <div id="canvasModeBar" class="mm-card tk-canvas-mode-bar" hidden>
-          <button id="btnCanvasStage2" class="mm-icon-btn active" type="button">📦 Containers &amp; Elements</button>
+          <button id="btnCanvasStage2" class="mm-icon-btn active" type="button">All notes</button>
           <button id="btnCanvasQuick" class="mm-icon-btn" type="button">✏ Quick Ideate</button>
         </div>
 
         <div id="mcpStage2Wrap" class="tk-mcp-stage2-wrap" hidden>
           <div id="mcpStage2Main" class="tk-mcp-stage2-main"></div>
-          <aside id="mcpStage2Inspector" class="mm-card tk-mcp-stage2-inspector" aria-label="Linked Inspector"></aside>
+          <aside id="mcpStage2Side" class="tk-mcp-stage2-side" aria-label="Details" hidden>
+            <div class="tk-details-head">
+              <h2>Details</h2>
+              <button id="btnCloseStage2Side" class="mm-icon-btn" type="button">Close</button>
+            </div>
+            <div id="mcpStage2Inspector"></div>
+          </aside>
         </div>
 
         <div id="canvasToolbar" class="mm-card" style="padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;" hidden>
