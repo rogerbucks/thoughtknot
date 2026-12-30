@@ -224,7 +224,6 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   const nesting = normalizeNesting(ov?.nesting_style || node.nesting_style);
   const collapsed = collapsedIds.has(placementPath);
   const steppedIn = steppedInIds.has(nodeId);
-
   const frame = mk(
     doc,
     'section',
@@ -268,6 +267,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     bindDropAndPasteCapture({
       containerEl: frame,
       containerId: nodeId,
+      defaultTopic: node.topic || undefined,
       getFocusFilter: callbacks.getFocusFilter,
       onCapture: callbacks.onDropCapture,
     });

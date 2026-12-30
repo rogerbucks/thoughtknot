@@ -265,11 +265,12 @@ export function updateNodeBlocks(api, coreBase, nodeId, body) {
 }
 
 /** Binds pointer events so Global Ink Review anchors strokes to cards/containers. */
-export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerId }) {
+export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerId, canStart = () => true }) {
   if (!surfaceEl || typeof surfaceEl.addEventListener !== 'function') return () => {};
   const onDown = (ev) => {
     if (!inkController?.getState().drawMode) return;
     ev.preventDefault?.();
+    if (!canStart(ev)) return;
     inkController.beginStroke({
       targetEl: ev.target,
       surfaceEl,

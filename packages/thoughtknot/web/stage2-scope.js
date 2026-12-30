@@ -23,10 +23,9 @@ export function buildMaps(local) {
   return { nodesById, placementsByParent };
 }
 
-/** Lists the research areas for the picker, by the name a person gave them. */
+/** Lists the research areas that have a record, so this picker matches the one in the header. */
 export function listAreas(nodes) {
   const areas = new Map();
-  for (const n of nodes) if (n.topic && !n.deleted_at) areas.set(n.topic, { id: n.topic, label: n.topic });
   for (const n of nodes.filter(isMirroredTopicNode)) {
     const id = legacyIdOf(n) || n.topic || n.id;
     if (!n.deleted_at) areas.set(id, { id, label: areaLabel({ id, name: n.title }) });
@@ -65,6 +64,7 @@ export function scopeActiveContainer(ctx) {
   const hiddenCount = pruned.totalCount - pruned.visibleCount;
   const f = evaluation.filter;
   const narrowed = Boolean(f.context_id || f.kind || f.tags.length > 0);
+  const canClear = narrowed || f.hops > 0 || !ctx.onAreaChange;
   return {
     nodesById: maps.nodesById,
     placementsByParent: local.peekingAll ? maps.placementsByParent : pruned.placementsByParent,
@@ -73,6 +73,7 @@ export function scopeActiveContainer(ctx) {
     shown: {
       ...evaluation,
       active: narrowed || hiddenCount > 0,
+      canClear,
       totalCount: pruned.totalCount,
       visibleCount: pruned.visibleCount,
       hiddenCount,

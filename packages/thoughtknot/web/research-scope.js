@@ -7,9 +7,12 @@ export const ALL_AREAS_LABEL = 'All research';
 
 export const isAllAreas = (scope) => scope === ALL_AREAS;
 
+/** True for a record nobody put in an area. `default` is what the store writes when no area is given. */
+export const hasNoArea = (rec) => !rec?.topic || rec.topic === 'default';
+
 /** Tells whether a record belongs to the chosen area. Records with no area belong to every area. */
 export function inScope(rec, scope) {
-  return isAllAreas(scope) || !rec?.topic || rec.topic === scope;
+  return isAllAreas(scope) || hasNoArea(rec) || rec.topic === scope;
 }
 
 /** The name a person sees for an area. */

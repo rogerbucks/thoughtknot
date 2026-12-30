@@ -913,7 +913,7 @@
     const appendInkBlock = (singleStroke = null, layoutOverride = null) => {
       const inkStrokes = singleStroke
         ? [singleStroke].filter((b) => b && Array.isArray(b.pts) && b.pts.length > 1)
-        : state.boardels.filter((b) => b.kind === 'ink' && Array.isArray(b.pts) && b.pts.length > 1);
+        : onCanvas(state.boardels).filter((b) => b.kind === 'ink' && Array.isArray(b.pts) && b.pts.length > 1);
       if (inkStrokes.length === 0) return;
       const sec = mk('section', 'tk-pub-block tk-pub-card');
       sec.dataset.span = layoutOverride?.span || (isMag ? 'float-right' : isDash ? 'half' : 'full');
@@ -1609,13 +1609,16 @@
     liveStrokeEl.setAttribute('points', state.stroke.map((p) => p[0] + ',' + p[1]).join(' '));
   }
 
+  /** The canvas is one drawing surface, so it shows one area: General while All research is chosen. */
+  const onCanvas = (records) => records.filter((r) => SCOPE.inScope(r, state.activeTopic));
+
   function renderCanvas() {
     el.nodes.textContent = '';
     el.edges.textContent = '';
     el.ink.textContent = '';
     liveStrokeEl = null;
     const rects = new Map();
-    state.items.forEach((item, idx) => {
+    onCanvas(state.items).forEach((item, idx) => {
       const r = rectFor(item, idx);
       rects.set(item.id, r);
       const d = mk('div', 'canvas-card' + (state.selected?.rec?.id === item.id ? ' selected' : ''));
@@ -1673,7 +1676,7 @@
       p.setAttribute('stroke-width', '2.2');
       el.edges.appendChild(p);
     }
-    for (const b of state.boardels) {
+    for (const b of onCanvas(state.boardels)) {
       if (!Array.isArray(b.pts) || b.pts.length < 2) continue;
       const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
       poly.setAttribute('points', b.pts.map((p) => p[0] + ',' + p[1]).join(' '));

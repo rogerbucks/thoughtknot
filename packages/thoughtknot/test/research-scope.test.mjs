@@ -10,6 +10,8 @@ import {
   saveAreaFor,
   sourcesInScope,
 } from '../web/research-scope.js';
+import { bindDropAndPasteCapture } from '../web/uxin-capture-and-tabs.js';
+import { renderFocusSection } from '../web/stage2-workspace-actions.js';
 import { buildScopedMaps, pickRootNodeId, syncRootForTopicAndFocus } from '../web/stage2-slash-actions.js';
 import { buildMaps } from '../web/stage2-scope.js';
 
@@ -153,3 +155,92 @@ test('References keep a source from another area when the chosen area cites it',
   assert.deepEqual(ids('garden'), ['s1', 's2']);
   assert.deepEqual(ids(ALL_AREAS), ['s1', 's2', 's3']);
 });
+
+function paste(defaultTopic, filter) {
+  const on = {};
+  let plan = null;
+  bindDropAndPasteCapture({
+    containerEl: { addEventListener: (type, fn) => (on[type] = fn) },
+    containerId: 'c-page',
+    defaultTopic,
+    getFocusFilter: () => filter,
+    onCapture: (p) => (plan = p),
+  });
+  on.paste({
+    clipboardData: { getData: (type) => (type === 'text/plain' ? 'Pasted text' : ''), files: [], items: [] },
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  return plan[0].nodePayload.topic;
+}
+
+test('a pasted note is saved in the area of the container it lands in, or in General', () => {
+  assert.equal(paste('cycling', null), 'cycling');
+  assert.equal(paste(undefined, null), 'workspace-main');
+});
+
+test('a note saved earlier with no area is never hidden by an area', () => {
+  const local = makeLocal('garden');
+  local.nodes.push(note('old', 'default'));
+  local.placements.push(place('g-page', 'old', 3));
+  assert.ok(show(local, { topic: 'garden' }, 'g-page').drawn.includes('old'));
+  assert.equal(inScope({ topic: 'default' }, 'garden'), true);
+});
+
+test('Clear keeps the research area, and the picker lists only areas that have a record', async () => {
+  const { ctx, areaChanges, ribbon } = makeFocusContext('garden');
+  ctx.local.focusFilter = { topic: 'garden', tags: ['cost'], hops: 1 };
+  renderFocusSection(ctx);
+  assert.deepEqual(
+    find(ribbon(), (e) => e.attrs['aria-label'] === 'Research area').children.map((o) => o.textContent),
+    ['All research', 'Cycling holiday', 'Garden plan'],
+  );
+  find(ribbon(), (e) => e.textContent === 'Clear').onclick();
+  assert.deepEqual(areaChanges, []);
+  assert.deepEqual(ctx.local.focusFilter, { topic: 'garden', context_id: null, kind: null, tags: [], hops: 0 });
+});
+
+function find(el, match) {
+  if (match(el)) return el;
+  for (const c of el.children) {
+    const hit = find(c, match);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function makeFocusContext(scope) {
+  const makeEl = (tag) => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: {},
+      dataset: {},
+      style: {},
+      classList: { toggle() {}, add() {}, remove() {} },
+      setAttribute: (k, v) => (el.attrs[k] = v),
+      appendChild: (c) => (el.children.push(c), c),
+      append: (...cs) => el.children.push(...cs),
+      prepend: (...cs) => el.children.unshift(...cs),
+      addEventListener() {},
+      querySelector: () => null,
+    };
+    return el;
+  };
+  const doc = { createElement: makeEl };
+  const local = { ...makeLocal(scope), edges: [], tags: [], peekingAll: false };
+  local.nodes.push(note('stray', 'no-record'));
+  const areaChanges = [];
+  const focusHost = makeEl('div');
+  const ctx = {
+    doc,
+    ui: { focusHost },
+    local,
+    getTopic: () => scope,
+    onAreaChange: (s) => areaChanges.push(s),
+    renderStage() {},
+  };
+  return { ctx, areaChanges, ribbon: () => focusHost };
+}

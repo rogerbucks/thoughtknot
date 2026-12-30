@@ -25,6 +25,7 @@ import {
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
+import { isAllAreas } from './research-scope.js';
 import { renderStageToolbar } from './stage2-toolbar.js';
 import {
   buildMaps,
@@ -122,6 +123,7 @@ function renderStage(ctx) {
       onReset: () => ctx.setOverride(null),
       onSelectSaved: (id) => ctx.setOverride(savedOverrides.find((v) => v.id === id) || null),
       onSaveMyView: async (payload) => {
+        if (activeNode._virtual) return void setStatus('Open an area or a page first to save a view of it.');
         await api(`${coreBase()}/view-overrides`, { method: 'POST', body: payload });
         await loadStage(ctx);
         setStatus(`Saved "${payload.name}" view override.`);
@@ -307,6 +309,13 @@ export function createStage2Workspace({
     surfaceEl: ui.stageBody,
     inkController: ctx.inkController,
     getContainerId: () => local.activeContainerId || local.rootNodeId,
+    // All research is not a stored record, so ink needs a card, a page or an area to belong to.
+    canStart: (ev) => {
+      const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
+      if (!isAllAreas(id)) return true;
+      setStatus('Draw on a note, a page or an area. All research itself can not hold ink.');
+      return false;
+    },
   });
   ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void runSlash(ctx, cmd) });
   ctx.quickLook = createQuickLookController({

@@ -1,7 +1,7 @@
 // Zero-dependency Focus Filter engine, 0-3 hop traversal, auto-attach on create & always-visible UX (#3117).
 // Approved UX: tinted viewport border + sticky scope ribbon + live X of Y pill + hold-Alt / 1-click Peek all.
 
-import { ALL_AREAS_LABEL } from './research-scope.js';
+import { ALL_AREAS_LABEL, hasNoArea } from './research-scope.js';
 import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
 
 export const FOCUS_HOP_OPTIONS = Object.freeze([0, 1, 2, 3]);
@@ -73,7 +73,7 @@ export function evaluateFocusFilter({ nodes = [], edges = [], placements = [], f
   const directIds = new Set();
   const hopByNodeId = new Map();
   for (const n of eligible) {
-    if (f.topic && n.topic && n.topic !== f.topic) continue;
+    if (f.topic && n.topic !== f.topic && !hasNoArea(n)) continue;
     if (f.context_id && n.context_id !== f.context_id) continue;
     if (f.kind && n.kind !== f.kind) continue;
     if (f.tags.length > 0) {
@@ -251,10 +251,14 @@ export function renderFocusFilterRibbon({
     );
     peekBtn.type = 'button';
     peekBtn.onclick = () => callbacks.onTogglePeekAll?.();
-    const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
-    clearBtn.type = 'button';
-    clearBtn.onclick = () => callbacks.onClearFilter?.();
-    bar.append(peekBtn, clearBtn);
+    bar.appendChild(peekBtn);
+    // With only an area chosen there is nothing to clear: the area is changed in its own picker.
+    if (evaluation.canClear !== false) {
+      const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
+      clearBtn.type = 'button';
+      clearBtn.onclick = () => callbacks.onClearFilter?.();
+      bar.appendChild(clearBtn);
+    }
   }
 
   if (allTags.length > 0) appendFocusTagsDatalist(doc, bar, tagInput, allTags);

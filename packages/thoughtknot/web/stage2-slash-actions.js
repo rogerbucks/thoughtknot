@@ -1,7 +1,7 @@
 // Stage 2 slash insert/mutation handlers and root workspace fallback placement synthesis (#3167).
 
 import { applyFocusFilterToCreate } from './focus-filter.js';
-import { ALL_AREAS, ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
+import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
 
 function safeObj(raw) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
@@ -130,7 +130,7 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
 function virtualPlacementsFor(local, nodesById, rootNode, existing) {
   const rootTopic = rootNode.topic || '';
   const rootIsArea = isMirroredTopicNode(rootNode);
-  const sameArea = (node) => !rootTopic || !node.topic || node.topic === rootTopic || node.topic === rootNode.id;
+  const sameArea = (node) => !rootTopic || hasNoArea(node) || node.topic === rootTopic || node.topic === rootNode.id;
   const placed = new Set();
   for (const p of local.placements || []) {
     if (p.deleted_at) continue;
@@ -340,6 +340,7 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
     },
     freeze_snapshot: async () => {
       if (!local.activeContainerId) return;
+      if (isAllAreas(local.activeContainerId)) return void setStatus('Open an area or a page first to freeze it.');
       await api(`${coreBase()}/snapshots`, {
         method: 'POST',
         body: { freeze: true, root_node_id: local.activeContainerId },

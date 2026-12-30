@@ -103,7 +103,8 @@ export function renderFocusSection(ctx) {
       onChangeFilter: (next) => changeFilter(ctx, next),
       onClearFilter: () => {
         local.peekingAll = false;
-        changeFilter(ctx, null);
+        // Clearing the filter keeps the research area, which belongs to every screen.
+        changeFilter(ctx, ctx.onAreaChange ? { topic: normalizeFocusFilter(local.focusFilter).topic } : null);
       },
       onTogglePeekAll: () => {
         local.peekingAll = !local.peekingAll;
@@ -276,6 +277,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     renderStage();
   };
   const selectAndInspect = (id) => {
+    if (nodesById.get(id)?._virtual) return;
     local.selectedNodeId = id;
     if (nodesById.get(id)?.role === 'container' && id !== local.activeContainerId) {
       local.activeContainerId = id;

@@ -458,7 +458,7 @@ function itemRect(item, idx = 0) {
 
 function currentRectsMap() {
   const rects = new Map();
-  state.items.forEach((item, idx) => rects.set(item.id, itemRect(item, idx)));
+  onCanvas(state.items).forEach((item, idx) => rects.set(item.id, itemRect(item, idx)));
   return rects;
 }
 
@@ -476,6 +476,11 @@ function renderTopics() {
     el.topicList.appendChild(li);
   }
 }
+
+const scopeLabel = () => buildAreaOptions(state.topics).find(([value]) => value === state.researchScope)?.[1] || '';
+
+/** The canvas is one drawing surface, so it shows one area: General while All research is chosen. */
+const onCanvas = (records) => records.filter((r) => inScope(r, state.activeTopic));
 
 /** One research area choice, made in the sidebar or in a container, for every research screen (#3336). */
 async function setResearchScope(scope) {
@@ -569,7 +574,7 @@ function renderEdges(rects = currentRectsMap()) {
 
 function renderInk() {
   el.inkLayer.textContent = '';
-  for (const b of state.boardels) {
+  for (const b of onCanvas(state.boardels)) {
     if (!Array.isArray(b.pts) || b.pts.length < 2) continue;
     const isSelected = state.selectedId === b.id;
 
@@ -604,7 +609,7 @@ function renderInk() {
 function renderCanvas() {
   el.nodeLayer.textContent = '';
   const rects = new Map();
-  state.items.forEach((item, idx) => {
+  onCanvas(state.items).forEach((item, idx) => {
     const r = itemRect(item, idx);
     rects.set(item.id, r);
     const card = document.createElement('div');
@@ -2146,7 +2151,7 @@ function renderResearchLens() {
     renderContainersAndNarrativesSection({
       doc: document,
       containers: topicContainers,
-      areaName: buildAreaOptions(state.topics).find(([value]) => value === state.researchScope)?.[1] || '',
+      areaName: scopeLabel(),
       areaNameOf: isAllAreas(state.researchScope) ? (id) => areaLabel(state.topics.find((t) => t.id === id)) : null,
       onOpenContainer: (entry) => {
         state.surface = 'stage2';
@@ -2321,12 +2326,13 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
       })
     : buildLivePublisherModel({
         topic,
+        title: scopeLabel(),
         presetId: effectivePresetId,
         items: state.items,
         goals: state.goals,
         risks: state.risks,
         questions: state.questions,
-        boardels: state.boardels,
+        boardels: onCanvas(state.boardels),
         annotations: state.comments,
       });
   renderPublisherPage(el.publisherWrap, model, {
