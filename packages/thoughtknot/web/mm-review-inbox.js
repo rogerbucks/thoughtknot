@@ -17,7 +17,9 @@
   const NARROW_CARD_CAP = 3;
   const TITLE_MAX_CHARS = 90;
   const HOUR_MS = 60 * 60 * 1000;
+  const UNDO_TOAST_MS = 6000;
   const TRUST_TIERS = new Set(['official', 'working', 'my link', 'not checked']);
+  const HARD_BATCH_CONFLICT_KINDS = new Set(['contradiction', 'date_clash', 'budget_collision', 'budget_clash']);
   const CONFLICT_LOOKUP_COLS = [
     'items',
     'files',
@@ -72,6 +74,15 @@
     expandedBundles: new Set(),
     snoozedOpen: false,
     handledOpen: false,
+    selectedKeys: new Set(),
+    focusedKey: null,
+    batchNotice: null, // { tone: 'warn'|'risk'|'info', text: string } | null
+    undoToast: null, // { id, label, snapshots, customUndo, onUndoAction, expiresAt, timerId } | null
+    lastNowMs: null,
+    visibleEntries: [],
+    activeRerender: null,
+    activeHandlers: null,
+    undoSeq: 0,
   };
 
   const mk = (tag, cls, text) => {
@@ -86,9 +97,150 @@
   };
 
   function rerender() {
+    if (typeof inboxState.activeRerender === 'function') {
+      inboxState.activeRerender();
+      return;
+    }
     if (typeof window !== 'undefined' && typeof window.__TK_RERENDER__ === 'function') {
       window.__TK_RERENDER__();
     }
+  }
+
+  function cloneRecordSnapshot(rec) {
+    if (!rec || typeof rec !== 'object') return rec;
+    try {
+      return JSON.parse(JSON.stringify(rec));
+    } catch {
+      return Object.assign({}, rec);
+    }
+  }
+
+  function getHardConflictReasons(entry) {
+    if (!entry || typeof entry !== 'object') return [];
+    const reasons = [];
+    const seen = new Set();
+    const conflicts = Array.isArray(entry.conflicts) ? entry.conflicts : [];
+    for (const c of conflicts) {
+      if (c && HARD_BATCH_CONFLICT_KINDS.has(c.kind) && !seen.has(c.kind)) {
+        seen.add(c.kind);
+        reasons.push(c.kindLabel || String(c.kind).replace(/_/g, ' '));
+      }
+    }
+    if (reasons.length === 0) {
+      const explicitHard = entry.itemType === 'working_conflict' || hasConflictMarker(entry.collection, entry.rec);
+      const hasOnlySoft = conflicts.length > 0 && conflicts.every((c) => c && !HARD_BATCH_CONFLICT_KINDS.has(c.kind));
+      if (explicitHard || (entry.isConflict && !hasOnlySoft)) reasons.push('Conflict');
+    }
+    return reasons;
+  }
+
+  function hasHardConflictForBatch(entry) {
+    return getHardConflictReasons(entry).length > 0;
+  }
+
+  function clearUndoTimer() {
+    if (inboxState.undoToast && inboxState.undoToast.timerId !== null) {
+      if (typeof clearTimeout === 'function') clearTimeout(inboxState.undoToast.timerId);
+      inboxState.undoToast.timerId = null;
+    }
+  }
+
+  function clearUndoToast(shouldRerender = false) {
+    clearUndoTimer();
+    inboxState.undoToast = null;
+    if (shouldRerender) rerender();
+  }
+
+  function pushUndoToast({ label, snapshots = [], customUndo = null, onUndoAction = null, nowMs }) {
+    clearUndoTimer();
+    const baseNow = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+    const id = ++inboxState.undoSeq;
+    const toast = {
+      id,
+      label: String(label || 'Updated item(s).'),
+      snapshots: snapshots.map((s) => ({
+        collection: s.collection,
+        rec: cloneRecordSnapshot(s.rec),
+      })),
+      customUndo: typeof customUndo === 'function' ? customUndo : null,
+      onUndoAction: typeof onUndoAction === 'function' ? onUndoAction : null,
+      expiresAt: baseNow + UNDO_TOAST_MS,
+      timerId: null,
+    };
+    if (typeof setTimeout === 'function') {
+      const tid = setTimeout(() => {
+        if (inboxState.undoToast && inboxState.undoToast.id === id) {
+          inboxState.undoToast = null;
+          rerender();
+        }
+      }, UNDO_TOAST_MS);
+      if (tid && typeof tid.unref === 'function') tid.unref();
+      toast.timerId = tid;
+    }
+    inboxState.undoToast = toast;
+  }
+
+  function triggerUndo(nowMs = null) {
+    const toast = inboxState.undoToast;
+    if (!toast) return false;
+    const checkNow =
+      typeof nowMs === 'number' && Number.isFinite(nowMs)
+        ? nowMs
+        : typeof inboxState.lastNowMs === 'number' && Number.isFinite(inboxState.lastNowMs)
+          ? inboxState.lastNowMs
+          : Date.now();
+    if (checkNow >= toast.expiresAt) {
+      clearUndoToast(true);
+      return false;
+    }
+    clearUndoTimer();
+    inboxState.undoToast = null;
+    const payload = {
+      label: toast.label,
+      snapshots: toast.snapshots,
+      actionId: toast.id,
+    };
+    if (toast.customUndo) {
+      toast.customUndo(payload);
+    } else if (toast.onUndoAction) {
+      toast.onUndoAction(toast.snapshots, payload);
+    } else {
+      rerender();
+      return false;
+    }
+    rerender();
+    return true;
+  }
+
+  function isEditableTarget(target) {
+    if (!target) return false;
+    const tag = String(target.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (target.isContentEditable === true) return true;
+    if (typeof target.getAttribute === 'function') {
+      const ce = target.getAttribute('contenteditable');
+      if (ce !== null && ce !== undefined && String(ce).toLowerCase() !== 'false') return true;
+    }
+    if (typeof target.closest === 'function') {
+      if (
+        target.closest(
+          'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]',
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function resolveScorer(opts) {
+    if (opts && opts.scorer) return opts.scorer;
+    return typeof window !== 'undefined' ? window.__TK_REVIEW_SCORING__ : null;
+  }
+
+  function resolveNoteContext(opts) {
+    if (opts && opts.noteContext) return opts.noteContext;
+    return typeof window !== 'undefined' ? window.__TK_NOTE_CONTEXT__ : null;
   }
 
   function resolveNowMs(opts) {
@@ -316,7 +468,10 @@
 
   function isInteractiveClick(ev) {
     return Boolean(
-      ev && ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button, summary'),
+      ev &&
+      ev.target &&
+      typeof ev.target.closest === 'function' &&
+      ev.target.closest('a, button, summary, input, label, details'),
     );
   }
 
@@ -560,6 +715,7 @@
     nowMs,
     scoringContext = null,
     semanticFindings = null,
+    scorer = null,
   }) {
     const snooze = parseSnoozeState(rec, nowMs);
     const cls = classifyEntry(itemType, collection, rec, nowMs);
@@ -568,15 +724,15 @@
     const sourceTag = sourceTagFor(collection, rec);
 
     let scoring = null;
-    const scorer = typeof window !== 'undefined' ? window.__TK_REVIEW_SCORING__ : null;
-    if (scorer && typeof scorer.scoreReviewRecord === 'function') {
+    const activeScorer = scorer || (typeof window !== 'undefined' ? window.__TK_REVIEW_SCORING__ : null);
+    if (activeScorer && typeof activeScorer.scoreReviewRecord === 'function') {
       const extra = [];
       if (Array.isArray(semanticFindings)) {
         for (const f of semanticFindings) {
           if (f && (f.incomingId === id || f.incomingRef === `${collection}/${id}`)) extra.push(f);
         }
       }
-      scoring = scorer.scoreReviewRecord({
+      scoring = activeScorer.scoreReviewRecord({
         collection,
         rec,
         context: scoringContext || {},
@@ -826,8 +982,18 @@
     const { ordered, resolved } = resolveTrustedCollections(collections, { items, files, relations, sources });
     const { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount } = indexParentsAndCitations(resolved);
     const scoringContext = buildScoringContext(opts, resolved);
+    const activeScorer = resolveScorer(opts);
     const makeEntry = (itemType, collection, rec, foldedCitations = 0) =>
-      makeNormalizedEntry({ itemType, collection, rec, foldedCitations, nowMs, scoringContext, semanticFindings });
+      makeNormalizedEntry({
+        itemType,
+        collection,
+        rec,
+        foldedCitations,
+        nowMs,
+        scoringContext,
+        semanticFindings,
+        scorer: activeScorer,
+      });
 
     const openSignals = [];
     const openComments = [];
@@ -878,7 +1044,7 @@
     }
 
     const workingConflictAlerts = [];
-    const scorer = typeof window !== 'undefined' ? window.__TK_REVIEW_SCORING__ : null;
+    const scorer = activeScorer;
     if (scorer && typeof scorer.collectWorkingConflictAlerts === 'function') {
       const alerts = scorer.collectWorkingConflictAlerts({
         collections: resolved,
@@ -933,7 +1099,7 @@
     };
   }
 
-  function renderSnoozeControl(entry, { onSnoozeReviewItem, nowMs }) {
+  function renderSnoozeControl(entry, { onSnoozeReviewItem, onUndoAction, nowMs }) {
     if (!onSnoozeReviewItem) return null;
     const menu = mk('details', 'mm-rv-snooze-menu');
     menu.open = false;
@@ -948,6 +1114,13 @@
       b.onclick = (ev) => {
         ev.stopPropagation();
         menu.open = false;
+        const snap = [{ collection: entry.collection, rec: entry.rec }];
+        pushUndoToast({
+          label: `Snoozed "${clampTitleText(entry.title, 44)}" (${preset.label}).`,
+          snapshots: snap,
+          onUndoAction,
+          nowMs,
+        });
         onSnoozeReviewItem(entry.collection, entry.rec, computeSnoozePatch(entry.rec, preset.id, nowMs));
       };
       list.appendChild(b);
@@ -956,8 +1129,8 @@
     return menu;
   }
 
-  function renderWhyItMattersLine(entry, contextState, onOpenRecord) {
-    const nc = typeof window !== 'undefined' ? window.__TK_NOTE_CONTEXT__ : null;
+  function renderWhyItMattersLine(entry, contextState, onOpenRecord, noteContext = null) {
+    const nc = noteContext || (typeof window !== 'undefined' ? window.__TK_NOTE_CONTEXT__ : null);
     let anchors = [];
     if (nc && typeof nc.computeNoteContext === 'function') {
       const ctx = nc.computeNoteContext(entry.collection, entry.rec, contextState);
@@ -1101,7 +1274,7 @@
     return row;
   }
 
-  function renderPreviewPanel(entry, { contextState, onOpenRecord, badgeTone }) {
+  function renderPreviewPanel(entry, { contextState, onOpenRecord, badgeTone, noteContext = null }) {
     const details = mk('details', 'mm-rv-preview');
     details.open = false;
     const sum = mk('summary', 'mm-rv-preview-toggle', 'Preview');
@@ -1120,7 +1293,7 @@
       body.appendChild(allCf);
     }
 
-    const nc = typeof window !== 'undefined' ? window.__TK_NOTE_CONTEXT__ : null;
+    const nc = noteContext || (typeof window !== 'undefined' ? window.__TK_NOTE_CONTEXT__ : null);
     if (nc && typeof nc.renderNoteContextCard === 'function') {
       const ctxCard = nc.renderNoteContextCard({
         collection: entry.collection,
@@ -1149,6 +1322,88 @@
     return btn;
   }
 
+  function runSingleAccept(entry, handlers) {
+    if (!entry || !handlers) return false;
+    if (entry.itemType === 'needs_check' && handlers.onAcceptNeedsCheck) {
+      pushUndoToast({
+        label: `Accepted "${clampTitleText(entry.title, 44)}" as my link.`,
+        snapshots: [{ collection: entry.collection, rec: entry.rec }],
+        onUndoAction: handlers.onUndoAction,
+        nowMs: handlers.nowMs,
+      });
+      handlers.onAcceptNeedsCheck(entry.collection, entry.rec);
+      return true;
+    }
+    return false;
+  }
+
+  function runSingleWorking(entry, handlers) {
+    if (!entry || !handlers) return false;
+    if (entry.itemType === 'needs_check' && handlers.onMarkWorkingNeedsCheck) {
+      pushUndoToast({
+        label: `Marked "${clampTitleText(entry.title, 44)}" Working (30d).`,
+        snapshots: [{ collection: entry.collection, rec: entry.rec }],
+        onUndoAction: handlers.onUndoAction,
+        nowMs: handlers.nowMs,
+      });
+      handlers.onMarkWorkingNeedsCheck(entry.collection, entry.rec);
+      return true;
+    }
+    return false;
+  }
+
+  function runSingleDismiss(entry, handlers) {
+    if (!entry || !handlers) return false;
+    const snap = [{ collection: entry.collection, rec: entry.rec }];
+    if (entry.itemType === 'signal' && handlers.onDismissSignal) {
+      pushUndoToast({
+        label: `Dismissed "${clampTitleText(entry.title, 44)}" (reversible).`,
+        snapshots: snap,
+        onUndoAction: handlers.onUndoAction,
+        nowMs: handlers.nowMs,
+      });
+      handlers.onDismissSignal(entry.rec);
+      return true;
+    }
+    if ((entry.itemType === 'needs_check' || entry.itemType === 'working_conflict') && handlers.onDismissNeedsCheck) {
+      pushUndoToast({
+        label: `Dismissed "${clampTitleText(entry.title, 44)}" (reversible).`,
+        snapshots: snap,
+        onUndoAction: handlers.onUndoAction,
+        nowMs: handlers.nowMs,
+      });
+      handlers.onDismissNeedsCheck(entry.collection, entry.rec);
+      return true;
+    }
+    if (entry.itemType === 'comment') {
+      const fn = handlers.onDismissComment || handlers.onResolveComment;
+      if (fn) {
+        pushUndoToast({
+          label: `Resolved "${clampTitleText(entry.title, 44)}" (reversible).`,
+          snapshots: snap,
+          onUndoAction: handlers.onUndoAction,
+          nowMs: handlers.nowMs,
+        });
+        fn(entry.rec);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function runSingleSnooze(entry, presetId, handlers) {
+    if (!entry || !handlers || !handlers.onSnoozeReviewItem) return false;
+    const patch = computeSnoozePatch(entry.rec, presetId, handlers.nowMs);
+    pushUndoToast({
+      label: `Snoozed "${clampTitleText(entry.title, 44)}" (${patch.label}).`,
+      snapshots: [{ collection: entry.collection, rec: entry.rec }],
+      onUndoAction: handlers.onUndoAction,
+      nowMs: handlers.nowMs,
+    });
+    handlers.onSnoozeReviewItem(entry.collection, entry.rec, patch);
+    return true;
+  }
+
   function buildEntryActions(entry, handlers, similar = { count: 0, matches: [] }) {
     const {
       onPromoteSignal,
@@ -1160,16 +1415,17 @@
       onResolveComment,
       onSnoozeReviewItem,
       onGroupReviewItem,
+      onUndoAction,
       nowMs,
     } = handlers;
     const actions = mk('div', 'mm-icon-group mm-rv-card-actions');
     if (entry.itemType === 'signal') {
       if (onPromoteSignal) actions.appendChild(makeActionBtn('→ Promote to Note', () => onPromoteSignal(entry.rec)));
-      if (onDismissSignal) actions.appendChild(makeActionBtn('✓ Dismiss', () => onDismissSignal(entry.rec)));
+      if (onDismissSignal) actions.appendChild(makeActionBtn('✓ Dismiss', () => runSingleDismiss(entry, handlers)));
     } else if (entry.itemType === 'needs_check') {
       if (onAcceptNeedsCheck) {
         actions.appendChild(
-          makeActionBtn('✓ Accept (My Link)', () => onAcceptNeedsCheck(entry.collection, entry.rec), {
+          makeActionBtn('✓ Accept (My Link)', () => runSingleAccept(entry, handlers), {
             title: 'Accept as my link',
             ariaLabel: 'Accept (my link)',
           }),
@@ -1177,7 +1433,7 @@
       }
       if (onMarkWorkingNeedsCheck) {
         actions.appendChild(
-          makeActionBtn('⏱ Mark Working (30d)', () => onMarkWorkingNeedsCheck(entry.collection, entry.rec), {
+          makeActionBtn('⏱ Mark Working (30d)', () => runSingleWorking(entry, handlers), {
             title: 'Trust as Working · Trusted for 30 days',
             ariaLabel: 'Working 30d',
           }),
@@ -1194,34 +1450,80 @@
       }
       if (onDismissNeedsCheck) {
         actions.appendChild(
-          makeActionBtn('✕ Dismiss', () => onDismissNeedsCheck(entry.collection, entry.rec), {
+          makeActionBtn('✕ Dismiss', () => runSingleDismiss(entry, handlers), {
             title: 'Dismiss (reversible in Handled)',
           }),
         );
       }
     } else if (onResolveComment) {
-      actions.appendChild(makeActionBtn('✓ Mark Resolved', () => onResolveComment(entry.rec)));
+      actions.appendChild(makeActionBtn('✓ Mark Resolved', () => runSingleDismiss(entry, handlers)));
     }
-    const snoozeEl = renderSnoozeControl(entry, { onSnoozeReviewItem, nowMs });
+    const snoozeEl = renderSnoozeControl(entry, { onSnoozeReviewItem, onUndoAction, nowMs });
     if (snoozeEl) actions.appendChild(snoozeEl);
     if (similar.count > 0 && onGroupReviewItem) {
       actions.appendChild(
-        makeActionBtn('⇄ Group', () => onGroupReviewItem(entry.collection, entry.rec, similar.matches), {
-          cls: 'mm-rv-group-btn',
-          title: `Group with ${similar.count} similar ${similar.count === 1 ? 'record' : 'records'}`,
-        }),
+        makeActionBtn(
+          '⇄ Group',
+          () => {
+            pushUndoToast({
+              label: `Grouped "${clampTitleText(entry.title, 44)}" with ${similar.count} similar.`,
+              snapshots: [{ collection: entry.collection, rec: entry.rec }],
+              onUndoAction,
+              nowMs,
+            });
+            onGroupReviewItem(entry.collection, entry.rec, similar.matches);
+          },
+          {
+            cls: 'mm-rv-group-btn',
+            title: `Group with ${similar.count} similar ${similar.count === 1 ? 'record' : 'records'}`,
+          },
+        ),
       );
     }
     return actions;
   }
 
   function renderEntryCard(entry, handlers) {
-    const { badgeTone, contextState, onOpenRecord } = handlers;
-    const row = mk('div', 'tk-pub-card mm-rv-card');
+    const { badgeTone, contextState, onOpenRecord, noteContext } = handlers;
+    const isSelected = inboxState.selectedKeys.has(entry.key);
+    const isFocused = inboxState.focusedKey === entry.key;
+    // Preserve exact base className when unselected/unfocused for existing snapshot checks.
+    const clsParts = ['tk-pub-card mm-rv-card'];
+    if (isSelected) clsParts.push('is-selected');
+    if (isFocused) clsParts.push('is-focused');
+    const row = mk('div', clsParts.join(' '));
     row.style.marginBottom = '8px';
+    setAttr(row, 'data-rv-key', entry.key);
+    if (isFocused) setAttr(row, 'aria-current', 'true');
 
-    // 1. Header line: verb-first action tag + urgency tone badge (+ repeat-snooze nudge)
+    // 1. Header line: selection checkbox + verb-first action tag + urgency tone badge (+ repeat-snooze nudge)
     const head = mk('div', 'mm-rv-card-head');
+    const cbWrap = mk('label', 'mm-rv-select-wrap');
+    cbWrap.onclick = (ev) => ev.stopPropagation();
+    const cb = mk('input', 'mm-rv-select-cb');
+    cb.type = 'checkbox';
+    cb.checked = isSelected;
+    setAttr(cb, 'data-rv-key', entry.key);
+    setAttr(cb, 'aria-label', `Select ${clampTitleText(entry.title, 60)}`);
+    const toggleSel = (ev) => {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      const nextChecked =
+        ev && ev.target && typeof ev.target.checked === 'boolean'
+          ? ev.target.checked
+          : !inboxState.selectedKeys.has(entry.key);
+      if (nextChecked) inboxState.selectedKeys.add(entry.key);
+      else inboxState.selectedKeys.delete(entry.key);
+      cb.checked = nextChecked;
+      inboxState.focusedKey = entry.key;
+      rerender();
+    };
+    cb.onclick = (ev) => {
+      ev.stopPropagation();
+    };
+    cb.onchange = toggleSel;
+    cbWrap.appendChild(cb);
+    head.appendChild(cbWrap);
+
     const actionTag = resolveActionTag(entry);
     head.appendChild(mk('span', `mm-badge ${actionTag.tone} mm-rv-action-tag`, actionTag.verb));
     const urgency = resolveUrgencyBadge(entry);
@@ -1248,7 +1550,7 @@
     row.appendChild(titleWrap);
 
     // 3. 1-line "Why it matters" anchor
-    row.appendChild(renderWhyItMattersLine(entry, contextState, onOpenRecord));
+    row.appendChild(renderWhyItMattersLine(entry, contextState, onOpenRecord, noteContext));
 
     // 4. Optional 1-line conflict banner
     const conflictBanner = renderConflictBanner(entry, contextState, onOpenRecord);
@@ -1259,7 +1561,7 @@
     row.appendChild(renderChipRow(entry, handlers, similar));
 
     // 6. Collapsed-by-default expandable Preview (safe Markdown + Note Context)
-    row.appendChild(renderPreviewPanel(entry, { contextState, onOpenRecord, badgeTone }));
+    row.appendChild(renderPreviewPanel(entry, { contextState, onOpenRecord, badgeTone, noteContext }));
 
     // 7. 1-click actions bar
     const actions = buildEntryActions(entry, handlers, similar);
@@ -1267,14 +1569,16 @@
 
     row.onclick = (ev) => {
       if (isInteractiveClick(ev)) return;
+      inboxState.focusedKey = entry.key;
       if (onOpenRecord) onOpenRecord(entry.collection, entry.rec);
     };
     return row;
   }
 
-  function renderBundleCard(bundle, handlers, pageStep) {
+  function renderBundleCard(bundle, handlers, pageStep, visibleOut) {
     const details = mk('details', 'tk-pub-card mm-rv-bundle');
-    details.open = inboxState.expandedBundles.has(bundle.key);
+    const isOpen = inboxState.expandedBundles.has(bundle.key);
+    details.open = isOpen;
     const summary = mk('summary', 'mm-rv-bundle-summary');
     summary.appendChild(mk('strong', '', `📦 ${bundle.sourceTag} bundle (${bundle.count})`));
     const badges = mk('div', 'mm-icon-group');
@@ -1291,7 +1595,10 @@
     const body = mk('div', 'mm-rv-bundle-body');
     const vis = inboxState.groupVisibleCounts[bundle.key] || pageStep;
     const shown = bundle.entries.slice(0, vis);
-    for (const entry of shown) body.appendChild(renderEntryCard(entry, handlers));
+    for (const entry of shown) {
+      if (isOpen && visibleOut) visibleOut.push(entry);
+      body.appendChild(renderEntryCard(entry, handlers));
+    }
     const remaining = bundle.entries.length - shown.length;
     if (remaining > 0) {
       const step = Math.min(pageStep, remaining);
@@ -1309,7 +1616,7 @@
     return details;
   }
 
-  function renderClusterGroup(cluster, isExpanded, handlers, pageStep) {
+  function renderClusterGroup(cluster, isExpanded, handlers, pageStep, visibleOut) {
     const details = mk('details', 'tk-pub-card mm-rv-group');
     details.open = isExpanded;
     const sum = mk('summary', 'mm-rv-group-summary');
@@ -1336,8 +1643,11 @@
     const visibleLimit = inboxState.groupVisibleCounts[cluster.key] || pageStep;
     const shownUnits = cluster.units.slice(0, visibleLimit);
     for (const unit of shownUnits) {
-      if (unit.kind === 'bundle') body.appendChild(renderBundleCard(unit, handlers, pageStep));
-      else body.appendChild(renderEntryCard(unit.entry, handlers));
+      if (unit.kind === 'bundle') body.appendChild(renderBundleCard(unit, handlers, pageStep, visibleOut));
+      else {
+        if (isExpanded && visibleOut) visibleOut.push(unit.entry);
+        body.appendChild(renderEntryCard(unit.entry, handlers));
+      }
     }
     const remaining = cluster.units.length - shownUnits.length;
     if (remaining > 0) {
@@ -1357,7 +1667,7 @@
     return details;
   }
 
-  function renderFocusDeck(summary, handlers) {
+  function renderFocusDeck(summary, handlers, visibleOut) {
     const allActive = sortEntriesByPriority(summary.clusters.flatMap((c) => c.entries));
     const top = allActive.slice(0, FOCUS_DECK_SIZE);
     const backlog = allActive.slice(FOCUS_DECK_SIZE);
@@ -1366,7 +1676,10 @@
     wrap.appendChild(
       mk('p', 'mm-sub', 'Focus Deck (Next 3) — top priority unsnoozed items. Switch back anytime for the full queue.'),
     );
-    for (const entry of top) wrap.appendChild(renderEntryCard(entry, handlers));
+    for (const entry of top) {
+      if (visibleOut) visibleOut.push(entry);
+      wrap.appendChild(renderEntryCard(entry, handlers));
+    }
 
     if (backlog.length > 0) {
       const details = mk('details', 'tk-pub-card mm-rv-backlog');
@@ -1577,6 +1890,445 @@
     card.appendChild(modeBar);
   }
 
+  function collectActiveEntryMap(summary) {
+    const map = new Map();
+    for (const c of summary.clusters || []) {
+      for (const e of c.entries || []) map.set(e.key, e);
+    }
+    return map;
+  }
+
+  function formatBlockedReasons(blockedEntries) {
+    const kinds = [];
+    const seen = new Set();
+    for (const b of blockedEntries) {
+      for (const r of b.reasons) {
+        if (!seen.has(r)) {
+          seen.add(r);
+          kinds.push(r);
+        }
+      }
+    }
+    return kinds.length > 0 ? kinds.join(', ') : 'Conflict';
+  }
+
+  function executeBatchTrustAction(mode, selectedEntries, handlers) {
+    const isWorking = mode === 'working';
+    const actionLabel = isWorking ? 'Working (30d)' : 'Accept (my link)';
+    const cb = isWorking ? handlers.onBatchWorking : handlers.onBatchAccept;
+    const perItem = isWorking ? handlers.onMarkWorkingNeedsCheck : handlers.onAcceptNeedsCheck;
+    if (!cb && !perItem) return;
+
+    const blocked = [];
+    const eligible = [];
+    const skippedType = [];
+    for (const entry of selectedEntries) {
+      const reasons = getHardConflictReasons(entry);
+      if (reasons.length > 0) {
+        blocked.push({ entry, reasons });
+        continue;
+      }
+      if (entry.itemType !== 'needs_check') {
+        skippedType.push(entry);
+        continue;
+      }
+      eligible.push(entry);
+    }
+
+    if (eligible.length === 0) {
+      if (blocked.length > 0) {
+        inboxState.batchNotice = {
+          tone: 'risk',
+          text: `Blocked batch ${actionLabel}: ${blocked.length} selected card(s) have hard conflicts (${formatBlockedReasons(blocked)}). Resolve each conflict 1-by-1.`,
+        };
+      } else {
+        inboxState.batchNotice = {
+          tone: 'warn',
+          text: `No selected cards are eligible for batch ${actionLabel} (only unverified Needs Check cards can be accepted).`,
+        };
+      }
+      rerender();
+      return;
+    }
+
+    const snapshots = eligible.map((e) => ({ collection: e.collection, rec: e.rec }));
+    const pastVerb = isWorking
+      ? `Marked ${eligible.length} card(s) Working (30d).`
+      : `Accepted ${eligible.length} card(s) as my link.`;
+    pushUndoToast({ label: pastVerb, snapshots, onUndoAction: handlers.onUndoAction, nowMs: handlers.nowMs });
+
+    if (cb) {
+      cb(eligible, { mode: isWorking ? 'working' : 'my link', skippedBlocked: blocked.map((b) => b.entry) });
+    } else {
+      for (const entry of eligible) perItem(entry.collection, entry.rec);
+    }
+
+    for (const entry of eligible) inboxState.selectedKeys.delete(entry.key);
+    if (blocked.length > 0 || skippedType.length > 0) {
+      const parts = [pastVerb];
+      if (blocked.length > 0) {
+        parts.push(
+          `Skipped ${blocked.length} card(s) with hard conflict (${formatBlockedReasons(blocked)}) — resolve 1-by-1.`,
+        );
+      }
+      if (skippedType.length > 0) parts.push(`Skipped ${skippedType.length} non-Needs-Check card(s).`);
+      inboxState.batchNotice = { tone: 'warn', text: parts.join(' ') };
+    } else {
+      inboxState.batchNotice = null;
+    }
+    rerender();
+  }
+
+  function executeBatchSnooze(selectedEntries, presetId, handlers) {
+    if (selectedEntries.length === 0) return;
+    if (!handlers.onBatchSnooze && !handlers.onSnoozeReviewItem) return;
+    const presetObj = SNOOZE_PRESETS.find((p) => p.id === presetId);
+    const label = presetObj ? presetObj.label : presetId;
+    const snapshots = selectedEntries.map((e) => ({ collection: e.collection, rec: e.rec }));
+    pushUndoToast({
+      label: `Snoozed ${selectedEntries.length} card(s) (${label}).`,
+      snapshots,
+      onUndoAction: handlers.onUndoAction,
+      nowMs: handlers.nowMs,
+    });
+    if (handlers.onBatchSnooze) {
+      handlers.onBatchSnooze(selectedEntries, presetId, handlers.nowMs);
+    } else {
+      for (const entry of selectedEntries) {
+        handlers.onSnoozeReviewItem(
+          entry.collection,
+          entry.rec,
+          computeSnoozePatch(entry.rec, presetId, handlers.nowMs),
+        );
+      }
+    }
+    for (const entry of selectedEntries) inboxState.selectedKeys.delete(entry.key);
+    inboxState.batchNotice = null;
+    rerender();
+  }
+
+  function executeBatchDismiss(selectedEntries, handlers) {
+    if (selectedEntries.length === 0) return;
+    const eligible = selectedEntries.filter((entry) => {
+      if (handlers.onBatchDismiss) return true;
+      if (entry.itemType === 'signal') return Boolean(handlers.onDismissSignal);
+      if (entry.itemType === 'needs_check' || entry.itemType === 'working_conflict') {
+        return Boolean(handlers.onDismissNeedsCheck);
+      }
+      return Boolean(handlers.onDismissComment || handlers.onResolveComment);
+    });
+    if (eligible.length === 0) return;
+    const snapshots = eligible.map((e) => ({ collection: e.collection, rec: e.rec }));
+    pushUndoToast({
+      label: `Dismissed ${eligible.length} card(s) (reversible in Handled).`,
+      snapshots,
+      onUndoAction: handlers.onUndoAction,
+      nowMs: handlers.nowMs,
+    });
+    if (handlers.onBatchDismiss) {
+      handlers.onBatchDismiss(eligible);
+    } else {
+      for (const entry of eligible) {
+        if (entry.itemType === 'signal' && handlers.onDismissSignal) handlers.onDismissSignal(entry.rec);
+        else if (
+          (entry.itemType === 'needs_check' || entry.itemType === 'working_conflict') &&
+          handlers.onDismissNeedsCheck
+        ) {
+          handlers.onDismissNeedsCheck(entry.collection, entry.rec);
+        } else if (entry.itemType === 'comment') {
+          const fn = handlers.onDismissComment || handlers.onResolveComment;
+          if (fn) fn(entry.rec);
+        }
+      }
+    }
+    for (const entry of eligible) inboxState.selectedKeys.delete(entry.key);
+    inboxState.batchNotice = null;
+    rerender();
+  }
+
+  function pickPrimaryForGroup(entries) {
+    return entries.slice().sort((a, b) => {
+      const ca = typeof a.confidence === 'number' ? a.confidence : -1;
+      const cb = typeof b.confidence === 'number' ? b.confidence : -1;
+      if (cb !== ca) return cb - ca;
+      if (b.sortScore !== a.sortScore) return b.sortScore - a.sortScore;
+      if (b.updatedMs !== a.updatedMs) return b.updatedMs - a.updatedMs;
+      return a.key.localeCompare(b.key);
+    });
+  }
+
+  function executeBatchGroup(selectedEntries, handlers) {
+    if (selectedEntries.length < 2) {
+      inboxState.batchNotice = { tone: 'info', text: 'Select at least 2 cards to group duplicates.' };
+      rerender();
+      return;
+    }
+    if (!handlers.onBatchGroup && !handlers.onGroupReviewItem) return;
+    const ranked = pickPrimaryForGroup(selectedEntries);
+    const primary = ranked[0];
+    const duplicates = ranked.slice(1);
+    const dupRefs = duplicates.map((d) => `${d.collection}/${d.rec && d.rec.id ? d.rec.id : d.title}`);
+    pushUndoToast({
+      label: `Grouped ${duplicates.length} duplicate(s) under "${clampTitleText(primary.title, 36)}".`,
+      snapshots: [{ collection: primary.collection, rec: primary.rec }],
+      onUndoAction: handlers.onUndoAction,
+      nowMs: handlers.nowMs,
+    });
+    if (handlers.onBatchGroup) {
+      handlers.onBatchGroup(primary, duplicates);
+    } else {
+      handlers.onGroupReviewItem(primary.collection, primary.rec, dupRefs);
+    }
+    for (const entry of selectedEntries) inboxState.selectedKeys.delete(entry.key);
+    inboxState.batchNotice = null;
+    rerender();
+  }
+
+  function renderBatchActionBar(selectedEntries, visibleEntries, handlers) {
+    const notice = inboxState.batchNotice;
+    if (selectedEntries.length === 0 && !notice) return null;
+
+    const bar = mk('div', 'mm-rv-batch-bar');
+    setAttr(bar, 'role', 'region');
+    setAttr(bar, 'aria-label', 'Batch triage actions');
+
+    if (selectedEntries.length > 0) {
+      const row = mk('div', 'mm-rv-batch-row');
+      row.appendChild(mk('span', 'mm-badge brand mm-rv-batch-count', `${selectedEntries.length} selected`));
+
+      const selCtrl = mk('div', 'mm-icon-group mm-rv-batch-sel-controls');
+      const allBtn = makeActionBtn('Select all visible', () => {
+        for (const e of visibleEntries) inboxState.selectedKeys.add(e.key);
+        rerender();
+      });
+      allBtn.className = 'mm-icon-btn mm-rv-batch-select-all';
+      selCtrl.appendChild(allBtn);
+
+      const clearBtn = makeActionBtn('Clear', () => {
+        inboxState.selectedKeys.clear();
+        inboxState.batchNotice = null;
+        rerender();
+      });
+      clearBtn.className = 'mm-icon-btn mm-rv-batch-clear';
+      selCtrl.appendChild(clearBtn);
+      row.appendChild(selCtrl);
+
+      const actCtrl = mk('div', 'mm-icon-group mm-rv-batch-actions');
+      if (handlers.onBatchAccept || handlers.onAcceptNeedsCheck) {
+        actCtrl.appendChild(
+          makeActionBtn('✓ Accept (my link)', () => executeBatchTrustAction('accept', selectedEntries, handlers), {
+            cls: 'mm-rv-batch-accept',
+            title: 'Accept non-conflicting Needs Check cards as my link (never Official)',
+          }),
+        );
+      }
+      if (handlers.onBatchWorking || handlers.onMarkWorkingNeedsCheck) {
+        actCtrl.appendChild(
+          makeActionBtn('⏱ Working (30d)', () => executeBatchTrustAction('working', selectedEntries, handlers), {
+            cls: 'mm-rv-batch-working',
+            title: 'Mark non-conflicting Needs Check cards Working · Trusted for 30 days',
+          }),
+        );
+      }
+      if (handlers.onBatchSnooze || handlers.onSnoozeReviewItem) {
+        const snoozeMenu = mk('details', 'mm-rv-snooze-menu mm-rv-batch-snooze');
+        snoozeMenu.open = false;
+        const sSum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', '💤 Snooze ▾');
+        setAttr(sSum, 'aria-label', 'Batch snooze');
+        sSum.onclick = (ev) => ev.stopPropagation();
+        snoozeMenu.appendChild(sSum);
+        const sList = mk('div', 'mm-rv-snooze-options');
+        for (const preset of SNOOZE_PRESETS) {
+          const b = mk('button', 'mm-icon-btn mm-rv-snooze-opt mm-rv-batch-snooze-opt', preset.label);
+          b.type = 'button';
+          b.onclick = (ev) => {
+            ev.stopPropagation();
+            snoozeMenu.open = false;
+            executeBatchSnooze(selectedEntries, preset.id, handlers);
+          };
+          sList.appendChild(b);
+        }
+        snoozeMenu.appendChild(sList);
+        actCtrl.appendChild(snoozeMenu);
+      }
+      if (
+        handlers.onBatchDismiss ||
+        handlers.onDismissNeedsCheck ||
+        handlers.onDismissSignal ||
+        handlers.onDismissComment ||
+        handlers.onResolveComment
+      ) {
+        actCtrl.appendChild(
+          makeActionBtn('✕ Dismiss', () => executeBatchDismiss(selectedEntries, handlers), {
+            cls: 'mm-rv-batch-dismiss',
+            title: 'Reversible dismiss (moves to Handled — never permanently deletes)',
+          }),
+        );
+      }
+      if (handlers.onBatchGroup || handlers.onGroupReviewItem) {
+        const gBtn = makeActionBtn('⇄ Group', () => executeBatchGroup(selectedEntries, handlers), {
+          cls: 'mm-rv-batch-group',
+          title:
+            selectedEntries.length >= 2
+              ? 'Keep highest-confidence card as primary and link the rest'
+              : 'Select at least 2 cards to group',
+        });
+        if (selectedEntries.length < 2) gBtn.disabled = true;
+        actCtrl.appendChild(gBtn);
+      }
+      row.appendChild(actCtrl);
+      bar.appendChild(row);
+    }
+
+    if (notice && notice.text) {
+      const nEl = mk('div', `mm-rv-batch-notice is-${notice.tone || 'warn'}`, notice.text);
+      setAttr(nEl, 'role', 'status');
+      setAttr(nEl, 'aria-live', 'polite');
+      bar.appendChild(nEl);
+    }
+    return bar;
+  }
+
+  function renderUndoToast(nowMs) {
+    const toast = inboxState.undoToast;
+    if (!toast) return null;
+    if (nowMs >= toast.expiresAt) {
+      clearUndoTimer();
+      inboxState.undoToast = null;
+      return null;
+    }
+    const wrap = mk('div', 'mm-rv-undo-toast');
+    setAttr(wrap, 'role', 'status');
+    setAttr(wrap, 'aria-live', 'polite');
+    wrap.appendChild(mk('span', 'mm-rv-undo-text', toast.label));
+    const btns = mk('div', 'mm-icon-group');
+    const uBtn = makeActionBtn('Undo (u)', () => triggerUndo(), {
+      cls: 'mm-rv-undo-btn',
+      ariaLabel: 'Undo last review action',
+    });
+    btns.appendChild(uBtn);
+    const closeBtn = makeActionBtn('×', () => clearUndoToast(true), {
+      cls: 'mm-rv-undo-close',
+      ariaLabel: 'Dismiss undo toast',
+    });
+    btns.appendChild(closeBtn);
+    wrap.appendChild(btns);
+    return wrap;
+  }
+
+  function findCardElByKey(root, key) {
+    if (!root || !key || typeof root.querySelectorAll !== 'function') return null;
+    const cards = root.querySelectorAll('.mm-rv-card');
+    for (const c of cards) {
+      if (c && typeof c.getAttribute === 'function' && c.getAttribute('data-rv-key') === key) return c;
+    }
+    return null;
+  }
+
+  function syncFocusDom(root, focusedKey) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    const cards = root.querySelectorAll('.mm-rv-card');
+    for (const c of cards) {
+      const isHit = Boolean(
+        focusedKey && typeof c.getAttribute === 'function' && c.getAttribute('data-rv-key') === focusedKey,
+      );
+      if (c.classList && typeof c.classList.toggle === 'function') c.classList.toggle('is-focused', isHit);
+      if (isHit) {
+        setAttr(c, 'aria-current', 'true');
+        if (typeof c.scrollIntoView === 'function') c.scrollIntoView({ block: 'nearest' });
+      } else if (typeof c.removeAttribute === 'function') {
+        c.removeAttribute('aria-current');
+      }
+    }
+  }
+
+  function createInboxKeyHandler(card) {
+    return (ev) => {
+      if (!ev || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      if (isEditableTarget(ev.target) || isEditableTarget(activeEl)) return;
+
+      const rawKey = String(ev.key || '');
+      const k = rawKey === 'Enter' ? 'Enter' : rawKey.toLowerCase();
+      const prevent = () => {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      };
+
+      if (k === 'u') {
+        if (inboxState.undoToast) {
+          prevent();
+          triggerUndo();
+        }
+        return;
+      }
+
+      const list = inboxState.visibleEntries;
+      if (!Array.isArray(list) || list.length === 0) return;
+
+      const curIdx = list.findIndex((e) => e.key === inboxState.focusedKey);
+      if (k === 'j' || k === 'k') {
+        prevent();
+        const nextIdx =
+          k === 'j'
+            ? curIdx < 0
+              ? 0
+              : Math.min(list.length - 1, curIdx + 1)
+            : curIdx < 0
+              ? list.length - 1
+              : Math.max(0, curIdx - 1);
+        inboxState.focusedKey = list[nextIdx].key;
+        syncFocusDom(card, inboxState.focusedKey);
+        rerender();
+        return;
+      }
+
+      if (curIdx < 0) return;
+      const entry = list[curIdx];
+      const handlers = inboxState.activeHandlers;
+      if (!handlers) return;
+
+      if (k === 'x') {
+        prevent();
+        if (inboxState.selectedKeys.has(entry.key)) inboxState.selectedKeys.delete(entry.key);
+        else inboxState.selectedKeys.add(entry.key);
+        rerender();
+      } else if (k === 'a') {
+        if (runSingleAccept(entry, handlers)) {
+          prevent();
+          rerender();
+        }
+      } else if (k === 'w') {
+        if (runSingleWorking(entry, handlers)) {
+          prevent();
+          rerender();
+        }
+      } else if (k === 's') {
+        if (runSingleSnooze(entry, '3d', handlers)) {
+          prevent();
+          rerender();
+        }
+      } else if (k === 'd') {
+        if (runSingleDismiss(entry, handlers)) {
+          prevent();
+          rerender();
+        }
+      } else if (k === 'o' || k === 'Enter') {
+        const cardEl = findCardElByKey(card, entry.key);
+        const previewEl =
+          cardEl && typeof cardEl.querySelector === 'function' ? cardEl.querySelector('.mm-rv-preview') : null;
+        if (previewEl) {
+          prevent();
+          previewEl.open = !previewEl.open;
+        }
+      } else if (k === 'e') {
+        if (handlers.onOpenRecord) {
+          prevent();
+          handlers.onOpenRecord(entry.collection, entry.rec);
+        }
+      }
+    };
+  }
+
   function renderReviewInbox(opts = {}) {
     const {
       feeds = [],
@@ -1594,10 +2346,18 @@
       onMarkWorkingNeedsCheck,
       onRequestOfficialConfirm,
       onDismissNeedsCheck,
+      onDismissComment,
       onRestoreNeedsCheck,
       onResolveComment,
       onSnoozeReviewItem,
       onGroupReviewItem,
+      onBatchAccept,
+      onBatchWorking,
+      onBatchSnooze,
+      onBatchDismiss,
+      onBatchGroup,
+      onUndoAction,
+      onRerender,
       onOpenRecord,
     } = opts;
 
@@ -1608,8 +2368,18 @@
         : inboxState.groupBy;
     const nowMs = resolveNowMs(opts);
     const pageStep = resolveCardCap(opts);
+    inboxState.lastNowMs = nowMs;
+    inboxState.activeRerender = typeof onRerender === 'function' ? onRerender : null;
 
     const summary = computeInboxSummary({ ...opts, groupBy: activeGroupBy, nowMs });
+    const activeMap = collectActiveEntryMap(summary);
+    for (const k of Array.from(inboxState.selectedKeys)) {
+      if (!activeMap.has(k)) inboxState.selectedKeys.delete(k);
+    }
+    if (inboxState.focusedKey && !activeMap.has(inboxState.focusedKey)) {
+      inboxState.focusedKey = null;
+    }
+
     const effectiveContextState = contextState || {
       ...opts,
       items,
@@ -1621,6 +2391,8 @@
       collections,
     };
     const card = mk('section', 'mm-card mm-rv-inbox');
+    setAttr(card, 'tabindex', '0');
+    setAttr(card, 'aria-label', 'Review Inbox');
     renderHeaderControls(card, summary, activeMode, activeGroupBy, opts);
     if (opts.semanticCheckStatus) {
       card.appendChild(mk('p', 'mm-sub mm-rv-omlx-status', String(opts.semanticCheckStatus)));
@@ -1629,6 +2401,7 @@
     const handlers = {
       badgeTone,
       contextState: effectiveContextState,
+      noteContext: resolveNoteContext(opts),
       onOpenRecord,
       onPromoteSignal,
       onDismissSignal,
@@ -1636,14 +2409,24 @@
       onMarkWorkingNeedsCheck,
       onRequestOfficialConfirm,
       onDismissNeedsCheck,
+      onDismissComment,
       onResolveComment,
       onSnoozeReviewItem,
       onGroupReviewItem,
+      onBatchAccept,
+      onBatchWorking,
+      onBatchSnooze,
+      onBatchDismiss,
+      onBatchGroup,
+      onUndoAction,
       nowMs,
     };
+    inboxState.activeHandlers = handlers;
 
+    const bodyNodes = [];
+    const visibleEntries = [];
     if (summary.totalOpen === 0) {
-      card.appendChild(
+      bodyNodes.push(
         mk(
           'p',
           'mm-sub',
@@ -1653,9 +2436,9 @@
         ),
       );
     } else if (activeMode === 'focus') {
-      card.appendChild(renderFocusDeck(summary, handlers));
+      bodyNodes.push(renderFocusDeck(summary, handlers, visibleEntries));
     } else {
-      card.appendChild(
+      bodyNodes.push(
         mk(
           'p',
           'mm-sub mm-rv-trust-hint',
@@ -1667,8 +2450,33 @@
         const isExpanded = inboxState.collapsedGroups.has(cluster.key)
           ? false
           : inboxState.expandedGroups.has(cluster.key) || autoExpanded.has(cluster.key);
-        card.appendChild(renderClusterGroup(cluster, isExpanded, handlers, pageStep));
+        bodyNodes.push(renderClusterGroup(cluster, isExpanded, handlers, pageStep, visibleEntries));
       }
+    }
+
+    inboxState.visibleEntries = visibleEntries;
+    const selectedEntries = [];
+    for (const k of inboxState.selectedKeys) {
+      const e = activeMap.get(k);
+      if (e) selectedEntries.push(e);
+    }
+
+    const batchBar = renderBatchActionBar(selectedEntries, visibleEntries, handlers);
+    if (batchBar) card.appendChild(batchBar);
+
+    const undoToast = renderUndoToast(nowMs);
+    if (undoToast) card.appendChild(undoToast);
+
+    for (const n of bodyNodes) card.appendChild(n);
+
+    if (summary.totalOpen > 0) {
+      card.appendChild(
+        mk(
+          'p',
+          'mm-sub mm-rv-kbd-hint',
+          'Keys: j/k move · x select · a accept · w working 30d · s snooze 3d · d dismiss · o/Enter preview · e open · u undo',
+        ),
+      );
     }
 
     const snoozedEl = renderSnoozedSection(summary, { onSnoozeReviewItem, onOpenRecord, nowMs });
@@ -1676,10 +2484,12 @@
     const handledEl = renderHandledSection(summary, { badgeTone, onRestoreNeedsCheck, onOpenRecord });
     if (handledEl) card.appendChild(handledEl);
 
+    card.onkeydown = createInboxKeyHandler(card);
     return card;
   }
 
   function resetViewState() {
+    clearUndoTimer();
     inboxState.mode = 'clustered';
     inboxState.groupBy = 'default';
     inboxState.filter = 'all';
@@ -1690,14 +2500,37 @@
     inboxState.expandedBundles.clear();
     inboxState.snoozedOpen = false;
     inboxState.handledOpen = false;
+    inboxState.selectedKeys.clear();
+    inboxState.focusedKey = null;
+    inboxState.batchNotice = null;
+    inboxState.undoToast = null;
+    inboxState.lastNowMs = null;
+    inboxState.visibleEntries = [];
+    inboxState.activeRerender = null;
+    inboxState.activeHandlers = null;
   }
 
   window.__TK_REVIEW_INBOX__ = {
     computeInboxSummary,
     renderReviewInbox,
     computeSnoozePatch,
+    hasHardConflictForBatch,
+    getHardConflictReasons,
     SNOOZE_PRESETS,
+    UNDO_TOAST_MS,
     resetViewState,
+    getSelectedKeys: () => Array.from(inboxState.selectedKeys),
+    setSelectedKeys: (keys) => {
+      inboxState.selectedKeys = new Set(Array.isArray(keys) ? keys : []);
+    },
+    getFocusedKey: () => inboxState.focusedKey,
+    setFocusedKey: (k) => {
+      inboxState.focusedKey = k || null;
+    },
+    getUndoToast: () =>
+      inboxState.undoToast ? { label: inboxState.undoToast.label, expiresAt: inboxState.undoToast.expiresAt } : null,
+    triggerUndo,
+    getBatchNotice: () => inboxState.batchNotice,
     getMode: () => inboxState.mode,
     setMode: (m) => {
       if (m === 'clustered' || m === 'focus') inboxState.mode = m;

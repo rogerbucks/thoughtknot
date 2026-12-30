@@ -226,7 +226,7 @@ test('Fix 7: Accessibility & polish — ink aria-pressed, float clearance, inlin
   // #tool-ink aria-pressed sync in setTool, Escape handling, and view switches.
   assert.match(appJs, /inkBtn\.setAttribute\('aria-pressed',\s*name === 'ink' \? 'true' : 'false'\)/);
   assert.match(appJs, /ev\.key === 'Escape'/);
-  assert.match(appJs, /!isPub && !isStage2 && state\.tool === 'ink' \? 'true' : 'false'/);
+  assert.match(appJs, /!isPub && !isStage2 && !isReview && state\.tool === 'ink' \? 'true' : 'false'/);
 
   // Magazine Brief float clearance so card borders/headings do not overlap floated Canvas Ink.
   assert.match(publisherCss, /data-preset='magazine-brief'[^}]*\.tk-pub-flow\s*\{[^}]*display:\s*flow-root/);

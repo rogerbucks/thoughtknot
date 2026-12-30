@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/stage4-multimedia-ink.css" />
     <link rel="stylesheet" href="/stage2-slice5.css" />
     <link rel="stylesheet" href="/stage3-search-groupings.css" />
+    <link rel="stylesheet" href="/review-inbox.css" />
     <link rel="stylesheet" href="/settings-dialog.css" />
     <title>ThoughtKnot</title>
   </head>
@@ -61,6 +62,7 @@
           <button id="btn-view-canvas" type="button" class="tool active">Ideate</button>
           <button id="btn-view-publisher" type="button" class="tool">Publisher Page</button>
           <button id="btn-view-stage2" type="button" class="tool">Stage 2 Layouts</button>
+          <button id="btn-view-review" type="button" class="tool">Review (0)</button>
           <label class="inline-label">
             Preset
             <select id="preset-select" aria-label="Publisher preset">
@@ -99,6 +101,7 @@
         </div>
         <div id="publisher-wrap" class="publisher-wrap" hidden></div>
         <div id="stage2-wrap" class="stage2-wrap" hidden></div>
+        <div id="review-wrap" class="review-wrap" hidden></div>
         <div id="status-strip" class="status-strip" role="status" aria-live="polite">
           Sign in to connect to your vault.
         </div>
@@ -203,6 +206,8 @@
     <script src="/settings-dialog.js"></script>
     <script src="/mm-markdown.js"></script>
     <script src="/mm-note-context.js"></script>
+    <script src="/mm-review-scoring.js"></script>
+    <script src="/mm-review-inbox.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>
