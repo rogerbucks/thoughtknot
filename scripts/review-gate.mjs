@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// Which pull requests wait for Claude's review before they merge, and what that review said (#3294).
+// Roger agreed on 30 Dec 2026 that only the risky areas below wait. Everything else merges as before.
+//
+// Usage: node scripts/review-gate.mjs scope    changed paths on stdin; prints true or false
+//        node scripts/review-gate.mjs verdict  review JSON in $REVIEW; annotates the pull request, and fails on a
+//                                              serious finding or when there is no review to read
+import { appendFileSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const SRC = 'packages/thoughtknot/src/';
+
+/** The risky areas. An entry that ends in `/` or `*` matches what starts with it; any other entry is one exact file. */
+export const RISKY = {
+  'workflows and this list': ['.github/', 'scripts/review-gate.mjs', 'scripts/check-*', 'scripts/code-scan.mjs'],
+  'database upgrades': [`${SRC}migrations/`, `${SRC}sqlite-migrations.mjs`, `${SRC}sqlite-engine.mjs`],
+  'encryption and keys': [
+    `${SRC}crypto-vault.mjs`,
+    `${SRC}key-ring.mjs`,
+    `${SRC}recovery-key.mjs`,
+    `${SRC}secret-prompt.mjs`,
+    `${SRC}blob-store.mjs`,
+    `${SRC}stored-files*`,
+    `${SRC}app-settings.mjs`,
+  ],
+  'sign-in': [
+    `${SRC}passkey-*`,
+    `${SRC}http-guards.mjs`,
+    `${SRC}server.mjs`,
+    `${SRC}server-routes.mjs`,
+    `${SRC}server-external-mcp.mjs`,
+    `${SRC}external-*`,
+  ],
+  'AI write tools': [
+    `${SRC}mcp-*`,
+    `${SRC}watcher-mcp.mjs`,
+    `${SRC}publisher-mcp.mjs`,
+    `${SRC}workback-mcp.mjs`,
+    `${SRC}schema.mjs`,
+    `${SRC}core-constraints.mjs`,
+    `${SRC}core-security.mjs`,
+  ],
+  'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
+};
+
+const matches = (path, entry) => (/[/*]$/.test(entry) ? path.startsWith(entry.replace(/\*$/, '')) : path === entry);
+
+/** Words alone never wait: claude-review.yml does not run for a pull request that changes only Markdown. */
+export function isRisky(paths) {
+  const entries = Object.values(RISKY).flat();
+  return paths.some((path) => !path.endsWith('.md') && entries.some((entry) => matches(path, entry)));
+}
+
+const escapeData = (text) => String(text).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+const escapeProperty = (text) => escapeData(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
+
+/** Turns the review's JSON into annotations, a summary page and pass or fail. No review counts as a fail. */
+export function readVerdict(raw) {
+  let review = null;
+  try {
+    review = JSON.parse(raw);
+  } catch {
+    // handled below, with a review that has the wrong shape
+  }
+  if (typeof review?.summary !== 'string' || !Array.isArray(review.findings)) {
+    const text = 'The review left no result, so it does not count. Run this job again.';
+    return { ok: false, summary: `### Claude review\n\n${text}\n`, annotations: [`::error::${text}`] };
+  }
+  const serious = review.findings.filter((f) => f.severity === 'serious').length;
+  const annotations = review.findings.map((f) => {
+    const level = f.severity === 'serious' ? 'error' : 'warning';
+    const line = Number.isInteger(f.line) && f.line > 0 ? `,line=${f.line}` : '';
+    return `::${level} file=${escapeProperty(f.path)}${line}::${escapeData(f.text)}`;
+  });
+  const list = review.findings.map((f) => `- **${f.severity}** \`${f.path}:${f.line}\` ${f.text}`).join('\n');
+  const summary = `### Claude review: ${serious} serious, ${review.findings.length - serious} minor\n\n${review.summary}\n\n${list}\n`;
+  return { ok: serious === 0, summary, annotations };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const command = process.argv[2];
+  if (command === 'scope') {
+    console.log(isRisky(readFileSync(0, 'utf8').split('\n').filter(Boolean)));
+  } else if (command === 'verdict') {
+    const { ok, summary, annotations } = readVerdict(process.env.REVIEW ?? '');
+    for (const line of annotations) console.log(line);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+    if (!ok) process.exitCode = 1;
+  } else {
+    console.error('Usage: node scripts/review-gate.mjs scope | verdict');
+    process.exitCode = 2;
+  }
+}

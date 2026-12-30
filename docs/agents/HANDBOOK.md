@@ -72,6 +72,9 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
 - **When a dependency changes:** run `node scripts/notices.mjs` to update `THIRD_PARTY_NOTICES.md`.
 - **Merging.** Mark the PR ready once checks pass. The Auto-merge workflow (`dependabot-merge.yml`) turns auto-merge on,
   and the bot merges it as a merge commit once CI is green. Never merge or turn auto-merge on yourself.
+- **Risky areas wait for the review.** A pull request that touches one (the list is in `scripts/review-gate.mjs`) is
+  labelled `awaiting-review` and merges only after Claude's review of its newest commit passes. Fix a serious finding
+  with a push, or answer it in a comment and run the failed job again. If the review itself is down, Roger decides.
 - **If auto-merge stays off** after you mark it ready, turn it back to a draft, wait 30 seconds, and mark it ready again.
 
 ## Standing approvals

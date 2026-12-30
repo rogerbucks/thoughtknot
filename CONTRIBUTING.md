@@ -111,8 +111,8 @@ Every workflow defaults to a read-only token (`contents: read`). Only the jobs b
 
 | Workflow | Job | Writes | Why |
 | --- | --- | --- | --- |
-| `claude-review` | `review` | pull requests | Posts automated review comments on pull requests. |
-| `dependabot-merge` | `merge` | contents, pull requests (plus `actions: read`) | Turns auto-merge on (merge commits) for Dependabot and ready owner pull requests. |
+| `claude-review` | `release` | contents, pull requests (plus `actions: read`) | Turns auto-merge on for a risky pull request once its review has passed. |
+| `dependabot-merge` | `merge` | contents, pull requests (plus `actions: read`) | Turns auto-merge on (merge commits) for Dependabot and ready owner pull requests, or labels a risky one `awaiting-review`. |
 | `lock-conversations` | `lock` | pull requests | Locks each pull request's conversation, as only collaborators contribute. |
 | `main-guard` | `guard` | actions, contents, pull requests | Starts CI on `main` after bot merges, and holds or releases auto-merge while `main` fails. |
 | `project-status` | `sync` | issues | Clears `in-progress` and syncs linked GitHub Project status on issue/PR events. |

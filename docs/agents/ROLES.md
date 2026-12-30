@@ -44,7 +44,8 @@ The tools cannot talk directly, so GitHub is the shared channel.
 ## Reviews
 
 - **Claude's review** runs once on each pull request that changes more than docs, when it is ready
-  (`claude-review.yml`). It is advice, not a gate.
+  (`claude-review.yml`). It is advice, except in the risky areas listed in `scripts/review-gate.mjs`, where nothing merges
+  until it passes.
 - **A reviewer comments and never pushes.** The pull request's owner fixes what is found.
 
 ## Rules every tool keeps
