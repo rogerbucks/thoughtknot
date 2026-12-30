@@ -169,6 +169,11 @@ test('an assistant can not move items, or open up a plain note', async (t) => {
   const what = { from: 'garden', to: 'jobs', places: [place(fx, 'garden', 'diary')] };
   assert.throws(() => moveItems(fx.repo, what, ai), /Privileged/);
   assert.throws(() => placeItem(fx.repo, { parent_id: 'gate', child_id: 'diary' }, ai), /must be a container/);
+  assert.throws(
+    () => placeItem(fx.repo, { parent_id: 'jobs', child_id: 'garden' }, ai),
+    /is inside/,
+    'nor make a loop',
+  );
 });
 
 test('a move that was undone and done again still asks before it is undone', async (t) => {
@@ -267,4 +272,31 @@ test('moving out in a note shown as tabs puts the new tab beside the one it came
     tabs.map((p) => p.child_id),
     ['jobs', 'gate', 'diary'],
   );
+});
+
+test('new tabs take whole numbers, and the tabs that follow move along', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('garden', 1, { default_layout: 'tabs' });
+  fx.db.db.prepare("UPDATE placements SET tab_order = order_idx + 1 WHERE parent_id = 'garden'").run();
+  const before = showing(fx);
+  await move(fx, 'jobs', ['gate', 'seeds'], 'garden', { after: 'garden>jobs' });
+  const tabs = listPlacements(fx.db, { parentId: 'garden' }).sort((a, b) => a.tab_order - b.tab_order);
+  assert.deepEqual(
+    tabs.map((p) => [p.child_id, p.tab_order]),
+    [
+      ['jobs', 1],
+      ['gate', 2],
+      ['seeds', 3],
+      ['diary', 4],
+    ],
+  );
+  await step(fx, 'undo');
+  assert.deepEqual(showing(fx), before);
+});
+
+test('columns that were set in another layout do not change where a moved item goes in a list', async (t) => {
+  const fx = await open(t);
+  fx.db.db.prepare("UPDATE placements SET col = order_idx WHERE parent_id = 'garden'").run();
+  await move(fx, 'jobs', ['gate', 'seeds'], 'garden', { after: 'garden>jobs' });
+  assert.deepEqual(fx.inside('garden'), ['jobs', 'gate', 'seeds', 'diary']);
 });

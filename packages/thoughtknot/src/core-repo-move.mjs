@@ -26,15 +26,16 @@ function refuseLoop(db, note, childId) {
 
 /** Adds one item to a note, as POST /placements does. The user can add to a plain note, and an assistant can't. */
 export function placeItem(repo, input, rawCtx) {
-  if (rawCtx.actorKind !== 'human') return repo.createPlacement(input, rawCtx);
   const ctx = { ...rawCtx, now: rawCtx.now || nowUtcZ() };
   return repo.studioDb.writeImmediate((db) => {
     const note = nodeRow(db, String(input?.parent_id));
     if (note && nodeRow(db, String(input?.child_id))) {
       refuseLoop(db, note, input.child_id);
-      openUp(db, ctx, note);
+      if (ctx.actorKind === 'human') openUp(db, ctx, note);
     }
-    return joinedTo(repo, db).createPlacement(input, ctx);
+    // With no order given, it goes at the end.
+    const spot = input.order_idx === undefined && note ? makeRoom(db, ctx, note, null, 1)[0] : {};
+    return joinedTo(repo, db).createPlacement({ ...input, ...spot }, ctx);
   }).result;
 }
 
@@ -53,26 +54,34 @@ function makeRoom(db, ctx, note, afterId, count) {
   }
   const behind = live.find((p) => p.id === afterId);
   if (!behind) throw new Refusal('conflict', 'Some of these items have changed or moved since.');
-  const shown = asShown(note, live);
-  const later = shown.slice(shown.indexOf(behind) + 1).filter((p) => (p.col ?? 0) === (behind.col ?? 0));
+  const inColumns = note.default_layout === 'columns';
+  const shown = asShown({ default_layout: inColumns ? 'columns' : 'flow' }, live);
+  const later = shown.slice(shown.indexOf(behind) + 1).filter((p) => !inColumns || (p.col ?? 0) === (behind.col ?? 0));
   const next = later[0]?.order_idx ?? behind.order_idx + 1;
   const fits = (next - behind.order_idx) / (count + 1);
   const gap = fits > ROOM ? fits : 1;
-  let last = behind.order_idx + gap * count;
-  if (gap !== fits) {
-    for (const place of later) {
-      if (place.order_idx > last) break;
+  const moved = new Map();
+  /** Moves the places that follow along, as far as is needed, so that each still comes after the one before it. */
+  const push = (places, field, from) => {
+    let last = from;
+    for (const place of places) {
+      if (place[field] > last) break;
       last += 1;
-      change(db, ctx, 'placements', place, { order_idx: last });
+      moved.set(place, { ...moved.get(place), [field]: last });
     }
-  }
-  // Tabs have an order of their own, when it was set.
+  };
+  if (gap !== fits) push(later, 'order_idx', behind.order_idx + gap * count);
+  // Tabs have an order of their own, in whole numbers, when it was set.
   const { col, tab_order: tab } = behind;
-  const nextTab = Math.min(...live.map((p) => p.tab_order).filter((at) => at !== null && at > tab), tab + 1);
+  if (tab !== null) {
+    const isAfter = (p) => p.tab_order !== null && (p.tab_order > tab || (p.tab_order === tab && p.id > behind.id));
+    push(asShown({ default_layout: 'tabs' }, live.filter(isAfter)), 'tab_order', tab + count);
+  }
+  for (const [place, patch] of moved) change(db, ctx, 'placements', place, patch);
   return Array.from({ length: count }, (_, i) => ({
     order_idx: behind.order_idx + gap * (i + 1),
     col,
-    tab_order: tab === null ? null : tab + ((nextTab - tab) * (i + 1)) / (count + 1),
+    tab_order: tab === null ? null : tab + i + 1,
   }));
 }
 

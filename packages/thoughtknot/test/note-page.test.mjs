@@ -190,10 +190,10 @@ test('Enter opens the item that has the focus, but not while its title is being 
   assert.equal(fx.ws.getActiveContainerId(), 'diary');
 });
 
-test('nothing can be put in a plain note by button, command, paste or drop', async () => {
-  const fx = await open('diary');
+test('an assistant can put nothing in a plain note by button, command, paste or drop', async () => {
+  const fx = await open('diary', { host: { userApi: () => null } });
   for (const key of ['add', 'p-add', 'layout', 'options', 'p-layout', 'more-timeline']) {
-    assert.equal(fx.byKey(key), undefined, key);
+    assert.ok(!fx.byKey(key), key);
   }
   const [page] = fx.byClass('tk-note-scroll');
   for (const files of [[{ name: 'rose.png', type: 'image/png', size: 9 }], []]) {
@@ -211,7 +211,7 @@ test('nothing can be put in a plain note by button, command, paste or drop', asy
       assert.ok(kept, `${type} never reaches the browser, which could open the file in place of the app`);
     }
   }
-  assert.match(fx.words(), /This note can't hold other items yet\./);
+  assert.match(fx.words(), /This can't hold other items\./);
   const [input] = fx.byClass('tk-slash-input');
   for (const command of ['/text', '/grid']) {
     await fx.press(fx.byKey('more-commands'));
@@ -221,7 +221,27 @@ test('nothing can be put in a plain note by button, command, paste or drop', asy
     await settle();
   }
   assert.deepEqual(fx.calls, []);
-  assert.match(fx.words(), /This note can't hold other items yet\./);
+  assert.match(fx.words(), /so there is nothing to arrange/);
+});
+
+test('the user can add to a plain note by button, command and paste, and arranging comes once it holds something', async () => {
+  const fx = await open('diary');
+  assert.ok(fx.byKey('add') && fx.byKey('p-add'));
+  for (const key of ['layout', 'options', 'p-layout', 'more-timeline']) assert.ok(!fx.byKey(key), key);
+  const placed = () => fx.calls.filter(([, url]) => url === '/placements').map(([, , body]) => body.parent_id);
+  const [page] = fx.byClass('tk-note-scroll');
+  const clipboardData = { files: [], getData: () => 'Some words' };
+  page.dispatch('paste', { clipboardData, preventDefault() {}, stopPropagation() {} });
+  await settle();
+  await settle();
+  assert.deepEqual(placed(), ['diary']);
+  const [input] = fx.byClass('tk-slash-input');
+  await fx.press(fx.byKey('more-commands'));
+  input.value = '/text';
+  input.oninput();
+  await fx.byClass('tk-slash-item')[0].onclick();
+  await settle();
+  assert.deepEqual(placed(), ['diary', 'diary']);
 });
 
 test('a photo dropped anywhere on the page of an empty note goes into it', async () => {

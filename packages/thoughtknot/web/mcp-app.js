@@ -2208,7 +2208,7 @@
               if (createdId && containerId) {
                 await stage2Host.coreApi('/placements', {
                   method: 'POST',
-                  body: { parent_id: containerId, child_id: createdId, order_idx: 999 },
+                  body: { parent_id: containerId, child_id: createdId },
                 });
               }
             } catch (_err) {

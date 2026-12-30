@@ -271,6 +271,12 @@ export function readUndoKey(ev) {
   return key === 'y' && ev.ctrlKey && !ev.shiftKey ? 'redo' : null;
 }
 
+/** Whether a window is open on top of the note screen. */
+export function isBehind(doc, hostEl) {
+  const above = [...(doc.querySelectorAll?.('dialog[open]') || [])].at(-1);
+  return Boolean(above) && !above.contains(hostEl);
+}
+
 /** The keys work while the note screen shows. While typing they belong to the words. */
 export function bindUndoKeys(ctx) {
   const { doc, hostEl } = ctx;
@@ -279,8 +285,7 @@ export function bindUndoKeys(ctx) {
     const at = doc.activeElement;
     const typing = /^(?:INPUT|TEXTAREA|SELECT)$/i.test(at?.tagName || '') || at?.isContentEditable;
     if (!kind || typing || !hostEl.getClientRects?.().length) return;
-    const above = [...(doc.querySelectorAll?.('dialog[open]') || [])].at(-1);
-    if (above && !above.contains(hostEl)) return;
+    if (isBehind(doc, hostEl)) return;
     ev.preventDefault();
     ev.stopPropagation();
     void go(ctx, kind);

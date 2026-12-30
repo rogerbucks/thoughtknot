@@ -6,12 +6,12 @@ import { extractContainerLeadInfo, renderContainerLeadBody } from './container-r
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
-import { describeNamesake } from './note-screen-used.js';
+import { canTakeItems, describeNamesake } from './note-screen-used.js';
 import { ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
 
-/** Only a note made to hold others can have items put in it, until step 2d of #3337. */
+/** Whether a note is one that holds others. A plain note becomes one when the first item is put in it. */
 export const canHoldItems = (node) => node?.role !== 'element';
 
 /** Pressing the heading of a group selects the group. Its words can be changed once it is selected. */
@@ -107,11 +107,10 @@ export function acceptDrops(ctx, onCapture) {
     getFocusFilter: () => local.focusFilter,
     getTarget: () => {
       const node = open();
-      return node && canHoldItems(node) ? { containerId: node.id, defaultTopic: node.topic || undefined } : null;
+      return canTakeItems(ctx, node) ? { containerId: node.id, defaultTopic: node.topic || undefined } : null;
     },
     onCapture,
-    onRefused: () =>
-      ctx.setStatus(open() ? "This note can't hold other items yet." : 'Open a note first, then add it there.'),
+    onRefused: () => ctx.setStatus(open() ? "This can't hold other items." : 'Open a note first, then add it there.'),
   });
 }
 

@@ -21,7 +21,7 @@ import {
 } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { bindUndoKeys } from './note-screen-undo.js';
-import { placesOf, warnShared } from './note-screen-used.js';
+import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -159,7 +159,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     const wide = find(ui.toolbar, 'more');
     return wide?.offsetParent ? wide : find(ui.phoneBar, 'p-more') || wide;
   };
-  const canHoldHere = () => canHoldItems(screen.lastView?.activeNode);
+  const canHoldHere = () => [canHoldItems, (n) => canTakeItems(ctx, n)].some((can) => can(screen.lastView?.activeNode));
   Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
   ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
@@ -230,7 +230,7 @@ function renderTopBar(ctx, screen, view) {
   right.append(
     ...(holds ? forItems : []),
     panelButton(screen, doc, 'more', 'more', { label: 'More', iconName: 'more' }),
-    ...(holds
+    ...(screen.canHoldHere()
       ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
   );
@@ -286,7 +286,6 @@ function renderSubline(ctx, view) {
 function renderFloats(ctx, screen) {
   const { doc, ui } = ctx;
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
-  const holds = canHoldItems(screen.lastView.activeNode);
   const pen = {
     label: drawing ? 'Stop drawing' : 'Draw',
     iconName: 'pen',
@@ -304,7 +303,7 @@ function renderFloats(ctx, screen) {
       ? [panelButton(screen, doc, 'p-menu', 'menu', { label: 'Menu', text: 'Menu', iconName: 'menu' })]
       : []),
     barButton(doc, { key: 'p-pen', text: drawing ? 'Stop' : 'Draw', ...pen }),
-    ...(holds
+    ...(screen.canHoldHere()
       ? [panelButton(screen, doc, 'p-add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
     panelButton(screen, doc, 'p-search', 'search', { label: 'Search', text: 'Search', iconName: 'search' }),

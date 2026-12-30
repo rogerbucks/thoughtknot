@@ -22,6 +22,27 @@ export const partNote = (local) =>
     ? 'You have more notes or links than are checked here, so some may be missing.'
     : '';
 
+export function safeObj(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The same list as the server's, so that nothing is offered that it would refuse. */
+const NOTE_KINDS = new Set(['note', 'items', 'page', 'container']);
+export const isNote = ({ kind, properties_json: props }) =>
+  NOTE_KINDS.has(kind) && (kind !== 'items' || Boolean(safeObj(props)._legacy_collection));
+
+/** Whether items can be put in a note. The first one makes a plain note able to hold others, and only the user can. */
+export function canTakeItems(ctx, node) {
+  if (!node || node.deleted_at || node._virtual || node.kind === 'grouping') return false;
+  return node.role === 'container' || (node.role === 'element' && isNote(node) && Boolean(ctx.userApi?.()));
+}
+
 /** A titled group: a heading with items under it (#3366). */
 export const isGroup = (node) => node?.kind === 'section' && node.role === 'container';
 

@@ -13,7 +13,7 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
-import { isGroup, tellApartIfNeeded } from './note-screen-used.js';
+import { canTakeItems, isGroup, tellApartIfNeeded } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 function safePropsObj(raw) {
@@ -161,18 +161,21 @@ export async function applyAutoLayout(ctx, kind) {
   setStatus(`Tidied up ${placementPatches.length} item${placementPatches.length === 1 ? '' : 's'}.`);
 }
 
+const ADDS = new Set(['create_element', 'create_container', 'tab_add']);
 const NEEDS_ITEMS = new Set(
-  'create_element create_container tab_add tab_tearoff set_layout set_chrome set_nesting set_span auto_layout toggle_calm'.split(
-    ' ',
-  ),
+  'tab_tearoff set_layout set_chrome set_nesting set_span auto_layout toggle_calm'.split(' '),
 );
 
 export async function runSlash(ctx, cmd) {
   try {
-    // Some commands add to the open note or arrange what is in it, and a plain note holds nothing yet.
+    // Some commands add to the open note, and some arrange what is in it.
     const open = ctx.local.nodes.find((n) => n.id === ctx.local.activeContainerId);
-    if (!canHoldItems(open) && NEEDS_ITEMS.has(cmd?.action?.type)) {
-      return void ctx.setStatus?.("This note can't hold other items yet.");
+    const type = cmd?.action?.type;
+    if (!canHoldItems(open) && ADDS.has(type) && !canTakeItems(ctx, open)) {
+      return void ctx.setStatus?.("This can't hold other items.");
+    }
+    if (!canHoldItems(open) && NEEDS_ITEMS.has(type)) {
+      return void ctx.setStatus?.('Nothing is inside this note yet, so there is nothing to arrange.');
     }
     await executeSlashCommand(cmd, createSlashHandlers(ctx, applyAutoLayout));
   } catch (err) {

@@ -4,6 +4,7 @@ import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { groupRow } from './note-screen-group.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { moveRows } from './note-screen-move.js';
 import { removeRows } from './note-screen-remove.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
@@ -184,9 +185,12 @@ export function renderMoreTop(ctx, body, view) {
         }),
       );
     }
+    const { place, placedIn } = view;
+    const places = place ? [place] : [];
+    moveRows(ctx, body, { nodes: [activeNode], places, from: placedIn?.id, target: 'note', run });
     groupRow(ctx, body, { node: activeNode, target: 'note', run });
     historyRows(ctx, body, { node: activeNode, target: 'note', run });
-    removeRows(ctx, body, { node: activeNode, place: view.place, from: view.placedIn, target: 'note', run });
+    removeRows(ctx, body, { node: activeNode, place, from: placedIn, target: 'note', run });
   }
   body.appendChild(menuHeading(doc, 'Everything else'));
   body.appendChild(menuRow(doc, { key: 'more-loose', label: 'Not in any note', run: () => ctx.openList('loose') }));
@@ -238,6 +242,8 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
     body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
   }
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
+  const inNote = place?.parent_id || ctx.local.activeContainerId;
+  moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
   groupRow(ctx, body, { node, target: 'item', run });
   historyRows(ctx, body, { node, target: 'item', run });
   removeRows(ctx, body, { node, place, from, target: 'item', run });
