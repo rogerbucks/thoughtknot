@@ -18,6 +18,8 @@ const isNote = ({ kind, properties_json: props }) =>
 /** Layouts that a new group takes over from its note, so that the items keep the look they had. */
 const SHARED_LAYOUTS = new Set(['flow', 'grid', 'columns']);
 const MAX_GROUPED = 500;
+/** How many columns the grid has. */
+const ACROSS = 4;
 
 const nodeRow = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id) || null;
 
@@ -87,9 +89,9 @@ export function groupItems(repo, { parent_id: parentId, places, title = 'New gro
       ctx,
     );
     const { x, y, col, order_idx, tab_order } = first;
-    // A heading runs across the whole grid. Items at the same spot show in the order of their ids, so this one follows the first item.
+    // Items at the same spot show in the order of their ids, so this one follows the first item.
     const id = `${first.id}-${crypto.randomUUID().slice(0, 8)}`;
-    const own = { id, parent_id: parentId, child_id: group.id, x, y, col, order_idx, tab_order, col_span: 4 };
+    const own = { id, parent_id: parentId, child_id: group.id, x, y, col, order_idx, tab_order, col_span: ACROSS };
     const placement = joined.createPlacement(own, ctx);
     const inside = new Set();
     for (const row of rows) {
@@ -119,19 +121,35 @@ export function groupItems(repo, { parent_id: parentId, places, title = 'New gro
  */
 function wasBefore(db, { id, default_layout: layout }) {
   const rows = db
-    .prepare("SELECT diff_json FROM revisions WHERE table_name = 'nodes' AND record_id = ? ORDER BY rev_id DESC")
+    .prepare("SELECT diff_json, tx_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? ORDER BY rev_id DESC")
     .all(id);
-  for (const { diff_json } of rows) {
+  for (const { diff_json, tx_id: txId } of rows) {
     const diff = JSON.parse(diff_json);
     if (!Array.isArray(diff)) continue;
     const before = Object.fromEntries(diff.map((d) => [d.path.slice(1), d]));
     if (before.kind?.after !== GROUP_KIND) continue;
     if (before.default_layout?.after !== layout) delete before.default_layout;
-    return Object.fromEntries(
-      ['kind', 'role', 'default_layout'].filter((field) => before[field]).map((field) => [field, before[field].before]),
-    );
+    const fields = ['kind', 'role', 'default_layout'].filter((field) => before[field]);
+    return { txId, patch: Object.fromEntries(fields.map((field) => [field, before[field].before])) };
   }
-  return { kind: 'note' };
+  return { txId: null, patch: { kind: 'note' } };
+}
+
+/** A heading runs across the whole grid. Going back gives each place the width it had, unless it was changed since. */
+function widen(db, ctx, id, to, txId) {
+  const places = db.prepare('SELECT * FROM placements WHERE child_id = ? AND deleted_at IS NULL').all(id);
+  const madeWide = db.prepare(
+    "SELECT diff_json FROM revisions WHERE table_name = 'placements' AND record_id = ? AND tx_id = ?",
+  );
+  for (const place of places) {
+    let width = ACROSS;
+    if (to === 'note') {
+      if (place.col_span !== ACROSS) continue;
+      const diff = txId ? JSON.parse(madeWide.get(place.id, txId)?.diff_json || '[]') : [];
+      width = txId ? (diff.find((d) => d.path === '/col_span')?.before ?? ACROSS) : 1;
+    }
+    if (place.col_span !== width) change(db, ctx, 'placements', place, { col_span: width });
+  }
 }
 
 /** Turns a note into a group, or a group back into what it was. The id, words, links, places and check all stay. */
@@ -149,9 +167,9 @@ export function convertGroup(studioDb, { id, to, expected_rev: rev }, rawCtx) {
     if (to === 'group' && !((isGroup || isNote(node)) && ['element', 'container'].includes(node.role))) {
       throw new Refusal('schema', 'Only a note can become a group.');
     }
-    const patch =
+    const { patch, txId } =
       to === 'group'
-        ? { kind: GROUP_KIND, role: 'container', default_layout: node.default_layout ?? 'flow' }
+        ? { patch: { kind: GROUP_KIND, role: 'container', default_layout: node.default_layout ?? 'flow' }, txId: null }
         : wasBefore(db, node);
     const holds = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? LIMIT 1');
     // It holds items by now, or did, and those can come back from the bin. So it stays able to.
@@ -162,6 +180,7 @@ export function convertGroup(studioDb, { id, to, expected_rev: rev }, rawCtx) {
     validateNodeFields({ ...node, ...patch }, { actorKind: ctx.actorKind, before: node });
     const changed = Object.entries(patch).filter(([field, value]) => node[field] !== value);
     change(db, ctx, 'nodes', node, Object.fromEntries(changed));
+    widen(db, ctx, node.id, to, txId);
     return nodeRow(db, node.id);
   }).result;
 }

@@ -5,7 +5,7 @@ import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
-import { isGroup, markUsed } from './note-screen-used.js';
+import { markUsed } from './note-screen-used.js';
 
 /** The selected item on the page. One that shows twice is the one that was pressed, also after it is drawn again. */
 function findShown({ ui, local }, id) {
@@ -36,8 +36,8 @@ export function placeItemBar(ctx, screen) {
   if (!el || !view) return;
   el.classList.add('is-selected');
   const placeIn = (note) => local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
-  // An item under a heading is taken out of that group, not out of the note.
-  const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId && isGroup(n));
+  // An item shown inside another note or a group is taken out of that one, not out of the open note.
+  const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId);
   const placement = holder ? null : placeIn(local.activeContainerId);
   const place = holder ? placeIn(holder.id) : placement;
   const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
