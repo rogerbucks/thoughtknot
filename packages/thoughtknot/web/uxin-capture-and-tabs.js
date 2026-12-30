@@ -54,7 +54,7 @@ export function buildCapturePlan({
   containerId,
   items = [],
   activeFocusFilter = null,
-  defaultTopic = 'default',
+  defaultTopic = 'workspace-main',
   dropCoords = null,
 }) {
   return items.map((item, idx) => {
@@ -120,7 +120,7 @@ export function showUndoToast({ doc = globalThis.document, hostEl, message, onUn
 }
 
 /** UXIN C: Wires Drag-and-Drop and Paste capture listeners onto a Container DOM element. */
-export function bindDropAndPasteCapture({ containerEl, containerId, getFocusFilter, onCapture }) {
+export function bindDropAndPasteCapture({ containerEl, containerId, defaultTopic, getFocusFilter, onCapture }) {
   if (!containerEl) return;
   containerEl.addEventListener('dragover', (ev) => {
     if (
@@ -146,6 +146,7 @@ export function bindDropAndPasteCapture({ containerEl, containerId, getFocusFilt
     const plan = buildCapturePlan({
       containerId,
       items,
+      defaultTopic,
       activeFocusFilter: getFocusFilter?.() || null,
       dropCoords: { x: (ev.clientX || 0) - rect.left, y: (ev.clientY || 0) - rect.top },
     });
@@ -160,6 +161,7 @@ export function bindDropAndPasteCapture({ containerEl, containerId, getFocusFilt
     const plan = buildCapturePlan({
       containerId,
       items,
+      defaultTopic,
       activeFocusFilter: getFocusFilter?.() || null,
     });
     onCapture?.(plan);

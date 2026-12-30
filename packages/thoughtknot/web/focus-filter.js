@@ -1,6 +1,7 @@
 // Zero-dependency Focus Filter engine, 0-3 hop traversal, auto-attach on create & always-visible UX (#3117).
 // Approved UX: tinted viewport border + sticky scope ribbon + live X of Y pill + hold-Alt / 1-click Peek all.
 
+import { ALL_AREAS_LABEL, hasNoArea } from './research-scope.js';
 import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
 
 export const FOCUS_HOP_OPTIONS = Object.freeze([0, 1, 2, 3]);
@@ -72,7 +73,7 @@ export function evaluateFocusFilter({ nodes = [], edges = [], placements = [], f
   const directIds = new Set();
   const hopByNodeId = new Map();
   for (const n of eligible) {
-    if (f.topic && n.topic !== f.topic) continue;
+    if (f.topic && n.topic !== f.topic && !hasNoArea(n)) continue;
     if (f.context_id && n.context_id !== f.context_id) continue;
     if (f.kind && n.kind !== f.kind) continue;
     if (f.tags.length > 0) {
@@ -163,6 +164,20 @@ export function formatFocusSummary(evaluation) {
   return `Filtered to ${parts.join(' · ')} · showing ${evaluation.visibleCount} of ${evaluation.totalCount}`;
 }
 
+/** Fills the research area picker. Areas are { id, label } or plain ids. */
+function fillAreaSelect(doc, sel, topics, active) {
+  const areas = new Map();
+  for (const t of topics) if (t) areas.set(t.id || t, t.label || t.id || t);
+  if (active && !areas.has(active)) areas.set(active, active);
+  const sorted = [...areas].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  for (const [value, label] of [['', ALL_AREAS_LABEL], ...sorted]) {
+    const opt = mk(doc, 'option', '', label);
+    opt.value = value;
+    sel.appendChild(opt);
+  }
+  sel.value = active || '';
+}
+
 /** Renders the sticky Focus Filter scope ribbon with topic, tag, 0-3 hop selector, live counter pill, and Peek All toggle. */
 export function renderFocusFilterRibbon({
   doc = globalThis.document,
@@ -184,16 +199,8 @@ export function renderFocusFilterRibbon({
   bar.setAttribute('aria-label', 'Focus Filter');
 
   const topicSel = mk(doc, 'select', 'tk-stage2-select');
-  topicSel.setAttribute('aria-label', 'Focus topic');
-  const allOpt = mk(doc, 'option', '', 'Focus: All topics');
-  allOpt.value = '';
-  topicSel.appendChild(allOpt);
-  for (const tp of [...new Set(topics.filter(Boolean))].sort()) {
-    const opt = mk(doc, 'option', '', `Topic: ${tp}`);
-    opt.value = tp;
-    topicSel.appendChild(opt);
-  }
-  topicSel.value = f.topic || '';
+  topicSel.setAttribute('aria-label', 'Research area');
+  fillAreaSelect(doc, topicSel, topics, f.topic);
   topicSel.onchange = () => callbacks.onChangeFilter?.({ ...f, topic: topicSel.value || null });
 
   const tagInput = mk(doc, 'input', 'tk-tag-input');
@@ -244,10 +251,14 @@ export function renderFocusFilterRibbon({
     );
     peekBtn.type = 'button';
     peekBtn.onclick = () => callbacks.onTogglePeekAll?.();
-    const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
-    clearBtn.type = 'button';
-    clearBtn.onclick = () => callbacks.onClearFilter?.();
-    bar.append(peekBtn, clearBtn);
+    bar.appendChild(peekBtn);
+    // With only an area chosen there is nothing to clear: the area is changed in its own picker.
+    if (evaluation.canClear !== false) {
+      const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
+      clearBtn.type = 'button';
+      clearBtn.onclick = () => callbacks.onClearFilter?.();
+      bar.appendChild(clearBtn);
+    }
   }
 
   if (allTags.length > 0) appendFocusTagsDatalist(doc, bar, tagInput, allTags);

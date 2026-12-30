@@ -261,6 +261,7 @@ export function buildCuratedPublisherModel({
  */
 export function buildLivePublisherModel({
   topic = 'workspace-main',
+  title = '',
   presetId = 'tufte-doc',
   items = [],
   goals = [],
@@ -342,7 +343,7 @@ export function buildLivePublisherModel({
     });
   }
 
-  return { topic, preset, isCurated: false, blocks };
+  return { topic, title: title || topic, preset, isCurated: false, blocks };
 }
 
 function renderInkPreviewSvg(strokes) {
@@ -385,7 +386,7 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
   const header = el('div', 'tk-pub-header');
   const headingText = model.isCurated
     ? `${model.title || model.pageId} — ${model.preset.name}`
-    : `${model.topic} — ${model.preset.name}`;
+    : `${model.title || model.topic} — ${model.preset.name}`;
   header.appendChild(el('h2', 'tk-pub-title', headingText));
   if (model.isCurated && model.summary) {
     header.appendChild(renderMarkdownBody(document, model.summary, 'tk-pub-summary'));

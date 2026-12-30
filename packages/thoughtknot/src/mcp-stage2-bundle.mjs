@@ -26,6 +26,7 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'stage2-fallback.js',
   'uxin-nav-and-preview.js',
   'research-groupings-ui.js',
+  'research-scope.js',
   'focus-filter.js',
   'search-filter-ui.js',
   'linked-inspector.js',
@@ -36,7 +37,9 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'container-renderer.js',
   'containers-ui.js',
   'stage2-slash-actions.js',
+  'stage2-scope.js',
   'stage2-workspace-actions.js',
+  'stage2-toolbar.js',
   'stage2-workspace.js',
 ]);
 
@@ -111,6 +114,7 @@ export function buildStage2JsBundle(webDir) {
     "  window.__TK_CONTAINER_NAV__ = __m['./container-nav-bar.js'] || null;",
     "  window.__TK_STAGE2_WORKSPACE__ = __m['./stage2-workspace.js'] || null;",
     "  window.__TK_CONTAINERS_UI__ = __m['./containers-ui.js'] || null;",
+    "  window.__TK_RESEARCH_SCOPE__ = __m['./research-scope.js'] || null;",
     "  window.__TK_INK_ANYWHERE__ = __m['./ink-anywhere.js'] || null;",
     '})();',
   ].join('\n');

@@ -14,6 +14,16 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
+import {
+  ALL_AREAS,
+  ALL_AREAS_LABEL,
+  areaLabel,
+  buildAreaOptions,
+  hasNoArea,
+  inScope,
+  isAllAreas,
+  saveAreaFor,
+} from './research-scope.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 
@@ -28,7 +38,8 @@ const state = {
   tool: 'select',
   routeMode: 'auto_orthogonal',
   topics: [],
-  activeTopic: null,
+  researchScope: ALL_AREAS, // the area chosen for every research screen
+  activeTopic: null, // the area new records are saved in
   items: [],
   relations: [],
   boardels: [],
@@ -138,6 +149,7 @@ const zoneSnapshots = new Map();
 function saveZoneSnapshot(zone) {
   zoneSnapshots.set(zone, {
     activeTopic: state.activeTopic,
+    researchScope: state.researchScope,
     selectedId: state.selectedId,
     undoStack: state.undoStack,
     redoStack: state.redoStack,
@@ -147,11 +159,13 @@ function saveZoneSnapshot(zone) {
 function restoreZoneSnapshot(zone) {
   const snap = zoneSnapshots.get(zone);
   if (snap) {
+    state.researchScope = snap.researchScope || ALL_AREAS;
     state.activeTopic = snap.activeTopic;
     state.selectedId = snap.selectedId;
     state.undoStack = snap.undoStack;
     state.redoStack = snap.redoStack;
   } else {
+    state.researchScope = ALL_AREAS;
     state.activeTopic = null;
     state.selectedId = null;
     state.undoStack = [];
@@ -339,24 +353,25 @@ async function loadZone() {
   }
   const tRes = await api(`/api/zones/${state.zone}/collections/topics`);
   state.topics = tRes.records || [];
-  if (!state.activeTopic || !state.topics.some((t) => t.id === state.activeTopic)) {
-    if (state.topics.length === 0) {
-      const starter = { id: 'workspace-main', name: 'General', rev: 1 };
-      await putRecord('topics', starter);
-      state.topics = [starter];
-    }
-    state.activeTopic = state.topics[0].id;
+  if (state.topics.length === 0) {
+    const starter = { id: 'workspace-main', name: 'General', rev: 1 };
+    await putRecord('topics', starter);
+    state.topics = [starter];
   }
+  if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = ALL_AREAS;
+  state.activeTopic = saveAreaFor(state.researchScope, state.topics);
   await loadTopicData();
-  const active = state.topics.find((t) => t.id === state.activeTopic);
+  const active = state.topics.find((t) => t.id === state.researchScope);
   const label = state.zone === 'private' ? 'Private' : 'Research';
-  const topicLabel = active?.name || active?.id || 'workspace';
+  const topicLabel = active ? areaLabel(active) : ALL_AREAS_LABEL;
   setStatus(`Connected to ${label} vault · ${topicLabel} (${state.items.length} notes).`);
 }
 
 async function loadTopicData() {
   if (!state.activeTopic) return;
-  const q = `?field=topic&value=${encodeURIComponent(state.activeTopic)}`;
+  const scope = state.researchScope;
+  const q = isAllAreas(scope) ? '' : `?field=topic&value=${encodeURIComponent(scope)}`;
+  const scoped = (res) => (res.records || []).filter((r) => inScope(r, scope));
   const opt = (col) => api(`/api/zones/${state.zone}/collections/${col}`).catch(() => ({ records: [] }));
   const [
     items,
@@ -426,10 +441,10 @@ async function loadTopicData() {
   state.spend_ongoing = spendOngoing.records || [];
   state.spend_one_off = spendOneOff.records || [];
   state.contracts = contracts.records || [];
-  state.watchers = watchers.records || [];
-  state.questions = questions.records || [];
+  state.watchers = scoped(watchers);
+  state.questions = scoped(questions);
   state.decisions = decisions.records || [];
-  state.sources = sources.records || [];
+  state.sources = scoped(sources);
   state.feeds = feeds.records || [];
   state.files = files.records || [];
   state.comments = comments.records || [];
@@ -444,28 +459,37 @@ function itemRect(item, idx = 0) {
 
 function currentRectsMap() {
   const rects = new Map();
-  state.items.forEach((item, idx) => rects.set(item.id, itemRect(item, idx)));
+  onCanvas(state.items).forEach((item, idx) => rects.set(item.id, itemRect(item, idx)));
   return rects;
 }
 
 function renderTopics() {
   el.topicList.textContent = '';
-  for (const t of state.topics) {
+  for (const [value, label] of buildAreaOptions(state.topics)) {
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = t.name || t.id;
-    btn.classList.toggle('active', t.id === state.activeTopic);
-    btn.onclick = () => {
-      state.activeTopic = t.id;
-      state.selectedId = null;
-      loadTopicData().then(() => {
-        if (state.surface === 'stage2') stage2Workspace?.load();
-      });
-    };
+    btn.textContent = label;
+    btn.classList.toggle('active', value === state.researchScope);
+    btn.setAttribute('aria-pressed', String(value === state.researchScope));
+    btn.onclick = () => void setResearchScope(value);
     li.appendChild(btn);
     el.topicList.appendChild(li);
   }
+}
+
+const scopeLabel = () => buildAreaOptions(state.topics).find(([value]) => value === state.researchScope)?.[1] || '';
+
+/** The canvas is one drawing surface, so it shows one area: General while All research is chosen. */
+const onCanvas = (records) => records.filter((r) => inScope(r, state.activeTopic));
+
+/** One research area choice, made in the sidebar or in a container, for every research screen (#3336). */
+async function setResearchScope(scope) {
+  state.researchScope = scope;
+  state.activeTopic = saveAreaFor(scope, state.topics);
+  state.selectedId = null;
+  await loadTopicData();
+  if (state.surface === 'stage2') stage2Workspace?.load();
 }
 
 function buildArrowMarker(id, fill) {
@@ -551,7 +575,7 @@ function renderEdges(rects = currentRectsMap()) {
 
 function renderInk() {
   el.inkLayer.textContent = '';
-  for (const b of state.boardels) {
+  for (const b of onCanvas(state.boardels)) {
     if (!Array.isArray(b.pts) || b.pts.length < 2) continue;
     const isSelected = state.selectedId === b.id;
 
@@ -586,7 +610,7 @@ function renderInk() {
 function renderCanvas() {
   el.nodeLayer.textContent = '';
   const rects = new Map();
-  state.items.forEach((item, idx) => {
+  onCanvas(state.items).forEach((item, idx) => {
     const r = itemRect(item, idx);
     rects.set(item.id, r);
     const card = document.createElement('div');
@@ -1083,7 +1107,7 @@ function renderInspector() {
       containerId: item.id,
       items: state.items,
       placements: allPlcs,
-      activeTopic: state.activeTopic,
+      activeTopic: hasNoArea(item) ? '' : item.topic,
     });
     const placeChild = async (parentId, childId) => {
       const orderIdx = nextChildOrderIndex(allPlcs, parentId);
@@ -1372,12 +1396,9 @@ document.getElementById('btn-rebuild').onclick = async () => {
 };
 
 document.getElementById('btn-ocr-ink').onclick = async () => {
-  const selectedStroke = state.boardels.find(
-    (b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2,
-  );
-  const strokes = selectedStroke
-    ? [selectedStroke]
-    : state.boardels.filter((b) => Array.isArray(b.pts) && b.pts.length >= 2);
+  const drawn = onCanvas(state.boardels);
+  const selectedStroke = drawn.find((b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2);
+  const strokes = selectedStroke ? [selectedStroke] : drawn.filter((b) => Array.isArray(b.pts) && b.pts.length >= 2);
   if (strokes.length === 0) {
     setStatus('Draw at least one ink stroke before running Vision OCR.');
     return;
@@ -1590,6 +1611,7 @@ el.btnNewTopic.onclick = async () => {
   if (!name || !name.trim()) return;
   const id = makeId('topic');
   await putRecord('topics', { id, name: name.trim(), rev: 1 });
+  state.researchScope = id;
   state.activeTopic = id;
   await loadZone();
 };
@@ -1609,7 +1631,10 @@ el.searchInput.addEventListener('input', async () => {
       btn.type = 'button';
       btn.textContent = `${hit.title} (${hit.collection})`;
       btn.onclick = async () => {
-        if (hit.topic && hit.topic !== state.activeTopic) {
+        // The canvas draws one area, so a hit from another area has to open that area to be seen.
+        const drawnHere = ['items', 'boardels', 'relations'].includes(hit.collection);
+        if (hit.topic && !inScope(hit, drawnHere ? state.activeTopic : state.researchScope)) {
+          state.researchScope = hit.topic;
           state.activeTopic = hit.topic;
           await loadTopicData();
         }
@@ -2114,7 +2139,7 @@ function renderResearchLens() {
   el.researchWrap.textContent = '';
   const mergedPlacements = [...state.placements, ...(stage2Workspace?.getPlacements?.() || [])];
   const topicContainers = collectTopicContainers({
-    activeTopic: state.activeTopic,
+    activeTopic: isAllAreas(state.researchScope) ? '' : state.researchScope,
     containers: state.containers,
     pages: state.pages,
     sections: state.sections,
@@ -2126,6 +2151,8 @@ function renderResearchLens() {
     renderContainersAndNarrativesSection({
       doc: document,
       containers: topicContainers,
+      areaName: scopeLabel(),
+      areaNameOf: isAllAreas(state.researchScope) ? (id) => areaLabel(state.topics.find((t) => t.id === id)) : null,
       onOpenContainer: (entry) => {
         state.surface = 'stage2';
         syncPublisherView({ skipStage2Load: true });
@@ -2149,17 +2176,20 @@ function renderResearchLens() {
   qCard.className = 'mm-card';
   const head = document.createElement('div');
   head.className = 'mm-section-head';
-  const topicQs = state.questions.filter((q) => q && (!q.topic || q.topic === state.activeTopic));
+  const topicQs = state.questions.filter((q) => q && inScope(q, state.researchScope));
   const openQs = topicQs.filter((q) => !q.answer);
+  // The limit of 12 is for each area, so All research shows no limit and checks the area it saves to.
+  const openInArea = openQs.filter((q) => inScope(q, state.activeTopic)).length;
+  const limitText = isAllAreas(state.researchScope) ? '' : ' / 12';
   const h2 = document.createElement('h2');
-  h2.textContent = `Research Queue (${openQs.length} / 12 Open) & Findings (${state.items.length})`;
+  h2.textContent = `Research Queue (${openQs.length}${limitText} Open) & Findings (${state.items.length})`;
   head.appendChild(h2);
   const addQ = document.createElement('button');
   addQ.type = 'button';
   addQ.className = 'btn-primary';
   addQ.textContent = '+ Add Question';
   addQ.onclick = async () => {
-    if (openQs.length >= 12) {
+    if (openInArea >= 12) {
       setStatus('Max 12 open questions reached.');
       return;
     }
@@ -2263,7 +2293,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   }
   if (!isPub) return;
   const topic = state.activeTopic || 'workspace-main';
-  const topicPages = state.pages.filter((p) => p && (!p.topic || p.topic === topic));
+  const topicPages = state.pages.filter((p) => p && inScope(p, state.researchScope));
   const activePage =
     state.activePageId === '__live__'
       ? null
@@ -2296,12 +2326,13 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
       })
     : buildLivePublisherModel({
         topic,
+        title: scopeLabel(),
         presetId: effectivePresetId,
         items: state.items,
         goals: state.goals,
         risks: state.risks,
         questions: state.questions,
-        boardels: state.boardels,
+        boardels: onCanvas(state.boardels),
         annotations: state.comments,
       });
   renderPublisherPage(el.publisherWrap, model, {
@@ -2379,7 +2410,8 @@ const stage2Workspace = el.stage2Wrap
       hostEl: el.stage2Wrap,
       inspectorEl: el.inspectorBody,
       getZone: () => state.zone,
-      getTopic: () => state.activeTopic || '',
+      getTopic: () => state.researchScope,
+      onAreaChange: (scope) => void setResearchScope(scope),
       api,
       setStatus,
       onBackToIdeate: () => {

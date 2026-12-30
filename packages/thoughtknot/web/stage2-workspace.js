@@ -16,7 +16,6 @@ import {
   renderWorkspaceInk,
   updateNodeBlocks,
 } from './ink-anywhere.js';
-import { listLayouts } from './layout-registry.js';
 import { renderLinkedInspector } from './linked-inspector.js';
 import { createSlashPalette } from './slash-commands.js';
 import {
@@ -25,9 +24,10 @@ import {
   renderStage2Unavailable,
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
-import { syncRootForTopicAndFocus, withRootFallbackPlacements } from './stage2-slash-actions.js';
+import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
+import { isAllAreas } from './research-scope.js';
+import { renderStageToolbar } from './stage2-toolbar.js';
 import {
-  applyAutoLayout,
   buildMaps,
   makeTreeCallbacks,
   renderFocusSection,
@@ -49,53 +49,6 @@ function mk(doc, tag, cls, text) {
   if (cls) n.className = cls;
   if (text !== undefined && text !== null) n.textContent = String(text);
   return n;
-}
-
-function renderStageToolbar(ctx) {
-  const { doc, ui, local, slashPalette } = ctx;
-  ui.toolbar.textContent = '';
-  const addOptions = (sel, items) => {
-    for (const [val, lbl] of items) {
-      const opt = mk(doc, 'option', '', lbl);
-      opt.value = val;
-      sel.appendChild(opt);
-    }
-  };
-  const layoutSel = mk(doc, 'select', 'tk-stage2-select');
-  layoutSel.setAttribute('aria-label', 'Container layout');
-  addOptions(
-    layoutSel,
-    listLayouts().map((l) => [l.mode, l.label]),
-  );
-  const eff = resolveEffectiveView(
-    local.nodes.find((n) => n.id === local.activeContainerId),
-    local.activeOverride,
-  );
-  layoutSel.value = eff.layout_mode;
-  layoutSel.onchange = () => ctx.applyTemporaryOverride({ layout_mode: layoutSel.value });
-
-  const autoSel = mk(doc, 'select', 'tk-stage2-select');
-  autoSel.setAttribute('aria-label', '1-click auto-layout');
-  addOptions(autoSel, [
-    ['', 'Auto-Layout (1-click)…'],
-    ['hierarchy', 'Top-Down Hierarchy'],
-    ['cluster', 'Force / Cluster'],
-    ['tidy_grid', 'Tidy Grid'],
-    ['align_distribute', 'Align & Distribute'],
-  ]);
-  autoSel.onchange = async () => {
-    const kind = autoSel.value;
-    autoSel.value = '';
-    if (kind) await applyAutoLayout(ctx, kind);
-  };
-
-  const btnCalm = mk(doc, 'button', `btn-tiny${eff.calmMode ? ' active' : ''}`, '/calm');
-  btnCalm.type = 'button';
-  btnCalm.onclick = () => ctx.toggleCalmMode();
-  const btnSlash = mk(doc, 'button', 'btn-tiny', '/ Commands');
-  btnSlash.type = 'button';
-  btnSlash.onclick = () => slashPalette.open('/');
-  ui.toolbar.append(layoutSel, autoSel, btnCalm, btnSlash);
 }
 
 function renderInspectorPanel(ctx, nodesById, activeNode) {
@@ -136,16 +89,19 @@ function renderStage(ctx) {
   setStage2ChromeHidden(ui, false);
   local.renderer?.cancel();
   renderStageToolbar(ctx);
-  const focusEval = renderFocusSection(ctx);
-  const { nodesById, placementsByParent: rawP } = buildMaps(local);
-  const placementsByParent = withRootFallbackPlacements(local, nodesById, rawP);
+  const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
     ui.treeHost.textContent = '';
     ui.treeHost.appendChild(mk(doc, 'p', 'muted', 'No Stage 2 containers yet in this zone.'));
     return;
   }
-  const trail = computeBreadcrumbTrail(local.rootNodeId, activeNode.id, local.placements, nodesById);
+  const trail = computeBreadcrumbTrail(
+    local.rootNodeId,
+    activeNode.id,
+    [...placementsByParent.values()].flat(),
+    nodesById,
+  );
   renderBreadcrumbTrail({
     doc,
     targetEl: ui.breadcrumbHost,
@@ -162,11 +118,12 @@ function renderStage(ctx) {
     container: activeNode,
     activeOverride: local.activeOverride,
     savedOverrides,
-    canEditDefault: true,
+    canEditDefault: !activeNode._virtual,
     callbacks: {
       onReset: () => ctx.setOverride(null),
       onSelectSaved: (id) => ctx.setOverride(savedOverrides.find((v) => v.id === id) || null),
       onSaveMyView: async (payload) => {
+        if (activeNode._virtual) return void setStatus('Open an area or a page first to save a view of it.');
         await api(`${coreBase()}/view-overrides`, { method: 'POST', body: payload });
         await loadStage(ctx);
         setStatus(`Saved "${payload.name}" view override.`);
@@ -201,7 +158,8 @@ function renderStage(ctx) {
     inkController: ctx.inkController,
     onRerender: () => renderStage(ctx),
   });
-  renderTimelineSection(ctx, activeNode, nodesById);
+  ui.timelineHost.hidden = Boolean(activeNode._virtual);
+  if (!activeNode._virtual) renderTimelineSection(ctx, activeNode, nodesById);
   local.renderer = renderContainerTree({
     doc,
     targetEl: ui.treeHost,
@@ -219,18 +177,22 @@ function renderStage(ctx) {
     steppedInIds: local.steppedInIds,
     stepInOnDoubleClick: Boolean(getStepInSetting()),
     searchQuery: local.searchQuery,
-    callbacks: makeTreeCallbacks(ctx, nodesById, activeNode),
+    callbacks: {
+      ...makeTreeCallbacks(ctx, nodesById, activeNode),
+      // Long containers are drawn in several steps, so mark the items once they are all there.
+      onDone: () =>
+        applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll }),
+    },
   });
   renderInspectorPanel(ctx, nodesById, activeNode);
-  applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: focusEval, peekingAll: local.peekingAll });
 }
 
 async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
     const [n, p, e, v, i, t, c, tg] = await Promise.all([
-      api(`${coreBase()}/nodes?limit=500`),
-      api(`${coreBase()}/placements?limit=1000`),
+      api(`${coreBase()}/nodes?limit=1000`),
+      api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
       api(`${coreBase()}/view-overrides?limit=200`),
       api(`${coreBase()}/ink-strokes?limit=1000`),
@@ -272,6 +234,7 @@ export function createStage2Workspace({
   inspectorEl,
   getZone,
   getTopic = () => '',
+  onAreaChange = null,
   api,
   setStatus,
   getStepInSetting = () => false,
@@ -305,6 +268,7 @@ export function createStage2Workspace({
     setStatus,
     getZone,
     getTopic,
+    onAreaChange,
     getStepInSetting,
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
@@ -345,14 +309,21 @@ export function createStage2Workspace({
     surfaceEl: ui.stageBody,
     inkController: ctx.inkController,
     getContainerId: () => local.activeContainerId || local.rootNodeId,
+    // All research is not a stored record, so ink needs a card, a page or an area to belong to.
+    canStart: (ev) => {
+      const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
+      if (!isAllAreas(id)) return true;
+      setStatus('Draw on a note, a page or an area. All research itself can not hold ink.');
+      return false;
+    },
   });
   ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void runSlash(ctx, cmd) });
   ctx.quickLook = createQuickLookController({
     doc,
     hostEl,
     resolvePreview: (targetType, nodeId) => {
-      const { nodesById, placementsByParent: rawP } = buildMaps(local);
-      const placementsByParent = withRootFallbackPlacements(local, nodesById, rawP);
+      const raw = buildMaps(local);
+      const { nodesById, placementsByParent } = buildScopedMaps(local, raw.nodesById, raw.placementsByParent);
       return buildQuickLookSummary({ targetType, node: nodesById.get(nodeId), nodesById, placementsByParent });
     },
   });
