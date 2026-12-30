@@ -55,7 +55,20 @@ function readReleaseMetadata(releaseDir = null) {
 
 export const PKG_VERSION = readPackageVersion();
 export const APP_URI = 'ui://thoughtknot/app.html';
-export const SERVER_INFO = Object.freeze({ name: 'thoughtknot', version: PKG_VERSION });
+// Sent inside the message, because an MCP client may reject a localhost link.
+export const APP_ICONS = Object.freeze([
+  {
+    src: `data:image/svg+xml;base64,${fs.readFileSync(path.join(PKG_ROOT, 'web', 'icon.svg')).toString('base64')}`,
+    mimeType: 'image/svg+xml',
+    sizes: ['any'],
+  },
+]);
+export const SERVER_INFO = Object.freeze({
+  name: 'thoughtknot',
+  title: 'ThoughtKnot',
+  version: PKG_VERSION,
+  icons: APP_ICONS,
+});
 
 export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir = null } = {}) {
   const meta = readReleaseMetadata(releaseDir);
@@ -185,6 +198,7 @@ const STATIC_CSS_FILES = [
   'publisher.css',
   'settings-dialog.css',
   'mcp-app.js',
+  'icon.svg',
 ];
 
 const SRC_BUNDLE_PATHS = [
@@ -249,6 +263,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{PUBLISHER_CSS}}', () => readOpt(path.join(baseWeb, 'publisher.css')))
     .replace('{{SETTINGS_DIALOG_CSS}}', () => readOpt(path.join(baseWeb, 'settings-dialog.css')))
     .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))
+    .replace('{{ICON_SVG}}', () => readOpt(path.join(baseWeb, 'icon.svg')).trim())
     .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()))
     .replace('{{WORKBACK_CORE_JS}}', () => escapeHtmlScript(inlineWorkbackCore()))
     .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));

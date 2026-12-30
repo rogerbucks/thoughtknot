@@ -162,7 +162,7 @@ test('CSS cleanup: @container mm-shell rules, single @media print block, no dupl
     '.mm-header-card',
     '.mm-icon-bar',
     '.mm-brand',
-    '.mm-brand-dot',
+    '.mm-brand-icon',
     '.mm-icon-group',
     '.mm-icon-btn',
     '.mm-status-bar',
