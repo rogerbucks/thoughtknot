@@ -75,7 +75,7 @@ problems in private, as [SECURITY.md](SECURITY.md) says, never in a public issue
 - **Pinned tools:** Dependencies are pinned to exact versions (`@simplewebauthn/server` `14.2.1` and
   `better-sqlite3-multiple-ciphers` `13.2.0`), install scripts are disabled (`.npmrc`), and tests use Node's built-in
   test runner only. `test/policy.test.js` checks these rules.
-- **Files:** kebab-case (`sqlite-kit.mjs`). Tests mirror code under `packages/thoughtknot/test/*.test.mjs`.
+- **Files:** kebab-case (`sqlite-engine.mjs`). Tests mirror code under `packages/thoughtknot/test/*.test.mjs`.
 - **Names:** PascalCase for classes and types, camelCase for functions, methods and variables, `UPPER_SNAKE` for
   module-level constants. Prefix unused parameters with `_`.
 - **Tier boundary:** Tier 1 (`private.sqlite`) stays strictly local, encrypted at rest with SQLCipher 4, and unlocked
@@ -84,14 +84,19 @@ problems in private, as [SECURITY.md](SECURITY.md) says, never in a public issue
 
 ## Layout
 
-- `packages/thoughtknot/src/`: Node 24+ server, embedded SQLCipher 4 engine (`research.sqlite` / `private.sqlite`),
-  declarative Type & Field Registry (47 collections, 16 live Mission stores including `glossary` parity), intake,
-  watchers, and MCP server. Guide: [packages/thoughtknot/GUIDE.md](packages/thoughtknot/GUIDE.md).
+- `packages/thoughtknot/src/`: Node 24+ server, embedded SQLCipher 4 engine (`sqlite-engine.mjs`,
+  `sqlite-migrations.mjs`, `research.sqlite` / `private.sqlite`), online encrypted backup/verify/restore CLIs
+  (`backup-cli.mjs`, `backup-restore.mjs`, `vault-backup.mjs`, `db-rehearsal.mjs --vault <path>`), declarative Type &
+  Field Registry (47 collections, 16 live Mission stores including `glossary` parity), intake (`intake-cli.mjs` still
+  retains legacy JSON fallback, while `fastmail-intake.mjs` routes to `SqliteVaultStore` when local `research.sqlite`
+  exists), watchers, and MCP server. `sqlite-kit.mjs` remains only for legacy JSON vault FTS caches. Guide:
+  [packages/thoughtknot/GUIDE.md](packages/thoughtknot/GUIDE.md).
 - `packages/thoughtknot/src/migrations/`: Versioned SQLCipher 4 schema migrations (`001_init.sql`,
   `002_node_tags.sql`, `003_nodes_fts_integrity.sql`, `004_scale_indexes.sql`).
 - `packages/thoughtknot/web/`: Native browser ES module host app (`/`, `index.html`: auth, Tier 1 unlock, Confirm) and
   unified Tier 2 shell (`/app`, `mcp-shell.html` + `mcp-app.js`, shared with the Antigravity MCP App until `#3161`
-  converges).
+  converges; `#hostAuthBar` stays hidden unless `window.__tkHostApi` is injected, and `{{BRIDGE_JS}}` runs before
+  `{{APP_JS}}`).
 - `packages/thoughtknot/test/`: Node built-in test suite (`*.test.mjs`).
 - `scripts/`: Repo checks and helpers (`check-classification.mjs`, `check-data-guard.mjs`, `check-parse.mjs`,
   `code-scan.mjs`, `git-env.mjs`, `notices.mjs`, `pre-push.mjs`, `quality-secrets.mjs`, `quiet-reporter.mjs`,

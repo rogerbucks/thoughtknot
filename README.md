@@ -31,14 +31,25 @@ The short version is the [privacy page](https://thoughtknot.app/privacy.html). I
 long, and how to delete it.
 
 ThoughtKnot stores data in two separate encrypted SQLCipher 4 databases (via `better-sqlite3-multiple-ciphers`,
-using WAL mode with zeroized sidecars on lock/exit for Tier 1):
+using WAL mode with zeroized sidecars on clean lock/exit for Tier 1):
 
 - **`research.sqlite` (Tier 2):** encrypted workspace store holding all 47 collections (from the declarative Type &
   Field Registry) and all 16 live Mission stores (including `glossary` read/write parity). Supports legacy JSON vaults
   via `src/legacy-migrate.mjs`.
 - **`private.sqlite` (Tier 1):** encrypted host-exclusive store unlocked only in RAM via the local passphrase /
-  WebAuthn passkey flow. WAL/SHM sidecars are checkpointed and zeroized on lock or exit. Tier 1 never crosses the MCP
-  server or cloud tools.
+  WebAuthn passkey flow. WAL/SHM sidecars are checkpointed and zeroized on clean lock or exit. Tier 1 never crosses the
+  MCP server or cloud tools.
+
+CLI routing note: `src/fastmail-intake.mjs` opens `SqliteVaultStore` automatically when a local `research.sqlite` is
+present, whereas `src/intake-cli.mjs` still retains its legacy JSON `VaultStore` fallback (mirroring changes when a
+coordinator is active).
+
+### Web routes (`/` vs `/app`)
+
+- **`/` (`web/index.html`):** local host auth, Tier 1 unlock/lock, and Confirm controls.
+- **`/app` (`web/mcp-shell.html` + `web/mcp-app.js`):** unified Tier 2 shell shared with the Antigravity MCP App.
+  `#hostAuthBar` stays hidden in MCP App mode and is revealed only when the local host injects `window.__tkHostApi`.
+  `{{BRIDGE_JS}}` is always placed before `{{APP_JS}}` so bridge hooks exist before app initialisation.
 
 No code here sends your notes to a server of ours, as there is none.
 
@@ -56,6 +67,25 @@ To run the Tier 2 MCP server instead:
 
 ```sh
 THOUGHTKNOT_VAULT_ROOT=/path/to/vault npm run mcp
+```
+
+### Backups, verification, and rehearsal
+
+Online encrypted backups use SQLCipher `VACUUM INTO` (`src/backup-cli.mjs` opens `research.sqlite` read-only and copies
+locked `private.sqlite` ciphertext plus wrapped `private/.vault-key.json`):
+
+```sh
+# Dual-tier encrypted backup with retention pruning
+node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path/to/backups --json
+
+# Verify a snapshot manifest, SHA-256 hashes, blobs, and SQLite integrity
+node packages/thoughtknot/src/backup-cli.mjs verify --from /path/to/backups/research-<stamp> --json
+
+# Restore a verified snapshot into a clean target directory (--force allows overwriting)
+node packages/thoughtknot/src/backup-cli.mjs restore --from /path/to/backups/research-<stamp> --to /path/to/restored-vault --force
+
+# Rehearse migrations and Canonical Bundle parity on a disposable copy
+node packages/thoughtknot/src/db-rehearsal.mjs --vault /path/to/vault
 ```
 
 ### Checks and tests
