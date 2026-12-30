@@ -152,6 +152,20 @@ function checkAppliedChecksums(allMigs, currentVersion, metaMap, hasMeta) {
   return missing;
 }
 
+/** Refuses a database that newer code has already upgraded, so older code never reads or writes it wrongly. */
+export function assertKnownSchemaVersion(db) {
+  const hasMeta = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vault_meta'").get();
+  const row = hasMeta && db.prepare("SELECT value FROM vault_meta WHERE key = 'schema_version'").get();
+  const found = Number(row?.value || 0);
+  const latest = getLatestSchemaVersion();
+  if (found > latest) {
+    throw new Refusal(
+      'schema_too_new',
+      `A newer ThoughtKnot has upgraded this vault (format ${found}; this copy knows ${latest}). Update ThoughtKnot, then open it again. Nothing was changed.`,
+    );
+  }
+}
+
 /** Applies pending SQL migrations, verifies SHA-256 checksums, snapshots existing DBs, and validates vault_meta. */
 export function applyMigrations(db, { privacyTier, vaultId = null } = {}) {
   if (privacyTier !== 'tier1_private' && privacyTier !== 'tier2_research') {

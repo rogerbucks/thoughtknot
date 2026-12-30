@@ -6,7 +6,12 @@ import path from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { deriveSubkeys, parseHexKey } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
-import { applyMigrations, getLatestSchemaVersion, rebuildTableWithForeignKeysOff } from './sqlite-migrations.mjs';
+import {
+  applyMigrations,
+  assertKnownSchemaVersion,
+  getLatestSchemaVersion,
+  rebuildTableWithForeignKeysOff,
+} from './sqlite-migrations.mjs';
 
 export { applyMigrations, getLatestSchemaVersion, rebuildTableWithForeignKeysOff };
 
@@ -269,6 +274,7 @@ export function openResearchDb({
 
   try {
     const db = openEncryptedSqlite(absPath, subkeys.dbKeyHex, { isPrivate: false, readonly });
+    assertKnownSchemaVersion(db);
     if (!readonly) applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
     return new StudioSqliteDb({ db, dbPath: absPath, privacyTier: 'tier2_research', subkeys });
   } catch (err) {
@@ -291,6 +297,7 @@ export function openPrivateDb({ dbPath, keyRing, ownerRole = 'server', vaultId =
 
   try {
     const db = openEncryptedSqlite(dbPath, subkeys.dbKeyHex, { isPrivate: true });
+    assertKnownSchemaVersion(db);
     applyMigrations(db, { privacyTier: 'tier1_private', vaultId });
     return new StudioSqliteDb({ db, dbPath, privacyTier: 'tier1_private', subkeys });
   } catch (err) {

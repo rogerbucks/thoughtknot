@@ -12,8 +12,25 @@ import { readJsonBody, sendJson } from './server-static.mjs';
 import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { VaultStore } from './vault-store.mjs';
-import { WATCHER_TEMPLATES, computeNextRunIso, isWatcherDue, normaliseWatcherRecord } from './watcher-config.mjs';
+import { WATCHER_TEMPLATES, computeNextRunIso, isWatcherDue } from './watcher-config.mjs';
 import { listWatchers, runWatcher, saveWatcher } from './watcher-engine.mjs';
+
+/** Marks a watcher as failed without re-checking its settings, because bad settings may be why it failed. */
+function recordWatcherFailure(store, { zone, watcher, nowIso, msg }) {
+  const schedule = isPlainObject(watcher.schedule) ? watcher.schedule : {};
+  const record = {
+    ...watcher,
+    schedule: { ...schedule, last_run_at: nowIso, next_run_at: computeNextRunIso(nowIso, schedule) },
+    last_status: 'error',
+    last_summary: { watcher_id: watcher.id, status: 'error', run_at: nowIso, error: msg.slice(0, 400) },
+    rev: (Number(watcher.rev) || 0) + 1,
+  };
+  try {
+    store.save({ zone, collection: 'recipes', id: watcher.id, record, source: 'watcher_run' });
+  } catch (err) {
+    console.error(`[watcher-daemon] could not record the failure of "${watcher.id}": ${err?.message || err}`);
+  }
+}
 
 export async function runDueWatchers(
   store,
@@ -53,16 +70,7 @@ export async function runDueWatchers(
     } catch (err) {
       errors += 1;
       const msg = err instanceof Error ? err.message : String(err);
-      const failed = normaliseWatcherRecord(
-        {
-          ...w,
-          schedule: { ...w.schedule, last_run_at: nowIso, next_run_at: computeNextRunIso(nowIso, w.schedule) },
-          last_status: 'error',
-          last_summary: { watcher_id: w.id, status: 'error', run_at: nowIso, error: msg.slice(0, 400) },
-        },
-        w,
-      );
-      store.save({ zone, collection: 'recipes', id: failed.id, record: failed, source: 'watcher_run' });
+      recordWatcherFailure(store, { zone, watcher: w, nowIso, msg });
       results.push({ watcher_id: w.id, status: 'error', error: msg });
     }
   }
