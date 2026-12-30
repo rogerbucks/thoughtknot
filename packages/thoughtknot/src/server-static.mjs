@@ -137,7 +137,13 @@ export function serveStaticOrStudio(method, pathname, res) {
     return true;
   }
   if (pathname === '/app' || pathname === '/app/') {
-    const html = buildMcpAppHtml({ mcpBridgeJs: HTTP_BRIDGE_JS });
+    const pwaHeadTags = [
+      '  <link rel="manifest" href="/manifest.json" />',
+      '  <meta name="theme-color" content="#0f172a" />',
+      '  <meta name="apple-mobile-web-app-capable" content="yes" />',
+      '  <meta name="apple-mobile-web-app-title" content="ThoughtKnot" />',
+    ].join('\n');
+    const html = buildMcpAppHtml({ mcpBridgeJs: HTTP_BRIDGE_JS }).replace('</head>', () => `${pwaHeadTags}\n</head>`);
     res.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
