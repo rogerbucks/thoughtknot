@@ -105,8 +105,10 @@ function notThere(db, table, row) {
 function show(db, ctx, table, row) {
   needEnds(db, table, row);
   if (table === 'placements') {
-    const same = 'SELECT 1 FROM placements WHERE parent_id = ? AND child_id = ? AND deleted_at IS NULL';
-    if (db.prepare(same).get(row.parent_id, row.child_id)) return;
+    // An item that was in the note twice gets back both places. One that was put there since is enough by itself.
+    const since = db.prepare(`SELECT 1 FROM placements p WHERE parent_id = ? AND child_id = ? AND deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM revisions WHERE tx_id = ? AND table_name = 'placements' AND record_id = p.id)`);
+    if (since.get(row.parent_id, row.child_id, ctx.entry)) return;
     if (detectPlacementCycle(db, row.parent_id, row.child_id)) {
       throw new CannotUndo(`"${nameOf(db, row.parent_id)}" is now inside "${nameOf(db, row.child_id)}".`);
     }
@@ -313,8 +315,10 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   for (const field of ['title', 'content_json', 'properties_json']) {
     for (const part of changedParts(field, then[field], node[field])) ask(part);
   }
-  const first = db.prepare('SELECT min(rev_id) AS at FROM revisions WHERE table_name = ? AND record_id = ?');
-  const added = on.filter(({ table, key }) => first.get(table, key).at > until);
+  // Lines are logged together under their drawing when they are drawn, and one by one after that.
+  const first = db.prepare(`SELECT min(rev_id) AS at FROM revisions WHERE table_name = @table
+    AND (record_id = @key OR (op = 'batch' AND record_id = @id AND instr(diff_json, @key) > 0))`);
+  const added = on.filter(({ table, key }) => first.get({ table, key, id: node.id }).at > until);
   const words = [...new Set(added.map(({ table, row }) => addedAs(table, row, node.id)).filter(Boolean))].sort();
   if (words.length > 0) ask({ path: 'added_since', now: words.join(', ') });
 }
@@ -327,6 +331,12 @@ export function takeBackRows(db, ctx, revisions, out) {
   const entries = [];
   const binned = new Set();
   const newest = [...revisions].reverse();
+  const made = new Set(newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));
+  // Items that were put in a new group go back to where they were before the group goes, or they would only move up.
+  const isPlace = (r) => r.table_name === 'placements' && !made.has(readRow(db, 'placements', r.record_id)?.child_id);
+  const moves = made.size > 0 && newest.some((r) => isPlace(r) && r.op === 'delete') ? newest.filter(isPlace) : [];
+  for (const revision of moves) takeBackRow(db, ctx, revision, out);
+  if (moves.length > 0) entries.push(ctx.entry);
   for (const { record_id: id } of newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert')) {
     const node = readRow(db, 'nodes', id);
     if (!node) throw new CannotUndo('It was removed for good.');
@@ -342,8 +352,8 @@ export function takeBackRows(db, ctx, revisions, out) {
     const row = readRow(db, r.table_name, r.record_id);
     return TABLES[r.table_name].ends.some((end) => binned.has(row?.[end]));
   };
-  const rest = newest.filter((r) => !goneWith(r));
+  const rest = newest.filter((r) => !goneWith(r) && !moves.includes(r));
   for (const revision of rest) takeBackRow(db, ctx, revision, out);
-  if (rest.length > 0) entries.push(ctx.entry);
+  if (rest.length > 0 && moves.length === 0) entries.push(ctx.entry);
   return entries;
 }

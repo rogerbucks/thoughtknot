@@ -178,6 +178,8 @@ function renderTitle(ctx, view) {
   title.spellcheck = true;
   title.setAttribute('role', 'textbox');
   title.setAttribute('aria-label', 'Title');
+  // Another note is open now, so the warning is given again when the user comes back.
+  if (ctx.local.warnedAbout !== activeNode.id) ctx.local.warnedAbout = null;
   title.onfocus = () => warnShared(ctx, activeNode);
   title.onkeydown = (ev) => {
     if (ev.key === 'Enter') {

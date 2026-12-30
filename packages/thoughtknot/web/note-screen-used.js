@@ -15,6 +15,13 @@ const nameOf = (text) =>
     .toLowerCase();
 const isItem = (node) => Boolean(node) && !node.deleted_at && !node._virtual && !NOT_ITEMS.has(node.kind);
 
+/** The most that the screen reads at once. Past it, a count or a look for a name may miss something, so it says so. */
+const MOST = { nodes: 1000, edges: 1000, placements: 2000 };
+export const partNote = (local) =>
+  Object.entries(MOST).some(([list, most]) => (local[list] || []).length >= most)
+    ? 'You have more notes or links than are checked here, so some may be missing.'
+    : '';
+
 /** The live places an item has. A research grouping only points at things, so being in one is not a place. */
 export function placesOf(local, id) {
   return local.placements.filter((p) => {
@@ -170,7 +177,10 @@ export function openUsed(ctx, node, anchor) {
     );
   section('Links to', linkLines(linksTo, 'to'));
   section('Linked from', linkLines(linkedFrom, 'from'));
-  if (linked === 0) body.append(mk(doc, 'p', 'tk-nm-note', 'Nothing links to this yet.'));
+  if (linked === 0)
+    body.append(mk(doc, 'p', 'tk-nm-note', partNote(local) ? 'No links found.' : 'Nothing links to this yet.'));
+  const part = partNote(local);
+  if (part) body.append(mk(doc, 'p', 'tk-nm-note', part));
   screen.panels.open('used', anchor);
 }
 

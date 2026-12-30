@@ -11,7 +11,7 @@ import { statusForRefusal } from './server-static.mjs';
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
 const PRIVILEGED_ROUTE_RE =
-  /\/(?:compact|revert|checks|bin)(?:\/|$)|\/surfaces(?:\/[^/]+)?\/(?:promote|prune)(?:\/|$)/i;
+  /\/(?:compact|revert|checks|bin|groups)(?:\/|$)|\/surfaces(?:\/[^/]+)?\/(?:promote|prune)(?:\/|$)/i;
 
 function normalizeCorePath(rawPath) {
   if (typeof rawPath !== 'string' || !rawPath) {

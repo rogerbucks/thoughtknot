@@ -9,6 +9,8 @@ import { detectPlacementCycle, promoteNodeToContainer } from '../src/core-constr
 import { softDeletePlacement } from '../src/core-repo-crud.mjs';
 import { CoreRepository, computeConfirmDigest } from '../src/core-repo.mjs';
 import { createResearchKeyProvider } from '../src/key-ring.mjs';
+import { listPlacements } from '../src/core-repo-crud.mjs';
+import { convertGroup, groupItems } from '../src/core-repo-groups.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { backfillTopicPlacements } from '../src/placement-auto.mjs';
 import { Refusal } from '../src/schema.mjs';
@@ -328,6 +330,48 @@ test('ensureStarterTopic creates role=container with default_layout=spatial and 
     assert.equal(appPlc.x, 15);
     assert.equal(appPlc.y, 25);
     assert.equal(appPlc.order_idx, 9);
+
+    // 5. Saving a grouped item again, by either tool, neither takes it out of its group nor adds it twice.
+    const repo = coord.researchRepo;
+    const placesOf = (id) => listPlacements(coord.researchDb, { childId: id }).map((p) => p.parent_id);
+    const mine = ['note-auto-1', 'app-note-1'];
+    const picked = listPlacements(coord.researchDb, { parentId: 'alpha-topic' }).filter((p) =>
+      mine.includes(p.child_id),
+    );
+    const places = picked.map(({ id, rev }) => ({ id, rev }));
+    const { group } = groupItems(repo, { parent_id: 'alpha-topic', places }, { actorKind: 'human', txId: 'g1' });
+    const saveBoth = async (more = {}) => {
+      const note = { id: 'note-auto-1', topic: 'alpha-topic', name: 'Again', note: 'Words', x: 1, y: 2, ...more };
+      const { rev } = store.get('research', 'items', 'app-note-1');
+      const record = { id: 'app-note-1', topic: 'alpha-topic', name: 'Again', note: 'Words', x: 3, y: 4, rev: rev + 1 };
+      const results = [
+        await callTool(mcp, 6, 'thoughtknot_propose_note', note),
+        await callTool(mcp, 7, 'thoughtknot_app_save', { collection: 'items', record }),
+      ];
+      for (const r of results) assert.equal(r.result.isError, undefined, JSON.stringify(r.result));
+    };
+    await saveBoth();
+    for (const id of mine) assert.deepEqual(placesOf(id), [group.id]);
+    // Naming a note to put it in does add it there, and the group keeps its own.
+    await saveBoth({ parent_id: 'custom-ctr' });
+    assert.deepEqual(placesOf('note-auto-1').sort(), [group.id, 'custom-ctr'].sort());
+
+    // 6. A page that was opened before a note became a group can still save it, and it stays a group.
+    const old = store.get('research', 'items', 'app-note-1');
+    convertGroup(
+      coord.researchDb,
+      { id: 'app-note-1', to: 'group', expected_rev: repo.getNode('app-note-1').rev },
+      { actorKind: 'human', txId: 'g2' },
+    );
+    store.save({
+      zone: 'research',
+      collection: 'items',
+      id: 'app-note-1',
+      record: { ...old, role: 'element', name: 'Old page', rev: repo.getNode('app-note-1').rev + 1 },
+      source: 'host',
+    });
+    const kept = repo.getNode('app-note-1');
+    assert.deepEqual([kept.kind, kept.role, kept.title], ['section', 'container', 'Old page']);
   } finally {
     mcp.close();
     coord.close();

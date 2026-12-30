@@ -18,6 +18,12 @@ export function wasPlaceRemoved(store, zone, id) {
   return Boolean(row.get(id, id));
 }
 
+/** Whether an item was in a note and has been taken out, or moved into a group there. */
+function wasTakenOut(db, parentId, childId) {
+  const row = db?.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND child_id = ? AND deleted_at IS NOT NULL');
+  return Boolean(row?.get(parentId, childId));
+}
+
 function getSqliteDb(store, zone) {
   if (!store?.isSqliteBacked || !store?.coordinator) return null;
   const handle = zone === 'private' ? store.coordinator.privateDb : store.coordinator.researchDb;
@@ -185,7 +191,7 @@ export function upsertAutoItemPlacement(
   const usualId = autoPlacementId(parentKey, String(itemId));
   const removed = wasPlaceRemoved(store, zone, usualId);
   // Saving an item again does not put it back in its topic once it was taken out. Naming a note to put it in does.
-  if (removed && !cleanParent) return null;
+  if (!cleanParent && (removed || wasTakenOut(db, resolvedParentId, resolvedChildId))) return null;
   const plcId = removed ? autoPlacementId(parentKey, crypto.randomUUID()) : usualId;
   const record = {
     id: plcId,

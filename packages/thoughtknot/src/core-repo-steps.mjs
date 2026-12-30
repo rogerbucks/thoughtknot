@@ -40,10 +40,14 @@ function changeOf(rows) {
 const became = (row, field) => row && diffOf(row)?.find((d) => d.path === `/${field}`)?.after;
 
 /** What happened, in the user's words, and the row that names what it happened to. */
-function wordsFor(rows) {
+function wordsFor(db, rows) {
   const find = (table, op) => rows.find((r) => r.table_name === table && r.op === op);
   const entry = rows[0].tx_id;
-  if (entry.startsWith(DELETED)) return ['Deleted', { table_name: 'nodes', record_id: noteOf(entry) }];
+  if (entry.startsWith(DELETED)) {
+    const gone = { table_name: 'nodes', record_id: noteOf(entry) };
+    const isGroup = db.prepare('SELECT kind FROM nodes WHERE id = ?').get(gone.record_id)?.kind === 'section';
+    return [isGroup && find('placements', 'insert') ? 'Ungrouped' : 'Deleted', gone];
+  }
   if (entry.startsWith(PUT_BACK)) return ['Put back', { table_name: 'nodes', record_id: noteOf(entry) }];
   const check = Object.keys(CHECKS).find((prefix) => entry.startsWith(prefix));
   if (check) return [CHECKS[check], { table_name: 'nodes', record_id: noteOf(entry) }];
@@ -53,9 +57,11 @@ function wordsFor(rows) {
   const place = find('placements', 'update');
   const known = [
     [find('ink_strokes', 'batch'), 'Drew on'],
+    [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
+    [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],
     [has('title') && node, 'Renamed'],
     [has('lifecycle_status') && node, became(node, 'lifecycle_status') === 'archived' ? 'Archived' : 'Brought back'],
     [has('bin_state', 'persistence') && node, became(node, 'bin_state') === 'binned' ? 'Closed' : 'Kept'],
@@ -89,7 +95,7 @@ function drawnOn(db, node) {
 
 /** Says what a change was, such as `Moved "Gate"`. */
 export function describeEntry(db, rows) {
-  const [verb, row] = wordsFor(rows);
+  const [verb, row] = wordsFor(db, rows);
   const node = nodeOf(db, row);
   const main = new Set(rows.filter((r) => r.table_name === row.table_name && r.op === row.op).map((r) => r.record_id));
   const others = row.op && row.table_name !== 'ink_strokes' && main.size > 1 ? ` and ${main.size - 1} more` : '';
