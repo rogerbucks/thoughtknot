@@ -378,6 +378,41 @@
     }
   }
 
+  function makeActivatable(el, label, onActivate) {
+    if (!el || typeof el.setAttribute !== 'function') return el;
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    if (label) el.setAttribute('aria-label', String(label));
+    if (typeof onActivate === 'function' && typeof el.addEventListener === 'function') {
+      const skipNested = (ev) => {
+        const t = ev && ev.target;
+        return Boolean(
+          t && t !== el && typeof t.closest === 'function' && t.closest('button, a, input, select, textarea'),
+        );
+      };
+      el.addEventListener('click', (ev) => {
+        if (skipNested(ev)) return;
+        onActivate(ev);
+      });
+      el.addEventListener('keydown', (ev) => {
+        if (skipNested(ev)) return;
+        if (ev.key === 'Enter') {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          onActivate(ev);
+        } else if (ev.key === ' ') {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        }
+      });
+      el.addEventListener('keyup', (ev) => {
+        if (skipNested(ev)) return;
+        if (ev.key === ' ') onActivate(ev);
+      });
+    }
+    return el;
+  }
+
+  window.__TK_A11Y__ = { makeActivatable };
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireChrome);
   else wireChrome();
 })();

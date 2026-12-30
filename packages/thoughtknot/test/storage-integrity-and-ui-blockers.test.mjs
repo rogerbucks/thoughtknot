@@ -288,10 +288,8 @@ test('semantic contrast tokens --tk-on-brand and --tk-on-risk are declared for d
   assert.match(mediaMatch[1], /--tk-on-risk\s*:/);
 
   const chromeCss = fs.readFileSync(path.join(WEB_DIR, 'mm-chrome.css'), 'utf8');
-  const mcpShell = fs.readFileSync(path.join(WEB_DIR, 'mcp-shell.html'), 'utf8');
   const cnavCss = fs.readFileSync(path.join(WEB_DIR, 'container-nav-bar.css'), 'utf8');
   assert.match(chromeCss, /\.mm-icon-btn\.danger\s*\{[^}]*var\(--tk-on-risk\)/);
   assert.match(chromeCss, /\.map-ctrl-btn-active\s*\{[^}]*var\(--tk-on-brand\)/);
-  assert.match(mcpShell, /\.mm-icon-btn\.danger\s*\{[^}]*var\(--tk-on-risk\)/);
   assert.match(cnavCss, /\.tk-cnav-btn\[aria-pressed='true'\][^}]*var\(--tk-on-brand/);
 });

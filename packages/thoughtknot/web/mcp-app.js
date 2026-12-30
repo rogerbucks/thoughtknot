@@ -92,6 +92,23 @@
     btnCloseDrawer: $('btnCloseDrawer'),
     insHead: $('insHead'),
     insBody: $('insBody'),
+    activeViewHeading: $('activeViewHeading'),
+    hostAuthBar: $('hostAuthBar'),
+    hostVaultBtn: $('hostVaultBtn'),
+    hostConfirmsBtn: $('hostConfirmsBtn'),
+    hostAuthBtn: $('hostAuthBtn'),
+    hostVaultDialog: $('hostVaultDialog'),
+    hostVaultForm: $('hostVaultForm'),
+    hostVaultTitle: $('hostVaultTitle'),
+    hostVaultPass: $('hostVaultPass'),
+    hostVaultError: $('hostVaultError'),
+    hostVaultRecovery: $('hostVaultRecovery'),
+    hostVaultCancel: $('hostVaultCancel'),
+    hostVaultSubmit: $('hostVaultSubmit'),
+    hostConfirmDialog: $('hostConfirmDialog'),
+    hostConfirmPreview: $('hostConfirmPreview'),
+    hostConfirmAccept: $('hostConfirmAccept'),
+    hostConfirmReject: $('hostConfirmReject'),
     status: $('status'),
     btnReview: $('btnReview'),
     btnHistory: $('btnHistory'),
@@ -121,6 +138,18 @@
     if (cls) n.className = cls;
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
+  };
+  const makeAct = (node, label, fn) =>
+    window.__TK_A11Y__ && typeof window.__TK_A11Y__.makeActivatable === 'function'
+      ? window.__TK_A11Y__.makeActivatable(node, label, fn)
+      : (node.onclick = fn);
+  const wrapTableScroll = (tbl, label) => {
+    const wrap = mk('div', 'mm-table-scroll');
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    if (label) wrap.setAttribute('aria-label', label);
+    wrap.appendChild(tbl);
+    return wrap;
   };
   const setStatus = (m) => {
     el.status.textContent = m;
@@ -372,7 +401,7 @@
       c.setAttribute('stroke', 'var(--tk-card)');
       c.setAttribute('stroke-width', '2');
       c.style.cursor = 'pointer';
-      c.onclick = () => openDrawer('goals', g);
+      makeAct(c, `Inspect goal ${g.title || g.name || g.id}`, () => openDrawer('goals', g));
       svg.appendChild(c);
 
       const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -384,7 +413,7 @@
       tx.setAttribute('font-weight', '600');
       tx.textContent = String(g.title || g.name || g.id).slice(0, 18);
       tx.style.cursor = 'pointer';
-      tx.onclick = () => openDrawer('goals', g);
+      makeAct(tx, `Inspect goal ${g.title || g.name || g.id}`, () => openDrawer('goals', g));
       svg.appendChild(tx);
     });
 
@@ -569,11 +598,13 @@
         tr.appendChild(c2);
         tr.appendChild(c3);
         tr.appendChild(c4);
-        tr.onclick = () => openDrawer(st, rec);
+        makeAct(tr, `Inspect ${st} ${rec.title || rec.name || rec.term || rec.vendor || rec.id}`, () =>
+          openDrawer(st, rec),
+        );
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      tblCard.appendChild(tbl);
+      tblCard.appendChild(wrapTableScroll(tbl, 'Workspace records table'));
     }
     stack.appendChild(tblCard);
     root.appendChild(stack);
@@ -765,7 +796,7 @@
         const c3 = document.createElement('td');
         c3.appendChild(mk('span', 'mm-badge warn', q.priority || 'medium'));
         tr.appendChild(c3);
-        tr.onclick = () => openDrawer('questions', q);
+        makeAct(tr, `Inspect question ${q.question || q.id}`, () => openDrawer('questions', q));
         tbody.appendChild(tr);
       }
       for (const it of state.items) {
@@ -775,11 +806,11 @@
         const c3 = document.createElement('td');
         c3.appendChild(mk('span', 'mm-badge ' + badgeTone(it.trust_status), it.trust_status || 'not checked'));
         tr.appendChild(c3);
-        tr.onclick = () => openDrawer('items', it);
+        makeAct(tr, `Inspect finding ${it.name || it.id}`, () => openDrawer('items', it));
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(tbl);
+      card.appendChild(wrapTableScroll(tbl, 'Research questions and findings table'));
     }
     root.appendChild(card);
   }
@@ -1117,7 +1148,25 @@
     return { wrap, key: field.key, read };
   }
 
+  let lastDrawerOpener = null;
+
+  function closeDrawer({ restoreFocus = true } = {}) {
+    if (!el.drawer || el.drawer.hidden) return;
+    el.drawer.hidden = true;
+    const opener = lastDrawerOpener;
+    lastDrawerOpener = null;
+    if (restoreFocus && opener && opener.isConnected && typeof opener.focus === 'function') {
+      try {
+        opener.focus();
+      } catch (_) {}
+    }
+  }
+
   function openDrawer(collection, rec) {
+    const active = document.activeElement;
+    if (el.drawer.hidden && active && (!el.drawer.contains || !el.drawer.contains(active))) {
+      lastDrawerOpener = active;
+    }
     state.selected = { collection, rec };
     el.drawer.hidden = false;
     const typeDef = TYPE_REG ? TYPE_REG.getTypeDef(collection) : null;
@@ -1175,7 +1224,7 @@
         }
       }
       const res = await callTool('thoughtknot_app_save', { collection, record: next });
-      el.drawer.hidden = true;
+      closeDrawer();
       applySnapshot(res.structuredContent);
       setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
     };
@@ -1183,7 +1232,7 @@
     bDel.type = 'button';
     bDel.onclick = async () => {
       const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
-      el.drawer.hidden = true;
+      closeDrawer();
       state.selected = null;
       applySnapshot(res.structuredContent);
     };
@@ -1235,6 +1284,13 @@
     notesSlot.id = 'drawerNotesSection';
     el.insBody.appendChild(notesSlot);
     renderDrawerNotesSlot(collection, rec, notesSlot);
+    const firstCtrl =
+      (el.insBody.querySelector && el.insBody.querySelector('input, textarea, select, button')) || el.btnCloseDrawer;
+    if (firstCtrl && typeof firstCtrl.focus === 'function') {
+      try {
+        firstCtrl.focus();
+      } catch (_) {}
+    }
   }
 
   function renderDrawerNotesSlot(collection, rec, slot = $('drawerNotesSection')) {
@@ -1415,6 +1471,12 @@
       el.stage.hidden = true;
       el.canvasToolbar.hidden = true;
       if (stage2Host) stage2Host.hideCanvasChrome();
+    }
+    if (el.activeViewHeading) {
+      const labels = VIEW_REG && typeof VIEW_REG.getLensLabels === 'function' ? VIEW_REG.getLensLabels() : {};
+      const heading =
+        labels[state.lens] || (state.lens ? state.lens.charAt(0).toUpperCase() + state.lens.slice(1) : 'ThoughtKnot');
+      el.activeViewHeading.textContent = heading;
     }
     el.lensStage.textContent = '';
     if (state.lens === 'dashboard' && window.__TK_DASHBOARD__) {
@@ -2104,13 +2166,191 @@
   }
   initSettingsDialog();
 
+  function initHostAuthBar() {
+    if (!el.hostAuthBar || typeof window.__tkHostApi !== 'function') return;
+    el.hostAuthBar.hidden = false;
+    const hostState = {
+      signedIn: false,
+      privateStatus: { initialised: false, unlocked: false },
+      pendingConfirms: [],
+    };
+    const setVaultErr = (msg) => {
+      if (!el.hostVaultError) return;
+      el.hostVaultError.textContent = msg || '';
+      el.hostVaultError.hidden = !msg;
+    };
+    const renderHostBar = () => {
+      if (el.hostAuthBtn) el.hostAuthBtn.textContent = hostState.signedIn ? 'Sign Out' : 'Sign In';
+      if (el.hostVaultBtn) {
+        el.hostVaultBtn.hidden = !hostState.signedIn;
+        if (hostState.signedIn) {
+          el.hostVaultBtn.textContent = hostState.privateStatus.unlocked
+            ? 'Private Unlocked'
+            : hostState.privateStatus.initialised
+              ? 'Unlock Private'
+              : 'Initialise Private';
+        }
+      }
+      if (el.hostConfirmsBtn) {
+        const n = hostState.pendingConfirms.length;
+        el.hostConfirmsBtn.hidden = !hostState.signedIn || n === 0;
+        el.hostConfirmsBtn.textContent = `Confirm (${n})`;
+      }
+    };
+    const refreshHostStatus = async () => {
+      try {
+        const st = await window.__tkHostApi('/api/status', { skipAuthPrompt: true });
+        hostState.signedIn = true;
+        hostState.privateStatus = st.privateVault || { initialised: false, unlocked: false };
+        if (Number(st.pendingConfirms || 0) > 0) {
+          const cf = await window
+            .__tkHostApi('/api/host/confirms', { skipAuthPrompt: true })
+            .catch(() => ({ pending: [] }));
+          hostState.pendingConfirms = Array.isArray(cf.pending) ? cf.pending : [];
+        } else {
+          hostState.pendingConfirms = [];
+        }
+      } catch (_) {
+        hostState.signedIn = false;
+        hostState.privateStatus = { initialised: false, unlocked: false };
+        hostState.pendingConfirms = [];
+      }
+      renderHostBar();
+    };
+    if (el.hostAuthBtn) {
+      el.hostAuthBtn.onclick = async () => {
+        if (hostState.signedIn) {
+          await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
+          hostState.signedIn = false;
+          hostState.pendingConfirms = [];
+          renderHostBar();
+          setStatus('Signed out.');
+          return;
+        }
+        if (window.__TK_PASSKEYS__?.openNativeAuthDialog) {
+          try {
+            await window.__TK_PASSKEYS__.openNativeAuthDialog();
+            await refreshHostStatus();
+            await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+              applySnapshot(r.structuredContent),
+            );
+          } catch (err) {
+            setStatus(err?.message || 'Sign-in cancelled.');
+          }
+        }
+      };
+    }
+    if (el.hostVaultBtn) {
+      el.hostVaultBtn.onclick = async () => {
+        if (hostState.privateStatus.unlocked) {
+          await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
+          setStatus('Private vault locked (key and in-memory search index cleared).');
+          await refreshHostStatus();
+          return;
+        }
+        setVaultErr('');
+        if (el.hostVaultRecovery) el.hostVaultRecovery.hidden = true;
+        if (el.hostVaultPass) el.hostVaultPass.value = '';
+        const isInit = Boolean(hostState.privateStatus.initialised);
+        if (el.hostVaultTitle)
+          el.hostVaultTitle.textContent = isInit ? 'Unlock Private Vault' : 'Initialise Private Vault';
+        if (el.hostVaultSubmit) el.hostVaultSubmit.textContent = isInit ? 'Unlock' : 'Initialise';
+        if (el.hostVaultDialog && !el.hostVaultDialog.open) el.hostVaultDialog.showModal();
+      };
+    }
+    if (el.hostVaultCancel && el.hostVaultDialog) {
+      el.hostVaultCancel.onclick = () => {
+        setVaultErr('');
+        el.hostVaultDialog.close();
+      };
+    }
+    if (el.hostVaultPass) el.hostVaultPass.addEventListener('input', () => setVaultErr(''));
+    if (el.hostVaultForm) {
+      el.hostVaultForm.onsubmit = async (ev) => {
+        ev.preventDefault();
+        setVaultErr('');
+        const passphrase = el.hostVaultPass ? el.hostVaultPass.value : '';
+        if (passphrase.length < 14) {
+          setVaultErr('Passphrase must be at least 14 characters.');
+          el.hostVaultPass?.focus();
+          return;
+        }
+        try {
+          if (!hostState.privateStatus.initialised) {
+            const res = await window.__tkHostApi('/api/host/vault/init', { method: 'POST', body: { passphrase } });
+            if (el.hostVaultRecovery) {
+              el.hostVaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
+              el.hostVaultRecovery.hidden = false;
+            }
+            await refreshHostStatus();
+            setStatus('Private vault initialised and unlocked.');
+            return;
+          }
+          await window.__tkHostApi('/api/host/vault/unlock', { method: 'POST', body: { passphrase } });
+          el.hostVaultDialog?.close();
+          await refreshHostStatus();
+          setStatus('Private vault unlocked.');
+        } catch (err) {
+          setVaultErr(err?.message || 'Vault action failed.');
+        }
+      };
+    }
+    if (el.hostConfirmsBtn && el.hostConfirmDialog) {
+      el.hostConfirmsBtn.onclick = () => {
+        const first = hostState.pendingConfirms[0];
+        if (!first) return;
+        if (el.hostConfirmPreview) el.hostConfirmPreview.textContent = JSON.stringify(first, null, 2);
+        if (!el.hostConfirmDialog.open) el.hostConfirmDialog.showModal();
+      };
+    }
+    if (el.hostConfirmAccept) {
+      el.hostConfirmAccept.onclick = async () => {
+        const first = hostState.pendingConfirms[0];
+        if (!first) return;
+        await window.__tkHostApi(`/api/host/confirms/${encodeURIComponent(first.confirmId)}`, {
+          method: 'POST',
+          body: { action: 'confirm', digest: first.proposedDigest },
+        });
+        el.hostConfirmDialog?.close();
+        await refreshHostStatus();
+        await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+          applySnapshot(r.structuredContent),
+        );
+        setStatus(`Confirmed ${first.collection}/${first.id} as official.`);
+      };
+    }
+    if (el.hostConfirmReject) {
+      el.hostConfirmReject.onclick = async () => {
+        const first = hostState.pendingConfirms[0];
+        if (!first) return;
+        await window
+          .__tkHostApi(`/api/host/confirms/${encodeURIComponent(first.confirmId)}`, {
+            method: 'POST',
+            body: { action: 'cancel' },
+          })
+          .catch(() => {});
+        el.hostConfirmDialog?.close();
+        await refreshHostStatus();
+        setStatus(`Cancelled official promotion for ${first.collection}/${first.id}.`);
+      };
+    }
+    void refreshHostStatus();
+    window.__TK_REFRESH_HOST_STATUS__ = refreshHostStatus;
+  }
+  initHostAuthBar();
+
   ['Select', 'Note', 'Connect', 'Ink', 'Lasso'].forEach((k) => {
     $('tool' + k).onclick = () => setTool(k.toLowerCase());
   });
 
-  el.btnCloseDrawer.onclick = () => {
-    el.drawer.hidden = true;
-  };
+  el.btnCloseDrawer.onclick = () => closeDrawer();
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && el.drawer && !el.drawer.hidden) {
+      if (document.querySelector('dialog[open]')) return;
+      ev.preventDefault();
+      closeDrawer();
+    }
+  });
   el.presetSelect.onchange = () => {
     state.presetId = el.presetSelect.value;
     renderAll();
@@ -2178,8 +2418,12 @@
       el.btnBackup.disabled = false;
     }
   };
-  el.btnRefresh.onclick = () =>
-    callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) => applySnapshot(r.structuredContent));
+  el.btnRefresh.onclick = () => {
+    window.__TK_REFRESH_HOST_STATUS__?.();
+    return callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
+      applySnapshot(r.structuredContent),
+    );
+  };
   el.topicSelect.onchange = () => {
     state.activeTopic = el.topicSelect.value;
     callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) => applySnapshot(r.structuredContent));

@@ -333,7 +333,7 @@ function currentRectsMap() {
 }
 
 function renderTopics() {
-  el.topicList.innerHTML = '';
+  el.topicList.textContent = '';
   for (const t of state.topics) {
     const li = document.createElement('li');
     const btn = document.createElement('button');
@@ -350,12 +350,26 @@ function renderTopics() {
   }
 }
 
+function buildArrowMarker(id, fill) {
+  const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+  marker.setAttribute('id', id);
+  marker.setAttribute('viewBox', '0 0 10 10');
+  marker.setAttribute('refX', '9');
+  marker.setAttribute('refY', '5');
+  marker.setAttribute('markerWidth', '7');
+  marker.setAttribute('markerHeight', '7');
+  marker.setAttribute('orient', 'auto-start-reverse');
+  const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  arrowPath.setAttribute('d', 'M 0 1 L 10 5 L 0 9 z');
+  arrowPath.setAttribute('fill', fill);
+  marker.appendChild(arrowPath);
+  return marker;
+}
+
 function renderEdges(rects = currentRectsMap()) {
-  el.edgeLayer.innerHTML = '';
+  el.edgeLayer.textContent = '';
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-  defs.innerHTML =
-    '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker>' +
-    '<marker id="arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker>';
+  defs.append(buildArrowMarker('arrow', '#38bdf8'), buildArrowMarker('arrow-sel', '#f59e0b'));
   el.edgeLayer.appendChild(defs);
 
   for (const rel of state.relations) {
@@ -418,7 +432,7 @@ function renderEdges(rects = currentRectsMap()) {
 }
 
 function renderInk() {
-  el.inkLayer.innerHTML = '';
+  el.inkLayer.textContent = '';
   for (const b of state.boardels) {
     if (!Array.isArray(b.pts) || b.pts.length < 2) continue;
     const isSelected = state.selectedId === b.id;
@@ -452,7 +466,7 @@ function renderInk() {
 }
 
 function renderCanvas() {
-  el.nodeLayer.innerHTML = '';
+  el.nodeLayer.textContent = '';
   const rects = new Map();
   state.items.forEach((item, idx) => {
     const r = itemRect(item, idx);
@@ -467,16 +481,19 @@ function renderCanvas() {
 
     const trust = item.trust_status || item.status || 'not checked';
     const statusSlug = trust.replace(/\s+/g, '-');
-    card.innerHTML = `
-      <div class="card-title"></div>
-      <div class="card-meta">
-        <span class="trust-pill ${statusSlug}"></span>
-        <span class="kind-pill"></span>
-      </div>
-    `;
-    card.querySelector('.card-title').textContent = item.name || item.title || item.id;
-    card.querySelector('.trust-pill').textContent = trust;
-    card.querySelector('.kind-pill').textContent = item.kind || 'note';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'card-title';
+    titleEl.textContent = item.name || item.title || item.id;
+    const metaEl = document.createElement('div');
+    metaEl.className = 'card-meta';
+    const trustEl = document.createElement('span');
+    trustEl.className = `trust-pill ${statusSlug}`;
+    trustEl.textContent = trust;
+    const kindEl = document.createElement('span');
+    kindEl.className = 'kind-pill';
+    kindEl.textContent = item.kind || 'note';
+    metaEl.append(trustEl, kindEl);
+    card.append(titleEl, metaEl);
 
     card.addEventListener('pointerdown', (ev) => onNodePointerDown(ev, item, r, card));
     el.nodeLayer.appendChild(card);
@@ -704,6 +721,43 @@ async function deleteSelected() {
   }
 }
 
+function buildSelectField(labelText, id, options) {
+  const label = document.createElement('label');
+  label.textContent = `${labelText} `;
+  const select = document.createElement('select');
+  select.id = id;
+  for (const [value, text] of options) {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = text;
+    select.appendChild(opt);
+  }
+  label.appendChild(select);
+  return label;
+}
+
+function buildInputField(labelText, id, tag = 'input', rows = 0) {
+  const label = document.createElement('label');
+  label.textContent = `${labelText} `;
+  const ctrl = document.createElement(tag);
+  ctrl.id = id;
+  if (tag === 'textarea' && rows) ctrl.rows = rows;
+  label.appendChild(ctrl);
+  return label;
+}
+
+function buildDetailsBox(summaryText, preId, content) {
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = summaryText;
+  const pre = document.createElement('pre');
+  pre.className = 'code-box';
+  pre.id = preId;
+  pre.textContent = content;
+  details.append(summary, pre);
+  return details;
+}
+
 function renderInspector() {
   const item = state.items.find((i) => i.id === state.selectedId);
   const rel = state.relations.find((r) => r.id === state.selectedId);
@@ -711,20 +765,30 @@ function renderInspector() {
 
   if (ink) {
     el.inspectorTitle.textContent = `Ink Stroke · ${ink.id}`;
-    el.inspectorBody.innerHTML = `
-      <p class="muted">${ink.pts?.length || 0} points captured on canvas.</p>
-      <div style="display:flex;gap:8px;margin-top:8px;">
-        <button id="ins-delete" type="button" class="btn-danger">Delete Ink</button>
-      </div>
-    `;
-    document.getElementById('ins-delete').onclick = () => deleteSelected();
+    el.inspectorBody.textContent = '';
+    const msg = document.createElement('p');
+    msg.className = 'muted';
+    msg.textContent = `${ink.pts?.length || 0} points captured on canvas.`;
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:8px;margin-top:8px;';
+    const delBtn = document.createElement('button');
+    delBtn.id = 'ins-delete';
+    delBtn.type = 'button';
+    delBtn.className = 'btn-danger';
+    delBtn.textContent = 'Delete Ink';
+    delBtn.onclick = () => deleteSelected();
+    actions.appendChild(delBtn);
+    el.inspectorBody.append(msg, actions);
     return;
   }
 
   if (!item && !rel) {
     el.inspectorTitle.textContent = 'Inspector';
-    el.inspectorBody.innerHTML =
-      '<p class="muted">Select a note, connector, or ink stroke on the canvas to edit, reverse, or delete it.</p>';
+    el.inspectorBody.textContent = '';
+    const emptyMsg = document.createElement('p');
+    emptyMsg.className = 'muted';
+    emptyMsg.textContent = 'Select a note, connector, or ink stroke on the canvas to edit, reverse, or delete it.';
+    el.inspectorBody.appendChild(emptyMsg);
     return;
   }
 
@@ -738,55 +802,79 @@ function renderInspector() {
   const fromName = rel ? state.items.find((i) => i.id === rel.from)?.name || rel.from : '';
   const toName = rel ? state.items.find((i) => i.id === rel.to)?.name || rel.to : '';
 
-  el.inspectorBody.innerHTML = `
-    ${rel ? `<p class="muted"><strong>Direction:</strong> <span id="ins-dir"></span></p>` : ''}
-    <label>Title / Label <input id="ins-name" value="" /></label>
-    <label>${item ? 'Note' : 'Why / Rationale'} <textarea id="ins-body" rows="4"></textarea></label>
-    <label>Trust status
-      <select id="ins-trust">
-        <option value="not checked">not checked</option>
-        <option value="my link">my link</option>
-        <option value="official">official (host Confirm)</option>
-      </select>
-    </label>
-    ${
-      rel
-        ? `<label>Connector routing
-            <select id="ins-route">
-              <option value="auto_orthogonal">auto_orthogonal</option>
-              <option value="auto_curved">auto_curved</option>
-              <option value="manual">manual</option>
-            </select>
-          </label>`
-        : ''
-    }
-    <label>Goal IDs (comma-separated) <input id="ins-goals" /></label>
-    <label>Display keys (properties whitelist) <input id="ins-dkeys" /></label>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-      <button id="ins-save" type="button" class="btn-primary">Save</button>
-      ${rel ? '<button id="ins-reverse" type="button">⇄ Reverse Direction</button>' : ''}
-      ${rel ? '<button id="ins-promote" type="button">Promote to Note</button>' : ''}
-      <button id="ins-delete" type="button" class="btn-danger">Delete</button>
-    </div>
-    <details>
-      <summary>Spans (${spansCount})</summary>
-      <pre class="code-box" id="ins-spans"></pre>
-    </details>
-    <details>
-      <summary>Control layer (hidden by default)</summary>
-      <pre class="code-box" id="ins-control"></pre>
-    </details>
-  `;
+  el.inspectorBody.textContent = '';
+  if (rel) {
+    const dirP = document.createElement('p');
+    dirP.className = 'muted';
+    const strong = document.createElement('strong');
+    strong.textContent = 'Direction:';
+    const dirSpan = document.createElement('span');
+    dirSpan.id = 'ins-dir';
+    dirSpan.textContent = `${fromName} → ${toName}`;
+    dirP.append(strong, document.createTextNode(' '), dirSpan);
+    el.inspectorBody.appendChild(dirP);
+  }
+  el.inspectorBody.append(
+    buildInputField('Title / Label', 'ins-name'),
+    buildInputField(item ? 'Note' : 'Why / Rationale', 'ins-body', 'textarea', 4),
+    buildSelectField('Trust status', 'ins-trust', [
+      ['not checked', 'not checked'],
+      ['my link', 'my link'],
+      ['official', 'official (host Confirm)'],
+    ]),
+  );
+  if (rel) {
+    el.inspectorBody.appendChild(
+      buildSelectField('Connector routing', 'ins-route', [
+        ['auto_orthogonal', 'auto_orthogonal'],
+        ['auto_curved', 'auto_curved'],
+        ['manual', 'manual'],
+      ]),
+    );
+  }
+  el.inspectorBody.append(
+    buildInputField('Goal IDs (comma-separated)', 'ins-goals'),
+    buildInputField('Display keys (properties whitelist)', 'ins-dkeys'),
+  );
 
-  if (rel) document.getElementById('ins-dir').textContent = `${fromName} → ${toName}`;
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;';
+  const saveBtn = document.createElement('button');
+  saveBtn.id = 'ins-save';
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn-primary';
+  saveBtn.textContent = 'Save';
+  actions.appendChild(saveBtn);
+  if (rel) {
+    const revBtn = document.createElement('button');
+    revBtn.id = 'ins-reverse';
+    revBtn.type = 'button';
+    revBtn.textContent = '⇄ Reverse Direction';
+    actions.appendChild(revBtn);
+    const promBtn = document.createElement('button');
+    promBtn.id = 'ins-promote';
+    promBtn.type = 'button';
+    promBtn.textContent = 'Promote to Note';
+    actions.appendChild(promBtn);
+  }
+  const delBtn = document.createElement('button');
+  delBtn.id = 'ins-delete';
+  delBtn.type = 'button';
+  delBtn.className = 'btn-danger';
+  delBtn.textContent = 'Delete';
+  actions.appendChild(delBtn);
+  el.inspectorBody.append(
+    actions,
+    buildDetailsBox(`Spans (${spansCount})`, 'ins-spans', JSON.stringify(rec.spans || [], null, 2)),
+    buildDetailsBox('Control layer (hidden by default)', 'ins-control', JSON.stringify(rec.control || {}, null, 2)),
+  );
+
   document.getElementById('ins-name').value = item ? rec.name || '' : rec.label || '';
   document.getElementById('ins-body').value = item ? rec.note || '' : rec.why || '';
   document.getElementById('ins-trust').value = rec.trust_status || rec.status || 'not checked';
   if (rel) document.getElementById('ins-route').value = rec.routing_mode || 'auto_orthogonal';
   document.getElementById('ins-goals').value = goals;
   document.getElementById('ins-dkeys').value = displayKeys;
-  document.getElementById('ins-spans').textContent = JSON.stringify(rec.spans || [], null, 2);
-  document.getElementById('ins-control').textContent = JSON.stringify(rec.control || {}, null, 2);
 
   document.getElementById('ins-delete').onclick = () => deleteSelected();
   if (rel) {
@@ -1228,12 +1316,12 @@ el.btnNewTopic.onclick = async () => {
 el.searchInput.addEventListener('input', async () => {
   const q = el.searchInput.value.trim();
   if (!q) {
-    el.searchResults.innerHTML = '';
+    el.searchResults.textContent = '';
     return;
   }
   try {
     const res = await api(`/api/zones/${state.zone}/search?q=${encodeURIComponent(q)}`);
-    el.searchResults.innerHTML = '';
+    el.searchResults.textContent = '';
     for (const hit of res.results || []) {
       const li = document.createElement('li');
       const btn = document.createElement('button');

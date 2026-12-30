@@ -15,6 +15,11 @@
     fullscreen: false,
   };
 
+  const makeAct = (node, label, fn) =>
+    window.__TK_A11Y__ && typeof window.__TK_A11Y__.makeActivatable === 'function'
+      ? window.__TK_A11Y__.makeActivatable(node, label, fn)
+      : (node.onclick = fn);
+
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -600,10 +605,10 @@
       const kv = mk('div', 'mm-kpi-val', val);
       kv.style.color = col;
       w.appendChild(kv);
-      w.onclick = () => {
+      makeAct(w, `Filter timeline by ${label}`, () => {
         tlState.kindFilter = tlState.kindFilter === key ? 'all' : key;
         onRerender();
-      };
+      });
       wells.appendChild(w);
     }
     card.appendChild(wells);
@@ -981,10 +986,10 @@
         const c6 = document.createElement('td');
         c6.appendChild(buildProgressBar(ms));
         tr.append(c1, c2, c3, c4, c5, c6);
-        tr.onclick = () => {
+        makeAct(tr, `${isOpen ? 'Collapse' : 'Expand'} milestone ${ms.title}`, () => {
           tlState.rollupExpandedId = isOpen ? null : ms.id;
           onRerender();
-        };
+        });
         tbody.appendChild(tr);
 
         if (isOpen) {
@@ -1063,7 +1068,7 @@
         const c4 = mk('td', '', r.owner || '—');
         const c5 = mk('td', 'mm-sub', r.why || r.note || '—');
         tr.append(c1, c2, c3, c4, c5);
-        tr.onclick = () => onSelect && onSelect('recurring_items', r);
+        makeAct(tr, `Inspect recurring item ${r.title || r.id}`, () => onSelect && onSelect('recurring_items', r));
         rtbody.appendChild(tr);
       }
       rtbl.appendChild(rtbody);

@@ -7,6 +7,11 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
+  const makeAct = (node, label, fn) =>
+    window.__TK_A11Y__ && typeof window.__TK_A11Y__.makeActivatable === 'function'
+      ? window.__TK_A11Y__.makeActivatable(node, label, fn)
+      : (node.onclick = fn);
+
   const svgEl = (tag, attrs = {}) => {
     const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
@@ -98,7 +103,7 @@
         const sub = svgEl('text', { x: x + 12, y: y + 35, fill: 'var(--tk-muted)', 'font-size': 10.5 });
         sub.textContent = String(rec.status || rec.lifecycle_status || 'active') + (rec.owner ? ' · ' + rec.owner : '');
         g.appendChild(sub);
-        g.onclick = () => onSelect && onSelect(col.key, rec);
+        makeAct(g, `Inspect ${col.key} ${rec.title || rec.name || rec.id}`, () => onSelect && onSelect(col.key, rec));
         svg.appendChild(g);
 
         if (ci < 2 && cols[ci + 1].items.length > 0) {
@@ -226,11 +231,11 @@
         'stroke-width': 2,
       });
       dot.style.cursor = 'pointer';
-      dot.onclick = (ev) => {
+      makeAct(dot, `Inspect goal ${g.title || g.name || g.id}`, (ev) => {
         if (stage2State.inkOnHill) return;
         ev.stopPropagation();
         onSelect && onSelect('goals', g);
-      };
+      });
       svg.appendChild(dot);
 
       const tx = svgEl('text', {
@@ -243,11 +248,11 @@
       });
       tx.textContent = String(g.title || g.name || g.id).slice(0, 18);
       tx.style.cursor = 'pointer';
-      tx.onclick = (ev) => {
+      makeAct(tx, `Inspect goal ${g.title || g.name || g.id}`, (ev) => {
         if (stage2State.inkOnHill) return;
         ev.stopPropagation();
         onSelect && onSelect('goals', g);
-      };
+      });
       svg.appendChild(tx);
     });
 
@@ -364,7 +369,7 @@
         box.appendChild(mk('div', 'mm-micro', s.short_label || s.id));
         box.appendChild(mk('strong', '', s.title || s.id));
         if (s.summary) box.appendChild(mk('p', 'mm-sub', String(s.summary).slice(0, 120)));
-        box.onclick = () => onSelect && onSelect('situations', s);
+        makeAct(box, `Inspect situation ${s.title || s.id}`, () => onSelect && onSelect('situations', s));
         grid.appendChild(box);
       }
       card.appendChild(grid);

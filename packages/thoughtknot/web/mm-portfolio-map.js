@@ -18,6 +18,11 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
+  const makeAct = (node, label, fn) =>
+    window.__TK_A11Y__ && typeof window.__TK_A11Y__.makeActivatable === 'function'
+      ? window.__TK_A11Y__.makeActivatable(node, label, fn)
+      : (node.onclick = fn);
+
   const svgEl = (tag, attrs = {}, text) => {
     const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -343,7 +348,7 @@
           trunc(o.summary || o.status || '', 30),
         ),
       );
-      g.onclick = () => onSelect && onSelect('outcomes', o);
+      makeAct(g, `Inspect outcome ${o.title || o.id}`, () => onSelect && onSelect('outcomes', o));
       nodesG.appendChild(g);
     });
 
@@ -559,7 +564,11 @@
             trunc(sm.short_title || sm.title || sm.id, 30),
           ),
         );
-        g.onclick = () => onSelect && onSelect('outcomes', sm);
+        makeAct(
+          g,
+          `Inspect outcome ${sm.short_title || sm.title || sm.id}`,
+          () => onSelect && onSelect('outcomes', sm),
+        );
         nodesG.appendChild(g);
       });
     }
@@ -710,7 +719,7 @@
             trunc(`${gItem.status || 'active'}${freshLbl}`, 38),
           ),
         );
-        g.onclick = () => onSelect && onSelect('goals', gItem);
+        makeAct(g, `Inspect goal ${gItem.title || gItem.name || gItem.id}`, () => onSelect && onSelect('goals', gItem));
         nodesG.appendChild(g);
       });
     });
