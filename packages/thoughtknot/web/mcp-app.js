@@ -311,7 +311,7 @@
     }
 
     const reviewCols = collectReviewCollections();
-    const openReviewCount = window.__TK_REVIEW_INBOX__
+    const reviewSummary = window.__TK_REVIEW_INBOX__
       ? window.__TK_REVIEW_INBOX__.computeInboxSummary({
           feeds: state.feeds,
           items: state.items,
@@ -320,9 +320,23 @@
           sources: state.sources,
           comments: state.comments,
           collections: reviewCols,
-        }).totalOpen
+        })
+      : null;
+    const openReviewCount = reviewSummary
+      ? (reviewSummary.actionableClusterCount ?? reviewSummary.totalOpen)
       : state.comments.filter((c) => c.status !== 'resolved').length;
-    if (el.btnReview) el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';
+    if (el.btnReview) {
+      el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';
+      el.btnReview.title =
+        reviewSummary && reviewSummary.snoozedCount > 0
+          ? openReviewCount +
+            ' actionable cluster' +
+            (openReviewCount === 1 ? '' : 's') +
+            ' · ' +
+            reviewSummary.snoozedCount +
+            ' snoozed'
+          : openReviewCount + ' actionable review cluster' + (openReviewCount === 1 ? '' : 's');
+    }
     if (el.btnHistory) el.btnHistory.textContent = '🕒 History (' + state.journal.length + ')';
 
     syncPresetOptions();
@@ -1037,6 +1051,34 @@
             record: Object.assign({}, c, { status: 'resolved', rev: (c.rev || 0) + 1 }),
           });
           applySnapshot(res.structuredContent);
+        },
+        onSnoozeReviewItem: async (collection, rec, info) => {
+          const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
+          const prevReview = prevProps.review && typeof prevProps.review === 'object' ? prevProps.review : {};
+          const isUnsnooze = !info || !info.snoozed_until;
+          const prevCount = Number(prevReview.snooze_count || 0) || 0;
+          const nextCount = isUnsnooze ? prevCount : Math.max(prevCount + 1, Number(info.snooze_count || 0) || 0);
+          const nextReview = Object.assign({}, prevReview, {
+            snoozed_until: isUnsnooze ? null : String(info.snoozed_until),
+            snooze_count: nextCount,
+          });
+          const next = Object.assign({}, rec, {
+            properties: Object.assign({}, prevProps, { review: nextReview }),
+            rev: (rec.rev || 0) + 1,
+          });
+          try {
+            const res = await callTool('thoughtknot_app_save', { collection, record: next });
+            applySnapshot(res.structuredContent);
+            if (isUnsnooze) {
+              setStatus('Unsnoozed ' + collection + '/' + rec.id + ' back to Review Inbox.');
+            } else {
+              const untilLabel = String(info.snoozed_until).slice(0, 10);
+              const nudge = nextCount >= 3 ? ' (snoozed ' + nextCount + '× — consider deciding or dismissing)' : '';
+              setStatus('Snoozed ' + collection + '/' + rec.id + ' until ' + untilLabel + nudge + '.');
+            }
+          } catch (err) {
+            setStatus('Snooze failed: ' + (err?.message || err));
+          }
         },
         onOpenRecord: (collection, rec) => openDrawer(collection, rec),
       });
