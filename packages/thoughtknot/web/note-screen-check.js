@@ -1,6 +1,6 @@
 // The tick box beside the title (#3352). It checks the note and what is showing in it, and only the user can use it.
 
-import { icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { icon, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -131,22 +131,6 @@ async function takeOff(ctx, note, nodes = null) {
 /** Ticks or unticks one item from its own menu. */
 export const toggleOne = (ctx, node) => (isChecked(node) ? takeOff(ctx, node, [node]) : putOn(ctx, node, [node]));
 
-/** An assistant's window may not check, so it says where to do it. */
-function renderElsewhere(ctx, body, note) {
-  const { doc } = ctx;
-  const url = ctx.checkUrl(note.id);
-  body.append(
-    mk(doc, 'p', 'tk-nm-note', 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.'),
-  );
-  if (!url) return;
-  const link = mk(doc, 'a', 'tk-nm-row tk-nc-link', 'Open this note in ThoughtKnot');
-  link.href = url;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.dataset.k = 'check-open';
-  body.append(link, mk(doc, 'p', 'tk-nm-note tk-nc-url', url));
-}
-
 function renderQuestion(ctx, screen, body, { text, rows }) {
   const { doc } = ctx;
   body.append(mk(doc, 'p', 'tk-nm-note', text));
@@ -209,7 +193,7 @@ async function askAboutOff(ctx, screen, note, { inside, hidden, open }) {
 }
 
 async function press(ctx, screen, note, button) {
-  const { ui, local } = ctx;
+  const { doc, ui, local } = ctx;
   const { body, panels } = screen;
   const wasOpen = panels.current() === 'check';
   panels.close();
@@ -220,7 +204,10 @@ async function press(ctx, screen, note, button) {
     // The bar may have been drawn again since the press, so find the button by its key.
     panels.open('check', ui.toolbar.querySelector?.('[data-k="check"]') || button);
   };
-  if (!ctx.userApi()) return open(() => renderElsewhere(ctx, body.check, note));
+  if (!ctx.userApi()) {
+    const text = 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.';
+    return open(() => renderElsewhere(doc, body.check, { text, url: ctx.checkUrl(note.id), key: 'check-open' }));
+  }
   const { inside, missing } = readCheckState(local.nodes, placementsOf(ctx), note);
   const showing = listShowing(ui.treeHost);
   const unchecked = inside.filter((n) => !isChecked(n));

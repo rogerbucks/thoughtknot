@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { listBin, putBackNode } from '../src/core-repo-bin.mjs';
+import { listBin } from '../src/core-repo-bin-lists.mjs';
+import { putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
@@ -878,6 +879,40 @@ test('a watcher leaves what the user deleted alone, and still does its job', asy
   assert.ok(store.get('research', 'items', next.artefact_id), 'the new brief is saved');
   assert.equal(next.page_id, null);
   for (const [collection, id] of gone) assert.equal(store.get('research', collection, id), null, `${collection}/${id}`);
+});
+
+test('older versions of a deleted item are hidden from every tool, and come back with the item', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const save = (id, note, rev = 2) =>
+    app.call('thoughtknot_app_save', { collection: 'items', record: { id, topic: 'garden', name: id, note, rev } });
+  await save('tulips', 'Lift the walnut bulbs');
+  await save('tulips', 'Leave them in', 3);
+  await save('roses-2', 'A second row');
+  const reads = async () =>
+    JSON.stringify([
+      await app.call('thoughtknot_app_snapshot'),
+      await app.call('open_thoughtknot'),
+      await app.call('thoughtknot_list', { collection: 'journal' }),
+      await app.call('thoughtknot_search', { query: 'walnut' }),
+      await app.call('thoughtknot_core_request', { path: '/nodes?kind=journal&limit=1000' }),
+      await app.call('thoughtknot_core_request', { path: '/search?q=walnut' }),
+      await app.call('thoughtknot_core_request', { path: '/revisions?limit=2000' }),
+    ]);
+  const versions = () => store.list('research', 'journal').map((v) => v.recordId);
+  assert.match(await reads(), /walnut bulbs/);
+  assert.deepEqual(versions().toSorted(), ['roses-2', 'tulips', 'tulips']);
+
+  await app.call('thoughtknot_app_delete', { collection: 'items', id: 'tulips' });
+  assert.doesNotMatch(await reads(), /walnut bulbs|Leave them in/);
+  assert.deepEqual(versions(), ['roses-2']);
+  const { researchDb } = app.coordinator;
+  const { items } = listBin(researchDb);
+  assert.deepEqual([items.length, items[0].title], [1, 'tulips'], 'the versions are not listed as items of their own');
+
+  putBackNode(researchDb, items[0].id);
+  assert.deepEqual(versions().toSorted(), ['roses-2', 'tulips', 'tulips']);
+  assert.equal(listBin(researchDb).count, 0);
 });
 
 test('no tool can empty the bin, or undo as the user', async (t) => {

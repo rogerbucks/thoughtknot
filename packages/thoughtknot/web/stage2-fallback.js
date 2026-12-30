@@ -31,6 +31,7 @@ export function createStage2LocalState() {
     renderer: null,
     leftAt: new Map(),
     returnTop: null,
+    steps: [],
     unsaved: new Map(),
   };
 }

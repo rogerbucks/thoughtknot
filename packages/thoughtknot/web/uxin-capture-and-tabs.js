@@ -94,7 +94,15 @@ export function buildCapturePlan({
 }
 
 /** UXIN C: Displays an accessible live-region toast with a 1-click Undo button. */
-export function showUndoToast({ doc = globalThis.document, hostEl, message, onUndo = null, durationMs = 6000 }) {
+/** Says what was done, with Undo. `more` adds other buttons, or links when they have an `href`. */
+export function showUndoToast({
+  doc = globalThis.document,
+  hostEl,
+  message,
+  onUndo = null,
+  more = [],
+  durationMs = 6000,
+}) {
   if (!hostEl) return null;
   const existing = hostEl.querySelector?.('.tk-undo-toast');
   if (existing) existing.remove?.();
@@ -114,6 +122,16 @@ export function showUndoToast({ doc = globalThis.document, hostEl, message, onUn
     onUndo?.();
   };
   if (onUndo) toast.appendChild(undoBtn);
+  for (const { label, run, href } of more) {
+    const b = mk(doc, href ? 'a' : 'button', 'btn-tiny', label);
+    if (href) Object.assign(b, { href, target: '_blank', rel: 'noopener noreferrer' });
+    else b.type = 'button';
+    b.onclick = () => {
+      dismiss();
+      run?.();
+    };
+    toast.appendChild(b);
+  }
   hostEl.appendChild(toast);
   if (durationMs > 0) timer = setTimeout(dismiss, durationMs);
   return { toast, dismiss };

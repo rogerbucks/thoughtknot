@@ -3,6 +3,7 @@
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { removeRows } from './note-screen-remove.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -188,8 +189,11 @@ export function renderMoreTop(ctx, body, view) {
       );
     }
     historyRows(ctx, body, { node: activeNode, target: 'note', run });
+    removeRows(ctx, body, { node: activeNode, place: view.place, from: view.placedIn, target: 'note', run });
   }
   body.appendChild(menuHeading(doc, 'Everything else'));
+  body.appendChild(menuRow(doc, { key: 'more-loose', label: 'Not in any note', run: () => ctx.openList('loose') }));
+  body.appendChild(menuRow(doc, { key: 'more-bin', label: 'Bin', run: () => ctx.openList('bin') }));
   body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
 }
 
@@ -232,4 +236,5 @@ export function renderItemPanel(ctx, body, { node, placement, eff, run }) {
     );
   }
   historyRows(ctx, body, { node, target: 'item', run });
+  removeRows(ctx, body, { node, place: placement, target: 'item', run });
 }

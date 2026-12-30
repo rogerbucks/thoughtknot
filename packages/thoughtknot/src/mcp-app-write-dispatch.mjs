@@ -181,7 +181,8 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
           `expectedEtag is required to delete live SQLCipher record ${col}/${String(args.id || '')}.`,
         );
       const delId = String(args.id || '');
-      const before = await readLiveOrLocalGet(ctx, ZONE, col, delId);
+      // A deleted item is in the bin with its words, and nowhere else (#3359). Only a store with no bin needs a copy here.
+      const before = sqlcipherAdapter.repo ? null : await readLiveOrLocalGet(ctx, ZONE, col, delId);
       await sqlcipherAdapter.remove({
         zone: ZONE,
         store: col,
@@ -203,7 +204,8 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
     }
     const before = store.get(ZONE, col, String(args.id || ''));
     store.delete(ZONE, col, String(args.id || ''));
-    if (before)
+    // A link or a place is not in the bin, so its last version is kept here.
+    if (before && ['relations', 'placements'].includes(col))
       recordJournal({
         collection: col,
         recordId: String(args.id || ''),

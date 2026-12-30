@@ -47,13 +47,15 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, call
     head.appendChild(mk(doc, 'span', 'badge', `Frozen · ${placement.frozen_snapshot_id.slice(0, 12)}`));
   } else {
     head.appendChild(mk(doc, 'span', 'badge', 'Live Read-Only Preview'));
-    const freezeBtn = mk(doc, 'button', 'btn-tiny', 'Freeze as-at snapshot');
-    freezeBtn.type = 'button';
-    freezeBtn.onclick = (ev) => {
-      ev.stopPropagation();
-      callbacks.onFreezeSnapshot?.({ rootNodeId: childNode.id, placement });
-    };
-    head.appendChild(freezeBtn);
+    if (callbacks.onFreezeSnapshot) {
+      const freezeBtn = mk(doc, 'button', 'btn-tiny', 'Freeze as-at snapshot');
+      freezeBtn.type = 'button';
+      freezeBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        callbacks.onFreezeSnapshot?.({ rootNodeId: childNode.id, placement });
+      };
+      head.appendChild(freezeBtn);
+    }
   }
   box.appendChild(head);
   box.appendChild(mk(doc, 'div', 'tk-map-preview-body muted', 'Read-only spatial preview. Click to open full Map.'));

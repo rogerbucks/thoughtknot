@@ -2,13 +2,14 @@
 // every place it added when the contents moved up, so putting back can follow it. Nothing here removes a row.
 import crypto from 'node:crypto';
 import { detectPlacementCycle } from './core-constraints.mjs';
+import { versionsOf } from './core-repo-bin-versions.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { propertiesToMove } from './sqlite-vault-links.mjs';
 
-const DELETED = 'delete/';
+export const DELETED = 'delete/';
 const PUT_BACK = 'putback/';
 const newEntry = (prefix, id) => `${prefix}${encodeURIComponent(id)}/${crypto.randomUUID()}`;
 
@@ -24,7 +25,7 @@ const PARTS = [
 ];
 const PLACES = PARTS[1];
 
-const isEntryOf = (revision, id) => Boolean(revision?.tx_id.startsWith(`${DELETED}${encodeURIComponent(id)}/`));
+export const isEntryOf = (revision, id) => Boolean(revision?.tx_id.startsWith(`${DELETED}${encodeURIComponent(id)}/`));
 
 const nodeRow = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ?').get(id) || null;
 const isLive = (db, id) => nodeRow(db, id)?.deleted_at === null;
@@ -37,12 +38,12 @@ const rowsOf = (db, part, id, live) =>
     )
     .all(...part.ends.map(() => id));
 
-const lastRevision = (db, table, id) =>
+export const lastRevision = (db, table, id) =>
   db
     .prepare('SELECT * FROM revisions WHERE table_name = ? AND record_id = ? ORDER BY rev_id DESC LIMIT 1')
     .get(table, id) || null;
 
-const inEntry = (db, entry, table, op) =>
+export const inEntry = (db, entry, table, op) =>
   db
     .prepare('SELECT * FROM revisions WHERE tx_id = ? AND table_name = ? AND op = ? ORDER BY rev_id ASC')
     .all(entry, table, op);
@@ -156,7 +157,8 @@ export function hideNode(db, node, ctx) {
   const drawings = drawingsOnlyOn(db, node.id);
   const drawn = new Set(drawings.map((d) => d.id));
   const places = rowsOf(db, PLACES, node.id, true);
-  const holders = places.filter((p) => p.child_id === node.id);
+  // A saved set of items is not a note, so what was inside does not join it.
+  const holders = places.filter((p) => p.child_id === node.id && nodeRow(db, p.parent_id)?.kind !== 'grouping');
   const inside = places
     .filter((p) => p.parent_id === node.id && !drawn.has(p.child_id))
     .sort((a, b) => a.order_idx - b.order_idx);
@@ -167,6 +169,7 @@ export function hideNode(db, node, ctx) {
       for (const row of rows) hide(db, ctx, part, row, entry);
       cascaded[part.table] += rows.length;
     }
+    for (const version of versionsOf(db, gone)) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
   const moved = moveContentsUp(db, ctx, { holders, inside, entry });
@@ -192,10 +195,11 @@ export function deleteNode(studioDb, id, ctx, expectedRev = null) {
 function movedByHand(db, childId, deletion) {
   const place = db.prepare('SELECT * FROM placements WHERE id = ?');
   const wentTo = inEntry(db, deletion.tx_id, 'placements', 'insert')
-    .map((r) => place.get(r.record_id))
-    .filter((p) => p?.child_id === childId);
+    .map((r) => ({ ...place.get(r.record_id), put_in: JSON.parse(r.diff_json).parent_id }))
+    .filter((p) => p.child_id === childId);
   if (wentTo.length > 0) {
-    return wentTo.some(({ id, deleted_at }) => {
+    return wentTo.some(({ id, deleted_at, parent_id, put_in }) => {
+      if (parent_id !== put_in) return true;
       if (deleted_at === null) return false;
       const last = lastRevision(db, 'placements', id);
       if (last?.op !== 'delete') return true;
@@ -318,55 +322,6 @@ export function putBackNode(studioDb, id, rawCtx = {}) {
     const { pairs: _pairs, ...result } = out;
     return result;
   }).result;
-}
-
-/** What is in the bin, newest first. A drawing that went with its note is not listed apart from it. */
-export function listBin(studioDb, { limit = 200 } = {}) {
-  const { db } = studioDb;
-  const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
-  const rows = db
-    .prepare(
-      'SELECT id, title, kind, role, topic, deleted_at FROM nodes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id',
-    )
-    .all()
-    .map((node) => ({ node, last: lastRevision(db, 'nodes', node.id) }))
-    .filter(({ node, last }) => {
-      if (last?.source === 'vault_sync') return false;
-      return !last?.tx_id.startsWith(DELETED) || isEntryOf(last, node.id);
-    });
-  const items = rows.slice(0, cap).map(({ node, last }) => {
-    const complete = Boolean(last?.tx_id.startsWith(DELETED));
-    const places = complete
-      ? inEntry(db, last.tx_id, 'placements', 'delete')
-          .map((r) => db.prepare('SELECT parent_id, child_id FROM placements WHERE id = ?').get(r.record_id))
-          .filter(Boolean)
-      : [];
-    const was_in = places
-      .filter((p) => p.child_id === node.id)
-      .map((p) => nodeRow(db, p.parent_id))
-      .filter(Boolean)
-      .map((n) => ({ id: n.id, title: n.title, deleted: n.deleted_at !== null }));
-    const held = places.filter((p) => p.parent_id === node.id).length;
-    return { ...node, complete, was_in, held, deleted_by: last?.actor_kind ?? null };
-  });
-  return { count: rows.length, items };
-}
-
-/** Live items that were once inside a note and now are in none. A note made at the top level is not one of them. */
-export function listNotInAnyNote(studioDb, { limit = 200 } = {}) {
-  const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
-  const rows = studioDb.db
-    .prepare(
-      `SELECT id, title, kind, role, topic, updated_at FROM nodes n
-       WHERE n.deleted_at IS NULL AND n.kind NOT IN ('ink', 'grouping', 'altitude_band')
-         AND n.id IN (SELECT p.child_id FROM placements p JOIN nodes h ON h.id = p.parent_id
-                      WHERE p.deleted_at IS NOT NULL AND h.kind <> 'grouping')
-         AND NOT EXISTS (SELECT 1 FROM placements p JOIN nodes h ON h.id = p.parent_id
-                         WHERE p.child_id = n.id AND p.deleted_at IS NULL AND h.kind <> 'grouping')
-       ORDER BY n.updated_at DESC, n.id`,
-    )
-    .all();
-  return { count: rows.length, items: rows.slice(0, cap) };
 }
 
 /** Leaves out of the change log what would tell an assistant about the bin (#3337 section 8). */

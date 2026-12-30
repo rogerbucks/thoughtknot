@@ -17,6 +17,7 @@ const ICONS = Object.freeze({
   open: 'M9 5H5v14h14v-4M13 5h6v6M19 5l-8 8',
   check: 'M5 12l5 5 9-10',
   dash: 'M6 12h12',
+  bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
 
 export function mk(doc, tag, cls, text) {
@@ -74,6 +75,18 @@ export function menuRow(doc, { key, label, hint = null, run, checked, disabled =
 
 export function menuHeading(doc, text) {
   return mk(doc, 'h3', 'tk-nm-head', text);
+}
+
+/** An assistant's window may not do this job, so it says where to do it. */
+export function renderElsewhere(doc, body, { text, url, key }) {
+  body.append(mk(doc, 'p', 'tk-nm-note', text));
+  if (!url) return;
+  const link = mk(doc, 'a', 'tk-nm-row tk-nc-link', 'Open this note in ThoughtKnot');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.dataset.k = key;
+  body.append(link, mk(doc, 'p', 'tk-nm-note tk-nc-url', url));
 }
 
 const FOCUSABLE = 'button:not([disabled]), input, select, [tabindex="0"]';

@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { listBin, listNotInAnyNote, putBackNode } from '../src/core-repo-bin.mjs';
+import { listBin, listNotInAnyNote } from '../src/core-repo-bin-lists.mjs';
+import { putBackNode } from '../src/core-repo-bin.mjs';
 import {
   listEdges,
   listInkStrokes,
@@ -233,6 +234,36 @@ test('only the user moving an item keeps it where it is, not an assistant', (t) 
   softDeletePlacement(db, listPlacements(db, { parentId: 'plan' })[0].id, { actorKind: 'ai' });
   assert.deepEqual([putBackNode(db, 'lone').stayed, putBackNode(db, 'jobs').stayed], [[], []]);
   assert.deepEqual([inside('lone'), inside('shed'), inside('jobs')], [['rake'], ['rake'], ['gate']]);
+});
+
+test('a place that was moved to another note in one step counts as moved by hand', (t) => {
+  const { db, repo, holder, plain, place, inside } = start(t);
+  for (const id of ['plan', 'shed', 'jobs']) holder(id);
+  plain('gate');
+  place('plan', 'jobs');
+  place('jobs', 'gate');
+  repo.softDeleteNode('jobs');
+  db.db.prepare("UPDATE placements SET parent_id = 'shed' WHERE child_id = 'gate' AND deleted_at IS NULL").run();
+  assert.deepEqual(putBackNode(db, 'jobs').stayed, ['gate']);
+  assert.deepEqual([inside('jobs'), inside('shed')], [[], ['gate']]);
+});
+
+test('what was inside a note does not join a saved set that the note was in', (t) => {
+  const { db, repo, holder, plain, place, inside, showing } = start(t);
+  holder('jobs');
+  holder('set', { kind: 'grouping' });
+  plain('gate');
+  place('set', 'jobs');
+  place('jobs', 'gate');
+  const before = showing();
+  repo.softDeleteNode('jobs');
+  assert.deepEqual(inside('set'), []);
+  assert.deepEqual(
+    listNotInAnyNote(db).items.map((n) => n.id),
+    ['gate'],
+  );
+  putBackNode(db, 'jobs');
+  assert.deepEqual(showing(), before);
 });
 
 test('a link comes back only when both its ends are back, in either order', (t) => {

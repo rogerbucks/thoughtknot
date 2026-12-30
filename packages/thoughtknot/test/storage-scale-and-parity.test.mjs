@@ -289,14 +289,21 @@ test('relations/placements route to edges/placements tables, actorKind/IDs/journ
     const journal = store.list('research', 'journal');
     assert.ok(journal.some((j) => j.collection === 'now' && j.recordId === 'now-custom-42' && j.action === 'create'));
 
-    // Live mission delete records journal entry too.
+    // A live mission delete is in the change log. No version of the item is left for an assistant to read (#3359).
     const gotNow = await coord.missionAdapter.get({ zone: 'research', store: 'now', id: 'now-custom-42' });
     await callTool(mcp, 2, 'thoughtknot_app_delete', {
       collection: 'now',
       id: 'now-custom-42',
       expectedEtag: gotNow.etag,
     });
-    assert.ok(store.list('research', 'journal').some((j) => j.recordId === 'now-custom-42' && j.action === 'delete'));
+    assert.equal(
+      store.list('research', 'journal').some((j) => j.recordId === 'now-custom-42'),
+      false,
+    );
+    const logged = db
+      .prepare("SELECT op FROM revisions WHERE table_name = 'nodes' AND record_id = ? ORDER BY rev_id DESC LIMIT 1")
+      .get('now-custom-42');
+    assert.equal(logged.op, 'delete');
 
     assert.ok(patched.etag === 'rev:2');
   } finally {
