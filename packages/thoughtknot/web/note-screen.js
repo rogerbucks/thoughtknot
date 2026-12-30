@@ -10,6 +10,7 @@ import { followItem } from './note-screen-item.js';
 import { renderCheckBox } from './note-screen-check.js';
 import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
+import { placesOf } from './note-screen-remove.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -353,10 +354,11 @@ function drawAdd(ctx, screen) {
 export function renderNoteScreen(ctx, screen, view) {
   const { doc, ui, local, hostEl } = ctx;
   screen.lastView = view;
-  const placedIn = view.trail.at(-2) || null;
-  const place = ctx.local.placements.find(
-    (p) => !p.deleted_at && p.parent_id === placedIn?.id && p.child_id === view.activeNode.id,
-  );
+  // The note it was opened from, when it is in that one, and otherwise the one above it.
+  const above = [backTo(ctx, view.trail), view.trail.at(-2)].filter(Boolean);
+  const placeIn = (note) => placesOf(local, view.activeNode.id).find((p) => p.parent_id === note.id);
+  const placedIn = above.find(placeIn) || view.trail.at(-2) || null;
+  const place = placedIn && placeIn(placedIn);
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
     renderSubline(ctx, view);

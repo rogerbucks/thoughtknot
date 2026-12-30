@@ -677,6 +677,26 @@ test('an assistant is never told that a change was saved when it was not', async
   assert.match((await app.call('thoughtknot_propose_record', batch)).result.content[0].text, /trust_status="official"/);
 });
 
+test('the older file-based store has no bin, so deleting an item there keeps its last version', async (t) => {
+  const dir = makeDir(t);
+  const store = new VaultStore(path.join(dir, 'vault'), { autoLockMs: 0 });
+  t.after(() => store.close());
+  put(store, 'research', 'items', { id: 'roses', name: 'Roses', note: 'Prune in July' });
+  const configDir = path.join(dir, 'config');
+  const handler = createStudioMcpHandler({
+    vaultRoot: path.join(dir, 'vault'),
+    store,
+    settingsStore: new AppSettingsStore({ configDir }),
+    configPath: path.join(configDir, 'studio.json'),
+    getSetupStatus: () => ({ needsSetup: false, issues: [] }),
+  });
+  const params = { name: 'thoughtknot_app_delete', arguments: { collection: 'items', id: 'roses' } };
+  await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+  assert.equal(store.get('research', 'items', 'roses'), null);
+  const [kept] = store.list('research', 'journal').filter((j) => j.recordId === 'roses');
+  assert.deepEqual([kept?.action, kept?.before.note], ['delete', 'Prune in July']);
+});
+
 test('the older file-based store also leaves the check alone when nothing changed', (t) => {
   const store = new VaultStore(makeDir(t), { autoLockMs: 0 });
   t.after(() => store.close());

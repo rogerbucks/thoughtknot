@@ -204,8 +204,8 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
     }
     const before = store.get(ZONE, col, String(args.id || ''));
     store.delete(ZONE, col, String(args.id || ''));
-    // A link or a place is not in the bin, so its last version is kept here.
-    if (before && ['relations', 'placements'].includes(col))
+    // A link or a place is not in the bin, and the older file-based store has none, so the last version is kept here.
+    if (before && (!store.isSqliteBacked || ['relations', 'placements'].includes(col)))
       recordJournal({
         collection: col,
         recordId: String(args.id || ''),

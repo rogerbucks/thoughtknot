@@ -204,6 +204,15 @@ test('the open note can be taken out of the note it was reached through', async 
   assert.match(fx.said(), /Took "jobs" out of "garden"\. It is now under "Not in any note"\./);
 });
 
+test('a note that is in two notes is taken out of the one it was opened from', async (t) => {
+  const fx = await open(t, 'allotment');
+  await fx.select('diary');
+  await fx.press('item-open');
+  await fx.press('note-take-out');
+  assert.deepEqual([fx.inside('garden'), fx.inside('allotment')], [['jobs', 'diary'], []]);
+  assert.equal(fx.ws.getActiveContainerId(), 'allotment');
+});
+
 test('an area offers no Delete of itself, and says why an item of its own can not be taken out', async (t) => {
   const fx = await open(t, 'garden', { area: true });
   assert.equal(fx.byKey('note-delete'), undefined);
