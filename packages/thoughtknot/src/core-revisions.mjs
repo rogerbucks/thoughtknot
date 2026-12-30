@@ -193,7 +193,8 @@ export function compactRevisions(studioDb, { olderThanIso } = {}) {
     };
 
     for (const row of rows) {
-      if (row.pinned_reason !== null) {
+      // Checks that were taken off can be put back from their own entry, so it stays whole.
+      if (row.pinned_reason !== null || row.tx_id.startsWith('uncheck/')) {
         preservedPinned += 1;
         flush();
         continue;

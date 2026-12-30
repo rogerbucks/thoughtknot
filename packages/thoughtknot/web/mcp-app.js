@@ -2232,6 +2232,9 @@
   if (el.btnOverlayNewNote) el.btnOverlayNewNote.onclick = () => floatingNoteComposer?.open();
   if (el.btnCloseNotesOverlay) el.btnCloseNotesOverlay.onclick = () => stage2Host?.closeNotesOverlay();
   window.__TK_OPEN_NOTES_OVERLAY__ = openNotesOverlay;
+  // A link from an assistant's window can name the note to open.
+  const linkedNote = new URLSearchParams(window.location?.search || '').get('note');
+  if (linkedNote) window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote));
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
   function renderAll() {

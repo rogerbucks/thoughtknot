@@ -41,6 +41,7 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'stage2-scope.js',
   'stage2-workspace-actions.js',
   'note-screen-menus.js',
+  'note-screen-check.js',
   'note-screen-add.js',
   'note-screen-panels.js',
   'note-screen-item.js',

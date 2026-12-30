@@ -213,7 +213,7 @@ async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
     const [n, p, e, v, i, t, c, tg] = await Promise.all([
-      api(`${coreBase()}/nodes?limit=1000`),
+      api(`${coreBase()}/nodes?limit=1000&fingerprints=true`),
       api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
       api(`${coreBase()}/view-overrides?limit=200`),
@@ -280,6 +280,8 @@ export function createStage2Workspace({
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
     userApi: host.userApi || (() => api),
+    checkUrl: host.checkUrl || (() => ''),
+    onChecked: host.onChecked || (async () => {}),
     inkController: null,
     slashPalette: null,
     quickLook: null,

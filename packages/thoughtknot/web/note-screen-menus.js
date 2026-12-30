@@ -15,6 +15,7 @@ const ICONS = Object.freeze({
   tools: 'M14 6a4 4 0 0 0 5 5l-9 9-4-4 9-9zM14 6l3-2',
   details: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5M12 8h.01',
   check: 'M5 12l5 5 9-10',
+  dash: 'M6 12h12',
 });
 
 export function mk(doc, tag, cls, text) {
@@ -137,7 +138,7 @@ export function createPanels({ doc, hostEl, onChange = null }) {
 
   hostEl.addEventListener?.('pointerdown', (ev) => {
     if (!openKey || panels.get(openKey).contains?.(ev.target)) return;
-    if (ev.target?.closest?.('[aria-haspopup="dialog"]')) return;
+    if (ev.target?.closest?.('[aria-haspopup="dialog"], [data-panel]')) return;
     close({ refocus: false });
   });
   // On the document, because focus can be on nothing just after a control was drawn again.

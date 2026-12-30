@@ -15,6 +15,7 @@ import {
   updatePlacement,
   updateViewOverride,
 } from './core-repo-crud.mjs';
+import { withFingerprint, withoutTicks } from './core-repo-checks.mjs';
 import { decodeRouteParam } from './core-security.mjs';
 import { freezeContainerSnapshot, getSnapshot, listSnapshots, revertNodeToRevision } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
@@ -69,13 +70,11 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
     return (void sendJson(res, 200, { grammar, count: rows.length, nodes: rows }), true);
   }
   if (method === 'GET' && rest === '/nodes') {
-    const where = [];
-    for (const f of ['topic', 'role', 'kind', 'context_id', 'lifecycle_status', 'persistence', 'bin_state']) {
-      const v = url.searchParams.get(f);
-      if (v) where.push({ field: f, op: '=', value: v });
-    }
+    const fields = ['topic', 'role', 'kind', 'context_id', 'lifecycle_status', 'persistence', 'bin_state'];
+    const where = fields.map((f) => ({ field: f, op: '=', value: url.searchParams.get(f) })).filter((w) => w.value);
     const limit = Math.min(Math.max(1, Number(url.searchParams.get('limit') || 200)), 1000);
-    const nodes = repo.queryNodes({ where, limit }, 'guard_v1', { maxLimit: 1000 });
+    const rows = repo.queryNodes({ where, limit }, 'guard_v1', { maxLimit: 1000 });
+    const nodes = url.searchParams.get('fingerprints') === 'true' ? rows.map(withFingerprint) : rows;
     return (void sendJson(res, 200, { count: nodes.length, nodes }), true);
   }
   if (rest === '/nodes' && method === 'POST') {
@@ -341,12 +340,13 @@ async function handleSurfaceAndRevisionRoutes({ req, res, method, rest, url, stu
     );
   }
   if (method === 'GET' && rest === '/revisions') {
-    const revisions = repo.listRevisions({
+    const all = repo.listRevisions({
       tableName: url.searchParams.get('table_name'),
       recordId: url.searchParams.get('record_id'),
       txId: url.searchParams.get('tx_id'),
       limit: url.searchParams.get('limit') || 200,
     });
+    const revisions = req._trustedActorKind === 'ai' ? withoutTicks(all) : all;
     return (void sendJson(res, 200, { count: revisions.length, revisions }), true);
   }
   if (method === 'POST' && rest === '/revisions/revert') {

@@ -5,9 +5,9 @@ import { attachContainerNav } from './container-nav-bar.js';
 import { computeContainerFitScale, measureContentSize } from './container-nav-bar-core.js';
 import { renderAddPanel } from './note-screen-add.js';
 import { followItem } from './note-screen-item.js';
+import { renderCheckBox } from './note-screen-check.js';
 import { barButton, createPanels, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
-
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -107,6 +107,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     search: panels.add('search', 'Search'),
     item: panels.add('item', 'This item'),
     menu: panels.add('menu', 'Menu'),
+    check: panels.add('check', 'Check'),
   };
   body.options.appendChild(menuHeading(doc, 'Filter'));
   add('filterHost', 'tk-focus-host', body.options);
@@ -198,6 +199,7 @@ function renderTopBar(ctx, screen, view) {
     ui.breadcrumbHost.append(b, mk(doc, 'span', 'tk-crumb-sep', '/'));
   }
   where.append(ui.breadcrumbHost, renderTitle(ctx, view));
+  if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
   const right = mk(doc, 'div', 'tk-note-tools');
   right.append(
     panelButton(screen, doc, 'layout', 'layout', {

@@ -89,7 +89,7 @@ export function renderTableLayout(doc, layoutData, { callbacks, readOnly }) {
         inp.onchange = () => callbacks.onEditCell?.(row.node.id, col, inp.value);
         td.appendChild(inp);
       } else {
-        td.textContent = String(val ?? '');
+        td.textContent = col === 'trust_status' && val === 'official' ? 'checked' : String(val ?? '');
       }
       tr.appendChild(td);
     }

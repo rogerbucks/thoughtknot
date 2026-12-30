@@ -118,7 +118,7 @@ test('adding something you already have places it, and never offers a loop', asy
 test('note screen files stay small, safe and in the Antigravity bundle', () => {
   const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
   const bundle = read('../src/mcp-stage2-bundle.mjs');
-  for (const name of ['', '-add', '-item', '-menus', '-panels']) {
+  for (const name of ['', '-add', '-check', '-item', '-menus', '-panels']) {
     const file = `note-screen${name}.js`;
     const text = read(`../web/${file}`);
     assert.ok(text.split('\n').length <= 391, `${file} is too long`);
