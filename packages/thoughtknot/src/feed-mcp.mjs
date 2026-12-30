@@ -1,6 +1,6 @@
 // MCP tools for the public lists: one to search, open to an AI, and one that only the app's own buttons use.
 import { DEFAULT_LIST_SOURCE, LIST_SOURCES } from './feed-mcp-schema.mjs';
-import { describeFeeds, queueFeeds, startFeedRefresh } from './feed-refresh.mjs';
+import { describeFeeds, queueFeeds, startFeedRefresh, startRefreshWhenDue } from './feed-refresh.mjs';
 import { restoreReference, saveListRecordAsReference, savedListReferences } from './feed-references.mjs';
 import { withFeedFile } from './feed-file.mjs';
 import { getFeedRecord, searchFeedRecords } from './feed-store.mjs';
@@ -22,6 +22,7 @@ function pickSource(raw) {
 const lineOf = (r) =>
   [
     r.record_id,
+    r.removed_at ? 'WITHDRAWN' : '',
     r.flagged ? 'KNOWN EXPLOITED' : '',
     r.score === null ? '' : `score ${r.score}`,
     r.published,
@@ -31,7 +32,9 @@ const lineOf = (r) =>
     .filter(Boolean)
     .join(' · ');
 
-function searchLists(id, args, store) {
+function searchLists(id, args, { store, startFeedRefresh: start }) {
+  // Antigravity runs no timer of its own, so using a list is what brings an old one up to date.
+  startRefreshWhenDue(store, { start });
   const source = pickSource(args.source);
   const lists = describeFeeds(store);
   const saved = savedListReferences(store);
@@ -89,7 +92,7 @@ function runAction(id, args, ctx) {
 }
 
 export function handleFeedToolCall(id, toolName, args, ctx) {
-  if (toolName === 'thoughtknot_search_lists') return searchLists(id, args, ctx.store);
+  if (toolName === 'thoughtknot_search_lists') return searchLists(id, args, ctx);
   if (toolName === 'thoughtknot_list_action') return runAction(id, args, ctx);
   return null;
 }

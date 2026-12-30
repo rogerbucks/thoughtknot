@@ -240,7 +240,9 @@ test('Lists stay off until a person turns them on, then load whole once and upda
 test('A failed update keeps its place, is shown, and waits before it tries again', async (t) => {
   const { store } = makeVault(t);
   const web = { kev: [kevEntry('CVE-2026-1001')], cves: [cveJson('CVE-2026-1001')], log: [] };
-  const { fetchImpl } = makeWeb(web);
+  let down = false;
+  const site = makeWeb(web).fetchImpl;
+  const fetchImpl = (url) => (down && url.includes('4040') ? new Response('', { status: 503 }) : site(url));
   let clock = Date.parse(NOW);
   const cveOnly = FEEDS.filter((f) => f.source === 'cve');
   const refresh = () => refreshDueFeeds(store, { fetchImpl, now: () => clock, feeds: cveOnly });
@@ -252,24 +254,40 @@ test('A failed update keeps its place, is shown, and waits before it tries again
     { fetchTime: '2026-12-01T00:00:00.000Z', new: [], updated: [] },
     { fetchTime: '2026-12-30T12:00:00.000Z', new: [{ cveId: 'CVE-2026-4040' }], updated: [] },
   ];
+  down = true;
   assert.equal((await refresh())[0].status, 'error');
   assert.equal(readList(store, (db) => getFeedState(db, 'cve')).cursor, cursor);
   const shown = describeFeeds(store).find((l) => l.source === 'cve');
   assert.equal(shown.status, 'error');
-  assert.match(shown.error, /404/);
+  assert.match(shown.error, /503/);
   assert.equal(shown.count, 1);
   assert.deepEqual(await refresh(), []);
+
+  // One CVE that cannot be found does not hold up the others, and is looked for again next time.
+  down = false;
+  clock += 2 * 3_600_000;
+  web.cves.push(cveJson('CVE-2026-4041'));
+  web.log[1].new.push({ cveId: 'CVE-2026-4041' });
+  const [third] = await refresh();
+  assert.deepEqual([third.status, third.counts.added, third.counts.skipped], ['ok', 1, 1]);
+  web.cves.push(cveJson('CVE-2026-4040'));
+  clock += 25 * 3_600_000;
+  assert.equal((await refresh())[0].counts.added, 1);
 });
 
 test('A running app starts a refresh only when a list is on, due and not already being fetched', (t) => {
   const { store, root } = makeVault(t);
   const started = [];
-  const check = () => startRefreshWhenDue(store, { start: (dir) => started.push(dir) });
+  let clock = Date.now();
+  const check = () => startRefreshWhenDue(store, { now: () => clock, start: (dir) => started.push(dir) });
   assert.equal(check(), false);
   queueFeeds(store);
+  assert.equal(check(), false, 'the button already started one');
+  clock += 2 * 60_000;
   assert.equal(check(), true);
+  assert.equal(check(), false, 'not twice in a row');
   assert.deepEqual(started, [root]);
-  readList(store, (db) => ['cisa-kev', 'cve'].forEach((s) => holdFeed(db, s, { nowMs: Date.now() })));
+  readList(store, (db) => ['cisa-kev', 'cve'].forEach((s) => holdFeed(db, s, { nowMs: clock })));
   assert.equal(check(), false);
 });
 
@@ -311,6 +329,49 @@ test('The list file is encrypted, left out of backups, and replaced when it is d
   assert.equal(openFeedFile({ vaultRoot: root, blobKey }), null);
   assert.equal(fs.existsSync(file), false);
   assert.equal(describeFeeds(store)[1].count, 0);
+});
+
+test('Damage deep inside the list file is found on use, and the list can be loaded again', async (t) => {
+  const { store, root } = makeVault(t);
+  const { fetchImpl } = makeWeb({
+    kev: [kevEntry('CVE-2026-1001')],
+    cves: Array.from({ length: 900 }, (_, i) => cveJson(`CVE-2026-${2000 + i}`, { summary: `Fault ${i} `.repeat(40) })),
+  });
+  queueFeeds(store);
+  await refreshDueFeeds(store, { fetchImpl });
+  const file = path.join(root, FEED_FILE_NAME);
+  const bytes = fs.readFileSync(file);
+  crypto.randomFillSync(bytes, Math.floor((bytes.length * 0.3) / 4096) * 4096, Math.floor(bytes.length * 0.6));
+  fs.writeFileSync(file, bytes);
+  for (const suffix of ['-wal', '-shm']) fs.rmSync(`${file}${suffix}`, { force: true });
+  const search = (db) => (db ? searchFeedRecords(db, { source: 'cve', query: 'fault', limit: 200 }).records : []);
+  assert.equal(readList(store, search).length, 0);
+  queueFeeds(store);
+  await refreshDueFeeds(store, { fetchImpl });
+  assert.equal(readList(store, search).length, 200);
+});
+
+test('A KEV alert is not lost to a news item, an archived alert or a long outage', async (t) => {
+  const { store } = makeVault(t);
+  const { fetchImpl } = makeWeb({ cves: [], kev: [kevEntry('CVE-2026-1001', { dateAdded: '2026-12-14' })] });
+  const watcher = createWatcherFromTemplate('cyber-cisa-kev', {
+    id: 'w-kev',
+    enabled: true,
+    applicability: { keywords: ['acme'] },
+  });
+  const last = { last_ok_at: '2026-12-11T00:00:00.000Z', last_run_at: '2026-12-29T00:00:00.000Z' };
+  saveWatcher(store, { watcher: { ...watcher, schedule: { ...watcher.schedule, ...last } } });
+  captureReference(store, { title: 'News', bodyText: 'News about it', issuer: 'A blog', tags: ['CVE-2026-1001'] });
+  const run = (nowIso) => runWatcher(store, { watcherId: 'w-kev', fetchImpl, nowIso });
+  const first = await run(NOW);
+  assert.equal(first.captured_sources, 1);
+  assert.equal(first.watcher.schedule.last_ok_at, NOW);
+
+  const alert = store.list('research', 'sources').find((s) => s.properties.reference.issuer === 'CISA KEV');
+  const archived = { ...alert, classification: { ...alert.classification, status: 'archived' }, rev: 2 };
+  store.save({ zone: 'research', collection: 'sources', id: alert.id, record: archived });
+  assert.equal((await run('2026-12-20T00:00:00.000Z')).captured_sources, 1);
+  assert.equal(store.get('research', 'sources', alert.id).classification.status, 'reference');
 });
 
 test('A watcher puts all of KEV in the list, and only recent matches in References', async (t) => {
@@ -355,7 +416,9 @@ test('Old KEV alerts are archived only when nothing uses them, and can be restor
       tags: ['watcher', 'w-kev', id],
       source: 'watcher_capture',
     }).record.id;
-  const [briefOnly, cited, edited] = ['CVE-2026-2001', 'CVE-2026-2002', 'CVE-2026-2003'].map(add);
+  const [briefOnly, cited, edited, signalled] = [2001, 2002, 2003, 2004].map((n) => add(`CVE-2026-${n}`));
+  const signal = { id: 'signal-1', topic: 'workspace-main', title: 'Signal', note: `See ${signalled}` };
+  store.save({ zone: 'research', collection: 'feeds', id: signal.id, record: signal });
   const item = (id, kind) => ({ id, topic: 'workspace-main', kind, name: id, status: 'not checked' });
   for (const [id, kind] of [
     ['artefact-w-kev-1', 'analysis_artefact'],
@@ -372,7 +435,8 @@ test('Old KEV alerts are archived only when nothing uses them, and can be restor
 
   const statusOf = (id) => store.get('research', 'sources', id).classification.status;
   assert.equal(archiveUnusedKevReferences(store), 1);
-  assert.deepEqual([briefOnly, cited, edited].map(statusOf), ['archived', 'reference', 'reference']);
+  const kept = [cited, edited, signalled].map(statusOf);
+  assert.deepEqual([statusOf(briefOnly), ...kept], ['archived', 'reference', 'reference', 'reference']);
   handleFeedToolCall(1, 'thoughtknot_list_action', { action: 'restore', referenceId: briefOnly }, { store });
   assert.equal(statusOf(briefOnly), 'reference');
   assert.equal(archiveUnusedKevReferences(store), 0, 'a restored alert is not archived again');

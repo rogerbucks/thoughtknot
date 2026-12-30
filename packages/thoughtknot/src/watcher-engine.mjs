@@ -11,6 +11,7 @@ import { computeNextRunIso, normaliseWatcherRecord } from './watcher-config.mjs'
 import { dispatchWatcherNotifications } from './watcher-notify.mjs';
 import { extractCveIds, fetchFeedSafely, inspectUntrustedItem, parseFeedPayload } from './watcher-safety.mjs';
 import { canHaveFeedFile } from './feed-file.mjs';
+import { restoreReference } from './feed-references.mjs';
 import { pickKevItems } from './watcher-kev.mjs';
 import { assessItemApplicability } from './watcher-triage.mjs';
 import { computeWorkingExpiryIso } from './working-trust.mjs';
@@ -176,7 +177,10 @@ async function captureFeedStage(store, ctx) {
       source: 'watcher_capture',
       ...(useWorking ? { allowWorkingTrust: true, trust_status: 'working', expires_at: workingExpiresAt } : {}),
     });
-    if (cap.status === 'duplicate') duplicates.push(cap.record.id);
+    // An alert that was tidied away and now matches comes back, as if it were new.
+    const archived = cap.record.classification?.status === 'archived';
+    if (archived) restoreReference(store, cap.record.id, zone);
+    if (cap.status === 'duplicate' && !archived) duplicates.push(cap.record.id);
     else captured.push({ reference_id: cap.record.id, item: clean });
   }
   return { captured, duplicates, known, quarantined, skippedTier1, scanned };
@@ -339,7 +343,12 @@ export async function runWatcher(
   const updatedWatcher = normaliseWatcherRecord(
     {
       ...stored,
-      schedule: { ...stored.schedule, last_run_at: nowIso, next_run_at: computeNextRunIso(nowIso, stored.schedule) },
+      schedule: {
+        ...stored.schedule,
+        last_run_at: nowIso,
+        last_ok_at: nowIso,
+        next_run_at: computeNextRunIso(nowIso, stored.schedule),
+      },
       last_status: status,
       last_summary: runSummary,
     },

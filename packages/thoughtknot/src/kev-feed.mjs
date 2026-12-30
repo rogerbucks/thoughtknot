@@ -1,5 +1,6 @@
 // CISA's list of vulnerabilities that are known to be exploited (KEV). Always read whole, because it is small.
 import { screenFeedText } from './feed-screen.mjs';
+import { Refusal } from './schema.mjs';
 import { upsertFeedRecords } from './feed-store.mjs';
 import { fetchFeedSafely, parseFeedPayload } from './watcher-safety.mjs';
 
@@ -22,11 +23,7 @@ function toFeedRecord(item) {
   });
 }
 
-/** Fetches the list and stores it. Returns the parsed items too, so a watcher can look at them without a second fetch. */
-export async function refreshKevFeed(
-  db,
-  { url = KEV_URL, allowedHosts = KEV_HOSTS, fetchImpl = globalThis.fetch, nowIso = new Date().toISOString() } = {},
-) {
+export async function fetchKevItems({ url = KEV_URL, allowedHosts = KEV_HOSTS, fetchImpl = globalThis.fetch } = {}) {
   const fetched = await fetchFeedSafely({ url, allowedHosts, fetchImpl });
   const items = parseFeedPayload({
     adapter: 'cisa_kev',
@@ -34,11 +31,15 @@ export async function refreshKevFeed(
     url: fetched.url,
     maxItems: 20_000,
   }).filter((item) => CVE_ID_RE.test(item.external_id));
-  const counts = upsertFeedRecords(db, {
-    source: KEV_SOURCE,
-    records: items.map(toFeedRecord),
-    complete: true,
-    nowIso,
-  });
-  return { items, counts: { mode: 'whole', ...counts } };
+  if (items.length === 0)
+    throw new Refusal('schema', 'The known exploited list arrived empty, so nothing was changed.');
+  return items;
 }
+
+export function storeKevItems(db, items, nowIso = new Date().toISOString()) {
+  const records = items.map(toFeedRecord);
+  return { mode: 'whole', ...upsertFeedRecords(db, { source: KEV_SOURCE, records, complete: true, nowIso }) };
+}
+
+export const refreshKevFeed = async (db, { fetchImpl, nowIso } = {}) =>
+  storeKevItems(db, await fetchKevItems({ fetchImpl }), nowIso);

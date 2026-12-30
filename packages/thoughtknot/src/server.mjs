@@ -46,7 +46,7 @@ import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { loadTlsOptions } from './tls-setup.mjs';
 import { VaultStore } from './vault-store.mjs';
-import { startRefreshWhenDue } from './feed-refresh.mjs';
+import { keepFeedsFresh } from './feed-refresh.mjs';
 import { handleWatcherRoutes, startWatcherScheduler } from './watcher-daemon.mjs';
 
 function isAllowedHostHeader(hostHeader) {
@@ -277,7 +277,6 @@ export function createStudioServer({
         omlxClient: omlx,
         settingsStore: appSettings,
         fetchImpl,
-        onTick: () => startRefreshWhenDue(store),
       })
     : null;
   const handler = (req, res) => dispatchRequest(req, res, deps);
@@ -339,7 +338,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const explicitSecret = process.env.THOUGHTKNOT_SESSION_SECRET || '';
   const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret || undefined });
 
+  const stopFeeds = keepFeedsFresh(store);
   const shutdown = () => {
+    stopFeeds();
     store.lockPrivate();
     server.close(() => process.exit(0));
   };

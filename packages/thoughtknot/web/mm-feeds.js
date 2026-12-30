@@ -70,6 +70,7 @@
     status.setAttribute('role', 'status');
     const body = mk('div');
     const results = mk('div', 'tk-list-results');
+    let shown = '';
     let typing = null;
     let poll = null;
     const gone = () => root.isConnected === false;
@@ -208,6 +209,7 @@
       top.appendChild(mk('strong', '', rec.record_id));
       const sev = severity(rec.score);
       if (sev) top.appendChild(mk('span', `mm-badge ${sev.tone}`, `${rec.score} ${sev.word}`));
+      if (rec.removed_at) top.appendChild(mk('span', 'mm-badge', 'Withdrawn'));
       if (rec.flagged) top.appendChild(mk('span', 'mm-badge risk', 'Known exploited'));
       if (rec.reference_id) top.appendChild(mk('span', 'mm-badge ok', '✓ Saved'));
       top.appendChild(mk('span', 'mm-sub', rec.published));
@@ -334,20 +336,18 @@
     }
 
     function draw() {
-      body.replaceChildren();
-      drawStatus();
       const cve = cveList();
-      if (!view.lists) {
-        body.appendChild(results);
-        drawResults();
-      } else if (!cve || cve.count === 0 || (isBusy(cve) && !cve.last_ok_at)) {
-        status.hidden = !(view.lists || []).some((l) => isBusy(l) || l.status === 'error');
-        body.append(drawEmpty(), status);
-      } else {
-        status.hidden = false;
-        body.append(drawFilters(), status, results);
-        drawResults();
+      const empty = cve && (cve.count === 0 || (isBusy(cve) && !cve.last_ok_at));
+      const kind = !view.lists ? 'loading' : empty ? 'empty' : 'list';
+      drawStatus();
+      drawResults();
+      // The search box stays in place between searches, so typing is never cut off.
+      if (kind !== shown || kind === 'empty') {
+        const parts = { loading: () => [results], empty: () => [drawEmpty(), status] };
+        body.replaceChildren(...(parts[kind] || (() => [drawFilters(), status, results]))());
       }
+      shown = kind;
+      status.hidden = kind === 'empty' && !view.lists.some((l) => isBusy(l) || l.status === 'error');
       watchProgress();
     }
 

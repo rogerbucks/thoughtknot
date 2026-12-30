@@ -138,9 +138,11 @@ test('Search, filters, paging, details and saving use the list tools', async () 
   assert.match(said.at(-1), /not checked/);
   assert.match(textOf(root), /In your References/);
 
+  const box = all(root, (n) => n.type === 'search')[0];
   buttonNamed(root, 'Known exploited').onclick();
   await settle();
   assert.equal(calls.at(-1)[1].exploitedOnly, true);
+  assert.equal(all(root, (n) => n.type === 'search')[0], box, 'the search box is not rebuilt while typing');
 });
 
 test('References hides archived alerts, and lists them to restore under Archived', () => {

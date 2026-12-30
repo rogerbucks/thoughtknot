@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS feed_records (
   removed_at TEXT,
   UNIQUE (source, record_id)
 );
-CREATE INDEX IF NOT EXISTS idx_feed_records_published ON feed_records (source, published DESC, record_id DESC);
+CREATE INDEX IF NOT EXISTS idx_feed_records_live ON feed_records (source, published DESC, record_id DESC)
+  WHERE removed_at IS NULL;
 CREATE TABLE IF NOT EXISTS feed_changes (
   change_id INTEGER PRIMARY KEY,
   source TEXT NOT NULL,
@@ -184,7 +185,7 @@ function toFtsQuery(query) {
 const LISTED_IN = `EXISTS (SELECT 1 FROM feed_records k
   WHERE k.source = ? AND k.record_id = r.record_id AND k.removed_at IS NULL)`;
 
-/** Searches one source, newest first. `flagSource` marks records that another source also lists, such as KEV. */
+/** Searches one source, newest first, without records the source has withdrawn. `flagSource` marks records that another source also lists, such as KEV. */
 export function searchFeedRecords(
   db,
   { source, query = '', flagSource = null, flaggedOnly = false, minScore = null, since = '', limit = 50, offset = 0 },
@@ -193,7 +194,7 @@ export function searchFeedRecords(
   if (flagSource) assertSource(flagSource);
   const fts = toFtsQuery(query);
   if (String(query || '').trim() && !fts) return { records: [], hasMore: false };
-  const where = ['r.source = ?'];
+  const where = ['r.source = ?', 'r.removed_at IS NULL'];
   const params = [source];
   if (fts) {
     where.push('r.rid IN (SELECT rowid FROM feed_records_fts WHERE feed_records_fts MATCH ?)');
@@ -250,6 +251,8 @@ export function getFeedState(db, source) {
   const blank = { enabled: 0, status: 'idle', progress: '', error: '', cursor: '', last_ok_at: '', last_try_at: '' };
   return { ...blank, lease_until: '', ...row, source, enabled: Boolean(row?.enabled) };
 }
+
+export const listEnabledSources = (db) => db.prepare('SELECT source FROM feed_sources WHERE enabled = 1').pluck().all();
 
 export function countFeedRecords(db, source) {
   assertSource(source);

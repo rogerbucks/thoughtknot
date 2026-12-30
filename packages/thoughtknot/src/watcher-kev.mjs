@@ -2,27 +2,27 @@
 // watcher's assets or keywords, and have no Reference yet, become References (#3342).
 import { withFeedFile } from './feed-file.mjs';
 import { listReferenceTags, savedListReferences } from './feed-references.mjs';
-import { refreshKevFeed } from './kev-feed.mjs';
+import { fetchKevItems, storeKevItems } from './kev-feed.mjs';
 import { inspectUntrustedItem } from './watcher-safety.mjs';
 
 const LOOK_BACK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Fetches KEV and returns only the entries this watcher should save, with tags that tie each one to its list entry. */
 export async function pickKevItems(store, { zone, watcher, fetchImpl, nowIso, assess }) {
-  const { items } = await withFeedFile(
-    store,
-    (db) =>
-      refreshKevFeed(db, {
-        url: watcher.source.url,
-        allowedHosts: watcher.source.allowed_hosts,
-        fetchImpl,
-        nowIso,
-      }),
-    { create: true },
-  );
-  const lastRun = Date.parse(watcher.schedule?.last_run_at || '') || Date.parse(nowIso);
-  const since = new Date(Math.min(lastRun, Date.parse(nowIso)) - LOOK_BACK_MS).toISOString().slice(0, 10);
-  const saved = savedListReferences(store, zone);
+  const { url, allowed_hosts: allowedHosts } = watcher.source;
+  const items = await fetchKevItems({ url, allowedHosts, fetchImpl });
+  try {
+    withFeedFile(store, (db) => storeKevItems(db, items, nowIso), { create: true });
+  } catch (err) {
+    // An alert matters more than the list, which is stored again on the next run.
+    console.error(`[lists] The known exploited list could not be stored: ${err.message}`);
+  }
+  // Counted from the last run that worked, so entries added during an outage are still seen.
+  const { last_ok_at: lastOk, last_run_at: lastRun } = watcher.schedule || {};
+  const from = Date.parse(lastOk || lastRun || '') || Date.parse(nowIso);
+  const since = new Date(Math.min(from, Date.parse(nowIso)) - LOOK_BACK_MS).toISOString().slice(0, 10);
+  // A news item or a saved CVE is no reason to stay silent, so only an earlier known exploited alert counts.
+  const saved = savedListReferences(store, { zone, issuer: 'CISA KEV' });
   const picked = [];
   let duplicates = 0;
   for (const item of items) {

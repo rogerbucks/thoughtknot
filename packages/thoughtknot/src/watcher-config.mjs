@@ -311,6 +311,7 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
       cadence,
       interval_minutes: intervalMinutes,
       last_run_at: schedIn.last_run_at ?? existing?.schedule?.last_run_at ?? null,
+      last_ok_at: schedIn.last_ok_at ?? existing?.schedule?.last_ok_at ?? null,
       next_run_at: schedIn.next_run_at ?? existing?.schedule?.next_run_at ?? null,
     },
     source: {
