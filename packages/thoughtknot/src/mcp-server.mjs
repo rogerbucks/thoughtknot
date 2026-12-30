@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -21,6 +22,7 @@ export {
   loadUserStudioConfig,
 } from './mcp-handlers.mjs';
 export { parseMcpCliArgs, resolveMcpScope } from './mcp-scope.mjs';
+import { expandHome } from './mcp-html.mjs';
 import { parseMcpCliArgs } from './mcp-scope.mjs';
 
 const SELF_PATH = fileURLToPath(import.meta.url);
@@ -136,6 +138,24 @@ function startIdleWatcher({ watchIntervalMs, realSrcDir, shouldCheck, onChange }
   return timer;
 }
 
+async function createStaticDispatcher({ handlersUrl, handlerOptions, eagerInit }) {
+  const mod = await import(handlersUrl);
+  let activeHandler = eagerInit ? mod.createStudioMcpHandler(handlerOptions) : null;
+  let closed = false;
+  const dispatch = async (msg) => {
+    if (closed) throw new Error('MCP dispatcher is closed.');
+    if (!activeHandler) activeHandler = mod.createStudioMcpHandler(handlerOptions);
+    return activeHandler.handleRequest(msg);
+  };
+  dispatch.close = () => {
+    if (closed) return;
+    closed = true;
+    activeHandler?.close?.();
+    activeHandler = null;
+  };
+  return dispatch;
+}
+
 export async function createHotReloadDispatcher({
   handlersPath = HANDLERS_PATH,
   srcDir = THIS_DIR,
@@ -143,10 +163,12 @@ export async function createHotReloadDispatcher({
   eagerInit = false,
   onToolsChanged = null,
   watchIntervalMs = 0,
+  hotReload = true,
 } = {}) {
   const realHandlersPath = fs.realpathSync(handlersPath);
   const realSrcDir = fs.realpathSync(srcDir);
   const handlersUrl = pathToFileURL(realHandlersPath).href;
+  if (!hotReload) return createStaticDispatcher({ handlersUrl, handlerOptions, eagerInit });
   const srcDirUrl = pathToFileURL(realSrcDir.endsWith(path.sep) ? realSrcDir : realSrcDir + path.sep).href;
   const hook = registerReloadHook(srcDirUrl);
 
@@ -233,8 +255,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(1);
   }
-  const handlerOptions = { scope, ...(scope.vaultRoot ? { vaultRoot: scope.vaultRoot } : {}) };
-  const watchIntervalMs = process.env.THOUGHTKNOT_MCP_WATCH === '0' ? 0 : DEFAULT_WATCH_INTERVAL_MS;
+  const devMode = Boolean(scope.devMode || process.env.THOUGHTKNOT_DEV === '1');
+  const hotReload = devMode || process.env.THOUGHTKNOT_MCP_HOT_RELOAD === '1';
+  const watchIntervalMs = hotReload && process.env.THOUGHTKNOT_MCP_WATCH !== '0' ? DEFAULT_WATCH_INTERVAL_MS : 0;
+  const explicitVault = scope.vaultRoot || process.env.THOUGHTKNOT_VAULT_ROOT || '';
+  const vaultRoot = explicitVault
+    ? expandHome(explicitVault)
+    : devMode
+      ? path.join(os.tmpdir(), 'thoughtknot-dev-vault')
+      : undefined;
+  const handlerOptions = { scope, devMode, hotReload, ...(vaultRoot ? { vaultRoot } : {}) };
   const onToolsChanged = () => {
     process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }) + '\n');
   };
@@ -245,6 +275,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       eagerInit: scope.isExternal,
       onToolsChanged,
       watchIntervalMs,
+      hotReload,
     });
   } catch (err) {
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);

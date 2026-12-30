@@ -68,6 +68,7 @@ const state = {
 const el = {
   zoneSelect: document.getElementById('zone-select'),
   zoneBadge: document.getElementById('zone-badge'),
+  appVersionBadge: document.getElementById('app-version-badge'),
   searchInput: document.getElementById('search-input'),
   searchResults: document.getElementById('search-results'),
   topicList: document.getElementById('topic-list'),
@@ -281,6 +282,18 @@ async function refreshStatus() {
   const isPrivate = state.zone === 'private';
   el.zoneBadge.textContent = isPrivate ? 'Private · Tier 1' : 'Research · Tier 2';
   el.zoneBadge.classList.toggle('private', isPrivate);
+  if (el.appVersionBadge && st.runtime && st.runtime.version) {
+    const rt = st.runtime;
+    const isDev = rt.mode === 'dev';
+    el.appVersionBadge.textContent = isDev ? `v${rt.version} · dev` : `v${rt.version}`;
+    el.appVersionBadge.className = isDev ? 'mm-badge warn' : 'mm-badge';
+    const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
+    if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
+    if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
+    tip.push(`hot-reload: ${rt.hotReload ? 'ON' : 'OFF'}`);
+    el.appVersionBadge.title = tip.join(' · ');
+    el.appVersionBadge.hidden = false;
+  }
   el.btnVaultLock.textContent = state.privateStatus.unlocked
     ? 'Lock Private Now'
     : state.privateStatus.initialised

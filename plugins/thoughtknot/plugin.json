@@ -1,4 +1,5 @@
 {
   "name": "thoughtknot",
-  "description": "Tier 2 Research MCP Server & Side Pane Canvas for ThoughtKnot (human-only Confirm, zero Tier 1 exposure)."
+  "version": "0.10.0",
+  "description": "Tier 2 Research MCP Server & Side Pane Canvas for ThoughtKnot (released copy, reload OFF by default, human-only Confirm, zero Tier 1 exposure)."
 }

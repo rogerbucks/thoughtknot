@@ -1,0 +1,307 @@
+#!/usr/bin/env node
+// Immutable release manager for the ThoughtKnot Antigravity plugin.
+// Subcommands: install (alias: update), rollback, status, list.
+// Flips `current` and `previous` symlinks atomically for 1-step rollback.
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_SOURCE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT_RELEASES_DIR = path.join(os.homedir(), '.thoughtknot', 'plugin-releases');
+const SAFE_TAG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+const EXCLUDED_DIRS = new Set(['test', '.git', 'node_modules']);
+
+function readJsonOpt(fp) {
+  try {
+    const parsed = fs.existsSync(fp) ? JSON.parse(fs.readFileSync(fp, 'utf8')) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function readGitCommit(sourceDir) {
+  try {
+    const args = ['-C', sourceDir, 'rev-parse', '--short', 'HEAD'];
+    return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+function validateReleaseId(rawTag) {
+  const tag = String(rawTag || '').trim();
+  if (!tag || !SAFE_TAG_RE.test(tag) || tag.includes('..')) {
+    throw new Error(`Invalid release tag "${tag}" (use letters, digits, dots, underscores, or hyphens).`);
+  }
+  return tag;
+}
+
+function copyDirClean(srcDir, dstDir) {
+  fs.mkdirSync(dstDir, { recursive: true });
+  for (const d of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (d.name === '.DS_Store' || d.isSymbolicLink()) continue;
+    if (d.isDirectory() && EXCLUDED_DIRS.has(d.name)) continue;
+    if (d.isFile() && /\.sqlite(?:-wal|-shm)?$/i.test(d.name)) continue;
+    const [srcPath, dstPath] = [path.join(srcDir, d.name), path.join(dstDir, d.name)];
+    if (d.isDirectory()) copyDirClean(srcPath, dstPath);
+    else fs.copyFileSync(srcPath, dstPath);
+  }
+}
+
+function installDeps({ sourceDir, stagingDir, copyNodeModules, skipNpmInstall, quietOutput }) {
+  if (copyNodeModules) {
+    const srcModules = path.join(sourceDir, 'node_modules');
+    const dstModules = path.join(stagingDir, 'node_modules');
+    if (!fs.existsSync(srcModules)) throw new Error(`Missing node_modules at ${srcModules}.`);
+    if (process.platform === 'darwin') {
+      try {
+        execFileSync('cp', ['-cR', srcModules, dstModules], { stdio: ['ignore', 'ignore', 'pipe'] });
+        return 'cow-copy';
+      } catch {
+        fs.rmSync(dstModules, { recursive: true, force: true });
+      }
+    }
+    fs.cpSync(srcModules, dstModules, { recursive: true, verbatimSymlinks: true });
+    return 'recursive-copy';
+  }
+  if (skipNpmInstall) return 'skipped';
+  execFileSync('npm', ['ci', '--omit=dev'], { cwd: stagingDir, stdio: quietOutput ? 'pipe' : 'inherit' });
+  return 'npm-ci';
+}
+
+function writeReleasePluginConfig(finalDir) {
+  const pluginDir = path.join(finalDir, 'plugins', 'thoughtknot');
+  const entry = path.join(finalDir, 'packages', 'thoughtknot', 'src', 'mcp-server.mjs');
+  const cfg = {
+    mcpServers: {
+      thoughtknot: {
+        command: '/bin/sh',
+        args: ['-c', 'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" exec node "$1"', '_', entry],
+      },
+    },
+  };
+  fs.mkdirSync(pluginDir, { recursive: true });
+  fs.writeFileSync(path.join(pluginDir, 'mcp_config.json'), JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+}
+
+function atomicSymlink(linkPath, targetPath) {
+  const parent = path.dirname(linkPath);
+  fs.mkdirSync(parent, { recursive: true });
+  const tmp = path.join(
+    parent,
+    `.${path.basename(linkPath)}.tmp-${process.pid}-${crypto.randomBytes(3).toString('hex')}`,
+  );
+  try {
+    fs.symlinkSync(targetPath, tmp, 'dir');
+    fs.renameSync(tmp, linkPath);
+  } catch (err) {
+    fs.rmSync(tmp, { force: true });
+    throw err;
+  }
+}
+
+function readLinkTarget(linkPath) {
+  try {
+    return fs.lstatSync(linkPath).isSymbolicLink()
+      ? path.resolve(path.dirname(linkPath), fs.readlinkSync(linkPath))
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function describeLink(linkPath) {
+  const target = readLinkTarget(linkPath);
+  if (!target) return null;
+  const exists = fs.existsSync(target);
+  const release = exists ? readJsonOpt(path.join(target, 'release.json')) : null;
+  return { id: path.basename(target), path: target, exists, release };
+}
+
+function buildSwitchResult(action, releasesDir, targetDir, prevDir, extra = {}) {
+  return {
+    ok: true,
+    action,
+    releasesDir,
+    releaseId: path.basename(targetDir),
+    releaseDir: targetDir,
+    previousReleaseId: prevDir ? path.basename(prevDir) : null,
+    dailyPluginPath: path.join(releasesDir, 'current', 'plugins', 'thoughtknot'),
+    release: readJsonOpt(path.join(targetDir, 'release.json')),
+    ...extra,
+  };
+}
+
+function runInstall(opts) {
+  const sourceDir = path.resolve(opts.sourceDir);
+  const releasesDir = path.resolve(opts.releasesDir);
+  const poolDir = path.join(releasesDir, 'releases');
+  const pkgDir = path.join(sourceDir, 'packages', 'thoughtknot');
+  const pluginSrc = path.join(sourceDir, 'plugins', 'thoughtknot');
+  if (!fs.existsSync(pkgDir) || !fs.existsSync(pluginSrc)) {
+    throw new Error(`Missing packages/thoughtknot or plugins/thoughtknot under ${sourceDir}.`);
+  }
+  const pkg = readJsonOpt(path.join(pkgDir, 'package.json'));
+  const version = typeof pkg?.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '0.0.0';
+  const commit = readGitCommit(sourceDir);
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d+Z$/, 'Z');
+  const releaseId = validateReleaseId(opts.tag || `${version}-${stamp}-${commit}`);
+  const finalDir = path.join(poolDir, releaseId);
+  if (fs.existsSync(finalDir)) throw new Error(`Release "${releaseId}" already exists. Choose a new --tag.`);
+
+  fs.mkdirSync(poolDir, { recursive: true });
+  const stagingDir = path.join(poolDir, `.staging-${releaseId}-${process.pid}`);
+  try {
+    copyDirClean(pkgDir, path.join(stagingDir, 'packages', 'thoughtknot'));
+    copyDirClean(pluginSrc, path.join(stagingDir, 'plugins', 'thoughtknot'));
+    for (const f of ['package.json', 'package-lock.json']) {
+      if (fs.existsSync(path.join(sourceDir, f))) fs.copyFileSync(path.join(sourceDir, f), path.join(stagingDir, f));
+    }
+    const depsMode = installDeps({ ...opts, sourceDir, stagingDir, quietOutput: opts.json || opts.quiet });
+    const release = { version, tag: releaseId, commit, installedAt: new Date().toISOString() };
+    fs.writeFileSync(path.join(stagingDir, 'release.json'), JSON.stringify(release, null, 2) + '\n', 'utf8');
+    fs.renameSync(stagingDir, finalDir);
+    writeReleasePluginConfig(finalDir);
+    const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
+    const prevTarget = readLinkTarget(currentLink);
+    if (prevTarget && prevTarget !== finalDir && fs.existsSync(prevTarget)) atomicSymlink(previousLink, prevTarget);
+    atomicSymlink(currentLink, finalDir);
+    return buildSwitchResult('install', releasesDir, finalDir, prevTarget, { depsMode, release });
+  } catch (err) {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+function runRollback(opts) {
+  const releasesDir = path.resolve(opts.releasesDir);
+  const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
+  const prevTarget = readLinkTarget(previousLink);
+  if (!prevTarget || !fs.existsSync(prevTarget)) throw new Error('No previous release available to roll back to.');
+  const currTarget = readLinkTarget(currentLink);
+  atomicSymlink(currentLink, prevTarget);
+  if (currTarget && currTarget !== prevTarget && fs.existsSync(currTarget)) atomicSymlink(previousLink, currTarget);
+  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget);
+}
+
+function runStatus(opts) {
+  const releasesDir = path.resolve(opts.releasesDir);
+  const current = describeLink(path.join(releasesDir, 'current'));
+  const previous = describeLink(path.join(releasesDir, 'previous'));
+  const dailyPluginPath = path.join(releasesDir, 'current', 'plugins', 'thoughtknot');
+  return { ok: true, action: 'status', releasesDir, current, previous, dailyPluginPath };
+}
+
+function runList(opts) {
+  const releasesDir = path.resolve(opts.releasesDir);
+  const poolDir = path.join(releasesDir, 'releases');
+  const curr = readLinkTarget(path.join(releasesDir, 'current'));
+  const prev = readLinkTarget(path.join(releasesDir, 'previous'));
+  const releases = fs.existsSync(poolDir)
+    ? fs
+        .readdirSync(poolDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
+        .map((d) => {
+          const full = path.join(poolDir, d.name);
+          const release = readJsonOpt(path.join(full, 'release.json'));
+          return { id: d.name, path: full, isCurrent: full === curr, isPrevious: full === prev, release };
+        })
+        .sort((a, b) => String(b.release?.installedAt || b.id).localeCompare(String(a.release?.installedAt || a.id)))
+    : [];
+  return { ok: true, action: 'list', releasesDir, releases };
+}
+
+function parseCliArgs(argv) {
+  const opts = {
+    command: argv[0] || 'status',
+    tag: '',
+    releasesDir: DEFAULT_RELEASES_DIR,
+    sourceDir: DEFAULT_SOURCE_DIR,
+    copyNodeModules: false,
+    skipNpmInstall: false,
+    json: false,
+    quiet: false,
+  };
+  const flags = { '--tag': 'tag', '--releases-dir': 'releasesDir', '--source-dir': 'sourceDir' };
+  for (let i = 1; i < argv.length; i += 1) {
+    const arg = String(argv[i]);
+    if (arg === '--copy-node-modules') opts.copyNodeModules = true;
+    else if (arg === '--skip-npm-install') opts.skipNpmInstall = true;
+    else if (arg === '--json') opts.json = true;
+    else if (arg === '--quiet') opts.quiet = true;
+    else if (Object.prototype.hasOwnProperty.call(flags, arg)) {
+      const next = argv[++i];
+      if (!next || String(next).startsWith('--')) throw new Error(`Missing value for ${arg}.`);
+      opts[flags[arg]] = String(next);
+    } else throw new Error(`Unknown option: ${arg}`);
+  }
+  if (opts.copyNodeModules && opts.skipNpmInstall) {
+    throw new Error('Cannot combine --copy-node-modules and --skip-npm-install.');
+  }
+  return opts;
+}
+
+function formatSummary(r) {
+  if (r.action === 'install') {
+    return `Installed ${r.releaseId} (v${r.release.version}, deps: ${r.depsMode}). Daily plugin: ${r.dailyPluginPath}`;
+  }
+  if (r.action === 'rollback') return `Rolled back to ${r.releaseId}. Daily plugin: ${r.dailyPluginPath}`;
+  if (r.action === 'list') return `Found ${r.releases.length} installed release(s) in ${r.releasesDir}.`;
+  return `current=${r.current?.id || 'none'}, previous=${r.previous?.id || 'none'} (${r.dailyPluginPath})`;
+}
+
+function printReport(status, exitCode, summary, next) {
+  const lines = [
+    '',
+    '=== SCRIPT REPORT ===',
+    `Status: ${status} (exit ${exitCode})`,
+    `Summary: ${summary}`,
+    `Consider next (for Sara): ${next}`,
+    '',
+  ];
+  process.stdout.write(lines.join('\n'));
+}
+
+function main(argv = process.argv.slice(2)) {
+  const suppressReport = argv.includes('--json') || argv.includes('--quiet');
+  try {
+    const opts = parseCliArgs(argv);
+    const cmd = opts.command === 'update' ? 'install' : opts.command;
+    const handlers = { install: runInstall, rollback: runRollback, status: runStatus, list: runList };
+    if (!Object.prototype.hasOwnProperty.call(handlers, cmd)) {
+      throw new Error(`Unknown command "${opts.command}". Expected: install | update | rollback | status | list.`);
+    }
+    const result = handlers[cmd](opts);
+    const summary = formatSummary(result);
+    if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    else if (!opts.quiet) {
+      process.stdout.write(`${summary}\n`);
+      const next =
+        cmd === 'install'
+          ? 'Restart the Antigravity MCP host to load the newly installed daily release.'
+          : cmd === 'rollback'
+            ? 'Verify the rolled-back version badge in the ThoughtKnot UI.'
+            : 'Run `npm run plugin:install` to cut a new immutable release snapshot.';
+      printReport('OK', 0, summary, next);
+    }
+    return 0;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (argv.includes('--json')) process.stdout.write(JSON.stringify({ ok: false, error: msg }) + '\n');
+    else {
+      process.stderr.write(`Error: ${msg}\n`);
+      if (!suppressReport)
+        printReport('ERROR', 1, msg, 'Fix the reported error and re-run scripts/plugin-release.mjs.');
+    }
+    return 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();
