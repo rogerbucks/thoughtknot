@@ -14,6 +14,13 @@ const SRC = 'packages/thoughtknot/src/';
 export const RISKY = {
   'workflows and this list': ['.github/', 'scripts/review-gate.mjs', 'scripts/check-*', 'scripts/code-scan.mjs'],
   'database upgrades': [`${SRC}migrations/`, `${SRC}sqlite-migrations.mjs`, `${SRC}sqlite-engine.mjs`],
+  'the vault itself': [
+    `${SRC}vault-store.mjs`,
+    `${SRC}sqlite-vault-*`,
+    `${SRC}core-repo*`,
+    `${SRC}exit-hatch.mjs`,
+    `${SRC}legacy-migrate*`,
+  ],
   'encryption and keys': [
     `${SRC}crypto-vault.mjs`,
     `${SRC}key-ring.mjs`,
@@ -40,6 +47,7 @@ export const RISKY = {
     `${SRC}schema.mjs`,
     `${SRC}core-constraints.mjs`,
     `${SRC}core-security.mjs`,
+    `${SRC}working-autorules.mjs`,
     `${SRC}sqlcipher-adapter.mjs`,
   ],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],

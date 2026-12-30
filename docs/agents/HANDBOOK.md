@@ -65,10 +65,12 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
 ## Before you open a pull request
 
 - **Merge commits only**, never squash or rebase.
-- **PR metadata:** include a `Requirements:` line, your `agent:` label (`agent:claude` or `agent:antigravity`), no
-  `claude.ai/code/session_` link or `Claude-Session:` trailer, and each test in the same commit as its code.
-- **Sign off as Roger, never as an AI:** [CONTRIBUTING.md](../../CONTRIBUTING.md), "Signing off your work", gives the
-  exact line.
+- **PR metadata:** include `Requirements: #N` and `Closes #N` (or `Part of #N`), your `agent:` label (`agent:claude` or
+  `agent:antigravity`), no `claude.ai/code/session_` link, no `Claude-Session:` trailer, no `Co-Authored-By:` AI
+  trailer, and each test in the same commit as its code.
+- **Sign off as Roger, never as an AI:** add
+  `--trailer "Signed-off-by: Roger Bucks <264575592+rogerbucks@users.noreply.github.com>"` and never add
+  `Co-Authored-By:` AI trailers. See [CONTRIBUTING.md](../../CONTRIBUTING.md), "Signing off your work".
 - **When a dependency changes:** run `node scripts/notices.mjs` to update `THIRD_PARTY_NOTICES.md`.
 - **Merging.** Mark the PR ready once checks pass. The Auto-merge workflow (`dependabot-merge.yml`) turns auto-merge on,
   and the bot merges it as a merge commit once CI is green. Never merge or turn auto-merge on yourself.
@@ -86,6 +88,31 @@ Roger has already said yes to these (22 Dec 2026), so do not ask again:
 
 Neither covers merging, a release, the repository's settings or a check that fails. Never add a `claude.ai/code/session_`
 link to a commit or a pull request.
+
+## Safe coding invariants
+
+- **Worktree isolation:** Code in a sibling git worktree (e.g. `../ThoughtKnot-claude-<slug>` on `claude/<slug>`); never
+  edit the primary checkout directly. If the worktree needs `node_modules`, clone or install it as a real directory
+  (`cp -Rc ../ThoughtKnot/node_modules ./node_modules` or `npm ci`) — never symlink it, because
+  `check-data-guard.mjs --push` rejects an untracked symlink.
+- **DOM & security hygiene:** Zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or `window.prompt(`. Preserve strict
+  CSP (`frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`).
+- **Tier 1 & external MCP boundaries:** `private/` and `private.sqlite` stay local in RAM and never cross MCP or cloud
+  tools. Keep `external-research` and `/mcp/external` fail-closed (never load `private.sqlite`, `AppSettingsStore`,
+  Keychain secrets, or Mission stores; return uniform `not_found` refusals for out-of-scope records).
+- **Trust & watcher approval gates:** Every AI proposal stays `trust_status: "not checked"` with
+  `created_by_kind: "ai"`. Only a human Confirm action promotes a record to `official`, and AI tools cannot change
+  protected watcher settings (`enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`,
+  `working_ttl_days`).
+- **Size caps, copy & public safety:** Keep `packages/thoughtknot/src/` files `<= 385` lines and functions `<= 100`
+  lines. Zero user-visible legacy `"Studio"` copy, zero absolute home-folder paths, and zero personal data in code,
+  tests, docs, or commits.
+- **Supply-chain policy (`test/policy.test.js`):** Only `better-sqlite3-multiple-ciphers` and `@simplewebauthn/server`
+  are allowed as runtime dependencies in `packages/thoughtknot` (none in other packages), all dependencies pinned to
+  exact versions, Node built-in test runner only, and GitHub Actions `uses:` pinned to 40-character commit SHAs.
+- **Fresh-eyes review on risky changes:** Run `.claude/agents/reviewer.md` (`model: opus`, `effort: high`) or
+  `.agents/agents/reviewer.md` (`model: pro`) before marking ready any PR touching SQLCipher/migrations, Tier 1,
+  auth/passkeys, MCP scope/tokens, watchers, or backup/restore.
 
 ## SQLCipher 4 storage standard
 

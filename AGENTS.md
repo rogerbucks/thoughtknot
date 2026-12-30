@@ -3,6 +3,9 @@
 ThoughtKnot lives in `packages/thoughtknot/` (local-first Node 24 PWA + MCP App). Legacy packages (`core`, `research`,
 `graph-spec`, `python`, `swift`, `requirements/`) were archived at git tag `archive/pre-studio-streamline`.
 
+Read [docs/agents/ROLES.md](docs/agents/ROLES.md) and [docs/agents/HANDBOOK.md](docs/agents/HANDBOOK.md) for tool roles,
+model selection, safe coding invariants, and PR workflow.
+
 ## Tests and checks
 
 - `npm run test:ai` runs the full suite quietly; `npm test` runs it verbosely. Both are capped by
@@ -18,8 +21,11 @@ changes (target: one shared UI, see #3161).
 
 ## Pull requests
 
-Merge commits only, never squash. Sign off commits as Roger (`git commit -s`), never as an AI. Add your `agent:` label
-and mark the PR ready when done — Auto-merge merges it once CI is green, so never merge directly.
+Work in a sibling git worktree (never edit the primary checkout directly). Merge commits only, never squash. Sign off
+commits as Roger (`--trailer "Signed-off-by: Roger Bucks <264575592+rogerbucks@users.noreply.github.com>"`), never as an
+AI, and never add `Co-Authored-By:` AI trailers. Link the Project issue (`Requirements: #N` and `Closes #N` or
+`Part of #N`), add your `agent:` label, and mark the PR ready when done — Auto-merge merges it once CI is green, so never
+merge directly. A PR in a risky area (`scripts/review-gate.mjs`) also waits for Claude's review to pass.
 
 No `claude.ai/code/session_` link or `Claude-Session:` trailer anywhere in a commit or PR body.
 

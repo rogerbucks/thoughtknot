@@ -60,8 +60,14 @@ jobs:
               risky=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/review-gate.mjs scope)
             fi
             if [ "$risky" = true ]; then
-              gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=awaiting-review' --silent
+              # off first, then checked, so a failure here can never leave it able to merge
               gh pr merge "$N" --repo "$REPO" --disable-auto || echo "auto-merge was not on"
+              on=$(gh api "repos/$REPO/pulls/$N" --jq '.auto_merge != null')
+              if [ "$on" != false ]; then
+                echo "::error::auto-merge is still on for a risky change; turn it off by hand"
+                exit 1
+              fi
+              gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=awaiting-review' --silent
               echo "this touches a risky area, so it waits for the review"
               exit 0
             fi

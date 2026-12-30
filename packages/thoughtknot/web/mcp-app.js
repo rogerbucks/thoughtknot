@@ -59,6 +59,7 @@
     sqlcipherError: '',
     backupStatus: null,
     appSettingsStatus: null,
+    runtime: null,
     selected: null,
     connectFrom: null,
     stroke: null,
@@ -78,6 +79,7 @@
     btnBackup: $('btnBackup'),
     btnRefresh: $('btnRefresh'),
     btnAttach: $('btnAttach'),
+    appVersionBadge: $('appVersionBadge'),
     dbBadge: $('dbBadge'),
     settingsAlertDot: $('settingsAlertDot'),
     settingsVaultMeta: $('settingsVaultMeta'),
@@ -279,6 +281,19 @@
     state.backupStatus = snap.backupStatus || null;
     state.appSettingsStatus = snap.appSettingsStatus || null;
     state.setupStatus = snap.setupStatus || null;
+    state.runtime = snap.runtime && typeof snap.runtime === 'object' ? snap.runtime : null;
+    if (el.appVersionBadge && state.runtime && state.runtime.version) {
+      const rt = state.runtime;
+      const isDev = rt.mode === 'dev';
+      el.appVersionBadge.textContent = isDev ? `v${rt.version} · dev` : `v${rt.version}`;
+      el.appVersionBadge.className = isDev ? 'mm-badge warn' : 'mm-badge';
+      const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
+      if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
+      if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
+      tip.push(`hot-reload: ${rt.hotReload ? 'ON' : 'OFF'}`);
+      el.appVersionBadge.title = tip.join(' · ');
+      el.appVersionBadge.hidden = false;
+    }
     const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
 
     if (el.dbBadge) {

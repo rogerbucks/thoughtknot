@@ -15,6 +15,7 @@ import {
 import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PKG_ROOT = path.resolve(THIS_DIR, '..');
 const ROUTER_PATH = path.resolve(THIS_DIR, 'router.mjs');
 const TYPE_REGISTRY_DEFS_PATH = path.resolve(THIS_DIR, 'type-registry-defs.mjs');
 const TYPE_REGISTRY_PATH = path.resolve(THIS_DIR, 'type-registry.mjs');
@@ -27,8 +28,53 @@ const HTML_CACHE_MAX = 16;
 const _fontCssCache = new Map();
 const _htmlCache = new Map();
 
+function readPackageVersion(pkgRoot = PKG_ROOT) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'));
+    return typeof parsed?.version === 'string' && parsed.version.trim() ? parsed.version.trim() : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+function readReleaseMetadata(releaseDir = null) {
+  const candidates = releaseDir
+    ? [path.join(path.resolve(releaseDir), 'release.json')]
+    : [path.resolve(PKG_ROOT, '..', '..', 'release.json'), path.join(PKG_ROOT, 'release.json')];
+  for (const fp of candidates) {
+    try {
+      if (!fs.existsSync(fp)) continue;
+      const parsed = JSON.parse(fs.readFileSync(fp, 'utf8'));
+      if (isPlainObject(parsed)) return parsed;
+    } catch {
+      // Ignore unreadable or corrupt optional release metadata.
+    }
+  }
+  return null;
+}
+
+export const PKG_VERSION = readPackageVersion();
 export const APP_URI = 'ui://thoughtknot/app.html';
-export const SERVER_INFO = Object.freeze({ name: 'thoughtknot', version: '0.1.0' });
+export const SERVER_INFO = Object.freeze({ name: 'thoughtknot', version: PKG_VERSION });
+
+export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir = null } = {}) {
+  const meta = readReleaseMetadata(releaseDir);
+  const version = typeof meta?.version === 'string' && meta.version.trim() ? meta.version.trim() : PKG_VERSION;
+  const releaseTag =
+    typeof meta?.tag === 'string' && meta.tag.trim()
+      ? meta.tag.trim()
+      : typeof meta?.releaseTag === 'string' && meta.releaseTag.trim()
+        ? meta.releaseTag.trim()
+        : null;
+  const commit = typeof meta?.commit === 'string' && meta.commit.trim() ? meta.commit.trim() : null;
+  return {
+    version,
+    mode: devMode ? 'dev' : 'release',
+    releaseTag,
+    commit,
+    hotReload: Boolean(hotReload),
+  };
+}
 
 function escapeHtmlScript(code) {
   return String(code || '').replace(/<\/script/gi, '<\\/script');

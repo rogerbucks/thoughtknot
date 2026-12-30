@@ -116,6 +116,7 @@ export function resolveMcpScope({
   vaultRoot = null,
   expectVaultId = null,
   clientId = null,
+  devMode = false,
 } = {}) {
   const normProfile = String(profile || 'trusted').trim();
   if (!PROFILES.includes(normProfile)) {
@@ -124,11 +125,15 @@ export function resolveMcpScope({
   const wantsReadOnly = Boolean(explicitReadOnly || readOnly === true);
   const wantsPropose = Boolean(allowPropose);
   const wantsCreateTopics = Boolean(allowCreateTopics);
+  const wantsDevMode = Boolean(devMode);
   const hasTopicPrefix = topicPrefix !== null && topicPrefix !== undefined;
   if (wantsReadOnly && wantsPropose) {
     throw new Refusal('schema', 'Conflicting flags: --read-only and --allow-propose cannot both be set.');
   }
   const isExternal = normProfile === 'external-research';
+  if (isExternal && wantsDevMode) {
+    throw new Refusal('schema', 'Conflicting flags: --dev cannot be used with --profile external-research.');
+  }
   if (!isExternal && (wantsCreateTopics || hasTopicPrefix)) {
     throw new Refusal('schema', '--allow-create-topics and --topic-prefix require --profile external-research.');
   }
@@ -157,6 +162,7 @@ export function resolveMcpScope({
       vaultRoot: effectiveVaultRoot,
       expectVaultId: cleanExpectVaultId,
       clientId: cleanClientId,
+      devMode: wantsDevMode,
     });
   }
 
@@ -190,6 +196,7 @@ export function resolveMcpScope({
     vaultRoot: effectiveVaultRoot,
     expectVaultId: cleanExpectVaultId,
     clientId: cleanClientId,
+    devMode: false,
   });
 }
 
@@ -206,9 +213,14 @@ export function parseMcpCliArgs(argv = []) {
     vaultRoot: null,
     expectVaultId: null,
     clientId: null,
+    devMode: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = String(argv[i] || '');
+    if (raw === '--dev') {
+      opts.devMode = true;
+      continue;
+    }
     if (raw === '--read-only') {
       opts.explicitReadOnly = true;
       continue;

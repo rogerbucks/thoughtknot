@@ -45,6 +45,17 @@ Reserved for the local UI host and not exposed to models directly: `thoughtknot_
 `thoughtknot_app_restore`, `thoughtknot_app_delete`, `thoughtknot_backup_status`, `thoughtknot_backup_now`,
 `thoughtknot_core_request`, `thoughtknot_test_connection`, and `thoughtknot_change_fastmail_key`.
 
+### Released daily plugin vs. `--dev` mode
+
+- The daily plugin (`plugins/thoughtknot/`) runs `src/mcp-server.mjs` with hot-reload **OFF** by default and reports the
+  real `packages/thoughtknot/package.json` version (plus optional `release.json` metadata) in `SERVER_INFO`,
+  `collectStudioSnapshot().runtime`, `GET /api/status`, and the UI version badge.
+- Manage immutable release snapshots with `npm run plugin:install`, `npm run plugin:status`, and 1-step
+  `npm run plugin:rollback` (`scripts/plugin-release.mjs`).
+- `plugins/thoughtknot-dev/` (`disabled: true` by default) launches `src/mcp-server.mjs --dev` with hot-reload **ON**
+  and defaults to a disposable temp vault while ignoring ambient config, remote SQLCipher, and Keychain lookups.
+  `--dev` cannot be combined with `--profile external-research`.
+
 ### Fail-closed `external-research` scope profile
 
 For third-party/non-trusted local stdio MCP clients, launch with `--profile external-research --topics <id1,id2>` (see

@@ -7,8 +7,8 @@ Every AI tool reads this page before it starts. Roger decides anything it does n
 | Who                                   | Does                                                                           | Branches                  | Label               |
 | ------------------------------------- | ------------------------------------------------------------------------------ | ------------------------- | ------------------- |
 | **Roger**                             | Plans, and makes the real decisions                                            | —                         | —                   |
-| **Sara** (Google Gemini, Antigravity) | Primary coder and researcher. Drives each of her pull requests to green        | `sara/` or `antigravity/` | `agent:antigravity` |
-| **Claude** (Anthropic)                | Secondary coder. Takes the work Roger assigns, and reviews pull requests in CI | `claude/`                 | `agent:claude`      |
+| **Claude** (Anthropic)                | Primary coder. Builds features and fixes, drives each pull request to green, and runs read-only PR reviews | `claude/`                 | `agent:claude`      |
+| **Sara** (Google Gemini, Antigravity) | Researcher, MCP App UI tester, and secondary coder. Gives independent second opinions when asked           | `sara/` or `antigravity/` | `agent:antigravity` |
 | **Grok** (xAI)                        | Helps with research, as an MCP user                                            | None                      | —                   |
 
 - **One tool for each item.** Two tools on the same item pay twice for one result.
@@ -46,6 +46,9 @@ The tools cannot talk directly, so GitHub is the shared channel.
 - **Claude's review** runs on each pull request that changes more than docs, when it is ready
   (`claude-review.yml`). It is advice, except in the risky areas listed in `scripts/review-gate.mjs`, where it runs
   again on each push and nothing merges until it passes.
+- **High-risk PRs need fresh eyes before marking ready:** before marking ready any PR touching SQLCipher/migrations,
+  Tier 1 (`private.sqlite`), auth/passkeys, MCP scope/tokens, watchers, or backup/restore, run
+  `.claude/agents/reviewer.md` (`model: opus`, `effort: high`) — or ask Antigravity for an independent second opinion.
 - **A reviewer comments and never pushes.** The pull request's owner fixes what is found.
 
 ## Rules every tool keeps

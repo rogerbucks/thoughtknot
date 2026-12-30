@@ -1,0 +1,6 @@
+{
+  "name": "thoughtknot-dev",
+  "version": "0.10.0",
+  "disabled": true,
+  "description": "Development checkout MCP Server for ThoughtKnot (hot-reload ON, disposable temp vault by default, human-only Confirm, zero Tier 1 exposure)."
+}

@@ -139,6 +139,27 @@ A backup is only proven once it has opened without this Mac's Keychain. Do this 
 THOUGHTKNOT_VAULT_ROOT=/path/to/vault npm run mcp --workspace packages/thoughtknot
 ```
 
+### Daily released plugin vs. `thoughtknot-dev`
+
+The daily Antigravity plugin (`plugins/thoughtknot/`) runs `mcp-server.mjs` with hot-reload **OFF** by default so
+in-progress repository edits never change a running session mid-task. Both the MCP App (`/app`) and browser PWA (`/`)
+show the live package version badge (e.g. `v0.10.0` or `v0.10.0 · dev`) with a tooltip for release tag, commit, and
+hot-reload state.
+
+- **Install or update an immutable release copy** (stored under `~/.thoughtknot/plugin-releases/releases/<id>/`, with
+  atomic `current` and `previous` symlinks and a generated `release.json`):
+  ```sh
+  npm run plugin:install
+  npm run plugin:status
+  npm run plugin:rollback   # 1-step atomic swap back to `previous`
+  ```
+  Pass `--copy-node-modules`, `--skip-npm-install`, `--tag <id>`, `--releases-dir <dir>`, or `--json` directly to
+  `node scripts/plugin-release.mjs <command>`.
+- **Development plugin (`plugins/thoughtknot-dev/`, `disabled: true` by default):** launches `mcp-server.mjs --dev`
+  with hot-reload **ON** (`THOUGHTKNOT_MCP_WATCH=0` disables the idle timer) and defaults to a disposable temp vault
+  (`thoughtknot-dev-vault` under the OS temp dir) while ignoring `~/.config/thoughtknot/thoughtknot.json`, remote
+  SQLCipher, and Keychain lookups. `--dev` is refused with `--profile external-research`.
+
 ### External-research scope profile (fail-closed)
 
 When connecting a third-party or non-trusted local stdio MCP client to general research notes, start `src/mcp-server.mjs` with `--profile external-research`. The default profile remains `trusted` for full Tier 2 hosts.
