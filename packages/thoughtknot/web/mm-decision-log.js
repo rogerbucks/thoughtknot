@@ -79,10 +79,22 @@
     if (onAddDecision) {
       const addBtn = mk('button', 'mm-icon-btn active', '+ Log Decision');
       addBtn.type = 'button';
-      addBtn.onclick = () => {
-        const title = window.prompt('Decision title:');
+      addBtn.onclick = async () => {
+        if (!window.__TK_PROMPT__) return;
+        const title = await window.__TK_PROMPT__({
+          title: 'Log Decision',
+          placeholder: 'Decision title',
+          confirmLabel: 'Next',
+          required: true,
+        });
         if (!title || !title.trim()) return;
-        const why = window.prompt('Rationale / key trade-off (optional):') || '';
+        const why = await window.__TK_PROMPT__({
+          title: 'Rationale / Key Trade-off',
+          message: 'Optional context explaining why this option was chosen.',
+          placeholder: 'Rationale or trade-off (optional)',
+          confirmLabel: 'Save Decision',
+        });
+        if (why === null) return;
         onAddDecision(title.trim(), why.trim());
       };
       ctrls.appendChild(addBtn);

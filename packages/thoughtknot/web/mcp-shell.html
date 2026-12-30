@@ -119,9 +119,8 @@
       transition: border-color 0.14s, background 0.14s;
     }
     .mm-icon-btn:hover { border-color: var(--tk-brand); background: var(--tk-well); }
-    .mm-icon-btn.active { background: var(--tk-brand); border-color: var(--tk-brand); color: #fff; }
-    html[data-theme='dark'] .mm-icon-btn.active { color: #0f172a; }
-    .mm-icon-btn.danger { background: var(--tk-risk); border-color: var(--tk-risk); color: #fff; }
+    .mm-icon-btn.active { background: var(--tk-brand); border-color: var(--tk-brand); color: var(--tk-on-brand); }
+    .mm-icon-btn.danger { background: var(--tk-risk); border-color: var(--tk-risk); color: var(--tk-on-risk); }
     .mm-mode-pill {
       display: inline-flex;
       background: var(--tk-well);
@@ -140,8 +139,7 @@
       color: var(--tk-muted);
       cursor: pointer;
     }
-    .mm-mode-pill button.active { background: var(--tk-brand); color: #fff; }
-    html[data-theme='dark'] .mm-mode-pill button.active { color: #0f172a; }
+    .mm-mode-pill button.active { background: var(--tk-brand); color: var(--tk-on-brand); }
     .mm-nav-tabs {
       display: flex;
       align-items: center;
@@ -166,10 +164,9 @@
     .mm-tab:hover { border-color: var(--tk-brand); }
     .mm-tab.active {
       background: var(--tk-brand);
-      color: #fff;
+      color: var(--tk-on-brand);
       box-shadow: 0 2px 8px color-mix(in srgb, var(--tk-brand) 30%, transparent);
     }
-    html[data-theme='dark'] .mm-tab.active { color: #0f172a; }
     .mm-wells {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

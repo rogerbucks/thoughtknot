@@ -98,6 +98,9 @@ export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false } = {}
       db.pragma('temp_store = MEMORY');
       db.pragma('mmap_size = 0');
       db.pragma('secure_delete = ON');
+    } else {
+      db.pragma('cache_size = -16000');
+      db.pragma('temp_store = MEMORY');
     }
     if (isPrivate && !existed && fs.existsSync(absPath)) {
       fs.chmodSync(absPath, 0o600);
@@ -235,17 +238,48 @@ export class StudioSqliteDb {
     });
   }
 
-  /** Closes the DB cleanly; for Tier 1 runs wal_checkpoint(TRUNCATE), zeroes WAL/SHM, and wipes subkeys. */
+  /** Runs wal_checkpoint(TRUNCATE) once and retries once cleanly if uncheckpointed frames remain. */
+  _checkpointTruncateCleanly() {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const ck = this.db.pragma('wal_checkpoint(TRUNCATE)');
+      const row = Array.isArray(ck) ? ck[0] : null;
+      if (row && row.busy === 0 && row.log === row.checkpointed) return { ok: true, row };
+    }
+    return { ok: false, row: null };
+  }
+
+  /** Closes the DB cleanly; for Tier 1 verifies wal_checkpoint(TRUNCATE) before zeroizing WAL/SHM sidecars. */
   close() {
     if (this._closed) return;
     this._closed = true;
+    let safeToZeroize = false;
     try {
+      if (this.db.open) {
+        try {
+          this.db.pragma('optimize');
+        } catch {
+          // Best-effort query planner maintenance on close.
+        }
+      }
       if (this.privacyTier === 'tier1_private' && this.db.open) {
-        this.db.pragma('wal_checkpoint(TRUNCATE)');
+        const res = this._checkpointTruncateCleanly();
+        safeToZeroize = res.ok;
+        if (!res.ok) {
+          console.error(
+            `[sqlite-engine] Refusing to zeroize WAL/SHM for ${this.dbPath}: wal_checkpoint(TRUNCATE) remained busy or incomplete.`,
+          );
+        }
+      }
+    } catch (err) {
+      if (this.privacyTier === 'tier1_private') {
+        safeToZeroize = false;
+        console.error(
+          `[sqlite-engine] Refusing to zeroize WAL/SHM for ${this.dbPath}: checkpoint failed (${err?.message || 'unknown error'}).`,
+        );
       }
     } finally {
       if (this.db.open) this.db.close();
-      if (this.privacyTier === 'tier1_private') {
+      if (this.privacyTier === 'tier1_private' && safeToZeroize) {
         zeroizeSidecars(this.dbPath);
       }
       this._subkeys.zeroize();

@@ -511,8 +511,14 @@
         addBtn.type = 'button';
         addBtn.title = 'Add card in ' + lane.label;
         addBtn.setAttribute('aria-label', 'Add card in ' + lane.label);
-        addBtn.onclick = () => {
-          const title = window.prompt('New card title for ' + lane.label + ':');
+        addBtn.onclick = async () => {
+          if (!window.__TK_PROMPT__) return;
+          const title = await window.__TK_PROMPT__({
+            title: 'Add card in ' + lane.label,
+            placeholder: 'Card title',
+            confirmLabel: 'Add Card',
+            required: true,
+          });
           if (title && title.trim()) onAddCard(title.trim(), lane.patch || { status: 'open' }, lane.label);
         };
         colHead.appendChild(addBtn);

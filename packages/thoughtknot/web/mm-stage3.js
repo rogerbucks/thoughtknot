@@ -156,8 +156,14 @@
     }
     const addBtn = mk('button', 'mm-icon-btn active', '+ Add Action');
     addBtn.type = 'button';
-    addBtn.onclick = () => {
-      const title = window.prompt('New action item title:');
+    addBtn.onclick = async () => {
+      if (!window.__TK_PROMPT__) return;
+      const title = await window.__TK_PROMPT__({
+        title: 'New Action Item',
+        placeholder: 'Action item title',
+        confirmLabel: 'Add Action',
+        required: true,
+      });
       if (title && title.trim() && onAddNow) onAddNow(title.trim());
     };
     ctrls.appendChild(addBtn);

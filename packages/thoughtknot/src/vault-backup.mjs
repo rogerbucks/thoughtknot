@@ -6,16 +6,61 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sha256Hex } from './blob-store.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { Refusal, isSafeRelPath } from './schema.mjs';
 import { openPrivateDb, openResearchDb, zeroizeSidecars } from './sqlite-engine.mjs';
 
 const BACKUP_FORMAT_VERSION = 1;
+const SQLITE_PLAINTEXT_HEADER = Buffer.from('SQLite format 3\0', 'ascii');
+const SHA_CHUNK_BYTES = 64 * 1024;
 
 function sha256File(filePath) {
-  return sha256Hex(fs.readFileSync(filePath));
+  const hash = crypto.createHash('sha256');
+  const buf = Buffer.allocUnsafe(SHA_CHUNK_BYTES);
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    let bytesRead;
+    while ((bytesRead = fs.readSync(fd, buf, 0, buf.length, null)) > 0) {
+      hash.update(buf.subarray(0, bytesRead));
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  return hash.digest('hex');
+}
+
+function assertEncryptedSnapshotHeader(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const header = Buffer.alloc(SQLITE_PLAINTEXT_HEADER.length);
+    const read = fs.readSync(fd, header, 0, header.length, 0);
+    if (read >= SQLITE_PLAINTEXT_HEADER.length && header.equals(SQLITE_PLAINTEXT_HEADER)) {
+      throw new Refusal('corrupt', 'Refusing unencrypted backup snapshot: detected plaintext SQLite header.');
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function snapshotOpenEncryptedDb(studioDb, destDbPath, { mode, dirMode }) {
+  fs.mkdirSync(path.dirname(destDbPath), { recursive: true, mode: dirMode });
+  const tmp = `${destDbPath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  try {
+    // SQLite3MC's better-sqlite3 db.backup() rejects encrypted sources; VACUUM INTO takes
+    // an atomic online encrypted snapshot even while concurrent readers hold WAL frames.
+    studioDb.db.prepare('VACUUM INTO ?').run(tmp);
+    fs.chmodSync(tmp, mode);
+    assertEncryptedSnapshotHeader(tmp);
+    fs.renameSync(tmp, destDbPath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // Best-effort temp cleanup.
+    }
+    throw err;
+  }
 }
 
 function copyFileAtomic(src, dest, { mode, dirMode }) {
@@ -112,16 +157,13 @@ export function createVaultBackup({
   let lockedCiphertextBackup = false;
 
   if (studioDb && studioDb.isOpen()) {
-    const ck = studioDb.db.pragma('wal_checkpoint(TRUNCATE)');
-    if (Array.isArray(ck) && ck[0] && ck[0].busy !== 0) {
-      throw new Refusal('busy', 'SQLite wal_checkpoint(TRUNCATE) was busy; retry backup when readers finish.');
-    }
+    snapshotOpenEncryptedDb(studioDb, destDbPath, { mode: fileMode, dirMode });
     referencedBlobSha256 = queryReferencedBlobShas(studioDb);
-    copyFileAtomic(srcDbPath, destDbPath, { mode: fileMode, dirMode });
   } else {
     assertCleanLockedDb(srcDbPath);
     lockedCiphertextBackup = true;
     copyFileAtomic(srcDbPath, destDbPath, { mode: fileMode, dirMode });
+    assertEncryptedSnapshotHeader(destDbPath);
   }
 
   const dbSha256 = sha256File(destDbPath);

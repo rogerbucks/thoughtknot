@@ -246,7 +246,9 @@ CREATE INDEX idx_rev_tx           ON revisions(tx_id);
 CREATE INDEX idx_rev_time         ON revisions(recorded_at);
 
 -- FTS5 Full-Text Search Virtual Table & Sync Triggers
--- Soft-deleted rows (deleted_at IS NOT NULL) are excluded from the FTS5 index.
+-- All rows (including soft-deleted rows) stay indexed so FTS5 rebuild and
+-- integrity-check always match the external-content nodes table.
+-- Search queries MUST join nodes and filter n.deleted_at IS NULL.
 CREATE VIRTUAL TABLE nodes_fts USING fts5(
   title,
   content_json,
@@ -257,29 +259,21 @@ CREATE VIRTUAL TABLE nodes_fts USING fts5(
 );
 
 CREATE TRIGGER trg_nodes_fts_ai AFTER INSERT ON nodes
-WHEN NEW.deleted_at IS NULL
 BEGIN
   INSERT INTO nodes_fts(rowid, title, content_json, properties_json, topic)
   VALUES (NEW.rowid, NEW.title, NEW.content_json, NEW.properties_json, NEW.topic);
 END;
 
 CREATE TRIGGER trg_nodes_fts_ad AFTER DELETE ON nodes
-WHEN OLD.deleted_at IS NULL
 BEGIN
   INSERT INTO nodes_fts(nodes_fts, rowid, title, content_json, properties_json, topic)
   VALUES ('delete', OLD.rowid, OLD.title, OLD.content_json, OLD.properties_json, OLD.topic);
 END;
 
-CREATE TRIGGER trg_nodes_fts_au_remove AFTER UPDATE ON nodes
-WHEN OLD.deleted_at IS NULL
+CREATE TRIGGER trg_nodes_fts_au AFTER UPDATE ON nodes
 BEGIN
   INSERT INTO nodes_fts(nodes_fts, rowid, title, content_json, properties_json, topic)
   VALUES ('delete', OLD.rowid, OLD.title, OLD.content_json, OLD.properties_json, OLD.topic);
-END;
-
-CREATE TRIGGER trg_nodes_fts_au_insert AFTER UPDATE ON nodes
-WHEN NEW.deleted_at IS NULL
-BEGIN
   INSERT INTO nodes_fts(rowid, title, content_json, properties_json, topic)
   VALUES (NEW.rowid, NEW.title, NEW.content_json, NEW.properties_json, NEW.topic);
 END;

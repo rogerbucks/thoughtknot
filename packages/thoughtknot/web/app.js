@@ -1102,8 +1102,122 @@ el.zoneSelect.onchange = () => {
   loadZone();
 };
 
+function promptTextDialog(opts) {
+  if (typeof window.__TK_PROMPT__ === 'function') return window.__TK_PROMPT__(opts);
+  const cfg = typeof opts === 'string' ? { title: opts } : opts || {};
+  const titleText = String(cfg.title || 'Enter value');
+  const prevActive = document.activeElement;
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'host-dialog tk-prompt-dialog';
+    const titleId = `tk-prompt-title-${Date.now()}`;
+    dlg.setAttribute('aria-labelledby', titleId);
+
+    const heading = document.createElement('h1');
+    heading.id = titleId;
+    heading.className = 'tk-dialog-title';
+    heading.textContent = titleText;
+    dlg.appendChild(heading);
+
+    const form = document.createElement('form');
+    form.method = 'dialog';
+    form.noValidate = true;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = cfg.defaultValue !== undefined && cfg.defaultValue !== null ? String(cfg.defaultValue) : '';
+    if (cfg.placeholder) input.placeholder = String(cfg.placeholder);
+    input.setAttribute('aria-label', cfg.ariaLabel || titleText);
+    input.autofocus = true;
+    form.appendChild(input);
+
+    const errEl = document.createElement('p');
+    errEl.id = `${titleId}-err`;
+    errEl.className = 'form-error';
+    errEl.setAttribute('role', 'alert');
+    errEl.hidden = true;
+    form.appendChild(errEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn-secondary';
+    cancelBtn.textContent = cfg.cancelLabel || 'Cancel';
+    const okBtn = document.createElement('button');
+    okBtn.type = 'submit';
+    okBtn.className = 'btn-primary';
+    okBtn.textContent = cfg.confirmLabel || 'OK';
+    actions.appendChild(cancelBtn);
+    actions.appendChild(okBtn);
+    form.appendChild(actions);
+    dlg.appendChild(form);
+
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      dlg.returnValue = '';
+      if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+      if (prevActive && prevActive.isConnected && typeof prevActive.focus === 'function') {
+        try {
+          prevActive.focus();
+        } catch (_) {}
+      }
+      resolve(value);
+    };
+
+    const submitValue = () => {
+      const val = input.value;
+      const err =
+        cfg.required && !val.trim()
+          ? cfg.requiredMessage || 'Please enter a value.'
+          : typeof cfg.validate === 'function'
+            ? cfg.validate(val) || ''
+            : '';
+      if (err) {
+        errEl.textContent = String(err);
+        errEl.hidden = false;
+        input.setAttribute('aria-describedby', errEl.id);
+        input.focus();
+        return;
+      }
+      dlg.close('ok');
+      finish(val);
+    };
+
+    cancelBtn.onclick = () => {
+      dlg.close('cancel');
+      finish(null);
+    };
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      submitValue();
+    });
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && !ev.isComposing) {
+        ev.preventDefault();
+        submitValue();
+      }
+    });
+    dlg.addEventListener('close', () => {
+      finish(dlg.returnValue === 'ok' ? input.value : null);
+    });
+
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    input.focus();
+    input.select();
+  });
+}
+
 el.btnNewTopic.onclick = async () => {
-  const name = window.prompt('Workspace name:');
+  const name = await promptTextDialog({
+    title: 'New Workspace',
+    placeholder: 'Workspace name',
+    confirmLabel: 'Create',
+    required: true,
+  });
   if (!name || !name.trim()) return;
   const id = makeId('topic');
   await putRecord('topics', { id, name: name.trim(), rev: 1 });

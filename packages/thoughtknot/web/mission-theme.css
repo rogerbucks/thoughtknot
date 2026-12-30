@@ -20,10 +20,12 @@
   --tk-ink-light: #102a43;
   --tk-muted-light: #486581;
   --tk-brand-light: #1d4ed8;
+  --tk-on-brand-light: #ffffff;
   --tk-sys-light: #0f766e;
   --tk-ok-light: #047857;
   --tk-warn-light: #b45309;
   --tk-risk-light: #be123c;
+  --tk-on-risk-light: #ffffff;
   --tk-note-bg-light: #fef9e7;
   --tk-note-border-light: #ca8a04;
 
@@ -36,10 +38,12 @@
   --tk-ink-dark: #e2e8f0;
   --tk-muted-dark: #9fb0c7;
   --tk-brand-dark: #7dd3fc;
+  --tk-on-brand-dark: #0f172a;
   --tk-sys-dark: #5eead4;
   --tk-ok-dark: #34d399;
   --tk-warn-dark: #fbbf24;
   --tk-risk-dark: #fb7185;
+  --tk-on-risk-dark: #0f172a;
   --tk-note-bg-dark: #252217;
   --tk-note-border-dark: #ca8a04;
 
@@ -52,10 +56,12 @@
   --tk-ink: var(--tk-ink-light);
   --tk-muted: var(--tk-muted-light);
   --tk-brand: var(--tk-brand-light);
+  --tk-on-brand: var(--tk-on-brand-light);
   --tk-sys: var(--tk-sys-light);
   --tk-ok: var(--tk-ok-light);
   --tk-warn: var(--tk-warn-light);
   --tk-risk: var(--tk-risk-light);
+  --tk-on-risk: var(--tk-on-risk-light);
   --tk-note-bg: var(--tk-note-bg-light);
   --tk-note-border: var(--tk-note-border-light);
 
@@ -118,10 +124,12 @@ html[data-theme='dark'] {
   --tk-ink: var(--tk-ink-dark);
   --tk-muted: var(--tk-muted-dark);
   --tk-brand: var(--tk-brand-dark);
+  --tk-on-brand: var(--tk-on-brand-dark);
   --tk-sys: var(--tk-sys-dark);
   --tk-ok: var(--tk-ok-dark);
   --tk-warn: var(--tk-warn-dark);
   --tk-risk: var(--tk-risk-dark);
+  --tk-on-risk: var(--tk-on-risk-dark);
   --tk-note-bg: var(--tk-note-bg-dark);
   --tk-note-border: var(--tk-note-border-dark);
 }
@@ -137,10 +145,12 @@ html[data-theme='dark'] {
     --tk-ink: var(--tk-ink-dark);
     --tk-muted: var(--tk-muted-dark);
     --tk-brand: var(--tk-brand-dark);
+    --tk-on-brand: var(--tk-on-brand-dark);
     --tk-sys: var(--tk-sys-dark);
     --tk-ok: var(--tk-ok-dark);
     --tk-warn: var(--tk-warn-dark);
     --tk-risk: var(--tk-risk-dark);
+    --tk-on-risk: var(--tk-on-risk-dark);
     --tk-note-bg: var(--tk-note-bg-dark);
     --tk-note-border: var(--tk-note-border-dark);
   }
@@ -187,11 +197,7 @@ body {
 .tk-pill-btn.active {
   background: var(--tk-brand);
   border-color: var(--tk-brand);
-  color: #ffffff;
-}
-
-html[data-theme='dark'] .tk-pill-btn.active {
-  color: #0f172a;
+  color: var(--tk-on-brand);
 }
 
 .tk-pub-card {
