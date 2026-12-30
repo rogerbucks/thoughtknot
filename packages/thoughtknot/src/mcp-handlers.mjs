@@ -28,6 +28,7 @@ import {
 } from './mcp-html.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
 import { LIVE_MISSION_STORES, THOUGHTKNOT_TOOLS, ZONE } from './mcp-tools-schema.mjs';
+import { computeMissionDerived } from './mission-derived.mjs';
 import { inspectSetupState } from './setup-repair.mjs';
 import { WATCHER_TEMPLATES } from './watcher-config.mjs';
 
@@ -45,8 +46,39 @@ async function loadSqlCipherStores(sqlcipherAdapter) {
   }
   const backupStatus = await sqlcipherAdapter.backupStatus().catch(() => null);
   const derived =
-    typeof sqlcipherAdapter.derived === 'function' ? await sqlcipherAdapter.derived().catch(() => null) : null;
+    typeof sqlcipherAdapter.derived === 'function'
+      ? await sqlcipherAdapter.derived(missionStores).catch(() => null)
+      : computeMissionDerived(missionStores);
   return { missionStores, backupStatus, derived };
+}
+
+async function resolveLiveMissionState(sqlcipherAdapter, fallbackMissionAdapter, sqlcipherConfigured) {
+  let live = null;
+  let sqlcipherError = null;
+  if (sqlcipherAdapter) {
+    try {
+      live = await loadSqlCipherStores(sqlcipherAdapter);
+    } catch (err) {
+      sqlcipherError = redactSqlCipherError(err, sqlcipherAdapter);
+    }
+  }
+  if (!live && fallbackMissionAdapter) {
+    try {
+      live = await loadSqlCipherStores(fallbackMissionAdapter);
+      if (live) sqlcipherError = null;
+    } catch (err) {
+      sqlcipherError = sqlcipherError || redactSqlCipherError(err, fallbackMissionAdapter);
+    }
+  } else if (!sqlcipherAdapter && sqlcipherConfigured) {
+    sqlcipherError = 'SQLCipher is configured but credentials/token could not be loaded.';
+  }
+  return {
+    missionStores: live?.missionStores || {},
+    backupStatus: live?.backupStatus || null,
+    derived: live?.derived || null,
+    sqlcipherConnected: Boolean(live),
+    sqlcipherError,
+  };
 }
 
 async function collectStudioSnapshot(
@@ -67,49 +99,25 @@ async function collectStudioSnapshot(
   const items = store.list(ZONE, 'items');
   const relations = store.list(ZONE, 'relations');
   const boardels = store.list(ZONE, 'boardels');
-  let goals = store.list(ZONE, 'goals');
-  let outcomes = store.list(ZONE, 'outcomes');
-  let now = store.list(ZONE, 'now');
-  let risks = store.list(ZONE, 'risks');
-  let issues = store.list(ZONE, 'issues');
-  let missionStores = {};
-  let sqlcipherConnected = false;
-  let sqlcipherError = null;
-  let backupStatus = null;
-  let derived = null;
-
-  if (sqlcipherAdapter || fallbackMissionAdapter) {
-    let live = null;
-    if (sqlcipherAdapter) {
-      try {
-        live = await loadSqlCipherStores(sqlcipherAdapter);
-      } catch (err) {
-        sqlcipherError = redactSqlCipherError(err, sqlcipherAdapter);
-        live = null;
-      }
+  const { missionStores, backupStatus, derived, sqlcipherConnected, sqlcipherError } = await resolveLiveMissionState(
+    sqlcipherAdapter,
+    fallbackMissionAdapter,
+    sqlcipherConfigured,
+  );
+  const readLocal = !sqlcipherConnected && !sqlcipherConfigured;
+  const pick = (n) =>
+    sqlcipherConnected
+      ? Array.isArray(missionStores[n])
+        ? missionStores[n]
+        : []
+      : readLocal
+        ? store.list(ZONE, n)
+        : [];
+  const [goals, outcomes, now, risks, issues] = ['goals', 'outcomes', 'now', 'risks', 'issues'].map(pick);
+  if (!sqlcipherConnected) {
+    for (const ls of ['schedule', 'recurring_items', 'contracts', 'people', 'situations']) {
+      missionStores[ls] = readLocal ? store.list(ZONE, ls) : [];
     }
-    if (!live && fallbackMissionAdapter) {
-      try {
-        live = await loadSqlCipherStores(fallbackMissionAdapter);
-        if (live) sqlcipherError = null;
-      } catch (err) {
-        sqlcipherError = sqlcipherError || redactSqlCipherError(err, fallbackMissionAdapter);
-        live = null;
-      }
-    }
-    if (live) {
-      missionStores = live.missionStores;
-      backupStatus = live.backupStatus;
-      derived = live.derived;
-      goals = missionStores.goals || goals;
-      outcomes = missionStores.outcomes || outcomes;
-      now = missionStores.now || now;
-      risks = missionStores.risks || risks;
-      issues = missionStores.issues || issues;
-      sqlcipherConnected = true;
-    }
-  } else if (sqlcipherConfigured) {
-    sqlcipherError = 'SQLCipher is configured but credentials/token could not be loaded.';
   }
   const questions = store.list(ZONE, 'questions');
   const sources = store.list(ZONE, 'sources');
@@ -117,18 +125,38 @@ async function collectStudioSnapshot(
   const feeds = store.list(ZONE, 'feeds');
   const files = store.list(ZONE, 'files');
   const decisions = store.list(ZONE, 'decisions');
-  for (const ls of ['schedule', 'recurring_items', 'contracts', 'people', 'situations']) {
-    if (!Array.isArray(missionStores[ls]) || missionStores[ls].length === 0) missionStores[ls] = store.list(ZONE, ls);
-  }
   const pagePresets = store.list(ZONE, 'page_presets');
   const watchers = store.list(ZONE, 'recipes').filter((r) => r && r.kind === 'watcher');
   const pages = store.list(ZONE, 'pages');
-  const journal = store
-    .list(ZONE, 'journal')
-    .slice()
-    .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
-    .slice(0, 60);
+  const journal =
+    typeof store.listRecent === 'function'
+      ? store.listRecent(ZONE, 'journal', 60)
+      : store
+          .list(ZONE, 'journal')
+          .slice()
+          .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
+          .slice(0, 60);
   const appSettingsStatus = buildAppSettingsStatus(appSettings);
+  const counts = Object.fromEntries(
+    Object.entries({
+      topics,
+      items,
+      relations,
+      boardels,
+      goals,
+      outcomes,
+      now,
+      risks,
+      issues,
+      questions,
+      sources,
+      comments,
+      feeds,
+      files,
+      watchers,
+      journal,
+    }).map(([k, v]) => [k, v.length]),
+  );
   return {
     zone: ZONE,
     activeTopic,
@@ -160,24 +188,7 @@ async function collectStudioSnapshot(
     watcherTemplates: WATCHER_TEMPLATES,
     pages,
     journal,
-    counts: {
-      topics: topics.length,
-      items: items.length,
-      relations: relations.length,
-      boardels: boardels.length,
-      goals: goals.length,
-      outcomes: outcomes.length,
-      now: now.length,
-      risks: risks.length,
-      issues: issues.length,
-      questions: questions.length,
-      sources: sources.length,
-      comments: comments.length,
-      feeds: feeds.length,
-      files: files.length,
-      watchers: watchers.length,
-      journal: journal.length,
-    },
+    counts,
   };
 }
 

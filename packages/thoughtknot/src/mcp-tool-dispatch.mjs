@@ -5,9 +5,10 @@ import { draftMissionFromResearch } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
 import { composePage } from './publisher.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { assertLiveMissionWrite, readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
+import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
+import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
 import { dispatchMcpCoreRequest, handleReferenceTools } from './mcp-core-dispatch.mjs';
-import { ALLOWED_READ_COLLECTIONS, APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
+import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
 
@@ -60,15 +61,24 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
     const col = String(args.collection || '');
     if (!ALLOWED_READ_COLLECTIONS.has(col)) throw new Refusal('schema', `Collection not readable via MCP: ${col}`);
     const topic = args.topic ? String(args.topic) : null;
-    const records = LIVE_MISSION_STORES.includes(col)
+    const allRecords = LIVE_MISSION_STORES.includes(col)
       ? await readLiveOrLocalList(ctx, ZONE, col, topic)
       : store.list(ZONE, col, topic ? { field: 'topic', value: topic } : null);
-    return okRes(id, JSON.stringify({ zone: ZONE, collection: col, count: records.length, records }, null, 2), {
+    const hasLimit = args.limit !== undefined && args.limit !== null;
+    const paginated = hasLimit || (args.offset !== undefined && args.offset !== null);
+    const offset = paginated ? Math.max(0, Math.floor(Number(args.offset) || 0)) : 0;
+    const limit = hasLimit ? Math.max(1, Math.min(Math.floor(Number(args.limit) || 50), 500)) : allRecords.length;
+    const records = paginated ? allRecords.slice(offset, offset + limit) : allRecords;
+    const payload = {
       zone: ZONE,
       collection: col,
       count: records.length,
+      ...(paginated
+        ? { total: allRecords.length, truncated: offset + records.length < allRecords.length, offset }
+        : {}),
       records,
-    });
+    };
+    return okRes(id, JSON.stringify(payload, null, 2), payload);
   }
   if (toolName === 'thoughtknot_get') {
     const col = String(args.collection || '');
@@ -209,121 +219,6 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
       omlxClient: omlx,
     });
     return okRes(id, JSON.stringify(out, null, 2), out);
-  }
-  return null;
-}
-
-async function handleAppSaveTool(id, args, ctx) {
-  const { store, sqlcipherAdapter, ensureStarterTopic, recordJournal, collectSnapshot } = ctx;
-  const col = String(args.collection || '');
-  if (!APP_WRITABLE_COLLECTIONS.has(col)) throw new Refusal('schema', `App save not supported for collection: ${col}`);
-  const rec = args.record;
-  if (!isPlainObject(rec) || !rec.id) throw new Refusal('schema', 'record with id is required.');
-  const before =
-    LIVE_MISSION_STORES.includes(col) && sqlcipherAdapter
-      ? await readLiveOrLocalGet(ctx, ZONE, col, String(rec.id))
-      : store.get(ZONE, col, String(rec.id));
-  const alreadyOfficial = (before?.trust_status ?? before?.status) === 'official';
-  const incomingOfficial = rec.status === 'official' || rec.trust_status === 'official';
-  if (incomingOfficial && !alreadyOfficial) {
-    throw new Refusal('trust', 'Confirm official records in the local ThoughtKnot host bar (127.0.0.1:8787).');
-  }
-  if (LIVE_MISSION_STORES.includes(col)) assertLiveMissionWrite(col, sqlcipherAdapter, ctx.sqlcipherConfigured);
-  if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
-    const { id: recId, etag: recEtag, store: _st, rev: _rev, ...patchBody } = rec;
-    if (recEtag) {
-      await sqlcipherAdapter.patch({
-        zone: ZONE,
-        store: col,
-        id: String(recId),
-        patch: patchBody,
-        expectedEtag: String(recEtag),
-        reason: String(args.reason || `Updated ${col}/${recId} from ThoughtKnot`),
-      });
-    } else {
-      await sqlcipherAdapter.create({
-        zone: ZONE,
-        store: col,
-        payload: patchBody,
-        reason: String(args.reason || `Created ${col}/${recId} from ThoughtKnot`),
-      });
-    }
-    return okRes(id, `Saved ${col}/${rec.id} to encrypted SQLCipher.`, await collectSnapshot(rec.topic || null));
-  }
-  if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
-  store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: 'mcp_app' });
-  const summary = String(args.reason || (before ? `Updated ${col}/${rec.id}` : `Created ${col}/${rec.id}`));
-  recordJournal({
-    collection: col,
-    recordId: String(rec.id),
-    action: before ? 'update' : 'create',
-    before,
-    after: rec,
-    summary,
-  });
-  return okRes(id, `Saved ${col}/${rec.id}.`, await collectSnapshot(rec.topic || null));
-}
-
-async function handleAppWriteTools(id, toolName, args, ctx) {
-  const { store, sqlcipherAdapter, recordJournal, collectSnapshot } = ctx;
-  if (toolName === 'thoughtknot_app_save') return handleAppSaveTool(id, args, ctx);
-  if (toolName === 'thoughtknot_app_restore') {
-    const ver = store.get(ZONE, 'journal', String(args.versionId || ''));
-    if (!ver || !ver.before || !APP_WRITABLE_COLLECTIONS.has(ver.collection))
-      throw new Refusal('not_found', `Restorable version snapshot not found: ${String(args.versionId)}`);
-    const current = store.get(ZONE, ver.collection, ver.recordId);
-    const restored = { ...ver.before, rev: Math.max(Number(current?.rev || 0), Number(ver.before.rev || 0)) + 1 };
-    if (restored.trust_status === 'official' || restored.status === 'official') {
-      restored.trust_status = 'not checked';
-      if (restored.status === 'official') restored.status = 'not checked';
-    }
-    store.save({ zone: ZONE, collection: ver.collection, id: ver.recordId, record: restored, source: 'mcp_app' });
-    recordJournal({
-      collection: ver.collection,
-      recordId: ver.recordId,
-      action: 'restore',
-      before: current,
-      after: restored,
-      summary: `Restored ${ver.collection}/${ver.recordId} from ${ver.id}`,
-    });
-    return okRes(
-      id,
-      `Restored ${ver.collection}/${ver.recordId} from ${ver.id}.`,
-      await collectSnapshot(restored.topic || null),
-    );
-  }
-  if (toolName === 'thoughtknot_app_delete') {
-    const col = String(args.collection || '');
-    if (!APP_WRITABLE_COLLECTIONS.has(col) || col === 'topics')
-      throw new Refusal('schema', `App delete not supported for collection: ${col}`);
-    if (LIVE_MISSION_STORES.includes(col)) assertLiveMissionWrite(col, sqlcipherAdapter, ctx.sqlcipherConfigured);
-    if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
-      if (!args.expectedEtag)
-        throw new Refusal(
-          'precondition',
-          `expectedEtag is required to delete live SQLCipher record ${col}/${String(args.id || '')}.`,
-        );
-      await sqlcipherAdapter.remove({
-        zone: ZONE,
-        store: col,
-        id: String(args.id || ''),
-        expectedEtag: String(args.expectedEtag),
-        reason: 'Deleted from ThoughtKnot',
-      });
-      return okRes(id, `Deleted ${col}/${String(args.id || '')} from encrypted SQLCipher.`, await collectSnapshot());
-    }
-    const before = store.get(ZONE, col, String(args.id || ''));
-    store.delete(ZONE, col, String(args.id || ''));
-    if (before)
-      recordJournal({
-        collection: col,
-        recordId: String(args.id || ''),
-        action: 'delete',
-        before,
-        after: null,
-        summary: `Deleted ${col}/${String(args.id || '')}`,
-      });
-    return okRes(id, `Deleted ${col}/${args.id}.`, await collectSnapshot());
   }
   return null;
 }

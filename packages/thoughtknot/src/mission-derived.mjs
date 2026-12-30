@@ -360,11 +360,14 @@ export function computeMissionDerived(
   };
 }
 
-/** Loads all 16 LIVE_MISSION_STORES from a SqliteMissionAdapter and computes the full derived payload. */
+/** Loads all 16 LIVE_MISSION_STORES from a SqliteMissionAdapter (or reuses preloadedStores) and computes derived. */
 export async function loadMissionDerivedFromAdapter(adapter, opts = {}) {
-  const stores = {};
-  for (const storeName of LIVE_MISSION_STORES) {
-    stores[storeName] = await adapter.list({ zone: 'research', store: storeName });
+  const { preloadedStores = null, ...derivedOpts } = opts;
+  const stores = preloadedStores && typeof preloadedStores === 'object' ? preloadedStores : {};
+  if (!preloadedStores) {
+    for (const storeName of LIVE_MISSION_STORES) {
+      stores[storeName] = await adapter.list({ zone: 'research', store: storeName });
+    }
   }
-  return computeMissionDerived(stores, opts);
+  return computeMissionDerived(stores, derivedOpts);
 }
