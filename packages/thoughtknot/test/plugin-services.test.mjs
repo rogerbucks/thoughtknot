@@ -277,7 +277,14 @@ test('install and rollback back up the vault the launch script names', (t) => {
     console.log(JSON.stringify(at > 0 ? { results: { research: { snapshot: 'research-1' } } } : { verified: true }));`,
   );
   const backupDir = path.join(dir, 'copies');
-  const opts = { sourceDir, releasesDir: path.join(mac.tmp, 'pool'), skipNpmInstall: true, ctx: mac.ctx, backupDir };
+  const opts = {
+    sourceDir,
+    releasesDir: path.join(mac.tmp, 'pool'),
+    skipNpmInstall: true,
+    ctx: mac.ctx,
+    backupDir,
+    home: mac.tmp,
+  };
   assert.equal(runInstall({ ...opts, tag: 'v1' }).backup.vault, live);
   runInstall({ ...opts, tag: 'v2' });
   runRollback(opts);
