@@ -11,30 +11,32 @@ ThoughtKnot is a local-first Tier 2 research and planning workspace (Node 24+, S
 
 All MCP tools operate strictly on `zone = "research"` (Tier 2). Any attempt to access `private/` is refused in code.
 
-### AI-callable MCP tools (21)
+### AI-callable MCP tools (23)
 
 | Goal | Tool | Notes |
 | --- | --- | --- |
 | Open the canvas UI | `open_thoughtknot` | Opens the live Tier 2 research ThoughtKnot canvas in the host app (`topic` optional). |
 | Discover collections & fields | `thoughtknot_list_types` | Inspect built-in types (`group`, `writableOnly`, `includeViews`), fields, enums, and views. Wave 2 (`#3232`) adds `detail: 'summary' \| 'full'` (default `'summary'`). |
-| List records in a collection | `thoughtknot_list` | Supports `collection`, optional `topic`, `limit` (1–500), and `offset`. Wave 2 (`#3232`) defaults to paginated responses (`limit: 50`, `offset`, `hasMore`). |
+| List records in a collection | `thoughtknot_list` | Supports `collection`, optional `topic`, `limit` (1–200), and `offset`. Defaults to paginated responses (`limit: 50`, `offset`, `hasMore`). |
 | Read one record | `thoughtknot_get` | Reads a single Tier 2 record by `collection` and `id`. |
 | Structured declarative query | `thoughtknot_core_query` | Uses `guard_v1` or `kv_v1` with explicit limit; raw SQL is banned. |
 | Full-text search | `thoughtknot_search` | Searches FTS5 across Tier 2 notes, OCR text, links, and goals (`query`, optional `collection`, `goalId`, `limit`). |
 | Read derived summaries | `thoughtknot_get_derived` | Fetches computed Mission totals, rollups, and proof metrics (`sections`, `today`, `cashFloor`). Wave 2 (`#3232`) adds optional `section` and `detail: 'summary' \| 'full'`. |
 | Compose a Publisher Page | `thoughtknot_compose_page` | Composes a multi-view Publisher Page using a built-in or custom preset (`pageId`, optional `presetId`) without mutating content. |
 | Propose a Publisher Page | `thoughtknot_propose_page` | Creates or updates a topic-scoped `pages` record and ordered `placements` (`title`, `placements` of `{ store, id, section?, at? }`, optional `id`, `topic`, `preset_id`, `summary`). Validates target records exist without mutating them and always stamps `trust_status: "not checked"`. |
+| Propose a Container | `thoughtknot_propose_container` | Creates or updates a Tier 2 container (`container`, `topic`, `page`, `note`, `section`, `mission`, `grouping`) with `default_layout` (`flow`, `spatial`, `columns`, `grid`, `tabs`, `table`, `chart`), optional `default_chrome` (`unbounded`, `whisper`, `boxed`), `nesting_style` (`flush`, `indented`), and atomic `children` placements. Never mutates canonical child records; stamps `trust_status: "not checked"` and `created_by_kind: "ai"`. |
+| Propose Container Placements | `thoughtknot_propose_placements` | Creates, reorders, or positions placements inside a container (`parent_id`, `placements`, optional `promoteParent`, `default_layout`, `mode`: `'upsert'` or `'replace_ai_only'`). Rejects missing children, self-loops, and cycles; `replace_ai_only` never deletes or overwrites human-created placements. |
 | Draft Mission from research | `thoughtknot_draft_mission` | Generates draft Mission goals, risks, and `derived_from` links from `official` research items (`topic`, `save`). All outputs stay `not checked`. |
 | Plan backwards from goals | `thoughtknot_workback_plan` | Read-only critical path, readiness, shared prerequisites, conflicts, and reviewable step proposals (`goalIds`, `targetDates`, `today`, `includeProposals`). |
 | Save reviewed work-back steps | `thoughtknot_workback_propose_steps` | Saves user-reviewed step proposals into Tier 2 `now` (`steps`, optional `topic`). Always stamps `trust_status: "not checked"` and refuses `official`. |
-| Propose a research note | `thoughtknot_propose_note` | Creates or updates a Tier 2 research note (`name`, optional `id`, `topic`, `note`, `goal_ids`, `properties`, `spans`, `x`, `y`), always `not checked`. |
+| Propose a research note | `thoughtknot_propose_note` | Creates or updates a Tier 2 research note (`name`, optional `id`, `topic`, `note`, `goal_ids`, `properties`, `spans`, `parent_id`, `order_idx`, `x`, `y`), automatically creates a real topic-container placement (or explicit `parent_id` placement), and always stamps `not checked`. |
 | Propose a connector | `thoughtknot_propose_connector` | Adds a semantic connector (`from`, `to`, `label`, optional `id`, `topic`, `why`, `routing_mode`), always `not checked`. |
 | Propose typed record(s) | `thoughtknot_propose_record` | Creates/updates one `record` or a batch `records` (max 50) in a writable Tier 2 collection. Always stamped `trust_status: "not checked"`; cannot set `official`. |
 | Run inbox intake | `thoughtknot_intake_run` | Processes `research/inbox/` (`collection`: `items`, `entities`, or `sources`; `ocrMode`: `none`, `mock`, or `omlx`; optional `topic`, `goalId`). |
 | Capture a shared reference | `thoughtknot_capture_reference` | Stores PDFs, emails, CSVs, or statements in `sources/` with SHA-256 / `email_message_id` dedupe (`not checked`). |
 | Cite a reference | `thoughtknot_cite_reference` | Links a research or planning record to a canonical `sources/` entry (`not checked`). |
 | Inspect Watchers | `thoughtknot_list_watchers` | Lists declarative Watchers and built-in starter templates. |
-| Save a Watcher | `thoughtknot_save_watcher` | Creates or updates a Watcher (`templateId` and/or `watcher`). Enforces HTTPS host allowlist and defaults `enabled: false`. **Host-approval gate:** AI calls cannot set `enabled: true` or change `allowed_hosts`, `email_to`, or `macos_notify` (requires local host UI approval; `email_to` is also checked against the host allowlist when configured). |
+| Save a Watcher | `thoughtknot_save_watcher` | Creates or updates a Watcher (`templateId` and/or `watcher`). Enforces HTTPS host allowlist and defaults `enabled: false`. **Host-approval gate:** AI calls cannot set `enabled: true` or change `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, or `working_ttl_days` (requires local host UI approval; `email_to` is also checked against the host allowlist when configured). |
 | Run Watchers | `thoughtknot_run_watcher` | Runs one Watcher (`watcherId`) or all due enabled Watchers (`force` optional) into `sources/` (`not checked`). |
 
 ### App-only MCP tools (8, `_meta.ui.visibility: ['app']`)
@@ -43,12 +45,36 @@ Reserved for the local UI host and not exposed to models directly: `thoughtknot_
 `thoughtknot_app_restore`, `thoughtknot_app_delete`, `thoughtknot_backup_status`, `thoughtknot_backup_now`,
 `thoughtknot_core_request`, and `thoughtknot_test_connection`.
 
+### Canonical model: Elements vs. Containers-with-Layouts vs. Lenses
+
+ThoughtKnot enforces `Content != Placement != Layout`:
+
+- **Elements (`role="element"`):** reusable canonical records (`note`, `items`, `media`). A note can live in multiple
+  containers or groupings simultaneously via separate placement rows.
+- **Containers-with-Layouts (`role="container"`):** `topic` (defaults to `spatial`), `page`, `section`, `mission`,
+  `grouping`, or promoted notes/items (defaults to `flow`). Change presentation using `default_layout` (`flow`,
+  `spatial`, `columns`, `grid`, `tabs`, `table`, `chart`), `default_chrome` (`unbounded`, `whisper`, `boxed`), and
+  `nesting_style` (`flush`, `indented`) without altering child content.
+- **Lenses (`role="lens"`):** live query views (`livelists`) that keep `content_json` empty (`{}`).
+- **Note-to-container promotion & non-destructive reuse:** pass `promoteParent: true` to `thoughtknot_propose_placements`
+  (or call `promoteNodeToContainer`) to turn a `note` or `items` element into a container while preserving `content_json`,
+  `trust_status`, `verified_at`, and `rev`. Removing a placement from a grouping or narrative container removes only the
+  placement — never the underlying element.
+- **Human-placement protection:** when iterating on AI-authored layouts, use `mode: "replace_ai_only"` in
+  `thoughtknot_propose_placements`. It removes stale AI placements while refusing to delete or overwrite any
+  human-created placement.
+
 ### Recommended workflow
 
-1. Call `thoughtknot_list_types` (use `detail: 'summary'` first once Wave 2 `#3232` lands, then `'full'` for field shapes) to confirm exact collection ids and writable fields.
+1. Call `thoughtknot_list_types` (use `detail: 'summary'` first, then `'full'` for field shapes) to confirm exact collection ids and writable fields.
 2. Read existing context with `thoughtknot_search`, `thoughtknot_list` (paginate with `limit`/`offset`), `thoughtknot_get`, `thoughtknot_core_query`, `thoughtknot_get_derived`, or `thoughtknot_workback_plan`.
-3. Write proposals with `thoughtknot_propose_record`, `thoughtknot_propose_note`, `thoughtknot_propose_connector`, `thoughtknot_workback_propose_steps`, `thoughtknot_capture_reference`, or `thoughtknot_cite_reference`.
-4. Leave trust promotion and sensitive watcher settings (`enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`) to a human in the local host UI (**Confirm Official** / host-approved save).
+3. To author cohesive topic narratives:
+   - Ensure or create the topic container (`kind: "topic"`, `default_layout: "spatial"`).
+   - Propose canonical elements with `thoughtknot_propose_note` / `thoughtknot_propose_record` (notes auto-create real topic placements).
+   - Compose narrative or grouping containers with `thoughtknot_propose_container` (atomic ordered `children` and chosen `default_layout` such as `flow`, `grid`, or `tabs`).
+   - Reuse elements across containers and refine ordering with `thoughtknot_propose_placements` using `mode: "replace_ai_only"` so human-created placements stay intact.
+   - Use `thoughtknot_propose_page` for curated topic pages with section headers.
+4. Leave trust promotion (`official`) and sensitive watcher settings (`enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, `working_ttl_days`) to a human in the local host UI (**Confirm Official** / host-approved save).
 
 ## 2. Extending ThoughtKnot
 
@@ -77,8 +103,8 @@ Keep `packages/thoughtknot/README.md`, `packages/thoughtknot/GUIDE.md`, `docs/ag
 ## 3. Hard invariants
 
 - **Tier 1 isolation:** `private/` and `private.sqlite` stay strictly local on disk (`mode 0600`), unlocked only in RAM while in use, and checkpoint/zeroize WAL/SHM sidecars on clean lock/exit. Never expose Tier 1 records over MCP or cloud tools.
-- **Human-only trust gate:** Every AI-created record, relation, citation, work-back step, or watcher output must stay `trust_status: "not checked"`. Only a human Confirm action in the local host bar promotes a record to `official`.
-- **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, or `macos_notify` unless performed by a human in the local host UI.
+- **Human-only trust gate:** Every AI-created container, placement, record, relation, citation, work-back step, or watcher output must stay `trust_status: "not checked"` with `created_by_kind: "ai"`. Only a human Confirm action in the local host bar promotes a record to `official`.
+- **Watcher authoring gate:** `thoughtknot_save_watcher` refuses AI edits to `enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, or `working_ttl_days` unless performed by a human in the local host UI.
 - **Module and function size caps:** Keep every file under `packages/thoughtknot/src/` at `<= 385` lines and functions at `<= 100` lines.
 - **DOM and security hygiene:** Zero `innerHTML`, `outerHTML`, or `insertAdjacentHTML`; zero `window.prompt(`. Keep strict CSP directives (`frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`).
 - **Branding and public safety:** Zero user-visible legacy `"Studio"` copy, zero absolute home-folder paths, zero emails/phones/card numbers, and zero personal data in code, tests, docs, or commits.

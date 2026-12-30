@@ -97,7 +97,7 @@ engine, migrations, backup CLI, and tests check each change for you.
     `temp_store = MEMORY`, `mmap_size = 0`, `secure_delete = ON`). Its key lives only in RAM while unlocked via
     `PrivateKeyRing`; clean lock/close verifies `wal_checkpoint(TRUNCATE)` before zeroizing `-wal` and `-shm` sidecars
     (`zeroizeSidecars`). Tier 1 never crosses MCP or cloud tools.
-- **Version every schema change:** Add numbered `.sql` files under `packages/thoughtknot/src/migrations/` (`001`–`004`)
+- **Version every schema change:** Add numbered `.sql` files under `packages/thoughtknot/src/migrations/` (`001`–`006`)
   and run them through `applyMigrations` in
   [packages/thoughtknot/src/sqlite-migrations.mjs](../../packages/thoughtknot/src/sqlite-migrations.mjs). Migrations
   enforce SHA-256 checksum drift detection in `vault_meta` and create pre-migration encrypted `VACUUM INTO` snapshots
@@ -117,6 +117,36 @@ engine, migrations, backup CLI, and tests check each change for you.
   vault FTS caches (`research/.cache/thoughtknot.sqlite` and `:memory:` for `private/`), never for primary SQLCipher 4
   vaults. `src/fastmail-intake.mjs` routes to `SqliteVaultStore` when local `research.sqlite` exists, while
   `src/intake-cli.mjs` still uses legacy `VaultStore` JSON storage with SQLite mirroring.
+
+## Content model & container authoring
+
+ThoughtKnot separates canonical data from arrangement (`Content != Placement != Layout`) across `THOUGHTKNOT_TOOLS`
+(**31 total: 23 AI-callable, 8 app-only**):
+
+- **Three roles (`006_container_roles.sql`):**
+  - **Elements (`role="element"`):** reusable content records (`note`, `items`, `media`). Creating a note via
+    `thoughtknot_propose_note` automatically creates a real topic-container placement (`placement-auto.mjs`).
+  - **Containers-with-Layouts (`role="container"`):** `topic` (default layout `spatial`), `page`, `section`, `mission`,
+    `grouping`, or promoted notes/items (default layout `flow`). Supported `default_layout` modes: `flow`, `spatial`,
+    `columns`, `grid`, `tabs`, `table`, `chart`; optional `default_chrome` (`unbounded`, `whisper`, `boxed`) and
+    `nesting_style` (`flush`, `indented`).
+  - **Lenses (`role="lens"`):** live query views (`livelists`) with empty `content_json` (`{}`).
+- **Promotion & non-destructive reuse:** `promoteNodeToContainer` (or `promoteParent: true` in
+  `thoughtknot_propose_placements`) upgrades only `note`/`items` elements to `role="container"` while preserving
+  `content_json`, `trust_status`, `verified_at`, and `rev`. Elements can be placed in multiple containers/groupings at
+  once; removing a placement deletes only the placement row, never the underlying element.
+- **MCP authoring tools:**
+  - `thoughtknot_propose_container`: creates or updates a container and optional atomic child placements without
+    mutating canonical child records. Validates children exist, rejects self-loops and cycles, and always stamps
+    `trust_status: "not checked"` and `created_by_kind: "ai"`.
+  - `thoughtknot_propose_placements`: creates, reorders, or positions placements in a container (`mode: "upsert"` or
+    `"replace_ai_only"`). `replace_ai_only` never deletes or overwrites human-created placements.
+  - `thoughtknot_propose_page`: authors curated topic-scoped `pages` records plus ordered placements without mutating
+    underlying content.
+- **Safety & trust gates:** Tier 1 (`private/`) references are rejected, `official` is refused for AI actors (and
+  substantive AI updates demote previously `official` containers to `not checked`), and `thoughtknot_save_watcher`
+  blocks AI edits to `enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, or `working_ttl_days`
+  without local human approval.
 
 ## Where things live
 

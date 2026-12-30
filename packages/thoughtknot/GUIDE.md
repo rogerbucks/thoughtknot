@@ -7,16 +7,17 @@ both a local web app (PWA) and a Tier 2 Antigravity MCP App, using `@simplewebau
 ## Where things live
 
 - `src/`: Node 24 server, Tier-split SQLCipher 4 engine (`sqlite-engine.mjs`, `sqlite-migrations.mjs`,
-  `sqlite-vault-store.mjs`, `key-ring.mjs`, `blob-store.mjs`), online encrypted `VACUUM INTO` backups and recovery
-  (`vault-backup.mjs`, `backup-restore.mjs`, `backup-cli.mjs`, `db-rehearsal.mjs`), curated Publisher Pages
-  (`publisher.mjs`, `publisher-mcp.mjs` with `thoughtknot_propose_page`), and declarative Type & Field
-  Registry (47 collections, 16 live Mission stores read/write including `glossary` parity). Also holds legacy JSON
-  sealing (`intake-cli.mjs` retains JSON fallback, while `fastmail-intake.mjs` routes to `SqliteVaultStore` when local
-  `research.sqlite` exists), canonical bundle export/import (`exit-hatch.mjs`, v1→v2 upcast), backup import routing
-  (`backup-import.mjs`), connector routing, oMLX Vision, and `mcp-server.mjs`.
+  `sqlite-vault-store.mjs`, `key-ring.mjs`, `blob-store.mjs`), canonical container/placement invariants
+  (`core-constraints.mjs`, `placement-auto.mjs`, `mcp-container-tools.mjs`, `mcp-container-tools-schema.mjs`), online
+  encrypted `VACUUM INTO` backups and recovery (`vault-backup.mjs`, `backup-restore.mjs`, `backup-cli.mjs`,
+  `db-rehearsal.mjs`), curated Publisher Pages (`publisher.mjs`, `publisher-mcp.mjs` with `thoughtknot_propose_page`),
+  and declarative Type & Field Registry (47 collections, 16 live Mission stores read/write including `glossary` parity).
+  Also holds legacy JSON sealing (`intake-cli.mjs` retains JSON fallback, while `fastmail-intake.mjs` routes to
+  `SqliteVaultStore` when local `research.sqlite` exists), canonical bundle export/import (`exit-hatch.mjs`, v1→v2
+  upcast), backup import routing (`backup-import.mjs`), connector routing, oMLX Vision, and `mcp-server.mjs`.
 - `src/migrations/`: Versioned SQLCipher 4 DDL migrations (`001_init.sql`, `002_node_tags.sql`,
-  `003_nodes_fts_integrity.sql`, `004_scale_indexes.sql`), protected by SHA-256 checksums in `vault_meta` and
-  pre-migration encrypted snapshots on existing databases.
+  `003_nodes_fts_integrity.sql`, `004_scale_indexes.sql`, `005_working_trust_tier.sql`, `006_container_roles.sql`),
+  protected by SHA-256 checksums in `vault_meta` and pre-migration encrypted snapshots on existing databases.
 - `web/`: `/` (`index.html`) serves local host auth, Tier 1 unlock/lock, and Confirm; `/app` (`mcp-shell.html`,
   `mcp-app.js`) serves the unified Tier 2 shell shared with the Antigravity MCP App until `#3161` converges them. On
   `/app`, `#hostAuthBar` stays hidden by default and reveals when `window.__tkHostApi` is injected; `{{BRIDGE_JS}}` is
@@ -39,9 +40,30 @@ node packages/thoughtknot/src/backup-cli.mjs restore --from /path/to/backups/res
 node packages/thoughtknot/src/db-rehearsal.mjs --vault /path/to/vault
 ```
 
+## Content model: Elements, Containers & Lenses
+
+ThoughtKnot enforces `Content != Placement != Layout`:
+
+- **Elements (`role="element"`):** reusable canonical content (`note`, `items`, `media`). Saving a note via
+  `thoughtknot_propose_note` automatically creates a real placement in its topic container (or explicit `parent_id`).
+- **Containers-with-Layouts (`role="container"`):** `topic`, `page`, `section`, `mission`, `grouping`, or promoted
+  notes/items with `default_layout` (`flow`, `spatial`, `columns`, `grid`, `tabs`, `table`, `chart`), optional
+  `default_chrome` (`unbounded`, `whisper`, `boxed`), and `nesting_style` (`flush`, `indented`).
+- **Lenses (`role="lens"`):** live query views (`livelists`) that hold no inline `content_json` (`{}`).
+- **Non-destructive reuse & promotion:** the same element can appear in multiple containers or groupings via separate
+  placements. Removing a placement removes only the grouping reference, never the underlying element. Promoting a `note`
+  or `items` element (`promoteNodeToContainer` / `promoteParent: true`) preserves `content_json`, `trust_status`,
+  `verified_at`, and `rev`.
+- **MCP authoring (`THOUGHTKNOT_TOOLS`: 23 AI-callable, 8 app-only):** use `thoughtknot_propose_container` to author
+  narrative containers with atomic child placements, `thoughtknot_propose_placements` (`mode: "upsert"` or
+  `"replace_ai_only"`) to reorder/position children safely without overwriting human placements, and
+  `thoughtknot_propose_page` to publish curated topic pages.
+
 ## Rules
 
 - Tier 1 (`private.sqlite`) never crosses the MCP server or cloud tools; it unlocks only locally in RAM and zeroizes
   WAL/SHM sidecars on clean lock or exit.
-- AI proposals are always stamped `trust_status: "not checked"`. Raising a record to `official` requires a human
-  Confirm action in the local host bar.
+- AI proposals are always stamped `trust_status: "not checked"` and `created_by_kind: "ai"` (never `official`).
+  Raising a record to `official` requires a human Confirm action in the local host bar.
+- In `thoughtknot_propose_placements`, `mode: "replace_ai_only"` only replaces or removes AI-created placements;
+  human-created placements are always preserved.
