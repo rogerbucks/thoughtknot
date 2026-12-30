@@ -242,19 +242,23 @@
     }
 
     if (els.globalInkOverlay) {
+      const toOverlayPoint = (ev) => {
+        const r = els.globalInkOverlay.getBoundingClientRect();
+        const rawZoom = window.__TK_UI_PREFS__?.getPrefs?.().uiZoom || 1;
+        const zoom = Number.isFinite(Number(rawZoom)) && Number(rawZoom) > 0 ? Number(rawZoom) : 1;
+        return [Math.round((ev.clientX - r.left) / zoom), Math.round((ev.clientY - r.top) / zoom)];
+      };
       els.globalInkOverlay.addEventListener('pointerdown', (ev) => {
         if (!inkActive) return;
         ev.preventDefault();
         ev.stopPropagation();
-        const r = els.globalInkOverlay.getBoundingClientRect();
-        activeStroke = [[Math.round(ev.clientX - r.left), Math.round(ev.clientY - r.top)]];
+        activeStroke = [toOverlayPoint(ev)];
         if (els.globalInkOverlay.setPointerCapture) els.globalInkOverlay.setPointerCapture(ev.pointerId);
         syncOverlay();
       });
       els.globalInkOverlay.addEventListener('pointermove', (ev) => {
         if (!activeStroke) return;
-        const r = els.globalInkOverlay.getBoundingClientRect();
-        activeStroke.push([Math.round(ev.clientX - r.left), Math.round(ev.clientY - r.top)]);
+        activeStroke.push(toOverlayPoint(ev));
         syncOverlay();
       });
       els.globalInkOverlay.addEventListener('pointerup', () => {

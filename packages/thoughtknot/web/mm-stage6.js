@@ -17,16 +17,14 @@
     historyRawJson: false,
   };
 
-  const CONTEXT_MODES = [
-    ['dashboard', '📊 Dashboard'],
-    ['mission', '🧭 Strategy'],
-    ['canvas', '📦 All Notes & Containers'],
-    ['plan', '📅 Plan & Execute'],
-    ['finance', '💳 Finance'],
-    ['governance', '⚠ Governance'],
-    ['research', '🔬 Research'],
-    ['all', '🌐 Full Mission'],
-  ];
+  function getContextModes() {
+    const reg = window.__TK_VIEW_REGISTRY__;
+    if (reg && typeof reg.getContextModes === 'function') return reg.getContextModes();
+    return [
+      ['dashboard', '📊 Dashboard'],
+      ['all', '🌐 Full Mission'],
+    ];
+  }
 
   /** Widget 1: Document Brief/Dossier Toolbar + In-Context Scope + Auto TOC + Compare Split-Pane */
   function renderPublishControlsCard({
@@ -40,8 +38,9 @@
     onBack,
     onSelect,
   }) {
-    const ctxMeta = CONTEXT_MODES.find((c) => c[0] === publishContext) || CONTEXT_MODES[0];
-    const backMeta = CONTEXT_MODES.find((c) => c[0] === backLens) || CONTEXT_MODES[0];
+    const contextModes = getContextModes();
+    const ctxMeta = contextModes.find((c) => c[0] === publishContext) || contextModes[0];
+    const backMeta = contextModes.find((c) => c[0] === backLens) || contextModes[0];
     const card = mk('section', 'mm-card tk-pub-edit-chrome');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
@@ -92,7 +91,7 @@
     ctxRow.style.marginBottom = '10px';
     ctxRow.appendChild(mk('span', 'mm-micro', 'Context:'));
     const ctxPill = mk('div', 'mm-mode-pill');
-    for (const [cid, clbl] of CONTEXT_MODES) {
+    for (const [cid, clbl] of contextModes) {
       const b = mk('button', publishContext === cid ? 'active' : '', clbl);
       b.type = 'button';
       b.onclick = () => {

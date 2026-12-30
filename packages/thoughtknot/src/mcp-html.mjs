@@ -1,21 +1,30 @@
 // MCP App HTML assembly, Arbux font inlining, and portable user config/Keychain loaders.
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildStage2CssBundle, buildStage2JsBundle } from './mcp-stage2-bundle.mjs';
+import {
+  buildStage2CssBundle,
+  buildStage2JsBundle,
+  STAGE2_CSS_FILES,
+  STAGE2_JS_MODULES,
+} from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROUTER_PATH = path.resolve(THIS_DIR, 'router.mjs');
 const TYPE_REGISTRY_DEFS_PATH = path.resolve(THIS_DIR, 'type-registry-defs.mjs');
 const TYPE_REGISTRY_PATH = path.resolve(THIS_DIR, 'type-registry.mjs');
+const VIEW_REGISTRY_PATH = path.resolve(THIS_DIR, 'view-registry.mjs');
 const WORKBACK_GRAPH_PATH = path.resolve(THIS_DIR, 'workback-graph.mjs');
 const WORKBACK_CORE_PATH = path.resolve(THIS_DIR, 'workback-planner.mjs');
 const MCP_SHELL_PATH = path.resolve(THIS_DIR, '..', 'web', 'mcp-shell.html');
 const MCP_APP_JS_PATH = path.resolve(THIS_DIR, '..', 'web', 'mcp-app.js');
+const HTML_CACHE_MAX = 16;
 const _fontCssCache = new Map();
+const _htmlCache = new Map();
 
 export const APP_URI = 'ui://thoughtknot/app.html';
 export const SERVER_INFO = Object.freeze({ name: 'thoughtknot', version: '0.1.0' });
@@ -39,6 +48,11 @@ function inlineTypeRegistry() {
   const defs = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_DEFS_PATH, 'utf8'));
   const reg = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_PATH, 'utf8'));
   return `(function () {\n${defs}\n${reg}\n  window.__TK_TYPE_REGISTRY__ = { BUILTIN_TYPES, registerDataType, getTypeDef, listTypes, deriveCollectionLists, buildDefaultRecord, extractSearchableText, getQueryableFieldKeys };\n})();`;
+}
+
+function inlineViewRegistry() {
+  const reg = stripEsmModule(fs.readFileSync(VIEW_REGISTRY_PATH, 'utf8'));
+  return `(function () {\n${reg}\n  window.__TK_VIEW_REGISTRY__ = { BUILTIN_VIEWS, registerView, getViewDef, listViews, getContextModes, getLensLabels };\n})();`;
 }
 
 function inlineWorkbackCore() {
@@ -97,8 +111,66 @@ const SCRIPT_SLOTS = [
   ['{{FLOATING_NOTE_JS}}', 'floating-note-composer.js'],
 ];
 
+const STATIC_CSS_FILES = [
+  'mcp-shell.html',
+  'mission-theme.css',
+  'mm-chrome.css',
+  'publisher.css',
+  'settings-dialog.css',
+  'mcp-app.js',
+];
+
+const SRC_BUNDLE_PATHS = [
+  ROUTER_PATH,
+  TYPE_REGISTRY_DEFS_PATH,
+  TYPE_REGISTRY_PATH,
+  VIEW_REGISTRY_PATH,
+  WORKBACK_GRAPH_PATH,
+  WORKBACK_CORE_PATH,
+  MCP_SHELL_PATH,
+  MCP_APP_JS_PATH,
+];
+
+function computeSourcesVersionKey(baseWeb) {
+  let maxMtime = 0;
+  let totalSize = 0;
+  let fileCount = 0;
+  const checkPath = (fp) => {
+    try {
+      const st = fs.statSync(fp);
+      if (st.mtimeMs > maxMtime) maxMtime = st.mtimeMs;
+      totalSize += st.size;
+      fileCount += 1;
+    } catch {
+      // Optional asset missing.
+    }
+  };
+  for (const fp of SRC_BUNDLE_PATHS) checkPath(fp);
+  for (const f of STATIC_CSS_FILES) checkPath(path.join(baseWeb, f));
+  for (const f of STAGE2_CSS_FILES) checkPath(path.join(baseWeb, f));
+  for (const f of STAGE2_JS_MODULES) checkPath(path.join(baseWeb, f));
+  for (const [, f] of SCRIPT_SLOTS) checkPath(path.join(baseWeb, f));
+  checkPath(path.join(baseWeb, 'fonts', 'ArbuxSans-Variable.woff2'));
+  checkPath(path.join(baseWeb, 'fonts', 'ArbuxMono-Variable.woff2'));
+  return `${maxMtime}:${fileCount}:${totalSize}`;
+}
+
+function hashBridgeJs(mcpBridgeJs) {
+  return crypto
+    .createHash('sha256')
+    .update(String(mcpBridgeJs || ''))
+    .digest('hex');
+}
+
 export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
   const baseWeb = webDir ? path.resolve(webDir) : path.resolve(THIS_DIR, '..', 'web');
+  const bridgeText = String(mcpBridgeJs || '');
+  const versionKey = computeSourcesVersionKey(baseWeb);
+  const bridgeHash = hashBridgeJs(bridgeText);
+  const cacheKey = `${baseWeb}\0${versionKey}\0${bridgeHash}`;
+  const cached = _htmlCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
   const readOpt = (fp) => (fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : '');
   let html = readOpt(path.join(baseWeb, 'mcp-shell.html')) || readOpt(MCP_SHELL_PATH);
 
@@ -117,10 +189,23 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     html = html.replace(token, () => escapeHtmlScript(readOpt(path.join(baseWeb, file))));
   }
   const appJs = escapeHtmlScript(readOpt(path.join(baseWeb, 'mcp-app.js')) || readOpt(MCP_APP_JS_PATH));
-  return html
+  html = html
     .replace('{{TYPE_REGISTRY_JS}}', () => escapeHtmlScript(inlineTypeRegistry()))
-    .replace('{{APP_JS}}', () => appJs)
-    .replace('{{BRIDGE_JS}}', () => escapeHtmlScript(mcpBridgeJs));
+    .replace('{{VIEW_REGISTRY_JS}}', () => escapeHtmlScript(inlineViewRegistry()))
+    .replace('{{APP_JS}}', () => appJs);
+
+  if (bridgeText.trim()) {
+    html = html.replace('{{BRIDGE_JS}}', () => escapeHtmlScript(bridgeText));
+  } else {
+    html = html.replace(/<script>\s*\{\{BRIDGE_JS\}\}\s*<\/script>\s*/, '').replace('{{BRIDGE_JS}}', '');
+  }
+
+  if (_htmlCache.size >= HTML_CACHE_MAX) {
+    const oldestKey = _htmlCache.keys().next().value;
+    if (oldestKey !== undefined) _htmlCache.delete(oldestKey);
+  }
+  _htmlCache.set(cacheKey, html);
+  return html;
 }
 
 export function expandHome(filePath, homeDir = os.homedir()) {
