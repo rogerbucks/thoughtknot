@@ -141,6 +141,10 @@ const CHANGES = {
     fx.mac.post('/view-overrides', { target_container_id: 'jobs', name: 'Mine', layout_mode: 'grid' }),
   'a deleted note that holds others': (fx) => fx.mac.del('/nodes/jobs'),
   'a timeline': (fx) => fx.mac.post('/timelines', { container_id: 'jobs', name: 'Tour' }),
+  'items put in a group': (fx) =>
+    fx.mac.post('/groups', { parent_id: 'jobs', places: ['jobs-seeds', 'jobs-gate'].map((id) => ({ id, rev: 1 })) }),
+  'a note made a group': (fx) => fx.mac.post('/groups/convert', { id: 'gate', to: 'group', expected_rev: 1 }),
+  'a group taken apart': (fx) => fx.mac.del('/nodes/steps'),
   'several requests that are one action': async (fx) => {
     const { node } = await fx.mac.post(
       '/nodes',
@@ -155,6 +159,13 @@ const CHANGES = {
 for (const [what, change] of Object.entries(CHANGES)) {
   test(`undo and redo ${what}, twice over`, async (t) => {
     const fx = start(t);
+    if (what === 'a group taken apart') {
+      const group = { id: 'steps', role: 'container', kind: 'section', title: 'steps', topic: 'garden' };
+      fx.repo.createNode(group);
+      fx.repo.createPlacement({ parent_id: 'jobs', child_id: 'steps', order_idx: 2.5 });
+      fx.repo.createPlacement({ parent_id: 'steps', child_id: 'shed', order_idx: 0 });
+      fx.repo.createPlacement({ parent_id: 'steps', child_id: 'diary', order_idx: 1 });
+    }
     const before = fx.showing();
     await change(fx);
     const after = fx.showing();
@@ -684,4 +695,22 @@ test('undoing an add names what was put on the item since, and asks nothing once
   await fx.phone.go('undo');
   await fx.phone.go('undo');
   assert.equal((await fx.mac.go('undo')).status, 'done');
+});
+
+test('a line that was rubbed out and brought back is part of its drawing, and one drawn later is not', async (t) => {
+  const fx = start(t);
+  const { stroke_ids: lines } = await fx.mac.post('/ink/annotate', {
+    target_id: 'gate',
+    strokes: [stroke, { ...stroke, seq: 2 }],
+  });
+  const [{ ink_node_id }] = listInkStrokes(fx.db);
+  await fx.mac.del(`/ink-strokes/${lines[0]}`);
+  await fx.mac.go('undo');
+  const { step } = (await fx.mac.get('/steps')).undo;
+  await fx.phone.post('/ink-strokes', { strokes: [{ ...stroke, ink_node_id, seq: 3 }] });
+  const asked = await fx.mac.post('/steps/undo', { step });
+  assert.deepEqual([asked.status, asked.parts?.[0].now], ['changed', 'a line']);
+  await fx.phone.go('undo');
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.equal(listInkStrokes(fx.db).length, 0);
 });

@@ -23,6 +23,7 @@ import { freezeContainerSnapshot, getSnapshot, listSnapshots } from './core-repo
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
+import { handleCoreGroupRoutes } from './server-core-group-routes.mjs';
 import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -365,6 +366,7 @@ const ROUTE_HANDLERS = [
   handleSurfaceRoutes,
   handleCoreRevisionRoutes,
   handleCoreStepRoutes,
+  handleCoreGroupRoutes,
   handleCoreSlice5Routes,
 ];
 

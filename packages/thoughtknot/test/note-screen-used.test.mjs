@@ -2,7 +2,9 @@
 // Where an item is used, and items that share a name, pressed on the real screen (#3359).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { namesakes, pathOf, tellApart, usesOf } from '../web/note-screen-used.js';
+import { renderSearchFilterBar } from '../web/search-filter-ui.js';
+import { namesakes, partNote, pathOf, tellApart, tellApartIfNeeded, usesOf } from '../web/note-screen-used.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const wait = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -185,4 +187,50 @@ test('a note given the name of something inside it says that it is inside', asyn
   fx.byKey('title').onblur();
   await wait(20);
   assert.match(fx.said(), /Another item is called "diary", inside this note/);
+});
+
+test('the warning about a shared note is given again the next time the note is opened', async (t) => {
+  const fx = await open(t, 'jobs');
+  fx.repo.createPlacement({ id: 'x', parent_id: 'allotment', child_id: 'jobs' });
+  await fx.ws.load();
+  const line = () => fx.all().find((el) => /This note is in 2 notes/.test(el._text || ''));
+  fx.byKey('title').onfocus();
+  const said = line();
+  assert.ok(said);
+  said._text = '';
+  fx.byKey('title').onfocus();
+  assert.ok(!line(), 'only once while it is open');
+  await fx.ws.focusContainer('garden');
+  await fx.ws.focusContainer('jobs');
+  fx.byKey('title').onfocus();
+  assert.ok(line());
+});
+
+test('a list that can not hold everything says that some may be missing', () => {
+  const local = { nodes: [], edges: [], placements: [] };
+  assert.equal(partNote(local), '');
+  assert.match(partNote({ ...local, edges: Array(1000).fill({}) }), /some may be missing/);
+});
+
+test('a search result says where it is when another item has its name', () => {
+  const doc = makeFakeDoc();
+  const targetEl = doc.createElement('div');
+  const local = {
+    nodes: [node('jobs', 'Jobs'), node('home', 'Home'), node('c1', 'Costs'), node('c2', 'Costs'), node('d', 'Diary')],
+    placements: [place('jobs', 'c1'), place('home', 'c2')],
+  };
+  const matches = local.nodes.slice(2).map((n) => ({ node: n }));
+  renderSearchFilterBar({
+    doc,
+    targetEl,
+    params: { q: 'o', expanded: true },
+    evaluation: { active: true, count: 3, matches },
+    callbacks: { tellApart: (n) => tellApartIfNeeded(local, n) },
+  });
+  const all = (el) => el.children.flatMap((c) => [c, ...all(c)]);
+  const chips = all(targetEl).filter((el) => /tk-search-hit-chip/.test(el.className));
+  assert.deepEqual(
+    chips.map((c) => c.textContent),
+    ['Costs (note, in Jobs)', 'Costs (note, in Home)', 'Diary (note)'],
+  );
 });

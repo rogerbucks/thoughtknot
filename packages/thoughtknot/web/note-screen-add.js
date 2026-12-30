@@ -3,7 +3,7 @@
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
-import { namesakes, tellApart, whereItIs } from './note-screen-used.js';
+import { namesakes, partNote, tellApart, whereItIs } from './note-screen-used.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -128,6 +128,7 @@ function renderNamed(ctx, list, name, run) {
   }
   const make = () => run(() => createThing(ctx, 'create_element', { kind: 'note', title: name }));
   row({ key: 'add-named', label: same.length > 0 ? 'Make another' : `New note: ${name}`, run: make });
+  if (partNote(local)) list.appendChild(mk(doc, 'p', 'tk-nm-note', partNote(local)));
   const others = usable.filter((n) => !same.includes(n)).slice(0, MAX_NAMED);
   if (others.length === 0) return;
   list.appendChild(menuHeading(doc, 'Already in ThoughtKnot'));

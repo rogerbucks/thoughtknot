@@ -105,7 +105,8 @@ export function mapLegacyPlacement(p) {
 function resolveVaultRole(collection, checked, existing) {
   const baseRole = roleForCollection(collection);
   if (baseRole === 'lens') return 'lens';
-  if (checked.role === 'container') return 'container';
+  // A page that was opened before a note became a titled group still says what it was.
+  if (checked.role === 'container' || existing?.kind === 'section') return 'container';
   if (checked.role === 'element') return 'element';
   if (existing?.role === 'container') return 'container';
   return baseRole;
