@@ -32,6 +32,7 @@ import {
   INTAKE_COLLECTIONS,
   SUPPORTED_EXTENSIONS,
   detectMediaKind,
+  flagSuspectText,
   ensureDir,
   shouldSkipEntry,
   slugifyStem,
@@ -210,6 +211,7 @@ async function ingestValidatedFile(ctx, validation) {
   const storedAsset = storeAssetFile(store, zone, { sha256, filename: name, ext: meta.ext, kind: meta.kind, buf });
   const sourceRel = storedAsset.rel;
   const rep = await extractRepresentations({ ...ctx, id, meta, buf, text, sha256, sourceRel, nowIso });
+  flagSuspectText(rep.noteBody, rep.intakeMeta, rep.displayKeys);
   if (folder) rep.intakeMeta.folder = folder;
   const isTopicScoped = collection === 'items' || collection === 'sources';
   const classification = {
