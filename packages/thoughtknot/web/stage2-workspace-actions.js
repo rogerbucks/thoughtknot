@@ -13,6 +13,7 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
+import { tellApartIfNeeded } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 function safePropsObj(raw) {
@@ -133,6 +134,7 @@ export function renderFocusSection(ctx) {
         local.selectedNodeId = id;
         renderStage();
       },
+      tellApart: (node) => tellApartIfNeeded(local, node),
     },
   });
 
@@ -293,10 +295,9 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
   const patchNode = async (id, patch) => {
     const n = nodesById.get(id);
     if (!n) return;
-    await api(`${coreBase()}/nodes/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: { expected_rev: n.rev, patch },
-    });
+    await ctx.asStep(() =>
+      api(`${coreBase()}/nodes/${encodeURIComponent(id)}`, { method: 'PATCH', body: { expected_rev: n.rev, patch } }),
+    );
     await loadStage();
   };
   return {
@@ -347,15 +348,18 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     onDropCapture: (plan) => ctx.asStep(() => handleDropCapture(ctx, plan)),
     onTearOffTab: async (plan) => {
       if (String(plan.placementId || '').startsWith('virtual-root-')) return;
-      await api(`${coreBase()}/placements/${encodeURIComponent(plan.placementId)}`, {
-        method: 'PATCH',
-        body: { expected_rev: plan.expectedRev, patch: plan.placementPatch },
-      });
+      await ctx.asStep(() =>
+        api(`${coreBase()}/placements/${encodeURIComponent(plan.placementId)}`, {
+          method: 'PATCH',
+          body: { expected_rev: plan.expectedRev, patch: plan.placementPatch },
+        }),
+      );
       await loadStage();
       setStatus('The tab is now beside the others.');
     },
     onDropCardToTab: async (plan) => {
-      await api(`${coreBase()}/placements`, { method: 'POST', body: plan.newPlacementPayload });
+      const body = plan.newPlacementPayload;
+      await ctx.asStep(() => api(`${coreBase()}/placements`, { method: 'POST', body }));
       await loadStage();
       setStatus('Added it as a tab.');
     },

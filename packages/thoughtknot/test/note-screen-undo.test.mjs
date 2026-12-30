@@ -19,6 +19,15 @@ const retitle = async (fx, title) => {
   fx.byKey('title').onblur();
   await new Promise((resolve) => setTimeout(resolve, 5));
 };
+/** Drops words on a note and does something else at once. Answers with the log's name for the drop. */
+const dropBeside = async (fx, frame, act) => {
+  const dataTransfer = { getData: (type) => (type === 'text/plain' ? 'Compost needs turning' : ''), types: [] };
+  frame.dispatch('drop', { dataTransfer });
+  await act();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const { changes } = await fx.api(`${HERE}/steps/changes?by=${fx.device}`);
+  return changes.find((one) => /Compost/.test(one.label));
+};
 const row = (fx, key) =>
   fx
     .all(fx.byKey(key))
@@ -207,4 +216,17 @@ test('beside an assistant, undoing something that was added says where it is, an
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.match(fx.said(), /Undone: .*You can put it back from the Bin\./);
   assert.equal(fx.toastButton('Redo'), undefined);
+});
+
+test('a title saved while something dropped is still being saved is a change of its own', async (t) => {
+  const fx = await open(t);
+  const all = () => fx.db.db.prepare('SELECT count(*) AS n FROM nodes WHERE deleted_at IS NULL').get().n;
+  const before = all();
+  const frame = fx.all().find((el) => el.dataset.nodeId === 'garden' && el.className.startsWith('tk-container'));
+  const { step } = await dropBeside(fx, frame, () => retitle(fx, 'Garden plan'));
+  assert.equal(all(), before + 1);
+  assert.equal(fx.repo.getNode('garden').title, 'Garden plan');
+  await fx.api(`${HERE}/steps/undo?by=${fx.device}`, { method: 'POST', body: { step } });
+  assert.equal(all(), before);
+  assert.equal(fx.repo.getNode('garden').title, 'Garden plan');
 });

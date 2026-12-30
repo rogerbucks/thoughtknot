@@ -17,6 +17,7 @@ const ICONS = Object.freeze({
   open: 'M9 5H5v14h14v-4M13 5h6v6M19 5l-8 8',
   check: 'M5 12l5 5 9-10',
   dash: 'M6 12h12',
+  link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
 
@@ -126,7 +127,9 @@ export function createPanels({ doc, hostEl, onChange = null }) {
 
   const syncButtons = () => {
     for (const b of hostEl.querySelectorAll?.('[aria-haspopup="dialog"]') || []) {
-      b.setAttribute('aria-expanded', openKey && b.dataset.panel === openKey ? 'true' : 'false');
+      // Many items can have a button for the same panel. Only the one that was pressed is open.
+      const isIts = b.dataset.panel === openKey && (!b.dataset.each || b.dataset.k === anchorKey);
+      b.setAttribute('aria-expanded', openKey && isIts ? 'true' : 'false');
     }
   };
   const close = ({ refocus = true } = {}) => {

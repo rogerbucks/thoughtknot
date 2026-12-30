@@ -37,6 +37,7 @@ export const STAGE2_JS_MODULES = Object.freeze([
   'container-render-views.js',
   'note-screen-menus.js',
   'note-screen-undo.js',
+  'note-screen-used.js',
   'note-page.js',
   'container-renderer.js',
   'containers-ui.js',

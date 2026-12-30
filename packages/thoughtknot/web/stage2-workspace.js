@@ -63,7 +63,10 @@ function mk(doc, tag, cls, text) {
 
 function renderInspectorPanel(ctx, nodesById, activeNode) {
   if (!ctx.inspectorEl) return;
-  const { api, coreBase, loadStage } = ctx;
+  const saveTags = async (at, opts) => {
+    await ctx.asStep(() => ctx.api(`${ctx.coreBase()}/nodes/${at}`, opts));
+    await ctx.loadStage();
+  };
   renderLinkedInspector({
     doc: ctx.doc,
     targetEl: ctx.inspectorEl,
@@ -80,16 +83,9 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
         renderInspectorPanel(ctx, nodesById, activeNode);
       },
       onFilterByTag: (tag) => ctx.onFilterByTag(tag),
-      onAddTag: async (nodeId, tag) => {
-        await api(`${coreBase()}/nodes/${encodeURIComponent(nodeId)}/tags`, { method: 'POST', body: { tags: [tag] } });
-        await loadStage();
-      },
-      onRemoveTag: async (nodeId, tag) => {
-        await api(`${coreBase()}/nodes/${encodeURIComponent(nodeId)}/tags/${encodeURIComponent(tag)}`, {
-          method: 'DELETE',
-        });
-        await loadStage();
-      },
+      onAddTag: (id, tag) => saveTags(`${encodeURIComponent(id)}/tags`, { method: 'POST', body: { tags: [tag] } }),
+      onRemoveTag: (id, tag) =>
+        saveTags(`${encodeURIComponent(id)}/tags/${encodeURIComponent(tag)}`, { method: 'DELETE' }),
     },
   });
 }
@@ -331,7 +327,8 @@ export function createStage2Workspace({
   ctx.screen = createNoteScreen(ctx, hostEl, host);
   ctx.inkController = createGlobalInkController({
     onCommitStroke: (p) =>
-      commitObjectInk(ctx.api, ctx.coreBase(), p)
+      ctx
+        .asStep(() => commitObjectInk(ctx.api, ctx.coreBase(), p))
         .then(() => loadStage(ctx))
         .catch((err) => ctx.setStatus(`The drawing was not saved: ${err.message}`)),
   });

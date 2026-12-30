@@ -2,6 +2,7 @@
 
 import { menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
+import { placesOf } from './note-screen-used.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -9,15 +10,6 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 const SHOWN_MS = 10_000;
 const named = (node) => `"${node?.title || 'Untitled'}"`;
 const counted = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** The live places an item has. A research grouping only points at things, so being in one is not a place. */
-export function placesOf(local, id) {
-  return local.placements.filter((p) => {
-    if (p.deleted_at || p.child_id !== id) return false;
-    const parent = local.nodes.find((n) => n.id === p.parent_id);
-    return !parent || (!parent.deleted_at && parent.kind !== 'grouping');
-  });
-}
 
 /** An area also lists what belongs to it by subject, so taking such an item out would change nothing on screen. */
 function staysAnyway(local, place) {

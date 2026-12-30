@@ -291,7 +291,12 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
   if (evaluation?.active && evaluation.matches.length > 0) {
     const hits = mk(doc, 'div', 'tk-search-hits');
     for (const m of evaluation.matches.slice(0, 8)) {
-      const hitBtn = mk(doc, 'button', 'tk-search-hit-chip', `${m.node.title || m.node.id} (${m.node.kind})`);
+      const hitBtn = mk(
+        doc,
+        'button',
+        'tk-search-hit-chip',
+        `${m.node.title || m.node.id} (${[m.node.kind, callbacks.tellApart?.(m.node)].filter(Boolean).join(', ')})`,
+      );
       hitBtn.type = 'button';
       hitBtn.onclick = () => callbacks.onJumpToNode?.(m.node.id);
       hits.appendChild(hitBtn);

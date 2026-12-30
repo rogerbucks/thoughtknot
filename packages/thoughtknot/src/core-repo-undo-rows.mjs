@@ -222,7 +222,11 @@ function takeBackFields(db, ctx, revision, row, out) {
   if (TABLES[table].substantive) {
     if (check.trust_status === undefined && !leftCheckAlone(db, revision, row, diff)) {
       applyOfficialDemotion(row, patch, TABLES[table].substantive);
-      if (row.trust_status === 'official' && patch.trust_status) out.unchecked += 1;
+      if (row.trust_status === 'official' && patch.trust_status) {
+        // Only the user checks a record, so an assistant would take back what the user did.
+        if (ctx.actorKind !== 'human') throw new CannotUndo('It has been checked since.');
+        out.unchecked += 1;
+      }
     }
     if ((patch.trust_status ?? row.trust_status) !== 'official') agreeWithRowOnWrite(patch, { ...row, ...patch }, row);
   }

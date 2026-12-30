@@ -5,9 +5,11 @@ import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
+import { describeNamesake } from './note-screen-used.js';
 import { ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
-import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
+import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
 
 /** Only a note made to hold others can have items put in it, until step 2d of #3337. */
 export const canHoldItems = (node) => node?.role !== 'element';
@@ -205,12 +207,17 @@ export async function saveTitle(ctx, id, title) {
   const node = local.nodes.find((n) => n.id === id);
   if (!node) return void ctx.setStatus('That note is no longer here. Copy the words if you still need them.');
   try {
-    await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: { expected_rev: node.rev, patch: { title } },
+    await ctx.asStep(async () => {
+      await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: { expected_rev: node.rev, patch: { title } },
+      });
+      local.unsaved.delete(key);
+      await ctx.loadStage();
+      const other = describeNamesake(ctx, id, title);
+      if (other)
+        showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, ...other, onUndo: undoThis(ctx), durationMs: 10_000 });
     });
-    local.unsaved.delete(key);
-    await ctx.loadStage();
   } catch (err) {
     local.unsaved.set(key, { id, title, why: err.message });
     ctx.renderStage();
