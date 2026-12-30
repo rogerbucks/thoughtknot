@@ -229,7 +229,7 @@ export function createStudioMcpHandler({
       default_layout: 'spatial',
       rev: 1,
     };
-    store.save({ zone: ZONE, collection: 'topics', id: topicId, record: rec, source: 'mcp' });
+    store.save({ zone: ZONE, collection: 'topics', id: topicId, record: rec, source: 'starter_topic' });
     return rec;
   };
   const recordJournal = ({ collection, recordId, action, before, after, summary }) => {

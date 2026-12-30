@@ -259,7 +259,10 @@ test('notes deleted one inside the other come back in either order, with nothing
         showing().placements.map((p) => [p.parent_id, p.child_id]),
         [['top', 'gate']],
       );
-      for (const id of back) putBackNode(db, id);
+      putBackNode(db, back[0]);
+      const places = showing().placements.map((p) => `${p.parent_id}>${p.child_id}`);
+      assert.equal(places.filter((p) => p.endsWith('>gate')).length, 1, `one gate after ${back[0]}: ${places}`);
+      putBackNode(db, back[1]);
       assert.deepEqual(showing(), before, `deleted ${deleted}, put back ${back}`);
     }
   }
@@ -289,6 +292,25 @@ test('a drawing that is also on another note stays', (t) => {
   assert.ok(repo.getNode('ring'));
   repo.softDeleteNode('b');
   assert.equal(repo.getNode('ring'), null);
+});
+
+test('removing an item for good clears what the change log says about everything on it', (t) => {
+  const { db, repo, holder, plain, place, link } = start(t);
+  holder('plan');
+  plain('gate');
+  place('plan', 'gate');
+  link('gate', 'plan');
+  repo.createSpan({
+    span_id: 's1',
+    node_id: 'gate',
+    span_type: 'text_block_range',
+    source_file: 'secret-plan.txt',
+    locator_json: { start_line: 1, end_line: 2 },
+  });
+  repo.softDeleteNode('gate');
+  repo.purgeRecord({ tableName: 'nodes', recordId: 'gate' });
+  const left = db.db.prepare("SELECT table_name, record_id, op FROM revisions WHERE record_id <> 'plan'").all();
+  assert.deepEqual(left, [{ table_name: 'nodes', record_id: 'gate', op: 'purge' }]);
 });
 
 test('a failure half way changes nothing', (t) => {

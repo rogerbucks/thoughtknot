@@ -14,11 +14,35 @@ function safeJson(raw, fb = {}) {
   }
 }
 
-/** What an assistant asked for. None of it may bring back something the user deleted, or say that it was deleted. */
-const ASSISTANT_SOURCES = new Set(['ai', 'mcp', 'workback_proposal', 'reference_capture', 'reference_cite']);
+/** What the user does by hand. Only these bring back something the user deleted, when it is saved again (#3359). */
+const BY_USER = new Set([
+  'page',
+  'host',
+  'mcp_app',
+  'restore',
+  'sync',
+  'intake',
+  'http_reference_capture',
+  'http_reference_cite',
+  'http_watcher_config',
+  'list_save',
+]);
 
-export function assertMayRevive(source) {
-  if (ASSISTANT_SOURCES.has(source)) throw new Refusal('already_exists', 'That id can not be used. Use another one.');
+/** Jobs that run by themselves, and may meet something the user deleted. They leave it in the bin and carry on. */
+const BY_ITSELF = new Set([
+  'starter_topic',
+  'system',
+  'fastmail_intake',
+  'watcher_artefact',
+  'watcher_capture',
+  'watcher_run',
+]);
+
+/** Whether a save may bring back a deleted record. Anything else is refused, without saying that it was deleted. */
+export function mayRevive(source) {
+  if (BY_USER.has(source)) return true;
+  if (BY_ITSELF.has(source)) return false;
+  throw new Refusal('already_exists', 'That id can not be used. Use another one.');
 }
 
 export function resolveVaultNodeId(db, ref) {
@@ -76,7 +100,7 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost 
     const existing = db
       .prepare("SELECT * FROM edges WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
       .get(id, id);
-    if (existing?.deleted_at) assertMayRevive(source);
+    if (existing?.deleted_at && !mayRevive(source)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),
@@ -257,7 +281,7 @@ export function writeVaultPlacement({ studioDb, id, checked, source }) {
     const existing = db
       .prepare("SELECT * FROM placements WHERE id = ? OR json_extract(properties_json,'$._legacy_id') = ? LIMIT 1")
       .get(id, id);
-    if (existing?.deleted_at) assertMayRevive(source);
+    if (existing?.deleted_at && !mayRevive(source)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),

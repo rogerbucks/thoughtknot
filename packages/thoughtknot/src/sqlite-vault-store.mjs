@@ -12,9 +12,9 @@ import { PrivateKeyRing } from './crypto-vault.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
   COL_EXPR,
-  assertMayRevive,
   mapLegacyEdge,
   mapLegacyPlacement,
+  mayRevive,
   rowCollection,
   rowToRecord,
   safeJson,
@@ -23,6 +23,9 @@ import {
   writeVaultNode,
   writeVaultPlacement,
 } from './sqlite-vault-helpers.mjs';
+
+/** The user deleted this record, so a job that runs by itself did not save it again. */
+const leftOut = (record) => ({ status: 'left_out', record });
 
 /** Drop-in SQLCipher-backed VaultStore over research.sqlite (Tier 2) and private.sqlite (Tier 1). */
 export class SqliteVaultStore {
@@ -169,13 +172,13 @@ export class SqliteVaultStore {
       const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
       if (source === 'ai' && repeatsCheckedRecord(stored, checked, zone)) return { status: 'saved', record: stored };
       if (collection === 'relations') {
-        writeVaultEdge({ studioDb, id, checked, source, confirmedByHost });
+        if (!writeVaultEdge({ studioDb, id, checked, source, confirmedByHost })) return leftOut(checked);
       } else if (collection === 'placements') {
-        writeVaultPlacement({ studioDb, id, checked, source });
+        if (!writeVaultPlacement({ studioDb, id, checked, source })) return leftOut(checked);
       } else {
         let existing = this._findNode(studioDb, collection, id, true);
         if (existing?.deleted_at) {
-          assertMayRevive(source);
+          if (!mayRevive(source)) return leftOut(checked);
           // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
           putBackNode(studioDb, existing.id, { source });
           existing = this._findNode(studioDb, collection, id, true);
@@ -253,7 +256,7 @@ export class SqliteVaultStore {
     return saved;
   }
 
-  delete(zone, collection, id) {
+  delete(zone, collection, id, { actorKind = 'human' } = {}) {
     if (!ALL_COLLECTIONS.includes(collection)) throw new Refusal('schema', `Unknown collection: ${collection}`);
     if (!isSafeId(id)) throw new Refusal('schema', `Invalid record id: ${String(id)}`);
     const { studioDb, repo } = this._requireRepo(zone);
@@ -267,13 +270,13 @@ export class SqliteVaultStore {
         .get(id, id);
       if (hit) {
         const remove = collection === 'relations' ? softDeleteEdge : softDeletePlacement;
-        remove(studioDb, hit.id, { actorKind: 'human', source: 'vault_store' });
+        remove(studioDb, hit.id, { actorKind, source: 'vault_store' });
         deleted = true;
       }
     }
     const existing = this._findNode(studioDb, collection, id);
     if (existing) {
-      repo.softDeleteNode(existing.id, { actorKind: 'human', source: 'vault_store' });
+      repo.softDeleteNode(existing.id, { actorKind, source: 'vault_store' });
       deleted = true;
     }
     if (!deleted) return { deleted: false };

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { listBin } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
@@ -13,6 +14,8 @@ import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
+import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
+import { runWatcher, saveWatcher } from '../src/watcher-engine.mjs';
 import { dumpVault, fillVault } from './full-vault-fixture.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
@@ -689,6 +692,76 @@ test('the older file-based store also leaves the check alone when nothing change
   assert.equal(store.get('research', 'items', 'roses').trust_status, 'official');
   save({ id: 'roses', name: 'Other', rev: 3, trust_status: 'not checked' });
   assert.equal(store.get('research', 'items', 'roses').trust_status, 'not checked');
+});
+
+test('capturing the same words again does not bring back what the user deleted', async (t) => {
+  const app = openApp(t);
+  const capture = () =>
+    app.call('thoughtknot_capture_reference', { title: 'Leaflet', bodyText: 'Water weekly', topic: 'garden' });
+  await capture();
+  const { id } = app.store.list('research', 'sources').find((s) => s.title === 'Leaflet');
+  app.store.delete('research', 'sources', id);
+  const { result } = await capture();
+  assert.equal(result.isError, true);
+  assert.doesNotMatch(JSON.stringify(result), /delet|\bbin\b/i);
+  assert.equal(app.store.get('research', 'sources', id), null);
+  assert.equal(listBin(app.coordinator.researchDb).count, 1);
+});
+
+test('a deleted topic stays deleted, and notes can still be saved under its name', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  store.delete('research', 'topics', 'garden');
+  for (const [tool, args] of [
+    ['thoughtknot_propose_note', { id: 'by-ai', name: 'Mulch', note: 'Bark', topic: 'garden' }],
+    ['thoughtknot_app_save', { collection: 'items', record: { id: 'by-hand', name: 'Hose', topic: 'garden' } }],
+    ['thoughtknot_capture_reference', { title: 'Card', bodyText: 'Sow in April', topic: 'garden' }],
+  ]) {
+    const { result } = await app.call(tool, args);
+    assert.equal(result.isError, undefined, `${tool}: ${JSON.stringify(result.content)}`);
+  }
+  assert.ok(store.get('research', 'items', 'by-ai') && store.get('research', 'items', 'by-hand'));
+  assert.equal(store.get('research', 'topics', 'garden'), null);
+});
+
+test('a watcher leaves what the user deleted alone, and still does its job', async (t) => {
+  const app = openApp(t);
+  const { store } = app;
+  const watcher = createWatcherFromTemplate('cyber-acsc', {
+    id: 'daily',
+    enabled: true,
+    topic: 'garden',
+    applicability: { use_assets: false, keywords: ['openssl'], min_severity: 'low' },
+    analysis: { mode: 'deterministic', raise_risks_at: 'low', raise_signals_at: 'low' },
+  });
+  saveWatcher(store, { watcher });
+  const run = (hour, ...numbers) => {
+    const items = numbers.map(
+      (n) =>
+        `<item><title>OpenSSL CVE-2026-777${n}</title><link>https://www.cyber.gov.au/${n}</link><description>Patch OpenSSL.</description></item>`,
+    );
+    const feed = Buffer.from(`<rss><channel><title>A</title>${items.join('')}</channel></rss>`);
+    const fetchImpl = async () => ({ ok: true, status: 200, arrayBuffer: async () => feed });
+    return runWatcher(store, { watcherId: 'daily', fetchImpl, nowIso: `2026-12-29T0${hour}:00:00.000Z` });
+  };
+  const first = await run(1, 1);
+  assert.ok(first.page_id && first.risks_created.length && first.signals_created.length, JSON.stringify(first));
+  const source = store.list('research', 'sources').find((s) => /7771/.test(s.title));
+  const gone = [
+    ['pages', first.page_id],
+    ['risks', first.risks_created[0]],
+    ['feeds', first.signals_created[0]],
+    ['items', first.artefact_id],
+    ['sources', source.id],
+  ];
+  for (const [collection, id] of gone) store.delete('research', collection, id);
+  const again = await run(1, 1);
+  assert.deepEqual([again.captured_sources, again.duplicates], [0, 1]);
+  const next = await run(2, 1, 2);
+  assert.equal(next.captured_sources, 1);
+  assert.ok(store.get('research', 'items', next.artefact_id), 'the new brief is saved');
+  assert.equal(next.page_id, null);
+  for (const [collection, id] of gone) assert.equal(store.get('research', collection, id), null, `${collection}/${id}`);
 });
 
 test('no tool can empty the bin, or undo as the user', async (t) => {

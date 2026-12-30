@@ -210,6 +210,16 @@ function movedByHand(db, childId, deletion) {
   return now.length > 0 && now.every((p) => added.get(p.id, deletion.rev_id));
 }
 
+/** A place, and where later deletions took the item from there. */
+function placeAndAfter(db, place) {
+  const last = place.deleted_at === null ? null : lastRevision(db, 'placements', place.id);
+  if (last?.op !== 'delete' || !last.tx_id.startsWith(DELETED) || isEntryOf(last, place.child_id)) return [place];
+  const next = inEntry(db, last.tx_id, 'placements', 'insert')
+    .map((r) => db.prepare('SELECT * FROM placements WHERE id = ?').get(r.record_id))
+    .filter((p) => p?.child_id === place.child_id);
+  return [place, ...next.flatMap((p) => placeAndAfter(db, p))];
+}
+
 /** Takes the contents out of where they went, ready to go back inside. Returns those that stay where the user put them. */
 function takeContentsBack(db, ctx, id, deletion, entry) {
   const place = db.prepare('SELECT * FROM placements WHERE id = ?');
@@ -220,9 +230,9 @@ function takeContentsBack(db, ctx, id, deletion, entry) {
   const items = [...new Set(inside.map((p) => p.child_id))];
   const stay = items.filter((childId) => movedByHand(db, childId, deletion));
   for (const old of inside) if (stay.includes(old.child_id)) settle(db, ctx, PLACES, old, entry);
-  for (const p of went.map((one) => place.get(one))) {
-    if (!p || stay.includes(p.child_id)) continue;
-    (p.deleted_at === null ? hide : settle)(db, ctx, PLACES, p, entry);
+  for (const first of went.map((one) => place.get(one))) {
+    if (!first || stay.includes(first.child_id)) continue;
+    for (const p of placeAndAfter(db, first)) (p.deleted_at === null ? hide : settle)(db, ctx, PLACES, p, entry);
   }
   return stay;
 }

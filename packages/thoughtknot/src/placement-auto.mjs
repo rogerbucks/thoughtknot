@@ -22,7 +22,8 @@ export function autoPlacementId(parentKey, childKey) {
   return `auto-plc-${digest}`;
 }
 
-function ensureTopicContainer(store, zone, topicId, source, ensureStarterTopicFn = null) {
+/** Makes the topic an item names, if there is none. One that the user deleted stays deleted (#3359). */
+function ensureTopicContainer(store, zone, topicId, ensureStarterTopicFn = null) {
   if (typeof ensureStarterTopicFn === 'function') return ensureStarterTopicFn(topicId);
   const existing = store.get(zone, 'topics', topicId);
   if (existing) return existing;
@@ -33,7 +34,7 @@ function ensureTopicContainer(store, zone, topicId, source, ensureStarterTopicFn
     default_layout: 'spatial',
     rev: 1,
   };
-  store.save({ zone, collection: 'topics', id: topicId, record: rec, source });
+  store.save({ zone, collection: 'topics', id: topicId, record: rec, source: 'starter_topic' });
   return rec;
 }
 
@@ -131,13 +132,15 @@ export function upsertAutoItemPlacement(
   if (!cleanParent && !cleanTopic) return null;
 
   const db = getSqliteDb(store, zone);
-  if (!cleanParent && cleanTopic) ensureTopicContainer(store, zone, cleanTopic, source, ensureStarterTopic);
+  if (!cleanParent && cleanTopic) ensureTopicContainer(store, zone, cleanTopic, ensureStarterTopic);
 
   const parentKey = cleanParent || cleanTopic;
   const rawParent = cleanParent || (db ? `topics/${cleanTopic}` : cleanTopic);
   const rawChild = db ? `items/${itemId}` : String(itemId);
   const resolvedParentId = db ? resolveVaultNodeId(db, rawParent) : null;
   const resolvedChildId = db ? resolveVaultNodeId(db, rawChild) : null;
+  // The topic was deleted, so there is no note to put the item in.
+  if (db && !cleanParent && !resolvedParentId) return null;
   if (db && resolvedParentId) {
     const parentRow = db.prepare('SELECT role FROM nodes WHERE id = ? AND deleted_at IS NULL').get(resolvedParentId);
     if (!parentRow || parentRow.role !== 'container') return null;

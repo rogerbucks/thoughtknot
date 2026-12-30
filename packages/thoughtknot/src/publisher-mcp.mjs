@@ -128,7 +128,7 @@ function syncPagePlacements(pageId, topic, ordered, ctx) {
   const removedPlacementIds = [];
   for (const oldPl of existingPlacements) {
     if (!keptIds.has(oldPl.id)) {
-      ctx.store.delete(ZONE, 'placements', oldPl.id);
+      ctx.store.delete(ZONE, 'placements', oldPl.id, { actorKind: 'ai' });
       removedPlacementIds.push(oldPl.id);
     }
   }

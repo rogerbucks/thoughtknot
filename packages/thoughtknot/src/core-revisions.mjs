@@ -250,6 +250,14 @@ export function purgeRecord(
   assertUtcZ(now, 'now');
 
   const txId = crypto.randomUUID();
+  /** Removes rows that go with the note, and what the change log says about them. */
+  const purgeRows = (db, table, where) => {
+    const which = `FROM ${table} WHERE ${where}`;
+    db.prepare(
+      `DELETE FROM revisions WHERE table_name = '${table}' AND record_id IN (SELECT ${PURGEABLE_TABLES[table]} ${which})`,
+    ).run({ id: recordId });
+    db.prepare(`DELETE ${which}`).run({ id: recordId });
+  };
   const outcome = studioDb.writeImmediate((db) => {
     const existing = db.prepare(`SELECT * FROM ${tableName} WHERE ${pkCol} = ?`).get(recordId);
     if (!existing) throw new Refusal('not_found', `Record not found for purge: ${tableName}/${recordId}`);
@@ -261,18 +269,18 @@ export function purgeRecord(
       const ds = db.prepare('SELECT dataset_id FROM datasets WHERE dataset_id = ? LIMIT 1').get(recordId);
       if (ds) throw new Refusal('conflict', `Cannot purge node ${recordId}: owns dataset ${ds.dataset_id}.`);
 
-      db.prepare('DELETE FROM timeline_cues WHERE target_node_id = ?').run(recordId);
-      db.prepare('DELETE FROM timeline_tracks WHERE container_id = ? OR audio_node_id = ?').run(recordId, recordId);
       purgedSoftDeletedStrokes = db
         .prepare('SELECT count(*) AS n FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NOT NULL')
         .get(recordId).n;
-      db.prepare('DELETE FROM ink_strokes WHERE ink_node_id = ?').run(recordId);
-      db.prepare('DELETE FROM spans WHERE node_id = ?').run(recordId);
+      purgeRows(db, 'timeline_cues', 'target_node_id = @id');
+      purgeRows(db, 'timeline_tracks', 'container_id = @id OR audio_node_id = @id');
+      purgeRows(db, 'ink_strokes', 'ink_node_id = @id');
+      purgeRows(db, 'spans', 'node_id = @id');
       db.prepare('DELETE FROM node_blobs WHERE node_id = ?').run(recordId);
       db.prepare('DELETE FROM node_goals WHERE node_id = ?').run(recordId);
-      db.prepare('DELETE FROM placements WHERE parent_id = ? OR child_id = ?').run(recordId, recordId);
-      db.prepare('DELETE FROM edges WHERE from_id = ? OR to_id = ?').run(recordId, recordId);
-      db.prepare('DELETE FROM view_overrides WHERE target_container_id = ?').run(recordId);
+      purgeRows(db, 'placements', 'parent_id = @id OR child_id = @id');
+      purgeRows(db, 'edges', 'from_id = @id OR to_id = @id');
+      purgeRows(db, 'view_overrides', 'target_container_id = @id');
     } else if (tableName === 'ink_strokes' && existing.deleted_at !== null) {
       purgedSoftDeletedStrokes = 1;
     }

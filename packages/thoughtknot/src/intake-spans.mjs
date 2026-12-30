@@ -277,6 +277,7 @@ export function buildShaIndex(store, zone) {
   return map;
 }
 
+/** Makes the topic an item names, if there is none. One that the user deleted stays deleted (#3359). */
 export function ensureTopicExists(store, zone, topicId) {
   if (store.get(zone, 'topics', topicId)) return;
   store.save({
@@ -284,7 +285,7 @@ export function ensureTopicExists(store, zone, topicId) {
     collection: 'topics',
     id: topicId,
     record: { name: topicId === DEFAULT_TOPIC ? 'Inbox' : topicId, rev: 1 },
-    source: 'intake',
+    source: 'starter_topic',
   });
 }
 
