@@ -65,7 +65,9 @@ async function createThing(ctx, type, action, after = null) {
 }
 
 export async function addExisting(ctx, node) {
-  const { local, api, coreBase, doc, hostEl } = ctx;
+  const { local, coreBase, doc, hostEl } = ctx;
+  // Where the user has a door of their own, the change log names the user, so a tool leaves this place alone.
+  const api = ctx.userApi() || ctx.api;
   const parentId = local.activeContainerId;
   const elsewhere = whereItIs(local, node.id);
   const out = await api(`${coreBase()}/placements`, {

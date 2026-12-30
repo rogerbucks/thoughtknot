@@ -6,13 +6,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { listBin, listNotInAnyNote } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { listEdges, listPlacements, softDeletePlacement } from '../src/core-repo-crud.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { createResearchKeyProvider } from '../src/key-ring.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
-import { describeDeleted } from '../web/note-screen-bin.js';
+import { describeDeleted, describeEmptied } from '../web/note-screen-bin.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -20,7 +21,7 @@ process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 /** garden > (jobs > (gate, seeds), diary); allotment > diary. */
-async function open(t, at = 'garden', { assistant = false, area = false } = {}) {
+async function open(t, at = 'garden', { assistant = false, bridge = false, area = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-remove-'));
   const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
   const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
@@ -52,14 +53,16 @@ async function open(t, at = 'garden', { assistant = false, area = false } = {}) 
       const [, , id] = rest.split('/').map(decodeURIComponent);
       const actorKind = user ? 'human' : 'ai';
       if (rest.startsWith('/bin') && !user) throw new Error('not for an assistant');
-      if (rest === '/bin') return listBin(db);
+      if (rest === '/bin') return { ...listBin(db), backups: ['~/copies'] };
+      if (rest === '/bin/empty') return emptyBin(db, { asAt: opts.body.as_at, zoneDir: dir, blobsDir: dir });
       if (rest === '/bin/not-in-any-note') return listNotInAnyNote(db);
       if (rest === '/bin/put-back') return putBackNode(db, opts.body.id);
       if (rest === '/nodes') return { nodes: repo.queryNodes({ limit: 1000 }, 'guard_v1', { maxLimit: 1000 }) };
       if (opts.method === 'DELETE' && rest.startsWith('/nodes/')) return repo.softDeleteNode(id, { actorKind });
       if (opts.method === 'DELETE' && rest.startsWith('/placements/'))
         return softDeletePlacement(db, id, repo._ctx({ actorKind }));
-      if (opts.method === 'POST' && rest === '/placements') return { placement: repo.createPlacement(opts.body) };
+      if (opts.method === 'POST' && rest === '/placements')
+        return { placement: repo.createPlacement(opts.body, { actorKind }) };
       if (rest === '/placements') return { placements: listPlacements(db) };
       if (rest === '/edges') return { edges: listEdges(db) };
       return {};
@@ -71,7 +74,8 @@ async function open(t, at = 'garden', { assistant = false, area = false } = {}) 
     hostEl,
     inspectorEl: doc.createElement('div'),
     getZone: () => 'research',
-    api: serve(!assistant),
+    // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
+    api: serve(!assistant && !bridge),
     host: {
       userApi: () => (assistant ? null : serve(true)),
       checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
@@ -127,6 +131,15 @@ test('taking an item out of its only note lists it under Not in any note, and it
   assert.deepEqual(fx.inside('jobs'), ['seeds', 'gate']);
 });
 
+test('Put here is the user’s own move, also on a page where the ordinary door is an assistant’s', async (t) => {
+  const fx = await open(t, 'jobs', { bridge: true });
+  await fx.select('gate');
+  await fx.press('item-take-out');
+  await fx.click(fx.toastButton('Show'));
+  await fx.press('loose-add-gate');
+  assert.equal(listPlacements(fx.db, { childId: 'gate' })[0].created_by_kind, 'human');
+});
+
 test('Delete moves the contents up, names the note they went to, and Undo returns all of it', async (t) => {
   const fx = await open(t);
   await fx.select('jobs');
@@ -179,6 +192,28 @@ test('the Bin says where each item was and puts it back', async (t) => {
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds']);
   const old = { title: 'x', deleted_at: '2026-12-01T00:00:00.000Z', complete: false, was_in: [], held: 0 };
   assert.match(describeDeleted(old), /Only the item itself can come back/);
+});
+
+test('emptying the Bin needs a second press on another button, and says what still holds the items', async (t) => {
+  const fx = await open(t);
+  await fx.press('more-bin');
+  assert.equal(fx.byKey('bin-empty'), undefined, 'nothing to empty');
+  await fx.select('jobs');
+  await fx.press('note-delete');
+  await fx.press('more-bin');
+  await fx.press('bin-empty');
+  assert.match(fx.panel('bin'), /Remove 1 item for good\? This can’t be undone\..*Backups.*Look in ~\/copies\./s);
+  assert.equal(listBin(fx.db).count, 1);
+  await fx.press('bin-empty-keep');
+  assert.equal(fx.byKey('bin-empty-yes'), undefined);
+  await fx.press('bin-empty');
+  await fx.press('bin-empty-yes');
+  assert.match(fx.panel('bin'), /The Bin is empty\./);
+  assert.match(fx.said(), /1 item removed for good\./);
+  assert.equal(fx.toastButton('Undo'), undefined);
+  assert.equal(fx.db.db.prepare("SELECT count(*) AS n FROM nodes WHERE id = 'jobs'").get().n, 0);
+  const words = describeEmptied({ removed: 3, kept: 1, files_left: 2 });
+  assert.match(words, /3 items removed.*1 item stayed.*2 files could not/);
 });
 
 test('beside an assistant, items can go but the Bin and Undo of a delete are only in ThoughtKnot', async (t) => {

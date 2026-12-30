@@ -12,7 +12,7 @@ import {
   sha256Hex,
 } from './intake-validate.mjs';
 import { Refusal, isPlainObject, isSafeId, tierForZone } from './schema.mjs';
-import { storeAssetFile, storeExtractedTextFile } from './stored-files.mjs';
+import { holdStoredFiles, storeAssetFile, storeExtractedTextFile } from './stored-files.mjs';
 import { extractCsvStatement, extractEmailEml, extractPdfText, inferStatementMetadata } from './statement-extract.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 
@@ -212,6 +212,11 @@ export function captureReference(store, opts = {}) {
   if (dup) return { status: 'duplicate', matched_by: dup.matchedBy, record: dup.record };
 
   const id = `ref_${sha256.slice(0, 12)}`;
+  const source = opts.source || 'reference_capture';
+  // The user deleted it, so a job that reads the same thing again counts it as one it has seen, and writes no file.
+  if (store.isLeftOut?.(zone, 'sources', id, source)) {
+    return { status: 'duplicate', matched_by: 'sha256', record: { id, topic } };
+  }
   const nowIso = new Date().toISOString();
   const storedAsset = storeAssetFile(store, zone, { sha256, filename, ext: media.ext, kind: media.kind, buf: rawBuf });
   const intakeMeta = {
@@ -258,16 +263,16 @@ export function captureReference(store, opts = {}) {
     trust_status: requestedTrust,
     status: requestedTrust,
     ...(workingExpiresAt ? { expires_at: workingExpiresAt } : {}),
-    control: { privacy_tier: privacyTier, source: opts.source || 'reference_capture', version: '1.1.0', sha256 },
+    control: { privacy_tier: privacyTier, source, version: '1.1.0', sha256 },
     classification,
     properties: { display_keys: [...new Set(displayKeys)], intake: intakeMeta, reference: referenceMeta },
     representations,
     spans,
     ...(noteBody ? { note: noteBody } : {}),
   };
-  const saved = store.save({ zone, collection: 'sources', id, record, source: opts.source || 'reference_capture' });
-  // The user deleted it, so a job that reads the same thing again counts it as one it has seen.
-  if (saved.status === 'left_out') return { status: 'duplicate', matched_by: 'sha256', record: saved.record };
+  const restoreFiles = holdStoredFiles(store, zone, Object.values(representations));
+  const saved = store.save({ zone, collection: 'sources', id, record, source });
+  restoreFiles();
   if (zone === 'research') store.rebuildIndex('research');
   return { status: 'captured', record: saved.record };
 }

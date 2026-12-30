@@ -18,6 +18,7 @@ const PURGEABLE_TABLES = Object.freeze({
   timeline_tracks: 'id',
   timeline_cues: 'id',
   view_overrides: 'id',
+  snapshots: 'id',
 });
 
 function mergeDiffLists(prevDiffs, nextDiffs) {
@@ -235,6 +236,90 @@ export function compactRevisions(studioDb, { olderThanIso } = {}) {
   }).result;
 }
 
+const IN_IDS = 'IN (SELECT value FROM json_each(@ids))';
+
+/** Clears the timelines of other notes of a sound that is going for good. The timeline and its effects stay. */
+function dropSound(db, ids, log) {
+  const tracks = db.prepare(
+    `SELECT * FROM timeline_tracks WHERE audio_node_id ${IN_IDS} AND NOT container_id ${IN_IDS}`,
+  );
+  for (const track of tracks.all({ ids })) {
+    db.prepare('UPDATE timeline_tracks SET audio_node_id = NULL, rev = rev + 1 WHERE id = ?').run(track.id);
+    // A timeline in the bin comes back by its last entry, so nothing is written after that one.
+    if (track.deleted_at !== null) continue;
+    const row = { recordRev: track.rev + 1, tableName: 'timeline_tracks', recordId: track.id };
+    logRevision(db, { ...log, ...row, op: 'update', diff: [] });
+  }
+}
+
+/**
+ * Removes notes for good inside an open transaction, with everything that goes with them and all that the change log says
+ * about it. The caller deals with frozen copies and tables of data, and writes an entry for each note.
+ */
+export function purgeNodes(db, nodeIds, log) {
+  const ids = JSON.stringify(nodeIds);
+  const run = (sql) => db.prepare(sql).run({ ids }).changes;
+  const purgeRows = (table, where) => {
+    const which = `FROM ${table} WHERE ${where}`;
+    const rows = `SELECT ${PURGEABLE_TABLES[table]} ${which}`;
+    run(`DELETE FROM revisions WHERE table_name = '${table}' AND record_id IN (${rows})`);
+    run(`DELETE ${which}`);
+  };
+  dropSound(db, ids, log);
+  const theirTracks = `SELECT id FROM timeline_tracks WHERE container_id ${IN_IDS}`;
+  purgeRows('timeline_cues', `target_node_id ${IN_IDS} OR track_id IN (${theirTracks})`);
+  purgeRows('timeline_tracks', `container_id ${IN_IDS}`);
+  purgeRows('ink_strokes', `ink_node_id ${IN_IDS}`);
+  // New strokes are logged together, under the drawing they are in.
+  run(`DELETE FROM revisions WHERE table_name = 'ink_strokes' AND record_id ${IN_IDS}`);
+  purgeRows('spans', `node_id ${IN_IDS}`);
+  run(`DELETE FROM node_blobs WHERE node_id ${IN_IDS}`);
+  run(`DELETE FROM node_goals WHERE node_id ${IN_IDS}`);
+  purgeRows('placements', `parent_id ${IN_IDS} OR child_id ${IN_IDS}`);
+  purgeRows('edges', `from_id ${IN_IDS} OR to_id ${IN_IDS}`);
+  purgeRows('view_overrides', `target_container_id ${IN_IDS}`);
+  purgeRows('snapshots', `root_node_id ${IN_IDS}`);
+  const deletedPriorRevs = run(`DELETE FROM revisions WHERE table_name = 'nodes' AND record_id ${IN_IDS}`);
+  run(`DELETE FROM nodes WHERE id ${IN_IDS}`);
+  return { deletedPriorRevs };
+}
+
+/** Removes one record for good inside an open transaction, and leaves an entry that says only that it went. */
+function purgeInside(db, { tableName, recordId, ...log }) {
+  const pkCol = PURGEABLE_TABLES[tableName];
+  const existing = db.prepare(`SELECT * FROM ${tableName} WHERE ${pkCol} = ?`).get(recordId);
+  if (!existing) throw new Refusal('not_found', `Record not found for purge: ${tableName}/${recordId}`);
+
+  let purgedSoftDeletedStrokes = 0;
+  let deletedPriorRevs;
+  if (tableName === 'nodes') {
+    const snap = db.prepare('SELECT id FROM snapshots WHERE root_node_id = ? LIMIT 1').get(recordId);
+    if (snap) throw new Refusal('conflict', `Cannot purge node ${recordId}: pinned by snapshot ${snap.id}.`);
+    const ds = db.prepare('SELECT dataset_id FROM datasets WHERE dataset_id = ? LIMIT 1').get(recordId);
+    if (ds) throw new Refusal('conflict', `Cannot purge node ${recordId}: owns dataset ${ds.dataset_id}.`);
+    purgedSoftDeletedStrokes = db
+      .prepare('SELECT count(*) AS n FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NOT NULL')
+      .get(recordId).n;
+    ({ deletedPriorRevs } = purgeNodes(db, [recordId], log));
+  } else {
+    if (tableName === 'ink_strokes' && existing.deleted_at !== null) purgedSoftDeletedStrokes = 1;
+    deletedPriorRevs = db
+      .prepare('DELETE FROM revisions WHERE table_name = ? AND record_id = ?')
+      .run(tableName, recordId).changes;
+    db.prepare(`DELETE FROM ${tableName} WHERE ${pkCol} = ?`).run(recordId);
+  }
+  const recordRev = (existing.rev || 1) + 1;
+  const tombstoneRevId = logRevision(db, {
+    ...log,
+    recordRev,
+    tableName,
+    recordId,
+    op: 'purge',
+    diff: { purged: true },
+  });
+  return { purged: true, tableName, recordId, deletedPriorRevs, purgedSoftDeletedStrokes, tombstoneRevId };
+}
+
 /**
  * True human purge for Tier 1 and explicit deletes.
  * Deletes prior revisions, removes the record, FTS5 entry, and soft-deleted ink strokes, and writes a content-free tombstone.
@@ -245,76 +330,12 @@ export function purgeRecord(
   { tableName, recordId, actorKind = 'human', actorId = 'human', source = 'host', now = nowUtcZ() } = {},
 ) {
   assertActorAllowed(actorKind, { privileged: true });
-  const pkCol = PURGEABLE_TABLES[tableName];
-  if (!pkCol) throw new Refusal('schema', `Table does not support purge: ${String(tableName)}`);
+  if (!Object.hasOwn(PURGEABLE_TABLES, String(tableName)) || tableName === 'snapshots') {
+    throw new Refusal('schema', `Table does not support purge: ${String(tableName)}`);
+  }
   assertUtcZ(now, 'now');
-
-  const txId = crypto.randomUUID();
-  /** Removes rows that go with the note, and what the change log says about them. */
-  const purgeRows = (db, table, where) => {
-    const which = `FROM ${table} WHERE ${where}`;
-    db.prepare(
-      `DELETE FROM revisions WHERE table_name = '${table}' AND record_id IN (SELECT ${PURGEABLE_TABLES[table]} ${which})`,
-    ).run({ id: recordId });
-    db.prepare(`DELETE ${which}`).run({ id: recordId });
-  };
-  const outcome = studioDb.writeImmediate((db) => {
-    const existing = db.prepare(`SELECT * FROM ${tableName} WHERE ${pkCol} = ?`).get(recordId);
-    if (!existing) throw new Refusal('not_found', `Record not found for purge: ${tableName}/${recordId}`);
-
-    let purgedSoftDeletedStrokes = 0;
-    if (tableName === 'nodes') {
-      const snap = db.prepare('SELECT id FROM snapshots WHERE root_node_id = ? LIMIT 1').get(recordId);
-      if (snap) throw new Refusal('conflict', `Cannot purge node ${recordId}: pinned by snapshot ${snap.id}.`);
-      const ds = db.prepare('SELECT dataset_id FROM datasets WHERE dataset_id = ? LIMIT 1').get(recordId);
-      if (ds) throw new Refusal('conflict', `Cannot purge node ${recordId}: owns dataset ${ds.dataset_id}.`);
-
-      purgedSoftDeletedStrokes = db
-        .prepare('SELECT count(*) AS n FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NOT NULL')
-        .get(recordId).n;
-      purgeRows(db, 'timeline_cues', 'target_node_id = @id');
-      purgeRows(db, 'timeline_tracks', 'container_id = @id OR audio_node_id = @id');
-      purgeRows(db, 'ink_strokes', 'ink_node_id = @id');
-      purgeRows(db, 'spans', 'node_id = @id');
-      db.prepare('DELETE FROM node_blobs WHERE node_id = ?').run(recordId);
-      db.prepare('DELETE FROM node_goals WHERE node_id = ?').run(recordId);
-      purgeRows(db, 'placements', 'parent_id = @id OR child_id = @id');
-      purgeRows(db, 'edges', 'from_id = @id OR to_id = @id');
-      purgeRows(db, 'view_overrides', 'target_container_id = @id');
-    } else if (tableName === 'ink_strokes' && existing.deleted_at !== null) {
-      purgedSoftDeletedStrokes = 1;
-    }
-
-    const deletedPriorRevs = db
-      .prepare('DELETE FROM revisions WHERE table_name = ? AND record_id = ?')
-      .run(tableName, recordId).changes;
-
-    db.prepare(`DELETE FROM ${tableName} WHERE ${pkCol} = ?`).run(recordId);
-
-    const tombstoneRevId = logRevision(db, {
-      txId,
-      entryKind: 'diff',
-      recordRev: (existing.rev || 1) + 1,
-      tableName,
-      recordId,
-      op: 'purge',
-      diff: { purged: true },
-      recordedAt: now,
-      source,
-      actorKind,
-      actorId,
-    });
-
-    return {
-      purged: true,
-      tableName,
-      recordId,
-      deletedPriorRevs,
-      purgedSoftDeletedStrokes,
-      tombstoneRevId,
-    };
-  }).result;
-
+  const log = { txId: crypto.randomUUID(), recordedAt: now, source, actorKind, actorId };
+  const outcome = studioDb.writeImmediate((db) => purgeInside(db, { tableName, recordId, ...log })).result;
   if (studioDb.privacyTier === 'tier1_private') {
     studioDb.db.pragma('secure_delete = ON');
     studioDb.db.pragma('wal_checkpoint(TRUNCATE)');

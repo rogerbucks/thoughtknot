@@ -39,10 +39,12 @@ const BY_ITSELF = new Set([
   'watcher_run',
 ]);
 
+export const runsByItself = (source) => BY_ITSELF.has(source);
+
 /** Whether a save may bring back a deleted record. Anything else is refused, without saying that it was deleted. */
 export function mayRevive(source) {
   if (BY_USER.has(source)) return true;
-  if (BY_ITSELF.has(source)) return false;
+  if (runsByItself(source)) return false;
   throw new Refusal('already_exists', 'That id can not be used. Use another one.');
 }
 

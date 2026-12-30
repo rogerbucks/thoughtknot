@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { repeatsCheckedRecord } from './checked-records.mjs';
+import { staysOut } from './core-repo-bin-empty.mjs';
 import { putBackNode } from './core-repo-bin.mjs';
 import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
@@ -14,7 +15,6 @@ import {
   COL_EXPR,
   mapLegacyEdge,
   mapLegacyPlacement,
-  mayRevive,
   rowCollection,
   rowToRecord,
   safeJson,
@@ -165,6 +165,11 @@ export class SqliteVaultStore {
     return rows.map(rowToRecord);
   }
 
+  isLeftOut(zone, collection, id, source) {
+    const { studioDb: at } = this._requireRepo(zone);
+    return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source });
+  }
+
   save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
     const { studioDb, repo } = this._requireRepo(zone);
     const stored = this.get(zone, collection, id);
@@ -176,9 +181,9 @@ export class SqliteVaultStore {
       } else if (collection === 'placements') {
         if (!writeVaultPlacement({ studioDb, id, checked, source })) return leftOut(checked);
       } else {
+        if (this.isLeftOut(zone, collection, id, source)) return leftOut(checked);
         let existing = this._findNode(studioDb, collection, id, true);
         if (existing?.deleted_at) {
-          if (!mayRevive(source)) return leftOut(checked);
           // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
           putBackNode(studioDb, existing.id, { source });
           existing = this._findNode(studioDb, collection, id, true);
