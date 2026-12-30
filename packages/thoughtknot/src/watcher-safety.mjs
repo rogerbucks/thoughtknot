@@ -1,5 +1,6 @@
 // Deterministic Clean-Room safety gate, SSRF guard, and feed fetcher for Watchers.
 // Refuses non-HTTPS, loopback/private IPs, redirects, hidden Unicode, and prompt injection.
+import dns from 'node:dns/promises';
 import { detectPromptInjection, hasDisallowedHiddenChars, streamReadWithLimit } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { DEFAULT_MAX_ITEMS, extractCveIds, parseFeedPayload, stripHtmlToPlainText } from './watcher-feed-parse.mjs';
@@ -12,11 +13,14 @@ export const DEFAULT_FETCH_TIMEOUT_MS = 20_000;
 function isPrivateIpv4(host) {
   const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!ipv4) return false;
-  const [a, b] = ipv4.slice(1).map(Number);
-  if (a === 0 || a === 10 || a === 127) return true;
+  const [a, b, c] = ipv4.slice(1).map(Number);
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
   if (a === 198 && (b === 18 || b === 19)) return true;
   return false;
@@ -60,6 +64,8 @@ export function isPrivateOrLoopbackHost(hostname) {
     host.startsWith('fc') ||
     host.startsWith('fd') ||
     host.startsWith('ff') ||
+    host.startsWith('100:') ||
+    host.startsWith('2001:db8:') ||
     isMappedIpv4Private(host)
   ) {
     return true;
@@ -140,14 +146,37 @@ export function inspectUntrustedItem(item) {
   };
 }
 
+export async function assertSafeResolvedHost(hostname, { lookupImpl = dns.lookup, allowLoopbackForTest = false } = {}) {
+  if (allowLoopbackForTest) return;
+  const host = normaliseHost(hostname);
+  const records = await lookupImpl(host, { all: true, verbatim: true });
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Refusal('security', `Feed host "${hostname}" failed DNS resolution.`);
+  }
+  for (const rec of records) {
+    const addr = typeof rec === 'string' ? rec : rec?.address;
+    if (!addr || isPrivateOrLoopbackHost(addr)) {
+      throw new Refusal('security', `Feed host "${hostname}" resolved to blocked local or private address "${addr}".`);
+    }
+  }
+}
+
 export async function fetchFeedSafely({
   url,
   allowedHosts = [],
   maxBytes = DEFAULT_MAX_FEED_BYTES,
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
   fetchImpl = globalThis.fetch,
+  lookupImpl = undefined,
+  allowLoopbackForTest = false,
 }) {
   const safeUrl = assertSafeFeedUrl(url, allowedHosts);
+  if (lookupImpl !== undefined || fetchImpl === globalThis.fetch) {
+    await assertSafeResolvedHost(new URL(safeUrl).hostname, {
+      lookupImpl: lookupImpl || dns.lookup,
+      allowLoopbackForTest,
+    });
+  }
   const res = await fetchImpl(safeUrl, {
     method: 'GET',
     redirect: 'error',

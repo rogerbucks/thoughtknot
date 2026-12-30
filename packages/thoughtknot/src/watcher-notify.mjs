@@ -40,6 +40,7 @@ function buildAlertSummaryText(watcher, eligible, artefactId) {
   );
   const suffix = eligible.length > 1 ? ` (+${eligible.length - 1} more)` : '';
   const body = sanitiseSingleLine(`${watcher?.name || watcher?.id || 'Watcher'}: ${topTitle}${suffix}`, 240);
+  const includeAssets = Boolean(watcher?.notifications?.include_matched_assets);
   const lines = [
     `ThoughtKnot Watcher Alert: ${sanitiseSingleLine(watcher?.name || watcher?.id || 'Watcher', 120)}`,
     `Matching findings: ${eligible.length}`,
@@ -50,7 +51,7 @@ function buildAlertSummaryText(watcher, eligible, artefactId) {
       const prio = String(row.priority || 'high').toUpperCase();
       const itemTitle = sanitiseSingleLine(row.item?.title || row.reference_id || 'Advisory', 160);
       const cves = row.item?.cve_ids?.length ? ` [${row.item.cve_ids.join(', ')}]` : '';
-      const assets = row.matched_assets?.length ? ` — assets: ${row.matched_assets.join(', ')}` : '';
+      const assets = includeAssets && row.matched_assets?.length ? ` — assets: ${row.matched_assets.join(', ')}` : '';
       return `- [${prio}] ${itemTitle}${cves}${assets}`;
     }),
     eligible.length > 10 ? `- ...and ${eligible.length - 10} more finding(s)` : '',
@@ -228,6 +229,21 @@ export async function dispatchWatcherNotifications({
     } else {
       try {
         const toEmail = normaliseAlertEmail(rawEmail);
+        const cfgAllow = settingsStore ? settingsStore.getSettings()?.watcherAllowedEmails : null;
+        if (Array.isArray(cfgAllow) && cfgAllow.length > 0) {
+          const allowedSet = new Set(
+            cfgAllow
+              .map((e) =>
+                String(e || '')
+                  .trim()
+                  .toLowerCase(),
+              )
+              .filter(Boolean),
+          );
+          if (!allowedSet.has(toEmail.toLowerCase())) {
+            throw new Refusal('trust', 'Alert email_to address is not in the host-configured allowlist.');
+          }
+        }
         result.channels.email = await sendFastmailAlert({
           toEmail,
           subject: msg.subject,

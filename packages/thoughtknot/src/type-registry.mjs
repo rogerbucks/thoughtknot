@@ -7,6 +7,19 @@ export { BUILTIN_TYPES };
 const VALID_GROUPS = new Set(['workspace', 'later', 'mission', 'system']);
 const VALID_FIELD_TYPES = new Set(['text', 'textarea', 'number', 'date', 'select', 'boolean', 'tags']);
 const VALID_CITABLE = new Set(['research', 'planning', false]);
+const TRUST_OPT_OUT_IDS = new Set([
+  'layout',
+  'layouts',
+  'placements',
+  'provenance',
+  'journal',
+  'feedback',
+  'outputs',
+  'captures',
+  'copies',
+  'files',
+  'page_presets',
+]);
 const TYPE_ID_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const FIELD_KEY_RE = /^[a-z][a-zA-Z0-9_]{0,63}$/;
 const QUERYABLE_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
@@ -74,7 +87,7 @@ function normalizeTypeDef(def) {
     liveMission: Boolean(def.liveMission),
     citable,
     revChecked: Boolean(def.revChecked),
-    trusted: Boolean(def.trusted),
+    trusted: def.trusted === undefined ? !TRUST_OPT_OUT_IDS.has(id) : Boolean(def.trusted),
     fields,
   };
   if (typeof def.liveOrder === 'number' && Number.isFinite(def.liveOrder)) {
@@ -91,7 +104,10 @@ export function registerDataType(def) {
 }
 
 for (const builtin of BUILTIN_TYPES) {
-  registerDataType(builtin);
+  registerDataType({
+    ...builtin,
+    trusted: builtin.trusted || !TRUST_OPT_OUT_IDS.has(builtin.id),
+  });
 }
 
 /** Returns the registered type definition for id, or null if unknown. */

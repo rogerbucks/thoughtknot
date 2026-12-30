@@ -102,7 +102,14 @@ test('type-registry covers all 47 collections with 100% allowlist parity and all
     assert.equal(APP_WRITABLE_COLLECTIONS.has(store), true, `${store} missing from APP_WRITABLE_COLLECTIONS`);
   }
 
-  assert.equal(listTypes({ trusted: true }).length, 3);
+  assert.equal(listTypes({ trusted: true }).length, 36);
+  assert.equal(TRUSTED_COLLECTIONS.has('decisions'), true);
+  for (const store of EXPECTED_LIVE_MISSION) {
+    assert.equal(TRUSTED_COLLECTIONS.has(store), true, `${store} must be trust-gated by default`);
+  }
+  for (const optOut of ['journal', 'provenance', 'layout', 'layouts', 'placements', 'outputs', 'captures', 'copies']) {
+    assert.equal(TRUSTED_COLLECTIONS.has(optOut), false, `${optOut} must opt out of trust gating`);
+  }
   assert.equal(listTypes({ revChecked: true }).length, 16);
   assert.equal(listTypes({ citable: 'research' }).length, 5);
   assert.equal(listTypes({ citable: 'planning' }).length, 15);

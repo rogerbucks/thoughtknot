@@ -6,6 +6,7 @@ import { Refusal } from './schema.mjs';
 export const DEFAULT_FASTMAIL_SESSION_URL = 'https://api.fastmail.com/jmap/session';
 export const JMAP_USING = Object.freeze(['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail']);
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+const ALLOWED_FASTMAIL_HOSTS = new Set(['api.fastmail.com', 'www.fastmailusercontent.com']);
 
 export const DEFAULT_TIER1_MARKERS = Object.freeze([
   'passport',
@@ -31,12 +32,15 @@ export function assertAllowedJmapUrl(rawUrl, { allowLoopbackForTest = false } = 
   } catch {
     throw new Refusal('network', `Invalid JMAP URL: ${String(rawUrl)}`);
   }
+  if (parsed.username || parsed.password) {
+    throw new Refusal('network', 'JMAP endpoint must not embed credentials.');
+  }
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  const isFastmail = host === 'api.fastmail.com' || host.endsWith('.fastmail.com');
+  const isFastmail = ALLOWED_FASTMAIL_HOSTS.has(host) && (parsed.port === '' || parsed.port === '443');
   const isLoopback = allowLoopbackForTest && LOOPBACK_HOSTS.has(host);
   if (parsed.protocol === 'https:' && isFastmail) return parsed.toString();
   if (isLoopback && (parsed.protocol === 'http:' || parsed.protocol === 'https:')) return parsed.toString();
-  throw new Refusal('network', `JMAP endpoint must use https:// on fastmail.com: ${rawUrl}`);
+  throw new Refusal('network', `JMAP endpoint must use https:// on an allowed Fastmail host (port 443): ${rawUrl}`);
 }
 
 export function detectTier1Marker(fields, markers = DEFAULT_TIER1_MARKERS) {

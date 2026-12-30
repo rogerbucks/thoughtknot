@@ -9,7 +9,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import { decodeRouteParam } from './core-security.mjs';
-import { MAX_CHALLENGES, sweepAndCapMap } from './http-guards.mjs';
+import { MAX_CHALLENGES, createLoginRateLimiter, sweepAndCapMap } from './http-guards.mjs';
 import {
   AAGUID_LABELS,
   CHALLENGE_TTL_MS,
@@ -37,10 +37,15 @@ export {
 };
 
 export class PasskeyAuthService {
-  constructor({ configDir, ttlMs = CHALLENGE_TTL_MS } = {}) {
+  constructor({ configDir, ttlMs = CHALLENGE_TTL_MS, optionsRateMax = 20 } = {}) {
     this.store = new PasskeyStore(configDir);
     this.ttlMs = ttlMs;
     this.challenges = new Map();
+    this._optionsLimiter = createLoginRateLimiter({
+      maxAttempts: optionsRateMax,
+      windowMs: 60_000,
+      baseLockoutMs: 15_000,
+    });
   }
 
   _pruneExpired(now = Date.now()) {
@@ -126,6 +131,7 @@ export class PasskeyAuthService {
     }
     if (!verification.verified) throw new Refusal('auth', 'Passkey verification failed.');
     this.store.recordUse(cred.id, verification.authenticationInfo.newCounter);
+    this._optionsLimiter.reset();
     return { verified: true, credentialId: cred.id };
   }
 
@@ -239,6 +245,8 @@ export async function handlePublicPasskeyRoutes({ req, res, method, pathname, pa
     return true;
   }
   if (method === 'POST' && pathname === '/api/auth/passkeys/login/options') {
+    passkeyAuth._optionsLimiter.check(req);
+    passkeyAuth._optionsLimiter.recordFailure(req);
     sendJson(res, 200, await passkeyAuth.createLoginOptions(req));
     return true;
   }

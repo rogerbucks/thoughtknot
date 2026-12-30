@@ -158,6 +158,14 @@ export class AppSettingsStore {
     for (const key of ALLOWED_SETTING_KEYS) {
       if (raw[key] !== undefined) merged[key] = raw[key];
     }
+    for (const k of [
+      'settingsKeychainService',
+      'settingsKeychainAccount',
+      'sqlcipherKeychainService',
+      'sqlcipherKeychainAccount',
+    ]) {
+      merged[k] = normaliseSettingValue(k, merged[k]);
+    }
     return {
       ...merged,
       resolvedVaultRoot: merged.vaultRoot ? expandHome(merged.vaultRoot, this.homeDir) : '',

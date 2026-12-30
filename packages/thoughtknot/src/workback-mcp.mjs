@@ -110,6 +110,7 @@ async function handleProposeSteps(id, args, ctx) {
         store: 'now',
         payload,
         reason: `Accepted work-back proposal: ${record.title}`,
+        actorKind: 'ai',
       });
     } else {
       if (ensureStarterTopic) ensureStarterTopic(record.topic);

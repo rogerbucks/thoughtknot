@@ -101,33 +101,33 @@ export class SqlCipherHttpAdapter {
     return out.item || null;
   }
 
-  async create({ zone = 'research', store, payload, reason = '' }) {
+  async create({ zone = 'research', store, payload, reason = '', actorKind }) {
     assertTier2Zone(zone);
     if (!isSafeId(store)) throw new Refusal('schema', `Invalid store: ${String(store)}`);
     return this._request('POST', `/v1/stores/${encodeURIComponent(store)}/items`, {
-      body: { payload, reason },
+      body: { payload, reason, ...(actorKind ? { actorKind } : {}) },
     });
   }
 
-  async patch({ zone = 'research', store, id, patch, expectedEtag, reason = '' }) {
+  async patch({ zone = 'research', store, id, patch, expectedEtag, reason = '', actorKind }) {
     assertTier2Zone(zone);
     if (!isSafeId(store) || !isSafeId(id)) throw new Refusal('schema', `Invalid store/id: ${store}/${id}`);
     if (!expectedEtag || typeof expectedEtag !== 'string') {
       throw new Refusal('precondition', 'expectedEtag is required for patch.');
     }
     return this._request('PATCH', `/v1/stores/${encodeURIComponent(store)}/items/${encodeURIComponent(id)}`, {
-      body: { patch, expectedEtag, reason },
+      body: { patch, expectedEtag, reason, ...(actorKind ? { actorKind } : {}) },
     });
   }
 
-  async remove({ zone = 'research', store, id, expectedEtag, reason = '' }) {
+  async remove({ zone = 'research', store, id, expectedEtag, reason = '', actorKind }) {
     assertTier2Zone(zone);
     if (!isSafeId(store) || !isSafeId(id)) throw new Refusal('schema', `Invalid store/id: ${store}/${id}`);
     if (!expectedEtag || typeof expectedEtag !== 'string') {
       throw new Refusal('precondition', 'expectedEtag is required for delete.');
     }
     return this._request('DELETE', `/v1/stores/${encodeURIComponent(store)}/items/${encodeURIComponent(id)}`, {
-      body: { expectedEtag, reason },
+      body: { expectedEtag, reason, ...(actorKind ? { actorKind } : {}) },
     });
   }
 

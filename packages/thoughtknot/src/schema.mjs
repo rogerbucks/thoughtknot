@@ -225,21 +225,33 @@ export function checkRecordSave({
     record.spans.forEach((s, i) => validateSpan(s, i));
   }
 
-  // Trust label checks on items and relations (supports both trust_status and legacy status).
-  const incomingTrust = record.trust_status ?? record.status;
+  // Trust label checks (default-on across substantive collections; legacy items/relations/sources always inspect status).
+  const legacyStatusTrust = collection === 'items' || collection === 'relations' || collection === 'sources';
+  const incomingTrust =
+    record.trust_status !== undefined
+      ? record.trust_status
+      : legacyStatusTrust || TRUST_LABELS.includes(record.status)
+        ? record.status
+        : undefined;
   if (TRUSTED_COLLECTIONS.has(collection) && incomingTrust !== undefined && incomingTrust !== null) {
     if (typeof incomingTrust !== 'string' || !TRUST_LABELS.includes(incomingTrust)) {
       throw new Refusal('schema', `Unknown trust label: ${String(incomingTrust)}`);
     }
   }
 
-  const storedTrust = stored?.trust_status ?? stored?.status;
+  const storedTrust =
+    stored?.trust_status !== undefined
+      ? stored.trust_status
+      : legacyStatusTrust || TRUST_LABELS.includes(stored?.status)
+        ? stored?.status
+        : undefined;
   const alreadyOfficial = storedTrust === 'official';
   const raisingToOfficial = TRUSTED_COLLECTIONS.has(collection) && incomingTrust === 'official' && !alreadyOfficial;
 
   if (raisingToOfficial) {
     if (source === 'restore' || source === 'sync') {
-      if (!isValidIsoDateTime(record.verifiedAt)) {
+      const verifiedStamp = record.verifiedAt ?? record.verified_at;
+      if (!isValidIsoDateTime(verifiedStamp)) {
         throw new Refusal(
           'trust',
           'Only a person can mark something official (verifiedAt must be a valid ISO-8601 timestamp).',
@@ -257,7 +269,7 @@ export function checkRecordSave({
     !confirmedByHost &&
     !['restore', 'sync'].includes(source)
   ) {
-    const skip = new Set(['rev', 'control', 'verifiedAt', 'trust_status', 'status', 'x', 'y', 'w', 'h']);
+    const skip = new Set(['rev', 'control', 'verifiedAt', 'verified_at', 'trust_status', 'status', 'x', 'y', 'w', 'h']);
     const norm = (o) =>
       JSON.stringify(
         Object.entries(o || {})
@@ -271,7 +283,16 @@ export function checkRecordSave({
         ...(candidate.status === 'official' ? { status: 'not checked' } : {}),
       };
       delete candidate.verifiedAt;
+      delete candidate.verified_at;
     }
+  } else if (
+    TRUSTED_COLLECTIONS.has(collection) &&
+    incomingTrust !== 'official' &&
+    !confirmedByHost &&
+    !['restore', 'sync'].includes(source)
+  ) {
+    delete candidate.verifiedAt;
+    delete candidate.verified_at;
   }
   const normalised = ensureThreeLayerMeta(candidate, { zone, source });
 

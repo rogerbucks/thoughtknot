@@ -91,9 +91,10 @@ test('EnvKeyProvider and MacOsKeychainProvider supply and persist 32-byte Tier 2
   const missingProv = new EnvKeyProvider({ envVar: 'MISSING_KEY', env: {} });
   assert.throws(() => missingProv.getMasterKey(), /not found/);
 
-  // Simulated macOS Keychain: first call misses (status 44) and stores a new key; second call reads it back.
+  // Simulated macOS Keychain: first call misses (status 44) and stores a new key via `security -i` stdin; second call reads it back.
   let stored = null;
-  const fakeExec = (_bin, args) => {
+  let lastStoreArgs = null;
+  const fakeExec = (_bin, args, opts) => {
     if (args[0] === 'find-generic-password') {
       if (!stored) {
         const err = new Error('could not be found');
@@ -102,8 +103,11 @@ test('EnvKeyProvider and MacOsKeychainProvider supply and persist 32-byte Tier 2
       }
       return `${stored}\n`;
     }
-    if (args[0] === 'add-generic-password') {
-      stored = args[args.indexOf('-w') + 1];
+    if (args.length === 1 && args[0] === '-i') {
+      lastStoreArgs = args;
+      const m = /-w "([^"]+)"/.exec(String(opts?.input || ''));
+      if (!m) throw new Error(`missing -w in stdin: ${opts?.input}`);
+      stored = m[1];
       return '';
     }
     throw new Error(`unexpected command: ${args.join(' ')}`);
@@ -113,6 +117,7 @@ test('EnvKeyProvider and MacOsKeychainProvider supply and persist 32-byte Tier 2
   assert.ok(kc instanceof MacOsKeychainProvider);
   const created = kc.getMasterKey();
   assert.equal(created.length, 32);
+  assert.deepEqual(lastStoreArgs, ['-i']);
   assert.equal(stored, created.toString('hex'));
 
   const fetched = kc.getMasterKey();

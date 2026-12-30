@@ -2,10 +2,12 @@
 // Keeps original statements immutable and lets both Research and Planning cite them by ID and span.
 import fs from 'node:fs';
 import path from 'node:path';
-import { REF_OPT_FIELDS, screenReferenceContent } from './core-security.mjs';
+import { REF_OPT_FIELDS, decodeReferenceBuffer, screenReferenceContent } from './core-security.mjs';
 import { sealBuffer } from './crypto-vault.mjs';
+import { DEFAULT_TIER1_MARKERS, detectTier1Marker } from './fastmail-jmap.mjs';
 import { buildTextBlockSpans, ensureTopicExists, storeAssetFile } from './intake-spans.mjs';
 import {
+  DEFAULT_MAX_FILE_BYTES,
   atomicWriteBuffer,
   atomicWriteJson,
   detectEmailHeaderZoneMismatch,
@@ -208,15 +210,11 @@ export function captureReference(store, opts = {}) {
   const topic = String(opts.topic || 'workspace-main');
   if (!isSafeId(topic)) throw new Refusal('schema', `Invalid topic id: ${topic}`);
 
-  const rawBuf = opts.rawBase64
-    ? Buffer.from(String(opts.rawBase64), 'base64')
-    : Buffer.from(String(opts.bodyText || opts.text || ''), 'utf8');
+  const rawBuf = decodeReferenceBuffer(opts, DEFAULT_MAX_FILE_BYTES);
   if (rawBuf.length === 0) throw new Refusal('schema', 'Reference capture requires bodyText or rawBase64.');
-
   const filename = String(opts.filename || (opts.emailMessageId ? 'email.eml' : 'statement.txt'));
   const media = detectMediaKind(filename) || { ext: '.txt', kind: 'note', mime: String(opts.mime || 'text/plain') };
-  const textForCheck =
-    media.kind === 'note' || media.kind === 'email' || media.kind === 'statement' ? rawBuf.toString('utf8') : '';
+  const textForCheck = ['note', 'email', 'statement'].includes(media.kind) ? rawBuf.toString('utf8') : '';
   screenReferenceContent({
     zone,
     mediaKind: media.kind,
@@ -226,6 +224,8 @@ export function captureReference(store, opts = {}) {
     screenPromptInjection: Boolean(opts.screenPromptInjection),
     detectHeaderMismatch: detectEmailHeaderZoneMismatch,
     extractPdf: extractPdfText,
+    tier1Markers: opts.tier1Markers || DEFAULT_TIER1_MARKERS,
+    detectTier1: detectTier1Marker,
   });
 
   const sha256 = sha256Hex(rawBuf);

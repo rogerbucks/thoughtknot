@@ -122,6 +122,10 @@ export class SqliteMissionAdapter {
     const resolvedActor = actorKind || 'human';
     const existing = this.repo.getNode(id);
     if (!existing) throw new Refusal('not_found', `Mission record not found: ${store}/${id}`);
+    const exProps = JSON.parse(existing.properties_json || '{}');
+    if (exProps._mission_store !== store && exProps._legacy_collection !== store) {
+      throw new Refusal('not_found', `Mission record not found: ${store}/${id}`);
+    }
     const prevContent = JSON.parse(existing.content_json || '{}');
     const merged = { ...prevContent, ...(isPlainObject(patch) ? patch : {}), id };
     const updated = this.repo.updateNode(
@@ -141,6 +145,11 @@ export class SqliteMissionAdapter {
     if (!isSafeId(store) || !isSafeId(id)) throw new Refusal('schema', `Invalid store/id: ${store}/${id}`);
     const expectedRev = parseRevEtag(expectedEtag);
     const resolvedActor = actorKind || 'human';
+    const existing = this.repo.getNode(id);
+    const exProps = existing ? JSON.parse(existing.properties_json || '{}') : null;
+    if (!existing || (exProps._mission_store !== store && exProps._legacy_collection !== store)) {
+      throw new Refusal('not_found', `Mission record not found: ${store}/${id}`);
+    }
     this.repo.softDeleteNode(id, {
       expectedRev,
       actorKind: resolvedActor,

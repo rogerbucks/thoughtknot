@@ -212,16 +212,28 @@ function normaliseNotifications(notifIn, existingNotif) {
   const level = normalisePriorityLevel(rawMin, 'high');
   const minPriority = level === 'not_applicable' ? 'high' : level;
   const rawEmail = src.email_to !== undefined ? src.email_to : prev.email_to;
-  return {
+  const out = {
     min_priority: minPriority,
     macos_notify: Boolean(src.macos_notify ?? prev.macos_notify ?? false),
     email_to: normaliseAlertEmail(rawEmail),
   };
+  if (
+    src.include_matched_assets === true ||
+    (src.include_matched_assets === undefined && prev.include_matched_assets)
+  ) {
+    out.include_matched_assets = true;
+  }
+  return out;
 }
 
 function normalisePriorityLevel(val, fallback) {
   const k = String(val || '').toLowerCase();
   return Object.prototype.hasOwnProperty.call(PRIORITY_ORDER, k) ? k : fallback;
+}
+
+function assertFeedUrlOrThrow(id, adapter, url, allowedHosts) {
+  if (!url) throw new Refusal('schema', `Watcher "${id}" (${adapter}) requires an https:// source.url.`);
+  return assertSafeFeedUrl(url, allowedHosts);
 }
 
 export function normaliseWatcherRecord(input = {}, existing = null) {
@@ -236,20 +248,10 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
   if (!SUPPORTED_ADAPTERS.includes(adapter)) {
     throw new Refusal('schema', `Unsupported watcher adapter: "${adapter}".`);
   }
-  let url = String(srcIn.url || '').trim();
-  let allowedHosts = cleanStringList(srcIn.allowed_hosts);
+  const url = String(srcIn.url || '').trim();
+  const allowedHosts = cleanStringList(srcIn.allowed_hosts);
   const mailbox = String(srcIn.mailbox || '').trim();
-  if (adapter !== 'fastmail') {
-    if (!url) throw new Refusal('schema', `Watcher "${id}" (${adapter}) requires an https:// source.url.`);
-    if (allowedHosts.length === 0) {
-      try {
-        allowedHosts = [new URL(url).hostname.toLowerCase()];
-      } catch {
-        allowedHosts = [];
-      }
-    }
-    url = assertSafeFeedUrl(url, allowedHosts);
-  }
+  const safeUrl = adapter === 'fastmail' ? url : assertFeedUrlOrThrow(id, adapter, url, allowedHosts);
 
   const schedIn = isPlainObject(input.schedule) ? input.schedule : existing?.schedule || {};
   const intervalMinutes = resolveIntervalMinutes(schedIn);
@@ -278,7 +280,7 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
     },
     source: {
       adapter,
-      url,
+      url: safeUrl,
       allowed_hosts: allowedHosts,
       mailbox,
       max_items: Math.max(1, Math.min(Number(srcIn.max_items) || 25, 100)),

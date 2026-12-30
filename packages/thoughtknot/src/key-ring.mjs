@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
+import { quoteSecurityInteractiveArg, validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -170,9 +170,11 @@ export class MacOsKeychainProvider {
       const fresh = crypto.randomBytes(KEY_BYTES);
       const hex = fresh.toString('hex');
       try {
-        this._execFile('security', ['add-generic-password', '-U', '-a', this.account, '-s', this.service, '-w', hex], {
+        const cmd = `add-generic-password -U -a ${quoteSecurityInteractiveArg(this.account, 'Keychain account')} -s ${quoteSecurityInteractiveArg(this.service, 'Keychain service')} -w ${quoteSecurityInteractiveArg(hex, 'master key')}\n`;
+        this._execFile('security', ['-i'], {
+          input: cmd,
           encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'pipe'],
+          stdio: ['pipe', 'pipe', 'pipe'],
         });
       } catch {
         fresh.fill(0);

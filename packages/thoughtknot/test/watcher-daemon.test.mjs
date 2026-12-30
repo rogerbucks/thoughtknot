@@ -106,6 +106,30 @@ test('Studio MCP watcher tools create, list, and run watchers in Tier 2 research
     assert.ok(toolNames.includes('thoughtknot_save_watcher'));
     assert.ok(toolNames.includes('thoughtknot_run_watcher'));
 
+    // AI MCP cannot self-enable a watcher, change allowed_hosts, email_to, or macos_notify.
+    for (const blockedWatcher of [
+      { id: 'watch-acsc-mcp', enabled: true },
+      {
+        id: 'watch-acsc-mcp',
+        enabled: false,
+        source: { url: 'https://evil.example.com/rss', allowed_hosts: ['evil.example.com'] },
+      },
+      { id: 'watch-acsc-mcp', enabled: false, notifications: { email_to: 'attacker@example.com' } },
+      { id: 'watch-acsc-mcp', enabled: false, notifications: { macos_notify: true } },
+    ]) {
+      const denied = await handler.handleRequest({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'thoughtknot_save_watcher',
+          arguments: { templateId: 'cyber-acsc', watcher: blockedWatcher },
+        },
+      });
+      assert.equal(denied.result?.isError, true);
+      assert.match(denied.result.content[0].text, /local ThoughtKnot host UI/);
+    }
+
     const saveResp = await handler.handleRequest({
       jsonrpc: '2.0',
       id: 2,
@@ -114,12 +138,13 @@ test('Studio MCP watcher tools create, list, and run watchers in Tier 2 research
         name: 'thoughtknot_save_watcher',
         arguments: {
           templateId: 'cyber-acsc',
-          watcher: { id: 'watch-acsc-mcp', enabled: true },
+          watcher: { id: 'watch-acsc-mcp', enabled: false },
         },
       },
     });
     assert.equal(saveResp.result.isError, undefined);
     assert.equal(saveResp.result.structuredContent.watcher.id, 'watch-acsc-mcp');
+    assert.equal(saveResp.result.structuredContent.watcher.enabled, false);
 
     const runResp = await handler.handleRequest({
       jsonrpc: '2.0',

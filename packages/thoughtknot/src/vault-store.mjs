@@ -9,15 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
-import {
-  ALL_COLLECTIONS,
-  Refusal,
-  TRUSTED_COLLECTIONS,
-  TRUST_LABELS,
-  checkRecordSave,
-  isSafeId,
-  tierForZone,
-} from './schema.mjs';
+import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import { closeSqlite } from './sqlite-kit.mjs';
 import {
   atomicWriteText,
@@ -264,11 +256,7 @@ export class VaultStore {
       trust_status: 'official',
       verifiedAt: new Date().toISOString(),
     };
-    if (
-      TRUSTED_COLLECTIONS.has(pending.collection) ||
-      pending.proposed.status === undefined ||
-      TRUST_LABELS.includes(pending.proposed.status)
-    ) {
+    if (pending.proposed.status === undefined || TRUST_LABELS.includes(pending.proposed.status)) {
       stamped.status = 'official';
     }
     const saved = this.save({
