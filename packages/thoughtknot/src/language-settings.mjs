@@ -6,7 +6,7 @@ import path from 'node:path';
 import { cleanRegion, makeRegion } from '../web/region.js';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { atomicWriteJson, ensureDir } from './intake-validate.mjs';
-import { translationFor } from './translations.mjs';
+import { storedNames, translationFor } from './translations.mjs';
 
 export const LANGUAGE_TOOL = 'thoughtknot_app_language';
 const FILE = 'language.json';
@@ -101,7 +101,8 @@ export function languageSettings(configDir, change = {}) {
   }
   const answer = shown({ ...now, device });
   // The app asks for the words of one language, once it knows which.
-  return typeof change.words === 'string' ? { ...answer, words: translationFor(change.words) } : answer;
+  if (typeof change.words !== 'string') return answer;
+  return { ...answer, words: translationFor(change.words), names: storedNames() };
 }
 
 /** What to tell AI now, or nothing. A setting that can't be read must never stop an answer. */

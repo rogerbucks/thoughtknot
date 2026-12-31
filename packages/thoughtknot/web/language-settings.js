@@ -11,7 +11,7 @@ import {
   useRegion,
 } from './region.js';
 import { fillPage } from './page-text.js';
-import { holdWords, shownDirection, shownLanguage, wordsFor } from './words.js';
+import { holdNames, holdWords, shownDirection, shownLanguage, wordsFor } from './words.js';
 
 const say = wordsFor('language', {
   languageRegionFormat: 'language region format locale',
@@ -128,10 +128,11 @@ function takeWords(next) {
 /** Gets the words of the user's language from this computer. Until they are here, the ones from last time are shown. */
 async function bringWords() {
   const { language } = region();
-  if (askedFor === language || language.split('-')[0] === 'en') return;
+  if (askedFor === language) return;
   askedFor = language;
   try {
-    const next = (await ask({ words: language })).words;
+    const { words: next, names } = await ask({ words: language.split('-')[0] === 'en' ? 'en' : language });
+    if (names) holdNames(names);
     if (!next || JSON.stringify(next) === JSON.stringify(words)) return;
     takeWords(next);
     remember(next, KEPT_WORDS);

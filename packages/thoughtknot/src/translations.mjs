@@ -12,13 +12,30 @@ export const translatedLanguages = (dir = DIR) =>
     .filter((name) => name.endsWith('.json'))
     .map((name) => name.slice(0, -'.json'.length));
 
+const read = (dir, name) => JSON.parse(fs.readFileSync(path.join(dir, `${name}.json`), 'utf8'));
+
+/** Names that the app gives and stores, so it has to know them again after the user picks another language. */
+const STORED = ['common.untitled', 'newTitles.note', 'newTitles.text', 'note-measures.progress'];
+
+/** Those names in every language, also where the English has changed since. */
+export function storedNames(dir = DIR) {
+  const all = translatedLanguages(dir).flatMap((name) => {
+    try {
+      return [read(dir, name).words];
+    } catch {
+      return [];
+    }
+  });
+  return Object.fromEntries(STORED.map((key) => [key, all.flatMap((words) => words[key]?.[1] ?? [])]));
+}
+
 /** The words for a language, or for its parent such as `pt`. Null when there are none, and then the app is in English. */
 export function translationFor(language, dir = DIR) {
   const known = translatedLanguages(dir);
   const found = languageSteps(language).find((tag) => known.includes(tag));
   if (!found) return null;
   try {
-    const { checkedOn, words } = JSON.parse(fs.readFileSync(path.join(dir, `${found}.json`), 'utf8'));
+    const { checkedOn, words } = read(dir, found);
     return { language: found, isDraft: !checkedOn, words };
   } catch {
     return null;

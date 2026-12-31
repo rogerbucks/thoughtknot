@@ -6,9 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { languageSettings } from '../src/language-settings.mjs';
-import { translatedLanguages, translationFor } from '../src/translations.mjs';
+import { storedNames, translatedLanguages, translationFor } from '../src/translations.mjs';
 import { languageSteps, useRegion } from '../web/region.js';
-import { holdWords, shownLanguage, stampOf, wordsFor } from '../web/words.js';
+import { isGivenTitle } from '../web/common-words.js';
+import { holdNames, holdWords, shownLanguage, stampOf, wordsFor } from '../web/words.js';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
@@ -55,10 +56,26 @@ test('a text whose English has changed since is in English again, and the others
   assert.ok(say.everywhere('save').includes('Vista'));
 });
 
+test('a name that the app stored in one language is still known in another', (t) => {
+  t.after(() => holdNames({}));
+  assert.ok(!isGivenTitle('Neue Notiz'));
+  holdNames(languageSettings(os.tmpdir(), { words: 'en' }).names);
+  assert.ok(isGivenTitle('Neue Notiz') && isGivenTitle('ملاحظة جديدة'));
+  assert.ok(!isGivenTitle('Einkauf'));
+  for (const [key, names] of Object.entries(storedNames())) assert.equal(names.length, 4, `${key} in each language`);
+});
+
 test('every translation has the same gaps and plurals as its English', () => {
   assert.deepEqual(translatedLanguages().sort(), ['ar', 'de', 'ja', 'zh-Hans']);
   const said = execFileSync(process.execPath, [path.join(ROOT, 'scripts/translations.mjs'), 'state'], {
     encoding: 'utf8',
   });
-  for (const language of translatedLanguages()) assert.match(said, new RegExp(`^${language}: \\d+ of \\d+`, 'm'));
+  // A changed way to mark the English would put everything back in English, and nothing else would say so.
+  assert.equal(stampOf('Calendar'), '1s4thdz');
+  for (const language of translatedLanguages()) {
+    assert.ok(
+      Number(new RegExp(`^${language}: (\\d+) of \\d+`, 'm').exec(said)?.[1]) > 3000,
+      `${language} has its words`,
+    );
+  }
 });
