@@ -41,7 +41,13 @@ async function open(t) {
     const { id, fingerprint } = withFingerprint(app.srv.coordinator.researchRepo.getNode('note'));
     assert.ok((await app.send('/checks', { note_id: id, items: [{ id, fingerprint }] })).status < 300);
   };
-  return { titleOf, tick, fold, save, cite, waiting, byAi };
+  /** The official button in Review, and then Confirm. */
+  const confirm = (collection, id) => {
+    const asked = save(collection, id, { trust_status: 'official', status: 'official' });
+    assert.equal(asked.status, 'confirm_required');
+    store.resolveConfirm(asked.confirmId, 'confirm', { expectedDigest: asked.proposedDigest });
+  };
+  return { confirm, titleOf, tick, fold, save, cite, waiting, byAi };
 }
 
 const DECISIONS = {
@@ -85,4 +91,27 @@ test('an assistant can not decide for the user', async (t) => {
   cite('second');
   save('items', 'note', DECISIONS.dismissed, byAi);
   assert.ok(waiting().includes('second'));
+});
+
+test('what is made official with Confirm is a decision of the user', async (t) => {
+  const { save, cite, waiting, confirm } = await open(t);
+  confirm('items', 'note');
+  assert.deepEqual(waiting(), [], 'the sources were there when the user confirmed the note');
+  cite('second');
+  assert.deepEqual(waiting(), ['second', 'second-page']);
+  // An official note that changes loses its check, so it waits again, with what is cited on it.
+  save('items', 'note', { note: 'By a job of the app' }, { source: 'host' });
+  assert.deepEqual(waiting(), ['note']);
+});
+
+test('a change by a job of the app is no decision, and a citation that was confirmed does not bring its source back', async (t) => {
+  const { save, cite, waiting, confirm, byAi } = await open(t);
+  save('items', 'note', DECISIONS.accepted);
+  cite('second');
+  save('items', 'note', DECISIONS.dismissed, { source: 'host' });
+  assert.ok(waiting().includes('second'));
+  confirm('relations', 'first');
+  assert.ok(!waiting().includes('first-page'));
+  save('relations', 'first', { quote: 'Other words' }, byAi);
+  assert.ok(waiting().includes('first-page'));
 });

@@ -3,6 +3,13 @@
 // citation that an assistant added or changed since is new to them. The change log knows, and nothing about it is stored.
 import { WRITTEN_BY_USER } from './who-writes.mjs';
 
+/**
+ * The user, also where they made something official: only they can confirm that. It is saved as `host`, which is no door
+ * of theirs for anything else, so only the change to official itself counts.
+ */
+const BY_USER = `(${WRITTEN_BY_USER} OR (r.actor_kind = 'human' AND r.source = 'host' AND r.op = 'update'
+  AND r.trust_status = 'official' AND instr(r.diff_json, '"path":"/trust_status"') > 0))`;
+
 const parse = (raw) => {
   try {
     return JSON.parse(raw) ?? {};
@@ -25,16 +32,14 @@ export function isDecision(diff) {
 /** Tells of the row of a citation whether the user has seen it: `'made'` by them, `'decided'` on its note since, or null. */
 export function seenCitations(db) {
   const lastByOthers = db
-    .prepare(
-      `SELECT MAX(rev_id) FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = ? AND NOT ${WRITTEN_BY_USER}`,
-    )
+    .prepare(`SELECT MAX(rev_id) FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = ? AND NOT ${BY_USER}`)
     .pluck();
   const isMade = db
     .prepare("SELECT 1 FROM revisions WHERE table_name = 'edges' AND record_id = ? AND op = 'insert'")
     .pluck();
   const byUser = db.prepare(
     `SELECT r.rev_id, r.diff_json FROM revisions r WHERE r.table_name = 'nodes' AND r.record_id = ?
-       AND r.op = 'update' AND ${WRITTEN_BY_USER} ORDER BY r.rev_id DESC`,
+       AND r.op = 'update' AND ${BY_USER} ORDER BY r.rev_id DESC`,
   );
   const decided = new Map();
   const lastDecision = (noteId) => {
