@@ -148,7 +148,7 @@ function renderBar(ctx, tl, effect, { lane, span, title }) {
   for (const { kind, from, long } of effect.cues.length > 1 && effect.cues[0].props.ink ? bandsOf(effect) : []) {
     const band = mk(doc, 'i', 'tk-tl-band');
     band.dataset.kind = kind ?? '';
-    Object.assign(band.style, { insetInlineStart: `${from * 100}%`, width: `${long * 100}%` });
+    Object.assign(band.style, { left: `${from * 100}%`, width: `${long * 100}%` });
     bar.append(band);
   }
   bar.setAttribute('aria-label', say('fromTo', { title, name, from: clock(effect.at), to: clock(effect.end) }));
