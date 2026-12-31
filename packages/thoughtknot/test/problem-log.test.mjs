@@ -94,7 +94,7 @@ test('what a screen sends is checked again', () => {
     name: WORD,
     meaning: WORD,
     screen: WORD,
-    frames: [`${WORD}.js:1:1`, 'app.js:5:6', { a: WORD }],
+    frames: [`${WORD}.js:1:1`, 'app.js:5:6', { a: WORD }, { toString: 1 }],
   };
   assert.deepEqual(screenFacts(sent), {
     doing: null,
@@ -135,6 +135,24 @@ test('two processes never take the same number, and a log that cannot be written
   const log = createProblemLog({ configDir: blocked });
   assert.equal(log.record('starting', new Error('x')), null);
   assert.equal(log.report(), null);
+});
+
+test('one damaged file does not stop the log', (t) => {
+  const log = createProblemLog({ configDir: makeDir(t) });
+  log.record('starting', new Error('x'));
+  const odd = ['{"at":"2026"}', 'null', '[]', '{"at":"a","last_at":"b","times":1}', '{"half'];
+  odd.forEach((text, i) => fs.writeFileSync(path.join(log.dir, `${50 + i}.json`), text));
+  assert.deepEqual([log.summary().count, log.summary().latest.number], [1, 1]);
+  assert.match(log.report(), /Problem 1,/);
+  assert.equal(log.record('answering', new RangeError('x')), 55);
+});
+
+test('a screen that keeps failing cannot push out what the server noted', (t) => {
+  const log = createProblemLog({ configDir: makeDir(t) });
+  assert.equal(log.record('starting', new Error('x')), 1);
+  for (let n = 1; n <= 210; n += 1) log.recordScreen({ name: 'Error', frames: [`app.js:${n}:1`] });
+  assert.equal(log.summary().count, 101);
+  assert.match(log.report(1), /Problem 1,[\s\S]*starting/);
 });
 
 test('a process that stops by a fault says why, and still stops', (t) => {

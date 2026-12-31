@@ -13,6 +13,7 @@ import { THOUGHTKNOT_TOOLS } from './mcp-tools-schema.mjs';
 const SRC = import.meta.dirname;
 const WEB = path.resolve(SRC, '..', 'web');
 const MOST_KEPT = 200;
+const MOST_SCREENS = 100;
 const MOST_FRAMES = 8;
 /** A fault that repeats many times a second is written once in this time, and counted. */
 const QUIET_MS = 5000;
@@ -144,7 +145,9 @@ export function factsOf(err) {
 /** The same for one that a screen sent. It is checked here again, because a page could send anything. */
 export function screenFacts(crash) {
   const { name, meaning, frames, screen } = crash && typeof crash === 'object' ? crash : {};
-  const lines = Array.isArray(frames) ? frames.slice(0, 20).map((one) => String(one).slice(0, 200)) : [];
+  const lines = Array.isArray(frames)
+    ? frames.slice(0, 20).filter((one) => typeof one === 'string' && one.length < 200)
+    : [];
   return {
     doing: SCREENS.has(screen) ? screen : null,
     error: ERRORS.has(name) ? name : 'Error',
@@ -168,11 +171,14 @@ export function browserOf(userAgent) {
 /** An error that says "no" on purpose is not a problem. The name is read, because a reload can load the class twice. */
 export const isExpected = (err) => err?.name === 'Refusal';
 
+/** Null for one that another process is writing now, or that is damaged. It must not stop the rest. */
 const readOne = (file) => {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    const one = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const texts = [one.at, one.last_at, one.part, one.error, one.node, one.system, one.same];
+    const isWhole = texts.every((text) => typeof text === 'string') && Number.isInteger(one.times);
+    return isWhole && Array.isArray(one.frames) ? one : null;
   } catch {
-    // One that another process is writing now, or that is damaged.
     return null;
   }
 };
@@ -195,17 +201,24 @@ export function createProblemLog({ configDir, part = 'server', runtime = {}, now
   const fileFor = (number) => path.join(dir, `${number}.json`);
   const readAll = () =>
     numbers()
-      .map((number) => ({ ...readOne(fileFor(number)), number }))
-      .filter((one) => one.at)
+      .flatMap((number) => {
+        const one = readOne(fileFor(number));
+        return one ? [{ ...one, number }] : [];
+      })
       .sort((a, b) => b.last_at.localeCompare(a.last_at) || b.number - a.number);
 
+  /** Screens have a limit of their own, so that a page that keeps failing can't push out what the server noted. */
   const prune = () => {
+    const whole = readAll();
+    const known = new Set(whole.map(({ number }) => number));
     const [newest, ...rest] = numbers();
-    if (rest.length < MOST_KEPT) return;
-    const lastAt = new Map(rest.map((number) => [number, String(readOne(fileFor(number))?.last_at ?? '')]));
-    rest.sort((a, b) => lastAt.get(b).localeCompare(lastAt.get(a)) || b - a);
+    const odd = rest.filter((number) => !known.has(number));
+    const screens = whole.filter((one) => one.part === 'screen').slice(MOST_SCREENS);
+    const others = whole.filter((one) => !screens.includes(one)).slice(MOST_KEPT);
+    const extra = [...screens, ...others].map(({ number }) => number);
+    if (odd.length > MOST_KEPT) extra.push(...odd);
     // The highest number always stays, so that no number is used twice.
-    for (const number of rest.slice(MOST_KEPT - 1)) if (number !== newest) fs.rmSync(fileFor(number), { force: true });
+    for (const number of extra) if (number !== newest) fs.rmSync(fileFor(number), { force: true });
   };
 
   const replace = (number, problem) => {

@@ -24,7 +24,8 @@ export {
 export { parseMcpCliArgs, resolveMcpScope } from './mcp-scope.mjs';
 import { expandHome } from './mcp-html.mjs';
 import { parseMcpCliArgs } from './mcp-scope.mjs';
-import { isExpected, openPluginLog } from './problem-log.mjs';
+import { factsOf, isExpected, openPluginLog } from './problem-log.mjs';
+import { faultText } from './problem-tool.mjs';
 
 const SELF_PATH = fileURLToPath(import.meta.url);
 const THIS_DIR = path.dirname(SELF_PATH);
@@ -312,7 +313,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (resp) process.stdout.write(JSON.stringify(resp) + '\n');
     } catch (err) {
       if (!isExpected(err)) problems?.record('answering', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = isExpected(err) ? err.message : faultText(null, factsOf(err).code);
       process.stdout.write(
         JSON.stringify({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32603, message } }) + '\n',
       );

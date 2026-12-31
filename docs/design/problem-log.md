@@ -37,7 +37,7 @@ add a list to look it up in. Never clean up free text instead, because a cleaner
 ## Where it is
 
 In `problems/` in the settings folder, one small file for each problem, readable by this user only. TEST has a settings
-folder of its own, so it has a log of its own. The newest 200 are kept. The same fault again adds to its count.
+folder of its own, so it has a log of its own. The newest 200 are kept, and at most 100 of them from screens. The same fault again adds to its count.
 
 ## When the user is told
 
