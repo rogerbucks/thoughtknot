@@ -567,8 +567,8 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
     change({ op: 'link_note', table: kept, note: id, name, set: row ? [`tk-row:${kept}:${row}`] : [], was: row ? [] : [`tk-row:${kept}:2`] }); // prettier-ignore
   for (const id of ['plain', 'linked', 'holder', 'everything']) link(id, 2);
   link('linked', null);
-  link('plain', 2, 'Other');
-  change({ op: 'rename_note_links', table: kept, name: 'Other', to: `Maker ${TABLE_WORD}` });
+  const { field } = link('plain', 2, 'Other').answers[0];
+  change({ op: 'rename_note_links', table: kept, field, to: `Maker ${TABLE_WORD}` });
   undoStep(researchDb, { step: link('kid', 2).entry }, repo._ctx(USER));
   for (const title of APP_WORDS) change({ op: 'create_table', as: 't', title, columns: [{ as: 'a', name: 'Item' }] });
   repo.holdPaste({ paste: 'paste-0001', part: 1, rows: [[TABLE_WORD]], parts: 2, about: TABLE_WORD }, USER);
@@ -752,6 +752,36 @@ test('every tool answers an assistant as if nothing were marked private, and cha
     before.map((rows) => rows.length),
     [6, 2, 4],
   );
+});
+
+test('an assistant that takes back its own note is not told that the user linked it to a table', async (t) => {
+  const { call, coordinator } = openApp(t);
+  const { researchRepo: repo } = coordinator;
+  const columns = [{ as: 'a', name: 'Item' }];
+  const { answers } = repo.changeData(
+    { request_id: 'request-1', requests: [{ op: 'create_table', as: 't', title: 'Firms', columns }] },
+    USER,
+  );
+  const { table } = answers[0];
+  const add = { op: 'add_rows', table, columns: [{ id: 'c_1', kind_rev: 1 }], rows: [['Acme']] };
+  repo.changeData({ request_id: 'request-2', requests: [add] }, USER);
+  const ask = async (args) => (await call('thoughtknot_core_request', args)).result.structuredContent.data;
+  const undoOf = async (name, link) => {
+    const body = { id: name, role: 'element', kind: 'note', title: name, topic: 'garden' };
+    await ask({ method: 'POST', path: `/nodes?by=device-one&step=step-${name}`, body });
+    if (link) {
+      const set = [`tk-row:${table}:1`];
+      repo.changeData(
+        { request_id: `link-${name}-1`, requests: [{ op: 'link_note', table, note: name, name: 'Firm', set }] },
+        USER,
+      );
+    }
+    return ask({ method: 'POST', path: '/steps/undo?by=device-one', body: { step: `ai-step/step-${name}` } });
+  };
+  const [plain, linked] = [await undoOf('note-one', false), await undoOf('note-two', true)];
+  assert.deepEqual([plain.status, linked.status], ['done', 'done']);
+  assert.deepEqual(Object.keys(linked), Object.keys(plain));
+  assert.ok(repo.getNode('note-two') === null || repo.getNode('note-two').deleted_at);
 });
 
 test('an assistant that deletes a note is not told of what moves out of it through a marked place', async (t) => {

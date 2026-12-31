@@ -3,7 +3,8 @@
 
 import { findBy } from './list-index.js';
 import { embedIdsIn, isShownInWords } from './note-embed-line.js';
-import { ROW_LINK, fromTables } from './row-link-lines.js';
+import { fromTables } from './row-link-lines.js';
+import { LINK_FIELD, ROW_LINK } from './row-links.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { quoted, untitled } from './common-words.js';
@@ -42,7 +43,7 @@ const say = wordsFor('noteScreenUsed', {
 });
 
 /** Links that the app draws for itself. They are not something the user linked. */
-const NOT_LINKS = new Set(['annotates', 'at_altitude', ROW_LINK]);
+const NOT_LINKS = new Set(['annotates', 'at_altitude', ROW_LINK, LINK_FIELD]);
 /** A link between two items that the user made, or an assistant proposed. */
 export const isLink = (edge) => !edge.deleted_at && !NOT_LINKS.has(edge.kind);
 /** Those links, and what the data tables say: columns that point to another table, and fields of notes that link to one. */

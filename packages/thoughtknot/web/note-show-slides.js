@@ -4,7 +4,7 @@
 import { isSkipped, pagesOf, planSlides } from './note-show-plan.js';
 import { slotOf } from './item-size.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
-import { isGroup } from './note-screen-used.js';
+import { isGroup, isLink } from './note-screen-used.js';
 import { isDrawing } from './note-show-keys.js';
 import { FOOT, TITLE, isPhone, moveTo, placesOf } from './note-show-view.js';
 import { untitled } from './common-words.js';
@@ -121,7 +121,7 @@ export function readSlides(ctx, { isTabs = false } = {}) {
     }
   };
   if (note.mode !== 'spatial') widen(note);
-  const slides = planSlides(note, { most, edges: local.edges.filter((e) => !e.deleted_at && e.kind !== 'annotates') });
+  const slides = planSlides(note, { most, edges: local.edges.filter(isLink) });
   const all = unitsIn(note);
   // With everything left out there is still a slide with the title, or all of it would show.
   if (slides.length === 0) return [{ title: note.title, units: [], all, page: 0, pages: 1 }];

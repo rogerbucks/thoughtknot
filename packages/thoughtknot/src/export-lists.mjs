@@ -4,7 +4,8 @@ import { NAME } from '../web/note-rules.js';
 import { partsOf as shapesOf } from '../web/ink-style.js';
 import { penOf } from '../web/ink-pens.js';
 import { pointsOf } from '../web/ink-first.js';
-import { refTo } from '../web/row-links.js';
+import { ROW_LINK } from '../web/row-links.js';
+import { linkInWords } from './core-data-note-links.mjs';
 import { asText, csvText, tableText, valueIn } from '../web/table-text.js';
 import { RowNames } from './core-data-links.mjs';
 import { listComments } from './core-repo-comments.mjs';
@@ -58,7 +59,8 @@ export function links({ db, privacyTier }, pathOf, byId) {
   const rows = db
     .prepare(
       `SELECT e.* FROM edges e JOIN nodes n ON n.id = e.from_id
-       WHERE e.deleted_at IS NULL AND NOT (e.kind = 'annotates' AND n.kind = 'ink') ORDER BY e.rowid`,
+       WHERE e.deleted_at IS NULL AND NOT (e.kind = 'annotates' AND n.kind = 'ink')
+         AND e.kind <> 'link_field' ORDER BY e.rowid`,
     )
     .all();
   return list(
@@ -69,7 +71,7 @@ export function links({ db, privacyTier }, pathOf, byId) {
       // One that is marked itself stays behind whole.
       .filter(([, props]) => props !== null)
       .map(([e, { label, why, ...rest }]) => {
-        if (e.to_sub_kind === 'row') rest.row = names.about(refTo(e.to_id, e.to_sub_id)).name ?? e.to_sub_id;
+        if (e.kind === ROW_LINK) Object.assign(rest, linkInWords(db, names, e));
         const details = Object.keys(rest).length > 0 ? rest : '';
         const at = [pathOf(e.from_id), pathOf(e.to_id)];
         return [...at, e.kind, label, why, e.direction_mode, e.trust_status, e.created_at, details];

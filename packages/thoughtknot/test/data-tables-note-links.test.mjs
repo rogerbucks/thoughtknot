@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import { dataOfStep } from '../src/core-data-history.mjs';
+import { createField } from '../src/core-repo-fields.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
@@ -18,6 +19,9 @@ function firms(t) {
   fx.ref = (row) => refTo(fx.id, row);
   fx.link = (set, was = [], { who = MAC, name = 'Supplier', note = fx.note } = {}) =>
     fx.send({ op: 'link_note', table: fx.id, note, name, set, was }, who);
+  fx.field = (name, note) => fx.fields(note).fields.find((one) => one.name === name).field;
+  fx.rename = (name, to, who = MAC) =>
+    fx.send({ op: 'rename_note_links', table: fx.id, field: fx.field(name), to }, who);
   fx.fields = (note = fx.note) => fx.repo.readRowNotes({ links: { what: 'note', note } }, MAC);
   fx.rowsOn = (note) => fx.fields(note).fields.map(({ name, links }) => [name, ...links.map((ref) => Number(ref.split(':').at(-1)))]); // prettier-ignore
   fx.uses = (rows) => fx.repo.readRowNotes({ links: { what: 'uses', table: fx.id, rows } }, MAC);
@@ -34,7 +38,7 @@ test('a note links to rows by their code or by a name that one row has, and show
   assert.deepEqual(fx.rowsOn(), [['Supplier', 1, 3]]);
   fx.set(1, 'c_1', 'Acme', 'Acme Ltd');
   const { fields, links, known } = fx.fields();
-  assert.deepEqual([links[fx.ref(1)].name, fields[0].title, known], ['Acme Ltd', 'Prices', [{ table: fx.id, title: 'Prices', name: 'Supplier' }]]); // prettier-ignore
+  assert.deepEqual([links[fx.ref(1)].name, fields[0].title, known], ['Acme Ltd', 'Prices', [{ field: fields[0].field, table: fx.id, title: 'Prices', name: 'Supplier' }]]); // prettier-ignore
   assert.equal(fx.repo.getNode(fx.note).rev, rev);
   for (const wrong of ['Bolt', 'Nobody', fx.ref(9), 'tk-row:data-other-table:1', 7])
     assert.throws(() => fx.link([wrong]), { code: /not_found|schema/ });
@@ -100,12 +104,13 @@ test('a field gets another name on every note, and not one that is taken', (t) =
   fx.link([fx.ref(1)]);
   fx.link([fx.ref(2)], [], { note: other });
   fx.link([fx.ref(3)], [], { name: 'Owner' });
-  const rename = (name, to) => fx.send({ op: 'rename_note_links', table: fx.id, name, to });
-  const { entry } = rename('supplier', 'Firm');
+  const { entry } = fx.rename('Supplier', 'Firm');
   assert.deepEqual([fx.rowsOn(), fx.rowsOn(other)], [[['Firm', 1], ['Owner', 3]], [['Firm', 2]]]); // prettier-ignore
   assert.deepEqual(dataOfStep(fx.db, entry).tables[0].notes.map(({ was, now }) => [was, now]), [['Supplier', 'Firm']]); // prettier-ignore
-  assert.throws(() => rename('Firm', 'owner'), { code: 'conflict' });
-  assert.throws(() => rename('Supplier', 'X'), { code: 'not_found' });
+  assert.throws(() => fx.rename('Firm', 'owner'), { code: 'conflict' });
+  createField(fx.db, { name: 'Cost', kind: 'number' }, MAC);
+  assert.throws(() => fx.rename('Firm', 'cost'), { code: 'conflict' });
+  assert.throws(() => fx.link([fx.ref(1)], [], { name: 'COST' }), { code: 'conflict' });
   assert.equal(fx.undo(entry).status, 'done');
   assert.deepEqual(fx.rowsOn(other), [['Supplier', 2]]);
 });
@@ -132,4 +137,86 @@ test('a row, a table and a note in the Bin take their links along, and what is r
   fx.empty();
   assert.deepEqual(fx.rowsOn(), []);
   assert.equal(fx.db.db.prepare('SELECT COUNT(*) FROM edges').pluck().get(), 0);
+});
+
+test('another name holds for what was in the Bin or taken off then, and for a device that still shows the old one', (t) => {
+  const fx = firms(t);
+  const shed = fx.repo.createNode({ role: 'element', kind: 'note', title: 'Shed', topic: 'garden' }, MAC).id;
+  fx.link([fx.ref(1), fx.ref(2)]);
+  fx.link([fx.ref(2)], [], { note: shed });
+  const field = fx.field('Supplier');
+  const off = fx.link([fx.ref(1)], [fx.ref(1), fx.ref(2)]).entry;
+  fx.repo.softDeleteNode(shed, MAC);
+  const { entry } = fx.rename('Supplier', 'Firm');
+  putBackNode(fx.db, shed, MAC);
+  assert.equal(fx.undo(off).status, 'done');
+  assert.deepEqual([fx.rowsOn(), fx.rowsOn(shed)], [[['Firm', 1, 2]], [['Firm', 2]]]);
+  fx.send(
+    { op: 'link_note', table: fx.id, note: fx.note, field, set: [fx.ref(2)], was: [fx.ref(1), fx.ref(2)] },
+    PHONE,
+  );
+  assert.deepEqual(fx.rowsOn(), [['Firm', 2]]);
+  // A name that another field got since is not given to two.
+  fx.link([fx.ref(4)], [], { name: 'Supplier' });
+  assert.equal(fx.undo(entry).status, 'stuck');
+  assert.deepEqual(fx.rowsOn(), [['Firm', 2], ['Supplier', 4]]); // prettier-ignore
+});
+
+test('Undo of the step that made a field leaves its name to the links that came since', (t) => {
+  const fx = firms(t);
+  const { entry } = fx.link([fx.ref(1)]);
+  fx.link([fx.ref(1), fx.ref(2)], [fx.ref(1)]);
+  assert.equal(fx.undo(entry).status, 'done');
+  assert.deepEqual(fx.rowsOn(), [['Supplier', 2]]);
+});
+
+test('Undo leaves out a link to a row that is gone, and one that is there again, and says what it did', (t) => {
+  const fx = firms(t);
+  fx.link([fx.ref(1), fx.ref(2)]);
+  const { entry } = fx.link([fx.ref(3)], [fx.ref(1), fx.ref(2)]);
+  fx.link([fx.ref(2), fx.ref(3)], [fx.ref(3)]);
+  fx.remove([1]);
+  fx.empty();
+  const undone = fx.undo(entry);
+  assert.deepEqual([undone.status, undone.left_out], ['done', 1]);
+  assert.deepEqual(fx.rowsOn(), [['Supplier', 2]]);
+  const step = listHistory(fx.db, {}).changes[0];
+  assert.deepEqual(dataOfStep(fx.db, step.step).tables[0].notes.map(({ was, now }) => [was, now]), [[fx.ref(3), '']]); // prettier-ignore
+});
+
+test('a field with more rows than can be added can still be made smaller', (t) => {
+  const fx = firms(t);
+  fx.add(Array.from({ length: 220 }, (_, i) => [`Row ${i}`, '']));
+  const refs = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => fx.ref(from + i));
+  assert.throws(() => fx.link(refs(1, 201)), { code: 'precondition' });
+  fx.link(refs(1, 200));
+  const { entry } = fx.link(refs(21, 200), refs(1, 200));
+  fx.link(refs(21, 220), refs(21, 200));
+  assert.equal(fx.undo(entry).status, 'done');
+  assert.equal(fx.fields().fields[0].links.length, 220);
+  fx.link(refs(2, 220), refs(1, 220));
+  assert.equal(fx.fields().fields[0].links.length, 219);
+});
+
+test('Undo asks as well when the link came back with a redo', (t) => {
+  const fx = firms(t);
+  const { entry } = fx.add([['New', '']]);
+  const linked = fx.link([fx.ref(5)]).entry;
+  fx.undo(linked);
+  fx.undo(entry);
+  fx.redo(entry);
+  fx.redo(linked);
+  assert.equal(fx.undo(entry).status, 'changed');
+});
+
+test('nothing else can write a link of these kinds, and an odd one breaks no list', (t) => {
+  const fx = firms(t);
+  const other = fx.repo.createNode({ role: 'element', kind: 'note', title: 'Shed', topic: 'garden' }, MAC).id;
+  const ends = { from_id: fx.note, to_id: other };
+  for (const kind of ['row_link', 'link_field'])
+    for (const who of [MAC, GROK]) assert.throws(() => fx.repo.createEdge({ ...ends, kind }, who), { code: 'schema' });
+  const { id } = fx.repo.createEdge({ ...ends, kind: 'related', to_sub_kind: 'row', to_sub_id: 'first' }, MAC);
+  fx.db.db.prepare("UPDATE edges SET kind = 'row_link' WHERE id = ?").run(id);
+  assert.equal(listBin(fx.db).links, 0);
+  assert.deepEqual(fx.rowsOn(), []);
 });

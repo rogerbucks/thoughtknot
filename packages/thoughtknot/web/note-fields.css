@@ -280,8 +280,11 @@
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: 4px 8px;
+  max-width: 100%;
+  padding-block: 6px;
   padding-inline-end: 12px;
   text-align: start;
+  white-space: normal;
 }
 
 .tk-f-rows-names {
@@ -297,4 +300,11 @@
 
 .tk-f-wide > .tk-dt-row-links {
   margin-inline: 6px;
+}
+
+/* On a phone the list of rows opens under the box, so the name of the field and Close stay in sight. */
+@media (max-width: 700px) {
+  .tk-f-pick-rows {
+    min-height: min(380px, 60dvh);
+  }
 }

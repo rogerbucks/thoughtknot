@@ -1,6 +1,7 @@
 // Secondary entity helpers for CoreRepository: spans, ink_strokes, timelines, view_overrides,
 // blobs/node_blobs, node_goals, and hybrid dataset row queries/materialization (#3115 Slice 2).
 
+import { checkLinkKind } from './link-kinds.mjs';
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite } from './checked-records.mjs';
 import {
@@ -34,6 +35,7 @@ export function createEdgeRecord(studioDb, input, ctx) {
   assertNonEmptyString(input?.from_id, 'from_id');
   assertNonEmptyString(input?.to_id, 'to_id');
   assertNonEmptyString(input?.kind, 'kind');
+  checkLinkKind(input, input);
   keepMarkOut(studioDb, input);
   const id = input.id || `edge-${crypto.randomUUID()}`;
   const trustStatus = input.trust_status || 'not checked';

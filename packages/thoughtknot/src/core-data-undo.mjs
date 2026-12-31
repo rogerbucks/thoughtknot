@@ -360,7 +360,7 @@ const DID = [
   ['notes_off', 'Took the note off', 'row', 'in'],
   ['note_links', 'Linked', 'note', 'to'],
   ['note_links_off', 'Took away', 'link', 'to'],
-  ['note_links_named', 'Renamed the field of', 'link', 'to'],
+  ['note_links_named', 'Renamed', 'field', 'of notes that links to'],
 ];
 
 /** What an entry did to these tables, such as `Added 4,120 rows to`. The name of the table comes after it. */

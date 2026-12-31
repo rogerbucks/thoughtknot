@@ -82,3 +82,38 @@ test('a field is one line on a map, and where the note is used', async (t) => {
   assert.deepEqual(lines.map(({ from_id, to_id, column, count }) => [from_id, to_id, column, count]), [['garden', fx.id, 'Grows', 2]]); // prettier-ignore
   assert.equal(usesOf(local, 'garden').linksTo.length, 1);
 });
+
+const pick = async (fx, text) => {
+  await fx.key(await type(fx, text), 'Enter');
+  await settle();
+};
+const leave = async (fx) => {
+  keyed(fx, 'note-link-box').onblur();
+  await wait(60);
+  await settle();
+};
+const start = async (fx) => {
+  await press(fx, 'add-field');
+  await press(fx, 'new-rows');
+  await press(fx, `link-to-${fx.id}`);
+};
+const rowsIn = async (fx) => ((await linksIn(fx))[0]?.links ?? []).map((ref) => Number(ref.split(':').at(-1)));
+
+test('what is picked while the last choice is on its way is saved after it', async (t) => {
+  const fx = await openData(t);
+  await start(fx);
+  await pick(fx, 'Brand new');
+  const box = keyed(fx, 'note-link-box');
+  box.onblur();
+  await wait(1);
+  await pick(fx, 'Fern');
+  await leave(fx);
+  await wait(60);
+  assert.equal((await rowsIn(fx)).length, 2);
+  assert.equal((await fx.read()).length, 4);
+  await type(fx, '');
+  const [chosen] = fx.all().filter((el) => el.role === 'option' || el.getAttribute?.('role') === 'option');
+  chosen.onclick({ stopPropagation() {} });
+  await leave(fx);
+  assert.deepEqual(await rowsIn(fx), [2]);
+});

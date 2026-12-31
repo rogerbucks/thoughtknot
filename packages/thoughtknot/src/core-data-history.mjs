@@ -4,7 +4,7 @@ import { RowNames, linksIn } from './core-data-links.mjs';
 import { shownColumns } from './core-data-log.mjs';
 import { goneUpTo, isGoing, readable } from './core-data-empty.mjs';
 import { isEmptied, isShown } from './core-data-store.mjs';
-import { noteLinksOfEntry } from './core-data-note-links.mjs';
+import { noteLinksOfEntry, tablesOfEntry } from './core-data-note-links.mjs';
 import { isDataEntry } from './core-data-work.mjs';
 import { cellOf, isRef, partsOf, refsIn } from '../web/row-links.js';
 import { rowsOfEntry } from './core-repo-steps.mjs';
@@ -113,7 +113,11 @@ export function dataOfStep(studioDb, step) {
   const read = db.transaction(() => {
     // A table that is being removed for good says nothing any more, also while it is being cleared.
     const isLeft = (row) => isDataEntry(row) && !isGoing(db, row.record_id);
-    const rows = rowsOfEntry(db, String(step ?? '')).filter(isLeft);
+    const entry = String(step ?? '');
+    const rows = rowsOfEntry(db, entry).filter(isLeft);
+    for (const id of tablesOfEntry(db, entry))
+      if (!rows.some((row) => row.record_id === id) && !isGoing(db, id))
+        rows.push({ record_id: id, rev_id: 0, tx_id: entry, diff_json: '{}' });
     return {
       tables: rows.slice(0, MOST_TABLES).map((row) => tableOf(db, row)),
       more: Math.max(0, rows.length - MOST_TABLES),

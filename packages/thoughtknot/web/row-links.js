@@ -13,6 +13,11 @@ const say = wordsFor('rowLinks', {
 
 const REF = /^tk-row:(.{1,200}):([1-9]\d{0,15})$/u;
 
+/** The kind of a link from a note to a row. It says which field of the note it is in. */
+export const ROW_LINK = 'row_link';
+/** The kind of the link from a table to itself that holds the name of such a field, once for all notes. */
+export const LINK_FIELD = 'link_field';
+
 export const refTo = (table, row) => `tk-row:${table}:${row}`;
 /** Which row a value points to, or null when it is a value like any other. */
 export function readRef(value) {
