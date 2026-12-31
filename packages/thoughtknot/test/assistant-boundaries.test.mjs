@@ -265,6 +265,13 @@ const CALLS = {
     { note: 'roses', at: 'only-private' },
     { note: 'roses', words: PRIVATE_WORD },
   ],
+  thoughtknot_make_table: [
+    { title: 'Seeds', columns: [{ name: 'Packets' }], rows: [['Beans', 3]] },
+    { title: 'Seed list' },
+    { title: PRIVATE_WORD },
+    { title: 'Pots', into: 'only-private' },
+    { title: 'Tools', columns: [{ name: PRIVATE_WORD, kind: 'nothing' }] },
+  ],
   thoughtknot_list_watchers: [{}],
   thoughtknot_save_watcher: [{ templateId: 'cyber-cisa-kev' }, { templateId: 'nothing' }],
   thoughtknot_run_watcher: [{ watcherId: 'nowhere' }, { watcherId: 'watch-cyber-cisa-kev' }],

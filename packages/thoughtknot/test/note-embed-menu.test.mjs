@@ -46,7 +46,7 @@ test('Add shows a note after the last words, in the view that was typed, and Und
   find.value = 'job chart';
   find.oninput();
   assert.deepEqual(
-    fx.keys('place-').filter((k) => k !== 'place-find'),
+    fx.keys('place-').filter((k) => !['place-find', 'place-new-table'].includes(k)),
     ['place-jobs-chart'],
   );
   await fx.press('place-jobs-chart');
@@ -118,4 +118,27 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
   assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
   assert.equal(placesToShow(fx.ws.inner(), 'diary', 'jobs').length, 3);
+});
+
+test('a new table from "Show in the words" stands in the words, and one Undo takes out both', async (t) => {
+  const fx = await open(t, 'Words.\n');
+  await fx.press('add');
+  await fx.press('add-place');
+  await fx.press('place-new-table');
+  const name = fx.byKey('table-name');
+  name.value = 'Suppliers';
+  name.oninput();
+  await fx.press('table-make');
+  await wait(200);
+  const [, id] = /tk:note\/([^?]+)\?as=table/.exec(fx.stored());
+  assert.equal(fx.repo.getNode(id).title, 'Suppliers');
+  const said = fx.all().map((el) => el._text ?? '');
+  assert.ok(said.some((text) => /"Suppliers" is shown at the end/.test(text)));
+  const box = fx.all().find((el) => el.classList.contains('tk-t-box'));
+  assert.ok(box, 'its first row is being typed');
+  await box.onkeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  await fx.pressKey('z');
+  await wait(200);
+  assert.equal(fx.stored(), 'Words.\n');
+  assert.ok(!fx.repo.getNode(id) || fx.repo.getNode(id).deleted_at);
 });

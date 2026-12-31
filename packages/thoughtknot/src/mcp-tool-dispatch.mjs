@@ -9,6 +9,7 @@ import { PresetRegistry } from './presets.mjs';
 import { handlePublisherToolCall } from './publisher-mcp.mjs';
 import { composePage } from './publisher.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { handleTableToolCall } from './table-mcp.mjs';
 import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
 import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
 import { handleContainerToolCall } from './mcp-container-tools.mjs';
@@ -337,6 +338,7 @@ const TOOL_HANDLERS = [
   handleWatcherToolCall,
   handleFeedToolCall,
   handleLinkToolCall,
+  handleTableToolCall,
   handleWorkbackToolCall,
   handleAppWriteTools,
 ];

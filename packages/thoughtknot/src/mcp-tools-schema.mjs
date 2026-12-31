@@ -8,6 +8,7 @@ import { PUBLISHER_MCP_TOOLS } from './publisher-mcp.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 import { WATCHER_MCP_TOOLS } from './watcher-mcp.mjs';
 import { WORKBACK_MCP_TOOLS } from './workback-mcp.mjs';
+import { TABLE_MCP_TOOLS } from './table-mcp.mjs';
 
 export const ZONE = 'research';
 
@@ -349,6 +350,7 @@ export const THOUGHTKNOT_TOOLS = [
   ...WATCHER_MCP_TOOLS,
   ...FEED_MCP_TOOLS,
   ...LINK_MCP_TOOLS,
+  ...TABLE_MCP_TOOLS,
   ...WORKBACK_MCP_TOOLS,
 ];
 
