@@ -3,6 +3,7 @@
 
 import crypto from 'node:crypto';
 import { containsPrivatePathSegment, isSafeMediaUrl } from './core-security.mjs';
+import { saveMarks } from './core-repo-marks.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const UNIFIED_MEDIA_KINDS = new Set(['note', 'text', 'comment', 'data', 'media']);
@@ -194,8 +195,20 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
     }
 
     const strokeIds = txRepo.createInkStrokes(normalizeInkStrokes(inkNode.id, rawStrokes), txCtx);
-    return { ink_node: inkNode, edge, stroke_ids: strokeIds };
+    // The words it is drawn on, when it is a ring, a line under them or a line through them.
+    const on = input.on ? putOnWords(txRepo, target, inkNode.id, input.on, txCtx) : {};
+    return { ink_node: inkNode, edge, stroke_ids: strokeIds, ...on };
   }).result;
+}
+
+function putOnWords(repo, target, drawing, on, ctx) {
+  if (!isPlainObject(on)) throw new Refusal('schema', 'on must be an object.');
+  const { drawings } = saveMarks(
+    repo,
+    { node_id: target.id, expected_rev: target.rev, add: [{ ...on, drawing }] },
+    ctx,
+  );
+  return { on: drawings.find((one) => one.id === on.id) };
 }
 
 /** Lists all non-deleted Ink annotations and strokes anchored to a specific target node. */
@@ -221,7 +234,7 @@ export function listInkForTarget(studioDb, targetId, { anchorSpace = null } = {}
   const strokes = [];
   for (const id of validInkSet) {
     const rows = studioDb.db
-      .prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq ASC')
+      .prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq ASC, stroke_id ASC')
       .all(id);
     strokes.push(...rows);
   }

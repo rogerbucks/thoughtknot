@@ -56,6 +56,8 @@ function wordsFor(db, rows) {
   const node = find('nodes', 'update');
   const place = find('placements', 'update');
   const known = [
+    // A line that is cut in two is one that changed and one that is new.
+    [find('ink_strokes', 'batch') && find('ink_strokes', 'update'), 'Rubbed out ink on'],
     [find('ink_strokes', 'batch'), 'Drew on'],
     [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
@@ -69,12 +71,13 @@ function wordsFor(db, rows) {
     [node, 'Changed'],
     [has('x', 'y', 'order_idx', 'col', 'tab_order') && place, 'Moved'],
     [place, 'Resized'],
+    [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
+    [find('ink_strokes', 'update'), 'Changed a drawing on'],
     [find('edges', 'insert'), 'Linked'],
     [find('edges', 'delete'), 'Removed a link from'],
     [find('spans', 'insert'), 'Highlighted'],
     [find('spans', 'update'), 'Changed a highlight in'],
     [find('spans', 'delete'), 'Removed a highlight from'],
-    [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
   ].find(([row]) => row);
   if (known) return [known[1], known[0]];
   const [row] = rows;
