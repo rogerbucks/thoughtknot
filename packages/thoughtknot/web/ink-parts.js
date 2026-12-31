@@ -28,8 +28,9 @@ export function partFor(kept, lines, newId) {
 /** The ids of the parts that some effects name. `inks` has what is stored of each. */
 export const partsNamed = (inks) => new Set(inks.flatMap((ink) => [ink?.part, ink?.to]).filter(Boolean));
 
-/** The same without the parts that no effect is about any more. `used` has their ids. */
-export const partsInUse = (parts, used) => parts.filter((one) => !isPart(one) || used.has(one.id));
+/** The same without the parts that no effect is about any more, unless they are a flip-book. `used` has their ids. */
+export const partsInUse = (parts, used) =>
+  parts.filter((one) => !isPart(one) || used.has(one.id) || one.frames?.length > 0);
 
 /** The parts after lines were cut. `made` has the new pieces of each, and they come right after it. Null for no change. */
 export function withPieces(raw, made) {

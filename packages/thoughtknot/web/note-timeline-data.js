@@ -6,6 +6,8 @@ import { viewOn } from './group-clocks.js';
 import { takesIn } from './ink-effect.js';
 import { withFollowers } from './ink-follow.js';
 import { readGroups } from './ink-groups.js';
+import { pointsOf } from './ink-first.js';
+import { FRAME, framesIn, posedParts, readFrame } from './ink-frames.js';
 import { readParts } from './ink-parts.js';
 import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -51,7 +53,33 @@ export async function fetchTimelines({ api, coreBase }) {
     all('timeline-cues?', 'cues', 5000),
     all(`view-overrides?owner_id=${encodeURIComponent(OWNER)}&`, 'view_overrides', 1000),
   ]);
-  return { timelines, timelineCues, timelineSets: sets.filter((row) => row.owner_id === OWNER) };
+  const timelineSets = sets.filter((row) => row.owner_id === OWNER);
+  const hasFrames = timelineSets.some((row) => [...readParts(parse(row.deltas_json).parts).values()].some((part) => framesIn(part).length > 0)); // prettier-ignore
+  // Most notes have no flip-book, and then there is nothing more to ask for.
+  const at = `view-overrides?owner_id=app:drawing&named=${encodeURIComponent(FRAME)}&`;
+  const inkFrames = hasFrames ? (await all(at, 'view_overrides', 1000)).map(readFrame).filter(Boolean) : [];
+  return { timelines, timelineCues, timelineSets, inkFrames };
+}
+
+/** The flip-books in what is stored with a timeline, by their part. They are worked out once for each time it is read. */
+const booksBy = new WeakMap();
+export function booksIn({ local }, parts) {
+  const { inkFrames = [], inkStrokes } = local;
+  if (inkFrames.length === 0) return null;
+  const known = booksBy.get(inkFrames) ?? new Map();
+  booksBy.set(inkFrames, known);
+  const key = JSON.stringify([...parts.values()].filter((part) => framesIn(part).length > 0));
+  if (!known.has(key)) {
+    const rows = new Map(inkStrokes.filter((one) => !one.deleted_at).map((one) => [one.stroke_id, one]));
+    known.set(key, posedParts([...parts.values()], inkFrames, { rowOf: (id) => rows.get(id), pointsOf }));
+  }
+  return known.get(key);
+}
+
+/** The flip-books of a note, also of one without a timeline. */
+export function booksOn(ctx, noteId) {
+  const row = (ctx.local.timelineSets ?? []).find((one) => one.target_container_id === noteId && !one.deleted_at);
+  return row ? booksIn(ctx, readParts(parse(row.deltas_json).parts)) : null;
 }
 
 const isTime = (n) => Number.isFinite(n) && n >= 0;
@@ -69,6 +97,11 @@ function tidy({ unit, moments, starts, parts, groups }) {
       .map((m) => ({ ...m, name: String(m.name || say('moment')) }))
       .sort((a, b) => a.at - b.at),
   };
+}
+
+function tidied(ctx, deltas) {
+  const its = tidy(deltas);
+  return { ...its, poses: booksIn(ctx, its.parts) };
 }
 
 /** The kinds of sound. Music gets softer while someone speaks. */
@@ -122,7 +155,7 @@ export function timelineOf(ctx, id) {
   const tried = local.triedTimelines.get(triedKey(ctx, id));
   if (tried)
     return tried.track
-      ? viewOn({ ...tried, ...tidy(tried.deltas), sounds: soundsOf(tried.tracks, tried.deltas) })
+      ? viewOn({ ...tried, ...tidied(ctx, tried.deltas), sounds: soundsOf(tried.tracks, tried.deltas) })
       : null;
   const row = local.timelineSets.find((r) => r.target_container_id === id) ?? null;
   const deltas = parse(row?.deltas_json);
@@ -131,7 +164,7 @@ export function timelineOf(ctx, id) {
   const track = tracks.find((t) => !t.audio_node_id && !Object.hasOwn(deltas.sounds ?? {}, t.id));
   if (!track) return null;
   const cues = local.timelineCues.filter((c) => c.track_id === track.id);
-  return viewOn({ track, tracks, cues, row, deltas, ...tidy(deltas), sounds: soundsOf(tracks, deltas) });
+  return viewOn({ track, tracks, cues, row, deltas, ...tidied(ctx, deltas), sounds: soundsOf(tracks, deltas) });
 }
 
 /** Changes the copy that an assistant's window has. It is never saved, because the note is the user's. */

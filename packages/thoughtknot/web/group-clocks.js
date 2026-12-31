@@ -80,14 +80,18 @@ export function timesAt({ clips = [] }, ms, { pressed = null, open = null, isCal
   return (clock = null) => (clock === null ? ms : (at.get(clock) ?? 0));
 }
 
-/** What a timeline shows: that of the note, or that of one group. `all` keeps every change, and `plays` those with a clock. */
+/**
+ * What a timeline shows: that of the note, or that of one group. `all` keeps every change, and `plays` those with a clock.
+ * `lost` are those whose group has no time of its own any more. They do nothing, and are listed so that they can be taken off.
+ */
 export function viewOn(data, open = null) {
   const all = data.all ?? data.cues;
   const clips = data.clips ?? clipsOf({ all, groups: data.groups });
   const clocks = new Set([null, ...clips.map(({ id }) => id)]);
   const plays = data.plays ?? (all.every((cue) => clockOf(cue) === null) ? all : all.filter((cue) => clocks.has(clockOf(cue)))); // prettier-ignore
   const cues = plays.length === all.length && clips.length === 0 ? all : plays.filter((cue) => clockOf(cue) === open);
-  return { ...data, all, plays, clips, cues, open };
+  const lost = plays.length === all.length || open !== null ? [] : all.filter((cue) => !clocks.has(clockOf(cue)));
+  return { ...data, all, plays, clips, cues, lost, open };
 }
 
 /** The same for the panel of an open group. Moments, sounds and notes inside are only on the timeline of the note. */

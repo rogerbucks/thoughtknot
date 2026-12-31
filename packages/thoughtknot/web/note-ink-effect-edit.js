@@ -3,6 +3,7 @@
 
 import { INK_EFFECT, readInkEffect } from './ink-effect.js';
 import { renderStart } from './note-ink-follow.js';
+import { renderFlip } from './note-ink-flip.js';
 import { renderWay } from './note-ink-way.js';
 import { othersOf, renderInto } from './note-ink-parts.js';
 import { barButton, mk } from './note-screen-menus.js';
@@ -129,6 +130,10 @@ export function renderInkEffect(ctx, tl, cue) {
       return { cues: { update: [{ id: own.id, expected_rev: own.rev, patch: { props_json } }] } };
     });
   box.append(...renderStart(ctx, tl, cue));
+  if (now.kind === 'flip') {
+    box.append(renderFlip(ctx, cue, now));
+    return box;
+  }
   const others = now.kind === 'morph' ? othersOf(ctx, cue) : [];
   const can = (one) => {
     if (one === 'mine') return Boolean(now.part);

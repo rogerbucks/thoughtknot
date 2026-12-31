@@ -14,6 +14,8 @@ import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { bringIn } from '../src/core-repo-bring-in.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { freezeContainerSnapshot } from '../src/core-repo-snapshots.mjs';
+import { createViewOverrideRecord } from '../src/core-repo-entities.mjs';
+import { changeFrames } from '../src/core-repo-frames.mjs';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { withoutChoices } from '../src/space-copy-fields.mjs';
@@ -21,6 +23,7 @@ import { FileAppKey } from '../src/space-keys.mjs';
 import { createSpace } from '../src/spaces.mjs';
 import { readStoredFile } from '../src/stored-files.mjs';
 import { writingAs } from '../src/who-writes.mjs';
+import { readFrame } from '../web/ink-frames.js';
 
 const ACCESS_CODE = crypto.randomUUID();
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
@@ -333,6 +336,10 @@ test('drawings, frozen copies, timelines and ticks go along, and a tick never co
       },
     ]);
     repo.createEdge({ from_id: ink.id, to_id: all.main.id, kind: 'annotates', anchor_space: 'container' });
+    const lines = ['stroke-made-up-0001'];
+    changeFrames(repo, { note: all.main.id, drawing: ink.id, do: 'start', lines }, { actorKind: 'human' });
+    const first = { target_container_id: ink.id, owner_id: 'app:drawing', name: lines[0], persistence: 'saved' };
+    createViewOverrideRecord(studioDb, first, { actorKind: 'human', now: '2027-01-01T00:00:00.000Z' }, { isWithInk: true }); // prettier-ignore
     const { snapshot } = freezeContainerSnapshot(studioDb, {
       ...{ rootNodeId: all.item.id, placementId: all.place.id, expectedPlacementRev: 1 },
       updatePlacementFn: updatePlacement,
@@ -373,6 +380,13 @@ test('drawings, frozen copies, timelines and ticks go along, and a tick never co
         .prepare('SELECT c.* FROM timeline_cues c JOIN timeline_tracks t ON t.id = c.track_id WHERE t.container_id = ?')
         .get(openId);
       assert.deepEqual([cue.target_node_id, cue.target_stroke_id], [drawing, strokes[0].stroke_id]);
+      // A flip-book finds its own lines and frames there, and a tidied line its first version.
+      const views = (id) => db.prepare('SELECT * FROM view_overrides WHERE target_container_id = ? ORDER BY name').all(id); // prettier-ignore
+      const [part] = JSON.parse(views(openId)[0].deltas_json).parts;
+      const frame = views(drawing).find(readFrame);
+      const tidied = views(drawing).find((one) => one.id !== frame.id);
+      assert.deepEqual([part.lines, tidied.name], [[strokes[0].stroke_id], strokes[0].stroke_id]);
+      assert.deepEqual([part.frames, readFrame(frame).lines[0].limb], [[readFrame(frame).id], strokes[0].stroke_id]);
       const tickOf = (id) => db.prepare('SELECT trust_status FROM nodes WHERE id = ?').pluck().get(id);
       assert.deepEqual([tickOf(openId), tickOf(drawing)], ['official', 'not checked']);
       const kept = db

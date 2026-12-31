@@ -1165,6 +1165,13 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   assert.equal(byId.get('drawer').hidden, true, 'another screen closes the page');
   const [first] = all(byId.get('lensStage')).find((el) => el.className === 'mm-dash-grid').children;
   assert.match(collectText(first), /Latest notes/, 'the notes come first on the Dashboard (#3754)');
+
+  byId.get('lensResearch').click();
+  const before = opened.length;
+  press('Inspect finding Clay soil');
+  byId.get('lensDashboard').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(opened.length, before, 'a slow answer opens nothing over another screen');
 });
 
 test('the browser app opens on Notes, and does not count the notes of one screen as all of them', async () => {
@@ -1211,11 +1218,16 @@ test('in the Antigravity app, signing in while something is saved changes the si
 });
 
 test('in the Antigravity app, signing out lets go of the open note, and the next sign-in reads the notes again', async () => {
+  let isBusy = true;
   const html = buildMcpAppHtml({ mcpBridgeJs: '' });
   const pane = createFakeBrowserContext(html, {
     bridgeGlobals: {
       __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
-      __tkHostApi: async () => ({ privateVault: { initialised: false, unlocked: false } }),
+      __tkHostApi: async (url) => {
+        if (url === '/api/auth/logout' && isBusy)
+          throw Object.assign(new Error('The server is busy.'), { code: 'aborted' });
+        return { privateVault: { initialised: false, unlocked: false } };
+      },
     },
   });
   const did = [];
@@ -1240,6 +1252,11 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
   pane.byId.get('lensResearch').click();
   await rest();
   assert.deepEqual(did, ['read']);
+  await pane.byId.get('hostAuthBtn').onclick();
+  assert.deepEqual(did.splice(1), ['leave'], 'still signed in, so the notes stay');
+  assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign Out/);
+  assert.match(pane.byId.get('status').textContent, /The server is busy/);
+  isBusy = false;
   await pane.byId.get('hostAuthBtn').onclick();
   await rest();
   assert.deepEqual(did, ['read', 'leave', 'close', 'empty'], 'nothing is read while nobody is signed in');

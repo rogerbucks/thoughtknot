@@ -2,6 +2,7 @@
 
 import { createObjectAttachedInk, listInkForTarget, updateNodeMultimediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { changeDrawing } from './core-repo-drawings.mjs';
+import { changeFrames } from './core-repo-frames.mjs';
 import { decodeRouteParam } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -37,6 +38,12 @@ export async function handleCoreStage4Routes({ req, res, method, rest, url, stud
     const body = await readJsonBody(req);
     if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
     return (void sendJson(res, 200, changeDrawing(repo, body, actorCtxFrom(req, body))), true);
+  }
+
+  if (rest === '/ink/frames' && method === 'POST') {
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
+    return (void sendJson(res, 200, changeFrames(repo, body, actorCtxFrom(req, body))), true);
   }
 
   const itm = /^\/ink\/for-target\/([^/]+)$/.exec(rest);
