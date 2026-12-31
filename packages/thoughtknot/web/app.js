@@ -2465,6 +2465,9 @@ if (el.btnViewReview) {
   };
 }
 
+// First, because the shell reads the display settings that this loads.
+bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
+
 startShell({
   doc: document,
   setStatus,
@@ -2474,6 +2477,7 @@ startShell({
     return stage2Workspace?.focusContainer(id);
   },
   isOverNotes: () => state.surface === 'stage2',
+  isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),
 });
 
 if (el.canvasWrap) {
@@ -2505,8 +2509,6 @@ if (el.canvasWrap) {
     ],
   });
 }
-
-bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

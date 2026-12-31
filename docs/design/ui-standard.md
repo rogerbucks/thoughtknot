@@ -39,6 +39,21 @@ is a setting, **Settings › Appearance › Accessibility view**, which is off f
 - Try each screen at 200%, at 390 px and 1440 px wide.
 - Words on a map, or drawn in a chart, do not grow. Give them a zoom, or the same facts in a table.
 
+## 2a. Less on screen
+
+**Settings › Appearance › Less on screen** (#3499) is off for a new user. It shows one next step, and one part of a screen
+at a time. The app offers it to everyone in the same words, and never because of what someone did.
+
+- It only hides, in `web/less-on-screen.css`. **Show everything** is always in sight and brings all of it back.
+- Never hide what someone would be harmed by missing: a warning, a filter that is on, sign-in, a lock, a change to confirm.
+- A screen made of cards with headings is split into parts by itself. A new bar or badge needs a line in the style sheet when
+  it is not part of the next step.
+
+## 2b. Help
+
+A new feature that someone can miss gets a topic in `web/help-topics.js` in the same pull request: a title in the words
+people use, two or three short steps, and other words they may type. Help opens from every screen and needs no connection.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.
@@ -61,6 +76,7 @@ Use these before you make a new one. Older screens move over when they are next 
 
 - [ ] Pictures at 390 px and 1440 px, light and dark.
 - [ ] The same with Accessibility view on, and with text at 200%. No words cut off, no sideways scroll.
+- [ ] The same with Less on screen. The next step and Show everything are in sight.
 - [ ] The main task done with the keyboard only.
 - [ ] Each new icon button has a name.
 - [ ] No new colour outside `web/mission-theme.css`. A test counts them, and the count may only go down.
