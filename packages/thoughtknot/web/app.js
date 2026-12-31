@@ -240,7 +240,7 @@ const privateNotes = keepPrivateIn({
   }),
   // The one time that a recovery key is shown.
   stays: () => privateSetup.showsKey(),
-  unsaved: unsavedInResearch,
+  unsaved: () => [...unsavedInResearch(), ...(state.zone === 'research' ? isAtWork.typedWords() : [])],
   letGo: (zone) => newCards.forget(zone),
   isAtWork: () => unsent.isBusy() || isAtWork(),
   files: () => unsent.allOver(),
@@ -1791,6 +1791,7 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   }
 };
 
+let zoneLoaded = null;
 /** Shows the notes of the vault that is chosen by now, in place of those of the other one. */
 function showZone(nextZone, { isStill = false } = {}) {
   const prevZone = state.zone;
@@ -1815,6 +1816,7 @@ function showZone(nextZone, { isStill = false } = {}) {
   updateHistoryButtons();
   renderAll();
   const isLoaded = loadZone();
+  zoneLoaded = isLoaded.catch(() => {});
   void window.__TK_REMINDERS__?.refresh();
   if (prevZone === nextZone) return;
   closeRecordPage();
@@ -2104,7 +2106,6 @@ el.btnAuth.onclick = async () => {
     } catch (err) {
       // Still signed in, and the page says so. It is over when the server says that the session had ended.
       if (state.authenticated) {
-        showZone(state.zone, { isStill: true });
         uncover();
         return void setStatus(err.message);
       }
@@ -2155,6 +2156,8 @@ async function openNewPrivate() {
   await isChangingZone;
   el.zoneSelect.value = 'private';
   await el.zoneSelect.onchange();
+  // What the set-up says comes after what this says.
+  await zoneLoaded;
 }
 
 /** The note screen waits on its own for a vault that was locked. */
