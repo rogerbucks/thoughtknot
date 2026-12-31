@@ -190,8 +190,11 @@ An assistant reaches a workspace only if the user gave it, and only its research
   place, so there is nothing to paste.
 - **"Connections without a secret" is one line in the list.** It has the first workspace at the update, as today, and never another. The user can turn it off, and is asked to when Antigravity is taken off the first workspace. It is off after that one is archived, or after the list is made again.
 - When there is a list, `--vault` and the environment setting have to name a workspace that this connection was given.
-- **Antigravity keeps the first workspace.** An outside token is for one workspace. Tokens for new workspaces are in a new file with
-  a new prefix, which older versions of the app don't read.
+- **Antigravity keeps the first workspace.** An outside token is for one workspace. New tokens are in the list, with a new prefix,
+  which older versions of the app don't read. Each has the topics that it may read and a last day.
+- **"Tokens from before" is one line in the list too.** It has the first workspace, stays untrusted, and can be turned off. The list
+  marks the tokens that were there at the update, because those can still propose notes until step 6. After the list is made
+  again the line is off, so none of them works.
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
   other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
 - **With one, nothing changes.** Tools, answers and errors are the same to the letter, however many workspaces exist.
@@ -211,8 +214,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
   switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
 - Until workflow is built (step 6), an assistant can only read in a new workspace.
 - **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
-  kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. The door is built; assistants
-  are connected to it in the next part of step 3.
+  kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. Outside tokens go
+  through it (`src/external-callers.mjs`). The plugin is connected in the next part of step 3.
 - **The app's page goes only to a trusted plugin,** never to a token, because the page holds the pass of the app's window. A click
   there needs no OK, but the pass gives nothing that the user said no to, and no finance without a yes.
 - With several, the tools end in `_in`, such as `thoughtknot_search_in`, and `thoughtknot_workspaces` lists the workspaces.

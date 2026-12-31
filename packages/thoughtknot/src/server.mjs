@@ -19,11 +19,8 @@ import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { ExternalMcpTokenStore } from './external-mcp-tokens.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { getRuntimeInfo, readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
-import {
-  clearExternalMcpHandlerCache,
-  handleExternalMcpRoute,
-  handleExternalTokenHostRoutes,
-} from './server-external-mcp.mjs';
+import { clearExternalMcpHandlerCache } from './external-callers.mjs';
+import { handleExternalMcpRoute, handleExternalTokenHostRoutes } from './server-external-mcp.mjs';
 import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
 import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs';
 import { OmlxClient } from './omlx-client.mjs';
@@ -46,6 +43,7 @@ import {
   timingSafeEqualStr,
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
+import { markOfToken } from './space-access.mjs';
 import { SpaceBundles, broadcasterTo, csrfFor, readSpaceAddress, routeInSpace } from './server-spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
@@ -146,6 +144,16 @@ async function dispatchRequest(req, res, deps) {
 }
 
 const serverRuntime = () => getRuntimeInfo({ devMode: process.env.THOUGHTKNOT_DEV === '1' });
+
+/** For the first list of workspaces. With a damaged file no token works, and the app still starts. */
+function tokensBefore(externalTokens) {
+  try {
+    return externalTokens.allGood().map(markOfToken);
+  } catch (err) {
+    if (err instanceof Refusal) return [];
+    throw err;
+  }
+}
 
 function createServerStores({
   resolvedVaultRoot,
@@ -265,7 +273,7 @@ export function createStudioServer({
   };
   // Workspaces need the encrypted database. They stay off in the app until step 9 of docs/design/workspaces.md.
   if (spacesAt && coordinator.researchDb) {
-    const app = { ...spacesAt, configDir: appSettings.configDir };
+    const app = { ...spacesAt, configDir: appSettings.configDir, tokensBefore: () => tokensBefore(externalTokens) };
     const first = { vaultRoot: resolvedVaultRoot, store, coordinator };
     deps.spaces = new SpaceBundles({
       app,
