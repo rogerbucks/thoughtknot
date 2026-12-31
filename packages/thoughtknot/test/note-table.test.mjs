@@ -806,8 +806,7 @@ test('Enter in the last row goes on to a new row, and what is typed next never r
   assert.ok(isOnNewRow(fx));
   assert.equal(fx.inside('jobs').length, 2, 'no row is made until something is typed');
   typeOn(fx, 'B', 'r', 'e', 'a', 'd', ' ', '2');
-  await settle();
-  await settle();
+  await wait(400);
   const id = fx.inside('jobs').at(-1);
   assert.equal(fx.inside('jobs').length, 3);
   assert.equal(fx.box(id, 'name').value, 'Bread 2');
@@ -822,8 +821,7 @@ test('a new row goes on in the column that was being filled, or in its name', as
   const fx = await open(t);
   await fx.type('seeds', 'Owner', 'Bo');
   typeOn(fx, 'C', 'y');
-  await settle();
-  await settle();
+  await wait(400);
   const id = fx.inside('jobs').at(-1);
   await fx.key(fx.box(id, 'Owner'), 'Tab');
   assert.equal(fx.props('seeds').Owner, 'Bo');
@@ -963,6 +961,7 @@ test('lines that could not be saved are shown, and Try again makes a row for eac
   assert.equal(fx.inside('jobs').length, 2);
   fx.before = null;
   const again = fx.all().find((el) => el.dataset.k?.startsWith('unsaved-again-rows-'));
+  again.focus();
   await fx.click(again);
   await wait();
   assert.deepEqual(titles(fx).slice(-2), ['Ab', 'Cd']);
@@ -981,4 +980,185 @@ test('a cell that is pressed while rows are being saved stays chosen, and keeps 
   await wait();
   assert.equal(fx.box('gate', 'Owner')?.value, 'Zed');
   assert.deepEqual(titles(fx).slice(-2), ['Ab', 'Cd']);
+});
+
+const signOf = (fx) => fx.byKey('save-sign').getAttribute('aria-label');
+const down = (method) => {
+  if (method) throw new TypeError('Failed to fetch');
+};
+const countOf = (fx) => fx.db.db.prepare('SELECT count(*) AS n FROM nodes WHERE deleted_at IS NULL').get().n;
+const isInOne = (fx) => assert.equal(new Set(fx.inside('jobs')).size, fx.inside('jobs').length);
+/** Until nothing waits any more. The app looks again by itself whether there is an answer. */
+const untilSaved = async (fx) => {
+  for (let i = 0; i < 80 && (waitingLines(fx).length > 0 || fx.ws.inner().local.catchingUp); i += 1) await wait(100);
+  await settle();
+};
+/** The app closes: nothing that this screen still wants to do reaches the vault. */
+const close = async (fx) => {
+  fx.before = down;
+  fx.ws.inner().kept.forget('research');
+  await wait(50);
+};
+
+test('without a server the letters go on in one row, and it is saved once when there is one again (#3450)', async (t) => {
+  const fx = await open(t);
+  fx.before = down;
+  await fx.press('new-row');
+  fx.byKey('new-row').focus();
+  for (const letter of 'Buy') {
+    typeOn(fx, letter);
+    await wait(350);
+  }
+  typeOn(fx, ...' milk');
+  assert.deepEqual(waitingLines(fx), ['Buy milk']);
+  assert.match(fx.words(fx.hostEl), /Buy milk/);
+  assert.equal(signOf(fx), 'Offline');
+  typeOn(fx, 'Enter', 'E', 'g', 'x', 'Backspace', 'g', 'Enter');
+  assert.deepEqual(waitingLines(fx), ['Buy milk\nEgg']);
+  assert.equal(fx.inside('jobs').length, 2);
+  fx.before = null;
+  await fx.ws.load();
+  await untilSaved(fx);
+  assert.deepEqual(titles(fx).slice(2), ['Buy milk', 'Egg']);
+  assert.deepEqual(waitingLines(fx), []);
+  await wait(50);
+  assert.equal(signOf(fx), 'Saved');
+});
+
+test('rows that wait are still there after the app was closed, each in its column', async (t) => {
+  for (const [name, before] of [
+    ['without a server', down],
+    ['on a server that never answers', (method) => method !== 'GET' && new Promise(() => {})],
+  ]) {
+    const fx = await open(t);
+    await fx.type('seeds', 'Owner', 'Bo');
+    fx.before = before;
+    typeOn(fx, 'D', 'i', 'Enter', 'E', 'd');
+    await wait(400);
+    await close(fx);
+    assert.ok(![...Object.values(fx.storage)].some((one) => /Di|Ed/.test(String(one))), 'only as a secret');
+    const next = await openRealScreen(t, 'jobs', { from: fx });
+    await untilSaved(next);
+    await wait(400);
+    const added = next.inside('jobs').slice(2);
+    assert.deepEqual(
+      added.map((id) => JSON.parse(next.repo.getNode(id).properties_json).Owner),
+      ['Di', 'Ed'],
+      name,
+    );
+    assert.deepEqual(waitingLines(next), []);
+  }
+});
+
+test('a row whose answer got lost is not made twice, and is never left outside its table', async (t) => {
+  for (const nth of [1, 2]) {
+    const fx = await open(t);
+    fx.byKey('new-row').focus();
+    let count = 0;
+    fx.after = (method) => {
+      if (method !== 'GET' && (count += 1) === nth) throw new TypeError('Failed to fetch');
+    };
+    const before = countOf(fx);
+    typeOn(fx, 'A', 'b', 'Enter');
+    await wait(600);
+    fx.after = null;
+    await fx.ws.load();
+    await untilSaved(fx);
+    assert.deepEqual(titles(fx).slice(2), ['Ab'], `answer ${nth}`);
+    assert.equal(countOf(fx), before + 1);
+    isInOne(fx);
+  }
+});
+
+test('when the table is in the Bin, its waiting rows stay, to copy or for when it is back', async (t) => {
+  const fx = await open(t);
+  fx.before = down;
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A', 'b', 'Enter');
+  await wait(400);
+  const before = countOf(fx);
+  fx.repo.softDeleteNode('jobs', { expectedRev: fx.repo.getNode('jobs').rev });
+  fx.before = null;
+  await fx.ws.load();
+  await untilSaved(fx);
+  assert.equal(countOf(fx), before - 1, 'no row is made');
+  assert.deepEqual(waitingLines(fx), ['Ab']);
+  assert.match(fx.words(fx.hostEl), /The table is no longer here/);
+});
+
+test('a later try leaves an open panel and what is chosen alone', async (t) => {
+  const fx = await open(t);
+  fx.before = down;
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A', 'b', 'Enter');
+  await wait(400);
+  fx.cell('gate', 'Owner').focus();
+  await fx.press('more');
+  assert.ok(fx.isOpen('more'));
+  const chosen = fx.ws.inner().local.selectedNodeId;
+  fx.before = null;
+  await fx.ws.load();
+  await untilSaved(fx);
+  assert.deepEqual(titles(fx).slice(2), ['Ab']);
+  assert.ok(fx.isOpen('more'));
+  assert.equal(fx.ws.inner().local.selectedNodeId, chosen);
+});
+
+test('when the session has ended the whole word is kept, and it is saved after signing in', async (t) => {
+  const fx = await open(t);
+  fx.before = (method) => {
+    if (method !== 'GET') throw Object.assign(new Error('Please sign in.'), { status: 403, code: 'auth' });
+  };
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'M', 'i', 'l', 'k');
+  await wait(400);
+  assert.deepEqual(waitingLines(fx), ['Milk']);
+  fx.cell('gate', 'Owner').focus();
+  fx.before = null;
+  await fx.ws.load();
+  await untilSaved(fx);
+  assert.deepEqual(titles(fx).slice(2), ['Milk']);
+});
+
+test('letters after a visit elsewhere start another row, and Discard lets go of all of them', async (t) => {
+  const fx = await open(t);
+  fx.before = down;
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A', 'b');
+  await wait(400);
+  fx.cell('gate', 'Owner').focus();
+  fx.byKey('new-row').onblur();
+  await wait(20);
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'C', 'd');
+  assert.deepEqual(waitingLines(fx), ['Ab\nCd']);
+  await fx.click(fx.all().find((el) => el.dataset.k?.startsWith('unsaved-drop-rows-')));
+  fx.before = null;
+  await fx.ws.load();
+  await untilSaved(fx);
+  assert.equal(fx.inside('jobs').length, 2);
+  assert.deepEqual(waitingLines(fx), []);
+});
+
+test('closing the page asks first while a row waits, and not after', async (t) => {
+  const asks = new Set();
+  const had = globalThis.window;
+  globalThis.window = {
+    addEventListener: (type, fn) => type === 'beforeunload' && asks.add(fn),
+    removeEventListener: (type, fn) => type === 'beforeunload' && asks.delete(fn),
+  };
+  t.after(() => (globalThis.window = had));
+  const isAsking = () => [...asks].some((fn) => (fn({ preventDefault: () => (fn.did = true) }), fn.did));
+  const fx = await open(t);
+  fx.before = down;
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A');
+  assert.ok(isAsking(), 'from the first letter on');
+  await wait(400);
+  assert.ok(isAsking());
+  fx.cell('gate', 'Owner').focus();
+  fx.before = null;
+  await fx.ws.load();
+  await untilSaved(fx);
+  assert.equal(asks.size, 0);
 });

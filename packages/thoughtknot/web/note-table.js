@@ -291,6 +291,6 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCo
     const cell = table.rows.flat().find((one) => one.td === ev.target);
     if (cell && !readOnly) pasteCells(table, cell, ev);
   };
-  if (!readOnly && canTakeItems(ctx, note)) wrap.append(newRowButton(table, note));
+  if (!readOnly && canTakeItems(ctx, note)) wrap.append(...newRowButton(table, note));
   return wrap;
 }
