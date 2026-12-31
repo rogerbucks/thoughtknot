@@ -50,6 +50,21 @@ test('First, Earlier, Later and Last each move the selected item, in one step of
   assert.equal(shown(fx), 'jobs diary hoe rake');
 });
 
+test('an item that shows as a link, because it is elsewhere on the screen, counts in the order', async (t) => {
+  const fx = await openFour(t);
+  fx.repo.createNode({ id: 'club', role: 'container', kind: 'note', title: 'club', topic: 'garden' });
+  for (const parent_id of ['garden', 'jobs']) fx.repo.createPlacement({ parent_id, child_id: 'club', order_idx: 90 });
+  await fx.ws.load();
+  const links = fx.all().filter((el) => el.dataset.chipFor === 'club');
+  assert.equal(links.length, 1);
+  const count = shown(fx, 'jobs').split(' ').length;
+  await fx.select('gate');
+  await fx.press('item-more');
+  await fx.press('item-order-last');
+  await wait();
+  assert.ok(fx.said().includes(`to ${count + 1} of ${count + 1}`), fx.said());
+});
+
 test('what does nothing can’t be pressed, and one item alone has no order', async (t) => {
   const fx = await openFour(t);
   await fx.select('hoe');

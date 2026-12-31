@@ -30,7 +30,9 @@ export function fieldsOfFormula(stored) {
 export function bookOf(db, fields) {
   const read = db.prepare(`SELECT n.* FROM nodes n JOIN placements p ON p.child_id = n.id
     WHERE p.parent_id = ? AND p.deleted_at IS NULL AND n.deleted_at IS NULL AND ${HAS_FIELDS} GROUP BY n.id`);
-  return { fields, readProps: (node) => JSON.parse(node.properties_json), insideOf: (node) => read.all(node.id) };
+  // What was in a note is not in it while the note is in the Bin, so a sum of it can't be read then.
+  const insideOf = (node) => (node.deleted_at ? null : read.all(node.id));
+  return { fields, readProps: (node) => JSON.parse(node.properties_json), insideOf };
 }
 
 /**
@@ -70,7 +72,7 @@ export const withAnswers = (props, answers) =>
 /** The fields whose answers can come from this one, on the way through other formulas. */
 function fieldsAfter(id, fields, notes) {
   const found = new Set([id]);
-  const uses = (text) => [...found].some((one) => text.includes(`[${one}]`));
+  const uses = (text) => [...found].some((one) => String(text).includes(`[${one}]`));
   for (let size = 0; size < found.size;) {
     size = found.size;
     for (const field of fields) {
@@ -89,11 +91,18 @@ export function newAnswers(db, id, { fields = listFields(db), isNew = () => fals
     .all()
     .map((node) => ({ node, props: JSON.parse(node.properties_json) }));
   const after = fieldsAfter(id, fields, notes);
-  const needs = ({ node, props }) =>
-    (withBin && node.deleted_at !== null) ||
+  const needs = ({ props }) =>
     Object.values(props[FORMULAS]).some((one) => [...after].some((f) => String(one?.text).includes(`[${f}]`)));
-  const some = new Map(notes.filter(needs).map((one) => [one.node.id, one]));
+  const some = new Map(
+    notes.filter((one) => needs(one) || (withBin && one.node.deleted_at)).map((one) => [one.node.id, one]),
+  );
   const all = answersOn(db, fields, some, isNew);
+  for (const [note, one] of some) {
+    if (needs(one)) continue;
+    // Nothing about its sums changed, and they can't be worked out while it is in the Bin.
+    const answers = all.get(note);
+    for (const [field, { formula }] of answers) if (/\binside\b/i.test(formula)) answers.delete(field);
+  }
   return [...some.values()].flatMap(({ node, props }) => {
     const next = withAnswers(props, all.get(node.id));
     if (canonicalJson(next) === canonicalJson(props)) return [];
