@@ -351,6 +351,7 @@ function finishLate(ctx) {
   const { local } = ctx;
   local.lateInWords ??= Promise.resolve().then(() => {
     local.lateInWords = null;
+    offerInItems(ctx);
     showLooks(ctx);
     showSizes(ctx);
     ctx.drawItemBar?.();

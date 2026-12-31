@@ -678,9 +678,9 @@
   padding-inline: 0;
 }
 
-/* Nobody can type on paper or on a slide. */
+/* Nobody can type on paper or on a slide. It keeps its room, so that drawings stay beside what they are about. */
 :is(.tk-copy, .is-show) .tk-write-here {
-  display: none;
+  visibility: hidden;
 }
 
 /* Lines that are too long are hard to read, so the words of the open note are as wide as a page. */

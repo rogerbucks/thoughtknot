@@ -74,10 +74,13 @@ export function offerInItems(ctx) {
   const { doc, local, ui } = ctx;
   const byId = new Map(local.nodes.map((node) => [node.id, node]));
   for (const body of ui.treeHost.querySelectorAll?.('.tk-mm-unified') ?? []) {
-    const el = body.children.length === 0 && body.closest(ITEM);
-    if (!el || el.classList.contains('is-root') || body.closest(NAMES_ONLY) || isFixed(el)) continue;
+    // In a dated version the items have no id, so it is never that of the note around it.
+    const el = body.parentElement;
+    if (body.children.length > 0 || !el.dataset.nodeId || el.classList.contains('is-root')) continue;
+    if (body.closest(NAMES_ONLY) || isFixed(body)) continue;
     const node = byId.get(el.dataset.nodeId);
-    if (!node || !['note', 'text'].includes(node.kind ?? 'note') || !ctx.canEditWords(node)) continue;
+    // It stays while the user draws, or everything below it would move under the pen.
+    if (!node || !['note', 'text'].includes(node.kind ?? 'note') || !ctx.hasOwnWords(node)) continue;
     const place = mk(doc, 'div', 'tk-write-here');
     place.dataset.words = firstWords(node);
     place.dataset.hint = say('addWords');
