@@ -23,6 +23,7 @@ import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
 import { bindTidy, tidyButton } from './note-tidy.js';
 import { alignButton } from './note-align.js';
+import { flipAs } from './item-size.js';
 import { upright } from './item-turn.js';
 import { turnHandle } from './note-turn.js';
 import { inkStyleButton } from './note-pens.js';
@@ -75,6 +76,7 @@ function copyOf(f) {
   if (!f.frame.cloneNode) return holder;
   const copy = f.frame.cloneNode(true);
   copy.classList.remove('is-selected');
+  flipAs(copy, f.frame);
   for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id');
   for (const el of copy.querySelectorAll('iframe, video, audio, source')) el.removeAttribute('src');
   showAsKept(copy);

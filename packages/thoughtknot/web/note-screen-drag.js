@@ -5,7 +5,7 @@
 
 import { isFixed, isShownInWords, placeAround } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
-import { boxOf, slotOf } from './item-size.js';
+import { boxOf, flipAs, slotOf } from './item-size.js';
 import { turnOfBox } from './item-turn.js';
 import { dayGrabbed } from './note-dates.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
@@ -69,6 +69,7 @@ function copyOf(ctx, el, x, y) {
   const { left, top, width, height } = turn ? slotOf(el).getBoundingClientRect() : boxOf(el);
   const zoom = Number(ctx.ui.treeHost.style.zoom) || 1;
   const copy = el.cloneNode(true);
+  flipAs(copy, el);
   for (const one of [copy, ...copy.querySelectorAll('*')]) {
     for (const name of ['id', 'data-node-id', 'data-k', 'tabindex', 'autoplay', 'contenteditable']) {
       one.removeAttribute(name);

@@ -262,7 +262,7 @@ export function sizeBy(ctx, readWhat, key) {
         return void ctx.setStatus?.('It shows only its title. Show it in full to change its height.');
       }
       if (it.mode === 'spatial') {
-        return saveSize(ctx, { ...it, what }, mapStep(what.nodes[0], place, key, heightNow(ctx, it.el)));
+        return saveSize(ctx, { ...it, what }, mapStep(place, key, heightNow(ctx, it.el)));
       }
       if (key === 'ArrowUp' || key === 'ArrowDown') {
         const fits = naturalHeight(it.el);

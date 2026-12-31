@@ -19,7 +19,7 @@ const say = wordsFor('map-scale', {
   scale: 'Scale it all',
   shows: 'shows at {part}%',
   show: 'show at {part}%',
-  scaled: 'are scaled, each as far as it goes',
+  each: 'have another size now',
   cornerScales: 'scales from its corner',
   cornersScale: 'scale from their corners',
   cornerWraps: 'rearranges from its corner',
@@ -48,11 +48,17 @@ export function scaledBy(place, by) {
   return { scale, w: to(w * ratio), ...(Number.isFinite(h) ? { h: to(h * ratio) } : {}) };
 }
 
-/** A change that says only how large, as it is for this place. */
-export const sizedFor = (place, change) =>
-  'scale' in change && !('w' in change)
-    ? { ...change, ...scaledBy(place, change.scale / lookOf(place).scale) }
-    : change;
+/**
+ * A change as it is for one of several items. `ratio` is for those that scale as a whole, each from its own size, and the
+ * rest of the change for the others. Writing is never scaled.
+ */
+export function sizedFor(node, place, { ratio, ...change }) {
+  const look = lookOf(place);
+  if (ratio && growsWhole(node, look)) return scaledBy(place, ratio);
+  if (!('scale' in change)) return change;
+  if (!isObject(node)) return {};
+  return 'w' in change ? change : { ...change, ...scaledBy(place, change.scale / look.scale) };
+}
 
 /** What a drag of the corner asks for: as far as the pointer went along the diagonal. `near` is what is not a drag yet. */
 export function growAt({ from, place }, ev, near) {
@@ -94,8 +100,8 @@ export function fillScales(doc, body, { places, nodes, row }) {
 
 /** What was done, for the message. */
 export function scaleWords(isOne, { scale, grows }) {
-  // Null is for several that each went as far as they could.
-  if (scale === null) return [say('scaled')];
+  // Null is for several that do not show at the same size.
+  if (scale === null) return [say('each')];
   const [one, many] = scale
     ? ['shows', 'show']
     : grows

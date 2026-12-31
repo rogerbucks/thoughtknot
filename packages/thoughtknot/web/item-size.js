@@ -282,11 +282,18 @@ function apply(slot, tier, mode) {
 /** The place of the item that a box is for. */
 export const placeFor = (slot) => looks.get(slot)?.place ?? null;
 
+/** Mirrors the photo of an item, or not. `el` is its box, or a copy of the item that is in no box. */
+export function wearFlip(el, look) {
+  for (const way of ['x', 'y']) el.classList.toggle(`is-flip-${way}`, Boolean(look?.flip?.includes(way)));
+}
+/** The same for a copy of an item, which is shown without its box. */
+export const flipAs = (copy, item) => wearFlip(copy, looks.get(slotOf(item))?.look);
+
 /** Keeps the size with the box that an item is in, before what is in it is drawn. A photo is mirrored in every layout. */
 export function sizeSlot(slot, place) {
   const look = lookOf(place);
   looks.set(slot, { look, place, id: place.id });
-  for (const way of ['x', 'y']) slot.classList.toggle(`is-flip-${way}`, Boolean(look.flip?.includes(way)));
+  wearFlip(slot, look);
 }
 
 const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];

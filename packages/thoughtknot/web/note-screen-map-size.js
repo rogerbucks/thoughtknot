@@ -8,7 +8,7 @@ import { shiftFor, turnOfBox, turnedStep } from './item-turn.js';
 import { optionsOf } from './note-options.js';
 import { NEAR, drawLines } from './note-screen-map-drag.js';
 import { idIn, keyOf, mapNow, saveOnMap, slotsOf, storedFor } from './note-screen-map.js';
-import { fillScales, growAt, growsWhole, scaleWords, scaledBy, sizedFor } from './note-screen-map-scale.js';
+import { fillScales, growAt, growsWhole, scaleWords, sizedFor } from './note-screen-map-scale.js';
 import { menuHeading, mk } from './note-screen-menus.js';
 
 const WIDTHS = Object.freeze([
@@ -109,20 +109,20 @@ export function mapSizeAt(ctx, { it, from, look, place }, ev) {
 }
 
 /** One step wider, narrower, higher or lower. */
-export function mapStep(node, place, key, height) {
+export function mapStep(place, key, height) {
   const { w } = sizeOf(place);
   const by = key === 'ArrowRight' || key === 'ArrowDown' ? STEP : -STEP;
-  if (growsWhole(node, lookOf(place))) return scaledBy(place, (w + by) / w);
+  const ratio = (w + by) / w;
   return key === 'ArrowLeft' || key === 'ArrowRight'
-    ? { w: within(w + by, narrow(place)) }
-    : { h: within(height + by, MAP.least), fit: null };
+    ? { ratio, w: within(w + by, narrow(place)) }
+    : { ratio, h: within(height + by, MAP.least), fit: null };
 }
 
 /** What was asked for, with how large the items show now. They only go as far as they can still be pressed and seen. */
-function reached(change, looks) {
-  if (!change.scale) return change;
-  const [scale, ...others] = new Set(looks.map((look) => look.scale));
-  return { ...change, scale: others.length > 0 ? null : scale };
+function reached({ ratio: _ratio, ...change }, all) {
+  if (!all.some(({ isScaled }) => isScaled)) return change;
+  const [scale, ...others] = new Set(all.map(({ look, isScaled }) => isScaled && look.scale));
+  return { scale: others.length > 0 ? null : scale };
 }
 
 /** Shows the new sizes, so that the others make way, and saves what that gives. `say` gives the message. */
@@ -130,16 +130,18 @@ export async function saveMapSize(ctx, what, change, say) {
   const body = await mapNow(ctx, what.from);
   const ids = what.nodes.map((n) => n.id);
   const own = new Map();
+  const all = [];
   const tried = slotsOf(body)
     .filter((slot) => ids.includes(idIn(slot)))
     .map((slot) => {
       // An item can be in the note twice, and each place keeps what is its own.
-      const its = sizedFor(placeFor(slot), change);
+      const node = what.nodes.find((one) => one.id === idIn(slot));
+      const its = sizedFor(node, placeFor(slot), change);
       const patch = sizePatch(storedFor(ctx, slot) ?? {}, { ...sizeInColumn(placeFor(slot)), ...its }, false);
       own.set(keyOf(slot), patch);
+      all.push({ look: lookOf({ ...placeFor(slot), ...patch }), isScaled: 'scale' in its });
       return [slot, { ...placeFor(slot), ...patch }, change.by];
     });
   trySizes(tried);
-  const looks = tried.map(([, place]) => lookOf(place));
-  await saveOnMap(ctx, body, own, { message: say(reached(change, looks)) });
+  await saveOnMap(ctx, body, own, { message: say(reached(change, all)) });
 }

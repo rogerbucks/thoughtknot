@@ -3,7 +3,7 @@
 // Undo. What it is dropped on is what it belongs to from then on, and that can be words.
 
 import { boxOf, isBy, moved, readLines } from './drawn-lines.js';
-import { upright } from './item-turn.js';
+import { turnedAround, upright } from './item-turn.js';
 import { buildObjectAttachedInkPayload, normalizePointsToBounds } from './ink-anywhere.js';
 import { showLine } from './ink-line.js';
 import { keptOf } from './kept-ink.js';
@@ -156,7 +156,9 @@ function placeFor(ctx, lines, frame) {
   if (!link) return null;
   const points = lines.flatMap((one) => one.points);
   const isOne = lines.length === 1;
-  const same = frame || !isOne ? stayOnWords(ctx, lines) : null;
+  // On an item that is turned they go over it, as something new does.
+  const canStay = frame || !(isOne || turnedAround(lines[0].words));
+  const same = canStay ? stayOnWords(ctx, lines) : null;
   const words = same ?? (isOne ? placeOnWords(ctx, points, (on) => widen(local, lines[0], on)) : null);
   const isHere = words && (!frame || words.target.targetId === link.to_id);
   const found = isHere

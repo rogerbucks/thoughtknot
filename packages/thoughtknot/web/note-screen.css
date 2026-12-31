@@ -2216,19 +2216,19 @@
   --tk-flip: none;
 }
 
-.tk-slot.is-flip-x {
+.is-flip-x {
   --tk-flip: -1 1;
 }
 
-.tk-slot.is-flip-y {
+.is-flip-y {
   --tk-flip: 1 -1;
 }
 
-.tk-slot.is-flip-x.is-flip-y {
+.is-flip-x.is-flip-y {
   --tk-flip: -1 -1;
 }
 
-.tk-slot .tk-mm-image {
+:is(.tk-slot, .is-flip-x, .is-flip-y) .tk-mm-image {
   scale: var(--tk-flip);
 }
 

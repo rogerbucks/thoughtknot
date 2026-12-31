@@ -437,6 +437,18 @@ test('the full view shows the drawing as it is kept while a timeline shows only 
   assert.deepEqual(copy.children.map((one) => one.className), ['']); // prettier-ignore
 });
 
+test('the full view has a photo mirrored as it is on the note', async (t) => {
+  const fx = await open(t);
+  const look = { flip: 'x' };
+  fx.db.db.prepare("UPDATE placements SET properties_json = ? WHERE child_id = 'gate'").run(JSON.stringify({ look }));
+  await fx.ws.load();
+  fx.stage.dispatch('click', { clientX: 40, clientY: 26, pointerType: 'mouse', pointerId: 1, button: 0 });
+  await rest(20);
+  await fx.press('ink-full');
+  const copy = fx.find('tk-ink-full').querySelector('.is-flip-x');
+  assert.ok(copy);
+});
+
 test('on an item that is turned, the lines are shown and saved as they are when it stands upright', async (t) => {
   const fx = await open(t);
   fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'spatial' });

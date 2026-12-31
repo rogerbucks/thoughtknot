@@ -5,7 +5,7 @@ import test from 'node:test';
 import { listPlacements } from '../src/core-repo-crud.mjs';
 import { spotOf } from '../web/item-place.js';
 import { lookOf, sizePatch, slotOf } from '../web/item-size.js';
-import { growsWhole, scaledBy } from '../web/note-screen-map-scale.js';
+import { growsWhole, scaledBy, sizedFor } from '../web/note-screen-map-scale.js';
 import { flipped, roundOf, shiftFor, turnedStep } from '../web/item-turn.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -303,6 +303,23 @@ test('a note scales with all that is in it, and 100% brings back its size', asyn
   await press('size-corner-wraps');
   await drag();
   assert.deepEqual(size(), [300, 150, 1]);
+});
+
+test('keys that size several items scale each photo from its own size, and never writing', async (t) => {
+  const fx = await open(t, { kinds: { jobs: ['media', 'element'], diary: ['note', 'element'] }, content: { jobs: PHOTO } }); // prettier-ignore
+  fx.db.db.prepare("UPDATE placements SET w = 300, h = 80 WHERE child_id = 'diary'").run();
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const nodes = ['jobs', 'diary'].map((id) => ctx.local.nodes.find((n) => n.id === id));
+  const { sizeBy } = await import('../web/note-screen-size.js');
+  await sizeBy(ctx, () => ({ nodes, from: 'garden' }), 'ArrowRight');
+  await rest();
+  const [photo, words] = ['jobs', 'diary'].map((id) => placeOf(fx, id));
+  assert.deepEqual([photo.w, photo.h, lookOf(photo).scale], [220, 110, 1.1]);
+  assert.deepEqual([words.w, words.h, lookOf(words).scale], [220, 80, 1]);
+  assert.ok(fx.all().some((el) => el.textContent === '2 items have another size now.'));
+  // Whatever is asked for, writing is not scaled.
+  assert.deepEqual(sizedFor(nodes[1], words, { scale: 2, w: 9, h: 9 }), {});
 });
 
 test('how large an item can get has an end, and what can’t be read is 100%', () => {
