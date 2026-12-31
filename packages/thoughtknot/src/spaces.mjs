@@ -50,7 +50,8 @@ function cleanName(raw) {
 
 const sameName = (a, b) => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 
-function writeCode(db, code) {
+/** Writes in a database which workspace it is of. */
+export function writeCode(db, code) {
   db.writeImmediate((raw) => raw.prepare('INSERT INTO vault_meta (key, value) VALUES (?, ?)').run(CODE_KEY, code));
 }
 

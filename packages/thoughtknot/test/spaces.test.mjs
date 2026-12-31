@@ -216,7 +216,7 @@ test('a missing or different app key is a repair, and never makes a new one', (t
   fs.writeFileSync(filePath, crypto.randomBytes(32).toString('hex'));
   assert.throws(() => openSpace({ ...app, code: client.code }), repair('app-key'));
   fs.writeFileSync(filePath, 'half a key');
-  assert.throws(() => openSpace({ ...app, code: client.code }), { code: 'auth' });
+  assert.throws(() => openSpace({ ...app, code: client.code }), { code: 'unavailable' });
 });
 
 test('the app key is added to the Keychain without replacing one, and is read back', () => {
@@ -242,13 +242,13 @@ test('the app key is added to the Keychain without replacing one, and is read ba
   assert.equal(findOrMakeAppKey(full.store).toString('hex'), FIRST_KEY);
   assert.equal(full.seen.length, 0);
 
-  assert.throws(() => findOrMakeAppKey(keychain(null, { keeps: false }).store), { code: 'auth' });
+  assert.throws(() => findOrMakeAppKey(keychain(null, { keeps: false }).store), { code: 'unavailable' });
   const shut = new KeychainAppKey({
     execFileImpl: () => {
       throw Object.assign(new Error('User interaction is not allowed'), { status: 36 });
     },
   });
-  assert.throws(() => findOrMakeAppKey(shut), { code: 'auth' }, "can't read is not the same as not there");
+  assert.throws(() => findOrMakeAppKey(shut), { code: 'unavailable' }, "can't read is not the same as not there");
 
   const pick = (env, platform) => createAppKeyStore({ configDir: '/c', env, platform }).constructor.name;
   assert.equal(pick({}, 'darwin'), 'KeychainAppKey');
