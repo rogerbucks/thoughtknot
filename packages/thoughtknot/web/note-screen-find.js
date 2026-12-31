@@ -10,9 +10,15 @@ import { normalizeSearchParams } from './search-filter-ui.js';
 const ALL = 'tk-find';
 const NOW = 'tk-find-now';
 /** What is not part of the words of a note. */
-const SKIP = 'button, select, option, input, textarea, script, style, svg, [hidden]';
+const SKIP = 'select, option, input, textarea, script, style, svg, [hidden]';
+/** Buttons that show the name of an item. The words on the others belong to the app. */
+const NAMES = '.tk-chart-bar-row, .tk-cycle-chip, .tk-diamond-chip, .tk-map-chip, .tk-tab-btn';
+const isAppWords = (el) => Boolean(el.closest(SKIP) || (el.closest('button') && !el.closest(NAMES)));
+/** Where words are being written now. */
+const isWritten = (el) => el.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
 /** Words can be found across bold and links, but not from one of these into the next. */
-const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, summary, figcaption, dt, dd, div, section';
+const BLOCK =
+  'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, summary, figcaption, dt, dd, div, section, header, article';
 
 /** Where the words are in a text. Any space or line break counts as a space. */
 export function placesIn(text, query, { capitals = false } = {}) {
@@ -48,11 +54,14 @@ export function countUnseen(local, rootId, seen, query, options) {
 function runsIn(root) {
   const { doc, view } = { doc: root.ownerDocument, view: root.ownerDocument?.defaultView };
   if (!doc?.createTreeWalker || !view) return [];
-  const walker = doc.createTreeWalker(root, view.NodeFilter.SHOW_TEXT);
+  const { SHOW_TEXT, SHOW_ELEMENT } = view.NodeFilter;
+  const walker = doc.createTreeWalker(root, SHOW_TEXT | SHOW_ELEMENT);
   const runs = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    // A line break in the middle of a paragraph has no text of its own, and counts as a space.
+    if (node.tagName === 'BR' && runs.length > 0) runs.at(-1).text += '\n';
     const el = node.parentElement;
-    if (!node.data || !el || el.closest(SKIP)) continue;
+    if (!node.data || !el || isAppWords(el)) continue;
     const block = el.closest(BLOCK);
     if (runs.at(-1)?.block !== block) runs.push({ block, parts: [], text: '' });
     const run = runs.at(-1);
@@ -77,6 +86,20 @@ function rangesIn(root, query, options) {
 }
 
 const itemOf = (range) => range.startContainer.parentElement?.closest(ITEM);
+/** The item that a match names, which for a button is not the one that it is in. */
+function idOf(range) {
+  const button = range.startContainer.parentElement?.closest(NAMES);
+  const { names, chipFor, quicklookId, tabId } = button?.dataset ?? {};
+  return names ?? chipFor ?? quicklookId ?? tabId ?? itemOf(range)?.dataset.nodeId;
+}
+
+/** The items that are being written in. */
+function writtenIn({ doc, ui }) {
+  const now = doc.activeElement;
+  const boxes = ['.tk-edit', '.tk-t-box'].flatMap((box) => [...(ui.treeHost.querySelectorAll?.(box) ?? [])]);
+  if (now && isWritten(now) && ui.treeHost.contains(now)) boxes.push(now);
+  return boxes.map((el) => el.closest(ITEM)).filter(Boolean);
+}
 
 function paint({ defaultView: view }, ranges, now) {
   if (!view?.CSS?.highlights || !view.Highlight) return;
@@ -94,13 +117,13 @@ const OUT = 'is-no-match';
 /** Hides the items without a match, or fades them on a map, where the others have to stay in their place. */
 function showOnly(ctx, isOn, ranges, wasOut) {
   // An item that is being written in stays, also when its words no longer match.
-  const writing = [...(ctx.ui.treeHost.querySelectorAll?.('.tk-edit') ?? [])].map((el) => el.closest(ITEM));
-  const found = new Set([...ranges.map(itemOf), ...writing].filter(Boolean));
+  const matched = ranges.map(itemOf).filter(Boolean);
+  const found = new Set([...matched, ...writtenIn(ctx)]);
   const holding = new Set();
   for (const item of found) for (let el = item; el; el = el.parentElement?.closest(ITEM)) holding.add(el);
   let isChanged = false;
   for (const el of ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
-    const isOut = isOn && ranges.length > 0 && !holding.has(el) && !el.classList.contains('is-root');
+    const isOut = isOn && matched.length > 0 && !holding.has(el) && !el.classList.contains('is-root');
     el.classList.toggle(OUT, isOut);
     if (wasOut.has(el) !== isOut) isChanged = true;
   }
@@ -131,7 +154,7 @@ export function createFind(ctx, screen) {
   const say = () => {
     if (!find.query.trim()) return void (count.textContent = '');
     const options = { capitals: find.capitals };
-    const seen = new Set(ranges.map((one) => itemOf(one)?.dataset.nodeId));
+    const seen = new Set([...ranges.map(idOf), ...writtenIn(ctx).map((el) => el.dataset.nodeId)]);
     const unseen = countUnseen(local, local.activeContainerId, seen, find.query, options);
     count.textContent = `${ranges.length > 0 ? `${at + 1}/` : ''}${ranges.length}${unseen > 0 ? ` +${unseen} hidden` : ''}`;
     count.title = unseen > 0 ? 'Items that are folded, in another tab or filtered out have a match too' : '';
@@ -151,7 +174,9 @@ export function createFind(ctx, screen) {
     // What the last search hid is shown first, or the new words would not be found in it.
     const wasOut = new Set(ui.treeHost.querySelectorAll?.(`.${OUT}`) ?? []);
     for (const el of wasOut) el.classList.remove(OUT);
-    ranges = find.isOpen ? rangesIn(ui.treeHost, find.query, { capitals: find.capitals }) : [];
+    // The name of the open note is in the bar above it.
+    const roots = [ui.toolbar.querySelector?.('[data-k="title"]'), ui.treeHost].filter(Boolean);
+    ranges = find.isOpen ? roots.flatMap((one) => rangesIn(one, find.query, { capitals: find.capitals })) : [];
     if (showOnly(ctx, find.isOpen && find.only, ranges, wasOut)) ctx.drawMarks?.();
     const same = was
       ? ranges.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset)

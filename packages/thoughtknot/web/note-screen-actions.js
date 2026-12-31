@@ -169,6 +169,8 @@ export function offerNoteActions(ctx, list = appActions) {
   };
   const press = (el) => {
     const { panels } = ctx.screen;
+    // The button of the search closes it, and here it is asked for.
+    if (el.dataset.k === 'search' && ctx.screen.find.isOpen()) return ctx.screen.find.open();
     // Its button closes a panel that is open already, and here it is asked for.
     if (el.dataset.panel && el.dataset.panel === panels.current()) panels.close({ refocus: false });
     return el.onclick({ stopPropagation() {}, preventDefault() {}, target: el, currentTarget: el });

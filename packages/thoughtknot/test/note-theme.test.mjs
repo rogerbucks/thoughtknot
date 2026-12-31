@@ -6,7 +6,7 @@ import test from 'node:test';
 import { THEMES, changed, lookFrom, ownOf, readRoles, readTheme, within } from '../web/note-theme-values.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
-const css = fs.readFileSync(new URL('../web/note-theme.css', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../web/mission-theme.css', import.meta.url), 'utf8');
 
 test('the item wins over the role, the role over the theme, and the theme over the plain look', () => {
   const theme = { theme: 'chalk', roles: {} };
@@ -47,7 +47,6 @@ const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 1
 const mix = (a, b, part) => a.map((v, i) => v * part + b[i] * (1 - part));
 
 test('every colour can be read on every fill of every theme, in light and dark', () => {
-  const mission = fs.readFileSync(new URL('../web/mission-theme.css', import.meta.url), 'utf8');
   const named = [...css.matchAll(/--look-(\w+): light-dark\((#\w{6}), (#\w{6})\)/g)];
   assert.equal(named.length, 5);
   const grounds = Object.keys(THEMES).flatMap((id) => {
@@ -58,7 +57,7 @@ test('every colour can be read on every fill of every theme, in light and dark',
   });
   assert.equal(grounds.length, 3, 'Lively has the colours of the app');
   // The app's own light and dark themes. What one doesn't set comes from the first.
-  const [first, ...others] = [...mission.matchAll(/(?::root|html\[data-(?:light|dark)-theme='[\w-]+'\]) \{([^}]*)\}/g)];
+  const [first, ...others] = [...css.matchAll(/(?::root|html\[data-(?:light|dark)-theme='[\w-]+'\]) \{([^}]*)\}/g)];
   for (const isDark of [false, true]) {
     const end = isDark ? 'dark' : 'light';
     for (const [name, rule] of [first, ...others.filter(([head]) => head.includes(`data-${end}-theme`))]) {

@@ -195,9 +195,7 @@ export function startShell(host, list = appActions) {
     hereSource({
       nameOf: () => (isOverNotes() ? 'in this note' : 'on this screen'),
       look: async (words) => {
-        // Pressed a second time, the search of a note would close.
-        const isOpen = isOverNotes() && doc.querySelector('.tk-find:not([hidden])');
-        const why = isOpen ? '' : await list.run(isOverNotes() ? 'note.search' : 'app.find');
+        const why = await list.run(isOverNotes() ? 'note.search' : 'app.find');
         const box = doc.querySelector(isOverNotes() ? '.tk-find-words' : '#filterInput, #search-input');
         if (!box) return why;
         box.value = words;
