@@ -755,3 +755,24 @@ for (const [name, decision] of Object.entries(COPIED))
       assert.equal(there.store.list('research', 'relations').find(({ id }) => id === 'later').seen_by_user, undefined);
     });
   });
+
+test('sources that the user saw with a note are not new after a move was taken back', async (t) => {
+  const { first, a, inside, copies, copy } = await start(t);
+  const main = await inside(first, ({ repo }) => {
+    const [made, page] = ['Main', 'Page'].map((title) => note(repo, title, { role: 'container' }));
+    const byAi = { actorKind: 'ai', actorId: 'mcp', source: 'mcp_core' };
+    repo.createEdge({ from_id: made.id, to_id: page.id, kind: 'cites' }, byAi);
+    repo.createPlacement({ parent_id: made.id, child_id: page.id, order_idx: 1 });
+    const byUser = { actorKind: 'human', actorId: 'user', source: 'http_core' };
+    repo.updateNode(made.id, repo.getNode(made.id).rev, { trust_status: 'my link' }, byUser);
+    return made;
+  });
+  const seen = () =>
+    inside(first, ({ store }) => store.list('research', 'relations').map((one) => one.seen_by_user ?? null));
+  assert.deepEqual(await seen(), ['decided']);
+  const { copyId } = (await copy(first, { ids: [main.id] }, { code: a })).json;
+  assert.equal((await copies(first, '/bin', { copyId, isSure: true })).json.isBinned, true);
+  assert.deepEqual(await seen(), []);
+  assert.equal((await copies(first, '/undo', { copyId })).json.isUndone, true);
+  assert.deepEqual(await seen(), ['decided']);
+});

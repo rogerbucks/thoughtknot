@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements } from '../src/core-repo-crud.mjs';
-import { openRealScreen as open } from './note-screen-fixture.mjs';
+import { openRealScreen as open, untilQuiet as wait } from './note-screen-fixture.mjs';
 
-const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
 const itemsOf = (fx, id) => fx.all().filter((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'));
 const picked = (fx) =>
   fx

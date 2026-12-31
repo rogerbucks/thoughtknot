@@ -1,6 +1,7 @@
 // Whether the user has seen what is cited on a note, so that Review only lists what came later (#3770). While a note waits
 // in Review, its citations are counted on it. Once the user accepted it, took it off or put it off until later, only a
 // citation that an assistant added or changed since is new to them. The change log knows, and nothing about it is stored.
+import { PUT_BACK } from './core-repo-bin.mjs';
 import { WRITTEN_BY_USER } from './who-writes.mjs';
 
 /**
@@ -12,6 +13,8 @@ const BY_USER = `(${WRITTEN_BY_USER} OR (r.actor_kind = 'human' AND r.source = '
 /** Link citation has doors of its own. An assistant that uses them is logged as one, and a watcher has another name. */
 const CITED_BY_USER = `(${BY_USER} OR (r.actor_kind = 'human'
   AND r.source IN ('reference_cite', 'http_reference_cite')))`;
+/** A citation that went to the Bin and came back with its note, also when a move was taken back, says nothing new. */
+const NOTHING_NEW = `(r.actor_kind = 'human' AND (r.op = 'delete' OR r.tx_id LIKE '${PUT_BACK}%'))`;
 
 const parse = (raw) => {
   try {
@@ -42,7 +45,7 @@ export const isDecision = (diff) =>
  */
 export function seenCitations(db) {
   const history = db.prepare(
-    `SELECT MAX(CASE WHEN NOT ${CITED_BY_USER} THEN r.rev_id END) AS theirs, COUNT(*) AS changes,
+    `SELECT MAX(CASE WHEN NOT ${CITED_BY_USER} AND NOT ${NOTHING_NEW} THEN r.rev_id END) AS theirs, COUNT(*) AS changes,
        MAX(CASE WHEN r.op = 'insert' THEN r.rev_id END) AS madeAt,
        MAX(CASE WHEN r.op = 'insert' AND r.source = 'host' THEN r.tx_id END) AS cameIn
      FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = ?`,
