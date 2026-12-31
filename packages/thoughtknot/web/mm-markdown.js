@@ -6,6 +6,9 @@
 
   const HEADING_RE = /^(#{1,4})\s+(.+?)\s*#*$/d;
   const HR_RE = /^(?:---+|\*\*\*+|___+)\s*$/;
+  /** A footnote is `[^1]` in the words, and a line that starts with `[^1]:` anywhere in the text (#3456). */
+  const NOTE_MARK_RE = /\[\^([\p{L}\p{N}_-]{1,32})\]/uy;
+  const NOTE_LINE_RE = /^\[\^([\p{L}\p{N}_-]{1,32})\]:\s*(.*)$/du;
   const FENCE_OPEN_RE = /^(`{3,}|~{3,})([^\n`~]*)$/;
   const QUOTE_RE = /^\s*>\s?(.*)$/d;
   const UL_RE = /^(\s*)[-*+]\s+(.*)$/d;
@@ -251,6 +254,77 @@
     return codeEl;
   }
 
+  /** The footnotes of the text that is being drawn: what each says, and the ones that were pointed to, in that order. */
+  let footnotes = null;
+
+  /** Goes to the other end of a footnote. The keyboard goes along, so that it can go back again. */
+  function goTo(el) {
+    el?.scrollIntoView?.({ block: 'center' });
+    el?.focus?.({ preventScroll: true });
+  }
+
+  /** The small number for a footnote, or null when there is no such footnote. Then the words stay as they are. */
+  function noteMark(doc, src, at) {
+    NOTE_MARK_RE.lastIndex = at;
+    const [sign, name] = NOTE_MARK_RE.exec(src) ?? [];
+    const note = sign && footnotes?.all.get(name);
+    if (!note) return null;
+    if (!note.n) note.n = footnotes.used.push(note);
+    const sup = mk(doc, 'sup', 'tk-md-note-mark');
+    const button = mk(doc, 'button', 'tk-md-note-go', String(note.n));
+    button.type = 'button';
+    button.setAttribute?.('aria-label', `Footnote ${note.n}`);
+    button.onclick = () => {
+      note.from = button;
+      goTo(note.back);
+    };
+    note.from ??= button;
+    sup.appendChild(button);
+    return { sup, end: at + sign.length };
+  }
+
+  /** The footnotes, below the text. One that nothing points to is there too, or its words would be lost to the reader. */
+  function appendNotes(doc, root, put) {
+    const { all, used } = footnotes;
+    if (all.size === 0) return;
+    const list = mk(doc, 'ol', 'tk-md-notes');
+    list.setAttribute?.('aria-label', 'Footnotes');
+    // A footnote can point to another one, which then joins the end of the list.
+    const add = (note) => {
+      const li = mkText(doc, 'li', 'tk-md-note');
+      appendInline(doc, li, note.words, from(put, note.at));
+      note.back = mk(doc, 'button', 'tk-md-note-back', '↩');
+      note.back.type = 'button';
+      note.back.setAttribute?.('aria-label', `Back to where footnote ${note.n} is used`);
+      note.back.onclick = () => goTo(note.from);
+      if (note.from) li.appendChild(note.back);
+      list.appendChild(li);
+    };
+    for (let i = 0; i < used.length; i += 1) add(used[i]);
+    for (const note of all.values()) if (!note.n) add(Object.assign(note, { n: used.push(note) }));
+    root.appendChild(list);
+  }
+
+  /** Takes the lines of the footnotes out of the text. The first one with a name counts, and code is left alone. */
+  function takeNotes(lines, starts) {
+    const all = new Map();
+    let fence = null;
+    const left = lines.map((line, i) => {
+      const [, marks] = FENCE_OPEN_RE.exec(line) ?? [];
+      if (fence) {
+        const end = line.trim();
+        if (end.length >= fence.length && end === fence[0].repeat(end.length)) fence = null;
+        return line;
+      }
+      if (marks) fence = marks;
+      const found = NOTE_LINE_RE.exec(line);
+      if (!found || !found[2].trim() || all.has(found[1])) return line;
+      all.set(found[1], { words: found[2], at: starts[i] + found.indices[2][0], n: 0, from: null, back: null });
+      return '';
+    });
+    return { left, notes: { all, used: [] } };
+  }
+
   function appendInline(doc, parent, text, put) {
     const src = String(text ?? '');
     let i = 0;
@@ -276,6 +350,15 @@
           i = close + 1;
           continue;
         }
+      }
+
+      // A footnote
+      const mark = ch === '[' && src[i + 1] === '^' ? noteMark(doc, src, i) : null;
+      if (mark) {
+        flush();
+        parent.appendChild(mark.sup);
+        i = mark.end;
+        continue;
       }
 
       // 2. Link [text](url) with strict https:// or #anchor allowlist
@@ -676,7 +759,14 @@
       starts.push(at);
       at += line.length + 1;
     }
-    renderBlocks(doc, root, lines, starts, opts?.onText, opts?.place);
+    const { left, notes } = takeNotes(lines, starts);
+    footnotes = notes;
+    try {
+      renderBlocks(doc, root, left, starts, opts?.onText, opts?.place);
+      appendNotes(doc, root, opts?.onText);
+    } finally {
+      footnotes = null;
+    }
     return root;
   }
 

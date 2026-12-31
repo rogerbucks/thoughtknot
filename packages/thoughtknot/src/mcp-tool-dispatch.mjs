@@ -2,6 +2,7 @@
 import { assertNothingHidden } from './embed-privacy.mjs';
 import { handleConnectionTestTool } from './connection-test.mjs';
 import { handleFeedToolCall } from './feed-mcp.mjs';
+import { handleLinkToolCall } from './link-mcp.mjs';
 import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch, saveMissionDraft } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
@@ -335,6 +336,7 @@ const TOOL_HANDLERS = [
   handleLanguageTool,
   handleWatcherToolCall,
   handleFeedToolCall,
+  handleLinkToolCall,
   handleWorkbackToolCall,
   handleAppWriteTools,
 ];

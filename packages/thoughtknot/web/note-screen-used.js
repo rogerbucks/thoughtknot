@@ -186,7 +186,7 @@ export function reveal({ local }, holder, id) {
 }
 
 /** Opens the note that holds an item, with the item selected. One that is in no note opens by itself. */
-function goTo(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
+export function goToItem(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
   const { local } = ctx;
   if (!holder) return void ctx.openNote(id);
   if (holder.id !== local.activeContainerId) ctx.openNote(holder.id);
@@ -229,7 +229,7 @@ export function openUsed(ctx, node, anchor) {
         title: titleOf(holder),
         hint,
         here,
-        run: () => goTo(ctx, node.id, holder),
+        run: () => goToItem(ctx, node.id, holder),
       });
     }),
   );
@@ -250,7 +250,7 @@ export function openUsed(ctx, node, anchor) {
         hint: [String(link.kind || 'related').replaceAll('_', ' '), whereItIs(local, link.node.id)]
           .filter(Boolean)
           .join(', '),
-        run: () => goTo(ctx, link.node.id),
+        run: () => goToItem(ctx, link.node.id),
       }),
     );
   section('Links to', linkLines(linksTo, 'to'));
@@ -312,6 +312,6 @@ export function describeNamesake(ctx, id, title) {
   const what = rest.length > 0 ? `${rest.length + 1} other items are` : 'Another item is';
   return {
     message: `${what} called "${title}"${rest.length === 0 && where ? `, ${where}` : ''}. Both names can stay.`,
-    more: [{ label: 'Show', run: () => goTo(ctx, other.id) }],
+    more: [{ label: 'Show', run: () => goToItem(ctx, other.id) }],
   };
 }

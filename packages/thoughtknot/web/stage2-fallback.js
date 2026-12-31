@@ -36,6 +36,8 @@ export function createStage2LocalState() {
     selectedNodeId: null,
     lastPreferredTopic: '',
     pendingFocusContainerId: null,
+    /** The spot that an opened link names, until the note is drawn. */
+    wantSpot: null,
     activeOverride: null,
     activeTabByContainer: new Map(),
     collapsedIds: new Set(),

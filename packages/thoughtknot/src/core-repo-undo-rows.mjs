@@ -7,6 +7,7 @@ import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, drawingOf, needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
+import { isSpot } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
@@ -297,10 +298,9 @@ function addedAs(table, row, id) {
 const rowsOn = (db, id) =>
   Object.entries(TABLES).flatMap(([table, { ends, noMark }]) => {
     if (ends.length === 0) return [];
-    const isOn = `(${ends.map((end) => `${end} = ?`).join(' OR ')})`;
-    const sql = `SELECT * FROM ${table} WHERE ${isOn}${noMark ? '' : ' AND deleted_at IS NULL'}`;
+    const sql = `SELECT * FROM ${table} WHERE (${ends.map((end) => `${end} = ?`).join(' OR ')})${noMark ? '' : ' AND deleted_at IS NULL'}`;
     const rows = db.prepare(sql).all(...ends.map(() => id));
-    return rows.map((row) => ({ table, row, key: row[TABLES[table].pk] }));
+    return rows.flatMap((row) => (isSpot(row) ? [] : [{ table, row, key: row[TABLES[table].pk] }]));
   });
 
 /**

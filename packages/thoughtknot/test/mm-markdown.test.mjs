@@ -326,3 +326,46 @@ test('mm-markdown is wired into both /app and / with light/dark theme contrast v
   assert.ok(assembled.includes('window.__TK_MARKDOWN__'));
   assert.ok(assembled.includes('--tk-tok-kw'));
 });
+
+test('footnotes get a number in the words and are listed below them, in the order they are used (#3456)', () => {
+  const { api, document } = loadMarkdownSandbox();
+  const text = [
+    'Order early[^wood] and pour late[^1], then wait[^wood].',
+    '',
+    '[^1]: Ask **Ann** first.',
+    '[^wood]: The yard shuts in January[^more].',
+    '',
+    '> A quote with one[^1] too, and none[^missing].',
+    '',
+    '```',
+    '[^1]: code stays',
+    '```',
+    '[^more]: Until the 12th.',
+    '[^unused]: Nothing points here.',
+  ].join('\n');
+  const pieces = [];
+  const root = api.renderMarkdown(text, { document, onText: (node, at) => pieces.push([node.textContent, at]) });
+  const has = (name) => (el) => el.className === name;
+  const marks = findAll(root, has('tk-md-note-go'));
+  assert.deepEqual(
+    marks.map((el) => el.textContent),
+    ['1', '2', '1', '2', '3'],
+  );
+  assert.equal(marks[0].attrs['aria-label'], 'Footnote 1');
+  const notes = findAll(root, has('tk-md-note'));
+  assert.deepEqual(
+    notes.map((el) => el.textContent.replace('↩', '')),
+    ['The yard shuts in January3.', 'Ask Ann first.', 'Until the 12th.', 'Nothing points here.'],
+  );
+  assert.equal(notes[3].textContent.includes('↩'), false, 'nothing to go back to');
+  assert.match(root.textContent, /none\[\^missing\]/, 'one that is not there stays as it was typed');
+  assert.match(findAll(root, has('tk-md-pre'))[0].textContent, /\[\^1\]: code stays/);
+  for (const [words, at] of pieces) assert.equal(text.slice(at, at + words.length), words);
+  const went = [];
+  for (const el of findAll(root, () => true)) el.focus = () => went.push(el.attrs['aria-label']);
+  marks[2].onclick();
+  findAll(notes[0], has('tk-md-note-back'))[0].onclick();
+  assert.deepEqual(went, ['Back to where footnote 1 is used', 'Footnote 1']);
+  // Another text has its own footnotes.
+  assert.equal(findAll(api.renderMarkdown('Plain[^1]', { document }), has('tk-md-note-go')).length, 0);
+});
