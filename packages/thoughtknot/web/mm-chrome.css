@@ -3563,6 +3563,22 @@ html[data-theme='dark'] .tk-ctx-chip.is-expiry {
 }
 
 /* Review Inbox v2: Clustered Queue, Focus Deck (Next 3), bundles, and snooze controls */
+.mm-rv-changes:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+}
+
+.mm-rv-changes button {
+  min-height: 44px;
+}
+
 .mm-rv-toolbar {
   display: flex;
   flex-wrap: wrap;

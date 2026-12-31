@@ -1295,6 +1295,10 @@
         derived: state.derived,
         collections: collectReviewCollections(),
         contextState: state,
+        // Beside an assistant there is no door of the user's own, so nothing of it is shown.
+        readChanges:
+          typeof window.__tkHostApi === 'function' ? () => window.__tkHostApi('/api/core/research/review') : null,
+        openChange: ({ id, note }) => stage2Host?.openContainer(note.id, `review:${id}`),
         semanticFindings: reviewSemanticState.findings,
         semanticCheckStatus: reviewSemanticState.statusNote,
         onRunLocalSemanticCheck: hasLocalOmlx

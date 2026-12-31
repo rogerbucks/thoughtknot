@@ -2091,6 +2091,11 @@ function renderReviewView() {
     ...reviewPayloadArgs(),
     contextState: state,
     badgeTone: reviewBadgeTone,
+    readChanges: () => api(`/api/core/${state.zone}/review`),
+    openChange: ({ id, note }) => {
+      el.btnViewStage2?.click();
+      void stage2Workspace?.focusContainer(note.id, `review:${id}`);
+    },
     onRerender: () => renderReviewView(),
     onAddSignal: async () => {
       const id = makeId('sig');

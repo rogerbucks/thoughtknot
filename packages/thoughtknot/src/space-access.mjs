@@ -176,6 +176,13 @@ export function withNewConnection(
   return { list: { ...list, connections: [...list.connections, connection] }, connection, secret };
 }
 
+/** The Antigravity plugin at the update: it has what it had before, now with a secret of its own. */
+export function newPluginConnection(firstCode) {
+  const about = { kind: 'plugin', name: 'Antigravity', level: 'trusted' };
+  const { connection, secret } = withNewConnection({ connections: [] }, about);
+  return { connection: { ...connection, spaces: [firstCode] }, secret };
+}
+
 export function withSpaceGiven(list, id, code) {
   const entry = list.spaces.find((one) => one.code === code);
   if (!entry) throw new Refusal('not_found', 'There is no such workspace.');

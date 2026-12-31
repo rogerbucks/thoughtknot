@@ -117,6 +117,7 @@ export function resolveMcpScope({
   expectVaultId = null,
   clientId = null,
   devMode = false,
+  isPlugin = false,
 } = {}) {
   const normProfile = String(profile || 'trusted').trim();
   if (!PROFILES.includes(normProfile)) {
@@ -131,6 +132,9 @@ export function resolveMcpScope({
     throw new Refusal('schema', 'Conflicting flags: --read-only and --allow-propose cannot both be set.');
   }
   const isExternal = normProfile === 'external-research';
+  if (isExternal && isPlugin) {
+    throw new Refusal('schema', 'Conflicting flags: --plugin cannot be used with --profile external-research.');
+  }
   if (isExternal && wantsDevMode) {
     throw new Refusal('schema', 'Conflicting flags: --dev cannot be used with --profile external-research.');
   }
@@ -163,6 +167,7 @@ export function resolveMcpScope({
       expectVaultId: cleanExpectVaultId,
       clientId: cleanClientId,
       devMode: wantsDevMode,
+      isPlugin: Boolean(isPlugin),
     });
   }
 
@@ -214,9 +219,14 @@ export function parseMcpCliArgs(argv = []) {
     expectVaultId: null,
     clientId: null,
     devMode: false,
+    isPlugin: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const raw = String(argv[i] || '');
+    if (raw === '--plugin') {
+      opts.isPlugin = true;
+      continue;
+    }
     if (raw === '--dev') {
       opts.devMode = true;
       continue;
