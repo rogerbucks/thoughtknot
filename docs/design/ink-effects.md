@@ -53,7 +53,7 @@ or resizing it, posing a frame, and deleting.
 | From there, play the whole drawing or just that item | Roger |
 | A group can have its own timeline and be on the main one at the same time | Roger |
 | An animated group is a titled group (#3366) when it holds only whole items | Roger |
-| Lists and search show the note, never its groups or pieces (#3408) | Roger |
+| Something in only one place is found through its note, not on its own. Groups and pieces of a drawing never are (#3408) | Roger |
 
 ## Words used
 
