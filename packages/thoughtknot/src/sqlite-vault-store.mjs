@@ -28,6 +28,9 @@ import { searchVault } from './vault-search.mjs';
 import { whoWrites } from './who-writes.mjs';
 
 const LINKS = new Set(['relations', 'placements']);
+/** Whether anyone but the user made or changed a link. */
+const BY_OTHERS = `, EXISTS (SELECT 1 FROM revisions v
+  WHERE v.table_name = 'edges' AND v.record_id = edges.id AND v.actor_kind <> 'human') AS by_others`;
 
 /** The user deleted this record, so a job that runs by itself did not save it again. */
 const leftOut = (record) => ({ status: 'left_out', record });
@@ -139,7 +142,10 @@ export class SqliteVaultStore {
     if (collection === 'relations' || collection === 'placements') {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
-      for (const r of studioDb.db.prepare(`SELECT * FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`).all()) {
+      const who = collection === 'relations' ? BY_OTHERS : '';
+      for (const r of studioDb.db
+        .prepare(`SELECT *${who} FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`)
+        .all()) {
         const m = atVersion(mapper(r), r.rev);
         out.push(m);
         seen.add(m.id);

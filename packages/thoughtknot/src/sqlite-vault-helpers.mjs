@@ -75,6 +75,8 @@ export function mapLegacyEdge(e) {
     ...(e.verified_at ? { verifiedAt: e.verified_at } : {}),
     rev: e.rev || 1,
     ...(e.created_by_kind === 'importer' && e.rev === 1 && props.loaded ? { is_loaded: true } : {}),
+    // `by_others` is there only when the caller asked who changed the link since.
+    ...(e.kind === 'annotates' && e.created_by_kind === 'human' && e.by_others === 0 ? { is_own_drawing: true } : {}),
     properties: props,
   };
 }
