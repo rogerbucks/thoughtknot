@@ -1094,6 +1094,7 @@
 .tk-nm-options,
 .tk-nm-search,
 .tk-nm-bin,
+.tk-nm-history,
 .tk-nm-loose {
   width: min(460px, calc(100% - 16px));
 }
@@ -1845,6 +1846,118 @@
 
 .tk-note-screen :is(.tk-mm-field-val, .tk-tag-chip) {
   color: var(--tk-ink);
+}
+
+/* Tracked changes (#3457): struck through and underlined, so colour is never the only sign. */
+.tk-track {
+  margin: 4px 10px 8px;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.tk-track del {
+  color: var(--tk-risk);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.tk-track ins {
+  color: var(--tk-ok);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* The review: one change, and what to do with it. */
+.tk-nm-review {
+  width: min(560px, calc(100% - 16px));
+}
+
+.tk-rev-count {
+  margin: 4px 10px 0;
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-rev-title {
+  margin: 4px 10px 8px;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-rev-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.tk-note-screen .tk-rev-acts .tk-nb,
+.tk-note-screen .tk-pick-side .tk-nb {
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--tk-line);
+}
+
+.tk-rev-more {
+  margin-top: 4px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-nm-review .tk-pick {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.tk-pick-side .tk-track {
+  margin-inline: 0;
+}
+
+.tk-note-screen .tk-nb.tk-rev-open {
+  flex: none;
+  color: var(--tk-brand);
+  font-weight: 600;
+}
+
+/* On a phone it is above the bar at the bottom, where a thumb reaches it and the name of the note keeps its room. */
+@container note-screen (max-width: 700px) {
+  .tk-note-screen .tk-nb.tk-rev-open {
+    position: absolute;
+    z-index: 5;
+    inset-inline-end: 10px;
+    bottom: 84px;
+    min-height: 44px;
+    padding-inline: 14px;
+    border: 1px solid var(--tk-line);
+    border-radius: 22px;
+    background: var(--tk-card);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+  }
+
+  .tk-nm-review {
+    width: auto;
+  }
+}
+
+/* The history */
+.tk-hist-row {
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-hist-more {
+  padding-bottom: 8px;
+}
+
+.tk-note-screen .tk-hist-seg {
+  flex-wrap: wrap;
+}
+
+.tk-note-screen .tk-hist-seg .tk-nm-row {
+  width: auto;
+  font-size: 14px;
 }
 
 /* Two versions of the same words, side by side, and one above the other on a phone (#3359). */

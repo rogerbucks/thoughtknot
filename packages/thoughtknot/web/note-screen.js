@@ -8,6 +8,7 @@ import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
+import { openReview, reviewButton } from './note-review.js';
 import { backTo, canHoldItems } from './note-page.js';
 import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
@@ -143,6 +144,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
   ctx.openToDos = () => openToDos(ctx, screen);
+  ctx.showReview = (given) => openReview(ctx, given);
   ctx.setDetails = (open) => {
     local.detailsOpen = Boolean(open);
     host.onToggleDetails?.(local.detailsOpen);
@@ -209,6 +211,8 @@ function renderTopBar(ctx, screen, view) {
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
   const pin = commentPin(ctx, view.activeNode.id);
   if (pin) where.append(pin);
+  const waiting = reviewButton(ctx);
+  if (waiting) where.append(waiting);
   const right = mk(doc, 'div', 'tk-note-tools');
   const holds = canHoldItems(view.activeNode);
   const forItems = [

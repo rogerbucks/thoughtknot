@@ -3,6 +3,7 @@
 
 import { copyLine, removeLine, setPoints } from './ink-line.js';
 import { boxElOf } from './item-size.js';
+import { pieceOf } from './note-ink-effects.js';
 import { TINTS } from './note-timeline-fx.js';
 
 const ITEM = '[data-node-id]';
@@ -68,29 +69,12 @@ export const inkOn = (el) =>
 const PART = 'is-tl-part';
 const parts = new WeakMap();
 
-/** The first part of a line, by its length. Dashes can't do this, because a line can be drawn in a stretched picture. */
-export function startOf(points, part) {
-  const all = points
-    .trim()
-    .split(/\s+/)
-    .map((one) => one.split(',').map(Number));
-  const far = all.map(([x, y], i) => (i === 0 ? 0 : Math.hypot(x - all[i - 1][0], y - all[i - 1][1])));
-  let left = far.reduce((sum, n) => sum + n, 0) * part;
-  const kept = [all[0]];
-  for (let i = 1; i < all.length && left > 0; i += 1) {
-    const by = far[i] > left ? left / far[i] : 1;
-    kept.push([0, 1].map((n) => all[i - 1][n] + (all[i][n] - all[i - 1][n]) * by));
-    left -= far[i];
-  }
-  return kept.map((at) => at.join(',')).join(' ');
-}
-
 /**
  * Draws the lines one after the other, as a pen does. A line that isn't whole yet is hidden, and a copy shows its first
  * part, because the pen's tools read the line itself when it is changed.
  */
-function drawInk(el, part) {
-  const lines = inkOn(el);
+function drawInk(el, part, skip = null) {
+  const lines = inkOn(el).filter((line) => !skip?.has(line));
   for (const [i, line] of lines.entries()) {
     const own = part === null ? 1 : Math.min(1, Math.max(0, part * lines.length - i));
     line.classList.toggle('is-tl-undrawn', own < 1);
@@ -102,7 +86,7 @@ function drawInk(el, part) {
     if (!parts.has(line)) {
       parts.set(line, copyLine(line, PART));
     }
-    setPoints(parts.get(line), startOf(line.getAttribute('points'), own));
+    setPoints(parts.get(line), pieceOf(line.getAttribute('points'), 0, own));
   }
 }
 
@@ -111,22 +95,22 @@ const VARS = Object.freeze({ opacity: '--tl-opacity', move: '--tl-move', size: '
 /**
  * Puts the looks on the page. `shown` holds the items that had one, each with what draws its box, so that the others lose
  * theirs. A card on a map, or one with a height of its own, has its box drawn by the place it is in. A drawing that is
- * selected (`inkId`) shows whole.
+ * selected (`inkId`) shows whole. Lines in `skip` have effects of their own, which note-ink-effects.js shows.
  */
-export function showLooks(root, overrides, shown, { inkId = null, lit = null } = {}) {
+export function showLooks(root, overrides, shown, { inkId = null, lit = null, skip = null } = {}) {
   const looks = overrides ? looksOf(root, overrides, lit) : new Map();
   for (const [el, box] of shown) {
     if (looks.has(el) && boxElOf(el) === box) continue;
     shown.delete(el);
     if (box.dataset) delete box.dataset.tl;
     box.removeAttribute?.('data-tl');
-    drawInk(el, null);
+    drawInk(el, null, skip);
   }
   for (const [el, look] of looks) {
     const box = boxElOf(el);
     shown.set(el, box);
     box.setAttribute('data-tl', look.tint);
     for (const [key, name] of Object.entries(VARS)) box.style.setProperty?.(name, String(look[key]));
-    drawInk(el, inkOn(el).some((line) => line.dataset.drawing === inkId) ? null : look.ink);
+    drawInk(el, inkOn(el).some((line) => line.dataset.drawing === inkId) ? null : look.ink, skip);
   }
 }

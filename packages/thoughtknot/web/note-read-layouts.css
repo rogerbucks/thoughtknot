@@ -215,15 +215,15 @@
     display: none;
   }
 
-  & > :is(.tk-element-head, .tk-container-head) {
+  & > :is(.tk-element-head, .tk-container-head, .tk-ext-ref-head) {
     justify-content: center;
   }
 
-  & > * > :not(.tk-element-title, .tk-container-title) {
+  & > * > :not(.tk-element-title, .tk-container-title, .tk-ext-ref-title) {
     display: none;
   }
 
-  & > * > :is(.tk-element-title, .tk-container-title) {
+  & > * > :is(.tk-element-title, .tk-container-title, .tk-ext-ref-title) {
     font-size: calc(18px * var(--tk-text-scale, 1));
   }
 }
