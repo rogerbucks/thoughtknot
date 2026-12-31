@@ -21,6 +21,7 @@ import {
   thicken,
 } from './note-screen-ink-full-work.js';
 import { takeFrame } from './note-ink-frame-lines.js';
+import { drawDots } from './note-ink-joints.js';
 import { drawStrip, framesButton, startFrames, stopPreview } from './note-ink-frames.js';
 import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
@@ -375,6 +376,7 @@ function build(ctx) {
   hostEl.append(root);
   hostEl.classList.add('has-ink-full');
   f.refresh = () => refresh(f);
+  f.marks = () => drawDots(f);
   f.keepInView = () => void (isInView(f) || fit(f));
   f.startFrames = () => startFrames(f);
   f.picked = () => picked(f);

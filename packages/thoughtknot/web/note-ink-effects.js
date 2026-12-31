@@ -9,6 +9,7 @@ import { groupBox, linesOf, shifted } from './group-boxes.js';
 import { boxRound } from './kept-ink.js';
 import { cellsOf, planMorphs, shapeNow } from './ink-morphs.js';
 import { moveAt, planMoves } from './ink-moves.js';
+import { isJointed, swung } from './ink-joints.js';
 import { between, poseAt } from './ink-frames.js';
 import { boxAround, clearPoses, posesOf } from './note-ink-poses.js';
 import { CELLS, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
@@ -232,7 +233,7 @@ function planFor(root, state, { cues, parts, groups, poses, isCalm }) {
     frames: frames.of,
     hidden: new Set(goals.flat(2).filter((line) => !own.has(line))),
   };
-  Object.assign(state, { isCalm, spotKey, texts, units, keys, plan, frames: frames.of, own: new Map() });
+  Object.assign(state, { isCalm, spotKey, texts, units, keys, plan, frames: frames.of, own: new Map(), limbs: null });
   return plan;
 }
 
@@ -437,6 +438,23 @@ const limbOf = (line) => line.dataset.limb ?? line.dataset.line;
 const middleOf = (all) => all.reduce((sum, n) => sum + n, 0) / all.length;
 const mixedTo = (from, tints) => tints.reduce((was, [color, by]) => was.map((n, k) => n + (color[k] - n) * by), from);
 
+/** Where the limbs of a frame are, in pixels. They are read once for each plan. */
+function limbsAt(state, book, at) {
+  state.limbs ??= new Map();
+  if (!state.limbs.has(book)) state.limbs.set(book, new Map());
+  const known = state.limbs.get(book);
+  const all = () => new Map(book.all[at].map((line) => [limbOf(line), inPixels(line, state.texts, state.units)]));
+  if (!known.has(at)) known.set(at, all());
+  return known.get(at);
+}
+
+/** A line on its way to the next pose. One with joints swings there. */
+function onTheWay(state, book, line, next, { at, by, next: to }) {
+  const id = limbOf(line);
+  if (isJointed(book.joints, id)) return swung(book.joints, limbsAt(state, book, at), limbsAt(state, book, to), id, by);
+  return between(...[line, next].map((one) => inPixels(one, state.texts, state.units)), by);
+}
+
 function lookNow(root, state, line, ms) {
   const { plan, own } = state;
   const none = { pieces: [], strength: 1, mask: null };
@@ -447,7 +465,7 @@ function lookNow(root, state, line, ms) {
   const key = state.keys.get(line);
   const next = now?.by > 0 && pose.book.all[now.next].find((one) => limbOf(one) === limbOf(line));
   const shape = next
-    ? [{ points: between(...[line, next].map((one) => inPixels(one, state.texts, state.units)), now.by), tints: [], from: 0, to: 1 }] // prettier-ignore
+    ? [{ points: onTheWay(state, pose.book, line, next, now), tints: [], from: 0, to: 1 }]
     : shapeNow(plan.morphs, key, ms, plan.isCalm);
   const hasStyle = plan.passes.get(key).some(({ effect }) => effect.kind === 'style');
   if ((hasStyle || shape) && !own.get(line)) own.set(line, inkOf(root, line));

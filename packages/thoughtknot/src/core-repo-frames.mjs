@@ -2,8 +2,9 @@
 // step of Undo, and is saved as a whole or not at all. See web/ink-frames.js for how a frame is kept.
 import crypto from 'node:crypto';
 import { MOST_FRAMES, MOST_FRAME_LINES, copyFrame, framesIn, isFrameLine } from '../web/ink-frames.js';
+import { isJoints, readJoints } from '../web/ink-joints.js';
 import { pointsOf } from '../web/ink-first.js';
-import { MOST_LINES, partFor } from '../web/ink-parts.js';
+import { partFor } from '../web/ink-parts.js';
 import { penOf } from '../web/ink-pens.js';
 import { createViewOverrideRecord } from './core-repo-entities.mjs';
 import { softDeleteInkStroke, updateInkStroke, updateViewOverride } from './core-repo-crud.mjs';
@@ -42,6 +43,12 @@ const asFrame = (rows, properties) =>
     ...{ id: line.stroke_id, limb: line.stroke_id, points: pointsOf(line).map(([x, y]) => [x, y]) },
     ...{ width: line.width, color: line.color, pen: penOf(properties, line.stroke_id) },
   }));
+
+/** The same joints after some limbs got another id. */
+const renamed = ({ bends, pins }, names) => ({
+  bends: Object.fromEntries(Object.entries(bends).map(([id, all]) => [names.get(id) ?? id, all])),
+  pins: pins.map((pin) => ({ ...pin, of: names.get(pin.of) ?? pin.of, to: names.get(pin.to) ?? pin.to })),
+});
 
 /** Makes a later frame the first one: the lines of the drawing go where that has them. */
 function putFirst(db, joined, ctx, { drawing, rows, lines }) {
@@ -92,9 +99,10 @@ function putFirst(db, joined, ctx, { drawing, rows, lines }) {
  * - `add`: a copy of the frame `at`, right after it.
  * - `save`: the frame with the id `frame` and the version `rev` has these `lines` now.
  * - `delete`: the frame `at` goes, but never the last one.
+ * - `joints`: the lines of the part have these `joints`, in every frame.
  * - `grow`: these `lines` of the drawing are in frame 1 too.
  *
- * Frames are counted from 0, which is frame 1. Gives the `part`, and `at` which frame the user is now.
+ * Frames are counted from 0, which is frame 1. `add` and `delete` name the later frame `at` with its id in `frame` too. Gives the `part`, and `at` which frame the user is now.
  */
 export function changeFrames(repo, body, rawCtx) {
   const { note, drawing, part: partId, do: what, at = 0, lines = [] } = body;
@@ -147,9 +155,16 @@ export function changeFrames(repo, body, rawCtx) {
 
     if (what === 'grow') {
       const more = pickOf(lines).map((line) => line.stroke_id).filter((id) => !part.lines.includes(id)); // prettier-ignore
-      if (part.lines.length + more.length > MOST_LINES) throw new Refusal('schema', 'That is too many lines.');
+      if (part.lines.length + more.length > MOST_FRAME_LINES) {
+        throw new Refusal('schema', `A flip-book can have ${MOST_FRAME_LINES} lines at most.`);
+      }
       if (more.length > 0) keep({ lines: [...part.lines, ...more] });
       return { part: part.id, at: 0 };
+    }
+    if (what === 'joints') {
+      if (!isJoints(body.joints)) throw new Refusal('schema', 'These joints can’t be read.');
+      keep({ joints: body.joints });
+      return { part: part.id, at };
     }
     if (what === 'save') {
       const frame = frames.get(body.frame);
@@ -164,6 +179,8 @@ export function changeFrames(repo, body, rawCtx) {
     }
     if (!Number.isInteger(at) || at < 0 || at > its.length)
       throw new Refusal('schema', 'at must be one of its frames.');
+    // The screen can be behind, and then this would be about another pose than the one that the user sees.
+    if (at > 0 && body.frame !== its[at - 1]) throw new Refusal('conflict', CHANGED);
     if (what === 'add') {
       if (its.length + 1 >= MOST_FRAMES) throw new Refusal('schema', `It can have ${MOST_FRAMES} frames at most.`);
       const from = at === 0 ? asFrame(own, node.properties_json) : frames.get(its[at - 1]).lines;
@@ -180,6 +197,7 @@ export function changeFrames(repo, body, rawCtx) {
     }
     if (what === 'delete') {
       const gone = frames.get(its[Math.max(0, at - 1)]);
+      if (at > 0 && gone.rev !== body.rev) throw new Refusal('conflict', CHANGED);
       if (at === 0) {
         if (gone.lines.length === 0 || own.length === 0) throw new Refusal('schema', 'Frame 2 is empty, so it can’t be the first one.'); // prettier-ignore
         const { ids, names } = putFirst(db, joined, ctx, { drawing, rows: own, lines: gone.lines });
@@ -187,11 +205,12 @@ export function changeFrames(repo, body, rawCtx) {
           const now = frames.get(id).lines.map((line) => ({ ...line, limb: names.get(line.limb) ?? line.limb }));
           saveFrame(joined, frames.get(id), now, ctx);
         }
-        keep({ frames: its.slice(1), lines: ids });
+        const joints = names.size > 0 && part.joints ? { joints: renamed(readJoints(part.joints), names) } : {};
+        keep({ frames: its.slice(1), lines: ids, ...joints });
       } else keep({ frames: its.toSpliced(at - 1, 1) });
       dropFrame(joined, gone, ctx);
       return { part: part.id, at: Math.min(at, its.length - 1) };
     }
-    throw new Refusal('schema', 'do must be start, add, save, delete or grow.');
+    throw new Refusal('schema', 'do must be start, add, save, delete, joints or grow.');
   }).result;
 }

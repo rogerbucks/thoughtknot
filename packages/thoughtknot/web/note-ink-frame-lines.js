@@ -7,6 +7,8 @@ import { save } from './note-screen-ink-pick.js';
 
 /** Frame 2 or later is on the paper. */
 export const isLater = (f) => Boolean(f.book && f.book.at > 0);
+/** The id of a line through all the frames. */
+export const limbOf = ({ limb, id }) => limb ?? id;
 export const noteOf = (f) => f.ctx.timeline.noteId;
 
 /** The flip-books of the drawing that is open. */
@@ -45,6 +47,7 @@ export function takeFrame(f) {
   book.count = posed.frames.length + 1;
   book.at = Math.min(book.at, book.count - 1);
   book.lines = posed.lines;
+  book.joints = posed.joints;
   book.frame = posed.frames[book.at - 1] ?? null;
   if (book.at > 0) {
     f.lines = frameLines(f, book.at);

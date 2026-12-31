@@ -90,6 +90,8 @@ function restackLines({ local }, f, way) {
 /** Puts what is picked somewhere else between the back and the front, or says that there is nothing to pass. */
 export async function reorder(ctx, way) {
   const { full } = ctx.local.ink;
+  // What is in front is of the drawing, and not of one pose of it.
+  if (full?.book) return;
   // A part with a loop round it becomes a drawing of its own first.
   if (full) await full.ready();
   await whenSaved(ctx, () => {
@@ -101,6 +103,7 @@ export async function reorder(ctx, way) {
 
 /** The choices, in the panel that also lines things up. */
 export function orderRows(ctx, body) {
+  if (ctx.local.ink.full?.book) return;
   const { doc } = ctx;
   const seg = mk(doc, 'div', 'tk-nm-seg is-widths is-two');
   seg.setAttribute('role', 'group');
