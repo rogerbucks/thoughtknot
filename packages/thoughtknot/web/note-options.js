@@ -206,7 +206,11 @@ export async function leaveNew(ctx, chosen) {
   const { local } = ctx;
   const isLeft = local.changedRow !== null && local.changedRow !== chosen;
   if (isLeft) local.changedRow = null;
-  const others = [...local.newItems].filter((id) => id !== chosen);
+  // What the chosen one is in stays too, or the chosen one would go with it.
+  const kept = new Set([chosen]);
+  for (const one of kept)
+    for (const p of local.placements) if (p.child_id === one && !p.deleted_at) kept.add(p.parent_id);
+  const others = [...local.newItems].filter((id) => !kept.has(id));
   const isNewLeft = others.length > 0;
   for (const id of others) local.newItems.delete(id);
   if (!isLeft && !isNewLeft) return;
