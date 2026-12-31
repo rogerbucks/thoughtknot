@@ -344,3 +344,45 @@ test('a board in the words has the sizes and the colours of its note, whatever t
     assert.deepEqual(marks, [['gate', 1, true], ['seeds', 1, false]]); // prettier-ignore
   }
 });
+
+test('a calendar, a schedule and a hierarchy stand in the words, with the colours and changes of the original', async (t) => {
+  const views = ['calendar', 'schedule', 'hierarchy'];
+  const fx = await open(
+    t,
+    views.map((as) => line('jobs', as)),
+    {
+      before: async ({ api, ids }) => {
+        const post = (path, body) => api(`/api/core/research/${path}`, { method: 'POST', body });
+        await post('edges', { from_id: 'gate', to_id: 'seeds', kind: 'related' });
+        await post('view-overrides', {
+          target_container_id: 'jobs',
+          owner_id: 'app:options',
+          persistence: 'saved',
+          deltas_json: { v: 1, colours: [{ field: ids.Owner, op: 'is', value: 'Ann', colour: 'green' }] },
+        });
+      },
+    },
+  );
+  const boxes = fx.boxes();
+  assert.deepEqual(
+    boxes.map((el) => el.attrs['aria-label']),
+    views.map((as) => `jobs, shown as a ${as}`),
+  );
+  const marks = (el) => fx.all(el).filter((one) => one.classList.contains('tk-r-mark')).length;
+  assert.deepEqual(boxes.map(marks), [1, 1, 1]);
+  const [calendar, , tree] = boxes;
+  assert.match(fx.words(calendar), /February 2027/);
+  const under = tree.querySelectorAll('.tk-tree-list').at(-1);
+  assert.deepEqual(
+    under.querySelectorAll('article').map((el) => el.dataset.nodeId),
+    ['seeds'],
+  );
+  const days = () => fx.boxes()[0].querySelectorAll('.tk-cal-day');
+  const gate = calendar.querySelectorAll('article').find((el) => el.dataset.nodeId === 'gate');
+  await fx.point('pointerdown', gate);
+  await fx.point('pointermove', days()[9], { clientX: 40, clientY: 40 });
+  await fx.point('pointerup', days()[9], { clientX: 40, clientY: 40 });
+  await wait();
+  assert.equal(fx.props('gate').Due, '2027-02-10');
+  assert.match(fx.words(days()[9]), /gate/);
+});
