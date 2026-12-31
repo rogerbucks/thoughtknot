@@ -128,7 +128,7 @@ test('Review Inbox v2 Slice 3: confidence score clamping, bands, factor breakdow
   });
   assert.ok(low.score >= 0 && low.score <= 39);
   assert.equal(low.band, 'Low');
-  assert.equal(low.factors.find((f) => f.key === 'conflicts').delta, -45);
+  assert.equal(low.factors.find((f) => f.key === 'conflicts').delta, -12, 'only for having no source');
 
   const medRec = {
     id: 'med-1',
@@ -512,4 +512,94 @@ test('Review Inbox v2 Slice 3: inbox routing, preserved summary keys, html scrip
   ]) {
     assert.ok(renderBlock.includes(field), `renderReviewInbox call missing ${field}`);
   }
+});
+
+test('a disagreement marks both notes, lowers neither, and changes nothing (#3573)', () => {
+  const { scoring, inbox } = loadScoringAndInbox({ withWorkback: false });
+  const context = {
+    items: [
+      { id: 'ticked', title: 'Prune in June', trust_status: 'official' },
+      { id: 'other', title: 'Prune in August', trust_status: 'official' },
+      { id: 'new', title: 'Never prune', trust_status: 'not checked' },
+    ],
+    relations: [
+      {
+        id: 'r1',
+        from: 'items/new',
+        to: 'items/ticked',
+        kind: 'contradicts',
+        why: 'new study',
+        trust_status: 'my link',
+      },
+      { id: 'r2', from: 'items/other', to: 'items/ticked', kind: 'contradicts', trust_status: 'my link' },
+    ],
+  };
+  const before = JSON.stringify(context);
+  const [ticked, , fresh] = context.items;
+  for (const rec of [ticked, fresh]) {
+    const said = scoring.scoreReviewRecord({ collection: 'items', rec, context, nowMs: FIXED_NOW });
+    const plain = scoring.scoreReviewRecord({
+      collection: 'items',
+      rec,
+      context: { ...context, relations: [] },
+      nowMs: FIXED_NOW,
+    });
+    assert.ok(
+      said.conflicts.some((c) => c.kind === 'contradiction'),
+      rec.id,
+    );
+    assert.equal(said.factors.find((f) => f.key === 'conflicts').delta, 0);
+    assert.ok(said.score >= plain.score, rec.id);
+  }
+  const { disagreements } = inbox.computeInboxSummary({ ...context, nowMs: FIXED_NOW });
+  const named = Object.fromEntries(
+    Array.from(disagreements, (d) => [d.rec.id, Array.from(d.by, (b) => b.rec.id).sort()]),
+  );
+  assert.deepEqual(named, { ticked: ['new', 'other'], other: ['ticked'] });
+  assert.equal(JSON.stringify(context), before);
+});
+
+test('a disagreement stays until its link is dismissed, counts once, and both sides can be opened (#3573)', () => {
+  const { scoring, inbox } = loadScoringAndInbox({ withWorkback: false });
+  const link = { id: 'r', from: 'items/new', to: 'items/ticked', kind: 'contradicts', trust_status: 'my link' };
+  const items = (more = {}) => [
+    { id: 'ticked', title: 'Prune in June', trust_status: 'official' },
+    { id: 'new', title: 'Never prune', trust_status: 'not checked', ...more },
+  ];
+  const summary = (more, relations = [link]) => inbox.computeInboxSummary({ items: items(more), relations, nowMs: FIXED_NOW }); // prettier-ignore
+  const marked = ({ disagreements }) => Array.from(disagreements, (d) => d.rec.id);
+  const review = (state) => ({ properties: { review: { state, snoozed_until: '2027-02-01T00:00:00.000Z' } } });
+  for (const more of [{}, { trust_status: 'my link' }, review('dismissed'), review('snoozed')])
+    assert.deepEqual(marked(summary(more)), ['ticked'], JSON.stringify(more));
+  assert.deepEqual(marked(summary({}, [{ ...link, ...review('dismissed') }])), [], 'the user turned the link down');
+
+  // Two that are trusted: nothing is in the queue, and the button still says that there is one thing to look at.
+  const trusted = summary({ trust_status: 'official' });
+  assert.deepEqual([marked(trusted), trusted.totalOpen, trusted.toLookAt], [['new', 'ticked'], 0, 1]);
+  assert.equal(summary({}).toLookAt, summary({}).actionableClusterCount, 'what is in the queue is not counted twice');
+
+  // However many places say it, it is one conflict, also when only the other one says so.
+  const named = [{ ...items()[0], conflict_with: ['items/new'] }, items({ conflict_with: ['items/ticked'] })[1]];
+  for (const relations of [[], [link]]) {
+    for (const rec of named) {
+      const found = scoring.detectRecordConflicts({ collection: 'items', rec, context: { items: named, relations } });
+      assert.equal(found.filter((c) => c.kind === 'contradiction').length, 1, rec.id);
+    }
+  }
+  const [one, silent] = [named[0], items()[1]];
+  const said = scoring.detectRecordConflicts({ collection: 'items', rec: silent, context: { items: [one, silent] } });
+  assert.equal(said.filter((c) => c.kind === 'contradiction').length, 1);
+
+  const opened = [];
+  const tree = inbox.renderReviewInbox({
+    items: items({ trust_status: 'official' }),
+    relations: [link],
+    nowMs: FIXED_NOW,
+    onOpenRecord: (col, rec) => opened.push(`${col}/${rec.id}`),
+  });
+  const [box] = findAll(tree, (n) => n.className === 'mm-rv-disagreements');
+  assert.match(collectText(box), /Something disagrees with these.*Never prune.*Prune in June/);
+  assert.doesNotMatch(collectText(tree), /Inbox clear/);
+  for (const b of findAll(box, (n) => n.tagName === 'BUTTON').slice(0, 2)) b.onclick();
+  assert.deepEqual(opened.sort(), ['items/new', 'items/ticked']);
 });

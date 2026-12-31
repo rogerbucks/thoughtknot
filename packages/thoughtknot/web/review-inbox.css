@@ -373,3 +373,29 @@
 .mm-rv-changes button {
   min-height: 44px;
 }
+
+.mm-rv-disagreements {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+}
+
+.mm-rv-disagreements h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.mm-rv-disagreement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.mm-rv-disagreement button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
