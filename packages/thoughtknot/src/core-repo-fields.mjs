@@ -2,11 +2,20 @@
 // changes. The list says what each key is called and how its values are read, so renaming a field, or changing its kind,
 // touches no note. A key that has no row is still a field: it gets its row the first time something is changed about it.
 import crypto from 'node:crypto';
-import { FIELD_KINDS, guessKind, isCurrency, isEmptyValue, readValue, takesFormula } from '../web/field-values.js';
+import {
+  FIELD_KINDS,
+  formulaOf,
+  guessKind,
+  isCurrency,
+  isEmptyValue,
+  readValue,
+  takesFormula,
+} from '../web/field-values.js';
 import { isFormula, shownFormula } from '../web/formula-parse.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
-import { canWork } from './core-repo-formulas.mjs';
+import { readCalculated } from './core-repo-calculated.mjs';
+import { canWork, fieldsOfFormula } from './core-repo-formulas.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -198,7 +207,7 @@ function readSettings(db, raw, kind, id = null) {
     throw new Refusal('schema', 'Money needs a currency, such as AUD.');
   }
   if (kind === 'duration' && (raw.start !== undefined || raw.end !== undefined)) {
-    const dates = listFields(db).filter((f) => f.kind === 'date');
+    const dates = listFields(db).filter((f) => f.kind === 'date' && !formulaOf(f));
     const isDate = (id) => dates.some((f) => f.id === id);
     if (raw.start === raw.end || !isDate(raw.start) || !isDate(raw.end)) {
       throw new Refusal('schema', 'A duration is linked to two different date fields, a start and an end.');
@@ -215,9 +224,10 @@ function readSettings(db, raw, kind, id = null) {
   return raw;
 }
 
-/** The two dates of a duration keep their kind from here on. */
-function holdDates(db, ctx, { kind, settings: { start, end } }) {
+/** The two dates of a duration, and the fields in a formula, keep their kind from here on. */
+function holdOthers(db, ctx, { kind, settings: { start, end, formula } }) {
   if (kind === 'duration' && start) for (const id of [start, end]) rowFor(db, ctx, id);
+  if (formula) for (const id of fieldsOfFormula(formula)) rowFor(db, ctx, id);
 }
 
 /** Makes a field. Its key is its name when that is free, so that an older app shows it under a name that can be read. */
@@ -233,8 +243,9 @@ export function createField(studioDb, input, rawCtx) {
       db.prepare('SELECT 1 FROM nodes n, json_each(n.properties_json) j WHERE j.key = ? LIMIT 1').get(name);
     const id = `field-${crypto.randomUUID()}`;
     const choices = readChoices(input.choices ?? []);
-    const settings = readSettings(db, input.settings ?? {}, kind);
-    holdDates(db, ctx, { kind, settings });
+    const given = readSettings(db, input.settings ?? {}, kind);
+    const settings = readCalculated(db, { id, name, kind, choices, settings: given }, listFields(db), 0);
+    holdOthers(db, ctx, { kind, settings });
     return shown(insert(db, ctx, { id, key: isTaken ? id : name, name, kind, choices, settings }));
   }).result;
 }
@@ -313,9 +324,11 @@ export function changeField(studioDb, id, expectedRev, input, rawCtx) {
       patch.choices_json = canonicalJson(readChoices(choicesIn(valuesOf(db, row.storage_key))));
     }
     if (input.settings !== undefined || kind !== row.kind) {
-      const settings = input.settings ?? JSON.parse(row.settings_json);
-      patch.settings_json = canonicalJson(readSettings(db, settings, kind, id));
-      holdDates(db, ctx, { kind, settings });
+      const given = readSettings(db, input.settings ?? JSON.parse(row.settings_json), kind, id);
+      const used = valuesOf(db, row.storage_key).length;
+      const settings = readCalculated(db, { ...shown(row), kind, settings: given }, listFields(db), used);
+      patch.settings_json = canonicalJson(settings);
+      holdOthers(db, ctx, { kind, settings });
     }
     const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => row[k] !== v));
     return shown(Object.keys(changed).length > 0 ? update(db, ctx, row, changed) : row);

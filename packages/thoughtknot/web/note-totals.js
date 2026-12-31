@@ -1,7 +1,9 @@
 // Totals under the columns of a table and beside the headings of groups (#3346). They cover the items that show.
 
 import { compareNumbers, over, plus } from './exact-decimals.js';
-import { canHaveFields, currencyDigits, dateOf, isNumberKind, readValue } from './field-values.js';
+import { Mistake, canHaveFields, currencyDigits, dateOf, isNumberKind, readValue } from './field-values.js';
+import { totalOver } from './field-answers.js';
+import { isFormula } from './formula-parse.js';
 import { inWords } from './note-fields-data.js';
 import { CHECKED, keyFor } from './note-rules.js';
 
@@ -23,7 +25,7 @@ export function totalsFor(field) {
 /** Which total a field has. Money adds up until the user says otherwise. */
 export function totalKind(totals, field) {
   const kind = Object.hasOwn(totals, field.id) ? totals[field.id] : field.kind === 'money' ? 'sum' : null;
-  return Object.hasOwn(totalsFor(field), kind) ? kind : null;
+  return isFormula(kind) || Object.hasOwn(totalsFor(field), kind) ? kind : null;
 }
 
 function digitsFor(field, values) {
@@ -51,8 +53,14 @@ const same = (field, node) => {
  * One total over some items, each counted once. `leftOut` is how many have a value that doesn't fit the field: it is not
  * in the total, and it is never taken for zero. The text is empty when there is nothing to add up.
  */
-export function totalOf(field, kind, items) {
+export function totalOf(field, kind, items, fields = []) {
   const nodes = [...new Set(items)].filter((node) => field === CHECKED || canHaveFields(node));
+  if (isFormula(kind)) {
+    const answer = totalOver(fields, nodes.filter(canHaveFields), field, kind);
+    return answer instanceof Mistake
+      ? { text: '', leftOut: 0, why: answer.why }
+      : { text: inWords(field, answer), leftOut: 0 };
+  }
   const keys = nodes.map((node) => [node, keyFor(node, field)]);
   const filled = keys.filter(([, key]) => key.rank !== 2);
   const fits = keys.filter(([, key]) => key.rank === 0);

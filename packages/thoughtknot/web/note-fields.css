@@ -212,6 +212,10 @@
   color: var(--tk-risk);
 }
 
+.tk-fx-do {
+  margin-top: 12px;
+}
+
 .tk-fx-do,
 .tk-fx-fields {
   display: flex;

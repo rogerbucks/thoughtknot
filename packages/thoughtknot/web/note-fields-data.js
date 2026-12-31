@@ -1,17 +1,18 @@
 // The values of fields on the notes of this screen: which fields a note has, how a value reads, and saving one (#3346).
 
-import { answerFor, openBook } from './field-answers.js';
+import { answerFor, isOnNote, openBook, totalOver } from './field-answers.js';
 import {
   Mistake,
   NOT_A,
   canHaveFields,
   currencyDigits,
+  formulaOf,
   isCurrency,
   isEmptyValue,
   readValue,
   takesFormula,
 } from './field-values.js';
-import { isFormula, shownFormula, storedFormula } from './formula-parse.js';
+import { checkTotal, fieldsIn, isFormula, parseFormula, shownFormula, storedFormula } from './formula-parse.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -42,10 +43,13 @@ export function openNotes({ local }, tried = null) {
     return ids.map((one) => byId.get(one)).filter(Boolean);
   };
   const readProps = (node) => (node.id === tried?.id ? { ...propsOf(node), [tried.key]: tried.value } : propsOf(node));
-  openBook({ fields: local.fields ?? [], readProps, insideOf });
+  const fields = local.fields ?? [];
+  const all = tried?.field ? [...fields.filter((f) => f.id !== tried.field.id), tried.field] : fields;
+  openBook({ fields: all, readProps, insideOf });
 }
 
-export const hasFormula = (node, field) => takesFormula(field) && isFormula(storedOf(node, field));
+/** Whether this one note has a formula of its own in a field. */
+export const hasFormula = (node, field) => !formulaOf(field) && takesFormula(field) && isFormula(storedOf(node, field));
 
 /** The fields of a note that were added and hold nothing yet. They stay in sight until the app is closed. */
 export function blanksOf(ctx, nodeId) {
@@ -57,7 +61,8 @@ export function blanksOf(ctx, nodeId) {
 
 /** The fields that any of these notes has, by name. A start and an end stand before their duration. */
 export function fieldsFor(ctx, nodes) {
-  const has = (node, f) => blanksOf(ctx, node.id).has(f.id) || !isEmptyValue(storedOf(node, f));
+  const has = (node, f) =>
+    blanksOf(ctx, node.id).has(f.id) || (formulaOf(f) ? isOnNote(node, f) : !isEmptyValue(storedOf(node, f)));
   const here = ctx.local.fields.filter((f) => nodes.some((node) => has(node, f)));
   const linked = new Map();
   for (const f of here.filter((one) => one.kind === 'duration')) {
@@ -140,6 +145,44 @@ export function tryFormula(ctx, node, field, typed) {
   const answer = answerFor(node, field, value);
   openNotes(ctx);
   return answer instanceof Mistake ? { why: answer.why } : { answer };
+}
+
+const LOOP = 'This goes round in a circle, because it needs its own answer.';
+
+/** Reads a formula for every note, and tries it on these until one has an answer. `node` is the one that has it. */
+export function tryEverywhere(ctx, nodes, field, typed) {
+  let formula;
+  try {
+    formula = storedFormula(typed, ctx.local.fields);
+    const { own, inside } = fieldsIn(parseFormula(formula));
+    if (own.size + inside.size === 0) return { why: 'Put a field in it, such as [Cost].', isUnread: true };
+    if (own.has(field.id)) return { why: LOOP, isUnread: true };
+  } catch (err) {
+    return { why: err.message, isUnread: true };
+  }
+  const tried = { ...field, settings: { ...field.settings, formula } };
+  openNotes(ctx, { field: tried });
+  let out = { answer: null };
+  for (const node of nodes) {
+    const answer = answerFor(node, tried, null);
+    if (answer === null) continue;
+    out = answer instanceof Mistake ? { why: answer.why, isUnread: answer.isLoop, node } : { answer, node };
+    if (!out.why) break;
+  }
+  openNotes(ctx);
+  return out;
+}
+
+/** Reads a total of the user's own, and works it out over these rows. */
+export function tryTotal(ctx, nodes, field, typed) {
+  try {
+    const formula = storedFormula(typed, ctx.local.fields);
+    checkTotal(parseFormula(formula));
+    const answer = totalOver(ctx.local.fields, nodes, field, formula);
+    return answer instanceof Mistake ? { why: answer.why } : { answer };
+  } catch (err) {
+    return { why: err.message, isUnread: true };
+  }
 }
 
 /** An amount with a part after the point shows all of its cents, so 420.5 dollars reads 420.50. */
@@ -293,5 +336,7 @@ export function nameFields(ctx, node, values, { hasFieldRow = false } = {}) {
     if (!field) return [[key, value]];
     return hasFieldRow ? [] : [[field.name, inWords(field, hasFormula(node, field) ? rawOf(node, field) : value)]];
   });
-  return Object.fromEntries(entries);
+  // What is worked out isn't among the values of the note.
+  const worked = hasFieldRow ? [] : ctx.local.fields.filter((f) => formulaOf(f) && !isEmptyValue(rawOf(node, f)));
+  return Object.fromEntries([...entries, ...worked.map((f) => [f.name, inWords(f, rawOf(node, f))])]);
 }

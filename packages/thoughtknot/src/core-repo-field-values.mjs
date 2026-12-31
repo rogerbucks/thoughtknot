@@ -2,6 +2,7 @@
 import {
   NOT_A,
   canHaveFields,
+  formulaOf,
   isEmptyValue,
   linkDates,
   readValue,
@@ -30,6 +31,9 @@ function readSet(set, byId) {
       if (!field) throw new Refusal('not_found', 'That field is no longer there.');
       if (raw !== null && !['string', 'number', 'boolean'].includes(typeof raw)) {
         throw new Refusal('schema', `"${field.name}" can hold text, a number, or yes or no.`);
+      }
+      if (formulaOf(field)) {
+        throw new Refusal('schema', `"${field.name}" is worked out by a formula, so it can not be filled in.`);
       }
       const text = typeof raw === 'string' ? raw.trim() : '';
       if (takesFormula(field) && isFormula(text)) return [id, readFormula(text, [...byId.values()])];

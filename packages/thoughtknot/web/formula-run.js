@@ -139,7 +139,7 @@ const OVER = Object.freeze({
   MAX: (all) => all.reduce((most, x) => (order(x, most) > 0 ? x : most)),
 });
 
-function call({ name, values }, get, inside) {
+function call({ name, values }, get, many) {
   if (name === 'IF') {
     const is = yesNo(get(values[0]));
     if (is === null) return null;
@@ -154,19 +154,24 @@ function call({ name, values }, get, inside) {
     if (!digits.isWhole || by < 0 || by > 20) fail('ROUND takes 0 to 20 digits after the point.');
     return number(value).rounded(by);
   }
-  const all = values
-    .flatMap((one) => (one.is === 'inside' ? inside(one.id) : [get(one)]))
-    .filter((x) => (x ?? '') !== '');
+  const all = values.flatMap((one) => many(one) ?? [get(one)]).filter((x) => (x ?? '') !== '');
   if (name === 'COUNT') return new Fraction(BigInt(all.length));
   return all.length === 0 ? null : OVER[name](all);
 }
 
-/** Works out the steps. `own` gives a field of the item itself, and `inside` that field of all the items in it. */
-export function runSteps(steps, { own, inside }) {
+/**
+ * Works out the steps. `own` gives a field of the item itself, and `inside` that field of all the items in it. For a
+ * total, `perRow` works out what is in a sum once for each row.
+ */
+export function runSteps(steps, { own, inside, perRow = null }) {
+  const many = (one) => {
+    if (one.is === 'inside') return inside(one.id);
+    return perRow && one.is !== 'value' ? perRow(one) : null;
+  };
   const get = (one) => {
     if (one.is === 'value') return one.value;
     if (one.is === 'field') return own(one.id);
-    if (one.is === 'call') return call(one, get, inside);
+    if (one.is === 'call') return call(one, get, many);
     if (one.is === 'minus' || one.is === 'percent') {
       const value = get(one.of);
       if (value === null) return null;

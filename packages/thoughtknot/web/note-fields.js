@@ -1,10 +1,11 @@
 // The fields under a note's title, such as Cost or Due, filled in where they are read (#3346). A value is saved when the
 // user leaves it or presses Enter. One that can't be saved stays on screen, with the reason beside it.
 
-import { NOT_A, canHaveFields, isNumberKind, readValue } from './field-values.js';
+import { NOT_A, canHaveFields, formulaOf, isNumberKind, readValue } from './field-values.js';
 import { renderAddField } from './note-field-add.js';
 import { openFieldPanel } from './note-field-settings.js';
-import { formulaSign, openFormula } from './note-formula-panel.js';
+import { openFieldFormula, openFormula } from './note-formula-jobs.js';
+import { formulaSign } from './note-formula-panel.js';
 import {
   currencySign,
   draftKey,
@@ -148,7 +149,10 @@ function renderAnswer(ctx, node, field) {
     label: `${field.name}: ${text || 'no answer'}. Change the formula`,
     text: text || (fits ? 'Empty' : 'No answer'),
     cls: 'tk-f-answer',
-    run: (el) => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: el }),
+    run: (button) =>
+      formulaOf(field)
+        ? openFieldFormula(ctx, { nodes: [node], fieldId: field.id, button })
+        : openFormula(ctx, { nodeId: node.id, fieldId: field.id, button }),
   });
   b.dataset.each = 'formula';
   b.prepend(formulaSign(doc));
@@ -159,7 +163,7 @@ function renderAnswer(ctx, node, field) {
 
 function renderOne(ctx, node, field) {
   const { doc, local } = ctx;
-  if (hasFormula(node, field) && !local.fieldDrafts.has(draftKey(ctx, node, field)))
+  if (formulaOf(field) || (hasFormula(node, field) && !local.fieldDrafts.has(draftKey(ctx, node, field))))
     return renderAnswer(ctx, node, field);
   const raw = rawOf(node, field);
   const saved = shownValue(field, raw);

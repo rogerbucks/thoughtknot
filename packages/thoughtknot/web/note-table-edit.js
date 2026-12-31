@@ -1,8 +1,8 @@
 // Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
 
-import { canHaveFields, isNumberKind, readValue, takesFormula } from './field-values.js';
+import { canHaveFields, formulaOf, isNumberKind, readValue, takesFormula } from './field-values.js';
 import { makeBox } from './note-fields.js';
-import { formulaButton } from './note-formula-panel.js';
+import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
 import { draftKey, hasFormula, noteOf, rawOf, readTyped, saveField, textOf, whenReleased } from './note-fields-data.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -12,7 +12,7 @@ const SHOWN_MS = 10_000;
 /** An item can stand in two groups, and then `copy` tells its rows apart. */
 export const keyOf = ({ node, col, copy = 0 }) => `cell-${node.id}|${col.id}${copy > 0 ? `|${copy}` : ''}`;
 const isName = (col) => col.id === 'name';
-const canChange = ({ node, col }) => !col.isFixed && (isName(col) || canHaveFields(node));
+const canChange = ({ node, col }) => !col.isFixed && !formulaOf(col) && (isName(col) || canHaveFields(node));
 
 /** The box in a cell. What is typed is kept beside it, so it is still there after the note is drawn again. */
 export function openCell(table, cell) {
@@ -93,6 +93,10 @@ export function openCell(table, cell) {
 export function startCell(table, cell, letter = null) {
   const { ctx } = table;
   const { local } = ctx;
+  if (formulaOf(cell.col)) {
+    // Every row has the same formula, so it is changed for all of them.
+    return void openFieldFormula(ctx, { nodes: [cell.node], fieldId: cell.col.id, button: cell.td });
+  }
   if (!canChange(cell)) {
     const why = cell.col.isFixed ? 'Open the item to check it.' : "This item can't have fields.";
     return void ctx.setStatus(why);
@@ -122,6 +126,7 @@ async function save(ctx, { node, col }, typed, stored) {
 export function clearCell(table, cell) {
   const { ctx } = table;
   if (cell.col.isFixed || !canHaveFields(cell.node)) return;
+  if (formulaOf(cell.col)) return void ctx.setStatus(`${cell.col.name} is worked out by a formula.`);
   if (isName(cell.col)) return void ctx.setStatus('An item keeps its name. Type a new one over it.');
   const hadDraft = ctx.local.fieldDrafts.delete(draftKey(ctx, cell.node, cell.col));
   if (hadDraft) table.fill(cell);

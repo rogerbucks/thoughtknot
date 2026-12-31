@@ -150,6 +150,9 @@ export class Mistake {
 /** The fields that a formula can fill in on one note. Text that starts with `=` is only text. */
 export const takesFormula = ({ kind }) => isNumberKind(kind) || kind === 'date' || kind === 'yesno';
 
+/** The formula of a field that is worked out on every note, or null. Nothing is stored on the notes for such a field. */
+export const formulaOf = ({ settings }) => settings?.formula ?? null;
+
 /** Reads what is stored, or what was typed. `value` is exact digits for a number and an id for a choice. */
 export function readValue(field, raw) {
   if (isEmptyValue(raw)) return { empty: true, fits: true, value: null };

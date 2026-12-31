@@ -22,6 +22,13 @@ export function fieldsOfFormula(stored) {
   return [...own, ...inside];
 }
 
+/** What a book needs to work out answers from the notes as they are in the vault. */
+export function bookOf(db, fields) {
+  const read = db.prepare(`SELECT n.* FROM nodes n JOIN placements p ON p.child_id = n.id
+    WHERE p.parent_id = ? AND p.deleted_at IS NULL AND n.deleted_at IS NULL AND ${HAS_FIELDS} GROUP BY n.id`);
+  return { fields, readProps: (node) => JSON.parse(node.properties_json), insideOf: (node) => read.all(node.id) };
+}
+
 /** Whether stored text can be read as a formula, with fields that are there. */
 export function canWork(stored, fields) {
   try {
@@ -34,9 +41,7 @@ export function canWork(stored, fields) {
 
 /** Refuses formulas that go round in a circle. It looks at the notes as they were just written, before that is kept. */
 export function refuseLoops(db, fields, cells) {
-  const read = db.prepare(`SELECT n.* FROM nodes n JOIN placements p ON p.child_id = n.id
-    WHERE p.parent_id = ? AND p.deleted_at IS NULL AND n.deleted_at IS NULL AND ${HAS_FIELDS} GROUP BY n.id`);
-  openBook({ fields, readProps: (node) => JSON.parse(node.properties_json), insideOf: (node) => read.all(node.id) });
+  openBook(bookOf(db, fields));
   for (const { node, field } of cells) {
     const answer = answerFor(node, field, JSON.parse(node.properties_json)[field.key]);
     if (answer instanceof Mistake && answer.isLoop) {

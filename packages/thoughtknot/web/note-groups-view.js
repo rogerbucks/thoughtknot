@@ -1,6 +1,8 @@
 // The headings of groups, and the totals under a table (#3346).
 
 import { canHaveFields } from './field-values.js';
+import { isFormula } from './formula-parse.js';
+import { openTotalFormula } from './note-formula-jobs.js';
 import { fieldsFor } from './note-fields-data.js';
 import { groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -10,7 +12,9 @@ const rowsWord = (n) => `${n} ${n === 1 ? 'row' : 'rows'}`;
 
 function totalText(ctx, noteId, field, nodes) {
   const kind = totalKind(optionsOf(ctx, noteId).totals, field);
-  return kind ? { kind, name: totalsFor(field)[kind], ...totalOf(field, kind, nodes) } : null;
+  return kind
+    ? { kind, name: totalsFor(field)[kind] ?? 'Formula', ...totalOf(field, kind, nodes, ctx.local.fields) }
+    : null;
 }
 
 /** The button that folds a group, with its name and how many are in it. */
@@ -91,6 +95,12 @@ function openTotal(ctx, { note, nodes, col, button }) {
     };
     row(null, 'None', null);
     for (const [kind, label] of Object.entries(totalsFor(col))) row(kind, label, totalOf(col, kind, nodes).text);
+    const mine = isFormula(now);
+    if (col.kind === 'choice' || col.isFixed) return;
+    const set = (kind) => setTotal(ctx, note.id, col.id, kind);
+    const run = () => openTotalFormula(ctx, { noteId: note.id, nodes, col, text: mine ? now : null, button, set });
+    const label = mine ? 'Change your formula' : 'Your own formula';
+    body.append(menuRow(doc, { key: 'total-formula', label, checked: mine, run }));
   };
   screen.panels.open('total', button);
 }
@@ -118,6 +128,7 @@ function totalCell(table, note, nodes, col) {
   else b.append(mk(doc, 'span', 'tk-g-kind', 'Total'));
   td.append(b);
   // A value that doesn't fit is not zero, so the total says that it is not in it.
+  if (total?.why) td.append(mk(doc, 'span', 'tk-t-why', total.why));
   if (total?.leftOut > 0) td.append(mk(doc, 'span', 'tk-t-why', `${rowsWord(total.leftOut)} left out`));
   return { td, b };
 }

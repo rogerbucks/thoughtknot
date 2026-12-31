@@ -1,9 +1,9 @@
 // The panel of one field: its name, kind and choices, for every note at once, and taking it away (#3346). Only the user
 // can change what a field is, so an assistant's window leads to ThoughtKnot for that.
 
-import { FIELD_KINDS, isCurrency, takesFormula } from './field-values.js';
+import { FIELD_KINDS, formulaOf, isCurrency, takesFormula } from './field-values.js';
 import { usualCurrency } from './note-field-add.js';
-import { openFormula } from './note-formula-panel.js';
+import { ANSWER_KINDS, openFieldFormula, openFormula } from './note-formula-jobs.js';
 import { currencySign, hasFormula, noteOf, takeOff, whenReleased } from './note-fields-data.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -169,7 +169,7 @@ function renderChoices(ctx, view, field) {
 function renderDates(ctx, view, field) {
   const { doc, local } = ctx;
   const box = mk(doc, 'div', 'tk-f-dates');
-  const dates = local.fields.filter((f) => f.kind === 'date');
+  const dates = local.fields.filter((f) => f.kind === 'date' && !formulaOf(f));
   const now = view.dates ?? { start: field.settings.start ?? '', end: field.settings.end ?? '' };
   for (const [part, label] of [
     ['start', 'Starts on'],
@@ -220,6 +220,7 @@ function drawField(ctx, screen, view) {
   body.textContent = '';
   if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
   const isUser = Boolean(ctx.userApi());
+  const isWorked = Boolean(formulaOf(field));
   if (isUser) {
     const rename = (name) => void change(ctx, view, () => patchField(ctx, field, () => ({ name })));
     body.append(textRow(ctx, view, { key: 'field-name', label: 'Name', value: field.name, save: rename }));
@@ -227,7 +228,7 @@ function drawField(ctx, screen, view) {
     const kinds = mk(doc, 'div', 'tk-f-kinds');
     kinds.setAttribute('role', 'group');
     kinds.setAttribute('aria-label', 'Kind');
-    for (const [kind, label] of Object.entries(FIELD_KINDS)) {
+    for (const [kind, label] of isWorked ? ANSWER_KINDS : Object.entries(FIELD_KINDS)) {
       const run = () => void pickKind(ctx, view, field, kind);
       kinds.append(menuRow(doc, { key: `kind-${kind}`, label, checked: kind === field.kind, run }));
     }
@@ -247,25 +248,29 @@ function drawField(ctx, screen, view) {
       body.append(textRow(ctx, view, { key: 'field-currency', label, value: currency, save, upper: true }));
     }
     if (field.kind === 'choice') body.append(renderChoices(ctx, view, field));
-    if (field.kind === 'duration') body.append(renderDates(ctx, view, field));
+    if (field.kind === 'duration' && !isWorked) body.append(renderDates(ctx, view, field));
   }
   if (view.why) {
     const why = mk(doc, 'p', 'tk-f-why', view.why);
     why.setAttribute('role', 'alert');
     body.append(why);
   }
-  const used = `Used on ${notes(field.used)}. ${isUser ? 'The name and kind change on all of them.' : ''}`;
+  const used = isWorked
+    ? 'Worked out on every note that has what the formula needs.'
+    : `Used on ${notes(field.used)}. ${isUser ? 'The name and kind change on all of them.' : ''}`;
   body.append(mk(doc, 'p', 'tk-nm-note', used.trim()));
   const run = (fn) => () => screen.run(fn);
-  if (takesFormula(field)) {
+  if (isWorked && isUser) {
+    const go = () => openFieldFormula(ctx, { nodes: [node], fieldId: field.id, button: view.button });
+    body.append(menuRow(doc, { key: 'field-formula', label: 'Change the formula', hint: 'for every note', run: go }));
+  } else if (!isWorked && takesFormula(field)) {
     const label = hasFormula(node, field) ? 'Change the formula' : 'Work it out with a formula';
     const go = () => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: view.button });
     body.append(menuRow(doc, { key: 'field-formula', label, hint: 'such as [Cost] * 3', run: go }));
   }
   const off = `Take off ${node.title || 'this note'}`;
-  body.append(
-    menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: run(() => takeOff(ctx, node, field)) }),
-  );
+  const take = run(() => takeOff(ctx, node, field));
+  if (!isWorked) body.append(menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: take }));
   if (isUser) {
     const go = run(() => deleteEverywhere(ctx, field));
     body.append(menuRow(doc, { key: 'field-delete', label: 'Delete everywhere', hint: 'goes to the Bin', run: go }));

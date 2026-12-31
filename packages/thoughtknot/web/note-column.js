@@ -1,6 +1,7 @@
 // The headings of a table (#3346). Pressing one opens the panel of its column, and dragging its edge makes it wider.
 
-import { isNumberKind } from './field-values.js';
+import { formulaOf, isNumberKind } from './field-values.js';
+import { formulaSign } from './note-formula-panel.js';
 import { openColumn } from './note-options-panel.js';
 import { WIDTH, optionsOf, setWidth, sortOf } from './note-options.js';
 import { icon, mk, panelButton } from './note-screen-menus.js';
@@ -65,6 +66,7 @@ function headButton(table, note, nodes, col, rule) {
   b.setAttribute('aria-haspopup', 'dialog');
   b.setAttribute('aria-expanded', 'false');
   b.append(mk(doc, 'span', 'tk-t-title', col.name));
+  if (formulaOf(col)) b.prepend(formulaSign(doc));
   if (rule) b.append(icon(doc, rule.down ? 'down' : 'up'));
   // The table is drawn again while the panel is open, so the heading is looked up each time.
   const widthNow = () => {

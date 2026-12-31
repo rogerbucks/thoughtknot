@@ -6,7 +6,7 @@ import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawFoot, groupRow } from './note-groups-view.js';
 import { drawHeads, sizeCell, widthsOf } from './note-column.js';
 import { formulaSign } from './note-formula-panel.js';
-import { draftKey, hasFormula, inWords, rawOf } from './note-fields-data.js';
+import { draftKey, inWords, hasFormula, rawOf } from './note-fields-data.js';
 import { columnsOf, groupsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
@@ -26,11 +26,11 @@ function readCell(ctx, node, col) {
   const draft = ctx.local.fieldDrafts.get(draftKey(ctx, node, col));
   if (draft?.why) return { text: draft.text, why: draft.why };
   const raw = rawOf(node, col);
-  if (raw instanceof Mistake) return { text: '', why: raw.why, isWorked: true };
+  if (raw instanceof Mistake) return { text: '', why: raw.why };
   const text = isEmptyValue(raw) ? '' : inWords(col, raw);
   return {
     text,
-    isWorked: hasFormula(node, col),
+    isWorked: text !== '' && hasFormula(node, col),
     why: readValue(col, raw).fits ? '' : `This ${NOT_A[col.kind] ?? NOT_A.text}.`,
   };
 }

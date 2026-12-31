@@ -215,6 +215,17 @@ export function storedFormula(typed, fields) {
 export const shownFormula = (stored, fields) =>
   swapNames(stored, (id) => fields.find((f) => f.id === id)?.name ?? 'deleted field');
 
+/** Refuses a total that names a field outside a sum. There are many rows, so on its own a field has no single value. */
+export function checkTotal(steps) {
+  const walk = (one, isIn) => {
+    if (one.is === 'inside') refuse('A total goes over the rows of the table, so leave out "inside".');
+    if (one.is === 'field' && !isIn) refuse('In a total, a field goes in a sum, such as SUM([Cost]).');
+    const now = isIn || (one.is === 'call' && OVER_MANY.includes(one.name));
+    for (const next of [one.of, one.left, one.right, ...(one.values ?? [])]) if (next) walk(next, now);
+  };
+  walk(steps, false);
+}
+
 /** The fields that a formula uses, by id: of the item itself, and of what is inside it. */
 export function fieldsIn(steps) {
   const out = { own: new Set(), inside: new Set() };
