@@ -15,6 +15,15 @@ export const CONTAINER_LAYOUTS = Object.freeze([
   'hierarchy',
   'pivot',
   'document',
+  'main',
+  'gallery',
+  'fold',
+  'checklist',
+  'flashcards',
+  'steps',
+  'boxes',
+  'matrix',
+  'pyramid',
 ]);
 export const CONTAINER_CHROME = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);

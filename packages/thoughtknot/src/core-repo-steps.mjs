@@ -32,7 +32,11 @@ export const readSteps = (row) => JSON.parse(row.diff_json);
 export const noteOf = (entry) => decodeURIComponent(entry.split('/')[1]);
 
 export const rowsOfEntry = (db, entry) =>
-  db.prepare(`SELECT * FROM revisions WHERE tx_id = ? AND table_name <> '${STEPS}' ORDER BY rev_id ASC`).all(entry);
+  db
+    .prepare(
+      `SELECT * FROM revisions WHERE tx_id = ? AND table_name NOT IN ('${STEPS}', 'reviews') ORDER BY rev_id ASC`,
+    )
+    .all(entry);
 
 const isKnown = (r) =>
   isDataEntry(r) ||
@@ -264,7 +268,10 @@ export function describeEntry(db, rows) {
   // Both names, so that it still reads right after it was undone and the note has its first name again.
   const name = verb.startsWith('Renamed') && diffOf(row)?.find((d) => ['/title', '/name'].includes(d.path));
   const what = name ? `${title(name.before)} to ${title(name.after)}` : title(node?.title);
-  return { label: `${verb} ${what}${others}`, node };
+  // An item that is only put somewhere was there before, so the change says where it went.
+  const into = verb === 'Added' && row.table_name === 'placements' && readRow(db, 'placements', row.record_id);
+  const place = into && readRow(db, 'nodes', into.parent_id);
+  return { label: `${verb} ${what}${others}${place ? ` to ${title(place.title)}` : ''}`, node };
 }
 
 /** Whether a change was last undone or done again. */
@@ -294,7 +301,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name <> 'clashes'
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews')
          AND NOT (table_name = 'datasets' AND op = 'batch' AND COALESCE(json_extract(diff_json, '$.still'), 0) = 1)
        ORDER BY rev_id ASC`,
     )

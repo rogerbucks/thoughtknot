@@ -1,10 +1,8 @@
-// Undo and redo on the note screen (#3359): the keys, two rows in the menu, the button in each message, and the list of
-// recent changes. What can be undone is read from the change log, so it is still there after closing the app.
+// Undo and redo on the note screen (#3359): the keys, two rows in the menu and the button in each message. What can be undone is read from the change log, so it is still there after closing the app.
 
 import { holdPlaces } from './note-screen-glide.js';
-import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
+import { menuRow, mk } from './note-screen-menus.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { region } from './region.js';
 
 const SHOWN_MS = 10_000;
 const WAIT_MS = 8_000;
@@ -98,7 +96,8 @@ function describeDone(kind, out) {
   return words.join(' ');
 }
 
-async function refresh(ctx) {
+/** Reads everything again after a change that was made on the server. */
+export async function refresh(ctx) {
   holdPlaces(ctx);
   await ctx.loadStage();
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
@@ -110,13 +109,14 @@ async function refresh(ctx) {
 }
 
 /** Undoes or redoes one change, then says what happened. `after` runs once it is done. */
-async function takeStep(ctx, kind, { step, after = null, ...more }) {
+async function takeStep(ctx, kind, { step, after = null, stuck = null, ...more }) {
   const { doc, hostEl } = ctx;
   const door = ctx.userApi() || ctx.api;
   const out = await door(`${ctx.coreBase()}/steps/${kind}`, { method: 'POST', body: { step, ...more } });
-  if (out.status === 'changed') return void askWhich(ctx, kind, { ...out, step, after });
+  if (out.status === 'changed') return void askWhich(ctx, kind, { ...out, step, after, stuck });
   await refresh(ctx);
-  if (out.status === 'done') after?.();
+  if (out.status === 'done') await after?.();
+  else await stuck?.();
   const say = (message, extra = {}) => showUndoToast({ doc, hostEl, message, durationMs: SHOWN_MS, ...extra });
   if (out.status === 'kept') return void say('Kept as it is now.');
   const verb = kind === 'undo' ? 'undone' : 'done again';
@@ -128,7 +128,7 @@ async function takeStep(ctx, kind, { step, after = null, ...more }) {
 }
 
 /** One at a time, in the order they were pressed. Without a step it takes the next one, as the log is by then. */
-function go(ctx, kind, given = null) {
+export function go(ctx, kind, given = null) {
   const run = async () => {
     try {
       // Strokes and moves are saved one after the other, and the last one is the one to take back.
@@ -171,7 +171,7 @@ const PARTS = [
 const lastName = (part) => part.split('.').at(-1).replaceAll('_', ' ');
 
 /** Both versions of what changed since, side by side. Nothing is written until one is chosen. */
-function askWhich(ctx, kind, { label, parts, seen, step, after }) {
+function askWhich(ctx, kind, { label, parts, seen, step, after, stuck }) {
   const { doc, screen } = ctx;
   // The question would lie under the full view of a drawing.
   ctx.local.ink?.full?.close();
@@ -197,62 +197,12 @@ function askWhich(ctx, kind, { label, parts, seen, step, after }) {
     }
     body.append(pair);
   }
-  const choose = (pick) => () => screen.run(() => go(ctx, kind, { step, pick, seen, after }));
+  const choose = (pick) => () => screen.run(() => go(ctx, kind, { step, pick, seen, after, stuck }));
   body.append(
     menuRow(doc, { key: 'pick-now', label: 'Keep what is there now', run: choose('now') }),
     menuRow(doc, { key: 'pick-earlier', label: 'Use the earlier version', run: choose('earlier') }),
   );
   screen.panels.open('pick', screen.moreButton());
-}
-
-const when = (iso) => region().moment(iso);
-const WHO = { here: 'You', elsewhere: 'You, on another device or screen', ai: 'An AI tool' };
-
-async function openChanges(ctx) {
-  const { doc, screen } = ctx;
-  const body = screen.body.changes;
-  const again = screen.panels.current() === 'changes';
-  if (!again) body.textContent = '';
-  if (!ctx.userApi()) {
-    const text = 'Only you can see this, so it opens in ThoughtKnot and not beside an assistant.';
-    renderElsewhere(doc, body, { text, url: ctx.checkUrl(ctx.local.activeContainerId), key: 'changes-open' });
-    return void screen.panels.open('changes', screen.moreButton());
-  }
-  if (!again) {
-    body.append(mk(doc, 'p', 'tk-nm-note', 'Getting the list.'));
-    screen.panels.open('changes', screen.moreButton());
-  }
-  const parts = [];
-  try {
-    const { changes } = await ctx.userApi()(`${ctx.coreBase()}/steps/changes`);
-    const list = mk(doc, 'ul', 'tk-bin-list');
-    for (const [i, one] of changes.entries()) {
-      const row = mk(doc, 'li', 'tk-bin-row');
-      const words = mk(doc, 'div', 'tk-bin-words');
-      const hint = `${WHO[one.by]}, ${when(one.at)}.${one.undone ? ' Undone.' : ''}`;
-      words.append(mk(doc, 'span', 'tk-bin-title', one.label), mk(doc, 'span', 'tk-bin-hint', hint));
-      row.append(words);
-      const kind = one.undone ? 'redo' : 'undo';
-      const text = one.undone ? 'Redo this' : 'Undo this';
-      const press = async () => {
-        await go(ctx, kind, { step: one.step });
-        if (screen.panels.current() === 'changes') await openChanges(ctx);
-      };
-      if (one.can) {
-        row.append(
-          barButton(doc, { key: `change-${i}`, label: `${text}: ${one.label}`, text, run: () => void press() }),
-        );
-      }
-      list.append(row);
-    }
-    const intro = changes.length > 0 ? 'The latest changes, by you and by AI tools.' : 'No changes yet.';
-    parts.push(mk(doc, 'p', 'tk-nm-note', intro), list);
-  } catch (err) {
-    parts.push(mk(doc, 'p', 'tk-nm-note', `The list could not be opened: ${err.message}`));
-  }
-  body.textContent = '';
-  body.append(...parts);
-  screen.panels.holdFocus();
 }
 
 const onMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
@@ -275,7 +225,6 @@ export function renderUndoRows(ctx, body, run) {
     row.title = { undo: ['Ctrl+Z', '⌘Z'], redo: ['Ctrl+Y', '⇧⌘Z'] }[kind][Number(onMac())];
     body.appendChild(row);
   }
-  body.appendChild(menuRow(doc, { key: 'more-changes', label: 'Recent changes', run: () => void openChanges(ctx) }));
 }
 
 /** Which of the two a key press means, or null. */

@@ -129,6 +129,24 @@ for (const [mode, label] of [
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }
 
+/**
+ * For arranging and reading (#3631), and with boxes (#3637). Each has all of its items on the page, one after the other, and what it adds to them
+ * is in `note-read-layouts.js` and `note-box-layouts.js`.
+ */
+for (const [mode, label] of [
+  ['main', 'Main and side'],
+  ['gallery', 'Gallery'],
+  ['fold', 'Fold-out list'],
+  ['checklist', 'Checklist'],
+  ['flashcards', 'Flashcards'],
+  ['steps', 'Steps'],
+  ['boxes', 'Named boxes'],
+  ['matrix', 'Matrix'],
+  ['pyramid', 'Pyramid'],
+]) {
+  registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
+}
+
 /** One page. The contents list and the numbers are added once the items are drawn (`note-document.js`). */
 registerLayout('document', {
   label: 'Document',

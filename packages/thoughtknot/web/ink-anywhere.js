@@ -3,21 +3,7 @@
 
 import { addLineTo } from './ink-line.js';
 import { readPen } from './ink-style.js';
-
-const NON_SPATIAL_LAYOUTS = new Set([
-  'columns',
-  'grid',
-  'flow',
-  'tabs',
-  'table',
-  'chart',
-  'board',
-  'calendar',
-  'schedule',
-  'hierarchy',
-  'pivot',
-  'document',
-]);
+import { getLayout, hasLayout } from './layout-registry.js';
 
 /** Computes tight bounding box { min_x, min_y, max_x, max_y } for an array of [x, y] or { x, y } points. */
 export function computeStrokeBounds(points = []) {
@@ -86,7 +72,7 @@ export function resolveVisibleInk({
   const globalVisible = visibilityState.globalVisible !== false;
   const containerMap = visibilityState.containerVisible || {};
   const containerVisible = containerMap[containerId] !== false;
-  const isNonSpatial = NON_SPATIAL_LAYOUTS.has(layoutMode);
+  const isNonSpatial = hasLayout(layoutMode) && !getLayout(layoutMode).spatial;
 
   const edgeByInkNode = new Map();
   for (const e of annotatesEdges) {

@@ -6,6 +6,8 @@ import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
 import { readLinks } from './canvas-links.js';
+import { ownGroups, readBoxes, readMatrix } from './note-box-sets.js';
+import { asStored, doneLast, readKnown } from './note-done.js';
 import { readRoles, readTheme } from './note-theme-values.js';
 import { CHECKED, NAME, PARTS, testOf } from './note-rules.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
@@ -88,6 +90,10 @@ function tidy(raw) {
     tree: tidyTree(tree),
     pivot: tidyPivot(pivot),
     links: readLinks(raw.links),
+    known: readKnown(raw.known),
+    boxes: readBoxes(raw.boxes),
+    matrix: readMatrix(raw.matrix),
+    isFunnel: raw.isFunnel === true,
     hasNumbers: raw.hasNumbers === true,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
@@ -328,19 +334,23 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
 /** The places of one note as it asks for them, in one layout. What it leaves out is kept in `itemsIn`. */
 export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const isBoard = layout === 'board';
+  const hasDone = layout === 'checklist';
   const { sort, filter, colours, group } = optionsOf(ctx, id);
-  if (sort.length + filter.rules.length + colours.length === 0 && !group && !isBoard) return places;
-  const sorted = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : places;
+  const fixed = ownGroups(layout, optionsOf(ctx, id), ctx.local.fields);
+  const isPlain = sort.length + filter.rules.length + colours.length === 0 && !group;
+  if (isPlain && !isBoard && !hasDone && !fixed) return places;
+  const own = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : places;
+  const sorted = hasDone ? doneLast(ctx, own, nodesById) : own;
   // A canvas draws its items in no other order than by their places. It can still say which one they are read in.
   const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;
-  const order = sorted.map((p) => p.child_id);
+  // Moving an item goes by the order without what is done put last, because that is not stored.
+  const order = (hasDone ? asStored(own) : sorted).map((p) => p.child_id);
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
-  const by = GROUPED_LAYOUTS.includes(layout)
-    ? (groupOf(ctx, id) ?? (isBoard ? usualLanes(ctx, id, nodes) : null))
-    : null;
-  const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard);
+  const chosen = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;
+  const by = fixed ?? chosen ?? (isBoard ? usualLanes(ctx, id, nodes) : null);
+  const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard || Boolean(fixed));
   ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by, order });
   return grouped?.places ?? left;
 }

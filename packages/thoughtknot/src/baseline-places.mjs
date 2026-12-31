@@ -39,15 +39,20 @@ const placesIn = (db, id) =>
 const strokesOf = (db, id) =>
   db.prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq, stroke_id').all(id);
 
-/** Whether it was an assistant that deleted this. What the user deletes is gone from every place that follows it. */
+/**
+ * Whether it was an assistant that deleted this, and the user has not agreed. What the user deletes, or lets go in the
+ * review, is gone from every place that follows it.
+ */
 function isTakenByAssistant(db, id) {
   const last = db
     .prepare(
-      `SELECT actor_kind, actor_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND op = 'delete'
+      `SELECT actor_kind, actor_id, (SELECT json_extract(d.diff_json, '$.kind') FROM revisions d WHERE
+         d.table_name = 'reviews' AND d.record_id = r.tx_id ORDER BY d.rev_id DESC LIMIT 1) AS decision
+       FROM revisions r WHERE table_name = 'nodes' AND record_id = ? AND op = 'delete'
        ORDER BY rev_id DESC LIMIT 1`,
     )
     .get(id);
-  return last?.actor_kind === 'ai' && !isByAppWindow(last.actor_id);
+  return last?.actor_kind === 'ai' && !isByAppWindow(last.actor_id) && last.decision !== 'keep';
 }
 
 const isGone = (db, row) => !row || (row.deleted_at !== null && !isTakenByAssistant(db, row.id));

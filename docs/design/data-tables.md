@@ -323,6 +323,9 @@ From the reviewers, for the step that each belongs to.
 - Step 3: when a choice is added, or the kind becomes choice, cells that say its name already get its id, so that they
   follow a rename.
 - Step 3: choices can be put in another order, and made from the values that a column has.
+- Step 2: a row that is put back, changed and removed again in one call keeps the changed value after Undo, and a choice
+  whose renaming is undone after it was removed can show its earlier name in the history. Both are rare.
+- Step 2: Undo of making a whole table asks again after any change of that table, also one that was not used.
 - `note_for_row` twice at once gives the second caller the note that is there.
 - A repeated `request_id` also says which cells clashed.
 - An assistant that removes what another assistant changed is told so.
