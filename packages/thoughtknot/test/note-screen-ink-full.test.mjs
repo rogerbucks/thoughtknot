@@ -159,7 +159,7 @@ test('a drag moves it, and the eraser takes a part', async (t) => {
   const fx = await open(t);
   await fx.press('ink-full');
   await rest(20);
-  await fx.pull([50, 9], [53, 14]);
+  await fx.pull([50, 9], [53, 14], { ctrlKey: true });
   assert.deepEqual((await fx.points())[0][0], [3, 5]);
   await fx.press('full-rub');
   await fx.pull([53, 0], [53, 30]);
@@ -169,38 +169,87 @@ test('a drag moves it, and the eraser takes a part', async (t) => {
   assert.deepEqual([(await fx.lines()).length, fx.isOpen()], [0, false], 'nothing is left to look at');
 });
 
+/** Draws a loop round the right half of the drawing. */
+async function loopRound(fx) {
+  fx.ws.inner().local.ink.full.mode = 'split';
+  await fx.pull([0, 0], [0, 0]);
+  const paper = fx.find('tk-ink-paper');
+  const path = [[60, -20], [130, -20], [130, 40], [60, 40]].map(([x, y]) => at(x, y)); // prettier-ignore
+  paper.dispatch('pointerdown', { ...path[0], target: paper });
+  for (const one of path.slice(1)) paper.dispatch('pointermove', one);
+  paper.dispatch('pointerup', path.at(-1));
+  await rest();
+}
+
 test('a loop picks a part, and saves nothing until something is done with it', async (t) => {
   const fx = await open(t);
   await fx.press('ink-split');
   await rest(20);
   const full = () => fx.ws.inner().local.ink.full;
-  const loop = async () => {
-    await fx.pull([0, 0], [0, 0]);
-    const paper = fx.find('tk-ink-paper');
-    const path = [[60, -20], [130, -20], [130, 40], [60, 40]].map(([x, y]) => at(x, y)); // prettier-ignore
-    paper.dispatch('pointerdown', { ...path[0], target: paper });
-    for (const one of path.slice(1)) paper.dispatch('pointermove', one);
-    paper.dispatch('pointerup', path.at(-1));
-    await rest();
-  };
   const others = async () => {
     const id = full().ctx.local.ink.picked;
     return id === fx.ink.id ? 0 : (await fx.api(`${HERE}/ink-strokes?ink_node_id=${id}`)).ink_strokes.length;
   };
-  full().mode = 'split';
-  await loop();
+  await loopRound(fx);
   assert.equal(full().picks.length, 1);
   assert.equal((await fx.lines())[0].rev, 1, 'nothing is saved');
   await fx.key('Escape');
   assert.deepEqual([full().picks.length, full().lines.length], [0, 1], 'Esc makes the line whole again');
-  full().mode = 'split';
-  await loop();
+  await loopRound(fx);
   await fx.press('full-off');
   await rest();
   assert.deepEqual([(await fx.lines()).length, await others()], [1, 1]);
   await fx.pressKey('z');
   await rest();
   assert.deepEqual([(await fx.lines()).length, await fx.points()], [1, [[[0, 0], [50, 10], [100, 0]]]]); // prettier-ignore
+});
+
+test('Undo while there is a loop shows the lines as they are then', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.pull([50, 9], [53, 14], { ctrlKey: true });
+  await loopRound(fx);
+  const { full } = fx.ws.inner().local.ink;
+  assert.ok(full.loop);
+  await fx.pressKey('z');
+  await rest(40);
+  const [row] = await fx.lines();
+  assert.deepEqual([full.loop, full.picks, full.lines.map(({ id, rev }) => [id, rev])], [null, [], [[row.stroke_id, row.rev]]]); // prettier-ignore
+});
+
+test('a part that is deleted leaves the rest alone, and picks nothing', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-split');
+  await rest(20);
+  await loopRound(fx);
+  await fx.press('full-off');
+  await rest(40);
+  const { ink } = fx.ws.inner().local;
+  assert.notEqual(ink.picked, fx.ink.id);
+  await fx.press('full-delete');
+  await rest(40);
+  assert.deepEqual([ink.picked, fx.isOpen(), (await fx.lines()).length], [null, false, 1]);
+});
+
+test('the lines of one drawing line up with each other', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.press('full-pen');
+  await fx.pull([20, 30], [60, 30]);
+  assert.equal((await fx.lines()).length, 2);
+  await fx.press('full-select');
+  await fx.press('full-align');
+  await fx.press('align-right');
+  await rest();
+  const ends = (await fx.points()).map((points) => Math.max(...points.map(([x]) => x)));
+  assert.deepEqual(ends, [100, 100]);
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(fx.isOpen(), true, 'Esc closes the panel, and not what is under it');
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(Math.max(...(await fx.points())[1].map(([x]) => x)), 60);
 });
 
 test('it closes when the drawing goes away somewhere else', async (t) => {

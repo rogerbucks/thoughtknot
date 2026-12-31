@@ -15,6 +15,7 @@ const say = wordsFor('noteScreenZoom', {
   dragEmptySpace: 'Drag an empty space to move around',
   zoom: '+ and - zoom, 0 is 100%',
   fitsEverythingWidth: '1 fits everything, 2 the width, 3 what is selected',
+  slash: '/ opens the commands',
   escLeavesFull: 'Esc leaves full screen',
   zoomOptions: 'Zoom options',
 });
@@ -192,7 +193,7 @@ export function createZoom(ctx, screen) {
       say('dragEmptySpace'),
       say('zoom'),
       say('fitsEverythingWidth'),
-      '/ opens the commands',
+      say('slash'),
       say('escLeavesFull'),
     ],
   });

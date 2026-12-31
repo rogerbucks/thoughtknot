@@ -166,7 +166,7 @@ function zoomButton(slot, id, by) {
   b.className = 'tk-fit-zoom';
   b.dataset.k = `fit-zoom-${id}`;
   b.textContent = isOpen ? say('shrinkFit') : `${round(by * 100)}%`;
-  b.setAttribute('aria-label', isOpen ? say('shrinkFit') : say('shrunkShowFull', { round: round(by * 100) }));
+  b.setAttribute('aria-label', isOpen ? say('shrinkFit') : say('shrunkShowFull', { part: round(by * 100) }));
   b.onclick = (ev) => {
     ev.stopPropagation();
     if (isOpen) opened.delete(id);

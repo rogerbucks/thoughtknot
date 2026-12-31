@@ -9,7 +9,9 @@ const say = wordsFor('noteScreenZoomMenu', {
   fitEverything: 'Fit everything',
   fitWidth: 'Fit to the width',
   zoomWhatSelected: 'Zoom to what is selected',
-  whenNoteOpens: 'When this note opens on a {kind}',
+  phone: 'When this note opens on a phone',
+  tablet: 'When this note opens on a tablet',
+  desktop: 'When this note opens on a desktop',
   alwaysFitEverything: 'Always fit everything',
   open: 'Open at {percent}',
   openZoom: 'Open at this zoom',
@@ -61,7 +63,7 @@ export function fillZoom(ctx, screen, zoom) {
   const save = (value) => () => keep(ctx, zoom, activeNode.id, value);
   const isNumber = typeof kept === 'number';
   body.append(
-    menuHeading(doc, say('whenNoteOpens', { kind })),
+    menuHeading(doc, say(kind)),
     row('keep-fit', say('alwaysFitEverything'), save('fit'), { checked: kept === 'fit' }),
     row('keep-now', isNumber ? say('open', { percent: percent(kept) }) : say('openZoom'), save(isNumber ? kept : by), {
       checked: isNumber,

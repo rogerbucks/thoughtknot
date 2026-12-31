@@ -1,7 +1,7 @@
 // Lean ESLint configuration for ThoughtKnot (packages/thoughtknot + root scripts/tests).
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
-import { wordListInSight, wordsInAList } from './scripts/loose-words.mjs';
+import { wordListFilled, wordListInSight, wordsInAList } from './scripts/loose-words.mjs';
 import { WORDS_TO_MOVE } from './scripts/words-to-move.mjs';
 
 const NODE_GLOBALS = {
@@ -89,8 +89,16 @@ export default defineConfig([
   },
   {
     files: ['packages/thoughtknot/web/**/*.js'],
-    plugins: { thoughtknot: { rules: { 'word-list-in-sight': wordListInSight, 'words-in-a-list': wordsInAList } } },
-    rules: { 'thoughtknot/word-list-in-sight': 'error' },
+    plugins: {
+      thoughtknot: {
+        rules: {
+          'word-list-filled': wordListFilled,
+          'word-list-in-sight': wordListInSight,
+          'words-in-a-list': wordsInAList,
+        },
+      },
+    },
+    rules: { 'thoughtknot/word-list-filled': 'error', 'thoughtknot/word-list-in-sight': 'error' },
   },
   {
     // Words that a person reads come from a word list, so they can be translated (#3470).

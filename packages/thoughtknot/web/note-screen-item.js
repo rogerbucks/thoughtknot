@@ -22,7 +22,6 @@ const say = wordsFor('noteScreenItem', {
   enter: '⌘ Enter',
   editWords: 'Edit the words',
   edit: 'Edit',
-  enter2: 'Enter',
   detailsTags: 'Details and tags',
   details: 'Details',
   moreItem: 'More for this item',
@@ -123,7 +122,7 @@ export function placeItemBar(ctx, screen) {
               iconName: 'edit',
               run: () => (el.tagName === 'TR' ? editRow(el) : ctx.editWords(id, { el })),
             }),
-            say('enter2'),
+            'Enter',
           ),
         ]
       : []),

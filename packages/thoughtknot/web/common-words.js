@@ -8,6 +8,22 @@ const say = wordsFor('common', {
   general: 'General',
 });
 
+/** The groups that actions are in. An action names its group in English, and that name is changed only when it is drawn. */
+const sayGroup = wordsFor('actionGroups', {
+  'Go to': 'Go to',
+  Make: 'Make',
+  View: 'View',
+  App: 'App',
+  Anywhere: 'Anywhere',
+  'This note': 'This note',
+  'The selected item': 'The selected item',
+  'Review inbox': 'Review inbox',
+  'Used lately': 'Used lately',
+  'Put away': 'Put away',
+});
+/** The name of a group of actions as the user reads it. */
+export const groupName = (group) => (sayGroup.has(group) ? sayGroup(group) : group);
+
 /** The name of a note that has none. */
 export const untitled = () => say('untitled');
 /** Such as "3 items". */

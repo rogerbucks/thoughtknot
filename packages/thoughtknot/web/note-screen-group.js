@@ -10,8 +10,10 @@ import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const words = wordsFor('noteScreenGroup', {
-  nowWordsLinks: '"{title}" is now a {to}. Its words, links and check stay.',
-  make: 'Make this a {to}',
+  nowGroup: '"{title}" is now a group. Its words, links and check stay.',
+  nowNote: '"{title}" is now a note. Its words, links and check stay.',
+  makeGroup: 'Make this a group',
+  makeNote: 'Make this a note',
   headingItemsUnder: 'a heading with items under it',
 });
 
@@ -29,7 +31,7 @@ async function convert(ctx, node, to) {
   showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
-    message: words('nowWordsLinks', { title: node.title || untitled(), to }),
+    message: words(to === 'group' ? 'nowGroup' : 'nowNote', { title: node.title || untitled() }),
     onUndo: undoThis(ctx),
     durationMs: SHOWN_MS,
   });
@@ -42,7 +44,7 @@ export function groupRow(ctx, body, { node, target, run }) {
   body.appendChild(
     menuRow(ctx.doc, {
       key: `${target}-to-${to}`,
-      label: words('make', { to }),
+      label: words(to === 'group' ? 'makeGroup' : 'makeNote'),
       hint: to === 'group' ? words('headingItemsUnder') : null,
       run: () => run(() => convert(ctx, node, to)),
     }),

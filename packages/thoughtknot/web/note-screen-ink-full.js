@@ -8,11 +8,22 @@ import { penOn } from './ink-line.js';
 import { ownColour } from './ink-pens.js';
 import { colorOf, inkDots } from './note-screen-ink-dots.js';
 import { draw, middle, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
-import { bindPaper, change, erase, flush, onNote, recolor, restyle, thicken } from './note-screen-ink-full-work.js';
+import {
+  bindPaper,
+  change,
+  erase,
+  flush,
+  onNote,
+  put,
+  recolor,
+  restyle,
+  thicken,
+} from './note-screen-ink-full-work.js';
 import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
 import { bindTidy, tidyButton } from './note-tidy.js';
-import { inkStyleAgain, inkStyleButton } from './note-pens.js';
+import { alignButton } from './note-align.js';
+import { inkStyleButton } from './note-pens.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
 import { frameOf, sizeOf } from './note-screen-pictures.js';
 import { numbers } from './note-screen-ink-numbers.js';
@@ -104,11 +115,19 @@ function makeRoom(f, body) {
   if (panel && !isInView(f)) fit(f);
 }
 
+function isAsStored({ ctx, loop }) {
+  const told = (lines) => lines.map(({ id, rev }) => `${id} ${rev}`).join();
+  return told(pickedLines(ctx)) === told(loop);
+}
+
 /** The drawing as it is stored now, after a change here or somewhere else. False when it is not there any more. */
 function refresh(f) {
   const { ink } = f.ctx.local;
-  if (ink.isSaving || ink.isHeld || f.isMoved || f.loop) return;
+  if (ink.isSaving || ink.isHeld || f.isMoved) return;
   if (!ink.picked) return void f.close();
+  // A loop stays while its lines are as they were. After Undo, or a change somewhere else, it is about other lines.
+  if (f.loop && isAsStored(f)) return;
+  dropLoop(f);
   // What is in the middle stays there, also when the paper gets more room round it.
   const at = middle(f);
   const spot = placeOf(f, ...at);
@@ -120,7 +139,7 @@ function refresh(f) {
   f.readFirst();
   zoomTo(f, f.zoom, at, spot);
   tools(f);
-  inkStyleAgain(f.ctx);
+  f.ctx.inkStyleAgain?.();
 }
 
 /** The buttons above and below the paper. */
@@ -157,7 +176,10 @@ function tools(f) {
   keepFocus(doc, foot, () => {
     foot.textContent = '';
     // The next line has the pen of the one that it is added to.
-    const style = f.mode === 'pen' ? [] : [inkStyleButton(f.ctx, 'full-style'), tidyButton(f.ctx)];
+    const style =
+      f.mode === 'pen'
+        ? []
+        : [inkStyleButton(f.ctx, 'full-style'), tidyButton(f.ctx), alignButton(f.ctx, 'full-align')];
     const part = isPart(f) ? [splitButton(f, onNote)] : [];
     foot.append(modes(f), ...part, ...style, looks(f), f.numbers);
   });
@@ -291,13 +313,15 @@ function build(ctx) {
   f.picked = () => picked(f);
   f.restyle = (how, message) => restyle(f, how, message);
   f.tools = () => tools(f);
+  f.flush = () => flush(f);
+  f.put = (lines, message) => put(f, lines, message);
   // The panel is put by its button after it is filled, so this waits for that.
   f.makeRoom = (body) => void Promise.resolve().then(() => local.ink.full === f && makeRoom(f, body));
   f.close = () => {
     if (local.ink.full !== f) return;
     void flush(f);
     // Its panels are over the note otherwise, for a drawing that is not on the paper any more.
-    if (['neat', 'ink'].includes(ctx.screen.panels.current())) ctx.screen.panels.close({ refocus: false });
+    if (['neat', 'ink', 'align'].includes(ctx.screen.panels.current())) ctx.screen.panels.close({ refocus: false });
     local.ink.full = null;
     f.nav.destroy();
     root.remove();

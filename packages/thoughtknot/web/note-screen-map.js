@@ -27,7 +27,7 @@ const say = wordsFor('noteScreenMap', {
   moveMap: 'Move on the map',
   changedSpaceBetween: 'Changed the space between the items.',
   magnets: 'Magnets',
-  lineItemsUp: 'line items up',
+  lineItemsUp: 'line things up',
 });
 
 const SHOWN_MS = 10_000;
@@ -195,7 +195,7 @@ export function mapRows(ctx, body, { target, nodes, places, from }) {
 }
 
 /** The items of a map, those that a drawing holds together as one. */
-function groupsOn(ctx, body) {
+export function groupsOn(ctx, body) {
   const slots = slotsOf(body);
   const groups = [];
   const done = new Set();
@@ -251,9 +251,10 @@ export function spaceMap(ctx, note, space) {
   });
 }
 
-/** The switch for the magnets, in the menu of a note that is a map. */
+/** The switch for the magnets, in the menu of a note that is a map or that has drawings. */
 export function magnetRow(ctx, body, { note, key }) {
-  if (!mapFor(ctx, note.id) || !ctx.userApi()) return;
+  const hasInk = note.id === ctx.local.activeContainerId && ctx.drawings?.any();
+  if (!(mapFor(ctx, note.id) || hasInk) || !ctx.userApi()) return;
   const { magnets } = optionsOf(ctx, note.id);
   const run = () => setOptions(ctx, note.id, () => ({ magnets: !magnets }));
   body.append(menuRow(ctx.doc, { key, label: say('magnets'), hint: say('lineItemsUp'), checked: magnets, run }));

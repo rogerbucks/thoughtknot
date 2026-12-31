@@ -33,7 +33,7 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Width, colour, strength, line, tip, texture and ends             | Under the words, and a brush that gets thicker when pressed harder                       |
 | As I draw, for new lines on the note                             | As I draw for a line that is added in the full view                                      |
-| Split with a loop or a press, picking several drawings, and Join | Merging closed shapes, align and magnets                                                 |
+| Split with a loop or a press, picking several drawings, Join, Line up and magnets | Merging closed shapes                                                 |
 | Saved pens, kept on each device                                  | Pens shared by devices, or chosen by a theme                                             |
 | Style for a selected drawing, or for one line in the full view   | Double-click opens the panel too. For now it opens the full view, and Style is one press |
 | The newest drawing is selected when the user presses Stop        | Selected when the pen lifts, joining near lines, Keep apart, and locking                 |
@@ -118,6 +118,18 @@ Keys 1 to 9 choose a pen while drawing.
 - A drawing that has an effect on the whole of it, or that is in more than one note, can't be joined to another. The app
   says why.
 - While several are picked, they move, change style and are deleted together. Tidy, Split, Erase and Full view wait for one.
+
+## Line up and magnets
+
+- **Line up** has Left, Centre, Right, Top, Middle and Bottom, and the same room Across or Down. The room needs three or
+  more: the first and the last stay.
+- Several drawings line up with the outer edges of them all, and one alone with the page. In the full view, the lines of
+  a drawing line up with each other.
+- Items on a map have the same choices in their menu. What a drawing holds together goes as one. Nothing is put on top of
+  something else, so an item that would be makes way: down, or to the right when they are in a row.
+- **Magnets** pull a dragged drawing into line with other drawings and with the middle of the page, and a line in the full
+  view with the other lines. A thin line shows what it lined up with. The pull is 6 pixels on the screen at any zoom.
+- Ctrl or ⌘ does without them for one drag. **Magnets** in the menu of the note turns them off for that note.
 
 ## Keys and icons
 

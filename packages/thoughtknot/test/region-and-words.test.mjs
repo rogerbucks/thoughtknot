@@ -7,6 +7,8 @@ import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { buildLanguageJs } from '../src/mcp-stage2-bundle.mjs';
 import { REGION_CHOICES, cleanRegion, makeRegion, region, useRegion } from '../web/region.js';
+import { groupName } from '../web/common-words.js';
+import { lessAction } from '../web/less-on-screen.js';
 import { addTranslation, shownLanguage, translationFaults, wordsFor } from '../web/words.js';
 
 const WEB = path.resolve(import.meta.dirname, '..', 'web');
@@ -141,4 +143,15 @@ test('no other file writes dates or numbers by itself', () => {
 test('Burmese keeps the ordinary calendar, because Node 24 stops at any other', () => {
   const burmese = makeRegion({ language: 'my', calendar: 'buddhist' }, { languages: ['en-AU'] });
   assert.equal(burmese.calendar, 'gregory');
+});
+
+test('an action is in one group in every language, and its words follow the language', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const action = lessAction();
+  assert.deepEqual([action.group, groupName(action.group), action.label], ['View', 'View', 'Less on screen']);
+  useRegion({}, { languages: ['en-XA'] });
+  assert.equal(action.group, 'View');
+  assert.match(groupName(action.group), /^\[Víéw/);
+  assert.match(action.label, /^\[Léšš/);
+  assert.equal(groupName('Sort by'), 'Sort by');
 });
