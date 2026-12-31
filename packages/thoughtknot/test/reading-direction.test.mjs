@@ -83,6 +83,10 @@ test('every style uses start and end, and not left and right', () => {
     assert.deepEqual(sidesIn(read(name)), [], name);
 });
 
+test('drawings and boards count from the left in every language', () => {
+  assert.match(read('mission-theme.css'), /\nsvg,\n\.canvas-wrap,\n\.mm-canvas-box \{\s*direction: ltr;/);
+});
+
 test('the next one is to the left where the page is read from the right, unless a note is read the other way', () => {
   const page = { dir: 'rtl' };
   const place = (way) => ({

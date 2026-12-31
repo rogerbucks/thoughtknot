@@ -648,3 +648,15 @@ html[data-theme='dark'] {
     color-mix(in srgb, var(--tk-sys-dark) 85%, white)
   );
 }
+
+/* Drawings and boards count from the left in every language, or they would start off the screen. The words on the
+   cards still go with the page. */
+svg,
+.canvas-wrap,
+.mm-canvas-box {
+  direction: ltr;
+}
+
+:root[dir='rtl'] :is(.node-layer, #nodes) > * {
+  direction: rtl;
+}
