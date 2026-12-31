@@ -308,6 +308,23 @@ test('the answer is kept beside the formula, and follows a change on the same no
   assert.equal(props('gate')._formulas, undefined, 'the same number typed over it is a number');
 });
 
+test('undoing an earlier change never asks about the answer of a formula, and works it out again', async (t) => {
+  const { fx, ids, put, props } = await vault(t);
+  const { field } = await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Count', kind: 'number' } });
+  await put('gate', { [ids.Price]: 3, [field.id]: 2, [ids.Total]: '=[Price]*[Count]' });
+  const by = 'by=device-of-the-mac';
+  await put('gate', { [ids.Price]: 4 }, (url, opts) => fx.api(`${url}?${by}`, opts));
+  const { step } = (await fx.api(`${HERE}/steps?${by}`)).undo;
+  await put('gate', { [field.id]: 5 });
+  assert.equal(props('gate').Total, 20);
+  const out = await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step } });
+  assert.equal(out.status, 'done', JSON.stringify(out));
+  assert.deepEqual([props('gate').Price, props('gate').Count, props('gate').Total], [3, 5, 15]);
+  assert.equal(props('gate')._formulas.Total.answer, 15);
+  await fx.api(`${HERE}/steps/redo?${by}`, { method: 'POST', body: { step } });
+  assert.deepEqual([props('gate').Price, props('gate').Total], [4, 20]);
+});
+
 test('an answer to an AI tool is worked out again, and what was typed over a formula is left', async (t) => {
   const { fx, ids, put, props } = await vault(t);
   const parent = fx.repo.getNode('jobs').id;
@@ -328,7 +345,8 @@ test('an answer to an AI tool is worked out again, and what was typed over a for
 
 test('a field that is deleted takes its formulas along, out of every AI answer, and brings them back', async (t) => {
   const { fx, ids, put, props } = await vault(t);
-  await put('gate', { [ids.Price]: 1234, [ids.Total]: '=[Price]*2' });
+  // With a point in it, because an id can hold any four digits.
+  await put('gate', { [ids.Price]: 1234.55, [ids.Total]: '=[Price]*2' });
   const before = props('gate');
   const by = 'by=device-of-the-mac';
   const field = () => listFields(fx.repo.studioDb.db).find((f) => f.id === ids.Total);
@@ -337,9 +355,9 @@ test('a field that is deleted takes its formulas along, out of every AI answer, 
   assert.equal(props('gate').Total, undefined);
   const { db } = fx.repo.studioDb;
   const log = db.prepare("SELECT * FROM revisions WHERE record_id = 'gate' ORDER BY rev_id").all();
-  assert.match(JSON.stringify(log), /2468/);
+  assert.match(JSON.stringify(log), /2469\.1/);
   const text = JSON.stringify(hideDeletedFields(db, { result: { content: [{ text: JSON.stringify(log) }] } }));
-  assert.doesNotMatch(text, /2468/);
+  assert.doesNotMatch(text, /2469\.1/);
   const { undo } = await fx.api(`${HERE}/steps?${by}`);
   await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step: undo.step } });
   assert.deepEqual(props('gate'), before);
@@ -348,19 +366,19 @@ test('a field that is deleted takes its formulas along, out of every AI answer, 
   fs.mkdirSync(path.join(zoneDir, 'blobs'), { recursive: true });
   const { last } = db.prepare('SELECT MAX(rev_id) AS last FROM revisions').get();
   emptyBin(fx.repo.studioDb, { asAt: last, zoneDir, blobsDir: path.join(zoneDir, 'blobs') });
-  assert.equal(JSON.stringify(dumpVault(db)).includes('2468'), false, 'nowhere in the vault');
+  assert.equal(JSON.stringify(dumpVault(db)).includes('2469.1'), false, 'nowhere in the vault');
 });
 
 test('an answer that came from a deleted field goes with it, also through another formula, and comes back', async (t) => {
   const { fx, ids, put, props } = await vault(t);
   const twice = await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Twice', kind: 'number' } });
-  await put('gate', { [ids.Price]: 1234, [ids.Total]: '=[Price]*1', [twice.field.id]: '=[Total]*1' });
+  await put('gate', { [ids.Price]: 1234.5, [ids.Total]: '=[Price]*1', [twice.field.id]: '=[Total]*1' });
   await put('jobs', { [ids.Total]: '=SUM(inside [Twice])' });
   const before = [props('gate'), props('jobs')];
-  assert.equal(before[1].Total, 1234);
+  assert.equal(before[1].Total, 1234.5);
   const by = 'by=device-of-the-mac';
   await fx.api(`${HERE}/fields/${ids.Price}?${by}`, { method: 'DELETE' });
-  assert.doesNotMatch(JSON.stringify([props('gate'), props('jobs')]), /1234/);
+  assert.doesNotMatch(JSON.stringify([props('gate'), props('jobs')]), /1234\.5/);
   assert.ok(props('gate')._formulas.Total, 'the formula stays');
   const { undo } = await fx.api(`${HERE}/steps?${by}`);
   await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step: undo.step } });

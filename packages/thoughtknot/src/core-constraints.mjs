@@ -80,7 +80,7 @@ export function assertNodeExists(db, id, label) {
  * Validates server-side placement invariants before writing to SQLite:
  * rejects self-placement, confirms both nodes exist and are live, and enforces role === 'container' on parent_id.
  */
-export function assertValidPlacement(db, parentId, childId) {
+export function assertValidPlacement(db, parentId, childId, { actorKind = null, place = {} } = {}) {
   assertNonEmptyString(parentId, 'parent_id');
   assertNonEmptyString(childId, 'child_id');
   if (parentId === childId) {
@@ -95,6 +95,26 @@ export function assertValidPlacement(db, parentId, childId) {
     );
   }
   assertNodeExists(db, childId, 'child_id');
+  assertWithinReach(actorKind, place);
+}
+
+/** Where an item can be on a map, and how big it can be. Null is an automatic one. */
+export const MAP_FIELDS = Object.freeze({ x: [0, 1e6], y: [0, 1e6], w: [1, 1e4], h: [1, 1e4] });
+
+/**
+ * Keeps what an assistant puts on a map within reach of the user. A little over the left or top edge is no problem,
+ * because the map shows that at the edge. What was already there may stay.
+ */
+export function assertWithinReach(actorKind, next, before = null) {
+  if (actorKind !== 'ai') return;
+  for (const [field, [least, most]] of Object.entries(MAP_FIELDS)) {
+    const n = next[field] ?? null;
+    const isPlace = field === 'x' || field === 'y';
+    if (n === null || n === (before?.[field] ?? null)) continue;
+    if (!Number.isFinite(n) || n > most || n < (isPlace ? -most : least)) {
+      throw new Refusal('schema', `${field} must be between ${isPlace ? -most : least} and ${most}.`);
+    }
+  }
 }
 
 /**
@@ -202,4 +222,13 @@ export function translateSqliteConstraintError(err) {
     return new Refusal('schema', 'Request violates a data validation constraint.');
   }
   return null;
+}
+
+/** A note has one row of options. A second one would hide the first, and what the user chose would seem to be gone. */
+export function assertCanHoldView(db, noteId, ownerId) {
+  assertNodeExists(db, noteId, 'target_container_id');
+  if (ownerId !== 'app:options') return;
+  const own = 'SELECT id FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
+  const row = db.prepare(own).get(noteId, ownerId);
+  if (row) throw new Refusal('conflict', `This note has options already (${row.id}). Change those.`);
 }
