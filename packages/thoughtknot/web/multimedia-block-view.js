@@ -5,22 +5,8 @@
 
 import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-and-media-ui.js';
 import { renderMarkdownBody } from './markdown-body.js';
-import { ONLY_THE_NAME } from './uxin-capture-and-tabs.js';
+import { renderAttachedInkBadge } from './multimedia-ink-badge.js';
 import { firstWords, isOpenBlock } from './note-words.js';
-import { wordsFor } from './words.js';
-
-const say = wordsFor('multimediaBlockView', {
-  image: 'Image',
-  audio: 'Audio',
-  video: 'Video',
-  attachment: 'Attachment',
-  tierPrivateHidden: '🔒 Tier 1 private {type} hidden in Tier 2 view',
-  embeddedImage: 'Embedded image',
-  photo: 'a photo',
-  photoMissing: "This photo can't be found: {name}",
-  inkStrokes: { one: '✒ {count} ink stroke', other: '✒ {count} ink strokes' },
-  inkHidden: '✒ {count} ink hidden',
-});
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
@@ -92,8 +78,23 @@ export function isMediaBlockPrivacyBlocked(block, { activeZone = 'research' } = 
   return ['src', 'url', 'path', 'href'].some((key) => hasPrivatePathSegment(block?.[key]));
 }
 
+/**
+ * Where the app's own copy of a file is. Only code can name it, because what is stored can't have a symbol. So an address
+ * that was written in a note, by an assistant or anyone else, never becomes something to press.
+ */
+const OWN_FILE = Symbol('own file');
+
+/** Saves a file to the device. It is never opened in the app, because it can carry a script. */
+function saveLink(doc, href, name, words, cls = '') {
+  const link = mk(doc, 'a', cls, words);
+  link.href = href;
+  link.setAttribute('download', name || '');
+  link.title = 'Save this file';
+  return link;
+}
+
 /** Normalizes any Note, Comment, Data, or Media node into unified multi-media blocks, fields, and map chips. */
-export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], inkStrokes = [] } = {}) {
+export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], inkStrokes = [], file = null } = {}) {
   const content = safeJson(node?.content_json);
   const props = safeJson(node?.properties_json);
   const blocks = [];
@@ -112,16 +113,27 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
     if (content.filename || content.mime) {
       const mime = String(content.mime || '');
       const filename = content.filename || '';
-      const more = { filename, mime, size: Number(content.size) || 0, path: content.path, href: content.href };
-      const src = content.src || content.url || '';
-      if (mime.startsWith('image/')) {
-        blocks.push({ ...more, type: 'image', src, alt: filename || node.title || say('image') });
-      } else if (mime.startsWith('audio/')) {
-        blocks.push({ ...more, type: 'audio', src, title: filename || node.title || say('audio') });
-      } else if (mime.startsWith('video/')) {
-        blocks.push({ ...more, type: 'video', src, title: filename || node.title || say('video') });
+      const more = {
+        filename,
+        mime,
+        size: Number(content.size) || 0,
+        path: content.path,
+        href: content.href,
+        [OWN_FILE]: file,
+      };
+      const src = file || content.src || content.url || '';
+      const type = /^(image|audio|video)\//.exec(mime)?.[1] ?? 'file';
+      const name = filename || node.title;
+      if (!file && safeJson(node.representations).original) {
+        // It is kept, and this window may not open it.
+        blocks.push({ ...more, type: 'file', filename: name, isElsewhere: true });
+      } else if (type === 'image') blocks.push({ ...more, type, src, alt: name || 'Image' });
+      else if (type === 'file') {
+        blocks.push({ ...more, type, filename: filename || `${name || 'attachment'}${content.ending ?? ''}`, src });
       } else {
-        blocks.push({ ...more, type: 'file', filename: filename || 'attachment', src });
+        const said = name || (type === 'audio' ? 'Audio' : 'Video');
+        // An item with a file of its own is called after it already.
+        blocks.push({ ...more, type, src, title: file ? null : said, name: said });
       }
     }
   }
@@ -178,35 +190,43 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
   return { blocks, wordKeys, fields, mapChips, attachedStrokes, derivedItems };
 }
 
+const ONLY_THE_NAME = 'Only the name was kept, not the file. Keep your original.';
 const FILES = new Set(['image', 'audio', 'video', 'file']);
-/** Files are not kept yet when they are dropped, pasted or attached, so what has a name can have nothing behind it. */
+/** Before files were kept, what was dropped, pasted or attached had a name with nothing behind it. */
 const isNameOnly = (block) =>
-  FILES.has(block.type) && Boolean(block.filename) && ['src', 'url', 'path', 'href'].every((key) => !block[key]);
+  FILES.has(block.type) &&
+  Boolean(block.filename) &&
+  !block.isElsewhere &&
+  !block[OWN_FILE] &&
+  ['src', 'url', 'path', 'href'].every((key) => !block[key]);
 
-const fileChip = (doc, { filename, mime, size }) => {
-  const parts = [filename || say('attachment'), mime, size && `${Math.max(1, Math.round(size / 1024))} KB`];
-  return mk(doc, 'div', 'tk-mm-file-chip', `📎 ${parts.filter(Boolean).join(' · ')}`);
+const fileChip = (doc, { filename, mime, size, [OWN_FILE]: href }) => {
+  const parts = [filename || 'Attachment', !href && mime, size && `${Math.max(1, Math.round(size / 1024))} KB`];
+  const words = `📎 ${parts.filter(Boolean).join(' · ')}`;
+  return href ? saveLink(doc, href, filename, words, 'tk-mm-file-chip') : mk(doc, 'div', 'tk-mm-file-chip', words);
 };
 
 function renderMediaBlock(doc, block, { activeZone }) {
   if (isMediaBlockPrivacyBlocked(block, { activeZone })) {
-    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', say('tierPrivateHidden', { type: block.type }));
+    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', `🔒 Tier 1 private ${block.type} hidden in Tier 2 view`);
     locked.setAttribute('data-privacy-blocked', 'true');
     return locked;
   }
   if (block.type === 'rich_text' || block.type === 'text') {
     return renderMarkdownBody(doc, block.text || '', 'tk-element-body tk-mm-text');
   }
-  if (isNameOnly(block)) {
+  if (isNameOnly(block) || block.isElsewhere) {
     const box = mk(doc, 'div', 'tk-mm-name-only');
-    box.append(fileChip(doc, block), mk(doc, 'p', 'tk-mm-missing', ONLY_THE_NAME));
+    const why = block.isElsewhere ? 'It opens in ThoughtKnot itself, not beside an assistant.' : ONLY_THE_NAME;
+    box.append(fileChip(doc, block), mk(doc, 'p', 'tk-mm-missing', why));
     return box;
   }
   if (block.type === 'image') {
     const fig = mk(doc, 'figure', 'tk-mm-figure');
     const img = mk(doc, 'img', 'tk-mm-image');
+    img.setAttribute('loading', 'lazy');
     if (isSafeBrowserMediaUrl(block.src)) img.setAttribute('src', block.src || '');
-    img.setAttribute('alt', block.alt || block.caption || say('embeddedImage'));
+    img.setAttribute('alt', block.alt || block.caption || 'Embedded image');
     // Its name still says what was there, and where to look for it.
     img.onerror = () => {
       const name =
@@ -215,9 +235,14 @@ function renderMediaBlock(doc, block, { activeZone }) {
         String(block.src || '')
           .split('/')
           .at(-1) ||
-        say('photo');
+        'a photo';
       img.hidden = true;
-      fig.insertBefore(mk(doc, 'p', 'tk-mm-missing', say('photoMissing', { name })), img);
+      // It is there, and this browser can't show its kind, such as a photo straight from an iPhone.
+      const canSave = block[OWN_FILE] && block.mime === 'image/heic';
+      const words = canSave ? `This browser can't show ${name}. ` : `This photo can't be found: ${name}`;
+      const line = mk(doc, 'p', 'tk-mm-missing', words);
+      if (canSave) line.appendChild(saveLink(doc, block[OWN_FILE], name, 'Save it'));
+      fig.insertBefore(line, img);
     };
     fig.appendChild(img);
     if (block.caption) fig.appendChild(mk(doc, 'figcaption', 'muted', block.caption));
@@ -228,6 +253,9 @@ function renderMediaBlock(doc, block, { activeZone }) {
     if (block.title) box.appendChild(mk(doc, 'div', 'tk-mm-av-title', block.title));
     const mediaEl = mk(doc, block.type, 'tk-mm-media-el');
     mediaEl.setAttribute('controls', 'true');
+    if (block.name) mediaEl.setAttribute('aria-label', block.name);
+    // A sound is only fetched when it is played. A video shows its first picture.
+    mediaEl.setAttribute('preload', block.type === 'audio' ? 'none' : 'metadata');
     if (block.src && isSafeBrowserMediaUrl(block.src)) mediaEl.setAttribute('src', block.src);
     box.appendChild(mediaEl);
     return box;
@@ -279,45 +307,6 @@ function renderDataFieldsGrid(doc, fields) {
   return grid;
 }
 
-function renderAttachedInkBadge(doc, strokes, { visible = true }) {
-  if (!strokes || strokes.length === 0) return null;
-  const wrap = mk(doc, 'div', `tk-mm-ink-attached${visible ? '' : ' is-hidden'}`);
-  wrap.appendChild(mk(doc, 'span', 'badge', say(visible ? 'inkStrokes' : 'inkHidden', { count: strokes.length })));
-  if (visible && typeof doc.createElementNS === 'function') {
-    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'tk-mm-ink-preview');
-    svg.setAttribute('viewBox', '0 0 100 40');
-    for (const s of strokes) {
-      let pts;
-      try {
-        pts = typeof s.path_json === 'string' ? JSON.parse(s.path_json) : s.path_json || [];
-      } catch {
-        pts = [];
-      }
-      if (!Array.isArray(pts) || pts.length < 2) continue;
-      const poly = doc.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      poly.setAttribute(
-        'points',
-        pts
-          .map((pt) => {
-            const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt.x);
-            const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt.y);
-            const sx = s.coord_unit === 'norm' ? x * 100 : x;
-            const sy = s.coord_unit === 'norm' ? y * 40 : y;
-            return `${sx},${sy}`;
-          })
-          .join(' '),
-      );
-      poly.setAttribute('fill', 'none');
-      poly.setAttribute('stroke', s.color || '#facc15');
-      poly.setAttribute('stroke-width', String(s.width || 2));
-      svg.appendChild(poly);
-    }
-    wrap.appendChild(svg);
-  }
-  return wrap;
-}
-
 /**
  * Renders the unified multi-media body for Notes, Comments, Data, and Media elements.
  * Combines prose, images, files, audio/video, derived_from OCR/transcript drawer,
@@ -336,10 +325,12 @@ export function renderUnifiedMultimediaBody({
   showBlocks = true,
   hasFieldRow = false, // Its fields stand in a row of their own, where they can be changed.
 }) {
+  const file = callbacks.fileUrl?.(node) ?? null;
   const { blocks, wordKeys, fields, mapChips, attachedStrokes, derivedItems } = extractUnifiedBlocks(node, {
     nodesById,
     edges,
     inkStrokes,
+    file,
   });
 
   const container = mk(doc, 'div', `tk-mm-unified tk-mm-kind-${node.kind || 'note'}`);
@@ -372,12 +363,13 @@ export function renderUnifiedMultimediaBody({
   const inkBadge = renderAttachedInkBadge(doc, attachedStrokes, { visible: inkVisible });
   if (inkBadge && !asPage) container.appendChild(inkBadge);
 
-  // Without the file nothing was read from it, though an older drop wrote that it would be.
+  // Without the file nothing was read from it, though an older drop wrote that it would be. A kept file speaks for itself.
   const isWaiting = ({ node: one }) => String(safeJson(one.content_json).text).startsWith('Pending local ');
   // Words that were typed on the card do not bring the file back.
   const files = blocks.filter(({ type }) => FILES.has(type));
-  const hasNone = files.length > 0 && files.every(isNameOnly) && derivedItems.every(isWaiting);
-  if (!hasNone && (node.kind === 'media' || derivedItems.length > 0)) {
+  const isSettled = (one) => one.isElsewhere || isNameOnly(one) || (file && one.src === file);
+  const isAlone = files.length > 0 && files.every(isSettled) && derivedItems.every(isWaiting);
+  if (!isAlone && (node.kind === 'media' || derivedItems.length > 0)) {
     container.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
   }
 

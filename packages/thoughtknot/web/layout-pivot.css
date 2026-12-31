@@ -2,7 +2,7 @@
 
 .tk-pivot {
   container: tk-pivot / inline-size;
-  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-size: 14px;
 }
 
 .tk-pv-bar {
@@ -72,7 +72,7 @@
 
 .tk-pv thead th {
   color: var(--tk-muted);
-  font-size: calc(12px * var(--tk-text-scale, 1));
+  font-size: 12px;
 }
 
 .tk-pv tr > th:first-child {
@@ -139,7 +139,7 @@
 
 .tk-pv-open-head > h4 {
   margin: 0;
-  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-size: 14px;
 }
 
 .tk-pv-items {

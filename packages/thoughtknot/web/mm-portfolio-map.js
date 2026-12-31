@@ -1128,7 +1128,8 @@
     );
     const tClose = mk('button', 'map-ctrl-btn', '✕');
     tClose.type = 'button';
-    tClose.style.cssText = 'height:20px;min-width:20px;padding:0 5px;font-size:10px;border-radius:999px;';
+    tClose.style.cssText =
+      'height:20px;min-width:20px;padding:0 5px;font-size:10px;border-radius:var(--tk-pill, 999px);';
     tClose.onclick = (e) => {
       e.stopPropagation();
       mapState.hintOpen = false;

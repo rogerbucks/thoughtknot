@@ -22,7 +22,7 @@ export const SPACE_ROUTE =
 
 /** What works in a new workspace so far. Private notes, files, watchers and backup follow in later steps. */
 const NEW_SPACE_ROUTE =
-  /^\/api\/(?:status$|events$|core\/research\/|zones\/research\/(?:search|rebuild-index|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
+  /^\/api\/(?:status$|events$|core\/research\/(?!files(?:\/|$))|zones\/research\/(?:search|rebuild-index|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
 
 const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${word}`));
 export const NEW_SPACE_TOOLS = tools(

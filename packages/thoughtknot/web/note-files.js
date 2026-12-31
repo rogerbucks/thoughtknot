@@ -1,0 +1,146 @@
+// Photos, sounds, videos and other files in a note (#3345): adding them, and where each one is read from. The server
+// keeps a file sealed with its item, and only the user can add or open one.
+
+import { createDoors, undoThis } from './note-screen-undo.js';
+import { whereToAdd } from './stage2-slash-actions.js';
+import { buildCapturePlan, showUndoToast } from './uxin-capture-and-tabs.js';
+
+const MB = 1024 * 1024;
+/** As in src/media-files.mjs, which has the last word. Saying it here saves sending a file that is refused. */
+const MOST = Object.freeze({ image: ['A photo', 25], audio: ['A sound', 50], video: ['A video', 100] });
+const OTHER = Object.freeze(['A file', 25]);
+/** Kinds that the server doesn't know, so they are kept as any other file. */
+const NOT_SHOWN =
+  /^image\/(?:svg|tiff|bmp)|^audio\/(?:midi|(?:x-)?aiff|amr|x-ms)|^video\/(?:(?:x-)?(?:avi|msvideo|flv)|x-ms|mpeg|mp2t)/;
+const SHOWN_MS = 10_000;
+
+const parse = (text) => {
+  try {
+    return (typeof text === 'string' ? JSON.parse(text) : text) || {};
+  } catch {
+    return {};
+  }
+};
+
+/** Where the file of an item is read from, or null when it has none, or this window may not open it. */
+export function fileUrl(ctx, node) {
+  const { original } = parse(node?.representations);
+  if (typeof original !== 'string' || !original || !ctx.userApi()) return null;
+  const url = `${ctx.coreBase()}/files/${encodeURIComponent(node.id)}`;
+  // The browser asks for it by itself, so the workspace has to be in the address already.
+  return globalThis.__TK_SPACE__?.at(url) ?? url;
+}
+
+/** Why a file can't be kept, or null. */
+export function whyNot({ name, type = '', size = 0 }) {
+  if (size === 0) return `"${name}" is empty, or it is a folder.`;
+  const [what, most] = (!NOT_SHOWN.test(type) && MOST[type.split('/')[0]]) || OTHER;
+  return size > most * MB ? `"${name}" is ${Math.ceil(size / MB)} MB. ${what} can be up to ${most} MB.` : null;
+}
+
+function keep(base, door, file, { topic, context_id }) {
+  const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}) });
+  return door(`${base}/files?${about}`, { method: 'POST', file });
+}
+
+/** A file that is kept and has no place. Adding it again would make a second item. */
+const LOOSE = 'It is kept, but it is not in the note. Find it under "Not in any note".';
+
+/**
+ * Keeps files as items in a note that was just made, as one step of Undo. Says in words which ones are not there, and
+ * why. `door` is the user's own way to the server.
+ */
+export async function addToNote({ door: api, base, note, onFile = () => {} }, files) {
+  const doors = createDoors({ api, userApi: () => api });
+  const door = doors.inOwnStep(doors.newStep());
+  const failed = [];
+  for (const file of files) {
+    let kept = null;
+    try {
+      const why = whyNot(file);
+      if (why) {
+        failed.push(why);
+        continue;
+      }
+      onFile(file);
+      kept = (await keep(base, door, file, { topic: note.topic || 'inbox' })).node;
+      await door(`${base}/placements`, { method: 'POST', body: { parent_id: note.id, child_id: kept.id } });
+    } catch (err) {
+      failed.push(`"${file.name}" was not added. ${err.message}${kept ? ` ${LOOSE}` : ''}`);
+    }
+  }
+  return failed;
+}
+
+/** Puts what was dropped, pasted or chosen in the note. Each file is kept by itself, so one that fails loses no other. */
+export function capture(ctx, plan) {
+  // An assistant's window has no door of its own, so its changes are tied together as any other action is.
+  return ctx.userApi() ? addAll(ctx, plan) : ctx.asStep(() => addAll(ctx, plan));
+}
+
+async function addAll(ctx, plan) {
+  const { doc, hostEl, coreBase, local, setStatus } = ctx;
+  const isUser = Boolean(ctx.userApi());
+  if (plan.some((item) => item.file) && !isUser) {
+    return void setStatus('Photos, sounds and other files can only be added in ThoughtKnot itself.');
+  }
+  // A large file takes a while, and nothing else has to wait for it. All of it is one step of Undo.
+  const step = ctx.newStep();
+  const door = isUser ? ctx.inOwnStep(step) : ctx.api;
+  const post = (at, body) => door(`${coreBase()}/${at}`, { method: 'POST', body });
+  const made = [];
+  const failed = [];
+  let isKept = false;
+  for (const { file, nodePayload, placementPayload, inheritedTags } of plan) {
+    const why = file && whyNot(file);
+    if (why) {
+      failed.push(why);
+      continue;
+    }
+    let node = null;
+    try {
+      if (file) setStatus(`Adding "${file.name}"...`);
+      ({ node } = file ? await keep(coreBase(), door, file, nodePayload) : await post('nodes', nodePayload));
+      isKept = true;
+      if (inheritedTags?.length > 0) await post(`nodes/${encodeURIComponent(node.id)}/tags`, { tags: inheritedTags });
+      await post('placements', { ...placementPayload, child_id: node.id });
+      made.push(node);
+    } catch (err) {
+      failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
+    }
+  }
+  for (const { id } of made) local.newItems.add(id);
+  await ctx.loadStage();
+  setStatus('');
+  const added = made.length === 1 ? `Added "${made[0].title || 'Untitled'}".` : `Added ${made.length} items.`;
+  showUndoToast({
+    doc,
+    hostEl,
+    message: [...(made.length > 0 ? [added] : []), ...failed].join(' '),
+    onUndo: isKept ? undoThis(ctx, isUser ? { entry: `step/${step}` } : {}) : null,
+    durationMs: SHOWN_MS,
+  });
+}
+
+/** Lets the user choose files from the device, and adds them at the end of the open note. */
+export function chooseFiles(ctx) {
+  const { doc, local } = ctx;
+  const note = whereToAdd(local);
+  if (!note) return void ctx.setStatus('Open a note first, then add it there.');
+  const input = doc.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.onchange = () => {
+    const items = [...input.files].map((file) => ({ kind: 'media', title: file.name, file }));
+    if (items.length === 0) return;
+    const plan = buildCapturePlan({
+      containerId: note.id,
+      defaultTopic: note.topic || undefined,
+      items,
+      activeFocusFilter: local.focusFilter,
+    });
+    void capture(ctx, plan);
+  };
+  input.click();
+  return input;
+}
