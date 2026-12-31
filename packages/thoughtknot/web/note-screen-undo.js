@@ -135,6 +135,7 @@ function go(ctx, kind, given = null) {
       await ctx.local.ink?.queue;
       await ctx.local.ink?.saving;
       await ctx.local.arranging;
+      await ctx.local.optionsSaved;
       await ctx.settled();
       if (!given) await ctx.readSteps(ctx);
       const input = given ?? (ctx.steps[kind] && { step: ctx.steps[kind].step });

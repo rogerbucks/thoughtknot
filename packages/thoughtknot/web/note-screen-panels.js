@@ -24,6 +24,7 @@ import { openTimeline } from './note-timeline.js';
 import { themeRow } from './note-theme-panel.js';
 import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
+import { pickLayout } from './note-layout-keep.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -46,7 +47,7 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   const more = renderLayoutPicker(ctx, body, {
     mode: eff.layout_mode,
     nodes: local.nodes.filter((node) => inside.has(node.id)),
-    choose: (mode) => ctx.applyTemporaryOverride({ layout_mode: mode }),
+    choose: (mode) => pickLayout(ctx, mode),
   });
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);

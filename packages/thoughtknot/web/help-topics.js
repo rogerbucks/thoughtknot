@@ -36,7 +36,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Open a note that holds other notes.',
       'Press Layout, the button that says List, Grid or Map. On a phone, press Tools first.',
-      'Choose one. If it asks, press Keep it.',
+      'Choose one. The note keeps it, and Undo goes back to the one before.',
     ],
     at: ['notes'],
     run: 'layout',

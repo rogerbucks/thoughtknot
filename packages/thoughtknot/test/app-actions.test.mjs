@@ -115,6 +115,7 @@ test('an action does what its control does, and Undo takes it back', async (t) =
   assert.ok(fx.isOpen('options'));
   await appActions.run('note.layout', 'layout-grid');
   assert.ok(fx.byKey('layout-grid').classList.contains('is-on'));
+  await new Promise((resolve) => setTimeout(resolve, 100));
 });
 
 test('M asks for the note to move an item to, and Undo brings the item back', async (t) => {

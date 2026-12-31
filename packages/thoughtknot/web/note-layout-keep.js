@@ -1,0 +1,59 @@
+// A layout that is picked is kept with the note at once (#3488), so it opens that way everywhere, and Undo goes back.
+
+import { layoutName } from './layout-picker.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-layout-keep', {
+  kept: '{note}: {layout}',
+  untitled: 'Untitled',
+  not: 'The layout was not kept. {why}',
+});
+const SHOWN_MS = 8000;
+
+/** Shows the open note as this from now on. What nobody can keep, such as all areas together, only shows that way. */
+export function pickLayout(ctx, mode) {
+  const { local } = ctx;
+  const { activeContainerId: id } = local;
+  const note = local.nodes.find((n) => n.id === id);
+  // It shows at once, also when saving takes a while.
+  ctx.applyTemporaryOverride({ layout_mode: mode });
+  if (!note || !ctx.userApi()) return;
+  // One after the other, so that the last one that is picked is the one that is kept.
+  local.optionsSaved = local.optionsSaved.then(() => keep(ctx, id, mode));
+}
+
+/** What else is tried out, such as other borders, stays as it is. */
+function letGo(local, id, mode) {
+  const { activeOverride: now } = local;
+  if (now?.target_container_id !== id || now.layout_mode !== mode || now.name) return;
+  const { layout_mode: _kept, ...rest } = now;
+  const isMore = rest.chrome || rest.nesting_style || rest.deltas_json;
+  local.activeOverride = isMore ? rest : null;
+}
+
+async function keep(ctx, id, mode) {
+  const { doc, hostEl, local } = ctx;
+  const note = local.nodes.find((n) => n.id === id);
+  if (!note) return;
+  if ((note.default_layout || 'flow') === mode) {
+    letGo(local, id, mode);
+    return void ctx.renderStage();
+  }
+  try {
+    await ctx.asStep(async () => {
+      await ctx.userApi()(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: { expected_rev: note.rev, patch: { default_layout: mode } },
+      });
+      letGo(local, id, mode);
+      await ctx.loadStage();
+    });
+    const message = say('kept', { note: note.title || say('untitled'), layout: layoutName(mode) });
+    showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
+  } catch (err) {
+    await ctx.loadStage();
+    ctx.setStatus(say('not', { why: err.message }));
+  }
+}
