@@ -1080,6 +1080,11 @@
         found: activeEntries.map(({ collection, rec, conflicts }) => ({ collection, rec, conflicts })),
         context: scoringContext || {},
       }) ?? [];
+    // What is in the queue already is not counted twice, and neither is a pair that marks both of its sides.
+    const inQueue = new Set(activeEntries.map(({ collection, rec }) => `${collection}/${rec.id}`));
+    const pairs = disagreements.flatMap(({ ref, by }) =>
+      by.filter((one) => !inQueue.has(one.ref)).map((one) => [ref, one.ref].sort().join(' ')),
+    );
 
     snoozedItems.sort((a, b) => (a.snoozedUntilMs || 0) - (b.snoozedUntilMs || 0));
     const clusters = buildClusters(activeEntries, groupBy);
@@ -1092,6 +1097,7 @@
       openComments,
       workingConflictAlerts,
       disagreements,
+      toLookAt: actionableClusterCount + new Set(pairs).size,
       totalOpen: openSignals.length + needsCheck.length + openComments.length + workingConflictAlerts.length,
       foldedEdgeCount,
       foldedEdgesByParent,
@@ -2482,9 +2488,11 @@
         mk(
           'p',
           'mm-sub',
-          summary.snoozedCount > 0
-            ? 'Active queue clear. Snoozed items will re-surface automatically when due.'
-            : 'Inbox clear. Incoming signals, unverified records across trusted collections, and review notes will appear here.',
+          summary.disagreements.length > 0
+            ? 'Nothing else is waiting.'
+            : summary.snoozedCount > 0
+              ? 'Active queue clear. Snoozed items will re-surface automatically when due.'
+              : 'Inbox clear. Incoming signals, unverified records across trusted collections, and review notes will appear here.',
         ),
       );
     } else if (activeMode === 'focus') {

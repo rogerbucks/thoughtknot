@@ -3599,8 +3599,10 @@ html[data-theme='dark'] .tk-ctx-chip.is-expiry {
   border-top: 1px solid var(--tk-border);
 }
 
-.mm-rv-disagreement button {
+.mm-rv-disagreement .mm-rv-conflict-link {
   min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
   overflow-wrap: anywhere;
   text-align: start;
 }

@@ -407,6 +407,12 @@
   }
 
   const DISAGREES = /contradict|conflict|dispute/i;
+  /** Whether a link says that two records disagree. One that the user dismissed no longer says so. */
+  function saysOtherwise(rel) {
+    if (!DISAGREES.test(`${rel.kind || ''} ${rel.type || ''} ${rel.label || ''}`)) return false;
+    return key(rel.properties?.review?.state) !== 'dismissed';
+  }
+  const namedConflicts = (rec) => [...arr(rec.conflict_with), ...arr(rec.conflicts_with)];
 
   function pushConflict(list, seenLines, opts) {
     const line = formatConflictLine(opts.kindLabel, opts.reason, opts.incomingLabel, opts.existingLabel);
@@ -434,8 +440,7 @@
     }
 
     for (const rel of relations) {
-      const relKind = `${rel.kind || ''} ${rel.type || ''} ${rel.label || ''}`;
-      if (!DISAGREES.test(relKind)) continue;
+      if (!saysOtherwise(rel)) continue;
       let peerRef = '';
       if (matchesRef(rel.from, col, rec)) peerRef = str(rel.to);
       else if (matchesRef(rel.to, col, rec)) peerRef = str(rel.from);
@@ -451,9 +456,11 @@
       });
     }
 
-    const explicitRefs = [...arr(rec.conflict_with), ...arr(rec.conflicts_with)];
-    for (const er of explicitRefs) {
+    // The same two are one conflict, however many places say it.
+    const isSaid = (ref) => out.some((c) => c.kind === 'contradiction' && c.existingRef === ref);
+    for (const er of namedConflicts(rec)) {
       const peer = byId.get(er) || byId.get(er.split('/').pop());
+      if (isSaid(peer ? peer.ref : er)) continue;
       pushConflict(out, seen, {
         kind: 'contradiction',
         kindLabel: 'Contradiction',
@@ -466,8 +473,8 @@
 
     // The other one can be the one that says so.
     for (const p of peers) {
-      const named = [...arr(p.rec.conflict_with), ...arr(p.rec.conflicts_with)];
-      if (p.ref === selfRef || !named.some((ref) => matchesRef(ref, col, rec))) continue;
+      if (p.ref === selfRef || isSaid(p.ref)) continue;
+      if (!namedConflicts(p.rec).some((ref) => matchesRef(ref, col, rec))) continue;
       pushConflict(out, seen, {
         kind: 'contradiction',
         kindLabel: 'Contradiction',
@@ -1364,8 +1371,9 @@
   }
 
   /**
-   * The records that the user trusts and that something disagrees with, each with what does (#3573). `found` is what was
-   * found on the others already. Nothing here changes a record or its score.
+   * The records that the user trusts and that something disagrees with, each with what does (#3573). It goes by what the
+   * notes and their links say, so one that was accepted, put off or dismissed still counts. Dismissing the link ends it.
+   * `found` is what was found on the open ones, such as opposite states. Nothing here changes a record or its score.
    */
   function collectDisagreements({ found = [], context = {} } = {}) {
     const peers = flattenContextRecords(context);
@@ -1378,23 +1386,21 @@
     const at = (ref) => byRef.get(str(ref)) || byRef.get(str(ref).split('/').pop());
     const marks = new Map();
     const mark = (one, by, reason) => {
-      if (!one || !by || one === by || !isTrustedPeer(one.rec) || key(one.rec.lifecycle_status) === 'archived') return;
-      if (!marks.has(one.ref)) marks.set(one.ref, { collection: one.col, rec: one.rec, by: new Map() });
+      if (!one || !by || one.ref === by.ref || !isTrustedPeer(one.rec)) return;
+      if ([one, by].some(({ rec }) => key(rec.lifecycle_status) === 'archived')) return;
+      if (!marks.has(one.ref)) marks.set(one.ref, { ref: one.ref, collection: one.col, rec: one.rec, by: new Map() });
       const others = marks.get(one.ref).by;
-      if (!others.has(by.ref)) others.set(by.ref, { collection: by.col, rec: by.rec, title: recTitle(by.rec), reason });
+      if (others.has(by.ref)) return;
+      others.set(by.ref, { ref: by.ref, collection: by.col, rec: by.rec, title: recTitle(by.rec), reason });
     };
+    const markBoth = (a, b, reason) => (mark(a, b, reason), mark(b, a, reason));
+    for (const rel of Array.isArray(context.relations) ? context.relations : []) {
+      if (saysOtherwise(rel)) markBoth(at(rel.from), at(rel.to), str(rel.why));
+    }
+    for (const p of peers) for (const ref of namedConflicts(p.rec)) markBoth(p, at(ref), '');
     for (const { collection, rec, conflicts } of found) {
       const by = { col: collection, rec, ref: recRef(collection, rec) };
       for (const c of conflicts || []) if (c && c.kind === 'contradiction') mark(at(c.existingRef), by, c.reason);
-    }
-    // Two that the user trusts can disagree as well, and then both are marked.
-    for (const rel of Array.isArray(context.relations) ? context.relations : []) {
-      if (!DISAGREES.test(`${rel.kind || ''} ${rel.type || ''} ${rel.label || ''}`)) continue;
-      const [from, to] = [at(rel.from), at(rel.to)];
-      if (from && to && isTrustedPeer(from.rec) && isTrustedPeer(to.rec)) {
-        mark(to, from, str(rel.why));
-        mark(from, to, str(rel.why));
-      }
     }
     return [...marks.values()].map((one) => ({ ...one, by: [...one.by.values()] }));
   }

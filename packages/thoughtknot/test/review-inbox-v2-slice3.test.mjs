@@ -558,3 +558,48 @@ test('a disagreement marks both notes, lowers neither, and changes nothing (#357
   assert.deepEqual(named, { ticked: ['new', 'other'], other: ['ticked'] });
   assert.equal(JSON.stringify(context), before);
 });
+
+test('a disagreement stays until its link is dismissed, counts once, and both sides can be opened (#3573)', () => {
+  const { scoring, inbox } = loadScoringAndInbox({ withWorkback: false });
+  const link = { id: 'r', from: 'items/new', to: 'items/ticked', kind: 'contradicts', trust_status: 'my link' };
+  const items = (more = {}) => [
+    { id: 'ticked', title: 'Prune in June', trust_status: 'official' },
+    { id: 'new', title: 'Never prune', trust_status: 'not checked', ...more },
+  ];
+  const summary = (more, relations = [link]) => inbox.computeInboxSummary({ items: items(more), relations, nowMs: FIXED_NOW }); // prettier-ignore
+  const marked = ({ disagreements }) => Array.from(disagreements, (d) => d.rec.id);
+  const review = (state) => ({ properties: { review: { state, snoozed_until: '2027-02-01T00:00:00.000Z' } } });
+  for (const more of [{}, { trust_status: 'my link' }, review('dismissed'), review('snoozed')])
+    assert.deepEqual(marked(summary(more)), ['ticked'], JSON.stringify(more));
+  assert.deepEqual(marked(summary({}, [{ ...link, ...review('dismissed') }])), [], 'the user turned the link down');
+
+  // Two that are trusted: nothing is in the queue, and the button still says that there is one thing to look at.
+  const trusted = summary({ trust_status: 'official' });
+  assert.deepEqual([marked(trusted), trusted.totalOpen, trusted.toLookAt], [['new', 'ticked'], 0, 1]);
+  assert.equal(summary({}).toLookAt, summary({}).actionableClusterCount, 'what is in the queue is not counted twice');
+
+  // However many places say it, it is one conflict, also when only the other one says so.
+  const named = [{ ...items()[0], conflict_with: ['items/new'] }, items({ conflict_with: ['items/ticked'] })[1]];
+  for (const relations of [[], [link]]) {
+    for (const rec of named) {
+      const found = scoring.detectRecordConflicts({ collection: 'items', rec, context: { items: named, relations } });
+      assert.equal(found.filter((c) => c.kind === 'contradiction').length, 1, rec.id);
+    }
+  }
+  const [one, silent] = [named[0], items()[1]];
+  const said = scoring.detectRecordConflicts({ collection: 'items', rec: silent, context: { items: [one, silent] } });
+  assert.equal(said.filter((c) => c.kind === 'contradiction').length, 1);
+
+  const opened = [];
+  const tree = inbox.renderReviewInbox({
+    items: items({ trust_status: 'official' }),
+    relations: [link],
+    nowMs: FIXED_NOW,
+    onOpenRecord: (col, rec) => opened.push(`${col}/${rec.id}`),
+  });
+  const [box] = findAll(tree, (n) => n.className === 'mm-rv-disagreements');
+  assert.match(collectText(box), /Something disagrees with these.*Never prune.*Prune in June/);
+  assert.doesNotMatch(collectText(tree), /Inbox clear/);
+  for (const b of findAll(box, (n) => n.tagName === 'BUTTON').slice(0, 2)) b.onclick();
+  assert.deepEqual(opened.sort(), ['items/new', 'items/ticked']);
+});
