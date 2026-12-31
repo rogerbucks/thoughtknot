@@ -3,6 +3,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { revInEtag } from './rev-etag.mjs';
 
+/** The name in the change log of the user's window beside an assistant. */
+export const APP_WINDOW = 'app-window';
+
 const calls = new AsyncLocalStorage();
 const NOT_NAMED = Object.freeze({ kind: null, name: null, why: null, job: null });
 
@@ -21,11 +24,12 @@ const line = (value, limit) => {
  * Runs `fn`, and everything it waits for, as this writer. `kind` is
  * 'owner' for the signed-in user, 'window' for their window in Antigravity, 'assistant', 'tool' for a feed
  * or an inbox that the app reads by itself, or 'copy' for a vault that is
- * filled from a copy of itself.
+ * filled from a copy of itself. `isSignedIn` is for a window that the user signed in to, in their own browser.
  */
-export function writingAs({ kind, name, why, job, starts = null }, fn) {
+export function writingAs({ kind, name, why, job, starts = null, isSignedIn = false }, fn) {
   const who = {
     kind,
+    isSignedIn,
     starts,
     clashes: [],
     merged: new Set(),
@@ -61,10 +65,15 @@ export const isMerged = () => (whoWrites().merged?.size ?? 0) > 0;
 /** Two changes are only shown as one when the same writer made them, for the same reason. */
 export const WRITER = ['actor_kind', 'actor_id', 'agent_name', 'why', 'job'];
 
-/** What the change log says of the writer. Only an assistant has a name and a reason here. */
+/**
+ * What the change log says of the writer. Only an assistant has a name and a reason here. What the window beside an
+ * assistant saves as the user's is told apart from what the user saves in ThoughtKnot itself.
+ */
 export function writerOf(actorKind, actorId) {
+  const { kind, isSignedIn } = whoWrites();
   const { name, why, job } = actorKind === 'ai' ? whoWrites() : NOT_NAMED;
-  return { actor_kind: actorKind, actor_id: actorId, agent_name: name, why, job };
+  const isFromWindow = kind === 'window' && !isSignedIn && actorKind === 'human';
+  return { actor_kind: actorKind, actor_id: isFromWindow ? APP_WINDOW : actorId, agent_name: name, why, job };
 }
 
 const ASKED = Object.freeze({

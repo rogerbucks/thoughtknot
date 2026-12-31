@@ -19,9 +19,16 @@ const LIVE = `SELECT c.* FROM nodes c JOIN nodes n ON n.id = json_extract(c.cont
 const contentOf = (row) => JSON.parse(row.content_json || '{}');
 const isOpen = ({ status }) => !['resolved', 'dismissed', 'archived'].includes(status);
 
-/** Who wrote it. What comes from the app inside an assistant can be the user's or the assistant's, so it says so. */
-const byWhom = (row, { from }) =>
-  row.created_by_kind === 'human' ? 'you' : from === 'window' ? 'window' : 'assistant';
+const MADE_BY = "SELECT actor_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND op = 'insert' LIMIT 1";
+/**
+ * Who wrote it. What comes from the app inside an assistant can be the user's or the assistant's, so it says so. The log
+ * knows. The comment itself says it too, and counts only where the log was tidied, because anyone can write that.
+ */
+function byWhom(db, row, { from }) {
+  const maker = db.prepare(MADE_BY).pluck().get(row.id);
+  if (maker === undefined ? from === 'window' : isByAppWindow(maker)) return 'window';
+  return row.created_by_kind === 'human' ? 'you' : 'assistant';
+}
 
 function shown(studioDb, isUser, row) {
   const content = contentOf(row);
@@ -29,7 +36,7 @@ function shown(studioDb, isUser, row) {
     id: row.id,
     node_id: content.itemId,
     body: String(content.body ?? ''),
-    by: byWhom(row, content),
+    by: byWhom(studioDb.db, row, content),
     is_open: isOpen(content),
     is_to_do: content.is_to_do === true,
     reply_to: content.reply_to ?? null,

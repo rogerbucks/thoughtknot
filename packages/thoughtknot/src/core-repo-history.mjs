@@ -17,7 +17,9 @@ const KINDS = Object.freeze({
   movement: ['timeline_tracks', 'timeline_cues'],
 });
 const WHO = Object.freeze({
-  me: "(r.actor_kind = 'human' OR r.actor_id = 'app-window' OR r.actor_id LIKE 'app-window/%')",
+  me: "(r.actor_kind = 'human' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%')",
+  // The window beside an assistant. A click there can't be told from something that the assistant did with it.
+  window: "(r.actor_id = 'app-window' OR r.actor_id LIKE 'app-window/%')",
   assistant: "r.actor_kind = 'ai' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'",
   app: "r.actor_kind IN ('importer', 'system')",
 });
@@ -89,7 +91,8 @@ function entriesOf(db, filter) {
 }
 
 const writerOf = (row) => {
-  if (row.actor_kind === 'human' || isByAppWindow(row.actor_id)) return 'me';
+  if (isByAppWindow(row.actor_id)) return 'window';
+  if (row.actor_kind === 'human') return 'me';
   return row.actor_kind === 'ai' ? 'assistant' : 'app';
 };
 
