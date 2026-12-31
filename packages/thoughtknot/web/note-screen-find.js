@@ -1,6 +1,7 @@
 // Search inside the open note (#3437): every match is marked, counted and stepped through. The marks are drawn over the
 // words by the browser, so the words, the highlights and the caret stay as they are, and nothing is stored.
 
+import { findBy } from './list-index.js';
 import { ITEM } from './note-screen-pick.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 import { isBehind } from './note-screen-undo.js';
@@ -20,22 +21,25 @@ const isWritten = (el) => el.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.
 const BLOCK =
   'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, summary, figcaption, dt, dd, div, section, header, article';
 
-/** Where the words are in a text. Any space or line break counts as a space. */
-export function placesIn(text, query, { capitals = false } = {}) {
+/** Finds the words in one text after another. Any space or line break counts as a space. */
+function finderOf(query, { capitals = false } = {}) {
   const words = query.trim();
-  if (!words) return [];
+  if (!words) return () => [];
   const safe = words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-  return [...text.matchAll(new RegExp(safe, capitals ? 'gu' : 'giu'))].map((m) => [m.index, m.index + m[0].length]);
+  const pattern = new RegExp(safe, capitals ? 'gu' : 'giu');
+  return (text) => [...text.matchAll(pattern)].map((m) => [m.index, m.index + m[0].length]);
 }
+
+/** Where the words are in a text. */
+export const placesIn = (text, query, options) => finderOf(query, options)(text);
 
 /** Every item in a note, also inside the notes in it. */
 export function itemsWithin({ nodes, placements }, rootId) {
   const inside = new Set();
   const next = [rootId];
   while (next.length > 0) {
-    const id = next.pop();
-    for (const p of placements) {
-      if (p.parent_id !== id || p.deleted_at || inside.has(p.child_id) || p.child_id === rootId) continue;
+    for (const p of findBy(placements, 'parent_id', next.pop())) {
+      if (p.deleted_at || inside.has(p.child_id) || p.child_id === rootId) continue;
       inside.add(p.child_id);
       next.push(p.child_id);
     }
@@ -45,12 +49,13 @@ export function itemsWithin({ nodes, placements }, rootId) {
 
 /** How many items have a match that the screen does not show: folded, in another tab, or filtered out. */
 export function countUnseen(local, rootId, seen, query, options) {
-  const has = (text) => placesIn(text, query, options).length > 0;
+  const find = finderOf(query, options);
+  const has = (text) => find(text).length > 0;
   const isFound = (n) => has(n.title || '') || allWords(n).some((words) => has(plainWords(words, Infinity)));
   return itemsWithin(local, rootId).filter((n) => !seen.has(n.id) && isFound(n)).length;
 }
 
-/** The words on the screen, in runs that belong together. */
+/** The words of the note, in runs that belong together. Some of them can be folded away. */
 function runsIn(root) {
   const { doc, view } = { doc: root.ownerDocument, view: root.ownerDocument?.defaultView };
   if (!doc?.createTreeWalker || !view) return [];
@@ -68,21 +73,41 @@ function runsIn(root) {
     run.parts.push({ node, at: run.text.length });
     run.text += node.data;
   }
-  return runs.filter(({ block }) => block?.getClientRects().length > 0);
+  return runs;
+}
+
+/** Reads the words of a note once, and again only after something in it changed */
+function keepRuns(root, Watcher) {
+  let runs = null;
+  if (!Watcher) return { read: () => runsIn(root), stop() {} };
+  const watcher = new Watcher(() => (runs = null));
+  const what = { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] };
+  watcher.observe(root, what);
+  return {
+    read() {
+      if (watcher.takeRecords().length > 0) runs = null;
+      return (runs ??= runsIn(root));
+    },
+    stop: () => watcher.disconnect(),
+  };
 }
 
 /** The matches on the screen, as ranges. */
-function rangesIn(root, query, options) {
-  return runsIn(root).flatMap(({ parts, text }) =>
-    placesIn(text, query, options).map(([from, to]) => {
+function rangesIn(runs, query, options) {
+  const find = finderOf(query, options);
+  return runs.flatMap(({ block, parts, text }) => {
+    const places = find(text);
+    // Only a match is asked whether it shows, because asking makes the browser lay out the note.
+    if (places.length === 0 || !(block?.getClientRects().length > 0)) return [];
+    return places.map(([from, to]) => {
       const start = parts.findLast(({ at }) => at <= from);
       const end = parts.findLast(({ at }) => at < to);
-      const range = root.ownerDocument.createRange();
+      const range = block.ownerDocument.createRange();
       range.setStart(start.node, from - start.at);
       range.setEnd(end.node, to - end.at);
       return range;
-    }),
-  );
+    });
+  });
 }
 
 const itemOf = (range) => range.startContainer.parentElement?.closest(ITEM);
@@ -139,6 +164,7 @@ export function createFind(ctx, screen) {
   let at = -1;
   let waiting = null;
   let watcher = null;
+  let words = null;
 
   const bar = ui.findBar;
   bar.setAttribute('role', 'search');
@@ -175,8 +201,9 @@ export function createFind(ctx, screen) {
     const wasOut = new Set(ui.treeHost.querySelectorAll?.(`.${OUT}`) ?? []);
     for (const el of wasOut) el.classList.remove(OUT);
     // The name of the open note is in the bar above it.
-    const roots = [ui.toolbar.querySelector?.('[data-k="title"]'), ui.treeHost].filter(Boolean);
-    ranges = find.isOpen ? roots.flatMap((one) => rangesIn(one, find.query, { capitals: find.capitals })) : [];
+    const title = ui.toolbar.querySelector?.('[data-k="title"]');
+    const runs = find.isOpen ? [...(title ? runsIn(title) : []), ...words.read()] : [];
+    ranges = rangesIn(runs, find.query, { capitals: find.capitals });
     if (showOnly(ctx, find.isOpen && find.only, ranges, wasOut)) ctx.drawMarks?.();
     const same = was
       ? ranges.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset)
@@ -208,6 +235,8 @@ export function createFind(ctx, screen) {
     if (!find.isOpen) return;
     find.isOpen = false;
     watcher?.disconnect();
+    words?.stop();
+    words = null;
     bar.hidden = true;
     hostEl.classList.remove('is-finding');
     look();
@@ -224,6 +253,7 @@ export function createFind(ctx, screen) {
     screen.showFinding();
     if (isNew) {
       const Watcher = doc.defaultView?.MutationObserver;
+      words = keepRuns(ui.treeHost, Watcher);
       watcher ??= Watcher ? new Watcher(soon) : null;
       watcher?.observe(ui.treeHost, { childList: true, characterData: true, subtree: true });
       look({ isNew: true });

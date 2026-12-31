@@ -1,6 +1,7 @@
 // "How we got here" (#3457): the reasons of the note on the screen and of what is in it, beside the note or inside it. The
 // two are matched part by part, so scrolling one brings the same part of the other level with it.
 
+import { findBy } from './list-index.js';
 import { renderMarkdownBody } from './markdown-body.js';
 import {
   PARTS,
@@ -90,7 +91,7 @@ function findAll(ctx) {
     const id = el.dataset.nodeId;
     if (seen.has(id) || el.closest('.tk-embed')) continue;
     seen.add(id);
-    const node = local.nodes.find((n) => n.id === id);
+    const [node] = findBy(local.nodes, 'id', id);
     const own = reasonsOf(node).map((one) => {
       const part = one.words ? partWith(el, one.words) : null;
       return {
@@ -369,8 +370,9 @@ function drawInside(ctx) {
 function draw(ctx, { isAnswer = false } = {}) {
   const { ui, hostEl, local } = ctx;
   for (const old of ui.treeHost.querySelectorAll?.('.tk-why') ?? []) old.remove();
-  const where = placeNow(ctx);
-  local.why.pairs = where === 'none' || ctx.show?.isOn() ? [] : findAll(ctx);
+  local.why.pairs = whereOf(ctx) === 'none' || ctx.show?.isOn() ? [] : findAll(ctx);
+  // Asking how wide the screen is makes the browser lay out the whole note, so only a note with reasons asks.
+  const where = local.why.pairs.length > 0 ? placeNow(ctx) : 'none';
   if (!isAnswer) void askWriters(ctx);
   const isBeside = where === 'beside' && local.why.pairs.length > 0;
   ui.reasons.hidden = !isBeside;
