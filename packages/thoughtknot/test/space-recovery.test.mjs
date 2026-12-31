@@ -11,8 +11,9 @@ import { createStudioServer } from '../src/server.mjs';
 import { backUpSpaces } from '../src/space-backup.mjs';
 import { spacePaths, spaceRoot } from '../src/space-files.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
-import { listPath, requireSpaceList } from '../src/space-list.mjs';
-import { isKeySaved, readAppKey, sayAppKey } from '../src/space-recovery.mjs';
+import { listPath, requireSpaceList, saveLook } from '../src/space-list.mjs';
+import { withListLock } from '../src/space-locks.mjs';
+import { isKeySaved, readAppKey, sayAppKey, wrapAgain } from '../src/space-recovery.mjs';
 import { openSpace } from '../src/spaces.mjs';
 import { createVirtualP256Authenticator } from './fake-passkey.mjs';
 
@@ -189,6 +190,80 @@ test('with a new key the first notes work at once, and the others when the old k
   assert.deepEqual([mended.name, mended.state, mended.needsKey], ['Client A', 'ready', false]);
   assert.deepEqual(titlesIn(app, a), ['heron']);
   assert.notEqual(sayAppKey(app.keyStore.find()), typed);
+});
+
+test('a stop while a key is wrapped again can be done over', async (t) => {
+  const { ask, write, app, filePath, ...one } = await mac(t);
+  const a = await make({ ask }, 'Client A');
+  await write(a, 'heron');
+  const oldKey = app.keyStore.find();
+  await one.stop();
+  fs.rmSync(filePath);
+  const { ask: askNow } = await mac(t, one.home, one.keyHex);
+  await askNow(`${ROUTE}/mend`, { isNewKey: true });
+  const stopAfterName = (name) => {
+    withListLock(app.configDir, () => saveLook(app, a, { name }));
+    throw new Error('stopped');
+  };
+  const root = spaceRoot(app.spacesRoot, a);
+  assert.throws(() => wrapAgain(root, a, oldKey, app.keyStore.find(), stopAfterName), /stopped/);
+  const [, mended] = (await askNow(`${ROUTE}/mend`, { key: sayAppKey(oldKey) })).json.spaces;
+  assert.deepEqual([mended.name, mended.state], ['Client A', 'ready']);
+  assert.deepEqual(titlesIn(app, a), ['heron']);
+});
+
+test('one damaged workspace does not keep the others waiting for their key', async (t) => {
+  const { ask, app, filePath, ...one } = await mac(t);
+  const [a, b] = [await make({ ask }, 'Client A'), await make({ ask }, 'Client B')];
+  const typed = sayAppKey(app.keyStore.find());
+  await one.stop();
+  fs.rmSync(filePath);
+  const { ask: askNow } = await mac(t, one.home, one.keyHex);
+  await askNow(`${ROUTE}/mend`, { isNewKey: true });
+  const { about } = spacePaths(spaceRoot(app.spacesRoot, a));
+  const said = JSON.parse(fs.readFileSync(about, 'utf8'));
+  fs.writeFileSync(about, JSON.stringify({ ...said, name: 'damaged' }));
+  const { spaces } = (await askNow(`${ROUTE}/mend`, { key: typed })).json;
+  const stateOf = (code) => spaces.find((space) => space.code === code).state;
+  assert.deepEqual([stateOf(a), stateOf(b)], ['repair', 'ready']);
+});
+
+test('an app key in a file is there whole or not at all, and never replaced', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-app-key-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = new FileAppKey({ filePath: path.join(dir, 'app.key') });
+  const write = t.mock.method(fs, 'writeFileSync', () => {
+    throw Object.assign(new Error('no space left'), { code: 'ENOSPC' });
+  });
+  assert.throws(() => store.add(crypto.randomBytes(32)), /no space/);
+  write.mock.restore();
+  assert.equal(store.find(), null);
+  const key = crypto.randomBytes(32);
+  store.add(key);
+  assert.throws(() => store.add(crypto.randomBytes(32)), /EEXIST/);
+  assert.deepEqual(store.find(), key);
+  assert.deepEqual(fs.readdirSync(dir), ['app.key']);
+});
+
+test('a workspace that was brought but could not be listed can be brought again', async (t) => {
+  const old = await mac(t);
+  const a = await make(old, 'Client A');
+  await old.write(a, 'heron');
+  const backupRoot = path.join(old.home, 'backups');
+  backUpSpaces(old.app, { firstRoot: old.vaultRoot, backupRoot });
+  const fresh = await mac(t);
+  const key = sayAppKey(old.app.keyStore.find());
+  const bring = () => bringWorkspaces({ app: fresh.app, backupRoot, terminal: terminalWith(key) });
+  const rename = fs.renameSync;
+  const broken = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === listPath(fresh.app.configDir)) throw Object.assign(new Error('no space left'), { code: 'ENOSPC' });
+    return rename(from, to);
+  });
+  assert.throws(bring);
+  assert.equal(fs.existsSync(spaceRoot(fresh.app.spacesRoot, a)), false);
+  broken.mock.restore();
+  bring();
+  assert.deepEqual(titlesIn(fresh.app, a), ['heron']);
 });
 
 test('a damaged list is made again from the screen, and no assistant keeps anything', async (t) => {

@@ -58,9 +58,9 @@ export function swapFolders({ spacesRoot, code, now }) {
     if (fs.existsSync(aside)) throw new Refusal('conflict', 'A restore was made just now. Try again in a moment.');
     writeJsonSafely(markOf(spacesRoot, code), { aside: path.basename(aside) });
     fs.renameSync(root, aside);
-    syncFolder(dir);
   }
   try {
+    if (aside) syncFolder(path.dirname(aside));
     fs.renameSync(newFolderOf(spacesRoot, code), root);
   } catch (err) {
     if (aside) fs.renameSync(aside, root);

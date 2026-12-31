@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
 import { wordListFilled, wordListInSight, wordsInAList } from '../../../scripts/loose-words.mjs';
-import { WORDS_TO_MOVE } from '../../../scripts/words-to-move.mjs';
-
-const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../web');
 
 /** The words that the check finds in a piece of screen code. */
 function found(code) {
@@ -79,10 +73,4 @@ test('a key that is not in the list, and a gap with no value, are found', () => 
     faults("say('small', { part: 5 }); say('n', { count: 2 }); say('small', values); say(`${a}Title`)"),
     [],
   );
-});
-
-test('the list of files still to do names only files, each once', () => {
-  assert.deepEqual([...new Set(WORDS_TO_MOVE)].sort(), WORDS_TO_MOVE);
-  for (const file of WORDS_TO_MOVE) assert.match(file, /^[a-z0-9-]+\.js$/);
-  assert.ok(fs.existsSync(path.join(WEB_DIR, 'common-words.js')) && !WORDS_TO_MOVE.includes('common-words.js'));
 });

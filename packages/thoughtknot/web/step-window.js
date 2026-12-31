@@ -3,12 +3,17 @@
 
 import { icon, mk } from './note-screen-menus.js';
 
+/** How long the number that shows how far the work is stays at least. */
+const DRAW_MS = 200;
+
 /** `title` and `close` are words. `onOpen` shows the first step. */
 export function createStepWindow({ doc, title: name, close: closeWord, onOpen, onClose = () => {} }) {
   let ui = null;
   let opener = null;
   /** What Close does now. While there is work, that is to stop it first. */
   let busy = null;
+  /** The last number of the work, while it waits to be shown. */
+  let drawing = null;
 
   const button = (label, cls, act) => {
     const b = mk(doc, 'button', cls, label);
@@ -28,6 +33,8 @@ export function createStepWindow({ doc, title: name, close: closeWord, onOpen, o
   /** Shows one step. The title keeps the focus, so that a screen reader says where the user is. */
   const show = (...parts) => {
     busy = null;
+    clearTimeout(drawing);
+    drawing = null;
     tell('');
     ui.step.replaceChildren(...parts.filter(Boolean));
     if (ui.dialog.open) ui.title.focus();
@@ -40,14 +47,26 @@ export function createStepWindow({ doc, title: name, close: closeWord, onOpen, o
     const line = text('');
     show(line, bar, stop && row(plain(stop.label, stop.run)));
     busy = stop?.run ?? (() => {});
-    let told = 0;
-    return ({ at, of }) => {
-      Object.assign(bar, { max: Math.max(1, of), value: at });
-      line.textContent = words({ at, of });
+    let [told, drawn, now] = [0, 0, null];
+    const draw = () => {
+      drawing = null;
+      drawn = Date.now();
+      Object.assign(bar, { max: Math.max(1, now.of), value: now.at });
+      const said = words(now);
+      // Only the letters change. For new text the browser works out the styles of the whole page behind this again, and with
+      // many notes there that takes longer than reading a file.
+      if (line.firstChild) line.firstChild.data = said;
+      else line.textContent = said;
       // A screen reader says it now and then, not for each file.
-      if (Date.now() - told < 5000) return;
-      told = Date.now();
-      tell(line.textContent);
+      if (drawn - told < 5000) return;
+      told = drawn;
+      tell(said);
+    };
+    return ({ at, of }) => {
+      now = { at, of };
+      const wait = drawn + DRAW_MS - Date.now();
+      if (wait <= 0 && drawing === null) draw();
+      else drawing ??= setTimeout(draw, Math.max(0, wait));
     };
   };
 

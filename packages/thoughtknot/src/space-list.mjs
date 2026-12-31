@@ -3,6 +3,7 @@
 // `app` is { configDir, spacesRoot, keyStore }: where the list and the folders are, and who keeps the app key.
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { LEVELS } from './ai-levels.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import {
@@ -90,12 +91,18 @@ function sealFor(app, { seal: _seal, ...list }) {
   }
 }
 
+const AGAIN_MS = 500;
+const PASSING = new Set(['EMFILE', 'ENFILE', 'EAGAIN', 'EBUSY', 'EINTR', 'ENOMEM']);
+
 /** Returns the list, or null when there is none. A damaged one, or one from a newer app, is refused. */
 export function readSpaceList(app) {
   let list;
   try {
     list = readJsonIfThere(listPath(app.configDir));
-  } catch {
+  } catch (err) {
+    // With too many files open, or a busy disk, nothing is wrong with the list.
+    if (PASSING.has(err?.code))
+      throw new Refusal('unavailable', "The list of workspaces can't be read now. Try again.");
     throw needsRepair('list', "The list of workspaces can't be read.");
   }
   if (list === null) return null;
@@ -210,6 +217,15 @@ export function addToSpaceList(app, entry) {
   return saveList(app, { ...list, spaces: [...list.spaces, entry] });
 }
 
+/** Takes out one that was only just made. Inside withListLock. */
+export function takeOutOfSpaceList(app, code) {
+  const list = requireSpaceList(app);
+  return saveList(app, {
+    ...withSpaceTakenFromAll(list, code),
+    spaces: list.spaces.filter((one) => one.code !== code),
+  });
+}
+
 /** Changes how one workspace looks in the list: `name` (sealed), `colour` or `symbol`. Inside withListLock. */
 export function saveLook(app, code, look) {
   const list = requireSpaceList(app);
@@ -301,34 +317,52 @@ export async function runAlone(app, code, { during, waitMs }, job) {
     throw err;
   }
   try {
-    const result = await job();
-    move(during, before === 'repair' ? 'ready' : before, result?.format);
+    let result;
+    try {
+      result = await job();
+    } catch (err) {
+      move(during, err?.isUnchanged ? before : 'repair');
+      throw err;
+    }
+    // The job is done. If this can't be saved now, the workspace is as after a crash, and that is put right by itself.
+    const end = () => move(during, before === 'repair' ? 'ready' : before, result?.format);
+    try {
+      end();
+    } catch {
+      // Often only another program that has the list for a moment.
+      await delay(AGAIN_MS);
+      // The list can have it already, and only the file in the folder was not written.
+      const entry = findSpace(requireSpaceList(app), code);
+      if (entry.state === during) end();
+      else if (!entry.first) writeSpaceFile(rootOf(entry, app.spacesRoot), entry);
+    }
     return result;
-  } catch (err) {
-    move(during, err?.isUnchanged ? before : 'repair');
-    throw err;
   } finally {
     release();
   }
 }
 
 /**
- * At a start: a workspace that says it is being updated or restored, with nobody doing it, was left by a crash. It is as it
+ * A workspace that says it is being updated or restored, with nobody doing it, was left by a crash. It is as it
  * was before, or as it is after: an update is one save in the database, and a restore swaps whole folders. Opening it
- * checks it again. Only one without a folder needs repair. Returns the codes.
+ * checks it again. Only one without a folder needs repair. Returns the codes. One that can't be settled now stays shut, and
+ * doesn't stop the others: `onFault` hears why. `isDue` leaves out one that may only just have started.
  */
-export function settleSpaceStates(app) {
+export function settleSpaceStates(app, { onFault = () => {}, isDue = () => true } = {}) {
   const left = [];
   for (const { code, first, state, was = 'repair' } of requireSpaceList(app).spaces) {
-    if (!DURING.includes(state)) continue;
-    const release = tryAlone(app.configDir, code);
-    if (!release) continue;
+    if (!DURING.includes(state) || !isDue(code)) continue;
+    let release = null;
     try {
+      release = tryAlone(app.configDir, code);
+      if (!release) continue;
       const isWhole = first || mendSwap(app.spacesRoot, code);
       changeSpaceState(app, code, { from: state, to: isWhole ? was : 'repair' });
       left.push(code);
+    } catch (err) {
+      onFault(err);
     } finally {
-      release();
+      release?.();
     }
   }
   return left;

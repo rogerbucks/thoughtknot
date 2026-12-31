@@ -9,6 +9,7 @@ import { mapRows } from './note-screen-map.js';
 import { placeRows } from './note-boxes-panel.js';
 import { orderRows } from './note-screen-order.js';
 import { canTakeItems, placesOf, whereItIs } from './note-screen-used.js';
+import { copyRowFor } from './spaces-copy.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { itemCount, quoted, untitled } from './common-words.js';
@@ -217,11 +218,17 @@ export function canMove(ctx, nodes) {
   return Boolean(ctx.userApi()) && nodes.length > 0 && !nodes.some(cannot);
 }
 
+/** To another workspace, which is also where a whole topic can go. */
+function otherSpaceRow(ctx, body, { target, nodes }) {
+  const row = copyRowFor(ctx, nodes);
+  if (row) body.appendChild(menuRow(ctx.doc, { key: `${target}-workspace`, ...row }));
+}
+
 /** The rows for moving. `places` are the stored places of the items in `from`, and there are none for an area's own. */
 export function moveRows(ctx, body, { target, run, ...shown }) {
   const { doc } = ctx;
   const { nodes } = shown;
-  if (!canMove(ctx, nodes)) return;
+  if (!canMove(ctx, nodes)) return void otherSpaceRow(ctx, body, { target, nodes });
   const what = placed(ctx, shown);
   const { places, from, onlyAlso } = what;
   if (target !== 'note') {
@@ -241,6 +248,7 @@ export function moveRows(ctx, body, { target, run, ...shown }) {
       chooseNote(ctx, body, what, { keep: true, run }),
     );
   }
+  otherSpaceRow(ctx, body, { target, nodes });
   const up = places.length > 0 ? noteAbove(ctx, from) : null;
   if (!up?.note || nodes.some((n) => n.id === up.note.id)) return;
   row('move-out', say('moveOut'), say('beside', { note: quoted(nodeOf(ctx.local, from)) }), () =>

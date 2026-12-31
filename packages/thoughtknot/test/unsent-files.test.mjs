@@ -382,3 +382,30 @@ test('both apps store a recording before Private locks and before signing out', 
     /isAtWork: \(\) => unsent\.isBusy\(\) \|\| isAtWork\(\),\s+files: \(\) => unsent\.allOver\(\),/,
   );
 });
+
+test('while it locks or signs out the whole page is out of sight, until nothing covers it any more', () => {
+  const page = makePage();
+  const files = createUnsent();
+  const isOutOfSight = () => 'tkCovered' in page.doc.body.dataset;
+  const locked = files.cover(page.doc, 'lock');
+  assert.equal(isOutOfSight(), true);
+  const signedOut = files.cover(page.doc, 'signOut');
+  locked();
+  assert.equal(isOutOfSight(), true, 'signing out still waits');
+  files.hold({
+    doc: page.doc,
+    file: voice('Diary.webm'),
+    why: 'It is locked.',
+    isPrivate: true,
+    isOnly: true,
+    again: async () => {},
+  });
+  assert.doesNotMatch(page.words(), /Diary/);
+  signedOut();
+  assert.equal(isOutOfSight(), false);
+
+  // The page and its styles name it in the same way.
+  const css = fs.readFileSync(new URL('../web/save-sign.css', import.meta.url), 'utf8');
+  const [, rule] = /((?:^body\[data-tk-covered\][^{]*)\{\s*visibility: hidden !important;\s*\})/m.exec(css) ?? [];
+  assert.match(rule ?? '', /> :not\(\.tk-closing, \.tk-unsent\),\n.*> :not\(\.tk-closing, \.tk-unsent\) \* \{/);
+});

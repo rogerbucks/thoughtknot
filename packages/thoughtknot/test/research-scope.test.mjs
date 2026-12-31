@@ -1,6 +1,7 @@
 // One research area choice for every research screen, and counts that match the screen (#3336).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { useRegion } from '../web/region.js';
 import { evaluateFocusFilter } from '../web/focus-filter.js';
 import {
   ALL_AREAS,
@@ -90,7 +91,8 @@ function show(local, filter, activeId = local.activeContainerId) {
   return { ...out, drawn: [...drawn].sort() };
 }
 
-test('the area picker offers All research first, and General for the starter area', () => {
+test('the area picker offers All research first, and General for the starter area', (t) => {
+  t.after(() => useRegion({}));
   const topics = [
     { id: 'workspace-main', name: 'Main Studio' },
     { id: 'garden', name: 'Garden plan' },
@@ -100,6 +102,11 @@ test('the area picker offers All research first, and General for the starter are
     ['workspace-main', 'General'],
     ['garden', 'Garden plan'],
   ]);
+  // Its name is stored in English, and shown in the user's language.
+  assert.deepEqual(buildAreaOptions([{ id: 'workspace-main', name: 'General' }])[1], ['workspace-main', 'General']);
+  useRegion({ language: 'en-XA' });
+  assert.match(buildAreaOptions([{ id: 'workspace-main', name: 'General' }])[1][1], /^\[Géñérál/);
+  assert.equal(buildAreaOptions([{ id: 'workspace-main', name: 'My home' }])[1][1], 'My home');
   assert.equal(saveAreaFor('garden', topics), 'garden');
   assert.equal(saveAreaFor(ALL_AREAS, topics), 'workspace-main', 'new records always get a real area');
   assert.equal(inScope({ topic: 'cycling' }, 'garden'), false);

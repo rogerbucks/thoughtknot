@@ -355,6 +355,7 @@ function runHostAuthBarSmokeInVm(html, label, failures, { expectVisible = false 
     window: win,
     el,
     setStatus() {},
+    say: (key) => key,
     clearSessionData() {},
     renderAll() {},
     callTool: async () => ({}),

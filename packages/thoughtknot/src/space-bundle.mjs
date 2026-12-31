@@ -35,6 +35,17 @@ export function broadcasterTo(clients) {
   };
 }
 
+/** Does each step, also after one that failed. `onFault` hears of those. */
+export function inTurn(onFault, steps) {
+  for (const step of steps) {
+    try {
+      step();
+    } catch (err) {
+      onFault(err);
+    }
+  }
+}
+
 export function endAll(clients) {
   for (const client of clients) client.end();
   clients.clear();
@@ -136,14 +147,17 @@ export function makeBundle(space, shared) {
     running: 0,
     usedAt: Date.now(),
     close() {
-      copyCheck.stop();
-      endAll(sseClients);
-      unsubscribe();
-      coordinator.stopDataVersionPolling();
-      store.lockPrivate();
-      rpc.close();
-      store.close();
-      space.close();
+      const onFault = (err) => shared.problems?.record('closing a workspace', err);
+      inTurn(onFault, [
+        () => copyCheck.stop(),
+        () => endAll(sseClients),
+        () => unsubscribe(),
+        () => coordinator.stopDataVersionPolling(),
+        () => store.lockPrivate(),
+        () => rpc.close(),
+        () => store.close(),
+        () => space.close(),
+      ]);
     },
   };
 }

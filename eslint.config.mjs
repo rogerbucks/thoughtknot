@@ -2,7 +2,6 @@
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import { wordListFilled, wordListInSight, wordsInAList } from './scripts/loose-words.mjs';
-import { WORDS_TO_MOVE } from './scripts/words-to-move.mjs';
 
 const NODE_GLOBALS = {
   AbortController: 'readonly',
@@ -110,7 +109,6 @@ export default defineConfig([
   {
     // Words that a person reads come from a word list, so they can be translated (#3470).
     files: ['packages/thoughtknot/web/**/*.js'],
-    ignores: WORDS_TO_MOVE.map((file) => `packages/thoughtknot/web/${file}`),
     rules: { 'thoughtknot/words-in-a-list': 'error' },
   },
   {

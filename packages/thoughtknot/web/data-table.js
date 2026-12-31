@@ -16,6 +16,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('dataView', {
   table: '{title}, a table. Press Enter or an arrow to go in, and Escape to come out.',
   openRow: 'Row {n}: open it',
+  openNoted: 'Row {n}, which has a note: open it',
 });
 
 /** Rows drawn above and below what is in sight, so that a small move shows no gap. */
@@ -57,10 +58,11 @@ function drawRow(view, i) {
   const first = mk(doc, 'td', 'tk-dt-n');
   const open = barButton(doc, {
     key: `data-row-${model.id}|${view.nth}|${i}`,
-    label: say('openRow', { n: i + 1 }),
+    label: say(row?.note ? 'openNoted' : 'openRow', { n: i + 1 }),
     text: region().number(i + 1),
     run: () => {},
   });
+  if (row?.note) open.classList.add('has-note');
   open.tabIndex = -1;
   open.dataset.panel = 'data-row';
   open.dataset.each = '1';

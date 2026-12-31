@@ -16,6 +16,7 @@ import {
   nameOfEffect,
   paceNames,
 } from './note-timeline-fx.js';
+import { kindOfItem } from './note-item-effects.js';
 import { renderInkBar } from './note-ink-bar.js';
 import { renderInkEffect } from './note-ink-effect-edit.js';
 import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
@@ -349,9 +350,10 @@ function renderItem(ctx, tl, item) {
   ask.className = 'tk-tl-ask';
   const buttons = mk(doc, 'div', 'tk-tl-choices');
   const hasInk = countLines(ctx, item.id) > 0;
+  const its = item.isInk ? null : kindOfItem(ctx.ui.treeHost, item.id);
   const ready = mk(doc, 'div', 'tk-tl-choices');
   for (const [name, effect] of Object.entries(EFFECTS)) {
-    if (effect.needsInk ? !hasInk : item.isInk) continue;
+    if (effect.needsInk ? !hasInk : item.isInk || (effect.isFor && !effect.isFor.includes(its))) continue;
     const run = () => void addEffect(ctx, tl, item, name);
     (effect.isReady ? ready : buttons).append(
       barButton(doc, { key: `tl-fx-${name}`, label: effectName(name), text: effectName(name), cls: 'tk-tl-fx', run }),

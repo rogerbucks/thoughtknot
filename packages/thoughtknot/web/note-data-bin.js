@@ -12,6 +12,9 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('dataBin', {
   rows: { one: '{count} row of {table}', other: '{count} rows of {table}' },
+  named: '{name}, a row of {table}',
+  namedMore: { one: '{name} and {count} more row of {table}', other: '{name} and {count} more rows of {table}' },
+  withNotes: { one: '{what}, with a note', other: '{what}, with {count} notes' },
   column: 'The column {name} of {table}',
   removed: 'Removed {day}.',
   removedByAi: 'Removed {day} by an AI tool.',
@@ -41,7 +44,14 @@ const say = wordsFor('dataBin', {
 
 const whatOf = (part) => {
   const table = part.title || untitled();
-  return part.kind === 'rows' ? say('rows', { count: part.count, table }) : say('column', { name: part.name, table });
+  if (part.kind !== 'rows') return say('column', { name: part.name, table });
+  const { count, name, notes } = part;
+  const rows = !name
+    ? say('rows', { count, table })
+    : count === 1
+      ? say('named', { name, table })
+      : say('namedMore', { name, count: count - 1, table });
+  return notes > 0 ? say('withNotes', { what: rows, count: notes }) : rows;
 };
 
 /** One entry in the Bin: all rows that one change removed, or a column. */

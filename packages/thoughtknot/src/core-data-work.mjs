@@ -2,6 +2,7 @@
 // changed, and is the only place that changes the rows and columns of a data table.
 import { areFullColumns, columnNumber } from './core-repo-dataset-columns.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
+import { moveNotes } from './core-data-notes.mjs';
 import { goneUpTo } from './core-data-empty.mjs';
 import { LIMITS, binIndex, dataTable, isShown, sizeOf } from './core-data-store.mjs';
 import { ChangeWriter, Writers, getSetting, isByUser, isSame, setSetting } from './core-data-log.mjs';
@@ -207,6 +208,14 @@ export class TableWork {
     this.count('cells', cells.length);
   }
 
+  /** Which note a row has. */
+  setNote(row, before, after) {
+    if (before === after) return;
+    this.sql(`UPDATE ${this.table} SET note_id = ?, rev = rev + 1 WHERE row_id = ?`).run(after, row);
+    this.writer.add({ t: 'note', row, before, after });
+    this.count(after === null ? 'notes_off' : 'notes');
+  }
+
   /** Keeps which cells this call was about. Undo must know when one of them was changed twice. */
   edited(rows, cols) {
     const isAgain = (one) => !one.cols.isDisjointFrom(cols) && !one.rows.isDisjointFrom(rows);
@@ -269,23 +278,26 @@ export class TableWork {
     const where = was === 'any' ? 'hidden_by > ?' : 'hidden_by IS ?';
     const args = was === 'any' ? [this.gone] : [was];
     const find = this.sql(
-      `SELECT row_id, hidden_by FROM ${this.table} WHERE row_id BETWEEN ? AND ? AND ${where} ORDER BY row_id`,
+      `SELECT row_id, hidden_by, note_id FROM ${this.table} WHERE row_id BETWEEN ? AND ? AND ${where} ORDER BY row_id`,
     );
     const set = this.sql(
       `UPDATE ${this.table} SET hidden_by = ?, rev = rev + 1 WHERE row_id BETWEEN ? AND ? AND ${where}`,
     );
     const runs = [];
+    const notes = [];
     let changed = 0;
     for (const [from, to] of ranges) {
-      for (const { row_id: row, hidden_by: before } of find.all(from, to, ...args)) {
+      for (const { row_id: row, hidden_by: before, note_id: note } of find.all(from, to, ...args)) {
         const last = runs.at(-1);
         const isNext = last && last[1] === row - 1 && last[2] === before;
         if (isNext && row - last[0] < LIMITS.rows) last[1] = row;
         else runs.push([row, row, before, after]);
         changed += 1;
+        if (note !== null) notes.push([note, before, after]);
       }
       set.run(after, from, to, ...args);
     }
+    moveNotes(this.db, this.ctx, notes);
     this.taken.clear();
     if (runs.length > 0) this.writer.add({ t: 'marks', rows: runs });
     this.count(what, changed);

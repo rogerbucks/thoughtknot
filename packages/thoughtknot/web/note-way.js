@@ -38,23 +38,26 @@ export const isFromRight = (el) =>
 /** The arrow key as it would be in a note that is read from the left, so that what is next is next. */
 export const keyIn = (key, el) => (isFromRight(el) && { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }[key]) || key;
 
+/** Setting the same direction again would still make the browser work out how everything in it looks. */
+const turn = (el, way) => el.getAttribute('dir') !== way && el.setAttribute('dir', way);
+
 /** Turns the open note, and each note in it, to the way it is read. Or only `some` of them. */
 export function showWays(ctx, some = ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
   const { scroll, treeHost } = ctx.ui ?? {};
   // What scrolls, zooms or can be wider than the screen starts from the left, or its far side could not be reached.
-  scroll?.setAttribute('dir', 'ltr');
+  if (scroll) turn(scroll, 'ltr');
   // What is in it goes with the page, until a note has a way of its own.
-  if (isFromRight(scroll)) for (const el of treeHost.children) if (!el.dataset.way) el.setAttribute('dir', 'rtl');
+  if (isFromRight(scroll)) for (const el of treeHost.children) if (!el.dataset.way) turn(el, 'rtl');
   const byId = new Map(ctx.local.nodes.map((node) => [node.id, node]));
   for (const el of some) {
     const node = byId.get(el.dataset.nodeId);
     // A row of a table goes with its table, or its cells would not be under their columns.
     const way = node && el.tagName !== 'TR' && wayOfNote(ctx, node);
     // The places on a map are where the user put them, so only what is in the items turns.
-    for (const body of el.children) if (body.classList.contains('layout-body-spatial')) body.setAttribute('dir', 'ltr');
+    for (const body of el.children) if (body.classList.contains('layout-body-spatial')) turn(body, 'ltr');
     if (!way) continue;
-    el.dataset.way = way;
-    el.setAttribute('dir', way);
+    if (el.dataset.way !== way) el.dataset.way = way;
+    turn(el, way);
     if (optionsOf(ctx, node.id).way) turnWords(el, way);
   }
 }
@@ -81,7 +84,7 @@ function turnWords(el, way) {
     if (words.closest(ITEM) !== el) continue;
     for (const part of words.querySelectorAll(PARTS)) {
       if (part.closest(ITEM) !== el || part.tagName === 'PRE') continue;
-      part.setAttribute('dir', way);
+      turn(part, way);
       part.classList.add('tk-as-set');
     }
   }

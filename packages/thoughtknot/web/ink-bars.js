@@ -11,8 +11,12 @@ const LEAST = 100;
 /** How much of a bar Draw on and Rub out take when they are put in it. */
 const SHARE = 0.4;
 
-const isInk = (effect) => effect.cues.every((cue) => Object.hasOwn(NAME_OF, cue.props.ink?.kind));
-const partOf = (effect) => effect.cues[0].props.ink.part ?? null;
+/** Whether it is made of effects that can share a bar. */
+export const isInk = (effect) =>
+  effect.cues.every(({ props: { ink } }) => ink && (ink.item || Object.hasOwn(NAME_OF, ink.kind)));
+/** What it is about: all the ink there, a part of it, or the photo or the words of the item. */
+const partOf = ({ cues: [{ props }] }) => (props.ink.item ? true : (props.ink.part ?? null));
+export const nameFor = ({ ink, fx }) => (ink.item ? fx?.name : NAME_OF[ink.kind]);
 const isOnSame = (a, b) => isInk(b) && a.target === b.target && partOf(a) === partOf(b);
 const apart = (a, b) => Math.max(0, a.at - b.end, b.at - a.end);
 const change = (cue, patch) => ({ id: cue.id, expected_rev: cue.rev, patch });
@@ -35,7 +39,7 @@ export const joinBars = (effect, other) => ({
 
 /** Gives each effect in a bar a bar of its own, at the time it has. */
 export const splitBar = (effect) => ({
-  update: effect.cues.map((cue) => named(cue, { id: newId('fx'), name: NAME_OF[cue.props.ink.kind] })),
+  update: effect.cues.map((cue) => named(cue, { id: newId('fx'), name: nameFor(cue.props) })),
 });
 
 export const onlyThis = (effect, id) => ({
@@ -44,7 +48,9 @@ export const onlyThis = (effect, id) => ({
 
 /** The effects that are not in a bar yet. */
 export const missingIn = (effect) =>
-  Object.keys(NAME_OF).filter((kind) => !effect.cues.some((cue) => cue.props.ink.kind === kind));
+  effect.cues[0].props.ink.item
+    ? []
+    : Object.keys(NAME_OF).filter((kind) => !effect.cues.some((cue) => cue.props.ink.kind === kind));
 
 /** When an effect that is put in a bar goes: Draw on first, Rub out last, and any other all along. */
 export function placeIn({ at, end }, kind) {
@@ -63,16 +69,17 @@ export function addTo(effect, made) {
   return { create: [{ ...made, ...placeIn(effect, ink.kind), props_json }] };
 }
 
-/** Makes a bar longer or shorter, and every start and length in it in proportion. Null when one would be too short. */
+/** Makes a bar longer or shorter, and every start and length in it in proportion. Null when nothing can get shorter. */
 export function stretch(effect, by) {
   const long = effect.end - effect.at;
   const times = (long + by) / long;
   const next = effect.cues.map((cue) => ({
     cue,
     at_ms: effect.at + Math.round((cue.at_ms - effect.at) * times),
-    duration_ms: Math.round(cue.duration_ms * times),
+    duration_ms: Math.max(LEAST, Math.round(cue.duration_ms * times)),
   }));
-  if (!(times > 0) || next.some((one) => one.duration_ms < LEAST)) return null;
+  const isSame = next.every((one) => one.at_ms === one.cue.at_ms && one.duration_ms === one.cue.duration_ms);
+  if (!(times > 0) || isSame) return null;
   return { update: next.map(({ cue, ...patch }) => change(cue, patch)) };
 }
 

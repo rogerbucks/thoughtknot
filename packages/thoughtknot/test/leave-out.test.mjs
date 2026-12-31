@@ -11,7 +11,7 @@ import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
-import { logRevision } from '../src/core-revisions.mjs';
+import { compactRevisions, logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
 import { addReminder, listReminders } from '../src/reminders.mjs';
 import { answerWithout } from '../src/leave-out.mjs';
@@ -495,6 +495,13 @@ test('the history of a note keeps back what was marked private, also once that p
     assert.match(text, /quoll/);
   }
   assert.match((await call('thoughtknot_search', { query: 'bandicoot' }, {})).text, /log/);
+  // Merging the two entries puts the words in the later one, which was read before.
+  assert.equal(
+    compactRevisions(researchDb, { olderThanIso: '2999-01-01T00:00:00.000Z', keepNewest: 0 }).deletedRows,
+    1,
+  );
+  assert.match(await read({ isSignedIn: true }), /numbat/);
+  assert.doesNotMatch(await read({}), /numbat/);
 });
 
 test('a vault from before data tables still answers', (t) => {

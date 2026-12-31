@@ -3,6 +3,7 @@
 // until the user says where it belongs.
 
 import { drawMarks, placeOfRange, wordsIn } from './drawn-words.js';
+import { findBy } from './list-index.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { CONTROL, ITEM } from './note-screen-pick.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
@@ -33,7 +34,7 @@ const words = wordsFor('noteScreenHighlights', {
 const SHOWN_MS = 10_000;
 /** How long the selection has to stay the same before the bar comes. */
 const REST_MS = 150;
-const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
+const nodeOf = (local, id) => findBy(local.nodes, 'id', id).find((n) => !n.deleted_at) ?? null;
 /** Highlights, and drawings and comments on words, which move with them in the same way. */
 export const allMarksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
 export const marksOf = (local, id) => allMarksOf(local, id).filter((one) => !one.drawing && !one.comment && !one.plan);
@@ -195,8 +196,8 @@ function listed(ctx, node) {
 
 /** Everything that is shown in a note, also in the notes in it. */
 function itemsIn(local, id, found = new Set([id])) {
-  for (const p of local.placements) {
-    if (p.deleted_at || p.parent_id !== id || found.has(p.child_id)) continue;
+  for (const p of findBy(local.placements, 'parent_id', id)) {
+    if (p.deleted_at || found.has(p.child_id)) continue;
     found.add(p.child_id);
     itemsIn(local, p.child_id, found);
   }

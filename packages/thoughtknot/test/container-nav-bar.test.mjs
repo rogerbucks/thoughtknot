@@ -12,6 +12,8 @@ import {
   stepZoom,
 } from '../web/container-nav-bar.js';
 import { renderContainerTree } from '../web/container-renderer.js';
+import { useRegion } from '../web/region.js';
+import { wordsFor } from '../web/words.js';
 
 const WEB_DIR = path.resolve(new URL('../web', import.meta.url).pathname);
 
@@ -438,4 +440,32 @@ test('a section is a heading over the same items, and a layout this app does not
   assert.match(draw('section', 'flow').outline, /is-group.*"H3","tk-container-title","Group"/);
   assert.match(plain.outline, /Group.*Note a.*Note b/);
   assert.match(draw('section', 'mindmap').outline, /Group.*Note a.*Note b/);
+});
+
+test('a bar that stays gets its names, its legend and its hints again when the language changes', (t) => {
+  t.after(() => useRegion({}));
+  useRegion({ language: 'en-AU' });
+  const say = wordsFor('navRenameTest', { board: 'Board', select: 'Select', pan: 'Drag to move' });
+  const nav = createContainerNavBar({
+    doc: makeFakeDoc(),
+    initialZoom: 1.5,
+    isFullscreen: true,
+    words: () => ({ label: say('board'), legend: [{ symbol: 'x', label: say('select') }], hints: [say('pan')] }),
+  });
+  const { zoomIn, zoomPct, fit, fullscreen } = nav.buttons;
+  const texts = (el) => [el.textContent, ...el.children.flatMap(texts)].join(' ');
+  assert.equal(nav.el.getAttribute('aria-label'), 'Board navigation');
+  assert.equal(fit.textContent, 'Fit');
+  assert.equal(fullscreen.title, 'Exit full screen');
+  assert.equal(nav.rename(), false, 'nothing changed');
+
+  useRegion({ language: 'en-XA' });
+  assert.equal(nav.rename(), true);
+  assert.match(nav.el.getAttribute('aria-label'), /Bóárd.*ñávígátíóñ/);
+  for (const button of [zoomIn, zoomPct, fit, fullscreen]) assert.match(button.getAttribute('aria-label'), /^\[/);
+  assert.match(fit.textContent, /^\[Fít/);
+  assert.match(fullscreen.title, /^\[Éxít/);
+  assert.match(zoomPct.textContent, /150/);
+  assert.match(texts(nav.popoverEl), /Šéléçt[\s\S]*Drág tó móvé/);
+  assert.doesNotMatch(texts(nav.popoverEl), /Select|Drag to move/);
 });

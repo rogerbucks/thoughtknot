@@ -18,6 +18,7 @@ import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { saveAppSettings, saveLanguage } from './settings-save.mjs';
 import { handlePrivateVaultRoutes } from './server-private-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
+import { LOST_MS } from './space-save-first.mjs';
 
 export { SESSION_COOKIE, issueSessionCookie, parseCookies, timingSafeEqualStr };
 
@@ -112,7 +113,7 @@ async function handleHostSettingsRoutes(ctx) {
 }
 
 export async function handleHostRoutes(ctx) {
-  const { req, res, method, pathname, sess, store, sqlcipherAdapter, sseClients, getSetupStatus } = ctx;
+  const { req, res, method, pathname, url, sess, store, sqlcipherAdapter, sseClients, getSetupStatus } = ctx;
   if (await handleHostPasskeyRoutes(ctx)) return true;
   if (await handleHostSettingsRoutes(ctx)) return true;
   if (method === 'GET' && pathname === '/api/status') {
@@ -139,7 +140,12 @@ export async function handleHostRoutes(ctx) {
       connection: 'keep-alive',
     });
     res.write(`data: ${JSON.stringify({ type: 'connected' })}\n\n`);
+    // A window says who it is, so that the answer of one never counts for another (space-save-first.mjs).
+    res.windowName = (url.searchParams.get('by') ?? '').slice(0, 64);
     sseClients.add(res);
+    // For a moment it is known which window went away. It is not gone when it comes back.
+    sseClients.left ??= new Map();
+    sseClients.left.delete(res.windowName);
     // Live updates end with the sign-in that they came with.
     sess.live.add(res);
     const over = setTimeout(() => res.end(), sess.expiresAt - Date.now());
@@ -148,6 +154,8 @@ export async function handleHostRoutes(ctx) {
       clearTimeout(over);
       sess.live.delete(res);
       sseClients.delete(res);
+      for (const [name, at] of sseClients.left) if (Date.now() - at >= LOST_MS) sseClients.left.delete(name);
+      if (res.windowName) sseClients.left.set(res.windowName, Date.now());
     });
     return true;
   }

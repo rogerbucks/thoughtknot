@@ -2,6 +2,7 @@
 // layout by its name, a colour as a colour, and when things move on a timeline. The words beside a picture say the same.
 
 import { layoutName } from './layout-picker.js';
+import { playButton } from './note-play-change.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { clock, nameOfEffect } from './note-timeline-fx.js';
 import { region } from './region.js';
@@ -166,9 +167,10 @@ const drawOrder = (doc, { moves, count }) => {
 };
 
 /** When an effect runs, before and after, on one scale. */
-function drawTiming(doc, { items }) {
+function drawTiming(doc, { items }, _words, ctx) {
   const longest = Math.max(1, ...items.flatMap((one) => [one.was?.end ?? 0, one.now?.end ?? 0]));
-  return items.map(({ title, was, now }) => {
+  return items.map((item, i) => {
+    const { title, was, now } = item;
     const box = mk(doc, 'div', 'tk-look-timing');
     if (title) box.append(mk(doc, 'p', 'tk-bin-title', title));
     for (const [when, one, cls] of [
@@ -188,6 +190,7 @@ function drawTiming(doc, { items }) {
       }
       box.append(line, bar);
     }
+    box.append(...playButton(ctx, item, i));
     return box;
   });
 }
@@ -219,10 +222,11 @@ const KINDS = {
 export const saysLook = ({ look, was, now }) => Boolean(was || now || Object.hasOwn(KINDS, look?.kind ?? ''));
 
 /** One part of a change that is about the look. */
-export function drawLook(doc, { look, was, now }) {
+export function drawLook(ctx, { look, was, now }) {
+  const { doc } = ctx;
   if (Object.hasOwn(KINDS, look?.kind ?? '')) {
     const more = look.more > 0 ? [mk(doc, 'p', 'tk-nm-note', say('more', { count: look.more }))] : [];
-    return [...KINDS[look.kind](doc, look, { was, now }), ...more];
+    return [...KINDS[look.kind](doc, look, { was, now }, ctx), ...more];
   }
   return [drawTracked(doc, was, now)];
 }

@@ -270,6 +270,7 @@ function createShow(ctx) {
     const was = [ui.scroll.scrollLeft, ui.scroll.scrollTop];
     Object.assign(show, { was, wasAt: player.currentTimeMs, noteId: local.activeContainerId });
     hostEl.classList.add('is-show');
+    ui.showBar.setAttribute('aria-label', say('presenting'));
     ui.showBar.hidden = false;
     show.set({ how });
     ctx.timeline.redraw();
@@ -433,7 +434,6 @@ export function createPresenting(ctx, screen, add) {
   add('showTitle', 'tk-show-title').hidden = true;
   add('showBar', 'tk-show-bar').hidden = true;
   ui.showBar.setAttribute('role', 'toolbar');
-  ui.showBar.setAttribute('aria-label', say('presenting'));
   screen.fill.present = () => fillPresent(ctx);
   ctx.screen ??= screen;
   ctx.show = createShow(ctx);

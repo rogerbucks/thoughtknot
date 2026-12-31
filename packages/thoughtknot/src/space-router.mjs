@@ -89,13 +89,15 @@ const onlyForWindow = (tool) => ({ ...tool, _meta: { ...tool._meta, ui: { visibi
 
 /** What the window's own tools do. The others change notes. */
 const SNAPSHOT = 'thoughtknot_app_snapshot';
-const WINDOW_READS = [SNAPSHOT, 'thoughtknot_app_language', 'thoughtknot_problem'];
-const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key');
+/** A backup changes nothing in the notes, so it is no more than looking. */
+const WINDOW_READS = [SNAPSHOT, ...words('app_language problem backup_status backup_now')];
+const WINDOW_UPKEEP = words('test_connection change_fastmail_key');
 
 /** For what `kindOfWork` doesn't know: a tool of the window, or a route that only the window uses, such as the Bin. */
 function kindOfClick(tool, { collection, action }) {
   if (tool === 'thoughtknot_core_request') {
-    return { action: 'change', jobs: ['research', 'write', 'tables', 'upkeep'] };
+    // It can be any kind, so a "no" to one of them counts. Only the likely ones are asked about.
+    return { action: 'change', jobs: ['research', 'write', 'tables'], alsoNo: ['upkeep'] };
   }
   if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
   if (WINDOW_READS.includes(tool)) return { action: 'read', jobs: ['research'] };
@@ -107,8 +109,8 @@ function kindOfClick(tool, { collection, action }) {
 }
 
 /**
- * The same for a call with the window's pass. A click there needs no OK, but the pass proves nothing, so it gives nothing
- * that the user said no to, and no finance without a yes.
+ * The same for a call with the window's pass. The assistant beside it can have read the pass, so it proves nothing: what
+ * needs the user's OK needs it here too.
  */
 function checkWindow(connection, entry, tool, args) {
   const known = kindOfWork(tool, args) ?? kindOfClick(tool, args);
@@ -118,8 +120,9 @@ function checkWindow(connection, entry, tool, args) {
   const kind = isByType && known ? { ...known, jobs: known.jobs.filter((job) => job !== 'finance') } : known;
   if (!kind) throw new Refusal('forbidden', REFUSED);
   const { answer, jobs } = answerFor(connection, entry, kind);
-  if (answer === 'no') throw new Refusal('forbidden', REFUSED);
-  if (jobs.includes('finance')) throw needsOkay(['finance']);
+  const all = { action: kind.action, jobs: [...kind.jobs, ...(kind.alsoNo ?? [])] };
+  if (answer === 'no' || answerFor(connection, entry, all).answer === 'no') throw new Refusal('forbidden', REFUSED);
+  if (answer === 'ask') throw needsOkay(jobs);
   const hasFinance = answerFor(connection, entry, { action: 'read', jobs: ['finance'] }).answer === 'yes';
   return { action: kind.action, leaveOut: hasFinance ? [] : ['finance'] };
 }
@@ -180,7 +183,7 @@ const THE_LIST_TOOL = Object.freeze({
 /**
  * `readList` gives the sealed list as it is now, or throws. `nameOf` gives the name of a workspace. `find` says who has
  * a secret. `run(entry, fn, connection)` calls `fn` with the tools of one workspace: `{ handleRequest, canLeaveOut }`, and
- * holds the workspace until it is done. `onAsk` hears what the user has to say yes to: `{ id, code, jobs }`.
+ * holds the workspace until it is done. `onAsk` hears what the user has to say yes to: `{ id, code, jobs, mark }`.
  */
 export function createSpaceRouter({ readList, nameOf, run, find = findConnection, onAsk = () => {} }) {
   /** Read for every message, because the user can change it at any time. */
@@ -261,7 +264,12 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     const { connection, spaces, isPlain } = seen;
     if (spaces.length === 0) return refuse(msg, REFUSED);
     if (!isPlain && msg.params?.name === LIST_TOOL) {
-      const workspaces = await namesOf(seen);
+      const found = await namesOf(seen);
+      // One can have been taken back while the others were opened.
+      const now = look(secret);
+      const left = now.connection?.id === connection.id ? now.spaces.map(({ code }) => code) : [];
+      const workspaces = found.filter((one) => left.includes(one.in));
+      if (workspaces.length === 0) throw new Refusal('forbidden', REFUSED);
       const text = workspaces.map((one) => `${one.name}: ${one.in}`).join('\n');
       return answerTo(msg, { ...textOf(text), structuredContent: { workspaces } });
     }
@@ -273,7 +281,8 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     try {
       checked = check(connection, entry, name, args);
     } catch (err) {
-      if (err.jobs) onAsk({ id: connection.lineId ?? connection.id, code: entry.code, jobs: err.jobs });
+      const { lineId, id, tokenMark: mark } = connection;
+      if (err.jobs) onAsk({ id: lineId ?? id, code: entry.code, jobs: err.jobs, ...(mark ? { mark } : {}) });
       throw err;
     }
     const { action, leaveOut } = checked;
@@ -294,7 +303,8 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
         if (!leaveOut.every((job) => tools.canLeaveOut?.includes(job))) throw new Refusal('forbidden', REFUSED);
         const options = { givenName: connection.name || null, leaveOut };
         const ask = () => askingBeforeSaves(stillMay, () => tools.handleRequest(inner, options));
-        return spaces.length > 1 ? checkedFirst(ask) : ask();
+        // Also when it was started for only one of them now: it can have read another one before.
+        return spaces.length > 1 || connection.hasOthers ? checkedFirst(ask) : ask();
       },
       connection,
     );
