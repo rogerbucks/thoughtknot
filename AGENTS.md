@@ -23,7 +23,7 @@ Every UI change must update the Antigravity app in the same PR — never land br
 changes (target: one shared UI, see #3161).
 
 Every new or changed screen follows the [screen standard](docs/design/ui-standard.md): accessibility, text size and shared
-parts.
+parts. What each ship holds, and what still waits for Roger, is in the [roadmap](docs/design/roadmap.md).
 
 ## Board card
 

@@ -2,6 +2,7 @@
 // key, and by letting go of a drag between two items. A note that is sorted stops being sorted and keeps the order that
 // was on the screen. Each is one step of Undo.
 
+import { isShownInWords } from './note-embed-line.js';
 import { sortOf, sortedBy } from './note-options.js';
 import { alongWith, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -28,13 +29,15 @@ export const isInOrder = (el) =>
 /** The elements of the items that a note on the screen shows, without what is inside those. */
 export const itemsOf = (el) =>
   [...el.querySelectorAll(ITEM)].filter(
-    (one) => one.parentElement?.closest(ITEM) === el && one.getClientRects?.().length !== 0,
+    (one) => one.parentElement?.closest(ITEM) === el && !isShownInWords(one) && one.getClientRects?.().length !== 0,
   );
 
 /** The ids of all items that a note shows, also of those that show as a link because they are elsewhere on the screen. */
 const shownIn = (el) =>
   [...el.querySelectorAll(`${ITEM}, [data-chip-for]`)]
-    .filter((one) => one.parentElement?.closest(ITEM) === el && one.getClientRects?.().length !== 0)
+    .filter(
+      (one) => one.parentElement?.closest(ITEM) === el && !isShownInWords(one) && one.getClientRects?.().length !== 0,
+    )
     .map((one) => one.dataset.nodeId ?? one.dataset.chipFor);
 
 /** The note on the screen. The list of items that are in no area is not a note, so it has no order to change. */
@@ -112,8 +115,8 @@ export function orderFor(ctx, frame, ids) {
   return isOther ? null : (spotFor(ctx, frame, { after: ids[0] }, ids).order ?? null);
 }
 
-/** Changes the order of items in the note they are in. */
-export async function putInOrder(ctx, { nodes, places: picked, from }, frame, spot) {
+/** Changes the order of items in the note they are in. `kept` is what else changes with their places in the same step. */
+export async function putInOrder(ctx, { nodes, places: picked, from, kept }, frame, spot) {
   const { doc, hostEl, local } = ctx;
   const own = nodes.map((n) => n.id);
   const ids = movingIn(ctx, frame, own, spot);
@@ -132,6 +135,7 @@ export async function putInOrder(ctx, { nodes, places: picked, from }, frame, sp
     items: ids.filter((id) => !placed.has(id)),
     last: own[0],
     ...spotFor(ctx, frame, spot, ids),
+    ...(kept?.length > 0 ? { kept } : {}),
   };
   const isSorted = sortOf(ctx, from).length > 0;
   if (isSorted) body.sorted = sortedBy(ctx, from);
@@ -179,7 +183,7 @@ function stepOf(ctx, frame, ids, way) {
 }
 
 /** A long note is drawn in several steps. A press waits until its items are there. */
-async function whenDrawn({ local }) {
+export async function whenDrawn({ local }) {
   for (let i = 0; i < 40 && local.renderer?._queue.length > 0; i += 1) await new Promise((go) => setTimeout(go, 25));
 }
 

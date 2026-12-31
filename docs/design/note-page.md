@@ -252,13 +252,8 @@ pens, captions and Lettering come with those parts.
 
 Each part is its own issue, reaches TEST first, and lands in the Antigravity app and the browser app together.
 
-| Ship | Parts                                                                                                                                |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 2    | Search in a note (#3437)                                                                                                             |
-| 3    | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document, pens, roles and themes (#3380, part 5) |
-| 4    | Placing things between paragraphs (#3459), footnotes and merged cells (#3456), size, turn and flip (#3455)                           |
-| 5    | Moving styles, and their link to the timeline (#3402)                                                                                |
-| 6    | Top to bottom (#3454)                                                                                                                |
+When each part comes is in [roadmap.md](roadmap.md), the one place for that. How pens, text styles and the format painter
+work is in [pen-styles.md](pen-styles.md).
 
 ## Still to settle
 

@@ -70,7 +70,7 @@ function createTimeline(ctx) {
 
   const paint = () => {
     const how = ctx.show?.how;
-    const isOn = (local.timelineOpen || how === 'moments') && how !== 'tour' && tl.data;
+    const isOn = (local.timelineOpen || how === 'moments') && !['tour', 'slides'].includes(how) && tl.data;
     const isShown = isOn && !tl.isAside;
     tl.inkId = local.ink.picked;
     const more = { inkId: tl.inkId, lit: ctx.show?.lit };

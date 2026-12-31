@@ -83,7 +83,7 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, coun
   box.append(head, mk(doc, 'p', 'tk-element-body', words), foot);
   box.onclick = (ev) => {
     ev?.stopPropagation?.();
-    callbacks.onSelect?.(id);
+    callbacks.onPick?.(id);
   };
   box.ondblclick = (ev) => {
     ev?.stopPropagation?.();
@@ -136,7 +136,7 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
     const bar = mk(doc, 'span', 'tk-chart-bar');
     bar.style.width = `${pct}%`;
     row.appendChild(bar);
-    row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.value)));
+    row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.text ?? pt.value)));
     row.onclick = () => callbacks.onSelect?.(pt.nodeId);
     list.appendChild(row);
   }

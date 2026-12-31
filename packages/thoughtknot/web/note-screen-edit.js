@@ -1,6 +1,8 @@
 // Changing the words of a note where they are read (#3374). The words are typed in an ordinary text box that takes the
 // place of the drawn ones. They are saved while the user types, and all of it is one step of Undo.
 
+import { placeOfSpot } from './drawn-words.js';
+import { piecesOf } from './markdown-body.js';
 import {
   bindBoxMarks,
   marksToSave,
@@ -320,7 +322,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   ctx.drawMarks();
   for (const el of [ctx.ui.itemBar, ctx.ui.sizer]) if (el) el.hidden = true;
   box.focus({ preventScroll: true });
-  const cursor = at === null ? box.value.length : placeInWords(box.value, at);
+  const cursor = at === null ? box.value.length : cursorAt(box.value, at);
   box.setSelectionRange(cursor, cursor);
   fit(edit);
   paintMarks(ctx, edit);
@@ -332,16 +334,38 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   return true;
 }
 
-/** The drawn words before the place that was pressed. */
-function wordsBefore(doc, drawn, { clientX: x, clientY: y }) {
+/**
+ * Where in the stored words a press was: `from` is the last place before it that is known, and `before` the drawn
+ * letters since then. What is shown inside the words has letters too, which are not in them.
+ */
+function spotOf(doc, drawn, { clientX: x, clientY: y }) {
   const spot = doc.caretPositionFromPoint?.(x, y);
   const old = spot ? null : doc.caretRangeFromPoint?.(x, y);
   const [node, offset] = spot ? [spot.offsetNode, spot.offset] : [old?.startContainer, old?.startOffset];
   if (!node || !drawn.contains(node)) return null;
+  const exact = placeOfSpot(drawn, node, offset);
+  if (exact !== null) return { from: exact, before: '' };
   const range = doc.createRange();
   range.setStart(drawn, 0);
   range.setEnd(node, offset);
-  return range.toString();
+  const isBefore = ({ node: one }) => range.intersectsNode(one);
+  const texts = piecesOf(drawn).map((one) => ({ ...one, end: one.at + one.node.textContent.length }));
+  const lines = [...drawn.querySelectorAll('.tk-embed')]
+    .filter((one) => one.closest('[data-words]') === drawn)
+    .map((one) => ({ node: one, at: Number(one.dataset.embedAt), end: null }));
+  const known = [...texts, ...lines].filter(isBefore).sort((a, b) => a.at - b.at);
+  const last = known.at(-1);
+  if (!last) return { from: 0, before: range.toString() };
+  range.setStartAfter(last.node);
+  range.setEnd(node, offset);
+  return { from: last.end, line: last.at, before: range.toString() };
+}
+
+/** The same place in the words of the box. After a line that shows something, it is counted from the end of that line. */
+function cursorAt(words, { from, line, before }) {
+  const end = words.indexOf('\n', line);
+  const start = Math.min(from ?? (end < 0 ? words.length : end), words.length);
+  return start + placeInWords(words.slice(start), before);
 }
 
 export function bindEditing(ctx) {
@@ -372,12 +396,14 @@ export function bindEditing(ctx) {
     clearTimeout(waiting);
     const drawn = ev.target.closest?.('[data-words]');
     if (!drawn || ev.target.closest(CONTROL) || ev.shiftKey || ev.ctrlKey || ev.metaKey || local.picked) return;
+    // Something shown inside the words is not a part of them.
+    if (ev.target.closest('.tk-embed') !== drawn.closest('.tk-embed')) return;
     const el = drawn.closest(ITEM);
     const id = el?.dataset.nodeId;
     const isOpen = id === local.activeContainerId;
     if (!isOpen && local.selectedNodeId !== id) return;
     if (!canEditWords(ctx, nodeOf(local, id)) || String(doc.getSelection?.() ?? '')) return;
-    const at = wordsBefore(doc, drawn, ev);
+    const at = spotOf(doc, drawn, ev);
     const go = () => void startEditing(ctx, id, { key: drawn.dataset.words, el, at });
     waiting = setTimeout(go, isOpen ? 0 : DOUBLE_MS);
   });

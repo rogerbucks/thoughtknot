@@ -1,0 +1,257 @@
+// Something else shown inside the words of a note (#3459): the original itself, in a view that belongs to the place. A
+// change made in it changes the original. The line it stands for is in `note-embed-line.js`.
+
+import { renderExternalRefCard } from './altitude-and-media-ui.js';
+import { renderChartLayout } from './container-render-views.js';
+import { getLayout } from './layout-registry.js';
+import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { canHaveFields, isNumberKind, readValue } from './field-values.js';
+import { embedPlace } from './note-embed-line.js';
+import { inWords, isShort, rawOf } from './note-fields-data.js';
+import { showRules } from './note-colours.js';
+import { showGroups } from './note-groups-view.js';
+import { arrangeNote, columnsOf, leftIn } from './note-options.js';
+import { barButton, icon, mk } from './note-screen-menus.js';
+import { ITEM } from './note-screen-pick.js';
+import { putBack } from './note-screen-remove.js';
+import { renderNoteTable } from './note-table.js';
+import { makeTreeCallbacks } from './stage2-workspace-actions.js';
+import { wordsFor } from './words.js';
+
+const PLACE = '.tk-embed';
+/** What is shown inside something that is shown. Deeper than this it is a line that opens it. */
+const MOST_DEEP = 2;
+/** A note with more than these still opens quickly, because the rest are lines too. */
+const MOST = 40;
+/** Rows of the same item in the other tables of a screen are told apart by a number, which starts here for each place. */
+const COPIES = 1000;
+
+const say = wordsFor('embed', {
+  open: 'Open "{title}"',
+  untitled: 'Untitled',
+  asCard: '{title}, shown in this note',
+  asTable: '{title}, shown as a table',
+  asChart: '{title}, shown as a chart',
+  held: { one: '{count} item in it', other: '{count} items in it' },
+  left: '{left} of {all} shown',
+  none: 'Nothing here matches the filter of that note.',
+  empty: 'Nothing is in this note yet.',
+  short: 'Not all of its items are here, because there are so many notes.',
+  noNumbers: 'A chart needs numbers. Give its items a field with a number.',
+  looking: 'Looking for this note...',
+  gone: '"{title}" was deleted.',
+  bringBack: 'Bring it back',
+  missing: "This can't be shown here. It may be in your other set of notes, or be gone for good.",
+  failed: "This can't be shown now. {why}",
+  cut: 'Open the note to see what is in it.',
+});
+
+const nameOf = (node) => node.title || say('untitled');
+
+/** One line that opens the note, where showing it would go round in a circle or on for too long. */
+function drawLink(ctx, node) {
+  const run = () => ctx.openNote(node.id);
+  const title = nameOf(node);
+  const key = `embed-link-${node.id}`;
+  const button = barButton(ctx.doc, { key, label: say('open', { title }), text: title, iconName: 'open', run });
+  button.classList.add('tk-embed-link');
+  return button;
+}
+
+const note = (ctx, text) => mk(ctx.doc, 'p', 'tk-embed-say', text);
+
+function drawCard(job) {
+  const { ctx, node, places, nodesById, callbacks, isLoaded } = job;
+  const { doc, local } = ctx;
+  if (node.kind === 'external_ref') return [renderExternalRefCard({ doc, node, callbacks })];
+  const { edges, inkStrokes } = local;
+  const body = renderUnifiedMultimediaBody({
+    ...{ doc, node, nodesById, edges, inkStrokes, callbacks },
+    activeZone: ctx.getZone(),
+  });
+  if (!isLoaded) return [body, note(ctx, say('cut'))];
+  return places.length > 0 ? [body, note(ctx, say('held', { count: places.length }))] : [body];
+}
+
+function drawTable({ ctx, node, places, nodesById, nth }) {
+  const computed = getLayout('table').compute({ placements: places, nodesById });
+  const table = renderNoteTable(ctx, node, computed, { firstCopy: nth * COPIES });
+  return leftIn(ctx, node.id)?.left !== 0 && places.length === 0 ? [note(ctx, say('empty'))] : [table];
+}
+
+/** A bar for each item that has a number, from the first column that has any. */
+function drawChart({ ctx, node, places, nodesById, callbacks }) {
+  if (places.length === 0) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
+  const nodes = [...new Set(places.map((p) => nodesById.get(p.child_id)))].filter(canHaveFields);
+  const numbersOf = (field) =>
+    nodes.flatMap((one) => {
+      const raw = rawOf(one, field);
+      const { fits, empty, value } = readValue(field, raw);
+      return fits && !empty
+        ? [{ nodeId: one.id, label: nameOf(one), value: Number(value), text: inWords(field, raw) }]
+        : [];
+    });
+  const field = columnsOf(ctx, node, nodes).find((one) => isNumberKind(one.kind) && numbersOf(one).length > 0);
+  if (!field) return [note(ctx, say('noNumbers'))];
+  const points = numbersOf(field);
+  const maxVal = Math.max(...points.map(({ value }) => Math.abs(value))) || 1;
+  return [note(ctx, field.name), renderChartLayout(ctx.doc, { points, maxVal }, { callbacks })];
+}
+
+/** The views that can be drawn inside words. Any other one is a card, until the note screen has that layout. */
+const VIEWS = {
+  card: { name: 'asCard', iconName: 'note', draw: drawCard },
+  table: { name: 'asTable', iconName: 'table', draw: drawTable },
+  chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
+};
+
+function drawHead(ctx, node, { iconName, left }) {
+  const { doc } = ctx;
+  const title = nameOf(node);
+  const head = mk(doc, 'div', 'tk-embed-head tk-element-head');
+  const open = { key: `embed-open-${node.id}`, label: say('open', { title }), iconName: 'open' };
+  head.append(icon(doc, iconName), mk(doc, 'span', 'tk-embed-title', title));
+  if (left && left.left < left.all) head.append(mk(doc, 'span', 'tk-embed-left', say('left', left)));
+  head.append(barButton(doc, { ...open, run: () => ctx.openNote(node.id) }));
+  return head;
+}
+
+/** The original in one view, as an item of its own, so it is chosen, changed and gone to like any other. */
+function drawOriginal(ctx, node, { as, nth, nodesById }) {
+  const { doc, local } = ctx;
+  // One of a very long list of notes is not read with what is in it.
+  const isLoaded = nodesById.has(node.id);
+  const view = (isLoaded && VIEWS[as]) || VIEWS.card;
+  const stored = local.placements.filter((p) => p.parent_id === node.id && !p.deleted_at && nodesById.has(p.child_id));
+  // The note may also be drawn as an item here, in another layout, and then its own places are the ones to keep.
+  const before = local.itemsIn.get(node.id);
+  const places = arrangeNote(ctx, node.id, { places: stored, nodesById, layout: as });
+  const box = mk(doc, 'section', `tk-embed-box as-${as}`);
+  box.dataset.nodeId = node.id;
+  box.setAttribute('aria-label', say(view.name, { title: nameOf(node) }));
+  // Choosing an item is about the open note, also when it is chosen in here.
+  const { selectItem } = ctx;
+  const callbacks = makeTreeCallbacks(ctx, nodesById, node);
+  ctx.selectItem = selectItem;
+  const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded });
+  box.append(drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) }), ...shown);
+  if (view !== VIEWS.table && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
+  if (before) local.itemsIn.set(node.id, before);
+  else local.itemsIn.delete(node.id);
+  box.onclick = (ev) => {
+    ev.stopPropagation();
+    // One press chooses it, also when it holds others, because its menu is the only way to change how it is shown.
+    const isDrawing = ctx.inkController?.getState().drawMode;
+    if (!isDrawing && !ev.target?.closest?.('a, button')) ctx.selectItem(node.id);
+  };
+  box.ondblclick = (ev) => {
+    ev.stopPropagation();
+    if (!ev.target?.closest?.('a, button, input, textarea, select')) ctx.openNote(node.id);
+  };
+  return box;
+}
+
+/** Notes that are not on this screen, asked for once for each time that the notes are read. */
+const asked = new WeakMap();
+function askFor(ctx, id) {
+  const { nodes } = ctx.local;
+  const answers = asked.get(nodes) ?? new Map();
+  asked.set(nodes, answers);
+  if (!answers.has(id)) {
+    const url = `${ctx.coreBase()}/nodes/${encodeURIComponent(id)}?include_deleted=true`;
+    const keep = (answer) => (answers.set(id, answer), answer);
+    const isNone = (err) => /not found/i.test(err.message);
+    const answer = (ctx.userApi() ?? ctx.api)(url).then(
+      ({ node }) => keep({ node }),
+      (err) => keep(isNone(err) ? {} : { why: err.message }),
+    );
+    answers.set(id, answer);
+  }
+  return answers.get(id);
+}
+
+/** What stands in the place of an original that was deleted. Only the user can bring it back. */
+function drawGone(ctx, node) {
+  const { doc } = ctx;
+  const box = mk(doc, 'div', 'tk-embed-gone');
+  box.append(note(ctx, say('gone', { title: nameOf(node) })));
+  if (!ctx.userApi()) return box;
+  const run = () => ctx.screen.run(async () => ctx.setStatus(await putBack(ctx, node)));
+  const text = say('bringBack');
+  box.append(barButton(doc, { key: `embed-back-${node.id}`, label: text, text, run }));
+  return box;
+}
+
+/** The notes that a place is in: showing one of them there would never end. */
+function around(el, within) {
+  const ids = new Set(within ? [within] : []);
+  for (let at = el.closest(ITEM); at; at = at.parentElement?.closest(ITEM)) ids.add(at.dataset.nodeId);
+  return ids;
+}
+
+const deepOf = (el) => {
+  let deep = 0;
+  for (let at = el.parentElement?.closest(PLACE); at; at = at.parentElement?.closest(PLACE)) deep += 1;
+  return deep;
+};
+
+function put(el, ...parts) {
+  el.textContent = '';
+  el.append(...parts);
+}
+
+function fill(run, el, nth) {
+  const { ctx, within } = run;
+  const { local } = ctx;
+  const { embedId: id, embedAs: as } = el.dataset;
+  run.nodesById ??= new Map(local.nodes.filter((n) => !n.deleted_at).map((n) => [n.id, n]));
+  const { nodesById } = run;
+  const show = (node) => {
+    if (around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST) return put(el, drawLink(ctx, node));
+    run.count += 1;
+    put(el, drawOriginal(ctx, node, { as, nth, nodesById }));
+    for (const [i, inner] of el.querySelectorAll(PLACE).entries()) fill(run, inner, nth * 100 + i + 1);
+  };
+  const known = nodesById.get(id);
+  if (known) return void show(known);
+  const answer = askFor(ctx, id);
+  const take = ({ node, why }) => {
+    if (why) return put(el, note(ctx, say('failed', { why })));
+    if (!node) return put(el, note(ctx, say('missing')));
+    return node.deleted_at ? put(el, drawGone(ctx, node)) : show(node);
+  };
+  if (!(answer instanceof Promise)) return void take(answer);
+  put(el, note(ctx, say('looking')));
+  const nodes = local.nodes;
+  void answer.then((got) => {
+    // Another version of the notes was drawn since, and asks for itself.
+    if (local.nodes !== nodes) return;
+    take(got);
+    ctx.drawItemBar?.();
+  });
+}
+
+/** Shows the originals in every place there is on the screen. */
+export function fillEmbeds(ctx, root = ctx.ui.treeHost) {
+  const run = { ctx, count: 0 };
+  for (const [i, el] of (root.querySelectorAll?.(PLACE) ?? []).entries()) fill(run, el, i + 1);
+  const { wantEmbed: want, activeContainerId } = ctx.local;
+  if (want?.noteId !== activeContainerId) return;
+  ctx.local.wantEmbed = null;
+  const its = [...root.querySelectorAll(PLACE)].filter((el) => el.dataset.embedId === want.id);
+  its.at(-1)?.scrollIntoView?.({ block: 'center' });
+}
+
+/** What goes in the notes once their items are drawn. */
+export function drawInNotes(ctx) {
+  fillEmbeds(ctx);
+  showRules(ctx);
+  showGroups(ctx);
+}
+
+/** The place for one line, filled, or null when the line is ordinary text. `within` is the note whose words they are. */
+export function drawEmbed(ctx, line, { within, nth = 90 } = {}) {
+  const el = embedPlace(ctx.doc, line);
+  if (el) fill({ ctx, within, count: 0 }, el, nth);
+  return el;
+}
