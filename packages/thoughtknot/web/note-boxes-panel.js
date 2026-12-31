@@ -24,6 +24,10 @@ const say = wordsFor('note-boxes-panel', {
   remove: 'Delete the box {name}',
   add: 'Add a box',
   fresh: 'New box',
+  nameGroup: 'Name of group {no}',
+  removeGroup: 'Delete the group {name}',
+  addGroup: 'Add a group',
+  freshGroup: 'New group',
   matrix: 'What it compares',
   across: 'Across',
   up: 'Up',
@@ -34,8 +38,12 @@ const say = wordsFor('note-boxes-panel', {
   funnel: 'Funnel',
   funnelIs: 'widest at the top',
   box: 'Box',
+  boxGroup: 'Group',
   none: 'Not placed',
 });
+
+/** Cause and effect has groups, and the others have boxes. */
+const sayOf = (set, id, given) => say(set === 'causes' ? `${id}Group` : id, given);
 
 const setBoxes = (ctx, id, change) => setOptions(ctx, id, ({ boxes }) => ({ boxes: { ...boxes, ...change(boxes) } }));
 
@@ -61,7 +69,7 @@ function ownRow(ctx, noteId, set, { id, name }, i) {
   const input = mk(doc, 'input', 'tk-nm-input');
   Object.assign(input, { type: 'text', value: name });
   input.dataset.k = `box-name-${id}`;
-  input.setAttribute('aria-label', say('name', { no: i + 1 }));
+  input.setAttribute('aria-label', sayOf(set, 'name', { no: i + 1 }));
   input.onchange = () => {
     const next = input.value.trim();
     // A box without a name could not be told from the others.
@@ -72,7 +80,10 @@ function ownRow(ctx, noteId, set, { id, name }, i) {
     if (ev.key === 'Enter' && !ev.isComposing) input.blur();
   };
   const run = () => change((all) => all.filter((box) => box.id !== id));
-  row.append(input, barButton(doc, { key: `box-off-${id}`, label: say('remove', { name }), iconName: 'close', run }));
+  row.append(
+    input,
+    barButton(doc, { key: `box-off-${id}`, label: sayOf(set, 'remove', { name }), iconName: 'close', run }),
+  );
   return row;
 }
 
@@ -102,13 +113,13 @@ function nameRows(ctx, body, note, set, most) {
     await setBoxes(ctx, note.id, (boxes) => {
       // Two quick presses are done one after the other, and each has an id of its own.
       id = freshId(boxes, set);
-      return { [set]: [...boxesIn(boxes, set), { id, name: say('fresh') }].slice(0, most) };
+      return { [set]: [...boxesIn(boxes, set), { id, name: sayOf(set, 'fresh') }].slice(0, most) };
     });
     const input = ctx.hostEl.querySelector?.(`[data-k="box-name-${id}"]`);
     input?.focus();
     input?.select?.();
   };
-  body.append(menuRow(doc, { key: 'boxes-add', label: say('add'), run: () => void run() }));
+  body.append(menuRow(doc, { key: 'boxes-add', label: sayOf(set, 'add'), run: () => void run() }));
 }
 
 const setMatrix = (ctx, id, patch) => setOptions(ctx, id, ({ matrix }) => ({ matrix: { ...matrix, ...patch } }));
@@ -185,7 +196,7 @@ export function placeRows(ctx, body, { target, nodes, from }) {
       dropInBox(ctx, { nodes, from }, by, by.every.find(({ key }) => key === id) ?? { key: '' }).run();
     return void choiceSeg(ctx, body, {
       key: `${target}-box`,
-      title: by.set ? say('box') : by.field.name,
+      title: by.set ? sayOf(by.set, 'box') : by.field.name,
       choices,
       now,
       pick,

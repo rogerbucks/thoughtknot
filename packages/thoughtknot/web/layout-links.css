@@ -1,0 +1,257 @@
+/* Mind map and Network (#3649). The branches are the lists of `layout-tree.css`, turned round for the start side. In the
+   ring every item has a row of its own and the lines run inside it, so none goes under an item. Start and end only. */
+
+.tk-linked {
+  --tk-gap: calc(12px * var(--tk-space, 1));
+  --tk-deep: calc(20px * var(--tk-space, 1));
+
+  container: tk-tree / inline-size;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+
+  & .tk-mini {
+    max-width: calc(200px * var(--tk-text-scale, 1));
+  }
+
+  & .tk-element-title {
+    font-size: 1em;
+  }
+
+  & .tk-linked-bar {
+    gap: 4px;
+  }
+
+  & .tk-tree-also.is-loop,
+  & .tk-loop {
+    color: var(--tk-ink);
+  }
+
+  & .tk-tree-also {
+    font-size: calc(12px * var(--tk-text-scale, 1));
+  }
+
+  & .tk-tree-also.is-loop {
+    border: 1px solid var(--tk-warn);
+  }
+
+  & :is(.tk-tree-also.is-loop, .tk-loop)::before {
+    content: '↻ ' / '';
+    color: var(--tk-warn);
+    font-weight: 700;
+  }
+}
+
+.tk-linked-say {
+  margin-block: 8px;
+  color: var(--tk-muted);
+}
+
+.tk-loops {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-loose {
+  margin-block-start: 12px;
+  padding: 8px 12px 12px;
+  border: 1px dashed var(--tk-border);
+  border-radius: 10px;
+}
+
+.tk-loose-head,
+.tk-mind-head {
+  margin: 0;
+  color: var(--tk-muted);
+  font-weight: 600;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+.tk-loose-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.tk-mind-scroll {
+  overflow-x: auto;
+  padding: 4px;
+}
+
+.tk-mind-middle > .tk-slot,
+.tk-mind-note {
+  width: fit-content;
+  max-width: calc(240px * var(--tk-text-scale, 1));
+}
+
+.tk-mind-note,
+.tk-mind-middle .tk-mini {
+  border: 2px solid var(--tk-brand);
+  border-radius: 14px;
+  color: var(--tk-ink);
+  font-weight: 700;
+}
+
+.tk-mind-note {
+  padding: 8px 16px;
+  background: var(--tk-card);
+  overflow-wrap: anywhere;
+}
+
+.tk-mind-head {
+  margin-block: 12px 0;
+}
+
+@container tk-tree (min-width: 44em) {
+  .tk-mind-map {
+    display: grid;
+    grid-template-areas: 'start-head . end-head' 'start middle end';
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    align-items: center;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .tk-mind-middle {
+    display: flex;
+    grid-area: middle;
+    align-items: center;
+
+    &.has-end::after,
+    &.has-start::before {
+      content: '';
+      flex: none;
+      width: var(--tk-deep);
+      border-block-start: 2px solid var(--tk-border);
+    }
+  }
+
+  .tk-mind-head {
+    margin-block: 0 8px;
+
+    &.is-end {
+      grid-area: end-head;
+    }
+
+    &.is-start {
+      grid-area: start-head;
+      text-align: end;
+    }
+  }
+
+  .tk-mind-side.is-end {
+    grid-area: end;
+    justify-self: start;
+  }
+
+  .tk-mind-side.is-start {
+    grid-area: start;
+    justify-self: end;
+
+    & :is(.tk-tree-one, .tk-tree-line) {
+      flex-direction: row-reverse;
+    }
+
+    & .tk-tree-one {
+      padding-inline: 0 var(--tk-deep);
+    }
+
+    & .tk-tree-one::before {
+      inset-inline: auto 0;
+    }
+
+    & .tk-tree-one::after {
+      inset-inline: auto 0;
+    }
+  }
+}
+
+.tk-net-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > .tk-links {
+    display: none;
+  }
+}
+
+.tk-net-one {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-block: 4px;
+}
+
+.tk-net-with {
+  color: var(--tk-muted);
+}
+
+@container tk-tree (min-width: 62em) {
+  .tk-net-list.is-ring {
+    --tk-unit: calc(1px * var(--tk-text-scale, 1));
+
+    position: relative;
+    height: calc(var(--tk-high) * var(--tk-unit));
+
+    & > .tk-links {
+      display: block;
+      inset-block-start: 0;
+      inset-inline-start: calc(50% - var(--tk-wide) * var(--tk-unit));
+      width: calc(2 * var(--tk-wide) * var(--tk-unit));
+      height: 100%;
+    }
+
+    &:dir(rtl) > .tk-links {
+      transform: scaleX(-1);
+    }
+
+    & > .tk-net-one {
+      position: absolute;
+      inset-block-start: calc(var(--tk-y) * var(--tk-unit));
+      padding: 0;
+      translate: 0 -50%;
+
+      &.is-end {
+        inset-inline-start: calc(50% + var(--tk-x) * var(--tk-unit));
+      }
+
+      &.is-start {
+        inset-inline-end: calc(50% + var(--tk-x) * var(--tk-unit));
+      }
+    }
+
+    /* The lines show it here. It stays for a screen reader. */
+    & .tk-net-with {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    /* A row has room for two lines. The whole name is in the title and for a screen reader. */
+    & .tk-element-title {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-height: 1.25;
+    }
+
+    &.has-on > .tk-links > .tk-link:not(.is-on) {
+      opacity: 0.35;
+    }
+  }
+}
+
+/* Under each other the two sides are one outline, so its line goes on from the first to the second. */
+@container tk-tree not (min-width: 44em) {
+  .tk-mind-side:has(+ .tk-mind-side) > .tk-tree-list > .tk-tree-one:last-child::before {
+    inset-block-end: 0;
+    height: auto;
+  }
+}

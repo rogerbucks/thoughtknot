@@ -17,6 +17,7 @@ import { renderDates } from './note-dates.js';
 import { showDocument } from './note-document.js';
 import { showBoxLayouts } from './note-box-layouts.js';
 import { showIdeaLayouts } from './note-idea-layouts.js';
+import { showLinkLayouts } from './note-links.js';
 import { showReadLayouts } from './note-read-layouts.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
@@ -433,6 +434,7 @@ export function drawInNotes(ctx) {
   showReadLayouts(ctx);
   showBoxLayouts(ctx);
   showIdeaLayouts(ctx);
+  showLinkLayouts(ctx);
   showDocument(ctx);
 }
 
