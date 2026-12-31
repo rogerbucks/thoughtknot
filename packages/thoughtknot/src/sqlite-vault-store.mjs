@@ -49,7 +49,11 @@ export class SqliteVaultStore {
     const origLock = this.keyRing.lock.bind(this.keyRing);
     this.keyRing.lock = () => {
       this.coordinator.lockPrivate();
-      return origLock();
+      const wasOpen = this.keyRing.status().unlocked;
+      const status = origLock();
+      // Said for every way of locking, by itself after half an hour too, so that open pages can close its notes.
+      if (wasOpen) this._emit({ type: 'vault_locked', zone: 'private' });
+      return status;
     };
   }
 
@@ -328,9 +332,7 @@ export class SqliteVaultStore {
 
   lockPrivate() {
     this.coordinator.lockPrivate();
-    const status = this.keyRing.lock();
-    this._emit({ type: 'vault_locked', zone: 'private' });
-    return status;
+    return this.keyRing.lock();
   }
 
   close() {
