@@ -63,19 +63,22 @@ export const stampOf = ({ db }) =>
 const history = new WeakMap();
 /**
  * The entries of the history that hold a mark. A note may have lost the part that was private, or its mark, and the entry
- * still has the words. The history only grows, so each entry is read once.
+ * still has the words. Each entry is read once, until entries were merged or removed: then all of them are read again.
  */
 function markedHistory({ db }) {
   learnMark(db);
-  if (!history.has(db)) history.set(db, { upTo: 0, ids: [] });
-  const found = history.get(db);
-  const last = db.prepare('SELECT MAX(rev_id) FROM main.revisions').pluck().get() ?? 0;
-  if (last > found.upTo) {
-    const sql = `SELECT rev_id FROM main.revisions WHERE rev_id > ? AND rev_id <= ? AND ${isMarked('diff_json', true)}`;
-    found.ids.push(...db.prepare(sql).pluck().all(found.upTo, last));
-    found.upTo = last;
-  }
-  return found.ids;
+  const stamp = stampOf({ db });
+  let found = history.get(db);
+  if (found?.stamp === stamp) return found.ids;
+  const { last, all } = db
+    .prepare(`SELECT COALESCE(MAX(rev_id), 0) AS last, COUNT(*) AS "all" FROM main.revisions`)
+    .get();
+  const added = db.prepare('SELECT COUNT(*) FROM main.revisions WHERE rev_id > ?').pluck();
+  if (!found || found.all + added.get(found.last) !== all) found = { last: 0, ids: [] };
+  const sql = `SELECT rev_id FROM main.revisions WHERE rev_id > ? AND rev_id <= ? AND ${isMarked('diff_json', true)}`;
+  const ids = [...found.ids, ...db.prepare(sql).pluck().all(found.last, last)];
+  history.set(db, { stamp, last, all, ids });
+  return ids;
 }
 
 /** `from` is the open vault, whose history was mostly read before. */
