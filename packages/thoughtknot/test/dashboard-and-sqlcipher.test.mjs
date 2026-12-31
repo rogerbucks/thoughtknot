@@ -10,6 +10,7 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { LIVE_MISSION_STORES } from '../src/mcp-tools-schema.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import '../web/words.js';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -98,7 +99,7 @@ function makeMemoryKeyProvider() {
 test('Dashboard module builds compact current-state view without big-number KPI wall', () => {
   const code = fs.readFileSync(path.join(WEB_DIR, 'mm-dashboard.js'), 'utf8');
   const fakeDoc = makeFakeDoc();
-  const sandbox = { window: {}, document: fakeDoc };
+  const sandbox = { window: { __TK_REGION__: globalThis.__TK_REGION__ }, document: fakeDoc };
   vm.runInNewContext(code, sandbox);
 
   const api = sandbox.window.__TK_DASHBOARD__;

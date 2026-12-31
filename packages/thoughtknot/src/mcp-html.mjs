@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
-import { buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
+import { buildLanguageJs, buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -276,6 +276,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{SETTINGS_DIALOG_CSS}}', () => readOpt(path.join(baseWeb, 'settings-dialog.css')))
     .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))
     .replace('{{ICON_SVG}}', () => readOpt(path.join(baseWeb, 'icon.svg')).trim())
+    .replace('{{LANGUAGE_JS}}', () => escapeHtmlScript(buildLanguageJs(baseWeb)))
     .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()))
     .replace('{{WORKBACK_CORE_JS}}', () => escapeHtmlScript(inlineWorkbackCore()))
     .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));

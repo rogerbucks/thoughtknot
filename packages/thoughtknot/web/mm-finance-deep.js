@@ -30,10 +30,7 @@
   };
   function fmtMoney(val, currency) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
-    const n = Number(val);
-    const sym = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '$';
-    const sign = n < 0 ? '-' : '';
-    return `${sign}${sym}${Math.round(Math.abs(n)).toLocaleString('en-AU')}`;
+    return window.__TK_REGION__.region().money(val, currency || 'AUD', { whole: true });
   }
   function badgeCls(status) {
     const s = String(status || '').toLowerCase();
@@ -263,7 +260,9 @@
     card.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
-    head.appendChild(mk('h2', '', `🧾 12-Month Observed Spend (${txns.length.toLocaleString('en-AU')} Transactions)`));
+    head.appendChild(
+      mk('h2', '', `🧾 12-Month Observed Spend (${window.__TK_REGION__.region().number(txns.length)} Transactions)`),
+    );
     head.appendChild(mk('span', 'mm-badge brand mm-mono', `Total ${fmtMoney(s12.total_observed, cur)}`));
     card.appendChild(head);
 
