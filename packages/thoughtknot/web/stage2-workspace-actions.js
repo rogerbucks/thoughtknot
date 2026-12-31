@@ -4,7 +4,7 @@ import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
 import { nameFields } from './note-fields-data.js';
-import { arranged, leaveNew } from './note-options.js';
+import { arranged, itemsIn, leaveNew } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderNoteTable } from './note-table.js';
 import { canHoldItems } from './note-page.js';
@@ -17,7 +17,7 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
-import { canTakeItems, holdersOf, isGroup, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
+import { canTakeItems, holdersOf, isGroup, reveal, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 /**
@@ -35,6 +35,7 @@ function goTo(ctx, id, foundIn = null) {
   if (holder && holder !== local.activeContainerId) ctx.openNote(holder);
   // A drawing has no box of its own, so its note opens.
   const isShown = holder !== id && node?.kind !== 'ink';
+  if (isShown) reveal(ctx, holder ?? local.activeContainerId, id);
   if (isShown) Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
   screen?.panels.close({ refocus: false });
   ctx.renderStage();
@@ -321,6 +322,11 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     renderFields: (node) => renderFieldRow(ctx, node),
     nameFields: (node, values, how) => nameFields(ctx, node, values, how),
     onSelect: (id) => selectAndInspect(id, { open: false }),
+    // A map inside a note shows closed, so one press selects it and a second one opens it.
+    onPick: (id) => {
+      if (!ctx.inkController?.getState().drawMode) ctx.selectItem(id);
+    },
+    countIn: (id) => itemsIn(ctx, id).length,
     onOpen: (id) => {
       if (!ctx.inkController?.getState().drawMode) ctx.openNote(id);
     },
