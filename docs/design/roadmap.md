@@ -46,6 +46,8 @@ Sat 9 Jan   10  Workspaces
 
 No dates yet. Features keep shipping after Ship 10, at the same pace.
 
+- **Next after Workspaces:** a read-only public website from chosen notes, first thoughtknot.app (#3561). Its ship number is
+  open. See [website.md](website.md)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - Governance and Finance as notes, built on Data (#3349)
 - A smaller history (#3500)
@@ -58,6 +60,7 @@ No dates yet. Features keep shipping after Ship 10, at the same pace.
 
 Not decided. Build what does not depend on the answer, and keep the choice easy to change.
 
+- Which ship holds the website, and its host, before anything goes online (#3561).
 - The first languages. Claude recommends Arabic, German and Japanese, each checked by a fluent person (#3472).
 - Whether a picked layout saves straight away (#3337).
 - Whether assistants may read finances (#3349).
