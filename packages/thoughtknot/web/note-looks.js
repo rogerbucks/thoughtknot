@@ -6,34 +6,49 @@ import { rawOf } from './note-fields-data.js';
 import { lookIn, optionsOf, setLook } from './note-options.js';
 import { CHECKED } from './note-rules.js';
 import { mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteLooks', {
+  bar: 'Bar',
+  both: 'Bar and number',
+  stars: 'Stars',
+  dots: 'Dots',
+  progress: 'Progress',
+  pill: 'Pill',
+  tick: 'Tick',
+  no: 'No',
+  howDrawn: 'How {name} is drawn',
+  words: 'As words',
+});
 
 /** Stars and dots are out of 5, and progress is out of 100. */
 const MOST = 5;
 /** How long a bar is, and what else a cell needs room for: its edges and the mark of a colour rule. */
 const BAR = Object.freeze({ least: 12, usual: 72, alone: 104, beside: 48 });
 const MOST_CHOICES = 10;
-const BARS = { bar: 'Bar', both: 'Bar and number' };
+const BARS = ['bar', 'both'];
 const SIGNS = Object.freeze({ stars: ['★', '☆'], dots: ['●', '○'] });
+/** The looks that each kind of field can have, as they are stored. Each has its name in the list above. */
 const LOOKS = Object.freeze({
-  number: { ...BARS, stars: 'Stars', dots: 'Dots' },
+  number: [...BARS, 'stars', 'dots'],
   money: BARS,
-  percent: { progress: 'Progress', ...BARS },
+  percent: ['progress', ...BARS],
   duration: BARS,
-  choice: { pill: 'Pill', dots: 'Dots' },
-  text: { pill: 'Pill' },
-  yesno: { tick: 'Tick' },
+  choice: ['pill', 'dots'],
+  text: ['pill'],
+  yesno: ['tick'],
 });
 
 function looksFor(field) {
   // More dots than that can't be told apart.
-  if (field.kind === 'choice' && field.choices.length > MOST_CHOICES) return { pill: LOOKS.choice.pill };
-  return LOOKS[field.kind] ?? {};
+  if (field.kind === 'choice' && field.choices.length > MOST_CHOICES) return ['pill'];
+  return LOOKS[field.kind] ?? [];
 }
 
 /** The look a column has, or null for plain words. One that no longer goes with the kind of the field doesn't count. */
 export function lookOf(ctx, id, field) {
   const look = lookIn(ctx, id, field.id);
-  return Object.hasOwn(looksFor(field), look) ? look : null;
+  return looksFor(field).includes(look) ? look : null;
 }
 
 /** The value to draw, or null when there is none or it doesn't fit. */
@@ -48,7 +63,7 @@ export function drawerFor(ctx, id, field, nodes) {
   const look = lookOf(ctx, id, field);
   if (!look) return null;
   let [least, most] = [0, 100];
-  if (Object.hasOwn(BARS, look)) {
+  if (BARS.includes(look)) {
     const all = nodes.map((node) => Number(valueIn(field, node) ?? 0));
     least = all.reduce((a, b) => Math.min(a, b), 0);
     most = all.reduce((a, b) => Math.max(a, b), 0);
@@ -88,7 +103,7 @@ function draw(doc, { field, look, value, least, most, long, isSized }, words) {
   if (look === 'pill') return void words.classList.add('tk-l-pill');
   if (look === 'tick') {
     // An item that is not checked has no words of its own, and the sign alone can't be read out.
-    words.textContent ||= 'No';
+    words.textContent ||= say('no');
     return void put(mk(doc, 'span', 'tk-l-signs', value ? '✓' : '✕'), true);
   }
   if (!SIGNS[look]) {
@@ -111,14 +126,14 @@ function draw(doc, { field, look, value, least, most, long, isSized }, words) {
 /** Picks the look of a column. Empty for a field that has only one. */
 export function lookPicker(ctx, id, field, key) {
   const { doc } = ctx;
-  const looks = Object.entries(looksFor(field));
+  const looks = looksFor(field);
   if (looks.length === 0) return [];
   const now = lookOf(ctx, id, field) ?? '';
   const pick = mk(doc, 'select', 'tk-o-part tk-l-pick');
   pick.dataset.k = key;
-  pick.setAttribute('aria-label', `How ${field.name} is drawn`);
-  for (const [value, label] of [['', 'As words'], ...looks]) {
-    const option = mk(doc, 'option', '', label);
+  pick.setAttribute('aria-label', say('howDrawn', { name: field.name }));
+  for (const value of ['', ...looks]) {
+    const option = mk(doc, 'option', '', say(value || 'words'));
     option.value = value;
     option.selected = value === now;
     pick.append(option);

@@ -4,6 +4,18 @@
 import { readEmbed } from './note-embed-line.js';
 import { wireRovingTabindex } from './container-nav-bar-core.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenMarks', {
+  bold: 'Bold',
+  italic: 'Italic',
+  heading: 'Heading',
+  list: 'List',
+  todo: 'To-do',
+  steps: 'Numbered list',
+  link: 'Link',
+  toolbar: 'How the words look',
+});
 
 const LINE_SIGN = /^(\s*)(?:#{1,4}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/;
 const LINES = Object.freeze({
@@ -167,13 +179,13 @@ export function mark(kind, text, start, end) {
 }
 
 const BUTTONS = [
-  { kind: 'bold', label: 'Bold', key: 'b' },
-  { kind: 'italic', label: 'Italic', key: 'i' },
-  { kind: 'heading', label: 'Heading' },
-  { kind: 'list', label: 'List' },
-  { kind: 'todo', label: 'To-do' },
-  { kind: 'steps', label: 'Numbered list' },
-  { kind: 'link', label: 'Link' },
+  { kind: 'bold', key: 'b' },
+  { kind: 'italic', key: 'i' },
+  { kind: 'heading' },
+  { kind: 'list' },
+  { kind: 'todo' },
+  { kind: 'steps' },
+  { kind: 'link' },
 ];
 
 /** Changes the text the way typing does, so that the browser's own Undo in the box takes it back too. */
@@ -205,11 +217,11 @@ function apply(doc, box, kind, onSigns) {
 export function markButtons(doc, box, { more = [], onSigns } = {}) {
   const bar = mk(doc, 'div', 'tk-edit-marks');
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', 'How the words look');
-  const all = BUTTONS.map(({ kind, label, key }) => {
+  bar.setAttribute('aria-label', say('toolbar'));
+  const all = BUTTONS.map(({ kind, key }) => {
     const button = barButton(doc, {
       key: `mark-${kind}`,
-      label,
+      label: say(kind),
       iconName: kind,
       run: () => apply(doc, box, kind, onSigns),
     });

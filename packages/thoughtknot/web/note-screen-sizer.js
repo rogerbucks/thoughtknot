@@ -33,6 +33,13 @@ import {
   sizeRow,
   sizeShown,
 } from './note-screen-size.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenSizer', {
+  sizeOf: 'Size of {name}. Drag the corner, or press to choose',
+  dragToSize: 'Drag to change the size, or press to choose',
+});
 
 /** How close to the height of the contents a drag goes back to fitting them, and how far a press may slip. */
 const NEAR = 10;
@@ -48,9 +55,9 @@ export function showSizer(ctx, el) {
   ctx.local.sizing = it;
   showTurner(ctx, it);
   if (!it) return;
-  const name = it.what.nodes[0].title || 'Untitled';
-  ui.sizer.setAttribute('aria-label', `Size of ${name}. Drag the corner, or press to choose`);
-  ui.sizer.title = 'Drag to change the size, or press to choose';
+  const name = it.what.nodes[0].title || untitled();
+  ui.sizer.setAttribute('aria-label', say('sizeOf', { name }));
+  ui.sizer.title = say('dragToSize');
   ui.sizer.classList.toggle('is-down', !['grid', 'spatial'].includes(it.mode));
   followSizer(ctx);
 }
