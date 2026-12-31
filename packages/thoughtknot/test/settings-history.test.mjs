@@ -7,7 +7,10 @@ import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { NAMED } from '../src/settings-log.mjs';
 import { readSettings } from '../src/reminders.mjs';
-import { saveReminderSettings } from '../src/settings-save.mjs';
+import { CHANGE_FASTMAIL_KEY_TOOL, handleChangeFastmailKeyTool } from '../src/secret-prompt.mjs';
+import { compactRevisions } from '../src/core-revisions.mjs';
+import { LANGUAGE_TOOL } from '../src/language-settings.mjs';
+import { handleLanguageTool, saveReminderSettings } from '../src/settings-save.mjs';
 import { FIRST_SETTINGS } from '../web/reminder-times.js';
 import { REGION_CHOICES } from '../web/region.js';
 import { drawParts, openHistory } from '../web/note-history.js';
@@ -154,6 +157,49 @@ test('a save that fails half-way logs what it saved, and says that it failed', a
   const out = await app.save({ settings: { stepInOnDoubleClick: true }, clearSecrets: ['not a name!'] });
   assert.notEqual(out.status, 200);
   assert.deepEqual(said((await app.list())[0])[0].slice(1), ['Off', 'On']);
+
+  await app.save({ secrets: { fastmailToken: 'one' } });
+  const half = await app.save({ clearSecrets: ['fastmailToken'], secrets: { 'not a name!': 'two' } });
+  assert.notEqual(half.status, 200);
+  assert.equal(app.srv.appSettings.getSecret('fastmailToken'), '');
+  const keys = (await app.list('?words=fastmail')).map(({ label }) => label);
+  assert.equal(keys.length, 2, 'the key that went is in the history');
+});
+
+test('what can be put back is, also when another value of the same save is not kept, and old rows stay whole', async (t) => {
+  const app = await open(t);
+  await app.save({ settings: { stepInOnDoubleClick: true, fastmailMailbox: 'zz' } });
+  const [both] = await app.list();
+  assert.deepEqual(await app.back(both.step), { status: 200, ok: true, left: true });
+  const now = app.srv.appSettings.getSettings();
+  assert.deepEqual([now.stepInOnDoubleClick, now.fastmailMailbox], [false, 'zz']);
+  const labels = async () => (await app.list()).map(({ label }) => label);
+  await app.save({ settings: { fastmailMailbox: 'zz-2' } });
+  const before = await labels();
+  compactRevisions(app.coordinator.researchDb, { olderThanIso: '2099-01-01T00:00:00.000Z', keepNewest: 0 });
+  assert.deepEqual(await labels(), before);
+});
+
+test('the key window and the Antigravity window write in the history too', async (t) => {
+  const app = await open(t);
+  const { appSettings } = app.srv;
+  const { coordinator } = app;
+  const secretPrompt = {
+    platform: 'darwin',
+    execFileImpl: (_c, _a, _o, done) => done(null, 'key:fmu1-abcdefabcdefabcdef', ''),
+  };
+  const said = await handleChangeFastmailKeyTool(
+    1,
+    CHANGE_FASTMAIL_KEY_TOOL,
+    {},
+    { appSettings, coordinator, secretPrompt },
+  );
+  assert.equal(said.result.structuredContent.state, 'saved', JSON.stringify(said));
+  handleLanguageTool(1, LANGUAGE_TOOL, { region: { clock: '24' } }, { isAppWindow: true, appSettings, coordinator });
+  assert.deepEqual(
+    (await app.list()).map(({ label }) => label),
+    ['Changed the setting "Clock"', 'Changed the setting "Fastmail key"'],
+  );
 });
 
 test('an assistant is not told that a setting changed, and can put none back', async (t) => {

@@ -368,17 +368,41 @@ Each screen comes to the browser and the Antigravity app together.
 - Known and small: words such as `'@home' and more` from another program lose their first quote. A phone number that starts
   with + gets a mark in other programs. Two devices that move the same choice are asked to choose between two equal names.
 
+### How step 3b is built
+
+- `src/core-data-notes.mjs` has the note of a row: a note of kind `row_note`, with the title that the row had. The panel of the
+  row makes it and opens it. The note shows the values of the row, which it reads from the table each time.
+- Asked twice, `note_for_row` gives the note that is there. When that note is in the Bin, the row gets a new one.
+- A row that goes takes its note along. The note goes to the Bin as any note does, with its comments, drawings and places, by an
+  entry `delete/<note>/row/…` that is a part of the change of the row. What brings the row back brings the note back by
+  `putback/<note>/row/…`: Undo, Put back, or a table that comes back. History and Undo show only the change of the row. A note
+  that the user deleted by itself stays in the Bin.
+- The Bin lists the row, by name, "with a note", and not the note itself. Emptying removes both. A note of a removed row that a
+  Frozen place shows stays, and so do items that were in the note.
+- Undo of making the note, of adding the row or of putting it back asks first when the note was written in, or got a comment,
+  since. What was agreed to covers only what the user was told about.
+- When a note of what goes is also in another note, or is shown in the words of one, the app asks before it removes the rows
+  or the table, with the name of the note and the place.
+- The note of a row can't become a group, because it would then show without its row, and to assistants too.
+- Assistants see no such note, as they see no data tables. The boundary tests look for the words, the ids and the log entries.
+- Known and small:
+  - The note keeps its title when the name in the row changes, also after the column of that name was emptied from the Bin.
+  - Removing 1,000 rows that each have a note takes about two seconds, and nothing else can save meanwhile.
+  - When a row has had two notes, Redo can take the first one to the Bin without asking. Undo of making a note doesn't ask when
+    the row is in the Bin already, and the row then comes back without it. The words are in the Bin both times.
+  - Where the note is shown elsewhere, its card doesn't say that it is of a row. "A row of …" opens the table, not the row.
+  - An assistant that links two notes in a circle by way of a hidden note of a row is refused, which tells that a connection is
+    there. The name of a field that only a removed note of a row used stays in the list of fields.
+
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.
 
 - A choice whose renaming is undone after it was removed can show its earlier name in the history. This is rare.
 - Step 5: emptying keeps the values that a baseline or a Frozen place still shows. Until then no table can have one.
-- Step 3b: `note_for_row` twice at once gives the second caller the note that is there.
 - An assistant that removes what another assistant changed is told so.
 - A unique column is checked by `change_rows` and `put_back_rows` too.
-- Removing rows with notes, or changing over a table, is one entry for all those notes. A table in the Bin takes the notes of
-  its rows along. When a note is also shown elsewhere, the app says so first.
+- Changing over a table is one entry for all notes of its rows.
 - What the user saw in the Bin is compared with the last time a row was hidden, not with an earlier mark.
 - When a column goes or changes kind while someone types in it, the words stay on the screen.
 - **Change** after a paste keeps, or asks about, cells that were edited since. The kept pasted text is cleaned when the Bin is

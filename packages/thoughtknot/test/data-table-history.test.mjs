@@ -14,7 +14,7 @@ test('removed rows and a removed column are in the Bin, and each comes back from
   await fx.press('more-bin');
   await settle();
   assert.match(fx.panel('bin'), /The column Price of Plants/);
-  assert.match(fx.panel('bin'), /2 rows of Plants/);
+  assert.match(fx.panel('bin'), /Rose and 1 more row of Plants/);
   await fx.press(`back-${fx.id}-c_2`);
   await settle();
   assert.match(fx.said(), /Put back: The column Price/);

@@ -15,6 +15,14 @@ const ACTIONS = {
     if (typeof table !== 'string' || !table) throw new Refusal('schema', 'table is required.');
     return repo.readData(table, asked, ctx);
   },
+  '/data/row': (repo, { note }, ctx) => {
+    if (typeof note !== 'string' || !note) throw new Refusal('schema', 'note is required.');
+    return repo.readRowNotes({ note }, ctx);
+  },
+  '/data/notes': (repo, { table, rows }, ctx) => {
+    if (typeof table !== 'string' || !table) throw new Refusal('schema', 'table is required.');
+    return repo.readRowNotes({ table, rows }, ctx);
+  },
   '/data/pastes/hold': (repo, body, ctx) => repo.holdPaste(body, ctx),
   '/data/pastes/drop': (repo, body, ctx) => repo.dropPaste(body, ctx),
 };

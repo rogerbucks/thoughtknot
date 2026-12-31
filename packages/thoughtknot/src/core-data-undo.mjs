@@ -4,6 +4,7 @@ import { asWords, choiceBack, liveChoices, wasChoiceTouched } from './core-data-
 import { Writers, getSetting, isSame, itemsBack } from './core-data-log.mjs';
 import { LIMITS, dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { askAboutLater, isBy, some } from './core-data-undo-asks.mjs';
+import { takeBackNotes } from './core-data-notes.mjs';
 import { without } from './core-data-rows.mjs';
 import { TableWork, isDataEntry, nameKey } from './core-data-work.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
@@ -24,10 +25,12 @@ function foldIn(map, key, before, after) {
 function readEntry(db, id, revId) {
   const marks = new Map();
   const columns = new Map();
+  const notes = new Map();
   const added = [];
   let gone = 0;
   for (const item of itemsBack(db, id, revId)) {
     if (item.t === 'add') added.push(...item.rows);
+    if (item.t === 'note') foldIn(notes, item.row, item.before, item.after);
     if (item.t === 'gone') gone += item.cells;
     if (item.t === 'marks') {
       for (const [from, to, before, after] of item.rows) {
@@ -47,8 +50,7 @@ function readEntry(db, id, revId) {
   };
   const goes = [...marks].filter(([, [before, after]]) => after === null && before !== null);
   return {
-    marks,
-    columns,
+    ...{ marks, columns, notes },
     /** How many of its cells were removed for good since. */
     gone,
     added: joinRanges(added),
@@ -85,6 +87,7 @@ class TakingBack {
     this.wereShown = new Set(
       [...entry.columns].filter(([col, one]) => wasBoth(one, work.column(col))).map(([col]) => col),
     );
+    this.left += takeBackNotes(work, entry);
     this.names = this.namesAfter();
     for (const [col, change] of entry.columns) this.column(work.column(col), change);
     const marks = [...entry.marks].filter(([row]) => !isInRanges(entry.added, row));
@@ -362,6 +365,8 @@ const DID = [
   ['columns_back', 'Put back', 'column', 'in'],
   ['cells', 'Changed', 'cell', 'in'],
   ['settings', 'Changed', 'column', 'of'],
+  ['notes', 'Made a note for', 'row', 'in'],
+  ['notes_off', 'Took the note off', 'row', 'in'],
 ];
 
 /** What an entry did to these tables, such as `Added 4,120 rows to`. The name of the table comes after it. */

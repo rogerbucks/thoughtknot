@@ -21,6 +21,8 @@ export const LIMITS = Object.freeze({
 const LAST_ROW = 2 ** 52;
 
 export const sizeOf = (value) => (value === null ? 0 : Buffer.byteLength(value));
+/** The kind of the note of a row. Assistants see none of them, as with the tables (`leave-out-views.mjs`). */
+export const ROW_NOTE = 'row_note';
 export const isShown = (column) => column.hidden_by === null;
 /** A column that was removed for good. Only its number is left, because a number is never used again. */
 export const isEmptied = (column) => column.hidden_by === 0;

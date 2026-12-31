@@ -5,7 +5,7 @@ import { FORMULAS } from '../web/field-cells.js';
 import { FINANCE_SUMS, ONLY_FOR_THE_WINDOW, TYPES_BY_JOB, kindOfWork } from './ai-tool-jobs.mjs';
 import { endWith } from './answer-lines.mjs';
 import { NOT_THERE, guardChanges, hideBehindViews, readRefs } from './leave-out-views.mjs';
-import { isOnlyForUser } from './only-for-user.mjs';
+import { IS_DATA, isOnlyForUser } from './only-for-user.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -14,7 +14,7 @@ import { Refusal, isPlainObject } from './schema.mjs';
 const readTitles = (db) =>
   db
     .prepare(
-      `SELECT title, MIN(LOWER(kind) = 'dataset') AS isTable FROM main.nodes
+      `SELECT title, MIN(${IS_DATA}) AS isTable FROM main.nodes
        WHERE id IN (SELECT id FROM temp.left_out) AND title <> '' GROUP BY title`,
     )
     .all();
@@ -223,7 +223,9 @@ export async function answerWithout({
       };
       const answer = await call(tools, { isReading: false, withView: readMore });
       const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
-      const isError = Boolean(answer?.error || answer?.result?.isError);
+      const isError = Boolean(
+        answer?.error || answer?.result?.isError || answer?.result?.structuredContent?.ok === false,
+      );
       // A change of one reminder is answered with all of them, so they are read again as they are here.
       if (msg.params.name === CORE && args.path === '/reminders' && answer?.result?.structuredContent?.ok) {
         const again = { ...msg, params: { ...msg.params, arguments: { ...args, method: 'GET', body: undefined } } };

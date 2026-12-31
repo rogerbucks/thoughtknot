@@ -7,7 +7,7 @@ import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, assertNodeAutomationAllowed 
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const NODE_ROLES = new Set(['element', 'container', 'lens']);
-const PROMOTABLE_TO_CONTAINER_KINDS = new Set(['note', 'items']);
+const PROMOTABLE_TO_CONTAINER_KINDS = new Set(['note', 'items', 'row_note']);
 const NODE_LIFECYCLE = new Set(LIFECYCLE_STATUSES);
 const NODE_TRUST = new Set(TRUST_LABELS);
 const NODE_PERSISTENCE = new Set(['saved', 'ephemeral']);

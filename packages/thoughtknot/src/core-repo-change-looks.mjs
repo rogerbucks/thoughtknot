@@ -1,5 +1,6 @@
 // What a change did to how a note looks (#3457, #3509): where its items stand, their order, its layout and settings, and
 // when things move on its timeline. Each part says it in a shape that the screen can draw: before, after and what moved.
+import { canonicalJson } from './core-repo-helpers.mjs';
 import { settingParts } from './core-repo-change-settings.mjs';
 import { parse, twoVersions } from './core-repo-change-values.mjs';
 import { asShown } from './core-repo-groups.mjs';
@@ -191,6 +192,9 @@ function timingLooks(db, rows) {
   const tracks = Map.groupBy(changed, (one) => (one.now ?? one.was)?.track_id);
   return [...tracks].flatMap(([trackId, list]) => {
     const track = readRow(db, 'timeline_tracks', trackId);
+    const live = db.prepare('SELECT * FROM timeline_cues WHERE track_id = ?').all(trackId);
+    const isThere = track && !track.deleted_at && !readRow(db, 'nodes', track.container_id)?.deleted_at;
+    const inNote = Map.groupBy(isThere ? live : [], effectOf);
     const rest = cuesAt(db, trackId, after).filter((one) => !ids.has(one.id));
     const of = (which) => Map.groupBy([...list.map((one) => one[which]).filter(Boolean), ...rest], effectOf);
     const [was, now] = [of('was'), of('now')];
@@ -198,7 +202,11 @@ function timingLooks(db, rows) {
     const items = [...effects].map((id) => {
       const target = (now.get(id) ?? was.get(id))[0].target_node_id;
       const title = target ? titleOf(db, target) : null;
-      return { title, was: runOf(was.get(id) ?? []), now: runOf(now.get(id) ?? []) };
+      const [before, after] = [was, now].map((one) => runOf(one.get(id) ?? []));
+      // It can be played only while the note still has it like this.
+      const isSame = after && canonicalJson(runOf(inNote.get(id) ?? [])) === canonicalJson(after);
+      const play = isSame ? { note: track.container_id, see: target ?? null } : null;
+      return { title, was: before, now: after, play };
     });
     if (items.length === 0) return [];
     const more = Math.max(0, items.length - MOST_MOVES);

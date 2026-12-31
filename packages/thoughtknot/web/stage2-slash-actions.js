@@ -170,6 +170,8 @@ function virtualPlacementsFor(local, nodesById, rootNode, existing) {
     if (node.id === rootNode.id || node.deleted_at || placed.has(node.id) || !sameArea(node)) continue;
     const looseContainer =
       rootIsArea && node.role === 'container' && node.kind !== 'grouping' && !isMirroredTopicNode(node);
+    // It is found by its row.
+    if (node.kind === 'row_note') continue;
     if (!looseContainer && !isMirroredIdeateItem(node)) continue;
     virtuals.push({
       id: `virtual-root-${node.id}`,
