@@ -22,6 +22,11 @@ const say = wordsFor('note-compare', {
   which: 'Choose which',
   heading: 'Which stand side by side',
   up: 'Two to four. Take one off to choose another.',
+  find: 'Find by name',
+  narrow: {
+    one: '{count} more. Type a name to narrow it down.',
+    other: '{count} more. Type a name to narrow it down.',
+  },
   few: 'Put two or more items in this note to see them side by side.',
   enter: 'Press Enter or an arrow to go in, and Escape to come out.',
 });
@@ -81,12 +86,13 @@ function headFor(ctx, node) {
   return head;
 }
 
-function barFor(ctx, part, all) {
+function barFor(ctx, part, all, canChoose) {
   const { doc, screen } = ctx;
   const bar = mk(doc, 'div', 'tk-read-bar');
   const words = mk(doc, 'span', '', say('some', { part, all }));
   words.dir = 'auto';
   bar.append(words);
+  if (!canChoose) return bar;
   const run = (button) => screen.panels.open('layout', button);
   bar.append(barButton(doc, { key: 'compare:which', label: say('which'), text: say('which'), run, menu: true }));
   return bar;
@@ -104,8 +110,9 @@ export function renderCompare(ctx, note, { items: places }, nodesById) {
     wrap.append(mk(doc, 'p', 'tk-linked-say', say('few')));
     if (nodes.length === 0) return wrap;
   }
-  if (all.length > nodes.length && note.id === local.activeContainerId)
-    wrap.append(barFor(ctx, nodes.length, all.length));
+  // The panel is the one of the note that is open, so in another note it only says how many there are.
+  if (all.length > nodes.length)
+    wrap.append(barFor(ctx, nodes.length, all.length, note.id === local.activeContainerId));
   const fields = columnsOf(ctx, note, nodes.filter(canHaveFields));
   const table = { ctx, wrap, cols: fields, rows: [], isFixed: !ctx.userApi(), widths: {}, drawers: new Map() };
   const goBack = () => wrap.focus({ preventScroll: true });
@@ -155,7 +162,8 @@ export function compareRows(ctx, body, note) {
   const all = local.treeItems.get(note.id) ?? [];
   const now = comparedOf(optionsOf(ctx, note.id).measures.items, all);
   body.append(menuHeading(doc, say('heading')), mk(doc, 'p', 'tk-nm-note', say('up')));
-  for (const id of all.slice(0, MOST_LISTED)) {
+  const nameOf = (id) => local.nodes.find((node) => node.id === id)?.title || untitled();
+  const rowFor = (id) => {
     const checked = now.includes(id);
     const disabled = checked ? now.length <= LEAST : now.length >= MOST_COMPARED;
     // From what is chosen by then, because a press before this one may still be on its way.
@@ -164,8 +172,24 @@ export function compareRows(ctx, body, note) {
       const items = checked ? had.filter((one) => one !== id) : [...had, id];
       return items.length < LEAST || items.length > MOST_COMPARED ? null : { measures: { ...measures, items } };
     };
-    const label = local.nodes.find((node) => node.id === id)?.title || untitled();
     const run = () => void setOptions(ctx, note.id, change);
-    body.append(menuRow(doc, { key: `compare-${id}`, label, checked, disabled, run }));
-  }
+    return menuRow(doc, { key: `compare-${id}`, label: nameOf(id), checked, disabled, run });
+  };
+  if (all.length <= MOST_LISTED) return void body.append(...all.map(rowFor));
+  // In a long list the chosen ones come first, and the rest is found by name.
+  const input = mk(doc, 'input', 'tk-nm-input');
+  Object.assign(input, { type: 'search', placeholder: say('find') });
+  input.setAttribute('aria-label', say('find'));
+  const list = mk(doc, 'div', 'tk-nm-list');
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    const found = all.filter((id) => !now.includes(id) && nameOf(id).toLowerCase().includes(q));
+    const left = found.length - MOST_LISTED;
+    list.textContent = '';
+    list.append(...found.slice(0, MOST_LISTED).map(rowFor));
+    if (left > 0) list.append(mk(doc, 'p', 'tk-nm-note', say('narrow', { count: left })));
+  };
+  input.oninput = draw;
+  draw();
+  body.append(...now.map(rowFor), input, list);
 }

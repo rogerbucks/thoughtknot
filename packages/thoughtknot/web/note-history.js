@@ -27,6 +27,7 @@ const say = wordsFor('history', {
   find: 'Find a change',
   forJob: 'Part of: {job}',
   hint: 'who, when and why',
+  isKept: 'It changed. For safety, its value is not kept here.',
   kind: 'What changed',
   label: 'History',
   layout: 'Layout',
@@ -50,6 +51,9 @@ const say = wordsFor('history', {
   table: 'Tables',
   today: 'Today',
   undone: 'Taken back.',
+  setting: 'Settings',
+  settingBack: 'The old setting is back.',
+  settingStuck: 'The setting was not put back. {why}',
   sameOther: { one: 'It stays the same on {count} note.', other: 'It stays the same on {count} notes.' },
   sameResult: 'The result stays the same: {value}',
   untitled: 'Untitled',
@@ -87,11 +91,12 @@ function drawResults(doc, field, { items, same, more }) {
 /** The words of one part, with what a rule in it comes to. */
 function drawPart(ctx, part) {
   const { doc } = ctx;
+  if (part.isHidden) return [mk(doc, 'p', 'tk-nm-note', say('isKept'))];
   if (part.file) return drawFiles(ctx, part.file);
   if (part.isLook) return drawLook(doc, part);
-  const { was, now, field, raw, results, same } = part;
+  const { was, now, field, raw, results, same, isValue = false } = part;
   const words = raw ? [raw.was, raw.now].map((one) => valueIn(field, one)) : [was, now];
-  const out = [drawTracked(doc, ...words, { isValue: Boolean(raw) && field.kind !== 'text' })];
+  const out = [drawTracked(doc, ...words, { isValue: isValue || (Boolean(raw) && field.kind !== 'text') })];
   if (results) out.push(...drawResults(doc, field, results));
   if (same) {
     const value = same.raw ? valueIn(same.field, same.raw.now) : same.now;
@@ -108,7 +113,7 @@ export function drawParts(ctx, { parts, more, uses = 0 }) {
   if (isLook) return [mk(doc, 'p', 'tk-nm-note', say('look'))];
   for (const part of parts) {
     const { name, title, was, now } = part;
-    if (!was && !now && !part.file && !saysLook(part)) continue;
+    if (!was && !now && !part.file && !part.isHidden && !saysLook(part)) continue;
     const names = [title && parts.some((one) => one.title !== title) ? title : null, name].filter(Boolean);
     if (parts.length > 1 || name !== 'Words') out.push(mk(doc, 'h3', 'tk-nm-head', names.join(': ')));
     out.push(...drawPart(ctx, part));
@@ -125,6 +130,17 @@ const urlOf = (ctx, { note, words, by, kind }, before) => {
   return `${ctx.coreBase()}/history?${new URLSearchParams(given)}`;
 };
 
+/** That is a change of its own, so it is in the history too. Dates and numbers show the new way at once. */
+async function putSettingBack(ctx, { step }) {
+  try {
+    await ctx.userApi()(`${ctx.coreBase()}/history/setting`, { method: 'POST', body: { step } });
+  } catch (err) {
+    return void ctx.setStatus(say('settingStuck', { why: err.message }));
+  }
+  ctx.setStatus(say('settingBack'));
+  await globalThis.__TK_LANGUAGE__?.refresh?.();
+}
+
 function drawOpened(ctx, state, one) {
   const { doc, screen } = ctx;
   const box = mk(doc, 'div', 'tk-hist-more');
@@ -137,16 +153,18 @@ function drawOpened(ctx, state, one) {
   if (one.job) box.append(mk(doc, 'p', 'tk-nm-note', say('forJob', one)));
   const kind = one.undone ? 'redo' : 'undo';
   const again = () => (screen.panels.current() === 'history' ? load(ctx, state) : null);
-  const press = () => go(ctx, kind, { step: one.step }).then(again);
+  const press = () =>
+    one.setting ? putSettingBack(ctx, one).then(again) : go(ctx, kind, { step: one.step }).then(again);
   const row = mk(doc, 'div', 'tk-rev-acts');
   // Nothing in the note changed, so there is nothing to put back.
   const isNothing = one.beside && one.parts.length === 0;
-  if (one.can && !isNothing) {
+  const can = one.setting ? one.setting.can : one.can;
+  if (can && !isNothing) {
     const text = say(one.undone ? 'again' : 'back');
     row.append(
       barButton(doc, { key: 'history-back', label: `${text}: ${one.label}`, text, cls: 'is-main', run: press }),
     );
-  } else if (!isNothing) box.append(mk(doc, 'p', 'tk-nm-note', say('old')));
+  } else if (!isNothing && !one.setting) box.append(mk(doc, 'p', 'tk-nm-note', say('old')));
   if (one.note) {
     const text = say('open', { title: one.note.title || say('untitled') });
     const open = () => screen.run(() => ctx.openNote(one.note.id));
@@ -199,7 +217,10 @@ const WHO = [
   ['window', 'inWindow'],
   ['assistant', 'assistants'],
 ];
-const KINDS = [[null, 'all'], ...['words', 'layout', 'drawing', 'field', 'table', 'movement'].map((one) => [one, one])];
+const KINDS = [
+  [null, 'all'],
+  ...['words', 'layout', 'drawing', 'field', 'table', 'movement', 'setting'].map((one) => [one, one]),
+];
 
 /** The search box stays the same one while the list under it changes, so typing goes on. */
 function drawTop(ctx, state) {

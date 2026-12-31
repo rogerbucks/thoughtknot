@@ -5,14 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
-import {
-  handleLanguageTool,
-  languageSettings,
-  noteForAi,
-  tellStyle,
-  withStyleNote,
-} from '../src/language-settings.mjs';
+import { languageSettings, noteForAi, tellStyle, withStyleNote } from '../src/language-settings.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
+import { handleLanguageTool } from '../src/settings-save.mjs';
 import { handleAiRoutes } from '../src/server-routes.mjs';
 import { makeFakeDoc } from './fake-dom.mjs';
 

@@ -3,6 +3,7 @@
 // secrets.sealed.json. The tool takes no key argument and never returns, logs or echoes the key.
 import { execFile } from 'node:child_process';
 import { Refusal } from './schema.mjs';
+import { savingSettings } from './settings-log.mjs';
 
 export const CHANGE_FASTMAIL_KEY_TOOL = 'thoughtknot_change_fastmail_key';
 
@@ -36,7 +37,12 @@ function runPrompt(execFileImpl) {
   });
 }
 
-export async function changeFastmailKey({ appSettings, execFileImpl = execFile, platform = process.platform } = {}) {
+export async function changeFastmailKey({
+  appSettings,
+  studioDb = null,
+  execFileImpl = execFile,
+  platform = process.platform,
+} = {}) {
   if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
   if (platform !== 'darwin') {
     throw new Refusal('unavailable', 'Changing the Fastmail key here needs macOS. Your saved key is unchanged.');
@@ -66,7 +72,9 @@ export async function changeFastmailKey({ appSettings, execFileImpl = execFile, 
         message: 'That does not look like a Fastmail token. Your saved Fastmail key is unchanged.',
       };
     }
-    appSettings.setSecret('fastmailToken', key);
+    savingSettings(studioDb, { group: 'app', read: () => ({}), keys: ['fastmailToken'] }, () =>
+      appSettings.setSecret('fastmailToken', key),
+    );
     return { ok: true, state: 'saved', message: 'New Fastmail key saved.' };
   } finally {
     promptOpen = false;
@@ -75,7 +83,11 @@ export async function changeFastmailKey({ appSettings, execFileImpl = execFile, 
 
 export async function handleChangeFastmailKeyTool(id, toolName, _args, ctx) {
   if (toolName !== CHANGE_FASTMAIL_KEY_TOOL) return null;
-  const res = await changeFastmailKey({ appSettings: ctx.appSettings, ...ctx.secretPrompt });
+  const res = await changeFastmailKey({
+    appSettings: ctx.appSettings,
+    studioDb: ctx.coordinator?.researchDb,
+    ...ctx.secretPrompt,
+  });
   return {
     jsonrpc: '2.0',
     id,

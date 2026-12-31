@@ -279,7 +279,11 @@ export function whatCanGo(db, { ids, start, topic }) {
   if (topic !== null) {
     // Without its record, what is left in a topic would be in none.
     const own = topicNode(db, topic);
-    const left = db.prepare('SELECT id FROM nodes WHERE topic = ? AND deleted_at IS NULL').pluck().all(topic);
+    // Comments and old versions belong to their note, and show with it. They need no topic of their own.
+    const left = db
+      .prepare("SELECT id FROM nodes WHERE topic = ? AND deleted_at IS NULL AND kind NOT IN ('comments', 'journal')")
+      .pluck()
+      .all(topic);
     if (own && mine.has(own.id) && left.some((id) => id !== own.id && (!mine.has(id) || stay.has(id))))
       stay.add(own.id);
   }

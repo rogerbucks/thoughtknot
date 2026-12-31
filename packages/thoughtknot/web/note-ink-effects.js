@@ -2,8 +2,12 @@
 // pen's tools read it. What shows in its place is a copy: whole, a piece of it, or whole under a mask when its edge is soft.
 
 import { readInkEffect } from './ink-effect.js';
+import { edgesOf, openEdge, shutEdge } from './ink-edges.js';
 import { copyLine, fillFor, fillOn, penOn } from './ink-line.js';
 import { asDrawn } from './ink-order.js';
+import { boxRound } from './kept-ink.js';
+import { cellsOf, planMorphs, shapeNow } from './ink-morphs.js';
+import { moveAt, planMoves } from './ink-moves.js';
 import { CELLS, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
 import { colourOf } from './ink-style.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -94,6 +98,30 @@ function numbersOf(host, css) {
   return said.startsWith('color(') ? [r, g, b].map((n) => n * 255) : [r, g, b];
 }
 
+/** What one is in a drawing that is stretched over its item, in pixels. Others are drawn in pixels, and have none. */
+export function unitOf(line) {
+  const svg = line.closest('svg');
+  return svg?.hasAttribute('viewBox') ? [svg.clientWidth || 1, svg.clientHeight || 1] : null;
+}
+const inPixels = (line, texts, units) => {
+  const [w, h] = units.get(line) ?? [1, 1];
+  return readPoints(texts.get(line)).map(([x, y]) => [x * w, y * h]);
+};
+const inkOf = (root, line) => numbersOf(root, colourOf(penOn(line), line.getAttribute('stroke')));
+
+/** The lines that an effect turns ink into, in the same picture as the ink. */
+function goalOf(root, { kind, shape, to }, lines, parts) {
+  const ids = kind === 'morph' && shape === 'lines' ? (parts?.get(to)?.lines ?? []) : [];
+  if (ids.length === 0) return [];
+  const all = [...(lines[0].closest('svg')?.querySelectorAll('polyline') ?? [])].filter((line) => line.dataset.drawing);
+  return ids.map((id) => all.find((line) => line.dataset.line === id && !lines.includes(line))).filter(Boolean);
+}
+/** Where a line goes, in pixels. */
+export const placesOf = (line) =>
+  inPixels(line, new Map([[line, line.getAttribute('points')]]), new Map([[line, unitOf(line)]]));
+/** The same move for a drawing that is stretched. */
+const stretch = ([a, b, c, d, e, f], [w, h]) => [a, (b * w) / h, (c * h) / w, d, e / w, f / h];
+
 /** Works the effects out again when they, or the lines they are on, are not the ones from before. */
 function planFor(root, state, { cues, parts, isCalm }) {
   if (state.cues !== cues || state.parts !== parts) {
@@ -105,16 +133,20 @@ function planFor(root, state, { cues, parts, isCalm }) {
       .map((lines) => only(lines, part, parts))
       .filter((lines) => lines.length > 0),
   );
-  const texts = new Map(strokes.flat(2).map((line) => [line, line.getAttribute('points')]));
+  // What ink turns into isn't drawn twice, so it is hidden, unless it changes itself.
+  const goals = state.effects.map((one, i) => strokes[i].map((lines) => goalOf(root, one, lines, parts)));
+  const texts = new Map([...strokes.flat(2), ...goals.flat(2)].map((line) => [line, line.getAttribute('points')]));
+  const units = new Map([...texts.keys()].map((line) => [line, unitOf(line)]));
   const isSame =
     state.plan &&
     state.isCalm === isCalm &&
     texts.size === state.texts.size &&
-    [...texts].every(([line, text]) => state.texts.get(line) === text);
+    [...texts].every(([line, text]) => state.texts.get(line) === text) &&
+    [...units].every(([line, unit]) => String(state.units.get(line)) === String(unit));
   if (isSame) return state.plan;
   // A line that shows more than once on an item, such as on words that wrap, has one turn there.
   const keys = new Map();
-  for (const lines of strokes.flat()) {
+  for (const lines of [...strokes.flat(), ...goals.flat()]) {
     for (const line of lines) {
       const { line: id } = line.dataset;
       keys.set(line, (id && lines.find((one) => one.dataset.line === id)) || line);
@@ -132,14 +164,34 @@ function planFor(root, state, { cues, parts, isCalm }) {
   }
   const color = (tone) => (tone && tone !== 'own' ? numbersOf(root, colourOf({ tone }, '')) : (tone ?? null));
   const effects = state.effects.flatMap((one, i) =>
-    strokes[i].map((lines) => ({
+    strokes[i].map((lines, place) => ({
       ...one,
-      color: color(one.color),
+      ...(one.color !== undefined && { color: color(one.color) }),
+      goal: goals[i][place].map((line) => ({ points: inPixels(line, texts, units), color: inkOf(root, line) })),
+      group: JSON.stringify([one.target, one.part ?? null, place]),
       ...strokesOf(one, [...new Set(lines.map((line) => keys.get(line)))], parts),
     })),
   );
-  const plan = planPasses(effects, lengths, { isCalm });
-  Object.assign(state, { isCalm, texts, keys, plan, own: new Map() });
+  const points = new Map();
+  const boxes = new Map();
+  for (const line of texts.keys()) {
+    const key = keys.get(line);
+    const its = inPixels(line, texts, units);
+    if (key === line) points.set(key, its);
+    boxes.set(key, [...(boxes.get(key) ?? []), ...its]);
+  }
+  for (const [key, its] of boxes) {
+    const { left, top, right, bottom } = boxRound(its);
+    boxes.set(key, [left, top, right, bottom]);
+  }
+  const own = new Set(strokes.flat(2));
+  const plan = {
+    ...planPasses(effects, lengths, { isCalm }),
+    moves: planMoves(effects, lengths, boxes),
+    morphs: planMorphs(effects, lengths, points),
+    hidden: new Set(goals.flat(2).filter((line) => !own.has(line))),
+  };
+  Object.assign(state, { isCalm, texts, units, keys, plan, own: new Map() });
   return plan;
 }
 
@@ -194,7 +246,7 @@ export function drawingOf(shows, looks) {
 let last = 0;
 
 /** A mask that lets through as much of each stretch as shows. It is wider than the line, so it cuts only across it. */
-function maskFor(doc, line, mask, widest) {
+function maskFor(doc, line, text, mask, widest) {
   const el = doc.createElementNS(SVG_NS, 'mask');
   last += 1;
   const id = `tk-ink-mask-${last}`;
@@ -206,7 +258,7 @@ function maskFor(doc, line, mask, widest) {
   for (const [from, to, much] of mask) {
     const part = doc.createElementNS(SVG_NS, 'polyline');
     const grey = Math.round(much * 255);
-    part.setAttribute('points', pieceOf(line.getAttribute('points'), from, to));
+    part.setAttribute('points', pieceOf(text, from, to));
     part.setAttribute('fill', 'none');
     part.setAttribute('stroke', `rgb(${grey} ${grey} ${grey})`);
     part.setAttribute('stroke-width', String(width));
@@ -224,20 +276,25 @@ const inSteps = (color) => color.map((n) => Math.min(255, Math.round(n / GRAIN_S
 /** A fill comes over the last part of a line that is drawn, and is the first to go. */
 const FILLS_FROM = 0.6;
 
-function showDrawing(line, { pieces, strength, mask, share, faint }) {
+const short = (n) => Number(n.toFixed(4));
+
+function showDrawing(line, { pieces, strength, mask, share, faint, points = null, unit = null }) {
   const doc = line.ownerDocument;
   const group = doc.createElementNS(SVG_NS, 'g');
   group.setAttribute('class', 'is-ink-effect');
-  const fill = fillOn(line);
+  const fill = fillOn(line, points);
   const much = !fill ? 0 : fill.isAlone ? share : (share - FILLS_FROM) / (1 - FILLS_FROM);
-  if (much > NONE) group.appendChild(fillFor(line, Math.min(1, much) * faint));
+  if (much > NONE) group.appendChild(fillFor(line, Math.min(1, much) * faint, points));
   if (fill?.isAlone) return group;
-  const text = line.getAttribute('points');
+  const [w, h] = unit ?? [1, 1];
+  const text = points
+    ? points.map(([x, y]) => `${short(x / w)},${short(y / h)}`).join(' ')
+    : line.getAttribute('points');
   const hasGrain = Boolean(penOn(line).grain);
   const copies = doc.createElementNS(SVG_NS, 'g');
   if (strength < 1) copies.setAttribute('opacity', String(Number(strength.toFixed(3))));
   if (mask) {
-    const { el, id } = maskFor(doc, line, mask, Math.max(...pieces.map(([, , { width }]) => width)));
+    const { el, id } = maskFor(doc, line, text, mask, Math.max(...pieces.map(([, , { width }]) => width)));
     copies.setAttribute('mask', `url(#${id})`);
     group.appendChild(el);
   }
@@ -252,6 +309,27 @@ function showDrawing(line, { pieces, strength, mask, share, faint }) {
     });
   }
   return group;
+}
+
+/** What shows for a line: one drawing of it, or one for each stretch while its shape changes. */
+function showAll(line, now) {
+  if (now?.stretches) {
+    const group = line.ownerDocument.createElementNS(SVG_NS, 'g');
+    group.setAttribute('class', 'is-ink-effect');
+    for (const one of now.stretches) if (one.pieces.length > 0) group.appendChild(showDrawing(line, one));
+    return group;
+  }
+  return now?.pieces.length > 0 ? showDrawing(line, now) : null;
+}
+
+/** Lets ink go over the edge of its item for as long as it moves. */
+function openFor(root, state, moving) {
+  const was = state.open ?? new Map();
+  state.open = new Map(
+    moving.map((line) => [line, was.get(line) ?? edgesOf(line.closest('svg')?.parentElement, root)]),
+  );
+  for (const [line, edges] of was) if (!state.open.has(line)) for (const el of edges) shutEdge(el, line);
+  for (const [line, edges] of state.open) if (!was.has(line)) for (const el of edges) openEdge(el, line);
 }
 
 /**
@@ -273,17 +351,30 @@ export function showInk(
     for (const name of ['is-tl-undrawn', 'is-tl-faint']) line.classList.toggle(name, false);
     state.shown.delete(line);
   }
+  const looks = new Map(
+    lines.map((line) => [line, (line.dataset.drawing !== wholeId && lookNow(root, state, line, ms)) || {}]),
+  );
+  openFor(
+    root,
+    state,
+    lines.filter((line) => looks.get(line).at),
+  );
   for (const line of lines) {
-    const now = line.dataset.drawing === wholeId ? null : lookNow(root, state, line, ms);
+    const { at = null, ...look } = looks.get(line);
+    const now = look.pieces || look.stretches ? look : null;
     const key = JSON.stringify(now);
     const was = state.shown.get(line);
     if (was?.key !== key) {
       was?.group?.remove();
-      const group = now?.pieces.length > 0 ? showDrawing(line, now) : null;
-      const look = line.nextElementSibling;
-      if (group) (look?.classList.contains('tk-ink-look') ? look : line).after(group);
+      const group = showAll(line, now);
+      const next = line.nextElementSibling;
+      if (group) (next?.classList.contains('tk-ink-look') ? next : line).after(group);
       state.shown.set(line, { key, group });
     }
+    const { group } = state.shown.get(line);
+    const unit = state.units.get(line);
+    if (at) group?.setAttribute('transform', `matrix(${(unit ? stretch(at, unit) : at).join(' ')})`);
+    else group?.removeAttribute('transform');
     const isFaint = now !== null && line.dataset.drawing === faintId;
     line.classList.toggle('is-tl-undrawn', now !== null && !isFaint);
     line.classList.toggle('is-tl-faint', isFaint);
@@ -291,18 +382,57 @@ export function showInk(
   return new Set(lines);
 }
 
+const middleOf = (all) => all.reduce((sum, n) => sum + n, 0) / all.length;
+const mixedTo = (from, tints) => tints.reduce((was, [color, by]) => was.map((n, k) => n + (color[k] - n) * by), from);
+
 function lookNow(root, state, line, ms) {
   const { plan, own } = state;
+  if (plan.hidden.has(line)) return { pieces: [], strength: 1, mask: null };
   const key = state.keys.get(line);
+  const shape = shapeNow(plan.morphs, key, ms, plan.isCalm);
   const hasStyle = plan.passes.get(key).some(({ effect }) => effect.kind === 'style');
-  if (hasStyle && !own.get(line)) {
-    own.set(line, numbersOf(root, colourOf(penOn(line), line.getAttribute('stroke'))));
-  }
+  if ((hasStyle || shape) && !own.get(line)) own.set(line, inkOf(root, line));
   const color = own.get(line) ?? [0, 0, 0];
-  const looks = styleAt(plan, key, ms, color).map((one) => ({ ...one, isOwn: one.color === color }));
   const shows = showingAt(plan, key, ms);
-  const drawing = drawingOf(shows, looks);
-  const middle = (all) => all.reduce((sum, n) => sum + n, 0) / all.length;
-  // A fill has no start and no end, so it goes with the middle of what its line has.
-  return drawing && { ...drawing, share: middle(shows), faint: middle(looks.map((look) => look.strength)) };
+  const at = moveAt(plan.moves, key, ms, plan.isCalm);
+  const look = (from, tints, its) => {
+    const looks = styleAt(plan, key, ms, from).map((one) => ({
+      ...one,
+      isOwn: tints.length === 0 && one.color === from,
+    }));
+    const mine = its ? cellsOf(looks, its) : looks;
+    const much = its ? cellsOf(shows, its) : shows;
+    // One that goes somewhere is a copy too, also when it looks as it always does.
+    const drawing = drawingOf(much, mine) ?? ((at || its) && { pieces: [[0, 1, mine[0]]], strength: 1, mask: null });
+    // A fill has no start and no end, so it goes with the middle of what its line has.
+    return drawing && { ...drawing, share: middleOf(much), faint: middleOf(mine.map((one) => one.strength)) };
+  };
+  if (!shape) {
+    const drawing = look(color, []);
+    return drawing && { ...drawing, at };
+  }
+  const unit = state.units.get(line);
+  const stretches = shape.map((its) => ({
+    ...look(its.tints.length > 0 ? mixedTo(color, its.tints) : color, its.tints, its),
+    ...{ points: its.points, unit },
+  }));
+  return { stretches, at };
+}
+
+/** When each line is done with each of its effects, for stopping there. One that runs again is done at its end. */
+export function lineEnds({ plan }) {
+  if (!plan) return [];
+  const turns = [...plan.moves.flatMap(({ effects }) => effects), ...new Set([...plan.morphs.values()].flat().flatMap(({ steps }) => steps.map(({ one }) => one)))]; // prettier-ignore
+  const isOnce = ({ repeat = 1, isBack = false, wave = false }) => repeat === 1 && !isBack && !wave;
+  return [
+    ...[...plan.passes.values()]
+      .flat()
+      .filter(({ effect, cells }) => isOnce(effect) && cells.size > 0)
+      .map(
+        ({ effect, cells }) => effect.at + Math.max(...[...cells.values()].map(({ start, takes }) => start + takes)),
+      ),
+    ...turns
+      .filter(({ effect }) => isOnce(effect))
+      .flatMap(({ effect, turns: its }) => [...its.values()].map(({ start, takes }) => effect.at + start + takes)),
+  ];
 }

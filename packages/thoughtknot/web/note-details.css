@@ -1,0 +1,133 @@
+/* The Details panel (#3669). It is beside the note on a computer and a sheet over it on a phone. */
+.tk-details {
+  container: tk-details / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  color: var(--tk-ink);
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+
+  & :is(h3, h4, p, dl, dd) {
+    margin: 0;
+  }
+
+  & h3 {
+    font-size: calc(18px * var(--tk-text-scale, 1));
+    line-height: 1.3;
+  }
+
+  & h4 {
+    font-size: inherit;
+  }
+
+  & dl {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    gap: 8px 16px;
+    align-items: baseline;
+  }
+
+  & dt {
+    color: var(--tk-muted);
+  }
+
+  & dd {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  & .tk-details-go {
+    max-width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--tk-brand);
+    font: inherit;
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  & .tk-tag-label,
+  & .tk-tag-rm,
+  & .tk-tag-input {
+    font-size: calc(14px * var(--tk-text-scale, 1));
+  }
+
+  & .tk-tag-chip {
+    border-color: var(--tk-border);
+    background: var(--tk-well);
+    color: var(--tk-ink);
+  }
+
+  & .tk-tag-rm {
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  & .tk-tag-input {
+    width: 100%;
+    max-width: calc(220px * var(--tk-text-scale, 1));
+    min-height: 36px;
+    border: 1px solid var(--tk-muted);
+    background: var(--tk-card);
+    color: var(--tk-ink);
+  }
+
+  & .tk-tag-input::placeholder {
+    color: var(--tk-muted);
+    opacity: 1;
+  }
+
+  & .tk-details-technical {
+    margin: 0;
+    padding: 0;
+    background: none;
+    font-size: calc(12px * var(--tk-text-scale, 1));
+  }
+
+  & summary {
+    padding: 8px 0;
+    color: var(--tk-muted);
+    cursor: pointer;
+  }
+
+  & pre {
+    max-height: 50vh;
+    margin: 8px 0 0;
+    overflow: auto;
+    font-size: inherit;
+  }
+}
+
+/* Large text gets each answer on a line under its name. */
+@container tk-details (max-width: 17em) {
+  .tk-details dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .tk-details dd {
+    margin-bottom: 8px;
+  }
+}
+
+@media (max-width: 700px) {
+  .tk-details {
+    & :is(.tk-details-go, summary) {
+      min-height: 44px;
+      align-content: center;
+    }
+
+    & .tk-tag-input {
+      min-height: 44px;
+      font-size: calc(16px * var(--tk-text-scale, 1));
+    }
+  }
+}

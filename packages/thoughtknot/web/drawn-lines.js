@@ -42,7 +42,8 @@ function whereTurned(svg, slot) {
   return { to, scale: own };
 }
 
-function whereIs(svg) {
+/** Where the places in a drawing are on the screen. */
+export function whereIs(svg) {
   const slot = turnedAround(svg);
   if (slot) return whereTurned(svg, slot);
   const { left, top, width, height } = svg.getBoundingClientRect();

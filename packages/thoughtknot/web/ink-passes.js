@@ -7,7 +7,7 @@ export const CELLS = 60;
 /** How much of a run is the soft side of the edge. */
 const SOFT = Object.freeze({ sharp: 0, faded: 0.45, even: 1 });
 /** Pauses between strokes never take more of the time than this. */
-const MOST_PAUSED = 0.7;
+export const MOST_PAUSED = 0.7;
 const ALMOST = 1e-6;
 const { floor, max, min, round } = Math;
 const clamp = (n, least = 0, most = 1) => max(least, min(most, n));
@@ -15,6 +15,8 @@ const clamp = (n, least = 0, most = 1) => max(least, min(most, n));
 const PACES = Object.freeze({
   steady: (p) => p,
   smooth: (p) => p * p * (3 - 2 * p),
+  // Goes a little too far, and comes back.
+  springy: (p) => 1 - Math.exp(-6 * p) * Math.cos(9 * p),
 });
 
 /** What an effect has when nothing else is said. Times are in milliseconds. */
@@ -22,7 +24,11 @@ export const STARTS_AS = Object.freeze({
   on: { edge: 'sharp', from: 'start', order: 'drawn', pace: 'steady' },
   off: { edge: 'sharp', from: 'end', order: 'last', pace: 'steady' },
   style: { edge: 'even', from: 'start', order: 'once', pace: 'smooth' },
+  move: { order: 'once', pace: 'smooth' },
+  morph: { order: 'once', pace: 'smooth', shape: 'circle' },
 });
+/** Those that take ink somewhere else. The others are passes. */
+export const GOES = Object.freeze(['move', 'morph']);
 const REST = Object.freeze({ amount: 1, repeat: 1, isBack: false, pause: 0, width: 1, strength: 1, color: null });
 const filled = (effect) => ({ ...REST, ...STARTS_AS[effect.kind], ...effect });
 
@@ -51,7 +57,7 @@ function reached(from) {
 }
 
 /** The strokes of a part in the order of an effect. The user's own order can miss some, and those come last. */
-function inOrder({ strokes, order }) {
+export function inOrder({ strokes, order }) {
   if (order === 'last') return [...strokes].reverse();
   if (!Array.isArray(order)) return strokes;
   const own = order.filter((id) => strokes.includes(id));
@@ -108,7 +114,7 @@ function timesOf({ length, edge, order, from, pause }, jobs) {
  * in the design rules. One that is on strokes that are not there any more does nothing to those.
  */
 export function planPasses(effects, lengths, { isCalm = false } = {}) {
-  const all = effects.filter(({ length }) => length > 0).map(filled);
+  const all = effects.filter(({ length, kind }) => length > 0 && !GOES.includes(kind)).map(filled);
   all.sort((a, b) => a.at - b.at);
   const first = new Map();
   const ends = new Map([...lengths.keys()].map((id) => [id, Array(CELLS).fill(1)]));

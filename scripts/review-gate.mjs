@@ -42,6 +42,7 @@ export const RISKY = {
     `${SRC}blob-store.mjs`,
     `${SRC}stored-files*`,
     `${SRC}media-files.mjs`,
+    `${SRC}file-versions.mjs`,
     `${SRC}folder-load*`,
     `${SRC}export-*`,
     // The list of workspaces, their keys and the wall between them (#3553).
@@ -50,6 +51,7 @@ export const RISKY = {
     `${SRC}server-spaces.mjs`,
     `${SRC}private-lifecycle.mjs`,
     `${SRC}app-settings.mjs`,
+    `${SRC}settings-*`,
     `${SRC}tls-setup.mjs`,
   ],
   'sign-in': [

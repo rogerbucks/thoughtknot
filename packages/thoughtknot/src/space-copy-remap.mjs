@@ -146,12 +146,14 @@ function textWriter({ ids, from, to, isOurs }) {
 /**
  * Writes any value: ids and names of files by the map, and links in words. JSON inside a text is written too. The id of a
  * note that stays can be its name, so there it is another one, that leads nowhere. Its topic is the one that this goes in.
- * What the user typed is never taken for an id: a title, the words of a note, or the value of a field (`fieldKeys`).
+ * What the user typed is never taken for an id: a title, the words of a note, or the value of a field (`fieldKeys`). Under
+ * `representations` every text can be the name of a file, also one that is called `text`.
  */
-function valueWriter(names, writeText, { isOurs, topic, fieldKeys }) {
+function valueWriter(names, writeText, { isOurs, topic, fieldKeys, files }) {
   const nowhere = new Map();
-  const write = (value, key = '') => {
+  const write = (value, key = '', isInFiles = key === 'representations') => {
     if (typeof value === 'string') {
+      if (isInFiles && files.has(value)) return files.get(value);
       const next = names.get(value);
       const isTyped = HOLDS_WORDS.has(key) || fieldKeys.has(key);
       const isId = !isTyped && (isCode(value) || NAMES_AN_ID.test(key));
@@ -162,12 +164,15 @@ function valueWriter(names, writeText, { isOurs, topic, fieldKeys }) {
         return nowhere.get(value);
       }
       const inner = readInner(value);
-      return inner === undefined ? writeText(value) : sameUnless(value, inner, write(inner));
+      return inner === undefined ? writeText(value) : sameUnless(value, inner, write(inner, '', isInFiles));
     }
-    if (Array.isArray(value)) return value.map((one) => write(one, key));
+    if (Array.isArray(value)) return value.map((one) => write(one, key, isInFiles));
     if (!isPlainObject(value)) return value;
     return Object.fromEntries(
-      Object.entries(value).map(([name, one]) => [isCode(name) ? write(name, 'id') : name, write(one, name)]),
+      Object.entries(value).map(([name, one]) => [
+        isCode(name) ? write(name, 'id') : name,
+        write(one, name, isInFiles || name === 'representations'),
+      ]),
     );
   };
   return write;
@@ -182,20 +187,28 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
   const names = new Map([...ids, ...fields.ids, ...files]);
   const topic = wholeTopic === null || wholeTopic === GENERAL ? topicTo : (ids.get(wholeTopic) ?? topicTo);
   const writeText = textWriter({ ids, from, to, isOurs });
-  const write = valueWriter(names, writeText, { isOurs, topic, fieldKeys: fields.typedKeys });
-  const json = (text, change = (value) => value, prepare = (value) => value) => {
+  const write = valueWriter(names, writeText, { isOurs, topic, fieldKeys: fields.typedKeys, files });
+  const json = (text, change = (value) => value, prepare = (value) => value, key = '') => {
     if (typeof text !== 'string') return text;
     const before = JSON.parse(text);
-    return sameUnless(text, before, change(write(prepare(before))));
+    return sameUnless(text, before, change(write(prepare(before), key)));
   };
   const id = (old) => (old === null || old === undefined ? null : (ids.get(old) ?? null));
   const inTopic = (value) => (isPlainObject(value) && typeof value.topic === 'string' ? { ...value, topic } : value);
   const props = (text) => json(text, (value) => inTopic(withKeysThere(value, fields)));
-  const content = (text) =>
-    json(text, (value) => {
-      const next = inTopic(value);
-      return isPlainObject(next?.properties) ? { ...next, properties: withKeysThere(next.properties, fields) } : next;
-    });
+  const withFields = (value) =>
+    isPlainObject(value?.properties) ? { ...value, properties: withKeysThere(value.properties, fields) } : value;
+  const content = (text) => json(text, (value) => withFields(inTopic(value)));
+  /** A note in a dated copy has the same fields as the note itself. Its values can be kept as text there. */
+  const inText = (value, change) => {
+    const inner = readInner(value);
+    return inner === undefined ? change(value) : sameUnless(value, inner, change(inner));
+  };
+  const asKept = (node) => ({
+    ...node,
+    properties_json: inText(node.properties_json, (value) => withKeysThere(value, fields)),
+    content_json: inText(node.content_json, withFields),
+  });
   const first = { rev: 1 };
   const out = {};
   out.nodes = rows.nodes.map((node) => {
@@ -210,14 +223,15 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
       topic,
       context_id: id(node.context_id),
       privacy_tier: tier,
-      representations: json(node.representations),
+      representations: json(node.representations, undefined, undefined, 'representations'),
       content_json: content(node.content_json),
       properties_json: props(node.properties_json),
     };
   });
   out.snapshots = rows.snapshots
     .map((copy) => {
-      const payload = write(JSON.parse(copy.payload_json));
+      const written = write(JSON.parse(copy.payload_json));
+      const payload = Array.isArray(written.nodes) ? { ...written, nodes: written.nodes.map(asKept) } : written;
       const root = id(copy.root_node_id) ?? id(rows.placements.find((p) => p.frozen_snapshot_id === copy.id)?.child_id);
       return {
         ...copy,

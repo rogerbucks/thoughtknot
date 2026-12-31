@@ -14,6 +14,7 @@ const { min, max, hypot } = Math;
 /** Words smaller than this, in pixels, can't be read. What would make them smaller scrolls sideways instead. */
 const READABLE = 12;
 const WORDS = '.tk-md';
+const GROWS = ['load', 'loadedmetadata', 'toggle'];
 /** How far a stroke has to go over an item to be on it, in pixels. A slip over an edge is not. */
 const SLIP = 20;
 
@@ -290,6 +291,10 @@ export function drawKeptInk(all, again = null) {
   }
   draw(its);
   for (const one of its) one.again = again;
+  // What is in an item can get higher while the item doesn't. Then it scrolls, and has to cut off again.
+  for (const one of its)
+    for (const type of one.el.classList.contains('is-root') ? [] : GROWS)
+      one.el.addEventListener?.(type, () => one.opened?.length > 0 && redraw([one]), true);
   for (const one of its) {
     // What it is in says how much room there is, and the item itself how high it is.
     const watched = one.w ? one.el.parentElement : one.el;

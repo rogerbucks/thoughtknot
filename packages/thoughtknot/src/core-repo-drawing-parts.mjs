@@ -80,6 +80,8 @@ function copyEffects(joined, ctx, all, to) {
       if (!names.has(props.fx.id)) names.set(props.fx.id, `fx-${crypto.randomUUID()}`);
       props.fx = { ...props.fx, id: names.get(props.fx.id) };
     }
+    // Its time stays, but a copy follows nothing.
+    if (props.ink) delete props.ink.follows;
     createTimelineCue(joined.studioDb, { ...cue, target_node_id: to, props_json: props }, ctx);
   }
 }

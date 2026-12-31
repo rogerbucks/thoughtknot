@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { addComment } from '../src/core-repo-comments.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { deleteNode } from '../src/core-repo-bin.mjs';
@@ -247,11 +248,23 @@ test('a whole topic goes with its record, and a file is sealed with the key ther
     }),
   );
   assert.ok(saved);
-  await inside(first, ({ repo }) => note(repo, 'In X', { topic: 'client-x-2027' }));
+  await inside(first, ({ repo }) => {
+    const { id } = note(repo, 'In X', { topic: 'client-x-2027' });
+    addComment(repo, { node_id: id, body: 'Said about it' }, {});
+  });
   const { csrf: token } = (await ask(`/s/${first}/api/status`)).json;
   const url = `/s/${first}/api/core/research/files?topic=client-x-2027`;
   const picture = await ask(url, undefined, { method: 'POST', raw: PNG, token });
   assert.equal(picture.status, 201, JSON.stringify(picture.json));
+  // A reference keeps the words of its file in another one. This one is from before files had a key.
+  await inside(first, ({ store, db }) => {
+    fs.mkdirSync(path.join(store.zoneDir('research'), 'notes'), { recursive: true });
+    fs.writeFileSync(path.join(store.zoneDir('research'), 'notes', 'old.txt'), 'Its words');
+    db.prepare(
+      "UPDATE nodes SET representations = json_set(representations, '$.text', 'notes/old.txt') WHERE kind = 'media'",
+    ).run();
+  });
+  assert.equal((await copies(first, '/look', { topic: 'client-x-2027' })).json.stays.alsoUsedHere, 0);
   const made = await copy(first, { topic: 'client-x-2027' }, { code: b });
   assert.equal(made.status, 201, JSON.stringify(made.json));
   const rows = await live(b);
@@ -261,13 +274,16 @@ test('a whole topic goes with its record, and a file is sealed with the key ther
   );
   assert.ok(rows.some((row) => row.kind === 'topics' && row.title === 'Client X'));
   await inside(b, ({ store }) => {
-    const { original } = JSON.parse(rows.find((row) => row.kind === 'media').representations);
+    const { original, text } = JSON.parse(rows.find((row) => row.kind === 'media').representations);
+    assert.notEqual(text, 'notes/old.txt');
+    assert.equal(readStoredFile(store, 'research', text).toString(), 'Its words');
     assert.ok(readStoredFile(store, 'research', original).equals(PNG));
     assert.equal(fs.readFileSync(path.join(store.zoneDir('research'), original)).includes(PNG), false);
   });
   assert.equal((await copies(b, '/topics', {})).json.topics.length, 2);
   assert.equal((await copies(first, '/bin', { copyId: made.json.copyId })).json.isBinned, true);
-  assert.equal((await live(first)).length, 0);
+  const left = (await live(first)).filter(({ kind }) => kind !== 'comments');
+  assert.deepEqual(left, [], 'a comment keeps no topic behind');
 });
 
 test('private notes take a copy in while they are open, and never give one out', async (t) => {
@@ -652,7 +668,9 @@ test('a saved view keeps no rule that names a choice that stays behind', () => {
 test('a frozen copy leaves out what was taken out of the note, and a tick never covers a change inside it', async (t) => {
   const { first, a, inside, live, copies, copy } = await start(t);
   const main = await inside(first, ({ repo, studioDb, db }) => {
-    const [left, item] = [note(repo, 'Of another client'), note(repo, 'Item')];
+    const cost = createField(studioDb, { name: 'Cost', kind: 'money', settings: { currency: 'AUD' } });
+    const left = note(repo, 'Of another client');
+    const item = note(repo, 'Item', { properties_json: { [cost.key]: 12 } });
     const box = note(repo, 'Box', { role: 'container', default_layout: 'flow' });
     const place = repo.createPlacement({ parent_id: box.id, child_id: left.id });
     repo.createPlacement({ parent_id: box.id, child_id: item.id });
@@ -672,12 +690,22 @@ test('a frozen copy leaves out what was taken out of the note, and a tick never 
     return box;
   });
   assert.equal((await copies(first, '/look', { ids: [main.id] })).json.notChecked, 1);
+  await inside(a, ({ studioDb }) =>
+    createField(studioDb, { name: 'Cost', kind: 'money', settings: { currency: 'USD' } }),
+  );
   assert.equal((await copy(first, { ids: [main.id] }, { code: a })).status, 201);
   await inside(a, ({ db }) => {
     const payloads = db.prepare('SELECT payload_json FROM snapshots').pluck().all();
     assert.equal(payloads.length, 1);
     assert.doesNotMatch(payloads[0], /Of another client/);
-    assert.match(payloads[0], /"Item"/);
+    const item = JSON.parse(payloads[0]).nodes.find(({ title }) => title === 'Item');
+    const { key } = listFields(db).find(({ settings }) => settings.currency === 'AUD');
+    const values = typeof item.properties_json === 'string' ? JSON.parse(item.properties_json) : item.properties_json;
+    assert.deepEqual(
+      [key === 'Cost', values[key], values.Cost],
+      [false, 12, undefined],
+      'the other field keeps its name',
+    );
   });
   assert.equal((await live(a)).find(({ title }) => title === 'Box').trust_status, 'not checked');
 });

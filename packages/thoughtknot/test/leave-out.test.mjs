@@ -476,6 +476,27 @@ test('a note that is marked private is only for the user, until the user takes t
   }
 });
 
+test('the history of a note keeps back what was marked private, also once that part is gone', async (t) => {
+  const { call, repo, researchDb } = start(t);
+  repo.createNode({ id: 'log', role: 'element', kind: 'items', title: 'Log', topic: 'garden' }, HUMAN);
+  const save = (parts) => repo.updateNode('log', repo.getNode('log').rev, { content_json: { parts } }, HUMAN);
+  const [open, secret] = [{ text: 'bandicoot' }, { text: 'numbat', privacy_tier: 'tier1_private' }];
+  // An older version let it in.
+  const older = JSON.stringify({ parts: [open, secret] });
+  researchDb.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'log'").run(older);
+  save([open]);
+  save([open, { text: 'quoll' }]);
+  const read = async (opts) =>
+    (await call('thoughtknot_core_request', { path: '/revisions?record_id=log' }, opts)).text;
+  assert.match(await read({ isSignedIn: true }), /numbat/);
+  for (const opts of [{}, {}, LEFT]) {
+    const text = await read(opts);
+    assert.doesNotMatch(text, /numbat/);
+    assert.match(text, /quoll/);
+  }
+  assert.match((await call('thoughtknot_search', { query: 'bandicoot' }, {})).text, /log/);
+});
+
 test('a vault from before data tables still answers', (t) => {
   const db = new Database(':memory:');
   t.after(() => db.close());
