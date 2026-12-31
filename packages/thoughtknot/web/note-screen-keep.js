@@ -132,7 +132,7 @@ async function bringBack(ctx, base) {
 }
 
 /** Whether the only thing wrong with it was that nothing answered. */
-const isWaiting = ({ why, isWaiting: is }) =>
+export const isWaiting = ({ why, isWaiting: is }) =>
   // In any language, because the words of another one can arrive after it was kept.
   is || say.everywhere('waiting').includes(why) || isOffline({ message: why });
 
