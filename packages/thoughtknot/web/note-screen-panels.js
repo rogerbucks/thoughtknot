@@ -24,6 +24,8 @@ import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
 import { themeRow } from './note-theme-panel.js';
 import { isAllAreas } from './research-scope.js';
+import { createThing } from './note-screen-add.js';
+import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -48,6 +50,7 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
     choose: (mode) => ctx.applyTemporaryOverride({ layout_mode: mode }),
   });
   more.textContent = '';
+  if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   more.appendChild(menuHeading(doc, 'Tidy up the map'));
   for (const [kind, label] of TIDY) {
     more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
@@ -269,6 +272,8 @@ export function renderItemPanel(
   const inNote = place?.parent_id || ctx.local.activeContainerId;
   // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {
+    const el = ctx.ui.treeHost.querySelector?.('.is-selected');
+    treeRows(ctx, body, { el, node, from: inNote, run, create: createThing });
     moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
     groupRow(ctx, body, { node, target: 'item', run });
     historyRows(ctx, body, { node, target: 'item', run });
