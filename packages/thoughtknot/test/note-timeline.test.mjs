@@ -188,6 +188,29 @@ test('a bar and the playhead are dragged with the pointer, and a press without a
   assert.ok(fx.byKey('tl-copy'));
 });
 
+test('Escape gives up a drag on the rows, and closes nothing', async (t) => {
+  const fx = await withTimeline(t);
+  await add(fx, 'diary', 'dim', 2);
+  await fx.press('tl-details');
+  const { timeline: tl } = fx.ws.inner();
+  tl.jump(1000);
+  const was = await cuesOf(fx);
+  const bar = keyOf(fx, 'tl-e-');
+  const ev = { pointerId: 1, button: 0, clientX: 10, clientY: 0, stopPropagation() {}, preventDefault() {} };
+  bar.onpointerdown(ev);
+  bar.dispatch('pointermove', { ...ev, clientX: 25 });
+  assert.notEqual(bar.style.translate || '', '');
+  // Twice, as when the key is held down.
+  for (let i = 0; i < 2; i += 1) assert.equal(await fx.pressKey('Escape', { ctrlKey: false }), true);
+  bar.dispatch('pointermove', { ...ev, clientX: 40 });
+  assert.deepEqual([bar.style.translate, tl.now()], ['', 1000]);
+  bar.dispatch('pointerup', { ...ev, clientX: 40 });
+  await fx.click(bar);
+  assert.deepEqual(await cuesOf(fx), was);
+  assert.equal(fx.ws.inner().local.timelineOpen, true);
+  await fx.pressKey('Escape', { ctrlKey: false });
+});
+
 test('the exact look at a time is saved, changed again in its place, and copied to another time', async (t) => {
   const fx = await withTimeline(t);
   await fx.select('diary');

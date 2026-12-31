@@ -40,7 +40,7 @@ export function inkButtons(ctx) {
   if (ink.isAdding) return addingButtons(ctx);
   const now = colorOf(pickedLines(ctx).map(({ id }) => ownColour(rowOf(local, id))));
   const dots = inkDots(doc, { now, run: (name) => void recolor(ctx, name) });
-  const rub = () => ((ink.isRubbing = true), ctx.drawMarks());
+  const rub = () => ((ink.isRubbing = true), ctx.timeline?.redraw(), ctx.drawMarks());
   const isMany = ink.also.length > 0;
   // What is about the lines of one drawing waits until there is one.
   const own = isMany

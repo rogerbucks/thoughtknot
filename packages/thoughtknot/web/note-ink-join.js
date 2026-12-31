@@ -65,7 +65,7 @@ export const joinButton = (ctx) =>
 export const moreButton = (ctx) =>
   barButton(ctx.doc, {
     ...{ key: 'ink-more', label: say('more'), iconName: 'several' },
-    run: () => ((ctx.local.ink.isAdding = true), ctx.drawMarks()),
+    run: () => ((ctx.local.ink.isAdding = true), ctx.timeline?.redraw(), ctx.drawMarks()),
   });
 
 /** How many are picked, for the bar. */
