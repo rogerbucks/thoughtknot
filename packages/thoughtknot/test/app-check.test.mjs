@@ -177,6 +177,11 @@ test('a job that is off, failed or for another vault needs the user', async (t) 
   const vaultRoot = path.join(dir, 'vault');
   assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, vaultRoot }), ['failed', 'failed']);
   assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, isRunning: true, vaultRoot }), ['ok', 'ok']);
+  const privateDir = path.join(vaultRoot, 'private');
+  fs.mkdirSync(privateDir, { recursive: true });
+  fs.writeFileSync(path.join(privateDir, 'n1.sealed.json'), '{}');
+  assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, vaultRoot }), ['no-key', 'failed']);
+  fs.rmSync(path.join(privateDir, 'n1.sealed.json'));
   // A job that starts a script doesn't show its vault or where it saves, so neither it nor a missing backup is a fault.
   assert.deepEqual(await jobsNow({ isOn: true, vaultRoot: '' }), ['script', 'script']);
   assert.equal((await answersOf(makeCheck())).backup, 'script');
