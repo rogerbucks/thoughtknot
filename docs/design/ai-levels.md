@@ -61,8 +61,8 @@ ask or no. The strictest of these counts:
 - **A change always needs a kind that changes something:** write, tables or upkeep. "Yes" to finance alone is only for reading.
 - **What an AI says it is doing gives it nothing.** `change_job` (#3457) is its own words. History shows them beside the kind
   that the app worked out.
-- **A tool or a type of record that isn't on the list is refused.** Each type says its kind in the type registry. A test fails
-  when a new one has none.
+- **A tool or a type of record that isn't on the list is refused.** The list is [`ai-tool-jobs.mjs`](../../packages/thoughtknot/src/ai-tool-jobs.mjs). A test fails
+  when a new tool, type or sum has no kind.
 - **It is checked again for each call,** also inside a batch, so a change counts at once.
 
 ### Ask me _(Proposed)_
