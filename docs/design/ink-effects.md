@@ -1,6 +1,6 @@
 ---
 title: 'Drawings: animate, paint and tidy. Design rules'
-status: approved by Roger on 31 December 2026 (not built)
+status: approved by Roger on 31 December 2026 (Tidy is built, the rest is not)
 issue: '#3402, #3401, #3400'
 scope: how drawings, photos, text, video and sound are animated and presented, and how a drawing is painted and tidied
 ---
@@ -412,6 +412,8 @@ first drawing is kept as below.
 - A stroke keeps its id, start, direction and number of points, so effects, frames and joints still fit.
 - Rubbing out part of a tidied stroke lets go of its first version, because the two no longer match. Undo brings both back.
 - Photos, text, video and sound are left alone. Turning handwriting into typed text is a different job.
+- **As built:** Tidy opens the full view with its panel beside the drawing. What is tried is saved as one step with **Keep**, or when
+  the user goes on to something else. **Tidy all**, for every drawing of a note at once, is not built yet.
 
 ### Worked examples for tests
 

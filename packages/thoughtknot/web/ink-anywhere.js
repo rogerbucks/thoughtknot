@@ -140,8 +140,9 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
       points: pts.map((pt) => (Array.isArray(pt) ? `${pt[0]},${pt[1]}` : `${pt.x},${pt.y}`)).join(' '),
       color: stroke.color || '#facc15',
       width: stroke.width || 2.5,
-      pen: stroke.pen,
-      stretch: [wide || 1, high || 1],
+      // Without a size, as when it is hidden, there is nothing to work out the look from.
+      pen: wide && high ? stroke.pen : undefined,
+      stretch: [wide, high],
     });
     poly.setAttribute('fill', 'none');
     poly.setAttribute('stroke-linecap', 'round');
@@ -301,6 +302,7 @@ export function createGlobalInkController({
   onCommitStroke = null,
   onStateChange = null,
   placeStroke = null,
+  finishStroke = null,
   onDraft = null,
 } = {}) {
   const state = {
@@ -308,6 +310,7 @@ export function createGlobalInkController({
     color: '#facc15',
     width: 2.5,
     pen: {},
+    way: 'free',
     activeSurface: 'ideate',
     activeTarget: null,
     draftPoints: [],
@@ -324,7 +327,8 @@ export function createGlobalInkController({
       onStateChange?.(this.getState());
       return state.drawMode;
     },
-    setPen({ color, width, pen } = {}) {
+    setPen({ color, width, pen, way } = {}) {
+      if (way) state.way = way;
       if (pen) state.pen = readPen(pen);
       if (color) state.color = String(color);
       if (width) state.width = Math.max(0.5, Number(width) || 2.5);
@@ -349,11 +353,15 @@ export function createGlobalInkController({
         state.draftPoints = [];
         return null;
       }
-      const { target, ...more } = placeStroke?.(state.draftPoints) || {};
+      const { draftPoints: drawn } = state;
+      const points = finishStroke?.(drawn, state.way) ?? drawn;
+      const { target, ...more } = placeStroke?.(points) || {};
       const { targetId, anchorSpace, rect, size } = target || state.activeTarget;
-      const { color, width, pen, draftPoints: points } = state;
+      const { color, width, pen } = state;
       const payload = buildObjectAttachedInkPayload({ targetId, anchorSpace, points, rect, size, color, width, pen });
       Object.assign(payload, more);
+      // How it was really drawn is kept with it.
+      if (points !== drawn) payload.strokes[0].first_path = rect ? normalizePointsToBounds(drawn, rect, !size) : drawn;
       state.activeTarget = null;
       state.draftPoints = [];
       onCommitStroke?.(payload);

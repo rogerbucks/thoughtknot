@@ -19,20 +19,24 @@ function onNote(f, lines) {
 }
 
 /** Puts changed lines in place of the ones that were there. */
-function swap(f, all, changed) {
+export function swap(f, all, changed) {
   const now = new Map(changed.map((line) => [line.id, line]));
   f.lines = all.map((line) => now.get(line.id) ?? line);
   draw(f);
 }
 
-function commit(f, message) {
+export function commit(f, message) {
   clearTimeout(f.resting);
-  Object.assign(f, { resting: null, isMoved: false });
+  Object.assign(f, { resting: null, isMoved: false, tidy: null });
   return saveLines(f.ctx, onNote(f, f.lines), message, f.frame);
 }
 
-/** Saves what the arrow keys did, before anything else happens. */
-export const flush = (f) => (f.isMoved ? commit(f, 'Drawing moved.') : f.ctx.local.ink.saving);
+/** Saves what the arrow keys or Tidy did, before anything else happens. */
+export function flush(f) {
+  if (f.isMoved) return commit(f, f.tidy?.message ?? 'Drawing moved.');
+  f.tidy = null;
+  return f.ctx.local.ink.saving;
+}
 
 const isBusy = (f) => f.ctx.local.ink.isSaving;
 const each = (f, how) => picked(f).map(({ id, rev }) => ({ id, rev, ...how }));
@@ -48,16 +52,12 @@ async function dress(f, how, message) {
   await flush(f);
   if (isBusy(f)) return;
   const { picked: drawing } = f.ctx.local.ink;
-  const lines = typeof how === 'function' ? how(each(f, {})) : each(f, how);
+  const lines = each(f, how);
   await save(f.ctx, { drawing, lines, whole: !f.only }, message);
 }
-/** Gives what is selected another pen. `how` gets the lines that change. */
+/** Gives what is selected another pen. `how` has only what changes. */
 export const restyle = (f, how, message) => dress(f, how, message);
-export const recolor = (f, name, color) => {
-  const pens = new Map(f.lines.map(({ id, pen }) => [id, pen]));
-  const how = (all) => all.map((line) => ({ ...line, ...inColour(color, pens.get(line.id)) }));
-  return dress(f, how, `It is ${name} now.`);
-};
+export const recolor = (f, name, color) => dress(f, inColour(color), `It is ${name} now.`);
 export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
 export async function erase(f) {
   if (!f.only) return dress(f, { parts: [] }, 'Drawing deleted.');

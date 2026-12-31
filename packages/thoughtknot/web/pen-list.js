@@ -2,6 +2,7 @@
 // kept until it is saved.
 
 import { INK_COLORS } from './note-screen-ink-dots.js';
+import { WAYS } from './ink-tidy.js';
 import { WIDTH, readPen } from './ink-style.js';
 
 const KEY = 'tk-pens';
@@ -30,13 +31,20 @@ function readOne(raw) {
     width >= WIDTH.least &&
     width <= WIDTH.most;
   if (!isRight) return null;
-  return { id, name: String(name ?? '').slice(0, 30), color, width, pen: readPen(raw.pen) };
+  return {
+    id,
+    name: String(name ?? '').slice(0, 30),
+    color,
+    width,
+    pen: readPen(raw.pen),
+    way: WAYS.includes(raw.way) ? raw.way : 'free',
+  };
 }
 
-const lookOf = ({ color, width, pen }) => ({ color, width, pen });
+const lookOf = ({ color, width, pen, way = 'free' }) => ({ color, width, pen, way });
 const isSame = (a, b) => {
-  const flat = ({ color, width, pen }) =>
-    JSON.stringify([pen.tone ? '' : color.toLowerCase(), width, Object.entries(pen).sort()]);
+  const flat = ({ color, width, pen, way }) =>
+    JSON.stringify([pen.tone ? '' : color.toLowerCase(), width, way ?? 'free', Object.entries(pen).sort()]);
   return flat(a) === flat(b);
 };
 

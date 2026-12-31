@@ -61,7 +61,7 @@ export function save(ctx, body, message, at = '/ink/change') {
   const { ink } = local;
   ink.isSaving = true;
   // Several things about a line can be set one after the other.
-  const stays = ctx.screen.panels?.current() === 'ink';
+  const stays = ['ink', 'neat'].includes(ctx.screen.panels?.current());
   const done = ctx.screen.run(
     async () => {
       try {
@@ -169,9 +169,10 @@ export function saveLines(ctx, lines, message, frame = null) {
   const { rect, size } = found.target;
   // It keeps its thickness on the screen where things show smaller.
   const scale = rect.width / size.width;
-  const changed = lines.map(({ id, rev, points, width, scale: had }) => ({
+  const changed = lines.map(({ id, rev, points, width, scale: had, first }) => ({
     ...{ id, rev, path: normalizePointsToBounds(points, rect, false) },
     ...{ width: Math.min(200, (width * had) / scale), ref_w: size.width, ref_h: size.height },
+    ...(first ? { first } : {}),
   }));
   return save(ctx, { drawing: local.ink.picked, lines: changed, place: found.place }, message);
 }

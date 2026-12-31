@@ -65,7 +65,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ui.stageBody.appendChild(ui.inkSvg);
   add('timelineHost', 'tk-timeline-host').hidden = true;
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
-  doc.defaultView?.addEventListener?.('resize', () => followItem(ctx));
+  doc.defaultView?.addEventListener?.('resize', () => (followItem(ctx), ctx.lookAgain()));
   add('itemBar', 'tk-note-item');
   bindSizer(ctx);
   // For the menu of several items, which that module needs itself.
@@ -92,6 +92,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   // These two also when they close, because the actions of the app press the rows in them.
   const onChange = (key, closed) => {
     if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
+    if (!key) screen.onClosed?.();
     hintNoteKeys(ctx);
     ctx.show?.resume();
   };
@@ -120,6 +121,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     theme: panels.add('theme', 'Theme'),
     pen: panels.add('pen', 'Pen'),
     ink: panels.add('ink', 'Style of the line'),
+    neat: panels.add('neat', 'Tidy'),
     zoom: panels.add('zoom', 'Zoom'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),

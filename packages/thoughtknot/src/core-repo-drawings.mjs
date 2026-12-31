@@ -11,6 +11,7 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { softDeleteEdge, softDeleteInkStroke, updateInkStroke } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
+import { keepFirsts } from './core-repo-ink-first.mjs';
 import { keepAnchors, keepPens, putOnWords, readKept } from './core-repo-multimedia-ink.mjs';
 import { penOf } from '../web/ink-pens.js';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -129,7 +130,8 @@ function cut(joined, ctx, line, parts, looks) {
 /**
  * Changes lines of one drawing. Each of `lines` has an `id` and the `rev` that the screen has of it, and then: `path`,
  * its points in the order they were drawn, with `ref_w` and `ref_h` when they are in another measure; `color`, `width` and `pen`; or `parts`, what is left of it after rubbing out, none
- * for all of it. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
+ * for all of it. `first` says that a `path` is a tidied one, so that the line keeps its first version, or that it is back at
+ * that. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
  * of its lines. Without it, `anchors` says which items of the note it is on. Everything is saved, or nothing.
  */
 export function changeDrawing(repo, body, rawCtx) {
@@ -156,17 +158,27 @@ export function changeDrawing(repo, body, rawCtx) {
       throw new Refusal('conflict', 'This drawing was changed since.');
     }
     const pens = {};
-    for (const { id, rev, path, parts, pen, ...looks } of lines) {
-      if (pen !== undefined) pens[id] = pen;
+    const firsts = { was: new Map(), tidied: [], gone: [] };
+    for (const { id, rev, path, parts, pen, first, ...looks } of lines) {
+      // Only what changes is sent, so that what was changed on another device meanwhile stays.
+      if (isPlainObject(pen)) pens[id] = { ...penOf(joined.getNode(drawing).properties_json, id), ...pen };
+      else if (pen !== undefined) pens[id] = pen;
       const line = read.get(id, drawing);
       if (!line || line.rev !== rev) throw new Refusal('conflict', 'This drawing was changed since.');
+      if (first !== undefined && !(['keep', 'back'].includes(first) && path !== undefined)) {
+        throw new Refusal('schema', 'first must be keep or back, with a path.');
+      }
+      firsts.was.set(id, line);
+      if (first === 'keep') firsts.tidied.push(id);
+      // What is left of a line that was cut does not fit its first version any more.
+      if (first === 'back' || parts) firsts.gone.push(id);
       const patch = looksOf(looks);
       if (parts !== undefined && (path !== undefined || !Array.isArray(parts) || parts.length > MAX_PARTS)) {
         throw new Refusal('schema', `parts must be a list of ${MAX_PARTS} at most, without a path.`);
       }
       if (parts?.length === 0) softDeleteInkStroke(joined.studioDb, id, ctx);
       else if (parts) {
-        const its = pen === undefined ? penOf(joined.getNode(drawing).properties_json, id) : pen;
+        const its = pens[id] ?? penOf(joined.getNode(drawing).properties_json, id);
         for (const part of cut(joined, ctx, line, parts, patch)) pens[part] = its;
       } else
         updateInkStroke(
@@ -178,6 +190,7 @@ export function changeDrawing(repo, body, rawCtx) {
         );
     }
     keepPens(joined, db, drawing, pens, ctx);
+    keepFirsts(joined, db, drawing, firsts, ctx);
     if (place) put(db, joined, ctx, drawing, place);
     // An older app moves the lines and does not know that they go along with the items, so then they no longer do.
     else if (anchors !== undefined || lines.some(({ path }) => path)) keepAnchors(joined, drawing, anchors ?? [], ctx);

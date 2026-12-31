@@ -5,11 +5,12 @@
 import { createContainerNavBar } from './container-nav-bar.js';
 import { boxOf } from './drawn-lines.js';
 import { penOn } from './ink-line.js';
-import { inColour, ownColour } from './ink-pens.js';
+import { ownColour } from './ink-pens.js';
 import { colorOf, inkDots } from './note-screen-ink-dots.js';
 import { draw, middle, picked, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { bindPaper, change, erase, flush, recolor, restyle, thicken } from './note-screen-ink-full-work.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
+import { bindTidy, tidyButton } from './note-tidy.js';
 import { inkStyleAgain, inkStyleButton } from './note-pens.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
 import { frameOf, sizeOf } from './note-screen-pictures.js';
@@ -71,6 +72,25 @@ function fit(f) {
   zoomTo(f, Math.min(4, by || 1), middle(f), [(at.left + at.right) / 2, (at.top + at.bottom) / 2]);
 }
 
+/** Leaves room for the panel that is open over it, so that the drawing can be seen while it changes. */
+function makeRoom(f, body) {
+  const panel = body?.closest?.('.tk-nm');
+  const { width = 0 } = f.ctx.hostEl.getBoundingClientRect?.() ?? {};
+  const isPhone = width <= 700;
+  const now = panel ? `${isPhone ? panel.offsetHeight : panel.offsetWidth} ${width}` : '';
+  if (now === f.room) return;
+  f.room = now;
+  f.root.style.paddingBottom = panel && isPhone ? px(panel.offsetHeight) : '';
+  f.foot.style.display = panel && isPhone ? 'none' : '';
+  f.paper.style.right = panel && !isPhone ? px(panel.offsetWidth + 24) : '';
+  if (panel && !isPhone) {
+    const top = f.head.offsetHeight + 12;
+    Object.assign(panel.style, { left: 'auto', right: '12px', top: px(top), bottom: 'auto' });
+    panel.style.maxHeight = `calc(100% - ${px(top + 12)})`;
+  }
+  fit(f);
+}
+
 /** The drawing as it is stored now, after a change here or somewhere else. False when it is not there any more. */
 function refresh(f) {
   const { ink } = f.ctx.local;
@@ -81,6 +101,7 @@ function refresh(f) {
   f.live = null;
   f.layer.querySelector('.tk-tree-host')?.remove();
   f.layer.insertBefore(copyOf(f), f.now);
+  f.readFirst();
   zoomTo(f, f.zoom);
   tools(f);
   inkStyleAgain(f.ctx);
@@ -119,7 +140,7 @@ function tools(f) {
   keepFocus(doc, foot, () => {
     foot.textContent = '';
     // The next line has the pen of the one that it is added to.
-    const style = f.mode === 'pen' ? [] : [inkStyleButton(f.ctx, 'full-style')];
+    const style = f.mode === 'pen' ? [] : [inkStyleButton(f.ctx, 'full-style'), tidyButton(f.ctx)];
     foot.append(modes(f), ...style, looks(f), f.numbers);
   });
   f.paper.dataset.mode = f.mode;
@@ -170,7 +191,7 @@ function looks(f) {
   const set = (what) => (Object.assign(f.pen, what), tools(f));
   const dots = inkDots(doc, {
     ...{ now, start: 'full' },
-    run: (name, color) => (isPen ? set(inColour(color, f.pen.pen)) : void recolor(f, name, color)),
+    run: (name, color) => (isPen ? set({ color, pen: { ...f.pen.pen, tone: 'own' } }) : void recolor(f, name, color)),
   });
   const wide = Object.entries(WIDTHS).map(([label, width]) => {
     const pressed = isPen ? f.pen.width === width : its.every((one) => Math.abs(one.width - width) < 0.05);
@@ -228,6 +249,8 @@ function build(ctx) {
   f.picked = () => picked(f);
   f.restyle = (how, message) => restyle(f, how, message);
   f.tools = () => tools(f);
+  // The panel is put by its button after it is filled, so this waits for that.
+  f.makeRoom = (body) => void Promise.resolve().then(() => local.ink.full === f && makeRoom(f, body));
   f.close = () => {
     if (local.ink.full !== f) return;
     void flush(f);
@@ -239,6 +262,7 @@ function build(ctx) {
     if (!ctx.ui.inkBox.hidden) ctx.ui.inkBox.focus({ preventScroll: true });
   };
   bindPaper(f);
+  bindTidy(f);
   return f;
 }
 
