@@ -95,6 +95,8 @@ function openPage(vault, { storage = makeStorage(), inAntigravity = false, net =
     return { form, controls, host, type, notice: host.children[0] };
   };
   page.sign = () => keeping.saving.state();
+  /** The window closes. The browser lets go of what it had, and in Antigravity the window says so. */
+  page.close = () => keeping.kept.forget('research');
   return page;
 }
 
@@ -117,6 +119,7 @@ test('what is typed in a panel is kept, and is back when the app is opened again
   await until(() => page.storage.kept.size === 1, 'it is kept');
   assert.ok(![...page.storage.kept.values()].some((one) => one.includes('Blue')), 'nothing can be read in the browser');
   first.form.close();
+  page.close();
 
   const again = openPage(vault, { storage: page.storage });
   const panel = again.form(note(values));
@@ -140,6 +143,7 @@ test('a save without an answer is sent again by itself, also after the app was c
   assert.equal(page.sign(), 'offline');
   await until(() => page.storage.kept.size === 1, 'it is kept');
   panel.form.close();
+  page.close();
 
   const again = openPage(vault, { storage: page.storage });
   const opened = [];
@@ -220,6 +224,7 @@ test('what is typed after a save that got no answer waits for the user', async (
   await wait(50);
   assert.deepEqual([page.sent, page.sign()], [[], 'waiting'], 'half a word is not saved by itself');
   panel.form.close();
+  page.close();
 
   const again = openPage(vault, { storage: page.storage });
   const back = again.form(note(values, { name: 'record/items/fence' }));
@@ -360,6 +365,7 @@ test('what was typed for something that is gone does not wait for ever', async (
   await until(() => page.storage.kept.size === 1, 'it is kept');
   const [[name, text]] = page.storage.kept;
   page.storage.setItem(name, JSON.stringify({ ...JSON.parse(text), at: Date.now() - 31 * 24 * 60 * 60 * 1000 }));
+  page.close();
   const later = openPage(vault, { storage: page.storage });
   await later.keeping.forms.load();
   assert.deepEqual([later.sign(), page.storage.kept.size], ['saved', 0], 'after a month it goes');
@@ -380,6 +386,7 @@ test('in Antigravity a second window leaves alone what the first one is still ty
   await second.keeping.forms.load();
   assert.equal(beside.controls.title.value, 'Gate');
   panel.form.close();
+  first.close();
   for (let i = 0; i < 100 && (await drafts())[0].held_by; i += 1) await wait(10);
   const third = openPage(vault, { inAntigravity: true });
   const later = third.form(note({ title: 'Gate' }));
@@ -434,7 +441,7 @@ test('in Antigravity a new note waits in the vault, where no assistant and no ex
   const asUser = serve(vault, 'user', { isDown: false });
   const drafts = async () => (await asUser('/api/core/research/drafts')).drafts;
   for (let i = 0; i < 100 && (await drafts()).length === 0; i += 1) await wait(10);
-  assert.equal((await drafts())[0].id, 'form/new-note');
+  assert.match((await drafts())[0].id, /^form\/new-note~/);
   await assert.rejects(serve(vault, 'ai', { isDown: false })('/api/core/research/drafts'), /Privileged/);
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-kept-'));
@@ -447,6 +454,7 @@ test('in Antigravity a new note waits in the vault, where no assistant and no ex
     assert.ok(!fs.readFileSync(path.join(f.parentPath, f.name), 'utf8').includes('Ask about the gate'), f.name);
 
   first.form.close();
+  page.close();
   for (let i = 0; i < 100 && (await drafts())[0].held_by; i += 1) await wait(10);
   const again = openPage(vault, { inAntigravity: true });
   const panel = again.form(blank(), { isNew: true });
@@ -454,4 +462,94 @@ test('in Antigravity a new note waits in the vault, where no assistant and no ex
   await panel.form.save();
   for (let i = 0; i < 100 && (await drafts()).length > 0; i += 1) await wait(10);
   assert.deepEqual(await drafts(), []);
+});
+
+for (const inAntigravity of [false, true])
+  test(`two windows with a new note each keep their own words${inAntigravity ? ', in Antigravity' : ''}`, async (t) => {
+    const vault = makeVault(t);
+    const storage = makeStorage();
+    const blank = () => ({ name: 'new-note', values: { body: '' } });
+    const user = serve(vault, 'user', { isDown: false });
+    const count = async () =>
+      inAntigravity ? (await user('/api/core/research/drafts')).drafts.length : storage.kept.size;
+    const isCount = async (n) => {
+      for (let i = 0; i < 100 && (await count()) !== n; i += 1) await wait(10);
+      assert.equal(await count(), n);
+    };
+    const pageOf = async () => {
+      const page = openPage(vault, { storage, inAntigravity });
+      await page.keeping.forms.load();
+      return Object.assign(page, { panel: page.form(blank(), { isNew: true }) });
+    };
+    const [one, two] = [await pageOf(), await pageOf()];
+    one.panel.type('body', 'From the first');
+    await isCount(1);
+    two.panel.type('body', 'From the second');
+    await isCount(2);
+    await two.panel.form.save();
+    await isCount(1);
+    two.panel.controls.body.value = '';
+    two.panel.form.restart();
+    two.panel.type('body', 'Another');
+    await isCount(2);
+    for (const page of [one, two]) (page.panel.form.close(), page.close());
+    await wait(50);
+
+    const three = await pageOf();
+    const now = () => three.panel.controls.body.value;
+    await until(now, 'one of them is back');
+    const had = now();
+    // It is this window's now, though nothing was typed in it here.
+    const four = await pageOf();
+    await until(() => four.panel.controls.body.value, 'the other one is for the next window');
+    assert.deepEqual([had, four.panel.controls.body.value].sort(), ['Another', 'From the first']);
+    for (const page of [three, four]) (page.panel.form.close(), page.close());
+    await wait(50);
+
+    const five = await pageOf();
+    const body = five.panel.controls.body;
+    await until(() => body.value, 'one of them is back');
+    const first = body.value;
+    press(five.panel.notice, 'Let it go');
+    await until(() => body.value && body.value !== first, 'and then the other one');
+    press(five.panel.notice, 'Let it go');
+    await isCount(0);
+    assert.equal(five.sign(), 'saved');
+  });
+
+test('a save of a form that nobody typed in leaves nothing waiting when it fails', async (t) => {
+  const page = openPage(makeVault(t));
+  const panel = page.form(note({ title: 'Gate' }, { refuse: 'Too long.' }));
+  await assert.rejects(panel.form.save(), /Too long/);
+  assert.equal(page.sign(), 'saved');
+});
+
+test('a record that is gone is not brought back unless the user says so', async (t) => {
+  const page = openPage(makeVault(t));
+  await page.keeping.kept.ready('research');
+  const record = note({ title: 'Gate' }, { name: 'record/items/arch' });
+  const panel = page.form(record, { latest: async () => null, save: async () => void page.sent.push('it') });
+  panel.type('title', 'Arch');
+  await assert.rejects(panel.form.save(), /not there any more/);
+  assert.equal(page.sign(), 'failed');
+  await page.keeping.forms.load();
+  assert.equal(page.sent.length, 0);
+  await panel.form.save();
+  assert.deepEqual([page.sent, page.sign()], [['it'], 'saved']);
+});
+
+test('a change without a form, such as a delete, is not called saved when it was refused', async (t) => {
+  const page = openPage(makeVault(t));
+  const { change, makeSign } = page.keeping;
+  const sign = makeSign().children[0];
+  const refuse = async () => {
+    throw new Error('It is locked.');
+  };
+  await assert.rejects(change(refuse), /locked/);
+  assert.deepEqual([page.sign(), page.keeping.saving.why()], ['failed', 'It is locked.']);
+  sign.onclick();
+  assert.equal(page.sign(), 'saved', 'it was read');
+  await assert.rejects(change(refuse), /locked/);
+  await change(async () => {});
+  assert.equal(page.sign(), 'saved', 'the next one worked');
 });

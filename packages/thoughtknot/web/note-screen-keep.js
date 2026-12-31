@@ -5,6 +5,7 @@ import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
 import { saveField } from './note-fields-data.js';
 import { mk } from './note-screen-menus.js';
+import { createOwnTyping } from './own-typing.js';
 import { createSaveSign, explain } from './save-sign.js';
 import { isOffline } from './save-state.js';
 import { wordsFor } from './words.js';
@@ -80,20 +81,16 @@ async function bringBack(ctx, base) {
   ctx.saving.setKept(isReady);
   if (!isReady || local.broughtBack.has(zone)) return;
   local.broughtBack.add(zone);
-  for (const { id: name, data } of await kept.all(zone)) {
-    // The forms of the other screens (web/kept-form.js).
-    if (data.kind === 'form') continue;
-    if (local.keeping.has(`${zone}/${name}`) || local.broughtBack.has(`${zone}/${name}`)) continue;
-    // Another window is typing in it, and saves it by itself. It is looked at again, in case that window closes.
-    if (await kept.isHeld(zone, name)) {
-      local.broughtBack.delete(zone);
-      clearTimeout(local.lookingAgain);
-      local.lookingAgain = setTimeout(() => ctx.coreBase() === base && void catchUp(ctx), LOOK_AGAIN_MS);
-      local.lookingAgain?.unref?.();
-      continue;
-    }
-    local.broughtBack.add(`${zone}/${name}`);
-    ctx.hold(zone, name);
+  // The forms of the other screens look after themselves (web/kept-form.js).
+  const { found, isElsewhere } = await kept.claim(zone, (name) => !name.startsWith('form/'));
+  // Another window is typing in it, and saves it by itself. It is looked at again, in case that window closes.
+  if (isElsewhere) {
+    local.broughtBack.delete(zone);
+    clearTimeout(local.lookingAgain);
+    local.lookingAgain = setTimeout(() => ctx.coreBase() === base && void catchUp(ctx), LOOK_AGAIN_MS);
+    local.lookingAgain?.unref?.();
+  }
+  for (const { name, data } of found) {
     if (data.kind === 'words') {
       const edit = carryOn(ctx, base, data);
       const drop = () => ctx.wordsAreSaved(edit);
@@ -191,23 +188,19 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     const door = ctx.userApi();
     return door ? (await door(`/api/core/${zone}/typing-key`)).key : null;
   };
-  ctx.kept = kept ?? createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) });
-  Object.assign(local, { broughtBack: new Set(), keeping: new Set(), holding: new Map(), catchingUp: null });
+  ctx.kept = kept ?? createOwnTyping(createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) }));
+  Object.assign(local, { broughtBack: new Set(), catchingUp: null });
   /** Another window leaves it alone from now on, until it is saved or this window closes. */
-  ctx.hold = (zone, id) => {
-    const at = `${zone}/${id}`;
-    if (!local.holding.has(at)) local.holding.set(at, ctx.kept.hold(zone, id));
-  };
+  ctx.hold = (zone, id) => ctx.kept.hold(zone, id);
   ctx.keep = async (zone, id, data) => {
-    local.keeping.add(`${zone}/${id}`);
-    ctx.hold(zone, id);
     saving.setKept(await ctx.kept.put(zone, id, data));
   };
-  ctx.unkeep = (zone, id) => {
-    const at = `${zone}/${id}`;
-    void ctx.kept.drop(zone, id);
-    local.holding.get(at)?.();
-    local.holding.delete(at);
+  ctx.unkeep = async (zone, id) => {
+    if (!(await ctx.kept.drop(zone, id))) return;
+    // Another window left something here as well. It is the turn of that one now.
+    local.broughtBack.delete(zone);
+    await local.catchingUp;
+    if (ctx.getZone() === zone) await catchUp(ctx);
   };
 
   const box = (id, { why, isClash }) => (why || isClash ? saving.refused(id, why) : saving.typed(id));

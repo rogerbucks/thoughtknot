@@ -199,23 +199,16 @@
   const CHANGES = /_(?:save|save_watcher|delete|restore|capture_reference|cite_reference)$/;
   const askAndNotice = keeping?.saving.listen((name, { args }) => askTool(name, args));
 
-  let savesSent = 0;
   async function callTool(name, args) {
     const isChange = CHANGES.test(name);
-    const answer = await askBesideSign(name, args, isChange);
-    // Beside an assistant, a refusal can come back as an answer. It must not be taken for a save, or the words would go.
-    if (isChange && answer?.isError) throw new Error(answer.content?.[0]?.text || 'It was not saved.');
-    return answer;
-  }
-  async function askBesideSign(name, args, isChange) {
-    if (!keeping) return askTool(name, args);
-    const key = isChange ? `tool/${(savesSent += 1)}` : null;
-    if (key) keeping.saving.typed(key);
-    try {
-      return await askAndNotice(name, { args, method: isChange ? 'POST' : 'GET' });
-    } finally {
-      if (key) keeping.saving.saved(key);
-    }
+    const run = async () => {
+      const method = isChange ? 'POST' : 'GET';
+      const answer = await (keeping ? askAndNotice(name, { args, method }) : askTool(name, args));
+      // Beside an assistant, a refusal can come back as an answer. It must not be taken for a save, or the words would go.
+      if (isChange && answer?.isError) throw new Error(answer.content?.[0]?.text || 'It was not saved.');
+      return answer;
+    };
+    return isChange && keeping ? keeping.change(run) : run();
   }
 
   function scopeLabel() {
@@ -1977,7 +1970,9 @@
     let base = rec;
     /** The values that are stored now, as they would stand in the boxes. */
     const readLatest = async () => {
-      const { structuredContent: snap } = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic });
+      const { structuredContent: snap } = await callTool('thoughtknot_app_snapshot', {
+        topic: rec.topic || state.activeTopic,
+      });
       const lists = [snap?.missionStores?.[collection], snap?.[collection]];
       const same = lists.flatMap((list) => (Array.isArray(list) ? list : [])).filter((one) => one.id === rec.id);
       // A new note is stored in two forms with one id, and only one of them has an area.

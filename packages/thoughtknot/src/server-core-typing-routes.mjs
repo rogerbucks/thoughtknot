@@ -1,7 +1,7 @@
 // The HTTP routes for typing that is not saved yet (#3497): the key that a browser keeps it locked with, and a place for
 // it when the window has no storage of its own. Only for the user's own windows. Never for an assistant.
 import { isByAppWindow } from './core-revisions.mjs';
-import { dropDraft, holdDraft, listDrafts, putDraft } from './kept-drafts.mjs';
+import { dropDraft, holdDraft, listDrafts, putDraft, takeDraft } from './kept-drafts.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -19,6 +19,9 @@ export async function handleCoreTypingRoutes({ req, res, method, rest, studioDb,
   if (method !== 'POST') return false;
   const body = await readJsonBody(req);
   if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
+  if (body.take === true) {
+    return (void sendJson(res, 200, { ok: takeDraft(studioDb.db, body.id, body.by) }), true);
+  }
   if (body.drop === true) dropDraft(studioDb.db, body.id);
   else if (typeof body.hold === 'boolean') holdDraft(studioDb.db, body.id, body.by, body.hold);
   else putDraft(studioDb.db, body.id, body.data, { by: body.by });

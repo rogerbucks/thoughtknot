@@ -17,7 +17,7 @@ export function createVaultTyping({ api }) {
     const next = turn
       .then(() => api(at, { method: 'POST', body }))
       .then(
-        () => true,
+        ({ ok }) => ok !== false,
         () => false,
       );
     turn = next;
@@ -37,6 +37,12 @@ export function createVaultTyping({ api }) {
     held.delete(id);
     void send({ id, by, hold: false });
   };
+  const beatFor = (id) => {
+    const beat = setInterval(() => void send({ id, by, hold: true }), BEAT_MS);
+    beat?.unref?.();
+    held.set(id, beat);
+    return () => held.get(id) === beat && letGo(id);
+  };
   // A window that closes says so, where it still can. Otherwise the server finds out in a few minutes.
   globalThis.window?.addEventListener?.('pagehide', () => [...held.keys()].forEach(letGo));
   return {
@@ -48,16 +54,9 @@ export function createVaultTyping({ api }) {
     hold(zone, id) {
       if (zone !== 'research') return () => {};
       letGo(id);
-      const beat = setInterval(() => void send({ id, by, hold: true }), BEAT_MS);
-      beat?.unref?.();
-      held.set(id, beat);
-      return () => held.get(id) === beat && letGo(id);
+      return beatFor(id);
     },
-    async isHeld(zone, id) {
-      if (!(await ready(zone))) return false;
-      const one = (await api(at)).drafts.find((draft) => draft.id === id);
-      return Boolean(one?.held_by) && one.held_by !== by;
-    },
+    take: async (zone, id) => ((await ready(zone)) && (await send({ id, by, take: true })) ? beatFor(id) : null),
   };
 }
 
@@ -87,6 +86,6 @@ export function firstThatKeeps(...ways) {
       const letGo = ways.map((way) => way.hold(...given));
       return () => letGo.forEach((one) => one());
     },
-    isHeld: async (zone, ...more) => (await pick(zone))?.isHeld(zone, ...more) ?? false,
+    take: async (zone, ...more) => (await pick(zone))?.take(zone, ...more) ?? null,
   };
 }

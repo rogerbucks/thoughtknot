@@ -53,9 +53,8 @@ async function edit(fx, words) {
 /** The app closes: nothing that this screen still wants to do reaches the vault. */
 async function close(fx) {
   fx.before = down;
-  const { holding } = fx.ws.inner().local;
   // The browser does this for a window that is gone.
-  for (const letGo of holding.values()) letGo();
+  fx.ws.inner().kept.forget('research');
   await wait(50);
 }
 
@@ -252,7 +251,7 @@ test('another window leaves alone a field, a title and a comment that wait in th
   assert.deepEqual([fieldDrafts.size, drafts.size, unsaved.size], [0, 0, 0]);
   assert.notEqual(beside.repo.getNode('diary').title, 'Log');
   // (Locks are of the whole browser, so each test here has a field of its own.) The first one closes, and the next look finds them.
-  for (const letGo of ctx.local.holding.values()) letGo();
+  ctx.kept.forget('research');
   await wait();
   await beside.ws.load();
   await until(() => drafts.size === 1 && beside.repo.getNode('diary').title === 'Log', 'they are taken over');

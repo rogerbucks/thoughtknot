@@ -12,6 +12,7 @@ const say = wordsFor('saving', {
   clash: '{label} was changed somewhere else. You typed: {words}',
   useMine: 'Use mine',
   useTheirs: 'Keep theirs',
+  gone: 'It is not there any more. Press Save again to save it anyway.',
   elsewhere: 'It was changed somewhere else. Choose which words to keep.',
   openIt: '"{title}" is not saved yet.',
   isLost: 'This can’t be opened here',
@@ -25,7 +26,7 @@ const isTick = (control) => control.type === 'checkbox';
 const readFrom = (control) => (isTick(control) ? Boolean(control.checked) : String(control.value ?? ''));
 const isEmpty = (extra) => !extra || Object.values(extra).every((one) => !one || one.length === 0);
 
-/** `kept` keeps things in this window (web/kept-typing.js), and `saving` is what the sign shows (web/save-state.js).
+/** `kept` keeps things for this window (web/own-typing.js), and `saving` is what the sign shows (web/save-state.js).
  * `confirm` asks the user something and says whether they agreed. */
 export function createFormKeeper({ doc, saving, kept, getZone, confirm = null }) {
   /** What is typed and not saved, by vault and name. */
@@ -52,7 +53,12 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
     const at = `${zone}/${name}`;
     forms.delete(at);
     saving.saved(signKey(at));
-    void kept.drop(zone, `form/${name}`);
+    void kept.drop(zone, `form/${name}`).then((isMoreLeft) => {
+      // Another window left something here as well. It is the turn of that one now.
+      if (!isMoreLeft) return;
+      loaded.delete(zone);
+      if (getZone() === zone) void load(zone);
+    });
   };
 
   /** Gets what an earlier window left behind. Another one that is still open keeps its own. */
@@ -61,14 +67,9 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       const run = (async () => {
         if (!(await kept.ready(zone))) return void loaded.delete(zone);
         saving.setKept(true);
-        let isElsewhere = false;
-        for (const { id, data } of await kept.all(zone)) {
-          const at = `${zone}/${data?.name}`;
-          if (data?.kind !== 'form' || forms.has(at)) continue;
-          if (await kept.isHeld(zone, id)) {
-            isElsewhere = true;
-            continue;
-          }
+        const { found, isElsewhere } = await kept.claim(zone, (name) => name.startsWith('form/'));
+        for (const { data } of found) {
+          const at = `${zone}/${data.name}`;
           forms.set(at, data);
           saving.unsaved(signKey(at));
           shown.get(at)?.putBack();
@@ -120,8 +121,8 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
     /** What the boxes said when the user last asked to save it, until it is saved. */
     let asked = null;
     shown.get(at)?.close();
-    // Only from the first key on, so that what an earlier window left is not taken for this one's.
-    let letGoOf = null;
+    /** Whether the user was told that the record is gone, and may save it all the same. */
+    let isToldGone = false;
     const notice = mk('div', 'tk-kept-form');
     notice.setAttribute('role', 'status');
     notice.hidden = true;
@@ -178,7 +179,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       if (entry) Object.assign(entry, { isAsked: false, again: null });
     };
     const typed = () => {
-      letGoOf ??= kept.hold(zone, `form/${name}`);
+      kept.hold(zone, `form/${name}`);
       saving.unsaved(signKey(at));
       clearTimeout(timer);
       timer = setTimeout(keepNow, KEEP_AFTER_MS);
@@ -265,8 +266,13 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
     };
 
     /** The fields that someone else changed since the user started. They get the newer value, beside what was typed. */
-    const findClashes = async () => {
-      const now = (await latest?.()) ?? {};
+    const findClashes = async (isByUser) => {
+      const stored = latest && !isNew ? await latest() : {};
+      if (!stored && !(isByUser && isToldGone)) {
+        isToldGone = true;
+        throw new Error(say('gone'));
+      }
+      const now = stored ?? {};
       const mine = read();
       for (const f of fields) {
         if (!(f.key in now) || now[f.key] === start[f.key]) continue;
@@ -279,7 +285,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       return unsettled().length > 0;
     };
 
-    async function run() {
+    async function run({ isByUser = false } = {}) {
       if (saved) return saved;
       // Another vault is open now. It is sent when this one is opened again.
       if (getZone() !== zone) return null;
@@ -290,7 +296,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       saving.typed(signKey(at), { isSlow: true });
       saved = (async () => {
         try {
-          if (await findClashes()) throw new Error(say('elsewhere'));
+          if (await findClashes(isByUser)) throw new Error(say('elsewhere'));
           if (getZone() !== zone) throw Object.assign(new Error(say('elsewhere')), { isOffline: true });
           sent = readAll();
           [asked, isMore] = [sent, false];
@@ -298,6 +304,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
           const out = await save({ changed: changed(), hasMore: () => isMore });
           going.delete(at);
           asked = null;
+          isToldGone = false;
           clashes = {};
           start = sent;
           if (isMore) {
@@ -329,7 +336,9 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
             drawNotice();
             notice.scrollIntoView?.({ block: 'nearest' });
           }
-          if (isAway) saving.unsaved(signKey(at));
+          // Nothing was typed, so nothing waits. Whoever pressed Save is told why.
+          if (!entry && !isMore) saving.saved(signKey(at));
+          else if (isAway) saving.unsaved(signKey(at));
           else saving.refused(signKey(at), err.message);
           if (shown.get(at) !== handle) shown.get(at)?.putBack();
           throw err;
@@ -357,7 +366,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
     for (const f of fields) listen(f);
     const handle = {
       isShown,
-      save: run,
+      save: () => run({ isByUser: true }),
       /** Something changed that is not in a control. */
       typed: () => {
         if (asked || forms.get(at)?.isAsked) hasMoved();
@@ -376,8 +385,6 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       forget: () => (clearTimeout(timer), (timer = null), forget(zone, name)),
       close: () => {
         if (timer) keepNow();
-        letGoOf?.();
-        letGoOf = null;
         notice.remove();
         if (shown.get(at) === handle) shown.delete(at);
       },
@@ -424,6 +431,8 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       void askAbout(first[1]);
       return true;
     },
+    /** Whether a form is being saved now. It says by itself how that ended. */
+    isSaving: () => going.size > 0,
     /** What to say about what waits, or an empty text. */
     waiting() {
       const [first] = [...forms].filter(([at]) => at.startsWith(`${getZone()}/`)).map(([, one]) => one);

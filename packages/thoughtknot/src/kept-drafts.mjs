@@ -44,6 +44,16 @@ export function holdDraft(db, id, by, isHeld, now = Date.now()) {
   db.prepare('UPDATE vault_meta SET value = ? WHERE key = ?').run(next, key);
 }
 
+/** The window `by` goes on with what another one left. Says whether it may: not while the other is still open. */
+export function takeDraft(db, id, by, now = Date.now()) {
+  const key = keyOf(id);
+  const row = db.prepare('SELECT value FROM vault_meta WHERE key = ?').get(key);
+  const one = row ? JSON.parse(row.value) : null;
+  if (!one || !windowOf(by) || (one.by && one.by !== by && now - one.seen < HELD_MS)) return false;
+  const next = JSON.stringify({ ...one, by, seen: now });
+  return db.prepare('UPDATE vault_meta SET value = ? WHERE key = ?').run(next, key).changes === 1;
+}
+
 export function putDraft(db, id, data, { by, now = Date.now() } = {}) {
   const key = keyOf(id);
   const value = JSON.stringify({ at: now, data: data ?? null, ...(windowOf(by) && { by, seen: now }) });

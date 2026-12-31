@@ -3,7 +3,8 @@
 
 import { createFormKeeper } from './kept-form.js';
 import { createKeptTyping } from './kept-typing.js';
-import { createSaveSign } from './save-sign.js';
+import { createOwnTyping } from './own-typing.js';
+import { createSaveSign, explain } from './save-sign.js';
 import { createSaveState } from './save-state.js';
 import { createVaultTyping, firstThatKeeps } from './vault-typing.js';
 
@@ -39,14 +40,14 @@ function ask(doc, what) {
  * `userApi` gives the user's own way to the server, or null in a window that has none. `bridge` is the way that such a
  * window has instead. `ping` asks for something small.
  */
-export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, tell, storage }) {
+export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, tell, storage, locks }) {
   const readKey = async (zone) => {
     const door = userApi();
     return door ? (await door(`/api/core/${zone}/typing-key`)).key : null;
   };
   const saving = createSaveState({ ping });
-  const inBrowser = createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) });
-  const kept = bridge ? firstThatKeeps(inBrowser, createVaultTyping({ api: bridge })) : inBrowser;
+  const inBrowser = createKeptTyping({ readKey, locks, ...(storage === undefined ? {} : { storage }) });
+  const kept = createOwnTyping(bridge ? firstThatKeeps(inBrowser, createVaultTyping({ api: bridge })) : inBrowser);
   const forms = createFormKeeper({
     doc,
     saving,
@@ -54,11 +55,40 @@ export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, 
     getZone,
     confirm: (what) => ask(doc, what),
   });
+  let isLost = false;
+  /** The reason can be read once. There are no words to go back to, so then it is over. */
+  const readWhy = () => {
+    if (!isLost || saving.state() !== 'failed') return false;
+    tell(explain(saving));
+    isLost = false;
+    saving.saved('change');
+    return true;
+  };
   return {
     saving,
     kept,
     forms,
-    makeSign: () => createSaveSign({ doc, saving, tell, onPress: () => forms.showWaiting() }),
+    makeSign: () => createSaveSign({ doc, saving, tell, onPress: () => forms.showWaiting() || readWhy() }),
+    /** Runs a change that has no form, such as a delete, and lets the sign say so when it was not saved. */
+    async change(run) {
+      const key = {};
+      saving.typed(key);
+      try {
+        const out = await run();
+        isLost = false;
+        saving.saved('change');
+        return out;
+      } catch (err) {
+        // A form says it by itself, and keeps the words.
+        if (!forms.isSaving()) {
+          isLost = true;
+          saving.refused('change', err.message);
+        }
+        throw err;
+      } finally {
+        saving.saved(key);
+      }
+    },
     forget: (zone) => {
       kept.forget(zone);
       forms.forgetZone(zone);

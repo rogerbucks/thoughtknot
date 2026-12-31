@@ -120,10 +120,13 @@ export function createKeptTyping({
       void locks?.request?.(nameOf(zone, id), () => until).catch?.(() => {});
       return letGo;
     },
-    /** Whether another window is typing in it now. Without a way to tell, it is taken as left behind. */
-    async isHeld(zone, id) {
-      if (!locks?.request) return false;
-      return locks.request(nameOf(zone, id), { ifAvailable: true }, (lock) => !lock);
+    /** Holds it as well, unless another window does: then null. Without a way to tell, it is taken as left behind. */
+    async take(zone, id) {
+      if (!locks?.request) return () => {};
+      return new Promise((resolve) => {
+        const got = (lock) => (lock ? new Promise((letGo) => resolve(letGo)) : resolve(null));
+        locks.request(nameOf(zone, id), { ifAvailable: true }, got).catch(() => resolve(null));
+      });
     },
   };
 }

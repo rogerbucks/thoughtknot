@@ -121,6 +121,7 @@ Every screen that can be typed in shows the same sign, beside its title (`web/sa
 - A new form with a Save button uses `forms.open` (`web/kept-form.js`), which keeps, puts back and sends again.
 - A window with no storage, such as the app in Antigravity, keeps typing in the research vault (`src/kept-drafts.mjs`). No
   assistant can read it there. If the connection drops first, the sign says to keep the window open.
+- Two windows never share kept typing (`web/own-typing.js`). What a closed window left goes to one other window.
 - If the note changed elsewhere, both versions are kept and the user picks.
 - A screen reader hears of trouble and of its end, not of every save.
 
