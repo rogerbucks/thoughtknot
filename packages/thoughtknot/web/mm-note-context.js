@@ -39,6 +39,8 @@
     from: 'From: {source}',
     source: 'Source: {label}',
     originIs: 'Origin: {source}',
+    expires: 'expires {date}',
+    linkCount: { one: '{count} link', other: '{count} links' },
     expiryDate: 'Expiry date: {date}',
     viewContextCard: 'View {links} in context card',
     recordContext: 'Record context',
@@ -380,7 +382,7 @@
 
     const trust = normaliseTrust(rec);
     const expiresAt = typeof rec.expires_at === 'string' ? rec.expires_at.trim() : '';
-    const expiresCue = expiresAt ? `expires ${expiresAt.slice(0, 10)}` : '';
+    const expiresCue = expiresAt ? say('expires', { date: expiresAt.slice(0, 10) }) : '';
     const hasData = Boolean(actorObj.label || references.length > 0 || primaryUrl || trust || expiresCue);
 
     return {
@@ -510,7 +512,7 @@
   function collectBiggerPicture(collection, rec, collections, index, links) {
     const anchors = [];
     const seen = new Set();
-    const addAnchor = (roleLabel, resolved) => {
+    const addAnchor = (roleLabel, resolved, isTopic = false) => {
       if (!resolved || (!resolved.id && !resolved.title)) return;
       if (resolved.id === rec.id && resolved.collection === collection) return;
       const key = `${resolved.collection || roleLabel}:${resolved.id || resolved.title}`;
@@ -518,6 +520,7 @@
       seen.add(key);
       anchors.push({
         roleLabel,
+        isTopic,
         collection: resolved.collection,
         id: resolved.id,
         rec: resolved.rec,
@@ -630,7 +633,11 @@
 
     if (typeof rec.topic === 'string' && rec.topic.trim() && collection !== 'topics') {
       const topicResolved = resolveRef(rec.topic, index, ['topics']);
-      addAnchor(say('topic'), topicResolved || { collection: 'topics', id: rec.topic, rec: null, title: rec.topic });
+      addAnchor(
+        say('topic'),
+        topicResolved || { collection: 'topics', id: rec.topic, rec: null, title: rec.topic },
+        true,
+      );
     }
 
     return anchors;
@@ -849,7 +856,7 @@
     }
 
     // Bigger picture chip (prefer non-topic anchor over topic)
-    const primaryAnchor = ctx.biggerPicture.find((a) => a.roleLabel !== 'Topic') || ctx.biggerPicture[0] || null;
+    const primaryAnchor = ctx.biggerPicture.find((a) => !a.isTopic) || ctx.biggerPicture[0] || null;
     if (primaryAnchor) {
       const canNav = Boolean(primaryAnchor.rec && onNavigate);
       chips.push(
@@ -866,7 +873,7 @@
 
     // Link count chip
     if (ctx.links.length > 0) {
-      const countText = `${ctx.links.length} ${ctx.links.length === 1 ? 'link' : 'links'}`;
+      const countText = say('linkCount', { count: ctx.links.length });
       chips.push(
         makeChipOrButton({
           label: `🔗 ${countText}`,
