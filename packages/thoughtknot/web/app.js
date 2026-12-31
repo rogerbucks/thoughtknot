@@ -242,8 +242,11 @@ const privateNotes = keepPrivateIn({
     isInNotes: state.surface === 'stage2',
     area: state.zone === 'research' ? state.researchScope : zoneSnapshots.get('research')?.researchScope,
   }),
-  // The one time that the recovery key is shown.
-  stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
+  // The one time that a recovery key is shown, here or for a new workspace.
+  stays: () =>
+    el.vaultDialog.open && !el.vaultRecovery.hidden
+      ? el.vaultDialog
+      : document.querySelector('dialog.tk-spaces.is-held[open]'),
   unsaved: unsavedInResearch,
   letGo: (zone) => newCards.forget(zone),
   isAtWork: () => unsent.isBusy() || isAtWork(),
@@ -256,7 +259,8 @@ async function api(url, options = {}) {
   // Every request goes past the sign that says whether everything is saved (#3497).
   listened ??= keeping?.saving.listen(request) ?? null;
   const answer = (listened ?? request)(url, options);
-  if (options.method && options.method !== 'GET') return changes.send(answer);
+  // A request about a workspace holds no words of a note, and a new private one waits until this page says it has saved.
+  if (options.method && options.method !== 'GET' && !url.startsWith('/api/host/spaces')) return changes.send(answer);
   const data = await answer;
   if (/^\/api\/(core|zones)\/private\//.test(url) && privateNotes.wasRead()) void refreshStatus().catch(() => {});
   return data;

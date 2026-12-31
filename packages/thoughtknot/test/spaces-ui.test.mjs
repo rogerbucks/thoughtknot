@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import { showSpaceName, spaceTag } from '../web/space-name.js';
+import { keepPrivateIn } from '../web/private-lock.js';
 import { copyRowFor } from '../web/spaces-copy.js';
 import { createSpaces, lineOf } from '../web/spaces-ui.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -32,6 +33,7 @@ async function opened({
   key,
   made = {},
   more = {},
+  onPost = () => {},
   copies = null,
 } = {}) {
   const doc = makeFakeDoc();
@@ -53,6 +55,7 @@ async function opened({
     if (url.startsWith('/api/host/assistants')) return assistants(url, body);
     if (key && /\/(key|key\/saved|mend)$/.test(url)) return key(url.split('/spaces')[1], body, answer);
     if (body) asked.push([url, body]);
+    if (body) onPost(doc);
     if (copies && url.includes('/copies')) return copies(url.split('/copies')[1], body);
     if (!body && url.endsWith('/workflow')) return { workflow: 'check' };
     if (fail && body) throw new Error(fail);
@@ -149,7 +152,21 @@ test('one with only private notes has a number for a name while it is locked, an
 });
 
 test('the recovery key of new private notes stays on the screen until the user says that it is saved', async () => {
-  const { press, read, went, asked, submit, field, dialog } = await opened({ made: { recoveryKey: 'made-up' } });
+  // Private notes open in one workspace at a time, so those of this page lock before the answer is here. It then empties.
+  let reloads = 0;
+  const lock = (doc) => {
+    const view = { document: doc, sessionStorage: { setItem() {} }, location: { reload: () => (reloads += 1) } };
+    const isHeld = (el) => el.tagName === 'DIALOG' && el.open && el.classList.contains('is-held');
+    const stays = () => doc.body.children.find(isHeld) ?? null;
+    const notes = keepPrivateIn({ view, isPrivateOpen: () => true, isAtWork: () => false, stays });
+    notes.wasRead();
+    notes.tell({ unlocked: false });
+  };
+  const { press, read, went, asked, submit, field, dialog, doc } = await opened({
+    made: { recoveryKey: 'made-up' },
+    saving: { state: () => 'waiting', isKept: () => true },
+    onPost: lock,
+  });
   await press('New workspace');
   field(0).value = 'Fig';
   const kinds = dialog.querySelectorAll('input').filter((one) => one.type === 'radio');
@@ -160,12 +177,22 @@ test('the recovery key of new private notes stays on the screen until the user s
   const body = { name: 'Fig', kind: 'private', passphrase: 'words for a test' };
   assert.deepEqual(asked, [['/api/host/spaces', body]]);
   assert.match(read(), /shown only once.*made-up/);
+  assert.deepEqual([doc.body.children, reloads], [[dialog], 0], 'only the key is left');
   dialog.dispatch('click', { target: dialog });
   let isStopped = false;
   dialog.dispatch('cancel', { preventDefault: () => (isStopped = true) });
   assert.deepEqual([dialog.open, isStopped, went], [true, true, []]);
   await press('I have saved it');
+  assert.match(read(), /Not everything is saved/);
+  assert.equal(
+    dialog.querySelectorAll('button').find((one) => one.getAttribute('aria-label') === 'Close').hidden,
+    false,
+  );
+  await press('Switch');
   assert.deepEqual(went, ['/s/cccccccccccc/']);
+  dialog.close();
+  await tick();
+  assert.equal(reloads, 1);
 });
 
 test('going back to a backup asks first, and only the first workspace has no such choices', async () => {
@@ -193,6 +220,7 @@ async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given 
   view.fromBefore = { code: HERE, tokens: olds };
   const sent = [];
   const assistants = (url, body) => {
+    if (url.includes('/topics/')) return { topics: [{ id: 'workspace-main', title: null }] };
     if (!body) return view;
     sent.push([url.replace('/api/host/assistants', ''), body]);
     return body.isQuestion ? { again: null, isNeeded: !/take|off|refuse|say/.test(url) } : view;
@@ -223,6 +251,23 @@ test('letting an assistant in asks who it is, says what it means, and stopping c
   const about = { code: THERE, isAccepted: true };
   assert.deepEqual(sent.at(-1), ['/con-1/give', { ...about, proof: { secret: 'my code' } }]);
   assert.match(read(), /Saved\./);
+});
+
+test('a new outside assistant opens the workspace to strangers only after the screen said so', async () => {
+  for (const [accepts, isTold] of [
+    [['trusted'], true],
+    [['trusted', 'untrusted'], false],
+  ]) {
+    const { press, submit, field, sent, dialog } = await withAssistants({ accepts });
+    await press('Change Client A');
+    await press('Assistants');
+    await press('New outside assistant');
+    field(0).value = 'Reader';
+    const told = dialog.querySelectorAll('p').find((one) => /lets in one that you don't/.test(one.textContent));
+    assert.equal(told.hidden, !isTold);
+    await submit();
+    assert.equal(sent.at(-1)[1].isAccepted, isTold ? true : undefined);
+  }
 });
 
 test('what an assistant asks is a card at the top, and saying no needs no code', async () => {

@@ -17,9 +17,10 @@ export async function askAgain(ctx, what) {
 
 /**
  * Refuses unless `proof` is the answer to that question: `{ challengeId, response }`, or `{ secret }` with the access code
- * where `canUseCode`. Wrong codes count as failed sign-ins.
+ * where `canUseCode`. Wrong codes count as failed sign-ins. A passkey younger than `minAgeMs` is refused, because who knows
+ * the code can add one, sign out and sign in with it. `younger` says what to do then.
  */
-export async function requireAgain(ctx, what, proof, { canUseCode = true } = {}) {
+export async function requireAgain(ctx, what, proof, { canUseCode = true, minAgeMs = 0, younger = '' } = {}) {
   const { req, passkeyAuth, accessSecret, loginLimiter } = ctx;
   if (isPlainObject(proof) && proof.challengeId) {
     let found;
@@ -34,6 +35,7 @@ export async function requireAgain(ctx, what, proof, { canUseCode = true } = {})
     if (found.registeredAt >= ctx.sess.startedAt) {
       throw new Refusal('ask_again', 'This passkey is new. Sign out, sign in again, and try once more.');
     }
+    if (Date.now() - found.registeredAt < minAgeMs) throw new Refusal('ask_again', younger);
     return;
   }
   if (!canUseCode) throw new Refusal('ask_again', 'This needs your passkey.');

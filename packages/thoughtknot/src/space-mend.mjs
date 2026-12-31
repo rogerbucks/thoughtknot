@@ -12,6 +12,9 @@ const ROUTE = '/api/host/spaces';
 const SHOW = 'show the recovery key of the workspaces';
 /** For who has no passkey. */
 const COMMAND = 'npm run recovery-key -- show --workspaces';
+/** A passkey has to be a day old, or the access code would be enough after all: with it anyone can add one. */
+const MIN_AGE_MS = 24 * 60 * 60 * 1000;
+const YOUNGER = `This passkey is less than a day old, so it can't show this key yet. Try tomorrow, or use the terminal: ${COMMAND}`;
 const TRIES = 5;
 /** What each sign-in was asked for to show that the key is saved. */
 const asked = new WeakMap();
@@ -21,7 +24,7 @@ async function showKey(ctx) {
   const { req, res, sess, spaces } = ctx;
   const { proof = null, isQuestion = false } = await readJsonBody(req);
   if (isQuestion) return sendJson(res, 200, { again: await askAgain(ctx, SHOW), command: COMMAND });
-  await requireAgain(ctx, SHOW, proof, { canUseCode: false });
+  await requireAgain(ctx, SHOW, proof, { canUseCode: false, minAgeMs: MIN_AGE_MS, younger: YOUNGER });
   const part = crypto.randomInt(1, KEY_PARTS + 1);
   const key = withAppKey(spaces.app, sayAppKey);
   asked.set(sess, { part, left: TRIES });

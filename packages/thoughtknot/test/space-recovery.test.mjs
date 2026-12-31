@@ -114,12 +114,22 @@ test('only a passkey shows it, and it counts as saved once a part of it was type
   const wanted = (await ask('/api/host/passkeys/register/options', { proof: { secret: ACCESS_CODE } })).json;
   const response = device.register({ challenge: wanted.options.challenge, ...about });
   await ask('/api/host/passkeys/register/verify', { challengeId: wanted.challengeId, response });
-  await signIn();
-  const { again } = (await show({ isQuestion: true })).json;
-  const proof = {
-    challengeId: again.challengeId,
-    response: device.assert({ challenge: again.options.challenge, ...about }),
+  const now = Date.now;
+  let laterMs = 1000;
+  t.mock.method(Date, 'now', () => now.call(Date) + laterMs);
+  const answer = async () => {
+    await signIn();
+    const { again } = (await show({ isQuestion: true })).json;
+    return {
+      challengeId: again.challengeId,
+      response: device.assert({ challenge: again.options.challenge, ...about }),
+    };
   };
+  const young = await show({ proof: await answer() });
+  assert.deepEqual([young.status, young.json.code], [403, 'ask_again'], 'the code was enough to add this passkey');
+  assert.match(young.json.error, /less than a day old.*recovery-key/);
+  laterMs += 24 * 60 * 60 * 1000;
+  const proof = await answer();
   assert.equal((await ask(`${ROUTE}/key/saved`, { text: 'ABCDEF01' })).json.code, 'precondition');
   const { key, part } = (await show({ proof })).json;
   assert.deepEqual(readAppKey(key), app.keyStore.find());
