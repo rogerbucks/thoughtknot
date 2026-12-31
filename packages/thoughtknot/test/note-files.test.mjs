@@ -74,6 +74,57 @@ test('a file is shown as what it is, and one that can carry a script is only sav
   assert.equal(find(draw('application/pdf', { callbacks: {} }), 'a'), undefined);
 });
 
+test('an address that was written in a note is never something to press', () => {
+  const doc = makeFakeDoc();
+  const bad = ['javascript:alert(1)', 'https://example.com/a.pdf', '/api/files/b'];
+  const all = (el) => [el, ...(el.children ?? []).flatMap(all)];
+  for (const href of bad) {
+    const about = { filename: 'Report.pdf', mime: 'application/pdf', size: 9, href, 'own file': href };
+    for (const content_json of [about, { blocks: [{ type: 'file', ...about }] }]) {
+      const node = { id: 'a', kind: 'media', title: 'a', content_json };
+      const drawn = all(renderUnifiedMultimediaBody({ doc, node, callbacks: {} }));
+      assert.equal(
+        drawn.find((el) => el.tagName?.toLowerCase() === 'a'),
+        undefined,
+      );
+      assert.ok(drawn.some((el) => String(el.textContent).includes('Report.pdf')));
+    }
+  }
+});
+
+test('a file that is kept but gets no place says where it is, and Undo takes it away', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const ctx = fx.ws.inner();
+  const { inOwnStep } = ctx;
+  const noPlace = (door) => async (at, opts) => {
+    if (at.includes('/placements')) throw new Error('The connection was lost.');
+    return door(at, opts);
+  };
+  await capture({ ...ctx, inOwnStep: (step) => noPlace(inOwnStep(step)) }, planFor([photo()]));
+  const there = () =>
+    fx.repo.studioDb.db.prepare("SELECT count(*) FROM nodes WHERE kind = 'media' AND deleted_at IS NULL").pluck().get();
+  assert.match(fx.said(), /was not added\. The connection was lost\. It is kept.*"Not in any note"/);
+  assert.equal(there(), 1);
+  await fx.click(fx.toastButton('Undo'));
+  assert.equal(there(), 0);
+
+  const note = { id: 'garden', topic: 'garden' };
+  const failed = await addToNote({ door: noPlace(ctx.userApi()), base: HERE, note }, [photo()]);
+  assert.match(failed[0], /"Not in any note"/);
+});
+
+test("in an assistant's window, words that are dropped still have Undo", async (t) => {
+  const fx = await openRealScreen(t, 'garden', { assistant: true, bridge: true });
+  const plan = buildCapturePlan({
+    containerId: 'garden',
+    defaultTopic: 'garden',
+    items: extractCaptureItems({ getData: () => 'Water the peas' }),
+  });
+  await capture(fx.ws.inner(), plan);
+  assert.match(fx.said(), /Added/);
+  assert.ok(fx.toastButton('Undo'));
+});
+
 test('what can not be kept is said in plain words', () => {
   assert.equal(whyNot({ name: 'a.png', type: 'image/png', size: MB }), null);
   assert.match(whyNot({ name: 'Trip', size: 0 }), /"Trip" is empty, or it is a folder\./);
@@ -104,7 +155,7 @@ function openBox(given) {
     // The button can be pressed again once it is done.
     while (parts['#fnSaveBtn'].disabled) await new Promise((go) => setTimeout(go, 5));
   };
-  return { dialogEl, choose, save, said: () => parts['#fnFeedback'].textContent };
+  return { dialogEl, choose, save, said: () => parts['#fnFeedback'].textContent, part: (id) => parts[id] };
 }
 
 test('the New Note box keeps every file as an item in the note, and says which one is not there', async (t) => {
@@ -139,6 +190,11 @@ test('the New Note box keeps every file as an item in the note, and says which o
     inside.map((id) => fx.repo.getNode(id).title),
     ['Beds', 'Quote'],
   );
+  const steps = fx.repo.studioDb.db
+    .prepare('SELECT DISTINCT tx_id FROM revisions WHERE record_id IN (SELECT id FROM placements WHERE parent_id = ?)')
+    .pluck()
+    .all(note.id);
+  assert.deepEqual([steps.length, steps[0]?.startsWith('step/')], [1, true], 'its files are one step of Undo');
   box.dialogEl.open = true;
   await box.choose([file('Rain.wav', 'audio/wav', 'RIFF1234WAVE')]);
   await box.save();
@@ -147,6 +203,24 @@ test('the New Note box keeps every file as an item in the note, and says which o
     box.said(),
     /The note is saved, but not all of its files\. "Rain\.wav" was not added\. The disk is full\./,
   );
+});
+
+test('nothing can be typed or added while files are sent, and closing the box loses no message', async () => {
+  let done;
+  const said = [];
+  const onSave = () => new Promise((resolve) => (done = resolve));
+  const box = openBox({ onSave, fileCheck: () => whyNot, onStatus: (words) => said.push(words) });
+  await box.choose([photo()]);
+  const saving = box.save();
+  assert.equal(box.part('#fnBodyInput').disabled, true);
+  assert.match(box.said(), /Saving/);
+  await box.choose([file('Quote.pdf', 'application/pdf', '%PDF-1.7')]);
+  assert.equal(box.part('#fnAttachmentsList').children.length, 1, 'the second is not taken');
+  box.dialogEl.close();
+  done({ failed: ['"Raised beds.png" was not added.'] });
+  await saving;
+  assert.match(said.at(-1), /The note is saved, but not all of its files/);
+  assert.equal(box.part('#fnBodyInput').disabled, false);
 });
 
 test("the New Note box in an assistant's window says that a file can't be added there", async () => {

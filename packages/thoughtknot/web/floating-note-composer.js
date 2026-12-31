@@ -585,6 +585,7 @@
       inkStrokes: [],
       inkOpen: false,
       ctxEditOpen: false,
+      isSaving: false,
     };
     const q = (sel) => dialogEl.querySelector(sel);
     const els = {
@@ -732,7 +733,7 @@
 
     const ingestFiles = async (fileList) => {
       const files = [...(fileList || [])];
-      if (files.length === 0) return;
+      if (files.length === 0 || state.isSaving) return;
       const activeZone = getActiveZone();
       let blocked = 0;
       let oversized = 0;
@@ -786,7 +787,26 @@
       setFeedback('');
     };
 
+    /** A large file takes a while. Until it is there nothing can be typed or added, because the box is emptied then. */
+    const lock = (isOn) => {
+      state.isSaving = isOn;
+      const typed = [
+        els.title,
+        els.body,
+        els.tags,
+        els.btnAttach,
+        els.btnInk,
+        els.btnAddField,
+        els.ctxChip,
+        els.btnSave,
+      ];
+      for (const one of typed) if (one) one.disabled = isOn;
+      for (const one of [els.attachList, els.fieldsList, els.inkSlot, els.ctxEditor]) if (one) one.inert = isOn;
+      if (isOn) setFeedback('Saving. You can close this box, and it goes on.');
+    };
+
     const handleSave = async () => {
+      if (state.isSaving) return;
       const payload = buildMixedMediaNotePayload({
         title: els.title?.value || '',
         body: els.body?.value || '',
@@ -801,7 +821,7 @@
         setFeedback('Add note text, an attachment, a sketch, or a data field before saving.', true);
         return;
       }
-      if (els.btnSave) els.btnSave.disabled = true;
+      lock(true);
       try {
         const { failed = [] } = (await onSave?.(payload)) || {};
         if (payload.blockedCount > 0) {
@@ -809,13 +829,16 @@
         }
         resetForm();
         // The note is there and a file is not, so this stays until the user has read it.
-        if (failed.length > 0)
-          return setFeedback(`The note is saved, but not all of its files. ${failed.join(' ')}`, true);
+        if (failed.length > 0) {
+          const words = `The note is saved, but not all of its files. ${failed.join(' ')}`;
+          if (!dialogEl.open) onStatus(words);
+          return setFeedback(words, true);
+        }
         if (dialogEl.open) dialogEl.close('saved');
       } catch (err) {
         setFeedback(`Could not save note: ${err?.message || err}`, true);
       } finally {
-        if (els.btnSave) els.btnSave.disabled = false;
+        lock(false);
       }
     };
 
@@ -892,12 +915,13 @@
 
     return {
       open: (overrideInput = null) => {
-        if (overrideInput) state.contextOverride = overrideInput;
-        else state.contextOverride = null;
-        state.ctxEditOpen = false;
-        syncCtxOptions();
-        syncCtxChip();
-        setFeedback('');
+        if (!state.isSaving) {
+          state.contextOverride = overrideInput || null;
+          state.ctxEditOpen = false;
+          syncCtxOptions();
+          syncCtxChip();
+          setFeedback('');
+        }
         if (!dialogEl.open && typeof dialogEl.showModal === 'function') dialogEl.showModal();
         els.body?.focus?.();
       },

@@ -78,6 +78,12 @@ export function isMediaBlockPrivacyBlocked(block, { activeZone = 'research' } = 
   return ['src', 'url', 'path', 'href'].some((key) => hasPrivatePathSegment(block?.[key]));
 }
 
+/**
+ * Where the app's own copy of a file is. Only code can name it, because what is stored can't have a symbol. So an address
+ * that was written in a note, by an assistant or anyone else, never becomes something to press.
+ */
+const OWN_FILE = Symbol('own file');
+
 /** Saves a file to the device. It is never opened in the app, because it can carry a script. */
 function saveLink(doc, href, name, words, cls = '') {
   const link = mk(doc, 'a', cls, words);
@@ -107,7 +113,14 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
     if (content.filename || content.mime) {
       const mime = String(content.mime || '');
       const filename = content.filename || '';
-      const more = { filename, mime, size: Number(content.size) || 0, path: content.path, href: file || content.href };
+      const more = {
+        filename,
+        mime,
+        size: Number(content.size) || 0,
+        path: content.path,
+        href: content.href,
+        [OWN_FILE]: file,
+      };
       const src = file || content.src || content.url || '';
       const type = /^(image|audio|video)\//.exec(mime)?.[1] ?? 'file';
       const name = filename || node.title;
@@ -184,9 +197,10 @@ const isNameOnly = (block) =>
   FILES.has(block.type) &&
   Boolean(block.filename) &&
   !block.isElsewhere &&
+  !block[OWN_FILE] &&
   ['src', 'url', 'path', 'href'].every((key) => !block[key]);
 
-const fileChip = (doc, { filename, mime, size, href }) => {
+const fileChip = (doc, { filename, mime, size, [OWN_FILE]: href }) => {
   const parts = [filename || 'Attachment', !href && mime, size && `${Math.max(1, Math.round(size / 1024))} KB`];
   const words = `📎 ${parts.filter(Boolean).join(' · ')}`;
   return href ? saveLink(doc, href, filename, words, 'tk-mm-file-chip') : mk(doc, 'div', 'tk-mm-file-chip', words);
@@ -224,10 +238,10 @@ function renderMediaBlock(doc, block, { activeZone }) {
         'a photo';
       img.hidden = true;
       // It is there, and this browser can't show its kind, such as a photo straight from an iPhone.
-      const canSave = block.href && block.mime === 'image/heic';
+      const canSave = block[OWN_FILE] && block.mime === 'image/heic';
       const words = canSave ? `This browser can't show ${name}. ` : `This photo can't be found: ${name}`;
       const line = mk(doc, 'p', 'tk-mm-missing', words);
-      if (canSave) line.appendChild(saveLink(doc, block.href, name, 'Save it'));
+      if (canSave) line.appendChild(saveLink(doc, block[OWN_FILE], name, 'Save it'));
       fig.insertBefore(line, img);
     };
     fig.appendChild(img);
