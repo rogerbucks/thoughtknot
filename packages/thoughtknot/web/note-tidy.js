@@ -70,7 +70,8 @@ function show(f) {
   swap(
     f,
     all,
-    now.map((line) => ({ ...line, first: 'keep' })),
+    // What it was goes along, because both have to be stored by the size that the note has now.
+    now.map((line) => ({ ...line, first: 'keep', was: was.get(line.id) })),
   );
   f.isMoved = now.length > 0;
   return f.isMoved;

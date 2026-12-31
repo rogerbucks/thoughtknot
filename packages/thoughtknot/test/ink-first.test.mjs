@@ -116,3 +116,39 @@ test('a line that the pen made neat as it was drawn keeps how it was drawn, in t
   const short = { ...line(NEAT), first_path: ROUGH.slice(1) };
   await assert.rejects(fx.post('/ink/annotate', { target_id: 'gate', strokes: [short] }), /as many points/);
 });
+
+test('a line that is tidied while the note is narrower, or its item has moved, comes back where it was then', async (t) => {
+  const fx = await open(t);
+  const to = (path) => path.map(([x, y]) => [x + 0.2, y]);
+  const size = { ref_w: 60, ref_h: 80 };
+  const how = { path: to(NEAT), width: 2.4, ...size, first: 'keep', first_path: to(ROUGH), first_width: 2.4 };
+  await fx.change(0, how);
+  const there = to(ROUGH).map(([x, y]) => [x * 60, y * 80]);
+  near((await fx.now()).points, there);
+  assert.equal((await fx.now()).width, 2.4);
+  // The next option keeps that one, also when the note is wide again.
+  const wide = { ref_w: 120, ref_h: 160, width: 4.8 };
+  await fx.change(0, {
+    ...how,
+    ...wide,
+    path: to(NEAT.map(([x]) => [x, 0.2])),
+    first_path: to(NEAT),
+    first_width: 4.8,
+  });
+  near(
+    (await fx.now()).points,
+    there.map(([x, y]) => [x * 2, y * 2]),
+  );
+  assert.ok(Math.abs((await fx.now()).width - 4.8) < 1e-9);
+  for (const wrong of [{ first_path: ROUGH.slice(1) }, { first_width: 0 }, { path: undefined, first: undefined }]) {
+    await assert.rejects(fx.change(0, { ...how, ...wrong }));
+  }
+});
+
+test('deleting a tidied line is called that in Undo', async (t) => {
+  const fx = await open(t);
+  await fx.change(0, { path: NEAT, first: 'keep' });
+  await fx.change(0, { parts: [] });
+  assert.match(await fx.undo(), /^Rubbed out ink on/);
+  assert.equal((await fx.firsts()).size, 1);
+});

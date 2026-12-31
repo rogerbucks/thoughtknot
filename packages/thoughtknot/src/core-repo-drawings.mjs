@@ -105,6 +105,17 @@ function looksOf({ color, width }) {
   return { ...(color === undefined ? {} : { color }), ...(width === undefined ? {} : { width }) };
 }
 
+/**
+ * A line as it was before it was tidied, in the measure that it has from now on. The note can have another size than when
+ * the line was stored, and that is no part of the tidying.
+ */
+function beforeOf(line, { path, was, thick = line.width, looks }) {
+  if (!Array.isArray(path) || was?.length !== path.length || !(Number.isFinite(thick) && thick > 0)) {
+    throw new Refusal('schema', 'first_path must have as many points as path, with a first_width of more than 0.');
+  }
+  return { ...line, path_json: boundsOf(was).path_json, width: thick, ...measureOf(looks) };
+}
+
 /** Cuts a line, and gives the ids of its new parts. The ids of the lines around it say where the parts can go. */
 function cut(joined, ctx, line, parts, looks) {
   const [first, ...rest] = parts.map(boundsOf);
@@ -131,7 +142,7 @@ function cut(joined, ctx, line, parts, looks) {
  * Changes lines of one drawing. Each of `lines` has an `id` and the `rev` that the screen has of it, and then: `path`,
  * its points in the order they were drawn, with `ref_w` and `ref_h` when they are in another measure; `color`, `width` and `pen`; or `parts`, what is left of it after rubbing out, none
  * for all of it. `first` says that a `path` is a tidied one, so that the line keeps its first version, or that it is back at
- * that. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
+ * that. `first_path` and `first_width` are the line from before that, in the same measure. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
  * of its lines. Without it, `anchors` says which items of the note it is on. Everything is saved, or nothing.
  */
 export function changeDrawing(repo, body, rawCtx) {
@@ -159,7 +170,7 @@ export function changeDrawing(repo, body, rawCtx) {
     }
     const pens = {};
     const firsts = { was: new Map(), tidied: [], gone: [] };
-    for (const { id, rev, path, parts, pen, first, ...looks } of lines) {
+    for (const { id, rev, path, parts, pen, first, first_path: was, first_width: thick, ...looks } of lines) {
       // Only what changes is sent, so that what was changed on another device meanwhile stays.
       if (isPlainObject(pen)) pens[id] = { ...penOf(joined.getNode(drawing).properties_json, id), ...pen };
       else if (pen !== undefined) pens[id] = pen;
@@ -168,7 +179,7 @@ export function changeDrawing(repo, body, rawCtx) {
       if (first !== undefined && !(['keep', 'back'].includes(first) && path !== undefined)) {
         throw new Refusal('schema', 'first must be keep or back, with a path.');
       }
-      firsts.was.set(id, line);
+      firsts.was.set(id, was === undefined ? line : beforeOf(line, { path, was, thick, looks }));
       if (first === 'keep') firsts.tidied.push(id);
       // What is left of a line that was cut does not fit its first version any more.
       if (first === 'back' || parts) firsts.gone.push(id);

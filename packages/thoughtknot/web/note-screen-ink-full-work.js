@@ -15,7 +15,8 @@ function onNote(f, lines) {
   const { left, top, width } = f.frame.getBoundingClientRect();
   const by = width / f.size.width || 1;
   const to = ([x, y]) => [x * by + left, y * by + top];
-  return lines.map((line) => ({ ...line, points: line.points.map(to), scale: by }));
+  const put = (line) => ({ ...line, points: line.points.map(to), scale: by });
+  return lines.map((line) => ({ ...put(line), ...(line.was ? { was: put(line.was) } : {}) }));
 }
 
 /** Puts changed lines in place of the ones that were there. */
@@ -317,6 +318,8 @@ function press(f, ev) {
   // The screen under this view has shortcuts of one letter, and what they open could not be seen.
   if (dx === undefined) return ev.key.length === 1;
   if (isBusy(f)) return true;
+  // A move is a change of its own, or it would count as a part of the tidying.
+  if (f.tidy) return (void Promise.resolve(flush(f)).then(() => press(f, ev)), true);
   const by = ev.shiftKey ? 10 : 1;
   swap(f, f.lines, moved(picked(f), dx * by, dy * by));
   f.isMoved = true;

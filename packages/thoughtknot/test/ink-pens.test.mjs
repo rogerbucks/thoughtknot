@@ -2,6 +2,7 @@
 // The pen of a line: kept with its drawing, chosen on the note screen, and changed afterwards (#3337, #3495).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { renderInkOverlay } from '../web/ink-anywhere.js';
 import { givePens, penOf, withPens } from '../web/ink-pens.js';
 import { colourOf } from '../web/ink-style.js';
 import { commonLook, isFaint } from '../web/note-pens.js';
@@ -241,4 +242,30 @@ test('two devices that each change another setting both count, and a line that c
   await other.change(0, { pen: null });
   assert.deepEqual(penOf(other.props(), gone), CHALK);
   assert.deepEqual(await other.pens(), [{}, {}]);
+});
+
+test('over a whole page the look waits for a size, and is drawn again after another one', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const { ui, ...ctx } = fx.ws.inner();
+  const svg = fx.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = [[0.1, 0.1], [0.5, 0.4], [0.9, 0.1]]; // prettier-ignore
+  const stroke = { path_json: path, color: '#111111', width: 4, pen: { grain: 'chalk' } };
+  const looks = (width, height) => {
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width, height });
+    renderInkOverlay({ doc: fx.doc, svgEl: svg, visibleStrokes: [{ stroke }] });
+    return svg.querySelectorAll('.tk-ink-look').length;
+  };
+  assert.deepEqual([looks(0, 0), looks(400, 300)], [0, 1]);
+  let drawn = 0;
+  const inner = fx.ws.inner();
+  Object.assign(inner, { renderStage: () => (drawn += 1) });
+  const was = ui.inkSvg;
+  ui.inkSvg = fx.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ctx.lookAgain();
+  ui.inkSvg = svg;
+  ctx.lookAgain();
+  ctx.lookAgain();
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  assert.equal(drawn, 1, 'once, when the size rests, and never without a look');
+  ui.inkSvg = was;
 });

@@ -93,3 +93,22 @@ test('what can only be done to several lines is off for one, and an option that 
   assert.equal(fx.byKey('neat-keep'), undefined);
   assert.equal((await fx.lines())[0].rev, 1);
 });
+
+test('what is kept is by the size that the note has now, and a move with the arrow keys is a step of its own', async (t) => {
+  const fx = await open(t);
+  const { frame } = fx.full();
+  Object.assign(frame, { offsetWidth: 80, offsetHeight: 60 });
+  frame.getBoundingClientRect = () => ({ left: 10, top: 20, right: 90, bottom: 80, width: 80, height: 60 });
+  fx.full().refresh();
+  await fx.tap('neat-straighten');
+  fx.full().paper.focus();
+  await fx.pressKey('ArrowRight', { ctrlKey: false });
+  await rest();
+  const at = `${HERE}/view-overrides?owner_id=app:drawing&target_container_id=${fx.ink.id}`;
+  const [row] = (await fx.api(at)).view_overrides;
+  const [{ first, tidied }] = Object.values(JSON.parse(row.deltas_json).lines);
+  const ends = ({ points }) => [points[0][0], points.at(-1)[0]].map(Math.round);
+  assert.deepEqual(ends(first), ends(tidied));
+  assert.deepEqual([(await fx.lines())[0].ref_w, (await fx.lines())[0].rev], [80, 2], 'the move is not saved with it');
+  assert.equal(fx.full().isMoved, true);
+});
