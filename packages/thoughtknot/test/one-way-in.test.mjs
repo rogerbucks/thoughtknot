@@ -10,11 +10,12 @@ const SRC = new URL('../src/', import.meta.url);
 /** Tables that hold what the user or an assistant made, and its history. */
 const NOTES = [
   ...['nodes', 'edges', 'placements', 'fields', 'spans', 'ink_strokes', 'view_overrides', 'snapshots', 'revisions'],
-  ...['timeline_tracks', 'timeline_cues', 'node_tags', 'node_goals', 'node_blobs', 'blobs', 'datasets'],
+  ...['timeline_tracks', 'timeline_cues', 'node_tags', 'node_goals', 'node_blobs', 'blobs', 'datasets', 'baselines'],
 ];
 
 /** The other files that write to them, and why each one may. Don't add a file here to get a change through. */
 const MAY_WRITE = {
+  'baseline-guard.mjs': 'keeps the version that the user stands behind, on every way in',
   'ephemeral-surfaces.mjs': 'closes and tidies up views that were never saved',
   'exit-hatch.mjs': 'fills an empty vault from an exported copy',
   'sqlite-engine.mjs': 'the update that needs the right version, for any table',

@@ -114,6 +114,9 @@ test('a press sends the note and what is showing, and leaves out what is folded 
   fx.all(shed)
     .find((el) => el.classList.contains('tk-expander'))
     .onclick({ stopPropagation() {} });
+  // A busy computer draws a note in several goes, and only what is drawn counts as showing.
+  for (let i = 0; i < 200 && !fx.all().some((el) => el.dataset.nodeId === 'open'); i += 1)
+    await new Promise((resolve) => setTimeout(resolve, 5));
   await fx.press();
   assert.equal(fx.posts[0][0], '/checks');
   assert.deepEqual(

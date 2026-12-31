@@ -125,8 +125,9 @@ ThoughtKnot enforces `Content != Placement != Layout`:
    - Compose narrative or grouping containers with `thoughtknot_propose_container` (atomic ordered `children` and chosen `default_layout` such as `flow`, `grid`, or `tabs`).
    - Reuse elements across containers and refine ordering with `thoughtknot_propose_placements` using `mode: "replace_ai_only"` so human-created placements stay intact.
    - Use `thoughtknot_propose_page` for curated topic pages with section headers.
-4. When you ask the user to check, decide or look at something in a note, give them a `thoughtknot_link` to the exact spot.
-5. Leave trust promotion (`official`) and sensitive watcher settings (`enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, `working_ttl_days`) to a human in the local host UI (**Confirm Official** / host-approved save).
+4. To change something that exists, read it first with `thoughtknot_get` or `thoughtknot_list`, and send its `current_version` back as `started_from`. Each answer to a change says the new version. Other assistants may be working on the same note: changes to other parts are put together. Where the same words were changed, the saved ones stay, yours are kept beside them, and the user picks, so don't send them again. Give every change a `change_reason` and `change_job`.
+5. When you ask the user to check, decide or look at something in a note, give them a `thoughtknot_link` to the exact spot.
+6. Leave trust promotion (`official`) and sensitive watcher settings (`enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`, `working_ttl_days`) to a human in the local host UI (**Confirm Official** / host-approved save).
 
 ## 2. Extending ThoughtKnot
 

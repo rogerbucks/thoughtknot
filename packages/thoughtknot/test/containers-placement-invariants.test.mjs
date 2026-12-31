@@ -17,6 +17,7 @@ import { Refusal } from '../src/schema.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
+import { readFirst } from './read-first.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
 
 const TEST_KEY = crypto.randomBytes(32).toString('hex');
@@ -264,6 +265,7 @@ test('ensureStarterTopic creates role=container with default_layout=spatial and 
       id: 'note-auto-1',
       topic: 'alpha-topic',
       name: 'First Auto Note v2',
+      started_from: coord.researchRepo.getNode('note-auto-1').rev,
       note: 'Updated text',
       x: 300,
       y: 400,
@@ -345,8 +347,8 @@ test('ensureStarterTopic creates role=container with default_layout=spatial and 
       const { rev } = store.get('research', 'items', 'app-note-1');
       const record = { id: 'app-note-1', topic: 'alpha-topic', name: 'Again', note: 'Words', x: 3, y: 4, rev: rev + 1 };
       const results = [
-        await callTool(mcp, 6, 'thoughtknot_propose_note', note),
-        await callTool(mcp, 7, 'thoughtknot_app_save', { collection: 'items', record }),
+        await callTool(mcp, 6, 'thoughtknot_propose_note', readFirst(coord.researchDb.db, note)),
+        await callTool(mcp, 7, 'thoughtknot_app_save', readFirst(coord.researchDb.db, { collection: 'items', record })),
       ];
       for (const r of results) assert.equal(r.result.isError, undefined, JSON.stringify(r.result));
     };

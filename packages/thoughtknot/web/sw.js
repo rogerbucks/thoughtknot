@@ -21,3 +21,12 @@ self.addEventListener('fetch', (event) => {
   if (!STATIC_ASSETS.includes(url.pathname)) return;
   event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
 });
+
+// A reminder that this device showed (#3498). It opens the app, and says nothing of the note in the address.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const open = self.clients
+    .matchAll({ type: 'window' })
+    .then((pages) => (pages[0] ? pages[0].focus() : self.clients.openWindow('/')));
+  event.waitUntil(open);
+});

@@ -581,6 +581,23 @@ test('one save makes one note, with everything in it, in the note it was made fo
   assert.equal(notes('Sweep the floor').length, 1);
   assert.deepEqual(places('Sweep the floor'), ['workspace-main'], 'kept in its area when its note is gone');
 
+  // The answer to a save was lost, and the words were changed before the next try (#3497).
+  const draft = (body, more) => ({
+    itemRecord: { ...mod.buildMixedMediaNotePayload({ id: 'note-lost', title: 'Lost', body }).itemRecord, ...more },
+  });
+  const stored = () => notes('Lost').map((one) => JSON.parse(one.content_json).note);
+  await mod.saveNewNote(draft('First words'), callTool);
+  const second = draft('First words, and more');
+  await mod.saveNewNote(second, callTool);
+  assert.deepEqual(stored(), ['First words, and more'], 'one note, with the words as they are now');
+  await mod.saveNewNote(draft('A third time', { rev: second.itemRecord.rev }), callTool);
+  assert.deepEqual(stored(), ['A third time']);
+  const [lost] = notes('Lost');
+  const own = { ...JSON.parse(lost.content_json), note: 'Changed by someone else' };
+  coordinator.researchRepo.updateNode(lost.id, lost.rev, { content_json: own }, {});
+  await mod.saveNewNote(draft('My words', { rev: 1 }), callTool);
+  assert.deepEqual(stored().sort(), ['Changed by someone else', 'My words'], 'neither replaces the other');
+
   const refused = async () => ({ isError: true, content: [{ type: 'text', text: 'Locked' }] });
   await assert.rejects(mod.saveNewNote({ itemRecord: { id: 'n' } }, refused), /Locked/);
 });

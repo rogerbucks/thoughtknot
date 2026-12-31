@@ -12,6 +12,7 @@ import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
+import { readFirst } from './read-first.mjs';
 
 const TEST_KEY = crypto.randomBytes(32).toString('hex');
 const T0 = '2026-06-15T10:00:00.000Z';
@@ -38,7 +39,12 @@ function makeHarness(prefix = 'tk-ctr-mcp-') {
     store,
     mcp,
     call: (id, name, args = {}) =>
-      mcp.handleRequest({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
+      mcp.handleRequest({
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name, arguments: readFirst(coord.researchDb.db, args) },
+      }),
     cleanup: () => {
       mcp.close();
       coord.close();
@@ -317,7 +323,7 @@ test('replace_ai_only replaces AI placements and NEVER deletes or overwrites hum
     assert.deepEqual(sc.protected_placement_ids, ['p-human']);
     assert.equal(sc.updated_count, 1);
     assert.equal(sc.created_count, 1);
-    assert.match(res.result.content[0].text, /1 human protected/);
+    assert.match(res.result.content[0].text, /1 placed by others stay/);
 
     const remaining = listPlacements(h.coord.researchDb, { parentId: 'ctr-mix' });
     const ids = remaining.map((p) => p.child_id).sort();

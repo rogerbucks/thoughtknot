@@ -10,6 +10,7 @@ import { windowPass, withWindowPass } from '../src/app-window.mjs';
 import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
+import { createPageKeeping } from '../web/page-keeping.js';
 import * as privateLock from '../web/private-lock.js';
 import * as researchScope from '../web/research-scope.js';
 
@@ -599,6 +600,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
   ctx.startShell = () => {};
+  ctx.createPageKeeping = createPageKeeping;
   ctx.createRecover = () => ({ open() {}, addTo: () => () => {} });
   ctx.EventSource = class {
     addEventListener() {}

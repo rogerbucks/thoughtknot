@@ -105,6 +105,26 @@ Use these before you make a new one. Older screens move over when they are next 
 - Use start and end in styles, not left and right.
 - Every change reaches the Antigravity app and the browser app in the same pull request.
 
+### Saving
+
+Every screen that can be typed in shows the same sign, beside its title (`web/save-sign.js`, #3497).
+
+| Sign      | Means                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Saved     | Nothing is waiting                                                                           |
+| Saving    | Typed, not stored yet                                                                        |
+| Offline   | ThoughtKnot does not answer. Typing is kept, and is saved when it answers                    |
+| Not saved yet | A form has typing in it. It is kept, and is saved when the user presses Save       |
+| Not saved | ThoughtKnot refused it. The words stay on screen with the reason                             |
+
+- Kept typing is locked with a key that stays in the vault (`web/kept-typing.js`), so no note is readable in the browser.
+- A new form with a Save button uses `forms.open` (`web/kept-form.js`), which keeps, puts back and sends again.
+- A window with no storage, such as the app in Antigravity, keeps typing in the research vault (`src/kept-drafts.mjs`). No
+  assistant can read it there. If the connection drops first, the sign says to keep the window open.
+- Two windows never share kept typing (`web/own-typing.js`). What a closed window left goes to one other window.
+- If the note changed elsewhere, both versions are kept and the user picks.
+- A screen reader hears of trouble and of its end, not of every save.
+
 ## 4. Check before a pull request is ready
 
 - [ ] Pictures at 390 px and 1440 px, light and dark.
