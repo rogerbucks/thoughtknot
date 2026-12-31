@@ -296,20 +296,25 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
   for (const id of insideOf(local.activeContainerId, placementsByParent)) {
     const places = placementsByParent.get(id);
     if (!places) continue;
-    const { sort, filter, colours, group } = optionsOf(ctx, id);
-    if (sort.length + filter.rules.length + colours.length === 0 && !group) continue;
     const override = id === local.activeContainerId ? local.activeOverride : null;
     const layout = resolveEffectiveView(nodesById.get(id), override).layout_mode;
-    const ordered = sort.length > 0 && layout !== 'spatial' ? inOrder(ctx, id, places, nodesById) : places;
-    const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
-    const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
-    const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
-    const by = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;
-    const grouped = by && inGroups(ctx, id, by, left, nodesById);
-    local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups });
-    next.set(id, grouped?.places ?? left);
+    next.set(id, arrangeNote(ctx, id, { places, nodesById, layout }));
   }
   return next;
+}
+
+/** The places of one note as it asks for them, in one layout. What it leaves out is kept in `itemsIn`. */
+export function arrangeNote(ctx, id, { places, nodesById, layout }) {
+  const { sort, filter, colours, group } = optionsOf(ctx, id);
+  if (sort.length + filter.rules.length + colours.length === 0 && !group) return places;
+  const ordered = sort.length > 0 && layout !== 'spatial' ? inOrder(ctx, id, places, nodesById) : places;
+  const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
+  const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
+  const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
+  const by = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;
+  const grouped = by && inGroups(ctx, id, by, left, nodesById);
+  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups });
+  return grouped?.places ?? left;
 }
 
 /** The items of a note before its own filter, for the rules that compare them. */
