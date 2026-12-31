@@ -11,7 +11,7 @@ import { free, hold } from './note-screen-hold.js';
 import { drawLines, dropOnMap } from './note-screen-map-drag.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
-import { canPick, CONTROL, holderOf, ITEM, placeOf } from './note-screen-pick.js';
+import { canPick, CONTROL, holderOf, isShownInWords, ITEM, placeOf } from './note-screen-pick.js';
 import { drawSpot, dropAt, isAtEdge, spotUnder } from './note-screen-spot.js';
 import { canTakeItems } from './note-screen-used.js';
 
@@ -26,6 +26,8 @@ const HINT = 'Drag between items, or hold over a note';
 /** What is dragged when this item is: all the selected ones if it is one of them, and otherwise the item alone. */
 export function whatIsAt(ctx, el) {
   const { local } = ctx;
+  // Its place is a line of the words, which moves with them.
+  if (isShownInWords(el)) return null;
   const from = holderOf(el);
   const id = el.dataset.nodeId;
   const { picked } = local;

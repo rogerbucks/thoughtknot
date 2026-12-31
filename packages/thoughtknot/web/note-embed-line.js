@@ -1,8 +1,19 @@
 // The one line in a note's text that stands for something shown there (#3459): a note, or a table, board or chart of what
 // is in it. It names the original by its id and says how to show it. It never holds a title or a value.
 
+import { wordsFor } from './words.js';
+
 export const EMBED_VIEWS = ['card', 'table', 'board', 'calendar', 'chart', 'map'];
 const WHOLE = /^\[[^[\]\n]*\]\(tk:note\/([A-Za-z0-9_.:-]+)\?as=([a-z]+)\)$/;
+
+const say = wordsFor('embedLine', {
+  cardHere: 'A note is shown here.',
+  tableHere: 'A table is shown here.',
+  boardHere: 'A board is shown here.',
+  calendarHere: 'A calendar is shown here.',
+  chartHere: 'A chart is shown here.',
+  mapHere: 'A map is shown here.',
+});
 
 /** What a line stands for, or null when it is ordinary text. An id or a view that is not known leaves it as text. */
 export function readEmbed(line) {
@@ -15,4 +26,15 @@ export function writeEmbed({ id, as }) {
   const line = `[Shown here: ${as}](tk:note/${id}?as=${as})`;
   if (!readEmbed(line)) throw new Error("This can't be shown inside a note.");
   return line;
+}
+
+/** Where a line is drawn, until the note screen fills it. Anywhere else these words are all there is to see. */
+export function embedPlace(doc, line) {
+  const found = readEmbed(line);
+  if (!found) return null;
+  const el = doc.createElement('div');
+  el.className = 'tk-embed';
+  Object.assign(el.dataset, { embedId: found.id, embedAs: found.as });
+  el.textContent = say(`${found.as}Here`);
+  return el;
 }

@@ -14,6 +14,9 @@ export const CONTROL = 'a, button, summary, select, input, textarea, audio, vide
 /** The note or group that an item is drawn in. */
 export const holderOf = (el) => el.parentElement?.closest?.(ITEM)?.dataset.nodeId;
 
+/** Shown by a line in the words of a note, and not one of its items. */
+export const isShownInWords = (el) => Boolean(el?.parentElement?.classList?.contains('tk-embed'));
+
 export const placeOf = (local, holder, id) =>
   local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
 
@@ -45,6 +48,7 @@ function toggle(ctx, target) {
   while (el && holderOf(el) !== picked.holder) el = el.parentElement?.closest?.(ITEM);
   if (!el || !holderOf(el)) return void ctx.setStatus('Select items that are in the same note.');
   const id = el.dataset.nodeId;
+  if (isShownInWords(el)) return void ctx.setStatus("This is shown in the words, so it can't be selected with others.");
   if (!placeOf(local, picked.holder, id)) {
     const name = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
     return void ctx.setStatus(`"${name}" shows here because it belongs to this area, so it can't be grouped.`);

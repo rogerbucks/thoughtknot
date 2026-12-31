@@ -5,7 +5,7 @@ import { arrangeStops } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
 import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
-import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
+import { drawPicked, holderOf, isShownInWords, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
 import { followSizer, showSizer } from './note-screen-sizer.js';
@@ -103,7 +103,8 @@ export function placeItemBar(ctx, screen) {
       run: () => ctx.setDetails(!local.detailsOpen),
     }),
     panelButton(screen, doc, 'item-more', 'item', { label: 'More for this item', text: 'More', iconName: 'more' }),
-    ...(choices.canDelete ? [remove] : []),
+    // Deleting it here would delete the original, and not the line that shows it.
+    ...(choices.canDelete && !isShownInWords(el) ? [remove] : []),
     barButton(doc, {
       key: 'item-clear',
       label: 'Unselect',

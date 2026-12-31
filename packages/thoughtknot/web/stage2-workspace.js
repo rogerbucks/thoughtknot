@@ -22,11 +22,10 @@ import { ALL_AREAS } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
+import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
-import { showRules } from './note-colours.js';
 import { shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
-import { showGroups } from './note-groups-view.js';
 import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
@@ -202,8 +201,7 @@ function renderStage(ctx) {
           onClearFilter: () => clearFilter(ctx),
         });
         applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
-        showRules(ctx);
-        showGroups(ctx);
+        drawInNotes(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         showSizes(ctx);
         afterItems(ctx);
