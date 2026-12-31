@@ -327,7 +327,7 @@ body {
 
 .tk-pub-note {
   background: var(--tk-note-bg);
-  border-left: 3px solid var(--tk-note-border);
+  border-inline-start: 3px solid var(--tk-note-border);
   border-radius: 6px;
   padding: 6px 9px;
   margin-top: 6px;
@@ -342,7 +342,7 @@ body {
 }
 
 .tk-pub-table th {
-  text-align: left;
+  text-align: start;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;

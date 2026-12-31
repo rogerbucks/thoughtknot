@@ -6,6 +6,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const rest = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
 const isDrawing = (fx) => fx.ws.inner().inkController.getState().drawMode;
@@ -71,7 +72,7 @@ test('the eraser is put away by another layout', async (t) => {
 
 test('ink over a screen of the app ends when another screen or the notes come', async () => {
   const doc = makeFakeDoc();
-  const window = {};
+  const window = { ...PAGE_WORDS };
   const code = fs.readFileSync(new URL('../web/mcp-stage2-host.js', import.meta.url), 'utf8');
   vm.runInNewContext(code, { window, document: doc, Math, Date, JSON, Promise });
   const el = (tag = 'div') => doc.createElement(tag);

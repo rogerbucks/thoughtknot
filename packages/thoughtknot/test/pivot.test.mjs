@@ -2,6 +2,7 @@
 // The pivot of a note (#3488).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { pivotRows } from '../web/note-pivot.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const CORE = '/api/core/research';
@@ -97,6 +98,32 @@ test('what goes down, across and is added up is chosen above it', async (t) => {
   await fx.choose('of', fx.fields.Cost.id);
   await fx.choose('how', 'highest');
   assert.deepEqual(fx.table().at(-1), ['Total', '$100']);
+});
+
+test('the larger number has the darker tint, also where values are counted', () => {
+  const field = (id, kind, names = []) => ({
+    id,
+    key: id,
+    name: id,
+    kind,
+    choices: names.map((name) => ({ id: name, name })),
+    settings: {},
+  });
+  const owner = { field: field('owner', 'choice', ['Ana', 'Ben']), part: null };
+  const nodes = ['Ana', 'Ana', 'Ben'].map((name, i) => ({
+    id: `n${i}`,
+    role: 'element',
+    properties_json: { owner: name, plot: i },
+  }));
+  const { lines } = pivotRows({ down: owner, across: null, of: field('plot', 'number'), how: 'count' }, nodes);
+  assert.deepEqual(
+    lines.map(({ name, cells: [{ text, shade }] }) => [name, text, shade]),
+    [
+      ['Ana', '2', 1],
+      ['Ben', '1', 0.5],
+      ['Total', '3', undefined],
+    ],
+  );
 });
 
 test('down and across change places', async (t) => {

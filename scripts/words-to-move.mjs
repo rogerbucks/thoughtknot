@@ -6,6 +6,5 @@ export const WORDS_TO_MOVE = [
   'mcp-stage2-host.js',
   'note-markdown.js',
   'note-screen.js',
-  'private-lock.js',
   'publisher-view.js',
 ];
