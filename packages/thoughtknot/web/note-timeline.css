@@ -571,3 +571,31 @@
     padding: 0 6px;
   }
 }
+
+/* With large text, or names beside the buttons, the top goes on to a next line and the whole panel scrolls. */
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl {
+  overflow: hidden auto;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl-head {
+  flex-wrap: wrap;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl :is(.tk-tl-head > button, .tk-nm-seg > .tk-nm-row) {
+  flex: none;
+  width: auto;
+}
+
+html[data-tk-access] .tk-tl-head > .is-main {
+  padding-inline: 14px;
+  border-radius: 22px;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl-rows {
+  flex: none;
+  overflow: visible;
+}
+
+html[data-tk-access] .tk-tl-head .tk-nb-text {
+  display: inline;
+}
