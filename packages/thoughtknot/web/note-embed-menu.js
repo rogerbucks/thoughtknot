@@ -270,11 +270,19 @@ async function readWith(ctx, table) {
   if (!local.nodes.some((node) => node.id === table.id)) local.nodes = [...local.nodes, table];
 }
 
+/** Whether one of the editor's own choices goes by what was typed: a part of its name, or the start of another word for it. */
+const isNamed = ({ label, also = '' }, wanted) =>
+  label.toLowerCase().includes(wanted) ||
+  also
+    .toLowerCase()
+    .split(' ')
+    .some((word) => word.startsWith(wanted.replace(/\s+/g, '')));
+
 let menus = 0;
 
 /**
  * The list that opens on "/" while words are typed in `box`, which keeps the focus. `at` is where the cursor is on the
- * screen, `rows` are the editor's own choices as `{ key, label, hint, iconName, run }`, with `isLast` for one after the tables, and `insert` gets the line that
+ * screen, `rows` are the editor's own choices as `{ key, label, hint, also, iconName, run }`, with `isLast` for one after the tables, and `insert` gets the line that
  * was chosen. Returns `update(query, at)`, which says whether anything is left to choose, `press(ev)`, which says whether
  * it took a key, and `close()`.
  */
@@ -334,7 +342,7 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
     if (!isOpen) return false;
     at = where;
     const wanted = text.trim().toLowerCase();
-    const own = rows.filter((one) => one.label.toLowerCase().includes(wanted));
+    const own = rows.filter((one) => isNamed(one, wanted));
     const [last, first] = [own.filter((one) => one.isLast), own.filter((one) => !one.isLast)];
     all = [...first, ...tablesFirst(ctx, noteId, text, newTable), ...last, ...placesToShow(ctx, noteId, text)];
     all = all.filter((one, i) => !one.node || all.findIndex((o) => o.node === one.node && o.as === one.as) === i);
