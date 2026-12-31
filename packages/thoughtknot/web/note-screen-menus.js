@@ -19,6 +19,11 @@ const ICONS = Object.freeze({
   check: 'M5 12l5 5 9-10',
   dash: 'M6 12h12',
   link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  bold: 'M7 5v14M7 5h6a3.3 3.3 0 0 1 0 6.6H7M7 11.6h7a3.7 3.7 0 0 1 0 7.4H7',
+  italic: 'M10 5h7M7 19h7M14 5l-4 14',
+  heading: 'M6 5v14M18 5v14M6 12h12',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  steps: 'M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.5c0-2 3-2 3 0 0 1-3 2.5-3 3.5h3',
   group: 'M4 5h16M8 10.5h12M8 15h12M8 19.5h12',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
@@ -60,6 +65,15 @@ export function barButton(doc, { key, label, text = null, iconName = null, cls =
     run?.(b);
   };
   return b;
+}
+
+export const isMac = () => /Mac|iP(?:hone|ad)/.test(globalThis.navigator?.platform || '');
+
+/** Tells which keys do the same as a button, for people who see it and for screen readers. */
+export function withKeys(button, keys, shown = keys) {
+  button.title = `${button.title} (${shown})`;
+  button.setAttribute('aria-keyshortcuts', keys);
+  return button;
 }
 
 /** Lets the user change a title where it stands. Enter and leaving it save, Escape puts the old words back. */

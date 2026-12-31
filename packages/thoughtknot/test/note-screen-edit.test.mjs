@@ -355,7 +355,7 @@ test('leaving one box slowly does not take the cursor out of the next one', asyn
   await edit(fx, 'two');
   const next = fx.doc.activeElement;
   await wait(300);
-  assert.equal(box(fx), next, 'the closed box is gone');
+  assert.ok(box(fx) === next, 'the closed box is gone');
   assert.equal(stored(fx, 'diary').note, 'Mine.');
   assert.ok(next.isConnected && fx.doc.activeElement === next);
 });

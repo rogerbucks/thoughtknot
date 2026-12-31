@@ -95,16 +95,7 @@ export function drawPicked(ctx, screen) {
   const { doc, local, ui, hostEl } = ctx;
   hostEl.classList?.toggle('can-drag', canPick(ctx));
   const all = [...(ui.treeHost.querySelectorAll?.(ITEM) || [])];
-  for (const el of all) {
-    el.classList.remove('is-picked');
-    // A note inside this one can be reached with Tab too, so that it can be selected from the keyboard.
-    if (
-      el.classList.contains('tk-container') &&
-      !el.classList.contains('is-root') &&
-      !el.classList.contains('is-group')
-    )
-      el.tabIndex = 0;
-  }
+  for (const el of all) el.classList.remove('is-picked');
   ui.itemBar.classList.remove('is-foot');
   if (!local.picked) return false;
   const { holder, many } = local.picked;
@@ -186,14 +177,15 @@ export function bindPicking(ctx) {
     'keydown',
     (ev) => {
       const at = ev.target;
-      if (ev.key === 'Enter' && at?.classList?.contains('tk-container') && at.dataset.nodeId) {
-        take(ev);
-        return void (local.picked ? toggle(ctx, at) : ctx.openNote(at.dataset.nodeId));
-      }
       const onItem = at?.dataset?.nodeId || at?.classList?.contains('tk-container-title');
-      if (ev.key !== ' ' || !onItem || at.isContentEditable || !(ev.shiftKey || local.picked) || !canPick(ctx)) return;
+      const isPicking = local.picked ? ev.key === ' ' || ev.key === 'Enter' : ev.key === ' ' && ev.shiftKey;
+      if (!isPicking || !onItem || at.isContentEditable || ev.ctrlKey || ev.metaKey || !canPick(ctx)) return;
       take(ev);
-      toggle(ctx, at);
+      const el = at.closest(ITEM);
+      const { nodeId: id } = el.dataset;
+      // The arrows selected this one already, so it is the first of several.
+      if (local.picked || local.selectedNodeId !== id || !placeOf(local, holderOf(el), id)) toggle(ctx, at);
+      else startPicking(ctx, holderOf(el), id);
     },
     true,
   );

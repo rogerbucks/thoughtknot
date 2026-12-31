@@ -180,16 +180,6 @@ test('a map inside a note offers to freeze it only to the user', async () => {
   assert.deepEqual([await offers({}), await offers({ userApi: () => null })], [true, false]);
 });
 
-test('Enter opens the item that has the focus, but not while its title is being typed', async () => {
-  const fx = await open('garden');
-  const el = fx.item('diary');
-  assert.equal(el.tabIndex, 0);
-  el.onkeydown({ key: 'Enter', target: el.children[0], preventDefault() {} });
-  assert.equal(fx.ws.getActiveContainerId(), 'garden');
-  el.onkeydown({ key: 'Enter', target: el, preventDefault() {} });
-  assert.equal(fx.ws.getActiveContainerId(), 'diary');
-});
-
 test('an assistant can put nothing in a plain note by button, command, paste or drop', async () => {
   const fx = await open('diary', { host: { userApi: () => null } });
   for (const key of ['add', 'p-add', 'layout', 'options', 'p-layout', 'more-timeline']) {

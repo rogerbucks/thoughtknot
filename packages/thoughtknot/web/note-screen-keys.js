@@ -1,0 +1,138 @@
+// Moving between the items of a note with the keyboard (#3374). The items are one stop for Tab, which goes to the
+// selected one, or else the first. Left and Right go through every item in reading order, and Up and Down to the one
+// above or below. Enter changes the words, and Ctrl or Command with Enter opens the item.
+
+import { holderOf, ITEM } from './note-screen-pick.js';
+import { isGroup } from './note-screen-used.js';
+
+const INNER = 'a, button, summary, select, input, textarea, audio, video, [contenteditable]';
+const STEPS = Object.freeze({ ArrowRight: 1, ArrowLeft: -1 });
+
+const itemsIn = (ctx) =>
+  [...(ctx.ui.treeHost.querySelectorAll?.(ITEM) || [])].filter((el) => !el.classList.contains('is-root'));
+
+/** What takes the focus for an item. A group is reached by its heading, as it has no frame of its own. */
+const stopOf = (el) => (el.classList.contains('is-group') && el.querySelector('.tk-container-title')) || el;
+
+const isAt = (at, el) => at?.id === el.dataset.nodeId && at.holder === holderOf(el);
+
+/** Makes the items one stop for Tab, after they are drawn, and puts the focus back on the one that had it. */
+export function arrangeStops(ctx) {
+  const { doc, local } = ctx;
+  const all = itemsIn(ctx);
+  const chosen = all.filter((el) => el.dataset.nodeId === local.selectedNodeId);
+  const now =
+    chosen.find((el) => isAt(local.stop, el)) || chosen[0] || all.find((el) => isAt(local.stop, el)) || all[0];
+  for (const el of all) {
+    stopOf(el).tabIndex = el === now ? 0 : -1;
+    for (const inner of el.querySelectorAll(INNER)) {
+      if (inner.closest(ITEM) === el && inner !== stopOf(el)) inner.tabIndex = el === now ? 0 : -1;
+    }
+  }
+  const { stop } = local;
+  if (!now || !stop?.isFocused || !isAt(stop, now)) return;
+  if (doc.activeElement && doc.activeElement !== doc.body) return;
+  stopOf(now).focus({ preventScroll: true });
+}
+
+/** The nearest item above or below, by where they are on the page. */
+function beside(all, from, isDown) {
+  const a = from.getBoundingClientRect();
+  const middle = a.left + a.width / 2;
+  let best = null;
+  for (const el of all) {
+    const b = el.getBoundingClientRect();
+    // An item inside this one, or around it, is neither above nor below.
+    if (el === from || el.contains(from) || from.contains(el) || b.height === 0) continue;
+    const gap = isDown ? b.top - (a.top + a.height) : a.top - (b.top + b.height);
+    if (gap < -1) continue;
+    const aside = Math.max(0, b.left - middle, middle - (b.left + b.width));
+    // Where one sits in another, both are as near, and the outer one comes first.
+    const far = gap + aside * 2;
+    if (!best || far < best.far - 1) best = { el, far };
+  }
+  return best?.el || null;
+}
+
+function nextItem(all, from, key) {
+  if (key === 'Home') return all[0];
+  if (key === 'End') return all.at(-1);
+  if (STEPS[key]) return all[all.indexOf(from) + STEPS[key]] || null;
+  return beside(all, from, key === 'ArrowDown');
+}
+
+export function bindKeys(ctx) {
+  const { doc, local, ui } = ctx;
+  let isTab = false;
+
+  /** Selects an item. The heading of a group stays a heading until Enter, or the arrows would move in its words. */
+  const choose = (el) => {
+    const { nodeId: id } = el.dataset;
+    local.stop = { id, holder: holderOf(el), isFocused: true };
+    if (local.picked) return void arrangeStops(ctx);
+    const node = local.nodes.find((n) => n.id === id);
+    const next = isGroup(node) || !node ? null : id;
+    if (local.selectedNodeId === next) return void arrangeStops(ctx);
+    local.pressed = el;
+    ctx.selectItem?.(next);
+  };
+
+  const onEnter = (ev, el) => {
+    const { nodeId: id } = el.dataset;
+    const isOpen = ev.ctrlKey || ev.metaKey;
+    if (local.picked && !isOpen) return false;
+    const node = local.nodes.find((n) => n.id === id);
+    // Its heading is changed where it is.
+    if (isGroup(node) && !isOpen) return false;
+    if (ctx.inkController?.getState().drawMode) return true;
+    // What has no words to change here, such as a photo, opens.
+    if (!isOpen && ctx.canEditWords(node)) void ctx.editWords(id, { el });
+    else if (ev.key === 'Enter') ctx.openNote(id);
+    return true;
+  };
+
+  const on = (at, name, fn) => at.addEventListener?.(name, fn, true);
+  on(doc, 'keydown', (ev) => {
+    isTab = ev.key === 'Tab';
+    if (isTab) setTimeout(() => (isTab = false), 0);
+  });
+  on(doc, 'pointerdown', () => (isTab = false));
+  on(doc, 'focusin', (ev) => {
+    const el = ui.treeHost.contains(ev.target) ? ev.target.closest(ITEM) : null;
+    if (!el || el.classList.contains('is-root')) {
+      if (local.stop) local.stop.isFocused = false;
+      return;
+    }
+    local.stop = { id: el.dataset.nodeId, holder: holderOf(el), isFocused: ev.target === stopOf(el) };
+    if (isTab && ev.target === stopOf(el)) choose(el);
+  });
+  on(ui.treeHost, 'keydown', (ev) => {
+    const el = ev.target.closest?.(ITEM);
+    if (!el || el.classList.contains('is-root') || ev.target !== stopOf(el)) return;
+    if (ev.target.isContentEditable || ev.altKey || ev.shiftKey || ev.isComposing) return;
+    const take = () => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    if (ev.key === 'Enter' || (ev.key === 'F2' && !ev.ctrlKey && !ev.metaKey)) {
+      if (onEnter(ev, el)) take();
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey) return;
+    if (ev.key === 'Escape' && local.selectedNodeId && !ctx.screen?.panels.current()) {
+      take();
+      local.stop = { id: el.dataset.nodeId, holder: holderOf(el), isFocused: true };
+      return void ctx.selectItem?.(null);
+    }
+    if (!/^(?:Arrow(?:Up|Down|Left|Right)|Home|End)$/.test(ev.key)) return;
+    take();
+    // Hidden ones, such as those in a note that is folded in, are passed over.
+    const all = itemsIn(ctx).filter((one) => one === el || one.getClientRects?.().length !== 0);
+    const next = nextItem(all, el, ev.key);
+    if (!next) return;
+    choose(next);
+    // Selecting draws nothing again, so the item is still the one that was found.
+    stopOf(next).focus({ preventScroll: true });
+    next.scrollIntoView?.({ block: 'nearest' });
+  });
+}

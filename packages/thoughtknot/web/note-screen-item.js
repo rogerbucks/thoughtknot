@@ -1,6 +1,7 @@
 // The bar for the selected item of the note screen (#3352).
 
-import { barButton, panelButton } from './note-screen-menus.js';
+import { arrangeStops } from './note-screen-keys.js';
+import { barButton, isMac, panelButton, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
@@ -19,6 +20,7 @@ function findShown({ ui, local }, id) {
 export function placeItemBar(ctx, screen) {
   const { doc, ui, local, hostEl } = ctx;
   markUsed(ctx);
+  arrangeStops(ctx);
   const view = screen.lastView;
   const naming = local.nameNext;
   local.nameNext = null;
@@ -58,16 +60,23 @@ export function placeItemBar(ctx, screen) {
   ui.itemBar.setAttribute('role', 'toolbar');
   ui.itemBar.setAttribute('aria-label', node.title || 'Selected item');
   ui.itemBar.append(
-    barButton(doc, { key: 'item-open', label: 'Open', text: 'Open', iconName: 'open', run: () => ctx.openNote(id) }),
+    withKeys(
+      barButton(doc, { key: 'item-open', label: 'Open', text: 'Open', iconName: 'open', run: () => ctx.openNote(id) }),
+      'Control+Enter Meta+Enter',
+      isMac() ? '⌘ Enter' : 'Ctrl+Enter',
+    ),
     ...(ctx.canEditWords(node)
       ? [
-          barButton(doc, {
-            key: 'item-edit',
-            label: 'Edit the words',
-            text: 'Edit',
-            iconName: 'edit',
-            run: () => ctx.editWords(id, { el }),
-          }),
+          withKeys(
+            barButton(doc, {
+              key: 'item-edit',
+              label: 'Edit the words',
+              text: 'Edit',
+              iconName: 'edit',
+              run: () => ctx.editWords(id, { el }),
+            }),
+            'Enter',
+          ),
         ]
       : []),
     barButton(doc, {

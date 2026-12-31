@@ -289,14 +289,17 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     else set.add(key);
     renderStage();
   };
+  ctx.selectItem = (id) => {
+    local.selectedNodeId = id;
+    renderInspector(nodesById, activeNode);
+  };
   const selectAndInspect = (id, { open = true } = {}) => {
     const node = nodesById.get(id);
     if (node?._virtual || ctx.inkController?.getState().drawMode) return;
     // A group is part of the note it is in, so pressing it selects it as any item does.
     const opens = node?.role === 'container' && (open || !isGroup(node));
     if (opens && id !== local.activeContainerId) return void ctx.openNote(id);
-    local.selectedNodeId = id;
-    renderInspector(nodesById, activeNode);
+    ctx.selectItem(id);
   };
   const patchNode = async (id, patch) => {
     const n = nodesById.get(id);
