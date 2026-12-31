@@ -57,6 +57,8 @@ function createTimeline(ctx) {
     seen: null,
     isHeld: false,
     isAside: false,
+    isDrawing: false,
+    typed: null,
     inkId: null,
   };
   const player = new TimelinePlayer();
@@ -67,10 +69,12 @@ function createTimeline(ctx) {
   tl.redraw = () => drawPanel(ctx);
 
   const paint = () => {
-    const isOn = local.timelineOpen && tl.data;
+    const how = ctx.show?.how;
+    const isOn = (local.timelineOpen || how === 'moments') && how !== 'tour' && tl.data;
     const isShown = isOn && !tl.isAside;
     tl.inkId = local.ink.picked;
-    showLooks(ctx.ui.treeHost, isShown ? player.snapshot().evaluation.overrides : null, tl.shown, tl.inkId);
+    const more = { inkId: tl.inkId, lit: ctx.show?.lit };
+    showLooks(ctx.ui.treeHost, isShown ? player.snapshot().evaluation.overrides : null, tl.shown, more);
     if (isOn) moveHeads(ctx, tl);
     // The buttons of the chosen item go where the item is, once it stands still.
     if (!player.playing) ctx.followItem?.();
@@ -87,7 +91,7 @@ function createTimeline(ctx) {
   player.subscribe(() => {
     paint();
     // It has stopped already when it tells of the moment that it stops at.
-    if ((player.playing || wasPlaying) && tl.data) {
+    if ((player.playing || wasPlaying) && tl.data && !ctx.show?.isOn()) {
       const moment = lastMoment(tl.data.moments, tl.now());
       if (moment && moment.id !== tl.seen) showMoment(ctx, moment);
       tl.seen = moment?.id ?? null;
@@ -95,6 +99,7 @@ function createTimeline(ctx) {
     if (wasPlaying !== player.playing) {
       wasPlaying = player.playing;
       if (tl.data) drawPanel(ctx);
+      ctx.show?.afterPlaying();
     }
   });
 
@@ -277,13 +282,15 @@ function liftButtons({ ui, hostEl }) {
 function drawPanel(ctx) {
   const { doc, ui, hostEl, local, screen, timeline: tl } = ctx;
   // What is being dragged stays the same element until it is let go.
-  if (tl.isHeld) return;
+  if (tl.isHeld || ctx.show?.isOn()) return;
   const host = ui.timelineHost;
   host.hidden = !tl.data;
   const old = host.querySelector?.('.tk-tl-rows');
   const top = old?.scrollTop ?? 0;
   keepFocus(doc, hostEl, () => {
+    tl.isDrawing = true;
     host.textContent = '';
+    tl.isDrawing = false;
     if (!tl.data) return;
     if (!local.timelineOpen) return void host.append(renderClosed(ctx, tl));
     const panel = mk(doc, 'section', `tk-tl${tl.isDetails ? ' has-details' : ''}`);
@@ -342,6 +349,7 @@ export function afterItems(ctx) {
   ctx.timeline.shown.clear();
   ctx.timeline.paint();
   if (ctx.local.timelineOpen) drawPanel(ctx);
+  ctx.show?.again();
 }
 
 /** The panel is about the item that is chosen. */
@@ -359,7 +367,14 @@ export function bindTimeline(ctx) {
   ctx.timeline = createTimeline(ctx);
   doc.addEventListener?.('keydown', (ev) => {
     if (ev.key !== ' ' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.defaultPrevented) return;
-    if (!local.timelineOpen || !ctx.timeline.data || ctx.screen?.panels.current() || isBehind(doc, hostEl)) return;
+    if (
+      ctx.show?.isOn() ||
+      !local.timelineOpen ||
+      !ctx.timeline.data ||
+      ctx.screen?.panels.current() ||
+      isBehind(doc, hostEl)
+    )
+      return;
     if (!hostEl.getClientRects?.().length) return;
     const at = doc.activeElement;
     const isItem = Boolean(at?.dataset?.nodeId);

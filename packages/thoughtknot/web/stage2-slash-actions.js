@@ -5,8 +5,6 @@ import { safeObj } from './note-screen-used.js';
 import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
 
 function starterContent(kind) {
-  if (kind === 'text') return { text: 'New text block' };
-  if (kind === 'note') return { note: 'New note', text: 'New note' };
   if (kind === 'media')
     return { filename: 'Untitled media', blocks: [{ type: 'rich_text', text: 'Attach or drop media here.' }] };
   if (kind === 'data') return { fields: { key: 'value' } };
@@ -209,7 +207,10 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
       nodes.set(area.id, { ...area, role: 'container', default_layout: 'flow' });
   }
   // Records whose area has no record of its own still have to be found somewhere.
-  const placed = new Set((local.placements || []).filter((p) => !p.deleted_at).map((p) => p.child_id));
+  // One that is held by a note that was not loaded is not in sight there, so it is listed here.
+  const placed = new Set(
+    (local.placements || []).filter((p) => !p.deleted_at && nodesById.has(p.parent_id)).map((p) => p.child_id),
+  );
   const strays = (local.nodes || []).filter(
     (n) =>
       !n.deleted_at &&

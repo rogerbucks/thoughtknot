@@ -113,6 +113,18 @@ function drawingsOnlyOn(db, id) {
     .all(id);
 }
 
+const isOnMap = ({ x, y }) => Number.isFinite(x) && Number.isFinite(y);
+
+/**
+ * Where on a map something goes that was inside another item: as far from its corner as it was there. One that had no
+ * place of its own gets none, or all of those would be in the same one. Only when none had, the first takes the corner.
+ */
+const spotIn = (holder, place, inside) => {
+  const isFirst = place === inside[0] && !inside.some(isOnMap);
+  if (!isOnMap(holder) || !(isFirst || isOnMap(place))) return { x: null, y: null };
+  return isFirst ? { x: holder.x, y: holder.y } : { x: holder.x + place.x, y: holder.y + place.y };
+};
+
 /** Puts what was inside a note where the note was, in every note that held it. An item already there is not doubled. */
 function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
   const nextPlace = db.prepare(
@@ -120,9 +132,9 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
   );
   const has = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND child_id = ? AND deleted_at IS NULL');
   const insert = db.prepare(
-    `INSERT INTO placements (id, parent_id, child_id, col, order_idx, col_span, row_span, frozen_snapshot_id,
+    `INSERT INTO placements (id, parent_id, child_id, x, y, w, h, col, order_idx, col_span, row_span, frozen_snapshot_id,
                              properties_json, created_by_kind)
-     VALUES (@id, @parent_id, @child_id, @col, @order_idx, @col_span, @row_span, @frozen_snapshot_id,
+     VALUES (@id, @parent_id, @child_id, @x, @y, @w, @h, @col, @order_idx, @col_span, @row_span, @frozen_snapshot_id,
              @properties_json, @created_by_kind)`,
   );
   // A deletion that is done again uses the places it made before, because later changes name those.
@@ -133,7 +145,7 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
        AND p.parent_id = ? AND p.child_id = ? AND p.deleted_at IS NOT NULL ORDER BY r.rev_id DESC LIMIT 1`,
   );
   const reuse = db.prepare(
-    `UPDATE placements SET col = @col, order_idx = @order_idx, col_span = @col_span, row_span = @row_span,
+    `UPDATE placements SET x = @x, y = @y, w = @w, h = @h, col = @col, order_idx = @order_idx, col_span = @col_span, row_span = @row_span,
        frozen_snapshot_id = @frozen_snapshot_id, properties_json = @properties_json, deleted_at = NULL, rev = rev + 1
      WHERE id = @id`,
   );
@@ -147,6 +159,9 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
         id: again || `place-${crypto.randomUUID()}`,
         parent_id: holder.parent_id,
         child_id: place.child_id,
+        ...spotIn(holder, place, inside),
+        w: place.w,
+        h: place.h,
         col: holder.col,
         order_idx: holder.order_idx + ((after - holder.order_idx) * i) / inside.length,
         col_span: place.col_span,

@@ -1,0 +1,92 @@
+// What a presentation does to the page (#3337, section 12): it moves the note so that one item, or all of it, fills the
+// screen, and dims the rest. The note itself is not changed, and gets its place back at the end.
+
+import { boxElOf, slotOf } from './item-size.js';
+import { othersOf } from './note-timeline-look.js';
+
+const ITEM = '[data-node-id]';
+/** Below this width a screen is a phone, as in the stylesheet. */
+const PHONE = 700;
+/** How far words are made larger at most, and smaller for one item. */
+const MOST = Object.freeze({ phone: 1.6, wide: 2.4 });
+const LEAST = 0.8;
+/** Room for the buttons at the foot, and for the title above the whole note. */
+const FOOT = 76;
+const TITLE = 84;
+
+/** The items of the open note itself that can be seen, in the order they are on the page. */
+export const itemsOfNote = ({ ui }) =>
+  [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])].filter(
+    (el) =>
+      !el.classList.contains('is-root') &&
+      el.parentElement?.closest(ITEM)?.classList.contains('is-root') &&
+      el.getClientRects?.().length !== 0,
+  );
+
+/** Where something is in the note, whatever size the note is shown at. */
+function placeOf({ ui }, el) {
+  const { stageBody } = ui;
+  // Without the moves of a timeline, because this is about where the item belongs.
+  stageBody.classList.add('is-measured');
+  const [all, box] = [stageBody.getBoundingClientRect(), el.getBoundingClientRect()];
+  stageBody.classList.remove('is-measured');
+  const by = all.width / (stageBody.offsetWidth || 1) || 1;
+  return { x: (box.left - all.left) / by, y: (box.top - all.top) / by, w: box.width / by, h: box.height / by };
+}
+
+/**
+ * The size and place that shows `box` in the middle of `room`. An item that is much taller than the screen is as wide as
+ * the screen, from its top, because words that are too small help nobody.
+ */
+export function fitIn(box, room, { isItem }) {
+  const isPhone = room.w <= PHONE;
+  const edge = isPhone ? 10 : 40;
+  const top = isItem ? edge : TITLE;
+  const [w, h] = [room.w - 2 * edge, room.h - top - FOOT];
+  const most = isPhone ? MOST.phone : MOST.wide;
+  const both = Math.min(most, w / (box.w || 1), h / (box.h || 1));
+  const isLong = isItem && both < LEAST;
+  const by = isLong ? Math.min(1, w / (box.w || 1)) : both;
+  const down = isLong ? 0 : Math.max(0, (h - box.h * by) / 2);
+  return { by, x: edge + (w - box.w * by) / 2 - box.x * by, y: top + (isItem ? down : 0) - box.y * by };
+}
+
+/** Moves the note to an item, or to all of it. */
+export function aimAt(ctx, el, { isQuick = false } = {}) {
+  const { ui, hostEl } = ctx;
+  const { scroll, stageBody } = ui;
+  if (!stageBody.getBoundingClientRect) return;
+  Object.assign(scroll, { scrollLeft: 0, scrollTop: 0 });
+  const { by, x, y } = fitIn(
+    placeOf(ctx, el ?? ui.treeHost),
+    { w: scroll.clientWidth, h: scroll.clientHeight },
+    { isItem: Boolean(el) },
+  );
+  hostEl.classList.toggle('is-show-quick', isQuick);
+  stageBody.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${by.toFixed(4)})`;
+}
+
+/** Dims everything beside an item. Without one, nothing is dimmed. */
+export function lightUp({ ui }, el) {
+  const all = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])].filter((one) => !one.classList.contains('is-root'));
+  const dimmed = new Set(el ? othersOf(all, el) : []);
+  for (const one of all) boxElOf(one).classList.toggle('is-show-dim', dimmed.has(one));
+}
+
+/** Leaves out the items of the note that are not checked, or shows them again. */
+export function leaveOut({ ui, local }, isOnlyChecked) {
+  const byId = new Map(local.nodes.map((n) => [n.id, n]));
+  for (const el of ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
+    const isOut = isOnlyChecked && byId.get(el.dataset.nodeId)?.trust_status !== 'official';
+    (slotOf(el) ?? el).classList.toggle('is-show-out', isOut && !el.classList.contains('is-root'));
+  }
+}
+
+/** The note as it was. */
+export function letGo(ctx) {
+  const { ui, hostEl } = ctx;
+  ui.stageBody.style.transform = '';
+  hostEl.classList.remove('is-show', 'is-show-quick');
+  for (const el of ui.treeHost.querySelectorAll?.('.is-show-dim, .is-show-out') ?? [])
+    el.classList.remove('is-show-dim', 'is-show-out');
+}

@@ -3,12 +3,7 @@
 
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite } from './checked-records.mjs';
-import {
-  assertNodeExists,
-  assertNonEmptyString,
-  assertCanHoldView,
-  assertValidPlacement,
-} from './core-constraints.mjs';
+import { assertNodeExists, assertNonEmptyString, assertValidPlacement } from './core-constraints.mjs';
 import {
   DATASET_TABLE_RE,
   assertHex64,
@@ -16,6 +11,7 @@ import {
   computeConfirmDigest,
   sha256Canonical,
 } from './core-repo-helpers.mjs';
+import { joinOptions } from './core-repo-note-options.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, validateSpan } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -33,9 +29,7 @@ function logNew(db, ctx, tableName, recordId, row) {
     recordRev: 1,
     tableName,
     recordId,
-    op: 'insert',
-    diff: row,
-    recordedAt: ctx.now,
+    ...{ op: 'insert', diff: row, recordedAt: ctx.now },
     source: ctx.source,
     actorKind: ctx.actorKind,
     actorId: ctx.actorId,
@@ -312,7 +306,8 @@ export function createViewOverrideRecord(studioDb, input, ctx) {
   if (input.persistence === 'saved') assertActorAllowed(ctx.actorKind, { privileged: true });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
-    assertCanHoldView(db, input.target_container_id, ownerId);
+    const joined = joinOptions(db, ctx, input, ownerId);
+    if (joined) return joined;
     db.prepare(
       `INSERT INTO view_overrides (
         id, target_container_id, owner_id, name, layout_mode, chrome, nesting_style, deltas_json,

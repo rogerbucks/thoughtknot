@@ -13,7 +13,7 @@ const itemsOf = (root) => [...(root.querySelectorAll?.(ITEM) ?? [])].filter((el)
 const around = (el) => el.parentElement?.closest?.(ITEM) ?? null;
 
 /** The items beside one that has the spotlight, and beside every note around it. Each is dimmed once, with what is in it. */
-function others(items, target) {
+export function othersOf(items, target) {
   return items.filter((el) => {
     if (el.contains(target) || target.contains(el)) return false;
     const outer = around(el);
@@ -21,8 +21,11 @@ function others(items, target) {
   });
 }
 
-/** How each item on the page looks, by its element. Items that look as always are left out. */
-export function looksOf(root, overrides) {
+/**
+ * How each item on the page looks, by its element. Items that look as always are left out. Around `lit`, a presentation
+ * has dimmed everything already.
+ */
+export function looksOf(root, overrides, lit = null) {
   const items = itemsOf(root);
   const looks = new Map();
   const change = (el, next) => looks.set(el, { ...PLAIN, ...looks.get(el), ...next });
@@ -39,14 +42,20 @@ export function looksOf(root, overrides) {
         tint: Object.hasOwn(TINTS, ov.fill ?? '') ? ov.fill : 'none',
         ink: ov.stroke_progress ?? null,
       });
-      if (ov.spot > 0) spots.push([el, ov.spot]);
+      if (ov.spot > 0 && ov.target_node_id !== lit) spots.push([el, ov.spot]);
     }
   }
-  for (const [target, amount] of spots) {
-    for (const el of others(items, target)) {
-      const now = looks.get(el)?.opacity ?? 1;
-      change(el, { opacity: Number((now * (1 - DIMMED * amount)).toFixed(4)) });
-    }
+  const most = Math.max(0, ...spots.map(([, amount]) => amount));
+  /** How bright an item is left. One with a spotlight, or with one in it or around it, is dimmed less or not at all. */
+  const left = (el) => {
+    const its = spots.filter(([target]) => el.contains(target) || target.contains(el)).map(([, amount]) => amount);
+    return 1 - DIMMED * (most - Math.max(0, ...its));
+  };
+  for (const el of most > 0 ? items : []) {
+    const outer = around(el);
+    // What is around an item dims it too, so only the rest is its own.
+    const by = left(el) / (outer && !outer.classList.contains('is-root') ? left(outer) : 1);
+    if (by < 1) change(el, { opacity: Number(((looks.get(el)?.opacity ?? 1) * by).toFixed(4)) });
   }
   return looks;
 }
@@ -107,8 +116,8 @@ const VARS = Object.freeze({ opacity: '--tl-opacity', move: '--tl-move', size: '
  * theirs. A card on a map, or one with a height of its own, has its box drawn by the place it is in. A drawing that is
  * selected (`inkId`) shows whole.
  */
-export function showLooks(root, overrides, shown, inkId = null) {
-  const looks = overrides ? looksOf(root, overrides) : new Map();
+export function showLooks(root, overrides, shown, { inkId = null, lit = null } = {}) {
+  const looks = overrides ? looksOf(root, overrides, lit) : new Map();
   for (const [el, box] of shown) {
     if (looks.has(el) && boxElOf(el) === box) continue;
     shown.delete(el);
