@@ -3,6 +3,7 @@
 import { boxOf, growth, lineAt, moved, rubMore, sized, stretched, turned } from './drawn-lines.js';
 import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js';
 import { inColour } from './ink-pens.js';
+import { magnetsFor } from './note-align.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
 
@@ -33,6 +34,12 @@ export function commit(f, message) {
   // A part with a loop round it is split off by what is done with it.
   if (f.loop) return splitPicked(f, onNote, message);
   return saveLines(f.ctx, onNote(f, f.lines), message, f.frame);
+}
+
+/** Shows changed lines and saves them, as one step. */
+export function put(f, lines, message) {
+  swap(f, f.lines, lines);
+  return commit(f, message);
 }
 
 /** Saves what the arrow keys or Tidy did, before anything else happens. */
@@ -133,15 +140,20 @@ function drag(f, ev, { line = null, isSize = false }) {
   const all = f.lines;
   const its = picked(f);
   let far = 0;
+  // The page starts where the room round it ends.
+  const [x, y, width] = [-f.round, -f.round, f.size.width + f.round * 2];
+  const others = all.filter((one) => !its.includes(one)).map((one) => [one]);
+  const magnets = isSize ? null : magnetsFor(f.ctx, its, others, { body: f.sheet, zoom: f.zoom, x, y, width });
   return {
     isEdit: true,
     move(at) {
       const [dx, dy] = [(at.clientX - ev.clientX) / f.zoom, (at.clientY - ev.clientY) / f.zoom];
       far = Math.max(far, Math.hypot(dx, dy) * f.zoom);
       if (far < 4) return;
-      swap(f, all, isSize ? sized(its, growth(boxOf(its), dx, dy)) : moved(its, dx, dy));
+      swap(f, all, isSize ? sized(its, growth(boxOf(its), dx, dy)) : moved(its, ...magnets.pull(dx, dy, at)));
     },
     end(isKept) {
+      magnets?.stop();
       if (isKept && far >= 4) return void commit(f, isSize ? 'Drawing resized.' : 'Drawing moved.');
       if (!isKept) f.picks = f.loop || !was.some((id) => !all.some((one) => one.id === id)) ? was : [];
       else if (line && all.length > 1 && !f.loop) {

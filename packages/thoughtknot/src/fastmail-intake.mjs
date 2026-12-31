@@ -27,9 +27,7 @@ import { detectEmailHeaderZoneMismatch, sha256Hex } from './intake-validate.mjs'
 import { captureReference, findExistingReference } from './references.mjs';
 import { Refusal, isSafeId, tierForZone } from './schema.mjs';
 import { extractEmailEml } from './statement-extract.mjs';
-import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
-import { SqliteVaultStore } from './sqlite-vault-store.mjs';
-import { VaultStore } from './vault-store.mjs';
+import { openCommandStore } from './command-store.mjs';
 import {
   applyWorkingAutoRule,
   autoRuleMetaFields,
@@ -342,12 +340,7 @@ export async function runFastmailCli(argv) {
     return 2;
   }
   const token = opts.tokenStdin ? fs.readFileSync(0, 'utf8').trim() : '';
-  const coordinator = hasLocalResearchSqlite(vaultRoot)
-    ? new StudioSqliteCoordinator({ vaultRoot, ownerRole: 'fastmail-intake' })
-    : null;
-  const store = coordinator?.researchDb
-    ? new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs: 30 * 60 * 1000 })
-    : new VaultStore(vaultRoot, { autoLockMs: 30 * 60 * 1000 });
+  const { store, coordinator } = openCommandStore({ vaultRoot, zone: opts.zone, ownerRole: 'fastmail-intake' });
   if (opts.zone === 'private') {
     const pass = process.env[opts.passphraseEnv];
     if (!pass) {

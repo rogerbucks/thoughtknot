@@ -87,15 +87,18 @@ export function takeIn(db, joined, ctx, drawing, others) {
   }
   const effect = db.prepare('SELECT 1 FROM timeline_cues WHERE target_node_id = ? AND target_stroke_id IS NULL');
   const last = db.prepare('SELECT MAX(seq) AS last FROM ink_strokes WHERE ink_node_id = ?');
+  // What the one that takes them in is on, or does as a whole, would go for their lines too.
+  for (const one of [drawing, ...others]) {
+    if (db.prepare(LINKS).all(one).length > 1) {
+      throw new Refusal('conflict', 'One of these drawings is on another note too, so it can’t be joined.');
+    }
+    if (effect.get(one)) {
+      throw new Refusal('conflict', 'One of these drawings has effects on the timeline. Take those off first.');
+    }
+  }
   for (const other of others) {
     const lines = db.prepare(LIVE).all(other);
     if (lines.length === 0) throw new Refusal('conflict', 'One of these drawings is not there any more.');
-    if (db.prepare(LINKS).all(other).length > 1) {
-      throw new Refusal('conflict', 'One of these drawings is on another note too, so it can’t be joined.');
-    }
-    if (effect.get(other)) {
-      throw new Refusal('conflict', 'One of these drawings has effects on the timeline. Take those off first.');
-    }
     // The parts of a line that was cut have one number together.
     const order = [...new Set(lines.map((line) => line.seq))];
     const from = (last.get(drawing).last ?? 0) + 1;

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { fileURLToPath } from 'node:url';
 import { buildTextBlockSpans, queryVault, readPrivateQuarantine, readProposals, runIntake } from '../src/intake.mjs';
 import { OmlxClient } from '../src/omlx-client.mjs';
@@ -291,12 +292,14 @@ test('omlx egress guard blocks remote endpoints without leaking sketch payloads'
 
 test('CLI supports --once --json and cited --query --goal --json recall via studio.sqlite', () => {
   const dir = makeTempVault();
+  const env = { ...process.env, THOUGHTKNOT_RESEARCH_KEY: 'ab'.repeat(32) };
   try {
+    new StudioSqliteCoordinator({ vaultRoot: dir, ownerRole: 'cli', env }).close();
     drop(dir, 'research', 'cli-note.md', '# CLI Recall\nUnified studio sqlite citation test.\n');
     const intakeOut = execFileSync(
       process.execPath,
       [INTAKE_CLI, '--vault', dir, '--zone', 'research', '--once', '--goal', 'goal-07', '--json'],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', env },
     );
     const parsedIntake = JSON.parse(intakeOut);
     assert.equal(parsedIntake.ingested, 1);
@@ -304,11 +307,11 @@ test('CLI supports --once --json and cited --query --goal --json recall via stud
     const queryOut = execFileSync(
       process.execPath,
       [INTAKE_CLI, '--vault', dir, '--zone', 'research', '--query', 'citation', '--goal', 'goal-07', '--json'],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', env },
     );
     const parsedQuery = JSON.parse(queryOut);
     assert.equal(parsedQuery.count, 1);
-    assert.equal(parsedQuery.index_storage, 'research/.cache/thoughtknot.sqlite');
+    assert.equal(parsedQuery.index_storage, 'research.sqlite');
     assert.equal(parsedQuery.results[0].citations[0].type, 'text_block_range');
     assert.equal(parsedQuery.results[0].trust_status, 'not checked');
 

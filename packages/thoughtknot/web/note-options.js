@@ -41,9 +41,10 @@ const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
 /** The zoom that a note opens at, for each kind of screen: a number, or 'fit' to show all of it. */
+/** As small as a canvas gets, in `note-screen-zoom.js`. */
 const tidyZoom = (zoom) =>
   Object.fromEntries(
-    Object.entries(zoom).filter(([, by]) => by === 'fit' || (Number.isFinite(by) && by >= 0.25 && by <= 3)),
+    Object.entries(zoom).filter(([, by]) => by === 'fit' || (Number.isFinite(by) && by >= 0.05 && by <= 3)),
   );
 
 /** How a hierarchy stands: which way it goes, and what is under what where the user chose that. */
