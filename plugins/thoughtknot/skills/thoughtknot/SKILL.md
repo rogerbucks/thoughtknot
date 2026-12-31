@@ -52,7 +52,7 @@ Reserved for the local UI host and not exposed to models directly: `thoughtknot_
 - The daily plugin (`plugins/thoughtknot/`) runs `src/mcp-server.mjs` with hot-reload **OFF** by default and reports the
   real `packages/thoughtknot/package.json` version (plus optional `release.json` metadata) in `SERVER_INFO`,
   `collectStudioSnapshot().runtime`, `GET /api/status`, and the UI version badge.
-- Manage immutable release snapshots with `npm run plugin:install`, `npm run plugin:status`, and 1-step
+- Manage immutable release snapshots with `npm run plugin:install -- --ship <number>`, `npm run plugin:status`, and 1-step
   `npm run plugin:rollback` (`scripts/plugin-release.mjs`). On the Mac, install and rollback also restart the web, backup
   and watcher jobs on that release.
 - `plugins/thoughtknot-dev/` (`disabled: true` by default) launches `src/mcp-server.mjs --dev` with hot-reload **ON**

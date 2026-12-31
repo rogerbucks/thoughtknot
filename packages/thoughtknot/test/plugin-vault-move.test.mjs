@@ -311,6 +311,45 @@ test('plugin:install moves the vault, and first settles a move that a crash stop
   assert.equal(formatVaultMove(install('v2')), '', 'nothing left to report');
 });
 
+test('a version that goes in between does not move the vault, so it moves once', (t) => {
+  const h = scratchHome(t);
+  const [sourceDir, releasesDir] = [path.join(h.home, 'source'), path.join(h.home, 'pool')];
+  const git = (...args) => execFileSync('git', ['-C', sourceDir, ...args], { stdio: 'pipe' });
+  const save = () => {
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x');
+  };
+  for (const dir of ['packages/thoughtknot', 'plugins/thoughtknot']) {
+    fs.cpSync(path.join(REPO_ROOT, dir), path.join(sourceDir, dir), {
+      recursive: true,
+      filter: (file) => !['node_modules', 'test'].includes(path.basename(file)),
+    });
+  }
+  fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(h.home, 'node_modules'));
+  git('init', '-q');
+  save();
+  const src = path.join(sourceDir, 'packages/thoughtknot/src');
+  const latest = fs.readdirSync(path.join(src, 'migrations')).length;
+  const next = `00${latest + 1}_more.sql`;
+  fs.writeFileSync(path.join(src, 'migrations', next), `-- oldest_reader: ${latest}\nCREATE TABLE more (id TEXT);`);
+  save();
+  // The release in use is from before apps knew that mark.
+  const old = path.join(releasesDir, 'releases', 'old');
+  fs.cpSync(REPO_ROOT, old, {
+    recursive: true,
+    filter: (file) => !/^(node_modules|test|\.git|\.claude)$/.test(path.basename(file)),
+  });
+  fs.writeFileSync(path.join(old, 'packages/thoughtknot/src/sqlite-migrations.mjs'), '');
+  fs.symlinkSync(old, path.join(releasesDir, 'current'));
+  const backupDir = path.join(h.home, 'copies');
+  const at = { sourceDir, releasesDir, backupDir, ctx: h.mac.ctx, home: h.home, env: h.env };
+  const result = runInstall({ ...at, skipNpmInstall: true });
+  assert.equal(result.vaultMove.moved, true);
+  assert.match(formatVaultMove(result), /To keep a way back, .* was installed first\. VAULT MOVED to/);
+  assert.equal(fs.readdirSync(path.join(releasesDir, 'releases')).length, 3);
+  assert.deepEqual(h.titles(h.to), ['Kept']);
+});
+
 test('a vault outside the scratch folder stays where it is', (t) => {
   const h = scratchHome(t);
   const other = path.join(h.home, 'elsewhere');

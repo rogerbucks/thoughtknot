@@ -209,12 +209,13 @@ function pointAt(ctx, job, releaseDir, { kind, file, args, lines }) {
   }
 }
 
-function plan(ctx, releaseDir) {
+function plan(ctx, releaseDir, evenOff) {
   const moves = [];
   const report = [];
   for (const job of JOBS) {
     if (!fs.existsSync(plistPath(ctx, job))) continue;
-    if (describe(ctx, job) === null) {
+    const off = describe(ctx, job) === null;
+    if (off && !evenOff) {
       report.push({ name: job.name, label: job.label, result: 'off' });
       continue;
     }
@@ -229,7 +230,7 @@ function plan(ctx, releaseDir) {
       report.push({ name: job.name, label: job.label, result: 'left alone' });
       continue;
     }
-    moves.push({ job, target, folder: target.folder, original: fs.readFileSync(target.file) });
+    moves.push({ job, target, folder: target.folder, original: fs.readFileSync(target.file), off });
   }
   return { moves, report };
 }
@@ -242,9 +243,10 @@ export function waitUntilIdle(ctx, job) {
 
 function putBack(ctx, touched) {
   const broken = [];
-  for (const { job, target, folder, original } of touched) {
+  for (const { job, target, folder, original, off } of touched) {
     try {
       fs.writeFileSync(target.file, original);
+      if (off) continue;
       waitUntilIdle(ctx, job);
       reload(ctx, job);
       if (job.name === 'web' && !waitUntilUp(ctx, job, folder)) broken.push(job.label);
@@ -258,12 +260,13 @@ function putBack(ctx, touched) {
 /**
  * Points every job that is on at `releaseDir` and restarts it. If one fails, all of them go back to where they ran
  * before, and this throws. `backup` runs while the web service is stopped, because that locks the private vault and
- * nothing is half-written. If it throws, nothing moves.
+ * nothing is half-written. If it throws, nothing moves. `evenOff` also points a job that is off, and leaves it off.
  */
-export function moveServices(releaseDir, ctx = launchdContext(), backup = () => null) {
-  const { moves, report } = plan(ctx, releaseDir);
-  for (const { job } of moves) waitUntilIdle(ctx, job);
+export function moveServices(releaseDir, ctx = launchdContext(), backup = () => null, { evenOff = false } = {}) {
+  const { moves, report } = plan(ctx, releaseDir, evenOff);
+  for (const { job, off } of moves) if (!off) waitUntilIdle(ctx, job);
   const touched = [];
+  let started = false;
   let saved = null;
   const takeBackup = () => {
     saved = backup();
@@ -275,12 +278,19 @@ export function moveServices(releaseDir, ctx = launchdContext(), backup = () => 
   try {
     if (moves[0]?.job.name !== 'web') takeBackup();
     for (const move of moves) {
+      if (move.off) {
+        touched.push(move);
+        pointAt(ctx, move.job, releaseDir, move.target);
+        report.push({ name: move.job.name, label: move.job.label, result: 'moved, still off' });
+        continue;
+      }
       // Again, because a timer can fire while the web service restarts.
       waitUntilIdle(ctx, move.job);
       touched.push(move);
       reload(ctx, move.job, () => {
         // The job points at the new release only once the backup is safe.
         if (move.job.name === 'web') takeBackup();
+        started = true;
         pointAt(ctx, move.job, releaseDir, move.target);
       });
       if (move.job.name === 'web' && !waitUntilUp(ctx, move.job, releaseDir)) {
@@ -297,6 +307,7 @@ export function moveServices(releaseDir, ctx = launchdContext(), backup = () => 
     const copy = saved?.snapshots.length ? ` Your vault's backup is in ${saved.snapshots.join(' and ')}.` : '';
     throw Object.assign(new Error(`${err.message} ${after}${copy}`, { cause: err }), {
       releaseInUse: broken.length > 0,
+      releaseStarted: started,
     });
   } finally {
     for (const signal of SIGNALS) process.off(signal, ignore);

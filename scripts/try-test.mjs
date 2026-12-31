@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+// Opens a chosen version of `main` as a test copy, with sample notes (#3423).
+// Everything it writes is in ~/.thoughtknot-test: its own vault, settings, key and copies of the code. The app runs with
+// that folder as its home, so no setting on this computer can point it at the real vault.
+//   npm run try -- ship-1        the version of Ship 1, the same one that PROD gets
+//   npm run try                  the newest version of main
+//   npm run try -- <version>     another version of main
+//   npm run try -- --fresh       new sample notes; the notes from before are kept beside them
+//   npm run try -- --stop        stop the test copy
+import { execFileSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { exportCommit } from './plugin-formats.mjs';
+import { findShip, shipNumber } from './ships.mjs';
+
+const REPO = path.resolve(import.meta.dirname, '..');
+const SERVE = path.join(import.meta.dirname, 'try-test-serve.mjs');
+const KEEP_VERSIONS = 3;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const git = (repo, args) =>
+  execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+export function parseTryArgs(argv) {
+  const opts = { version: '', fresh: false, stop: false, open: true };
+  for (const arg of argv) {
+    if (arg === '--fresh') opts.fresh = true;
+    else if (arg === '--stop') opts.stop = true;
+    else if (arg === '--no-open') opts.open = false;
+    else if (arg.startsWith('-') || opts.version) throw new Error(`Unknown option: ${arg}`);
+    else opts.version = arg;
+  }
+  return opts;
+}
+
+/** The full id of a ship's version, or of another one. It has to be on `main`, because a test copy runs the code it is given. */
+export function findVersion(repo, version) {
+  if (shipNumber(version)) return findShip(repo, version).commit;
+  git(repo, ['fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  if (!version) return git(repo, ['rev-parse', 'origin/main']);
+  let commit;
+  try {
+    commit = git(repo, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${version}^{commit}`]);
+    git(repo, ['merge-base', '--is-ancestor', commit, 'origin/main']);
+  } catch {
+    throw new Error(`"${version}" is not a ship or a version of main.`);
+  }
+  return commit;
+}
+
+/** Makes the test folder, and refuses one that is, or holds, a link to somewhere else. */
+export function prepareHome(testHome) {
+  fs.mkdirSync(testHome, { recursive: true, mode: 0o700 });
+  for (const name of ['', 'vault', 'config', 'home', 'key', 'versions']) {
+    const at = path.join(testHome, name);
+    if (fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error(`${at} is a link to another place, so the test copy will not use it.`);
+    }
+  }
+  for (const name of ['config', 'home', 'versions']) fs.mkdirSync(path.join(testHome, name), { recursive: true });
+  const key = path.join(testHome, 'key');
+  if (!fs.existsSync(key)) fs.writeFileSync(key, crypto.randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' });
+}
+
+function prepareVersion(repo, testHome, commit) {
+  const versions = path.join(testHome, 'versions');
+  const dir = path.join(versions, commit.slice(0, 12));
+  if (!fs.existsSync(dir)) {
+    const part = `${dir}.part`;
+    fs.rmSync(part, { recursive: true, force: true });
+    exportCommit(repo, commit, part);
+    execFileSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: part, stdio: 'inherit' });
+    const { version } = JSON.parse(fs.readFileSync(path.join(part, 'packages/thoughtknot/package.json'), 'utf8'));
+    fs.writeFileSync(path.join(part, 'release.json'), JSON.stringify({ version, commit, tag: 'test copy' }));
+    fs.renameSync(part, dir);
+  }
+  const now = new Date();
+  fs.utimesSync(dir, now, now);
+  const old = fs
+    .readdirSync(versions)
+    .map((name) => path.join(versions, name))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
+    .slice(KEEP_VERSIONS);
+  for (const at of old) fs.rmSync(at, { recursive: true, force: true });
+  return dir;
+}
+
+/** Stops the test copy that is running, if any. The number in the file may belong to another program by now. */
+export async function stopTest(testHome) {
+  const file = path.join(testHome, 'running.pid');
+  const pid = Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8'));
+  const isOurs = () => {
+    try {
+      const command = execFileSync('ps', ['-ww', '-p', String(pid), '-o', 'command='], { encoding: 'utf8' });
+      return command.includes('try-test-serve.mjs') && command.includes(testHome);
+    } catch {
+      return false;
+    }
+  };
+  const wasRunning = pid > 0 && isOurs();
+  if (wasRunning) {
+    process.kill(pid, 'SIGTERM');
+    for (let i = 0; i < 100 && isOurs(); i += 1) await pause(100);
+    if (isOurs()) throw new Error(`The test copy (process ${pid}) did not stop.`);
+  }
+  fs.rmSync(file, { force: true });
+  return wasRunning;
+}
+
+/** Starts the version, and waits until its own page answers. */
+async function start(versionDir, testHome, port) {
+  const log = path.join(testHome, 'server.log');
+  const out = fs.openSync(log, 'w', 0o600);
+  // Only these reach the app, so a vault, key or address set in this Terminal does not.
+  const env = {
+    PATH: process.env.PATH,
+    LANG: process.env.LANG || 'en_AU.UTF-8',
+    HOME: path.join(testHome, 'home'),
+    THOUGHTKNOT_TEST_COPY: '1',
+    THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
+    THOUGHTKNOT_PORT: String(port),
+  };
+  const child = spawn(process.execPath, [SERVE, versionDir, testHome, String(port)], {
+    cwd: testHome,
+    env,
+    detached: true,
+    stdio: ['ignore', out, out],
+  });
+  fs.closeSync(out);
+  let ended = false;
+  child.on('exit', () => (ended = true));
+  child.on('error', () => (ended = true));
+  fs.writeFileSync(path.join(testHome, 'running.pid'), String(child.pid ?? ''));
+  for (let i = 0; i < 300 && !ended; i += 1) {
+    // Its own words, because another program could be what answers on this port.
+    if (fs.readFileSync(log, 'utf8').includes('TEST copy ready')) {
+      child.unref();
+      return;
+    }
+    await pause(100);
+  }
+  await stopTest(testHome);
+  const said = fs.readFileSync(log, 'utf8');
+  const why = /newer ThoughtKnot|schema_too_new/.test(said)
+    ? 'A newer version has already updated the test notes. Add --fresh to start with new sample notes.'
+    : /EADDRINUSE/.test(said)
+      ? `Another program uses port ${port}.`
+      : `Details are in ${log}.`;
+  throw new Error(`The test copy did not start. ${why}`);
+}
+
+export async function runTry(argv, { home = os.homedir(), repo = REPO, port = 8788 } = {}) {
+  const opts = parseTryArgs(argv);
+  const testHome = path.join(fs.realpathSync(home), '.thoughtknot-test');
+  if (opts.stop) {
+    const stopped = await stopTest(testHome);
+    return { stopped, text: stopped ? '🟠 TEST has stopped. Your test notes are kept.' : '🟠 TEST was not running.' };
+  }
+  const commit = findVersion(repo, opts.version);
+  prepareHome(testHome);
+  const versionDir = prepareVersion(repo, testHome, commit);
+  await stopTest(testHome);
+  const vault = path.join(testHome, 'vault');
+  let kept = '';
+  if (opts.fresh && fs.existsSync(vault)) {
+    kept = `${vault}-before-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    fs.renameSync(vault, kept);
+  }
+  await start(versionDir, testHome, port);
+  const url = `http://localhost:${port}/`;
+  if (opts.open && process.platform === 'darwin') execFileSync('open', [url]);
+  const text = [
+    `🟠 TEST is running version ${commit.slice(0, 9)}.`,
+    `Page:        ${url}`,
+    'Access code: test',
+    `Writes to:   ${vault} (sample notes, never your real vault)`,
+    ...(kept ? [`Notes from before: ${kept}`] : []),
+    'Stop it with: npm run try -- --stop',
+  ].join('\n');
+  return { commit, url, vault, kept, text };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    console.log(`\n${(await runTry(process.argv.slice(2))).text}`);
+  } catch (err) {
+    console.error(`\n🟠 TEST: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

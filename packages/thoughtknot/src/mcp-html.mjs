@@ -87,7 +87,7 @@ export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir 
   const commit = typeof meta?.commit === 'string' && meta.commit.trim() ? meta.commit.trim() : null;
   return {
     version,
-    mode: devMode ? 'dev' : 'release',
+    mode: process.env.THOUGHTKNOT_TEST_COPY === '1' ? 'test' : devMode ? 'dev' : 'release',
     releaseTag,
     commit,
     hotReload: Boolean(hotReload),
