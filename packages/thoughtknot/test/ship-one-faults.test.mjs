@@ -372,9 +372,23 @@ test('a picture or a sound that is there is shown as before', () => {
     { filename: 'bed.png', mime: 'image/png', src },
     { blocks: [{ type: 'image', filename: 'bed.png', src }] },
     { blocks: [{ type: 'file', filename: 'quote.pdf', path: 'sources/quote.pdf' }] },
+    { filename: 'old.png', mime: 'image/png', path: 'sources/old.png' },
     { blocks: [{ type: 'audio', title: 'Bird', src: 'https://example.com/bird.mp3' }] },
   ])
     assert.equal([...shown(held).querySelectorAll('.tk-mm-name-only')].length, 0, JSON.stringify(held));
   const lost = shown({ blocks: [{ type: 'audio', filename: 'bird.mp3', mime: 'audio/mpeg', src: '' }] });
   assert.equal([...lost.querySelectorAll('.tk-mm-name-only')].length, 1);
+});
+
+test('the text that an older drop said it would read is not promised any more, and real text shows', () => {
+  const file = { id: 'n', role: 'element', kind: 'media', title: 'Bed', content_json: { filename: 'bed.jpg', mime: 'image/jpeg' } }; // prettier-ignore
+  const drawn = (text) => {
+    const read = { id: 'd', role: 'element', kind: 'note', title: 'Words in it', content_json: { text } };
+    const nodesById = new Map([file, read].map((node) => [node.id, node]));
+    const edges = [{ id: 'e', from_id: 'd', to_id: 'n', kind: 'derived_from' }];
+    const body = renderUnifiedMultimediaBody({ doc: makeFakeDoc(), node: file, nodesById, edges });
+    return [...body.querySelectorAll('.tk-derived-drawer')].length;
+  };
+  assert.equal(drawn('Pending local OCR of bed.jpg'), 0);
+  assert.equal(drawn('Six rows of kale'), 1);
 });
