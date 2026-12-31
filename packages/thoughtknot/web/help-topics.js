@@ -54,6 +54,30 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'checklist',
+    title: 'Tick things off',
+    also: 'checklist to do todo task tasks tick done shopping progress list finish complete',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Checklist.',
+      'Press the box before an item when it is done. It moves to the end, and the top says how many are done.',
+      'To add more, type in the last line and press Enter.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'flashcards',
+    title: 'Learn with flashcards',
+    also: 'flashcards flash cards learn study quiz revise revision exam test remember memory',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Flashcards. The name of each is on the front.',
+      'Press Turn over to see the rest.',
+      'Know it puts a card aside, and Again keeps it. Bring them back starts over.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'canvas',
     title: 'Put things anywhere on a canvas',
     also: 'canvas map whiteboard infinite endless free place reading order see all zoom mindmap',
@@ -248,6 +272,17 @@ export const HELP_TOPICS = Object.freeze([
     ],
     at: [''],
     run: 'app.settings',
+  },
+  {
+    id: 'remind',
+    title: 'Get a reminder',
+    also: 'remind nudge notify alert bell later snooze quiet time to-do todo note notes',
+    steps: [
+      'In your notes, press More, then Still to do. On a phone, press Tools first.',
+      'Press the bell beside a to-do, and choose when.',
+      'Quiet time holds reminders back. It is in Reminders and quiet time.',
+    ],
+    run: 'app.reminders',
   },
   {
     id: 'keys',

@@ -154,6 +154,7 @@ function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, a
   const shared = { pageBase, problems, omlx, settingsStore: settingsForNew(appSettings), fetchImpl };
   const rpc = createStudioMcpHandler({ ...shared, vaultRoot: space.root, store, coordinator, getSetupStatus });
   const studioRpc = {
+    canLeaveOut: rpc.canLeaveOut,
     handleRequest(msg, options) {
       if (msg?.method === 'tools/call' && !NEW_SPACE_TOOLS.has(msg.params?.name)) {
         throw new Refusal('unavailable', 'This does not work in a new workspace yet.');

@@ -6,6 +6,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { tick } from './note-screen-words-change.js';
 import { readLines, seenIn } from './note-screen-words-read.js';
+import { remindBell } from './note-remind.js';
 import { readWords, withWords } from './note-words.js';
 import { wordsFor } from './words.js';
 
@@ -161,6 +162,7 @@ function rowOf(ctx, screen, note, one) {
   words.setAttribute('dir', 'auto');
   label.append(box, words);
   row.append(label);
+  const bell = remindBell(ctx, note, one, () => openToDos(ctx, screen));
   if (one.comment || one.is_planned)
     row.append(mk(doc, 'span', 'tk-to-do-kind', say(one.comment ? 'comment' : 'planned')));
   else if (ctx.canEditWords(nodeOf(local, note.id))) {
@@ -169,6 +171,7 @@ function rowOf(ctx, screen, note, one) {
       barButton(doc, { key, label: say('planIt', one), text: say('plan'), run: () => void plan(ctx, note, one) }),
     );
   }
+  if (bell) row.append(bell);
   return row;
 }
 

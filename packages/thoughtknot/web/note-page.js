@@ -173,7 +173,10 @@ function renderOneUnsaved(ctx, key, unsaved) {
     if (!local.nodes.some((n) => n.id === unsaved.id)) return void ctx.setStatus(GONE);
     if (local.activeContainerId !== unsaved.id) ctx.openNote(unsaved.id);
     // The line goes once the words are in a box again, and not before.
-    if (await ctx.editWords(unsaved.id, { from: unsaved })) local.unsaved.delete(key);
+    if (!(await ctx.editWords(unsaved.id, { from: unsaved }))) return;
+    local.unsaved.delete(key);
+    // The new box keeps them from here on.
+    unsaved.drop?.();
   };
   const copy = async () => {
     try {
@@ -188,6 +191,7 @@ function renderOneUnsaved(ctx, key, unsaved) {
   words.title = unsaved.why;
   return [
     words,
+    ...ctx.reasonOf(unsaved),
     barButton(doc, {
       key: `unsaved-again-${which}`,
       label: 'Try to save again',
@@ -290,14 +294,26 @@ export async function saveTitle(ctx, id, title, from = null) {
   const { local } = ctx;
   const key = unsavedKey(ctx, id);
   const node = local.nodes.find((n) => n.id === id);
-  if (!node) return void ctx.setStatus(GONE);
+  const zone = ctx.getZone();
+  if (!node) {
+    // What was kept for it is not tried again. The user can copy it, or let it go.
+    const waits = local.unsaved.get(key);
+    if (waits) {
+      waits.why = GONE;
+      ctx.titleIsNotSaved(id, from, title, GONE, zone);
+    }
+    return void ctx.setStatus(GONE);
+  }
   const was = from ?? node.title ?? '';
   try {
     await ctx.asStep(async () => {
       // A change that this one waited for can have given the note a new version.
       const now = local.nodes.find((n) => n.id === id);
       if (!now) throw new Error(GONE);
-      if (now.title === title) return void (local.unsaved.delete(key) && ctx.renderStage());
+      if (now.title === title) {
+        ctx.titleIsSaved(id, zone);
+        return void (local.unsaved.delete(key) && ctx.renderStage());
+      }
       const own = local.ownWrites.get(key);
       if ((now.title ?? '') !== was && !(own?.title === now.title && own.was === was))
         throw new Error(`It was changed to "${now.title}" meanwhile.`);
@@ -309,13 +325,15 @@ export async function saveTitle(ctx, id, title, from = null) {
       });
       local.ownWrites.set(key, { was, title });
       local.unsaved.delete(key);
+      ctx.titleIsSaved(id, zone);
       await ctx.loadStage();
       const other = describeNamesake(ctx, id, title);
       if (other)
         showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, ...other, onUndo: undoThis(ctx), durationMs: 10_000 });
     });
   } catch (err) {
-    local.unsaved.set(key, { id, title, why: err.message });
+    local.unsaved.set(key, { id, title, from: was, why: err.message, drop: () => ctx.titleIsSaved(id, zone) });
+    ctx.titleIsNotSaved(id, was, title, err.message, zone);
     ctx.renderStage();
   }
 }

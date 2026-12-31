@@ -52,6 +52,7 @@ const ICONS = Object.freeze({
   style:
     'M12 4a8 8 0 1 0 0 16c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a2.6 2.6 0 0 0 2-2.6C20 7.6 16.4 4 12 4zM8 11h.01M10.5 7.8h.01M14.5 8h.01',
   painter: 'M5 4h12v5H5zM17 6h3v6h-8v3M10.5 15h3v5h-3z',
+  bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
   tidy: 'M4 20L15 9M13 7l4 4M18 3v4M16 5h4M19 13v3M17.5 14.5h3M8 4v3M6.5 5.5h3',
   split: 'M4 6h5v12H4zM15 6h5v12h-5zM12 3v3M12 10.5v3M12 18v3',
   join: 'M4 4h10v10H4zM10 10h10v10H10z',
@@ -110,7 +111,8 @@ export function withKeys(button, keys, shown = keys) {
 
 /** Lets the user change a title where it stands. Enter, Escape and leaving it save. An empty one goes back.
  * `save` also gets what was saved from here before, if anything. */
-export function editTitle(title, saved, save) {
+/** `onType` hears what stands there after each change, and null when the title is left as it was. */
+export function editTitle(title, saved, save, onType = null) {
   let again;
   title.contentEditable = 'plaintext-only';
   title.spellcheck = true;
@@ -123,6 +125,7 @@ export function editTitle(title, saved, save) {
   };
   title.oninput = () => {
     title.dataset.typed = 'yes';
+    onType?.(String(title.textContent || '').trim() || null);
   };
   title.onblur = () => {
     const next = String(title.textContent || '').trim();
@@ -130,7 +133,10 @@ export function editTitle(title, saved, save) {
     title.dataset.typed = isNew ? 'saves' : '';
     // Pressed again before the screen is drawn, it starts from what it says now.
     if (isNew) [saved, again] = [next, next, save(next, again)];
-    else title.textContent = saved;
+    else {
+      title.textContent = saved;
+      onType?.(null);
+    }
   };
 }
 
@@ -294,4 +300,13 @@ export function panelButton(screen, doc, key, panel, props) {
   const b = barButton(doc, { key, menu: true, run: (el) => screen.panels.toggle(panel, el), ...props });
   b.dataset.panel = panel;
   return b;
+}
+
+/** Puts the focus on the first of these controls that is in the note and can be used, after that was drawn again. */
+export function focusKey({ ui }, ...keys) {
+  const all = [...(ui.treeHost.querySelectorAll?.('[data-k]') ?? [])].filter((el) => !el.disabled);
+  keys
+    .map((k) => all.find((el) => el.dataset.k === k))
+    .find(Boolean)
+    ?.focus?.({ preventScroll: true });
 }

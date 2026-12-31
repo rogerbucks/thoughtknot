@@ -94,7 +94,8 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
       const code = newSpaceCode();
       const name = sealSpaceName(appKey, code, FIRST_NAME);
       const entry = newSpaceEntry(null, { code, first: true, root, name, holds: ['research', 'private'] });
-      const made = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces: [entry] });
+      const tokensBefore = app.tokensBefore?.() ?? [];
+      const made = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces: [entry], tokensBefore });
       writeCode(db, code);
       checkListNumber(made, db, { mayNote: true });
       return entry;
