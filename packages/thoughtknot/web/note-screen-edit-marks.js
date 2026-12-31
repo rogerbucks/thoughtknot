@@ -33,7 +33,8 @@ export function takeMarks(ctx, edit, all, text) {
   for (const one of all) {
     const { id, place, seen, words, color } = one;
     const at = placeName(place);
-    const isKnown = kept.has(id) || here.has(id);
+    // One that was taken off while it was on its way is known too, or it would stay there.
+    const isKnown = kept.has(id) || here.has(id) || sent.has(id);
     const isOurs = sent.get(id) === at && (here.get(id)?.color ?? color) === color;
     const isSame = kept.get(id)?.seen === seen || isOurs;
     if (isKnown && !isSame && place && place.part !== key) {
@@ -128,6 +129,7 @@ export function takeTheirs(ctx, edit, node) {
   const its = (edit.found ?? marksOf(ctx.local, edit.id)).filter((one) => one.place?.part === edit.key);
   // The ones that can't be placed stay for the user to place, so this box has nothing to do with them.
   keepSaved(edit, its);
+  edit.sent = new Map();
   edit.marks = followMarks(text, its.map(markOf));
 }
 

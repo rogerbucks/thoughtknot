@@ -1,7 +1,8 @@
 // How highlights move while the words under them are being changed (#3377). It knows nothing of the screen: it gets the
 // text after each change, and works out where every highlight is now.
 
-const MAX_TOKENS = 1500;
+/** How many words and signs can differ before two texts count as different ones. */
+const MAX_DIFFERENT = 2000;
 /** How many changes can be undone to exactly what was. The first text always can. */
 const MAX_STATES = 1000;
 const isBlank = (text) => !text.trim();
@@ -42,6 +43,44 @@ export function changeOf(old, now, caret, chosen = null) {
 }
 
 /**
+ * Which of two lists of words are the same, by the shortest way from one to the other (Myers). It takes long only when
+ * much is different, so a few corrections in a long note are found at once. Null when too much is.
+ */
+function pairsOf(a, b) {
+  const most = Math.min(a.length + b.length, MAX_DIFFERENT);
+  const far = new Int32Array(2 * most + 3);
+  const mid = most + 1;
+  const goesDown = (at, k, d, o) => k === -d || (k !== d && at[o + k - 1] < at[o + k + 1]);
+  const trace = [];
+  for (let d = 0; d <= most; d += 1) {
+    trace.push(far.slice(mid - d - 1, mid + d + 2));
+    for (let k = -d; k <= d; k += 2) {
+      let i = goesDown(far, k, d, mid) ? far[mid + k + 1] : far[mid + k - 1] + 1;
+      while (i < a.length && i - k < b.length && a[i] === b[i - k]) i += 1;
+      far[mid + k] = i;
+      if (i >= a.length && i - k >= b.length) return walkBack(trace, a.length, b.length, goesDown);
+    }
+  }
+  return null;
+}
+
+function walkBack(trace, lengthA, lengthB, goesDown) {
+  const pairs = [];
+  let [i, j] = [lengthA, lengthB];
+  for (let d = trace.length - 1; d >= 0; d -= 1) {
+    const at = trace[d];
+    const k = i - j;
+    const isDown = goesDown(at, k, d, d + 1);
+    const start = d === 0 ? 0 : isDown ? at[d + 1 + k + 1] : at[d + 1 + k - 1] + 1;
+    while (i > start && j > start - k) pairs.push([(i -= 1), (j -= 1)]);
+    if (d === 0) break;
+    if (isDown) j -= 1;
+    else i -= 1;
+  }
+  return pairs.reverse();
+}
+
+/**
  * Where each letter of some words went when they are still there, such as with one of them corrected. Null when too
  * few of them are, which is for `needed` to say.
  */
@@ -57,20 +96,12 @@ function sameWords(was, now, needed = 0.8) {
   let from = 0;
   while (from < Math.min(a.length, b.length) && a[from][0] === b[from][0]) keep(a[from], b[from++]);
   while (Math.min(a.length, b.length) > from && a.at(-1)[0] === b.at(-1)[0]) keep(a.pop(), b.pop());
-  a.splice(0, from);
-  b.splice(0, from);
-  if (a.length > MAX_TOKENS || b.length > MAX_TOKENS) return null;
-  const best = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      best[i][j] = a[i][0] === b[j][0] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
-    }
-  }
-  for (let i = 0, j = 0; i < a.length && j < b.length;) {
-    if (a[i][0] === b[j][0]) keep(a[i++], b[j++]);
-    else if (best[i + 1][j] >= best[i][j + 1]) i += 1;
-    else j += 1;
-  }
+  const same = pairsOf(
+    a.slice(from).map(([word]) => word),
+    b.slice(from).map(([word]) => word),
+  );
+  if (!same) return null;
+  for (const [i, j] of same) keep(a[from + i], b[from + j]);
   const [had, has] = [was, now].map((text) => text.replace(/[^\p{L}\p{N}]/gu, '').length);
   return had > 0 && kept >= had * needed ? { to, isOnlySigns: kept === had && kept === has } : null;
 }
@@ -268,7 +299,18 @@ export function followMarks(startText, startMarks) {
     /** One was added or changed on another screen. */
     put({ grows: _, ...one }) {
       later.add(one.id);
-      show([...marks.filter(({ id }) => id !== one.id), one]);
+      const find = (all) => all.find(({ id }) => idNow(id) === one.id);
+      const mine = find(marks);
+      const withIt = (all) => {
+        const had = find(all);
+        // It was longer before a part of it was taken off here, and then Undo still brings that part back.
+        const isCut = had && mine && (had.start !== mine.start || had.end !== mine.end);
+        const next = isCut ? { ...one, start: had.start, end: had.end } : one;
+        return [...all.filter(({ id }) => idNow(id) !== one.id), next];
+      };
+      // Nothing was typed since these, so its place is the same in them.
+      steps = steps.map(withIt);
+      show(withIt(marks));
     },
     /** One is removed for good. If Undo brings it back, it is a new one. */
     retire(id, newId) {

@@ -13,6 +13,7 @@ import { listViewOverrides } from '../src/core-repo-crud.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
 import { EnvKeyProvider, deriveSubkeys } from '../src/key-ring.mjs';
 import { applyMigrations, getLatestSchemaVersion, openEncryptedSqlite, openResearchDb } from '../src/sqlite-engine.mjs';
+import { listMigrations } from '../src/sqlite-migrations.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { buildSaveMyViewPayload, buildUpdateDefaultPatch, resolveEffectiveView } from '../web/view-overrides.js';
@@ -51,6 +52,15 @@ function setUp(t) {
     raw((db) => applyMigrations(db, { privacyTier: TIER, migrations: withFutureUpgrades(dir, sql) }));
   return { dir, keyProvider, open, raw, upgradeWith };
 }
+
+test('database updates are numbered 1, 2, 3 with none missing and none used twice', () => {
+  // two pull requests can each add a file with the next number, and git sees no conflict (#3384)
+  const versions = listMigrations().map((m) => m.version);
+  assert.deepEqual(
+    versions,
+    versions.map((_, i) => i + 1),
+  );
+});
 
 test('an update that only adds leaves the vault open to this app, which works in it and never lowers its number', (t) => {
   const { open, raw, upgradeWith } = setUp(t);

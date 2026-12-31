@@ -310,6 +310,61 @@ test('Safari takes composed letters away before it puts the finished word there'
   assert.equal(it.shows(), 'Dig «土».');
 });
 
+test('a corrected copy pasted over a long note keeps every highlight in it', () => {
+  const words = Array.from({ length: 6000 }, (_, i) => `word${i % 700}`);
+  const old = `teh start ${words.slice(0, 3000).join(' ')} «here it is» ${words.slice(3000).join(' ')} teh end`;
+  const it = box(old);
+  const text = it.text();
+  const from = Date.now();
+  assert.equal(it.put(0, text.length, text.replaceAll('teh', 'the')).shows(), old.replaceAll('teh', 'the'));
+  assert.ok(Date.now() - from < 500);
+});
+
+test('a very different text is not taken for the same one', () => {
+  const long = (name) => Array.from({ length: 4000 }, (_, i) => `${name}${i}`).join(' ');
+  const it = box(`${long('a')} «here» ${long('b')}`);
+  const from = Date.now();
+  assert.equal(it.put(0, it.text().length, long('c')).follow.list().length, 0);
+  assert.ok(Date.now() - from < 1500);
+});
+
+test('Undo of a highlight leaves what another screen did', () => {
+  const it = box('Dig «soil» and sand.');
+  it.follow.add({ id: 'x', color: 'blue', start: 0, end: 3 });
+  it.follow.put({ id: 'far', color: 'green', start: 13, end: 17 });
+  it.follow.put({ id: 'm1', color: 'pink', start: 4, end: 12 });
+  it.follow.undo();
+  assert.deepEqual(
+    it.follow.list().map(({ id, color }) => [id, color]),
+    [
+      ['far', 'green'],
+      ['m1', 'pink'],
+    ],
+  );
+});
+
+test('Undo brings back a part that was taken off, in the colour of another screen', () => {
+  const it = box('Dig the «good soil» now.');
+  it.follow.clear(12, 13, () => 'right');
+  it.follow.put({ id: 'm1', color: 'pink', start: 8, end: 12 });
+  it.follow.undo();
+  assert.deepEqual(it.follow.list(), [{ id: 'm1', color: 'pink', start: 8, end: 17 }]);
+});
+
+test('one that got a new id is never there twice', () => {
+  const it = box('Dig «soil» now.');
+  it.follow.add({ id: 'z', color: 'blue', start: 0, end: 3 });
+  it.follow.clear(4, 8, () => 'x');
+  it.follow.retire('m1', 'm2');
+  it.follow.undo();
+  it.follow.put({ id: 'm2', color: 'pink', start: 4, end: 8 });
+  it.follow.undo();
+  assert.deepEqual(
+    it.follow.list().map(({ id, color }) => [id, color]),
+    [['m2', 'pink']],
+  );
+});
+
 test('a place in an older text is found in a newer one', () => {
   const one = { id: 'a', color: 'pink', start: 4, end: 8 };
   assert.equal(moveThrough(one, 'Dig soil.', 'Dig soil.'), one);

@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
-import { STAGE2_JS_MODULES } from '../src/mcp-stage2-bundle.mjs';
+import { stage2JsModules } from '../src/mcp-stage2-bundle.mjs';
 import { placeSpatialSlot, renderLeafElement, sizeSpatialFrame } from '../web/container-render-views.js';
 import { isBodyControlClick, renderMarkdownBody } from '../web/markdown-body.js';
 import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
@@ -191,7 +191,7 @@ test('Map cards keep to their own box and the frame grows to hold them', () => {
 });
 
 test('the shared body module ships in the Antigravity app and has no unsafe DOM sink', () => {
-  assert.ok(STAGE2_JS_MODULES.includes('markdown-body.js'));
+  assert.ok(stage2JsModules(WEB_DIR).includes('markdown-body.js'));
   assert.ok(buildMcpAppHtml().includes('__m["./markdown-body.js"]'));
   const src = fs.readFileSync(path.join(WEB_DIR, 'markdown-body.js'), 'utf8');
   assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|window\.prompt/);

@@ -142,7 +142,7 @@ Adding a view is not a 1-file change — update all of these together:
 3. **HTML bundler slots:** register the script slot in `SCRIPT_SLOTS` inside `packages/thoughtknot/src/mcp-html.mjs` (and add any new standalone stylesheet to `STATIC_CSS_FILES`).
 4. **Unified shell markup:** add the nav tab button (`id` matching `buttonId`) and the `{{MM_<VIEW>_JS}}` script tag inside `packages/thoughtknot/web/mcp-shell.html`, keeping `{{BRIDGE_JS}}` immediately before `{{APP_JS}}` so host bridge hooks exist before app init.
 5. **App controller wiring:** update `packages/thoughtknot/web/mcp-app.js` for state initialization, snapshot hydration, and `state.lens === '<view>'` render dispatch.
-6. **Shared CSS/JS modules (when reusing Stage 2–4 components):** register any new stylesheet in `STAGE2_CSS_FILES` and any new ES module in topological dependency order in `STAGE2_JS_MODULES` inside `packages/thoughtknot/src/mcp-stage2-bundle.mjs` (plus shared styles such as `mission-theme.css`, `mm-chrome.css`, or `publisher.css` as needed).
+6. **Shared CSS/JS modules (when reusing Stage 2–4 components):** register any new stylesheet in `STAGE2_CSS_FILES` inside `packages/thoughtknot/src/mcp-stage2-bundle.mjs`; a new ES module needs no line there, because the bundle follows the imports (plus shared styles such as `mission-theme.css`, `mm-chrome.css`, or `publisher.css` as needed).
 7. **Parity and tests:** always update the Antigravity MCP App (`web/mcp-shell.html`, `web/mcp-app.js`, `src/mcp-html.mjs`) in the same PR — never update `web/index.html` alone. Add/update unit tests and smoke checks covering the new tab and `buildMcpAppHtml`.
 
 ### Update docs

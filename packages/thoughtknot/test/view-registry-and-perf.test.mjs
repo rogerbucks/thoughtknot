@@ -210,6 +210,16 @@ test('buildMcpAppHtml caches HTML, invalidates on bridge/mtime change, and omits
     assert.notEqual(reloaded, first);
     assert.ok(reloaded.includes('// v2 hot reload'));
 
+    // A file that is reached only by an import is watched too, with no list to add it to
+    fs.writeFileSync(
+      path.join(tmpWeb, 'ink-anywhere.js'),
+      "import { n } from './deep-part.js';\nexport const m = n;\n",
+    );
+    fs.writeFileSync(path.join(tmpWeb, 'deep-part.js'), "export const n = 'part one';\n");
+    assert.ok(buildMcpAppHtml({ webDir: tmpWeb }).includes('part one'));
+    fs.writeFileSync(path.join(tmpWeb, 'deep-part.js'), "export const n = 'part two, changed';\n");
+    assert.ok(buildMcpAppHtml({ webDir: tmpWeb }).includes('part two, changed'));
+
     // Changing a font file invalidates _fontCssCache immediately via mtime/size key
     const fontPath = path.join(tmpWeb, 'fonts', 'ArbuxSans-Variable.woff2');
     fs.writeFileSync(fontPath, Buffer.from('font-v2-updated'));
