@@ -1,9 +1,10 @@
 // Making and opening workspaces (#3553, docs/design/workspaces.md). Opening never creates: a missing folder, database or
-// key is an error for the user to look at. Nothing in the app calls this yet. It is switched on in a later step.
+// key is an error for the user to look at.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Refusal } from './schema.mjs';
 import { newPluginConnection } from './space-access.mjs';
+import { hasTraces } from './space-traces.mjs';
 import {
   CODE_KEY,
   FIRST_NAME,
@@ -12,6 +13,7 @@ import {
   needsRepair,
   newSpaceCode,
   readSpaceFile,
+  realPlace,
   spacePaths,
   spaceRoot,
   writeSpaceFile,
@@ -54,6 +56,12 @@ function cleanName(raw) {
 
 const sameName = (a, b) => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 
+/** Through a link in place of the folder, a list that is made again would not find the workspaces in it. */
+export function assertRealSpacesRoot({ spacesRoot }) {
+  if (fs.lstatSync(spacesRoot, { throwIfNoEntry: false }) && !isRealFolder(spacesRoot))
+    throw needsRepair('place', 'The folder of the workspaces is a link to another place.');
+}
+
 /** Writes in a database which workspace it is of. */
 export function writeCode(db, code) {
   db.writeImmediate((raw) => raw.prepare('INSERT INTO vault_meta (key, value) VALUES (?, ?)').run(CODE_KEY, code));
@@ -81,11 +89,12 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
   return withListLock(app.configDir, () => {
     const marked = db.meta()[CODE_KEY] ?? null;
     const list = readSpaceList(app);
-    if (!list && marked) throw needsRepair('list', 'The list of workspaces is missing.');
+    if (!list && (marked || hasTraces(app))) throw needsRepair('list', 'The list of workspaces is missing.');
     const first = list?.spaces.find((s) => s.first);
     if (list && !first) throw needsRepair('list', 'The first workspace is not in the list.');
     if (first) {
-      if (first.root !== root) throw needsRepair('place', 'The app was given another folder than the one in the list.');
+      if (realPlace(first.root) !== realPlace(root))
+        throw needsRepair('place', 'The app was given another folder than the one in the list.');
       if (marked && marked !== first.code) throw needsRepair('code', 'These are the notes of another workspace.');
       checkListNumber(list, db, { mayNote: true });
       if (!marked) writeCode(db, first.code);
@@ -130,7 +139,8 @@ export function createSpace({ name: rawName, kind, ...app }) {
       const code = newSpaceCode();
       const root = spaceRoot(app.spacesRoot, code);
       const files = spacePaths(root);
-      fs.mkdirSync(path.dirname(root), { recursive: true, mode: 0o700 });
+      fs.mkdirSync(app.spacesRoot, { recursive: true, mode: 0o700 });
+      assertRealSpacesRoot(app);
       fs.mkdirSync(root, { mode: 0o700 });
       fs.writeFileSync(files.beingMade, '', { mode: 0o600, flag: 'wx', flush: true });
       const masterKey = makeSpaceKey(root, code, appKey);
@@ -146,6 +156,7 @@ export function createSpace({ name: rawName, kind, ...app }) {
       }
       const sealed = sealSpaceName(appKey, code, name);
       const entry = newSpaceEntry(list, { code, name: sealed, holds: [...SPACE_KINDS[kind]] });
+      entry.format = getLatestSchemaVersion();
       writeSpaceFile(root, entry);
       addToSpaceList(app, entry);
       fs.rmSync(files.beingMade);
@@ -217,16 +228,20 @@ function openChecked({ dbPath, masterKey, code, readonly, mayUpdate, anyFormat }
 /**
  * Opens the research notes of one workspace and holds it until `close`. `firstKeys` is the key provider of today's
  * notes. Only the first workspace may use it. With `anyFormat` one that still has to be updated can be read, for a backup.
+ * Only the web app `mayNote` the number of a newer list. `isAlone` is for the job that shut the workspace (space-care.mjs).
  */
-export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false, anyFormat = false, ...app }) {
+export function openSpace({ firstKeys, code, ...rest }) {
+  const { readonly = false, mayUpdate = false, mayNote = false, anyFormat = false, ...more } = rest;
+  const { isAlone = false, isArchivedToo = false, ...app } = more;
   findSpace(requireSpaceList(app), code);
-  const release = holdSpace(app.configDir, code);
+  const release = isAlone ? () => {} : holdSpace(app.configDir, code);
   let masterKey = null;
   try {
     // Read again now that it is held: a change of state waits for holds, so this answer stays true.
     const list = requireSpaceList(app);
     const entry = findSpace(list, code);
-    if (entry.state !== 'ready') {
+    const states = isAlone ? ['updating'] : isArchivedToo ? ['ready', 'archived'] : ['ready'];
+    if (!states.includes(entry.state)) {
       throw Object.assign(new Refusal('unavailable', "This workspace can't be opened now."), { state: entry.state });
     }
     const root = rootOf(entry, app.spacesRoot);
@@ -247,7 +262,7 @@ export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false
     }
     const db = openChecked({ dbPath, masterKey, code, readonly, mayUpdate, anyFormat });
     try {
-      checkListNumber(list, db, { mayNote: mayUpdate && !readonly });
+      checkListNumber(list, db, { mayNote: mayNote && !readonly });
     } catch (err) {
       db.close();
       throw err;
@@ -269,6 +284,19 @@ export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false
 }
 
 /**
+ * Tells one workspace the number of the newest list, so that an older copy of the list can't open it. The change of the
+ * list is saved already. One that can't be opened now learns the number when it is opened next.
+ */
+export function tellSpace(app, code) {
+  if (findSpace(requireSpaceList(app), code).first) return;
+  try {
+    openSpace({ ...app, code, mayNote: true, isArchivedToo: true }).close();
+  } catch (err) {
+    if (!(err instanceof Refusal)) throw err;
+  }
+}
+
+/**
  * Changes who may use what, for the signed-in user. `change` is one of the functions in space-access.mjs. Every workspace
  * that it is about is told the number of the new list, so an older copy can't give back what was taken away.
  */
@@ -278,13 +306,8 @@ export function changeAccess(app, change) {
     JSON.stringify([levels, jobs, list.connections.filter((one) => one.spaces.includes(code))]);
   for (const entry of after.spaces) {
     const old = before.spaces.find((one) => one.code === entry.code);
-    if (entry.first || entry.state !== 'ready' || about(before, old) === about(after, entry)) continue;
-    try {
-      openSpace({ ...app, code: entry.code, mayUpdate: true }).close();
-    } catch (err) {
-      // The change itself is saved. One that is busy or needs repair learns the number when it is opened next.
-      if (!(err instanceof Refusal)) throw err;
-    }
+    if (entry.first || about(before, old) === about(after, entry)) continue;
+    tellSpace(app, entry.code);
   }
   return after;
 }

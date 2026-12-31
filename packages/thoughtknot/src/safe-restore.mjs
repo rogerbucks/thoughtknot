@@ -7,7 +7,7 @@ import { Refusal } from './schema.mjs';
 import { PLACE_LOCK, tryPlaceAlone } from './space-locks.mjs';
 
 const DATABASES = Object.freeze(['research.sqlite', 'private.sqlite']);
-const IN_USE =
+export const IN_USE =
   'ThoughtKnot still has these notes open, so nothing was changed. Stop the web service, close Antigravity, and try again.';
 const CANT_TELL = 'It could not be checked whether ThoughtKnot has these notes open, so nothing was changed.';
 

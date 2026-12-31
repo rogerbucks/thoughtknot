@@ -8,7 +8,7 @@ import { createResearchKeyProvider } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
 import { CODE_KEY } from './space-files.mjs';
 import { openResearchDb } from './sqlite-engine.mjs';
-import { createVaultBackup } from './vault-backup.mjs';
+import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
 
 export const timestampSlug = (date) => date.toISOString().replace(/[:.]/g, '-');
 
@@ -30,11 +30,32 @@ export function whyNoPrivateCopy(vaultRoot) {
   if (fs.existsSync(dbPath) && wal?.size > 0) {
     return { skipped: true, reason: 'private.sqlite has active WAL (unlocked); lock cleanly before backup' };
   }
+  // Something that stopped half-way in a save.
+  if (fs.existsSync(dbPath) && fs.statSync(`${dbPath}-journal`, { throwIfNoEntry: false })?.size > 0) {
+    return { skipped: true, reason: 'private.sqlite was not closed cleanly; unlock and lock it once' };
+  }
   // A copy without the key can't be opened, and it would push out the older ones that can.
   if (isPrivateKeyMissing(vaultRoot)) {
     return { skipped: true, keyMissing: true, reason: 'the key file of the private notes is missing' };
   }
   return fs.existsSync(dbPath) ? null : { skipped: true, reason: 'private.sqlite not found' };
+}
+
+/**
+ * Copies the locked private notes with `copy`, which returns the new folder. Nothing stops the user from unlocking them
+ * meanwhile, so a copy that they changed under is thrown away. Returns why there is no copy, or null.
+ */
+export function copyWhileLocked(vaultRoot, copy) {
+  const markOf = () =>
+    ['private.sqlite', path.join('private', '.vault-key.json')]
+      .map((rel) => fs.statSync(path.join(vaultRoot, rel), { bigint: true, throwIfNoEntry: false }))
+      .map((stat) => stat && `${stat.ino}:${stat.size}:${stat.mtimeNs}`)
+      .join();
+  const before = markOf();
+  const dir = copy();
+  if (markOf() === before && !whyNoPrivateCopy(vaultRoot)) return null;
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { skipped: true, reason: 'the private notes were unlocked while they were copied' };
 }
 
 const sizesOf = (manifest) => ({
@@ -97,21 +118,28 @@ export function runDualTierBackup({
     }
   } else {
     checkSpace();
-    results.research = { skipped: true, reason: 'research.sqlite not found' };
+    // A folder that has private notes or backups had research notes too.
+    const isLost =
+      fs.existsSync(path.join(absVault, 'private.sqlite')) ||
+      Boolean(listVaultBackups(absBackupRoot, { tier: 'tier2_research' }).latest);
+    results.research = { skipped: true, isLost, reason: 'research.sqlite not found' };
   }
 
   results.private = whyNoPrivateCopy(absVault);
   if (!results.private) {
     const snapshot = `private-${stamp}`;
-    const manifest = copy(snapshot, 'tier1_private', null);
-    results.private = {
+    let manifest;
+    results.private = copyWhileLocked(absVault, () => {
+      manifest = copy(snapshot, 'tier1_private', null);
+      return path.join(absBackupRoot, snapshot);
+    }) ?? {
       snapshot,
       ...sizesOf(manifest),
       unsealedFilesSkipped: manifest.unsealed_files_skipped || 0,
       vaultKeyIncluded: Boolean(manifest.vault_key_file),
       lockedCiphertextBackup: true,
     };
-    pruned.private = pruneTierSnapshots(absBackupRoot, 'tier1_private', keep);
+    if (results.private.snapshot) pruned.private = pruneTierSnapshots(absBackupRoot, 'tier1_private', keep);
   }
 
   const sameDisk = fs.statSync(absVault).dev === fs.statSync(absBackupRoot).dev;

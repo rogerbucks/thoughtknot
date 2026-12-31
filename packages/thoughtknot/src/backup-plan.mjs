@@ -36,11 +36,16 @@ export function chooseToDrop(snapshots, keep) {
   return snapshots.filter((one) => !kept.has(one));
 }
 
-/** Deletes the older snapshots of one privacy tier that `chooseToDrop` names, and returns their names. */
-export function pruneTierSnapshots(backupRoot, tier, keep) {
+/**
+ * Deletes the older snapshots of one privacy tier that `chooseToDrop` names, and returns their names. `wasOpened` says of
+ * a copy whether it was opened. The newest one that was, and the newest that isn't known to be damaged, always stay.
+ */
+export function pruneTierSnapshots(backupRoot, tier, keep, wasOpened = () => null) {
   const maxKeep = Math.max(1, Math.floor(Number(keep) || 30));
   const listed = listVaultBackups(backupRoot, { tier });
-  const toDrop = chooseToDrop(listed.snapshots, maxKeep);
+  const opened = listed.snapshots.map((one) => wasOpened(path.join(path.resolve(backupRoot), one.name)));
+  const safe = [opened.indexOf(true), opened.findIndex((ok) => ok !== false)].map((at) => listed.snapshots[at]);
+  const toDrop = chooseToDrop(listed.snapshots, maxKeep).filter((one) => !safe.includes(one));
   const pruned = [];
   for (const snap of toDrop) {
     const full = path.join(path.resolve(backupRoot), snap.name);

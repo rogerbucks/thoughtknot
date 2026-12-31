@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { canOpenAfter, formatsIn } from '../../../scripts/plugin-formats.mjs';
 import { formatVaultMove, runInstall, runRollback } from '../../../scripts/plugin-release.mjs';
+import { sayGoingBack } from '../../../scripts/plugin-spaces.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 const SRC = 'packages/thoughtknot/src';
@@ -24,10 +25,11 @@ function history(t, versions) {
   put('plugins/thoughtknot/plugin.json', '{}');
   git('init', '-q');
   const commits = {};
-  for (const [name, { files = {}, knowsMark = true }] of Object.entries(versions)) {
+  for (const [name, { files = {}, knowsMark = true, spacesOn = '' }] of Object.entries(versions)) {
     put('name.txt', name);
     put('packages/thoughtknot/package.json', JSON.stringify({ version: '1.0.0', name }));
     put(`${SRC}/sqlite-migrations.mjs`, knowsMark ? "const KEY = 'oldest_reader_version';" : '');
+    put(`${SRC}/space-files.mjs`, spacesOn);
     for (const [file, text] of Object.entries(files)) put(`${SRC}/migrations/${file}`, text);
     git('add', '-A');
     git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', name);
@@ -53,7 +55,12 @@ function history(t, versions) {
       releasesDir,
       moveServices: (dir) => (moves.push(which(dir)), { services: [], backup: null }),
     });
-  return { install, rollback, link, moves, releasesDir };
+  const configDir = path.join(tmp, 'config');
+  const putSetting = (file, data) => {
+    fs.mkdirSync(configDir, { recursive: true });
+    fs.writeFileSync(path.join(configDir, file), JSON.stringify(data));
+  };
+  return { install, rollback, link, moves, releasesDir, configDir, put: putSetting };
 }
 
 const FIRST = { '001_init.sql': '-- start' };
@@ -148,4 +155,46 @@ test('the real app is read correctly', () => {
   const seven = { ...real, latest: 7, migrations: real.migrations.filter(({ version }) => version <= 7) };
   assert.equal(canOpenAfter(six, seven), true);
   assert.equal(canOpenAfter({ ...six, readsMark: false }, seven), false);
+});
+
+test('going back to a version that does not know workspaces says who can read the first one again', (t) => {
+  const knows = (on) => `export const SPACES_ON = ${on};\n`;
+  const { install, rollback, link, moves, configDir, put } = history(t, {
+    old: { files: FIRST },
+    later: { files: FIRST, spacesOn: knows(true) },
+    newer: { files: { ...FIRST, ...ADDS }, spacesOn: knows(true) },
+    changed: { files: { ...FIRST, ...ADDS, '003_x.sql': 'ALTER TABLE x;' }, spacesOn: knows(true) },
+  });
+  install('old');
+  install('later');
+  const first = { code: 'aaaaaaaaaaaa', first: true, state: 'ready', levels: ['trusted', 'untrusted'] };
+  const other = { code: 'bbbbbbbbbbbb', first: false, state: 'ready', levels: ['trusted'] };
+  const line = (kind, more = {}) => ({ kind, level: 'trusted', isOn: true, spaces: [first.code], ...more });
+  const save = (connections, spaces = [first, other]) => put('spaces.json', { spaces, connections });
+  const env = { THOUGHTKNOT_CONFIG_DIR: configDir };
+
+  save([line('plugin', { spaces: [other.code] }), line('open'), line('outside', { isOn: false, level: 'untrusted' })]);
+  moves.length = 0;
+  assert.throws(() => rollback({ env }), /the Antigravity plugin; outside assistants.*--give-access-again/);
+  assert.deepEqual([link('current'), moves], ['later', []]);
+  const gone = rollback({ env, giveAccessAgain: true });
+  assert.equal(link('current'), 'old');
+  assert.match(sayGoingBack(gone.spaces), /1 other workspace.*can read your first workspace again: the Antigravity/);
+
+  // With all of them as before, there is nothing to ask.
+  install('later', 'later-2');
+  save([line('plugin'), line('open'), line('outside', { level: 'untrusted' })]);
+  assert.deepEqual(rollback({ env }).spaces, { mustAsk: [], hidden: 1, tooNew: [] });
+
+  // Both know the list, and the newer one only adds.
+  install('later', 'later-3');
+  install('newer');
+  put('space-backups.json', { [other.code]: { format: 2 } });
+  assert.equal(rollback({ env }).spaces, null);
+
+  // The first one was put back to its old format. The other one still has the new one.
+  install('changed', 'changed', '', { noWayBack: true });
+  put('space-backups.json', { [other.code]: { format: 3 } });
+  const { spaces } = rollback({ env, vaultRestored: true });
+  assert.match(sayGoingBack(spaces), /too old to open the workspace\(s\) bbbbbbbbbbbb/);
 });

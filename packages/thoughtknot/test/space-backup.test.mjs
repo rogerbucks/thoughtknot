@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { backupVault } from '../../../scripts/plugin-backup.mjs';
+import { ResearchBlobStore } from '../src/blob-store.mjs';
 import { sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
@@ -116,7 +117,7 @@ test('without a change the last copy is checked, and a new one is made when it i
 });
 
 test('one that fails is named, and does not stop or cost the others', (t) => {
-  const { app, vaultRoot, a, b, write, rootOf, openPrivate, run, copiesOf } = threeSpaces(t);
+  const { app, vaultRoot, a, b, write, rootOf, openPrivate, backupRoot, run, copiesOf } = threeSpaces(t);
   run(1);
   write(b, 'crane');
   const { key } = spacePaths(rootOf(a));
@@ -135,9 +136,13 @@ test('one that fails is named, and does not stop or cost the others', (t) => {
   done = byCode(run(3));
   assert.match(done[b].reason, /unlocked/);
   hidden.close();
+  // The research half is there, and can be found.
+  assert.deepEqual([done[b].ok, readBackupNotes(app.configDir)[b].folder], [false, spaceBackupDir(backupRoot, b)]);
+  // An archived one is looked at like the others, so "safe" is never only a guess.
+  write(a, 'wren');
   changeSpaceState(app, a, { from: 'ready', to: 'archived' });
-  assert.equal(byCode(run(4))[a].state, 'archived');
-  assert.equal(run(5, { firstRoot: path.join(vaultRoot, 'other') }), null, 'another folder has no part in this list');
+  assert.deepEqual([byCode(run(4))[a].state, byCode(run(5))[a].state], ['copied', 'unchanged']);
+  assert.throws(() => run(6, { firstRoot: path.join(vaultRoot, 'other') }), { part: 'place' });
 });
 
 test('a backup that holds the notes of another workspace is refused', (t) => {
@@ -180,6 +185,27 @@ test('a file that is missing is named, and a link to the first folder is the sam
   assert.match(summary, new RegExp(`Left out: ${a} \\(1 missing file`));
 });
 
+test('an attachment that is gone leaves a gap and not an end to the backups, and one that is back is copied', (t) => {
+  const { app, a, rootOf, run } = threeSpaces(t);
+  const blobs = new ResearchBlobStore(path.join(rootOf(a), 'blobs'));
+  const stored = blobs.put(Buffer.from('eggs'), { mime: 'text/plain', ext: 'txt' });
+  const { sha256, blobId } = stored;
+  const space = openSpace({ ...app, code: a });
+  const { id } = space.db.db.prepare('SELECT id FROM nodes LIMIT 1').get();
+  const repo = new CoreRepository(space.db);
+  repo.registerBlob(stored);
+  repo.attachBlobToNode(id, blobId);
+  space.close();
+  const file = path.join(rootOf(a), 'blobs', 'research', sha256.slice(0, 2), `${sha256}.txt`);
+  fs.renameSync(file, `${rootOf(a)}/away`);
+  const first = byCode(run(1))[a];
+  assert.deepEqual([first.ok, first.state, first.missingFiles], [true, 'copied', 1]);
+  assert.equal(byCode(run(2))[a].state, 'unchanged');
+  fs.renameSync(`${rootOf(a)}/away`, file);
+  const back = byCode(run(3))[a];
+  assert.deepEqual([back.ok, back.state, back.missingFiles], [true, 'copied', 0]);
+});
+
 test('the job and the install back up all of them, and the install names one that fails', (t) => {
   const { app, vaultRoot, env, a, b, rootOf } = threeSpaces(t);
   const cli = (...args) => {
@@ -210,4 +236,43 @@ test('the job and the install back up all of them, and the install names one tha
   );
   fs.writeFileSync(listPath(app.configDir), '{}');
   assert.throws(() => backupVault(REPO_ROOT, options), /list of workspaces has a problem/);
+});
+
+test('private notes that are unlocked while they are copied are not kept as a copy', (t) => {
+  const { b, openPrivate, run, copiesOf } = threeSpaces(t);
+  const { copyFileSync } = fs;
+  t.mock.method(fs, 'copyFileSync', (from, ...rest) => {
+    copyFileSync(from, ...rest);
+    if (path.basename(from) !== 'private.sqlite') return;
+    const hidden = openPrivate();
+    new CoreRepository(hidden).createNode({ role: 'element', kind: 'note', title: 'owl', topic: 'workspace-main' });
+    hidden.close();
+  });
+  const done = byCode(run())[b];
+  assert.equal(done.ok, false);
+  assert.match(done.reason, /while they were copied/);
+  assert.deepEqual(
+    copiesOf(b).filter((name) => name.startsWith('private-')),
+    [],
+  );
+});
+
+test('research notes that are gone, or a problem with a workspace, are for the problem log', (t) => {
+  const { app, env, vaultRoot, a, rootOf } = threeSpaces(t);
+  const job = () => {
+    const args = [CLI, '--once', '--vault', vaultRoot, '--config-dir', app.configDir, '--json'];
+    return spawnSync(process.execPath, args, { env, encoding: 'utf8' }).status;
+  };
+  const problems = () => {
+    const dir = path.join(app.configDir, 'problems');
+    return fs.existsSync(dir) ? fs.readdirSync(dir).map((name) => fs.readFileSync(path.join(dir, name), 'utf8')) : [];
+  };
+  assert.equal(job(), 0);
+  assert.equal(problems().length, 0);
+  fs.rmSync(spacePaths(rootOf(a)).key);
+  fs.rmSync(path.join(vaultRoot, 'research.sqlite'));
+  assert.equal(job(), 1);
+  assert.match(problems().join(), /backing up the research notes, which are missing/);
+  assert.match(problems().join(), /backing up a workspace/);
+  assert.doesNotMatch(problems().join(), new RegExp(a));
 });
