@@ -38,3 +38,6 @@ export function embedPlace(doc, line) {
   el.textContent = say(`${found.as}Here`);
   return el;
 }
+
+/** Shown by a line in the words of a note, and not one of its items: it has no place, order or size among those. */
+export const isShownInWords = (el) => Boolean(el?.parentElement?.classList?.contains('tk-embed'));

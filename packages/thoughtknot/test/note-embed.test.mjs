@@ -127,4 +127,30 @@ test('the bar of what is shown has no Delete, because that would delete the orig
   assert.ok(box.classList.contains('is-selected'));
   assert.ok(fx.byKey('item-open'));
   assert.equal(fx.byKey('item-bar-delete'), undefined);
+  await fx.click(fx.byKey('item-more'));
+  assert.ok(fx.byKey('item-used'));
+  for (const key of ['item-delete', 'item-take-out', 'item-order-earlier']) assert.equal(fx.byKey(key), undefined, key);
+});
+
+test('what is shown in the words is no item of the note, also when it is one as well', async (t) => {
+  const fx = await open(t, [], {
+    at: 'jobs',
+    before: (fx) => {
+      fx.write('jobs', line('diary'), line('gate'));
+      fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'flow' });
+    },
+  });
+  const held = () =>
+    fx.db.db
+      .prepare("SELECT child_id FROM placements WHERE parent_id = 'jobs' AND deleted_at IS NULL ORDER BY order_idx")
+      .all()
+      .map((p) => p.child_id);
+  assert.deepEqual(held(), ['gate', 'seeds']);
+  const seeds = fx.all().find((el) => el.dataset.nodeId === 'seeds');
+  fx.pressOn(seeds);
+  await settle();
+  await fx.click(fx.byKey('item-more'));
+  await fx.click(fx.byKey('item-order-earlier'));
+  await wait();
+  assert.deepEqual(held(), ['seeds', 'gate']);
 });

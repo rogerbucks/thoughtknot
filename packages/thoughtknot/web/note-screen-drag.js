@@ -3,6 +3,7 @@
 // On a map it goes anywhere (`note-screen-map-drag.js`).
 // The menus do the same.
 
+import { isShownInWords } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
@@ -11,7 +12,7 @@ import { free, hold } from './note-screen-hold.js';
 import { drawLines, dropOnMap } from './note-screen-map-drag.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
-import { canPick, CONTROL, holderOf, isShownInWords, ITEM, placeOf } from './note-screen-pick.js';
+import { canPick, CONTROL, holderOf, ITEM, placeOf } from './note-screen-pick.js';
 import { drawSpot, dropAt, isAtEdge, spotUnder } from './note-screen-spot.js';
 import { canTakeItems } from './note-screen-used.js';
 
@@ -189,7 +190,7 @@ export function bindDragging(ctx) {
     hostEl.classList.add('is-dragging');
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = [...ui.treeHost.querySelectorAll(ITEM)].filter(
-      (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from,
+      (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
     );
     for (const one of lifted) one.classList.add('is-lifted');
     drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };

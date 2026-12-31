@@ -1,5 +1,6 @@
 // Shows how a note looks (#3380): its theme, the changes to one role in it, and the changes to one item.
 
+import { isShownInWords } from './note-embed-line.js';
 import { optionsOf } from './note-options.js';
 import { ITEM, holderOf, placeOf } from './note-screen-pick.js';
 import { savePlaces } from './note-screen-size.js';
@@ -46,7 +47,12 @@ export function showLooks(ctx) {
       looks.set(el, within(around, own));
       if (!isRoot) dress(el, own.theme);
     }
-    show(el, isRoot ? lookFrom(looks.get(el)) : lookFrom(around, ownOf(placeOf(local, holderOf(el), id))));
+    show(
+      el,
+      isRoot
+        ? lookFrom(looks.get(el))
+        : lookFrom(around, isShownInWords(el) ? ownOf(null) : ownOf(placeOf(local, holderOf(el), id))),
+    );
   }
 }
 

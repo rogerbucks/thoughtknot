@@ -1,6 +1,7 @@
 // Selecting several items on the note screen, and putting them in a titled group (#3366). A press with Shift, Ctrl or
 // Command adds an item, and so does Shift and Space on the keyboard. On a touch screen, Select in an item's menu starts it.
 
+import { isShownInWords } from './note-embed-line.js';
 import { fillSetMany } from './note-many.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
 import { moveRows } from './note-screen-move.js';
@@ -13,9 +14,6 @@ export const CONTROL = 'a, button, summary, select, input, textarea, audio, vide
 
 /** The note or group that an item is drawn in. */
 export const holderOf = (el) => el.parentElement?.closest?.(ITEM)?.dataset.nodeId;
-
-/** Shown by a line in the words of a note, and not one of its items. */
-export const isShownInWords = (el) => Boolean(el?.parentElement?.classList?.contains('tk-embed'));
 
 export const placeOf = (local, holder, id) =>
   local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
@@ -109,7 +107,9 @@ export function drawPicked(ctx, screen) {
   ui.itemBar.classList.remove('is-foot');
   if (!local.picked) return false;
   const { holder, many } = local.picked;
-  const shown = all.filter((el) => holderOf(el) === holder && local.picked.ids.includes(el.dataset.nodeId));
+  const shown = all.filter(
+    (el) => holderOf(el) === holder && !isShownInWords(el) && local.picked.ids.includes(el.dataset.nodeId),
+  );
   const ids = local.picked.ids.filter(
     (id) => shown.some((el) => el.dataset.nodeId === id) && placeOf(local, holder, id),
   );

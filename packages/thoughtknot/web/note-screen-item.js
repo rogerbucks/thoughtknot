@@ -1,11 +1,12 @@
 // The bar for the selected item of the note screen (#3352).
 
+import { isShownInWords } from './note-embed-line.js';
 import { boxOf } from './item-size.js';
 import { arrangeStops } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
 import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
-import { drawPicked, holderOf, isShownInWords, startPicking } from './note-screen-pick.js';
+import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
 import { followSizer, showSizer } from './note-screen-sizer.js';
@@ -53,13 +54,16 @@ export function placeItemBar(ctx, screen) {
   hostEl.classList?.toggle('has-item', Boolean(el));
   if (!el || !view) return;
   el.classList.add('is-selected');
-  const placeIn = (note) => local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
+  // What is shown in the words of a note has no place among its items, also when it is one of those as well.
+  const inWords = isShownInWords(el);
+  const placeIn = (note) =>
+    inWords ? null : local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
   // An item shown inside another note or a group is taken out of that one, not out of the open note.
   const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId);
   const placement = holder ? null : placeIn(local.activeContainerId);
   const place = holder ? placeIn(holder.id) : placement;
   const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
-  const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run };
+  const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run, inWords };
   screen.fill.item = () => renderItemPanel(ctx, screen.body.item, panel);
   screen.fill.item();
   const choices = removeChoices(ctx, node, place);
@@ -106,7 +110,7 @@ export function placeItemBar(ctx, screen) {
     }),
     panelButton(screen, doc, 'item-more', 'item', { label: 'More for this item', text: 'More', iconName: 'more' }),
     // Deleting it here would delete the original, and not the line that shows it.
-    ...(choices.canDelete && !isShownInWords(el) ? [remove] : []),
+    ...(choices.canDelete && !inWords ? [remove] : []),
     barButton(doc, {
       key: 'item-clear',
       label: 'Unselect',

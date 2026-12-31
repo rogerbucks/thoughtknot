@@ -2,6 +2,7 @@
 // key, and by letting go of a drag between two items. A note that is sorted stops being sorted and keeps the order that
 // was on the screen. Each is one step of Undo.
 
+import { isShownInWords } from './note-embed-line.js';
 import { sortOf, sortedBy } from './note-options.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
@@ -27,13 +28,15 @@ export const isInOrder = (el) =>
 /** The elements of the items that a note on the screen shows, without what is inside those. */
 export const itemsOf = (el) =>
   [...el.querySelectorAll(ITEM)].filter(
-    (one) => one.parentElement?.closest(ITEM) === el && one.getClientRects?.().length !== 0,
+    (one) => one.parentElement?.closest(ITEM) === el && !isShownInWords(one) && one.getClientRects?.().length !== 0,
   );
 
 /** The ids of all items that a note shows, also of those that show as a link because they are elsewhere on the screen. */
 const shownIn = (el) =>
   [...el.querySelectorAll(`${ITEM}, [data-chip-for]`)]
-    .filter((one) => one.parentElement?.closest(ITEM) === el && one.getClientRects?.().length !== 0)
+    .filter(
+      (one) => one.parentElement?.closest(ITEM) === el && !isShownInWords(one) && one.getClientRects?.().length !== 0,
+    )
     .map((one) => one.dataset.nodeId ?? one.dataset.chipFor);
 
 /** The note on the screen. The list of items that are in no area is not a note, so it has no order to change. */
