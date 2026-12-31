@@ -3,7 +3,7 @@
 // one step of Undo. Dragging is in `note-screen-map-drag.js`.
 
 import { boxAt, makeWay, spread, stepTo } from './item-map.js';
-import { restOf, sizeInColumn, spotOf } from './item-place.js';
+import { insetOf, restOf, sizeInColumn, spotOf } from './item-place.js';
 import { placeFor, sizePatch } from './item-size.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
 import { alongWith, behindOn, inkBody, keptTogether } from './note-screen-map-ink.js';
@@ -108,8 +108,10 @@ export function changesOn(ctx, body, own) {
 function drawingsAlong(ctx, body, own) {
   return behindOn(ctx, body.parentElement, restOf).flatMap(({ id, slots }) => {
     const by = ['l', 't'].map((way, n) => {
-      const to = (slot) => own.get(keyOf(slot))?.[n === 0 ? 'x' : 'y'] ?? round(spotOf(slot)[way]);
-      return min(...slots.map(to)) - round(min(...slots.map((slot) => restOf(slot)[way])));
+      // One that turns on the spot takes nothing along.
+      const cornerOf = (box, at = box[way]) => round(at + insetOf(box)[n]);
+      const to = (slot) => cornerOf(spotOf(slot), own.get(keyOf(slot))?.[n === 0 ? 'x' : 'y']);
+      return min(...slots.map(to)) - min(...slots.map((slot) => cornerOf(restOf(slot))));
     });
     return by.some((n) => n !== 0) ? [inkBody(ctx, id, by)] : [];
   });

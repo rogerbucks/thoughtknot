@@ -2,7 +2,7 @@
 // all layouts is in `note-screen-size.js`.
 
 import { MAP, pullSize } from './item-map.js';
-import { mapSizeOf, sizeInColumn, spotOf } from './item-place.js';
+import { highOf, mapSizeOf, sizeInColumn, spotOf } from './item-place.js';
 import { isSmall, lookOf, placeFor, sizePatch, slotOf, trySizes } from './item-size.js';
 import { shiftFor, turnOfBox, turnedStep } from './item-turn.js';
 import { optionsOf } from './note-options.js';
@@ -131,6 +131,8 @@ export async function saveMapSize(ctx, what, change, say) {
   const ids = what.nodes.map((n) => n.id);
   const own = new Map();
   const all = [];
+  const sizeNow = (slot) => ({ w: slot.offsetWidth, h: highOf(slot), turn: turnOfBox(slot) });
+  const before = new Map(slotsOf(body).map((slot) => [slot, sizeNow(slot)]));
   const tried = slotsOf(body)
     .filter((slot) => ids.includes(idIn(slot)))
     .map((slot) => {
@@ -143,5 +145,9 @@ export async function saveMapSize(ctx, what, change, say) {
       return [slot, { ...placeFor(slot), ...patch }, change.by];
     });
   trySizes(tried);
+  // Now it shows how large they became. Of one that is turned the first corner stays, as with a drag.
+  const goes = (slot) => shiftFor(before.get(slot), sizeNow(slot), [-1, -1]);
+  const again = tried.map(([slot, place, by]) => [slot, place, by ?? (turnOfBox(slot) ? goes(slot) : undefined)]);
+  if (again.some(([, , by], i) => by !== tried[i][2])) trySizes(again);
   await saveOnMap(ctx, body, own, { message: say(reached(change, all)) });
 }

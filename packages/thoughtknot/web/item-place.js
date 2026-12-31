@@ -19,6 +19,7 @@ const starts = new WeakMap();
 const boxes = new WeakMap();
 const blocks = new WeakMap();
 const followers = new WeakMap();
+const insets = new WeakMap();
 const spots = new WeakMap();
 const reaches = new WeakMap();
 const led = new WeakMap();
@@ -35,6 +36,9 @@ const isNumber = (n) => typeof n === 'number';
 
 /** Where an item of a map shows, in the map's own pixels. For one that is turned it is the box round it. */
 export const spotOf = (slot) => boxes.get(slot) ?? null;
+
+/** Where the corner of an item is in the box round it, which is another place only for one that is turned. */
+export const insetOf = (box) => insets.get(box) ?? [0, 0];
 
 /** Where it showed before others had to make way for one that is being changed now. */
 export const restOf = (slot) => rested.get(slot) ?? spotOf(slot);
@@ -151,6 +155,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
   const at = settle(all);
   slots.forEach((slot, i) => {
     boxes.set(slot, at[i]);
+    insets.set(at[i], all[i].inset);
     if (first.length === 0) rested.set(slot, at[i]);
     slot.style.left = `${at[i].l + all[i].inset[0]}px`;
     slot.style.top = `${at[i].t + all[i].inset[1]}px`;

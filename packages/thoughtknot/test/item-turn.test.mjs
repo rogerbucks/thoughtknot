@@ -7,6 +7,8 @@ import { spotOf } from '../web/item-place.js';
 import { lookOf, sizePatch, slotOf } from '../web/item-size.js';
 import { growsWhole, scaledBy, sizedFor } from '../web/note-screen-map-scale.js';
 import { flipped, roundOf, shiftFor, turnedStep } from '../web/item-turn.js';
+import { sizeBy } from '../web/note-screen-size.js';
+import { turnItemsTo } from '../web/note-turn-map.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const rest = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -40,6 +42,24 @@ const select = async (fx, id) => {
 const menu = async (fx, id) => {
   await select(fx, id);
   await fx.press('item-more');
+};
+/** Gives an item this angle. */
+const stand = async (fx, id, to) => {
+  const ctx = fx.ws.inner();
+  await turnItemsTo(ctx, { nodes: ctx.local.nodes.filter((n) => n.id === id), from: 'garden' }, to);
+  await rest();
+};
+/** Boxes on the canvas are as wide as they are told to be, and 100 high. */
+const measure = async (fx) => {
+  const make = fx.doc.createElement;
+  fx.doc.createElement = (tag) => {
+    const el = make(tag);
+    const isSlot = () => el.classList.contains('tk-slot');
+    Object.defineProperty(el, 'offsetWidth', { get: () => (isSlot() && parseFloat(el.style.width)) || 100 });
+    Object.defineProperty(el, 'offsetHeight', { get: () => (isSlot() ? 100 : 20) });
+    return el;
+  };
+  await fx.ws.load();
 };
 const PHOTO = { blocks: [{ type: 'image', src: 'data:image/png;base64,AA==', alt: 'A pond' }] };
 
@@ -311,7 +331,6 @@ test('keys that size several items scale each photo from its own size, and never
   await fx.ws.load();
   const ctx = fx.ws.inner();
   const nodes = ['jobs', 'diary'].map((id) => ctx.local.nodes.find((n) => n.id === id));
-  const { sizeBy } = await import('../web/note-screen-size.js');
   await sizeBy(ctx, () => ({ nodes, from: 'garden' }), 'ArrowRight');
   await rest();
   const [photo, words] = ['jobs', 'diary'].map((id) => placeOf(fx, id));
@@ -320,6 +339,76 @@ test('keys that size several items scale each photo from its own size, and never
   assert.ok(fx.all().some((el) => el.textContent === '2 items have another size now.'));
   // Whatever is asked for, writing is not scaled.
   assert.deepEqual(sizedFor(nodes[1], words, { scale: 2, w: 9, h: 9 }), {});
+});
+
+const inkOf = (fx) => fx.db.db.prepare("SELECT id, properties_json FROM nodes WHERE kind = 'ink'").get();
+
+test('a drawing round an item stays when that turns on the spot, and goes along when it moves', async (t) => {
+  // One that remembers its items, and one from before drawings did.
+  for (const isOld of [false, true]) {
+    const fx = await open(t);
+    await measure(fx);
+    const on = ['jobs', 'diary'].map((id, i) => ({ id, place: placeOf(fx, id).id, x: 400 + i * 400, y: 400 }));
+    const path_json = [[350, 350], [1050, 350], [1050, 550], [350, 550], [350, 350]].map(([x, y]) => [x / 1000, y / 1000]); // prettier-ignore
+    await fx.api('/api/core/research/ink/annotate?by=me', {
+      method: 'POST',
+      body: {
+        ...{ target_id: 'garden', anchor_space: 'container' },
+        kept: { as: 'page', w: 1000, layout: 'spatial', ...(isOld ? {} : { on }) },
+        strokes: [{ path_json, color: '#111111', width: 2, ref_w: 1000, ref_h: 1000 }],
+      },
+    });
+    await fx.ws.load();
+    const start = () => {
+      const line = fx.all().find((el) => el.dataset.line);
+      return line.attrs.points.split(' ')[0].split(',').map(Number);
+    };
+    const was = start();
+    await stand(fx, 'jobs', 90);
+    assert.equal(turnIn(fx, 'jobs'), 90);
+    assert.equal(placeOf(fx, 'jobs').x, 450, 'the box round it is somewhere else');
+    assert.deepEqual(start(), was, `it turns, old: ${isOld}`);
+    fx.db.db.prepare('UPDATE placements SET x = x + 30 WHERE child_id IN (?, ?)').run('jobs', 'diary');
+    await fx.ws.load();
+    if (!isOld) assert.deepEqual(start(), [was[0] + 30, was[1]]);
+  }
+});
+
+test('the first corner of a turned item stays when its size changes from a key or the menu', async (t) => {
+  const fx = await open(t, { kinds: { jobs: ['media', 'element'] }, content: { jobs: PHOTO } });
+  await measure(fx);
+  await stand(fx, 'jobs', 180);
+  const ctx = fx.ws.inner();
+  const what = () => ({ nodes: [ctx.local.nodes.find((n) => n.id === 'jobs')], from: 'garden' });
+  const { r, b } = spot(fx, 'jobs');
+  await sizeBy(ctx, what, 'ArrowRight');
+  await rest();
+  const now = spot(fx, 'jobs');
+  assert.deepEqual([now.r - now.l, now.r, now.b], [220, r, b]);
+  assert.equal(placeOf(fx, 'jobs').x, r - 220);
+});
+
+test('a drawing goes on an item that stands upright, and over one that is turned', async (t) => {
+  for (const isTurned of [false, true]) {
+    const fx = await open(t);
+    if (isTurned) await stand(fx, 'jobs', 15);
+    fx.ws.inner().selectItem(null);
+    await fx.press('pen');
+    for (const el of fx.all()) {
+      const isRoot = el.classList.contains('is-root');
+      const isJobs = !isRoot && (el.dataset.nodeId === 'jobs' || el.children[0]?.dataset.nodeId === 'jobs');
+      const [left, top, width, height] = isJobs ? [400, 400, 200, 100] : isRoot ? [0, 0, 1000, 1000] : [0, 0, 1, 1];
+      el.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height });
+    }
+    const surface = fx.all().find((one) => one.classList.contains('tk-stage2-body'));
+    const at = (x) => ({ target: surface, pointerId: 1, clientX: x, clientY: 450 });
+    surface.dispatch('pointerdown', at(420));
+    for (let x = 430; x < 580; x += 10) surface.dispatch('pointermove', at(x));
+    surface.dispatch('pointerup', at(580));
+    await rest();
+    const on = fx.db.db.prepare("SELECT to_id FROM edges WHERE from_id = ? AND kind = 'annotates'").get(inkOf(fx).id);
+    assert.equal(on.to_id, isTurned ? 'garden' : 'jobs');
+  }
 });
 
 test('how large an item can get has an end, and what can’t be read is 100%', () => {
