@@ -106,8 +106,9 @@ Roger asked to put a view, a table and the like inside the text. The details are
   was pasted from a spreadsheet. A table with a name like it is offered first. An assistant's table is new for the user to
   check, one Undo takes back all of it, and the assistant never hears of a table that it can't read.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
-  belongs to the place, and the values to the original. The views are card, table, board, calendar, schedule, hierarchy
-  and chart. Those that need dates or links are offered where there are some.
+  belongs to the place, and the values to the original. The views are card, table, board, calendar, schedule, hierarchy,
+  map and chart. Those that need dates or links are offered where there are some. A drawing shows as its lines alone, and
+  opens in the note that it is in.
 - **Follows** to start with: it shows the newest baseline of the original, and a change made in it changes the original.
   A place can also be **Frozen, with a date**, and then stays at that version until the user presses Update. What a
   decision or a quote uses starts as Frozen. An assistant's words that the user has not kept never show in another note.

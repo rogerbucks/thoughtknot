@@ -1365,7 +1365,7 @@
   .tk-note-screen.has-mark .tk-undo-toast,
   .tk-note-screen:has(.tk-container-title:focus) .tk-undo-toast {
     top: auto;
-    bottom: 84px;
+    bottom: calc(var(--note-mark-bar, 74px) + 10px);
   }
 
   .has-item .tk-note-phone,

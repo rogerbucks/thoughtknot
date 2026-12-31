@@ -291,6 +291,8 @@ function draw(ctx, done) {
   ui.markBar.hidden = buttons.length === 0;
   ui.markBar.setAttribute('aria-label', isInk ? 'Drawing' : hl.chosen && !isOpen ? 'Selected words' : 'Highlight');
   hostEl.classList?.toggle('has-mark', buttons.length > 0);
+  // On a phone a message goes above the bar, however many rows that has.
+  hostEl.style.setProperty?.('--note-mark-bar', `${ui.markBar.offsetHeight || 74}px`);
   for (const handle of Object.values(ui.markEnds)) handle.hidden = true;
   follow(ctx);
 }

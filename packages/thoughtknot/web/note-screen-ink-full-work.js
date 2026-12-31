@@ -1,6 +1,7 @@
 // Presses, keys and saving in the full view of a drawing (#3382).
 
 import { boxOf, growth, lineAt, moved, rubMore, sized, stretched, turned } from './drawn-lines.js';
+import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js';
 import { inColour } from './ink-pens.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
@@ -11,7 +12,7 @@ const RUBS = 9;
 const REST_MS = 700;
 
 /** Lines by their places on the note, where they are saved from. */
-function onNote(f, lines) {
+export function onNote(f, lines) {
   const { left, top, width } = f.frame.getBoundingClientRect();
   const by = width / f.size.width || 1;
   const to = ([x, y]) => [x * by + left, y * by + top];
@@ -29,6 +30,8 @@ export function swap(f, all, changed) {
 export function commit(f, message) {
   clearTimeout(f.resting);
   Object.assign(f, { resting: null, isMoved: false, tidy: null });
+  // A part with a loop round it is split off by what is done with it.
+  if (f.loop) return splitPicked(f, onNote, message);
   return saveLines(f.ctx, onNote(f, f.lines), message, f.frame);
 }
 
@@ -44,28 +47,37 @@ const each = (f, how) => picked(f).map(({ id, rev }) => ({ id, rev, ...how }));
 
 /** Saves what is left of the lines on the paper. */
 function rubbed(f, { left, was, ...more }) {
+  f.loop = null;
   const [now, before] = [left, was].map((all) => onNote(f, all).map((line) => line.points));
   return saveRubbed(f.ctx, { ...more, left: now, was: before }, f.frame);
 }
 
+/** Saves what is not saved yet, and splits off a part with a loop round it, so that the next change is of that part. */
+export async function ready(f) {
+  await flush(f);
+  if (f.loop) await splitPicked(f, onNote);
+}
+
 /** Changes the look of what is selected. */
 async function dress(f, how, message) {
-  await flush(f);
+  await ready(f);
   if (isBusy(f)) return;
   const { picked: drawing } = f.ctx.local.ink;
   const lines = each(f, how);
-  await save(f.ctx, { drawing, lines, whole: !f.only }, message);
+  await save(f.ctx, { drawing, lines, whole: f.picks.length === 0 }, message);
 }
 /** Gives what is selected another pen. `how` has only what changes. */
 export const restyle = (f, how, message) => dress(f, how, message);
 export const recolor = (f, name, color) => dress(f, inColour(color), `It is ${name} now.`);
 export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
 export async function erase(f) {
-  if (!f.only) return dress(f, { parts: [] }, 'Drawing deleted.');
+  if (f.picks.length === 0) return dress(f, { parts: [] }, 'Drawing deleted.');
   await flush(f);
   if (isBusy(f)) return null;
-  const left = f.lines.filter(({ id }) => id !== f.only);
-  return rubbed(f, { lines: each(f, { parts: [] }), left, was: f.lines, message: 'Line deleted.' });
+  const message = f.loop ? 'Part deleted.' : f.picks.length > 1 ? 'Lines deleted.' : 'Line deleted.';
+  if (f.loop) return rubbed(f, { ...loopRubbed(f), message });
+  const left = f.lines.filter(({ id }) => !f.picks.includes(id));
+  return rubbed(f, { lines: each(f, { parts: [] }), left, was: f.lines, message });
 }
 
 /** What was filled in as an exact number. */
@@ -101,8 +113,9 @@ function pan(f, ev) {
       Object.assign(f.paper, { scrollLeft: scrollLeft - dx, scrollTop: scrollTop - dy });
     },
     end(isKept) {
-      if (!isKept || far > 4 || !f.only) return;
-      f.only = null;
+      if (!isKept || far > 4 || f.picks.length === 0) return;
+      dropLoop(f);
+      f.picks = [];
       draw(f);
       f.tools();
     },
@@ -111,9 +124,13 @@ function pan(f, ev) {
 
 /** Moves or resizes what is selected. A press on a line that does not move selects that line. */
 function drag(f, ev, { line = null, isSize = false }) {
+  const was = f.picks;
+  const isMore = ev.shiftKey || ev.ctrlKey || ev.metaKey;
+  if (line && was.length > 0 && !was.includes(line.id) && !isMore) {
+    dropLoop(f);
+    f.picks = [line.of ?? line.id];
+  }
   const all = f.lines;
-  const was = f.only;
-  if (line && was && line.id !== was) f.only = line.id;
   const its = picked(f);
   let far = 0;
   return {
@@ -126,8 +143,13 @@ function drag(f, ev, { line = null, isSize = false }) {
     },
     end(isKept) {
       if (isKept && far >= 4) return void commit(f, isSize ? 'Drawing resized.' : 'Drawing moved.');
-      if (!isKept) f.only = was;
-      else if (line && all.length > 1) f.only = was === line.id ? null : line.id;
+      if (!isKept) f.picks = f.loop || !was.some((id) => !all.some((one) => one.id === id)) ? was : [];
+      else if (line && all.length > 1 && !f.loop) {
+        const others = was.filter((id) => id !== line.id);
+        const isOut = was.includes(line.id);
+        if (isMore) f.picks = isOut ? others : [...others, line.id];
+        else f.picks = isOut && others.length === 0 ? [] : [line.id];
+      }
       swap(f, all, []);
       f.tools();
     },
@@ -210,6 +232,9 @@ function pinch(f, fingers) {
 function startOf(f, ev) {
   if (f.mode === 'pen') return pen(f, ev);
   if (f.mode === 'rub') return rub(f, ev);
+  if (f.mode === 'split') {
+    return splitter(f, ev, { onNote, reach: ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch });
+  }
   if (f.corner.contains(ev.target)) return drag(f, ev, { isSize: true });
   const at = placeOf(f, ev.clientX, ev.clientY);
   const line = lineAt(f.lines, at, (ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch) / f.zoom);
@@ -295,6 +320,11 @@ function press(f, ev) {
   if (ev.key === 'Tab') return keepIn(f, ev);
   if (ev.isComposing || ev.altKey) return false;
   if (ev.ctrlKey || ev.metaKey) {
+    // With nothing picked yet, it is the tool to pick a part with.
+    if (ev.shiftKey && String(ev.key).toLowerCase() === 'g') {
+      if (!splitPicked(f, onNote) && !isBusy(f)) f.mode = 'split';
+      return (void f.tools(), true);
+    }
     // Undo takes back the move that is on the screen.
     void flush(f);
     return false;
@@ -303,7 +333,8 @@ function press(f, ev) {
     if (local.ink.isHeld) return (void f.stopDrag(), true);
     // Leaving a number saves it. The next press goes back.
     if (f.numbers.contains(doc.activeElement)) return (void f.paper.focus({ preventScroll: true }), true);
-    if (f.only) f.only = null;
+    if (f.loop) dropLoop(f);
+    else if (f.picks.length > 0) f.picks = [];
     else if (f.mode !== 'select') f.mode = 'select';
     else return (void f.close(), true);
     draw(f);

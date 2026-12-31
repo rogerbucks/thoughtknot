@@ -342,7 +342,7 @@ export function remember(ctx, { size, points, box = null, ...more }) {
 }
 
 /** The layer over the note for lines that are not stored yet. */
-function liveLayer({ doc, ui }) {
+export function liveLayer({ doc, ui }) {
   if (!ui.liveInk) {
     ui.liveInk = doc.createElementNS(SVG, 'svg');
     ui.liveInk.setAttribute('class', 'tk-live-ink');

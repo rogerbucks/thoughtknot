@@ -75,6 +75,7 @@ const ALSO = Object.freeze({
   ],
   'note-screen-highlight-bar.js': ["press('hl-end1')"],
   'note-screen-ink-drag.js': ["pressKey('ArrowRight'"],
+  'note-ink-join.js': ["press('ink-near')"],
   'note-screen-ink-full-work.js': ["fx.key('ArrowRight')"],
 });
 
