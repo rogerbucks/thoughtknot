@@ -130,7 +130,13 @@ test('the depth of an item is that of its nearest place, however many items ther
 
 test('going to the other vault while the parts are read never mixes the two', async (t) => {
   const fx = await openRealScreen(t);
-  fill(fx, 1500);
+  fill(fx, 2100);
+  const place = fx.db.db.prepare(
+    "INSERT INTO placements (id, parent_id, child_id, order_idx) VALUES (?, 'jobs', ?, 9)",
+  );
+  fx.db.db.transaction(() => {
+    for (let i = 0; i < 2100; i += 1) place.run(`many-${i}`, `filler-${i}`);
+  })();
   const ctx = fx.ws.inner();
   const { api } = ctx;
   const before = fx.ws.getNodes();
@@ -138,12 +144,34 @@ test('going to the other vault while the parts are read never mixes the two', as
   ctx.api = async (url, options) => {
     asked.push(url);
     const answer = await api(url, options);
-    if (url.includes('/nodes?')) fx.zone = 'private';
+    if (/\/(?:nodes|placements)\?/.test(url)) fx.zone = 'private';
     return answer;
   };
   await fx.ws.load();
-  const parts = asked.filter((url) => url.includes('/nodes?'));
-  assert.ok(parts.length > 2);
-  assert.ok(parts.every((url) => url.startsWith(HERE)));
+  for (const name of ['nodes', 'placements']) {
+    const parts = asked.filter((url) => url.includes(`/${name}?`));
+    assert.ok(parts.length > 2, name);
+    assert.ok(
+      parts.every((url) => url.startsWith(HERE)),
+      name,
+    );
+  }
   assert.equal(fx.ws.getNodes(), before, 'and what came too late is not shown');
+});
+
+test('a read that fails after the user has gone to the other vault says nothing', async (t) => {
+  const fx = await openRealScreen(t);
+  const ctx = fx.ws.inner();
+  const said = [];
+  ctx.setStatus = (words) => said.push(words);
+  const fail = (zone) => async () => {
+    fx.zone = zone;
+    throw new Error('It broke');
+  };
+  ctx.api = fail('private');
+  await fx.ws.load();
+  assert.deepEqual(said, []);
+  ctx.api = fail('private');
+  await fx.ws.load();
+  assert.match(said.join(), /could not be opened/);
 });
