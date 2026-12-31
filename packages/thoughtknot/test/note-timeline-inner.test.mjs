@@ -2,7 +2,7 @@
 // A note inside a note with a timeline of its own: in step, again and again, in turn, and with its own play button.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bothLooks, createInner, innerTime, waysFor } from '../web/note-timeline-inner.js';
+import { bothLooks, createInner, innerTime, readInner, waysFor } from '../web/note-timeline-inner.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -74,7 +74,7 @@ test('a note inside shows its play button only when its timeline plays on a clic
   await fx.press('tl-press-beds-hold');
   assert.equal(fx.byKey('tl-press-beds').getAttribute('aria-label'), 'Play on');
   await fx.press('tl-press-beds-stop');
-  assert.equal(fx.look('peas'), undefined);
+  assert.equal(Boolean(fx.look('peas')), false);
   await fx.press('tl-press-beds');
   await until(() => !fx.tl().inner.isOn());
   assert.equal(fx.look('peas'), undefined, 'at the end it is itself again');
@@ -343,5 +343,21 @@ test('an item that was moved out of the note inside is no longer changed by its 
   await post(fx, 'placements', { parent_id: 'garden', child_id: 'peas', order_idx: 95 });
   await fx.ws.load();
   fx.tl().jump(200);
-  assert.equal(fx.look('peas'), undefined);
+  assert.equal(Boolean(fx.look('peas')), false);
+});
+
+test('an item that comes into the note inside after the rest was drawn gets its look too', async (t) => {
+  const fx = await start(t);
+  await fx.press('tl-open');
+  fx.tl().jump(200);
+  const el = fx.look('peas');
+  const { parentNode } = el;
+  el.remove();
+  fx.tl().inner.show(readInner(fx.ws.inner(), fx.tl().data));
+  fx.tl().paint();
+  assert.equal(Boolean(fx.look('peas')), false);
+  parentNode.append(el);
+  fx.tl().inner.cameLate();
+  fx.tl().paint();
+  assert.equal(Boolean(fx.look('peas')), true);
 });
