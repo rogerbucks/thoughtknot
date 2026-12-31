@@ -599,6 +599,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
   ctx.startShell = () => {};
+  ctx.createRecover = () => ({ open() {}, addTo: () => () => {} });
   ctx.EventSource = class {
     addEventListener() {}
     close() {}

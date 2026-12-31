@@ -152,7 +152,14 @@ A backup is only proven once it has opened without this Mac's Keychain. Do this 
 5. Put the key in that account's Keychain: `recovery-key.mjs store --vault ~/drill-vault`.
 6. Open the vault, compare the record count, and open one attachment:
    `stored-files-cli.mjs open --vault ~/drill-vault --source <sources id> --to ~/Desktop/drill.eml`.
-7. Delete the drill vault and the exported attachment.
+7. Private notes have a passphrase and a recovery key of their own. If you have private notes, open the drill vault in the
+   browser app, press **Unlock Private**, then **Use the recovery key**. Give the key that was shown when you set up
+   private notes, and any new passphrase. It changes only the drill vault.
+8. Delete the drill vault and the exported attachment.
+
+**Forgot the passphrase of your private notes, or lost `private/.vault-key.json`?** Do step 7 in your own vault. The key
+is tried on your notes first, so a wrong key changes nothing. Without the passphrase and the recovery key, private notes
+can't be opened by anyone.
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 

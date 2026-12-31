@@ -14,6 +14,7 @@ import { languageSettings, withStyleNote } from './language-settings.mjs';
 import { getRuntimeInfo } from './mcp-html.mjs';
 import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
+import { askedForKey, recoverPrivateNotes } from './private-recovery.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
@@ -139,16 +140,23 @@ export async function handleHostRoutes(ctx) {
   }
   if (method === 'POST' && pathname === '/api/host/vault/init') {
     const body = await readJsonBody(req);
-    const result = await store.keyRing.initAsync(body.passphrase);
+    const result = await askedForKey(() => store.keyRing.initAsync(body.passphrase));
     sendJson(res, 200, { ...result, status: store.keyRing.status() });
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/vault/unlock') {
     const body = await readJsonBody(req);
-    const status = body.recoveryKey
-      ? store.keyRing.unlockWithRecoveryKey(body.recoveryKey)
-      : await store.keyRing.unlockWithPassphraseAsync(body.passphrase);
+    const status = await askedForKey(() =>
+      body.recoveryKey
+        ? store.keyRing.unlockWithRecoveryKey(body.recoveryKey)
+        : store.keyRing.unlockWithPassphraseAsync(body.passphrase),
+    );
     sendJson(res, 200, { status });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/vault/recover') {
+    const body = await readJsonBody(req);
+    sendJson(res, 200, { status: await askedForKey(() => recoverPrivateNotes(store, body)) });
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/vault/lock') {

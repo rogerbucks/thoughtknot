@@ -1138,6 +1138,7 @@ test('a request to the local page without a signed-in session gets nothing and c
     ['GET', '/api/host/settings'],
     ['GET', '/api/host/external-tokens'],
     ['POST', '/api/host/vault/unlock', { passphrase: PASSPHRASE }],
+    ['POST', '/api/host/vault/recover', { recoveryKey: 'ab'.repeat(32), newPassphrase: PASSPHRASE }],
     ['POST', '/api/host/vault/lock', {}],
     ['POST', '/api/host/import', {}],
     ['POST', '/api/thoughtknot/rpc', { name: 'thoughtknot_get', arguments: { collection: 'items', id: 'roses' } }],

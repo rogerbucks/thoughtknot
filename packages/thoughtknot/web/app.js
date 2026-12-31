@@ -29,6 +29,7 @@ import {
 import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { startShell } from './app-shell-actions.js';
+import { createRecover } from './private-recover.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 
 const state = {
@@ -1830,6 +1831,9 @@ el.authForm.onsubmit = async (ev) => {
   }
 };
 
+const recover = createRecover({ doc: document, api, onOpened: () => loadZone(), tell: setStatus });
+const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
+
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     // What was typed just before the press is saved first.
@@ -1841,7 +1845,8 @@ el.btnVaultLock.onclick = async () => {
   }
   // The file may have been put back since the last look.
   if (state.privateStatus.keyMissing) await refreshStatus();
-  if (state.privateStatus.keyMissing) return void setStatus(state.privateStatus.keyMissing);
+  if (state.privateStatus.keyMissing) return void recover.open({ isKeyFileLost: true });
+  showRecoverButton(state.privateStatus.initialised);
   el.vaultRecovery.hidden = true;
   setVaultError('');
   el.vaultPass.value = '';

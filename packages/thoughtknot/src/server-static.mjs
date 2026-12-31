@@ -111,8 +111,7 @@ export async function readJsonBody(req) {
 }
 
 export function statusForRefusal(code) {
-  if (code === 'locked' || code === 'auth' || code === 'egress_blocked' || code === 'trust' || code === 'forbidden')
-    return 403;
+  if (['locked', 'auth', 'wrong_key', 'egress_blocked', 'trust', 'forbidden'].includes(code)) return 403;
   if (code === 'rate_limited') return 429;
   if (code === 'not_found') return 404;
   if (code === 'too_big') return 413;

@@ -152,3 +152,30 @@ html:has(.tk-nm:not([hidden])) .tk-welcome:not(.is-end) .tk-help-do {
     padding: 12px;
   }
 }
+
+/* Open private notes with the recovery key (#3568). */
+.tk-recover-field {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px;
+}
+
+.tk-recover-field label {
+  font-weight: 600;
+}
+
+.tk-recover-field input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding: 8px 12px;
+  font-size: 16px;
+}
+
+.tk-recover-field p {
+  margin: 0;
+}
+
+.tk-recover .form-error:empty {
+  display: none;
+}
