@@ -1,0 +1,154 @@
+// Requirements: #3345
+// Presenting a note by the moments of its timeline and as a tour, by keyboard, by touch and by itself.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fitIn } from '../web/note-show-view.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const HERE = '/api/core/research';
+const MOMENTS = [
+  { id: 'a', at: 0, name: 'Start' },
+  { id: 'b', at: 1000, name: 'Diary', see: 'diary' },
+  { id: 'c', at: 3000, name: 'Jobs', see: 'jobs' },
+  { id: 'd', at: 5000, name: 'End' },
+];
+const until = async (isSo) => {
+  for (let i = 0; i < 400 && !(await isSo()); i += 1) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(await isSo());
+};
+
+async function withMoments(t) {
+  const fx = await openRealScreen(t);
+  const post = (at, body) => fx.api(`${HERE}${at}`, { method: 'POST', body });
+  await post('/timelines', { id: 'tour', container_id: 'garden', name: 'Tour' });
+  const row = {
+    track_id: 'tour',
+    target_node_id: 'diary',
+    at_ms: 1000,
+    props_json: { fx: { v: 1, id: 'f', name: 'appear' } },
+  };
+  const props = (opacity) => ({ ...row.props_json, opacity });
+  await post('/timeline-cues/change', {
+    create: [
+      { ...row, duration_ms: 0, props_json: props(0) },
+      { ...row, duration_ms: 800, props_json: props(1) },
+    ],
+  });
+  const deltas_json = { v: 1, unit: 'click', moments: MOMENTS };
+  await post('/view-overrides', {
+    target_container_id: 'garden',
+    owner_id: 'app:timeline',
+    persistence: 'saved',
+    deltas_json,
+  });
+  await fx.ws.load();
+  t.after(() => fx.ws.inner().show.stop());
+  const at = () => fx.all().find((el) => el.classList.contains('tk-show-count'))?._text;
+  const key = (name) => fx.pressKey(name, { ctrlKey: false });
+  return Object.assign(fx, { at, key, player: fx.ws.inner().timeline.player });
+}
+
+test('Moments shows the whole note, then plays from one moment to the next, by keyboard', async (t) => {
+  const fx = await withMoments(t);
+  await fx.press('present');
+  await fx.press('present-moments');
+  assert.equal(fx.at(), '1 of 5');
+  await fx.key('ArrowRight');
+  assert.deepEqual([fx.at(), fx.player.currentTimeMs < 1000], ['2 of 5', true]);
+  // A press while it still plays shows how it ends, and the next one goes on.
+  await fx.key('ArrowRight');
+  assert.deepEqual([fx.at(), fx.player.currentTimeMs, fx.player.playing], ['2 of 5', 980, false]);
+  await fx.key('ArrowRight');
+  assert.equal(fx.at(), '3 of 5');
+  fx.player.tick(9000);
+  assert.deepEqual([fx.player.currentTimeMs, fx.player.playing], [2980, false]);
+  await fx.key('ArrowLeft');
+  assert.deepEqual([fx.at(), fx.player.currentTimeMs, fx.player.playing], ['2 of 5', 980, false]);
+  await fx.key('Home');
+  assert.equal(fx.at(), '1 of 5');
+  await fx.key('Escape');
+  assert.equal(fx.ws.inner().show.isOn(), false);
+  assert.equal(fx.hostEl.classList.contains('is-show'), false);
+  assert.equal(fx.all().filter((el) => el.classList.contains('is-show-dim')).length, 0);
+});
+
+test('Tour goes to each item and dims the others, and a press never opens or selects one', async (t) => {
+  const fx = await withMoments(t);
+  await fx.press('present');
+  await fx.press('present-tour');
+  assert.equal(fx.at(), '1 of 3');
+  await fx.key('ArrowRight');
+  const isDim = (id) =>
+    fx
+      .all()
+      .find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root'))
+      .classList.contains('is-show-dim');
+  assert.deepEqual([isDim('jobs'), isDim('diary')], [false, true]);
+  await fx.key('ArrowRight');
+  assert.deepEqual([isDim('jobs'), isDim('diary')], [true, false]);
+  assert.equal(await fx.key('ArrowRight'), true);
+  assert.equal(fx.at(), '3 of 3');
+  // The keys of the note, such as the ones for zoom, do nothing meanwhile.
+  await fx.key('e');
+  assert.equal(fx.ws.getActiveContainerId(), 'garden');
+});
+
+test('by itself it goes on after a while, can be paused, and starts again when it should', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.reset();
+  const fx = await withMoments(t);
+  const show = fx.ws.inner().show;
+  // Chosen before it starts.
+  await fx.press('present');
+  await fx.press('present-auto');
+  await fx.press('present-loop');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  show.start('tour');
+  t.mock.timers.tick(5000);
+  assert.equal(show.at, 1);
+  show.pause(true);
+  t.mock.timers.tick(60_000);
+  assert.equal(show.at, 1);
+  show.pause(false);
+  t.mock.timers.tick(5000);
+  assert.equal(show.at, 2);
+  t.mock.timers.tick(5000);
+  assert.equal(show.at, 0);
+  // Stopped in the middle of a moment, nothing goes on.
+  show.set({ how: 'moments' });
+  show.go(2);
+  assert.equal(fx.player.playing, true);
+  show.go(3);
+  fx.player.tick(100);
+  assert.deepEqual([show.at, fx.player.playing], [3, true]);
+  show.stop();
+  t.mock.timers.tick(60_000);
+  assert.equal(show.isOn(), false);
+  t.mock.timers.reset();
+});
+
+test('only checked items can be shown, and undoing the timeline while presenting it stops', async (t) => {
+  const fx = await withMoments(t);
+  await fx.press('present');
+  await fx.press('present-tour');
+  await fx.press('show-set');
+  await fx.press('present-checked');
+  assert.equal(fx.all().filter((el) => el.classList.contains('is-show-out')).length > 0, true);
+  fx.ws.inner().show.set({ isOnlyChecked: false, how: 'moments' });
+  await fx.api(`${HERE}/timelines/tour`, { method: 'DELETE', body: {} });
+  await fx.ws.load();
+  await until(() => !fx.ws.inner().show.isOn());
+  await fx.press('present');
+  assert.equal(Boolean(fx.byKey('present-moments')), false);
+});
+
+test('an item fills the screen, and a very tall one is shown from its top at a size that can be read', () => {
+  const room = { w: 1440, h: 900 };
+  const small = fitIn({ x: 0, y: 500, w: 500, h: 100 }, room, { isItem: true });
+  assert.equal(small.by, 2.4);
+  assert.ok(Math.abs(small.x + 250 * small.by - 720) < 1);
+  const tall = fitIn({ x: 0, y: 500, w: 1000, h: 5000 }, room, { isItem: true });
+  assert.deepEqual([tall.by, tall.y + 500 * tall.by], [1, 40]);
+  const phone = fitIn({ x: 10, y: 0, w: 370, h: 90 }, { w: 390, h: 844 }, { isItem: true });
+  assert.ok(phone.by <= 1.6 && phone.x + 10 * phone.by >= 0);
+});

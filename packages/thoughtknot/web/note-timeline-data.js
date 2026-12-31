@@ -59,12 +59,12 @@ function tidy({ unit, moments }) {
 
 const triedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
-/** The timeline of a note, or null when it has none. `row` is where its moments are kept, if it has any. */
+/** The timeline of a note, or null when it has none. A sound has a track of its own (#3345), and that isn't it. `row` is where its moments are kept, if it has any. */
 export function timelineOf(ctx, id) {
   const { local } = ctx;
   const tried = local.triedTimelines.get(triedKey(ctx, id));
   if (tried) return tried.track ? { ...tried, ...tidy(tried.deltas) } : null;
-  const track = local.timelines.find((t) => t.container_id === id);
+  const track = local.timelines.find((t) => t.container_id === id && !t.audio_node_id);
   if (!track) return null;
   const row = local.timelineSets.find((r) => r.target_container_id === id) ?? null;
   const cues = local.timelineCues.filter((c) => c.track_id === track.id);
