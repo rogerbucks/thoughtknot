@@ -13,6 +13,7 @@ import {
   wordsAround,
 } from './note-screen-highlights.js';
 import { barButton, isMac, keepFocus, mk, placeBeside, withKeys } from './note-screen-menus.js';
+import { ITEM } from './note-screen-pick.js';
 import { plainWords } from './note-words.js';
 
 /** Below the words, the bar leaves room for the handles, or for those of the device. */
@@ -238,7 +239,8 @@ function draw(ctx, done) {
   const isOpen = placing && placing.node_id === local.activeContainerId;
   let picked = usable(markBy(local, hl.picked));
   // Another note was opened, so it is not on the screen any more.
-  if (picked?.place && shownMark(ctx, picked.id).length === 0) picked = hl.picked = null;
+  const isHere = (id) => [...(ui.treeHost.querySelectorAll?.(ITEM) || [])].some((el) => el.dataset.nodeId === id);
+  if (picked && !isHere(picked.node_id)) picked = hl.picked = null;
   // While it is being saved it is not in the list yet, and then it stays picked.
   if (!isOpen) hl.placing = null;
   let buttons = [];

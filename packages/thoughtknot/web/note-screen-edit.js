@@ -1,6 +1,15 @@
 // Changing the words of a note where they are read (#3374). The words are typed in an ordinary text box that takes the
 // place of the drawn ones. They are saved while the user types, and all of it is one step of Undo.
 
+import {
+  bindBoxMarks,
+  marksToSave,
+  paintMarks,
+  readAgain,
+  startMarks,
+  takeMarks,
+  takeTheirs,
+} from './note-screen-edit-marks.js';
 import { markButtons } from './note-screen-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
@@ -41,13 +50,15 @@ function say(edit, message, buttons = []) {
 }
 
 /** Someone else changed the same words. Nothing is written until the user has chosen. */
-function askWhich(edit, theirs) {
+function askWhich(ctx, edit, theirs) {
   const { doc } = edit;
   edit.theirs = theirs;
   const text = readWords(theirs, edit.key);
   const pick = (words) => () => {
     Object.assign(edit, { node: theirs, theirs: null, saved: text });
     edit.box.value = words();
+    if (edit.box.value === text) takeTheirs(ctx, edit, theirs);
+    paintMarks(edit);
     fit(edit);
     edit.box.focus();
     say(edit, '');
@@ -60,31 +71,60 @@ function askWhich(edit, theirs) {
   ]);
 }
 
-/** Writes the words once. If only something else in the note changed since, they go on top of that. */
-async function write(ctx, edit, again = true) {
-  const words = edit.box.value;
-  if (words === edit.saved || edit.theirs) return;
+/** Sends the words, and where the highlights in them are now, in one go. */
+async function send(ctx, edit, words, changes) {
+  const door = ctx.inOwnStep(edit.step);
+  const patch = words === edit.saved ? {} : { content_json: withWords(edit.node, edit.key, words) };
+  const { rev } = edit.node;
   const at = `${edit.base}/nodes/${encodeURIComponent(edit.id)}`;
-  const body = { expected_rev: edit.node.rev, patch: { content_json: withWords(edit.node, edit.key, words) } };
+  const out = changes
+    ? await door(`${edit.base}/marks`, {
+        method: 'POST',
+        body: { node_id: edit.id, expected_rev: rev, ...patch, ...changes },
+      })
+    : await door(at, { method: 'PATCH', body: { expected_rev: rev, patch } });
+  Object.assign(edit, { node: out.node, saved: words, changed: true });
+  if (changes) takeMarks(ctx, edit, out.marks, words);
+  if (ctx.coreBase() === edit.base) keep(ctx, out.node);
+}
+
+/** After a save that was refused, finds out what changed since. Returns whether it can be tried again. */
+async function catchUp(ctx, edit, words, err) {
+  const { node } = await ctx
+    .userApi()(`${edit.base}/nodes/${encodeURIComponent(edit.id)}`)
+    .catch(() => ({}));
+  if (!node) throw err;
+  const marks = await readAgain(ctx, edit);
+  const isMoved = node.rev !== edit.node.rev;
+  const key = isMoved ? partIn(edit.node, node, edit.key, edit.saved, words) : edit.key;
+  if (!key) throw new Error('This note was rearranged somewhere else.', { cause: err });
+  edit.key = key;
+  const theirs = isMoved ? readWords(node, key) : edit.saved;
+  takeMarks(ctx, edit, marks, theirs);
+  // The answer to a save can get lost on the way back, and then the words are there already.
+  if (isMoved && theirs === words) Object.assign(edit, { saved: words, changed: true });
+  else if (theirs !== edit.saved) return void askWhich(ctx, edit, node);
+  edit.node = node;
+  return true;
+}
+
+/** Writes the words once. If only something else in the note changed since, they go on top of that. */
+async function write(ctx, edit, tries = 2, why = '') {
+  const words = edit.box.value;
+  const isNew = words !== edit.saved;
+  const changes = marksToSave(edit, words);
+  if ((!isNew && !changes) || edit.theirs) return;
+  // Words are never held up by a highlight, so the last try is for the words alone.
+  const isAlone = tries === 0;
+  if (isAlone && changes) edit.refused = why;
+  if (isAlone && !isNew) return;
   try {
-    const { node } = await ctx.inOwnStep(edit.step)(at, { method: 'PATCH', body });
-    Object.assign(edit, { node, saved: words, changed: true });
-    if (ctx.coreBase() === edit.base) keep(ctx, node);
+    await send(ctx, edit, words, isAlone ? null : changes);
   } catch (err) {
-    const { node } = await ctx
-      .userApi()(at)
-      .catch(() => ({}));
-    if (!node || node.rev === edit.node.rev) throw err;
-    const key = partIn(edit.node, node, edit.key, edit.saved, words);
-    if (!key) throw new Error('This note was rearranged somewhere else.', { cause: err });
-    edit.key = key;
-    const theirs = readWords(node, key);
-    // The answer to a save can get lost on the way back, and then the words are there already.
-    if (theirs === words) return void Object.assign(edit, { node, saved: words, changed: true });
-    if (theirs !== edit.saved) return askWhich(edit, node);
-    edit.node = node;
-    if (!again) throw err;
-    await write(ctx, edit, false);
+    const wasRev = edit.node.rev;
+    if (!(await catchUp(ctx, edit, words, err))) return;
+    if (isAlone || (!changes && edit.node.rev === wasRev)) throw err;
+    await write(ctx, edit, tries - 1, err.message);
   }
 }
 
@@ -95,6 +135,8 @@ function fit({ box }) {
   box.style.height = `${box.scrollHeight}px`;
 }
 
+const wentToo = (n) => (n > 0 ? `${n === 1 ? '1 highlight' : `${n} highlights`} went with the words you deleted.` : '');
+
 /** Leaves the box, and saves what is not saved yet. Words that can't be saved stay on the screen, above the note. */
 export async function stopEditing(ctx) {
   const { local } = ctx;
@@ -103,6 +145,7 @@ export async function stopEditing(ctx) {
   local.editing = null;
   clearTimeout(edit.timer);
   Object.assign(edit.box, { readOnly: true, oninput: null });
+  edit.isEnding = true;
   local.closing = edit;
   let isClosed;
   edit.closed = new Promise((resolve) => (isClosed = resolve));
@@ -128,14 +171,17 @@ export async function stopEditing(ctx) {
   // First from what is here, because the notes can't be read again either when there is no connection.
   if (why || !edit.isWanted) ctx.renderStage();
   if (edit.changed || why) await ctx.loadStage();
-  if (!edit.changed) return;
+  const refused = edit.refused && !why ? `A highlight was not saved. ${edit.refused}` : '';
+  if (!edit.changed) return void (refused && ctx.setStatus(refused));
   await ctx.onChecked().catch(() => {});
   if (why) return;
   const lost = edit.wasChecked && nodeOf(local, edit.id)?.trust_status !== 'official';
   showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
-    message: lost ? 'Saved. It needs checking again.' : 'Saved.',
+    message: [lost ? 'Saved. It needs checking again.' : 'Saved.', wentToo(edit.marks.lost()), refused]
+      .filter(Boolean)
+      .join(' '),
     onUndo: undoThis(ctx, { entry: `step/${edit.step}` }),
     durationMs: SHOWN_MS,
   });
@@ -206,8 +252,23 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   const line = mk(doc, 'div', 'tk-edit-line');
   line.setAttribute('role', 'status');
   const done = barButton(doc, { key: 'edit-done', label: 'Done', text: 'Done', run: () => void leave(ctx) });
-  frame.append(box, markButtons(doc, box), done, line);
-  const edit = { doc, id, key: part, frame, box, line, node, saved: stored, base: ctx.coreBase(), step: ctx.newStep() };
+  const field = mk(doc, 'div', 'tk-edit-field');
+  const back = mk(doc, 'div', 'tk-edit-back');
+  back.setAttribute('aria-hidden', 'true');
+  field.append(back, box);
+  const edit = {
+    doc,
+    back,
+    id,
+    key: part,
+    frame,
+    box,
+    line,
+    node,
+    saved: stored,
+    base: ctx.coreBase(),
+    step: ctx.newStep(),
+  };
   Object.assign(edit, { wasChecked: node.trust_status === 'official', changed: false, last: Promise.resolve() });
   // One at a time, so that each save starts from what the one before it wrote.
   edit.save = () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));
@@ -221,11 +282,18 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     }
   };
   edit.saveNow = saveNow;
-  box.oninput = () => {
-    fit(edit);
+  const soon = () => {
+    paintMarks(edit);
     clearTimeout(edit.timer);
     edit.timer = setTimeout(saveNow, PAUSE_MS);
   };
+  box.oninput = (ev) => {
+    edit.typed(ev);
+    fit(edit);
+    soon();
+  };
+  startMarks(ctx, edit, tried);
+  frame.append(field, markButtons(doc, box, bindBoxMarks(ctx, edit, soon)), done, line);
   // A button in the box must not take the focus, or the box would close before the button is pressed.
   frame.addEventListener('mousedown', (ev) => ev.target.closest('button') && ev.preventDefault());
   // Presses in the box are for the words, and not for the item around it.
@@ -238,15 +306,18 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   });
   place.put(frame);
   local.editing = edit;
+  Object.assign(local.hl, { picked: null, chosen: null, placing: null });
+  ctx.drawMarks();
   ctx.ui.itemBar.hidden = true;
   box.focus({ preventScroll: true });
   const cursor = at === null ? box.value.length : placeInWords(box.value, at);
   box.setSelectionRange(cursor, cursor);
   fit(edit);
+  paintMarks(edit);
   box.scrollIntoView?.({ block: 'nearest' });
   warnShared(ctx, node);
   const isNew = again === newPart(node);
-  if (from && !isNew && stored !== tried.saved && stored !== words) askWhich(edit, node);
+  if (from && !isNew && stored !== tried.saved && stored !== words) askWhich(ctx, edit, node);
   else if (from) void saveNow();
   return true;
 }

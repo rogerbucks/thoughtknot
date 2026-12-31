@@ -436,8 +436,13 @@
 
 .tk-edit-marks {
   display: flex;
-  flex: 1;
+  /* On a phone the buttons take a row of their own, with Done under them. */
+  flex: 1 1 308px;
   flex-wrap: wrap;
+}
+
+.tk-edit > [data-k='edit-done'] {
+  margin-left: auto;
 }
 
 .tk-edit-was {
@@ -466,6 +471,43 @@
   outline: none;
 }
 
+/* The highlights lie behind the words of the box, which have to break into lines in the same places (#3377). */
+.tk-edit-field {
+  display: grid;
+  width: 100%;
+}
+
+.tk-edit-field > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.tk-edit-back {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 2px solid transparent;
+  overflow: hidden;
+  color: transparent;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: pre-wrap;
+}
+
+.tk-edit-field .tk-edit-box {
+  position: relative;
+}
+
+.tk-hl-back {
+  border-bottom: 2px solid color-mix(in srgb, var(--hl) 65%, var(--tk-ink));
+  background: color-mix(in srgb, var(--hl) 30%, var(--tk-card));
+  color: transparent;
+}
+
 .tk-edit-line {
   display: flex;
   flex-basis: 100%;
@@ -488,26 +530,31 @@
 
 /* Highlights on words (#3377). The line under the words shows them without the colour too. */
 .tk-hl,
+.tk-hl-back,
 .tk-mark-bar [data-color] {
   --hl: #eab308;
 }
 
 .tk-hl[data-color='green'],
+.tk-hl-back[data-color='green'],
 .tk-mark-bar [data-color='green'] {
   --hl: #22c55e;
 }
 
 .tk-hl[data-color='blue'],
+.tk-hl-back[data-color='blue'],
 .tk-mark-bar [data-color='blue'] {
   --hl: #3b82f6;
 }
 
 .tk-hl[data-color='pink'],
+.tk-hl-back[data-color='pink'],
 .tk-mark-bar [data-color='pink'] {
   --hl: #ec4899;
 }
 
 .tk-hl[data-color='orange'],
+.tk-hl-back[data-color='orange'],
 .tk-mark-bar [data-color='orange'] {
   --hl: #f97316;
 }

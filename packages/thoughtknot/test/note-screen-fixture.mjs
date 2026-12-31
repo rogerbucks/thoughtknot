@@ -43,7 +43,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
   const refreshed = [];
   /** `before` runs before each request, and throwing in it is a server that can't be reached. */
   /** `afterChange` runs once, after the next edit is saved and before the screen hears of it. */
-  const fx = { device: null, before: null, afterChange: null, zone: 'research' };
+  const fx = { device: null, before: null, afterChange: null, after: null, zone: 'research' };
   /** The real routes, as the user or as an assistant. */
   const serve =
     (user) =>
@@ -62,6 +62,8 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
         fx.afterChange = null;
         await next();
       }
+      // Throwing in it is an answer that gets lost on the way back.
+      await fx.after?.(method);
       const answer = JSON.parse(text || '{}');
       if (status >= 400) throw new Error(answer.error?.message || answer.message || String(answer.error));
       return url.pathname.endsWith('/bin') ? { ...answer, backups: ['~/copies'] } : answer;
