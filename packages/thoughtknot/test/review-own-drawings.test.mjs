@@ -23,9 +23,9 @@ test('your own drawing does not wait in Review, and one that an assistant made o
     return Array.from(needsCheck, ({ rec }) => rec.id);
   };
   const beds = repo.createNode({ role: 'element', kind: 'note', title: 'Garden beds', topic: 'garden' }, YOU).id;
-  const draw = (ctx) => {
+  const draw = (ctx, more = {}) => {
     const strokes = [{ path_json: [[0, 0], [9, 9]], color: '#000000', width: 2 }]; // prettier-ignore
-    return createObjectAttachedInk(repo.studioDb, repo, { target_id: beds, strokes }, ctx).edge;
+    return createObjectAttachedInk(repo.studioDb, repo, { target_id: beds, strokes, ...more }, ctx).edge;
   };
   const own = draw(YOU);
   assert.deepEqual(waiting(), []);
@@ -36,4 +36,14 @@ test('your own drawing does not wait in Review, and one that an assistant made o
   assert.deepEqual(waiting(), [theirs.id]);
   updateEdge(repo.studioDb, own.id, again.rev, { anchor_space: 'element' }, AI);
   assert.deepEqual(waiting().sort(), [own.id, theirs.id].sort());
+  // An assistant can add a line to a drawing of the user's and leave its link alone.
+  const shared = draw(YOU);
+  draw(YOU, { ink_node_id: shared.from_id });
+  assert.ok(!waiting().includes(shared.id));
+  draw(AI, { ink_node_id: shared.from_id });
+  assert.ok(waiting().includes(shared.id));
+  // The app in the browser and in Antigravity draws with the tools of the window, under its name.
+  for (const actorId of ['app-window', 'app-window/:signed-in', 'app-window/mac']) {
+    assert.ok(!waiting().includes(draw({ ...AI, actorId }).id), actorId);
+  }
 });
