@@ -264,7 +264,8 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
     privateNotes.ended();
-    openAuthDialog();
+    // The page was emptied when Private closed, and only a recording is still in it. That says where to sign in.
+    if (el.authDialog.isConnected !== false) openAuthDialog();
   }
   if (!res.ok && res.status !== 202) {
     const err = new Error(data.error || `Request failed (${res.status})`);

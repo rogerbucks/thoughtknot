@@ -170,13 +170,18 @@ export function createUnsent() {
     place(doc);
   }
 
+  /** The sign beside the title says no more about it than its row does. */
+  function tellSign({ saving, key, file, why, isPrivate }) {
+    saving?.refused(key, isPrivate && !isPrivateOpen ? say('closed') : say('notStored', { name: file.name, why }));
+  }
+
   /** Keeps a file that could not be sent. `again` sends it, and `isOnly` says that it is nowhere else. */
   function hold({ doc, file, why, isPrivate = false, isOnly = false, saving = null, again }) {
     // The user still has what was dropped. Nothing private stays in the page when Private is closed.
     if (isPrivate && !isPrivateOpen && !isOnly) return;
     const one = { doc, file, why, isPrivate, isOnly, saving, again, key: {} };
     held.add(one);
-    saving?.refused(one.key, say('notStored', { name: file.name, why }));
+    tellSign(one);
     update(doc);
     show(doc);
     redraw(one);
@@ -218,7 +223,11 @@ export function createUnsent() {
       if (isOpen === isPrivateOpen) return;
       isPrivateOpen = isOpen;
       for (const one of [...held]) if (!isOpen && one.isPrivate && !one.isOnly) letGo(one);
-      for (const one of held) if (one.isPrivate) redraw(one);
+      for (const one of held) {
+        if (!one.isPrivate) continue;
+        tellSign(one);
+        redraw(one);
+      }
     },
     /** Resolves when nothing is left. Recordings are ended first. */
     async allOver() {

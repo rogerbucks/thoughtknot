@@ -99,13 +99,15 @@ test('a dropped file that is refused is not kept, one that got no answer is, and
 test('a private recording is not named or saved while Private is closed, and a dropped file leaves the page', () => {
   const page = makePage();
   const files = createUnsent();
-  const one = { doc: page.doc, why: 'It is locked.', isPrivate: true, again: async () => {} };
+  const saving = createSaveState();
+  const one = { doc: page.doc, saving, why: 'It is locked.', isPrivate: true, again: async () => {} };
   files.hold({ ...one, file: voice('Diary.webm'), isOnly: true });
   files.hold({ ...one, file: voice('Scan.pdf') });
   assert.match(page.words(), /Diary.*Anyone who can use the device.*Scan/s);
   files.privateIs(false);
   assert.doesNotMatch(page.words(), /Diary|Scan/);
   assert.match(page.words(), /recording from Private is not stored yet/);
+  assert.match(saving.why(), /^A recording from Private/, 'the sign does not name it either');
   assert.equal(Boolean(page.button('save')), false);
   files.hold({ ...one, file: voice('Later.pdf') });
   assert.doesNotMatch(page.words(), /Later/);
@@ -272,4 +274,9 @@ test('both apps store a recording before Private locks and before signing out', 
   for (const name of ['app.js', 'mcp-app.js'])
     for (const at of ['/api/host/vault/lock', '/api/auth/logout'])
       assert.equal(before(at, read(name)), true, `${name} ${at}`);
+  // A lock from another window starts the page again only when nothing is left.
+  assert.match(
+    read('app.js'),
+    /isAtWork: \(\) => unsent\.isBusy\(\) \|\| isAtWork\(\),\s+files: \(\) => unsent\.allOver\(\),/,
+  );
 });
