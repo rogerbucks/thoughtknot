@@ -225,7 +225,9 @@ function draw(all) {
       return { one, by, isShown, room: roomOf(one.el.parentElement), least: isShown ? 0 : min(by, leastOf(one.el)) };
     });
   const moved = seen.filter(
-    ({ one, room, by, isShown }) => one.w && (room !== one.room || by !== one.by || isShown !== one.isShown),
+    // One that is on another slide has no room now, and waits as it is until its own slide shows.
+    ({ one, room, by, isShown }) =>
+      one.w && !(isShown && room <= 0) && (room !== one.room || by !== one.by || isShown !== one.isShown),
   );
   for (const { one, room, least, by, isShown } of moved) {
     const { el, w } = one;
