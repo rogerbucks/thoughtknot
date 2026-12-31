@@ -92,7 +92,9 @@ export class RowNames {
       // Names of names would get longer with each step.
       const names = parts.slice(0, MOST_NAMES).map((one) => (isRef(one) ? this.about(one, step).name : one));
       const all = joined(names.filter(Boolean));
-      return all.length > LONGEST_NAME || parts.length > MOST_NAMES ? `${all.slice(0, LONGEST_NAME)}…` : all || null;
+      return all.length > LONGEST_NAME || parts.length > MOST_NAMES
+        ? `${[...all].slice(0, LONGEST_NAME).join('')}…`
+        : all || null;
     }
     return choiceWords(column, value).replace(/\s+/g, ' ').trim() || null;
   }
@@ -216,7 +218,10 @@ export class RowNames {
       if (this.about(ref).state === 'gone') throw new Refusal('not_found', 'The row that this points to is not there.');
       if (this.isRound(ref, at)) throw new Refusal('precondition', ROUND);
     }
-    return this.fitted(column, value, at);
+    const out = this.fitted(column, value, at);
+    if (out !== value && out?.length > LIMITS.cell && hasRef(out))
+      throw new Refusal('schema', 'Those are too many links for one cell.');
+    return out;
   }
 }
 

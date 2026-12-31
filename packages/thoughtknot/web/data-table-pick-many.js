@@ -7,6 +7,7 @@ import { cellOf, isRef, joined, namesIn, partsOf } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataPickMany', {
+  already: '{name} is in the cell already.',
   dropped: 'No row in {table} is called "{typed}", so it was not added.',
   droppedMany: 'More than one row in {table} is called "{typed}", so it was not added. Pick one in the list.',
 });
@@ -20,8 +21,9 @@ export const chosenIn = (raw, about) =>
 /** What to save. A row that is made along with the link is still only a name. */
 export function fromMany({ chosen, raw }) {
   const value = cellOf(chosen.map(({ ref, name }) => ref ?? name));
-  if (value === (raw ?? null)) return null;
   const made = chosen.filter((one) => one.add);
+  // The words of a new row can be in the cell already.
+  if (value === (raw ?? null) && made.length === 0) return null;
   const names = chosen.filter((one) => one.ref).map(({ ref, name }) => [ref, name]);
   const more = { before: made.flatMap((one) => one.before), added: joined(made.map((one) => one.name)) };
   return { value, names, ...(made.length > 0 ? more : {}) };
@@ -68,6 +70,7 @@ export function manyIn(ctx, own, { title, ask, toAdd }) {
       const isClear = free.length > 0 && free[0].name !== free[1]?.name;
       const one = isClear ? free[0] : count === 0 ? toAdd(words, first) : null;
       if (one) put(one);
+      else if (free.length === 0 && rows.length > 0) ctx.setStatus(say('already', rows[0]));
       else drop(words, exact || count);
     } catch {
       put({ words, name: words });

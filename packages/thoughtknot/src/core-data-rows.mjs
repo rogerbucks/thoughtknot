@@ -170,6 +170,9 @@ export function whose({ ctx, isUser }, writer) {
 
 const sizeOfAll = ({ set, was }) => [...set, ...was].reduce((sum, value) => sum + sizeOf(value), 0);
 
+/** Whether a value is left alone. The words in a cell of links can name a row that was made in the same call. */
+const isKept = ({ kind }, value, was) => value === was && (kind !== 'link' || isAllRefs(value));
+
 export function changeRows(run, work, { columns, rows, unique }) {
   const cols = run.columnsOf(work, columns);
   const changes = readChanges(rows, cols.length);
@@ -182,7 +185,7 @@ export function changeRows(run, work, { columns, rows, unique }) {
   const answer = { changed: 0, clashes: [], merged: [], removed: [], missing: [], already: [] };
   // All of them before the first is saved, so that a table that links to itself is read once.
   const stored = changes.map(({ row, set, was }) =>
-    set.map((value, i) => (value === was[i] ? value : work.stored(cols[i], value, row, was[i]))),
+    set.map((value, i) => (isKept(cols[i], value, was[i]) ? value : work.stored(cols[i], value, row, was[i]))),
   );
   for (const [at, { row, set: typed, was }] of changes.entries()) {
     const there = work.row(row);
@@ -197,7 +200,8 @@ export function changeRows(run, work, { columns, rows, unique }) {
       const { col } = column;
       const now = there[col];
       const set = stored[at][i];
-      if (typed[i] === was[i] || set === was[i] || (set === now && !isGone)) return;
+      if ((typed[i] === was[i] && (set === was[i] || now !== was[i])) || set === was[i] || (set === now && !isGone))
+        return;
       if (isGone) {
         work.clash({ row, col, stands: now, other: set, base: was[i] });
         return;

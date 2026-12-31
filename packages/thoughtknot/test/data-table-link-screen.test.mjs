@@ -309,3 +309,22 @@ test('Enter before the rows are there is about the words typed so far', async (t
   assert.equal(fx.text(2, 'Firm'), 'Acme, cable, Nobody');
   assert.equal(await fx.names(), 4);
 });
+
+test('a word that is in the cell can be added as a row, with one link and with several', async (t) => {
+  const one = await openLinked(t);
+  await one.link();
+  let box = await edit(one, 2);
+  await one.key(box, 'ArrowDown');
+  assert.deepEqual(options(one), ['Add "Nobody" to Firms']);
+  await one.key(box, 'Enter');
+  await settle();
+  assert.equal((await one.read()).at(2).c_2, `tk-row:${one.firms}:4`);
+  const fx = await openSeveral(t, (firms) => `tk-row:${firms}:1\nDune`);
+  box = await edit(fx, 0);
+  const add = fx.all(fx.table()).find((el) => el.getAttribute?.('role') === 'option' && el.children[0]._text?.startsWith('Add "Dune"')); // prettier-ignore
+  add.onclick({ stopPropagation() {} });
+  await settle();
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(await fx.first(), '#1\n#4');
+});

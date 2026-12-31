@@ -146,7 +146,7 @@ export function openBox(view, td, { i, row, field }) {
     if (pick && (isBack || stays(ctx, field, raw, pick, useRow))) return void (draft || letGo());
     if (out.unsure) ctx.setStatus(out.unsure);
     const { raw: was } = edit.was;
-    if (out.value === (was ?? null)) {
+    if (out.value === (was ?? null) && !out.before) {
       model.drafts.delete(`${row.row}/${field.id}`);
       letGo();
       return void view.fill(i, field);

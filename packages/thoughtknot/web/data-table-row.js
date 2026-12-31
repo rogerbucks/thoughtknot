@@ -149,7 +149,7 @@ function valueLine(view, row, field) {
         noteNames(model, out);
         if (out.unsure) ctx.setStatus(out.unsure);
         const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
-        if (out.value !== was)
+        if (out.value !== was || out.before)
           void saveCell(ctx, model, {
             row: row.row,
             field,

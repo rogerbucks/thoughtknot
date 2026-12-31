@@ -458,7 +458,8 @@ Each screen comes to the browser and the Antigravity app together.
 - No update of the vault.
 - Known and small: a cell holds about 200 links at most. One without a name becomes its number, such as `#5`, when the column
   becomes text. A change to text that would make a cell too long is refused. A row that is named by its links shows the first
-  ten names, and 300 characters. Sorting and filtering go by the names as they stand in the cell.
+  ten names, and 300 characters, also where links to it become text. In the panel of a row the list can lie over the button
+  that closes the panel, and at 200% text the panel can lie over a message. Sorting and filtering go by the names as they stand in the cell.
 
 ### Notes for the build
 

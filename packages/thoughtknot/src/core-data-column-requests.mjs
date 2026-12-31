@@ -197,7 +197,7 @@ function refit(run, work, column) {
     if (longest > LIMITS.cell)
       throw new Refusal(
         'precondition',
-        `A cell would have more than ${LIMITS.cell} characters. Take some links out first.`,
+        `A cell, here or in the Bin, would have more than ${LIMITS.cell} characters. Take some links out first.`,
       );
   });
   if (done.size > 0) work.edited(done, new Set([column.col]));
