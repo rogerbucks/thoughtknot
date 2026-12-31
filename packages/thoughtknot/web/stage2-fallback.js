@@ -78,6 +78,8 @@ export function createStage2LocalState() {
     showsOrder: new Set(),
     beforeCalm: null,
     pivotAt: new Map(),
+    places: new Map(),
+    placesDrawn: new Map(),
     foldedGroups: new Set(),
     wantEmbed: null,
     formulaDrafts: new Map(),

@@ -4,6 +4,7 @@
 import { Mistake, isEmptyValue } from './field-values.js';
 import { dataOf, extractUnifiedBlocks, formatDataValue, isMediaBlockPrivacyBlocked } from './multimedia-block-view.js';
 import { readEmbed } from './note-embed-line.js';
+import { isLive, placeNow, screenOf } from './note-embed-places.js';
 import { fieldsFor, inWords, nameFields, rawOf } from './note-fields-data.js';
 import { columnsOf, inOrder, matching } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
@@ -129,9 +130,14 @@ function withShown(job, text, inside) {
     .trim();
 }
 
-function shownPlace(job, { id, as }, inside) {
-  const { ctx, raw, left, zone } = job;
-  const node = raw.nodesById.get(id);
+function shownPlace(given, { id, as, kept }, inside) {
+  const got = placeNow(given.ctx, { id, kept });
+  // One that shows another version than the note has now is copied as it shows.
+  const isOther = Boolean(got?.node) && !isLive(got);
+  const ctx = isOther ? screenOf(given.ctx, got) : given.ctx;
+  const job = isOther ? { ...given, ctx, raw: buildMaps(ctx.local) } : given;
+  const { raw, left, zone } = job;
+  const node = (kept && !isOther) || got?.state === 'gone' ? null : raw.nodesById.get(id);
   if (!node || node.deleted_at) {
     left.gone += 1;
     return '*Something that was shown here is not there now.*';
