@@ -38,6 +38,8 @@ is a setting, **Settings › Appearance › Accessibility view**, which is off f
 - Accessibility view starts at 100%.
 - A size set from a script needs it by hand: `calc(12px * var(--tk-text-scale, 1))`.
 - A box with words in it has no fixed height. Use `min-height`, and let words wrap. Never cut them off.
+- A bar at the foot of a phone takes a second row when its words need it. It never goes sideways, so every button is seen.
+- A message stands under the bar of the note (`--note-bar`), so it never covers a button of that bar.
 - Try each screen at 200%, at 390 px and 1440 px wide.
 - Words on a map, or drawn in a chart, keep their size. Give them a zoom, or the same facts in a table.
 

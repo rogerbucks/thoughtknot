@@ -197,9 +197,9 @@ button:disabled {
 }
 
 .tool.active {
-  background: #0284c7;
-  border-color: #38bdf8;
-  color: #fff;
+  background: var(--tk-brand);
+  border-color: var(--tk-brand);
+  color: var(--tk-on-brand);
 }
 
 .inline-label {
