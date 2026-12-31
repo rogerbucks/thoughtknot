@@ -296,3 +296,33 @@ test('a drawing in the note inside is drawn by its own timeline, and is itself a
   await fx.press('tl-close');
   assert.equal(parts(), 0);
 });
+
+test('a held key moves where the note inside begins at each press, also before the panel is drawn again', async (t) => {
+  const { tl, press, byKey } = await start(t);
+  await press('tl-open');
+  await press('tl-details');
+  const bar = byKey('tl-n-beds');
+  const right = { key: 'ArrowRight', preventDefault() {}, stopPropagation() {} };
+  for (const _ of [1, 2, 3]) bar.onkeydown(right);
+  await until(() => tl().data.inner[0].at === 300);
+});
+
+test('on dates the way a note inside runs can be chosen, and nothing is left of one that is gone', async (t) => {
+  const fx = await start(t);
+  const { tl, press, ws, byKey } = fx;
+  const own = { owner_id: 'app:timeline', persistence: 'saved' };
+  await post(fx, 'view-overrides', { target_container_id: 'garden', ...own, deltas_json: { v: 1, unit: 'date', inner: { beds: { how: 'press' } } } }); // prettier-ignore
+  await ws.load();
+  await press('tl-open');
+  ws.inner().selectItem('beds');
+  assert.ok(byKey('tl-inner-press'));
+  await press('tl-close');
+  await fx.api(`${HERE}/timelines/track-beds`, { method: 'DELETE', body: {} });
+  await ws.load();
+  assert.deepEqual(tl().data.inner, []);
+  await fx.api(`${HERE}/timelines/track-garden`, { method: 'DELETE', body: {} });
+  let sounds = 'old';
+  tl().sounds.show = (data) => (sounds = data);
+  await ws.load();
+  assert.deepEqual([tl().data, sounds], [null, null]);
+});

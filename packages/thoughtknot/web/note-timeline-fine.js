@@ -98,7 +98,8 @@ export function bindMoving({ ui, local }, tl) {
   const chosen = (ev) => {
     if (!tl.isMoving || !tl.isFine || !local.timelineOpen || !tl.data || tl.data.days) return null;
     const item = tl.chosenItem();
-    return item?.el.contains(ev.target) ? item : null;
+    // A drawing has no element of its own to drag.
+    return item?.el?.contains(ev.target) ? item : null;
   };
   const take = (ev) => {
     ev.preventDefault();

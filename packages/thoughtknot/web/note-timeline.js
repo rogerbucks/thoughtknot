@@ -10,7 +10,7 @@ import { renderEdit } from './note-timeline-edit.js';
 import { spanOf } from './note-timeline-drag.js';
 import { bindMoving } from './note-timeline-fine.js';
 import { renderClosed, renderHead, timeWords } from './note-timeline-head.js';
-import { createInner, readInner } from './note-timeline-inner.js';
+import { createInner, readInner, renderInnerChoice } from './note-timeline-inner.js';
 import { keepInSight, pickedDrawing, titleOf } from './note-timeline-ink.js';
 import { bindPaint } from './note-timeline-paint.js';
 import { endPress, liftButtons, showPress } from './note-timeline-press.js';
@@ -245,7 +245,10 @@ function drawPanel(ctx) {
     const panel = mk(doc, 'section', `tk-tl${tl.isDetails ? ' has-details' : ''}`);
     panel.setAttribute('aria-label', 'Timeline');
     const rows = renderRows(ctx, tl);
-    panel.append(renderHead(ctx, tl), (tl.data.days ? renderDays : renderEdit)(ctx, tl), rows);
+    const edit = (tl.data.days ? renderDays : renderEdit)(ctx, tl);
+    const item = tl.data.days && tl.chosenItem();
+    if (item) edit.append(...renderInnerChoice(ctx, tl, item));
+    panel.append(renderHead(ctx, tl), edit, rows);
     host.append(panel);
     moveHeads(ctx, tl);
   });
@@ -307,7 +310,10 @@ export function showTimeline(ctx, note, canHold) {
     tl.inner.forgetTurns();
   }
   // It can be undone while it plays, and then there is no end to stop at.
-  if (!tl.data) tl.halt();
+  if (!tl.data) {
+    tl.halt();
+    tl.sounds.show(null);
+  }
   tl.player.cues = tl.data?.cues ?? [];
   // The playhead can go past the end, because that is where the next effect may have to be.
   tl.player.lengthMs = tl.data ? spanOf(tl.data) : 0;
@@ -320,6 +326,7 @@ export function showTimeline(ctx, note, canHold) {
 export function afterItems(ctx) {
   const { timeline: tl } = ctx;
   tl.shown.clear();
+  const hadInner = tl.data?.inner?.length > 0;
   const inner = readInner(ctx, tl.data);
   if (tl.data) {
     tl.data = { ...onDates(ctx, tl.noteId, timelineOf(ctx, tl.noteId), inner), inner };
@@ -328,7 +335,7 @@ export function afterItems(ctx) {
   }
   tl.inner.show(inner);
   tl.paint();
-  if (ctx.local.timelineOpen || (tl.data && inner.length > 0)) drawPanel(ctx);
+  if (ctx.local.timelineOpen || (tl.data && (hadInner || inner.length > 0))) drawPanel(ctx);
   ctx.show?.again();
 }
 

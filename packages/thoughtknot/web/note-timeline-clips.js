@@ -73,7 +73,8 @@ export function renderInnerRow(ctx, tl, one, span) {
   movable(ctx, tl, bar, {
     at: one.at,
     room: { least: -one.at, most: Infinity },
-    save: (by) => setInner(tl, one.id, { at: Math.max(0, one.at + by) }),
+    // From where it is by then, because a key that is held saves many times.
+    save: (by) => setInner(tl, one.id, (was) => ({ at: Math.max(0, (was.at ?? one.at) + by) })),
     press: () => {
       ctx.selectItem?.(one.id);
       tl.jump(one.at);

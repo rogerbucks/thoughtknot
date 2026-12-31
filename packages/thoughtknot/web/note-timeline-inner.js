@@ -68,12 +68,13 @@ export function readInner(ctx, outer) {
   });
 }
 
-/** Saves how a note inside runs. What a newer app keeps about it stays. */
-export const setInner = (tl, id, patch, message = null) =>
-  tl.change(
-    (now) => now && { set: { inner: { ...now.deltas.inner, [id]: { ...now.deltas.inner?.[id], ...patch } } } },
-    message,
-  );
+/** Saves how a note inside runs. `make` gets how it is kept now. What a newer app keeps about it stays. */
+export const setInner = (tl, id, make, message = null) =>
+  tl.change((now) => {
+    if (!now) return null;
+    const was = now.deltas.inner?.[id] ?? {};
+    return { set: { inner: { ...now.deltas.inner, [id]: { ...was, ...make(was) } } } };
+  }, message);
 
 /** Where the timeline of a note inside is, while the one around it is at `ms`. */
 export function innerTime({ how, at, long }, ms) {
@@ -324,7 +325,7 @@ export function renderInnerChoice({ doc }, tl, item) {
   const list = mk(doc, 'div', 'tk-tl-choices');
   list.append(mk(doc, 'span', 'tk-tl-label', say('own')));
   for (const how of waysFor(tl.data, one.data.unit)) {
-    const run = () => void setInner(tl, one.id, { how }, say('set', { way: nameOf(how) }));
+    const run = () => void setInner(tl, one.id, () => ({ how }), say('set', { way: nameOf(how) }));
     const words = {
       key: `tl-inner-${how}`,
       label: say('way', { way: nameOf(how), how: say(`${how}How`) }),
@@ -333,8 +334,9 @@ export function renderInnerChoice({ doc }, tl, item) {
     };
     list.append(barButton(doc, { ...words, pressed: one.how === how, run }));
   }
-  if (one.how !== 'press') {
-    const run = () => void setInner(tl, one.id, { at: Math.round(tl.now()) }, say('begins'));
+  // On dates it is on the same day, wherever it begins.
+  if (one.how !== 'press' && !tl.data.days) {
+    const run = () => void setInner(tl, one.id, () => ({ at: Math.round(tl.now()) }), say('begins'));
     list.append(barButton(doc, { key: 'tl-inner-here', label: say('hereHow'), text: say('here'), run }));
   }
   part.append(list);
