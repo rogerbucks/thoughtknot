@@ -4,6 +4,93 @@
 // Includes inline live blockers drawer, floating hover card, and wheel/swipe zoom.
 // Zero hardcoded personal data: driven from snap.derived or raw schedule records.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmPlanTimeline', {
+    monthsWeeks: 'Months · Weeks',
+    yearsMonths: 'Years · Months',
+    yearsQuarters: 'Years · Quarters',
+    yearsHalfYears: 'Years · Half-Years',
+    years: 'Years',
+    clickFocusMonth: '{monthName} {yr} — click to focus this month',
+    clickZoomInto: '{y} ({rangeText}) — click to zoom into {y}',
+    week: 'Week {week} · {monthName} {yr}',
+    clickZoomAround: '{monthName} {yr} — click to zoom around {monthName}',
+    qClickZoom: 'Q{qNum} {yr} ({rangeText}) — click to zoom into Q{qNum} {yr}',
+    hClickZoom: 'H{hNum} {yr} ({rangeText}) — click to zoom into H{hNum} {yr}',
+    timelineScale: 'Timeline scale: {scaleLabel}',
+    track: 'On track',
+    unassigned: 'Unassigned',
+    issue: 'Issue: {title}',
+    risk: 'Risk: {title}',
+    openDorItems: { one: '{count} open DoR item', other: '{count} open DoR items' },
+    cashCrunch: '🔥 Cash Crunch {month} ({amount})',
+    programScheduleMilestones: '📅 Program Schedule & Milestones ({horizonLabel})',
+    baselineVsCurrent: 'Baseline vs. Current Tracking',
+    liveSqlcipherDerived: 'Live SQLCipher + Derived Engine',
+    localStore: 'Local Store',
+    milestones: 'Milestones',
+    firmedDates: '◆ Firmed Dates',
+    timeframeRanges: '░ Timeframe Ranges',
+    slippedRebaselined: 'Slipped / Rebaselined',
+    filterTimeline: 'Filter timeline by {label}',
+    timeline: 'Timeline ({windowLabel})',
+    m: '{months}m · {scale}',
+    panEarlier: 'Pan earlier',
+    zoomOutWider: 'Zoom out (wider window)',
+    zoomFinerTime: 'Zoom in (finer time periods)',
+    panLater: 'Pan later',
+    today: 'Today',
+    todayPin: 'TODAY',
+    centreTimelineAround: 'Centre timeline around TODAY ({month})',
+    planTimeline: 'Plan Timeline',
+    baseline: 'Baseline',
+    tracking: 'Tracking',
+    slipped: 'Slipped',
+    firmedPin: 'Firmed Pin',
+    clickYearQuarter: 'Click Year/Quarter header to zoom',
+    clickAnyTask: 'Click any task row for live blockers',
+    ctrlScrollZoom: '⌘/Ctrl + scroll to zoom',
+    fitResetsFull: 'Fit / % resets full horizon',
+    fullScreenEsc: '⤢ Full screen · Esc to exit',
+    fit: 'Fit',
+    fitFullHorizon: 'Fit full horizon ({horizonLabel})',
+    close: '✕ Close',
+    fullScreen: '⤢ Full Screen',
+    toggleFullScreen: 'Toggle Full Screen Timeline',
+    baselineTrackingSlipped: '━━ Baseline   ━━ Tracking   ━━ Slipped   ◆ Firmed Pin   │ TODAY',
+    clickAnyYear: 'Click any Year/Quarter header to zoom · Click any task row for live blockers · ⌘+scroll to zoom',
+    milestone: 'Milestone',
+    variance: 'Variance',
+    noMilestonesMatch: 'No milestones match this filter.',
+    earlier: '← Earlier ({month})',
+    later: 'Later ({month}) →',
+    baseTrack: 'Base: {from} → {to} · Track: {track}',
+    ownerProgress: 'Owner: {owner} · Progress: {percent}%',
+    clickRowExpand: 'Click row to expand live blockers & actions',
+    baselineTrackingOwner: 'Baseline: {from} → {to} · Tracking: {track} · Owner: {owner}',
+    noOpenIssues: 'No open Issues, Risks, or Cash Crunch linked',
+    zoomTask: '🔍 Zoom to Task',
+    editDrawer: '✎ Edit in Drawer →',
+    mission: 'Mission',
+    trackingFirmDate: 'Tracking / Firm Date',
+    progress: 'Progress',
+    collapse: 'Collapse milestone {title}',
+    expand: 'Expand milestone {title}',
+    type: 'Type: {type}',
+    ownedBy: 'Owner: {owner}',
+    firmedGate: '◆ Firmed Gate',
+    timeframeRange: '░ Timeframe Range',
+    editMilestone: '✎ Edit Milestone →',
+    scheduleMilestonesRollup: 'Schedule milestones rollup',
+    recurringCadenceCeremonies: '🔁 Recurring Cadence & Ceremonies ({count})',
+    code: 'Code',
+    title: 'Title',
+    cadence: 'Cadence',
+    owner: 'Owner',
+    why: 'Why',
+    inspectRecurringItem: 'Inspect recurring item {title}',
+    recurringCadenceCeremonies2: 'Recurring cadence and ceremonies',
+  });
+
   const monthName = (index) => window.__TK_REGION__.region().months('short')[index % 12];
 
   const tlState = {
@@ -134,14 +221,14 @@
               : 'year';
     const scaleLabel =
       granularity === 'week'
-        ? 'Months · Weeks'
+        ? say('monthsWeeks')
         : granularity === 'month'
-          ? 'Years · Months'
+          ? say('yearsMonths')
           : granularity === 'quarter'
-            ? 'Years · Quarters'
+            ? say('yearsQuarters')
             : granularity === 'half'
-              ? 'Years · Half-Years'
-              : 'Years';
+              ? say('yearsHalfYears')
+              : say('years');
 
     const majorSegs = [];
     if (granularity === 'week') {
@@ -154,7 +241,7 @@
           leftPct: ((m - sIdx) / span) * 100,
           widthPct: (1 / span) * 100,
           label: `${monthName(mo)} ${yr}`,
-          title: `${monthName(mo)} ${yr} — click to focus this month`,
+          title: say('clickFocusMonth', { monthName: monthName(mo), yr }),
           bandAlt: (m - sIdx) % 2 === 1,
           isYearEdge: mo === 0 && m > sIdx,
         });
@@ -176,7 +263,7 @@
           leftPct,
           widthPct,
           label,
-          title: `${y} (${rangeText}) — click to zoom into ${y}`,
+          title: say('clickZoomInto', { y, rangeText }),
           bandAlt: (y - startYr) % 2 === 1,
           isYearEdge: segS > sIdx,
         });
@@ -197,7 +284,7 @@
             leftPct: mLeft + (w * mW) / 4,
             widthPct: mW / 4,
             label: `W${w + 1}`,
-            title: `Week ${w + 1} · ${monthName(mo)} ${yr}`,
+            title: say('week', { week: w + 1, monthName: monthName(mo), yr }),
             isYearEdge: w === 0 && m > sIdx,
             bandAlt: (m - sIdx) % 2 === 1,
           });
@@ -213,7 +300,7 @@
           leftPct: ((m - sIdx) / span) * 100,
           widthPct: (1 / span) * 100,
           label: monthName(mo),
-          title: `${monthName(mo)} ${yr} — click to zoom around ${monthName(mo)}`,
+          title: say('clickZoomAround', { monthName: monthName(mo), yr }),
           isYearEdge: mo === 0 && m > sIdx,
           bandAlt: Math.floor(mo / 3) % 2 === 1,
         });
@@ -237,7 +324,7 @@
           leftPct,
           widthPct,
           label,
-          title: `Q${qNum} ${yr} (${rangeText}) — click to zoom into Q${qNum} ${yr}`,
+          title: say('qClickZoom', { qNum, yr, rangeText }),
           isYearEdge: qS % 12 === 0 && qS > sIdx,
           bandAlt: (q - startQ) % 2 === 1,
         });
@@ -260,7 +347,7 @@
           leftPct,
           widthPct,
           label: `H${hNum}`,
-          title: `H${hNum} ${yr} (${rangeText}) — click to zoom into H${hNum} ${yr}`,
+          title: say('hClickZoom', { hNum, yr, rangeText }),
           isYearEdge: hS % 12 === 0 && hS > sIdx,
           bandAlt: (h - startH) % 2 === 1,
         });
@@ -284,7 +371,7 @@
   function buildAxisTrack(scale, todayPctVal, showToday, todayYm, clickable, onRangeSelect) {
     const track = mk('div', 'tl-axis-track');
     track.dataset.tlScale = scale.granularity;
-    track.setAttribute('aria-label', `Timeline scale: ${scale.scaleLabel}`);
+    track.setAttribute('aria-label', say('timelineScale', { scaleLabel: scale.scaleLabel }));
 
     const major = mk('div', 'tl-tier-major');
     for (const seg of scale.majorSegs) {
@@ -310,7 +397,7 @@
       major.appendChild(d);
     }
     if (showToday) {
-      const pin = mk('div', 'tl-today-pin', 'TODAY');
+      const pin = mk('div', 'tl-today-pin', say('todayPin'));
       pin.style.left = `clamp(24px, ${todayPctVal.toFixed(2)}%, calc(100% - 24px))`;
       pin.title = `TODAY (${fmtYmShort(todayYm)})`;
       major.appendChild(pin);
@@ -400,10 +487,10 @@
         forecast_start: start,
         forecast_end: end,
         firm_date: m.firm_date || (m.firmed ? m.target_date : null) || null,
-        status: m.status || 'On track',
-        variance_label: m.variance_label || m.status || 'On track',
+        status: m.status || say('track'),
+        variance_label: m.variance_label || m.status || say('track'),
         progress_pct: Number(m.progress_pct || m.progress || 0),
-        owner: m.owner || 'Unassigned',
+        owner: m.owner || say('unassigned'),
         note: m.note || m.summary || '',
         _raw: m,
       };
@@ -532,21 +619,24 @@
       derivedIssues
         .filter((i) => i.mission_id === ms.mission_id && String(i.status || '').toLowerCase() !== 'resolved')
         .slice(0, 2)
-        .forEach((i) => blockers.push({ tone: 'risk', label: `Issue: ${i.title}` }));
+        .forEach((i) => blockers.push({ tone: 'risk', label: say('issue', { title: i.title }) }));
       derivedRisks
         .filter((r) => r.mission_id === ms.mission_id && r.status !== 'Mitigated')
         .slice(0, 2)
-        .forEach((r) => blockers.push({ tone: 'warn', label: `Risk: ${r.title}` }));
+        .forEach((r) => blockers.push({ tone: 'warn', label: say('risk', { title: r.title }) }));
       const openDor = o && Array.isArray(o.dor) ? o.dor.filter((x) => !x.done) : [];
       if (openDor.length) {
-        blockers.push({ tone: 'brand', label: `${openDor.length} open DoR item${openDor.length === 1 ? '' : 's'}` });
+        blockers.push({ tone: 'brand', label: say('openDorItems', { count: openDor.length }) });
       }
       const crunchHits = mCashRows.filter(
         (r) => r.crunch && r.month >= ms.forecast_start && r.month <= ms.forecast_end,
       );
       if (crunchHits.length) {
         const minC = crunchHits.reduce((a, b) => (a.closing_cash < b.closing_cash ? a : b));
-        blockers.push({ tone: 'risk', label: `🔥 Cash Crunch ${minC.month} (${fmtCurrencyShort(minC.closing_cash)})` });
+        blockers.push({
+          tone: 'risk',
+          label: say('cashCrunch', { month: minC.month, amount: fmtCurrencyShort(minC.closing_cash) }),
+        });
       }
       return blockers;
     };
@@ -572,13 +662,9 @@
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
     const hLeft = mk('div');
-    hLeft.appendChild(mk('h2', '', `📅 Program Schedule & Milestones (${horizonLabel})`));
+    hLeft.appendChild(mk('h2', '', say('programScheduleMilestones', { horizonLabel })));
     hLeft.appendChild(
-      mk(
-        'div',
-        'mm-sub',
-        `Baseline vs. Current Tracking · ${fromDerived ? 'Live SQLCipher + Derived Engine' : 'Local Store'}`,
-      ),
+      mk('div', 'mm-sub', `${say('baselineVsCurrent')} · ${say(fromDerived ? 'liveSqlcipherDerived' : 'localStore')}`),
     );
     head.appendChild(hLeft);
     card.appendChild(head);
@@ -592,10 +678,10 @@
     }).length;
     const wells = mk('div', 'mm-wells');
     const kpiDefs = [
-      ['all', 'Milestones', allRawMs.length, 'var(--mm-ink)'],
-      ['firm', '◆ Firmed Dates', firmN, 'var(--mm-ok)'],
-      ['range', '░ Timeframe Ranges', rangeN, 'var(--mm-brand)'],
-      ['slipped', 'Slipped / Rebaselined', slippedN, slippedN ? 'var(--mm-warn)' : 'var(--mm-ok)'],
+      ['all', say('milestones'), allRawMs.length, 'var(--mm-ink)'],
+      ['firm', say('firmedDates'), firmN, 'var(--mm-ok)'],
+      ['range', say('timeframeRanges'), rangeN, 'var(--mm-brand)'],
+      ['slipped', say('slippedRebaselined'), slippedN, slippedN ? 'var(--mm-warn)' : 'var(--mm-ok)'],
     ];
     for (const [key, label, val, col] of kpiDefs) {
       const w = mk('div', 'mm-well');
@@ -604,7 +690,7 @@
       const kv = mk('div', 'mm-kpi-val', val);
       kv.style.color = col;
       w.appendChild(kv);
-      makeAct(w, `Filter timeline by ${label}`, () => {
+      makeAct(w, say('filterTimeline', { label }), () => {
         tlState.kindFilter = tlState.kindFilter === key ? 'all' : key;
         onRerender();
       });
@@ -619,8 +705,8 @@
     const tbRow = mk('div', 'mm-section-head');
     tbRow.style.marginBottom = '0';
     const tbLeft = mk('div', 'mm-icon-group');
-    tbLeft.appendChild(mk('strong', '', `Timeline (${windowLabel})`));
-    tbLeft.appendChild(mk('span', 'tl-window-pill', `${viewSpan}m · ${mainScale.scaleLabel}`));
+    tbLeft.appendChild(mk('strong', '', say('timeline', { windowLabel })));
+    tbLeft.appendChild(mk('span', 'tl-window-pill', say('m', { months: viewSpan, scale: mainScale.scaleLabel })));
     tbRow.appendChild(tbLeft);
 
     const ctrls = mk('div', 'tl-controls');
@@ -637,14 +723,14 @@
     };
     const panStep = Math.max(1, Math.round(viewSpan / 3));
     const cnav = window.__TK_CONTAINER_NAV__;
-    ctrls.appendChild(mkBtn('◀', 'Pan earlier', viewStart <= fullStartIdx, () => panBy(-panStep)));
+    ctrls.appendChild(mkBtn('◀', say('panEarlier'), viewStart <= fullStartIdx, () => panBy(-panStep)));
     if (!cnav) {
-      ctrls.appendChild(mkBtn('−', 'Zoom out (wider window)', !isZoomed, () => stepZoom('out')));
-      ctrls.appendChild(mkBtn('+', 'Zoom in (finer time periods)', viewSpan <= 2, () => stepZoom('in')));
+      ctrls.appendChild(mkBtn('−', say('zoomOutWider'), !isZoomed, () => stepZoom('out')));
+      ctrls.appendChild(mkBtn('+', say('zoomFinerTime'), viewSpan <= 2, () => stepZoom('in')));
     }
-    ctrls.appendChild(mkBtn('▶', 'Pan later', viewEnd >= fullEndIdx, () => panBy(panStep)));
+    ctrls.appendChild(mkBtn('▶', say('panLater'), viewEnd >= fullEndIdx, () => panBy(panStep)));
     ctrls.appendChild(
-      mkBtn('Today', `Centre timeline around TODAY (${fmtYmShort(todayYm)})`, false, () => {
+      mkBtn(say('today'), say('centreTimelineAround', { month: fmtYmShort(todayYm) }), false, () => {
         const targetSpan = viewSpan >= fullSpan ? Math.min(12, fullSpan) : viewSpan;
         const half = Math.floor((targetSpan - 1) / 2);
         applyWindow(todayIdx - half, todayIdx - half + targetSpan - 1);
@@ -658,23 +744,23 @@
     };
     if (cnav && typeof cnav.createContainerNavBar === 'function') {
       const tlNav = cnav.createContainerNavBar({
-        label: 'Plan Timeline',
+        label: say('planTimeline'),
         placement: 'inline',
         initialZoom: fullSpan / Math.max(1, viewSpan),
         isFullscreen: isWide,
         legend: [
-          { kind: 'line', color: '#94a3b8', label: 'Baseline' },
-          { kind: 'line', color: 'var(--tk-brand)', label: 'Tracking' },
-          { kind: 'line', color: '#e11d48', label: 'Slipped' },
-          { kind: 'badge', symbol: '◆', color: 'var(--tk-warn)', label: 'Firmed Pin' },
-          { kind: 'line', color: 'var(--tk-ok)', label: 'TODAY' },
+          { kind: 'line', color: '#94a3b8', label: say('baseline') },
+          { kind: 'line', color: 'var(--tk-brand)', label: say('tracking') },
+          { kind: 'line', color: '#e11d48', label: say('slipped') },
+          { kind: 'badge', symbol: '◆', color: 'var(--tk-warn)', label: say('firmedPin') },
+          { kind: 'line', color: 'var(--tk-ok)', label: say('todayPin') },
         ],
         hints: [
-          'Click Year/Quarter header to zoom',
-          'Click any task row for live blockers',
-          '⌘/Ctrl + scroll to zoom',
-          'Fit / % resets full horizon',
-          '⤢ Full screen · Esc to exit',
+          say('clickYearQuarter'),
+          say('clickAnyTask'),
+          say('ctrlScrollZoom'),
+          say('fitResetsFull'),
+          say('fullScreenEsc'),
         ],
         onZoomIn: () => stepZoom('in'),
         onZoomOut: () => stepZoom('out'),
@@ -686,10 +772,10 @@
       ctrls.appendChild(tlNav.el);
       (document.body || tlWell).appendChild(tlNav.popoverEl);
     } else {
-      ctrls.appendChild(mkBtn('Fit', `Fit full horizon (${horizonLabel})`, !isZoomed, resetToFullHorizon));
+      ctrls.appendChild(mkBtn(say('fit'), say('fitFullHorizon', { horizonLabel }), !isZoomed, resetToFullHorizon));
       if (onToggleFullscreen) {
         ctrls.appendChild(
-          mkBtn(isWide ? '✕ Close' : '⤢ Full Screen', 'Toggle Full Screen Timeline', false, onToggleFullscreen),
+          mkBtn(isWide ? say('close') : say('fullScreen'), say('toggleFullScreen'), false, onToggleFullscreen),
         );
       }
     }
@@ -699,29 +785,23 @@
     // Legend Row
     const legRow = mk('div', 'mm-section-head');
     legRow.style.marginBottom = '0';
-    legRow.appendChild(mk('span', 'mm-sub', '━━ Baseline   ━━ Tracking   ━━ Slipped   ◆ Firmed Pin   │ TODAY'));
-    legRow.appendChild(
-      mk(
-        'span',
-        'mm-sub',
-        'Click any Year/Quarter header to zoom · Click any task row for live blockers · ⌘+scroll to zoom',
-      ),
-    );
+    legRow.appendChild(mk('span', 'mm-sub', say('baselineTrackingSlipped')));
+    legRow.appendChild(mk('span', 'mm-sub', say('clickAnyYear')));
     tlWell.appendChild(legRow);
 
     // 2-Tier Axis Header Row
     const axisRow = mk('div', 'tl-row-btn tl-axis-row');
     axisRow.style.cursor = 'default';
-    axisRow.appendChild(mk('span', 'mm-micro', 'Milestone'));
+    axisRow.appendChild(mk('span', 'mm-micro', say('milestone')));
     axisRow.appendChild(buildAxisTrack(mainScale, viewTodayRaw, viewTodayVisible, todayYm, true, applyWindow));
-    const varHead = mk('span', 'mm-micro', 'Variance');
+    const varHead = mk('span', 'mm-micro', say('variance'));
     varHead.style.textAlign = 'right';
     axisRow.appendChild(varHead);
     tlWell.appendChild(axisRow);
 
     // Milestone Rows
     if (allMs.length === 0) {
-      tlWell.appendChild(mk('p', 'mm-sub', 'No milestones match this filter.'));
+      tlWell.appendChild(mk('p', 'mm-sub', say('noMilestonesMatch')));
     } else {
       for (const ms of allMs) {
         const bSpan = renderBarSpan(ms.baseline_start, ms.baseline_end);
@@ -795,7 +875,7 @@
           track.appendChild(pin);
         }
         if (isBefore) {
-          const ob = mk('button', 'tl-offscreen-btn', `← Earlier (${fmtYmShort(ms.forecast_end)})`);
+          const ob = mk('button', 'tl-offscreen-btn', say('earlier', { month: fmtYmShort(ms.forecast_end) }));
           ob.type = 'button';
           ob.style.left = '6px';
           ob.onclick = (e) => {
@@ -805,7 +885,7 @@
           track.appendChild(ob);
         }
         if (isAfter) {
-          const ob = mk('button', 'tl-offscreen-btn', `Later (${fmtYmShort(ms.forecast_start)}) →`);
+          const ob = mk('button', 'tl-offscreen-btn', say('later', { month: fmtYmShort(ms.forecast_start) }));
           ob.type = 'button';
           ob.style.right = '6px';
           ob.onclick = (e) => {
@@ -855,12 +935,16 @@
             mk(
               'div',
               'mm-mono',
-              `Base: ${ms.baseline_start} → ${ms.baseline_end} · Track: ${ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`}`,
+              say('baseTrack', {
+                from: ms.baseline_start,
+                to: ms.baseline_end,
+                track: ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`,
+              }),
             ),
           );
-          hc.appendChild(mk('div', 'mm-sub', `Owner: ${ms.owner} · Progress: ${progPct}%`));
+          hc.appendChild(mk('div', 'mm-sub', say('ownerProgress', { owner: ms.owner, percent: progPct })));
           if (ms.note) hc.appendChild(mk('div', '', ms.note));
-          hc.appendChild(mk('div', 'mm-sub', 'Click row to expand live blockers & actions'));
+          hc.appendChild(mk('div', 'mm-sub', say('clickRowExpand')));
           hc.hidden = false;
           positionHoverCard(hc, ev);
         });
@@ -892,7 +976,12 @@
             mk(
               'span',
               'mm-sub',
-              `Baseline: ${ms.baseline_start} → ${ms.baseline_end} · Tracking: ${ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`} · Owner: ${ms.owner}`,
+              say('baselineTrackingOwner', {
+                from: ms.baseline_start,
+                to: ms.baseline_end,
+                track: ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`,
+                owner: ms.owner,
+              }),
             ),
           );
           metaRow.appendChild(buildProgressBar(ms));
@@ -903,14 +992,14 @@
           if (blockers.length) {
             for (const b of blockers) bList.appendChild(mk('span', 'mm-badge ' + b.tone, b.label));
           } else {
-            bList.appendChild(mk('span', 'mm-badge ok', 'No open Issues, Risks, or Cash Crunch linked'));
+            bList.appendChild(mk('span', 'mm-badge ok', say('noOpenIssues')));
           }
           dr.appendChild(bList);
 
           const actRow = mk('div', 'mm-section-head');
           actRow.style.marginBottom = '0';
           const actL = mk('div', 'mm-icon-group');
-          const zBtn = mk('button', 'mm-icon-btn', '🔍 Zoom to Task');
+          const zBtn = mk('button', 'mm-icon-btn', say('zoomTask'));
           zBtn.type = 'button';
           zBtn.onclick = (e) => {
             e.stopPropagation();
@@ -919,7 +1008,7 @@
           actL.appendChild(zBtn);
           actRow.appendChild(actL);
 
-          const editBtn = mk('button', 'mm-icon-btn active', '✎ Edit in Drawer →');
+          const editBtn = mk('button', 'mm-icon-btn active', say('editDrawer'));
           editBtn.type = 'button';
           editBtn.onclick = (e) => {
             e.stopPropagation();
@@ -963,7 +1052,14 @@
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Milestone', 'Mission', 'Baseline', 'Tracking / Firm Date', 'Variance', 'Progress']) {
+      for (const h of [
+        say('milestone'),
+        say('mission'),
+        say('baseline'),
+        say('trackingFirmDate'),
+        say('variance'),
+        say('progress'),
+      ]) {
         hr.appendChild(mk('th', '', h));
       }
       thead.appendChild(hr);
@@ -985,7 +1081,7 @@
         const c6 = document.createElement('td');
         c6.appendChild(buildProgressBar(ms));
         tr.append(c1, c2, c3, c4, c5, c6);
-        makeAct(tr, `${isOpen ? 'Collapse' : 'Expand'} milestone ${ms.title}`, () => {
+        makeAct(tr, say(isOpen ? 'collapse' : 'expand', { title: ms.title }), () => {
           tlState.rollupExpandedId = isOpen ? null : ms.id;
           onRerender();
         });
@@ -1022,10 +1118,13 @@
             mk(
               'span',
               'mm-sub',
-              `Type: ${ms.kind === 'firm' ? '◆ Firmed Gate' : '░ Timeframe Range'} · Owner: ${ms.owner}`,
+              [
+                say('type', { type: say(ms.kind === 'firm' ? 'firmedGate' : 'timeframeRange') }),
+                say('ownedBy', { owner: ms.owner }),
+              ].join(' · '),
             ),
           );
-          const eb = mk('button', 'mm-icon-btn', '✎ Edit Milestone →');
+          const eb = mk('button', 'mm-icon-btn', say('editMilestone'));
           eb.type = 'button';
           eb.onclick = (e) => {
             e.stopPropagation();
@@ -1042,7 +1141,7 @@
       const tScroll = mk('div', 'mm-table-scroll');
       tScroll.tabIndex = 0;
       tScroll.setAttribute('role', 'region');
-      tScroll.setAttribute('aria-label', 'Schedule milestones rollup');
+      tScroll.setAttribute('aria-label', say('scheduleMilestonesRollup'));
       tScroll.appendChild(tbl);
       card.appendChild(tScroll);
     }
@@ -1052,12 +1151,13 @@
     if (!isWide && recurring.length > 0) {
       const rHead = mk('div', 'mm-section-head');
       rHead.style.marginBottom = '0';
-      rHead.appendChild(mk('h3', '', `🔁 Recurring Cadence & Ceremonies (${recurring.length})`));
+      rHead.appendChild(mk('h3', '', say('recurringCadenceCeremonies', { count: recurring.length })));
       card.appendChild(rHead);
       const rtbl = mk('table', 'mm-table');
       const rthead = document.createElement('thead');
       const rhr = document.createElement('tr');
-      for (const h of ['Code', 'Title', 'Cadence', 'Owner', 'Why']) rhr.appendChild(mk('th', '', h));
+      for (const h of [say('code'), say('title'), say('cadence'), say('owner'), say('why')])
+        rhr.appendChild(mk('th', '', h));
       rthead.appendChild(rhr);
       rtbl.appendChild(rthead);
       const rtbody = document.createElement('tbody');
@@ -1072,14 +1172,18 @@
         const c4 = mk('td', '', r.owner || '—');
         const c5 = mk('td', 'mm-sub', r.why || r.note || '—');
         tr.append(c1, c2, c3, c4, c5);
-        makeAct(tr, `Inspect recurring item ${r.title || r.id}`, () => onSelect && onSelect('recurring_items', r));
+        makeAct(
+          tr,
+          say('inspectRecurringItem', { title: r.title || r.id }),
+          () => onSelect && onSelect('recurring_items', r),
+        );
         rtbody.appendChild(tr);
       }
       rtbl.appendChild(rtbody);
       const rtScroll = mk('div', 'mm-table-scroll');
       rtScroll.tabIndex = 0;
       rtScroll.setAttribute('role', 'region');
-      rtScroll.setAttribute('aria-label', 'Recurring cadence and ceremonies');
+      rtScroll.setAttribute('aria-label', say('recurringCadenceCeremonies2'));
       rtScroll.appendChild(rtbl);
       card.appendChild(rtScroll);
     }

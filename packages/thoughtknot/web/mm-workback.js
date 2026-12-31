@@ -555,7 +555,6 @@
             Object.assign({}, prop, {
               owner: ownerInp.value.trim(),
               due: dueInp.value.trim(),
-              // eslint-disable-next-line thoughtknot/words-in-a-list -- stored and compared
               trust_status: 'not checked',
             }),
           );

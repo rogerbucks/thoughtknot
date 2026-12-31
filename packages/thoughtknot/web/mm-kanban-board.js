@@ -102,10 +102,9 @@
     named('unset', 'unset', { tone: 'brand', patch: { priority: '' } }),
   ];
 
-  /* eslint-disable thoughtknot/words-in-a-list -- these are stored and compared, and stay in English */
   const TRUST = { unchecked: 'not checked', mine: 'my link' };
+  // eslint-disable-next-line thoughtknot/words-in-a-list -- how older records say so, compared and never shown
   const NONE = { owner: 'Unassigned', horizon: 'Unscheduled', other: 'Unset' };
-  /* eslint-enable thoughtknot/words-in-a-list */
   const TRUST_COLUMNS = [
     named(TRUST.unchecked, 'notChecked', { tone: 'warn', patch: { trust_status: TRUST.unchecked }, readOnly: false }),
     named(TRUST.mine, 'myLink', { tone: 'brand', patch: { trust_status: TRUST.mine }, readOnly: false }),

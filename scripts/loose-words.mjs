@@ -14,6 +14,9 @@ const READ_ATTRIBUTES =
 const CODE_NAMES =
   /^(?:class(?:Name)?|id|type|key|kind|role|style|cssText|dataset|href|src|rel|method|headers|font|fill|stroke|transition|transform|d|k)$/;
 
+/** How sure a record is, as it is stored and compared. A screen that shows one has it in its list. */
+const STORED = new Set(['not checked', 'my link']);
+
 const GAP = '\u0000';
 const TAGS = /^(?:a|audio|button|canvas|iframe|img|input|select|summary|svg|textarea|video)$/;
 /** Whether text reads as words: a capital with small letters, or several words. Class names and selectors don't. */
@@ -63,7 +66,8 @@ export function looseWords(tree) {
   const found = [];
   /** What `wordsFor()` gave. The first thing it is asked for is a key. */
   const lists = new Set();
-  const see = (node, text) => isWords(text) && found.push({ node, text: text.replaceAll(GAP, '…').trim() });
+  const see = (node, text) =>
+    !STORED.has(text) && isWords(text) && found.push({ node, text: text.replaceAll(GAP, '…').trim() });
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return void node.forEach(walk);
@@ -102,6 +106,7 @@ export function looseWords(tree) {
       const isKeys = name === 'includes' && object?.type === 'ArrayExpression';
       if (!isKeys && !(name === 'split' && !/\p{Lu}/u.test(object?.value ?? 'A'))) walk(node.callee);
       if (name === 'setAttribute' && !READ_ATTRIBUTES.test(node.arguments[0]?.value)) return;
+      if (name === 'setAttr' && !READ_ATTRIBUTES.test(node.arguments[1]?.value)) return;
       // The words stand after the tag and the class, and in newer screens the document is before those.
       if (name === 'mk' || name === 'el') {
         const hasDoc = name === 'mk' && nameOf(node.arguments[0] ?? {}) === 'doc';
