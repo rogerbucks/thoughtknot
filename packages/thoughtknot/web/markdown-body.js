@@ -20,7 +20,7 @@ export function renderMarkdownBody(doc, text, className = '', from = 0) {
       document: doc,
       compact: true,
       onText: (node, at) => pieces.push({ node, at: from + at }),
-      place: (line) => embedPlace(doc, line),
+      place: (line, at) => embedPlace(doc, line, from + at),
     });
     keepPieces(el, pieces);
     if (from)

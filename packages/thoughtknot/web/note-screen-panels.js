@@ -1,5 +1,6 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
+import { embedRows } from './note-embed-menu.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { openExport } from './note-export.js';
 import { sizeRow } from './note-screen-size.js';
@@ -240,6 +241,7 @@ export function renderItemPanel(
 ) {
   const { doc } = ctx;
   body.textContent = '';
+  if (inWords) embedRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), node, run });
   // A note that holds others has its own tick box once it is open.
   if (node.role !== 'container' && ctx.userApi()) {
     const checked = node.trust_status === 'official';
@@ -275,11 +277,11 @@ export function renderItemPanel(
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   const inNote = place?.parent_id || ctx.local.activeContainerId;
+  // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {
     moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
     groupRow(ctx, body, { node, target: 'item', run });
+    historyRows(ctx, body, { node, target: 'item', run });
+    removeRows(ctx, body, { node, place, from, target: 'item', run });
   }
-  historyRows(ctx, body, { node, target: 'item', run });
-  // It is a line of the words, so moving or deleting it here would do that to the original.
-  if (!inWords) removeRows(ctx, body, { node, place, from, target: 'item', run });
 }

@@ -2,7 +2,11 @@
 // Another note shown inside the words of a note, pressed on the real screen (#3459).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { writeEmbed } from '../web/note-embed-line.js';
+import { isShownInWords, writeEmbed } from '../web/note-embed-line.js';
+import { drawEmbed } from '../web/note-embed.js';
+import { whatIsAt } from '../web/note-screen-drag.js';
+import { elOf } from '../web/note-screen-size.js';
+import { itemsOfNote } from '../web/note-show-view.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -153,4 +157,100 @@ test('what is shown in the words is no item of the note, also when it is one as 
   await fx.click(fx.byKey('item-order-earlier'));
   await wait();
   assert.deepEqual(held(), ['seeds', 'gate']);
+});
+
+/** "jobs" as a list of "gate" and "seeds", which also shows "gate" in its words. */
+const openBoth = (t) =>
+  open(t, [], {
+    at: 'jobs',
+    before: (fx) => {
+      fx.write('jobs', line('gate'));
+      fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'flow' });
+    },
+  });
+const both = (fx) => {
+  const all = fx.all().filter((el) => el.dataset.nodeId === 'gate');
+  return { shown: all.find(isShownInWords), item: all.find((el) => !isShownInWords(el)) };
+};
+
+test('an item that is shown in the words too keeps its own bar, also after the note is drawn again', async (t) => {
+  const fx = await openBoth(t);
+  fx.pressOn(both(fx).item);
+  await settle();
+  await fx.ws.load();
+  await wait();
+  assert.ok(both(fx).item.classList.contains('is-selected'));
+  assert.ok(!both(fx).shown.classList.contains('is-selected'));
+  assert.ok(fx.byKey('item-bar-delete'));
+  fx.pressOn(both(fx).shown);
+  await settle();
+  await fx.ws.load();
+  await wait();
+  assert.ok(both(fx).shown.classList.contains('is-selected'));
+  assert.equal(fx.byKey('item-bar-delete'), undefined);
+});
+
+test('what is shown in the words is not dragged, sized, selected with others, coloured or a stop of a show', async (t) => {
+  const fx = await openBoth(t);
+  const ctx = fx.ws.inner();
+  const { shown, item } = both(fx);
+  assert.equal(whatIsAt(ctx, shown), null);
+  assert.equal(whatIsAt(ctx, item).places.length, 1);
+  assert.equal(elOf(ctx, { nodes: [{ id: 'gate' }], from: 'jobs' }), item);
+  assert.deepEqual(
+    itemsOfNote(ctx).map((el) => el.dataset.nodeId),
+    ['gate', 'seeds'],
+  );
+  const press = { target: shown, shiftKey: true, preventDefault() {}, stopPropagation() {} };
+  shown.closest('.tk-tree-host').dispatch('click', press);
+  await settle();
+  assert.ok(!ctx.local.picked);
+  await fx.api('/api/core/research/view-overrides', {
+    method: 'POST',
+    body: {
+      target_container_id: 'jobs',
+      owner_id: 'app:options',
+      persistence: 'saved',
+      deltas_json: { v: 1, colours: [{ field: fx.ids.Owner, op: 'is', value: 'Ann', colour: 'green' }] },
+    },
+  });
+  await fx.ws.load();
+  await wait();
+  const now = both(fx);
+  const marks = (el) => fx.all(el).filter((one) => /tk-r-/.test(one.className)).length;
+  assert.ok(marks(now.item) > 0, 'the item takes the colour rule of the note');
+  assert.equal(marks(now.shown), 0);
+});
+
+test('the details stay about the open note after an item is chosen and let go', async (t) => {
+  const fx = await open(t, [line('jobs', 'table')]);
+  const ctx = fx.ws.inner();
+  ctx.selectItem('gate');
+  ctx.selectItem(null);
+  await settle();
+  assert.match(fx.details(), /diary element/);
+});
+
+test('a press on a word after a shown table puts the cursor on that word', async (t) => {
+  const fx = await open(t, [line('jobs', 'table')]);
+  const ctx = fx.ws.inner();
+  const drawn = fx.all().find((el) => el.dataset.words && el.closest('.is-root'));
+  const last = fx.all(drawn).findLast((el) => el.textContent === 'After.');
+  fx.doc.caretPositionFromPoint = () => ({ offsetNode: last, offset: 2 });
+  fx.doc.createRange = () => assert.fail('the place is known without measuring letters');
+  drawn.closest('.tk-tree-host').dispatch('click', { target: last });
+  await wait(120);
+  const { box } = ctx.local.editing;
+  const got = box.selectionStart;
+  assert.equal(box.value.slice(0, got).endsWith('?as=table)\n\nAf'), true);
+  await fx.pressKey('Escape', { ctrlKey: false });
+});
+
+test('one line can be drawn for the editor, which says whose words they are', async (t) => {
+  const fx = await open(t, [line('gate')]);
+  const ctx = fx.ws.inner();
+  assert.equal(drawEmbed(ctx, 'Only words.'), null);
+  const el = drawEmbed(ctx, line('jobs', 'table'), { within: 'diary' });
+  assert.match(fx.words(el), /\$420\.50/);
+  assert.match(drawEmbed(ctx, line('diary'), { within: 'diary' }).children[0].dataset.k, /embed-link-diary/);
 });

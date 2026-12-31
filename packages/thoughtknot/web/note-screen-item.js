@@ -1,6 +1,6 @@
 // The bar for the selected item of the note screen (#3352).
 
-import { isShownInWords } from './note-embed-line.js';
+import { isShownInWords, lineAt } from './note-embed-line.js';
 import { boxOf } from './item-size.js';
 import { arrangeStops } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
@@ -18,8 +18,11 @@ import { styleButtons } from './note-theme-panel.js';
 function findShown({ ui, local }, id) {
   const all = [...(ui.treeHost.querySelectorAll?.('[data-node-id]') || [])].filter((x) => x.dataset.nodeId === id);
   const pressed = all.find((x) => x.contains?.(local.pressed));
-  if (pressed) local.selectedIn = holderOf(pressed);
-  return pressed || all.find((x) => holderOf(x) === local.selectedIn) || all[0] || null;
+  if (pressed) Object.assign(local, { selectedIn: holderOf(pressed), selectedLine: lineAt(pressed) });
+  const near = all.filter((x) => holderOf(x) === local.selectedIn);
+  // What is gone to from somewhere else is the item.
+  const line = local.bringIntoView === id ? undefined : local.selectedLine;
+  return pressed || near.find((x) => lineAt(x) === line) || near[0] || all[0] || null;
 }
 
 /** In a table the bar stands at the foot, because beside a row it would lie on top of the next one. */
@@ -125,7 +128,7 @@ export function placeItemBar(ctx, screen) {
     local.bringIntoView = null;
     el.scrollIntoView?.({ block: 'center' });
     // The keyboard goes on from what was gone to, unless something has the focus already.
-    local.stop = { id, holder: holderOf(el), isFocused: true };
+    local.stop = { id, holder: holderOf(el), line: lineAt(el), isFocused: true };
     arrangeStops(ctx);
   }
   placeBar(ctx, el);
