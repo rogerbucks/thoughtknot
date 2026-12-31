@@ -262,7 +262,7 @@ export function sizeSlot(slot, place) {
 
 const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];
 /** Sizes are for the layouts that put items one after the other, and for a map. */
-export const SIZED = Object.freeze(['flow', 'grid', 'columns', 'board', 'spatial']);
+export const SIZED = Object.freeze(['flow', 'document', 'grid', 'columns', 'board', 'spatial']);
 const isMapBody = (body) => modeOf(body) === 'spatial';
 
 /**

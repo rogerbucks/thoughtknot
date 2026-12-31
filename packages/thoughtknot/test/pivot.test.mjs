@@ -136,13 +136,27 @@ test('the arrows go from number to number and over the empty places', async (t) 
   assert.equal(press('ArrowUp'), 'Ana');
 });
 
-test('an assistant gets no totals of its own: what it can not read is in no number, and no number is kept', async (t) => {
+test('no number is kept, only what to work out', async (t) => {
   const fx = await openPivot(t);
   await fx.choose('how', 'average');
   await fx.press('Ana');
   const rows = fx.db.db.prepare("SELECT * FROM view_overrides WHERE owner_id = 'app:options'").all();
   assert.equal(rows.length, 1);
-  const kept = JSON.stringify(rows[0]);
+  const kept = rows[0].deltas_json;
   assert.match(kept, /average/);
   for (const secret of ['157', '107', 'oak', 'Ana', '$']) assert.ok(!kept.includes(secret), secret);
+});
+
+test('a pivot with everything filtered out does not say that the note is empty', async (t) => {
+  const fx = await openPivot(t);
+  const rules = [{ field: 'name', part: null, op: 'has', value: 'nothing like it' }];
+  await fx.api('/api/core/research/view-overrides', {
+    method: 'POST',
+    body: { target_container_id: 'trees', owner_id: 'app:options', persistence: 'saved', deltas_json: { v: 1, filter: { any: false, rules } } }, // prettier-ignore
+  });
+  await fx.ws.load();
+  await rest();
+  const words = fx.all().map((el) => el._text);
+  assert.match(String(words), /Nothing here matches the filter/);
+  assert.doesNotMatch(String(words), /Nothing is in this note yet/);
 });

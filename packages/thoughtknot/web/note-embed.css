@@ -89,6 +89,46 @@
   overflow-wrap: anywhere;
 }
 
+/* A map in the words: names where the items are, at about half the size. */
+.tk-map-small {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.tk-map-small-in {
+  position: relative;
+  width: calc(var(--tk-w) * var(--tk-text-scale, 1));
+  height: calc(var(--tk-h) * var(--tk-text-scale, 1));
+}
+
+/* Where something is on a map does not turn with the language. */
+.tk-map-small-in > .tk-slot {
+  position: absolute;
+  top: calc(var(--tk-y) * var(--tk-text-scale, 1));
+  left: calc(var(--tk-x) * var(--tk-text-scale, 1));
+  width: calc(var(--tk-w) * var(--tk-text-scale, 1));
+}
+
+.tk-map-small-in .tk-mini {
+  box-sizing: border-box;
+  height: calc(var(--tk-h) * var(--tk-text-scale, 1));
+  min-height: 32px;
+  overflow: hidden;
+}
+
+.tk-embed-ink {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 4px auto 0;
+}
+
+.tk-embed-ink polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* The list that opens on "/" while words are typed. */
 .tk-place-menu {
   position: absolute;

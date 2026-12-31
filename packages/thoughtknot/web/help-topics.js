@@ -30,6 +30,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'find',
   },
   {
+    id: 'document',
+    title: 'Read a note as one page',
+    also: 'document page report article contents headings numbers print read',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Document.',
+      'Each group is a heading. With three or more, a list of contents comes first.',
+      'To number the headings, press Layout and look under On the page.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'layout',
     title: 'Change how notes are laid out',
     also: 'layout view grid list map table columns chart arrange look note notes',

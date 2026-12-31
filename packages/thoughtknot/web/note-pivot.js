@@ -135,6 +135,8 @@ function notesFor({ down, across, of, how }, nodes, [rows, columns]) {
   ].filter(Boolean);
 }
 
+const hasNone = (local, id) => !local.placements.some((p) => p.parent_id === id && !p.deleted_at);
+
 export function renderPivot(ctx, note, { items: places }, nodesById) {
   const { doc, local } = ctx;
   const placeOf = new Map(places.map((p) => [p.child_id, p]));
@@ -168,7 +170,10 @@ export function renderPivot(ctx, note, { items: places }, nodesById) {
   const data = { label: labelFor(pivot), corner: pivot.down.name, pickers: pickersFor(pivot), hasTotals: true };
   // A total of only a part would look right and be wrong.
   if (nodes.length === 0 || isShort(ctx, note.id)) {
-    const notes = [say(nodes.length === 0 ? 'empty' : 'short')];
+    // The screen itself says so where the open note has nothing to show, and why.
+    const isEmpty = nodes.length === 0;
+    const isTold = isEmpty && (note.id === local.activeContainerId || !hasNone(local, note.id));
+    const notes = isTold ? [] : [say(isEmpty ? 'empty' : 'short')];
     return renderPivotLayout(doc, { ...data, columns: [], rows: [], notes }, { callbacks });
   }
   const { lines, columns, counts } = pivotRows(pivot, nodes);

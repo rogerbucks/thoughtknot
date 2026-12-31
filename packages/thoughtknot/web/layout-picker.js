@@ -22,6 +22,7 @@ const say = wordsFor('layouts', {
   todo: 'things to do',
   by: 'by {name}',
   arrange: 'Arrange',
+  read: 'Read',
   plan: 'Plan',
   think: 'Think',
   numbers: 'Numbers',
@@ -61,11 +62,15 @@ const say = wordsFor('layouts', {
   pivot: 'Pivot',
   pivotHint: 'totals by two fields',
   pivotWords: 'crosstab totals summary budget money',
+  document: 'Document',
+  documentHint: 'one page, with headings',
+  documentWords: 'report article read page essay paper contents',
 });
 
 /** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
 const KINDS = Object.freeze({
   arrange: ['flow', 'columns', 'grid', 'tabs'],
+  read: ['document'],
   plan: ['board', 'calendar', 'schedule'],
   think: ['spatial', 'hierarchy'],
   numbers: ['table', 'pivot', 'chart'],
@@ -77,6 +82,7 @@ const PICTURES = Object.freeze({
   columns: '2,2,18,24,2,29,18,13,23,2,18,14,23,19,18,23,44,2,18,30,44,35,18,7',
   grid: '2,2,38,18,43,2,19,18,2,23,19,19,24,23,38,19',
   tabs: '2,2,16,7,21,2,16,7,40,2,16,7,2,12,60,30',
+  document: '10,2,30,6,10,12,44,4,10,19,44,4,10,26,36,4,10,34,24,5,10,42,44,2',
   board: '2,2,18,5,2,10,18,10,2,23,18,10,23,2,18,5,23,10,18,10,44,2,18,5,44,10,18,10,44,23,18,10',
   calendar:
     '2,2,60,5,2,10,11,10,14,10,11,10,26,10,11,10,38,10,11,10,51,10,11,10,2,22,11,10,14,22,11,10,26,22,11,10,38,22,11,10,51,22,11,10,2,34,11,8,14,34,11,8',

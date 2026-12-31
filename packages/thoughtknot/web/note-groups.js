@@ -31,7 +31,7 @@ export const TAGS = Object.freeze({
   },
 });
 /** The layouts that can show headings between their items. */
-export const GROUPED_LAYOUTS = Object.freeze(['table', 'flow', 'grid', 'board']);
+export const GROUPED_LAYOUTS = Object.freeze(['table', 'flow', 'document', 'grid', 'board']);
 const MOST_VALUES = 8;
 const BANDS = 5;
 
