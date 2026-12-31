@@ -115,7 +115,7 @@ Every workflow defaults to a read-only token (`contents: read`). Only the jobs b
 | `claude-review` | `release` | contents, pull requests (plus `actions: read`) | Turns auto-merge on for a risky pull request once its review has passed. |
 | `dependabot-merge` | `merge` | contents, pull requests (plus `actions: read`) | Turns auto-merge on (merge commits) for Dependabot and ready owner pull requests, or labels a risky one `awaiting-review`. |
 | `lock-conversations` | `lock` | pull requests | Locks each pull request's conversation, as only collaborators contribute. |
-| `main-guard` | `guard` | actions, contents, pull requests | Starts CI on `main` after bot merges, and holds or releases auto-merge while `main` fails. |
+| `main-guard` | `guard` | actions, contents, pull requests | Starts CI and `stuck-prs` on `main` after bot merges, and holds or releases auto-merge while `main` fails. |
 | `project-status` | `sync` | issues | Clears `in-progress` and syncs linked GitHub Project status on issue/PR events. |
 | `project-status` | `sweep` | issues (plus `contents: read`, `pull-requests: read`) | Sweeps recently merged PRs on `main` to close linked issues and update Project status. |
-| `stuck-prs` | `flag` | pull requests | Labels a pull request whose auto-merge is stuck on a conflict. |
+| `stuck-prs` | `flag` | pull requests | Labels a pull request that conflicts with `main`, or whose auto-merge waits on a check that never ran. |

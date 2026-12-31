@@ -12,59 +12,13 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-screen.css',
 ]);
 
-// Topological order: every relative import ./dep.js must appear earlier in this list.
-export const STAGE2_JS_MODULES = Object.freeze([
-  'container-nav-bar-core.js',
+// The files the Antigravity app starts from. Every other module is found by following their imports, so a new file needs
+// no line here, and two pull requests that each add one do not conflict (#3384).
+export const STAGE2_JS_ENTRIES = Object.freeze([
   'container-nav-bar.js',
-  'markdown-body.js',
-  'drawn-words.js',
-  'moving-marks.js',
-  'tags-ui.js',
-  'altitude-and-media-ui.js',
-  'view-overrides.js',
-  'layout-registry.js',
-  'slash-commands.js',
-  'timeline-engine.js',
-  'ink-anywhere.js',
-  'stage2-fallback.js',
-  'uxin-nav-and-preview.js',
-  'research-groupings-ui.js',
-  'research-scope.js',
-  'focus-filter.js',
-  'search-filter-ui.js',
-  'linked-inspector.js',
-  'note-screen-menus.js',
-  'note-screen-used.js',
-  'note-words.js',
-  'multimedia-block-view.js',
-  'uxin-capture-and-tabs.js',
-  'timeline-ui.js',
-  'container-render-views.js',
-  'note-screen-undo.js',
-  'note-page.js',
-  'container-renderer.js',
   'containers-ui.js',
-  'stage2-slash-actions.js',
-  'stage2-scope.js',
-  'stage2-workspace-actions.js',
-  'note-screen-check.js',
-  'note-screen-add.js',
-  'note-screen-move.js',
-  'note-screen-group.js',
-  'note-screen-remove.js',
-  'note-screen-bin.js',
-  'note-screen-pick.js',
-  'note-screen-highlights.js',
-  'note-screen-panels.js',
-  'note-screen-drag.js',
-  'note-screen-highlight-bar.js',
-  'note-screen-marks.js',
-  'note-screen-edit-marks.js',
-  'note-screen-edit.js',
-  'note-screen-keys.js',
-  'note-screen-item.js',
-  'note-screen-bind.js',
-  'note-screen.js',
+  'research-scope.js',
+  'ink-anywhere.js',
   'stage2-workspace.js',
 ]);
 
@@ -82,6 +36,27 @@ function rewriteImportSpecifiers(specBlock) {
       return m ? `${m[1]}: ${m[2]}` : part;
     })
     .join(', ');
+}
+
+/** Every module the app needs, each after the ones it imports. A missing import or a circle of them is refused. */
+export function stage2JsModules(webDir) {
+  const ordered = new Set();
+  const visit = (file, trail) => {
+    if (ordered.has(file)) return;
+    if (trail.includes(file)) {
+      throw new Error(`Stage 2 bundle error: imports go in a circle: ${[...trail, file].join(' -> ')}.`);
+    }
+    const fp = path.join(webDir, file);
+    if (!fs.existsSync(fp)) {
+      throw new Error(`Stage 2 bundle error: ${trail.at(-1)} needs ${file}, which is missing.`);
+    }
+    for (const [, , relPath] of fs.readFileSync(fp, 'utf8').matchAll(IMPORT_RE)) {
+      visit(relPath.slice(2), [...trail, file]);
+    }
+    ordered.add(file);
+  };
+  for (const file of STAGE2_JS_ENTRIES) if (fs.existsSync(path.join(webDir, file))) visit(file, []);
+  return [...ordered];
 }
 
 function transformEsmModule(fileName, source, registered) {
@@ -124,10 +99,8 @@ export function buildStage2CssBundle(webDir) {
 export function buildStage2JsBundle(webDir) {
   const registered = new Set();
   const blocks = [];
-  for (const file of STAGE2_JS_MODULES) {
-    const fp = path.join(webDir, file);
-    if (!fs.existsSync(fp)) continue;
-    const src = fs.readFileSync(fp, 'utf8');
+  for (const file of stage2JsModules(webDir)) {
+    const src = fs.readFileSync(path.join(webDir, file), 'utf8');
     blocks.push(transformEsmModule(file, src, registered));
     registered.add(`./${file}`);
   }

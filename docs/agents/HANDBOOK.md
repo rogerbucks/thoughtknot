@@ -45,7 +45,8 @@ Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 
 - `lint`: `npm ci`, `npm audit signatures`, `npm run format:check`, `npm run lint`,
   `node scripts/check-classification.mjs --all`, and `node scripts/check-data-guard.mjs --all`.
-- `test`: `npm ci` and `npm test`, on Node 26 and again on Node 24, the lowest supported version.
+- `test`: `npm ci` and `npm test` on Node 26. `test-lowest-node` does the same beside it on Node 24, the lowest supported
+  version, and `test` passes only when both do.
 - `code-scan`: CodeQL analysis (`javascript-typescript, actions`) checked by `scripts/code-scan.mjs`.
 - `public-readiness`: `node scripts/check-classification.mjs --all` and `node scripts/check-data-guard.mjs --all`.
 
@@ -72,8 +73,19 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
   `--trailer "Signed-off-by: Roger Bucks <264575592+rogerbucks@users.noreply.github.com>"` and never add
   `Co-Authored-By:` AI trailers. See [CONTRIBUTING.md](../../CONTRIBUTING.md), "Signing off your work".
 - **When a dependency changes:** run `node scripts/notices.mjs` to update `THIRD_PARTY_NOTICES.md`.
-- **Merging.** Mark the PR ready once checks pass. The Auto-merge workflow (`dependabot-merge.yml`) turns auto-merge on,
-  and the bot merges it as a merge commit once CI is green. Never merge or turn auto-merge on yourself.
+- **Merging.** Mark the PR ready as soon as the full commands above pass on your machine. Do not wait for CI on the
+  draft first: marking it ready starts CI again, beside the review, so the wait only adds about four minutes.
+  The Auto-merge workflow (`dependabot-merge.yml`) turns auto-merge on, and the bot merges it as a merge commit once CI
+  is green. Never merge or turn auto-merge on yourself.
+- **When another build is pushing too:**
+  - Before you start, list the files that open pull requests change (`gh api repos/{owner}/{repo}/pulls/N/files`). Take
+    work that touches other files first.
+  - Merge `main` in once, just before you mark a PR ready. After that, merge it in only for a conflict or when another PR
+    changed the same files, because each push to a risky PR starts a new review.
+  - `merge-conflict` on your PR means GitHub runs no checks on it. Merge `main` in and push. The label can take ten
+    minutes, so if checks do not start, look at `mergeable_state` yourself.
+  - Only one open PR at a time may add a file to `src/migrations/`. Say so in its title.
+  - Put new screen code in a new file. The app bundle finds it by its imports.
 - **Risky areas wait for the review.** A pull request that touches one (the list is in `scripts/review-gate.mjs`) is
   labelled `awaiting-review` and merges only after Claude's review of its newest commit passes. Fix a serious finding
   with a push, or answer it in a comment and run the failed job again. If the review itself is down, Roger decides.
