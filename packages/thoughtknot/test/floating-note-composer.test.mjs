@@ -1,10 +1,14 @@
 // Tests for floating in-context Quick-Note Composer & unified bottom-right action stack (#3174).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
+import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 
 const WEB_DIR = path.resolve(new URL('../web', import.meta.url).pathname);
 const SRC_DIR = path.resolve(new URL('../src', import.meta.url).pathname);
@@ -306,7 +310,7 @@ test('buildMixedMediaNotePayload captures text, attachments, ink strokes, fields
   assert.deepEqual([...payload.tags], ['finance', 'renewal', 'risk']);
   assert.deepEqual({ ...payload.fields }, { Vendor: 'Acme Corp', Cap: '12000' });
   assert.equal(payload.inkStrokes.length, 1);
-  assert.equal(payload.blocks.length, 4, 'Expected rich_text + 1 allowed image + data + ink');
+  assert.equal(payload.blocks.length, 3, 'Expected rich_text + 1 allowed image + data');
   assert.ok(!payload.blocks.some((b) => String(b.filename || '').includes('private-id')));
   assert.ok(!payload.blocks.some((b) => b.privacy_tier === 'tier1_private'));
 
@@ -314,9 +318,7 @@ test('buildMixedMediaNotePayload captures text, attachments, ink strokes, fields
   assert.equal(payload.itemRecord.role, 'element');
   assert.equal(payload.itemRecord.kind, 'note');
   assert.equal(payload.itemRecord.trust_status, 'not checked');
-  assert.equal(payload.coreNodePayload.role, 'element');
-  assert.equal(payload.coreNodePayload.kind, 'note');
-  assert.equal(payload.coreNodePayload.content_json.context.target_id, 'ctr-7');
+  assert.equal(payload.itemRecord.context_target_id, 'ctr-7');
 
   // Empty note guard
   const empty = mod.buildMixedMediaNotePayload({ title: '  ', body: '' });
@@ -485,4 +487,77 @@ test('Notes overlay dialog preserves scroll position on open/close and guards st
   const lines = fnSrc.trimEnd().split('\n').length;
   assert.ok(lines > 100, 'Expected substantial floating-note-composer implementation');
   assert.equal(/\bStudio\b/.test(fnSrc), false, 'No new Studio branding allowed');
+});
+
+test('one save makes one note, with everything in it, in the note it was made for (#3518)', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-one-note-'));
+  const vaultRoot = path.join(root, 'vault');
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot, keyHex: 'ab'.repeat(32) });
+  const store = new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs: 0 });
+  const mcp = createStudioMcpHandler({ vaultRoot, coordinator, store, configPath: path.join(root, 'config.json') });
+  t.after(() => {
+    mcp.close();
+    coordinator.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const callTool = async (name, args) => {
+    const params = { name, arguments: args };
+    const res = await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+    if (res.error) throw new Error(res.error.message);
+    return res.result;
+  };
+  const { mod } = loadFloatingNoteModule();
+  const { db } = coordinator.researchDb;
+  const notes = (title) =>
+    db.prepare("SELECT * FROM nodes WHERE title = ? AND kind <> 'journal' AND deleted_at IS NULL").all(title);
+  const places = (title) =>
+    db
+      .prepare('SELECT parent_id FROM placements WHERE child_id = ?')
+      .all(notes(title)[0].id)
+      .map((p) => p.parent_id);
+  const write = (title, containerId) => {
+    const payload = mod.buildMixedMediaNotePayload({
+      title,
+      body: 'Green paint',
+      tags: ['garden'],
+      fields: [{ key: 'Cost', value: '40' }],
+      attachments: [{ filename: 'fence.png', mime: 'image/png', size: 4, dataUrl: 'data:image/png;base64,AAAA' }],
+      inkStrokes: [
+        [
+          [1, 2],
+          [3, 4],
+        ],
+      ],
+      context: { mode: 'manual', topic: 'workspace-main', containerId },
+    });
+    return mod.saveNewNote(payload, callTool);
+  };
+
+  await write('Paint the fence', null);
+  assert.equal(notes('Paint the fence').length, 1, 'one save makes one note');
+  const kept = JSON.parse(notes('Paint the fence')[0].content_json);
+  assert.equal(kept.note, 'Green paint');
+  assert.deepEqual(kept.tags, ['garden']);
+  assert.equal(kept.fields.Cost, '40');
+  assert.deepEqual(
+    kept.blocks.map((b) => b.type),
+    ['rich_text', 'image', 'data'],
+  );
+  assert.equal(kept.ink_strokes.length, 1);
+  assert.deepEqual(places('Paint the fence'), ['workspace-main']);
+
+  const shed = coordinator.researchRepo.createNode(
+    { role: 'container', kind: 'note', title: 'Shed', topic: 'shed' },
+    {},
+  );
+  await write('Fix the door', shed.id);
+  assert.equal(notes('Fix the door').length, 1);
+  assert.deepEqual(places('Fix the door'), [shed.id]);
+
+  await write('Sweep the floor', 'gone');
+  assert.equal(notes('Sweep the floor').length, 1);
+  assert.deepEqual(places('Sweep the floor'), ['workspace-main'], 'kept in its area when its note is gone');
+
+  const refused = async () => ({ isError: true, content: [{ type: 'text', text: 'Locked' }] });
+  await assert.rejects(mod.saveNewNote({ itemRecord: { id: 'n' } }, refused), /Locked/);
 });
