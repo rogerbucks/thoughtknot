@@ -44,8 +44,11 @@ export function manyIn(ctx, own, { title, ask, toAdd }) {
     own.picked = { isMany: true };
     own.onChange?.();
   };
-  const drop = (typed, exact) =>
+  const drop = (typed, exact) => {
+    const there = own.chosen.find(({ ref, name }) => ref && name.toLowerCase().includes(typed.toLowerCase()));
+    if (there && exact < 2) return void ctx.setStatus(say('already', there));
     ctx.setStatus(say(exact > 1 ? 'droppedMany' : 'dropped', { typed, table: title || untitled() }));
+  };
   /** Puts in each name that is one row. The other words stay only where there would be nothing else. */
   const putNames = async (words) => {
     const others = [];
@@ -70,8 +73,7 @@ export function manyIn(ctx, own, { title, ask, toAdd }) {
       const isClear = free.length > 0 && free[0].name !== free[1]?.name;
       const one = isClear ? free[0] : count === 0 ? toAdd(words, first) : null;
       if (one) put(one);
-      else if (free.length === 0 && rows.length > 0) ctx.setStatus(say('already', rows[0]));
-      else drop(words, exact || count);
+      else drop(words, free.length > 0 ? count : 0);
     } catch {
       put({ words, name: words });
     }

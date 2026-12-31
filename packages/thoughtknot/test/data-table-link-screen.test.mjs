@@ -328,3 +328,26 @@ test('a word that is in the cell can be added as a row, with one link and with s
   await settle();
   assert.equal(await fx.first(), '#1\n#4');
 });
+
+test('a row that is added from the panel of a row is asked for once, also when the box is left after it', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  const ctx = fx.ws.inner();
+  const { api } = ctx;
+  let sent = 0;
+  ctx.api = (url, how) => {
+    if (url.includes('/data/change')) sent += 1;
+    return api(url, how);
+  };
+  await fx.tap(fx.number(2));
+  const box = keyed(fx, 'data-value-3-c_2');
+  await fx.tap(box);
+  await wait(150);
+  await settle();
+  const add = fx.all().find((el) => el.getAttribute?.('role') === 'option' && el.children[0]._text?.startsWith('Add '));
+  add.onclick({ stopPropagation() {} });
+  box.onblur?.();
+  await settle();
+  assert.equal(sent, 1);
+  assert.equal((await fx.read()).at(2).c_2, `tk-row:${fx.firms}:4`);
+});

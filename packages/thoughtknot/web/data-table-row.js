@@ -142,6 +142,7 @@ function valueLine(view, row, field) {
       if (wait) return void wait.then(saveNow);
       saveNow();
     };
+    let added = null;
     const saveNow = () => {
       box.dataset.typed = '';
       if (box.value === stored && !pick?.picked) return;
@@ -149,6 +150,10 @@ function valueLine(view, row, field) {
         noteNames(model, out);
         if (out.unsure) ctx.setStatus(out.unsure);
         const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+        // Leaving the box after Enter would add the row again.
+        const isAgain = Boolean(out.before) && added === out.value;
+        added = out.before ? out.value : null;
+        if (isAgain) return;
         if (out.value !== was || out.before)
           void saveCell(ctx, model, {
             row: row.row,
