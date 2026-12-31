@@ -1147,14 +1147,14 @@ test('a request to the local page without a signed-in session gets nothing and c
 test('an assistant learns only that something is hidden where a text shows a note that it can not read', async (t) => {
   const shown = (id, as = 'table') => writeEmbed({ id, as });
   const app = openApp(t, { fill: fillPrivate });
-  const copy = '[Shown here: table](tk:copy/frozen-1?as=table)';
+  const copy = '[Shown here: table](tk:kept/kept-1?as=table)';
   const note = ['Before', shown('tulips', 'card'), shown('only-private'), shown('never-there'), copy, 'After'].join(
     '\n\n',
   );
   put(app.store, 'research', 'items', { id: 'report', kind: 'note', name: 'Report', note });
   const isClean = (answer, what) => {
     const text = JSON.stringify(answer);
-    assert.doesNotMatch(text, /only-private|never-there|frozen-1|as=table|Shown here: table/, what);
+    assert.doesNotMatch(text, /only-private|never-there|kept-1|as=table|Shown here: table/, what);
     return text;
   };
   const reads = [
@@ -1162,20 +1162,52 @@ test('an assistant learns only that something is hidden where a text shows a not
     ['thoughtknot_list', { collection: 'items' }],
     ['thoughtknot_search', { query: 'Report' }],
     ['thoughtknot_app_snapshot', {}],
-    ['thoughtknot_core_request', { method: 'GET', path: '/api/core/research/nodes/report' }],
+    ['thoughtknot_core_request', { method: 'GET', path: '/nodes/report' }],
     ['thoughtknot_core_query', { sql: 'SELECT id, content_json FROM nodes' }],
   ];
   for (const [name, args] of reads) isClean(await app.call(name, args), name);
+  assert.match(isClean(await app.call(...reads[4])), /tulips/);
   const got = isClean(await app.call('thoughtknot_get', { collection: 'items', id: 'report' }));
   assert.ok(got.includes(shown('tulips', 'card')), 'what it can read stays as it is');
   assert.equal(got.split(HIDDEN).length > 3, true, 'each of the others says only that something is hidden');
   assert.doesNotMatch(got, /Plant in May/, 'and nothing of the note itself is put in');
 
+  // The index puts signs around the words that are found, and can start a line in the middle.
+  put(app.store, 'research', 'items', {
+    id: 'pay',
+    kind: 'note',
+    name: 'Pay',
+    note: `Aardvark ${'and more '.repeat(9)}\n\n${shown('only-private')}\n\nA zebra`,
+  });
+  for (const query of ['shown', 'shown tk', 'tk', 'table', 'zebra', 'aardvark', 'private', 'here zebra']) {
+    const text = JSON.stringify(await app.call('thoughtknot_search', { query }));
+    assert.doesNotMatch(text, /only\W*private|as=|table\W+tk/, query);
+  }
+  assert.match(JSON.stringify(await app.call('thoughtknot_search', { query: 'zebra' })), /\[zebra\]/);
+
   // What it was not shown can't be saved over.
-  const before = app.research();
+  const report = () => app.research().nodes.find((n) => n.id === 'report');
+  const before = report();
   const back = await app.call('thoughtknot_propose_note', { id: 'report', name: 'Report', note: `Mine\n\n${HIDDEN}` });
   assert.equal(back.result.isError, true);
-  assert.deepEqual(app.research().nodes, before.nodes);
+  const { rev } = before;
+  const mine = { name: 'Report', note: 'Mine' };
+  const content = { note: 'Mine', summary: 'Mine' };
+  for (const [name, args] of [
+    ['thoughtknot_propose_note', { id: 'report', ...mine }],
+    [
+      'thoughtknot_core_request',
+      {
+        method: 'PATCH',
+        path: '/nodes/report',
+        body: { expected_rev: rev, patch: { content_json: content } },
+      },
+    ],
+  ]) {
+    const left = await app.call(name, args);
+    assert.match(JSON.stringify(left), /they stay/, name);
+  }
+  assert.deepEqual(report(), before);
 
   // A note that is deleted later is hidden from then on, and the user's own window still has every line.
   app.store.delete('research', 'items', 'tulips');

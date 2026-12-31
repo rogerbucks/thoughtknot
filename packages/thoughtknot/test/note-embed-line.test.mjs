@@ -38,9 +38,15 @@ test('a line is hidden however it was written, also inside JSON that is kept as 
     'tk:note/n1',
     'Before [Shown here: table](tk:note/n1…',
     'Before [Shown here: chart…',
-    'tk:copy/n1?as=table',
+    'tk:kept/n1?as=table',
     JSON.stringify({ blocks: [{ text: '[x](tk:note/n1?as=table)' }] }),
   ])
     assert.doesNotMatch(hide(line), /n1|chart|here: table|as=table/, line);
-  assert.equal(hide('Nothing to hide [here](https://example.com)'), 'Nothing to hide [here](https://example.com)');
+  for (const own of [
+    'Nothing to hide [here](https://example.com)',
+    '[Shown here](https://example.com/a)',
+    '[shown here: our plan]',
+    '[Shown here: table of contents](https://example.com)',
+  ])
+    assert.equal(hide(own), own);
 });

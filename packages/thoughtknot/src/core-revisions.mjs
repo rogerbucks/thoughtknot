@@ -2,6 +2,7 @@
 
 import crypto from 'node:crypto';
 import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { assertPlacesKept } from './embed-privacy.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -84,6 +85,8 @@ export function logRevision(
   if (confirmDigest !== null) assertHex64(confirmDigest, 'confirm_digest');
   assertUtcZ(recordedAt, 'recorded_at');
   if (verifiedAt !== null) assertUtcZ(verifiedAt, 'verified_at');
+  if (tableName === 'nodes' && op === 'update' && actorKind === 'ai' && !isByAppWindow(actorId) && Array.isArray(diff))
+    assertPlacesKept(diff);
 
   if (coalesceWindowMs > 0 && op === 'update' && entryKind === 'diff' && !pinnedReason && Array.isArray(diff)) {
     const latest = db
