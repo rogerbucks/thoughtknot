@@ -13,6 +13,7 @@ import {
 } from './core-repo-helpers.mjs';
 import { partAfter } from './core-repo-parts.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { assertMayFreeze } from './core-repo-frozen.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -152,6 +153,7 @@ export function updatePlacement(studioDb, id, expectedRev, patch, rawCtx = {}) {
   if ('properties_json' in updates && sizeIn(updates) !== sizeIn(existing)) {
     assertActorAllowed(ctx.actorKind, { privileged: true });
   }
+  if ('frozen_snapshot_id' in updates) assertMayFreeze(ctx, existing, updates.frozen_snapshot_id);
   const cols = Object.keys(updates);
   if (cols.length === 0) return existing;
   const next = { ...existing, ...updates, rev: existing.rev + 1 };
