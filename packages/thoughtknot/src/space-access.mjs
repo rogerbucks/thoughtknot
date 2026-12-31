@@ -90,7 +90,10 @@ export const hasOkay = ({ okays = [] }, code, job, now = Date.now()) =>
   });
 
 function hasGoodLimits(one) {
-  if (one.kind === 'outside') return one.level === 'untrusted' && isListOf(one.before, (mark) => HASH.test(mark));
+  if (one.kind === 'outside') {
+    const areMarks = (list) => isListOf(list, (mark) => HASH.test(mark));
+    return one.level === 'untrusted' && areMarks(one.before) && (one.kept === undefined || areMarks(one.kept));
+  }
   if (one.kind !== 'token') return true;
   if (!isPlainObject(one.scope) || !(one.expiresAt === null || Number.isFinite(Date.parse(one.expiresAt))))
     return false;
@@ -246,6 +249,20 @@ export function withLevel(list, id, level) {
     return { ...one, level };
   });
 }
+
+/**
+ * What the user said about a token from before that can still suggest notes without a card: 'keep', or 'ask' for a card each
+ * time. After 'ask' there is no way back, because that would give it more. `kept` marks those that they were asked about.
+ */
+export const withOldToken = (list, id, mark, answer) =>
+  changeOne(list, id, (one) => {
+    const isThere = one.kind === 'outside' && one.before.includes(mark);
+    if (!isThere) throw new Refusal('precondition', 'This one asks you each time already.');
+    const kept = (one.kept ?? []).filter((other) => other !== mark);
+    if (answer === 'keep') return { ...one, kept: [...kept, mark] };
+    if (answer !== 'ask') throw new Refusal('schema', 'Pick what this connection may do.');
+    return { ...one, kept, before: one.before.filter((other) => other !== mark) };
+  });
 
 export function withJobs(list, id, jobs) {
   if (!areJobs(jobs)) throw new Refusal('schema', 'Pick what this connection may do.');

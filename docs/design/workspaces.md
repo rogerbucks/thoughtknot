@@ -76,9 +76,9 @@ The rules that the rest depends on.
    another is refused. That stops mistakes, not a script that fetches a new page. A separate address for each workspace
    (`CODE.localhost`) would stop that too, but it was not chosen: each would need its own sign-in, and the app is also opened
    from a phone at one private address that has no room for more names. So the pages must keep harmful scripts out: what a note
-   holds is never run, and step 5 looks for ways around that. Two things come before step 9: the `/app` page runs only scripts
-   that the server knows, and a page gets its token only when it is opened at its workspace's address, not by a call from
-   another page.
+   holds is never run, and both pages run only scripts that the server knows. A file from a note is sent so that the browser
+   runs nothing in it, also when it is opened at its own address (`test/scripts-stay-out.test.mjs`). A rule that a page gets its
+   token only at its own address was planned and left out: a script could open the other page in a window and read it there.
 9. **One browser has one sign-in for all workspaces.** A workspace that has to stand up to a hostile page needs its own browser
    profile. The Guide says so before workspaces are turned on.
 
@@ -205,8 +205,9 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. New tokens are in the list, with a new prefix,
   which older versions of the app don't read. Each has the topics that it may read and a last day.
 - **"Tokens from before" is one line in the list too.** It has the first workspace, stays untrusted, and can be turned off. The list
-  marks the tokens that were there at the update, because those can still propose notes without a card, until the user chooses for each one. They are
-  asked for that choice when workspaces are turned on. After the list is made
+  marks the tokens that were there at the update, because those can still propose notes without a card, until the user chooses for each one: a
+  card each time, leave it so, or turn it off. They are asked on a card when workspaces are turned on (`src/space-old-tokens.mjs`).
+  After "a card each time" there is no way back, because that would give it more. After the list is made
   again the line is off, so none of them works.
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
   other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", in the first workspace too. Review doesn't say yet that it can read another one.

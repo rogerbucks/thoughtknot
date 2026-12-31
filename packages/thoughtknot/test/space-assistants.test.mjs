@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { ExternalMcpTokenStore } from '../src/external-mcp-tokens.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { hasOkay } from '../src/space-access.mjs';
 import { dropAsk, noteAsk, readAsks } from '../src/space-asks.mjs';
@@ -17,7 +18,7 @@ const ROUTE = '/api/host/assistants';
 const proof = { secret: ACCESS_CODE };
 
 /** The app with the first workspace and Client A, signed in. */
-async function start(t) {
+async function start(t, { onConfig = () => {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-assistants-'));
   const configDir = path.join(home, 'config');
   const app = {
@@ -25,6 +26,7 @@ async function start(t) {
     spacesRoot: path.join(home, 'spaces'),
     keyStore: new FileAppKey({ filePath: path.join(configDir, 'app.key') }),
   };
+  onConfig(configDir);
   const { server } = createStudioServer({
     vaultRoot: path.join(home, 'vault'),
     configDir,
@@ -205,4 +207,38 @@ test('a card says nothing of its own, and an OK never lasts longer than it shoul
     [true, false, false],
   );
   assert.equal(hasOkay(okay(5), code, 'finance', now), false);
+});
+
+test('the user is asked once about each outside assistant from before that can suggest notes', async (t) => {
+  const secrets = {};
+  const { ask, call, first, a } = await start(t, {
+    onConfig(configDir) {
+      const tokens = new ExternalMcpTokenStore({ configDir });
+      for (const [clientId, allowPropose] of Object.entries({ kept: true, asks: true, gone: true, reads: false })) {
+        const about = { clientId, topics: ['workspace-main'], allowPropose };
+        secrets[clientId] = tokens.mintToken(about).token;
+      }
+    },
+  });
+  const asksIn = async (code) => (await ask('/api/host/spaces')).json.spaces.find((space) => space.code === code).asks;
+  const { fromBefore } = (await ask(ROUTE)).json;
+  const said = (view) => Object.fromEntries(view.tokens.map(({ name, answer }) => [name, answer]));
+  assert.deepEqual(said(fromBefore), { kept: null, asks: null, gone: null }, 'one that only reads is not asked about');
+  assert.deepEqual([await asksIn(first), await asksIn(a)], [3, 0]);
+
+  const say = (name, answer) =>
+    ask(`${ROUTE}/before/say`, { token: fromBefore.tokens.find((one) => one.name === name).id, answer });
+  const suggest = async (name) =>
+    call(secrets[name], 'thoughtknot_propose_note', { name: 'Water', body: 'Beans', topic: 'workspace-main' });
+  assert.equal((await say('kept', 'yes')).status, 400);
+  await say('kept', 'keep');
+  await say('asks', 'ask');
+  const { json } = await say('gone', 'off');
+  assert.deepEqual(said(json.fromBefore), { kept: 'keep', asks: 'ask' });
+  assert.equal(await asksIn(first), 0);
+  assert.equal((await say('asks', 'keep')).json.code, 'precondition', 'that would give it more');
+
+  assert.match((await suggest('kept')).text, /not checked/);
+  assert.match((await suggest('asks')).text, /OK/);
+  assert.equal((await suggest('gone')).status, 401);
 });

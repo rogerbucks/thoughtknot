@@ -44,7 +44,7 @@ test('what a new person types finds the right help first', () => {
 });
 
 test('every help topic is short, its button does something, and each screen has a few of them', () => {
-  const more = ['app.reminders', 'app.problem', 'app.check', 'app.load-folder', 'app.export-all'];
+  const more = ['app.reminders', 'app.problem', 'app.check', 'app.load-folder', 'app.export-all', 'app.workspaces'];
   const known = ['write', 'find', 'layout', 'app.settings', 'app.keys', ...more];
   const actions = [...known, ...SHELL_ACTIONS.map(([id]) => id), ...NOTE_ACTIONS.map(([id]) => `note.${id}`)];
   for (const { id, steps, run, at = [] } of HELP_TOPICS) {

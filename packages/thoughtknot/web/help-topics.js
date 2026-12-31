@@ -500,6 +500,29 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.settings',
   },
   {
+    id: 'workspaces',
+    title: 'Keep the notes of a client apart',
+    also: 'workspace vault client confidential separate wall switch new assistant sign in',
+    steps: [
+      'Press the name at the top, then New workspace.',
+      'Search, links and assistants of one workspace never reach another.',
+      'One sign-in opens all of them in this browser, so lock your screen when you walk away.',
+    ],
+    run: 'app.workspaces',
+    needs: 'app.workspaces',
+  },
+  {
+    id: 'moveNote',
+    title: 'Move a note to another workspace',
+    also: 'copy send transfer workspace vault client topic',
+    steps: [
+      'Open the note, and press More. On a phone, press Tools. Then press To another workspace.',
+      'Pick the workspace, then Copy or Move.',
+      'The copy is checked before anything goes in the Bin, and you can undo it there.',
+    ],
+    needs: 'app.workspaces',
+  },
+  {
     id: 'forgot',
     title: 'I forgot a passphrase',
     also: 'recovery key lost password reset locked unlock vault',
@@ -522,10 +545,11 @@ const say = wordsFor('helpTopics', words);
 
 /** The topics in the user's language. `keys` has how the shortcuts are written on this keyboard. */
 export const readTopics = (keys) =>
-  HELP_TOPICS.map(({ id, steps, at = [], run = null }) => ({
+  HELP_TOPICS.map(({ id, steps, at = [], run = null, needs = null }) => ({
     id,
     at,
     run,
+    needs,
     title: say(`${id}Title`),
     words: say(`${id}Also`),
     steps: steps.map((_, i) => say(`${id}Step${i + 1}`, keys)),

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { handleAssistantScreens, openAsks } from './space-assistants.mjs';
+import { openOldTokens } from './space-old-tokens.mjs';
 import { handleSpaceCopies } from './space-copy-routes.mjs';
 import { readBackupNotes } from './space-backup.mjs';
 import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
@@ -51,12 +52,12 @@ function hasOtherKey(app, list, entry) {
 }
 
 /** All workspaces, for the signed-in user. */
-export function listForScreen({ app, list, openCodes = [], privateNames = [] }) {
+export function listForScreen({ app, list, openCodes = [], privateNames = [], externalTokens = null }) {
   const appKey = requireAppKey(app.keyStore, list.appKeyId);
   try {
     const names = new Map([...readSpaceNames(list, appKey), ...privateNames]);
     const notes = readBackupNotes(app.configDir);
-    const asks = openAsks(app, list);
+    const asks = [...openAsks(app, list), ...(externalTokens ? openOldTokens(externalTokens, list) : [])];
     return {
       isOn: true,
       isKeySaved: isKeySaved(app, list),
@@ -112,7 +113,7 @@ export async function handleSpaceScreens(ctx) {
   const answer = (status = 200, more = {}) => {
     const list = spaces.list();
     const open = { openCodes: spaces.openPrivateCodes(), privateNames: readPrivateNames(spaces, list) };
-    sendJson(res, status, { ...listForScreen({ app, list, ...open }), ...more });
+    sendJson(res, status, { ...listForScreen({ app, list, ...open, externalTokens: ctx.externalTokens }), ...more });
   };
   if (await handleMend(ctx, answer)) return true;
   const fault = faultOf(spaces);

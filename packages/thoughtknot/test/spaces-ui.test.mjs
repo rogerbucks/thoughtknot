@@ -184,19 +184,20 @@ test('going back to a backup asks first, and only the first workspace has no suc
 });
 
 /** The window with one assistant, and an app that wants to know who it is when an assistant gets more. */
-async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE] } = {}) {
+async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE], olds = [] } = {}) {
   const jobs = Object.fromEntries(
     ['write', 'tables', 'finance', 'upkeep'].map((job) => [job, { now: 'ask', most: 'yes' }]),
   );
   const one = { id: 'con-1', kind: 'plugin', name: 'Antigravity', level: 'trusted', isOn: true, spaces: given, jobs };
   const view = { assistants: [one], accepts: { [HERE]: ['trusted'], [THERE]: accepts }, asks };
+  view.fromBefore = { code: HERE, tokens: olds };
   const sent = [];
   const assistants = (url, body) => {
     if (!body) return view;
     sent.push([url.replace('/api/host/assistants', ''), body]);
-    return body.isQuestion ? { again: null, isNeeded: !/take|off|refuse/.test(url) } : view;
+    return body.isQuestion ? { again: null, isNeeded: !/take|off|refuse|say/.test(url) } : view;
   };
-  const spaces = [line(HERE, 'My notes', { asks: asks.length }), line(THERE, 'Client A')];
+  const spaces = [line(HERE, 'My notes', { asks: asks.length + olds.length }), line(THERE, 'Client A')];
   return { ...(await opened({ spaces, assistants })), sent };
 }
 
@@ -420,4 +421,17 @@ test('the row is not there beside an assistant, for private notes, or with one w
     copyRowFor({ ...ctx, doc: one.doc }, [{ id: 'topic-here', kind: 'topics' }]),
     'a topic can start a new one',
   );
+});
+
+test('an outside assistant from before is one card, and the answer needs no code', async () => {
+  const olds = [
+    { id: 'tok-1', name: 'Reader', answer: null },
+    { id: 'tok-2', name: 'Helper', answer: 'keep' },
+  ];
+  const { press, read, sent } = await withAssistants({ olds });
+  assert.match(read(), /Reader can suggest notes without asking you/);
+  assert.doesNotMatch(read(), /Helper/);
+  await press('Ask me each time: Reader');
+  assert.deepEqual(sent.at(-1), ['/before/say', { token: 'tok-1', answer: 'ask' }]);
+  assert.match(read(), /Saved\./);
 });

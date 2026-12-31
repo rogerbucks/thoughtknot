@@ -19,6 +19,7 @@ import {
 } from './space-access.mjs';
 import { dropAsk, readAsks } from './space-asks.mjs';
 import { findSpace } from './space-list.mjs';
+import { oldTokens, sayOldToken } from './space-old-tokens.mjs';
 import { changeAccess } from './spaces.mjs';
 
 const ROUTE = '/api/host/assistants';
@@ -58,10 +59,11 @@ export const openAsks = (app, list) =>
     })
     .filter((ask) => ask.jobs.length > 0);
 
-const viewAll = ({ app }, list) => ({
+const viewAll = ({ app }, list, externalTokens) => ({
   assistants: list.connections.map(viewOf),
   accepts: Object.fromEntries(list.spaces.map(({ code, levels }) => [code, levels])),
   asks: openAsks(app, list),
+  fromBefore: oldTokens(externalTokens, list),
 });
 
 const findOne = (list, id) => {
@@ -141,7 +143,7 @@ function makeOne(app, body) {
 }
 
 export async function handleAssistantScreens(ctx) {
-  const { req, res, method, pathname, spaces } = ctx;
+  const { req, res, method, pathname, spaces, externalTokens } = ctx;
   if (pathname !== ROUTE && !pathname.startsWith(`${ROUTE}/`)) return false;
   if (!spaces) throw new Refusal('not_found', 'There is one workspace here.');
   if (spaces.fault) throw spaces.fault;
@@ -149,7 +151,7 @@ export async function handleAssistantScreens(ctx) {
   const list = spaces.list();
   const [id, action, ...rest] = pathname.slice(ROUTE.length + 1).split('/');
   if (method === 'GET' && !id) {
-    sendJson(res, 200, viewAll(spaces, list));
+    sendJson(res, 200, viewAll(spaces, list, externalTokens));
     return true;
   }
   if (method === 'GET' && id === 'topics' && rest.length === 0) {
@@ -167,7 +169,13 @@ export async function handleAssistantScreens(ctx) {
     }
     await requireAgain(ctx, what, proof);
     const { list: after, ...made } = makeOne(app, body);
-    sendJson(res, 201, { ...viewAll(spaces, after), ...made });
+    sendJson(res, 201, { ...viewAll(spaces, after, externalTokens), ...made });
+    return true;
+  }
+  if (id === 'before' && action === 'say') {
+    const change = (fn) => changeAccess(app, fn);
+    const after = isQuestion ? list : sayOldToken({ externalTokens, change }, list, body);
+    sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
     return true;
   }
   if (!Object.hasOwn(ACTIONS, action ?? '')) throw new Refusal('not_found', 'Unknown API route.');
@@ -187,6 +195,6 @@ export async function handleAssistantScreens(ctx) {
   };
   const after = run ? changeAccess(app, change) : list;
   if (action === 'allow' || action === 'refuse') dropAsk(app.configDir, id, findSpace(list, body.code).code);
-  sendJson(res, 200, viewAll(spaces, after));
+  sendJson(res, 200, viewAll(spaces, after, externalTokens));
   return true;
 }

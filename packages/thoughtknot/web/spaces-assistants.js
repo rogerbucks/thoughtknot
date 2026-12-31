@@ -6,6 +6,12 @@ import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('workspace-assistants', {
+  before: '{name} can suggest notes without asking you',
+  beforeAsks: 'Asks you each time',
+  beforeHint: 'It is an outside assistant from before there were workspaces.',
+  beforeKept: 'Can suggest notes without asking',
+  beforeKeep: 'Leave it so',
+  beforeAsk: 'Ask me each time',
   access: 'Assistants',
   accessOf: 'Assistants in {name}',
   addressHint: 'Give this to the assistant now. It is shown only once.',
@@ -86,7 +92,8 @@ const passkeyFor = (again) => globalThis.__TK_PASSKEYS__?.answerAgain(again) ?? 
 /** `win` is the window with what it draws with, and `onChange` hears when the list of workspaces has to be read again. */
 export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askPasskey = passkeyFor }) {
   const { button, pick, form, field, show, tell, attempt } = win;
-  let now = { assistants: [], accepts: {}, asks: [] };
+  const NONE = { code: null, tokens: [] };
+  let now = { assistants: [], accepts: {}, asks: [], fromBefore: NONE };
   const hint = (text) => mk(doc, 'p', 'tk-space-hint', text);
   const row = (...parts) => {
     const el = mk(doc, 'div', 'tk-help-do');
@@ -95,7 +102,7 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
   };
   const nameOfOne = ({ kind, name }) => (FOR_MANY.includes(kind) ? say(kind) : name);
   const findSpace = (code) => spaces().find((one) => one.code === code);
-  const take = (answer) => (now = { assistants: answer.assistants, accepts: answer.accepts, asks: answer.asks });
+  const take = ({ assistants, accepts, asks, fromBefore = NONE }) => (now = { assistants, accepts, asks, fromBefore });
   const read = async () => take(await api(ROUTE));
 
   /** The access code, for who has no passkey here. `back` draws the screen from before. */
@@ -148,7 +155,7 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
 
   /** A card for each question that is open. `after` draws the screen that they are on again. */
   function cards(after, code = null) {
-    return now.asks
+    const asked = now.asks
       .filter((ask) => !code || ask.code === code)
       .map((ask) => {
         const one = now.assistants.find(({ id }) => id === ask.id);
@@ -169,7 +176,49 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
         return card;
       })
       .filter(Boolean);
+    return code && code !== now.fromBefore.code ? asked : [...asked, ...oldCards(after)];
   }
+
+  const sayOld = (token, answer, after) => act('/before/say', { token, answer }, after);
+  const oldButtons = ({ id, name }, after, answers) =>
+    row(
+      ...answers.map(([answer, words]) => {
+        const b = button(say(words), 'tk-less-btn', sayOld(id, answer, after));
+        b.setAttribute('aria-label', `${b.textContent}: ${name}`);
+        return b;
+      }),
+    );
+  /** One for each outside assistant from before that can still suggest notes without a card. */
+  const oldCards = (after) =>
+    now.fromBefore.tokens
+      .filter(({ answer }) => answer === null)
+      .map((one) => {
+        const card = mk(doc, 'section', 'tk-space-ask');
+        const answers = [
+          ['ask', 'beforeAsk'],
+          ['keep', 'beforeKeep'],
+          ['off', 'off'],
+        ];
+        card.append(
+          mk(doc, 'strong', '', say('before', { name: one.name })),
+          mk(doc, 'small', '', say('beforeHint')),
+          oldButtons(one, after, answers),
+        );
+        return card;
+      });
+
+  /** The same ones on the screen of their line, to change it later. */
+  const oldList = (after) =>
+    now.fromBefore.tokens.map((one) => {
+      const line = mk(doc, 'div', 'tk-space-row');
+      const words = mk(doc, 'span', 'tk-space-words');
+      const does = say(one.answer === 'ask' ? 'beforeAsks' : 'beforeKept');
+      words.append(mk(doc, 'strong', '', one.name), mk(doc, 'small', '', does));
+      const answers = [['off', 'off']];
+      if (one.answer !== 'ask') answers.unshift(['ask', 'beforeAsk']);
+      line.append(words, oldButtons(one, after, answers));
+      return line;
+    });
 
   // --- The assistants of one workspace ---
 
@@ -273,6 +322,7 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
       jobs.append(label);
     }
     parts.push(jobs);
+    if (one.kind === 'outside') parts.push(...oldList(again));
     const turn = one.isOn ? 'off' : 'on';
     const more = row(button(say(turn), 'tk-less-btn', act(`/${id}/${turn}`, {}, again)));
     if (!FOR_MANY.includes(one.kind))
