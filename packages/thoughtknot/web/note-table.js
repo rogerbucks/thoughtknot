@@ -13,7 +13,7 @@ import { CHECKED, NAME } from './note-rules.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { canTakeItems } from './note-screen-used.js';
-import { clearCell, keyOf, openCell, pasteCells, startCell, takesLetters } from './note-table-edit.js';
+import { clearCell, keyOf, openCell, pasteCells, saveNew, startCell, takesLetters } from './note-table-edit.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -200,15 +200,22 @@ export function drawCell(table, { node, col, copy, hits, isLost }) {
   return cell;
 }
 
+/** Lets go of the row that was changed, or a key pressed next, such as Backspace or C, would still be about it. */
+function leaveRows({ ctx, wrap }, go) {
+  if (ctx.local.selectedNodeId) ctx.selectItem?.(null);
+  if (go) go();
+  else wrap.focus({ preventScroll: true });
+}
+
 /** What the cells of a table do with each other, wherever they stand. */
 export const cellMoves = (table) => ({
   fill: (cell) => fillCell(table, cell),
   choose: (cell) => choose(table, cell),
   next: (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how),
   /** Out of the first row, to the heading of the column. */
-  goBefore: (col) => (table.toHead ? table.toHead(table.cols.indexOf(col)) : table.wrap.focus({ preventScroll: true })),
+  goBefore: (col) => leaveRows(table, table.toHead && (() => table.toHead(table.cols.indexOf(col)))),
   /** Past the last cell. A table that can take a row has a button for it, and any other table is left as with Escape. */
-  goAfter: (col) => (table.toNewRow ? table.toNewRow(col) : table.wrap.focus({ preventScroll: true })),
+  goAfter: (col) => leaveRows(table, table.toNewRow && (() => table.toNewRow(col))),
 });
 
 function drawRow(table, node) {
@@ -233,25 +240,62 @@ function drawRow(table, node) {
 
 /**
  * Makes a row, with the cursor in its name, or in the column that the user was filling. What is typed until its box is
- * there goes into it. The table can be drawn again in the meantime, so all of this is kept beside it.
+ * there goes into it, and each Enter starts the next one. The table can be drawn again in the meantime, so all of this
+ * is kept beside it. `id` is a row that is made already.
  */
-async function makeRow(table, note, { col = NAME, text = '' } = {}) {
+async function makeRow(table, note, { col = NAME, lines = [''], id = null } = {}) {
   const { ctx, firstCopy } = table;
   const { local } = ctx;
   if (local.newRow) return;
-  const row = { text, edit: null };
+  const row = { lines, edit: null };
   local.newRow = row;
-  const after = (id) => {
-    const key = keyOf({ node: { id }, col, copy: firstCopy });
-    row.edit = { key, text: row.text, isNew: true, isTyped: row.text !== '' };
+  const open = (made) => {
+    const key = keyOf({ node: { id: made }, col, copy: firstCopy });
+    const [text] = row.lines;
+    row.edit = { key, text, isNew: true, isTyped: text !== '', made, col };
     Object.assign(local, { cellEdit: row.edit, wantCell: key });
     ctx.renderStage();
   };
+  let made = id;
+  const after = (one) => {
+    made = one;
+    // Typing went on past this row, so it is saved without a box.
+    if (row.lines.length === 1) open(one);
+  };
   try {
-    await ctx.screen.run(() => ctx.addThing('create_element', { kind: 'note', into: note.id }, after));
+    do {
+      if (!made) await ctx.screen.run(() => ctx.addThing('create_element', { kind: 'note', into: note.id }, after));
+      if (!made || row.edit) return;
+      await saveNew(ctx, { node: { id: made }, col }, row.lines.shift());
+      made = null;
+    } while (row.lines.length > 1 || row.lines[0] !== '');
+    // The last one was chosen when it was made, and the user has left it too.
+    ctx.selectItem?.(null);
   } finally {
     local.newRow = null;
   }
+}
+
+/** One more key for a row that is being made, or whose box is not there yet. */
+function typeAhead(table, note, edit, key) {
+  const { ctx } = table;
+  const { local } = ctx;
+  const { newRow } = local;
+  const now = edit ? edit.text : newRow.lines.at(-1);
+  if (key === 'Enter') {
+    // Nothing to save, so the row that is on its way still gets its box.
+    if (now.trim() === '') return;
+    if (!edit) return void newRow.lines.push('');
+    if (!edit.made) return;
+    // Its box would come too late, because the user is in the next row already.
+    Object.assign(local, { cellEdit: null, wantCell: null });
+    if (newRow) Object.assign(newRow, { edit: null, lines: [now, ''] });
+    else void makeRow(table, note, { col: edit.col, lines: [now, ''], id: edit.made });
+    return void ctx.renderStage();
+  }
+  const next = key === 'Backspace' ? now.slice(0, -1) : key === 'Delete' ? now : now + key;
+  if (edit) Object.assign(edit, { text: next, isTyped: next !== '' });
+  else newRow.lines.splice(-1, 1, next);
 }
 
 /** Keys on the button for a new row. After Enter in the last row, typing goes on in a row that is made for it. */
@@ -262,18 +306,17 @@ function onNewRowKey(table, note, ev) {
   const edit = local.newRow?.edit ?? (local.cellEdit?.isNew ? local.cellEdit : null);
   const isWaiting = Boolean(local.newRow || edit);
   const isPress = ['Enter', ' '].includes(ev.key);
-  // The Enter that led here can still be held down.
   if (isPress && !isWaiting && !ev.repeat) return;
-  if (ev.key.length !== 1 && !isPress) return;
+  // Backspace and Delete are about what is typed here. Further on they would delete an item that is chosen.
+  if (ev.key.length !== 1 && !['Enter', 'Backspace', 'Delete'].includes(ev.key)) return;
   ev.preventDefault();
   ev.stopPropagation();
-  if (ev.key === 'Enter' || (isPress && !isWaiting)) return;
-  if (!isWaiting) {
-    const col = table.cols.find((one) => one.id === local.newRowCol);
-    return void makeRow(table, note, { col: col && takesLetters(col) ? col : NAME, text: ev.key });
-  }
-  if (edit) Object.assign(edit, { text: edit.text + ev.key, isTyped: true });
-  else local.newRow.text += ev.key;
+  // The Enter that led here can still be held down.
+  if (ev.key === 'Enter' && ev.repeat) return;
+  if (isWaiting) return void typeAhead(table, note, edit, ev.key);
+  if (isPress || ev.key.length !== 1) return;
+  const col = table.cols.find((one) => one.id === local.newRowCol);
+  void makeRow(table, note, { col: col && takesLetters(col) ? col : NAME, lines: [ev.key] });
 }
 
 /** The button under the table. */

@@ -189,6 +189,9 @@ async function save(ctx, { node, col }, typed, stored, from = null) {
   await ctx.saveTitle(node.id, title, from);
 }
 
+/** Saves what was typed for a row that has just been made and has no box. */
+export const saveNew = (ctx, cell, typed) => save(ctx, cell, typed, '');
+
 export function clearCell(table, cell) {
   const { ctx } = table;
   if (cell.col.isFixed || !canHaveFields(cell.node)) return;
