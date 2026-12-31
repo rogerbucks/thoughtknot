@@ -9,6 +9,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SRC = 'packages/thoughtknot/src/';
+const WEB = 'packages/thoughtknot/web/';
 
 /** The risky areas. An entry that ends in `/` or `*` matches what starts with it; any other entry is one exact file. */
 export const RISKY = {
@@ -52,6 +53,9 @@ export const RISKY = {
     `${SRC}working-autorules.mjs`,
     `${SRC}sqlcipher-adapter.mjs`,
   ],
+  // These used to wait only because each new screen file was listed in src/mcp-stage2-bundle.mjs. That list is gone
+  // (#3384), and the review had found faults here that damaged a note's words, so they wait by name.
+  'the note screen': [`${WEB}note-screen*`, `${WEB}note-words.js`, `${WEB}note-page.js`, `${WEB}moving-marks.js`],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
 };
 

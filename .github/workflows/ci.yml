@@ -41,7 +41,12 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
 
-  test:
+  # The suite on the newest Node version, and side by side on the lowest one that package.json supports.
+  test-node:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [26, 24]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -50,17 +55,26 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm --workspace packages/thoughtknot run test:ui-smoke
-      # The suite again on the lowest Node version that package.json supports.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: npm test
+      - if: matrix.node == 26
+        run: npm --workspace packages/thoughtknot run test:ui-smoke
+
+  # The one name the ruleset on main requires. It passes only when every version above passed. It always runs, because
+  # GitHub counts a skipped required check as a pass.
+  test:
+    needs: test-node
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.test-node.result }}
+        run: |
+          echo "the suite on both Node versions: $RESULT"
+          [ "$RESULT" = success ]
 
   code-scan:
     runs-on: ubuntu-latest

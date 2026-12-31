@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { STAGE2_CSS_FILES, stage2JsModules } from '../src/mcp-stage2-bundle.mjs';
 import { listLayouts } from '../web/layout-registry.js';
 import { listExistingToAdd, listHolders } from '../web/note-screen-add.js';
 import { whereItIs } from '../web/note-screen-used.js';
@@ -124,15 +126,15 @@ test('adding something you already have places it, and never offers a loop', asy
 
 test('note screen files stay small, safe and in the Antigravity bundle', () => {
   const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
-  const bundle = read('../src/mcp-stage2-bundle.mjs');
+  const inBundle = [...stage2JsModules(fileURLToPath(new URL('../web', import.meta.url))), ...STAGE2_CSS_FILES];
   for (const name of ['', '-add', '-check', '-item', '-menus', '-panels', '-remove', '-bin', '-undo', 'page']) {
     const file = name === 'page' ? 'note-page.js' : `note-screen${name}.js`;
     const text = read(`../web/${file}`);
     assert.ok(text.split('\n').length <= 391, `${file} is too long`);
     assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|window\.prompt/);
-    assert.ok(bundle.includes(file), `${file} is not in the bundle`);
+    assert.ok(inBundle.includes(file), `${file} is not in the bundle`);
   }
-  assert.ok(bundle.includes('note-screen.css'));
+  assert.ok(inBundle.includes('note-screen.css'));
 });
 
 const pressNow = async (el) => {

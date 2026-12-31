@@ -12,9 +12,10 @@ import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import {
   STAGE2_CSS_FILES,
-  STAGE2_JS_MODULES,
+  STAGE2_JS_ENTRIES,
   buildStage2CssBundle,
   buildStage2JsBundle,
+  stage2JsModules,
 } from '../src/mcp-stage2-bundle.mjs';
 import { createStudioServer } from '../src/server.mjs';
 
@@ -150,7 +151,7 @@ test('Stage 2–4 inline bundler produces valid JS/CSS and instantiates workspac
 
   const bundle = buildStage2JsBundle(WEB_DIR);
   const hostJs = fs.readFileSync(path.join(WEB_DIR, 'mcp-stage2-host.js'), 'utf8');
-  assert.ok(STAGE2_JS_MODULES.length >= 20);
+  assert.ok(stage2JsModules(WEB_DIR).length >= 20);
 
   const fakeDoc = makeFakeDoc();
   const win = { addEventListener() {}, removeEventListener() {} };
@@ -413,6 +414,28 @@ test('/studio HTTP route serves unified Stage 2–4 UI and /api/thoughtknot/rpc 
     await new Promise((r) => server.close(r));
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('the app bundle finds its modules by their imports, each after what it needs', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bundle-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (name, text) => fs.writeFileSync(path.join(dir, name), text);
+  for (const name of STAGE2_JS_ENTRIES) write(name, 'export const here = 1;\n');
+  write('stage2-workspace.js', "import {\n  deep,\n} from './middle.js';\nexport const top = deep;\n");
+  write('middle.js', "import { base } from './base.js';\nexport const deep = base;\n");
+  write('base.js', 'export const base = 7;\n');
+
+  const found = stage2JsModules(dir);
+  assert.deepEqual(found.slice(-3), ['base.js', 'middle.js', 'stage2-workspace.js']);
+  assert.equal(new Set(found).size, found.length);
+  const ctx = vm.createContext({ window: {} });
+  new vm.Script(buildStage2JsBundle(dir)).runInContext(ctx);
+  assert.equal(ctx.window.__TK_STAGE2_WORKSPACE__.top, 7);
+
+  write('base.js', "import { deep } from './middle.js';\nexport const base = deep;\n");
+  assert.throws(() => stage2JsModules(dir), /circle: stage2-workspace\.js -> middle\.js -> base\.js -> middle\.js/);
+  fs.rmSync(path.join(dir, 'base.js'));
+  assert.throws(() => stage2JsModules(dir), /middle\.js needs base\.js, which is missing/);
 });
 
 test('Guards: new and edited Stage 2–4 MCP bridge files stay <= 390 lines without unsafe HTML sinks', () => {

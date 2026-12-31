@@ -6,12 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
-import {
-  buildStage2CssBundle,
-  buildStage2JsBundle,
-  STAGE2_CSS_FILES,
-  STAGE2_JS_MODULES,
-} from './mcp-stage2-bundle.mjs';
+import { buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -224,6 +219,11 @@ const SRC_BUNDLE_PATHS = [
   MCP_APP_JS_PATH,
 ];
 
+/** Every script in the web folder. A new file or a new import then changes the key, with no list to keep. */
+function listWebScripts(baseWeb) {
+  return fs.existsSync(baseWeb) ? fs.readdirSync(baseWeb).filter((name) => name.endsWith('.js')) : [];
+}
+
 function computeSourcesVersionKey(baseWeb) {
   let maxMtime = 0;
   let totalSize = 0;
@@ -241,7 +241,7 @@ function computeSourcesVersionKey(baseWeb) {
   for (const fp of SRC_BUNDLE_PATHS) checkPath(fp);
   for (const f of STATIC_CSS_FILES) checkPath(path.join(baseWeb, f));
   for (const f of STAGE2_CSS_FILES) checkPath(path.join(baseWeb, f));
-  for (const f of STAGE2_JS_MODULES) checkPath(path.join(baseWeb, f));
+  for (const f of listWebScripts(baseWeb)) checkPath(path.join(baseWeb, f));
   for (const [, f] of SCRIPT_SLOTS) checkPath(path.join(baseWeb, f));
   checkPath(path.join(baseWeb, 'fonts', 'ArbuxSans-Variable.woff2'));
   checkPath(path.join(baseWeb, 'fonts', 'ArbuxMono-Variable.woff2'));
