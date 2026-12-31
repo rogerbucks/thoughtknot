@@ -40,8 +40,7 @@ export function rowToRecord(row) {
   for (const key of NODE_META_KEYS) {
     if (row[key] !== null && row[key] !== undefined) out[key] = row[key];
   }
-  nameFromRow(out, row);
-  return agreeWithRow(out, row);
+  return agreeWithRow(nameFromRow(out, row), row);
 }
 
 export function rowCollection(row) {

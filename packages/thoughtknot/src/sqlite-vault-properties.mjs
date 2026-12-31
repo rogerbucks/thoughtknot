@@ -24,7 +24,8 @@ export function mergeStoredProperties(stored, storedContent, checked, role) {
 /** The newer screens rename only the row. A record that still gave the old name would bring that back when it is saved. */
 export function nameFromRow(record, row) {
   const said = record.name || record.title || record.label || record.id;
-  if (!row.title || said === row.title) return;
+  if (!row.title || said === row.title) return record;
   const old = ['name', 'title', 'label'].filter((key) => record[key] && record[key] === said);
   for (const key of old.length > 0 ? old : ['name']) record[key] = row.title;
+  return record;
 }
