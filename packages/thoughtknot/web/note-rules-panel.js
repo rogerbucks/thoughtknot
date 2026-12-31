@@ -19,6 +19,7 @@ import {
   sortOf,
 } from './note-options.js';
 import { CHECKED, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
+import { numberShown, readLocal } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 
@@ -38,9 +39,10 @@ function picker(doc, { key, label, value, options, save }) {
 }
 
 /** A box for a value of a rule. What is typed is taken when the box is left, and waits here while the panel is redrawn. */
-function valueBox(ctx, { key, draft, kind, label, value, save }) {
+function valueBox(ctx, { key, draft, kind, label, value: stored, save }) {
   const { doc, local } = ctx;
   const box = mk(doc, 'input', 'tk-nm-input tk-o-value');
+  const value = kind === 'number' ? numberShown(stored) : stored;
   box.type = kind === 'date' ? 'date' : 'text';
   if (kind === 'number') box.inputMode = 'decimal';
   box.placeholder = kind === 'number' ? 'number' : 'words';
@@ -53,9 +55,11 @@ function valueBox(ctx, { key, draft, kind, label, value, save }) {
     const text = box.value.trim();
     // A redraw of the panel takes the box away, and then what was typed goes on in the new one.
     if (text === value || !box.isConnected) return;
+    const read = kind === 'number' ? readLocal({ kind }, text) : { text };
+    if (read.isWrong) return void ctx.setStatus(`"${text}" ${NOT_A.number}.${read.why}`);
     await whenReleased(ctx);
     local.ruleDraft = null;
-    save(text);
+    save(read.text);
   };
   box.oninput = () => (local.ruleDraft = { key: draft, text: box.value });
   box.onkeydown = (ev) => {

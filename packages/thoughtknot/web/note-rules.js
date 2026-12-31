@@ -210,6 +210,7 @@ export function ruleWords(rule) {
     if (!text) return '…';
     if (kind === 'choice') return field.choices.find((c) => c.id === text)?.name ?? '…';
     if (kind === 'month') return region().months()[Number(text) - 1] ?? '…';
+    if (kind === 'number') return region().number(text);
     return kind === 'date' ? shortDate(text) : text;
   };
   const about = part ? ` (${PARTS[field.kind].find(([one]) => one === part)[1].toLowerCase()})` : '';

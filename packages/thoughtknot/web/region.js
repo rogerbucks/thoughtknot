@@ -118,6 +118,19 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     return made.get(key);
   };
 
+  const signs = () => {
+    const parts = kept(Intl.NumberFormat, {}).formatToParts(1234567.5);
+    const own = (type) => parts.find((p) => p.type === type)?.value;
+    return { group: group ?? own('group') ?? ',', point: point ?? own('decimal') };
+  };
+
+  /** Which of day, month and year comes first where this user writes a date in figures. */
+  const orderOf = () => {
+    const parts = kept(Intl.DateTimeFormat, { day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(0);
+    const first = parts.find((p) => ['day', 'month', 'year', 'relatedYear'].includes(p.type))?.type;
+    return { day: 'dmy', month: 'mdy' }[first] ?? 'ymd';
+  };
+
   const written = (value, options) =>
     kept(Intl.NumberFormat, options)
       .formatToParts(value)
@@ -200,6 +213,16 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     calendar: kept(Intl.DateTimeFormat, {}).resolvedOptions().calendar,
     direction: RIGHT_TO_LEFT.has(spoken.maximize().script) ? 'rtl' : 'ltr',
     firstDay,
+    dateOrder: set.dateOrder ?? orderOf(),
+    /** The signs between thousands and before decimals. */
+    signs: Object.freeze(signs()),
+    /** The numbers of a stored day in the user's calendar, in plain digits. */
+    dateNumbers: (iso) => {
+      const name = new Intl.Locale(tag, { numberingSystem: 'latn' }).toString();
+      const shape = { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' };
+      const parts = kept(Intl.DateTimeFormat, shape, name).formatToParts(dayAt(iso));
+      return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+    },
     units: set.units ?? unitsOf(country),
     currency: set.currency ?? MONEY[country] ?? '',
     timeZone: set.timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone,

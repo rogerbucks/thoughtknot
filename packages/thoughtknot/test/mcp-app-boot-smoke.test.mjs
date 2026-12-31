@@ -580,10 +580,11 @@ test('beside an assistant, a link opens the named note, uses the set address, an
 const signedOut = { ok: false, status: 401, json: async () => ({ code: 'auth', error: 'Sign in required' }) };
 
 /** Runs the real web/app.js signed out, then answers its later requests with `respond`. */
-async function bootWebApp(indexHtml, respond) {
+async function bootWebApp(indexHtml, respond, { first = async () => signedOut, language } = {}) {
   let appSrc = fs.readFileSync(path.join(WEB_DIR, 'app.js'), 'utf8');
   appSrc = appSrc.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '');
-  const { byId, ctx } = createFakeBrowserContext(indexHtml);
+  const { win, byId, ctx } = createFakeBrowserContext(indexHtml);
+  win.__TK_LANGUAGE__ = language;
   const seen = {};
   ctx.routeConnector = () => [];
   Object.assign(ctx, researchScope);
@@ -599,7 +600,7 @@ async function bootWebApp(indexHtml, respond) {
   ctx.keepState = (state) => {
     seen.state = state;
   };
-  ctx.fetch = async () => signedOut;
+  ctx.fetch = first;
   const run = new vm.Script(`(async () => {\n${appSrc}\nkeepState(state);\n})()`, { filename: 'web-app-boot.js' });
   await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -617,6 +618,40 @@ test('in the browser app, a check refreshes the copies the other screens save fr
   Object.assign(state, { activeTopic: 'garden', researchScope: 'garden', items: [{ id: 'it1', rev: 1 }] });
   await options.host.onChecked();
   assert.equal(state.items[0].rev, 2);
+});
+
+test('both apps ask for the language settings, each in its own way', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const asked = [];
+  const answer = async (url, { body } = {}) => {
+    asked.push([url, body]);
+    return { ok: true, status: 200, json: async () => ({ records: [], region: {}, privateVault: {} }) };
+  };
+  const links = [];
+  const language = { connect: async (link) => links.push(link) };
+  await bootWebApp(indexHtml, answer, { language });
+  assert.equal(links.length, 0, 'not before the user is signed in');
+  await bootWebApp(indexHtml, answer, { first: answer, language });
+  assert.ok(links.length > 0);
+  await links[0].call({ region: { clock: '24' } });
+  assert.deepEqual(asked.at(-1), ['/api/host/language', '{"region":{"clock":"24"}}']);
+
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const tools = [];
+  const { win, ctx } = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async (name) => {
+        tools.push(name);
+        return { structuredContent: makeFixtureSnapshot() };
+      },
+    },
+  });
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-language-${i}.js` }).runInContext(ctx),
+  );
+  win.__tkStudioUpdate(makeFixtureSnapshot());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.ok(tools.includes('thoughtknot_app_language'));
 });
 
 test('web/app.js boot path executes cleanly against web/index.html IDs with zero uncaught errors', async () => {

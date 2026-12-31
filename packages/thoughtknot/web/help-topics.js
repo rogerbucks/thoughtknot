@@ -108,6 +108,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.settings',
   },
   {
+    id: 'language',
+    title: 'Write dates and numbers my way',
+    also: 'language region format date day month number comma decimal money currency time zone clock calendar units ai culture note notes',
+    steps: [
+      'Open Settings, then Language & Region.',
+      'Change what you like. It shows at once, and nothing stored changes.',
+      'To let AI know how you write, turn on Tell AI my language and formats.',
+    ],
+    run: 'app.settings',
+  },
+  {
     id: 'less',
     title: 'Show less on screen',
     also: 'busy focus calm overwhelmed simple too much adhd quiet hide note notes',

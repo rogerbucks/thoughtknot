@@ -10,10 +10,12 @@ import {
   formulaOf,
   isCurrency,
   isEmptyValue,
+  isNumberKind,
   readValue,
   takesFormula,
 } from './field-values.js';
-import { checkTotal, fieldsIn, isFormula, parseFormula, shownFormula, storedFormula } from './formula-parse.js';
+import { checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
+import { formulaShown, formulaTyped, numberShown, readLocal } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { region } from './region.js';
@@ -125,7 +127,7 @@ export function watchPresses({ doc, local }) {
   for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'keydown']) on(type, end);
 }
 
-/** What stands in the box for a stored value. */
+/** A stored value in its plain form. */
 export function shownValue(field, raw) {
   const { empty, fits, value } = readValue(field, raw);
   if (empty) return '';
@@ -133,25 +135,32 @@ export function shownValue(field, raw) {
   return field.kind === 'money' && fits ? withCents(value, field.settings.currency) : String(value);
 }
 
+/** What stands in the box for a stored value, with the decimal sign that the user types. */
+export const boxValue = (field, raw) => {
+  const text = shownValue(field, raw);
+  return isNumberKind(field.kind) && readValue(field, raw).fits ? numberShown(text) : text;
+};
+
 /** What stands in the box when a field of a note is changed: its value, or its formula with the names of the fields. */
 export const textOf = (ctx, node, field) =>
   hasFormula(node, field)
-    ? shownFormula(storedOf(node, field), ctx.local.fields)
-    : shownValue(field, storedOf(node, field));
+    ? formulaShown(storedOf(node, field), ctx.local.fields)
+    : boxValue(field, storedOf(node, field));
 
 /** Reads what was typed for a field. `value` is what to send, and `why` says what is wrong with it. */
 export function readTyped(ctx, field, typed) {
   const text = typed.trim();
   if (takesFormula(field) && isFormula(text)) {
     try {
-      return { value: storedFormula(text, ctx.local.fields) };
+      return { value: formulaTyped(text, ctx.local.fields) };
     } catch (err) {
       return { why: err.message };
     }
   }
-  const { empty, fits, value } = readValue(field, typed);
-  if (!fits) return { why: `"${value}" ${NOT_A[field.kind] ?? NOT_A.text}.` };
-  return { value: empty ? null : typed };
+  const read = readLocal(field, typed);
+  const { empty, fits } = readValue(field, read.text);
+  if (!fits || read.isWrong) return { why: `"${text}" ${NOT_A[field.kind] ?? NOT_A.text}.${read.why ?? ''}` };
+  return { value: empty ? null : read.text };
 }
 
 /** What a formula would give here, without saving it. `isUnread` says that it can't be read, so it can't be saved. */
@@ -171,7 +180,7 @@ const LOOP = 'This goes round in a circle, because it needs its own answer.';
 export function tryEverywhere(ctx, nodes, field, typed) {
   let formula;
   try {
-    formula = storedFormula(typed, ctx.local.fields);
+    formula = formulaTyped(typed, ctx.local.fields);
     const { own, inside } = fieldsIn(parseFormula(formula));
     if (own.size + inside.size === 0) return { why: 'Put a field in it, such as [Cost].', isUnread: true };
     if (own.has(field.id)) return { why: LOOP, isUnread: true };
@@ -194,7 +203,7 @@ export function tryEverywhere(ctx, nodes, field, typed) {
 /** Reads a total of the user's own, and works it out over these rows. */
 export function tryTotal(ctx, nodes, field, typed) {
   try {
-    const formula = storedFormula(typed, ctx.local.fields);
+    const formula = formulaTyped(typed, ctx.local.fields);
     checkTotal(parseFormula(formula));
     const answer = totalOver(ctx.local.fields, nodes, field, formula);
     return answer instanceof Mistake ? { why: answer.why } : { answer };
