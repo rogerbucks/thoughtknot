@@ -2,16 +2,34 @@
 // Mistake that says why in plain words.
 
 import { Fraction } from './exact-fractions.js';
-import {
-  Mistake,
-  NOT_A,
-  currencyDigits,
-  dateOf,
-  dayOf,
-  isEmptyValue,
-  isNumberKind,
-  readValue,
-} from './field-values.js';
+import { Mistake, currencyDigits, dateOf, dayOf, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { isNotKind } from './field-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('formulaAnswers', {
+  tooFar: 'That date is too far away.',
+  number: 'a number',
+  date: 'a date',
+  yesno: 'yes or no',
+  words: 'words',
+  holdsNumbers: 'This works out to {what}, and {name} holds numbers.',
+  holdsDates: 'This works out to {what}, and {name} holds dates.',
+  holdsYesno: 'This works out to {what}, and {name} holds yes or no.',
+  tooBig: 'This is too big to work out.',
+  needsNumber: 'This needs a number, and got {what}.',
+  needsYesno: 'This needs yes or no, and got {what}.',
+  twoDates: "Two dates can't be added.",
+  wholeDays: 'A date moves by whole days.',
+  cantCompare: "Can't compare {what} with {other}.",
+  digits: 'ROUND takes 0 to 20 digits after the point.',
+  byNothing: "Can't divide by 0.",
+});
+/** An answer that its field can't hold, by the kind of the field. */
+const sayNotFit = wordsFor('formulaDoesNotFit', {
+  number: 'This works out to {answer}, which is not a number.',
+  money: 'This works out to {answer}, which is not an amount in this currency.',
+  duration: 'This works out to {answer}, which is not a number of days, from 1.',
+});
 
 const HUNDRED = new Fraction(100n);
 const DAYS = Object.freeze({ least: -719_162, most: 2_932_896 });
@@ -24,7 +42,7 @@ export const fail = (why, more) => {
 class Day {
   constructor(day) {
     this.day = day;
-    if (day < DAYS.least || day > DAYS.most) fail('That date is too far away.');
+    if (day < DAYS.least || day > DAYS.most) fail(say('tooFar'));
   }
 }
 
@@ -33,7 +51,7 @@ export function toWork(field, raw) {
   if (raw instanceof Mistake) throw raw;
   if (isEmptyValue(raw)) return null;
   const { fits, value } = readValue(field, raw);
-  if (!fits) fail(`${field.name} ${NOT_A[field.kind] ?? NOT_A.text}.`);
+  if (!fits) fail(isNotKind(field.kind, field.name));
   if (field.kind === 'percent') return Fraction.of(value).over(HUNDRED);
   if (isNumberKind(field.kind)) return Fraction.of(value);
   if (field.kind === 'date') return new Day(dayOf(value));
@@ -42,40 +60,42 @@ export function toWork(field, raw) {
 }
 
 const nameOf = (value) => {
-  if (value instanceof Fraction) return 'a number';
-  if (value instanceof Day) return 'a date';
-  return typeof value === 'boolean' ? 'yes or no' : 'words';
+  if (value instanceof Fraction) return say('number');
+  if (value instanceof Day) return say('date');
+  return say(typeof value === 'boolean' ? 'yesno' : 'words');
 };
 
 /** An answer as a value of its field, the way it would be stored. Money is rounded once, to what can be paid. */
 export function toRaw(field, value) {
   if (value === null || value === '') return null;
-  const wrong = (kind) => fail(`This works out to ${nameOf(value)}, and ${field.name} holds ${kind}.`);
+  const wrong = (key) => fail(say(key, { what: nameOf(value), name: field.name }));
   if (isNumberKind(field.kind)) {
-    if (!(value instanceof Fraction)) wrong('numbers');
+    if (!(value instanceof Fraction)) wrong('holdsNumbers');
     if (field.kind === 'percent') return String(value.times(HUNDRED));
     const out = String(field.kind === 'money' ? value.rounded(currencyDigits(field.settings?.currency)) : value);
-    if (out.length > 40) fail('This is too big to work out.');
-    if (!readValue(field, out).fits) fail(`This works out to ${out}, which ${NOT_A[field.kind]}.`);
+    if (out.length > 40) fail(say('tooBig'));
+    if (!readValue(field, out).fits) fail(sayNotFit(field.kind, { answer: out }));
     return out;
   }
-  if (field.kind === 'date') return value instanceof Day ? dateOf(value.day) : wrong('dates');
-  if (field.kind === 'yesno') return typeof value === 'boolean' ? value : wrong('yes or no');
+  if (field.kind === 'date') return value instanceof Day ? dateOf(value.day) : wrong('holdsDates');
+  if (field.kind === 'yesno') return typeof value === 'boolean' ? value : wrong('holdsYesno');
   if (value instanceof Day) return dateOf(value.day);
+  // This is kept with the note and can be compared, so it is the same in every language.
+  // eslint-disable-next-line thoughtknot/words-in-a-list -- stored
   return typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value);
 }
 
-const number = (value) => (value instanceof Fraction ? value : fail(`This needs a number, and got ${nameOf(value)}.`));
+const number = (value) => (value instanceof Fraction ? value : fail(say('needsNumber', { what: nameOf(value) })));
 
 function add(op, a, b) {
   if (a instanceof Day && b instanceof Day) {
-    return op === '-' ? new Fraction(BigInt(a.day - b.day)) : fail("Two dates can't be added.");
+    return op === '-' ? new Fraction(BigInt(a.day - b.day)) : fail(say('twoDates'));
   }
   if (!(a instanceof Day)) {
     if (b instanceof Day && op === '+') return add('+', b, a);
     return op === '+' ? number(a).plus(number(b)) : number(a).minus(number(b));
   }
-  if (!number(b).isWhole) fail('A date moves by whole days.');
+  if (!number(b).isWhole) fail(say('wholeDays'));
   return new Day(a.day + Number(b.n) * (op === '-' ? -1 : 1));
 }
 
@@ -99,7 +119,7 @@ function alike(value, other) {
 function order(a, b) {
   if (a instanceof Fraction && b instanceof Fraction) return a.compare(b);
   if (a instanceof Day && b instanceof Day) return Math.sign(a.day - b.day);
-  if (typeof a !== typeof b || typeof a === 'object') fail(`Can't compare ${nameOf(a)} with ${nameOf(b)}.`);
+  if (typeof a !== typeof b || typeof a === 'object') fail(say('cantCompare', { what: nameOf(a), other: nameOf(b) }));
   if (typeof a === 'boolean') return Number(a) - Number(b);
   const [x, y] = [a.trim().toLowerCase(), b.trim().toLowerCase()];
   return x === y ? 0 : x < y ? -1 : 1;
@@ -117,7 +137,7 @@ function compare(op, a, b) {
 }
 
 const yesNo = (value) =>
-  value === null || typeof value === 'boolean' ? value : fail(`This needs yes or no, and got ${nameOf(value)}.`);
+  value === null || typeof value === 'boolean' ? value : fail(say('needsYesno', { what: nameOf(value) }));
 
 /** AND is settled by one no and OR by one yes. Otherwise nothing among them leaves it empty. */
 function join(op, values) {
@@ -151,7 +171,7 @@ function call({ name, values }, get, many) {
     const [value, digits = new Fraction(0n)] = lazy.map((one) => one());
     if (value === null || digits === null) return null;
     const by = Number(number(digits).n);
-    if (!digits.isWhole || by < 0 || by > 20) fail('ROUND takes 0 to 20 digits after the point.');
+    if (!digits.isWhole || by < 0 || by > 20) fail(say('digits'));
     return number(value).rounded(by);
   }
   const all = values.flatMap((one) => many(one) ?? [get(one)]).filter((x) => (x ?? '') !== '');
@@ -184,7 +204,7 @@ export function runSteps(steps, { own, inside, perRow = null }) {
     if ((a ?? '') === '' || (b ?? '') === '') return null;
     if (op === '+' || op === '-') return add(op, a, b);
     if (op === '*') return number(a).times(number(b));
-    return number(a).over(number(b)) ?? fail("Can't divide by 0.");
+    return number(a).over(number(b)) ?? fail(say('byNothing'));
   };
   return get(steps);
 }

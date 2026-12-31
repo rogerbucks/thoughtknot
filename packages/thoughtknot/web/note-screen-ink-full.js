@@ -32,11 +32,40 @@ import { barButton, keepFocus, mk } from './note-screen-menus.js';
 import { wearLookAt } from './note-theme.js';
 import { frameOf, sizeOf } from './note-screen-pictures.js';
 import { numbers } from './note-screen-ink-numbers.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('inkFull', {
+  name: 'Full view of the drawing',
+  drawing: 'Drawing',
+  on: 'Drawing on "{name}"',
+  before: 'Previous drawing',
+  next: 'Next drawing',
+  count: '{at} of {all}',
+  back: 'Back to the note',
+  done: 'Done',
+  deleteAll: 'Delete the drawing',
+  deletePart: 'Delete this part',
+  deleteLines: 'Delete these lines',
+  deleteLine: 'Delete this line',
+  press: 'What a press does',
+  select: 'Select and move',
+  add: 'Add a line. Shift makes it straight',
+  erase: 'Erase part of it',
+  numbers: 'Exact numbers',
+  thin: 'Thin line',
+  medium: 'Medium line',
+  thick: 'Thick line',
+  veryThick: 'Very thick line',
+  nextLine: 'The next line',
+  look: 'Colour and width',
+  keys: 'Drawing. Arrow keys move it, plus and minus zoom, comma and full stop turn it, Delete deletes it.',
+});
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** The paper round what is drawn on, in its pixels. */
 const ROUND = 160;
-const WIDTHS = Object.freeze({ Thin: 1.5, Medium: 2.5, Thick: 5, 'Very thick': 10 });
+const WIDTHS = Object.freeze({ thin: 1.5, medium: 2.5, thick: 5, veryThick: 10 });
 const px = (n) => `${n.toFixed(1)}px`;
 
 /** The lines as they are on the note, in the pixels of what they are on. */
@@ -174,15 +203,21 @@ function tools(f) {
     if (by > 0) button.classList.add('is-turned');
     return button;
   };
-  const title = local.nodes.find((node) => node.id === id)?.title || 'Untitled';
-  const name = mk(doc, 'h2', 'tk-ink-full-name', `Drawing on "${title}"`);
+  const title = local.nodes.find((node) => node.id === id)?.title || untitled();
+  const name = mk(doc, 'h2', 'tk-ink-full-name', say('on', { name: title }));
   const steps = [
-    step('full-before', 'Previous drawing', -1),
-    mk(doc, 'span', 'tk-ink-full-count', `${at + 1} of ${all.length}`),
-    step('full-next', 'Next drawing', 1),
+    step('full-before', say('before'), -1),
+    mk(doc, 'span', 'tk-ink-full-count', say('count', { at: at + 1, all: all.length })),
+    step('full-next', say('next'), 1),
   ];
-  const back = barButton(doc, { key: 'full-back', label: 'Back to the note', iconName: 'back', run: f.close });
-  const done = barButton(doc, { key: 'full-done', label: 'Done', text: 'Done', cls: 'is-main', run: f.close });
+  const back = barButton(doc, { key: 'full-back', label: say('back'), iconName: 'back', run: f.close });
+  const done = barButton(doc, {
+    key: 'full-done',
+    label: say('done'),
+    text: say('done'),
+    cls: 'is-main',
+    run: f.close,
+  });
   keepFocus(doc, head, () => {
     head.textContent = '';
     head.append(back, name, ...(all.length > 1 ? steps : []), done);
@@ -209,9 +244,9 @@ function groupOf(f, label, buttons) {
 }
 
 function deletes(f) {
-  if (f.picks.length === 0) return 'Delete the drawing';
-  if (f.loop) return 'Delete this part';
-  return f.picks.length > 1 ? 'Delete these lines' : 'Delete this line';
+  if (f.picks.length === 0) return say('deleteAll');
+  if (f.loop) return say('deletePart');
+  return say(f.picks.length > 1 ? 'deleteLines' : 'deleteLine');
 }
 
 function modes(f) {
@@ -231,10 +266,10 @@ function modes(f) {
     tools(f);
   };
   const isOpen = f.numbers.classList.contains('is-open');
-  return groupOf(f, 'What a press does', [
-    mode('select', 'Select and move', 'pointer'),
-    mode('pen', 'Add a line. Shift makes it straight', 'pen'),
-    mode('rub', 'Erase part of it', 'rub'),
+  return groupOf(f, say('press'), [
+    mode('select', say('select'), 'pointer'),
+    mode('pen', say('add'), 'pen'),
+    mode('rub', say('erase'), 'rub'),
     mode('split', splitWords('tool'), 'split'),
     barButton(doc, {
       key: 'full-delete',
@@ -243,7 +278,7 @@ function modes(f) {
       run: () => void erase(f),
     }),
     barButton(doc, {
-      ...{ key: 'full-numbers', label: 'Exact numbers', iconName: 'options', cls: 'tk-ink-only-phone' },
+      ...{ key: 'full-numbers', label: say('numbers'), iconName: 'options', cls: 'tk-ink-only-phone' },
       ...{ pressed: isOpen, run: more },
     }),
   ]);
@@ -260,17 +295,17 @@ function looks(f) {
     ...{ now, start: 'full' },
     run: (name, color) => (isPen ? set({ color, pen: { ...f.pen.pen, tone: 'own' } }) : void recolor(f, name, color)),
   });
-  const wide = Object.entries(WIDTHS).map(([label, width]) => {
+  const wide = Object.entries(WIDTHS).map(([name, width]) => {
     const pressed = isPen ? f.pen.width === width : its.every((one) => Math.abs(one.width - width) < 0.05);
     const run = () => (isPen ? set({ width }) : void thicken(f, width));
     const key = `full-wide-${width}`;
-    const button = barButton(doc, { key, label: `${label} line`, pressed, run });
+    const button = barButton(doc, { key, label: say(name), pressed, run });
     const bar = mk(doc, 'span', 'tk-ink-wide');
     bar.style.height = px(width);
     button.append(bar);
     return button;
   });
-  return groupOf(f, isPen ? 'The next line' : 'Colour and width', [...dots, ...wide]);
+  return groupOf(f, say(isPen ? 'nextLine' : 'look'), [...dots, ...wide]);
 }
 
 function build(ctx) {
@@ -278,7 +313,7 @@ function build(ctx) {
   const el = (cls, parent, tag = 'div') => parent.appendChild(mk(doc, tag, cls));
   const root = mk(doc, 'div', 'tk-ink-full');
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Full view of the drawing');
+  root.setAttribute('aria-label', say('name'));
   const f = {
     ctx,
     root,
@@ -296,10 +331,7 @@ function build(ctx) {
   f.paper = el('tk-ink-paper', middleEl);
   f.paper.tabIndex = 0;
   f.paper.setAttribute('role', 'group');
-  f.paper.setAttribute(
-    'aria-label',
-    'Drawing. Arrow keys move it, plus and minus zoom, comma and full stop turn it, Delete deletes it.',
-  );
+  f.paper.setAttribute('aria-label', say('keys'));
   f.sheet = el('tk-ink-sheet', f.paper);
   f.layer = el('tk-ink-layer', f.sheet);
   f.now = doc.createElementNS(SVG, 'svg');
@@ -311,7 +343,7 @@ function build(ctx) {
   f.handle = turnHandle(doc);
   f.box.append(f.handle);
   f.nav = createContainerNavBar({
-    ...{ doc, label: 'Drawing', placement: 'inline', hints: [] },
+    ...{ doc, label: say('drawing'), placement: 'inline', hints: [] },
     onZoomIn: () => zoomBy(f, 'in'),
     onZoomOut: () => zoomBy(f, 'out'),
     onResetZoom: () => zoomTo(f, 1),
@@ -320,7 +352,7 @@ function build(ctx) {
   el('tk-ink-zoom', middleEl).append(f.nav.el);
   f.foot = el('tk-ink-foot', root);
   f.foot.setAttribute('role', 'toolbar');
-  f.foot.setAttribute('aria-label', 'Drawing');
+  f.foot.setAttribute('aria-label', say('drawing'));
   f.numbers = numbers(doc, (key, value) => void change(f, key, value));
   // Nothing under it takes a press or the focus.
   // The panel for the look of a line opens over it. That is outside this one, so it is not said to be modal.

@@ -11,6 +11,7 @@ import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { extractNodeTags } from '../web/tags-ui.js';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const WEB_DIR = path.resolve(new URL('../web', import.meta.url).pathname);
 const SRC_DIR = path.resolve(new URL('../src', import.meta.url).pathname);
@@ -121,7 +122,7 @@ function makeFakeDoc() {
 function loadFloatingNoteModule(extraWin = {}) {
   const code = fs.readFileSync(path.join(WEB_DIR, 'floating-note-composer.js'), 'utf8');
   const doc = makeFakeDoc();
-  const win = { ...extraWin };
+  const win = { ...PAGE_WORDS, ...extraWin };
   const ctx = vm.createContext({
     window: win,
     document: doc,
