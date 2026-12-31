@@ -78,6 +78,22 @@ test('a slow answer does not replace a newer one', async (t) => {
   assert.ok(fx.ws.getNodes().some((n) => n.title === 'New gate'));
 });
 
+test('a slow read that fails says nothing over a newer one', async (t) => {
+  const fx = await openRealScreen(t);
+  const ctx = fx.ws.inner();
+  const { api } = ctx;
+  const said = [];
+  ctx.setStatus = (words) => said.push(words);
+  let fail;
+  ctx.api = () => new Promise((_, reject) => (fail = reject));
+  const slow = fx.ws.load();
+  ctx.api = api;
+  await fx.ws.load();
+  fail(new Error('It broke'));
+  await slow;
+  assert.deepEqual(said, []);
+});
+
 test('a note that is saved while the parts are read is not missed', async (t) => {
   const { api, repo } = await openRealScreen(t);
   const seen = await readByParts(async (part) => {

@@ -125,6 +125,11 @@ test('M asks for the note to move an item to, and Undo brings the item back', as
   await appActions.run(action.id);
   assert.ok(fx.isOpen('item'));
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds'], 'nothing moves before a note is chosen');
+  await fx.click(fx.byKey('item-close'));
+  assert.ok(!fx.isOpen('item'));
+  assert.equal(appActions.forKey(ev('m'))?.id, action.id, 'it can be asked for again');
+  assert.equal(appActions.forKey(ev('c'))?.id, 'note.item.check');
+  await appActions.run(action.id);
   await fx.click(fx.byKey('into-allotment'));
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.deepEqual([fx.inside('jobs'), fx.inside('allotment').includes('gate')], [['seeds'], true]);
