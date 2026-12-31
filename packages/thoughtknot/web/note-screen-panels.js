@@ -15,6 +15,7 @@ import { shapeRow } from './note-screen-pictures.js';
 import { removeRows } from './note-screen-remove.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
+import { openTimeline } from './note-timeline.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -142,10 +143,9 @@ export function renderMoreTop(ctx, body, view) {
   renderUndoRows(ctx, body, run);
   toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
   if (!activeNode._virtual && canHoldItems(activeNode)) {
-    toggle('more-timeline', 'Timeline', local.timelineOpen, () => {
-      local.timelineOpen = !local.timelineOpen;
-      ctx.renderStage();
-    });
+    const isOpen = Boolean(local.timelineOpen && ctx.timeline?.data);
+    const hint = ctx.timeline?.data ? null : 'change how items look over time';
+    toggle('more-timeline', 'Timeline', isOpen, () => run(() => openTimeline(ctx, !isOpen)), hint);
   }
   const ink = local.inkVisibility;
   toggle('more-ink-all', 'Show all drawings', ink.globalVisible, () => {

@@ -26,6 +26,7 @@ import {
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
+import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
@@ -50,7 +51,6 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('toolbar', 'tk-stage2-bar tk-note-bar').setAttribute('role', 'toolbar');
   ui.toolbar.setAttribute('aria-label', 'Note');
   add('subline', 'tk-note-sub');
-  add('timelineHost', 'tk-timeline-host');
   add('scroll', 'tk-note-scroll').tabIndex = -1;
   // When the screen opens in a window, the note gets the focus and not the first small button.
   ui.scroll.setAttribute('autofocus', '');
@@ -58,6 +58,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('treeHost', 'tk-tree-host', ui.stageBody);
   bindWork(ctx);
   ui.stageBody.appendChild(ui.inkSvg);
+  add('timelineHost', 'tk-timeline-host').hidden = true;
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
   doc.defaultView?.addEventListener?.('resize', () => followItem(ctx));
   add('itemBar', 'tk-note-item');
@@ -108,6 +109,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     set: panels.add('set', 'Set a field'),
     formula: panels.add('formula', 'Formula'),
     export: panels.add('export', 'Save the table'),
+    timeline: panels.add('timeline', 'Timeline settings'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
@@ -153,6 +155,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     if (screen.lastView) ctx.renderStage();
   };
   bindUndoKeys(ctx);
+  bindTimeline(ctx);
+  ctx.followItem = () => followItem(ctx);
   offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
   ctx.closeDetails = () => ctx.setDetails(false);
@@ -341,7 +345,6 @@ export function renderNoteScreen(ctx, screen, view) {
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);
   });
-  ui.timelineHost.hidden = !local.timelineOpen || Boolean(view.activeNode._virtual) || !canHoldItems(view.activeNode);
   hintNoteKeys(ctx);
   screen.panels.syncButtons();
   screen.panels.holdFocus();

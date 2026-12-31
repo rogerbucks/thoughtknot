@@ -266,6 +266,7 @@ function draw(ctx, done) {
   if (!isOpen) hl.placing = null;
   let buttons = [];
   const isInk = drawPickedInk(ctx);
+  ctx.timeline?.afterInk();
   if (isInk) buttons = inkButtons(ctx);
   else if (isOpen) buttons = placingButtons(ctx, placing);
   else if (picked?.place) buttons = pickedButtons(ctx, picked);
