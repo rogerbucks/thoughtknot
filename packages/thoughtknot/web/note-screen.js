@@ -364,11 +364,13 @@ export function renderNoteScreen(ctx, screen, view) {
     renderTopBar(ctx, screen, view);
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
-    renderLayoutPanel(ctx, screen.body.layout, { eff: view.eff, run: screen.run });
+    const drawLayouts = () => renderLayoutPanel(ctx, screen.body.layout, { ...view, run: screen.run });
+    drawLayouts();
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });
     const { activeNode, eff } = view;
     const more = { run: screen.run, activeNode, nav: ui.nav, place, placedIn, layoutMode: eff.layout_mode };
     Object.assign(screen.fill, {
+      layout: drawLayouts,
       options: () => fillOptions(ctx, view),
       add: () => drawAdd(ctx, screen),
       more: () =>

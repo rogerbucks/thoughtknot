@@ -62,8 +62,19 @@
   display: none;
 }
 
+/* Of a board only the lane of the slide is there, without its box. */
+.is-show:has(.is-show-away) .tk-lane:not(:has(> .tk-slot:not(.is-show-away))) {
+  display: none;
+}
+
+.is-show:has(.is-show-away) .tk-lane {
+  padding: 0;
+  background: none;
+}
+
 /* Something long has the whole width to itself. */
-.is-show .tk-slot.is-show-alone {
+.is-show .tk-slot.is-show-alone,
+.is-show .tk-lane:has(> .is-show-alone) {
   grid-column: 1 / -1;
 }
 

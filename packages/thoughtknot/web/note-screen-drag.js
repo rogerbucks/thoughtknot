@@ -110,10 +110,11 @@ export function bindDragging(ctx) {
     const isOnMap = Boolean(now) && now === onMap?.choice;
     if (choice?.run && (isReady || !(at?.run || isOnMap)))
       target.el.classList.add('is-drop-into', ...(isReady ? ['is-ready'] : []));
+    if (spot?.lit && now === at) spot.lit.classList.add('is-drop-into', 'is-ready');
     label.textContent =
       now?.say ?? drag.refused ?? (choice && !choice.run ? choice.say : choice ? `Hold: ${choice.say}` : HINT);
     hint.textContent = now && !isReady && choice?.run ? `Hold: ${choice.say}` : '';
-    drawSpot(ctx, line, spot && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
+    drawSpot(ctx, line, spot && !spot.lit && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
     drawLines(ctx, isOnMap ? onMap : null);
     drag.shown = isOnMap ? onMap.shown : copy?.place(x, y);

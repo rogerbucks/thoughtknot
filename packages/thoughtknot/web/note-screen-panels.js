@@ -1,6 +1,7 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
 import { embedRows } from './note-embed-menu.js';
+import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { copyRow } from './note-copy.js';
 import { openExport } from './note-export.js';
@@ -26,16 +27,6 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
-export const LAYOUT_NAMES = Object.freeze([
-  ['flow', 'List', 'one under the other'],
-  ['columns', 'Columns', 'side by side'],
-  ['grid', 'Grid', 'cards in rows'],
-  ['tabs', 'Tabs', 'one at a time'],
-  ['spatial', 'Map', 'place them anywhere'],
-  ['table', 'Table', 'fields as columns'],
-  ['chart', 'Chart', 'bars'],
-]);
-
 const TIDY = Object.freeze([
   ['hierarchy', 'From the top down'],
   ['cluster', 'Linked items together'],
@@ -43,25 +34,22 @@ const TIDY = Object.freeze([
   ['align_distribute', 'Line up and space out'],
 ]);
 
-export const layoutName = (mode) => LAYOUT_NAMES.find(([m]) => m === mode)?.[1] || 'List';
+export { layoutName };
 
-export function renderLayoutPanel(ctx, body, { eff, run }) {
-  const { doc } = ctx;
-  body.textContent = '';
-  for (const [mode, label, hint] of LAYOUT_NAMES) {
-    body.appendChild(
-      menuRow(doc, {
-        key: `layout-${mode}`,
-        label,
-        hint,
-        checked: eff.layout_mode === mode,
-        run: () => ctx.applyTemporaryOverride({ layout_mode: mode }),
-      }),
-    );
-  }
-  body.appendChild(menuHeading(doc, 'Tidy up the map'));
+export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
+  const { doc, local } = ctx;
+  const inside = new Set(
+    local.placements.filter((p) => p.parent_id === activeNode.id && !p.deleted_at).map((p) => p.child_id),
+  );
+  const more = renderLayoutPicker(ctx, body, {
+    mode: eff.layout_mode,
+    nodes: local.nodes.filter((node) => inside.has(node.id)),
+    choose: (mode) => ctx.applyTemporaryOverride({ layout_mode: mode }),
+  });
+  more.textContent = '';
+  more.appendChild(menuHeading(doc, 'Tidy up the map'));
   for (const [kind, label] of TIDY) {
-    body.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
+    more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
   }
 }
 
