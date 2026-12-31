@@ -311,7 +311,7 @@ test('backup-cli backs up both tiers, prunes beyond --keep per tier, and renders
     pDb.close();
 
     for (let i = 0; i < 4; i += 1) {
-      const now = new Date(`2026-12-0${i + 1}T00:00:00.000Z`);
+      const now = new Date(`2026-12-01T0${i}:00:00.000Z`);
       const out = runDualTierBackup({ vaultRoot: dir, backupRoot, keep: 2, keyProvider, now });
       assert.equal(out.results.research.skipped, undefined);
       assert.equal(out.results.private.lockedCiphertextBackup, true);

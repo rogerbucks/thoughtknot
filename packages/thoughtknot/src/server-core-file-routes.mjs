@@ -8,7 +8,7 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 /** The most that is sent for one part. A player asks for the next part by itself. */
 const PART = 4 * 1024 * 1024;
 
-async function readFileBody(req) {
+export async function readFileBody(req) {
   const most = `A file can be up to ${LARGEST_FILE / 1024 / 1024} MB.`;
   // Said before anything is sent, where the browser tells the size.
   if (Number(req.headers['content-length']) > LARGEST_FILE) throw new Refusal('too_big', most);
@@ -60,7 +60,7 @@ function sendFile(req, res, { buf, filename, kind, mime }) {
   res.end(sent);
 }
 
-function decoded(raw) {
+export function decoded(raw) {
   try {
     return decodeURIComponent(String(raw || ''));
   } catch {
