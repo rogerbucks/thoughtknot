@@ -5,6 +5,7 @@
 // To add one, give the `data-k` of its control. The test fails when a control has another name or is gone.
 
 import { appActions } from './app-actions.js';
+import { SLASH_COMMANDS } from './slash-commands.js';
 
 const CHOOSE = 'Choose an item first.';
 
@@ -16,6 +17,12 @@ const OPTIONS = Object.freeze({ in: ['options', 'p-options'], panel: 'options' }
  * `in` is the button that has to be there too, and `panel` what it opens first. `startOf` finds the rows to choose from.
  */
 export const NOTE_ACTIONS = Object.freeze([
+  ['add', 'Add to this note', 'new create insert text photo group tab', ['add', 'p-add']],
+  ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen']],
+  // On a phone the other search button opens the palette, so it is not pressed from there.
+  ['search', 'Search in this note', 'find filter words', 'search'],
+  ['layout', 'Layout', 'view arrange show as', null, { in: LAYOUT, startOf: 'layout-' }],
+  ['tidy', 'Tidy up the map', 'arrange auto layout', null, { in: LAYOUT, startOf: 'tidy-' }],
   ['undo', 'Undo', 'back mistake', 'more-undo', { keys: ['mod+z'], isHandled: true, none: 'Nothing to undo yet.' }],
   [
     'redo',
@@ -25,11 +32,6 @@ export const NOTE_ACTIONS = Object.freeze([
     { keys: ['mod+shift+z'], isHandled: true, none: 'Nothing to redo yet.' },
   ],
   ['changes', 'Recent changes', 'history earlier log', 'more-changes'],
-  ['add', 'Add to this note', 'new create insert text photo group tab', ['add', 'p-add']],
-  ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen']],
-  ['search', 'Search', 'find filter words', ['search', 'p-search']],
-  ['layout', 'Layout', 'view arrange show as', null, { in: LAYOUT, startOf: 'layout-' }],
-  ['tidy', 'Tidy up the map', 'arrange auto layout', null, { in: LAYOUT, startOf: 'tidy-' }],
   ['fields', 'Fields to show', 'columns properties', 'options-fields', OPTIONS],
   ['sort', 'Sort', 'order arrange', 'options-sort', OPTIONS],
   ['filter', 'Filter', 'show only hide', 'options-filter', OPTIONS],
@@ -65,12 +67,78 @@ export const ITEM_ACTIONS = Object.freeze([
   ['delete', 'Delete', 'remove bin ungroup', 'item-bar-delete', { isRisky: true }],
 ]);
 
+/** Pictures for the list, by the last part of the id. */
+const PICTURES = Object.freeze({
+  undo: 'back',
+  changes: 'details',
+  add: 'add',
+  insert: 'add',
+  draw: 'pen',
+  search: 'search',
+  layout: 'layout',
+  tidy: 'layout',
+  fields: 'options',
+  sort: 'options',
+  filter: 'options',
+  colours: 'highlight',
+  details: 'details',
+  drawings: 'pen',
+  edit: 'edit',
+  open: 'open',
+  check: 'check',
+  earlier: 'up',
+  later: 'down',
+  used: 'link',
+  span: 'size',
+  archive: 'bin',
+  delete: 'bin',
+  bin: 'bin',
+  drop: 'bin',
+});
+
 /** Keys that work on a selected item and have no control of their own. */
 const KEYS_ONLY = Object.freeze([
   ['wider', 'Make it wider', 'alt+shift+arrowright'],
   ['narrower', 'Make it narrower', 'alt+shift+arrowleft'],
   ['taller', 'Make it taller', 'alt+shift+arrowdown'],
   ['shorter', 'Make it shorter', 'alt+shift+arrowup'],
+]);
+
+/**
+ * What the older list of / commands does and no button does: id, what it does, other words for it, and the command. Of
+ * several commands one is chosen, each with its name here.
+ */
+export const COMMAND_ACTIONS = Object.freeze([
+  [
+    'note.insert',
+    'Add',
+    'new create insert make',
+    {
+      text: 'Text',
+      note: 'A note inside this one',
+      group: 'A group with a heading',
+      media: 'A photo, video or sound',
+      data: 'Data',
+      map: 'A map',
+      'tab-add': 'A tab',
+    },
+  ],
+  [
+    'note.look',
+    'How items look',
+    'chrome frame border style nesting',
+    { unbounded: 'Plain', whisper: 'Thin lines', boxed: 'Boxes', flush: 'Full width', indented: 'Set in' },
+  ],
+  [
+    'note.item.span',
+    'Size in the grid',
+    'span width wide big',
+    { 'span-1x1': 'One square', 'span-2x1': 'Two squares wide', 'span-2x2': 'Two by two squares' },
+  ],
+  ['note.tab-out', 'Take the open tab out', 'tear off column split', 'tab-tearoff'],
+  ['note.keep', 'Keep this temporary note', 'save promote', 'save'],
+  ['note.drop', 'Put this temporary note in the bin', 'close discard', 'close', { isRisky: true }],
+  ['note.revert', 'Go back to the version before', 'revert earlier restore', 'revert', { isRisky: true }],
 ]);
 
 /** Gives the list what this screen can do. */
@@ -83,7 +151,12 @@ export function offerNoteActions(ctx, list = appActions) {
     const all = [keys].flat().flatMap((key) => hostEl.querySelector?.(`[data-k="${key}"]`) || []);
     return all.find((el) => el.offsetParent) || all[0] || null;
   };
-  const press = (el) => el.onclick({ stopPropagation() {}, preventDefault() {}, target: el, currentTarget: el });
+  const press = (el) => {
+    const { panels } = ctx.screen;
+    // Its button closes a panel that is open already, and here it is asked for.
+    if (el.dataset.panel && el.dataset.panel === panels.current()) panels.close({ refocus: false });
+    return el.onclick({ stopPropagation() {}, preventDefault() {}, target: el, currentTarget: el });
+  };
   const rowsOf = (start) => {
     const all = [...(hostEl.querySelectorAll?.('.tk-nm-row') || [])];
     return all.filter((el) => el.dataset.k?.startsWith(start) && !el.disabled);
@@ -115,9 +188,32 @@ export function offerNoteActions(ctx, list = appActions) {
     keys: [keys],
     isHandled: true,
   });
-  return list.set('note', [
+  const forCommand = ([id, label, words, which, more]) => {
+    const isOfItem = id.startsWith('note.item.');
+    const isList = typeof which !== 'string';
+    return {
+      id,
+      scope: isOfItem ? 'note.item' : 'note',
+      group: isOfItem ? 'The selected item' : 'This note',
+      label,
+      words,
+      ...more,
+      ...(isList && { choices: () => Object.entries(which).map(([value, name]) => ({ value, label: name })) }),
+      state: () => {
+        if (!isShown()) return null;
+        return { off: isOfItem && !hasItem() ? CHOOSE : '' };
+      },
+      run: (choice) => ctx.slashPalette.run(SLASH_COMMANDS.find((one) => one.id === (isList ? choice : which))),
+    };
+  };
+  const all = [
     ...ITEM_ACTIONS.map(make('note.item', 'The selected item')),
     ...KEYS_ONLY.map(forKeys),
     ...NOTE_ACTIONS.map(make('note', 'This note')),
-  ]);
+    ...COMMAND_ACTIONS.map(forCommand),
+  ];
+  return list.set(
+    'note',
+    all.map((action) => ({ icon: PICTURES[action.id.split('.').at(-1)], ...action })),
+  );
 }

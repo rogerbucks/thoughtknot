@@ -382,5 +382,5 @@ export function createSlashPalette({ doc = globalThis.document, hostEl, onExecut
   };
 
   if (hostEl) hostEl.appendChild(panel);
-  return { panel, open, close, isOpen: () => !panel.hidden };
+  return { panel, open, close, isOpen: () => !panel.hidden, run: onExecute };
 }

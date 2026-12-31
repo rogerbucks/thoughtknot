@@ -25,6 +25,7 @@ import {
   saveAreaFor,
 } from './research-scope.js';
 import { bindSettingsScreen } from './settings-view.js';
+import { startShell } from './app-shell-actions.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 
 const state = {
@@ -2464,13 +2465,18 @@ if (el.btnViewReview) {
   };
 }
 
-window.addEventListener('keydown', (ev) => {
-  const at = document.activeElement;
-  const typing = /INPUT|TEXTAREA|SELECT/.test(at?.tagName || '') || at?.isContentEditable;
-  if (ev.key === '/' && state.surface === 'stage2' && !typing) {
-    ev.preventDefault();
-    stage2Workspace?.openSlashPalette();
-  }
+startShell({
+  doc: document,
+  setStatus,
+  readNotes: async () => {
+    if (!state.authenticated) return [];
+    return (await api(`/api/core/${state.zone}/nodes?limit=1000`)).nodes || [];
+  },
+  openNote: (id) => {
+    el.btnViewStage2?.click();
+    return stage2Workspace?.focusContainer(id);
+  },
+  isOverNotes: () => state.surface === 'stage2',
 });
 
 if (el.canvasWrap) {

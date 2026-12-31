@@ -85,7 +85,12 @@ export const RISKY = {
   ],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
   // It can run anything a screen offers, deleting included (#3425).
-  'the list of actions': [`${WEB}app-actions.js`],
+  'the list of actions': [
+    `${WEB}app-actions.js`,
+    `${WEB}app-shell-actions.js`,
+    `${WEB}app-palette.js`,
+    `${WEB}palette-sources.js`,
+  ],
 };
 
 const matches = (path, entry) => (/[/*]$/.test(entry) ? path.startsWith(entry.replace(/\*$/, '')) : path === entry);

@@ -579,6 +579,7 @@ async function bootWebApp(indexHtml, respond) {
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
+  ctx.startShell = () => {};
   ctx.createStage2Workspace = (options) => {
     seen.options = options;
     return { openSlashPalette() {}, render() {}, hide() {} };
