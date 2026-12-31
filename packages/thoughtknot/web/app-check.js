@@ -23,11 +23,14 @@ const say = wordsFor('check', {
   private: 'Your private notes',
   backup: 'Backup of your notes',
   privateBackup: 'Backup of your private notes',
-  watchers: 'Watchers and public lists',
+  watchers: 'Watchers',
+  lists: 'Public lists',
   backupJob: 'Automatic backups',
   watchersJob: 'Automatic watchers',
   web: 'The browser app',
   jobs: 'Background jobs',
+
+  first: 'Press Open ThoughtKnot at the top first. ',
 });
 
 /** What each answer means, and what to do about it. The keys are the answers of src/app-check.mjs. */
@@ -46,37 +49,52 @@ const MEANINGS = {
     'same-disk': [
       'The last one was made {when}, and it can be read. It is on the same disk as your notes, so keep a copy on another disk too.',
     ],
-    missing: ['There is no backup.', 'Press Backup in Settings, under Vault, Backup & Sync.'],
-    old: ['The last one was made {when}.', 'Press Backup in Settings, under Vault, Backup & Sync.'],
+    missing: ['There is no backup.', '{first}Press Backup in Settings, under Vault, Backup & Sync.'],
+    old: ['The last one was made {when}.', '{first}Press Backup in Settings, under Vault, Backup & Sync.'],
     damaged: [
       'The last one, made {when}, has changed since then or is not complete.',
-      'Press Backup in Settings, under Vault, Backup & Sync, to make a new one.',
+      '{first}Press Backup in Settings, under Vault, Backup & Sync. That makes a new one.',
     ],
+    script: ['There is no new one in the usual folder. A script makes them, so they can be somewhere else.'],
     test: ['This is a test copy, so it needs none.'],
   },
   watchers: {
     ok: [{ one: '{count} is on, and it has not failed.', other: '{count} are on, and none failed the last time.' }],
     failed: [
       { one: '{count} failed the last time.', other: '{count} failed the last time.' },
-      'Open Watchers to see which, and press Run now.',
+      '{first}Open Watchers to see which, and press Run now.',
+    ],
+    unused: ['None is on.'],
+  },
+  lists: {
+    ok: [{ one: '{count} is on, and it has not failed.', other: '{count} are on, and none failed the last time.' }],
+    failed: [
+      { one: '{count} failed the last time.', other: '{count} failed the last time.' },
+      '{first}Open References, then Security list, to see which, and press Update.',
     ],
     unused: ['None is on.'],
   },
   backupJob: {
     ok: ['They are on, and the last one finished.'],
-    off: ['They are off.', 'Press Backup in Settings today. Then ask for help to turn on com.thoughtknot.backup.'],
+    off: [
+      'They are off.',
+      '{first}Press Backup in Settings, under Vault, Backup & Sync. Then ask for help to turn on com.thoughtknot.backup.',
+    ],
     failed: [
       'The last one did not finish. This can happen when your private notes were unlocked at the time.',
       'Lock your private notes when you stop, and check again tomorrow. If this stays, copy the problem report.',
     ],
-    elsewhere: ['They save another vault, not this one.', 'Press Backup in Settings today. Then ask for help.'],
+    elsewhere: [
+      'They save another vault, not this one.',
+      '{first}Press Backup in Settings, under Vault, Backup & Sync. Then ask for help.',
+    ],
   },
   watchersJob: {
     ok: ['They are on, and the last run finished.'],
     off: ['They are off, so nothing is fetched by itself.', 'Ask for help to turn on com.thoughtknot.watchers.'],
     failed: ['The last run did not finish.', 'Check again in ten minutes. If this stays, copy the problem report.'],
     elsewhere: ['They run for another vault, not this one.', 'Ask for help to change it.'],
-    unused: ['No watcher is on, so they are not needed.'],
+    unused: ['No watcher or list is on, so they are not needed.'],
   },
   web: {
     ok: ['It is running.'],
@@ -103,6 +121,7 @@ MEANINGS.privateBackup = {
 /** The same for every line. */
 const ANYWHERE = {
   unknown: ['This computer could not say.'],
+  script: ['It is on. A script starts it, so which vault it is for can’t be seen here.'],
   'failed-check': ['It could not be tested.', 'Copy the problem report in Settings, and ask for help.'],
 };
 
@@ -118,13 +137,19 @@ const meanings = wordsFor(
   ),
 );
 
-/** The sentences for one line, and null for the next step when there is none. */
-export function wordsOf({ id, why, at, count }) {
+/**
+ * The sentences for one line, and null for the next step when there is none. The plain page has no
+ * backups, watchers or lists of its own, so from there (`isWhole` is false) the user first goes to the whole app.
+ */
+export function wordsOf({ id, why, at, count }, isWhole = true) {
   const own = MEANINGS[id]?.[why];
   const key = own ? `${id} ${why}` : `any ${ANYWHERE[why] ? why : 'unknown'}`;
   const answer = own ?? ANYWHERE[why] ?? ANYWHERE.unknown;
   const values = { count, when: at ? region().moment(at) : '' };
-  return { means: meanings(key, values), next: answer[1] ? meanings(`${key} next`) : null };
+  return {
+    means: meanings(key, values),
+    next: answer[1] ? meanings(`${key} next`, { first: isWhole ? '' : say('first') }) : null,
+  };
 }
 
 const ORDER = { fix: 0, ok: 1, none: 2 };
@@ -148,14 +173,14 @@ export function createCheck({ doc, api = null, callTool = null }) {
   const drawLine = (check) => {
     const state = SIGNS[check.state] ? check.state : 'none';
     const line = mk(doc, 'li', `tk-check-line is-${state}`);
-    const { means, next } = wordsOf(check);
+    const { means, next } = wordsOf(check, Boolean(doc.getElementById('btnBackup')));
     const words = mk(doc, 'div', 'tk-check-words');
     const head = mk(doc, 'p', 'tk-check-head');
     head.append(mk(doc, 'strong', '', say(check.id)), mk(doc, 'span', 'tk-check-state', say(state)));
     words.append(head, mk(doc, 'p', '', means));
     if (next && state === 'fix') {
       const step = mk(doc, 'p', 'tk-check-next');
-      step.append(mk(doc, 'strong', '', say('next')), next);
+      step.append(mk(doc, 'strong', '', say('next')), mk(doc, 'span', '', next));
       words.append(step);
     }
     line.append(icon(doc, SIGNS[state]), words);

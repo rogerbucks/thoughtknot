@@ -7,7 +7,6 @@ import { readJob } from './background-jobs.mjs';
 import { sha256File } from './backup-restore.mjs';
 import { openFeedFile } from './feed-file.mjs';
 import { getFeedState, listEnabledSources } from './feed-store.mjs';
-import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
 import { listWatchers } from './watcher-engine.mjs';
 
@@ -41,37 +40,41 @@ function isWhole(folder) {
 }
 
 /** Looks at the newest backup in any of the folders, and reads it to see that it is still what was saved. */
-function testBackup(id, tier, { folders, vaultRoot, nowMs, isReal }) {
+function testBackup(id, tier, { folders, vaultRoot, nowMs, isReal, isHidden }) {
+  /** Without a new one here: a test copy needs none, and a job with a script may save where it can't be seen. */
+  const lacking = (why, more) => (isReal && !isHidden ? fix(id, why, more) : none(id, isReal ? 'script' : 'test'));
   const [newest] = folders
     .flatMap((root) => listVaultBackups(root, { tier }).snapshots.map((one) => ({ ...one, root })))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const madeAt = Date.parse(newest?.createdAt);
-  if (!Number.isFinite(madeAt)) return isReal ? fix(id, 'missing') : none(id, 'test');
+  if (!Number.isFinite(madeAt)) return lacking('missing');
   const at = new Date(madeAt).toISOString();
   if (!isWhole(path.join(newest.root, path.basename(newest.name)))) return fix(id, 'damaged', { at });
-  if (nowMs - madeAt > OLD_MS) return isReal ? fix(id, 'old', { at }) : none(id, 'test');
+  if (nowMs - madeAt > OLD_MS) return lacking('old', { at });
   const isSameDisk = fs.statSync(newest.root).dev === fs.statSync(vaultRoot).dev;
   return { ...ok(id, { at }), ...(isSameDisk ? { why: 'same-disk' } : {}) };
 }
 
-/** Watchers and public lists that are on, and how many of them failed the last time. */
-function countWatchers({ store, coordinator, vaultRoot }) {
-  const states = listWatchers(store, 'research')
+const watcherStates = (store) =>
+  listWatchers(store, 'research')
     .filter((one) => one.enabled)
     .map((one) => one.last_status);
+
+/** The public lists that are on. Read-only, because a file that is opened to write can be replaced. */
+function listStates({ coordinator, vaultRoot }) {
   const { blobKey } = coordinator?.researchDb?.subkeys ?? {};
   const db = blobKey ? openFeedFile({ vaultRoot, blobKey, readonly: true }) : null;
   try {
-    if (db) for (const source of listEnabledSources(db)) states.push(getFeedState(db, source).status);
+    return db ? listEnabledSources(db).map((source) => getFeedState(db, source).status) : [];
   } finally {
     db?.close();
   }
-  return { count: states.length, failed: states.filter((state) => state === 'error').length };
 }
 
-function testWatchers({ count, failed }) {
-  if (count === 0) return none('watchers', 'unused');
-  return failed > 0 ? fix('watchers', 'failed', { count: failed }) : ok('watchers', { count });
+function testRuns(id, states) {
+  if (states.length === 0) return none(id, 'unused');
+  const count = states.filter((state) => state === 'error').length;
+  return count > 0 ? fix(id, 'failed', { count }) : ok(id, { count: states.length });
 }
 
 /** `isExplained`: another line says already why the last run ended badly. */
@@ -80,7 +83,9 @@ function testJob(id, job, { vaultRoot, isNeeded = true, isExplained = false }) {
   if (!job) return none(id, 'unknown');
   if (!job.isOn) return fix(id, 'off');
   if (id === 'web') return job.isRunning ? ok(id) : fix(id, 'off');
-  if (realPath(job.vaultRoot || resolveDefaultVaultRoot()) !== realPath(vaultRoot)) return fix(id, 'elsewhere');
+  // A job that starts a script of its own doesn't show which vault it is for.
+  if (!job.vaultRoot) return none(id, 'script');
+  if (realPath(job.vaultRoot) !== realPath(vaultRoot)) return fix(id, 'elsewhere');
   return job.hasFailed && !job.isRunning && !isExplained ? fix(id, 'failed') : ok(id);
 }
 
@@ -114,7 +119,8 @@ export function createAppCheck({
     const folders = [
       ...new Set([path.join(vaultRoot, 'backups'), backupJob?.backupRoot].filter(Boolean).map(realPath)),
     ];
-    const where = { folders, vaultRoot, nowMs: at.getTime(), isReal };
+    const isHidden = Boolean(backupJob?.isOn && !backupJob.vaultRoot);
+    const where = { folders, vaultRoot, nowMs: at.getTime(), isReal, isHidden };
 
     const checks = [attempt('notes', () => testDatabase('notes', coordinator?.researchDb, problems))];
     if (hasPrivate) {
@@ -128,9 +134,15 @@ export function createAppCheck({
     let [isNeeded, isExplained] = [true, false];
     checks.push(
       attempt('watchers', () => {
-        const counts = countWatchers({ store, coordinator, vaultRoot });
-        [isNeeded, isExplained] = [counts.count > 0, counts.failed > 0];
-        return testWatchers(counts);
+        const states = watcherStates(store);
+        isExplained = states.includes('error');
+        isNeeded = states.length > 0;
+        return testRuns('watchers', states);
+      }),
+      attempt('lists', () => {
+        const states = listStates({ coordinator, vaultRoot });
+        isNeeded ||= states.length > 0;
+        return testRuns('lists', states);
       }),
     );
     if (isReal) {

@@ -59,8 +59,9 @@ or **Not tested**, and a line that needs the user says what to do.
 |---|---|
 | Your notes, and private notes while they are open | SQLite can read every page of the file (`quick_check`) |
 | Backup of each | the newest one is less than two days old, and its file is still what was saved |
-| Watchers and public lists | none that is on failed the last time |
-| Automatic backups and watchers, and the browser app (asked by the plugin) | macOS says that the job is on, that it is for this vault, and that its last run ended well |
+| Watchers, and public lists | none that is on failed the last time |
+| Automatic backups and watchers | macOS says that the job is on, that it is for this vault, and that its last run ended well. A job that starts a script doesn't show its vault, so it is Not tested |
+| The browser app, when the plugin asks | macOS says that it is running |
 
 - It changes no note, backup or job. A fault that it finds goes in the problem log, so that a report has it.
 - The server answers with names from its own lists, times and counts. The sentences are in `web/app-check.js`.

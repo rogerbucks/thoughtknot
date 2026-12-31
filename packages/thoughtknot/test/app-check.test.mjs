@@ -12,13 +12,15 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { windowPass } from '../src/app-window.mjs';
 import { readJob, readPrinted } from '../src/background-jobs.mjs';
 import { runDualTierBackup } from '../src/backup-cli.mjs';
+import { FEEDS, queueFeeds, refreshDueFeeds } from '../src/feed-refresh.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { createProblemLog } from '../src/problem-log.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
 import { runDueWatchers } from '../src/watcher-daemon.mjs';
 import { saveWatcher } from '../src/watcher-engine.mjs';
-import { wordsOf } from '../web/app-check.js';
+import { createCheck, wordsOf } from '../web/app-check.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 const WORD = 'zanzibar';
@@ -106,6 +108,7 @@ test('when all is well it says so, and changes nothing', async (t) => {
     notes: 'ok',
     backup: 'same-disk',
     watchers: 'ok',
+    lists: 'unused',
     backupJob: 'ok',
     watchersJob: 'ok',
     web: 'ok',
@@ -174,6 +177,9 @@ test('a job that is off, failed or for another vault needs the user', async (t) 
   const vaultRoot = path.join(dir, 'vault');
   assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, vaultRoot }), ['failed', 'failed']);
   assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, isRunning: true, vaultRoot }), ['ok', 'ok']);
+  // A job that starts a script doesn't show its vault or where it saves, so neither it nor a missing backup is a fault.
+  assert.deepEqual(await jobsNow({ isOn: true, vaultRoot: '' }), ['script', 'script']);
+  assert.equal((await answersOf(makeCheck())).backup, 'script');
   Object.assign(jobs, { web: { isOn: true, isRunning: false } });
   assert.equal((await answersOf(makeCheck({ part: 'plugin' }))).web, 'off');
 });
@@ -192,11 +198,29 @@ test('a watcher that fails is counted, and is in the problem log without its wor
   assert.equal((await answersOf(makeCheck())).watchers, 'failed');
 });
 
+test('a public list that fails is a line of its own, and is in the problem log', async (t) => {
+  const { makeCheck, store, problems } = await openApp(t);
+  queueFeeds(store);
+  const fail = async () => {
+    throw new TypeError(WORD);
+  };
+  const feeds = FEEDS.map((feed) => ({ ...feed, refresh: feed.source === FEEDS[0].source ? fail : async () => ({}) }));
+  await refreshDueFeeds(store, { feeds, problems });
+  const { checks } = await makeCheck()();
+  assert.deepEqual(
+    checks.find(({ id }) => id === 'lists'),
+    { id: 'lists', state: 'fix', why: 'failed', count: 1 },
+  );
+  assert.equal((await answersOf(makeCheck())).watchers, 'unused');
+  assert.match(problems.report(), /updating a public list\nWhat: TypeError/);
+  assert.doesNotMatch(problems.report(), new RegExp(WORD));
+});
+
 test('a test copy is not told off for having no backup and no jobs', async (t) => {
   const { makeCheck } = await openApp(t);
   const readJobImpl = () => assert.fail('the jobs belong to the real copy');
   const answers = await answersOf(makeCheck({ runtime: { mode: 'test' }, readJobImpl }));
-  assert.deepEqual(answers, { notes: 'ok', backup: 'test', watchers: 'unused', jobs: 'test' });
+  assert.deepEqual(answers, { notes: 'ok', backup: 'test', watchers: 'unused', lists: 'unused', jobs: 'test' });
 });
 
 test('a check that breaks is one line, and the others still run', async (t) => {
@@ -220,6 +244,59 @@ test('every answer has a sentence, and says what to do when it needs the user', 
     if (one.why !== 'unknown') assert.notEqual(means, unknown, key);
     if (one.state === 'fix') assert.ok(next, `${key} says no next step`);
   }
+});
+
+/** The window, over an answer from the local page or from the plugin. */
+function openWindow({ isWhole = true, ...way }) {
+  const doc = makeFakeDoc();
+  doc.body = doc.createElement('body');
+  doc.getElementById = (id) => (isWhole && id === 'btnBackup' ? {} : null);
+  const { createElement } = doc;
+  doc.createElement = (tag) => Object.assign(createElement.call(doc, tag), tag === 'dialog' ? { showModal() {} } : {});
+  const check = createCheck({ doc, ...way });
+  const find = (cls) => [...doc.body.querySelectorAll(cls)];
+  return { check, said: () => find('.tk-check-said')[0].textContent, find };
+}
+const LINES = [
+  { id: 'lists', state: 'none', why: 'unused' },
+  { id: 'notes', state: 'ok', why: 'ok' },
+  { id: 'backup', state: 'fix', why: 'missing' },
+];
+
+test('the window puts what needs the user first, with a step they can follow on that page', async () => {
+  const asked = [];
+  const api = async (...given) => (asked.push(given), { checks: LINES });
+  const callTool = async (...given) => (asked.push(given), { structuredContent: { checks: LINES } });
+  const page = openWindow({ api, isWhole: false });
+  await page.check.open();
+  assert.equal(page.said(), '1 thing needs you.');
+  const states = page.find('.tk-check-state').map((one) => one.textContent);
+  assert.deepEqual(states, ['Needs you', 'Works', 'Not tested']);
+  assert.equal(page.find('.tk-check-next').length, 1);
+
+  const plugin = openWindow({ callTool });
+  await plugin.check.open();
+  assert.equal(plugin.said(), '1 thing needs you.');
+  assert.deepEqual(asked, [
+    ['/api/host/check', { method: 'POST', body: {} }],
+    ['thoughtknot_problem', { action: 'check' }],
+  ]);
+  assert.match(wordsOf(LINES[2], false).next, /^Press Open ThoughtKnot at the top first\. Press Backup/);
+  assert.match(wordsOf(LINES[2]).next, /^Press Backup/);
+});
+
+test('the window says when all is well, and when the check could not run', async () => {
+  const good = openWindow({ api: async () => ({ checks: LINES.slice(0, 2) }) });
+  await good.check.open();
+  assert.equal(good.said(), 'Everything that was tested works.');
+  const broken = openWindow({
+    api: async () => {
+      throw new Error('No connection');
+    },
+  });
+  await broken.check.open();
+  assert.equal(broken.said(), 'The check could not run: No connection');
+  assert.equal(broken.find('.tk-check-line').length, 0);
 });
 
 const PRINTED = `gui/501/com.thoughtknot.backup = {
