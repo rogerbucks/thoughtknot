@@ -57,6 +57,12 @@ function isTakenByAssistant(db, id) {
 
 const isGone = (db, row) => !row || (row.deleted_at !== null && !isTakenByAssistant(db, row.id));
 
+/** Whether an assistant made this note and the user has not looked yet, where the workflow asks for that. */
+function isUnseen(db, id) {
+  const base = keptOf(db, id);
+  return Boolean(base?.waiting_since && parse(base.node_json).deleted_at) && !rowOf(db, id)?.deleted_at;
+}
+
 const ITEM = [
   ...['child_id', 'x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'],
   ...['properties_json', 'frozen_snapshot_id'],
@@ -73,7 +79,8 @@ function versionOf(db, id, root = null) {
   if (!live) return null;
   const base = keptOf(db, id, root);
   const kept = base?.waiting_since ? noteIn(db, base) : null;
-  if (kept ? isGone(db, live) : live.deleted_at) return null;
+  // One that was not there yet when it was kept is new, by an assistant.
+  if (kept?.deleted_at || (kept ? isGone(db, live) : live.deleted_at)) return null;
   if (!kept) {
     return { node: live, places: placesIn(db, id), setAt: base?.set_at ?? null, ...tickOf(live, base) };
   }
@@ -191,7 +198,7 @@ function show(db, { note, kept = null }) {
       answers: copy.answers,
     };
   }
-  if (!newest) return { note, kept, state: 'gone' };
+  if (!newest) return { note, kept, state: isUnseen(db, note) ? 'new' : 'gone' };
   return {
     note,
     kept,

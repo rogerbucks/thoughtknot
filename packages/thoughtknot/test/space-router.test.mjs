@@ -14,6 +14,7 @@ import {
   withSpaceTaken,
 } from '../src/space-access.mjs';
 import { createSpaceRouter } from '../src/space-router.mjs';
+import { whoWrites } from '../src/who-writes.mjs';
 
 const [FIRST, A, B] = ['firstfirst12', 'aaaaaaaaaaa1', 'bbbbbbbbbbb1'];
 const NAMES = { [FIRST]: 'My notes', [A]: 'Client A', [B]: 'Client B' };
@@ -45,7 +46,7 @@ function door({ canLeaveOut = ['finance'] } = {}) {
           if (msg.method === 'tools/list') {
             return { jsonrpc: '2.0', id: msg.id, result: { tools: structuredClone(THOUGHTKNOT_TOOLS) } };
           }
-          world.ran.push({ code, params: msg.params, how });
+          world.ran.push({ code, params: msg.params, how, isChecked: whoWrites().isChecked === true });
           await wait();
           return { jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: `from ${code}` }] } };
         },
@@ -157,7 +158,19 @@ test('a change of access counts for the next message', async () => {
   assert.deepEqual(await world.tools(`tk_con_${'0'.repeat(48)}`), [], 'a wrong secret has nothing');
 });
 
-test('each kind of work is checked, and a new workspace can only be read', async () => {
+test('what one with several workspaces saves is checked by the user first', async () => {
+  const world = door();
+  const one = world.connect({}, A);
+  await world.call(one.secret, 'thoughtknot_propose_note_in', { ...NOTE, in: A });
+  world.list = withSpaceGiven(world.list, one.id, B);
+  await world.call(one.secret, 'thoughtknot_propose_note_in', { ...NOTE, in: A });
+  assert.deepEqual(
+    world.ran.map(({ isChecked }) => isChecked),
+    [false, true],
+  );
+});
+
+test('each kind of work is checked, in a new workspace too', async () => {
   const world = door();
   const { id, secret } = world.connect({}, FIRST, A);
   const call = (name, args, code = FIRST) => world.call(secret, `${name}_in`, { ...args, in: code });
@@ -169,7 +182,7 @@ test('each kind of work is checked, and a new workspace can only be read', async
   assert.match((await call('thoughtknot_propose_note', NOTE)).text, /can't do that/);
   world.list = withJobs(world.list, id, {});
   assert.equal((await call('thoughtknot_propose_note', NOTE)).isError, false);
-  assert.match((await call('thoughtknot_propose_note', NOTE, A)).text, /only be read/);
+  assert.equal((await call('thoughtknot_propose_note', NOTE, A)).isError, false);
   assert.match((await call('thoughtknot_made_up', {})).text, /can't do that/);
 
   world.list = withLevel(withSpaceTaken(world.list, id, A), id, 'untrusted');
@@ -247,7 +260,7 @@ test('a token never gets the page of the app, and its pass gives it nothing', as
     assert.equal((await world.call(secret, 'thoughtknot_search', { query: 'x' })).text, `from ${code}`);
     const names = (await world.tools(secret)).map((tool) => tool.name);
     assert.ok(names.includes('thoughtknot_search') && !names.some((name) => ONLY_FOR_THE_WINDOW.includes(name)));
-    assert.equal(names.includes('thoughtknot_propose_note'), code === FIRST);
+    assert.ok(names.includes('thoughtknot_propose_note'));
   }
 });
 
@@ -310,7 +323,7 @@ test('one workspace that can not be opened does not hide the tools of the others
   const before = await world.tools(secret);
   world.shut = A;
   assert.deepEqual(await world.tools(secret), before);
-  assert.ok(!before.some((tool) => tool.name === 'thoughtknot_propose_note_in'), 'they can only be read');
+  assert.ok(before.some((tool) => tool.name === 'thoughtknot_propose_note_in'));
 });
 
 test('an assistant is not told what is wrong with the list', async () => {

@@ -4,6 +4,7 @@
 import { icon, mk } from './note-screen-menus.js';
 import { createAssistants } from './spaces-assistants.js';
 import { createKeyScreens } from './spaces-key.js';
+import { createWorkflowScreen } from './spaces-workflow.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -376,6 +377,10 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
       more.append(button(say('backups'), 'tk-less-btn', () => void attempt(() => drawBackups(one))));
     if (!isShut && one.holds.includes('research')) {
       more.append(button(assistants.title(), 'tk-less-btn', () => openAssistants(one.code)));
+      if (one.state === 'ready') {
+        const run = () => void attempt(() => flow.open(code, () => drawOne(code)));
+        more.append(button(flow.title(), 'tk-less-btn', run));
+      }
     }
     if (one.needsKey) more.append(button(keys.typeIt(), 'tk-less-btn', () => keys.drawType(() => drawOne(code))));
     if (isShut) more.append(button(say('reopen'), 'tk-less-btn', act('reopen', 'reopened')));
@@ -408,6 +413,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     focusFirst: () => (ui.body.querySelector('button') ?? ui.back).focus(),
   });
   const assistants = createAssistants({ doc, api, win, nameOf, spaces: () => all, onChange: refresh });
+  const flow = createWorkflowScreen({ doc, api, win });
   /** After a repair the page still shows what it had, so it is loaded again when the window closes. */
   const onDone = (answer, words) => {
     const wasShut = fault !== null;

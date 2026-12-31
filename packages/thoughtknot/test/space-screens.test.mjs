@@ -115,3 +115,19 @@ test('while workspaces are switched off, the screen hears so and can change noth
   assert.deepEqual((await ask(ROUTE)).json, { isOn: false, spaces: [] });
   assert.equal((await ask(ROUTE, { name: 'Client A' })).status, 404);
 });
+
+test('a workspace for a client starts with "after I check", and only the signed-in user changes that', async (t) => {
+  const { ask, signIn } = await start(t);
+  await signIn();
+  const flow = async (code) => (await ask(`${ROUTE}/${code}/workflow`)).json.workflow;
+  const first = (await ask(ROUTE)).json.spaces[0].code;
+  const client = (await ask(ROUTE, { name: 'Client A' })).json.code;
+  const own = (await ask(ROUTE, { name: 'Garden', kind: 'personal' })).json.code;
+  assert.deepEqual([await flow(first), await flow(client), await flow(own)], ['straight', 'check', 'straight']);
+  assert.equal((await ask(`${ROUTE}/${first}/workflow`, { workflow: 'check' })).status, 200);
+  assert.equal((await ask(`${ROUTE}/${client}/workflow`, { workflow: 'straight' })).status, 200);
+  assert.deepEqual([await flow(first), await flow(client), await flow(own)], ['check', 'straight', 'straight']);
+  assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'formal' })).json.code, 'schema');
+  assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'check' }, 'wrong')).json.code, 'auth');
+  assert.equal((await ask(`/s/${own}${ROUTE}/${own}/workflow`)).status, 404, 'not from inside a workspace');
+});

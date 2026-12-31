@@ -140,7 +140,8 @@ function shownPlace(given, { id, as, kept }, inside) {
   const ctx = isOther ? screenOf(given.ctx, got) : given.ctx;
   const job = isOther ? { ...given, ctx, raw: buildMaps(ctx.local), isOld: true } : given;
   const { raw, left, zone } = job;
-  const node = (kept && !isOther && !given.isOld) || got?.state === 'gone' ? null : raw.nodesById.get(id);
+  const node =
+    (kept && !isOther && !given.isOld) || ['gone', 'new'].includes(got?.state) ? null : raw.nodesById.get(id);
   if (!node || node.deleted_at) {
     // One that is still to be asked for is not known to be gone.
     if (!isUnknown) left.gone += 1;

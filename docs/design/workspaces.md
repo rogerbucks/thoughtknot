@@ -141,17 +141,18 @@ Today one key in the Keychain opens the research database. Every new workspace g
 | A workspace's private key | As today, wrapped by the passphrase | Its private notes |
 
 - **One more recovery key, not one for each client.** Without the app key, every new workspace and its backups are lost. So
-  until its recovery key is saved, every new workspace says "Can't be opened on another Mac yet. **Save key**", and its backups
-  don't count as good. Making a workspace is never interrupted for it.
-- The key is shown in the signed-in browser after the passkey is asked for again, or in Terminal as today. It is never shown in
-  the Antigravity pane. The user types one part back to confirm. The passkey check is a new one, for this request alone, with
-  touch or the password. The answer is never cached or logged, and leaves the screen after a minute. Someone who signed in with
-  the access code alone uses Terminal.
+  until its recovery key is saved, one card at the top of the window with all workspaces says so. Making a workspace is never
+  interrupted for it. Backups don't yet say that they need it.
+- The key is shown in the signed-in browser after the passkey is asked for again, or in Terminal with `npm run recovery-key`. It
+  is never shown in the Antigravity pane. The user types one part back to confirm. The passkey check is a new one, for this
+  request alone, with touch or the password. The answer is never cached or logged, and leaves the screen after a minute. Someone
+  who signed in with the access code alone uses Terminal.
 - The two recovery keys have different names and a short check mark, so they can't be mistaken for each other.
 - **The app key has an id,** written in the list and in every wrap. Only the web app makes it, under a lock, once, and never over
   one that is there. "Can't read the Keychain" is not "there is no key".
 - **A wrap is tied to its workspace's code,** so a key file can't be used in another folder.
-- **On a new Mac,** the typed recovery key opens the wraps, and they are wrapped again with that Mac's app key.
+- **On a new Mac,** the typed recovery key opens the wraps, and they are wrapped again with that Mac's app key. `npm run
+  recovery-key` can also bring every workspace in from a folder of backups.
 - Only the first workspace may use the first key or a key from the environment. Any other without its own key is an error.
 - A database without its key file, or the other way round, opens the repair screen. This is so for private notes too.
 - Every file in a new workspace is encrypted, attachments and pictures included.
@@ -201,10 +202,10 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. New tokens are in the list, with a new prefix,
   which older versions of the app don't read. Each has the topics that it may read and a last day.
 - **"Tokens from before" is one line in the list too.** It has the first workspace, stays untrusted, and can be turned off. The list
-  marks the tokens that were there at the update, because those can still propose notes until step 6. After the list is made
+  marks the tokens that were there at the update, because those can still propose notes without a card. Whether that ends is settled before step 9. After the list is made
   again the line is off, so none of them works.
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
-  other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
+  other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", in the first workspace too. Review doesn't say yet that it can read another one.
 - **With only the first workspace, nothing changes.** Tools, answers and errors are the same to the letter, however many exist. A plugin
   that has one other workspace uses the names with `_in` too, so that nothing is ever saved in the wrong one.
   Only what the connection may not do is refused in the door's own words.
@@ -223,7 +224,6 @@ An assistant reaches a workspace only if the user gave it, and only its research
   before the answer is given, with the level and what has to be left out as they are then.
 - **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
   switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
-- Until workflow is built (step 6), an assistant can only read in a new workspace.
 - **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
   kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. Outside tokens go
   through it (`src/external-callers.mjs`), and so does the plugin (`src/space-plugin.mjs`).
@@ -295,7 +295,12 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 
 - No workflow lets an assistant check anything, and there is no "approved" status.
 - A watcher counts as an assistant. How a change in the Antigravity pane counts is decided in #3457.
-- It is read in one function, `isByOthers()`, in the step that saves the change. A change on its way follows the new setting.
+- **It is kept in the workspace's own database,** and read by the triggers in `src/baseline-guard.mjs` in the step that saves the
+  change. So every program that saves there follows it at once, a change on its way too. A restore brings back the setting of
+  that day.
+- **A new note by an assistant** keeps an empty baseline until you look. A place that should show it says that an assistant made it.
+  So does one that an assistant brings back from the Bin. Putting it somewhere is not a second thing to check.
+- Links between notes, and the timeline, have no baseline, so they show at once in every workflow, as in #3457.
 - It is one setting of a workspace, and leaves room for others beside it, such as steps for research.
 - Changing it decides nothing. What waits keeps waiting. Each change of workflow is in History.
 - The first workspace starts with "Use straight away", which is what the app does from Ship 5.
@@ -411,7 +416,7 @@ All of it stays switched off until step 9. Steps 1 to 5 show nothing.
 | 9 | **Second adversarial review, of steps 6 to 8. Workspaces are turned on only when it passes** |
 | Later | Hand over, delete, other drives, Formal, shared public lists |
 
-If time runs out, step 7 goes to the next ship first. Then workflow: assistants stay read-only in new workspaces until it is there. What slips gets its own review before it is turned on.
+If time runs out, step 7 goes to the next ship first. What slips gets its own review before it is turned on.
 
 **The tests that have to stay**
 

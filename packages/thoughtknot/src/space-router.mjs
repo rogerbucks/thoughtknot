@@ -7,6 +7,7 @@ import { SERVER_INFO } from './mcp-html.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { findConnection, hasOkay, requireSpaceFor, spacesFor } from './space-access.mjs';
 import { askingBeforeSaves } from './space-recheck.mjs';
+import { checkedFirst } from './who-writes.mjs';
 
 const LIST_TOOL = 'thoughtknot_workspaces';
 /** With several workspaces the tools have other names, so an older app refuses them and saves nothing in the wrong one. */
@@ -15,8 +16,6 @@ const REFUSED = "This connection can't do that.";
 const NO_PAGES = 'Resources are not available in external-research profile.';
 const NEEDS_OK = "This needs the user's OK. They can give it in ThoughtKnot in the browser.";
 const SAY_WHICH = `Say which workspace with "in". ${LIST_TOOL} lists them.`;
-/** Until each workspace has its own workflow (step 6). */
-const ONLY_READING = 'This workspace can only be read for now.';
 /** Something that each tool could be asked, to see whether the connection could use it at all. */
 const SAMPLE = Object.freeze({ collection: 'items', targetCollection: 'items', path: '/nodes', query: '' });
 const NAMES_A_TOOL = /\b(?:thoughtknot_[a-z_]+|open_thoughtknot)\b/g;
@@ -59,7 +58,6 @@ export function checkWork(connection, entry, tool, args) {
   const { action, jobs, mayMeet } = kind;
   const { answer, jobs: toAsk } = answerFor(connection, entry, { action, jobs });
   if (answer === 'no') throw new Refusal('forbidden', REFUSED);
-  if (action === 'change' && !entry.first) throw new Refusal('forbidden', ONLY_READING);
   if (answer === 'ask' && !stillProposes(connection, entry, toAsk)) throw needsOkay(toAsk);
   const mayMeetIt = (job) => answerFor(connection, entry, { action, jobs: [...jobs, job] }).answer === 'yes';
   return { action, leaveOut: mayMeet.filter((job) => !mayMeetIt(job)) };
@@ -68,8 +66,7 @@ export function checkWork(connection, entry, tool, args) {
 /** Whether a tool is in the list of this connection: one that is always refused is not shown. */
 function isOfUse(connection, entry, tool) {
   const kind = kindOfWork(tool, SAMPLE);
-  if (!kind || (kind.action === 'change' && !entry.first)) return false;
-  return mayDo(aiOf(connection), kind, entry) !== 'no';
+  return kind !== null && mayDo(aiOf(connection), kind, entry) !== 'no';
 }
 
 /**
@@ -276,7 +273,8 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
       (tools) => {
         if (!leaveOut.every((job) => tools.canLeaveOut?.includes(job))) throw new Refusal('forbidden', REFUSED);
         const options = { givenName: connection.name || null, leaveOut };
-        return askingBeforeSaves(stillMay, () => tools.handleRequest(inner, options));
+        const ask = () => askingBeforeSaves(stillMay, () => tools.handleRequest(inner, options));
+        return spaces.length > 1 ? checkedFirst(ask) : ask();
       },
       connection,
     );

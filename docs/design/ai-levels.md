@@ -67,15 +67,16 @@ ask or no. The strictest of these counts:
 
 ### Ask me _(Proposed)_
 
-| When                                                               | What happens                                                       |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| **A change to a note or table**                                    | It is kept beside the note, and waits in Review                    |
-| **Finance, asked for by name:** a finance type, topic or tool      | One card: who, what kind of work, and "Allow for one hour" or "No" |
-| **Upkeep,** such as running a watcher                              | One card: "Run it once", "Allow for one hour" or "No"              |
-| **Research that would touch finance on the way,** such as a search | No card. Finance is left out, as with No                           |
+As built with workspaces (#3553, step 6), for an AI that works through a connection:
 
-- The AI gets "This needs the user's OK", and asks again itself. In the Antigravity pane it says "Open ThoughtKnot to answer",
-  with no button to allow it.
+| When                                                               | What happens                                                                |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| **Writing, tables, upkeep, or finance asked for by name**          | One card for each AI and workspace: who, what kinds of work, "Allow for one hour" or "No" |
+| **Research that would touch finance on the way,** such as a search | No card. Finance is left out, as with No                                    |
+
+- The AI gets "This needs the user's OK", and asks again itself. Nothing is saved until then, so no change waits beside a note.
+  What it writes after the OK follows the workflow of the workspace.
+- The card is in the window with all workspaces, in the browser. The OK is kept in the sealed list, and ends by itself.
 - **An OK covers the kind of work on the card and this AI,** not more. `jobsToAsk()` says which.
 - The card doesn't show words that the AI chose as if the app said them. More than three open cards from one AI become one.
 

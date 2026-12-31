@@ -28,6 +28,7 @@ export function writingAs({ kind, name, why, job, starts = null, leaveOut = null
     kind,
     starts,
     leaveOut,
+    isChecked: whoWrites().isChecked === true,
     clashes: [],
     merged: new Set(),
     saved: new Map(),
@@ -50,6 +51,12 @@ export const asOwner = (route) => (ctx) => writingAs({ kind: 'owner' }, () => ro
 
 /** For what the app reads in by itself. Nobody typed it, also when the user started it. An assistant that did is named. */
 export const readingIn = (fn) => (whoWrites().kind === 'assistant' ? fn() : writingAs({ kind: 'tool' }, fn));
+
+/**
+ * Runs `fn` so that what it saves waits for the user in every workflow (workflow.mjs). For an assistant that can read more
+ * than one workspace, because it can carry words from one to the other.
+ */
+export const checkedFirst = (fn) => calls.run(Object.freeze({ ...whoWrites(), isChecked: true }), fn);
 
 /** Runs `fn` as the same writer, who takes a change back ('undo') or puts it back again ('redo'). */
 export const undoing = (undoes, fn) => calls.run(Object.freeze({ ...whoWrites(), undoes }), fn);

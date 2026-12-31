@@ -44,6 +44,7 @@ import {
 } from './space-list.mjs';
 import { holdSpace, withListLock } from './space-locks.mjs';
 import { getLatestSchemaVersion, openResearchDb } from './sqlite-engine.mjs';
+import { setWorkflow } from './workflow.mjs';
 
 const MAX_NAME = 80;
 
@@ -164,6 +165,9 @@ export function changeLook(app, code, { name: rawName, colour, symbol }) {
   });
 }
 
+/** The workflow that a kind starts with. The user can change it at any time. */
+const STARTS_WITH = Object.freeze({ client: 'check', personal: 'straight' });
+
 /** Makes a new, empty workspace. The entry in the list comes last, so one that is half made is never seen. */
 export function createSpace({ name: rawName, kind, ...app }) {
   const name = cleanName(rawName);
@@ -185,6 +189,7 @@ export function createSpace({ name: rawName, kind, ...app }) {
         const db = openResearchDb({ dbPath: files.research, masterKey, vaultId: code });
         try {
           writeCode(db, code);
+          setWorkflow(db, STARTS_WITH[kind]);
         } finally {
           db.close();
         }

@@ -49,6 +49,7 @@ async function opened({
     if (url.startsWith('/api/host/assistants')) return assistants(url, body);
     if (key && /\/(key|key\/saved|mend)$/.test(url)) return key(url.split('/spaces')[1], body, answer);
     if (body) asked.push([url, body]);
+    if (!body && url.endsWith('/workflow')) return { workflow: 'check' };
     if (fail && body) throw new Error(fail);
     if (url.endsWith('/backups')) {
       return { research: [{ id: 'r1', createdAt: '2027-01-01T00:00:00Z', isDamaged: false }], private: [] };
@@ -266,4 +267,17 @@ test('a list that needs repair says so in the top bar, and has one thing to do',
     ['/mend', { isNewKey: true }],
   ]);
   assert.match((await opened(about('place'))).read(), /Look at the folder/);
+});
+
+test('when changes by assistants show is one choice for each workspace', async () => {
+  const { press, submit, field, read, asked } = await opened();
+  await press('Change Client A');
+  await press('When an assistant changes a note');
+  assert.match(read(), /Show the change in other places/);
+  assert.deepEqual([field(0).checked, field(1).checked], [false, true]);
+  Object.assign(field(0), { checked: true });
+  Object.assign(field(1), { checked: false });
+  await submit();
+  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/workflow`, { workflow: 'straight' }]]);
+  assert.match(read(), /What waits already keeps waiting/);
 });

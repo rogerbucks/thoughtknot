@@ -12,6 +12,7 @@ import { COLOURS, SYMBOLS, findSpace, rootOf } from './space-list.mjs';
 import { isKeySaved, keyIdIn } from './space-recovery.mjs';
 import { listSpaceBackups, restoreSpace } from './space-restore.mjs';
 import { changeLook, createSpace, readSpaceNames } from './spaces.mjs';
+import { readWorkflow, setWorkflow } from './workflow.mjs';
 
 const ROUTE = '/api/host/spaces';
 
@@ -62,9 +63,14 @@ export function listForScreen({ app, list }) {
   }
 }
 
+/** The research notes of one workspace, opened when they are not yet. */
+const withNotes = (spaces, code, fn) =>
+  spaces.run(code, ({ coordinator }) => fn(coordinator.researchDb), { mayUpdate: true });
+
 /** What the user can do with one workspace. */
 const ACTIONS = Object.freeze({
   look: ({ app }, code, { name, colour, symbol }) => void changeLook(app, code, { name, colour, symbol }),
+  workflow: (spaces, code, { workflow }) => withNotes(spaces, code, (db) => void setWorkflow(db, workflow)),
   // Beside the first one's own backups, which is where the job puts them too.
   archive: ({ app, first }, code) =>
     void archiveSpace(app, code, { backupRoot: folderFor(app, code) ?? path.join(first.vaultRoot, 'backups') }),
@@ -117,6 +123,10 @@ export async function handleSpaceScreens(ctx) {
   findSpace(spaces.list(), code);
   if (method === 'GET' && action === 'backups') {
     sendJson(res, 200, listSpaceBackups(app, code));
+    return true;
+  }
+  if (method === 'GET' && action === 'workflow') {
+    sendJson(res, 200, { workflow: await withNotes(spaces, code, readWorkflow) });
     return true;
   }
   if (method !== 'POST' || !Object.hasOwn(ACTIONS, action ?? '')) {

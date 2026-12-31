@@ -75,6 +75,7 @@ const say = wordsFor('embed', {
   updateIt: 'Update "{title}" to the newest version',
   waiting: 'This is the version you checked on {when}. Changes to it wait for you in the note itself.',
   waitingInside: 'This has the versions you checked. Newer changes wait for you in the notes themselves.',
+  unseen: 'An assistant made this note. It shows here after you check it, in Review.',
   noCopy: 'The dated copy that was shown here is gone. Its menu can show the note as it is now.',
 });
 
@@ -398,15 +399,21 @@ function fill(run, el, nth) {
   return when(placeShows(ctx, { id, kept }), (got) => {
     if (got.why) return failed(got.why);
     if (got.state === 'gone') return kept && nodesById.has(id) ? put(el, drawNoCopy(ctx, nodesById.get(id))) : asItIs();
+    if (got.state === 'new') return put(el, drawUnseen(ctx, nodesById.get(id) ?? { id }));
     return show(isLive(got) ? (nodesById.get(id) ?? got.node) : got.node, got);
   });
 }
 
-/** A place whose dated copy is gone. It can still be chosen, because its menu is the way on. */
-function drawNoCopy(ctx, node) {
+/** Where the workflow says "use after I check": a new note by an assistant that the user has not looked at. */
+const drawUnseen = (ctx, node) => drawSaying(ctx, node, say('unseen'));
+/** A place whose dated copy is gone. */
+const drawNoCopy = (ctx, node) => drawSaying(ctx, node, say('noCopy'));
+
+/** Words in place of the note. It can still be chosen, because its menu is the way on. */
+function drawSaying(ctx, node, words) {
   const box = mk(ctx.doc, 'div', 'tk-embed-gone');
   box.dataset.nodeId = node.id;
-  box.append(note(ctx, say('noCopy')));
+  box.append(note(ctx, words));
   box.onclick = (ev) => {
     ev.stopPropagation();
     ctx.selectItem(node.id);
