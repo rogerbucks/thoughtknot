@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import { Refusal } from './schema.mjs';
 import { sendJson } from './server-static.mjs';
 
-export const SESSION_COOKIE = 'tk_sid';
+// Browsers share cookies between ports, so the test copy has its own. Signing in to it then leaves the real one alone.
+export const SESSION_COOKIE = process.env.THOUGHTKNOT_TEST_COPY === '1' ? 'tk_sid_test' : 'tk_sid';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 export const MAX_SESSIONS = 256;
 export const MAX_CHALLENGES = 256;

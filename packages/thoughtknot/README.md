@@ -119,6 +119,20 @@ node packages/thoughtknot/src/recovery-key.mjs show
 node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --vault /path/to/vault --zone research --dry-run
 ```
 
+### Going back after a format change
+
+Use this only when `plugin:rollback` says that the earlier release cannot open the vault. Notes written after the backup are
+lost, so keep the current vault until you have looked.
+
+1. Quit Antigravity and every other app that uses ThoughtKnot. Stop the jobs, or the newer release updates the restored
+   vault again: `launchctl bootout gui/$(id -u)/com.thoughtknot.studio-pwa`, and the same for `com.thoughtknot.backup` and
+   `com.thoughtknot.watchers`.
+2. Copy the vault folder to a safe place. Then restore each snapshot from before the update:
+   `backup-cli.mjs restore --from ~/.thoughtknot/release-backups/<snapshot> --to ~/.thoughtknot/vault --force`.
+3. Run `node scripts/plugin-release.mjs rollback --vault-restored`. It points the stopped jobs at the earlier release.
+4. Start each job again with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<job>.plist`, and check them with
+   `npm run plugin:status`.
+
 ### Recovery drill
 
 A backup is only proven once it has opened without this Mac's Keychain. Do this once, and again after any key change.
@@ -156,10 +170,19 @@ in-progress repository edits never change a running session mid-task. Both the M
 show the live package version badge (e.g. `v0.10.0` or `v0.10.0 · dev`) with a tooltip for release tag, commit, and
 hot-reload state.
 
+- **Open a test copy with sample notes** (`scripts/try-test.mjs`):
+  ```sh
+  npm run try -- ship-1    # the version of Ship 1; without a name, the newest main
+  npm run try -- --fresh   # new sample notes; the ones from before are kept beside them
+  npm run try -- --stop
+  ```
+  It runs at `http://localhost:8788`, with the access code `test`, and the page says TEST. Its notes stay after a restart.
+  Everything is in `~/.thoughtknot-test`: its own vault, key, settings and code. That folder is also the app's home, and
+  settings from the Terminal are left out, so the test copy cannot open the real vault.
 - **Install or update an immutable release copy** (stored under `~/.thoughtknot/plugin-releases/releases/<id>/`, with
   atomic `current` and `previous` symlinks and a generated `release.json`):
   ```sh
-  npm run plugin:install
+  npm run plugin:install -- --ship 1   # the version that ships.json names for Ship 1
   npm run plugin:status
   npm run plugin:rollback   # 1-step atomic swap back to `previous`
   ```
@@ -174,8 +197,10 @@ hot-reload state.
   `--no-restart` the web service keeps running, so lock the private vault first or the backup refuses.
   If an update changes the vault's format and the current release could not open it afterwards, install first puts in the
   newest version of `main` that can (`scripts/plugin-formats.mjs`), so going back one version still works. If there is
-  none, nothing is installed. Rollback also refuses when the earlier release could not open the vault. After restoring an
-  older backup of the vault, go back with `node scripts/plugin-release.mjs rollback --vault-restored`.
+  none, nothing is installed; `--no-way-back` installs it anyway, and going back then means restoring a backup. Rollback
+  also refuses when the earlier release could not open the vault (see "Going back after a format change").
+  Only a ship that has passed its review can be installed ([shipping standard](../../docs/agents/SHIPPING.md)).
+  `--unreviewed` overrides that, and without `--ship` it installs this folder as it is.
   If the live vault is inside `~/.gemini/antigravity/scratch/`, install then moves it to `~/.thoughtknot/vault`
   (`scripts/plugin-vault-move.mjs`), because that folder is for temporary work. It stops the jobs, restores a new checked
   backup, compares every file, and points the jobs, the launch script and `thoughtknot.json` at the new folder. Quit

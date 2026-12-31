@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backupVault } from './plugin-backup.mjs';
+import { findShip } from './ships.mjs';
 import { canOpenAfter, exportCommit, findStepBetween, formatsIn } from './plugin-formats.mjs';
 import { moveScratchVault, settleInterruptedMove } from './plugin-vault-move.mjs';
 import { inspectServices, launchdContext, moveServices, serviceVault } from './plugin-services.mjs';
@@ -140,6 +141,7 @@ function switchServices(opts, targetDir, backupWith) {
   const settled = settleInterruptedMove(ctx, { home: opts.home });
   let vaultRoot = '';
   const backup = () => {
+    if (opts.vaultRestored) return { skipped: 'the vault was just restored', snapshots: [] };
     if (opts.noBackup) return { skipped: '--no-backup was used', snapshots: [] };
     return (
       backupVault(backupWith, { vaultRoot, backupDir: opts.backupDir, env: opts.env }) || {
@@ -150,8 +152,10 @@ function switchServices(opts, targetDir, backupWith) {
   };
   try {
     // Read before anything stops, so an unclear vault changes nothing.
-    if (!opts.noBackup) vaultRoot = serviceVault(ctx);
-    const switched = opts.noRestart ? { services: [], backup: backup() } : moveServices(targetDir, ctx, backup);
+    if (!opts.noBackup && !opts.vaultRestored) vaultRoot = serviceVault(ctx);
+    const switched = opts.noRestart
+      ? { services: [], backup: backup() }
+      : moveServices(targetDir, ctx, backup, { evenOff: opts.vaultRestored });
     return { ...switched, settled };
   } catch (err) {
     if (settled) err.message = `${settled} ${err.message}`;
@@ -178,21 +182,44 @@ function buildSwitchResult(action, releasesDir, targetDir, prevDir, extra = {}) 
  * there is always a release to go back to.
  */
 export function runInstall(opts) {
-  const sourceDir = path.resolve(opts.sourceDir);
-  const current = readLinkTarget(path.join(path.resolve(opts.releasesDir), 'current'));
+  if (!opts.ship) return installWithWayBack(opts, path.resolve(opts.sourceDir));
+  const repo = path.resolve(opts.sourceDir);
+  const { number, commit, isReviewed } = findShip(repo, opts.ship);
+  if (!isReviewed && !opts.unreviewed) {
+    throw new Error(
+      `Ship ${number} has not passed its review yet, so nothing was installed. To install it anyway, add --unreviewed.`,
+    );
+  }
+  const shipDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thoughtknot-ship-'));
+  try {
+    exportCommit(repo, commit, shipDir);
+    return installWithWayBack({ ...opts, sourceDir: shipDir, commit }, repo);
+  } finally {
+    fs.rmSync(shipDir, { recursive: true, force: true });
+  }
+}
+
+/** `repo` holds the history, and `opts.sourceDir` the files of the release. */
+function installWithWayBack(opts, repo) {
+  const releasesDir = path.resolve(opts.releasesDir);
+  const current = readLinkTarget(path.join(releasesDir, 'current'));
   if (!current || !fs.existsSync(current)) return installOne(opts);
-  const [now, next] = [formatsIn(current), formatsIn(sourceDir)];
+  const [now, next] = [formatsIn(current), formatsIn(path.resolve(opts.sourceDir))];
+  if (!canOpenAfter(next, vaultFormats(releasesDir, current))) {
+    throw new Error('This version is too old to open the vault, which a newer one has updated. Nothing was installed.');
+  }
   if (canOpenAfter(now, next)) return installOne(opts);
   if (opts.tag) refuseTakenId(opts.releasesDir, validateReleaseId(opts.tag));
-  const commit = findStepBetween(sourceDir, now, next);
+  const commit = findStepBetween(repo, now, next, opts.commit);
   if (!commit) {
+    if (opts.noWayBack) return installOne(opts);
     throw new Error(
-      `This release changes the vault to format ${next.latest}, and there is no version to go back to that could open it. Nothing was installed. Check that you are on an up-to-date main.`,
+      `This release changes the vault to format ${next.latest}, and no version in between can go back from it. Nothing was installed. To install it anyway, add --no-way-back: going back then means restoring the backup that the install makes.`,
     );
   }
   const stepDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thoughtknot-step-'));
   try {
-    exportCommit(sourceDir, commit, stepDir);
+    exportCommit(repo, commit, stepDir);
     // The vault moves once, with the new release.
     const stepOpts = { ...opts, sourceDir: stepDir, commit, tag: '', copyNodeModules: false, keepVault: true };
     const { releaseId, settled } = installOne(stepOpts);
@@ -244,6 +271,7 @@ function installOne(opts) {
   fs.mkdirSync(poolDir, { recursive: true });
   const stagingDir = path.join(poolDir, `.staging-${releaseId}-${process.pid}`);
   let unused = stagingDir;
+  let formatsBefore;
   let result;
   try {
     copyDirClean(pkgDir, path.join(stagingDir, 'packages', 'thoughtknot'));
@@ -258,6 +286,7 @@ function installOne(opts) {
     unused = finalDir;
     writeReleasePluginConfig(finalDir);
     // Before the new release starts, because starting it is what updates the vault.
+    formatsBefore = readJsonOpt(formatsFile(releasesDir));
     fs.writeFileSync(formatsFile(releasesDir), JSON.stringify(vaultFormats(releasesDir, finalDir)) + '\n', 'utf8');
     // Services first: if they cannot run this release, `current` stays on the old one.
     const { services, backup, settled } = switchServices(opts, finalDir, finalDir);
@@ -275,6 +304,11 @@ function installOne(opts) {
     });
   } catch (err) {
     if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });
+    // No job had started the new release, so the vault is as it was.
+    if (formatsBefore !== undefined && !err.releaseStarted) {
+      if (formatsBefore) fs.writeFileSync(formatsFile(releasesDir), JSON.stringify(formatsBefore) + '\n', 'utf8');
+      else fs.rmSync(formatsFile(releasesDir), { force: true });
+    }
     throw err;
   }
   // Last, so a vault that cannot move never costs the release.
@@ -303,7 +337,7 @@ export function runRollback(opts) {
   if (opts.vaultRestored) fs.rmSync(formatsFile(releasesDir), { force: true });
   else if (!canOpenAfter(formatsIn(prevTarget), vaultFormats(releasesDir, newer))) {
     throw new Error(
-      `${path.basename(prevTarget)} cannot open the vault since a newer release updated it, so nothing was changed. To go back, first restore the backup from before that update, then run: node scripts/plugin-release.mjs rollback --vault-restored`,
+      `${path.basename(prevTarget)} cannot open the vault since a newer release updated it, so nothing was changed. To go back, see "Going back after a format change" in packages/thoughtknot/README.md.`,
     );
   }
   const { services, backup, settled } = switchServices(opts, prevTarget, newer);
@@ -351,10 +385,13 @@ function parseCliArgs(argv) {
     noRestart: false,
     noBackup: false,
     vaultRestored: false,
+    ship: '',
+    unreviewed: false,
+    noWayBack: false,
     json: false,
     quiet: false,
   };
-  const flags = { '--tag': 'tag', '--releases-dir': 'releasesDir', '--source-dir': 'sourceDir' };
+  const flags = { '--tag': 'tag', '--releases-dir': 'releasesDir', '--source-dir': 'sourceDir', '--ship': 'ship' };
   for (let i = 1; i < argv.length; i += 1) {
     const arg = String(argv[i]);
     if (arg === '--copy-node-modules') opts.copyNodeModules = true;
@@ -362,6 +399,8 @@ function parseCliArgs(argv) {
     else if (arg === '--no-restart') opts.noRestart = true;
     else if (arg === '--no-backup') opts.noBackup = true;
     else if (arg === '--vault-restored') opts.vaultRestored = true;
+    else if (arg === '--unreviewed') opts.unreviewed = true;
+    else if (arg === '--no-way-back') opts.noWayBack = true;
     else if (arg === '--json') opts.json = true;
     else if (arg === '--quiet') opts.quiet = true;
     else if (Object.prototype.hasOwnProperty.call(flags, arg)) {
@@ -439,6 +478,16 @@ function main(argv = process.argv.slice(2)) {
     if (!Object.prototype.hasOwnProperty.call(handlers, cmd)) {
       throw new Error(`Unknown command "${opts.command}". Expected: install | update | rollback | status | list.`);
     }
+    if (
+      cmd === 'install' &&
+      !opts.ship &&
+      !opts.unreviewed &&
+      path.resolve(opts.releasesDir) === DEFAULT_RELEASES_DIR
+    ) {
+      throw new Error(
+        'Name the ship to install, such as: npm run plugin:install -- --ship 1. To install this folder as it is, add --unreviewed.',
+      );
+    }
     const result = handlers[cmd](opts);
     const summary = formatSummary(result) + formatBackup(result) + formatServices(result) + formatVaultMove(result);
     if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
@@ -449,7 +498,7 @@ function main(argv = process.argv.slice(2)) {
           ? 'Restart the Antigravity MCP host to load the newly installed daily release.'
           : cmd === 'rollback'
             ? 'Verify the rolled-back version badge in the ThoughtKnot UI.'
-            : 'Run `npm run plugin:install` to cut a new immutable release snapshot.';
+            : 'Run `npm run plugin:install -- --ship <number>` to cut a new immutable release snapshot.';
       printReport('OK', 0, summary, next);
     }
     return 0;

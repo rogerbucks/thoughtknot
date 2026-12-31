@@ -292,9 +292,11 @@
     state.runtime = snap.runtime && typeof snap.runtime === 'object' ? snap.runtime : null;
     if (el.appVersionBadge && state.runtime && state.runtime.version) {
       const rt = state.runtime;
-      const isDev = rt.mode === 'dev';
-      el.appVersionBadge.textContent = isDev ? `v${rt.version} · dev` : `v${rt.version}`;
-      el.appVersionBadge.className = isDev ? 'mm-badge warn' : 'mm-badge';
+      const isTest = rt.mode === 'test';
+      const mark = isTest ? ' · TEST, sample notes' : rt.mode === 'dev' ? ' · dev' : '';
+      el.appVersionBadge.textContent = `v${rt.version}${mark}`;
+      el.appVersionBadge.className = mark ? 'mm-badge warn' : 'mm-badge';
+      if (isTest) document.title = 'TEST · ThoughtKnot';
       const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
       if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
       if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
