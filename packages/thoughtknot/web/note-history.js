@@ -1,6 +1,8 @@
 // The history of everything, or of one item (#3509): what changed, who did it, when and why. One change is open at a
 // time, with one thing to do: put the old one back.
 
+import { drawLook, saysLook } from './note-change-looks.js';
+import { inWords } from './note-fields-data.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { go } from './note-screen-undo.js';
 import { region } from './region.js';
@@ -32,9 +34,11 @@ const say = wordsFor('history', {
   me: 'You',
   named: '{who} (an assistant)',
   more: 'Show older changes',
+  moreNotes: { one: 'And on {count} more note.', other: 'And on {count} more notes.' },
   moreParts: { one: 'And {count} more part.', other: 'And {count} more parts.' },
   movement: 'Movement',
   noReason: 'No reason was given.',
+  noResult: 'no result',
   none: 'No changes yet.',
   notFound: 'No change fits that.',
   ofNote: 'History of {title}',
@@ -43,7 +47,10 @@ const say = wordsFor('history', {
   open: 'Open {title}',
   today: 'Today',
   undone: 'Taken back.',
+  sameOther: { one: 'It stays the same on {count} note.', other: 'It stays the same on {count} notes.' },
+  sameResult: 'The result stays the same: {value}',
   untitled: 'Untitled',
+  uses: 'It is shown in {count} places.',
   who: 'Who changed it',
   why: 'Why: {why}',
   words: 'Words and notes',
@@ -58,17 +65,50 @@ export function whoMade({ by, who }) {
   return who ? say('named', { who }) : say('assistant');
 }
 
+/** A value of a field the way the user writes it, such as money with its sign. */
+const valueIn = (field, raw) => (raw === null || raw === undefined ? '' : inWords(field, raw));
+
+/** What a rule comes to on each note, before and after. */
+function drawResults(doc, field, { items, same, more }) {
+  const out = items.flatMap(({ title, raw }) => {
+    const [was, now] = [raw.was, raw.now].map((one) => valueIn(field, one) || say('noResult'));
+    const name = mk(doc, 'p', 'tk-nm-note', title);
+    name.dir = 'auto';
+    return [name, drawTracked(doc, was, now, { isValue: true })];
+  });
+  if (more > 0) out.push(mk(doc, 'p', 'tk-nm-note', say('moreNotes', { count: more })));
+  if (same > 0) out.push(mk(doc, 'p', 'tk-nm-note', say('sameOther', { count: same })));
+  return out;
+}
+
+/** The words of one part, with what a rule in it comes to. */
+function drawPart(doc, part) {
+  if (part.isLook) return drawLook(doc, part);
+  const { was, now, field, raw, results, same } = part;
+  const words = raw ? [raw.was, raw.now].map((one) => valueIn(field, one)) : [was, now];
+  const out = [drawTracked(doc, ...words, { isValue: Boolean(raw) && field.kind !== 'text' })];
+  if (results) out.push(...drawResults(doc, field, results));
+  if (same) {
+    const value = same.raw ? valueIn(same.field, same.raw.now) : same.now;
+    out.push(mk(doc, 'p', 'tk-nm-note', say('sameResult', { value })));
+  }
+  return out;
+}
+
 /** What changed, part by part. The name of a part shows when there are more, or when it is not the words. */
-export function drawParts(doc, { parts, more }) {
+export function drawParts(doc, { parts, more, uses = 0 }) {
   const out = [];
-  const isLook = parts.length > 0 && parts.every((one) => one.isLook && !one.was && !one.now);
+  const isLook = parts.length > 0 && parts.every((one) => one.isLook && !saysLook(one));
   if (isLook) return [mk(doc, 'p', 'tk-nm-note', say('look'))];
-  for (const { name, title, was, now } of parts) {
-    if (!was && !now) continue;
+  for (const part of parts) {
+    const { name, title, was, now } = part;
+    if (!was && !now && !saysLook(part)) continue;
     const names = [title && parts.some((one) => one.title !== title) ? title : null, name].filter(Boolean);
     if (parts.length > 1 || name !== 'Words') out.push(mk(doc, 'h3', 'tk-nm-head', names.join(': ')));
-    out.push(drawTracked(doc, was, now));
+    out.push(...drawPart(doc, part));
   }
+  // One look can show in many places.
+  if (uses > 1) out.push(mk(doc, 'p', 'tk-nm-note', say('uses', { count: uses })));
   if (more > 0) out.push(mk(doc, 'p', 'tk-nm-note', say('moreParts', { count: more })));
   return out;
 }

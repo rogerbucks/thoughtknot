@@ -71,10 +71,10 @@ export const turnItems = (ctx, what, by) =>
     return turnedTo(slot, turn, isIts ? tidyAngle(turn + by) : turn, by, slots.length > 1 ? middleOf(slots) : null);
   });
 
-/** Gives each item this angle, round its own middle. `was` is what it had, when it shows as it will be already. */
-export const turnItemsTo = (ctx, what, to, was) =>
+/** Gives each item this angle, round its own middle. `held` is one that shows as it will be already, and what it had. */
+export const turnItemsTo = (ctx, what, to, held) =>
   standOnMap(ctx, what, say('turned'), (slot) => {
-    const turn = was ?? lookOf(placeFor(slot)).turn;
+    const turn = held?.slot === slot ? held.was : lookOf(placeFor(slot)).turn;
     return canTurn(nodeIn(ctx, slot)) && turn !== tidyAngle(to) ? turnedTo(slot, turn, tidyAngle(to)) : null;
   });
 
@@ -217,8 +217,8 @@ export function bindTurner(ctx) {
     if (drag?.id !== ev.pointerId) return;
     const isTurned = local.turning && drag.by !== 0;
     if (!isTurned) return void stop();
-    const { it, was, by } = end();
-    void free(ctx, () => turnItemsTo(ctx, it.what, was + by, was));
+    const { it, slot, was, by } = end();
+    void free(ctx, () => turnItemsTo(ctx, it.what, was + by, { slot, was }));
   });
   el.addEventListener('pointercancel', (ev) => drag?.id === ev.pointerId && stop());
   doc.addEventListener?.(

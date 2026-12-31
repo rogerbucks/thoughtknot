@@ -7,10 +7,18 @@ import { isInOrder, itemsOf, putInOrder, spotFor, wouldMove } from './note-scree
 import { dropOn } from './note-screen-move.js';
 import { isFromRight } from './note-way.js';
 import { sortOf } from './note-options.js';
+import { quoted } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenSpot', {
+  moveAfter: 'Move after {item}',
+  moveBefore: 'Move before {item}',
+  thenAfter: '{what}, after {item}',
+  thenBefore: '{what}, before {item}',
+});
 
 const ITEM = '[data-node-id]';
 const { hypot, max, min } = Math;
-const named = (node) => `"${node?.title || 'Untitled'}"`;
 const nodeOf = (local, el) => local.nodes.find((n) => n.id === el.dataset.nodeId && !n.deleted_at) || null;
 const holderEl = (el) => el.parentElement?.closest(ITEM) ?? null;
 
@@ -115,13 +123,15 @@ export function spotUnder(ctx, what, at, under) {
 
 /** What letting go there does, in words, or null when it can't go there. */
 export function dropAt(ctx, what, { frame, note, el, isAfter, isSame, spot }, alsoShow) {
-  const beside = `${isAfter ? 'after' : 'before'} ${named(nodeOf(ctx.local, el))}`;
-  if (isSame) return { say: `Move ${beside}`, run: () => putInOrder(ctx, what, frame, spot) };
+  const item = quoted(nodeOf(ctx.local, el));
+  if (isSame)
+    return { say: say(isAfter ? 'moveAfter' : 'moveBefore', { item }), run: () => putInOrder(ctx, what, frame, spot) };
   // A sorted note keeps its own order, and an item that is in no note yet is added at the end.
   const isAdded = ctx.local.nodes.every((n) => n.id !== what.from);
   const hasNoSpot = isAdded || sortOf(ctx, note.id).length > 0;
   const choice = dropOn(ctx, what, note, alsoShow, hasNoSpot ? null : () => spotFor(ctx, frame, spot));
-  return choice?.run && !hasNoSpot ? { ...choice, say: `${choice.say}, ${beside}` } : choice;
+  if (!choice?.run || hasNoSpot) return choice;
+  return { ...choice, say: say(isAfter ? 'thenAfter' : 'thenBefore', { what: choice.say, item }) };
 }
 
 /** Shows the line between two items. */

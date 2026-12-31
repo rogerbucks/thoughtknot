@@ -10,7 +10,7 @@ import { byDay, pickDates } from './date-fields.js';
 import { readLinks } from './canvas-links.js';
 import { ownGroups, readOwnBoxes } from './note-box-sets.js';
 import { asStored, doneLast, readKnown } from './note-done.js';
-import { readRoles, readTheme } from './note-theme-values.js';
+import { readGround, readRoles, readTheme, readTones } from './note-theme-values.js';
 import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
 import { resolveEffectiveView } from './view-overrides.js';
@@ -80,6 +80,8 @@ function tidy(raw) {
     way: ['ltr', 'rtl'].includes(raw.way) ? raw.way : null,
     theme: readTheme(raw.theme),
     roles: readRoles(raw.roles),
+    ground: readGround(raw.ground),
+    tones: readTones(raw.tones),
     // With what a newer app keeps in it, for saving it again.
     allRoles: raw.roles && typeof raw.roles === 'object' ? raw.roles : {},
     zoom: zoom && typeof zoom === 'object' ? tidyZoom(zoom) : {},

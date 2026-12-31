@@ -5,6 +5,40 @@ import { findBy } from './list-index.js';
 import { embedIdsIn, isShownInWords } from './note-embed-line.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { quoted, untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenUsed', {
+  isPart: 'You have more notes or links than are checked here, so some may be missing.',
+  within: 'in {note}',
+  untitledNote: 'an untitled note',
+  shown: { one: 'shown in {count} note', other: 'shown in {count} notes' },
+  words: { one: 'in the words of {count} note', other: 'in the words of {count} notes' },
+  links: { one: '{count} link', other: '{count} links' },
+  shownIn: { one: 'Shown in {count} note', other: 'Shown in {count} notes' },
+  youHere: 'You are here',
+  top: 'at the top',
+  wordsOf: { one: 'In the words of {count} note', other: 'In the words of {count} notes' },
+  linksTo: 'Links to',
+  linkedFrom: 'Linked from',
+  noLinksFound: 'No links found.',
+  nothingLinksYet: 'Nothing links to this yet.',
+  whereUsed: 'Where it is used',
+  onlyHere: 'only here',
+  whereIsUsed: 'Where "{title}" is used: {uses}',
+  shared: {
+    one: 'This note is in {count} note. What you change here shows there too.',
+    other: 'This note is in {count} notes. What you change here shows in all of them.',
+  },
+  insideNote: 'inside this note',
+  another: 'Another item is called "{title}". Both names can stay.',
+  anotherAt: 'Another item is called "{title}", {where}. Both names can stay.',
+  others: {
+    one: '{count} other item is called "{title}". Both names can stay.',
+    other: '{count} other items are called "{title}". Both names can stay.',
+  },
+  show: 'Show',
+});
 
 /** Links that the app draws for itself. They are not something the user linked. */
 const NOT_LINKS = new Set(['annotates', 'at_altitude']);
@@ -12,8 +46,7 @@ const NOT_LINKS = new Set(['annotates', 'at_altitude']);
 export const isLink = (edge) => !edge.deleted_at && !NOT_LINKS.has(edge.kind);
 const NOT_ITEMS = new Set(['grouping', 'ink', 'altitude_band', 'journal']);
 const FIRST_WORDS = 32;
-const counted = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const titleOf = (node) => node?.title || 'Untitled';
+const titleOf = (node) => node?.title || untitled();
 const nameOf = (text) =>
   String(text ?? '')
     .trim()
@@ -21,10 +54,7 @@ const nameOf = (text) =>
 export const isItem = (node) => Boolean(node) && !node.deleted_at && !node._virtual && !NOT_ITEMS.has(node.kind);
 
 /** A vault can hold more than the screen reads. Then a count or a look for a name may miss something, so it says so. */
-export const partNote = (local) =>
-  Object.values(local.isCut ?? {}).some(Boolean)
-    ? 'You have more notes or links than are checked here, so some may be missing.'
-    : '';
+export const partNote = (local) => (Object.values(local.isCut ?? {}).some(Boolean) ? say('isPart') : '');
 
 export function safeObj(raw) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
@@ -78,7 +108,7 @@ export function noteAround(local, id, holder = holdersOf(local, id)[0]) {
 /** Says where an item is, so two with the same name can be told apart. */
 export function whereItIs(local, id) {
   const [holder] = holdersOf(local, id);
-  return holder ? `in ${holder.title || 'an untitled note'}` : '';
+  return holder ? say('within', { note: holder.title || say('untitledNote') }) : '';
 }
 
 /** The notes from the top down to this one, such as "Garden plan / Jobs". */
@@ -164,9 +194,9 @@ export function usesOf(local, id) {
 
 function inWords({ shownIn, inText, linked }) {
   const words = [];
-  if (shownIn.length > 1) words.push(`shown in ${counted(shownIn.length, 'note')}`);
-  if (inText.length > 0) words.push(`in the words of ${counted(inText.length, 'note')}`);
-  if (linked > 0) words.push(counted(linked, 'link'));
+  if (shownIn.length > 1) words.push(say('shown', { count: shownIn.length }));
+  if (inText.length > 0) words.push(say('words', { count: inText.length }));
+  if (linked > 0) words.push(say('links', { count: linked }));
   return words.join(', ');
 }
 
@@ -230,16 +260,16 @@ export function openUsed(ctx, node, anchor) {
   const body = screen.body.used;
   const { shownIn, inText, linksTo, linkedFrom, linked } = usesOf(local, node.id);
   body.textContent = '';
-  body.append(mk(doc, 'p', 'tk-nm-note', `"${titleOf(node)}"`));
+  body.append(mk(doc, 'p', 'tk-nm-note', quoted(node)));
   const section = (heading, lines) => {
     if (lines.length > 0) body.append(menuHeading(doc, heading), ...lines);
   };
   section(
-    `Shown in ${counted(shownIn.length, 'note')}`,
+    say('shownIn', { count: shownIn.length }),
     shownIn.map((holder) => {
       const here = holder.id === local.activeContainerId;
       const path = pathOf(local, holder);
-      const hint = here ? 'You are here' : path === titleOf(holder) ? 'at the top' : path;
+      const hint = here ? say('youHere') : path === titleOf(holder) ? say('top') : path;
       return lineFor(ctx, {
         key: `used-in-${holder.id}`,
         title: titleOf(holder),
@@ -250,10 +280,10 @@ export function openUsed(ctx, node, anchor) {
     }),
   );
   section(
-    `In the words of ${counted(inText.length, 'note')}`,
+    say('wordsOf', { count: inText.length }),
     inText.map((holder) => {
       const here = holder.id === local.activeContainerId;
-      const hint = here ? 'You are here' : (whereItIs(local, holder.id) ?? '');
+      const hint = here ? say('youHere') : (whereItIs(local, holder.id) ?? '');
       const run = () => ctx.openNote(holder.id);
       return lineFor(ctx, { key: `used-text-${holder.id}`, title: titleOf(holder), hint, here, run });
     }),
@@ -269,10 +299,10 @@ export function openUsed(ctx, node, anchor) {
         run: () => goToItem(ctx, link.node.id),
       }),
     );
-  section('Links to', linkLines(linksTo, 'to'));
-  section('Linked from', linkLines(linkedFrom, 'from'));
+  section(say('linksTo'), linkLines(linksTo, 'to'));
+  section(say('linkedFrom'), linkLines(linkedFrom, 'from'));
   if (linked === 0)
-    body.append(mk(doc, 'p', 'tk-nm-note', partNote(local) ? 'No links found.' : 'Nothing links to this yet.'));
+    body.append(mk(doc, 'p', 'tk-nm-note', partNote(local) ? say('noLinksFound') : say('nothingLinksYet')));
   const part = partNote(local);
   if (part) body.append(mk(doc, 'p', 'tk-nm-note', part));
   screen.panels.open('used', anchor);
@@ -282,7 +312,7 @@ export function openUsed(ctx, node, anchor) {
 export function usedRow(ctx, node, key) {
   const uses = usesOf(ctx.local, node.id);
   const run = () => openUsed(ctx, node, ctx.screen.moreButton());
-  return menuRow(ctx.doc, { key, label: 'Where it is used', hint: inWords(uses) || 'only here', run });
+  return menuRow(ctx.doc, { key, label: say('whereUsed'), hint: inWords(uses) || say('onlyHere'), run });
 }
 
 /** A small count on each item that is in another note too or has links. */
@@ -298,7 +328,7 @@ export function markUsed(ctx) {
     if (uses.count === 0) continue;
     const button = barButton(doc, {
       key: `used-${id}`,
-      label: `Where "${titleOf(node)}" is used: ${inWords(uses)}`,
+      label: say('whereIsUsed', { title: titleOf(node), uses: inWords(uses) }),
       text: String(uses.count),
       iconName: 'link',
       cls: 'tk-used',
@@ -316,7 +346,7 @@ export function warnShared(ctx, node) {
   const { shownIn } = usesOf(local, node.id);
   if (shownIn.length < 2 || local.warnedAbout === node.id) return;
   local.warnedAbout = node.id;
-  ctx.setStatus(`This note is in ${shownIn.length} notes. What you change here shows in all of them.`);
+  ctx.setStatus(say('shared', { count: shownIn.length }));
 }
 
 /** The first other item with this name, and how to find it, for a message after a rename. */
@@ -324,10 +354,11 @@ export function describeNamesake(ctx, id, title) {
   const [other, ...rest] = namesakes(ctx.local, title, id);
   if (!other) return null;
   const inside = placesOf(ctx.local, other.id).some((p) => p.parent_id === id);
-  const where = inside ? 'inside this note' : tellApart(ctx.local, other);
-  const what = rest.length > 0 ? `${rest.length + 1} other items are` : 'Another item is';
+  const where = inside ? say('insideNote') : tellApart(ctx.local, other);
+  let message = say(where ? 'anotherAt' : 'another', { title, where });
+  if (rest.length > 0) message = say('others', { count: rest.length + 1, title });
   return {
-    message: `${what} called "${title}"${rest.length === 0 && where ? `, ${where}` : ''}. Both names can stay.`,
-    more: [{ label: 'Show', run: () => goToItem(ctx, other.id) }],
+    message,
+    more: [{ label: say('show'), run: () => goToItem(ctx, other.id) }],
   };
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { followMarks } from '../web/moving-marks.js';
 import { hiddenInk, looseLinks } from '../web/note-screen-ink.js';
-import { stretch, wordsUnder } from '../web/word-ink.js';
+import { inOrder, stretch, wordsUnder } from '../web/word-ink.js';
 
 /** Two lines of three words, each 40 wide and 16 high, with 8 between them and 24 from line to line. */
 const WORDS = [0, 1].flatMap((row) =>
@@ -135,4 +135,17 @@ test('the highlight button leaves drawings alone, and typing moves them', () => 
   assert.deepEqual(follow.list(), [{ ...ring, start: 8, end: 12 }]);
   follow.type('Dig the  now.', 8);
   assert.deepEqual([follow.list(), follow.lost(), follow.lostDrawings()], [[], 0, 1]);
+});
+
+test('drawings on words keep the order they were drawn in for effects, also when one was sent to the back', () => {
+  const lines = (...ids) => ids.map((id, i) => ({ id, place: i }));
+  const [one, two] = [
+    { id: 'one', place: 9, lines: lines('a', 'b') },
+    { id: 'two', place: 5, lines: lines('c') },
+  ];
+  const see = (all, boxes = ['here']) => inOrder(all, () => boxes).map(({ line, nth, now }) => [line.id, nth, now]);
+  assert.deepEqual(see([one, two]), [['c', 2, 'here'], ['a', 0, 'here'], ['b', 1, 'here']]); // prettier-ignore
+  assert.deepEqual(see([{ ...one, place: 1 }, two]).map(([id, nth]) => [id, nth]), [['a', undefined], ['b', undefined], ['c', undefined]]); // prettier-ignore
+  // On two lines of text, each line of a drawing is there twice.
+  assert.deepEqual(see([{ ...one, lines: [{ id: 'a', place: 3 }, { id: 'b', place: 1 }] }], ['top', 'low']), [['b', 1, 'top'], ['a', 0, 'top'], ['b', 3, 'low'], ['a', 2, 'low']]); // prettier-ignore
 });

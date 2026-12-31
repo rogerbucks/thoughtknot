@@ -7,6 +7,28 @@ import { barButton, menuHeading, mk } from './note-screen-menus.js';
 import { moveRows } from './note-screen-move.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenPick', {
+  sameNote: 'Select items that are in the same note.',
+  inWords: "This is shown in the words, so it can't be selected with others.",
+  fromArea: '"{name}" shows here because it belongs to this topic, so it can\'t be grouped.',
+  grouped: {
+    one: '{count} item is in a new group. Give it a name.',
+    other: '{count} items are in a new group. Give it a name.',
+  },
+  selected: { one: '{count} selected', other: '{count} selected' },
+  pressItems: 'Press items to select',
+  groupThese: 'Put these in a group',
+  group: 'Group',
+  moveThese: 'Move these',
+  move: 'Move',
+  setThese: 'Set a field on these',
+  set: 'Set',
+  unselectAll: 'Unselect all',
+  selectedItems: 'Selected items',
+});
 
 const SHOWN_MS = 10_000;
 export const ITEM = '[data-node-id]';
@@ -44,12 +66,12 @@ function toggle(ctx, target) {
   // A press inside a note that is one of the choices means that note.
   let el = pressed;
   while (el && holderOf(el) !== picked.holder) el = el.parentElement?.closest?.(ITEM);
-  if (!el || !holderOf(el)) return void ctx.setStatus('Select items that are in the same note.');
+  if (!el || !holderOf(el)) return void ctx.setStatus(say('sameNote'));
   const id = el.dataset.nodeId;
-  if (isShownInWords(el)) return void ctx.setStatus("This is shown in the words, so it can't be selected with others.");
+  if (isShownInWords(el)) return void ctx.setStatus(say('inWords'));
   if (!placeOf(local, picked.holder, id)) {
-    const name = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
-    return void ctx.setStatus(`"${name}" shows here because it belongs to this topic, so it can't be grouped.`);
+    const name = local.nodes.find((n) => n.id === id)?.title || untitled();
+    return void ctx.setStatus(say('fromArea', { name }));
   }
   const ids = picked.ids.includes(id) ? picked.ids.filter((one) => one !== id) : [...picked.ids, id];
   local.picked = ids.length > 0 || picked.many ? { ...picked, ids } : null;
@@ -75,7 +97,7 @@ async function groupPicked(ctx, { holder, ids }) {
   showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
-    message: `${out.count === 1 ? '1 item is' : `${out.count} items are`} in a new group. Give it a name.`,
+    message: say('grouped', { count: out.count }),
     onUndo: undoThis(ctx),
     durationMs: SHOWN_MS,
   });
@@ -89,7 +111,7 @@ function showMoves(ctx, screen) {
   const { holder, ids } = local.picked;
   const body = screen.body.item;
   body.textContent = '';
-  body.appendChild(menuHeading(ctx.doc, `${ids.length} selected`));
+  body.appendChild(menuHeading(ctx.doc, say('selected', { count: ids.length })));
   const nodes = ids.map((id) => local.nodes.find((n) => n.id === id)).filter(Boolean);
   const places = ids.map((id) => placeOf(local, holder, id));
   const what = { nodes, places, from: holder };
@@ -122,12 +144,17 @@ export function drawPicked(ctx, screen) {
   }
   local.picked = { ...local.picked, ids };
   for (const el of shown) el.classList.add('is-picked');
-  const count = mk(doc, 'span', 'tk-pick-count', ids.length > 0 ? `${ids.length} selected` : 'Press items to select');
+  const count = mk(
+    doc,
+    'span',
+    'tk-pick-count',
+    ids.length > 0 ? say('selected', { count: ids.length }) : say('pressItems'),
+  );
   count.setAttribute('role', 'status');
   const group = barButton(doc, {
     key: 'pick-group',
-    label: 'Put these in a group',
-    text: 'Group',
+    label: say('groupThese'),
+    text: say('group'),
     iconName: 'group',
     run: () => screen.run(() => groupPicked(ctx, local.picked)),
   });
@@ -135,8 +162,8 @@ export function drawPicked(ctx, screen) {
   screen.fill.item = () => showMoves(ctx, screen);
   const move = barButton(doc, {
     key: 'pick-move',
-    label: 'Move these',
-    text: 'Move',
+    label: say('moveThese'),
+    text: say('move'),
     iconName: 'open',
     menu: true,
     run: (button) => screen.panels.toggle('item', button),
@@ -148,8 +175,8 @@ export function drawPicked(ctx, screen) {
   screen.fill.set = () => fillSetMany(ctx, screen.body.set, nodesNow);
   const set = barButton(doc, {
     key: 'pick-set',
-    label: 'Set a field on these',
-    text: 'Set',
+    label: say('setThese'),
+    text: say('set'),
     iconName: 'edit',
     menu: true,
     run: (button) => screen.panels.toggle('set', button),
@@ -158,7 +185,7 @@ export function drawPicked(ctx, screen) {
   set.disabled = ids.length === 0;
   const done = barButton(doc, {
     key: 'pick-done',
-    label: 'Unselect all',
+    label: say('unselectAll'),
     iconName: 'close',
     run: () => stopPicking(ctx),
   });
@@ -167,7 +194,7 @@ export function drawPicked(ctx, screen) {
   ui.itemBar.classList.add('is-foot');
   Object.assign(ui.itemBar.style, { top: '', left: '', visibility: '' });
   ui.itemBar.setAttribute('role', 'toolbar');
-  ui.itemBar.setAttribute('aria-label', 'Selected items');
+  ui.itemBar.setAttribute('aria-label', say('selectedItems'));
   ui.itemBar.append(count, group, move, set, done);
   hostEl.classList?.toggle('has-item', true);
   return true;

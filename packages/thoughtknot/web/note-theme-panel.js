@@ -7,6 +7,26 @@ import { elOf, placeNow, sizable } from './note-screen-size.js';
 import { lookAround, saveStyle } from './note-theme.js';
 import { NONE, ROLES, THEMES, changed, lookFrom, ownOf } from './note-theme-values.js';
 import { isPainting, togglePainter } from './note-theme-painter.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteThemePanel', {
+  isChanged: '{name}, changed',
+  backOf: '{name}: back to the theme',
+  undoChange: 'Undo change',
+  whatChange: 'What to change',
+  plain: 'Plain',
+  sample: 'Aa',
+  inThisNote: 'Change in this note',
+  back: 'Back to the theme',
+  allInNote: 'all changes in this note',
+  theme: 'Theme',
+  notChanged: 'That was not changed. {message}',
+  copyTo: 'Copy to other items',
+  thenPress: 'then press them',
+  allInItem: 'all changes to this item',
+  style: 'Style',
+  copyStyle: 'Copy this style to other items',
+});
 
 const NEEDS_COLOUR = ['plain', 'stripes', 'hatch', 'dots', 'grid'];
 const isShown = (key, look) =>
@@ -25,13 +45,13 @@ function colourButton(doc, { key, value, label, pressed, run }) {
 function setRow(doc, { key, set, now, isChanged, theme, save }) {
   const [label, choices] = set;
   const head = mk(doc, 'div', 'tk-look-head');
-  head.append(menuHeading(doc, isChanged ? `${label}, changed` : label));
+  head.append(menuHeading(doc, isChanged ? say('isChanged', { name: label }) : label));
   if (isChanged) {
     head.append(
       barButton(doc, {
         key: `style-${key}-back`,
-        label: `${label}: back to the theme`,
-        text: 'Undo change',
+        label: say('backOf', { name: label }),
+        text: say('undoChange'),
         run: () => save({ [key]: null }),
       }),
     );
@@ -59,7 +79,7 @@ function fillRoles(ctx, body, { base, own, theme, save, again }) {
   local.styleRole ??= 'head';
   const strip = mk(doc, 'div', 'tk-nm-seg');
   strip.setAttribute('role', 'group');
-  strip.setAttribute('aria-label', 'What to change');
+  strip.setAttribute('aria-label', say('whatChange'));
   for (const [role, { name }] of Object.entries(ROLES)) {
     const run = () => {
       local.styleRole = role;
@@ -95,19 +115,19 @@ function fillTheme(ctx) {
   const set = (change) => setOptions(ctx, id, () => change);
   refill(ctx, 'theme', (body) => {
     const list = mk(doc, 'div', 'tk-look-themes');
-    for (const [key, name] of [[null, 'Plain'], ...Object.entries(THEMES).map(([one, { name }]) => [one, name])]) {
+    for (const [key, name] of [[null, say('plain')], ...Object.entries(THEMES).map(([one, { name }]) => [one, name])]) {
       const row = menuRow(doc, {
         key: `theme-${key ?? 'plain'}`,
         label: name,
         checked: theme === key,
         run: () => set({ theme: key }),
       });
-      const sample = mk(doc, 'span', `tk-look-sample${key ? ` has-theme look-${key}` : ''}`, 'Aa');
+      const sample = mk(doc, 'span', `tk-look-sample${key ? ` has-theme look-${key}` : ''}`, say('sample'));
       sample.setAttribute('aria-hidden', 'true');
       row.prepend(sample);
       list.append(row);
     }
-    body.append(list, menuHeading(doc, 'Change in this note'));
+    body.append(list, menuHeading(doc, say('inThisNote')));
     // From what is stored by then, because the change before this one may still be on its way.
     const save = (change) => setOptions(ctx, id, ({ allRoles }) => ({ roles: changed(allRoles, change) }));
     fillRoles(ctx, body, {
@@ -119,9 +139,7 @@ function fillTheme(ctx) {
     });
     if (Object.keys(roles).length > 0) {
       const run = () => save(NONE);
-      body.append(
-        menuRow(doc, { key: 'theme-reset', label: 'Back to the theme', hint: 'all changes in this note', run }),
-      );
+      body.append(menuRow(doc, { key: 'theme-reset', label: say('back'), hint: say('allInNote'), run }));
     }
   });
 }
@@ -130,14 +148,13 @@ function fillTheme(ctx) {
 export function themeRow(ctx, body) {
   const { doc, screen, local } = ctx;
   const { theme, roles } = optionsOf(ctx, local.activeContainerId);
-  const more = Object.keys(roles).length > 0 ? ', changed' : '';
+  const name = THEMES[theme]?.name ?? say('plain');
+  const hint = Object.keys(roles).length > 0 ? say('isChanged', { name }) : name;
   const run = () => {
     screen.fill.theme = () => fillTheme(ctx);
     screen.panels.open('theme', ctx.hostEl.querySelector('[data-panel="options"][aria-expanded="true"]'));
   };
-  body.append(
-    menuRow(doc, { key: 'look-theme', label: 'Theme', hint: `${THEMES[theme]?.name ?? 'Plain'}${more}`, run }),
-  );
+  body.append(menuRow(doc, { key: 'look-theme', label: say('theme'), hint, run }));
 }
 
 function fillStyle(ctx, what) {
@@ -151,7 +168,7 @@ function fillStyle(ctx, what) {
     try {
       await ctx.asStep(() => saveStyle(ctx, { what, el: elOf(ctx, what) }, change));
     } catch (err) {
-      ctx.setStatus(`That was not changed. ${err.message}`);
+      ctx.setStatus(say('notChanged', { message: err.message }));
     }
     fillStyle(ctx, what);
   };
@@ -162,13 +179,11 @@ function fillStyle(ctx, what) {
         ctx.screen.panels.close();
         togglePainter(ctx, { style: own });
       };
-      body.append(menuRow(doc, { key: 'style-paint', label: 'Copy to other items', hint: 'then press them', run }));
+      body.append(menuRow(doc, { key: 'style-paint', label: say('copyTo'), hint: say('thenPress'), run }));
     }
     if (owns.some((one) => Object.keys(one).length > 0)) {
       const run = () => save(NONE);
-      body.append(
-        menuRow(doc, { key: 'style-reset', label: 'Back to the theme', hint: 'all changes to this item', run }),
-      );
+      body.append(menuRow(doc, { key: 'style-reset', label: say('back'), hint: say('allInItem'), run }));
     }
   });
 }
@@ -181,10 +196,10 @@ export function styleButtons(ctx, el) {
   const { what } = it;
   screen.fill.style = () => fillStyle(ctx, what);
   return [
-    panelButton(screen, doc, 'item-style', 'style', { label: 'Style', text: 'Style', iconName: 'style' }),
+    panelButton(screen, doc, 'item-style', 'style', { label: say('style'), text: say('style'), iconName: 'style' }),
     barButton(doc, {
       key: 'item-paint',
-      label: 'Copy this style to other items',
+      label: say('copyStyle'),
       iconName: 'painter',
       pressed: isPainting(ctx),
       run: () => togglePainter(ctx, { style: ownOf(placeNow(ctx, what.from, what.nodes[0].id)) }),
@@ -199,5 +214,5 @@ export function styleRow(ctx, body, what) {
     screen.fill.style = () => fillStyle(ctx, what);
     screen.panels.open('style', ui.itemBar.querySelector('[aria-expanded="true"]'));
   };
-  body.append(menuRow(doc, { key: 'pick-style', label: 'Style', run }));
+  body.append(menuRow(doc, { key: 'pick-style', label: say('style'), run }));
 }

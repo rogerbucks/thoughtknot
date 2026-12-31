@@ -20,6 +20,31 @@ import { CHECKED } from './note-rules.js';
 import { howRead, readLocal, readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTableEdit', {
+  halfDate: '{name} was not changed, because the date was not complete.',
+  noFields: "This item can't have fields.",
+  workedOut: '{name} is worked out by a formula.',
+  keepsName: 'An item keeps its name. Type a new one over it.',
+  otherOrder: '“{date}” is not in your date order, so dates such as “{left}” were left out.',
+  pasted: { one: 'Pasted {count} cell.', other: 'Pasted {count} cells.' },
+  refused: {
+    one: "{count} cell left as before, because the value doesn't fit there.",
+    other: "{count} cells left as before, because the value doesn't fit there.",
+  },
+  repeated: {
+    one: '{count} cell skipped, because the item is in the table twice.',
+    other: '{count} cells skipped, because the item is in the table twice.',
+  },
+  outside: {
+    one: '{count} cell fell outside the table. Add rows or fields first.',
+    other: '{count} cells fell outside the table. Add rows or fields first.',
+  },
+  somePasted: 'Only some of that was pasted. Undo takes it back.',
+  nothingPasted: 'Nothing was pasted.',
+});
 
 const SHOWN_MS = 10_000;
 
@@ -55,7 +80,7 @@ export function openCell(table, cell) {
   }
   const shown = box.value;
   box.classList.add('tk-t-box');
-  box.setAttribute('aria-label', `${col.name}, ${node.title || 'Untitled'}`);
+  box.setAttribute('aria-label', `${col.name}, ${node.title || untitled()}`);
   box.dataset.k = `box-${keyOf(cell)}`;
   td.classList.add('is-editing');
   td.append(box);
@@ -86,7 +111,7 @@ export function openCell(table, cell) {
     local.cellEdit = null;
     // A date that is only half typed says nothing, and must not clear the one that is stored.
     const isHalf = isDate && box.validity?.badInput;
-    if (isHalf) ctx.setStatus(`${col.name} was not changed, because the date was not complete.`);
+    if (isHalf) ctx.setStatus(say('halfDate', { name: col.name }));
     const typed = isHalf ? stored : box.value;
     const isUntouched = edit.text === null && typed === shown;
     // What was refused before stays as it is until something else is typed, or Enter says to use it after all.
@@ -154,7 +179,7 @@ export function startCell(table, cell, letter = null) {
     // Every row has the same formula, so it is changed for all of them.
     return void openFieldFormula(ctx, { nodes: [cell.node], fieldId: cell.col.id, button: cell.td });
   }
-  if (!canChange(cell)) return void ctx.setStatus("This item can't have fields.");
+  if (!canChange(cell)) return void ctx.setStatus(say('noFields'));
   const isPick = ['choice', 'yesno'].includes(cell.col.kind);
   // A letter doesn't say which choice is meant, so it only opens the list.
   const isTyped = letter !== null && (!isPick || (letter === '=' && takesFormula(cell.col)));
@@ -182,8 +207,8 @@ async function save(ctx, { node, col }, typed, stored, from = null) {
 export function clearCell(table, cell) {
   const { ctx } = table;
   if (cell.col.isFixed || !canHaveFields(cell.node)) return;
-  if (formulaOf(cell.col)) return void ctx.setStatus(`${cell.col.name} is worked out by a formula.`);
-  if (isName(cell.col)) return void ctx.setStatus('An item keeps its name. Type a new one over it.');
+  if (formulaOf(cell.col)) return void ctx.setStatus(say('workedOut', { name: cell.col.name }));
+  if (isName(cell.col)) return void ctx.setStatus(say('keepsName'));
   const key = draftKey(ctx, cell.node, cell.col);
   const draft = ctx.local.fieldDrafts.get(key);
   ctx.local.fieldDrafts.delete(key);
@@ -250,7 +275,7 @@ function planPaste(table, start, copied) {
         if (read.why) plan.refused += 1;
         else if (others[x] && local.isUnsure && !local.isOtherWay) {
           plan.refused += 1;
-          plan.mixed ||= `“${others[x].trim()}” is not in your date order, so dates such as “${value.trim()}” were left out.`;
+          plan.mixed ||= say('otherOrder', { date: others[x].trim(), left: value.trim() });
         } else {
           const set = plan.values.get(cell.node.id) ?? {};
           set[cell.col.id] = read.value;
@@ -266,13 +291,12 @@ function planPaste(table, start, copied) {
   return plan;
 }
 
-const cellCount = (n) => (n === 1 ? '1 cell' : `${n} cells`);
-
+/** What was pasted, or that nothing was, and why the rest was not. */
 function pasteMessage({ count, refused, repeated, outside, unsure }) {
-  const words = [`Pasted ${cellCount(count)}.`];
-  if (refused > 0) words.push(`${cellCount(refused)} left as before, because the value doesn't fit there.`);
-  if (repeated > 0) words.push(`${cellCount(repeated)} skipped, because the item is in the table twice.`);
-  if (outside > 0) words.push(`${cellCount(outside)} fell outside the table. Add rows or fields first.`);
+  const words = [count > 0 ? say('pasted', { count }) : say('nothingPasted')];
+  if (refused > 0) words.push(say('refused', { count: refused }));
+  if (repeated > 0) words.push(say('repeated', { count: repeated }));
+  if (outside > 0) words.push(say('outside', { count: outside }));
   if (unsure) words.push(unsure);
   return words.join(' ');
 }
@@ -286,7 +310,7 @@ export function pasteCells(table, start, ev) {
   ev.stopPropagation();
   if (!text) return;
   const plan = planPaste(table, start, readCells(text));
-  if (plan.count === 0) return void ctx.setStatus(`Nothing was pasted. ${pasteMessage(plan).replace(/^.*?\. ?/, '')}`);
+  if (plan.count === 0) return void ctx.setStatus(pasteMessage(plan));
   let isPart = false;
   return ctx
     .asStep(async () => {
@@ -311,7 +335,7 @@ export function pasteCells(table, start, ev) {
     })
     .catch(async (err) => {
       await ctx.loadStage();
-      const what = isPart ? 'Only some of that was pasted. Undo takes it back.' : 'Nothing was pasted.';
+      const what = isPart ? say('somePasted') : say('nothingPasted');
       ctx.setStatus(`${what} ${err.message}`);
     });
 }

@@ -1,15 +1,14 @@
 // What a change of the log did to the words of a note, for the review and the history (#3457, #3509). Each part says
 // what it was and what it became, short enough to read on a phone.
 import { canonicalJson } from './core-repo-helpers.mjs';
+import { asWords, leaves, parse, twoVersions } from './core-repo-change-values.mjs';
+import { fieldParts, fieldRowParts } from './core-repo-change-fields.mjs';
+import { layoutPart, looksOfRows } from './core-repo-change-looks.mjs';
 import { readRow } from './core-repo-undo-rows.mjs';
 import { isPlainObject } from './schema.mjs';
-import { FORMULAS } from '../web/field-cells.js';
 
 const MOST_PARTS = 12;
 const MOST_LETTERS = 1200;
-/** What the app keeps for itself. Nobody reads it, so it is no part of a review. */
-const APPS_OWN =
-  /^(?:rev|id|role|topic|topics|kind|collection|source|control|trust_status|status_at|verifiedAt|verified_at|updated_at|updatedAt|created_at|createdAt|created_by_kind|scope_profile|external_client_id|_.*)$/;
 const LOOKS = /^(?:style|look|slide|theme|roles|size|chrome)$/;
 /** What the app fills in on something new. It is not worth reading beside the words. */
 const FILLED_IN = new Set(['Kind', 'Topic', 'Look', 'Layout', 'Details', 'status']);
@@ -34,26 +33,6 @@ const REASONS = {
   ruled_out: 'What was ruled out',
 };
 
-const parse = (raw) => {
-  try {
-    return typeof raw === 'string' ? JSON.parse(raw) : raw;
-  } catch {
-    return raw;
-  }
-};
-const same = (a, b) => canonicalJson(a ?? null) === canonicalJson(b ?? null);
-
-/** A value as someone would read it. */
-export function asWords(value) {
-  if (value === null || value === undefined) return '';
-  if (Array.isArray(value)) return value.map(asWords).filter(Boolean).join('\n');
-  if (!isPlainObject(value)) return String(value);
-  const words = value.text ?? value.caption ?? value.title ?? value.name;
-  if (typeof words === 'string' && words) return words;
-  const shown = Object.entries(value).filter(([key]) => !APPS_OWN.test(key));
-  return shown.map(([key, one]) => `${key.replaceAll('_', ' ')}: ${asWords(one)}`).join(', ');
-}
-
 /** Leaves out the paragraphs before and after that both have, so a long note shows only where it changed. */
 function trimmed(was, now) {
   const [a, b] = [was, now].map((text) => text.split(/(?<=\n)/));
@@ -68,35 +47,39 @@ function trimmed(was, now) {
   return { was: cut(a, endA), now: cut(b, endB) };
 }
 
-/** Each value that differs between two versions of a field, by its name. */
-function leaves(was, now, path, out) {
-  if (same(was, now)) return;
-  if ([was, now].some(isPlainObject) && [was, now].every((one) => one === undefined || isPlainObject(one))) {
-    for (const key of new Set([...Object.keys(was ?? {}), ...Object.keys(now ?? {})])) {
-      if (key === FORMULAS) leaves(was?.[key], now?.[key], [...path, 'formula'], out);
-      // The record of a note names itself, which its title says already.
-      else if (!APPS_OWN.test(key)) leaves(was?.[key], now?.[key], [...path, key], out);
-    }
-    return;
-  }
-  out.push({ path, was, now });
-}
-
 function partOf(column, { path, was, now }) {
+  if (column === 'default_layout') return layoutPart(was ?? null, now ?? null, null);
   const [key] = path;
-  const isLook = path.some((one) => LOOKS.test(one)) || column === 'default_layout';
+  const isLook = path.some((one) => LOOKS.test(one));
   const field = path.at(-1);
   const named = () => {
     if (column === 'content_json' && key === 'reasons') return REASONS[field] ?? 'Reason';
-    if (isLook) return 'Look';
     if (column === 'content_json' && NAMES[key]) return NAMES[key];
-    return path.includes('formula') ? 'Formula' : field;
+    return field;
   };
+  // What the app keeps for a look has no words that a user would know.
+  if (isLook) return { name: 'Look', was: '', now: '', isLook: true };
   const name = named();
   const words = trimmed(asWords(was), asWords(now));
   // The same words with something else in them, such as a tick or a size.
-  if (words.was === words.now && !isLook) return { name: 'Details', was: '', now: '', isLook: false };
-  return { name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column], ...words, isLook };
+  if (words.was === words.now) return { name: 'Details', was: '', now: '', isLook: false };
+  return { name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column], ...words, isLook: false };
+}
+
+const areFields = (...versions) => versions.every((one) => one === undefined || isPlainObject(one));
+
+/** Each part once. Some notes hold their title or their fields twice, but two fields can also change in the same way. */
+function eachOnce(found) {
+  const words = ({ was, now }, own) => canonicalJson([was, now, own ?? null]);
+  const others = new Set(found.filter((one) => !one.key).map((one) => words(one, one.name)));
+  const kept = new Map();
+  for (const { key, isRule, ...part } of found) {
+    if (key && !isRule && others.has(words(part, NAMES[key] ?? part.name))) continue;
+    const own = key ? [key, isRule ?? false] : part.isLook ? [part.name, part.look ?? null] : null;
+    const id = words(part, own);
+    if (!kept.has(id)) kept.set(id, part);
+  }
+  return [...kept.values()];
 }
 
 /** Which files a loaded folder came from, which only the app reads. */
@@ -107,69 +90,85 @@ const withoutOrigin = (props) => {
 };
 
 /** The parts of two versions of a note that differ. A title is stored in several places, and is one part. */
-export function partsBetween(was, now) {
+export function partsBetween(db, was, now) {
   const found = [];
   for (const column of Object.keys(COLUMNS)) {
     const read = (one) => (column.endsWith('_json') ? parse(one || '{}') : one);
     const own = (one) => (column === 'properties_json' ? withoutOrigin(read(one)) : read(one));
     const [a, b] = [was?.[column], now?.[column]].map(own);
+    if (column === 'properties_json' && areFields(a ?? undefined, b ?? undefined)) {
+      found.push(...fieldParts(db, a ?? undefined, b ?? undefined));
+      continue;
+    }
     const out = [];
     leaves(a ?? undefined, b ?? undefined, [], out);
-    found.push(...out.map((one) => partOf(column, one)));
+    const fields = [a, b].map((one) => one?.properties ?? undefined);
+    // An import can store a list or a text there. That shows like any other words.
+    const hasFields = column === 'content_json' && areFields(...fields);
+    if (hasFields) found.push(...fieldParts(db, ...fields));
+    found.push(...out.filter(({ path }) => !hasFields || path[0] !== 'properties').map((one) => partOf(column, one)));
   }
-  const byWords = new Map();
-  for (const part of found) {
-    const key = canonicalJson([part.was, part.now, part.isLook]);
-    if (!byWords.has(key)) byWords.set(key, part);
-  }
-  return [...byWords.values()];
-}
-
-/** The two versions that one row of the log has of the fields it changed. */
-function twoVersions(row) {
-  const diff = JSON.parse(row.diff_json);
-  if (!Array.isArray(diff)) return row.op === 'insert' ? [{}, diff] : null;
-  if (!diff[0]?.path) return [diff[0]?.before ?? {}, diff[0]?.after ?? {}];
-  const of = (which) => Object.fromEntries(diff.map((one) => [one.path.slice(1), one[which]]));
-  return [of('before'), of('after')];
+  return eachOnce(found);
 }
 
 const titleOf = (db, id) => (id && readRow(db, 'nodes', id)?.title) || 'Untitled';
 
+const plainLook = (title) => ({ name: 'Layout', was: '', now: '', isLook: true, title });
+
+/** An item that came into a note or left it. */
 function placeParts(db, row) {
-  if (row.table_name !== 'placements') return [{ name: 'Layout', was: '', now: '', isLook: true }];
+  if (row.table_name !== 'placements' || !['insert', 'delete'].includes(row.op)) return [];
   const kept = readRow(db, 'placements', row.record_id) ?? twoVersions(row)?.find((one) => one.child_id);
   const item = titleOf(db, kept?.child_id);
-  if (row.op === 'insert') return [{ name: 'Items', was: '', now: item, isLook: false }];
-  if (row.op === 'delete') return [{ name: 'Items', was: item, now: '', isLook: false }];
-  return [{ name: 'Layout', was: '', now: '', isLook: true }];
+  const [was, now] = row.op === 'insert' ? ['', item] : [item, ''];
+  return [{ name: 'Items', was, now, isLook: false }];
 }
 
 function rowParts(db, row) {
   if (PLACES.has(row.table_name)) return placeParts(db, row);
   if (row.table_name === 'ink_strokes') return [{ name: 'Drawing', was: '', now: '', isLook: false }];
-  if (row.table_name === 'fields') {
-    const [was, now] = twoVersions(row) ?? [];
-    return [{ name: 'Field', was: asWords(was?.name), now: asWords(now?.name), isLook: false }];
-  }
+  if (row.table_name === 'fields') return fieldRowParts(db, row);
   if (row.table_name !== 'nodes') return [];
   const versions = twoVersions(row);
   if (row.op === 'delete' && !versions?.[0]?.title) {
     return [{ name: 'Whole note', was: titleOf(db, row.record_id), now: '', isLook: false }];
   }
-  const parts = versions ? partsBetween(...versions) : [];
-  return row.op === 'insert' ? parts.filter((one) => !FILLED_IN.has(one.name)) : parts;
+  const parts = versions ? partsBetween(db, ...versions) : [];
+  return row.op === 'insert' ? parts.filter((one) => !one.isLook && !FILLED_IN.has(one.name)) : parts;
 }
+
+/** In how many notes the notes whose look changed are shown. */
+const usesOf = (db, ids) =>
+  ids
+    .map((id) =>
+      db.prepare('SELECT COUNT(*) FROM placements WHERE child_id = ? AND deleted_at IS NULL').pluck().get(id),
+    )
+    .reduce((sum, count) => sum + count, 0);
 
 /** What the rows of one change did, by note. The rest of a long one is only counted. */
 export function partsOfRows(db, rows) {
   const parts = [];
+  const looks = new Set();
+  const add = (part) => {
+    const key = JSON.stringify([part.name, part.title, part.was, part.now, part.look]);
+    if (part.isLook && looks.has(key)) return;
+    looks.add(key);
+    parts.push(part);
+  };
+  const looked = new Set();
   for (const row of rows) {
     const title = row.table_name === 'nodes' ? titleOf(db, row.record_id) : null;
     for (const part of rowParts(db, row)) {
-      const isDouble = parts.some((one) => one.isLook && part.isLook && one.name === part.name && one.title === title);
-      if (!isDouble) parts.push({ ...part, title });
+      if (title && part.isLook) looked.add(row.record_id);
+      add({ ...part, title });
     }
   }
-  return { parts: parts.slice(0, MOST_PARTS), more: Math.max(0, parts.length - MOST_PARTS) };
+  looksOfRows(db, rows).forEach(add);
+  // Something about the look that has no words of its own.
+  if (parts.length === 0 && rows.some((row) => PLACES.has(row.table_name))) parts.push(plainLook(null));
+  return {
+    parts: parts.slice(0, MOST_PARTS),
+    more: Math.max(0, parts.length - MOST_PARTS),
+    ...(looked.size > 0 ? { uses: usesOf(db, [...looked]) } : {}),
+  };
 }

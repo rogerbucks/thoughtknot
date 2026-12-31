@@ -166,7 +166,7 @@ export function commonLook(looks) {
 }
 
 /** The round buttons with a colour, for a row of them. */
-const dotsIn = (doc) => ({
+export const dotsIn = (doc) => ({
   row: (label, buttons) => {
     const el = mk(doc, 'div', 'tk-nm-seg tk-look-set is-dots');
     el.setAttribute('role', 'group');
@@ -182,6 +182,9 @@ const dotsIn = (doc) => ({
     return button;
   },
 });
+
+/** What a paint is called. */
+export const paintName = (paint) => say(`fill-${paint}`);
 
 /** What is inside a closed line. `isOpen` says that none of these lines is closed. */
 function fillRows({ doc }, { now, set, isOpen }) {

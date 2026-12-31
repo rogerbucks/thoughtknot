@@ -319,7 +319,7 @@ export const HELP_TOPICS = Object.freeze([
     also: 'history log versions earlier assistant ai audit when put back old one',
     steps: [
       'In your notes, press More, then History. On a phone, press Tools first.',
-      'Press a change to see who made it, when and why.',
+      'Press a change to see who made it, when and why. Something that moved shows as a picture.',
       'Press Put the old one back if you want it the way it was.',
     ],
     at: ['notes'],
