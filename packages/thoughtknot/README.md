@@ -172,6 +172,9 @@ hot-reload state.
   launch script works too: only the script's start line changes. The last 10 are kept in `~/.thoughtknot/release-backups/`, on the same disk
   as the vault, so keep the regular backup on another disk too. `--no-backup` skips it. With
   `--no-restart` the web service keeps running, so lock the private vault first or the backup refuses.
+  If an update changes the vault's format and the current release could not open it afterwards, install first puts in the
+  newest version of `main` that can (`scripts/plugin-formats.mjs`), so going back one version still works. If there is
+  none, nothing is installed. Rollback also refuses when the earlier release could not open the vault.
   If the live vault is inside `~/.gemini/antigravity/scratch/`, install then moves it to `~/.thoughtknot/vault`
   (`scripts/plugin-vault-move.mjs`), because that folder is for temporary work. It stops the jobs, restores a new checked
   backup, compares every file, and points the jobs, the launch script and `thoughtknot.json` at the new folder. Quit

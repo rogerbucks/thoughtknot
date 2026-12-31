@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backupVault } from './plugin-backup.mjs';
+import { canOpenAfter, exportCommit, findStepBetween, formatsIn } from './plugin-formats.mjs';
 import { moveScratchVault, settleInterruptedMove } from './plugin-vault-move.mjs';
 import { inspectServices, launchdContext, moveServices, serviceVault } from './plugin-services.mjs';
 
@@ -172,7 +173,33 @@ function buildSwitchResult(action, releasesDir, targetDir, prevDir, extra = {}) 
   };
 }
 
+/**
+ * Installs the release. If the current one could not open the vault afterwards, a version that can goes in first, so
+ * there is always a release to go back to.
+ */
 export function runInstall(opts) {
+  const sourceDir = path.resolve(opts.sourceDir);
+  const current = readLinkTarget(path.join(path.resolve(opts.releasesDir), 'current'));
+  if (!current || !fs.existsSync(current)) return installOne(opts);
+  const [now, next] = [formatsIn(current), formatsIn(sourceDir)];
+  if (canOpenAfter(now, next)) return installOne(opts);
+  const commit = findStepBetween(sourceDir, now, next);
+  if (!commit) {
+    throw new Error(
+      `This release changes the vault to format ${next.latest}, and there is no version to go back to that could open it. Nothing was installed.`,
+    );
+  }
+  const stepDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thoughtknot-step-'));
+  try {
+    exportCommit(sourceDir, commit, stepDir);
+    const step = installOne({ ...opts, sourceDir: stepDir, commit, tag: '', copyNodeModules: false });
+    return { ...installOne(opts), step: { releaseId: step.releaseId, vaultMove: step.vaultMove } };
+  } finally {
+    fs.rmSync(stepDir, { recursive: true, force: true });
+  }
+}
+
+function installOne(opts) {
   const sourceDir = path.resolve(opts.sourceDir);
   const releasesDir = path.resolve(opts.releasesDir);
   const poolDir = path.join(releasesDir, 'releases');
@@ -183,7 +210,7 @@ export function runInstall(opts) {
   }
   const pkg = readJsonOpt(path.join(pkgDir, 'package.json'));
   const version = typeof pkg?.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '0.0.0';
-  const commit = readGitCommit(sourceDir);
+  const commit = opts.commit?.slice(0, 9) || readGitCommit(sourceDir);
   const stamp = new Date()
     .toISOString()
     .replace(/[-:]/g, '')
@@ -248,6 +275,11 @@ export function runRollback(opts) {
   if (!prevTarget || !fs.existsSync(prevTarget)) throw new Error('No previous release available to roll back to.');
   const currTarget = readLinkTarget(currentLink);
   const newer = currTarget && fs.existsSync(currTarget) ? currTarget : prevTarget;
+  if (!canOpenAfter(formatsIn(prevTarget), formatsIn(newer))) {
+    throw new Error(
+      `${path.basename(prevTarget)} cannot open the vault since ${path.basename(newer)} updated it, so nothing was changed. To go back, first restore the backup from before that update.`,
+    );
+  }
   const { services, backup, settled } = switchServices(opts, prevTarget, newer);
   atomicSymlink(currentLink, prevTarget);
   if (currTarget && currTarget !== prevTarget && fs.existsSync(currTarget)) atomicSymlink(previousLink, currTarget);
@@ -326,8 +358,11 @@ function formatBackup(r) {
   return ` Vault ${r.backup.vault} backed up and checked: ${r.backup.snapshots.join(', ')}.${missing}${unsealed}`;
 }
 
-export function formatVaultMove({ settled, vaultMove }) {
-  return (settled ? ` ${settled}` : '') + formatMove(vaultMove);
+export function formatVaultMove({ settled, vaultMove, step }) {
+  const between = step
+    ? ` To keep a way back, ${step.releaseId} was installed first.${step.vaultMove?.moved ? formatMove(step.vaultMove) : ''}`
+    : '';
+  return between + (settled ? ` ${settled}` : '') + formatMove(vaultMove);
 }
 
 function formatMove(move) {
