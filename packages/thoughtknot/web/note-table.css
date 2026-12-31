@@ -446,3 +446,15 @@ span.tk-r-tint {
 .tk-t tfoot .tk-t-why {
   padding: 0 12px 8px;
 }
+
+.tk-x-warn {
+  margin: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--tk-warn);
+  border-radius: 10px;
+}
+
+.tk-x-left {
+  margin: 0 8px 8px;
+  padding-left: 18px;
+}

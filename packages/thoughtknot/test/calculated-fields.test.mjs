@@ -173,6 +173,10 @@ test('a field whose formula names a deleted field can still be changed in other 
   await fx.api(`${HERE}/fields/${fx.ids.Cost}`, { method: 'DELETE' });
   await change(fx, field, { ...field.settings, currency: 'NZD' });
   assert.equal((await fieldNamed(fx, 'Tax')).settings.currency, 'NZD');
+  // The same once the deleted field has left the Bin.
+  fx.db.db.prepare('DELETE FROM fields WHERE id = ?').run(fx.ids.Cost);
+  await change(fx, await fieldNamed(fx, 'Tax'), { ...field.settings, currency: 'USD' });
+  assert.equal((await fieldNamed(fx, 'Tax')).settings.currency, 'USD');
 });
 
 test('an assistant is not offered a field with a formula', async (t) => {
@@ -181,5 +185,8 @@ test('an assistant is not offered a field with a formula', async (t) => {
     await press(fx, 'add-field');
     type(fx, 'field-find', 'Plot');
     assert.equal(Boolean(fx.byKey('new-formula')), !assistant);
+    await press(fx, 'add-column');
+    type(fx, 'col-find', 'Plot');
+    assert.equal(Boolean(fx.byKey('col-new-formula')), !assistant);
   }
 });

@@ -55,7 +55,11 @@ function isOn(book, node, field, seen = new Set()) {
   const has = (one, id) => book.byId.has(id) && isOn(book, one, book.byId.get(id), seen);
   const { own, inside } = fieldsIn(stepsOf(book, formula));
   if ([...own].some((id) => has(node, id))) return true;
-  return inside.size > 0 && (book.insideOf(node) ?? []).some((one) => [...inside].some((id) => has(one, id)));
+  if (inside.size === 0) return false;
+  const nodes = book.insideOf(node);
+  // What is inside could not all be read, and then the answer says so.
+  if (!nodes) return node.role === 'container';
+  return nodes.some((one) => [...inside].some((id) => has(one, id)));
 }
 
 /** The value of a field for another formula. Money counts as it is shown, and any other answer before it was rounded. */

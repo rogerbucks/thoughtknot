@@ -53,8 +53,14 @@ export function readCalculated(db, field, fields, used, was = null) {
   const { own, inside } = fieldsIn(parseFormula(stored));
   if (own.size + inside.size === 0) throw new Refusal('schema', 'Put a field in the formula, such as [Cost].');
   const next = { ...field, settings: { ...rest, formula: stored } };
-  const all = [...fields.filter((f) => f.id !== field.id), next];
-  if (needsItself(next, new Map(all.map((f) => [f.id, f])))) throw circle(field.name);
+  refuseCircles(db, next, fields);
+  return next.settings;
+}
+
+/** Refuses a formula for every note that would need its own answer, by itself or through what a note holds. */
+export function refuseCircles(db, next, fields) {
+  const all = [...fields.filter((f) => f.id !== next.id), next];
+  if (needsItself(next, new Map(all.map((f) => [f.id, f])))) throw circle(next.name);
   // One note can have a formula of its own that needs this field.
   const nodes = db
     .prepare(
@@ -64,7 +70,6 @@ export function readCalculated(db, field, fields, used, was = null) {
   openBook(bookOf(db, all));
   for (const node of nodes) {
     const answer = answerFor(node, next, {});
-    if (answer instanceof Mistake && answer.isLoop) throw circle(`${field.name} on "${node.title || node.id}"`);
+    if (answer instanceof Mistake && answer.isLoop) throw circle(`${next.name} on "${node.title || node.id}"`);
   }
-  return next.settings;
 }

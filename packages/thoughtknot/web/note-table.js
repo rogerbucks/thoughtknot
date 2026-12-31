@@ -224,6 +224,7 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) 
     if (!group.isFolded) tbody.append(...group.nodes.map((node) => drawRow(table, node)));
   }
   const all = [...new Set(groups ? groups.flatMap((group) => group.nodes) : nodes)];
+  if (note.id === local.activeContainerId) local.shownTable = { note, cols, nodes: all, own };
   grid.append(thead, tbody, drawFoot(table, note, all));
   const scroll = mk(doc, 'div', 'tk-t-scroll');
   scroll.append(grid);

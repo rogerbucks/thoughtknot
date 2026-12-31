@@ -21,14 +21,17 @@ export function cellOf(props, field) {
     : { value, formula: null, waiting: text };
 }
 
-/** The properties with this value for a field, and with this formula or none. */
-export function withCell(props, field, value, formula = null) {
+/** The answer that a formula had when it was last saved. */
+export const lastAnswer = (props, field) => own(own(own(props, FORMULAS), field.key), 'answer');
+
+/** The properties with this value for a field, and with this formula or none. `answer` is its last one. */
+export function withCell(props, field, value, formula = null, answer = value) {
   const next = { ...props };
   if (isEmptyValue(value)) delete next[field.key];
   else next[field.key] = value;
   const formulas = { ...own(props, FORMULAS) };
   delete formulas[field.key];
-  if (formula) formulas[field.key] = { text: formula, answer: isEmptyValue(value) ? null : value };
+  if (formula) formulas[field.key] = { text: formula, answer: isEmptyValue(answer) ? null : answer };
   delete next[FORMULAS];
   if (Object.keys(formulas).length > 0) next[FORMULAS] = formulas;
   return next;

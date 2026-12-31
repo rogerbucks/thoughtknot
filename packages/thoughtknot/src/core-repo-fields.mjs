@@ -7,7 +7,7 @@ import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.m
 import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
 import { readCalculated } from './core-repo-calculated.mjs';
 import { FORMULAS } from '../web/field-cells.js';
-import { fieldsOfFormula } from './core-repo-formulas.mjs';
+import { fieldsOfFormula, refreshAnswers } from './core-repo-formulas.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -171,7 +171,7 @@ function readKind(raw) {
   return raw;
 }
 
-function readChoices(raw) {
+export function readChoices(raw) {
   if (!Array.isArray(raw) || raw.length > MAX_CHOICES) {
     throw new Refusal('schema', `choices must be a list of ${MAX_CHOICES} at most.`);
   }
@@ -228,8 +228,10 @@ function readSettings(db, raw, kind, id = null) {
 /** The two dates of a duration, and the fields in a formula, keep their kind from here on. */
 function holdOthers(db, ctx, { kind, settings: { start, end, formula } }) {
   if (kind === 'duration' && start) for (const id of [start, end]) rowFor(db, ctx, id);
-  // One that was deleted since has its row.
-  if (formula) for (const id of fieldsOfFormula(formula)) if (!rowOf(db, id)) rowFor(db, ctx, id);
+  if (!formula) return;
+  // One that was deleted since has its row, or has left the Bin and then there is nothing to hold.
+  const found = new Set(listFields(db).map((f) => f.id));
+  for (const id of fieldsOfFormula(formula)) if (found.has(id)) rowFor(db, ctx, id);
 }
 
 /** Makes a field. Its key is its name when that is free, so that an older app shows it under a name that can be read. */
@@ -361,6 +363,7 @@ export function deleteField(studioDb, id, rawCtx) {
     const used = valuesOf(db, row.storage_key).length;
     takeValuesAway(db, row);
     update(db, ctx, row, { deleted_at: ctx.now }, 'delete');
+    refreshAnswers(db, id);
     return { id, name: row.name, used };
   }).result;
 }
@@ -374,6 +377,7 @@ export function putBackField(studioDb, id, rawCtx) {
     if (!row?.deleted_at) throw new Refusal('not_found', 'That field is not in the Bin.');
     const next = update(db, ctx, row, comeBack(db, row));
     putValuesBack(db, { ...next, deleted_at: row.deleted_at });
+    refreshAnswers(db, id);
     return shown(next);
   }).result;
 }

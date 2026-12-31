@@ -2,9 +2,10 @@
 // fields that are there, and not need its own answer. Its answer is worked out here too, and never taken from a screen.
 import { answerFor, openBook } from '../web/field-answers.js';
 import { FORMULAS, cellOf, withCell } from '../web/field-cells.js';
-import { Mistake, readValue, storedValue } from '../web/field-values.js';
+import { Mistake, formulaOf, readValue, storedValue } from '../web/field-values.js';
 import { FormulaError, fieldsIn, parseFormula, storedFormula } from '../web/formula-parse.js';
-import { HAS_FIELDS } from './core-repo-fields-kept.mjs';
+import { HAS_FIELDS, save } from './core-repo-fields-kept.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { inside } from './field-privacy.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -65,6 +66,99 @@ export function answersOn(db, fields, notes, isNew) {
 /** The properties with these answers in them. */
 export const withAnswers = (props, answers) =>
   [...answers].reduce((next, [field, { formula, value }]) => withCell(next, field, value, formula), props);
+
+/** The fields whose answers can come from this one, on the way through other formulas. */
+function fieldsAfter(id, fields, notes) {
+  const found = new Set([id]);
+  const uses = (text) => [...found].some((one) => text.includes(`[${one}]`));
+  for (let size = 0; size < found.size;) {
+    size = found.size;
+    for (const field of fields) {
+      if (found.has(field.id)) continue;
+      const own = () => notes.some(({ props }) => uses(props[FORMULAS][field.key]?.text ?? ''));
+      if (uses(formulaOf(field) ?? '') || own()) found.add(field.id);
+    }
+  }
+  return found;
+}
+
+/** What the notes with a formula that needs this field would hold with their answers worked out again. */
+export function newAnswers(db, id, { fields = listFields(db), isNew = () => false, withBin = false } = {}) {
+  const notes = db
+    .prepare(`SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND json_type(n.properties_json, '$.${FORMULAS}') = 'object'`)
+    .all()
+    .map((node) => ({ node, props: JSON.parse(node.properties_json) }));
+  const after = fieldsAfter(id, fields, notes);
+  const needs = ({ node, props }) =>
+    (withBin && node.deleted_at !== null) ||
+    Object.values(props[FORMULAS]).some((one) => [...after].some((f) => String(one?.text).includes(`[${f}]`)));
+  const some = new Map(notes.filter(needs).map((one) => [one.node.id, one]));
+  const all = answersOn(db, fields, some, isNew);
+  return [...some.values()].flatMap(({ node, props }) => {
+    const next = withAnswers(props, all.get(node.id));
+    if (canonicalJson(next) === canonicalJson(props)) return [];
+    const content = JSON.parse(node.content_json);
+    if (!isPlainObject(content.properties)) return [{ node, props: next, content: null }];
+    return [
+      { node, props: next, content: { ...content, properties: withAnswers(content.properties, all.get(node.id)) } },
+    ];
+  });
+}
+
+/** A formula that waited in the Bin can name a field that was merged into another one since. */
+function followMerges(db, field) {
+  const merged = db
+    .prepare(
+      "SELECT id, settings_json FROM fields WHERE deleted_at IS NOT NULL AND instr(settings_json, 'merged_into') > 0",
+    )
+    .all()
+    .map((row) => [row.id, JSON.parse(row.settings_json).merged_into]);
+  // One can have been merged into one that was merged as well.
+  const rename = (text) => {
+    let out = text;
+    for (let n = 0; n <= merged.length; n += 1) {
+      for (const [from, into] of merged) out = out.replaceAll(`[${from}]`, `[${into}]`);
+    }
+    return out;
+  };
+  if (merged.length === 0) return;
+  const formula = formulaOf(field);
+  if (formula && rename(formula) !== formula) {
+    const settings = canonicalJson({ ...field.settings, formula: rename(formula) });
+    db.prepare('UPDATE fields SET settings_json = ? WHERE id = ?').run(settings, field.id);
+  }
+  const notes = db
+    .prepare(
+      `SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND EXISTS
+         (SELECT 1 FROM json_each(n.properties_json, '$.${FORMULAS}') j WHERE j.key = ?)`,
+    )
+    .all(field.key);
+  for (const node of notes) {
+    const follow = (props) => {
+      const one = props[FORMULAS]?.[field.key];
+      if (typeof one?.text !== 'string') return props;
+      return { ...props, [FORMULAS]: { ...props[FORMULAS], [field.key]: { ...one, text: rename(one.text) } } };
+    };
+    const props = JSON.parse(node.properties_json);
+    const next = follow(props);
+    if (canonicalJson(next) === canonicalJson(props)) continue;
+    const content = JSON.parse(node.content_json);
+    const hasCopy = isPlainObject(content.properties);
+    save(db, node, { props: next, content: hasCopy ? { ...content, properties: follow(content.properties) } : null });
+  }
+}
+
+/**
+ * Works out again what is kept beside the formulas that need this field, after it was deleted or put back. Without it,
+ * the value of a deleted field could still be read in an answer. It is no change that anyone made, so it is not logged.
+ */
+export function refreshAnswers(db, id) {
+  const field = listFields(db).find((f) => f.id === id);
+  if (field) followMerges(db, field);
+  // Undoing a merge gives notes in the Bin their own values back, and others can need those.
+  const withBin = Boolean(field);
+  for (const { node, props, content } of newAnswers(db, id, { withBin })) save(db, node, { props, content });
+}
 
 /**
  * An answer to an AI tool, with the formulas on each note worked out again. The answer that is kept beside a formula is

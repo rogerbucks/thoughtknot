@@ -16,7 +16,7 @@ const only = (kinds) => `n.role <> 'lens' AND n.kind NOT IN (${list(kinds)})
 /** The notes whose keys are fields. */
 export const HAS_FIELDS = only([...APP_KINDS, 'journal']);
 /** The app's notes about earlier versions hold whole records, so a deleted field has to leave those too. */
-const HOLDS_VALUES = only(APP_KINDS);
+export const HOLDS_VALUES = only(APP_KINDS);
 
 const formulaIn = (props, key) =>
   isPlainObject(props[FORMULAS]) && Object.hasOwn(props[FORMULAS], key) ? props[FORMULAS][key] : undefined;
@@ -38,6 +38,36 @@ function putKey(props, key, { value, formula }) {
   if (formula !== undefined) props[FORMULAS] = { ...props[FORMULAS], [key]: formula };
 }
 
+/** What props hold under a key, with its formula. */
+export const cellUnder = (props, key) => takeKey(structuredClone(props), key);
+
+/**
+ * Notes in the Bin have no entry in the log for a merge, because their last entry is what brings them back. So the field
+ * that went keeps what they had. A value that was given since stays.
+ */
+export function keepMerge(db, id, notes) {
+  const kept = JSON.parse(db.prepare('SELECT kept_json FROM fields WHERE id = ?').pluck().get(id));
+  for (const [node, back] of notes) {
+    let one = kept.find((each) => each.id === node);
+    if (!one) kept.push((one = { id: node, copies: [] }));
+    one.back = { ...back, rev: db.prepare('SELECT rev FROM nodes WHERE id = ?').pluck().get(node) };
+  }
+  db.prepare('UPDATE fields SET kept_json = ? WHERE id = ?').run(canonicalJson(kept), id);
+}
+
+/** Takes one note back to before a merge. */
+function takeApart(props, { key, had, got, texts }) {
+  if (got && canonicalJson(cellUnder(props, key)) === canonicalJson(got)) {
+    takeKey(props, key);
+    putKey(props, key, had);
+  }
+  // One that was changed since stays as it is.
+  for (const [name, { was, now }] of Object.entries(texts)) {
+    const one = props[FORMULAS]?.[name];
+    if (one?.text === now) one.text = was;
+  }
+}
+
 /** Every place in a record that holds this key as a property, as the way to it. */
 function placesIn(value, key, at = []) {
   if (Array.isArray(value)) return value.flatMap((one, i) => placesIn(one, key, [...at, i]));
@@ -48,7 +78,7 @@ function placesIn(value, key, at = []) {
 const follow = (value, at) => at.reduce((one, step) => one?.[step], value);
 
 /** Writes a note without an entry in the log. A new version stops a screen with the old copy from writing over it. */
-function save(db, node, { props, content, trust = null }) {
+export function save(db, node, { props, content, trust = null }) {
   if (content && Number.isInteger(content.rev)) content.rev += 1;
   const next = {
     properties_json: canonicalJson(props),
@@ -88,15 +118,20 @@ export function putValuesBack(db, field) {
   const key = field.storage_key;
   const read = db.prepare('SELECT * FROM nodes WHERE id = ?');
   const kept = db.prepare('SELECT kept_json FROM fields WHERE id = ?').pluck().get(field.id);
-  for (const { id, copies, ...own } of JSON.parse(kept)) {
+  for (const { id, copies, back: merge = null, ...own } of JSON.parse(kept)) {
     const node = read.get(id);
     if (!node) continue;
     const props = JSON.parse(node.properties_json);
     if (holds(props, key)) continue;
     putKey(props, key, own);
+    if (merge) takeApart(props, merge);
     const content = JSON.parse(node.content_json);
     const back = copies.filter(({ at }) => isPlainObject(follow(content, at)));
     for (const { at, ...copy } of back) putKey(follow(content, at), key, copy);
+    if (merge && isPlainObject(content.properties)) takeApart(content.properties, merge);
+    // With nothing changed since, it is again what was checked.
+    const check = merge?.check && merge.rev === node.rev ? merge.check : null;
+    if (check) Object.assign(content, check.content);
     // The user checked it without this value on it.
     const updates = { properties_json: canonicalJson(props), content_json: canonicalJson(content) };
     const isNews = node.trust_status === 'official' && node.verified_at > field.deleted_at;
@@ -104,8 +139,8 @@ export function putValuesBack(db, field) {
     const { trust_status, verified_at } = updates;
     save(db, node, {
       props: JSON.parse(updates.properties_json),
-      content: isNews || back.length > 0 ? JSON.parse(updates.content_json) : null,
-      trust: isNews ? { trust_status, verified_at } : null,
+      content: isNews || back.length > 0 || merge ? JSON.parse(updates.content_json) : null,
+      trust: isNews ? { trust_status, verified_at } : (check?.trust ?? null),
     });
   }
   db.prepare("UPDATE fields SET kept_json = '[]' WHERE id = ?").run(field.id);
@@ -118,10 +153,15 @@ export function moveWithField(db, table, row, patch) {
   else putValuesBack(db, { ...row, storage_key: patch.storage_key ?? row.storage_key });
 }
 
-const liveWith = (db, column, value, id) =>
-  db
-    .prepare(`SELECT 1 FROM fields WHERE ${column} = ? COLLATE NOCASE AND deleted_at IS NULL AND id <> ?`)
-    .get(value, id);
+const liveWith = (db, column, value, id) => {
+  const found = db
+    .prepare(`SELECT * FROM fields WHERE ${column} = ? COLLATE NOCASE AND deleted_at IS NULL AND id <> ?`)
+    .all(value, id);
+  return found.length > 0 ? found : null;
+};
+
+/** The field that this one was merged into can have the same name in other letters, as it had before. */
+const areTwins = (row, other) => row.name !== other.name && JSON.parse(row.settings_json).merged_into === other.id;
 
 /**
  * What brings a deleted field back. Another field can have its name by now, and then it gets a number. When there are
@@ -129,7 +169,11 @@ const liveWith = (db, column, value, id) =>
  */
 export function comeBack(db, row) {
   let { name } = row;
-  for (let n = 2; liveWith(db, 'name', name, row.id); n += 1) name = `${row.name.slice(0, 74)} (${n})`;
+  const isUsed = () => {
+    const other = liveWith(db, 'name', name, row.id);
+    return other && !(name === row.name && other.every((one) => areTwins(row, one)));
+  };
+  for (let n = 2; isUsed(); n += 1) name = `${row.name.slice(0, 74)} (${n})`;
   const isTaken =
     db.prepare('SELECT 1 FROM fields WHERE storage_key = ? AND deleted_at IS NULL').get(row.storage_key) ||
     // Its own values are off the notes, so one that is there was given since.
@@ -139,8 +183,10 @@ export function comeBack(db, row) {
          WHERE ${HAS_FIELDS} AND j.key = ? AND j.type <> 'null' LIMIT 1`,
       )
       .get(row.storage_key);
+  const { merged_into: merged, ...settings } = JSON.parse(row.settings_json);
   return {
     deleted_at: null,
+    ...(merged ? { settings_json: canonicalJson(settings) } : {}),
     ...(name === row.name ? {} : { name }),
     ...(isTaken ? { storage_key: `${row.id}-${row.rev}` } : {}),
   };

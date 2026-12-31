@@ -6,6 +6,8 @@ import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
 import { UNDO_REACH } from './core-revisions.mjs';
 
 export const STEPS = 'steps';
+/** What the name of an entry starts with that merged two fields. */
+export const MERGED = 'merge/';
 const CHECKS = { 'check/': 'Checked', 'uncheck/': 'Took the check off' };
 
 export const readSteps = (row) => JSON.parse(row.diff_json);
@@ -94,6 +96,7 @@ function describeRows(db, rows) {
   if (entry.startsWith(PUT_BACK)) return ['Put back', { table_name: 'nodes', record_id: noteOf(entry) }];
   const check = Object.keys(CHECKS).find((prefix) => entry.startsWith(prefix));
   if (check) return [CHECKS[check], { table_name: 'nodes', record_id: noteOf(entry) }];
+  if (entry.startsWith(MERGED)) return ['Merged the field', find('fields', 'delete')];
   const has = changeOf(rows);
   const made = find('nodes', 'insert');
   const node = find('nodes', 'update');

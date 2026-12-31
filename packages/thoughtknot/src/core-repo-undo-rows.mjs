@@ -4,6 +4,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
+import { refreshAnswers } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, drawingOf, needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
@@ -67,7 +68,7 @@ function log(db, ctx, table, row, { op, diff, ...more }) {
   });
 }
 
-function write(db, ctx, table, row, patch, { op = 'update', ...more } = {}) {
+export function write(db, ctx, table, row, patch, { op = 'update', ...more } = {}) {
   const { pk, versioned, stamped } = TABLES[table];
   const stamp = {
     ...(stamped || table === 'nodes' ? { updated_at: ctx.now } : {}),
@@ -79,16 +80,20 @@ function write(db, ctx, table, row, patch, { op = 'update', ...more } = {}) {
   const set = [...cols.map((c) => `${c} = ?`), ...(versioned ? ['rev = rev + 1'] : [])].join(', ');
   db.prepare(`UPDATE ${table} SET ${set} WHERE ${pk} = ?`).run(...cols.map((c) => all[c]), row[pk]);
   moveWithField(db, table, row, patch);
+  if (table === 'fields' && patch.deleted_at !== undefined) refreshAnswers(db, row.id);
   log(db, ctx, table, next, { op, diff: computeFieldDiffs(row, next, Object.keys(patch)), ...more });
 }
 
-function hide(db, ctx, table, row) {
+function hide(db, ctx, table, row, diff = null) {
   if (TABLES[table].noMark) {
     db.prepare(`DELETE FROM ${table} WHERE ${TABLES[table].pk} = ?`).run(row[TABLES[table].pk]);
     const diff = [{ op: 'remove', path: '/', before: row, after: null }];
     return log(db, ctx, table, { ...row, rev: row.rev + 1 }, { op: 'delete', diff });
   }
-  return write(db, ctx, table, row, { deleted_at: ctx.now }, { op: 'delete' });
+  // Doing a merge again says once more what the field was merged into.
+  const merged = table === 'fields' && diff?.find((d) => d.path === '/settings_json');
+  const more = merged ? { settings_json: merged.before } : {};
+  return write(db, ctx, table, row, { deleted_at: ctx.now, ...more }, { op: 'delete' });
 }
 
 function needEnds(db, table, row) {
@@ -266,7 +271,7 @@ function takeBackRow(db, ctx, revision, out) {
     if (row.deleted_at) return;
     if (op === 'insert' || ctx.actorKind !== 'human') needUnused(db, table, row);
     refuseOthers(db, ctx, table, id, revision.rev_id);
-    hide(db, ctx, table, row);
+    hide(db, ctx, table, row, diff);
   } else if (op === 'delete') {
     if (!row.deleted_at) return;
     if (lastRevision(db, table, id)?.rev_id !== revision.rev_id) {

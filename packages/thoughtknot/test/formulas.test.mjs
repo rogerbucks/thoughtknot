@@ -159,6 +159,10 @@ test('what is inside is added up, and says how many do not fit', () => {
   openBook({ fields, readProps: (node) => node.values, insideOf: () => null });
   const node = { id: 'n', kind: 'note', role: 'element', values: holding({ Out: '=SUM(inside [id-Cost])' }) };
   assert.match(answerFor(node, byName('Out'), node.values).why, /Not all the items inside/);
+  const sum = make('Sum', 'number', { settings: { formula: '=SUM(inside [id-Cost])' } });
+  openBook({ fields: [...fields, sum], readProps: () => ({}), insideOf: () => null });
+  const holder = { ...node, role: 'container' };
+  assert.match(answerFor(holder, sum, {}).why, /Not all the items inside/, 'and so does one for every note');
 });
 
 test('a formula can use another, and one that needs its own answer says so', () => {
@@ -208,6 +212,8 @@ test('the id of a field is stored, and its name now is shown', () => {
   assert.equal(shownFormula(stored, []), '=[deleted field] * 2');
   assert.equal(storedFormula('=IF([Owner]="[Cost]",1,2)', fields), '=IF([id-Owner]="[Cost]",1,2)');
   assert.equal(storedFormula(stored, fields), stored);
+  const both = [make('cost', 'number'), ...fields];
+  assert.equal(storedFormula('=[Cost]+[cost]', both), '=[id-Cost]+[id-cost]');
 });
 
 const HERE = '/api/core/research';
@@ -343,4 +349,20 @@ test('a field that is deleted takes its formulas along, out of every AI answer, 
   const { last } = db.prepare('SELECT MAX(rev_id) AS last FROM revisions').get();
   emptyBin(fx.repo.studioDb, { asAt: last, zoneDir, blobsDir: path.join(zoneDir, 'blobs') });
   assert.equal(JSON.stringify(dumpVault(db)).includes('2468'), false, 'nowhere in the vault');
+});
+
+test('an answer that came from a deleted field goes with it, also through another formula, and comes back', async (t) => {
+  const { fx, ids, put, props } = await vault(t);
+  const twice = await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Twice', kind: 'number' } });
+  await put('gate', { [ids.Price]: 1234, [ids.Total]: '=[Price]*1', [twice.field.id]: '=[Total]*1' });
+  await put('jobs', { [ids.Total]: '=SUM(inside [Twice])' });
+  const before = [props('gate'), props('jobs')];
+  assert.equal(before[1].Total, 1234);
+  const by = 'by=device-of-the-mac';
+  await fx.api(`${HERE}/fields/${ids.Price}?${by}`, { method: 'DELETE' });
+  assert.doesNotMatch(JSON.stringify([props('gate'), props('jobs')]), /1234/);
+  assert.ok(props('gate')._formulas.Total, 'the formula stays');
+  const { undo } = await fx.api(`${HERE}/steps?${by}`);
+  await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step: undo.step } });
+  assert.deepEqual([props('gate'), props('jobs')], before);
 });

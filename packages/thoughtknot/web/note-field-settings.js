@@ -4,6 +4,7 @@
 import { FIELD_KINDS, formulaOf, isCurrency, takesFormula } from './field-values.js';
 import { usualCurrency } from './note-field-add.js';
 import { ANSWER_KINDS, openFieldFormula, openFormula } from './note-formula-jobs.js';
+import { mergeRows, renderMerge } from './note-field-merge.js';
 import { currencySign, hasFormula, noteOf, takeOff, whenReleased } from './note-fields-data.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -210,6 +211,12 @@ async function deleteEverywhere(ctx, field) {
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: LONG_MS });
 }
 
+function renderWhy(doc, text) {
+  const why = mk(doc, 'p', 'tk-f-why', text);
+  why.setAttribute('role', 'alert');
+  return why;
+}
+
 function drawField(ctx, screen, view) {
   const { doc, local } = ctx;
   const body = screen.body.field;
@@ -220,6 +227,11 @@ function drawField(ctx, screen, view) {
   body.textContent = '';
   if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
   const isUser = Boolean(ctx.userApi());
+  if (isUser && view.merge) {
+    body.append(renderMerge(ctx, view, field));
+    if (view.why) body.append(renderWhy(doc, view.why));
+    return;
+  }
   const isWorked = Boolean(formulaOf(field));
   if (isUser) {
     const rename = (name) => void change(ctx, view, () => patchField(ctx, field, () => ({ name })));
@@ -250,11 +262,7 @@ function drawField(ctx, screen, view) {
     if (field.kind === 'choice') body.append(renderChoices(ctx, view, field));
     if (field.kind === 'duration' && !isWorked) body.append(renderDates(ctx, view, field));
   }
-  if (view.why) {
-    const why = mk(doc, 'p', 'tk-f-why', view.why);
-    why.setAttribute('role', 'alert');
-    body.append(why);
-  }
+  if (view.why) body.append(renderWhy(doc, view.why));
   const used = isWorked
     ? 'Worked out on every note that has what the formula needs.'
     : `Used on ${notes(field.used)}. ${isUser ? 'The name and kind change on all of them.' : ''}`;
@@ -272,6 +280,7 @@ function drawField(ctx, screen, view) {
   const take = run(() => takeOff(ctx, node, field));
   if (!isWorked) body.append(menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: take }));
   if (isUser) {
+    body.append(...mergeRows(ctx, view, field));
     const go = run(() => deleteEverywhere(ctx, field));
     body.append(menuRow(doc, { key: 'field-delete', label: 'Delete everywhere', hint: 'goes to the Bin', run: go }));
   } else {
@@ -282,8 +291,9 @@ function drawField(ctx, screen, view) {
 
 /** Opens the panel under the name of the field, or closes it when it is open there. */
 export function openFieldPanel(ctx, screen, { nodeId, fieldId, button }) {
-  const view = { nodeId, fieldId, button, ask: null, why: '', dates: null, typed: new Map() };
+  const view = { nodeId, fieldId, button, ask: null, why: '', dates: null, merge: null, typed: new Map() };
   view.isOpen = () => screen.panels.current() === 'field' && ctx.local.openField === fieldId;
+  view.close = () => view.isOpen() && screen.panels.close();
   view.draw = () => {
     if (!view.isOpen()) return;
     keepFocus(ctx.doc, ctx.hostEl, () => drawField(ctx, screen, view));

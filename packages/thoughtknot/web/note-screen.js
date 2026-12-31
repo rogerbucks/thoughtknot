@@ -141,6 +141,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
     formula: panels.add('formula', 'Formula'),
+    export: panels.add('export', 'Save the table'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
