@@ -4,7 +4,7 @@
 // `selectionStart`, `selectionEnd`, `setSelectionRange`, `readOnly` and `oninput`.
 
 import { back, enter, forward, placeFor, remove, tick, turn, type } from './note-screen-words-change.js';
-import { readLines } from './note-screen-words-read.js';
+import { lineAt, readLines } from './note-screen-words-read.js';
 import { createSteps, drawLine, readBack } from './note-screen-words-draw.js';
 import { mk } from './note-screen-menus.js';
 
@@ -250,6 +250,14 @@ export function createWordsBox(doc, words = '') {
   box.addEventListener('keydown', (ev) => {
     if (ev.isComposing || ev.defaultPrevented || !(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
     const key = String(ev.key).toLowerCase();
+    if (key === 'enter' && !ev.shiftKey) {
+      look();
+      const next = isReadOnly ? null : tick(text, lineAt(lines, start).from);
+      if (next === null) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      return void take({ text: next, start, end }, 'tick');
+    }
     if (key !== 'z' && !(key === 'y' && ev.ctrlKey)) return;
     ev.preventDefault();
     ev.stopPropagation();

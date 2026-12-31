@@ -57,6 +57,7 @@ export const NOTE_ACTIONS = Object.freeze([
   ['export', 'Save the table as a file', 'csv export download', 'more-export', { isUserOnly: true }],
   ['archive', 'Archive this note', 'put away', 'note-archive', { isRisky: true }],
   ['delete', 'Delete this note', 'remove bin', 'note-delete', { isRisky: true }],
+  ['to-do', 'Still to do', 'tasks todo open list tick checklist', 'more-to-do'],
   ['loose', 'Not in any note', 'orphans lost unplaced', 'more-loose'],
   ['bin', 'Bin', 'deleted restore recover trash', 'more-bin'],
 ]);
@@ -95,6 +96,7 @@ const PICTURES = Object.freeze({
   edit: 'edit',
   open: 'open',
   check: 'check',
+  'to-do': 'check',
   earlier: 'up',
   later: 'down',
   used: 'link',

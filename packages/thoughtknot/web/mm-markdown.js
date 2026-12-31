@@ -610,6 +610,8 @@
             box.type = 'checkbox';
             box.disabled = true;
             box.checked = checked;
+            // Where the letter of the tick is in the text, for the screen where it can be ticked (#3452).
+            if (box.dataset) box.dataset.at = String(starts[i] + at + tm.indices[1][0]);
             if (typeof box.setAttribute === 'function') {
               box.setAttribute('type', 'checkbox');
               box.setAttribute('disabled', 'disabled');

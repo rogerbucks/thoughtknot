@@ -3,7 +3,7 @@
 // declarative query validation, hybrid datasets, and unified revision logging.
 
 import crypto from 'node:crypto';
-import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
+import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import { deleteNode } from './core-repo-bin.mjs';
 import {
@@ -37,8 +37,13 @@ import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { differsInTicksOnly, refuseTicks } from './to-do-checks.mjs';
 
 const NODE_EDITABLE = NODE_EDITABLE_FIELDS;
+
+/** Ticking a to-do is not a change of what the user checked (#3452). */
+const sameButTicks = (name, before, after) =>
+  sameColumn(name, before, after) || (name === 'content_json' && differsInTicksOnly(before, after));
 
 function toJsonStr(val, fallback = '{}') {
   if (val === undefined) return fallback;
@@ -210,7 +215,9 @@ export class CoreRepository {
       assertLensNoData(existing.role, updates.content_json);
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
-    applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS, ctx.source !== 'mcp_core');
+    if (ctx.actorKind !== 'human') refuseTicks(existing, updates);
+    const isSame = ctx.actorKind === 'human' ? sameButTicks : sameColumn;
+    applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS, ctx.source !== 'mcp_core', isSame);
     if (ctx.actorKind === 'ai') agreeWithRowOnWrite(updates, { ...existing, ...updates }, existing);
 
     const next = {

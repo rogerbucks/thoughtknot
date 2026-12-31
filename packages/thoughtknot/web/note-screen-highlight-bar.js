@@ -18,6 +18,7 @@ import { inkButtons } from './note-screen-ink-bar.js';
 import { drawPickedInk } from './note-screen-ink-pick.js';
 import { barButton, isMac, keepFocus, mk, placeBeside, withKeys } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
+import { offerTicks } from './note-screen-to-do.js';
 import { plainWords } from './note-words.js';
 
 /** Below the words, the bar leaves room for the handles, or for those of the device. */
@@ -253,6 +254,7 @@ function makeHandle(ctx, side) {
 function draw(ctx, done) {
   const { doc, local, ui, hostEl } = ctx;
   const { hl } = local;
+  offerTicks(ctx);
   drawAllMarks(ctx, done, (el, id, part) => drawInkOn(ctx, el, inkIn(local, id, part)));
   for (const el of ui.treeHost.querySelectorAll?.('.tk-hl.is-on') || []) el.classList.remove('is-on');
   const usable = (mark) => mark && ctx.canEditWords(local.nodes.find((n) => n.id === mark.node_id)) && mark;

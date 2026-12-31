@@ -7,7 +7,8 @@ import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 const LINE_SIGN = /^(\s*)(?:#{1,4}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/;
 const LINES = Object.freeze({
   heading: { has: /^\s*#{1,4}\s/, sign: () => '## ' },
-  list: { has: /^\s*[-*+]\s/, sign: () => '- ' },
+  list: { has: /^\s*[-*+]\s(?!\[[ xX]\]\s)/, sign: () => '- ' },
+  todo: { has: /^\s*[-*+]\s+\[[ xX]\]\s/, sign: () => '- [ ] ' },
   steps: { has: /^\s*\d+[.)]\s/, sign: (at) => `${at + 1}. ` },
 });
 const NEW_ADDRESS = 'https://';
@@ -168,6 +169,7 @@ const BUTTONS = [
   { kind: 'italic', label: 'Italic', key: 'i' },
   { kind: 'heading', label: 'Heading' },
   { kind: 'list', label: 'List' },
+  { kind: 'todo', label: 'To-do' },
   { kind: 'steps', label: 'Numbered list' },
   { kind: 'link', label: 'Link' },
 ];

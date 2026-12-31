@@ -11,6 +11,7 @@ import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { createFind, findButton } from './note-screen-find.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
+import { openToDos } from './note-screen-to-do.js';
 import { bindWork } from './note-screen-bind.js';
 import { renderCheckBox } from './note-screen-check.js';
 import {
@@ -95,6 +96,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     remove: panels.add('remove', 'Delete'),
     bin: panels.add('bin', 'Bin'),
     loose: panels.add('loose', 'Not in any note'),
+    'to-do': panels.add('to-do', 'Still to do'),
     changes: panels.add('changes', 'Recent changes'),
     pick: panels.add('pick', 'Changed since'),
     used: panels.add('used', 'Where it is used'),
@@ -149,6 +151,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   bindZoom(ctx, screen.zoom);
   ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
+  ctx.openToDos = () => openToDos(ctx, screen);
   ctx.setDetails = (open) => {
     local.detailsOpen = Boolean(open);
     host.onToggleDetails?.(local.detailsOpen);

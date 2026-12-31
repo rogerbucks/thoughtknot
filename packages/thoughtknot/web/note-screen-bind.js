@@ -8,6 +8,7 @@ import { bindHighlights } from './note-screen-highlight-bar.js';
 import { bindPickedInk } from './note-screen-ink-drag.js';
 import { bindKeys } from './note-screen-keys.js';
 import { bindPicking } from './note-screen-pick.js';
+import { bindToDos } from './note-screen-to-do.js';
 
 export function bindWork(ctx) {
   watchPresses(ctx);
@@ -17,6 +18,7 @@ export function bindWork(ctx) {
   bindPickedInk(ctx);
   bindHighlights(ctx);
   bindEditing(ctx);
+  bindToDos(ctx);
   bindKeys(ctx);
   bindPicking(ctx);
 }

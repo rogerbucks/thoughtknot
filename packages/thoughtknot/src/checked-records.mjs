@@ -158,8 +158,15 @@ function unchecksCopy(existing, updates) {
  * Takes the check off a row, and off the copy of it inside the stored record, when an update changes what it says.
  * Leaving the copy would show the change as checked, and let the next save put the check back.
  * Unchecking the copy unchecks the row too, unless `mayUncheck` is false, as it is for an assistant's raw request.
+ * `isSame` tells whether a column still says what was checked.
  */
-export function applyOfficialDemotion(existing, updates, substantiveFields = null, mayUncheck = true) {
+export function applyOfficialDemotion(
+  existing,
+  updates,
+  substantiveFields = null,
+  mayUncheck = true,
+  isSame = sameColumn,
+) {
   if (updates.trust_status === 'official' && existing.trust_status !== 'official') return;
   const contentChecked = isChecked(parse(existing.content_json));
   const listChecked = isChecked(parse(existing.properties_json)._lens_meta);
@@ -167,7 +174,7 @@ export function applyOfficialDemotion(existing, updates, substantiveFields = nul
   const changed = Object.keys(updates).some((k) => {
     if (k === 'trust_status' || k === 'verified_at') return false;
     if (substantiveFields && !substantiveFields.has(k)) return false;
-    return !sameColumn(k, existing[k], updates[k]);
+    return !isSame(k, existing[k], updates[k]);
   });
   if (!changed && !(mayUncheck && unchecksCopy(existing, updates))) {
     if ((updates.trust_status ?? 'official') === 'official') keepCheck(existing, updates);

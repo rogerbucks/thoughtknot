@@ -217,6 +217,9 @@ export function renderMoreTop(ctx, body, view) {
     removeRows(ctx, body, { node: activeNode, place, from: placedIn, target: 'note', run });
   }
   body.appendChild(menuHeading(doc, 'Everything else'));
+  body.appendChild(
+    menuRow(doc, { key: 'more-to-do', label: 'Still to do', hint: 'in all notes', run: () => ctx.openToDos() }),
+  );
   body.appendChild(menuRow(doc, { key: 'more-loose', label: 'Not in any note', run: () => ctx.openList('loose') }));
   body.appendChild(menuRow(doc, { key: 'more-bin', label: 'Bin', run: () => ctx.openList('bin') }));
   body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));

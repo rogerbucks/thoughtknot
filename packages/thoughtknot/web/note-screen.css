@@ -1416,6 +1416,57 @@
   }
 }
 
+/* A to-do that can be ticked where it is read, and the list of all of them (#3452) */
+.tk-md-check.is-open,
+.tk-to-do-row .tk-md-check {
+  position: relative;
+  width: 1.05em;
+  height: 1.05em;
+  cursor: pointer;
+}
+
+/* A finger needs more room than the box shows. */
+.tk-md-check.is-open::after {
+  position: absolute;
+  inset: -12px;
+  content: '';
+}
+
+.tk-nb.tk-to-do-note {
+  justify-content: flex-start;
+  width: 100%;
+  margin-block-start: 8px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.tk-to-do-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-to-do-words {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.tk-to-do-words > .tk-md-check {
+  min-height: 0;
+  margin: 0.2em 0 0;
+  padding: 0;
+}
+
+.tk-to-do-words > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+
 /* The Bin, and Not in any note */
 .tk-bin-list {
   margin: 0;
