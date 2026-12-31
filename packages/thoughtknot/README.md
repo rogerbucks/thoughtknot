@@ -93,6 +93,7 @@ node packages/thoughtknot/src/app-settings.mjs show
 
 ```sh
 # Dual-tier encrypted SQLCipher backup (research.sqlite read-only + locked private.sqlite ciphertext)
+# Keeps the newest 30, and before them one a day for a month and one a month for a year
 node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path/to/backups --json
 
 # Verify a snapshot manifest, DB/blob SHA-256 hashes, and SQLite integrity
