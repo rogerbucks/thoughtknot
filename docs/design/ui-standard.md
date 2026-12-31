@@ -101,6 +101,7 @@ Use these before you make a new one. Older screens move over when they are next 
 | Buttons  | **Main**, one for each view. **Quiet**, for the rest. **Icon**, with a tooltip and a name     |
 | Menus    | A real menu. Never a `<select>` that runs a command                                          |
 | Messages | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone       |
+| Opening  | A note, or any record, opens front and centre, never in a side panel. Back returns to the same place |
 
 - Words in a note take their size and colour from the note's theme, not from this table.
 - Use start and end in styles, not left and right.

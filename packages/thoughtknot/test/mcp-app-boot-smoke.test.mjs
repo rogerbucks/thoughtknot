@@ -12,6 +12,7 @@ import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import * as privateLock from '../web/private-lock.js';
+import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
@@ -590,7 +591,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope);
+  Object.assign(ctx, researchScope, recordPage);
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];

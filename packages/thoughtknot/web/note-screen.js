@@ -10,6 +10,7 @@ import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { openReview, reviewButton } from './note-review.js';
 import { backTo, canHoldItems } from './note-page.js';
+import { recordWords } from './record-page.js';
 import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { createFind, findButton } from './note-screen-find.js';
@@ -197,8 +198,9 @@ function renderTopBar(ctx, screen, view) {
   ui.toolbar.textContent = '';
   const up = backTo(ctx, trail);
   if (up) {
-    const label = `Back to ${up.title}`;
-    ui.toolbar.appendChild(barButton(doc, { key: 'back', label, iconName: 'back', run: () => onNavigate(up.id) }));
+    const run = up.run ? () => leaving(ctx, up.run) : () => onNavigate(up.id);
+    const label = recordWords('backTo', { title: up.title });
+    ui.toolbar.appendChild(barButton(doc, { key: 'back', label, iconName: 'back', run }));
   }
   const where = mk(doc, 'div', 'tk-note-where');
   ui.breadcrumbHost = mk(doc, 'nav', 'tk-note-path');
