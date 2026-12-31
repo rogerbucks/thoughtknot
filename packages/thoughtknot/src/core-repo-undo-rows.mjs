@@ -3,7 +3,8 @@
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
-import { askAboutTable, leftGone, takeBackData } from './core-data-undo.mjs';
+import { askAboutTable } from './core-data-undo-asks.mjs';
+import { leftGone, takeBackData } from './core-data-undo.mjs';
 import { isDataEntry } from './core-data-work.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { commentsOn } from './core-repo-bin-versions.mjs';

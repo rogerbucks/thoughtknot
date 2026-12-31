@@ -387,7 +387,7 @@ export function addDataTables(db) {
     data_pastes: [
       {
         ...{ dataset_id: 'sheet', paste_id: 'paste-01', part: 1, actor_kind: 'human', actor_id: 'human' },
-        ...{ kept_at: DAY, row_count: 1, rows_json: '[["7"]]' },
+        ...{ kept_at: DAY, row_count: 1, parts: 2, about: 'Prices', rows_json: '[["7"]]' },
       },
     ],
   });

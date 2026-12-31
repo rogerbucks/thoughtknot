@@ -33,6 +33,9 @@ CREATE TABLE data_pastes (
   dataset_id    TEXT REFERENCES datasets(dataset_id) ON DELETE CASCADE,
   kept_at       TEXT NOT NULL,
   row_count     INTEGER NOT NULL,
+  -- How many parts there will be, and what it is in words, so that it can be found and finished later.
+  parts         INTEGER,
+  about         TEXT,
   rows_json     TEXT NOT NULL CHECK (json_valid(rows_json)),
   PRIMARY KEY (actor_kind, actor_id, paste_id, part)
 );

@@ -9,8 +9,10 @@
 //   { t: 'col', col, made, set: [[path, before, after]] }         a new column, or settings of one
 //   { t: 'clash', row, col, path, stands, other, base }           a value that was not used
 //   { t: 'answer', at, answer }                                   what the caller was told, without values
-import { isShown } from './core-data-store.mjs';
+import { liveChoices } from './core-data-choices.mjs';
+import { LIMITS, isShown } from './core-data-store.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
+import { Refusal } from './schema.mjs';
 
 const PART_BYTES = 900_000;
 const RANGES_AT_ONCE = 10_000;
@@ -88,6 +90,12 @@ function ready(db, sql) {
   return all.get(sql);
 }
 
+/** A false range in an import would keep the app busy for ever. */
+function checkRange([from, to]) {
+  if (from > 0 && to >= from && to - from < LIMITS.rows) return;
+  throw new Refusal('corrupt', 'The history of this table has rows that it can not have.');
+}
+
 /** What one entry changed, the last first. Reads one part at a time. */
 export function* itemsBack(db, datasetId, revId) {
   const read = ready(
@@ -96,7 +104,12 @@ export function* itemsBack(db, datasetId, revId) {
      WHERE dataset_id = ? AND rev_id = ? AND part < ? AND kind = 'change' ORDER BY part DESC LIMIT 1`,
   );
   let found = read.get(datasetId, revId, Number.MAX_SAFE_INTEGER);
-  for (; found; found = read.get(datasetId, revId, found.part)) yield* JSON.parse(found.changes_json).reverse();
+  for (; found; found = read.get(datasetId, revId, found.part)) {
+    for (const item of JSON.parse(found.changes_json).reverse()) {
+      if (['add', 'marks'].includes(item.t)) item.rows.forEach(checkRange);
+      yield item;
+    }
+  }
 }
 
 /** The entries of a table between two points in the log, the last first, each with who made it. */
@@ -123,7 +136,7 @@ export function getSetting(column, path) {
   if (path === 'currency') return column.settings.currency ?? null;
   if (!path.startsWith('choice/')) return column[path] ?? null;
   const found = column.choices.find((one) => one.id === path.slice(7));
-  return found ? { name: found.name, place: found.place } : null;
+  return found && !found.gone ? { name: found.name, place: found.place } : null;
 }
 
 const byPlace = (a, b) => a.place - b.place || (a.id < b.id ? -1 : 1);
@@ -135,8 +148,11 @@ export function setSetting(column, path, value) {
     column.settings = value === null ? rest : { ...rest, currency: value };
   } else if (path.startsWith('choice/')) {
     const id = path.slice(7);
-    const rest = column.choices.filter((one) => one.id !== id);
-    column.choices = (value === null ? rest : [...rest, { id, ...value }]).sort(byPlace);
+    const was = column.choices.find((one) => one.id === id);
+    const rest = column.choices.filter((one) => one !== was);
+    // Cells can still have one that is removed, so its name stays.
+    const now = value === null ? was && { ...was, gone: true } : { id, ...value };
+    column.choices = (now ? [...rest, now] : rest).sort(byPlace);
   } else if (['kind', 'place', 'hidden_by'].includes(path)) column[path] = value;
 }
 
@@ -262,5 +278,5 @@ export const shownColumns = (columns) =>
       kind_rev,
       place,
       currency: settings.currency ?? null,
-      choices,
+      choices: liveChoices({ choices }),
     }));

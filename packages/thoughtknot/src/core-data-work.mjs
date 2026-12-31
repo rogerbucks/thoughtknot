@@ -6,13 +6,15 @@ import { LIMITS, dataTable, isShown, sizeOf } from './core-data-store.mjs';
 import { ChangeWriter, Writers, getSetting, isByUser, isSame, setSetting } from './core-data-log.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
+import { asWords, choiceReader } from './core-data-choices.mjs';
 import { readValue } from '../web/field-values.js';
 
 /** What the log calls an entry of a data table. */
 export const DATA = 'datasets';
 export const isDataEntry = (r) => r.table_name === DATA && r.op === 'batch';
 
-const nameKey = (name) => name.normalize('NFC').trim().toLowerCase();
+/** Two names that only differ in capitals are the same name. */
+export const nameKey = (name) => name.normalize('NFC').trim().toLowerCase();
 
 export class TableWork {
   /**
@@ -24,7 +26,14 @@ export class TableWork {
     const node = data && db.prepare('SELECT title, deleted_at FROM nodes WHERE id = ?').get(id);
     if (node?.deleted_at !== null) throw new Refusal('not_found', `Table not found: ${id}`);
     Object.assign(this, { db, ctx, id, title: node.title, ...data, counts: {}, isNew });
-    Object.assign(this, { changedColumns: new Set(), taken: new Map(), rowsNamed: new Set(), edits: [], twice: false });
+    Object.assign(this, {
+      changedColumns: new Set(),
+      taken: new Map(),
+      readers: new Map(),
+      rowsNamed: new Set(),
+      edits: [],
+      twice: false,
+    });
     this.isUser = isByUser(ctx.actorKind, ctx.actorId);
     this.next = { row: Math.max(data.reg.next_row_id, isNew ? 1 : this._lastRow() + 1), col: data.reg.next_col };
     this.size = { rows: data.reg.row_count, bytes: data.reg.size_bytes };
@@ -115,14 +124,22 @@ export class TableWork {
     if (set.some(([path]) => path === 'kind')) column.kind_rev += 1;
     this.writer.add({ t: 'col', col: column.col, set });
     this.taken.delete(column.col);
+    this.readers.delete(column.col);
+    if (what === null) return;
     if (what !== 'settings') this.count(what);
-    // Several settings of one column are one change of a column.
+    // Making room between columns is no change that the user asked for. Several settings of one column are one change of a column.
     else if (!this.changedColumns.has(column)) this.count(what);
     this.changedColumns.add(column);
   }
 
   row(row) {
     return this.sql(`SELECT * FROM ${this.table} WHERE row_id = ?`).get(row) ?? null;
+  }
+
+  /** Some cells of a row, and what hides it. */
+  cellsOf(row, cols) {
+    const sql = `SELECT hidden_by, ${cols.join(', ')} FROM ${this.table} WHERE row_id = ?`;
+    return this.sql(sql).get(row) ?? null;
   }
 
   /** Refuses what would make the table larger than it may be. */
@@ -175,7 +192,7 @@ export class TableWork {
       const taken = this.taken.get(col);
       if (taken) {
         const key = this.keyOf(this.column(col), before);
-        taken.set(key, (taken.get(key) ?? []).filter((one) => one !== row)); // prettier-ignore
+        taken.get(key)?.delete(row);
         this._take(taken, this.column(col), after, row);
       }
       this.writer.cell(col, row, before, after);
@@ -184,17 +201,19 @@ export class TableWork {
   }
 
   /** What two values are compared by. 1.50 and 1.5 are the same amount. */
-  keyOf({ kind, settings, choices }, value) {
+  keyOf(column, value) {
     if (value === null) return null;
-    const read = readValue({ kind, settings, choices }, value);
+    if (column.kind === 'choice') return asWords(column, value).trim().toLowerCase() || null;
+    const { kind, settings } = column;
+    const read = readValue({ kind, settings }, asWords(column, value));
     return read.empty ? null : `${read.fits ? 'v' : 't'}${read.value}`;
   }
 
   _take(taken, column, value, row) {
     const key = this.keyOf(column, value);
     if (key === null) return;
-    if (taken.has(key)) taken.get(key).push(row);
-    else taken.set(key, [row]);
+    if (taken.has(key)) taken.get(key).add(row);
+    else taken.set(key, new Set([row]));
   }
 
   /** The row that shows and has this value already. The column is read once in a call. */
@@ -206,12 +225,16 @@ export class TableWork {
       this.taken.set(column.col, taken);
     }
     const key = this.keyOf(column, value);
-    return key === null
-      ? null
-      : (this.taken
-          .get(column.col)
-          .get(key)
-          ?.find((row) => row !== except) ?? null);
+    const rows = key === null ? [] : (this.taken.get(column.col).get(key) ?? []);
+    for (const row of rows) if (row !== except) return row;
+    return null;
+  }
+
+  /** What is stored for a value: the id of a choice, or the value as it was typed. */
+  stored(column, value) {
+    if (column.kind !== 'choice') return value;
+    if (!this.readers.has(column.col)) this.readers.set(column.col, choiceReader(column));
+    return this.readers.get(column.col)(value);
   }
 
   /** Who gave a cell or a setting its value before this call. */

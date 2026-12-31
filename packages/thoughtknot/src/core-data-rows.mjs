@@ -1,9 +1,9 @@
 // The requests that change the rows of a data table (#3542): add, remove, put back and change. Two who change the same cell
 // never lose either value: one stands, and the other is kept in the history.
+import { asRead, asWords } from './core-data-choices.mjs';
 import { LIMITS, asRanges, isInRanges } from './core-data-store.mjs';
 import { entriesBack, isByUser, itemsBack, lastEntry } from './core-data-log.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { readValue } from '../web/field-values.js';
 
 /** `at` says which value it is, such as `Row 3, value 2`. */
 export function checkValue(value, at) {
@@ -19,26 +19,19 @@ export function checkValue(value, at) {
 }
 
 /** Rows as lists of values, as long as there are columns at most. */
-export function checkRows(rows, width) {
+export function checkRows(rows, width, part = '') {
   if (!Array.isArray(rows) || !rows.every(Array.isArray)) throw new Refusal('schema', 'Each row is a list of values.');
   const long = rows.find((row) => row.length > width);
   if (long) throw new Refusal('schema', `A row has ${long.length} values, and ${width} columns were named.`);
-  rows.forEach((row, i) => row.forEach((value, x) => checkValue(value, `Row ${i + 1}, value ${x + 1}`)));
+  rows.forEach((row, i) => row.forEach((value, x) => checkValue(value, `Row ${i + 1}${part}, value ${x + 1}`)));
   return rows;
-}
-
-/** What is stored for a value. A choice is stored by its id, so that it can be renamed. Anything else stays as typed. */
-function stored(column, value) {
-  if (column.kind !== 'choice' || value === null) return value;
-  const read = readValue({ kind: 'choice', choices: column.choices }, value);
-  return read.fits && !read.empty ? read.value : value;
 }
 
 export function addRows(run, work, { columns, rows, unique }) {
   const cols = run.columnsOf(work, columns);
   const hasChoices = cols.some((c) => c.kind === 'choice');
   let list = checkRows(rows, cols.length);
-  if (hasChoices) list = list.map((row) => row.map((value, i) => stored(cols[i], value)));
+  if (hasChoices) list = list.map((row) => row.map((value, i) => work.stored(cols[i], value)));
   if (unique === undefined || unique === null) {
     const range = work.addRows(cols, list);
     return { rows: range ? [range] : [], already: [] };
@@ -135,13 +128,14 @@ export function readChanges(rows, width = null) {
  * Settles a cell that says something else now than what the caller started from. The value of the user stands, whichever
  * came first, and between two assistants the first one does. The user on two devices is asked.
  */
-function settle(work, { row, col, now, was, set }, canHave) {
+function settle(work, { row, column, now, was, set }, canHave) {
+  const { col } = column;
   const isOwn = work.edits.some((one) => one.rows.has(row) && one.cols.has(col));
   const writer = work.isUser && !isOwn ? work.writerOf(`${row}/${col}`, row) : null;
   const wins = work.isUser && writer !== null && !writer.isUser && canHave;
   work.clash({ row, col, stands: wins ? set : now, other: wins ? now : set, base: was });
   const result = wins ? 'yours' : work.isUser ? 'ask' : 'theirs';
-  return { row, column: col, result, by: whose(work, writer), now: wins ? set : now };
+  return { row, column: col, result, by: whose(work, writer), now: asRead(column, wins ? set : now) };
 }
 
 /** Who had changed it, for the question on the screen. */
@@ -154,6 +148,7 @@ export function whose({ ctx, isUser }, writer) {
 export function changeRows(run, work, { columns, rows, unique }) {
   const cols = run.columnsOf(work, columns);
   const changes = readChanges(rows, cols.length);
+  run.changing(changes.length * cols.length);
   const only = unique === undefined || unique === null ? null : run.columnOf(work, unique);
   const answer = { changed: 0, clashes: [], removed: [], missing: [], already: [] };
   for (const { row, set: typed, was } of changes) {
@@ -168,7 +163,7 @@ export function changeRows(run, work, { columns, rows, unique }) {
     cols.forEach((column, i) => {
       const { col } = column;
       const now = there[col];
-      const set = stored(column, typed[i]);
+      const set = work.stored(column, typed[i]);
       if (set === was[i] || (set === now && !isGone)) return;
       if (isGone) {
         work.clash({ row, col, stands: now, other: set, base: was[i] });
@@ -176,8 +171,8 @@ export function changeRows(run, work, { columns, rows, unique }) {
       }
       const holder = column === only ? work.holderOf(only, set, row) : null;
       if (holder !== null) answer.already.push([row, holder]);
-      if (now !== was[i]) {
-        const clash = settle(work, { row, col, now, was: was[i], set }, holder === null);
+      if (now !== was[i] && asWords(column, now) !== asWords(column, was[i])) {
+        const clash = settle(work, { row, column, now, was: was[i], set }, holder === null);
         answer.clashes.push(clash);
         if (clash.result === 'yours') cells.push([col, now, set]);
       } else if (holder === null) cells.push([col, now, set]);

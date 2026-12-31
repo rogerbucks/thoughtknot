@@ -352,9 +352,9 @@ export class CoreRepository {
   listPastes(rawCtx) {
     return listPastes(this.studioDb, this._dataCtx(rawCtx));
   }
-  dropPaste(paste, rawCtx) {
+  dropPaste(input, rawCtx) {
     const ctx = this._dataCtx(rawCtx);
-    return orBusy(() => dropPaste(this.studioDb, paste, ctx));
+    return orBusy(() => dropPaste(this.studioDb, input, ctx));
   }
   listRevisions(opts) {
     return listRevisions(this.studioDb, opts);

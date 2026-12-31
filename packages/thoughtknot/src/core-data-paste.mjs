@@ -21,13 +21,19 @@ const whose = 'actor_kind = ? AND actor_id = ?';
 const isPaste = `${whose} AND paste_id = ?`;
 const keysOf = (ctx, id) => [ctx.actorKind, ctx.actorId, checkId(id)];
 
-function readPart({ part, rows }) {
+function readPart({ part, rows, parts = null, about = null }) {
   if (!Number.isInteger(part) || part < 1 || part > MAX_PARTS) {
     throw new Refusal('schema', `part must be a number from 1 to ${MAX_PARTS}.`);
   }
+  if (parts !== null && (!Number.isInteger(parts) || parts < part || parts > MAX_PARTS)) {
+    throw new Refusal('schema', 'parts must be how many parts there will be.');
+  }
+  if (about !== null && (typeof about !== 'string' || about.length > 200 || !about.isWellFormed())) {
+    throw new Refusal('schema', 'about must be text of 200 characters at most.');
+  }
   // Either new rows as lists of values, or changes to rows as `change_rows` takes them.
   if (Array.isArray(rows) && rows.length > 0 && rows.every(isPlainObject)) readChanges(rows);
-  else checkRows(rows, LIMITS.columns);
+  else checkRows(rows, LIMITS.columns, ` of part ${part}`);
   const json = JSON.stringify(rows);
   if (rows.length === 0 || rows.length > LIMITS.call_rows || Buffer.byteLength(json) > LIMITS.call_bytes) {
     throw new Refusal('precondition', `One part can hold ${LIMITS.call_rows} rows and 2 MB.`);
@@ -36,8 +42,10 @@ function readPart({ part, rows }) {
 }
 
 /** Keeps one part of a paste. The same part twice counts once. Says which parts are in, and whether it is used already. */
-export function holdPaste(studioDb, { paste, part, rows }, ctx) {
-  const json = readPart({ part, rows });
+export function holdPaste(studioDb, input, ctx) {
+  if (!isPlainObject(input)) throw new Refusal('schema', 'A paste needs an id, a part and rows.');
+  const json = readPart(input);
+  const { paste, part, rows, parts: all = null, about = null } = input;
   const keys = keysOf(ctx, paste);
   return studioDb.writeImmediate((db) => {
     const there = db.prepare(`SELECT rows_json FROM data_pastes WHERE ${isPaste} AND part = ?`).pluck();
@@ -52,28 +60,48 @@ export function holdPaste(studioDb, { paste, part, rows }, ctx) {
         throw new Refusal('precondition', 'There is no room for this paste. Drop one that did not finish first.');
       }
       db.prepare(
-        `INSERT INTO data_pastes (actor_kind, actor_id, paste_id, part, kept_at, row_count, rows_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      ).run(...keys, part, ctx.now, rows.length, json);
+        `INSERT INTO data_pastes (actor_kind, actor_id, paste_id, part, kept_at, row_count, parts, about, rows_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(...keys, part, ctx.now, rows.length, all, about, json);
     }
     const parts = db.prepare(`SELECT part FROM data_pastes WHERE ${isPaste} ORDER BY part`).pluck();
     return { paste, parts: parts.all(...keys), done: false };
   }).result;
 }
 
-/** The pastes of this caller that are not used yet, so that they can go on with one or drop it. */
-export const listPastes = ({ db }, ctx) =>
-  db
-    .prepare(
-      `SELECT paste_id AS paste, COUNT(*) AS parts, SUM(row_count) AS rows, MAX(kept_at) AS at FROM data_pastes
-       WHERE ${whose} AND part > ${DONE} GROUP BY paste_id ORDER BY at DESC`,
-    )
-    .all(ctx.actorKind, ctx.actorId);
+/** The user sees and drops those of all their devices, because a device can be lost. An assistant has only its own. */
+const ofCaller = (ctx) => (ctx.actorKind === 'human' ? ['actor_kind = ?', ['human']] : [whose, [ctx.actorKind, ctx.actorId]]); // prettier-ignore
 
-export function dropPaste(studioDb, paste, ctx) {
-  const keys = keysOf(ctx, paste);
+/** The pastes that are not used yet, so that the caller can go on with one or drop it. `held` is the parts that are in. */
+export function listPastes({ db }, ctx) {
+  const [where, who] = ofCaller(ctx);
+  const all = db
+    .prepare(
+      `SELECT paste_id AS paste, actor_id AS device, json_group_array(part) AS held, MAX(parts) AS parts,
+              SUM(row_count) AS rows, MAX(about) AS about, MAX(kept_at) AS at
+       FROM data_pastes WHERE ${where} AND part > ${DONE} GROUP BY actor_id, paste_id ORDER BY at DESC`,
+    )
+    .all(...who);
+  return all.map(({ held, ...one }) => ({ ...one, held: JSON.parse(held).sort((a, b) => a - b) }));
+}
+
+/** Drops a paste. `device` is where it came from, when that is another one. */
+export function dropPaste(studioDb, { paste, device = null }, ctx) {
+  if (device !== null && (typeof device !== 'string' || (device !== ctx.actorId && ctx.actorKind !== 'human'))) {
+    throw new Refusal('forbidden', 'Only the user drops the paste of another device.');
+  }
+  const keys = keysOf({ ...ctx, actorId: device ?? ctx.actorId }, paste);
   const drop = (db) => db.prepare(`DELETE FROM data_pastes WHERE ${isPaste} AND part > ${DONE}`).run(...keys).changes;
   return { paste, dropped: studioDb.writeImmediate(drop).result };
+}
+
+/** Emptying the Bin clears pastes that nobody has touched for a day. They are in no table, so nothing else would. */
+export function dropOldPastes(db, now) {
+  const before = new Date(new Date(now).getTime() - 24 * 60 * 60 * 1000).toISOString();
+  db.prepare(
+    `DELETE FROM data_pastes WHERE part > ${DONE} AND (actor_kind, actor_id, paste_id) IN
+       (SELECT actor_kind, actor_id, paste_id FROM data_pastes GROUP BY 1, 2, 3 HAVING MAX(kept_at) < ?)`,
+  ).run(before);
 }
 
 /** The rows of a paste, once all its parts are in. */

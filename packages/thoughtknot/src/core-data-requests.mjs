@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { addColumn, changeColumn, putBackColumn, removeColumn } from './core-data-column-requests.mjs';
 import { isByUser, itemsBack, lastEntry, shownColumns } from './core-data-log.mjs';
+import { asRead } from './core-data-choices.mjs';
 import { takePaste, usedPaste } from './core-data-paste.mjs';
 import { addRows, changeRows, columnsNamed, putBackRows, removeRows } from './core-data-rows.mjs';
 import { LIMITS, createStore, dataTable, isShown } from './core-data-store.mjs';
@@ -29,6 +30,10 @@ const ON_A_TABLE = {
   change_rows: changeRows,
 };
 const TAKES_ROWS = new Set(['add_rows', 'change_rows']);
+const readId = (id) => {
+  if (typeof id === 'string') return id;
+  throw new Refusal('schema', 'in must be the id of a note.');
+};
 const shortly = (value) => (typeof value === 'string' ? value.slice(0, 100) : typeof value);
 const sha = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 
@@ -43,6 +48,7 @@ class Run {
       tables: new Map(),
       columns: new Map(),
       rowsNamed: new Set(),
+      cells: 0,
     });
   }
 
@@ -116,7 +122,7 @@ class Run {
     if (gone.get(id)) throw new Refusal('not_found', 'That table was removed for good.');
     const joined = joinedTo(this.repo, this.db);
     const ctx = { ...this.ctx, txId: this.ctx.entry };
-    const parent = parentId === null ? null : joined.getNode(String(parentId));
+    const parent = parentId === null ? null : joined.getNode(readId(parentId));
     if (parentId !== null && !parent) throw new Refusal('not_found', `Node not found: ${parentId}`);
     const properties = ctx.actorKind === 'ai' ? { source: 'ai' } : {};
     const area = parent?.topic ?? topic ?? 'workspace-main';
@@ -151,7 +157,18 @@ class Run {
 
   /** The history is only looked up for the rows that the call names. */
   nameRows(rows) {
+    const had = this.rowsNamed.size;
     for (const one of Array.isArray(rows) ? rows : []) this.rowsNamed.add(one?.row);
+    // What was read back of the history so far says nothing about the new ones.
+    if (this.rowsNamed.size > had) for (const work of this.open.values()) work.writers = null;
+  }
+
+  /** Each cell that changes is kept twice in the history, so a call can change fewer than it can add. */
+  changing(cells) {
+    this.cells += cells;
+    if (this.cells <= LIMITS.call_cells) return;
+    const most = LIMITS.call_cells.toLocaleString('en');
+    throw new Refusal('precondition', `One step can change ${most} cells. Change fewer columns or rows at once.`);
   }
 
   do(request, i) {
@@ -279,6 +296,7 @@ function readPage(db, id, { after, limit }) {
   const node = data && db.prepare('SELECT title, deleted_at FROM nodes WHERE id = ?').get(id);
   if (node?.deleted_at !== null) throw new Refusal('not_found', `Table not found: ${id}`);
   const columns = shownColumns(data.columns);
+  const withIds = data.columns.filter((c) => isShown(c) && c.choices.length > 0);
   const page = Math.min(Math.max(1, Math.trunc(Number(limit)) || 100), 1000);
   const rows = db
     .prepare(
@@ -286,5 +304,6 @@ function readPage(db, id, { after, limit }) {
        WHERE hidden_by IS NULL AND row_id > ? ORDER BY row_id LIMIT ?`,
     )
     .all(Math.max(0, Math.trunc(Number(after)) || 0), page);
+  for (const row of rows) for (const c of withIds) row[c.col] = asRead(c, row[c.col]);
   return { table: id, title: node.title, as_at: lastEntry(db, id), columns, rows };
 }

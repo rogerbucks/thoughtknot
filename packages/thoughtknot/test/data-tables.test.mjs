@@ -109,7 +109,8 @@ test('every earlier state can be worked out exactly, and undoing it all gives ba
   fx.make(['Item', 'Cost'], [['Rose', '1'], ['Fern', '2'], ['Moss', '']]); // prettier-ignore
   const at = [[fx.last(), fx.whole()]];
   const steps = [];
-  const names = () => JSON.stringify(dataTable(fx.db.db, fx.id).columns.map((c) => [c.header, c.kind, c.choices]));
+  const live = (c) => c.choices.filter((one) => !one.gone).map((one) => one.name);
+  const names = () => JSON.stringify(dataTable(fx.db.db, fx.id).columns.map((c) => [c.header, c.kind, live(c)]));
   const seen = [names()];
   const does = (request) => {
     steps.push(fx.send({ table: fx.id, ...request }).entry);
@@ -123,7 +124,11 @@ test('every earlier state can be worked out exactly, and undoing it all gives ba
   does({ op: 'add_column', name: 'Size', before: 'c_2' });
   does({ op: 'change_column', column: 'c_2', changes: [{ what: 'name', to: 'Price', was: 'Cost' }, { what: 'kind', to: 'number', was: 'text' }] }); // prettier-ignore
   does({ op: 'change_column', column: 'c_3', changes: [{ what: 'choice', to: 'Small', was: null }, { what: 'choice', to: 'Large', was: null }] }); // prettier-ignore
-  does({ op: 'change_column', column: 'c_3', changes: [{ what: 'choice', id: 'Small', to: null, was: 'Small' }] });
+  does({
+    op: 'change_column',
+    column: 'c_3',
+    changes: [{ what: 'choice', id: fx.choice('c_3', 'Small'), to: null, was: 'Small' }],
+  });
   does({ op: 'remove_column', column: 'c_1' });
   const past = (rev) => fx.whole(rev);
   for (const [rev, was] of at) {
@@ -388,7 +393,7 @@ test('emptying the bin of a table leaves nothing of it', (t) => {
   emptyBin(fx.db, { asAt: fx.last(), zoneDir: fx.dir, blobsDir: fx.dir });
   const count = (table) => fx.db.db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get();
   assert.deepEqual(['datasets', 'data_changes', 'data_pastes'].map(count), [0, 0, 1]);
-  assert.equal(fx.repo.dropPaste('half-of-it', MAC).dropped, 1);
+  assert.equal(fx.repo.dropPaste({ paste: 'half-of-it' }, MAC).dropped, 1);
   assert.equal(count('data_pastes'), 0);
   assert.equal(fx.db.db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE tbl_name LIKE 'ds\\_%' ESCAPE '\\'").pluck().get(), 0); // prettier-ignore
 });

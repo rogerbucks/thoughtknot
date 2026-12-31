@@ -1,14 +1,15 @@
 // The requests that change the columns of a data table (#3542). A column is hidden, never dropped. Changing its kind changes
 // no value, so one that doesn't fit is still there.
+import { choiceFor, choiceNamed, firstChoices, liveChoices } from './core-data-choices.mjs';
 import { LIMITS, isShown } from './core-data-store.mjs';
 import { entriesBack, getSetting, isByUser, isSame, itemsBack } from './core-data-log.mjs';
 import { needAsAt, whose } from './core-data-rows.mjs';
-import { readChoices } from './core-repo-fields.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { FIELD_KINDS, isCurrency } from '../web/field-values.js';
 
 const MAX_NAME = 200;
 const MAX_CHOICES = 200;
+const MAX_EVER = 1000;
 
 function readName(raw) {
   const name = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
@@ -38,11 +39,12 @@ function placeBefore(run, work, before, moving = null) {
   const at = shown.indexOf(run.columnOf(work, before));
   if (at < 0) throw new Refusal('schema', 'A column can not go before itself.');
   const low = at > 0 ? shown[at - 1].place : shown[at].place - 1;
-  if (moving && isShown(moving) && moving.place > low && moving.place < shown[at].place) return moving.place;
+  if (moving && isShown(moving) && (at === 0 || moving.place > low) && moving.place < shown[at].place)
+    return moving.place;
   const place = (low + shown[at].place) / 2;
   if (place > low && place < shown[at].place) return place;
   // There is no number left in between, so all of them get a new one.
-  shown.forEach((c, i) => work.setColumn(c, [['place', i + 1]]));
+  shown.forEach((c, i) => work.setColumn(c, [['place', i + 1]], null));
   return at + 0.5;
 }
 
@@ -57,7 +59,7 @@ export function addColumn(run, work, request) {
   if (there && same !== 'number') {
     throw new Refusal('conflict', `There is a column called "${there.header}" already. Use that, or another name.`);
   }
-  const list = readChoices(choices).map((one, i) => ({ ...one, place: i + 1 }));
+  const list = firstChoices(choices);
   const input = { name: work.freeName(name), kind: readKind(kind), currency, choices: list };
   needCurrency(input);
   const column = work.makeColumn({ ...input, place: placeBefore(run, work, before) });
@@ -82,7 +84,7 @@ export function removeColumn(run, work, { column: ref, as_at: asAt }) {
 export function putBackColumn(run, work, { column: id }) {
   if (!work.isUser) throw new Refusal('forbidden', 'Only the user puts removed things back.');
   const column = work.column(id);
-  if (!column) throw new Refusal('not_found', `Column not found: ${String(id)}`);
+  if (!column) throw new Refusal('not_found', 'Column not found.');
   if (isShown(column)) return { column: column.col, put_back: false, name: column.header };
   if (work.columns.filter(isShown).length >= LIMITS.shown_columns) {
     throw new Refusal('precondition', `A table can show ${LIMITS.shown_columns} columns at most.`);
@@ -92,13 +94,6 @@ export function putBackColumn(run, work, { column: id }) {
     ['hidden_by', null],
   ], 'columns_back'); // prettier-ignore
   return { column: column.col, put_back: true, name: column.header };
-}
-
-function freeId(column, id) {
-  const ids = new Set(column.choices.map((c) => c.id.toLowerCase()));
-  let free = id;
-  for (let n = 2; ids.has(free.toLowerCase()); n += 1) free = `${id}~${n}`;
-  return free;
 }
 
 /** One thing to change, as a path and what it becomes. */
@@ -113,22 +108,17 @@ function readChange(run, work, column, change) {
   }
   if (what === 'place') return ['place', placeBefore(run, work, to, column)];
   if (what !== 'choice') throw new Refusal('schema', 'what is one of name, kind, currency, place and choice.');
-  if (to === null) return [`choice/${String(id)}`, null];
-  const called = (name) => column.choices.find((c) => c.name.toLowerCase() === name.toLowerCase());
-  const [choice] = readChoices([{ id: id ?? to, name: to }]);
-  if (id === undefined) {
-    // Two who add the same choice add one. An id can belong to a choice that was renamed, and then a new one is needed.
-    if (called(choice.name)) choice.id = called(choice.name).id;
-    else choice.id = freeId(column, choice.id);
+  if (to === null) return [`choice/${choiceFor(column, id ?? null, '').id}`, null];
+  const [{ name }] = firstChoices([to]);
+  const choice = choiceFor(column, id, name);
+  const same = choiceNamed(column, name, choice.id);
+  if (same) throw new Refusal('conflict', `There is a choice called "${same.name}" already.`);
+  const isNew = !liveChoices(column).some((c) => c.id === choice.id);
+  if (isNew && (liveChoices(column).length >= MAX_CHOICES || column.choices.length >= MAX_EVER)) {
+    throw new Refusal('precondition', `A column can have ${MAX_CHOICES} choices, and ${MAX_EVER} ever made.`);
   }
-  const same = called(choice.name);
-  if (same && same.id !== choice.id) throw new Refusal('conflict', `There is a choice called "${same.name}" already.`);
-  const was = column.choices.find((c) => c.id === choice.id);
-  if (!was && column.choices.length >= MAX_CHOICES) {
-    throw new Refusal('precondition', `A column can have ${MAX_CHOICES} choices.`);
-  }
-  const place = was?.place ?? Math.max(0, ...column.choices.map((c) => c.place)) + 1;
-  return [`choice/${choice.id}`, { name: choice.name, place }];
+  const place = choice.place ?? Math.max(0, ...column.choices.map((c) => c.place)) + 1;
+  return [`choice/${choice.id}`, { name, place }];
 }
 
 /** What the caller says it started from. For a choice that is its name. */

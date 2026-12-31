@@ -76,8 +76,9 @@ test('Undo never leaves money without a currency, nor two choices with one name'
   const now = () => fx.read().columns[0];
   assert.deepEqual([now().kind, now().currency], ['money', 'AUD']);
   fx.send(column(fx, [{ what: 'choice', to: 'Small', was: null }]));
-  const gone = fx.send(column(fx, [{ what: 'choice', id: 'Small', to: null, was: 'Small' }])).entry;
-  fx.send(column(fx, [{ what: 'choice', id: 'tiny', to: 'small', was: null }]));
+  const gone = fx.send(column(fx, [{ what: 'choice', id: fx.choice('c_1', 'Small'), to: null, was: 'Small' }])).entry;
+  fx.send(column(fx, [{ what: 'choice', to: 'Tiny', was: null }]));
+  fx.send(column(fx, [{ what: 'choice', id: fx.choice('c_1', 'Tiny'), to: 'small', was: 'Tiny' }]));
   fx.undo(gone);
   assert.deepEqual(now().choices.map((c) => c.name).sort(), ['Small 2', 'small']); // prettier-ignore
   assert.equal(fx.one(column(fx, [{ what: 'choice', to: 'SMALL', was: null }])).clashes.length, 1);
@@ -95,7 +96,7 @@ test('one of two tables that is in the Bin does not hold up the other', (t) => {
   const done = fx.undo(entry);
   assert.deepEqual([done.status, done.left_out, fx.rows().length], ['done', 1, 2]);
   fx.redo(entry);
-  emptyBin(fx.db, { asAt: fx.last(), zoneDir: fx.dir, blobsDir: fx.dir });
+  emptyBin(fx.db, { asAt: fx.last() ?? 0, zoneDir: fx.dir, blobsDir: fx.dir });
   const again = fx.send([{ op: 'put_back_rows', table: fx.id, rows: [1] }]).entry;
   assert.equal(fx.undo(again).status, 'done');
 });
@@ -117,9 +118,8 @@ test('a paste for a new table is one step with making it, and a paste can hold c
   const hold = (paste, part, rows) => fx.repo.holdPaste({ paste, part, rows }, MAC);
   hold('new-table-1', 1, [['Rose', '1']]);
   hold('new-table-1', 2, [['Fern', '2']]);
-  assert.deepEqual(fx.repo.listPastes(PHONE), []);
-  const [{ paste, parts, rows }] = fx.repo.listPastes(MAC);
-  assert.deepEqual([paste, parts, rows], ['new-table-1', 2, 2]);
+  const [{ paste, held, rows, device }] = fx.repo.listPastes(PHONE);
+  assert.deepEqual([paste, held, rows, device], ['new-table-1', [1, 2], 2, 'device-mac']);
   const { entry, answers } = fx.send([
     { op: 'create_table', as: 't', title: 'Prices', columns: [{ as: 'a', name: 'Item' }, { as: 'b', name: 'Cost' }] }, // prettier-ignore
     { op: 'add_rows', table: '$t', columns: ['$a', '$b'], paste: { id: 'new-table-1', parts: 2 } },
@@ -130,7 +130,7 @@ test('a paste for a new table is one step with making it, and a paste can hold c
   fx.one({ op: 'change_rows', table: fx.id, columns: [fx.col('c_1')], paste: { id: 'changes-01', parts: 1 } });
   assert.equal(fx.rows()[1][1], 'Moss');
   hold('dropped-01', 1, [['x']]);
-  assert.equal(fx.repo.dropPaste('dropped-01', MAC).dropped, 1);
+  assert.equal(fx.repo.dropPaste({ paste: 'dropped-01' }, MAC).dropped, 1);
   assert.throws(() => hold('mixed-001', 1, [['x'], { row: 1 }]), { code: 'schema' });
   assert.equal(fx.undo(entry).status, 'changed');
   assert.throws(() => fx.repo.holdPaste({ paste: 'no-caller', part: 1, rows: [['x']] }), { code: 'forbidden' });
@@ -150,17 +150,93 @@ test('a value that has to be unique is checked against what the same call change
   assert.deepEqual([late.already, late.clashes[0].result, fx.rows()[2][1]], [[[3, 2]], 'ask', 'E']);
 });
 
-test('a choice is kept by its id, so that it can have another name later', (t) => {
+test('a choice can have another name, and a typed word is only ever the choice of that name', (t) => {
   const fx = start(t);
   fx.make(['Size']);
   fx.send(column(fx, [{ what: 'kind', to: 'choice', was: 'text' }, { what: 'choice', to: 'Small', was: null }])); // prettier-ignore
   fx.add([['small'], ['Huge']]);
-  fx.send(column(fx, [{ what: 'choice', id: 'Small', to: 'Little', was: 'Small' }]));
-  assert.deepEqual(fx.rows(), [[1, 'Small'], [2, 'Huge']]); // prettier-ignore
+  const first = fx.choice('c_1', 'Small');
+  assert.deepEqual(fx.rows(), [[1, first], [2, 'Huge']]); // prettier-ignore
+  fx.send(column(fx, [{ what: 'choice', id: first, to: 'Little', was: 'Small' }]));
   fx.send(column(fx, [{ what: 'choice', to: 'Small', was: null }]));
-  const { choices } = fx.read().columns[0];
-  assert.deepEqual(choices.map((c) => c.name), ['Little', 'Small']); // prettier-ignore
-  assert.notEqual(choices[1].id.toLowerCase(), 'small', 'rows that were Little stay Little');
+  const second = fx.choice('c_1', 'Small');
+  fx.add([['Small'], ['small'], ['Little']]);
+  assert.deepEqual(fx.rows().map((r) => r[1]), [first, 'Huge', second, second, first]); // prettier-ignore
+  fx.set(1, 'c_1', first, 'Small');
+  assert.equal(fx.rows()[0][1], second);
+  assert.throws(() => fx.send(column(fx, [{ what: 'choice', id: 'Small', to: 'x', was: null }])), {
+    code: 'not_found',
+  });
+  // Without the choice, or with another kind, the cells still say the word.
+  fx.send(column(fx, [{ what: 'choice', id: first, to: null, was: 'Little' }]));
+  assert.equal(fx.rows()[4][1], 'Little');
+  const kind = fx.send(column(fx, [{ what: 'kind', to: 'text', was: 'choice' }])).entry;
+  assert.deepEqual(fx.rows().map((r) => r[1]), ['Small', 'Huge', 'Small', 'Small', 'Little']); // prettier-ignore
+  assert.equal(fx.set(1, 'c_1', 'Small', 'Big').answers[0].changed, 1, 'the word that was read is no clash');
+  fx.undo(kind);
+  fx.send(column(fx, [{ what: 'choice', to: 'little', was: null }]));
+  assert.equal(fx.rows()[4][1], first, 'a choice that is back is the same one');
+});
+
+test('Undo gives names that were swapped or replaced back as they were', (t) => {
+  const fx = start(t);
+  fx.make(['A', 'B', 'Cost']);
+  const name = (col, was, to) => column(fx, [{ what: 'name', to, was }], col);
+  const swap = fx.send([name('c_1', 'A', 'X'), name('c_2', 'B', 'A'), name('c_1', 'X', 'B')]).entry;
+  assert.deepEqual(fx.names(), ['B', 'A', 'Cost']);
+  assert.equal(fx.undo(swap).status, 'done');
+  assert.deepEqual(fx.names(), ['A', 'B', 'Cost']);
+  const drop = { op: 'remove_column', table: fx.id, column: 'c_3' };
+  const other = fx.send([drop, { op: 'add_column', table: fx.id, name: 'Cost' }]).entry;
+  assert.equal(fx.undo(other).status, 'done');
+  assert.deepEqual([fx.names(), fx.col('c_3').id], [['A', 'B', 'Cost'], 'c_3']);
+  const first = fx.send(drop).entry;
+  const both = fx.send([{ op: 'put_back_column', table: fx.id, column: 'c_3' }, drop]).entry;
+  assert.equal(fx.undo(both).status, 'done');
+  assert.equal(fx.undo(first).status, 'done');
+  assert.equal(fx.names().length, 3);
+  const still = fx.send([drop, { op: 'put_back_column', table: fx.id, column: 'c_3' }, name('c_3', 'Cost', 'Price')]);
+  fx.add([['a', 'b', 'c']]);
+  assert.equal(fx.undo(still.entry).status, 'done', 'a column that stays is nothing to ask about');
+  assert.equal(fx.names()[2], 'Cost');
+});
+
+test('undoing one of 128 columns that was replaced gives it back', (t) => {
+  const fx = start(t);
+  fx.make(Array.from({ length: LIMITS.shown_columns }, (_, i) => `N${i}`));
+  const drop = { op: 'remove_column', table: fx.id, column: 'c_1' };
+  const { entry } = fx.send([drop, { op: 'add_column', table: fx.id, name: 'More' }]);
+  const done = fx.undo(entry);
+  assert.deepEqual([done.status, done.left_out, fx.names().length, fx.names()[0]], ['done', 0, 128, 'N0']);
+});
+
+test('a paste of changes never takes the value of the user for one of an assistant', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a'], ['b']], GROK);
+  fx.send(column(fx, [{ what: 'name', to: 'Plant', was: 'Item' }]), MAC);
+  fx.set(2, 'c_1', 'b', 'mine', MAC);
+  fx.repo.holdPaste({ paste: 'stale-one', part: 1, rows: [{ row: 2, set: ['late'], was: ['b'] }] }, PHONE);
+  const paste = { id: 'stale-one', parts: 1 };
+  const late = { op: 'change_rows', table: fx.id, columns: [fx.col('c_1')], paste };
+  const { answers } = fx.send([column(fx, [{ what: 'name', to: 'Thing', was: 'Item' }]), late], PHONE);
+  assert.deepEqual([answers[1].clashes[0].result, fx.rows()[1][1]], ['ask', 'mine']);
+});
+
+test('pastes of a lost device can be dropped, and emptying the Bin clears old ones', (t) => {
+  const fx = start(t);
+  const hold = (paste, part = 1) => fx.repo.holdPaste({ paste, part, parts: 3, about: 'Prices', rows: [['x']] }, PHONE);
+  hold('from-phone');
+  hold('from-phone', 3);
+  const [{ held, parts, about, device }] = fx.repo.listPastes(MAC);
+  assert.deepEqual([held, parts, about], [[1, 3], 3, 'Prices']);
+  assert.equal(fx.repo.dropPaste({ paste: 'from-phone', device }, MAC).dropped, 2);
+  hold('older-one');
+  fx.db.db.prepare("UPDATE data_pastes SET kept_at = '2020-01-01T00:00:00.000Z'").run();
+  hold('newer-one');
+  emptyBin(fx.db, { asAt: fx.last() ?? 0, zoneDir: fx.dir, blobsDir: fx.dir });
+  assert.deepEqual(fx.repo.listPastes(MAC).map((one) => one.paste), ['newer-one']); // prettier-ignore
+  assert.throws(() => fx.repo.holdPaste(undefined, MAC), { code: 'schema' });
+  assert.throws(() => fx.repo.holdPaste({ paste: 'bad-value', part: 2, rows: [[5]] }, MAC), /Row 1 of part 2/);
 });
 
 test('an assistant can not remove rows that the user added since, nor name a version that is not there', (t) => {

@@ -47,6 +47,9 @@ export function start(t) {
     const { kind_rev } = dataTable(db.db, fx.id).columns.find((c) => c.col === id);
     return { id, kind_rev };
   };
+  /** The id that the app gave a choice. */
+  fx.choice = (col, name) =>
+    dataTable(db.db, fx.id).columns.find((c) => c.col === col).choices.find((c) => c.name === name).id; // prettier-ignore
   fx.add = (rows, who) =>
     fx.send({ op: 'add_rows', table: fx.id, columns: fx.read().columns.map(({ id }) => fx.col(id)), rows }, who);
   fx.set = (row, col, was, to, who) =>

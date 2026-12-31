@@ -72,9 +72,13 @@ function loadOlderRows(db, { table_name: table }, columns, from) {
   }
   if (rows.length === 0) return;
   const put = db.prepare(`INSERT INTO ${table} (${head.join(', ')}) VALUES (${head.map(() => '?').join(', ')})`);
-  for (const row of rows) {
-    put.run(...head.map((name, i) => (name === 'row_id' ? Number(row[i]) : olderValue(row[i] ?? '', types.get(name)))));
-  }
+  const at = head.indexOf('row_id');
+  const read = (row) =>
+    head.map((name, i) => (i === at ? Number(row[i]) || null : olderValue(row[i] ?? '', types.get(name))));
+  const isOdd = (row) => at >= 0 && !(Number(row[at]) > 0);
+  for (const row of rows) if (!isOdd(row)) put.run(...read(row));
+  // Rows are numbered from 1, so the ones below that get a new number after the last.
+  for (const row of rows.filter(isOdd)) put.run(...read(row).map((value, i) => (i === at ? null : value)));
 }
 
 /** Makes one data table and fills it from its file, once its row in `datasets` is there. */

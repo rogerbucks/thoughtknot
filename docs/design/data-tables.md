@@ -228,7 +228,7 @@ The engine has a start on this, never used by a screen: a `datasets` list, and a
 - **A database update is needed.** It only adds: `next_row_id` and `next_col` on `datasets`, the `data_changes` table, and a
   holding place for large pastes. An older app can still open the vault, but no longer exports or imports it, so it can't
   lose what it doesn't know. The upgrade makes its usual copy first.
-- `data_changes` and the holding place belong to their row in `datasets` and go with it (`ON DELETE CASCADE`). So an older app
+- `data_changes` belongs to its row in `datasets` and goes with it (`ON DELETE CASCADE`). So an older app
   that empties the Bin leaves nothing behind.
 - **Numbers are never used again**, for rows and for columns. The two counters only go up, and are exported.
   They start above the highest number in the table and in its history.
@@ -264,6 +264,7 @@ The engine has a start on this, never used by a screen: a `datasets` list, and a
 | Columns | 128 that show, and 500 ever made |
 | One cell | 10,000 characters |
 | One call | 5,000 rows and 2 MB. A larger paste goes through the holding place |
+| Cells changed in one step | 1 million, because each is kept twice in the history |
 | Data tables in a vault | 500 |
 | Made by one connection in a day | 10 tables and 50,000 rows |
 
@@ -303,9 +304,12 @@ Each screen comes to the browser and the Antigravity app together.
 - An export has one file of lines for each data table, `datasets/ds_….jsonl`, because a file with commas can't tell empty text
   from no value. Older exports with commas are still read.
 - A paste in the holding place belongs to who sent it, not to a table, so making a table and filling it is one step of Undo.
-  It is listed and dropped by its id. A paste that was used leaves one row, so a part that comes late is not kept.
+  It is listed and dropped by its id. A paste that was used leaves one row, so a part that comes late is not kept. The
+  user sees and drops the pastes of all their devices. Emptying the Bin clears those that nobody has touched for a day.
 - A call that changed nothing is in the log, so that its repeat is known, but it is no step of Undo.
-- A cell of a choice column holds the id of the choice, so the choice can be renamed.
+- A cell of a choice column holds the id of the choice, so the choice can be renamed. The app makes the ids, so a typed word
+  is only ever a name. A choice that was removed keeps its name, and readers get that name.
+- An assistant's Undo is refused once someone else has changed the same thing, and so is one from the app window.
 - Undo compares the state before and after the whole call. What is agreed to is asked again if the table changed since.
 - Checkpoints are not written yet. Going back over 2,000 changes takes under a tenth of a second.
 
@@ -316,6 +320,7 @@ From the reviewers, for the step that each belongs to.
 - Step 2: before any table can be made through a route, each older route and tool that takes any note hides and refuses notes
   of kind `dataset` for assistants.
 - Step 2: emptying the Bin goes in small steps, so that it never holds the vault for long.
+- Step 3: when choices are made from values, the cells with those values get the ids.
 - Step 3: choices can be put in another order, and made from the values that a column has.
 - `note_for_row` twice at once gives the second caller the note that is there.
 - A repeated `request_id` also says which cells clashed.

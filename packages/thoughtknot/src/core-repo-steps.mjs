@@ -256,7 +256,9 @@ export function describeEntry(db, rows) {
   const main = new Set(rows.filter(isMain).map((r) => r.record_id));
   // How many made room for it is not worth saying.
   const isOne =
-    ['ink_strokes', 'spans', 'timeline_cues'].includes(row.table_name) || (verb === 'Moved' && isOrder(rows));
+    isDataEntry(row) ||
+    ['ink_strokes', 'spans', 'timeline_cues'].includes(row.table_name) ||
+    (verb === 'Moved' && isOrder(rows));
   const others = row.op && !isOne && main.size > 1 ? ` and ${main.size - 1} more` : '';
   const title = (text) => `"${text || 'Untitled'}"`;
   // Both names, so that it still reads right after it was undone and the note has its first name again.
