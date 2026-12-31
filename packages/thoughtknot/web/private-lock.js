@@ -152,7 +152,9 @@ export function changesOnTheirWay({ maxMs = 3000, quietMs = 1000 } = {}) {
     /** Resolves when none is on its way. It waits no longer than `maxMs`. */
     async allSent() {
       const from = Date.now();
-      while (going.size > 0 && Date.now() - from < maxMs) await new Promise((resolve) => setTimeout(resolve, 20));
+      // Looked at after a moment too, because what waited for the last answer goes on only then.
+      do await new Promise((resolve) => setTimeout(resolve, going.size > 0 ? 20 : 0));
+      while (going.size > 0 && Date.now() - from < maxMs);
     },
   };
 }

@@ -224,7 +224,7 @@ test('the browser app tells it of every read, change and end, and clears Private
   assert.match(app, /setStatus\('Signed out\.'\);\s+privateNotes\.ended\(\);/);
   assert.match(
     app,
-    /selectedReviewRecord = null;\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,
+    /closeRecordPage\(\);\s+[^\n]*\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,
   );
   assert.match(
     app,

@@ -175,7 +175,9 @@ export async function openList(ctx, screen, key) {
   }
   const parts = [];
   try {
-    const answer = await ctx.userApi()(`${ctx.coreBase()}${path}`);
+    const base = ctx.coreBase();
+    const answer = await ctx.userApi()(`${base}${path}`);
+    if (base !== ctx.coreBase()) return;
     const { count, items, fields = [] } = answer;
     const list = mk(doc, 'ul', 'tk-bin-list');
     list.append(...items.map((item) => (key === 'bin' ? deletedRow : looseRow)(ctx, screen, item)));

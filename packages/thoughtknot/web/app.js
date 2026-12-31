@@ -301,11 +301,13 @@ async function deleteRecord(collection, id) {
 }
 
 async function runUndo() {
-  const entry = state.undoStack.pop();
+  // Those of this vault, also when the user goes to the other one meanwhile.
+  const { undoStack, redoStack } = state;
+  const entry = undoStack.pop();
   if (!entry) return;
   try {
     await entry.undo();
-    state.redoStack.push(entry);
+    redoStack.push(entry);
     updateHistoryButtons();
     await loadTopicData();
     setStatus(`Undid: ${entry.label}`);
@@ -315,11 +317,13 @@ async function runUndo() {
 }
 
 async function runRedo() {
-  const entry = state.redoStack.pop();
+  // Those of this vault, also when the user goes to the other one meanwhile.
+  const { undoStack, redoStack } = state;
+  const entry = redoStack.pop();
   if (!entry) return;
   try {
     await entry.redo();
-    state.undoStack.push(entry);
+    undoStack.push(entry);
     updateHistoryButtons();
     await loadTopicData();
     setStatus(`Redid: ${entry.label}`);
@@ -1708,9 +1712,9 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   }
 };
 
-el.zoneSelect.onchange = () => {
+/** Shows the notes of the vault that is chosen by now, in place of those of the other one. */
+function showZone(nextZone) {
   const prevZone = state.zone;
-  const nextZone = el.zoneSelect.value;
   if (prevZone !== nextZone && (prevZone !== 'private' || state.privateStatus.unlocked)) {
     saveZoneSnapshot(prevZone);
   }
@@ -1718,8 +1722,8 @@ el.zoneSelect.onchange = () => {
   // Nothing of the one can be drawn, sent or saved as part of the other while the new notes load.
   if (prevZone !== nextZone) {
     for (const list of LOADED) state[list] = [];
-    state.derived = null;
-    state.selectedReviewRecord = null;
+    Object.assign(state, { derived: null, selectedReviewRecord: null, connectFromId: null, activeStroke: null });
+    stage2Workspace?.enterVault();
   }
   if (nextZone === 'private' && !state.privateStatus.unlocked) {
     state.activeTopic = null;
@@ -1733,9 +1737,9 @@ el.zoneSelect.onchange = () => {
   renderAll();
   const isLoaded = loadZone();
   void window.__TK_REMINDERS__?.refresh();
-  if (prevZone !== 'private' || nextZone === 'private') return;
+  if (prevZone === nextZone) return;
+  closeRecordPage();
   // These are not drawn again by themselves.
-  state.selectedReviewRecord = null;
   el.searchInput.value = '';
   el.searchResults.textContent = '';
   el.publisherWrap?.replaceChildren();
@@ -1744,7 +1748,25 @@ el.zoneSelect.onchange = () => {
     // Notes put their own details in the panel, also when they are not on the screen.
     if (state.surface !== 'stage2') renderInspector();
   });
-};
+}
+
+let isChangingZone = null;
+
+/** Everything goes from the screen at once. What was begun is saved in its own vault before the other one opens. */
+async function changeZone() {
+  if (state.zone === el.zoneSelect.value) return showZone(state.zone);
+  document.body.classList.add('is-changing-vault');
+  try {
+    await stage2Workspace?.leaveVault();
+    await changes.allSent();
+  } finally {
+    // Another one can have been chosen since.
+    showZone(el.zoneSelect.value);
+    document.body.classList.remove('is-changing-vault');
+  }
+}
+
+el.zoneSelect.onchange = () => (isChangingZone ??= changeZone().finally(() => (isChangingZone = null)));
 
 function promptTextDialog(opts) {
   if (typeof window.__TK_PROMPT__ === 'function') return window.__TK_PROMPT__(opts);
@@ -1876,8 +1898,10 @@ el.searchInput.addEventListener('input', async () => {
     el.searchResults.textContent = '';
     return;
   }
+  const { zone } = state;
   try {
-    const res = await api(`/api/zones/${state.zone}/search?q=${encodeURIComponent(q)}`);
+    const res = await api(`/api/zones/${zone}/search?q=${encodeURIComponent(q)}`);
+    if (zone !== state.zone || q !== el.searchInput.value.trim()) return;
     el.searchResults.textContent = '';
     for (const hit of res.results || []) {
       const li = document.createElement('li');
@@ -2021,7 +2045,13 @@ el.authForm.onsubmit = async (ev) => {
   }
 };
 
-const recover = createRecover({ doc: document, api, onOpened: () => loadZone(), tell: setStatus });
+/** The note screen waits on its own for a vault that was locked. */
+async function openUnlocked() {
+  await loadZone();
+  if (state.zone === 'private') await stage2Workspace?.load();
+}
+
+const recover = createRecover({ doc: document, api, onOpened: () => openUnlocked(), tell: setStatus });
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
 el.btnVaultLock.onclick = async () => {
@@ -2074,7 +2104,7 @@ el.vaultForm.onsubmit = async (ev) => {
       });
       el.vaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
       el.vaultRecovery.hidden = false;
-      await loadZone();
+      await openUnlocked();
       setStatus('Private vault initialised and unlocked.');
       return;
     }
@@ -2083,7 +2113,7 @@ el.vaultForm.onsubmit = async (ev) => {
       body: { passphrase },
     });
     el.vaultDialog.close();
-    await loadZone();
+    await openUnlocked();
     setStatus('Private vault unlocked.');
   } catch (err) {
     setVaultError(err.message);
@@ -2773,10 +2803,10 @@ startShell({
   setStatus,
   api,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
-  openNote: (id, zone = state.zone) => {
+  openNote: async (id, zone = state.zone) => {
     if (zone !== state.zone) {
       el.zoneSelect.value = zone;
-      el.zoneSelect.onchange();
+      await el.zoneSelect.onchange();
     }
     el.btnViewStage2?.click();
     return stage2Workspace?.focusContainer(id);
@@ -2794,7 +2824,7 @@ startShell({
     },
     goTo: (vault) => {
       el.zoneSelect.value = vault;
-      el.zoneSelect.onchange();
+      return el.zoneSelect.onchange();
     },
   },
 });

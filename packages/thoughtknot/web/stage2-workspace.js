@@ -42,6 +42,7 @@ import { createSaveState, isOffline } from './save-state.js';
 import { placeItemBar } from './note-screen-item.js';
 import { catchUp } from './note-screen-keep.js';
 import { mk } from './note-screen-menus.js';
+import { sayNotOpened, showNoNote, vaultChange } from './note-vault-change.js';
 import { createDoors } from './note-screen-undo.js';
 import { afterChoosing, afterItems, showTimeline } from './note-timeline.js';
 import { buildMaps, makeTreeCallbacks, renderFocusSection, runSlash } from './stage2-workspace-actions.js';
@@ -98,9 +99,7 @@ function renderStage(ctx) {
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
     renderEmptyScreen(ctx);
-    ui.treeHost.textContent = '';
-    ui.treeHost.appendChild(mk(doc, 'p', 'muted', 'No notes here yet.'));
-    return;
+    return showNoNote(ctx, mk(doc, 'p', 'muted', 'No notes here yet.'));
   }
   const trail = computeBreadcrumbTrail(
     local.rootNodeId,
@@ -251,7 +250,7 @@ async function loadStage(ctx) {
         onRetry: () => void loadStage(ctx),
         onBackToIdeate: ctx.onBackToIdeate,
       });
-    }
+    } else if (local.nodes.length === 0) return sayNotOpened(ctx, err, () => void loadStage(ctx));
     setStatus(`Your notes could not be opened: ${err.message}`);
   }
 }
@@ -290,7 +289,7 @@ export function createStage2Workspace({
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
     saving,
-    ...createDoors({ api: listened, userApi: () => saving.listen(findUser()) }),
+    ...createDoors({ api: listened, userApi: () => saving.listen(findUser()), getZone }),
     checkUrl: host.checkUrl || (() => ''),
     onChecked: host.onChecked || (async () => {}),
     inkController: null,
@@ -359,6 +358,7 @@ export function createStage2Workspace({
   renderEmptyScreen(ctx);
   return {
     load: () => loadStage(ctx),
+    ...vaultChange(ctx, () => renderEmptyScreen(ctx)),
     /** Opens a note, and with `at` goes to that spot in it. `from` is the screen it was opened from: its name, and `run`. */
     focusContainer(id, at = null, from = null) {
       Object.assign(local, { cameFrom: from && { ...from, id: String(id) }, steps: from ? [] : local.steps });
