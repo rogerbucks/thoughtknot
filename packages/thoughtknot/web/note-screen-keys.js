@@ -5,6 +5,7 @@
 import { whatIsAt } from './note-screen-drag.js';
 import { moveBy } from './note-screen-order.js';
 import { holderOf, ITEM } from './note-screen-pick.js';
+import { sizeBy } from './note-screen-size.js';
 import { isBehind } from './note-screen-undo.js';
 import { isGroup } from './note-screen-used.js';
 import { firstWords, readWords } from './note-words.js';
@@ -111,7 +112,8 @@ export function bindKeys(ctx) {
   on(doc, 'pointerdown', () => (isTab = false));
   on(doc, 'keydown', (ev) => {
     const way = { ArrowUp: 'earlier', ArrowDown: 'later' }[ev.key];
-    if (!way || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.defaultPrevented) return;
+    const isSize = ev.shiftKey && ev.key.startsWith('Arrow');
+    if (!(ev.shiftKey ? isSize : way) || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.defaultPrevented) return;
     if (!hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ctx.screen?.panels.current()) return;
     const at = doc.activeElement;
     const el = ui.treeHost.contains(at) ? at.closest(ITEM) : null;
@@ -129,7 +131,7 @@ export function bindKeys(ctx) {
     };
     if (!what()) return;
     ev.preventDefault();
-    void moveBy(ctx, what, way);
+    void (isSize ? sizeBy(ctx, what, ev.key) : moveBy(ctx, what, way));
   });
   on(doc, 'focusin', (ev) => {
     const el = ui.treeHost.contains(ev.target) ? ev.target.closest(ITEM) : null;

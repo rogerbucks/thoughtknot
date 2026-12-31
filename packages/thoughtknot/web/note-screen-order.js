@@ -13,7 +13,7 @@ const ITEM = '[data-node-id]';
 /** The layouts that show their items one after the other. */
 const IN_ORDER = ['flow', 'grid', 'columns'];
 
-const placeIn = (local, holder, id) =>
+export const placeIn = (local, holder, id) =>
   local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
 
 /** Whether this is a note on the screen that shows its items in their order. */
@@ -29,6 +29,12 @@ export const itemsOf = (el) =>
   [...el.querySelectorAll(ITEM)].filter(
     (one) => one.parentElement.closest(ITEM) === el && one.getClientRects?.().length !== 0,
   );
+
+/** The ids of all items that a note shows, also of those that show as a link because they are elsewhere on the screen. */
+const shownIn = (el) =>
+  [...el.querySelectorAll(`${ITEM}, [data-chip-for]`)]
+    .filter((one) => one.parentElement.closest(ITEM) === el && one.getClientRects?.().length !== 0)
+    .map((one) => one.dataset.nodeId ?? one.dataset.chipFor);
 
 /** The note on the screen. The list of items that are in no area is not a note, so it has no order to change. */
 const frameOf = ({ ui, local }, id) =>
@@ -56,7 +62,7 @@ const colsOf = ({ local }, frame) =>
 
 /** Whether letting go there would change anything. */
 export function wouldMove(ctx, frame, moved, spot) {
-  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  const shown = shownIn(frame);
   return orderWith(shown, moved, spot, colsOf(ctx, frame)) !== null;
 }
 
@@ -71,7 +77,7 @@ export function spotFor(ctx, frame, { after = null, before = null }, moved = [])
     const place = placeIn(local, holder, id);
     return place ? { id: place.id } : { item: id };
   };
-  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  const shown = shownIn(frame);
   const last = Math.max(...[after ?? before, ...moved].map((id) => shown.indexOf(id)));
   const isSorted = sortOf(ctx, holder).length > 0;
   const isLoose = shown.slice(0, last + 1).some((id) => !placeIn(local, holder, id));
@@ -83,11 +89,17 @@ export function spotFor(ctx, frame, { after = null, before = null }, moved = [])
   };
 }
 
+/** The order to save so that items that an area only lists get the place they show in. Null when another order shows. */
+export function orderFor(ctx, frame, ids) {
+  const isOther = sortOf(ctx, frame.dataset.nodeId).length > 0 || !isInOrder(frame);
+  return isOther ? null : (spotFor(ctx, frame, { after: ids[0] }, ids).order ?? null);
+}
+
 /** Changes the order of items in the note they are in. */
 export async function putInOrder(ctx, { nodes, places, from }, frame, spot) {
   const { doc, hostEl } = ctx;
   const ids = nodes.map((n) => n.id);
-  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  const shown = shownIn(frame);
   const next = orderWith(shown, ids, spot, colsOf(ctx, frame));
   if (!next) return;
   const placed = new Set(places.map((p) => p.child_id));
@@ -120,7 +132,7 @@ export async function putInOrder(ctx, { nodes, places, from }, frame, spot) {
 
 /** Where `way` takes the items: `first`, `earlier`, `later` or `last`. Null when they are there. */
 function spotOf(frame, moved, way) {
-  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  const shown = shownIn(frame);
   const rest = shown.filter((id) => !moved.includes(id));
   const at = shown.findIndex((id) => moved.includes(id));
   const end = shown.findLastIndex((id) => moved.includes(id));

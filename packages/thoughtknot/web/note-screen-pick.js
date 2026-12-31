@@ -87,6 +87,7 @@ function showMoves(ctx, screen) {
   body.appendChild(menuHeading(ctx.doc, `${ids.length} selected`));
   const nodes = ids.map((id) => local.nodes.find((n) => n.id === id)).filter(Boolean);
   const places = ids.map((id) => placeOf(local, holder, id));
+  ctx.sizeRow(body, 'pick', { nodes, places, from: holder });
   moveRows(ctx, body, { nodes, places, from: holder, target: 'pick', run: screen.run });
 }
 
