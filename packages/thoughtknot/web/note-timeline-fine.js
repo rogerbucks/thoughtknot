@@ -5,6 +5,28 @@
 import { boxElOf } from './item-size.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { TINTS, clock, lookAt, makeLook } from './note-timeline-fx.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-timeline-fine', {
+  move: 'Move it',
+  moveHow: 'Move it: drag the item to where it should be at this time',
+  moved: 'Moved at {time}.',
+  left: 'Move it a little left',
+  up: 'Move it a little up',
+  down: 'Move it a little down',
+  right: 'Move it a little right',
+  home: 'In place',
+  homeHow: 'Back in its place',
+  isHome: 'Back in its place at {time}.',
+  saved: 'Saved at {time}.',
+  show: 'Show',
+  dim: 'Dim',
+  hide: 'Hide',
+  tint: '{colour} tint',
+  smaller: 'Smaller',
+  bigger: 'Bigger',
+  outline: 'Outline',
+});
 
 const STEP = 10;
 /** How far a press moves before it is a drag, in pixels. */
@@ -36,23 +58,22 @@ function moveButtons({ doc }, tl, item) {
     tl.isMoving = !tl.isMoving;
     tl.redraw();
   };
-  const label = 'Move it: drag the item to where it should be at this time';
-  const on = barButton(doc, { key: 'tl-move', label, text: 'Move it', pressed: Boolean(tl.isMoving), run: flip });
+  const label = say('moveHow');
+  const on = barButton(doc, { key: 'tl-move', label, text: say('move'), pressed: Boolean(tl.isMoving), run: flip });
   if (!tl.isMoving) return [on];
   const ways = WAYS.map(([id, text, x, y]) => {
     const to = (from) => ({ dx: from.dx + x * STEP, dy: from.dy + y * STEP });
-    const run = () => void moveTo(tl, item, to, (at) => `Moved at ${clock(at)}.`);
-    return barButton(doc, { key: `tl-move-${id}`, label: `Move it a little ${id}`, text, run });
+    const run = () => void moveTo(tl, item, to, (at) => say('moved', { time: clock(at) }));
+    return barButton(doc, { key: `tl-move-${id}`, label: say(id), text, run });
   });
   const home = () =>
     void moveTo(
       tl,
       item,
       () => ({ dx: 0, dy: 0 }),
-      (at) => `Back in its place at ${clock(at)}.`,
+      (at) => say('isHome', { time: clock(at) }),
     );
-  if (dx || dy)
-    ways.push(barButton(doc, { key: 'tl-move-home', label: 'Back in its place', text: 'In place', run: home }));
+  if (dx || dy) ways.push(barButton(doc, { key: 'tl-move-home', label: say('homeHow'), text: say('home'), run: home }));
   return [on, ...ways];
 }
 
@@ -127,7 +148,7 @@ export function bindMoving({ ui, local }, tl) {
         tl,
         item,
         () => ({ dx, dy }),
-        (at) => `Moved at ${clock(at)}.`,
+        (at) => say('moved', { time: clock(at) }),
       );
     }
     // Another drag can have begun while this one was saved.
@@ -156,13 +177,13 @@ export function renderFine(ctx, tl, item) {
   const set = (look) =>
     void tl.change(
       (data) => ({ cues: makeLook(data, item.id, Math.round(tl.now()), look) }),
-      `Saved at ${clock(tl.now())}.`,
+      say('saved', { time: clock(tl.now()) }),
     );
   const shows = mk(doc, 'div', 'tk-nm-seg');
   for (const [value, label] of [
-    [1, 'Show'],
-    [0.25, 'Dim'],
-    [0, 'Hide'],
+    [1, say('show')],
+    [0.25, say('dim')],
+    [0, say('hide')],
   ]) {
     const checked = Math.abs((now.opacity ?? 1) - value) < 0.05;
     shows.append(menuRow(doc, { key: `tl-show-${value}`, label, checked, run: () => set({ opacity: value }) }));
@@ -171,7 +192,7 @@ export function renderFine(ctx, tl, item) {
   const sized = (by) => () => set({ scale: Number(Math.min(3, Math.max(0.3, size + by)).toFixed(2)) });
   const tints = Object.entries(TINTS).map(([key, name]) => {
     const isOn = now.fill === key;
-    const label = `${name} tint`;
+    const label = say('tint', { colour: name });
     const b = barButton(doc, {
       key: `tl-tint-${key}`,
       label,
@@ -188,10 +209,10 @@ export function renderFine(ctx, tl, item) {
   const part = mk(doc, 'div', 'tk-tl-part');
   part.append(
     shows,
-    barButton(doc, { key: 'tl-smaller', label: 'Smaller', text: 'A−', run: sized(-0.1) }),
-    barButton(doc, { key: 'tl-bigger', label: 'Bigger', text: 'A+', run: sized(0.1) }),
+    barButton(doc, { key: 'tl-smaller', label: say('smaller'), text: 'A−', run: sized(-0.1) }),
+    barButton(doc, { key: 'tl-bigger', label: say('bigger'), text: 'A+', run: sized(0.1) }),
     ...tints,
-    barButton(doc, { key: 'tl-outline', label: 'Outline', text: 'Outline', pressed: isLit, run: line }),
+    barButton(doc, { key: 'tl-outline', label: say('outline'), text: say('outline'), pressed: isLit, run: line }),
     ...moveButtons(ctx, tl, item),
   );
   return part;

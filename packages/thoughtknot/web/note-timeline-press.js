@@ -7,11 +7,14 @@ import { lengthOf } from './note-timeline-data.js';
 /** How long the last look stays before the note is itself again. */
 export const STAYS_MS = 1500;
 
-const isAtEnd = (tl) => tl.now() >= lengthOf(tl.data) - 1;
+/** Not while a note inside still has its turn, also when that one is paused. */
+const isAtEnd = (tl) => !tl.inner.turn && tl.now() >= lengthOf(tl.data) - 1;
+/** A turn of a note inside takes no time of this timeline, and it is something to play. */
+const canPlay = ({ data, inner }) => lengthOf(data) > 0 || inner.turns().length > 0;
 
 /** Whether the button belongs on the note as it is now. */
 const isWanted = ({ local, show, timeline: tl }) =>
-  Boolean(tl.data?.starts === 'press' && !local.timelineOpen && !show?.isOn() && lengthOf(tl.data) > 0);
+  Boolean(tl.data?.starts === 'press' && !local.timelineOpen && !show?.isOn() && canPlay(tl));
 
 /** Nothing that happens on the button is about what is under it. */
 function keepToItself(host) {

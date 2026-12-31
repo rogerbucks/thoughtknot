@@ -39,7 +39,7 @@ async function start(t, { hasDates = true } = {}) {
   /** How faint an item is and whether it has the line, when it is among those that look different on the page. */
   const look = (id) => {
     const { days } = tl().data;
-    const own = dayLooks(days, dayAt(days, tl().now())).get(id);
+    const own = dayLooks(days, dayAt(days, tl().now())).get(`node:${id}`);
     return [...tl().shown.keys()].some((el) => el.dataset.nodeId === id) && [own.opacity, own.highlight];
   };
   return { ...fx, tl, choose, look };

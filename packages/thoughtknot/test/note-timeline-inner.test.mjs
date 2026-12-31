@@ -56,7 +56,7 @@ test('looks add up, and the time inside follows how it runs', () => {
   assert.deepEqual(at('follow'), [0, 200, 400]);
   assert.deepEqual(at('loop'), [0, 200, 0]);
   assert.deepEqual(at('turn'), [0, 400, 400]);
-  const ways = (unit) => waysFor({ unit: 'sec' }, unit).map(([how]) => how);
+  const ways = (unit) => waysFor({ unit: 'sec' }, unit);
   assert.deepEqual(ways('click'), ['turn', 'press'], 'two clocks can not keep in step');
   assert.equal(ways('sec').length, 4);
 });
@@ -175,6 +175,11 @@ test('on clicks a turn at a moment runs once, and again only after the playhead 
   assert.equal(Math.round(tl().now()), 500);
   tl().play();
   assert.equal(await oneTurn(tl), 0, 'from the start again');
+  tl().jump(0);
+  tl().play();
+  await until(() => tl().inner.turn === 'beds');
+  tl().step(1);
+  assert.deepEqual([tl().inner.turn, tl().player.playing], [null, true], 'Next ends the turn and goes on');
 });
 
 test('with nothing else on the timeline a turn runs, and one that repeats gives it a length', async (t) => {
@@ -212,6 +217,19 @@ test('presenting runs a turn at a later moment once, also when it is the last on
   assert.equal(tl().isRunning(), false);
   show.pause(false);
   assert.equal(await oneTurn(tl), 500, 'a turn that was paused comes again');
+});
+
+test('with a play button on the note, a turn plays, can wait, and is not lost when the note is drawn again', async (t) => {
+  const outer = { unit: 'sec', starts: 'press', moments: [], inner: { beds: { how: 'turn', at: 0 } } };
+  const { tl, press, ws, byKey } = await start(t, { outer });
+  await press('tl-press');
+  await until(() => tl().inner.turn === 'beds');
+  await press('tl-press-hold');
+  assert.deepEqual([tl().isRunning(), byKey('tl-press-stop').hidden], [false, false]);
+  await ws.load();
+  assert.deepEqual([tl().inner.turn, tl().isPressed], ['beds', true]);
+  await press('tl-press');
+  assert.equal(await oneTurn(tl), 0);
 });
 
 test('two notes at one time each have their turn, and one that leaves the page ends its turn', () => {

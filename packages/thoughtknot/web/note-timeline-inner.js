@@ -7,13 +7,28 @@ import { dayAt, dayLooks, onDates } from './note-timeline-dates.js';
 import { lengthOf, timelineOf } from './note-timeline-data.js';
 import { STAYS_MS, drawPress } from './note-timeline-press.js';
 import { TimelinePlayer, evaluateTimelineAt } from './timeline-engine.js';
+import { wordsFor } from './words.js';
 
-export const INNER = Object.freeze([
-  ['follow', 'In step', 'runs with this timeline'],
-  ['loop', 'Repeat', 'again and again, with this timeline'],
-  ['turn', 'Take a turn', 'this timeline waits until it ends'],
-  ['press', 'On a click', 'it has a play button of its own'],
-]);
+const say = wordsFor('note-timeline-inner', {
+  follow: 'In step',
+  followHow: 'runs with this timeline',
+  loop: 'Repeat',
+  loopHow: 'again and again, with this timeline',
+  turn: 'Take a turn',
+  turnHow: 'this timeline waits until it ends',
+  press: 'On a click',
+  pressHow: 'it has a play button of its own',
+  way: '{way}: {how}',
+  own: 'Its own timeline',
+  set: 'Its timeline: {way}.',
+  begins: 'It begins at the playhead now.',
+  hereHow: 'Begin at the playhead',
+  here: 'Begin here',
+  untitled: 'Untitled',
+});
+const WAYS = Object.freeze(['follow', 'loop', 'turn', 'press']);
+/** What a way to run is called. */
+export const nameOf = (how) => say(how);
 const ITEM = '[data-node-id]';
 const NEAR = 20;
 const LISTEN_MS = 200;
@@ -30,7 +45,7 @@ const placesOf = ({ ui, local }) => {
 export function waysFor(outer, unit) {
   const others = outer.unit === 'date' ? ['press'] : ['turn', 'press'];
   const isSame = outer.unit === unit;
-  return INNER.filter(([how]) => others.includes(how) || (isSame && (unit !== 'date' || how === 'follow')));
+  return WAYS.filter((how) => others.includes(how) || (isSame && (unit !== 'date' || how === 'follow')));
 }
 
 /** What runs inside the open note, and how. `outer` is the timeline of the open note, if it has one. */
@@ -42,12 +57,12 @@ export function readInner(ctx, outer) {
     if (long <= 0) return [];
     const { how, at } = kept[id] ?? {};
     const own = data.starts === 'press' ? 'press' : 'follow';
-    const ways = outer ? waysFor(outer, data.unit).map(([key]) => key) : [];
+    const ways = outer ? waysFor(outer, data.unit) : [];
     const chosen = [how, own, 'press'].find((one) => ways.includes(one));
     // Without a timeline around it, or in one that runs on dates, only one that was made for a click has its own button.
     const hasButton = own === 'press' || how === 'press';
     if (outer ? outer.days && chosen === 'press' && !hasButton : own !== 'press') return [];
-    const title = ctx.local.nodes.find((n) => n.id === id)?.title || 'Untitled';
+    const title = ctx.local.nodes.find((n) => n.id === id)?.title || say('untitled');
     return [{ id, title, data, long, how: outer ? chosen : 'press', at: Number.isFinite(at) && at >= 0 ? at : 0 }];
   });
 }
@@ -223,6 +238,12 @@ export function createInner(ctx, tl, makeSounds) {
     passTurns(ms) {
       for (const { id, how, at } of all) if (how === 'turn' && at < ms + NEAR) turned.set(id, at);
     },
+    /** Going on ends the turn that is being shown. */
+    skipTurn(ms) {
+      if (!inner.turn) return;
+      inner.dropTurn();
+      inner.passTurns(ms);
+    },
     /** The playhead was moved, so what comes after it takes its turn again. */
     forgetTurns: () => turned.clear(),
     /** Pauses the turn, or lets it go on. */
@@ -270,15 +291,20 @@ export function renderInnerChoice({ doc }, tl, item) {
   if (!one) return [];
   const part = mk(doc, 'div', 'tk-tl-part');
   const list = mk(doc, 'div', 'tk-tl-choices');
-  list.append(mk(doc, 'span', 'tk-tl-label', 'Its own timeline'));
-  for (const [how, label, hint] of waysFor(tl.data, one.data.unit)) {
-    const run = () => void setInner(tl, one.id, { how }, `Its timeline: ${label}.`);
-    const words = { key: `tl-inner-${how}`, label: `${label}: ${hint}`, text: label, cls: 'tk-tl-fx' };
+  list.append(mk(doc, 'span', 'tk-tl-label', say('own')));
+  for (const how of waysFor(tl.data, one.data.unit)) {
+    const run = () => void setInner(tl, one.id, { how }, say('set', { way: nameOf(how) }));
+    const words = {
+      key: `tl-inner-${how}`,
+      label: say('way', { way: nameOf(how), how: say(`${how}How`) }),
+      text: nameOf(how),
+      cls: 'tk-tl-fx',
+    };
     list.append(barButton(doc, { ...words, pressed: one.how === how, run }));
   }
   if (one.how !== 'press') {
-    const run = () => void setInner(tl, one.id, { at: Math.round(tl.now()) }, 'It begins at the playhead now.');
-    list.append(barButton(doc, { key: 'tl-inner-here', label: 'Begin at the playhead', text: 'Begin here', run }));
+    const run = () => void setInner(tl, one.id, { at: Math.round(tl.now()) }, say('begins'));
+    list.append(barButton(doc, { key: 'tl-inner-here', label: say('hereHow'), text: say('here'), run }));
   }
   part.append(list);
   return [part];

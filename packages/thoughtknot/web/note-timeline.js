@@ -192,6 +192,7 @@ function createTimeline(ctx) {
   };
   /** The moment before or after this time. */
   tl.step = (by) => {
+    if (by > 0) tl.inner.skipTurn(tl.now());
     const { moments } = tl.data;
     const next = by > 0 ? moments.find((m) => m.at > tl.now() + NEAR) : moments.findLast((m) => m.at < tl.now() - NEAR);
     if (by > 0 && next && tl.data.unit === 'click') return tl.play();
@@ -308,6 +309,7 @@ export function showTimeline(ctx, note, canHold) {
     tl.recording?.keep();
     endPress(ctx);
     tl.inner.stop();
+    tl.data = null;
     // The timeline of another note starts at its own beginning, and closed.
     if (tl.noteId) local.timelineOpen = false;
     Object.assign(tl, { noteId: note.id, picked: null, isFine: false, seen: null });
@@ -315,7 +317,10 @@ export function showTimeline(ctx, note, canHold) {
     tl.inner.forgetTurns();
   }
   const wasOnDates = Boolean(tl.data?.days);
+  const inner = tl.data?.inner ?? [];
   tl.data = note._virtual || !canHold ? null : onDates(ctx, note.id, timelineOf(ctx, note.id));
+  // The notes inside are read once the items are drawn. Until then they are as they were.
+  if (tl.data) tl.data.inner = inner;
   // A time on dates is a day, so it says nothing about seconds.
   if (tl.data && Boolean(tl.data.days) !== wasOnDates) {
     tl.halt();

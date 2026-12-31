@@ -4,6 +4,29 @@ import { barButton, icon, mk, panelButton } from './note-screen-menus.js';
 import { lengthOf } from './note-timeline-data.js';
 import { allDays, dayWords } from './note-timeline-dates.js';
 import { clock } from './note-timeline-fx.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-timeline-head', {
+  reached: '{now} of {all}',
+  sounds: 'Sounds',
+  sound: 'Sound',
+  settings: 'Timeline settings',
+  addMoment: 'Add a moment at the playhead',
+  moment: 'Moment',
+  quiet: 'Pause the sound',
+  back: 'Moment before',
+  next: 'Next moment',
+  pause: 'Pause',
+  play: 'Play',
+  simple: 'Back to the simple view',
+  detailed: 'Show every row and dot',
+  details: 'Details',
+  close: 'Close the timeline',
+  timeline: 'Timeline',
+  long: '{time} long, {moments}',
+  moments: { one: '{count} moment', other: '{count} moments' },
+  open: 'Open',
+});
 
 /** A moment this near to the playhead has been reached. */
 const NEAR = 20;
@@ -12,7 +35,7 @@ const NEAR = 20;
 export function timeWords({ unit, moments, days }, ms) {
   if (days) return dayWords(days, ms);
   if (unit !== 'click') return clock(ms, { tenths: true });
-  return `${moments.filter((m) => m.at <= ms + NEAR).length} of ${moments.length}`;
+  return say('reached', { now: moments.filter((m) => m.at <= ms + NEAR).length, all: moments.length });
 }
 
 export function renderHead(ctx, tl) {
@@ -21,38 +44,42 @@ export function renderHead(ctx, tl) {
   const button = (props) => barButton(doc, props);
   const isPlaying = tl.isRunning();
   const time = mk(doc, 'span', 'tk-tl-time', timeWords(tl.data, tl.now()));
-  const sounds = panelButton(screen, doc, 'tl-sounds', 'sounds', { label: 'Sounds', text: 'Sound', iconName: 'sound' });
-  const gear = panelButton(screen, doc, 'tl-set', 'timeline', { label: 'Timeline settings', iconName: 'options' });
+  const sounds = panelButton(screen, doc, 'tl-sounds', 'sounds', {
+    label: say('sounds'),
+    text: say('sound'),
+    iconName: 'sound',
+  });
+  const gear = panelButton(screen, doc, 'tl-set', 'timeline', { label: say('settings'), iconName: 'options' });
   const addMoment = button({
     key: 'tl-add-moment',
-    label: 'Add a moment at the playhead',
-    text: 'Moment',
+    label: say('addMoment'),
+    text: say('moment'),
     iconName: 'add',
     run: () => tl.addMoment(),
   });
   // On clicks a sound runs on while the playhead waits, and Play goes on to the next moment.
   const isHeard = !isPlaying && tl.sounds.playing().length > 0;
   const pause = () => (tl.halt(), tl.redraw());
-  const quiet = button({ key: 'tl-quiet', label: 'Pause the sound', iconName: 'pause', run: pause });
+  const quiet = button({ key: 'tl-quiet', label: say('quiet'), iconName: 'pause', run: pause });
   head.append(
-    button({ key: 'tl-back', label: 'Moment before', iconName: 'back', cls: 'tk-tl-wide', run: () => tl.step(-1) }),
+    button({ key: 'tl-back', label: say('back'), iconName: 'back', cls: 'tk-tl-wide', run: () => tl.step(-1) }),
     button({
       key: 'tl-play',
-      label: isPlaying ? 'Pause' : 'Play',
+      label: isPlaying ? say('pause') : say('play'),
       iconName: isPlaying ? 'pause' : 'play',
       cls: 'is-main',
       run: () => tl.toggle(),
     }),
     ...(isHeard ? [quiet] : []),
-    button({ key: 'tl-next', label: 'Next moment', iconName: 'closed', cls: 'tk-tl-wide', run: () => tl.step(1) }),
+    button({ key: 'tl-next', label: say('next'), iconName: 'closed', cls: 'tk-tl-wide', run: () => tl.step(1) }),
     time,
     ...(tl.data.days ? [] : [addMoment, sounds]),
     mk(doc, 'span', 'tk-tl-gap'),
     gear,
     button({
       key: 'tl-details',
-      label: tl.isDetails ? 'Back to the simple view' : 'Show every row and dot',
-      text: 'Details',
+      label: tl.isDetails ? say('simple') : say('detailed'),
+      text: say('details'),
       iconName: 'list',
       pressed: tl.isDetails,
       run: () => {
@@ -60,7 +87,7 @@ export function renderHead(ctx, tl) {
         tl.redraw();
       },
     }),
-    button({ key: 'tl-close', label: 'Close the timeline', iconName: 'close', run: () => tl.openPanel(false) }),
+    button({ key: 'tl-close', label: say('close'), iconName: 'close', run: () => tl.openPanel(false) }),
   );
   return head;
 }
@@ -73,13 +100,13 @@ export function renderClosed(ctx, tl) {
   bar.dataset.k = 'tl-open';
   const { moments, days } = tl.data;
   const long = clock(lengthOf(tl.data));
-  const count = moments.length === 1 ? '1 moment' : `${moments.length} moments`;
+  const count = say('moments', { count: moments.length });
   bar.append(
     icon(doc, 'play'),
-    mk(doc, 'b', '', 'Timeline'),
-    mk(doc, 'span', 'tk-tl-hint', days ? allDays(days) : `${long} long, ${count}`),
+    mk(doc, 'b', '', say('timeline')),
+    mk(doc, 'span', 'tk-tl-hint', days ? allDays(days) : say('long', { time: long, moments: count })),
   );
-  bar.append(mk(doc, 'span', 'tk-tl-open', 'Open'));
+  bar.append(mk(doc, 'span', 'tk-tl-open', say('open')));
   bar.onclick = () => tl.openPanel(true);
   return bar;
 }

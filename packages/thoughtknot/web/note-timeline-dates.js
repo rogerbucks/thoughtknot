@@ -18,6 +18,7 @@ const say = wordsFor('note-timeline-dates', {
   nothing: 'Nothing in this note has a date yet.',
   from: '{from} to {to}',
   item: '{name}: {when}',
+  untitled: 'Untitled',
 });
 
 /** How long a day takes: two a second, and faster in a long plan so that it takes about half a minute. */
@@ -63,13 +64,13 @@ export const dayAt = ({ first, count, perDay }, ms) =>
 export const dayWords = (days, ms) => (days.count === 0 ? '' : words(dayAt(days, ms)));
 export const allDays = (days) => (days.count === 0 ? say('nothing') : spoken(days.first, days.first + days.count - 1));
 
-/** How each item with a date looks on a day. The others look as always. */
+/** How each item with a date looks on a day, kept as the looks of effects are. The others look as always. */
 export function dayLooks(days, day) {
   return new Map(
     days.items.map(({ node, start, days: long }) => {
       const isLater = start > day;
       const isNow = !isLater && day < start + long;
-      return [node.id, { target_node_id: node.id, opacity: isLater ? LATER : 1, highlight: isNow ? 1 : 0 }];
+      return [`node:${node.id}`, { target_node_id: node.id, opacity: isLater ? LATER : 1, highlight: isNow ? 1 : 0 }];
     }),
   );
 }
@@ -100,7 +101,7 @@ export function renderDayRows(ctx, tl) {
   const { doc, local } = ctx;
   const { items, first, count, perDay } = tl.data.days;
   return items.map(({ node, start, days }) => {
-    const title = node.title || 'Untitled';
+    const title = node.title || say('untitled');
     const when = spoken(start, start + days - 1);
     const go = () => {
       ctx.selectItem?.(node.id);
