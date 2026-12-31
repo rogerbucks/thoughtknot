@@ -4,6 +4,7 @@
 import { attachContainerNav } from './container-nav-bar.js';
 import { computeContainerFitScale, measureContentSize } from './container-nav-bar-core.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
+import { offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems } from './note-page.js';
@@ -183,6 +184,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     if (screen.lastView) ctx.renderStage();
   };
   bindUndoKeys(ctx);
+  offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
   ctx.closeDetails = () => ctx.setDetails(false);
   return screen;
