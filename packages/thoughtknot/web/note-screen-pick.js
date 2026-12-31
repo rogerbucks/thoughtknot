@@ -1,6 +1,7 @@
 // Selecting several items on the note screen, and putting them in a titled group (#3366). A press with Shift, Ctrl or
 // Command adds an item, and so does Shift and Space on the keyboard. On a touch screen, Select in an item's menu starts it.
 
+import { isShownInWords } from './note-embed-line.js';
 import { fillSetMany } from './note-many.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
 import { moveRows } from './note-screen-move.js';
@@ -45,6 +46,7 @@ function toggle(ctx, target) {
   while (el && holderOf(el) !== picked.holder) el = el.parentElement?.closest?.(ITEM);
   if (!el || !holderOf(el)) return void ctx.setStatus('Select items that are in the same note.');
   const id = el.dataset.nodeId;
+  if (isShownInWords(el)) return void ctx.setStatus("This is shown in the words, so it can't be selected with others.");
   if (!placeOf(local, picked.holder, id)) {
     const name = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
     return void ctx.setStatus(`"${name}" shows here because it belongs to this area, so it can't be grouped.`);
@@ -105,7 +107,9 @@ export function drawPicked(ctx, screen) {
   ui.itemBar.classList.remove('is-foot');
   if (!local.picked) return false;
   const { holder, many } = local.picked;
-  const shown = all.filter((el) => holderOf(el) === holder && local.picked.ids.includes(el.dataset.nodeId));
+  const shown = all.filter(
+    (el) => holderOf(el) === holder && !isShownInWords(el) && local.picked.ids.includes(el.dataset.nodeId),
+  );
   const ids = local.picked.ids.filter(
     (id) => shown.some((el) => el.dataset.nodeId === id) && placeOf(local, holder, id),
   );

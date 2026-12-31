@@ -22,11 +22,10 @@ import { ALL_AREAS } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
+import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
-import { showRules } from './note-colours.js';
 import { layoutsNow, shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
-import { showGroups } from './note-groups-view.js';
 import { isTyping } from './note-screen-edit.js';
 import { glide } from './note-screen-glide.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
@@ -192,8 +191,7 @@ function renderStage(ctx) {
           onClearFilter: () => clearFilter(ctx),
         });
         applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
-        showRules(ctx);
-        showGroups(ctx);
+        drawInNotes(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         showSizes(ctx);
         afterItems(ctx);
@@ -225,9 +223,10 @@ async function loadStage(ctx) {
   const { local, setStatus } = ctx;
   try {
     const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
+    const base = ctx.coreBase();
     const all = await readEverything(ctx);
-    // One that was asked for later has shown newer notes already.
-    if (turn < ctx.shown) return;
+    // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
+    if (turn < ctx.shown || base !== ctx.coreBase()) return;
     ctx.shown = turn;
     Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
