@@ -10,6 +10,7 @@ import { createNames, joinPath, linkTo, safeName } from './export-names.mjs';
 import { linkedIn, pointAtFiles, topOf, wordsOf } from './export-words.mjs';
 import { withoutAnswers } from './export-private.mjs';
 import * as lists from './export-lists.mjs';
+import { timelines } from './export-timelines.mjs';
 import { sha256Hex } from './intake-validate.mjs';
 import { isPlainObject } from './schema.mjs';
 import { isStoredFileRel, readStoredFile } from './stored-files.mjs';
@@ -229,7 +230,7 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
     ['Links', lists.links(studioDb, said, items.byId)],
     ['Comments', comments.text],
     ['Highlights', lists.highlights(studioDb, said, items.byId)],
-    ['Timelines', lists.timelines(studioDb, said, items.byId)],
+    ['Timelines', timelines(studioDb, said, items.byId)],
     ['Fields', lists.fieldList(fields)],
     ['Other records', lists.otherRecords(own)],
   ];
@@ -263,6 +264,7 @@ In this copy
 
 Not in this copy
   Older versions, the bin, frozen copies, and how things are laid out on the screen. Your backups have those.
+  Words that you were still typing and that were not saved yet.
 ${counts.gone > 0 ? `  Notes that a link or a card points to, such as one in the bin: ${counts.gone}. Those links do not open.\n` : ''}${counts.locked > 0 ? `  Parts of research notes that are marked private: ${counts.locked}\n` : ''}${missing.length > 0 ? `  Files that could not be read:\n${missing.map((path) => `    ${path}`).join('\n')}\n` : ''}`;
 
 export const exportName = (zone, now = new Date()) =>

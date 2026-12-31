@@ -1,4 +1,4 @@
-// The lists in a copy of everything (#3590), as CSV: tables, links, comments, highlights, timelines and whatever has no
+// The lists in a copy of everything (#3590), as CSV: tables, links, comments, highlights and whatever has no
 // place in the words of a note. Also drawings, as pictures that any browser opens.
 import { NAME } from '../web/note-rules.js';
 import { partsOf as shapesOf } from '../web/ink-style.js';
@@ -16,7 +16,7 @@ const cell = (value) => {
   if (typeof value === 'number') return String(value);
   return asText(typeof value === 'object' ? JSON.stringify(value) : String(value));
 };
-const list = (heads, rows) => (rows.length > 0 ? csvText([heads, ...rows.map((row) => row.map(cell))]) : null);
+export const list = (heads, rows) => (rows.length > 0 ? csvText([heads, ...rows.map((row) => row.map(cell))]) : null);
 
 /** A row for each item, with what its file does not say. */
 export const allNotes = (rows) =>
@@ -95,29 +95,6 @@ export function highlights(studioDb, pathOf, byId) {
   return list(
     ['In', 'Words', 'Colour'],
     marks.filter((m) => maySay(byId.get(m.node_id), m.words)).map((m) => [pathOf(m.node_id), m.words, m.color]),
-  );
-}
-
-export function timelines({ db, privacyTier }, pathOf, byId) {
-  const open = privacyTier === 'tier1_private' ? (one) => one : openPart;
-  const all = db
-    .prepare(
-      `SELECT c.*, t.name, t.container_id FROM timeline_cues c JOIN timeline_tracks t ON t.id = c.track_id
-       WHERE t.deleted_at IS NULL ORDER BY t.rowid, c.at_ms, c.rowid`,
-    )
-    .all();
-  const rows = all.filter((c) => !byId.get(c.container_id)?.isClosed);
-  return list(
-    ['In', 'Timeline', 'Starts after (ms)', 'Lasts (ms)', 'Step', 'Item', 'What changes'],
-    rows.map((c) => [
-      pathOf(c.container_id),
-      c.name,
-      c.at_ms,
-      c.duration_ms,
-      c.step_idx,
-      pathOf(c.target_node_id),
-      open(JSON.parse(c.props_json || '{}')) ?? '',
-    ]),
   );
 }
 
