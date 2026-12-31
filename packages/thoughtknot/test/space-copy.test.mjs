@@ -181,6 +181,15 @@ test('asking again makes no second copy, and a second copy gets ids of its own',
   assert.equal(other.content_json.includes(item.id), false);
 });
 
+test('a field that needs a number there gets it once, and the next copy uses it', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const { main } = await inside(first, fill);
+  await inside(a, ({ studioDb }) => createField(studioDb, { name: 'Stage', kind: 'text' }));
+  for (let turn = 0; turn < 3; turn += 1) await copy(first, { ids: [main.id] }, { code: a });
+  const names = await inside(a, ({ db }) => listFields(db).map(({ name }) => name));
+  assert.deepEqual(names.sort(), ['Cost', 'Stage', 'Stage (2)']);
+});
+
 test('a move bins the original only while both are as they were, and Undo brings it back', async (t) => {
   const { first, a, inside, live, copies, copy } = await start(t);
   const { item, main } = await inside(first, fill);
