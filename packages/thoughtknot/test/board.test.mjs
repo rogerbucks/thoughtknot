@@ -6,6 +6,8 @@ import { layoutName, suggest } from '../web/layout-picker.js';
 import { groupsOf } from '../web/note-groups.js';
 import { CONTAINER_LAYOUTS } from '../src/mcp-container-tools-schema.mjs';
 import { hasLayout } from '../web/layout-registry.js';
+import { planSlides } from '../web/note-show-plan.js';
+import { headingsIn } from '../web/note-show-slides.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const CORE = '/api/core/research';
@@ -76,6 +78,60 @@ test('letting go in a lane sets the field, also in an empty one, and Undo puts i
   await fx.pressKey('z');
   await rest();
   assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
+});
+
+test('an item that is put down in its own lane stays, also when the board is inside another note', async (t) => {
+  const fx = await openBoard(t);
+  await fx.ws.focusContainer('garden');
+  await rest();
+  for (const to of [fx.lane('No Stage'), fx.item('seeds')]) {
+    const label = await fx.drag('seeds', to);
+    assert.doesNotMatch(label ?? '', /Move out|garden/);
+    assert.deepEqual(
+      [fx.inside('garden'), fx.inside('jobs')],
+      [
+        ['jobs', 'diary'],
+        ['gate', 'seeds'],
+      ],
+    );
+  }
+  assert.equal(await fx.drag('seeds', fx.lane('Doing')), 'Set Stage to Doing');
+});
+
+test('an item in a lane gets a height of its own from its menu, and Undo puts it back', async (t) => {
+  const fx = await openBoard(t);
+  const slot = () => fx.item('gate').parentElement;
+  const height = () => fx.db.db.prepare("SELECT properties_json AS p FROM placements WHERE id = 'jobs>gate'").get().p;
+  const before = height();
+  await fx.select('gate');
+  await fx.press('item-more');
+  await fx.press('item-size');
+  await fx.press('size-fixed');
+  await rest();
+  assert.ok(slot().parentElement.dataset.lane, 'its box is in a lane');
+  assert.ok(slot().classList.contains('has-height'));
+  assert.match(height(), /"height"/);
+  await fx.click(fx.toastButton('Undo'));
+  await rest();
+  assert.ok(!slot().classList.contains('has-height'));
+  assert.equal(height(), before);
+});
+
+test('presenting a board gives each lane that has items a slide', async (t) => {
+  const fx = await openBoard(t);
+  const body = fx.lane('Doing').parentElement;
+  const units = [...headingsIn(body)].flatMap(([slot, heading]) => {
+    const id = slot.children[0]?.dataset?.nodeId;
+    return id ? [{ id, title: id, heading, top: 0, bottom: 90, place: {} }] : [];
+  });
+  const slides = planSlides({ title: 'Jobs', mode: 'board', units }, { most: 500 });
+  assert.deepEqual(
+    slides.map((slide) => [slide.title, slide.units.map((u) => u.id).join()]),
+    [
+      ['To do', 'gate'],
+      ['No Stage', 'seeds'],
+    ],
+  );
 });
 
 test('without such a field the lanes are the tags, and an item with two is in both', async (t) => {
