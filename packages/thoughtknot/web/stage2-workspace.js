@@ -53,7 +53,7 @@ import {
 } from './view-overrides.js';
 
 function renderInspectorPanel(ctx, nodesById, activeNode) {
-  if (!ctx.inspectorEl) return;
+  if (!ctx.inspectorEl || ctx.screen.host.isPanelTaken?.()) return;
   const saveTags = async (at, opts) => {
     await ctx.asStep(() => ctx.api(`${ctx.coreBase()}/nodes/${at}`, opts));
     await ctx.loadStage();
@@ -356,11 +356,14 @@ export function createStage2Workspace({
   renderEmptyScreen(ctx);
   return {
     load: () => loadStage(ctx),
-    /** Opens a note, and with `at` goes to that spot in it. */
-    focusContainer(id, at = null) {
+    /** Opens a note, and with `at` goes to that spot in it. `from` is the screen it was opened from: its name, and `run`. */
+    focusContainer(id, at = null, from = null) {
+      Object.assign(local, { cameFrom: from && { ...from, id: String(id) }, steps: from ? [] : local.steps });
       Object.assign(local, { pendingFocusContainerId: id ? String(id) : null, wantSpot: at });
       return loadStage(ctx);
     },
+    /** The notes were left, so the next time they open there is no screen to go back to. */
+    forgetWay: () => void (local.cameFrom = null),
     render: () => renderStage(ctx),
     inner: () => ctx,
     /** For a vault that was just locked: its key must not stay in memory. */
