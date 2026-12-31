@@ -33,6 +33,21 @@ export function withoutFirst(first, now, out) {
   return Object.keys(next).some((key) => key !== 'v') || out.length > 0 ? canonicalJson(next) : null;
 }
 
+/** Where in the history of changes the settings of a row were last written. To remove the row is no such change. */
+const lastWritten = (db, { id }) =>
+  db
+    .prepare(
+      `SELECT MAX(rev_id) AS at FROM revisions WHERE table_name = 'view_overrides' AND record_id = ?
+        AND (op = 'insert' OR instr(diff_json, '"/deltas_json') > 0)`,
+    )
+    .get(id).at;
+
+/** Whether the settings of `row` were written after those of `other`. */
+function isNewer(db, row, other) {
+  const [mine, theirs] = [row, other].map((one) => lastWritten(db, one));
+  return mine && theirs ? mine > theirs : String(row.updated_at) > String(other.updated_at);
+}
+
 /**
  * Another row with the settings of the same note, with those of this one added. Null if there is none. Where both have
  * a setting, the row that was written last wins.
@@ -47,7 +62,7 @@ export function withOther(db, row) {
   if (!other) return null;
   const [mine, theirs] = [row, other].map((one) => parse(one.deltas_json));
   if (!mine || !theirs) return { other, deltas_json: other.deltas_json };
-  const [older, newer] = String(row.updated_at) > String(other.updated_at) ? [theirs, mine] : [mine, theirs];
+  const [older, newer] = isNewer(db, row, other) ? [theirs, mine] : [mine, theirs];
   const next = { ...older, ...newer };
   for (const key of partsOf(older, newer)) next[key] = { ...older[key], ...newer[key] };
   return { other, deltas_json: canonicalJson(next) };

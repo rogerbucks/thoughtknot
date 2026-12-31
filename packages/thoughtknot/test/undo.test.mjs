@@ -965,3 +965,13 @@ test('of two rows of settings, the one that was written last wins when it comes 
   assert.equal((await fx.mac.go('undo')).status, 'done');
   assert.deepEqual(options(), [{ v: 1, zoom: { wide: 5 } }]);
 });
+
+test('an older row of settings that comes back does not win from what was set after it (#3752)', async (t) => {
+  const { fx, options, make } = await zoomFirst(t, 'app:timeline', { zoom: { wide: 2, phone: 1 } });
+  const oldest = fx.db.db.prepare('SELECT id FROM view_overrides').get();
+  await make(fx.mac, { zoom: { wide: 5 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await fx.mac.del(`/view-overrides/${oldest.id}`);
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.deepEqual(options(), [{ v: 1, zoom: { wide: 5, phone: 1 } }]);
+});
