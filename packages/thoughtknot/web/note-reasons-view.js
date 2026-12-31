@@ -111,38 +111,46 @@ const nameOf = (ctx, { one, node }) => {
   return node.id === ctx.local.activeContainerId ? say('all') : node.title || say('untitled');
 };
 
-/** Says who wrote a reason, unless it was the user. `writer` comes from the change log, and never from the reason. */
-export function writerLine(doc, writer) {
-  if (!writer || writer.by === 'me') return null;
+/** Says who wrote a reason. When it was the user, only with `isAll`. `writer` comes from the change log, and never from the reason. */
+export function writerLine(doc, writer, { isAll = false } = {}) {
+  if (!writer || (writer.by === 'me' && !isAll)) return null;
   const words = writer.by === 'unknown' ? say('notKnown') : say('by', { who: whoMade(writer) });
   return mk(doc, 'p', 'tk-nm-note', words);
 }
 
 const MOST_AT_ONCE = 100;
-const writersKey = (ctx, node) => `${ctx.coreBase()} ${node.id} ${node.rev}`;
-/** Undefined until the answer is in. */
+const noteKey = (ctx, node) => `${ctx.coreBase()} ${node.id}`;
+/** Undefined until the first answer is in. After a change it is the last answer, until the new one comes. */
 const writerOf = (ctx, { one, node }) => {
-  const known = ctx.local.why.writers.get(writersKey(ctx, node));
+  const known = ctx.local.why.writers.get(noteKey(ctx, node))?.found;
   return known && (known[one.id] ?? { by: 'unknown' });
 };
 
-/** Asks who wrote the reasons on the screen, once for each version of a note, and draws them again with the answer. */
+/** Asks who wrote the reasons on the screen, once for each version of a note, and draws them again if that is news. */
 async function askWriters(ctx) {
   const { writers, pairs } = ctx.local.why;
-  const nodes = [...new Map(pairs.map(({ node }) => [writersKey(ctx, node), node]))].filter(
-    ([key]) => !writers.has(key),
+  const base = ctx.coreBase();
+  const nodes = [...new Map(pairs.map(({ node }) => [noteKey(ctx, node), node]))].filter(
+    ([key, { rev }]) => writers.get(key)?.rev !== rev,
   );
   if (nodes.length === 0) return;
-  for (const [key] of nodes) writers.set(key, null);
-  const base = ctx.coreBase();
+  const saw = () => JSON.stringify(nodes.map(([key]) => writers.get(key)?.found));
+  const before = saw();
+  for (const [key, { rev }] of nodes) writers.set(key, { rev, found: writers.get(key)?.found });
   for (let i = 0; i < nodes.length; i += MOST_AT_ONCE) {
     const part = nodes.slice(i, i + MOST_AT_ONCE);
     const ids = part.map(([, { id }]) => encodeURIComponent(id)).join(',');
-    // Without an answer it says that it is not known, because no name would mean that the user wrote it.
-    const { writers: found = {} } = await ctx.api(`${base}/reasons?notes=${ids}`).catch(() => ({}));
-    for (const [key, { id }] of part) writers.set(key, found[id] ?? {});
+    // Without an answer it says that it is not known, and the next time that the note is drawn it asks again.
+    const answer = await ctx.api(`${base}/reasons?notes=${ids}`).catch(() => null);
+    for (const [key, { id, rev }] of part) {
+      if (writers.get(key)?.rev !== rev) continue;
+      writers.set(key, answer ? { rev, found: answer.writers?.[id] ?? {} } : { rev: null, found: {} });
+    }
   }
-  if (base === ctx.coreBase()) draw(ctx);
+  if (base !== ctx.coreBase() || saw() === before) return;
+  const had = ctx.doc.activeElement?.closest?.('.tk-why') && ctx.doc.activeElement.dataset.k;
+  draw(ctx, { isAnswer: true });
+  if (had) [...ctx.ui.treeHost.querySelectorAll('.tk-why [data-k]')].find((el) => el.dataset.k === had)?.focus?.();
 }
 
 /** What only the user can do with a reason. */
@@ -357,12 +365,12 @@ function drawInside(ctx) {
   }
 }
 
-function draw(ctx) {
+function draw(ctx, { isAnswer = false } = {}) {
   const { ui, hostEl, local } = ctx;
   for (const old of ui.treeHost.querySelectorAll?.('.tk-why') ?? []) old.remove();
   const where = placeNow(ctx);
   local.why.pairs = where === 'none' || ctx.show?.isOn() ? [] : findAll(ctx);
-  void askWriters(ctx);
+  if (!isAnswer) void askWriters(ctx);
   const isBeside = where === 'beside' && local.why.pairs.length > 0;
   ui.reasons.hidden = !isBeside;
   hostEl.classList?.toggle('has-reasons', isBeside);

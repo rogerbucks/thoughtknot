@@ -196,6 +196,17 @@ test('the window says that the original files of a private load stay readable, b
     all().find((el) => el.textContent === 'Load 1 file').onclick(); // prettier-ignore
     await until(/one file is accounted for/);
     says(said(), /original files are still in your folder, not locked/);
+    assert.doesNotMatch(said(), /only copy/);
     doc.body.querySelector('dialog').close();
   }
+  // With a file that can't come in, the folder has the only copy of it.
+  win.open();
+  all().find((el) => el.type === 'radio' && el.value === 'private').onchange(); // prettier-ignore
+  const input = all().find((el) => el.type === 'file');
+  input.files = pick({ 'More.md': 'Sow', 'Empty.pdf': '' });
+  input.onchange();
+  await until(/Load 1 file/);
+  all().find((el) => el.textContent === 'Load 1 file').onclick(); // prettier-ignore
+  await until(/files are accounted for/);
+  assert.match(said(), /keep those: your folder has the only copy/);
 });

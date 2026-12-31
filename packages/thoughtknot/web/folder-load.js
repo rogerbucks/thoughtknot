@@ -19,6 +19,8 @@ const say = wordsFor('folderLoad', {
   privateHint: 'Locked with your passphrase. No assistant can read these.',
   originals:
     'The original files are still in your folder, not locked. Anyone who can open that folder can read them. Check your notes here first, then move or delete the originals yourself.',
+  originalsSome:
+    'The original files are still in your folder, not locked. Anyone who can open that folder can read them. Some files did not come in, so keep those: your folder has the only copy. Move or delete the others yourself, once you have checked your notes here.',
   originalsStay: 'Only the copy in ThoughtKnot is locked. The original files stay in your folder as they are.',
   choose: 'Choose a folder',
   chooseHint: 'You see what will come in before anything is stored.',
@@ -298,7 +300,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
       group('refused', refused),
       group('suspects', suspects, say('suspectsHint')),
       lost > 0 && text(say('lost', { count: lost }), 'tk-load-hint'),
-      at === 'private' && text(say('originals')),
+      at === 'private' && text(say(refused.length > 0 || changed > 0 ? 'originalsSome' : 'originals')),
       !zones.includes(at) && text(say('elsewhere')),
       row(zones.includes(at) && main(say('open'), go), loaded > 0 && plain(say('undo'), () => void undoIt(load))),
     );

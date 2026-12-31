@@ -18,6 +18,7 @@ import { asWords, partsBetween, partsOfRows } from './core-repo-change-words.mjs
 import { listFields } from './core-repo-fields.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { writerOf } from './core-repo-history.mjs';
+import { writersOfReasons } from './core-repo-reasons.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { reasonsIn, withoutReasons } from './reasons.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
@@ -75,7 +76,8 @@ function between(db, copy, newest) {
   let rest = 0;
   const add = (it, state, parts, was = null) => {
     const { node } = it;
-    const known = state === 'removed' ? {} : { reasons: reasonsIn(node.content_json) };
+    const known =
+      state === 'removed' ? {} : { reasons: reasonsIn(node.content_json), writers: writersOfReasons(db, node) };
     const made = madeBy(db, state, it, was);
     changes.push({ id: node.id, title: nameOf(node), state, parts, ...known, ...made });
   };

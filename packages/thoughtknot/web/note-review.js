@@ -58,7 +58,7 @@ const say = wordsFor('review', {
 const post = (ctx, at, body) => ctx.userApi()(`${ctx.coreBase()}/review/${at}`, { method: 'POST', body });
 const DECIDES = new Set(['review-keep', 'review-undo', 'review-other']);
 /** More than this would hide the change itself. */
-const MOST_KNOWN = 6;
+const MOST_KNOWN = 3;
 const given = ({ id, seen }) => ({ id, seen });
 
 function tell(ctx, message, onUndo = null) {
@@ -182,21 +182,21 @@ export function drawKnown(ctx, one) {
   const { doc } = ctx;
   // The note may not be on the screen, so its reasons come with the change.
   const node = { id: one.note.id, content_json: { reasons: one.note.reasons ?? {} } };
-  const by = ({ id }) => writerLine(doc, one.note.writers?.[id] ?? { by: 'unknown' });
-  const lines = reasonsFor(node, one.parts ?? []).flatMap((reason) => [
-    ...[by(reason)].filter(Boolean),
-    ...['why', 'from']
-      .filter((part) => reason[part])
-      .map((part) => {
-        const line = mk(doc, 'div', 'tk-rev-known');
-        line.append(
-          mk(doc, 'span', 'tk-bin-hint', nameOfPart(part)),
-          renderMarkdownBody(doc, reason[part], 'tk-why-words'),
-        );
-        return line;
-      }),
-  ]);
-  return lines.slice(0, MOST_KNOWN);
+  const known = reasonsFor(node, one.parts ?? []).filter((reason) => reason.why || reason.from);
+  return known.slice(0, MOST_KNOWN).map((reason) => {
+    const box = mk(doc, 'section', 'tk-rev-reason');
+    const by = one.note.writers?.[reason.id] ?? { by: 'unknown' };
+    box.append(writerLine(doc, by, { isAll: true }));
+    for (const part of ['why', 'from'].filter((key) => reason[key])) {
+      const line = mk(doc, 'div', 'tk-rev-known');
+      line.append(
+        mk(doc, 'span', 'tk-bin-hint', nameOfPart(part)),
+        renderMarkdownBody(doc, reason[part], 'tk-why-words'),
+      );
+      box.append(line);
+    }
+    return box;
+  });
 }
 
 function drawChange(ctx, state, one) {

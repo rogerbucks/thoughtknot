@@ -101,7 +101,9 @@ test('the review shows what the note says of the words that changed, and not its
   assert.match(fx.panel('review'), /Water.*daily.*It is hot/s);
   assert.doesNotMatch(fx.panel('review'), /No reason was given/);
   assert.doesNotMatch(fx.panel('review'), /It is July/);
+  assert.match(fx.panel('review'), /Who wrote this: An assistant.*It is hot/s);
   const [{ note }] = (await fx.api('/api/core/research/review')).changes;
+  assert.deepEqual(note.writers.a, { by: 'assistant', who: null });
   assert.deepEqual(note.reasons, reasons, 'they come with the change, as its note may not be on the screen');
 });
 
