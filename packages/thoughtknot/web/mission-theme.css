@@ -435,6 +435,16 @@ html[data-theme='dark'] {
   --look-green: light-dark(#28602e, #a8e6b4);
   --look-blue: light-dark(#1f5290, #a5d8f7);
   --look-violet: light-dark(#6d28d9, #d8c2ff);
+
+  /* The paints for the inside of a drawing. Every colour above stands out from each of them. */
+  --look-paint-sky: light-dark(#c3e2fb, #1c4468);
+  --look-paint-grass: light-dark(#c4e8c6, #1b4d31);
+  --look-paint-soil: light-dark(#ead2b6, #4f3722);
+  --look-paint-sunny: light-dark(#fde7a8, #5f4a14);
+  --look-paint-rose: light-dark(#fbd5e4, #5a2440);
+  --look-paint-lilac: light-dark(#e2d8fc, #3b2d66);
+  --look-paint-grey: light-dark(#dde5f0, #334155);
+  --look-paint-paper: light-dark(#ffffff, #0f172a);
 }
 
 .look-chalk {

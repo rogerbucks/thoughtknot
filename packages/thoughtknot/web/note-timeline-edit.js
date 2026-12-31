@@ -4,6 +4,7 @@
 import { takesIn } from './ink-effect.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { effectsIn, endOf } from './note-timeline-data.js';
+import { aboutPart, linesOfEffect, onPicked, pickedOf, pickLines, renderLines } from './note-ink-parts.js';
 import { EFFECTS, PACES, clock, describeLook, makeEffect, makeLook, nameOfEffect } from './note-timeline-fx.js';
 import { renderInkEffect } from './note-ink-effect-edit.js';
 import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
@@ -174,14 +175,15 @@ function renderMoment(ctx, tl, moment) {
 
 /** Adds an effect to the chosen item at the playhead, and plays it once. */
 async function addEffect(ctx, tl, item, name) {
-  const lines = countLines(ctx, item.id);
+  const its = item.isInk ? pickedOf(ctx, item.id) : [];
+  const lines = its.length || countLines(ctx, item.id);
   tl.halt();
   const at = Math.round(tl.now());
   let end = at;
   const make = (now) => {
-    const create = makeEffect(now, name, item.id, at, lines);
+    const { create, ...more } = onPicked(now, makeEffect(now, name, item.id, at, lines), its);
     end = Math.max(...create.map(endOf));
-    return { cues: { create } };
+    return { cues: { create }, ...more };
   };
   tl.picked = null;
   if (!(await tl.change(make, `"${item.title}" ${EFFECTS[name].does} at ${clock(at)}.`))) return;
@@ -203,12 +205,15 @@ const removeEffect = (tl, effect) => {
 
 function renderChip(ctx, tl, effect) {
   const { doc } = ctx;
-  const name = nameOfEffect(effect);
+  const about = aboutPart(ctx, effect);
+  const name = `${nameOfEffect(effect)}${about && `, ${about}`}`;
   const chip = mk(doc, 'span', 'tk-tl-chip');
   const isOn = effect.cues.some((c) => c.id === tl.picked?.id);
   const go = () => {
     tl.jump(effect.at);
     tl.pick(isOn ? null : { kind: 'cue', id: effect.cues.at(-1).id });
+    // Its own lines show, so that another effect can go on the same ones.
+    if (ctx.local.ink.picked === effect.target) pickLines(ctx, effect.target, linesOfEffect(ctx, effect) ?? []);
   };
   chip.append(
     barButton(doc, {
@@ -310,7 +315,8 @@ function renderItem(ctx, tl, item) {
   // A drawing has no box of its own, so what is for boxes is left out.
   const tune = { key: 'tl-fine', label, text: 'Fine-tune', iconName: 'options', pressed: tl.isFine, run: fine };
   if (!item.isInk) buttons.append(barButton(doc, tune));
-  const parts = [row(doc, ask, buttons), ...renderInnerChoice(ctx, tl, item)];
+  const lines = item.isInk && renderLines(ctx, item.id);
+  const parts = [row(doc, ask, buttons), ...(lines ? [row(doc, lines)] : []), ...renderInnerChoice(ctx, tl, item)];
   if (tl.isFine && !item.isInk) parts.push(renderFine(ctx, tl, item));
   if (own.length > 0) {
     const chips = mk(doc, 'div', 'tk-tl-choices');

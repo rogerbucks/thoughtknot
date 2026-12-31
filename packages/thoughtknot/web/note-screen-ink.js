@@ -7,6 +7,7 @@ import { canHoldItems } from './note-page.js';
 import { allMarksOf } from './note-screen-highlights.js';
 import { isHolding } from './note-screen-hold.js';
 import { ITEM } from './note-screen-pick.js';
+import { placeOfDrawing } from './ink-order.js';
 import { drawnAs } from './ink-tidy.js';
 import {
   drawLive,
@@ -64,10 +65,15 @@ export function hiddenInk(local, activeId, items, layoutMode) {
 /** Draws the pictures, when the items are all there. */
 export const drawAllPictures = (ctx, layoutMode) => drawPictures(ctx, layoutMode, isShown(ctx.local));
 
+const placeOf = (local, id) => {
+  const link = local.edges.find((edge) => edge.from_id === id && edge.kind === 'annotates' && !edge.deleted_at);
+  return placeOfDrawing(nodeOf(local, id)?.properties_json, link?.created_at);
+};
+
 /** The drawings on one part of a note, for `drawWordInk`. */
 const inkFor = (local, its) =>
   its.map(({ drawing: id, start, end, box }) => ({
-    ...{ id, start, end },
+    ...{ id, start, end, place: placeOf(local, id) },
     box: box ?? WHOLE,
     lines: linesOf(local.inkStrokes, id),
   }));

@@ -2,6 +2,7 @@
 // own that a stylesheet reads, so the note keeps its own look and gets it back when they are taken away.
 
 import { copyLine, removeLine, setPoints } from './ink-line.js';
+import { asDrawn } from './ink-order.js';
 import { boxElOf } from './item-size.js';
 import { pieceOf } from './note-ink-effects.js';
 import { TINTS } from './note-timeline-fx.js';
@@ -64,7 +65,9 @@ export function looksOf(root, overrides, lit = null) {
 
 /** The lines drawn on an item itself, in the order they were drawn. */
 export const inkOn = (el) =>
-  [...(el.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing && line.closest(ITEM) === el);
+  asDrawn(
+    [...(el.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing && line.closest(ITEM) === el),
+  );
 
 const PART = 'is-tl-part';
 const parts = new WeakMap();

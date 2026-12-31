@@ -260,6 +260,11 @@
   background: var(--look-dot, var(--tk-ink));
 }
 
+/* No colour at all: a line across it, as in other apps. */
+.tk-look-dot.is-none {
+  background: linear-gradient(135deg, transparent 46%, var(--tk-ink) 46% 54%, transparent 54%);
+}
+
 .tk-look-dot[data-color='pink'] {
   --look-dot: var(--look-pink);
 }

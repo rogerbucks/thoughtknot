@@ -269,3 +269,27 @@ test('over a whole page the look waits for a size, and is drawn again after anot
   assert.equal(drawn, 1, 'once, when the size rests, and never without a look');
   ui.inkSvg = was;
 });
+
+test('a fill is a part of the pen: it is kept, says when it can’t show, and one step takes it back', async (t) => {
+  const ring = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9], [0.1, 0.12]]; // prettier-ignore
+  const fx = await open(t, [line(0)]);
+  await fx.pick();
+  await fx.press('ink-style');
+  assert.ok(!fx.byKey('pen-rim-hidden'), 'the outline is only for a fill');
+  await fx.press('pen-fill-sky');
+  await rest();
+  assert.deepEqual(await fx.pens(), [{ fill: 'sky' }]);
+  const says = () => fx.all().some((el) => /only in a closed shape/.test(el._text ?? ''));
+  assert.ok(says());
+  await fx.press('pen-rim-hidden');
+  await rest();
+  assert.deepEqual(await fx.pens(), [{ fill: 'sky', rim: 'hidden' }]);
+  await fx.press('pen-fill-none');
+  await rest();
+  assert.deepEqual([await fx.pens(), says()], [[{ rim: 'hidden' }], false]);
+  const closed = await open(t, [{ ...line(0, { pen: { fill: 'rose' } }), path_json: ring }]);
+  await closed.pick();
+  await closed.press('ink-style');
+  assert.ok(!closed.all().some((el) => /only in a closed shape/.test(el._text ?? '')));
+  assert.equal(closed.all().filter((el) => el.classList.contains('tk-ink-fill')).length > 0, true);
+});

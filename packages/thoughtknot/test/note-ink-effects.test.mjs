@@ -79,7 +79,8 @@ test('its settings are saved one at a time, and one from a newer version is left
 });
 
 test('one that can’t be read in full does nothing and says so', () => {
-  assert.equal(readInkEffect({ v: 1, kind: 'on', part: 'p' }), null);
+  assert.equal(readInkEffect({ v: 1, kind: 'on', bar: 'b' }), null);
+  for (const part of ['', 5, null]) assert.equal(readInkEffect({ v: 1, kind: 'on', part }), null);
   assert.equal(readInkEffect({ v: 2, kind: 'on' }), null);
   assert.deepEqual(
     [readInkEffect({ v: 1, kind: 'off' }).from, readInkEffect({ v: 1, kind: 'off', back: true }).isBack],
@@ -204,6 +205,60 @@ test('a copy of the page, for paper or for the full view, shows the drawing and 
     showAsKept(fx.ws.inner().ui.stageBody);
     assert.deepEqual([added().length, fx.hidden(), fx.lines().length], [0, [false, false], 2], kind);
   }
+});
+
+test('lines that are picked get an effect of their own, in the order they were picked', async (t) => {
+  const fx = await open(t);
+  const drawing = fx.lines()[0].dataset.drawing;
+  fx.byKey('tl-pick').value = drawing;
+  fx.byKey('tl-pick').onchange();
+  await rest(60);
+  const pressed = () => ['all', 1, 2].map((n) => fx.byKey(`tl-line-${n}`).getAttribute('aria-pressed') === 'true');
+  assert.deepEqual(pressed(), [true, false, false]);
+  await fx.press('tl-line-2');
+  assert.deepEqual(pressed(), [false, false, true]);
+  const others = () => fx.lines().map((line) => line.classList.contains('is-tl-other'));
+  assert.deepEqual(others(), [true, false]);
+  await fx.press('tl-fx-draw');
+  await rest(60);
+  fx.tl.jump(0);
+  // Only the second line is hidden, and a drawing that is chosen shows faintly where it is.
+  assert.deepEqual(fx.lines().map((line) => line.classList.contains('is-tl-faint')), [false, true]); // prettier-ignore
+  await fx.press('tl-line-1');
+  fx.tl.jump(3000);
+  await fx.press('tl-fx-rub');
+  await rest(60);
+  const { ink } = fx.ws.inner().local;
+  assert.equal(ink.picked, drawing);
+  const parts = [...fx.tl.data.parts.values()].map((one) => one.lines.map((id) => fx.lines().findIndex((line) => line.dataset.line === id))); // prettier-ignore
+  assert.deepEqual(parts, [[1], [1, 0]]);
+  const chips = () => fx.all().filter((el) => el.dataset.k?.startsWith('tl-chip-'));
+  assert.deepEqual(chips().map((el) => /, (.*) at/.exec(el.getAttribute('aria-label'))[1]).sort(), ['1 line', '2 lines']); // prettier-ignore
+  // The same lines in the same order are one part, however many effects it has.
+  await fx.press('tl-fx-restyle');
+  await rest(60);
+  assert.equal(fx.tl.data.parts.size, 2);
+  await fx.press('tl-line-all');
+  assert.deepEqual(
+    [pressed(), others()],
+    [
+      [true, false, false],
+      [false, false],
+    ],
+  );
+  const rub = chips().find((el) => /Rub out/.test(el.getAttribute('aria-label')));
+  await fx.press(rub.dataset.k);
+  assert.deepEqual(pressed(), [false, true, true], 'its lines are picked with it');
+  const order = fx.byKey('tl-ink-order');
+  assert.ok(order.children.some((one) => one.value === 'mine'));
+  order.value = 'mine';
+  order.onchange();
+  await rest(60);
+  const cue = (await fx.cues()).find((one) => /"off"/.test(one.props_json));
+  assert.equal(JSON.parse(cue.props_json).ink.order, 'mine');
+  fx.tl.jump(cue.at_ms + cue.duration_ms * 0.5);
+  const hidden = fx.lines().map((line) => JSON.parse(fx.tl.ink.shown.get(line).key)?.pieces.length === 0);
+  assert.deepEqual(hidden, [false, true], 'the one that was picked first goes first');
 });
 
 test('a drawing is in the list to pick from only where the user’s own tools can be used', async (t) => {
