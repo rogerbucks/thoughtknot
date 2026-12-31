@@ -6,9 +6,11 @@
 import {
   back,
   below,
+  besideEmbed,
   enter,
   forward,
   isOnEmbed,
+  passEmbed,
   placeFor,
   placeLine,
   remove,
@@ -18,6 +20,7 @@ import {
   type,
 } from './note-screen-words-change.js';
 import { lineAt, readLines } from './note-screen-words-read.js';
+import { isFromRight } from './note-way.js';
 import { createSteps, drawLine, readBack } from './note-screen-words-draw.js';
 import { mk } from './note-screen-menus.js';
 
@@ -238,24 +241,20 @@ export function createWordsBox(doc, words = '', { way = null, embed = null } = {
 
   /** With something shown in the words chosen, a key removes it or writes below it, and never over it. */
   const takeBeside = (ev, kind) => {
-    if (kind.startsWith('delete')) return void take(remove(text, start, end), kind);
-    if (!kind.startsWith('insert')) return;
-    const next = below(text, end);
-    if (kind === 'insertParagraph' || kind === 'insertLineBreak') return void take(next, kind);
-    const given = ev.dataTransfer?.getData(OWN_TYPE) || ev.dataTransfer?.getData('text/plain') || ev.data || '';
-    take(type(next.text, next.start, next.end, given.replace(/\r\n?/g, '\n')), kind);
+    const { dataTransfer: data } = ev;
+    const given = data?.getData(OWN_TYPE) || data?.getData('text/plain') || ev.data || '';
+    const next = besideEmbed(text, start, end, kind, given.replace(/\r\n?/g, '\n'));
+    if (next) take(next, kind);
   };
   /** The arrow keys go past it. A browser would stop on the inside of its line. */
   const pass = (ev) => {
-    const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[ev.key];
-    if (!by || ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey || !ev.key?.startsWith('Arrow')) return;
     look();
     if (!isOnEmbed(lines, start, end)) return;
     ev.preventDefault();
-    let i = lines.indexOf(lineAt(lines, start)) + by;
-    if (lines[i]?.isGap) i += by;
-    if (lines[i]) choose(by < 0 ? lines[i].to : lines[i].start);
-    else if (by > 0) take(below(text, end), 'insertParagraph');
+    const { at } = passEmbed(text, lines, start, ev.key, isFromRight(box));
+    if (at === null) take(below(text, end), 'insertParagraph');
+    else choose(at);
     show();
   };
   box.addEventListener('keydown', pass);
@@ -297,6 +296,8 @@ export function createWordsBox(doc, words = '', { way = null, embed = null } = {
   };
   box.addEventListener('compositionstart', () => {
     look();
+    // A phone or another keyboard writes into the page itself, so the cursor has to be on a line for words first.
+    if (isOnEmbed(lines, start, end)) take(below(text, end), 'insertParagraph');
     isComposing = true;
   });
   // Runs before the `oninput` of the one who listens, so that `value` is right by then.

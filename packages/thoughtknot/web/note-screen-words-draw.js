@@ -43,7 +43,8 @@ export function createSteps(first) {
 export function drawLine(doc, text, line, marks, pieces) {
   const kind = line.isGap ? 'gap' : line.kind;
   const el = mk(doc, 'div', `tk-w-line is-${kind}${line.level ? ` tk-md-h${line.level}` : ''}`);
-  el.setAttribute('dir', line.way);
+  // Something shown in the words has a way of its own.
+  if (line.kind !== 'embed') el.setAttribute('dir', line.way);
   if (line.signs.some(({ name }) => name === 'quote')) el.classList.add('is-quote');
   if (line.step) el.dataset.step = `${line.step}.`;
   if (line.isDone) el.classList.add('is-done');

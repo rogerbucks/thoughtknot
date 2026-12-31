@@ -1,6 +1,6 @@
 // The headings of a table (#3346). Pressing one opens the panel of its column, and dragging its edge makes it wider.
 
-import { isFromRight } from './note-way.js';
+import { isFromRight, keyIn } from './note-way.js';
 import { formulaOf, isNumberKind } from './field-values.js';
 import { formulaSign } from './note-formula-panel.js';
 import { openColumn } from './note-options-panel.js';
@@ -93,7 +93,7 @@ function bindKeys(table, buttons) {
       else if (ev.key === 'ArrowDown') {
         const row = table.rows[0];
         if (row) table.choose(row[Math.min(i, row.length - 1)]);
-      } else to[ev.key]?.focus();
+      } else to[keyIn(ev.key, b)]?.focus();
     };
   }
   /** Goes from the first row up to the heading of the same column. */

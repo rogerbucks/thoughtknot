@@ -125,7 +125,7 @@ test('a "/" opens the list at the start of a word, and not in an address, code o
   const at = (before, after = '') => slashIn(before + after, before.length);
   assert.deepEqual(at('One.\n/'), { from: 5, query: '' });
   assert.deepEqual(at('- [ ] see /job ch', ' after'), { from: 10, query: 'job ch' });
-  for (const words of ['and/', 'https://', 'a / b\n', '```\n/', '| a |\n| --- |\n| /'])
+  for (const words of ['and/', 'https://', 'a / b\n', 'yes / ', 'yes / no', '```\n/', '| a |\n| --- |\n| /'])
     assert.equal(at(words), null, words);
 });
 
@@ -142,6 +142,7 @@ test('while typing, "/" takes itself out of the words when something is chosen, 
       Object.assign(box, { selectionStart: start, selectionEnd: end });
     },
     putLine: (from, to, words) => box.put(from, to, words, from, from),
+    setSelectionRange: (start, end) => Object.assign(box, { selectionStart: start, selectionEnd: end }),
   });
   const slash = createSlash(ctx, box, 'diary');
   const type = (value, inputType = 'insertText') => {
@@ -171,6 +172,13 @@ test('while typing, "/" takes itself out of the words when something is chosen, 
   press('Escape');
   type('/to');
   assert.equal(slash.isOpen(), false, 'once closed it stays closed for this one');
+  type('/');
+  type('/table');
+  press('Enter');
+  type('/table and more');
+  await wait(200);
+  assert.match(box.value, /^\[[^\]]+\]\(tk:note\/[^)]+\?as=table\) and more$/, 'what is typed while it is saved stays');
+  assert.equal(box.selectionEnd, box.value.length);
   type('/');
   slash.close();
   assert.equal(slash.isOpen(), false);

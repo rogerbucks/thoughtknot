@@ -8,10 +8,12 @@ import { mark } from '../web/note-screen-marks.js';
 import {
   back,
   below,
+  besideEmbed,
   enter,
   forward,
   isOnEmbed,
   placeFor,
+  passEmbed,
   placeLine,
   remove,
   takeAway,
@@ -255,6 +257,39 @@ test('something shown in the words is one closed line, chosen first and removed 
   assert.ok(isOnEmbed(lines, from, to) && !isOnEmbed(lines, 0, to));
   assert.equal(remove(text, from, to).text, 'Before\n\n\n\nAfter');
   assert.equal(below(text, to).text, `Before\n\n${SHOWN}\n\n\n\nAfter`);
+});
+
+test('with it chosen, keys write below it and never over it, and the arrows go past it', () => {
+  const text = `Before\n\n${SHOWN}`;
+  const [from, to] = [8, text.length];
+  assert.equal(show(besideEmbed(text, from, to, 'insertText', 'New')), `${text}\n\nNew|`);
+  assert.equal(show(besideEmbed(text, from, to, 'insertParagraph')), `${text}\n\n|`);
+  assert.equal(show(besideEmbed(text, from, to, 'deleteContentBackward')), 'Before\n\n|');
+  assert.equal(besideEmbed(text, from, to, 'formatBold'), null);
+  const go = (words, key, isFromRight) => {
+    const lines = readLines(words);
+    return passEmbed(words, lines, lines.find((line) => line.kind === 'embed').from, key, isFromRight);
+  };
+  const [latin, hebrew] = ['Before', 'לפני'].map((words) => `${words}\n\n${SHOWN}\n\nx`);
+  const after = (words) => ({ at: words.length - 1 });
+  assert.deepEqual(
+    ['ArrowLeft', 'ArrowUp'].map((key) => go(latin, key)),
+    [{ at: 6 }, { at: 6 }],
+  );
+  assert.deepEqual(
+    ['ArrowRight', 'ArrowDown'].map((key) => go(latin, key)),
+    [after(latin), after(latin)],
+  );
+  assert.deepEqual(
+    ['ArrowRight', 'ArrowUp'].map((key) => go(hebrew, key)),
+    [{ at: 4 }, { at: 4 }],
+  );
+  assert.deepEqual(
+    ['ArrowLeft', 'ArrowDown'].map((key) => go(hebrew, key)),
+    [after(hebrew), after(hebrew)],
+  );
+  assert.deepEqual(go(SHOWN, 'ArrowLeft', true), { at: null }, 'with no words it goes with the note');
+  assert.deepEqual(go(SHOWN, 'ArrowLeft'), { at: 0 });
 });
 
 test('it is put on a line of its own, and buttons leave its line as it is', () => {

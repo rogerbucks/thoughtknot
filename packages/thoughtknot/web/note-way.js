@@ -1,6 +1,7 @@
 // Which way a note is read (#3454). It goes by the first words of the note, or by its name when it has no others, and the
 // user can set it by hand. Its items, pins, columns and tables then start from that side. The app's own bars don't turn.
 
+import { readEmbed } from './note-embed-line.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { wayFrom } from './note-screen-words-read.js';
 import { firstWords, plainWords, readWords } from './note-words.js';
@@ -17,17 +18,23 @@ const START = 400;
 
 /** The way a note is read, or null when it has no letters. Then it goes with the note around it. */
 export function wayOfNote(ctx, node) {
-  const words = plainWords(readWords(node, firstWords(node)).slice(0, START), START);
+  // Something shown in the words has a name of its own, which says nothing about them.
+  const own = readWords(node, firstWords(node))
+    .split('\n')
+    .filter((line) => !readEmbed(line));
+  const words = plainWords(own.join('\n').slice(0, START), START);
   return optionsOf(ctx, node.id).way ?? wayFrom(words) ?? wayFrom(node.title ?? '');
 }
 
 export const isFromRight = (el) => el?.closest('[data-way]')?.dataset.way === 'rtl';
 
-/** Turns the open note, and each note in it, to the way it is read. */
-export function showWays(ctx) {
-  const { local, ui } = ctx;
-  const byId = new Map(local.nodes.map((node) => [node.id, node]));
-  for (const el of ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
+/** The arrow key as it would be in a note that is read from the left, so that what is next is next. */
+export const keyIn = (key, el) => (isFromRight(el) && { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }[key]) || key;
+
+/** Turns the open note, and each note in it, to the way it is read. Or only `some` of them. */
+export function showWays(ctx, some = ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
+  const byId = new Map(ctx.local.nodes.map((node) => [node.id, node]));
+  for (const el of some) {
     const node = byId.get(el.dataset.nodeId);
     // A row of a table goes with its table, or its cells would not be under their columns.
     const way = node && el.tagName !== 'TR' && wayOfNote(ctx, node);
@@ -40,11 +47,31 @@ export function showWays(ctx) {
   }
 }
 
-/** By hand is for all of the words, also a line that starts with a name in other letters. Code stays as it is. */
+/** What is shown while its words are typed, with what is in it. */
+export function turnShown(ctx, el) {
+  if (el)
+    showWays(
+      ctx,
+      [el, ...el.querySelectorAll(ITEM)].filter((one) => one.dataset.nodeId),
+    );
+  return el;
+}
+
+/** The parts of the words that are read in a direction of their own. */
+const PARTS = '[dir], li, .tk-md-task > span, th, td';
+
+/**
+ * By hand is for all of the words, also a line that starts with a name in other letters. Code stays as it is, and so does
+ * another note that is shown in them.
+ */
 function turnWords(el, way) {
   for (const words of el.querySelectorAll('[data-words]')) {
     if (words.closest(ITEM) !== el) continue;
-    for (const block of words.querySelectorAll('[dir]')) block.setAttribute('dir', way);
+    for (const part of words.querySelectorAll(PARTS)) {
+      if (part.closest(ITEM) !== el || part.tagName === 'PRE') continue;
+      part.setAttribute('dir', way);
+      part.classList.add('tk-as-set');
+    }
   }
 }
 

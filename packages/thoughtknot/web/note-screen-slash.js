@@ -6,7 +6,8 @@ import { mark } from './note-screen-marks.js';
 import { lineAt, readLines } from './note-screen-words-read.js';
 import { wordsFor } from './words.js';
 
-const TYPED = /(?:^|\s)\/([^\n/]{0,40})$/;
+/** A space right after the "/" says that it is only a sign, as in "yes / no". */
+const TYPED = /(?:^|\s)\/((?:[^\s/][^\n/]{0,39})?)$/;
 const PLAIN = new Set(['code', 'table', 'embed']);
 
 const say = wordsFor('slash', {
@@ -57,9 +58,21 @@ export function createSlash(ctx, box, noteId) {
     iconName: kind,
     run: turnInto(kind),
   });
+  /** What was typed for the choice that was made: from the "/" to the cursor. */
+  let asked = null;
+  const onClose = () => {
+    const { from } = now() ?? {};
+    asked = from === undefined ? null : { from, words: box.value.slice(from, box.selectionStart) };
+    menu = null;
+  };
   const insert = (line) => {
-    // A new table is saved first, and by then the user may have typed on. It goes in where the cursor is.
-    box.putLine(now()?.from ?? box.selectionEnd, box.selectionEnd, line);
+    // A new table is saved first, and by then the user may have typed on. Only what was typed for it is taken out.
+    const at = box.selectionEnd;
+    const isThere = asked && box.value.startsWith(asked.words, asked.from);
+    const to = isThere ? asked.from + asked.words.length : at;
+    const left = box.value.length - at;
+    box.putLine(isThere ? asked.from : at, to, line);
+    if (at > to) box.setSelectionRange(box.value.length - left, box.value.length - left);
   };
   const typed = (ev) => {
     const found = now();
@@ -69,7 +82,7 @@ export function createSlash(ctx, box, noteId) {
     // It opens for a "/" that was just typed, and not for one that was there.
     if (found.query !== '' || ev?.inputType !== 'insertText') return;
     const rows = ['todo', 'heading', 'list', 'steps'].map(row);
-    menu = openPlaceMenu({ ctx, box, at, query: '', noteId, rows, insert, onClose: () => (menu = null) });
+    menu = openPlaceMenu({ ctx, box, at, query: '', noteId, rows, insert, onClose });
   };
   box.addEventListener('keydown', (ev) => menu?.press(ev) && ev.stopImmediatePropagation(), true);
   const follow = () => menu && !now() && close();
