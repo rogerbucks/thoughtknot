@@ -23,6 +23,7 @@ is a setting, **Settings › Appearance › Accessibility view**, which is off f
 | Less movement when the device asks for it                            | Words beside icons                            |
 | Text size, and the size set on the device                            |                                               |
 | Colour is never the only sign of a meaning                           |                                               |
+| Every theme has 4.5:1 for words and 3:1 for lines that are drawn | |
 | Nothing flashes more than three times a second                       |                                               |
 
 - Never take away accessibility that the app already has in order to make it part of the setting.
