@@ -1,59 +1,54 @@
-// Private notes on the screen of the browser app, and how the page lets go of them (#3503). It does so when their vault
-// locks, by a press, after half an hour or from another window, when the session ends, and when the user goes to Research.
+// Private notes in the page of the browser app, and how it lets go of them (#3503): when their vault locks, by a press,
+// after half an hour or from another window, and when the session ends.
 
 const NEXT = 'tk-after-private';
 
 /**
  * Starting the page again is the one way to be sure that no words, photos or drafts stay on the screen or in the memory
- * of the page. `isPrivateOpen` says whether private notes are chosen, and `isInNotes` whether to come back to Notes.
+ * of the page. That is also needed in Research, when Private was open before. There it waits for `whenSaved`, because
+ * nothing private is on the screen by then, and what is typed in Research must not be lost.
+ *
+ * `isPrivateOpen` says whether Private is chosen. `next` gives what the page should open again. `stays` gives a dialog
+ * that has to stay until the user closes it.
  */
-export function keepPrivateIn({ view, isPrivateOpen, isInNotes = () => false }) {
-  let wasOpen = false;
+export function keepPrivateIn({ view, isPrivateOpen, whenSaved, next = () => ({}), stays = () => null }) {
+  let isInPage = false;
   let isGoing = false;
-  const startAgain = async (why, saved = null) => {
+  async function startAgain(why) {
     if (isGoing) return;
     isGoing = true;
+    if (!isPrivateOpen()) await whenSaved();
     try {
-      view.sessionStorage.setItem(NEXT, JSON.stringify({ why, isInNotes: isInNotes() }));
+      view.sessionStorage.setItem(NEXT, JSON.stringify({ why, ...next() }));
     } catch {
-      // It only says why the page started again, and which screen was open.
+      // It only says why the page started again, and what was open.
     }
     // Emptied as well, because a browser can put back what was typed after a page starts again.
-    view.document.body.replaceChildren();
-    await saved;
+    const dialog = stays();
+    for (const el of [...view.document.body.children]) if (el !== dialog) el.remove();
+    if (dialog) await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
     view.location.reload();
-  };
+  }
   return {
-    /**
-     * Private notes were just read, so their vault was open, also when another window opened it. True when that is news:
-     * it can have locked again since, so the page then asks.
-     */
+    /** Private notes were just read. True when they are the first, because their vault can have locked again since. */
     wasRead() {
-      const isNews = !wasOpen;
-      wasOpen = true;
-      return isNews;
+      const isFirst = !isInPage;
+      isInPage = true;
+      return isFirst;
     },
     /** What the server says about the vault. */
     tell({ unlocked }) {
-      const isLockedNow = wasOpen && !unlocked;
-      wasOpen = Boolean(unlocked);
-      if (isLockedNow && isPrivateOpen()) void startAgain('locked');
+      if (isInPage && !unlocked) void startAgain('locked');
     },
     /** The session is over, so the server says no more about the vault. */
     ended() {
-      if (wasOpen && isPrivateOpen()) void startAgain('ended');
-    },
-    /** The user goes to Research. `saved` resolves when what was just typed is saved. False when nothing was open. */
-    leave(saved) {
-      if (!wasOpen) return false;
-      void startAgain('left', saved);
-      return true;
+      if (isInPage) void startAgain('ended');
     },
   };
 }
 
 /** The changes on their way to the server. One can wait behind another, and words or a moved drawing are sent up to 0.9 seconds later. */
-export function changesOnTheirWay({ restMs = 1000, maxMs = 3000 } = {}) {
+export function changesOnTheirWay({ maxMs = 3000 } = {}) {
   const going = new Set();
   let lastAt = 0;
   return {
@@ -66,12 +61,12 @@ export function changesOnTheirWay({ restMs = 1000, maxMs = 3000 } = {}) {
         lastAt = Date.now();
       }
     },
-    /** Resolves when all of them are there and no new one came for a moment. It waits no longer than `maxMs`. */
-    async allSaved() {
+    /** Resolves when none is on its way, and none came for `restMs`. It waits no longer than `maxMs`. */
+    async allSent(restMs = 1000) {
       const from = Date.now();
       lastAt = from;
       while (Date.now() - from < maxMs && (going.size > 0 || Date.now() - lastAt < restMs)) {
-        await new Promise((resolve) => setTimeout(resolve, Math.min(50, restMs)));
+        await new Promise((resolve) => setTimeout(resolve, 20));
       }
     },
   };
@@ -82,13 +77,13 @@ const WORDS = {
   ended: 'You are signed out, so your private notes are closed.',
 };
 
-/** What to say, and whether to open Notes, once after the page started again. */
+/** What to say and what to open, once after the page started again. */
 export function afterPrivate(view) {
   try {
-    const { why, isInNotes } = JSON.parse(view.sessionStorage.getItem(NEXT) || '{}');
+    const { why, ...open } = JSON.parse(view.sessionStorage.getItem(NEXT) || '{}');
     view.sessionStorage.removeItem(NEXT);
-    return { said: WORDS[why] ?? null, isInNotes: Boolean(isInNotes) };
+    return { ...open, said: WORDS[why] ?? null };
   } catch {
-    return { said: null, isInNotes: false };
+    return { said: null };
   }
 }

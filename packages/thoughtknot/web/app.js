@@ -200,9 +200,29 @@ function pushHistory(entry) {
 const privateNotes = keepPrivateIn({
   view: window,
   isPrivateOpen: () => state.zone === 'private',
-  isInNotes: () => state.surface === 'stage2',
+  next: () => ({
+    isInNotes: state.surface === 'stage2',
+    area: state.zone === 'research' ? state.researchScope : zoneSnapshots.get('research')?.researchScope,
+  }),
+  // The one time that the recovery key is shown.
+  stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
+  whenSaved: async () => {
+    do await changes.allSent();
+    while (isAtWork());
+  },
 });
 const changes = changesOnTheirWay();
+
+/** The user is typing, has a dialog open, or has words in Research that could not be saved yet. */
+function isAtWork() {
+  const { unsaved, editing } = stage2Workspace?.inner().local ?? {};
+  return (
+    Boolean(editing) ||
+    [...(unsaved?.keys() ?? [])].some((key) => key.startsWith('/api/core/research')) ||
+    Boolean(document.activeElement?.matches('input, textarea, [contenteditable]')) ||
+    Boolean(document.querySelector('dialog[open]:not(#auth-dialog)'))
+  );
+}
 
 async function api(url, options = {}) {
   const answer = request(url, options);
@@ -1514,7 +1534,6 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
 el.zoneSelect.onchange = () => {
   const prevZone = state.zone;
   const nextZone = el.zoneSelect.value;
-  if (prevZone === 'private' && nextZone !== 'private' && privateNotes.leave(changes.allSaved())) return;
   if (prevZone !== nextZone && (prevZone !== 'private' || state.privateStatus.unlocked)) {
     saveZoneSnapshot(prevZone);
   }
@@ -1528,7 +1547,13 @@ el.zoneSelect.onchange = () => {
     restoreZoneSnapshot(nextZone);
   }
   updateHistoryButtons();
-  loadZone();
+  const isLoaded = loadZone();
+  if (prevZone !== 'private' || nextZone === 'private') return;
+  // These are not drawn again by themselves.
+  el.searchResults.textContent = '';
+  el.publisherWrap?.replaceChildren();
+  stage2Workspace?.load();
+  void isLoaded.then(() => syncPublisherView({ skipStage2Load: true }));
 };
 
 function promptTextDialog(opts) {
@@ -1796,6 +1821,8 @@ el.authForm.onsubmit = async (ev) => {
 
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
+    // What was typed just before the press is saved first.
+    await changes.allSent(0);
     await api('/api/host/vault/lock', { method: 'POST' });
     setStatus('Private vault locked (key and in-memory search index cleared).');
     await loadZone();
@@ -2556,6 +2583,7 @@ if ('serviceWorker' in navigator) {
 // A browser can put back what was chosen before the page started again.
 el.zoneSelect.value = state.zone;
 const next = afterPrivate(window);
+if (next.area) state.researchScope = next.area;
 loadZone()
   .then(() => {
     connectEvents();
