@@ -81,7 +81,7 @@ export const ROUTE_CHANGES = Object.freeze({
   ),
 });
 /** These are sent as a change, and only read. */
-const READING_POSTS = ['/nodes/query', '/focus-filter'];
+const READING_POSTS = ['/nodes/query', '/focus-filter', '/search'];
 
 function routeOf({ method = 'GET', path: sent, body }) {
   // Written in another way, a route could look like one that isn't there. The first word is all that is read here.
@@ -113,7 +113,8 @@ const TOOLS = Object.freeze({
   thoughtknot_propose_record: byType((...more) => change('write', ...more), 'collection'),
   thoughtknot_capture_reference: () => change('write'),
   thoughtknot_cite_reference: byType((...more) => change('write', ...more), 'targetCollection'),
-  thoughtknot_link: () => read('research'),
+  // Words get a spot that is kept, so that the link still finds them later.
+  thoughtknot_link: ({ words: quoted }) => (quoted ? change('write') : read('research')),
   thoughtknot_workback_propose_steps: () => change('write'),
   thoughtknot_draft_mission: ({ save }) => (save ? change('write') : read('research')),
   thoughtknot_make_table: ({ into }) => (into ? change('tables', 'write') : change('tables')),

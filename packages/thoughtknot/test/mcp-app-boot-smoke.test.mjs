@@ -654,6 +654,34 @@ test('after private notes were closed, the page opens where the user was and say
   assert.match(ended.byId.get('status-strip').textContent, /signed out/);
 });
 
+test('a late answer for one vault does not show in the other', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const late = [];
+  const answer = async (url) => {
+    const isItems = url.endsWith('/zones/research/collections/items') || url.includes('/research/collections/items?');
+    if (isItems) await new Promise((resolve) => late.push(resolve));
+    const records = url.includes('/collections/') ? [{ id: 'garden', name: 'Garden', topic: 'garden', rev: 1 }] : [];
+    return { ok: true, status: 200, json: async () => ({ records, privateVault: { initialised: true } }) };
+  };
+  const language = { connect: async () => {} };
+  const { byId, state, workspace } = await bootWebApp(indexHtml, answer, { language });
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
+  workspace.load = async () => {};
+  Object.assign(state, { zone: 'private', items: [{ id: 'secret' }] });
+  byId.get('zone-select').value = 'research';
+  byId.get('zone-select').onchange();
+  assert.equal(state.items.length, 0, 'the lists empty at once');
+  await wait();
+  assert.equal(late.length, 1, 'the notes of research are on their way');
+  byId.get('zone-select').value = 'private';
+  byId.get('zone-select').onchange();
+  await wait();
+  late.forEach((answer) => answer());
+  await wait();
+  assert.equal(state.items.length, 0);
+  assert.match(byId.get('status-strip').textContent, /Private vault is locked/);
+});
+
 test('leaving Private for Research loads the notes again, and their details do not stay on the other screens', async () => {
   const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
   const { byId, state, options, workspace } = await bootWebApp(indexHtml, async () => ({
