@@ -785,3 +785,66 @@ test("beside an assistant, and on a note that holds others, a table's tick stays
   await own.key(own.cell('box', 'checked'), 'Enter');
   assert.equal(isChecked(own, 'box'), false);
 });
+
+/** Presses keys on whatever has the focus, one after another, without waiting for what they start. */
+const typeOn = (fx, ...keys) => {
+  for (const key of keys) {
+    const el = fx.doc.activeElement;
+    let isTaken = false;
+    el.onkeydown?.({ key, target: el, preventDefault: () => (isTaken = true), stopPropagation() {} });
+    if (!isTaken && el.tagName === 'INPUT') {
+      el.value += key;
+      el.oninput();
+    }
+  }
+};
+const isOnNewRow = (fx) => fx.doc.activeElement.dataset.k === 'new-row';
+
+test('Enter in the last row goes on to a new row, and what is typed next never replaces a filled cell', async (t) => {
+  const fx = await open(t);
+  await fx.type('seeds', 'name', '2 litres');
+  assert.ok(isOnNewRow(fx));
+  assert.equal(fx.inside('jobs').length, 2, 'no row is made until something is typed');
+  typeOn(fx, 'B', 'r', 'e', 'a', 'd', ' ', '2');
+  await settle();
+  await settle();
+  const id = fx.inside('jobs').at(-1);
+  assert.equal(fx.inside('jobs').length, 3);
+  assert.equal(fx.box(id, 'name').value, 'Bread 2');
+  assert.ok(fx.doc.activeElement === fx.box(id, 'name'));
+  await fx.key(fx.box(id, 'name'), 'Enter');
+  assert.equal(fx.repo.getNode('seeds').title, '2 litres');
+  assert.equal(fx.repo.getNode(id).title, 'Bread 2');
+  assert.ok(isOnNewRow(fx));
+});
+
+test('a new row goes on in the column that was being filled, or in its name', async (t) => {
+  const fx = await open(t);
+  await fx.type('seeds', 'Owner', 'Bo');
+  typeOn(fx, 'C', 'y');
+  await settle();
+  await settle();
+  const id = fx.inside('jobs').at(-1);
+  await fx.key(fx.box(id, 'Owner'), 'Tab');
+  assert.equal(fx.props('seeds').Owner, 'Bo');
+  assert.equal(fx.props(id).Owner, 'Cy');
+  // Tab reads on from the start of the next row.
+  await fx.type(id, 'Owner', 'Di', 'Enter');
+  assert.ok(isOnNewRow(fx));
+  fx.cell('gate', 'Owner').focus();
+  await fx.press('new-row');
+  await settle();
+  assert.ok(fx.doc.activeElement === fx.box(fx.inside('jobs').at(-1), 'name'));
+});
+
+test('Shift and Enter in the first row goes to the heading, and a held Enter makes no rows', async (t) => {
+  const fx = await open(t);
+  fx.cell('gate', 'Owner').focus();
+  await fx.key(fx.cell('gate', 'Owner'), 'Enter');
+  await fx.key(fx.box('gate', 'Owner'), 'Enter', { shiftKey: true });
+  assert.equal(fx.doc.activeElement.dataset.k, `head-jobs|${fx.ids.Owner}`);
+  await fx.type('seeds', 'Owner', 'Bo');
+  assert.equal(await fx.key(fx.doc.activeElement, 'Enter', { repeat: true }), true);
+  assert.equal(await fx.key(fx.doc.activeElement, 'Enter'), false, 'a press of its own works as on any button');
+  assert.equal(fx.inside('jobs').length, 2);
+});
