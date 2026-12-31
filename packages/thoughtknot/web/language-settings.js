@@ -101,33 +101,41 @@ const thisDevice = () => {
   return { language: own.language, timeZone: own.timeZone };
 };
 
-/** Reads the settings once the user is signed in. Safe to call again: it asks only until it has an answer. */
-export async function connect(to) {
-  link = to;
-  if (isLoaded) return;
+/** Reads what the computer has, which the other app may have changed. */
+async function load() {
   loading ??= (async () => {
+    const asked = latest;
+    const first = !isLoaded;
     try {
-      const answer = await link.call({ device: thisDevice() });
-      if (!answer?.region) return;
+      const answer = await queue.then(() => link.call({ device: thisDevice() }));
+      if (!answer?.region || asked !== latest) return;
       confirmed = answer;
       isLoaded = true;
+      const isNew = JSON.stringify(answer) !== JSON.stringify(now);
       use(answer);
+      if (first || isNew) draw();
     } catch {
       // Still what this browser remembers. The settings screen offers to try again.
     } finally {
       loading = null;
-      draw();
     }
   })();
   await loading;
 }
 
+/** Asks for the settings once the user is signed in. Safe to call again. */
+export async function connect(to) {
+  link = to;
+  if (!isLoaded) await load();
+}
+
+/** Saves only what the user changed. `region` has null for a setting that goes back to automatic. */
 async function save(change) {
   const mine = ++latest;
-  use({ ...now, ...change });
+  const set = Object.entries({ ...now.region, ...change.region }).filter(([, value]) => value !== null);
+  use({ ...now, region: Object.fromEntries(set), ai: { ...now.ai, ...change.ai } });
   draw();
-  const { region: set, ai } = now;
-  const sent = queue.then(() => link.call({ region: set, ai, device: thisDevice() }));
+  const sent = queue.then(() => link.call({ ...change, device: thisDevice() }));
   queue = sent.catch(() => {});
   try {
     confirmed = await sent;
@@ -169,10 +177,7 @@ function row(key, choices, automatic, hint = '') {
     select.append(option);
   }
   select.value = saved;
-  select.onchange = () => {
-    const { [key]: _was, ...rest } = now.region;
-    void save({ region: select.value ? { ...rest, [key]: select.value } : rest });
-  };
+  select.onchange = () => void save({ region: { [key]: select.value || null } });
   line.append(label, select);
   if (hint) {
     const about = el('p', 'tk-settings-hint', hint);
@@ -245,7 +250,7 @@ function formatsCard(at) {
   reset.type = 'button';
   reset.id = 'tk-language-reset';
   reset.disabled = !isLoaded || !Object.keys(now.region).length;
-  reset.onclick = () => void save({ region: {} });
+  reset.onclick = () => void save({ region: Object.fromEntries(Object.keys(now.region).map((key) => [key, null])) });
   node.append(el('p', 'tk-settings-hint', say('about')), grid, reset);
   return node;
 }
@@ -285,8 +290,10 @@ function aiCard() {
   };
   const { on, zone } = now.ai;
   node.append(
-    toggle('tk-language-ai', say('aiOn'), on, !isLoaded, (value) => ({ on: value, zone: value && zone })),
-    toggle('tk-language-ai-zone', say('aiZone'), zone, !isLoaded || !on, (value) => ({ on, zone: value })),
+    toggle('tk-language-ai', say('aiOn'), on, !isLoaded, (value) =>
+      value ? { on: true } : { on: false, zone: false },
+    ),
+    toggle('tk-language-ai-zone', say('aiZone'), zone, !isLoaded || !on, (value) => ({ zone: value })),
   );
   if (now.note) {
     const quote = el('blockquote', `tk-language-note${on ? '' : ' is-off'}`, now.note);
@@ -307,7 +314,7 @@ function draw(message = '') {
     const retry = el('button', 'tk-settings-btn', say('retry'));
     retry.type = 'button';
     retry.disabled = !link;
-    retry.onclick = () => void connect(link);
+    retry.onclick = () => void load();
     top.push(el('p', 'tk-settings-hint', say('unreached')), retry);
   }
   host.replaceChildren(...top, formatsCard(at), sampleCard(at), aiCard());
@@ -323,7 +330,7 @@ function draw(message = '') {
 export function renderSettings(host, { doc, tagSearchable, tell, drawn }) {
   place = { host, doc, tagSearchable, tell, drawn };
   draw();
-  if (!isLoaded && link) void connect(link);
+  if (link) void load();
 }
 
 useRegion(remembered());

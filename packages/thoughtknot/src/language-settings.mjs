@@ -37,11 +37,14 @@ export function styleNote(region, { zone = false } = {}) {
   const example = makeRegion({ ...region.set, timeZone: 'UTC' }, { languages: [baseName] });
   const monday = makeRegion({ firstDay: String(region.firstDay) }, { languages: ['en-GB'] });
   const money = region.currency ? ` and money as ${region.money(1234.5, region.currency)} (${region.currency})` : '';
+  // A year such as 1405 or 2569 would else be taken for an ordinary one.
+  const calendar =
+    region.calendar === 'gregory' ? '' : ` (${region.nameOf('calendar', region.calendar, 'en')}, for 2026-12-31)`;
   const units = { metric: 'metric', us: 'US', uk: 'UK' }[region.units];
   return seen(
     [
       `How the user writes: ${englishName(baseName)}, unless they use another language.`,
-      `In text, write dates as ${region.day('2026-12-31', 'figures')}, times as ${example.time('2026-12-31T17:05:00Z')}, numbers as ${region.number(1234.5)}${money}.`,
+      `In text, write dates as ${region.day('2026-12-31', 'figures')}${calendar}, times as ${example.time('2026-12-31T17:05:00Z')}, numbers as ${region.number(1234.5)}${money}.`,
       `Use ${units} units. Weeks start on ${monday.weekdays()[0]}.`,
       ...(zone ? [`Their time zone is ${region.timeZone}.`] : []),
       'In tool fields, keep dates as 2026-12-31 and numbers plain.',
@@ -63,26 +66,35 @@ const shown = (now) => ({
   note: styleNote(regionFor(now), { zone: now.ai.zone }),
 });
 
+/** Only what the user changed is changed, because the other app may have changed the rest. `null` is automatic again. */
+function regionAfter(was, change) {
+  const now = { ...was, ...cleanRegion(change) };
+  for (const [key, value] of Object.entries(change)) if (value === null) delete now[key];
+  return now;
+}
+
 /** Reads the settings, after changing what `change` holds. `device` is what the user's screen says about itself. */
 export function languageSettings(configDir, change = {}) {
   if (!isPlainObject(change)) throw new Refusal('schema', 'Language settings must be an object.');
-  const was = readFile(configDir);
-  const device = isPlainObject(change.device) ? cleanRegion(change.device) : was.device;
-  if (change.region === undefined && change.ai === undefined) return shown({ ...was, device });
   for (const key of ['region', 'ai']) {
     if (change[key] !== undefined && !isPlainObject(change[key]))
       throw new Refusal('schema', `${key} must be an object.`);
   }
+  const was = readFile(configDir);
   const ai = { ...was.ai, ...change.ai };
   const on = ai.on === true;
+  const device = isPlainObject(change.device) ? cleanRegion(change.device) : was.device;
   const now = {
-    region: change.region ? cleanRegion(change.region) : was.region,
+    region: regionAfter(was.region, change.region ?? {}),
     ai: { on, zone: on && ai.zone === true },
-    // Kept only while AI is told, because nothing else needs it here.
+    // Kept only while AI is told, because nothing else needs it here. A device that moved is kept on a read as well, or
+    // the words in Settings would not be the words that are sent.
     device: on ? device : {},
   };
-  ensureDir(configDir, 0o700);
-  atomicWriteJson(path.join(configDir, FILE), now, 0o600);
+  if (JSON.stringify(now) !== JSON.stringify(was)) {
+    ensureDir(configDir, 0o700);
+    atomicWriteJson(path.join(configDir, FILE), now, 0o600);
+  }
   return shown({ ...now, device });
 }
 

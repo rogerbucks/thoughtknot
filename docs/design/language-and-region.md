@@ -61,6 +61,7 @@ It starts from the device, and each setting can be changed alone and put back to
 - The settings are in **Settings › Language & Region** (`web/language-settings.js`), and are saved at once. They are kept
   beside the app's other settings on the computer (`language.json`), so the Antigravity app and the browser app share them.
   An assistant can't read or change them (#3467).
+- A screen sends only the setting that was changed, so an older window never brings back what the other app changed.
 - What a person types in a box is still read the old way, so an open box shows the plain form until #3468.
 
 ## Telling an AI
@@ -73,6 +74,8 @@ answer that an assistant gets, and before what the local AI is asked. Settings s
 > dates as 2026-12-31 and numbers plain.
 
 - It holds the language and formats only: no name, no address and no note content. The language can hint at a country.
+- A calendar with other years is named beside its date, so 1405 or 2569 is not taken for an ordinary year.
+- If the device moves, opening Settings updates the note, so what is shown is always what is sent.
 - The time zone says more about where someone is, so it has its own switch, also off.
 - An outside research connection never gets the note.
 

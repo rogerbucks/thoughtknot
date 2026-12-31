@@ -60,6 +60,21 @@ test('the note says how the user writes, and the time zone only with its own swi
   assert.doesNotMatch(noteForAi({ configDir }), /[\u200e\u200f\u061c]/, 'hidden marks would jumble the sentence');
 });
 
+test('what Settings shows is what AI is told, also after the device moved', (t) => {
+  const configDir = configIn(t);
+  languageSettings(configDir, { ai: { on: true, zone: true }, device: BRISBANE });
+  const { note } = languageSettings(configDir, { device: { language: 'en-GB', timeZone: 'Europe/London' } });
+  assert.match(note, /British English[\s\S]*Europe\/London/);
+  assert.equal(noteForAi({ configDir }), note);
+});
+
+test('a calendar with other years is named in the note', (t) => {
+  const configDir = configIn(t);
+  const noteWith = (region) => languageSettings(configDir, { region, device: BRISBANE }).note;
+  assert.match(noteWith({ calendar: 'persian' }), /1405 \(Persian Calendar, for 2026-12-31\)/);
+  assert.match(noteWith({ calendar: null, language: 'th' }), /2569 \(Buddhist Calendar/);
+});
+
 test('an assistant gets the note after an answer, never after an error, and the user’s own window never', async (t) => {
   const dir = configIn(t);
   const settingsStore = new AppSettingsStore({ configDir: path.join(dir, 'config') });
@@ -116,7 +131,7 @@ test('the local AI is told in its one system message', async (t) => {
   assert.match(sent[0].content, /Australian English/);
 });
 
-test('the screen saves each change at once, and puts it back when that fails', async () => {
+test('the screen saves each change at once, and puts it back when that fails', async (t) => {
   const doc = makeFakeDoc();
   const all = (el) => [el, ...el.children.flatMap(all)];
   const host = doc.createElement('div');
@@ -141,10 +156,11 @@ test('the screen saves each change at once, and puts it back when that fails', a
   const asked = [];
   let fail = false;
   let redrawn = 0;
+  const configDir = configIn(t);
   const call = async (change) => {
     asked.push(change);
     if (fail) throw new Error('offline');
-    return { region: change.region ?? {}, ai: change.ai ?? { on: false, zone: false }, note: 'The note.' };
+    return languageSettings(configDir, change);
   };
   await settings.connect({ call, redraw: () => redrawn++ });
   assert.equal(by('tk-language-dateOrder').disabled, false);
@@ -173,9 +189,20 @@ test('the screen saves each change at once, and puts it back when that fails', a
   by('tk-language-ai').checked = true;
   by('tk-language-ai').onchange();
   await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.deepEqual(asked.at(-1).ai, { on: true, zone: false });
+  assert.deepEqual(asked.at(-1).ai, { on: true });
   assert.ok(says('AI is told exactly this'));
   assert.equal(by('tk-language-ai-zone').disabled, false);
+
+  // The other app turns AI off and picks a clock. This one is older, and must bring neither back.
+  languageSettings(configDir, { ai: { on: false }, region: { clock: '24' } });
+  await pick('tk-language-dateOrder', 'dmy');
+  assert.equal(asked.at(-1).ai, undefined);
+  assert.deepEqual(region().set, { language: 'de', dateOrder: 'dmy', clock: '24' });
+  assert.equal(by('tk-language-ai').checked, false);
+  languageSettings(configDir, { region: { digits: 'thai' } });
+  settings.renderSettings(host, { doc, tagSearchable: (el) => el, tell() {}, drawn() {} });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(region().set.digits, 'thai', 'opening Settings reads what the other app saved');
   by('tk-language-reset').onclick();
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(region().set, {});
