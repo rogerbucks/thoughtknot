@@ -54,6 +54,7 @@ export function endPress(ctx) {
   tl.isPressed = false;
   tl.halt();
   tl.sounds.hush();
+  tl.inner.forgetTurns();
   tl.player.seek(0);
   tl.seen = null;
   return true;
@@ -63,7 +64,7 @@ function press(ctx) {
   const { timeline: tl } = ctx;
   clearTimeout(tl.goesBack);
   // The panel can have left the playhead anywhere, and Play on the note is about all of it.
-  if (!tl.isPressed) tl.player.seek(0);
+  if (!tl.isPressed) tl.jump(0);
   tl.isPressed = true;
   tl.toggle();
 }

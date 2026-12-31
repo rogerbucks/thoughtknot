@@ -240,8 +240,8 @@ export function lengthOf({ cues, moments, sounds = [], inner = [], unit, days })
     0,
     ...cues.map(endOf),
     ...moments.map((m) => m.at),
-    // A note inside it that keeps in step has to be able to end too.
-    ...inner.filter((one) => one.how !== 'press').map((one) => one.at + (one.how === 'follow' ? one.long : 0)),
+    // A note inside it that runs along has to be able to end too. For one that takes a turn, this one waits.
+    ...inner.filter((one) => one.how !== 'press').map((one) => one.at + (one.how === 'turn' ? 0 : one.long)),
     ...sounds.filter((one) => !one.isOff).map((one) => one.at + (unit === 'click' ? BEGINS : heardFor(one))),
   );
 }

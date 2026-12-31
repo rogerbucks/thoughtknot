@@ -83,14 +83,17 @@ function createShow(ctx) {
   const playTo = (now, isPlayed) => {
     ctx.timeline.halt();
     if (show.how !== 'moments') return false;
-    if (!now || !isPlayed || isCalm(ctx) || now.to <= now.from) {
+    const { inner } = ctx.timeline;
+    if (!isPlayed || show.at === 0) inner.forgetTurns();
+    const isStill = now && now.to <= now.from && !inner.isDue(now.to);
+    if (!now || !isPlayed || isCalm(ctx) || isStill) {
       player.seek(now?.to ?? 0);
+      if (now) inner.passTurns(now.to);
       if (now && isPlayed) ctx.timeline.sounds.reach(now.from, now.to);
       return false;
     }
     player.seek(now.from);
-    // What takes its turn where the stop before ended had it there.
-    ctx.timeline.playTo(now.to, [], { isAfterTurn: now.from > 0 });
+    ctx.timeline.playTo(now.to);
     return true;
   };
 
@@ -116,13 +119,14 @@ function createShow(ctx) {
     show.go(next, { isPlayed: way > 0 });
   };
   show.resume = () => show.isOn() && !ctx.timeline.isRunning() && goOn();
+  const isDue = () => ctx.timeline.inner.isDue(player.currentTimeMs);
   show.pause = (isPaused) => {
     show.isPaused = isPaused;
     // A sound can still run on while the playhead waits.
     if (isPaused) ctx.timeline.halt();
     if (isPaused) wait(0, null);
     // Something that was halfway plays to its end.
-    else if (show.how === 'moments' && stop() && player.currentTimeMs < stop().to - 1) {
+    else if (show.how === 'moments' && stop() && (player.currentTimeMs < stop().to - 1 || isDue())) {
       ctx.timeline.playTo(stop().to);
     } else {
       if (show.how === 'moments') ctx.timeline.sounds.resume(player.currentTimeMs);

@@ -17,7 +17,7 @@ const isSeen = (fx, key) => {
 const post = (fx, at, body) => fx.api(`${HERE}/${at}`, { method: 'POST', body });
 
 /** The garden, with a note "Beds" in it that has an item and a timeline of 400 ms. */
-async function start(t, { starts = 'bar', isOuter = true } = {}) {
+async function start(t, { starts = 'bar', isOuter = true, outer = null } = {}) {
   const fx = await openRealScreen(t, 'garden');
   await post(fx, 'nodes', { id: 'beds', role: 'container', kind: 'note', title: 'Beds', topic: 'garden' });
   await post(fx, 'nodes', { id: 'peas', role: 'element', kind: 'note', title: 'Peas', topic: 'garden' });
@@ -34,12 +34,14 @@ async function start(t, { starts = 'bar', isOuter = true } = {}) {
   const create = [effect('track-beds', 'peas', 0, 400)];
   if (isOuter) {
     await post(fx, 'timelines', { id: 'track-garden', container_id: 'garden', name: 'Timeline' });
-    create.push(effect('track-garden', 'diary', 0, 200));
+    if (!outer) create.push(effect('track-garden', 'diary', 0, 200));
   }
   await post(fx, 'timeline-cues/change', { create });
   const deltas_json = { v: 1, unit: 'sec', starts };
   const own = { owner_id: 'app:timeline', persistence: 'saved', deltas_json };
   await post(fx, 'view-overrides', { target_container_id: 'beds', ...own });
+  if (outer)
+    await post(fx, 'view-overrides', { target_container_id: 'garden', ...own, deltas_json: { v: 1, ...outer } });
   await fx.ws.load();
   const tl = () => fx.ws.inner().timeline;
   const look = (id) => [...tl().shown.keys()].find((el) => el.dataset.nodeId === id);
@@ -146,4 +148,86 @@ test('a turn that ends while its last sound still runs waits for that sound', as
   heard = [];
   await until(() => isOver);
   assert.equal(inner.turn, null);
+});
+
+/** Plays until the note inside has had its turn, and gives where the timeline around it was. */
+async function oneTurn(tl) {
+  await until(() => tl().inner.turn === 'beds');
+  const at = Math.round(tl().now());
+  await until(() => tl().inner.turn === null);
+  return at;
+}
+const MOMENTS = [
+  { id: 'a', at: 0, name: 'Start' },
+  { id: 'b', at: 500, name: 'Beds' },
+];
+
+test('on clicks a turn at a moment runs once, and again only after the playhead went back', async (t) => {
+  const outer = { unit: 'click', moments: MOMENTS, inner: { beds: { how: 'turn', at: 0 } } };
+  const { tl, press } = await start(t, { outer });
+  await press('tl-open');
+  tl().play();
+  assert.equal(await oneTurn(tl), 0);
+  assert.equal(tl().isRunning(), false, 'it waits at the moment');
+  tl().play();
+  assert.deepEqual([tl().inner.turn, tl().player.playing], [null, true]);
+  await until(() => !tl().isRunning());
+  assert.equal(Math.round(tl().now()), 500);
+  tl().play();
+  assert.equal(await oneTurn(tl), 0, 'from the start again');
+});
+
+test('with nothing else on the timeline a turn runs, and one that repeats gives it a length', async (t) => {
+  const { tl, press } = await start(t, {
+    outer: { unit: 'sec', moments: [], inner: { beds: { how: 'turn', at: 0 } } },
+  });
+  await press('tl-open');
+  for (const _ of [1, 2]) {
+    tl().play();
+    assert.equal(await oneTurn(tl), 0);
+  }
+  await tl().change(() => ({ set: { inner: { beds: { how: 'loop', at: 0 } } } }));
+  tl().play();
+  assert.equal(tl().player.playing, true);
+  tl().halt();
+});
+
+test('presenting runs a turn at a later moment once, also when it is the last one', async (t) => {
+  const { tl, ws } = await start(t, {
+    outer: { unit: 'click', moments: MOMENTS, inner: { beds: { how: 'turn', at: 500 } } },
+  });
+  const { show } = ws.inner();
+  t.after(() => show.stop());
+  show.start('moments');
+  const stopAt = () => (tl().isRunning() ? null : Math.round(tl().now()));
+  show.step(1);
+  await until(() => stopAt() === 480);
+  show.step(1);
+  assert.equal(await oneTurn(tl), 500);
+  assert.equal(tl().isRunning(), false);
+  show.step(-1);
+  show.step(1);
+  await until(() => tl().inner.turn === 'beds');
+  show.pause(true);
+  assert.equal(tl().isRunning(), false);
+  show.pause(false);
+  assert.equal(await oneTurn(tl), 500, 'a turn that was paused comes again');
+});
+
+test('two notes at one time each have their turn, and one that leaves the page ends its turn', () => {
+  const sounds = { playing: () => [], hush() {}, follow() {}, prime() {}, hold() {}, show() {} };
+  const ctx = { ui: { treeHost: {} }, local: { timelines: [], triedTimelines: new Map() } };
+  const tl = { player: {}, paint() {}, redraw() {}, isCalm: () => false, afterTurn() {} };
+  const players = [];
+  const inner = createInner(ctx, tl, ({ player }) => (players.push(player), sounds));
+  const data = { unit: 'sec', moments: [], cues: [{ at_ms: 0, duration_ms: 100 }], sounds: [] };
+  const both = ['a', 'b'].map((id) => ({ id, how: 'turn', at: 0, long: 100, title: id, data }));
+  inner.show(both);
+  inner.takeTurn(0);
+  assert.equal(inner.turn, 'a');
+  players[0].seek(100);
+  players[0].pause();
+  assert.deepEqual([inner.turn, inner.takeTurn(0), inner.turn], [null, true, 'b']);
+  inner.show(both.slice(0, 1));
+  assert.deepEqual([inner.turn, inner.takeTurn(0)], [null, false]);
 });

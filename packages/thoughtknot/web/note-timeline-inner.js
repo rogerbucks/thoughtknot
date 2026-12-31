@@ -85,6 +85,10 @@ export function bothLooks(a, b) {
 export function createInner(ctx, tl, makeSounds) {
   const runs = new Map();
   let all = [];
+  /** What had its turn since the playhead was last moved, and at what time. */
+  const turned = new Map();
+  const due = (ms) => all.find((one) => one.how === 'turn' && Math.abs(one.at - ms) < NEAR && !hadTurn(one));
+  const hadTurn = ({ id, at }) => turned.get(id) === at;
 
   function runOf(id) {
     if (runs.has(id)) return runs.get(id);
@@ -186,6 +190,8 @@ export function createInner(ctx, tl, makeSounds) {
     /** Brings everything up to date with the page. */
     show(list) {
       all = list;
+      // It can be deleted, moved out or changed while it has its turn.
+      if (inner.turn && !all.some(({ id, how }) => id === inner.turn && how === 'turn')) inner.dropTurn();
       for (const [id, run] of runs) {
         const one = all.find((each) => each.id === id);
         if (!one || (run.isOn && !run.isTurn && one.how !== 'press')) end(id);
@@ -201,24 +207,35 @@ export function createInner(ctx, tl, makeSounds) {
     },
     /** The times where the timeline around has to wait. */
     turns: () => all.filter((one) => one.how === 'turn').map((one) => one.at),
+    /** Whether something still waits for its turn at this time. */
+    isDue: (ms) => Boolean(due(ms)),
     /** Starts the turn of what waits at this time. Says whether there is one. */
     takeTurn(ms) {
-      const one = all.find(({ how, at }) => how === 'turn' && Math.abs(at - ms) < NEAR);
+      const one = due(ms);
       if (!one) return false;
       inner.turn = one.id;
+      turned.set(one.id, one.at);
       Object.assign(runOf(one.id), { isTurn: true });
       play(one.id);
       return true;
     },
+    /** Everything up to this time has had its turn. */
+    passTurns(ms) {
+      for (const { id, how, at } of all) if (how === 'turn' && at < ms + NEAR) turned.set(id, at);
+    },
+    /** The playhead was moved, so what comes after it takes its turn again. */
+    forgetTurns: () => turned.clear(),
     /** Pauses the turn, or lets it go on. */
     toggleTurn: () => (inner.isPlaying() ? hold(inner.turn) : play(inner.turn)),
     isPlaying() {
       const run = inner.turn && runs.get(inner.turn);
       return Boolean(run && (run.player.playing || isHeard(run)));
     },
+    /** Ends the turn halfway. It comes again when the timeline around it goes on from here. */
     dropTurn() {
       const { turn } = inner;
       inner.turn = null;
+      turned.delete(turn);
       if (turn) end(turn);
     },
     /** Stops everything that has its own button. */
@@ -232,7 +249,7 @@ export function createInner(ctx, tl, makeSounds) {
       for (const one of all) {
         const run = runs.get(one.id);
         if (!run?.isOn && (ms === null || one.how === 'press')) continue;
-        const at = run?.isOn ? run.player.currentTimeMs : innerTime(one, ms);
+        const at = run?.isOn ? run.player.currentTimeMs : hadTurn(one) ? one.long : innerTime(one, ms);
         const isCalm = tl.isCalm();
         const { days, cues } = one.data;
         const own = days

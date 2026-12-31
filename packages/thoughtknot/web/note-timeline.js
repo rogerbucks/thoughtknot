@@ -138,11 +138,13 @@ function createTimeline(ctx) {
     if (player.playing) player.pause();
     tl.isHalting = false;
     player.seek(ms);
+    tl.inner.passTurns(ms);
     tl.sounds.reach(from, ms);
   };
   /** Goes to a time and stays there. */
   tl.jump = (ms, { see = null } = {}) => {
     tl.halt();
+    tl.inner.forgetTurns();
     player.seek(Math.max(0, Math.round(ms)));
     tl.seen = lastMoment(tl.data?.moments ?? [], tl.now())?.id ?? null;
     if (see) showMoment(ctx, see);
@@ -151,13 +153,14 @@ function createTimeline(ctx) {
   tl.play = (until = null) => {
     if (!tl.data) return;
     const end = until ?? lengthOf(tl.data);
-    if (end <= 0)
+    if (end <= 0 && tl.inner.turns().length === 0)
       return void ctx.setStatus(
         tl.data.days ? allDays(tl.data.days) : 'Nothing happens yet. Choose an item, then what it does.',
       );
     if (tl.now() >= end - 1) {
       // Also a sound that is still running on after the end begins again.
       tl.sounds.hush();
+      tl.inner.forgetTurns();
       player.seek(0);
     }
     player.isCalm = isCalm(ctx);
@@ -169,15 +172,17 @@ function createTimeline(ctx) {
     player.play();
   };
   /** Plays as far as `end`, and waits on the way at each of `stops` and for every note inside that takes a turn. */
-  tl.playTo = (end, stops = [], { isAfterTurn = false } = {}) => {
+  tl.playTo = (end, stops = []) => {
     Object.assign(tl, { end, stops });
-    if (!isAfterTurn && tl.inner.takeTurn(tl.now())) return void drawPanel(ctx);
+    if (tl.inner.takeTurn(tl.now())) return void drawPanel(ctx);
     Object.assign(player, { stops: [...stops, ...tl.inner.turns()], until: end });
     player.play();
   };
   tl.afterTurn = () => {
+    // Another one can wait at the same time.
+    if (tl.inner.takeTurn(tl.now())) return void drawPanel(ctx);
     const isStop = tl.stops.some((at) => Math.abs(at - tl.now()) < NEAR);
-    if (!isStop && tl.now() < tl.end - 1) return tl.playTo(tl.end, tl.stops, { isAfterTurn: true });
+    if (!isStop && tl.now() < tl.end - 1) return tl.playTo(tl.end, tl.stops);
     drawPanel(ctx);
     ctx.show?.resume();
   };
@@ -307,6 +312,7 @@ export function showTimeline(ctx, note, canHold) {
     if (tl.noteId) local.timelineOpen = false;
     Object.assign(tl, { noteId: note.id, picked: null, isFine: false, seen: null });
     tl.player.currentTimeMs = 0;
+    tl.inner.forgetTurns();
   }
   const wasOnDates = Boolean(tl.data?.days);
   tl.data = note._virtual || !canHold ? null : onDates(ctx, note.id, timelineOf(ctx, note.id));
@@ -314,6 +320,7 @@ export function showTimeline(ctx, note, canHold) {
   if (tl.data && Boolean(tl.data.days) !== wasOnDates) {
     tl.halt();
     tl.player.currentTimeMs = 0;
+    tl.inner.forgetTurns();
   }
   // It can be undone while it plays, and then there is no end to stop at.
   if (!tl.data) tl.halt();
