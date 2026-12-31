@@ -75,8 +75,14 @@ function describeRows(db, rows) {
   const made = find('nodes', 'insert');
   const node = find('nodes', 'update');
   const place = find('placements', 'update');
+  const field = find('fields', 'update');
   const line = find('ink_strokes', 'update');
   const known = [
+    [find('fields', 'insert'), 'Added the field'],
+    [find('fields', 'delete'), 'Deleted the field'],
+    [has('deleted_at') && field, 'Put back the field'],
+    [has('name') && field, 'Renamed the field'],
+    [field, 'Changed the field'],
     // A line that is cut in two is one that changed and one that is new.
     [find('ink_strokes', 'batch') && line, 'Rubbed out ink on'],
     [find('ink_strokes', 'batch'), 'Drew on'],
@@ -110,6 +116,11 @@ function describeRows(db, rows) {
 function nodeOf(db, row) {
   if (row.table_name === 'nodes') return drawnOn(db, readRow(db, 'nodes', row.record_id));
   if (row.op === 'batch') return drawnOn(db, readRow(db, 'nodes', row.record_id));
+  // A field is on no note of its own, and it is named by its own name.
+  if (row.table_name === 'fields') {
+    const field = readRow(db, 'fields', row.record_id);
+    return field && { ...field, title: field.name };
+  }
   const kept = readRow(db, row.table_name, row.record_id) || diffOf(row)?.[0]?.before;
   return drawnOn(db, readRow(db, 'nodes', kept?.[TABLES[row.table_name].node]));
 }
@@ -129,7 +140,7 @@ export function describeEntry(db, rows) {
     row.op && !['ink_strokes', 'spans'].includes(row.table_name) && main.size > 1 ? ` and ${main.size - 1} more` : '';
   const title = (text) => `"${text || 'Untitled'}"`;
   // Both names, so that it still reads right after it was undone and the note has its first name again.
-  const name = verb === 'Renamed' && diffOf(row)?.find((d) => d.path === '/title');
+  const name = verb.startsWith('Renamed') && diffOf(row)?.find((d) => ['/title', '/name'].includes(d.path));
   const what = name ? `${title(name.before)} to ${title(name.after)}` : title(node?.title);
   return { label: `${verb} ${what}${others}`, node };
 }

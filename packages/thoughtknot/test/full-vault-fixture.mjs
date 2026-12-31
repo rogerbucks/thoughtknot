@@ -273,6 +273,32 @@ function rowsFor(tier) {
   };
 }
 
+const fieldRows = () => [
+  {
+    id: 'field-cost',
+    storage_key: 'Cost',
+    name: 'Price',
+    kind: 'money',
+    kept_json: '[]',
+    choices_json: '[{"id":"low","name":"Low"}]',
+    settings_json: '{"currency":"AUD"}',
+    created_by_kind: 'system',
+    rev: 3,
+    created_at: DAY,
+    updated_at: LATER,
+    deleted_at: null,
+  },
+  {
+    id: 'field-old',
+    storage_key: 'Old',
+    name: 'Old',
+    kind: 'text',
+    created_at: DAY,
+    updated_at: DAY,
+    deleted_at: LATER,
+  },
+];
+
 function insertRows(db, rows) {
   for (const [table, list] of Object.entries(rows)) {
     for (const row of list) {
@@ -282,6 +308,9 @@ function insertRows(db, rows) {
   }
 }
 
+/** The list of fields came with format 7, so an older vault has none to carry over. */
+export const addFieldRows = (db) => insertRows(db, { fields: fieldRows() });
+
 /** Fills a vault that is already open. The rows with no home in an older format are added when the table exists. */
 export function fillVault(db, tier) {
   db.exec('CREATE TABLE ds_sheet (row_id INTEGER PRIMARY KEY, "c_1" REAL)');
@@ -289,6 +318,7 @@ export function fillVault(db, tier) {
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'node_tags'").get()) {
     insertRows(db, { node_tags: [{ node_id: 'plain', tag: 'roses', created_at: DAY }] });
   }
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'fields'").get()) addFieldRows(db);
 }
 
 /** Writes a vault exactly as the first version of the app left it, with a row in every table it had. */

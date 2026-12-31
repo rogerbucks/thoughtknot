@@ -22,6 +22,8 @@ function tempDir(t) {
 
 function setVersion(handle, version) {
   handle.db.prepare("UPDATE vault_meta SET value = ? WHERE key = 'schema_version'").run(String(version));
+  // An upgrade that does not say which older app can still open the vault takes this mark away.
+  handle.db.prepare("DELETE FROM vault_meta WHERE key = 'oldest_reader_version'").run();
   handle.close();
 }
 

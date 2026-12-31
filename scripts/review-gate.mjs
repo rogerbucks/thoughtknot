@@ -21,6 +21,8 @@ export const RISKY = {
     `${SRC}core-repo*`,
     `${SRC}checked-records.mjs`,
     `${SRC}exit-hatch.mjs`,
+    `${SRC}field-privacy.mjs`,
+    `${WEB}field-values.js`,
     `${SRC}legacy-migrate*`,
   ],
   'encryption and keys': [

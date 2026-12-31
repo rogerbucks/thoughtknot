@@ -13,6 +13,7 @@ import { EnvKeyProvider, deriveSubkeys } from '../src/key-ring.mjs';
 import { applyMigrations, openEncryptedSqlite, openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
 import { createVaultBackup, restoreVaultBackup } from '../src/vault-backup.mjs';
 import {
+  addFieldRows,
   contentTables,
   dumpVault,
   dumpVaultFile,
@@ -80,6 +81,7 @@ test('the made-up vault has a row in every table and a value in every column of 
   t.after(() => handle.close());
   // `node_tags` came after the first format, so an old vault has none to carry over.
   handle.db.prepare("INSERT INTO node_tags (node_id, tag, created_at) VALUES ('plain', 'roses', '2026-12-01')").run();
+  addFieldRows(handle.db);
   const dump = dumpVault(handle.db);
   for (const table of contentTables(handle.db)) {
     assert.ok(dump[table].length > 0, `Add a row for the table ${table} to full-vault-fixture.mjs`);

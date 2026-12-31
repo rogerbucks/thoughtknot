@@ -6,6 +6,7 @@ import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
 import { replayRevisions } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { withoutEnded } from './field-privacy.mjs';
 
 function normCtx(raw = {}) {
   const actorKind = raw.actorKind || 'human';
@@ -103,7 +104,11 @@ export function revertNodeToRevision(repo, { recordId, targetRevId }, rawCtx = {
   const revs = repo.listRevisions({ tableName: 'nodes', recordId, limit: 2000 });
   const targetIdx = revs.findIndex((r) => r.rev_id === Number(targetRevId));
   if (targetIdx < 0) throw new Refusal('not_found', `Revision ${targetRevId} not found for nodes/${recordId}.`);
-  const afterTarget = revs.slice(targetIdx + 1).filter((r) => r.entry_kind === 'diff' && r.op === 'update');
+  // What a field held that was deleted since stays with that field.
+  const afterTarget = revs
+    .slice(targetIdx + 1)
+    .filter((r) => r.entry_kind === 'diff' && r.op === 'update')
+    .map((r) => ({ ...r, diff_json: withoutEnded(repo.studioDb.db, r, r.diff_json) }));
   const reverted = replayRevisions(current, afterTarget, { reverse: true });
   const patch = {};
   for (const k of [

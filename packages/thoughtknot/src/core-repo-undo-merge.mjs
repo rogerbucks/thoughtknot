@@ -91,3 +91,14 @@ export function mergeField(field, { before, after, now }, out, { check = false, 
   }
   return canonicalJson(next);
 }
+
+/** The tags of a note are also kept in a list of their own, for search. */
+export function syncTags(db, ctx, row, patch) {
+  if (patch.properties_json === undefined) return;
+  const tags = (raw) => JSON.parse(raw || '{}').tags;
+  const now = tags(patch.properties_json) ?? [];
+  if (!Array.isArray(now) || canonicalJson(now) === canonicalJson(tags(row.properties_json) ?? [])) return;
+  db.prepare('DELETE FROM node_tags WHERE node_id = ?').run(row.id);
+  const add = db.prepare('INSERT OR IGNORE INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)');
+  for (const tag of now) add.run(row.id, String(tag), ctx.now);
+}

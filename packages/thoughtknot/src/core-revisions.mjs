@@ -200,6 +200,11 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
       current = [];
     };
 
+    // What a note held before a field was deleted is told apart from what it was given since, so the two never merge.
+    const fieldsGone = db.prepare("SELECT rev_id FROM revisions WHERE table_name = 'fields' AND op = 'delete'").pluck();
+    const cuts = fieldsGone.all();
+    const isCut = (from, to) => cuts.some((at) => at > from && at < to);
+
     for (const row of rows) {
       // Checks that were taken off, and notes that were put back, are followed by their own entry, so it stays whole.
       // So is a change of kind, which says what a titled group was before.
@@ -215,7 +220,7 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
       }
       const same = (name) => current[0][name] === row[name];
       const sameGroup = current.length > 0 && ['table_name', 'record_id', 'actor_kind', 'actor_id'].every(same);
-      if (!sameGroup) flush();
+      if (!sameGroup || isCut(current.at(-1).rev_id, row.rev_id)) flush();
       current.push(row);
     }
     flush();

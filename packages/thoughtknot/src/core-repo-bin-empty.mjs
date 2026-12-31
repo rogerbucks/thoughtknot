@@ -6,6 +6,7 @@ import path from 'node:path';
 import { itemsInBin } from './core-repo-bin-lists.mjs';
 import { namesOf, versionFinder } from './core-repo-bin-versions.mjs';
 import { EMPTIED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
+import { removeDeletedFields } from './core-repo-fields-kept.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision, purgeNodes } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
@@ -310,8 +311,9 @@ export function emptyBin(studioDb, { asAt, zoneDir, blobsDir }, rawCtx = {}) {
       const media = db.prepare('SELECT blob_id FROM node_blobs WHERE node_id = ?');
       const blobIds = new Set(nodes.flatMap((n) => media.all(n.id).map((r) => r.blob_id)));
       const files = filesNamedBy(db, nodes);
-      if (nodes.length > 0) {
-        withIndexes(db, nodes.length > 50, () => removeNodes(db, nodes, log));
+      if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => removeNodes(db, nodes, log));
+      const fields = removeDeletedFields(db, asAt, log);
+      if (nodes.length + fields > 0) {
         // The search index keeps words of removed rows until its parts are merged.
         db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')");
       }
@@ -319,7 +321,12 @@ export function emptyBin(studioDb, { asAt, zoneDir, blobsDir }, rawCtx = {}) {
       keepWaiting(db, [...waiting(db), ...files, ...blobs.files]);
       keepWaiting(db, blobs.held, MEDIA_HELD);
       const media_kept = blobs.held.filter((id) => blobIds.has(id)).length;
-      return { removed: going.length, kept: items.length - going.length, media_kept };
+      return {
+        removed: going.length,
+        kept: items.length - going.length,
+        media_kept,
+        ...(fields > 0 ? { fields } : {}),
+      };
     }).result;
     clearLog(studioDb.db);
   } finally {

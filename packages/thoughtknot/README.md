@@ -11,9 +11,13 @@ step). Active runtime dependencies are `@simplewebauthn/server` (`14.2.1`) and `
   Legacy JSON vaults (`research/` plain JSON, `private/` AES-256-GCM) migrate via `src/legacy-migrate.mjs`.
 - **Declarative Type & Field Registry (47 collections):** single source of truth across all 47 collections, including
   all 16 live Mission stores read/write (`glossary` included with read/write parity).
-- **Schema migrations (`001`–`006`):** `001_init.sql`, `002_node_tags.sql`, `003_nodes_fts_integrity.sql`,
-  `004_scale_indexes.sql`, `005_working_trust_tier.sql`, and `006_container_roles.sql`. Migrations record SHA-256
-  checksums in `vault_meta` and snapshot existing DBs before upgrading.
+- **Schema migrations (`001`–`007`):** `001_init.sql`, `002_node_tags.sql`, `003_nodes_fts_integrity.sql`,
+  `004_scale_indexes.sql`, `005_working_trust_tier.sql`, `006_container_roles.sql`, and `007_fields.sql`.
+  Migrations record SHA-256 checksums in `vault_meta` and snapshot existing DBs before upgrading.
+- **Fields (`fields`, `web/field-values.js`):** a value stays in `properties_json` on its note, under a key that never
+  changes. The `fields` table says what each key is called and how its values are read, so renaming a field or changing
+  its kind writes no note. The values of a deleted field are taken off the notes and kept
+  with the field (`src/core-repo-fields-kept.mjs`), and go for good when the bin is emptied.
 - **Canonical content model (`Content != Placement != Layout`):** separates reusable **Elements** (`role="element"`
   for notes, items, and media), **Containers-with-Layouts** (`role="container"` for topics, pages, sections, missions,
   groupings, and promoted notes with `default_layout`, `default_chrome`, and `nesting_style`), and **Lenses**

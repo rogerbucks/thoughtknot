@@ -2,11 +2,13 @@
 // differs now is reported, and the caller decides which version stays.
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
-import { applyFieldDiffs, canonicalJson, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
+import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
+import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, drawingOf, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
-import { changedParts, mergeField } from './core-repo-undo-merge.mjs';
+import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { withoutEnded } from './field-privacy.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
 
 const EDGE_SUBSTANTIVE_FIELDS = new Set(['from_id', 'to_id', 'kind', 'anchor_space', 'anchor_json', 'properties_json']);
@@ -33,6 +35,7 @@ export const TABLES = Object.freeze({
     versioned: true,
     stamped: true,
   },
+  fields: { pk: 'id', ends: [], node: 'id', versioned: true, stamped: true },
 });
 
 /** Written by the app with every change, so they say nothing about what the user did. */
@@ -41,7 +44,7 @@ const BY_THE_APP = new Set(['rev', 'updated_at', 'updated_by_kind', 'verified_at
 export const readRow = (db, table, id) =>
   db.prepare(`SELECT * FROM ${table} WHERE ${TABLES[table].pk} = ?`).get(id) || null;
 const isLive = (db, id) => readRow(db, 'nodes', id)?.deleted_at === null;
-const nameOf = (db, id) => readRow(db, 'nodes', id)?.title || 'Untitled';
+const nameOf = (db, id) => (readRow(db, 'nodes', id)?.title ?? readRow(db, 'fields', id)?.name) || 'Untitled';
 
 export const diffOf = (revision) => {
   const diff = JSON.parse(revision.diff_json);
@@ -75,6 +78,7 @@ function write(db, ctx, table, row, patch, { op = 'update', ...more } = {}) {
   const cols = Object.keys(all);
   const set = [...cols.map((c) => `${c} = ?`), ...(versioned ? ['rev = rev + 1'] : [])].join(', ');
   db.prepare(`UPDATE ${table} SET ${set} WHERE ${pk} = ?`).run(...cols.map((c) => all[c]), row[pk]);
+  moveWithField(db, table, row, patch);
   log(db, ctx, table, next, { op, diff: computeFieldDiffs(row, next, Object.keys(patch)), ...more });
 }
 
@@ -114,7 +118,7 @@ function show(db, ctx, table, row, entry) {
       throw new CannotUndo(`"${nameOf(db, row.parent_id)}" is now inside "${nameOf(db, row.child_id)}".`);
     }
   }
-  write(db, ctx, table, row, { deleted_at: null });
+  write(db, ctx, table, row, table === 'fields' ? comeBack(db, row) : { deleted_at: null });
 }
 
 function returnEffect(db, ctx, row) {
@@ -178,17 +182,6 @@ function checkBefore(db, ctx, revision, row, diff) {
   return { trust_status: 'official', verified_at: when || ctx.now };
 }
 
-/** The tags of a note are also kept in a list of their own, for search. */
-function syncTags(db, ctx, row, patch) {
-  if (patch.properties_json === undefined) return;
-  const tags = (raw) => JSON.parse(raw || '{}').tags;
-  const now = tags(patch.properties_json) ?? [];
-  if (!Array.isArray(now) || canonicalJson(now) === canonicalJson(tags(row.properties_json) ?? [])) return;
-  db.prepare('DELETE FROM node_tags WHERE node_id = ?').run(row.id);
-  const add = db.prepare('INSERT OR IGNORE INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)');
-  for (const tag of now) add.run(row.id, String(tag), ctx.now);
-}
-
 const holdsItems = (db, id) =>
   Boolean(db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1').get(id));
 
@@ -200,7 +193,7 @@ const leftCheckAlone = (db, revision, row, diff) =>
 
 function takeBackFields(db, ctx, revision, row, out) {
   const table = revision.table_name;
-  const diff = diffOf(revision);
+  const diff = withoutEnded(db, revision, diffOf(revision));
   const check = checkBefore(db, ctx, revision, row, diff);
   const clashes = [];
   const patch = takeBackPath(db, revision, row, diff, clashes);
@@ -223,6 +216,7 @@ function takeBackFields(db, ctx, revision, row, out) {
     out.why = `"${row.title || 'Untitled'}" holds items now.`;
   }
   if (Object.keys(patch).length === 0) return;
+  needFreeName(db, table, row, patch);
   if (TABLES[table].substantive) {
     if (check.trust_status === undefined && !leftCheckAlone(db, revision, row, diff)) {
       applyOfficialDemotion(row, patch, TABLES[table].substantive);
@@ -269,6 +263,7 @@ function takeBackRow(db, ctx, revision, out) {
   const mark = diff?.find((d) => d.path === '/deleted_at');
   if (op === 'insert' || mark?.after === null) {
     if (row.deleted_at) return;
+    if (op === 'insert' || ctx.actorKind !== 'human') needUnused(db, table, row);
     refuseOthers(db, ctx, table, id, revision.rev_id);
     hide(db, ctx, table, row);
   } else if (op === 'delete') {

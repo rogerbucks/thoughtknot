@@ -143,7 +143,7 @@ engine, migrations, backup CLI, and tests check each change for you.
     `temp_store = MEMORY`, `mmap_size = 0`, `secure_delete = ON`). Its key lives only in RAM while unlocked via
     `PrivateKeyRing`; clean lock/close verifies `wal_checkpoint(TRUNCATE)` before zeroizing `-wal` and `-shm` sidecars
     (`zeroizeSidecars`). Tier 1 never crosses MCP or cloud tools.
-- **Version every schema change:** Add numbered `.sql` files under `packages/thoughtknot/src/migrations/` (`001`–`006`)
+- **Version every schema change:** Add numbered `.sql` files under `packages/thoughtknot/src/migrations/` (`001`–`007`)
   and run them through `applyMigrations` in
   [packages/thoughtknot/src/sqlite-migrations.mjs](../../packages/thoughtknot/src/sqlite-migrations.mjs). Migrations
   enforce SHA-256 checksum drift detection in `vault_meta` and create pre-migration encrypted `VACUUM INTO` snapshots
