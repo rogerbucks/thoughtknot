@@ -93,17 +93,18 @@ function halved(branches) {
 /**
  * The branches on both sides of the middle, each `{ id, also, under }` with in `also` the links that are not a branch.
  * Without a `centre` the note itself is in the middle, and what nothing links to is next to it. `far` is how many steps
- * to go, or 0 for all. `apart` are the ones that have no way to the middle, and `farther` the ones that are too far.
+ * to go from an item in the middle, or 0 for all. `apart` are the ones that have no way to the middle, and `farther` the ones that are too far.
  */
 export function mindOf({ ids, arrows, centre = null, far = 0 }) {
   const [out, into] = [listsOf(arrows, 'from', 'to'), listsOf(arrows, 'to', 'from')];
+  const knots = knotsOf(ids, arrows);
   const placed = new Map();
   const used = new Set();
   /** Goes on from these, step by step, along the lists that `along` gives. */
   const grow = (from, along) => {
     for (const id of from) {
       const at = placed.get(id);
-      if (far > 0 && at.deep >= far) continue;
+      if (centre && far > 0 && at.deep >= far) continue;
       for (const { to, side, arrow } of along(id, at)) {
         if (placed.has(to)) continue;
         placed.set(to, { deep: at.deep + 1, up: id, side: side ?? at.side });
@@ -125,10 +126,12 @@ export function mindOf({ ids, arrows, centre = null, far = 0 }) {
     const tops = ids.filter((id) => !into.has(id));
     tops.forEach(root);
     grow(tops, (id) => outward(id));
-    // The rest only go round, so the first of each round starts it.
-    for (const id of ids) if (!placed.has(id)) grow([(root(id), id)], (one) => outward(one));
+    // The rest go round or follow a round, so the first of each round that nothing else leads to starts it.
+    const left = arrows.filter(({ from, to }) => !placed.has(from) && knots.get(from) !== knots.get(to));
+    const isLed = new Set(left.map(({ to }) => knots.get(to)));
+    const starts = ids.filter((id) => knots.has(id) && !isLed.has(knots.get(id)));
+    for (const id of starts) if (!placed.has(id)) grow([(root(id), id)], (one) => outward(one));
   }
-  const knots = knotsOf(ids, arrows);
   const isRound = ({ from, to }) => knots.has(from) && knots.get(from) === knots.get(to);
   const also = new Map();
   const closing = [];

@@ -212,9 +212,13 @@ function linkAll(ctx, pairs) {
   return saveMany(ctx, save, say('linked', { from: side(0), to: side(1) }));
 }
 
-function unlink(ctx, edge) {
-  const save = () => ctx.userApi()(`${ctx.coreBase()}/edges/${encodeURIComponent(edge.id)}`, { method: 'DELETE' });
-  const [from, to] = [edge.from_id, edge.to_id].map((id) => nameOf(nodeOf(ctx, id)));
+/** Takes away the links from one item to another as one step. They show as one line, whatever their kinds are. */
+function unlink(ctx, edges) {
+  const save = async () => {
+    for (const { id } of edges)
+      await ctx.userApi()(`${ctx.coreBase()}/edges/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  };
+  const [from, to] = [edges[0].from_id, edges[0].to_id].map((id) => nameOf(nodeOf(ctx, id)));
   return saveMany(ctx, save, say('gone', { from, to }));
 }
 
@@ -287,9 +291,9 @@ export function linkRows(ctx, body, { el, node, from, run }) {
     row('to', say('linkTo'), () => chooseItem(ctx, body, { title, key: 'link-to', can, run: link }));
   }
   for (const other of beside)
-    for (const edge of linksBetween(ctx, node.id, other.id)) {
-      const word = edge.from_id === node.id ? 'unlink' : 'unlinkFrom';
-      row(`off-${edge.id}`, say(word, { name: nameOf(other) }), () => run(() => unlink(ctx, edge)));
+    for (const [from, edges] of Map.groupBy(linksBetween(ctx, node.id, other.id), (edge) => edge.from_id)) {
+      const word = from === node.id ? 'unlink' : 'unlinkFrom';
+      row(`off-${edges[0].id}`, say(word, { name: nameOf(other) }), () => run(() => unlink(ctx, edges)));
     }
 }
 

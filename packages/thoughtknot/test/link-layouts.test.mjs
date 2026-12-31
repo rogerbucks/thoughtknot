@@ -27,6 +27,15 @@ test('with the note in the middle every item is on a branch, once', () => {
   assert.deepEqual([mind.apart, mind.farther], [[], []]);
 });
 
+test('what follows a loop is on its branch, and the note in the middle shows every step', () => {
+  const after = mindOf({ ids: [...'cabd'], arrows: arrows('ab ba ac de ed'), far: 1 });
+  assert.deepEqual([text(after.end), text(after.start)], ['a(c b)', 'd']);
+  const two = mindOf({ ids: [...'cdab'], arrows: arrows('ab ba ac cd dc') });
+  assert.equal(text([...two.end, ...two.start]), 'a(c(d) b)');
+  const all = mindOf({ ids: [...'abcd'], arrows: arrows('ab bc bd'), far: 1 });
+  assert.equal(text([...all.end, ...all.start]), 'a(b(c d))');
+});
+
 test('with an item in the middle, what links to it is on one side and what it links to on the other', () => {
   const ids = [...'abcdefgh'];
   const links = arrows('ab bc cd xa ea fe gb'.replace('xa ', ''));
@@ -164,6 +173,16 @@ test('the menu of an item links it, takes a link away and puts it in the middle'
   assert.deepEqual(fx.links(), ['corn jobs', 'peas beans']);
   await fx.undo();
   assert.deepEqual(fx.links(), ['beans corn', 'corn jobs', 'peas beans']);
+  fx.repo.createEdge({ id: 'again', from_id: 'beans', to_id: 'corn', kind: 'supports' });
+  await fx.reload();
+  await fx.menu('corn');
+  assert.equal(fx.all().filter((el) => /^Take away the link from beans/.test(el._text ?? '')).length, 1);
+  await fx.press('item-links-off-beans>corn');
+  await rest();
+  const kept = "SELECT id FROM edges WHERE deleted_at IS NULL AND from_id = 'beans' AND to_id = 'corn'";
+  assert.equal(fx.db.db.prepare(kept).all().length, 0, 'both kinds go');
+  await fx.undo();
+  assert.equal(fx.db.db.prepare(kept).all().length, 2, 'and one Undo brings both back');
   await fx.menu('beans', 'item-links-middle');
   assert.equal(fx.options().centre, 'beans');
   assert.deepEqual(fx.ids('tk-mind-middle'), ['beans']);
@@ -181,6 +200,8 @@ test('the menu of an item links it, takes a link away and puts it in the middle'
   await rest();
   assert.equal(fx.options().centre, null);
   assert.equal(fx.has('tk-mind-note')[0]._text, fx.repo.getNode('garden').title);
+  assert.equal(fx.options().far, 1);
+  assert.deepEqual(fx.has('tk-tree-also'), [], 'every step shows, so no link is told in words');
 });
 
 test('the panel of the layout chooses the middle too', async (t) => {
