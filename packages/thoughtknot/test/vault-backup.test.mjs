@@ -264,4 +264,13 @@ test('without the key file, private notes are not backed up over the older copie
   const args = ['--vault', vaultRoot, '--backup-dir', backupDir, '--keep', '1', '--quiet'];
   assert.equal(runBackupCli(args), 1);
   assert.deepEqual(fs.readdirSync(backupDir), [good.snapshot]);
+
+  // An older vault, with a sealed file for each note and no database.
+  fs.rmSync(path.join(vaultRoot, 'private.sqlite'));
+  assert.equal(runDualTierBackup({ vaultRoot, backupDir }).results.private.reason, 'private.sqlite not found');
+  const notes = path.join(vaultRoot, 'private', 'items');
+  fs.mkdirSync(notes, { recursive: true });
+  fs.writeFileSync(path.join(notes, 'n1.sealed.json'), '{}');
+  assert.equal(runDualTierBackup({ vaultRoot, backupDir }).results.private.keyMissing, true);
+  assert.equal(runBackupCli(args), 1);
 });

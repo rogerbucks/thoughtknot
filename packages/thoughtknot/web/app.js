@@ -1778,6 +1778,8 @@ el.btnVaultLock.onclick = async () => {
     await loadZone();
     return;
   }
+  // The file may have been put back since the last look.
+  if (state.privateStatus.keyMissing) await refreshStatus();
   if (state.privateStatus.keyMissing) return void setStatus(state.privateStatus.keyMissing);
   el.vaultRecovery.hidden = true;
   setVaultError('');

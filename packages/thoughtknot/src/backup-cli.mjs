@@ -130,13 +130,13 @@ export function runDualTierBackup({
   // Tier 1: private.sqlite (locked ciphertext backup + wrapped .vault-key.json — zero passphrase required).
   const privatePath = path.join(absVault, 'private.sqlite');
   const privateWal = `${privatePath}-wal`;
-  if (!fs.existsSync(privatePath)) {
-    results.private = { skipped: true, reason: 'private.sqlite not found' };
-  } else if (fs.existsSync(privateWal) && fs.statSync(privateWal).size > 0) {
+  if (fs.existsSync(privatePath) && fs.existsSync(privateWal) && fs.statSync(privateWal).size > 0) {
     results.private = { skipped: true, reason: 'private.sqlite has active WAL (unlocked); lock cleanly before backup' };
   } else if (isPrivateKeyMissing(absVault)) {
     // A copy without the key can't be opened, and it would push out the older ones that can.
     results.private = { skipped: true, keyMissing: true, reason: 'the key file of the private notes is missing' };
+  } else if (!fs.existsSync(privatePath)) {
+    results.private = { skipped: true, reason: 'private.sqlite not found' };
   } else {
     const snapName = `private-${stamp}`;
     const { manifest } = createVaultBackup({

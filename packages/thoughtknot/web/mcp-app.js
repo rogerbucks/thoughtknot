@@ -3176,6 +3176,8 @@
           await refreshHostStatus();
           return;
         }
+        // The file may have been put back since the last look.
+        if (hostState.privateStatus.keyMissing) await refreshHostStatus();
         if (hostState.privateStatus.keyMissing) return void setStatus(hostState.privateStatus.keyMissing);
         setVaultErr('');
         if (el.hostVaultRecovery) el.hostVaultRecovery.hidden = true;
