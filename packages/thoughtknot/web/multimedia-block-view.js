@@ -338,6 +338,7 @@ export function renderUnifiedMultimediaBody({
     for (const mapNode of mapChips) {
       const chip = mk(doc, 'button', 'tk-map-chip', `🗺️ ${mapNode.title || mapNode.id}`);
       chip.type = 'button';
+      chip.dataset.names = mapNode.id;
       chip.onclick = (ev) => {
         ev.stopPropagation();
         callbacks.onJumpToNode?.(mapNode.id);

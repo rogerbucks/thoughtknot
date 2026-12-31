@@ -1,0 +1,318 @@
+/* How a note looks (#3380). A theme gives a note its own colours, by the same names as the app's themes, so all that is in
+ * it follows. They are in `mission-theme.css`. The app's own bars and menus stay as they are. Which look goes where is in `note-theme.js`. */
+
+.has-theme {
+  /* These are worked out where they are set, so a theme sets them again. */
+  --bg: var(--tk-base);
+  --panel: var(--tk-card);
+  --well: var(--tk-well);
+  --border: var(--tk-border);
+  --text: var(--tk-ink);
+  --muted: var(--tk-muted);
+  --accent: var(--tk-brand);
+  --ok: var(--tk-ok);
+  --warn: var(--tk-warn);
+  --danger: var(--tk-risk);
+  background-color: var(--tk-base);
+  color: var(--tk-ink);
+}
+
+.look-chalk {
+  background-image:
+    radial-gradient(120% 60% at 20% 10%, color-mix(in srgb, var(--tk-ink) 5%, transparent), transparent 60%),
+    radial-gradient(90% 50% at 85% 80%, color-mix(in srgb, var(--tk-ink) 4%, transparent), transparent 60%);
+}
+
+.look-notebook {
+  background-image: repeating-linear-gradient(
+    transparent 0 27px,
+    color-mix(in srgb, var(--look-blue) 12%, transparent) 27px 28px
+  );
+  background-attachment: local;
+}
+
+.look-blueprint {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--tk-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--tk-ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: local;
+}
+
+/* Each item starts from the plain look, or it would take the changes of the item that it is in. */
+.tk-note-screen [data-node-id] {
+  --look-head: initial;
+  --look-head-size: initial;
+  --look-body: initial;
+  --look-body-size: initial;
+  --look-tint: var(--look-blue);
+}
+
+.tk-note-screen [data-look-head-color='pink'] {
+  --look-head: var(--look-pink);
+}
+
+.tk-note-screen [data-look-head-color='yellow'] {
+  --look-head: var(--look-yellow);
+}
+
+.tk-note-screen [data-look-head-color='green'] {
+  --look-head: var(--look-green);
+}
+
+.tk-note-screen [data-look-head-color='blue'] {
+  --look-head: var(--look-blue);
+}
+
+.tk-note-screen [data-look-head-color='violet'] {
+  --look-head: var(--look-violet);
+}
+
+.tk-note-screen [data-look-head-size='0.85'] {
+  --look-head-size: 0.85;
+}
+
+.tk-note-screen [data-look-head-size='1.25'] {
+  --look-head-size: 1.25;
+}
+
+.tk-note-screen [data-look-head-size='1.6'] {
+  --look-head-size: 1.6;
+}
+
+.tk-note-screen [data-look-body-color='pink'] {
+  --look-body: var(--look-pink);
+}
+
+.tk-note-screen [data-look-body-color='yellow'] {
+  --look-body: var(--look-yellow);
+}
+
+.tk-note-screen [data-look-body-color='green'] {
+  --look-body: var(--look-green);
+}
+
+.tk-note-screen [data-look-body-color='blue'] {
+  --look-body: var(--look-blue);
+}
+
+.tk-note-screen [data-look-body-color='violet'] {
+  --look-body: var(--look-violet);
+}
+
+.tk-note-screen [data-look-body-size='0.85'] {
+  --look-body-size: 0.85;
+}
+
+.tk-note-screen [data-look-body-size='1.25'] {
+  --look-body-size: 1.25;
+}
+
+.tk-note-screen [data-look-body-size='1.6'] {
+  --look-body-size: 1.6;
+}
+
+.tk-note-screen [data-look-box-color='pink'] {
+  --look-tint: var(--look-pink);
+}
+
+.tk-note-screen [data-look-box-color='yellow'] {
+  --look-tint: var(--look-yellow);
+}
+
+.tk-note-screen [data-look-box-color='green'] {
+  --look-tint: var(--look-green);
+}
+
+.tk-note-screen [data-look-box-color='violet'] {
+  --look-tint: var(--look-violet);
+}
+
+.tk-note-screen :is(.tk-element-title, .tk-container-title) {
+  color: var(--look-head, var(--tk-ink));
+  font-size: calc(1em * var(--look-head-size, 1));
+}
+
+.tk-note-screen .is-group > .tk-container-head > .tk-container-title {
+  color: var(--look-head, var(--tk-ink));
+  font-size: calc(18px * var(--look-head-size, 1));
+  line-height: 1.55;
+}
+
+.tk-note-screen :is(.tk-md-h1, .tk-md-h2, .tk-md-h3) {
+  color: var(--look-head, var(--tk-ink));
+}
+
+.tk-note-screen .tk-md-h1 {
+  font-size: calc(1.28em * var(--look-head-size, 1));
+}
+
+.tk-note-screen .tk-md-h2 {
+  font-size: calc(1.14em * var(--look-head-size, 1));
+}
+
+.tk-note-screen .tk-md-h3 {
+  font-size: calc(1.04em * var(--look-head-size, 1));
+}
+
+.tk-note-screen .tk-md {
+  color: var(--look-body, var(--tk-ink));
+  font-size: calc(13px * var(--look-body-size, 1));
+}
+
+.tk-note-screen .tk-note-page .tk-md {
+  font-size: calc(16px * var(--look-body-size, 1));
+}
+
+/* A colour rule of the note goes over the fill, because it says something. */
+.tk-note-screen :is(.tk-element, .tk-container:not(.is-root, .chrome-unbounded)) {
+  &[data-look-box-fill='none']:not(.tk-r-tint) {
+    background: none;
+  }
+
+  &[data-look-box-fill='plain'] {
+    background-color: color-mix(in srgb, var(--look-tint) 9%, var(--tk-card));
+  }
+
+  &[data-look-box-fill='stripes']:not(.tk-r-tint) {
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--look-tint) 14%, transparent) 0 10px,
+      transparent 10px 20px
+    );
+  }
+
+  &[data-look-box-fill='hatch']:not(.tk-r-tint) {
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--look-tint) 26%, transparent) 0 1px,
+      transparent 1px 7px
+    );
+  }
+
+  &[data-look-box-fill='dots']:not(.tk-r-tint) {
+    background-image: radial-gradient(color-mix(in srgb, var(--look-tint) 28%, transparent) 1.5px, transparent 2px);
+    background-size: 12px 12px;
+  }
+
+  &[data-look-box-fill='grid']:not(.tk-r-tint) {
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--look-tint) 20%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--look-tint) 20%, transparent) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+
+  &[data-look-box-corners='square'] {
+    border-radius: 0;
+  }
+
+  &[data-look-box-edge='none'] {
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  &[data-look-box-edge='strong'] {
+    border-color: var(--look-tint);
+    box-shadow: inset 0 0 0 1px var(--look-tint);
+  }
+}
+
+/* The panels */
+.tk-look-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.tk-look-head .tk-nb {
+  color: var(--tk-brand);
+  font-size: 14px;
+}
+
+.tk-note-screen .tk-look-set {
+  flex-wrap: wrap;
+}
+
+.tk-note-screen .tk-look-set .tk-nm-row {
+  flex: 1 1 72px;
+  width: auto;
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.tk-look-set.is-dots {
+  margin: 0 4px;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.tk-look-dot {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--tk-line);
+  border-radius: 50%;
+  background: var(--look-dot, var(--tk-ink));
+}
+
+.tk-look-dot[data-color='pink'] {
+  --look-dot: var(--look-pink);
+}
+
+.tk-look-dot[data-color='yellow'] {
+  --look-dot: var(--look-yellow);
+}
+
+.tk-look-dot[data-color='green'] {
+  --look-dot: var(--look-green);
+}
+
+.tk-look-dot[data-color='blue'] {
+  --look-dot: var(--look-blue);
+}
+
+.tk-look-dot[data-color='violet'] {
+  --look-dot: var(--look-violet);
+}
+
+.tk-nb[aria-pressed='true'] .tk-look-dot {
+  outline: 2px solid var(--tk-ink);
+  outline-offset: 2px;
+}
+
+.tk-look-themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.tk-look-sample {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 32px;
+  margin-inline-end: 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 6px;
+  background-color: var(--tk-base);
+  color: var(--tk-ink);
+  font-weight: 600;
+}
+
+.is-painting .tk-tree-host [data-node-id] * {
+  cursor: copy;
+}
+
+/* On a phone the bar has no room for it, so there it is in the panel only. */
+@container note-screen (max-width: 700px) {
+  .tk-note-item [data-k='item-paint'] {
+    display: none;
+  }
+
+  .tk-note-screen .tk-note-item:not(.is-foot) .tk-nb {
+    min-width: 46px;
+    padding: 2px 4px;
+  }
+}

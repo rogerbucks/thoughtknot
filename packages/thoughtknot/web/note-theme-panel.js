@@ -1,0 +1,201 @@
+// The panels for how things look (#3380): the theme of a note with its roles, and the style of an item. Only what differs
+// from the look around it is stored. Choosing what the theme already gives takes the change away again.
+
+import { setOptions, optionsOf } from './note-options.js';
+import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
+import { elOf, placeNow, sizable } from './note-screen-size.js';
+import { lookAround, saveStyle } from './note-theme.js';
+import { ROLES, THEMES, changed, lookFrom, ownOf } from './note-theme-values.js';
+import { isPainting, togglePainter } from './note-theme-painter.js';
+
+const NEEDS_COLOUR = ['plain', 'stripes', 'hatch', 'dots', 'grid'];
+const isShown = (key, look) =>
+  key !== 'box.color' || NEEDS_COLOUR.includes(look['box.fill']) || look['box.edge'] === 'strong';
+
+/** A colour is a dot in the colours of the theme that it will show in, with its name for a screen reader. */
+function colourButton(doc, { key, value, label, pressed, run }) {
+  const button = barButton(doc, { key, label, pressed, run });
+  const dot = mk(doc, 'span', 'tk-look-dot');
+  dot.dataset.color = value;
+  button.append(dot);
+  return button;
+}
+
+/** One thing to set, with a way back when it was changed by hand. */
+function setRow(doc, { key, set, now, isChanged, theme, save }) {
+  const [label, choices] = set;
+  const head = mk(doc, 'div', 'tk-look-head');
+  head.append(menuHeading(doc, isChanged ? `${label}, changed` : label));
+  if (isChanged) {
+    head.append(
+      barButton(doc, {
+        key: `style-${key}-back`,
+        label: `${label}: back to the theme`,
+        text: 'Undo change',
+        run: () => save({ [key]: null }),
+      }),
+    );
+  }
+  const isColour = key.endsWith('.color');
+  const row = mk(doc, 'div', `tk-nm-seg tk-look-set${isColour ? ' is-dots' : ''}`);
+  if (isColour && theme) row.classList.add('has-theme', `look-${theme}`);
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', label);
+  for (const [value, name] of choices) {
+    const one = { key: `style-${key}-${value}`, label: name, run: () => save({ [key]: value }) };
+    row.append(
+      isColour
+        ? colourButton(doc, { ...one, value, pressed: now === value })
+        : menuRow(doc, { ...one, checked: now === value }),
+    );
+  }
+  return [head, row];
+}
+
+/** The tabs of the roles, and what can be set for the one that is open. */
+function fillRoles(ctx, body, { base, own, theme, save, again }) {
+  const { doc, local } = ctx;
+  const look = { ...base, ...own };
+  local.styleRole ??= 'head';
+  const strip = mk(doc, 'div', 'tk-nm-seg');
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', 'What to change');
+  for (const [role, { name }] of Object.entries(ROLES)) {
+    const run = () => {
+      local.styleRole = role;
+      again();
+    };
+    strip.append(menuRow(doc, { key: `style-${role}`, label: name, checked: local.styleRole === role, run }));
+  }
+  body.append(strip);
+  const keep = (change) =>
+    save(Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value === base[key] ? null : value])));
+  for (const [name, set] of Object.entries(ROLES[local.styleRole].sets)) {
+    const key = `${local.styleRole}.${name}`;
+    if (!isShown(key, look)) continue;
+    body.append(...setRow(doc, { key, set, theme, now: look[key], isChanged: Object.hasOwn(own, key), save: keep }));
+  }
+}
+
+const refill = (ctx, panel, fill) => {
+  const { doc, screen } = ctx;
+  const body = screen.body[panel];
+  keepFocus(doc, body, () => {
+    body.textContent = '';
+    fill(body);
+  });
+  screen.panels.holdFocus();
+};
+
+/** The theme of the open note, and what the user changed for its headings, words and boxes. */
+function fillTheme(ctx) {
+  const { doc, local } = ctx;
+  const id = local.activeContainerId;
+  const { theme, roles, allRoles } = optionsOf(ctx, id);
+  const set = (change) => setOptions(ctx, id, () => change);
+  refill(ctx, 'theme', (body) => {
+    const list = mk(doc, 'div', 'tk-look-themes');
+    for (const [key, name] of [[null, 'Plain'], ...Object.entries(THEMES).map(([one, { name }]) => [one, name])]) {
+      const row = menuRow(doc, {
+        key: `theme-${key ?? 'plain'}`,
+        label: name,
+        checked: theme === key,
+        run: () => set({ theme: key }),
+      });
+      const sample = mk(doc, 'span', `tk-look-sample${key ? ` has-theme look-${key}` : ''}`, 'Aa');
+      sample.setAttribute('aria-hidden', 'true');
+      row.prepend(sample);
+      list.append(row);
+    }
+    body.append(list, menuHeading(doc, 'Change in this note'));
+    const save = (change) => set({ roles: changed(allRoles, change) });
+    fillRoles(ctx, body, {
+      base: lookFrom({ theme, roles: {} }),
+      own: roles,
+      theme,
+      save,
+      again: () => fillTheme(ctx),
+    });
+    if (Object.keys(roles).length > 0) {
+      const run = () => set({ roles: {} });
+      body.append(
+        menuRow(doc, { key: 'theme-reset', label: 'Back to the theme', hint: 'all changes in this note', run }),
+      );
+    }
+  });
+}
+
+/** The row in the options of a note that opens its theme. */
+export function themeRow(ctx, body) {
+  const { doc, screen, local } = ctx;
+  const { theme, roles } = optionsOf(ctx, local.activeContainerId);
+  const more = Object.keys(roles).length > 0 ? ', changed' : '';
+  const run = () => {
+    screen.fill.theme = () => fillTheme(ctx);
+    screen.panels.open('theme', ctx.hostEl.querySelector('[data-panel="options"][aria-expanded="true"]'));
+  };
+  body.append(
+    menuRow(doc, { key: 'look-theme', label: 'Theme', hint: `${THEMES[theme]?.name ?? 'Plain'}${more}`, run }),
+  );
+}
+
+function fillStyle(ctx, what) {
+  const { doc } = ctx;
+  const el = elOf(ctx, what);
+  if (!el) return;
+  const around = lookAround(ctx, el);
+  const own = ownOf(placeNow(ctx, what.from, what.nodes[0].id));
+  const save = async (change) => {
+    try {
+      await ctx.asStep(() => saveStyle(ctx, { what, el: elOf(ctx, what) }, change));
+    } catch (err) {
+      ctx.setStatus(`That was not changed. ${err.message}`);
+    }
+    fillStyle(ctx, what);
+  };
+  refill(ctx, 'style', (body) => {
+    fillRoles(ctx, body, { base: lookFrom(around), own, theme: around.theme, save, again: () => fillStyle(ctx, what) });
+    if (what.nodes.length === 1) {
+      const run = () => {
+        ctx.screen.panels.close();
+        togglePainter(ctx, { style: own });
+      };
+      body.append(menuRow(doc, { key: 'style-paint', label: 'Copy to other items', hint: 'then press them', run }));
+    }
+    if (Object.keys(own).length > 0) {
+      const run = () => save(null);
+      body.append(
+        menuRow(doc, { key: 'style-reset', label: 'Back to the theme', hint: 'all changes to this item', run }),
+      );
+    }
+  });
+}
+
+/** The buttons in the bar of an item. A row of a table has no style of its own, and an assistant has no say in it. */
+export function styleButtons(ctx, el) {
+  const { doc, screen } = ctx;
+  const it = sizable(ctx, el);
+  if (!it) return [];
+  const { what } = it;
+  screen.fill.style = () => fillStyle(ctx, what);
+  return [
+    panelButton(screen, doc, 'item-style', 'style', { label: 'Style', text: 'Style', iconName: 'style' }),
+    barButton(doc, {
+      key: 'item-paint',
+      label: 'Copy this style to other items',
+      iconName: 'painter',
+      pressed: isPainting(ctx),
+      run: () => togglePainter(ctx, { style: ownOf(placeNow(ctx, what.from, what.nodes[0].id)) }),
+    }),
+  ];
+}
+
+/** The same panel for several items that are selected. */
+export function styleRow(ctx, body, what) {
+  const { doc, screen, ui } = ctx;
+  const run = () => {
+    screen.fill.style = () => fillStyle(ctx, what);
+    screen.panels.open('style', ui.itemBar.querySelector('[aria-expanded="true"]'));
+  };
+  body.append(menuRow(doc, { key: 'pick-style', label: 'Style', run }));
+}
