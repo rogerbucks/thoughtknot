@@ -123,3 +123,21 @@ test('EnvKeyProvider and MacOsKeychainProvider supply and persist 32-byte Tier 2
   const fetched = kc.getMasterKey();
   assert.deepEqual(fetched, created);
 });
+
+test('a missing key file is said, and never replaced by a new one while there are private notes', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-key-missing-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const ring = new PrivateKeyRing(path.join(root, 'private'), { autoLockMs: 0 });
+  const { recoveryKey } = ring.init('a long passphrase');
+  ring.lock();
+  fs.writeFileSync(path.join(root, 'private.sqlite'), 'sealed');
+  const kept = fs.readFileSync(ring.metaPath);
+  fs.rmSync(ring.metaPath);
+
+  const isSaid = { code: 'precondition', message: /key file is missing/ };
+  assert.throws(() => ring.init('another passphrase'), isSaid);
+  await assert.rejects(ring.initAsync('another passphrase'), isSaid);
+  assert.equal(ring.isInitialised(), false);
+  fs.writeFileSync(ring.metaPath, kept);
+  assert.equal(ring.unlockWithRecoveryKey(recoveryKey).unlocked, true);
+});

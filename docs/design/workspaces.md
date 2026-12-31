@@ -1,6 +1,6 @@
 ---
 title: 'Several workspaces: one for each purpose, with a wall between them'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Not built
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built and switched off
 issue: '#3553, #3542, #3457, #3506'
 scope: what a workspace is, opening and switching, keys, assistants, links, moving notes, workflow, backup and updates, closing, and how today's notes become the first one
 ---
@@ -68,7 +68,13 @@ The rules that the rest depends on.
 5. **Live updates are sent only to windows on the same workspace.**
 6. **Private data never reaches an assistant or a cloud tool.** The name of a workspace with only private notes is private data
    too.
-7. **Only a signed-in browser counts as the user.** The app pane inside Antigravity counts as an assistant.
+7. **Only a signed-in browser counts as the user** for the wall: who may use which workspace, private notes, keys, workflow, and
+   making, archiving, copying or moving. For these, the app pane inside Antigravity counts as an assistant. In a workspace that
+   Antigravity was given, a click in the pane keeps the rights that it has today, such as reminders, drafts, Undo and the Bin.
+8. **The browser is the weak side.** All workspaces have one address and one sign-in, so a harmful script that got into one page
+   could ask for another workspace. The page's security token is therefore tied to its code, and a request with the token of
+   another is refused. That stops mistakes, not a script that fetches a new page. A separate address for each workspace
+   (`CODE.localhost`) would stop that too. Step 2 tries it in Safari and Chrome, with passkeys, and decides before links are made.
 
 ## Opening and switching _(Proposed)_
 
@@ -82,7 +88,8 @@ The rules that the rest depends on.
 - `/app` without a code opens the first workspace, because every such link was made there. The home page opens the last one used.
 - An unknown code says so. The page itself is the same for every code. Names come only after sign-in.
 - The browser's tab shows "ThoughtKnot" and the symbol, never the name, because a browser may copy its history to a cloud.
-- **What the browser keeps is filed under the code.** Private typing is never kept there in plain text.
+- **What the browser keeps is filed under the code,** the page cache of the web app (service worker) included. That cache is
+  cleared when private notes lock. Private typing is never kept there in plain text.
 - **There is no search across workspaces.** That is the price of the wall. See "Waiting for Roger".
 
 ### Private notes
@@ -128,7 +135,9 @@ Today one key in the Keychain opens the research database. Every new workspace g
   until its recovery key is saved, every new workspace says "Can't be opened on another Mac yet. **Save key**", and its backups
   don't count as good. Making a workspace is never interrupted for it.
 - The key is shown in the signed-in browser after the passkey is asked for again, or in Terminal as today. It is never shown in
-  the Antigravity pane. The user types one part back to confirm.
+  the Antigravity pane. The user types one part back to confirm. The passkey check is a new one, for this request alone, with
+  touch or the password. The answer is never cached or logged, and leaves the screen after a minute. Someone who signed in with
+  the access code alone uses Terminal.
 - The two recovery keys have different names and a short check mark, so they can't be mistaken for each other.
 - **The app key has an id,** written in the list and in every wrap. Only the web app makes it, under a lock, once, and never over
   one that is there. "Can't read the Keychain" is not "there is no key".
@@ -150,9 +159,13 @@ Today one key in the Keychain opens the research database. Every new workspace g
   its name in its private database and nowhere else. Until unlocked it shows as "Locked workspace 2", with its colour and symbol.
 - **Only the web app writes it,** to a new file that is swapped in. The last good copy is kept. All other programs only read it,
   and check a workspace's state before they open it and before each write.
+- **The list is sealed with a key made from the app key.** A list that was changed by hand, access included, opens the repair
+  screen and gives nobody a workspace.
 - **A missing list is not a first start.** A mark in the first workspace's database says that a list was made. If the mark is
   there and the list isn't, or it is damaged, the repair screen opens and no assistant gets anything.
 - The list can be made again from the file in each folder, which has the code and state. That gives no assistant access.
+- **If the app key and its recovery key are both lost,** the user can let the app make a new app key. The first workspace then
+  works again, because it has its own key. The others stay shut until the old recovery key is found.
 - Two folders with the same code are never both opened. The app shows both dates and asks which one to use.
 
 **States:** being made, ready, archived, being updated, being restored, needs repair. Anything that runs (a request, a watcher, a
@@ -328,7 +341,7 @@ All of it stays switched off until step 9. Steps 1 to 5 show nothing.
 | Step | What |
 |---|---|
 | 1 | The list, states, holds, opening without creating, keys |
-| 2 | A bundle for each, the code in every path and link, live updates kept apart |
+| 2 | A bundle for each, the code in every path and link, one address or one for each, live updates kept apart |
 | 3 | Assistants: secrets, tokens, `in`, the router |
 | 4 | Backup, restore, install, going back. Mail and alert settings filed by code, and only then watchers |
 | 5 | **Adversarial review of the built change** |
@@ -346,7 +359,7 @@ If time runs out, step 7 goes to the next ship first. Then workflow: assistants 
   tool, live update, log, error and export of one is called, and fails if anything of the other is in it. A new route or tool that
   isn't in the test fails it.
 - An assistant with one workspace gets the same answers, to the letter, before and after a second is made.
-- Back up, clear the Keychain and the folder, and restore with only the recovery key.
+- Back up, clear the Keychain and the folder, and restore with only the recovery key. Private notes too (#3568).
 - The version before Ship 10 started on settings from after it, where it also saves a setting.
 - A missing folder, database, key file and list. None of them makes a new one.
 - A crash after each step of making, copying and restoring.

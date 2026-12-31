@@ -3,6 +3,7 @@
 import { mergeFields, tryMerge } from './core-repo-field-merge.mjs';
 import { setFieldValues } from './core-repo-field-values.mjs';
 import { changeField, createField, deleteField, listFields, putBackField, tryKind } from './core-repo-fields.mjs';
+import { makeTable } from './core-repo-tables.mjs';
 import { decodeRouteParam } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -14,6 +15,10 @@ async function readBody(req) {
 }
 
 export async function handleCoreFieldRoutes({ req, res, method, rest, url, studioDb, repo, actorCtxFrom }) {
+  if (rest === '/tables' && method === 'POST') {
+    const body = await readBody(req);
+    return (void sendJson(res, 201, makeTable(repo, body, actorCtxFrom(req, body))), true);
+  }
   if (rest !== '/fields' && !rest.startsWith('/fields/')) return false;
   const send = (body, status = 200) => (void sendJson(res, status, body), true);
   if (rest === '/fields' && method === 'GET') {

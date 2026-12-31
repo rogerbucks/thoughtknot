@@ -26,6 +26,18 @@ export function versionsOf(db, node) {
     .all(...ids, ...names);
 }
 
+/** The live comments on an item, and the replies to a comment (#3453). They go with it, and come back with it. */
+export function commentsOn(db, node) {
+  const { ids } = namesOf(node);
+  const some = ids.map(() => '?').join(', ');
+  return db
+    .prepare(
+      `SELECT * FROM nodes WHERE kind = 'comments' AND deleted_at IS NULL AND id <> ?
+         AND (json_extract(content_json, '$.itemId') IN (${some}) OR json_extract(content_json, '$.reply_to') IN (${some}))`,
+    )
+    .all(node.id, ...ids, ...ids);
+}
+
 /** The same for many items: reads the live version entries once, and returns a look-up. */
 export function versionFinder(db) {
   const byItem = new Map();

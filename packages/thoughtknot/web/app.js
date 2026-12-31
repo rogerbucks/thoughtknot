@@ -3,6 +3,7 @@
 // Supports freehand ink capture, connector editing, OCR boxes, and SSE sync.
 
 import { routeConnector } from '/lib/router.mjs';
+import { bindCanvasKeys } from './canvas-keys.js';
 import { attachContainerNav } from './container-nav-bar.js';
 import {
   buildPromotedNoteRecord,
@@ -1403,24 +1404,17 @@ el.canvasWrap.addEventListener('click', (ev) => {
 });
 
 // Keyboard shortcuts: Cmd/Ctrl+Z (Undo), Cmd/Ctrl+Shift+Z (Redo), Delete/Backspace (delete selected).
-window.addEventListener('keydown', (ev) => {
-  const tag = (ev.target?.tagName || '').toLowerCase();
-  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
-  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !typing) {
-    ev.preventDefault();
-    if (ev.shiftKey) runRedo();
-    else runUndo();
-    return;
-  }
-  if (ev.key === 'Escape' && !typing && state.tool !== 'select' && !document.querySelector('dialog[open]')) {
+bindCanvasKeys(window, {
+  isShown: () => !el.canvasWrap.hidden,
+  tool: () => state.tool,
+  hasSelection: () => Boolean(state.selectedId),
+  undo: runUndo,
+  redo: runRedo,
+  select: () => {
     setTool('select');
     setStatus('Returned to Select mode.');
-    return;
-  }
-  if ((ev.key === 'Delete' || ev.key === 'Backspace') && !typing && state.selectedId) {
-    ev.preventDefault();
-    deleteSelected();
-  }
+  },
+  deleteSelected,
 });
 
 document.getElementById('tool-select').onclick = () => setTool('select');

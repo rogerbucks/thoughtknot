@@ -5,6 +5,7 @@ import test from 'node:test';
 import { saveFile } from '../web/note-export.js';
 import { noteAsMarkdown, notInMarkdown } from '../web/note-markdown.js';
 import { fillIn, printNote, putMediaIn, sharpness } from '../web/note-picture.js';
+import { writeEmbed } from '../web/note-embed-line.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 import { openTable, settle } from './note-table-fixture.mjs';
@@ -269,6 +270,23 @@ test('what was typed or ticked is in the copy, and a photo that is gone is count
   assert.equal(await putMediaIn(doc, view, copy), 1);
   const shown = copy.children.map((el) => el.src ?? el.textContent);
   assert.deepEqual(shown, ['data:bytes', 'Photo /files/gone', srcs[2], 'Sound or video']);
+});
+
+test('what the words show is in the text: a table as a table, a note as a quote, and never round in a circle', async (t) => {
+  const fx = await openTable(t);
+  const line = (id, as) => writeEmbed({ id, as });
+  const note = ['Before.', line('jobs', 'chart'), line('seeds', 'card'), line('nowhere', 'card'), 'After.'];
+  const code = ['```', line('jobs', 'table'), '```'].join('\n');
+  change(fx, 'diary', { content_json: { note: [...note, code].join('\n\n') } });
+  change(fx, 'seeds', { title: 'Seeds', content_json: { note: `Peas\n\n${line('diary', 'card')}` } });
+  await fx.ws.load();
+  const { text, left } = textOf(fx, 'diary');
+  assert.match(text, /Before\.\n\n\*\*jobs\*\*\n\n\| Name \|.*\n\| --- .*\n\| gate \| \$420\.50 \|/);
+  assert.ok(text.includes('> **Seeds**\n>\n> Peas\n>\n> **diary**\n\n'), text);
+  assert.ok(text.includes('*Something that was shown here is not there now.*\n\nAfter.'), text);
+  assert.ok(text.includes(code), 'code stays as it is');
+  assert.ok(!text.replace(code, '').includes('tk:note'), 'no line of the app is left');
+  assert.ok(left.includes('1 thing shown in the words that is no longer there'));
 });
 
 test('an assistant has no way to make a copy', async (t) => {

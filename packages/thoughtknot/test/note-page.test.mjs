@@ -257,12 +257,13 @@ test('a tag pressed on a plain note says that the filter is on', async () => {
   assert.ok(fx.byKey('clear-filter'));
 });
 
-test('an empty note says so, and offers Add only if it can hold items', async () => {
+test('an empty note is ready to type in, and offers Add only if it can hold items', async () => {
   const fx = await open('blank');
-  assert.match(fx.words(), /There are no words in this note yet\./);
+  assert.equal(fx.byClass('tk-write-here').length, 1);
   assert.equal(fx.byKey('none-add'), undefined);
   await fx.ws.focusContainer('empty');
-  assert.match(fx.words(), /Nothing is in this note yet\./);
+  assert.match(fx.words(), /There are no items in this note yet\./);
+  assert.equal(fx.byClass('tk-write-here').length, 1);
   await fx.press(fx.byKey('none-add'));
   assert.equal(fx.byClass('tk-nm-add')[0].hidden, false);
   await fx.ws.focusContainer('garden');
