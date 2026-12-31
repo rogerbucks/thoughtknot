@@ -9,7 +9,8 @@ const NEXT = 'tk-after-private';
  * is on the screen, it waits until the user is done (`isAtWork`). In Private it can't wait, so it shows them to copy.
  *
  * `isPrivateOpen` says whether Private is chosen, `unsaved` gives the words from Research that could not be saved, `next`
- * what the page should open again, and `stays` a dialog that has to stay until the user closes it.
+ * what the page should open again, and `stays` a dialog that has to stay until the user closes it. `files` resolves when
+ * no recording is left that is stored nowhere: that one can't be shown to copy.
  */
 export function keepPrivateIn({
   view,
@@ -18,6 +19,7 @@ export function keepPrivateIn({
   unsaved = () => [],
   next = () => ({}),
   stays = () => null,
+  files = async () => {},
   waitMs = 1000,
 }) {
   let isInPage = false;
@@ -28,6 +30,8 @@ export function keepPrivateIn({
 
   async function startAgain() {
     isGoing = true;
+    // The microphone goes off at once, whatever else has to wait.
+    const isStored = files();
     try {
       view.sessionStorage.setItem(NEXT, JSON.stringify({ why, ...next() }));
     } catch {
@@ -39,6 +43,7 @@ export function keepPrivateIn({
     const dialog = stays();
     for (const el of [...body.children]) if (el !== dialog) el.remove();
     if (dialog) await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
+    await isStored;
     if (words.length > 0) await showWords(view.document, words);
     view.location.reload();
   }

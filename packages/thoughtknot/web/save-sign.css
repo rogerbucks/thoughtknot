@@ -132,3 +132,50 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
 .mm-brand:has(.tk-save) {
   flex-wrap: wrap;
 }
+
+/* A recording or a file that could not be stored. It is on the page itself, over every screen, until the user is done. */
+.tk-unsent {
+  position: fixed;
+  top: 12px;
+  inset-inline: 0;
+  z-index: 1000;
+  display: grid;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  margin-inline: auto;
+  padding: 12px 16px;
+  overflow: auto;
+  border: 2px solid var(--tk-warn);
+  border-radius: 12px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+}
+
+.tk-unsent p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.tk-unsent-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tk-unsent-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-well);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tk-unsent-button:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}

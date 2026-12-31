@@ -7,6 +7,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { buildCapturePlan } from './uxin-capture-and-tabs.js';
 import { clock } from './note-timeline-fx.js';
 import { region } from './region.js';
+import { unsent } from './unsent-files.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('timeline-record', {
@@ -27,6 +28,8 @@ const TYPES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg']
 const BITS = 64_000;
 const MOST_MS = 60 * 60_000;
 const MOST_BYTES = 45 * 1024 * 1024;
+/** How often a recording for Private asks for something there, so that it doesn't lock while the user speaks. */
+const AWAKE_MS = 15_000;
 
 /** Some regions write a date with slashes, and the name of a file begins after its last one. */
 export const voiceName = (date) => say('name', { when: region().moment(date) }).replace(/[\\/]/g, '-');
@@ -43,7 +46,7 @@ export function placeOf(ctx, tl) {
 }
 
 /** Keeps files in that note, and puts them on its timeline while it is still open. */
-async function keepFiles(ctx, files, { base, note, isOpen }, add) {
+async function keepFiles(ctx, files, { base, note, isOpen }, add, isOnly = false) {
   const { local } = ctx;
   const items = files.map((file) => ({ kind: 'media', title: file.name.replace(/\.[a-z0-9]+$/i, ''), file }));
   const plan = buildCapturePlan({
@@ -52,7 +55,7 @@ async function keepFiles(ctx, files, { base, note, isOpen }, add) {
     items,
     activeFocusFilter: local.focusFilter,
   });
-  for (const node of (await capture(ctx, plan, base)) ?? []) if (isOpen()) await add(node);
+  await capture(ctx, plan, base, { isOnly, onMade: (node) => isOpen() && add(node) });
 }
 
 /** Lets the user choose sounds, then gives each one that was kept to `add`. */
@@ -123,7 +126,14 @@ export async function recordVoice(ctx, tl, add) {
   }
   const parts = [];
   const from = Date.now();
-  let isKept = false;
+  let isKept = true;
+  let isDone = () => {};
+  const wake = () =>
+    void ctx
+      .userApi()?.(`${place.base}/typing-key`)
+      .catch(() => {});
+  const awake = place.base.endsWith('/private') ? setInterval(wake, AWAKE_MS) : null;
+  if (awake) wake();
   const redraw = () => ctx.screen.panels.current() === 'sounds' && ctx.screen.fill.sounds();
   const timer = setInterval(() => {
     const isMuch = Date.now() - from > MOST_MS || size > MOST_BYTES;
@@ -138,21 +148,28 @@ export async function recordVoice(ctx, tl, add) {
     size += data.size;
   };
   recorder.onstop = async () => {
-    clearInterval(timer);
+    for (const id of [timer, awake]) clearInterval(id);
     bar.remove();
     for (const track of stream.getTracks()) track.stop();
     tl.recording = null;
     redraw();
-    if (!isKept || parts.length === 0) return void ctx.setStatus(say('stopped'));
+    if (!isKept || parts.length === 0) {
+      isDone();
+      return void ctx.setStatus(say('stopped'));
+    }
     const type = (recorder.mimeType || 'audio/webm').split(';')[0];
     const file = new win.File(parts, `${voiceName(new Date())}.${type.split('/')[1]}`, { type });
-    await keepFiles(ctx, [file], place, add);
+    // It is on its way, or kept in the page, before the recording counts as over.
+    await keepFiles(ctx, [file], place, add, true).finally(isDone);
   };
+  // One that ends by itself, as when the microphone is taken out, is kept too.
   const end = (keep) => {
+    if (recorder.state === 'inactive') return;
     isKept = keep;
-    if (recorder.state !== 'inactive') recorder.stop();
+    recorder.stop();
   };
   tl.recording = { lasts: () => Date.now() - from, keep: () => end(true), cancel: () => end(false) };
+  isDone = unsent.begin(ctx.doc, tl.recording.keep);
   const bar = showBar(ctx, tl);
   redraw();
 }
