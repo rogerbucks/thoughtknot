@@ -118,10 +118,13 @@ async function bringBack(ctx, base) {
       );
     } else if (data.kind === 'comment' && !local.drafts.has(data.key)) {
       local.drafts.restore(data.key, data.value);
+    } else if (data.kind === 'reason') {
+      if (!local.reasonDrafts.has(data.key)) local.reasonDrafts.restore(data.key, data.value);
+      ctx.saving.unsaved(name);
     }
     const isRefused = data.kind === 'field' && data.value.why && !isOffline({ message: data.value.why });
     if (isRefused) ctx.saving.refused(name, data.value.why);
-    else if (data.kind !== 'comment') ctx.saving.typed(name, { isSlow: true });
+    else if (!['comment', 'reason'].includes(data.kind)) ctx.saving.typed(name, { isSlow: true });
   }
 }
 
@@ -256,9 +259,12 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     if (ctx.getZone() === zone) await catchUp(ctx);
   };
 
-  const box = (id, { why, isClash }) => (why || isClash ? saving.refused(id, why) : saving.typed(id));
+  // One that only waits for its own vault was not refused.
+  const box = (id, { why, isClash, isWaiting: waits }) =>
+    (why && !waits) || isClash ? saving.refused(id, why) : saving.typed(id);
   local.fieldDrafts = new KeptDrafts(ctx, 'field', box);
   local.drafts = new KeptDrafts(ctx, 'comment');
+  local.reasonDrafts = new KeptDrafts(ctx, 'reason', (id) => saving.unsaved(id));
 
   /** A cell of a table that is still open. It becomes a draft as any other when it is left and can't be saved. */
   ctx.cellIsTyped = (key, value) => {
@@ -319,7 +325,12 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     if (!isOffline({ message: why })) saving.refused(titleOf(id), why);
   };
 
-  ctx.saveSign = createSaveSign({ doc, saving, tell: (words) => ctx.setStatus(words) });
+  ctx.saveSign = createSaveSign({
+    doc,
+    saving,
+    tell: (words) => ctx.setStatus(words),
+    onPress: () => saving.state() === 'waiting' && ctx.showWaiting?.(),
+  });
   /** Said in the box where the words are typed, when they can't be saved. */
   ctx.whyNotSaved = (err) => (isOffline(err) ? say('notYet', { why: explain(saving) }) : null);
   /** The reason in words, for something that only the user can settle. */

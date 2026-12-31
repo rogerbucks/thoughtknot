@@ -139,6 +139,23 @@ test('an item that is put down in its own lane stays, also when the board is ins
   assert.equal(await fx.drag('seeds', fx.lane('Doing')), 'Set Stage to Doing');
 });
 
+test('the menu of an item moves it to another lane, as a drag does, and Undo puts it back', async (t) => {
+  const fx = await openBoard(t);
+  await fx.select('gate');
+  await fx.press('item-more');
+  const rows = () => fx.all().filter((el) => /^item-lane-/.test(el.dataset.k ?? ''));
+  assert.deepEqual(
+    rows().map((el) => fx.words(el).trim()),
+    ['Set Stage to Doing', 'Set Stage to Done', 'Clear Stage'],
+  );
+  await fx.click(rows()[0]);
+  await rest();
+  assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(fx.valueOf('gate'), fx.stage.choices[0].id);
+});
+
 test('an item in a lane gets a height of its own from its menu, and Undo puts it back', async (t) => {
   const fx = await openBoard(t);
   const slot = () => fx.item('gate').parentElement;

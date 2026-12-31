@@ -13,7 +13,8 @@ function holdsMark(value) {
 /** Whether a record, or a column of one that holds JSON, is marked private anywhere in it. */
 export function isMarkedPrivate(value) {
   if (typeof value !== 'string') return holdsMark(value);
-  if (!value.includes('privacy_tier')) return false;
+  // The name can also be written with an escape, such as \u005f for the line in it.
+  if (!value.includes('privacy_tier') && !value.includes('\\u')) return false;
   try {
     return holdsMark(JSON.parse(value));
   } catch {
@@ -28,4 +29,11 @@ export function isMarkedPrivate(value) {
 export function refuseMark(next, before = []) {
   if (!next.some(isMarkedPrivate) || before.some(isMarkedPrivate)) return;
   throw new Refusal('privacy', 'This is marked private, so it can’t go in the research notes. Add it to Private.');
+}
+
+/** The same for a link, or a place in a note. */
+export function keepMarkOut({ privacyTier }, next, before = {}) {
+  if (privacyTier === 'tier1_private') return;
+  const parts = ({ privacy_tier, properties_json, anchor_json }) => [{ privacy_tier }, properties_json, anchor_json];
+  refuseMark(parts(next), parts(before));
 }

@@ -183,6 +183,13 @@ test('while typing, "/" takes itself out of the words when something is chosen, 
   assert.equal(press('Enter'), true, 'Enter is for the list');
   assert.equal(box.value, '- [ ] Call ');
   assert.equal(press('Enter'), false, 'and then for the words again');
+  for (const word of ['/todo', '/to do', '/task', '/Tick']) {
+    type('/');
+    type(word);
+    assert.equal(fx.keys('slash-')[0], 'slash-todo', word);
+    press('Enter');
+    assert.equal(box.value, '- [ ] ', word);
+  }
   type('/');
   type('/jobs table');
   await wait();

@@ -65,11 +65,35 @@ function deviceName() {
   }
 }
 
+const ON_ITS_WAY = 'on-its-way';
+const askFirst = (ev) => ev.preventDefault();
+
 /**
  * The ways to reach the server. A change goes through the user's own door where there is one, so the change log names
  * the user. Every change also names this device, and the ones made inside `asStep` are undone together.
  */
-export function createDoors({ api, userApi, getZone = () => null }) {
+export function createDoors({ api, userApi, getZone = () => null, saving = null }) {
+  let begun = 0;
+  let hasFailed = false;
+  /** A change is on its way: the sign says so, and closing the page asks first. Gives what says that it has arrived. */
+  const begin = () => {
+    begun += 1;
+    if (begun === 1) {
+      saving?.typed(ON_ITS_WAY);
+      globalThis.window?.addEventListener?.('beforeunload', askFirst);
+    }
+    return ({ failed = false } = {}) => {
+      begun -= 1;
+      hasFailed ||= failed;
+      if (begun > 0) return;
+      // A change that was lost doesn't count as saved, or it would be tried again too often while offline.
+      saving?.[hasFailed ? 'gone' : 'saved'](ON_ITS_WAY);
+      hasFailed = false;
+      globalThis.window?.removeEventListener?.('beforeunload', askFirst);
+    };
+  };
+  /** For the action that is going on: from its first change to its last, with what it reads in between. */
+  let stepBegins = null;
   const device = deviceName();
   let step = null;
   let wrote = false;
@@ -85,7 +109,17 @@ export function createDoors({ api, userApi, getZone = () => null }) {
   /** What was begun in one vault is never written in the other, whatever it waited for. */
   const checked = (door) => async (url, opts) => {
     if (isChange(opts) && step && zone !== getZone()) throw new Error(say('left'));
-    return door(named(url, opts), opts);
+    if (!isChange(opts)) return door(named(url, opts), opts);
+    stepBegins?.();
+    const isThere = begin();
+    try {
+      const out = await door(named(url, opts), opts);
+      isThere();
+      return out;
+    } catch (err) {
+      isThere({ failed: true });
+      throw err;
+    }
   };
   const user = () => {
     const door = userApi();
@@ -104,6 +138,10 @@ export function createDoors({ api, userApi, getZone = () => null }) {
     isSaving: () => step !== null,
     async asStep(fn) {
       const begunIn = getZone();
+      let isOver = null;
+      const begins = () => void (isOver ??= begin());
+      // It waits for one that is being saved, so it is not saved yet itself.
+      if (step && wrote) begins();
       // Another action that is still going finishes first, so that each has a step of its own. One that never ends, or
       // that has nothing to save yet, is not waited for.
       while (step) {
@@ -113,13 +151,14 @@ export function createDoors({ api, userApi, getZone = () => null }) {
         if (step === held) step = null;
       }
       const mine = newName();
-      [step, wrote, zone] = [mine, false, begunIn];
+      [step, wrote, zone, stepBegins] = [mine, false, begunIn, begins];
       const done = Promise.resolve().then(fn);
       last = done.catch(() => {});
       try {
         return await done;
       } finally {
-        if (step === mine) step = null;
+        if (step === mine) [step, stepBegins] = [null, null];
+        isOver?.();
       }
     },
     settled,
@@ -295,7 +334,10 @@ export function bindUndoKeys(ctx) {
   doc.addEventListener?.('keydown', (ev) => {
     const kind = readUndoKey(ev);
     const at = doc.activeElement;
-    const typing = /^(?:INPUT|TEXTAREA|SELECT)$/i.test(at?.tagName || '') || at?.isContentEditable;
+    // Nothing is typed in a box that is only ticked, so there the keys are for the tick (#3452).
+    const isTick = /^(?:checkbox|radio)$/.test(at?.type ?? '');
+    const isField = /^(?:INPUT|TEXTAREA|SELECT)$/i.test(at?.tagName || '') && !isTick;
+    const typing = isField || at?.isContentEditable;
     if (!kind || typing || !hostEl.getClientRects?.().length) return;
     if (isBehind(doc, hostEl)) return;
     ev.preventDefault();

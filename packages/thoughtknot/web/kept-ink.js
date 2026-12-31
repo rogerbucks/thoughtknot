@@ -3,6 +3,7 @@
 // less room. `kept` says how, and is stored with the drawing: `as` is 'card' for an item among others and 'page' for the
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
+import { openEdges } from './ink-edges.js';
 import { addLineTo } from './ink-line.js';
 import { stacked } from './ink-order.js';
 import { shiftOf, startOf } from './ink-on-items.js';
@@ -187,6 +188,18 @@ function measure(one) {
   return { one, left: el.clientLeft, top: el.clientTop, size, shifts };
 }
 
+/** Whether a line goes over the edge of what it is on, and not only by the width of the pen. */
+const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
+  drawings.some(({ lines, isFree }, i) =>
+    lines.some(({ points, size: own }) => {
+      const at = around(points);
+      const by = isFree ? size : own;
+      const [x, y] = [shifts[i][0] - left, shifts[i][1] - top];
+      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      return at.left * by.width + x < -2 || at.right * by.width + x > w || at.top * by.height + y < -2 || at.bottom * by.height + y > h; // prettier-ignore
+    }),
+  );
+
 /** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */
 function makeReach({ el, drawings }, shifts) {
   const body = canvasOf(el);
@@ -220,12 +233,18 @@ function draw(all) {
       if (!one.w) return { one };
       // One that is scaled as a whole on a canvas is as large as it was made there, readable or not.
       const by = scaleOn(one.el.parentElement);
-      return { one, by, room: roomOf(one.el.parentElement), least: min(by, leastOf(one.el)) };
+      // Nothing scrolls while presenting. The note is made larger as a whole there, so all of it has to fit.
+      const isShown = Boolean(one.el.closest?.('.is-show'));
+      return { one, by, isShown, room: roomOf(one.el.parentElement), least: isShown ? 0 : min(by, leastOf(one.el)) };
     });
-  const moved = seen.filter(({ one, room, by }) => one.w && (room !== one.room || by !== one.by));
-  for (const { one, room, least, by } of moved) {
+  const moved = seen.filter(
+    // One that is on another slide has no room now, and waits as it is until its own slide shows.
+    ({ one, room, by, isShown }) =>
+      one.w && !(isShown && room <= 0) && (room !== one.room || by !== one.by || isShown !== one.isShown),
+  );
+  for (const { one, room, least, by, isShown } of moved) {
     const { el, w } = one;
-    Object.assign(one, { room, least, by });
+    Object.assign(one, { room, least, by, isShown });
     const fits = min(by, room / w);
     el.style.width = `${w}px`;
     el.style.zoom = String(max(least, fits));
@@ -244,6 +263,7 @@ function draw(all) {
     one.el.append(next);
     Object.assign(one, { key, svg: next });
   }
+  openEdges(measured.map((at) => ({ one: at.one, isOver: goesOver(at) })));
 }
 
 /** Draws them again, and says so where something changed. */
@@ -289,6 +309,12 @@ export function drawKeptInk(all, again = null) {
 export function followItems(el) {
   const one = held.get(el) ?? held.get(el.querySelector?.('.is-root'));
   if (one) redraw([one]);
+}
+
+/** Fits everything that keeps its shape again, when presenting starts or ends. */
+export function fitKept(host) {
+  const all = [host, ...(host.querySelectorAll?.('.holds-shape') ?? [])].map((el) => held.get(el)).filter(Boolean);
+  if (all.length > 0) redraw(all);
 }
 
 /** Takes away what the last note left on the element that every note is drawn in. */

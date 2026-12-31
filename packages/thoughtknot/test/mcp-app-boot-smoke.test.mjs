@@ -13,11 +13,11 @@ import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import * as privateLock from '../web/private-lock.js';
 import { allResearch } from '../web/common-words.js';
-import * as cardName from '../web/card-name.js';
+import * as newCards from '../web/new-cards.js';
 import { wordsFor } from '../web/words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
-import { coverPage, createUnsent } from '../web/unsent-files.js';
+import { createUnsent } from '../web/unsent-files.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -595,18 +595,19 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage, cardName, { allResearch, wordsFor });
+  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, wordsFor });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};
-  Object.assign(ctx, privateLock, { unsent: createUnsent(), coverPage });
+  Object.assign(ctx, privateLock, { unsent: createUnsent() });
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
   ctx.startShell = () => {};
   ctx.createPageKeeping = createPageKeeping;
   ctx.createRecover = () => ({ open() {}, addTo: () => () => {} });
+  ctx.createPrivateSetup = () => ({ open() {}, showsKey: () => null });
   ctx.EventSource = class {
     addEventListener() {}
     close() {}
@@ -628,9 +629,12 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   };
   ctx.fetch = first;
   vm.runInContext(fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8'), ctx);
-  const run = new vm.Script(`(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields });\n})()`, {
-    filename: 'web-app-boot.js',
-  });
+  const run = new vm.Script(
+    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, newCards });\n})()`,
+    {
+      filename: 'web-app-boot.js',
+    },
+  );
   await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.fetch = respond;
@@ -896,7 +900,7 @@ test('a workspace without private notes offers no Private button, in both apps',
     byId.get('zone-select').onchange();
     await new Promise((resolve) => setTimeout(resolve, 20));
     const says = byId.get('status-strip').textContent;
-    assert.match(says, isOff ? /has no private notes/ : /not initialised yet/);
+    assert.match(says, isOff ? /has no private notes/ : /not set up yet/);
 
     const pane = createFakeBrowserContext(html, {
       bridgeGlobals: {
@@ -1086,4 +1090,113 @@ test('the browser app opens on Notes, and does not count the notes of one screen
   assert.deepEqual([byId.get('stage2-wrap').hidden, byId.get('canvas-wrap').hidden], [false, true]);
   assert.doesNotMatch(byId.get('status-strip').textContent, /0 notes/);
   assert.ok(!asked.some((url) => url.includes('/collections/watchers')), 'there is no such list to ask for');
+});
+
+test('in the Antigravity app, signing in while something is saved changes the sign-in button too', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  let isSignedIn = false;
+  const pane = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
+      __tkHostApi: async () => {
+        if (!isSignedIn) throw new Error('Sign in first.');
+        return { privateVault: { initialised: false, unlocked: false } };
+      },
+    },
+  });
+  const heard = {};
+  pane.win.addEventListener = (type, fn) => void (heard[type] ??= []).push(fn);
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-sign-in-${i}.js` }).runInContext(pane.ctx),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign In/);
+  isSignedIn = true;
+  heard['tk-signed-in'].forEach((fn) => fn());
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign Out/);
+});
+
+test('in the Antigravity app, signing out lets go of the open note, and the next sign-in reads the notes again', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const pane = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
+      __tkHostApi: async () => ({ privateVault: { initialised: false, unlocked: false } }),
+    },
+  });
+  const did = [];
+  const heard = {};
+  pane.win.addEventListener = (type, fn) => void (heard[type] ??= []).push(fn);
+  const mark = (name, out) => async () => (did.push(name), out);
+  const host = {
+    loadNotes: mark('read'),
+    getCachedNodes: () => [],
+    getNotes: () => ({ leaveVault: mark('leave'), enterVault: mark('empty') }),
+    closeNotesOverlay: mark('close'),
+  };
+  const all = new Proxy(host, { get: (of, name) => of[name] ?? (() => undefined) });
+  const stub = { createUnifiedStage2Host: () => all, createMcpCoreApi: () => async () => ({}) };
+  // The real one is loaded by a script of the page, which can't replace this one.
+  Object.defineProperty(pane.win, '__TK_MCP_STAGE2_HOST__', { get: () => stub, set() {} });
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-sign-out-${i}.js` }).runInContext(pane.ctx),
+  );
+  const rest = () => new Promise((resolve) => setTimeout(resolve, 10));
+  await rest();
+  pane.byId.get('lensResearch').click();
+  await rest();
+  assert.deepEqual(did, ['read']);
+  await pane.byId.get('hostAuthBtn').onclick();
+  await rest();
+  assert.deepEqual(did, ['read', 'leave', 'close', 'empty'], 'nothing is read while nobody is signed in');
+  heard['tk-signed-in'].forEach((fn) => fn());
+  await rest();
+  assert.deepEqual(did.slice(4), ['read']);
+});
+
+test('a new note on the whiteboard is stored, named, undone at once, and kept when the server did not get it', async () => {
+  const puts = [];
+  let isDown = false;
+  const respond = async (url, init = {}) => {
+    const { method = 'GET' } = init;
+    if (method === 'PUT' && String(url).includes('/items')) {
+      if (isDown) throw new Error('no answer');
+      puts.push(JSON.parse(init.body));
+    }
+    return { ok: true, status: 200, json: async () => ({ records: [], zones: [], items: [] }) };
+  };
+  const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId, state, calls } = await bootWebApp(html, respond);
+  Object.assign(state, { authenticated: true, items: [], activeTopic: 'made-up' });
+
+  await calls.createNoteAt(100, 100);
+  assert.equal(state.items.length, 1);
+  const type = async (words) => {
+    const { names } = calls.newCards;
+    const rec = names.of();
+    const title = makeFakeElement();
+    names.place(rec.id, title);
+    title.children[0].value = words;
+    names.end();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  await type('Made-up plan');
+  assert.equal(state.items[0].name, 'Made-up plan');
+  assert.equal(puts.at(-1).name, 'Made-up plan');
+  assert.equal(state.undoStack.length, 1, 'the note and its name are one step');
+  assert.equal(calls.newCards.isBusy(), false);
+
+  isDown = true;
+  await calls.createNoteAt(400, 400);
+  await type('Typed offline');
+  assert.equal(state.items.length, 1, 'what is not stored is not among the notes');
+  assert.equal(calls.newCards.addTo(state.items)[1].name, 'Typed offline', 'and it stays on the whiteboard');
+  assert.match(byId.get('status-strip').textContent, /"Typed offline" was not saved/);
+  assert.equal(calls.newCards.isBusy(), true, 'closing the page asks first');
+
+  isDown = false;
+  await calls.newCards.sendAgain();
+  assert.equal(state.items[1].name, 'Typed offline');
+  assert.equal(calls.newCards.isBusy(), false);
 });

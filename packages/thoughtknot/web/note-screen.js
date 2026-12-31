@@ -14,7 +14,7 @@ import { recordWords } from './record-page.js';
 import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { createFind, findButton } from './note-screen-find.js';
-import { followItem, placeItemBar } from './note-screen-item.js';
+import { followItem, placeItemBar, watchBar } from './note-screen-item.js';
 import { commentPin } from './note-screen-comments.js';
 import { openToDos } from './note-screen-to-do.js';
 import { bindWork } from './note-screen-bind.js';
@@ -78,6 +78,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   doc.defaultView?.addEventListener?.('resize', () => (followItem(ctx), ctx.lookAgain()));
   add('pressHost', 'tk-tl-press').hidden = true;
   add('itemBar', 'tk-note-item');
+  watchBar(ctx);
   bindSizer(ctx);
   // For the menu of several items, which that module needs itself.
   ctx.miniRows = (...given) => miniRows(ctx, ...given);
@@ -107,7 +108,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     hintNoteKeys(ctx);
     ctx.show?.resume();
   };
-  const panels = createPanels({ doc, hostEl, onChange });
+  const panels = createPanels({ doc, hostEl, onChange, isBusy: () => Boolean(ctx.timeline?.letGo) });
   const body = Object.fromEntries(Object.keys(PANELS).map((key) => [key, panels.add(key, panelTitle(key))]));
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
@@ -143,6 +144,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   screen.showFinding = () => {
     for (const b of finders())
       if (b.dataset.k === 'search') b.setAttribute('aria-pressed', String(screen.find.isOpen()));
+    ctx.followItem?.();
   };
   screen.find = createFind(ctx, screen);
   ui.nav = screen.zoom.nav;

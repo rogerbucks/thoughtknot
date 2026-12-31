@@ -15,7 +15,7 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
-import { coverPage, unsent } from './unsent-files.js';
+import { unsent } from './unsent-files.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -29,10 +29,11 @@ import {
 import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { wordsFor } from './words.js';
-import { createCardName } from './card-name.js';
+import { createNewCards } from './new-cards.js';
 import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
 import { createRecover } from './private-recover.js';
+import { createPrivateSetup } from './private-setup.js';
 import { isNote, recordWords, showAsPage } from './record-page.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch } from './common-words.js';
@@ -141,8 +142,6 @@ const el = {
   vaultTitle: document.getElementById('vault-dialog-title'),
   vaultPass: document.getElementById('vault-passphrase'),
   vaultError: document.getElementById('vault-error'),
-  vaultRecovery: document.getElementById('vault-recovery-out'),
-  vaultSubmit: document.getElementById('vault-submit'),
   vaultCancel: document.getElementById('vault-cancel'),
   confirmDialog: document.getElementById('confirm-dialog'),
   confirmPreview: document.getElementById('confirm-preview'),
@@ -220,8 +219,7 @@ const STORE_FIRST_MS = 20_000;
 /** What is private goes out of sight at the press, however long storing takes. Gives what shows the page again. */
 function coverPrivate(why) {
   if (state.zone !== 'private') return () => {};
-  unsent.privateIs(false);
-  return coverPage(document, why);
+  return unsent.cover(document, why);
 }
 const isAtWork = watchWork({
   doc: document,
@@ -229,7 +227,10 @@ const isAtWork = watchWork({
   changes,
   unsaved: () => unsavedInResearch(),
 });
-const unsavedInResearch = () => stage2Workspace?.unsavedIn('/api/core/research/') ?? [];
+const unsavedInResearch = () => [
+  ...(stage2Workspace?.unsavedIn('/api/core/research/') ?? []),
+  ...newCards.wordsIn('research'),
+];
 const privateNotes = keepPrivateIn({
   view: window,
   isPrivateOpen: () => state.zone === 'private',
@@ -237,9 +238,10 @@ const privateNotes = keepPrivateIn({
     isInNotes: state.surface === 'stage2',
     area: state.zone === 'research' ? state.researchScope : zoneSnapshots.get('research')?.researchScope,
   }),
-  // The one time that the recovery key is shown.
-  stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
+  // The one time that a recovery key is shown.
+  stays: () => privateSetup.showsKey(),
   unsaved: unsavedInResearch,
+  letGo: (zone) => newCards.forget(zone),
   isAtWork: () => unsent.isBusy() || isAtWork(),
   files: () => unsent.allOver(),
 });
@@ -276,6 +278,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
+    markNoteScreen();
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
     privateNotes.ended();
@@ -398,7 +401,7 @@ async function refreshStatus() {
     ? '🔒 Lock Private Now'
     : state.privateStatus.initialised || state.privateStatus.keyMissing
       ? '🔓 Unlock Private'
-      : '🔒 Initialise Private';
+      : '🔒 Set up Private';
 
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
@@ -430,7 +433,7 @@ async function loadZone() {
       onMigrate: () => api('/api/host/setup/migrate', { method: 'POST', body: {} }),
       onPointFolder: (vaultRoot) => api('/api/host/setup/point-folder', { method: 'POST', body: { vaultRoot } }),
       onStartFresh: () => api('/api/host/setup/start-fresh', { method: 'POST', body: { confirm: true } }),
-      onRecheck: () => loadZone(),
+      onRecheck: () => openHere(),
     });
     if (!setupDlg.open && typeof setupDlg.showModal === 'function') setupDlg.showModal();
     setStatus('Setup & Repair required before opening your vault.');
@@ -443,13 +446,12 @@ async function loadZone() {
     state.relations = [];
     state.boardels = [];
     renderAll();
-    const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Initialise Private';
+    const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Set up Private';
     const msg = state.privateStatus.isOff
       ? 'This workspace has no private notes.'
       : state.privateStatus.initialised
         ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
-        : state.privateStatus.keyMissing ||
-          `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
+        : state.privateStatus.keyMissing || `Private vault is not set up yet. Use "${actionLabel}" in the host bar.`;
     setStatus(msg);
     return;
   }
@@ -580,7 +582,7 @@ function renderTopics() {
     btn.textContent = label;
     btn.classList.toggle('active', value === state.researchScope);
     btn.setAttribute('aria-pressed', String(value === state.researchScope));
-    btn.onclick = () => void setResearchScope(value);
+    btn.onclick = () => void chooseArea(value);
     li.appendChild(btn);
     el.topicList.appendChild(li);
   }
@@ -590,6 +592,16 @@ const scopeLabel = () => buildAreaOptions(state.topics).find(([value]) => value 
 
 /** The canvas is one drawing surface, so it shows one area: General while All research is chosen. */
 const onCanvas = (records) => records.filter((r) => inScope(r, state.activeTopic));
+
+/** An area that is pressed in the sidebar shows what is in it, also from inside a note, and when it was chosen already. */
+async function chooseArea(scope) {
+  const isSame = scope === state.researchScope;
+  await setResearchScope(scope);
+  if (!isSame || state.surface !== 'stage2') return;
+  stage2Workspace?.forgetWay();
+  const notes = stage2Workspace?.inner();
+  if (notes?.local.rootNodeId) notes.openNote(notes.local.rootNodeId);
+}
 
 /** One research area choice, made in the sidebar or in a container, for every research screen (#3336). */
 async function setResearchScope(scope) {
@@ -715,20 +727,29 @@ function renderInk() {
   }
 }
 
-/** A new note is not among the others until it is stored. */
-function withNewCard(items) {
-  const rec = cardName.of();
-  return rec && !items.some((one) => one.id === rec.id) ? [...items, rec] : items;
-}
-
-const cardName = createCardName({ doc: document, save: (rec, name) => void nameNewNote(rec, name) });
-const renderCanvas = () => cardName.during(drawCanvas);
+const newCards = createNewCards({
+  doc: document,
+  view: window,
+  zoneOf: () => state.zone,
+  find: (id) => state.items.find((one) => one.id === id),
+  store: storeNew,
+  async rename(now, name) {
+    const next = { ...now, name, rev: (now.rev || 0) + 1 };
+    await putRecord('items', next);
+    Object.assign(now, next);
+  },
+  saving: () => keeping?.saving,
+  tell: (what, words) => setStatus(sayCanvas(what, words)),
+  draw: renderAll,
+});
+const renderCanvas = () => newCards.names.during(drawCanvas);
 
 function drawCanvas() {
   el.nodeLayer.textContent = '';
   const rects = new Map();
-  const cards = withNewCard(onCanvas(state.items));
-  if (cards.length === 0 && state.authenticated) el.nodeLayer.append(emptyCanvas());
+  const cards = onCanvas(newCards.addTo(state.items));
+  if (cards.length === 0 && onCanvas(state.boardels).length === 0 && state.authenticated)
+    el.nodeLayer.append(emptyCanvas());
   cards.forEach((item, idx) => {
     const r = itemRect(item, idx);
     rects.set(item.id, r);
@@ -758,12 +779,14 @@ function drawCanvas() {
     metaEl.append(trustEl, kindEl);
     card.append(titleEl, metaEl);
 
+    el.nodeLayer.appendChild(card);
+    newCards.names.place(item.id, titleEl);
+    // One that is not stored yet can't be moved or linked. It can only get its name.
+    if (item.isWaiting) return;
     card.addEventListener('pointerdown', (ev) => onNodePointerDown(ev, item, r, card));
     card.addEventListener('dblclick', () => {
       if (state.tool === 'select') void openRecord('items', item);
     });
-    el.nodeLayer.appendChild(card);
-    cardName.place(item.id, titleEl);
   });
 
   renderEdges(rects);
@@ -859,7 +882,7 @@ const sayCanvas = wordsFor('whiteboard', {
   added: 'New note. Type its name.',
   named: 'Added "{name}".',
   failed: 'The note was not added. {why}',
-  notNamed: 'The name was not saved. {why}',
+  notNamed: 'The name "{name}" was not saved. Press Enter in it to try again, or empty it to let it go. {why}',
   empty: 'Nothing is on this whiteboard yet. Press + Note to begin.',
   elsewhere: 'Everything you have written is in Notes.',
   open: 'Open Notes',
@@ -903,19 +926,18 @@ async function createNoteAt(x, y) {
     properties: { display_keys: ['summary'] },
     spans: [],
   };
-  const { undoStack } = state;
-  // The cursor is in it before it is stored, so nothing that is typed gets lost.
-  cardName.start(rec);
   state.selectedId = id;
   setTool('select');
+  const isStored = newCards.begin(rec);
   renderAll();
-  setStatus(sayCanvas('added'));
-  storing.set(id, putRecord('items', { ...rec }));
-  try {
-    await storing.get(id);
-  } catch (err) {
-    return void setStatus(sayCanvas('failed', { why: err.message }));
-  }
+  await isStored;
+}
+
+async function storeNew(rec) {
+  const { id } = rec;
+  // Undo belongs to the vault that the note was made in.
+  const { undoStack } = state;
+  await putRecord('items', { ...rec });
   if (undoStack !== state.undoStack) return;
   if (!state.items.some((one) => one.id === id)) state.items.push(rec);
   pushHistory({
@@ -923,31 +945,6 @@ async function createNoteAt(x, y) {
     undo: () => deleteRecord('items', id),
     redo: () => putRecord('items', { ...rec, rev: 1 }),
   });
-  renderCanvas();
-}
-
-/** The notes that are on their way to the server for the first time. */
-const storing = new Map();
-
-/** The name goes with the note, so Undo takes back both at once. */
-async function nameNewNote(rec, name) {
-  const { zone } = state;
-  if (name) rec.name = name;
-  try {
-    await storing.get(rec.id);
-    storing.delete(rec.id);
-    const now = state.items.find((one) => one.id === rec.id);
-    if (zone !== state.zone) return;
-    if (name && now) {
-      const next = { ...now, name, rev: (now.rev || 0) + 1 };
-      await putRecord('items', next);
-      Object.assign(now, next);
-      setStatus(sayCanvas('named', { name }));
-    }
-  } catch (err) {
-    setStatus(sayCanvas('notNamed', { why: err.message }));
-  }
-  renderAll();
 }
 
 async function createConnector(fromId, toId) {
@@ -1829,6 +1826,7 @@ function showZone(nextZone, { isStill = false } = {}) {
     syncPublisherView({ skipStage2Load: true });
     // Notes put their own details in the panel, also when they are not on the screen.
     if (state.surface !== 'stage2') renderInspector();
+    void newCards.sendAgain();
   });
 }
 
@@ -2040,7 +2038,10 @@ async function finishAuthSignIn(res) {
 /** The notes and the screen that is chosen, once the user is signed in. */
 async function openHere() {
   await loadZone();
+  // The Publisher view is only drawn by this. A record that lies over a screen stays where it is.
+  showSurface({ skipStage2Load: true });
   if (state.surface === 'stage2') await stage2Workspace?.load();
+  await newCards.sendAgain();
 }
 
 function openAuthDialog() {
@@ -2098,6 +2099,7 @@ el.btnAuth.onclick = async () => {
     await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
+    markNoteScreen();
     space.signedIn('');
     if (state.events) state.events.close();
     el.btnAuth.textContent = '🔑 Sign In';
@@ -2142,6 +2144,12 @@ async function openUnlocked() {
 }
 
 const recover = createRecover({ doc: document, api, onOpened: () => openUnlocked(), tell: setStatus });
+const privateSetup = createPrivateSetup({
+  doc: document,
+  api,
+  onOpened: () => openUnlocked(),
+  tell: setStatus,
+});
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
 el.btnVaultLock.onclick = async () => {
@@ -2170,12 +2178,10 @@ el.btnVaultLock.onclick = async () => {
   // The file may have been put back since the last look.
   if (state.privateStatus.keyMissing) await refreshStatus();
   if (state.privateStatus.keyMissing) return void recover.open({ isKeyFileLost: true });
-  showRecoverButton(state.privateStatus.initialised);
-  el.vaultRecovery.hidden = true;
+  if (!state.privateStatus.initialised) return void privateSetup.open();
+  showRecoverButton(true);
   setVaultError('');
   el.vaultPass.value = '';
-  el.vaultTitle.textContent = state.privateStatus.initialised ? 'Unlock Private Vault' : 'Initialise Private Vault';
-  el.vaultSubmit.textContent = state.privateStatus.initialised ? 'Unlock' : 'Initialise';
   el.vaultDialog.showModal();
 };
 
@@ -2196,17 +2202,6 @@ el.vaultForm.onsubmit = async (ev) => {
     return;
   }
   try {
-    if (!state.privateStatus.initialised) {
-      const res = await api('/api/host/vault/init', {
-        method: 'POST',
-        body: { passphrase },
-      });
-      el.vaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
-      el.vaultRecovery.hidden = false;
-      await openUnlocked();
-      setStatus('Private vault initialised and unlocked.');
-      return;
-    }
     await api('/api/host/vault/unlock', {
       method: 'POST',
       body: { passphrase },
@@ -2653,9 +2648,17 @@ function renderResearchLens() {
   el.researchWrap.appendChild(qCard);
 }
 
-function syncPublisherView({ skipStage2Load = false } = {}) {
-  // Another screen was chosen, so the record that lay over the last one goes.
+/** On a phone this leaves only the notes. Before the user has signed in there are none, nor a button to sign in. */
+const markNoteScreen = () =>
+  document.body.classList.toggle('is-note-screen', state.surface === 'stage2' && state.authenticated);
+
+/** Another screen was chosen, so the record that lay over the last one goes. */
+function syncPublisherView(how) {
   closeRecordPage();
+  showSurface(how);
+}
+
+function showSurface({ skipStage2Load = false } = {}) {
   if (!el.publisherWrap) return;
   const isPub = state.surface === 'publisher';
   const isStage2 = state.surface === 'stage2';
@@ -2666,7 +2669,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
-  document.body.classList.toggle('is-note-screen', isStage2);
+  markNoteScreen();
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);
@@ -2816,6 +2819,7 @@ keeping = createPageKeeping({
   tell: setStatus,
 });
 document.getElementById('save-sign-slot')?.append(keeping.makeSign());
+keeping.saving.onBack(() => newCards.sendAgain());
 keeping.forms.onReopen((name) => {
   const [, col, ...id] = name.split('/');
   const found = (state[col] ?? []).find((one) => one.id === id.join('/'));

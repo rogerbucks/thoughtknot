@@ -6,12 +6,14 @@ import {
   PARTS,
   canExplain,
   nameOfPart,
+  openWaitingReason,
   partWith,
   reasonsOf,
   removeReason,
   stillSays,
   writeReason,
 } from './note-reasons.js';
+import { whoMade } from './note-history.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { plainWords } from './note-words.js';
@@ -21,6 +23,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('reasonsView', {
   title: 'How we got here',
   add: 'Add a reason',
+  by: 'Who wrote this: {who}',
   all: 'All of this note',
   beside: 'Beside',
   change: 'Edit',
@@ -30,6 +33,7 @@ const say = wordsFor('reasonsView', {
   inside: 'Inside',
   more: 'More',
   none: 'Off',
+  notKnown: 'It is not known who wrote this.',
   remove: 'Take out',
   show: 'Show in the note',
   together: 'Scroll together',
@@ -108,6 +112,48 @@ const nameOf = (ctx, { one, node }) => {
   return node.id === ctx.local.activeContainerId ? say('all') : node.title || say('untitled');
 };
 
+/** Says who wrote a reason. When it was the user, only with `isAll`. `writer` comes from the change log, and never from the reason. */
+export function writerLine(doc, writer, { isAll = false } = {}) {
+  if (!writer || (writer.by === 'me' && !isAll)) return null;
+  const words = writer.by === 'unknown' ? say('notKnown') : say('by', { who: whoMade(writer) });
+  return mk(doc, 'p', 'tk-nm-note', words);
+}
+
+const MOST_AT_ONCE = 100;
+const noteKey = (ctx, node) => `${ctx.coreBase()} ${node.id}`;
+/** Undefined until the first answer is in. After a change it is the last answer, until the new one comes. */
+const writerOf = (ctx, { one, node }) => {
+  const known = ctx.local.why.writers.get(noteKey(ctx, node))?.found;
+  return known && (known[one.id] ?? { by: 'unknown' });
+};
+
+/** Asks who wrote the reasons on the screen, once for each version of a note, and draws them again if that is news. */
+async function askWriters(ctx) {
+  const { writers, pairs } = ctx.local.why;
+  const base = ctx.coreBase();
+  const nodes = [...new Map(pairs.map(({ node }) => [noteKey(ctx, node), node]))].filter(
+    ([key, { rev }]) => writers.get(key)?.rev !== rev,
+  );
+  if (nodes.length === 0) return;
+  const saw = () => JSON.stringify(nodes.map(([key]) => writers.get(key)?.found));
+  const before = saw();
+  for (const [key, { rev }] of nodes) writers.set(key, { rev, found: writers.get(key)?.found });
+  for (let i = 0; i < nodes.length; i += MOST_AT_ONCE) {
+    const part = nodes.slice(i, i + MOST_AT_ONCE);
+    const ids = part.map(([, { id }]) => encodeURIComponent(id)).join(',');
+    // Without an answer it says that it is not known, and the next time that the note is drawn it asks again.
+    const answer = await ctx.api(`${base}/reasons?notes=${ids}`).catch(() => null);
+    for (const [key, { id, rev }] of part) {
+      if (writers.get(key)?.rev !== rev) continue;
+      writers.set(key, answer ? { rev, found: answer.writers?.[id] ?? {} } : { rev: null, found: {} });
+    }
+  }
+  if (base !== ctx.coreBase() || saw() === before) return;
+  const had = ctx.doc.activeElement?.closest?.('.tk-why') && ctx.doc.activeElement.dataset.k;
+  draw(ctx, { isAnswer: true });
+  if (had) [...ctx.ui.treeHost.querySelectorAll('.tk-why [data-k]')].find((el) => el.dataset.k === had)?.focus?.();
+}
+
 /** What only the user can do with a reason. */
 function drawActs(ctx, { one, node }) {
   const { doc, screen } = ctx;
@@ -160,6 +206,7 @@ function drawOne(ctx, it, { isLevel = false } = {}) {
     box.append(go);
   }
   if (it.isGone) box.append(mk(doc, 'p', 'tk-nm-note', say('gone')));
+  box.append(...[writerLine(doc, writerOf(ctx, it))].filter(Boolean));
   drawParts(ctx, box, it);
   return box;
 }
@@ -221,7 +268,10 @@ function setWhere(ctx, where) {
 function drawSide(ctx) {
   const { doc, ui, local } = ctx;
   const { pairs } = local.why;
-  const sign = JSON.stringify([pairs.map((it) => [it.one, it.isGone, nameOf(ctx, it)]), local.activeContainerId]);
+  const sign = JSON.stringify([
+    pairs.map((it) => [it.one, it.isGone, nameOf(ctx, it), writerOf(ctx, it)]),
+    local.activeContainerId,
+  ]);
   const [lists] = [...ui.reasons.children].slice(1);
   if (local.why.sign === sign && lists) {
     pairs.forEach((it, i) => (it.box = lists.children[i]));
@@ -316,11 +366,12 @@ function drawInside(ctx) {
   }
 }
 
-function draw(ctx) {
+function draw(ctx, { isAnswer = false } = {}) {
   const { ui, hostEl, local } = ctx;
   for (const old of ui.treeHost.querySelectorAll?.('.tk-why') ?? []) old.remove();
   const where = placeNow(ctx);
   local.why.pairs = where === 'none' || ctx.show?.isOn() ? [] : findAll(ctx);
+  if (!isAnswer) void askWriters(ctx);
   const isBeside = where === 'beside' && local.why.pairs.length > 0;
   ui.reasons.hidden = !isBeside;
   hostEl.classList?.toggle('has-reasons', isBeside);
@@ -346,11 +397,12 @@ export function whereRow(ctx, body) {
 
 export function bindReasons(ctx, add) {
   const { doc, ui, hostEl, local } = ctx;
+  ctx.showWaiting = () => openWaitingReason(ctx);
   add('reasons', 'tk-note-reasons', ui.middle).hidden = true;
   ui.reasons.setAttribute('role', 'complementary');
   ui.reasons.setAttribute('aria-label', say('title'));
   ui.reasons.tabIndex = 0;
-  local.why = { pairs: [], open: new Set(), kept: new Map(), sign: null, moved: null, pressed: 0 };
+  local.why = { pairs: [], open: new Set(), kept: new Map(), writers: new Map(), sign: null, moved: null, pressed: 0 };
   ctx.drawReasons = () => draw(ctx);
   ui.scroll.addEventListener?.('scroll', () => follow(ctx, ui.scroll, ui.reasons, ['el', 'box']), { passive: true });
   ui.reasons.addEventListener?.('scroll', () => follow(ctx, ui.reasons, ui.scroll, ['box', 'el']), { passive: true });

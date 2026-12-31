@@ -275,7 +275,8 @@ function noteOwn(ctx, id, before, { nodes }) {
 
 /** Sets one value. If only something else in the note changed since, it goes on top of that. */
 async function setValue(ctx, id, field, value) {
-  const was = storedOf(noteOf(ctx, id), field);
+  const first = noteOf(ctx, id);
+  const was = storedOf(first, field);
   const send = async () => {
     const before = noteOf(ctx, id);
     const out = await ctx.api(`${ctx.coreBase()}/fields/values`, {
@@ -292,6 +293,8 @@ async function setValue(ctx, id, field, value) {
     await ctx.loadStage();
     const now = noteOf(ctx, id);
     if (!now || now.rev === rev) throw err;
+    // It was stored, and only the answer got lost.
+    if (sameValue(field, storedOf(now, field), value)) return void noteOwn(ctx, id, first, { nodes: [now] });
     if (!sameValue(field, storedOf(now, field), was)) throw new Clash(field, textOf(ctx, now, field));
     return send();
   }

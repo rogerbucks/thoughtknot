@@ -6,6 +6,7 @@ import test from 'node:test';
 import { asText } from '../web/table-text.js';
 import { createRun } from '../web/folder-load-run.js';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
+import { createTimelineTrack } from '../src/core-repo-timelines.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { readZipEntries } from '../src/zip-read.mjs';
 import { createZip } from '../src/zip-write.mjs';
@@ -167,7 +168,7 @@ test('everything comes out as files, with links between them', async (t) => {
     assert.deepEqual([files.get(at).length, sha(files.get(at))], [Number(size), hash]);
   }
   const { notes, files: held, drawings, tables, gone } = how.counts;
-  assert.deepEqual({ notes, held, drawings, tables, gone }, { notes: 12, held: 1, drawings: 1, tables: 1, gone: 1 });
+  assert.deepEqual({ notes, held, drawings, tables, gone }, { notes: 11, held: 1, drawings: 1, tables: 1, gone: 1 });
   assert.deepEqual(how.missing, []);
 
   // One that can't be read is named, and the rest is there.
@@ -229,8 +230,13 @@ test('what is marked private in a research note is in no file of the copy, where
   put('c8', 'comments', said);
   put('c9', 'comments', { ...said, itemId: 'm2', body: 'Seen said', text: 'Seen said' });
   repo.createEdge({ id: 'e8', from_id: 'm8', to_id: 'm2', kind: 'x', properties_json: { why: 'hush21' } }, HUMAN);
-  const marked = { privacy_tier: 'private', why: 'hush23' };
-  repo.createEdge({ id: 'e9', from_id: 'm1', to_id: 'm2', kind: 'hush24', properties_json: marked }, HUMAN);
+  // A mark on a link is refused now, so it goes in the same way as the ones above.
+  const link = (id, kind, props) => {
+    repo.createEdge({ id, from_id: 'm1', to_id: 'm2', kind }, HUMAN);
+    const setLink = 'UPDATE edges SET properties_json = ? WHERE id = ?';
+    app.coordinator.researchDb.writeImmediate((db) => db.prepare(setLink).run(JSON.stringify(props), id));
+  };
+  link('e9', 'hush24', { privacy_tier: 'private', why: 'hush23' });
   app.coordinator.researchDb.writeImmediate((db) => {
     db.prepare("INSERT INTO timeline_tracks (id, container_id, name) VALUES ('t1', 'm2', 'Seen steps')").run();
     const cue = "INSERT INTO timeline_cues (id, track_id, target_node_id, props_json) VALUES ('q1', 't1', 'm2', ?)";
@@ -250,8 +256,7 @@ test('what is marked private in a research note is in no file of the copy, where
   };
   sheet('d8', 'hush22');
   sheet('d9', 'Seen row');
-  const why = { why: 'Seen why', part: { privacy_tier: 'private', x: 'hush14' } };
-  repo.createEdge({ id: 'e2', from_id: 'm1', to_id: 'm2', kind: 'depends_on', properties_json: why }, HUMAN);
+  link('e2', 'depends_on', { why: 'Seen why', part: { privacy_tier: 'private', x: 'hush14' } });
   const { files, how } = await copyOf(app);
   const all = [...files].map(([at, buf]) => `${at}\n${buf}`).join('\n');
   assert.deepEqual(all.match(/hush\d\d|98765|99185/g), null);
@@ -272,6 +277,95 @@ test('what is marked private in a research note is in no file of the copy, where
   assert.match(all, /=SUM\(inside/);
   const item = { locked: 1, content: { blocks: [open('Seen here')] } };
   assert.deepEqual([maySay(item, 'Seen'), maySay(item, 'hush'), maySay({ content: {} }, 'hush')], [true, false, true]);
+});
+
+test('the list of timelines has each one, with its moments and sounds, and nothing of a file marked private', async (t) => {
+  const app = await start(t);
+  const { photo, repo } = await fill(app);
+  const { studioDb } = repo;
+  const note = { topic: 'garden', role: 'element', kind: 'note' };
+  repo.createNode({ ...note, id: 'shut', title: 'Hush' }, HUMAN);
+  studioDb.db.prepare("UPDATE nodes SET properties_json = ? WHERE id = 'shut'").run('{"privacy_tier":"private"}');
+  const track = (id, name, more = {}) =>
+    createTimelineTrack(studioDb, { id, container_id: 'beds', name, ...more }, HUMAN);
+  track('tl', 'Through the year');
+  track('song', 'Birds', { audio_node_id: photo.id, duration_ms: 900 });
+  track('hush', 'Hush song', { audio_node_id: 'shut', duration_ms: 800 });
+  createTimelineTrack(studioDb, { id: 'closed', container_id: 'shut', name: 'Secret line' }, HUMAN);
+  const deltas = {
+    unit: 'click',
+    moments: [{ id: 'm1', name: 'First frost', at: 1200 }],
+    sounds: { song: { at: 300, words: 'Listen' }, hush: { at: 5, words: 'Hidden words' } },
+  };
+  studioDb.db
+    .prepare(
+      "INSERT INTO view_overrides (id, target_container_id, owner_id, deltas_json, persistence, updated_at) VALUES ('v', 'beds', 'app:timeline', ?, 'saved', ?)",
+    )
+    .run(JSON.stringify(deltas), HUMAN.now);
+  const { files } = await copyOf(app);
+  const csv = files.get('Lists/Timelines.csv').toString();
+  assert.match(csv, /Through the year,Timeline,,,,,,.*click/);
+  assert.match(csv, /Through the year,Moment,First frost,1200/);
+  assert.match(csv, /Through the year,Sound,Birds,300,900,,Notes\/Garden\/Beds north south\/Gate photo\.png,.*Listen/);
+  assert.match(csv, /Through the year,Sound,,5,800/);
+  for (const [at, buf] of files) assert.doesNotMatch(`${at}${buf}`, /Hush|Hidden words|Secret line/);
+  assert.match(files.get('Read me first.txt').toString(), /still typing/);
+});
+
+test('which box each item is in is in the copy, and a canvas lists what stands elsewhere', async (t) => {
+  const app = await start(t);
+  const { repo } = await fill(app);
+  const { studioDb } = repo;
+  const note = { topic: 'garden', role: 'element', kind: 'note' };
+  repo.createNode({ ...note, id: 'shut', title: 'Hush' }, HUMAN);
+  studioDb.db.prepare("UPDATE nodes SET properties_json = ? WHERE id = 'shut'").run('{"privacy_tier":"private"}');
+  repo.createNode({ ...note, id: 'map', title: 'Wall', role: 'container', kind: 'map', content_json: {} }, HUMAN);
+  const put = (parent_id, child_id) =>
+    repo.createPlacement({ id: `x-${parent_id}-${child_id}`, parent_id, child_id, order_idx: 1 }, HUMAN);
+  for (const id of ['rose', 'tulip', 'shut']) put('map', id);
+  put('beds', 'shut');
+  put('jobs', 'map');
+  const deltas = {
+    boxes: {
+      set: 'swot',
+      own: [
+        { id: 'b1', name: 'Shady side' },
+        { id: 'b2', name: 'Still empty' },
+      ],
+      causes: [{ id: 'c1', name: 'Bad soil' }],
+      in: {
+        swot: { rose: 'weaknesses', shut: 'threats', job: 'strengths' },
+        own: { tulip: 'b1' },
+        causes: { plan1: 'c1' },
+      },
+    },
+    known: ['plan2'],
+  };
+  const add = studioDb.db.prepare(
+    "INSERT INTO view_overrides (id, target_container_id, owner_id, deltas_json, persistence, updated_at) VALUES (?, ?, 'app:options', ?, 'saved', ?)",
+  );
+  add.run('o1', 'beds', JSON.stringify(deltas), HUMAN.now);
+  const secret = { boxes: { own: [{ id: 'b', name: 'Secret box' }] } };
+  add.run('o2', 'shut', JSON.stringify(secret), HUMAN.now);
+  const { files, how } = await copyOf(app);
+  const at = 'Notes/Garden/Beds north south';
+  const rows = files.get('Lists/Boxes.csv').toString().trim().split('\r\n');
+  assert.deepEqual(rows.slice(1).sort(), [
+    `${at}/Beds north south.md,Cause and effect,Bad soil,${at}/Plan.md`,
+    `${at}/Beds north south.md,Flashcards,Known,${at}/plan (2).md`,
+    `${at}/Beds north south.md,My own,Shady side,${at}/What is a tulip.md`,
+    `${at}/Beds north south.md,My own,Still empty,`,
+    `${at}/Beds north south.md,SWOT,Weaknesses,${at}/Rose.md`,
+  ]);
+  for (const [name, buf] of files) assert.doesNotMatch(`${name}${buf}`, /Hush|Secret box/);
+  assert.equal(
+    files.get('Notes/Garden/Jobs/Wall.md').toString(),
+    '- [Rose](../Beds%20north%20south/Rose.md)\n- [What is a "tulip"?](../Beds%20north%20south/What%20is%20a%20tulip.md)',
+  );
+  // What the window promises is what is there.
+  const made = [...files.keys()].filter((name) => /^Notes\/.*\.md$/.test(name) && !name.endsWith('(about).md'));
+  assert.equal(how.counts.notes, made.length);
+  assert.equal(how.counts.folders, 1);
 });
 
 test('the Notes folder loads into an empty vault, and a copy of that is the same', async (t) => {

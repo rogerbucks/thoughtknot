@@ -268,6 +268,11 @@
   border-radius: 8px;
 }
 
+/* A drawing goes over the edge of its item here (web/ink-edges.js). */
+.is-ink-open.is-ink-open.is-ink-open {
+  overflow: visible;
+}
+
 /* The slot draws the outline, so a clipped card still has a bottom edge. */
 .layout-body-spatial > .tk-slot:has(> .tk-element) {
   box-shadow: inset 0 0 0 1px var(--tk-border, rgba(148, 163, 184, 0.25));
@@ -378,28 +383,60 @@ p.tk-mm-text {
 }
 
 .tk-chart-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: fit-content(35%) minmax(0, 1fr) auto;
+  gap: 8px 12px;
 }
 
+/* The bars of all rows begin and end at the same place, however long the names and amounts are. */
 .tk-chart-bar-row {
   display: grid;
-  grid-template-columns: 140px 1fr 48px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
   background: transparent;
-  border: none;
   color: inherit;
-  cursor: pointer;
+  font: inherit;
+  font-size: calc(14px * var(--tk-text-scale, 1));
   text-align: start;
+  cursor: pointer;
+}
+
+.tk-chart-label {
+  overflow-wrap: anywhere;
+}
+
+.tk-chart-val {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 .tk-chart-bar {
   display: block;
   height: 14px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  background: var(--tk-brand);
+}
+
+/* Below zero it is open, so that colour is not the only sign. The amount has its minus. */
+.tk-chart-bar.is-minus {
+  box-sizing: border-box;
+  border: 2px solid var(--tk-brand);
+  background: transparent;
+}
+
+.tk-chart-name,
+.tk-chart-none {
+  margin: 0 0 8px;
+  color: var(--tk-muted);
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+.tk-chart-none {
+  margin: 8px 0 0;
 }
 
 /* Embedded Map chips & previews */

@@ -54,6 +54,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'page-keeping.js',
   'language-settings.js',
   'private-recover.js',
+  'private-setup.js',
   'stage2-workspace.js',
 ]);
 

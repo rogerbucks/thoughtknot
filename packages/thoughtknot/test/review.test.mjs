@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deleteNode } from '../src/core-repo-bin.mjs';
 import { finishNotes, keepChanges, listReview, openAgain, useOther } from '../src/core-repo-review.mjs';
+import { readWriters } from '../src/core-repo-reasons.mjs';
 import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { writingAs } from '../src/who-writes.mjs';
 import { ME, lastStep, openVault, user } from './baseline-vault.mjs';
@@ -185,4 +186,30 @@ test('what the window saved is not a change by an assistant to look at', async (
   await save({ title: 'Dig by the wall', etag: `rev:${v.repo.getNode('dig').rev}` }, { window_pass });
   assert.equal(v.repo.getNode('dig').title, 'Dig by the wall');
   assert.deepEqual(waiting(), before);
+});
+
+test('a reason that the user takes from the other version is still by the assistant who wrote it', async (t) => {
+  const v = openVault(t);
+  await v.rpc('initialize', { clientInfo: { name: 'Sara' } });
+  const read = async () =>
+    (await v.tool('thoughtknot_get', { collection: 'items', id: 'roses' })).structuredContent.record;
+  const note = { id: 'roses', topic: 'garden', name: 'Roses', note: 'Prune.' };
+  const say = (why, from) =>
+    v.tool('thoughtknot_propose_note', { ...note, reasons: [{ words: 'Prune.', why }], started_from: from });
+  await say('It is old');
+  const from = (await read()).current_version;
+  const own = () => JSON.parse(v.repo.getNode('roses').content_json);
+  const [id] = Object.keys(own().reasons);
+  user(() => {
+    const reasons = { [id]: { words: 'Prune.', why: 'I like it short' } };
+    v.repo.updateNode('roses', v.repo.getNode('roses').rev, { content_json: { ...own(), reasons } }, ME);
+  });
+  const writer = () => readWriters(v.db, ['roses']).writers.roses[id];
+  assert.deepEqual(writer(), { by: 'me', who: null });
+  await say('The guide says so', from);
+  assert.equal(own().reasons[id].why, 'I like it short');
+  const clash = listReview(v.db).changes.find((one) => one.kind === 'clash');
+  user(() => useOther(v.repo, pick(clash), ME));
+  assert.equal(own().reasons[id].why, 'The guide says so');
+  assert.deepEqual(writer(), { by: 'assistant', who: 'Sara' });
 });

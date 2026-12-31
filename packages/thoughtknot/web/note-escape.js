@@ -1,0 +1,29 @@
+// Escape ends one thing at a time, from the inside out. In the Antigravity app the note screen is a dialog, and the browser
+// closes that with Escape unless something inside it takes the key.
+
+import { stopDrawing } from './note-pen-off.js';
+import { isBehind } from './note-screen-undo.js';
+import { isAway, isDrawing } from './note-show-keys.js';
+import { openTimeline } from './note-timeline.js';
+
+/** What is left once menus, selected items and boxes to type in have had their turn. */
+function endInnermost(ctx) {
+  const { ink } = ctx.local;
+  // A line that went wrong goes first, and the pen stays for the next one.
+  if (ctx.inkController?.dropStroke()) return true;
+  if (isDrawing(ctx) || ink.isRubbing || ink.isAdding) return (stopDrawing(ctx), true);
+  if (!ctx.local.timelineOpen || !ctx.timeline?.data) return false;
+  void openTimeline(ctx, false);
+  return true;
+}
+
+/** Bound on the document and not first, so that whatever is nearer to the user has heard of the key already. */
+export function bindEscape(ctx) {
+  const { doc, hostEl } = ctx;
+  doc.addEventListener?.('keydown', (ev) => {
+    if (ev.key !== 'Escape' || ev.defaultPrevented || ev.isComposing) return;
+    if (ctx.show.isOn() || isAway(hostEl) || isBehind(doc, hostEl) || !endInnermost(ctx)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  });
+}

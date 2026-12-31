@@ -25,9 +25,18 @@ import {
   writeVaultPlacement,
 } from './sqlite-vault-helpers.mjs';
 import { searchVault } from './vault-search.mjs';
-import { whoWrites } from './who-writes.mjs';
+import { BY_USER, whoWrites } from './who-writes.mjs';
 
 const LINKS = new Set(['relations', 'placements']);
+/** Whether only the user made and changed a drawing and its link, so that Review has nothing to ask about it. */
+const ONLY_USER = `, kind = 'annotates'
+  AND EXISTS (SELECT 1 FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = edges.id)
+  AND NOT EXISTS (SELECT 1 FROM revisions r WHERE NOT ${BY_USER} AND (
+    (r.table_name = 'edges' AND r.record_id = edges.id)
+    OR (r.table_name IN ('nodes', 'ink_strokes') AND r.record_id = edges.from_id)
+    OR (r.table_name = 'ink_strokes'
+      AND r.record_id IN (SELECT s.stroke_id FROM ink_strokes s WHERE s.ink_node_id = edges.from_id))
+  )) AS is_only_user`;
 
 /** The user deleted this record, so a job that runs by itself did not save it again. */
 const leftOut = (record) => ({ status: 'left_out', record });
@@ -139,7 +148,10 @@ export class SqliteVaultStore {
     if (collection === 'relations' || collection === 'placements') {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
-      for (const r of studioDb.db.prepare(`SELECT * FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`).all()) {
+      const who = collection === 'relations' ? ONLY_USER : '';
+      for (const r of studioDb.db
+        .prepare(`SELECT *${who} FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`)
+        .all()) {
         const m = atVersion(mapper(r), r.rev);
         out.push(m);
         seen.add(m.id);
@@ -322,7 +334,8 @@ export class SqliteVaultStore {
     if (zone === 'private' && (!this.keyRing?.isUnlocked() || !this.coordinator.privateDb?.isOpen())) {
       return { zone, locked: true, collections: {}, total: 0 };
     }
-    const { studioDb } = this._requireRepo(zone);
+    // A page asks for this by itself, so it does not count as work in Private, which keeps the vault open.
+    const { studioDb } = zone === 'private' ? { studioDb: this.coordinator.privateDb } : this._requireRepo(zone);
     const collections = {};
     let total = 0;
     const rows = studioDb.db

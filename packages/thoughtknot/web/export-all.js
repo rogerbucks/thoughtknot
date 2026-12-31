@@ -24,6 +24,10 @@ const say = wordsFor('exportAll', {
 
   lead: 'You get one ZIP file, with:',
   notes: { one: '{count} note, as Markdown in folders', other: '{count} notes, as Markdown in folders' },
+  folders: {
+    one: '{count} note that only holds others, as a folder',
+    other: '{count} notes that only hold others, as folders',
+  },
   files: { one: '{count} photo or file, as it is', other: '{count} photos and files, as they are' },
   filesSize: {
     one: '{count} photo or file, as it is ({size} MB)',
@@ -32,7 +36,8 @@ const say = wordsFor('exportAll', {
   drawings: { one: '{count} drawing, as a picture', other: '{count} drawings, as pictures' },
   tables: { one: '{count} table, as CSV', other: '{count} tables, as CSV' },
   comments: { one: '{count} comment, in a list', other: '{count} comments, in a list' },
-  leftOut: 'Not in it: older versions, the bin, and how things are laid out. Your backups have those.',
+  leftOut:
+    'Not in it: older versions, the bin, and how things are laid out. Your backups have those. Words that you are still typing are not in it either, so save them first.',
   marked: {
     one: 'Also not in it: {count} part of a research note that is marked private.',
     other: 'Also not in it: {count} parts of research notes that are marked private.',
@@ -127,8 +132,9 @@ export function createExportAll({ doc, api = null, wait = (ms) => new Promise((d
       return void host.replaceChildren(text(isLocked ? say('locked') : err.message));
     }
     if (mine !== turn) return;
-    const { notes, files, drawings, tables, comments, bytes, locked, gone } = counts;
-    if (notes + files + drawings + tables + comments === 0) return void host.replaceChildren(text(say('nothing')));
+    const { notes, folders = 0, files, drawings, tables, comments, bytes, locked, gone } = counts;
+    if (notes + folders + files + drawings + tables + comments === 0)
+      return void host.replaceChildren(text(say('nothing')));
     const size = Math.round(bytes / MB);
     const line = (key, count, more = {}) => count > 0 && say(key, { count, ...more });
     const isPrivate = at === 'private';
@@ -170,6 +176,7 @@ export function createExportAll({ doc, api = null, wait = (ms) => new Promise((d
         text(say('lead'), 'tk-load-lead'),
         list([
           line('notes', notes),
+          line('folders', folders),
           size > 0 ? line('filesSize', files, { size: region().number(size) }) : line('files', files),
           line('drawings', drawings),
           line('tables', tables),

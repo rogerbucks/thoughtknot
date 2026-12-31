@@ -264,6 +264,7 @@ export function openNote(ctx, opened, back) {
   // Whatever way the user leaves a note, what they were typing in it is saved and put away.
   if (id !== local.activeContainerId) void ctx.stopEditing?.();
   recordStep(local, id, back);
+  if (id !== local.activeContainerId) local.openedAt = Date.now();
   local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
   const was = (back && local.leftAt.get(id)) || { top: 0, item: null };
   Object.assign(local, {
@@ -317,10 +318,10 @@ export async function saveTitle(ctx, id, title, from = null) {
         return void (local.unsaved.delete(key) && ctx.renderStage());
       }
       const own = local.ownWrites.get(key);
-      if ((now.title ?? '') !== was && !(own?.title === now.title && own.was === was))
+      if ((now.title ?? '') !== was && !(own?.title === now.title && own.was === was) && own?.tried !== now.title)
         throw new Error(`It was changed to "${now.title}" meanwhile.`);
       // If this one fails, a title typed meanwhile still starts from what is there now.
-      local.ownWrites.set(key, { was: title, title: now.title });
+      local.ownWrites.set(key, { was: title, title: now.title, tried: title });
       await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: { expected_rev: now.rev, patch: { title } },

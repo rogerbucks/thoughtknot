@@ -113,9 +113,7 @@
     hostVaultTitle: $('hostVaultTitle'),
     hostVaultPass: $('hostVaultPass'),
     hostVaultError: $('hostVaultError'),
-    hostVaultRecovery: $('hostVaultRecovery'),
     hostVaultCancel: $('hostVaultCancel'),
-    hostVaultSubmit: $('hostVaultSubmit'),
     hostConfirmDialog: $('hostConfirmDialog'),
     hostConfirmPreview: $('hostConfirmPreview'),
     hostConfirmAccept: $('hostConfirmAccept'),
@@ -1154,6 +1152,26 @@
     root.appendChild(stack);
   }
 
+  let areNotesRead = false;
+  let isReadingNotes = false;
+  /** Nothing is read then, because it would ask to sign in again. */
+  let isSignedOut = false;
+  /** The notes are read when the first one opens, or when a screen lists them. Says whether that is still going on. */
+  function readNotesFirst() {
+    if (areNotesRead || isSignedOut || !stage2Host?.loadNotes) return false;
+    if (stage2Host.getCachedNodes().length > 0) return !(areNotesRead = true);
+    if (isReadingNotes) return true;
+    isReadingNotes = true;
+    void Promise.resolve(stage2Host.loadNotes())
+      .catch(() => {})
+      .then(() => {
+        areNotesRead = true;
+        isReadingNotes = false;
+        if (state.lens === 'research') renderAll();
+      });
+    return true;
+  }
+
   function renderResearchLens(root) {
     const stack = mk('div');
     stack.style.display = 'flex';
@@ -1162,6 +1180,7 @@
 
     const ctrUi = window.__TK_CONTAINERS_UI__;
     if (ctrUi && typeof ctrUi.collectTopicContainers === 'function') {
+      const isReading = readNotesFirst();
       const mergedPlacements = [...state.placements, ...(stage2Host?.getCachedPlacements?.() || [])];
       const topicContainers = ctrUi.collectTopicContainers({
         activeTopic: SCOPE.isAllAreas(state.researchScope) ? '' : state.researchScope,
@@ -1175,6 +1194,7 @@
       stack.appendChild(
         ctrUi.renderContainersAndNarrativesSection({
           doc: document,
+          loading: isReading ? 'Loading your notes…' : null,
           containers: topicContainers,
           areaName: scopeLabel(),
           areaNameOf: SCOPE.isAllAreas(state.researchScope)
@@ -3341,7 +3361,7 @@
             ? '🔓 Private Unlocked'
             : hostState.privateStatus.initialised || hostState.privateStatus.keyMissing
               ? '🔓 Unlock Private'
-              : '🔒 Initialise Private';
+              : '🔒 Set up Private';
         }
       }
       if (el.hostConfirmsBtn) {
@@ -3354,6 +3374,9 @@
       try {
         const st = await window.__tkHostApi('/api/status', { skipAuthPrompt: true });
         hostState.signedIn = true;
+        const isBack = isSignedOut;
+        isSignedOut = false;
+        if (isBack && state.lens === 'research') renderAll();
         hostState.privateStatus = st.privateVault || { initialised: false, unlocked: false };
         if (Number(st.pendingConfirms || 0) > 0) {
           const cf = await window
@@ -3372,12 +3395,16 @@
       renderHostBar();
     };
     window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.lookFirst(refreshHostStatus);
+    // Saving asks for the sign-in too, and not only the button.
+    window.addEventListener?.('tk-signed-in', () => void refreshHostStatus());
     if (el.hostAuthBtn) {
       el.hostAuthBtn.onclick = async () => {
         if (hostState.signedIn) {
           const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
           // The notes go out of sight at the press, however long storing takes.
-          const uncover = files?.coverPage(document, 'signOut');
+          const uncover = files?.unsent.cover(document, 'signOut');
+          const notes = stage2Host?.getNotes?.();
+          await notes?.leaveVault();
           await files?.unsent.finish(20_000);
           await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
           hostState.signedIn = false;
@@ -3385,6 +3412,11 @@
           window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
           hostState.pendingConfirms = [];
           clearSessionData();
+          // The open note goes as well, and is read again after the next sign-in.
+          stage2Host?.closeNotesOverlay();
+          notes?.enterVault();
+          areNotesRead = false;
+          isSignedOut = true;
           renderHostBar();
           renderAll();
           uncover?.();
@@ -3410,6 +3442,12 @@
       onOpened: () => refreshHostStatus(),
       tell: setStatus,
     });
+    const privateSetup = window.__TK_STAGE2_MODULES__?.['./private-setup.js']?.createPrivateSetup({
+      doc: document,
+      api: window.__tkHostApi,
+      onOpened: () => refreshHostStatus(),
+      tell: setStatus,
+    });
     const showRecoverButton = el.hostVaultDialog ? recover?.addTo(el.hostVaultDialog, 'mm-icon-btn') : null;
     if (el.hostVaultBtn) {
       el.hostVaultBtn.onclick = async () => {
@@ -3425,14 +3463,10 @@
         if (hostState.privateStatus.keyMissing) await refreshHostStatus();
         if (!hostState.signedIn) return void setStatus('Sign in again to open your private notes.');
         if (hostState.privateStatus.keyMissing) return void recover?.open({ isKeyFileLost: true });
+        if (!hostState.privateStatus.initialised) return void privateSetup?.open();
         setVaultErr('');
-        if (el.hostVaultRecovery) el.hostVaultRecovery.hidden = true;
         if (el.hostVaultPass) el.hostVaultPass.value = '';
-        const isInit = Boolean(hostState.privateStatus.initialised);
-        showRecoverButton?.(isInit);
-        if (el.hostVaultTitle)
-          el.hostVaultTitle.textContent = isInit ? 'Unlock Private Vault' : 'Initialise Private Vault';
-        if (el.hostVaultSubmit) el.hostVaultSubmit.textContent = isInit ? 'Unlock' : 'Initialise';
+        showRecoverButton?.(true);
         if (el.hostVaultDialog && !el.hostVaultDialog.open) el.hostVaultDialog.showModal();
       };
     }
@@ -3454,16 +3488,6 @@
           return;
         }
         try {
-          if (!hostState.privateStatus.initialised) {
-            const res = await window.__tkHostApi('/api/host/vault/init', { method: 'POST', body: { passphrase } });
-            if (el.hostVaultRecovery) {
-              el.hostVaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
-              el.hostVaultRecovery.hidden = false;
-            }
-            await refreshHostStatus();
-            setStatus('Private vault initialised and unlocked.');
-            return;
-          }
           await window.__tkHostApi('/api/host/vault/unlock', { method: 'POST', body: { passphrase } });
           el.hostVaultDialog?.close();
           await refreshHostStatus();

@@ -50,6 +50,10 @@ export function glide(ctx) {
   const root = ui.treeHost.getBoundingClientRect();
   // The page can be zoomed, and then what is measured is not what is moved.
   const zoom = Number(ui.treeHost.style.zoom) || 1;
+  // Measured on its way, the bar of an item would stay where the item only passed by.
+  clearTimeout(held.timer);
+  held.timer = setTimeout(() => ctx.followItem?.(), GLIDE_MS - gone + 20);
+  held.timer.unref?.();
   const moved = new Map();
   for (const [key, { el, x, y }] of placesNow(ctx)) {
     const lifted = held.from?.get(el.dataset.nodeId);

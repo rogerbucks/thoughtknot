@@ -211,13 +211,18 @@ export function placeBeside({ ui, hostEl }, at, bar = ui.itemBar, { isBelow = fa
   const barH = bar.offsetHeight || 52;
   const barW = bar.offsetWidth || 240;
   const above = a.top - barH - 6;
-  const top = above >= s.top && !isBelow ? above : Math.min(a.bottom + gap, s.bottom - barH - 8);
-  bar.style.top = `${Math.round(Math.max(s.top, top) - h.top)}px`;
-  bar.style.left = `${Math.round(Math.max(8, Math.min(a.right - barW, s.right - barW - 8) - h.left))}px`;
+  const left = Math.max(h.left + 8, Math.min(a.right - barW, s.right - barW - 8));
+  // Search stands at the foot. A bar that would be behind it goes just above it.
+  const find = phone ? null : hostEl.querySelector?.('.tk-find:not([hidden])')?.getBoundingClientRect?.();
+  const isBeside = !find || left > find.right || left + barW < find.left;
+  const foot = isBeside ? s.bottom : Math.min(s.bottom, find.top);
+  const top = above >= s.top && !isBelow ? above : a.bottom + gap;
+  bar.style.top = `${Math.round(Math.max(s.top, Math.min(top, foot - barH - 8)) - h.top)}px`;
+  bar.style.left = `${Math.round(left - h.left)}px`;
 }
 
-/** Keeps the panels of the screen. Only one is open at a time. */
-export function createPanels({ doc, hostEl, onChange = null }) {
+/** Keeps the panels of the screen. Only one is open at a time. While `isBusy`, Escape is for something else. */
+export function createPanels({ doc, hostEl, onChange = null, isBusy = () => false }) {
   const panels = new Map();
   let openKey = null;
   let anchorKey = null;
@@ -258,7 +263,7 @@ export function createPanels({ doc, hostEl, onChange = null }) {
   });
   // On the document, because focus can be on nothing just after a control was drawn again.
   const onKey = (ev) => {
-    if (ev.key !== 'Escape' || !openKey) return;
+    if (ev.key !== 'Escape' || !openKey || isBusy()) return;
     // The screen itself can be a dialog, and Escape would close that too.
     ev.preventDefault();
     ev.stopPropagation();

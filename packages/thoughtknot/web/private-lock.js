@@ -10,7 +10,8 @@ const NEXT = 'tk-after-private';
  *
  * `isPrivateOpen` says whether Private is chosen, `unsaved` gives the words from Research that could not be saved, `next`
  * what the page should open again, and `stays` a dialog that has to stay until the user closes it. `files` resolves when
- * no recording is left that is stored nowhere: that one can't be shown to copy.
+ * no recording is left that is stored nowhere: that one can't be shown to copy. `letGo('private')` is for what else holds
+ * private words in the page, at once when the vault locks, and `letGo()` for everything, right before the page starts again.
  */
 export function keepPrivateIn({
   view,
@@ -20,6 +21,7 @@ export function keepPrivateIn({
   next = () => ({}),
   stays = () => null,
   files = async () => {},
+  letGo = () => {},
   waitMs = 1000,
 }) {
   let isInPage = false;
@@ -38,6 +40,7 @@ export function keepPrivateIn({
       // It only says why the page started again, and what was open.
     }
     const words = unsaved();
+    letGo();
     const { body } = view.document;
     // Emptied as well, because a browser can put back what was typed after a page starts again.
     const dialog = stays();
@@ -71,11 +74,13 @@ export function keepPrivateIn({
     /** What the server says about the vault. */
     tell({ unlocked }) {
       if (unlocked) why = null;
+      else letGo('private');
       if (isInPage && !unlocked) why ??= 'locked';
       check();
     },
     /** The session is over, so the server says no more about the vault. */
     ended() {
+      letGo('private');
       if (isInPage) why = 'ended';
       check();
     },

@@ -309,6 +309,7 @@ export function saveInk(ctx, stroke, { line = ctx.local.ink.live, note = ctx.loc
 /** The pen: what a stroke is drawn on, and what happens when it ends. */
 export function bindInk(ctx) {
   const { local, ui } = ctx;
+  ctx.hiddenInk = (...where) => hiddenInk(local, ...where);
   ctx.inkController = createGlobalInkController({
     onCommitStroke: (p) => saveInk(ctx, p),
     finishStroke: (points, way) => {

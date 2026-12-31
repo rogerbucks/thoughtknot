@@ -205,7 +205,6 @@
     };
 
     const activateCanvas = () => setSubMode(subMode);
-
     /** Lays the notes over the screen, which is at the same place afterwards. */
     const showOverlay = () => {
       if (!els.notesOverlayDialog) return;
@@ -369,6 +368,8 @@
       hideCanvasChrome,
       setSubMode,
       getSubMode: () => subMode,
+      getNotes: () => stage2Ws,
+      loadNotes: () => ensureStage2()?.load(),
       getCachedNodes: () => stage2Ws?.getNodes?.() ?? [],
       getCachedPlacements: () => stage2Ws?.getPlacements?.() ?? [],
       toggleGlobalInk,
@@ -381,7 +382,6 @@
       reloadIfActive: () => {
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) void stage2Ws.load();
       },
-      // As the user where it can, as saving a drawing does.
       coreApi: (at, opts) => (ensureStage2()?.api || coreApi)(`/api/core/research${at}`, opts),
     };
   }

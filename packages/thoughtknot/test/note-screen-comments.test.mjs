@@ -98,3 +98,30 @@ test('Still to do lists to-dos and comments, and offers to plan only to the user
     assert.equal(plan.length, assistant ? 0 : 1);
   }
 });
+
+test('Still to do says what it covers, and stays shut when it was closed while a tick was saved', async (t) => {
+  const fx = await start(t);
+  await fx.show();
+  const openList = async () => {
+    await fx.byKey('more').onclick({ stopPropagation() {} });
+    await fx.byKey('more-to-do').onclick({ stopPropagation() {} });
+    await pause(60);
+  };
+  const rows = () => fx.all().filter((el) => el.classList.contains('tk-to-do-row'));
+  const boxIn = (row) => row.querySelector('.tk-md-check');
+  await openList();
+  assert.ok(fx.all().some((el) => /items of a Checklist are not here/.test(el._text)));
+  const { panels } = fx.ws.inner().screen;
+  const saved = boxIn(rows()[0]).onchange();
+  panels.close();
+  await saved;
+  await pause(60);
+  assert.equal(panels.current(), null);
+  assert.match(fx.repo.getNode('diary').content_json, /\[x\] prune/, 'the tick is kept');
+  await fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: '- [ ] one\n- [ ] two' } });
+  await fx.ws.load();
+  await openList();
+  await boxIn(rows()[0]).onchange();
+  assert.equal(panels.current(), 'to-do', 'left open, it shows what is left');
+  assert.equal(rows().length, 1);
+});

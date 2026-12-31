@@ -157,6 +157,21 @@ test('what was pasted stays while the user is signed out, and is stored once als
   assert.ok(fx.inside('garden').some((id) => id.startsWith('node-')));
 });
 
+test('a file dropped in Private that arrives too late is said to be missing', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const page = makePage(fx.doc);
+  const ctx = Object.assign(Object.create(fx.ws.inner()), { coreBase: () => '/api/core/private' });
+  ctx.inOwnStep = () => async () => {
+    // Private closes while the file is on its way.
+    unsent.privateIs(false);
+    throw Object.assign(new Error('Sign in first.'), { status: 403 });
+  };
+  t.after(() => unsent.privateIs(true));
+  await capture(ctx, planFor([voice('Scan.webm')]));
+  assert.match(fx.said(), /"Scan\.webm" was not added\. Sign in first/);
+  assert.deepEqual([unsent.isBusy(), Boolean(page.button('again'))], [false, false]);
+});
+
 test('a private recording is not named or saved while Private is closed, and a dropped file leaves the page', () => {
   const page = makePage();
   const files = createUnsent();
@@ -165,8 +180,16 @@ test('a private recording is not named or saved while Private is closed, and a d
   files.hold({ ...one, file: voice('Diary.webm'), isOnly: true });
   files.hold({ ...one, file: voice('Scan.pdf') });
   assert.match(page.words(), /Diary.*Anyone who can use the device.*Scan/s);
-  files.privateIs(false);
+  // While the page is covered, also when the server says again that Private is open.
+  const uncover = files.cover(page.doc, 'lock');
+  files.privateIs(true);
   assert.doesNotMatch(page.words(), /Diary|Scan/);
+  assert.doesNotMatch(saving.why(), /Diary|Scan/);
+  uncover();
+  assert.match(page.words(), /Diary.*Scan/s, 'nothing is let go of when it could not be locked');
+  files.privateIs(false);
+  assert.equal(files.hold({ ...one, file: voice('Late.pdf') }), false, 'it says that it did not keep this one');
+  assert.doesNotMatch(page.words(), /Diary|Scan|Late/);
   assert.match(page.words(), /file from Private is not stored yet/);
   assert.match(saving.why(), /^A file from Private/, 'the sign does not name it either');
   assert.equal(Boolean(page.button('save')), false);

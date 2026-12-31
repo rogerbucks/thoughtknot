@@ -29,6 +29,7 @@ import {
   computeFieldDiffs,
   nowUtcZ,
   sha256Canonical,
+  toJsonStr,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
 import { keepComment, keepFromBin } from './core-repo-comments.mjs';
@@ -50,12 +51,6 @@ const NODE_EDITABLE = NODE_EDITABLE_FIELDS;
 /** Ticking a to-do is not a change of what the user checked (#3452). */
 const sameButTicks = (name, before, after) =>
   sameColumn(name, before, after) || (name === 'content_json' && differsInTicksOnly(before, after));
-
-function toJsonStr(val, fallback = '{}') {
-  if (val === undefined) return fallback;
-  if (val === null) return null;
-  return typeof val === 'string' ? val : canonicalJson(val);
-}
 
 export class CoreRepository {
   constructor(studioDb) {

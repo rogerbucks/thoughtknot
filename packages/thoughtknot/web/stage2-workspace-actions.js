@@ -235,22 +235,6 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       return isDated(data.mode) ? renderDates(ctx, node, data, nodesById) : null;
     },
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
-    // Only the user can keep a copy, so an assistant's window does not offer it.
-    onFreezeSnapshot:
-      ctx.userApi?.() &&
-      (async ({ rootNodeId: mapId, placement }) => {
-        await ctx.userApi()(`${coreBase()}/snapshots`, {
-          method: 'POST',
-          body: {
-            freeze: true,
-            root_node_id: mapId,
-            placement_id: placement.id,
-            expected_placement_rev: placement.rev,
-          },
-        });
-        await loadStage();
-        setStatus('The canvas in this note will stay as it is now.');
-      }),
     onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,

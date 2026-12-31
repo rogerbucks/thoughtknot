@@ -62,6 +62,8 @@ export function renderExpander(doc, { node, isShut, toggle }) {
   button.type = 'button';
   button.setAttribute('aria-expanded', String(!isShut));
   button.setAttribute('aria-label', `What is in ${node.title || 'Untitled'}`);
+  // The name of the note stands beside it, so Accessibility view writes no words there.
+  button.dataset.tkNoWords = '';
   if (isShut) Object.assign(button.dataset, { quicklookType: 'collapsed_container', quicklookId: node.id });
   button.onclick = (ev) => {
     ev.stopPropagation();
@@ -71,7 +73,7 @@ export function renderExpander(doc, { node, isShut, toggle }) {
 }
 
 /** A map inside another note: an item with its name, how much is on it and a button that opens it. */
-export function renderEmbeddedMapElement(doc, { mode, childNode, placement, count = 0, callbacks }) {
+export function renderEmbeddedMapElement(doc, { mode, childNode, count = 0, callbacks }) {
   const { id } = childNode;
   const name = childNode.title || 'Untitled';
   const button = (cls, text, run) => {
@@ -100,10 +102,6 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, coun
   const words = isFrozen ? 'A canvas, kept as it was.' : count > 0 ? `A canvas with ${held}.` : 'An empty canvas.';
   const foot = mk(doc, 'div', 'tk-map-preview-foot');
   foot.append(button('btn-tiny', 'Open the canvas', open));
-  if (!isFrozen && callbacks.onFreezeSnapshot) {
-    const freeze = () => callbacks.onFreezeSnapshot({ rootNodeId: id, placement });
-    foot.append(button('btn-tiny', 'Keep it as it is now', freeze));
-  }
   box.append(head, mk(doc, 'p', 'tk-element-body', words), foot);
   box.onclick = (ev) => {
     ev?.stopPropagation?.();
@@ -155,11 +153,14 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
     const row = mk(doc, 'button', 'tk-chart-bar-row');
     row.dataset.names = pt.nodeId;
     row.type = 'button';
-    const pct = Math.max(4, Math.round((Math.abs(pt.value) / layoutData.maxVal) * 100));
+    const part = (Math.abs(pt.value) / layoutData.maxVal) * 100;
+    const pct = part > 0 ? Math.max(1, Math.round(part)) : 0;
     row.appendChild(mk(doc, 'span', 'tk-chart-label', pt.label));
-    const bar = mk(doc, 'span', 'tk-chart-bar');
+    const lane = mk(doc, 'span', 'tk-chart-lane');
+    const bar = mk(doc, 'span', `tk-chart-bar${pt.value < 0 ? ' is-minus' : ''}`);
     bar.style.width = `${pct}%`;
-    row.appendChild(bar);
+    lane.appendChild(bar);
+    row.appendChild(lane);
     row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.text ?? pt.value)));
     row.onclick = () => callbacks.onSelect?.(pt.nodeId);
     list.appendChild(row);

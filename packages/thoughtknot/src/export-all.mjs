@@ -7,9 +7,11 @@ import { bookOf } from './core-repo-formulas.mjs';
 import { openBook } from '../web/field-answers.js';
 import { collectionOf, placeNotes, readItems } from './export-tree.mjs';
 import { createNames, joinPath, linkTo, safeName } from './export-names.mjs';
-import { linkedIn, pointAtFiles, topOf, wordsOf } from './export-words.mjs';
+import { linkedIn, plain, pointAtFiles, topOf, wordsOf } from './export-words.mjs';
 import { withoutAnswers } from './export-private.mjs';
+import { boxes } from './export-boxes.mjs';
 import * as lists from './export-lists.mjs';
+import { timelines } from './export-timelines.mjs';
 import { sha256Hex } from './intake-validate.mjs';
 import { isPlainObject } from './schema.mjs';
 import { isStoredFileRel, readStoredFile } from './stored-files.mjs';
@@ -93,7 +95,7 @@ function noteFiles(items, named, { tags, fields }) {
     const name = take(dir, isFile ? `${wanted} (about)` : wanted, '.md');
     const path = joinPath(dir, name);
     if (!isFile) pathOf.set(node.id, { path, isNote: true });
-    written.push({ node, dir, path, name: name.slice(0, -3), title: isFile ? '' : title });
+    written.push({ node, dir, path, name: name.slice(0, -3), title: isFile ? '' : title, isAbout: isFile });
   }
   return written;
 }
@@ -113,6 +115,20 @@ function drawingFiles(items, named, db) {
     pathOf.set(ink.id, { path });
     return [{ path, date: ink.updated_at, buf: () => Buffer.from(svg) }];
   });
+}
+
+/** For a note without words whose items stand in other folders, such as a canvas: links to them, or its file is empty. */
+function listElsewhere(node, path, { inside, places, pathOf }, byId) {
+  if (node.isClosed || pathOf.get(node.id)?.path !== path) return '';
+  const { own } = places.get(node.id);
+  const isElsewhere = (id) => {
+    const at = pathOf.get(id);
+    return at && !at.isFolder && !byId.get(id)?.isClosed && !(own && at.path.startsWith(`${own}/`));
+  };
+  return [...new Set((inside.get(node.id) ?? []).map((one) => one.child_id))]
+    .filter(isElsewhere)
+    .map((id) => `- [${plain(byId.get(id)?.title || 'Untitled')}](${linkTo(path, pathOf.get(id).path)})`)
+    .join('\n');
 }
 
 /** The tags of each note. Some are only with the note itself, and not in the table that search uses. */
@@ -143,6 +159,7 @@ export function planExport(vault) {
   const tags = tagsOf(items.notes, db);
   const named = namePaths(items, db);
   const { placements, places, take, words, pathOf } = named;
+  const inside = Map.groupBy(placements, (one) => one.parent_id);
   const left = { locked: items.locked, gone: 0 };
   const entries = [];
   const notes = noteFiles(items, named, { tags, fields });
@@ -160,7 +177,8 @@ export function planExport(vault) {
       entries.push({ path: inNotes(joinPath(dir, file)), date: node.updated_at, buf: () => picture.buf, isFile: true });
       return `![${file.replace(/\.[^.]+$/, '')}](${linkTo('', file)})`;
     });
-    const text = topOf({ node, title, name, tags: tags.get(node.id) ?? [], fields, body: parts.join('\n\n') });
+    const body = parts.join('\n\n') || listElsewhere(node, path, { ...named, inside }, items.byId);
+    const text = topOf({ node, title, name, tags: tags.get(node.id) ?? [], fields, body });
     entries.push({ path: inNotes(path), date: node.updated_at, buf: () => Buffer.from(text) });
   }
   const files = named.files.map(({ node, path, rel }) => ({
@@ -178,7 +196,8 @@ export function planExport(vault) {
   const { tables, more } = listFiles({ vault, items, fields, tags, places, placements, words, said });
   entries.push(...tables, ...more);
   const counts = {
-    notes: items.notes.filter((one) => filesOf(one).length === 0).length,
+    notes: notes.filter((one) => !one.isAbout).length,
+    folders: items.notes.filter((one) => pathOf.get(one.id)?.isFolder).length,
     files: entries.filter((one) => one.isFile).length,
     drawings: drawings.length,
     tables: tables.length,
@@ -229,7 +248,8 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
     ['Links', lists.links(studioDb, said, items.byId)],
     ['Comments', comments.text],
     ['Highlights', lists.highlights(studioDb, said, items.byId)],
-    ['Timelines', lists.timelines(studioDb, said, items.byId)],
+    ['Boxes', boxes(studioDb, said, { byId: items.byId, placements })],
+    ['Timelines', timelines(studioDb, said, items.byId)],
     ['Fields', lists.fieldList(fields)],
     ['Other records', lists.otherRecords(own)],
   ];
@@ -250,12 +270,13 @@ IT IS NOT PROTECTED. Anyone who has these files can read them. Delete the copy w
 
 Notes     Your notes as Markdown (.md), in folders, with their photos and files. Any text editor opens them.
 Tables    Notes that have fields, and data tables, as CSV. Any spreadsheet opens them.
-Lists     Links, comments, highlights and other details, as CSV. "All files" has the size and SHA-256 of each file.
+Lists     Links, comments, highlights, which box each item is in, and other details, as CSV. "All files" has the size and SHA-256 of each file.
 
 To bring the notes into ThoughtKnot again, choose Load a folder and pick the Notes folder.
 
 In this copy
   Notes: ${counts.notes}
+  Notes that only hold others, as folders: ${counts.folders}
   Photos and files: ${counts.files - lost}
   Drawings: ${counts.drawings}
   Tables: ${counts.tables}
@@ -263,6 +284,7 @@ In this copy
 
 Not in this copy
   Older versions, the bin, frozen copies, and how things are laid out on the screen. Your backups have those.
+  Words that you were still typing and that were not saved yet.
 ${counts.gone > 0 ? `  Notes that a link or a card points to, such as one in the bin: ${counts.gone}. Those links do not open.\n` : ''}${counts.locked > 0 ? `  Parts of research notes that are marked private: ${counts.locked}\n` : ''}${missing.length > 0 ? `  Files that could not be read:\n${missing.map((path) => `    ${path}`).join('\n')}\n` : ''}`;
 
 export const exportName = (zone, now = new Date()) =>

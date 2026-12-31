@@ -75,6 +75,7 @@ export function mapLegacyEdge(e) {
     ...(e.verified_at ? { verifiedAt: e.verified_at } : {}),
     rev: e.rev || 1,
     ...(e.created_by_kind === 'importer' && e.rev === 1 && props.loaded ? { is_loaded: true } : {}),
+    ...(e.is_only_user === 1 ? { is_own_drawing: true } : {}),
     properties: props,
   };
 }
