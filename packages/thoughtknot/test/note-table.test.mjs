@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveTitle } from '../web/note-page.js';
 import { readCells } from '../web/note-table-edit.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
 import { openTable as open, settle } from './note-table-fixture.mjs';
 
 test('a table shows its items and the fields they have, in words', async (t) => {
@@ -472,4 +473,79 @@ test('a date that could not be saved stays in its cell with the reason', async (
   assert.equal(fx.text('gate', 'Due'), '2027-03-04');
   assert.equal(fx.cell('gate', 'Due').getAttribute('aria-invalid'), 'true');
   assert.equal(fx.props('gate').Due, '2027-02-01');
+});
+
+test('what is typed in a cell is saved the next time when the app closes before the cell is left', async (t) => {
+  const fx = await open(t);
+  const { saving, kept } = fx.ws.inner();
+  const typeIn = async (name, text) => {
+    fx.cell('gate', name).focus();
+    await fx.key(fx.cell('gate', name), text[0] === ' ' ? 'F2' : text[0]);
+    const box = fx.box('gate', name);
+    box.value = text;
+    box.oninput();
+    return box;
+  };
+  await fx.key(await typeIn('Owner', 'Ben'), 'Escape');
+  assert.deepEqual([fx.props('gate').Owner, saving.state(), fx.storage.kept.size], ['Ben', 'saved', 0]);
+  // Typed back to what it was: nothing is left waiting.
+  await fx.key(await typeIn('Owner', 'Ben'), 'Escape');
+  await fx.key(await typeIn('name', ' '), 'Escape');
+  assert.deepEqual([saving.state(), fx.storage.kept.size], ['saved', 0]);
+  await fx.key(await typeIn('Cost', 'lots'), 'Escape');
+  assert.deepEqual([saving.state(), fx.storage.kept.size], ['failed', 1], 'a value that does not fit waits');
+  await fx.key(await typeIn('Cost', '7'), 'Escape');
+  assert.deepEqual([fx.props('gate').Cost, saving.state(), fx.storage.kept.size], [7, 'saved', 0]);
+
+  // The window closes in the middle of a word, once in a value and once in a name.
+  for (const [name, text, stored] of [
+    ['Owner', 'Cleo', () => fx.props('gate').Owner],
+    ['name', 'Front gate', () => fx.repo.getNode('gate').title],
+  ]) {
+    const before = stored();
+    const page = await openRealScreen(t, 'jobs', { from: fx });
+    await settle();
+    page.byKey(`cell-gate|${fx.ids[name] ?? name}`).onkeydown({
+      key: text[0],
+      target: page.byKey(`cell-gate|${fx.ids[name] ?? name}`),
+      preventDefault() {},
+      stopPropagation() {},
+    });
+    const box = page.byKey(`box-cell-gate|${fx.ids[name] ?? name}`);
+    box.value = text;
+    box.oninput();
+    await settle();
+    assert.deepEqual([stored(), page.storage.kept.size], [before, 1]);
+    page.before = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    page.ws.inner().kept.forget('research');
+    const next = await openRealScreen(t, 'jobs', { from: fx });
+    for (let i = 0; i < 50 && stored() !== text; i += 1) await settle();
+    assert.equal(stored(), text);
+    await settle();
+    assert.equal(next.storage.kept.size, 0);
+  }
+  kept.forget('research');
+});
+
+test('a value whose note is gone can be copied or let go, and does not wait for ever', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  local.fieldDrafts.set(`/api/core/research/not-there/${fx.ids.Owner}`, { text: 'Dora' });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  await settle();
+  const all = () =>
+    next
+      .all()
+      .map((el) => el._text)
+      .join(' ');
+  for (let i = 0; i < 50 && !/Not saved: "Dora"/.test(all()); i += 1) await settle();
+  assert.match(all(), /Not saved: "Dora".*no longer here/);
+  assert.equal(next.ws.inner().saving.state(), 'failed');
+  await next.click(next.all().find((el) => el.dataset.k?.startsWith('unsaved-drop-')));
+  await settle();
+  assert.deepEqual([next.ws.inner().saving.state(), next.storage.kept.size], ['saved', 0]);
 });

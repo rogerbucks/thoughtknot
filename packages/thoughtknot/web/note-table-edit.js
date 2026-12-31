@@ -54,6 +54,21 @@ export function openCell(table, cell) {
   td.classList.add('is-editing');
   td.append(box);
   const reading = isName(col) || isPick ? null : readingLine(doc, col, box);
+  const own = isName(col) ? null : draftKey(ctx, node, col);
+  /** Kept from the first letter on, in case the app closes before the cell is left. */
+  const keep = (text = box.value) => {
+    edit.isKept = true;
+    if (own) ctx.cellIsTyped(own, { text, from: edit.from.text });
+    else if (!text.trim()) ctx.titleIsLeft(node.id);
+    else ctx.titleIsTyped(node.id, edit.from.text, text);
+  };
+  const letGo = () => {
+    // The user may be in the same cell again by the time that it is saved.
+    if (!edit.isKept || (local.cellEdit?.key === edit.key && local.cellEdit.isKept)) return;
+    if (own) ctx.cellIsLeft(own);
+    else ctx.titleIsLeft(node.id);
+  };
+  if (edit.text && !edit.isKept) keep();
   let isDone = false;
   const finish = (next = null, { again = false } = {}) => {
     if (isDone) return;
@@ -71,7 +86,11 @@ export function openCell(table, cell) {
     table.fill(cell);
     if (next) table.choose(next);
     const isBack = typed === edit.from.box;
-    if (!isSame && !(isUntouched && !draft) && !isBack) void save(ctx, cell, typed, stored, edit.from.text);
+    if (isSame || (isUntouched && !draft) || isBack) return letGo();
+    if (!own && [stored, ''].includes(typed.trim())) letGo();
+    else if (edit.isKept) keep(typed);
+    // A name says by itself how it went.
+    void save(ctx, cell, typed, stored, edit.from.text).finally(() => own && letGo());
   };
   if (!isName(col) && takesFormula(col)) {
     const leave = () => {
@@ -80,6 +99,7 @@ export function openCell(table, cell) {
       local.cellEdit = null;
       table.fill(cell);
       table.choose(cell);
+      letGo();
       return box.value === stored ? null : box.value;
     };
     td.append(formulaButton(ctx, { node, field: col, leave, anchor: td }));
@@ -88,6 +108,7 @@ export function openCell(table, cell) {
   if (reading) td.append(reading.line);
   box.oninput = () => {
     edit.text = box.value;
+    keep();
     reading?.show();
   };
   // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.

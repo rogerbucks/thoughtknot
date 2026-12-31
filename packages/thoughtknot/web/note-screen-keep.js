@@ -3,7 +3,7 @@
 
 import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
-import { saveField } from './note-fields-data.js';
+import { noteOf, saveField } from './note-fields-data.js';
 import { mk } from './note-screen-menus.js';
 import { createOwnTyping } from './own-typing.js';
 import { createSaveSign, explain } from './save-sign.js';
@@ -137,6 +137,26 @@ async function saveWords(ctx, key, one) {
   return true;
 }
 
+/** The note or the field of a value is gone, so its box is too. It gets a line of its own, to copy or to let go. */
+function showLost(ctx, key, id, text) {
+  const name = `field/${key}`;
+  const drop = () => {
+    ctx.unkeep(zoneIn(key), name);
+    ctx.saving.saved(name);
+  };
+  ctx.local.fieldDrafts.take(key);
+  const again = async () => ctx.setStatus(say('gone'));
+  ctx.local.unsaved.set(key, {
+    id,
+    step: key.split('/').slice(-2).join('-'),
+    title: text,
+    why: say('gone'),
+    again,
+    drop,
+  });
+  ctx.saving.refused(name, say('gone'));
+}
+
 /** Saves what is waiting in this vault, one after the other. Something that is refused stays, for the user to decide. */
 async function saveWaiting(ctx, base) {
   const { local } = ctx;
@@ -154,11 +174,17 @@ async function saveWaiting(ctx, base) {
     }
   }
   for (const [key, draft] of [...local.fieldDrafts]) {
-    if (!key.startsWith(`${base}/`) || !draft.why || !isWaiting(draft) || isAway()) continue;
+    if (!key.startsWith(`${base}/`) || !draft.why || isAway()) continue;
     const at = key.lastIndexOf('/');
+    const id = key.slice(base.length + 1, at);
     const field = local.fields.find((f) => f.id === key.slice(at + 1));
-    if (!field) continue;
-    await saveField(ctx, key.slice(base.length + 1, at), field, draft.text, draft.from ?? null);
+    if (!field || !noteOf(ctx, id)) {
+      showLost(ctx, key, id, draft.text);
+      tried += 1;
+      continue;
+    }
+    if (!isWaiting(draft)) continue;
+    await saveField(ctx, id, field, draft.text, draft.from ?? null);
     count += Number(!local.fieldDrafts.has(key));
   }
   // What was refused is on the screen from now on, with the reason.
@@ -206,6 +232,18 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
   const box = (id, { why, isClash }) => (why || isClash ? saving.refused(id, why) : saving.typed(id));
   local.fieldDrafts = new KeptDrafts(ctx, 'field', box);
   local.drafts = new KeptDrafts(ctx, 'comment');
+
+  /** A cell of a table that is still open. It becomes a draft as any other when it is left and can't be saved. */
+  ctx.cellIsTyped = (key, value) => {
+    saving.typed(`field/${key}`);
+    void ctx.keep(zoneIn(key), `field/${key}`, { kind: 'field', key, value });
+  };
+  ctx.cellIsLeft = (key) => {
+    const draft = local.fieldDrafts.get(key);
+    if (draft) return void local.fieldDrafts.set(key, draft);
+    ctx.unkeep(zoneIn(key), `field/${key}`);
+    saving.saved(`field/${key}`);
+  };
 
   const keepNow = (edit) => {
     clearTimeout(edit.keeping);
