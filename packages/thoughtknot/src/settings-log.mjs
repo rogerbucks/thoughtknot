@@ -96,9 +96,9 @@ function write(db, group, diff) {
 
 /**
  * Saves settings and writes in the log what that changed. `read` gives them as they are, `save` saves them and `keys` are
- * the names of the keys that it saves or clears. With no notes open there is no log, and they are saved all the same.
+ * the names of the keys that it saves or clears, or with `isFailed` those that it got to before it failed. With no notes open there is no log, and they are saved all the same.
  */
-export function savingSettings(studioDb, { group, read, keys = [] }, save) {
+export function savingSettings(studioDb, { group, read, keys = () => [] }, save) {
   if (!studioDb || studioDb.db.readonly) return save();
   // The log is open before anything is saved, so that nothing is saved that it can't write.
   const { result } = studioDb.writeImmediate((db) => {
@@ -112,7 +112,7 @@ export function savingSettings(studioDb, { group, read, keys = [] }, save) {
       fault = err;
     }
     write(db, group, changesOf(group, was, read()));
-    if (!fault) write(db, 'secrets', keysChanged(keys));
+    write(db, 'secrets', keysChanged(keys({ isFailed: fault !== null })));
     return { answer, fault };
   });
   if (result.fault) throw result.fault;
@@ -162,11 +162,12 @@ export function settingsLabel(rows) {
   return `Changed the setting "${names[0]}"${names.length > 1 ? ` and ${names.length - 1} more` : ''}`;
 }
 
-/** What each setting was and became, or null when the log doesn't have all of it. */
+/** What each setting was and became, or null when the log has none of that. One that is hidden is left out. */
 export function valuesOf(rows) {
   const all = rows.filter(isSettings).flatMap((row) => {
     const group = row.table_name === SETTINGS ? row.record_id : row.table_name;
     return diffOf(row).map((one) => ({ ...one, group, key: one.path.slice(1) }));
   });
-  return all.length === 0 || all.some((one) => one.isHidden) ? null : all;
+  const kept = all.filter((one) => !one.isHidden);
+  return kept.length > 0 ? kept : null;
 }

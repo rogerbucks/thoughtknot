@@ -53,6 +53,7 @@ const say = wordsFor('history', {
   undone: 'Taken back.',
   setting: 'Settings',
   settingBack: 'The old setting is back.',
+  settingBackSome: 'The old settings are back, except the ones whose value is not kept here.',
   settingStuck: 'The setting was not put back. {why}',
   sameOther: { one: 'It stays the same on {count} note.', other: 'It stays the same on {count} notes.' },
   sameResult: 'The result stays the same: {value}',
@@ -93,7 +94,7 @@ function drawPart(ctx, part) {
   const { doc } = ctx;
   if (part.isHidden) return [mk(doc, 'p', 'tk-nm-note', say('isKept'))];
   if (part.file) return drawFiles(ctx, part.file);
-  if (part.isLook) return drawLook(doc, part);
+  if (part.isLook) return drawLook(ctx, part);
   const { was, now, field, raw, results, same, isValue = false } = part;
   const words = raw ? [raw.was, raw.now].map((one) => valueIn(field, one)) : [was, now];
   const out = [drawTracked(doc, ...words, { isValue: isValue || (Boolean(raw) && field.kind !== 'text') })];
@@ -132,12 +133,13 @@ const urlOf = (ctx, { note, words, by, kind }, before) => {
 
 /** That is a change of its own, so it is in the history too. Dates and numbers show the new way at once. */
 async function putSettingBack(ctx, { step }) {
+  let out;
   try {
-    await ctx.userApi()(`${ctx.coreBase()}/history/setting`, { method: 'POST', body: { step } });
+    out = await ctx.userApi()(`${ctx.coreBase()}/history/setting`, { method: 'POST', body: { step } });
   } catch (err) {
     return void ctx.setStatus(say('settingStuck', { why: err.message }));
   }
-  ctx.setStatus(say('settingBack'));
+  ctx.setStatus(say(out.left ? 'settingBackSome' : 'settingBack'));
   await globalThis.__TK_LANGUAGE__?.refresh?.();
 }
 
