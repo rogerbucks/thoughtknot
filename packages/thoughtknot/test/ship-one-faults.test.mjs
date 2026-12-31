@@ -87,12 +87,18 @@ test('taking a group apart keeps the size and the place of its items on a map', 
     fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
     fx.repo.createPlacement({ id: `map>${id}`, parent_id: 'map', child_id: id, order_idx: 0, ...box });
   }
+  // One that has no place yet comes first, and does not take the place of the others away.
+  fx.repo.createNode({ id: 'c', role: 'element', kind: 'note', title: 'c', topic: 'garden' });
+  fx.repo.createPlacement({ id: 'map>c', parent_id: 'map', child_id: 'c', order_idx: -1 });
   const places = listPlacements(fx.db, { parentId: 'map' }).map(({ id, rev }) => ({ id, rev }));
   const { group, placement } = await post(fx, '/groups', { parent_id: 'map', places });
   assert.deepEqual([placement.x, placement.y], [60, 80]);
   await fx.api(`${HERE}/nodes/${group.id}?${BY}`, { method: 'DELETE', body: { expected_rev: group.rev } });
   const now = listPlacements(fx.db, { parentId: 'map' });
-  assert.deepEqual(Object.fromEntries(now.map(({ child_id: id, x, y, w, h }) => [id, { x, y, w, h }])), at);
+  assert.deepEqual(Object.fromEntries(now.map(({ child_id: id, x, y, w, h }) => [id, { x, y, w, h }])), {
+    ...at,
+    c: { x: 60, y: 80, w: null, h: null },
+  });
 });
 
 test('two windows that each make the first setting of a note keep both', async (t) => {
@@ -101,14 +107,20 @@ test('two windows that each make the first setting of a note keep both', async (
     ...{ target_container_id: 'garden', owner_id: 'app:options', persistence: 'saved', deltas_json },
   });
   const one = await post(fx, '/view-overrides', row({ v: 1, zoom: { desktop: 1.5 } }));
-  const two = await post(fx, '/view-overrides', row({ v: 1, sort: [{ field: 'name', isDown: true }] }));
+  const two = await post(
+    fx,
+    '/view-overrides',
+    row({ v: 1, zoom: { phone: 2 }, sort: [{ field: 'name', isDown: true }] }),
+  );
   assert.equal(two.view_override.id, one.view_override.id);
   const all = fx.db.db.prepare("SELECT * FROM view_overrides WHERE owner_id = 'app:options'").all();
   assert.equal(all.length, 1);
   assert.deepEqual(JSON.parse(all[0].deltas_json), {
-    ...{ v: 1, zoom: { desktop: 1.5 } },
+    ...{ v: 1, zoom: { desktop: 1.5, phone: 2 } },
     sort: [{ field: 'name', isDown: true }],
   });
+  await assert.rejects(post(fx, '/view-overrides', row('{')), /not valid/);
+  await assert.rejects(post(fx, '/view-overrides', row([1])), /not valid/);
   // Another reader's own view is a row of its own.
   const other = { ...row({ calmMode: true }), owner_id: 'reader' };
   assert.notEqual((await post(fx, '/view-overrides', other)).view_override.id, one.view_override.id);
