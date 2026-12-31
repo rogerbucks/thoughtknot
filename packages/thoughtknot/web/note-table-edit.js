@@ -60,7 +60,7 @@ export function openCell(table, cell) {
       local.cellEdit = null;
       table.fill(cell);
       table.choose(cell);
-      return box.value;
+      return box.value === stored ? null : box.value;
     };
     td.append(formulaButton(ctx, { node, field: col, leave, anchor: td }));
   }

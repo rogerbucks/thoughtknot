@@ -94,6 +94,25 @@ test('leaving the panel saves, and one that is not finished waits there', async 
   assert.equal(stored(fx, 'jobs'), '=2*4+0');
 });
 
+test('what was typed in a cell goes along to the panel, and what was refused there is over once it is put right', async (t) => {
+  const fx = await openTable(t);
+  const cell = () => fx.cell('seeds', 'Cost');
+  await fx.type('seeds', 'Cost', '=[Nope]');
+  cell().focus();
+  await fx.key(cell(), 'Enter');
+  await press(fx, 'cell-formula');
+  assert.equal(fx.byKey('formula-text').value, '=[Nope]');
+  draft(fx, '=2*4');
+  await press(fx, 'formula-save');
+  assert.equal(fx.text('seeds', 'Cost'), '$8');
+  assert.ok(!cell().querySelector('.tk-t-why'));
+  cell().focus();
+  await fx.key(cell(), '7');
+  fx.box('seeds', 'Cost').value = '777';
+  await press(fx, 'cell-formula');
+  assert.equal(fx.byKey('formula-text').value, '=777');
+});
+
 test('formulas are pasted, sorted and filtered by their answers', async (t) => {
   const fx = await openTable(t);
   await fx.paste(fx.cell('gate', 'Cost'), '=5*2\n=A1+1');

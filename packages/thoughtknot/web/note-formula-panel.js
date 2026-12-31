@@ -20,7 +20,8 @@ export function formulaSign(doc) {
 export function formulaButton(ctx, { node, field, leave, anchor }) {
   const run = () => {
     const typed = leave();
-    if (typed.trim().startsWith('=')) ctx.local.formulaDrafts.set(draftKey(ctx, node, field), typed);
+    // `=` stands in front of it from here on, also when a plain amount was typed.
+    if (typed !== null) ctx.local.formulaDrafts.set(draftKey(ctx, node, field), `=${typed.trim().replace(/^=/, '')}`);
     openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: anchor });
   };
   const b = barButton(ctx.doc, { key: 'cell-formula', label: 'Work it out with a formula', text: '=', run });
@@ -116,6 +117,8 @@ function drawFormula(ctx, view) {
     }
     isSent = true;
     const words = typed();
+    // What was refused in the cell before is over.
+    local.fieldDrafts.delete(key);
     await saveField(ctx, node.id, field, words);
     const refused = local.fieldDrafts.get(key);
     if (refused?.why && refused.text === words) {
@@ -154,6 +157,7 @@ function drawFormula(ctx, view) {
     const remove = () => {
       isSent = true;
       local.formulaDrafts.delete(key);
+      local.fieldDrafts.delete(key);
       screen.panels.close();
       void saveField(ctx, node.id, field, '');
     };

@@ -177,6 +177,10 @@ test('what can not be read is refused in plain words', () => {
     assert.equal(refused(formula), why, formula);
   }
   assert.match(refused(`=${'1+'.repeat(1500)}1`), /2000 characters/);
+  const many = fields.map((f) => ({ ...f, id: `field-${'x'.repeat(40)}-${f.name}` }));
+  const stored = storedFormula(`=${'[Cost]+'.repeat(200)}1`, many);
+  assert.ok(stored.length > 2000);
+  assert.equal(storedFormula(stored, many), stored, 'the ids do not count');
 });
 
 test('the id of a field is stored, and its name now is shown', () => {
@@ -216,6 +220,7 @@ test('a formula is saved with ids, survives a rename, and an assistant can set o
   const { rev } = fx.repo.getNode('gate');
   await put('gate', { [ids.Total]: '=[price]*2' });
   assert.equal(fx.repo.getNode('gate').rev, rev, 'the same formula is no change');
+  await put('gate', { [ids.Total]: `=${'[Price]+'.repeat(200)}1` }, fx.assistant);
   const { nodes } = await put('seeds', { [ids.Total]: '=[Price]+1' }, fx.assistant);
   assert.equal(nodes[0].trust_status, 'not checked');
   await assert.rejects(put('gate', { [ids.Total]: '=[Nope]' }), /There is no field called Nope/);

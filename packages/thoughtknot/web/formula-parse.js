@@ -5,11 +5,14 @@ import { Fraction } from './exact-fractions.js';
 import { exactNumber } from './field-values.js';
 
 export class FormulaError extends Error {}
+const TOO_LONG = 'A formula can have 2000 characters at most.';
 const refuse = (text) => {
   throw new FormulaError(text);
 };
 
+/** As the user sees it. What is stored has an id for each name, and is longer. */
 const MOST_LETTERS = 2000;
+const MOST_STORED = 100_000;
 const MOST_DEEP = 40;
 /** Each calculation, with how many values it takes. */
 export const CALLS = Object.freeze({
@@ -183,7 +186,7 @@ export const isFormula = (raw) => typeof raw === 'string' && raw.startsWith('=')
 
 /** Reads a stored formula. Throws a FormulaError that says what is wrong with it. */
 export function parseFormula(text, idOf = (id) => id) {
-  if (text.length > MOST_LETTERS) refuse(`A formula can have ${MOST_LETTERS} characters at most.`);
+  if (text.length > MOST_STORED) refuse(TOO_LONG);
   const tokens = readTokens(text.replace(/^\s*=/, ''));
   if (tokens.length === 0) refuse('The formula is empty.');
   const reader = new Reader(tokens, idOf);
@@ -203,7 +206,9 @@ export function storedFormula(typed, fields) {
     return found?.id ?? refuse(name ? `There is no field called ${name}.` : 'A field is missing between the brackets.');
   };
   parseFormula(typed, idOf);
-  return `=${swapNames(typed.trim().replace(/^=/, ''), idOf).trim()}`;
+  const stored = `=${swapNames(typed.trim().replace(/^=/, ''), idOf).trim()}`;
+  if (shownFormula(stored, fields).length > MOST_LETTERS) refuse(TOO_LONG);
+  return stored;
 }
 
 /** What the user sees of a stored formula. */
