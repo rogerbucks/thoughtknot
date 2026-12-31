@@ -38,6 +38,15 @@
     expiredWorkingNote: 'expired working note',
     expiredContract: 'expired contract',
     supersededDecision: 'superseded decision',
+    supersededRecord: 'superseded record',
+    superseded: 'superseded',
+    trusted: 'trusted',
+    shares: 'shares {code}',
+    doubleBooked: '{owner} double-booked',
+    crunch: 'crunch {month}',
+    origin: 'origin',
+    linkOrHash: 'link/hash',
+    date: 'date',
     staleSource: 'Stale source',
     relies: 'relies on {reason}',
     unanchoredClaim: 'Unanchored claim',
@@ -581,7 +590,7 @@
           kindLabel: say('contradiction'),
           reason: say('statusVs', { incoming: mySt, existing: pSt }),
           incomingLabel: mySt,
-          existingLabel: `${p.rec.trust_status || 'trusted'} ${pSt}`,
+          existingLabel: `${p.rec.trust_status || say('trusted')} ${pSt}`,
           existingRef: p.ref,
         });
         continue;
@@ -667,7 +676,7 @@
           pushConflict(out, seen, {
             kind: 'duplicate',
             kindLabel: say('duplicate'),
-            reason: `shares ${hit}`,
+            reason: say('shares', { code: hit }),
             incomingLabel: recTitle(rec),
             existingLabel: recTitle(p.rec),
             existingRef: p.ref,
@@ -754,7 +763,7 @@
         pushConflict(out, seen, {
           kind: 'date_clash',
           kindLabel: say('dateClash'),
-          reason: `${owner} double-booked`,
+          reason: say('doubleBooked', { owner }),
           incomingLabel: `${recTitle(rec)} ${myDue}`,
           existingLabel: `${recTitle(p.rec)} ${pDue}`,
           existingRef: p.ref,
@@ -838,7 +847,7 @@
         kindLabel: say('budgetClash'),
         reason: say('landsCashflowCrunch'),
         incomingLabel: `${recTitle(rec)} ${month}`,
-        existingLabel: `crunch ${month}`,
+        existingLabel: say('crunch', { month }),
         existingRef: `spend_plan/${month}`,
       });
     }
@@ -923,7 +932,8 @@
       (rel) =>
         /supersede/i.test(`${rel.kind || ''} ${rel.type || ''} ${rel.label || ''}`) && matchesRef(rel.to, col, rec),
     );
-    if (supersededByPeer || supersededByRel) return `superseded ${col === 'decisions' ? 'decision' : 'record'}`;
+    if (supersededByPeer || supersededByRel)
+      return col === 'decisions' ? say('supersededDecision') : say('supersededRecord');
     return '';
   }
 
@@ -935,7 +945,7 @@
         kindLabel: say('staleSource'),
         reason: selfReason,
         incomingLabel: recTitle(rec),
-        existingLabel: rec.expires_at ? str(rec.expires_at).slice(0, 10) : 'superseded',
+        existingLabel: rec.expires_at ? str(rec.expires_at).slice(0, 10) : say('superseded'),
         existingRef: recRef(col, rec),
       });
     }
@@ -1122,7 +1132,9 @@
     );
     const hasDate = Number.isFinite(recordTimestampMs(rec)) || Boolean(recordDueIso(rec));
     const delta = (hasOrigin ? 5 : 0) + (hasLinkOrHash ? 5 : 0) + (hasDate ? 5 : 0);
-    const missing = [!hasOrigin && 'origin', !hasLinkOrHash && 'link/hash', !hasDate && 'date'].filter(Boolean);
+    const missing = [!hasOrigin && say('origin'), !hasLinkOrHash && say('linkOrHash'), !hasDate && say('date')].filter(
+      Boolean,
+    );
     const explanation =
       missing.length === 0 ? say('originLinkHash') : say('missingProvenance', { parts: missing.join(', ') });
     return { key: 'provenance', label: say('citationProvenance'), delta, min: 0, max: 15, explanation };

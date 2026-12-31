@@ -1,9 +1,32 @@
 // The shortcut keys that no screen reads itself, the list of all of them, and their hints on buttons (#3425). What each
 // key does is in the list of actions, so a new action needs only its `keys`.
 
-import { groupName } from './common-words.js';
+import { GROUPS, groupName } from './common-words.js';
 import { drawKeys, nameKeys } from './app-palette.js';
 import { icon, mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('appShortcuts', {
+  nextPrevious: 'Next and previous',
+  choose: 'Choose it',
+  then: 'then',
+  accept: 'Accept',
+  keepWorking: 'Keep as working',
+  snoozeThreeDays: 'Snooze for three days',
+  dismiss: 'Dismiss',
+  showMore: 'Show more of it',
+  openRecord: 'Open its record',
+  undo: 'Undo',
+  searchDoAnything: 'Search or do anything',
+  allShortcuts: 'All shortcuts',
+  go: 'Go to',
+  keyboardShortcuts: 'Keyboard shortcuts',
+  findShortcut: 'Find a shortcut',
+  close: 'Close',
+  oneLetterShortcuts: 'One-letter shortcuts',
+  noShortcutName: 'No shortcut by that name.',
+  didNotWork: 'That did not work: {message}',
+});
 
 const KEPT_AS = 'tk-studio:letter-keys';
 const WAIT = 4000;
@@ -13,29 +36,29 @@ export const isTyping = (el) =>
 /** One letter or sign, or G and then a letter. People who speak to their computer can turn these off. */
 const isLetters = (keys) => !/^(?:mod|alt|ctrl)\+|^(?:enter|backspace|f\d+)$/.test(keys);
 
-/** The keys of the review inbox, which reads them itself. */
+/** The keys of the review inbox, which reads them itself. First the name of its words above. */
 export const REVIEW_KEYS = Object.freeze([
-  ['Next and previous', 'j', 'k'],
-  ['Choose it', 'x'],
-  ['Accept', 'a'],
-  ['Keep as working', 'w'],
-  ['Snooze for three days', 's'],
-  ['Dismiss', 'd'],
-  ['Show more of it', 'o'],
-  ['Open its record', 'e'],
-  ['Undo', 'u'],
+  ['nextPrevious', 'j', 'k'],
+  ['choose', 'x'],
+  ['accept', 'a'],
+  ['keepWorking', 'w'],
+  ['snoozeThreeDays', 's'],
+  ['dismiss', 'd'],
+  ['showMore', 'o'],
+  ['openRecord', 'e'],
+  ['undo', 'u'],
 ]);
 
 /** The keys of all actions, as { group, rows: [{ label, keys }] }. What this window can never do is left out. */
 export function listKeys(actions, hasReview = false) {
   const groups = new Map();
   const add = (group, row) => groups.set(group, [...(groups.get(group) || []), row]);
-  add('Anywhere', { label: 'Search or do anything', keys: ['mod+k', '/'] });
-  add('Anywhere', { label: 'All shortcuts', keys: ['?'] });
+  add(GROUPS.anywhere, { label: say('searchDoAnything'), keys: ['mod+k', '/'] });
+  add(GROUPS.anywhere, { label: say('allShortcuts'), keys: ['?'] });
   for (const { scope, group, label, keys, state } of actions) {
     if (keys && (scope !== 'app' || !state || state())) add(group, { label, keys });
   }
-  if (hasReview) for (const [label, ...keys] of REVIEW_KEYS) add('Review inbox', { label, keys });
+  if (hasReview) for (const [name, ...keys] of REVIEW_KEYS) add(GROUPS.review, { label: say(name), keys });
   return [...groups].map(([group, rows]) => ({ group, rows }));
 }
 
@@ -44,9 +67,11 @@ export function hintKeys(button, keys) {
   if (!button || !keys?.length || button.getAttribute('aria-keyshortcuts')) return;
   const said = nameKeys(keys[0]).map((press) => press.join(' '));
   const own = button.querySelector?.('.tk-nm-label') ?? button;
-  button.title = `${button.title || button.getAttribute('aria-label') || own.textContent.trim()} (${said.join(' then ')})`;
+  button.title = `${button.title || button.getAttribute('aria-label') || own.textContent.trim()} (${said.join(` ${say('then')} `)})`;
   // There is no way to say G and then F there, so a screen reader hears it from the hint.
   if (!keys[0].includes(' ')) {
+    // The names that the browser has for them, so these are not translated.
+    // eslint-disable-next-line thoughtknot/words-in-a-list -- codes for the browser
     const names = { mod: 'Control', shift: 'Shift', alt: 'Alt', backspace: 'Backspace' };
     const parts = keys[0].split('+').map((part) => names[part] || part.toUpperCase());
     button.setAttribute('aria-keyshortcuts', parts.join('+'));
@@ -84,7 +109,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
     if (all.length === 0) return false;
     helper = mk(doc, 'div', 'tk-keys-helper');
     helper.setAttribute('role', 'status');
-    helper.append(mk(doc, 'strong', '', 'Go to'));
+    helper.append(mk(doc, 'strong', '', say('go')));
     for (const { label, keys } of all) {
       const one = mk(doc, 'span', '');
       one.append(mk(doc, 'kbd', '', keys[0].at(-1).toUpperCase()), mk(doc, 'span', '', ` ${label}`));
@@ -106,27 +131,27 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
 
   const buildSheet = () => {
     const dialog = mk(doc, 'dialog', 'tk-palette tk-keys-sheet');
-    dialog.setAttribute('aria-label', 'Keyboard shortcuts');
+    dialog.setAttribute('aria-label', say('keyboardShortcuts'));
     const head = mk(doc, 'div', 'tk-palette-head');
     const input = mk(doc, 'input', 'tk-palette-input');
-    Object.assign(input, { type: 'text', autocomplete: 'off', placeholder: 'Find a shortcut' });
-    input.setAttribute('aria-label', 'Find a shortcut');
+    Object.assign(input, { type: 'text', autocomplete: 'off', placeholder: say('findShortcut') });
+    input.setAttribute('aria-label', say('findShortcut'));
     const shut = mk(doc, 'button', 'tk-palette-close');
     shut.type = 'button';
-    shut.setAttribute('aria-label', 'Close');
+    shut.setAttribute('aria-label', say('close'));
     shut.append(icon(doc, 'close'));
     shut.onclick = () => dialog.close();
     head.append(icon(doc, 'search'), input, shut);
     const body = mk(doc, 'div', 'tk-keys-all');
     body.tabIndex = 0;
     body.setAttribute('role', 'region');
-    body.setAttribute('aria-label', 'All shortcuts');
+    body.setAttribute('aria-label', say('allShortcuts'));
     const foot = mk(doc, 'label', 'tk-keys-switch');
     const box = mk(doc, 'input', '');
     box.type = 'checkbox';
     box.setAttribute('role', 'switch');
     box.onchange = () => setLetters(box.checked);
-    foot.append(box, 'One-letter shortcuts');
+    foot.append(box, say('oneLetterShortcuts'));
     dialog.append(head, body, foot);
     const fill = () => {
       const asked = input.value.trim().toLowerCase();
@@ -143,7 +168,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
         }
         body.append(part);
       }
-      if (!body.firstChild) body.append(mk(doc, 'p', 'tk-palette-said', 'No shortcut by that name.'));
+      if (!body.firstChild) body.append(mk(doc, 'p', 'tk-palette-said', say('noShortcutName')));
     };
     input.oninput = fill;
     dialog.addEventListener('click', (ev) => ev.target === dialog && dialog.close());
@@ -168,7 +193,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
       const why = await list.run(action.id);
       if (why) setStatus?.(why);
     } catch (err) {
-      setStatus?.(`That did not work: ${err.message}`);
+      setStatus?.(say('didNotWork', { message: err.message }));
     }
   };
 
