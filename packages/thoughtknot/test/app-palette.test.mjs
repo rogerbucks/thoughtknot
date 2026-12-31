@@ -9,7 +9,7 @@ import { hintKeys, listKeys, startShortcuts } from '../web/app-shortcuts.js';
 import { MATCHERS, SIGNALS, createSearch, isNear } from '../web/palette-search.js';
 import { actionSource, noteSource, readAll, searchWords } from '../web/palette-sources.js';
 import { makeFakeDoc } from './fake-dom.mjs';
-import { CANNOT_OPEN, syncRootForTopicAndFocus } from '../web/stage2-slash-actions.js';
+import { syncRootForTopicAndFocus, whyNotOpen } from '../web/stage2-slash-actions.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const makeDoc = () => Object.assign(makeFakeDoc(), { documentElement: { dataset: {} } });
@@ -160,6 +160,8 @@ test('notes are found by the words in them, but not in a part that is marked pri
     'the boiler is noisy',
     'nor in the older field that holds a copy of it',
   );
+  const beside = { note: 'the plan', blocks: [{ type: 'comment', text: 'good' }] };
+  assert.equal(searchWords(note('beside', { content_json: beside })), 'the plan', 'a public block of another kind');
   assert.equal(searchWords(note('older', { content_json: { note: 'just this' } })), 'just this');
   let reads = 0;
   const source = noteSource({
@@ -287,15 +289,17 @@ test('the list of keys leaves out what this window can never do, and a button na
 });
 
 /** The shell on a page with these windows open, and what a key does there. The first in `ids` is the first in the page. */
-function shell(ids, { letters = null, over = null } = {}) {
+function shell(ids, { letters = null, over = null, isLeft = false } = {}) {
   const heard = { true: [], false: [] };
   const doc = makeDoc();
   doc.body = doc.createElement('body');
   doc.getElementById = () => null;
-  doc.querySelector = (query) => (query === over ? {} : null);
   const { createElement } = doc;
   doc.createElement = (tag) => Object.assign(createElement.call(doc, tag), { showModal() {}, focus() {} });
-  doc.querySelectorAll = (query) => (query.startsWith('dialog[open]') ? ids.map((id) => ({ id })) : []);
+  doc.querySelectorAll = (query) => {
+    if (query === over) return [{ getClientRects: () => (isLeft ? [] : [{}]) }];
+    return query.startsWith('dialog[open]') ? ids.map((id) => ({ id })) : [];
+  };
   doc.defaultView = { addEventListener: (_type, fn, first = false) => heard[first].push(fn) };
   const done = [];
   const list = createActionList();
@@ -361,6 +365,7 @@ test('an open panel and the full view of a drawing keep the keys', () => {
     const { isTaken, done } = shell(['notesOverlayDialog'], { over });
     for (const key of ['Backspace', '?', 'g']) assert.equal(isTaken(key), false, `${key} with ${over}`);
     assert.deepEqual(done, []);
+    assert.ok(shell([], { over, isLeft: true }).isTaken('Backspace'), 'not when its screen was left');
   }
 });
 
@@ -424,5 +429,6 @@ test('a note that is not among those loaded says so', () => {
   assert.equal(local.cannotOpen, true);
   syncRootForTopicAndFocus(Object.assign(local, { pendingFocusContainerId: 'a' }));
   assert.equal(local.cannotOpen, false);
-  assert.match(CANNOT_OPEN, /newest 1,000/);
+  assert.match(whyNotOpen({ isCut: { nodes: true } }), /newest 1,000/);
+  assert.match(whyNotOpen({ isCut: { nodes: false } }), /Bin/);
 });

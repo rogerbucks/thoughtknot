@@ -3,7 +3,7 @@
 
 import { appActions, isPress } from './app-actions.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
-import { hintKeys, startShortcuts } from './app-shortcuts.js';
+import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { icon } from './note-screen-menus.js';
 import { actionSource, hereSource, noteSource } from './palette-sources.js';
 
@@ -181,7 +181,7 @@ export function startShell(host, list = appActions) {
     // Each of them, because the page doesn't say which one was opened last.
     const others = [...(doc.querySelectorAll?.('dialog[open]:not(.tk-palette)') || [])];
     // The full view of a drawing has keys of its own too.
-    return others.every((one) => one.id === 'notesOverlayDialog') && !doc.querySelector?.('.tk-ink-full');
+    return others.every((one) => one.id === 'notesOverlayDialog') && !isOnShow(doc, '.tk-ink-full');
   };
   // On a phone the screens have no buttons in reach, so they are what it is opened for most.
   const firstGroup = () => (globalThis.window?.matchMedia?.('(max-width: 700px)').matches ? 'Go to' : null);

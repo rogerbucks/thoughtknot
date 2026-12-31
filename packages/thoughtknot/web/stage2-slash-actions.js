@@ -96,8 +96,11 @@ export function pickRootNodeId(nodes = [], preferredTopic = '') {
   return fallback?.id || null;
 }
 
-export const CANNOT_OPEN =
-  "That note can't be opened yet: the notes screen only holds the newest 1,000 records. It is safe.";
+/** Why the note that was asked for is not on screen. */
+export const whyNotOpen = ({ isCut }) =>
+  isCut?.nodes
+    ? "That note can't be opened yet: the notes screen only holds the newest 1,000 records. It is safe."
+    : 'That note is not here. It may be in the Bin.';
 
 /** Syncs local Stage 2 root/active container when preferredTopic changes or a container focus is queued. */
 export function syncRootForTopicAndFocus(local, preferredTopic = '') {

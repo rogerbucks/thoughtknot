@@ -51,6 +51,10 @@ export function hintKeys(button, keys) {
   }
 }
 
+/** Whether one of these can be seen. One in a screen that was left is still in the page. */
+export const isOnShow = (doc, selector) =>
+  [...(doc.querySelectorAll?.(selector) || [])].some((el) => el.getClientRects?.().length > 0);
+
 export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage = null, hasReview = false }) {
   let areLettersOn = true;
   try {
@@ -188,7 +192,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
     if (ev.defaultPrevented || ev.isComposing || ev.repeat || isTyping(ev.target) || !canOpen()) return;
     if (sheet?.dialog.open || palette.isOpen()) return;
     // An open panel of the note screen has the keys until it closes.
-    if (doc.querySelector?.('.tk-nm:not([hidden])')) return;
+    if (isOnShow(doc, '.tk-nm:not([hidden])')) return;
     const isPlain = !ev.ctrlKey && !ev.metaKey && !ev.altKey;
     if (isPlain && areLettersOn) {
       if (ev.key === '?') return void (ev.preventDefault(), openSheet());

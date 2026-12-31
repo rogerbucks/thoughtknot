@@ -84,7 +84,8 @@ export function searchWords(node) {
   );
   const open = blocks.filter((block) => isOpenBlock(node, block));
   // The older field can hold a copy of a block, so it is left out too when any of them is private.
-  const key = open.length === blocks.length ? fieldWords(node) : null;
+  const hasPrivate = blocks.some((block) => !isOpenBlock(node, { ...block, type: 'text' }));
+  const key = hasPrivate ? null : fieldWords(node);
   return [key ? content[key] : '', ...open.map((block) => block.text)].join(' ').trim().slice(0, MOST_WORDS);
 }
 
