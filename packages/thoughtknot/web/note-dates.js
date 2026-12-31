@@ -28,6 +28,7 @@ const say = wordsFor('note-dates', {
   didSet: 'Set {name} to {day} on {items}.',
   didMove: 'Moved {items}: {how}.',
   didClear: 'Cleared {name} on {items}.',
+  both: '{start} and {end}',
   formula: '{name} is worked out by a formula',
   formulaHere: '{name} is worked out by a formula here',
   noFields: 'This has no fields',
@@ -149,6 +150,8 @@ export function renderDates(ctx, note, { mode, items: places }, nodesById) {
   local.lookFor.delete(note.id);
   if (sought) months.set(keyOf(ctx, note.id), monthOf(sought.start));
   const month = months.get(keyOf(ctx, note.id)) ?? monthFor(items, data.today);
+  // It stays there when the only item of this month goes to another one.
+  if (items.some(({ start }) => start !== null)) months.set(keyOf(ctx, note.id), month);
   return renderCalendarLayout(doc, { ...data, month }, { callbacks });
 }
 
@@ -194,15 +197,27 @@ function whyNot(field, nodes) {
   return nodes.some((node) => hasFormula(node, field)) ? say('formulaHere', field) : null;
 }
 
+const isWorkedOut = (field, node) => Boolean(formulaOf(field)) || hasFormula(node, field);
+
+/** Whether clearing the start of an item clears the end that a duration links to it. */
+const clearsBoth = (node, { start, link }) =>
+  Boolean(link) && dayIn(node, start) !== null && dayIn(node, link.end) !== null;
+
 /**
- * What an item gets for another start. Its end goes along. Where a duration links the two, the server does that, and
- * how long it takes is no date and stays.
+ * What an item gets for another start. Its end goes along, unless a formula works that out. Where a duration links the
+ * two, the server does that, and how long it takes is no date and stays: also without a date, for when it gets one again.
  */
-function startAt(node, { start, end, link }, day) {
+function startAt(node, dates, day) {
+  const { start, end, link } = dates;
   const set = [[start, day === null ? null : dateOf(day)]];
-  const [was, until] = [dayIn(node, start), end?.kind === 'date' ? dayIn(node, end) : null];
-  const isLinked = link && link.end === end;
-  if (isLinked || day === null || was === null || until === null) return set;
+  const was = dayIn(node, start);
+  if (day === null) {
+    if (!clearsBoth(node, dates)) return set;
+    const days = dayIn(node, link.end) - was + 1;
+    return [...set, [link.end, null], ...(days >= 1 ? [[link.length, days]] : [])];
+  }
+  const until = end?.kind === 'date' ? dayIn(node, end) : null;
+  if (link?.end === end || was === null || until === null || isWorkedOut(end, node)) return set;
   return [...set, [end, dateOf(until + day - was)]];
 }
 
@@ -217,14 +232,14 @@ export function dropOnDay(ctx, what, { day, by }) {
   const { from } = what;
   const dates = ctx.local.datesIn.get(from);
   if (!dates?.start) return null;
-  const { start, end, link } = dates;
+  const { start, link } = dates;
   // Those without a date can't be some days later. They stay as they are.
   const nodes = by === undefined ? what.nodes : what.nodes.filter((node) => dayIn(node, start) !== null);
-  const moved = by === undefined ? [start] : [start, ...(end?.kind === 'date' && link?.end !== end ? [end] : [])];
-  const why = moved.map((field) => whyNot(field, nodes)).find(Boolean);
+  const why = whyNot(start, nodes);
   if (why) return { say: why, run: null };
   const items = counted(nodes.length);
-  const { name } = start;
+  const isBoth = day === null && nodes.some((node) => clearsBoth(node, dates));
+  const name = isBoth ? say('both', { start: start.name, end: link.end.name }) : start.name;
   const save = async (setFor, message) => {
     await keepDates(ctx, from, start);
     return setAllOnMany(ctx, nodes, setFor, message);
@@ -251,7 +266,11 @@ export function fillDates(ctx, note, layout, box) {
   const kept = optionsOf(ctx, note.id).dates;
   const isSchedule = layout === 'schedule';
   const list = (part, heading, fields) => {
-    const set = (id) => () => void setOptions(ctx, note.id, ({ dates }) => ({ dates: { ...dates, [part]: id } }));
+    const set = (id) => () => {
+      // Another date can be in quite another month.
+      if (part === 'start') local.monthIn.delete(keyOf(ctx, note.id));
+      void setOptions(ctx, note.id, ({ dates }) => ({ dates: { ...dates, [part]: id } }));
+    };
     const isAuto = !fields.some((f) => f.id === kept[part]);
     const used = now[part];
     const hint = used ? say('autoIs', used) : part === 'end' ? say('oneDay') : null;

@@ -54,6 +54,15 @@
   overflow: visible;
 }
 
+/* A long time is as wide as the paper, not wider. */
+.tk-copy .tk-sch-scroll {
+  overflow: visible;
+}
+
+.tk-copy .tk-sch-time {
+  min-width: 0;
+}
+
 .tk-copy .layout-body-spatial > .tk-slot {
   overflow: hidden;
 }

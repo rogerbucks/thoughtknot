@@ -1,5 +1,6 @@
 // Requirements: container_layouts
 // The picker of layouts, and the board (#3488).
+import { optionsOf } from '../web/note-options.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { layoutName, suggest } from '../web/layout-picker.js';
@@ -103,6 +104,21 @@ test('a board keeps its lanes once it was used, also with another field and afte
     fx.lanes().map(([name]) => name),
     ['To do', 'Doing', 'Done', 'No Stage'],
   );
+});
+
+test('other lanes that are chosen take the place of the kept ones, and Automatic finds them again', async (t) => {
+  const fx = await openBoard(t);
+  const kept = () => optionsOf(fx.ws.inner(), 'jobs').lanes;
+  await fx.drag('gate', fx.lane('Doing'));
+  assert.equal(kept(), fx.stage.id);
+  await fx.press('chip-group');
+  await fx.press('group-by-tags');
+  await rest();
+  assert.deepEqual(fx.lanes(), [['No tags', 'gate,seeds']], 'not the lanes that were kept');
+  await fx.press('group-none');
+  await rest();
+  assert.equal(fx.lanes().length, 4);
+  assert.equal(kept(), null);
 });
 
 test('an item that is put down in its own lane stays, also when the board is inside another note', async (t) => {

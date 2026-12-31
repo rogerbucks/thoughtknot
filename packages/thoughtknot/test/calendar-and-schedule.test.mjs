@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateOf, dayOf } from '../web/field-values.js';
 import { monthAfter, monthFor, monthOf, renderCalendarLayout, renderScheduleLayout } from '../web/layout-dates.js';
+import { reveal } from '../web/note-screen-used.js';
 import { region } from '../web/region.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -222,6 +223,53 @@ test('a formula or something without fields is refused, and says why', async (t)
   assert.deepEqual(fx.inDay(on(12)), ['gate']);
   assert.match(await fx.drag('gate', fx.day(on(20))), /worked out by a formula/);
   assert.deepEqual(fx.inDay(on(12)), ['gate'], 'and it stays');
+});
+
+test('an end that a formula works out keeps its formula, and the start moves alone', async (t) => {
+  const fx = await openDated(t, 'calendar');
+  const make = async (name, settings = {}) => {
+    const { field } = await post(fx, '/fields', { name, kind: 'date', settings });
+    fx.fields[name] = field;
+    return field;
+  };
+  const cell = await make('Until');
+  const whole = await make('Ready', { formula: `=[${fx.fields.Start.id}]+5` });
+  await fx.set('gate', { Until: `=[${fx.fields.Start.id}]+5` });
+  const options = { target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved' };
+  let day = 11;
+  for (const end of [cell, whole]) {
+    const dates = { start: fx.fields.Start.id, end: end.id };
+    await fx.api(`${CORE}/view-overrides`, { method: 'POST', body: { ...options, deltas_json: { v: 1, dates } } });
+    await fx.draw();
+    day += 1;
+    assert.equal(await fx.drag('gate', fx.day(on(day))), `Set Start to ${region().day(on(day))}`);
+    assert.equal(fx.valueOf('gate'), on(day));
+    await fx.draw();
+    assert.equal(fx.valueOf('gate', 'Until'), on(day + 5), 'still worked out');
+  }
+});
+
+test('one that goes to the tray loses both of its dates, and keeps how long it takes', async (t) => {
+  const fx = await openDated(t, 'calendar', { linked: true });
+  const all = () => ['Start', 'End', 'Duration'].map((name) => fx.valueOf('gate', name));
+  assert.equal(await fx.drag('gate', fx.day('')), 'Clear Start and End');
+  assert.deepEqual(all(), [null, null, 3]);
+  await fx.drag('gate', fx.day(on(20)));
+  assert.deepEqual(all(), [on(20), on(22), 3], 'also after the end that it had');
+});
+
+test('the month stays when its only item goes, and turns to an item that is looked for', async (t) => {
+  const fx = await openDated(t, 'calendar');
+  const far = `${Number(MONTH.slice(0, 4)) + 1}-03-05`;
+  await fx.set('seeds', { Start: far });
+  await fx.draw();
+  await fx.drag('gate', fx.day(''));
+  assert.ok(fx.day(on(10)), 'this month still shows');
+  assert.deepEqual(fx.inDay(''), ['gate']);
+  const ctx = fx.ws.inner();
+  reveal(ctx, 'jobs', 'seeds');
+  await fx.draw();
+  assert.deepEqual(fx.inDay(far), ['seeds']);
 });
 
 test('the month it opens at, and the months around it', () => {
