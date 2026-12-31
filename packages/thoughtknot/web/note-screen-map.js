@@ -6,7 +6,7 @@ import { boxAt, makeWay, spread, stepTo } from './item-map.js';
 import { spotOf } from './item-place.js';
 import { placeFor } from './item-size.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
-import { inkBody, keptTogether } from './note-screen-map-ink.js';
+import { alongWith, inkBody, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { undoThis } from './note-screen-undo.js';
@@ -101,16 +101,9 @@ export async function saveOnMap(ctx, body, own, { message, ...more }) {
 /** The items that move when these do: a drawing over several of them keeps those together, and moves along. */
 export function movingOn(ctx, body, ids) {
   const slots = slotsOf(body);
-  const { ids: all, drawings } = keptTogether(ctx, body, slots, ids);
-  const isMoving = (slot) => all.has(idIn(slot));
+  const { slots: held, drawings } = keptTogether(ctx, body.parentElement, ids, 'spatial');
+  const isMoving = (slot) => held.has(slot) || ids.includes(idIn(slot));
   return { moving: slots.filter(isMoving), others: slots.filter((slot) => !isMoving(slot)).map(spotOf), drawings };
-}
-
-/** Says which other items go along, because a drawing goes over all of them. */
-export function alongWith(nodes, moving) {
-  const ids = nodes.map((n) => n.id);
-  const extra = new Set(moving.map(idIn).filter((id) => !ids.includes(id))).size;
-  return extra > 0 ? `, with ${extra === 1 ? 'the item' : `the ${extra} items`} under the same drawing` : '';
 }
 
 /**
@@ -131,7 +124,7 @@ export async function moveOnMap(ctx, { nodes, from }, toBoxes) {
   const by = [round(boxes[0].l) - was.l, round(boxes[0].t) - was.t];
   const what = nodes.length === 1 ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
   await saveOnMap(ctx, body, own, {
-    message: `Moved ${what}${alongWith(nodes, moving)}.`,
+    message: `Moved ${what}${alongWith(ids, moving.map(idIn))}.`,
     drawings: drawings.map((drawing) => inkBody(ctx, drawing, by)),
   });
   return true;
