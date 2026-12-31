@@ -1,7 +1,7 @@
 // A drawing over the items of a note remembers which items it is on and where they were (#3436). When those go somewhere
 // else, in any layout, the drawing goes along. What is stored of its lines stays as it was drawn.
 
-import { canvasOf, roomBefore, spotOf } from './item-place.js';
+import { canvasOf, insetOf, roomBefore, spotOf } from './item-place.js';
 import { placeFor } from './item-size.js';
 
 const ITEM = '[data-node-id]';
@@ -16,7 +16,11 @@ function placeIdOf(el) {
   return place?.rev ? place.id : null;
 }
 
-/** Where an element is in the open note, in the note's own pixels. A glide or a zoom changes nothing. Null when hidden. */
+/**
+ * Where an element is in the open note, in the note's own pixels. A glide or a zoom changes nothing. Null when hidden. For
+ * one that is turned it is the box round it, and `corner` is where it would have its corner if it stood upright. That
+ * stays when it turns on the spot, so drawings go by it.
+ */
 export function placeIn(root, el) {
   const box = boxOn(el);
   // A map says where its items are and how large, also before they are drawn there.
@@ -30,9 +34,11 @@ export function placeIn(root, el) {
     x += (at.offsetLeft || 0) + (at === box ? 0 : at.clientLeft || 0);
     y += (at.offsetTop || 0) + (at === box ? 0 : at.clientTop || 0);
   }
+  x += root.clientLeft || 0;
+  y += root.clientTop || 0;
+  const [dx, dy] = spot ? insetOf(spot) : [0, 0];
   return {
-    x: x + (root.clientLeft || 0),
-    y: y + (root.clientTop || 0),
+    ...{ x, y, corner: [x + dx, y + dy] },
     w: spot ? spot.r - spot.l : box.offsetWidth || 0,
     h: spot ? spot.b - spot.t : box.offsetHeight || 0,
   };
@@ -49,8 +55,8 @@ export const itemsIn = (root) =>
   elementsIn(root).flatMap((el) => {
     const at = placeIn(root, el);
     if (!at) return [];
-    const { x, y, w, h } = at;
-    return [{ ...named(el), at: { left: x, right: x + w, top: y, bottom: y + h } }];
+    const { x, y, w, h, corner } = at;
+    return [{ ...named(el), at: { left: x, right: x + w, top: y, bottom: y + h, corner } }];
   });
 
 /** The item that was remembered: in the same place, or else the same item. */
@@ -62,10 +68,13 @@ export const heldOf = (anchors, items) => [...new Set(anchors.map((one) => match
 
 /** What is stored of these items with a drawing that has gone `shift` along with them. `by` is for one that stretches. */
 export const anchorsOf = (items, [dx, dy] = [0, 0], [byX, byY] = [1, 1]) =>
-  items.slice(0, MOST).map(({ id, place, at }) => ({
-    ...{ id, ...(place ? { place } : {}) },
-    ...{ x: Math.round((at.left - dx) * byX), y: Math.round((at.top - dy) * byY) },
-  }));
+  items.slice(0, MOST).map(({ id, place, at }) => {
+    const [x, y] = at.corner ?? [at.left, at.top];
+    return {
+      ...{ id, ...(place ? { place } : {}) },
+      ...{ x: Math.round((x - dx) * byX), y: Math.round((y - dy) * byY) },
+    };
+  });
 
 /**
  * What to remember for a drawing after a line was added. An item that it now goes over as well is taken along, but not
@@ -127,13 +136,13 @@ export function shiftOf(root, anchors, size, { now = size, isLoose = false, star
       const one = find(anchor);
       const at = one && placeIn(root, one.el);
       return at
-        ? [{ at, was: { x: (anchor.x * now.width) / size.width, y: (anchor.y * now.height) / size.height } }]
+        ? [{ at: at.corner, was: [(anchor.x * now.width) / size.width, (anchor.y * now.height) / size.height] }]
         : [];
     });
     if (found.length === 0) continue;
     const count = isLoose ? found.slice(0, 1) : found;
     const by = (way) => Math.min(...count.map(({ at }) => at[way])) - Math.min(...count.map(({ was }) => was[way]));
-    return [by('x'), by('y')].map(Math.round);
+    return [by(0), by(1)].map(Math.round);
   }
   return shiftOnCanvas(root, start);
 }

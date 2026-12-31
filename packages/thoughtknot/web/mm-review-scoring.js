@@ -3,6 +3,80 @@
 // Pure, zero-dependency, Node VM testable, zero innerHTML/outerHTML/insertAdjacentHTML/window.prompt.
 // Hard invariant: confidence scoring and oMLX NEVER promote trust_status to 'official'.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmReviewScoring', {
+    textContainedDisallowed: 'Text contained disallowed hidden Unicode control characters.',
+    textMatchedPrompt: 'Text matched a prompt-injection pattern.',
+    conflict: 'Conflict',
+    valuesDisagree: 'values disagree',
+    vs: '{kind}: {detail} ({incoming} vs {existing}).',
+    incoming: 'incoming',
+    existing: 'existing',
+    contradiction: 'Contradiction',
+    disputesAnother: 'disputes another record',
+    disputesTrusted: 'disputes trusted record',
+    conflictsTrustedRecord: 'conflicts with trusted record',
+    anotherRecordSays: 'another record says that it conflicts',
+    statusVs: 'status {incoming} vs {existing}',
+    numericValueDisagrees: 'numeric value disagrees',
+    targetDateDisagrees: 'target date disagrees',
+    duplicate: 'Duplicate',
+    matchingShaFile: 'matching sha256 file hash',
+    matchingEmailMessage: 'matching email message ID',
+    sameCanonicalHttps: 'same canonical https URL',
+    textOverlap: '{percent}% text overlap',
+    otherTask: 'other task',
+    dateClash: 'Date clash',
+    ownerClash: 'owner {owner} clash',
+    prerequisiteFinishesLate: 'prerequisite finishes late',
+    slipsDependentDeadline: 'slips dependent deadline',
+    budgetClash: 'Budget clash',
+    landsCashflowCrunch: 'lands in cashflow crunch',
+    contractVariance: '{percent}% contract variance',
+    contractBaseline: 'contract baseline',
+    overUnderBudget: '{percent}% over/under budget',
+    archivedWorkingNote: 'archived working note',
+    expiredWorkingNote: 'expired working note',
+    expiredContract: 'expired contract',
+    supersededDecision: 'superseded decision',
+    staleSource: 'Stale source',
+    relies: 'relies on {reason}',
+    unanchoredClaim: 'Unanchored claim',
+    noAssetGoal: 'no asset, goal, or source link',
+    noAnchor: 'no anchor',
+    unattributedLowReputation: 'Unattributed or low-reputation source.',
+    backedOfficialReference: 'Backed by an official reference source.',
+    signedHashedCapture: 'Signed/hashed capture from a named issuer.',
+    trustedWorkingRecord: 'Trusted working record or structured watcher feed.',
+    namedSource: 'Named source ({name}).',
+    aiGeneratedProposal: 'AI-generated proposal requires verification.',
+    noSourceAttribution: 'No source attribution recorded.',
+    sourceReputation: 'Source reputation',
+    noIndependentCorroboration: 'No independent corroboration yet.',
+    corroboratedIndependent: {
+      one: 'Corroborated by {count} independent source.',
+      other: 'Corroborated by {count} independent sources.',
+    },
+    independentCorroboration: 'Independent corroboration',
+    originLinkHash: 'Origin, link/hash, and date all present.',
+    missingProvenance: 'Missing provenance: {parts}.',
+    citationProvenance: 'Citation & provenance',
+    freshness: 'Freshness',
+    recordHasExpired: 'Record has expired.',
+    noDateRecorded: 'No date recorded.',
+    datedFuture: 'Dated in the future.',
+    recordedAgo: { one: 'Recorded {count} day ago.', other: 'Recorded {count} days ago.' },
+    contradictionLowersNeither: 'A contradiction lowers neither side until you have checked it.',
+    noConflictsDetected: 'No conflicts detected.',
+    found: { one: '{count} conflict found ({kinds}).', other: '{count} conflicts found ({kinds}).' },
+    conflictPenalty: 'Conflict penalty',
+    blockedNonLocal: 'Blocked non-local oMLX endpoint — only loopback or Tailscale addresses are allowed.',
+    skippedItemS: 'Skipped {count} item(s) blocked by prompt-injection screening.',
+    noCleanItem: 'No clean item pairs to compare.',
+    localOmlxChecked: 'Local oMLX checked {items} item(s): {findings} semantic finding(s).',
+    localOmlxHeld: 'Local oMLX checked {items} item(s): {findings} semantic finding(s) · {quarantined} quarantined.',
+    localOmlxUnavailable: 'Local oMLX unavailable — showing deterministic checks only.',
+  });
+
   const DAY_MS = 24 * 60 * 60 * 1000;
   const CONFLICT_LINE_MAX = 110;
   const NEAR_DUP_OVERLAP = 0.75;
@@ -137,14 +211,14 @@
       return {
         safe: false,
         code: 'hidden_unicode_chars',
-        reason: 'Text contained disallowed hidden Unicode control characters.',
+        reason: say('textContainedDisallowed'),
       };
     }
     if (detectPromptInjection(s)) {
       return {
         safe: false,
         code: 'prompt_injection_pattern',
-        reason: 'Text matched a prompt-injection pattern.',
+        reason: say('textMatchedPrompt'),
       };
     }
     return { safe: true, code: null, reason: '' };
@@ -240,11 +314,11 @@
   }
 
   function formatConflictLine(kindLabel, detail, incoming, existing) {
-    const k = shortClip(kindLabel || 'Conflict', 18);
-    let d = shortClip(detail || 'values disagree', 46);
-    let inc = shortClip(incoming || 'incoming', 24);
-    let ex = shortClip(existing || 'existing', 24);
-    const build = () => `${k}: ${d} (${inc} vs ${ex}).`;
+    const k = shortClip(kindLabel || say('conflict'), 18);
+    let d = shortClip(detail || say('valuesDisagree'), 46);
+    let inc = shortClip(incoming || say('incoming'), 24);
+    let ex = shortClip(existing || say('existing'), 24);
+    const build = () => say('vs', { kind: k, detail: d, incoming: inc, existing: ex });
     let line = build();
     if (line.length <= CONFLICT_LINE_MAX) return line;
     const over = line.length - CONFLICT_LINE_MAX;
@@ -258,7 +332,10 @@
     ex = shortClip(ex, Math.max(6, ex.length - (rem - Math.min(half, inc.length))));
     line = build();
     if (line.length <= CONFLICT_LINE_MAX) return line;
-    const avail = Math.max(4, CONFLICT_LINE_MAX - `${k}:  (${inc} vs ${ex}).`.length);
+    const avail = Math.max(
+      4,
+      CONFLICT_LINE_MAX - say('vs', { kind: k, detail: '', incoming: inc, existing: ex }).length,
+    );
     d = shortClip(d, avail);
     line = build();
     if (line.length <= CONFLICT_LINE_MAX) return line;
@@ -448,8 +525,8 @@
       const peer = byId.get(peerRef) || byId.get(peerRef.split('/').pop());
       pushConflict(out, seen, {
         kind: 'contradiction',
-        kindLabel: 'Contradiction',
-        reason: str(rel.why || `disputes ${peer && !isTrustedPeer(peer.rec) ? 'another' : 'trusted'} record`),
+        kindLabel: say('contradiction'),
+        reason: str(rel.why || say(peer && !isTrustedPeer(peer.rec) ? 'disputesAnother' : 'disputesTrusted')),
         incomingLabel: recTitle(rec),
         existingLabel: peer ? recTitle(peer.rec) : peerRef,
         existingRef: peer ? peer.ref : peerRef,
@@ -463,8 +540,8 @@
       if (isSaid(peer ? peer.ref : er)) continue;
       pushConflict(out, seen, {
         kind: 'contradiction',
-        kindLabel: 'Contradiction',
-        reason: 'conflicts with trusted record',
+        kindLabel: say('contradiction'),
+        reason: say('conflictsTrustedRecord'),
         incomingLabel: recTitle(rec),
         existingLabel: peer ? recTitle(peer.rec) : er,
         existingRef: peer ? peer.ref : er,
@@ -477,8 +554,8 @@
       if (!namedConflicts(p.rec).some((ref) => matchesRef(ref, col, rec))) continue;
       pushConflict(out, seen, {
         kind: 'contradiction',
-        kindLabel: 'Contradiction',
-        reason: 'another record says that it conflicts',
+        kindLabel: say('contradiction'),
+        reason: say('anotherRecordSays'),
         incomingLabel: recTitle(rec),
         existingLabel: recTitle(p.rec),
         existingRef: p.ref,
@@ -501,8 +578,8 @@
       if (opposite) {
         pushConflict(out, seen, {
           kind: 'contradiction',
-          kindLabel: 'Contradiction',
-          reason: `status ${mySt} vs ${pSt}`,
+          kindLabel: say('contradiction'),
+          reason: say('statusVs', { incoming: mySt, existing: pSt }),
           incomingLabel: mySt,
           existingLabel: `${p.rec.trust_status || 'trusted'} ${pSt}`,
           existingRef: p.ref,
@@ -513,8 +590,8 @@
       if (Number.isFinite(myNum) && Number.isFinite(pNum) && pNum !== 0 && myNum !== pNum) {
         pushConflict(out, seen, {
           kind: 'contradiction',
-          kindLabel: 'Contradiction',
-          reason: 'numeric value disagrees',
+          kindLabel: say('contradiction'),
+          reason: say('numericValueDisagrees'),
           incomingLabel: String(myNum),
           existingLabel: String(pNum),
           existingRef: p.ref,
@@ -525,8 +602,8 @@
       if (myDue && pDue && myDue !== pDue) {
         pushConflict(out, seen, {
           kind: 'contradiction',
-          kindLabel: 'Contradiction',
-          reason: 'target date disagrees',
+          kindLabel: say('contradiction'),
+          reason: say('targetDateDisagrees'),
           incomingLabel: myDue,
           existingLabel: pDue,
           existingRef: p.ref,
@@ -551,8 +628,8 @@
       if (sha && pSha && sha === pSha) {
         pushConflict(out, seen, {
           kind: 'duplicate',
-          kindLabel: 'Duplicate',
-          reason: 'matching sha256 file hash',
+          kindLabel: say('duplicate'),
+          reason: say('matchingShaFile'),
           incomingLabel: recTitle(rec),
           existingLabel: recTitle(p.rec),
           existingRef: p.ref,
@@ -563,8 +640,8 @@
       if (emailId && pEmail && emailId === pEmail) {
         pushConflict(out, seen, {
           kind: 'duplicate',
-          kindLabel: 'Duplicate',
-          reason: 'matching email message ID',
+          kindLabel: say('duplicate'),
+          reason: say('matchingEmailMessage'),
           incomingLabel: recTitle(rec),
           existingLabel: recTitle(p.rec),
           existingRef: p.ref,
@@ -575,8 +652,8 @@
       if (url && pUrl && url === pUrl) {
         pushConflict(out, seen, {
           kind: 'duplicate',
-          kindLabel: 'Duplicate',
-          reason: 'same canonical https URL',
+          kindLabel: say('duplicate'),
+          reason: say('sameCanonicalHttps'),
           incomingLabel: recTitle(rec),
           existingLabel: recTitle(p.rec),
           existingRef: p.ref,
@@ -589,7 +666,7 @@
         if (hit) {
           pushConflict(out, seen, {
             kind: 'duplicate',
-            kindLabel: 'Duplicate',
+            kindLabel: say('duplicate'),
             reason: `shares ${hit}`,
             incomingLabel: recTitle(rec),
             existingLabel: recTitle(p.rec),
@@ -607,8 +684,8 @@
           const pct = Math.round(overlap * 100);
           pushConflict(out, seen, {
             kind: 'duplicate',
-            kindLabel: 'Duplicate',
-            reason: `${pct}% text overlap`,
+            kindLabel: say('duplicate'),
+            reason: say('textOverlap', { percent: pct }),
             incomingLabel: recTitle(rec),
             existingLabel: recTitle(p.rec),
             existingRef: p.ref,
@@ -648,11 +725,11 @@
           });
         for (const cf of Array.isArray(plan && plan.conflicts) ? plan.conflicts : []) {
           if (cf.kind !== 'owner_clash' || !Array.isArray(cf.nodeIds) || !cf.nodeIds.includes(selfId)) continue;
-          const otherId = cf.nodeIds.find((id) => id !== selfId) || 'other task';
+          const otherId = cf.nodeIds.find((id) => id !== selfId) || say('otherTask');
           pushConflict(out, seen, {
             kind: 'date_clash',
-            kindLabel: 'Date clash',
-            reason: `owner ${cf.owner || ''} clash`,
+            kindLabel: say('dateClash'),
+            reason: say('ownerClash', { owner: cf.owner || '' }),
             incomingLabel: recTitle(rec),
             existingLabel: otherId,
             existingRef: otherId,
@@ -676,7 +753,7 @@
       if (Math.abs(diffIsoDays(myDue, pDue) ?? 999) <= 6) {
         pushConflict(out, seen, {
           kind: 'date_clash',
-          kindLabel: 'Date clash',
+          kindLabel: say('dateClash'),
           reason: `${owner} double-booked`,
           incomingLabel: `${recTitle(rec)} ${myDue}`,
           existingLabel: `${recTitle(p.rec)} ${pDue}`,
@@ -710,8 +787,8 @@
       if (pDue && pDue > myDue) {
         pushConflict(out, seen, {
           kind: 'date_clash',
-          kindLabel: 'Date clash',
-          reason: 'prerequisite finishes late',
+          kindLabel: say('dateClash'),
+          reason: say('prerequisiteFinishesLate'),
           incomingLabel: myDue,
           existingLabel: pDue,
           existingRef: peer.ref,
@@ -724,8 +801,8 @@
       if (pDue && myDue > pDue) {
         pushConflict(out, seen, {
           kind: 'date_clash',
-          kindLabel: 'Date clash',
-          reason: 'slips dependent deadline',
+          kindLabel: say('dateClash'),
+          reason: say('slipsDependentDeadline'),
           incomingLabel: myDue,
           existingLabel: pDue,
           existingRef: peer.ref,
@@ -758,8 +835,8 @@
     if (crunches.size > 0 && month && crunches.has(month) && !MET_STATES.has(key(rec.status))) {
       pushConflict(out, seen, {
         kind: 'budget_collision',
-        kindLabel: 'Budget clash',
-        reason: 'lands in cashflow crunch',
+        kindLabel: say('budgetClash'),
+        reason: say('landsCashflowCrunch'),
         incomingLabel: `${recTitle(rec)} ${month}`,
         existingLabel: `crunch ${month}`,
         existingRef: `spend_plan/${month}`,
@@ -772,10 +849,10 @@
     if (Number.isFinite(explicitPct) && Math.abs(explicitPct) >= CONTRACT_VARIANCE_THRESHOLD * 100) {
       pushConflict(out, seen, {
         kind: 'budget_collision',
-        kindLabel: 'Budget clash',
-        reason: `${Math.round(Math.abs(explicitPct))}% contract variance`,
+        kindLabel: say('budgetClash'),
+        reason: say('contractVariance', { percent: Math.round(Math.abs(explicitPct)) }),
         incomingLabel: Number.isFinite(amt) ? String(amt) : `${Math.round(explicitPct)}%`,
-        existingLabel: Number.isFinite(bud) ? String(bud) : 'contract baseline',
+        existingLabel: Number.isFinite(bud) ? String(bud) : say('contractBaseline'),
         existingRef: recRef(col, rec),
       });
       return;
@@ -785,8 +862,8 @@
       if (ratio >= CONTRACT_VARIANCE_THRESHOLD) {
         pushConflict(out, seen, {
           kind: 'budget_collision',
-          kindLabel: 'Budget clash',
-          reason: `${Math.round(ratio * 100)}% over/under budget`,
+          kindLabel: say('budgetClash'),
+          reason: say('overUnderBudget', { percent: Math.round(ratio * 100) }),
           incomingLabel: String(amt),
           existingLabel: String(bud),
           existingRef: recRef(col, rec),
@@ -814,8 +891,8 @@
       if (ratio >= CONTRACT_VARIANCE_THRESHOLD) {
         pushConflict(out, seen, {
           kind: 'budget_collision',
-          kindLabel: 'Budget clash',
-          reason: `${Math.round(ratio * 100)}% contract variance`,
+          kindLabel: say('budgetClash'),
+          reason: say('contractVariance', { percent: Math.round(ratio * 100) }),
           incomingLabel: String(amt),
           existingLabel: `${recTitle(c)} ${cBase}`,
           existingRef: recRef('contracts', c),
@@ -831,13 +908,13 @@
     const trust = key(rec.trust_status);
     const expMs = parseDateMs(rec.expires_at || rec.end_date || rec.renewal_date);
     if (trust === 'working' && (st === 'archived' || (Number.isFinite(expMs) && expMs < nowMs))) {
-      return st === 'archived' ? 'archived working note' : 'expired working note';
+      return st === 'archived' ? say('archivedWorkingNote') : say('expiredWorkingNote');
     }
     if (col === 'contracts' && (st === 'expired' || st === 'terminated' || (Number.isFinite(expMs) && expMs < nowMs))) {
-      return 'expired contract';
+      return say('expiredContract');
     }
     if (col === 'decisions' && (st === 'superseded' || st === 'archived' || st === 'deprecated')) {
-      return 'superseded decision';
+      return say('supersededDecision');
     }
     const supersededByPeer = peers.some(
       (p) => p.rec.id !== rec.id && arr(p.rec.supersedes).some((id) => matchesRef(id, col, rec)),
@@ -855,7 +932,7 @@
     if (selfReason) {
       pushConflict(out, seen, {
         kind: 'stale_source',
-        kindLabel: 'Stale source',
+        kindLabel: say('staleSource'),
         reason: selfReason,
         incomingLabel: recTitle(rec),
         existingLabel: rec.expires_at ? str(rec.expires_at).slice(0, 10) : 'superseded',
@@ -882,8 +959,8 @@
       if (reason) {
         pushConflict(out, seen, {
           kind: 'stale_source',
-          kindLabel: 'Stale source',
-          reason: `relies on ${reason}`,
+          kindLabel: say('staleSource'),
+          reason: say('relies', { reason }),
           incomingLabel: recTitle(rec),
           existingLabel: recTitle(p.rec),
           existingRef: p.ref,
@@ -931,10 +1008,10 @@
     if (!hasAsset && !hasGoal && !hasSource && !hasRelAnchor) {
       pushConflict(out, seen, {
         kind: 'unanchored_claim',
-        kindLabel: 'Unanchored claim',
-        reason: 'no asset, goal, or source link',
+        kindLabel: say('unanchoredClaim'),
+        reason: say('noAssetGoal'),
         incomingLabel: recTitle(rec),
-        existingLabel: 'no anchor',
+        existingLabel: say('noAnchor'),
         existingRef: '',
       });
     }
@@ -968,27 +1045,34 @@
     });
 
     let delta = 4;
-    let explanation = 'Unattributed or low-reputation source.';
+    let explanation = say('unattributedLowReputation');
     if (hasOfficialSource || (col === 'sources' && trust === 'official')) {
       delta = 30;
-      explanation = 'Backed by an official reference source.';
+      explanation = say('backedOfficialReference');
     } else if (hasIssuer && Boolean(recordSha256(rec))) {
       delta = 26;
-      explanation = 'Signed/hashed capture from a named issuer.';
+      explanation = say('signedHashedCapture');
     } else if (trust === 'working' || src === 'watcher_capture' || src === 'fastmail' || src === 'watcher_artefact') {
       delta = 22;
-      explanation = 'Trusted working record or structured watcher feed.';
+      explanation = say('trustedWorkingRecord');
     } else if (src === 'workback_proposal' || src === 'intake' || (src && src !== 'ai' && src !== 'unknown')) {
       delta = 15;
-      explanation = `Named source (${src.replace(/_/g, ' ')}).`;
+      explanation = say('namedSource', { name: src.replace(/_/g, ' ') });
     } else if (src === 'ai') {
       delta = 6;
-      explanation = 'AI-generated proposal requires verification.';
+      explanation = say('aiGeneratedProposal');
     } else if (!src && !hasIssuer) {
       delta = 2;
-      explanation = 'No source attribution recorded.';
+      explanation = say('noSourceAttribution');
     }
-    return { key: 'reputation', label: 'Source reputation', delta: clamp(delta, 0, 30), min: 0, max: 30, explanation };
+    return {
+      key: 'reputation',
+      label: say('sourceReputation'),
+      delta: clamp(delta, 0, 30),
+      min: 0,
+      max: 30,
+      explanation,
+    };
   }
 
   function scoreCorroboration(col, rec, peers, relations) {
@@ -1012,11 +1096,8 @@
     }
     const count = corrSources.size;
     const delta = count === 0 ? 0 : count === 1 ? 8 : count === 2 ? 16 : 25;
-    const explanation =
-      count === 0
-        ? 'No independent corroboration yet.'
-        : `Corroborated by ${count} independent ${count === 1 ? 'source' : 'sources'}.`;
-    return { key: 'corroboration', label: 'Independent corroboration', delta, min: 0, max: 25, explanation };
+    const explanation = count === 0 ? say('noIndependentCorroboration') : say('corroboratedIndependent', { count });
+    return { key: 'corroboration', label: say('independentCorroboration'), delta, min: 0, max: 25, explanation };
   }
 
   function scoreProvenance(col, rec, relations) {
@@ -1043,8 +1124,8 @@
     const delta = (hasOrigin ? 5 : 0) + (hasLinkOrHash ? 5 : 0) + (hasDate ? 5 : 0);
     const missing = [!hasOrigin && 'origin', !hasLinkOrHash && 'link/hash', !hasDate && 'date'].filter(Boolean);
     const explanation =
-      missing.length === 0 ? 'Origin, link/hash, and date all present.' : `Missing provenance: ${missing.join(', ')}.`;
-    return { key: 'provenance', label: 'Citation & provenance', delta, min: 0, max: 15, explanation };
+      missing.length === 0 ? say('originLinkHash') : say('missingProvenance', { parts: missing.join(', ') });
+    return { key: 'provenance', label: say('citationProvenance'), delta, min: 0, max: 15, explanation };
   }
 
   function scoreFreshness(rec, nowMs) {
@@ -1052,16 +1133,23 @@
     if (Number.isFinite(expMs) && expMs < nowMs) {
       return {
         key: 'freshness',
-        label: 'Freshness',
+        label: say('freshness'),
         delta: -15,
         min: -15,
         max: 15,
-        explanation: 'Record has expired.',
+        explanation: say('recordHasExpired'),
       };
     }
     const ts = recordTimestampMs(rec);
     if (!Number.isFinite(ts)) {
-      return { key: 'freshness', label: 'Freshness', delta: 0, min: -15, max: 15, explanation: 'No date recorded.' };
+      return {
+        key: 'freshness',
+        label: say('freshness'),
+        delta: 0,
+        min: -15,
+        max: 15,
+        explanation: say('noDateRecorded'),
+      };
     }
     const ageDays = Math.floor((nowMs - ts) / DAY_MS);
     let delta;
@@ -1071,27 +1159,30 @@
     else if (ageDays <= 180) delta = -3;
     else if (ageDays <= 365) delta = -8;
     else delta = -15;
-    const explanation =
-      ageDays < 0 ? 'Dated in the future.' : `Recorded ${ageDays} ${ageDays === 1 ? 'day' : 'days'} ago.`;
-    return { key: 'freshness', label: 'Freshness', delta, min: -15, max: 15, explanation };
+    const explanation = ageDays < 0 ? say('datedFuture') : say('recordedAgo', { count: ageDays });
+    return { key: 'freshness', label: say('freshness'), delta, min: -15, max: 15, explanation };
   }
 
   function scoreConflicts(conflicts) {
     const rawPenalty = conflicts.reduce((sum, c) => sum + (CONFLICT_PENALTIES[c.kind] ?? -10), 0);
     const delta = clamp(rawPenalty, -45, 0);
     const isOpen = conflicts.some((c) => c.kind === 'contradiction');
-    const until = isOpen ? ' A contradiction lowers neither side until you have checked it.' : '';
+    const until = isOpen ? say('contradictionLowersNeither') : '';
     const explanation =
       conflicts.length === 0
-        ? 'No conflicts detected.'
-        : `${conflicts.length} ${conflicts.length === 1 ? 'conflict' : 'conflicts'} found (${conflicts.map((c) => c.kindLabel).join(', ')}).${until}`;
-    return { key: 'conflicts', label: 'Conflict penalty', delta, min: -45, max: 0, explanation };
+        ? say('noConflictsDetected')
+        : [say('found', { count: conflicts.length, kinds: conflicts.map((c) => c.kindLabel).join(', ') }), until]
+            .filter(Boolean)
+            .join(' ');
+    return { key: 'conflicts', label: say('conflictPenalty'), delta, min: -45, max: 0, explanation };
   }
 
+  // eslint-disable-next-line thoughtknot/words-in-a-list -- compared for its colour. The inbox has the words for it
+  const BAND = { high: 'High', medium: 'Medium', low: 'Low' };
   function bandForScore(score) {
-    if (score >= 70) return 'High';
-    if (score >= 40) return 'Medium';
-    return 'Low';
+    if (score >= 70) return BAND.high;
+    if (score >= 40) return BAND.medium;
+    return BAND.low;
   }
 
   function scoreReviewRecord({
@@ -1192,7 +1283,7 @@
       if (!screenUntrustedText(reason).safe) continue;
       const inTitle = incomingMap.get(inId) || inId;
       const exTitle = existingMap.get(exId) || exId;
-      const kindLabel = kind === 'contradiction' ? 'Contradiction' : 'Duplicate';
+      const kindLabel = kind === 'contradiction' ? say('contradiction') : say('duplicate');
       findings.push({
         incomingId: inId,
         existingId: exId,
@@ -1225,7 +1316,7 @@
         status: 'egress_blocked',
         usedOmlx: false,
         privacyTier,
-        note: 'Blocked non-local oMLX endpoint — only loopback or Tailscale addresses are allowed.',
+        note: say('blockedNonLocal'),
         findings: [],
         quarantinedCount: 0,
         promotesOfficial: false,
@@ -1241,10 +1332,7 @@
         status: 'skipped_empty',
         usedOmlx: false,
         privacyTier,
-        note:
-          quarantinedCount > 0
-            ? `Skipped ${quarantinedCount} item(s) blocked by prompt-injection screening.`
-            : 'No clean item pairs to compare.',
+        note: quarantinedCount > 0 ? say('skippedItemS', { count: quarantinedCount }) : say('noCleanItem'),
         findings: [],
         quarantinedCount,
         promotesOfficial: false,
@@ -1282,9 +1370,11 @@
         status: 'completed',
         usedOmlx: true,
         privacyTier,
-        note:
-          `Local oMLX checked ${inSafe.clean.length} item(s): ${findings.length} semantic finding(s)` +
-          (quarantinedCount > 0 ? ` · ${quarantinedCount} quarantined.` : '.'),
+        note: say(quarantinedCount > 0 ? 'localOmlxHeld' : 'localOmlxChecked', {
+          items: inSafe.clean.length,
+          findings: findings.length,
+          quarantined: quarantinedCount,
+        }),
         findings,
         quarantinedCount,
         promotesOfficial: false,
@@ -1295,7 +1385,7 @@
         status: 'offline_fallback',
         usedOmlx: false,
         privacyTier,
-        note: 'Local oMLX unavailable — showing deterministic checks only.',
+        note: say('localOmlxUnavailable'),
         findings: [],
         quarantinedCount,
         promotesOfficial: false,

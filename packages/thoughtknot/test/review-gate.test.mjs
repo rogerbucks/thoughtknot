@@ -14,6 +14,7 @@ test('only the agreed areas wait for a review, and every entry still names a rea
   assert.equal(isRisky(['packages/thoughtknot/test/key-ring.test.mjs']), false);
   assert.equal(isRisky(['README.md', 'packages/thoughtknot/src/passkey-store.mjs']), true);
   assert.equal(isRisky(['packages/thoughtknot/src/vault-store.mjs']), true);
+  assert.equal(isRisky(['packages/thoughtknot/src/swap-files.mjs']), true, 'a restore replaces notes');
   assert.equal(isRisky(['packages/thoughtknot/src/server-core-routes.mjs']), true, 'holds the human or AI check');
   assert.equal(isRisky(['packages/thoughtknot/web/note-screen-edit.js']), true, 'changes the words of a note');
   assert.equal(isRisky(['packages/thoughtknot/web/drawn-words.js']), true, 'places a highlight on the words');

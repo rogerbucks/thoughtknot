@@ -75,7 +75,9 @@ function renderSteps(ctx, tl) {
   const steps = mk(doc, 'ol', 'tk-tl-steps3');
   for (const words of ['Drag the playhead to a time', 'Press an item on the page', 'Choose what it does'])
     steps.append(mk(doc, 'li', '', words));
-  const items = [...itemsHere(ctx), ...drawingsHere(ctx).map((id) => ({ id, title: titleOf(ctx, id) }))];
+  // Where the user's own tools can't be used, a drawing can't be picked.
+  const drawings = ctx.userApi() ? drawingsHere(ctx) : [];
+  const items = [...itemsHere(ctx), ...drawings.map((id) => ({ id, title: titleOf(ctx, id) }))];
   const list = select(doc, {
     key: 'tl-pick',
     label: 'Or pick an item from a list',

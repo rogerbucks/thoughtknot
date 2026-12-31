@@ -10,6 +10,7 @@ import readline from 'node:readline';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createStudioServer } from '../src/server.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const PKG = path.resolve(import.meta.dirname, '..');
 const KEY = crypto.randomBytes(32).toString('hex');
@@ -103,7 +104,7 @@ test('a plain MCP client searches, reads and proposes, and the web app shows the
   assert.match(JSON.stringify(await get('/api/zones/research/search?q=kookaburras')), /plain-1/);
 
   // The same review inbox module that both apps load.
-  const sandbox = { window: {}, document: {}, URL };
+  const sandbox = { window: { ...PAGE_WORDS }, document: {}, URL };
   vm.runInNewContext(fs.readFileSync(path.join(PKG, 'web', 'mm-review-inbox.js'), 'utf8'), sandbox);
   const inbox = sandbox.window.__TK_REVIEW_INBOX__.computeInboxSummary({ items: records });
   assert.ok(inbox.needsCheck.some((entry) => (entry.rec || entry).id === 'plain-1'));

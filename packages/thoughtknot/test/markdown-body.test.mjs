@@ -10,6 +10,7 @@ import { placeSpatialSlot, renderLeafElement, sizeSpatialFrame } from '../web/co
 import { isBodyControlClick, renderMarkdownBody } from '../web/markdown-body.js';
 import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
 import { renderPublisherPage } from '../web/publisher-view.js';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../web');
 const NOTE = [
@@ -79,7 +80,7 @@ const tagsIn = (root) => new Set(walk(root).map((n) => n.tagName));
 /** Runs fn with the real renderer loaded, or with none, and always restores the globals. */
 function withRenderer(loaded, fn) {
   const prev = { window: globalThis.window, document: globalThis.document };
-  const sandbox = { window: {}, URL };
+  const sandbox = { window: { ...PAGE_WORDS }, URL };
   if (loaded) vm.runInNewContext(fs.readFileSync(path.join(WEB_DIR, 'mm-markdown.js'), 'utf8'), sandbox);
   globalThis.window = sandbox.window;
   globalThis.document = doc;

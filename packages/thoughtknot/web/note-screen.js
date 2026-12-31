@@ -39,6 +39,7 @@ import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
 import { bindAlign } from './note-align.js';
+import { bindReasons } from './note-reasons-view.js';
 import { bindPens, drawPenBar } from './note-pens.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -62,13 +63,15 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('toolbar', 'tk-stage2-bar tk-note-bar').setAttribute('role', 'toolbar');
   ui.toolbar.setAttribute('aria-label', 'Note');
   add('subline', 'tk-note-sub');
-  add('scroll', 'tk-note-scroll').tabIndex = -1;
+  add('middle', 'tk-note-middle');
+  add('scroll', 'tk-note-scroll', ui.middle).tabIndex = -1;
   // When the screen opens in a window, the note gets the focus and not the first small button.
   ui.scroll.setAttribute('autofocus', '');
   add('stageBody', 'tk-stage2-body', ui.scroll);
   add('treeHost', 'tk-tree-host', ui.stageBody);
   bindWork(ctx);
   ui.stageBody.appendChild(ui.inkSvg);
+  bindReasons(ctx, add);
   add('timelineHost', 'tk-timeline-host').hidden = true;
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
   doc.defaultView?.addEventListener?.('resize', () => (followItem(ctx), ctx.lookAgain()));

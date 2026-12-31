@@ -151,7 +151,8 @@ export function makeFakeDoc() {
         for (const n of nodes) el.insertBefore(n, el.children[0]);
       },
       append(...nodes) {
-        for (const n of nodes) el.appendChild(n);
+        const asNode = (n) => (typeof n === 'string' ? Object.assign(makeEl('#text'), { textContent: n }) : n);
+        for (const n of nodes) el.appendChild(asNode(n));
       },
       removeChild(child) {
         el.children = el.children.filter((c) => c !== child);

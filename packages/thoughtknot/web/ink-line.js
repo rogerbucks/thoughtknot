@@ -104,3 +104,9 @@ export function copyLine(line, className, { points = null, color = null, width =
   if (look) givePen(copy, color ? { ...look.pen, tone: undefined } : look.pen, look);
   return copy;
 }
+
+/** Makes a copy of the page show its drawings as they are kept, whatever the timeline has just played. */
+export function showAsKept(copy) {
+  for (const el of [...copy.querySelectorAll('.is-ink-effect'), ...copy.querySelectorAll('.is-tl-part')]) el.remove();
+  for (const line of copy.querySelectorAll('polyline')) line.classList.remove('is-tl-undrawn', 'is-tl-faint');
+}

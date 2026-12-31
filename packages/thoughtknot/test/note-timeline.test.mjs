@@ -395,6 +395,12 @@ test('ink is drawn one line after the other, and is whole again when the timelin
   assert.deepEqual(seen(), [[false, false], []], 'a drawing that is selected shows whole');
   showLooks(root, drawn(0), shown);
   assert.deepEqual(seen(), [[true, true], []]);
+  // One that gets an effect of its own is left to that, and the others keep their times.
+  showLooks(root, drawn(0.25), shown);
+  assert.deepEqual(seen(), [[true, true], ['0,0 0.5,0']]);
+  showLooks(root, drawn(0.75), shown, { skip: new Set([lines[0]]) });
+  assert.deepEqual(seen(), [[true, true], ['0,0 0.5,0']]);
+  lines[0].classes.clear();
   showLooks(root, null, shown);
   assert.deepEqual([...seen(), shown.size], [[false, false], [], 0]);
 });

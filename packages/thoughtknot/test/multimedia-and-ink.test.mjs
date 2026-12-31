@@ -340,7 +340,7 @@ test('#3120 UI: unified multi-media renderer combines text, media, derived drawe
 
 test('#3121 UI: Ideate separated from global Ink Review controller with object-anchored normalized strokes', () => {
   const indexHtml = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  assert.ok(indexHtml.includes('>Ideate</button>'));
+  assert.ok(indexHtml.includes('>💡 Ideate</button>'));
   assert.ok(indexHtml.includes('data-global-ink-tool="true"'));
   assert.ok(!indexHtml.includes('Canvas &amp; Ink'));
 

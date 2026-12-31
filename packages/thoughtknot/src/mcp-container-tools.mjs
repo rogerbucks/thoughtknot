@@ -202,6 +202,7 @@ function parseContainerArgs(args, ctx) {
     defaultChrome,
     nestingStyle,
     summary: args.summary !== undefined ? String(args.summary) : undefined,
+    reasons: args.reasons,
     note: args.note !== undefined ? String(args.note) : undefined,
     tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
     properties: stampExternalProps(cleanProps(args.properties), scope),

@@ -230,6 +230,17 @@ test('live updates reach only windows on the same workspace', async (t) => {
   assert.equal(inA.text.includes('in-first'), false);
 });
 
+test('a copy of everything works at the address of the first workspace', async (t) => {
+  const { ask, page, first } = await start(t);
+  const own = await page(first);
+  const { status, json } = await own.at('/api/core/research/exports/start', { method: 'POST', body: {} });
+  assert.equal(status, 201);
+  const at = `/api/core/research/exports/${json.id}`;
+  const copy = await ask(`/s/${first}${at}`);
+  assert.deepEqual([copy.status, copy.headers.get('content-type')], [200, 'application/zip']);
+  assert.equal((await own.at(`${at}/state`)).json.state, 'done');
+});
+
 test('what a new workspace has no part for yet is refused, and it says so', async (t) => {
   const { app, page } = await start(t);
   const code = createSpace({ ...app, name: 'Mine', kind: 'client' }).code;

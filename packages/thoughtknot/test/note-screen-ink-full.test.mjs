@@ -70,7 +70,7 @@ test('a double press, Enter and the button each open it, and Esc goes back to th
     await fx.key('Escape');
     await rest(20);
     assert.deepEqual([fx.isOpen(), fx.find('tk-ink-box').hidden], [false, false]);
-    assert.equal(fx.find('tk-note-scroll').inert, false);
+    assert.equal(fx.find('tk-note-middle').inert, false);
   }
 });
 
@@ -420,4 +420,68 @@ test('the zoom keys leave the note under the view alone', async (t) => {
   await fx.key('+');
   const zooms = fx.all().filter((el) => el.classList.contains('tk-tree-host') && Number(el.style.zoom || 1) !== 1);
   assert.equal(zooms.length, 0);
+});
+
+test('the full view shows the drawing as it is kept while a timeline shows only a part of it', async (t) => {
+  const fx = await open(t);
+  const frame = fx.all().find((el) => el.dataset.nodeId === 'gate');
+  const el = (name, tag) => Object.assign(fx.doc.createElement(tag), { className: name });
+  let copy = null;
+  frame.cloneNode = () => {
+    copy = el('', 'div');
+    copy.append(el('is-tl-undrawn', 'polyline'), el('is-tl-part', 'polyline'), el('is-ink-effect', 'g'));
+    return copy;
+  };
+  await fx.press('ink-full');
+  assert.ok(fx.isOpen());
+  assert.deepEqual(copy.children.map((one) => one.className), ['']); // prettier-ignore
+});
+
+test('the full view has a photo mirrored as it is on the note', async (t) => {
+  const fx = await open(t);
+  const look = { flip: 'x' };
+  fx.db.db.prepare("UPDATE placements SET properties_json = ? WHERE child_id = 'gate'").run(JSON.stringify({ look }));
+  await fx.ws.load();
+  fx.stage.dispatch('click', { clientX: 40, clientY: 26, pointerType: 'mouse', pointerId: 1, button: 0 });
+  await rest(20);
+  await fx.press('ink-full');
+  const copy = fx.find('tk-ink-full').querySelector('.is-flip-x');
+  assert.ok(copy);
+});
+
+test('on an item that is turned, the lines are shown and saved as they are when it stands upright', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'spatial' });
+  fx.db.db
+    .prepare("UPDATE placements SET x = 40, y = 40, w = 100, h = 50, properties_json = ? WHERE child_id = 'gate'")
+    .run(JSON.stringify({ look: { turn: 90 } }));
+  // As in a browser: a slot that is turned has the box round it, and so has all that is in it.
+  for (const name of ['createElement', 'createElementNS']) {
+    const make = fx.doc[name];
+    fx.doc[name] = (...given) => {
+      const el = Object.assign(make(...given), { clientHeight: 50 });
+      el.getBoundingClientRect = () => {
+        const turn = el.closest('.is-turned')?.style.rotate;
+        const [width, height] = turn ? [50, 100] : [100, 50];
+        const [left, top] = [60 - width / 2, 45 - height / 2];
+        return { left, top, width, height, right: left + width, bottom: top + height };
+      };
+      return el;
+    };
+  }
+  await fx.ws.load();
+  const slot = fx.all().find((el) => el.classList.contains('is-turned'));
+  assert.equal(slot.style.rotate, '90deg');
+  const was = await fx.points();
+  const { pickInk } = await import('../web/note-screen-ink-pick.js');
+  await pickInk(fx.ws.inner(), fx.ink.id);
+  await fx.press('ink-full');
+  assert.ok(fx.isOpen());
+  const { full } = fx.ws.inner().local.ink;
+  assert.deepEqual(full.lines[0].points.map((at) => at.map(Math.round)), was[0]); // prettier-ignore
+  fx.find('tk-ink-paper').focus();
+  await fx.key('ArrowRight');
+  await rest(900);
+  assert.deepEqual(await fx.points(), [was[0].map(([x, y]) => [x + 1, y])]);
+  assert.equal(slot.style.rotate, '90deg');
 });

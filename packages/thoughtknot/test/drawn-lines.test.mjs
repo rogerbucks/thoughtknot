@@ -2,9 +2,25 @@
 // What a press, an eraser and a handle do to the lines of a drawing (#3382).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { turnBox } from '../web/item-turn.js';
 import { stretch, unstretch } from '../web/word-ink.js';
-import { boxOf, growth, isBy, lineAt, moved, rubMore, rubOut, sized, stretched, turned } from '../web/drawn-lines.js';
+import {
+  boxOf,
+  growth,
+  isBy,
+  lineAt,
+  moved,
+  readLines,
+  rubMore,
+  rubOut,
+  sized,
+  stretched,
+  turned,
+} from '../web/drawn-lines.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 
+const near = (points, wanted) =>
+  points.flat().forEach((n, i) => assert.ok(Math.abs(n - wanted.flat()[i]) < 1e-9, `${points} is not ${wanted}`));
 const line = (id, points, more = {}) => ({ id, points, width: 2, scale: 1, ...more });
 const FLAT = [
   [0, 0],
@@ -91,4 +107,35 @@ test('a ring stays on its words when a line of the same drawing is far from them
   assert.equal(isBy([ring, arrow], words), true);
   assert.equal(isBy([arrow], words), false);
   assert.equal(isBy(moved([ring, arrow], 0, 80), words), false, 'until it is moved away');
+});
+
+test('the lines of a drawing on an item that is turned are read where they show', () => {
+  const doc = makeFakeDoc();
+  const at = (el, left, top, width, height) =>
+    Object.assign(el, {
+      getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }),
+    });
+  const [body, slot, item, svg, poly] = ['div', 'div', 'div', 'div', 'polyline'].map((tag) => doc.createElement(tag));
+  body.append(slot);
+  slot.append(item);
+  item.append(svg);
+  svg.append(poly);
+  // The canvas shows at 100%, and the item of 200 by 100 stands on its side round 300, 200.
+  Object.assign(at(body, 0, 0, 1000, 800), { offsetWidth: 1000 });
+  at(slot, 250, 100, 100, 200);
+  at(svg, 250, 100, 100, 200);
+  Object.assign(svg, { clientWidth: 200, clientHeight: 100 });
+  turnBox(slot, 90);
+  Object.assign(poly.dataset, { drawing: 'ink', line: 'a' });
+  poly.setAttribute('points', '0,0 200,0 200,100');
+  poly.setAttribute('stroke-width', '2');
+  const [read] = readLines([svg]);
+  near(read.points, [[350, 100], [350, 300], [250, 300]]); // prettier-ignore
+  assert.equal(read.scale, 1);
+  item.style.zoom = '2';
+  Object.assign(svg, { clientWidth: 100, clientHeight: 50 });
+  poly.setAttribute('points', '0,0 100,0 100,50');
+  const [large] = readLines([svg]);
+  near(large.points, [[350, 100], [350, 300], [250, 300]]); // prettier-ignore
+  assert.equal(large.scale, 2);
 });

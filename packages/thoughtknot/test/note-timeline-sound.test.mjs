@@ -21,7 +21,7 @@ function desk(list, { onClicks = false, refuse = null } = {}) {
   const els = new Map();
   const said = { words: [], refused: 0 };
   let settle = null;
-  const elementOf = ({ id }) => {
+  const elementOf = ({ id: own, of: id = own }) => {
     if (!els.has(id)) {
       const el = { currentTime: 0, volume: 1, playbackRate: 1, isPlaying: false, starts: 0, ended: false };
       el.play = () => {
@@ -171,4 +171,22 @@ test('a timeline is as long as its sounds, and on clicks only their start counts
   const data = { cues: [], moments: [], sounds: [sound('a', { at: 2000 }), sound('b', { at: 9000, isOff: true })] };
   assert.equal(lengthOf({ ...data, unit: 'sec' }), 6000);
   assert.equal(lengthOf({ ...data, unit: 'click' }), 2100, 'long enough for it to begin');
+});
+
+test('one element plays each time round of a sound, also after going back to an earlier one', () => {
+  const again = (n) => sound(`a#${n}`, { at: n * 4000, of: 'a' });
+  const { sounds, els } = desk([sound('a', {}), again(1), again(2)]);
+  sounds.follow({ playing: true, ms: 1000 });
+  const el = els.get('a');
+  for (const [ms, id, at] of [
+    [4500, 'a#1', 0.5],
+    [9000, 'a#2', 1],
+    [2000, 'a', 2],
+  ]) {
+    // prettier-ignore
+    sounds.follow({ playing: true, ms });
+    assert.deepEqual([sounds.playing(), el.currentTime, el.isPlaying], [[id], at, true]);
+  }
+  sounds.follow({ playing: true, ms: 12000 });
+  assert.equal(el.isPlaying, false);
 });

@@ -3,6 +3,7 @@
 
 import { canvasOf, roomBefore } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
+import { turnOfBox, turnedStep } from './item-turn.js';
 
 const ITEM = '[data-node-id]';
 const GLIDE_MS = 220;
@@ -62,7 +63,9 @@ export function glide(ctx) {
     if (Math.hypot(dx, dy) < 1) continue;
     // The box around an item with a height of its own would cut it off.
     const box = slotOf(el)?.classList.contains('has-height') ? slotOf(el) : el;
-    const run = box.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
+    // In one that is turned, right is not to the right.
+    const [from, to] = turnOfBox(slotOf(el)) ? turnedStep([dx, dy], -turnOfBox(slotOf(el))) : [dx, dy];
+    const run = box.animate([{ transform: `translate(${from}px, ${to}px)` }, { transform: 'none' }], {
       duration: GLIDE_MS,
       easing: 'cubic-bezier(0.2, 0, 0, 1)',
     });

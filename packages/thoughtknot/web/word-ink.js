@@ -2,6 +2,7 @@
 // words had then. Here it is found out which words a drawing is on, and it is drawn again round the box they have now.
 
 import { addLineTo } from './ink-line.js';
+import { upright } from './item-turn.js';
 import { piecesOf } from './markdown-body.js';
 import { wordsIn } from './drawn-words.js';
 
@@ -188,7 +189,7 @@ function draw(doc, el, drawings) {
 /** Draws the drawings that are on the words of `el`, and draws them again whenever the words get another width. */
 export function drawWordInk(doc, el, drawings) {
   if (!doc.createRange || (drawings.length === 0 && !held.has(el))) return;
-  held.set(el, () => draw(doc, el, drawings));
+  held.set(el, () => upright(el, () => draw(doc, el, drawings)));
   held.get(el)();
   watcher ??=
     globalThis.ResizeObserver && new ResizeObserver((all) => all.forEach(({ target }) => held.get(target)?.()));
