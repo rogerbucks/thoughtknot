@@ -38,8 +38,8 @@ test('a quote is read from the right when its first letter is', () => {
   assert.equal(wayOf('> 123'), 'ltr');
 });
 
-/** These are places on a drawing or a map, or the middle of the screen, and not a side where reading starts. */
-const PLACES = /\.tk-(?:drag-copy|map-lines|note-item\.is-foot|word-ink|live-ink|ink-corner|slash-palette)/;
+/** These are places on a drawing or a map, the middle of the screen, or the picture of a tick, and not a side where reading starts. */
+const PLACES = /\.tk-(?:drag-copy|map-lines|note-item\.is-foot|word-ink|live-ink|ink-corner|slash-palette|w-tick)/;
 const SIDE = /^(?:(?:margin|padding|border)-)?(?:left|right)(?:-\w+)?$/;
 
 function sidesIn(css) {

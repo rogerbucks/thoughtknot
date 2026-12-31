@@ -1605,7 +1605,7 @@
 /* Search inside the note (#3437) */
 .tk-find {
   position: absolute;
-  right: 128px;
+  inset-inline-end: 128px;
   bottom: 16px;
   z-index: 32;
   display: flex;
@@ -1639,7 +1639,7 @@
   width: 190px;
   min-width: 90px;
   min-height: 40px;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   padding: 0 12px;
   border: 1px solid var(--tk-border);
   border-radius: 20px;
