@@ -1,6 +1,7 @@
 // The Add panel of the note screen (#3352): new things, and things the vault already has.
 
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
+import { choosePlace } from './note-embed-menu.js';
 import { canHoldItems } from './note-page.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -177,6 +178,11 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   const make = (type, action) => () => run(() => createThing(ctx, type, action));
   if (onNewNote) row('add-note', 'Note', 'words, photos, files', () => run(() => onNewNote()));
   row('add-text', 'Text', 'a block of words', make('create_element', { kind: 'text' }));
+  const open = local.nodes.find((n) => n.id === local.activeContainerId);
+  if (ctx.canEditWords?.(open)) {
+    const choose = () => choosePlace(ctx, body, open.id, run);
+    row('add-place', 'Show in the words', 'a note, table or chart', choose);
+  }
   row('add-holder', 'Note that holds others', null, make('create_container', { kind: 'note', default_layout: 'flow' }));
   const group = make('create_container', { kind: 'section', default_layout: 'flow' });
   row('add-group', 'Group', 'a heading with items under it', group);

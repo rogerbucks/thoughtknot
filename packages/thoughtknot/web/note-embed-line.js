@@ -1,13 +1,31 @@
 // The one line in a note's text that stands for something shown there (#3459): a note, or a table, board or chart of what
 // is in it. It names the original by its id and says how to show it. It never holds a title or a value.
 
+import { wordsFor } from './words.js';
+
 export const EMBED_VIEWS = ['card', 'table', 'board', 'calendar', 'chart', 'map'];
 const WHOLE = /^\[[^[\]\n]*\]\(tk:note\/([A-Za-z0-9_.:-]+)\?as=([a-z]+)\)$/;
+
+const say = wordsFor('embedLine', {
+  cardHere: 'A note is shown here.',
+  tableHere: 'A table is shown here.',
+  boardHere: 'A board is shown here.',
+  calendarHere: 'A calendar is shown here.',
+  chartHere: 'A chart is shown here.',
+  mapHere: 'A map is shown here.',
+});
 
 /** What a line stands for, or null when it is ordinary text. An id or a view that is not known leaves it as text. */
 export function readEmbed(line) {
   const [, id, as] = WHOLE.exec(String(line ?? '').trim()) ?? [];
   return id && EMBED_VIEWS.includes(as) ? { id, as } : null;
+}
+
+/** The ids of all that is shown in the words of a note, from its content as it is stored. */
+export function embedIdsIn(content) {
+  const text = typeof content === 'string' ? content : content ? JSON.stringify(content) : '';
+  if (!text.includes('(tk:note/')) return [];
+  return [...new Set([...text.matchAll(/\(tk:note\/([A-Za-z0-9_.:-]+)\?as=[a-z]+\)/g)].map(([, id]) => id))];
 }
 
 /** The line for a place. An older version of the app, or another program, shows it as it is. */
@@ -16,3 +34,24 @@ export function writeEmbed({ id, as }) {
   if (!readEmbed(line)) throw new Error("This can't be shown inside a note.");
   return line;
 }
+
+/**
+ * Where a line is drawn, until the note screen fills it. Anywhere else these words are all there is to see. `at` is where
+ * the line begins in the words as they are stored.
+ */
+export function embedPlace(doc, line, at = null) {
+  const found = readEmbed(line);
+  if (!found) return null;
+  const el = doc.createElement('div');
+  el.className = 'tk-embed';
+  Object.assign(el.dataset, { embedId: found.id, embedAs: found.as });
+  if (at !== null) el.dataset.embedAt = String(at);
+  el.textContent = say(`${found.as}Here`);
+  return el;
+}
+
+/** Shown by a line in the words of a note, and not one of its items: it has no place, order or size among those. */
+export const isShownInWords = (el) => Boolean(el?.parentElement?.classList?.contains('tk-embed'));
+
+/** Which line of the words shows it. The same note can be shown by two lines, and be an item as well. */
+export const lineAt = (el) => (isShownInWords(el) ? el.parentElement.dataset.embedAt : undefined);

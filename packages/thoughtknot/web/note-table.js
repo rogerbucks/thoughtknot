@@ -160,7 +160,7 @@ function drawRow(table, node) {
   const hits = table.hitsOf?.(node) ?? [];
   colourRow(tr, hits);
   const isLost = (field) => !cols.includes(field);
-  const copy = table.copies.get(node.id) ?? 0;
+  const copy = table.copies.get(node.id) ?? table.firstCopy;
   table.copies.set(node.id, copy + 1);
   const cells = cols.map((col) => {
     const isNumber = isNumberKind(col.kind);
@@ -197,14 +197,16 @@ function newRowButton(table) {
   return barButton(ctx.doc, { key: 'new-row', label: 'Add a row', text: 'New row', iconName: 'add', run });
 }
 
-export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) {
+/** `firstCopy` keeps the cells apart from those of the same items in another table on the screen. */
+export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCopy = 0 } = {}) {
   const { doc, local } = ctx;
   const nodes = rows.map((row) => row.node).filter(Boolean);
   // A folded group keeps its columns.
   const own = (groupsIn(ctx, note.id)?.flatMap((group) => group.nodes) ?? nodes).filter(canHaveFields);
   const cols = [NAME, ...columnsOf(ctx, note, own)];
   const wrap = mk(doc, 'div', 'tk-table');
-  const table = { ctx, wrap, cols, rows: [], copies: new Map(), isFixed: readOnly, widths: widthsOf(ctx, note) };
+  const table = { ctx, wrap, cols, rows: [], copies: new Map(), firstCopy, isFixed: readOnly };
+  table.widths = widthsOf(ctx, note);
   // The scale of a bar goes by all the items, so a filter doesn't change how long a bar is.
   const whole = itemsIn(ctx, note.id);
   table.drawers = new Map(cols.map((col) => [col, drawerFor(ctx, note.id, col, whole.length > 0 ? whole : own)]));
@@ -236,7 +238,7 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) 
   scroll.append(grid);
   wrap.append(scroll);
   wrap.tabIndex = 0;
-  wrap.dataset.k = `table-${note.id}`;
+  wrap.dataset.k = `table-${note.id}${firstCopy > 0 ? `|${firstCopy}` : ''}`;
   wrap.setAttribute('role', 'group');
   wrap.setAttribute('aria-label', 'Table. Press Enter or an arrow to go in, and Escape to come out.');
   wrap.onkeydown = (ev) => {

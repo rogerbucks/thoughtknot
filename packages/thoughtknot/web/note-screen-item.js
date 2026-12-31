@@ -1,5 +1,6 @@
 // The bar for the selected item of the note screen (#3352).
 
+import { isShownInWords, lineAt } from './note-embed-line.js';
 import { boxOf } from './item-size.js';
 import { arrangeStops } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
@@ -17,8 +18,11 @@ import { styleButtons } from './note-theme-panel.js';
 function findShown({ ui, local }, id) {
   const all = [...(ui.treeHost.querySelectorAll?.('[data-node-id]') || [])].filter((x) => x.dataset.nodeId === id);
   const pressed = all.find((x) => x.contains?.(local.pressed));
-  if (pressed) local.selectedIn = holderOf(pressed);
-  return pressed || all.find((x) => holderOf(x) === local.selectedIn) || all[0] || null;
+  if (pressed) Object.assign(local, { selectedIn: holderOf(pressed), selectedLine: lineAt(pressed) });
+  const near = all.filter((x) => holderOf(x) === local.selectedIn);
+  // What is gone to from somewhere else is the item.
+  const line = local.bringIntoView === id ? undefined : local.selectedLine;
+  return pressed || near.find((x) => lineAt(x) === line) || near[0] || all[0] || null;
 }
 
 /** In a table the bar stands at the foot, because beside a row it would lie on top of the next one. */
@@ -53,13 +57,16 @@ export function placeItemBar(ctx, screen) {
   hostEl.classList?.toggle('has-item', Boolean(el));
   if (!el || !view) return;
   el.classList.add('is-selected');
-  const placeIn = (note) => local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
+  // What is shown in the words of a note has no place among its items, also when it is one of those as well.
+  const inWords = isShownInWords(el);
+  const placeIn = (note) =>
+    inWords ? null : local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
   // An item shown inside another note or a group is taken out of that one, not out of the open note.
   const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId);
   const placement = holder ? null : placeIn(local.activeContainerId);
   const place = holder ? placeIn(holder.id) : placement;
   const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
-  const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run };
+  const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run, inWords };
   screen.fill.item = () => renderItemPanel(ctx, screen.body.item, panel);
   screen.fill.item();
   const choices = removeChoices(ctx, node, place);
@@ -105,7 +112,8 @@ export function placeItemBar(ctx, screen) {
       run: () => ctx.setDetails(!local.detailsOpen),
     }),
     panelButton(screen, doc, 'item-more', 'item', { label: 'More for this item', text: 'More', iconName: 'more' }),
-    ...(choices.canDelete ? [remove] : []),
+    // Deleting it here would delete the original, and not the line that shows it.
+    ...(choices.canDelete && !inWords ? [remove] : []),
     barButton(doc, {
       key: 'item-clear',
       label: 'Unselect',
@@ -120,7 +128,7 @@ export function placeItemBar(ctx, screen) {
     local.bringIntoView = null;
     el.scrollIntoView?.({ block: 'center' });
     // The keyboard goes on from what was gone to, unless something has the focus already.
-    local.stop = { id, holder: holderOf(el), isFocused: true };
+    local.stop = { id, holder: holderOf(el), line: lineAt(el), isFocused: true };
     arrangeStops(ctx);
   }
   placeBar(ctx, el);

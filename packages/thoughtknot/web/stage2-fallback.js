@@ -65,6 +65,7 @@ export function createStage2LocalState() {
     optionsSaved: Promise.resolve(),
     itemsIn: new Map(),
     foldedGroups: new Set(),
+    wantEmbed: null,
     formulaDrafts: new Map(),
     triedOptions: new Map(),
     timelineOpen: false,
