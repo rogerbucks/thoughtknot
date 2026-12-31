@@ -149,6 +149,8 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   const input = mk(doc, 'input', 'tk-nm-input');
   input.type = 'text';
   input.dataset.k = 'add-name';
+  // On a phone the keyboard would cover what can be added.
+  if (!doc.defaultView?.matchMedia?.('(pointer: coarse)').matches) input.dataset.first = '1';
   input.placeholder = 'Name a new note, or find one you have';
   input.setAttribute('aria-label', 'Name a new note, or find one you have');
   const named = mk(doc, 'div', 'tk-nm-list');

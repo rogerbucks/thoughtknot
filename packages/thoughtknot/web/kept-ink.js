@@ -5,8 +5,9 @@
 
 const SVG = 'http://www.w3.org/2000/svg';
 const { min, max, hypot } = Math;
-/** Smaller than this it can't be read, so then it scrolls sideways. */
-const LEAST = 0.6;
+/** Words smaller than this, in pixels, can't be read. What would make them smaller scrolls sideways instead. */
+const READABLE = 12;
+const WORDS = '.tk-md';
 /** How far a stroke has to go over an item to be on it, in pixels. A slip over an edge is not. */
 const SLIP = 20;
 
@@ -111,6 +112,13 @@ const roomOf = (el) => {
   return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
 };
 
+/** How small something can be made with its words still readable. */
+function leastOf(el) {
+  const words = el.querySelector?.(WORDS) ?? el;
+  const size = parseFloat(el.ownerDocument.defaultView.getComputedStyle(words).fontSize) || READABLE;
+  return min(1, READABLE / size);
+}
+
 const held = new WeakMap();
 let watcher = null;
 
@@ -137,9 +145,9 @@ function picture(el, drawings, { left, top, size: now }) {
 }
 
 /** What is wider than its room scrolls, which cuts off what is below it. So it is as high as its lowest line. */
-function showWhole({ el, w, room, drawings }) {
+function showWhole({ el, w, room, least, drawings }) {
   const slot = el.parentElement;
-  const isWide = room / w < LEAST;
+  const isWide = room / w < least;
   slot.classList.toggle('is-wide', isWide);
   if (!isWide) return;
   const lows = drawings.flatMap(({ isFree, lines }) =>
@@ -147,7 +155,7 @@ function showWhole({ el, w, room, drawings }) {
   );
   const style = el.ownerDocument.defaultView.getComputedStyle(slot);
   const more = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-  slot.style.setProperty?.('--tk-ink-foot', `${Math.ceil(max(0, ...lows) * LEAST + more)}px`);
+  slot.style.setProperty?.('--tk-ink-foot', `${Math.ceil(max(0, ...lows) * least + more)}px`);
 }
 
 /**
@@ -158,14 +166,14 @@ function draw(all) {
   // One that is not on the screen any more, or that has the room it had, is left as it is.
   const seen = all
     .filter(({ el }) => el.parentElement)
-    .map((one) => ({ one, room: one.w && roomOf(one.el.parentElement) }));
+    .map((one) => ({ one, room: one.w && roomOf(one.el.parentElement), least: one.w && leastOf(one.el) }));
   const moved = seen.filter(({ one, room }) => one.w && room !== one.room);
-  for (const { one, room } of moved) {
+  for (const { one, room, least } of moved) {
     const { el, w } = one;
-    one.room = room;
+    Object.assign(one, { room, least });
     const fits = min(1, room / w);
     el.style.width = `${w}px`;
-    el.style.zoom = String(max(LEAST, fits));
+    el.style.zoom = String(max(least, fits));
   }
   for (const { one } of moved) showWhole(one);
   const measured = seen.map(({ one }) => {

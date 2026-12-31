@@ -58,7 +58,11 @@ export function nameGroup(ctx, node, el, now) {
   const heading = isGroup(node) ? el.querySelector?.('.tk-container-title') : null;
   if (heading && ctx.local.editable?.heading !== heading) {
     ctx.local.editable = { heading, id: node.id, onkeydown: heading.onkeydown };
-    editTitle(heading, node.title || 'Untitled', (next) => void ctx.saveTitle(node.id, next, node.title ?? ''));
+    editTitle(
+      heading,
+      node.title || 'Untitled',
+      (next, was = node.title ?? '') => void ctx.saveTitle(node.id, next, was),
+    );
   }
   const field = heading || el.querySelector?.('input');
   if (!now || !field) return;
