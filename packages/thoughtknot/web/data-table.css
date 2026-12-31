@@ -373,6 +373,11 @@
   cursor: pointer;
 }
 
+.tk-dt-row-links {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
 .tk-dt-pick-hint {
   color: var(--tk-muted);
   font-size: 14px;

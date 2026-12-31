@@ -226,7 +226,7 @@ test('where several are allowed, Enter puts one in and waits for the next, and p
   await fx.key(box, 'Enter');
   await settle();
   assert.equal(box.value, '');
-  assert.deepEqual(options(fx).slice(0, 2), ['Acme | Chosen. Press to take it out', 'Cable | Chosen. Press to take it out']); // prettier-ignore
+  assert.deepEqual(options(fx).slice(0, 2), ['Acme | Town: Perth, press to take it out', 'Cable | press to take it out']); // prettier-ignore
   await fx.key(box, 'Enter');
   await settle();
   assert.equal(fx.text(0, 'Firm'), 'Acme, Cable');

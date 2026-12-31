@@ -17,7 +17,7 @@ const say = wordsFor('dataPick', {
   none: 'There is no such row in {table}.',
   empty: 'There are no rows in {table} yet.',
   failed: 'The rows could not be read. {why}',
-  chosen: 'Chosen. Press to take it out',
+  chosen: 'press to take it out',
   another: 'Add another',
   taken: 'Took out {name}.',
   put: 'Added {name}.',
@@ -185,9 +185,13 @@ export function linkBox(ctx, field, raw, { onPick }) {
     list.textContent = '';
     // Those that are in the cell come first, so that they can be seen and taken out.
     const isIn = (ref) => own.chosen?.some((one) => one.ref === ref);
-    if (!words)
-      for (const picked of own.chosen ?? [])
-        line(picked.state ? linkWords(field.links, picked.ref) : picked.name, say('chosen'), { isIn: true, picked });
+    const chosen = (picked) => {
+      const text = picked.state ? linkWords(field.links, picked.ref) : picked.name;
+      const also = rows.find((one) => one.ref === picked.ref)?.also ?? [];
+      const hint = [...also.map((one) => say('about', one)), say('chosen')].join(', ');
+      line(text, hint, { isIn: true, picked });
+    };
+    if (!words || box.value === start) own.chosen?.forEach(chosen);
     for (const { row, ref, name: called, also } of rows.filter((one) => !isIn(one.ref))) {
       const text = called ?? say('noName', { n: row });
       const hint = also.map((one) => say('about', one)).join(', ');
@@ -195,12 +199,9 @@ export function linkBox(ctx, field, raw, { onPick }) {
     }
     if (count > rows.length) line(say('more', { count: count - rows.length }), '');
     const canAdd = words && exact === 0 && first?.kind === 'text';
-    const isLast = own.chosen && !canAdd && rows.length > 0 && rows.every((one) => isIn(one.ref)) && words;
-    if (isLast)
-      for (const { ref } of rows) {
-        const picked = own.chosen.find((one) => one.ref === ref);
-        line(picked.name, say('chosen'), { isIn: true, picked });
-      }
+    // What was typed is in the cell already.
+    if (options.length === 0 && !canAdd)
+      own.chosen?.filter((one) => rows.some(({ ref }) => ref === one.ref)).forEach(chosen);
     if (count === 0 && !canAdd) line(say(words ? 'none' : 'empty', { table: name }), '');
     if (canAdd) {
       const { id: col, kind_rev } = first;
