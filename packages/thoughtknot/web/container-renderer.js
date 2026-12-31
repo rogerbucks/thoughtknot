@@ -153,7 +153,7 @@ function mountChild(
   if (spatialBox) placeSpatialSlot(slot, spatialBox);
   const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
   if (mapMode) {
-    const count = ctx.placementsByParent.get(child.id)?.length ?? 0;
+    const count = callbacks.countIn?.(child.id) || (ctx.placementsByParent.get(child.id)?.length ?? 0);
     slot.appendChild(renderEmbeddedMapElement(doc, { mode: mapMode, childNode: child, placement, count, callbacks }));
     return;
   }

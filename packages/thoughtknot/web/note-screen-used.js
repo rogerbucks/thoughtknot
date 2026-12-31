@@ -140,11 +140,40 @@ function inWords({ shownIn, linked }) {
   return words.join(', ');
 }
 
+/** The way down from a note to an item in it: each note on the way, with what it holds of it. */
+function wayTo({ placements }, holder, id) {
+  const ways = [[id]];
+  const seen = new Set([id]);
+  for (const way of ways) {
+    for (const { parent_id: above, child_id: held, deleted_at: isGone } of placements) {
+      if (isGone || held !== way[0] || seen.has(above)) continue;
+      if (above === holder) return way.map((one, i) => [i === 0 ? holder : way[i - 1], one]);
+      seen.add(above);
+      ways.push([above, ...way]);
+    }
+  }
+  return [];
+}
+
+/**
+ * Brings an item of a note in sight that a tab, a filter or a folded group hides, until another one is chosen. It can be
+ * in a note or a group inside that one.
+ */
+export function reveal({ local }, holder, id) {
+  for (const [above, held] of wayTo(local, holder, id)) {
+    local.activeTabByContainer.set(above, held);
+    const { fits, groups } = local.itemsIn.get(above) ?? {};
+    const isFolded = groups?.some((group) => group.isFolded && group.nodes.some((node) => node.id === held));
+    if (isFolded || (fits && !fits.has(held))) local.newItems.add(held);
+  }
+}
+
 /** Opens the note that holds an item, with the item selected. One that is in no note opens by itself. */
 function goTo(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
   const { local } = ctx;
   if (!holder) return void ctx.openNote(id);
   if (holder.id !== local.activeContainerId) ctx.openNote(holder.id);
+  reveal(ctx, holder.id, id);
   Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
   ctx.renderStage();
 }

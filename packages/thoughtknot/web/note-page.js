@@ -287,6 +287,8 @@ export async function saveTitle(ctx, id, title, from = null) {
       const own = local.ownWrites.get(key);
       if ((now.title ?? '') !== was && !(own?.title === now.title && own.was === was))
         throw new Error(`It was changed to "${now.title}" meanwhile.`);
+      // If this one fails, a title typed meanwhile still starts from what is there now.
+      local.ownWrites.set(key, { was: title, title: now.title });
       await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: { expected_rev: now.rev, patch: { title } },
