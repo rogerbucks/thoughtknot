@@ -196,7 +196,7 @@ export function renderFieldRow(ctx, node) {
 export function holdField(ctx) {
   const { doc, local } = ctx;
   const at = doc.activeElement;
-  if (!at?.dataset?.k || !at.closest?.('.tk-fields, .tk-table')) return;
+  if (!at?.dataset?.k || !at.closest?.('.tk-fields, .tk-table, .tk-g-head')) return;
   // Some browsers count being replaced as leaving, and that would save half a word.
   if (at.onblur) at.onblur = null;
   let caret = null;

@@ -291,6 +291,7 @@ function makeFocusContext(scope) {
     noteOptions: [],
     triedOptions: new Map(),
     newItems: new Set(),
+    foldedGroups: new Set(),
     itemsIn: new Map(),
   };
   local.nodes.push(note('stray', 'no-record'));

@@ -17,7 +17,7 @@ import {
   sortBy,
   sortOf,
 } from './note-options.js';
-import { fillColours, fillFilter } from './note-rules-panel.js';
+import { fillColours, fillFilter, fillGroup } from './note-rules-panel.js';
 import { CHECKED, NAME, PARTS } from './note-rules.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 
@@ -26,6 +26,7 @@ const TABS = Object.freeze([
   ['sort', 'Sort'],
   ['filter', 'Filter'],
   ['colours', 'Colours'],
+  ['group', 'Group'],
   ['look', 'Look'],
 ]);
 
@@ -234,6 +235,7 @@ export function fillOptions(ctx, view) {
   fillSort(ctx, view.activeNode, view);
   fillFilter(ctx, view.activeNode);
   fillColours(ctx, view.activeNode, view.eff.layout_mode === 'table');
+  fillGroup(ctx, view.activeNode, view.eff.layout_mode);
 }
 
 function widthRow(ctx, note, col, widthNow) {

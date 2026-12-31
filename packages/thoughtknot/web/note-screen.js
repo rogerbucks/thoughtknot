@@ -135,6 +135,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     'add-field': panels.add('add-field', 'Add a field'),
     field: panels.add('field', 'Field'),
     column: panels.add('column', 'Column'),
+    total: panels.add('total', 'Total'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
@@ -343,7 +344,7 @@ export function renderNoteScreen(ctx, screen, view) {
       more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
-    if (['options', 'column'].includes(screen.panels.current())) screen.fill[screen.panels.current()]();
+    if (['options', 'column', 'total'].includes(screen.panels.current())) screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);
   });

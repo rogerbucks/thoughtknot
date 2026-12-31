@@ -3,6 +3,7 @@
 import { NOT_A } from './field-values.js';
 import { COLOURS, canMarkWords } from './note-colours.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
+import { GROUPED_LAYOUTS, TAGS, partsFor } from './note-groups.js';
 import {
   changeColours,
   changeFilter,
@@ -12,7 +13,9 @@ import {
   coloursOf,
   directions,
   filterOf,
+  groupOf,
   leftIn,
+  setGroup,
   sortOf,
 } from './note-options.js';
 import { CHECKED, MONTHS, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
@@ -113,12 +116,14 @@ function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
     barButton(doc, { key: `${key}-off`, label: `Remove: ${ruleWords(rule)}`, iconName: 'close', run: remove }),
   );
   const line = mk(doc, 'div', 'tk-o-line');
+  // A field can have changed kind since, and then what was asked of it can't be any more.
+  const ops = opsFor(field, part, { forColour });
   line.append(
     picker(doc, {
       key: `${key}-op`,
       label: 'What to look for',
       value: op,
-      options: opsFor(field, part, { forColour }),
+      options: ops.some(([one]) => one === op) ? ops : [['', 'Choose'], ...ops],
       save: (next) => put({ op: next }),
     }),
   );
@@ -257,6 +262,40 @@ export function fillColours(ctx, note, isTable) {
   box.append(mk(doc, 'p', 'tk-nm-note', 'Each colour has its own mark, so it never relies on colour alone.'));
 }
 
+export function fillGroup(ctx, note, layout) {
+  const { doc, ui, local } = ctx;
+  const box = ui.groupPart;
+  box.textContent = '';
+  const now = groupOf(ctx, note.id);
+  if (!GROUPED_LAYOUTS.includes(layout)) {
+    box.append(mk(doc, 'p', 'tk-nm-note', 'Headings show in Table, Flow and Grid.'));
+  }
+  const parts = now ? partsFor(now.field) : [];
+  if (parts.length > 0) {
+    const seg = mk(doc, 'div', 'tk-nm-seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', `Which part of ${now.field.name}`);
+    for (const [part, label] of parts) {
+      const run = () => void setGroup(ctx, note.id, { field: now.field, part });
+      seg.append(menuRow(doc, { key: `group-part-${part ?? 'all'}`, label, checked: now.part === part, run }));
+    }
+    box.append(seg);
+  }
+  box.append(
+    menuRow(doc, {
+      key: 'group-none',
+      label: 'No groups',
+      checked: !now,
+      run: () => void setGroup(ctx, note.id, null),
+    }),
+  );
+  for (const field of [TAGS, ...local.fields, CHECKED]) {
+    const checked = now?.field === field;
+    const run = () => void setGroup(ctx, note.id, checked ? null : { field });
+    box.append(menuRow(doc, { key: `group-by-${field.id}`, label: field.name, checked, run }));
+  }
+}
+
 function chip(ctx, { tab, text, label, clear }) {
   const { doc, ui, screen } = ctx;
   const box = mk(doc, 'span', 'tk-o-chip');
@@ -290,6 +329,12 @@ export function renderChips(ctx, { activeNode: { id }, eff }) {
     const text = `${words} · ${count.left} of ${count.all}`;
     const run = () => void clearFilterOf(ctx, id);
     chips.push(chip(ctx, { tab: 'filter', label: 'Filter', text, clear: { label: 'Clear the filters', run } }));
+  }
+  const group = groupOf(ctx, id);
+  if (group && GROUPED_LAYOUTS.includes(eff.layout_mode)) {
+    const text = `Grouped by ${group.field.name}`;
+    const run = () => void setGroup(ctx, id, null);
+    chips.push(chip(ctx, { tab: 'group', label: 'Groups', text, clear: { label: 'Stop grouping', run } }));
   }
   const colours = coloursOf(ctx, id).filter((rule) => testOf(rule, []) && COLOURS[rule.colour]);
   if (colours.length > 0) {

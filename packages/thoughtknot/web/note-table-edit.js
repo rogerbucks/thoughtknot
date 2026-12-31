@@ -8,7 +8,8 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
 
-export const keyOf = ({ node, col }) => `cell-${node.id}|${col.id}`;
+/** An item can stand in two groups, and then `copy` tells its rows apart. */
+export const keyOf = ({ node, col, copy = 0 }) => `cell-${node.id}|${col.id}${copy > 0 ? `|${copy}` : ''}`;
 const isName = (col) => col.id === 'name';
 const canChange = ({ node, col }) => !col.isFixed && (isName(col) || canHaveFields(node));
 

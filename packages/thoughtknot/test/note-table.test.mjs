@@ -8,8 +8,8 @@ test('a table shows its items and the fields they have, in words', async (t) => 
   const fx = await open(t);
   const heads = fx.all().filter((el) => el.tagName === 'TH');
   assert.deepEqual(
-    heads.map((el) => el.querySelector('.tk-t-title')?._text ?? ''),
-    ['Name', 'Cost', 'Due', 'Owner', 'Checked', ''],
+    heads.map((el) => el.querySelector('.tk-t-title')?._text ?? el._text),
+    ['Name', 'Cost', 'Due', 'Owner', 'Checked', '', '2 rows'],
   );
   assert.equal(fx.text('gate', 'Cost'), '$420.50');
   assert.equal(fx.text('seeds', 'Cost'), '');

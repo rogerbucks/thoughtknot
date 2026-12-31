@@ -208,7 +208,9 @@ test('a filter goes by the id of a field, and a field that changed kind asks aga
   assert.deepEqual(rows(fx), ['gate']);
   await change({ kind: 'text' });
   assert.deepEqual(rows(fx), ['gate', 'seeds']);
-  assert.equal(fx.byKey('filter-0-op').value, 'has');
+  assert.equal(fx.byKey('filter-0-op').value, '', 'nothing is asked until the user chooses');
+  await change({ kind: 'date' });
+  assert.deepEqual(rows(fx), ['gate', 'seeds']);
 });
 
 test('a colour rule colours the field, the row or the words, always with its mark', async (t) => {
@@ -361,4 +363,16 @@ test('something that is added to a filtered note stays in sight until another it
   await fx.click(fx.cell('gate', 'name'));
   await settle();
   assert.deepEqual(rows(fx), ['gate']);
+});
+
+test('a colour on a field without a column shows on the name', async (t) => {
+  const fx = await openTable(t);
+  await press(fx, 'options');
+  await press(fx, 'options-colours');
+  await press(fx, 'colour-add');
+  await type(fx, 'colour-0-value', '100');
+  await press(fx, 'options-fields');
+  await press(fx, `col-off-${fx.ids.Cost}`);
+  assert.equal(fx.cell('gate', 'name').dataset.rule, 'red');
+  assert.ok(fx.cell('gate', 'name').querySelector('.tk-r-mark'));
 });

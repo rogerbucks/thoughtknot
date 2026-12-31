@@ -3,9 +3,10 @@
 
 import { NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { colourCell, colourRow, hitsFor } from './note-colours.js';
+import { drawFoot, groupRow } from './note-groups-view.js';
 import { drawHeads, sizeCell, widthsOf } from './note-column.js';
 import { draftKey, inWords, rawOf } from './note-fields-data.js';
-import { columnsOf } from './note-options.js';
+import { columnsOf, groupsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
@@ -94,6 +95,9 @@ function onCellKey(table, cell, ev) {
   if (STEPS[ev.key] || ['Home', 'End', 'Tab'].includes(ev.key)) {
     if (ev.key === 'ArrowUp' && table.rows[0]?.includes(cell))
       return void (take(), table.toHead(table.cols.indexOf(cell.col)));
+    if (ev.key === 'ArrowDown' && table.rows.at(-1).includes(cell)) {
+      return void (take(), table.toFoot(table.cols.indexOf(cell.col)));
+    }
     const next = goTo(table, ev, cell);
     // Past the last cell, Tab leaves the table.
     if (!next && ev.key === 'Tab') return;
@@ -143,11 +147,14 @@ function drawRow(table, node) {
   tr.dataset.nodeId = node.id;
   const hits = table.hitsOf?.(node) ?? [];
   colourRow(tr, hits);
+  const isLost = (field) => !cols.includes(field);
+  const copy = table.copies.get(node.id) ?? 0;
+  table.copies.set(node.id, copy + 1);
   const cells = cols.map((col) => {
     const isNumber = isNumberKind(col.kind);
     const looks = { 'is-number': isNumber, 'is-name': col === NAME, 'is-short': isNumber || col.kind === 'date' };
     const td = mk(doc, 'td', ['tk-t-cell', ...Object.keys(looks).filter((one) => looks[one])].join(' '));
-    const cell = { td, node, col, hits, isFirst: col === NAME };
+    const cell = { td, node, col, copy, hits, isFirst: col === NAME, isLost };
     sizeCell(td, table.widths[col.id]);
     td.tabIndex = -1;
     td.setAttribute('role', 'gridcell');
@@ -181,11 +188,13 @@ function newRowButton(table) {
 export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) {
   const { doc, local } = ctx;
   const nodes = rows.map((row) => row.node).filter(Boolean);
-  const own = nodes.filter(canHaveFields);
+  // A folded group keeps its columns.
+  const own = (groupsIn(ctx, note.id)?.flatMap((group) => group.nodes) ?? nodes).filter(canHaveFields);
   const cols = [NAME, ...columnsOf(ctx, note, own)];
   const wrap = mk(doc, 'div', 'tk-table');
-  const table = { ctx, wrap, cols, rows: [], isFixed: readOnly, widths: widthsOf(ctx, note) };
+  const table = { ctx, wrap, cols, rows: [], copies: new Map(), isFixed: readOnly, widths: widthsOf(ctx, note) };
   table.hitsOf = hitsFor(ctx, note.id);
+  table.isNumber = (col) => isNumberKind(col.kind);
   table.fill = (cell) => fillCell(table, cell);
   table.choose = (cell) => choose(table, cell);
   table.next = (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how);
@@ -195,11 +204,18 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) 
   // When every column has a width of its own, none is left to take up the rest of the room.
   if (cols.every((col) => table.widths[col.id])) grid.className += ' is-sized';
   const canAdd = !readOnly && !note._virtual && note.id === local.activeContainerId;
+  table.canAdd = canAdd;
   const thead = mk(doc, 'thead');
   thead.append(drawHeads(table, note, own, { canAdd }));
   const tbody = mk(doc, 'tbody');
-  tbody.append(...nodes.map((node) => drawRow(table, node)));
-  grid.append(thead, tbody);
+  const groups = groupsIn(ctx, note.id);
+  if (!groups) tbody.append(...nodes.map((node) => drawRow(table, node)));
+  for (const group of groups ?? []) {
+    tbody.append(groupRow(table, note.id, group));
+    if (!group.isFolded) tbody.append(...group.nodes.map((node) => drawRow(table, node)));
+  }
+  const all = [...new Set(groups ? groups.flatMap((group) => group.nodes) : nodes)];
+  grid.append(thead, tbody, drawFoot(table, note, all));
   const scroll = mk(doc, 'div', 'tk-t-scroll');
   scroll.append(grid);
   wrap.append(scroll);

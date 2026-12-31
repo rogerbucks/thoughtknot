@@ -1,6 +1,7 @@
 // The rules that filter and colour the items of a note, and the parts of a value they can look at (#3346). A rule names a
 // field by its id. One that is not filled in yet does nothing.
 
+import { compareNumbers } from './exact-decimals.js';
 import { dateOf, dayOf, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
 
@@ -21,18 +22,6 @@ export const MONTHS = Object.freeze(
     new Date(Date.UTC(2027, i, 1)).toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' }),
   ),
 );
-
-/** Exact, also for amounts that a plain number can't hold. */
-export function compareNumbers(a, b) {
-  const rough = Number(a) - Number(b);
-  if (rough !== 0) return rough;
-  if (a === b) return 0;
-  const digits = (x) => (x.split('.')[1] ?? '').length;
-  const scale = Math.max(digits(a), digits(b));
-  const whole = (x) => BigInt(x.replace('.', '') + '0'.repeat(scale - digits(x)));
-  const [x, y] = [whole(a), whole(b)];
-  return x < y ? -1 : Number(x > y);
-}
 
 const NOTHING = Object.freeze({ rank: 2 });
 
