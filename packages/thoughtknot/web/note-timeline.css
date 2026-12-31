@@ -43,6 +43,12 @@
   visibility: hidden;
 }
 
+/* A drawing that is chosen, where an effect hides it: just enough to find it. */
+.tk-note-screen polyline.is-tl-faint,
+.tk-note-screen polyline.is-tl-faint + .tk-ink-look {
+  opacity: 0.2;
+}
+
 /* The panel */
 .tk-timeline-host {
   flex: none;

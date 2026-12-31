@@ -3,6 +3,7 @@
 
 import { boxOf } from './drawn-lines.js';
 import { isMostlyIn } from './ink-loop.js';
+import { turnOf } from './ink-turn.js';
 import { bodyFor, linesOn, pickedDrawings, pickedLines, save, whenSaved } from './note-screen-ink-pick.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { liveLayer } from './note-screen-pictures.js';
@@ -44,9 +45,12 @@ export const joinPicked = (ctx) =>
       .sort((a, b) => Date.parse(madeAt(a)) - Date.parse(madeAt(b)) || 0);
     const [into, ...take] = order;
     lines.sort((a, b) => order.indexOf(a.drawing) - order.indexOf(b.drawing));
+    // Drawings that are turned in different ways have no angle together. One they share stays.
+    const angles = new Set(its.map((id) => turnOf(ctx.local.nodes.find((node) => node.id === id))));
+    const angle = angles.size > 1 ? { turn: 0 } : {};
     const body = bodyFor(
       ctx,
-      lines.map((line) => ({ ...line, drawing: into })),
+      lines.map((line) => ({ ...line, ...angle, drawing: into })),
     );
     ink.isAdding = false;
     return body && save(ctx, { ...body, take }, say('joined'));

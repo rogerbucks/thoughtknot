@@ -1,6 +1,6 @@
 ---
 title: 'Drawings: animate, paint and tidy. Design rules'
-status: approved by Roger on 31 December 2026 (Tidy is built, the rest is not)
+status: approved by Roger on 31 December 2026 (Tidy is built, and the first step of Animate)
 issue: '#3402, #3401, #3400'
 scope: how drawings, photos, text, video and sound are animated and presented, and how a drawing is painted and tidied
 ---
@@ -537,8 +537,8 @@ an effect shares its time between strokes, so adding a stroke to a part must not
 
 ### What the code does today
 
-- `normalizeCuePropsJson` in `src/core-repo-timelines.mjs` refuses any property outside a list of eight, so `ink` must be
-  added there and checked field by field. The player in `web/timeline-engine.js` skips a key it doesn't know.
+- `normalizeCuePropsJson` in `src/core-repo-timeline-cues.mjs` refuses any property outside a list. `ink` is in it, and is
+  checked field by field. The player in `web/timeline-engine.js` skips a key it doesn't know.
 - That player keeps one `stroke_progress` number for each stroke, and a later cue replaces an earlier one, so it can't hold
   two edges on one stroke. Build the new passes beside it, and keep the old properties working.
 - `easing` accepts only five names. Pace therefore belongs inside `ink`.
@@ -547,9 +547,22 @@ an effect shares its time between strokes, so adding a stroke to a part must not
 - A list of cues returns 1,000 unless asked for more, and 5,000 at most. Ask for all of them.
 - Undo, the bin, export and backup already cover all the tables used here.
 
+### Built so far
+
+The engine (`web/ink-passes.js`), and Draw on, Rub out and Restyle for all the ink of an item, or for a whole drawing
+(`web/ink-effect.js`, `web/note-ink-effects.js`). Each has its own settings in the timeline. Parts, picking single
+strokes, My order, combined bars, following another effect and presenting come next.
+
+- An effect without a part is about every stroke of its target: all ink on that item, or one drawing.
+- An effect that isn't understood in full does nothing and says so. So a newer version can add to `ink`, and an older app
+  never plays a part's effect on the whole drawing.
+- A chosen drawing shows faintly where an effect hides it, but not while it plays or while presenting.
+- The timeline calls a drawing "Drawing", with a number when the note shows several.
+
 ### Prove these first
 
-Each is a test in the first pull request that stores that kind of thing. If one fails, stop and correct this plan.
+Each is a test in the first pull request that stores that kind of thing. If one fails, stop and correct this plan. For
+effects, all that apply have passed. They stay open here for paint, tidied strokes and frames.
 
 - [ ] The version before opens a vault with effects, paint, tidied strokes and frames, saves a change to the note, and everything
       is still there in the new version.

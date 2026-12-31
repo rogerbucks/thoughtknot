@@ -1,6 +1,7 @@
 // The strip of a timeline where it is edited in three steps: pick a time, pick an item, and pick what it does (#3345). A
 // chosen moment or change of look shows its own settings here.
 
+import { takesIn } from './ink-effect.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { effectsIn, endOf } from './note-timeline-data.js';
 import {
@@ -14,10 +15,13 @@ import {
   makeLook,
   nameOfEffect,
 } from './note-timeline-fx.js';
-import { inkOn } from './note-timeline-look.js';
+import { renderInkEffect } from './note-ink-effect-edit.js';
+import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
 import { moveCues, moveMoment } from './note-timeline-rows.js';
 
 const NUDGE = 100;
+/** The least that one run of an ink effect takes. */
+const LEAST_RUN = 100;
 
 /** The items of the open note itself, for choosing one from a list. */
 function itemsHere({ local }) {
@@ -55,6 +59,7 @@ function insideOf({ local }) {
   for (const id of found) {
     for (const p of local.placements) if (!p.deleted_at && p.parent_id === id) found.add(p.child_id);
   }
+  for (const id of drawingsOn({ local }, found)) found.add(id);
   return found;
 }
 
@@ -78,7 +83,7 @@ function renderSteps(ctx, tl) {
   const steps = mk(doc, 'ol', 'tk-tl-steps3');
   for (const words of ['Drag the playhead to a time', 'Press an item on the page', 'Choose what it does'])
     steps.append(mk(doc, 'li', '', words));
-  const items = itemsHere(ctx);
+  const items = [...itemsHere(ctx), ...drawingsHere(ctx).map((id) => ({ id, title: titleOf(ctx, id) }))];
   const list = select(doc, {
     key: 'tl-pick',
     label: 'Or pick an item from a list',
@@ -87,7 +92,7 @@ function renderSteps(ctx, tl) {
     change: (id) => {
       if (!id) return;
       ctx.local.bringIntoView = id;
-      ctx.selectItem?.(id);
+      choose(ctx, id);
     },
   });
   return [row(doc, steps, items.length > 0 && list, waitingNote(ctx, tl))];
@@ -174,17 +179,19 @@ function renderMoment(ctx, tl, moment) {
 }
 
 /** Adds an effect to the chosen item at the playhead, and plays it once. */
-async function addEffect(tl, item, name) {
+async function addEffect(ctx, tl, item, name) {
+  const lines = countLines(ctx, item.id);
   tl.halt();
   const at = Math.round(tl.now());
   let end = at;
   const make = (now) => {
-    const create = makeEffect(now, name, item.id, at);
+    const create = makeEffect(now, name, item.id, at, lines);
     end = Math.max(...create.map(endOf));
     return { cues: { create } };
   };
   tl.picked = null;
   if (!(await tl.change(make, `"${item.title}" ${EFFECTS[name].does} at ${clock(at)}.`))) return;
+  keepInSight(ctx);
   tl.jump(at);
   tl.play(end);
 }
@@ -236,7 +243,7 @@ function renderCue(ctx, tl, effect, cue) {
       return own && { cues: { update: [{ id: own.id, expected_rev: own.rev, patch: next(own) }] } };
     });
   const paces = mk(doc, 'div', 'tk-nm-seg');
-  for (const [easing, label] of cue.duration_ms > 0 ? PACES : []) {
+  for (const [easing, label] of cue.duration_ms > 0 && !cue.props.ink ? PACES : []) {
     const run = () => void patch(() => ({ easing }));
     paces.append(menuRow(doc, { key: `tl-pace-${easing}`, label, checked: cue.easing === easing, run }));
   }
@@ -250,14 +257,17 @@ function renderCue(ctx, tl, effect, cue) {
     const at = Math.round(tl.now());
     const { track_id, target_node_id, duration_ms, easing, props } = cue;
     const { create } = makeLook({ track: { id: track_id }, cues: [] }, target_node_id, at, withoutName(props));
-    const long = Math.min(duration_ms, at);
-    const own = { ...create[0], easing, duration_ms: long, at_ms: at - long };
+    // It is complete at the playhead. Ink can go several times, and `duration_ms` is one of those.
+    const runs = duration_ms > 0 ? takesIn({ duration_ms }, props) / duration_ms : 1;
+    const fits = Math.min(duration_ms, Math.floor(at / runs));
+    const long = props.ink ? Math.max(LEAST_RUN, fits) : fits;
+    const own = { ...create[0], easing, duration_ms: long, at_ms: Math.max(0, at - Math.round(long * runs)) };
     void tl.change(() => ({ cues: { create: [own] } }), `Copied to ${clock(at)}.`);
   };
   return row(
     doc,
     mk(doc, 'span', 'tk-tl-label', `${clock(endOf(cue))} ${describeLook(cue.props)}`),
-    cue.duration_ms > 0 && paces,
+    paces.children.length > 0 && paces,
     cue.duration_ms > 0 &&
       barButton(doc, { key: 'tl-shorter', label: 'Make it take less time', text: '−', run: () => takes(-NUDGE) }),
     cue.duration_ms > 0 && mk(doc, 'span', 'tk-tl-label', `takes ${Number((cue.duration_ms / 1000).toFixed(1))} s`),
@@ -336,10 +346,10 @@ function renderItem(ctx, tl, item) {
   const ask = mk(doc, 'b', '', `At ${clock(tl.now())}, "${item.title}" should…`);
   ask.className = 'tk-tl-ask';
   const buttons = mk(doc, 'div', 'tk-tl-choices');
-  const hasInk = inkOn(item.el).length > 0;
+  const hasInk = countLines(ctx, item.id) > 0;
   for (const [name, effect] of Object.entries(EFFECTS)) {
-    if (effect.needsInk && !hasInk) continue;
-    const run = () => void addEffect(tl, item, name);
+    if (effect.needsInk ? !hasInk : item.isInk) continue;
+    const run = () => void addEffect(ctx, tl, item, name);
     buttons.append(
       barButton(doc, { key: `tl-fx-${name}`, label: effect.name, text: effect.name, cls: 'tk-tl-fx', run }),
     );
@@ -349,11 +359,11 @@ function renderItem(ctx, tl, item) {
     tl.redraw();
   };
   const label = 'Set the exact look at this time';
-  buttons.append(
-    barButton(doc, { key: 'tl-fine', label, text: 'Fine-tune', iconName: 'options', pressed: tl.isFine, run: fine }),
-  );
+  // A drawing has no box of its own, so what is for boxes is left out.
+  const tune = { key: 'tl-fine', label, text: 'Fine-tune', iconName: 'options', pressed: tl.isFine, run: fine };
+  if (!item.isInk) buttons.append(barButton(doc, tune));
   const parts = [row(doc, ask, buttons)];
-  if (tl.isFine) parts.push(renderFine(ctx, tl, item));
+  if (tl.isFine && !item.isInk) parts.push(renderFine(ctx, tl, item));
   if (own.length > 0) {
     const chips = mk(doc, 'div', 'tk-tl-choices');
     chips.append(mk(doc, 'span', 'tk-tl-label', 'So far'), ...own.map((effect) => renderChip(ctx, tl, effect)));
@@ -374,6 +384,7 @@ function renderItem(ctx, tl, item) {
   for (const effect of own) {
     const cue = effect.cues.find((c) => c.id === tl.picked?.id);
     if (cue) parts.push(renderCue(ctx, tl, effect, cue));
+    if (cue?.props.ink) parts.push(renderInkEffect(ctx, tl, cue));
   }
   return parts;
 }

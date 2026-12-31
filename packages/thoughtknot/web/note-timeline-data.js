@@ -2,6 +2,7 @@
 // change of look a row of timeline_cues. Moments, and what the playhead runs on, are kept beside the note under a name
 // of their own, so changing them takes no check off.
 
+import { takesIn } from './ink-effect.js';
 import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
 
@@ -227,7 +228,7 @@ export function effectsIn(cues) {
 }
 
 /** When a change of look is complete. */
-export const endOf = (cue) => cue.at_ms + cue.duration_ms;
+export const endOf = (cue) => cue.at_ms + takesIn(cue, cue.props ?? parseCueProps(cue.props_json));
 
 /** On clicks a sound runs on by itself, so only its start counts. That takes a moment, or nothing would play one at 0. */
 const BEGINS = 100;
