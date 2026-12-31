@@ -75,7 +75,7 @@ async function write(ctx, edit, again = true) {
       .userApi()(at)
       .catch(() => ({}));
     if (!node || node.rev === edit.node.rev) throw err;
-    const key = partIn(edit.node, node, edit.key, edit.saved);
+    const key = partIn(edit.node, node, edit.key, edit.saved, words);
     if (!key) throw new Error('This note was rearranged somewhere else.', { cause: err });
     edit.key = key;
     const theirs = readWords(node, key);
@@ -191,14 +191,15 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     return false;
   }
   // If the part is gone, the words go in one of their own, so nothing is written over.
-  const again = from && (partIn(from.edit.node, node, from.edit.key, from.edit.saved) ?? newPart(node));
+  const { edit: tried, title: words } = from || {};
+  const again = from && (partIn(tried.node, node, tried.key, tried.saved, words) ?? newPart(node));
   const part = again || key || wordsOn(frameOf(ctx, id, el))[0]?.dataset.words || firstWords(node);
   const place = findWords(ctx, id, part, el);
   if (!place) return false;
   const stored = readWords(node, part);
   const frame = mk(doc, 'div', 'tk-edit');
   const box = mk(doc, 'textarea', 'tk-edit-box');
-  box.value = from?.title ?? stored;
+  box.value = words ?? stored;
   box.setAttribute('aria-label', `Words of ${node.title || 'this note'}`);
   box.placeholder = 'Add words';
   box.spellcheck = true;
@@ -244,7 +245,8 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   fit(edit);
   box.scrollIntoView?.({ block: 'nearest' });
   warnShared(ctx, node);
-  if (from && stored !== from.edit.saved && stored !== from.title && stored) askWhich(edit, node);
+  const isNew = again === newPart(node);
+  if (from && !isNew && stored !== tried.saved && stored !== words) askWhich(edit, node);
   else if (from) void saveNow();
   return true;
 }

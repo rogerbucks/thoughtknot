@@ -159,8 +159,10 @@ export function bindDropAndPasteCapture({
     onCapture?.(buildCapturePlan({ ...target, items, activeFocusFilter, dropCoords }));
   };
   const isTyping = ({ target }) => target?.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target?.tagName);
+  // Text can be dragged within a text box. A file can't go in one, and the browser would leave the app to open it.
+  const isMovingText = (ev) => isTyping(ev) && !ev.dataTransfer?.types?.includes('Files');
   containerEl.addEventListener('dragover', (ev) => {
-    if (isTyping(ev)) return containerEl.classList.remove('is-drop-target');
+    if (isMovingText(ev)) return containerEl.classList.remove('is-drop-target');
     // A note inside this one has already said it will take it.
     if (ev.defaultPrevented) return containerEl.classList.remove('is-drop-target');
     if (
@@ -175,7 +177,7 @@ export function bindDropAndPasteCapture({
   containerEl.addEventListener('dragleave', () => containerEl.classList.remove('is-drop-target'));
   containerEl.addEventListener('drop', (ev) => {
     containerEl.classList.remove('is-drop-target');
-    if (isTyping(ev)) return;
+    if (isMovingText(ev)) return;
     if (ev.dataTransfer?.getData?.('application/x-tk-tab') || ev.dataTransfer?.getData?.('application/x-tk-card')) {
       return;
     }
