@@ -44,7 +44,6 @@ export const RISKY = {
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
     `${SRC}server-spaces.mjs`,
-    `${SRC}space-access.mjs`,
     `${SRC}private-lifecycle.mjs`,
     `${SRC}app-settings.mjs`,
     `${SRC}tls-setup.mjs`,
