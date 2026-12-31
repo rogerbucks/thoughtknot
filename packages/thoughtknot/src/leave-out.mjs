@@ -110,8 +110,8 @@ export const isAboutTheApp = (tool) => ABOUT_THE_APP.includes(tool);
 function actionOf(tool, args, { leaveOut, isWindow }) {
   const kind = kindOfWork(tool, args);
   // The window draws what is there by type, and gets it without what is left out.
-  const isByWord = isWindow && tool === CORE;
-  if (kind) return !isByWord && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
+  const isByType = isWindow && tool === CORE;
+  if (kind) return !isByType && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
   if (!isWindow) return null;
   // Routes that only the window uses, such as files.
   if (tool === CORE) return String(args.method || 'GET').toUpperCase() === 'GET' ? 'read' : 'change';
