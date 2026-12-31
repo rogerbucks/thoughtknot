@@ -1,0 +1,268 @@
+// Highlights on the words of a note (#3377). Select words in an open note and press Highlight. Press a highlight to
+// change its colour, make it longer or shorter, or remove it. One whose words can't be found again waits in a list
+// until the user says where it belongs.
+
+import { drawMarks, placeOfRange, wordsIn } from './drawn-words.js';
+import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { CONTROL, ITEM } from './note-screen-pick.js';
+import { isBehind, undoThis } from './note-screen-undo.js';
+import { plainWords, readWords } from './note-words.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+/** How long the selection has to stay the same before the bar comes. */
+const REST_MS = 150;
+const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
+const marksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
+export const markBy = (local, id) => (id && (local.marks ?? []).find((one) => one.id === id)) || null;
+const textOf = (local, { node_id: id, place }) => readWords(nodeOf(local, id), place.part);
+/** Read apart from the notes, so it is only drawn where the words are the ones it was put on. */
+const isThere = (local, mark) =>
+  Boolean(mark.place) && textOf(local, mark).slice(mark.place.start, mark.place.end) === mark.words;
+
+/** The places on the screen where a highlight is drawn, in the order of the words. */
+export function shownMark(ctx, id) {
+  const all = [...(ctx.ui.treeHost.querySelectorAll?.('.tk-hl') || [])];
+  const its = all.filter((el) => el.dataset.marks.split(' ').includes(id));
+  // An item can show twice.
+  const body = (its.find((el) => el.closest('.is-selected')) || its[0])?.closest('[data-words]');
+  return its.filter((el) => el.closest('[data-words]') === body);
+}
+
+/** Saves changes to the highlights of one note. `make` gets them as they are by the time it is their turn. */
+export function saveMarks(ctx, nodeId, make, message) {
+  const { local } = ctx;
+  return ctx.screen.run(async () => {
+    const node = nodeOf(local, nodeId);
+    const changes = node && make(marksOf(local, nodeId));
+    if (!changes) return;
+    const body = { node_id: nodeId, expected_rev: node.rev, ...changes };
+    try {
+      await ctx.userApi()(`${ctx.coreBase()}/marks`, { method: 'POST', body });
+    } catch (err) {
+      // What is on the screen may be out of date, so the next try starts from what is there now.
+      await ctx.loadStage();
+      throw err;
+    }
+    await ctx.loadStage();
+    showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
+  });
+}
+
+/** Puts a highlight on other words of the same part, or of another one. `to` gets its place and the words around it. */
+export function moveMark(ctx, id, to, message = 'Highlight changed.') {
+  const { local } = ctx;
+  const { node_id: nodeId } = markBy(local, id);
+  const make = (marks) => {
+    const mark = marks.find((one) => one.id === id);
+    const place = mark && to(mark);
+    if (!place) return null;
+    const { part, start, end } = place;
+    const words = readWords(nodeOf(local, nodeId), part).slice(start, end);
+    return { change: [{ id, seen: mark.seen, part, start, end, words }] };
+  };
+  return saveMarks(ctx, nodeId, make, message);
+}
+
+/** The words that can be the ends of a highlight, or none while it is not on the screen. */
+export function wordsAround(ctx, mark) {
+  const [first] = shownMark(ctx, mark.id);
+  return first && mark.place ? wordsIn(first.closest('[data-words]'), textOf(ctx.local, mark)) : [];
+}
+
+/** What the user has selected, when it is words that can be highlighted. */
+function readChosen(ctx) {
+  const { doc, local, ui } = ctx;
+  const selection = doc.getSelection?.();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  if (!range.intersectsNode(ui.treeHost)) return null;
+  const all = [...ui.treeHost.querySelectorAll('[data-words]')].filter((el) => range.intersectsNode(el));
+  let chosen = null;
+  for (const el of all) {
+    const id = el.closest(ITEM)?.dataset.nodeId;
+    if (chosen && chosen.id !== id) continue;
+    const node = nodeOf(local, id);
+    const place = ctx.canEditWords(node) ? placeOfRange(el, range, readWords(node, el.dataset.words)) : null;
+    if (!place) continue;
+    chosen ??= { id, range: range.cloneRange(), parts: [] };
+    chosen.parts.push({ part: el.dataset.words, ...place });
+  }
+  return chosen;
+}
+
+/** Puts a highlight on the selected words. If they have one already, that one is picked. */
+export async function highlightChosen(ctx) {
+  const { doc, local } = ctx;
+  const { hl } = local;
+  if (!hl.chosen) return;
+  const { id: nodeId, parts } = hl.chosen;
+  const isSame =
+    ({ place }) =>
+    (one) =>
+      place && ['part', 'start', 'end'].every((key) => place[key] === one[key]);
+  const old = parts.length === 1 && marksOf(local, nodeId).find((mark) => isSame(mark)(parts[0]));
+  const add = parts.map((one) => ({ id: ctx.newStep(), ...one, color: hl.color }));
+  Object.assign(hl, { chosen: null, picked: old ? old.id : add[0].id });
+  doc.getSelection?.()?.removeAllRanges();
+  if (old) return void ctx.drawMarks();
+  await saveMarks(ctx, nodeId, () => ({ add }), 'Highlighted.');
+}
+
+export function pickMark(ctx, id) {
+  Object.assign(ctx.local.hl, { picked: id, chosen: null, placing: null, isSizing: false });
+  ctx.drawMarks();
+}
+
+/** Lets go of the highlight or the selected words. */
+export function leaveMark(ctx) {
+  const { doc, local, ui } = ctx;
+  const hadFocus = ui.markBar.contains(doc.activeElement);
+  if (local.hl.chosen) doc.getSelection?.()?.removeAllRanges();
+  Object.assign(local.hl, { picked: null, chosen: null, placing: null, isSizing: false });
+  ctx.drawMarks();
+  if (hadFocus) (ui.treeHost.querySelector('.is-selected') || ui.scroll).focus?.({ preventScroll: true });
+}
+
+function goToMark(ctx, mark) {
+  const { local, screen, ui } = ctx;
+  screen.panels.close({ refocus: false });
+  const { node_id: id } = mark;
+  // Words can only be selected in a note that is open.
+  if (!mark.place && local.activeContainerId !== id) ctx.openNote(id);
+  if (id !== local.activeContainerId) local.selectedNodeId = id;
+  ctx.renderStage();
+  if (mark.place) pickMark(ctx, mark.id);
+  else {
+    pickMark(ctx, null);
+    local.hl.placing = mark.id;
+    ctx.drawMarks();
+  }
+  shownMark(ctx, mark.id)[0]?.scrollIntoView?.({ block: 'center' });
+  ui.markBar.querySelector('button')?.focus?.({ preventScroll: true });
+}
+
+/** The list of highlights in a note, which is also the way to them for the keyboard. */
+function openMarks(ctx, node, anchor) {
+  const { doc, local, screen } = ctx;
+  const body = screen.body.marks;
+  body.textContent = '';
+  const all = marksOf(local, node.id).sort((a, b) => Boolean(a.place) - Boolean(b.place));
+  if (all.some((mark) => !mark.place)) {
+    const why = 'The words changed somewhere else, so some highlights lost their place. Press one to put it back.';
+    body.appendChild(mk(doc, 'p', 'tk-nm-note', why));
+  }
+  for (const mark of all) {
+    const label = plainWords(mark.words);
+    const hint = mark.place ? mark.color : 'to place';
+    body.appendChild(menuRow(doc, { key: `mark-${mark.id}`, label, hint, run: () => goToMark(ctx, mark) }));
+  }
+  screen.panels.open('marks', anchor);
+}
+
+const lostIn = (ctx, node) =>
+  ctx.canEditWords(node) ? marksOf(ctx.local, node.id).filter((mark) => !mark.place).length : 0;
+
+/** The row in a menu that opens the list, when there is something in it. */
+export function marksRow(ctx, body, node, key) {
+  const all = ctx.canEditWords(node) ? marksOf(ctx.local, node.id) : [];
+  if (all.length === 0) return;
+  const lost = lostIn(ctx, node);
+  const hint = lost > 0 ? `${all.length}, ${lost} to place` : String(all.length);
+  const run = () => openMarks(ctx, node, ctx.screen.moreButton());
+  body.appendChild(menuRow(ctx.doc, { key, label: 'Highlights', hint, run }));
+}
+
+/** Says in the line under the title that a highlight lost its place. */
+export function lostMarks(ctx, node) {
+  const lost = lostIn(ctx, node);
+  if (lost === 0) return [];
+  const text = `${lost} ${lost === 1 ? 'highlight' : 'highlights'} to place`;
+  return [barButton(ctx.doc, { key: 'marks-lost', label: text, text, run: (el) => openMarks(ctx, node, el) })];
+}
+
+/** An assistant hears nothing of highlights that lost their place, so the user's own door is asked where there is one. */
+export async function readMarks(ctx) {
+  const { marks } = await (ctx.userApi() ?? ctx.api)(`${ctx.coreBase()}/marks`);
+  return marks || [];
+}
+
+/** Draws the highlights in all words on the screen that do not have them yet. */
+export function drawAllMarks(ctx, done) {
+  const { doc, local, ui } = ctx;
+  for (const el of ui.treeHost.querySelectorAll?.('[data-words]') || []) {
+    if (done.has(el)) continue;
+    done.add(el);
+    const { words: part } = el.dataset;
+    const its = marksOf(local, el.closest(ITEM)?.dataset.nodeId).filter(
+      (mark) => mark.place?.part === part && isThere(local, mark),
+    );
+    drawMarks(
+      doc,
+      el,
+      its.map(({ id, color, place }) => ({ id, color, start: place.start, end: place.end })),
+    );
+  }
+}
+
+/** Presses on a highlight, selected words and the keys for both. */
+export function bindMarks(ctx) {
+  const { doc, local, ui, hostEl } = ctx;
+  const { hl } = local;
+  const on = (at, name, fn) => at.addEventListener?.(name, fn, true);
+  let isDown = false;
+  let resting = null;
+  const read = () => {
+    // A press on the bar can take the selection away before the button hears of it.
+    if (isDown || hl.isHeld || ctx.inkController?.getState().drawMode) return;
+    const chosen = readChosen(ctx);
+    if (!chosen && !hl.chosen) return;
+    if (chosen) Object.assign(hl, { picked: null, isSizing: false });
+    hl.chosen = chosen;
+    ctx.drawMarks();
+  };
+  const soon = () => {
+    clearTimeout(resting);
+    resting = setTimeout(read, REST_MS);
+  };
+  on(doc, 'selectionchange', soon);
+  on(doc, 'pointerdown', (ev) => {
+    hl.isHeld = ui.markBar.contains(ev.target);
+    isDown = !hl.isHeld;
+  });
+  for (const name of ['pointerup', 'pointercancel']) {
+    on(doc, name, () => {
+      isDown = false;
+      soon();
+      // The press itself is sent after the button or finger is let go.
+      setTimeout(() => (hl.isHeld = false), REST_MS / 2);
+    });
+  }
+  // Runs before a press on words opens them for editing.
+  on(ui.treeHost, 'click', (ev) => {
+    const at = ev.target.closest?.('.tk-hl');
+    const id = at?.closest(ITEM)?.dataset.nodeId;
+    const isPlain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.target.closest?.(CONTROL);
+    const isReady = id && (id === local.activeContainerId || id === local.selectedNodeId);
+    const isFree = !local.picked && !hl.placing && !String(doc.getSelection?.() ?? '');
+    const ids = at?.dataset.marks.split(' ') || [];
+    // A second press on it goes to its words.
+    const isNew = isReady && isPlain && isFree && !ids.includes(hl.picked);
+    if (isNew && ctx.canEditWords(nodeOf(local, id))) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      return void pickMark(ctx, ids[0]);
+    }
+    if (hl.picked) leaveMark(ctx);
+  });
+  on(doc, 'keydown', (ev) => {
+    if (ev.defaultPrevented || !hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
+    const isKeys = ev.shiftKey && !ev.altKey && (ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 'h';
+    const isLeaving = ev.key === 'Escape' && !ctx.screen?.panels.current() && !local.editing;
+    if (!(isKeys && hl.chosen && !hl.placing) && !(isLeaving && (hl.picked || hl.chosen || hl.placing))) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (isKeys) void highlightChosen(ctx);
+    else leaveMark(ctx);
+  });
+}

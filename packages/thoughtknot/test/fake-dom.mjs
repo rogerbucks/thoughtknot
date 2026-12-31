@@ -31,7 +31,13 @@ function makeClassList(el) {
 function matchesSelector(el, sel) {
   if (!el || !sel) return false;
   if (sel.includes(', ')) return sel.split(', ').some((one) => matchesSelector(el, one));
-  if (sel.startsWith('.')) return (el.className || '').split(/\s+/).includes(sel.slice(1));
+  if (sel.startsWith('.')) {
+    const names = (el.className || '').split(/\s+/);
+    return sel
+      .slice(1)
+      .split('.')
+      .every((name) => names.includes(name));
+  }
   const [, data] = /^\[data-([a-z-]+)\]$/.exec(sel) || [];
   if (data) return Boolean(el.dataset?.[data.replace(/-(.)/g, (_, c) => c.toUpperCase())]);
   return el.tagName === sel.toUpperCase();
@@ -119,13 +125,13 @@ export function makeFakeDoc() {
       remove() {
         el.parentNode?.removeChild(el);
       },
-      replaceWith(next) {
+      replaceWith(...next) {
         const parent = el.parentNode;
         if (!parent) return;
         const idx = parent.children.indexOf(el);
         if (idx >= 0) {
-          next.parentNode = parent;
-          parent.children.splice(idx, 1, next);
+          for (const one of next) one.parentNode = parent;
+          parent.children.splice(idx, 1, ...next);
           el.parentNode = null;
         }
       },
@@ -164,8 +170,13 @@ export function makeFakeDoc() {
         );
       },
       dispatch(type, ev = {}) {
+        let isStopped = false;
         const payload = { target: el, preventDefault() {}, stopPropagation() {}, ...ev };
-        for (const fn of listeners.get(type) || []) fn(payload);
+        payload.stopImmediatePropagation = () => {
+          isStopped = true;
+          ev.stopImmediatePropagation?.();
+        };
+        for (const fn of listeners.get(type) || []) if (!isStopped) fn(payload);
       },
       focus() {
         el.focused = true;

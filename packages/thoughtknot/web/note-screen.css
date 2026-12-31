@@ -486,6 +486,115 @@
   white-space: pre-wrap;
 }
 
+/* Highlights on words (#3377). The line under the words shows them without the colour too. */
+.tk-hl,
+.tk-mark-bar [data-color] {
+  --hl: #eab308;
+}
+
+.tk-hl[data-color='green'],
+.tk-mark-bar [data-color='green'] {
+  --hl: #22c55e;
+}
+
+.tk-hl[data-color='blue'],
+.tk-mark-bar [data-color='blue'] {
+  --hl: #3b82f6;
+}
+
+.tk-hl[data-color='pink'],
+.tk-mark-bar [data-color='pink'] {
+  --hl: #ec4899;
+}
+
+.tk-hl[data-color='orange'],
+.tk-mark-bar [data-color='orange'] {
+  --hl: #f97316;
+}
+
+.tk-hl {
+  padding: 2px 0;
+  border-bottom: 2px solid color-mix(in srgb, var(--hl) 65%, var(--tk-ink));
+  background: color-mix(in srgb, var(--hl) 30%, var(--tk-card));
+  color: var(--tk-ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.tk-note-screen .is-root > :is(.tk-note-page, .tk-container-lead) .tk-hl,
+.tk-note-screen .is-selected .tk-hl {
+  cursor: pointer;
+}
+
+.tk-hl.is-on {
+  border-bottom-color: var(--tk-brand);
+  box-shadow: inset 0 2px 0 var(--tk-brand);
+}
+
+.tk-hl-dot {
+  width: 24px;
+  height: 24px;
+  border: 2px solid color-mix(in srgb, var(--hl) 65%, var(--tk-ink));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hl) 45%, var(--tk-card));
+}
+
+.tk-note-screen .tk-mark-bar .tk-nb[data-color][aria-pressed='true'] {
+  background: none;
+}
+
+.tk-nb[aria-pressed='true'] .tk-hl-dot {
+  outline: 2px solid var(--tk-ink);
+  outline-offset: 2px;
+}
+
+.tk-hl-say {
+  align-self: center;
+  max-width: 420px;
+  padding: 4px 12px;
+  color: var(--tk-ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.tk-hl-end {
+  position: absolute;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
+  margin: 0 -22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tk-hl-end::after {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0 auto 28px;
+  border: 2px solid var(--tk-card);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--tk-brand);
+}
+
+.is-sizing .tk-hl-end {
+  pointer-events: none;
+}
+
+.is-sizing .tk-mark-bar {
+  visibility: hidden !important;
+}
+
+.tk-hl-end[hidden],
+.has-mark .tk-note-item:not(.tk-mark-bar) {
+  display: none;
+}
+
 .tk-note-screen .is-selected [data-words] {
   cursor: text;
 }
@@ -839,13 +948,15 @@
     justify-content: space-between;
   }
 
-  /* While a new group is being named, the message would cover its heading. */
+  /* While a new group is being named, or a highlight is picked, the message would cover it. */
+  .tk-note-screen.has-mark .tk-undo-toast,
   .tk-note-screen:has(.tk-container-title:focus) .tk-undo-toast {
     top: auto;
     bottom: 84px;
   }
 
-  .has-item .tk-note-phone {
+  .has-item .tk-note-phone,
+  .has-mark .tk-note-phone {
     display: none;
   }
 
@@ -857,6 +968,15 @@
     border-width: 1px 0 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  .tk-note-screen .tk-mark-bar.tk-note-item .tk-nb:not(:has(.tk-nb-text)) {
+    min-width: 44px;
+    padding: 2px;
+  }
+
+  .tk-mark-bar {
+    flex-wrap: wrap;
   }
 
   .tk-note-item.is-foot {

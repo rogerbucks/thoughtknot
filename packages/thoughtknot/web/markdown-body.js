@@ -1,17 +1,29 @@
 // Shared DOM-safe note body: formatted Markdown when the renderer is loaded, plain text otherwise (#3281).
 
+/** For each drawn body, its pieces of text in order, and where each one starts in the words as they are stored. */
+const drawn = new WeakMap();
+export const piecesOf = (el) => drawn.get(el) || [];
+export const keepPieces = (el, pieces) => void drawn.set(el, pieces);
+
 /** Builds a note body element from Markdown. Never parses HTML: raw tags in the text stay visible as text. */
 export function renderMarkdownBody(doc, text, className = '') {
   const source = String(text ?? '');
   const md = globalThis.window?.__TK_MARKDOWN__;
+  const pieces = [];
   if (typeof md?.renderMarkdown === 'function') {
-    const el = md.renderMarkdown(source, { document: doc, compact: true });
+    const el = md.renderMarkdown(source, {
+      document: doc,
+      compact: true,
+      onText: (node, at) => pieces.push({ node, at }),
+    });
+    keepPieces(el, pieces);
     el.className = [el.className, className].filter(Boolean).join(' ');
     return el;
   }
   const p = doc.createElement('p');
   if (className) p.className = className;
   p.textContent = source;
+  keepPieces(p, p.firstChild ? [{ node: p.firstChild, at: 0 }] : []);
   return p;
 }
 
