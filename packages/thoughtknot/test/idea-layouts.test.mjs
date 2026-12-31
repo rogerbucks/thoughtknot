@@ -129,6 +129,36 @@ test('three to twelve closed items stand in a ring, and an open one or more of t
   assert.deepEqual(fx.shown(), ['jobs', 'diary', 'peas', 'beans', 'corn']);
 });
 
+test('in a ring the side of an item that a drag aims at goes by which way the ring runs there', async (t) => {
+  const fx = await openIn(t, 'cycle');
+  fx.body().dataset.room = 'wide';
+  const items = Object.fromEntries(fx.shown().map((id) => [id, fx.all(fx.body()).find((el) => el.dataset.nodeId === id)])); // prettier-ignore
+  const middles = Object.values(items).map((el, i) => {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+    const [x, y] = [500 + 300 * Math.cos(angle), 300 + 180 * Math.sin(angle)];
+    const box = { left: x - 90, right: x + 90, top: y - 20, bottom: y + 20, width: 180, height: 40 };
+    el.getBoundingClientRect = () => box;
+    return [x, y];
+  });
+  fx.root().getBoundingClientRect = () => ({ left: 0, top: 0, right: 1000, bottom: 600, width: 1000, height: 600 });
+  const says = async (id, nth, [byX, byY]) => {
+    await fx.point('pointerdown', items[id], { clientX: 1, clientY: 1 });
+    const [x, y] = middles[nth];
+    const under = Object.values(items)[nth];
+    await fx.point('pointermove', under, { clientX: x + byX, clientY: y + byY });
+    const said = fx.all().find((el) => el.className === 'tk-drag-say')?._text;
+    await fx.pressKey('Escape', { target: fx.doc });
+    await fx.point('pointercancel', under, { clientX: x, clientY: y });
+    return said;
+  };
+  // The fourth is at the lower left, where the ring runs to the left and up.
+  assert.equal(await says('jobs', 3, [80, 0]), 'Move before "beans"');
+  assert.equal(await says('jobs', 3, [-80, 0]), 'Move after "beans"');
+  // The second is at the right, where it runs down.
+  assert.equal(await says('beans', 1, [0, -15]), 'Move before "diary"');
+  assert.equal(await says('beans', 1, [0, 15]), 'Move after "diary"');
+});
+
 test('causes go in groups that can be renamed and deleted, apart from the places in Named boxes', async (t) => {
   const fx = await openIn(t, 'fishbone');
   assert.equal(fx.lanes().length, 7);
@@ -181,14 +211,14 @@ test('two or three tags are chosen, also one that no item has yet', async (t) =>
   await fx.pick('overlap-may');
   assert.deepEqual(fx.options().overlap, ['advice', 'cost', 'may']);
   assert.deepEqual(fx.inBoxes()['0+1+2'], ['peas']);
-  assert.equal(fx.byKey('overlap-other'), undefined, 'three are the most');
+  assert.equal(fx.byKey('overlap:other'), undefined, 'three are the most');
   await fx.press('overlap-cost');
   await rest();
   await fx.press('overlap-advice');
   await rest();
   assert.equal(fx.has('tk-shape').length, 0, 'one tag overlaps with nothing');
   assert.match(fx.has('tk-read-bar')[0]._text, /choose two or three tags/);
-  const box = fx.byKey('overlap-other');
+  const box = fx.byKey('overlap:other');
   box.value = '#New idea';
   box.onkeydown({ key: 'Enter', preventDefault() {} });
   await rest();

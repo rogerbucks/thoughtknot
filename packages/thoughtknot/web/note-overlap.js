@@ -65,12 +65,12 @@ export function overlapRows(ctx, body, note) {
   const box = mk(doc, 'input', 'tk-nm-input');
   Object.assign(box, { type: 'text', placeholder: say('other'), autocomplete: 'off' });
   box.setAttribute('aria-label', say('other'));
-  box.dataset.k = 'overlap-other';
+  box.dataset.k = 'overlap:other';
   box.onkeydown = (ev) => {
     const tag = normalizeClientTag(box.value);
     if (ev.key !== 'Enter' || ev.isComposing || !tag) return;
     ev.preventDefault();
-    if (!now.includes(tag)) save([...now, tag], 'overlap-other');
+    if (!now.includes(tag)) save([...now, tag], 'overlap:other');
   };
   body.append(box);
 }
