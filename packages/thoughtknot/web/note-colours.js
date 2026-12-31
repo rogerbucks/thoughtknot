@@ -150,7 +150,7 @@ export function showRules(ctx) {
     if (body) body.before(mk(doc, 'p', 'tk-r-left', `Filtered: ${count.left} of ${count.nodes.length}`));
     const holder = el.parentElement?.closest('[data-node-id]')?.dataset.nodeId;
     if (el.tagName === 'TR' || isShownInWords(el) || !holder || !byId.has(id)) continue;
-    // A board in the words has coloured its own.
+    // What shows a note in the words has coloured its own.
     if (placeAround(el, holder)) continue;
     if (!byNote.has(holder)) byNote.set(holder, hitsFor(ctx, holder));
     const hits = byNote.get(holder)?.(byId.get(id)) ?? [];

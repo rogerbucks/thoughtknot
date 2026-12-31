@@ -14,9 +14,10 @@ import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 
 const CLOSE_AFTER_MS = 10 * 60 * 1000;
 const LOOK_EVERY_MS = 1000;
+const START_AGAIN_MS = 10_000;
 
-/** What belongs to a workspace, so it needs a code in its address. All else is for the whole app. */
-const SPACE_ROUTE =
+/** What belongs to a workspace, so it needs a code in its address. web/space-address.js has the same rule. */
+export const SPACE_ROUTE =
   /^\/api\/(?:events$|core\/|zones\/|thoughtknot\/|sqlcipher\/|host\/(?:confirms|vault|import|setup)(?:\/|$))/;
 
 /** What works in a new workspace so far. Private notes, files, watchers and backup follow in later steps. */
@@ -25,22 +26,36 @@ const NEW_SPACE_ROUTE =
 
 const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${word}`));
 export const NEW_SPACE_TOOLS = tools(
-  'app_delete app_restore app_save app_snapshot cite_reference compose_page core_query core_request get get_derived ' +
+  'app_delete app_language app_restore app_save app_snapshot cite_reference compose_page core_query core_request get get_derived ' +
     'link list list_action list_types make_table propose_container propose_note propose_page propose_placements ' +
     'propose_record search workback_plan workback_propose_steps',
 ).add('open_thoughtknot');
 /** These use the first workspace's mail, files or backups, or belong to the whole app. */
 export const NOT_IN_NEW_SPACES = tools(
-  'app_language backup_now backup_status capture_reference change_fastmail_key draft_mission intake_run list_watchers ' +
+  'backup_now backup_status capture_reference change_fastmail_key draft_mission intake_run list_watchers ' +
     'problem propose_connector run_watcher save_watcher search_lists test_connection',
 );
 
 const noSpace = () => new Refusal('not_found', 'There is no workspace at this address.');
 
-/** Splits /s/CODE/api/… into the code and the rest. Null for an address without a code. */
-export function splitSpacePath(pathname) {
-  const found = /^\/s\/([^/]*)(\/.*)?$/.exec(pathname);
-  return found && { code: found[1], rest: found[2] ?? '/' };
+/**
+ * Takes /s/CODE off the address and returns the code, or null when there is none. A page without a code is the first
+ * workspace's, because every link from before was made there, so the browser is sent on.
+ */
+export function readSpaceAddress(spaces, { method, url, res }) {
+  const found = /^\/s\/([^/]*)(\/.*)?$/.exec(url.pathname);
+  if (found) url.pathname = found[2] ?? '/';
+  const isPage = url.pathname === '/app' || url.pathname === '/';
+  if (found) {
+    if (!isPage && !url.pathname.startsWith('/api/')) throw new Refusal('not_found', 'Not found.');
+    return { code: found[1] };
+  }
+  if (isPage && method === 'GET' && spaces.firstCode) {
+    const location = `/s/${spaces.firstCode}${url.pathname}${url.search}`;
+    res.writeHead(302, { location, 'cache-control': 'no-store' });
+    res.end();
+  }
+  return null;
 }
 
 /** The page's token for one workspace. It is refused in every other one, so a mistake can't cross the wall. */
@@ -66,6 +81,25 @@ function endAll(clients) {
   clients.clear();
 }
 
+const HIDDEN_SETTINGS = Object.freeze({
+  fastmailSessionUrl: '',
+  fastmailMailbox: '',
+  sqlcipherUrl: '',
+  vaultRoot: '',
+  watcherAllowedEmails: [],
+});
+/** The app's settings without the mail, alerts and old database of the first workspace. None is set means none. */
+function settingsForNew(appSettings) {
+  return Object.assign(Object.create(appSettings), {
+    getSettings: () => ({ ...appSettings.getSettings(), ...HIDDEN_SETTINGS }),
+    getSecret: (name) => (name === 'omlxApiKey' ? appSettings.getSecret(name) : ''),
+    listSecretStatus() {
+      const all = appSettings.listSecretStatus();
+      return { ...all, secrets: { omlxApiKey: all.secrets?.omlxApiKey } };
+    },
+  });
+}
+
 /** Everything that one new workspace needs, made from its open database. `close` throws all of it away. */
 function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs }) {
   // The database is open already and was checked, so no key is handed on.
@@ -73,7 +107,8 @@ function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs })
   const coordinator = new StudioSqliteCoordinator({ vaultRoot: space.root, keyProvider });
   const store = new SqliteVaultStore(space.root, { coordinator, disablePrivate: true });
   const getSetupStatus = () => ({ needsSetup: false, issues: [] });
-  const shared = { problems, omlx, settingsStore: appSettings, fetchImpl };
+  const pageBase = `/s/${space.code}`;
+  const shared = { pageBase, problems, omlx, settingsStore: settingsForNew(appSettings), fetchImpl };
   const rpc = createStudioMcpHandler({ ...shared, vaultRoot: space.root, store, coordinator, getSetupStatus });
   const studioRpc = {
     handleRequest(msg, options) {
@@ -123,17 +158,21 @@ export class SpaceBundles {
     this.closeAfterMs = closeAfterMs;
     this.open = new Map();
     this._seen = null;
+    this._tryStart();
+    this._timer = setInterval(() => this.look(), lookEveryMs);
+    this._timer.unref();
+  }
+
+  /** With a problem the app still starts. Every request for notes then says what is wrong. */
+  _tryStart() {
     this.fault = null;
+    this._triedAt = Date.now();
     try {
       this._start();
     } catch (err) {
-      // The app still starts. Every request for notes then says what is wrong.
       if (!(err instanceof Refusal)) throw err;
       this.fault = err;
-      return;
     }
-    this._timer = setInterval(() => this.look(), lookEveryMs);
-    this._timer.unref();
   }
 
   _start() {
@@ -149,7 +188,15 @@ export class SpaceBundles {
   list() {
     const stat = fs.statSync(listPath(this.app.configDir), { bigint: true, throwIfNoEntry: false });
     const mark = stat && `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
-    if (!mark || this._seen?.mark !== mark) this._seen = { mark, list: requireSpaceList(this.app) };
+    if (!mark || this._seen?.mark !== mark) {
+      try {
+        this._seen = { mark, list: requireSpaceList(this.app) };
+      } catch (err) {
+        // A Keychain that was locked can be open the next time, with the same file.
+        this._seen = { mark: err.code === 'needs_repair' ? mark : null, err };
+      }
+    }
+    if (this._seen.err) throw this._seen.err;
     return this._seen.list;
   }
 
@@ -195,6 +242,10 @@ export class SpaceBundles {
 
   /** Lets go of what isn't used, and at once of what another program wants to update, restore or archive. */
   look() {
+    // What was only busy at the start, or a Keychain that was locked, can be over by now.
+    const isPassing = this.fault && this.fault.code !== 'needs_repair';
+    if (isPassing && Date.now() - this._triedAt >= START_AGAIN_MS) this._tryStart();
+    if (this.open.size === 0) return;
     let list = null;
     try {
       list = this.list();
@@ -221,21 +272,29 @@ export class SpaceBundles {
 }
 
 /**
- * Finds the workspace of a signed-in request and runs `route` with its parts. `space` is the answer of splitSpacePath.
+ * Finds the workspace of a signed-in request and runs `route` with its parts. `space` is the answer of readSpaceAddress.
  * A request for notes that names no workspace is refused, so that an old page can't save in the wrong one.
  */
 export async function routeInSpace(ctx, space, route) {
   const { spaces, pathname } = ctx;
   if (!space) {
+    if (spaces.fault && SPACE_ROUTE.test(pathname)) throw spaces.fault;
     if (SPACE_ROUTE.test(pathname)) throw new Refusal('reload', 'Load this page again to go on.');
     return route(ctx);
   }
   const { code } = space;
   if (pathname !== '/api/status' && !SPACE_ROUTE.test(pathname)) throw new Refusal('not_found', 'Unknown API route.');
   return spaces.run(code, (parts) => {
-    if (code !== spaces.firstCode && !NEW_SPACE_ROUTE.test(pathname)) {
+    const isFirst = code === spaces.firstCode;
+    if (!isFirst && !NEW_SPACE_ROUTE.test(pathname)) {
       throw new Refusal('unavailable', 'This does not work in a new workspace yet.');
     }
-    return route({ ...ctx, ...parts, spaces: null, sess: { ...ctx.sess, csrf: csrfFor(ctx.sess, code) } });
+    return route({
+      ...ctx,
+      ...parts,
+      spaces: null,
+      space: { isFirst },
+      sess: { ...ctx.sess, csrf: csrfFor(ctx.sess, code) },
+    });
   });
 }

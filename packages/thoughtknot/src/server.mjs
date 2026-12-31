@@ -45,7 +45,7 @@ import {
   timingSafeEqualStr,
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
-import { SpaceBundles, broadcasterTo, csrfFor, routeInSpace, splitSpacePath } from './server-spaces.mjs';
+import { SpaceBundles, broadcasterTo, csrfFor, readSpaceAddress, routeInSpace } from './server-spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
@@ -123,10 +123,9 @@ async function dispatchRequest(req, res, deps) {
     } catch {
       throw new Refusal('schema', 'Malformed request URL or Host header.');
     }
-    const space = deps.spaces ? splitSpacePath(url.pathname) : null;
-    if (space) url.pathname = space.rest;
+    const space = deps.spaces ? readSpaceAddress(deps.spaces, { method, url, res }) : null;
+    if (res.writableEnded) return;
     const pathname = url.pathname;
-    if (space && pathname !== '/app' && !pathname.startsWith('/api/')) throw new Refusal('not_found', 'Not found.');
     if (serveStaticOrStudio(method, pathname, res)) return;
     const ctx = { req, res, method, pathname, url, ...deps };
     if (!space && (await handlePublicAuthRoutes(ctx))) return;

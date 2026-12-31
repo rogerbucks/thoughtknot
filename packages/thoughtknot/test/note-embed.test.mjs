@@ -344,3 +344,74 @@ test('a board in the words has the sizes and the colours of its note, whatever t
     assert.deepEqual(marks, [['gate', 1, true], ['seeds', 1, false]]); // prettier-ignore
   }
 });
+
+test('a calendar, a schedule and a hierarchy stand in the words, with the colours and changes of the original', async (t) => {
+  const views = ['calendar', 'schedule', 'hierarchy'];
+  const fx = await open(
+    t,
+    views.map((as) => line('jobs', as)),
+    {
+      before: async ({ api, ids }) => {
+        const post = (path, body) => api(`/api/core/research/${path}`, { method: 'POST', body });
+        await post('edges', { from_id: 'gate', to_id: 'seeds', kind: 'related' });
+        await post('view-overrides', {
+          target_container_id: 'jobs',
+          owner_id: 'app:options',
+          persistence: 'saved',
+          deltas_json: { v: 1, colours: [{ field: ids.Owner, op: 'is', value: 'Ann', colour: 'green' }] },
+        });
+      },
+    },
+  );
+  const boxes = fx.boxes();
+  assert.deepEqual(
+    boxes.map((el) => el.attrs['aria-label']),
+    views.map((as) => `jobs, shown as a ${as}`),
+  );
+  const marks = (el) => fx.all(el).filter((one) => one.classList.contains('tk-r-mark')).length;
+  assert.deepEqual(boxes.map(marks), [1, 1, 1]);
+  const [calendar, , tree] = boxes;
+  assert.match(fx.words(calendar), /February 2027/);
+  const under = tree.querySelectorAll('.tk-tree-list').at(-1);
+  assert.deepEqual(
+    under.querySelectorAll('article').map((el) => el.dataset.nodeId),
+    ['seeds'],
+  );
+  const days = () => fx.boxes()[0].querySelectorAll('.tk-cal-day');
+  const gate = calendar.querySelectorAll('article').find((el) => el.dataset.nodeId === 'gate');
+  await fx.point('pointerdown', gate);
+  await fx.point('pointermove', days()[9], { clientX: 40, clientY: 40 });
+  await fx.point('pointerup', days()[9], { clientX: 40, clientY: 40 });
+  await wait();
+  assert.equal(fx.props('gate').Due, '2027-02-10');
+  assert.match(fx.words(days()[9]), /gate/);
+});
+
+test('a map and a drawing stand in the words, and a drawing opens the note that it is in', async (t) => {
+  let ink;
+  const fx = await open(t, [line('jobs', 'map')], {
+    before: async (fx) => {
+      const stroke = { path_json: [[0.1, 0.1], [0.5, 0.4]], color: '#e11d48', width: 2, coord_unit: 'px', ref_w: 100, ref_h: 50 }; // prettier-ignore
+      const kept = { as: 'page', w: 100, layout: 'table' };
+      const body = { target_id: 'jobs', anchor_space: 'element', strokes: [stroke], kept };
+      ink = (await fx.api('/api/core/research/ink/annotate', { method: 'POST', body })).ink_node;
+      fx.write('diary', line('jobs', 'map'), line(ink.id));
+    },
+  });
+  const [map, drawing] = fx.boxes();
+  assert.equal(map.attrs['aria-label'], 'jobs, shown as a map');
+  assert.deepEqual(
+    map.querySelectorAll('article').map((el) => el.dataset.nodeId),
+    ['gate', 'seeds'],
+  );
+  assert.match(fx.words(map), /drawings on this map show when/);
+  const [, wide] = map.querySelectorAll('.tk-slot');
+  assert.equal(wide.style.getPropertyValue?.('--tk-x') ?? '138px', '138px', 'half as far as on the map');
+  const svg = drawing.querySelector('.tk-embed-ink');
+  assert.equal(svg.getAttribute('aria-label'), `${ink.title}, a drawing`);
+  assert.equal(svg.children.length, 1);
+  await fx.click(fx.byKey(`embed-open-${ink.id}`));
+  await wait();
+  assert.equal(fx.ws.getActiveContainerId(), 'jobs');
+  assert.equal(fx.ws.inner().local.ink.picked, ink.id);
+});

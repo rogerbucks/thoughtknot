@@ -34,8 +34,10 @@ export function drawKeys(doc, keys) {
 /** What was used, lately and often. A browser that keeps nothing only loses this order. */
 export function createMemory(storage) {
   let kept = { recent: [], counts: {} };
+  // The notes that were opened belong to one workspace.
+  const keptAs = globalThis.__TK_SPACE__?.key(KEPT_AS) ?? KEPT_AS;
   try {
-    const read = JSON.parse(storage?.getItem(KEPT_AS) || '{}');
+    const read = JSON.parse(storage?.getItem(keptAs) || '{}');
     const isId = (id) => typeof id === 'string';
     const counts = Object.entries(read.counts || {}).filter(([, n]) => Number.isFinite(n));
     kept = { recent: (Array.isArray(read.recent) ? read.recent : []).filter(isId), counts: Object.fromEntries(counts) };
@@ -46,7 +48,7 @@ export function createMemory(storage) {
       const recent = [id, ...kept.recent.filter((one) => one !== id)].slice(0, REMEMBERED);
       kept = { recent, counts: { ...kept.counts, [id]: (kept.counts[id] || 0) + 1 } };
       try {
-        storage?.setItem(KEPT_AS, JSON.stringify(kept));
+        storage?.setItem(keptAs, JSON.stringify(kept));
       } catch {}
     },
   };
