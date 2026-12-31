@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { listFields } from '../src/core-repo-fields.mjs';
+import { compactRevisions } from '../src/core-revisions.mjs';
 import { hideDeletedFields } from '../src/field-privacy.mjs';
 import { dumpVault } from './full-vault-fixture.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
@@ -331,19 +332,70 @@ test('only notes have fields, and not a live list, a journal entry or a record o
   await assert.rejects(put(fx, 'page', { [id]: 2 }), /"Monday" is not a note that can have fields/);
 });
 
-test('a value given under the same key after the deletion is never touched', async (t) => {
+test('a value given under the same key after the deletion is never touched, and loses nothing', async (t) => {
   const fx = await open(t);
   give(fx, 'gate', { Cost: 1 });
   give(fx, 'seeds', { Cost: 2 });
-  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Cost')).id}`);
+  const { id } = await named(fx, 'Cost');
+  await send(fx, 'DELETE', `/fields/${id}`);
   give(fx, 'gate', { Cost: 7 });
   await step(fx, 'undo');
-  assert.deepEqual([props(fx, 'gate').Cost, props(fx, 'seeds').Cost], [7, 2]);
+  const { key } = (await fieldsOf(fx)).find((f) => f.id === id);
+  assert.notEqual(key, 'Cost');
+  assert.deepEqual([props(fx, 'gate'), props(fx, 'seeds')], [{ Cost: 7, [key]: 1 }, { [key]: 2 }]);
   await step(fx, 'redo');
   give(fx, 'gate', { Cost: 8 });
   empty(fx);
-  assert.deepEqual([props(fx, 'gate').Cost, props(fx, 'seeds').Cost], [8, undefined]);
+  assert.deepEqual([props(fx, 'gate'), props(fx, 'seeds')], [{ Cost: 8 }, {}]);
   assert.equal((await named(fx, 'Cost')).used, 1);
+  const log = JSON.stringify(fx.db.db.prepare("SELECT diff_json FROM revisions WHERE record_id = 'seeds'").all());
+  assert.equal(log.includes('Cost'), false, 'also what it held under the key it had first');
+});
+
+test('Undo of an earlier change does not show or bring back the value of a field that was deleted since', async (t) => {
+  for (const door of ['assistant', 'api']) {
+    const fx = await open(t);
+    give(fx, 'gate', { Code: 'zebra', Plot: 1 });
+    const code = await named(fx, 'Code');
+    const set = (value) =>
+      fx[door](`${HERE}/fields/values?${by}`, {
+        method: 'POST',
+        body: { changes: [{ node_id: 'gate', expected_rev: fx.repo.getNode('gate').rev, set: { [code.id]: value } }] },
+      });
+    await set('newer');
+    const steps = await fx[door](`${HERE}/steps?${by}`);
+    await send(fx, 'DELETE', `/fields/${code.id}`);
+    const body = { step: steps.undo.step };
+    const out = await fx[door](`${HERE}/steps/undo?${by}`, { method: 'POST', body });
+    assert.doesNotMatch(JSON.stringify(out), /zebra|newer/);
+    await fx[door](`${HERE}/steps/undo?${by}`, {
+      method: 'POST',
+      body: { ...body, pick: 'earlier', seen: out.seen },
+    }).catch(() => {});
+    assert.deepEqual(props(fx, 'gate'), { Plot: 1 });
+  }
+});
+
+test('going back to an earlier version of a note leaves out a field that was deleted since', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Code: 'zebra', Plot: 1 });
+  const [first] = fx.repo.listRevisions({ tableName: 'nodes', recordId: 'gate', limit: 9 }).slice(-1);
+  give(fx, 'gate', { Code: 'zebra', Plot: 2 });
+  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Code')).id}`);
+  await send(fx, 'POST', '/revisions/revert', { record_id: 'gate', target_rev_id: first.rev_id });
+  assert.deepEqual(props(fx, 'gate'), { Plot: 1 });
+});
+
+test('tidying the change log never joins what a note held before a field was deleted to what came after', async (t) => {
+  const fx = await open(t);
+  for (const n of [1, 2]) give(fx, 'gate', { Code: 'zebra', Plot: n });
+  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Code')).id}`);
+  for (const n of [3, 4]) give(fx, 'gate', { Plot: n });
+  compactRevisions(fx.db, { olderThanIso: '2999-01-01T00:00:00.000Z', keepNewest: 0 });
+  const revisions = fx.repo.listRevisions({ tableName: 'nodes', recordId: 'gate', limit: 9 });
+  assert.equal(revisions.filter((r) => r.op === 'update').length, 2);
+  const answer = hideDeletedFields(fx.db.db, { result: { revisions } });
+  assert.doesNotMatch(JSON.stringify(answer), /zebra/);
 });
 
 test('every copy of a value goes and comes back, and a record of the app itself is left alone', async (t) => {

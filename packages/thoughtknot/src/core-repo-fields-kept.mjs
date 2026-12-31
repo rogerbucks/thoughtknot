@@ -2,7 +2,7 @@
 // AI answer can show them and no later save can lose them, and wait on the field's own row. Putting the field back puts
 // them back. The user took them away, so this is not a change to what was checked, and a note keeps its check.
 import { APP_KINDS } from '../web/field-values.js';
-import { deletedFields, hideInCopy, hideKeys } from './field-privacy.mjs';
+import { deletedFields, endedKeys, hideInCopy, hideKeys } from './field-privacy.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { applyOfficialDemotion } from './checked-records.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
@@ -105,13 +105,21 @@ const liveWith = (db, column, value, id) =>
     .get(value, id);
 
 /**
- * What brings a deleted field back. Another field can have its name by now, and then it gets a number. When another has
- * its key, its values come back under a key of their own.
+ * What brings a deleted field back. Another field can have its name by now, and then it gets a number. When there are
+ * newer values under its key, its own come back under another.
  */
 export function comeBack(db, row) {
   let { name } = row;
   for (let n = 2; liveWith(db, 'name', name, row.id); n += 1) name = `${row.name.slice(0, 74)} (${n})`;
-  const isTaken = db.prepare('SELECT 1 FROM fields WHERE storage_key = ? AND deleted_at IS NULL').get(row.storage_key);
+  const isTaken =
+    db.prepare('SELECT 1 FROM fields WHERE storage_key = ? AND deleted_at IS NULL').get(row.storage_key) ||
+    // Its own values are off the notes, so one that is there was given since.
+    db
+      .prepare(
+        `SELECT 1 FROM nodes n, json_each(n.properties_json) j
+         WHERE ${HAS_FIELDS} AND j.key = ? AND j.type <> 'null' LIMIT 1`,
+      )
+      .get(row.storage_key);
   return {
     deleted_at: null,
     ...(name === row.name ? {} : { name }),
@@ -138,7 +146,9 @@ export function needUnused(db, table, row) {
 /** Removes the fields that were in the bin at `asAt` for good, with their values and what the change log says of them. */
 export function removeDeletedFields(db, asAt, log) {
   const gone = deletedFields(db).filter((row) => row.last <= asAt);
-  for (const row of gone) {
+  const ended = endedKeys(db);
+  const was = (row) => ended.filter((k) => k.id === row.id).map((k) => ({ ...row, last: k.until, storage_key: k.key }));
+  for (const row of gone.flatMap(was)) {
     const keys = new Set([row.storage_key]);
     // Later entries are about values that were given under this key after the field was deleted.
     const entries = db.prepare(
@@ -157,6 +167,8 @@ export function removeDeletedFields(db, asAt, log) {
       const hash = sha256Canonical(JSON.parse(next));
       db.prepare('UPDATE snapshots SET payload_json = ?, basis_hash = ? WHERE id = ?').run(next, hash, id);
     }
+  }
+  for (const row of gone) {
     db.prepare("DELETE FROM revisions WHERE table_name = 'fields' AND record_id = ?").run(row.id);
     db.prepare('DELETE FROM fields WHERE id = ?').run(row.id);
     const diff = { purged: true };

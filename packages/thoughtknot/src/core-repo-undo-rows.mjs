@@ -8,6 +8,7 @@ import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-f
 import { CannotUndo, PATH, drawingOf, needsNoLaterCut, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { withoutEnded } from './field-privacy.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
 
 const EDGE_SUBSTANTIVE_FIELDS = new Set(['from_id', 'to_id', 'kind', 'anchor_space', 'anchor_json', 'properties_json']);
@@ -192,7 +193,7 @@ const leftCheckAlone = (db, revision, row, diff) =>
 
 function takeBackFields(db, ctx, revision, row, out) {
   const table = revision.table_name;
-  const diff = diffOf(revision);
+  const diff = withoutEnded(db, revision, diffOf(revision));
   const check = checkBefore(db, ctx, revision, row, diff);
   const clashes = [];
   const patch = takeBackPath(row, diff, clashes);

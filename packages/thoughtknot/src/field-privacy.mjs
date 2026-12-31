@@ -17,6 +17,27 @@ export const deletedFields = (db) =>
         .all()
     : [];
 
+/**
+ * Each key that stopped being its field's, and the entry of the change log that ended it, which is when the field
+ * was deleted. It can have come back under another key since. An entry before that says what the field had, and one after it is about another field.
+ */
+export function endedKeys(db) {
+  if (!hasFields(db)) return [];
+  const moved = db.prepare(`SELECT r.record_id AS id, (SELECT MAX(p.rev_id) FROM revisions p
+      WHERE p.table_name = 'fields' AND p.record_id = r.record_id AND p.rev_id < r.rev_id) AS until, json_extract(d.value, '$.before') AS key
+    FROM revisions r, json_each(r.diff_json) d
+    WHERE r.table_name = 'fields' AND r.op = 'update' AND json_extract(d.value, '$.path') = '/storage_key'`);
+  const gone = deletedFields(db).map((f) => ({ id: f.id, until: f.last, key: f.storage_key }));
+  return [...gone, ...moved.all()];
+}
+
+/** What an entry of the change log did to a note, without the fields that it no longer is about. */
+export function withoutEnded(db, { table_name: table, rev_id: rev }, diff) {
+  if (table !== 'nodes') return diff;
+  const keys = endedKeys(db).filter((k) => k.until > rev);
+  return keys.length === 0 ? diff : hideKeys(diff, new Set(keys.map((k) => k.key)));
+}
+
 const without = (props, keys) => Object.fromEntries(Object.entries(props).filter(([k]) => !keys.has(k)));
 
 /** Runs over a value that can also be the text of one. Text that is not JSON is left alone. */
@@ -66,9 +87,10 @@ export const hideInCopy = (payload, keys) =>
  */
 export function hideDeletedFields(db, answer) {
   if (!db || !answer?.result) return answer;
-  const gone = deletedFields(db);
-  if (gone.length === 0) return answer;
-  const keysAt = (rev) => new Set(gone.filter((f) => f.last > rev).map((f) => f.storage_key));
+  const deleted = new Set(deletedFields(db).map((f) => f.id));
+  if (deleted.size === 0) return answer;
+  const gone = endedKeys(db).filter((k) => deleted.has(k.id));
+  const keysAt = (rev) => new Set(gone.filter((k) => k.until > rev).map((k) => k.key));
   const walk = (one) => {
     if (Array.isArray(one)) return one.map((each) => inside(each, walk));
     if (!isPlainObject(one)) return one;
