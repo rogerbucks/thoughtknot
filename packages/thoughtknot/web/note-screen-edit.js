@@ -10,6 +10,7 @@ import {
   takeMarks,
   takeTheirs,
 } from './note-screen-edit-marks.js';
+import { bothOf } from './note-screen-highlights.js';
 import { markButtons } from './note-screen-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
@@ -27,13 +28,16 @@ const NO_WORDS = new Set(['external_ref', 'grouping', 'ink', 'altitude_band', 'j
 const CONTROL = 'a, button, summary, select, input, textarea, audio, video';
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 
-/** Whether the user can change the words of a note here. An assistant's window has no way to. */
-export function canEditWords(ctx, node) {
+/** Whether a note has words of its own that the user can change. An assistant's window has no way to. */
+function hasOwnWords(ctx, node) {
   if (!node || node._virtual || node.deleted_at || node.role === 'lens' || NO_WORDS.has(node.kind)) return false;
   // While the app changes between private and research, the notes on the screen can still be the other ones.
   if (!hasParts(node) || (node.privacy_tier === 'tier1_private') !== (ctx.getZone() === 'private')) return false;
-  return Boolean(ctx.userApi()) && !isMirroredTopicNode(node) && !ctx.inkController?.getState().drawMode;
+  return Boolean(ctx.userApi()) && !isMirroredTopicNode(node);
 }
+
+/** While drawing, a press on words draws. */
+export const canEditWords = (ctx, node) => hasOwnWords(ctx, node) && !ctx.inkController?.getState().drawMode;
 
 /** While words are being typed the screen is not drawn again, so the cursor stays where it is. */
 export const isTyping = (ctx) => Boolean(ctx.local.editing?.box.isConnected);
@@ -58,7 +62,7 @@ function askWhich(ctx, edit, theirs) {
     Object.assign(edit, { node: theirs, theirs: null, saved: text });
     edit.box.value = words();
     if (edit.box.value === text) takeTheirs(ctx, edit, theirs);
-    paintMarks(edit);
+    paintMarks(ctx, edit);
     fit(edit);
     edit.box.focus();
     say(edit, '');
@@ -84,7 +88,7 @@ async function send(ctx, edit, words, changes) {
       })
     : await door(at, { method: 'PATCH', body: { expected_rev: rev, patch } });
   Object.assign(edit, { node: out.node, saved: words, changed: true });
-  if (changes) takeMarks(ctx, edit, out.marks, words);
+  if (changes) takeMarks(ctx, edit, bothOf(out), words);
   if (ctx.coreBase() === edit.base) keep(ctx, out.node);
 }
 
@@ -135,7 +139,11 @@ function fit({ box }) {
   box.style.height = `${box.scrollHeight}px`;
 }
 
-const wentToo = (n) => (n > 0 ? `${n === 1 ? '1 highlight' : `${n} highlights`} went with the words you deleted.` : '');
+function wentToo(marks) {
+  const some = (n, one) => (n > 0 ? [n === 1 ? `1 ${one}` : `${n} ${one}s`] : []);
+  const all = [...some(marks.lost(), 'highlight'), ...some(marks.lostDrawings(), 'drawing')];
+  return all.length > 0 ? `${all.join(' and ')} went with the words you deleted.` : '';
+}
 
 /** Leaves the box, and saves what is not saved yet. Words that can't be saved stay on the screen, above the note. */
 export async function stopEditing(ctx) {
@@ -179,7 +187,7 @@ export async function stopEditing(ctx) {
   showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
-    message: [lost ? 'Saved. It needs checking again.' : 'Saved.', wentToo(edit.marks.lost()), refused]
+    message: [lost ? 'Saved. It needs checking again.' : 'Saved.', wentToo(edit.marks), refused]
       .filter(Boolean)
       .join(' '),
     onUndo: undoThis(ctx, { entry: `step/${edit.step}` }),
@@ -283,7 +291,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   };
   edit.saveNow = saveNow;
   const soon = () => {
-    paintMarks(edit);
+    paintMarks(ctx, edit);
     clearTimeout(edit.timer);
     edit.timer = setTimeout(saveNow, PAUSE_MS);
   };
@@ -313,7 +321,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   const cursor = at === null ? box.value.length : placeInWords(box.value, at);
   box.setSelectionRange(cursor, cursor);
   fit(edit);
-  paintMarks(edit);
+  paintMarks(ctx, edit);
   box.scrollIntoView?.({ block: 'nearest' });
   warnShared(ctx, node);
   const isNew = again === newPart(node);
@@ -338,6 +346,7 @@ export function bindEditing(ctx) {
   const { doc, local, ui, hostEl } = ctx;
   ctx.editWords = (id, how) => startEditing(ctx, id, how);
   ctx.canEditWords = (node) => canEditWords(ctx, node);
+  ctx.hasOwnWords = (node) => hasOwnWords(ctx, node);
   let waiting = null;
   let isDown = false;
   let letGo = null;

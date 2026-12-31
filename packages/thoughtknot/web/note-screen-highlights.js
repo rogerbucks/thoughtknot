@@ -13,7 +13,11 @@ const SHOWN_MS = 10_000;
 /** How long the selection has to stay the same before the bar comes. */
 const REST_MS = 150;
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
-export const marksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
+/** Highlights, and drawings on words, which move with them in the same way. */
+export const allMarksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
+export const marksOf = (local, id) => allMarksOf(local, id).filter((one) => !one.drawing);
+/** Both lists that the server sends, as one. */
+export const bothOf = ({ marks, drawings }) => [...(marks || []), ...(drawings || [])];
 export const markBy = (local, id) => (id && (local.marks ?? []).find((one) => one.id === id)) || null;
 const textOf = (local, { node_id: id, place }) => readWords(nodeOf(local, id), place.part);
 /** Read apart from the notes, so it is only drawn where the words are the ones it was put on. */
@@ -34,7 +38,7 @@ export function saveMarks(ctx, nodeId, make, message) {
   const { local } = ctx;
   return ctx.screen.run(async () => {
     const node = nodeOf(local, nodeId);
-    const changes = node && make(marksOf(local, nodeId));
+    const changes = node && make(allMarksOf(local, nodeId));
     if (!changes) return;
     const body = { node_id: nodeId, expected_rev: node.rev, ...changes };
     try {
@@ -142,66 +146,71 @@ function goToMark(ctx, mark) {
   ui.markBar.querySelector('button')?.focus?.({ preventScroll: true });
 }
 
+/** What the list shows. A drawing on its words is there to see, so only the ones to place are in it. */
+const listed = (local, id) => allMarksOf(local, id).filter((mark) => !mark.drawing || !mark.place);
+
 /** The list of highlights in a note, which is also the way to them for the keyboard. */
 function openMarks(ctx, node, anchor) {
   const { doc, local, screen } = ctx;
   const body = screen.body.marks;
   body.textContent = '';
-  const all = marksOf(local, node.id).sort((a, b) => Boolean(a.place) - Boolean(b.place));
+  const all = listed(local, node.id).sort((a, b) => Boolean(a.place) - Boolean(b.place));
   if (all.some((mark) => !mark.place)) {
-    const why = 'The words changed somewhere else, so some highlights lost their place. Press one to put it back.';
+    const why = 'The words changed somewhere else, so some of these lost their place. Press one to put it back.';
     body.appendChild(mk(doc, 'p', 'tk-nm-note', why));
   }
   for (const mark of all) {
     const label = plainWords(mark.words);
-    const hint = mark.place ? mark.color : 'to place';
+    const hint = mark.place ? mark.color : mark.drawing ? 'drawing to place' : 'to place';
     body.appendChild(menuRow(doc, { key: `mark-${mark.id}`, label, hint, run: () => goToMark(ctx, mark) }));
   }
   screen.panels.open('marks', anchor);
 }
 
 const lostIn = (ctx, node) =>
-  ctx.canEditWords(node) ? marksOf(ctx.local, node.id).filter((mark) => !mark.place).length : 0;
+  ctx.canEditWords(node) ? allMarksOf(ctx.local, node.id).filter((mark) => !mark.place) : [];
 
 /** The row in a menu that opens the list, when there is something in it. */
 export function marksRow(ctx, body, node, key) {
-  const all = ctx.canEditWords(node) ? marksOf(ctx.local, node.id) : [];
+  const all = ctx.canEditWords(node) ? listed(ctx.local, node.id) : [];
   if (all.length === 0) return;
-  const lost = lostIn(ctx, node);
+  const lost = lostIn(ctx, node).length;
+  const label = all.some((mark) => mark.drawing) ? 'Highlights and drawings' : 'Highlights';
   const hint = lost > 0 ? `${all.length}, ${lost} to place` : String(all.length);
   const run = () => openMarks(ctx, node, ctx.screen.moreButton());
-  body.appendChild(menuRow(ctx.doc, { key, label: 'Highlights', hint, run }));
+  body.appendChild(menuRow(ctx.doc, { key, label, hint, run }));
 }
 
-/** Says in the line under the title that a highlight lost its place. */
+/** Says in the line under the title that a highlight or a drawing lost its place. */
 export function lostMarks(ctx, node) {
   const lost = lostIn(ctx, node);
-  if (lost === 0) return [];
-  const text = `${lost} ${lost === 1 ? 'highlight' : 'highlights'} to place`;
+  if (lost.length === 0) return [];
+  const drawings = lost.filter((mark) => mark.drawing).length;
+  const say = (n, one) => (n > 0 ? [`${n} ${n === 1 ? one : `${one}s`}`] : []);
+  const text = `${[...say(lost.length - drawings, 'highlight'), ...say(drawings, 'drawing')].join(' and ')} to place`;
   return [barButton(ctx.doc, { key: 'marks-lost', label: text, text, run: (el) => openMarks(ctx, node, el) })];
 }
 
 /** An assistant hears nothing of highlights that lost their place, so the user's own door is asked where there is one. */
 export async function readMarks(ctx, base = ctx.coreBase()) {
-  const { marks } = await (ctx.userApi() ?? ctx.api)(`${base}/marks`);
-  return marks || [];
+  return bothOf(await (ctx.userApi() ?? ctx.api)(`${base}/marks`));
 }
 
-/** Draws the highlights in all words on the screen that do not have them yet. */
-export function drawAllMarks(ctx, done) {
+/** Draws the highlights in all words on the screen that do not have them yet. `more` draws what goes over them. */
+export function drawAllMarks(ctx, done, more) {
   const { doc, local, ui } = ctx;
   for (const el of ui.treeHost.querySelectorAll?.('[data-words]') || []) {
     if (done.has(el)) continue;
     done.add(el);
     const { words: part } = el.dataset;
-    const its = marksOf(local, el.closest(ITEM)?.dataset.nodeId).filter(
-      (mark) => mark.place?.part === part && isThere(local, mark),
-    );
+    const id = el.closest(ITEM)?.dataset.nodeId;
+    const its = marksOf(local, id).filter((mark) => mark.place?.part === part && isThere(local, mark));
     drawMarks(
       doc,
       el,
-      its.map(({ id, color, place }) => ({ id, color, start: place.start, end: place.end })),
+      its.map((mark) => ({ id: mark.id, color: mark.color, start: mark.place.start, end: mark.place.end })),
     );
+    more(el, id, part);
   }
 }
 

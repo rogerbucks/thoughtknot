@@ -1,0 +1,167 @@
+// Rings, underlines and strikes that stay on their words (#3382). A drawing is kept as it was made, with the box that its
+// words had then. Here it is found out which words a drawing is on, and it is drawn again round the box they have now.
+
+import { piecesOf } from './markdown-body.js';
+import { spotAt } from './drawn-words.js';
+
+const SVG = 'http://www.w3.org/2000/svg';
+const { min, max, hypot } = Math;
+const middle = (at) => at.top + at.height / 2;
+const box = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+const around = (all) =>
+  box(
+    all.reduce((n, one) => min(n, one.left), Infinity),
+    all.reduce((n, one) => min(n, one.top), Infinity),
+    all.reduce((n, one) => max(n, one.right), -Infinity),
+    all.reduce((n, one) => max(n, one.bottom), -Infinity),
+  );
+
+/** Puts what is next to each other in one line together. Each needs a place on the screen under `at`. */
+function inLines(all) {
+  const lines = [];
+  for (const one of all.filter(({ at }) => at.width > 0 && at.height > 0)) {
+    const y = middle(one.at);
+    const line = lines.find((its) => {
+      const { top, bottom } = around(its.map(({ at }) => at));
+      return y > top && y < bottom;
+    });
+    if (line) line.push(one);
+    else lines.push([one]);
+  }
+  return lines;
+}
+
+/** Whether a line comes back to where it began, more or less. */
+function isRing(points, size) {
+  const steps = points.slice(1).map(([x, y], i) => hypot(x - points[i][0], y - points[i][1]));
+  const long = steps.reduce((a, b) => a + b, 0);
+  const [[ax, ay], [bx, by]] = [points[0], points.at(-1)];
+  const round = size.width + size.height;
+  return long > round * 1.15 && hypot(ax - bx, ay - by) < round * 0.35;
+}
+
+const overlap = (a, b) => max(0, min(a.right, b.right) - max(a.left, b.left));
+
+/** The words of one line that a flat stroke is under or through. */
+function onLine(lines, size) {
+  const y = middle(size);
+  const near = lines.filter((line) => {
+    const { top, bottom, height } = around(line.map(({ at }) => at));
+    return size.height < height * 0.7 && y > top + height * 0.2 && y < bottom + height * 0.4;
+  });
+  const far = (line) => Math.abs(around(line.map(({ at }) => at)).bottom - y);
+  const [line] = near.sort((a, b) => far(a) - far(b));
+  return (line || []).filter(({ at }) => overlap(at, size) > min(at.width, size.width) * 0.5);
+}
+
+/**
+ * The words that a stroke is on, as `{ start, end }`, or null when it is a picture: an arrow, a sketch, or a ring round
+ * more than one line. `words` are those near it, each with its place in the text and `at`, where it is on the screen.
+ */
+export function wordsUnder(points, words) {
+  if (points.length < 2) return null;
+  const size = around(points.map(([x, y]) => box(x, y, x, y)));
+  const lines = inLines(words);
+  const isFlat = size.width > 8 && size.height < size.width / 2;
+  let on = isFlat ? onLine(lines, size) : [];
+  if (on.length === 0 && isRing(points, size)) {
+    const isIn = ({ at }) => overlap(at, size) > at.width * 0.6 && middle(at) > size.top && middle(at) < size.bottom;
+    const found = lines.map((line) => line.filter(isIn)).filter((line) => line.length > 0);
+    on = found.length === 1 ? found[0] : [];
+  }
+  if (on.length === 0) return null;
+  return { start: min(...on.map((one) => one.start)), end: max(...on.map((one) => one.end)) };
+}
+
+/** The boxes that some words have on the screen, one for each line they fall on. */
+export function boxesOf(doc, el, start, end) {
+  const [from, to] = [spotAt(el, start + 1), spotAt(el, end)];
+  if (!from || !to || !doc.createRange) return [];
+  const range = doc.createRange();
+  range.setStart(from.node, max(0, from.offset - 1));
+  range.setEnd(to.node, to.offset);
+  // Around a word in bold there is a box for the word and one for the bold, so only the text itself is measured.
+  const all = piecesOf(el)
+    .filter(({ node }) => range.intersectsNode(node))
+    .flatMap(({ node }) => {
+      const part = doc.createRange();
+      part.setStart(node, node === from.node ? max(0, from.offset - 1) : 0);
+      part.setEnd(node, node === to.node ? to.offset : node.textContent.length);
+      return [...part.getClientRects()];
+    });
+  return inLines(all.map((at) => ({ at }))).map((line) => around(line.map(({ at }) => at)));
+}
+
+/**
+ * Where the points of a line go when its words have another box. `was` is the box they had, in the measure of the points,
+ * and `size` that measure in pixels. What sticks out on the left and right keeps its width, however long the words are.
+ */
+export function stretch(points, was, size, now) {
+  const [left, top, width, height] = was;
+  const by = now.height / (height * size.height);
+  return points.map(([x, y]) => {
+    const [out, over] = [min(0, x - left), max(0, x - left - width)];
+    const inside = (x - left - out - over) / width;
+    return [
+      now.left + inside * now.width + (out + over) * size.width * by,
+      now.top + ((y - top) / height) * now.height,
+    ];
+  });
+}
+
+const held = new WeakMap();
+let watcher = null;
+
+function draw(doc, el, drawings) {
+  let svg = [...el.children].find((one) => one.classList.contains('tk-word-ink'));
+  if (!svg) {
+    svg = doc.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'tk-word-ink');
+    svg.setAttribute('aria-hidden', 'true');
+    el.append(svg);
+    el.classList.add('has-word-ink');
+  }
+  svg.textContent = '';
+  const at = el.getBoundingClientRect();
+  // The page can be zoomed, and then what is measured is not what is drawn in.
+  const zoom = at.width / el.offsetWidth || 1;
+  const [dx, dy] = [el.scrollLeft - el.clientLeft, el.scrollTop - el.clientTop];
+  for (const { id, start, end, box: was, lines } of drawings) {
+    for (const now of boxesOf(doc, el, start, end)) {
+      const [left, top] = [(now.left - at.left) / zoom + dx, (now.top - at.top) / zoom + dy];
+      const here = box(left, top, left + now.width / zoom, top + now.height / zoom);
+      for (const { points, color, width, size } of lines) {
+        const line = doc.createElementNS(SVG, 'polyline');
+        const to = stretch(points, was, size, here);
+        line.setAttribute('points', to.map((xy) => xy.map((n) => n.toFixed(1)).join(',')).join(' '));
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', String(width));
+        line.dataset.drawing = id;
+        svg.append(line);
+      }
+    }
+  }
+}
+
+/** Draws the drawings that are on the words of `el`, and draws them again whenever the words get another width. */
+export function drawWordInk(doc, el, drawings) {
+  if (!doc.createRange || (drawings.length === 0 && !held.has(el))) return;
+  held.set(el, () => draw(doc, el, drawings));
+  held.get(el)();
+  watcher ??=
+    globalThis.ResizeObserver && new ResizeObserver((all) => all.forEach(({ target }) => held.get(target)?.()));
+  watcher?.observe(el);
+}
+
+/** The lines of a drawing as they are needed here. */
+export function linesOf(strokes, drawing) {
+  return strokes
+    .filter((one) => one.ink_node_id === drawing && !one.deleted_at)
+    .sort((a, b) => a.seq - b.seq || (a.stroke_id < b.stroke_id ? -1 : 1))
+    .map(({ path_json: path, color, width, ref_w: w, ref_h: h }) => ({
+      points: typeof path === 'string' ? JSON.parse(path) : path,
+      size: { width: w || 1, height: h || 1 },
+      color,
+      width,
+    }));
+}

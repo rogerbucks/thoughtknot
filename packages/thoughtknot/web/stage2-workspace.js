@@ -11,7 +11,6 @@ import {
 } from './focus-filter.js';
 import {
   bindInkSurfacePointers,
-  commitObjectInk,
   createGlobalInkController,
   fetchInkForTarget,
   renderWorkspaceInk,
@@ -32,6 +31,7 @@ import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere,
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
+import { looseInk, placeOnWords, saveInk } from './note-screen-ink.js';
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
@@ -140,10 +140,11 @@ function renderStage(ctx) {
     visible: eff.layout_mode === 'spatial' && trail.length > 1,
     onPanTo: (pt) => setStatus(`Moved to ${pt.x}, ${pt.y}.`),
   });
+  const inkStrokes = looseInk(local);
   const inkSummary = renderWorkspaceInk({
     doc,
     ui,
-    local,
+    local: { ...local, inkStrokes },
     activeNode,
     eff,
     childPlacements,
@@ -170,7 +171,7 @@ function renderStage(ctx) {
     nodesById,
     placementsByParent,
     edges: local.edges,
-    inkStrokes: local.inkStrokes,
+    inkStrokes,
     inkVisible: Boolean(inkSummary.globalVisible && inkSummary.containerVisible),
     activeZone: ctx.getZone(),
     overridesByContainer: local.activeOverride ? new Map([[activeNode.id, local.activeOverride]]) : new Map(),
@@ -325,11 +326,8 @@ export function createStage2Workspace({
   };
   ctx.screen = createNoteScreen(ctx, hostEl, host);
   ctx.inkController = createGlobalInkController({
-    onCommitStroke: (p) =>
-      ctx
-        .asStep(() => commitObjectInk(ctx.api, ctx.coreBase(), p))
-        .then(() => loadStage(ctx))
-        .catch((err) => ctx.setStatus(`The drawing was not saved: ${err.message}`)),
+    onCommitStroke: (p) => saveInk(ctx, p),
+    placeOnWords: (points) => placeOnWords(ctx, points),
   });
   bindInkSurfacePointers({
     surfaceEl: ui.stageBody,
