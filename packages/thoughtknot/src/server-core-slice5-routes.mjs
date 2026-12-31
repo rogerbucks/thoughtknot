@@ -10,7 +10,9 @@ import {
   listExternalRefs,
   resolveNodeAltitude,
 } from './core-repo-slice5.mjs';
+import { countWaiting } from './core-repo-timeline-cues.mjs';
 import {
+  changeTimelineCues,
   createTimelineCue,
   createTimelineTrack,
   deleteTimelineCue,
@@ -31,10 +33,11 @@ import { readJsonBody, sendJson } from './server-static.mjs';
 
 async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, actorCtxFrom, requireExpectedRev }) {
   if (rest === '/timelines' && method === 'GET') {
+    const waiting = countWaiting(studioDb);
     const timelines = listTimelineTracks(studioDb, {
       containerId: url.searchParams.get('container_id'),
       limit: url.searchParams.get('limit'),
-    });
+    }).map((track) => ({ ...track, waiting: waiting.get(track.id) ?? 0 }));
     return (void sendJson(res, 200, { count: timelines.length, timelines }), true);
   }
   if (rest === '/timelines' && method === 'POST') {
@@ -81,6 +84,11 @@ async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, act
     if (!isPlainObject(body)) throw new Refusal('schema', 'Timeline cue payload must be a JSON object.');
     const cue = createTimelineCue(studioDb, body, actorCtxFrom(req, body));
     return (void sendJson(res, 201, { cue }), true);
+  }
+  if (rest === '/timeline-cues/change' && method === 'POST') {
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Timeline cue payload must be a JSON object.');
+    return (void sendJson(res, 200, changeTimelineCues(studioDb, body, actorCtxFrom(req, body))), true);
   }
   const cm = /^\/timeline-cues\/([^/]+)$/.exec(rest);
   if (cm && method === 'PATCH') {

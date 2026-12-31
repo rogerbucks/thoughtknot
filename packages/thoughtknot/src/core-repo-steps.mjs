@@ -96,6 +96,17 @@ function sizeWords(rows) {
   return isMini(props.after) ? 'Minimised' : 'Showed in full';
 }
 
+/** Moments and what the playhead runs on are kept beside the note, under the name of the timeline (#3345). */
+const isTimeline = (db, r) =>
+  r.table_name.startsWith('timeline') ||
+  (r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === 'app:timeline');
+
+function timelineWords(rows, row) {
+  const track = rows.find((r) => r.table_name === 'timeline_tracks' && r.op !== 'update');
+  if (track) return [track.op === 'insert' ? 'Added a timeline to' : 'Took the timeline off', track];
+  return ['Changed the timeline of', row];
+}
+
 function describeRows(db, rows) {
   const find = (table, op) => rows.find((r) => r.table_name === table && r.op === op);
   const entry = rows[0].tx_id;
@@ -148,8 +159,18 @@ function describeRows(db, rows) {
   ].find(([row]) => row);
   if (known) return [known[1], known[0]];
   const [row] = rows;
-  if (row.table_name.startsWith('timeline')) return ['Changed the timeline of', row];
+  const effect = rows.find((r) => isTimeline(db, r));
+  if (effect) return timelineWords(rows, effect);
   return [row.table_name === 'view_overrides' ? 'Changed a view of' : 'Changed', row];
+}
+
+/** A row that is gone, from the entry that took it off. An entry that only changed it has the changed fields alone. */
+function wasRow(db, row) {
+  const taken = db.prepare(
+    "SELECT * FROM revisions WHERE table_name = ? AND record_id = ? AND op = 'delete' ORDER BY rev_id DESC LIMIT 1",
+  );
+  const whole = row.op === 'update' ? taken.get(row.table_name, row.record_id) : row;
+  return whole && (diffOf(whole)?.[0]?.before || JSON.parse(whole.diff_json));
 }
 
 /** The note that a row belongs to. A drawing is named after what it is drawn on. */
@@ -161,7 +182,11 @@ function nodeOf(db, row) {
     const field = readRow(db, 'fields', row.record_id);
     return field && { ...field, title: field.name };
   }
-  const kept = readRow(db, row.table_name, row.record_id) || diffOf(row)?.[0]?.before;
+  const kept = readRow(db, row.table_name, row.record_id) || wasRow(db, row);
+  // An effect is on an item, and the change is named after the note that has the timeline.
+  if (row.table_name === 'timeline_cues') {
+    return readRow(db, 'nodes', readRow(db, 'timeline_tracks', kept?.track_id)?.container_id);
+  }
   return drawnOn(db, readRow(db, 'nodes', kept?.[TABLES[row.table_name].node]));
 }
 
@@ -181,7 +206,8 @@ export function describeEntry(db, rows) {
   const node = nodeOf(db, row);
   const main = new Set(rows.filter((r) => r.table_name === row.table_name && r.op === row.op).map((r) => r.record_id));
   // How many made room for it is not worth saying.
-  const isOne = ['ink_strokes', 'spans'].includes(row.table_name) || (verb === 'Moved' && isOrder(rows));
+  const isOne =
+    ['ink_strokes', 'spans', 'timeline_cues'].includes(row.table_name) || (verb === 'Moved' && isOrder(rows));
   const others = row.op && !isOne && main.size > 1 ? ` and ${main.size - 1} more` : '';
   const title = (text) => `"${text || 'Untitled'}"`;
   // Both names, so that it still reads right after it was undone and the note has its first name again.
