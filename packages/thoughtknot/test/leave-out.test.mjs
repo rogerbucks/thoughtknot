@@ -111,6 +111,42 @@ test('a total of what is in a note counts only what the AI may see, also in its 
   }
   assert.ok(seen >= 3, 'the total is there to be found');
   assert.match((await call('thoughtknot_core_request', { path: '/nodes/shed' })).text, /100\.25/);
+
+  // The answer to a change comes from the tables themselves, where the total has everything in it.
+  const change = async (method, at, body, opts) =>
+    (await call('thoughtknot_core_request', { method, path: at, body }, opts)).text;
+  const rev = () => repo.getNode('shed').rev;
+  const sum = (formula) => ({ changes: [{ node_id: 'shed', expected_rev: rev(), set: { [total]: formula } }] });
+  assert.match(await change('POST', '/fields/values', sum('=SUM(inside [Fee])+0'), {}), /7100\.75/);
+  const own = await change('POST', '/fields/values', sum('=SUM(inside [Fee])'));
+  assert.match(own, /100\.25/);
+  const answers = [
+    own,
+    await change('PATCH', '/nodes/shed', { expected_rev: rev(), patch: { title: 'New shed' } }),
+    await change('POST', '/snapshots', { root_node_id: 'shed' }),
+    await change('DELETE', '/nodes/shed', { expected_rev: rev() }),
+  ];
+  for (const text of answers) assert.doesNotMatch(text, /7100\.75|7000\.5|Quokka/);
+  assert.match(answers[1], /New shed/);
+});
+
+test('a note keeps everything that it says itself, so that saving it again loses nothing', async (t) => {
+  const { dir, repo, researchDb, call } = start(t);
+  const window_pass = windowPass(path.join(dir, 'config'));
+  const record = { id: 'hose', name: 'Hose', topic: 'garden', related: ['lease', 'plain'], rank: 3, see: 'lease' };
+  await call('thoughtknot_app_save', { collection: 'items', record }, {});
+  const content = JSON.stringify({ body: 'keepme', see: 'lease' });
+  researchDb.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'plain'").run(content);
+  for (const pass of [{}, { window_pass }]) {
+    const { result } = await call('thoughtknot_get', { collection: 'items', id: 'hose', ...pass });
+    const { related, rank, see } = result.structuredContent.record;
+    assert.deepEqual({ related, rank, see }, { related: record.related, rank: 3, see: 'lease' });
+    const node = await call('thoughtknot_core_request', { path: '/nodes/plain', ...pass });
+    assert.equal(node.result.structuredContent.data.node.content_json, content);
+    const body = { expected_rev: repo.getNode('plain').rev, patch: { title: `Plain ${pass.window_pass ? 1 : 2}` } };
+    const saved = await call('thoughtknot_core_request', { method: 'PATCH', path: '/nodes/plain', body, ...pass });
+    assert.equal(saved.result.structuredContent.data.node.content_json, repo.getNode('plain').content_json);
+  }
 });
 
 test('the answer to a change says only that it is done when a finance title would be in it', async (t) => {
@@ -150,6 +186,10 @@ test("the app's own window beside such an AI works, and has no finance in it", a
   assert.match((await core('/nodes/park', { method: 'PATCH', body })).text, /"ok":true/);
   assert.equal(repo.getNode('park').title, 'Car park contracts');
   assert.match((await click('thoughtknot_app_language', {})).text, /language/);
+  // "Car" is also in the words of another note, and a frozen copy with the car in it still says nothing of it.
+  repo.createPlacement({ id: 'car-in', parent_id: 'everything', child_id: 'car', order_idx: 5 });
+  const frozen = await core('/snapshots', { method: 'POST', body: { root_node_id: 'everything' } });
+  assert.doesNotMatch(frozen.text, /"car\W/i);
 
   const before = ['lease', 'car', 'old-lease'].map((id) => repo.getNode(id, { includeDeleted: true }));
   for (const [name, args] of [

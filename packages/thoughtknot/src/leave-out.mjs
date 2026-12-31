@@ -1,6 +1,7 @@
 // Runs one tool call of an AI that may not have a kind of work, such as Finance (#3584). Reading goes through a view of
 // the database without it. A change goes to the database itself, where the records that are left out can't be touched, and
 // its answer is looked through before the AI gets it.
+import { FORMULAS } from '../web/field-cells.js';
 import { FINANCE_SUMS, ONLY_FOR_THE_WINDOW, TYPES_BY_JOB, kindOfWork } from './ai-tool-jobs.mjs';
 import { endWith } from './answer-lines.mjs';
 import { NOT_THERE, guardChanges, hideBehindViews, isTextOf, readRefs, readTitles } from './leave-out-views.mjs';
@@ -36,18 +37,43 @@ function namesIn(value, found = new Set()) {
   return found;
 }
 
-/** The number of a row, and how rare a word is, count what is left out too. */
-const COUNTS_ALL = ['rowid', 'rank'];
+/** The number of a row, and how rare a word is, count what is left out too. A note can have a value with such a name. */
+const isCount = (row, key) =>
+  (key === 'rowid' && Object.keys(row)[0] === key) || (key === 'rank' && Object.hasOwn(row, 'snippet'));
 
-/** An answer without the ids of what is left out: another record can still name one. */
-function withoutRefs(value, refs) {
-  const names = (text) => typeof text === 'string' && !/\s/.test(text) && text.split(PARTS).some((p) => refs.has(p));
-  const isOut = (one) => typeof one === 'string' && (refs.has(one) || names(one));
-  if (isOut(value)) return null;
-  if (Array.isArray(value)) return value.filter((one) => !isOut(one)).map((one) => withoutRefs(one, refs));
+function withoutCounts(value) {
+  if (Array.isArray(value)) return value.map(withoutCounts);
   if (!isPlainObject(value)) return value;
-  const kept = Object.entries(value).filter(([key]) => !isOut(key) && !COUNTS_ALL.includes(key));
-  return Object.fromEntries(kept.map(([key, one]) => [key, withoutRefs(one, refs)]));
+  const kept = Object.entries(value).filter(([key]) => !isCount(value, key));
+  return Object.fromEntries(kept.map(([key, one]) => [key, withoutCounts(one)]));
+}
+
+/** What a note says itself. An id in there is the note's own words, and doesn't say what it is the id of. */
+const OWN_WORDS = ['content_json', 'properties_json', 'content', 'properties'];
+const parsed = (text) => {
+  if (!/^[[{]/.test(text)) return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+/** Whether `isIt` is true for any part of an answer, also inside a text that is JSON. `skip` is for what isn't looked at. */
+function hasPart(value, isIt, skip) {
+  const one = typeof value === 'string' ? parsed(value) : value;
+  if (isIt(one)) return true;
+  if (!one || typeof one !== 'object') return false;
+  return Object.entries(one).some(([key, each]) => !skip(key, each) && hasPart(each, isIt, skip));
+}
+
+/** The notes in the answer to a change, as this AI would read them. Their totals were worked out with everything in them. */
+function asSeen(value, find) {
+  if (Array.isArray(value)) return value.map((one) => asSeen(one, find));
+  if (!isPlainObject(value)) return value;
+  const own = typeof value.id === 'string' && Object.hasOwn(value, 'properties_json') ? find.get(value.id) : null;
+  return own
+    ? { ...value, ...own }
+    : Object.fromEntries(Object.entries(value).map(([k, one]) => [k, asSeen(one, find)]));
 }
 
 /** For a change that names something left out. The tool says in its own words that it isn't there, before it writes. */
@@ -94,44 +120,71 @@ async function onItsOwn({ studioDb, vaultRoot, readonly, prepare }, run) {
   }
 }
 
+/** The answer to a change, or null when it tells something of what is left out. */
+function checked(answer, { refs, titles, db, said, fromView }) {
+  const isSeen = (_key, one) => fromView.has(one);
+  if (
+    hasPart(
+      answer,
+      (one) => refs.has(one),
+      (key, one) => OWN_WORDS.includes(key) || isSeen(key, one),
+    )
+  )
+    return null;
+  // A title such as "Car" is also in the words of other notes, and then it tells nothing.
+  const inText = (text) => (title) => text.includes(title) && !said.includes(title) && !isTextOf(db, title);
+  if (hasPart(answer, (one) => typeof one === 'string' && titles.some(inText(one)), isSeen)) return null;
+  const find = db.prepare('SELECT properties_json, content_json FROM nodes WHERE id = ?');
+  const seen = [];
+  const next = asSeen(answer, { get: (id) => (seen.push(find.get(id)), seen.at(-1)) });
+  // A total anywhere else, such as in a frozen copy.
+  const isShown = (key, one) => isSeen(key, one) || seen.some((row) => row && Object.values(row).includes(one));
+  return hasPart(next, (one) => isPlainObject(one) && Object.hasOwn(one, FORMULAS), isShown) ? null : next;
+}
+
 /**
  * `call(tools)` runs the message with the store and coordinator that it is given. For a change it also gets `withView`, to
- * read what else the answer says. The answer to a change never says more than that it is done when it has a name of
- * something that is left out in it. `isWindow` is for the app's own window, which has more tools.
+ * read what else the answer says. The answer to a change never says more than that it is done when it tells something of
+ * what is left out. `finish` gets each answer last. `isWindow` is for the app's own window, which has more tools.
  */
-export async function answerWithout({ msg, leaveOut, studioDb, vaultRoot, isReadOnly = false, isWindow, call }) {
+export async function answerWithout({
+  msg,
+  leaveOut,
+  studioDb,
+  vaultRoot,
+  isReadOnly = false,
+  isWindow,
+  call,
+  finish = (_db, answer) => answer,
+}) {
   const args = msg.params?.arguments ?? {};
   const action = actionOf(msg.params?.name, args, { leaveOut, isWindow });
   if (!action || !leaveOut.every((job) => CAN_LEAVE_OUT.includes(job))) return answerOf(msg, NOT_NOW, true);
-  const asked = namesIn(args);
   const at = { studioDb, vaultRoot };
   const view = (own) => {
     hideBehindViews(own.db, leaveOut);
     own.writeImmediate = writeNothing(own.db);
   };
   const withView = (run) => onItsOwn({ ...at, readonly: true, prepare: view }, run);
-  const read = () =>
-    withView(async (tools) => {
-      const refs = readRefs(tools.db);
-      // What was asked for is said back in the same way as for something that isn't there.
-      for (const name of asked) refs.delete(name);
-      return withoutRefs(await call(tools, { isReading: true }), refs);
-    });
+  const read = () => withView(async (tools) => withoutCounts(finish(tools.db, await call(tools, { isReading: true }))));
   if (action === 'read') return read();
   return onItsOwn({ ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut) }, async (tools) => {
     const refs = readRefs(tools.db);
     // The tool itself then says that it isn't there, in its own words.
-    if ([...asked].some((name) => refs.has(name))) return read();
-    const said = JSON.stringify(args);
-    const titles = readTitles(tools.db).filter((title) => !said.includes(JSON.stringify(title).slice(1, -1)));
-    const answer = await call(tools, { isReading: false, withView });
-    const text = JSON.stringify(answer);
-    const told = titles.filter((title) => text.includes(JSON.stringify(title).slice(1, -1)));
-    // A title such as "Car" is also in the words of other notes, and then it tells nothing.
-    const tells = told.length > 0 && (await withView(({ db }) => told.some((title) => !isTextOf(db, title))));
-    if (!tells) return withoutRefs(answer, refs);
+    if ([...namesIn(args)].some((name) => refs.has(name))) return read();
+    const fromView = new Set();
+    const readMore = async (run) => {
+      const found = await withView(run);
+      if (found && typeof found === 'object') fromView.add(found);
+      return found;
+    };
+    const answer = await call(tools, { isReading: false, withView: readMore });
+    const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
     const isError = Boolean(answer?.error || answer?.result?.isError);
-    return answerOf(msg, isError ? 'That was not done.' : 'Done.', isError);
+    return withView(({ db }) => {
+      const next = checked(answer, { ...about, db });
+      return next ? withoutCounts(finish(db, next)) : answerOf(msg, isError ? 'That was not done.' : 'Done.', isError);
+    });
   });
 }
 

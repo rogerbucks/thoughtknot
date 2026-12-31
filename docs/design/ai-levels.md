@@ -89,14 +89,14 @@ ask or no. The strictest of these counts:
   hidden behind a view without those rows (`src/leave-out-views.mjs`). A new table is empty there until it has a line in `ROWS`.
   What hangs on a finance record goes with it: comments, versions, drawings, links, parts that are in nothing else, and frozen
   copies that hold it.
-- **A change can't touch one.** The database refuses it on that connection. If the answer would still have a finance title in it, it
-  says only "Done."
+- **A change can't touch one.** The database refuses it on that connection. If the answer would still tell something of
+  one, it says only "Done." Totals in that answer are the ones without finance.
 - **The app's own window in Antigravity** shows and saves everything else in the same way, until the user allows finance for that
   AI.
 - **A total in a note** that counts a finance record is worked out again without it. Older versions and frozen copies with a
   formula in them are left out, and a search doesn't find that note by its words.
-- **What it can still tell:** that an id is taken, when it tries to use that id for a new note, and gaps in the numbers of the
-  history.
+- **What it can still tell:** that an id is taken, when it tries to use that id for a new note, an id that an ordinary note names in
+  its own words, and gaps in the numbers of the history. Taking such an id out of the note would lose it at the next save.
 - _(Not built)_ The Finance mark on a topic. Until then only the four types count, so nothing says "finance topic" yet.
 - A watcher may still match on the name and maker of an asset, and never says its value.
 - An AI can't see or change the mark.

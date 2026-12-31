@@ -313,10 +313,9 @@ export function createStudioMcpHandler({
         // Some changes are answered with everything that is there now.
         if (withView)
           forAssistant.collectSnapshot = (topic) => withView((t) => actingFor(t, true).collectSnapshot(topic));
-        const answer = await handleMcpRequest(msg, { ...forAssistant, forAssistant }, loadBridgeJs, { givenName });
-        const { db } = activeCoordinator.researchDb;
-        return freshAnswers(coordinator.researchDb.db, hideDeletedFields(db, answer));
+        return handleMcpRequest(msg, { ...forAssistant, forAssistant }, loadBridgeJs, { givenName });
       },
+      finish: (db, answer) => freshAnswers(db, hideDeletedFields(activeCoordinator.researchDb.db, answer)),
     });
   /**
    * `isSignedIn` is for the local page, whose user has signed in, so it needs no pass. `leaveOut` names the kinds of work
