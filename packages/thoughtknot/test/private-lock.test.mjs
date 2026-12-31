@@ -10,6 +10,7 @@ import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from '../web/private-lock.js';
+import { unsavedIn } from '../web/unsaved-words.js';
 
 /** Just enough of a page: elements with children, listeners and dialogs. */
 function makeEl(tag) {
@@ -87,12 +88,16 @@ test('words from Research that could not be saved are shown before the page star
   const [dialog] = view.document.body.children;
   assert.equal(dialog.open, true);
   assert.equal(dialog.children.find(({ tag }) => tag === 'textarea').value, 'Water the beans\n\nOrder seeds');
+  let stopped = 0;
+  dialog.heard.cancel({ preventDefault: () => (stopped += 1) });
+  dialog.heard.keydown({ key: 'Escape', preventDefault: () => (stopped += 1) });
+  assert.equal(stopped, 2, 'Escape does not throw the words away');
   dialog.children.at(-1).children[0].onclick();
   await rest();
   assert.equal(view.reloads, 1);
 });
 
-test('in Research it waits until the user is done, and going back to an open vault calls it off', async () => {
+test('in Research it waits until the user is done, and opening the vault again calls it off', async () => {
   const view = makeView();
   let isPrivate = false;
   let isBusy = true;
@@ -101,12 +106,11 @@ test('in Research it waits until the user is done, and going back to an open vau
   notes.tell({ unlocked: false });
   await rest(30);
   assert.deepEqual([view.shown().length, view.reloads], [2, 0], 'what is typed in Research stays');
-  isPrivate = true;
-  await rest(20);
   notes.tell({ unlocked: true });
   isBusy = false;
   await rest(20);
   assert.equal(view.reloads, 0, 'the vault is open again');
+  isPrivate = true;
   notes.tell({ unlocked: false });
   await rest();
   assert.equal(view.reloads, 1, 'a second lock counts as the first did');
@@ -145,6 +149,32 @@ test('what counts as being at work: a save, the panel, words that are not saved,
   doc.activeElement = { matches: () => false };
   doc.querySelector = () => ({});
   assert.equal(isAtWork(), true);
+});
+
+test('words not saved in one vault are never listed with those of the other', () => {
+  const [research, own] = ['/api/core/research/', '/api/core/private/'];
+  const local = {
+    unsaved: new Map([
+      [`${research}diary`, { title: 'Digging' }],
+      [`${own}diary`, { title: 'Private title' }],
+    ]),
+    fieldDrafts: new Map([
+      [`${research}diary/cost`, { text: '12 or so' }],
+      [`${own}diary/cost`, { text: 'Private cost' }],
+    ]),
+    formulaDrafts: new Map([
+      [`${research}diary/total`, '=cost *'],
+      [`${research}diary/none`, '='],
+    ]),
+  };
+  assert.deepEqual(unsavedIn(local, research), ['Digging', '12 or so', '=cost *']);
+  local.drafts = new Map([
+    [`${research}new-diary`, 'How deep?'],
+    [`${research}answer-c1`, ' '],
+    [`${own}new-diary`, 'Private comment'],
+  ]);
+  assert.deepEqual(unsavedIn(local, research).at(-1), 'How deep?');
+  assert.deepEqual(unsavedIn(local, own), ['Private title', 'Private cost', 'Private comment']);
 });
 
 test('the recovery key stays until its dialog is closed, and a browser that keeps nothing still starts again', async () => {
@@ -189,7 +219,10 @@ test('the browser app tells it of every read, change and end, and clears Private
     app,
     /selectedReviewRecord = null;\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,
   );
-  assert.match(app, /publisherWrap\?\.replaceChildren\(\);\s+stage2Workspace\?\.load\(\);/);
+  assert.match(
+    app,
+    /publisherWrap\?\.replaceChildren\(\);\s+void Promise\.allSettled\(\[isLoaded, stage2Workspace\?\.load\(\)\]\)/,
+  );
 });
 
 test('open pages hear of it once, by a press and when the vault locks by itself', async (t) => {

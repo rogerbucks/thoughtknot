@@ -64,7 +64,7 @@ export function keepPrivateIn({
     },
     /** What the server says about the vault. */
     tell({ unlocked }) {
-      if (unlocked && why === 'locked' && isPrivateOpen()) why = null;
+      if (unlocked && why === 'locked') why = null;
       if (isInPage && !unlocked) why ??= 'locked';
       check();
     },
@@ -98,6 +98,9 @@ function showWords(doc, words) {
     box,
     foot,
   );
+  // Escape is pressed easily when a dialog appears by itself, and the words would be gone.
+  dialog.addEventListener('cancel', (ev) => ev.preventDefault());
+  dialog.addEventListener('keydown', (ev) => ev.key === 'Escape' && ev.preventDefault());
   doc.body.append(dialog);
   dialog.showModal();
   box.select();

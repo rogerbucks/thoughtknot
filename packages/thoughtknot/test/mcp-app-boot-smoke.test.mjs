@@ -595,10 +595,13 @@ async function bootWebApp(indexHtml, respond) {
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
+  ctx.collectTopicContainers = () => [];
+  ctx.renderContainersAndNarrativesSection = () => {};
   ctx.startShell = () => {};
   ctx.createStage2Workspace = (options) => {
     seen.options = options;
-    return { openSlashPalette() {}, render() {}, hide() {} };
+    seen.workspace = { openSlashPalette() {}, render() {}, hide() {} };
+    return seen.workspace;
   };
   ctx.keepState = (state) => {
     seen.state = state;
@@ -621,6 +624,30 @@ test('in the browser app, a check refreshes the copies the other screens save fr
   Object.assign(state, { activeTopic: 'garden', researchScope: 'garden', items: [{ id: 'it1', rev: 1 }] });
   await options.host.onChecked();
   assert.equal(state.items[0].rev, 2);
+});
+
+test('leaving Private for Research loads the notes again, and their details do not stay on the other screens', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId, state, options, workspace } = await bootWebApp(indexHtml, async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ records: [] }),
+  }));
+  let loads = 0;
+  workspace.load = async () => {
+    loads += 1;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    options.inspectorEl.textContent = 'From the notes';
+  };
+  Object.assign(state, { zone: 'private', surface: 'research', selectedReviewRecord: { id: 'p1' } });
+  Object.assign(byId.get('search-input'), { value: 'a private word' });
+  byId.get('zone-select').value = 'research';
+  byId.get('zone-select').onchange();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(loads, 1);
+  assert.equal(state.selectedReviewRecord, null);
+  assert.equal(byId.get('search-input').value, '');
+  assert.notEqual(options.inspectorEl.textContent, 'From the notes');
 });
 
 test('web/app.js boot path executes cleanly against web/index.html IDs with zero uncaught errors', async () => {

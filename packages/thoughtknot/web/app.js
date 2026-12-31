@@ -1536,8 +1536,11 @@ el.zoneSelect.onchange = () => {
   el.searchInput.value = '';
   el.searchResults.textContent = '';
   el.publisherWrap?.replaceChildren();
-  stage2Workspace?.load();
-  void isLoaded.then(() => syncPublisherView({ skipStage2Load: true }));
+  void Promise.allSettled([isLoaded, stage2Workspace?.load()]).then(() => {
+    syncPublisherView({ skipStage2Load: true });
+    // Notes put their own details in the panel, also when they are not on the screen.
+    if (state.surface !== 'stage2') renderInspector();
+  });
 };
 
 function promptTextDialog(opts) {
