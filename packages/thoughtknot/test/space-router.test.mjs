@@ -139,7 +139,7 @@ test('with more, every tool needs a workspace, and older names are refused', asy
 
 test('a change of access counts for the next message', async () => {
   const world = door();
-  const { id, secret } = world.connect({}, FIRST, A, B);
+  const { id, secret } = world.connect({}, A, B);
   const search = () => world.call(secret, 'thoughtknot_search_in', { query: 'x', in: A });
   assert.equal((await search()).isError, false);
   world.list = withLevelsOf(world.list, A, ['secure']);
@@ -179,7 +179,7 @@ test('each kind of work is checked, and a new workspace can only be read', async
 
 test('finance that comes along is left out, and tools that can not leave it out are not used', async () => {
   const world = door();
-  const { id, secret } = world.connect({}, A, B);
+  const { id, secret } = world.connect({}, FIRST, A, B);
   const search = (where = world) => where.call(secret, 'thoughtknot_search_in', { query: 'x', in: A });
   await search();
   assert.deepEqual(world.ran.at(-1).how, { givenName: 'Antigravity', leaveOut: ['finance'] });
