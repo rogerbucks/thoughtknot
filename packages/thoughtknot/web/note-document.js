@@ -15,7 +15,7 @@ const say = wordsFor('document', {
 const LEAST = 3;
 const KEPT = 'tk.document.contents';
 const ITEM = '[data-node-id]';
-const HEADINGS = `.tk-container-title, ${[1, 2, 3, 4, 5, 6].map((no) => `.tk-md-h${no}`).join(', ')}`;
+const HEADINGS = `.tk-container-title, .tk-g-head, ${[1, 2, 3, 4, 5, 6].map((no) => `.tk-md-h${no}`).join(', ')}`;
 
 /** Whether the list is open: as the user left it on this device, or open where there is room. */
 function isOpen(doc) {
@@ -37,12 +37,20 @@ function keepOpen(doc, open) {
   }
 }
 
+const isUnderField = ({ parentElement: body }) =>
+  body?.classList.contains('tk-container-body') &&
+  [...body.children].some((one) => one.classList.contains('tk-g-head'));
+const nameOf = (el) => (el.classList.contains('tk-g-head') ? el.querySelector('.tk-g-name') : el)?.textContent.trim();
+
 /** How deep a heading is: 1 for a group of the note, 2 for one in that, and headings in words below what they are in. */
 function depthOf(root, el) {
-  const isWords = !el.classList.contains('tk-container-title');
+  const isWords = !el.classList.contains('tk-container-title') && !el.classList.contains('tk-g-head');
   let deep = isWords ? Number(/tk-md-h(\d)/.exec(el.className)?.[1] ?? 1) : 0;
   for (let at = el.closest('.tk-container'); at && at !== root; at = at.parentElement?.closest('.tk-container'))
     deep += 1;
+  if (el.classList.contains('tk-g-head')) deep += 1;
+  // What stands under the heading of a field, such as a status, is one deeper.
+  else for (let at = el; at && at !== root; at = at.parentElement) if (isUnderField(at)) deep += 1;
   return Math.max(1, deep);
 }
 
@@ -66,11 +74,8 @@ export function headingsOf(root) {
   };
   // Not the lines of a box that is being typed in: a number there would become part of the words.
   const found = [...root.querySelectorAll(HEADINGS)]
-    .filter(
-      (el) =>
-        !el.closest('.tk-embed') && !el.classList.contains('tk-w-line') && isOnPage(el) && el.textContent.trim() !== '',
-    )
-    .map((el) => ({ el, name: el.textContent.trim(), deep: depthOf(root, el) }));
+    .filter((el) => !el.closest('.tk-embed') && !el.classList.contains('tk-w-line') && isOnPage(el) && nameOf(el))
+    .map((el) => ({ el, name: nameOf(el), deep: depthOf(root, el) }));
   const counts = [];
   // A step that is left out, such as a small heading right at the start, does not leave a nought in the number.
   const levels = [];
@@ -107,7 +112,7 @@ function drawContents(ctx, root, headings, hasNumbers) {
     b.onclick = () => {
       const isStill = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView?.({ block: 'start', behavior: isStill ? 'auto' : 'smooth' });
-      const item = el.closest(ITEM);
+      const item = el.querySelector('.tk-g-name')?.closest('button') ?? el.closest(ITEM);
       (el.tabIndex >= 0 ? el : item)?.focus?.({ preventScroll: true });
     };
     list.append(b);

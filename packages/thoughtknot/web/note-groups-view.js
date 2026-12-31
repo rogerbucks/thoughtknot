@@ -8,6 +8,7 @@ import { fieldsFor, isShort } from './note-fields-data.js';
 import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
 import { makeLanes, ownBody } from './note-lanes.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { keyIn } from './note-way.js';
 import { totalKind, totalOf, totalsFor } from './note-totals.js';
 
 const NOT_ALL = 'No total, because not all rows are loaded';
@@ -187,7 +188,7 @@ export function drawFoot(table, note, nodes) {
       ev.stopPropagation();
       if (ev.key === 'Escape') table.wrap.focus({ preventScroll: true });
       else if (ev.key === 'ArrowUp' && table.rows.length > 0) table.choose(table.rows.at(-1)[i + 1]);
-      else to[ev.key]?.focus();
+      else to[keyIn(ev.key, b)]?.focus();
     };
   }
   /** Goes from the last row down to the total of the same column. */
