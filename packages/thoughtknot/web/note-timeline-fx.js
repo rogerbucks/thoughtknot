@@ -5,6 +5,8 @@ import { cueTargetKey, evaluateTimelineAt, parseCueProps } from './timeline-engi
 
 const DIM = 0.25;
 const LARGEST = 3; // As far as A+ goes.
+/** Long enough to see each line of a drawing go by. */
+const timeFor = (lines) => Math.max(800, Math.min(2500, 500 + 250 * lines));
 const larger = (scale) => Math.max(scale, Math.min(LARGEST, Number((scale + 0.12).toFixed(2))));
 
 /**
@@ -52,13 +54,22 @@ export const EFFECTS = Object.freeze({
   dim: { name: 'Dim', does: 'dims', rows: () => [[0, 600, { opacity: DIM }]] },
   leave: { name: 'Disappear', does: 'disappears', rows: () => [[0, 800, { opacity: 0 }]] },
   draw: {
-    name: 'Draw the ink',
+    name: 'Draw on',
     does: 'has its ink drawn',
     needsInk: true,
-    rows: () => [
-      [0, 0, { stroke_progress: 0 }],
-      [0, 1500, { stroke_progress: 1 }],
-    ],
+    rows: (_now, lines) => [[0, timeFor(lines), { ink: { v: 1, kind: 'on' } }]],
+  },
+  rub: {
+    name: 'Rub out',
+    does: 'has its ink rubbed out',
+    needsInk: true,
+    rows: (_now, lines) => [[0, timeFor(lines), { ink: { v: 1, kind: 'off' } }]],
+  },
+  restyle: {
+    name: 'Restyle',
+    does: 'has its ink restyled',
+    needsInk: true,
+    rows: () => [[0, 1200, { ink: { v: 1, kind: 'style', color: 'pink', width: 2 } }]],
   },
 });
 
@@ -75,10 +86,10 @@ export const PACES = Object.freeze([
 export const lookAt = (cues, target, ms) =>
   evaluateTimelineAt(cues, ms).overrides.get(cueTargetKey({ target_node_id: target })) ?? {};
 
-/** The rows of a new effect, ready to be saved. */
-export function makeEffect({ track, cues }, name, target, at) {
+/** The rows of a new effect, ready to be saved. `lines` is how many lines of ink the item has. */
+export function makeEffect({ track, cues }, name, target, at, lines = 1) {
   const fx = { v: 1, id: newId('fx'), name };
-  return EFFECTS[name].rows(lookAt(cues, target, at)).map(([start, length, props]) => ({
+  return EFFECTS[name].rows(lookAt(cues, target, at), lines).map(([start, length, props]) => ({
     track_id: track.id,
     target_node_id: target,
     at_ms: at + start,
@@ -105,6 +116,7 @@ export function makeLook({ track, cues }, target, at, look) {
 }
 
 const strength = (n) => (n <= 0 ? 'hidden' : n < 1 ? 'dimmed' : 'shown');
+const INK_SAYS = Object.freeze({ on: 'ink drawn', off: 'ink rubbed out', style: 'ink restyled' });
 const SAYS = Object.freeze({
   opacity: strength,
   scale: (n) => (n === 1 ? 'normal size' : n > 1 ? 'bigger' : 'smaller'),
@@ -113,6 +125,7 @@ const SAYS = Object.freeze({
   dx: (_n, { dx, dy }) => (dx || dy ? 'moved' : 'in its place'),
   dy: (_n, { dx, dy }) => (dx || dy ? 'moved' : 'in its place'),
   stroke_progress: (n) => (n >= 1 ? 'ink drawn' : 'ink not drawn'),
+  ink: ({ kind }) => INK_SAYS[kind] ?? 'changed by a newer version',
   fill: (word) => (TINTS[word] ? TINTS[word].toLowerCase() : 'no tint'),
 });
 

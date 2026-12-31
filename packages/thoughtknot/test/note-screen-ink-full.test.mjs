@@ -121,6 +121,30 @@ test('the angle stays with the whole drawing, and one line of it has none', asyn
   assert.equal((await node()).turn, undefined, 'the drawing itself is as it was');
 });
 
+test('the handle turns it, a press on the handle does not, and Undo turns it back', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  const angle = () => fx.byKey('full-n-turn').value;
+  const drag = async (to, end = 'pointerup') => {
+    const [paper, handle] = [fx.find('tk-ink-paper'), fx.find('tk-ink-sheet').querySelector('.tk-ink-turn')];
+    paper.dispatch('pointerdown', { ...at(50, 60), target: handle });
+    paper.dispatch('pointermove', at(...to));
+    paper.dispatch(end, at(...to));
+    await rest();
+  };
+  await drag([52, 60]);
+  assert.deepEqual([angle(), (await fx.lines())[0].rev], ['0', 1]);
+  // The line lies flat with its middle at 50, so from below it to the left of it is a quarter turn to the right.
+  await drag([-20, 1], 'pointercancel');
+  assert.deepEqual([angle(), (await fx.lines())[0].rev], ['0', 1]);
+  await drag([-20, 1]);
+  assert.equal(angle(), '90');
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(angle(), '0');
+});
+
 test('the arrow keys move it by one pixel, and going back saves that', async (t) => {
   const fx = await open(t);
   await fx.press('ink-full');

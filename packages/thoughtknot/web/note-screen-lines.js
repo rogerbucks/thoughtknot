@@ -4,8 +4,9 @@
 
 import { ledPast, linesBetween, linesQuickly, routeLines } from './canvas-lines.js';
 import { MOST_PLACES, pairsOf } from './canvas-links.js';
-import { canvasOf, spotOf, whenPlaced } from './item-place.js';
+import { canvasOf, linesOnMap, spotOf, whenPlaced } from './item-place.js';
 import { optionsOf, setOptions } from './note-options.js';
+import { holdView } from './note-screen-canvas.js';
 import { idIn, slotsOf } from './note-screen-map.js';
 import { isLink } from './note-screen-used.js';
 
@@ -91,6 +92,20 @@ function paint(ctx, now, pairs, lines) {
   listen(ctx, svg);
 }
 
+/** Gives the canvas room for lines that go past its items, and fills an open panel again. Nothing moves under a drag. */
+function drawn(ctx, now, found) {
+  giveRoom(ctx, now, found);
+  ctx.lines.changed();
+}
+
+function giveRoom(ctx, now, found) {
+  const reach = [...found.values()].map(({ points }) => {
+    const [xs, ys] = [0, 1].map((n) => points.map((at) => at[n]));
+    return { l: min(...xs), r: max(...xs), t: min(...ys), b: max(...ys) };
+  });
+  if (!ctx.local.linesMoved && linesOnMap(now.canvas, reach)) holdView(ctx);
+}
+
 /** Finds the way of every line, and draws them. What was found is kept for as long as nothing moves. */
 function route(ctx) {
   const { local } = ctx;
@@ -100,14 +115,15 @@ function route(ctx) {
   const { pairs, isCut } = linkedPairs(ctx, now.id, new Set(now.boxes.keys()));
   if (optionsOf(ctx, now.id).links.isOff || pairs.length === 0) {
     // It still has to say that there are too many, and what shows them.
-    local.lines = isCut ? { key: null, found: new Map(), pairs, isCut } : null;
-    return void now.canvas.querySelector('.tk-links')?.remove();
+    local.lines = isCut ? { key: null, id: now.id, found: new Map(), pairs, isCut } : null;
+    now.canvas.querySelector('.tk-links')?.remove();
+    return void drawn(ctx, now, new Map());
   }
   const key = JSON.stringify([now.id, [...now.boxes], pairs.map((pair) => [pair.key, pair.via])]);
   if (local.lines?.key === key) {
     Object.assign(local.lines, { pairs, isCut });
     paint(ctx, now, pairs, local.lines.found);
-    return void ctx.lines.changed();
+    return void drawn(ctx, now, local.lines.found);
   }
   const run = local.linesRun;
   const all = routeLines(now.boxes, pairs);
@@ -118,11 +134,14 @@ function route(ctx) {
     let next = all.next();
     while (!next.done && performance.now() < until) next = all.next();
     if (!next.done) return void setTimeout(go);
-    local.lines = { key, found: next.value, pairs, isCut };
+    local.lines = { key, id: now.id, found: next.value, pairs, isCut };
     paint(ctx, now, pairs, next.value);
-    ctx.lines.changed();
+    drawn(ctx, now, next.value);
   };
+  // Until they are found, the canvas keeps the room it had for them, so that the view does not jump.
+  const before = local.lines?.id === now.id ? local.lines.found : null;
   go();
+  if (before && local.lines?.key !== key) giveRoom(ctx, now, before);
 }
 
 /**

@@ -1,7 +1,7 @@
 // Items that show as only their title (#3398). It is kept with the place of an item, so it can be small in one note and
 // show in full in another. The arrow on an item opens and closes it for now, without a change to what is kept.
 
-import { SIZED, lookOf } from './item-size.js';
+import { FOLDED, SIZED, lookOf } from './item-size.js';
 import { menuRow } from './note-screen-menus.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { canPick } from './note-screen-pick.js';
@@ -31,18 +31,36 @@ export function shutIn({ local, show }, activeNode, eff) {
   const byId = new Map(local.nodes.map((node) => [node.id, node]));
   const layoutOf = (id) => (id === activeNode.id ? eff.layout_mode : (byId.get(id)?.default_layout ?? 'flow'));
   // Other layouts, such as tabs, show one item at a time or have their own way to be brief.
-  const isKept = (place) => lookOf(place).mini && SIZED.includes(layoutOf(place.parent_id));
-  const kept = new Set(local.placements.filter((p) => !p.deleted_at && isKept(p)).map((p) => p.id));
+  /** Why an item starts as only its title, or null. A note in a gallery is a tile like the others until it is opened. */
+  const whyKept = (place) => {
+    const layout = layoutOf(place.parent_id);
+    const isShut = FOLDED.includes(layout) || (layout === 'gallery' && byId.get(place.child_id)?.role === 'container');
+    return isShut ? layout : lookOf(place).mini && SIZED.includes(layout) ? 'mini' : null;
+  };
+  const kept = new Map(
+    local.placements.flatMap((place) => {
+      const why = place.deleted_at ? null : whyKept(place);
+      return why ? [[place.id, why]] : [];
+    }),
+  );
   // The arrow says otherwise than what was kept. When that has changed, such as by Undo or another layout, it is over.
   const was = local.keptSmall ?? kept;
   for (const path of local.collapsedIds) {
     const id = placeIdIn(path);
-    if (was.has(id) !== kept.has(id)) local.collapsedIds.delete(path);
+    if (was.get(id) !== kept.get(id)) local.collapsedIds.delete(path);
   }
   local.keptSmall = kept;
+  // What an area only lists has no place that is kept, so all of it starts closed in these layouts.
+  const mode = FOLDED.includes(eff.layout_mode) ? eff.layout_mode : null;
+  const [isPlaced, before] = [new Set(local.placements.map(({ id }) => id)), local.listedIn];
+  if (before && before.id === activeNode.id && before.mode !== mode)
+    for (const path of local.collapsedIds)
+      if (path.startsWith(`${activeNode.id}/`) && !isPlaced.has(placeIdIn(path))) local.collapsedIds.delete(path);
+  local.listedIn = { id: activeNode.id, mode };
   // Slides show everything in full.
   if (show?.how === 'slides') return { has: () => false };
-  return { has: (path) => local.collapsedIds.has(path) !== kept.has(placeIdIn(path)) };
+  const isListed = (path) => mode !== null && path.split('/').length === 2;
+  return { has: (path) => local.collapsedIds.has(path) !== (kept.has(placeIdIn(path)) || isListed(path)) };
 }
 
 async function setMini(ctx, it, isMini) {

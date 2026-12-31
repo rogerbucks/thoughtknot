@@ -49,7 +49,7 @@ function three(t) {
   const connect = (about, ...codes) => {
     let made;
     change((now) => {
-      made = withNewConnection(now, about);
+      made = withNewConnection(now, { scope: { topics: ['workspace-main'] }, ...about });
       return codes.reduce((all, code) => withSpaceGiven(all, made.connection.id, code), made.list);
     });
     return { id: made.connection.id, secret: made.secret };

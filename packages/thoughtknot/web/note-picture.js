@@ -20,7 +20,7 @@ const TOKENS = 'base card well border line ink muted brand on-brand sys ok warn 
 );
 /** What is only for working with the note. */
 const TOOLS =
-  '.is-tl-part, .tk-note-none, .tk-expander, .tk-slot-add, .tk-fit-zoom, .tk-altitude-pill, .tk-ink-box, .tk-drag-handle, [data-k="add-field"], .tk-t-new-row, .tk-embed-head button, [data-k="add-column"], .tk-dates-btn';
+  '.is-ink-effect, .is-tl-part, .tk-note-none, .tk-expander, .tk-slot-add, .tk-fit-zoom, .tk-altitude-pill, .tk-ink-box, .tk-drag-handle, [data-k="add-field"], .tk-t-new-row, .tk-embed-head button, [data-k="add-column"], .tk-dates-btn';
 const FRAME = 'http://www.w3.org/2000/svg';
 
 const rowsOf = (el, what) => [...(el.querySelectorAll?.(what) ?? [])];
@@ -60,7 +60,9 @@ export function copyOf(ctx, wide) {
   const tree = ui.treeHost.cloneNode(true);
   fillIn(doc, ui.treeHost, tree);
   // A timeline can be showing only a part of the ink.
-  for (const line of rowsOf(tree, '.is-tl-undrawn')) line.classList.remove('is-tl-undrawn');
+  for (const name of ['is-tl-undrawn', 'is-tl-faint']) {
+    for (const line of rowsOf(tree, `.${name}`)) line.classList.remove(name);
+  }
   for (const el of rowsOf(tree, TOOLS)) el.remove();
   for (const el of rowsOf(tree, 'details')) el.open = true;
   for (const el of rowsOf(tree, '[id], [contenteditable], [data-tl], .is-selected')) {

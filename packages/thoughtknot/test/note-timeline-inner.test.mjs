@@ -278,3 +278,21 @@ test('pressing Play on one note inside pauses the other', () => {
   );
   inner.stop();
 });
+
+test('a drawing in the note inside is drawn by its own timeline, and is itself again afterwards', async (t) => {
+  const fx = await start(t);
+  const { tl } = fx;
+  const line = { color: '#ff0000', width: 2, coord_unit: 'norm', ref_w: 100, ref_h: 50, path_json: [[0, 0.2], [1, 0.2]] }; // prettier-ignore
+  const kept = { as: 'card', w: 100 };
+  await post(fx, 'ink/annotate?by=me', { target_id: 'peas', anchor_space: 'element', strokes: [line], kept });
+  const ink = { track_id: 'track-beds', target_node_id: 'peas', at_ms: 0, duration_ms: 400 };
+  await post(fx, 'timeline-cues/change', { create: [{ ...ink, props_json: { ink: { v: 1, kind: 'on' } } }] });
+  await fx.ws.load();
+  const parts = () => fx.all().filter((el) => el.classList.contains('is-tl-part')).length;
+  assert.equal(parts(), 0);
+  await fx.press('tl-open');
+  tl().jump(200);
+  assert.equal(parts(), 1);
+  await fx.press('tl-close');
+  assert.equal(parts(), 0);
+});

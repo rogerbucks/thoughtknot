@@ -1,0 +1,56 @@
+// What is done in a checklist (#3631). Done is a field of the item like any other, a yes or no with that name, so a table
+// can show it and a total can count it. It says nothing about whether a note is checked.
+
+import { canHaveFields, formulaOf } from './field-values.js';
+import { makeField } from './note-field-add.js';
+import { hasFormula, rawOf, saveField } from './note-fields-data.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-done', {
+  name: 'Done',
+  taken: '"{name}" is used for something else here. Rename that field first.',
+});
+
+const isNamed = ({ name }) => ['done', say('name').toLowerCase()].includes(name.toLowerCase());
+const fieldNow = ({ local }) => local.fields.find((field) => field.kind === 'yesno' && isNamed(field)) ?? null;
+
+/** Whether an item can be ticked off at all. A drawing on the note can't. */
+export const canBeDone = (node) => Boolean(node) && !node._virtual && canHaveFields(node);
+
+export function isDone(ctx, node) {
+  const field = fieldNow(ctx);
+  return Boolean(field && canBeDone(node)) && [true, 'yes', 'true'].includes(String(rawOf(node, field)).toLowerCase());
+}
+
+/** A formula that works it out can't be ticked over. */
+export function isWorkedOut(ctx, node) {
+  const field = fieldNow(ctx);
+  return Boolean(field) && (formulaOf(field) !== null || hasFormula(node, field));
+}
+
+export const asStored = (places) =>
+  [...places].sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
+
+/** The places of a note with what is done after the rest. The order that is stored stays, so a tick can be taken back. */
+export function doneLast(ctx, places, nodesById) {
+  const own = asStored(places);
+  const done = new Set(own.filter((place) => isDone(ctx, nodesById.get(place.child_id))));
+  if (done.size === 0) return places;
+  return [...own.filter((place) => !done.has(place)), ...done].map((place, i) => ({ ...place, order_idx: i }));
+}
+
+/** Ids of the flashcards that the user knows, as they are kept in the options of a note. */
+export const readKnown = (raw) => (Array.isArray(raw) ? raw.filter((id) => typeof id === 'string') : []);
+
+/** Ticks an item off, or takes that back, as one step of Undo. The first tick makes the field. */
+export async function setDone(ctx, node, value) {
+  const other = ctx.local.fields.find((field) => field.kind !== 'yesno' && isNamed(field));
+  if (!fieldNow(ctx) && other) return void ctx.setStatus(say('taken', { name: other.name }));
+  try {
+    if (!fieldNow(ctx)) await makeField(ctx, { name: say('name'), kind: 'yesno' });
+    await saveField(ctx, node.id, fieldNow(ctx), value ? 'yes' : 'no');
+  } catch (err) {
+    await ctx.loadStage();
+    ctx.setStatus(err.message);
+  }
+}

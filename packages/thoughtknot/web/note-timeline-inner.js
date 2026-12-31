@@ -2,6 +2,7 @@
 // the one of the open note, repeats, takes a turn while that one waits, or has a play button of its own. How each runs is
 // kept with the timeline of the open note, by the id of the note inside.
 
+import { showInk } from './note-ink-effects.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { dayAt, dayLooks, onDates } from './note-timeline-dates.js';
 import { lengthOf, timelineOf } from './note-timeline-data.js';
@@ -102,13 +103,20 @@ export function createInner(ctx, tl, makeSounds) {
   let all = [];
   /** What had its turn since the playhead was last moved, and at what time. */
   const turned = new Map();
+  /** Where a timeline inside is, or null while it shows nothing. */
+  function timeOf(one, ms) {
+    const run = runs.get(one.id);
+    if (run?.isOn) return run.player.currentTimeMs;
+    if (ms === null || one.how === 'press') return null;
+    return hadTurn(one) ? one.long : innerTime(one, ms);
+  }
   const due = (ms) => all.find((one) => one.how === 'turn' && Math.abs(one.at - ms) < NEAR && !hadTurn(one));
   const hadTurn = ({ id, at }) => turned.get(id) === at;
 
   function runOf(id) {
     if (runs.has(id)) return runs.get(id);
     const player = new TimelinePlayer();
-    const run = { player, isOn: false, goesBack: null, isTurn: false, data: null };
+    const run = { player, ink: {}, isOn: false, goesBack: null, isTurn: false, data: null };
     run.sounds = makeSounds({ player, halt: () => hold(id), isOnClicks: () => run.data?.unit === 'click' });
     let wasPlaying = false;
     player.subscribe(() => {
@@ -221,7 +229,9 @@ export function createInner(ctx, tl, makeSounds) {
       for (const [id, run] of runs) {
         const one = all.find((each) => each.id === id);
         if (!one || (run.isOn && !run.isTurn && one.how !== 'press')) end(id);
-        if (!one) runs.delete(id);
+        if (one) continue;
+        showInk(ctx.ui.stageBody, run.ink);
+        runs.delete(id);
       }
       for (const { id, data, long } of all) {
         const run = runOf(id);
@@ -278,13 +288,20 @@ export function createInner(ctx, tl, makeSounds) {
       inner.dropTurn();
       for (const id of runs.keys()) end(id);
     },
+    /** Shows what the timelines inside do with drawings. Gives the lines that are about. */
+    showInk(isShown, ms, how) {
+      return all.flatMap((one) => {
+        const at = isShown ? timeOf(one, ms) : null;
+        const cues = at === null ? null : one.data.cues;
+        return [...showInk(ctx.ui.stageBody, runOf(one.id).ink, { ...how, cues, ms: at ?? 0 })];
+      });
+    },
     /** The looks of everything inside, added to those of the timeline around it. `ms` is null when that one isn't shown. */
     looks(overrides, ms) {
       const sum = new Map(overrides ?? []);
       for (const one of all) {
-        const run = runs.get(one.id);
-        if (!run?.isOn && (ms === null || one.how === 'press')) continue;
-        const at = run?.isOn ? run.player.currentTimeMs : hadTurn(one) ? one.long : innerTime(one, ms);
+        const at = timeOf(one, ms);
+        if (at === null) continue;
         const isCalm = tl.isCalm();
         const { days, cues } = one.data;
         const own = days

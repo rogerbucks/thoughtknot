@@ -15,7 +15,8 @@ import { EXTERNAL_TOKENS_FILENAME, ExternalMcpTokenStore, hashExternalToken } fr
 import { parseBridgeCliArgs, validateBridgeUrl } from '../src/mcp-http-bridge.mjs';
 import { resolveMcpScope } from '../src/mcp-scope.mjs';
 import { createStudioServer } from '../src/server.mjs';
-import { EXTERNAL_MCP_MAX_BODY_BYTES, createScopedStoreView } from '../src/server-external-mcp.mjs';
+import { createScopedStoreView } from '../src/external-views.mjs';
+import { EXTERNAL_MCP_MAX_BODY_BYTES } from '../src/server-external-mcp.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 

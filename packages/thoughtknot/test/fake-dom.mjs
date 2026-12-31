@@ -98,6 +98,19 @@ export function makeFakeDoc() {
         const row = el.parentNode?.children ?? [];
         return row[row.indexOf(el) + 1] ?? null;
       },
+      get nextElementSibling() {
+        return el.nextSibling;
+      },
+      after(...nodes) {
+        const next = el.nextSibling;
+        for (const n of nodes) el.parentNode.insertBefore(n, next);
+      },
+      /** Without what is in it. As in a browser, `dataset` goes along only as attributes. */
+      cloneNode() {
+        const copy = makeEl(el.tagName ?? el.localName);
+        for (const [name, value] of Object.entries(el.attrs)) copy.setAttribute(name, value);
+        return copy;
+      },
       insertBefore(child, next) {
         el.appendChild(child);
         if (next) {
