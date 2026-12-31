@@ -66,6 +66,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'tidy',
+    title: 'Tidy up a canvas',
+    also: 'tidy auto layout arrange align line up distribute space spacing grid cluster hierarchy mess untangle canvas map',
+    steps: [
+      'Open a note that shows as a canvas, press Layout and look under Tidy up the canvas.',
+      'Choose a way. Items keep their size, and drawings go along with what they are over.',
+      'To tidy only some, select them first. Undo puts everything back.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'board',
     title: 'Sort things into lanes on a board',
     also: 'kanban lanes status stage drag move tasks to do doing done trello plan',

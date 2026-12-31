@@ -58,6 +58,10 @@ export function showOrder(ctx) {
   for (const el of canvas?.querySelectorAll('.tk-canvas-no') ?? []) el.remove();
   if (!canvas || !ctx.local.showsOrder.has(root.dataset.nodeId)) return;
   const slots = [...canvas.children].filter((one) => one.classList.contains('tk-slot'));
+  // Sorted by something else, such as the name, it is read in that order.
+  const { order = [] } = ctx.local.itemsIn.get(root.dataset.nodeId) ?? {};
+  const nth = (slot) => order.indexOf(slot.querySelector('[data-node-id]')?.dataset.nodeId);
+  slots.sort((a, b) => nth(a) - nth(b));
   slots.forEach((slot, i) => {
     const text = region().number(i + 1);
     const no = mk(ctx.doc, 'span', 'tk-canvas-no', text);

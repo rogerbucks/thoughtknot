@@ -11,7 +11,7 @@ import { namesakes, partNote, tellApart, whereItIs } from './note-screen-used.js
 import { openTimeline } from './note-timeline.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions.js';
-import { applyAutoLayout } from './stage2-workspace-actions.js';
+import { tidyMap } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { sortOf } from './whats-listed.js';
 
@@ -53,7 +53,7 @@ export function listExistingToAdd(local, containerId, query = '') {
 
 export async function createThing(ctx, type, action, after = null) {
   const { doc, hostEl } = ctx;
-  const id = await createSlashHandlers(ctx, applyAutoLayout)[type](action);
+  const id = await createSlashHandlers(ctx, tidyMap)[type](action);
   if (!id) return;
   after?.(id);
   showUndoToast({

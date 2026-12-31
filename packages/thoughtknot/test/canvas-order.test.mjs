@@ -2,6 +2,7 @@
 // The reading order of a canvas, and that going between Canvas and Document changes nothing that is stored (#3528).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { shiftOf } from '../web/ink-on-items.js';
 import { canvasOf, reachOnMap, roomBefore, spotOf } from '../web/item-place.js';
 import { changeSort, optionsOf } from '../web/note-options.js';
 import { NAME } from '../web/note-rules.js';
@@ -191,4 +192,32 @@ test('a small map shows while some of the canvas is out of sight', async (t) => 
   Object.assign(ui.scroll, { clientWidth: 5000, clientHeight: 5000 });
   ui.drawMinimap();
   assert.equal(ui.minimapHost.hidden, true);
+});
+
+test('the numbers follow the sort of the note, as Document does', async (t) => {
+  const fx = await openCanvas(t);
+  const numbers = () =>
+    Object.fromEntries(
+      fx
+        .all()
+        .filter((el) => el.classList.contains('tk-canvas-no'))
+        .map((el) => [el.parentElement.querySelector('[data-node-id]').dataset.nodeId, el._text]),
+    );
+  await fx.choose('order-show');
+  assert.deepEqual([numbers().jobs, numbers().diary].map(Number).sort(), [1, 2]);
+  for (const down of [false, true]) {
+    await changeSort(fx.ws.inner(), 'garden', () => [{ field: NAME, part: null, down }]);
+    await rest();
+    const { jobs, diary } = numbers();
+    const isFirst = fx.repo.getNode('diary').title.localeCompare(fx.repo.getNode('jobs').title) < 0;
+    assert.equal(Number(diary) < Number(jobs), isFirst !== down, JSON.stringify(numbers()));
+  }
+});
+
+test('a drawing on an empty part stays there when the canvas gets room', () => {
+  const canvas = { offsetLeft: 40, offsetTop: 60, classList: { contains: (name) => name === 'layout-body-spatial' } };
+  const root = { children: [canvas] };
+  assert.deepEqual(shiftOf(root, [], { width: 900, height: 500 }, { start: [40, 60] }), [0, 0]);
+  Object.assign(canvas, { offsetLeft: 380, offsetTop: 300 });
+  assert.deepEqual(shiftOf(root, [], { width: 900, height: 500 }, { start: [40, 60] }), [340, 240]);
 });

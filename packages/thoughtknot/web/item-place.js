@@ -30,6 +30,9 @@ const isNumber = (n) => typeof n === 'number';
 /** Where an item of a map shows, in the map's own pixels. */
 export const spotOf = (slot) => boxes.get(slot) ?? null;
 
+/** Where it showed before others had to make way for one that is being changed now. */
+export const restOf = (slot) => rested.get(slot) ?? spotOf(slot);
+
 const hasPlace = ({ x, y }) => isNumber(x) && isNumber(y);
 
 /**
