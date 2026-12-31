@@ -178,6 +178,18 @@ html:has(.tk-nm:not([hidden])) .tk-welcome:not(.is-end) .tk-help-do {
   margin: 0;
 }
 
+/* The recovery key, shown once when private notes are set up (#3730). */
+.tk-setup-key {
+  margin: 12px 0 8px;
+  padding: 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .tk-recover .form-error:empty {
   display: none;
 }
