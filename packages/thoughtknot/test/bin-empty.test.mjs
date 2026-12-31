@@ -367,9 +367,9 @@ test('a table of data goes with its item', (t) => {
   });
   const seen = () =>
     fx.db.db.prepare(`SELECT count(*) AS n FROM revisions WHERE tx_id = 'x' AND ${WITHOUT_BIN}`).get().n;
-  assert.equal(seen(), 2);
+  assert.equal(seen(), 0, 'an assistant can not read its headings');
   fx.repo.softDeleteNode('sheet');
-  assert.equal(seen(), 0, 'an assistant can not read its headings while it is in the bin');
+  assert.equal(seen(), 0, 'nor while it is in the bin');
   fx.empty();
   assert.doesNotMatch(fx.everything(), new RegExp(`${WORD}|ds_sheet`));
 });
