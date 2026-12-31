@@ -12,8 +12,8 @@ share the same timeline, bars, groups and presenting controls. This page holds e
 needed to build it as mocked up. It is built under #3402, on the timeline in #3345. Tidying (#3400) and painting (#3401) are separate.
 
 **The rule above all others: an effect never changes the drawing.** Every stroke keeps its id, order, direction and
-points. Take the effects off and the drawing is exactly as it was. The only edits that change ink are drawing, posing a
-frame, and deleting.
+points. Take the effects off and the drawing is exactly as it was. The only edits that change ink are drawing, moving
+or resizing it, posing a frame, and deleting.
 
 ## Decisions
 
@@ -48,6 +48,12 @@ frame, and deleting.
 | Rename by double-clicking the name. Enter or Escape saves, and Undo takes it back, as in #3337 | Proposed |
 | The length of the animation can be set | Roger |
 | It ends with the last bar unless a length is set | Proposed |
+| An item can be moved by dragging it. The corner dot and the arrow keys are proposed | Roger |
+| Pressing an item that has its own timeline shows just that timeline. Everything on the page can still be picked | Roger |
+| From there, play the whole drawing or just that item | Roger |
+| A group can have its own timeline and be on the main one at the same time | Roger |
+| An animated group is a titled group (#3366) when it holds only whole items | Roger |
+| Something in only one place is found through its note, not on its own. Groups and pieces of a drawing never are (#3408) | Roger |
 
 ## Words used
 
@@ -259,11 +265,15 @@ Two straight strokes drawn left to right in one part. A is 100 long and B is 300
 - Pick two or more parts or items and press **Group**. Groups can hold groups. Something can be in only one group.
 - A group takes the same effects as a part, apart from Morph and Flip. They apply to it as a whole, on top of what its parts
   are doing: places and turns add up, and sizes and how much is showing multiply. For colour, the group's own effect wins.
-- The first press on the page picks the group, the next picks the part, and the next the single stroke. Pressing again on a
-  group with its own timeline opens it.
+- The first press on the page picks the group, the next picks the part, and the next the single stroke. If the group has its
+  own timeline, the first press also opens that timeline.
+- A group belongs to its note. It is never listed or counted as an item of its own (#3408).
 - **Ungroup** keeps everything in it, and keeps the group's own effects playing.
 
 ### Main timeline, or its own
+
+The setting is called **Inside runs on**, because it is only about what is inside. The group itself is always on the main
+timeline too. A bird flaps on its own looping timeline while the whole bird flies across on the main one.
 
 | Timeline            | On the main timeline                                   | Use it for                                  |
 | ------------------- | ------------------------------------------------------ | ------------------------------------------- |
@@ -272,8 +282,17 @@ Two straight strokes drawn left to right in one part. A is 100 long and B is 300
 | Its own: Loop       | One clip, showing its rounds                           | Flapping wings, a turning wheel             |
 | Its own: On press   | A mark, with no place in time                          | Something the audience can set off          |
 
-- **Open it**, or a double-click on the clip, shows only that group's rows on a ruler starting at 0. Everything else is
-  faint and can't be picked. What happens to the group itself is left out while it is open.
+- **Opening it.** Press it on the page, double-click its clip, or use **Open it**. Only that group's rows show, on a ruler
+  starting at 0. Pressing its name or its clip in the main rows only picks it, so that the clip can be changed there.
+- **The page stays live.** Nothing is dimmed or moves when it opens. The rest of the page waits at the main time reached, and
+  the group stays where the main timeline had put it, at the same moment of its own. If it was hidden at that time, it shows
+  where it was drawn.
+- **Anything can still be picked.** Pressing something outside the group goes to the timeline that thing is on, and picks it.
+  **Main**, the back arrow or Escape also go back to the main timeline.
+- **Two ways to play.** The first button plays only this group. **Play all** plays the whole drawing from the main time
+  reached, while the rows stay on this group and its playhead follows. Pausing keeps both times in step. Space plays the
+  group, and Shift with Space plays all.
+- An effect put on the open group itself goes on the timeline above, at the main time reached, and that timeline shows.
 - Its length is where the last bar inside it ends, plus a pause between rounds if one is set.
 - Loop has the same two speeds as Flip. Here Steady is where it starts, and stretching the clip adds whole rounds.
 - Before its clip, a group shows its first moment. After it, its last.
@@ -307,6 +326,19 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
 - Quieter music under speech, captions, and files kept on the device follow #3345. They are not in the mock-up.
 - Still to design: bringing in a live list row by row, and moving a source to a passage.
 
+## Placing and resizing
+
+- **Drag to move.** A photo, text or video moves straight away. Ink must be picked first, because a drag over ink that is not
+  picked draws a ring around strokes. Several picked things, or a group, move as one.
+- **This is not the Move effect.** Dragging changes where the item sits for the whole animation, and its effects come with it.
+  A Move effect goes somewhere during the animation, and is dragged only while its bar is open.
+- If the item is turned or sized by an effect at that moment, it still follows the pointer exactly.
+- **The corner dot resizes** and keeps the shape. Text changes its letter size. Ink keeps its thickness.
+- **Keys.** Arrows move by 1, and by 10 with Shift. Plus and minus resize. Comma and full stop go from stroke to stroke. A run
+  of quick presses is one step of Undo.
+- A new item goes where it covers the least, and is picked, ready to drag. A message says so.
+- Moving a part with frames moves every frame. Magnets and lining up come from #3398 and #3400.
+
 ## How long it lasts
 
 | Ends                         | What happens                                                                            |
@@ -329,6 +361,8 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
 | A bar pressed        | Side panel: everything about that bar                                         | Only that bar's row shows, with its settings beneath, scrolling, and **Done** |
 
 - One row for each part or item, and for each group.
+- The bar above the rows never puts words over a button. On a narrow screen words go first, then the full length.
+- Messages show at the top of the page, so they don't cover what was just placed.
 - **Names.** Double-click a name to type over it, or press F2. On a phone, press a picked name again. Enter, Escape or pressing
   elsewhere saves, and Undo takes it back. A name left empty stays as it was.
 - **Add to the page** offers a photo, text, a video or a sound when nothing is picked.
@@ -405,8 +439,9 @@ Checked on `main` at `375e767`, 31 December 2026.
    part. Sketches in a quick note need ids for their strokes first (#3345).
 3. **A stroke that is deleted or changed.** Take it out of its parts and frames. The effects stay while the part has any
    strokes, and undo brings it all back.
-4. **Groups in a note.** Titled groups of items (#3366) are already built. Decide whether an animated group is that same group
-   with a timeline. That is recommended when it holds only whole items. A group with parts of a drawing in it can't be one.
+4. **Groups with parts of a drawing.** A group of whole items is a titled group (#3366), as Roger decided. A titled group
+   can't hold part of a drawing, so a group with one in it is kept with the drawing's parts instead. Settle what happens when
+   a group changes from one to the other, so that its timeline and effects are kept.
 5. **One timeline table row or several.** #3345 gives each note one `timeline_tracks` row and each sound its own. Decide
    whether a group's own timeline is a track too, before any cue is stored inside one.
 6. **Tidying a drawing (#3400)** must keep stroke ids, order and direction. **Painting (#3401)** must store front-to-back
