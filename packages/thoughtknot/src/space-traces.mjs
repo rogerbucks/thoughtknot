@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isPlainObject } from './schema.mjs';
-import { isRealFolder, isSpaceCode, readJsonIfThere } from './space-files.mjs';
+import { isRealFolder, isSpaceCode, readJsonIfThere, realPlace } from './space-files.mjs';
 import { codesSetAside } from './space-swap.mjs';
 
 export const listPath = (configDir) => path.join(configDir, 'spaces.json');
@@ -34,6 +34,18 @@ export const hasTraces = ({ configDir, spacesRoot }) =>
   Object.keys(readRoughly(backupNotesPath(configDir))).length > 0 ||
   codesSetAside(spacesRoot).length > 0 ||
   foldersIn(spacesRoot).some((name) => isThere(path.join(spacesRoot, name, 'space.json')));
+
+/** Whether there is a list, good or not, or anything left of one. Then nobody gets notes without asking the list. */
+export const hasListOrTraces = (app) => isThere(listPath(app.configDir)) || hasTraces(app);
+
+/** Whether this folder is one of a workspace, or was. It is asked before the notes in it are opened. */
+export function isInList({ configDir, spacesRoot }, root) {
+  const place = realPlace(root);
+  if (place === realPlace(spacesRoot) || place.startsWith(realPlace(spacesRoot) + path.sep)) return true;
+  return [listPath(configDir), lastGoodPath(configDir)]
+    .flatMap((file) => readRoughly(file).spaces ?? [])
+    .some((entry) => typeof entry?.root === 'string' && realPlace(entry.root) === place);
+}
 
 /** Every workspace that some file knows, by its code, with the entry of the list where there is one. */
 export function readTraces({ configDir, spacesRoot }) {

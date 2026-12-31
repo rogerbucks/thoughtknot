@@ -188,10 +188,13 @@ test('a file that is missing is named, and a link to the first folder is the sam
 test('an attachment that is gone leaves a gap and not an end to the backups, and one that is back is copied', (t) => {
   const { app, a, rootOf, run } = threeSpaces(t);
   const blobs = new ResearchBlobStore(path.join(rootOf(a), 'blobs'));
-  const { sha256, blobId } = blobs.put(Buffer.from('eggs'), { mime: 'text/plain', ext: 'txt' });
+  const stored = blobs.put(Buffer.from('eggs'), { mime: 'text/plain', ext: 'txt' });
+  const { sha256, blobId } = stored;
   const space = openSpace({ ...app, code: a });
   const { id } = space.db.db.prepare('SELECT id FROM nodes LIMIT 1').get();
-  new CoreRepository(space.db).attachBlobToNode(id, blobId);
+  const repo = new CoreRepository(space.db);
+  repo.registerBlob(stored);
+  repo.attachBlobToNode(id, blobId);
   space.close();
   const file = path.join(rootOf(a), 'blobs', 'research', sha256.slice(0, 2), `${sha256}.txt`);
   fs.renameSync(file, `${rootOf(a)}/away`);

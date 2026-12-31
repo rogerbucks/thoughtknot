@@ -81,7 +81,7 @@ const lineOf = (app, kind) => requireSpaceList(app).connections.find((one) => on
 const change = (app, fn) => changeAccess(app, fn);
 const save = (store, title) =>
   store.save({ zone: 'research', collection: 'items', id: `n-${title}`, record: { title, topic: 'workspace-main' } });
-/** Until the tools can leave finance out (#3584), a search needs a yes to it. */
+/** Finance has to be asked for from then on (#3584), until the "Ask me" cards ask at the update (step 6). */
 const allowFinance = (app) => {
   for (const kind of ['plugin', 'open']) {
     const { id } = lineOf(app, kind);
@@ -141,7 +141,6 @@ test('with a second workspace the plugin has to say which one, and is told that 
   const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
   createSpace({ ...app, name: 'Client B', kind: 'client' });
   await spaces.run(code, (parts) => save(parts.store, 'heron'));
-  allowFinance(app);
   let told = 0;
   const { call, names } = await plugin(FROM_INSTALL, { onToolsChanged: () => (told += 1) });
   assert.ok((await names()).includes('thoughtknot_search'));
@@ -202,7 +201,6 @@ test('without its secret, its list or the right folder the plugin gets nothing',
   const { store } = await web({ isOn: true });
   save(store, 'pelican');
   const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
-  allowFinance(app);
   const plugged = await plugin();
   const hasNothing = async ({ ask, call }) => {
     assert.equal((await call('thoughtknot_get', { collection: 'items', id: 'n-pelican' })).isError, true);
@@ -241,12 +239,27 @@ test('without its secret, its list or the right folder the plugin gets nothing',
   await hasNothing(plugged);
 });
 
+test('the developer copy never opens notes that are in a list', async (t) => {
+  const { home, app, vaultRoot, web, plugin } = makeHome(t);
+  const { stop } = await web({ isOn: true });
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  await stop();
+  const dev = (root) => plugin(FROM_INSTALL, { devMode: true, vaultRoot: root });
+  for (const root of [vaultRoot, path.join(app.spacesRoot, code), app.spacesRoot]) {
+    await assert.rejects(dev(root), { code: 'forbidden' });
+  }
+  // Also when nothing but the notes themselves says so.
+  const elsewhere = path.join(home, 'copied');
+  fs.cpSync(vaultRoot, elsewhere, { recursive: true });
+  await assert.rejects(dev(elsewhere), { code: 'forbidden' });
+  await dev(path.join(home, 'own'));
+});
+
 test('the plugin lets go of a workspace that something else needs alone', async (t) => {
   const { app, web, plugin } = makeHome(t);
   const { store, stop, spaces } = await web({ isOn: true });
   save(store, 'pelican');
   const { firstCode } = spaces;
-  allowFinance(app);
   await stop();
   const { call } = await plugin();
   const get = () => call('thoughtknot_get', { collection: 'items', id: 'n-pelican' });
@@ -260,7 +273,6 @@ test('the plugin lets go of a workspace that something else needs alone', async 
 test("the window's pass works through the door, and for the plugin only", async (t) => {
   const { app, web, plugin } = makeHome(t);
   await web({ isOn: true });
-  allowFinance(app);
   const { ask, call } = await plugin();
   const { resources } = (await ask('resources/list')).result;
   const page = (await ask('resources/read', { uri: resources[0].uri })).result.contents[0].text;
@@ -273,7 +285,6 @@ test("the window's pass works through the door, and for the plugin only", async 
 test('a save is stopped when the workspace was taken back while the tool was waiting', async (t) => {
   const { app, web } = makeHome(t);
   const { coordinator, spaces } = await web({ isOn: true });
-  allowFinance(app);
   const { id } = lineOf(app, 'plugin');
   let isTaken = false;
   const handle = createSpaceRouter({
@@ -304,7 +315,6 @@ test('the installed program finds the list and its secret by itself', async (t) 
   const { home, app, vaultRoot, web } = makeHome(t);
   const { store } = await web({ isOn: true });
   save(store, 'pelican');
-  allowFinance(app);
   const { id } = lineOf(app, 'open');
   change(app, (list) => withConnectionOn(list, id, false));
   const env = {
