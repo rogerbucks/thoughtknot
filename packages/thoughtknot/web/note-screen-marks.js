@@ -103,26 +103,28 @@ function lines(text, start, end, kind) {
     : { from, to, words, start: moved, end: Math.max(moved, end + words.length - (to - from)) };
 }
 
-/** Makes a link of the chosen words, with the part that still has to be typed chosen. In a link, it takes that off. */
+/**
+ * Makes a link of the chosen words, with the part that still has to be typed chosen. In a link, it takes that off. A
+ * link stays in one line, so of more lines it takes the first. The address of a picture is left alone.
+ */
 function link(text, start, end) {
-  const on = [...text.matchAll(LINK)].find((it) => it.index <= start && end <= it.index + it[0].length);
+  const isIn = ({ index, 0: { length } }) =>
+    start === end ? index < start && end < index + length : index <= start && end <= index + length;
+  const on = [...text.matchAll(LINK)].find(isIn);
   if (on) {
-    const [{ length }, name] = on;
-    return { from: on.index, to: on.index + length, words: name, start: on.index, end: on.index + name.length };
+    const [whole, name] = on;
+    const [from, to] = [on.index, on.index + whole.length];
+    if (text[from - 1] === '!') return { from, to, words: whole, start, end };
+    return { from, to, words: name, start: from, end: from + name.length };
   }
-  const chosen = text.slice(start, end).trim();
+  const { from, to } = chosenIn(text, start, end)[0] || { from: start, to: start };
+  const chosen = text.slice(from, to);
   if (/^https:\/\/[^\s<>()]+$/i.test(chosen)) {
-    return { from: start, to: end, words: `[link](${chosen})`, start: start + 1, end: start + 5 };
+    return { from, to, words: `[link](${chosen})`, start: from + 1, end: from + 5 };
   }
-  const name = chosen.replace(/\s*\n\s*/g, ' ').replace(/[[\]]/g, '') || 'link';
-  const address = start + name.length + 3;
-  return {
-    from: start,
-    to: end,
-    words: `[${name}](${NEW_ADDRESS})`,
-    start: address,
-    end: address + NEW_ADDRESS.length,
-  };
+  const name = chosen.replace(/[[\]]/g, '') || 'link';
+  const address = from + name.length + 3;
+  return { from, to, words: `[${name}](${NEW_ADDRESS})`, start: address, end: address + NEW_ADDRESS.length };
 }
 
 export function mark(kind, text, start, end) {

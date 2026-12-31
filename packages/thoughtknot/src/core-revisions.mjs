@@ -24,7 +24,7 @@ const PURGEABLE_TABLES = Object.freeze({
   snapshots: 'id',
 });
 
-function mergeDiffLists(prevDiffs, nextDiffs) {
+export function mergeDiffLists(prevDiffs, nextDiffs) {
   const byPath = new Map();
   for (const d of prevDiffs) byPath.set(d.path, { ...d });
   for (const d of nextDiffs) {

@@ -72,6 +72,8 @@ function wordsFor(db, rows) {
     [find('edges', 'insert'), 'Linked'],
     [find('edges', 'delete'), 'Removed a link from'],
     [find('spans', 'insert'), 'Highlighted'],
+    [find('spans', 'update'), 'Changed a highlight in'],
+    [find('spans', 'delete'), 'Removed a highlight from'],
     [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
   ].find(([row]) => row);
   if (known) return [known[1], known[0]];
@@ -99,7 +101,8 @@ export function describeEntry(db, rows) {
   const [verb, row] = wordsFor(db, rows);
   const node = nodeOf(db, row);
   const main = new Set(rows.filter((r) => r.table_name === row.table_name && r.op === row.op).map((r) => r.record_id));
-  const others = row.op && row.table_name !== 'ink_strokes' && main.size > 1 ? ` and ${main.size - 1} more` : '';
+  const others =
+    row.op && !['ink_strokes', 'spans'].includes(row.table_name) && main.size > 1 ? ` and ${main.size - 1} more` : '';
   const title = (text) => `"${text || 'Untitled'}"`;
   // Both names, so that it still reads right after it was undone and the note has its first name again.
   const name = verb === 'Renamed' && diffOf(row)?.find((d) => d.path === '/title');

@@ -79,6 +79,16 @@ test('a link asks for what is still missing', () => {
   assert.equal(press('link', 'See [the shop](‹https://›) first'), 'See ‹the shop› first', 'pressed again');
 });
 
+test('a link leaves everything around the chosen words as it was', () => {
+  assert.equal(press('link', 'See ‹shop ›first'), 'See [shop](‹https://›) first');
+  assert.equal(press('link', '‹One\n›Two'), '[One](‹https://›)\nTwo');
+  assert.equal(press('link', '‹One\nTwo›'), '[One](‹https://›)\nTwo');
+  assert.equal(press('link', '‹- a›'), '- [a](‹https://›)');
+  assert.equal(press('link', 'See [a](https://a.example)‹'), 'See [a](https://a.example)[link](‹https://›)');
+  assert.equal(press('link', 'See ‹[a](https://a.example)'), 'See [link](‹https://›)[a](https://a.example)');
+  assert.equal(press('link', '![a‹](https://a.example)'), '![a‹](https://a.example)', 'a picture');
+});
+
 test('the buttons and their keys change the text the way typing does', () => {
   const doc = makeFakeDoc();
   const box = doc.createElement('textarea');

@@ -4,6 +4,7 @@
 
 import { holderOf, ITEM } from './note-screen-pick.js';
 import { isGroup } from './note-screen-used.js';
+import { firstWords, readWords } from './note-words.js';
 
 const INNER = 'a, button, summary, select, input, textarea, audio, video, [contenteditable]';
 const STEPS = Object.freeze({ ArrowRight: 1, ArrowLeft: -1 });
@@ -92,8 +93,9 @@ export function bindKeys(ctx) {
     // Its heading is changed where it is.
     if (isGroup(node) && !isOpen) return false;
     if (ctx.inkController?.getState().drawMode) return true;
-    // What has no words to change here, such as a photo, opens.
-    if (!isOpen && ctx.canEditWords(node)) void ctx.editWords(id, { el });
+    // What has no words to change here, such as a photo, opens. F2 writes the first ones.
+    const isPhoto = node?.kind === 'media' && !readWords(node, firstWords(node)).trim();
+    if (!isOpen && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter')) void ctx.editWords(id, { el });
     else if (ev.key === 'Enter') ctx.openNote(id);
     return true;
   };

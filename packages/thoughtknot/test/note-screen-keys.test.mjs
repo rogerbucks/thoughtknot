@@ -126,6 +126,20 @@ test('where the words can not be changed, Enter opens the item', async (t) => {
   assert.equal(fx.byKey('title').textContent, 'diary');
 });
 
+test('Enter opens a photo that has no words, and changes the words of one that has', async (t) => {
+  for (const words of ['', 'The old gate']) {
+    const fx = await open(t);
+    const photo = { id: 'photo', role: 'element', kind: 'media', title: 'photo', topic: 'garden' };
+    fx.repo.createNode({ ...photo, content_json: { note: words } });
+    fx.repo.createPlacement({ id: 'garden>photo', parent_id: 'garden', child_id: 'photo', order_idx: 9 });
+    await fx.ws.load();
+    await tabTo(fx, itemOf(fx, 'photo'));
+    await key(fx, 'Enter');
+    assert.equal(fx.byKey('title').textContent, words ? 'garden' : 'photo');
+    assert.equal(Boolean(box(fx)), Boolean(words));
+  }
+});
+
 test('keys in a title that is being typed are left to it', async (t) => {
   const fx = await open(t);
   const title = itemOf(fx, 'diary').children[0].children[0];
