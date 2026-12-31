@@ -1,13 +1,14 @@
 ---
-title: 'Ink that grows, shrinks, moves and changes: design rules'
+title: 'Animating a drawing and other items: design rules'
 status: design (not built)
 issue: '#3402'
-scope: how a drawing is animated on a note's timeline, and how it is presented
+scope: how drawings, photos, text, video and sound are animated on a note's timeline, and how that is presented
 ---
 
-# Ink that grows, shrinks, moves and changes
+# Animating a drawing and other items
 
-One drawing can appear, disappear, change and move in parts, at the times the user picks. This page holds every rule
+A drawing can appear, disappear, change and move in parts, at the times the user picks. Photos, text, video and sound
+share the same timeline, bars, groups and presenting controls. This page holds every rule
 needed to build it as mocked up. It is built under #3402, on the timeline in #3345. Tidying (#3400) and painting (#3401) are separate.
 
 **The rule above all others: an effect never changes the drawing.** Every stroke keeps its id, order, direction and
@@ -35,7 +36,18 @@ frame, and deleting.
 | Frames work as a flip-book: add a frame, change the pose, see the poses before and after faintly        | Proposed |
 | Frames can be filled in between (**Smooth**), off by default                                            | Proposed |
 | The mock-up of all of this, with combined bars and frames, on 31 December 2026 | Roger |
-| Joints: bend points on a line and pins between lines, so a dragged hand bends the arm (being mocked up) | Proposed |
+| Joints: bend points on a line and pins between lines, so a dragged hand bends the arm | Proposed, asked for by Roger |
+| Groups can work on the main timeline or have their own | Roger |
+| A group starts on the main timeline. It gets its own to loop, or to play when pressed | Proposed |
+| Speed is set by time, not "poses a second". It can also follow the length of the bar | Roger |
+| **Fits the bar** is where it starts. **Steady** keeps the time of each pose | Proposed |
+| Each bar has its own play, pause and rewind | Roger |
+| Photo, text, video and sound can be part of an animation | Roger |
+| One row an item, the same effects where they make sense, and groups that mix types | Proposed |
+| A row can be renamed | Roger |
+| Rename by double-clicking the name. Enter or Escape saves, and Undo takes it back, as in #3337 | Proposed |
+| The length of the animation can be set | Roger |
+| It ends with the last bar unless a length is set | Proposed |
 
 ## Words used
 
@@ -45,10 +57,15 @@ frame, and deleting.
 | Part   | A named list of strokes, such as "the arrow". A part made by adding an effect names itself        |
 | Effect | One change to one part, with a start time and a length                                            |
 | Bar    | What the timeline shows: one effect, or several effects on the same part joined together          |
-| Frame  | One pose of a part. Only one frame of a part shows at a time                                      |
+| Frame  | One pose of a part. Only one frame of a part shows at a time |
+| Limb   | One line across all the frames of a part, such as the left arm |
+| Joint  | A bend point on a limb, or a pin that ties the end of one limb to a place on another |
+| Group  | Parts, items and other groups kept together. It picks, moves and changes as one |
+| Clip   | The single bar that stands for a group's own timeline, a video or a sound |
+| Item   | Anything on the timeline: a part of a drawing, a photo, text, a video or a sound |
 | Run    | One pass through an effect. Repeats and "there and back" add runs                                 |
 
-## The six effects
+## The effects
 
 | Effect   | What it does                                     | Own settings                                                                                                                   |
 | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -57,7 +74,8 @@ frame, and deleting.
 | Restyle  | Colour, thickness and strength change            | Colour or "its own colour", thickness (0.5× to 5×), strength (10% to 100%), Edge                                               |
 | Move     | The part slides, changes size or turns           | Slide, size (10% to 400%), turn, straight or along a drawn path, face the path                                                 |
 | Morph    | The part turns into another shape                | Circle, square, star, heart, tick, or another part of the drawing. For another part: goes there, or stays here                 |
-| Flip     | Plays the part's frames                          | Poses a second (1 to 24), Smooth. Only for a part with frames, which can't also Morph                                          |
+| Flip     | Plays the part's frames | Speed, rounds, direction, Smooth. Only for a part with frames, which can't also Morph |
+| Zoom     | Goes closer inside a photo or a video | How close (110% to 500%), and towards the middle, left, right, top or bottom |
 
 ### Settings every effect has
 
@@ -66,7 +84,7 @@ frame, and deleting.
 | Starts         | At a time, With another effect, After another effect                                  | At the playhead                                      |
 | Takes          | Length of one run, 0.1 s or more                                                      | Draw on and Rub out: 0.5 s + 0.25 s a stroke, 0.8 to 2.5 s. Restyle, Move: 1.2 s. Morph: 1.4 s |
 | Repeat         | 1 to 20 runs                                                                          | 1                                                    |
-| There and back | Off or on. Not for Flip                                                               | Off                                                  |
+| There and back | Off or on. Flip has Direction instead                                                               | Off                                                  |
 | Pace           | Steady, Smooth. Also Springy for Move and Morph                                       | Steady for Draw on, Rub out and Flip. Smooth for the rest |
 | Order          | As drawn, Last first, All at once, My order (press the strokes in turn)               | Draw on: As drawn. Rub out: Last first. The rest: All at once |
 | Start from     | Start, Middle or End of each stroke. For Draw on, Rub out and Restyle                 | Rub out: End. The rest: Start                        |
@@ -78,7 +96,7 @@ Dragging a follower to a new time stops it following.
 
 ### Ready-made effects
 
-Each is built from the six and can be opened and changed. The first two, Pop in and Fly away come as one combined bar.
+Each is built from the effects above and can be opened and changed. The first two, Pop in and Fly away come as one combined bar.
 
 | Name             | Built from                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------- |
@@ -146,8 +164,19 @@ apply to an effect with repeats or there and back.
 ### Flip
 
 - The frame showing is `floor(progress × number of frames)`. Before the bar, it is the first frame. After it, the last.
-- With Smooth on, each stroke moves towards the stroke in the same place in the next frame. A stroke with no partner jumps.
-- Changing poses a second keeps the bar about the same length by changing the repeats.
+- **Speed** has two ways of working:
+
+| Speed                    | What the user sets                              | What a longer bar does                 |
+| ------------------------ | ----------------------------------------------- | -------------------------------------- |
+| Fits the bar (starts so) | Rounds in the bar. The time of each pose shows  | Plays slower. The rounds stay the same |
+| Steady                   | How long each pose shows, or one round, or both | Plays more whole rounds, at one speed  |
+
+- Each pose can show for 0.02 s to 10 s, in steps that grow with the time. **Slower ½×** and **Faster 2×** halve or double the
+  speed over the same length of bar, by changing the rounds where that comes out whole.
+- **Direction** is Forward, Back, or Both. Back plays from the last frame to the first and ends on the first. Both goes
+  there and back in each round.
+- With Smooth on, each limb moves towards itself in the next frame. A limb with joints swings: the angle and length of each
+  piece are blended, not its points, so arms and legs never shrink half way. A limb missing from the next frame jumps.
 - Draw on, Rub out, Restyle and Move apply to whichever frame is showing. Each frame shares the time out on its own.
 
 ### Reduced motion
@@ -168,6 +197,10 @@ Two straight strokes drawn left to right in one part. A is 100 long and B is 300
 | Draw on 0 to 2 s from the start, Rub out 1 to 3 s from the end, all at once       | At 1.2 s: first 60%. At 1.5 s: first 75%. At 2 s: first 50%. At 3 s: 0 |
 | Rub out 0 to 2 s, Faded, all at once, from the end                                | At 1 s: start 1, middle 0.49, end 0                                   |
 | Move 100 right, 0 to 1 s, Steady, there and back, twice                           | At 0.5 s: 50. 1 s: 100. 2 s: 0. 3 s: 100. 4 s: 0                      |
+| Group, own timeline, Loop × 3 from 1 s. Inside: move 100 right in 1 s, Steady. On the group: move 40 down, 1 to 3 s, Steady | Right, down at 0.5 s: 0, 0. 1.5 s: 50, 10. 2.25 s: 25, 25. 3.5 s: 50, 40. 4 s and after: 100, 40 |
+| The same group with Rub out on the group, 2 to 3 s | Share showing at 1.5 s: 1. 2.25 s: 0.75. 3.5 s: 0, though the inside still plays |
+| Limb 0,0 to 50,0 to 100,0 with a bend in the middle. Its end is dragged to 60,0 | The bend goes to 30,40 (or 30,-40 if it usually bends that way). Both pieces stay 50 long |
+| The same limb, dragged to 200,0, out of reach | It points at the hand and stays 100 long |
 | Wiggle of 10°, 0 to 1 s                                                           | At 0.25 s: 10°. 0.5 s: 0°. 0.75 s: -10°. 1 s: 0°                      |
 
 ## Several effects in one bar
@@ -184,6 +217,10 @@ Two straight strokes drawn left to right in one part. A is 100 long and B is 300
 - A lone bar offers **Join with**: the bars on that part that it overlaps or that are within 0.3 s, or else the nearest.
 - The bin takes out only the effect being shown.
 - Joining and splitting never change how anything plays.
+- **Each bar has its own controls** at the top of its settings: rewind, play or pause, a slider for the place in the bar, and
+  loop. They play that bar's stretch of time with everything else in place. Rewind runs back at four times the speed, and
+  a second press jumps to the start. The pressed bar also has play and pause on it when it is wide enough. A clip has the
+  same controls. Looping here is for checking the work and is not saved.
 - If one effect in a bar follows another bar, the whole bar moves with it.
 
 ## Frames
@@ -191,22 +228,111 @@ Two straight strokes drawn left to right in one part. A is 100 long and B is 300
 - **Flip-book** on any picked strokes makes them frame 1, copies them to frame 2 and opens frame 2.
 - **Add frame** puts a copy after the current frame, so only the change needs drawing. **Delete** removes a frame, never
   the last one. **Preview** plays them at 10 a second. **Before, after** shows the neighbours faintly.
-- Dragging near an end of a stroke moves that end, and the other end stays put. Closed shapes move as a whole, as does any
-  stroke with Shift held. The pen adds to the frame being shown.
-- **Play them on the timeline** adds a Flip bar at 10 poses a second.
+- On a line without joints, dragging near an end moves that end, and the other end stays put. Closed shapes move as a whole. The pen adds to the frame being shown.
+- **Play them on the timeline** adds a Flip bar at 0.1 s a pose.
 - Picking a stroke in a frame picks the whole part.
 - While a frame is being edited, moves are ignored, so the pose is where it was drawn.
 - A running man is a Flip and a Move in one bar.
+
+### Joints
+
+| Joint | How it is made                                  | What it does                                               |
+| ----- | ----------------------------------------------- | ---------------------------------------------------------- |
+| Bend  | Press **Joints**, then press a knee or an elbow | The limb bends there. Each piece between joints stays rigid |
+| Pin   | Press where lines meet                          | The end of one line is carried by the other                |
+
+- **Find them** looks for sharp corners in any frame, and ends that touch another line. Pressing a dot takes it off.
+- Joints belong to the limb, not to a frame. Marking a joint once marks it in every frame, and a copied frame keeps it.
+- A bend is stored as a place along the line, from 0 to 1. A pin is stored as two limbs and a place on each. Neither
+  changes the ink.
+- When several lines meet, the line that already carries others is the one they are pinned to. Failing that, it is the one
+  most lines touch, and then the longest. A line can be carried by only one other, and never in a circle.
+- **Dragging a hand or foot:** the pinned end stays put and every piece keeps its length. Out of reach, the limb points at
+  the pointer. Pieces beyond the point being held turn with the piece before them. A straight limb bends the way it bends in
+  the other frames.
+- Whatever is pinned to a line moves with it. Dragging the head leans the body, and the arms go too.
+- Dragging the middle of the body moves everything pinned together. With Shift held, a line stretches as if it had no joints.
+- Dots show only while frames are being edited, and never while playing or presenting.
+
+## Groups
+
+- Pick two or more parts or items and press **Group**. Groups can hold groups. Something can be in only one group.
+- A group takes the same effects as a part, apart from Morph and Flip. They apply to it as a whole, on top of what its parts
+  are doing: places and turns add up, and sizes and how much is showing multiply. For colour, the group's own effect wins.
+- The first press on the page picks the group, the next picks the part, and the next the single stroke. Pressing again on a
+  group with its own timeline opens it.
+- **Ungroup** keeps everything in it, and keeps the group's own effects playing.
+
+### Main timeline, or its own
+
+| Timeline            | On the main timeline                                   | Use it for                                  |
+| ------------------- | ------------------------------------------------------ | ------------------------------------------- |
+| Main (starts so)    | Its parts are rows under it, which can be folded away  | Most groups. There is one clock to follow   |
+| Its own: Once       | One clip. Stretching the clip changes the speed        | A scene worked out on its own, then placed  |
+| Its own: Loop       | One clip, showing its rounds                           | Flapping wings, a turning wheel             |
+| Its own: On press   | A mark, with no place in time                          | Something the audience can set off          |
+
+- **Open it**, or a double-click on the clip, shows only that group's rows on a ruler starting at 0. Everything else is
+  faint and can't be picked. What happens to the group itself is left out while it is open.
+- Its length is where the last bar inside it ends, plus a pause between rounds if one is set.
+- Loop has the same two speeds as Flip. Here Steady is where it starts, and stretching the clip adds whole rounds.
+- Before its clip, a group shows its first moment. After it, its last.
+- Switching to its own timeline, and back again, keeps everything at the same moment. Going back plays it once.
+- An effect can only start with or after another on the same timeline.
+- While presenting, a group set to On press shows a small play mark. Pressing it plays it, whatever the main timeline is
+  doing. Pressing anywhere else still means Next, or Pause.
+
+These are the settings #3345 gives a note inside a note. Use one set of names and one piece of code for both: Once is
+Follow, On press is Own play button. **Take a turn** is not needed inside a drawing, because an effect can start after another.
+
+## Photos, text, video and sound
+
+Each is an item with its own row and icon. It uses the same passes as ink, with its box or its words cut into the 60 cells.
+
+| Item  | Show and Hide                                             | Also                               | Its own settings                                               |
+| ----- | --------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------- |
+| Photo | Wipe, Soft wipe or Fade. From the left, middle or right   | Dim, Move, Zoom                    | None                                                           |
+| Text  | By word, Soft, or Together                                | Colour (along the words), Move     | The words                                                      |
+| Video | As for a photo                                            | Dim, Move, Zoom                    | Starts from, stops at, speed, and what a longer bar does       |
+| Sound | Fade in, Fade out                                         | Nothing else                       | Starts from, stops at, volume, mute, rounds                    |
+
+- **A video or sound has a clip, exactly like a group with its own timeline:** Once, Loop or On press, before and after rules
+  included. Its effects sit on the row beside the clip, so a film can fade in before it starts.
+- Stretching a video's clip trims it, or changes its speed if the user picks that. A sound is only ever trimmed or looped,
+  because a change of speed changes how it sounds.
+- Fades multiply with the volume. Sound is heard only while something plays, never while dragging the playhead or rewinding.
+- **A group can mix types.** A photo and the ink drawn on it can move as one. So groups belong to the note, not to one
+  drawing. The rule in #3337 that a photo, a drawing or a video holds nothing still stands: the group holds them.
+- Items sit behind ink until front-to-back order (#3401) is built.
+- Quieter music under speech, captions, and files kept on the device follow #3345. They are not in the mock-up.
+- Still to design: bringing in a live list row by row, and moving a source to a passage.
+
+## How long it lasts
+
+| Ends                         | What happens                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| With the last bar (starts so) | The ruler shows some room after the last bar, and grows as bars are added or dragged     |
+| At a set time                | From 1 s to 10 minutes. It plays to that time, even after the last bar                  |
+
+- It is opened by pressing the time beside Play, which also shows the full length.
+- The end can't come before the last bar, and a message says so. With **Stretch bars to fit** on, every bar moves and changes
+  speed to match the new length. Sounds keep their speed.
+- When the length is set, bars can't be dragged past the end.
 
 ## The timeline screen
 
 | Place                | Desktop                                                                       | Phone                                                  |
 | -------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Nothing picked       | Side panel: the three steps, All strokes                                      | One line of help above the rows, All strokes           |
+| Group or clip picked | Side panel: its timeline or clip settings, then the effects | Only its row shows, with the same settings beneath |
 | Strokes picked       | Side panel: the effects, ready-made effects, name, pick more, flip-book       | The same above the rows. Ready-made opens as a menu    |
 | A bar pressed        | Side panel: everything about that bar                                         | Only that bar's row shows, with its settings beneath, scrolling, and **Done** |
 
-- One row for each part. A grey shape behind the bars shows how much of the part is showing. Bars that overlap stack.
+- One row for each part or item, and for each group.
+- **Names.** Double-click a name to type over it, or press F2. On a phone, press a picked name again. Enter, Escape or pressing
+  elsewhere saves, and Undo takes it back. A name left empty stays as it was.
+- **Add to the page** offers a photo, text, a video or a sound when nothing is picked.
+- A grey shape behind the bars shows how much of the part is showing. Bars that overlap stack.
 - Each effect has its own colour and icon. Labels always go with colour.
 - A first press on a stroke picks its part. A second picks the single stroke. A drag around strokes picks those with more
   than 60% of their length inside.
@@ -235,7 +361,7 @@ Two straight strokes drawn left to right in one part. A is 100 long and B is 300
 - **Restart** goes to the beginning at any time. If it plays by itself, it starts playing again.
 - On each press, a press plays up to the next stop. A press during play finishes that step at once. Effects on one part
   that overlap share a stop, so a combined bar is one press. At the end with Loop on, Next becomes **Again**.
-- By itself, playing ends 0.6 s after the last effect. With Loop on, it waits 1 s and starts again.
+- By itself, playing ends 0.6 s after the last effect, or at the set length. With Loop on, it waits 1 s and starts again.
 - Pressing the drawing means Next, or Pause and Play. Keys: arrows and Space for next, back, play and pause, R or Home for
   Restart, L for Loop, Escape to leave.
 
@@ -248,8 +374,11 @@ Proposed, and to be reviewed before it is built. No new table or column. The sto
 | An effect                                         | One `timeline_cues` row. `at_ms` is its start and `duration_ms` is one run        |
 | What it does, its part, its settings and its bar  | One new allowed key, `ink`, in that row's `props_json`, with a version number     |
 | What it follows                                   | The other cue's id and "with" or "after", inside `ink`. `at_ms` holds the result  |
-| Parts, their order of strokes, frames             | Lists of stroke ids in the note's saved `view_overrides` row (`deltas_json`)      |
-| How it presents                                   | The same `view_overrides` row                                                     |
+| Parts, their order of strokes, frames, joints, groups and names | In the note's saved `view_overrides` row (`deltas_json`), as lists of stroke and item ids |
+| How it presents, and a set length | The same `view_overrides` row |
+| A group's own timeline, and a video's or sound's clip | The same row: start, rounds, speed, trim, volume and how it plays, by the group's or item's id |
+| An effect inside a group with its own timeline | An ordinary cue. `at_ms` counts from the start of the group's own timeline, and `ink` names that group |
+| Photos, text, video and sound | The items the note already holds. Nothing about them is copied |
 | Strokes in later frames                           | Ordinary `ink_strokes` rows                                                       |
 
 This replaces the earlier plan in #3345 of one row per stroke with `stroke_progress`. One row per effect is needed because
@@ -276,12 +405,17 @@ Checked on `main` at `375e767`, 31 December 2026.
    part. Sketches in a quick note need ids for their strokes first (#3345).
 3. **A stroke that is deleted or changed.** Take it out of its parts and frames. The effects stay while the part has any
    strokes, and undo brings it all back.
-4. **Tidying a drawing (#3400)** must keep stroke ids, order and direction. **Painting (#3401)** must store front-to-back
+4. **Groups in a note.** Titled groups of items (#3366) are already built. Decide whether an animated group is that same group
+   with a timeline. That is recommended when it holds only whole items. A group with parts of a drawing in it can't be one.
+5. **One timeline table row or several.** #3345 gives each note one `timeline_tracks` row and each sound its own. Decide
+   whether a group's own timeline is a track too, before any cue is stored inside one.
+6. **Tidying a drawing (#3400)** must keep stroke ids, order and direction. **Painting (#3401)** must store front-to-back
    order apart from drawing order. Fill, background and layer changes would then be further effects.
 
 ## Speed
 
-- A timeline with 17 effects on 32 strokes stayed under 20 ms a frame in the mock-up.
+- A timeline with 17 effects on 32 strokes stayed under 20 ms a frame in the mock-up. Joints, groups and other items have not
+  been timed with large drawings.
 - Work out the plan once when something is edited, not on every frame. A frame only looks up values.
 - Use plain dashes for sharp edges, and masks only for soft ones.
 
@@ -290,8 +424,10 @@ Checked on `main` at `375e767`, 31 December 2026.
 Each part needs step 1 of #3345, the timeline itself. Each lands in the Antigravity app and the browser app together.
 
 1. The engine: passes, timing, parts and storage, with the worked examples as tests. Draw on, Rub out and Restyle.
-2. The editing screen: rows, bars, settings panel, picking, undo.
+2. The editing screen: rows, names, bars, each bar's own controls, length, settings panel, picking, undo.
 3. Presenting: both ways of playing, looping, live settings and Restart.
 4. Move, Morph and the ready-made effects.
 5. Combined bars.
-6. Frames and Flip.
+6. Photos and text: Show, Hide, Dim, Colour, Move and Zoom.
+7. Groups, on the main timeline and then with their own. Video and sound clips use the same code, with the sound rules in #3345.
+8. Frames and Flip, then joints.
