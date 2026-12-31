@@ -27,7 +27,7 @@ const rooms = new WeakMap();
 const columned = new WeakMap();
 const rested = new WeakMap();
 const tried = new WeakSet();
-/** How large each place on a canvas was when it last showed, by its id. */
+/** How large each place on a canvas was when it last showed, by its id: the item itself, and the box round it. */
 const sizes = new Map();
 /** The places of each note that a filter leaves out, by the id of the note. */
 const leftOut = new Map();
@@ -117,7 +117,7 @@ export const holdLeftOut = (id, places) => void (places.length > 0 ? leftOut.set
 /** The boxes of the items that are on this canvas, and that a filter leaves out. */
 export const leftOutOn = (body) =>
   (leftOut.get(body.parentElement?.dataset?.nodeId) ?? []).filter(hasPlace).map((place) => {
-    const [w, h] = sizes.get(place.id) ?? [place.w > 0 ? place.w : MAP.width, place.h > 0 ? place.h : SHORT];
+    const [w, h] = sizes.get(place.id)?.round ?? [place.w > 0 ? place.w : MAP.width, place.h > 0 ? place.h : SHORT];
     return { ...boxAt(place.x, place.y, w, h), isLeftOut: true };
   });
 
@@ -165,9 +165,10 @@ export function placeOnMap(body, slots, placeOf, first = []) {
         [slot.style.left, slot.style.top].map((at) => parseFloat(at) || 0),
       );
     const [left, top] = starts.get(slot);
-    const own = highs[i];
+    // One that the focus hides has no height, and it still keeps its place.
+    const own = highs[i][1] > 0 ? highs[i] : (sizes.get(id)?.own ?? highs[i]);
     const size = turnOfBox(slot) ? roundOf(...own, turnOfBox(slot)) : own;
-    if (id && size[1] > 0) sizes.set(id, size);
+    if (id && size[1] > 0) sizes.set(id, { own, round: size });
     const box = boxAt(isNumber(x) ? x : left, isNumber(y) ? y : top, ...size);
     const isPlaced = isNumber(x) && isNumber(y);
     return {
@@ -179,8 +180,8 @@ export function placeOnMap(body, slots, placeOf, first = []) {
       block: block?.get(slot),
     };
   });
-  const away = leftOutOn(body).map((box) => ({ ...box, isPlaced: true }));
-  let top = max(0, ...[...all, ...away].filter((box) => box.isPlaced).map(({ b }) => b)) + PAD;
+  // Those that have a place keep it. How high the left out ones are is not always known, so they push nothing away.
+  let top = max(0, ...[...all.filter((box) => box.isPlaced), ...leftOutOn(body)].map(({ b }) => b)) + PAD;
   all.forEach((box, i) => {
     if (!box.inColumn || box.isPlaced) return;
     // While another one is being changed, the column does not close up or start somewhere else.
@@ -188,7 +189,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
     Object.assign(box, boxAt(was?.l ?? PAD, was?.t ?? top, box.r - box.l, box.b - box.t));
     top = max(top, box.b + BETWEEN);
   });
-  const at = settle([...all, ...away]).slice(0, all.length);
+  const at = settle(all);
   slots.forEach((slot, i) => {
     boxes.set(slot, at[i]);
     insets.set(at[i], all[i].inset);

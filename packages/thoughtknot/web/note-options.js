@@ -329,10 +329,10 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
     const layout = resolveEffectiveView(nodesById.get(id), override).layout_mode;
     const shown = arrangeNote(ctx, id, { places, nodesById, layout });
     next.set(id, shown);
-    const isShown = new Set(layout === 'spatial' ? shown : places);
+    const isShown = new Set((layout === 'spatial' ? shown : places).map((p) => p.id));
     holdLeftOut(
       id,
-      places.filter((p) => !isShown.has(p)),
+      places.filter((p) => !isShown.has(p.id)),
     );
   }
   return next;

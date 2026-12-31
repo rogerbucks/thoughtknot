@@ -268,13 +268,8 @@
   opacity: 0.88;
 }
 
-.tk-focus-hidden:not(.layout-body-spatial > .tk-slot > *) {
+.tk-focus-hidden {
   display: none;
-}
-
-/* On a canvas it keeps its place, so that nothing else goes there. */
-.layout-body-spatial > .tk-slot:has(> .tk-focus-hidden) {
-  visibility: hidden;
 }
 
 .tk-focus-peeked {

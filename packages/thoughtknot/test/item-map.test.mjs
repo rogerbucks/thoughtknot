@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
 import { boxAt, freeSpot, isFree, makeWay, pullSize, pullTo, settle, spread, stepTo } from '../web/item-map.js';
-import { spotOf } from '../web/item-place.js';
+import { leftOutOn, spotOf } from '../web/item-place.js';
 import { stopTrying, trySizes } from '../web/item-size.js';
 import { alignOnMap } from '../web/note-align-map.js';
 import { changesOn } from '../web/note-screen-map.js';
@@ -248,6 +248,23 @@ test('nothing goes where an item is that a filter leaves out', async (t) => {
   const { l, r } = spotOf(itemOf(fx, 'diary').parentElement);
   assert.ok(r <= 40, `at ${l}`);
   assert.deepEqual([placeOf(fx, 'jobs').x, placeOf(fx, 'jobs').rev], [40, 1]);
+});
+
+test('a canvas that is read by its places leaves nothing out, and one that the focus hides keeps its place', async (t) => {
+  const fx = await open(t);
+  const [jobs, diary] = ['jobs', 'diary'].map((id) => itemOf(fx, id).parentElement);
+  jobs.classList.add('is-fit');
+  let high = 100;
+  Object.defineProperty(jobs, 'offsetHeight', { get: () => high });
+  stopTrying(diary, placeOf(fx, 'diary'));
+  high = 0;
+  stopTrying(diary, placeOf(fx, 'diary'));
+  assert.equal(spotOf(jobs).b, 140);
+  const deltas_json = { v: 1, sort: [{ field: 'place' }] };
+  const body = { target_container_id: 'garden', owner_id: 'app:options', persistence: 'saved', deltas_json };
+  await fx.api(`${HERE}/view-overrides`, { method: 'POST', body });
+  await fx.ws.load();
+  assert.deepEqual(leftOutOn(itemOf(fx, 'jobs').parentElement.parentElement), []);
 });
 
 test('zooming out does not move the items of a canvas, though they measure a little higher then', async (t) => {
