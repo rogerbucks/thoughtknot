@@ -7,9 +7,11 @@ import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { readTypingKey } from './typing-key.mjs';
 
-export async function handleCoreTypingRoutes({ req, res, method, rest, studioDb, actorCtxFrom }) {
+export async function handleCoreTypingRoutes({ req, res, method, rest, store, zone, studioDb, actorCtxFrom }) {
   if (method === 'GET' && rest === '/typing-key') {
     assertActorAllowed(actorCtxFrom(req).actorKind, { privileged: true });
+    // The user is typing or recording, so Private stays open for as long as after any other work in it.
+    if (zone === 'private') store?.keyRing?.requireKey();
     return (void sendJson(res, 200, { key: readTypingKey(studioDb.db) }), true);
   }
   if (rest !== '/drafts') return false;
