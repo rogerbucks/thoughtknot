@@ -20,6 +20,8 @@ import { marksRow } from './note-screen-highlights.js';
 import { moveRows } from './note-screen-move.js';
 import { shapeRow } from './note-screen-pictures.js';
 import { removeRows } from './note-screen-remove.js';
+import { historyRow } from './note-history.js';
+import { reviewRow } from './note-review.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
@@ -131,6 +133,7 @@ function historyRows(ctx, body, { node, target, run }) {
   const row = (key, label, fn, hint = null) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: () => run(fn) }));
   const canBeUser = Boolean(ctx.userApi());
+  historyRow(ctx, body, { key: `${target}-history`, node });
   if (canBeUser) row('earlier', 'Go back to the version before', () => actOn(ctx, target, 'revert_revision'));
   if (node.lifecycle_status !== 'archived') row('archive', 'Archive', () => archive(ctx, target, node));
   if (node.persistence === 'ephemeral') {
@@ -146,6 +149,8 @@ export function renderMoreTop(ctx, body, view) {
   const toggle = (key, label, checked, fn, hint = null) =>
     body.appendChild(menuRow(doc, { key, label, hint, checked, run: fn }));
   renderUndoRows(ctx, body, run);
+  reviewRow(ctx, body);
+  historyRow(ctx, body, { key: 'more-history' });
   toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
   if (!activeNode._virtual && canHoldItems(activeNode)) {
     const isOpen = Boolean(local.timelineOpen && ctx.timeline?.data);

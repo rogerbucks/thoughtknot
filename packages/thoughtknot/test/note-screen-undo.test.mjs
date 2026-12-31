@@ -88,17 +88,22 @@ test('Redo in the message does it again, and Undo in a message takes back that c
   assert.deepEqual(fx.inside('garden'), ['jobs']);
 });
 
-test('Recent changes lists changes from anywhere, and any of them can be undone and redone', async (t) => {
+test('the history lists changes from anywhere, and any of them can be undone and redone', async (t) => {
   const fx = await open(t);
   await rename(fx, 'jobs', 'Jobs list');
   fx.repo.updateNode('gate', 1, { title: 'Mend the gate' }, { actorKind: 'ai', actorId: 'mcp/window' });
-  await fx.press('more-changes');
-  assert.match(fx.panel('changes'), /to "Mend the gate".*An AI tool.*to "Jobs list".*on another device/s);
-  await fx.press('change-1');
+  await fx.press('more-history');
+  assert.match(fx.panel('history'), /to "Mend the gate".*An assistant.*to "Jobs list".*You/s);
+  const step = fx.db.db
+    .prepare("SELECT tx_id FROM revisions WHERE record_id = 'jobs' ORDER BY rev_id DESC")
+    .pluck()
+    .get();
+  await fx.press(`history-${step}`);
+  await fx.press('history-back');
   assert.equal(fx.repo.getNode('jobs').title, 'jobs');
   assert.equal(fx.repo.getNode('gate').title, 'Mend the gate');
-  assert.match(fx.panel('changes'), /Undone\..*Redo this/s);
-  await fx.press('change-1');
+  assert.match(fx.panel('history'), /Taken back\..*Do it again/s);
+  await fx.press('history-back');
   assert.equal(fx.repo.getNode('jobs').title, 'Jobs list');
 });
 
@@ -127,9 +132,14 @@ test('beside an assistant, Undo is for that window only and the list is not show
   await retitle(fx, 'Garden plan');
   await fx.press('more-undo');
   assert.equal(fx.repo.getNode('garden').title, 'garden');
-  await fx.press('more-changes');
-  assert.match(fx.panel('changes'), /Only you can see this/);
-  assert.doesNotMatch(fx.panel('changes'), /Jobs list/);
+  for (const [key, said] of [
+    ['history', /Only you can see this/],
+    ['review', /Only you can decide this/],
+  ]) {
+    await fx.press(`more-${key}`);
+    assert.match(fx.panel(key), said);
+    assert.doesNotMatch(fx.panel(key), /Jobs list/);
+  }
 });
 
 test('everything one press does shares a mark, and an action pressed meanwhile gets its own', async () => {
