@@ -172,8 +172,8 @@ engine, migrations, backup CLI, and tests check each change for you.
   copies with `node packages/thoughtknot/src/db-rehearsal.mjs --vault <path>` (never mutates the source DB).
 - **Legacy JSON fallback note:** `packages/thoughtknot/src/sqlite-kit.mjs` (`node:sqlite`) remains only for legacy JSON
   vault FTS caches (`research/.cache/thoughtknot.sqlite` and `:memory:` for `private/`), never for primary SQLCipher 4
-  vaults. `src/fastmail-intake.mjs` routes to `SqliteVaultStore` when local `research.sqlite` exists, while
-  `src/intake-cli.mjs` still uses legacy `VaultStore` JSON storage with SQLite mirroring.
+  vaults. A command that saves research notes needs `research.sqlite` to be there (`src/command-store.mjs`), and never writes them
+  as plain files.
 
 ## Content model & container authoring
 

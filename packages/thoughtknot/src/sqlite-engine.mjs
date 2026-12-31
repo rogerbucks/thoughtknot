@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { guardBaselines, settleBaselines } from './baseline-guard.mjs';
 import { deriveSubkeys, parseHexKey } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
 import {
@@ -169,6 +170,7 @@ export class StudioSqliteDb {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const result = fn(this.db);
+      settleBaselines(this.db);
       this.db
         .prepare("UPDATE vault_meta SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT) WHERE key = 'change_seq'")
         .run();
@@ -275,7 +277,10 @@ export function openResearchDb({
   try {
     const db = openEncryptedSqlite(absPath, subkeys.dbKeyHex, { isPrivate: false, readonly });
     assertKnownSchemaVersion(db);
-    if (!readonly) applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
+    if (!readonly) {
+      applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
+      guardBaselines(db);
+    }
     return new StudioSqliteDb({ db, dbPath: absPath, privacyTier: 'tier2_research', subkeys });
   } catch (err) {
     subkeys.zeroize();
@@ -299,6 +304,7 @@ export function openPrivateDb({ dbPath, keyRing, ownerRole = 'server', vaultId =
     const db = openEncryptedSqlite(dbPath, subkeys.dbKeyHex, { isPrivate: true });
     assertKnownSchemaVersion(db);
     applyMigrations(db, { privacyTier: 'tier1_private', vaultId });
+    guardBaselines(db);
     return new StudioSqliteDb({ db, dbPath, privacyTier: 'tier1_private', subkeys });
   } catch (err) {
     subkeys.zeroize();

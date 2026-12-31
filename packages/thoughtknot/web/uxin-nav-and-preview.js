@@ -3,7 +3,7 @@
 import { wordsFor } from './words.js';
 
 const say = wordsFor('uxinNavAndPreview', {
-  spatialMinimap: 'Spatial minimap',
+  spatialMinimap: 'Small map of the canvas',
   oneWayRef: 'One-Way Ref · {tier}',
   targetNode: 'Target Node: {id}',
   snapshotHash: 'Snapshot Hash: {hash}',

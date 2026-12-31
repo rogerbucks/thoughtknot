@@ -41,6 +41,15 @@ export function assertEgressAllowed(baseUrl, privacyTier = 'tier1_private') {
   }
 }
 
+/**
+ * Private notes go to no model yet. An address, even one on this Mac, can pass the text on to another computer, so it
+ * proves nothing. The way that does is in docs/design/ai-levels.md.
+ */
+export function assertNotPrivate(privacyTier) {
+  if (privacyTier === 'tier2_research') return;
+  throw new Refusal('ai_private', 'Private notes are not sent to an AI model. Nothing was sent.');
+}
+
 export class OmlxClient {
   constructor({
     baseUrl = process.env.OMLX_BASE_URL || 'http://127.0.0.1:8080/v1',
@@ -96,13 +105,8 @@ export class OmlxClient {
     return list.map((m) => ({ id: m.id || m.name || String(m), owned_by: m.owned_by || 'local' }));
   }
 
-  async chat({
-    messages,
-    model = this.defaultModel,
-    privacyTier = 'tier2_research',
-    temperature = 0.2,
-    maxTokens = 1024,
-  }) {
+  async chat({ messages, model = this.defaultModel, privacyTier, temperature = 0.2, maxTokens = 1024 }) {
+    assertNotPrivate(privacyTier);
     assertEgressAllowed(this.baseUrl, privacyTier);
     if (!model) throw new Refusal('ai_config', 'No oMLX model configured (set OMLX_MODEL or pass model).');
     const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
@@ -123,7 +127,7 @@ export class OmlxClient {
     };
   }
 
-  async ocrDrawing({ imageDataUrl, hint = '', privacyTier = 'tier2_research', model = this.visionModel }) {
+  async ocrDrawing({ imageDataUrl, hint = '', privacyTier, model = this.visionModel }) {
     assertEgressAllowed(this.baseUrl, privacyTier);
     const chosen = model || this.defaultModel;
     if (!chosen) throw new Refusal('ai_config', 'No Vision OCR model configured (set OMLX_VISION_MODEL).');

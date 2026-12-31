@@ -67,7 +67,7 @@ export function countTabSearchMatches(tabNodeId, { nodesById, placementsByParent
 }
 
 registerLayout('spatial', {
-  label: 'Map (Spatial)',
+  label: 'Canvas',
   spatial: true,
   compute({ placements }) {
     const items = sortByOrder(placements).map((p, idx) => ({

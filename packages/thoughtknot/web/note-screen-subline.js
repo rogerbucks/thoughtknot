@@ -19,7 +19,7 @@ const words = wordsFor('noteScreenSubline', {
   filter: 'Filter on',
   clearFilter: 'Clear the filter',
   clear: 'Clear',
-  shownNow: 'Shown as {layout} for now',
+  shownNow: 'Shown as {layout} on this device',
   keepView: 'Keep this view',
   keep: 'Keep it',
   goBackSaved: 'Go back to the saved view',

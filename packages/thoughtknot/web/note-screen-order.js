@@ -4,6 +4,7 @@
 
 import { isShownInWords } from './note-embed-line.js';
 import { sortOf, sortedBy } from './note-options.js';
+import { isMap } from './note-screen-map.js';
 import { alongWith, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
@@ -15,11 +16,13 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteScreenOrder', {
   notSorted: ' The note is no longer sorted.',
   moved: 'Moved {what} to {at} of {count}{alongWith}.{sorted}',
+  read: '{what} is now read {at} of {count}.',
   first: 'First',
   earlier: 'Earlier',
   later: 'Later',
   last: 'Last',
   order: 'Order',
+  reading: 'Reading order',
 });
 
 const SHOWN_MS = 10_000;
@@ -55,7 +58,9 @@ const shownIn = (el) =>
 /** The note on the screen. The list of items that are in no area is not a note, so it has no order to change. */
 const frameOf = ({ ui, local }, id) =>
   (local.nodes.some((n) => n.id === id) &&
-    [...(ui.treeHost.querySelectorAll?.(ITEM) || [])].find((el) => el.dataset.nodeId === id && isInOrder(el))) ||
+    [...(ui.treeHost.querySelectorAll?.(ITEM) || [])].find(
+      (el) => el.dataset.nodeId === id && (isInOrder(el) || isMap(el)),
+    )) ||
   null;
 
 /**
@@ -83,6 +88,8 @@ const layoutOf = (frame) => IN_ORDER.find((mode) => frame.classList.contains(`la
  * go to one of those, as `spot` says, only they move, because that changes the order under the drawing.
  */
 function movingIn(ctx, frame, ids, spot = {}) {
+  // On a canvas the reading order says nothing about where things are.
+  if (isMap(frame)) return ids;
   const layout = layoutOf(frame);
   const col = colsOf(ctx, frame) ?? (() => 0);
   const cols = ids.map(col);
@@ -132,7 +139,7 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
   const { doc, hostEl, local } = ctx;
   const own = nodes.map((n) => n.id);
   const ids = movingIn(ctx, frame, own, spot);
-  const { places: held } = keptTogether(ctx, frame, own, layoutOf(frame));
+  const held = ids.length > own.length ? keptTogether(ctx, frame, own, layoutOf(frame)).places : null;
   const more = ids
     .slice(own.length)
     .flatMap((id) => (held.get(id)?.rev ? held.get(id) : (placeIn(local, from, id) ?? [])));
@@ -166,7 +173,9 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
   const sorted = isSorted ? say('notSorted') : '';
   showUndoToast({
     ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
-    message: say('moved', { what, at, count: next.length, alongWith: alongWith(own, ids), sorted }),
+    message: isMap(frame)
+      ? say('read', { what, at, count: next.length })
+      : say('moved', { what, at, count: next.length, alongWith: alongWith(own, ids), sorted }),
   });
 }
 
@@ -235,5 +244,5 @@ export function orderRows(ctx, body, { target, nodes, places, from }) {
     const run = () => moveBy(ctx, () => ({ nodes, places, from }), way);
     seg.appendChild(menuRow(doc, { key: `${target}-order-${way}`, label: say(way), disabled: isThere, run }));
   }
-  body.append(menuHeading(doc, say('order')), seg);
+  body.append(menuHeading(doc, isMap(frame) ? say('reading') : say('order')), seg);
 }

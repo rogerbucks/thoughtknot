@@ -1,7 +1,7 @@
 // Items that belong together because a drawing goes over all of them, such as a ring round two (#3398, #3436). They move
 // together in the layout they were drawn on, and the drawing with them, unless the user lets the items move freely.
 
-import { heldOf, itemsIn } from './ink-on-items.js';
+import { heldOf, itemsIn, shiftOf } from './ink-on-items.js';
 import { placeFor } from './item-size.js';
 import { onItems } from './kept-ink.js';
 import { frameOf, picturesOf } from './note-screen-pictures.js';
@@ -16,7 +16,7 @@ const say = wordsFor('noteScreenMapInk', {
 });
 
 /** The points of a line that is stored as a part of what it was drawn on, in pixels. */
-const pointsOf = ({ points, size }) => points.map(([x, y]) => [x * size.width, y * size.height]);
+const pointsOf = ({ points, size }, [dx, dy]) => points.map(([x, y]) => [x * size.width + dx, y * size.height + dy]);
 
 /** The drawings over two items or more of a note, each with those items. */
 function ringsOn({ local, ui }, frame, layout) {
@@ -30,8 +30,13 @@ function ringsOn({ local, ui }, frame, layout) {
   const items = itemsIn(frame);
   const rings = pictures
     .map(({ id, kept }) => {
-      const on = kept.on ? heldOf(kept.on, items) : onItems(linesOf(local.inkStrokes, id).map(pointsOf), items);
-      return { id, isBehind: !kept.on, on };
+      if (kept.on) return { id, isBehind: false, on: heldOf(kept.on, items) };
+      const by = shiftOf(frame, [], null, { start: kept.start });
+      const on = onItems(
+        linesOf(local.inkStrokes, id).map((line) => pointsOf(line, by)),
+        items,
+      );
+      return { id, isBehind: true, on };
     })
     .filter(({ on }) => on.length > 1);
   return { items, rings };

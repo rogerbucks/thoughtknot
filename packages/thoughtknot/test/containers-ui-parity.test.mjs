@@ -456,7 +456,7 @@ test('Research Containers & Narratives lists topic containers with its kind, ite
       ['p1', 'Flow', 2],
       ['s1', 'Chart', 0],
       ['n-comp', 'Tabs', 0],
-      ['g1', 'Map', 0],
+      ['g1', 'Canvas', 0],
     ],
   );
   assert.equal(formatContainerLayoutLabel('table'), 'Table');

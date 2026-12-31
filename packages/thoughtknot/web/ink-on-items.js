@@ -1,7 +1,7 @@
 // A drawing over the items of a note remembers which items it is on and where they were (#3436). When those go somewhere
 // else, in any layout, the drawing goes along. What is stored of its lines stays as it was drawn.
 
-import { spotOf } from './item-place.js';
+import { canvasOf, roomBefore, spotOf } from './item-place.js';
 import { placeFor } from './item-size.js';
 
 const ITEM = '[data-node-id]';
@@ -92,14 +92,30 @@ export function anchorsRubbed(anchors, items, { before, after }, shift, by) {
 /** Those that are not on the screen now can come back, so they are kept, after the ones that are. */
 const withGone = (anchors, items, now) => [...now, ...anchors.filter((one) => !matchOf(one, items))].slice(0, MOST);
 
+/** Where the start of a canvas is in its note, or null where the note is none. */
+export function startOf(root) {
+  const body = canvasOf(root);
+  return body && [body.offsetLeft || 0, body.offsetTop || 0].map(Math.round);
+}
+
+/**
+ * A drawing on an empty part of a canvas stays where it is on that, also when there comes something on the left of it or
+ * above it. `at` is where the canvas started when it was drawn. One from before canvases had no edge has none.
+ */
+function shiftOnCanvas(root, at) {
+  const start = startOf(root);
+  if (!start) return [0, 0];
+  return at ? start.map((n, i) => n - at[i]) : roomBefore(canvasOf(root));
+}
+
 /**
  * How far a drawing goes with its items, in pixels: as far as the top left corner of all that are there, so two that
  * change places leave it where it is. Where they are `isLoose`, one of them can go away alone, so the first says it.
  * `size` is how large the note was when it was drawn and `now` how large it counts as now, which is only another size
- * when the drawing changes shape with the note.
+ * when the drawing changes shape with the note. `start` is where the canvas started then, for one that has no items.
  */
-export function shiftOf(root, anchors, size, { now = size, isLoose = false } = {}) {
-  if (!Array.isArray(anchors) || anchors.length === 0) return [0, 0];
+export function shiftOf(root, anchors, size, { now = size, isLoose = false, start = null } = {}) {
+  if (!Array.isArray(anchors) || anchors.length === 0) return shiftOnCanvas(root, start);
   const all = elementsIn(root).map(named);
   const inner = ({ id }) => {
     const el = [...root.querySelectorAll(ITEM)].find((one) => one.dataset.nodeId === id && one.tagName !== 'TR');
@@ -119,5 +135,5 @@ export function shiftOf(root, anchors, size, { now = size, isLoose = false } = {
     const by = (way) => Math.min(...count.map(({ at }) => at[way])) - Math.min(...count.map(({ was }) => was[way]));
     return [by('x'), by('y')].map(Math.round);
   }
-  return [0, 0];
+  return shiftOnCanvas(root, start);
 }

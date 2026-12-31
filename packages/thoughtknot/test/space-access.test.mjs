@@ -1,0 +1,153 @@
+// proves: security_contract
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { EnvKeyProvider } from '../src/key-ring.mjs';
+import {
+  findConnection,
+  requireSpaceFor,
+  spacesFor,
+  withConnectionOn,
+  withLevel,
+  withLevelsOf,
+  withNewConnection,
+  withSpaceGiven,
+  withSpaceTaken,
+  withoutConnection,
+} from '../src/space-access.mjs';
+import { FileAppKey } from '../src/space-keys.mjs';
+import { changeAccess, changeSpaceState, listPath, readSpaceList } from '../src/space-list.mjs';
+import { rebuildSpaceList } from '../src/space-rebuild.mjs';
+import { adoptFirstSpace, createSpace, openSpace } from '../src/spaces.mjs';
+import { openResearchDb } from '../src/sqlite-engine.mjs';
+
+/** The first workspace, one for client A and one for client B. */
+function three(t) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-access-'));
+  const configDir = path.join(home, 'config');
+  const firstKeys = new EnvKeyProvider({ keyHex: crypto.randomBytes(32).toString('hex') });
+  const keyStore = new FileAppKey({ filePath: path.join(configDir, 'app.key') });
+  const app = { configDir, spacesRoot: path.join(home, 'spaces'), keyStore, firstKeys };
+  const vaultRoot = path.join(home, 'vault');
+  const db = openResearchDb({ dbPath: path.join(vaultRoot, 'research.sqlite'), keyProvider: firstKeys });
+  t.after(() => {
+    db.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const start = () => adoptFirstSpace({ ...app, vaultRoot, db });
+  const first = start().code;
+  const [a, b] = ['A', 'B'].map((name) => createSpace({ ...app, name, kind: 'client' }).code);
+  const list = () => readSpaceList(app);
+  const change = (fn) => changeAccess(app, fn);
+  /** Adds a connection, saves it, and returns its id and its secret. */
+  const connect = (about, ...codes) => {
+    let made;
+    change((now) => {
+      made = withNewConnection(now, about);
+      return codes.reduce((all, code) => withSpaceGiven(all, made.connection.id, code), made.list);
+    });
+    return { id: made.connection.id, secret: made.secret };
+  };
+  const has = (secret) => {
+    const found = findConnection(list(), secret);
+    return found && spacesFor(list(), found).map((entry) => entry.code);
+  };
+  return { app, vaultRoot, db, start, first, a, b, list, change, connect, has };
+}
+
+test('at the update, an assistant without a secret has the first workspace and never another', (t) => {
+  const { app, first, a, list, change, has } = three(t);
+  assert.deepEqual(has(null), [first]);
+  const { id } = findConnection(list(), null);
+  assert.throws(() => change((now) => withSpaceGiven(now, id, a)), { code: 'precondition' });
+
+  changeSpaceState(app, first, { from: 'ready', to: 'archived' });
+  changeSpaceState(app, first, { from: 'archived', to: 'ready' });
+  assert.equal(has(null), null, 'it is off after the first one was archived');
+});
+
+test('a connection is known by its secret, has only what it was given, and loses it at once', (t) => {
+  const { app, a, b, list, change, connect, has } = three(t);
+  const { id, secret } = connect({ kind: 'plugin', name: 'Antigravity', level: 'trusted' }, a);
+  assert.deepEqual(has(secret), [a]);
+  assert.equal(fs.readFileSync(listPath(app.configDir), 'utf8').includes(secret), false, 'only a hash is kept');
+  for (const wrong of ['', 'tk_con_', secret.slice(0, -1), `${secret}0`, secret.toUpperCase(), 7, undefined, {}]) {
+    assert.equal(has(wrong), null, String(wrong));
+  }
+
+  const one = findConnection(list(), secret);
+  const answers = [b, 'nosuchcode12', undefined, '__proto__'].map((code) => {
+    try {
+      return requireSpaceFor(list(), one, code);
+    } catch (err) {
+      return `${err.code} ${err.message}`;
+    }
+  });
+  assert.equal(new Set(answers).size, 1, 'one that it was not given and one that is not there are the same');
+  assert.match(answers[0], /^not_found/);
+
+  change((now) => withSpaceTaken(now, id, a));
+  assert.deepEqual(has(secret), []);
+  change((now) => withConnectionOn(withSpaceGiven(now, id, b), id, false));
+  assert.equal(has(secret), null);
+  change((now) => withoutConnection(now, id));
+  assert.equal(has(secret), null);
+  assert.throws(() => change((now) => withoutConnection(now, id)), { code: 'not_found' });
+});
+
+test('the workspace has to accept how far a connection is trusted, whichever of the two changes', (t) => {
+  const { a, b, first, change, connect, has } = three(t);
+  const { id, secret } = connect({ kind: 'token', name: 'Grok' });
+  assert.throws(() => change((now) => withSpaceGiven(now, id, a)), { code: 'precondition' }, 'it starts as untrusted');
+  change((now) => withSpaceGiven(now, id, first));
+  assert.deepEqual(has(secret), [first], 'the first one takes who it took before');
+  assert.throws(() => change((now) => withSpaceGiven(withLevel(now, id, 'secure'), id, b)), /one workspace/);
+
+  change((now) => withSpaceGiven(withLevel(withSpaceTaken(now, id, first), id, 'trusted'), id, a));
+  assert.deepEqual(has(secret), [a]);
+  change((now) => withLevelsOf(now, a, ['secure']));
+  assert.deepEqual(has(secret), []);
+  change((now) => withLevel(now, id, 'secure'));
+  assert.deepEqual(has(secret), [a]);
+  change((now) => withLevel(now, id, 'untrusted'));
+  assert.deepEqual(has(secret), []);
+  for (const level of ['', 'Secure', 'all', null, undefined]) {
+    assert.throws(() => change((now) => withLevel(now, id, level)), { code: 'schema' });
+    assert.throws(() => change((now) => withLevelsOf(now, a, [level])), { code: 'schema' });
+  }
+});
+
+test('one with only private notes, or that is not ready, is given to nobody', (t) => {
+  const { app, a, list, connect, has } = three(t);
+  const { id, secret } = connect({ kind: 'plugin', name: 'Antigravity', level: 'secure' }, a);
+  const onlyPrivate = { ...list(), spaces: list().spaces.map((s) => ({ ...s, holds: ['private'] })) };
+  assert.throws(() => withSpaceGiven(onlyPrivate, id, a), { code: 'precondition' });
+  assert.deepEqual(spacesFor(onlyPrivate, findConnection(onlyPrivate, secret)), []);
+  changeSpaceState(app, a, { from: 'ready', to: 'archived' });
+  assert.deepEqual(has(secret), []);
+});
+
+test('an older copy of the list is refused, so access that was taken back stays away', (t) => {
+  const { app, vaultRoot, db, start, a, list, change, connect, has } = three(t);
+  const { id, secret } = connect({ kind: 'plugin', name: 'Antigravity', level: 'trusted' }, a);
+  const older = fs.readFileSync(listPath(app.configDir));
+  change((now) => withSpaceTaken(now, id, a));
+  const newest = list().number;
+  openSpace({ ...app, code: a, mayUpdate: true }).close();
+  start();
+
+  fs.writeFileSync(listPath(app.configDir), older);
+  assert.deepEqual(has(secret), [a], 'its seal is good');
+  assert.throws(start, { code: 'needs_repair', part: 'list' });
+  assert.throws(() => openSpace({ ...app, code: a, readonly: true }), { code: 'needs_repair', part: 'list' });
+
+  const { list: again } = rebuildSpaceList({ ...app, vaultRoot, db });
+  assert.ok(again.number > newest);
+  assert.equal(has(secret), null);
+  assert.equal(has(null), null);
+  start();
+  openSpace({ ...app, code: a }).close();
+});

@@ -4,6 +4,7 @@
 
 import { attachContainerNav } from './container-nav-bar.js';
 import { clampZoom, computeContainerFitScale, stepZoom } from './container-nav-bar-core.js';
+import { endView } from './note-screen-canvas.js';
 import { followItem } from './note-screen-item.js';
 import { fillZoom, keptFor, percent, screenKind } from './note-screen-zoom-menu.js';
 import { wordsFor } from './words.js';
@@ -27,6 +28,9 @@ const AROUND = Object.freeze({ x: 60, y: 140 });
 const ITEM = '[data-node-id]';
 /** As small as a note gets. A very long one is still more than one screen then. */
 const LEAST = 0.25;
+/** A canvas has no edge, so it can take more than that to see all of it. */
+const LEAST_CANVAS = 0.05;
+const leastOf = (mode) => (mode === 'spatial' ? LEAST_CANVAS : LEAST);
 const FULL = Object.freeze({ by: 1, how: null });
 const { floor, max, min } = Math;
 
@@ -77,32 +81,33 @@ function boxOfPicked({ ui }) {
 }
 
 /** The ways to zoom. `set` gives the note a zoom, and `how` says what for. */
-function createJobs(ctx, { now, set, isPicture }) {
+function createJobs(ctx, { now, set, isPicture, least }) {
   const { ui } = ctx;
   /** Zooms, and keeps what is at `at` on the screen where it is. That is the middle when nothing points at anything. */
   const to = (by, at = null, held = null) => {
     const { left, top, width, height } = ui.scroll.getBoundingClientRect();
     const back = held ?? holdAt(ctx, at ?? [left + width / 2, top + height / 3]);
-    set(clampZoom(by));
+    set(clampZoom(by, least()));
     back();
     followItem(ctx);
     return back;
   };
-  const step = (way) => to(stepZoom(now().by, way));
+  const step = (way) => to(stepZoom(now().by, way, undefined, least()));
 
   /** Shows all of the note, or all of its width. Words are never made larger for that. */
   const fit = (how = 'fit', { isAgain = false } = {}) => {
+    endView(ctx);
     const box = measure(ctx);
     const isWide = how === 'wide';
     const by = computeContainerFitScale({
-      ...{ ...box, contentHeight: isWide ? 1 : box.contentHeight, pad: 0, max: isPicture() ? 2 : 1 },
+      ...{ ...box, contentHeight: isWide ? 1 : box.contentHeight, pad: 0, min: least(), max: isPicture() ? 2 : 1 },
     });
     // Rounded up, it would be a little too large.
-    set(by < 1 ? max(LEAST, floor(by * 1000 - 1) / 1000) : by, how);
+    set(by < 1 ? max(least(), floor(by * 1000 - 1) / 1000) : by, how);
     // Small letters are not exactly as small as they should be, so some words can take another line.
     const { scroll } = ui;
-    for (let i = 0; i < 4 && !isWide && now().by > LEAST && scroll.scrollHeight > scroll.clientHeight + 1; i += 1)
-      set(max(LEAST, now().by * min(0.98, scroll.clientHeight / scroll.scrollHeight)), how);
+    for (let i = 0; i < 8 && !isWide && now().by > least() && scroll.scrollHeight > scroll.clientHeight + 1; i += 1)
+      set(max(least(), now().by * min(0.98, scroll.clientHeight / scroll.scrollHeight)), how);
     if (isAgain) return;
     Object.assign(ui.scroll, { scrollLeft: 0, ...(isWide ? {} : { scrollTop: 0 }) });
     followItem(ctx);
@@ -116,7 +121,7 @@ function createJobs(ctx, { now, set, isPicture }) {
     const box = boxOfPicked(ctx);
     const { scroll } = ui;
     const by = min((scroll.clientWidth - AROUND.x) / box.width, (scroll.clientHeight - AROUND.y) / box.height);
-    set(clampZoom(by), 'item');
+    set(clampZoom(by, least()), 'item');
     const [on, view] = [boxOfPicked(ctx), scroll.getBoundingClientRect()];
     scroll.scrollLeft += on.left + on.width / 2 - view.left - scroll.clientWidth / 2;
     scroll.scrollTop += on.top + on.height / 2 - view.top - (scroll.clientHeight - AROUND.y / 2) / 2;
@@ -155,23 +160,27 @@ export function createZoom(ctx, screen) {
       el.textContent = percent(by);
     if (screen.panels.current() === 'zoom') screen.fill.zoom?.();
     followItem(ctx);
+    ui.drawMinimap?.();
   };
   const set = (by, how = null) => {
     zooms.set(key, { by, how });
     show();
   };
 
-  const jobs = createJobs(ctx, { now, set, isPicture: () => PICTURES.has(mode) });
+  const jobs = createJobs(ctx, { now, set, isPicture: () => PICTURES.has(mode), least: () => leastOf(mode) });
 
   /** Before a note is drawn: it gets the zoom it had, or the one that it is kept to open at. */
   const start = ({ activeNode, eff }) => {
     mode = eff.layout_mode;
+    const fit = nav?.buttons.fit;
+    for (const name of fit ? ['aria-label', 'title'] : [])
+      fit.setAttribute(name, mode === 'spatial' ? 'See all of it' : 'Fit everything');
     const next = [ctx.coreBase(), activeNode.id, screenKind(ctx), mode].join('/');
     const isNew = next !== key;
     key = next;
     if (isNew && !zooms.has(key)) {
       const kept = keptFor(ctx, activeNode.id);
-      if (kept) zooms.set(key, kept === 'fit' ? { by: 1, how: 'fit' } : { by: kept, how: null });
+      if (kept) zooms.set(key, kept === 'fit' ? { by: 1, how: 'fit' } : { by: max(kept, leastOf(mode)), how: null });
     }
     if (isNew) show();
   };

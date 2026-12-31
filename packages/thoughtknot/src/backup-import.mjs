@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sealBuffer } from './crypto-vault.mjs';
+import { assertResearchDatabase } from './command-store.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveConfigDir } from './mcp-html.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
@@ -249,6 +250,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   try {
     assertCliSetupReady({ vaultRoot: opts.vault, configDir: resolveConfigDir() });
+    if (opts.zone === 'research') assertResearchDatabase(opts.vault);
   } catch (err) {
     console.error(err.message);
     process.exit(2);
@@ -258,8 +260,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ? new StudioSqliteCoordinator({
         vaultRoot: opts.vault,
         ownerRole: 'server',
-        keyProvider:
-          hasLocalResearchSqlite(opts.vault) || opts.zone === 'research' ? createResearchKeyProvider() : null,
+        keyProvider: hasLocalResearchSqlite(opts.vault) ? createResearchKeyProvider() : null,
       })
     : null;
   const store = useSqlite ? new SqliteVaultStore(opts.vault, { coordinator }) : new VaultStore(opts.vault);

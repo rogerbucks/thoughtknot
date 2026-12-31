@@ -79,10 +79,10 @@ function pullsOf(me, others, way, page) {
   return found;
 }
 
-const nearest = (pulls, now, near, isAnywhere) =>
+const nearest = (pulls, now, near) =>
   pulls
     .map((one) => ({ ...one, off: abs(one.to - now) }))
-    .filter(({ off, to }) => off <= near && (isAnywhere || to >= 0))
+    .filter(({ off }) => off <= near)
     .sort((a, b) => a.rank - b.rank || a.off - b.off)[0] ?? null;
 
 /** The line that shows what an item lined up with, and the gaps that are the same. */
@@ -102,11 +102,11 @@ function linesFor(pull, me, way) {
 
 /**
  * Lines up an item that is being moved. `page` is how wide the map shows, for its centre, and `near` how close a line
- * has to be. Nothing on a map goes over its left or top, but a drawing can, which is `isAnywhere`.
+ * has to be.
  */
-export function pullTo(me, others, { page = 0, near = 6, isAnywhere = false } = {}) {
-  const x = nearest(pullsOf(me, others, ACROSS, page), me.l, near, isAnywhere);
-  const y = nearest(pullsOf(me, others, DOWN, 0), me.t, near, isAnywhere);
+export function pullTo(me, others, { page = 0, near = 6 } = {}) {
+  const x = nearest(pullsOf(me, others, ACROSS, page), me.l, near);
+  const y = nearest(pullsOf(me, others, DOWN, 0), me.t, near);
   const at = boxAt(x?.to ?? me.l, y?.to ?? me.t, me.r - me.l, me.b - me.t);
   return { box: at, lines: [...linesFor(x, at, ACROSS), ...linesFor(y, at, DOWN)] };
 }
@@ -146,7 +146,6 @@ export function freeSpot(box, others) {
   const spots = [...xs.map((x) => [x, box.t]), ...ys.map((y) => [box.l, y])];
   const best = (list) =>
     list
-      .filter(([x, y]) => x >= 0 && y >= 0)
       .sort((a, b) => hypot(a[0] - box.l, a[1] - box.t) - hypot(b[0] - box.l, b[1] - box.t))
       .map(([x, y]) => boxAt(x, y, w, h))
       .find((one) => isFree(one, others));
@@ -175,13 +174,10 @@ export function makeWayAcross(boxes, others) {
 
 /** One step in a direction, for items that go together. What is in the way is passed. Null when there is no room. */
 export function stepTo(boxes, others, dx, dy) {
-  const [left, top] = [min(...boxes.map((o) => o.l)), min(...boxes.map((o) => o.t))];
   for (let n = 1; n <= 500; n += 1) {
-    const [x, y] = [max(-left, dx * n), max(-top, dy * n)];
-    if (x === 0 && y === 0) return null;
+    const [x, y] = [dx * n, dy * n];
     const now = boxes.map(({ l, t, r, b }) => ({ l: l + x, t: t + y, r: r + x, b: b + y }));
     if (now.every((box) => isFree(box, others))) return now;
-    if ((dx < 0 && x === -left) || (dy < 0 && y === -top)) return null;
   }
   return null;
 }

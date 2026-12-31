@@ -7,6 +7,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteScreenZoomMenu', {
   now: 'Now {percent}',
   fitEverything: 'Fit everything',
+  seeAll: 'See all of it',
   fitWidth: 'Fit to the width',
   zoomWhatSelected: 'Zoom to what is selected',
   phone: 'When this note opens on a phone',
@@ -40,7 +41,7 @@ function keep(ctx, zoom, id, value) {
 export function fillZoom(ctx, screen, zoom) {
   const { doc, ui } = ctx;
   const { by, how } = zoom.now();
-  const { activeNode } = screen.lastView;
+  const { activeNode, eff } = screen.lastView;
   const body = screen.body.zoom;
   const kind = screenKind(ctx);
   const kept = keptFor(ctx, activeNode.id);
@@ -54,7 +55,10 @@ export function fillZoom(ctx, screen, zoom) {
   body.textContent = '';
   body.append(
     menuHeading(doc, say('now', { percent: percent(by) })),
-    row('fit', say('fitEverything'), () => zoom.fit(), { hint: '1', checked: how === 'fit' }),
+    row('fit', eff.layout_mode === 'spatial' ? say('seeAll') : say('fitEverything'), () => zoom.fit(), {
+      hint: '1',
+      checked: how === 'fit',
+    }),
     row('wide', say('fitWidth'), () => zoom.fit('wide'), { hint: '2', checked: how === 'wide' }),
     ...(hasPicked ? [row('item', say('zoomWhatSelected'), zoom.item, { hint: '3', checked: how === 'item' })] : []),
     sizes,
