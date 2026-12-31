@@ -3,10 +3,10 @@
 // one step of Undo. Dragging is in `note-screen-map-drag.js`.
 
 import { boxAt, makeWay, spread, stepTo } from './item-map.js';
-import { spotOf } from './item-place.js';
-import { placeFor } from './item-size.js';
+import { restOf, sizeInColumn, spotOf } from './item-place.js';
+import { placeFor, sizePatch } from './item-size.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
-import { alongWith, inkBody, keptTogether } from './note-screen-map-ink.js';
+import { alongWith, behindOn, inkBody, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { undoThis } from './note-screen-undo.js';
@@ -50,7 +50,7 @@ async function whenDrawn({ local }) {
 export async function mapNow(ctx, id) {
   await whenDrawn(ctx);
   const body = mapFor(ctx, id);
-  if (!body) throw new Error('This note is no longer a map.');
+  if (!body) throw new Error('This note is no longer a canvas.');
   return body;
 }
 
@@ -65,8 +65,9 @@ export function changesOn(ctx, body, own) {
     const { l, t } = spotOf(slot);
     const isKept = place && place.x === l && place.y === t;
     const key = keyOf(slot);
-    // An older app or an import can have put it over the edge.
-    const patch = { ...(isKept ? {} : { x: max(0, round(l)), y: max(0, round(t)) }), ...own.get(key) };
+    const inColumn = sizeInColumn(placeFor(slot));
+    const size = Object.keys(inColumn).length > 0 ? sizePatch(place ?? {}, inColumn, false) : {};
+    const patch = { ...(isKept ? {} : { x: round(l), y: round(t), ...size }), ...own.get(key) };
     if (Object.keys(patch).length === 0) return [];
     // With the version that is on the screen, so that a change since is not lost.
     // What an area lists has no place that is stored, so it has no version either.
@@ -82,10 +83,24 @@ export function changesOn(ctx, body, own) {
   };
 }
 
+/**
+ * The drawings from before they remembered what they are on, moved as far as that goes, whether the user moves it or it
+ * makes way for something that got larger. The others follow by themselves.
+ */
+function drawingsAlong(ctx, body, own) {
+  return behindOn(ctx, body.parentElement, restOf).flatMap(({ id, slots }) => {
+    const by = ['l', 't'].map((way, n) => {
+      const to = (slot) => own.get(keyOf(slot))?.[n === 0 ? 'x' : 'y'] ?? round(spotOf(slot)[way]);
+      return min(...slots.map(to)) - round(min(...slots.map((slot) => restOf(slot)[way])));
+    });
+    return by.some((n) => n !== 0) ? [inkBody(ctx, id, by)] : [];
+  });
+}
+
 /** Saves changes of one map, inside `screen.run`, which makes it one step of Undo. All of it is saved, or nothing. */
 export async function saveOnMap(ctx, body, own, { message, ...more }) {
   const { doc, hostEl } = ctx;
-  const change = { ...changesOn(ctx, body, own), ...more };
+  const change = { ...changesOn(ctx, body, own), ...more, drawings: drawingsAlong(ctx, body, own) };
   try {
     if (change.places.length + change.items.length > 0) {
       await ctx.userApi()(`${ctx.coreBase()}/groups/size`, { method: 'POST', body: change });
@@ -101,9 +116,9 @@ export async function saveOnMap(ctx, body, own, { message, ...more }) {
 /** The items that move when these do: a drawing over several of them keeps those together, and moves along. */
 export function movingOn(ctx, body, ids) {
   const slots = slotsOf(body);
-  const { slots: held, drawings } = keptTogether(ctx, body.parentElement, ids, 'spatial');
+  const { slots: held } = keptTogether(ctx, body.parentElement, ids, 'spatial');
   const isMoving = (slot) => held.has(slot) || ids.includes(idIn(slot));
-  return { moving: slots.filter(isMoving), others: slots.filter((slot) => !isMoving(slot)).map(spotOf), drawings };
+  return { moving: slots.filter(isMoving), others: slots.filter((slot) => !isMoving(slot)).map(spotOf) };
 }
 
 /**
@@ -113,19 +128,16 @@ export function movingOn(ctx, body, ids) {
 export async function moveOnMap(ctx, { nodes, from }, toBoxes) {
   const body = await mapNow(ctx, from);
   const ids = nodes.map((n) => n.id);
-  const { moving, others, drawings } = movingOn(ctx, body, ids);
+  const { moving, others } = movingOn(ctx, body, ids);
   const boxes = moving.length > 0 ? toBoxes(moving, others) : null;
   if (!boxes) return false;
   const spots = moving.map((slot, i) => [slot, { x: round(boxes[i].l), y: round(boxes[i].t) }]);
   // The first that was picked names the step.
   spots.sort(([a], [b]) => (idIn(a) === ids[0]) - (idIn(b) === ids[0]));
   const own = new Map(spots.map(([slot, spot]) => [keyOf(slot), spot]));
-  const was = spotOf(moving[0]);
-  const by = [round(boxes[0].l) - was.l, round(boxes[0].t) - was.t];
   const what = nodes.length === 1 ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
   await saveOnMap(ctx, body, own, {
     message: `Moved ${what}${alongWith(ids, moving.map(idIn))}.`,
-    drawings: drawings.map((drawing) => inkBody(ctx, drawing, by)),
   });
   return true;
 }
@@ -168,12 +180,12 @@ export function mapRows(ctx, body, { target, nodes, places, from }) {
   if (!map || !slotsOf(map).some((slot) => nodes.some((n) => n.id === idIn(slot)))) return;
   const seg = mk(doc, 'div', 'tk-nm-seg');
   seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Move on the map');
+  seg.setAttribute('aria-label', 'Move on the canvas');
   for (const [way, label] of WAYS) {
     const run = () => nudge(ctx, () => ({ nodes, places, from }), way, STEP.menu);
     seg.appendChild(menuRow(doc, { key: `${target}-map-${way}`, label, run }));
   }
-  body.append(menuHeading(doc, 'Move on the map'), seg);
+  body.append(menuHeading(doc, 'Move on the canvas'), seg);
 }
 
 /** The items of a map, those that a drawing holds together as one. */
@@ -183,9 +195,9 @@ export function groupsOn(ctx, body) {
   const done = new Set();
   for (const slot of slots) {
     if (done.has(slot)) continue;
-    const { moving, drawings } = movingOn(ctx, body, [idIn(slot)]);
+    const { moving } = movingOn(ctx, body, [idIn(slot)]);
     for (const one of moving) done.add(one);
-    groups.push({ slots: moving, drawings });
+    groups.push({ slots: moving });
   }
   return groups;
 }
@@ -202,7 +214,7 @@ function spreadGroups(groups, by) {
   const done = [];
   const out = [];
   for (const i of order) {
-    const [dx, dy] = [max(0, wanted[i].l) - around[i].l, max(0, wanted[i].t) - around[i].t];
+    const [dx, dy] = [wanted[i].l - around[i].l, wanted[i].t - around[i].t];
     // A drawing can go round an item that it does not hold, and then the two can come together.
     out[i] = makeWay(
       all[i].map((o) => ({ l: o.l + dx, t: o.t + dy, r: o.r + dx, b: o.b + dy })),
@@ -221,15 +233,12 @@ export function spaceMap(ctx, note, space) {
     const groups = groupsOn(ctx, body);
     const boxes = spreadGroups(groups, space / optionsOf(ctx, note.id).space);
     const own = new Map();
-    const drawings = groups.flatMap((group, i) => {
+    groups.forEach((group, i) => {
       group.slots.forEach((slot, j) => own.set(keyOf(slot), { x: round(boxes[i][j].l), y: round(boxes[i][j].t) }));
-      const was = spotOf(group.slots[0]);
-      const by = [round(boxes[i][0].l) - was.l, round(boxes[i][0].t) - was.t];
-      return group.drawings.map((drawing) => inkBody(ctx, drawing, by));
     });
     holdPlaces(ctx);
     const options = spaceRow(ctx, note.id, space);
-    await saveOnMap(ctx, body, own, { message: 'Changed the space between the items.', options, drawings });
+    await saveOnMap(ctx, body, own, { message: 'Changed the space between the items.', options });
   });
 }
 

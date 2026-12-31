@@ -89,7 +89,7 @@ test('a map inside a note is an item with a name, and opens without opening the 
   const ev = { target: box, stopPropagation: () => (stopped += 1) };
   box.onclick(ev);
   const open = [...box.querySelectorAll('button')][0];
-  assert.equal(open.textContent, 'Open the map');
+  assert.equal(open.textContent, 'Open the canvas');
   open.onclick(ev);
   assert.deepEqual([did, stopped], [['select beds', 'open beds'], 2]);
 });
@@ -257,7 +257,7 @@ test('a map inside a note counts what its own filter hides', async (t) => {
   await fx.ws.load();
   await rest();
   const map = fx.all().find((el) => el.dataset.nodeId === 'plot');
-  assert.match(fx.words(map), /A map with 3 items\./);
+  assert.match(fx.words(map), /A canvas with 3 items\./);
 });
 
 test('a note that was shown because of what is in it stays while that is chosen', async () => {

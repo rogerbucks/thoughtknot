@@ -110,7 +110,8 @@
   pointer-events: none;
 }
 
-.tk-ink-full .tk-ink-corner {
+.tk-ink-full .tk-ink-corner,
+.tk-ink-full .tk-ink-turn {
   pointer-events: auto;
 }
 

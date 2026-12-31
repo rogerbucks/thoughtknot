@@ -1,5 +1,8 @@
 {
   "ships": {
-    "1": { "commit": "7f0202adb07f4e7a2755a1e063f24928612025de" }
+    "1": {
+      "commit": "7f0202adb07f4e7a2755a1e063f24928612025de",
+      "reviewed": "7f0202adb07f4e7a2755a1e063f24928612025de"
+    }
   }
 }

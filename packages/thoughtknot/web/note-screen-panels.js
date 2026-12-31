@@ -27,18 +27,12 @@ import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
 import { pickLayout } from './note-layout-keep.js';
+import { canvasRows } from './note-screen-canvas.js';
 import { documentRows } from './note-document.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
-import { applyAutoLayout } from './stage2-workspace-actions.js';
+import { tidyMap, tidyWays } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-
-const TIDY = Object.freeze([
-  ['hierarchy', 'From the top down'],
-  ['cluster', 'Linked items together'],
-  ['tidy_grid', 'In a grid'],
-  ['align_distribute', 'Line up and space out'],
-]);
 
 export { layoutName };
 
@@ -55,9 +49,13 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   if (eff.layout_mode === 'document') documentRows(ctx, more, activeNode);
-  more.appendChild(menuHeading(doc, 'Tidy up the map'));
-  for (const [kind, label] of TIDY) {
-    more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
+  if (eff.layout_mode === 'spatial') canvasRows(ctx, more, activeNode);
+  // Only what shows as a canvas has places to tidy up.
+  if (eff.layout_mode !== 'spatial' || !ctx.userApi()) return;
+  const { title, ways } = tidyWays(ctx, activeNode.id);
+  more.appendChild(menuHeading(doc, title));
+  for (const { kind, label, hint } of ways) {
+    more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, hint, run: () => run(() => tidyMap(ctx, kind)) }));
   }
 }
 
@@ -107,7 +105,7 @@ function actOn(ctx, target, type, action = {}) {
   const { local } = ctx;
   const before = local.selectedNodeId;
   if (target === 'note') local.selectedNodeId = null;
-  const done = createSlashHandlers(ctx, applyAutoLayout)[type](action);
+  const done = createSlashHandlers(ctx, tidyMap)[type](action);
   if (target === 'note') local.selectedNodeId = before;
   return done;
 }
@@ -162,6 +160,7 @@ export function renderMoreTop(ctx, body, view) {
   };
   toggle('more-ink-here', 'Show drawings in this note', here, flip, unseen);
 
+  const isCanvas = ctx.screen.lastView?.eff.layout_mode === 'spatial';
   const zoom = mk(doc, 'div', 'tk-nm-seg');
   zoom.setAttribute('role', 'group');
   zoom.setAttribute('aria-label', 'Zoom');
@@ -169,7 +168,7 @@ export function renderMoreTop(ctx, body, view) {
     ['zoomOut', '−', 'Zoom out'],
     ['zoomPct', nav?.buttons.zoomPct.textContent, 'Zoom options'],
     ['zoomIn', '+', 'Zoom in'],
-    ['fit', 'Fit', 'Fit everything'],
+    ['fit', 'Fit', isCanvas ? 'See all of it' : 'Fit everything'],
     ['fullscreen', '⤢', 'Full screen'],
   ]) {
     const press = () =>

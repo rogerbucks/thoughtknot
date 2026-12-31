@@ -151,10 +151,45 @@ export function stretched(lines, byX, byY) {
   return lines.map((line) => ({ ...line, points: line.points.map(to) }));
 }
 
+const across = (a, b) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, r: hypot(a[0] - b[0], a[1] - b[1]) / 2 });
+/** The circle through three points, or null when they are on one line. */
+function through([ax, ay], [bx, by], [cx, cy]) {
+  const [px, py, qx, qy] = [bx - ax, by - ay, cx - ax, cy - ay];
+  const flat = 2 * (px * qy - py * qx);
+  if (Math.abs(flat) < 1e-9) return null;
+  const [p, q] = [px * px + py * py, qx * qx + qy * qy];
+  const [x, y] = [(qy * p - py * q) / flat, (px * q - qx * p) / flat];
+  return { x: ax + x, y: ay + y, r: hypot(x, y) };
+}
+
+/**
+ * The middle that lines turn round: that of the smallest circle round them. The middle of the box round them is another
+ * place after each turn, and then turning back would not bring them back to where they were.
+ */
+export function middleOf(lines) {
+  const all = lines.flatMap(({ points }) => points);
+  const isIn = (c, at) => c && hypot(at[0] - c.x, at[1] - c.y) <= c.r * (1 + 1e-9) + 1e-9;
+  // Points that follow each other are looked at far apart, because in their own order it would take much longer.
+  const step = [7919, 104729].find((n) => all.length % n !== 0);
+  const mixed = all.map((_, i) => all[(i * step) % all.length]);
+  let circle = null;
+  mixed.forEach((a, i) => {
+    if (isIn(circle, a)) return;
+    circle = { x: a[0], y: a[1], r: 0 };
+    for (let j = 0; j < i; j += 1) {
+      if (isIn(circle, mixed[j])) continue;
+      circle = across(a, mixed[j]);
+      for (let k = 0; k < j; k += 1) {
+        if (!isIn(circle, mixed[k])) circle = through(a, mixed[j], mixed[k]) ?? circle;
+      }
+    }
+  });
+  return [circle.x, circle.y];
+}
+
 /** Turns lines round their middle, to the right. */
-export function turned(lines, degrees) {
-  const { left, top, right, bottom } = boxOf(lines);
-  const [mx, my, turn] = [(left + right) / 2, (top + bottom) / 2, (degrees * Math.PI) / 180];
+export function turned(lines, degrees, [mx, my] = middleOf(lines)) {
+  const turn = (degrees * Math.PI) / 180;
   const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
   const to = ([x, y]) => [mx + (x - mx) * cos - (y - my) * sin, my + (x - mx) * sin + (y - my) * cos];
   return lines.map((line) => ({ ...line, points: line.points.map(to) }));

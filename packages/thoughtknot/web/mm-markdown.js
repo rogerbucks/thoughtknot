@@ -491,6 +491,40 @@
     return head.includes('|') && sep.includes('|') && TABLE_SEP_RE.test(sep);
   }
 
+  /** The lines of the table that starts at `idx`. */
+  function tableLines(lines, idx) {
+    let end = idx + 2;
+    while (end < lines.length && lines[end].trim() && lines[end].includes('|') && !FENCE_OPEN_RE.test(lines[end]))
+      end += 1;
+    return lines.slice(idx, end);
+  }
+
+  /** In a joined cell (#3456), the places it also takes: `{<}` belongs to the cell before it, `{^}` to the one above. */
+  const BESIDE = '{<}';
+  const ABOVE = '{^}';
+
+  /**
+   * The cells of a table, from its rows: where each is, how many rows and columns it takes, and its words. A sign that
+   * belongs to no cell is ordinary words, so nothing is ever left out.
+   */
+  function cellsOf(rows, width) {
+    const taken = rows.map(() => new Set());
+    const cells = [];
+    const isSign = (r, c, sign) => c < width && !taken[r].has(c) && rows[r][c] === sign;
+    for (const [r, row] of rows.entries()) {
+      for (let c = 0; c < width; c += 1) {
+        if (taken[r].has(c)) continue;
+        let [w, h] = [1, 1];
+        while (isSign(r, c + w, BESIDE)) w += 1;
+        const all = Array.from({ length: w }, (_, i) => c + i);
+        while (r + h < rows.length && all.every((at) => isSign(r + h, at, ABOVE))) h += 1;
+        for (let down = 0; down < h; down += 1) for (const at of all) taken[r + down].add(at);
+        cells.push({ r, c, h, w, text: row[c] ?? '' });
+      }
+    }
+    return cells;
+  }
+
   function buildCodeBlock(doc, lang, codeLines, put) {
     const codeText = codeLines.join('\n');
     const cleanLang = String(lang || '')
@@ -536,44 +570,41 @@
     return wrap;
   }
 
-  function buildTable(doc, headerLine, sepLine, bodyLines) {
-    const headers = splitTableRow(headerLine);
+  /** `at` is where the table starts in the text, or null where its lines are not one part of it, as in a quote. */
+  function buildTable(doc, [headerLine, sepLine, ...bodyLines], at) {
+    const rows = [headerLine, ...bodyLines].map(splitTableRow);
+    const width = rows[0].length;
     const aligns = parseTableAlignments(sepLine);
+    const cells = cellsOf(rows, width);
+    // Headings that are joined to the row below take that row with them.
+    let heads = 1;
+    for (const { r, h } of cells) if (r < heads) heads = Math.max(heads, r + h);
     const scroll = mk(doc, 'div', 'mm-table-scroll');
     scroll.tabIndex = 0;
+    if (at !== null && scroll.dataset) scroll.dataset.tableAt = String(at);
     if (typeof scroll.setAttribute === 'function') {
       scroll.setAttribute('role', 'region');
       scroll.setAttribute('aria-label', 'Markdown table');
     }
     const table = mkText(doc, 'table', 'tk-md-table');
-    const thead = mk(doc, 'thead');
-    const htr = mk(doc, 'tr');
-    headers.forEach((cell, idx) => {
-      const th = mk(doc, 'th');
-      if (typeof th.setAttribute === 'function') th.setAttribute('scope', 'col');
-      if (aligns[idx] && aligns[idx] !== 'left' && th.style) th.style.textAlign = aligns[idx];
-      appendInline(doc, th, cell);
-      htr.appendChild(th);
-    });
-    thead.appendChild(htr);
-    table.appendChild(thead);
-
-    if (bodyLines.length > 0) {
-      const tbody = mk(doc, 'tbody');
-      for (const rowLine of bodyLines) {
-        const cells = splitTableRow(rowLine);
-        const tr = mk(doc, 'tr');
-        for (let c = 0; c < headers.length; c += 1) {
-          const td = mk(doc, 'td');
-          if (aligns[c] && aligns[c] !== 'left' && td.style) td.style.textAlign = aligns[c];
-          appendInline(doc, td, cells[c] ?? '');
-          tr.appendChild(td);
-        }
-        tbody.appendChild(tr);
+    const parts = [mk(doc, 'thead'), mk(doc, 'tbody')];
+    const drawn = rows.map(() => mk(doc, 'tr'));
+    for (const [r, tr] of drawn.entries()) parts[r < heads ? 0 : 1].appendChild(tr);
+    for (const { r, c, h, w, text } of cells) {
+      const isHead = r < heads;
+      const cell = mk(doc, isHead ? 'th' : 'td');
+      if (typeof cell.setAttribute === 'function') {
+        if (isHead) cell.setAttribute('scope', w > 1 ? 'colgroup' : 'col');
+        if (w > 1) cell.setAttribute('colspan', String(w));
+        if (h > 1) cell.setAttribute('rowspan', String(h));
       }
-      table.appendChild(tbody);
+      if (cell.dataset) cell.dataset.cell = `${r}|${c}`;
+      if (aligns[c] && aligns[c] !== 'left' && cell.style) cell.style.textAlign = aligns[c];
+      appendInline(doc, cell, text);
+      drawn[r].appendChild(cell);
     }
-
+    table.appendChild(parts[0]);
+    if (heads < rows.length) table.appendChild(parts[1]);
     scroll.appendChild(table);
     return scroll;
   }
@@ -652,15 +683,13 @@
 
       // GFM pipe table
       if (isTableStart(lines, i)) {
-        const headLine = lines[i];
-        const sepLine = lines[i + 1];
-        const bodyLines = [];
-        i += 2;
-        while (i < lines.length && lines[i].trim() && lines[i].includes('|') && !FENCE_OPEN_RE.test(lines[i])) {
-          bodyLines.push(lines[i]);
-          i += 1;
-        }
-        parent.appendChild(buildTable(doc, headLine, sepLine, bodyLines));
+        const its = tableLines(lines, i);
+        const first = i;
+        const isOne = its.every(
+          (line, n) => n === 0 || starts[first + n] === starts[first + n - 1] + its[n - 1].length + 1,
+        );
+        parent.appendChild(buildTable(doc, its, isOne && put ? starts[i] : null));
+        i += its.length;
         continue;
       }
 
@@ -789,5 +818,6 @@
   window.__TK_MARKDOWN__ = {
     renderMarkdown,
     highlightCode,
+    tables: { isTableStart, tableLines, splitTableRow, parseTableAlignments, cellsOf, BESIDE, ABOVE },
   };
 })();

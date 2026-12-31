@@ -62,6 +62,23 @@ test('all of a note fits on the screen, and words are not made larger for that',
   assert.equal(zoomOf(fx), 0.25);
 });
 
+test('a large canvas is shown whole, and zooming goes on from there', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
+  await fx.ws.load();
+  await rest();
+  measureAs(fx, { note: [1000, 10_000], screen: [1000, 1000] });
+  await fx.pressKey('1', plain);
+  const whole = zoomOf(fx);
+  assert.ok(whole > 0.09 && whole <= 0.1, String(whole));
+  await fx.pressKey('-', plain);
+  assert.ok(zoomOf(fx) < whole, String(zoomOf(fx)));
+  await fx.pressKey('+', plain);
+  assert.ok(zoomOf(fx) < 0.12, String(zoomOf(fx)));
+  for (let i = 0; i < 12; i += 1) await fx.pressKey('-', plain);
+  assert.equal(zoomOf(fx), 0.05);
+});
+
 test('a note opens at the zoom that is kept for it, and Undo takes that back', async (t) => {
   const fx = await openRealScreen(t);
   await fx.press('zoom');

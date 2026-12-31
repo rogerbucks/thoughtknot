@@ -4,8 +4,8 @@
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
 import { addLineTo } from './ink-line.js';
-import { shiftOf } from './ink-on-items.js';
-import { whenPlaced } from './item-place.js';
+import { shiftOf, startOf } from './ink-on-items.js';
+import { canvasOf, reachOnMap, roomBefore, whenPlaced } from './item-place.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const { min, max, hypot } = Math;
@@ -176,6 +176,37 @@ function showWhole({ el, w, room, least, drawings }, shifts) {
   slot.style.setProperty?.('--tk-ink-foot', `${Math.ceil(max(0, ...lows) * least + more)}px`);
 }
 
+/** Where the lines of what is held for one go, and how large it is. */
+function measure(one) {
+  const { el } = one;
+  const size = { width: el.offsetWidth, height: el.offsetHeight };
+  const shifts = one.drawings.map(({ on, isFree, isLoose, start, lines }) =>
+    on && lines[0] ? shiftOf(el, on, lines[0].size, { now: isFree ? size : undefined, isLoose, start }) : [0, 0],
+  );
+  return { one, left: el.clientLeft, top: el.clientTop, size, shifts };
+}
+
+/** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */
+function makeReach({ el, drawings }, shifts) {
+  const body = canvasOf(el);
+  if (!body) return false;
+  const [x, y] = startOf(el);
+  const [roomX, roomY] = roomBefore(body);
+  // Over the words of the note, above the canvas, there is room already.
+  const out = (n, before) => (n < 0 ? min(0, n + before) : n);
+  const boxes = drawings.flatMap(({ lines }, i) =>
+    lines.map(({ points, size }) => {
+      const { left, right, top, bottom } = around(points);
+      const [dx, dy] = [shifts[i][0] - x, shifts[i][1] - y];
+      return {
+        ...{ l: out(left * size.width + dx, x - roomX), r: right * size.width + dx },
+        ...{ t: out(top * size.height + dy, y - roomY), b: bottom * size.height + dy },
+      };
+    }),
+  );
+  return reachOnMap(body, boxes);
+}
+
 /**
  * Draws what is held for these. Everything is measured before anything is changed, and changed before it is measured
  * again, so that the page is laid out twice and not twice for each item.
@@ -193,14 +224,9 @@ function draw(all) {
     el.style.width = `${w}px`;
     el.style.zoom = String(max(least, fits));
   }
-  const measured = seen.map(({ one }) => {
-    const { el } = one;
-    const size = { width: el.offsetWidth, height: el.offsetHeight };
-    const shifts = one.drawings.map(({ on, isFree, isLoose, lines }) =>
-      on && lines[0] ? shiftOf(el, on, lines[0].size, { now: isFree ? size : undefined, isLoose }) : [0, 0],
-    );
-    return { one, left: el.clientLeft, top: el.clientTop, size, shifts };
-  });
+  let measured = seen.map(({ one }) => measure(one));
+  const canvases = measured.filter(({ one, shifts }) => makeReach(one, shifts)).map(({ one }) => one);
+  if (canvases.length > 0) measured = measured.map((at) => (canvases.includes(at.one) ? measure(at.one) : at));
   for (const { one, ...at } of measured) {
     const key = JSON.stringify(one.drawings.some(({ isFree }) => isFree) ? at : [at.left, at.top, at.shifts]);
     const isSame = key === one.key;

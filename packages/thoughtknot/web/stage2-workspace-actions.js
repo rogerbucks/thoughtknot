@@ -1,7 +1,7 @@
 // Stage 2 Workspace actions: auto-layout, slash commands, timeline wiring, drop-to-capture & tab tear-off (#3115 Slices 4-5).
 
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
-import { computeAutoLayout } from './layout-registry.js';
+import { tidyMap } from './note-screen-map-tidy.js';
 import { nameFields } from './note-fields-data.js';
 import { isDated, renderDates } from './note-dates.js';
 import { renderTree } from './note-tree.js';
@@ -156,25 +156,6 @@ export function renderFocusSection(ctx) {
   return { ...scoped, placementsByParent: arranged(ctx, scoped) };
 }
 
-export async function applyAutoLayout(ctx, kind) {
-  const { local, api, coreBase, setStatus, loadStage } = ctx;
-  const cid = local.activeContainerId;
-  if (!cid) return;
-  const { nodesById, placementsByParent } = buildMaps(local);
-  const childPlacements = placementsByParent.get(cid) || [];
-  const { placementPatches } = computeAutoLayout(kind, { placements: childPlacements, edges: local.edges, nodesById });
-  for (const patch of placementPatches) {
-    const existing = childPlacements.find((p) => p.id === patch.id);
-    if (!existing) continue;
-    await api(`${coreBase()}/placements/${encodeURIComponent(existing.id)}`, {
-      method: 'PATCH',
-      body: { expected_rev: existing.rev, patch: { x: patch.x, y: patch.y, w: patch.w, h: patch.h } },
-    });
-  }
-  await loadStage();
-  setStatus(`Tidied up ${placementPatches.length} item${placementPatches.length === 1 ? '' : 's'}.`);
-}
-
 const ADDS = new Set(['create_element', 'create_container', 'tab_add']);
 const NEEDS_ITEMS = new Set(
   'tab_tearoff set_layout set_chrome set_nesting set_span auto_layout toggle_calm'.split(' '),
@@ -191,7 +172,7 @@ export async function runSlash(ctx, cmd) {
     if (!canHoldItems(open) && NEEDS_ITEMS.has(type)) {
       return void ctx.setStatus?.('Nothing is inside this note yet, so there is nothing to arrange.');
     }
-    await executeSlashCommand(cmd, createSlashHandlers(ctx, applyAutoLayout));
+    await executeSlashCommand(cmd, createSlashHandlers(ctx, tidyMap));
   } catch (err) {
     ctx.setStatus?.(`Slash command failed: ${err.message}`);
   }
@@ -261,7 +242,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
           },
         });
         await loadStage();
-        setStatus('The map in this note will stay as it is now.');
+        setStatus('The canvas in this note will stay as it is now.');
       }),
     onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),

@@ -44,14 +44,14 @@ function insertNode(db, overrides = {}) {
   return row.id;
 }
 
-test('migrations create all 17 tables, 31 core and scale indexes, CHECK constraints, FTS5 sync, and ownership triggers', () => {
+test('migrations create all 18 tables, 34 core and scale indexes, CHECK constraints, FTS5 sync, and ownership triggers', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-sqlite-ddl-'));
   const dbPath = path.join(dir, 'research.sqlite');
   const provider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
   const handle = openResearchDb({ dbPath, keyProvider: provider });
 
   try {
-    // 1. All 17 tables exist (001_init.sql, 002_node_tags.sql and 007_fields.sql).
+    // 1. All 18 tables exist (001_init.sql, 002_node_tags.sql, 007_fields.sql and 009_baselines.sql).
     const tables = handle.db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'nodes_fts%'",
@@ -60,6 +60,7 @@ test('migrations create all 17 tables, 31 core and scale indexes, CHECK constrai
       .map((r) => r.name)
       .sort();
     assert.deepEqual(tables, [
+      'baselines',
       'blobs',
       'datasets',
       'edges',
@@ -79,13 +80,13 @@ test('migrations create all 17 tables, 31 core and scale indexes, CHECK constrai
       'view_overrides',
     ]);
 
-    // 2. All 31 core and scale indexes exist (18 core + 1 tag + 10 scale + 2 field).
+    // 2. All 34 core and scale indexes exist (18 core + 1 tag + 10 scale + 2 field).
     const indexes = handle.db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'")
       .all()
       .map((r) => r.name)
       .sort();
-    assert.equal(indexes.length, 31);
+    assert.equal(indexes.length, 34);
 
     // 3. CHECK constraints reject invalid states.
     assert.throws(

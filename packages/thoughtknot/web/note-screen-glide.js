@@ -1,6 +1,7 @@
 // Items glide to where they go when their order changes, and back when that is undone (#3398). With reduced motion on,
 // they are simply there.
 
+import { canvasOf, roomBefore } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 
 const ITEM = '[data-node-id]';
@@ -12,11 +13,16 @@ const isStill = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'
 function placesNow({ ui }) {
   const root = ui.treeHost.getBoundingClientRect();
   const view = ui.scroll.getBoundingClientRect();
+  // A canvas that got room on the left or above it is not a move of its items. The view goes along with it.
+  const canvas = canvasOf(ui.treeHost.querySelector('.is-root'));
+  const zoom = Number(ui.treeHost.style.zoom) || 1;
+  const [dx, dy] = canvas ? roomBefore(canvas).map((n) => n * zoom) : [0, 0];
   const at = new Map();
   for (const el of ui.treeHost.querySelectorAll(ITEM)) {
     const { left, top, bottom, height } = boxOf(el);
     const isNear = bottom > view.top - view.height && top < view.bottom + view.height;
-    if (isNear && height > 0 && el.tagName !== 'TR') at.set(keyOf(el), { el, x: left - root.left, y: top - root.top });
+    if (isNear && height > 0 && el.tagName !== 'TR')
+      at.set(keyOf(el), { el, x: left - root.left - dx, y: top - root.top - dy });
   }
   return at;
 }

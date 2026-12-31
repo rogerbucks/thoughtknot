@@ -6,21 +6,74 @@ import { MAP, boxAt, settle } from './item-map.js';
 /** An item that has no height of its own is this high at most, and opens for reading when it is pointed at. */
 export const SHORT = 110;
 const PAD = 40;
-const { max } = Math;
+/** How wide writing is that was not put anywhere yet, where there is room. */
+const PAGE = 640;
+/** Between two of those. */
+const BETWEEN = 16;
+/** So much over the start still shows, in the room that is around every note. */
+const EDGE = 8;
+const { max, min, round } = Math;
 
 const starts = new WeakMap();
 const boxes = new WeakMap();
 const blocks = new WeakMap();
 const followers = new WeakMap();
+const spots = new WeakMap();
+const reaches = new WeakMap();
+const rooms = new WeakMap();
+const columned = new WeakMap();
+const rested = new WeakMap();
+const tried = new WeakSet();
+const widths = new WeakMap();
 const isNumber = (n) => typeof n === 'number';
 
 /** Where an item of a map shows, in the map's own pixels. */
 export const spotOf = (slot) => boxes.get(slot) ?? null;
 
+/** Where it showed before others had to make way for one that is being changed now. */
+export const restOf = (slot) => rested.get(slot) ?? spotOf(slot);
+
+const hasPlace = ({ x, y }) => isNumber(x) && isNumber(y);
+
+/**
+ * An item that was not put anywhere yet stands in a column as wide as a page (#3528), all of it in sight. Where a drawing
+ * from before that is on the canvas, items keep the places that it was drawn over.
+ */
+export function standIn(place, body) {
+  if (tried.has(place)) return;
+  if (!place || hasPlace(place) || body.parentElement?.classList.contains('had-places'))
+    return void columned.delete(place);
+  columned.set(place, widths.get(body.parentElement) ?? pageIn(body));
+}
+
+function pageIn(body) {
+  const room = body.closest?.('.tk-note-scroll')?.clientWidth;
+  return room ? max(MAP.width, min(PAGE, room - 2 * PAD)) : PAGE;
+}
+
+/** Keeps the column as wide as it was when something was drawn over it. Null lets it go by the room that there is. */
+export const holdColumn = (note, width) => void (width ? widths.set(note, width) : widths.delete(note));
+
+/** How wide the column of a canvas is now. */
+export const columnOf = (body) => widths.get(body.parentElement) ?? pageIn(body);
+
+/** An item of the column that is shown in another size, before that is saved, keeps what the column gave it. */
+export function goOnInColumn(from, to) {
+  if (!columned.has(from)) return;
+  columned.set(to, columned.get(from));
+  tried.add(to);
+}
+
+/** What the size of such an item is, to keep it once it gets a place. Nothing for all others. */
+export const sizeInColumn = (place) =>
+  columned.has(place)
+    ? { ...(place.w > 0 ? {} : { w: columned.get(place) }), ...(place.h > 0 ? {} : { fit: true }) }
+    : {};
+
 /** How wide and high an item of a map is. The height is null for a short one, and `fit` for all of its contents. */
 export const mapSizeOf = (place, look) => ({
-  w: place?.w > 0 ? place.w : MAP.width,
-  h: look.fit ? 'fit' : place?.h > 0 ? place.h : null,
+  w: place?.w > 0 ? place.w : (columned.get(place) ?? MAP.width),
+  h: look.fit || (columned.has(place) && !(place.h > 0)) ? 'fit' : place?.h > 0 ? place.h : null,
 });
 
 /** Gives an item of a map its size. It gets its place once all of them have one. */
@@ -62,16 +115,66 @@ export function placeOnMap(body, slots, placeOf, first = []) {
     const natural = slot.firstElementChild?.offsetHeight || slot.offsetHeight || 0;
     const height = isOpen ? Math.min(natural, SHORT) : slot.offsetHeight || 0;
     const box = boxAt(isNumber(x) ? x : left, isNumber(y) ? y : top, slot.offsetWidth || MAP.width, height);
-    return { ...box, isPlaced: isNumber(x) && isNumber(y), isFirst: first.includes(slot), block: block?.get(slot) };
+    const isPlaced = isNumber(x) && isNumber(y);
+    return {
+      ...box,
+      isPlaced,
+      inColumn: columned.has(placeOf(slot)),
+      isFirst: first.includes(slot),
+      block: block?.get(slot),
+    };
+  });
+  let top = max(0, ...all.filter((box) => box.isPlaced).map(({ b }) => b)) + PAD;
+  all.forEach((box, i) => {
+    if (!box.inColumn || box.isPlaced) return;
+    // While another one is being changed, the column does not close up or start somewhere else.
+    const was = first.length > 0 ? rested.get(slots[i]) : null;
+    Object.assign(box, boxAt(was?.l ?? PAD, was?.t ?? top, box.r - box.l, box.b - box.t));
+    top = max(top, box.b + BETWEEN);
   });
   const at = settle(all);
   slots.forEach((slot, i) => {
     boxes.set(slot, at[i]);
+    if (first.length === 0) rested.set(slot, at[i]);
     slot.style.left = `${at[i].l}px`;
     slot.style.top = `${at[i].t}px`;
   });
-  // The items are placed freely, so they give the note no size of their own.
-  body.parentElement.style.minWidth = `${max(0, ...at.map((box) => box.r)) + PAD}px`;
-  body.style.minHeight = `${max(360, ...at.map((box) => box.b + PAD))}px`;
+  spots.set(body, at);
+  makeRoom(body);
   followers.get(body.parentElement)?.();
+}
+
+/**
+ * The items are placed freely, so they give the note no size of their own. There is no edge: what is left of the start or
+ * above it moves the canvas along, with some room around it. Gives how far it moved.
+ */
+function makeRoom(body) {
+  const note = body.parentElement;
+  const all = [...(spots.get(body) ?? []), ...(reaches.get(note) ?? [])];
+  const before = (way) => {
+    const least = min(0, ...all.map((box) => box[way]));
+    return least < -EDGE ? round(PAD - least) : 0;
+  };
+  const [left, top] = [before('l'), before('t')];
+  const [wasLeft, wasTop] = rooms.get(body) ?? [0, 0];
+  rooms.set(body, [left, top]);
+  // Not with margins, because those can go into the one of what is above it.
+  body.style.left = left ? `${left}px` : '';
+  body.style.top = top ? `${top}px` : '';
+  note.style.minWidth = `${max(0, ...all.map((box) => box.r)) + PAD + left}px`;
+  body.style.minHeight = `${max(360, ...all.map((box) => box.b + PAD)) + top}px`;
+  return [left - wasLeft, top - wasTop];
+}
+
+/** The canvas that a note shows as, or null. */
+export const canvasOf = (note) =>
+  [...(note?.children ?? [])].find((one) => one.classList?.contains('layout-body-spatial')) ?? null;
+
+/** How far the start of a canvas is moved to the right and down, for what is left of it or above it. */
+export const roomBefore = (body) => rooms.get(body) ?? [0, 0];
+
+/** Says how far the drawings on a canvas go, in its own pixels. True when it had to move for them. */
+export function reachOnMap(body, list) {
+  reaches.set(body.parentElement, list);
+  return makeRoom(body).some((by) => by !== 0);
 }
