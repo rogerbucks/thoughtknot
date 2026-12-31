@@ -226,16 +226,20 @@ export function renderContainersAndNarrativesSection({
   onInspectContainer = null,
   areaName = '',
   areaNameOf = null,
+  loading = null,
 } = {}) {
   const card = mk(doc, 'section', 'mm-card tk-containers-section');
   card.setAttribute('aria-label', 'Containers and Narratives');
 
   const head = mk(doc, 'div', 'mm-section-head');
-  head.appendChild(mk(doc, 'h2', '', `Containers & Narratives (${containers.length})`));
+  head.appendChild(mk(doc, 'h2', '', `Containers & Narratives${loading ? '' : ` (${containers.length})`}`));
   head.appendChild(mk(doc, 'span', 'mm-sub', areaName ? `Pages and groups in ${areaName}` : 'Pages and groups'));
   card.appendChild(head);
 
+  // None is known yet, which is not the same as none.
+  if (loading) card.appendChild(mk(doc, 'p', 'mm-sub', loading));
   if (containers.length === 0) {
+    if (loading) return card;
     card.appendChild(
       mk(doc, 'p', 'mm-sub', 'Nothing here yet. Open a note and choose Convert to Container to start one.'),
     );

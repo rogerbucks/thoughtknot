@@ -19,10 +19,11 @@ export function createCardName({ doc, save }) {
     save(rec, box.value.trim() || null);
   }
 
-  function start(rec) {
+  /** `words` is what stood in it before, for a name that could not be saved. */
+  function start(rec, words = '') {
     end();
     const box = doc.createElement('input');
-    Object.assign(box, { type: 'text', className: 'card-name', placeholder: say('hint'), dir: 'auto' });
+    Object.assign(box, { type: 'text', className: 'card-name', placeholder: say('hint'), dir: 'auto', value: words });
     box.setAttribute('aria-label', say('label'));
     // The card under it is dragged by a press.
     for (const type of ['pointerdown', 'dblclick', 'click']) box.addEventListener(type, (ev) => ev.stopPropagation());

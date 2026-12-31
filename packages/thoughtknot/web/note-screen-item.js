@@ -174,3 +174,9 @@ export function followItem(ctx) {
   followSizer(ctx);
   ctx.followMark?.();
 }
+
+/** The bar can grow after it got its place, as when Accessibility view writes names beside the icons. */
+export function watchBar(ctx) {
+  const { ResizeObserver: Watch } = globalThis;
+  if (Watch) new Watch(() => followItem(ctx)).observe(ctx.ui.itemBar);
+}

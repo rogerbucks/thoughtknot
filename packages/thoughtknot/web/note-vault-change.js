@@ -94,6 +94,8 @@ function enterVault(ctx, drawBars) {
   local.renderer?.cancel();
   screen.panels.close({ refocus: false });
   clearLocal(ctx);
+  // The words of comments belong to the notes that are gone, though the list itself is a part of the screen.
+  Object.assign(local, { comments: [], commenting: null });
   ctx.steps = {};
   for (const el of hostEl.querySelectorAll?.('.tk-undo-toast, .tk-place-menu, .tk-tl-words, dialog') ?? []) {
     // What lies over an open dialog, such as a file that is not stored yet, moves out of it first.

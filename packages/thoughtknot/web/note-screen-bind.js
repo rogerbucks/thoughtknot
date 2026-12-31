@@ -3,6 +3,7 @@
 
 import { watchPresses } from './note-fields-data.js';
 import { bindComments } from './note-screen-comments.js';
+import { bindEscape } from './note-escape.js';
 import { bindDragging } from './note-screen-drag.js';
 import { bindEditing } from './note-screen-edit.js';
 import { bindHighlights } from './note-screen-highlight-bar.js';
@@ -29,4 +30,6 @@ export function bindWork(ctx) {
   bindToDos(ctx);
   bindKeys(ctx);
   bindPicking(ctx);
+  // Last, so that whatever is open inside the note ends first.
+  bindEscape(ctx);
 }

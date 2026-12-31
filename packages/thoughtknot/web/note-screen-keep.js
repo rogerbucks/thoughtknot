@@ -256,7 +256,9 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     if (ctx.getZone() === zone) await catchUp(ctx);
   };
 
-  const box = (id, { why, isClash }) => (why || isClash ? saving.refused(id, why) : saving.typed(id));
+  // One that only waits for its own vault was not refused.
+  const box = (id, { why, isClash, isWaiting: waits }) =>
+    (why && !waits) || isClash ? saving.refused(id, why) : saving.typed(id);
   local.fieldDrafts = new KeptDrafts(ctx, 'field', box);
   local.drafts = new KeptDrafts(ctx, 'comment');
 
