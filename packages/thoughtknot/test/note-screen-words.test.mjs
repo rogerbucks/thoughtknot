@@ -84,6 +84,13 @@ test('what each line is, and which way it is read', () => {
     'rule',
     'text',
   ]);
+  const code = '> ```\n> - [ ] b\n> ```\n> - [ ] c\n> ```\n> d\n- [ ] e';
+  assert.deepEqual(
+    kinds(code),
+    ['code', 'code', 'code', 'task', 'code', 'code', 'task'],
+    'code in a quote ends with it',
+  );
+  assert.deepEqual(kinds('```\n> ```\n- [ ] a\n```'), ['code', 'code', 'code', 'code']);
   assert.deepEqual(
     readLines('- [x] שלום\nHi שלום\n12').map(({ way }) => way),
     ['rtl', 'ltr', 'ltr'],

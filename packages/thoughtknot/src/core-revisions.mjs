@@ -301,12 +301,9 @@ export function purgeNodes(db, nodeIds, log) {
   // New strokes are logged together, under the drawing they are in.
   run(`DELETE FROM revisions WHERE table_name = 'ink_strokes' AND record_id ${IN_IDS}`);
   // The words that a drawing was on are kept under the note, and go with the drawing.
-  purgeRows(
-    'spans',
-    `node_id ${IN_IDS} OR json_extract(locator_json, '$.ink.drawing') ${IN_IDS}
-      OR json_extract(locator_json, '$.comment.comment') ${IN_IDS}
-      OR json_extract(locator_json, '$.plan.plan') ${IN_IDS}`,
-  );
+  const paths = ['ink.drawing', 'comment.comment', 'plan.plan'];
+  const isOf = paths.map((at) => ` OR json_extract(locator_json, '$.${at}') ${IN_IDS}`).join('');
+  purgeRows('spans', `node_id ${IN_IDS}${isOf}`);
   run(`DELETE FROM node_blobs WHERE node_id ${IN_IDS}`);
   run(`DELETE FROM node_goals WHERE node_id ${IN_IDS}`);
   purgeRows('placements', `parent_id ${IN_IDS} OR child_id ${IN_IDS}`);

@@ -39,6 +39,29 @@ test("an assistant's window can answer and resolve, but not reword or delete wha
   for (const key of ['change', 'remove']) assert.equal(fx.byKey(`${key}-${comment.id}`), undefined, key);
 });
 
+test('Save again after the answer got lost adds no second comment', async (t) => {
+  const fx = await start(t);
+  await fx.show();
+  const { inner } = fx.ws;
+  inner().openComments('diary');
+  const ctx = inner();
+  const { api } = ctx;
+  ctx.api = async (...given) => {
+    await api(...given);
+    ctx.api = api;
+    throw new Error('no answer');
+  };
+  const box = () => fx.byKey('say-new-diary');
+  Object.assign(box(), { value: 'How deep?' }).dispatch('input');
+  await fx.byKey('send-new-diary').onclick({ stopPropagation() {} });
+  await pause(80);
+  assert.equal(box().value, 'How deep?', 'the words are still there');
+  await fx.byKey('send-new-diary').onclick({ stopPropagation() {} });
+  await pause(80);
+  assert.equal((await fx.api(`${HERE}/comments`)).comments.length, 1);
+  assert.equal(box().value, '');
+});
+
 test('Still to do lists to-dos and comments, and offers to plan only to the user', async (t) => {
   for (const assistant of [false, true]) {
     const fx = await start(t, { assistant });

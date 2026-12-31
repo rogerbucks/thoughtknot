@@ -33,6 +33,7 @@ import {
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
 import { keepComment, keepFromBin } from './core-repo-comments.mjs';
+import { keepPlaces } from './core-repo-places.mjs';
 import { partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
@@ -263,6 +264,8 @@ export class CoreRepository {
         coalesceWindowMs: isOfficial ? 0 : ctx.coalesceWindowMs,
       });
       followPlans(this, db, { before: existing, after: next }, ctx);
+      if (differsInTicksOnly(existing.content_json, next.content_json))
+        keepPlaces(db, { before: existing, after: next }, this.privacyTier, ctx);
       return db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
     }).result;
   }

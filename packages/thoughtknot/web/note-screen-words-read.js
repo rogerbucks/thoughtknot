@@ -146,6 +146,14 @@ function findGaps(lines) {
   }
 }
 
+/** The signs of the quotes that a line is in, `most` of them at the most. */
+function quoteOf(line, most = Infinity) {
+  let at = 0;
+  for (let n = 0, found; n < most && (found = QUOTE.exec(line.slice(at))); n += 1) at += found[0].length;
+  return line.slice(0, at);
+}
+const depthOf = (line) => quoteOf(line).split('>').length - 1;
+
 /**
  * Every line of the text: where it is, what kind it is, the signs it starts with, its parts, and the way it is read.
  * `at` is where the cursor is, or null.
@@ -165,13 +173,16 @@ export function readLines(text, at = null) {
       if (src) line.parts.push({ from, to, looks: [] });
     };
     if (isTable && !(src.trim() && src.includes('|') && !FENCE.test(src))) isTable = false;
-    const [marks] = FENCE.exec(src)?.slice(1) ?? [];
+    // Code can be inside a quote, and ends with it at the latest.
+    if (fence && depthOf(src) < fence.depth) fence = null;
+    const inside = src.slice(quoteOf(src, fence?.depth).length);
+    const [marks] = FENCE.exec(inside)?.slice(1) ?? [];
     if (fence) {
       raw('code');
-      const end = src.trim();
-      if (end.length >= fence.length && end === fence[0].repeat(end.length)) fence = null;
+      const end = inside.trim();
+      if (end.length >= fence.marks.length && end === fence.marks[0].repeat(end.length)) fence = null;
     } else if (marks) {
-      fence = marks;
+      fence = { marks, depth: depthOf(src) };
       raw('code');
     } else if (isTable || (src.includes('|') && all[i + 1]?.includes('|') && TABLE_LINE.test(all[i + 1]))) {
       isTable = true;

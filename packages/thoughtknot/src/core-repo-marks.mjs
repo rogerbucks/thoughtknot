@@ -210,7 +210,8 @@ export function listMarks({ db, privacyTier }, { isUser }) {
   );
 }
 
-function change(db, ctx, row, patch, op) {
+/** Changes one place, and writes that in the log. */
+export function change(db, ctx, row, patch, op) {
   const next = { ...row, ...patch };
   const set = Object.keys(patch).map((c) => `${c} = @${c}`);
   db.prepare(`UPDATE spans SET ${set.join(', ')} WHERE span_id = @span_id`).run({ ...patch, span_id: row.span_id });
@@ -309,14 +310,17 @@ export function saveMarks(repo, body, rawCtx) {
     let node = joined.getNode(nodeId);
     if (!node) throw new Refusal('not_found', `Node not found: ${nodeId}`);
     if (node.rev !== rev) throw new Refusal('conflict', `Revision mismatch on nodes/${nodeId}.`);
-    if (content !== undefined) node = joined.updateNode(nodeId, rev, { content_json: content }, ctx);
-    const parts = partsOf(node, privacyTier);
-    const rowOf = ({ id, seen }) => {
+    const rowOf = ({ id }) => {
       const row = db.prepare(`${LIVE_MARKS} AND span_id = ? AND node_id = ?`).get(id, nodeId);
       if (!row) throw new Refusal('conflict', 'A highlight was removed since.');
-      if (seenOf(row) !== seen) throw new Refusal('conflict', 'A highlight was changed since.');
       return row;
     };
+    // Before the words change, because a tick makes the places new by itself.
+    for (const one of [...remove, ...moved]) {
+      if (seenOf(rowOf(one)) !== one.seen) throw new Refusal('conflict', 'A highlight was changed since.');
+    }
+    if (content !== undefined) node = joined.updateNode(nodeId, rev, { content_json: content }, ctx);
+    const parts = partsOf(node, privacyTier);
     for (const one of remove) {
       const row = rowOf(one);
       const { drawing } = markOf(row);
