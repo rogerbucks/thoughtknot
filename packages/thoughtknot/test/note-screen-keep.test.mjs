@@ -314,6 +314,16 @@ test('a comment that was not sent is still in its box the next time, and is not 
   again.ws.inner().openComments('garden');
   assert.equal(again.byKey('say-new-garden').value, 'Ask about the gate');
   assert.equal(local(again).comments.length, 0);
+
+  // While it is being sent it is still kept, in case the app closes before there is an answer.
+  let answer;
+  again.before = (method) => (method === 'POST' ? new Promise((resolve) => (answer = resolve)) : null);
+  again.byKey('send-new-garden').onclick();
+  await until(() => answer, 'it is being sent');
+  assert.equal(again.storage.kept.size, 1);
+  answer();
+  await until(() => again.storage.kept.size === 0, 'it arrived');
+  assert.equal(local(again).comments.length, 1);
 });
 
 test("an assistant can't get the key, and an assistant's window keeps nothing and says so", async (t) => {

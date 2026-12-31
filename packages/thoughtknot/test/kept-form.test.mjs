@@ -203,6 +203,40 @@ test('words from both versions can be put together, and saved', async (t) => {
   assert.equal(page.sign(), 'saved');
 });
 
+test('what is typed after a save that got no answer waits for the user', async (t) => {
+  const vault = makeVault(t);
+  const page = openPage(vault);
+  const values = { title: 'Gate' };
+  const panel = page.form(note(values, { name: 'record/items/fence' }));
+  await page.keeping.kept.ready('research');
+  page.net.isDown = true;
+  panel.type('title', 'Garden gate');
+  await assert.rejects(panel.form.save(), /fetch/);
+  panel.controls.title.dispatch('change', {});
+  panel.type('title', 'Garden gate, nor');
+  await wait(300);
+  page.net.isDown = false;
+  await page.keeping.saving.lookAgain();
+  await wait(50);
+  assert.deepEqual([page.sent, page.sign()], [[], 'waiting'], 'half a word is not saved by itself');
+  panel.form.close();
+
+  const again = openPage(vault, { storage: page.storage });
+  const back = again.form(note(values, { name: 'record/items/fence' }));
+  await until(() => back.controls.title.value === 'Garden gate, nor', 'it is back');
+  await wait(50);
+  assert.deepEqual([again.sent, again.sign()], [[], 'waiting'], 'also not after the app was closed');
+
+  // Leaving the box is not typing: this one is still sent.
+  again.net.isDown = true;
+  await assert.rejects(back.form.save(), /fetch/);
+  back.controls.title.dispatch('change', {});
+  await wait(300);
+  again.net.isDown = false;
+  await again.keeping.saving.lookAgain();
+  await until(() => again.sent.length === 1, 'it is sent');
+});
+
 test('words that are typed while it is being saved are not taken as saved', async (t) => {
   const page = openPage(makeVault(t));
   const values = { title: 'Gate' };
@@ -299,6 +333,28 @@ test('what was typed for something that is gone does not wait for ever', async (
   next.type('title', 'Shed');
   page.keeping.forms.forget('record/items/gate');
   assert.equal(page.sign(), 'saved', 'a record that was deleted has nothing that waits');
+
+  // The browser app has no shared question, so this asks by itself.
+  globalThis.window = {};
+  page.doc.body = page.doc.createElement('body');
+  const make = page.doc.createElement.bind(page.doc);
+  page.doc.createElement = (tag) => {
+    const el = make(tag);
+    if (tag !== 'dialog') return el;
+    const close = (how) => ((el.returnValue = how), el.dispatch('close', {}));
+    return Object.assign(el, { showModal: () => (page.box = el), close });
+  };
+  const lost = page.form(note({ title: 'Gate' }));
+  lost.type('title', 'Fence');
+  lost.form.close();
+  page.keeping.forms.showWaiting();
+  assert.match(textOf(page.box), /Fence/);
+  press(page.box, 'Keep it');
+  await wait();
+  assert.equal(page.sign(), 'waiting');
+  page.keeping.forms.showWaiting();
+  press(page.box, 'Let it go');
+  await until(() => page.sign() === 'saved', 'it is let go here as well');
 
   next.type('title', 'Barn');
   await until(() => page.storage.kept.size === 1, 'it is kept');

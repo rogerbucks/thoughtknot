@@ -53,6 +53,16 @@ class KeptDrafts extends Map {
     return this;
   }
 
+  /** Takes it out of its box while it is being sent. It stays kept until `sent` says that it arrived. */
+  take(key) {
+    super.delete(key);
+  }
+
+  sent(key) {
+    // What was typed in the box since then is a new one.
+    if (!this.has(key)) this.ctx.unkeep(zoneIn(key), `${this.kind}/${key}`);
+  }
+
   delete(key) {
     if (!super.delete(key)) return false;
     const id = `${this.kind}/${key}`;

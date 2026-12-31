@@ -7,6 +7,34 @@ import { createSaveSign } from './save-sign.js';
 import { createSaveState } from './save-state.js';
 import { createVaultTyping, firstThatKeeps } from './vault-typing.js';
 
+/** The question of the older screens where they are loaded, and the same one here for a page without them. */
+function ask(doc, what) {
+  const { title, message, confirmLabel, cancelLabel } = what;
+  const shared = globalThis.window?.__TK_CONFIRM__;
+  if (shared) return shared(what);
+  const mk = (tag, cls, text = '') => Object.assign(doc.createElement(tag), { className: cls, textContent: text });
+  const before = doc.activeElement;
+  return new Promise((resolve) => {
+    const box = mk('dialog', 'host-dialog');
+    box.setAttribute('aria-label', title);
+    const actions = mk('div', 'dialog-actions');
+    const cancel = mk('button', 'btn-secondary', cancelLabel);
+    const go = mk('button', 'btn-primary', confirmLabel);
+    for (const button of [cancel, go]) button.type = 'button';
+    cancel.onclick = () => box.close('');
+    go.onclick = () => box.close('ok');
+    box.addEventListener('close', () => {
+      box.remove();
+      before?.focus?.();
+      resolve(box.returnValue === 'ok');
+    });
+    actions.append(cancel, go);
+    box.append(mk('h1', 'tk-dialog-title', title), mk('p', '', message), actions);
+    doc.body.append(box);
+    box.showModal();
+  });
+}
+
 /**
  * `userApi` gives the user's own way to the server, or null in a window that has none. `bridge` is the way that such a
  * window has instead. `ping` asks for something small.
@@ -24,7 +52,7 @@ export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, 
     saving,
     kept,
     getZone,
-    confirm: (what) => (globalThis.window?.__TK_CONFIRM__ ?? (async () => false))(what),
+    confirm: (what) => ask(doc, what),
   });
   return {
     saving,
