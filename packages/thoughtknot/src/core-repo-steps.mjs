@@ -176,6 +176,7 @@ function describeRows(db, rows) {
     [tidied(db, rows), wentBack(tidied(db, rows)) ? 'Brought back the first drawing on' : 'Tidied a drawing on'],
     [isInk(db, node) && line, 'Moved a drawing on'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],
+    [has('representations') && node, 'Replaced the file of'],
     [has('title') && node, 'Renamed'],
     [has('default_layout') && node, 'Changed the layout of'],
     [has('lifecycle_status') && node, became(node, 'lifecycle_status') === 'archived' ? 'Archived' : 'Brought back'],
