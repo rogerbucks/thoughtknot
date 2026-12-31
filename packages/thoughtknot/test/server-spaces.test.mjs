@@ -632,7 +632,10 @@ test('private notes are open in one workspace at a time, and a wrong passphrase 
   on.spaces.closeAfterMs = 0;
   on.spaces.look();
   assert.deepEqual([...on.spaces.open.keys()], [a.code], 'unlocked notes keep it open');
+  // Windows that still listen are ended, and locking the notes has news for them.
+  const windows = [await on.listen(on.first), await on.listen(a.code), await on.listen(b.code)];
   await on.ask('/api/auth/logout', { method: 'POST' });
+  await until(() => windows.every((one) => one.isEnded), 'a window was still told');
   on.spaces.look();
   assert.equal(on.spaces.open.size, 0, 'signing out locks every workspace');
 });
