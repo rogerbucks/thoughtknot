@@ -9,6 +9,8 @@ import { languageSettings } from '../src/language-settings.mjs';
 import { storedNames, translatedLanguages, translationFor } from '../src/translations.mjs';
 import { languageSteps, useRegion } from '../web/region.js';
 import { isGivenTitle } from '../web/common-words.js';
+import { measuresOf } from '../web/note-measures.js';
+import { isWaiting } from '../web/note-screen-keep.js';
 import { holdNames, holdWords, shownLanguage, stampOf, wordsFor } from '../web/words.js';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -63,6 +65,27 @@ test('a name that the app stored in one language is still known in another', (t)
   assert.ok(isGivenTitle('Neue Notiz') && isGivenTitle('ملاحظة جديدة'));
   assert.ok(!isGivenTitle('Einkauf'));
   for (const [key, names] of Object.entries(storedNames())) assert.equal(names.length, 4, `${key} in each language`);
+});
+
+test('the hill still finds a progress field that was made in another language', (t) => {
+  t.after(() => holdNames({}));
+  const fields = ['Anteil', 'Fortschritt'].map((name) => ({ id: name, name, kind: 'percent' }));
+  const local = { fields, nodes: [], placements: [], noteOptions: [], triedOptions: new Map() };
+  const hill = () => measuresOf({ local, coreBase: () => '/core' }, 'note', []).hill?.name;
+  assert.equal(hill(), undefined);
+  holdNames(storedNames());
+  assert.equal(hill(), 'Fortschritt');
+});
+
+test('typing kept while offline still counts as waiting after the language changes', (t) => {
+  t.after(() => useRegion({}));
+  const { words } = translationFor('de');
+  const why = words['keeping.waiting'][1];
+  assert.ok(!isWaiting({ why }));
+  holdWords('de', words);
+  useRegion({ language: 'ja' });
+  assert.ok(isWaiting({ why }));
+  assert.ok(!isWaiting({ why: 'Something else' }));
 });
 
 test('every translation has the same gaps and plurals as its English', () => {
