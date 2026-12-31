@@ -23,8 +23,12 @@ const MAY_WRITE = {
   'working-trust.mjs': 'archives notes when their time is up',
 };
 
-const WRITES =
-  /\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|DELETE\s+FROM)\s+"?(\$\{|\w+)|\bUPDATE\s+"?(\$\{[^}]*\}|\w+)"?\s+SET\b/g;
+const TABLE = String.raw`(?:main\.)?"?(\$\{[^}]*\}|\w+)"?`;
+const WRITES = new RegExp(
+  String.raw`\b(?:(?:INSERT|REPLACE)\s+(?:OR\s+\w+\s+)?INTO|DELETE\s+FROM)\s+${TABLE}` +
+    String.raw`|\bUPDATE\s+(?:OR\s+\w+\s+)?${TABLE}(?:\s+(?:AS\s+)?\w+)?\s+SET\b`,
+  'g',
+);
 
 /** The notes tables that this code writes to. A name that is filled in later could be any of them. */
 const writesTo = (code) =>
@@ -42,6 +46,8 @@ test('a write is found however it is written', () => {
   assert.deepEqual(writesTo('INSERT OR IGNORE INTO nodes (id)'), ['nodes']);
   assert.deepEqual(writesTo('UPDATE placements\n     SET x = 1'), ['placements']);
   assert.deepEqual(writesTo('UPDATE ${table} SET x = 1'), ['${table}']);
-  assert.deepEqual(writesTo('DELETE FROM ${name}'), ['${']);
+  assert.deepEqual(writesTo('DELETE FROM ${name}'), ['${name}']);
+  assert.deepEqual(writesTo('UPDATE OR IGNORE nodes SET x = 1; UPDATE edges AS e SET x = 1'), ['nodes', 'edges']);
+  assert.deepEqual(writesTo('INSERT INTO main.nodes (id); REPLACE INTO "spans" (id)'), ['nodes', 'spans']);
   assert.deepEqual(writesTo('UPDATE feed_sources SET x = 1; INSERT INTO nodes_fts VALUES (1)'), []);
 });

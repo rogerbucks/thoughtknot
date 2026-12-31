@@ -18,6 +18,7 @@ import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { hasExplicitSqlCipherConfig, resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
+import { askingWhy, takeWhy, writingAs } from './who-writes.mjs';
 import {
   APP_URI,
   APP_ICONS,
@@ -49,6 +50,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
   const params = isPlainObject(msg.params) ? msg.params : {};
   if (method === 'notifications/initialized' || id === undefined || id === null) return null;
   if (method === 'initialize') {
+    ctx.caller.name = params.clientInfo?.name;
     const capabilities = { tools: { listChanged: true }, ...(ctx.scope?.isExternal ? {} : { resources: {} }) };
     return {
       jsonrpc: '2.0',
@@ -101,15 +103,18 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
     };
   }
   if (method === 'tools/list') {
-    return { jsonrpc: '2.0', id, result: { tools: filterToolsForScope(THOUGHTKNOT_TOOLS, ctx.scope) } };
+    return { jsonrpc: '2.0', id, result: { tools: askingWhy(filterToolsForScope(THOUGHTKNOT_TOOLS, ctx.scope)) } };
   }
   if (method === 'tools/call') {
-    const { window_pass: pass, ...args } = isPlainObject(params.arguments) ? params.arguments : {};
+    const { window_pass: pass, ...given } = isPlainObject(params.arguments) ? params.arguments : {};
+    const { why, job, rest: args } = takeWhy(given);
     const isAppWindow = !ctx.scope?.isExternal && (isSignedIn || isWindowPass(ctx.appSettings?.configDir, pass));
-    const answer = await dispatchToolCall(id, params.name, args, {
-      ...(isAppWindow ? ctx : ctx.forAssistant),
-      isAppWindow,
-    });
+    // The name that the user gave a connection comes before the one that the assistant gives itself.
+    const name = ctx.scope?.clientId || ctx.caller.name;
+    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job };
+    const answer = await writingAs(who, () =>
+      dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow }),
+    );
     return isAppWindow ? answer : tellStyle(hideEmbeds(answer, ctx), ctx.appSettings);
   }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
@@ -304,6 +309,7 @@ export function createStudioMcpHandler({
     scope: activeScope,
     auditWriter,
     makeId,
+    caller: { name: null },
   };
   const ctx = {
     ...base,
