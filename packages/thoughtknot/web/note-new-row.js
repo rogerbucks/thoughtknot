@@ -15,7 +15,6 @@ const say = wordsFor('noteNewRow', {
   waiting: 'Waiting to be saved.',
   noAnswer: 'It could not be saved.',
   gone: 'The table is no longer here. Copy the words if you still need them.',
-  columnGone: 'That column is no longer here. Copy the words if you still need them.',
 });
 
 /** Typing that goes on is not interrupted by the row that it is for. */
@@ -41,7 +40,8 @@ function rowsOf(ctx, noteId) {
   return local.newRows?.get(noteId) ?? local.unsaved.get(keyIn(ctx.coreBase(), noteId))?.row ?? null;
 }
 
-const colOf = ({ local }, id) => (id === NAME.id ? NAME : local.fields.find((field) => field.id === id));
+/** Its column can be deleted by now. Then the words go in the name, so they are not lost and hold up no other row. */
+const colOf = ({ local }, id) => local.fields.find((field) => field.id === id) ?? NAME;
 
 /** Closing the page asks first while anything waits here. */
 function watchClosing(ctx) {
@@ -106,7 +106,7 @@ function hold(ctx, row, { why = '', isWaiting = !why || isOffline({ message: why
 export function restoreRows(ctx, base, { note, lines }) {
   const now = rowsOf(ctx, note);
   if (now) return void now.lines.unshift(...lines);
-  hold(ctx, { base, noteId: note, lines, edit: null });
+  hold(ctx, { base, noteId: note, lines, edit: null, isLeft: true });
 }
 
 async function tryAgain(ctx, row) {
@@ -152,7 +152,6 @@ async function makeRows(ctx, row, { firstCopy = 0, isPressed = false, isAgain = 
   const make = async (line) => {
     try {
       if (!noteOf(ctx, row.noteId)) throw new Error(say('gone'));
-      if (!colOf(ctx, line.col)) throw new Error(say('columnGone'));
       line.id ??= newId();
       keep(ctx, row);
       const isQuiet = isAgain && !isOnButton();
@@ -174,6 +173,10 @@ async function makeRows(ctx, row, { firstCopy = 0, isPressed = false, isAgain = 
     const [line] = row.lines;
     while (!isPressed && !isAgain && row.lines.length === 1 && Date.now() - row.typedAt < PAUSE_MS)
       await pause(PAUSE_MS - (Date.now() - row.typedAt));
+    // Everything that was typed is taken off again.
+    if (!isPressed && filled(row).length === 0) break;
+    // It was made, and is in the Bin by now. What was typed for it still gets a row.
+    if (isAgain && line.isMade && !noteOf(ctx, line.id)) Object.assign(line, { id: null, isMade: false });
     if (!line.isMade && isHere()) await ctx.screen.run(() => make(line), { stays: true });
     if (row.edit) break;
     // A press that is going on ends first, and it can be the one that goes to the other vault.
@@ -187,7 +190,7 @@ async function makeRows(ctx, row, { firstCopy = 0, isPressed = false, isAgain = 
     // It can be let go of meanwhile.
     if (!row.lines.includes(line)) break;
     row.lines = row.lines.filter((one) => one !== line);
-    await saveLine(ctx, row, line);
+    if (!isBlank(line)) await saveLine(ctx, row, line);
   } while (filled(row).length > 0);
   letGo(ctx, row);
   // The last one was chosen when it was made, and the user has left it too.
