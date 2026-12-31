@@ -6,6 +6,7 @@ import { createHelp, helpWords } from './app-help.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
 import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
+import { createExportAll } from './export-all.js';
 import { createFolderLoad } from './folder-load.js';
 import { lessAction, startLess } from './less-on-screen.js';
 import { icon } from './note-screen-menus.js';
@@ -270,12 +271,14 @@ export function startShell(host, list = appActions) {
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
   const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
   const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones });
-  const spaces = startSpaces({ doc, api: host.api, setStatus });
+  const spaces = startSpaces({ doc, api: host.api, setStatus, saving: host.saving });
+  const copyAll = createExportAll({ doc, api: host.api });
   list.set('shell', [
     ...(spaces ? [spaces.action] : []),
     ...remind,
     ...own,
     folderLoad.action,
+    copyAll.action,
     area,
     find,
     theme,

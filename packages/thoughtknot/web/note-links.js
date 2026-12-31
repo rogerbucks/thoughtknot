@@ -24,6 +24,9 @@ const say = wordsFor('note-links', {
   loose: 'Show the ones that are not linked',
   hide: { one: 'Hide {count} that is not linked', other: 'Hide {count} that are not linked' },
   show: { one: 'Show {count} that is not linked', other: 'Show {count} that are not linked' },
+  looseFar: 'Show the ones that are not linked to it',
+  hideFar: { one: 'Hide {count} that is not linked to it', other: 'Hide {count} that are not linked to it' },
+  showFar: { one: 'Show {count} that is not linked to it', other: 'Show {count} that are not linked to it' },
   heading: 'Links in this note',
   linkTo: 'Link to...',
   linkTitle: 'Link {name} to',
@@ -62,10 +65,12 @@ function arrowsOn({ local }, ids, isTurned = false) {
     const isUp = isTurned && UPWARD.has(String(edge.kind).toLowerCase().replace(/\s+/g, '_'));
     const [from, to] = isUp ? [edge.to_id, edge.from_id] : [edge.from_id, edge.to_id];
     const key = JSON.stringify([from, to]);
-    const isBoth = edge.direction_mode === 'bidirectional' || edge.direction_mode === 'undirected';
     const had = arrows.get(key);
+    // Several links the same way are one line, with every arrow that one of them has.
+    const isBoth = edge.direction_mode === 'bidirectional' || had?.isBoth === true;
+    const hasNoWay = edge.direction_mode === 'undirected' && had?.hasNoWay !== false;
     const isChecked = edge.trust_status === 'official' && had?.isChecked !== false;
-    arrows.set(key, { from, to, isChecked, hasNoWay: edge.direction_mode === 'undirected', isBoth });
+    arrows.set(key, { from, to, isChecked, hasNoWay, isBoth });
   }
   return [...arrows.values()];
 }
@@ -77,9 +82,9 @@ const changed =
 const fits = (ctx, id, change) => setOptions(ctx, id, changed(change));
 
 /** What sits above the branches of an item: what is in the middle, how far they go, and whether the rest shows. */
-function barFor(ctx, note, { middle, apart }) {
+function barFor(ctx, note, { middle, apart, far }) {
   const { doc } = ctx;
-  const { far, isHidden } = optionsOf(ctx, note.id).linked;
+  const { isHidden } = optionsOf(ctx, note.id).linked;
   const bar = mk(doc, 'div', 'tk-read-bar tk-linked-bar');
   const button = (key, text, run, given = {}) => {
     const el = barButton(doc, { key: `${key}-${note.id}`, label: text, text, run, ...given });
@@ -94,10 +99,21 @@ function barFor(ctx, note, { middle, apart }) {
     }
   }
   if (apart > 0) {
-    const text = say(isHidden ? 'show' : 'hide', { count: apart });
+    const text = say(`${isHidden ? 'show' : 'hide'}${middle ? 'Far' : ''}`, { count: apart });
     button('mind-loose', text, () => void fits(ctx, note.id, { isHidden: !isHidden }));
   }
   return bar.children.length > 0 ? bar : null;
+}
+
+/** Opens the branches above an item, so that it is in sight. */
+function openTo(ctx, note, branches, id) {
+  const isHere = ({ id: at, under }) => {
+    if (at === id) return true;
+    const isUnder = under.some(isHere);
+    if (isUnder) ctx.local.foldedGroups.delete(foldKey(ctx, note, at));
+    return isUnder;
+  };
+  branches.some(isHere);
 }
 
 /** Draws a note as a mind map or as a network. */
@@ -107,6 +123,11 @@ export function renderLinks(ctx, note, { mode, items: places }, nodesById) {
   const ids = [...shown.keys()];
   local.treeItems.set(note.id, ids);
   const { centre: wanted, far, isHidden } = optionsOf(ctx, note.id).linked;
+  // One that was just added or gone to stays in sight until another one is chosen.
+  const sought = local.lookFor.get(note.id);
+  local.lookFor.delete(note.id);
+  if (shown.has(sought)) local.newItems.add(sought);
+  const looseOf = (all) => all.filter((id) => !isHidden || local.newItems.has(id)).map((id) => item(id));
   const centre = mode === 'mind' && shown.has(wanted) ? wanted : null;
   const arrows = arrowsOn(ctx, new Set(ids), mode === 'mind' && !centre);
   const item = (id) => ({ node: nodesById.get(id), placement: shown.get(id) });
@@ -137,20 +158,33 @@ export function renderLinks(ctx, note, { mode, items: places }, nodesById) {
       if (!hasNoWay && (to === a || isBoth)) had.isFrom = true;
       lines.set(key, { ...had, isChecked: had.isChecked && isChecked });
     }
-    const to = Map.groupBy(arrows, (arrow) => arrow.from);
-    const from = Map.groupBy(arrows, (arrow) => arrow.to);
+    const told = new Map(ring.map((id) => [id, { to: new Set(), from: new Set(), beside: new Set() }]));
+    for (const { from, to, hasNoWay, isBoth } of arrows) {
+      told.get(from)[hasNoWay ? 'beside' : 'to'].add(to);
+      told.get(to)[hasNoWay ? 'beside' : 'from'].add(from);
+      if (isBoth) told.get(to).to.add(from);
+      if (isBoth) told.get(from).from.add(to);
+    }
+    const nodesIn = (set) => [...set].map((id) => nodesById.get(id));
     const data = {
       ring: ring.map((id) => ({
         ...item(id),
-        to: (to.get(id) ?? []).map((arrow) => nodesById.get(arrow.to)),
-        from: (from.get(id) ?? []).map((arrow) => nodesById.get(arrow.from)),
+        to: nodesIn(told.get(id).to),
+        from: nodesIn(told.get(id).from),
+        beside: nodesIn(told.get(id).beside),
       })),
       lines: [...lines.values()],
-      loose: isHidden ? [] : apart.map(item),
+      loose: looseOf(apart),
     };
     return wrap(renderNetworkLayout(doc, data, { callbacks }), barFor(ctx, note, { apart: apart.length }));
   }
-  const mind = mindOf({ ids, arrows, centre, far });
+  let steps = far;
+  let mind = mindOf({ ids, arrows, centre, far });
+  if (mind.farther.some((id) => local.newItems.has(id))) {
+    steps = 0;
+    mind = mindOf({ ids, arrows, centre });
+  }
+  if (sought) openTo(ctx, note.id, [...mind.start, ...mind.end], sought);
   const branch = ({ id, also, under }) => ({
     ...item(id),
     also: also.map((one) => ({ ...one, title: nodesById.get(one.id).title })),
@@ -164,11 +198,11 @@ export function renderLinks(ctx, note, { mode, items: places }, nodesById) {
     loops: mind.loops.map((loop) => loop.map((id) => nodesById.get(id))),
     hasMore: mind.hasMore,
     farther: mind.farther.length,
-    loose: isHidden ? [] : mind.apart.map(item),
+    loose: looseOf(mind.apart),
   };
   return wrap(
     renderMindLayout(doc, data, { callbacks }),
-    barFor(ctx, note, { middle: centre, apart: mind.apart.length }),
+    barFor(ctx, note, { middle: centre, apart: mind.apart.length, far: steps }),
   );
 }
 
@@ -328,7 +362,14 @@ export function linkWays(ctx, body, note, mode) {
     }
     if (isNote) return;
   }
-  body.append(row({ key: 'links-loose', label: say('loose'), checked: !isHidden, run: set({ isHidden: !isHidden }) }));
+  body.append(
+    row({
+      key: 'links-loose',
+      label: say(mode === 'mind' ? 'looseFar' : 'loose'),
+      checked: !isHidden,
+      run: set({ isHidden: !isHidden }),
+    }),
+  );
 }
 
 export const isLinked = (mode) => MODES.includes(mode);

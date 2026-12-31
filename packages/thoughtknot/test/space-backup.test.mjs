@@ -257,6 +257,23 @@ test('private notes that are unlocked while they are copied are not kept as a co
   );
 });
 
+test('private notes that were not closed cleanly are a problem at once, and the job looks at the right settings', (t) => {
+  const { app, env, vaultRoot } = threeSpaces(t);
+  const plist = spawnSync(process.execPath, [CLI, '--launchd-plist', '--config-dir', app.configDir], {
+    env,
+    encoding: 'utf8',
+  }).stdout;
+  assert.ok(plist.includes(`<string>--config-dir</string>\n    <string>${app.configDir}</string>`));
+
+  fs.writeFileSync(path.join(vaultRoot, 'private.sqlite'), 'notes');
+  fs.writeFileSync(path.join(vaultRoot, 'private.sqlite-journal'), 'half a save');
+  const args = [CLI, '--once', '--vault', vaultRoot, '--config-dir', app.configDir, '--json'];
+  assert.equal(spawnSync(process.execPath, args, { env, encoding: 'utf8' }).status, 1);
+  const dir = path.join(app.configDir, 'problems');
+  const problems = fs.readdirSync(dir).map((name) => fs.readFileSync(path.join(dir, name), 'utf8'));
+  assert.match(problems.join(), /private notes, which were not closed cleanly/);
+});
+
 test('research notes that are gone, or a problem with a workspace, are for the problem log', (t) => {
   const { app, env, vaultRoot, a, rootOf } = threeSpaces(t);
   const job = () => {

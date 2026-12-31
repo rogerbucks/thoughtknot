@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import '../web/words.js';
 
 test('Shared outcome graph classifies primary vs sub outcomes and routes Strategic Mission Map arrows to real parents', () => {
   const graphSrc = fs.readFileSync(new URL('../web/mm-outcome-graph.js', import.meta.url), 'utf8');
@@ -34,7 +35,7 @@ test('Shared outcome graph classifies primary vs sub outcomes and routes Strateg
   };
 
   const sandbox = {
-    window: {},
+    window: { __TK_WORDS__: globalThis.__TK_WORDS__ },
     document: {
       createElement: (tag) => mkMockNode(tag),
       createElementNS: (_ns, tag) => mkMockNode(tag),

@@ -5,7 +5,9 @@
 const START = 'tk-kept/';
 /** Of a vault that is not used here any more, such as one for a test. */
 const OLD_MS = 30 * 24 * 60 * 60 * 1000;
-const nameOf = (zone, id) => `${START}${zone}/${encodeURIComponent(id)}`;
+/** Each workspace has its own names, so that one never writes over what waits in another. */
+const startOf = (zone) => `${globalThis.__TK_SPACE__?.key(START) ?? START}${zone}/`;
+const nameOf = (zone, id) => `${startOf(zone)}${encodeURIComponent(id)}`;
 const toText = (bytes) => btoa(Array.from(new Uint8Array(bytes), (one) => String.fromCharCode(one)).join(''));
 const toBytes = (text) => Uint8Array.from(atob(text), (one) => one.charCodeAt(0));
 
@@ -61,6 +63,31 @@ export function createKeptTyping({
     return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(how, key, toBytes(words))));
   };
 
+  /** What was kept before the address named a workspace. Only the key of its own workspace opens it. */
+  async function moveOlder(zone, key) {
+    const older = `${START}${zone}/`;
+    if (startOf(zone) === older) return;
+    const names = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((n) => n?.startsWith(older));
+    for (const name of names) {
+      const id = decodeURIComponent(name.slice(older.length));
+      if (isOld(name) || storage.getItem(nameOf(zone, id)) !== null) continue;
+      try {
+        const move = async (lock) => {
+          // A window from before the update is still busy with it.
+          if (lock === null) return;
+          const text = storage.getItem(name);
+          const data = await open(name, key);
+          if ((await put(zone, id, data, JSON.parse(text).at)) && storage.getItem(name) === text) {
+            storage.removeItem(name);
+          }
+        };
+        await (locks?.request ? locks.request(name, { ifAvailable: true }, move) : move());
+      } catch {
+        // Of another workspace.
+      }
+    }
+  }
+
   const isOld = (name) => {
     try {
       return !(now() - JSON.parse(storage.getItem(name)).at < OLD_MS);
@@ -69,23 +96,25 @@ export function createKeptTyping({
     }
   };
 
+  const put = (zone, id, data, at = now()) => {
+    const name = nameOf(zone, id);
+    return inTurn(name, async () => {
+      const key = await keyOf(zone);
+      if (!key) return false;
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const how = { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(name) };
+      const words = await crypto.subtle.encrypt(how, key, new TextEncoder().encode(JSON.stringify(data)));
+      storage.setItem(name, JSON.stringify({ at, iv: toText(iv), words: toText(words) }));
+      return true;
+    });
+  };
+
   return {
     /** Gets the key while the server answers, and says whether typing can be kept in this vault. */
     ready: async (zone) => Boolean(await keyOf(zone)),
     /** The key of a vault that was locked must not stay in memory. */
     forget: (zone) => void keys.delete(zone),
-    put(zone, id, data) {
-      const name = nameOf(zone, id);
-      return inTurn(name, async () => {
-        const key = await keyOf(zone);
-        if (!key) return false;
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const how = { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(name) };
-        const words = await crypto.subtle.encrypt(how, key, new TextEncoder().encode(JSON.stringify(data)));
-        storage.setItem(name, JSON.stringify({ at: now(), iv: toText(iv), words: toText(words) }));
-        return true;
-      });
-    },
+    put: (zone, id, data) => put(zone, id, data),
     drop(zone, id) {
       const name = nameOf(zone, id);
       return inTurn(name, () => (storage?.removeItem(name), true));
@@ -94,7 +123,8 @@ export function createKeptTyping({
     async all(zone) {
       const key = await keyOf(zone);
       if (!key) return [];
-      const start = `${START}${zone}/`;
+      const start = startOf(zone);
+      await moveOlder(zone, key);
       const names = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((n) =>
         n?.startsWith(start),
       );

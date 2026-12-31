@@ -181,6 +181,12 @@ test('going back to a version that does not know workspaces says who can read th
   assert.equal(link('current'), 'old');
   assert.match(sayGoingBack(gone.spaces), /1 other workspace.*can read your first workspace again: the Antigravity/);
 
+  // One of two plugins lost it.
+  install('later', 'later-1');
+  save([line('plugin'), line('plugin', { spaces: [] }), line('open'), line('outside', { level: 'untrusted' })]);
+  assert.throws(() => rollback({ env }), /again: the Antigravity plugin\./);
+  rollback({ env, giveAccessAgain: true });
+
   // With all of them as before, there is nothing to ask.
   install('later', 'later-2');
   save([line('plugin'), line('open'), line('outside', { level: 'untrusted' })]);

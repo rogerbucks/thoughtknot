@@ -114,6 +114,41 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'compare',
+    title: 'Compare a few things side by side',
+    also: 'side by side compare versus options choose decide difference',
+    steps: [
+      'Open a note that holds the things to compare, press Layout and choose Side by side.',
+      'Below the layouts, choose the two to four that you want to see.',
+      'Press a value to change it. The rows that differ are marked.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'amounts',
+    title: 'Turn numbers into a picture',
+    also: 'scatter blocks by size treemap dashboard totals plot graph chart numbers amounts kpi',
+    steps: [
+      'Give the items in a note a number field, such as a cost.',
+      'Press Layout and choose Dashboard, Scatter or Blocks by size.',
+      'Below the layouts, choose which number it goes by.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'hill',
+    title: 'Show how far each job is',
+    also: 'hill progress status percent how far shape up',
+    steps: [
+      'Open a note that holds your jobs, press Layout and choose Hill.',
+      'Drag a job along the hill. Up the hill is working it out, and down is making it happen.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'links',
     title: 'See how things link together',
     also: 'mind map network graph connections relations links brainstorm ideas loop centre middle',
@@ -215,6 +250,18 @@ export const HELP_TOPICS = Object.freeze([
     ],
     at: [''],
     run: 'app.load-folder',
+  },
+  {
+    id: 'exportAll',
+    title: 'Save a copy of everything',
+    also: 'export download take out archive zip markdown csv leave move files my notes note',
+    steps: [
+      'Open Save a copy of everything, and choose Research or Private.',
+      'Look at what will be in it, and save it. The copy is not protected, so keep it somewhere safe.',
+      'Your browser puts one ZIP file in your downloads. Open it, and begin with Read me first.',
+    ],
+    at: [''],
+    run: 'app.export-all',
   },
   {
     id: 'hierarchy',

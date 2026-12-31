@@ -73,7 +73,12 @@
 
 .tk-space-name {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* A long name goes to a line of its own on a phone. */
+:is(.host-brand, .mm-brand):has(.tk-space-chip:not([hidden])) {
+  flex-wrap: wrap;
 }
 
 .tk-space-head {
@@ -106,6 +111,7 @@
 
 .tk-space-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   border-top: 1px solid var(--tk-border);
@@ -117,7 +123,7 @@
 
 .tk-space-open {
   display: flex;
-  flex: 1;
+  flex: 1 1 10em;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -148,7 +154,7 @@
 
 .tk-space-words {
   display: grid;
-  flex: 1;
+  flex: 1 1 6em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -222,4 +228,25 @@
 .tk-space-look:has(input:checked) {
   border-color: var(--tk-brand);
   box-shadow: inset 0 0 0 1px var(--tk-brand);
+}
+
+/* The title is not a field to type in, so on a phone it stays at the top. */
+@media (max-width: 700px) {
+  .tk-spaces[open] {
+    flex-direction: column;
+  }
+}
+
+/* With big letters the title gets a line of its own under the two buttons. */
+html[data-tk-big-text] .tk-space-head {
+  flex-wrap: wrap;
+}
+
+html[data-tk-big-text] .tk-space-head .tk-help-title {
+  flex-basis: 100%;
+  order: 1;
+}
+
+html[data-tk-big-text] .tk-space-head .tk-palette-close {
+  margin-inline-start: auto;
 }

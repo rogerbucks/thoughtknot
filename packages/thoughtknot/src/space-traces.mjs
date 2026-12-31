@@ -47,13 +47,14 @@ export function isInList({ configDir, spacesRoot }, root) {
     .some((entry) => typeof entry?.root === 'string' && realPlace(entry.root) === place);
 }
 
-/** Every workspace that some file knows, by its code, with the entry of the list where there is one. */
+/** Every workspace that some file knows, by its code, with the entry of the list where there is one, and the first one. */
 export function readTraces({ configDir, spacesRoot }) {
   const known = new Map(
     [...codesSetAside(spacesRoot), ...Object.keys(readRoughly(backupNotesPath(configDir)))]
       .filter(isSpaceCode)
       .map((code) => [code, null]),
   );
+  let first = null;
   let number = 0;
   let restores = 0;
   for (const file of [lastGoodPath(configDir), listPath(configDir)]) {
@@ -62,10 +63,14 @@ export function readTraces({ configDir, spacesRoot }) {
       number = Math.max(number, list.number);
     }
     for (const entry of Array.isArray(list.spaces) ? list.spaces : []) {
-      if (!isPlainObject(entry) || !isSpaceCode(entry.code) || entry.first) continue;
+      if (!isPlainObject(entry) || !isSpaceCode(entry.code)) continue;
+      if (entry.first) {
+        first = entry;
+        continue;
+      }
       known.set(entry.code, entry);
       if (Number.isSafeInteger(entry.restores)) restores = Math.max(restores, Math.min(entry.restores, 1e9));
     }
   }
-  return { known, number, restores };
+  return { known, first, number, restores };
 }

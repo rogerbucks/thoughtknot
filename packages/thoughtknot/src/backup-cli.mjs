@@ -214,6 +214,7 @@ function whatFailed({ backupRoot, results }, { isLost, keyMissing, badSpaces }) 
   return [
     isLost && 'backing up the research notes, which are missing',
     keyMissing && 'backing up the private notes, whose key file is missing',
+    results.private.notClosed && 'backing up the private notes, which were not closed cleanly',
     isOld && 'backing up the private notes, which was not possible for a week',
     ...badSpaces.map(({ code }) => (code ? 'backing up a workspace' : 'reading the list of workspaces for a backup')),
   ].filter(Boolean);
@@ -284,15 +285,13 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const badSpaces = (out.spaces ?? []).filter((one) => !one.ok);
   const t2 = out.results.research?.skipped ? `skipped (${out.results.research.reason})` : out.results.research.snapshot;
   const t1 = out.results.private?.skipped ? `skipped (${out.results.private.reason})` : out.results.private.snapshot;
-  const privateWalSkipped = Boolean(
-    out.results.private?.skipped && String(out.results.private.reason || '').includes('active WAL'),
-  );
+  const privateNotCopied = Boolean(out.results.private?.notCopied);
   const missingFiles = out.results.research?.missingStoredFiles?.length || 0;
   const unsealedSkipped = out.results.private?.unsealedFilesSkipped || 0;
   const keyMissing = Boolean(out.results.private?.keyMissing);
   const hasWarn = Boolean(
     out.results.research?.skipped ||
-    privateWalSkipped ||
+    privateNotCopied ||
     keyMissing ||
     missingFiles ||
     unsealedSkipped ||
@@ -301,7 +300,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     out.space.isLow,
   );
   const isLost = Boolean(out.results.research?.isLost);
-  const exitCode = privateWalSkipped || keyMissing || isLost || badSpaces.length ? 1 : 0;
+  const exitCode = privateNotCopied || keyMissing || isLost || badSpaces.length ? 1 : 0;
   if (opts.once && env.THOUGHTKNOT_BACKUP_SET !== '1') {
     for (const doing of whatFailed(out, { isLost, keyMissing, badSpaces })) {
       openJobLog('backup', opts.configDir).record(doing, new Refusal('unavailable', doing));
@@ -311,7 +310,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     ? 'Put private/.vault-key.json back from any older copy of the vault folder. Backups of the private notes hold it too, and none is deleted.'
     : out.results.research?.skipped
       ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
-      : privateWalSkipped
+      : privateNotCopied
         ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
         : missingFiles || unsealedSkipped
           ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`

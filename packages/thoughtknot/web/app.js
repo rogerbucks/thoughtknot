@@ -2643,6 +2643,7 @@ startShell({
   doc: document,
   setStatus,
   api,
+  saving: keeping.saving,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
   openNote: (id, zone = state.zone) => {
     if (zone !== state.zone) {

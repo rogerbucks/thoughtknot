@@ -4,6 +4,57 @@
 // Includes drag pan, wheel/pinch zoom, Fit, ResizeObserver, and Full Screen dialog.
 // Zero hardcoded personal IDs, names, or currency figures.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmPortfolioMap', {
+    action: { one: '{count} action', other: '{count} actions' },
+    unread: '{count} unread',
+    tier: 'Tier 2',
+    tierLocal: 'Tier-1 Local',
+    localNotice: '{count} local notice',
+    airGapped: 'Air-gapped',
+    activeGoals: 'Active Goals',
+    progress: 'In Progress',
+    enablingWork: 'Enabling Work',
+    additional: 'Additional',
+    strategicMissionMap: 'Strategic Mission Map',
+    portfolioAllMissions: '🌐 Portfolio · All Missions',
+    inspectOutcome: 'Inspect outcome {title}',
+    inspectGoal: 'Inspect goal {title}',
+    openActions: 'Open Actions ({count})',
+    actionsOpenDecisions: '{actions} actions · {decisions} open decisions',
+    workspacesThreads: 'Workspaces & Threads',
+    pinnedHubsActive: '{hubs} pinned hubs · {threads} active threads',
+    localRuntimeSpend: 'Local Runtime & Spend',
+    runtimeSpend: '{amount}/mo · runtime {status}',
+    localEncryptedSqlite: 'Local encrypted SQLite · {status}',
+    outcomes: 'Outcomes',
+    goals: 'Goals',
+    pillarsStrategy: 'Pillars / Strategy',
+    feedsIntoConnection: 'Feeds-into connection',
+    dragPan: 'Drag to pan',
+    pinchCtrlScroll: 'Pinch or ⌘/Ctrl + scroll to zoom',
+    clickAnyBox: 'Click any box to edit',
+    doubleClickCanvas: 'Double-click canvas or Fit to frame',
+    fullScreenEsc: '⤢ Full screen · Esc to exit',
+    mapControls: 'Map controls',
+    zoom: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fit: 'Fit',
+    resetPanZoom: 'Reset pan & zoom (Fit)',
+    exitFullScreen: 'Exit full screen',
+    expandMapFull: 'Expand map to full screen',
+    showHideMap: 'Show / hide map instructions',
+    dragPanPinch: 'Drag to pan · Pinch or ⌘/Ctrl+scroll to zoom · Click any box to edit · Double-click to Fit',
+    strategicMissionMap2: '🗺 Strategic Mission Map (Full Screen)',
+    close: '✕ Close',
+    portfolioHierarchy: '🗺 Portfolio Hierarchy',
+    strategicMissionMap3: '🗺 Strategic Mission Map',
+    activeDone: '● Active / Done',
+    waitingGated: '● Waiting / Gated',
+    paused: '● Paused',
+    timeBoundMission: '━━ Time-Bound Mission',
+    ongoingVision: '╌╌ Ongoing Vision',
+  });
+
   const mapState = {
     activeLens: 'portfolio', // 'portfolio' | 'strategy' | 'rhythm' | 'money' | 'risk' | 'people'
     transform: { x: 0, y: 0, k: 1 },
@@ -121,14 +172,18 @@
     // Band 2: Left = Active Areas/Projects, Right = Sub-Missions
     const lifeItems = projects.map((p) => ({
       slug: p.slug || p.name || p.id,
-      sub: p.now_open_count ? `${p.now_open_count} action` : p.mailbox_unread ? `${p.mailbox_unread} unread` : 'Tier 2',
+      sub: p.now_open_count
+        ? say('action', { count: p.now_open_count })
+        : p.mailbox_unread
+          ? say('unread', { count: p.mailbox_unread })
+          : say('tier'),
       dot: p.now_open_count || p.mailbox_unread ? 'var(--mm-warn-bar)' : 'var(--mm-brand)',
       rec: p,
     }));
     if (projects.length || t1Count) {
       lifeItems.push({
-        slug: 'Tier-1 Local',
-        sub: t1Count ? `${t1Count} local notice` : 'Air-gapped',
+        slug: say('tierLocal'),
+        sub: t1Count ? say('localNotice', { count: t1Count }) : say('airGapped'),
         dot: 'var(--mm-risk-bar)',
         rec: null,
       });
@@ -168,16 +223,16 @@
       }));
     } else {
       eaCols = [
-        { title: 'Active Goals', accent: 'var(--mm-ok)', items: dWorkstreams.filter((_, i) => i % 3 === 0) },
-        { title: 'In Progress', accent: 'var(--mm-brand)', items: dWorkstreams.filter((_, i) => i % 3 === 1) },
+        { title: say('activeGoals'), accent: 'var(--mm-ok)', items: dWorkstreams.filter((_, i) => i % 3 === 0) },
+        { title: say('progress'), accent: 'var(--mm-brand)', items: dWorkstreams.filter((_, i) => i % 3 === 1) },
         {
-          title: 'Enabling Work',
+          title: say('enablingWork'),
           accent: 'var(--tk-sys, var(--mm-brand))',
           items: dWorkstreams.filter((_, i) => i % 3 === 2),
         },
       ];
     }
-    while (eaCols.length < 3) eaCols.push({ title: 'Additional', accent: 'var(--mm-muted)', items: [] });
+    while (eaCols.length < 3) eaCols.push({ title: say('additional'), accent: 'var(--mm-muted)', items: [] });
 
     const maxGoalRows = Math.max(1, ...eaCols.map((c) => c.items.length));
     const baseY = childStartY + maxGoalRows * childGap + 40;
@@ -186,9 +241,10 @@
     const svg = svgEl('svg', {
       class: 'map-svg',
       viewBox: `0 0 ${svgW} ${svgH}`,
+      // eslint-disable-next-line thoughtknot/words-in-a-list -- for the browser
       preserveAspectRatio: 'xMidYMid meet',
       role: 'img',
-      'aria-label': 'Strategic Mission Map',
+      'aria-label': say('strategicMissionMap'),
     });
 
     // Arrowhead markers
@@ -279,7 +335,7 @@
           'font-size': 13.5,
           'font-weight': 700,
         },
-        '🌐 Portfolio · All Missions',
+        say('portfolioAllMissions'),
       ),
     );
     nodesG.appendChild(rootG);
@@ -348,7 +404,7 @@
           trunc(o.summary || o.status || '', 30),
         ),
       );
-      makeAct(g, `Inspect outcome ${o.title || o.id}`, () => onSelect && onSelect('outcomes', o));
+      makeAct(g, say('inspectOutcome', { title: o.title || o.id }), () => onSelect && onSelect('outcomes', o));
       nodesG.appendChild(g);
     });
 
@@ -566,7 +622,7 @@
         );
         makeAct(
           g,
-          `Inspect outcome ${sm.short_title || sm.title || sm.id}`,
+          say('inspectOutcome', { title: sm.short_title || sm.title || sm.id }),
           () => onSelect && onSelect('outcomes', sm),
         );
         nodesG.appendChild(g);
@@ -679,9 +735,11 @@
       col.items.forEach((gItem, ri) => {
         const gy = childStartY + ri * childGap;
         const dc = dotColor(gItem.status, gItem.open_count);
+        /* eslint-disable thoughtknot/words-in-a-list -- as they are stored */
         const codeShort = String(gItem.code || gItem.id || '')
           .replace('Thread ', 'T')
           .replace('Goal ', 'G');
+        /* eslint-enable thoughtknot/words-in-a-list */
         const g = svgEl('g', { class: 'm-node' });
         g.appendChild(
           svgEl('rect', {
@@ -719,7 +777,11 @@
             trunc(`${gItem.status || 'active'}${freshLbl}`, 38),
           ),
         );
-        makeAct(g, `Inspect goal ${gItem.title || gItem.name || gItem.id}`, () => onSelect && onSelect('goals', gItem));
+        makeAct(
+          g,
+          say('inspectGoal', { title: gItem.title || gItem.name || gItem.id }),
+          () => onSelect && onSelect('goals', gItem),
+        );
         nodesG.appendChild(g);
       });
     });
@@ -735,22 +797,22 @@
       {
         x: 200,
         stroke: openActions + openDecs ? 'var(--mm-warn-bar)' : 'var(--mm-ok)',
-        title: `Open Actions (${openActions + openDecs})`,
-        sub: `${openActions} actions · ${openDecs} open decisions`,
+        title: say('openActions', { count: openActions + openDecs }),
+        sub: say('actionsOpenDecisions', { actions: openActions, decisions: openDecs }),
       },
       {
         x: 560,
         stroke: 'var(--mm-brand)',
-        title: 'Workspaces & Threads',
-        sub: `${hubsN} pinned hubs · ${threadsN} active threads`,
+        title: say('workspacesThreads'),
+        sub: say('pinnedHubsActive', { hubs: hubsN, threads: threadsN }),
       },
       {
         x: 920,
         stroke: 'var(--tk-sys, var(--mm-brand))',
-        title: 'Local Runtime & Spend',
+        title: say('localRuntimeSpend'),
         sub: targetMo
-          ? `${targetMo.toFixed(2)}/mo · runtime ${probeStatus}`
-          : `Local encrypted SQLite · ${probeStatus}`,
+          ? say('runtimeSpend', { amount: targetMo.toFixed(2), status: probeStatus })
+          : say('localEncryptedSqlite', { status: probeStatus }),
       },
     ];
     for (const bn of botNodes) {
@@ -1069,21 +1131,21 @@
     if (cnav && typeof cnav.createContainerNavBar === 'function') {
       let ctrl = null;
       const nav = cnav.createContainerNavBar({
-        label: 'Strategic Mission Map',
+        label: say('strategicMissionMap'),
         placement: 'floating',
         isFullscreen: isFs,
         legend: [
-          { kind: 'dot', color: 'var(--tk-ok)', label: 'Outcomes' },
-          { kind: 'dot', color: 'var(--tk-brand)', label: 'Goals' },
-          { kind: 'dot', color: 'var(--tk-sys)', label: 'Pillars / Strategy' },
-          { kind: 'line', color: 'var(--tk-line)', label: 'Feeds-into connection' },
+          { kind: 'dot', color: 'var(--tk-ok)', label: say('outcomes') },
+          { kind: 'dot', color: 'var(--tk-brand)', label: say('goals') },
+          { kind: 'dot', color: 'var(--tk-sys)', label: say('pillarsStrategy') },
+          { kind: 'line', color: 'var(--tk-line)', label: say('feedsIntoConnection') },
         ],
         hints: [
-          'Drag to pan',
-          'Pinch or ⌘/Ctrl + scroll to zoom',
-          'Click any box to edit',
-          'Double-click canvas or Fit to frame',
-          '⤢ Full screen · Esc to exit',
+          say('dragPan'),
+          say('pinchCtrlScroll'),
+          say('clickAnyBox'),
+          say('doubleClickCanvas'),
+          say('fullScreenEsc'),
         ],
         onZoomIn: () => ctrl && ctrl.zoomIn(),
         onZoomOut: () => ctrl && ctrl.zoomOut(),
@@ -1102,30 +1164,28 @@
 
     const tb = mk('div', 'map-toolbar');
     tb.setAttribute('role', 'toolbar');
-    tb.setAttribute('aria-label', 'Map controls');
+    tb.setAttribute('aria-label', say('mapControls'));
     tb.setAttribute('aria-orientation', 'vertical');
     const bIn = mk('button', 'map-ctrl-btn', '+');
     bIn.type = 'button';
-    bIn.title = 'Zoom in';
+    bIn.title = say('zoom');
     const ro = mk('span', 'map-zoom-val mm-mono', '100%');
     const bOut = mk('button', 'map-ctrl-btn', '−');
     bOut.type = 'button';
-    bOut.title = 'Zoom out';
-    const bFit = mk('button', 'map-ctrl-btn', 'Fit');
+    bOut.title = say('zoomOut');
+    const bFit = mk('button', 'map-ctrl-btn', say('fit'));
     bFit.type = 'button';
-    bFit.title = 'Reset pan & zoom (Fit)';
+    bFit.title = say('resetPanZoom');
     const bFs = mk('button', 'map-ctrl-btn' + (isFs ? ' map-ctrl-btn-active' : ''), isFs ? '✕' : '⤢');
     bFs.type = 'button';
-    bFs.title = isFs ? 'Exit full screen' : 'Expand map to full screen';
+    bFs.title = isFs ? say('exitFullScreen') : say('expandMapFull');
     const bInfo = mk('button', 'map-ctrl-btn' + (mapState.hintOpen ? ' map-ctrl-btn-active' : ''), 'i');
     bInfo.type = 'button';
-    bInfo.title = 'Show / hide map instructions';
+    bInfo.title = say('showHideMap');
     tb.append(bIn, ro, bOut, bFit, bFs, bInfo);
 
     const toast = mk('div', 'map-hint-toast' + (mapState.hintOpen ? '' : ' is-hidden'));
-    toast.appendChild(
-      mk('span', '', 'Drag to pan · Pinch or ⌘/Ctrl+scroll to zoom · Click any box to edit · Double-click to Fit'),
-    );
+    toast.appendChild(mk('span', '', say('dragPanPinch')));
     const tClose = mk('button', 'map-ctrl-btn', '✕');
     tClose.type = 'button';
     tClose.style.cssText =
@@ -1177,8 +1237,8 @@
     }
     dlg.textContent = '';
     const hdr = mk('div', 'mm-section-head');
-    hdr.appendChild(mk('h2', '', '🗺 Strategic Mission Map (Full Screen)'));
-    const cls = mk('button', 'mm-icon-btn', '✕ Close');
+    hdr.appendChild(mk('h2', '', say('strategicMissionMap2')));
+    const cls = mk('button', 'mm-icon-btn', say('close'));
     cls.type = 'button';
     cls.onclick = () => dlg.close();
     hdr.appendChild(cls);
@@ -1200,7 +1260,7 @@
       const bPort = mk(
         'button',
         'mm-icon-btn' + (mapState.activeLens === 'portfolio' ? ' active' : ''),
-        '🗺 Portfolio Hierarchy',
+        say('portfolioHierarchy'),
       );
       bPort.type = 'button';
       bPort.onclick = () => {
@@ -1250,14 +1310,8 @@
     card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
-    head.appendChild(mk('h2', '', '🗺 Strategic Mission Map'));
-    head.appendChild(
-      mk(
-        'span',
-        'mm-sub',
-        'Drag to pan · Pinch or ⌘/Ctrl+scroll to zoom · Click any box to edit · Double-click to Fit',
-      ),
-    );
+    head.appendChild(mk('h2', '', say('strategicMissionMap3')));
+    head.appendChild(mk('span', 'mm-sub', say('dragPanPinch')));
     card.appendChild(head);
 
     card.appendChild(
@@ -1274,11 +1328,11 @@
     const legend = mk('div', 'mm-icon-group');
     legend.style.justifyContent = 'center';
     for (const txt of [
-      '● Active / Done',
-      '● Waiting / Gated',
-      '● Paused',
-      '━━ Time-Bound Mission',
-      '╌╌ Ongoing Vision',
+      say('activeDone'),
+      say('waitingGated'),
+      say('paused'),
+      say('timeBoundMission'),
+      say('ongoingVision'),
     ]) {
       legend.appendChild(mk('span', 'mm-sub', txt));
     }

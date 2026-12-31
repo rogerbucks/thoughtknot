@@ -2408,6 +2408,7 @@
     // There is none in the Antigravity app, which has only tools.
     api: typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null,
     callTool,
+    saving: keeping?.saving,
     readNotes: (page) => stage2Host?.coreApi(`/nodes?${page}`),
     openNote: (id) => stage2Host?.openContainer(id),
     leaveNotes: () => stage2Host?.closeNotesOverlay(),

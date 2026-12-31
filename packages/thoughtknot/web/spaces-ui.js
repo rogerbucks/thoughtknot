@@ -11,7 +11,7 @@ const say = wordsFor('workspaces', {
   archived: 'Archived',
   archivedNow: '{name} is archived. No assistant can use it.',
   archiveHint:
-    'It moves to the end of the list and no assistant keeps it. A backup is made first. You can open it again.',
+    'An archived workspace is at the end of the list, and no assistant can use it. A backup is made first. You can open it again.',
   back: 'Back',
   backedUp: 'Backed up {when}',
   backups: 'Go back to a backup',
@@ -48,8 +48,13 @@ const say = wordsFor('workspaces', {
   saved: 'Saved.',
   switchTo: 'Workspace: {name}. Switch or make another.',
   search: 'switch client vault new archive backup restore',
+  stay: 'Stay here',
+  switchNow: 'Switch',
   symbol: 'Symbol',
   title: 'Workspaces',
+  unsaved: 'Not everything is saved',
+  unsavedKept: 'What you typed here waits in {name}. You see it again when you come back.',
+  unsavedLost: 'What you typed here is lost when you switch. Save it first.',
   tooDamaged: 'Damaged, so it can not be used',
   walls: 'Notes, search and assistants of one never reach another.',
 });
@@ -114,9 +119,9 @@ export function lineOf(one, codeNow) {
 
 /**
  * `api(url, { method, body })` asks the app. `go(address)` loads another page. `space` is `__TK_SPACE__`, which knows the
- * workspace of this page. Returns the button for the top bar, and what the list of actions gets.
+ * workspace of this page, and `saving` whether all that was typed on it is saved. Returns the button for the top bar, and what the list of actions gets.
  */
-export function createSpaces({ doc, api, setStatus, go, space = globalThis.__TK_SPACE__ }) {
+export function createSpaces({ doc, api, setStatus, go, saving = null, space = globalThis.__TK_SPACE__ }) {
   let all = [];
   let choices = { colours: [], symbols: [] };
   let ui = null;
@@ -174,8 +179,9 @@ export function createSpaces({ doc, api, setStatus, go, space = globalThis.__TK_
     }
   }
   /** Another workspace is another page, so nothing of this one stays in memory. */
-  const switchTo = (one) => {
+  const switchTo = (one, isSure = false) => {
     if (one.code === here()?.code) return void ui.dialog.close();
+    if (!isSure && saving && saving.state() !== 'saved') return void drawUnsaved(one);
     const { pathname } = doc.defaultView.location;
     go(`/s/${one.code}${/\/app\/?$/.test(pathname) ? '/app' : '/'}`);
   };
@@ -232,6 +238,17 @@ export function createSpaces({ doc, api, setStatus, go, space = globalThis.__TK_
     (find ?? ui.body.querySelector('[aria-current], .tk-space-open'))?.focus();
   }
 
+  function drawUnsaved(one) {
+    const foot = mk(doc, 'div', 'tk-help-do');
+    foot.append(
+      button(say('stay'), 'tk-less-btn is-main', () => ui.dialog.close()),
+      button(say('switchNow'), 'tk-less-btn', () => switchTo(one, true)),
+    );
+    const words = saving.isKept() ? say('unsavedKept', { name: nameOf(here()) }) : say('unsavedLost');
+    show(say('unsaved'), drawAll, mk(doc, 'p', '', words), foot);
+    foot.firstChild.focus();
+  }
+
   // --- A new one ---
 
   function nameField(value) {
@@ -244,17 +261,19 @@ export function createSpaces({ doc, api, setStatus, go, space = globalThis.__TK_
   /** One choice of a few, with the arrow keys and Tab as in any form. */
   function pick(legend, name, options, chosen) {
     const box = mk(doc, 'fieldset', 'tk-space-pick');
+    const inputs = [];
     box.append(mk(doc, 'legend', '', legend));
     for (const { value, label, hint, sign } of options) {
       const row = mk(doc, 'label', hint ? 'tk-space-kind' : 'tk-space-look');
       const input = mk(doc, 'input');
       Object.assign(input, { type: 'radio', name: `tk-space-${name}`, value, checked: value === chosen });
+      inputs.push(input);
       const words = mk(doc, 'span', 'tk-space-words', hint ? null : label);
       if (hint) words.append(mk(doc, 'strong', '', label), mk(doc, 'small', '', hint));
       row.append(input, ...(sign ? [sign] : []), words);
       box.append(row);
     }
-    return { box, value: () => box.querySelector('input:checked')?.value };
+    return { box, value: () => inputs.find((one) => one.checked)?.value };
   }
   function form(parts, submit, label) {
     const el = mk(doc, 'form', 'tk-space-form');
@@ -351,7 +370,7 @@ export function createSpaces({ doc, api, setStatus, go, space = globalThis.__TK_
         list.append(row);
       }
     }
-    const isEmpty = list.childNodes.length === 0;
+    const isEmpty = list.children.length === 0;
     show(say('backups'), () => drawOne(one.code), isEmpty ? mk(doc, 'p', 'tk-space-hint', say('noBackups')) : list);
     ui.back.focus();
   }
@@ -432,10 +451,10 @@ export function createSpaces({ doc, api, setStatus, go, space = globalThis.__TK_
 }
 
 /** Puts the name in the top bar of either app. Without workspaces, or without a sign-in, nothing is there. */
-export function startSpaces({ doc, api, setStatus }) {
+export function startSpaces({ doc, api, setStatus, saving }) {
   if (!api) return null;
   const go = (address) => doc.defaultView.location.assign(address);
-  const spaces = createSpaces({ doc, api, setStatus, go });
+  const spaces = createSpaces({ doc, api, setStatus, go, saving });
   doc.getElementById('spaceSlot')?.append(spaces.chip);
   let isRead = false;
   const read = async () => {

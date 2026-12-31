@@ -21,6 +21,7 @@ import { holdSpace } from '../src/space-locks.mjs';
 import { rebuildSpaceList } from '../src/space-rebuild.mjs';
 import { listSpaceBackups, restoreSpace } from '../src/space-restore.mjs';
 import { listSetAside } from '../src/space-swap.mjs';
+import { lastGoodPath } from '../src/space-traces.mjs';
 import { adoptFirstSpace, changeAccess, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
 import { getLatestSchemaVersion, openEncryptedSqlite, openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
 import { applyMigrations, listMigrations } from '../src/sqlite-migrations.mjs';
@@ -139,6 +140,12 @@ test('one whose folder is gone comes back, with its private notes', async (t) =>
   const done = await restoreSpace(app, a, { research: listSpaceBackups(app, a).research[0].id });
   assert.deepEqual([done.setAside, Object.keys(done.from).sort()], [null, ['private', 'research']]);
   assert.deepEqual([read(a), withPrivate(birds), entryOf(a).state], [['heron'], ['owl'], 'ready']);
+
+  // The whole disk with the workspaces is gone.
+  fs.rmSync(app.spacesRoot, { recursive: true });
+  changeSpaceState(app, a, { from: 'ready', to: 'repair' });
+  await restoreSpace(app, a, { research: listSpaceBackups(app, a).research[0].id });
+  assert.deepEqual([read(a), entryOf(a).state], [['heron'], 'ready']);
 });
 
 test('a restore that can not go on changes nothing', async (t) => {
@@ -325,7 +332,8 @@ test('one that is up for repair and is whole is ready after a check, and a damag
 
 test('a list that is made again names every workspace that some file still knows', async (t) => {
   const { app, vaultRoot, openFirst, a, b, rootA, entryOf } = backedUp(t);
-  const before = requireSpaceList(app).number;
+  const { number: before, spaces } = requireSpaceList(app);
+  fs.copyFileSync(listPath(app.configDir), lastGoodPath(app.configDir));
   fs.rmSync(rootA, { recursive: true });
   fs.rmSync(listPath(app.configDir));
   const db = openFirst();
@@ -335,6 +343,9 @@ test('a list that is made again names every workspace that some file still knows
   const { list } = rebuildSpaceList({ ...app, vaultRoot, db });
   db.close();
   assert.ok(list.number > before);
+  // Its backups name the code it had, so it has to keep that.
+  const firstOf = (all) => all.find((one) => one.first).code;
+  assert.equal(firstOf(list.spaces), firstOf(spaces));
   assert.deepEqual([entryOf(a).state, entryOf(b).state], ['repair', 'ready']);
   await restoreSpace(app, a, { research: listSpaceBackups(app, a).research[0].id });
   assert.equal(entryOf(a).state, 'ready');

@@ -1,4 +1,4 @@
-/* The window that loads a folder (#3589). It looks like the help, in app-help.css. */
+/* The windows that load a folder (#3589) and save a copy of everything (#3590). They look like the help, in app-help.css. */
 .tk-load p {
   margin: 0 0 12px;
 }
@@ -128,10 +128,35 @@
   margin: 0;
 }
 
+.tk-export-ask {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.tk-export-pass {
+  min-height: 44px;
+  box-sizing: border-box;
+  font-size: max(16px, 1em);
+}
+
+.tk-load .form-error {
+  font-size: 1em;
+}
+
+.tk-load .form-error:empty {
+  display: none;
+}
+
 /* The buttons stay in sight under a long list. */
 .tk-load .tk-help-do {
   position: sticky;
   bottom: 0;
   padding-block: 8px;
   background: var(--tk-card);
+}
+
+/* Not here, where they would cover the passphrase. */
+.tk-load form .tk-help-do {
+  position: static;
 }
