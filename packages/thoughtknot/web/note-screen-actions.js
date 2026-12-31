@@ -22,6 +22,13 @@ const OPTIONS = Object.freeze({ in: ['options', 'p-options'], panel: 'options' }
 export const NOTE_ACTIONS = Object.freeze([
   ['new', 'New note in this note', 'create write', 'add-note'],
   ['add', 'Add to this note', 'new create insert text photo group tab', ['add', 'p-add']],
+  [
+    'place',
+    'Show a note in the words',
+    'embed insert table chart note view',
+    'add-place',
+    { in: ['add', 'p-add'], panel: 'add' },
+  ],
   ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen'], { keys: ['d'] }],
   // On a phone the other search button opens the palette, so it is not pressed from there. Its key is with `app.find`.
   ['search', 'Search in this note', 'find words match', 'search'],
@@ -74,6 +81,13 @@ export const ITEM_ACTIONS = Object.freeze([
   ['paint', 'Copy this style to other items', 'format painter brush look', 'item-paint', { isUserOnly: true }],
   ['earlier', 'Move earlier', 'order up left', 'item-order-earlier', { keys: ['alt+arrowup'], isHandled: true }],
   ['later', 'Move later', 'order down right', 'item-order-later', { keys: ['alt+arrowdown'], isHandled: true }],
+  [
+    'move',
+    'Move to another note',
+    'put inside into folder take',
+    'item-inside',
+    { isUserOnly: true, in: 'item-more', panel: 'item', keys: ['m'] },
+  ],
   ['select', 'Select several', 'pick many', 'item-pick', { isUserOnly: true }],
   ['used', 'Where it is used', 'links places', 'item-used'],
   ['archive', 'Archive', 'put away', 'item-archive', { isRisky: true }],
@@ -103,6 +117,7 @@ const PICTURES = Object.freeze({
   check: 'check',
   earlier: 'up',
   later: 'down',
+  move: 'open',
   used: 'link',
   span: 'size',
   theme: 'style',

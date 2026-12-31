@@ -5,6 +5,7 @@
 
 import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-and-media-ui.js';
 import { renderMarkdownBody } from './markdown-body.js';
+import { ONLY_THE_NAME } from './uxin-capture-and-tabs.js';
 import { firstWords, isOpenBlock } from './note-words.js';
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
@@ -96,19 +97,17 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
     if (text) wordKeys.set(blocks[0], firstWords(node));
     if (content.filename || content.mime) {
       const mime = String(content.mime || '');
+      const filename = content.filename || '';
+      const more = { filename, mime, size: Number(content.size) || 0, path: content.path, href: content.href };
+      const src = content.src || content.url || '';
       if (mime.startsWith('image/')) {
-        blocks.push({ type: 'image', src: content.src || '', alt: content.filename || node.title || 'Image', mime });
+        blocks.push({ ...more, type: 'image', src, alt: filename || node.title || 'Image' });
       } else if (mime.startsWith('audio/')) {
-        blocks.push({ type: 'audio', src: content.src || '', title: content.filename || node.title || 'Audio', mime });
+        blocks.push({ ...more, type: 'audio', src, title: filename || node.title || 'Audio' });
       } else if (mime.startsWith('video/')) {
-        blocks.push({ type: 'video', src: content.src || '', title: content.filename || node.title || 'Video', mime });
+        blocks.push({ ...more, type: 'video', src, title: filename || node.title || 'Video' });
       } else {
-        blocks.push({
-          type: 'file',
-          filename: content.filename || 'attachment',
-          mime,
-          size: Number(content.size) || 0,
-        });
+        blocks.push({ ...more, type: 'file', filename: filename || 'attachment', src });
       }
     }
   }
@@ -165,6 +164,16 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
   return { blocks, wordKeys, fields, mapChips, attachedStrokes, derivedItems };
 }
 
+const FILES = new Set(['image', 'audio', 'video', 'file']);
+/** Files are not kept yet when they are dropped, pasted or attached, so what has a name can have nothing behind it. */
+const isNameOnly = (block) =>
+  FILES.has(block.type) && Boolean(block.filename) && ['src', 'url', 'path', 'href'].every((key) => !block[key]);
+
+const fileChip = (doc, { filename, mime, size }) => {
+  const parts = [filename || 'Attachment', mime, size && `${Math.max(1, Math.round(size / 1024))} KB`];
+  return mk(doc, 'div', 'tk-mm-file-chip', `📎 ${parts.filter(Boolean).join(' · ')}`);
+};
+
 function renderMediaBlock(doc, block, { activeZone }) {
   if (isMediaBlockPrivacyBlocked(block, { activeZone })) {
     const locked = mk(doc, 'div', 'tk-mm-privacy-lock', `🔒 Tier 1 private ${block.type} hidden in Tier 2 view`);
@@ -173,6 +182,11 @@ function renderMediaBlock(doc, block, { activeZone }) {
   }
   if (block.type === 'rich_text' || block.type === 'text') {
     return renderMarkdownBody(doc, block.text || '', 'tk-element-body tk-mm-text');
+  }
+  if (isNameOnly(block)) {
+    const box = mk(doc, 'div', 'tk-mm-name-only');
+    box.append(fileChip(doc, block), mk(doc, 'p', 'tk-mm-missing', ONLY_THE_NAME));
+    return box;
   }
   if (block.type === 'image') {
     const fig = mk(doc, 'figure', 'tk-mm-figure');
@@ -205,14 +219,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
     return box;
   }
   if (block.type === 'file') {
-    const sizeKb = block.size ? `${Math.max(1, Math.round(block.size / 1024))} KB` : '';
-    const chip = mk(
-      doc,
-      'div',
-      'tk-mm-file-chip',
-      `📎 ${block.filename || 'Attachment'}${block.mime ? ` · ${block.mime}` : ''}${sizeKb ? ` · ${sizeKb}` : ''}`,
-    );
-    return chip;
+    return fileChip(doc, block);
   }
   if (block.type === 'data') {
     const grid = renderDataFieldsGrid(doc, dataOf(block));
@@ -353,7 +360,10 @@ export function renderUnifiedMultimediaBody({
   const inkBadge = renderAttachedInkBadge(doc, attachedStrokes, { visible: inkVisible });
   if (inkBadge && !asPage) container.appendChild(inkBadge);
 
-  if (node.kind === 'media' || derivedItems.length > 0) {
+  // Without the file nothing was read from it, though an older drop wrote that it would be.
+  const isWaiting = ({ node: one }) => String(safeJson(one.content_json).text).startsWith('Pending local ');
+  const hasNone = blocks.length > 0 && blocks.every(isNameOnly) && derivedItems.every(isWaiting);
+  if (!hasNone && (node.kind === 'media' || derivedItems.length > 0)) {
     container.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
   }
 

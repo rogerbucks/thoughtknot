@@ -78,6 +78,22 @@ test('a slow answer does not replace a newer one', async (t) => {
   assert.ok(fx.ws.getNodes().some((n) => n.title === 'New gate'));
 });
 
+test('a slow read that fails says nothing over a newer one', async (t) => {
+  const fx = await openRealScreen(t);
+  const ctx = fx.ws.inner();
+  const { api } = ctx;
+  const said = [];
+  ctx.setStatus = (words) => said.push(words);
+  let fail;
+  ctx.api = () => new Promise((_, reject) => (fail = reject));
+  const slow = fx.ws.load();
+  ctx.api = api;
+  await fx.ws.load();
+  fail(new Error('It broke'));
+  await slow;
+  assert.deepEqual(said, []);
+});
+
 test('a note that is saved while the parts are read is not missed', async (t) => {
   const { api, repo } = await openRealScreen(t);
   const seen = await readByParts(async (part) => {
@@ -126,4 +142,52 @@ test('the depth of an item is that of its nearest place, however many items ther
   placements.push(place('n2999', 'last'));
   const depthOf = (nodeId) => resolveAltitudeForNode({ nodeId, rootNodeId: 'r', placements }).depth;
   assert.deepEqual(['r', 'a', 'b', 'c', 'last', 'nowhere'].map(depthOf), [0, 1, 2, 1, 2, 0]);
+});
+
+test('going to the other vault while the parts are read never mixes the two', async (t) => {
+  const fx = await openRealScreen(t);
+  fill(fx, 2100);
+  const place = fx.db.db.prepare(
+    "INSERT INTO placements (id, parent_id, child_id, order_idx) VALUES (?, 'jobs', ?, 9)",
+  );
+  fx.db.db.transaction(() => {
+    for (let i = 0; i < 2100; i += 1) place.run(`many-${i}`, `filler-${i}`);
+  })();
+  const ctx = fx.ws.inner();
+  const { api } = ctx;
+  const before = fx.ws.getNodes();
+  const asked = [];
+  ctx.api = async (url, options) => {
+    asked.push(url);
+    const answer = await api(url, options);
+    if (/\/(?:nodes|placements)\?/.test(url)) fx.zone = 'private';
+    return answer;
+  };
+  await fx.ws.load();
+  for (const name of ['nodes', 'placements']) {
+    const parts = asked.filter((url) => url.includes(`/${name}?`));
+    assert.ok(parts.length > 2, name);
+    assert.ok(
+      parts.every((url) => url.startsWith(HERE)),
+      name,
+    );
+  }
+  assert.equal(fx.ws.getNodes(), before, 'and what came too late is not shown');
+});
+
+test('a read that fails after the user has gone to the other vault says nothing', async (t) => {
+  const fx = await openRealScreen(t);
+  const ctx = fx.ws.inner();
+  const said = [];
+  ctx.setStatus = (words) => said.push(words);
+  const fail = (zone) => async () => {
+    fx.zone = zone;
+    throw new Error('It broke');
+  };
+  ctx.api = fail('private');
+  await fx.ws.load();
+  assert.deepEqual(said, []);
+  ctx.api = fail('private');
+  await fx.ws.load();
+  assert.match(said.join(), /could not be opened/);
 });

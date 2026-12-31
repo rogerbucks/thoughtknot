@@ -1,0 +1,56 @@
+---
+title: 'Roadmap: what each ship holds'
+status: agreed with Roger on 31 December 2026. Dates are estimates
+issue: '#3337, #3345, #3346, #3457'
+scope: which ship each agreed piece of work is in. How each piece works is in its own issue or page
+---
+
+# Roadmap
+
+This is the one place for the order of work. Other pages and issues say how a thing works, and link here for when. If a
+date or a ship elsewhere differs, this page wins.
+
+- Every ship reaches 🟠 TEST first, with made-up notes. The dates below are for TEST, 6 PM Brisbane time.
+- 🟢 PROD comes later, and only when Roger says so. See [SHIPPING.md](../agents/SHIPPING.md).
+- **Coding does not wait for Roger to approve a mock-up.** He reviews each ship in TEST, and what he wants changed goes into
+  the next one. A mock-up is an optional preview. His OK is still needed before PROD, and before anything that can't be undone.
+
+```text
+Thu 31 Dec   1  Tables and maps            in TEST
+Fri 1 Jan    2  Layouts and presenting
+Sat 2 Jan    3  Writing, pens and media
+Sun 3 Jan    4  Baselines, and several assistants at once
+Mon 4 Jan    5  Review and History
+Tue 5 Jan    6  Movement, help, offline, reminders
+Wed 6 Jan    7  Languages and finishing touches
+```
+
+| Ship | Holds |
+|---|---|
+| 1 | Fields and tables (#3346), search, editing in place, map and zoom |
+| 2 | The first 12 layouts (#3488), presenting, slides and export (#3337), the timeline (#3345), the ⌘K palette (#3425), search in a note, note themes (#3380, part 5), the format painter, Accessibility view and text size (#3475), drawings that stay with their items |
+| 3 | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document (#3337), pens and chalk (#3495), storing photos, sound, video and files (#3503), language settings and what AI is told (#3467, #3469) |
+| 4 | Placing things in the text (#3459), footnotes (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468), links to an exact spot in a note (#3506). Baselines, Follows, Frozen, and a record of who changed what, and from which version (#3457). Several assistants on one note at the same time, with nothing lost (#3521) |
+| 5 | Review and History (#3457): the review, one change at a time, the companion note, "What's changed since this was frozen", and links to a change or a baseline. **History** on every note, element, drawing and view: what changed, who, when and why, at any time (#3509). When two assistants change the same words, the user picks (#3521) |
+| 6 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345). Tables with merged cells (#3456). First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499) |
+| 7 | Right-to-left menus (#3471), the first languages (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
+
+## After Ship 7
+
+No dates yet.
+
+- Governance and Finance as notes (#3349)
+- A smaller history (#3500)
+- "Try a version" (#3457)
+- Several people, each with their own sign-in, on the same base as several assistants (#3521)
+- More for drawings: My shapes, linking from an arrow, searchable handwriting (#3501)
+- English written from top to bottom (#3454)
+
+## Waiting for Roger
+
+Not decided. Build what does not depend on the answer, and keep the choice easy to change.
+
+- The first languages. Claude recommends Arabic, German and Japanese, each checked by a fluent person (#3472).
+- Whether a picked layout saves straight away (#3337).
+- Whether assistants may read finances (#3349).
+- Whether watchers show public alerts that mention passwords (#3350).

@@ -1,5 +1,7 @@
 // Shared DOM-safe note body: formatted Markdown when the renderer is loaded, plain text otherwise (#3281).
 
+import { embedPlace } from './note-embed-line.js';
+
 /** For each drawn body, its pieces of text in order, and where each one starts in the words as they are stored. */
 const drawn = new WeakMap();
 export const piecesOf = (el) => drawn.get(el) || [];
@@ -18,6 +20,7 @@ export function renderMarkdownBody(doc, text, className = '', from = 0) {
       document: doc,
       compact: true,
       onText: (node, at) => pieces.push({ node, at: from + at }),
+      place: (line, at) => embedPlace(doc, line, from + at),
     });
     keepPieces(el, pieces);
     el.className = [el.className, className].filter(Boolean).join(' ');

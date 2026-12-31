@@ -3,6 +3,7 @@
 // above or below. Enter changes the words, and Ctrl or Command with Enter opens the item. Alt with Up or Down moves it,
 // and on a map Alt with any of the arrows.
 
+import { lineAt } from './note-embed-line.js';
 import { whatIsAt } from './note-screen-drag.js';
 import { KEYS, mapFor, nudge } from './note-screen-map.js';
 import { moveBy } from './note-screen-order.js';
@@ -27,7 +28,7 @@ const isHidden = (el) => el.getClientRects?.().length === 0;
 /** What takes the focus for an item. A group is reached by its heading, as it has no frame of its own. */
 const stopOf = (el) => (el.classList.contains('is-group') && el.querySelector('.tk-container-title')) || el;
 
-const isAt = (at, el) => at?.id === el.dataset.nodeId && at.holder === holderOf(el);
+const isAt = (at, el) => at?.id === el.dataset.nodeId && at.holder === holderOf(el) && at.line === lineAt(el);
 
 /** Makes the items one stop for Tab, after they are drawn, and puts the focus back on the one that had it. */
 export function arrangeStops(ctx) {
@@ -36,7 +37,12 @@ export function arrangeStops(ctx) {
   const seen = all.filter((el) => !isHidden(el));
   const chosen = seen.filter((el) => el.dataset.nodeId === local.selectedNodeId);
   const now =
-    chosen.find((el) => isAt(local.stop, el)) || chosen[0] || seen.find((el) => isAt(local.stop, el)) || seen[0];
+    chosen.find((el) => el.contains?.(local.pressed)) ||
+    chosen.find((el) => isAt(local.stop, el)) ||
+    chosen.find((el) => lineAt(el) === local.selectedLine) ||
+    chosen[0] ||
+    seen.find((el) => isAt(local.stop, el)) ||
+    seen[0];
   for (const el of all) {
     stopOf(el).tabIndex = el === now ? 0 : -1;
     for (const inner of el.querySelectorAll(INNER)) {
@@ -84,11 +90,13 @@ export function bindKeys(ctx) {
   /** Selects an item. The heading of a group stays a heading until Enter, or the arrows would move in its words. */
   const choose = (el) => {
     const { nodeId: id } = el.dataset;
-    local.stop = { id, holder: holderOf(el), isFocused: true };
+    const wasHere = isAt(local.stop, el);
+    local.stop = { id, holder: holderOf(el), line: lineAt(el), isFocused: true };
     if (local.picked) return void arrangeStops(ctx);
     const node = local.nodes.find((n) => n.id === id);
     const next = isGroup(node) || !node ? null : id;
-    if (local.selectedNodeId === next) return void arrangeStops(ctx);
+    // The same note can be shown in the words and be an item as well.
+    if (local.selectedNodeId === next && (wasHere || next === null)) return void arrangeStops(ctx);
     local.pressed = el;
     ctx.selectItem?.(next);
   };
@@ -101,9 +109,11 @@ export function bindKeys(ctx) {
     // Its heading is changed where it is.
     if (isGroup(node) && !isOpen) return false;
     if (ctx.inkController?.getState().drawMode) return true;
-    // What has no words to change here, such as a photo, opens. F2 writes the first ones.
+    // What has no words to change here, such as a photo or a map, opens. F2 writes the first ones.
     const isPhoto = node?.kind === 'media' && !readWords(node, firstWords(node)).trim();
-    if (!isOpen && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter')) void ctx.editWords(id, { el });
+    const isShut = el.classList.contains('tk-map-preview');
+    if (!isOpen && !isShut && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter'))
+      void ctx.editWords(id, { el });
     else if (ev.key === 'Enter') ctx.openNote(id);
     return true;
   };
@@ -125,11 +135,9 @@ export function bindKeys(ctx) {
     const isItem = el && at === stopOf(el) && !at.isContentEditable && !el.classList.contains('is-root');
     // After a press with the mouse, the item is selected and nothing has the focus.
     if (!isItem && at && at !== doc.body && at !== ui.scroll) return;
-    const from = isItem && !local.picked ? { id: el.dataset.nodeId, holder: holderOf(el) } : null;
+    const from = isItem && !local.picked ? { id: el.dataset.nodeId, holder: holderOf(el), line: lineAt(el) } : null;
     const find = () =>
-      from
-        ? itemsIn(ctx).find((one) => one.dataset.nodeId === from.id && holderOf(one) === from.holder)
-        : ui.treeHost.querySelector('.is-picked, .is-selected');
+      from ? itemsIn(ctx).find((one) => isAt(from, one)) : ui.treeHost.querySelector('.is-picked, .is-selected');
     const what = () => {
       const now = find();
       return now && now.tagName !== 'TR' ? whatIsAt(ctx, now) : null;
@@ -146,7 +154,7 @@ export function bindKeys(ctx) {
       if (local.stop) local.stop.isFocused = false;
       return;
     }
-    local.stop = { id: el.dataset.nodeId, holder: holderOf(el), isFocused: ev.target === stopOf(el) };
+    local.stop = { id: el.dataset.nodeId, holder: holderOf(el), line: lineAt(el), isFocused: ev.target === stopOf(el) };
     if (isTab && ev.target === stopOf(el)) choose(el);
   });
   on(ui.treeHost, 'keydown', (ev) => {
@@ -164,7 +172,7 @@ export function bindKeys(ctx) {
     if (ev.ctrlKey || ev.metaKey) return;
     if (ev.key === 'Escape' && local.selectedNodeId && !ctx.screen?.panels.current()) {
       take();
-      local.stop = { id: el.dataset.nodeId, holder: holderOf(el), isFocused: true };
+      local.stop = { id: el.dataset.nodeId, holder: holderOf(el), line: lineAt(el), isFocused: true };
       return void ctx.selectItem?.(null);
     }
     if (!/^(?:Arrow(?:Up|Down|Left|Right)|Home|End)$/.test(ev.key)) return;

@@ -391,6 +391,10 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
 
 **Tidy** is offered when ink is picked, and **Tidy all** when nothing is. It is never automatic, and runs on the device.
 
+One exception, approved by Roger on 31 December 2026: a pen can be set to smooth or shape each line as it is drawn, with
+**As I draw** in [pen-styles.md](pen-styles.md). It starts on Free, so nothing is tidied until the user picks it, and the
+first drawing is kept as below.
+
 | Option       | What it does                                                                                               |
 | ------------ | ---------------------------------------------------------------------------------------------------------- |
 | Smooth       | Evens out the wobble. The ends, or a closed shape's size, stay as they were                                |
