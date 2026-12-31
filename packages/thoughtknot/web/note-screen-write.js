@@ -13,7 +13,8 @@ const say = wordsFor('noteScreenWrite', {
 const ITEM = '[data-node-id]';
 const NAME_LENGTH = 80;
 /** Names that the app gave, and not the user. They are stored in English whatever the language. */
-const GIVEN = new Set('|Untitled|New Note|New Text'.split('|'));
+// eslint-disable-next-line thoughtknot/words-in-a-list -- stored and compared, never shown from here
+const GIVEN = new Set(['', 'Untitled', 'New Note', 'New Text']);
 
 /** The name that a note gets from its words: the first line that says something. */
 export const nameFrom = (words) => {

@@ -1,0 +1,15 @@
+// Where something from a loaded folder came from (#3589). That is how the same folder adds nothing twice, and how a load is
+// undone, so no change to an item rewrites it: not one by an assistant, and not one from a page that read the item earlier.
+const NAMES = ['loaded', 'loads'];
+
+/** Puts back what an importer said about the item, when a change to its properties leaves that out or alters it. */
+export function keepOrigin(existing, updates) {
+  if (existing.created_by_kind !== 'importer' || !('properties_json' in updates)) return;
+  const [was, next] = [existing, updates].map((row) => JSON.parse(row.properties_json || '{}'));
+  if (!NAMES.some((name) => name in was)) return;
+  for (const name of NAMES) {
+    if (name in was) next[name] = was[name];
+    else delete next[name];
+  }
+  updates.properties_json = JSON.stringify(next);
+}

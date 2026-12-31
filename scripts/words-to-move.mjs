@@ -13,6 +13,8 @@ export const WORDS_TO_MOVE = [
   'field-values.js',
   'floating-note-composer.js',
   'focus-filter.js',
+  'folder-load-run.js',
+  'folder-load.js',
   'formula-parse.js',
   'formula-run.js',
   'help-topics.js',
@@ -104,6 +106,7 @@ export const WORDS_TO_MOVE = [
   'note-screen-undo.js',
   'note-screen-used.js',
   'note-screen-words-draw.js',
+  'note-screen-write.js',
   'note-screen.js',
   'note-show.js',
   'note-slide-choices.js',
@@ -151,5 +154,6 @@ export const WORDS_TO_MOVE = [
   'uxin-capture-and-tabs.js',
   'vault-typing.js',
   'view-overrides.js',
+  'whats-listed.js',
   'words.js',
 ];

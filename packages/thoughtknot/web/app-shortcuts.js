@@ -132,7 +132,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
       const asked = input.value.trim().toLowerCase();
       body.textContent = '';
       for (const { group, rows } of listKeys(list.every(), hasReview)) {
-        const found = rows.filter(({ label }) => `${group} ${label}`.toLowerCase().includes(asked));
+        const found = rows.filter(({ label }) => `${groupName(group)} ${label}`.toLowerCase().includes(asked));
         if (found.length === 0) continue;
         const part = mk(doc, 'section', '');
         part.append(mk(doc, 'h3', 'tk-palette-group', groupName(group)));

@@ -22,6 +22,7 @@ test('words that a person reads or hears are found outside a word list', () => {
   assert.deepEqual(found("box.placeholder = 'Type a name';"), ['Type a name']);
   assert.deepEqual(found('say.textContent = `${count} items`;'), ['… items']);
   assert.deepEqual(found("const hints = ['/ opens the commands'];"), ['/ opens the commands']);
+  assert.deepEqual(found("menu('Add a row|Remove it'.split('|'));"), ['Add a row|Remove it']);
   assert.deepEqual(found("const MODES = [{ id: 'list', label: 'As a list' }];"), ['As a list']);
 });
 
@@ -29,6 +30,7 @@ test('words in a list, and names for the computer, are left alone', () => {
   assert.deepEqual(found("const say = wordsFor('table', { add: 'Add a row' }); mk(doc, 'p', '', say('add'));"), []);
   assert.deepEqual(found("const say = wordsFor('steps', {}); say(`${step}Title`);"), []);
   assert.deepEqual(found("const act = { scope: 'app', group: 'View' }; go('/api/core x');"), []);
+  assert.deepEqual(found("const kinds = 'text media data ink'.split(' ');"), []);
   assert.deepEqual(found("throw new Error('This never reaches a person');"), []);
   assert.deepEqual(found("if (['Enter', 'Home'].includes(ev.key)) box.className = 'tk-box is-open';"), []);
   assert.deepEqual(found("host.querySelector('button.tk-add, a[href]'); link.href = 'https://example.com/a b';"), []);

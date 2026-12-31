@@ -73,9 +73,10 @@ export function looseWords(tree) {
       if (name === 'wordsFor') return;
       if (lists.has(name)) return void walk(node.arguments.slice(1));
       // Keys, such as ['Enter', 'Home'].includes(ev.key).
-      // So are names that are split into a list.
-      if (!(name === 'split' || (name === 'includes' && node.callee.object.type === 'ArrayExpression')))
-        walk(node.callee);
+      // So are names in small letters that are split into a list. With a capital, they may be words to show.
+      const { object } = node.callee;
+      const isKeys = name === 'includes' && object?.type === 'ArrayExpression';
+      if (!isKeys && !(name === 'split' && !/\p{Lu}/u.test(object?.value ?? 'A'))) walk(node.callee);
       if (name === 'setAttribute' && !READ_ATTRIBUTES.test(node.arguments[0]?.value)) return;
       // The words stand after the document, the tag and the class.
       if (name === 'mk' || name === 'el') return void walk(node.arguments.slice(name === 'mk' ? 3 : 2));
