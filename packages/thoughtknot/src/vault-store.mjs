@@ -12,6 +12,7 @@ import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import { closeSqlite } from './sqlite-kit.mjs';
+import { unsaid } from './own-notes.mjs';
 import {
   atomicWriteText,
   rebuildPrivateIndex,
@@ -183,7 +184,8 @@ export class VaultStore {
     return out;
   }
 
-  save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
+  save({ zone, collection, id, record: sent, source = 'page', confirmedByHost = false }) {
+    const record = unsaid(sent);
     if (this.readOnly) throw new Refusal('forbidden', 'VaultStore is read-only.');
     if (zone === 'private') this.keyRing.requireKey();
     const stored = this._readFile(zone, collection, id);

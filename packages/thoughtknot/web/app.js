@@ -2628,6 +2628,7 @@ function renderReviewView() {
         kind: 'note',
         name: sig.title || sig.name || sig.id,
         note: sig.summary || sig.body || sig.note || '',
+        properties: { copied_from: `feeds/${sig.id}` },
         trust_status: 'not checked',
         status: 'not checked',
         rev: 1,

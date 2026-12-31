@@ -1678,6 +1678,7 @@
               kind: 'note',
               name: sig.title || sig.name || sig.id,
               note: sig.summary || sig.body || sig.note || '',
+              properties: { copied_from: `feeds/${sig.id}` },
               trust_status: 'not checked',
               status: 'not checked',
               rev: 1,
@@ -2784,6 +2785,15 @@
     window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote, linked.get('at')));
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
+  const latestNotes =
+    stage2Host &&
+    window.__TK_STAGE2_MODULES__?.['./dashboard-notes.js']?.createDashboardNotes({
+      doc: document,
+      read: (at) => stage2Host.coreApi(at),
+      open: (id) => stage2Host.openContainer(id),
+      openAll: () => openNotesOverlay(),
+    });
+
   function renderAll() {
     // Another screen was chosen, so the record that lay over the last one goes.
     if (el.drawer && !el.drawer.hidden && pageLens !== state.lens) closeDrawer({ restoreFocus: false });
@@ -2885,6 +2895,10 @@
           onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
         }),
       );
+      // Asking for them while signed out would open the sign-in box.
+      if (isSignedOut) latestNotes?.forget();
+      else if (latestNotes && state.runtime)
+        el.lensStage.querySelector?.('.mm-dash-grid')?.prepend(latestNotes.card().box);
     } else if (state.lens === 'mission' || state.lens === 'dashboard') renderMissionLens(el.lensStage);
     else if (state.lens === 'plan') {
       const st3 = window.__TK_STAGE3__;
@@ -3383,6 +3397,7 @@
     el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
   }
 
+  if ($('lensNotes')) $('lensNotes').onclick = () => openNotesOverlay();
   for (const v of getViewList()) {
     const b = $(v.buttonId);
     if (b) {
