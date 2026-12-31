@@ -149,22 +149,31 @@ test('corners can be square, slightly rounded or round', () => {
   assert.equal(load({ corners: 'toString' }).corners(), '0.6 6px');
 });
 
-test('the base look has plain icons and the lettering of the device, and both can be changed', () => {
+test('the base look has plain icons and Arbux, and both can be changed', () => {
   const marks = (saved) => [...load(saved).attrs].sort();
   assert.deepEqual(marks({}), []);
-  assert.deepEqual(marks({ letters: 'arbux', signs: 'colour' }), ['data-tk-arbux', 'data-tk-colour-signs']);
+  assert.deepEqual(marks({ letters: 'arbux' }), []);
+  assert.deepEqual(marks({ letters: 'system', signs: 'colour' }), ['data-tk-colour-signs', 'data-tk-device-letters']);
   assert.deepEqual(marks({ letters: 'other', signs: 'other' }), []);
   const css = read('mission-theme.css');
-  assert.match(css, /html\[data-tk-arbux\] \{\s+--font: 'ArbuxSans'/);
+  assert.match(css.split('html[data-tk-device-letters]')[0], /--font: 'ArbuxSans', .+\n\s+--mono: 'ArbuxMono', /);
+  assert.match(css, /html\[data-tk-device-letters\] \{\s+--font: var\(--font-sans, system-ui/);
   assert.match(css, /html\[data-tk-colour-signs\] \.tk-sign-line \{\s+display: none/);
 });
 
-test('both apps may load Arbux from themselves, and from nowhere else', () => {
+test('both browser pages load Arbux from the app itself, and may load a font from nowhere else', () => {
   for (const at of ['/app', '/']) {
     let rule = '';
-    serveStaticOrStudio('GET', at, { writeHead: (_code, h) => (rule = h['content-security-policy']), end() {} });
+    let html = '';
+    const res = {
+      writeHead: (_code, h) => (rule = h['content-security-policy']),
+      end: (body) => (html = String(body)),
+    };
+    serveStaticOrStudio('GET', at, res);
     const fonts = /font-src ([^;]+)/.exec(rule)?.[1] ?? /default-src ([^;]+)/.exec(rule)[1];
-    assert.equal(fonts, at === '/app' ? "'self' data:" : "'self'");
+    assert.equal(fonts, "'self'");
+    assert.match(html, /url\('\/fonts\/ArbuxSans-Variable\.woff2'\)|href="\/?fonts\.css"/);
+    assert.doesNotMatch(html, /data:font/);
   }
   for (const [, file] of read('fonts.css').matchAll(/url\('\/([^']+)'\)/g))
     assert.ok(fs.existsSync(path.join(WEB, file)), file);

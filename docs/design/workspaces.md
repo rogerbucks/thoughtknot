@@ -289,14 +289,15 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 - **Backups go in a folder for each code.** Counting and clearing old ones happens inside that folder only, and never removes the
   last good one. The first workspace's backups stay where they are.
 - **A backup has everything that is needed:** databases, files, wrapped key and code. It is good only after it was opened with the key inside it. The job has no passphrase, so a backup of private notes says "Complete, not opened yet" when all of it matches. It is tested at the next unlock. The newest complete one and the newest opened one are never cleared, and neither state stops an install.
+- Where they are: `spaces/CODE` beside the first one's backups (`src/space-backup.mjs`). When each was last safe is in `space-backups.json` in the settings folder, which only the job writes.
 - The job goes through all, one at a time. One that fails doesn't stop the rest. One without changes is checked, not copied, and
   shows "Checked today, no change". Red means changes without a backup for three days.
 - **Restore is on screen.** It refuses to go over another workspace, on the command line too. If the original is lost or broken,
   one button says **Use this copy from now on**. The old folder is set aside, not deleted. The copy takes its place on disk, so the jobs and an older version of the app find it too.
 - Each restore raises a number in the list. Every program compares it before each call, and throws its bundle away if it changed. So nothing is saved in a folder that was set aside.
 - A backup from before Ship 10 has no code. The app asks which one it is of, and shows its date and number of notes.
-- **A release backs up every workspace first,** as one set for each install. If one fails, the install names it and asks whether to go
-  on without it. That one isn't updated until it has a good backup.
+- **A release backs up every workspace first,** as one set for each install. If one fails, the install stops and names its code, and
+  `--without-workspace CODE` goes on without it. That one isn't updated until it has a good backup.
 - **A workspace is updated when the user first opens it,** each by itself, with a copy taken just before. If it fails, only that one
   stays shut, at its old format.
 - The backup and watcher jobs keep the arguments that they have. The new version finds the list by itself, so the jobs still

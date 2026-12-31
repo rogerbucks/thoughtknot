@@ -176,7 +176,7 @@ test('CoreRepository enforces actor_kind write gates, confirm_digest, soft-casca
   }
 });
 
-test('Declarative query validator bans raw SQL, enforces allowlist/LIMIT/privacy_tier, and hybrid datasets ban AI DDL', () => {
+test('Declarative query validator bans raw SQL, enforces allowlist/LIMIT/privacy_tier, and data tables refuse an assistant', () => {
   const { dir, studioDb, repo } = makeResearchRepo();
   try {
     repo.createNode({ id: 'n-sol', role: 'element', kind: 'note', title: 'Solar Array', topic: 'energy' }, { now: T0 });
@@ -224,61 +224,11 @@ test('Declarative query validator bans raw SQL, enforces allowlist/LIMIT/privacy
       ['n-sol'],
     );
 
-    // Hybrid datasets: AI DDL banned, synthetic c_1..c_n columns, 1 batch revision row.
-    const dsNode = repo.createNode(
-      { id: 'ds-node-1', role: 'container', kind: 'table', title: 'Bank CSV', topic: 'finance' },
-      { now: T0 },
-    );
-    assert.throws(
-      () =>
-        repo.createDataset(
-          { datasetId: dsNode.id, tableName: 'ds_bank_2026', columns: ['Date', 'Amount'] },
-          { actorKind: 'ai', now: T0 },
-        ),
-      /Privileged write requires actor_kind "human"/,
-    );
-    assert.throws(
-      () =>
-        repo.createDataset(
-          { datasetId: dsNode.id, tableName: 'bad_name', columns: ['Date'] },
-          { actorKind: 'human', now: T0 },
-        ),
-      /Invalid dataset table_name/,
-    );
-    const ds = repo.createDataset(
-      {
-        datasetId: dsNode.id,
-        tableName: 'ds_bank_2026',
-        columns: [
-          { header: 'Post Date', type: 'TEXT' },
-          { header: 'Amount ($)', type: 'REAL' },
-        ],
-      },
-      { actorKind: 'human', now: T0 },
-    );
-    assert.deepEqual(
-      ds.columns.map((c) => c.col),
-      ['c_1', 'c_2'],
-    );
-
-    const batch = repo.insertDatasetRows(
-      {
-        datasetId: dsNode.id,
-        rows: [
-          { 'Post Date': '2026-12-01', 'Amount ($)': -42.5 },
-          { 'Post Date': '2026-12-02', 'Amount ($)': 1200.0 },
-        ],
-      },
-      { actorKind: 'importer', now: T1 },
-    );
-    assert.equal(batch.inserted, 2);
-    assert.deepEqual(batch.rowIds, [1, 2]);
-    const queried = repo.queryDatasetRows({ datasetId: dsNode.id, limit: 10 });
-    assert.equal(queried.rows.length, 2);
-    assert.equal(queried.rows[0].c_2, -42.5);
-    const batchRevs = repo.listRevisions({ tableName: 'ds_bank_2026', recordId: dsNode.id });
-    assert.equal(batchRevs.length, 1);
-    assert.equal(batchRevs[0].op, 'batch');
+    // Data tables are only changed by named requests, and not yet by an assistant.
+    const call = { request_id: 'make-table-1', requests: [{ op: 'create_table', title: 'Bank' }] };
+    assert.throws(() => repo.changeData(call, { actorKind: 'ai' }), /Privileged write requires actor_kind "human"/);
+    assert.throws(() => repo.holdPaste({}, { actorKind: 'ai' }), /Privileged write requires actor_kind "human"/);
+    assert.equal(repo.changeData(call, { actorKind: 'human', actorId: 'test' }).repeated, false);
   } finally {
     studioDb.close();
     fs.rmSync(dir, { recursive: true, force: true });

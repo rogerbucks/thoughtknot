@@ -227,6 +227,25 @@ test('an item with two tags has two rows, each its own place, and is counted onc
   await fx.key(fx.byKey(second), 'Enter');
   assert.ok(fx.byKey(`box-${second}`));
   assert.ok(!fx.box('gate', 'Owner'), 'only the one that was pressed');
+  await fx.key(fx.byKey(`box-${second}`), 'Escape');
+
+  // What is typed in one of them stays kept while the other one is still being saved.
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
+  const go = [];
+  fx.before = (method) => (method === 'POST' ? new Promise((resolve) => go.push(resolve)) : null);
+  await fx.type('gate', 'Owner', 'Ben', 'Escape');
+  fx.byKey(second).focus();
+  await fx.key(fx.byKey(second), 'C');
+  const box = fx.byKey(`box-${second}`);
+  box.value = 'Cleo';
+  box.oninput();
+  await settle();
+  const { saving } = fx.ws.inner();
+  assert.equal(go.length, 1);
+  go[0]();
+  for (let i = 0; i < 100 && fx.props('gate').Owner !== 'Ben'; i += 1) await pause();
+  await settle();
+  assert.deepEqual([fx.storage.kept.size, saving.state()], [1, 'saving']);
 });
 
 test('cards stand under headings too, with the total of each group', async (t) => {

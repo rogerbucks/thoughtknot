@@ -18,6 +18,37 @@ const holderEl = (el) => el.parentElement?.closest(ITEM) ?? null;
 const isStack = ({ classList }) => classList.contains('layout-flow') || classList.contains('layout-document');
 const isBeside = (frame, box, width) => !isStack(frame) && box.width < width * 0.9;
 
+/** The body of a cycle whose items stand in a ring, where the order runs another way on each side of it. */
+function isRing(frame) {
+  const body = [...frame.children].find(({ classList }) => classList?.contains('is-ring'));
+  const { room } = body?.dataset ?? {};
+  return room === 'wide' || (room === 'middle' && !body.classList.contains('is-many'));
+}
+
+const middle = (box) => [box.left + box.width / 2, box.top + box.height / 2];
+
+/**
+ * Which side of an item a point is on. `isWide` is for left and right, `isEnd` for the right or the lower side, and
+ * `isAfter` for whether that is where the next item is.
+ */
+function sideOf({ list, width }, frame, { el, box }, { x, y }) {
+  const [atX, atY] = middle(box);
+  if (list.length > 2 && isRing(frame)) {
+    // From the one before it to the one after it is the way that the ring runs here.
+    const i = list.findIndex((one) => one.el === el);
+    const [fromX, fromY] = middle(list.at(i - 1).box);
+    const [toX, toY] = middle(list[(i + 1) % list.length].box);
+    const [alongX, alongY] = [toX - fromX, toY - fromY];
+    const isWide = Math.abs(alongX) > Math.abs(alongY);
+    const isEnd = isWide ? x > atX : y > atY;
+    return { isWide, isEnd, isAfter: isEnd === (isWide ? alongX : alongY) > 0 };
+  }
+  const isWide = isBeside(frame, box, width);
+  const isEnd = isWide ? x > atX : y > atY;
+  // In a note that is read from the right, the next item is on the left.
+  return { isWide, isEnd, isAfter: isWide ? isEnd !== isFromRight(frame) : isEnd };
+}
+
 /** The items of a note with where they are. Measured once, for as long as the note is not scrolled. */
 function measured({ ui }, frame, kept) {
   const at = `${ui.scroll.scrollTop},${ui.scroll.scrollLeft}`;
@@ -35,10 +66,12 @@ function measured({ ui }, frame, kept) {
 export function isAtEdge(ctx, el, { x, y, kept }) {
   const frame = holderEl(el);
   if (!frame || !isInOrder(frame)) return false;
-  const { list, width } = measured(ctx, frame, kept);
-  const box = list.find((one) => one.el === el)?.box;
+  const all = measured(ctx, frame, kept);
+  const box = all.list.find((one) => one.el === el)?.box;
   if (!box) return false;
-  const [from, to, at] = isBeside(frame, box, width) ? [box.left, box.right, x] : [box.top, box.bottom, y];
+  const [from, to, at] = sideOf(all, frame, { el, box }, { x, y }).isWide
+    ? [box.left, box.right, x]
+    : [box.top, box.bottom, y];
   const edge = min(26, (to - from) / 4);
   return at < from + edge || at > to - edge;
 }
@@ -61,17 +94,14 @@ export function spotUnder(ctx, what, at, under) {
   if (!note) return null;
   const ids = what.nodes.map((n) => n.id);
   for (let el = frame; el; el = holderEl(el)) if (ids.includes(el.dataset.nodeId)) return null;
-  const { list, width } = measured(ctx, frame, kept);
-  const near = list.reduce((best, one) => {
+  const all = measured(ctx, frame, kept);
+  const near = all.list.reduce((best, one) => {
     const far = farFrom(one.box, x, y);
     return best && best.far <= far ? best : { ...one, far };
   }, null);
   if (!near || ids.includes(near.el.dataset.nodeId)) return null;
   const { el, box } = near;
-  const isWide = isBeside(frame, box, width);
-  // In a note that is read from the right, the next item is on the left.
-  const isRight = x > box.left + box.width / 2;
-  const isAfter = isWide ? isRight !== isFromRight(frame) : y > box.top + box.height / 2;
+  const { isWide, isEnd, isAfter } = sideOf(all, frame, near, { x, y });
   const isSame = note.id === what.from;
   const spot = { [isAfter ? 'after' : 'before']: el.dataset.nodeId };
   if (isSame && !wouldMove(ctx, frame, ids, spot)) return null;
@@ -80,7 +110,7 @@ export function spotUnder(ctx, what, at, under) {
   );
   // Going into a note takes a moment's hold. Changing the order, a group, and going out do not.
   const isDeeper = !isSame && !isGroup(note) && !(own && frame.contains(own));
-  return { frame, note, el, box, isWide, isAfter, isSame, isDeeper, spot };
+  return { frame, note, el, box, isWide, isEnd, isAfter, isSame, isDeeper, spot };
 }
 
 /** What letting go there does, in words, or null when it can't go there. */
@@ -99,18 +129,18 @@ export function drawSpot({ hostEl }, line, spot) {
   line.hidden = !spot;
   if (!spot) return;
   const { box, isWide, isAfter, frame } = spot;
-  const isRight = isAfter !== isFromRight(frame);
+  const isEnd = spot.isEnd ?? (isWide ? isAfter !== isFromRight(frame) : isAfter);
   const at = hostEl.getBoundingClientRect();
   const px = (n) => `${Math.round(n)}px`;
   const place = isWide
     ? {
-        left: px((isRight ? box.right + 3 : box.left - 7) - at.left),
+        left: px((isEnd ? box.right + 3 : box.left - 7) - at.left),
         top: px(box.top - at.top),
         height: px(box.height),
       }
     : {
         left: px(box.left - at.left),
-        top: px((isAfter ? box.bottom + 2 : box.top - 6) - at.top),
+        top: px((isEnd ? box.bottom + 2 : box.top - 6) - at.top),
         width: px(box.width),
       };
   Object.assign(line.style, { width: '4px', height: '4px', ...place });

@@ -217,9 +217,9 @@ function run(db, ctx, { step, kind, entries, pick, seen }) {
     );
   }
   mark(db, ctx, step, kind, written);
-  const { waiting, stayed, unchecked } = out;
+  const { waiting, stayed, unchecked, left = 0 } = out;
   // Only the user can bring something back from the bin, so an assistant's window is not offered that.
-  return { status: 'done', step, label, waiting, stayed, unchecked, can_return: mayUse(ctx, written) };
+  return { status: 'done', step, label, waiting, stayed, unchecked, left_out: left, can_return: mayUse(ctx, written) };
 }
 
 /**

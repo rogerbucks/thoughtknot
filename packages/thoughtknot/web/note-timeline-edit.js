@@ -4,20 +4,12 @@
 import { takesIn } from './ink-effect.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { effectsIn, endOf } from './note-timeline-data.js';
-import {
-  EFFECTS,
-  PACES,
-  TINTS,
-  clock,
-  describeLook,
-  lookAt,
-  makeEffect,
-  makeLook,
-  nameOfEffect,
-} from './note-timeline-fx.js';
+import { EFFECTS, PACES, clock, describeLook, makeEffect, makeLook, nameOfEffect } from './note-timeline-fx.js';
 import { renderInkEffect } from './note-ink-effect-edit.js';
 import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
-import { moveCues, moveMoment } from './note-timeline-rows.js';
+import { moveCues, moveMoment } from './note-timeline-drag.js';
+import { renderFine } from './note-timeline-fine.js';
+import { renderInnerChoice } from './note-timeline-inner.js';
 
 const NUDGE = 100;
 /** The least that one run of an ink effect takes. */
@@ -294,52 +286,6 @@ function renderCue(ctx, tl, effect, cue) {
 
 const withoutName = ({ fx: _fx, ...look }) => look;
 
-/** The exact look at this time. */
-function renderFine(ctx, tl, item) {
-  const { doc } = ctx;
-  const now = lookAt(tl.data.cues, item.id, tl.now());
-  const set = (look) =>
-    void tl.change(
-      (data) => ({ cues: makeLook(data, item.id, Math.round(tl.now()), look) }),
-      `Saved at ${clock(tl.now())}.`,
-    );
-  const shows = mk(doc, 'div', 'tk-nm-seg');
-  for (const [value, label] of [
-    [1, 'Show'],
-    [0.25, 'Dim'],
-    [0, 'Hide'],
-  ]) {
-    const checked = Math.abs((now.opacity ?? 1) - value) < 0.05;
-    shows.append(menuRow(doc, { key: `tl-show-${value}`, label, checked, run: () => set({ opacity: value }) }));
-  }
-  const size = now.scale ?? 1;
-  const sized = (by) => () => set({ scale: Number(Math.min(3, Math.max(0.3, size + by)).toFixed(2)) });
-  const tints = Object.entries(TINTS).map(([key, name]) => {
-    const isOn = now.fill === key;
-    const label = `${name} tint`;
-    const b = barButton(doc, {
-      key: `tl-tint-${key}`,
-      label,
-      pressed: isOn,
-      run: () => set({ fill: isOn ? 'none' : key }),
-    });
-    const dot = mk(doc, 'span', 'tk-tl-tint');
-    dot.dataset.tint = key;
-    b.append(dot);
-    return b;
-  });
-  const isLit = Number(now.highlight ?? 0) > 0.5;
-  const line = () => set({ highlight: isLit ? 0 : 1 });
-  return row(
-    doc,
-    shows,
-    barButton(doc, { key: 'tl-smaller', label: 'Smaller', text: 'A−', run: sized(-0.1) }),
-    barButton(doc, { key: 'tl-bigger', label: 'Bigger', text: 'A+', run: sized(0.1) }),
-    ...tints,
-    barButton(doc, { key: 'tl-outline', label: 'Outline', text: 'Outline', pressed: isLit, run: line }),
-  );
-}
-
 function renderItem(ctx, tl, item) {
   const { doc } = ctx;
   const own = effectsIn(tl.data.cues).filter((e) => e.target === item.id);
@@ -362,7 +308,7 @@ function renderItem(ctx, tl, item) {
   // A drawing has no box of its own, so what is for boxes is left out.
   const tune = { key: 'tl-fine', label, text: 'Fine-tune', iconName: 'options', pressed: tl.isFine, run: fine };
   if (!item.isInk) buttons.append(barButton(doc, tune));
-  const parts = [row(doc, ask, buttons)];
+  const parts = [row(doc, ask, buttons), ...renderInnerChoice(ctx, tl, item)];
   if (tl.isFine && !item.isInk) parts.push(renderFine(ctx, tl, item));
   if (own.length > 0) {
     const chips = mk(doc, 'div', 'tk-tl-choices');

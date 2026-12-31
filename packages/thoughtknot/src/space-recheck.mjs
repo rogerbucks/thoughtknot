@@ -8,8 +8,19 @@ const checks = new AsyncLocalStorage();
 /** Runs `fn`, and everything it waits for. Before each save in it `check` is called, and stops the save by throwing. */
 export const askingBeforeSaves = (check, fn) => checks.run(check, fn);
 
+const stops = new WeakSet();
+
 export function checkBeforeSave() {
   const check = checks.getStore();
-  // The check may itself note something in a database.
-  if (check) checks.run(null, check);
+  if (!check) return;
+  try {
+    // The check may itself note something in a database.
+    checks.run(null, check);
+  } catch (err) {
+    stops.add(err);
+    throw err;
+  }
 }
+
+/** Whether a save failed because of that check. A job with many parts then stops, and doesn't go on to the next part. */
+export const wasTakenBack = (err) => stops.has(err);

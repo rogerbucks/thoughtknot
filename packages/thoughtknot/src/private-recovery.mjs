@@ -39,12 +39,40 @@ function opensSealedFile(privateRoot, masterKey) {
   });
 }
 
-export function recoverPrivateNotes({ keyRing, vaultRoot, privateRoot }, { recoveryKey, newPassphrase }) {
+const readKeyFile = (file) => (fs.existsSync(file) ? fs.readFileSync(file) : null);
+
+/** Puts back the key file as it was, so that the old passphrase still works. */
+function putBack(file, before) {
+  if (before === null) return fs.rmSync(file, { force: true });
+  const next = `${file}.back`;
+  fs.writeFileSync(next, before, { mode: 0o600 });
+  fs.renameSync(next, file);
+}
+
+/** The last recovery of each key ring. One waits for the other, so that none puts back a key file from before the other. */
+const turns = new WeakMap();
+
+export function recoverPrivateNotes(store, asked) {
+  const run = () => recoverNow(store, asked);
+  const turn = (turns.get(store.keyRing) ?? Promise.resolve()).then(run, run);
+  turns.set(store.keyRing, turn);
+  return turn;
+}
+
+async function recoverNow({ keyRing, vaultRoot, privateRoot }, { recoveryKey, newPassphrase }) {
   const dbPath = path.join(vaultRoot, 'private.sqlite');
-  return keyRing.recoverAsync(recoveryKey, newPassphrase, (key) =>
-    // Every key opens an empty file, so that says nothing about this one.
-    fs.statSync(dbPath, { throwIfNoEntry: false })?.size > 0
-      ? opensDatabase(dbPath, key)
-      : opensSealedFile(privateRoot, key),
-  );
+  const before = readKeyFile(keyRing.metaPath);
+  try {
+    return await keyRing.recoverAsync(recoveryKey, newPassphrase, (key) =>
+      // Every key opens an empty file, so that says nothing about this one.
+      fs.statSync(dbPath, { throwIfNoEntry: false })?.size > 0
+        ? opensDatabase(dbPath, key)
+        : opensSealedFile(privateRoot, key),
+    );
+  } catch (err) {
+    // The right key can still be refused after that, as when the notes belong to another workspace.
+    const now = readKeyFile(keyRing.metaPath);
+    if (now && !(before && now.equals(before))) putBack(keyRing.metaPath, before);
+    throw err;
+  }
 }

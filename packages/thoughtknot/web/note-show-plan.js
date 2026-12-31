@@ -21,6 +21,9 @@ const FLOWS = new Set([
   'pyramid',
   'boxes',
   'matrix',
+  'cycle',
+  'fishbone',
+  'overlap',
 ]);
 
 const parse = (raw) => {

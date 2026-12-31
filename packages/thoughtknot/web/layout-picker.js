@@ -94,14 +94,23 @@ const say = wordsFor('layouts', {
   pyramidHint: 'levels, or a funnel',
   pyramidWords: 'funnel levels priorities maslow sales',
   risks: 'risks',
+  cycle: 'Cycle',
+  cycleHint: 'steps that start again',
+  cycleWords: 'loop circle ring repeat pdca life cycle round',
+  fishbone: 'Cause and effect',
+  fishboneHint: 'what leads to it',
+  fishboneWords: 'fishbone ishikawa root cause why problem reasons',
+  overlap: 'Overlap',
+  overlapHint: 'what tags have in common',
+  overlapWords: 'venn diagram circles common both shared tags',
 });
 
 /** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
 const KINDS = Object.freeze({
   arrange: ['flow', 'columns', 'grid', 'main', 'gallery', 'tabs'],
   read: ['document', 'fold', 'flashcards'],
-  plan: ['board', 'checklist', 'steps', 'calendar', 'schedule'],
-  think: ['spatial', 'hierarchy', 'boxes', 'matrix', 'pyramid'],
+  plan: ['board', 'checklist', 'steps', 'cycle', 'calendar', 'schedule'],
+  think: ['spatial', 'hierarchy', 'boxes', 'matrix', 'pyramid', 'fishbone', 'overlap'],
   numbers: ['table', 'pivot', 'chart'],
 });
 
@@ -120,6 +129,9 @@ const PICTURES = Object.freeze({
   boxes: '2,2,29,19,33,2,29,19,2,23,29,19,33,23,29,19',
   matrix:
     '8,2,17,11,27,2,17,11,46,2,17,11,8,15,17,11,27,15,17,11,46,15,17,11,8,28,17,11,27,28,17,11,46,28,17,11,2,2,3,37',
+  cycle: '25,2,14,9,46,12,14,9,40,31,14,9,10,31,14,9,4,12,14,9',
+  fishbone: '2,3,12,10,18,3,12,10,2,31,12,10,18,31,12,10,2,21,42,3,46,15,16,14',
+  overlap: '3,8,20,28,25,8,14,28,41,8,20,28',
   pyramid: '25,2,14,9,18,13,28,9,10,24,44,9,2,35,60,8',
   document: '10,2,30,6,10,12,44,4,10,19,44,4,10,26,36,4,10,34,24,5,10,42,44,2',
   board: '2,2,18,5,2,10,18,10,2,23,18,10,23,2,18,5,23,10,18,10,44,2,18,5,44,10,18,10,44,23,18,10',

@@ -12,6 +12,7 @@ import {
   validateCandidateMedia,
   extractProposalInputs,
 } from './mcp-data-tools-helpers.mjs';
+import { FINANCE_SUMS } from './ai-tool-jobs.mjs';
 import { repeatsCheckedRecord } from './checked-records.mjs';
 import { startOf, versionOf } from './core-repo-several.mjs';
 import { DATA_MCP_TOOLS } from './mcp-data-tools-schema.mjs';
@@ -184,7 +185,8 @@ async function handleGetDerived(id, args, ctx) {
     missionStores[col] = await readLiveOrLocalList(ctx, ZONE, col, null);
   }
   const derived = computeMissionDerived(missionStores, { today: args.today ? String(args.today) : null, cashFloor });
-  let keys = Object.keys(derived);
+  const isWithoutFinance = Boolean(ctx.leaveOut?.includes('finance'));
+  let keys = Object.keys(derived).filter((key) => !isWithoutFinance || !FINANCE_SUMS.includes(key));
   if (hasSectionFilter) {
     if (args.sections != null && !Array.isArray(args.sections)) {
       throw new Refusal('schema', 'sections must be an array of section keys.');
@@ -198,7 +200,7 @@ async function handleGetDerived(id, args, ctx) {
     }
   }
   const selected = Object.fromEntries(keys.map((k) => [k, derived[k]]));
-  const { summary, text } = buildDerivedSummary(derived);
+  const { summary, text } = isWithoutFinance ? { summary: {}, text: '' } : buildDerivedSummary(derived);
   const sectionCounts = Object.fromEntries(keys.map((k) => [k, summarizeSection(derived[k])]));
   const sc = {
     zone: ZONE,

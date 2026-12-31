@@ -291,13 +291,13 @@ test('Review Inbox v2 Slice 2: snooze presets, collapsed Snoozed (N), auto re-su
   assert.equal(calls[1].info.snooze_count, 1);
 });
 
-test('Review Inbox v2 Slice 2: mcp-app header badge uses actionableClusterCount and no unsafe sinks exist', () => {
+test('Review Inbox v2 Slice 2: mcp-app header badge uses the count of what is to be looked at and no unsafe sinks exist', () => {
   const { code } = loadReviewInbox();
   const stripped = code.replace(/\/\/.*$/gm, '');
   assert.equal(/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|window\.prompt\s*\(/.test(stripped), false);
 
   const mcpAppJs = fs.readFileSync(new URL('../web/mcp-app.js', import.meta.url), 'utf8');
-  assert.ok(mcpAppJs.includes('actionableClusterCount'));
+  assert.ok(mcpAppJs.includes('reviewSummary.toLookAt'));
   assert.ok(mcpAppJs.includes('onSnoozeReviewItem'));
   assert.ok(mcpAppJs.includes('snoozed_until'));
   assert.ok(mcpAppJs.includes('snooze_count'));

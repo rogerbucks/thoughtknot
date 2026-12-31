@@ -432,7 +432,7 @@
         })
       : null;
     const openReviewCount = reviewSummary
-      ? (reviewSummary.actionableClusterCount ?? reviewSummary.totalOpen)
+      ? (reviewSummary.toLookAt ?? reviewSummary.totalOpen)
       : state.comments.filter((c) => c.status !== 'resolved').length;
     if (el.btnReview) {
       el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';

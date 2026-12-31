@@ -18,12 +18,12 @@ export const TYPES_BY_JOB = Object.freeze({
 });
 
 /** Answers that are worked out from finance records, by their name in `thoughtknot_get_derived`. */
-export const FINANCE_SUMS = Object.freeze(['spend_plan', 'spend_12m', 'assets', 'contracts']);
+export const FINANCE_SUMS = Object.freeze(['spend_plan', 'spend_12m', 'assets', 'contracts', 'proof_registry']);
 /** The other ones. They can still have a finance record in them. */
 export const OTHER_SUMS = Object.freeze(
   words(
     'strategic_outcomes strategic_goals outcome_specs outcome_specs_summary workstreams recurring_items lenses schedule ' +
-      'situations people proof_registry connection_atlas',
+      'situations people connection_atlas',
   ),
 );
 

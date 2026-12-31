@@ -1,0 +1,209 @@
+// Runs one tool call of an AI that may not have a kind of work, such as Finance (#3584). Reading goes through a view of
+// the database without it. A change goes to the database itself, where the records that are left out can't be touched, and
+// its answer is looked through before the AI gets it.
+import { FORMULAS } from '../web/field-cells.js';
+import { FINANCE_SUMS, ONLY_FOR_THE_WINDOW, TYPES_BY_JOB, kindOfWork } from './ai-tool-jobs.mjs';
+import { endWith } from './answer-lines.mjs';
+import { NOT_THERE, guardChanges, hideBehindViews, isTextOf, readRefs, readTitles } from './leave-out-views.mjs';
+import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
+import { SqliteVaultStore } from './sqlite-vault-store.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+
+/** What can be left out so far. */
+export const CAN_LEAVE_OUT = Object.freeze(['finance']);
+const NOT_NOW = "This connection can't do that.";
+/** Said on every answer, whether or not something was left out, so that it never tells that anything was. */
+const SAID = Object.freeze({ finance: "Finance isn't included." });
+
+const answerOf = (msg, text, isError) => ({
+  jsonrpc: '2.0',
+  id: msg.id,
+  result: { ...(isError ? { isError } : {}), content: [{ type: 'text', text }] },
+});
+
+const PARTS = /[^A-Za-z0-9._-]+/;
+/** What the user or the AI writes. An id in there is a word, or a link that a note has, and the note has to keep it. */
+const WORDS = new Set(
+  (
+    'title name note text summary description words quote label query reason why tags bodyText set rows ' +
+    'content_json properties_json content properties'
+  ).split(' '),
+);
+/** A record is words as well, apart from these. */
+const IN_RECORD = new Set(['id', 'parent_id']);
+
+/** Each id that a change is about, also inside an address. */
+function idsIn(value, found = new Set()) {
+  if (typeof value === 'string') {
+    found.add(value);
+    if (!/\s/.test(value)) for (const part of value.split(PARTS)) found.add(part);
+  } else if (value && typeof value === 'object') {
+    for (const [key, one] of Object.entries(value)) {
+      if (key === 'record' && isPlainObject(one)) for (const own of IN_RECORD) idsIn(one[own], found);
+      else if (!WORDS.has(key) && !(key === 'body' && typeof one === 'string')) idsIn(one, found);
+    }
+  }
+  return found;
+}
+
+/** The number of a row, and how rare a word is, count what is left out too. A note can have a value with such a name. */
+const isCount = (row, key) =>
+  (key === 'rowid' && Object.keys(row)[0] === key) || (key === 'rank' && Object.hasOwn(row, 'snippet'));
+
+function withoutCounts(value) {
+  if (Array.isArray(value)) return value.map(withoutCounts);
+  if (!isPlainObject(value)) return value;
+  const kept = Object.entries(value).filter(([key]) => !isCount(value, key));
+  return Object.fromEntries(kept.map(([key, one]) => [key, withoutCounts(one)]));
+}
+
+/** The columns with what a note says itself. */
+const OWN_WORDS = ['content_json', 'properties_json', 'content', 'properties'];
+/** Where a row says what it is, or what it belongs to. */
+const isAddress = (key) => /(?:^|_)ids?$|Id$/.test(key);
+const parsed = (text) => {
+  if (!/^[[{]/.test(text)) return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+/** Whether `isIt(part, key)` is true for any part of an answer, also inside a text that is JSON. `skip` is for what isn't looked at. */
+function hasPart(value, isIt, skip, at = '') {
+  const one = typeof value === 'string' ? parsed(value) : value;
+  if (isIt(one, at)) return true;
+  if (!one || typeof one !== 'object') return false;
+  const keyOf = (key) => (Array.isArray(one) ? at : key);
+  return Object.entries(one).some(([key, each]) => !skip(key, each) && hasPart(each, isIt, skip, keyOf(key)));
+}
+
+/** The notes in the answer to a change, as this AI would read them. Their totals were worked out with everything in them. */
+function asSeen(value, find) {
+  if (Array.isArray(value)) return value.map((one) => asSeen(one, find));
+  if (!isPlainObject(value)) return value;
+  const own = typeof value.id === 'string' && Object.hasOwn(value, 'properties_json') ? find.get(value.id) : null;
+  return own
+    ? { ...value, ...own }
+    : Object.fromEntries(Object.entries(value).map(([k, one]) => [k, asSeen(one, find)]));
+}
+
+/** For a change that names something left out. The tool says in its own words that it isn't there, before it writes. */
+const writeNothing = (db) => (fn) => {
+  try {
+    fn(db);
+  } catch (err) {
+    if (err instanceof Refusal) throw err;
+  }
+  throw new Refusal('not_found', NOT_THERE);
+};
+
+const CORE = 'thoughtknot_core_request';
+/** The window's tools that are about the app itself, and have no record in them. */
+const ABOUT_THE_APP = [
+  ...['thoughtknot_app_language', 'thoughtknot_problem', 'thoughtknot_backup_status', 'thoughtknot_backup_now'],
+  ...['thoughtknot_test_connection', 'thoughtknot_change_fastmail_key'],
+];
+export const isAboutTheApp = (tool) => ABOUT_THE_APP.includes(tool);
+
+/** What a call does, or null for one that is refused. */
+function actionOf(tool, args, { leaveOut, isWindow }) {
+  const kind = kindOfWork(tool, args);
+  // In the window, a word such as "contracts" can be in any note that the user is writing. The database knows the type.
+  const isByWord = isWindow && tool === CORE;
+  if (kind) return !isByWord && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
+  if (!isWindow) return null;
+  // Routes that only the window uses, such as files.
+  if (tool === CORE) return String(args.method || 'GET').toUpperCase() === 'GET' ? 'read' : 'change';
+  if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
+  return tool === 'thoughtknot_app_snapshot' ? 'read' : 'change';
+}
+
+/** Another connection to the same database, with tools that use it. `run` gets the tools. */
+async function onItsOwn({ studioDb, vaultRoot, readonly, prepare }, run) {
+  const own = studioDb.openAnother({ readonly });
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot, ownerRole: 'mcp', keyProvider: { openDb: () => own } });
+  try {
+    prepare(own);
+    const store = new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs: 0, disablePrivate: true });
+    return await run({ store, coordinator, db: own.db });
+  } finally {
+    coordinator.close();
+  }
+}
+
+/** The answer to a change, or null when it tells something of what is left out. */
+function checked(answer, { refs, titles, db, said, fromView }) {
+  const isSeen = (_key, one) => fromView.has(one);
+  const isRef = (one, key) => isAddress(key) && refs.has(one);
+  if (hasPart(answer, isRef, (key, one) => OWN_WORDS.includes(key) || isSeen(key, one))) return null;
+  // A title such as "Car" is also in the words of other notes, and then it tells nothing.
+  const inText = (text) => (title) => text.includes(title) && !said.includes(title) && !isTextOf(db, title);
+  if (hasPart(answer, (one) => typeof one === 'string' && titles.some(inText(one)), isSeen)) return null;
+  const find = db.prepare('SELECT properties_json, content_json FROM nodes WHERE id = ?');
+  const seen = [];
+  const next = asSeen(answer, { get: (id) => (seen.push(find.get(id)), seen.at(-1)) });
+  // A total anywhere else, such as in a frozen copy.
+  const isShown = (key, one) => isSeen(key, one) || seen.some((row) => row && Object.values(row).includes(one));
+  return hasPart(next, (one) => isPlainObject(one) && Object.hasOwn(one, FORMULAS), isShown) ? null : next;
+}
+
+/**
+ * `call(tools)` runs the message with the store and coordinator that it is given. For a change it also gets `withView`, to
+ * read what else the answer says. The answer to a change never says more than that it is done when it tells something of
+ * what is left out. `finish` gets each answer last. `isWindow` is for the app's own window, which has more tools.
+ */
+export async function answerWithout({
+  msg,
+  leaveOut,
+  studioDb,
+  vaultRoot,
+  isReadOnly = false,
+  isWindow,
+  call,
+  finish = (_db, answer) => answer,
+}) {
+  const args = msg.params?.arguments ?? {};
+  const action = actionOf(msg.params?.name, args, { leaveOut, isWindow });
+  if (!action || !leaveOut.every((job) => CAN_LEAVE_OUT.includes(job))) return answerOf(msg, NOT_NOW, true);
+  const at = { studioDb, vaultRoot };
+  const view = (own) => {
+    hideBehindViews(own.db, leaveOut);
+    own.writeImmediate = writeNothing(own.db);
+  };
+  const withView = (run) => onItsOwn({ ...at, readonly: true, prepare: view }, run);
+  const read = () => withView(async (tools) => withoutCounts(finish(tools.db, await call(tools, { isReading: true }))));
+  if (action === 'read') return read();
+  return onItsOwn({ ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut) }, async (tools) => {
+    const refs = readRefs(tools.db, { isByRow: msg.params.name === CORE });
+    // The tool itself then says that it isn't there, in its own words.
+    if ([...idsIn(args)].some((name) => refs.has(name))) return read();
+    const fromView = new Set();
+    const readMore = async (run) => {
+      const found = await withView(run);
+      if (found && typeof found === 'object') fromView.add(found);
+      return found;
+    };
+    const answer = await call(tools, { isReading: false, withView: readMore });
+    const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
+    const isError = Boolean(answer?.error || answer?.result?.isError);
+    return withView(({ db }) => {
+      const next = checked(answer, { ...about, db });
+      return next ? withoutCounts(finish(db, next)) : answerOf(msg, isError ? 'That was not done.' : 'Done.', isError);
+    });
+  });
+}
+
+export const sayLeftOut = (answer, leaveOut) => endWith(answer, leaveOut.map((job) => SAID[job]).join(' '));
+
+/** Everything that is there now, without the lists and sums that would say nothing, or zero. */
+export function withoutParts(snapshot, leaveOut) {
+  if (!leaveOut.includes('finance')) return snapshot;
+  const without = (parts, names) =>
+    parts && Object.fromEntries(Object.entries(parts).filter(([k]) => !names.includes(k)));
+  return {
+    ...snapshot,
+    derived: without(snapshot.derived, FINANCE_SUMS),
+    missionStores: without(snapshot.missionStores, TYPES_BY_JOB.finance),
+  };
+}

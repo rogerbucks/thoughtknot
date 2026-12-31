@@ -422,6 +422,7 @@ test('scripts/plugin-release.mjs installs immutable copies, updates atomically, 
     const v2Cfg = JSON.parse(
       fs.readFileSync(path.join(releasesDir, 'current', 'plugins', 'thoughtknot', 'mcp_config.json'), 'utf8'),
     );
+    assert.ok(v2Cfg.mcpServers.thoughtknot.args.some((arg) => arg.endsWith('exec node "$1" --plugin')));
     assert.ok(
       v2Cfg.mcpServers.thoughtknot.args.includes(
         path.join(releasesDir, 'releases', 'v2', 'packages', 'thoughtknot', 'src', 'mcp-server.mjs'),
