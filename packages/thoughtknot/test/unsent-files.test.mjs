@@ -372,7 +372,7 @@ test('while presenting, the sign that the microphone is on stays in sight', () =
 
 test('both apps store a recording before Private locks and before signing out', () => {
   const read = (name) => fs.readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8');
-  const before = (at, app) => new RegExp(`unsent\\.finish\\([^)]*\\);[^}]{0,120}?'${at}'`).test(app);
+  const before = (at, app) => new RegExp(`unsent\\??\\.finish\\([^)]*\\);[^}]{0,120}?'${at}'`).test(app);
   for (const name of ['app.js', 'mcp-app.js'])
     for (const at of ['/api/host/vault/lock', '/api/auth/logout'])
       assert.equal(before(at, read(name)), true, `${name} ${at}`);
@@ -408,4 +408,55 @@ test('while it locks or signs out the whole page is out of sight, until nothing 
   const css = fs.readFileSync(new URL('../web/save-sign.css', import.meta.url), 'utf8');
   const [, rule] = /((?:^body\[data-tk-covered\][^{]*)\{\s*visibility: hidden !important;\s*\})/m.exec(css) ?? [];
   assert.match(rule ?? '', /> :not\(\.tk-closing, \.tk-unsent\),\n.*> :not\(\.tk-closing, \.tk-unsent\) \* \{/);
+});
+
+test('when signing out or locking fails, the notes stay covered until the user chooses', () => {
+  for (const [why, still] of [
+    ['signOut', 'You are still signed in.'],
+    ['lock', 'Private is still open.'],
+  ]) {
+    const page = makePage();
+    const files = createUnsent();
+    const isCovered = () => 'tkCovered' in page.doc.body.dataset;
+    const press = (label) => {
+      const all = (el) => [el, ...el.children.flatMap(all)];
+      all(page.doc.body)
+        .find((el) => el._text === label)
+        .onclick();
+    };
+    let tries = 0;
+    const cover = () => files.cover(page.doc, why);
+    const failed = (err) =>
+      cover().failed(err, () => {
+        tries += 1;
+        assert.equal(isCovered(), true);
+        failed(Object.assign(new Error('The server is busy.'), { status: 500 }));
+      });
+    failed(new TypeError('Failed to fetch'));
+    assert.equal(isCovered(), true);
+    assert.ok(page.words().includes(`${still} ThoughtKnot did not answer.`), page.words());
+    press('Try again');
+    assert.equal(tries, 1);
+    assert.equal(isCovered(), true, 'not in sight for a moment between two tries');
+    assert.ok(page.words().includes(`${still} The server is busy.`));
+    assert.doesNotMatch(page.words(), /did not answer/, 'the first one is gone');
+    press('Show my notes');
+    assert.equal(isCovered(), false);
+    assert.doesNotMatch(page.words(), /still/);
+    failed(new TypeError('Failed to fetch'));
+    // The page is emptied, for example because Private locked by itself meanwhile.
+    files.uncoverAll(page.doc);
+    assert.equal(isCovered(), false);
+    assert.doesNotMatch(page.words(), /still/);
+  }
+});
+
+test('both apps keep the notes covered when signing out or locking fails', () => {
+  const read = (name) => fs.readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8');
+  for (const [name, buttons] of [
+    ['app.js', ['btnAuth', 'btnVaultLock']],
+    ['mcp-app.js', ['hostAuthBtn', 'hostVaultBtn']],
+  ])
+    for (const button of buttons)
+      assert.ok(read(name).includes(`.failed(err, () => el.${button}.onclick())`), `${name} ${button}`);
 });

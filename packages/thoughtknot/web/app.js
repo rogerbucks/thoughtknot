@@ -437,7 +437,10 @@ const privateNotes = keepPrivateIn({
   // The one time that a recovery key is shown, here or for a new workspace.
   stays: () => privateSetup.showsKey() ?? document.querySelector('dialog.tk-spaces.is-held[open]'),
   unsaved: () => [...unsavedInResearch(), ...(state.zone === 'research' ? isAtWork.typedWords() : [])],
-  letGo: (zone) => newCards.forget(zone),
+  letGo: (zone) => {
+    newCards.forget(zone);
+    if (!zone) unsent.uncoverAll(document);
+  },
   isAtWork: () => unsent.isBusy() || isAtWork(),
   files: () => unsent.allOver(),
 });
@@ -2343,8 +2346,8 @@ el.btnAuth.onclick = async () => {
     } catch (err) {
       // Still signed in, and the page says so. It is over when the server says that the session had ended.
       if (state.authenticated) {
-        uncover();
-        return void setStatus(err.message);
+        setStatus(err.message);
+        return void uncover.failed(err, () => el.btnAuth.onclick());
       }
     }
     state.authenticated = false;
@@ -2426,12 +2429,14 @@ el.btnVaultLock.onclick = async () => {
       setStatus(say('lockedPrivate'));
       await loadZone();
     } catch (err) {
-      // It is still open, and the page says so.
       await refreshStatus().catch(() => {});
-      return void setStatus(err.message);
-    } finally {
-      uncover();
+      setStatus(err.message);
+      if (!state.authenticated || !state.privateStatus.unlocked) return void uncover();
+      // It is still open, and the page says so.
+      const cover = uncover.failed ? uncover : unsent.cover(document, 'lock');
+      return void cover.failed(err, () => el.btnVaultLock.onclick());
     }
+    uncover();
     // Its reminders go from the screen with it.
     void window.__TK_REMINDERS__?.refresh();
     return;

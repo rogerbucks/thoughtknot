@@ -3732,8 +3732,8 @@
           } catch (err) {
             // Still signed in, and the page says so, unless the session had ended already.
             if (err.code !== 'auth') {
-              uncover?.();
-              return void setStatus(err.message);
+              setStatus(err.message);
+              return void uncover?.failed(err, () => el.hostAuthBtn.onclick());
             }
           }
           hostState.signedIn = false;
@@ -3789,8 +3789,15 @@
       el.hostVaultBtn.onclick = async () => {
         if (hostState.privateStatus.unlocked) {
           // A recording is stored first, or stays in the page to send again.
-          await window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.finish(20_000, { isPrivate: true });
-          await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
+          const unsent = window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent;
+          await unsent?.finish(20_000, { isPrivate: true });
+          try {
+            await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
+          } catch (err) {
+            setStatus(err.message);
+            if (err.code === 'auth') return;
+            return void unsent?.cover(document, 'lock').failed(err, () => el.hostVaultBtn.onclick());
+          }
           setStatus(say('lockedPrivate'));
           await refreshHostStatus();
           return;

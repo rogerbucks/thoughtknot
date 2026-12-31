@@ -195,6 +195,23 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
   text-align: center;
 }
 
+.tk-closing-ask {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 28rem;
+}
+
+.tk-closing-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.tk-closing-row > button {
+  min-block-size: 44px;
+}
+
 body[data-tk-covered] > :not(.tk-closing, .tk-unsent),
 body[data-tk-covered] > :not(.tk-closing, .tk-unsent) * {
   visibility: hidden !important;

@@ -708,7 +708,12 @@ test('at the press on Lock, private notes go out of sight before a slow file is 
   Object.assign(state, { zone: 'private', authenticated: true });
   refuses = true;
   await byId.get('btn-vault-lock').onclick();
-  assert.deepEqual([covers(), asked.length], [0, 1], 'it is shown again when it could not be locked');
+  assert.deepEqual([covers(), asked.length], [1, 1], 'it stays covered when it could not be locked');
+  const all = (el) => [el, ...el.children.flatMap(all)];
+  const inCover = all(ctx.document.body.children.find((el) => el.className === 'tk-closing'));
+  assert.ok(inCover.some((el) => el.textContent === 'Private is still open. The disk is full.'));
+  inCover.find((el) => el.textContent === 'Show my notes').onclick();
+  assert.equal(covers(), 0);
   assert.match(byId.get('status-strip').textContent, /disk is full/);
   refuses = false;
   const isSent = ctx.unsent.begin(ctx.document, { isPrivate: true });
