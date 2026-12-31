@@ -15,7 +15,7 @@ import {
   takesFormula,
 } from './field-values.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
-import { formulaShown, formulaTyped, numberShown, readLocal } from './note-typed.js';
+import { formulaShown, formulaTyped, numberShown, readLocal, signsOf } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { region } from './region.js';
@@ -138,7 +138,7 @@ export function shownValue(field, raw) {
 /** What stands in the box for a stored value, with the decimal sign that the user types. */
 export const boxValue = (field, raw) => {
   const text = shownValue(field, raw);
-  return isNumberKind(field.kind) && readValue(field, raw).fits ? numberShown(text) : text;
+  return isNumberKind(field.kind) && readValue(field, raw).fits ? numberShown(text, signsOf(field)) : text;
 };
 
 /** What stands in the box when a field of a note is changed: its value, or its formula with the names of the fields. */

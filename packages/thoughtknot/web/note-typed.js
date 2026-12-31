@@ -61,46 +61,95 @@ const fullYear = (text) => {
   const year = Math.floor(now / 100) * 100 + Number(text);
   return year > now + 30 ? year - 100 : year;
 };
-/** Two digits say a century only in our own calendar. */
-const isShortYear = (r, text) => text.length < 3 && r.calendar !== 'gregory';
+/** A year with digits missing. Two digits are enough only in our own calendar, and three only in Taiwan's. */
+const isPartYear = (r, text) => text.length < 4 && text.length !== { gregory: 2, roc: 3 }[r.calendar];
 const plainDay = (y, m, d) => {
   const text = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   return dayOf(text) === null ? null : text;
 };
 
-/** How far each calendar's years are from ours. The day itself is looked up near there. */
+/** The years of ours that a year of each calendar can be in. The day itself is looked up near them. */
 const YEARS_FROM = Object.freeze({
-  buddhist: (y) => y - 543,
-  roc: (y) => y + 1911,
-  persian: (y) => y + 621,
-  'islamic-umalqura': (y) => Math.floor(y * 0.970224 + 621.57),
+  gregory: (y) => [y],
+  buddhist: (y) => [y - 543],
+  roc: (y) => [y + 1911],
+  persian: (y) => [y + 621],
+  hebrew: (y) => [y - 3760],
+  // Reiwa, Heisei and Showa.
+  japanese: (y) => [y + 2018, y + 1988, y + 1925],
+  'islamic-umalqura': (y) => [Math.floor(y * 0.970224 + 621.57)],
 });
-function dayInCalendar(r, y, m, d) {
-  const near = YEARS_FROM[r.calendar]?.(y);
-  if (near === undefined || near < 1800 || near > 2200) return null;
-  const start = dayOf(plainDay(near, 1, 1));
-  for (let day = start - 40; day < start + 430; day += 1) {
-    const at = r.dateNumbers(dateOf(day));
-    if (at.day === d && at.month === m && at.year === y) return dateOf(day);
+const isNear = (year) => year >= 1800 && year <= 2200;
+
+/** What is worked out once for the settings in use, because a pasted table asks for it in every cell. */
+const worked = new WeakMap();
+const once = (r, key, make) => {
+  if (!worked.has(r)) worked.set(r, new Map());
+  const known = worked.get(r);
+  if (!known.has(key)) known.set(key, make());
+  return known.get(key);
+};
+
+/** The first day in a year of the user's calendar that is written as `text`, or null. `write` gives the ways to write it. */
+function dayWritten(r, y, text, key, write) {
+  for (const near of (YEARS_FROM[r.calendar]?.(y) ?? []).filter(isNear)) {
+    const days = once(r, `${key}|${near}`, () => {
+      const found = new Map();
+      const start = dayOf(plainDay(near, 1, 1));
+      // A Hebrew year starts in September of the year before, and an Islamic one can end in the summer of the next.
+      for (let day = start - 125; day < start + 560; day += 1)
+        for (const way of write(dateOf(day))) if (!found.has(way)) found.set(way, dateOf(day));
+      return found;
+    });
+    if (days.has(text)) return days.get(text);
+  }
+  return null;
+}
+
+const dayInCalendar = (r, y, m, d) =>
+  dayWritten(r, y, `${y}/${m}/${d}`, 'figures', (iso) => {
+    const at = r.dateNumbers(iso);
+    return [`${at.year}/${at.month}/${at.day}`];
+  });
+
+const sameText = (text) =>
+  withPlainDigits(text.replace(MARKS, ''))
+    .replace(/[\s\u00a0\u2009\u202f]+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+/** A date copied from this app, whatever the language does to its words. */
+function dayAsShown(r, typed) {
+  const text = sameText(typed);
+  for (const number of text.match(/\d+/g) ?? []) {
+    const day = dayWritten(r, Number(number), text, 'words', (iso) => [
+      sameText(r.day(iso, 'long')),
+      sameText(r.day(iso, 'medium')),
+    ]);
+    if (day) return { text: day };
   }
   return null;
 }
 
 /** A date with the month in words, such as `3 April 2027` or `3 de abril de 2027`. */
 function dayInWords(r, text) {
-  const { months, others } = r.dateWords();
-  const words = wordsIn(text).filter((word) => months.has(word) || !others.has(word));
+  const { months, others } = once(r, 'words', r.dateWords);
+  const all = wordsIn(text);
+  // 10:11:12 is a time, and 10-11 April is more than one day.
+  if (all.length === 0 || /[^\p{L}\p{M}\d\s.,/’'()-]|\d\s*-\s*\d/u.test(text)) return null;
+  const words = all.filter((word) => months.has(word) || !others.has(word));
   const numbers = text.match(/\d+/g) ?? [];
   if (words.length === 0 && numbers.length === 3) return numbers.join('/');
   if (words.length !== 1 || numbers.length !== 2) return null;
   const [y, d] = numbers[0].length > 2 ? numbers : numbers.toReversed();
-  if (isShortYear(r, y)) return null;
+  if (isPartYear(r, y) || (y.length === 2 && !/\d\.?$/.test(text))) return null;
   const month = months.get(words[0]);
   if (month) return madeDay(r, fullYear(y), month, Number(d));
   // The month's name on its own can differ, and someone with another calendar also knows the months of ours.
-  const names = ['long', 'short'].map((style) => r.months(style).flatMap(wordsIn));
+  const names = once(r, 'names', () => ['long', 'short'].map((style) => r.months(style).flatMap(wordsIn)));
   const at = Math.max(...names.map((list) => list.indexOf(words[0])));
-  const made = at < 0 ? null : plainDay(fullYear(y), at + 1, Number(d));
+  const isOther = r.calendar !== 'gregory' && !isNear(Number(y));
+  const made = at < 0 || isOther ? null : plainDay(fullYear(y), at + 1, Number(d));
   return made && { text: made };
 }
 
@@ -108,10 +157,10 @@ const FIGURES = /^(\d{1,4})\s*[./\-\s]\s*(\d{1,2})\s*[./\-\s]\s*(\d{1,4})\.?$/;
 function readFigures(r, text) {
   const [, a, b, c] = FIGURES.exec(text) ?? [];
   if (!a) return null;
-  if (isShortYear(r, a) && isShortYear(r, c)) return null;
-  if (a.length > 2) return madeDay(r, Number(a), Number(b), Number(c));
-  if (c.length === 3 || (c.length === 1 && r.dateOrder !== 'ymd')) return null;
-  if (r.dateOrder === 'ymd' && c.length < 4) return madeDay(r, fullYear(a.padStart(2, '0')), Number(b), Number(c));
+  const isYearFirst = a.length > 2 || (r.dateOrder === 'ymd' && c.length < 3);
+  const year = isYearFirst && a.length < 3 ? a.padStart(2, '0') : isYearFirst ? a : c;
+  if (isPartYear(r, year)) return null;
+  if (isYearFirst) return madeDay(r, fullYear(year), Number(b), Number(c));
   const [x, y] = [Number(a), Number(b)];
   if (x > 12 && y > 12) return null;
   const isSure = x > 12 || y > 12 || x === y;
@@ -131,13 +180,17 @@ function readDay(typed, r) {
     .trim();
   if (dayOf(text) !== null) return { text };
   if (FIGURES.test(text)) return readFigures(r, text);
-  const read = dayInWords(r, text);
+  // Another calendar can have a number in the name of a month, so what the app itself writes goes first there.
+  const isOurs = r.calendar === 'gregory';
+  const shown = () => (/\d\D+\d/.test(text) ? dayAsShown(r, typed) : null);
+  const read = (isOurs ? null : shown()) ?? dayInWords(r, text) ?? (isOurs ? shown() : null);
   return typeof read === 'string' ? readFigures(r, read) : read;
 }
 
 function madeDay(r, y, m, d) {
   // Someone with another calendar also types years such as 2026, and only one of the two can be near today.
-  const text = dayInCalendar(r, y, m, d) ?? plainDay(y, m, d);
+  const isOurs = r.calendar === 'gregory';
+  const text = (isOurs ? null : dayInCalendar(r, y, m, d)) ?? (isOurs || isNear(y) ? plainDay(y, m, d) : null);
   return text && { text };
 }
 
@@ -178,10 +231,14 @@ export function formulaTyped(typed, fields) {
 }
 
 /** What stands in a box for a plain number: the user's own decimal sign, and no thousands to get in the way. */
-export const numberShown = (plain) => {
-  const { point } = region().signs;
+export const numberShown = (plain, { point } = region().signs) => {
   return point !== '.' && /^-?\d*\.\d+$/.test(plain) ? plain.replace('.', point) : plain;
 };
+
+const currencyOf = ({ kind, settings }) =>
+  kind === 'money' && isCurrency(settings?.currency) ? settings.currency : '';
+/** The signs that the numbers of a field are written with. Some places write money with other ones. */
+export const signsOf = (field) => (currencyOf(field) ? region().moneySigns(currencyOf(field)) : region().signs);
 
 const EXAMPLE = '1.5';
 /**
@@ -194,14 +251,17 @@ export function readLocal(field, typed) {
   if (field.kind === 'date') return readDay(typed, r) ?? { text: typed, isWrong: true };
   if (!isNumberKind(field.kind)) return { text: typed };
   // The sign can hold letters that differ by country, such as AU$, and what is stored has no sign at all.
-  const currency = field.kind === 'money' && isCurrency(field.settings?.currency) ? field.settings.currency : '';
+  const currency = currencyOf(field);
   const without = currency ? typed.replace(r.currencySign(currency), '') : typed;
   // A$5 without its $ is not an amount any more, so then the whole of it is read.
   const bare = /[\p{L}\p{Sc}]/u.test(without) ? typed : without;
-  const signs = currency ? r.moneySigns(currency) : r.signs;
+  const signs = signsOf(field);
   const read = readNumber(bare, signs);
-  if (read) return read;
-  const why = isDecimalComma(signs) ? ` Write decimals as in ${numberShown(EXAMPLE)}.` : '';
+  // An amount is also read as the user's other numbers are written, and what could be either shows how it was read.
+  const other = currency ? readNumber(bare, r.signs) : read;
+  if (read ?? other)
+    return { ...(read ?? other), isUnsure: (read ?? other).isUnsure || read?.plain !== (other ?? read).plain };
+  const why = isDecimalComma(signs) ? ` Write decimals as in ${numberShown(EXAMPLE, signs)}.` : '';
   return { text: typed, isWrong: true, why };
 }
 
@@ -210,7 +270,7 @@ export function readingOf(field, typed) {
   if (takesFormula(field) && isFormula(typed.trim())) return '';
   const { text, plain, isUnsure } = readLocal(field, typed);
   if (field.kind === 'date' && text !== typed.trim() && dayOf(text) !== null) return region().day(text, 'long');
-  return isUnsure && plain ? numberShown(plain) : '';
+  return isUnsure && plain ? numberShown(plain, signsOf(field)) : '';
 }
 
 /** Whether the browser's own date box may write a date in another way than the app does. */

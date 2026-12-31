@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formulaShown, formulaTyped, readLocal, readingOf } from '../web/note-typed.js';
+import { boxValue } from '../web/note-fields-data.js';
 import { readValue } from '../web/field-values.js';
 import { region, useRegion } from '../web/region.js';
 import { openTable, settle } from './note-table-fixture.mjs';
@@ -111,8 +112,75 @@ test('a date is read in the order of the user, and in their calendar', () => {
   ]);
 });
 
+test('a date with digits missing, a time and a range are refused', () => {
+  live('en-AU');
+  all(
+    DATE,
+    ['3 April 202', '202/4/3', '3/4/202', '10:11:12', '09:05:00', '3:4:2027', '10-11 April', '10 11 April'].map(
+      (typed) => [typed, null],
+    ),
+  );
+  all(DATE, [
+    ['3 April 27', '2027-04-03'],
+    ['April 3, 27', '2027-04-03'],
+    ['3-Apr-2027', '2027-04-03'],
+  ]);
+  live('en-AU', { calendar: 'hebrew' });
+  all(DATE, [
+    ['15/1/5787', null],
+    ['15 Nisan 5787', '2027-04-22'],
+    ['1 Tishri 5787', '2026-09-12'],
+    ['2027/4/22', '2027-04-22'],
+  ]);
+  live('en-AU', { calendar: 'japanese' });
+  all(DATE, [
+    ['3 April 9 Reiwa', '2027-04-03'],
+    ['3 April 9 Heisei', '1997-04-03'],
+    ['3/4/9', null],
+  ]);
+  live('en-AU', { calendar: 'islamic-umalqura' });
+  all(DATE, [
+    ['26 Shawwal 1448 AH', '2027-04-03'],
+    ['26/10/1448', '2027-04-03'],
+  ]);
+  live('pt-PT', { calendar: 'buddhist' });
+  all(DATE, [
+    ['3 de abr. de 2570 BE', '2027-04-03'],
+    ['29/2/2570', null],
+  ]);
+  live('ta', { calendar: 'hebrew' });
+  assert.equal(read(DATE, region().day('2027-04-03')), '2027-04-03', 'this month has a number in its name');
+  live('en-AU', { calendar: 'roc' });
+  all(DATE, [
+    ['3 April 116 Minguo', '2027-04-03'],
+    ['13/4/116', '2027-04-13'],
+    ['116/4/3', '2027-04-03'],
+  ]);
+});
+
+test('an amount is written in its box with the signs that it is read with', () => {
+  for (const language of 'en-DE en-BE en-SE en-DK en-FI en-NO en-PL fr-CH de-AT en-ZA de-CH pt-PT es-ES en-AU'.split(
+    ' ',
+  )) {
+    live(language);
+    for (const plain of ['1234.50', '-0.75', '1234']) {
+      const box = boxValue(money('EUR'), plain);
+      const { fits, value } = readValue(money('EUR'), readLocal(money('EUR'), box).text);
+      assert.deepEqual([fits, Number(value)], [true, Number(plain)], `${language}: ${box}`);
+      assert.equal(readingOf(money('EUR'), box), '', `${language}: ${box} is sure`);
+    }
+  }
+  live('en-DE');
+  all(money('EUR'), [
+    ['1234,60', '1234.60?'],
+    ['1.250', '1.250?'],
+    ['1,250', '1250?'],
+  ]);
+  assert.equal(readingOf(money('EUR'), '1.250'), '1.250');
+});
+
 test('a date can be typed back in the words that the app shows it in', () => {
-  for (const language of 'en-AU en-US de es pt-BR fr it nl pl ru uk cs fi sv tr el hu ko-KR ja-JP zh-CN th-TH fa-IR hi-IN id vi'.split(
+  for (const language of 'en-AU en-US de es pt-BR fr it nl pl ru uk cs fi sv tr el hu ko-KR ja-JP zh-CN th-TH fa-IR hi-IN id vi he-IL ca-ES eu-ES mn-MN ar-EG ar-SA bg hr lt lv sk ro'.split(
     ' ',
   )) {
     live(language);

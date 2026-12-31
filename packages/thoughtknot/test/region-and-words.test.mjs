@@ -137,3 +137,8 @@ test('no other file writes dates or numbers by itself', () => {
     .filter((name) => own.test(fs.readFileSync(path.join(WEB, name), 'utf8')));
   assert.deepEqual(found, [], 'use region() from web/region.js: docs/design/language-and-region.md');
 });
+
+test('Burmese keeps the ordinary calendar, because Node 24 stops at any other', () => {
+  const burmese = makeRegion({ language: 'my', calendar: 'buddhist' }, { languages: ['en-AU'] });
+  assert.equal(burmese.calendar, 'gregory');
+});

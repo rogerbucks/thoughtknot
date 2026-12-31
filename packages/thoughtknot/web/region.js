@@ -107,7 +107,8 @@ export function makeRegion(saved = {}, device = deviceNow()) {
   const locale = new Intl.Locale(spoken.toString(), {
     region: country,
     ...(set.digits && { numberingSystem: set.digits }),
-    ...(set.calendar && { calendar: set.calendar }),
+    // Burmese with another calendar stops the whole of Node 24, which can't take such a date apart.
+    ...(set.calendar && spoken.language !== 'my' && { calendar: set.calendar }),
   });
   const tag = locale.toString();
   const [group, point] = set.numbers ? [set.numbers[1], set.numbers[5]] : [];
@@ -227,7 +228,8 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     dateOrder: set.dateOrder ?? orderOf(),
     /** The signs between thousands and before decimals. Austria, for one, writes money with other ones. */
     signs: Object.freeze(signsIn({})),
-    moneySigns: (currency) => signsIn({ style: 'currency', currency }),
+    // Yen have no decimals, so one is asked for, to see its sign.
+    moneySigns: (currency) => signsIn({ style: 'currency', currency, minimumFractionDigits: 1 }),
     /** The numbers of a stored day in the user's calendar, in plain digits. */
     dateNumbers: (iso) => inPlainFigures(dayAt(iso)),
     /** The words in the dates that this app writes: each month with its number, and small words such as `de`. */
