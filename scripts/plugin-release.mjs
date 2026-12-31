@@ -87,7 +87,7 @@ function writeReleasePluginConfig(finalDir) {
     mcpServers: {
       thoughtknot: {
         command: '/bin/sh',
-        args: ['-c', 'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" exec node "$1"', '_', entry],
+        args: ['-c', 'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" exec node "$1" --plugin', '_', entry],
       },
     },
   };

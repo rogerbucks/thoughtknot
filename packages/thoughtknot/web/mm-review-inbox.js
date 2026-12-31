@@ -1811,6 +1811,20 @@
     return details;
   }
 
+  /** What others changed in notes that the user ticked is decided in the note itself, one change at a time (#3457). */
+  async function showChanges(card, { readChanges, openChange }) {
+    if (!readChanges) return;
+    const box = card.appendChild(mk('div', 'mm-rv-changes'));
+    box.hidden = true;
+    const { changes = [], count = 0 } = await readChanges().catch(() => ({}));
+    if (count === 0) return;
+    const b = mk('button', 'mm-icon-btn active', `Review ${count} ${count === 1 ? 'change' : 'changes'}`);
+    b.type = 'button';
+    b.onclick = () => openChange(changes[0]);
+    box.append(mk('span', 'mm-sub', 'Assistants made changes that wait for you.'), b);
+    box.hidden = false;
+  }
+
   function renderHeaderControls(card, summary, activeMode, activeGroupBy, opts) {
     const head = mk('div', 'mm-section-head');
     const titleWrap = mk('div');
@@ -2397,6 +2411,7 @@
     setAttr(card, 'tabindex', '0');
     setAttr(card, 'aria-label', 'Review Inbox');
     renderHeaderControls(card, summary, activeMode, activeGroupBy, opts);
+    void showChanges(card, opts);
     if (opts.semanticCheckStatus) {
       card.appendChild(mk('p', 'mm-sub mm-rv-omlx-status', String(opts.semanticCheckStatus)));
     }

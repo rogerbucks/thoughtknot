@@ -151,6 +151,21 @@ export function checkItems(studioDb, { noteId, items }, rawCtx) {
   }).result;
 }
 
+/**
+ * The user stands behind a note as it is now, inside an open transaction. One that is ticked still gets a new tick, so
+ * that Undo brings back what they stood behind before. The entry has both.
+ */
+export function checkAgain(db, noteId, rawCtx) {
+  const ctx = humanCtx(rawCtx);
+  const entry = newEntry('check', noteId);
+  const note = requireNote(db, noteId);
+  if (note.trust_status === 'official') {
+    saveCheck(db, ctx, note, { label: labelBefore(latestCheck(db, noteId)), verifiedAt: null, entry });
+  }
+  saveCheck(db, ctx, requireNote(db, noteId), { label: 'official', verifiedAt: ctx.now, entry });
+  return entry;
+}
+
 /** The items whose check came from this note's tick, and still stands. */
 export function listChecksOf(studioDb, noteId, db = studioDb.db) {
   const prefix = entryPrefix('check', noteId);

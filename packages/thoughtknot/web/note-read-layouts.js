@@ -2,7 +2,7 @@
 // a list, with all that belongs to them: a gallery and a main item with others beside it are only styles, a fold-out list
 // starts with every item closed, and a checklist does too and has a tick before each.
 
-import { FOLDED, placeFor } from './item-size.js';
+import { placeFor } from './item-size.js';
 import { dressCards } from './note-cards.js';
 import { canBeDone, isDone, isWorkedOut, setDone } from './note-done.js';
 import { isShownInWords } from './note-embed-line.js';
@@ -80,19 +80,22 @@ function drawCount(ctx, nodes, bar) {
 /** One line for something new, which stays there for the next one. */
 function drawAdd(ctx) {
   const { doc, local } = ctx;
+  // Each note keeps what is typed in it.
+  const drafts = (local.toDoDrafts ??= new Map());
+  const draft = `${ctx.coreBase()}/${local.activeContainerId}`;
   const box = mk(doc, 'input', 'tk-nm-input tk-done-add');
-  Object.assign(box, { type: 'text', placeholder: say('add'), autocomplete: 'off', value: local.toDoDraft ?? '' });
+  Object.assign(box, { type: 'text', placeholder: say('add'), autocomplete: 'off', value: drafts.get(draft) ?? '' });
   box.setAttribute('aria-label', say('add'));
   box.dataset.k = 'done-add';
   box.onclick = (ev) => ev?.stopPropagation?.();
-  box.oninput = () => (local.toDoDraft = box.value);
+  box.oninput = () => drafts.set(draft, box.value);
   box.onkeydown = (ev) => {
     const title = box.value.trim();
     if (ev.key !== 'Enter' || ev.isComposing || !title) return;
     ev.preventDefault();
     ev.stopPropagation();
     box.value = '';
-    local.toDoDraft = '';
+    drafts.delete(draft);
     let isAdded = false;
     const add = async () => {
       await ctx.addThing('create_element', { kind: 'note', title });
@@ -101,9 +104,9 @@ function drawAdd(ctx) {
     // The next one can be typed at once, so the new one is not chosen.
     void ctx.screen.run(add, { stays: true }).then(() => {
       if (isAdded) ctx.selectItem(null);
-      else if (!local.toDoDraft) {
+      else if (!drafts.get(draft)) {
         // What was typed is not lost with it.
-        local.toDoDraft = title;
+        drafts.set(draft, title);
         ctx.renderStage();
       }
       focusKey(ctx, 'done-add');
@@ -145,7 +148,7 @@ export function showReadLayouts(ctx) {
       (el) => !isShownInWords(el) && !el.classList.contains('is-folded'),
     );
   framesOf('main').forEach(dressMain);
-  for (const mode of FOLDED)
+  for (const mode of ['fold', 'checklist'])
     for (const frame of framesOf(mode)) {
       const bar = mk(doc, 'div', 'tk-read-bar');
       if (mode === 'checklist') dressChecklist(ctx, frame, bar);

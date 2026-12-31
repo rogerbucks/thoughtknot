@@ -333,3 +333,19 @@ test('what an area only lists shows in full again in another layout', async (t) 
   await show('flow');
   assert.equal(isShut(), false);
 });
+
+test('a tick that could not be saved says why', async (t) => {
+  const fx = await openIn(t, 'checklist');
+  await fx.tick('jobs');
+  const said = [];
+  const ctx = fx.ws.inner();
+  const { setStatus } = ctx;
+  ctx.setStatus = (words) => (said.push(words), setStatus?.(words));
+  fx.before = (method, path) => {
+    if (method !== 'GET' && !path.includes('/steps')) throw new Error('No connection');
+  };
+  await fx.tick('peas');
+  fx.before = null;
+  assert.match(said.join(), /No connection/);
+  assert.equal(ctx.local.fieldDrafts.size, 0);
+});

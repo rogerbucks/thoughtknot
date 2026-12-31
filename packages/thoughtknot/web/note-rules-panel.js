@@ -1,6 +1,7 @@
 // Where the filter and the colours of a note are set, in Options, and the chips that say what is on (#3346).
 
 import { NOT_A, isNumberKind, readValue } from './field-values.js';
+import { boxesText } from './note-box-sets.js';
 import { COLOURS, canMarkWords } from './note-colours.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
 import { datesText, fillDates, isDated } from './note-dates.js';
@@ -322,12 +323,12 @@ export function fillGroup(ctx, note, layout) {
   }
 }
 
-function chip(ctx, { tab, text, label, clear }) {
+function chip(ctx, { tab, text, label, clear, panel = 'options' }) {
   const { doc, ui, screen } = ctx;
   const box = mk(doc, 'span', 'tk-o-chip');
   const open = (el) => {
-    ui.showOptions(tab);
-    screen.panels.open('options', el);
+    if (panel === 'options') ui.showOptions(tab);
+    screen.panels.open(panel, el);
   };
   box.append(barButton(doc, { key: `chip-${tab}`, label: `${label}: ${text}. Change`, text, run: open }));
   if (clear)
@@ -365,6 +366,9 @@ export function renderChips(ctx, { activeNode: { id }, eff }) {
     const clear = isBoard ? null : { label: 'Stop grouping', run };
     chips.push(chip(ctx, { tab: 'group', label: isBoard ? 'Lanes' : 'Groups', text, clear }));
   }
+  // Which boxes there are is chosen with the layout.
+  if (group?.layout && group.layout === eff.layout_mode)
+    chips.push(chip(ctx, { tab: 'boxes', panel: 'layout', ...boxesText(group) }));
   const dates = isDated(eff.layout_mode) ? datesText(ctx, id, eff.layout_mode) : null;
   if (dates) chips.push(chip(ctx, { tab: 'group', label: 'Dates', text: dates }));
   const colours = coloursOf(ctx, id).filter((rule) => testOf(rule, []) && COLOURS[rule.colour]);

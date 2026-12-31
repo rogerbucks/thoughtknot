@@ -1,0 +1,234 @@
+// The Antigravity plugin, when there is a list of workspaces (#3553). Each message goes through the same door as those of
+// other assistants (space-router.mjs). Without a list the plugin works as before, on the one folder with notes.
+// It opens a workspace only for reading and saving notes: it never makes one, updates its format or writes the list.
+import fs from 'node:fs';
+import path from 'node:path';
+import { AppSettingsStore } from './app-settings.mjs';
+import { isWindowPass } from './app-window.mjs';
+import { createStudioMcpHandler } from './mcp-handlers.mjs';
+import { Refusal } from './schema.mjs';
+import { settingsForNew, toolsForNew } from './server-spaces.mjs';
+import { findConnection, spacesFor } from './space-access.mjs';
+import { CODE_KEY } from './space-files.mjs';
+import { appPlaces, readPluginSecret, requireAppKey } from './space-keys.mjs';
+import { SpaceListReader } from './space-list-reader.mjs';
+import { checkListNumber, listPath, rootOf } from './space-list.mjs';
+import { createSpaceRouter } from './space-router.mjs';
+import { openSpace, readSpaceNames } from './spaces.mjs';
+import { StudioSqliteCoordinator, resolveOptionalResearchKeyProvider } from './sqlite-mission-adapter.mjs';
+
+const CLOSE_AFTER_MS = 10 * 60 * 1000;
+const LOOK_EVERY_MS = 1000;
+
+const realPath = (dir) => {
+  try {
+    return fs.realpathSync(dir);
+  } catch {
+    return path.resolve(dir);
+  }
+};
+
+/** The workspaces that the plugin has open, and the door to them. */
+class PluginDoor {
+  constructor(app, options) {
+    this.app = app;
+    this.options = options;
+    this.scope = options.scope ?? null;
+    // A start with --vault or the environment setting can only narrow what the connection was given.
+    this.named = this.scope?.vaultRoot || options.vaultRoot || null;
+    this.closeAfterMs = options.closeAfterMs ?? CLOSE_AFTER_MS;
+    this.open = new Map();
+    this.hello = null;
+    this.reader = new SpaceListReader(app, (list) => {
+      for (const { space } of this.open.values()) checkListNumber(list, space.db, { mayNote: false });
+    });
+    this.names = { number: null, all: new Map() };
+    this.router = createSpaceRouter({
+      readList: () => this.reader.read(),
+      find: (list, secret) => this.find(list, secret),
+      nameOf: (entry) => this.nameOf(entry),
+      run: (entry, fn) => this.run(entry, fn),
+    });
+    this.given = this.whatIsGiven();
+    this.timer = setInterval(() => this.look(), options.lookEveryMs ?? LOOK_EVERY_MS);
+    this.timer.unref();
+  }
+
+  /** A plugin from the install shows the secret that the app put in place. When that is gone, it is nobody. */
+  secret() {
+    return this.scope?.isPlugin ? (readPluginSecret(this.app.configDir) ?? '') : null;
+  }
+
+  find(list, secret) {
+    const one = findConnection(list, secret);
+    if (!one || !this.named) return one;
+    const named = realPath(this.named);
+    const isNamed = (code) => {
+      const entry = list.spaces.find((space) => space.code === code);
+      return Boolean(entry) && realPath(rootOf(entry, this.app.spacesRoot)) === named;
+    };
+    return { ...one, spaces: one.spaces.filter(isNamed) };
+  }
+
+  nameOf({ code }) {
+    const list = this.reader.read();
+    if (this.names.number !== list.number) {
+      const appKey = requireAppKey(this.app.keyStore, list.appKeyId);
+      try {
+        this.names = { number: list.number, all: readSpaceNames(list, appKey) };
+      } finally {
+        appKey.fill(0);
+      }
+    }
+    return this.names.all.get(code) ?? 'A workspace without a name';
+  }
+
+  openOne(entry) {
+    const { app, options, scope } = this;
+    const { researchKeyProvider: keyProvider = null, researchKeyHex: keyHex = null, ...rest } = options;
+    const isExternal = Boolean(scope?.isExternal);
+    const readonly = Boolean(scope?.readOnly);
+    const root = rootOf(entry, app.spacesRoot);
+    let firstKeys = null;
+    if (entry.first) {
+      const env = isExternal ? { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' } : process.env;
+      firstKeys = resolveOptionalResearchKeyProvider({ keyProvider, keyHex, vaultRoot: root, env });
+      if (!firstKeys) throw new Refusal('unavailable', 'There is no key for the first workspace.');
+    }
+    const space = openSpace({ ...app, firstKeys, code: entry.code, readonly });
+    try {
+      const coordinator = new StudioSqliteCoordinator({
+        vaultRoot: root,
+        ownerRole: 'mcp',
+        keyProvider: { openDb: () => space.db },
+        readOnly: readonly,
+        disableMission: isExternal,
+      });
+      // The pass of the window is in the settings folder, so it has to be the one that the door looks in.
+      const settings = new AppSettingsStore({ configDir: app.configDir });
+      const own = entry.first
+        ? { settingsStore: settings }
+        : {
+            pageBase: `/s/${entry.code}`,
+            settingsStore: settingsForNew(settings),
+            getSetupStatus: () => ({ needsSetup: false, issues: [] }),
+          };
+      const ownScope = scope && { ...scope, vaultRoot: null };
+      const handler = createStudioMcpHandler({ ...rest, ...own, scope: ownScope, vaultRoot: root, coordinator });
+      const tools = entry.first ? handler : toolsForNew(handler);
+      return { space, handler, tools, restores: entry.restores, isGreeted: false, running: 0, usedAt: Date.now() };
+    } catch (err) {
+      space.close();
+      throw err;
+    }
+  }
+
+  async run(entry, fn) {
+    let one = this.open.get(entry.code);
+    if (one && one.restores !== entry.restores) {
+      this.drop(entry.code, one);
+      one = null;
+    }
+    if (!one) {
+      one = this.openOne(entry);
+      this.open.set(entry.code, one);
+    }
+    one.running += 1;
+    try {
+      // An assistant says who it is only once, and this workspace may have been opened after that.
+      if (this.hello && !one.isGreeted) await one.handler.handleRequest(this.hello);
+      one.isGreeted = true;
+      return await fn(one.tools);
+    } finally {
+      one.running -= 1;
+      one.usedAt = Date.now();
+      if (one.isLeaving && one.running === 0) this.shut(one);
+    }
+  }
+
+  shut(one) {
+    one.handler.close();
+    one.space.close();
+  }
+
+  /** Nobody new gets this one. A message that is being answered finishes first. */
+  drop(code, one) {
+    this.open.delete(code);
+    one.isLeaving = true;
+    if (one.running === 0) this.shut(one);
+  }
+
+  /** What decides which tools the assistant sees. */
+  whatIsGiven() {
+    try {
+      const list = this.reader.read();
+      const one = this.find(list, this.secret());
+      return JSON.stringify(one && [one.level, one.jobs, spacesFor(list, one).map(({ code, jobs }) => [code, jobs])]);
+    } catch (err) {
+      if (err instanceof Refusal) return null;
+      throw err;
+    }
+  }
+
+  /** Lets go of what isn't used, and at once of what another program wants to update, restore or archive. */
+  look() {
+    let list = null;
+    try {
+      list = this.reader.read();
+    } catch {
+      // Without a good list nothing stays open. The next message gets the answer.
+    }
+    for (const [code, one] of this.open) {
+      const entry = list?.spaces.find((space) => space.code === code);
+      const isOld = one.running === 0 && Date.now() - one.usedAt >= this.closeAfterMs;
+      if (isOld || entry?.state !== 'ready' || entry.restores !== one.restores) this.drop(code, one);
+    }
+    const given = this.whatIsGiven();
+    if (given === this.given) return;
+    this.given = given;
+    if (this.hello) this.options.onToolsChanged?.();
+  }
+
+  async handleRequest(msg) {
+    if (msg?.method === 'initialize') this.hello = msg;
+    const isWindow = ({ window_pass: pass }) => !this.scope?.isExternal && isWindowPass(this.app.configDir, pass);
+    return this.router(msg, { secret: this.secret(), isWindow });
+  }
+
+  close() {
+    clearInterval(this.timer);
+    for (const [code, one] of this.open) this.drop(code, one);
+  }
+}
+
+/** What the plugin starts. `app` says where the list is, for the tests. */
+export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
+  // The developer copy has its own folder for everything, and no list.
+  if (options.devMode || options.scope?.devMode) return createStudioMcpHandler(options);
+  let door = null;
+  let plain = null;
+  let hello = null;
+  /** Asked for each message, because the web app can make the list while the plugin runs. It never goes back. */
+  const current = () => {
+    if (door) return door;
+    if (!fs.existsSync(listPath(app.configDir))) {
+      plain ??= createStudioMcpHandler(options);
+      const db = plain.coordinator?.researchDb;
+      // Notes that were in a list need it. Without it nobody knows who may read them.
+      if (!db?.isOpen() || !db.meta()[CODE_KEY]) return plain;
+    }
+    plain?.close();
+    plain = null;
+    door = new PluginDoor(app, options);
+    door.hello = hello;
+    return door;
+  };
+  current();
+  return {
+    handleRequest(msg) {
+      if (msg?.method === 'initialize') hello = msg;
+      return current().handleRequest(msg);
+    },
+    close: () => (door ?? plain)?.close(),
+  };
+}
