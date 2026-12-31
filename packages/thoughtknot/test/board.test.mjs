@@ -84,6 +84,27 @@ test('letting go in a lane sets the field, also in an empty one, and Undo puts i
   assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
 });
 
+test('a board keeps its lanes once it was used, also with another field and after a value is cleared elsewhere', async (t) => {
+  const fx = await openBoard(t);
+  const { field } = await post(fx, '/fields', { name: 'Urgency', kind: 'choice', choices: [{ name: 'High' }] });
+  const set = (id, value) =>
+    post(fx, '/fields/values', {
+      changes: [{ node_id: id, expected_rev: fx.repo.getNode(id).rev, set: value }],
+    });
+  await set('seeds', { [field.id]: field.choices[0].id });
+  await fx.ws.load();
+  await rest();
+  await fx.drag('gate', fx.lane('Doing'));
+  await set('gate', { [fx.stage.id]: null });
+  fx.ws.inner().local.blankFields.clear();
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual(
+    fx.lanes().map(([name]) => name),
+    ['To do', 'Doing', 'Done', 'No Stage'],
+  );
+});
+
 test('an item that is put down in its own lane stays, also when the board is inside another note', async (t) => {
   const fx = await openBoard(t);
   await fx.ws.focusContainer('garden');

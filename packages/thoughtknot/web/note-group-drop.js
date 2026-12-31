@@ -6,7 +6,7 @@ import { boxOf } from './item-size.js';
 import { blanksOf, hasFormula, rawOf } from './note-fields-data.js';
 import { TAGS } from './note-groups.js';
 import { counted, saveMany, setOnMany } from './note-many.js';
-import { groupOf, groupedBy, groupsIn, itemsIn, saveOptions } from './note-options.js';
+import { groupOf, groupedBy, groupsIn, optionsOf, saveOptions } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { extractNodeTags } from './tags-ui.js';
 
@@ -85,12 +85,10 @@ function retag(ctx, what, group, isAdded) {
   return { say, run: () => saveMany(ctx, save, `${say}: done on ${counted(nodes.length)}.`) };
 }
 
-/** A board that chose its lanes by itself keeps them when the last value goes, also after it is opened again. */
-async function keepLanes(ctx, { from, nodes }, field) {
-  const isCleared = (node) => nodes.some((one) => one.id === node.id);
-  const isLast = itemsIn(ctx, from).every((node) => isCleared(node) || !rawOf(node, field));
-  if (field.kind === 'choice' && isLast && !groupOf(ctx, from))
-    await saveOptions(ctx, from, () => ({ lanes: field.id }));
+/** A board that chose its lanes by itself keeps them once it is used, also when the last value goes. */
+async function keepLanes(ctx, id, field) {
+  const isKept = groupOf(ctx, id) || optionsOf(ctx, id).lanes === field.id;
+  if (field.kind === 'choice' && !isKept) await saveOptions(ctx, id, () => ({ lanes: field.id }));
 }
 
 /** What letting go in a group does, in words. `run` is null when it can't go there, and then `say` tells why. */
@@ -107,12 +105,15 @@ export function dropInLane(ctx, what, { group }, isAdded) {
     const run = async () => {
       // An emptied field stays with its items, as when it is emptied by hand.
       for (const { id } of nodes) blanksOf(ctx, id).add(field.id);
-      await keepLanes(ctx, what, field);
+      await keepLanes(ctx, what.from, field);
       return setOnMany(ctx, nodes, field, () => null, `Cleared ${field.name} on ${how}.`);
     };
     return { say: `Clear ${field.name}`, run };
   }
   const valueFor = (node) => (field.kind === 'date' ? dateIn(rawOf(node, field), group.value) : group.value);
-  const run = () => setOnMany(ctx, nodes, field, valueFor, `Set ${field.name} to ${group.name} on ${how}.`);
+  const run = async () => {
+    await keepLanes(ctx, what.from, field);
+    return setOnMany(ctx, nodes, field, valueFor, `Set ${field.name} to ${group.name} on ${how}.`);
+  };
   return { say: `Set ${field.name} to ${group.name}`, run };
 }

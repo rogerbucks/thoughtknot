@@ -190,14 +190,14 @@ export function groupOf(ctx, id) {
 }
 
 /**
- * The lanes of a board that has none chosen: the first field with set choices that its items have, or else the one they
- * had until the last was cleared, or else their tags.
+ * The lanes of a board that has none chosen: the field that it had when something was put in another lane, or else the
+ * first one with set choices that its items have, or else their tags.
  */
 function usualLanes(ctx, id, nodes) {
   const isLanes = (f) => f.kind === 'choice' && !formulaOf(f);
   const field =
-    fieldsFor(ctx, nodes.filter(canHaveFields)).find(isLanes) ??
-    ctx.local.fields.find((f) => f.id === optionsOf(ctx, id).lanes && isLanes(f));
+    ctx.local.fields.find((f) => f.id === optionsOf(ctx, id).lanes && isLanes(f)) ??
+    fieldsFor(ctx, nodes.filter(canHaveFields)).find(isLanes);
   return { field: field ?? TAGS, part: null };
 }
 
@@ -429,4 +429,4 @@ export const setTotal = (ctx, id, field, kind) =>
   setOptions(ctx, id, ({ totals }) => ({ totals: { ...totals, [field]: kind } }));
 
 export const setGroup = (ctx, id, group) =>
-  setOptions(ctx, id, () => ({ group: group && { field: group.field.id, part: group.part ?? null } }));
+  setOptions(ctx, id, () => ({ lanes: null, group: group && { field: group.field.id, part: group.part ?? null } }));
