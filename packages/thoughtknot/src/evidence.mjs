@@ -44,7 +44,7 @@ function read(text) {
   let out = text
     .replace(/!?\[([^\][\n]*)\]\([^()\s]*\)/g, '$1')
     .replace(/^[ \t]*(?:>[ \t]?)*(?:(?:#{1,6}|[-*+]|\d{1,3}[.)])[ \t]+)?/gm, '')
-    .replace(/^\|.*\|[ \t]*$/gm, (row) => row.replaceAll('|', ' '))
+    .replace(/^\|.*\|[ \t]*$/gm, (row) => row.replaceAll('|', '\n'))
     .replace(/`([^`\n]+)`/g, '$1');
   for (let i = 0; i < 2; i += 1) for (const sign of MARKED) out = out.replace(sign, '$1');
   return out;
@@ -58,6 +58,8 @@ const plain = (text) =>
     .replace(/[“”„]/g, '"')
     .replace(/[‐‑–—]/g, '-')
     .replace(/\u00ad/g, '')
+    // Groups of three in one number, before a new line or cell becomes a space as well.
+    .replace(/(?<![\d.,])(\d{1,3})[ '](?=\d{3}(?!\d))/g, '$1,')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
@@ -66,13 +68,10 @@ const plain = (text) =>
 const JOINS = /^(?![\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}])[\p{L}\p{N}\p{M}]$/u;
 const isJoined = (a, b) => JOINS.test(a) && JOINS.test(b);
 
-/** Whether a number goes on across this place, as in "1,500", "1 500", "> 50" or "50%". */
+/** Whether a number goes on across this place, as in "1,500", "> 50" or "50%". An arrow before it is no part of it. */
 const isInNumber = (before, words, after) =>
-  (/^\d/.test(words) && /(?:\d[.,]|[<>≤≥±−] ?|-)$/.test(before)) ||
-  (/\d$/.test(words) && /^(?:[.,]\d| ?%)/.test(after)) ||
-  // Groups of three, with a space or an apostrophe between them.
-  (/^\d{3}(?!\d)/.test(words) && /(?<!\d)\d{1,3}[ ']$/.test(before)) ||
-  (/(?<!\d)\d{1,3}$/.test(words) && /^[ ']\d{3}(?!\d)/.test(after));
+  (/^\d/.test(words) && /(?:\d[.,]|(?<![-=])[<>≤≥±−] ?|-)$/.test(before)) ||
+  (/\d$/.test(words) && /^(?:[.,]\d| ?%)/.test(after));
 
 /** Whether these words stand in a text on their own. "500 a year" is not in "1,500 a year". */
 function says(text, words) {
