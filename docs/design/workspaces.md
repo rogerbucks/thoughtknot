@@ -202,7 +202,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. New tokens are in the list, with a new prefix,
   which older versions of the app don't read. Each has the topics that it may read and a last day.
 - **"Tokens from before" is one line in the list too.** It has the first workspace, stays untrusted, and can be turned off. The list
-  marks the tokens that were there at the update, because those can still propose notes without a card. Whether that ends is settled before step 9. After the list is made
+  marks the tokens that were there at the update, because those can still propose notes without a card, until the user chooses for each one. They are
+  asked for that choice when workspaces are turned on. After the list is made
   again the line is off, so none of them works.
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
   other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", in the first workspace too. Review doesn't say yet that it can read another one.

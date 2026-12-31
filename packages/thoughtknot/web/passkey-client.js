@@ -46,6 +46,13 @@
     couldNotCreate: 'Could not create passkey.',
     signInCancelled: 'Sign-in cancelled.',
     invalidCode: 'Invalid access code.',
+    provePasskey: 'First show that it is you, with a passkey that you have already.',
+    proveCode: 'Type the access code of ThoughtKnot to show that it is you.',
+    accessCode: 'Access code',
+    goOn: 'Go on',
+    makeIt: 'Save the new passkey',
+    nowNew: 'Thank you. Now save the new one.',
+    notChanged: 'Nothing was changed.',
   });
 
   let conditionalAbort = null;
@@ -308,10 +315,93 @@
     }
   }
 
-  async function registerPasskey({ apiCall, name = '' }) {
+  /**
+   * Changing the passkeys asks who it is. `run(proof)` makes the change. `box` is where the access code is typed when
+   * there is no passkey to ask for, or it was not taken. Null when the user stopped.
+   */
+  async function provingIt(box, { apiCall, notify, action, id, name }, run) {
+    const doc = box.ownerDocument;
+    const { again } = await apiCall('/api/host/passkeys/again', { method: 'POST', body: { action, id, name } });
+    let why = say('proveCode');
+    if (again) {
+      notify(say('provePasskey'));
+      const proof = await answerAgain(again);
+      if (proof) {
+        try {
+          return await run(proof, true);
+        } catch (err) {
+          if (err.status !== 403) throw err;
+          why = err.message;
+        }
+      }
+    }
+    for (;;) {
+      notify(why);
+      const secret = await typedCode(doc, box);
+      if (secret === null) return null;
+      try {
+        return await run({ secret }, false);
+      } catch (err) {
+        if (err.status !== 403) throw err;
+        why = err.message;
+      }
+    }
+  }
+
+  function typedCode(doc, box) {
+    return new Promise((resolve) => {
+      const form = mk(doc, 'form', 'passkey-rename-row');
+      const code = mk(doc, 'input');
+      Object.assign(code, { type: 'password', autocomplete: 'current-password', required: true });
+      code.setAttribute('aria-label', say('accessCode'));
+      code.placeholder = say('accessCode');
+      const go = mk(doc, 'button', 'btn-tiny btn-primary mm-icon-btn', say('goOn'));
+      go.type = 'submit';
+      const stop = mk(doc, 'button', 'btn-tiny mm-icon-btn', say('cancel'));
+      stop.type = 'button';
+      const end = (answer) => {
+        form.remove();
+        resolve(answer);
+      };
+      form.onsubmit = (ev) => {
+        ev.preventDefault();
+        end(code.value);
+      };
+      stop.onclick = () => end(null);
+      form.append(code, go, stop);
+      box.append(form);
+      code.focus();
+    });
+  }
+
+  /** A browser makes a passkey only right after a click, and the first passkey took that one. */
+  function waitForClick(doc, box) {
+    return new Promise((resolve) => {
+      const make = mk(doc, 'button', 'btn-primary mm-icon-btn', say('makeIt'));
+      make.type = 'button';
+      make.onclick = () => {
+        make.remove();
+        resolve();
+      };
+      box.append(make);
+      make.focus();
+    });
+  }
+
+  async function registerPasskey({ apiCall, box, notify = () => {}, name = '' }) {
     const caps = await getPasskeyCapabilities();
     if (!caps.supported) throw new Error(say('notSupported'));
-    const payload = await apiCall('/api/host/passkeys/register/options', { method: 'POST', body: {} });
+    let hasAsked = false;
+    const payload = await provingIt(box, { apiCall, notify, action: 'add' }, (proof, isPasskey) => {
+      hasAsked = isPasskey;
+      return apiCall('/api/host/passkeys/register/options', { method: 'POST', body: { proof } });
+    });
+    if (!payload) return { cancelled: true };
+    if (hasAsked) {
+      notify(say('nowNew'));
+      await waitForClick(box.ownerDocument, box);
+    }
+    notify(say('followYourBrowser'));
     const publicKey = parseCreationOptions(payload.options);
     const serverRpId = (publicKey.rp && publicKey.rp.id) || (payload.options.rp && payload.options.rp.id);
     let cred;
@@ -348,7 +438,12 @@
     }
   }
 
-  function renderCredentialRow(doc, cred, { apiCall, reload, notify }) {
+  function renderCredentialRow(doc, cred, { apiCall, reload, notify, box }) {
+    const url = `/api/host/passkeys/${encodeURIComponent(cred.id)}`;
+    const change = (about, method) =>
+      provingIt(box, { apiCall, notify, id: cred.id, ...about }, (proof) =>
+        apiCall(url, { method, body: { ...(about.name ? { name: about.name } : {}), proof } }),
+      );
     const row = mk(doc, 'div', 'passkey-row');
     const main = mk(doc, 'div', 'passkey-row-main');
     const head = mk(doc, 'div', 'passkey-row-head');
@@ -394,10 +489,11 @@
         if (!nextName) return;
         saveBtn.disabled = true;
         try {
-          await apiCall(`/api/host/passkeys/${encodeURIComponent(cred.id)}`, {
-            method: 'PUT',
-            body: { name: nextName },
-          });
+          if (!(await change({ action: 'rename', name: nextName }, 'PUT'))) {
+            notify(say('notChanged'));
+            saveBtn.disabled = false;
+            return;
+          }
           notify(say('renamedPasskey', { nextName }));
           await reload();
         } catch (err) {
@@ -413,7 +509,12 @@
     delBtn.onclick = async () => {
       delBtn.disabled = true;
       try {
-        const res = await apiCall(`/api/host/passkeys/${encodeURIComponent(cred.id)}`, { method: 'DELETE' });
+        const res = await change({ action: 'remove' }, 'DELETE');
+        if (!res) {
+          notify(say('notChanged'));
+          delBtn.disabled = false;
+          return;
+        }
         notify(say('passkeyRemoved'));
         await signalAllAcceptedCredentialsSafe(res.rpId, res.userId, res.remainingIds || []);
         await reload(false);
@@ -435,8 +536,10 @@
       msgEl.textContent = text || '';
       if (typeof onStatus === 'function') onStatus(text);
     };
+    const box = mk(doc, 'div', 'passkey-prove');
     const load = async (syncSignal = true) => {
       container.textContent = '';
+      box.textContent = '';
       const caps = await getPasskeyCapabilities();
       let data;
       try {
@@ -460,9 +563,8 @@
       }
       addBtn.onclick = async () => {
         addBtn.disabled = true;
-        notify(say('followYourBrowser'));
         try {
-          const out = await registerPasskey({ apiCall });
+          const out = await registerPasskey({ apiCall, box, notify });
           if (out && out.cancelled) {
             notify(say('passkeySetupCancelled'));
           } else {
@@ -484,11 +586,11 @@
         listWrap.appendChild(mk(doc, 'p', 'muted', say('noPasskeysRegistered')));
       } else {
         for (const cred of list)
-          listWrap.appendChild(renderCredentialRow(doc, cred, { apiCall, reload: load, notify }));
+          listWrap.appendChild(renderCredentialRow(doc, cred, { apiCall, reload: load, notify, box }));
       }
       container.appendChild(listWrap);
       msgEl.textContent = '';
-      container.appendChild(msgEl);
+      container.append(msgEl, box);
       if (syncSignal && data.rpId && data.userId) {
         void signalAllAcceptedCredentialsSafe(
           data.rpId,

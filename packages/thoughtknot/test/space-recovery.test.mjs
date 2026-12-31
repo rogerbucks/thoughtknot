@@ -111,7 +111,7 @@ test('only a passkey shows it, and it counts as saved once a part of it was type
 
   const device = createVirtualP256Authenticator();
   const about = { origin: base, rpId: 'localhost' };
-  const wanted = (await ask('/api/host/passkeys/register/options', {})).json;
+  const wanted = (await ask('/api/host/passkeys/register/options', { proof: { secret: ACCESS_CODE } })).json;
   const response = device.register({ challenge: wanted.options.challenge, ...about });
   await ask('/api/host/passkeys/register/verify', { challengeId: wanted.challengeId, response });
   await signIn();

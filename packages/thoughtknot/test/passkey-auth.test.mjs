@@ -133,7 +133,7 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
       method: 'POST',
       url: '/api/host/passkeys/register/options',
       headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
-      body: {},
+      body: { proof: { secret: accessSecret } },
     });
     assert.equal(regOptsRes.status, 200);
     const regOpts = regOptsRes.json();
@@ -180,7 +180,7 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
       method: 'PUT',
       url: `/api/host/passkeys/${encodeURIComponent(auth.credentialIdB64)}`,
       headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
-      body: { name: 'Laptop 1Password' },
+      body: { name: 'Laptop 1Password', proof: { secret: accessSecret } },
     });
     assert.equal(renRes.status, 200);
     assert.equal(renRes.json().name, 'Laptop 1Password');
@@ -235,7 +235,8 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
     const delRes = await dispatchHttp(server, {
       method: 'DELETE',
       url: `/api/host/passkeys/${encodeURIComponent(auth.credentialIdB64)}`,
-      headers: { cookie, 'x-thoughtknot-csrf': csrf },
+      headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
+      body: { proof: { secret: accessSecret } },
     });
     assert.equal(delRes.status, 200);
     assert.deepEqual(delRes.json(), {
@@ -328,4 +329,57 @@ test('UI parity and guards: / and /app ship native <dialog> passkey flows, zero 
   }
   const clientText = fs.readFileSync(path.join(WEB_DIR, 'passkey-client.js'), 'utf8');
   assert.equal(/\b(innerHTML|outerHTML|insertAdjacentHTML|eval)\s*[=(]/.test(clientText), false);
+});
+
+test('changing the passkeys asks who it is, and an answer is good for that change alone', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-pk-again-'));
+  const [vaultRoot, configDir] = [path.join(home, 'vault'), path.join(home, 'config')];
+  const { server, accessSecret } = createStudioServer({ vaultRoot, configDir, autoLockMs: 0 });
+  t.after(async () => {
+    await new Promise((done) => server.close(done));
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  let headers = { 'content-type': 'application/json' };
+  const ask = async (url, body, method = 'POST') => {
+    const res = await dispatchHttp(server, { method, url, headers, body });
+    return { status: res.status, json: res.json(), cookie: res.headers['set-cookie'] };
+  };
+  const signIn = async () => {
+    headers = { 'content-type': 'application/json' };
+    const { json, cookie } = await ask('/api/auth/login', { secret: accessSecret });
+    headers = { ...headers, cookie: String(cookie).split(';')[0], 'x-thoughtknot-csrf': json.csrf };
+  };
+  const at = '/api/host/passkeys';
+  const about = { origin: 'http://localhost:8787', rpId: 'localhost' };
+  const question = async (body) => (await ask(`${at}/again`, body)).json.again;
+  const sign = (device, { challengeId, options }) => ({
+    challengeId,
+    response: device.assert({ challenge: options.challenge, ...about }),
+  });
+  const add = async (device, proof) => {
+    const wanted = await ask(`${at}/register/options`, { proof });
+    if (wanted.status !== 200) return wanted.json.code;
+    const response = device.register({ challenge: wanted.json.options.challenge, ...about });
+    return (await ask(`${at}/register/verify`, { challengeId: wanted.json.challengeId, response })).status;
+  };
+  const [mine, second, strange] = [1, 2, 3].map(() => createVirtualP256Authenticator());
+  const mineAt = `${at}/${encodeURIComponent(mine.credentialIdB64)}`;
+
+  await signIn();
+  assert.equal(await question({ action: 'add' }), null, 'the first one can only ask for the code');
+  for (const proof of [undefined, {}, { secret: 'wrong' }]) assert.equal(await add(strange, proof), 'ask_again');
+  assert.equal(await add(mine, { secret: accessSecret }), 200);
+
+  await signIn();
+  const forName = await question({ action: 'rename', id: mine.credentialIdB64, name: 'Mine' });
+  assert.equal(await add(strange, sign(mine, forName)), 'ask_again', 'an answer for a name adds nothing');
+  assert.equal((await ask(mineAt, {}, 'DELETE')).json.code, 'ask_again');
+  assert.equal((await ask(mineAt, { name: 'Theirs' }, 'PUT')).json.code, 'ask_again');
+  const again = await question({ action: 'rename', id: mine.credentialIdB64, name: 'Mine' });
+  assert.equal((await ask(mineAt, { name: 'Theirs', proof: sign(mine, again) }, 'PUT')).json.code, 'ask_again');
+  assert.equal(await add(second, sign(mine, await question({ action: 'add' }))), 200);
+  const gone = await question({ action: 'remove', id: mine.credentialIdB64 });
+  assert.equal((await ask(mineAt, { proof: sign(second, gone) }, 'DELETE')).json.code, 'ask_again', 'it is new');
+  const really = await question({ action: 'remove', id: mine.credentialIdB64 });
+  assert.equal((await ask(mineAt, { proof: sign(mine, really) }, 'DELETE')).status, 200);
 });

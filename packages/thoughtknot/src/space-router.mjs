@@ -38,8 +38,7 @@ function answerFor(connection, entry, kind) {
 const needsOkay = (jobs) => Object.assign(new Refusal('forbidden', NEEDS_OK), { jobs });
 
 /**
- * A token that could propose notes at the update still can, in the first workspace, until there are "Ask me" cards
- * (step 6). Not when the user set anything for writing since, and never for another kind of work.
+ * A token that could propose notes at the update still can, in the first workspace, until the user chooses for it. Not when the user set anything for writing since, and never for another kind of work.
  */
 const stillProposes = (connection, entry, asked) =>
   connection.mayPropose === true &&

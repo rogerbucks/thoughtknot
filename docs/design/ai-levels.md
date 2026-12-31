@@ -77,6 +77,7 @@ As built with workspaces (#3553, step 6), for an AI that works through a connect
 - The AI gets "This needs the user's OK", and asks again itself. Nothing is saved until then, so no change waits beside a note.
   What it writes after the OK follows the workflow of the workspace.
 - The card is in the window with all workspaces, in the browser. The OK is kept in the sealed list, and ends by itself.
+- It ends too when the AI's level changes, or when it loses the workspace.
 - **An OK covers the kind of work on the card and this AI,** not more. `jobsToAsk()` says which.
 - The card doesn't show words that the AI chose as if the app said them. More than three open cards from one AI become one.
 
@@ -128,7 +129,8 @@ that only goes up, so an older copy can't bring a level back.
 - The line "Connections without a secret" becomes trusted, because the Antigravity plugin uses it today. **So does any other
   program on this Mac that connects without one,** until each has its own secret. The app says this beside the line.
 - Today's outside connections become untrusted, with the topics they have.
-- **Those tokens can still propose notes in the first workspace** until the "Ask me" cards are there (workspaces, step 6). What
+- **Those tokens can still propose notes in the first workspace** until the user has chosen for each one. The app asks when
+  workspaces are turned on. They get no finance and nothing of another workspace. What
   they propose is saved as not checked, as today. This is for writing only, never tables, upkeep or finance. A token that is
   made or changed after the update starts at "Ask me" like any other. So does one where the user set anything for writing.
 - **Finance starts at "Ask me" for trusted AI.** The app asks once, at the update, for each AI that is there. Until it is answered,

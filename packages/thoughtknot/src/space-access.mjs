@@ -238,7 +238,8 @@ export const withSpaceTakenFromAll = (list, code) =>
 
 export function withLevel(list, id, level) {
   if (!isLevel(level)) throw new Refusal('schema', 'Pick how far you trust it.');
-  return changeOne(list, id, (one) => {
+  // What the user said yes to on a card was said to an assistant that they trusted as before.
+  return changeOne(list, id, ({ okays: _okays, ...one }) => {
     if (one.kind === 'outside' && level !== 'untrusted') {
       throw new Refusal('precondition', 'Tokens from before stay untrusted. Make a new one instead.');
     }

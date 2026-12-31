@@ -159,7 +159,7 @@ test('the passkey answers one question once, and one that was just added does no
   const { base, ask, signIn, a } = await start(t);
   const device = createVirtualP256Authenticator();
   const sign = ({ options }) => device.assert({ challenge: options.challenge, origin: base, rpId: 'localhost' });
-  const wanted = await ask('/api/host/passkeys/register/options', {});
+  const wanted = await ask('/api/host/passkeys/register/options', { proof: { secret: ACCESS_CODE } });
   const response = device.register({ challenge: wanted.json.options.challenge, origin: base, rpId: 'localhost' });
   const added = await ask('/api/host/passkeys/register/verify', { challengeId: wanted.json.challengeId, response });
   assert.equal(added.status, 200, JSON.stringify(added.json));
