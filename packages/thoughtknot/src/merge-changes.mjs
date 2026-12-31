@@ -57,12 +57,15 @@ function holds(long, short) {
   return at === short.length;
 }
 
-/** A piece that was there once in each version is not there twice, as when both moved it to another place. */
-function onlyOnce(list, all, keyOf, isFree = () => false) {
-  const isRepeated = (one) => new Set(one.map(keyOf)).size < one.length;
-  if (all.some((one) => isRepeated(one))) return list;
+/**
+ * A piece that both moved to another place is not there twice. It was there once from the start, and still is in each
+ * version. Any other piece stays, because two writers can each add the same words in places of their own.
+ */
+function onlyOnce(list, all, keyOf) {
+  const [base, theirs, mine] = all.map((one) => Map.groupBy(one, keyOf));
+  const isMoved = (key) => [base, theirs, mine].every((one) => one.get(key)?.length === 1);
   const seen = new Set();
-  return list.filter((one) => isFree(one) || (!seen.has(keyOf(one)) && seen.add(keyOf(one))));
+  return list.filter((one) => !isMoved(keyOf(one)) || (!seen.has(keyOf(one)) && seen.add(keyOf(one))));
 }
 
 /** Merges two lists that are given with a key for each piece. `clash` says what stays when a stretch was changed twice. */
@@ -104,9 +107,9 @@ function mergeText(base, theirs, mine, note) {
     return part.theirs;
   });
   if (!list) return null;
-  const words = Object.values(all).map((one) => one.filter((text) => text.trim()));
   // An empty line can be there any number of times.
-  const kept = onlyOnce(list, words, asParagraph, (one) => !one.trim());
+  const words = Object.values(all).map((one) => one.filter((text) => text.trim()));
+  const kept = onlyOnce(list, words, asParagraph);
   // One that was last can now be in the middle.
   return kept.map((one, i) => (i < kept.length - 1 && !one.endsWith('\n') ? `${one}\n` : one)).join('');
 }
@@ -180,7 +183,11 @@ function mergeValue(base, theirs, mine, path, clashes) {
       note({ stands: part.theirs, other: part.mine, base: part.base, at: part.at });
       return part.theirs;
     });
-    if (list) return onlyOnce(list, three, canonicalJson);
+    // A tag is on or off, also when both added it.
+    if (list && path.at(-1) === 'tags') return [...new Set(list)];
+    // In a row of cells the place of each one counts, so none is taken out while the row is as long as it was.
+    const isAsLong = three.every((one) => one.length === list?.length);
+    if (list) return isAsLong ? list : onlyOnce(list, three, canonicalJson);
   }
   const said = (one) => (one === GONE ? null : one);
   note({ stands: said(theirs), other: said(mine), base: said(base) });

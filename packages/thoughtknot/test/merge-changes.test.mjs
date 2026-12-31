@@ -51,12 +51,26 @@ test('a text that is too long to compare is never replaced', () => {
   assert.equal(clashes[0][2], long('c'));
 });
 
-test('what both added or moved is there once', () => {
+test('what both added in one place, or moved, is there once', () => {
   assert.deepEqual(merge('One.', 'One.\nMulch.', 'One.\nMulch.\nTie up.'), ['One.\nMulch.\nTie up.', []]);
   assert.deepEqual(merge(['x'], ['x', 'red'], ['x', 'red', 'big']), [['x', 'red', 'big'], []]);
-  assert.deepEqual(merge(['x'], ['x', 'red', 'old'], ['x', 'big', 'red']), [['x', 'red', 'old', 'big'], []]);
+  const tags = (...of) => ({ tags: of });
+  assert.deepEqual(merge(tags('x'), tags('x', 'red', 'old'), tags('x', 'big', 'red')), [
+    tags('x', 'red', 'old', 'big'),
+    [],
+  ]);
   const [moved] = merge('A.\nB.\nC.\nD.', 'B.\nA.\nC.\nD.', 'B.\nC.\nD.\nA.');
   assert.deepEqual(moved.split('\n').toSorted(), ['A.', 'B.', 'C.', 'D.']);
+});
+
+test('the same words that two writers put in places of their own are all kept', () => {
+  assert.deepEqual(merge(['no', 'maybe'], ['yes', 'maybe'], ['no', 'yes']), [['yes', 'yes'], []]);
+  const days = '# Mon\n\n# Tue\n\nEnd\n';
+  const [plan] = merge(days, days.replace('# Mon\n', '# Mon\n- Water\n'), days.replace('# Tue\n', '# Tue\n- Water\n'));
+  assert.equal(plan, '# Mon\n- Water\n\n# Tue\n- Water\n\nEnd\n');
+  const code = (after) => `${after}\n~~~\nx of ${after}\n~~~\n`;
+  const [two] = merge('A\nB\nC\n', `${code('A')}B\nC\n`, `A\n${code('B')}C\n`);
+  assert.equal(two, `${code('A')}${code('B')}C\n`);
 });
 
 test('things with an id are followed by it', () => {

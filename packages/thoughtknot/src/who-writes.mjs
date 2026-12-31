@@ -119,7 +119,8 @@ export function takeStarts(tool, args) {
   const all = Array.isArray(args.records) ? null : args.started_from;
   const take = (one, id = one.id) => {
     const { started_from: said, [SEEN]: seen, ...rest } = one;
-    const rev = [said, seen, revInEtag(one.etag), all].find(isVersion) ?? null;
+    // What was said on purpose counts before what came along with a copy of the record.
+    const rev = [said, all, seen, revInEtag(one.etag)].find(isVersion) ?? null;
     for (const name of [id, one.id]) if (name !== undefined && name !== null) starts.set(String(name).trim(), rev);
     return rest;
   };

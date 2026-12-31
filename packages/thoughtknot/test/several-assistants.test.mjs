@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
+import { emptyBin } from '../src/core-repo-bin-empty.mjs';
+import { listBin } from '../src/core-repo-bin-lists.mjs';
+import { createField, deleteField } from '../src/core-repo-fields.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { undoStep } from '../src/core-repo-undo.mjs';
 import { compactRevisions, purgeNodes } from '../src/core-revisions.mjs';
@@ -216,7 +219,13 @@ test('no way around it: another id beside the record, an older version, or half 
   assert.match((await v.b.tool('app_restore', { versionId, started_from: from })).content[0].text, /Read it again/);
   assert.equal(noteOf(v), 'Newer');
   const { current_version: now } = await v.b.read('roses');
-  await v.b.says('app_restore', { versionId, started_from: now });
+  // What is said on purpose counts before the version that came along with a copy of the record.
+  const copied = { ...record, note: 'Again', rev: 100, current_version: from };
+  await v.b.says('app_save', { collection: 'items', record: copied, started_from: now });
+  assert.equal(noteOf(v), 'Again');
+  assert.equal(v.clashes().length, 0);
+  const { current_version: last } = await v.b.read('roses');
+  await v.b.says('app_restore', { versionId, started_from: last });
   assert.equal(noteOf(v), NOTE);
   const list = { collection: 'items', records: [{ id: 'new', name: 'New', topic: 'garden' }, record] };
   assert.equal((await v.b.tool('propose_record', list)).isError, true);
@@ -258,7 +267,7 @@ test('the history has what was saved, and the versions name only what the assist
 
 test('a tool that replaces a list leaves what another assistant put there', async (t) => {
   const v = await openVault(t);
-  for (const id of ['one', 'two', 'three'])
+  for (const id of ['one', 'two', 'three', 'four'])
     v.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'g' });
   v.repo.createNode({ id: 'bed', role: 'container', kind: 'note', title: 'Bed', topic: 'g' });
   const put = (who, ids, more) =>
@@ -268,6 +277,49 @@ test('a tool that replaces a list leaves what another assistant put there', asyn
   await put(v.a, ['one'], { mode: 'replace_ai_only' });
   const inside = v.db.prepare("SELECT child_id FROM placements WHERE parent_id = 'bed' AND deleted_at IS NULL").pluck();
   assert.deepEqual(inside.all().toSorted(), ['one', 'three']);
+  // Another job of the same assistant can be going on at the same time. One from days ago is over.
+  await put(v.a, ['four'], { change_job: 'Spring' });
+  await put(v.a, ['one'], { mode: 'replace_ai_only', change_job: 'Autumn' });
+  assert.deepEqual(inside.all().toSorted(), ['four', 'one', 'three']);
+  v.db.prepare("UPDATE revisions SET recorded_at = '2026-01-01T00:00:00.000Z' WHERE table_name = 'placements'").run();
+  await put(v.a, ['one'], { mode: 'replace_ai_only', change_job: 'Autumn' });
+  assert.deepEqual(inside.all().toSorted(), ['one', 'three']);
+});
+
+test('a page keeps the blocks of another assistant, and says so', async (t) => {
+  const v = await openVault(t);
+  await v.a.says('propose_note', { id: 'tulips', topic: 'garden', name: 'Tulips', note: 'Red.' });
+  const page = (who, id, more) =>
+    who.says('propose_page', {
+      id: 'plan',
+      topic: 'garden',
+      title: 'Plan',
+      placements: [{ store: 'items', id }],
+      ...more,
+    });
+  await page(v.a, 'roses');
+  const { current_version: from } = await v.b.read('plan', 'pages');
+  assert.match(await page(v.b, 'tulips', { started_from: from }), /Left in place: 1 block/);
+  const blocks = v.store.list('research', 'placements').filter((one) => JSON.stringify(one).includes('plan'));
+  assert.equal(blocks.length, 2);
+});
+
+test('a field that is removed for good takes the other version of its value with it', async (t) => {
+  const v = await openVault(t);
+  const me = { actorKind: 'human', source: 'user' };
+  const field = createField(v.research, { name: 'Soil', kind: 'text' }, me);
+  const row = v.repo.getNode('roses');
+  const give = (who, value) => {
+    const patch = { properties_json: { ...JSON.parse(row.properties_json), Soil: value } };
+    const body = { expected_rev: row.rev, patch };
+    return who.says('core_request', { method: 'PATCH', path: '/nodes/roses', body });
+  };
+  await give(v.a, 'Walnut');
+  await give(v.b, 'Hazel');
+  assert.equal(v.clashes().length, 1);
+  deleteField(v.research, field.id, me);
+  emptyBin(v.research, { asAt: listBin(v.research).as_at, zoneDir: os.tmpdir(), blobsDir: os.tmpdir() });
+  assert.equal(v.clashes().length, 0);
 });
 
 test('a note that is removed for good leaves nothing of a clash', async (t) => {

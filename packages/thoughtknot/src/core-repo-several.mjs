@@ -170,16 +170,23 @@ export function savedAs(given, id, read) {
   return now && merged.size > 0 ? now : given;
 }
 
-/** Whether another assistant, or another job, put this here. A tool that replaces a whole list leaves those alone. */
+const A_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether another assistant put this here, or another job of the same one in the last day, which can still be going on.
+ * A tool that replaces a whole list leaves those alone.
+ */
 export function isOthersPlace(db, id) {
   const who = whoWrites();
   if (who.kind !== 'assistant') return false;
   const put = db
     .prepare(
-      `SELECT agent_name, job FROM revisions WHERE table_name = 'placements' AND record_id = ? AND op = 'insert'
+      `SELECT agent_name, job, recorded_at FROM revisions WHERE table_name = 'placements' AND record_id = ? AND op = 'insert'
          AND actor_kind = 'ai' ORDER BY rev_id DESC LIMIT 1`,
     )
     .get(id);
   const differs = (a, b) => (a ?? null) !== null && a !== (b ?? null);
-  return Boolean(put) && (differs(put.agent_name, who.name) || differs(put.job, who.job));
+  if (!put) return false;
+  const isRecent = Date.now() - Date.parse(put.recorded_at) < A_DAY;
+  return differs(put.agent_name, who.name) || (isRecent && differs(put.job, who.job));
 }

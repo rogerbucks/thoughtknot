@@ -129,15 +129,18 @@ function syncPagePlacements(pageId, topic, ordered, ctx) {
   }
 
   const removedPlacementIds = [];
+  const leftPlacementIds = [];
   const db = ctx.coordinator?.researchDb?.db;
   const isOthers = (id) => Boolean(db) && isOthersPlace(db, id);
   for (const oldPl of existingPlacements) {
-    if (!keptIds.has(oldPl.id) && !isOthers(oldPl.id)) {
+    if (keptIds.has(oldPl.id)) continue;
+    if (isOthers(oldPl.id)) leftPlacementIds.push(oldPl.id);
+    else {
       ctx.store.delete(ZONE, 'placements', oldPl.id, { actorKind: 'ai' });
       removedPlacementIds.push(oldPl.id);
     }
   }
-  return { savedPlacements, removedPlacementIds };
+  return { savedPlacements, removedPlacementIds, leftPlacementIds };
 }
 
 function normalizePlacementRequests(rawPlacements, allowedRead) {
@@ -196,7 +199,7 @@ async function validateTargetsExist(ordered, liveMissionSet, ctx) {
   }
 }
 
-function formatProposalText(page, placements, action, removedCount) {
+function formatProposalText(page, placements, action, removedCount, leftCount) {
   const verb = action === 'update' ? 'Updated' : 'Proposed';
   const lines = [
     `${verb} page pages/${page.id} ("${page.title}", preset=${page.preset_id}, topic=${page.topic}, trust_status="not checked") with ${placements.length} ordered placement(s)${removedCount ? ` (removed ${removedCount} stale)` : ''}.`,
@@ -205,6 +208,10 @@ function formatProposalText(page, placements, action, removedCount) {
     const sec = p.section ? ` [${p.section}]` : '';
     lines.push(`- ${p.at}.${sec} ${p.el.c}/${p.el.id}`);
   }
+  if (leftCount > 0)
+    lines.push(
+      `Left in place: ${leftCount} block(s) that another assistant, or another job in the last day, put there.`,
+    );
   return lines.join('\n');
 }
 
@@ -255,7 +262,7 @@ async function handleProposePage(id, args, ctx) {
   };
   const savedPage = ctx.store.save({ zone: ZONE, collection: 'pages', id: pageId, record: pageRecord, source: 'ai' });
 
-  const { savedPlacements, removedPlacementIds } = syncPagePlacements(pageId, topic, ordered, ctx);
+  const { savedPlacements, removedPlacementIds, leftPlacementIds } = syncPagePlacements(pageId, topic, ordered, ctx);
 
   const action = existingPage ? 'update' : 'create';
   if (typeof ctx.recordJournal === 'function') {
@@ -269,7 +276,8 @@ async function handleProposePage(id, args, ctx) {
     });
   }
 
-  return okRes(id, formatProposalText(savedPage.record, savedPlacements, action, removedPlacementIds.length), {
+  const counts = [removedPlacementIds.length, leftPlacementIds.length];
+  return okRes(id, formatProposalText(savedPage.record, savedPlacements, action, ...counts), {
     zone: ZONE,
     action,
     topic,
@@ -280,6 +288,7 @@ async function handleProposePage(id, args, ctx) {
     page: savedPage.record,
     placements: savedPlacements,
     removedPlacementIds,
+    leftPlacementIds,
   });
 }
 
