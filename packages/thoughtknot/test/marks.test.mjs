@@ -194,6 +194,46 @@ test('an assistant can read highlights, and can not change them', async (t) => {
   assert.deepEqual([revisions(fx), (await marks(fx)).length], [count, 1]);
 });
 
+test('words that went behind a lock, or are gone, are not given to an assistant', async (t) => {
+  const block = (text, more) => ({ type: 'rich_text', text, ...more });
+  const text = 'The gate code is 1234.';
+  const fx = await start(t, { blocks: [block('Intro.'), block(text)] });
+  await save(fx, { add: [add('1234', { text, part: 'b1' })] });
+  const asked = async () => (await fx.assistant(`${HERE}/marks`)).marks.map((mark) => mark.words);
+  const put = (blocks) =>
+    fx.db.db.prepare('UPDATE nodes SET content_json = ? WHERE id = ?').run(JSON.stringify({ blocks }), 'diary');
+  assert.deepEqual(await asked(), ['1234']);
+  put([block('Intro.'), block('The gate has no code.')]);
+  assert.deepEqual(await asked(), []);
+  assert.equal((await marks(fx)).length, 1, 'the user can still place it');
+  for (const blocks of [
+    [block('Intro.'), block(text, { privacy_tier: 'private' })],
+    [block(text, { privacy_tier: 'private' }), block('Intro.'), block('More.')],
+  ]) {
+    put(blocks);
+    assert.deepEqual([await asked(), await marks(fx)], [[], []]);
+  }
+  put([block('Intro.'), block(text)]);
+  assert.deepEqual(await asked(), ['1234'], 'it is back without the lock');
+});
+
+test('a highlight on all of a part is only found on a part that is the same', async (t) => {
+  const block = (text) => ({ type: 'rich_text', text });
+  const text = 'Water';
+  const cases = [
+    [['Rest', 'Water', 'Intro.'], 'b1'],
+    [['Rest', 'Water', 'Water'], undefined],
+    [['Rest', 'Water it.', 'Intro.'], undefined],
+    [['Water it.', 'Rest', 'Intro.'], undefined],
+  ];
+  for (const [next, part] of cases) {
+    const fx = await start(t, { blocks: [block(text)] });
+    await save(fx, { add: [add('Water', { text, part: 'b0' })] });
+    fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { blocks: next.map(block) } });
+    assert.equal((await marks(fx))[0].place?.part, part, next.join(', '));
+  }
+});
+
 test('highlights go to the bin and come back with their note', async (t) => {
   const fx = await start(t);
   const { marks: old } = await save(fx, { add: [add('soil')] });

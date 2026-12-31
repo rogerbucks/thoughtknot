@@ -87,6 +87,8 @@ test('a link leaves everything around the chosen words as it was', () => {
   assert.equal(press('link', 'See [a](https://a.example)‹'), 'See [a](https://a.example)[link](‹https://›)');
   assert.equal(press('link', 'See ‹[a](https://a.example)'), 'See [link](‹https://›)[a](https://a.example)');
   assert.equal(press('link', '![a‹](https://a.example)'), '![a‹](https://a.example)', 'a picture');
+  assert.equal(press('link', '‹![a](https://a.example)›'), '‹![a](https://a.example)›', 'all of a picture');
+  assert.equal(press('link', '‹See [a](https://a.example)›'), '‹See [a](https://a.example)›', 'a link among them');
 });
 
 test('the buttons and their keys change the text the way typing does', () => {

@@ -29,6 +29,7 @@ const isCut = (text, at) => at > 0 && /[\uD800-\uDBFF]/.test(text[at - 1]) && /[
 /** The words of each part of a note that can hold a highlight, with line endings as a text box has them. */
 function partsOf(node, privacyTier) {
   const parts = new Map();
+  parts.locked = new Map();
   let content;
   try {
     content = JSON.parse(node.content_json || '{}');
@@ -36,12 +37,12 @@ function partsOf(node, privacyTier) {
     return parts;
   }
   if (!isPlainObject(content)) return parts;
-  const put = (part, text) => typeof text === 'string' && parts.set(part, text.replace(/\r\n?/g, '\n'));
+  const put = (part, text, to = parts) => typeof text === 'string' && to.set(part, text.replace(/\r\n?/g, '\n'));
   for (const part of FIELDS) put(part, content[part]);
   for (const [i, block] of (Array.isArray(content.blocks) ? content.blocks : []).entries()) {
     // In a research note, a block that is marked private shows a lock, and its words go nowhere else.
     const isLocked = privacyTier !== 'tier1_private' && PRIVATE.test(String(block?.privacy_tier || ''));
-    if (WORD_BLOCKS.has(block?.type) && !isLocked) put(`b${i}`, block.text);
+    if (WORD_BLOCKS.has(block?.type)) put(`b${i}`, block.text, isLocked ? parts.locked : parts);
   }
   return parts;
 }
@@ -81,12 +82,19 @@ function findMark(mark, parts) {
   const { part, start, end, words, before, after } = mark;
   const text = parts.get(part);
   const all = before.length + after.length;
-  const isThere = (at) => text.slice(start - before.length, at) === `${before}${words}${after}`;
+  const isWhole = all === 0;
+  const isThere = (at) =>
+    text.slice(start - before.length, at) === `${before}${words}${after}` && (!isWhole || at === text.length);
   if (text !== undefined && start >= before.length && isThere(end + after.length)) return { part, start, end };
   const own = text === undefined ? [] : placesOf(mark, part, text);
   // Blocks can move. A field stays what it is, and others can hold the same words.
   const others = FIELDS.has(part) ? [] : [...parts].filter(([name]) => name !== part && !FIELDS.has(name));
   const found = [...own, ...others.flatMap(([name, other]) => placesOf(mark, name, other))];
+  if (isWhole) {
+    // It was on every word of its part, so only a part that has those words and no others is the same.
+    const same = found.filter((one) => one.start === 0 && one.end === parts.get(one.part).length);
+    return same.length === 1 ? { part: same[0].part, start: 0, end: same[0].end } : null;
+  }
   const [best, next] = found.sort((a, b) => b.score - a.score);
   if (!best || best.score < Math.min(all, NEEDED) || !words) return null;
   const isClear = !next || next.score * 2 <= best.score || (best.score === all && next.score < all);
@@ -128,14 +136,21 @@ function placeIn(parts, { part, start, end, words, color }) {
 /** Changes whenever the highlight does, so that a screen with an old copy can't write over a newer one. */
 const seenOf = (row) => crypto.createHash('sha256').update(row.locator_json).digest('hex').slice(0, 16);
 
-/** What a screen needs. `place` is where the words are now, or null when the user has to say. */
+/**
+ * What a screen needs. `place` is where the words are now, or null when the user has to say. Nothing at all when they
+ * went behind a lock since, because the words that are kept with a highlight are under the same lock.
+ */
 function shown(row, parts) {
   const { mark } = JSON.parse(row.locator_json);
   const { words, color } = mark;
-  return { id: row.span_id, node_id: row.node_id, words, color, place: findMark(mark, parts), seen: seenOf(row) };
+  const place = findMark(mark, parts);
+  const { locked } = parts;
+  if (!place && (locked.has(mark.part) || [...locked.values()].some((text) => text.includes(words)))) return [];
+  return [{ id: row.span_id, node_id: row.node_id, words, color, place, seen: seenOf(row) }];
 }
 
-export function listMarks({ db, privacyTier }) {
+/** `isUser` is false for an assistant, which gets only what is in the note now, and no words that were taken out. */
+export function listMarks({ db, privacyTier }, { isUser }) {
   const notes = new Map();
   const read = db.prepare('SELECT content_json FROM nodes WHERE id = ? AND deleted_at IS NULL');
   const marks = [];
@@ -144,9 +159,9 @@ export function listMarks({ db, privacyTier }) {
     const node = notes.get(row.node_id);
     if (!node) continue;
     node.parts ??= partsOf(node, privacyTier);
-    marks.push(shown(row, node.parts));
+    marks.push(...shown(row, node.parts));
   }
-  return marks;
+  return isUser ? marks : marks.filter((mark) => mark.place);
 }
 
 function change(db, ctx, row, patch, op) {
@@ -239,6 +254,6 @@ export function saveMarks(repo, body, rawCtx) {
       createSpanRecord(joined.studioDb, row, ctx);
     }
     const rows = db.prepare(`${LIVE_MARKS} AND node_id = ? ORDER BY rowid`).all(nodeId);
-    return { node, marks: rows.map((row) => shown(row, parts)) };
+    return { node, marks: rows.flatMap((row) => shown(row, parts)) };
   }).result;
 }

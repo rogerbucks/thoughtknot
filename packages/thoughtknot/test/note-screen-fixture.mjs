@@ -115,6 +115,8 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
   };
   return Object.assign(fx, {
     api: serve(true),
+    /** The same routes, asked by an assistant. */
+    assistant: serve(false),
     db,
     repo,
     doc,

@@ -5,7 +5,10 @@ import { readJsonBody, sendJson } from './server-static.mjs';
 
 export async function handleCoreMarkRoutes({ req, res, method, rest, studioDb, repo, actorCtxFrom }) {
   if (rest !== '/marks') return false;
-  if (method === 'GET') return (void sendJson(res, 200, { marks: listMarks(studioDb) }), true);
+  if (method === 'GET') {
+    const isUser = actorCtxFrom(req).actorKind === 'human';
+    return (void sendJson(res, 200, { marks: listMarks(studioDb, { isUser }) }), true);
+  }
   if (method !== 'POST') return false;
   const body = await readJsonBody(req);
   if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
