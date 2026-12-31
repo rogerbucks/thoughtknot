@@ -33,6 +33,7 @@ import { isTyping } from './note-screen-edit.js';
 import { glide } from './note-screen-glide.js';
 import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
+import { readPlacesAgain } from './note-embed-places.js';
 import { readEverything } from './note-load.js';
 import { createSaveState, isOffline } from './save-state.js';
 import { placeItemBar } from './note-screen-item.js';
@@ -220,6 +221,7 @@ async function loadStage(ctx) {
   const isLate = () => turn < ctx.shown || base !== ctx.coreBase();
   try {
     const all = await readEverything(ctx);
+    Object.assign(all, await readPlacesAgain(ctx));
     if (isLate()) return;
     ctx.shown = turn;
     Object.assign(local, all);

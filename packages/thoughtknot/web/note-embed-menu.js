@@ -2,10 +2,12 @@
 
 import { makeTable, renderNewTable, startTable, tablesLike } from './new-table.js';
 import { readEmbed, writeEmbed } from './note-embed-line.js';
-import { addEmbed, lineOf, showAs, takeOutOfWords } from './note-embed-put.js';
+import { isNumberKind } from './field-values.js';
+import { startIn, startsOn } from './note-embed-places.js';
+import { addEmbed, followAgain, freezePlace, lineOf, showAs, takeOutOfWords } from './note-embed-put.js';
 import { readEverything } from './note-load.js';
 import { icon, menuRow, mk } from './note-screen-menus.js';
-import { tellApartIfNeeded } from './note-screen-used.js';
+import { safeObj, tellApartIfNeeded } from './note-screen-used.js';
 import { sortOf } from './whats-listed.js';
 import { wordsFor } from './words.js';
 
@@ -19,10 +21,10 @@ const VIEWS = Object.freeze({
   calendar: ['calendar', 'showCalendar'],
   schedule: ['schedule', 'showSchedule'],
   hierarchy: ['hierarchy', 'showHierarchy'],
+  pivot: ['table', 'showPivot'],
   map: ['map', 'showMap'],
   chart: ['chart', 'showChart'],
 });
-const DATED = new Set(['calendar', 'schedule']);
 
 const say = wordsFor('embedMenu', {
   card: 'as a card',
@@ -31,20 +33,32 @@ const say = wordsFor('embedMenu', {
   calendar: 'as a calendar',
   schedule: 'as a schedule',
   hierarchy: 'as a hierarchy',
+  pivot: 'as a pivot',
   map: 'as a map',
   chart: 'as a chart',
   drawing: 'a drawing',
+  image: 'a photo',
+  audio: 'a sound',
+  video: 'a video',
+  file: 'a file',
   showCard: 'Show as a card',
   showTable: 'Show as a table',
   showBoard: 'Show as a board',
   showCalendar: 'Show as a calendar',
   showSchedule: 'Show as a schedule',
   showHierarchy: 'Show as a hierarchy',
+  showPivot: 'Show as a pivot',
   showMap: 'Show as a map',
   showChart: 'Show as a chart',
+  freeze: 'Freeze',
+  freezeHint: 'keep it as it is now',
+  update: 'Update',
+  updateHint: 'show the newest version, and freeze that',
+  follow: 'Follow',
+  followHint: 'change when the note does',
   takeOut: 'Take out of the words',
   original: 'the original stays',
-  find: 'Find by name, or type table, calendar or drawing',
+  find: 'Find by name, or type table, photo or drawing',
   findName: 'Find something to show here',
   end: 'It goes after the last words. Press it there to show it another way.',
   none: 'Nothing by that name.',
@@ -53,11 +67,22 @@ const say = wordsFor('embedMenu', {
   newNamed: 'New table: {name}',
   newHint: 'name it and start typing',
   notMade: 'The table was not made. {why}',
+  notShown: 'It was not put in the words. {why}',
   list: 'Add here',
   untitled: 'Untitled',
 });
 
-const wayOf = (node, as) => say(node.kind === 'ink' ? 'drawing' : as);
+/** What a kept file is, by its type. */
+function fileKind(node) {
+  const [kind] = String(safeObj(node.content_json).mime ?? '').split('/');
+  return ['image', 'audio', 'video'].includes(kind) ? kind : 'file';
+}
+
+/** What it will be in the words. A drawing and a file have one way only. */
+function wayOf(node, as) {
+  if (node.kind === 'ink') return say('drawing');
+  return say(node.kind === 'media' && as === 'card' ? fileKind(node) : as);
+}
 
 /** The notes that hold items, and those that hold two with a link between them. */
 function holdersIn({ placements, edges }) {
@@ -77,14 +102,20 @@ function holdersIn({ placements, edges }) {
 
 /**
  * The ways a note can be shown, its own layout first. One without items has nothing for the others, and those that need
- * dates or links are left out where there are none.
+ * dates, links or numbers are left out where there are none.
  */
 function viewsOf({ local }, node, { holders, linked }, now = null) {
   if (!holders.has(node.id)) return ['card'];
   const layout = node.default_layout === 'spatial' ? 'map' : node.default_layout;
   const usual = layout !== 'chart' && Object.hasOwn(VIEWS, layout ?? '') ? layout : 'card';
   const hasDates = local.fields.some(({ kind }) => kind === 'date');
-  const fits = (as) => (DATED.has(as) ? hasDates : as !== 'hierarchy' || linked.has(node.id));
+  const needs = {
+    calendar: hasDates,
+    schedule: hasDates,
+    hierarchy: linked.has(node.id),
+    pivot: local.fields.some(({ kind }) => isNumberKind(kind)),
+  };
+  const fits = (as) => needs[as] ?? true;
   return [usual, ...Object.keys(VIEWS).filter((as) => as !== usual && (as === now || fits(as)))];
 }
 
@@ -172,7 +203,7 @@ export function choosePlace(ctx, body, noteId, run) {
   };
   input.oninput = draw;
   draw();
-  const use = (node) => addEmbed(ctx, noteId, { id: node.id, as: 'table', title: node.title });
+  const use = (node) => addEmbed(ctx, noteId, { id: node.id, as: 'table', title: node.title, isNew: true });
   const make = (_, wanted) => newTableHere(ctx, noteId, wanted, use);
   const fresh = { key: 'place-new-table', label: say('newTable'), hint: say('newHint'), iconName: 'table' };
   const row = menuRow(doc, { ...fresh, run: () => renderNewTable(ctx, body, run, { make, use, not: noteId }) });
@@ -189,6 +220,15 @@ export function embedRows(ctx, body, { el, node, run }) {
   for (const as of views.length > 1 ? views : []) {
     const go = () => as !== line.as && run(() => showAs(ctx, line, as));
     body.append(menuRow(doc, { key: `embed-as-${as}`, label: say(VIEWS[as][1]), checked: as === line.as, run: go }));
+  }
+  for (const [key, act] of line.kept
+    ? [
+        ['update', freezePlace],
+        ['follow', followAgain],
+      ]
+    : [['freeze', freezePlace]]) {
+    const go = () => run(() => act(ctx, line));
+    body.append(menuRow(doc, { key: `embed-${key}`, label: say(key), hint: say(`${key}Hint`), run: go }));
   }
   const takeOut = () => run(() => takeOutOfWords(ctx, line));
   body.append(menuRow(doc, { key: 'embed-out', label: say('takeOut'), hint: say('original'), run: takeOut }));
@@ -245,7 +285,11 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
   menu.onpointerdown = (ev) => ev.preventDefault();
   menu.onmousedown = (ev) => ev.preventDefault();
   hostEl.append(menu);
-  let [all, chosen, isOpen] = [[], 0, true];
+  let [all, chosen, isOpen, start] = [[], 0, true, null];
+  startIn(ctx, noteId).then(
+    (got) => (start = got),
+    () => {},
+  );
   // The words are still being typed, so what is on the screen is not drawn again.
   const newTable = (title) =>
     ctx
@@ -266,8 +310,14 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
   };
   const pick = (one) => {
     close();
-    if (one.run) one.run();
-    else insert(writeEmbed({ id: one.node.id, as: one.as }));
+    if (one.run) return void one.run();
+    const { node, as } = one;
+    // Known by now, unless the first thing was chosen at once. Then the words stay as they are typed until it is.
+    if (start === 'follows') return void insert(writeEmbed({ id: node.id, as }));
+    void startsOn(ctx, noteId, node.id).then(
+      (kept) => insert(writeEmbed({ id: node.id, as, kept })),
+      (err) => ctx.setStatus(say('notShown', { why: err.message })),
+    );
   };
   const mark = () => {
     for (const [i, el] of [...menu.children].entries()) {

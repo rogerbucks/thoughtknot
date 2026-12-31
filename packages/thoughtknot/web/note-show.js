@@ -85,6 +85,7 @@ function createShow(ctx) {
     if (show.how !== 'moments') return false;
     if (!now || !isPlayed || isCalm(ctx) || now.to <= now.from) {
       player.seek(now?.to ?? 0);
+      if (now && isPlayed) ctx.timeline.sounds.reach(now.from, now.to);
       return false;
     }
     player.seek(now.from);
@@ -106,8 +107,7 @@ function createShow(ctx) {
   show.step = (way) => {
     if (player.playing && way > 0) {
       const { to } = stop();
-      ctx.timeline.halt();
-      player.seek(to);
+      ctx.timeline.skipTo(to);
       return void goOn();
     }
     const next = show.at + way;
@@ -118,16 +118,21 @@ function createShow(ctx) {
   show.resume = () => show.isOn() && !player.playing && goOn();
   show.pause = (isPaused) => {
     show.isPaused = isPaused;
-    if (isPaused && player.playing) ctx.timeline.halt();
+    // A sound can still run on while the playhead waits.
+    if (isPaused) ctx.timeline.halt();
     if (isPaused) wait(0, null);
     // Something that was halfway plays to its end.
     else if (show.how === 'moments' && stop() && player.currentTimeMs < stop().to - 1) {
       player.until = stop().to;
       player.play();
-    } else goOn();
+    } else {
+      if (show.how === 'moments') ctx.timeline.sounds.resume(player.currentTimeMs);
+      goOn();
+    }
     show.draw();
   };
   show.set = (next) => {
+    if (show.isOn() && next.how === 'moments') ctx.timeline.sounds.prime();
     const isOther = 'how' in next || 'isOnlyChecked' in next;
     Object.assign(show, next, { isPaused: false });
     // Chosen before it starts, it counts from then on.
@@ -167,6 +172,8 @@ function createShow(ctx) {
   };
 
   show.start = (how) => {
+    // Some browsers only let a sound play later when it was started in a press.
+    if (how === 'moments') ctx.timeline.sounds.prime();
     if (local.selectedNodeId) ctx.selectItem?.(null);
     if (isDrawing(ctx)) ctx.toggleDraw();
     const was = [ui.scroll.scrollLeft, ui.scroll.scrollTop];
