@@ -62,7 +62,10 @@ export function datesOf(ctx, id, nodes) {
     const own = nodes.filter(canHaveFields);
     const count = (field) => own.filter((node) => dayIn(node, field) !== null).length;
     const used = fieldsFor(ctx, own).filter((f) => f.kind === 'date');
-    const first = used.sort((a, b) => count(b) - count(a))[0] ?? dates[0];
+    used.sort((a, b) => count(b) - count(a));
+    // One that a formula works out can't be changed by dragging, so it is only taken where there is no other.
+    const isTyped = (f) => !formulaOf(f);
+    const first = used.find(isTyped) ?? used[0] ?? dates.find(isTyped) ?? dates[0];
     return links.find((link) => link.end === first)?.start ?? first ?? null;
   };
   const start = dates.find((f) => f.id === kept.start) ?? usual();

@@ -204,9 +204,11 @@ export function renderScheduleLayout(doc, { items, today, has }, { callbacks }) 
   const wrap = mk(doc, 'div', 'tk-sch');
   if (!has) wrap.append(noField(doc, callbacks));
   const dated = items.filter(({ start }) => start !== null);
-  if (dated.length > 0) {
-    const first = Math.min(...dated.map(({ start }) => start));
-    const last = Math.max(...dated.map(({ start, days }) => start + days));
+  // Without any date it is the time around today, so that there is a day to drop something on.
+  const isBare = dated.length === 0;
+  if (!isBare || has) {
+    const first = isBare ? today : Math.min(...dated.map(({ start }) => start));
+    const last = isBare ? today + 28 : Math.max(...dated.map(({ start, days }) => start + days));
     const more = Math.ceil((last - first) * 0.05);
     const [from, until] = [first - Math.min(2, more), last + Math.max(3, more)];
     const { least, unit } = scaleFor(until - from);
@@ -215,7 +217,7 @@ export function renderScheduleLayout(doc, { items, today, has }, { callbacks }) 
     scroll.tabIndex = 0;
     scroll.setAttribute('role', 'group');
     scroll.setAttribute('aria-label', say('chart'));
-    const time = mk(doc, 'div', 'tk-sch-time');
+    const time = mk(doc, 'div', `tk-sch-time${isBare ? ' is-empty' : ''}`);
     Object.assign(time.dataset, { from: String(from), until: String(until) });
     time.style.setProperty?.('--tk-least', `${Math.round((until - from) * least)}px`);
     const line = (day, text, cls = '') => {

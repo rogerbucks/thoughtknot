@@ -249,6 +249,30 @@ test('an end that a formula works out keeps its formula, and the start moves alo
   }
 });
 
+test('a schedule without any date still has days to drop something on', async (t) => {
+  const fx = await openDated(t, 'schedule', { blank: true });
+  await fx.press('dates-add');
+  await rest(150);
+  const [{ id, key }] = (await fx.api(`${CORE}/fields`)).fields;
+  fx.fields.Start = { id, key };
+  const time = fx.all().find((el) => el.classList.contains('tk-sch-time'));
+  const [from, until] = [Number(time.dataset.from), Number(time.dataset.until)];
+  const width = (until - from) * 10;
+  time.getBoundingClientRect = () => ({ left: 0, right: width, width, top: 0, bottom: 90, height: 90 });
+  const day = dateOf(from + 4);
+  assert.equal(await fx.drag('gate', time, [5, 45]), `Set Date to ${region().day(day)}`);
+  assert.equal(fx.valueOf('gate'), day);
+});
+
+test('it goes by a date that can be changed, before one that a formula works out', async (t) => {
+  const fx = await openDated(t, 'calendar');
+  const settings = { formula: `=[${fx.fields.Start.id}]+5` };
+  await post(fx, '/fields', { name: 'A follow up', kind: 'date', settings });
+  await fx.draw();
+  assert.deepEqual(fx.inDay(on(10)), ['gate']);
+  assert.match(await fx.drag('gate', fx.day(on(12))), /^Set Start to /);
+});
+
 test('one that goes to the tray loses both of its dates, and keeps how long it takes', async (t) => {
   const fx = await openDated(t, 'calendar', { linked: true });
   const all = () => ['Start', 'End', 'Duration'].map((name) => fx.valueOf('gate', name));
@@ -270,6 +294,7 @@ test('the month stays when its only item goes, and turns to an item that is look
   reveal(ctx, 'jobs', 'seeds');
   await fx.draw();
   assert.deepEqual(fx.inDay(far), ['seeds']);
+  assert.equal(ctx.local.lookFor.size, 0, 'so a calendar that is opened later is not turned');
 });
 
 test('the month it opens at, and the months around it', () => {
@@ -301,6 +326,8 @@ test('both draw from plain data, also a very long time and no dates at all', () 
     assert.ok(lines.length > 0 && lines.length < 130, `${span} days have ${lines.length} lines`);
   }
   const empty = renderScheduleLayout(doc, { items: [item('b', null)], today, has: true }, { callbacks });
-  assert.deepEqual([found(empty, 'tk-sch-time').length, found(empty, 'tk-mini').length], [0, 1]);
+  assert.deepEqual([found(empty, 'tk-sch-time').length, found(empty, 'tk-mini').length], [1, 1]);
+  const none = renderScheduleLayout(doc, { items: [item('b', null)], today, has: false }, { callbacks });
+  assert.equal(found(none, 'tk-sch-time').length, 0);
   assert.equal(dateOf(today), '2026-12-31');
 });

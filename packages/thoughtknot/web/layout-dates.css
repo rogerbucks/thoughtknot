@@ -140,8 +140,9 @@
     flex-direction: column;
   }
 
+  /* The other days are there while something is dragged, to drop it on. */
   .tk-cal-weekday,
-  .tk-cal-day.is-empty:not(.is-today) {
+  .tk-cal-day.is-empty:not(.is-today, .is-dragging *) {
     display: none;
   }
 
@@ -170,6 +171,10 @@
   position: relative;
   min-width: max(100%, var(--tk-least, 0px));
   padding: calc(28px * var(--tk-text-scale, 1)) 0 8px;
+}
+
+.tk-sch-time.is-empty {
+  min-height: calc(88px * var(--tk-text-scale, 1));
 }
 
 .tk-sch-line {

@@ -189,7 +189,10 @@ export function bindDragging(ctx) {
     line.hidden = true;
     const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, x, y) : null;
     hostEl.append(...(copy ? [copy.box] : []), line, chip);
+    // Places that only show while something is dragged, such as empty days, leave it under the finger.
+    const { top } = el.getBoundingClientRect();
     hostEl.classList.add('is-dragging');
+    ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = [...ui.treeHost.querySelectorAll(ITEM)].filter(
       (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
