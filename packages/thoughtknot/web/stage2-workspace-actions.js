@@ -4,7 +4,7 @@ import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
 import { nameFields } from './note-fields-data.js';
-import { allInOrder } from './note-options.js';
+import { arranged, leaveNew } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderNoteTable } from './note-table.js';
 import { canHoldItems } from './note-page.js';
@@ -133,7 +133,7 @@ export function renderFocusSection(ctx) {
   });
 
   renderGroupingsSection(ctx, groupings, activeGrouping, groupingsHost);
-  return { ...scoped, placementsByParent: allInOrder(ctx, scoped.placementsByParent, scoped.nodesById) };
+  return { ...scoped, placementsByParent: arranged(ctx, scoped) };
 }
 
 export async function applyAutoLayout(ctx, kind) {
@@ -267,6 +267,7 @@ export async function handleDropCapture(ctx, plan) {
       });
     }
   }
+  for (const id of createdIds) ctx.local?.newItems?.add(id);
   await loadStage();
   showUndoToast({
     doc,
@@ -286,6 +287,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
   ctx.selectItem = (id) => {
     local.selectedNodeId = id;
     renderInspector(nodesById, activeNode);
+    leaveNew(ctx, id);
   };
   const selectAndInspect = (id, { open = true } = {}) => {
     const node = nodesById.get(id);

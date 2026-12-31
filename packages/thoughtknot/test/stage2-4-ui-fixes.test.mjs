@@ -199,6 +199,7 @@ test('Fix 3: search input keeps identity, focus & caret across keystrokes and si
     tags: [],
     noteOptions: [],
     triedOptions: new Map(),
+    newItems: new Set(),
     focusFilter: null,
     peekingAll: false,
     searchQuery: '',

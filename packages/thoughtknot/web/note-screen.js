@@ -6,10 +6,9 @@ import { computeContainerFitScale, measureContentSize } from './container-nav-ba
 import { buildOptions, fillOptions } from './note-options-panel.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
-import { backTo, canHoldItems, renderUnsaved } from './note-page.js';
+import { backTo, canHoldItems } from './note-page.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
 import { bindWork } from './note-screen-bind.js';
-import { lostMarks } from './note-screen-highlights.js';
 import { renderCheckBox } from './note-screen-check.js';
 import {
   barButton,
@@ -22,7 +21,7 @@ import {
   panelButton,
 } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
-import { picturesElsewhere } from './note-screen-pictures.js';
+import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -252,41 +251,6 @@ function renderTopBar(ctx, screen, view) {
   }
 }
 
-/** The line under the toolbar. It shows only while a filter is on or the view is not the saved one. */
-function renderSubline(ctx, view) {
-  const { doc, ui } = ctx;
-  const { shown, eff, onClearFilter, onKeepView, activeNode } = view;
-  ui.subline.textContent = '';
-  const parts = [...renderUnsaved(ctx), ...lostMarks(ctx, activeNode), ...picturesElsewhere(ctx, view, layoutName)];
-  if (shown?.active) {
-    const f = shown.filter || {};
-    const tags = (f.tags || []).map((t) => `#${t}`).join(' ');
-    // A plain note holds nothing to count, but a tag pressed on it still sets the filter, so say that it is on.
-    const what = canHoldItems(activeNode) ? `Showing ${shown.visibleCount} of ${shown.totalCount}` : 'Filter on';
-    const text = [what, view.areaName, tags].filter(Boolean).join(' · ');
-    parts.push(mk(doc, 'span', 'tk-note-filter', text));
-    if (shown.canClear !== false) {
-      parts.push(barButton(doc, { key: 'clear-filter', label: 'Clear the filter', text: 'Clear', run: onClearFilter }));
-    }
-  }
-  if (eff.isOverridden) {
-    parts.push(mk(doc, 'span', 'tk-note-changed', `Shown as ${layoutName(eff.layout_mode)} for now`));
-    if (!activeNode._virtual) {
-      parts.push(barButton(doc, { key: 'keep-view', label: 'Keep this view', text: 'Keep it', run: onKeepView }));
-    }
-    parts.push(
-      barButton(doc, {
-        key: 'reset-view',
-        label: 'Go back to the saved view',
-        text: 'Undo',
-        run: () => ctx.setOverride(null),
-      }),
-    );
-  }
-  ui.subline.hidden = parts.length === 0;
-  ui.subline.append(...parts);
-}
-
 function renderFloats(ctx, screen) {
   const { doc, ui } = ctx;
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
@@ -345,7 +309,7 @@ function renderMenu(ctx, screen, view) {
   if (!canHoldItems(view.activeNode)) return;
   ui.phoneMore.append(
     menuRow(doc, { key: 'p-layout', label: 'Layout', hint, run: from('layout') }),
-    menuRow(doc, { key: 'p-options', label: 'Options', hint: 'fields, sort, filter and look', run: from('options') }),
+    menuRow(doc, { key: 'p-options', label: 'Options', hint: 'fields, sort, filter, colours', run: from('options') }),
   );
 }
 

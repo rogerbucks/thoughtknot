@@ -290,6 +290,8 @@ function makeFocusContext(scope) {
     peekingAll: false,
     noteOptions: [],
     triedOptions: new Map(),
+    newItems: new Set(),
+    itemsIn: new Map(),
   };
   local.nodes.push(note('stray', 'no-record'));
   const areaChanges = [];

@@ -126,6 +126,12 @@ export function makeFakeDoc() {
         el.children.push(child);
         return child;
       },
+      before(...nodes) {
+        for (const n of nodes) el.parentNode.insertBefore(n, el);
+      },
+      prepend(...nodes) {
+        for (const n of nodes) el.insertBefore(n, el.children[0]);
+      },
       append(...nodes) {
         for (const n of nodes) el.appendChild(n);
       },
