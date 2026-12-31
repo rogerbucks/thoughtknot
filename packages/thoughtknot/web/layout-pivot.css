@@ -1,0 +1,178 @@
+/* Totals by two fields (#3488). A wide one scrolls in its own box, and the names at the start stay in sight. */
+
+.tk-pivot {
+  container: tk-pivot / inline-size;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+.tk-pv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.tk-pv-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--tk-muted);
+}
+
+.tk-pv-select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 6px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font: inherit;
+}
+
+.tk-pv-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: var(--tk-card);
+}
+
+.tk-pv {
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--tk-ink);
+}
+
+.tk-pv :is(th, td) {
+  padding: 0;
+  border: 0 solid var(--tk-border);
+  border-block-end-width: 1px;
+  border-inline-end-width: 1px;
+}
+
+.tk-pv tr > :last-child {
+  border-inline-end-width: 0;
+}
+
+.tk-pv tbody > tr:last-child > * {
+  border-block-end-width: 0;
+}
+
+.tk-pv th {
+  max-width: calc(200px * var(--tk-text-scale, 1));
+  padding: 8px 12px;
+  text-align: end;
+  overflow-wrap: break-word;
+}
+
+.tk-pv thead th {
+  color: var(--tk-muted);
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+.tk-pv tr > th:first-child {
+  position: sticky;
+  z-index: 1;
+  min-width: 72px;
+  inset-inline-start: 0;
+  background: var(--tk-card);
+  text-align: start;
+}
+
+.tk-pv-number {
+  width: 100%;
+  min-width: 64px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--tk-brand) var(--tk-shade, 0%), transparent);
+  color: var(--tk-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tk-pv-number:hover {
+  text-decoration: underline;
+}
+
+.tk-pv-number:is(:focus-visible, [aria-expanded='true']) {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-pv .is-total,
+.tk-pv .is-total .tk-pv-number {
+  font-weight: 600;
+}
+
+.tk-pv-none {
+  display: block;
+  padding: 8px 12px;
+  color: var(--tk-muted);
+  text-align: end;
+}
+
+.tk-pv-note {
+  margin: 8px 0;
+  color: var(--tk-muted);
+}
+
+.tk-pv-open {
+  margin-top: 16px;
+}
+
+.tk-pv-open-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tk-pv-open-head > h4 {
+  margin: 0;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+.tk-pv-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@container tk-pivot (max-width: 30em) {
+  .tk-pv-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+    gap: 8px;
+  }
+
+  .tk-pv-pick {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .tk-pv-bar > .tk-dates-btn {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (pointer: coarse) {
+  .tk-pv-select,
+  .tk-pv-number {
+    min-height: 44px;
+  }
+
+  .tk-pv-select {
+    font-size: 16px;
+  }
+}

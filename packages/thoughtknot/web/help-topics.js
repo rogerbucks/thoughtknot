@@ -92,6 +92,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'note.draw',
   },
   {
+    id: 'pivot',
+    title: 'Add things up by two fields',
+    also: 'pivot total sum count average cross table budget money numbers',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Pivot.',
+      'Choose what goes down, what goes across, and what to add up.',
+      'Press a number to see the items behind it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'undo',
     title: 'Undo a mistake',
     also: 'back wrong revert changes history redo note notes',

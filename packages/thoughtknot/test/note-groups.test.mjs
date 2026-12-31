@@ -53,7 +53,7 @@ test('each total is worked out over the values there are', () => {
 
 test('what does not fit is left out and counted, and an item is only counted once', () => {
   const nodes = make('cost', [5, 'lots', null]);
-  assert.deepEqual(totalOf(cost, 'sum', [...nodes, nodes[0]]), { text: '$5', leftOut: 1 });
+  assert.deepEqual(totalOf(cost, 'sum', [...nodes, nodes[0]]), { text: '$5', leftOut: 1, size: 5 });
   assert.equal(totalKind({}, cost), 'sum', 'money adds up by itself');
   assert.equal(totalKind({ cost: 'none' }, cost), null);
   assert.equal(totalKind({ owner: 'sum' }, owner), null, 'a kind it had before');
