@@ -64,7 +64,7 @@ export function spotUnder(ctx, what, at, under) {
   const isAfter = isWide ? x > box.left + box.width / 2 : y > box.top + box.height / 2;
   const isSame = note.id === what.from;
   const spot = { [isAfter ? 'after' : 'before']: el.dataset.nodeId };
-  if (isSame && !wouldMove(frame, ids, spot)) return null;
+  if (isSame && !wouldMove(ctx, frame, ids, spot)) return null;
   const own = [...ui.treeHost.querySelectorAll(ITEM)].find((one) => one.dataset.nodeId === what.from);
   // Going into a note takes a moment's hold. Changing the order, a group, and going out do not.
   const isDeeper = !isSame && !isGroup(note) && !(own && frame.contains(own));
@@ -75,10 +75,11 @@ export function spotUnder(ctx, what, at, under) {
 export function dropAt(ctx, what, { frame, note, el, isAfter, isSame, spot }, alsoShow) {
   const beside = `${isAfter ? 'after' : 'before'} ${named(nodeOf(ctx.local, el))}`;
   if (isSame) return { say: `Move ${beside}`, run: () => putInOrder(ctx, what, frame, spot) };
-  // A sorted note keeps its own order.
-  const isSorted = sortOf(ctx, note.id).length > 0;
-  const choice = dropOn(ctx, what, note, alsoShow, isSorted ? null : () => spotFor(ctx, frame, spot));
-  return choice?.run && !isSorted ? { ...choice, say: `${choice.say}, ${beside}` } : choice;
+  // A sorted note keeps its own order, and an item that is in no note yet is added at the end.
+  const isAdded = ctx.local.nodes.every((n) => n.id !== what.from);
+  const hasNoSpot = isAdded || sortOf(ctx, note.id).length > 0;
+  const choice = dropOn(ctx, what, note, alsoShow, hasNoSpot ? null : () => spotFor(ctx, frame, spot));
+  return choice?.run && !hasNoSpot ? { ...choice, say: `${choice.say}, ${beside}` } : choice;
 }
 
 /** Shows the line between two items. */

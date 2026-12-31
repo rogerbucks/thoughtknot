@@ -179,3 +179,38 @@ test('it closes when the drawing goes away somewhere else', async (t) => {
   await fx.ws.load();
   assert.equal(fx.isOpen(), false);
 });
+
+test('letters stay in the view, and no key reaches it while something else is in front', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  assert.equal(await fx.key('/'), true, 'the commands would open under it');
+  const before = fx.byKey('full-n-left').value;
+  const host = fx.find('tk-ink-full').parentElement;
+  const { getClientRects } = host;
+  host.getClientRects = () => [];
+  assert.equal(await fx.key('ArrowRight'), false);
+  assert.equal(fx.byKey('full-n-left').value, before);
+  host.getClientRects = getClientRects;
+  assert.equal(await fx.key('ArrowRight'), true);
+});
+
+test('a question from Undo closes the view, which would lie over it', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.fill('left', 30);
+  const [{ stroke_id: id, rev }] = await fx.lines();
+  const parts = [
+    [
+      [0, 0],
+      [0.5, 0.5],
+    ],
+  ];
+  const body = { drawing: fx.ink.id, lines: [{ id, rev, parts }] };
+  await fx.api(`${HERE}/ink/change?by=another-one`, { method: 'POST', body });
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(fx.isOpen(), false);
+  assert.ok(fx.byKey('pick-now'));
+});

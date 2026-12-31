@@ -20,7 +20,9 @@ const placeIn = (local, holder, id) =>
 export const isInOrder = (el) =>
   IN_ORDER.some((mode) => el.classList.contains(`layout-${mode}`)) &&
   !el.classList.contains('is-folded') &&
-  !el.classList.contains('is-mirror');
+  !el.classList.contains('is-mirror') &&
+  // Under headings, the field that groups them says where they go.
+  ![...el.children].some((body) => [...body.children].some((one) => one.classList.contains('tk-g-head')));
 
 /** The elements of the items that a note on the screen shows, without what is inside those. */
 export const itemsOf = (el) =>
@@ -34,25 +36,29 @@ const frameOf = ({ ui, local }, id) =>
     [...(ui.treeHost.querySelectorAll?.(ITEM) || [])].find((el) => el.dataset.nodeId === id && isInOrder(el))) ||
   null;
 
-/** The order that items would have, or null when they are there already. */
-function orderWith(shown, moved, { after = null, before = null }) {
+/**
+ * The order that items would have, or null when they are there already. With `colOf`, going to another column is a
+ * change too, also where the order stays the same.
+ */
+function orderWith(shown, moved, { after = null, before = null }, colOf = () => 0) {
   const own = shown.filter((id) => moved.includes(id));
   const rest = shown.filter((id) => !moved.includes(id));
   const at = rest.indexOf(after ?? before) + (after ? 1 : 0);
   if (own.length === 0 || !rest.includes(after ?? before)) return null;
   const next = rest.toSpliced(at, 0, ...own);
-  return next.every((id, i) => id === shown[i]) ? null : next;
+  const isThere = own.every((id) => colOf(id) === colOf(after ?? before)) && next.every((id, i) => id === shown[i]);
+  return isThere ? null : next;
 }
 
+/** Which column an item is in, where a note shows columns. */
+const colsOf = ({ local }, frame) =>
+  frame.classList.contains('layout-columns') ? (id) => placeIn(local, frame.dataset.nodeId, id)?.col ?? 0 : undefined;
+
 /** Whether letting go there would change anything. */
-export const wouldMove = (frame, moved, spot) =>
-  Boolean(
-    orderWith(
-      itemsOf(frame).map((el) => el.dataset.nodeId),
-      moved,
-      spot,
-    ),
-  );
+export function wouldMove(ctx, frame, moved, spot) {
+  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  return orderWith(shown, moved, spot, colsOf(ctx, frame)) !== null;
+}
 
 /**
  * Says to the server where in a note something goes. What an area lists by itself has no place yet, and gets one when
@@ -82,7 +88,7 @@ export async function putInOrder(ctx, { nodes, places, from }, frame, spot) {
   const { doc, hostEl } = ctx;
   const ids = nodes.map((n) => n.id);
   const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
-  const next = orderWith(shown, ids, spot);
+  const next = orderWith(shown, ids, spot, colsOf(ctx, frame));
   if (!next) return;
   const placed = new Set(places.map((p) => p.child_id));
   const body = {
