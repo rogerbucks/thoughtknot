@@ -263,7 +263,10 @@ test('dates that work each other out take no formula, and another kind says what
   const { fx, ids, put } = await vault(t);
   await put('gate', { [ids.End]: '=[Start]+3' });
   const settings = { start: ids.Start, end: ids.End };
-  await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Days', kind: 'duration', settings } });
+  const link = () => fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Days', kind: 'duration', settings } });
+  await assert.rejects(link(), /"End" has a formula on a note/);
+  await put('gate', { [ids.End]: null });
+  await link();
   await assert.rejects(put('seeds', { [ids.End]: '=[Start]+3' }), /work each other out/);
   await put('gate', { [ids.Price]: 4, [ids.Total]: '=[Price]*2' });
   const as = (kind) => fx.api(`${HERE}/fields/${ids.Total}/try?kind=${kind}&currency=AUD`);

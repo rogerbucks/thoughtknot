@@ -30,9 +30,10 @@ function needsItself(field, byId) {
 
 /**
  * The settings to store for a field with a formula. `field` is what it will be, `fields` are all of them as they are, and
- * `used` is how many notes have a value of their own for it.
+ * `used` is how many notes have a value of their own for it. `was` is the formula it has, and that one can name a field
+ * that was deleted since.
  */
-export function readCalculated(db, field, fields, used) {
+export function readCalculated(db, field, fields, used, was = null) {
   const { formula, ...rest } = field.settings;
   if (formula === undefined || formula === null) return rest;
   if (field.kind === 'choice')
@@ -40,6 +41,7 @@ export function readCalculated(db, field, fields, used) {
   if (rest.start || rest.end || fields.some((f) => [f.settings.start, f.settings.end].includes(field.id))) {
     throw new Refusal('schema', 'Linked dates work each other out, so they can not hold a formula.');
   }
+  if (formula === was) return field.settings;
   if (used > 0) {
     const where = used === 1 ? '1 note has' : `${used} notes have`;
     throw new Refusal('conflict', `${where} a value for "${field.name}" already. Make a new field for the formula.`);

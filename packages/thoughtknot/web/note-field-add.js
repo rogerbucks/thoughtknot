@@ -161,7 +161,8 @@ export function renderAddField(ctx, screen, nodeId) {
         await show(ctx, nodeId, [field.id]);
       };
       const run = () => openNewFormula(ctx, { name, nodes: [node], button, make: makeIt });
-      kinds.append(menuRow(doc, { key: 'new-formula', label: 'Formula', run }));
+      // It is worked out on every note, so only the user makes one.
+      if (ctx.userApi()) kinds.append(menuRow(doc, { key: 'new-formula', label: 'Formula', run }));
       list.append(kinds);
     }
     if (!name) {

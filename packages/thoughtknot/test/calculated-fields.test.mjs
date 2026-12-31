@@ -17,9 +17,9 @@ const type = (fx, key, text) => {
 };
 const said = (fx) => fx.all().find((el) => el.classList.contains('tk-fx-said'))._text;
 const fieldNamed = async (fx, name) => (await fx.api(`${HERE}/fields`)).fields.find((f) => f.name === name);
-const create = async (fx, name, formula, more = {}) => {
+const create = async (fx, name, formula, more = {}, api = fx.api) => {
   const body = { name, kind: 'number', ...more, settings: { ...more.settings, formula } };
-  return (await fx.api(`${HERE}/fields`, { method: 'POST', body })).field;
+  return (await api(`${HERE}/fields`, { method: 'POST', body })).field;
 };
 const change = (fx, field, settings, api = fx.api) =>
   api(`${HERE}/fields/${field.id}`, { method: 'PATCH', body: { expected_rev: field.rev, patch: { settings } } });
@@ -94,6 +94,7 @@ test('a formula never hides values that are there, and other rules', async (t) =
   const settings = { start: fx.ids.Due, end: soon.id };
   const linked = fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Days', kind: 'duration', settings } });
   await assert.rejects(linked, /two different date fields/);
+  await assert.rejects(create(fx, 'E', '=[Cost]', {}, fx.assistant), /human/);
   await assert.rejects(create(fx, 'C', '[Cost]'), /starts with/);
   await assert.rejects(create(fx, 'C', '=[Cost]', { kind: 'choice' }), /picked from a list/);
   await assert.rejects(change(fx, await create(fx, 'D', '=[Cost]'), { formula: '=[Due]' }, fx.assistant), /human/);
@@ -164,4 +165,21 @@ test('calculated fields use the exact answers of each other', async (t) => {
   await fx.type('seeds', 'Cost', '1');
   Object.assign(fx.ids, { Third: third.id, Back: back.id });
   assert.deepEqual([fx.text('seeds', 'Third'), fx.text('seeds', 'Back')], ['0.333333', '1']);
+});
+
+test('a field whose formula names a deleted field can still be changed in other ways', async (t) => {
+  const fx = await openTable(t);
+  const field = await create(fx, 'Tax', '=[Cost]/10', { kind: 'money', settings: { currency: 'AUD' } });
+  await fx.api(`${HERE}/fields/${fx.ids.Cost}`, { method: 'DELETE' });
+  await change(fx, field, { ...field.settings, currency: 'NZD' });
+  assert.equal((await fieldNamed(fx, 'Tax')).settings.currency, 'NZD');
+});
+
+test('an assistant is not offered a field with a formula', async (t) => {
+  for (const assistant of [false, true]) {
+    const fx = await openTable(t, { assistant });
+    await press(fx, 'add-field');
+    type(fx, 'field-find', 'Plot');
+    assert.equal(Boolean(fx.byKey('new-formula')), !assistant);
+  }
 });
