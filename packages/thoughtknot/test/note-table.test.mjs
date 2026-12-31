@@ -993,6 +993,9 @@ const untilSaved = async (fx) => {
   for (let i = 0; i < 80 && (waitingLines(fx).length > 0 || fx.ws.inner().local.catchingUp); i += 1) await wait(100);
   await settle();
 };
+const untilWaits = async (fx) => {
+  for (let i = 0; i < 80 && waitingLines(fx).length === 0; i += 1) await new Promise((go) => setTimeout(go, 5));
+};
 /** The app closes: nothing that this screen still wants to do reaches the vault. */
 const close = async (fx) => {
   fx.before = down;
@@ -1161,4 +1164,54 @@ test('closing the page asks first while a row waits, and not after', async (t) =
   await fx.ws.load();
   await untilSaved(fx);
   assert.equal(asks.size, 0);
+});
+
+test('words for a column that is deleted meanwhile go in the name, and hold up no other row', async (t) => {
+  const fx = await open(t);
+  await fx.type('seeds', 'Owner', 'Bo');
+  fx.before = down;
+  typeOn(fx, 'D', 'i', 'Enter', 'E', 'd', 'Enter');
+  await wait(400);
+  fx.before = null;
+  await fx.api(`/api/core/research/fields/${fx.ids.Owner}`, { method: 'DELETE' });
+  await fx.ws.load();
+  await untilSaved(fx);
+  assert.deepEqual(titles(fx).slice(2), ['Di', 'Ed']);
+  assert.deepEqual(waitingLines(fx), []);
+});
+
+test('a letter that is taken off again makes no row, and the sign says Saved', async (t) => {
+  const fx = await open(t);
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A', 'Backspace');
+  fx.cell('gate', 'Owner').focus();
+  await wait(400);
+  assert.equal(fx.inside('jobs').length, 2);
+  assert.equal(signOf(fx), 'Saved');
+  slow(fx, 200);
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'B');
+  // Its row is being made now.
+  await new Promise((go) => setTimeout(go, 400));
+  typeOn(fx, 'Backspace');
+  fx.cell('gate', 'Owner').focus();
+  await wait(1200);
+  assert.equal(signOf(fx), 'Saved');
+});
+
+test('letters typed after the app opens again start a row of their own', async (t) => {
+  const fx = await open(t);
+  fx.byKey('new-row').focus();
+  fx.before = down;
+  typeOn(fx, 'A', 'b', 'Enter');
+  await wait(400);
+  await close(fx);
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  let isOpen = false;
+  next.before = (method) => method !== 'GET' && !isOpen && down(method);
+  await untilWaits(next);
+  next.byKey('new-row').focus();
+  typeOn(next, 'C', 'd');
+  assert.deepEqual(waitingLines(next), ['Ab\nCd']);
+  isOpen = true;
 });
