@@ -356,10 +356,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const accessSecret = process.env.THOUGHTKNOT_SESSION_SECRET || undefined;
   // First, so that a start that fails is noted too.
   createProblemLog({ configDir: resolveConfigDir(), runtime: serverRuntime() }).watchProcess();
-  const { server, store, coordinator, protocol } = createStudioServer({ vaultRoot, accessSecret });
+  const { server, store, coordinator, spaces, protocol } = createStudioServer({ vaultRoot, accessSecret });
 
   const stopFeeds = keepFeedsFresh(store);
-  server.on('close', keepReminding(coordinator));
+  server.on('close', keepReminding(coordinator, { spaces }));
   const shutdown = () => {
     stopFeeds();
     store.lockPrivate();

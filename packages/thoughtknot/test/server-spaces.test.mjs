@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
 import { Refusal } from '../src/schema.mjs';
-import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE, settingsForNew } from '../src/server-spaces.mjs';
+import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE } from '../src/server-spaces.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
 import { backUpSpaces, wasOpened } from '../src/space-backup.mjs';
@@ -245,7 +245,7 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['POST', '/api/core/research/loads/check'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
-    ['GET', '/api/zones/research/watchers'],
+    ['GET', '/api/zones/private/watchers'],
     ['GET', '/api/sqlcipher/capabilities'],
   ]) {
     assert.equal((await mine.at(url, { method, body: method === 'POST' ? {} : undefined })).status, 503, url);
@@ -403,10 +403,15 @@ test("a new workspace doesn't see the mail settings of the first one", async (t)
   assert.match(await snapshot(await page(first)), /Mango mail/);
   assert.doesNotMatch(await snapshot(a), /Mango mail|me@example|api\.fastmail/);
 
-  const seen = settingsForNew(appSettings);
-  assert.throws(() => seen.updateSettings({ fastmailMailbox: 'x' }), { code: 'unavailable' });
-  assert.throws(() => seen.applyUpdate({ settings: {} }), { code: 'unavailable' });
-  assert.equal(appSettings.getSettings().fastmailMailbox, 'Mango mail');
+  const saved = await a.at('/api/zones/research/watchers/feed', {
+    method: 'PUT',
+    body: { name: 'Mango feed', source: { adapter: 'fastmail', mailbox: 'Alerts' }, enabled: true },
+  });
+  assert.equal(saved.status, 200, saved.text);
+  assert.match((await a.at('/api/zones/research/watchers')).text, /Mango feed/);
+  assert.doesNotMatch((await (await page(first)).at('/api/zones/research/watchers')).text, /Mango feed/);
+  const run = await a.at('/api/zones/research/watchers/feed/run', { method: 'POST' });
+  assert.match(run.text, /token/i, 'it has no key of its own yet, and never uses the one of the first');
 });
 
 test('a problem at the start that passes does not need a new start of the app', async (t) => {

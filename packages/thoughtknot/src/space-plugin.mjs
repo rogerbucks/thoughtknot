@@ -6,13 +6,14 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { isWindowPass } from './app-window.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
-import { settingsForNew, toolsForNew } from './server-spaces.mjs';
+import { toolsForNew } from './server-spaces.mjs';
 import { findConnection, spacesFor } from './space-access.mjs';
 import { CODE_KEY, realPlace } from './space-files.mjs';
 import { appPlaces, readPluginSecret, requireAppKey } from './space-keys.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
 import { checkListNumber, listPath, rootOf } from './space-list.mjs';
 import { createSpaceRouter } from './space-router.mjs';
+import { settingsOfSpace } from './space-settings.mjs';
 import { openSpace, readSpaceNames } from './spaces.mjs';
 import { StudioSqliteCoordinator, resolveOptionalResearchKeyProvider } from './sqlite-mission-adapter.mjs';
 
@@ -101,7 +102,7 @@ class PluginDoor {
         ? { settingsStore: settings }
         : {
             pageBase: `/s/${entry.code}`,
-            settingsStore: settingsForNew(settings),
+            settingsStore: settingsOfSpace(settings, this.app, entry.code),
             getSetupStatus: () => ({ needsSetup: false, issues: [] }),
           };
       const ownScope = scope && { ...scope, vaultRoot: null };

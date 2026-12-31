@@ -8,9 +8,11 @@ import { wirePrivateSqliteLifecycle } from './private-lifecycle.mjs';
 import { Refusal } from './schema.mjs';
 import { checkPrivateCopy } from './space-backup.mjs';
 import { CODE_KEY, isSpaceCode, needsRepair, spacePaths } from './space-files.mjs';
+import { SpaceReminders } from './space-jobs.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
 import { checkListNumber, findSpace, settleSpaceStates } from './space-list.mjs';
 import { holdSpace } from './space-locks.mjs';
+import { settingsOfSpace } from './space-settings.mjs';
 import { adoptFirstSpace, clearHalfMadeSpaces, openSpace, writeCode } from './spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
@@ -24,24 +26,23 @@ const CHECK_COPY_AFTER_MS = 2000;
 export const SPACE_ROUTE =
   /^\/api\/(?:events$|core\/|zones\/|thoughtknot\/|sqlcipher\/|host\/(?:confirms|vault|import|setup)(?:\/|$))/;
 
-/** What works in a new workspace so far. Private notes, files, watchers and backup follow in later steps. */
+/** What works in a new workspace so far. Files and lists follow in later steps. */
 const NEW_SPACE_ROUTE =
-  /^\/api\/(?:status$|events$|core\/research\/(?!(?:files|loads)(?:\/|$))|zones\/research\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
+  /^\/api\/(?:status$|events$|core\/research\/(?!(?:files|loads)(?:\/|$))|zones\/research\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
 
 /** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
 const NEW_SPACE_PRIVATE_ROUTE =
-  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
+  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
 
 const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${word}`));
 export const NEW_SPACE_TOOLS = tools(
   'app_delete app_language app_restore app_save app_snapshot capture_reference cite_reference compose_page core_query core_request get get_derived ' +
     'link list list_action list_types make_table propose_container propose_note propose_page propose_placements ' +
-    'propose_record search workback_plan workback_propose_steps',
+    'propose_record change_fastmail_key list_watchers run_watcher save_watcher search test_connection workback_plan workback_propose_steps',
 ).add('open_thoughtknot');
-/** These use the first workspace's mail, files or backups, or belong to the whole app. */
+/** These use the first workspace's files or backups, or belong to the whole app. */
 export const NOT_IN_NEW_SPACES = tools(
-  'backup_now backup_status change_fastmail_key draft_mission intake_run list_watchers ' +
-    'problem propose_connector run_watcher save_watcher search_lists test_connection',
+  'backup_now backup_status draft_mission intake_run problem propose_connector search_lists',
 );
 
 const noSpace = () => new Refusal('not_found', 'There is no workspace at this address.');
@@ -91,31 +92,6 @@ export function broadcasterTo(clients) {
 function endAll(clients) {
   for (const client of clients) client.end();
   clients.clear();
-}
-
-const HIDDEN_SETTINGS = Object.freeze({
-  fastmailSessionUrl: '',
-  fastmailMailbox: '',
-  sqlcipherUrl: '',
-  vaultRoot: '',
-  watcherAllowedEmails: [],
-});
-/** The app's settings without the mail, alerts and old database of the first workspace. None is set means none. */
-export function settingsForNew(appSettings) {
-  // A save from here would write those blanks over the first workspace's settings.
-  const refuse = () => {
-    throw new Refusal('unavailable', 'Settings are changed in the first workspace.');
-  };
-  return Object.assign(Object.create(appSettings), {
-    getSettings: () => ({ ...appSettings.getSettings(), ...HIDDEN_SETTINGS }),
-    updateSettings: refuse,
-    applyUpdate: refuse,
-    getSecret: (name) => (name === 'omlxApiKey' ? appSettings.getSecret(name) : ''),
-    listSecretStatus() {
-      const all = appSettings.listSecretStatus();
-      return { ...all, secrets: { omlxApiKey: all.secrets?.omlxApiKey } };
-    },
-  });
 }
 
 /**
@@ -177,7 +153,7 @@ export const toolsForNew = (rpc) => ({
 
 /** Everything that one new workspace needs, made from its open database. `close` throws all of it away. */
 function makeBundle(space, shared) {
-  const { appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers } = shared;
+  const { app, appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers } = shared;
   // The database is open already and was checked, so no key is handed on.
   const keyProvider = { openDb: () => space.db };
   const coordinator = new StudioSqliteCoordinator({ vaultRoot: space.root, keyProvider });
@@ -187,7 +163,8 @@ function makeBundle(space, shared) {
   if (hasPrivate) wirePrivate(space, store, coordinator, { lockOthers, onReady: copyCheck.start });
   const getSetupStatus = () => ({ needsSetup: false, issues: [] });
   const pageBase = `/s/${space.code}`;
-  const forTools = { pageBase, problems, omlx, settingsStore: settingsForNew(appSettings), fetchImpl };
+  const settingsStore = settingsOfSpace(appSettings, app, space.code);
+  const forTools = { pageBase, problems, omlx, settingsStore, fetchImpl };
   const rpc = createStudioMcpHandler({ ...forTools, vaultRoot: space.root, store, coordinator, getSetupStatus });
   const studioRpc = toolsForNew(rpc);
   const sseClients = new Set();
@@ -201,6 +178,7 @@ function makeBundle(space, shared) {
       store,
       coordinator,
       studioRpc,
+      appSettings: settingsStore,
       sseClients,
       getSetupStatus,
       sqlcipherAdapter: null,
@@ -228,10 +206,11 @@ export class SpaceBundles {
   constructor({ app, first, shared, closeAfterMs = CLOSE_AFTER_MS, lookEveryMs = LOOK_EVERY_MS }) {
     this.app = { ...app, db: first.coordinator.researchDb };
     this.first = first;
-    this.shared = { ...shared, configDir: app.configDir, lockOthers: (store) => this.lockOthers(store) };
+    this.shared = { ...shared, app, configDir: app.configDir, lockOthers: (store) => this.lockOthers(store) };
     this.closeAfterMs = closeAfterMs;
     this.open = new Map();
     this.reader = new SpaceListReader(this.app, (list) => checkListNumber(list, this.app.db, { mayNote: true }));
+    this.reminders = new SpaceReminders(this.app, { openParts: (code) => this.open.get(code)?.parts });
     this._tryStart();
     this._timer = setInterval(() => this.look(), lookEveryMs);
     this._timer.unref();
@@ -293,6 +272,17 @@ export class SpaceBundles {
       bundle.usedAt = Date.now();
       if (bundle.leaving && bundle.running === 0) bundle.close();
     }
+  }
+
+  /** Whether the first workspace is in use, so not archived or shut. */
+  isFirstOn() {
+    if (this.fault) return false;
+    return findSpace(this.list(), this.firstCode).state === 'ready';
+  }
+
+  /** Tells the user on this Mac what is due in the other workspaces. */
+  remind() {
+    if (!this.fault) this.reminders.check(this.list());
   }
 
   /** Private notes with the code of another workspace came here by a mixed-up copy. Those from before have no code. */

@@ -12,9 +12,14 @@ import { OmlxClient } from './omlx-client.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { openCommandStore } from './command-store.mjs';
+import { placeOfJob } from './space-jobs.mjs';
+import { appPlaces } from './space-keys.mjs';
 import { WATCHER_TEMPLATES, isWatcherDue } from './watcher-config.mjs';
 import { listWatchers, runWatcher, saveWatcher } from './watcher-engine.mjs';
 import { recordWatcherFailure } from './watcher-failure.mjs';
+import { buildLaunchdPlist } from './watcher-launchd.mjs';
+
+export { buildLaunchdPlist };
 
 export async function runDueWatchers(
   store,
@@ -81,6 +86,7 @@ export function startWatcherScheduler({
   onError = null,
   alertAfterFailures = 3,
   unrefTimer = false,
+  isOn = () => true,
   logger = console,
   problems = null,
 }) {
@@ -106,7 +112,8 @@ export function startWatcherScheduler({
     if (busy || stopped) return null;
     busy = true;
     try {
-      const out = await runDueWatchers(store, { zone, fetchImpl, omlxClient, settingsStore, problems });
+      const ran = isOn() && (await runDueWatchers(store, { zone, fetchImpl, omlxClient, settingsStore, problems }));
+      const out = ran || null;
       consecutiveFailures = 0;
       lastError = null;
       lastRunAt = out?.run_at || new Date().toISOString();
@@ -139,44 +146,6 @@ export function startWatcherScheduler({
       clearInterval(timer);
     },
   };
-}
-
-const escapeXml = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-
-export function buildLaunchdPlist({
-  label = 'com.thoughtknot.watchers',
-  nodePath = process.execPath,
-  scriptPath = fileURLToPath(import.meta.url),
-  vaultRoot = resolveDefaultVaultRoot(),
-  configDir = path.join(os.homedir(), '.config', 'thoughtknot'),
-  intervalSeconds = 300,
-  logPath = path.join(os.homedir(), '.thoughtknot', 'watchers.log'),
-} = {}) {
-  const secs = Math.max(60, Math.round(Number(intervalSeconds) || 300));
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
-    '<plist version="1.0">',
-    '<dict>',
-    `  <key>Label</key><string>${escapeXml(label)}</string>`,
-    '  <key>ProgramArguments</key>',
-    '  <array>',
-    `    <string>${escapeXml(nodePath)}</string>`,
-    `    <string>${escapeXml(scriptPath)}</string>`,
-    '    <string>--once</string>',
-    '    <string>--vault</string>',
-    `    <string>${escapeXml(vaultRoot)}</string>`,
-    '    <string>--config-dir</string>',
-    `    <string>${escapeXml(configDir)}</string>`,
-    '    <string>--json</string>',
-    '  </array>',
-    `  <key>StartInterval</key><integer>${secs}</integer>`,
-    '  <key>RunAtLoad</key><false/>',
-    `  <key>StandardOutPath</key><string>${escapeXml(logPath)}</string>`,
-    `  <key>StandardErrorPath</key><string>${escapeXml(logPath)}</string>`,
-    '</dict>',
-    '</plist>',
-  ].join('\n');
 }
 
 export async function handleWatcherRoutes({
@@ -279,6 +248,67 @@ function printReport({ status, exitCode, summary, nextSteps }) {
   console.log(`Consider next (for Sara): ${nextSteps}`);
 }
 
+const sayOthers = (others = []) => {
+  if (!others.length) return '';
+  const failed = others.filter((one) => one.errors).map(({ code }) => code);
+  const ran = others.reduce((sum, one) => sum + one.ran, 0);
+  return ` Ran ${ran} in ${others.length} other workspace(s).${failed.length ? ` With errors: ${failed.join(', ')}.` : ''}`;
+};
+
+/** The other workspaces, each with its own watchers and mail settings (#3553). */
+const runOthers = (place, { force = false } = {}, { settingsStore, problems, omlxClient }) =>
+  place.inOthers({ appSettings: settingsStore, problems }, ({ store, settingsStore: own }) =>
+    runDueWatchers(store, { force, omlxClient, settingsStore: own, problems }),
+  );
+
+async function runAsDaemon(opts, vaultRoot, place, given) {
+  const { store, coordinator } = openCommandStore({ vaultRoot, zone: opts.zone, ownerRole: 'watcher' });
+  const { problems } = given;
+  const sched = startWatcherScheduler({
+    ...given,
+    store,
+    pollMs: opts.pollSeconds * 1000,
+    isOn: place.isFirstOn,
+    onTick: () => {
+      refreshDueFeeds(store, { problems }).catch((err) => console.error(`[lists] ${err.message}`));
+      if (opts.zone === 'research')
+        runOthers(place, {}, given).catch((err) => console.error(`[watchers] ${err.message}`));
+    },
+  });
+  await sched.tick();
+  const stop = () => {
+    sched.stop();
+    store.lockPrivate();
+    coordinator?.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  return 0;
+}
+
+async function runOnce(opts, vaultRoot, place, given) {
+  let out = { zone: opts.zone, total_watchers: 0, ran: 0, errors: 0, results: [] };
+  if (place.isFirstOn()) {
+    const release = place.hold();
+    let coordinator = null;
+    try {
+      const opened = openCommandStore({ vaultRoot, zone: opts.zone, ownerRole: 'watcher' });
+      coordinator = opened.coordinator;
+      out = await runDueWatchers(opened.store, { ...given, watcherId: opts.watcherId, force: opts.force });
+      // One watcher run by hand should not also start a large download.
+      if (!opts.watcherId) out.lists = await refreshDueFeeds(opened.store, { problems: given.problems });
+    } finally {
+      coordinator?.close();
+      release();
+    }
+  }
+  if (opts.watcherId || opts.zone !== 'research') return out;
+  const others = await runOthers(place, opts, given);
+  if (!others.length) return out;
+  return { ...out, errors: out.errors + others.reduce((sum, one) => sum + one.errors, 0), others };
+}
+
 export async function runWatcherCli(argv) {
   const opts = parseWatcherCliArgs(argv);
   if (opts.help) {
@@ -302,44 +332,11 @@ export async function runWatcherCli(argv) {
     console.log(buildLaunchdPlist({ vaultRoot, configDir: opts.configDir, intervalSeconds: opts.intervalSeconds }));
     return 0;
   }
-  const { store, coordinator } = openCommandStore({ vaultRoot, zone: opts.zone, ownerRole: 'watcher' });
+  const place = placeOfJob(appPlaces({ configDir: opts.configDir }), vaultRoot);
   const omlx = new OmlxClient({ baseUrl: cfg.omlxUrl || undefined });
-  if (opts.daemon) {
-    const sched = startWatcherScheduler({
-      store,
-      zone: opts.zone,
-      pollMs: opts.pollSeconds * 1000,
-      omlxClient: omlx,
-      settingsStore,
-      problems,
-      onTick: () => refreshDueFeeds(store, { problems }).catch((err) => console.error(`[lists] ${err.message}`)),
-    });
-    await sched.tick();
-    const stop = () => {
-      sched.stop();
-      store.lockPrivate();
-      coordinator?.close();
-      process.exit(0);
-    };
-    process.on('SIGINT', stop);
-    process.on('SIGTERM', stop);
-    return 0;
-  }
-  let out;
-  try {
-    out = await runDueWatchers(store, {
-      zone: opts.zone,
-      watcherId: opts.watcherId,
-      force: opts.force,
-      omlxClient: omlx,
-      settingsStore,
-      problems,
-    });
-    // One watcher run by hand should not also start a large download.
-    if (!opts.watcherId) out.lists = await refreshDueFeeds(store, { problems });
-  } finally {
-    coordinator?.close();
-  }
+  const given = { zone: opts.zone, omlxClient: omlx, settingsStore, problems };
+  if (opts.daemon) return runAsDaemon(opts, vaultRoot, place, given);
+  const out = await runOnce(opts, vaultRoot, place, given);
   if (opts.json) {
     console.log(JSON.stringify(out, null, 2));
   } else if (!opts.quiet) {
@@ -351,7 +348,7 @@ export async function runWatcherCli(argv) {
     printReport({
       status,
       exitCode: out.errors > 0 ? 1 : 0,
-      summary: `Ran ${out.ran}/${out.total_watchers} watcher(s) in ${out.zone} (errors: ${out.errors}).`,
+      summary: `Ran ${out.ran}/${out.total_watchers} watcher(s) in ${out.zone} (errors: ${out.errors}).${sayOthers(out.others)}`,
       nextSteps,
     });
   }

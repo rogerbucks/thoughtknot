@@ -1,7 +1,7 @@
 // Reminders outside the app, on the Mac that runs the server (#3498). It is the Mac's own notice, sent by a command on this
 // computer, so nothing goes through a cloud service. Off until the user turns it on.
 import { execFile } from 'node:child_process';
-import { dueNow } from '../web/reminder-times.js';
+import { dueNow, quietUntil } from '../web/reminder-times.js';
 import { listReminders, markTold, readSettings, untold } from './reminders.mjs';
 import { sendMacOsNotification } from './watcher-notify.mjs';
 
@@ -17,34 +17,52 @@ export function noticeOf(open, hidden) {
   return { title: 'ThoughtKnot', body: body || 'A reminder is due.' };
 }
 
-/** Answers with the check that the timer runs. */
-export function createNotices(coordinator, { send = sendMacOsNotification, platform = process.platform } = {}) {
+/**
+ * Answers with the check that the timer runs. Its `nextAt` says when there can be something new, if no reminder changes.
+ * With `hidesWords` a notice says only that something is due, as for a workspace that can belong to a client.
+ */
+export function createNotices(
+  coordinator,
+  { send = sendMacOsNotification, platform = process.platform, hidesWords = false } = {},
+) {
   // Only times. The private vault locks itself, and its reminders are still due then.
   let waiting = [];
   const isTold = new Set();
-  return (now = Date.now()) => {
+  const waitingNow = () => waiting.filter(({ id, due }) => !isTold.has(`${id} ${due}`));
+  const check = (now = Date.now()) => {
     const { researchDb, privateDb } = coordinator;
     if (platform !== 'darwin' || !researchDb) return null;
     const settings = readSettings(researchDb.db);
     if (!settings.isOn || !settings.onMac) return null;
     if (privateDb) waiting = untold(privateDb, listReminders(privateDb)).map(({ id, due }) => ({ id, due }));
     const open = untold(researchDb, dueNow(listReminders(researchDb), settings, now).due);
-    const hidden = dueNow(waiting, settings, now).due.filter(({ id, due }) => !isTold.has(`${id} ${due}`));
+    const hidden = dueNow(waitingNow(), settings, now).due;
     const notice = noticeOf(open, hidden.length);
     if (!notice) return null;
+    if (hidesWords) notice.body = 'Something is due in ThoughtKnot.';
     markTold(researchDb, open);
     if (privateDb) markTold(privateDb, hidden);
     for (const { id, due } of hidden) isTold.add(`${id} ${due}`);
     send({ ...notice, execFileImpl: (file, args) => execFile(file, args, { timeout: 10_000 }, () => {}), platform });
     return notice;
   };
+  check.nextAt = (now = Date.now()) => {
+    const { researchDb } = coordinator;
+    const settings = readSettings(researchDb.db);
+    if (platform !== 'darwin' || !settings.isOn || !settings.onMac) return Infinity;
+    const next = Math.min(...[...untold(researchDb, listReminders(researchDb)), ...waitingNow()].map(({ due }) => due));
+    return next > now ? next : (quietUntil(settings, now, settings.zone) ?? now);
+  };
+  return check;
 }
 
-export function keepReminding(coordinator, { everyMs = CHECK_MS } = {}) {
+/** `spaces` is what the server has open of the workspaces, or null while there are none (#3553). */
+export function keepReminding(coordinator, { everyMs = CHECK_MS, spaces = null } = {}) {
   const check = createNotices(coordinator);
   const timer = setInterval(() => {
     try {
-      check();
+      if (spaces?.isFirstOn() ?? true) check();
+      spaces?.remind();
     } catch (err) {
       console.error(`[reminders] ${err.code || err.name}`);
     }

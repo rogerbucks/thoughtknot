@@ -6,9 +6,9 @@ import { assertRoom, pruneTierSnapshots } from './backup-plan.mjs';
 import { copyOrClear, timestampSlug, whyNoPrivateCopy } from './backup-run.mjs';
 import { sha256File, verifyVaultBackup } from './backup-restore.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { readJsonIfThere, realPlace, spacePaths, writeJsonSafely } from './space-files.mjs';
+import { readJsonIfThere, spacePaths, writeJsonSafely } from './space-files.mjs';
 import { readSpaceKey } from './space-keys.mjs';
-import { listPath, requireSpaceList } from './space-list.mjs';
+import { listFor } from './space-list.mjs';
 import { openSpace } from './spaces.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
 
@@ -153,10 +153,8 @@ export function readBackupNotes(configDir) {
  * again, so it says nothing about the backups of the job.
  */
 export function backUpSpaces(app, { firstRoot, backupRoot, keep = 30, isSet = false, now = new Date() }) {
-  if (!fs.existsSync(listPath(app.configDir))) return null;
-  const list = requireSpaceList(app);
-  const first = list.spaces.find((entry) => entry.first);
-  if (!first || realPlace(first.root) !== realPlace(firstRoot)) return null;
+  const list = listFor(app, firstRoot);
+  if (!list) return null;
   const notes = readBackupNotes(app.configDir);
   const at = now.toISOString();
   const results = [];

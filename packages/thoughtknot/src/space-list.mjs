@@ -20,6 +20,7 @@ import {
   isSpaceCode,
   needsRepair,
   readJsonIfThere,
+  realPlace,
   spaceRoot,
   writeJsonSafely,
   writeSpaceFile,
@@ -103,6 +104,14 @@ export function requireSpaceList(app) {
   const list = readSpaceList(app);
   if (!list) throw needsRepair('list', 'The list of workspaces is missing.');
   return list;
+}
+
+/** For a job: the list, when `firstRoot` is the folder of its first workspace. Null without a list, or for another folder. */
+export function listFor(app, firstRoot) {
+  if (!fs.existsSync(listPath(app.configDir))) return null;
+  const list = requireSpaceList(app);
+  const first = list.spaces.find((entry) => entry.first);
+  return first && realPlace(first.root) === realPlace(firstRoot) ? list : null;
 }
 
 /** The same answer for a code that is wrong and one that isn't there. */
@@ -220,8 +229,6 @@ export function newSpaceEntry(list, { code, holds, name, first = false, root }) 
     symbol: pick(SYMBOLS, 'symbol'),
     state: 'ready',
     restores: 0,
-    lastBackupAt: null,
-    dueAt: null,
     // The first one takes who it took before. A new one takes no outside assistant until the user says so.
     levels: first ? [...LEVELS] : LEVELS.filter((level) => level !== 'untrusted'),
     jobs: {},
