@@ -8,6 +8,7 @@ import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems, renderUnsaved } from './note-page.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
 import { bindEditing } from './note-screen-edit.js';
+import { bindKeys } from './note-screen-keys.js';
 import { bindDragging } from './note-screen-drag.js';
 import { bindPicking } from './note-screen-pick.js';
 import { renderCheckBox } from './note-screen-check.js';
@@ -98,6 +99,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   // First, so that letting go of a dragged item does not select anything.
   bindDragging(ctx);
   bindEditing(ctx);
+  bindKeys(ctx);
   bindPicking(ctx);
   ui.stageBody.appendChild(ui.inkSvg);
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });

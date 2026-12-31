@@ -1,6 +1,7 @@
 // Changing the words of a note where they are read (#3374). The words are typed in an ordinary text box that takes the
 // place of the drawn ones. They are saved while the user types, and all of it is one step of Undo.
 
+import { markButtons } from './note-screen-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
@@ -74,7 +75,7 @@ async function write(ctx, edit, again = true) {
       .userApi()(at)
       .catch(() => ({}));
     if (!node || node.rev === edit.node.rev) throw err;
-    const key = partIn(edit.node, node, edit.key, edit.saved);
+    const key = partIn(edit.node, node, edit.key, edit.saved, words);
     if (!key) throw new Error('This note was rearranged somewhere else.', { cause: err });
     edit.key = key;
     const theirs = readWords(node, key);
@@ -149,6 +150,19 @@ function frameOf(ctx, id, shown) {
 const wordsOn = (frame) =>
   [...(frame?.querySelectorAll('[data-words]') || [])].filter((el) => el.closest(ITEM) === frame);
 
+/** Stops editing, and goes on from the item, so that the keyboard has a place on the page. */
+async function leave(ctx) {
+  const { doc, local, ui } = ctx;
+  const { id, frame } = local.editing || {};
+  if (!frame) return;
+  await stopEditing(ctx);
+  // The user went on to something else in the meantime.
+  const at = doc.activeElement;
+  if (local.editing || (at && at !== doc.body && !frame.contains(at))) return;
+  const shown = [...ui.treeHost.querySelectorAll(ITEM)].find((el) => el.dataset.nodeId === id);
+  (shown && id !== local.activeContainerId ? shown : ui.scroll).focus?.({ preventScroll: true });
+}
+
 /** The place on the page where the words are drawn, or the one where new words go. */
 function findWords(ctx, id, key, shown) {
   const frame = frameOf(ctx, id, shown);
@@ -177,21 +191,22 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     return false;
   }
   // If the part is gone, the words go in one of their own, so nothing is written over.
-  const again = from && (partIn(from.edit.node, node, from.edit.key, from.edit.saved) ?? newPart(node));
+  const { edit: tried, title: words } = from || {};
+  const again = from && (partIn(tried.node, node, tried.key, tried.saved, words) ?? newPart(node));
   const part = again || key || wordsOn(frameOf(ctx, id, el))[0]?.dataset.words || firstWords(node);
   const place = findWords(ctx, id, part, el);
   if (!place) return false;
   const stored = readWords(node, part);
   const frame = mk(doc, 'div', 'tk-edit');
   const box = mk(doc, 'textarea', 'tk-edit-box');
-  box.value = from?.title ?? stored;
+  box.value = words ?? stored;
   box.setAttribute('aria-label', `Words of ${node.title || 'this note'}`);
   box.placeholder = 'Add words';
   box.spellcheck = true;
   const line = mk(doc, 'div', 'tk-edit-line');
   line.setAttribute('role', 'status');
-  const done = barButton(doc, { key: 'edit-done', label: 'Done', text: 'Done', run: () => void stopEditing(ctx) });
-  frame.append(box, line, done);
+  const done = barButton(doc, { key: 'edit-done', label: 'Done', text: 'Done', run: () => void leave(ctx) });
+  frame.append(box, markButtons(doc, box), done, line);
   const edit = { doc, id, key: part, frame, box, line, node, saved: stored, base: ctx.coreBase(), step: ctx.newStep() };
   Object.assign(edit, { wasChecked: node.trust_status === 'official', changed: false, last: Promise.resolve() });
   // One at a time, so that each save starts from what the one before it wrote.
@@ -230,7 +245,8 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   fit(edit);
   box.scrollIntoView?.({ block: 'nearest' });
   warnShared(ctx, node);
-  if (from && stored !== from.edit.saved && stored !== from.title && stored) askWhich(edit, node);
+  const isNew = again === newPart(node);
+  if (from && !isNew && stored !== tried.saved && stored !== words) askWhich(edit, node);
   else if (from) void saveNow();
   return true;
 }
@@ -288,12 +304,6 @@ export function bindEditing(ctx) {
     if (!editing || ev.key !== 'Escape' || ev.isComposing) return;
     ev.preventDefault();
     ev.stopPropagation();
-    const { id } = editing;
-    void stopEditing(ctx).then(() => {
-      // Something else was opened in the meantime.
-      if (local.editing) return;
-      const shown = [...ui.treeHost.querySelectorAll(ITEM)].find((el) => el.dataset.nodeId === id);
-      (shown?.tabIndex >= 0 ? shown : ui.scroll).focus?.({ preventScroll: true });
-    });
+    void leave(ctx);
   });
 }

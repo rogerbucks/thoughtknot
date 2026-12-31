@@ -153,10 +153,9 @@ test("Shift and a press on the open note's own words, or in a text field, is lef
   assert.deepEqual(picked(fx), []);
 });
 
-test('a note inside this one can be reached with Tab, opened with Enter and selected with Shift and Space', async (t) => {
+test('a note inside this one can be opened with Ctrl and Enter, and selected with Shift and Space', async (t) => {
   const fx = await open(t);
   const [jobs] = itemsOf(fx, 'jobs');
-  assert.equal(jobs.tabIndex, 0);
   const key = (name, more = {}) =>
     jobs.closest('.tk-tree-host').dispatch('keydown', {
       key: name,
@@ -169,6 +168,6 @@ test('a note inside this one can be reached with Tab, opened with Enter and sele
   assert.deepEqual(picked(fx), ['jobs']);
   key('Escape');
   await fx.press('pick-done');
-  key('Enter');
+  key('Enter', { ctrlKey: true });
   assert.equal(fx.byKey('title').textContent, 'jobs');
 });

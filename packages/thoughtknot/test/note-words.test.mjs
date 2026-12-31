@@ -77,6 +77,9 @@ test('a part is found again in a newer version, or not at all', () => {
   assert.equal(at([a], [b, a, a], 'b0', 'A'), null, 'two of them');
   assert.equal(at([a, b], [b], 'b0', 'A'), null, 'removed');
   assert.equal(at([picture], [picture, picture], 'b1', ''), 'b2', 'not there yet');
+  assert.equal(partIn(note({ blocks: [picture] }), note({ blocks: [picture, a] }), 'b1', '', 'A'), 'b1', 'just added');
+  const locked = { ...a, privacy_tier: 'tier1_private' };
+  assert.equal(at([a], [locked], 'b0', 'A'), null, 'it has a lock now');
 });
 
 test('the cursor goes where the words were pressed, past the signs that are not drawn', () => {

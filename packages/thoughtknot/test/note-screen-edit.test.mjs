@@ -355,7 +355,7 @@ test('leaving one box slowly does not take the cursor out of the next one', asyn
   await edit(fx, 'two');
   const next = fx.doc.activeElement;
   await wait(300);
-  assert.equal(box(fx), next, 'the closed box is gone');
+  assert.ok(box(fx) === next, 'the closed box is gone');
   assert.equal(stored(fx, 'diary').note, 'Mine.');
   assert.ok(next.isConnected && fx.doc.activeElement === next);
 });
@@ -423,4 +423,35 @@ test('words that are dragged inside the box stay words', async (t) => {
   for (const el of [itemOf(fx, 'diary').parentElement.closest('[data-node-id]'), page])
     for (const name of ['dragover', 'drop']) el.dispatch(name, ev);
   assert.ok(!isTaken);
+  Object.assign(dataTransfer, { types: ['Files'], files: [{ name: 'rose.png', type: 'image/png', size: 9 }] });
+  page.dispatch('drop', ev);
+  assert.ok(isTaken, 'the browser would open a file, and leave the app');
+  await wait(60);
+});
+
+test('words that were added are not added twice when the answer got lost', async (t) => {
+  const picture = { type: 'image', src: 'https://x.example/a.png', alt: 'a' };
+  const fx = await start(t);
+  elsewhere(fx, { blocks: [picture] });
+  await fx.ws.load();
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.afterChange = down;
+  await done(fx);
+  assert.deepEqual(stored(fx, 'diary').blocks, [picture, part('Mine.')]);
+});
+
+test('trying again asks first when the words were removed somewhere else', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.before = down;
+  await fx.press('edit-done').catch(() => {});
+  await wait(40);
+  fx.before = null;
+  elsewhere(fx, { ...CONTENT, note: '' });
+  await fx.click(tryAgain(fx));
+  await wait(40);
+  assert.equal(stored(fx, 'diary').note, '');
+  assert.ok(fx.byKey('edit-mine'));
 });

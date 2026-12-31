@@ -60,17 +60,22 @@ export function firstWords(node) {
  * Which part it is in a newer version of the note, where blocks may have been added, removed or moved. `saved` is what
  * the part held before. Null means that it can't be told, and then nothing may be written.
  */
-export function partIn(older, newer, key, saved) {
+export function partIn(older, newer, key, saved, words = '') {
   const at = inBlock(key);
   const [was, now] = [older, newer].map((node) => blocksIn(safeObj(node?.content_json)));
-  // Words that were still to be added go after what is there now.
-  if (at >= was.length) return `b${now.length}`;
+  if (at >= was.length) {
+    // They were added already if the answer to that save got lost. Otherwise they go after what is there now.
+    const added = now.findIndex(
+      (block, i) => i >= was.length && words.trim() && isOpenBlock(newer, block) && readWords(newer, `b${i}`) === words,
+    );
+    return `b${added < 0 ? now.length : added}`;
+  }
   if (at < 0) return key;
-  const holds = (i) => isWordsBlock(now[i]) && readWords(newer, `b${i}`) === saved;
+  const holds = (i) => isOpenBlock(newer, now[i]) && readWords(newer, `b${i}`) === saved;
   if (holds(at)) return key;
   const same = now.map((_, i) => i).filter(holds);
   if (same.length === 1 && saved.trim()) return `b${same[0]}`;
-  return now.length === was.length && isWordsBlock(now[at]) ? key : null;
+  return now.length === was.length && isOpenBlock(newer, now[at]) ? key : null;
 }
 
 /** The whole content with new words in one part. Fields that held the same words as that part go along with it. */
