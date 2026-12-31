@@ -69,3 +69,6 @@ export const newTitle = (kind) =>
 export const isGivenTitle = (title) =>
   ['', untitled(), newTitle('note'), newTitle('text')].includes(title) ||
   [say.everywhere('untitled'), sayNew.everywhere('note'), sayNew.everywhere('text')].flat().includes(title);
+
+// For the plain scripts, which can't import it.
+(globalThis.window ?? globalThis).__TK_WORDS__.newTitle = newTitle;

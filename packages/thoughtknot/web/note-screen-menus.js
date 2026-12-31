@@ -280,7 +280,24 @@ export function createPanels({ doc, hostEl, onChange = null, isBusy = () => fals
   };
   doc.addEventListener?.('keydown', onKey, true);
 
+  const nameHead = (head, key, label) => {
+    head.textContent = '';
+    head.append(
+      mk(doc, 'span', 'tk-nm-title', label),
+      barButton(doc, { key: `${key}-close`, label: say('close', { label }), iconName: 'close', run: () => close() }),
+    );
+  };
+
   return {
+    /** Gives the panels their names again, where the user has chosen another language. */
+    rename(nameOf) {
+      for (const [key, panel] of panels) {
+        const label = nameOf(key);
+        if (panel.getAttribute('aria-label') === label) continue;
+        panel.setAttribute('aria-label', label);
+        nameHead(panel.children[0], key, label);
+      }
+    },
     add(key, label) {
       const panel = mk(doc, 'div', `tk-nm tk-nm-${key}`);
       panel.setAttribute('role', 'dialog');
@@ -288,10 +305,7 @@ export function createPanels({ doc, hostEl, onChange = null, isBusy = () => fals
       panel.hidden = true;
       panel.tabIndex = -1;
       const head = mk(doc, 'div', 'tk-nm-top');
-      head.appendChild(mk(doc, 'span', 'tk-nm-title', label));
-      head.appendChild(
-        barButton(doc, { key: `${key}-close`, label: say('close', { label }), iconName: 'close', run: () => close() }),
-      );
+      nameHead(head, key, label);
       const body = mk(doc, 'div', 'tk-nm-body');
       panel.append(head, body);
       panels.set(key, panel);

@@ -35,8 +35,7 @@ say('steps', { count: 3 });
 - Keep a screen's words beside that screen, so builds do not meet in one file. A sentence is one entry, never two joined.
 - Older scripts that are not modules use `window.__TK_REGION__.region()` and `window.__TK_WORDS__.wordsFor`.
 - `test/region-and-words.test.mjs` stops a new file from writing dates or numbers by itself.
-- `npm run lint` stops words that are not in a list (`scripts/loose-words.mjs`). Files still to do are in
-  `scripts/words-to-move.mjs` (#3470). Take a file off when its words have moved, and never add one.
+- `npm run lint` stops words that are not in a list, in every file of `web/` (`scripts/loose-words.mjs`, #3470).
 - Ask for words each time something is drawn, not once when the file loads, because the user can change the language.
 - Words that several screens share, such as "Untitled", are in `web/common-words.js`.
 - Only what is shown is translated. A name that the app compares or looks for stays in English. A name that is

@@ -45,6 +45,8 @@ import { bindPens, drawPenBar } from './note-pens.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { spaceTag } from './space-name.js';
+import { both, say } from './note-screen-words.js';
+import { untitled } from './common-words.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -63,7 +65,6 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ui.inkSvg.setAttribute('viewBox', '0 0 1 1');
   ui.inkSvg.setAttribute('preserveAspectRatio', 'none');
   add('toolbar', 'tk-stage2-bar tk-note-bar').setAttribute('role', 'toolbar');
-  ui.toolbar.setAttribute('aria-label', 'Note');
   add('subline', 'tk-note-sub');
   add('middle', 'tk-note-middle');
   add('scroll', 'tk-note-scroll', ui.middle).tabIndex = -1;
@@ -89,9 +90,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('floats', 'tk-note-floats');
   add('findBar', 'tk-find');
   add('penBar', 'tk-pen-bar').setAttribute('role', 'toolbar');
-  ui.penBar.setAttribute('aria-label', 'Pens');
   add('phoneBar', 'tk-note-phone').setAttribute('role', 'toolbar');
-  ui.phoneBar.setAttribute('aria-label', 'Tools');
 
   // Messages also show here, because the line at the foot of the app can be behind this screen.
   const tell = ctx.setStatus;
@@ -115,9 +114,17 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('searchHost', 'tk-focus-host', body.search);
   add('phoneMore', 'tk-nm-part tk-only-phone', body.more);
   add('moreTop', 'tk-nm-part', body.more);
-  body.more.appendChild(menuHeading(doc, 'Research groupings'));
+  const groupings = body.more.appendChild(menuHeading(doc, say('groupings')));
   add('groupingsHost', 'tk-focus-host', body.more);
   add('hostMenu', 'tk-nm-part tk-only-wide', body.more);
+
+  /** The names of the parts that stay, on every draw, because the user can choose another language. */
+  const nameParts = () => {
+    for (const [part, key] of Object.entries({ toolbar: 'note', penBar: 'pens', phoneBar: 'tools' }))
+      ui[part].setAttribute('aria-label', say(key));
+    groupings.textContent = say('groupings');
+    panels.rename(panelTitle);
+  };
 
   /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
   const run = async (fn, { stays = false } = {}) => {
@@ -125,7 +132,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     try {
       await ctx.asStep(fn);
     } catch (err) {
-      ctx.setStatus?.(`That did not work: ${err.message}`);
+      ctx.setStatus?.(say('failed', { reason: err.message }));
     }
   };
   // On a phone the toolbar has no More button, so its panels open from Tools.
@@ -135,7 +142,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     return wide?.offsetParent ? wide : find(ui.phoneBar, 'p-more') || wide;
   };
   const canHoldHere = () => [canHoldItems, (n) => canTakeItems(ctx, n)].some((can) => can(screen.lastView?.activeNode));
-  Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
+  Object.assign(screen, { panels, body, run, moreButton, canHoldHere, nameParts });
   // A table asks for this here, because it can't import what draws the note that it is in.
   ctx.toggleRow = (node) => toggleInTable(ctx, node);
   screen.zoom = createZoom(ctx, screen);
@@ -182,19 +189,22 @@ function leaving(ctx, go) {
 function renderTitle(ctx, view) {
   const { doc } = ctx;
   const { activeNode, onEditTitle } = view;
-  const title = mk(doc, 'h2', 'tk-note-title', activeNode.title || 'Untitled');
+  const title = mk(doc, 'h2', 'tk-note-title', activeNode.title || untitled());
   title.dataset.k = 'title';
   if (activeNode._virtual) return title;
   title.setAttribute('role', 'textbox');
-  title.setAttribute('aria-label', 'Title');
+  title.setAttribute('aria-label', say('title'));
   // Another note is open now, so the warning is given again when the user comes back.
   if (ctx.local.warnedAbout !== activeNode.id) ctx.local.warnedAbout = null;
   title.onfocus = () => warnShared(ctx, activeNode);
   const { id, title: from } = activeNode;
   const onType = (words) => (words ? ctx.titleIsTyped(id, from ?? '', words) : ctx.titleIsLeft(id));
-  editTitle(title, from || 'Untitled', (next, was = from ?? '') => onEditTitle(id, next, was), onType);
+  editTitle(title, from || untitled(), (next, was = from ?? '') => onEditTitle(id, next, was), onType);
   return title;
 }
+
+const addButton = (screen, doc, key) =>
+  panelButton(screen, doc, key, 'add', { ...both('add'), iconName: 'add', cls: 'is-main' });
 
 function renderTopBar(ctx, screen, view) {
   const { doc, ui } = ctx;
@@ -209,7 +219,7 @@ function renderTopBar(ctx, screen, view) {
   }
   const where = mk(doc, 'div', 'tk-note-where');
   ui.breadcrumbHost = mk(doc, 'nav', 'tk-note-path');
-  ui.breadcrumbHost.setAttribute('aria-label', 'Where this note is');
+  ui.breadcrumbHost.setAttribute('aria-label', say('where'));
   for (const crumb of trail.slice(0, -1)) {
     const b = mk(doc, 'button', 'tk-crumb', crumb.title);
     b.type = 'button';
@@ -227,27 +237,28 @@ function renderTopBar(ctx, screen, view) {
   const holds = canHoldItems(view.activeNode);
   const forItems = [
     panelButton(screen, doc, 'layout', 'layout', {
-      label: `Layout: ${layoutName(eff.layout_mode)}`,
+      label: say('layoutNow', { layout: layoutName(eff.layout_mode) }),
       text: layoutName(eff.layout_mode),
       iconName: 'layout',
     }),
-    panelButton(screen, doc, 'options', 'options', { label: 'Options', text: 'Options', iconName: 'options' }),
+    panelButton(screen, doc, 'options', 'options', {
+      ...both('options'),
+      iconName: 'options',
+    }),
     presentButton(ctx, screen),
   ];
   right.append(
     ...(holds ? forItems : []),
-    panelButton(screen, doc, 'more', 'more', { label: 'More', iconName: 'more' }),
+    panelButton(screen, doc, 'more', 'more', { label: say('more'), iconName: 'more' }),
     everythingButton(doc, 'everything'),
-    ...(screen.canHoldHere()
-      ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
-      : []),
+    ...(screen.canHoldHere() ? [addButton(screen, doc, 'add')] : []),
   );
   ui.toolbar.append(where, ctx.saveSign, right);
   if (host.onClose) {
     ui.toolbar.appendChild(
       barButton(doc, {
         key: 'close',
-        label: 'Close',
+        label: say('close'),
         iconName: 'close',
         cls: 'tk-nb-close',
         run: () => leaving(ctx, host.onClose),
@@ -262,7 +273,7 @@ function renderFloats(ctx, screen) {
   // One of the two is open at a time.
   if (drawing) screen.find.close({ refocus: false });
   const pen = {
-    label: drawing ? 'Stop drawing' : 'Draw',
+    label: say(drawing ? 'stopDrawing' : 'draw'),
     iconName: 'pen',
     pressed: drawing,
     run: () => ctx.toggleDraw(undefined, { picks: true }),
@@ -275,21 +286,16 @@ function renderFloats(ctx, screen) {
   drawPenBar(ctx);
   ui.phoneBar.textContent = '';
   ui.phoneBar.append(
-    ...(screen.host.menu
-      ? [panelButton(screen, doc, 'p-menu', 'menu', { label: 'Menu', text: 'Menu', iconName: 'menu' })]
-      : []),
-    barButton(doc, { key: 'p-pen', text: drawing ? 'Stop' : 'Draw', ...pen }),
-    ...(screen.canHoldHere()
-      ? [panelButton(screen, doc, 'p-add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
-      : []),
+    ...(screen.host.menu ? [panelButton(screen, doc, 'p-menu', 'menu', { ...both('menu'), iconName: 'menu' })] : []),
+    barButton(doc, { key: 'p-pen', text: say(drawing ? 'stop' : 'draw'), ...pen }),
+    ...(screen.canHoldHere() ? [addButton(screen, doc, 'p-add')] : []),
     barButton(doc, {
       key: 'p-search',
-      label: 'Search',
-      text: 'Search',
+      ...both('search'),
       iconName: 'search',
       run: () => openPalette() || screen.find.toggle(),
     }),
-    panelButton(screen, doc, 'p-more', 'more', { label: 'Tools', text: 'Tools', iconName: 'tools' }),
+    panelButton(screen, doc, 'p-more', 'more', { ...both('tools'), iconName: 'tools' }),
     everythingButton(doc, 'p-everything'),
   );
 }
@@ -329,9 +335,9 @@ function renderMenu(ctx, screen, view) {
   ui.phoneMore.textContent = '';
   if (!canHoldItems(view.activeNode)) return;
   ui.phoneMore.append(
-    menuRow(doc, { key: 'p-layout', label: 'Layout', hint, run: from('layout') }),
-    menuRow(doc, { key: 'p-options', label: 'Options', hint: 'fields, sort, filter, colours', run: from('options') }),
-    menuRow(doc, { key: 'p-present', label: 'Present', hint: 'moments or a tour', run: from('present') }),
+    menuRow(doc, { key: 'p-layout', label: say('layout'), hint, run: from('layout') }),
+    menuRow(doc, { key: 'p-options', label: say('options'), hint: say('optionsHave'), run: from('options') }),
+    menuRow(doc, { key: 'p-present', label: say('present'), hint: say('presentHas'), run: from('present') }),
   );
 }
 
@@ -352,6 +358,7 @@ export function renderNoteScreen(ctx, screen, view) {
   const placeIn = (note) => placesOf(local, view.activeNode.id).find((p) => p.parent_id === note.id);
   const placedIn = above.find(placeIn) || view.trail.at(-2) || null;
   const place = placedIn && placeIn(placedIn);
+  screen.nameParts();
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
     renderSubline(ctx, view);

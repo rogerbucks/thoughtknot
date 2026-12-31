@@ -237,7 +237,7 @@ test('the browser app tells it of every read, change and end, and clears Private
   assert.match(app, /evs\.onopen = evs\.onerror = \(\) => void refreshStatus\(\)/);
   assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/host\/vault\/lock'/);
   assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/auth\/logout'/);
-  assert.match(app, /setStatus\('Signed out\.'\);\s+privateNotes\.ended\(\);/);
+  assert.match(app, /setStatus\(say\('signedOut'\)\);\s+privateNotes\.ended\(\);/);
   assert.match(
     app,
     /closeRecordPage\(\);\s+[^\n]*\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,

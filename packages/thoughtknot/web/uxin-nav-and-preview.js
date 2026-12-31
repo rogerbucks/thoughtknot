@@ -198,7 +198,6 @@ export function createQuickLookController({ doc = globalThis.document, hostEl, r
   const popover = mk(doc, 'aside', 'tk-quicklook-popover');
   popover.hidden = true;
   popover.setAttribute('role', 'dialog');
-  popover.setAttribute('aria-label', say('quickLookPreview'));
   if (hostEl) hostEl.appendChild(popover);
 
   let timer = null;
@@ -219,6 +218,7 @@ export function createQuickLookController({ doc = globalThis.document, hostEl, r
       ul.appendChild(mk(doc, 'li', 'muted', say('moreItems', { count: summary.childCount - summary.lines.length })));
     }
     popover.appendChild(ul);
+    popover.setAttribute('aria-label', say('quickLookPreview'));
     popover.hidden = false;
     return summary;
   }
