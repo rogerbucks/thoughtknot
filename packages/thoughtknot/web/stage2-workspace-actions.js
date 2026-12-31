@@ -22,7 +22,7 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 /**
  * Goes to what was found, and closes the panel. A piece is shown in the note it was found through. An item that is not on
- * the screen is shown in the note that holds it, and any other note opens.
+ * the screen is shown in the note that holds it. Any other note opens, and so does an item that no note holds.
  */
 function goTo(ctx, id, foundIn = null) {
   const { local, ui, screen } = ctx;
@@ -31,7 +31,7 @@ function goTo(ctx, id, foundIn = null) {
     id !== local.activeContainerId &&
     [...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].some((el) => el.dataset.nodeId === id);
   const isItem = node?.role === 'element' || isGroup(node);
-  const holder = foundIn ?? (isHere() ? null : isItem ? holdersOf(local, id)[0]?.id : id) ?? null;
+  const holder = foundIn ?? (isHere() ? null : isItem ? (holdersOf(local, id)[0]?.id ?? id) : id);
   if (holder && holder !== local.activeContainerId) ctx.openNote(holder);
   // A drawing has no box of its own, so its note opens.
   const isShown = holder !== id && node?.kind !== 'ink';

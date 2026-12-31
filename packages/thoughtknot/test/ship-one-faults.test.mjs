@@ -17,9 +17,17 @@ const openTitle = (fx) => fx.byKey('title').textContent;
 const BY = 'by=device-of-the-mac';
 const post = (fx, path, body) => fx.api(`${HERE}${path}?${BY}`, { method: 'POST', body });
 
+/** Whether what holds the search box, or anything around that, is hidden. */
+function isShut(fx) {
+  let el = fx.all().find((one) => one.className.includes('tk-search-input'));
+  while (el && !el.hidden) el = el.parentElement;
+  return Boolean(el);
+}
 async function search(fx, words) {
   await fx.press('search');
+  await fx.press('find-all');
   const box = fx.all().find((el) => el.className.includes('tk-search-input'));
+  assert.equal(isShut(fx), false);
   assert.equal(box.attrs['data-first'], '1', 'the panel opens with the cursor here');
   box.value = words;
   box.oninput();
@@ -36,10 +44,31 @@ test('a search result that is not on the screen opens where it is, and closes th
   hit.onclick();
   await rest();
   assert.equal(openTitle(fx), 'Trip to the coast');
-  assert.equal(fx.ctx?.local.selectedNodeId ?? 'tent', 'tent');
-  assert.equal(fx.byKey('search').attrs['aria-expanded'], 'false');
+  const found = fx.all().find((el) => el.dataset.nodeId === 'tent');
+  assert.ok(found.classList.contains('is-selected'), 'the item that was found is the selected one');
+  assert.ok(isShut(fx), 'the panel is closed');
   const [note] = await search(fx, 'garden');
   assert.ok(note);
+});
+
+test('an item that no note holds opens by itself from search', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.createNode({ id: 'stray', role: 'element', kind: 'note', title: 'Lone heron', topic: 'pond' });
+  await fx.ws.load();
+  const [hit] = await search(fx, 'lone heron');
+  hit.onclick();
+  await rest();
+  assert.equal(openTitle(fx), 'Lone heron');
+});
+
+test('Add opens with the cursor in its box, but not on a phone, where the keyboard would cover the rest', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  await fx.press('add');
+  assert.equal(fx.byKey('add-name').dataset.first, '1');
+  await fx.press('add');
+  fx.doc.defaultView = { ...fx.doc.defaultView, matchMedia: (query) => ({ matches: query === '(pointer: coarse)' }) };
+  await fx.press('add');
+  assert.equal(fx.byKey('add-name').dataset.first, undefined);
 });
 
 test('a map inside a note is an item with a name, and opens without opening the note around it', () => {
@@ -97,7 +126,7 @@ test('taking a group apart keeps the size and the place of its items on a map', 
   const now = listPlacements(fx.db, { parentId: 'map' });
   assert.deepEqual(Object.fromEntries(now.map(({ child_id: id, x, y, w, h }) => [id, { x, y, w, h }])), {
     ...at,
-    c: { x: 60, y: 80, w: null, h: null },
+    c: { x: null, y: null, w: null, h: null },
   });
 });
 

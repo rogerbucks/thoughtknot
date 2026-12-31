@@ -113,10 +113,16 @@ function drawingsOnlyOn(db, id) {
     .all(id);
 }
 
-/** Where on a map something goes that was inside another item: as far from its corner as it was there. */
-const spotIn = (holder, place) => {
-  const isOnMap = Number.isFinite(holder.x) && Number.isFinite(holder.y);
-  return { x: isOnMap ? holder.x + (place.x ?? 0) : null, y: isOnMap ? holder.y + (place.y ?? 0) : null };
+const isOnMap = ({ x, y }) => Number.isFinite(x) && Number.isFinite(y);
+
+/**
+ * Where on a map something goes that was inside another item: as far from its corner as it was there. One that had no
+ * place of its own gets none, or all of those would be in the same one. Only when none had, the first takes the corner.
+ */
+const spotIn = (holder, place, inside) => {
+  const isFirst = place === inside[0] && !inside.some(isOnMap);
+  if (!isOnMap(holder) || !(isFirst || isOnMap(place))) return { x: null, y: null };
+  return isFirst ? { x: holder.x, y: holder.y } : { x: holder.x + place.x, y: holder.y + place.y };
 };
 
 /** Puts what was inside a note where the note was, in every note that held it. An item already there is not doubled. */
@@ -153,7 +159,7 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
         id: again || `place-${crypto.randomUUID()}`,
         parent_id: holder.parent_id,
         child_id: place.child_id,
-        ...spotIn(holder, place),
+        ...spotIn(holder, place, inside),
         w: place.w,
         h: place.h,
         col: holder.col,

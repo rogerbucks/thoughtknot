@@ -273,6 +273,8 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
     await api(`${coreBase()}/placements`, { method: 'POST', body: placementBody });
   }
   // A long note can end below the screen.
+  // Only the last one stays in sight whatever a filter says.
+  local.newItems?.clear();
   local.newItems?.add(createdId);
   Object.assign(local, { selectedNodeId: createdId, bringIntoView: createdId });
   if (kind === 'section') local.nameNext = createdId;
