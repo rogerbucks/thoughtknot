@@ -63,6 +63,9 @@ export const RISKY = {
   'AI write tools': [
     `${SRC}mcp-*`,
     `${SRC}app-window.mjs`,
+    // What an AI may do, and what is left out for it (#3584).
+    `${SRC}ai-*`,
+    `${SRC}leave-out*`,
     `${SRC}assistant-store.mjs`,
     `${SRC}watcher-mcp.mjs`,
     `${SRC}publisher-mcp.mjs`,
