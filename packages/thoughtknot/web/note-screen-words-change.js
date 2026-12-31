@@ -1,7 +1,7 @@
 // What typing does to Markdown whose signs are not shown (#3451). Every function takes the text and what is chosen in it,
 // and gives the new text with the cursor. Signs always stay in pairs, and words that are not touched stay as they are.
 
-import { lineAt, readLines, seenIn } from './note-screen-words-read.js';
+import { lineAt, readLines, seenIn, wayFrom } from './note-screen-words-read.js';
 
 const isBlank = (words) => !words.trim();
 const splice = (text, from, to, words) => text.slice(0, from) + words + text.slice(to);
@@ -71,6 +71,8 @@ export function back(text, at) {
   const i = lines.indexOf(line);
   if (i === 0) return done(text, caret);
   const before = lines[i - 1].isGap && i > 1 ? lines[i - 2] : lines[i - 1];
+  // Something shown in the words is chosen first, so that a second press takes it away and not the first.
+  if (before.kind === 'embed') return done(text, before.from, before.to);
   return done(splice(text, before.to, line.from, ''), before.to);
 }
 
@@ -83,7 +85,53 @@ export function forward(text, at) {
   if (letter) return { ...remove(text, letter.from, letter.to) };
   const i = lines.indexOf(line);
   const next = lines[i + 1]?.isGap && lines[i + 2] ? lines[i + 2] : lines[i + 1];
+  if (next?.kind === 'embed') return done(text, next.from, next.to);
   return next ? done(splice(text, line.to, next.start, ''), line.to) : done(text, caret);
+}
+
+/** Whether what is chosen is all of one thing that is shown in the words, and nothing else. */
+export function isOnEmbed(lines, from, to) {
+  const line = lineAt(lines, from);
+  return line.kind === 'embed' && line.from === from && line.to === to;
+}
+
+/** Makes room for words below something that is shown, because typing never writes over it. */
+export const below = (text, to) => done(splice(text, to, to, '\n\n'), to + 2);
+
+/** With something shown chosen: a key that deletes removes it, and one that writes does so below it, never over it. */
+export function besideEmbed(text, from, to, kind, words = '') {
+  if (kind.startsWith('delete')) return remove(text, from, to);
+  if (!kind.startsWith('insert')) return null;
+  const next = below(text, to);
+  if (kind === 'insertParagraph' || kind === 'insertLineBreak') return next;
+  return type(next.text, next.start, next.end, words);
+}
+
+const FORWARD = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
+
+/**
+ * Where an arrow key goes from something shown that is chosen. In words read from the right, left is forward. `at` is null
+ * when nothing comes after it, and there is no result for another key, or when there is nothing before it.
+ */
+export function passEmbed(text, lines, from, key, isFromRight = false) {
+  const first = lines.map((one) => (['embed', 'code'].includes(one.kind) ? null : wayFrom(seenIn(text, one))));
+  const isRight = (first.find(Boolean) ?? (isFromRight ? 'rtl' : 'ltr')) === 'rtl';
+  const isAcross = key === 'ArrowLeft' || key === 'ArrowRight';
+  const by = (FORWARD[key] ?? 0) * (isAcross && isRight ? -1 : 1);
+  if (!by) return null;
+  let i = lines.indexOf(lineAt(lines, from)) + by;
+  if (lines[i]?.isGap) i += by;
+  if (lines[i]) return { at: by < 0 ? lines[i].to : lines[i].start };
+  return { at: by < 0 ? from : null };
+}
+
+/** Puts something in the words on a line of its own, in the place of what is chosen. The cursor goes below it. */
+export function placeLine(text, from, to, line) {
+  const [before, after] = [text.slice(0, from).replace(/[^\S\n]+$/, ''), text.slice(to).replace(/^[^\S\n]+/, '')];
+  const above = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const under = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+  const start = `${before}${above}${line}`;
+  return done(`${start}${under}${after}`, start.length + 2);
 }
 
 /**

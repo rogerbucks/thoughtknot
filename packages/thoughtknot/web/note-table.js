@@ -11,6 +11,7 @@ import { draftKey, inWords, hasFormula, rawOf, typedWords, waitingFormula } from
 import { columnsOf, groupsIn, itemsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { keyIn } from './note-way.js';
 import { canTakeItems } from './note-screen-used.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
 
@@ -85,7 +86,7 @@ function cellAt({ rows }, cell, dx, dy, { wraps = false } = {}) {
 const STEPS = Object.freeze({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] });
 
 function goTo(table, ev, cell) {
-  const { key } = ev;
+  const key = keyIn(ev.key, cell.td);
   const row = table.rows.find((one) => one.includes(cell));
   if (key === 'Home') return row[0];
   if (key === 'End') return row.at(-1);

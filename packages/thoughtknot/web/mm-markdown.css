@@ -116,6 +116,12 @@ html[data-theme='dark'] {
   text-align: match-parent;
 }
 
+/* Unless the user set the way of all the words by hand. */
+.tk-as-set[dir] {
+  unicode-bidi: isolate;
+  text-align: start;
+}
+
 /* Code and links keep their own order in a line that is read from the right. */
 .tk-md-inline-code,
 .tk-md-link {

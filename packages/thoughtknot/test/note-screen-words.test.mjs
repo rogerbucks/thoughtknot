@@ -4,7 +4,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
-import { back, enter, forward, placeFor, remove, takeAway, tick, turn, type } from '../web/note-screen-words-change.js';
+import { mark } from '../web/note-screen-marks.js';
+import {
+  back,
+  below,
+  besideEmbed,
+  enter,
+  forward,
+  isOnEmbed,
+  placeFor,
+  passEmbed,
+  placeLine,
+  remove,
+  takeAway,
+  tick,
+  turn,
+  type,
+} from '../web/note-screen-words-change.js';
 import { readLines, seenIn } from '../web/note-screen-words-read.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -225,6 +241,63 @@ test('typing a letter and taking it back changes nothing, at any place in any te
       assert.equal(back(next.text, next.start).text, text, JSON.stringify([text, i]));
     }
   }
+});
+
+const SHOWN = '[Shown here: table](tk:note/beds?as=table)';
+
+test('something shown in the words is one closed line, chosen first and removed second (#3459)', () => {
+  const text = `Before\n\n${SHOWN}\n\nAfter`;
+  const from = 8;
+  const to = from + SHOWN.length;
+  const lines = readLines(text);
+  assert.deepEqual([lines[2].kind, lines[2].from, lines[2].to], ['embed', from, to]);
+  assert.equal(readLines(`\`\`\`\n${SHOWN}\n\`\`\``)[1].kind, 'code', 'in code it is only text');
+  assert.deepEqual(back(text, to + 2), { text, start: from, end: to });
+  assert.deepEqual(forward(text, 6), { text, start: from, end: to });
+  assert.ok(isOnEmbed(lines, from, to) && !isOnEmbed(lines, 0, to));
+  assert.equal(remove(text, from, to).text, 'Before\n\n\n\nAfter');
+  assert.equal(below(text, to).text, `Before\n\n${SHOWN}\n\n\n\nAfter`);
+});
+
+test('with it chosen, keys write below it and never over it, and the arrows go past it', () => {
+  const text = `Before\n\n${SHOWN}`;
+  const [from, to] = [8, text.length];
+  assert.equal(show(besideEmbed(text, from, to, 'insertText', 'New')), `${text}\n\nNew|`);
+  assert.equal(show(besideEmbed(text, from, to, 'insertParagraph')), `${text}\n\n|`);
+  assert.equal(show(besideEmbed(text, from, to, 'deleteContentBackward')), 'Before\n\n|');
+  assert.equal(besideEmbed(text, from, to, 'formatBold'), null);
+  const go = (words, key, isFromRight) => {
+    const lines = readLines(words);
+    return passEmbed(words, lines, lines.find((line) => line.kind === 'embed').from, key, isFromRight);
+  };
+  const [latin, hebrew] = ['Before', 'לפני'].map((words) => `${words}\n\n${SHOWN}\n\nx`);
+  const after = (words) => ({ at: words.length - 1 });
+  assert.deepEqual(
+    ['ArrowLeft', 'ArrowUp'].map((key) => go(latin, key)),
+    [{ at: 6 }, { at: 6 }],
+  );
+  assert.deepEqual(
+    ['ArrowRight', 'ArrowDown'].map((key) => go(latin, key)),
+    [after(latin), after(latin)],
+  );
+  assert.deepEqual(
+    ['ArrowRight', 'ArrowUp'].map((key) => go(hebrew, key)),
+    [{ at: 4 }, { at: 4 }],
+  );
+  assert.deepEqual(
+    ['ArrowLeft', 'ArrowDown'].map((key) => go(hebrew, key)),
+    [after(hebrew), after(hebrew)],
+  );
+  assert.deepEqual(go(SHOWN, 'ArrowLeft', true), { at: null }, 'with no words it goes with the note');
+  assert.deepEqual(go(SHOWN, 'ArrowLeft'), { at: 0 });
+});
+
+test('it is put on a line of its own, and buttons leave its line as it is', () => {
+  assert.deepEqual(placeLine('One two', 4, 4, SHOWN), { text: `One\n\n${SHOWN}\n\ntwo`, start: 49, end: 49 });
+  assert.equal(placeLine('', 0, 0, SHOWN).text, `${SHOWN}\n\n`);
+  const text = `One\n${SHOWN}\ntwo`;
+  assert.equal(mark('bold', text, 0, text.length).words, `**One**\n${SHOWN}\n**two**`);
+  assert.equal(mark('list', text, 0, text.length).words, `- One\n${SHOWN}\n- two`);
 });
 
 test('Enter at the start of a line moves the line down as it is, with an empty one above it', () => {

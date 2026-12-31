@@ -1,5 +1,6 @@
 // The corner of the selected item (#3398). Dragging it changes the size, and a press shows the sizes to choose from.
 
+import { isFromRight } from './note-way.js';
 import {
   ACROSS,
   HEIGHT,
@@ -40,6 +41,12 @@ export function showSizer(ctx, el) {
   followSizer(ctx);
 }
 
+/** Whether an item grows to the left: beside others, in a note that is read from the right. A map grows to the right. */
+function endsLeft(el) {
+  const note = el.parentElement?.closest('[data-node-id]');
+  return isFromRight(note) && !note.classList.contains('layout-spatial');
+}
+
 /** Keeps the corner on its item while the note is scrolled. */
 export function followSizer(ctx) {
   const { ui, hostEl, local } = ctx;
@@ -50,7 +57,10 @@ export function followSizer(ctx) {
   const isOut = at.bottom < view.top + 8 || at.bottom > view.bottom + 8;
   ui.sizer.style.visibility = isOut ? 'hidden' : '';
   // All of it stays on the screen, or a phone would scroll sideways.
-  ui.sizer.style.left = `${Math.round(Math.min(at.right - host.left - 24, host.width - 44))}px`;
+  const isLeft = endsLeft(local.sizing.el);
+  const x = isLeft ? Math.max(at.left - host.left - 20, 0) : Math.min(at.right - host.left - 24, host.width - 44);
+  ui.sizer.classList.toggle('is-left', isLeft);
+  ui.sizer.style.left = `${Math.round(x)}px`;
   ui.sizer.style.top = `${Math.round(at.bottom - host.top - 24)}px`;
 }
 
@@ -65,7 +75,7 @@ function sizeAt(ctx, drag, ev) {
   if (mode === 'grid' && Math.abs(x - from.x) > SLIP) {
     const gap = gapOf(body);
     const part = (body.clientWidth + gap) / ACROSS;
-    const want = (width + (x - from.x)) / scale;
+    const want = (width + (x - from.x) * (endsLeft(it.el) ? -1 : 1)) / scale;
     const far = (n) => Math.abs(n * part - gap - want);
     const across = CHOICES[tier].reduce((best, n) => (far(n) < far(best) ? n : best));
     if (across !== acrossIn(look, tier)) change.across = across;

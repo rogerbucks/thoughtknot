@@ -387,6 +387,10 @@
   touch-action: none;
 }
 
+.tk-sizer.is-left {
+  cursor: nesw-resize;
+}
+
 .tk-sizer.is-down {
   cursor: ns-resize;
 }
@@ -684,6 +688,20 @@
 
 .tk-w-sign {
   display: none;
+}
+
+/* Something shown in the words is one closed thing while they are typed (#3459). */
+.tk-w-line.is-embed {
+  cursor: default;
+}
+
+.tk-w-line.is-embed.is-chosen > .tk-embed {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+.tk-w.has-chosen {
+  caret-color: transparent;
 }
 
 .tk-w-line:is(.is-bullet, .is-step, .is-task) {
@@ -1322,7 +1340,7 @@
   .tk-note-screen.has-mark .tk-undo-toast,
   .tk-note-screen:has(.tk-container-title:focus) .tk-undo-toast {
     top: auto;
-    bottom: 84px;
+    bottom: calc(var(--note-mark-bar, 74px) + 10px);
   }
 
   .has-item .tk-note-phone,
@@ -1462,6 +1480,10 @@
 .tk-remark {
   padding: 4px 8px;
   overflow-wrap: anywhere;
+}
+
+.tk-remark[aria-current] {
+  background: var(--tk-well);
 }
 
 .tk-remark + .tk-remark,

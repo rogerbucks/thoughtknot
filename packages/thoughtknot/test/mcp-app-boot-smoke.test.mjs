@@ -612,6 +612,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
     seen.state = state;
   };
   ctx.fetch = first;
+  vm.runInContext(fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8'), ctx);
   const run = new vm.Script(`(async () => {\n${appSrc}\nkeepState(state);\n})()`, { filename: 'web-app-boot.js' });
   await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));

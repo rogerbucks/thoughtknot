@@ -1,6 +1,7 @@
 // The buttons for bold, headings, lists and links beside the words that are being changed (#3374). They put the same
 // signs in the text that can be typed, so nobody has to learn them, and pressing one again takes the signs away.
 
+import { readEmbed } from './note-embed-line.js';
 import { wireRovingTabindex } from './container-nav-bar-core.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 
@@ -25,7 +26,8 @@ function chosenIn(text, start, end) {
     let [from, to] = [Math.max(start, at + sign), Math.min(Math.max(end, at + sign), stop)];
     while (from < to && /\s/.test(text[from])) from += 1;
     while (to > from && /\s/.test(text[to - 1])) to -= 1;
-    if (to > from || start === end) parts.push({ from, to });
+    // What is shown in the words has no words of its own that could be bold.
+    if ((to > from || start === end) && !readEmbed(text.slice(at, stop))) parts.push({ from, to });
     at = stop + 1;
   }
   return parts;
@@ -87,12 +89,12 @@ function lines(text, start, end, kind) {
   const to = next < 0 ? text.length : next;
   const { has, sign } = LINES[kind];
   const old = text.slice(from, to).split('\n');
-  const full = old.filter((line) => line.trim());
+  const full = old.filter((line) => line.trim() && !readEmbed(line));
   const isOn = full.length > 0 && full.every((line) => has.test(line));
   let count = 0;
   const words = old
     .map((line) => {
-      if (!line.trim() && old.length > 1) return line;
+      if ((!line.trim() && old.length > 1) || readEmbed(line)) return line;
       const plain = line.replace(LINE_SIGN, '$1');
       return isOn ? plain : plain.replace(/^\s*/, (space) => `${space}${sign(count++)}`);
     })
@@ -176,7 +178,7 @@ const BUTTONS = [
 
 /** Changes the text the way typing does, so that the browser's own Undo in the box takes it back too. */
 function apply(doc, box, kind, onSigns) {
-  if (box.readOnly) return;
+  if (box.readOnly || box.isOnEmbed?.()) return;
   const sign = { bold: '**', italic: '*' }[kind];
   if (box.nextLook && sign && box.selectionStart === box.selectionEnd) {
     box.focus({ preventScroll: true });
