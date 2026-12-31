@@ -142,7 +142,7 @@ export function bindDragging(ctx) {
         }, HOLD_MS);
       }
     }
-    const lane = laneUnder(ctx, drag.what, under, drag.x);
+    const lane = laneUnder(ctx, drag.what, under, drag);
     const spot = lane ?? spotUnder(ctx, drag.what, drag, under);
     const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
     drag.refused = lane && at && !at.run ? at.say : null;

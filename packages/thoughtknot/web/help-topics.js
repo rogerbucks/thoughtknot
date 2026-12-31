@@ -73,6 +73,18 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'hierarchy',
+    title: 'Show what belongs under what',
+    also: 'hierarchy tree org chart family outline organisation parent child',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Hierarchy.',
+      'It starts from the links between them. Drag one onto another to put it under that one.',
+      'Press the small button beside an item to fold away what is under it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'draw',
     title: 'Draw on your notes',
     also: 'pen ink sketch handwriting picture note notes',
