@@ -84,8 +84,10 @@ export function withKeys(button, keys, shown = keys) {
   return button;
 }
 
-/** Lets the user change a title where it stands. Enter, Escape and leaving it save. An empty one goes back. */
+/** Lets the user change a title where it stands. Enter, Escape and leaving it save. An empty one goes back.
+ * `save` also gets what was saved from here before, if anything. */
 export function editTitle(title, saved, save) {
+  let again;
   title.contentEditable = 'plaintext-only';
   title.spellcheck = true;
   title.onkeydown = (ev) => {
@@ -102,7 +104,8 @@ export function editTitle(title, saved, save) {
     const next = String(title.textContent || '').trim();
     const isNew = next && next !== saved;
     title.dataset.typed = isNew ? 'saves' : '';
-    if (isNew) save(next);
+    // Pressed again before the screen is drawn, it starts from what it says now.
+    if (isNew) [saved, again] = [next, next, save(next, again)];
     else title.textContent = saved;
   };
 }

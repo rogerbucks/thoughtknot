@@ -104,7 +104,11 @@ export function groupItems(repo, { parent_id: parentId, places, title = 'New gro
       { role: 'container', kind: GROUP_KIND, title, topic: parent.topic, default_layout: layout },
       ctx,
     );
-    const { x, y, col, order_idx, tab_order } = first;
+    const { col, order_idx, tab_order } = first;
+    // On a map the group goes where its items start, and they keep their places to each other.
+    const isOnMap = (row) => Number.isFinite(row.x) && Number.isFinite(row.y);
+    const onMap = rows.filter(isOnMap);
+    const [x, y] = ['x', 'y'].map((at) => (onMap.length > 0 ? Math.min(...onMap.map((row) => row[at])) : first[at]));
     // Items at the same spot show in the order of their ids, so this one follows the first item.
     const id = `${first.id}-${crypto.randomUUID().slice(0, 8)}`;
     const own = { id, parent_id: parentId, child_id: group.id, x, y, col, order_idx, tab_order, col_span: ACROSS };
@@ -119,6 +123,7 @@ export function groupItems(repo, { parent_id: parentId, places, title = 'New gro
         child_id: row.child_id,
         order_idx: inside.size,
         col: layout === 'columns' ? row.col : null,
+        ...(isOnMap(row) ? { x: row.x - x, y: row.y - y } : {}),
         ...keptOf(row),
       };
       joined.createPlacement(place, ctx);

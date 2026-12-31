@@ -45,7 +45,9 @@ export function arrangeStops(ctx) {
   }
   const { stop } = local;
   if (!now || !stop?.isFocused || !isAt(stop, now)) return;
-  if (doc.activeElement && doc.activeElement !== doc.body) return;
+  // Around this screen the focus is on nothing the user chose, such as the window it is shown in.
+  const at = doc.activeElement;
+  if (at && at !== doc.body && at !== ctx.ui.scroll && ctx.hostEl.contains?.(at)) return;
   stopOf(now).focus({ preventScroll: true });
 }
 

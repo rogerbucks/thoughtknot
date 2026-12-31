@@ -32,35 +32,63 @@ export function sizeSpatialFrame(frame, body, items) {
   body.style.minHeight = `${Math.max(360, bottom + pad)}px`;
 }
 
-export function renderEmbeddedMapElement(doc, { mode, childNode, placement, callbacks }) {
+/** The button that folds a note inside the open one. */
+export function renderExpander(doc, { node, isShut, toggle }) {
+  const button = mk(doc, 'button', 'tk-expander', isShut ? '▸' : '▾');
+  button.type = 'button';
+  button.setAttribute('aria-expanded', String(!isShut));
+  button.setAttribute('aria-label', `What is in ${node.title || 'Untitled'}`);
+  if (isShut) Object.assign(button.dataset, { quicklookType: 'collapsed_container', quicklookId: node.id });
+  button.onclick = (ev) => {
+    ev.stopPropagation();
+    toggle();
+  };
+  return button;
+}
+
+/** A map inside another note: an item with its name, how much is on it and a button that opens it. */
+export function renderEmbeddedMapElement(doc, { mode, childNode, placement, count = 0, callbacks }) {
+  const { id } = childNode;
+  const name = childNode.title || 'Untitled';
+  const button = (cls, text, run) => {
+    const b = mk(doc, 'button', cls, text);
+    b.type = 'button';
+    b.onclick = (ev) => {
+      ev?.stopPropagation?.();
+      run();
+    };
+    return b;
+  };
+  const open = () => callbacks.onOpen?.(id);
   if (mode === 'chip') {
-    const chip = mk(doc, 'button', 'tk-map-chip', `🗺️ ${childNode.title || childNode.id}`);
-    chip.type = 'button';
-    chip.dataset.quicklookType = 'map_chip';
-    chip.dataset.quicklookId = childNode.id;
-    chip.onclick = () => callbacks.onJumpToNode?.(childNode.id);
+    const chip = button('tk-map-chip', `🗺️ ${name}`, open);
+    Object.assign(chip.dataset, { quicklookType: 'map_chip', quicklookId: id });
     return chip;
   }
-  const box = mk(doc, 'div', `tk-map-preview ${mode}`);
-  const head = mk(doc, 'div', 'tk-map-preview-head');
-  head.appendChild(mk(doc, 'span', 'tk-map-preview-title', `🗺️ ${childNode.title || childNode.id}`));
-  if (mode === 'frozen_preview') {
-    head.appendChild(mk(doc, 'span', 'badge', `Frozen · ${placement.frozen_snapshot_id.slice(0, 12)}`));
-  } else {
-    head.appendChild(mk(doc, 'span', 'badge', 'Live Read-Only Preview'));
-    if (callbacks.onFreezeSnapshot) {
-      const freezeBtn = mk(doc, 'button', 'btn-tiny', 'Freeze as-at snapshot');
-      freezeBtn.type = 'button';
-      freezeBtn.onclick = (ev) => {
-        ev.stopPropagation();
-        callbacks.onFreezeSnapshot?.({ rootNodeId: childNode.id, placement });
-      };
-      head.appendChild(freezeBtn);
-    }
+  const box = mk(doc, 'article', `tk-element tk-map-preview ${mode}`);
+  box.dataset.nodeId = id;
+  box.tabIndex = 0;
+  box.setAttribute('aria-label', name);
+  const isFrozen = mode === 'frozen_preview';
+  const head = mk(doc, 'div', 'tk-element-head');
+  head.append(mk(doc, 'div', 'tk-element-title', name));
+  const held = `${count} ${count === 1 ? 'item' : 'items'}`;
+  const words = isFrozen ? 'A map, kept as it was.' : count > 0 ? `A map with ${held}.` : 'An empty map.';
+  const foot = mk(doc, 'div', 'tk-map-preview-foot');
+  foot.append(button('btn-tiny', 'Open the map', open));
+  if (!isFrozen && callbacks.onFreezeSnapshot) {
+    const freeze = () => callbacks.onFreezeSnapshot({ rootNodeId: id, placement });
+    foot.append(button('btn-tiny', 'Keep it as it is now', freeze));
   }
-  box.appendChild(head);
-  box.appendChild(mk(doc, 'div', 'tk-map-preview-body muted', 'Read-only spatial preview. Click to open full Map.'));
-  box.onclick = () => callbacks.onJumpToNode?.(childNode.id);
+  box.append(head, mk(doc, 'p', 'tk-element-body', words), foot);
+  box.onclick = (ev) => {
+    ev?.stopPropagation?.();
+    callbacks.onSelect?.(id);
+  };
+  box.ondblclick = (ev) => {
+    ev?.stopPropagation?.();
+    if (!ev?.target?.closest?.('button')) open();
+  };
   return box;
 }
 
