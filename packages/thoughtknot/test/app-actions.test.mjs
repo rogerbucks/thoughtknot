@@ -75,7 +75,8 @@ test('the list runs only what can be done now', async () => {
 test('every action of the note screen has its control, and no two share a key', async (t) => {
   const fx = await open(t);
   await fx.select('diary');
-  // These are there only for a table, for an item in a note with an order, in the Antigravity app, with reminders, and while the timeline is open.
+  // These are there only for a table, for an item in a note with an order, in the Antigravity app, with
+  // reminders, while the timeline is open, and for a drawing that is picked.
   const sometimes = new Set([
     'add-note',
     'more-export',
@@ -85,6 +86,9 @@ test('every action of the note screen has its control, and no two share a key', 
     'tl-play',
     'tl-add-moment',
     'note-remind',
+    'ink-join',
+    'full-split',
+    'ink-split',
   ]);
   const wanted = [...NOTE_ACTIONS, ...ITEM_ACTIONS].flatMap((row) => row[3] ?? []);
   assert.deepEqual(

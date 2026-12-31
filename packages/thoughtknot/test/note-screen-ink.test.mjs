@@ -92,6 +92,73 @@ test('a press that hardly moves saves nothing', async (t) => {
   assert.equal((await fx.lines())[0].rev, 1);
 });
 
+/** A second drawing, 30 further down, that belongs to the same note. */
+async function openTwo(t) {
+  const fx = await open(t);
+  const low = { ...LINE, path_json: LINE.path_json.map(([x]) => [x, 0.6]) };
+  const body = { target_id: 'gate', anchor_space: 'element', strokes: [low], kept: { as: 'card', w: 100 } };
+  const { ink_node: other } = await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
+  await fx.ws.load();
+  const lines = async (id) => (await fx.api(`${HERE}/ink-strokes?ink_node_id=${id}`)).ink_strokes;
+  const counts = async () => [(await lines(fx.ink.id)).length, (await lines(other.id)).length];
+  return Object.assign(fx, { counts, ink: fx.ink, picks: () => fx.ws.inner().local.ink });
+}
+
+test('Shift and a press pick another drawing, Join makes them one, and Undo takes them apart', async (t) => {
+  const fx = await openTwo(t);
+  await fx.clickOn();
+  await fx.clickOn({ clientY: 51, shiftKey: true });
+  assert.equal(fx.picks().also.length, 1);
+  assert.equal(fx.byKey('ink-full'), undefined, 'what is for one drawing waits');
+  await fx.clickOn({ clientY: 65, shiftKey: true });
+  assert.equal(fx.picks().also.length, 1, 'a press beside them with Shift lets go of nothing');
+  await fx.press('ink-join');
+  await rest(60);
+  assert.deepEqual(await fx.counts(), [2, 0]);
+  assert.match(fx.said(), /one now/);
+  assert.ok(isPicked(fx) && fx.byKey('ink-full'), 'the joined drawing is picked');
+  await fx.pressKey('z');
+  await rest(60);
+  assert.deepEqual(await fx.counts(), [1, 1]);
+});
+
+test('the keyboard picks the nearest drawing too', async (t) => {
+  const fx = await openTwo(t);
+  await fx.clickOn();
+  await fx.press('ink-more');
+  await fx.press('ink-near');
+  assert.equal(fx.picks().also.length, 1);
+  assert.equal(fx.byKey('ink-near'), undefined, 'there are no others');
+  await fx.pressKey('g');
+  await rest(60);
+  assert.deepEqual(await fx.counts(), [2, 0]);
+});
+
+test('Pick more takes presses and a loop, and what is picked changes together', async (t) => {
+  const fx = await openTwo(t);
+  await fx.clickOn();
+  await fx.press('ink-more');
+  await fx.clickOn({ clientY: 51 });
+  assert.equal(fx.picks().also.length, 1);
+  await fx.clickOn({ clientY: 51 });
+  assert.equal(fx.picks().also.length, 0, 'a second press lets go of that one');
+  const stage = fx.find('tk-stage2-body');
+  const [first, ...more] = [[0, 40], [120, 40], [120, 60], [0, 60]].map(([clientX, clientY]) => ({ ...ON, clientX, clientY })); // prettier-ignore
+  stage.dispatch('pointerdown', { ...first, target: stage });
+  for (const at of more) stage.dispatch('pointermove', at);
+  stage.dispatch('pointerup', more.at(-1));
+  stage.dispatch('click', more.at(-1));
+  await rest();
+  assert.equal(fx.picks().also.length, 1, 'the click after a loop is not a press');
+  await fx.press('ink-added');
+  await fx.pressKey('Delete', { ctrlKey: false });
+  await rest(60);
+  assert.deepEqual(await fx.counts(), [0, 0]);
+  await fx.pressKey('z');
+  await rest(60);
+  assert.deepEqual(await fx.counts(), [1, 1], 'and that is one step in Undo');
+});
+
 test('a colour, and deleting it with a key, are each one step', async (t) => {
   const fx = await open(t);
   await fx.clickOn();

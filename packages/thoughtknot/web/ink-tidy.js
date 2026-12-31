@@ -231,6 +231,8 @@ function join(line, picked, all) {
     const to = half(first, last);
     return pullEnd(pullEnd(points, true, to), false, to);
   }
+  // Lines of small writing, such as the two of an equals sign, are near each other and stay apart.
+  const near = Math.min(24, sizeOf(points) / 4);
   let out = points;
   for (const [end, isLast] of [
     [first, false],
@@ -239,7 +241,7 @@ function join(line, picked, all) {
     const found = all
       .filter((one) => one.id !== line.id)
       .map((one) => ({ one, ...nearestOn(one.points, end) }))
-      .reduce((best, now) => (now.far < best.far ? now : best), { far: 24 });
+      .reduce((best, now) => (now.far < best.far ? now : best), { far: near });
     if (!found.one) continue;
     // Two loose ends meet halfway, when both can move.
     const loose = [found.one.points[0], found.one.points.at(-1)].find((p) => apart(p, found.at) < 6);

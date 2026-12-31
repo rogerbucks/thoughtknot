@@ -1,5 +1,6 @@
 // The changes that Undo can step through, read from the change log (#3359). There is no second log: each undo is an
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
+import { isPenChange, regrouped } from './core-repo-drawing-parts.mjs';
 import { DRAWING_OWNER } from './core-constraints.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
 import { drawingOf } from './core-repo-undo-ink.mjs';
@@ -134,19 +135,6 @@ function timelineWords(rows, row) {
   return ['Changed the timeline of', row];
 }
 
-/** Whether a drawing got another pen, and nothing about where it is changed. */
-const isPenChange = (rows) =>
-  rows.some(
-    (r) =>
-      r.table_name === 'nodes' &&
-      r.op === 'update' &&
-      diffOf(r).some((d) => d.path === '/properties_json' && penIn(d.before) !== penIn(d.after)),
-  ) && !rows.some((r) => r.table_name === 'ink_strokes' && diffOf(r)?.some((d) => d.path === '/path_json'));
-const penIn = (raw) => {
-  const { pen, pens } = JSON.parse(raw || '{}');
-  return JSON.stringify([pen, pens]);
-};
-
 /** The row with the first versions of the lines of a drawing, when they changed (#3400). */
 const tidied = (db, rows) =>
   // Rubbing out a line, or a part of it, lets go of its first version too.
@@ -187,6 +175,7 @@ function describeRows(db, rows) {
     [spaced(rows), 'Changed the space between items of'],
     [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
     [isMapMove(rows) && lastPlace(rows), 'Moved'],
+    regrouped(rows),
     // A line that is cut in two is one that changed and one that is new.
     [find('ink_strokes', 'batch') && line, 'Rubbed out ink on'],
     [find('ink_strokes', 'batch'), 'Drew on'],

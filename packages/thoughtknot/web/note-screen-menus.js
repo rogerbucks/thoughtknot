@@ -52,6 +52,9 @@ const ICONS = Object.freeze({
   painter: 'M5 4h12v5H5zM17 6h3v6h-8v3M10.5 15h3v5h-3z',
   bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
   tidy: 'M4 20L15 9M13 7l4 4M18 3v4M16 5h4M19 13v3M17.5 14.5h3M8 4v3M6.5 5.5h3',
+  split: 'M4 6h5v12H4zM15 6h5v12h-5zM12 3v3M12 10.5v3M12 18v3',
+  join: 'M4 4h10v10H4zM10 10h10v10H10z',
+  several: 'M5 4l10 7-4.5 1.2L8 17zM18 14v6M15 17h6',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
 

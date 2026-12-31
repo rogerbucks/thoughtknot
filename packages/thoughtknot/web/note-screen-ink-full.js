@@ -7,8 +7,9 @@ import { boxOf } from './drawn-lines.js';
 import { penOn } from './ink-line.js';
 import { ownColour } from './ink-pens.js';
 import { colorOf, inkDots } from './note-screen-ink-dots.js';
-import { draw, middle, picked, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
-import { bindPaper, change, erase, flush, recolor, restyle, thicken } from './note-screen-ink-full-work.js';
+import { draw, middle, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
+import { bindPaper, change, erase, flush, onNote, recolor, restyle, thicken } from './note-screen-ink-full-work.js';
+import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
 import { bindTidy, tidyButton } from './note-tidy.js';
 import { inkStyleAgain, inkStyleButton } from './note-pens.js';
@@ -39,7 +40,11 @@ function readLines(f) {
     pen: penOn(line.el),
   }));
   const at = boxOf(f.lines);
-  f.round = ROUND + Math.max(0, -at.left, -at.top, at.right - size.width, at.bottom - size.height);
+  // It never gets smaller while this is open, so that there is room to keep the paper where it is.
+  f.round = Math.max(
+    f.round ?? 0,
+    ROUND + Math.max(0, -at.left, -at.top, at.right - size.width, at.bottom - size.height),
+  );
 }
 
 /** What the drawing is on, to look at. Nothing in it can be pressed, played or loaded again. */
@@ -102,15 +107,18 @@ function makeRoom(f, body) {
 /** The drawing as it is stored now, after a change here or somewhere else. False when it is not there any more. */
 function refresh(f) {
   const { ink } = f.ctx.local;
-  if (ink.isSaving || ink.isHeld || f.isMoved) return;
+  if (ink.isSaving || ink.isHeld || f.isMoved || f.loop) return;
   if (!ink.picked) return void f.close();
+  // What is in the middle stays there, also when the paper gets more room round it.
+  const at = middle(f);
+  const spot = placeOf(f, ...at);
   readLines(f);
-  if (!f.lines.some(({ id }) => id === f.only)) f.only = null;
+  f.picks = f.picks.filter((one) => f.lines.some(({ id }) => id === one));
   f.live = null;
   f.layer.querySelector('.tk-tree-host')?.remove();
   f.layer.insertBefore(copyOf(f), f.now);
   f.readFirst();
-  zoomTo(f, f.zoom);
+  zoomTo(f, f.zoom, at, spot);
   tools(f);
   inkStyleAgain(f.ctx);
 }
@@ -124,6 +132,7 @@ function tools(f) {
   const at = all.findIndex((one) => one.id === local.ink.picked);
   const go = (by) => async () => {
     await flush(f);
+    dropLoop(f);
     await pickInk(ctx, all[(at + by + all.length) % all.length].id);
     fit(f);
   };
@@ -149,7 +158,8 @@ function tools(f) {
     foot.textContent = '';
     // The next line has the pen of the one that it is added to.
     const style = f.mode === 'pen' ? [] : [inkStyleButton(f.ctx, 'full-style'), tidyButton(f.ctx)];
-    foot.append(modes(f), ...style, looks(f), f.numbers);
+    const part = isPart(f) ? [splitButton(f, onNote)] : [];
+    foot.append(modes(f), ...part, ...style, looks(f), f.numbers);
   });
   f.paper.dataset.mode = f.mode;
 }
@@ -162,10 +172,22 @@ function groupOf(f, label, buttons) {
   return el;
 }
 
+function deletes(f) {
+  if (f.picks.length === 0) return 'Delete the drawing';
+  if (f.loop) return 'Delete this part';
+  return f.picks.length > 1 ? 'Delete these lines' : 'Delete this line';
+}
+
 function modes(f) {
   const { doc } = f.ctx;
   const mode = (key, label, iconName) => {
-    const run = () => (flush(f), (f.mode = key), draw(f), tools(f));
+    const run = () => {
+      void flush(f);
+      if (!f.ctx.local.ink.isSaving) dropLoop(f);
+      f.mode = key;
+      draw(f);
+      tools(f);
+    };
     return barButton(doc, { key: `full-${key}`, label, iconName, pressed: f.mode === key, run });
   };
   const more = () => {
@@ -177,9 +199,10 @@ function modes(f) {
     mode('select', 'Select and move', 'pointer'),
     mode('pen', 'Add a line. Shift makes it straight', 'pen'),
     mode('rub', 'Erase part of it', 'rub'),
+    mode('split', splitWords('tool'), 'split'),
     barButton(doc, {
       key: 'full-delete',
-      label: f.only ? 'Delete this line' : 'Delete the drawing',
+      label: deletes(f),
       iconName: 'bin',
       run: () => void erase(f),
     }),
@@ -220,7 +243,18 @@ function build(ctx) {
   const root = mk(doc, 'div', 'tk-ink-full');
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', 'Full view of the drawing');
-  const f = { ctx, root, zoom: 1, mode: 'select', only: null, live: null, isMoved: false, resting: null };
+  const f = {
+    ctx,
+    root,
+    zoom: 1,
+    mode: 'select',
+    picks: [],
+    loop: null,
+    ring: null,
+    live: null,
+    isMoved: false,
+    resting: null,
+  };
   f.head = el('tk-note-bar', root);
   const middleEl = el('tk-ink-middle', root);
   f.paper = el('tk-ink-paper', middleEl);
@@ -279,7 +313,7 @@ function build(ctx) {
 /** Opens the selected drawing on its own. */
 export async function openFull(ctx) {
   const { ink } = ctx.local;
-  if (!ink.picked || ink.full) return;
+  if (!ink.picked || ink.full || ink.also.length > 0) return;
   if (ink.resting) void settle(ctx);
   if (ink.isSaving) await ink.saving;
   if (!ink.picked || ink.full || pickedLines(ctx).length === 0) return;
