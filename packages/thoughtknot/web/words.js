@@ -59,9 +59,12 @@ export function wordsFor(screen, words) {
       return typeof value === 'number' ? region().number(value) : String(value);
     });
   };
-  return Object.assign(say, { has });
+  /** The words of a key in every language so far, to know something that was named in another one. */
+  const everywhere = (key) => [words[key], ...[...held.translations.values()].map((t) => t[`${screen}.${key}`])];
+  return Object.assign(say, { has, everywhere });
 }
 
+/* eslint-disable thoughtknot/words-in-a-list -- for whoever adds a translation, never shown in the app */
 /** What is wrong with a translation, one line each. A key that it leaves out is fine: that one stays in English. */
 export function translationFaults(translation) {
   const faults = [];
@@ -85,6 +88,8 @@ export function translationFaults(translation) {
   }
   return faults;
 }
+
+/* eslint-enable thoughtknot/words-in-a-list */
 
 /** Adds a translation, such as `{ 'feeds.updated': 'Aktualisiert: {when}' }`. One with a fault is refused whole. */
 export function addTranslation(language, translation) {

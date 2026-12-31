@@ -66,16 +66,23 @@ const plain = (text) =>
 const JOINS = /^(?![\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}])[\p{L}\p{N}\p{M}]$/u;
 const isJoined = (a, b) => JOINS.test(a) && JOINS.test(b);
 
+/** Whether a number goes on across this place, as in "1,500", "1 500", "> 50" or "50%". */
+const isInNumber = (before, words, after) =>
+  (/^\d/.test(words) && /(?:\d[.,]|[<>≤≥±−] ?|-)$/.test(before)) ||
+  (/\d$/.test(words) && /^(?:[.,]\d| ?%)/.test(after)) ||
+  // Groups of three, with a space or an apostrophe between them.
+  (/^\d{3}(?!\d)/.test(words) && /(?<!\d)\d{1,3}[ ']$/.test(before)) ||
+  (/(?<!\d)\d{1,3}$/.test(words) && /^[ ']\d{3}(?!\d)/.test(after));
+
 /** Whether these words stand in a text on their own. "500 a year" is not in "1,500 a year". */
 function says(text, words) {
   const [first, last] = [[...words][0], [...words].at(-1)];
   for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
-    const [before, after] = [text.slice(Math.max(0, at - 2), at), text.slice(at + words.length, at + words.length + 2)];
+    const [before, after] = [text.slice(Math.max(0, at - 5), at), text.slice(at + words.length, at + words.length + 5)];
     const isCut =
       isJoined([...before].at(-1) ?? '', first) ||
       isJoined(last, [...after][0] ?? '') ||
-      (/\d/.test(first) && /(?:\d[.,]|[<>≤≥±−-])$/.test(before)) ||
-      (/\d/.test(last) && /^(?:[.,]\d|%)/.test(after));
+      isInNumber(before, words, after);
     if (!isCut) return true;
   }
   return false;

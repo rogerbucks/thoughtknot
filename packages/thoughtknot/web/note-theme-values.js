@@ -2,67 +2,106 @@
 // that says something wins: the theme, then a change to a role in the note, then a change to one item. The colours
 // themselves are in `note-theme.css`, so each has a light and a dark version.
 
+import { wordsFor } from './words.js';
+
+const say = wordsFor('themeWords', {
+  chalk: 'Chalkboard',
+  notebook: 'Notebook',
+  blueprint: 'Blueprint',
+  lively: 'Lively',
+  head: 'Headings',
+  body: 'Words',
+  box: 'Boxes',
+  color: 'Colour',
+  size: 'Size',
+  fill: 'Fill',
+  fillColor: 'Fill colour',
+  corners: 'Corners',
+  edge: 'Edge',
+  plain: 'Plain',
+  pink: 'Pink',
+  yellow: 'Yellow',
+  green: 'Green',
+  blue: 'Blue',
+  violet: 'Violet',
+  small: 'Small',
+  normal: 'Normal',
+  large: 'Large',
+  huge: 'Huge',
+  usual: 'Usual',
+  none: 'None',
+  oneColour: 'Colour',
+  stripes: 'Stripes',
+  hatch: 'Hatch',
+  dots: 'Dots',
+  grid: 'Squares',
+  round: 'Round',
+  square: 'Square',
+  line: 'Line',
+  strong: 'Strong',
+});
+/** The name of a theme, a role, a thing to set or a choice, by its key. */
+export const lookName = (key) => say(key);
+
 /** The themes, by the name that is stored. `roles` is what differs from the plain one. */
 export const THEMES = Object.freeze({
-  chalk: { name: 'Chalkboard', roles: { 'head.color': 'yellow', 'head.size': 1.25, 'box.corners': 'square' } },
-  notebook: { name: 'Notebook', roles: { 'head.color': 'blue', 'box.corners': 'square' } },
-  blueprint: { name: 'Blueprint', roles: { 'head.color': 'blue', 'box.fill': 'none', 'box.corners': 'square' } },
+  chalk: { roles: { 'head.color': 'yellow', 'head.size': 1.25, 'box.corners': 'square' } },
+  notebook: { roles: { 'head.color': 'blue', 'box.corners': 'square' } },
+  blueprint: { roles: { 'head.color': 'blue', 'box.fill': 'none', 'box.corners': 'square' } },
   lively: {
-    name: 'Lively',
     roles: { 'head.color': 'pink', 'head.size': 1.25, 'box.fill': 'stripes', 'box.color': 'pink' },
   },
 });
 
 const COLOURS = Object.freeze([
-  ['ink', 'Plain'],
-  ['pink', 'Pink'],
-  ['yellow', 'Yellow'],
-  ['green', 'Green'],
-  ['blue', 'Blue'],
-  ['violet', 'Violet'],
+  ['ink', 'plain'],
+  ['pink', 'pink'],
+  ['yellow', 'yellow'],
+  ['green', 'green'],
+  ['blue', 'blue'],
+  ['violet', 'violet'],
 ]);
 const SIZES = Object.freeze([
-  [0.85, 'Small'],
-  [1, 'Normal'],
-  [1.25, 'Large'],
-  [1.6, 'Huge'],
+  [0.85, 'small'],
+  [1, 'normal'],
+  [1.25, 'large'],
+  [1.6, 'huge'],
 ]);
 
-/** What can be set, for each role: its name, what it is called, and the choices. The first of `usual` is the plain look. */
+/** What can be set, for each role: the key of its name, and the choices with the key of each. The first of `usual` is the plain look. */
 export const ROLES = Object.freeze({
-  head: { name: 'Headings', sets: { color: ['Colour', COLOURS, 'ink'], size: ['Size', SIZES, 1] } },
-  body: { name: 'Words', sets: { color: ['Colour', COLOURS, 'ink'], size: ['Size', SIZES, 1] } },
+  head: { sets: { color: ['color', COLOURS, 'ink'], size: ['size', SIZES, 1] } },
+  body: { sets: { color: ['color', COLOURS, 'ink'], size: ['size', SIZES, 1] } },
   box: {
-    name: 'Boxes',
     sets: {
       fill: [
-        'Fill',
+        'fill',
         [
-          ['card', 'Usual'],
-          ['none', 'None'],
-          ['plain', 'Colour'],
-          ['stripes', 'Stripes'],
-          ['hatch', 'Hatch'],
-          ['dots', 'Dots'],
-          ['grid', 'Squares'],
+          ['card', 'usual'],
+          ['none', 'none'],
+          ['plain', 'oneColour'],
+          ['stripes', 'stripes'],
+          ['hatch', 'hatch'],
+          ['dots', 'dots'],
+          ['grid', 'grid'],
         ],
         'card',
       ],
-      color: ['Fill colour', COLOURS.slice(1), 'blue'],
+      color: ['fillColor', COLOURS.slice(1), 'blue'],
       corners: [
-        'Corners',
+        'corners',
         [
-          ['round', 'Round'],
-          ['square', 'Square'],
+          ['round', 'round'],
+          ['square', 'square'],
         ],
         'round',
       ],
       edge: [
-        'Edge',
+        'edge',
         [
-          ['line', 'Line'],
-          ['none', 'None'],
-          ['strong', 'Strong'],
+          ['line', 'line'],
+          ['none', 'none'],
+          ['strong', 'strong'],
         ],
         'line',
       ],

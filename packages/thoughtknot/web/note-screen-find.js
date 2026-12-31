@@ -34,6 +34,7 @@ const isAppWords = (el) => Boolean(el.closest(SKIP) || (el.closest('button') && 
 const isWritten = (el) => el.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
 /** Words can be found across bold and links, but not from one of these into the next. */
 const BLOCK =
+  // eslint-disable-next-line thoughtknot/words-in-a-list -- names of elements
   'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, summary, figcaption, dt, dd, div, section, header, article';
 
 /** Where the words are in a text. Any space or line break counts as a space. */

@@ -36,6 +36,34 @@ const sayThis = wordsFor('fieldThisWrong', {
   date: 'This is not a date.',
   duration: 'This is not a number of days, from 1.',
 });
+const sayInside = wordsFor('fieldInsideWrong', {
+  text: { one: '{name} is not text on {count} item inside.', other: '{name} is not text on {count} items inside.' },
+  number: {
+    one: '{name} is not a number on {count} item inside.',
+    other: '{name} is not a number on {count} items inside.',
+  },
+  money: {
+    one: '{name} is not an amount in this currency on {count} item inside.',
+    other: '{name} is not an amount in this currency on {count} items inside.',
+  },
+  percent: {
+    one: '{name} is not a percentage on {count} item inside.',
+    other: '{name} is not a percentage on {count} items inside.',
+  },
+  yesno: {
+    one: '{name} is not yes or no on {count} item inside.',
+    other: '{name} is not yes or no on {count} items inside.',
+  },
+  choice: {
+    one: '{name} is not one of the choices on {count} item inside.',
+    other: '{name} is not one of the choices on {count} items inside.',
+  },
+  date: { one: '{name} is not a date on {count} item inside.', other: '{name} is not a date on {count} items inside.' },
+  duration: {
+    one: '{name} is not a number of days, from 1 on {count} item inside.',
+    other: '{name} is not a number of days, from 1 on {count} items inside.',
+  },
+});
 
 /** A kind from a newer app is shown as text here. */
 const known = (kind) => (sayKind.has(kind) ? kind : 'text');
@@ -52,5 +80,9 @@ export function notFit(kind, ...values) {
   const quoted = values.map((value) => sayWrong('quoted', { value }));
   return sayWrong(known(kind), { value: region().list(quoted, 'disjunction') });
 }
+/** The same after a name or an answer, such as `Cost is not a number.` */
+export const isNotKind = (kind, what) => sayWrong(known(kind), { value: what });
+/** The same for how many of the items inside have a value that doesn't fit. */
+export const notFitInside = (kind, name, count) => sayInside(known(kind), { name, count });
 /** The same, beside the value itself. */
 export const thisIsNotFit = (kind) => sayThis(known(kind));

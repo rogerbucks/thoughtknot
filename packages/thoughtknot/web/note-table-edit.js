@@ -104,6 +104,7 @@ export function openCell(table, cell) {
   };
   if (edit.text && !edit.isKept) keep();
   let isDone = false;
+  /** `next` is a cell, or what takes the focus where there is no cell to go to. */
   const finish = (next = null, { again = false } = {}) => {
     if (isDone) return;
     isDone = true;
@@ -118,7 +119,8 @@ export function openCell(table, cell) {
     const isSame = !isHalf && draft?.text === typed && !(again && draft.isClash);
     if (!isSame && !isName(col)) local.fieldDrafts.delete(draftKey(ctx, node, col));
     table.fill(cell);
-    if (next) table.choose(next);
+    if (typeof next === 'function') next();
+    else if (next) table.choose(next);
     const isBack = typed === edit.from.box;
     if (isSame || (isUntouched && !draft) || isBack) return letGo();
     if (!own && [stored, ''].includes(typed.trim())) letGo();
@@ -162,12 +164,20 @@ export function openCell(table, cell) {
     if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
     ev.preventDefault();
     // Escape saves too, so typing is never lost.
-    if (ev.key === 'Escape') finish(cell);
-    else if (ev.key === 'Enter') finish(table.next(cell, 0, ev.shiftKey ? -1 : 1) ?? cell, { again: true });
-    else finish(table.next(cell, ev.shiftKey ? -1 : 1, 0, { wraps: true }) ?? cell);
+    if (ev.key === 'Escape') return void finish(cell);
+    const step = ev.shiftKey ? -1 : 1;
+    const isEnter = ev.key === 'Enter';
+    const next = isEnter ? table.next(cell, 0, step) : table.next(cell, step, 0, { wraps: true });
+    // Staying on a cell that is filled now would let the next word replace it.
+    finish(next ?? (() => (ev.shiftKey ? table.goBefore(col) : table.goAfter(isEnter ? col : null))), {
+      again: isEnter,
+    });
   };
   return box;
 }
+
+/** Whether the first letter of a word can go into a new cell of this column. */
+export const takesLetters = (col) => !col.isFixed && !formulaOf(col) && !['choice', 'yesno'].includes(col.kind);
 
 /** Starts changing a cell, with what is in it or with the first letter that was typed over it. */
 export function startCell(table, cell, letter = null) {

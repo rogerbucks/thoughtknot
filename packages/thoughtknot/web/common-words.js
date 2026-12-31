@@ -65,6 +65,7 @@ export const newTitle = (kind) =>
     ? sayNew(kind)
     : sayNew('other', { kind: kind.charAt(0).toUpperCase() + kind.slice(1) });
 
-/** Whether the app gave this title, in English or in the language of now, so that the first words can take its place. */
+/** Whether the app gave this title, in any language, because it is stored in the one it was made in, so that the first words can take its place. */
 export const isGivenTitle = (title) =>
-  ['', 'Untitled', 'New Note', 'New Text', untitled(), newTitle('note'), newTitle('text')].includes(title);
+  ['', untitled(), newTitle('note'), newTitle('text')].includes(title) ||
+  [say.everywhere('untitled'), sayNew.everywhere('note'), sayNew.everywhere('text')].flat().includes(title);
