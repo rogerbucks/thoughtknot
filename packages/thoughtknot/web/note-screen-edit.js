@@ -160,6 +160,7 @@ export async function stopEditing(ctx) {
   const edit = local.editing;
   if (!edit) return;
   local.editing = null;
+  edit.slash?.close();
   clearTimeout(edit.timer);
   Object.assign(edit.box, { readOnly: true, oninput: null });
   edit.isEnding = true;
@@ -328,7 +329,10 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     edit.typed(ev);
     fit(edit);
     soon();
+    edit.slash?.typed(ev);
   };
+  // An ordinary text box can't say where the cursor is.
+  if (box.putLine) edit.slash = ctx.slashFor?.(box, id);
   startMarks(ctx, edit, tried);
   frame.append(field, markButtons(doc, box, bindBoxMarks(ctx, edit, soon)), done, line);
   // A button in the box must not take the focus, or the box would close before the button is pressed.
@@ -435,7 +439,8 @@ export function bindEditing(ctx) {
   });
   on(hostEl, 'keydown', (ev) => {
     const { editing } = local;
-    if (!editing || ev.key !== 'Escape' || ev.isComposing) return;
+    // The list that opens on "/" closes first.
+    if (!editing || ev.key !== 'Escape' || ev.isComposing || editing.slash?.isOpen()) return;
     ev.preventDefault();
     ev.stopPropagation();
     void leave(ctx);

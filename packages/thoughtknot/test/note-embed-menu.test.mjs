@@ -5,6 +5,7 @@ import test from 'node:test';
 import { writeEmbed } from '../web/note-embed-line.js';
 import { openPlaceMenu, placesToShow } from '../web/note-embed-menu.js';
 import { withLine } from '../web/note-embed-put.js';
+import { createSlash, slashIn } from '../web/note-screen-slash.js';
 import { openTable } from './note-table-fixture.mjs';
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -118,4 +119,62 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
   assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
   assert.equal(placesToShow(fx.ws.inner(), 'diary', 'jobs').length, 3);
+});
+
+test('a "/" opens the list at the start of a word, and not in an address, code or a table', () => {
+  const at = (words) => slashIn(words.replace('|', ''), words.indexOf('|'));
+  assert.deepEqual(at('One.\n/|'), { from: 5, query: '' });
+  assert.deepEqual(at('- [ ] see /job ch| after'), { from: 10, query: 'job ch' });
+  for (const words of ['and/|', 'https://|', 'a / b\n|', '```\n/|\n```', '| a |\n| --- |\n| /|']) {
+    const last = words.lastIndexOf('|');
+    const from = words.startsWith('| a') ? last : words.indexOf('|');
+    assert.equal(slashIn(words.slice(0, from) + words.slice(from + 1), from), null, words);
+  }
+});
+
+test('while typing, "/" takes itself out of the words when something is chosen, and stays when not', async (t) => {
+  const fx = await open(t, 'Words.');
+  const ctx = { ...fx.ws.inner(), doc: Object.assign(fx.doc, { getSelection: () => null }) };
+  const box = fx.doc.createElement('div');
+  const heard = {};
+  Object.assign(box, {
+    getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 20 }),
+    addEventListener: (type, fn) => (heard[type] = fn),
+    put(from, to, words, start, end) {
+      box.value = box.value.slice(0, from) + words + box.value.slice(to);
+      Object.assign(box, { selectionStart: start, selectionEnd: end });
+    },
+    putLine: (from, to, words) => box.put(from, to, words, from, from),
+  });
+  const slash = createSlash(ctx, box, 'diary');
+  const type = (value, inputType = 'insertText') => {
+    Object.assign(box, { value, selectionStart: value.length, selectionEnd: value.length });
+    slash.typed({ inputType });
+  };
+  const press = (key) => {
+    const ev = { key, kept: false, preventDefault() {}, stopPropagation() {} };
+    heard.keydown(Object.assign(ev, { stopImmediatePropagation: () => (ev.kept = true) }));
+    return ev.kept;
+  };
+  type('Call /');
+  type('Call /to-d');
+  assert.equal(press('Enter'), true, 'Enter is for the list');
+  assert.equal(box.value, '- [ ] Call ');
+  assert.equal(press('Enter'), false, 'and then for the words again');
+  type('/');
+  type('/jobs table');
+  press('Enter');
+  assert.equal(box.value, line('jobs', 'table'));
+  type('/');
+  type('/no such thing');
+  assert.equal(slash.isOpen(), false);
+  type('a /', 'insertFromPaste');
+  assert.equal(slash.isOpen(), false, 'pasted words open nothing');
+  type('/');
+  press('Escape');
+  type('/to');
+  assert.equal(slash.isOpen(), false, 'once closed it stays closed for this one');
+  type('/');
+  slash.close();
+  assert.equal(slash.isOpen(), false);
 });

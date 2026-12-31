@@ -99,7 +99,8 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 Roger asked to put a view, a table and the like inside the text. The details are _Proposed_.
 
 - **Type `/`** to place a note, table, board, calendar, chart, map, saved filter, drawing or file. Typing on narrows the
-  list, and Enter picks. Add does the same.
+  list, and Enter picks. Add does the same. The list starts with what a line can be: a to-do, a heading or a list. With
+  nothing chosen, the `/` stays in the words.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
   belongs to the place, and the values to the original.
 - **Follows** to start with: it shows the newest baseline of the original, and a change made in it changes the original.
