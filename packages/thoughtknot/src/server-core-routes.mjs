@@ -207,8 +207,8 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
 async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, repo }) {
   if (rest === '/view-overrides' && method === 'GET') {
     const asked = Object.fromEntries(url.searchParams);
-    const { target_container_id: targetContainerId, owner_id: ownerId, limit, offset } = asked;
-    const view_overrides = listViewOverrides(studioDb, { targetContainerId, ownerId, limit, offset });
+    const { target_container_id: targetContainerId, owner_id: ownerId, named, limit, offset } = asked;
+    const view_overrides = listViewOverrides(studioDb, { targetContainerId, ownerId, named, limit, offset });
     return (void sendJson(res, 200, { count: view_overrides.length, view_overrides }), true);
   }
   if (rest === '/view-overrides' && method === 'POST') {

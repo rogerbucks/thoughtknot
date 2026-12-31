@@ -9,6 +9,8 @@ import { groupBox, linesOf, shifted } from './group-boxes.js';
 import { boxRound } from './kept-ink.js';
 import { cellsOf, planMorphs, shapeNow } from './ink-morphs.js';
 import { moveAt, planMoves } from './ink-moves.js';
+import { between, poseAt } from './ink-frames.js';
+import { boxAround, clearPoses, posesOf } from './note-ink-poses.js';
 import { CELLS, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
 import { colourOf } from './ink-style.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -81,7 +83,7 @@ const only = (lines, part, parts) =>
 /** The strokes of an effect, and their order when that is the user's own. */
 function strokesOf({ part, order }, lines, parts) {
   if (order !== 'mine') return { strokes: lines };
-  const nth = (line) => parts?.get(part)?.lines.indexOf(line.dataset.line) ?? -1;
+  const nth = (line) => parts?.get(part)?.lines.indexOf(line.dataset.limb ?? line.dataset.line) ?? -1;
   return { strokes: lines, order: part ? [...lines].sort((a, b) => nth(a) - nth(b)) : 'drawn' };
 }
 
@@ -128,9 +130,9 @@ const boxesFor = (spot, lines, keys) =>
   spot && new Map(lines.map((line) => [keys.get(line), shifted(spot.box, spot.origins.get(line.closest('svg')))]));
 
 /** Works the effects out again when they, or the lines they are on, are not the ones from before. */
-function planFor(root, state, { cues, parts, groups, isCalm }) {
-  if (state.cues !== cues || state.parts !== parts || state.groups !== groups) {
-    Object.assign(state, { cues, parts, groups, effects: effectsOn(cues), plan: null });
+function planFor(root, state, { cues, parts, groups, poses, isCalm }) {
+  if (state.cues !== cues || state.parts !== parts || state.groups !== groups || state.posed !== poses) {
+    Object.assign(state, { cues, parts, groups, posed: poses, effects: effectsOn(cues), plan: null });
   }
   if (state.effects.length === 0) return null;
   const groupOf = ({ group }) => groups?.get(group) ?? { of: [] };
@@ -142,7 +144,14 @@ function planFor(root, state, { cues, parts, groups, isCalm }) {
   );
   // What ink turns into isn't drawn twice, so it is hidden, unless it changes itself.
   const goals = state.effects.map((one, i) => strokes[i].map((lines) => goalOf(root, one, lines, parts)));
-  const texts = new Map([...strokes.flat(2), ...goals.flat(2)].map((line) => [line, line.getAttribute('points')]));
+  // The later frames of a flip-book have lines of their own, with the same effects as the frame that is always there.
+  const frames = posesOf(state, strokes);
+  const texts = new Map(
+    [...strokes.flat(2), ...goals.flat(2), ...frames.sets.flatMap(({ lines }) => lines)].map((line) => [
+      line,
+      line.getAttribute('points'),
+    ]),
+  );
   const units = new Map([...texts.keys()].map((line) => [line, unitOf(line)]));
   const spots = new Map();
   for (const one of state.effects) {
@@ -160,7 +169,7 @@ function planFor(root, state, { cues, parts, groups, isCalm }) {
   if (isSame) return state.plan;
   // A line that shows more than once on an item, such as on words that wrap, has one turn there.
   const keys = new Map();
-  for (const lines of [...strokes.flat(), ...goals.flat()]) {
+  for (const lines of [...strokes.flat(), ...goals.flat(), ...frames.sets.map((one) => one.lines)]) {
     for (const line of lines) {
       const { line: id } = line.dataset;
       keys.set(line, (id && lines.find((one) => one.dataset.line === id)) || line);
@@ -177,8 +186,8 @@ function planFor(root, state, { cues, parts, groups, isCalm }) {
     );
   }
   const color = (tone) => (tone && tone !== 'own' ? numbersOf(root, colourOf({ tone }, '')) : (tone ?? null));
-  const effects = state.effects.flatMap((one, i) =>
-    strokes[i].map((lines, place) => ({
+  const effects = state.effects.flatMap((one, i) => [
+    ...strokes[i].map((lines, place) => ({
       ...one,
       ...(one.color !== undefined && { color: color(one.color) }),
       goal: goals[i][place].map((line) => ({ points: inPixels(line, texts, units), color: inkOf(root, line) })),
@@ -186,7 +195,23 @@ function planFor(root, state, { cues, parts, groups, isCalm }) {
       about: one.group ? boxesFor(spots.get(one.group), lines, keys) : null,
       ...strokesOf(one, [...new Set(lines.map((line) => keys.get(line)))], parts),
     })),
-  );
+    // A frame goes round the same middle as the first one, or it would shake.
+    ...frames.sets
+      .filter(({ nth }) => nth === i)
+      .map(({ lines, base, place, at }) => {
+        const box = one.group
+          ? boxesFor(spots.get(one.group), base.slice(0, 1), keys)?.values().next().value
+          : boxAround(base.flatMap((line) => inPixels(line, texts, units)));
+        return {
+          ...one,
+          ...(one.color !== undefined && { color: color(one.color) }),
+          goal: [],
+          group: JSON.stringify([one.group ?? one.target, one.part ?? null, place, at]),
+          about: new Map(lines.map((line) => [line, box])),
+          ...strokesOf(one, lines, parts),
+        };
+      }),
+  ]);
   const points = new Map();
   const boxes = new Map();
   for (const line of texts.keys()) {
@@ -204,9 +229,10 @@ function planFor(root, state, { cues, parts, groups, isCalm }) {
     ...planPasses(effects, lengths, { isCalm }),
     moves: planMoves(effects, lengths, boxes),
     morphs: planMorphs(effects, lengths, points),
+    frames: frames.of,
     hidden: new Set(goals.flat(2).filter((line) => !own.has(line))),
   };
-  Object.assign(state, { isCalm, spotKey, texts, units, keys, plan, own: new Map() });
+  Object.assign(state, { isCalm, spotKey, texts, units, keys, plan, frames: frames.of, own: new Map() });
   return plan;
 }
 
@@ -355,10 +381,20 @@ function openFor(root, state, moving) {
 export function showInk(
   root,
   state,
-  { cues = null, parts = null, groups = null, ms = 0, isCalm = false, wholeId = null, faintId = null } = {},
+  {
+    cues = null,
+    parts = null,
+    groups = null,
+    poses = null,
+    ms = 0,
+    isCalm = false,
+    wholeId = null,
+    faintId = null,
+  } = {},
 ) {
   state.shown ??= new Map();
-  const plan = cues && planFor(root, state, { cues, parts, groups, isCalm });
+  const plan = cues && planFor(root, state, { cues, parts, groups, poses, isCalm });
+  if (!plan) clearPoses(state);
   const lines = plan ? [...state.texts.keys()] : [];
   for (const [line, { group }] of state.shown) {
     if (lines.includes(line) && line.isConnected !== false) continue;
@@ -397,14 +433,22 @@ export function showInk(
   return new Set(lines);
 }
 
+const limbOf = (line) => line.dataset.limb ?? line.dataset.line;
 const middleOf = (all) => all.reduce((sum, n) => sum + n, 0) / all.length;
 const mixedTo = (from, tints) => tints.reduce((was, [color, by]) => was.map((n, k) => n + (color[k] - n) * by), from);
 
 function lookNow(root, state, line, ms) {
   const { plan, own } = state;
-  if (plan.hidden.has(line)) return { pieces: [], strength: 1, mask: null };
+  const none = { pieces: [], strength: 1, mask: null };
+  if (plan.hidden.has(line)) return none;
+  const pose = state.frames.get(line);
+  const now = pose && poseAt(pose.book.flips, pose.book.all.length, ms, plan.isCalm);
+  if (pose && now.at !== pose.at) return none;
   const key = state.keys.get(line);
-  const shape = shapeNow(plan.morphs, key, ms, plan.isCalm);
+  const next = now?.by > 0 && pose.book.all[now.next].find((one) => limbOf(one) === limbOf(line));
+  const shape = next
+    ? [{ points: between(...[line, next].map((one) => inPixels(one, state.texts, state.units)), now.by), tints: [], from: 0, to: 1 }] // prettier-ignore
+    : shapeNow(plan.morphs, key, ms, plan.isCalm);
   const hasStyle = plan.passes.get(key).some(({ effect }) => effect.kind === 'style');
   if ((hasStyle || shape) && !own.get(line)) own.set(line, inkOf(root, line));
   const color = own.get(line) ?? [0, 0, 0];
@@ -418,7 +462,8 @@ function lookNow(root, state, line, ms) {
     const mine = its ? cellsOf(looks, its) : looks;
     const much = its ? cellsOf(shows, its) : shows;
     // One that goes somewhere is a copy too, also when it looks as it always does.
-    const drawing = drawingOf(much, mine) ?? ((at || its) && { pieces: [[0, 1, mine[0]]], strength: 1, mask: null });
+    const drawing =
+      drawingOf(much, mine) ?? ((at || its || pose?.at > 0) && { pieces: [[0, 1, mine[0]]], strength: 1, mask: null });
     // A fill has no start and no end, so it goes with the middle of what its line has.
     return drawing && { ...drawing, share: middleOf(much), faint: middleOf(mine.map((one) => one.strength)) };
   };
@@ -439,6 +484,7 @@ export function lineEnds({ plan }) {
   if (!plan) return [];
   const turns = [...plan.moves.flatMap(({ effects }) => effects), ...new Set([...plan.morphs.values()].flat().flatMap(({ steps }) => steps.map(({ one }) => one)))]; // prettier-ignore
   // What is on the time of a group has no end on this one.
+  const flips = [...new Set([...plan.frames.values()].flatMap(({ book }) => book.flips))];
   const isOnce = ({ repeat = 1, isBack = false, wave = false, clock }) => repeat === 1 && !isBack && !wave && !clock;
   return [
     ...[...plan.passes.values()]
@@ -447,6 +493,7 @@ export function lineEnds({ plan }) {
       .map(
         ({ effect, cells }) => effect.at + Math.max(...[...cells.values()].map(({ start, takes }) => start + takes)),
       ),
+    ...flips.filter(isOnce).map(({ at, length }) => at + length),
     ...turns
       .filter(({ effect }) => isOnce(effect))
       .flatMap(({ effect, turns: its }) => [...its.values()].map(({ start, takes }) => effect.at + start + takes)),

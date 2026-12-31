@@ -9,6 +9,7 @@ import { moveAt, planMoves } from '../web/ink-moves.js';
 import { planPasses, showingAt } from '../web/ink-passes.js';
 import { onPicked } from '../web/note-ink-parts.js';
 import { choose, memberHere } from '../web/note-timeline-ink.js';
+import { playButton } from '../web/note-play-change.js';
 import { effectStops } from '../web/note-show-effects.js';
 import { lengthOf } from '../web/note-timeline-data.js';
 import { looksOn } from '../web/timeline-looks.js';
@@ -62,6 +63,7 @@ test('each timeline has its own changes, and one that is not understood does not
   const data = dataOf(LOOP, main, own, look, lost);
   const ids = (cues) => cues.map(({ id }) => id);
   assert.deepEqual([ids(data.cues), ids(data.plays), ids(data.all)], [['main'], ['main', 'own', 'look'], ['main', 'own', 'look', 'lost']]); // prettier-ignore
+  assert.deepEqual(ids(data.lost), ['lost'], 'it can still be found, to take it off');
   assert.equal(lengthOf(data), 4000, 'three rounds after its start');
   const inside = insideOf({ ...data, moments: [{ at: 7000 }], unit: 'click' }, 'g');
   assert.deepEqual([ids(inside.cues), lengthOf(inside), inside.unit], [['own', 'look'], 1000, 'sec']);
@@ -177,6 +179,16 @@ test('in the panel a group gets its own timeline, opens, plays, and goes back', 
   ctx.selectItem(null);
   tl.show(id);
   assert.deepEqual([tl.open, tl.data.cues.length], [id, 2], 'it opens for "Play it" in the review too');
+  // The same with a drawing selected, which is not in that group.
+  tl.toMain();
+  const drawing = await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body: { target_id: 'diary', anchor_space: 'element', strokes: [{ path_json: [[0, 0], [1, 1]], color: '#111111', width: 2, ref_w: 9, ref_h: 9 }] } }); // prettier-ignore
+  await fx.ws.load();
+  ctx.local.ink.picked = drawing.ink_node.id;
+  ctx.hostEl.clientWidth = 1200;
+  playButton(ctx, { play: { note: 'garden', see: 'diary' }, now: { at: 0, end: 500, props: { clock: id } } }, 0)[0].onclick(); // prettier-ignore
+  await rest();
+  assert.deepEqual([tl.open, tl.player.playing, ctx.local.ink.picked], [id, true, null]);
+  tl.halt();
   // The first thing in it leaves the note. The group still opens, with what is left.
   tl.toMain();
   ctx.selectItem(null);
@@ -200,6 +212,28 @@ test('in the panel a group gets its own timeline, opens, plays, and goes back', 
   assert.ok(fx.byKey(`tl-mark-${id}`));
   tl.isPressed = false;
   tl.marks.place();
+});
+
+test('an effect whose group lost its time can be taken off, and a wrong clock is refused', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  await fx.press('add-timeline');
+  await rest();
+  const { timeline: tl } = fx.ws.inner();
+  await fx.select('diary');
+  await fx.press('tl-fx-leave');
+  await rest();
+  tl.halt();
+  const saved = async () => (await fx.api(`${HERE}/timeline-cues?limit=5000`)).cues;
+  const [{ id, rev, props_json: raw }] = await saved();
+  const give = (clock) => fx.api(`${HERE}/timeline-cues/${id}`, { method: 'PATCH', body: { expected_rev: rev, patch: { props_json: { ...JSON.parse(raw), clock } } } }); // prettier-ignore
+  for (const wrong of ['', 7, 'x'.repeat(101)]) await assert.rejects(give(wrong), /must be the id of a group/);
+  fx.db.db.prepare("UPDATE timeline_cues SET props_json = json_set(props_json, '$.clock', 'gone')").run();
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual([tl.data.cues.length, tl.data.lost.length], [0, 1]);
+  await fx.press(fx.all().find((el) => el.dataset.k?.startsWith('tl-off-')).dataset.k);
+  await rest();
+  assert.equal((await saved()).length, 0);
 });
 
 test('what begins before the group makes the group begin then, and every moment stays', () => {

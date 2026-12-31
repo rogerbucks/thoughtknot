@@ -6,7 +6,7 @@ import { keepFocus, mk } from './note-screen-menus.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
 import { changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './note-timeline-data.js';
 import { allDays, onDates, renderDays } from './note-timeline-dates.js';
-import { renderEdit } from './note-timeline-edit.js';
+import { playFrames, renderEdit } from './note-timeline-edit.js';
 import { pressLine } from './note-ink-parts.js';
 import { isInHand } from './note-pen-off.js';
 import { bindGroupTime } from './note-group-time.js';
@@ -96,6 +96,7 @@ function createTimeline(ctx) {
   tl.chosenItem = () => (tl.data?.days ? chosenItem(ctx) : withGroup(ctx, chosenItem(ctx)));
   tl.redraw = () => drawPanel(ctx);
   tl.saveGone = () => saveGone(ctx, tl);
+  tl.playFrames = () => playFrames(ctx, tl);
   tl.openPanel = (isOpen) => openTimeline(ctx, isOpen);
   tl.sounds = bindSounds(ctx, tl);
   tl.isCalm = () => isCalm(ctx);

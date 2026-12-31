@@ -19,6 +19,7 @@ import {
 } from './note-timeline-fx.js';
 import { kindOfItem } from './note-item-effects.js';
 import { renderInkBar } from './note-ink-bar.js';
+import { bookOf, flipButton, flipFor, stretched } from './note-ink-flip.js';
 import { renderInkEffect } from './note-ink-effect-edit.js';
 import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
 import { moveCues, moveMoment } from './note-timeline-drag.js';
@@ -26,6 +27,7 @@ import { renderFine } from './note-timeline-fine.js';
 import { renderInnerChoice } from './note-timeline-inner.js';
 import { bindTyping } from './note-timeline-typed.js';
 import { untitled } from './common-words.js';
+import { parseCueProps } from './timeline-engine.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteTimelineEdit', {
@@ -230,8 +232,10 @@ async function addEffect(ctx, tl, item, name) {
   const at = Math.round(tl.now());
   let end = at;
   const make = (now) => {
-    const made = makeEffect(now, name, item.id, at, lines);
-    const { create, ...more } = item.isGroup ? onGroup(tl, item.id, made) : onPicked(now, made, its);
+    const book = EFFECTS[name].hasFrames ? bookOf(ctx, item.id) : null;
+    const made = makeEffect(now, name, item.id, at, lines, book && flipFor(book));
+    // The frames say themselves which lines they are of.
+    const { create, ...more } = item.isGroup ? onGroup(tl, item.id, made) : onPicked(now, made, book ? [] : its);
     end = Math.max(...create.map(endOf));
     return { cues: { create }, ...more };
   };
@@ -243,11 +247,23 @@ async function addEffect(ctx, tl, item, name) {
   tl.play(end);
 }
 
+/** Puts the frames of the chosen drawing on the timeline, unless they are on it already. */
+export function playFrames(ctx, tl) {
+  const item = tl.chosenItem();
+  const book = item?.isInk && bookOf(ctx, item.id);
+  if (!book) return null;
+  const isOn = tl.data.cues.some(({ props_json: raw }) => {
+    const { ink } = parseCueProps(raw);
+    return ink?.kind === 'flip' && ink.part === book.id;
+  });
+  return isOn ? tl.redraw() : addEffect(ctx, tl, item, 'flip');
+}
+
 const removeEffect = (tl, effect) => {
   tl.picked = null;
   return tl.change(
     (now) => {
-      const own = effectsIn(now.cues).find((e) => e.id === effect.id);
+      const own = effectsIn(now.all ?? now.cues).find((e) => e.id === effect.id);
       return own && { cues: { delete: own.cues.map((c) => ({ id: c.id, expected_rev: c.rev })) } };
     },
     say('takenOff', { name: nameOfEffect(effect) }),
@@ -298,7 +314,7 @@ function renderCue(ctx, tl, effect, cue) {
     const run = () => void patch(() => ({ easing }));
     paces.append(menuRow(doc, { key: `tl-pace-${easing}`, label, checked: cue.easing === easing, run }));
   }
-  const takes = (by) => void patch((own) => ({ duration_ms: Math.max(100, own.duration_ms + by) }));
+  const takes = (by) => void patch((own) => stretched(own, by) ?? { duration_ms: Math.max(100, own.duration_ms + by) });
   const move = async (by) => {
     await moveCues(tl, [cue.id], by);
     const now = tl.data?.cues.find((c) => c.id === cue.id);
@@ -348,21 +364,25 @@ const withoutName = ({ fx: _fx, ...look }) => look;
 
 function renderItem(ctx, tl, item) {
   const { doc } = ctx;
-  const own = effectsIn(tl.data.cues).filter((e) => e.target === item.id);
+  const own = effectsIn([...tl.data.cues, ...(tl.data.lost ?? [])]).filter((e) => e.target === item.id);
   const ask = mk(doc, 'b', '', say('should', { time: clock(tl.now()), title: item.title }));
   ask.className = 'tk-tl-ask';
   const buttons = mk(doc, 'div', 'tk-tl-choices');
   const hasInk = countLines(ctx, item.id) > 0;
   const its = item.isInk || item.isGroup ? null : kindOfItem(ctx.ui.treeHost, item.id);
   const ready = mk(doc, 'div', 'tk-tl-choices');
+  const book = item.isInk ? bookOf(ctx, item.id) : null;
   for (const [name, effect] of Object.entries(EFFECTS)) {
-    if (item.isGroup && (!effect.needsInk || effect.hasShape)) continue;
+    if (item.isGroup && (!effect.needsInk || effect.hasShape || effect.hasFrames)) continue;
+    // What has frames has no other shapes, and the frames of what has none can't play.
+    if (book ? effect.hasShape : effect.hasFrames) continue;
     if (effect.needsInk ? !hasInk : item.isInk || (effect.isFor && !effect.isFor.includes(its))) continue;
     const run = () => void addEffect(ctx, tl, item, name);
     (effect.isReady ? ready : buttons).append(
       barButton(doc, { key: `tl-fx-${name}`, label: effectName(name), text: effectName(name), cls: 'tk-tl-fx', run }),
     );
   }
+  if (item.isInk && ctx.userApi()) buttons.append(flipButton(ctx, item));
   if (hasInk) {
     const run = () => {
       tl.isReady = !tl.isReady;

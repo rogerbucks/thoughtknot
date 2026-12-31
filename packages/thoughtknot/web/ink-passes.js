@@ -27,9 +27,12 @@ export const STARTS_AS = Object.freeze({
   move: { order: 'once', pace: 'smooth' },
   morph: { order: 'once', pace: 'smooth', shape: 'circle' },
   zoom: { order: 'once', pace: 'smooth' },
+  flip: { order: 'once', pace: 'steady', way: 'forward', smooth: false },
 });
 /** Those that take ink somewhere else. The others are passes. */
 export const GOES = Object.freeze(['move', 'morph']);
+/** It says which frame shows, and changes no line. */
+export const FLIP = 'flip';
 const REST = Object.freeze({ amount: 1, repeat: 1, isBack: false, pause: 0, width: 1, strength: 1, color: null });
 const filled = (effect) => ({ ...REST, ...STARTS_AS[effect.kind], ...effect });
 
@@ -132,7 +135,7 @@ export function planPasses(effects, lengths, how = {}) {
 
 /** The same for the effects on one clock. */
 function planOn(effects, lengths, { isCalm = false }) {
-  const all = effects.filter(({ length, kind }) => length > 0 && !GOES.includes(kind)).map(filled);
+  const all = effects.filter(({ length, kind }) => length > 0 && ![...GOES, FLIP].includes(kind)).map(filled);
   all.sort((a, b) => a.at - b.at);
   const first = new Map();
   const ends = new Map([...lengths.keys()].map((id) => [id, Array(CELLS).fill(1)]));
