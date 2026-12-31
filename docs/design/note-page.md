@@ -102,8 +102,10 @@ Roger asked to put a view, a table and the like inside the text. The details are
   list, and Enter picks. Add does the same.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
   belongs to the place, and the values to the original.
-- **Live** to start with. A change made in it changes the original, and every other place that shows it. A place can
-  also keep a copy as it was on a date, and go back to following. The words for that are being decided in #3457.
+- **Follows** to start with: it shows the newest baseline of the original, and a change made in it changes the original.
+  A place can also be **Frozen, with a date**, and then stays at that version until the user presses Update. What a
+  decision or a quote uses starts as Frozen. An assistant's words that the user has not kept never show in another note.
+  The full rule is in #3457 (Roger agreed it on 31 Dec 2026).
 - **Stored as one short line** in the Markdown, a paragraph of its own: `[Shown here: table](tk:note/ID?as=table)`. Its
   words are always the same for a view. Where it is not supported, that line stays as readable text.
 - **Exported** as a plain table, a picture or a link.
@@ -147,13 +149,13 @@ This is a rule, not a proposal.
   record from a to-do and links the two. From then on the record holds whether it is done, and the box in the note shows
   that. So one thing is never open in one place and done in another.
 
-### To-dos and comments in a checked note _(Proposed)_
+### To-dos and comments in a note with a baseline
 
-How a note is checked or locked, and the words for it, are being decided in #3457. These hold whichever way that goes:
+The **baseline** of a note is the version that the user stands behind (#3457). For to-dos and comments:
 
 - A comment, reply or resolve never counts as a change to the note. One by an assistant is marked as theirs.
-- The user's own tick changes nothing about the check.
-- An assistant's tick, also by finishing the linked record, counts as a change that the user has not seen yet.
+- The user's own tick counts as kept, like all that they type.
+- An assistant's tick, also by finishing the linked record, is new since the baseline until the user keeps it.
 - Adding, rewording or removing a to-do counts as any change of words.
 
 ## Which way it reads

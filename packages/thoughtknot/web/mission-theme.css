@@ -114,6 +114,11 @@ html[data-dark-theme='deep-forest'] {
   --tk-brand-dark: #5eead4;
 }
 
+/* Chosen in the app, also when the device itself is dark. */
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
 html[data-theme='dark'] {
   color-scheme: dark;
   --tk-base: var(--tk-base-dark);
@@ -322,6 +327,43 @@ body {
 }
 
 /* The themes that a note can have (#3380). How they are used is in `note-theme.css`. */
+
+/* The colours of the app itself. Lively has those, also inside a note with another theme. */
+html {
+  --app-scheme: light dark;
+  --app-base: var(--tk-base);
+  --app-card: var(--tk-card);
+  --app-well: var(--tk-well);
+  --app-border: var(--tk-border);
+  --app-line: var(--tk-line);
+  --app-ink: var(--tk-ink);
+  --app-muted: var(--tk-muted);
+  --app-brand: var(--tk-brand);
+  --app-on-brand: var(--tk-on-brand);
+  --app-sys: var(--tk-sys);
+  --app-ok: var(--tk-ok);
+  --app-warn: var(--tk-warn);
+  --app-risk: var(--tk-risk);
+  --app-note-bg: var(--tk-note-bg);
+  --app-note-border: var(--tk-note-border);
+  --app-on-risk: var(--tk-on-risk);
+  --app-tok-kw: var(--tk-tok-kw);
+  --app-tok-str: var(--tk-tok-str);
+  --app-tok-num: var(--tk-tok-num);
+  --app-tok-cm: var(--tk-tok-cm);
+  --app-tok-fn: var(--tk-tok-fn);
+  --app-tok-op: var(--tk-tok-op);
+  --app-tok-attr: var(--tk-tok-attr);
+}
+
+html[data-theme='light'] {
+  --app-scheme: light;
+}
+
+html[data-theme='dark'] {
+  --app-scheme: dark;
+}
+
 .tk-note-screen {
   --look-pink: light-dark(#a3264f, #f9b4cf);
   --look-yellow: light-dark(#7a4f00, #f7e08a);
@@ -409,4 +451,31 @@ body {
   --tk-tok-fn: #e9d5ff;
   --tk-tok-op: #e2e8f0;
   --tk-tok-attr: #fecdd3;
+}
+
+.look-lively {
+  color-scheme: var(--app-scheme);
+  --tk-base: var(--app-base);
+  --tk-card: var(--app-card);
+  --tk-well: var(--app-well);
+  --tk-border: var(--app-border);
+  --tk-line: var(--app-line);
+  --tk-ink: var(--app-ink);
+  --tk-muted: var(--app-muted);
+  --tk-brand: var(--app-brand);
+  --tk-on-brand: var(--app-on-brand);
+  --tk-sys: var(--app-sys);
+  --tk-ok: var(--app-ok);
+  --tk-warn: var(--app-warn);
+  --tk-risk: var(--app-risk);
+  --tk-note-bg: var(--app-note-bg);
+  --tk-note-border: var(--app-note-border);
+  --tk-on-risk: var(--app-on-risk);
+  --tk-tok-kw: var(--app-tok-kw);
+  --tk-tok-str: var(--app-tok-str);
+  --tk-tok-num: var(--app-tok-num);
+  --tk-tok-cm: var(--app-tok-cm);
+  --tk-tok-fn: var(--app-tok-fn);
+  --tk-tok-op: var(--app-tok-op);
+  --tk-tok-attr: var(--app-tok-attr);
 }

@@ -261,6 +261,9 @@ export function moveItems(repo, input, rawCtx) {
   }).result;
 }
 
+/** The last change names the step in Undo, so the item that the user changed, which `last` says, goes last. */
+const isNamed = ({ last }, { id, item }) => last !== undefined && [id, item].includes(last);
+
 /**
  * Changes the order of items in their note. They keep the order they have among themselves. `isLanes` says that the
  * note shows in columns, each with an order of its own. `sorted` is the row of options that sort the note, which ends.
@@ -286,7 +289,9 @@ export function arrangeItems(repo, input, rawCtx) {
     const rows = asShown({ default_layout: columns ? 'columns' : 'flow' }, wanted);
     const without = rows.map((row) => row.id);
     const spots = makeRoom(db, ctx, note, spot, rows.length, { without, isLanes: Boolean(columns) });
-    rows.forEach((row, i) => putAt(db, ctx, row, spots[i], Boolean(columns)));
+    const isLast = ({ row }) => isNamed(input, { id: row.id, item: row.child_id });
+    const all = rows.map((row, i) => ({ row, spot: spots[i] })).sort((a, b) => isLast(a) - isLast(b));
+    for (const { row, spot: to } of all) putAt(db, ctx, row, to, Boolean(columns));
     return { count: rows.length };
   }).result;
 }
@@ -359,8 +364,7 @@ export function resizeItems(repo, input, rawCtx) {
       keepOrder(repo, db, ctx, note, order ?? loose.map((item) => ({ item })), Boolean(columns));
     }
     const live = placesIn(db, id);
-    // The last change names the step in Undo, so the one that the user changed goes last.
-    const isLast = (one) => input.last !== undefined && [one.id, one.item].includes(input.last);
+    const isLast = (one) => isNamed(input, one);
     const all = [...places, ...items].sort((a, b) => isLast(a) - isLast(b));
     for (const one of all) change(db, ctx, 'placements', placeOf(live, one), readSize(one.patch));
     for (const one of drawings) changeDrawing(joinedTo(repo, db), one, ctx);

@@ -2,6 +2,7 @@
 // Enforces Tier 1 / Tier 2 privacy boundaries on embedded media blocks and anchors Ink strokes cleanly.
 
 import crypto from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { containsPrivatePathSegment, isSafeMediaUrl } from './core-security.mjs';
 import { saveMarks } from './core-repo-marks.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -135,9 +136,54 @@ function normalizeInkStrokes(inkNodeId, rawStrokes, last = 0) {
   });
 }
 
+/** What a drawing on a whole note can be on at most. */
+const MOST_ANCHORS = 50;
+const isAnchors = (on) =>
+  Array.isArray(on) &&
+  on.length > 0 &&
+  on.length <= MOST_ANCHORS &&
+  on.every(
+    (one) =>
+      isPlainObject(one) &&
+      typeof one.id === 'string' &&
+      one.id !== '' &&
+      one.id.length <= 200 &&
+      (one.place === undefined || (typeof one.place === 'string' && one.place !== '' && one.place.length <= 200)) &&
+      [one.x, one.y].every((n) => Number.isFinite(n) && Math.abs(n) <= 1_000_000),
+  );
+
+const anchorOf = ({ id, place, x, y }) => ({ id, ...(place ? { place } : {}), x, y });
+
+/** Keeps which items a drawing on a whole note is on from now on. None makes it stay where it was drawn. */
+export function keepAnchors(repo, drawing, anchors, ctx) {
+  if (!Array.isArray(anchors) || (anchors.length > 0 && !isAnchors(anchors))) {
+    throw new Refusal('schema', 'anchors must say which items the drawing is on, and where those were.');
+  }
+  const node = repo.getNode(drawing);
+  const own = safeJson(node?.properties_json);
+  if (own.kept?.as !== 'page') return;
+  const { on: was, ...kept } = own.kept;
+  const on = anchors.map(anchorOf);
+  if (isDeepStrictEqual(was ?? [], on)) return;
+  repo.updateNode(
+    drawing,
+    node.rev,
+    { properties_json: { ...own, kept: { ...kept, ...(on.length ? { on } : {}) } } },
+    ctx,
+  );
+}
+
+/** A line that is added can go over more items, and then the drawing is on those as well. */
+function addAnchors(repo, inkNode, more, ctx) {
+  const had = safeJson(inkNode.properties_json).kept?.on ?? [];
+  const isHere = (one) => had.some(({ id, place }) => (one.place && place ? one.place === place : one.id === id));
+  keepAnchors(repo, inkNode.id, [...had, ...more.filter((one) => !isHere(one))].slice(0, MOST_ANCHORS), ctx);
+}
+
 /**
  * How what a picture is on keeps its shape: `as` an item or a page, as wide as `w`, and for a page the `layout` it had.
- * `thin` is a page with its items under each other, as a grid has on a phone.
+ * `thin` is a page with its items under each other, as a grid has on a phone. `on` has the items that the picture goes
+ * over, and where they were in the note.
  */
 export function readKept(kept) {
   if (kept === undefined || kept === null) return null;
@@ -149,10 +195,12 @@ export function readKept(kept) {
     kept.w <= MAX_KEPT_WIDTH &&
     (kept.layout === undefined || /^[a-z_]{1,40}$/.test(kept.layout)) &&
     (kept.tab === undefined || (typeof kept.tab === 'string' && kept.tab !== '' && kept.tab.length <= 200)) &&
+    (kept.on === undefined || isAnchors(kept.on)) &&
     ['thin', 'sized'].every((key) => kept[key] === undefined || typeof kept[key] === 'boolean');
   if (!isRight) throw new Refusal('schema', 'kept must say what the drawing is on, and how wide that is.');
   const { as, w, layout, tab, thin, sized } = kept;
-  const said = Object.entries({ layout, tab, thin, sized }).filter(([, value]) => value);
+  const on = kept.on?.map(anchorOf);
+  const said = Object.entries({ layout, tab, thin, sized, on }).filter(([, value]) => value);
   return { as, w, ...Object.fromEntries(said) };
 }
 
@@ -202,6 +250,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
         .get(input.ink_node_id);
       if (!inkNode) throw new Refusal('not_found', `Ink node not found: ${input.ink_node_id}`);
       assertSameTarget(db, inkNode, target.id);
+      if (kept?.on) addAnchors(txRepo, inkNode, kept.on, txCtx);
     } else {
       inkNode = txRepo.createNode(
         {
