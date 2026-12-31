@@ -2,6 +2,8 @@
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
 import { isPenChange, regrouped } from './core-repo-drawing-parts.mjs';
 import { DRAWING_OWNER } from './core-constraints.mjs';
+import { dataWords, didSomething } from './core-data-undo.mjs';
+import { isDataEntry } from './core-data-work.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
 import {
   STAMPS,
@@ -33,12 +35,16 @@ export const rowsOfEntry = (db, entry) =>
   db.prepare(`SELECT * FROM revisions WHERE tx_id = ? AND table_name <> '${STEPS}' ORDER BY rev_id ASC`).all(entry);
 
 const isKnown = (r) =>
-  TABLES[r.table_name] &&
-  (r.op === 'insert' ||
-    (r.op === 'batch' && r.table_name === 'ink_strokes') ||
-    (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/'))));
+  isDataEntry(r) ||
+  (TABLES[r.table_name] &&
+    (r.op === 'insert' ||
+      (r.op === 'batch' && r.table_name === 'ink_strokes') ||
+      (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/')))));
 
-const saysSomething = (r) => r.op !== 'update' || diffOf(r).some((d) => !STAMPS.has(d.path) && d.before !== d.after);
+const saysSomething = (r) => {
+  if (isDataEntry(r)) return didSomething(JSON.parse(r.diff_json));
+  return r.op !== 'update' || diffOf(r).some((d) => !STAMPS.has(d.path) && d.before !== d.after);
+};
 
 /**
  * Whether there is something to take back, and Undo knows how to take back every row. Some older ways of saving kept
@@ -121,6 +127,7 @@ function describeRows(db, rows) {
   const made = find('nodes', 'insert');
   const node = find('nodes', 'update');
   const place = find('placements', 'update');
+  const data = rows.find(isDataEntry);
   const field = find('fields', 'update');
   const line = find('ink_strokes', 'update');
   const known = [
@@ -141,6 +148,7 @@ function describeRows(db, rows) {
     [find('ink_strokes', 'batch'), 'Drew on'],
     [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
+    [data, data && dataWords(JSON.parse(data.diff_json))],
     [find('placements', 'insert') && find('placements', 'delete'), 'Moved'],
     [isOrder(rows) && lastPlace(rows), 'Moved'],
     [find('placements', 'insert'), 'Added'],

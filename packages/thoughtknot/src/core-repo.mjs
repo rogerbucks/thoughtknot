@@ -5,6 +5,8 @@
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
+import { holdPaste } from './core-data-paste.mjs';
+import { changeData, readData } from './core-data-requests.mjs';
 import { deleteNode } from './core-repo-bin.mjs';
 import {
   attachBlobToNodeRecord,
@@ -14,7 +16,6 @@ import {
   createSnapshotRecord,
   createSpanRecord,
   createViewOverrideRecord,
-  queryDatasetRowsRecord,
   registerBlobRecord,
   setNodeGoalsRecord,
 } from './core-repo-entities.mjs';
@@ -26,8 +27,6 @@ import {
   canonicalJson,
   computeConfirmDigest,
   computeFieldDiffs,
-  createDatasetTable,
-  insertDatasetRows,
   nowUtcZ,
   sha256Canonical,
   validateDeclarativeQuery,
@@ -326,14 +325,19 @@ export class CoreRepository {
     this._ctx(rawCtx);
     return setNodeGoalsRecord(this.studioDb, nodeId, goalIds);
   }
-  createDataset(opts, rawCtx = {}) {
-    return createDatasetTable(this.studioDb, { ...opts, ...this._ctx(rawCtx), logRev: logRevision });
+  /** Changes data tables by named requests (#3542). Assistants get a tool of their own for it, later. */
+  changeData(call, rawCtx = {}) {
+    const ctx = this._ctx(rawCtx);
+    assertActorAllowed(ctx.actorKind, { privileged: true });
+    return changeData(this, call, ctx);
   }
-  insertDatasetRows(opts, rawCtx = {}) {
-    return insertDatasetRows(this.studioDb, { ...opts, ...this._ctx(rawCtx), logRev: logRevision });
+  holdPaste(input, rawCtx = {}) {
+    const ctx = this._ctx(rawCtx);
+    assertActorAllowed(ctx.actorKind, { privileged: true });
+    return holdPaste(this.studioDb, input, ctx);
   }
-  queryDatasetRows(opts) {
-    return queryDatasetRowsRecord(this.studioDb, opts);
+  readData(id, opts) {
+    return readData(this.studioDb, id, opts);
   }
   listRevisions(opts) {
     return listRevisions(this.studioDb, opts);

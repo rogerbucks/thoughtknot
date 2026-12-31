@@ -3,6 +3,8 @@
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
+import { askAboutTable, takeBackData } from './core-data-undo.mjs';
+import { isDataEntry } from './core-data-work.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { commentsOn } from './core-repo-bin-versions.mjs';
 import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
@@ -251,6 +253,7 @@ function takeBackFields(db, ctx, revision, row, out) {
 
 function takeBackRow(db, ctx, revision, out) {
   const { table_name: table, record_id: id, op } = revision;
+  if (isDataEntry(revision)) return takeBackData(db, ctx, revision, out);
   if (op === 'batch') {
     const { stroke_ids: made } = JSON.parse(revision.diff_json);
     for (const stroke of made) {
@@ -320,6 +323,7 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   const added = on.filter(({ table, key }) => first.get({ table, key, id: node.id }).at > until);
   const words = [...new Set(added.map(({ table, row }) => addedAs(table, row, node.id)).filter(Boolean))].sort();
   if (words.length > 0) ask({ path: 'added_since', now: words.join(', ') });
+  askAboutTable(db, ctx, node, revisions, out);
 }
 
 const isShowing = (r) => diffOf(r)?.some((d) => d.path === '/deleted_at' && d.after === null);

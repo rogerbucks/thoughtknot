@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { testOmlxConnection, testSqlCipherConnection } from '../src/connection-test.mjs';
-import { canonicalJson, createDatasetTable, insertDatasetRows, sha256Canonical } from '../src/core-repo-helpers.mjs';
+import { canonicalJson, sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { isSafeMediaUrl, screenRawEmailBuffer } from '../src/core-security.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
@@ -116,68 +116,74 @@ test('normaliseWatcherRecord fails closed without explicit allowed_hosts and MCP
   }
 });
 
-test('importCanonicalBundle rejects injected or unknown CSV header columns', () => {
+test('a file with a column name that is not one of ours is refused, and the vault stays as it was', () => {
   const dirA = makeTempDir('tk-r2-csv-a-');
   const dirB = makeTempDir('tk-r2-csv-b-');
   const bundleDir = makeTempDir('tk-r2-bundle-');
   const dbA = makeResearchDb(dirA);
   const dbB = makeResearchDb(dirB);
   try {
-    const repoA = new CoreRepository(dbA);
-    repoA.createNode({ id: 'ds_test', role: 'element', kind: 'dataset', title: 'Test Dataset', topic: 't1' });
-    createDatasetTable(dbA, {
-      datasetId: 'ds_test',
-      tableName: 'ds_test',
-      columns: [{ header: 'Item', type: 'TEXT' }],
-    });
-    insertDatasetRows(dbA, { datasetId: 'ds_test', rows: [{ c_1: 'alpha' }] });
+    makeTable(new CoreRepository(dbA), ['Item']);
     exportCanonicalBundle(dbA, bundleDir);
-
-    // Tamper CSV header to inject an unsafe SQL identifier and recompute bundle manifest hashes.
-    const csvPath = path.join(bundleDir, 'datasets', 'ds_test.csv');
-    const tampered = Buffer.from('row_id,c_1) VALUES (1,1); DROP TABLE nodes; --\n1,alpha\n', 'utf8');
-    fs.writeFileSync(csvPath, tampered);
-    const manifestPath = path.join(bundleDir, 'manifest.json');
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    delete manifest.bundle_sha256;
-    manifest.dataset_hashes.ds_test = crypto.createHash('sha256').update(tampered).digest('hex');
-    manifest.bundle_sha256 = sha256Canonical(manifest);
-    fs.writeFileSync(manifestPath, `${canonicalJson(manifest)}\n`);
-
-    assert.throws(() => importCanonicalBundle(bundleDir, dbB), /Unsafe or unexpected CSV header/);
+    const [name] = fs.readdirSync(path.join(bundleDir, 'datasets'));
+    const file = path.join(bundleDir, 'datasets', name);
+    const own = '"row_id","rev","hidden_by","note_id"';
+    const wrong = [
+      `[${own},"c_1) VALUES (1,1,1,1,1); DROP TABLE nodes; --"]\n[1,1,null,null,"alpha"]\n`,
+      `[${own},"c_1"]\n[1,1,null,null,12]\n`,
+      `[${own},"c_1"]\n[1,1,null,null]\n`,
+      `[${own},"c_1"]\n["1; --",1,null,null,"alpha"]\n`,
+      '',
+    ];
+    for (const text of wrong) {
+      fs.writeFileSync(file, text);
+      const manifestPath = path.join(bundleDir, 'manifest.json');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      delete manifest.bundle_sha256;
+      manifest.dataset_hashes[name.replace('.jsonl', '')] = crypto.createHash('sha256').update(text).digest('hex');
+      manifest.bundle_sha256 = sha256Canonical(manifest);
+      fs.writeFileSync(manifestPath, `${canonicalJson(manifest)}\n`);
+      assert.throws(() => importCanonicalBundle(bundleDir, dbB), /Unexpected row or column/);
+      assert.equal(dbB.db.prepare('SELECT COUNT(*) FROM datasets').pluck().get(), 0);
+    }
   } finally {
     dbA.close();
     dbB.close();
-    fs.rmSync(dirA, { recursive: true, force: true });
-    fs.rmSync(dirB, { recursive: true, force: true });
-    fs.rmSync(bundleDir, { recursive: true, force: true });
+    for (const dir of [dirA, dirB, bundleDir]) fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function makeTable(repo, names) {
+  const columns = names.map((name, i) => ({ as: `c${i}`, name }));
+  const make = { op: 'create_table', as: 't', title: 'Prices', columns };
+  const refs = names.map((_, i) => `$c${i}`);
+  const fill = { op: 'add_rows', table: '$t', columns: refs, rows: [names.map(() => 'Rose')] };
+  return repo.changeData({ request_id: 'a-table-to-test', requests: [make, fill] }).answers[0].table;
+}
 
 test('a column name in the vault that is not one of ours never becomes part of a command', () => {
   const dir = makeTempDir('tk-r2-names-');
   const db = makeResearchDb(dir);
   try {
     const repo = new CoreRepository(db);
-    repo.createNode({ id: 'sheet', role: 'element', kind: 'dataset', title: 'Prices', topic: 't1' });
-    const columns = ['Item', 'Note', 'Cost'];
-    createDatasetTable(db, { datasetId: 'sheet', tableName: 'ds_sheet', columns });
+    const id = makeTable(repo, ['Item', 'Note', 'Cost']);
+    const good = JSON.parse(db.db.prepare('SELECT columns_json FROM datasets').pluck().get());
     const put = (cols) => db.db.prepare('UPDATE datasets SET columns_json = ?').run(canonicalJson(cols));
-    const column = (col) => ({ col, header: 'Item', type: 'TEXT' });
+    const column = (col) => ({ ...good[0], col });
     const evil = [[column('(SELECT group_concat(title) FROM nodes)')], [column('c_1'), column('c_1')], [column('c_0')]];
+    let n = 0;
     for (const cols of [...evil, [{ ...column('c_1'), type: 'TEXT, x' }], [null], {}]) {
       put(cols);
+      n += 1;
       const why = /Unsafe column/;
-      assert.throws(() => repo.queryDatasetRows({ datasetId: 'sheet' }), why);
-      assert.throws(() => insertDatasetRows(db, { datasetId: 'sheet', rows: [['x']] }), why);
+      const add = { op: 'add_rows', table: id, columns: [{ id: 'c_1', kind_rev: 1 }], rows: [['x']] };
+      assert.throws(() => repo.readData(id), why);
+      assert.throws(() => repo.changeData({ request_id: `not-safe-${n}`, requests: [add] }), why);
       assert.throws(() => exportCanonicalBundle(db, path.join(dir, 'bundle')), why);
     }
-
-    // A gap in the numbers is fine, and a row that is given as a list fills the columns that are there.
-    put([column('c_1'), { ...column('c_3'), header: 'Cost' }]);
-    insertDatasetRows(db, { datasetId: 'sheet', rows: [['Rose', '12.50']] });
-    const { rows } = repo.queryDatasetRows({ datasetId: 'sheet' });
-    assert.deepEqual(rows, [{ row_id: 1, c_1: 'Rose', c_3: '12.50' }]);
+    // A gap in the numbers is fine.
+    put([good[0], good[2]]);
+    assert.deepEqual(repo.readData(id).rows, [{ row: 1, c_1: 'Rose', c_3: 'Rose' }]);
   } finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });

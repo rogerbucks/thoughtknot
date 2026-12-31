@@ -44,14 +44,14 @@ function insertNode(db, overrides = {}) {
   return row.id;
 }
 
-test('migrations create all 18 tables, 34 core and scale indexes, CHECK constraints, FTS5 sync, and ownership triggers', () => {
+test('migrations create all 20 tables, 34 core and scale indexes, CHECK constraints, FTS5 sync, and ownership triggers', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-sqlite-ddl-'));
   const dbPath = path.join(dir, 'research.sqlite');
   const provider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
   const handle = openResearchDb({ dbPath, keyProvider: provider });
 
   try {
-    // 1. All 18 tables exist (001_init.sql, 002_node_tags.sql, 007_fields.sql and 009_baselines.sql).
+    // 1. All 20 tables exist (001_init.sql, 002_node_tags.sql, 007_fields.sql, 009_baselines.sql and 010_data_tables.sql).
     const tables = handle.db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'nodes_fts%'",
@@ -62,6 +62,8 @@ test('migrations create all 18 tables, 34 core and scale indexes, CHECK constrai
     assert.deepEqual(tables, [
       'baselines',
       'blobs',
+      'data_changes',
+      'data_pastes',
       'datasets',
       'edges',
       'fields',

@@ -1,6 +1,6 @@
 ---
 title: 'Data: tables in a container or a note, and how they are changed'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Not built. The design passed its adversarial review
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built
 issue: '#3542, #3541, #3459, #3457, #3521, #3349'
 scope: the two kinds of table, sets of linked tables, using them elsewhere, the requests that change them, history and storage
 ---
@@ -282,15 +282,27 @@ says so.
 
 | Step | What | Seen by the user |
 |---|---|---|
-| 1 | The database update, the requests, history, Undo, and export and import | No |
+| 1 | The database update, the requests, history, Undo, the holding place, and export and import | No |
 | 2 | The Bin for rows and columns, reading with filters and totals, and the routes, closed to assistants | No |
-| 3 | A data table on screen, in a note and in a container, with paste and import, and a row that becomes a note | Yes |
+| 3 | A data table on screen, in a note and in a container, with paste and import, and a row that becomes a note (`note_for_row`) | Yes |
 | 4 | Link columns, and the Map of a set | Yes |
-| 5 | As a source for layouts and embeds, with baselines, Follows and Frozen | Yes |
-| 6 | The assistant's tool, after its privacy review | Yes |
+| 5 | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints | Yes |
+| 6 | The assistant's tool with its limits per hour and per day, after its privacy review | Yes |
 | 7 | Changing over a whole table | Yes |
 
 Each screen comes to the browser and the Antigravity app together.
+
+### How step 1 is built
+
+- `src/core-data-requests.mjs` takes a call and is the only way in. `core-data-work.mjs` is the only code that changes a
+  table, and it writes the history with it. `core-data-log.mjs` lists what a part of `data_changes` holds.
+- An entry in the log is named after who sent the call and its `request_id`, so a repeat is found without a list of its own.
+  Its answer is kept in `data_changes` without values.
+- `hidden_by` is the number of the entry in the change log that removed the row or column.
+- A column that was removed still counts for the size of the table, as rows in the Bin do, until it is emptied.
+- An export has one file of lines for each data table, `datasets/ds_….jsonl`, because a file with commas can't tell empty text
+  from no value. Older exports with commas are still read.
+- Checkpoints are not written yet. Going back over 2,000 changes takes under a tenth of a second.
 
 ### Notes for the build
 

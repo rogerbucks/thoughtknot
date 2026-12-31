@@ -534,13 +534,13 @@ test('saving an item that is in the bin: the user gets it back whole, an assista
 
 test('an assistant reads nothing about a data table in the change log, and the user does', async (t) => {
   const { db, repo } = start(t);
-  repo.createNode({ id: 'sheet', role: 'element', kind: 'dataset', title: 'Prices', topic: 'garden' });
-  repo.createDataset({ datasetId: 'sheet', tableName: 'ds_sheet', columns: ['Secret column'] });
-  repo.insertDatasetRows({ datasetId: 'sheet', rows: [['12.50']] });
-  const mine = repo.listRevisions({ recordId: 'sheet' }).map((r) => r.table_name);
-  assert.deepEqual(mine, ['nodes', 'datasets', 'ds_sheet']);
+  const make = { op: 'create_table', as: 'prices', title: 'Prices', columns: [{ as: 'c', name: 'Secret column' }] };
+  const fill = { op: 'add_rows', table: '$prices', columns: ['$c'], rows: [['12.50']] };
+  const sheet = repo.changeData({ request_id: 'secret-table', requests: [make, fill] }).answers[0].table;
+  const mine = repo.listRevisions({ recordId: sheet }).map((r) => r.table_name);
+  assert.deepEqual(mine, ['nodes', 'datasets']);
   const ctx = { coordinator: { researchDb: db, researchRepo: repo } };
-  for (const filter of ['limit=2000', 'record_id=sheet', 'table_name=datasets', 'table_name=ds_sheet']) {
+  for (const filter of ['limit=2000', `record_id=${sheet}`, 'table_name=datasets', 'table_name=data_changes']) {
     const answer = await dispatchMcpCoreRequest(1, { path: `/revisions?${filter}`, method: 'GET' }, ctx);
     const { ok, data } = answer.result.structuredContent;
     assert.equal(ok, true, filter);
