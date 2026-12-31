@@ -2,6 +2,7 @@
 // new one has no place yet, those that would be under another make way downwards, and are kept there with the next change.
 
 import { MAP, boxAt, settle } from './item-map.js';
+import { roundOf, turnOfBox } from './item-turn.js';
 
 /** An item that has no height of its own is this high at most, and opens for reading when it is pointed at. */
 export const SHORT = 110;
@@ -18,6 +19,7 @@ const starts = new WeakMap();
 const boxes = new WeakMap();
 const blocks = new WeakMap();
 const followers = new WeakMap();
+const insets = new WeakMap();
 const spots = new WeakMap();
 const reaches = new WeakMap();
 const led = new WeakMap();
@@ -26,10 +28,17 @@ const columned = new WeakMap();
 const rested = new WeakMap();
 const tried = new WeakSet();
 const widths = new WeakMap();
+const scales = new WeakMap();
+/** How large everything in an item of a canvas shows. */
+export const scaleOn = (slot) =>
+  slot.parentElement?.classList.contains('layout-body-spatial') ? (scales.get(slot) ?? 1) : 1;
 const isNumber = (n) => typeof n === 'number';
 
-/** Where an item of a map shows, in the map's own pixels. */
+/** Where an item of a map shows, in the map's own pixels. For one that is turned it is the box round it. */
 export const spotOf = (slot) => boxes.get(slot) ?? null;
+
+/** Where the corner of an item is in the box round it, which is another place only for one that is turned. */
+export const insetOf = (box) => insets.get(box) ?? [0, 0];
 
 /** Where it showed before others had to make way for one that is being changed now. */
 export const restOf = (slot) => rested.get(slot) ?? spotOf(slot);
@@ -78,10 +87,11 @@ export const mapSizeOf = (place, look) => ({
 });
 
 /** Gives an item of a map its size. It gets its place once all of them have one. */
-export function sizeOnMap(slot, { w, h }, isShut) {
+export function sizeOnMap(slot, { w, h }, isShut, scale = 1) {
   const px = !isShut && isNumber(h) ? h : null;
   slot.style.width = `${w}px`;
-  slot.style.setProperty?.('--tk-slot-h', `${px ?? SHORT}px`);
+  slot.style.setProperty?.('--tk-slot-h', `${px ?? SHORT * scale}px`);
+  scales.set(slot, scale);
   slot.classList.toggle('is-fit', h === 'fit' || isShut);
   return px;
 }
@@ -103,6 +113,13 @@ export function whenPlaced(note, run, name = 'ink') {
   followers.get(note).set(name, run);
 }
 
+/** How high an item of a map is. One that is pointed at is open for reading, which is not its height. */
+export function highOf(slot) {
+  const own = slot.offsetHeight || 0;
+  if (slot.classList.contains('has-height') || slot.classList.contains('is-fit')) return own;
+  return min(slot.firstElementChild?.offsetHeight || own, SHORT) * scaleOn(slot);
+}
+
 /** Puts every item in its place. All are measured before any is moved. `first` are being changed, and stay. */
 export function placeOnMap(body, slots, placeOf, first = []) {
   const block = blocks.get(body.parentElement);
@@ -114,14 +131,13 @@ export function placeOnMap(body, slots, placeOf, first = []) {
         [slot.style.left, slot.style.top].map((at) => parseFloat(at) || 0),
       );
     const [left, top] = starts.get(slot);
-    const isOpen = !slot.classList.contains('has-height') && !slot.classList.contains('is-fit');
-    // One that is pointed at is open for reading, which is not its height.
-    const natural = slot.firstElementChild?.offsetHeight || slot.offsetHeight || 0;
-    const height = isOpen ? Math.min(natural, SHORT) : slot.offsetHeight || 0;
-    const box = boxAt(isNumber(x) ? x : left, isNumber(y) ? y : top, slot.offsetWidth || MAP.width, height);
+    const own = [slot.offsetWidth || MAP.width, highOf(slot)];
+    const size = turnOfBox(slot) ? roundOf(...own, turnOfBox(slot)) : own;
+    const box = boxAt(isNumber(x) ? x : left, isNumber(y) ? y : top, ...size);
     const isPlaced = isNumber(x) && isNumber(y);
     return {
       ...box,
+      inset: own.map((n, i) => (size[i] - n) / 2),
       isPlaced,
       inColumn: columned.has(placeOf(slot)),
       isFirst: first.includes(slot),
@@ -139,9 +155,10 @@ export function placeOnMap(body, slots, placeOf, first = []) {
   const at = settle(all);
   slots.forEach((slot, i) => {
     boxes.set(slot, at[i]);
+    insets.set(at[i], all[i].inset);
     if (first.length === 0) rested.set(slot, at[i]);
-    slot.style.left = `${at[i].l}px`;
-    slot.style.top = `${at[i].t}px`;
+    slot.style.left = `${at[i].l + all[i].inset[0]}px`;
+    slot.style.top = `${at[i].t + all[i].inset[1]}px`;
   });
   spots.set(body, at);
   makeRoom(body);

@@ -7,6 +7,7 @@ import { openPlaceMenu, placesToShow } from '../web/note-embed-menu.js';
 import { withLine } from '../web/note-embed-put.js';
 import { createSlash, slashIn } from '../web/note-screen-slash.js';
 import { openTable } from './note-table-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 const line = (id, as = 'card') => writeEmbed({ id, as });
@@ -14,7 +15,7 @@ const line = (id, as = 'card') => writeEmbed({ id, as });
 async function open(t, note, options) {
   const was = globalThis.window;
   t.after(() => (globalThis.window = was));
-  globalThis.window = {};
+  globalThis.window = { ...PAGE_WORDS };
   await import(`../web/mm-markdown.js?menu=${Math.random()}`);
   const fx = await openTable(t, options);
   fx.doc.createTextNode = (words) => Object.assign(fx.doc.createElement('#text'), { textContent: words });

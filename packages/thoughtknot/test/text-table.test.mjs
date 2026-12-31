@@ -6,9 +6,10 @@ import { add, cellAt, findTable, join, plainTables, split, takeOut, writeTable }
 import { noteAsMarkdown } from '../web/note-markdown.js';
 import { newTextTable } from '../web/note-text-table.js';
 import { makeFakeDoc, openWords } from './text-table-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const WAS = globalThis.window;
-globalThis.window = {};
+globalThis.window = { ...PAGE_WORDS };
 await import('../web/mm-markdown.js');
 const { renderMarkdown } = globalThis.window.__TK_MARKDOWN__;
 const MD = globalThis.window;

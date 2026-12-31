@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const FIXED_NOW = Date.parse('2026-12-30T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -105,7 +106,7 @@ function loadShellAgnostic({ withScorer = true } = {}) {
     createTextNode: (t) => ({ nodeType: 3, textContent: String(t), children: [] }),
   };
   const sandbox = {
-    window: { innerWidth: 1024 },
+    window: { ...PAGE_WORDS, innerWidth: 1024 },
     document: doc,
     URL,
     URLSearchParams,

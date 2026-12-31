@@ -2,18 +2,12 @@
 // How far a drawing is turned is kept with it as `turn`, in degrees to the right, so that it can be put upright again.
 
 import { boxOf, turned } from './drawn-lines.js';
+import { tidyAngle } from './item-turn.js';
 
 /** How near a quarter turn has to be for the pull, and one step with Shift, in degrees. */
 const NEAR = 4;
 export const STEP = 15;
 const { abs, atan2, round, PI } = Math;
-
-/** An angle from just over -180 to 180, to a tenth of a degree. */
-export function tidyAngle(degrees) {
-  const by = round(((degrees % 360) + 360) * 10) / 10;
-  const angle = by % 360;
-  return angle > 180 ? round((angle - 360) * 10) / 10 : angle;
-}
 
 /** How far the drawing in this row is turned. Anything that can't be read is not. */
 export function turnOf(node) {

@@ -65,7 +65,7 @@ function titleIn(front) {
   } catch {
     return unquote(double);
   }
-  return own.replace(/\s+#.*$/, '');
+  return own.replace(/\s#.*$/, '').trimEnd();
 }
 
 /** The block at the top of a note that says what it is about, and the words after it. */

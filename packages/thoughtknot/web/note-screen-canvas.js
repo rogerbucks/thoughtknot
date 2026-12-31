@@ -23,6 +23,9 @@ const say = wordsFor('note-canvas', {
 /** A little further, because a bar on the screen can go away. */
 const MORE = 80;
 
+/** Where the view is, just before the note is drawn again. While that goes on it can be too small to stay there. */
+export const viewNow = ({ ui: { scroll } }) => [scroll.scrollLeft || 0, scroll.scrollTop || 0];
+
 /** Keeps the view of a canvas where it is, after it was drawn again with more or less room before its start. */
 export function holdView(ctx) {
   const { doc, local, ui } = ctx;
@@ -35,8 +38,10 @@ export function holdView(ctx) {
   if (!canvas || was?.key !== key) return void ui.canvasEnd?.remove();
   const zoom = Number(treeHost.style.zoom) || 1;
   const [dx, dy] = local.canvasRoom.room.map((n, i) => (n - was.room[i]) * zoom);
-  if (dx === 0 && dy === 0) return;
-  const [left, top] = [scroll.scrollLeft + dx, scroll.scrollTop + dy];
+  // One that is drawn in several steps can have been scrolled since.
+  const [x, y] = local.viewWas ?? viewNow(ctx);
+  const [left, top] = [x + dx, y + dy];
+  if (left === (scroll.scrollLeft || 0) && top === (scroll.scrollTop || 0)) return;
   Object.assign(scroll, { scrollLeft: left, scrollTop: top });
   if (scroll.scrollLeft >= left - 1 && scroll.scrollTop >= top - 1) return;
   // All of a small canvas is on the screen, so there is nothing to scroll. A dot at the far corner gives it that.

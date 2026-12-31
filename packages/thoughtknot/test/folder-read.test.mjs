@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { leftOut, linkFinder, noteFrom, splitTop, wordsIn } from '../web/folder-read.js';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const FILES = [
   { path: 'Plan.md', id: 'plan', isNote: true, aliases: ['The plan'] },
@@ -108,7 +109,7 @@ test('a link to a note is one that the app opens, and nothing else with that sta
     },
   });
   const doc = { createElement: make, createTextNode: (text) => ({ text }) };
-  const page = { window: {}, URL, document: doc };
+  const page = { window: { ...PAGE_WORDS }, URL, document: doc };
   vm.runInNewContext(fs.readFileSync(new URL('../web/mm-markdown.js', import.meta.url), 'utf8'), page);
   const linksIn = (words) => {
     const found = [];
@@ -150,5 +151,6 @@ test('a remark after a title is not lost', () => {
 test('odd text takes no longer than other text', () => {
   const from = Date.now();
   for (const part of ['![[', '[', '`', '![[Plan]] ', '[a](', '#', '```\n']) read(part.repeat(20_000));
+  assert.equal(splitTop(`---\ntitle: a${' '.repeat(200_000)}b\n---\n`).title.length, 200_002);
   assert.ok(Date.now() - from < 5000);
 });
