@@ -320,9 +320,9 @@ export function purgeNodes(db, nodeIds, log) {
   purgeRows('edges', `from_id ${IN_IDS} OR to_id ${IN_IDS}`);
   purgeRows('view_overrides', `target_container_id ${IN_IDS}`);
   purgeRows('snapshots', `root_node_id ${IN_IDS}`);
-  const deletedPriorRevs = run(`DELETE FROM revisions WHERE table_name = 'nodes' AND record_id ${IN_IDS}`);
+  const before = run(`DELETE FROM revisions WHERE table_name IN ('nodes', 'clashes') AND record_id ${IN_IDS}`);
   run(`DELETE FROM nodes WHERE id ${IN_IDS}`);
-  return { deletedPriorRevs };
+  return { deletedPriorRevs: before };
 }
 
 /** Removes one record for good inside an open transaction, and leaves an entry that says only that it went. */

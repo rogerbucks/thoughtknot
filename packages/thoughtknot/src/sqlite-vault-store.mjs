@@ -9,6 +9,7 @@ import { staysOut } from './core-repo-bin-empty.mjs';
 import { showNode } from './core-repo-bin.mjs';
 import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
+import { atVersion, needNewest, savedAs } from './core-repo-several.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { assertNotBehind } from './deleted-records.mjs';
@@ -24,6 +25,9 @@ import {
   writeVaultPlacement,
 } from './sqlite-vault-helpers.mjs';
 import { searchVault } from './vault-search.mjs';
+import { whoWrites } from './who-writes.mjs';
+
+const LINKS = new Set(['relations', 'placements']);
 
 /** The user deleted this record, so a job that runs by itself did not save it again. */
 const leftOut = (record) => ({ status: 'left_out', record });
@@ -121,7 +125,7 @@ export class SqliteVaultStore {
           `SELECT * FROM ${tbl} WHERE deleted_at IS NULL AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
         )
         .get(id, id);
-      if (r) return mapper(r);
+      if (r) return atVersion(mapper(r), r.rev);
     }
     const row = this._findNode(studioDb, collection, id);
     return row ? rowToRecord(row) : null;
@@ -136,7 +140,7 @@ export class SqliteVaultStore {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
       for (const r of studioDb.db.prepare(`SELECT * FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`).all()) {
-        const m = mapper(r);
+        const m = atVersion(mapper(r), r.rev);
         out.push(m);
         seen.add(m.id);
       }
@@ -181,6 +185,9 @@ export class SqliteVaultStore {
     try {
       const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
       if (source === 'ai' && repeatsCheckedRecord(stored, checked, zone)) return { status: 'saved', record: stored };
+      // The tools put a new note in its topic by themselves. That place is not what the assistant was asked to change.
+      const isPlace = collection === 'placements' && !whoWrites().starts?.has(id);
+      if (stored && LINKS.has(collection) && !isPlace) needNewest(stored, id);
       if (collection === 'relations') {
         if (!writeVaultEdge({ studioDb, id, checked, source, confirmedByHost, by })) return leftOut(checked);
       } else if (collection === 'placements') {
@@ -201,7 +208,7 @@ export class SqliteVaultStore {
         });
       }
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });
-      return { status: 'saved', record: checked };
+      return { status: 'saved', record: savedAs(checked, id, () => this.get(zone, collection, id)) };
     } catch (err) {
       if (err instanceof Refusal && err.code === 'confirm_required' && source === 'page') {
         const confirmId = `cfm_${crypto.randomBytes(8).toString('hex')}`;

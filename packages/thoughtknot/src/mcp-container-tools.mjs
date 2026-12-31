@@ -331,7 +331,7 @@ function handleProposePlacements(id, args, ctx) {
       txId,
     }),
   ).result;
-  const protTag = txOut.protectedIds.length ? `, ${txOut.protectedIds.length} human protected` : '';
+  const protTag = txOut.protectedIds.length ? `, ${txOut.protectedIds.length} placed by others stay` : '';
   const header = `Updated placements for ${parentNode.id}${promoted ? ' [promoted]' : ''} (mode=${mode}, layout=${parentNode.default_layout || 'flow'}, trust_status="not checked", created_by_kind="ai"): +${txOut.created.length} created, ${txOut.updated.length} updated, ${txOut.removed.length} removed${protTag}.`;
   const lines = txOut.active.map((p) => `- ${p.order_idx}. ${p.child_id} (${p.id}, by=${p.created_by_kind})`);
   return okRes(id, boundedSummary(header, lines), {
