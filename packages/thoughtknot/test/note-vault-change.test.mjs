@@ -56,8 +56,10 @@ test('what the screen remembers goes too, except words that are not saved', asyn
   Object.assign(local, { selectedNodeId: 'diary', aNewList: ['diary'], searchQuery: 'diary' });
   local.focusFilter = { tags: ['diary'] };
   local.unsaved.set('/api/core/research/diary', { id: 'diary', title: 'Half a word' });
+  local.comments = [{ id: 'c1', body: 'Ask about the diary' }];
   await goTo(fx, 'private');
   assert.deepEqual([local.nodes, local.placements, local.selectedNodeId, local.searchQuery], [[], [], null, '']);
+  assert.deepEqual(local.comments, []);
   assert.equal('aNewList' in local, false);
   assert.equal(local.focusFilter, null);
   assert.deepEqual(fx.ws.unsavedIn('/api/core/research/'), ['Half a word']);
