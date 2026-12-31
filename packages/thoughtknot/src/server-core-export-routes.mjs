@@ -170,7 +170,13 @@ export async function handleCoreExportRoutes(ctx) {
     return (void sendJson(res, 200, { state, at: done, of, counts, missing, why }), true);
   }
   if (job.state !== 'waiting') throw new Refusal('conflict', 'This copy was fetched already. Start it again.');
-  assertNoneRuns();
+  try {
+    assertNoneRuns();
+  } catch (err) {
+    // The browser fetches it by itself, so the window hears why only when it asks how the copy goes.
+    Object.assign(job, { state: 'failed', at: Date.now(), why: err.message });
+    throw err;
+  }
   await send(job, ctx);
   return true;
 }

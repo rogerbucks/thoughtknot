@@ -140,6 +140,13 @@ test('a title at the top is read as other apps write it', () => {
   }
 });
 
+test('a remark after a title is not lost', () => {
+  const read = (own) => noteFrom('a.md', `---\ntitle: ${own}\n---\nWords`, () => null).text;
+  assert.match(read('Issue #42'), /title: Issue #42/);
+  assert.equal(read('C# notes'), 'Words');
+  assert.equal(read('"Issue #42"'), 'Words');
+});
+
 test('odd text takes no longer than other text', () => {
   const from = Date.now();
   for (const part of ['![[', '[', '`', '![[Plan]] ', '[a](', '#', '```\n']) read(part.repeat(20_000));

@@ -237,7 +237,11 @@ export function noteFrom(path, words, find) {
   const raw = [...tags, ...tagsIn(body)];
   const { text, links, lost } = pointLinks(body, path, find);
   // What the note has in places of its own is not kept a second time in its words.
-  const others = title ? front.replace(/^title[ \t]*:.*(?:\n|$)/im, '').trimEnd() : front;
+  const hashes = (words) => words.split('#').length;
+  // A line with a remark after the title stays, or the remark would be lost.
+  const others = title
+    ? front.replace(/^title[ \t]*:.*(?:\n|$)/im, (line) => (hashes(line) > hashes(title) ? line : '')).trimEnd()
+    : front;
   const isAllTags =
     /^tags?[ \t]*:(?:[ \t]*[^\s][^\n]*|[ \t]*(?:\n[ \t]*-[ \t]+[^\n]+)+)\s*$/i.test(others) && tags.every(asTag);
   const fence = others.includes('```') ? '~~~~' : '```';

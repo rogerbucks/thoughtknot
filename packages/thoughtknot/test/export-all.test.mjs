@@ -372,6 +372,8 @@ test('a private copy needs the open vault, and stops when it is locked', async (
   const slow = await app.ask(`/api/core/private/exports/${id}`);
   const late = await app.ask(`/api/core/research/exports/${second}`, { headers: other });
   assert.equal(late.status, 409, 'two copies are never made at once');
+  const why = await (await app.ask(`/api/core/research/exports/${second}/state`, { headers: other })).json();
+  assert.deepEqual([why.state, /being made already/.test(why.why)], ['failed', true]);
   assert.equal((await app.send('/exports/start', ask)).status, 409);
   app.srv.store.keyRing.lock();
   const got = [];
