@@ -33,6 +33,7 @@
     return Number.isFinite(scale) ? Math.max(1, scale) : 1;
   }
 
+  const toggle = (name, on) => (on ? root.setAttribute(name, '') : root.removeAttribute(name));
   const chosenSize = (prefs) => (SIZES.includes(prefs.textSize) ? prefs.textSize : 1);
 
   /** Shows a picture and no words. A handle to drag, or a colour to pick, shows neither, and has no room for a name. */
@@ -77,10 +78,10 @@
   function apply(prefs) {
     const scale = Math.min(2, Math.max(chosenSize(prefs), deviceScale()));
     root.style.setProperty('--tk-text-scale', String(Math.round(scale * 100) / 100));
-    root.toggleAttribute('data-tk-larger-text', scale > 1);
-    root.toggleAttribute('data-tk-big-text', scale >= 1.3);
+    toggle('data-tk-larger-text', scale > 1);
+    toggle('data-tk-big-text', scale >= 1.3);
     const on = prefs.access === true;
-    root.toggleAttribute('data-tk-access', on);
+    toggle('data-tk-access', on);
     watchButtons(on);
     if (on && offer) closeOffer();
   }

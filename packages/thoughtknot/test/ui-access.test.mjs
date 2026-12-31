@@ -58,7 +58,8 @@ function load(saved, { browserText = 16 } = {}) {
   const buttons = [];
   const documentElement = {
     style: { setProperty: (k, v) => style.set(k, v) },
-    toggleAttribute: (k, on) => (on ? attrs.add(k) : attrs.delete(k)),
+    setAttribute: (k) => attrs.add(k),
+    removeAttribute: (k) => attrs.delete(k),
     appendChild() {},
   };
   const document = {
