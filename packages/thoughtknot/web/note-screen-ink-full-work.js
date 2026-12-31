@@ -47,8 +47,11 @@ async function dress(f, how, message) {
   await flush(f);
   if (isBusy(f)) return;
   const { picked: drawing } = f.ctx.local.ink;
-  await save(f.ctx, { drawing, lines: each(f, how), whole: !f.only }, message);
+  const lines = typeof how === 'function' ? how(each(f, {})) : each(f, how);
+  await save(f.ctx, { drawing, lines, whole: !f.only }, message);
 }
+/** Gives what is selected another pen. `how` gets the lines that change. */
+export const restyle = (f, how, message) => dress(f, how, message);
 export const recolor = (f, name, color) => dress(f, { color }, `It is ${name} now.`);
 export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
 export async function erase(f) {

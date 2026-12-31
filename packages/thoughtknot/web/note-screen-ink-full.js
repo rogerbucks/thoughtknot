@@ -4,10 +4,12 @@
 
 import { createContainerNavBar } from './container-nav-bar.js';
 import { boxOf } from './drawn-lines.js';
+import { penOn } from './ink-line.js';
 import { colorOf, inkDots } from './note-screen-ink-dots.js';
 import { draw, middle, picked, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
-import { bindPaper, change, erase, flush, recolor, thicken } from './note-screen-ink-full-work.js';
+import { bindPaper, change, erase, flush, recolor, restyle, thicken } from './note-screen-ink-full-work.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
+import { inkStyleAgain, inkStyleButton } from './note-pens.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
 import { frameOf, sizeOf } from './note-screen-pictures.js';
 import { numbers } from './note-screen-ink-numbers.js';
@@ -32,6 +34,7 @@ function readLines(f) {
     width: (line.width * line.scale) / by,
     scale: 1,
     color: line.el.getAttribute('stroke'),
+    pen: penOn(line.el),
   }));
   const at = boxOf(f.lines);
   f.round = ROUND + Math.max(0, -at.left, -at.top, at.right - size.width, at.bottom - size.height);
@@ -79,6 +82,7 @@ function refresh(f) {
   f.layer.insertBefore(copyOf(f), f.now);
   zoomTo(f, f.zoom);
   tools(f);
+  inkStyleAgain(f.ctx);
 }
 
 /** The buttons above and below the paper. */
@@ -113,7 +117,9 @@ function tools(f) {
   });
   keepFocus(doc, foot, () => {
     foot.textContent = '';
-    foot.append(modes(f), looks(f), f.numbers);
+    // The next line has the pen of the one that it is added to.
+    const style = f.mode === 'pen' ? [] : [inkStyleButton(f.ctx, 'full-style')];
+    foot.append(modes(f), ...style, looks(f), f.numbers);
   });
   f.paper.dataset.mode = f.mode;
 }
@@ -213,11 +219,14 @@ function build(ctx) {
   f.foot.setAttribute('aria-label', 'Drawing');
   f.numbers = numbers(doc, (key, value) => void change(f, key, value));
   // Nothing under it takes a press or the focus.
-  const under = [...hostEl.children].filter((one) => !one.inert);
+  // The panel for the look of a line opens over it.
+  const under = [...hostEl.children].filter((one) => !one.inert && !one.classList.contains('tk-nm'));
   for (const one of under) one.inert = true;
   hostEl.append(root);
   hostEl.classList.add('has-ink-full');
   f.refresh = () => refresh(f);
+  f.picked = () => picked(f);
+  f.restyle = (how, message) => restyle(f, how, message);
   f.tools = () => tools(f);
   f.close = () => {
     if (local.ink.full !== f) return;
@@ -243,8 +252,8 @@ export async function openFull(ctx) {
   const f = build(ctx);
   ink.full = f;
   ink.isRubbing = false;
-  const { color, width } = (readLines(f), f.lines.at(-1));
-  f.pen = { color, width };
+  const { color, width, pen } = (readLines(f), f.lines.at(-1));
+  f.pen = { color, width, pen };
   refresh(f);
   fit(f);
   f.paper.focus({ preventScroll: true });

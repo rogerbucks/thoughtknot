@@ -132,7 +132,7 @@ test('a style is kept with the place of the item, beside its size', async (t) =>
 
 test('the painter gives another item the same style, and takes off what the first one does not have', async (t) => {
   const fx = await open(t, 'jobs');
-  const host = fx.all().find((el) => el.classList.contains('tk-tree-host'));
+  const host = fx.all().find((el) => el.classList.contains('tk-note-scroll'));
   const press = async (id) => {
     host.dispatch('click', { type: 'click', target: at(fx, id) });
     await new Promise((resolve) => setTimeout(resolve, 60));
@@ -190,7 +190,7 @@ test('a press beside the items stops the painter, for a screen without an Esc ke
   const fx = await open(t, 'jobs');
   await fx.select('gate');
   await fx.click(fx.byKey('item-paint'));
-  const host = fx.all().find((el) => el.classList.contains('tk-tree-host'));
+  const host = fx.all().find((el) => el.classList.contains('tk-note-scroll'));
   const isOn = () => fx.byKey('item-paint').getAttribute('aria-pressed') === 'true';
   assert.ok(isOn());
   host.dispatch('click', { type: 'click', target: host });
@@ -205,4 +205,19 @@ test('Lively has every colour that another theme sets, and the choice of light g
       names(id).map(([, name]) => name),
     );
   assert.match(css, /html\[data-theme='light'\] \{\s*color-scheme: light;/);
+});
+
+test('going back to the theme is offered when any of the selected items was changed', async (t) => {
+  const fx = await open(t, 'jobs');
+  await fx.select('seeds');
+  await fx.click(fx.byKey('item-style'));
+  await fx.click(fx.byKey('style-head.color-green'));
+  await fx.select('gate');
+  const host = fx.all().find((el) => el.classList.contains('tk-tree-host'));
+  host.dispatch('click', { type: 'click', target: at(fx, 'seeds'), ctrlKey: true });
+  await fx.click(fx.byKey('pick-move'));
+  await fx.click(fx.byKey('pick-style'));
+  await fx.click(fx.byKey('style-reset'));
+  assert.equal(JSON.parse(places(fx, 'seeds', 'jobs').properties_json ?? '{}').style, undefined);
+  assert.equal(fx.byKey('style-reset'), undefined);
 });

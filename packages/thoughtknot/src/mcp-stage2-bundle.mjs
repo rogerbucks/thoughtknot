@@ -16,6 +16,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-theme.css',
   'note-show.css',
   'note-ink-full.css',
+  'note-pens.css',
   'app-palette.css',
 ]);
 

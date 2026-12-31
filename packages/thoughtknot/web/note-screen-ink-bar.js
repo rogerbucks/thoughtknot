@@ -2,6 +2,7 @@
 
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
+import { inkStyleButton } from './note-pens.js';
 import { openFull } from './note-screen-ink-full.js';
 import {
   changeEach,
@@ -39,6 +40,7 @@ export function inkButtons(ctx) {
   const rub = () => ((ink.isRubbing = true), ctx.drawMarks());
   return [
     ...dots,
+    inkStyleButton(ctx, 'ink-style'),
     barButton(doc, { key: 'ink-rub', label: 'Erase part of it', iconName: 'rub', run: rub }),
     barButton(doc, { key: 'ink-full', label: 'Full view', iconName: 'open', run: () => void openFull(ctx) }),
     barButton(doc, { key: 'ink-delete', label: 'Delete the drawing', iconName: 'bin', run: () => remove(ctx) }),

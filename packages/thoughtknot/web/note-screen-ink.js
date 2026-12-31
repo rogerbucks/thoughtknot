@@ -288,10 +288,13 @@ export function saveInk(ctx, stroke, { line = ctx.local.ink.live, note = ctx.loc
     const [{ path_json: points, ref_w: width, ref_h: height }] = stroke.strokes;
     remember(ctx, { target, anchorSpace, kept, size: { width, height }, points, box: last?.box, save: saved });
   }
-  return saved.then(async () => {
+  // The id of the drawing, once it is on the screen.
+  ink.newest = saved.then(async (id) => {
     await showSaved(ctx);
     if (!on) tellKept(ctx, target, wasFixed);
+    return id;
   });
+  return ink.newest;
 }
 
 /** The pen: what a stroke is drawn on, and what happens when it ends. */
