@@ -623,6 +623,154 @@
   outline: none;
 }
 
+/* The place for the first words of a note */
+.tk-write-here {
+  min-height: 72px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--tk-muted);
+  font-size: 16px;
+  line-height: 1.5;
+  cursor: text;
+}
+
+.tk-write-here::before {
+  content: attr(data-hint);
+}
+
+/* Lines that are too long are hard to read, so the words of the open note are as wide as a page. */
+.tk-container.is-root > :is(.tk-write-here, .tk-edit),
+.tk-container.is-root > .tk-note-page :is([data-words], .tk-edit),
+.tk-element.is-root > :is(.tk-write-here, .tk-edit),
+.tk-element.is-root > .tk-note-page :is([data-words], .tk-edit) {
+  max-inline-size: 760px;
+}
+
+/* Words look the same while they are typed as when they are read (#3451). */
+.tk-w {
+  min-height: 1.5em;
+  outline: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  cursor: text;
+}
+
+.tk-w.is-empty::before {
+  float: inline-start;
+  height: 0;
+  color: var(--tk-muted);
+  content: attr(data-hint);
+  pointer-events: none;
+}
+
+.tk-w-line {
+  position: relative;
+  min-height: 1.5em;
+}
+
+/* The cursor skips the blank line between two paragraphs, because it is not drawn. */
+.tk-w-line.is-gap {
+  display: none;
+}
+
+.tk-w-line.is-gap + .tk-w-line {
+  margin-block-start: 0.5em;
+}
+
+.tk-w-line[class*='tk-md-h'] {
+  margin: 0;
+  min-height: 0;
+}
+
+.tk-w-sign {
+  display: none;
+}
+
+.tk-w-line:is(.is-bullet, .is-step, .is-task) {
+  padding-inline-start: calc(1.6em + var(--tk-w-in, 0) * 1.2em);
+}
+
+.tk-w-line:is(.is-bullet, .is-step)::before {
+  position: absolute;
+  inset-inline-start: calc(var(--tk-w-in, 0) * 1.2em);
+  width: 1.2em;
+  text-align: end;
+  content: '•';
+}
+
+.tk-w-line.is-step::before {
+  content: attr(data-step);
+}
+
+.tk-w-tick {
+  position: absolute;
+  inset-block-start: 0.24em;
+  inset-inline-start: calc(0.2em + var(--tk-w-in, 0) * 1.2em);
+  box-sizing: border-box;
+  width: 1.05em;
+  height: 1.05em;
+  border: 2px solid var(--tk-muted);
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* A finger needs more room than the box shows. */
+.tk-w-tick::after {
+  position: absolute;
+  inset: -12px;
+  content: '';
+}
+
+.tk-w-tick[aria-checked='true'] {
+  border-color: var(--tk-brand);
+  background: var(--tk-brand);
+}
+
+.tk-w-tick[aria-checked='true']::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0.25em;
+  width: 0.25em;
+  height: 0.55em;
+  border: solid var(--tk-card);
+  border-width: 0 2px 2px 0;
+  content: '';
+  rotate: 45deg;
+}
+
+.tk-w-line.is-done {
+  color: var(--tk-muted);
+  text-decoration: line-through;
+}
+
+.tk-w-line.is-quote {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--tk-brand);
+  background: var(--tk-well);
+}
+
+.tk-w-line:is(.is-code, .is-table) {
+  background: var(--tk-well);
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.tk-w-line.is-rule,
+.tk-w-address {
+  color: var(--tk-muted);
+}
+
+.tk-w-link {
+  color: var(--tk-brand);
+  text-decoration: underline;
+}
+
+.tk-w-mark {
+  color: inherit;
+}
+
 /* The highlights lie behind the words of the box, which have to break into lines in the same places (#3377). */
 .tk-edit-field {
   display: grid;
@@ -654,9 +802,13 @@
   position: relative;
 }
 
-.tk-hl-back {
+.tk-hl-back,
+.tk-w-mark {
   border-bottom: 2px solid color-mix(in srgb, var(--hl) 65%, var(--tk-ink));
   background: color-mix(in srgb, var(--hl) 30%, var(--tk-card));
+}
+
+.tk-hl-back {
   color: transparent;
 }
 
@@ -683,30 +835,35 @@
 /* Highlights on words (#3377). The line under the words shows them without the colour too. */
 .tk-hl,
 .tk-hl-back,
+.tk-w-mark,
 .tk-mark-bar [data-color] {
   --hl: #eab308;
 }
 
 .tk-hl[data-color='green'],
 .tk-hl-back[data-color='green'],
+.tk-w-mark[data-color='green'],
 .tk-mark-bar [data-color='green'] {
   --hl: #22c55e;
 }
 
 .tk-hl[data-color='blue'],
 .tk-hl-back[data-color='blue'],
+.tk-w-mark[data-color='blue'],
 .tk-mark-bar [data-color='blue'] {
   --hl: #3b82f6;
 }
 
 .tk-hl[data-color='pink'],
 .tk-hl-back[data-color='pink'],
+.tk-w-mark[data-color='pink'],
 .tk-mark-bar [data-color='pink'] {
   --hl: #ec4899;
 }
 
 .tk-hl[data-color='orange'],
 .tk-hl-back[data-color='orange'],
+.tk-w-mark[data-color='orange'],
 .tk-mark-bar [data-color='orange'] {
   --hl: #f97316;
 }
@@ -1257,6 +1414,239 @@
     max-width: calc(100% - 510px);
     transform: none;
   }
+}
+
+/* The words that a comment is on, its pin, and the panel (#3453) */
+.tk-hl[data-color='comment'],
+.tk-w-mark[data-color='comment'] {
+  border-bottom: 2px dashed var(--tk-brand);
+  background: color-mix(in srgb, var(--tk-brand) 12%, var(--tk-card));
+}
+
+.tk-note-screen .tk-nb.tk-pin {
+  flex-shrink: 0;
+  gap: 4px;
+  min-width: 44px;
+  color: var(--tk-brand);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tk-element-head > .tk-pin,
+.tk-container-head > .tk-pin {
+  margin-block: -8px;
+  margin-inline-start: auto;
+}
+
+.tk-pin.is-loose {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.tk-nm-comments {
+  width: min(400px, calc(100% - 16px));
+}
+
+.tk-remarks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-remarks-one {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--tk-border);
+}
+
+.tk-remark {
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.tk-remark + .tk-remark,
+.tk-remark + .tk-say {
+  margin-inline-start: 16px;
+  border-inline-start: 2px solid var(--tk-border);
+}
+
+.tk-remark-by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--tk-ink);
+  font-size: 14px;
+}
+
+.tk-remark-by > span,
+.tk-to-do-kind {
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+.tk-remark-quote {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border: 0;
+  border-inline-start: 3px solid var(--tk-brand);
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  unicode-bidi: plaintext;
+  cursor: pointer;
+}
+
+.tk-remark-quote.is-gone {
+  border-color: var(--tk-muted);
+  color: var(--tk-muted);
+  cursor: default;
+}
+
+.tk-remark-words {
+  margin: 6px 0;
+  color: var(--tk-ink);
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.is-settled .tk-remark-words {
+  color: var(--tk-muted);
+}
+
+.tk-remark-to-do {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--tk-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tk-nm .tk-remark-to-do > input {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+}
+
+.tk-remark-do,
+.tk-say-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.tk-remark-do {
+  margin-inline-start: -10px;
+}
+
+.tk-say {
+  padding: 8px;
+}
+
+.tk-say-on {
+  margin: 0 4px;
+  color: var(--tk-ink);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-note-screen .tk-say .tk-nm-input {
+  field-sizing: content;
+  min-height: 64px;
+  max-height: 240px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.tk-say-row > .tk-nb:last-child {
+  margin-inline-start: auto;
+}
+
+.tk-to-do-kind {
+  flex-shrink: 0;
+}
+
+.tk-md-task[data-now] > span {
+  flex: 0 1 auto;
+}
+
+.tk-md-task[data-now]::after {
+  content: attr(data-now);
+  flex-shrink: 0;
+  margin-inline-start: 8px;
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+/* A to-do that can be ticked where it is read, and the list of all of them (#3452) */
+.tk-md-check.is-open,
+.tk-to-do-row .tk-md-check {
+  position: relative;
+  width: 1.05em;
+  height: 1.05em;
+  cursor: pointer;
+}
+
+/* A finger needs more room than the box shows. */
+.tk-md-check.is-open::after {
+  position: absolute;
+  inset: -12px;
+  content: '';
+}
+
+.tk-nb.tk-to-do-note {
+  justify-content: flex-start;
+  width: 100%;
+  margin-block-start: 8px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.tk-to-do-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-to-do-row > .tk-to-do-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.tk-to-do-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-to-do-words {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.tk-nm .tk-to-do-words > .tk-md-check {
+  min-height: 0;
+  margin: 0.2em 0 0;
+  padding: 0;
+}
+
+.tk-to-do-words > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 
 /* The Bin, and Not in any note */
