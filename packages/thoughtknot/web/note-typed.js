@@ -33,7 +33,8 @@ function plainNumber(typed, signs) {
   const between = [...whole.replace(/\d/g, '')];
   if (!between.every((sign) => isGroup(sign, group))) return null;
   // India writes 12,34,567, so only the last group must have three digits.
-  if (between.length > 0 && !/^\d{1,3}(?:\D\d{2,3})*\D\d{3}$/.test(whole)) return null;
+  // Nothing starts with a zero and has thousands, so 0.125 is a decimal with the sign of another country.
+  if (between.length > 0 && !/^[1-9]\d{0,2}(?:\D\d{2,3})*\D\d{3}$/.test(whole)) return null;
   const digits = whole.replace(/\D/g, '');
   if (!digits && !part) return null;
   return {
@@ -178,10 +179,10 @@ function readDay(typed, r) {
     .replace(/(\d)\s*[年月년월]\s*(?=\d)/g, '$1/')
     .replace(/[日일]$/, '')
     .trim();
-  if (dayOf(text) !== null) return { text };
+  const isOurs = r.calendar === 'gregory';
+  if (dayOf(text) !== null && (isOurs || isNear(Number(text.slice(0, 4))))) return { text };
   if (FIGURES.test(text)) return readFigures(r, text);
   // Another calendar can have a number in the name of a month, so what the app itself writes goes first there.
-  const isOurs = r.calendar === 'gregory';
   const shown = () => (/\d\D+\d/.test(text) ? dayAsShown(r, typed) : null);
   const read = (isOurs ? null : shown()) ?? dayInWords(r, text) ?? (isOurs ? shown() : null);
   return typeof read === 'string' ? readFigures(r, read) : read;
@@ -194,7 +195,7 @@ function madeDay(r, y, m, d) {
   return text && { text };
 }
 
-const isDecimalComma = ({ point }) => point !== '.';
+const isDecimalComma = ({ point }) => point === ',';
 
 /** Goes over the parts of a formula that are not a name in brackets or words in quotes. */
 const inFormula = (text, change) =>
@@ -212,8 +213,12 @@ export function formulaShown(stored, fields) {
 
 /** What is stored for a formula as the user typed it. Throws when it can't be read. */
 export function formulaTyped(typed, fields) {
-  if (!isDecimalComma(region().signs)) return storedFormula(typed, fields);
-  const plain = inFormula(typed, (part, i) => {
+  // Arabic has its own digits, decimal sign, comma and semicolon, and none of them can mean anything else.
+  const isComma = isDecimalComma(region().signs);
+  const arabic = { '٫': '.', '،': ',', '؛': isComma ? ';' : ',' };
+  const text = inFormula(typed, (part) => withPlainDigits(part).replace(/[٫،؛]/g, (sign) => arabic[sign]));
+  if (!isComma) return storedFormula(text, fields);
+  const plain = inFormula(text, (part, i) => {
     if (region().signs.group === '.' && /\d\.\d/.test(part))
       throw new FormulaError('Write decimals with a comma, as in 1,5, and leave out thousands.');
     // A comma after a number, a sign or an opening bracket belongs to a number. After a name or `)` it stands between two.
@@ -261,7 +266,7 @@ export function readLocal(field, typed) {
   const other = currency ? readNumber(bare, r.signs) : read;
   if (read ?? other)
     return { ...(read ?? other), isUnsure: (read ?? other).isUnsure || read?.plain !== (other ?? read).plain };
-  const why = isDecimalComma(signs) ? ` Write decimals as in ${numberShown(EXAMPLE, signs)}.` : '';
+  const why = signs.point !== '.' ? ` Write decimals as in ${numberShown(EXAMPLE, signs)}.` : '';
   return { text: typed, isWrong: true, why };
 }
 

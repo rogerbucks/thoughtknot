@@ -87,8 +87,8 @@ test('some colour rules look at all of the items', () => {
 });
 
 test('a rule is said in plain words', () => {
-  assert.equal(ruleWords({ field: cost, part: null, op: 'over', value: '200' }), 'cost is over 200');
-  assert.equal(ruleWords({ field: cost, part: null, op: 'between', value: '1', to: '' }), 'cost is between 1 and …');
+  assert.equal(ruleWords({ field: cost, part: null, op: 'over', value: '200' }), 'cost is over $200');
+  assert.equal(ruleWords({ field: cost, part: null, op: 'between', value: '1', to: '' }), 'cost is between $1 and …');
   assert.equal(ruleWords({ field: size, part: null, op: 'is', value: 'h' }), 'size is High');
   assert.equal(
     ruleWords({ field: day, part: 'month', op: 'is', value: '2' }),
@@ -139,7 +139,7 @@ async function openFiltered(t) {
 test('a filter hides items, says so above them, and is cleared with its cross', async (t) => {
   const fx = await openFiltered(t);
   assert.deepEqual(rows(fx), ['gate']);
-  assert.match(fx.byKey('chip-filter').querySelector('.tk-nb-text')._text, /Cost is over 100 · 1 of 2/);
+  assert.match(fx.byKey('chip-filter').querySelector('.tk-nb-text')._text, /Cost is over \$100 · 1 of 2/);
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds'], 'no item is changed');
   await type(fx, 'filter-0-value', '1000');
   assert.deepEqual(rows(fx), []);
@@ -163,7 +163,20 @@ test('a value of a filter is typed the user’s way, and kept in the plain form'
   assert.equal(fx.byKey('filter-0-value').value, '1420,5');
   await type(fx, 'filter-0-value', '1.5');
   assert.match(JSON.stringify(saved(fx)), /"1420\.5"/, 'one that can’t be read for sure changes nothing');
-  assert.match(fx.said(), /"1\.5" is not a number\. Write decimals as in 1,5\./);
+  assert.match(fx.said(), /"1\.5" is not an amount in this currency\. Write decimals as in 1,5\./);
+});
+
+test('an amount in a filter is typed as in its own field, with a line that says how it is read', async (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const fx = await openFiltered(t);
+  useRegion({}, { languages: ['en-DE'] });
+  await type(fx, 'filter-0-value', '12.50');
+  assert.match(JSON.stringify(saved(fx)), /"12\.50"/);
+  assert.equal(fx.byKey('filter-0-value').value, '12.50');
+  const box = fx.byKey('filter-0-value');
+  box.value = '1.250';
+  box.oninput();
+  assert.match(fx.panel('options'), /= 1\.250/);
 });
 
 test('several filters go together by all or by any', async (t) => {
@@ -282,7 +295,7 @@ test('a colour rule colours the field, the row or the words, always with its mar
   await type(fx, 'colour-0-value', '100');
   const cell = () => fx.cell('gate', 'Cost');
   assert.equal(cell().dataset.rule, 'red');
-  assert.equal(cell().querySelector('.tk-r-mark').getAttribute('aria-label'), 'Red: Cost is over 100');
+  assert.equal(cell().querySelector('.tk-r-mark').getAttribute('aria-label'), 'Red: Cost is over $100');
   assert.ok(!fx.cell('seeds', 'Cost').querySelector('.tk-r-mark'));
   await press(fx, 'colour-0-green');
   await pick(fx, 'colour-0-on', 'row');

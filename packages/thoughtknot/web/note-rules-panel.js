@@ -1,6 +1,6 @@
 // Where the filter and the colours of a note are set, in Options, and the chips that say what is on (#3346).
 
-import { NOT_A } from './field-values.js';
+import { NOT_A, isNumberKind } from './field-values.js';
 import { COLOURS, canMarkWords } from './note-colours.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, partsFor } from './note-groups.js';
@@ -20,7 +20,7 @@ import {
   sortOf,
 } from './note-options.js';
 import { CHECKED, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
-import { numberShown, readLocal } from './note-typed.js';
+import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 
@@ -39,14 +39,16 @@ function picker(doc, { key, label, value, options, save }) {
   return pick;
 }
 
-/** A box for a value of a rule. What is typed is taken when the box is left, and waits here while the panel is redrawn. */
-function valueBox(ctx, { key, draft, kind, label, value: stored, save }) {
+/** A box for a value of a rule, and the line that says how it is read. What is typed is taken when the box is left, and waits here while the panel is redrawn. */
+function valueBox(ctx, { key, draft, field, label, value: stored, save }) {
+  const isDate = field.kind === 'date';
+  const isNumber = isNumberKind(field.kind);
   const { doc, local } = ctx;
   const box = mk(doc, 'input', 'tk-nm-input tk-o-value');
-  const value = kind === 'number' ? numberShown(stored) : stored;
-  box.type = kind === 'date' ? 'date' : 'text';
-  if (kind === 'number') box.inputMode = 'decimal';
-  box.placeholder = kind === 'number' ? 'number' : 'words';
+  const value = isNumber ? numberShown(stored, signsOf(field)) : stored;
+  box.type = isDate ? 'date' : 'text';
+  if (isNumber) box.inputMode = 'decimal';
+  box.placeholder = isNumber ? 'number' : 'words';
   box.autocomplete = 'off';
   box.dataset.k = key;
   box.setAttribute('aria-label', label);
@@ -56,13 +58,17 @@ function valueBox(ctx, { key, draft, kind, label, value: stored, save }) {
     const text = box.value.trim();
     // A redraw of the panel takes the box away, and then what was typed goes on in the new one.
     if (text === value || !box.isConnected) return;
-    const read = kind === 'number' ? readLocal({ kind }, text) : { text };
-    if (read.isWrong) return void ctx.setStatus(`"${text}" ${NOT_A.number}.${read.why}`);
+    const read = isNumber ? readLocal(field, text) : { text };
+    if (read.isWrong) return void ctx.setStatus(`"${text}" ${NOT_A[field.kind]}.${read.why}`);
     await whenReleased(ctx);
     local.ruleDraft = null;
     save(read.text);
   };
-  box.oninput = () => (local.ruleDraft = { key: draft, text: box.value });
+  const reading = isNumber || isDate ? readingLine(doc, field, box) : null;
+  box.oninput = () => {
+    local.ruleDraft = { key: draft, text: box.value };
+    reading?.show();
+  };
   box.onkeydown = (ev) => {
     if (ev.key === 'Enter') {
       ev.preventDefault();
@@ -70,12 +76,13 @@ function valueBox(ctx, { key, draft, kind, label, value: stored, save }) {
     } else isTyped = true;
   };
   box.onchange = () => {
-    if (kind === 'date' && !isTyped) void commit();
+    if (isDate && !isTyped) void commit();
   };
   box.onblur = () => void commit();
-  return box;
+  return reading ? [box, reading.line] : [box];
 }
 
+/** The value of a rule, as the parts that stand on its line. */
 function valuePart(ctx, rule, { key, name, label, put }) {
   const kind = kindOf(rule.field, rule.part);
   const value = rule[name] ?? '';
@@ -87,8 +94,10 @@ function valuePart(ctx, rule, { key, name, label, put }) {
         .months()
         .map((month, i) => [String(i + 1), month]),
   }[kind]?.();
-  if (!options) return valueBox(ctx, { key, draft: `${rule.id}|${name}`, kind, label, value, save });
-  return picker(ctx.doc, { key, label, value, options: [['', 'Choose'], ...options], save });
+  // An amount is typed as in its own field. The year of a date, and other parts, are only numbers.
+  const field = kind === 'number' && isNumberKind(rule.field.kind) ? rule.field : { kind };
+  if (!options) return valueBox(ctx, { key, draft: `${rule.id}|${name}`, field, label, value, save });
+  return [picker(ctx.doc, { key, label, value, options: [['', 'Choose'], ...options], save })];
 }
 
 /** One rule: its field, what is asked of it, and the value. */
@@ -137,10 +146,10 @@ function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
     }),
   );
   const count = needs(rule);
-  if (count > 0) line.append(valuePart(ctx, rule, { key: `${key}-value`, name: 'value', label: 'Value', put }));
+  if (count > 0) line.append(...valuePart(ctx, rule, { key: `${key}-value`, name: 'value', label: 'Value', put }));
   if (count > 1) {
     const to = valuePart(ctx, rule, { key: `${key}-to`, name: 'to', label: 'And this value', put });
-    line.append(mk(doc, 'span', 'tk-o-and', 'and'), to);
+    line.append(mk(doc, 'span', 'tk-o-and', 'and'), ...to);
   }
   box.append(head, line);
   const filled = [rule.value, rule.to].slice(0, count);

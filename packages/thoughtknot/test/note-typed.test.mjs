@@ -158,6 +158,45 @@ test('a date with digits missing, a time and a range are refused', () => {
   ]);
 });
 
+test('a formula in Arabic or Persian keeps the comma between values', () => {
+  const fields = [{ id: 'f1', name: 'Cost', kind: 'number' }];
+  for (const language of ['ar-EG', 'ar-SA', 'fa-IR']) {
+    live(language);
+    assert.equal(formulaTyped('=SUM(1,2)', fields), '=SUM(1,2)');
+    assert.equal(formulaTyped('=ROUND([Cost]*2,2)', fields), '=ROUND([f1]*2,2)');
+    assert.equal(formulaTyped('=ROUND([Cost]*٢٫٥؛ ٢)', fields), '=ROUND([f1]*2.5, 2)');
+    assert.equal(formulaShown('=ROUND([f1]*2.5,2)', fields), '=ROUND([Cost]*2.5,2)');
+  }
+});
+
+test('a decimal that starts with a zero never becomes thousands', () => {
+  live('de-DE');
+  all(NUMBER, [
+    ['0.125', null],
+    ['0,125', '0.125'],
+    ['10.125', '10125?'],
+  ]);
+  live('en-AU');
+  all(NUMBER, [
+    ['0,125', null],
+    ['0.125', '0.125'],
+  ]);
+});
+
+test('a year of another calendar is not taken for one of ours', () => {
+  live('en-AU', { calendar: 'persian' });
+  all(DATE, [
+    ['1405-10-10', '2026-12-31'],
+    ['2026-12-31', '2026-12-31'],
+  ]);
+  live('th-TH', { calendar: 'buddhist', dateOrder: 'ymd' });
+  assert.equal(region().day('2026-12-31', 'figures'), '2569-12-31');
+  all(DATE, [
+    ['2569-12-31', '2026-12-31'],
+    ['1405-10-10', null],
+  ]);
+});
+
 test('an amount is written in its box with the signs that it is read with', () => {
   for (const language of 'en-DE en-BE en-SE en-DK en-FI en-NO en-PL fr-CH de-AT en-ZA de-CH pt-PT es-ES en-AU'.split(
     ' ',
