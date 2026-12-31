@@ -2,6 +2,8 @@
 // Uses strictly document.createElement and textContent — never parses raw HTML strings.
 (function () {
   const SAFE_ANCHOR_RE = /^#[A-Za-z0-9_-]+$/;
+  /** Another note in the same vault (#3589). */
+  const NOTE_LINK_RE = /^tk:note\/([A-Za-z0-9_.:-]+)$/;
   const SAFE_HTTPS_RE = /^https:\/\/[^\s<>]+$/i;
 
   const HEADING_RE = /^(#{1,4})\s+(.+?)\s*#*$/d;
@@ -383,6 +385,17 @@
           if (urlEnd > labelEnd + 2) {
             const label = src.slice(i + 1, labelEnd);
             const rawUrl = src.slice(labelEnd + 2, urlEnd);
+            const [, noteId] = NOTE_LINK_RE.exec(rawUrl) ?? [];
+            if (noteId) {
+              flush();
+              const a = mk(doc, 'a', 'tk-md-link');
+              a.setAttribute?.('href', '#');
+              a.setAttribute?.('data-note', noteId);
+              appendInline(doc, a, label, from(put, i + 1));
+              parent.appendChild(a);
+              i = urlEnd + 1;
+              continue;
+            }
             const safeUrl = isSafeUrl(rawUrl);
             if (safeUrl) {
               flush();
