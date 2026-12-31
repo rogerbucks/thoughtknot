@@ -1543,6 +1543,7 @@ el.zoneSelect.onchange = () => {
   }
   updateHistoryButtons();
   loadZone();
+  void window.__TK_REMINDERS__?.refresh();
 };
 
 function promptTextDialog(opts) {
@@ -1777,6 +1778,7 @@ el.btnAuth.onclick = async () => {
     if (state.events) state.events.close();
     el.btnAuth.textContent = 'Sign In';
     setStatus('Signed out.');
+    void window.__TK_REMINDERS__?.refresh();
     return;
   }
   openAuthDialog();
@@ -1812,6 +1814,8 @@ el.btnVaultLock.onclick = async () => {
     keeping?.forget('private');
     setStatus('Private vault locked (key and in-memory search index cleared).');
     await loadZone();
+    // Its reminders go from the screen with it.
+    void window.__TK_REMINDERS__?.refresh();
     return;
   }
   el.vaultRecovery.hidden = true;
@@ -2552,6 +2556,19 @@ startShell({
   },
   isOverNotes: () => state.surface === 'stage2',
   isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),
+  reminders: {
+    // A private reminder is asked for only while the private notes are open anyway.
+    vaults: () => (state.privateStatus.unlocked ? ['research', 'private'] : ['research']),
+    vault: () => state.zone,
+    remind: async (vault, body) => {
+      if (!state.authenticated) return null;
+      return ask(`/api/core/${vault}/reminders`, body ? { method: 'POST', body } : {});
+    },
+    goTo: (vault) => {
+      el.zoneSelect.value = vault;
+      el.zoneSelect.onchange();
+    },
+  },
 });
 
 if (el.canvasWrap) {

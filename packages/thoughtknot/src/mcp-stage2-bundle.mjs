@@ -21,6 +21,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'save-sign.css',
   'app-help.css',
   'less-on-screen.css',
+  'reminders.css',
 ]);
 
 // The files the Antigravity app starts from. Every other module is found by following their imports, so a new file needs

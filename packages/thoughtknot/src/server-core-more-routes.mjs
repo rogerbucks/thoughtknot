@@ -3,6 +3,7 @@ import { handleCoreCommentRoutes } from './server-core-comment-routes.mjs';
 import { handleCoreFieldRoutes } from './server-core-field-routes.mjs';
 import { handleCoreGroupRoutes } from './server-core-group-routes.mjs';
 import { handleCoreMarkRoutes } from './server-core-mark-routes.mjs';
+import { handleCoreReminderRoutes } from './server-core-reminder-routes.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
@@ -19,4 +20,5 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreFieldRoutes,
   handleCoreSlice5Routes,
   handleCoreTypingRoutes,
+  handleCoreReminderRoutes,
 ]);

@@ -127,3 +127,8 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
     flex: 1 0 100%;
   }
 }
+
+/* With large words on a phone, the sign goes under the name of the app instead of off the screen. */
+.mm-brand:has(.tk-save) {
+  flex-wrap: wrap;
+}

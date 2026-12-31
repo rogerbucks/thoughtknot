@@ -59,6 +59,8 @@ export const RISKY = {
     `${SRC}server-core-*`,
     `${SRC}typing-key.mjs`,
     `${SRC}kept-drafts.mjs`,
+    `${SRC}reminders.mjs`,
+    `${SRC}reminder-notices.mjs`,
     `${SRC}working-autorules.mjs`,
     `${SRC}sqlcipher-adapter.mjs`,
   ],

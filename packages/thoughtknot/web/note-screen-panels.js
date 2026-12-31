@@ -3,6 +3,7 @@
 import { embedRows } from './note-embed-menu.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { openExport } from './note-export.js';
+import { remindRow } from './note-remind.js';
 import { sizeRow } from './note-screen-size.js';
 import { slideRow } from './note-slide-choices.js';
 import { magnetRow } from './note-screen-map.js';
@@ -199,6 +200,7 @@ export function renderMoreTop(ctx, body, view) {
     if (remarks) body.appendChild(menuRow(doc, remarks));
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
+    remindRow(ctx, body, { node: activeNode, key: 'note-remind', run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
     // Only the user can keep a copy, so an assistant's window does not offer it.
     if (ctx.userApi()) {
@@ -272,6 +274,7 @@ export function renderItemPanel(
   if (remarks) body.appendChild(menuRow(doc, remarks));
   marksRow(ctx, body, node, 'item-marks');
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
+  remindRow(ctx, body, { node, key: 'item-remind', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   const inNote = place?.parent_id || ctx.local.activeContainerId;
   // It is a line of the words, so moving or deleting it here would do that to the original.

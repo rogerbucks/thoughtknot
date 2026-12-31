@@ -365,6 +365,17 @@
       });
       hostEl.append(less);
     }
+    const remind = window.__TK_REMINDERS__?.settingsCard();
+    if (remind) {
+      tagSearchable(remind, {
+        tabId: 'appearance',
+        section: 'Reminders',
+        label: 'Reminders and quiet time',
+        hint: 'Turn reminders on, and set when they wait',
+        keywords: 'notify notification alert nudge bell snooze do not disturb later due',
+      });
+      hostEl.append(remind);
+    }
     const help = window.__TK_HELP__?.settingsCard();
     if (help) {
       tagSearchable(help, {

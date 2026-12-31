@@ -59,7 +59,7 @@ function buildAlertSummaryText(watcher, eligible, artefactId) {
   return { title, body, subject: title, textBody: lines.join('\n') };
 }
 
-function sendMacOsNotification({ title, body, execFileImpl, platform }) {
+export function sendMacOsNotification({ title, body, execFileImpl, platform }) {
   if (platform !== 'darwin') {
     return { sent: false, skipped: 'unsupported_platform' };
   }
