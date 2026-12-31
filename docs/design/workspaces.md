@@ -44,7 +44,7 @@ workspace. The screen never says L1, L2 or vault for a workspace. The words on s
 | Is | A separate set of files | A view inside one workspace |
 | Use it for | Things that must never mix | Subjects that often link |
 | Search, links, tables, embeds | Stop at the wall | Cross freely |
-| Assistants | Given one by one | See all of the workspace they were given |
+| Assistants | Given one by one | See what [their level and kinds of work](ai-levels.md) allow in the workspace they were given |
 
 **In one workspace only:** notes, tables, fields, tags, themes, files, history, the Bin, comments, watchers, reminders, mail and
 alert connections, recent searches, typing that isn't saved yet, and which assistants may use it.
