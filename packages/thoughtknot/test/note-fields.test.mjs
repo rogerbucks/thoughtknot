@@ -120,8 +120,8 @@ test('the Dates set is linked: the end moves with the start, and one that is too
   assert.equal(fx.props().End, '2027-02-12');
   await fx.fill('End', '2027-02-01');
   assert.equal(fx.props().End, '2027-02-12');
-  assert.equal(fx.box('End').value, '2027-02-12');
-  assert.match(fx.said(), /End was not changed/);
+  assert.equal(fx.box('End').value, '2027-02-01', 'what was typed stays');
+  assert.match(fx.why(), /start/i);
   await fx.press('add-field');
   assert.ok(!fx.byKey('set-Dates'), 'a set that is here is not offered again');
 });
@@ -242,6 +242,24 @@ test('a value goes on top of a change to another part of the note, and not over 
   assert.deepEqual(fx.props(), { Plot: 9 });
   assert.equal(fx.box('Plot').value, '5');
   assert.ok(fx.why());
+});
+
+test('half a word that is saved after the value changed elsewhere asks which one to keep', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  await fx.fill('Plot', '4');
+  Object.assign(fx.box('Plot'), { value: '5' });
+  fx.box('Plot').oninput();
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { properties_json: { Plot: 9 } });
+  await fx.ws.load();
+  await settle();
+  fx.box('Plot').onblur();
+  await settle();
+  assert.deepEqual(fx.props(), { Plot: 9 });
+  assert.match(fx.why(), /changed to "9" while you were typing/);
+  await fx.click(fx.all().find((el) => el.tagName === 'BUTTON' && el._text === 'Use "5"'));
+  assert.deepEqual(fx.props(), { Plot: 5 });
+  assert.equal(fx.why(), undefined);
 });
 
 test('money starts in the currency in use, or else the one of the place', () => {
