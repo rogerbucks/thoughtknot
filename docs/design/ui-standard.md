@@ -57,6 +57,21 @@ Use these before you make a new one. Older screens move over when they are next 
 - Use start and end in styles, not left and right.
 - Every change reaches the Antigravity app and the browser app in the same pull request.
 
+### Saving
+
+Every screen that can be typed in shows the same sign, beside its title (`web/save-sign.js`, #3497).
+
+| Sign      | Means                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Saved     | Nothing is waiting                                                                           |
+| Saving    | Typed, not stored yet                                                                        |
+| Offline   | ThoughtKnot does not answer. Typing is kept, and is saved when it answers                    |
+| Not saved | ThoughtKnot refused it. The words stay on screen with the reason                             |
+
+- Kept typing is locked with a key that stays in the vault (`web/kept-typing.js`), so no note is readable in the browser.
+- If the note changed elsewhere, both versions are kept and the user picks.
+- A screen reader hears of trouble and of its end, not of every save.
+
 ## 4. Check before a pull request is ready
 
 - [ ] Pictures at 390 px and 1440 px, light and dark.

@@ -71,4 +71,18 @@
   .tk-save-sign:is([data-state='saved'], [data-state='saving']) .tk-save-word {
     display: none;
   }
+  /* While something is wrong the sign needs its word. The tick box keeps its shape and its name. */
+  .tk-note-bar:has(.tk-save-sign:is([data-state='offline'], [data-state='failed'])) .tk-nc .tk-nb-text {
+    display: none;
+  }
+  /* Large text: the title takes a line of its own, under the buttons. */
+  html[data-tk-big-text] .tk-note-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  html[data-tk-big-text] .tk-note-where {
+    order: 2;
+    flex: 1 0 100%;
+  }
 }
