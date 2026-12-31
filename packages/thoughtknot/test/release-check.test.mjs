@@ -1,6 +1,7 @@
 // proves: storage_contract
 // Tests the health check after an install (#3536): a version that does not work never stays, and the vault is as it was.
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -8,6 +9,7 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { promisify } from 'node:util';
 import { checkInstalled } from '../../../scripts/plugin-check.mjs';
 import { formatSummary, runInstall, runRollback } from '../../../scripts/plugin-release.mjs';
 import { JOBS, moveServices } from '../../../scripts/plugin-services.mjs';
@@ -19,6 +21,7 @@ import { DEV, fakeMac } from './fake-launchd.mjs';
 
 const KEY = 'd4'.repeat(32);
 const [WEB] = JOBS;
+const REPO = path.resolve(import.meta.dirname, '..', '..', '..');
 const keyProvider = new EnvKeyProvider({ keyHex: KEY });
 
 async function listen(t, server) {
@@ -109,6 +112,20 @@ function withCheck(dir, printed) {
   fs.writeFileSync(file, `console.log(${JSON.stringify(printed)})`);
   return dir;
 }
+
+test('the installer runs the real check of a release, as a program of its own', async (t) => {
+  const { vaultRoot, at } = await openApp(t);
+  // Not in this process, which has to answer as the server meanwhile.
+  const code = `import { checkInstalled } from ${JSON.stringify(new URL('../../../scripts/plugin-check.mjs', import.meta.url).href)};
+    try { console.log(JSON.stringify(checkInstalled(${JSON.stringify(REPO)}, ${JSON.stringify({ vaultRoot, at })}))); }
+    catch (err) { console.log(err.message); }`;
+  const run = async (key) => {
+    const env = { ...process.env, THOUGHTKNOT_RESEARCH_KEY: key };
+    return (await promisify(execFile)(process.execPath, ['--input-type=module', '-e', code], { env })).stdout.trim();
+  };
+  assert.equal(await run(KEY), '["web","vault"]');
+  assert.match(await run('e5'.repeat(32)), /did not pass its health check\. It can’t open your vault/);
+});
 
 test('the check of a release that breaks or says nothing counts as failed', (t) => {
   const { release } = fakeMac(t);
@@ -237,7 +254,10 @@ test('jobs that run from a folder that could not go back stop the install first'
   const opts = { sourceDir, releasesDir, tag: 'v1', ctx: mac.ctx, skipNpmInstall: true, noBackup: true, home: mac.tmp };
   assert.throws(() => runInstall(opts), /could not open the vault after this update\. Nothing was installed/);
   assert.equal(mac.loaded.size, 3);
-  assert.throws(() => runInstall({ ...opts, noWayBack: true }), /It is broken\..*ThoughtKnot is stopped/);
+  assert.throws(
+    () => runInstall({ ...opts, noWayBack: true }),
+    /It is broken\..*ThoughtKnot is stopped.*no earlier release/,
+  );
   assert.equal(mac.loaded.size, 0);
 
   withCheck(sourceDir, '{"ok":true,"tested":["web"]}');
