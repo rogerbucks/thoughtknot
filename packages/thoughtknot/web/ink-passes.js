@@ -26,6 +26,7 @@ export const STARTS_AS = Object.freeze({
   style: { edge: 'even', from: 'start', order: 'once', pace: 'smooth' },
   move: { order: 'once', pace: 'smooth' },
   morph: { order: 'once', pace: 'smooth', shape: 'circle' },
+  zoom: { order: 'once', pace: 'smooth' },
 });
 /** Those that take ink somewhere else. The others are passes. */
 export const GOES = Object.freeze(['move', 'morph']);
