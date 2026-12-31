@@ -480,8 +480,11 @@ Each screen comes to the browser and the Antigravity app together.
   line for each field.
 - Removing a row for good keeps the link, which then says that the row was removed. Undo leaves out only the links to such rows,
   and says how many. A name goes back only while no other field has it.
-- What is picked while the last choice is on its way goes after it. While nothing answers it waits on the page, and is sent when
-  the app answers again.
+  A field that no note shows now gives way to a new one of its name, and becomes `Owner 2`. A name goes for good with its last
+  link, when the Bin is emptied.
+- What is picked while the last choice is on its way goes after it. Only what the user put in and took out is sent, so it
+  makes no difference what the panel showed then. While nothing answers it waits on the page, and is sent when the app answers
+  again. A page that is closed before that loses it, and the message says to keep it open.
 - No update of the vault.
 - Known: the field is not a column in a table of notes, and can't be sorted, filtered, grouped or used in a formula. A baseline
   does not hold it. A copy of a note in another workspace doesn't have it. A field holds 200 rows at most.

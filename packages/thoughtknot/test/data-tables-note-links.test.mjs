@@ -220,3 +220,38 @@ test('nothing else can write a link of these kinds, and an odd one breaks no lis
   assert.equal(listBin(fx.db).links, 0);
   assert.deepEqual(fx.rowsOn(), []);
 });
+
+test('no two fields have one name, whatever comes back', (t) => {
+  const fx = firms(t);
+  const shed = fx.repo.createNode({ role: 'element', kind: 'note', title: 'Shed', topic: 'garden' }, MAC).id;
+  fx.link([fx.ref(1)]);
+  fx.link([fx.ref(2)], [], { name: 'Owner', note: shed });
+  fx.repo.softDeleteNode(shed, MAC);
+  const { entry } = fx.rename('Supplier', 'Owner');
+  putBackNode(fx.db, shed, MAC);
+  assert.deepEqual([fx.rowsOn(), fx.rowsOn(shed)], [[['Owner', 1]], [['Owner 2', 2]]]);
+  assert.equal(fx.undo(entry).status, 'done');
+  assert.deepEqual([fx.rowsOn(), fx.rowsOn(shed)], [[['Supplier', 1]], [['Owner', 2]]]);
+});
+
+test('a link that only came back is no reason to ask', (t) => {
+  const fx = firms(t);
+  const linked = fx.link([fx.ref(1)]).entry;
+  const removed = fx.remove([1]).entry;
+  fx.undo(removed);
+  fx.undo(linked);
+  assert.equal(fx.redo(linked).status, 'done');
+  assert.equal(fx.redo(removed).status, 'done');
+});
+
+test('a field without a link is not made, and its name goes with the last link', (t) => {
+  const fx = firms(t);
+  const count = () => fx.db.db.prepare('SELECT COUNT(*) FROM edges').pluck().get();
+  assert.equal(fx.link([], [], { name: 'Ghost' }).changed, false);
+  assert.equal(count(), 0);
+  fx.link([fx.ref(1)], [], { name: 'Secret' });
+  fx.repo.softDeleteNode(fx.note, MAC);
+  fx.empty();
+  const log = fx.db.db.prepare("SELECT COUNT(*) FROM revisions WHERE instr(diff_json, 'Secret') > 0").pluck().get();
+  assert.deepEqual([count(), log], [0, 0]);
+});

@@ -60,7 +60,7 @@ export function links({ db, privacyTier }, pathOf, byId) {
     .prepare(
       `SELECT e.* FROM edges e JOIN nodes n ON n.id = e.from_id
        WHERE e.deleted_at IS NULL AND NOT (e.kind = 'annotates' AND n.kind = 'ink')
-         AND e.kind <> 'link_field' ORDER BY e.rowid`,
+         AND NOT (e.kind = 'link_field' AND e.from_id = e.to_id) ORDER BY e.rowid`,
     )
     .all();
   return list(

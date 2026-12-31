@@ -204,7 +204,8 @@ function takeBackFields(db, ctx, revision, row, out) {
   }
   if (clashes.length > 0) refuseOthers(db, ctx, table, revision.record_id, revision.rev_id);
   const node = row[TABLES[table].node];
-  out.clashes.push(...clashes.map((c) => ({ ...c, table, id: revision.record_id, node, title: nameOf(db, node) })));
+  const title = row.kind === LINK_FIELD ? JSON.parse(row.properties_json).name : nameOf(db, node);
+  out.clashes.push(...clashes.map((c) => ({ ...c, table, id: revision.record_id, node, title })));
   const wasChecked = diff.find((d) => d.path === '/trust_status')?.before === 'official';
   if (wasChecked && check.trust_status === undefined && row.trust_status !== 'official') out.unchecked += 1;
   Object.assign(patch, check);

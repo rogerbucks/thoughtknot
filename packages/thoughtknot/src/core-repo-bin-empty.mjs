@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { carryOnEmptying, clearLog, finishEmptying, startEmptying, wiping } from './core-data-clean.mjs';
-import { isEmptying, isLastWhole, largeOf, markGoing } from './core-data-empty.mjs';
+import { dropUnusedFields, isEmptying, isLastWhole, largeOf, markGoing } from './core-data-empty.mjs';
 import { notesGoing } from './core-data-notes.mjs';
 import { itemsInBin } from './core-repo-bin-lists.mjs';
 import { namesOf, versionFinder } from './core-repo-bin-versions.mjs';
@@ -303,7 +303,7 @@ function removeItems(db, items, { asAt, blobsDir, isRest }, log) {
   const media = db.prepare('SELECT blob_id FROM node_blobs WHERE node_id = ?');
   const blobIds = new Set(nodes.flatMap((n) => media.all(n.id).map((r) => r.blob_id)));
   const files = filesNamedBy(db, nodes);
-  if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => removeNodes(db, nodes, log));
+  if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => (removeNodes(db, nodes, log), dropUnusedFields(db)));
   const parts = isRest ? {} : markGoing(db, { asAt, whole }, log);
   const fields = isRest ? 0 : removeDeletedFields(db, asAt, log);
   if (nodes.length + fields > 0 && (!isRest || isLastWhole(db))) {

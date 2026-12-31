@@ -4,9 +4,19 @@
 
 import { canHaveFields } from './field-values.js';
 import { askLinks, goToRow, linkBox, nameOfLink } from './data-table-pick.js';
-import { keyOf, knownOf, pickedNothing, picking, readKnown, saveField, shownFields } from './note-row-links-save.js';
+import {
+  changeOf,
+  rowsOf,
+  keyOf,
+  knownOf,
+  pickedNothing,
+  picking,
+  readKnown,
+  saveField,
+  shownFields,
+} from './note-row-links-save.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { isRef, linkWords, readRef } from './row-links.js';
+import { readRef } from './row-links.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -44,6 +54,8 @@ const canLink = (ctx, node) =>
   Boolean(ctx.userApi()) && canHaveFields(node) && !['dataset', 'row_note'].includes(node.kind) && hasTables(ctx);
 const isSame = (a, b) => keyOf(a) === keyOf(b);
 
+const refsOf = (rows) => rows.flatMap(({ ref }) => ref ?? []);
+
 function drawOne(ctx, node, { field, words }) {
   const { doc } = ctx;
   const wrap = mk(doc, 'div', 'tk-f');
@@ -58,7 +70,7 @@ function drawOne(ctx, node, { field, words }) {
   return wrap;
 }
 
-function drawUnread(ctx, known, again) {
+function drawUnread(ctx, again) {
   const { doc } = ctx;
   const wrap = mk(doc, 'div', 'tk-f');
   const button = barButton(doc, { key: 'rows-again', label: say('again'), text: say('again'), run: again });
@@ -72,15 +84,18 @@ export function renderRowLinks(ctx, node) {
   const known = knownOf(ctx, node.id);
   known.box = mk(ctx.doc, 'div', 'tk-f-links');
   const redraw = () => keepFocus(ctx.doc, known.box, draw);
-  const readAgain = () =>
-    readKnown(ctx, known).then(redraw, () => {
-      Object.assign(known, { shown: null, isUnread: true });
-      redraw();
-    });
+  const readAgain = (then = () => {}) =>
+    readKnown(ctx, known).then(
+      () => (redraw(), then()),
+      () => {
+        Object.assign(known, { shown: null, isUnread: true });
+        redraw();
+      },
+    );
   const draw = () => {
     known.box.textContent = '';
     known.box.append(...shownFields(known).map((one) => drawOne(ctx, node, one)));
-    if (known.isUnread) known.box.append(drawUnread(ctx, known, () => void readAgain()));
+    if (known.isUnread) known.box.append(drawUnread(ctx, () => void readAgain(() => anchorIn(ctx)?.focus())));
   };
   known.draw = redraw;
   draw();
@@ -90,54 +105,49 @@ export function renderRowLinks(ctx, node) {
   return known.box;
 }
 
-const refsOf = (chosen) => chosen.map(({ ref, name }) => ref ?? name);
-
-/** Saves what is chosen now. `saw` is what the field had when the user began to pick. */
-function saveChosen(ctx, open, known, { chosen, saw, redraw }) {
+/** Saves what was put in and taken out. */
+function saveChange(ctx, open, known, { put, out, redraw, isOff = false }) {
   const { node, field } = open;
-  const rows = chosen.map(({ name }) => name);
-  const job = { field, rows, was: saw };
+  const job = { field, put, out };
   // A row that an earlier change made was only a name then.
-  const refNow = (value) => {
+  const refNow = ({ ref, name }) => {
     const own = known.fields.find((one) => isSame(one, field))?.links ?? [];
-    return isRef(value) ? value : (own.find((ref) => known.links.get(ref)?.name === value) ?? value);
+    return ref ?? own.find((one) => known.links.get(one)?.name === name) ?? name;
   };
   let made = [];
   job.requests = () => {
-    made = chosen.filter((one) => one.add && !one.isMade);
+    made = job.put.filter((one) => one.add && !one.isMade);
     for (const one of made) one.isMade = true;
     const which = field.field ? { field: field.field } : { name: field.name };
-    const [set, was] = [refsOf(chosen), job.was].map((list) => list.map(refNow));
+    const [set, was] = [job.put, job.out].map((list) => list.map(refNow));
     const link = { op: 'link_note', table: field.table, note: node.id, ...which, set, was };
     return [...made.flatMap(({ before }) => before), link];
   };
   job.refused = () => made.forEach((one) => (one.isMade = false));
-  // This one began with what the change before it had put in. What others put in meanwhile stays.
-  job.set = refsOf(chosen);
-  // Also when that is much later, because nothing answered. A choice that was made meanwhile is not drawn over.
   job.done = () => {
-    if (open.chosen && open.chosen !== chosen) return;
-    Object.assign(open, { chosen: null, saw: null });
+    // A choice that was made meanwhile is not drawn over.
+    if (open.chosen) return;
+    open.saw = null;
     redraw();
   };
-  job.after = (first) => (job.was = first.set);
-  job.said = () =>
-    rows.length > 0
-      ? say('saved', { name: field.name, rows: rows.join(', ') })
-      : say(open.isOff ? 'tookOff' : 'cleared', { name: field.name });
+  job.said = () => {
+    const rows = rowsOf(known, field).map(({ name }) => name).join(', '); // prettier-ignore
+    return rows ? say('saved', { name: field.name, rows }) : say(isOff ? 'tookOff' : 'cleared', { name: field.name });
+  };
   return saveField(ctx, known, job);
 }
 
 /** The box that rows are picked in. What was picked is saved when the user leaves it. */
-function pickBox(ctx, open, { known, links, redraw }) {
+function pickBox(ctx, open, { known, rows, redraw }) {
   const { field } = open;
   const about = { kind: 'link', link: { table: field.table, title: field.title, several: true }, links: known.links };
-  const pick = linkBox(ctx, about, links.join('\n') || null, { onPick: () => done() });
+  const pick = linkBox(ctx, about, refsOf(rows).join('\n') || null, { onPick: () => done() });
   const { box, list, told } = pick;
   // What was picked stays when the panel is drawn again, until it is saved.
-  if (open.chosen) Object.assign(pick, { chosen: open.chosen, picked: { isMany: true } });
+  pick.chosen = open.chosen ?? rows.map((one) => pick.chosen.find(({ ref }) => ref && ref === one.ref) ?? one);
+  if (open.chosen) pick.picked = { isMany: true };
   if (pick.chosen.length > 0) box.placeholder = say('another');
-  open.saw ??= links;
+  open.saw ??= pick.chosen;
   pick.onChange = () => {
     open.chosen = pick.chosen;
     picking(ctx, known, field);
@@ -146,15 +156,13 @@ function pickBox(ctx, open, { known, links, redraw }) {
     if (!open.chosen) return void pickedNothing(ctx, known, field);
     const lost = open.chosen.filter((one) => one.words && !one.add).map(({ name }) => name);
     const chosen = open.chosen.filter((one) => one.ref || one.add);
-    const { saw } = open;
+    const change = changeOf(open.saw, chosen);
     const table = field.title || untitled();
     if (lost.length > 0) ctx.setStatus(say('noRow', { table, typed: lost.join(', ') }));
     // What is picked from now on is another change.
-    Object.assign(open, { chosen: null, saw: refsOf(chosen) });
-    if (refsOf(chosen).join('\n') === saw.join('\n') && !known.jobs.has(keyOf(field)))
-      return void pickedNothing(ctx, known, field);
-    const how = await saveChosen(ctx, open, known, { chosen, saw, redraw });
-    if (how === 'waits') open.chosen ??= chosen;
+    Object.assign(open, { chosen: null, saw: chosen });
+    if (change.put.length + change.out.length === 0) return void pickedNothing(ctx, known, field);
+    await saveChange(ctx, open, known, { ...change, redraw });
   };
   const done = () => {
     pick.close();
@@ -178,7 +186,7 @@ function pickBox(ctx, open, { known, links, redraw }) {
   };
   box.onblur = () => setTimeout(done);
   // A new field is there to be filled in.
-  if (links.length === 0) setTimeout(() => box.isConnected && box.ownerDocument.activeElement === box && pick.open());
+  if (rows.length === 0) setTimeout(() => box.isConnected && box.ownerDocument.activeElement === box && pick.open());
   return [box, list, told];
 }
 
@@ -218,7 +226,7 @@ function fill(ctx, open) {
   const { node, field } = open;
   const body = screen.body[PANEL];
   const known = knownOf(ctx, node.id);
-  const links = known.fields.find((one) => isSame(one, field))?.links ?? [];
+  const rows = rowsOf(known, field);
   const redraw = () => {
     if (screen.panels.current() !== PANEL || ctx.local.openRowLink !== open) return;
     keepFocus(doc, body, () => fill(ctx, open));
@@ -228,13 +236,12 @@ function fill(ctx, open) {
   body.classList.add('tk-f-pick-rows');
   const line = mk(doc, 'div', 'tk-f-row tk-f-wide');
   line.append(mk(doc, 'span', '', headingOf(field)));
-  if (links.length > 0) line.append(mk(doc, 'p', 'tk-dt-row-links', linkWords(known.links, links.join('\n'))));
-  line.append(...pickBox(ctx, open, { known, links, redraw }));
+  if (rows.length > 0) line.append(mk(doc, 'p', 'tk-dt-row-links', rows.map(({ name }) => name).join(', ')));
+  line.append(...pickBox(ctx, open, { known, rows, redraw }));
   body.append(line);
-  const about = { links: known.links };
-  for (const ref of links) {
+  for (const { ref, name: called } of rows.filter((one) => one.ref)) {
     const { state } = known.links.get(ref) ?? {};
-    const name = nameOfLink(about, ref);
+    const name = known.links.has(ref) ? nameOfLink(known, ref) : called;
     if (state) body.append(mk(doc, 'p', 'tk-nm-note', state === 'bin' ? say('inBin', { name }) : say('isGone')));
     else {
       const { table, row } = readRef(ref);
@@ -242,17 +249,18 @@ function fill(ctx, open) {
       body.append(menuRow(doc, { key: `note-link-${row}`, label: say('toRow', { name }), iconName: 'open', run }));
     }
   }
-  if (links.length === 0) return;
+  if (rows.length === 0) return;
   const off = async () => {
-    Object.assign(open, { isOff: true, chosen: null });
-    const how = await saveChosen(ctx, open, known, { chosen: [], saw: links, redraw });
-    open.isOff = false;
+    open.chosen = null;
+    const how = await saveChange(ctx, open, known, { put: [], out: rows, redraw, isOff: true });
     if (how === 'refused') return;
     // The button that opened the panel is gone with the field.
     screen.panels.close({ refocus: false });
     anchorIn(ctx)?.focus();
   };
-  body.append(nameLine(ctx, open, { known, redraw }), menuRow(doc, { key: 'note-link-off', label: say('takeOff'), run: () => void off() })); // prettier-ignore
+  // A new field can get another name once it is there.
+  if (field.field) body.append(nameLine(ctx, open, { known, redraw }));
+  body.append(menuRow(doc, { key: 'note-link-off', label: say('takeOff'), run: () => void off() })); // prettier-ignore
 }
 
 /** Opens the panel of a field, also of one that has no row yet. That one is only kept once a row is picked. */

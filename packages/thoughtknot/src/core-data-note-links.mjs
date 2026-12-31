@@ -81,10 +81,25 @@ const needUser = (work) => {
   if (!work.isUser) throw new Refusal('forbidden', 'Only the user can do this.');
 };
 
-/** The field that is meant, by its id or its name. A name that is new makes a field. */
-function fieldMeant(repo, work, { field, name: raw }, ctx) {
+/** Names a field, or gives it another name. One that no note shows now gives way, so no two ever have one name. */
+function giveName(repo, work, name, own = null, ctx) {
   const { db, id } = work;
+  if (isTaken(db, id, name, own?.id)) throw new Refusal('conflict', taken(name));
   const all = fieldsOf(db, id);
+  const put = (one, to) => updateEdge(repo.studioDb, one.id, one.rev, { properties_json: { name: to } }, { ...ctx, [BY_THE_TABLE]: true }); // prettier-ignore
+  for (const one of all.filter((other) => other.id !== own?.id && isSame(other.name, name))) {
+    let n = 2;
+    while (all.some((other) => isSame(other.name, `${name} ${n}`)) || isTaken(db, id, `${name} ${n}`)) n += 1;
+    put(one, `${name} ${n}`);
+  }
+  if (own) return void put(own, name);
+  const row = { from_id: id, to_id: id, kind: LINK_FIELD, properties_json: { name }, [BY_THE_TABLE]: true };
+  return repo.createEdge(row, ctx).id;
+}
+
+/** The field that is meant, by its id or its name. A name that is new makes a field, once there is something to put in it. */
+function fieldMeant(repo, work, { field, name: raw, isNeeded }, ctx) {
+  const all = fieldsOf(work.db, work.id);
   if (field !== undefined) {
     const found = all.find((one) => one.id === field);
     if (found) return found.id;
@@ -92,10 +107,7 @@ function fieldMeant(repo, work, { field, name: raw }, ctx) {
   }
   const name = readName(raw);
   const found = all.find((one) => isSame(one.name, name));
-  if (found) return found.id;
-  if (isTaken(db, id, name)) throw new Refusal('conflict', taken(name));
-  const row = { from_id: id, to_id: id, kind: LINK_FIELD, properties_json: { name }, [BY_THE_TABLE]: true };
-  return repo.createEdge(row, ctx).id;
+  return found?.id ?? (isNeeded ? giveName(repo, work, name, null, ctx) : null);
 }
 
 /**
@@ -117,7 +129,7 @@ export function linkNote(run, work, { note: id, field: asked, name, set, was = [
   if (set.filter((value) => !known.has(value)).length > MOST_ON_ONE) throw most;
   const wanted = new Set(set.map((value) => (known.has(value) ? value : rowMeant(work, value))));
   const ctx = { ...run.ctx, txId: run.ctx.entry };
-  const field = fieldMeant(repo, work, { field: asked, name }, ctx);
+  const field = fieldMeant(repo, work, { field: asked, name, isNeeded: wanted.size > 0 }, ctx);
   const here = edgesOn(db, work.id, id).filter((edge) => edge.field === field);
   const had = new Set(here.map(refOf));
   const add = [...wanted].filter((ref) => !known.has(ref) && !had.has(ref));
@@ -142,10 +154,7 @@ export function renameNoteLinks(run, work, { field, to: raw }) {
   const own = fieldsOf(db, id).find((one) => one.id === field);
   if (!own) throw new Refusal('not_found', 'That field is no longer there.');
   if (own.name === to) return { renamed: 0 };
-  if (isTaken(db, id, to, own.id)) throw new Refusal('conflict', taken(to));
-  const { studioDb } = joinedTo(run.repo, db);
-  const ctx = { ...run.ctx, txId: run.ctx.entry, [BY_THE_TABLE]: true };
-  updateEdge(studioDb, own.id, own.rev, { properties_json: { name: to } }, ctx);
+  giveName(joinedTo(run.repo, db), work, to, own, { ...run.ctx, txId: run.ctx.entry });
   work.count('note_links_named');
   return { renamed: 1 };
 }
@@ -204,15 +213,16 @@ export const linksFromNotes = (db, table) =>
 export const noteLinksTo = (db, isIn) =>
   db.prepare(`SELECT DISTINCT e.from_id, e.to_id, e.to_sub_id, f.id ${LIVE}`).all().filter((edge) => isIn(refOf(edge))).length; // prettier-ignore
 
-/** The links to a table that notes got after an entry, also when they went to the Bin with the table just now. */
+/** The links to a table that were not there right after an entry and are now, also when they went to the Bin with the table just now. */
 export function noteLinksSince(db, table, revId) {
   return db
     .prepare(
       `SELECT e.id, CAST(e.to_sub_id AS INTEGER) AS row, e.deleted_at IS NOT NULL AS went FROM edges e
        WHERE ${IS_ONE} AND e.to_id = @table
          AND (e.deleted_at IS NULL OR e.deleted_at = (SELECT deleted_at FROM nodes WHERE id = @table))
-         AND EXISTS (SELECT 1 FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = e.id
-           AND (r.op = 'insert' OR (r.op = 'update' AND instr(r.diff_json, '"/deleted_at"') > 0)) AND r.rev_id > @revId AND r.tx_id <> (SELECT tx_id FROM revisions WHERE rev_id = @revId))`,
+         AND NOT COALESCE((SELECT r.op <> 'delete' FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = e.id
+           AND (r.rev_id <= @revId OR r.tx_id = (SELECT tx_id FROM revisions WHERE rev_id = @revId))
+           AND (r.op IN ('insert', 'delete') OR instr(r.diff_json, '"/deleted_at"') > 0) ORDER BY r.rev_id DESC LIMIT 1), 0)`,
     )
     .all({ table, revId });
 }
@@ -268,4 +278,19 @@ export function linkInWords(db, names, { to_id: table, to_sub_id: number, proper
   const { field } = JSON.parse(props || '{}');
   const name = db.prepare(`SELECT ${NAME} FROM edges f WHERE f.id = ? AND f.kind = '${LINK_FIELD}'`).pluck().get(field);
   return { field: name ?? '', row: (readRef(ref) && names.about(ref).name) ?? number };
+}
+
+/** Forgets the names of fields that no link is left of, once what is in the Bin was removed for good. */
+export function dropUnusedFields(db) {
+  const unused = db
+    .prepare(
+      `SELECT f.id FROM edges f WHERE f.kind = '${LINK_FIELD}' AND f.from_id = f.to_id AND NOT EXISTS
+         (SELECT 1 FROM edges e WHERE e.kind = '${ROW_LINK}' AND e.to_id = f.to_id AND ${FIELD} = f.id)`,
+    )
+    .pluck()
+    .all();
+  for (const id of unused) {
+    db.prepare("DELETE FROM revisions WHERE table_name = 'edges' AND record_id = ?").run(id);
+    db.prepare('DELETE FROM edges WHERE id = ?').run(id);
+  }
 }

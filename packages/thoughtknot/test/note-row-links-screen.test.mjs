@@ -117,3 +117,22 @@ test('what is picked while the last choice is on its way is saved after it', asy
   await leave(fx);
   assert.deepEqual(await rowsIn(fx), [2]);
 });
+
+test('a choice in a panel that is opened again keeps the one that is still being saved', async (t) => {
+  const fx = await openData(t);
+  const set = [`tk-row:${fx.id}:1`];
+  await fx.ask([{ op: 'link_note', table: fx.id, note: 'garden', name: 'Grows', set }]);
+  await fx.ws.load();
+  await settle();
+  await wait(40);
+  await press(fx, 'rows-');
+  await pick(fx, 'Fern');
+  keyed(fx, 'note-link-box').onblur();
+  await wait(1);
+  keyed(fx, 'rows-').onclick({ stopPropagation() {} });
+  keyed(fx, 'rows-').onclick({ stopPropagation() {} });
+  await pick(fx, 'Mint');
+  await leave(fx);
+  await wait(80);
+  assert.deepEqual(await rowsIn(fx), [1, 2, 3]);
+});

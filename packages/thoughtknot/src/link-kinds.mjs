@@ -4,6 +4,7 @@ import { LINK_FIELD, ROW_LINK } from '../web/row-links.js';
 import { Refusal } from './schema.mjs';
 
 const OWN_KINDS = new Set([ROW_LINK, LINK_FIELD]);
+export const isOwnKind = (kind) => OWN_KINDS.has(kind);
 /** Says that a link is written by those rules. A symbol can't come in with a request. */
 export const BY_THE_TABLE = Symbol('by the table');
 

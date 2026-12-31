@@ -10,7 +10,7 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteRowLinksSave', {
   notSaved: 'Not saved. {why}',
-  waits: 'Not saved yet. It is saved when the app answers again.',
+  waits: 'Not saved yet. Keep this page open, and it is saved when the app answers again.',
 });
 
 /** One field: by its id, or by its table and name while it is new. */
@@ -32,16 +32,37 @@ export async function readKnown(ctx, known) {
   if (known.turn === turn) Object.assign(known, { fields, known: others, links: linksOf(links), isUnread: false });
 }
 
+const idOf = ({ ref, name }) => ref ?? name;
+const isIn = (list, one) => list.some((other) => idOf(other) === idOf(one));
+const without = (list, others) => list.filter((one) => !isIn(others, one));
+
+/** What the user changed: which rows they put in and which they took out. What others changed meanwhile stays as it is. */
+export const changeOf = (was, now) => ({ put: without(now, was), out: without(was, now) });
+const apply = (list, { put, out }) => [...without(list, [...put, ...out]), ...put];
+/** Two changes, one after the other, as one. */
+const both = (a, b) => ({ put: [...without(a.put, [...b.put, ...b.out]), ...b.put], out: [...without(a.out, [...b.put, ...b.out]), ...b.out] }); // prettier-ignore
+
+/** The rows of a field, `{ ref, name }` each, with what is not saved yet. A row that is still to be made has no `ref`. */
+export function rowsOf(known, field) {
+  const key = keyOf(field);
+  const saved = known.fields.find((one) => keyOf(one) === key)?.links ?? [];
+  const job = known.jobs.get(key);
+  const waiting = [job, job?.next].filter((one) => one?.put);
+  return waiting.reduce(apply, saved.map((ref) => ({ ref, name: linkWords(known.links, ref) }))); // prettier-ignore
+}
+
 /** The fields to show, each with what its rows are called. What is not saved yet shows too. */
 export function shownFields(known) {
-  const left = new Map([...known.jobs].filter(([, job]) => job.rows));
-  const fields = known.fields.map((field) => {
-    const job = left.get(keyOf(field));
-    left.delete(keyOf(field));
-    return { field, words: job ? job.rows.join(', ') : linkWords(known.links, field.links.join('\n')) };
-  });
-  const fresh = [...left.values()].map(({ field, rows }) => ({ field, words: rows.join(', ') }));
-  return [...fields, ...fresh].filter(({ words }) => words !== '');
+  const keys = new Set(known.fields.map(keyOf));
+  const fresh = [...known.jobs].filter(([key, job]) => job.put && !keys.has(key)).map(([, { field }]) => field);
+  return [...known.fields, ...fresh]
+    .map((field) => ({
+      field,
+      words: rowsOf(known, field)
+        .map(({ name }) => name)
+        .join(', '),
+    })) // prettier-ignore
+    .filter(({ words }) => words !== '');
 }
 
 const signOf = (known, field) => `rows/${known.key}/${keyOf(field)}`;
@@ -57,12 +78,13 @@ export async function saveField(ctx, known, job) {
   const key = keyOf(job.field);
   const before = known.jobs.get(key);
   if (before) {
-    // Only the last choice counts, and it is told apart from what the first one of them saw.
-    before.next = job;
+    before.next = before.next?.put ? Object.assign(job, both(before.next, job)) : job;
+    known.draw?.();
     if (before.isWaiting) return resend(ctx, known, before);
     return 'later';
   }
   known.jobs.set(key, job);
+  known.draw?.();
   return deliver(ctx, known, job);
 }
 
@@ -89,13 +111,13 @@ async function deliver(ctx, known, job) {
       known.wait ??= ctx.saving.onBack(async () => {
         for (const one of [...known.jobs.values()]) await resend(ctx, known, one);
       });
-      known.draw?.();
+      job.done?.();
       return 'waits';
     }
     known.jobs.delete(key);
     ctx.saving?.saved(sign);
     job.refused?.();
-    if (job.next) return saveField(ctx, known, Object.assign(job.next, { was: job.was }));
+    if (job.next) return saveField(ctx, known, job.next);
     known.draw?.();
     job.done?.();
     return 'refused';
@@ -108,7 +130,6 @@ async function deliver(ctx, known, job) {
   const { next } = job;
   if (next) {
     next.field.field ??= job.field.field;
-    next.after?.(job);
     return saveField(ctx, known, next);
   }
   // A row that was added for it can be on the screen as well.
