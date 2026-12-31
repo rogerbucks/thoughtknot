@@ -75,6 +75,10 @@ test('letting go in a lane sets the field, also in an empty one, and Undo puts i
   assert.equal(await fx.drag('gate', fx.lane('No Stage')), 'Clear Stage');
   assert.equal(fx.valueOf('gate') ?? null, null);
   assert.equal(fx.lanes().length, 4, 'the lanes stay when no item has a stage any more');
+  fx.ws.inner().local.blankFields.clear();
+  await fx.ws.load();
+  await rest();
+  assert.equal(fx.lanes().length, 4, 'also when the app is opened again');
   await fx.pressKey('z');
   await rest();
   assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
@@ -190,7 +194,7 @@ test('the picker knows other words, and Enter takes the first', async (t) => {
   await rest();
   assert.ok(fx.byKey('layout-table').classList.contains('is-on'));
   type(fx, '');
-  await fx.press('kind-Numbers');
+  await fx.press('kind-numbers');
   assert.deepEqual(tiles(fx, 'layout-'), ['table', 'chart']);
   await fx.press('layout');
   await fx.press('layout');

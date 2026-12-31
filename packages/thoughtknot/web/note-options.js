@@ -68,6 +68,7 @@ function tidy(raw) {
     // With what a newer app keeps in it, for saving it again.
     allRoles: raw.roles && typeof raw.roles === 'object' ? raw.roles : {},
     zoom: zoom && typeof zoom === 'object' ? tidyZoom(zoom) : {},
+    lanes: isId(raw.lanes) ? raw.lanes : null,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
 }
@@ -188,9 +189,15 @@ export function groupOf(ctx, id) {
   return { field, part: partsFor(field).some(([part]) => part === group.part) ? group.part : null };
 }
 
-/** The lanes of a board that has none chosen: the first field with set choices that its items have, or else their tags. */
-function usualLanes(ctx, nodes) {
-  const field = fieldsFor(ctx, nodes.filter(canHaveFields)).find((f) => f.kind === 'choice' && !formulaOf(f));
+/**
+ * The lanes of a board that has none chosen: the first field with set choices that its items have, or else the one they
+ * had until the last was cleared, or else their tags.
+ */
+function usualLanes(ctx, id, nodes) {
+  const isLanes = (f) => f.kind === 'choice' && !formulaOf(f);
+  const field =
+    fieldsFor(ctx, nodes.filter(canHaveFields)).find(isLanes) ??
+    ctx.local.fields.find((f) => f.id === optionsOf(ctx, id).lanes && isLanes(f));
   return { field: field ?? TAGS, part: null };
 }
 
@@ -320,7 +327,9 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
-  const by = GROUPED_LAYOUTS.includes(layout) ? (groupOf(ctx, id) ?? (isBoard ? usualLanes(ctx, nodes) : null)) : null;
+  const by = GROUPED_LAYOUTS.includes(layout)
+    ? (groupOf(ctx, id) ?? (isBoard ? usualLanes(ctx, id, nodes) : null))
+    : null;
   const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard);
   ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by });
   return grouped?.places ?? left;

@@ -19,29 +19,43 @@ const say = wordsFor('layouts', {
   links: 'links',
   todo: 'things to do',
   by: 'by {name}',
+  arrange: 'Arrange',
+  plan: 'Plan',
+  think: 'Think',
+  numbers: 'Numbers',
+  flow: 'List',
+  flowHint: 'one under the other',
+  flowWords: 'rows stack flow',
+  columns: 'Columns',
+  columnsHint: 'side by side',
+  columnsWords: 'magazine newspaper masonry',
+  grid: 'Grid',
+  gridHint: 'cards in rows',
+  gridWords: 'cards tiles',
+  tabs: 'Tabs',
+  tabsHint: 'one at a time',
+  tabsWords: 'pages sections',
+  board: 'Board',
+  boardHint: 'lanes by a field or tag',
+  boardWords: 'kanban lanes trello status stage swimlanes tasks',
+  spatial: 'Map',
+  spatialHint: 'place them anywhere',
+  spatialWords: 'whiteboard links free spatial',
+  table: 'Table',
+  tableHint: 'fields as columns',
+  tableWords: 'spreadsheet excel rows columns database budget money',
+  chart: 'Chart',
+  chartHint: 'bars',
+  chartWords: 'bar graph budget money',
 });
 
-/** Id, name, what it looks like, and other words for it. */
-const KINDS = Object.freeze([
-  [
-    'Arrange',
-    [
-      ['flow', 'List', 'one under the other', 'rows stack flow'],
-      ['columns', 'Columns', 'side by side', 'magazine newspaper masonry'],
-      ['grid', 'Grid', 'cards in rows', 'cards tiles'],
-      ['tabs', 'Tabs', 'one at a time', 'pages sections'],
-    ],
-  ],
-  ['Plan', [['board', 'Board', 'lanes by a field or tag', 'kanban lanes trello status stage swimlanes tasks']]],
-  ['Think', [['spatial', 'Map', 'place them anywhere', 'whiteboard links free spatial']]],
-  [
-    'Numbers',
-    [
-      ['table', 'Table', 'fields as columns', 'spreadsheet excel rows columns database budget money'],
-      ['chart', 'Chart', 'bars', 'bar graph budget money'],
-    ],
-  ],
-]);
+/** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
+const KINDS = Object.freeze({
+  arrange: ['flow', 'columns', 'grid', 'tabs'],
+  plan: ['board'],
+  think: ['spatial'],
+  numbers: ['table', 'chart'],
+});
 
 /** The picture of each as boxes: x, y, width and height of one after the other. */
 const PICTURES = Object.freeze({
@@ -55,9 +69,9 @@ const PICTURES = Object.freeze({
   chart: '2,4,44,8,2,17,28,8,2,30,56,8',
 });
 
-const ALL = KINDS.flatMap(([, list]) => list);
+const ALL = Object.values(KINDS).flat();
 /** A layout from a newer app shows as a list. */
-export const layoutName = (mode) => ALL.find(([one]) => one === mode)?.[1] ?? 'List';
+export const layoutName = (mode) => say(ALL.includes(mode) ? mode : 'flow');
 
 function picture(doc, id) {
   const boxes = PICTURES[id].split(',');
@@ -74,8 +88,8 @@ function picture(doc, id) {
   return svg;
 }
 
-const fits = ([, name, hint, words], query) => {
-  const held = `${name} ${hint} ${words}`.toLowerCase();
+const fits = (id, query) => {
+  const held = `${say(id)} ${say(`${id}Hint`)} ${say(`${id}Words`)}`.toLowerCase();
   return query.split(/\s+/).every((word) => held.includes(word));
 };
 
@@ -136,9 +150,10 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
   if (body.parentElement?.hidden) Object.assign(picker, { kind: null }).find.value = '';
   const tiles = (all, key, whyOf = () => null) => {
     const box = mk(doc, 'div', 'tk-lay');
-    for (const [id, label, hint] of all) {
+    for (const id of all) {
       const run = () => choose(id);
-      const tile = menuRow(doc, { key: `${key}-${id}`, label, hint: whyOf(id) ?? hint, checked: mode === id, run });
+      const hint = whyOf(id) ?? say(`${id}Hint`);
+      const tile = menuRow(doc, { key: `${key}-${id}`, label: say(id), hint, checked: mode === id, run });
       tile.classList.add('tk-lay-one');
       tile.append(picture(doc, id));
       picker.first ??= run;
@@ -150,28 +165,27 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
     const query = picker.find.value.trim().toLowerCase();
     picker.first = null;
     picker.kinds.textContent = '';
-    for (const kind of [null, ...KINDS.map(([name]) => name)]) {
+    for (const kind of [null, ...Object.keys(KINDS)]) {
       const run = () => {
         picker.kind = kind;
         picker.draw();
         [...picker.kinds.children].find((one) => one.dataset.k === `kind-${kind ?? 'all'}`)?.focus?.();
       };
       const checked = picker.kind === kind;
-      picker.kinds.append(menuRow(doc, { key: `kind-${kind ?? 'all'}`, label: kind ?? say('all'), checked, run }));
+      picker.kinds.append(menuRow(doc, { key: `kind-${kind ?? 'all'}`, label: say(kind ?? 'all'), checked, run }));
     }
     picker.list.textContent = '';
     const suits = query || picker.kind ? [] : suggest(ctx, nodes);
     if (suits.length > 0) {
       const why = new Map(suits);
-      const all = suits.map(([id]) => ALL.find(([one]) => one === id));
       picker.list.append(
         menuHeading(doc, say('suits')),
-        tiles(all, 'suits', (id) => why.get(id)),
+        tiles([...why.keys()], 'suits', (id) => why.get(id)),
       );
     }
-    for (const [kind, all] of KINDS) {
+    for (const [kind, all] of Object.entries(KINDS)) {
       const left = all.filter((one) => (!picker.kind || picker.kind === kind) && (!query || fits(one, query)));
-      if (left.length > 0) picker.list.append(menuHeading(doc, kind), tiles(left, 'layout'));
+      if (left.length > 0) picker.list.append(menuHeading(doc, say(kind)), tiles(left, 'layout'));
     }
     if (!picker.first) picker.list.append(mk(doc, 'p', 'tk-nm-note', say('none')));
   };
