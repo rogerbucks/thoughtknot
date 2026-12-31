@@ -267,7 +267,7 @@ export const SIZED = Object.freeze(['flow', 'document', 'grid', 'columns', 'boar
 /** These start with only the title of each item, and the arrow opens one. */
 export const FOLDED = Object.freeze(['fold', 'checklist', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap']);
 /** These set the size of every item, and put them in another way where there is less room. */
-const ROOMY = ['steps', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap'];
+const ROOMY = ['steps', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap', 'bydate'];
 const isMapBody = (body) => modeOf(body) === 'spatial';
 
 /**

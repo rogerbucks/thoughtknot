@@ -28,6 +28,7 @@ const say = wordsFor('note-box-sets', {
   customers: 'Customers',
   costs: 'Costs',
   income: 'Income',
+  fishbone: 'Cause and effect',
   causes: 'Causes',
   people: 'People',
   tools: 'Tools',
@@ -213,7 +214,8 @@ export function boxesText(by) {
   const { layout, field, x, y } = by;
   if (layout === 'overlap') return overlapText(by);
   if (layout === 'matrix') return { label: say('matrix'), text: say('isMatrix', { x: x.name, y: y.name }) };
-  return { label: say('boxes'), text: layout === 'boxes' ? say('isBoxes', { name: field.name }) : field.name };
+  if (layout === 'fishbone') return { label: say('fishbone'), text: field.name };
+  return { label: say('boxes'), text: say('isBoxes', { name: field.name }) };
 }
 
 /** What these layouts keep in the options of a note. */

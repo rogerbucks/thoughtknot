@@ -77,6 +77,7 @@
     untilDate: 'until {date}',
     dismissedTag: 'dismissed',
     and: 'and',
+    isConflict: 'conflict',
     isUrgent: 'urgent',
     isHigh: 'high',
     isMedium: 'medium',
@@ -636,7 +637,7 @@
   }
 
   function resolveUrgencyBadge(entry) {
-    if (entry.isConflict) return { label: 'conflict', tone: 'risk' };
+    if (entry.isConflict) return { label: say('isConflict'), tone: 'risk' };
     if (entry.priority === 'urgent') return { label: say('isUrgent'), tone: 'risk' };
     if (entry.priority === 'high') return { label: say('isHigh'), tone: 'warn' };
     if (entry.priority === 'medium') return { label: say('isMedium'), tone: 'info' };
@@ -1545,13 +1546,7 @@
     row.appendChild(mk('span', 'mm-badge brand mm-rv-source-chip', sourceLabel));
 
     if (entry.foldedCitations > 0) {
-      row.appendChild(
-        mk(
-          'span',
-          'mm-badge mm-rv-refs-chip',
-          say('refs', { count: entry.foldedCitations }),
-        ),
-      );
+      row.appendChild(mk('span', 'mm-badge mm-rv-refs-chip', say('refs', { count: entry.foldedCitations })));
     }
 
     if (similar.count > 0) {

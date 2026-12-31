@@ -13,10 +13,11 @@ import { isLive, placeShows, screenOf } from './note-embed-places.js';
 import { freezePlace, lineOf } from './note-embed-put.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
-import { renderDates } from './note-dates.js';
+import { renderDates, showDays } from './note-dates.js';
 import { showDocument } from './note-document.js';
 import { showBoxLayouts } from './note-box-layouts.js';
 import { showIdeaLayouts } from './note-idea-layouts.js';
+import { showLinkLayouts } from './note-links.js';
 import { showReadLayouts } from './note-read-layouts.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
@@ -433,6 +434,8 @@ export function drawInNotes(ctx) {
   showReadLayouts(ctx);
   showBoxLayouts(ctx);
   showIdeaLayouts(ctx);
+  showLinkLayouts(ctx);
+  showDays(ctx);
   showDocument(ctx);
 }
 

@@ -43,6 +43,7 @@ export const RISKY = {
     `${SRC}stored-files*`,
     `${SRC}media-files.mjs`,
     `${SRC}folder-load*`,
+    `${SRC}export-*`,
     // The list of workspaces, their keys and the wall between them (#3553).
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
@@ -62,6 +63,9 @@ export const RISKY = {
   'AI write tools': [
     `${SRC}mcp-*`,
     `${SRC}app-window.mjs`,
+    // What an AI may do, and what is left out for it (#3584).
+    `${SRC}ai-*`,
+    `${SRC}leave-out*`,
     `${SRC}assistant-store.mjs`,
     `${SRC}watcher-mcp.mjs`,
     `${SRC}publisher-mcp.mjs`,
@@ -124,6 +128,11 @@ export const RISKY = {
     `${WEB}note-screen-lines.js`,
     `${WEB}note-screen-lines-away.js`,
     `${WEB}note-tree.js`,
+    // Links two items, and takes a link away.
+    `${WEB}note-links.js`,
+    // Sets how far an item is, and changes fields side by side.
+    `${WEB}note-measures.js`,
+    `${WEB}note-compare.js`,
     // Ticks things off, and puts flashcards aside.
     `${WEB}note-done.js`,
     `${WEB}note-cards.js`,

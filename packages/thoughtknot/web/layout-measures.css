@@ -1,0 +1,493 @@
+/* Side by side, Scatter, Blocks by size, Hill, Dashboard and By date (#3654). Places in a picture are parts of it, so
+   nothing is measured. Start and end only, and no fixed heights on what holds words. */
+
+.tk-measures {
+  container: tk-measures / inline-size;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+
+  & .tk-element-title {
+    font-size: 1em;
+  }
+}
+
+.tk-measure-needs {
+  margin-block-end: 12px;
+}
+
+.tk-picture {
+  position: relative;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-card);
+}
+
+/* A point or a block, with its number. */
+.tk-mark-nth {
+  flex: none;
+  color: var(--tk-ink);
+  font-weight: 700;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-point {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+
+  &:is(:hover, :focus-within, :has(.is-selected)) {
+    z-index: 2;
+  }
+
+  & > .tk-mini {
+    box-sizing: border-box;
+    justify-content: center;
+    min-width: calc(28px * min(1.4, var(--tk-text-scale, 1)));
+    min-height: calc(28px * min(1.4, var(--tk-text-scale, 1)));
+    padding: 0 4px;
+    border: 2px solid var(--tk-brand);
+    border-radius: 14px;
+    background: var(--tk-base);
+  }
+}
+
+/* A plus and its number, in this order in any direction. */
+.tk-mark-more {
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--tk-muted);
+  font-weight: 600;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+.tk-amounts {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+
+  & > .tk-mark-nth {
+    min-width: 2.2em;
+    text-align: end;
+  }
+
+  & > .tk-slot {
+    max-width: 100%;
+  }
+}
+
+.tk-amount-words {
+  color: var(--tk-muted);
+}
+
+/* Scatter: the upward axis has its words beside the marks, and the names of the two stand at their ends. */
+.tk-plot {
+  display: grid;
+  gap: 4px;
+}
+
+.tk-axis {
+  color: var(--tk-muted);
+  font-weight: 600;
+
+  &.is-across {
+    margin-block-start: calc(20px * var(--tk-text-scale, 1));
+    text-align: end;
+  }
+}
+
+.tk-points {
+  height: clamp(260px, 50cqi, 460px);
+  margin-inline: calc(64px * var(--tk-text-scale, 1)) calc(20px * var(--tk-text-scale, 1));
+  border-radius: 0;
+
+  & > .tk-point {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    inset-block-end: var(--tk-y);
+    inset-inline-start: var(--tk-x);
+    translate: -50% 50%;
+  }
+
+  &:dir(rtl) > .tk-point {
+    translate: 50% 50%;
+  }
+}
+
+.tk-scale {
+  position: absolute;
+  color: var(--tk-muted);
+  pointer-events: none;
+
+  &.is-across {
+    inset-block: 0;
+    inset-inline-start: var(--tk-at);
+    border-inline-start: 1px solid var(--tk-border);
+  }
+
+  &.is-up {
+    inset-inline: 0;
+    inset-block-end: var(--tk-at);
+    border-block-start: 1px solid var(--tk-border);
+  }
+}
+
+.tk-scale-text {
+  position: absolute;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+  white-space: nowrap;
+
+  .is-across > & {
+    inset-block-start: calc(100% + 4px);
+    inset-inline-start: 0;
+    translate: -50% 0;
+  }
+
+  .is-across:dir(rtl) > & {
+    translate: 50% 0;
+  }
+
+  .is-up > & {
+    inset-inline-end: calc(100% + 6px);
+    translate: 0 -50%;
+  }
+}
+
+/* With little room every second mark has words. */
+@container tk-measures (max-width: 34em) {
+  .tk-scale.is-across:nth-child(even of .is-across) > .tk-scale-text {
+    display: none;
+  }
+}
+
+/* Blocks by size. */
+.tk-block-map {
+  overflow: hidden;
+  aspect-ratio: 0.9;
+}
+
+.tk-block {
+  position: absolute;
+  inset-block-start: var(--tk-ny);
+  inset-inline-start: var(--tk-nx);
+  box-sizing: border-box;
+  width: var(--tk-nw);
+  height: var(--tk-nh);
+  padding: 1px;
+
+  & > .tk-mini {
+    container: tk-block / size;
+    display: block;
+    box-sizing: border-box;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--tk-brand) 14%, var(--tk-card));
+  }
+
+  &.is-others {
+    overflow: hidden;
+    padding: 4px 6px;
+    color: var(--tk-muted);
+    font-size: calc(12px * var(--tk-text-scale, 1));
+  }
+}
+
+.tk-block-name,
+.tk-block-words {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-block-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tk-block-words {
+  color: var(--tk-ink);
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+/* Words that would be cut off are left to the list under it. */
+@container tk-block (max-width: 7em) or (max-height: 5.5em) {
+  .tk-block-words {
+    display: none;
+  }
+}
+
+@container tk-block (max-width: 5em) or (max-height: 3em) {
+  .tk-block-name {
+    display: none;
+  }
+}
+
+@container tk-measures (min-width: 40em) {
+  .tk-block-map {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: max(280px, 60svh);
+    aspect-ratio: 2;
+  }
+
+  .tk-block {
+    inset-block-start: var(--tk-y);
+    inset-inline-start: var(--tk-x);
+    width: var(--tk-w);
+    height: var(--tk-h);
+  }
+}
+
+/* Hill. The land is as wide as the picture without its sides, so a point at either end is not cut off. */
+.tk-hill-map {
+  padding: calc(96px * var(--tk-text-scale, 1)) calc(24px * var(--tk-text-scale, 1)) 8px;
+}
+
+.tk-hill-land {
+  position: relative;
+  height: clamp(110px, 22cqi, 220px);
+  border-block-end: 1px solid var(--tk-border);
+  background: linear-gradient(var(--tk-border), var(--tk-border)) center / 1px 100% no-repeat;
+}
+
+.tk-hill-shape {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+
+  & > path {
+    fill: none;
+    stroke: var(--tk-brand);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+.tk-hill-stack {
+  position: absolute;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+  inset-block-end: calc(var(--tk-y) - 14px);
+  inset-inline-start: var(--tk-x);
+  translate: -50% 0;
+
+  &:dir(rtl) {
+    translate: 50% 0;
+  }
+}
+
+.tk-hill-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-start: 20px;
+  color: var(--tk-muted);
+
+  & > :last-child {
+    text-align: end;
+  }
+}
+
+/* Dashboard. */
+.tk-dash-totals,
+.tk-dash-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.tk-dash-items {
+  margin-block-start: 16px;
+
+  & > .tk-slot > .tk-mini {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 4px;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 8px 12px;
+  }
+}
+
+.tk-dash-total {
+  padding: 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-card);
+  overflow-wrap: anywhere;
+
+  & > dt {
+    color: var(--tk-muted);
+    font-size: calc(12px * var(--tk-text-scale, 1));
+  }
+
+  & > dd {
+    margin: 0;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+    unicode-bidi: plaintext;
+    color: var(--tk-ink);
+    font-weight: 700;
+    font-size: calc(18px * var(--tk-text-scale, 1));
+  }
+
+  & > .tk-dash-more {
+    color: var(--tk-muted);
+    font-weight: 400;
+    font-size: calc(12px * var(--tk-text-scale, 1));
+  }
+}
+
+.tk-dash-fact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.tk-dash-name {
+  color: var(--tk-muted);
+}
+
+.tk-meter {
+  display: block;
+  overflow: hidden;
+  height: 6px;
+  margin-block-start: 4px;
+  border-radius: 6px;
+  background: var(--tk-well);
+
+  &::before {
+    content: '';
+    display: block;
+    width: var(--tk-share);
+    height: 100%;
+    background: var(--tk-brand);
+  }
+}
+
+@container tk-measures (min-width: 40em) {
+  .tk-dash-totals {
+    grid-template-columns: repeat(auto-fit, minmax(11em, 1fr));
+  }
+
+  .tk-dash-items {
+    grid-template-columns: repeat(auto-fill, minmax(16em, 1fr));
+  }
+}
+
+/* At large text on a phone two would be too narrow for the words. */
+@container tk-measures (max-width: 16em) {
+  .tk-dash-totals,
+  .tk-dash-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Side by side. The names of the fields stay in sight while it scrolls. */
+.tk-cmp {
+  & .tk-t {
+    font-size: calc(14px * var(--tk-text-scale, 1));
+  }
+
+  & .tk-t .tk-cmp-field {
+    position: sticky;
+    z-index: 1;
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    min-width: calc(96px * var(--tk-text-scale, 1));
+    max-width: calc(150px * var(--tk-text-scale, 1));
+    padding: 4px 12px;
+    border-block-end: 1px solid var(--tk-border);
+    border-inline-end: 1px solid var(--tk-border);
+    background: var(--tk-card);
+    font-size: 1em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  & .tk-t .tk-cmp-head {
+    display: table-cell;
+    min-width: calc(130px * var(--tk-text-scale, 1));
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--tk-ink);
+    font-weight: 700;
+    font-size: 1em;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+    white-space: normal;
+  }
+
+  & .tk-t .tk-t-cell {
+    text-align: start;
+  }
+
+  & .is-different > .tk-cmp-field {
+    border-inline-start: 3px solid var(--tk-brand);
+    color: var(--tk-ink);
+    font-weight: 600;
+  }
+
+  & .tk-t-cell[data-end]::after {
+    content: attr(data-end);
+    display: inline-block;
+    margin-inline-start: 8px;
+    color: var(--tk-muted);
+    font-size: calc(12px * var(--tk-text-scale, 1));
+  }
+}
+
+.tk-cmp-note {
+  display: block;
+  color: var(--tk-muted);
+  font-weight: 400;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+/* By date. */
+.layout-body-bydate {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--tk-space, 1));
+
+  & > .tk-slot.has-day {
+    display: grid;
+    grid-template-columns: calc(96px * var(--tk-text-scale, 1)) minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+
+  &[data-room='narrow'] > .tk-slot.has-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tk-day-said {
+  padding-block-start: 8px;
+  color: var(--tk-muted);
+  font-weight: 600;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}

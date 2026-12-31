@@ -37,13 +37,14 @@ test('what a new person types finds the right help first', () => {
     ['folder', 'inside'],
     ['import my notes', 'loadFolder'],
     ['load a folder', 'loadFolder'],
+    ['export my notes', 'exportAll'],
   ]) {
     assert.equal(search.rank(topics, askedFor(query))[0]?.id, wanted, query);
   }
 });
 
 test('every help topic is short, its button does something, and each screen has a few of them', () => {
-  const more = ['app.reminders', 'app.problem', 'app.check', 'app.load-folder'];
+  const more = ['app.reminders', 'app.problem', 'app.check', 'app.load-folder', 'app.export-all'];
   const known = ['write', 'find', 'layout', 'app.settings', 'app.keys', ...more];
   const actions = [...known, ...SHELL_ACTIONS.map(([id]) => id), ...NOTE_ACTIONS.map(([id]) => `note.${id}`)];
   for (const { id, steps, run, at = [] } of HELP_TOPICS) {

@@ -34,6 +34,9 @@ import { canvasRows } from './note-screen-canvas.js';
 import { boxRows, causeRows, funnelRows, matrixRows } from './note-boxes-panel.js';
 import { overlapRows } from './note-overlap.js';
 import { documentRows } from './note-document.js';
+import { compareRows } from './note-compare.js';
+import { hillRows, isMeasured, measureRows } from './note-measures.js';
+import { isLinked, linkRows, linkWays } from './note-links.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { linesSwitch } from './note-screen-line-panel.js';
@@ -54,6 +57,9 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   });
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
+  if (isMeasured(eff.layout_mode)) measureRows(ctx, more, activeNode, eff.layout_mode);
+  if (eff.layout_mode === 'compare') compareRows(ctx, more, activeNode);
+  if (isLinked(eff.layout_mode)) linkWays(ctx, more, activeNode, eff.layout_mode);
   if (eff.layout_mode === 'boxes') boxRows(ctx, more, activeNode);
   if (eff.layout_mode === 'matrix') matrixRows(ctx, more, activeNode);
   if (eff.layout_mode === 'pyramid') funnelRows(ctx, more, activeNode);
@@ -297,6 +303,8 @@ export function renderItemPanel(
   // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {
     const el = ctx.ui.treeHost.querySelector?.('.is-selected');
+    hillRows(ctx, body, { el, node, from: inNote, run });
+    linkRows(ctx, body, { el, node, from: inNote, run });
     treeRows(ctx, body, { el, node, from: inNote, run, create: createThing });
     moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
     groupRow(ctx, body, { node, target: 'item', run });
