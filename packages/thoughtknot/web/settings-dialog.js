@@ -538,7 +538,7 @@
     tagSearchable(typoCard, {
       tabId: 'appearance',
       section: 'Typography',
-      label: 'Arbux Typography Presets & Weights',
+      label: 'Typography Presets & Weights',
       hint: 'Body size, body weight, heading weight, small size, small weight per side',
       keywords: 'font typography size weight arbux crisp reading compact heading body text',
     });

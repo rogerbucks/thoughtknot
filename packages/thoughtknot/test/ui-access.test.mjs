@@ -5,7 +5,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { splitSign } from '../web/plain-signs.js';
+import { draw, splitSign } from '../web/plain-signs.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { serveStaticOrStudio } from '../src/server-static.mjs';
 import { scaleCorners, scaleTextSizes } from '../src/text-size-css.mjs';
@@ -176,6 +177,48 @@ test('a sign at the start of a label is found, and other words are left alone', 
   assert.equal(splitSign('🔍').rest, '');
   for (const text of ['Gaps ⚠ here', 'Dashboard', '✓ Enable', '✕ Close', '👩‍🔬 Ann', '', null])
     assert.equal(splitSign(text), null, text);
+});
+
+/** Puts words in an element as a text node, runs the icons over them, and gives back all that is in it. */
+function drawIn(el, doc, data) {
+  const words = {
+    data,
+    ownerDocument: doc,
+    parentElement: el,
+    parentNode: el,
+    before: (...n) => n.forEach((x) => el.insertBefore(x, words)),
+  };
+  el.children = [words];
+  draw(words);
+  const text = (n) => n.data ?? (n.children.length ? n.children.map(text).join('') : n.textContent);
+  return { icon: el.children.find((n) => n.className === 'tk-sign'), text: text(el) };
+}
+
+test('a button gets a plain icon and keeps its text', () => {
+  const doc = makeFakeDoc();
+  doc.createTextNode = (data) => ({ data });
+  const button = drawIn(doc.createElement('button'), doc, '+ ⚡ Action');
+  assert.equal(button.text, '+ ⚡ Action');
+  assert.ok(button.icon.children[1].firstChild.getAttribute('d'));
+  assert.equal(drawIn(doc.createElement('p'), doc, '🔥 Hot').icon, undefined);
+});
+
+test('a heading and a link that a user wrote in a note keep their emoji', () => {
+  const doc = makeFakeDoc();
+  doc.createTextNode = (data) => Object.assign(doc.createElement('#text'), { data });
+  const window = {};
+  vm.runInNewContext(read('mm-markdown.js'), { window, document: doc, globalThis: { window, document: doc }, URL });
+  for (const compact of [false, true]) {
+    const note = window.__TK_MARKDOWN__.renderMarkdown('## 🔥 Urgent\n\n[🔥 Hot](https://example.com)', {
+      doc,
+      compact,
+    });
+    for (const tag of ['h4', 'a']) {
+      const own = note.querySelector(tag);
+      assert.ok(own, tag);
+      assert.equal(drawIn(own, doc, '🔥 Urgent').icon, undefined, tag);
+    }
+  }
 });
 
 test('every emoji before the words of a screen has a plain icon', () => {

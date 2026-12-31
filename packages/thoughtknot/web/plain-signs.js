@@ -81,7 +81,7 @@ const OURS =
   'button, summary, a, h1, h2, h3, h4, label, .mm-badge, .badge, .mm-dash-pill, .kb-chip, .tk-map-chip, .mm-sub, .tk-settings-search-icon, .mm-rv-conflict-line, .fab-circle-btn, .filter-trigger-btn';
 /** Places that hold a user's own words, or that can't have a drawing in them. */
 const THEIRS =
-  '.tk-note-screen, .tk-container, [contenteditable], .mm-markdown, svg, select, textarea, script, style, .tk-sign';
+  '.tk-note-screen, .tk-container, [contenteditable], .tk-md, .tk-pub-prose, svg, select, textarea, script, style, .tk-sign';
 
 /** The part of `text` that is a sign: what is before it, the sign, and the rest. Null when it does not start with one. */
 export function splitSign(text) {
@@ -95,7 +95,8 @@ export function splitSign(text) {
   };
 }
 
-function draw(node) {
+/** Draws the sign that a text node starts with, unless the words are a user's own. */
+export function draw(node) {
   const home = node.parentElement;
   if (!home || !home.closest(OURS) || home.closest(THEIRS)) return;
   const parts = splitSign(node.data);
