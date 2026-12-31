@@ -5,30 +5,56 @@ const NEXT = 'tk-after-private';
 
 /**
  * Starting the page again is the one way to be sure that no words, photos or drafts stay on the screen or in the memory
- * of the page. That is also needed in Research, when Private was open before. There it waits for `whenSaved`, because
- * nothing private is on the screen by then, and what is typed in Research must not be lost.
+ * of the page. Words from Research that are not saved yet are never dropped by that. In Research, where nothing private
+ * is on the screen, it waits until the user is done (`isAtWork`). In Private it can't wait, so it shows them to copy.
  *
- * `isPrivateOpen` says whether Private is chosen. `next` gives what the page should open again. `stays` gives a dialog
- * that has to stay until the user closes it.
+ * `isPrivateOpen` says whether Private is chosen, `unsaved` gives the words from Research that could not be saved, `next`
+ * what the page should open again, and `stays` a dialog that has to stay until the user closes it.
  */
-export function keepPrivateIn({ view, isPrivateOpen, whenSaved, next = () => ({}), stays = () => null }) {
+export function keepPrivateIn({
+  view,
+  isPrivateOpen,
+  isAtWork,
+  unsaved = () => [],
+  next = () => ({}),
+  stays = () => null,
+  waitMs = 1000,
+}) {
   let isInPage = false;
+  /** Why the page has to start again, while it has to. */
+  let why = null;
   let isGoing = false;
-  async function startAgain(why) {
-    if (isGoing) return;
+  let timer = null;
+
+  async function startAgain() {
     isGoing = true;
-    if (!isPrivateOpen()) await whenSaved();
     try {
       view.sessionStorage.setItem(NEXT, JSON.stringify({ why, ...next() }));
     } catch {
       // It only says why the page started again, and what was open.
     }
+    const words = unsaved();
+    const { body } = view.document;
     // Emptied as well, because a browser can put back what was typed after a page starts again.
     const dialog = stays();
-    for (const el of [...view.document.body.children]) if (el !== dialog) el.remove();
+    for (const el of [...body.children]) if (el !== dialog) el.remove();
     if (dialog) await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
+    if (words.length > 0) await showWords(view.document, words);
     view.location.reload();
   }
+
+  function check() {
+    clearTimeout(timer);
+    if (!why || isGoing) return;
+    if (isPrivateOpen()) return void startAgain();
+    timer = setTimeout(() => {
+      // Going to Private asks for the state of its vault, which decides it.
+      if (!why || isPrivateOpen()) return;
+      if (isAtWork()) check();
+      else void startAgain();
+    }, waitMs);
+  }
+
   return {
     /** Private notes were just read. True when they are the first, because their vault can have locked again since. */
     wasRead() {
@@ -38,19 +64,64 @@ export function keepPrivateIn({ view, isPrivateOpen, whenSaved, next = () => ({}
     },
     /** What the server says about the vault. */
     tell({ unlocked }) {
-      if (isInPage && !unlocked) void startAgain('locked');
+      if (unlocked && why === 'locked' && isPrivateOpen()) why = null;
+      if (isInPage && !unlocked) why ??= 'locked';
+      check();
     },
     /** The session is over, so the server says no more about the vault. */
     ended() {
-      if (isInPage) void startAgain('ended');
+      if (isInPage) why = 'ended';
+      check();
     },
   };
 }
 
-/** The changes on their way to the server. One can wait behind another, and words or a moved drawing are sent up to 0.9 seconds later. */
-export function changesOnTheirWay({ maxMs = 3000 } = {}) {
+/** The words that could not be saved, for the user to copy. Resolves when they are done. */
+function showWords(doc, words) {
+  const make = (tag, text = '') => Object.assign(doc.createElement(tag), { textContent: text });
+  const dialog = make('dialog');
+  dialog.className = 'host-dialog';
+  const box = make('textarea');
+  Object.assign(box, { value: words.join('\n\n'), readOnly: true, rows: 8, dir: 'auto' });
+  box.setAttribute('aria-label', 'Words that are not saved');
+  const done = make('button', 'Done');
+  Object.assign(done, { type: 'button', className: 'btn-primary', onclick: () => dialog.close() });
+  dialog.append(
+    make('h3', 'Your private notes are closed'),
+    make('p', 'These words from Research could not be saved. Copy what you still need.'),
+    box,
+    done,
+  );
+  doc.body.append(dialog);
+  dialog.showModal();
+  box.select();
+  return new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
+}
+
+/**
+ * Whether the user is in the middle of something: a change is on its way or just was, a box has the focus, a dialog is
+ * open, words could not be saved, or something was typed in the panel beside the notes and not saved yet.
+ */
+export function watchWork({ doc, panel, changes, unsaved }) {
+  const typed = new Set();
+  panel.addEventListener('input', ({ target }) => typed.add(target));
+  return () => {
+    // The panel is drawn again after a save, so what was typed in is gone then.
+    for (const el of typed) if (!el.isConnected) typed.delete(el);
+    return (
+      !changes.isQuiet() ||
+      typed.size > 0 ||
+      unsaved().length > 0 ||
+      Boolean(doc.activeElement?.matches('input, textarea, [contenteditable]')) ||
+      Boolean(doc.querySelector('.tk-edit-box, dialog[open]:not(#auth-dialog)'))
+    );
+  };
+}
+
+/** The changes on their way to the server. One can wait behind another, so it is quiet only after a second. */
+export function changesOnTheirWay({ maxMs = 3000, quietMs = 1000 } = {}) {
   const going = new Set();
-  let lastAt = 0;
+  let lastAt = -Infinity;
   return {
     async send(answer) {
       going.add(answer);
@@ -61,13 +132,11 @@ export function changesOnTheirWay({ maxMs = 3000 } = {}) {
         lastAt = Date.now();
       }
     },
-    /** Resolves when none is on its way, and none came for `restMs`. It waits no longer than `maxMs`. */
-    async allSent(restMs = 1000) {
+    isQuiet: () => going.size === 0 && Date.now() - lastAt >= quietMs,
+    /** Resolves when none is on its way. It waits no longer than `maxMs`. */
+    async allSent() {
       const from = Date.now();
-      lastAt = from;
-      while (Date.now() - from < maxMs && (going.size > 0 || Date.now() - lastAt < restMs)) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
+      while (going.size > 0 && Date.now() - from < maxMs) await new Promise((resolve) => setTimeout(resolve, 20));
     },
   };
 }

@@ -359,6 +359,8 @@ export function createStage2Workspace({
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
     api: ctx.api,
+    /** The words of one vault that could not be saved, as they are shown above its notes. */
+    unsavedIn: (base) => [...local.unsaved].flatMap(([key, it]) => (key.startsWith(base) ? [it.what ?? it.title] : [])),
     getRootNodeId: () => local.rootNodeId,
     getActiveContainerId: () => local.activeContainerId,
     getNodes: () => local.nodes,

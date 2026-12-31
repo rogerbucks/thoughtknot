@@ -9,33 +9,41 @@ import test from 'node:test';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
-import { afterPrivate, changesOnTheirWay, keepPrivateIn } from '../web/private-lock.js';
+import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from '../web/private-lock.js';
+
+/** Just enough of a page: elements with children, listeners and dialogs. */
+function makeEl(tag) {
+  const el = { tag, children: [], attributes: {}, isConnected: true, heard: {} };
+  el.append = (...all) => {
+    for (const one of all) Object.assign(one, { remove: () => el.children.splice(el.children.indexOf(one), 1) });
+    el.children.push(...all);
+  };
+  el.setAttribute = (name, value) => (el.attributes[name] = value);
+  el.addEventListener = (type, fn) => (el.heard[type] = fn);
+  el.showModal = () => (el.open = true);
+  el.close = () => el.heard.close();
+  el.select = () => {};
+  return el;
+}
 
 function makeView() {
   const kept = new Map();
-  const view = { reloads: 0 };
-  const body = { children: [] };
-  const add = (name) => {
-    const el = { name, remove: () => (body.children = body.children.filter((one) => one !== el)) };
-    el.addEventListener = (type, fn) => (el[type] = fn);
-    body.children.push(el);
-    return el;
-  };
-  add('notes');
-  view.dialog = add('dialog');
-  view.document = { body };
+  const view = { reloads: 0, dialog: makeEl('dialog') };
+  const body = makeEl('body');
+  body.append(makeEl('main'), view.dialog);
+  view.document = { body, createElement: makeEl };
   view.location = { reload: () => (view.reloads += 1) };
   view.sessionStorage = {
     getItem: (key) => kept.get(key) ?? null,
     setItem: (key, value) => kept.set(key, value),
     removeItem: (key) => kept.delete(key),
   };
-  view.shown = () => body.children.map(({ name }) => name);
+  view.shown = () => body.children.map(({ tag }) => tag);
   return view;
 }
-const rest = () => new Promise((resolve) => setTimeout(resolve, 0));
+const rest = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 const watch = (view, more = {}) =>
-  keepPrivateIn({ view, isPrivateOpen: () => true, whenSaved: () => assert.fail('Private never waits'), ...more });
+  keepPrivateIn({ view, isPrivateOpen: () => true, isAtWork: () => assert.fail('Private never waits'), ...more });
 
 test('the page empties and starts again when the vault locks after its notes were read, and says so once', async () => {
   const view = makeView();
@@ -69,19 +77,74 @@ test('it also does when the session ends, because the server then says nothing a
   assert.match(afterPrivate(view).said, /signed out/);
 });
 
-test('in Research it waits until everything is saved, and starts again only once', async () => {
+test('words from Research that could not be saved are shown before the page starts again', async () => {
   const view = makeView();
-  let saved;
-  const whenSaved = () => new Promise((resolve) => (saved = resolve));
-  const notes = watch(view, { isPrivateOpen: () => false, whenSaved });
+  const notes = watch(view, { unsaved: () => ['Water the beans', 'Order seeds'] });
   notes.wasRead();
   notes.tell({ unlocked: false });
+  await rest();
+  assert.deepEqual([view.shown(), view.reloads], [['dialog'], 0], 'nothing private is left');
+  const [dialog] = view.document.body.children;
+  assert.equal(dialog.open, true);
+  assert.equal(dialog.children.find(({ tag }) => tag === 'textarea').value, 'Water the beans\n\nOrder seeds');
+  dialog.children.find(({ tag }) => tag === 'button').onclick();
+  await rest();
+  assert.equal(view.reloads, 1);
+});
+
+test('in Research it waits until the user is done, and going back to an open vault calls it off', async () => {
+  const view = makeView();
+  let isPrivate = false;
+  let isBusy = true;
+  const notes = watch(view, { isPrivateOpen: () => isPrivate, isAtWork: () => isBusy, waitMs: 5 });
+  notes.wasRead();
+  notes.tell({ unlocked: false });
+  await rest(30);
+  assert.deepEqual([view.shown().length, view.reloads], [2, 0], 'what is typed in Research stays');
+  isPrivate = true;
+  await rest(20);
+  notes.tell({ unlocked: true });
+  isBusy = false;
+  await rest(20);
+  assert.equal(view.reloads, 0, 'the vault is open again');
   notes.tell({ unlocked: false });
   await rest();
-  assert.deepEqual([view.shown().length, view.reloads], [2, 0], 'what is typed in Research stays');
-  saved();
-  await rest();
-  assert.deepEqual([view.shown().length, view.reloads], [0, 1]);
+  assert.equal(view.reloads, 1, 'a second lock counts as the first did');
+
+  const other = makeView();
+  isPrivate = false;
+  const again = watch(other, { isPrivateOpen: () => isPrivate, isAtWork: () => isBusy, waitMs: 5 });
+  again.wasRead();
+  again.tell({ unlocked: false });
+  again.tell({ unlocked: false });
+  await rest(30);
+  assert.equal(other.reloads, 1);
+});
+
+test('what counts as being at work: a save, the panel, words that are not saved, a box and a dialog', async () => {
+  const panel = makeEl('aside');
+  const doc = { activeElement: null, querySelector: () => null };
+  let words = [];
+  const changes = changesOnTheirWay({ quietMs: 20 });
+  const isAtWork = watchWork({ doc, panel, changes, unsaved: () => words });
+  assert.equal(isAtWork(), false);
+  await changes.send(Promise.resolve());
+  assert.equal(isAtWork(), true, 'the next one can be waiting behind it');
+  await rest(30);
+  assert.equal(isAtWork(), false);
+  const field = makeEl('input');
+  panel.heard.input({ target: field });
+  assert.equal(isAtWork(), true, 'typed and left, but not saved');
+  field.isConnected = false;
+  assert.equal(isAtWork(), false, 'the panel was drawn again');
+  words = ['Water the beans'];
+  assert.equal(isAtWork(), true);
+  words = [];
+  doc.activeElement = { matches: () => true };
+  assert.equal(isAtWork(), true);
+  doc.activeElement = { matches: () => false };
+  doc.querySelector = () => ({});
+  assert.equal(isAtWork(), true);
 });
 
 test('the recovery key stays until its dialog is closed, and a browser that keeps nothing still starts again', async () => {
@@ -100,18 +163,16 @@ test('the recovery key stays until its dialog is closed, and a browser that keep
   assert.deepEqual(afterPrivate(view), { said: null });
 });
 
-test('the wait for changes covers one that is sent after another, and has an end', async () => {
-  const changes = changesOnTheirWay({ maxMs: 5000 });
-  const done = [];
-  const save = (name) => changes.send(new Promise((resolve) => setTimeout(() => resolve(done.push(name)), 60)));
-  void save('first').then(() => setTimeout(() => void save('second'), 5));
-  await changes.allSent(50);
-  assert.deepEqual(done, ['first', 'second']);
+test('waiting for changes on their way has an end, also when one is refused', async () => {
+  const changes = changesOnTheirWay({ maxMs: 60 });
+  let isSaved = false;
+  void changes.send(rest(20).then(() => (isSaved = true)));
+  await changes.allSent();
+  assert.equal(isSaved, true);
   await assert.rejects(changes.send(Promise.reject(new Error('refused'))), /refused/);
-  await changes.allSent(0);
-  const stuck = changesOnTheirWay({ maxMs: 60 });
-  void stuck.send(new Promise(() => {}));
-  await stuck.allSent(0);
+  await changes.allSent();
+  void changes.send(new Promise(() => {}));
+  await changes.allSent();
 });
 
 test('the browser app tells it of every read, change and end, and clears Private from the screen in Research', () => {
@@ -121,12 +182,14 @@ test('the browser app tells it of every read, change and end, and clears Private
   assert.match(app, /return changes\.send\(answer\);/);
   assert.match(app, /privateNotes\.wasRead\(\)\) void refreshStatus\(\)/);
   assert.match(app, /evs\.onopen = evs\.onerror = \(\) => void refreshStatus\(\)/);
-  assert.match(app, /await changes\.allSent\(0\);\s+await api\('\/api\/host\/vault\/lock'/);
+  assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/host\/vault\/lock'/);
+  assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/auth\/logout'/);
+  assert.match(app, /setStatus\('Signed out\.'\);\s+privateNotes\.ended\(\);/);
   assert.match(
     app,
-    /searchResults\.textContent = '';\s+el\.publisherWrap\?\.replaceChildren\(\);\s+stage2Workspace\?\.load/,
+    /selectedReviewRecord = null;\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,
   );
-  assert.match(app, /setStatus\('Signed out\.'\);[^}]*window\.location\.reload\(\);/);
+  assert.match(app, /publisherWrap\?\.replaceChildren\(\);\s+stage2Workspace\?\.load\(\);/);
 });
 
 test('open pages hear of it once, by a press and when the vault locks by itself', async (t) => {

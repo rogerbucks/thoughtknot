@@ -13,7 +13,7 @@ import {
   renderContainersAndNarrativesSection,
   renderNoteContainerActions,
 } from './containers-ui.js';
-import { afterPrivate, changesOnTheirWay, keepPrivateIn } from './private-lock.js';
+import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -197,6 +197,8 @@ function pushHistory(entry) {
   updateHistoryButtons();
 }
 
+const changes = changesOnTheirWay();
+const unsavedInResearch = () => stage2Workspace?.unsavedIn('/api/core/research/') ?? [];
 const privateNotes = keepPrivateIn({
   view: window,
   isPrivateOpen: () => state.zone === 'private',
@@ -206,19 +208,9 @@ const privateNotes = keepPrivateIn({
   }),
   // The one time that the recovery key is shown.
   stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
-  whenSaved: async () => {
-    do await changes.allSent();
-    while (isAtWork());
-  },
+  unsaved: unsavedInResearch,
+  isAtWork: watchWork({ doc: document, panel: el.inspectorBody, changes, unsaved: unsavedInResearch }),
 });
-const changes = changesOnTheirWay();
-
-/** The user is typing, has a dialog open, or sees words in Research that could not be saved yet. */
-const isAtWork = () =>
-  Boolean(
-    document.activeElement?.matches('input, textarea, [contenteditable]') ||
-    document.querySelector('.tk-edit-box, .tk-note-unsaved, dialog[open]:not(#auth-dialog)'),
-  );
 
 async function api(url, options = {}) {
   const answer = request(url, options);
@@ -1546,6 +1538,8 @@ el.zoneSelect.onchange = () => {
   const isLoaded = loadZone();
   if (prevZone !== 'private' || nextZone === 'private') return;
   // These are not drawn again by themselves.
+  state.selectedReviewRecord = null;
+  el.searchInput.value = '';
   el.searchResults.textContent = '';
   el.publisherWrap?.replaceChildren();
   stage2Workspace?.load();
@@ -1778,14 +1772,14 @@ if (el.authPasskeyBtn) {
 
 el.btnAuth.onclick = async () => {
   if (state.authenticated) {
+    await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
     state.csrf = '';
     if (state.events) state.events.close();
     el.btnAuth.textContent = 'Sign In';
     setStatus('Signed out.');
-    // So that no note stays on the screen.
-    window.location.reload();
+    privateNotes.ended();
     return;
   }
   openAuthDialog();
@@ -1818,7 +1812,7 @@ el.authForm.onsubmit = async (ev) => {
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     // What was typed just before the press is saved first.
-    await changes.allSent(0);
+    await changes.allSent();
     await api('/api/host/vault/lock', { method: 'POST' });
     setStatus('Private vault locked (key and in-memory search index cleared).');
     await loadZone();
