@@ -58,7 +58,6 @@ export async function tidyMap(ctx, kind) {
   if (!mapFor(ctx, id)) return void ctx.setStatus(say('not'));
   if (!ctx.userApi()) return void ctx.setStatus(say('notHere'));
   const only = picked(ctx, id);
-  await freeLines(ctx, id, only);
   const body = await mapNow(ctx, id);
   const isMeant = ({ slots }) => !only || slots.some((slot) => only.includes(idIn(slot)));
   const every = groupsOn(ctx, body);
@@ -76,8 +75,10 @@ export async function tidyMap(ctx, kind) {
     }
   });
   if (own.size === 0) return void ctx.setStatus(say('already'));
+  await freeLines(ctx, id, only);
+  // Giving the lines back drew the note again.
   holdPlaces(ctx);
-  await saveOnMap(ctx, body, own, { message: say('done', { count: own.size }) });
+  await saveOnMap(ctx, await mapNow(ctx, id), own, { message: say('done', { count: own.size }) });
 }
 
 /** What to choose from, in the panel of the layout of a canvas. */

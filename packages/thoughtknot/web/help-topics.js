@@ -70,7 +70,7 @@ export const HELP_TOPICS = Object.freeze([
     title: 'See how things on a canvas are linked',
     also: 'lines links arrows connections connect connectors route network relation missing linked canvas map',
     steps: [
-      'Open a note that shows as a canvas. A line goes between items that are linked, dashed until the link is checked.',
+      'Open a note that shows as a canvas. A line goes between items on it that are linked, dashed until the link is checked. Items inside a group have none.',
       'Press a line to see what it stands for. Drag it to lead it another way, and press Automatic to give it back.',
       'Under the toolbar it says how many linked items are not here. Press that to add them. Layout can hide all lines.',
     ],

@@ -370,6 +370,19 @@ export function* routeLines(boxes, links) {
   return out;
 }
 
+/** The same for lines that go along with a drag. Those that take longer than `most` milliseconds go straight for now. */
+export function linesQuickly(boxes, links, most, now = () => performance.now()) {
+  const until = now() + most;
+  const all = routeLines(boxes, links);
+  let next = all.next();
+  while (!next.done && now() < until) next = all.next();
+  if (next.done) return next.value;
+  const ends = links.filter(({ from, to }) => boxes.has(from) && boxes.has(to));
+  return new Map(
+    ends.map(({ key, from, to }) => [key, { points: [from, to].map((id) => middleOf(boxes.get(id))), isShut: true }]),
+  );
+}
+
 /** The same, all at once. */
 export function linesBetween(boxes, links) {
   const all = routeLines(boxes, links);

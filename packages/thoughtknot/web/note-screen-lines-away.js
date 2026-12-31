@@ -1,12 +1,13 @@
 // Items that are linked to what is on a canvas and are not there themselves (#3609). A quiet line says how many, and each
 // can be added or left out. None is ever added by itself.
 
-import { findBy } from './list-index.js';
 import { optionsOf, setOptions } from './note-options.js';
 import { addExisting } from './note-screen-add.js';
 import { fillLinePanel, nameOf, nodeOf, showLinePanel } from './note-screen-line-panel.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
 import { holdersOf, isItem, isLink, whereItIs } from './note-screen-used.js';
+import { buildMaps } from './stage2-scope.js';
+import { buildScopedMaps } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-lines-away', {
@@ -21,12 +22,18 @@ const say = wordsFor('note-lines-away', {
   none: 'Nothing is left out any more.',
 });
 
+/** What is in each note, also what an area only lists and has no place that is stored. */
+function placesIn(local) {
+  const { nodesById, placementsByParent } = buildMaps(local);
+  const all = buildScopedMaps(local, nodesById, placementsByParent).placementsByParent;
+  return (id) => (all.get(id) ?? []).filter((place) => !place.deleted_at).map((place) => place.child_id);
+}
+
 /** Everything in a note, also what is inside its groups and notes, because that shows on the canvas too. */
-function insideOf({ placements }, id) {
+function insideOf(idsIn, id) {
   const inside = new Set([id]);
   // What is added while it runs is looked at as well.
-  for (const one of inside)
-    for (const place of findBy(placements, 'parent_id', one)) if (!place.deleted_at) inside.add(place.child_id);
+  for (const one of inside) for (const item of idsIn(one)) inside.add(item);
   return inside;
 }
 
@@ -36,10 +43,11 @@ function insideOf({ placements }, id) {
  */
 export function awayFrom(ctx, id) {
   const { local } = ctx;
-  const here = new Set(findBy(local.placements, 'parent_id', id).filter((p) => !p.deleted_at).map((p) => p.child_id)); // prettier-ignore
   const { unwanted, isOff } = optionsOf(ctx, id).links;
   if (isOff) return [];
-  const leave = new Set([...unwanted, ...insideOf(local, id), ...holdersOf(local, id).map((one) => one.id)]);
+  const idsIn = placesIn(local);
+  const here = new Set(idsIn(id));
+  const leave = new Set([...unwanted, ...insideOf(idsIn, id), ...holdersOf(local, id).map((one) => one.id)]);
   const found = new Map();
   for (const link of local.edges.filter(isLink)) {
     for (const [mine, other] of [

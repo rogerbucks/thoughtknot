@@ -2,7 +2,7 @@
 // is worked out in `canvas-lines.js`, a few at a time when there are many. The user can lead one another way by dragging
 // it, or from its panel in `note-screen-line-panel.js`.
 
-import { ledPast, linesBetween, routeLines } from './canvas-lines.js';
+import { ledPast, linesBetween, linesQuickly, routeLines } from './canvas-lines.js';
 import { MOST_PLACES, pairsOf } from './canvas-links.js';
 import { canvasOf, spotOf, whenPlaced } from './item-place.js';
 import { optionsOf, setOptions } from './note-options.js';
@@ -99,7 +99,8 @@ function route(ctx) {
   if (!now) return;
   const { pairs, isCut } = linkedPairs(ctx, now.id, new Set(now.boxes.keys()));
   if (optionsOf(ctx, now.id).links.isOff || pairs.length === 0) {
-    local.lines = null;
+    // It still has to say that there are too many, and what shows them.
+    local.lines = isCut ? { key: null, found: new Map(), pairs, isCut } : null;
     return void now.canvas.querySelector('.tk-links')?.remove();
   }
   const key = JSON.stringify([now.id, [...now.boxes], pairs.map((pair) => [pair.key, pair.via])]);
@@ -139,9 +140,12 @@ export function showLinks(ctx) {
   route(ctx);
 }
 
+/** Where there are too many lines to show them all, choosing another item shows its lines. */
+export const linesOfChosen = (ctx) => void (ctx.local.lines?.isCut && route(ctx));
+
 /** Draws some lines another way for now, without looking at the others. */
-function redraw(ctx, now, boxes, pairs) {
-  const found = linesBetween(boxes, pairs);
+function redraw(ctx, now, boxes, pairs, findWays = linesBetween) {
+  const found = findWays(boxes, pairs);
   for (const pair of pairs) {
     const g = [...(now.canvas.querySelector('.tk-links')?.children ?? [])].find((one) => keyOn(one) === pair.key);
     const line = found.get(pair.key);
@@ -159,12 +163,16 @@ const keyOn = (g) => g.getAttribute('data-line');
 export function linesAlong(ctx, moved) {
   const { local } = ctx;
   if (!moved && !local.linesMoved) return;
-  local.linesMoved = Boolean(moved);
+  local.linesMoved = moved ? local.linesMoved || true : false;
   const now = local.lines && canvasNow(ctx);
   if (!now) return;
   if (!moved) return paint(ctx, now, local.lines.pairs, local.lines.found);
   const its = local.lines.pairs.filter(({ from, to }) => moved.has(from) || moved.has(to));
-  redraw(ctx, now, new Map([...now.boxes, ...moved]), its);
+  const boxes = new Map([...now.boxes, ...moved]);
+  // Once that was too much for one drag it stays so, or the lines would jump from one to the other.
+  const most = local.linesMoved === 'plain' ? 0 : SLICE_MS;
+  const found = redraw(ctx, now, boxes, its, (...all) => linesQuickly(...all, most));
+  if (its.length > 0 && [...found.values()].every(({ isShut }) => isShut)) local.linesMoved = 'plain';
 }
 
 /** The straight piece of a line that is nearest to a place. */

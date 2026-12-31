@@ -32,7 +32,7 @@ import { showSizes } from './note-screen-space.js';
 import { isTyping } from './note-screen-edit.js';
 import { glide } from './note-screen-glide.js';
 import { lineChanged, openLine } from './note-screen-line-panel.js';
-import { showLinks } from './note-screen-lines.js';
+import { linesOfChosen, showLinks } from './note-screen-lines.js';
 import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
 import { readEverything } from './note-load.js';
@@ -282,6 +282,7 @@ export function createStage2Workspace({
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => {
       renderInspectorPanel(ctx, nodesById, activeNode);
+      linesOfChosen(ctx);
       placeItemBar(ctx, ctx.screen);
       afterChoosing(ctx);
     },

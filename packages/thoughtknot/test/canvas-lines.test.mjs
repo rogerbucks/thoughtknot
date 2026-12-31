@@ -2,10 +2,10 @@
 // The lines between linked items on a canvas (#3609): where they go, leading one another way, and what is not here.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isThrough, ledPast, linesBetween } from '../web/canvas-lines.js';
+import { isThrough, ledPast, linesBetween, linesQuickly } from '../web/canvas-lines.js';
 import { pairsOf, readLinks } from '../web/canvas-links.js';
 import { optionsOf } from '../web/note-options.js';
-import { linesAlong } from '../web/note-screen-lines.js';
+import { MOST_LINES, keepWay, linesAlong } from '../web/note-screen-lines.js';
 import { awayFrom } from '../web/note-screen-lines-away.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -76,6 +76,15 @@ test('a line that was led another way stays there, its ends follow, and it goes 
   // Moved again, the same place goes along and there is no second one.
   const nth = at(via).points.findIndex(([x], i, all) => x === 300 && all[i + 1]?.[0] === 300);
   assert.deepEqual(ledPast({ points: at(via).points, via }, nth, [340, 0]), [[340, 115]]);
+});
+
+test('lines that take too long to find while an item is dragged go straight for now', () => {
+  const boxes = new Map([['a', box(0, 0, 100, 60)], ['b', box(400, 200, 100, 60)]]); // prettier-ignore
+  let ms = 0;
+  const slow = linesQuickly(boxes, [link('a', 'b')], 8, () => (ms += 5));
+  assert.deepEqual(slow.get('a|b').points, [[50, 30], [450, 230]]); // prettier-ignore
+  const quick = linesQuickly(boxes, [link('a', 'b')], 8, () => 0);
+  assert.deepEqual(quick, linesBetween(boxes, [link('a', 'b')]));
 });
 
 test('two items have one line, with arrows the ways the links go, and it is checked when all of them are', () => {
@@ -213,4 +222,112 @@ test('a linked item that is inside a group on the canvas is there already', asyn
     awayFrom(fx.ws.inner(), 'garden').map(({ node }) => node.id),
     ['packet'],
   );
+});
+
+/** Presses and moves on the lines, as a mouse or a finger does. */
+function pointOn(fx) {
+  const all = fx.all();
+  const svg = all.find((el) => el.attrs?.class === 'tk-links');
+  const g = all.find((el) => el.attrs?.['data-line'] === KEY);
+  const target = { closest: () => g };
+  return (type, clientX, clientY, pointerType = 'mouse') =>
+    svg.dispatch(type, { target, button: 0, pointerId: 1, pointerType, clientX, clientY, stopPropagation() {} });
+}
+
+test('a line is dragged another way, Escape lets it go, and a press opens its panel', async (t) => {
+  const fx = await openLinked(t);
+  const [first] = fx.ways();
+  let send = pointOn(fx);
+  const at = () => [260, 170];
+  const drag = (...more) => {
+    send('pointerdown', ...at(), ...more);
+    send('pointermove', at()[0] + 60, at()[1] + 60, ...more);
+  };
+  drag();
+  assert.notEqual(fx.ways()[0], first, 'it goes along');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(fx.ways()[0], first);
+  assert.deepEqual(fx.links().past, {});
+  drag();
+  send('pointercancel', 0, 0);
+  assert.equal(fx.ways()[0], first);
+  drag('touch');
+  assert.equal(fx.ways()[0], first, 'a finger scrolls, until the line is chosen');
+  send('pointerup', 0, 0);
+  send('pointerdown', ...at());
+  send('pointerup', ...at());
+  send('click', ...at());
+  assert.equal(fx.isOpen('line'), true);
+  send = pointOn(fx);
+  drag('touch');
+  send('pointerup', 0, 0);
+  await rest();
+  assert.equal(fx.links().past[KEY].length, 1);
+  assert.notEqual(fx.ways()[0], first);
+});
+
+test('the menu of an item lists its lines, and one of them opens', async (t) => {
+  const fx = await openLinked(t);
+  await fx.select('diary');
+  await fx.press('item-more');
+  await fx.press('item-lines');
+  assert.match(fx.panel('line'), /diary/);
+  await fx.press('line-of-jobs');
+  assert.match(fx.panel('line'), /links to/);
+});
+
+test('with more lines than can be read, only those of the chosen item show, and the layout says so', async (t) => {
+  const fx = await openLinked(t);
+  for (let i = 0; i < 34; i += 1) {
+    fx.repo.createNode({ id: `m${i}`, role: 'element', kind: 'note', title: `m${i}`, topic: 'garden' });
+    fx.repo.createPlacement({ parent_id: 'garden', child_id: `m${i}`, order_idx: 9 + i, x: (i % 6) * 200, y: 500 + Math.floor(i / 6) * 100, w: 100, h: 50 }); // prettier-ignore
+  }
+  let count = 0;
+  for (let i = 0; i < 34 && count < MOST_LINES; i += 1)
+    for (let j = i + 1; j < 34 && count < MOST_LINES; j += 1, count += 1)
+      fx.repo.createEdge({ from_id: `m${i}`, to_id: `m${j}`, kind: 'links_to' });
+  await fx.ws.load();
+  await rest(200);
+  fx.ws.inner().selectItem('garden');
+  await rest(100);
+  assert.deepEqual(fx.ways(), []);
+  await fx.press('layout');
+  assert.match(fx.panel('layout'), /more than 500 lines/);
+  fx.ws.inner().selectItem('diary');
+  await rest(100);
+  assert.equal(fx.ways().length, 1);
+});
+
+test('what an area only lists is on its canvas too', async (t) => {
+  const fx = await openLinked(t, { area: true });
+  const properties_json = { _legacy_collection: 'items', _legacy_id: 'listed' };
+  fx.repo.createNode({
+    id: 'listed',
+    role: 'element',
+    kind: 'note',
+    title: 'Listed',
+    topic: 'garden',
+    properties_json,
+  });
+  fx.repo.createNode({ id: 'far', role: 'element', kind: 'note', title: 'Far', topic: 'elsewhere' });
+  fx.repo.createEdge({ from_id: 'diary', to_id: 'listed', kind: 'links_to' });
+  fx.repo.createEdge({ from_id: 'listed', to_id: 'far', kind: 'links_to' });
+  await fx.ws.load();
+  await rest();
+  const names = awayFrom(fx.ws.inner(), 'garden').map(({ node }) => node.title);
+  assert.equal(names.includes('Listed'), false);
+  assert.equal(names.includes('Far'), true);
+});
+
+test('tidying a canvas that is tidy already leaves the lines as they were led', async (t) => {
+  const fx = await openLinked(t);
+  await fx.press('layout');
+  await fx.press('tidy-tidy_grid');
+  await rest();
+  await keepWay(fx.ws.inner(), 'garden', KEY, [[300, 300]]);
+  await rest();
+  if (!fx.byKey('tidy-tidy_grid')) await fx.press('layout');
+  await fx.press('tidy-tidy_grid');
+  await rest();
+  assert.deepEqual(fx.links().past[KEY], [[300, 300]]);
 });
