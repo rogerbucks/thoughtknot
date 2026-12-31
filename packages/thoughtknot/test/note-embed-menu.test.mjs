@@ -122,14 +122,11 @@ test('each note is listed once until something is typed, in its usual view', asy
 });
 
 test('a "/" opens the list at the start of a word, and not in an address, code or a table', () => {
-  const at = (words) => slashIn(words.replace('|', ''), words.indexOf('|'));
-  assert.deepEqual(at('One.\n/|'), { from: 5, query: '' });
-  assert.deepEqual(at('- [ ] see /job ch| after'), { from: 10, query: 'job ch' });
-  for (const words of ['and/|', 'https://|', 'a / b\n|', '```\n/|\n```', '| a |\n| --- |\n| /|']) {
-    const last = words.lastIndexOf('|');
-    const from = words.startsWith('| a') ? last : words.indexOf('|');
-    assert.equal(slashIn(words.slice(0, from) + words.slice(from + 1), from), null, words);
-  }
+  const at = (before, after = '') => slashIn(before + after, before.length);
+  assert.deepEqual(at('One.\n/'), { from: 5, query: '' });
+  assert.deepEqual(at('- [ ] see /job ch', ' after'), { from: 10, query: 'job ch' });
+  for (const words of ['and/', 'https://', 'a / b\n', '```\n/', '| a |\n| --- |\n| /'])
+    assert.equal(at(words), null, words);
 });
 
 test('while typing, "/" takes itself out of the words when something is chosen, and stays when not', async (t) => {
