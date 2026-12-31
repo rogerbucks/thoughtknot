@@ -11,6 +11,7 @@ import { draftKey, inWords, hasFormula, rawOf, typedWords, waitingFormula } from
 import { columnsOf, groupsIn, itemsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { canTakeItems } from './note-screen-used.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
 
 const DOUBLE_MS = 250;
@@ -200,6 +201,7 @@ function newRowButton(table, note) {
     label: 'Add a row',
     text: 'New row',
     iconName: 'add',
+    cls: 'tk-t-new-row',
     run,
   });
 }
@@ -260,6 +262,6 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCo
     const cell = table.rows.flat().find((one) => one.td === ev.target);
     if (cell && !readOnly) pasteCells(table, cell, ev);
   };
-  if (!readOnly && !note._virtual) wrap.append(newRowButton(table, note));
+  if (!readOnly && canTakeItems(ctx, note)) wrap.append(newRowButton(table, note));
   return wrap;
 }

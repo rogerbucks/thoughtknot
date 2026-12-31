@@ -122,10 +122,18 @@ test('each note is listed once until something is typed, in its usual view', asy
 
 test('a new table from "Show in the words" stands in the words, and one Undo takes out both', async (t) => {
   const fx = await open(t, 'Words.\n');
+  const body = { parent_id: 'diary', child_id: 'seeds' };
+  await fx.api('/api/core/research/placements', { method: 'POST', body });
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { default_layout: 'table' });
+  await fx.ws.load();
+  await wait();
   await fx.press('add');
   await fx.press('add-place');
   await fx.press('place-new-table');
   const name = fx.byKey('table-name');
+  name.value = 'diary';
+  name.oninput();
+  assert.equal(fx.byKey('table-had-diary'), undefined, 'not the note itself');
   name.value = 'Suppliers';
   name.oninput();
   await fx.press('table-make');

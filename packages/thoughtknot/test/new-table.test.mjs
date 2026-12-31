@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isAlike, localDate, readColumn } from '../web/new-table-data.js';
 import { planCopied, readCopied } from '../web/new-table.js';
+import { drawEmbed } from '../web/note-embed.js';
 import { openPlaceMenu, tableAsked } from '../web/note-embed-menu.js';
 import { makeTable } from '../src/core-repo-tables.mjs';
 import { handleTableToolCall } from '../src/table-mcp.mjs';
@@ -52,7 +53,9 @@ test('the kind of a copied column follows from its cells, and nothing is lost wh
   assert.deepEqual(kind('5/01/2026', '31/12/26'), { kind: 'date', values: ['2026-01-05', '2026-12-31'] });
   assert.deepEqual(kind('yes', 'No').kind, 'yesno');
   assert.deepEqual(kind('12', 'about 12'), { kind: 'text', values: ['12', 'about 12'] });
-  assert.deepEqual(kind('0400123456', '0412').kind, 'text', 'a phone number keeps its first 0');
+  assert.deepEqual(kind('04001', '0412').kind, 'text', 'a phone number keeps its first 0');
+  for (const code of ['+61 400', '+614', '12E4', '3e2', '01.50', '007'])
+    assert.deepEqual(kind(code, '5'), { kind: 'text', values: [code, '5'] }, 'a code stays as it is');
   assert.deepEqual(kind('5/13/2026').kind, 'text', 'there is no month 13');
   assert.equal(localDate('5/13/2026', ['month', 'day', 'year']), '2026-05-13');
   assert.equal(localDate('30/02/2026', how.order), null);
@@ -137,6 +140,61 @@ test('pasting from a spreadsheet makes the columns and the rows, with the fields
   assert.equal(props.Cost, 1200);
   assert.equal(props['Cost 2'], 'cheap');
   assert.equal(props.Done, true);
+});
+
+test('more rows than a table takes are not pasted, and nothing is saved', async (t) => {
+  const fx = await open(t);
+  const before = counts(fx);
+  await fx.press('add');
+  await fx.press('add-table');
+  const name = fx.byKey('table-name');
+  const text = `Item\tCount\n${'Nail\t1\n'.repeat(1001)}`;
+  name.onpaste({ preventDefault() {}, clipboardData: { getData: () => text } });
+  assert.ok(fx.all().some((el) => /too much to paste/.test(el._text ?? '')));
+  assert.deepEqual(counts(fx), before);
+});
+
+test('a pasted code never becomes a number, also in a field for numbers, and a long name is kept whole', async (t) => {
+  const fx = await open(t);
+  const ctx = fx.ws.inner();
+  await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Code', kind: 'number' } });
+  await fx.ws.load();
+  await settle();
+  const plan = planCopied(ctx, readCopied('Item\tCode\nBolt\t0412'));
+  assert.deepEqual(plan.columns, [{ name: 'Code 2', kind: 'text' }]);
+  const make = (rows) => makeTable(fx.repo, { title: 'Parts', columns: ['Code'], rows }, { actorKind: 'ai' });
+  assert.throws(() => make([['Bolt', '0412']]), /would change as a number/);
+  const long = 'word '.repeat(100).trim();
+  const { rows } = make([[long, 412]]);
+  const row = fx.repo.getNode(rows[0]);
+  assert.ok(row.title.length <= 300 && row.title.endsWith('…'));
+  assert.equal(JSON.parse(row.content_json).note, long);
+});
+
+test('with a filter on, the new table and its rows have its tags, so all of it shows', async (t) => {
+  const fx = await open(t);
+  const ctx = fx.ws.inner();
+  ctx.local.focusFilter = { topic: null, context_id: null, kind: null, tags: ['#cost'], hops: 0 };
+  await fx.press('add');
+  await fx.press('add-table');
+  fx.byKey('table-name').value = 'Suppliers';
+  await fx.press('table-make');
+  await wait(200);
+  const [table] = titled(fx, 'Suppliers');
+  const [row] = inside(fx, table.id);
+  for (const node of [table, row]) assert.deepEqual(JSON.parse(node.properties_json).tags, ['cost']);
+  assert.ok(fx.all().some((el) => el.dataset.k === `box-cell-${row.id}|name`));
+});
+
+test('only a note that can hold others has a button for a new row', async (t) => {
+  const fx = await open(t);
+  fx.repo.createNode({ id: 'pic', role: 'element', kind: 'media', title: 'Photo', topic: 'garden', content_json: {} });
+  await fx.ws.load();
+  await wait();
+  const made = drawEmbed(fx.ws.inner(), '[Shown here: table](tk:note/pic?as=table)', { within: 'diary' });
+  const buttons = (el) => el.querySelectorAll('.tk-t-new-row').length;
+  assert.equal(buttons(made), 0);
+  assert.equal(buttons(drawEmbed(fx.ws.inner(), '[Shown here: table](tk:note/jobs?as=table)', { within: 'diary' })), 1);
 });
 
 test('"/table" makes one for the words, offers one like it first, and the words are not drawn again', async (t) => {

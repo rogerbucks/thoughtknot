@@ -13,7 +13,7 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
 const MOST_ALIKE = 5;
-const MOST_ROWS = 500;
+const MOST_ROWS = 1000;
 const MOST_COLUMNS = 40;
 const LONGEST_NAME = 80;
 const SHOWN_MS = 10_000;
@@ -97,8 +97,9 @@ export function planCopied(ctx, { heads, rows }) {
     columns.push({ name: free, kind, ...(kind === 'money' && { currency: how.currency }) });
     cells.push(values);
   }
-  const nameOf = (row) => (row.find((cell) => cell.trim()) ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
-  return { columns, rows: rows.map((row, y) => [row[0]?.trim() || nameOf(row), ...cells.map((column) => column[y])]) };
+  // A row without a name gets the first of its cells that has anything in it.
+  const nameOf = (row) => row.find((cell) => cell.trim()).trim();
+  return { columns, rows: rows.map((row, y) => [nameOf(row), ...cells.map((column) => column[y])]) };
 }
 
 /** The columns that an empty table starts with, besides the name. */
@@ -118,13 +119,15 @@ function firstColumns({ local }) {
  */
 export async function makeTable(ctx, { title, copied = null, into = null, topic }) {
   const { columns, rows } = copied ? planCopied(ctx, copied) : { columns: firstColumns(ctx), rows: [[say('row')]] };
-  const body = { title: title || say('untitled'), columns, rows, parent_id: into, topic };
+  const body = {
+    title: title || say('untitled'),
+    columns,
+    rows,
+    parent_id: into,
+    topic,
+    tags: ctx.local.focusFilter?.tags ?? [],
+  };
   const { table, rows: ids } = await ctx.api(`${ctx.coreBase()}/tables`, { method: 'POST', body });
-  const tags = ctx.local.focusFilter?.tags ?? [];
-  if (tags.length > 0) {
-    const url = `${ctx.coreBase()}/nodes/${encodeURIComponent(table.id)}/tags`;
-    await ctx.api(url, { method: 'POST', body: { tags } });
-  }
   return { table, firstRow: copied ? null : ids[0] };
 }
 
@@ -151,8 +154,11 @@ async function addTable(ctx, { title, copied }) {
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
 }
 
-/** The panel: a name, tables like it, and one press. `make` is for a table that goes somewhere else than in the note. */
-export function renderNewTable(ctx, body, run, { make = addTable, use = null } = {}) {
+/**
+ * The panel: a name, tables like it, and one press. `make` is for a table that goes somewhere else than in the note, `use`
+ * for what choosing one that is there does, and `not` is the note that can't be chosen.
+ */
+export function renderNewTable(ctx, body, run, { make = addTable, use = null, not = null } = {}) {
   const { doc } = ctx;
   body.textContent = '';
   const input = mk(doc, 'input', 'tk-nm-input');
@@ -163,12 +169,14 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null } =
   told.setAttribute('aria-live', 'polite');
   const list = mk(doc, 'div', 'tk-nm-list');
   let copied = null;
+  let isAnyAlike = false;
   const go = () => run(() => make(ctx, { title: input.value.trim(), copied }));
   const draw = () => {
     list.textContent = '';
     const name = input.value.trim();
-    const alike = name ? tablesLike(ctx, name) : [];
-    if (alike.length > 0) list.append(menuHeading(doc, say('alike')));
+    const alike = name ? tablesLike(ctx, name).filter((node) => node.id !== not) : [];
+    isAnyAlike = alike.length > 0;
+    if (isAnyAlike) list.append(menuHeading(doc, say('alike')));
     for (const node of alike) {
       const hint = [use ? null : say('open'), tellApart(ctx.local, node)].filter(Boolean).join(', ');
       const label = node.title || say('untitledNote');
@@ -183,7 +191,7 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null } =
   input.onkeydown = (ev) => {
     if (ev.key !== 'Enter' || ev.isComposing) return;
     ev.preventDefault();
-    if (tablesLike(ctx, input.value).length > 0) list.querySelector?.('button')?.focus?.();
+    if (isAnyAlike) list.querySelector?.('button')?.focus?.();
     else void go();
   };
   input.onpaste = (ev) => {

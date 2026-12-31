@@ -117,7 +117,7 @@ export function choosePlace(ctx, body, noteId, run) {
   const use = (node) => addEmbed(ctx, noteId, { id: node.id, as: 'table', title: node.title });
   const make = (_, wanted) => newTableHere(ctx, noteId, wanted, use);
   const fresh = { key: 'place-new-table', label: say('newTable'), hint: say('newHint'), iconName: 'table' };
-  const row = menuRow(doc, { ...fresh, run: () => renderNewTable(ctx, body, run, { make, use }) });
+  const row = menuRow(doc, { ...fresh, run: () => renderNewTable(ctx, body, run, { make, use, not: noteId }) });
   body.append(input, mk(doc, 'p', 'tk-nm-note', say('end')), row, list);
   input.focus?.();
 }

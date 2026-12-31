@@ -27,8 +27,10 @@ export function isAlike(one, other) {
   return a.size > 0 && [...a].every((word) => b.has(word));
 }
 
-/** A phone number or a code, which would lose its first 0 as a number. */
-const isCode = (raw) => typeof raw === 'string' && /^\s*0\d[^/.-]*$/.test(raw);
+const DATE_LIKE = /^\s*\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\.?\s*$/;
+/** A phone number or a code, such as 0412, +61 4 or 3E2. As a number it would lose a part of itself. */
+export const isCode = (raw) =>
+  typeof raw === 'string' && /^\s*(?:0\d|\+|[\d.]+e[+-]?\d+\s*$)/i.test(raw) && !DATE_LIKE.test(raw);
 
 /** The kind of a column, from stored values such as an assistant sends: numbers, ISO dates, and yes or no. */
 export function kindOf(values) {
@@ -84,7 +86,7 @@ export function readColumn(texts, how) {
 
 /** Copied cells as values of a field that is there already, or null when one of them doesn't fit it. */
 export function readFor(field, texts, { order }) {
-  if (formulaOf(field)) return null;
+  if (formulaOf(field) || (isNumberKind(field.kind) && texts.some(isCode))) return null;
   const values =
     field.kind === 'choice'
       ? texts.map((text) =>
