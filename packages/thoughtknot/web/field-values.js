@@ -70,7 +70,7 @@ export function dayOf(date) {
 export const dateOf = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
 /** Asking the browser about a currency is slow, and each one is asked for once in every cell of a table. */
-function once(fn) {
+export function once(fn) {
   const known = new Map();
   return (code) => {
     if (!known.has(code)) known.set(code, fn(code));
