@@ -9,6 +9,7 @@ import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
 import { readRoles, readTheme } from './note-theme-values.js';
 import { CHECKED, NAME, PARTS, keyFor, testOf } from './note-rules.js';
 import { resolveEffectiveView } from './view-overrides.js';
+import { region } from './region.js';
 
 const OWNER = 'app:options';
 const VERSION = 1;
@@ -149,12 +150,11 @@ export function directions(field, part = null) {
   return ['A to Z', 'Z to A'];
 }
 
-const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 function compareKeys(a, b, isDown) {
   if (a.rank !== b.rank || a.rank === 2) return a.rank - b.rank;
   let by = a.value - b.value;
   if (a.isExact) by = compareNumbers(a.value, b.value);
-  else if (a.isText) by = words.compare(a.value, b.value);
+  else if (a.isText) by = region().compare(a.value, b.value);
   return isDown ? -by : by;
 }
 

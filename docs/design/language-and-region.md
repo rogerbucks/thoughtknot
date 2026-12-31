@@ -43,7 +43,7 @@ It starts from the device, and each setting can be changed alone and put back to
 
 | Setting | Automatic | Also |
 |---|---|---|
-| Language | the device's | any language that has words; the rest show UK English |
+| Language | the device's | 34 languages. The formats follow it at once; menus show UK English until it has words |
 | Region | the device's | any |
 | Dates | by region | day first, month first, year first |
 | Clock | by region | 12 or 24 hours |
@@ -58,21 +58,23 @@ It starts from the device, and each setting can be changed alone and put back to
 - An amount keeps its own currency. Nothing is ever converted.
 - The date order changes dates in figures. In words, only English follows it, because other languages have one order.
 - The app keeps a person's name as one piece of text, exactly as typed, so there is no name order to set.
-- **Proposed:** the settings are kept with the app's other settings on the computer, so the Antigravity app and the browser
-  app share them, and an assistant can't change them (#3467).
+- The settings are in **Settings › Language & Region** (`web/language-settings.js`), and are saved at once. They are kept
+  beside the app's other settings on the computer (`language.json`), so the Antigravity app and the browser app share them.
+  An assistant can't read or change them (#3467).
+- What a person types in a box is still read the old way, so an open box shows the plain form until #3468.
 
 ## Telling an AI
 
-**Proposed (#3469).** One switch, off until the user turns it on. A short note then goes with what an assistant or the
-local AI is told, and Settings shows its exact words:
+One switch, off until the user turns it on (#3469, `src/language-settings.mjs`). A short note then comes after each
+answer that an assistant gets, and before what the local AI is asked. Settings shows its exact words:
 
-> Write in Australian English unless the user writes in another language. In text, write dates as 31/12/2026, times as
+> How the user writes: Australian English, unless they use another language. In text, write dates as 31/12/2026, times as
 > 5:05 pm, numbers as 1,234.5 and money as $1,234.50 (AUD). Use metric units. Weeks start on Monday. In tool fields, keep
 > dates as 2026-12-31 and numbers plain.
 
 - It holds the language and formats only: no name, no address and no note content. The language can hint at a country.
 - The time zone says more about where someone is, so it has its own switch, also off.
-- A read-only outside connection never gets the note.
+- An outside research connection never gets the note.
 
 ## Direction
 

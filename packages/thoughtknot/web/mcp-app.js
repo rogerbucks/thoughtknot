@@ -247,7 +247,19 @@
     closeDrawer({ restoreFocus: false });
   }
 
+  /** Asked for once the app is connected and the user is signed in, which the first snapshot shows. */
+  function askLanguage() {
+    window.__TK_LANGUAGE__?.connect({
+      call: async (change) => (await callTool('thoughtknot_app_language', change)).structuredContent,
+      redraw: () => {
+        renderAll();
+        stage2Host?.reloadIfActive?.();
+      },
+    });
+  }
+
   function applySnapshot(snap) {
+    askLanguage();
     if (!snap || typeof snap !== 'object') return;
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
     if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = SCOPE.ALL_AREAS;

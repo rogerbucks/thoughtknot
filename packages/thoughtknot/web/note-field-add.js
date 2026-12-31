@@ -4,6 +4,7 @@ import { FIELD_KINDS, isCurrency } from './field-values.js';
 import { openNewFormula } from './note-formula-jobs.js';
 import { blanksOf, fieldsOn, noteOf } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { region } from './region.js';
 
 const LEVELS = ['Low', 'Medium', 'High'];
 const MAX_LISTED = 30;
@@ -39,34 +40,10 @@ export const SETS = Object.freeze([
   },
 ]);
 
-const CURRENCY_OF = Object.freeze({
-  AU: 'AUD',
-  NZ: 'NZD',
-  US: 'USD',
-  GB: 'GBP',
-  CA: 'CAD',
-  JP: 'JPY',
-  IN: 'INR',
-  SG: 'SGD',
-  HK: 'HKD',
-  CH: 'CHF',
-  ZA: 'ZAR',
-  SE: 'SEK',
-  NO: 'NOK',
-  DK: 'DKK',
-  CN: 'CNY',
-  KR: 'KRW',
-  BR: 'BRL',
-  MX: 'MXN',
-});
-const EURO = new Set('AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' '));
-
-/** The currency of the latest money field, or else the one of the place in the device's language. */
-export function usualCurrency(fields, languages = globalThis.navigator?.languages || []) {
+/** The currency of the latest money field, or else the one that the user has set or that their region uses. */
+export function usualCurrency(fields, now = region()) {
   const used = fields.findLast((f) => f.kind === 'money' && isCurrency(f.settings.currency));
-  if (used) return used.settings.currency;
-  const region = languages.map((tag) => /-([A-Z]{2})\b/.exec(tag)?.[1]).find(Boolean);
-  return CURRENCY_OF[region] ?? (EURO.has(region) ? 'EUR' : 'USD');
+  return used?.settings.currency ?? (now.currency || 'USD');
 }
 
 const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
