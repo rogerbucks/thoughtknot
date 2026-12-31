@@ -61,7 +61,7 @@ export function wordsFor(screen, words) {
   };
   /** The words of a key in every language so far, to know something that was named in another one. */
   const everywhere = (key) => [words[key], ...[...held.translations.values()].map((t) => t[`${screen}.${key}`])];
-  return Object.assign(say, { has, everywhere });
+  return Object.assign(say, { has, everywhere, keys: Object.keys(words) });
 }
 
 /* eslint-disable thoughtknot/words-in-a-list -- for whoever adds a translation, never shown in the app */

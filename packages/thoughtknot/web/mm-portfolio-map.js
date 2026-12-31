@@ -5,6 +5,12 @@
 // Zero hardcoded personal IDs, names, or currency figures.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmPortfolioMap', {
+    ongoing: '🧭 ONGOING',
+    goalCount: { one: '{count} goal', other: '{count} goals' },
+    mission: '🎯 MISSION',
+    activeAreas: 'ACTIVE AREAS & PROJECTS',
+    subMissions: 'SUB-MISSIONS & PRECEDENTS',
+    sub: 'SUB',
     action: { one: '{count} action', other: '{count} actions' },
     unread: '{count} unread',
     tier: 'Tier 2',
@@ -54,6 +60,7 @@
     timeBoundMission: '━━ Time-Bound Mission',
     ongoingVision: '╌╌ Ongoing Vision',
   });
+  const { dataName } = window.__TK_WORDS__.names;
 
   const mapState = {
     activeLens: 'portfolio', // 'portfolio' | 'strategy' | 'rhythm' | 'money' | 'risk' | 'people'
@@ -345,7 +352,7 @@
       const mx = mXs[idx];
       const accent = palette[idx % palette.length];
       const isOngoing = String(o.mission_type || '').toLowerCase() === 'ongoing';
-      const kindTag = isOngoing ? '🧭 ONGOING' : o.target_date ? `🎯 ${o.target_date}` : '🎯 MISSION';
+      const kindTag = isOngoing ? say('ongoing') : o.target_date ? `🎯 ${o.target_date}` : say('mission');
       const g = svgEl('g', { class: 'm-node', 'data-outcome-id': o.id || '' });
       g.appendChild(
         svgEl('rect', {
@@ -474,7 +481,7 @@
             'font-weight': 700,
             'letter-spacing': '0.06em',
           },
-          'ACTIVE AREAS & PROJECTS',
+          say('activeAreas'),
         ),
       );
       const itemW = Math.floor((lifeBoxW - 32 - (lifeCols - 1) * 14) / lifeCols);
@@ -578,7 +585,7 @@
             'font-weight': 700,
             'letter-spacing': '0.06em',
           },
-          'SUB-MISSIONS & PRECEDENTS',
+          say('subMissions'),
         ),
       );
       subOutcomes.forEach((sm, idx) => {
@@ -603,7 +610,7 @@
           svgEl(
             'text',
             { x: subBoxX + 28, y: sy + 17, fill: 'var(--mm-ok)', 'font-size': 9.8, 'font-weight': 700 },
-            `${String(sm.code || 'SUB').toUpperCase()}${smOngoing ? ' · 🧭 ONGOING' : ''}`,
+            `${String(sm.code || say('sub')).toUpperCase()}${smOngoing ? ` · ${say('ongoing')}` : ''}`,
           ),
         );
         g.appendChild(
@@ -721,7 +728,7 @@
         svgEl(
           'text',
           { x: cx, y: themeY + 15, 'text-anchor': 'middle', fill: 'var(--mm-muted)', 'font-size': 11 },
-          `${col.items.length} goal${col.items.length === 1 ? '' : 's'}`,
+          say('goalCount', { count: col.items.length }),
         ),
       );
       nodesG.appendChild(thG);
@@ -1276,7 +1283,7 @@
         const b = mk(
           'button',
           'mm-icon-btn' + (mapState.activeLens === lid ? ' active' : ''),
-          `${L.icon || '🕸'} ${L.short || lid}`,
+          `${L.icon || '🕸'} ${L.short || dataName(lid)}`,
         );
         b.type = 'button';
         if (gapN) {

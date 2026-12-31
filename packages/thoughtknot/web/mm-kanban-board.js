@@ -69,6 +69,7 @@
     fullScreen: '⤢ Full Screen',
     untitled: 'Untitled',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   /** Its label is asked for on each draw, so it follows a change of language. */
   const named = (id, word, more) => ({
@@ -444,7 +445,7 @@
         : ['medium', 'p2'].includes(pLow)
           ? 'warn'
           : '';
-      top.appendChild(mk('span', 'mm-badge' + (pTone ? ' ' + pTone : ''), cardItem.priority));
+      top.appendChild(mk('span', 'mm-badge' + (pTone ? ' ' + pTone : ''), choiceName(cardItem.priority)));
     }
     if (cardItem.linkCount > 0) {
       top.appendChild(mk('span', 'mm-badge', '🔗 ' + cardItem.linkCount));

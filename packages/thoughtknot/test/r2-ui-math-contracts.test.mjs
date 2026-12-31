@@ -17,7 +17,7 @@ import { diffCalendarDays } from '../src/mission-derived-math.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { draftMissionFromResearch } from '../src/mission-generator.mjs';
 import { getTypeDef } from '../src/type-registry.mjs';
-import '../web/words.js';
+import '../web/known-names.js';
 
 const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 const WEB_DIR = path.join(PKG_DIR, 'web');

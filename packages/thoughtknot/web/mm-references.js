@@ -2,6 +2,7 @@
 // Zero innerHTML; plain-language cards, filter bar, usage backlinks, inline capture, and citation linking.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmReferences', {
+    pdfs: 'PDFs',
     titleEG: 'Title (e.g. Oct Bank Statement)',
     bankStatement: 'Bank Statement',
     email: 'Email',
@@ -455,7 +456,7 @@
     for (const [key, lbl] of [
       ['all', say('allTypes')],
       ['email', say('emails')],
-      ['pdf', 'PDFs'],
+      ['pdf', say('pdfs')],
       ['statement', say('statements')],
       ['invoice', say('invoicesTax')],
     ]) {

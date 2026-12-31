@@ -8,6 +8,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import { windowPass, withWindowPass } from '../src/app-window.mjs';
 import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
+import { useRegion } from '../web/region.js';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
@@ -893,6 +894,53 @@ test('both apps ask for the language settings, each in its own way', async () =>
   win.__tkStudioUpdate(makeFixtureSnapshot());
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.ok(tools.includes('thoughtknot_app_language'));
+});
+
+test('another language changes the top bar and the text of the page at once, in both apps', async (t) => {
+  t.after(() => useRegion({}));
+  const isMarked = (el) => assert.match(el.textContent, /\[.*[áéíóúý].*\]/, el.id);
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const status = { records: [], region: {}, privateVault: { initialised: false, unlocked: false } };
+  const answer = async () => ({ ok: true, status: 200, json: async () => status });
+  const links = [];
+  const { byId } = await bootWebApp(indexHtml, answer, {
+    first: answer,
+    language: { connect: async (link) => links.push(link) },
+  });
+  assert.equal(byId.get('btn-auth').textContent, '🚪 Sign Out');
+  useRegion({ language: 'en-XA' });
+  links[0].redraw();
+  for (const id of ['btn-auth', 'btn-vault-lock', 'zone-badge', 'btn-undo', 'btn-redo']) isMarked(byId.get(id));
+
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  let settings = null;
+  const pane = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async (name) => ({
+        structuredContent: name === 'thoughtknot_app_language' ? await settings : makeFixtureSnapshot(),
+      }),
+      __tkHostApi: async () => status,
+    },
+  });
+  let answerWith;
+  settings = new Promise((resolve) => (answerWith = resolve));
+  const cancel = makeFakeElement('button');
+  cancel.setAttribute('data-say-title', 'cancel');
+  cancel.setAttribute('title', 'Cancel');
+  const { document: doc } = pane.win;
+  const find = doc.querySelectorAll;
+  doc.querySelectorAll = (q) => (q === '[data-say-title]' ? [cancel] : find.call(doc, q));
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-words-${i}.js` }).runInContext(pane.ctx),
+  );
+  pane.win.__tkStudioUpdate({ ...makeFixtureSnapshot(), sqlcipherConnected: false });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.match(pane.byId.get('btnReview').textContent, /Review/);
+  answerWith({ region: { language: 'en-XA' }, ai: { on: false, zone: false }, note: '' });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  for (const id of ['btnReview', 'btnHistory', 'dbBadge', 'hostAuthBtn', 'settingsVaultMeta', 'status'])
+    isMarked(pane.byId.get(id));
+  assert.match(cancel.getAttribute('title'), /^\[Çáñçél/);
 });
 
 test('a workspace without private notes offers no Private button, in both apps', async () => {

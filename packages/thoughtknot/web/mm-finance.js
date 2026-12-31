@@ -3,6 +3,9 @@
 // Zero hardcoded personal numbers, names, or currency assumptions: 100% driven from snap.derived.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmFinance', {
+    todayLine: '🔒 ACTUALS ABOVE  ·  ▶ TODAY ({month})  ·  🔮 FORECAST BELOW',
+    actual: 'ACTUAL',
+    forecast: 'FORECAST',
     closingOut: '{month}: Closing {closing} · Out {out}',
     cashMonths: 'Monthly Closing Cash Profile ({count} months)',
     outflowMonths: 'Monthly Outflow Profile ({count} months)',
@@ -70,6 +73,7 @@
     contracts2: '{category} contracts',
     contractsRollup: 'Contracts rollup',
   });
+  const { choiceName, dataName } = window.__TK_WORDS__.names;
 
   const finState = {
     scenarioId: 'base',
@@ -231,9 +235,11 @@
       const b = mk(
         'button',
         'mm-icon-btn' + (finState.scenarioId === sc.id ? ' active' : ''),
-        String(sc.label || sc.id)
-          .split('(')[0]
-          .trim(),
+        dataName(
+          String(sc.label || sc.id)
+            .split('(')[0]
+            .trim(),
+        ),
       );
       b.type = 'button';
       b.onclick = () => {
@@ -389,7 +395,7 @@
       if (!insertedPlayhead && r.month > todayM && rows.some((x) => x.month <= todayM)) {
         insertedPlayhead = true;
         const ptr = mk('tr', 'today-divider-row');
-        const ptd = mk('td', '', `🔒 ACTUALS ABOVE  ·  ▶ TODAY (${todayM})  ·  🔮 FORECAST BELOW`);
+        const ptd = mk('td', '', say('todayLine', { month: todayM }));
         ptd.colSpan = colSpan;
         ptr.appendChild(ptd);
         tbody.appendChild(ptr);
@@ -401,7 +407,11 @@
       cM.appendChild(mk('strong', '', `${isOpen ? '▾' : '▸'} ${r.month}`));
       const cT = document.createElement('td');
       cT.appendChild(
-        mk('span', 'mm-badge' + (r.kind === 'actual' ? ' brand' : ''), r.kind === 'actual' ? 'ACTUAL' : 'FORECAST'),
+        mk(
+          'span',
+          'mm-badge' + (r.kind === 'actual' ? ' brand' : ''),
+          say(r.kind === 'actual' ? 'actual' : 'forecast'),
+        ),
       );
       const cIn = mk('td', 'mm-mono', r.cash_in ? '+' + fmtMoney(r.cash_in, currency) : '—');
       cIn.style.color = 'var(--mm-ok)';
@@ -651,8 +661,8 @@
           str.append(
             mk('td', '', `${c.title || c.id} (${c.counterparty || c.vendor || '—'})`),
             mk('td', 'mm-sub', `${c.start_date || '—'} → ${c.end_date || say('ongoing')}`),
-            mk('td', 'mm-sub', terms.cadence || terms.due_rule || '—'),
-            mk('td', 'mm-mono', c.status || 'active'),
+            mk('td', 'mm-sub', choiceName(terms.cadence) || terms.due_rule || '—'),
+            mk('td', 'mm-mono', choiceName(c.status || 'active')),
           );
           stbody.appendChild(str);
         }

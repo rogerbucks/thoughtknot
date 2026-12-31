@@ -87,6 +87,7 @@
     records: '{dataset} records',
     showingFirstMatching: 'Showing first 100 of {count} matching rows.',
   });
+  const { choiceName, dataName } = window.__TK_WORDS__.names;
 
   const gdState = {
     specFilter: 'all', // 'all' | 'required' | 'desired' | 'attention'
@@ -216,9 +217,11 @@
       const cCode = document.createElement('td');
       cCode.appendChild(proofVal(s.id, s.code || s.id));
       const cKind = document.createElement('td');
-      cKind.appendChild(mk('span', 'mm-badge ' + (s.kind === 'required' ? 'risk' : 'brand'), s.kind || 'spec'));
+      cKind.appendChild(
+        mk('span', 'mm-badge ' + (s.kind === 'required' ? 'risk' : 'brand'), choiceName(s.kind || 'spec')),
+      );
       const cSt = document.createElement('td');
-      cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(s.status), s.status || '—'));
+      cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(s.status), choiceName(s.status) || '—'));
       tr.append(
         cCode,
         cKind,
@@ -405,7 +408,7 @@
       for (const d of deps) {
         const tr = document.createElement('tr');
         const cSt = document.createElement('td');
-        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(d.status), d.status || '—'));
+        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(d.status), choiceName(d.status) || '—'));
         tr.append(
           mk('td', '', d.label || d.id),
           mk('td', 'mm-sub', Array.isArray(d.needs) ? d.needs.join(', ') : d.needs || '—'),
@@ -436,7 +439,7 @@
       for (const t of tols) {
         const tr = document.createElement('tr');
         const cSt = document.createElement('td');
-        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(t.status), t.status || '—'));
+        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(t.status), choiceName(t.status) || '—'));
         tr.append(
           mk('td', '', t.dimension || t.id),
           mk('td', 'mm-mono', t.allowed || '—'),
@@ -474,15 +477,15 @@
       for (const g of gates) {
         const tr = document.createElement('tr');
         const cTitle = document.createElement('td');
-        cTitle.appendChild(proofVal(g.id, g.title || g.gate || g.id));
+        cTitle.appendChild(proofVal(g.id, g.title || dataName(g.gate) || g.id));
         const cSt = document.createElement('td');
-        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(g.status), g.status || '—'));
+        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(g.status), choiceName(g.status) || '—'));
         tr.append(
-          mk('td', 'mm-mono', g.stage || '—'),
+          mk('td', 'mm-mono', choiceName(g.stage) || '—'),
           cTitle,
           mk('td', 'mm-mono', g.target_window || g.window || '—'),
           cSt,
-          mk('td', 'mm-sub', g.budget_note || ''),
+          mk('td', 'mm-sub', dataName(g.budget_note) || ''),
           mk('td', 'mm-sub', g.unlocks || ''),
         );
         tbody.appendChild(tr);
@@ -508,9 +511,9 @@
       for (const i of issues) {
         const tr = document.createElement('tr');
         const cSev = document.createElement('td');
-        cSev.appendChild(mk('span', 'mm-badge ' + badgeCls(i.severity), i.severity || '—'));
+        cSev.appendChild(mk('span', 'mm-badge ' + badgeCls(i.severity), choiceName(i.severity) || '—'));
         const cSt = document.createElement('td');
-        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(i.status), i.status || '—'));
+        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(i.status), choiceName(i.status) || '—'));
         tr.append(
           mk('td', '', i.title || i.id),
           cSev,
@@ -545,12 +548,12 @@
           mk('span', 'mm-badge ' + (a.confirmed ? 'ok' : 'warn'), a.confirmed ? say('yes') : say('assumed')),
         );
         tr.append(
-          mk('td', '', a.parameter || a.id),
-          mk('td', 'mm-mono', String(a.base ?? '—')),
-          mk('td', 'mm-mono', String(a.stress ?? '—')),
-          mk('td', 'mm-mono', String(a.lean_mode ?? '—')),
+          mk('td', '', dataName(a.parameter) || a.id),
+          mk('td', 'mm-mono', dataName(String(a.base ?? '—'))),
+          mk('td', 'mm-mono', dataName(String(a.stress ?? '—'))),
+          mk('td', 'mm-mono', dataName(String(a.lean_mode ?? '—'))),
           cC,
-          mk('td', 'mm-sub', a.impact_note || ''),
+          mk('td', 'mm-sub', dataName(a.impact_note) || ''),
         );
         tbody.appendChild(tr);
       }
@@ -577,7 +580,7 @@
         const cN = document.createElement('td');
         cN.appendChild(proofVal(p.id, p.name || p.id));
         const cSt = document.createElement('td');
-        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(p.status), p.status || 'active'));
+        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(p.status), choiceName(p.status || 'active')));
         tr.append(
           cN,
           mk('td', 'mm-sub', p.relationship || '—'),

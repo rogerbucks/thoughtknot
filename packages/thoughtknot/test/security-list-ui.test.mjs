@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { setImmediate } from 'node:timers';
 import vm from 'node:vm';
-import '../web/words.js';
+import '../web/known-names.js';
 
 const WEB = path.resolve(import.meta.dirname, '..', 'web');
 

@@ -177,6 +177,7 @@
     keysJK:
       'Keys: j/k move · x select · a accept · w working 30d · s snooze 3d · d dismiss · o/Enter preview · e open · u undo',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
   /** Where an item came from is a name in the code, and it groups the items. This is how it is shown. */
   const SOURCE_WORDS = {
     signal: 'fromSignal',
@@ -1865,7 +1866,7 @@
     );
     const badges = mk('div', 'mm-icon-group');
     badges.appendChild(mk('span', 'mm-badge brand', say('routineItems', { count: bundle.count })));
-    badges.appendChild(mk('span', 'mm-badge', bundle.priority));
+    badges.appendChild(mk('span', 'mm-badge', choiceName(bundle.priority)));
     if (bundle.hasNudge) badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', say('repeatSnooze')));
     summary.appendChild(badges);
     summary.onclick = () => {
@@ -2070,7 +2071,9 @@
       row.style.marginBottom = '6px';
       const rh = mk('div', 'tk-pub-block-head');
       rh.appendChild(mk('strong', '', '📡 ' + String(f.title || f.name || f.id || say('signal'))));
-      rh.appendChild(mk('span', 'mm-badge ' + badgeTone(f.status || 'dismissed'), String(f.status || 'dismissed')));
+      rh.appendChild(
+        mk('span', 'mm-badge ' + badgeTone(f.status || 'dismissed'), choiceName(String(f.status || 'dismissed'))),
+      );
       row.appendChild(rh);
       row.onclick = () => onOpenRecord && onOpenRecord('feeds', f);
       wrap.appendChild(row);
@@ -2081,7 +2084,7 @@
       row.style.marginBottom = '6px';
       const rh = mk('div', 'tk-pub-block-head');
       rh.appendChild(mk('strong', '', (NOTE_ICON[c.kind] || 'ℹ') + ' ' + (c.itemId || say('general'))));
-      rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status || 'resolved'), c.status || 'resolved'));
+      rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status || 'resolved'), choiceName(c.status || 'resolved')));
       row.appendChild(rh);
       row.onclick = () => onOpenRecord && onOpenRecord('comments', c);
       wrap.appendChild(row);
