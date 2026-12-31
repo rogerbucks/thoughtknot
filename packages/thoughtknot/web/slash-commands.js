@@ -320,12 +320,16 @@ export function createSlashPalette({ doc = globalThis.document, hostEl, onExecut
   panel.className = 'tk-slash-palette';
   panel.hidden = true;
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', say('name'));
 
   const input = doc.createElement('input');
   input.type = 'search';
   input.className = 'tk-slash-input';
-  input.placeholder = say('type', { examples: '/grid, /calm, /span 2x1, /freeze' });
+  // Again each time it opens, because the user can choose another language.
+  const name = () => {
+    panel.setAttribute('aria-label', say('name'));
+    input.placeholder = say('type', { examples: '/grid, /calm, /span 2x1, /freeze' });
+  };
+  name();
   panel.appendChild(input);
 
   const list = doc.createElement('ul');
@@ -359,6 +363,7 @@ export function createSlashPalette({ doc = globalThis.document, hostEl, onExecut
   }
 
   function open(initialQuery = '/') {
+    name();
     panel.hidden = false;
     input.value = initialQuery;
     activeIdx = 0;

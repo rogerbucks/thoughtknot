@@ -8,6 +8,29 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('publisherPage', {
   empty: 'Nothing is laid out on this page yet. Everything you have written is in Notes.',
+  emptyCurated: 'No resolved blocks on this curated page yet.',
+  store: 'Store',
+  item: 'Item',
+  trustOrStatus: 'Trust / Status',
+  private: 'Private dependency — open in Local PWA',
+  inkPoints: { one: 'Canvas Ink ({count} pt)', other: 'Canvas Ink ({count} pts)' },
+  inkStrokes: { one: 'Canvas Ink ({count} stroke)', other: 'Canvas Ink ({count} strokes)' },
+  goals: 'Mission Goals ({number})',
+  title: 'Title',
+  trust: 'Trust',
+  status: 'Status',
+  risks: 'Open Risks & Research Questions ({number})',
+  type: 'Type',
+  summary: 'Summary',
+  trustOrPriority: 'Trust / Priority',
+  risk: 'Risk',
+  question: 'Question',
+});
+const sayPreset = wordsFor('publisherPresets', {
+  'tufte-doc': 'Tufte Doc (Margin Notes)',
+  'magazine-brief': '2-Col Magazine Brief',
+  'dashboard-grid': 'Executive Dashboard Grid',
+  'freeform-canvas': 'Freeform Ink Canvas',
 });
 
 function el(tag, className, text) {
@@ -20,10 +43,10 @@ function el(tag, className, text) {
 const NOTE_BADGE = { note: 'ℹ', action: '⚡', proposal: '✎' };
 
 export const PRESET_DEFS = Object.freeze({
-  'tufte-doc': { preset_id: 'tufte-doc', name: 'Tufte Doc (Margin Notes)', margin_rail: true },
-  'magazine-brief': { preset_id: 'magazine-brief', name: '2-Col Magazine Brief', margin_rail: false },
-  'dashboard-grid': { preset_id: 'dashboard-grid', name: 'Executive Dashboard Grid', margin_rail: false },
-  'freeform-canvas': { preset_id: 'freeform-canvas', name: 'Freeform Ink Canvas', margin_rail: false },
+  'tufte-doc': { preset_id: 'tufte-doc', margin_rail: true },
+  'magazine-brief': { preset_id: 'magazine-brief', margin_rail: false },
+  'dashboard-grid': { preset_id: 'dashboard-grid', margin_rail: false },
+  'freeform-canvas': { preset_id: 'freeform-canvas', margin_rail: false },
 });
 
 function evaluateLiveListQuery(queryStr, recordsByStore = {}) {
@@ -175,7 +198,7 @@ export function buildCuratedPublisherModel({
         store: 'livelists',
         record: ll,
         title: ll.title || ll.query || elId,
-        columns: ['Store', 'Item', 'Trust / Status'],
+        columns: [say('store'), say('item'), say('trustOrStatus')],
         rows: matches.map(({ store: st, record: r }) => [
           st,
           r.title || r.name || r.question || r.term || r.id,
@@ -199,9 +222,7 @@ export function buildCuratedPublisherModel({
     const marginNotes = (Array.isArray(annotations) ? annotations : []).filter(
       (a) => a && (!a.store || a.store === store) && (a.itemId === elId || a.itemId === rec.id),
     );
-    const privateStub = rec.private_ref_id
-      ? { private_ref_id: rec.private_ref_id, label: 'Private dependency — open in Local PWA' }
-      : null;
+    const privateStub = rec.private_ref_id ? { private_ref_id: rec.private_ref_id, label: say('private') } : null;
 
     if (inferred === 'ink') {
       blocks.push({
@@ -212,7 +233,7 @@ export function buildCuratedPublisherModel({
         kind: 'ink',
         store,
         record: rec,
-        title: rec.name || rec.title || `Canvas Ink (${rec.pts.length} pts)`,
+        title: rec.name || rec.title || say('inkPoints', { count: rec.pts.length }),
         strokes: [rec],
         span,
         wrap,
@@ -287,7 +308,7 @@ export function buildLivePublisherModel({
     blocks.push({
       id: 'blk-ink',
       kind: 'ink',
-      title: `Canvas Ink (${inkStrokes.length} strokes)`,
+      title: say('inkStrokes', { count: inkStrokes.length }),
       strokes: inkStrokes,
       span: isMag ? 'float-right' : isDash ? 'half' : 'full',
       wrap: isMag ? 'around' : 'break',
@@ -318,8 +339,8 @@ export function buildLivePublisherModel({
     blocks.push({
       id: 'blk-goals',
       kind: 'table',
-      title: `Mission Goals (${goals.length})`,
-      columns: ['Title', 'Trust', 'Status'],
+      title: say('goals', { number: goals.length }),
+      columns: [say('title'), say('trust'), say('status')],
       rows: goals.map((g) => [
         g.title || g.name || g.id,
         g.trust_status || 'not checked',
@@ -336,11 +357,11 @@ export function buildLivePublisherModel({
     blocks.push({
       id: 'blk-risks-q',
       kind: 'table',
-      title: `Open Risks & Research Questions (${risks.length + questions.length})`,
-      columns: ['Type', 'Summary', 'Trust / Priority'],
+      title: say('risks', { number: risks.length + questions.length }),
+      columns: [say('type'), say('summary'), say('trustOrPriority')],
       rows: [
-        ...risks.map((r) => ['Risk', r.title || r.id, r.trust_status || r.severity || 'open']),
-        ...questions.map((q) => ['Question', q.question || q.id, q.priority || 'medium']),
+        ...risks.map((r) => [say('risk'), r.title || r.id, r.trust_status || r.severity || 'open']),
+        ...questions.map((q) => [say('question'), q.question || q.id, q.priority || 'medium']),
       ],
       span: 'full',
       wrap: 'break',
@@ -390,8 +411,8 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
 
   const header = el('div', 'tk-pub-header');
   const headingText = model.isCurated
-    ? `${model.title || model.pageId} — ${model.preset.name}`
-    : `${model.title || model.topic} — ${model.preset.name}`;
+    ? `${model.title || model.pageId} — ${sayPreset(model.preset.preset_id)}`
+    : `${model.title || model.topic} — ${sayPreset(model.preset.preset_id)}`;
   header.appendChild(el('h2', 'tk-pub-title', headingText));
   if (model.isCurated && model.summary) {
     header.appendChild(renderMarkdownBody(document, model.summary, 'tk-pub-summary'));
@@ -400,7 +421,7 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
 
   const flow = el('div', 'tk-pub-flow');
   if (model.blocks.length === 0) {
-    flow.appendChild(el('p', 'muted', model.isCurated ? 'No resolved blocks on this curated page yet.' : say('empty')));
+    flow.appendChild(el('p', 'muted', say(model.isCurated ? 'emptyCurated' : 'empty')));
   }
 
   let lastSection = null;
@@ -452,7 +473,7 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
     } else {
       if (blk.body) card.appendChild(renderMarkdownBody(document, blk.body, 'tk-pub-prose'));
       if (blk.privateStub) {
-        card.appendChild(el('div', 'tk-pub-private-stub', '🔒 Private dependency — open in Local PWA'));
+        card.appendChild(el('div', 'tk-pub-private-stub', `🔒 ${say('private')}`));
       }
       if (onSelectRecord && blk.record) {
         card.addEventListener('click', (ev) => {
