@@ -14,10 +14,11 @@ const MAX_WORDS = 20_000;
 const TOO_LONG = 'A highlight can be on 20,000 letters at most.';
 const placeName = (place) => (place ? `${place.part}:${place.start}-${place.end}` : '');
 /** A drawing on words moves with them as a highlight does, but only the highlight button leaves it alone. */
-const markOf = ({ id, color, place, drawing, comment, box }) => ({
+const markOf = ({ id, color, place, drawing, comment, plan, box }) => ({
   ...{ id, color, start: place.start, end: place.end },
   ...(drawing ? { drawing, box } : {}),
   ...(comment ? { comment } : {}),
+  ...(plan ? { plan } : {}),
 });
 
 /** What the server has of the highlights in these words: which version of each, and where. */
@@ -85,7 +86,7 @@ export function startMarks(ctx, edit, tried = null) {
 export function paintMarks(ctx, edit) {
   const { doc, back, box, marks } = edit;
   const text = box.value;
-  const all = marks.list().filter((one) => !one.drawing && isOpenComment(ctx.local, one));
+  const all = marks.list().filter((one) => !one.drawing && !one.plan && isOpenComment(ctx.local, one));
   all.sort((a, b) => a.end - a.start - (b.end - b.start));
   const edges = [...new Set([0, text.length, ...all.flatMap((one) => [one.start, one.end])])].sort((a, b) => a - b);
   back.textContent = '';
@@ -131,12 +132,12 @@ export function marksToSave(edit, words) {
   edit.refused = fits.length < now.length ? TOO_LONG : '';
   const add = [];
   const change = [];
-  for (const { id, start, end, color, drawing, comment } of fits) {
+  for (const { id, start, end, color, drawing, comment, plan } of fits) {
     const one = { id, part, start, end, words: words.slice(start, end) };
     const was = kept.get(id);
     // Its lines went with it, so a drawing that was removed comes back with Undo of the note, and not here. The same
     // goes for the place of a comment.
-    if (!was && (drawing || comment)) continue;
+    if (!was && (drawing || comment || plan)) continue;
     if (!was) add.push({ ...one, color });
     else if (words !== saved || was.at !== placeName(one)) change.push({ ...one, seen: was.seen });
   }

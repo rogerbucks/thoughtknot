@@ -122,3 +122,57 @@ test('the list has every open to-do of notes that are there, and none from a pri
   assert.equal(out.result.structuredContent.ok, true);
   assert.doesNotMatch(JSON.stringify(out), /behind the lock/);
 });
+
+const plan = (fx, words, api = fx.api) => {
+  const node = fx.repo.getNode('diary');
+  const { at } = toDosIn(JSON.parse(node.content_json).note).find((one) => one.words === words);
+  const body = { node_id: 'diary', expected_rev: node.rev, part: 'note', at, words };
+  return api(`${HERE}/to-dos/plan`, { method: 'POST', body });
+};
+const statusOf = (fx, id) => JSON.parse(fx.repo.getNode(id).content_json).status;
+const setStatus = (fx, id, status, by = USER) => {
+  const node = fx.repo.getNode(id);
+  return fx.repo.updateNode(id, node.rev, { content_json: { ...JSON.parse(node.content_json), status } }, by);
+};
+
+test('Plan this makes a Now record, and from then on a tick on either one is on both', async (t) => {
+  const fx = await start(t);
+  const before = fx.repo.getNode('diary');
+  const { id } = await plan(fx, 'prune');
+  assert.deepEqual(fx.repo.getNode('diary'), before, 'the note stays as it was, with its check');
+  assert.deepEqual([fx.repo.getNode(id).title, statusOf(fx, id)], ['prune', 'open']);
+  const { notes } = await fx.api(`${HERE}/to-dos`);
+  assert.equal(notes[0].to_dos[0].is_planned, true);
+  await assert.rejects(plan(fx, 'prune'), /in Now already/);
+  fx.save(`New first line.\n\n${TEXT}`);
+  fx.save(`New first line.\n\n${TEXT.replace('[ ] prune', '[x] prune')}`);
+  assert.equal(statusOf(fx, id), 'done');
+  setStatus(fx, id, 'in_progress');
+  assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
+  setStatus(fx, id, 'done');
+  assert.match(fx.repo.getNode('diary').content_json, /\[x\] prune/);
+});
+
+test('a record that is finished leaves the check of the note, and an assistant can not finish it', async (t) => {
+  const fx = await start(t);
+  const { id } = await plan(fx, 'prune');
+  assert.throws(() => setStatus(fx, id, 'done', AI), /only you can tick/);
+  assert.equal(statusOf(fx, id), 'open', 'nothing of it was saved');
+  setStatus(fx, id, 'done');
+  assert.equal(fx.repo.getNode('diary').trust_status, 'official');
+  await assert.rejects(plan(fx, 'water', fx.assistant), /Privileged/);
+});
+
+test('one step of Undo takes a tick off the to-do and its record', async (t) => {
+  const fx = await start(t);
+  const by = 'by=device-of-the-mac';
+  const { id } = await plan(fx, 'prune');
+  const patch = { content_json: { note: TEXT.replace('[ ] prune', '[x] prune') } };
+  const body = { expected_rev: fx.repo.getNode('diary').rev, patch };
+  await fx.api(`${HERE}/nodes/diary?${by}`, { method: 'PATCH', body });
+  assert.equal(statusOf(fx, id), 'done');
+  const { undo } = await fx.api(`${HERE}/steps?${by}`);
+  await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step: undo.step } });
+  assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
+  assert.equal(statusOf(fx, id), 'open');
+});

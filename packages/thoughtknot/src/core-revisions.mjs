@@ -304,7 +304,8 @@ export function purgeNodes(db, nodeIds, log) {
   purgeRows(
     'spans',
     `node_id ${IN_IDS} OR json_extract(locator_json, '$.ink.drawing') ${IN_IDS}
-      OR json_extract(locator_json, '$.comment.comment') ${IN_IDS}`,
+      OR json_extract(locator_json, '$.comment.comment') ${IN_IDS}
+      OR json_extract(locator_json, '$.plan.plan') ${IN_IDS}`,
   );
   run(`DELETE FROM node_blobs WHERE node_id ${IN_IDS}`);
   run(`DELETE FROM node_goals WHERE node_id ${IN_IDS}`);

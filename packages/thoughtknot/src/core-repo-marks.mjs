@@ -3,7 +3,8 @@
 // alone. The text itself holds no sign of a highlight.
 //
 // A drawing round some words keeps them the same way, under `ink` in the place of `mark` (#3382). It has no colour here,
-// because its lines have their own, and `drawing` says which one it is. A comment on words does too, under `comment` (#3453).
+// because its lines have their own, and `drawing` says which one it is. A comment on words does too, under `comment` (#3453),
+// and so does the Now record of a to-do, under `plan` (#3452).
 import crypto from 'node:crypto';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { softDeleteEdge, softDeleteInkStroke } from './core-repo-crud.mjs';
@@ -25,7 +26,7 @@ const AROUND = 48;
 const NEEDED = 8;
 const LIVE_MARKS = `SELECT * FROM spans WHERE deleted_at IS NULL AND span_type = 'text_block_range'
   AND (json_type(locator_json, '$.mark') = 'object' OR json_type(locator_json, '$.ink') = 'object'
-    OR json_type(locator_json, '$.comment') = 'object')`;
+    OR json_type(locator_json, '$.comment') = 'object' OR json_type(locator_json, '$.plan') = 'object')`;
 
 const ID = /^[\w-]{8,80}$/;
 
@@ -118,9 +119,9 @@ function boxOf(box) {
  * Works out all that is kept of a place, from the text itself. `words` is what the user saw there. `of` names the
  * drawing or the comment that the place is for, and nothing for a highlight.
  */
-function placeIn(parts, { part, start, end, words, color, box }, { drawing, comment } = {}) {
+function placeIn(parts, { part, start, end, words, color, box }, { drawing, comment, plan } = {}) {
   const text = parts.get(String(part));
-  const kind = drawing ? 'ink' : comment ? 'comment' : 'mark';
+  const kind = drawing ? 'ink' : comment ? 'comment' : plan ? 'plan' : 'mark';
   if (kind === 'mark' && !MARK_COLORS.includes(color))
     throw new Refusal('schema', `color must be one of ${MARK_COLORS.join(', ')}.`);
   if (text === undefined) throw new Refusal('conflict', 'These words are no longer in the note.');
@@ -146,15 +147,15 @@ function placeIn(parts, { part, start, end, words, color, box }, { drawing, comm
       words: found,
       before: text.slice(isCut(text, from) ? from + 1 : from, start),
       after: text.slice(end, isCut(text, to) ? to - 1 : to),
-      ...(drawing ? { drawing, ...boxOf(box) } : comment ? { comment } : { color }),
+      ...(drawing ? { drawing, ...boxOf(box) } : comment ? { comment } : plan ? { plan } : { color }),
     },
   });
 }
 
 /** What is kept of the words that a highlight, a drawing or a comment is on. */
 const markOf = (row) => {
-  const { mark, ink, comment } = JSON.parse(row.locator_json);
-  return mark ?? ink ?? comment;
+  const { mark, ink, comment, plan } = JSON.parse(row.locator_json);
+  return mark ?? ink ?? comment ?? plan;
 };
 
 const isThere = (db, id) => Boolean(db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id));
@@ -165,9 +166,10 @@ const hasLines = (db, id) =>
 
 /** Highlights, drawings and the places of comments are read together, and go to the screen apart. */
 const apart = (db, all) => ({
-  marks: all.filter((one) => !one.drawing && !one.comment),
+  marks: all.filter((one) => !one.drawing && !one.comment && !one.plan),
   drawings: all.filter((one) => one.drawing && hasLines(db, one.drawing)),
   comments: all.filter((one) => one.comment && isThere(db, one.comment)),
+  plans: all.filter((one) => one.plan && isThere(db, one.plan)),
 });
 
 /** Changes whenever the highlight does, so that a screen with an old copy can't write over a newer one. */
@@ -179,11 +181,11 @@ const seenOf = (row) => crypto.createHash('sha256').update(row.locator_json).dig
  */
 function shown(row, parts) {
   const mark = markOf(row);
-  const { words, color, drawing, comment, box } = mark;
+  const { words, color, drawing, comment, plan, box } = mark;
   const place = findMark(mark, parts);
   const { locked } = parts;
   if (!place && (locked.has(mark.part) || [...locked.values()].some((text) => text.includes(words)))) return [];
-  const own = drawing ? { drawing, ...(box ? { box } : {}) } : comment ? { comment } : { color };
+  const own = drawing ? { drawing, ...(box ? { box } : {}) } : comment ? { comment } : plan ? { plan } : { color };
   return [{ id: row.span_id, node_id: row.node_id, words, ...own, place, seen: seenOf(row) }];
 }
 
@@ -288,12 +290,29 @@ function needsDrawing(db, { id, drawing }, nodeId) {
   if (taken.get(drawing, id)) throw new Refusal('conflict', 'This drawing is on some words already.');
 }
 
-/** Keeps the words that a new comment is on. The comment itself is a record of its own. */
-export function placeComment(joined, node, { id, place }, ctx) {
-  const locator = placeIn(partsOf(node, joined.studioDb.privacyTier), place, { comment: id });
+/** Keeps the words that a new comment, or the Now record of a to-do, is on. `of` names that record. */
+export function placeRecord(joined, node, { place, of }, ctx) {
+  const locator = placeIn(partsOf(node, joined.studioDb.privacyTier), place, of);
+  const [id] = Object.values(of);
   const row = { span_id: `on-${id}`, node_id: node.id, span_type: 'text_block_range', locator_json: locator };
   createSpanRecord(joined.studioDb, row, ctx);
 }
+
+/** The to-dos of a note that have a Now record, with where each one is in the words of the note. */
+export function plansIn(db, node, privacyTier) {
+  const rows = db
+    .prepare(`${LIVE_MARKS} AND node_id = ? AND json_type(locator_json, '$.plan') = 'object'`)
+    .all(node.id);
+  if (rows.length === 0) return [];
+  const parts = partsOf(node, privacyTier);
+  return rows.map((row) => ({ id: markOf(row).plan, place: findMark(markOf(row), parts) }));
+}
+
+/** The notes that hold the to-do of this Now record. */
+export const notesOfPlan = (db, id) =>
+  db
+    .prepare(`SELECT DISTINCT node_id FROM (${LIVE_MARKS}) WHERE json_extract(locator_json, '$.plan.plan') = ?`)
+    .all(id);
 
 /**
  * Adds, changes and removes the highlights of one note, together with new words for it if there are any. All of it is
@@ -330,8 +349,8 @@ export function saveMarks(repo, body, rawCtx) {
     }
     for (const one of moved) {
       const row = rowOf(one);
-      const { color, drawing, comment, box } = markOf(row);
-      const locator = placeIn(parts, { ...one, color: one.color ?? color, box }, { drawing, comment });
+      const { color, drawing, comment, plan, box } = markOf(row);
+      const locator = placeIn(parts, { ...one, color: one.color ?? color, box }, { drawing, comment, plan });
       if (locator !== canonicalJson(JSON.parse(row.locator_json))) {
         change(db, ctx, row, { locator_json: locator }, 'update');
       }

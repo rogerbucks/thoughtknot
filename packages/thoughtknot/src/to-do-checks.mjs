@@ -3,6 +3,7 @@
 import { readLines, seenIn } from '../web/note-screen-words-read.js';
 import { sameColumn } from './checked-records.mjs';
 import { toDoComments } from './core-repo-comments.mjs';
+import { plansIn } from './core-repo-marks.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const FIELDS = ['note', 'text', 'summary', 'body'];
@@ -38,7 +39,7 @@ export function toDosIn(text) {
 const isWords = (block) => WORD_BLOCKS.has(block?.type) && typeof block.text === 'string';
 
 /** The content with each text replaced by what `change` makes of it. */
-function withTexts(content, change) {
+export function withTexts(content, change) {
   const next = { ...content };
   for (const name of FIELDS) if (typeof next[name] === 'string') next[name] = change(next[name]);
   if (Array.isArray(next.blocks)) {
@@ -87,7 +88,7 @@ export function refuseTicks(existing, updates) {
 }
 
 /** The words of a note that may be shown, by their part. A block marked private in a research note is left out. */
-function openTexts({ content_json: raw }, privacyTier) {
+export function openTexts({ content_json: raw }, privacyTier) {
   const content = parse(raw);
   const blocks = Array.isArray(content.blocks) ? content.blocks : [];
   const isLocked = (block) => privacyTier !== 'tier1_private' && PRIVATE.test(String(block.privacy_tier || ''));
@@ -112,13 +113,18 @@ export function listToDos({ db, privacyTier }) {
       AND (instr(content_json, '[ ]') > 0 OR id IN (SELECT value FROM json_each(?)))
       ORDER BY updated_at DESC, id`,
   );
+  const isLive = db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL');
   const out = [];
   let count = 0;
-  for (const row of rows.iterate(JSON.stringify([...inComments.keys()]))) {
+  for (const row of rows.all(JSON.stringify([...inComments.keys()]))) {
+    const plans = plansIn(db, row, privacyTier).filter(({ id }) => isLive.get(id));
     const inWords = openTexts(row, privacyTier).flatMap(([part, text]) =>
       toDosIn(text)
         .filter((one) => !one.isDone && one.words)
-        .map(({ at, words }) => ({ part, at, words })),
+        .map(({ at, words, start, end }) => {
+          const isPlanned = plans.some(({ place: p }) => p?.part === part && p.start < end && p.end > start);
+          return { part, at, words, ...(isPlanned ? { is_planned: true } : {}) };
+        }),
     );
     const open = [...inWords, ...(inComments.get(row.id) ?? [])];
     if (open.length > 0) out.push({ id: row.id, title: row.title, to_dos: open });

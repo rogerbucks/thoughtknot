@@ -37,6 +37,7 @@ import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { followPlans } from './core-repo-plans.mjs';
 import { differsInTicksOnly, refuseTicks } from './to-do-checks.mjs';
 
 const NODE_EDITABLE = NODE_EDITABLE_FIELDS;
@@ -257,6 +258,7 @@ export class CoreRepository {
         verifiedAt: isOfficial ? next.verified_at : null,
         coalesceWindowMs: isOfficial ? 0 : ctx.coalesceWindowMs,
       });
+      followPlans(this, db, { before: existing, after: next }, ctx);
       return db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
     }).result;
   }

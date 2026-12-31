@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { placeComment } from './core-repo-marks.mjs';
+import { placeRecord } from './core-repo-marks.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -93,7 +93,7 @@ export function addComment(repo, input, rawCtx) {
       },
       ctx,
     );
-    if (place && !first) placeComment(joined, node, { id, place }, ctx);
+    if (place && !first) placeRecord(joined, node, { place, of: { comment: id } }, ctx);
     return shown(row);
   }).result;
 }

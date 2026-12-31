@@ -15,12 +15,13 @@ const REST_MS = 150;
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 /** Highlights, and drawings and comments on words, which move with them in the same way. */
 export const allMarksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
-export const marksOf = (local, id) => allMarksOf(local, id).filter((one) => !one.drawing && !one.comment);
+export const marksOf = (local, id) => allMarksOf(local, id).filter((one) => !one.drawing && !one.comment && !one.plan);
 /** The lists that the server sends, as one. The words of a comment have a look of their own (#3453). */
-export const bothOf = ({ marks, drawings, comments }) => [
+export const bothOf = ({ marks, drawings, comments, plans }) => [
   ...(marks || []),
   ...(drawings || []),
   ...(comments || []).map((one) => ({ ...one, color: 'comment' })),
+  ...(plans || []),
 ];
 export const markBy = (local, id) => (id && (local.marks ?? []).find((one) => one.id === id)) || null;
 const textOf = (local, { node_id: id, place }) => readWords(nodeOf(local, id), place.part);
@@ -164,7 +165,10 @@ function listed(ctx, node) {
   const inside = node.id === local.activeContainerId ? itemsIn(local, node.id) : [];
   const theirs = inside.filter((id) => ctx.canEditWords(nodeOf(local, id))).flatMap((id) => allMarksOf(local, id));
   const isToPlace = (mark) => mark.drawing && !mark.place;
-  return [...own.filter((mark) => !mark.comment && (!mark.drawing || !mark.place)), ...theirs.filter(isToPlace)];
+  return [
+    ...own.filter((mark) => !mark.comment && !mark.plan && (!mark.drawing || !mark.place)),
+    ...theirs.filter(isToPlace),
+  ];
 }
 
 /** Everything that is shown in a note, also in the notes in it. */
@@ -238,7 +242,7 @@ export function drawAllMarks(ctx, done, more) {
     done.add(el);
     const { words: part } = el.dataset;
     const id = el.closest(ITEM)?.dataset.nodeId;
-    const isSeen = (mark) => !mark.drawing && isOpenComment(local, mark);
+    const isSeen = (mark) => !mark.drawing && !mark.plan && isOpenComment(local, mark);
     const its = allMarksOf(local, id).filter(
       (mark) => isSeen(mark) && mark.place?.part === part && isThere(local, mark),
     );

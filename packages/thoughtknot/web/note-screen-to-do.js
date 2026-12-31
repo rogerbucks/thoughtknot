@@ -20,6 +20,11 @@ const say = wordsFor('to-do', {
   loading: 'Getting the list.',
   none: 'Nothing is waiting.',
   open: { one: '{count} thing to do.', other: '{count} things to do.' },
+  isPlanned: 'Added to Now. Ticking either one ticks both.',
+  notPlanned: 'That could not be planned: {why}',
+  plan: 'Plan this',
+  planIt: 'Plan this: {words}',
+  planned: 'in Now',
   show: 'Open {title}',
   untitled: 'Untitled',
 });
@@ -70,13 +75,24 @@ const placeOf = (el) => ({
 });
 
 /** Makes the boxes that are drawn work, where the user may change the words. */
+const isAt = (box) => (line) => line.kind === 'task' && line.signs.at(-1).from + 1 === Number(box.dataset.at);
+
 export function offerTicks(ctx) {
   const { local, ui } = ctx;
+  const plans = (local.marks ?? []).filter((one) => one.plan && one.place);
   for (const box of ui.treeHost.querySelectorAll?.('[data-words] .tk-md-check') || []) {
     const { id, part } = placeOf(box);
     const canTick = Boolean(part) && box.dataset.at !== undefined && ctx.canEditWords(nodeOf(local, id));
     box.disabled = !canTick;
     box.classList.toggle('is-open', canTick);
+    const li = box.parentElement;
+    const isPlanned = plans.some(({ node_id: on, place }) => {
+      const [line] =
+        on === id && place.part === part ? readLines(readWords(nodeOf(local, id), part)).filter(isAt(box)) : [];
+      return line && place.start < line.to && place.end > line.start;
+    });
+    li.querySelector('.tk-to-do-kind')?.remove();
+    if (isPlanned) li.append(mk(ctx.doc, 'span', 'tk-to-do-kind', say('planned')));
   }
   const { ticked } = local;
   if (!ticked) return;
@@ -110,6 +126,22 @@ export function bindToDos(ctx) {
   });
 }
 
+/** Makes a Now record of a to-do. From then on the two are always both done, or both not. */
+async function plan(ctx, note, { part, at, words }) {
+  const { screen } = ctx;
+  try {
+    const { rev } = nodeOf(ctx.local, note.id);
+    const body = { node_id: note.id, expected_rev: rev, part, at, words };
+    await ctx.asStep(() => ctx.userApi()(`${ctx.coreBase()}/to-dos/plan`, { method: 'POST', body }));
+    ctx.setStatus(say('isPlanned'));
+  } catch (err) {
+    ctx.setStatus(say('notPlanned', { why: err.message }));
+  }
+  await ctx.loadStage();
+  await ctx.onChecked?.().catch(() => {});
+  await openToDos(ctx, screen);
+}
+
 function rowOf(ctx, screen, note, one) {
   const { doc, local } = ctx;
   const row = mk(doc, 'li', 'tk-to-do-row');
@@ -127,8 +159,15 @@ function rowOf(ctx, screen, note, one) {
   const words = mk(doc, 'span', '', one.words);
   words.setAttribute('dir', 'auto');
   label.append(box, words);
-  if (one.comment) label.append(mk(doc, 'span', 'tk-to-do-kind', say('comment')));
   row.append(label);
+  if (one.comment || one.is_planned)
+    row.append(mk(doc, 'span', 'tk-to-do-kind', say(one.comment ? 'comment' : 'planned')));
+  else if (ctx.canEditWords(nodeOf(local, note.id))) {
+    const key = `plan-${note.id}-${one.part}-${one.at}`;
+    row.append(
+      barButton(doc, { key, label: say('planIt', one), text: say('plan'), run: () => void plan(ctx, note, one) }),
+    );
+  }
   return row;
 }
 

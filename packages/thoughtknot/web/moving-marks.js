@@ -5,8 +5,8 @@
 const MAX_DIFFERENT = 2000;
 /** How many changes can be undone to exactly what was. The first text always can. */
 const MAX_STATES = 1000;
-/** A drawing and a comment move with the words too, but the highlight button leaves them alone. */
-const isKept = (one) => Boolean(one.drawing || one.comment);
+/** A drawing, a comment and the Now record of a to-do move with the words too, but the highlight button leaves them alone. */
+const isKept = (one) => Boolean(one.drawing || one.comment || one.plan);
 const isBlank = (text) => !text.trim();
 const isCut = (text, at) => at > 0 && /[\uD800-\uDBFF]/.test(text[at - 1]) && /[\uDC00-\uDFFF]/.test(text[at] ?? '');
 

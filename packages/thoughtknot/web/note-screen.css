@@ -1600,6 +1600,17 @@
   text-align: start;
 }
 
+.tk-to-do-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-to-do-row > .tk-to-do-words {
+  flex: 1;
+  min-width: 0;
+}
+
 .tk-to-do-list {
   margin: 0;
   padding: 0;

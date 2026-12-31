@@ -1,0 +1,65 @@
+// Requirements: container_layouts
+// The comments panel, the pins, and Still to do, on the real screen with the real routes (#3452, #3453).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { openRealScreen as open } from './note-screen-fixture.mjs';
+
+const HERE = '/api/core/research';
+const pause = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function start(t, options) {
+  const fx = await open(t, 'garden', options);
+  fx.repo.updateNode('diary', 1, { content_json: { note: 'Turn the soil.\n\n- [ ] prune' } });
+  const add = (body) =>
+    fx.api(`${HERE}/comments`, { method: 'POST', body: { node_id: 'diary', body: 'How deep?', ...body } });
+  const show = async () => {
+    await fx.ws.load();
+    await pause();
+  };
+  return { ...fx, add, show };
+}
+
+test('an item with an open comment has a pin, and none once it is resolved', async (t) => {
+  const fx = await start(t);
+  const { comment } = await fx.add();
+  await fx.show();
+  assert.equal(fx.byKey('pin-diary').getAttribute('aria-label'), '1 open comment');
+  await fx.api(`${HERE}/comments/${comment.id}`, { method: 'PATCH', body: { is_open: false } });
+  await fx.show();
+  assert.equal(fx.byKey('pin-diary'), undefined);
+});
+
+test("an assistant's window can answer and resolve, but not reword or delete what the user wrote", async (t) => {
+  const fx = await start(t, { assistant: true });
+  const { comment } = await fx.add();
+  await fx.show();
+  fx.byKey('pin-diary').onclick({ stopPropagation() {} });
+  await pause();
+  for (const key of ['settle', 'answer']) assert.ok(fx.byKey(`${key}-${comment.id}`), key);
+  for (const key of ['change', 'remove']) assert.equal(fx.byKey(`${key}-${comment.id}`), undefined, key);
+});
+
+test('Still to do lists to-dos and comments, and offers to plan only to the user', async (t) => {
+  for (const assistant of [false, true]) {
+    const fx = await start(t, { assistant });
+    await fx.add({ is_to_do: true });
+    await fx.show();
+    await fx.byKey('more').onclick({ stopPropagation() {} });
+    await fx.byKey('more-to-do').onclick({ stopPropagation() {} });
+    await pause(60);
+    const rows = fx.all().filter((el) => el.classList.contains('tk-to-do-row'));
+    assert.deepEqual(
+      rows.map(
+        (el) =>
+          fx
+            .words(el)
+            .replace(/\s*undefined\s*/g, ' ')
+            .trim()
+            .split(/\s{2,}/)[0],
+      ),
+      ['prune', 'How deep? comment'],
+    );
+    const plan = fx.all().filter((el) => el.dataset.k?.startsWith('plan-'));
+    assert.equal(plan.length, assistant ? 0 : 1);
+  }
+});
