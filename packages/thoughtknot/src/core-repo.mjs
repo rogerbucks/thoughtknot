@@ -29,6 +29,7 @@ import {
   computeFieldDiffs,
   nowUtcZ,
   sha256Canonical,
+  toJsonStr,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
 import { keepComment, keepFromBin } from './core-repo-comments.mjs';
@@ -39,6 +40,7 @@ import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBloc
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { keepClashes, onTopOf } from './core-repo-several.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';
+import { refuseMark } from './marked-private.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { followPlans } from './core-repo-plans.mjs';
@@ -49,12 +51,6 @@ const NODE_EDITABLE = NODE_EDITABLE_FIELDS;
 /** Ticking a to-do is not a change of what the user checked (#3452). */
 const sameButTicks = (name, before, after) =>
   sameColumn(name, before, after) || (name === 'content_json' && differsInTicksOnly(before, after));
-
-function toJsonStr(val, fallback = '{}') {
-  if (val === undefined) return fallback;
-  if (val === null) return null;
-  return typeof val === 'string' ? val : canonicalJson(val);
-}
 
 export class CoreRepository {
   constructor(studioDb) {
@@ -78,6 +74,10 @@ export class CoreRepository {
     };
   }
 
+  _refuseMark(next, before) {
+    if (this.privacyTier !== 'tier1_private') refuseMark(next, before);
+  }
+
   createNode(input, rawCtx = {}) {
     const ctx = this._ctx(rawCtx);
     const id = input.id || `node-${crypto.randomUUID()}`;
@@ -91,6 +91,7 @@ export class CoreRepository {
     const contentJson = toJsonStr(input.content_json, '{}');
     assertLensNoData(input.role, contentJson);
     validateContentMediaBlocks(contentJson, this.privacyTier, validateMediaBlocks);
+    this._refuseMark([{ privacy_tier: input.privacy_tier }, contentJson, input.properties_json]);
 
     const row = {
       id,
@@ -228,6 +229,10 @@ export class CoreRepository {
       assertLensNoData(existing.role, updates.content_json);
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
+    this._refuseMark(
+      [updates.content_json, updates.properties_json],
+      [existing.content_json, existing.properties_json],
+    );
     keepOrigin(existing, updates);
     keepComment(this.studioDb.db, existing, updates, ctx);
     if (ctx.actorKind !== 'human') refuseTicks(existing, updates);

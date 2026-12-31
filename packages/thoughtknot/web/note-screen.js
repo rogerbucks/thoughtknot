@@ -18,7 +18,7 @@ import { followItem, placeItemBar } from './note-screen-item.js';
 import { commentPin } from './note-screen-comments.js';
 import { openToDos } from './note-screen-to-do.js';
 import { bindWork } from './note-screen-bind.js';
-import { renderCheckBox } from './note-screen-check.js';
+import { renderCheckBox, toggleInTable } from './note-screen-check.js';
 import {
   barButton,
   createPanels,
@@ -135,6 +135,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   };
   const canHoldHere = () => [canHoldItems, (n) => canTakeItems(ctx, n)].some((can) => can(screen.lastView?.activeNode));
   Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
+  // A table asks for this here, because it can't import what draws the note that it is in.
+  ctx.toggleRow = (node) => toggleInTable(ctx, node);
   screen.zoom = createZoom(ctx, screen);
   // The one on show, because a phone has its own.
   const finders = () => [...(hostEl.querySelectorAll?.('[data-k="search"], [data-k="p-search"]') ?? [])];

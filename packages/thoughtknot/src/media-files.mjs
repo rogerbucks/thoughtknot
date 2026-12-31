@@ -115,6 +115,19 @@ export function assertFits(kind, size) {
   throw new Refusal('too_big', `${NAMES[kind]} can be up to ${most} MB. This one is ${Math.ceil(size / MB)} MB.`);
 }
 
+/** The item that this same file made before, when the page sends it again because the answer got lost, or null. */
+export function keptBefore({ store, zone, repo }, id, buf) {
+  const node = id ? repo.getNode(id) : null;
+  if (!node) return null;
+  const { original } = JSON.parse(node.representations || '{}');
+  const was = isStoredFileRel(original) ? readStoredFile(store, zone, original) : null;
+  if (!was?.equals(buf)) {
+    throw new Refusal('conflict', 'Another item has the id that was sent with this file.');
+  }
+  if (node.deleted_at) throw new Refusal('conflict', 'This file was stored before, and is in the Bin now.');
+  return node;
+}
+
 /** Keeps a file and makes the item that holds it. Without the item nothing would say that the file is used. */
 export function keepFile(vault, { buf, name, said, topic, context = null, id, properties }, ctx) {
   if (buf.length === 0) throw new Refusal('schema', 'The file is empty.');

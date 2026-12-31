@@ -80,7 +80,11 @@ export const CONTAINER_MCP_TOOLS = Object.freeze([
         summary: { type: 'string', description: 'Optional summary text.' },
         note: { type: 'string', description: 'Optional note body text.' },
         reasons: REASONS_SCHEMA,
-        topic: { type: 'string', description: 'Workspace topic id (defaults to "workspace-main").' },
+        topic: {
+          type: 'string',
+          description:
+            'Workspace topic id. Without one, a container that exists stays where it is, and a new one goes in "workspace-main".',
+        },
         default_layout: {
           type: 'string',
           enum: CONTAINER_LAYOUTS,

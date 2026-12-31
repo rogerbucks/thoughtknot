@@ -219,7 +219,8 @@ export async function stopEditing(ctx) {
   const refused = edit.refused && !why ? `A highlight was not saved. ${edit.refused}` : '';
   if (!edit.changed) return void (refused && ctx.setStatus(refused));
   await ctx.onChecked().catch(() => {});
-  if (why) return;
+  // In the other vault there is nothing to undo of it.
+  if (why || ctx.coreBase() !== edit.base) return;
   const lost = edit.wasChecked && nodeOf(local, edit.id)?.trust_status !== 'official';
   showUndoToast({
     doc: ctx.doc,
@@ -464,7 +465,9 @@ export function bindEditing(ctx) {
     const el = drawn.closest(ITEM);
     const id = el?.dataset.nodeId;
     const isOpen = id === local.activeContainerId;
-    if ((!isOpen && local.selectedNodeId !== id) || isFixed(el)) return;
+    // An empty place is there for one thing, so it does not have to be selected first.
+    const isEmpty = drawn.classList.contains('tk-write-here');
+    if ((!isOpen && !isEmpty && local.selectedNodeId !== id) || isFixed(el)) return;
     if (!canEditWords(ctx, nodeOf(local, id)) || String(doc.getSelection?.() ?? '')) return;
     const at = spotOf(doc, drawn, ev);
     const part = drawn.dataset.words;

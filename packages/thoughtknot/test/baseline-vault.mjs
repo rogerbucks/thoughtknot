@@ -68,6 +68,8 @@ export function openVault(t, name = 'vault') {
     return place.state === 'gone' ? 'gone' : [place.node.title, ...place.items.map((one) => one.node.title)].join(', ');
   };
   return {
+    vaultRoot,
+    coordinator,
     rpc,
     db,
     repo,

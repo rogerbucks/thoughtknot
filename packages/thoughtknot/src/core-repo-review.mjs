@@ -10,6 +10,7 @@ import { canTakeBack, describeEntry, rowsOfEntry, wasUndone } from './core-repo-
 import { readRow } from './core-repo-undo-rows.mjs';
 import { undoStep } from './core-repo-undo.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { writersOfReasons } from './core-repo-reasons.mjs';
 import { reasonsIn } from './reasons.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
@@ -175,8 +176,9 @@ export function listReview(studioDb) {
   const order = (a, b) => a.weight - b.weight || a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
   const cards = all.sort(order).map(({ weight, ...card }) => ({ ...card, is_small: weight === 4 }));
   const changes = cards.slice(0, MOST).map((card) => {
-    const reasons = reasonsIn(readRow(db, 'nodes', card.note.id)?.content_json);
-    return { ...card, note: { ...card.note, reasons } };
+    const node = readRow(db, 'nodes', card.note.id);
+    const reasons = reasonsIn(node?.content_json);
+    return { ...card, note: { ...card.note, reasons, writers: writersOfReasons(db, node) } };
   });
   return { count: cards.length, small: cards.filter((one) => one.is_small).length, changes };
 }

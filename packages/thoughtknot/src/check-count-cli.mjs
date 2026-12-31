@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { AppSettingsStore } from './app-settings.mjs';
 import { saysChecked } from './checked-records.mjs';
+import { isMarkedPrivate } from './marked-private.mjs';
 import { resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { Refusal } from './schema.mjs';
 import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
@@ -39,13 +40,14 @@ const mayBeAssistant = (entry) => entry.actor_kind === 'ai' || /^(ai|mcp)/.test(
 
 /** Counts from an open research database. */
 export function countChecks(db) {
-  const out = { notes: 0, checked: 0, copyByAssistant: 0, copyByOther: 0, afterAssistant: 0, noHistory: 0 };
+  const out = { notes: 0, checked: 0, copyByAssistant: 0, copyByOther: 0, afterAssistant: 0, noHistory: 0, marked: 0 };
   const history = db.prepare(
     "SELECT op, source, actor_kind, trust_status, diff_json FROM revisions WHERE table_name = 'nodes' AND record_id = ? ORDER BY rev_id",
   );
   const rows = db.prepare('SELECT id, trust_status, content_json, properties_json FROM nodes WHERE deleted_at IS NULL');
   for (const row of rows.all()) {
     out.notes += 1;
+    if (isMarkedPrivate(row.content_json) || isMarkedPrivate(row.properties_json)) out.marked += 1;
     const isChecked = row.trust_status === 'official';
     if (!isChecked && !copySaysChecked(row.content_json, row.properties_json)) continue;
     const entries = history.all(row.id);
@@ -76,7 +78,8 @@ export function runCheckCount(argv, { env = process.env, homeDir = os.homedir() 
       `B. Not checked, but an assistant may have written a check into them: ${n.copyByAssistant}`,
       `C. Not checked, but an older copy inside says so: ${n.copyByOther}`,
       `D. Checked, with no record of how they were added: ${n.noHistory}`,
-      n.afterAssistant + n.copyByAssistant + n.copyByOther + n.noHistory === 0
+      `E. Marked private, but in the research notes: ${n.marked}`,
+      n.afterAssistant + n.copyByAssistant + n.copyByOther + n.noHistory + n.marked === 0
         ? 'Result: nothing needs a look.'
         : 'Result: some notes need a look.',
     ].join('\n');
