@@ -20,6 +20,7 @@ const blocks = new WeakMap();
 const followers = new WeakMap();
 const spots = new WeakMap();
 const reaches = new WeakMap();
+const led = new WeakMap();
 const rooms = new WeakMap();
 const columned = new WeakMap();
 const rested = new WeakMap();
@@ -153,7 +154,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
  */
 function makeRoom(body) {
   const note = body.parentElement;
-  const all = [...(spots.get(body) ?? []), ...(reaches.get(note) ?? [])];
+  const all = [...(spots.get(body) ?? []), ...(reaches.get(note) ?? []), ...(led.get(note) ?? [])];
   const before = (way) => {
     const least = min(0, ...all.map((box) => box[way]));
     return least < -EDGE ? round(PAD - least) : 0;
@@ -180,4 +181,15 @@ export const roomBefore = (body) => rooms.get(body) ?? [0, 0];
 export function reachOnMap(body, list) {
   reaches.set(body.parentElement, list);
   return makeRoom(body).some((by) => by !== 0);
+}
+
+/** Says how far the lines on a canvas go. True when it had to move for them, and then the drawings follow. */
+export function linesOnMap(body, list) {
+  const note = body.parentElement;
+  // The note was drawn again in the meantime.
+  if (!note) return false;
+  led.set(note, list);
+  const isMoved = makeRoom(body).some((by) => by !== 0);
+  if (isMoved) followers.get(note)?.get('ink')?.();
+  return isMoved;
 }

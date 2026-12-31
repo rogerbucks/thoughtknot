@@ -222,7 +222,7 @@ const type = (fx, words, key = null) => {
 test('the picker knows other words, and Enter takes the first', async (t) => {
   const fx = await openRealScreen(t, 'jobs');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 13);
+  assert.equal(tiles(fx, 'layout-').length, 18);
   type(fx, 'kanban');
   assert.deepEqual(tiles(fx, 'layout-'), ['board']);
   type(fx, 'zebra');
@@ -235,7 +235,7 @@ test('the picker knows other words, and Enter takes the first', async (t) => {
   assert.deepEqual(tiles(fx, 'layout-'), ['table', 'pivot', 'chart']);
   await fx.press('layout');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 13, 'it opens with all of them again');
+  assert.equal(tiles(fx, 'layout-').length, 18, 'it opens with all of them again');
 });
 
 test('the layouts that suit the items come first, with the reason', () => {
@@ -254,7 +254,7 @@ test('the layouts that suit the items come first, with the reason', () => {
     ['calendar', 'dates'],
     ['schedule', 'start and end'],
   ]);
-  assert.deepEqual(suggest(ctx([]), items([{}, {}], ['todo'])), [['board', 'things to do']]);
+  assert.deepEqual(suggest(ctx([]), items([{}, {}], ['todo'])), [['checklist', 'things to do'], ['board', 'things to do']]); // prettier-ignore
   const edges = [[0, 1], [1, 2], [2, 0]].map(([a, b]) => ({ from_id: `n${a}`, to_id: `n${b}` })); // prettier-ignore
   assert.deepEqual(suggest(ctx([], edges), items([{}, {}, {}])), [
     ['spatial', 'links'],
