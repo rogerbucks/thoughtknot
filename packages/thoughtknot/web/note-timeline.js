@@ -75,6 +75,7 @@ function createTimeline(ctx) {
     letGo: null,
     shown: new Map(),
     ink: {},
+    items: {},
     seen: null,
     isHeld: false,
     isAside: false,

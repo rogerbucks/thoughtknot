@@ -73,7 +73,7 @@ export function hiddenInk(local, activeId, items, layoutMode) {
 
 /** Draws the pictures, when the items are all there. */
 export function drawAllPictures(ctx, layoutMode) {
-  ctx.drawings?.offer();
+  if (isShown(ctx.local)) ctx.drawings?.offer();
   drawPictures(ctx, layoutMode, isShown(ctx.local));
 }
 

@@ -315,6 +315,8 @@ export function createInner(ctx, tl, makeSounds) {
         return [...showInk(ctx.ui.stageBody, runOf(one.id).ink, { ...how, cues, parts: one.data.parts, ms: at ?? 0 })];
       });
     },
+    /** The changes of everything inside that shows, each with its own time. */
+    running: (ms) => all.map((one) => ({ cues: one.cues, ms: timeOf(one, ms) })).filter((one) => one.ms !== null),
     /** The looks of everything inside, added to those of the timeline around it. `ms` is null when that one isn't shown. */
     looks(overrides, ms) {
       const sum = new Map(overrides ?? []);

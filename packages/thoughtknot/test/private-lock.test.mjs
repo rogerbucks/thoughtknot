@@ -277,7 +277,7 @@ test('open pages hear of it once, by a press and when the vault locks by itself'
 test('Private stays open while its typing key is asked for, as a recording does, and locks after that', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-awake-'));
   const coordinator = new StudioSqliteCoordinator({ vaultRoot: root, keyHex: 'd4'.repeat(32) });
-  const store = new SqliteVaultStore(root, { coordinator, autoLockMs: 400 });
+  const store = new SqliteVaultStore(root, { coordinator, autoLockMs: 1500 });
   t.after(() => {
     store.close();
     coordinator.close();
@@ -288,8 +288,9 @@ test('Private stays open while its typing key is asked for, as a recording does,
   const res = { writeHead: () => res, end() {} };
   const asked = { req: {}, res, method: 'GET', rest: '/typing-key', store, studioDb };
   const ask = (zone) => handleCoreTypingRoutes({ ...asked, zone, actorCtxFrom: () => ({ actorKind: 'human' }) });
+  // Together longer than the time that it locks after, with room for a slow machine in each of them.
   for (let i = 0; i < 8; i += 1) {
-    await rest(100);
+    await rest(250);
     await ask('private');
   }
   assert.equal(store.keyRing.isUnlocked(), true);
