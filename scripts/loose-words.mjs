@@ -22,7 +22,9 @@ const TAGS = /^(?:a|audio|button|canvas|iframe|img|input|select|summary|svg|text
 /** Whether text reads as words: a capital with small letters, or several words. Class names and selectors don't. */
 export function isWords(text) {
   const words = text.replaceAll(GAP, ' ').replace(/\s+/g, ' ').trim();
-  if (!/\p{Ll}/u.test(words) && words !== 'OK') return false;
+  // Words in capitals are for a person when there are a few of them. One by itself is mostly a name such as SUM.
+  const isLoud = /(?:^|[^\p{L}_-])\p{Lu}{3,}(?:[^\p{L}\p{N}_-]+\p{Lu}{2,})+(?![\p{L}_-])/u.test(words);
+  if (!/\p{Ll}/u.test(words) && words !== 'OK' && !isLoud) return false;
   // An address, a selector, a style, a piece of code or a name such as CustomEvent.
   if (/^(?:https?:|data:|\/(?!\s)|\.\/|#|@|--)|[[{}]|=>|\w\((?!s\))|\w:\w|\w=\w/.test(words)) return false;
   // Keys that are pressed one after the other, such as `g f`.
@@ -37,7 +39,7 @@ export function isWords(text) {
   if (parts.length === 1) {
     if (/^\p{Lu}\p{Ll}+(?:['’-]\p{L}+)*[.…:!?,]*$/u.test(words)) return true;
     // `3 items` are words, and `row 3` and `items-3` are names in the code.
-    return new RegExp(`${GAP}\\s+\\p{Ll}{3,}[.,:]?$`, 'u').test(text);
+    return new RegExp(`${GAP}\\s+\\p{Ll}{3,}[.,:]?$|^\\p{Ll}{4,} ${GAP}$`, 'u').test(text);
   }
   if (parts.every((part) => TAGS.test(part.replace(',', '')))) return false;
   if (parts.some((part) => /^\.?(?:tk|mm|is|has|btn|stage|ui)-/.test(part))) return false;

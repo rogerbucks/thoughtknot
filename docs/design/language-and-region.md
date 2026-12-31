@@ -40,6 +40,9 @@ say('steps', { count: 3 });
   placeholder. The page keeps the English, and `test/page-text.test.mjs` finds a text with no mark.
 - A part that is made once and stays, such as a zoom bar, is named again when the language changes: give `words` as a
   function and call `rename()` on each draw.
+- Names that come with the data, such as a kind of record, a status or a line of a calculation, stay English in the
+  registries and on the server. `web/known-names.js` changes them when they are drawn, and a user's own name stays. A new
+  one goes in that list too: `test/known-names.test.mjs` finds what is missing.
 - `npm run lint` stops words that are not in a list, in every file of `web/` (`scripts/loose-words.mjs`, #3470).
 - Ask for words each time something is drawn, not once when the file loads, because the user can change the language.
 - Words that several screens share, such as "Untitled", are in `web/common-words.js`.

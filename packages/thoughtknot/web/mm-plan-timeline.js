@@ -90,6 +90,7 @@
     inspectRecurringItem: 'Inspect recurring item {title}',
     recurringCadenceCeremonies2: 'Recurring cadence and ceremonies',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   const monthName = (index) => window.__TK_REGION__.region().months('short')[index % 12];
 
@@ -898,7 +899,7 @@
         rowBtn.appendChild(track);
 
         // Right Variance
-        const varEl = mk('span', 'mm-mono', ms.variance_label || ms.status);
+        const varEl = mk('span', 'mm-mono', choiceName(ms.variance_label || ms.status));
         varEl.style.cssText = `text-align:right;color:${barCol};font-weight:700;font-size:11.5px;`;
         rowBtn.appendChild(varEl);
 
@@ -929,7 +930,9 @@
           const r1 = mk('div');
           r1.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:center;';
           r1.appendChild(mk('span', 'mm-badge brand mm-mono', mCode(ms.mission_id)));
-          r1.appendChild(mk('span', 'mm-badge ' + statusBadgeCls(ms.status), ms.variance_label || ms.status));
+          r1.appendChild(
+            mk('span', 'mm-badge ' + statusBadgeCls(ms.status), choiceName(ms.variance_label || ms.status)),
+          );
           hc.appendChild(r1);
           hc.appendChild(mk('strong', '', `${ms.kind === 'firm' ? '◆' : '░'} ${ms.title}`));
           hc.appendChild(
@@ -966,7 +969,9 @@
           drTitle.appendChild(mk('span', 'mm-badge brand mm-mono', mCode(ms.mission_id)));
           drTitle.appendChild(mk('strong', '', ms.title));
           drTop.appendChild(drTitle);
-          drTop.appendChild(mk('span', 'mm-badge ' + statusBadgeCls(ms.status), ms.variance_label || ms.status));
+          drTop.appendChild(
+            mk('span', 'mm-badge ' + statusBadgeCls(ms.status), choiceName(ms.variance_label || ms.status)),
+          );
           dr.appendChild(drTop);
 
           if (ms.note) dr.appendChild(mk('div', '', ms.note));
@@ -1078,7 +1083,7 @@
         const c3 = mk('td', 'mm-mono', `${ms.baseline_start} → ${ms.baseline_end}`);
         const c4 = mk('td', 'mm-mono', ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`);
         const c5 = document.createElement('td');
-        c5.appendChild(mk('span', 'mm-badge ' + statusBadgeCls(ms.status), ms.variance_label || ms.status));
+        c5.appendChild(mk('span', 'mm-badge ' + statusBadgeCls(ms.status), choiceName(ms.variance_label || ms.status)));
         const c6 = document.createElement('td');
         c6.appendChild(buildProgressBar(ms));
         tr.append(c1, c2, c3, c4, c5, c6);
@@ -1169,7 +1174,7 @@
         const c2 = document.createElement('td');
         c2.appendChild(mk('strong', '', r.title || r.id));
         const c3 = document.createElement('td');
-        c3.appendChild(mk('span', 'mm-badge', r.cadence_label || r.cadence || '—'));
+        c3.appendChild(mk('span', 'mm-badge', choiceName(r.cadence_label || r.cadence) || '—'));
         const c4 = mk('td', '', r.owner || '—');
         const c5 = mk('td', 'mm-sub', r.why || r.note || '—');
         tr.append(c1, c2, c3, c4, c5);

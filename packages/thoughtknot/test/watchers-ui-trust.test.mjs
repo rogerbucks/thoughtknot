@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { normaliseWatcherRecord } from '../src/watcher-config.mjs';
-import '../web/words.js';
+import '../web/known-names.js';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 

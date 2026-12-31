@@ -10,7 +10,7 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { LIVE_MISSION_STORES } from '../src/mcp-tools-schema.mjs';
 import { createStudioServer } from '../src/server.mjs';
-import '../web/words.js';
+import '../web/known-names.js';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 

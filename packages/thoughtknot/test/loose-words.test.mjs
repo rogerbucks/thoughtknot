@@ -20,6 +20,13 @@ test('words that a person reads or hears are found outside a word list', () => {
   assert.deepEqual(found("const MODES = [{ id: 'list', label: 'As a list' }];"), ['As a list']);
 });
 
+test('words in capitals are found when there are a few, and a word before a value', () => {
+  assert.deepEqual(found("line.textContent = 'MAKING IT HAPPEN';"), ['MAKING IT HAPPEN']);
+  assert.deepEqual(found('mk("td", "", `🔒 ACTUALS ABOVE · TODAY (${month})`);'), ['🔒 ACTUALS ABOVE · TODAY (…)']);
+  assert.deepEqual(found('mk("span", "", `expires ${date}`);'), ['expires …']);
+  assert.deepEqual(found("sum(['SUM', 'AVERAGE'], 'AES-GCM', 'AU:AUD GB:GBP', 'SHA-256', `row-${n}`);"), []);
+});
+
 test('a sentence built from pieces is found whole, also in the older screens', () => {
   assert.deepEqual(found("mk('span', 'mm-badge', count + ' of ' + total + ' left');"), ['… of … left']);
   assert.deepEqual(found("mk('button', 'mm-icon-btn', isOn ? 'Close' : `Move to ${name}`);"), ['Close', 'Move to …']);

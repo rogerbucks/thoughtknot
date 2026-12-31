@@ -60,6 +60,7 @@
     type: 'Type',
     amount: 'Amount',
   });
+  const { choiceName, dataName } = window.__TK_WORDS__.names;
 
   const fdState = {
     planTab: 'ongoing', // 'ongoing' | 'one_off' | 'variance' | 'assumptions'
@@ -147,7 +148,7 @@
       for (const st of stages) {
         const tr = document.createElement('tr');
         tr.append(
-          mk('td', '', st.label || st.title || st.stage || st.id || '—'),
+          mk('td', '', dataName(st.label) || st.title || st.stage || st.id || '—'),
           mk(
             'td',
             'mm-mono',
@@ -228,10 +229,10 @@
       for (const ln of list) {
         const tr = document.createElement('tr');
         const cSt = document.createElement('td');
-        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(ln.status), ln.status || '—'));
+        cSt.appendChild(mk('span', 'mm-badge ' + badgeCls(ln.status), choiceName(ln.status) || '—'));
         tr.append(
           mk('td', '', ln.name || ln.label || ln.id),
-          mk('td', 'mm-sub', ln.cadence || ln.cost_type || '—'),
+          mk('td', 'mm-sub', choiceName(ln.cadence || ln.cost_type) || '—'),
           mk('td', 'mm-mono', fmtMoney(ln.budget, cur)),
           mk('td', 'mm-mono', fmtMoney(ln.forecast, cur)),
           mk(
@@ -259,7 +260,7 @@
         const tr = document.createElement('tr');
         tr.append(
           mk('td', '', vt.line_name || vt.label || vt.line_id || '—'),
-          mk('td', '', vt.title || vt.status || '—'),
+          mk('td', '', vt.title || choiceName(vt.status) || '—'),
           mk('td', 'mm-mono', fmtMoney(vt.variance, cur)),
           mk('td', 'mm-sub', vt.owner || '—'),
         );
@@ -284,7 +285,7 @@
                   .join(' · ');
           const tr = document.createElement('tr');
           tr.append(
-            mk('td', 'mm-mono', a.key || a.label || a.id || ''),
+            mk('td', 'mm-mono', a.key || dataName(a.label) || a.id || ''),
             mk('td', '', valText),
             mk('td', 'mm-sub', a.source || ''),
           );
