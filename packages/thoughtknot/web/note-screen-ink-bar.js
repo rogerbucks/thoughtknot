@@ -2,7 +2,7 @@
 
 import { copyLink, linkButton } from './note-link.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
+import { INK_COLORS, colorOf, inkDots, markColourName } from './note-screen-ink-dots.js';
 import { inColour, ownColour } from './ink-pens.js';
 import { inkStyleButton } from './note-pens.js';
 import { alignButton } from './note-align.js';
@@ -21,21 +21,36 @@ import {
   whenSaved,
 } from './note-screen-ink-pick.js';
 import { plainWords } from './note-words.js';
+import { wordsFor } from './words.js';
 
-const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
+const say = wordsFor('noteScreenInkBar', {
+  drawingNow: 'Colour of the drawing: {colour}.',
+  dragOverWhat: 'Drag over what should go',
+  done: 'Done',
+  erasePart: 'Erase part of it',
+  fullView: 'Full view',
+  deleteDrawings: 'Delete the drawings',
+  deleteDrawing: 'Delete the drawing',
+  unselect: 'Unselect',
+  selectDrawing: 'Select a drawing',
+  onWords: 'On "{words}"',
+  picture: 'Picture',
+  pictureNumber: 'Picture {number}',
+  lines: { one: '{count} line', other: '{count} lines' },
+});
 
 const recolor = (ctx, name) =>
-  whenSaved(ctx, () => saveEach(ctx, inColour(INK_COLORS[name]), `The drawing is ${name} now.`));
+  whenSaved(ctx, () => saveEach(ctx, inColour(INK_COLORS[name]), say('drawingNow', { colour: markColourName(name) })));
 
 /** The buttons for a selected drawing. */
 export function inkButtons(ctx) {
   const { doc, local } = ctx;
   const { ink } = local;
   if (ink.isRubbing) {
-    const say = mk(doc, 'span', 'tk-hl-say', 'Drag over what should go');
-    say.setAttribute('role', 'status');
+    const status = mk(doc, 'span', 'tk-hl-say', say('dragOverWhat'));
+    status.setAttribute('role', 'status');
     const done = () => ((ink.isRubbing = false), ctx.drawMarks());
-    return [say, barButton(doc, { key: 'ink-rubbed', label: 'Done', text: 'Done', run: done })];
+    return [status, barButton(doc, { key: 'ink-rubbed', label: say('done'), text: say('done'), run: done })];
   }
   if (ink.isAdding) return addingButtons(ctx);
   const now = colorOf(pickedLines(ctx).map(({ id }) => ownColour(rowOf(local, id))));
@@ -48,11 +63,11 @@ export function inkButtons(ctx) {
     : [
         tidyFirst(ctx, openFull),
         splitFirst(ctx, openFull),
-        barButton(doc, { key: 'ink-rub', label: 'Erase part of it', iconName: 'rub', run: rub }),
-        barButton(doc, { key: 'ink-full', label: 'Full view', iconName: 'open', run: () => void openFull(ctx) }),
+        barButton(doc, { key: 'ink-rub', label: say('erasePart'), iconName: 'rub', run: rub }),
+        barButton(doc, { key: 'ink-full', label: say('fullView'), iconName: 'open', run: () => void openFull(ctx) }),
         ...linkButton(ctx, 'ink-link', () => copyLink(ctx, local.activeContainerId, ink.picked)),
       ];
-  const gone = isMany ? 'Delete the drawings' : 'Delete the drawing';
+  const gone = isMany ? say('deleteDrawings') : say('deleteDrawing');
   return [
     ...(isMany ? [countOf(ctx)] : []),
     ...dots,
@@ -63,7 +78,7 @@ export function inkButtons(ctx) {
     barButton(doc, { key: 'ink-delete', label: gone, iconName: 'bin', run: () => remove(ctx) }),
     barButton(doc, {
       key: 'ink-close',
-      label: 'Unselect',
+      label: say('unselect'),
       iconName: 'close',
       run: () => (letGoOfInk(ctx), ctx.drawMarks()),
     }),
@@ -75,7 +90,7 @@ export function inkRows(ctx, body, node) {
   const { local, doc } = ctx;
   const all = drawingsIn(ctx, node);
   if (all.length === 0) return;
-  body.appendChild(menuHeading(doc, 'Select a drawing'));
+  body.appendChild(menuHeading(doc, say('selectDrawing')));
   for (const { id, label } of all) {
     const lines = local.inkStrokes.filter((one) => one.ink_node_id === id && !one.deleted_at).length;
     const pick = async () => {
@@ -83,7 +98,7 @@ export function inkRows(ctx, body, node) {
       await pickInk(ctx, id);
       ctx.ui.inkBox.scrollIntoView?.({ block: 'center' });
     };
-    body.appendChild(menuRow(doc, { key: `ink-pick-${id}`, label, hint: count(lines, 'line'), run: pick }));
+    body.appendChild(menuRow(doc, { key: `ink-pick-${id}`, label, hint: say('lines', { count: lines }), run: pick }));
   }
 }
 
@@ -100,7 +115,10 @@ export function drawingsIn(ctx, node) {
     (id) => linesOn(ctx, id).length > 0,
   );
   return [
-    ...words.map((one) => ({ id: one.drawing, label: `On "${plainWords(one.words, 40)}"` })),
-    ...pictures.map((id, i) => ({ id, label: pictures.length > 1 ? `Picture ${i + 1}` : 'Picture' })),
+    ...words.map((one) => ({ id: one.drawing, label: say('onWords', { words: plainWords(one.words, 40) }) })),
+    ...pictures.map((id, i) => ({
+      id,
+      label: pictures.length > 1 ? say('pictureNumber', { number: i + 1 }) : say('picture'),
+    })),
   ].filter(({ id }) => linesOn(ctx, id).length > 0);
 }

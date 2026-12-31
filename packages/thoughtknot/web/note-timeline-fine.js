@@ -4,7 +4,7 @@
 
 import { boxElOf } from './item-size.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
-import { TINTS, clock, lookAt, makeLook } from './note-timeline-fx.js';
+import { TINTS, clock, lookAt, makeLook, tintName } from './note-timeline-fx.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-timeline-fine', {
@@ -191,9 +191,9 @@ export function renderFine(ctx, tl, item) {
   }
   const size = now.scale ?? 1;
   const sized = (by) => () => set({ scale: Number(Math.min(3, Math.max(0.3, size + by)).toFixed(2)) });
-  const tints = Object.entries(TINTS).map(([key, name]) => {
+  const tints = TINTS.map((key) => {
     const isOn = now.fill === key;
-    const label = say('tint', { colour: name });
+    const label = say('tint', { colour: tintName(key) });
     const b = barButton(doc, {
       key: `tl-tint-${key}`,
       label,

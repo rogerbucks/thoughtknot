@@ -28,7 +28,6 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteFormulaJobs', {
   putField: 'Put in a field',
   addUpWhat: 'Add up what is inside',
-  empty: 'it empty',
   workOutFormula: 'Work it out with a formula',
   onlyYouCan: 'Only you can change this formula, in ThoughtKnot.',
   everyNote: '{name}, on every note',
@@ -75,8 +74,9 @@ export function openFormula(ctx, { nodeId, fieldId, button }) {
       title: field.name,
       example: '[Cost] * 3',
       text: waiting ? formulaShown(waiting, local.fields) : hasFormula(node, field) ? textOf(ctx, node, field) : null,
-      // What was typed over it, in words.
-      isWaiting: waiting && (inWords(field, rawOf(node, field)) || say('empty')),
+      isWaiting: Boolean(waiting),
+      // What was typed over the formula, in words. It can be nothing.
+      typedOver: waiting ? inWords(field, rawOf(node, field)) : '',
       pieces: piecesFor(ctx, [node], field),
       try: (typed) => tryFormula(ctx, node, field, typed),
       save: async (typed) => {

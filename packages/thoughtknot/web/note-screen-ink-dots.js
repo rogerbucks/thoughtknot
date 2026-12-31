@@ -1,6 +1,15 @@
 // The colours of a drawing as buttons, for its bar and its full view (#3382).
 
 import { barButton, mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenInkDots', {
+  yellow: 'Yellow',
+  green: 'Green',
+  blue: 'Blue',
+  pink: 'Pink',
+  orange: 'Orange',
+});
 
 export const INK_COLORS = Object.freeze({
   yellow: '#facc15',
@@ -10,10 +19,13 @@ export const INK_COLORS = Object.freeze({
   orange: '#f97316',
 });
 
+/** The name of a colour of a drawing or a highlight, for the user. */
+export const markColourName = (colour) => say(colour);
+
 /** A button for each colour. `now` is the one it has, or null when it has several. */
 export const inkDots = (doc, { now, run, start = 'ink' }) =>
   Object.entries(INK_COLORS).map(([name, color]) => {
-    const label = `${name[0].toUpperCase()}${name.slice(1)}`;
+    const label = markColourName(name);
     const pressed = now?.toLowerCase() === color;
     const button = barButton(doc, { key: `${start}-${name}`, label, pressed, run: () => pressed || run(name, color) });
     const dot = mk(doc, 'span', 'tk-hl-dot');

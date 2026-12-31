@@ -3,21 +3,57 @@
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { STARTS, UNITS } from './note-timeline-data.js';
 import { PLAYBACK_SPEEDS } from './timeline-engine.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTimelineSettings', {
+  playheadRuns: 'The playhead runs on',
+  plays: 'It plays',
+  sec: 'Seconds',
+  secHint: 'plays straight through',
+  click: 'Clicks',
+  clickHint: 'stops at each moment and waits for you',
+  date: 'Real dates',
+  dateHint: 'shows the note as it stands on any day',
+  bar: 'From the timeline',
+  barHint: 'nothing is shown on the note',
+  press: 'On a click',
+  pressHint: 'a play button stands on the note',
+  timelineTakenOff: 'Timeline taken off.',
+  noteStays: 'the note stays as it is',
+  speed: 'Speed',
+  takeTimelineOff: 'Take the timeline off',
+});
 
 export function fillSettings(ctx, tl) {
   const { doc, screen, local } = ctx;
   const body = screen.body.timeline;
   body.textContent = '';
   if (!tl.data) return;
-  body.append(menuHeading(doc, 'The playhead runs on'));
-  for (const [unit, label, hint] of UNITS) {
+  body.append(menuHeading(doc, say('playheadRuns')));
+  for (const unit of UNITS) {
     const run = () => void tl.change(() => ({ set: { unit } }));
-    body.append(menuRow(doc, { key: `tl-unit-${unit}`, label, hint, checked: tl.data.unit === unit, run }));
+    body.append(
+      menuRow(doc, {
+        key: `tl-unit-${unit}`,
+        label: say(unit),
+        hint: say(`${unit}Hint`),
+        checked: tl.data.unit === unit,
+        run,
+      }),
+    );
   }
-  body.append(menuHeading(doc, 'It plays'));
-  for (const [starts, label, hint] of STARTS) {
+  body.append(menuHeading(doc, say('plays')));
+  for (const starts of STARTS) {
     const run = () => void tl.change(() => ({ set: { starts } }));
-    body.append(menuRow(doc, { key: `tl-starts-${starts}`, label, hint, checked: tl.data.starts === starts, run }));
+    body.append(
+      menuRow(doc, {
+        key: `tl-starts-${starts}`,
+        label: say(starts),
+        hint: say(`${starts}Hint`),
+        checked: tl.data.starts === starts,
+        run,
+      }),
+    );
   }
   const speeds = mk(doc, 'div', 'tk-nm-seg');
   for (const speed of PLAYBACK_SPEEDS) {
@@ -32,12 +68,12 @@ export function fillSettings(ctx, tl) {
   const off = () =>
     screen.run(async () => {
       local.timelineOpen = false;
-      await tl.change((now) => now && { remove: true }, 'Timeline taken off.');
+      await tl.change((now) => now && { remove: true }, say('timelineTakenOff'));
     });
-  const hint = 'the note stays as it is';
+  const hint = say('noteStays');
   body.append(
-    menuHeading(doc, 'Speed'),
+    menuHeading(doc, say('speed')),
     speeds,
-    menuRow(doc, { key: 'tl-remove', label: 'Take the timeline off', hint, run: off }),
+    menuRow(doc, { key: 'tl-remove', label: say('takeTimelineOff'), hint, run: off }),
   );
 }

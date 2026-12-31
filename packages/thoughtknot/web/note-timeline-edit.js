@@ -5,13 +5,69 @@ import { takesIn } from './ink-effect.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { effectsIn, endOf } from './note-timeline-data.js';
 import { aboutPart, linesOfEffect, onPicked, pickedOf, pickLines, renderLines } from './note-ink-parts.js';
-import { EFFECTS, PACES, clock, describeLook, makeEffect, makeLook, nameOfEffect } from './note-timeline-fx.js';
+import {
+  EFFECTS,
+  clock,
+  describeLook,
+  effectDone,
+  effectName,
+  makeEffect,
+  makeLook,
+  nameOfEffect,
+  paceNames,
+} from './note-timeline-fx.js';
 import { renderInkEffect } from './note-ink-effect-edit.js';
 import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
 import { moveCues, moveMoment } from './note-timeline-drag.js';
 import { renderFine } from './note-timeline-fine.js';
 import { renderInnerChoice } from './note-timeline-inner.js';
 import { bindTyping } from './note-timeline-typed.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTimelineEdit', {
+  waiting: {
+    one: '{count} effect waiting for its item to come back',
+    other: '{count} effects waiting for their items to come back',
+  },
+  dragPlayheadTime: 'Drag the playhead to a time',
+  pressItemPage: 'Press an item on the page',
+  chooseWhatDoes: 'Choose what it does',
+  pickItemFrom: 'Or pick an item from a list',
+  pickFromList: 'Or pick from a list',
+  earlier: 'Earlier',
+  later: 'Later',
+  earlierBy: 'Earlier by a tenth of a second',
+  laterBy: 'Later by a tenth of a second',
+  nameMoment: 'Name of this moment',
+  itemShowMoment: 'Item to show at this moment',
+  wholeNote: 'the whole note',
+  shows: 'Shows',
+  momentDeleted: 'Moment deleted.',
+  moment: 'Moment at {time}',
+  deleteMoment: 'Delete this moment',
+  delete: 'Delete',
+  done: 'Done',
+  takenOff: '{name} taken off.',
+  nameAbout: '{name}, {about}',
+  nameAt: '{name} at {time}',
+  takeOff: 'Take off {name} at {time}',
+  copied: 'Copied to {time}.',
+  makeTakeLess: 'Make it take less time',
+  takes: 'takes {seconds} s',
+  makeTakeMore: 'Make it take more time',
+  copyChangePlayhead: 'Copy this change to the playhead',
+  copyPlayhead: 'Copy to playhead',
+  deleteChange: 'Delete this change',
+  changeDeleted: 'Change deleted.',
+  should: 'At {time}, "{title}" should…',
+  setExactLook: 'Set the exact look at this time',
+  fineTune: 'Fine-tune',
+  far: 'So far',
+  everyEffectTaken: 'Every effect of "{title}" taken off.',
+  takeOffEvery: 'Take off every effect of this item',
+  clearAll: 'Clear all',
+});
 
 const NUDGE = 100;
 /** The least that one run of an ink effect takes. */
@@ -67,23 +123,21 @@ export function countWaiting(ctx, { track, cues }) {
 function waitingNote(ctx, tl) {
   const n = countWaiting(ctx, tl.data);
   if (n === 0) return null;
-  const words =
-    n === 1 ? '1 effect waiting for its item to come back' : `${n} effects waiting for their items to come back`;
-  return mk(ctx.doc, 'span', 'tk-tl-hint', words);
+  return mk(ctx.doc, 'span', 'tk-tl-hint', say('waiting', { count: n }));
 }
 
 function renderSteps(ctx, tl) {
   const { doc } = ctx;
   const steps = mk(doc, 'ol', 'tk-tl-steps3');
-  for (const words of ['Drag the playhead to a time', 'Press an item on the page', 'Choose what it does'])
+  for (const words of [say('dragPlayheadTime'), say('pressItemPage'), say('chooseWhatDoes')])
     steps.append(mk(doc, 'li', '', words));
   // Where the user's own tools can't be used, a drawing can't be picked.
   const drawings = ctx.userApi() ? drawingsHere(ctx) : [];
   const items = [...itemsHere(ctx), ...drawings.map((id) => ({ id, title: titleOf(ctx, id) }))];
   const list = select(doc, {
     key: 'tl-pick',
-    label: 'Or pick an item from a list',
-    options: [['', 'Or pick from a list'], ...items.map((n) => [n.id, n.title || 'Untitled'])],
+    label: say('pickItemFrom'),
+    options: [['', say('pickFromList')], ...items.map((n) => [n.id, n.title || untitled()])],
     value: '',
     change: (id) => {
       if (!id) return;
@@ -97,10 +151,10 @@ function renderSteps(ctx, tl) {
 /** Buttons for a little earlier and a little later, for people who can't drag. */
 const nudges = (doc, key, move) =>
   [
-    ['earlier', 'Earlier', -NUDGE],
-    ['later', 'Later', NUDGE],
-  ].map(([id, text, by]) =>
-    barButton(doc, { key: `${key}-${id}`, label: `${text} by a tenth of a second`, text, run: () => void move(by) }),
+    ['earlier', 'earlierBy', -NUDGE],
+    ['later', 'laterBy', NUDGE],
+  ].map(([id, about, by]) =>
+    barButton(doc, { key: `${key}-${id}`, label: say(about), text: say(id), run: () => void move(by) }),
   );
 
 function renderMoment(ctx, tl, moment) {
@@ -112,19 +166,19 @@ function renderMoment(ctx, tl, moment) {
   const name = mk(doc, 'input', 'tk-tl-input');
   name.dataset.k = 'tl-moment-name';
   bindTyping(ctx, tl, name, { what: 'moment', id: moment.id, saved: moment.name });
-  name.setAttribute('aria-label', 'Name of this moment');
+  name.setAttribute('aria-label', say('nameMoment'));
   name.onkeydown = (ev) => {
     if (ev.key === 'Enter') name.blur();
   };
   const items = itemsHere(ctx);
   const see = select(doc, {
     key: 'tl-moment-see',
-    label: 'Item to show at this moment',
-    options: [['', 'the whole note'], ...items.map((n) => [n.id, n.title || 'Untitled'])],
+    label: say('itemShowMoment'),
+    options: [['', say('wholeNote')], ...items.map((n) => [n.id, n.title || untitled()])],
     value: items.some((n) => n.id === moment.see) ? moment.see : '',
     change: (id) => void save({ see: id || null }),
   });
-  const shows = mk(doc, 'label', 'tk-tl-label', 'Shows ');
+  const shows = mk(doc, 'label', 'tk-tl-label', `${say('shows')} `);
   shows.append(see);
   const move = async (by) => {
     await moveMoment(tl, moment.id, by);
@@ -135,27 +189,27 @@ function renderMoment(ctx, tl, moment) {
     tl.picked = null;
     void tl.change(
       ({ moments }) => ({ set: { moments: moments.filter((m) => m.id !== moment.id) } }),
-      'Moment deleted.',
+      say('momentDeleted'),
     );
   };
   return [
     row(
       doc,
-      mk(doc, 'b', '', `Moment at ${clock(moment.at)}`),
+      mk(doc, 'b', '', say('moment', { time: clock(moment.at) })),
       name,
       shows,
       ...nudges(doc, 'tl-moment', move),
       barButton(doc, {
         key: 'tl-moment-delete',
-        label: 'Delete this moment',
-        text: 'Delete',
+        label: say('deleteMoment'),
+        text: say('delete'),
         iconName: 'bin',
         run: remove,
       }),
       barButton(doc, {
         key: 'tl-moment-done',
-        label: 'Done',
-        text: 'Done',
+        label: say('done'),
+        text: say('done'),
         iconName: 'check',
         run: () => tl.pick(null),
       }),
@@ -176,7 +230,7 @@ async function addEffect(ctx, tl, item, name) {
     return { cues: { create }, ...more };
   };
   tl.picked = null;
-  if (!(await tl.change(make, `"${item.title}" ${EFFECTS[name].does} at ${clock(at)}.`))) return;
+  if (!(await tl.change(make, effectDone(name, { title: item.title, time: clock(at) })))) return;
   keepInSight(ctx);
   tl.jump(at);
   tl.play(end);
@@ -189,14 +243,15 @@ const removeEffect = (tl, effect) => {
       const own = effectsIn(now.cues).find((e) => e.id === effect.id);
       return own && { cues: { delete: own.cues.map((c) => ({ id: c.id, expected_rev: c.rev })) } };
     },
-    `${nameOfEffect(effect)} taken off.`,
+    say('takenOff', { name: nameOfEffect(effect) }),
   );
 };
 
 function renderChip(ctx, tl, effect) {
   const { doc } = ctx;
   const about = aboutPart(ctx, effect);
-  const name = `${nameOfEffect(effect)}${about && `, ${about}`}`;
+  const its = nameOfEffect(effect);
+  const name = about ? say('nameAbout', { name: its, about }) : its;
   const chip = mk(doc, 'span', 'tk-tl-chip');
   const isOn = effect.cues.some((c) => c.id === tl.picked?.id);
   const go = () => {
@@ -208,14 +263,14 @@ function renderChip(ctx, tl, effect) {
   chip.append(
     barButton(doc, {
       key: `tl-chip-${effect.id}`,
-      label: `${name} at ${clock(effect.at)}`,
+      label: say('nameAt', { name, time: clock(effect.at) }),
       text: `${clock(effect.at)} ${name}`,
       pressed: isOn,
       run: go,
     }),
     barButton(doc, {
       key: `tl-off-${effect.id}`,
-      label: `Take off ${name} at ${clock(effect.at)}`,
+      label: say('takeOff', { name, time: clock(effect.at) }),
       iconName: 'close',
       run: () => void removeEffect(tl, effect),
     }),
@@ -232,7 +287,7 @@ function renderCue(ctx, tl, effect, cue) {
       return own && { cues: { update: [{ id: own.id, expected_rev: own.rev, patch: next(own) }] } };
     });
   const paces = mk(doc, 'div', 'tk-nm-seg');
-  for (const [easing, label] of cue.duration_ms > 0 && !cue.props.ink ? PACES : []) {
+  for (const [easing, label] of cue.duration_ms > 0 && !cue.props.ink ? paceNames() : []) {
     const run = () => void patch(() => ({ easing }));
     paces.append(menuRow(doc, { key: `tl-pace-${easing}`, label, checked: cue.easing === easing, run }));
   }
@@ -251,31 +306,32 @@ function renderCue(ctx, tl, effect, cue) {
     const fits = Math.min(duration_ms, Math.floor(at / runs));
     const long = props.ink ? Math.max(LEAST_RUN, fits) : fits;
     const own = { ...create[0], easing, duration_ms: long, at_ms: Math.max(0, at - Math.round(long * runs)) };
-    void tl.change(() => ({ cues: { create: [own] } }), `Copied to ${clock(at)}.`);
+    void tl.change(() => ({ cues: { create: [own] } }), say('copied', { time: clock(at) }));
   };
   return row(
     doc,
     mk(doc, 'span', 'tk-tl-label', `${clock(endOf(cue))} ${describeLook(cue.props)}`),
     paces.children.length > 0 && paces,
     cue.duration_ms > 0 &&
-      barButton(doc, { key: 'tl-shorter', label: 'Make it take less time', text: '−', run: () => takes(-NUDGE) }),
-    cue.duration_ms > 0 && mk(doc, 'span', 'tk-tl-label', `takes ${Number((cue.duration_ms / 1000).toFixed(1))} s`),
+      barButton(doc, { key: 'tl-shorter', label: say('makeTakeLess'), text: '−', run: () => takes(-NUDGE) }),
     cue.duration_ms > 0 &&
-      barButton(doc, { key: 'tl-longer', label: 'Make it take more time', text: '+', run: () => takes(NUDGE) }),
+      mk(doc, 'span', 'tk-tl-label', say('takes', { seconds: Number((cue.duration_ms / 1000).toFixed(1)) })),
+    cue.duration_ms > 0 &&
+      barButton(doc, { key: 'tl-longer', label: say('makeTakeMore'), text: '+', run: () => takes(NUDGE) }),
     ...nudges(doc, 'tl-cue', move),
-    barButton(doc, { key: 'tl-copy', label: 'Copy this change to the playhead', text: 'Copy to playhead', run: copy }),
+    barButton(doc, { key: 'tl-copy', label: say('copyChangePlayhead'), text: say('copyPlayhead'), run: copy }),
     effect.cues.length > 1 &&
       barButton(doc, {
         key: 'tl-cue-delete',
-        label: 'Delete this change',
-        text: 'Delete',
+        label: say('deleteChange'),
+        text: say('delete'),
         iconName: 'bin',
         run: () => {
           tl.picked = null;
           void tl.change((now) => {
             const own = now.cues.find((c) => c.id === cue.id);
             return own && { cues: { delete: [{ id: own.id, expected_rev: own.rev }] } };
-          }, 'Change deleted.');
+          }, say('changeDeleted'));
         },
       }),
   );
@@ -286,43 +342,41 @@ const withoutName = ({ fx: _fx, ...look }) => look;
 function renderItem(ctx, tl, item) {
   const { doc } = ctx;
   const own = effectsIn(tl.data.cues).filter((e) => e.target === item.id);
-  const ask = mk(doc, 'b', '', `At ${clock(tl.now())}, "${item.title}" should…`);
+  const ask = mk(doc, 'b', '', say('should', { time: clock(tl.now()), title: item.title }));
   ask.className = 'tk-tl-ask';
   const buttons = mk(doc, 'div', 'tk-tl-choices');
   const hasInk = countLines(ctx, item.id) > 0;
-  for (const [name, effect] of Object.entries(EFFECTS)) {
-    if (effect.needsInk ? !hasInk : item.isInk) continue;
+  for (const [name, { needsInk }] of Object.entries(EFFECTS)) {
+    if (needsInk ? !hasInk : item.isInk) continue;
     const run = () => void addEffect(ctx, tl, item, name);
     buttons.append(
-      barButton(doc, { key: `tl-fx-${name}`, label: effect.name, text: effect.name, cls: 'tk-tl-fx', run }),
+      barButton(doc, { key: `tl-fx-${name}`, label: effectName(name), text: effectName(name), cls: 'tk-tl-fx', run }),
     );
   }
   const fine = () => {
     tl.isFine = !tl.isFine;
     tl.redraw();
   };
-  const label = 'Set the exact look at this time';
+  const label = say('setExactLook');
   // A drawing has no box of its own, so what is for boxes is left out.
-  const tune = { key: 'tl-fine', label, text: 'Fine-tune', iconName: 'options', pressed: tl.isFine, run: fine };
+  const tune = { key: 'tl-fine', label, text: say('fineTune'), iconName: 'options', pressed: tl.isFine, run: fine };
   if (!item.isInk) buttons.append(barButton(doc, tune));
   const lines = item.isInk && renderLines(ctx, item.id);
   const parts = [row(doc, ask, buttons), ...(lines ? [row(doc, lines)] : []), ...renderInnerChoice(ctx, tl, item)];
   if (tl.isFine && !item.isInk) parts.push(renderFine(ctx, tl, item));
   if (own.length > 0) {
     const chips = mk(doc, 'div', 'tk-tl-choices');
-    chips.append(mk(doc, 'span', 'tk-tl-label', 'So far'), ...own.map((effect) => renderChip(ctx, tl, effect)));
+    chips.append(mk(doc, 'span', 'tk-tl-label', say('far')), ...own.map((effect) => renderChip(ctx, tl, effect)));
     const clear = () => {
       tl.picked = null;
       const rows = (now) => now.cues.filter((c) => c.target_node_id === item.id);
       void tl.change(
         (now) => ({ cues: { delete: rows(now).map((c) => ({ id: c.id, expected_rev: c.rev })) } }),
-        `Every effect of "${item.title}" taken off.`,
+        say('everyEffectTaken', { title: item.title }),
       );
     };
     if (own.length > 1)
-      chips.append(
-        barButton(doc, { key: 'tl-clear', label: 'Take off every effect of this item', text: 'Clear all', run: clear }),
-      );
+      chips.append(barButton(doc, { key: 'tl-clear', label: say('takeOffEvery'), text: say('clearAll'), run: clear }));
     parts.push(row(doc, chips));
   }
   for (const effect of own) {

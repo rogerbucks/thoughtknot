@@ -17,21 +17,50 @@ import { copyLink, copyWordsLink, linkButton } from './note-link.js';
 import { free, hold } from './note-screen-hold.js';
 import { drawInkOn, inkIn } from './note-screen-ink.js';
 import { inkButtons } from './note-screen-ink-bar.js';
+import { markColourName } from './note-screen-ink-dots.js';
 import { drawPickedInk } from './note-screen-ink-pick.js';
 import { barButton, isMac, keepFocus, mk, placeBeside, withKeys } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { offerTicks } from './note-screen-to-do.js';
 import { showWays } from './note-way.js';
 import { plainWords } from './note-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenHighlightBar', {
+  startEarlier: 'Start one word earlier',
+  startLater: 'Start one word later',
+  endEarlier: 'End one word earlier',
+  endLater: 'End one word later',
+  drawingRemoved: 'Drawing removed.',
+  highlightRemoved: 'Highlight removed.',
+  removeDrawing: 'Remove the drawing',
+  removeHighlight: 'Remove the highlight',
+  highlightNow: 'Colour of the highlight: {colour}.',
+  done: 'Done',
+  longerShorter: 'Longer or shorter',
+  unselect: 'Unselect',
+  selectWhereBelongs: 'Select where this belongs: "{words}"',
+  placeHere: 'Place it here',
+  placeShort: 'Place here',
+  drawingPlaced: 'Drawing placed.',
+  highlightPlaced: 'Highlight placed.',
+  notNow: 'Not now',
+  highlight: 'Highlight',
+  copyLink: 'Copy link',
+  startHandle: 'Start of the highlight. Left and Right move it.',
+  endHandle: 'End of the highlight. Left and Right move it.',
+  drawing: 'Drawing',
+  selectedWords: 'Selected words',
+});
 
 /** Below the words, the bar leaves room for the handles, or for those of the device. */
 const UNDER = 28;
 const COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange']);
 const STEPS = Object.freeze([
-  ['start', -1, 'Start one word earlier', 'M11 6l-6 6 6 6M5 12h9M19 5v14'],
-  ['start', 1, 'Start one word later', 'M8 6l6 6-6 6M14 12H5M19 5v14'],
-  ['end', -1, 'End one word earlier', 'M16 6l-6 6 6 6M10 12h9M5 5v14'],
-  ['end', 1, 'End one word later', 'M13 6l6 6-6 6M19 12h-9M5 5v14'],
+  ['start', -1, 'startEarlier', 'M11 6l-6 6 6 6M5 12h9M19 5v14'],
+  ['start', 1, 'startLater', 'M8 6l6 6-6 6M14 12H5M19 5v14'],
+  ['end', -1, 'endEarlier', 'M16 6l-6 6 6 6M10 12h9M5 5v14'],
+  ['end', 1, 'endLater', 'M13 6l6 6-6 6M19 12h-9M5 5v14'],
 ]);
 
 const step = (ctx, id, side, by) =>
@@ -52,11 +81,11 @@ function removeButton(ctx, mark) {
         const now = marks.find((one) => one.id === mark.id);
         return now && { remove: [{ id: now.id, seen: now.seen }] };
       },
-      mark.drawing ? 'Drawing removed.' : 'Highlight removed.',
+      mark.drawing ? say('drawingRemoved') : say('highlightRemoved'),
     );
   return barButton(ctx.doc, {
     key: 'hl-remove',
-    label: `Remove the ${mark.drawing ? 'drawing' : 'highlight'}`,
+    label: mark.drawing ? say('removeDrawing') : say('removeHighlight'),
     iconName: 'bin',
     run: remove,
   });
@@ -71,9 +100,9 @@ function colorButtons(ctx, mark) {
         if (!now?.place || now.color === color) return null;
         return { change: [{ id: now.id, seen: now.seen, words: now.words, ...now.place, color }] };
       };
-      return saveMarks(ctx, mark.node_id, make, `The highlight is ${color} now.`);
+      return saveMarks(ctx, mark.node_id, make, say('highlightNow', { colour: markColourName(color) }));
     };
-    const label = `${color[0].toUpperCase()}${color.slice(1)}`;
+    const label = markColourName(color);
     const button = barButton(ctx.doc, { key: `hl-${color}`, label, pressed: mark.color === color, run: paint });
     button.append(mk(ctx.doc, 'span', 'tk-hl-dot'));
     button.dataset.color = color;
@@ -91,58 +120,58 @@ function pickedButtons(ctx, mark) {
   };
   if (hl.isSizing) {
     const words = wordsAround(ctx, mark);
-    const steps = STEPS.map(([side, by, label, path]) => {
+    const steps = STEPS.map(([side, by, key, path]) => {
       const run = () => step(ctx, mark.id, side, by);
-      const button = barButton(doc, { key: `hl-${side}${by}`, label, iconName: 'close', run });
+      const button = barButton(doc, { key: `hl-${side}${by}`, label: say(key), iconName: 'close', run });
       button.querySelector('path')?.setAttribute('d', path);
       button.disabled = !stepBy(words, mark.place, side, by);
       return button;
     });
-    return [...steps, barButton(doc, { key: 'hl-sized', label: 'Done', text: 'Done', run: size(false) })];
+    return [...steps, barButton(doc, { key: 'hl-sized', label: say('done'), text: say('done'), run: size(false) })];
   }
   const isDrawn = shownMark(ctx, mark.id).length > 0;
   return [
     ...colorButtons(ctx, mark),
     ...(isDrawn
-      ? [barButton(doc, { key: 'hl-size', label: 'Longer or shorter', iconName: 'size', run: size(true) })]
+      ? [barButton(doc, { key: 'hl-size', label: say('longerShorter'), iconName: 'size', run: size(true) })]
       : []),
     ...linkButton(ctx, 'hl-link', () => copyLink(ctx, mark.node_id, mark.id)),
     removeButton(ctx, mark),
-    closeButton(ctx, 'Unselect'),
+    closeButton(ctx, say('unselect')),
   ];
 }
 
 function placingButtons(ctx, mark) {
   const { doc, local } = ctx;
   const { chosen } = local.hl;
-  const say = mk(doc, 'span', 'tk-hl-say', `Select where this belongs: "${plainWords(mark.words, 60)}"`);
-  say.setAttribute('role', 'status');
+  const status = mk(doc, 'span', 'tk-hl-say', say('selectWhereBelongs', { words: plainWords(mark.words, 60) }));
+  status.setAttribute('role', 'status');
   const place = barButton(doc, {
     key: 'hl-place',
-    label: 'Place it here',
-    text: 'Place here',
+    label: say('placeHere'),
+    text: say('placeShort'),
     iconName: 'check',
     run: () => {
       const [to] = local.hl.chosen.parts;
       Object.assign(local.hl, { placing: null, chosen: null, picked: mark.drawing ? null : mark.id });
       doc.getSelection?.()?.removeAllRanges();
-      return moveMark(ctx, mark.id, () => to, mark.drawing ? 'Drawing placed.' : 'Highlight placed.');
+      return moveMark(ctx, mark.id, () => to, mark.drawing ? say('drawingPlaced') : say('highlightPlaced'));
     },
   });
   place.disabled = chosen?.id !== mark.node_id;
-  return [say, place, removeButton(ctx, mark), closeButton(ctx, 'Not now')];
+  return [status, place, removeButton(ctx, mark), closeButton(ctx, say('notNow'))];
 }
 
 function chosenButtons(ctx) {
   const { doc, local } = ctx;
   const node = local.nodes.find((n) => n.id === local.hl.chosen.id);
-  const say = ctx.canComment(node) ? [commentButton(ctx, () => commentOnChosen(ctx))] : [];
-  if (!ctx.canEditWords(node)) return [...say, closeButton(ctx, 'Unselect')];
-  const props = { key: 'hl-make', label: 'Highlight', text: 'Highlight', iconName: 'highlight' };
+  const comment = ctx.canComment(node) ? [commentButton(ctx, () => commentOnChosen(ctx))] : [];
+  if (!ctx.canEditWords(node)) return [...comment, closeButton(ctx, say('unselect'))];
+  const props = { key: 'hl-make', label: say('highlight'), text: say('highlight'), iconName: 'highlight' };
   const make = barButton(doc, { ...props, run: () => highlightChosen(ctx) });
   const keys = isMac() ? '⇧⌘H' : 'Ctrl+Shift+H';
-  const link = linkButton(ctx, 'hl-link', () => copyWordsLink(ctx), 'Copy link');
-  return [withKeys(make, 'Control+Shift+H Meta+Shift+H', keys), ...say, ...link, closeButton(ctx, 'Unselect')];
+  const link = linkButton(ctx, 'hl-link', () => copyWordsLink(ctx), say('copyLink'));
+  return [withKeys(make, 'Control+Shift+H Meta+Shift+H', keys), ...comment, ...link, closeButton(ctx, say('unselect'))];
 }
 
 /** Where one end of some words is on the screen. */
@@ -188,7 +217,7 @@ function makeHandle(ctx, side) {
   handle.type = 'button';
   handle.hidden = true;
   handle.dataset.k = `hl-end-${side}`;
-  handle.setAttribute('aria-label', `${side === 'start' ? 'Start' : 'End'} of the highlight. Left and Right move it.`);
+  handle.setAttribute('aria-label', side === 'start' ? say('startHandle') : say('endHandle'));
   let drag = null;
   const show = ({ start, end }) => {
     const [a, b] = [spotAt(drag.body, start), spotAt(drag.body, end)];
@@ -295,7 +324,10 @@ function draw(ctx, done) {
     ui.markBar.append(...buttons);
   });
   ui.markBar.hidden = buttons.length === 0;
-  ui.markBar.setAttribute('aria-label', isInk ? 'Drawing' : hl.chosen && !isOpen ? 'Selected words' : 'Highlight');
+  ui.markBar.setAttribute(
+    'aria-label',
+    isInk ? say('drawing') : hl.chosen && !isOpen ? say('selectedWords') : say('highlight'),
+  );
   hostEl.classList?.toggle('has-mark', buttons.length > 0);
   // On a phone a message goes above the bar, however many rows that has.
   hostEl.style.setProperty?.('--note-mark-bar', `${ui.markBar.offsetHeight || 74}px`);
