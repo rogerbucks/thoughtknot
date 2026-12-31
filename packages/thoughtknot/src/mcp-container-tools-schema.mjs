@@ -12,6 +12,7 @@ export const CONTAINER_LAYOUTS = Object.freeze([
   'board',
   'calendar',
   'schedule',
+  'hierarchy',
 ]);
 export const CONTAINER_CHROME = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);

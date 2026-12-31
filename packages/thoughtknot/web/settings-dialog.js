@@ -382,9 +382,9 @@
       tagSearchable(problems, {
         tabId: 'appearance',
         section: 'Help',
-        label: 'Copy problem report',
-        hint: 'Copy what went wrong, to send to whoever helps you',
-        keywords: 'bug error fault crash broken log support troubleshoot fix',
+        label: 'Check my app, and copy problem report',
+        hint: 'Test that everything works, or copy what went wrong',
+        keywords: 'health test status backup bug error fault crash broken log support troubleshoot fix',
       });
       hostEl.append(problems);
     }

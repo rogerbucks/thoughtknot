@@ -7,7 +7,7 @@ import { monthFor, monthOf, renderCalendarLayout, renderScheduleLayout } from '.
 import { makeField } from './note-field-add.js';
 import { fieldsFor, hasFormula, rawOf } from './note-fields-data.js';
 import { counted, setAllOnMany } from './note-many.js';
-import { itemsIn, optionsOf, saveOptions, setOptions } from './note-options.js';
+import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-options.js';
 import { menuHeading, menuRow } from './note-screen-menus.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -144,7 +144,7 @@ export function renderDates(ctx, note, { mode, items: places }, nodesById) {
   const data = { items, today: today(), has: dates.start !== null };
   if (mode === 'schedule') {
     // By their dates, unless the note is sorted. Those on one day keep the order of the note.
-    const isSorted = optionsOf(ctx, note.id).sort.length > 0;
+    const isSorted = sortOf(ctx, note.id).length > 0;
     if (!isSorted) data.items = [...items].sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity) || 0);
     return renderScheduleLayout(doc, data, { callbacks });
   }

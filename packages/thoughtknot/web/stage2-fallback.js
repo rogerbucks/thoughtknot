@@ -70,6 +70,7 @@ export function createStage2LocalState() {
     monthIn: new Map(),
     datesIn: new Map(),
     lookFor: new Map(),
+    treeItems: new Map(),
     foldedGroups: new Set(),
     wantEmbed: null,
     formulaDrafts: new Map(),

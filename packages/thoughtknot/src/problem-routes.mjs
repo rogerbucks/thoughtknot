@@ -13,7 +13,11 @@ export function answerFault({ req, res, method, err, isSignedIn, problems }) {
   sendJson(res, 500, { code: 'internal', error: faultText(shown), ...(shown ? { problem: shown } : {}) });
 }
 
-export async function handleProblemRoutes({ req, res, method, pathname, url, problems }) {
+export async function handleProblemRoutes({ req, res, method, pathname, url, problems, checkApp }) {
+  if (pathname === '/api/host/check' && method === 'POST') {
+    sendJson(res, 200, await checkApp());
+    return true;
+  }
   if (pathname !== '/api/host/problems') return false;
   if (method === 'GET') {
     const number = Number(url.searchParams.get('number')) || null;

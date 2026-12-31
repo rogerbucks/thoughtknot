@@ -199,7 +199,7 @@
 /* The words keep their room at the end of the line, and the bar stays on its day. */
 .tk-sch-time > .tk-slot {
   --tk-start: calc(var(--tk-at) * 1cqi);
-  --tk-shown: min(var(--tk-start), 100cqi - var(--tk-label));
+  --tk-shown: max(0px, min(var(--tk-start), 100cqi - var(--tk-label)));
 
   position: relative;
   margin-block: 0 4px;
