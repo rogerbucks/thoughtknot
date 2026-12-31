@@ -26,7 +26,11 @@ export function runCli(releaseDir, args, env) {
 }
 
 function copyAndCheck(releaseDir, vault, setDir, env, withoutSpaces) {
-  const made = runCli(releaseDir, ['--once', '--vault', vault, '--backup-dir', setDir], env);
+  const made = runCli(releaseDir, ['--once', '--vault', vault, '--backup-dir', setDir], {
+    ...env,
+    // This copy can be deleted again, so the app must not take it for the last good one.
+    THOUGHTKNOT_BACKUP_SET: '1',
+  });
   if (!made.results) throw new Error(made.summary);
   const snapshots = [];
   for (const [name, result] of Object.entries(made.results)) {
@@ -50,11 +54,12 @@ function copyAndCheck(releaseDir, vault, setDir, env, withoutSpaces) {
     const checked = runCli(releaseDir, ['verify', '--from', snapshot], env);
     if (!checked.ok || !checked.verified) throw new Error(`the copy did not pass its check. ${checked.summary}`);
   }
+  const inSpaces = (what) => (made.spaces ?? []).reduce((sum, one) => sum + (one[what] || 0), 0);
   return {
     vault,
     snapshots,
-    missingFiles: made.results.research?.missingStoredFiles?.length || 0,
-    unsealedFiles: made.results.private?.unsealedFilesSkipped || 0,
+    missingFiles: (made.results.research?.missingStoredFiles?.length || 0) + inSpaces('missingFiles'),
+    unsealedFiles: (made.results.private?.unsealedFilesSkipped || 0) + inSpaces('unsealedFiles'),
   };
 }
 

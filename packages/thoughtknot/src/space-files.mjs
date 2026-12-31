@@ -36,6 +36,17 @@ export function resolveSpacesRoot(homeDir = os.homedir()) {
   return path.join(homeDir, '.thoughtknot', 'spaces');
 }
 
+/** The folder that a path really means, through links, and with the letters as the disk has them. It may not be there yet. */
+export function realPlace(dir) {
+  const full = path.resolve(dir);
+  try {
+    return fs.realpathSync.native(full);
+  } catch {
+    const parent = path.dirname(full);
+    return parent === full ? full : path.join(realPlace(parent), path.basename(full));
+  }
+}
+
 export function spacePaths(root) {
   return {
     root,

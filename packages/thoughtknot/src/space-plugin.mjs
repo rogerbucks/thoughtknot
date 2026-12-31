@@ -2,14 +2,13 @@
 // other assistants (space-router.mjs). Without a list the plugin works as before, on the one folder with notes.
 // It opens a workspace only for reading and saving notes: it never makes one, updates its format or writes the list.
 import fs from 'node:fs';
-import path from 'node:path';
 import { AppSettingsStore } from './app-settings.mjs';
 import { isWindowPass } from './app-window.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
 import { settingsForNew, toolsForNew } from './server-spaces.mjs';
 import { findConnection, spacesFor } from './space-access.mjs';
-import { CODE_KEY } from './space-files.mjs';
+import { CODE_KEY, realPlace } from './space-files.mjs';
 import { appPlaces, readPluginSecret, requireAppKey } from './space-keys.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
 import { checkListNumber, listPath, rootOf } from './space-list.mjs';
@@ -19,14 +18,6 @@ import { StudioSqliteCoordinator, resolveOptionalResearchKeyProvider } from './s
 
 const CLOSE_AFTER_MS = 10 * 60 * 1000;
 const LOOK_EVERY_MS = 1000;
-
-const realPath = (dir) => {
-  try {
-    return fs.realpathSync(dir);
-  } catch {
-    return path.resolve(dir);
-  }
-};
 
 /** The workspaces that the plugin has open, and the door to them. */
 class PluginDoor {
@@ -62,10 +53,10 @@ class PluginDoor {
   find(list, secret) {
     const one = findConnection(list, secret);
     if (!one || !this.named) return one;
-    const named = realPath(this.named);
+    const named = realPlace(this.named);
     const isNamed = (code) => {
       const entry = list.spaces.find((space) => space.code === code);
-      return Boolean(entry) && realPath(rootOf(entry, this.app.spacesRoot)) === named;
+      return Boolean(entry) && realPlace(rootOf(entry, this.app.spacesRoot)) === named;
     };
     return { ...one, spaces: one.spaces.filter(isNamed) };
   }

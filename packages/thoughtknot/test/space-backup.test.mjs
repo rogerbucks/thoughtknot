@@ -12,7 +12,7 @@ import { CoreRepository } from '../src/core-repo.mjs';
 import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
 import { backUpSpaces, keyInside, readBackupNotes, spaceBackupDir } from '../src/space-backup.mjs';
 import { spacePaths, spaceRoot } from '../src/space-files.mjs';
-import { appPlaces } from '../src/space-keys.mjs';
+import { appPlaces, readSpaceKey } from '../src/space-keys.mjs';
 import { changeSpaceState, listPath } from '../src/space-list.mjs';
 import { adoptFirstSpace, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
 import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
@@ -142,13 +142,42 @@ test('one that fails is named, and does not stop or cost the others', (t) => {
 
 test('a backup that holds the notes of another workspace is refused', (t) => {
   const { app, a, b, run } = threeSpaces(t);
-  const done = byCode(run());
-  const [copy] = done[a].snapshots;
+  const [copy] = byCode(run())[a].snapshots;
+  // The key fits, and only the code in the list of files is another one.
+  const appKey = app.keyStore.find();
+  const keyProvider = { getMasterKey: () => readSpaceKey(copy, a, appKey) };
+  assert.ok(verifyVaultBackup(copy, { keyProvider }).deep.integrityOk);
   const file = path.join(copy, 'backup-manifest.json');
   const { manifest_sha256: _old, ...manifest } = JSON.parse(fs.readFileSync(file, 'utf8'));
   manifest.space.code = b;
   fs.writeFileSync(file, JSON.stringify({ ...manifest, manifest_sha256: sha256Canonical(manifest) }));
-  assert.throws(() => verifyVaultBackup(copy, { keyProvider: keyInside(copy, app) }), /another workspace|damaged/);
+  assert.throws(() => verifyVaultBackup(copy, { keyProvider }), /holds the notes of another workspace/);
+});
+
+test('one that was not updated yet is backed up as it is', (t) => {
+  const { app, a, run } = threeSpaces(t);
+  const old = openSpace({ ...app, code: a });
+  old.db.writeImmediate((raw) => raw.exec("UPDATE vault_meta SET value = '1' WHERE key = 'schema_version'"));
+  old.close();
+  assert.throws(() => openSpace({ ...app, code: a, readonly: true }), { code: 'precondition' });
+  assert.equal(byCode(run())[a].state, 'copied');
+});
+
+test('a file that is missing is named, and a link to the first folder is the same folder', (t) => {
+  const { app, vaultRoot, env, a, run } = threeSpaces(t);
+  const space = openSpace({ ...app, code: a });
+  space.db.writeImmediate((raw) =>
+    raw.prepare('UPDATE nodes SET representations = ? WHERE title = ?').run('{"text":"media/gone.txt"}', 'heron'),
+  );
+  space.close();
+  const link = path.join(vaultRoot, '..', 'link');
+  fs.symlinkSync(vaultRoot, link);
+  assert.equal(byCode(run(1, { firstRoot: link }))[a].missingFiles, 1);
+  assert.equal(byCode(run(2))[a].missingFiles, 1, 'also when nothing changed');
+  const made = spawnSync(process.execPath, [CLI, '--once', '--vault', link, '--json'], { env, encoding: 'utf8' });
+  const { status, summary } = JSON.parse(made.stdout);
+  assert.equal(status, 'WARN');
+  assert.match(summary, new RegExp(`Left out: ${a} \\(1 missing file`));
 });
 
 test('the job and the install back up all of them, and the install names one that fails', (t) => {
@@ -164,7 +193,9 @@ test('the job and the install back up all of them, and the install names one tha
   assert.equal(cli('verify', '--from', copy).deep.integrityOk, true);
 
   const options = { vaultRoot, backupDir: path.join(vaultRoot, '..', 'sets'), env };
+  const noted = readBackupNotes(app.configDir);
   const { snapshots } = backupVault(REPO_ROOT, options);
+  assert.deepEqual(readBackupNotes(app.configDir), noted, 'a set of an install can be deleted again');
   assert.deepEqual(
     [a, b].map((code) => snapshots.filter((dir) => dir.includes(code)).length),
     [1, 2],

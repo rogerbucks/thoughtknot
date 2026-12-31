@@ -158,12 +158,18 @@ function printReport({ status, exitCode, summary, next, data, json, quiet }) {
   console.log(`Consider next (for Sara): ${next}`);
 }
 
+const hasGaps = ({ missingFiles, unsealedFiles }) => Boolean(missingFiles || unsealedFiles);
+const sayGaps = ({ missingFiles, unsealedFiles }) =>
+  `${missingFiles} missing file(s), ${unsealedFiles} unencrypted private file(s)`;
+
 /** The other workspaces in one line, by their codes, because a name can be private. */
 function saySpaces(spaces) {
   if (!spaces?.length) return '';
   const failed = spaces.filter((one) => !one.ok).map(({ code, reason }) => `${code ?? 'the list'} (${reason})`);
   const good = ` ${spaces.length - failed.length} of ${spaces.length} other workspace(s) are safe.`;
-  return failed.length ? `${good} NOT backed up: ${failed.join(', ')}.` : good;
+  const gaps = spaces.filter(hasGaps).map((one) => `${one.code} (${sayGaps(one)})`);
+  const more = gaps.length ? ` Left out: ${gaps.join(', ')}.` : '';
+  return `${good}${failed.length ? ` NOT backed up: ${failed.join(', ')}.` : ''}${more}`;
 }
 
 /** The first workspace, and then each of the others (#3553). One that fails doesn't stop the rest. */
@@ -182,7 +188,12 @@ function backUpAll(opts, env) {
     const backupRoot = path.resolve(opts.backupRoot || path.join(opts.vault, 'backups'));
     try {
       const app = appPlaces({ env, configDir: opts.configDir });
-      spaces = backUpSpaces(app, { firstRoot: opts.vault, backupRoot, keep: opts.keep });
+      spaces = backUpSpaces(app, {
+        firstRoot: opts.vault,
+        backupRoot,
+        keep: opts.keep,
+        isSet: env.THOUGHTKNOT_BACKUP_SET === '1',
+      });
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       spaces = [{ code: null, ok: false, snapshots: [], reason: err.message }];
@@ -262,6 +273,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     missingFiles ||
     unsealedSkipped ||
     badSpaces.length ||
+    out.spaces?.some(hasGaps) ||
     out.space.isLow,
   );
   const exitCode = privateWalSkipped || keyMissing || badSpaces.length ? 1 : 0;

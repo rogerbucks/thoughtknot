@@ -6,7 +6,7 @@ import { assertRoom, pruneTierSnapshots } from './backup-plan.mjs';
 import { copyOrClear, timestampSlug, whyNoPrivateCopy } from './backup-run.mjs';
 import { sha256File, verifyVaultBackup } from './backup-restore.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { readJsonIfThere, spacePaths, writeJsonSafely } from './space-files.mjs';
+import { readJsonIfThere, realPlace, spacePaths, writeJsonSafely } from './space-files.mjs';
 import { readSpaceKey } from './space-keys.mjs';
 import { listPath, requireSpaceList } from './space-list.mjs';
 import { openSpace } from './spaces.mjs';
@@ -51,6 +51,15 @@ function isUnchanged(dir, newest, isSame) {
   }
 }
 
+/** What the newest copies had to leave out, so that a copy with a gap is never called safe without a word. */
+function gapsIn(dir) {
+  const count = (name, field) => newestOf(dir, TIERS[name])?.manifest?.[field] ?? 0;
+  return {
+    missingFiles: count('research', 'missing_stored_files').length || 0,
+    unsealedFiles: count('private', 'unsealed_files_skipped'),
+  };
+}
+
 function backUpOne(app, entry, { backupRoot, keep, now }) {
   const dir = spaceBackupDir(backupRoot, entry.code);
   // It is held until the copy is there, so no restore or update runs through it. An old format is copied as it is.
@@ -90,7 +99,7 @@ function backUpOne(app, entry, { backupRoot, keep, now }) {
         isSameRestore(manifest) && manifest.db_sha256 === sha && manifest.vault_key_sha256 === keySha;
       if (!isUnchanged(dir, newestOf(dir, TIERS.private), isSamePrivate)) snapshots.push(copy('private', null));
     }
-    return { ok: true, snapshots, state: snapshots.length ? 'copied' : 'unchanged' };
+    return { ok: true, snapshots, state: snapshots.length ? 'copied' : 'unchanged', ...gapsIn(dir) };
   } finally {
     close();
   }
@@ -110,13 +119,14 @@ export function readBackupNotes(configDir) {
 
 /**
  * Backs up every workspace but the first one. Null when `firstRoot` is not the first one of a list. One that fails is
- * in the answer with `ok: false`, and doesn't stop the others.
+ * in the answer with `ok: false`, and doesn't stop the others. `isSet` is for a copy that an install makes and may delete
+ * again, so it says nothing about the backups of the job.
  */
-export function backUpSpaces(app, { firstRoot, backupRoot, keep = 30, now = new Date() }) {
+export function backUpSpaces(app, { firstRoot, backupRoot, keep = 30, isSet = false, now = new Date() }) {
   if (!fs.existsSync(listPath(app.configDir))) return null;
   const list = requireSpaceList(app);
   const first = list.spaces.find((entry) => entry.first);
-  if (first?.root !== path.resolve(firstRoot)) return null;
+  if (!first || realPlace(first.root) !== realPlace(firstRoot)) return null;
   const notes = readBackupNotes(app.configDir);
   const at = now.toISOString();
   const results = [];
@@ -140,6 +150,6 @@ export function backUpSpaces(app, { firstRoot, backupRoot, keep = 30, now = new 
     const good = { goodAt: at, folder: spaceBackupDir(backupRoot, entry.code) };
     notes[entry.code] = { at, ok: done.ok, ...(done.ok ? good : { goodAt, folder, reason: done.reason }) };
   }
-  if (results.length) writeJsonSafely(notesPath(app.configDir), notes);
+  if (results.length && !isSet) writeJsonSafely(notesPath(app.configDir), notes);
   return results;
 }
