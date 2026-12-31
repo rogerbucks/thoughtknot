@@ -1,8 +1,8 @@
 // What is done in a checklist (#3631). Done is a field of the item like any other, a yes or no with that name, so a table
 // can show it and a total can count it. It says nothing about whether a note is checked.
 
-import { canHaveFields, formulaOf } from './field-values.js';
-import { makeField } from './note-field-add.js';
+import { canHaveFields, formulaOf, isKnownAs } from './field-values.js';
+import { makeKnownField } from './note-field-add.js';
 import { draftKey, hasFormula, rawOf, saveField } from './note-fields-data.js';
 import { wordsFor } from './words.js';
 
@@ -11,8 +11,15 @@ const say = wordsFor('note-done', {
   taken: '"{name}" is used for something else here. Rename that field first.',
 });
 
+// The key of the field, which is the same in every language.
+// eslint-disable-next-line thoughtknot/words-in-a-list
+const MADE_AS = 'Done';
 const isNamed = ({ name }) => ['done', say('name').toLowerCase()].includes(name.toLowerCase());
-const fieldNow = ({ local }) => local.fields.find((field) => field.kind === 'yesno' && isNamed(field)) ?? null;
+/** The one that was made as Done stays it, also when the user gives it another name. */
+function fieldNow({ local }) {
+  const all = local.fields.filter(({ kind }) => kind === 'yesno');
+  return all.find((field) => isKnownAs(field, MADE_AS)) ?? all.find(isNamed) ?? null;
+}
 
 /** Whether an item can be ticked off at all. A drawing on the note can't. */
 export const canBeDone = (node) => Boolean(node) && !node._virtual && canHaveFields(node);
@@ -47,7 +54,7 @@ export async function setDone(ctx, node, value) {
   const other = ctx.local.fields.find((field) => field.kind !== 'yesno' && isNamed(field));
   if (!fieldNow(ctx) && other) return void ctx.setStatus(say('taken', { name: other.name }));
   try {
-    if (!fieldNow(ctx)) await makeField(ctx, { name: say('name'), kind: 'yesno' });
+    if (!fieldNow(ctx)) await makeKnownField(ctx, MADE_AS, { name: say('name'), kind: 'yesno' });
     const field = fieldNow(ctx);
     await saveField(ctx, node.id, field, value ? 'yes' : 'no');
     // The field itself does not show here, so why it could not be saved is said, and not kept for later.

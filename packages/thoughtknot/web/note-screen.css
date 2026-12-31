@@ -622,12 +622,13 @@
 .tk-edit-marks {
   display: flex;
   /* On a phone the buttons take a row of their own, with Done under them. */
-  flex: 1 1 308px;
+  flex: 0 1 auto;
   flex-wrap: wrap;
 }
 
-.tk-edit > [data-k='edit-done'] {
-  margin-inline-start: auto;
+/* The round buttons stand at the other side, so Done is never under them. */
+.tk-edit > .tk-edit-box {
+  scroll-margin-block-end: 148px;
 }
 
 .tk-edit-was {
@@ -1368,6 +1369,14 @@
 
   .tk-only-phone {
     display: block;
+  }
+
+  .tk-edit-marks {
+    flex-grow: 1;
+  }
+
+  .tk-edit > [data-k='edit-done'] {
+    margin-inline-start: auto;
   }
 
   .tk-note-zoom {

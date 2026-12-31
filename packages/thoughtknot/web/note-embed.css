@@ -78,18 +78,6 @@
   margin-block-start: 4px;
 }
 
-.tk-embed-box .tk-chart-bar-row {
-  grid-template-columns: minmax(0, 30%) minmax(0, 1fr) minmax(56px, max-content);
-  min-height: 32px;
-  text-align: start;
-  font: inherit;
-  font-size: 14px;
-}
-
-.tk-embed-box .tk-chart-label {
-  overflow-wrap: anywhere;
-}
-
 /* A map in the words: names where the items are, at about half the size. */
 .tk-map-small {
   max-height: 60vh;

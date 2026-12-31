@@ -315,3 +315,44 @@ test('500 items are all there, with few enough blocks and points to tell apart',
     assert.ok(fx.has('tk-block').length <= 60 && fx.has('tk-point').length <= 200, mode);
   }
 });
+
+test('a chart has a bar for each real amount, by the field that is chosen, and never makes one up', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const ids = fx.ws
+    .inner()
+    .local.placements.filter((p) => p.parent_id === 'jobs')
+    .map((p) => p.child_id);
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'chart' });
+  await fx.ws.load();
+  await rest();
+  const bars = () =>
+    fx
+      .all()
+      .filter((el) => el.className === 'tk-chart-bar-row')
+      .map((el) => [el.dataset.names, el.children[1].children[0].style.width, el.children[2].textContent]);
+  assert.deepEqual(bars(), [], 'nothing has a number yet');
+  assert.match(fx.words(fx.hostEl), /Items need a number to have a bar/);
+
+  const api = (path, body) => fx.api(`/api/core/research${path}`, { method: 'POST', body });
+  const cost = (await api('/fields', { name: 'Cost', kind: 'number' })).field;
+  const days = (await api('/fields', { name: 'Days', kind: 'number' })).field;
+  const set = (id, values) =>
+    api('/fields/values', { changes: [{ node_id: id, expected_rev: fx.repo.getNode(id).rev, set: values }] });
+  await set(ids[0], { [cost.id]: 200, [days.id]: 1 });
+  await set(ids[1], { [cost.id]: -50 });
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual(
+    bars().map(([id, wide]) => [id, wide]),
+    [
+      [ids[0], '100%'],
+      [ids[1], '25%'],
+    ],
+  );
+  assert.match(bars()[1][2], /50/);
+  assert.match(fx.words(fx.hostEl), new RegExp(ids.length > 2 ? `${ids.length - 2} items? ha(s|ve) no Cost` : 'Cost'));
+  await fx.press('layout');
+  await fx.press(`measure-size-${days.id}`);
+  await rest();
+  assert.deepEqual(bars().map(([id]) => id), [ids[0]]); // prettier-ignore
+});

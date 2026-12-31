@@ -91,6 +91,20 @@ export async function makeField(ctx, { name, kind, choices = [], settings = {} }
   return field;
 }
 
+/**
+ * Makes a field that the app itself looks for, such as Done. A field keeps the name it was made with as its key, so it is
+ * made with the English word and then gets its name. The user can give it any other one, and the language can change.
+ */
+export async function makeKnownField(ctx, word, { name, ...more }) {
+  const isTaken = ctx.local.fields.some((f) => f.name.toLowerCase() === word.toLowerCase());
+  if (isTaken || name === word) return makeField(ctx, { name, ...more });
+  const made = await makeField(ctx, { name: word, ...more });
+  const url = `${ctx.coreBase()}/fields/${encodeURIComponent(made.id)}`;
+  const { field } = await ctx.api(url, { method: 'PATCH', body: { expected_rev: made.rev, patch: { name } } });
+  ctx.local.fields = ctx.local.fields.map((f) => (f.id === made.id ? field : f));
+  return field;
+}
+
 /** Shows these fields on the note, ready to be filled in, starting with the first. */
 async function show(ctx, nodeId, ids) {
   const blanks = blanksOf(ctx, nodeId);

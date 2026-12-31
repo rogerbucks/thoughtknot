@@ -18,7 +18,6 @@ const say = wordsFor('containerViews', {
   canvas: 'A canvas with {items}.',
   emptyCanvas: 'An empty canvas.',
   openCanvas: 'Open the canvas',
-  keep: 'Keep it as it is now',
   isChecked: 'checked',
   summary: 'Summary',
   notes: 'Notes',
@@ -90,7 +89,7 @@ export function renderExpander(doc, { node, isShut, toggle }) {
 }
 
 /** A map inside another note: an item with its name, how much is on it and a button that opens it. */
-export function renderEmbeddedMapElement(doc, { mode, childNode, placement, count = 0, callbacks }) {
+export function renderEmbeddedMapElement(doc, { mode, childNode, count = 0, callbacks }) {
   const { id } = childNode;
   const name = childNode.title || untitled();
   const button = (cls, text, run) => {
@@ -119,10 +118,6 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, coun
   const words = isFrozen ? say('kept') : holds();
   const foot = mk(doc, 'div', 'tk-map-preview-foot');
   foot.append(button('btn-tiny', say('openCanvas'), open));
-  if (!isFrozen && callbacks.onFreezeSnapshot) {
-    const freeze = () => callbacks.onFreezeSnapshot({ rootNodeId: id, placement });
-    foot.append(button('btn-tiny', say('keep'), freeze));
-  }
   box.append(head, mk(doc, 'p', 'tk-element-body', words), foot);
   box.onclick = (ev) => {
     ev?.stopPropagation?.();
@@ -168,11 +163,14 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
     const row = mk(doc, 'button', 'tk-chart-bar-row');
     row.dataset.names = pt.nodeId;
     row.type = 'button';
-    const pct = Math.max(4, Math.round((Math.abs(pt.value) / layoutData.maxVal) * 100));
+    const part = (Math.abs(pt.value) / layoutData.maxVal) * 100;
+    const pct = part > 0 ? Math.max(1, Math.round(part)) : 0;
     row.appendChild(mk(doc, 'span', 'tk-chart-label', pt.label));
-    const bar = mk(doc, 'span', 'tk-chart-bar');
+    const lane = mk(doc, 'span', 'tk-chart-lane');
+    const bar = mk(doc, 'span', `tk-chart-bar${pt.value < 0 ? ' is-minus' : ''}`);
     bar.style.width = `${pct}%`;
-    row.appendChild(bar);
+    lane.appendChild(bar);
+    row.appendChild(lane);
     row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.text ?? pt.value)));
     row.onclick = () => callbacks.onSelect?.(pt.nodeId);
     list.appendChild(row);
