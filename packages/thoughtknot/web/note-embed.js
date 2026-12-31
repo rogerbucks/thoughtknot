@@ -4,6 +4,7 @@
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { renderChartLayout, renderLeafElement } from './container-render-views.js';
 import { sizeSlot } from './item-size.js';
+import { renderSmallMap } from './layout-map-small.js';
 import { getLayout } from './layout-registry.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
@@ -13,8 +14,10 @@ import { colourItem, hitsFor, showRules } from './note-colours.js';
 import { renderDates } from './note-dates.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
+import { drawInk } from './note-embed-ink.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
+import { picturesOf } from './note-screen-pictures.js';
 import { putBack } from './note-screen-remove.js';
 import { renderNoteTable } from './note-table.js';
 import { renderTree } from './note-tree.js';
@@ -39,6 +42,10 @@ const say = wordsFor('embed', {
   asCalendar: '{title}, shown as a calendar',
   asSchedule: '{title}, shown as a schedule',
   asHierarchy: '{title}, shown as a hierarchy',
+  asMap: '{title}, shown as a map',
+  asDrawing: '{title}, a drawing',
+  bare: 'This drawing has no lines.',
+  drawnOn: 'The drawings on this map show when the note is open.',
   held: { one: '{count} item in it', other: '{count} items in it' },
   left: '{left} of {all} shown',
   none: 'Nothing here matches the filter of that note.',
@@ -121,6 +128,23 @@ const drawWhole =
     return [body];
   };
 
+/** Each item by its name, where it is on the map. */
+function drawMap({ ctx, node, places, nodesById, callbacks }) {
+  if (places.length === 0) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
+  const { items } = getLayout('spatial').compute({ placements: places, nodesById });
+  const map = renderSmallMap(
+    ctx.doc,
+    { items: items.map((item) => ({ ...item, node: nodesById.get(item.placement.child_id) })) },
+    { callbacks },
+  );
+  const isDrawnOn = picturesOf(ctx.local, node.id).some(({ kept }) => kept.as === 'page');
+  return isDrawnOn ? [map, note(ctx, say('drawnOn'))] : [map];
+}
+
+const drawDrawing = ({ ctx, node }) => [
+  drawInk(ctx, node.id, say('asDrawing', { title: nameOf(node) })) ?? note(ctx, say('bare')),
+];
+
 /** A bar for each item that has a number, from the first column that has any. */
 function drawChart({ ctx, node, places, nodesById, callbacks }) {
   if (places.length === 0) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
@@ -148,8 +172,11 @@ const VIEWS = {
   calendar: { name: 'asCalendar', iconName: 'calendar', draw: drawWhole('calendar', renderDates) },
   schedule: { name: 'asSchedule', iconName: 'schedule', draw: drawWhole('schedule', renderDates) },
   hierarchy: { name: 'asHierarchy', iconName: 'hierarchy', draw: drawWhole('hierarchy', renderTree) },
+  map: { name: 'asMap', iconName: 'map', draw: drawMap },
   chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
 };
+
+const DRAWING = { name: 'asDrawing', iconName: 'pen', draw: drawDrawing };
 
 function drawHead(ctx, node, { iconName, left }) {
   const { doc } = ctx;
@@ -178,11 +205,11 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   const { doc, local } = ctx;
   // One of a very long list of notes is not read with what is in it.
   const isLoaded = nodesById.has(node.id);
-  const view = (isLoaded && VIEWS[as]) || VIEWS.card;
+  const view = node.kind === 'ink' ? DRAWING : (isLoaded && VIEWS[as]) || VIEWS.card;
   const stored = local.placements.filter((p) => p.parent_id === node.id && !p.deleted_at && nodesById.has(p.child_id));
   // The note may also be drawn as an item here, in another layout, and then its own places are the ones to keep.
   const before = local.itemsIn.get(node.id);
-  const places = arrangeNote(ctx, node.id, { places: stored, nodesById, layout: as });
+  const places = arrangeNote(ctx, node.id, { places: stored, nodesById, layout: as === 'map' ? 'spatial' : as });
   const box = mk(doc, 'section', `tk-embed-box as-${as}`);
   box.dataset.nodeId = node.id;
   box.setAttribute('aria-label', say(view.name, { title: nameOf(node) }));

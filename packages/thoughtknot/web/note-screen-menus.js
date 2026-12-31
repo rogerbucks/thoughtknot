@@ -16,6 +16,7 @@ const ICONS = Object.freeze({
   calendar: 'M4 6h16v14H4zM4 10.5h16M8 3.5v4M16 3.5v4',
   schedule: 'M4 6h9M8 12h11M6 18h7',
   hierarchy: 'M9 4h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 9v3M6 15v-3h12v3',
+  map: 'M4 5h7v5H4zM14 9h6v5h-6zM6 15h7v5H6z',
   options: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   more: 'M5 11v2h2v-2zM11 11v2h2v-2zM17 11v2h2v-2z',
   add: 'M12 5v14M5 12h14',
