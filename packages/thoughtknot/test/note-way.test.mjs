@@ -2,7 +2,7 @@
 // Which way a note is read: by its first words, or as the user sets it by hand (#3454).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { turnShown, wayOfNote } from '../web/note-way.js';
+import { showWays, turnShown, wayOfNote } from '../web/note-way.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
@@ -39,6 +39,12 @@ test('in a page from the right, what can be wider than the screen starts from th
   assert.equal(fx.rootOf().getAttribute('dir'), 'rtl');
   assert.equal(scroll.getAttribute('dir'), 'ltr');
   for (let at = treeHost; at !== scroll; at = at.parentNode) assert.notEqual(at.getAttribute('dir'), 'rtl');
+  // Turning one item while its words are typed leaves a note that has a way of its own as it is.
+  const root = fx.rootOf();
+  root.dataset.way = 'ltr';
+  root.setAttribute('dir', 'ltr');
+  showWays(ctx, []);
+  assert.equal(root.getAttribute('dir'), 'ltr');
 });
 
 test('the user can set it by hand, which keeps the check and can be set back', async (t) => {
