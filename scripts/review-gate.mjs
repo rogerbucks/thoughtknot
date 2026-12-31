@@ -148,7 +148,13 @@ export const RISKY = {
   ],
   // It must never hold what a note says, and no assistant may read it (#3533).
   'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],
-  'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
+  'backup and restore': [
+    `${SRC}vault-backup.mjs`,
+    `${SRC}backup-*`,
+    `${SRC}safe-restore.mjs`,
+    `${SRC}swap-files.mjs`,
+    `${SRC}practice-restore.mjs`,
+  ],
   // It can run anything a screen offers, deleting included (#3425).
   'the list of actions': [
     `${WEB}app-actions.js`,

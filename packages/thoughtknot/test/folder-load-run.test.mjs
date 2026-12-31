@@ -5,6 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { createRun, undoLoad } from '../web/folder-load-run.js';
 import { start } from './folder-load-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const FOLDER = {
   'Plan.md': 'Start with [[North]] and [the costs](Papers/Costs.xlsx) #beans',
@@ -67,7 +68,7 @@ test('the list comes first and stores nothing, then links and tags work, and und
   app.srv.coordinator.researchRepo.createEdge({ ...from, properties_json: { loaded: { load: end.load } } }, ctx);
   const relations = app.srv.store.list('research', 'relations');
   assert.equal(relations.length, 4);
-  const page = { window: {} };
+  const page = { window: { ...PAGE_WORDS } };
   vm.runInNewContext(fs.readFileSync(new URL('../web/mm-review-inbox.js', import.meta.url), 'utf8'), page);
   const inbox = page.window.__TK_REVIEW_INBOX__;
   assert.equal(inbox.computeInboxSummary({ relations }).needsCheck.length, 1);
