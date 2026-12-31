@@ -7,7 +7,7 @@ const FIRST_TRY_MS = 1500;
 const LAST_TRY_MS = 30_000;
 /** What browsers and the bridge to an assistant's app say when there is no answer at all. */
 const NO_ANSWER =
-  /failed to fetch|load failed|networkerror|network error|connection (?:closed|refused|lost)|not connected/i;
+  /failed to fetch|load failed|networkerror|network error|connection (?:closed|refused|lost)|not connected|request timed out/i;
 
 /** Whether a request failed because nothing answered. A refusal is an answer. */
 export const isOffline = (err) =>
@@ -33,7 +33,9 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
   const now = () => {
     if (isAway) return 'offline';
     if (refused.size > 0) return 'failed';
-    return [...typed.values()].some((one) => one.isSlow) ? 'saving' : 'saved';
+    const waits = [...typed.values()];
+    if (waits.some((one) => one.isSlow)) return 'saving';
+    return waits.some((one) => one.isUnsaved) ? 'waiting' : 'saved';
   };
   const tell = () => {
     const next = now();
@@ -98,12 +100,19 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
     typed(key, { isSlow = false } = {}) {
       refused.delete(key);
       if (typed.has(key)) {
-        if (isSlow) typed.get(key).isSlow = true;
+        if (isSlow) Object.assign(typed.get(key), { isSlow: true, isUnsaved: false });
       } else {
         const one = { isSlow, timer: null };
         one.timer = later(() => ((one.isSlow = true), tell()), SHOWN_AFTER_MS);
         typed.set(key, one);
       }
+      tell();
+    },
+    /** Something was typed that is only saved when the user presses Save. */
+    unsaved(key) {
+      stopWaiting(key);
+      refused.delete(key);
+      typed.set(key, { isUnsaved: true });
       tell();
     },
     saved(key) {

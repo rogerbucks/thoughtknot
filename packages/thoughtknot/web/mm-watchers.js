@@ -6,6 +6,8 @@
     editingId: null,
     runningId: null,
     draft: null,
+    /** The watcher whose form has something in it that is not saved, to open at the next drawing. */
+    wanted: null,
   };
 
   const mk = (tag, cls, text) => {
@@ -224,7 +226,9 @@
     saveBtn.type = 'submit';
     const cancelBtn = mk('button', 'mm-icon-btn', 'Cancel');
     cancelBtn.type = 'button';
+    let forgetForm = () => {};
     cancelBtn.onclick = () => {
+      forgetForm();
       uiState.showForm = false;
       uiState.editingId = null;
       uiState.draft = null;
@@ -253,59 +257,90 @@
       actions,
     );
 
+    const saveWatcher = async () => {
+      const keywords = keywordsInp.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const hosts = hostsInp.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const watcher = {
+        id: idInp.value.trim(),
+        topic: d.topic || activeTopic || 'workspace-main',
+        name: nameInp.value.trim(),
+        description: d.description || '',
+        enabled: enabledChk.checked,
+        trust_level: trustLevelSel.value,
+        ...(trustLevelSel.value === 'working' ? { working_ttl_days: parseWorkingTtlDays(ttlInp.value) } : {}),
+        schedule: { cadence: cadenceSel.value },
+        source: {
+          adapter: adapterSel.value,
+          url: urlInp.value.trim(),
+          allowed_hosts: hosts,
+          mailbox: mailboxInp.value.trim(),
+          max_items: d.source?.max_items || 25,
+        },
+        applicability: {
+          use_assets: assetsChk.checked,
+          keywords,
+          min_severity: minSevSel.value,
+          only_exploited: Boolean(d.applicability?.only_exploited),
+          skip_empty: true,
+        },
+        analysis: {
+          mode: modeSel.value,
+          model: d.analysis?.model || '',
+          preset_id: d.analysis?.preset_id || 'tufte-doc',
+          raise_risks_at: d.analysis?.raise_risks_at || 'high',
+          raise_signals_at: d.analysis?.raise_signals_at || 'medium',
+        },
+        notifications: {
+          min_priority: alertMinSel.value,
+          macos_notify: macosChk.checked,
+          email_to: alertEmailInp.value.trim(),
+        },
+      };
+      await callTool('thoughtknot_save_watcher', { watcher });
+      uiState.showForm = false;
+      uiState.editingId = null;
+      uiState.draft = null;
+      await onSnapshot();
+      setStatus('Saved watcher "' + watcher.name + '".');
+    };
+    const controls = [
+      ['id', 'Watcher ID', idInp],
+      ['name', 'Name', nameInp],
+      ['adapter', 'Source Adapter', adapterSel],
+      ['url', 'HTTPS Feed URL', urlInp],
+      ['hosts', 'Allowed Hosts', hostsInp],
+      ['mailbox', 'Fastmail Mailbox', mailboxInp],
+      ['cadence', 'Schedule Cadence', cadenceSel],
+      ['mode', 'Analysis Mode', modeSel],
+      ['min_severity', 'Min Priority to Report', minSevSel],
+      ['keywords', 'Stack Keywords', keywordsInp],
+      ['alert_min', 'Alert Threshold', alertMinSel],
+      ['email', 'Fastmail Alert Email', alertEmailInp],
+      ['trust', 'Capture Trust Level', trustLevelSel],
+      ['ttl', 'Working Auto-Fade (days)', ttlInp],
+      ['assets', 'Stack assets', assetsChk],
+      ['macos', 'macOS Notification', macosChk],
+      ['enabled', 'Enabled', enabledChk],
+    ];
+    const kept = window.__TK_FORMS__?.open({
+      name: `watcher/${uiState.editingId || 'new'}`,
+      title: d.name || 'New watcher',
+      host: form,
+      fields: controls.map(([key, label, control]) => ({ key, label, control })),
+      isNew: !uiState.editingId,
+      save: saveWatcher,
+    });
+    forgetForm = () => kept?.forget();
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       try {
-        const keywords = keywordsInp.value
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const hosts = hostsInp.value
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const watcher = {
-          id: idInp.value.trim(),
-          topic: d.topic || activeTopic || 'workspace-main',
-          name: nameInp.value.trim(),
-          description: d.description || '',
-          enabled: enabledChk.checked,
-          trust_level: trustLevelSel.value,
-          ...(trustLevelSel.value === 'working' ? { working_ttl_days: parseWorkingTtlDays(ttlInp.value) } : {}),
-          schedule: { cadence: cadenceSel.value },
-          source: {
-            adapter: adapterSel.value,
-            url: urlInp.value.trim(),
-            allowed_hosts: hosts,
-            mailbox: mailboxInp.value.trim(),
-            max_items: d.source?.max_items || 25,
-          },
-          applicability: {
-            use_assets: assetsChk.checked,
-            keywords,
-            min_severity: minSevSel.value,
-            only_exploited: Boolean(d.applicability?.only_exploited),
-            skip_empty: true,
-          },
-          analysis: {
-            mode: modeSel.value,
-            model: d.analysis?.model || '',
-            preset_id: d.analysis?.preset_id || 'tufte-doc',
-            raise_risks_at: d.analysis?.raise_risks_at || 'high',
-            raise_signals_at: d.analysis?.raise_signals_at || 'medium',
-          },
-          notifications: {
-            min_priority: alertMinSel.value,
-            macos_notify: macosChk.checked,
-            email_to: alertEmailInp.value.trim(),
-          },
-        };
-        await callTool('thoughtknot_save_watcher', { watcher });
-        uiState.showForm = false;
-        uiState.editingId = null;
-        uiState.draft = null;
-        await onSnapshot();
-        setStatus('Saved watcher "' + watcher.name + '".');
+        await (kept ? kept.save() : saveWatcher());
       } catch (err) {
         setStatus('Save watcher failed: ' + (err?.message || err));
       }
@@ -329,6 +364,15 @@
       onOpenPublisher,
       onRerender,
     } = ctx;
+    if (uiState.wanted) {
+      const found = watchers.find((w) => w.id === uiState.wanted);
+      if (found || uiState.wanted === 'new') {
+        uiState.showForm = true;
+        uiState.editingId = found?.id ?? null;
+        uiState.draft = found ? JSON.parse(JSON.stringify(found)) : makeBlankDraft(activeTopic);
+      }
+      uiState.wanted = null;
+    }
 
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
@@ -576,5 +620,8 @@
     root.appendChild(card);
   }
 
-  window.__TK_WATCHERS__ = { renderWatchersLens };
+  window.__TK_WATCHERS__ = {
+    renderWatchersLens,
+    showForm: (name) => (uiState.wanted = name.slice('watcher/'.length)),
+  };
 })();

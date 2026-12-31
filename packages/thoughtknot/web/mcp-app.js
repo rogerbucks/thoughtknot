@@ -169,11 +169,38 @@
   };
   const uid = (p) => p + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
 
-  async function callTool(name, args) {
+  async function askTool(name, args) {
     if (typeof window.__tkStudioCallTool !== 'function') throw new Error('MCP bridge not connected yet.');
     // Says that this is the user's window and not an assistant (src/app-window.mjs).
     const pass = window.__TK_WINDOW_PASS__;
     return window.__tkStudioCallTool(name, pass ? { ...args, window_pass: pass } : args || {});
+  }
+
+  // What is saved, and the keeping of what is typed (#3497).
+  const askCore = window.__TK_MCP_STAGE2_HOST__?.createMcpCoreApi(askTool);
+  const keeping = window.__TK_STAGE2_MODULES__?.['./page-keeping.js']?.createPageKeeping({
+    doc: document,
+    userApi: () => (typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null),
+    bridge: askCore,
+    getZone: () => 'research',
+    ping: () => askCore('/api/core/research/tags?limit=1'),
+    tell: (text) => setStatus(text),
+  });
+  const forms = keeping?.forms ?? null;
+  const CHANGES = /_(?:save|save_watcher|delete|restore|capture_reference|cite_reference)$/;
+  const askAndNotice = keeping?.saving.listen((name, { args }) => askTool(name, args));
+
+  let savesSent = 0;
+  async function callTool(name, args) {
+    if (!keeping) return askTool(name, args);
+    const isChange = CHANGES.test(name);
+    const key = isChange ? `tool/${(savesSent += 1)}` : null;
+    if (key) keeping.saving.typed(key);
+    try {
+      return await askAndNotice(name, { args, method: isChange ? 'POST' : 'GET' });
+    } finally {
+      if (key) keeping.saving.saved(key);
+    }
   }
 
   function scopeLabel() {
@@ -249,6 +276,8 @@
 
   function applySnapshot(snap) {
     if (!snap || typeof snap !== 'object') return;
+    // The vault answers, so what an earlier window left behind can be read.
+    if (forms) setTimeout(() => void forms.load(), 0);
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
     if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = SCOPE.ALL_AREAS;
     state.activeTopic = SCOPE.saveAreaFor(state.researchScope, state.topics);
@@ -1765,7 +1794,7 @@
     control.dataset.fieldType = field.type;
     if (field.required) control.required = true;
     wrap.appendChild(control);
-    return { wrap, key: field.key, read };
+    return { wrap, key: field.key, label: labelText, control, read };
   }
 
   let lastDrawerOpener = null;
@@ -1889,6 +1918,7 @@
       expBtn.type = 'button';
       expBtn.onclick = () => {
         expInput.value = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        form?.typed();
       };
       expRow.append(expInput, expBtn);
       expWrap.appendChild(expRow);
@@ -1899,6 +1929,8 @@
       bindings.push({
         wrap: expWrap,
         key: 'expires_at',
+        label: 'Expires',
+        control: expInput,
         read: () => {
           const v = expInput.value.trim();
           if (!v) return null;
@@ -1911,47 +1943,78 @@
     const row = mk('div', 'mm-icon-group');
     const bSave = mk('button', 'mm-icon-btn active', '💾 Save to SQLCipher');
     bSave.type = 'button';
-    bSave.onclick = async () => {
-      const next = Object.assign({}, rec, { rev: (rec.rev || 0) + 1 });
+    let base = rec;
+    /** The values that are stored now, as they would stand in the boxes. */
+    const readLatest = async () => {
+      const { structuredContent: snap } = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic });
+      const lists = [snap?.missionStores?.[collection], snap?.[collection]];
+      const found = lists.flatMap((list) => (Array.isArray(list) ? list : [])).find((one) => one.id === rec.id);
+      if (!found) return null;
+      base = found;
+      const now = {};
       for (const b of bindings) {
+        const { fieldType } = b.control.dataset;
+        const field = typeDef?.fields?.find((f) => f.key === b.key) ?? { key: b.key, label: '', type: fieldType };
+        const { control } = buildTypedFieldControl(b.key === 'expires_at' ? { ...field, type: 'date' } : field, found);
+        now[b.key] = control.type === 'checkbox' ? Boolean(control.checked) : String(control.value ?? '');
+      }
+      return now;
+    };
+    const saveDrawer = async ({ changed = null } = {}) => {
+      const next = Object.assign({}, base, { rev: (base.rev || 0) + 1 });
+      for (const b of bindings) {
+        // Something that someone else changed meanwhile, and the user did not, stays as it is now.
+        if (base !== rec && changed && !changed.includes(b.key)) continue;
         const v = b.read();
         if (v === undefined) {
-          if (rec[b.key] !== undefined) delete next[b.key];
-        } else if (v === '' && rec[b.key] === undefined) {
+          if (base[b.key] !== undefined) delete next[b.key];
+        } else if (v === '' && base[b.key] === undefined) {
           continue;
         } else {
           next[b.key] = v;
         }
       }
-      const alreadyOfficial = (rec.trust_status ?? rec.status) === 'official';
+      const alreadyOfficial = (base.trust_status ?? base.status) === 'official';
       const incomingOfficial = next.trust_status === 'official' || next.status === 'official';
-      try {
-        if (incomingOfficial && !alreadyOfficial) {
-          if (typeof window.__tkHostApi !== 'function') {
-            setStatus('Official promotion requires the local ThoughtKnot host bar (Confirm dialog).');
-            return;
-          }
-          const resp = await window.__tkHostApi(
-            `/api/zones/research/collections/${encodeURIComponent(collection)}/${encodeURIComponent(rec.id)}`,
-            { method: 'PUT', body: next },
-          );
-          closeDrawer();
-          if (typeof window.__TK_REFRESH_HOST_STATUS__ === 'function') {
-            await window.__TK_REFRESH_HOST_STATUS__();
-          }
-          if (resp?.status === 'confirm_required') {
-            setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
-            return;
-          }
-          const snapRes = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic });
-          applySnapshot(snapRes.structuredContent);
-          setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+      const closeThis = () => (state.selected?.rec === rec ? closeDrawer() : undefined);
+      if (incomingOfficial && !alreadyOfficial) {
+        if (typeof window.__tkHostApi !== 'function') {
+          throw new Error('Official promotion requires the local ThoughtKnot host bar (Confirm dialog).');
+        }
+        const resp = await window.__tkHostApi(
+          `/api/zones/research/collections/${encodeURIComponent(collection)}/${encodeURIComponent(rec.id)}`,
+          { method: 'PUT', body: next },
+        );
+        closeThis();
+        if (typeof window.__TK_REFRESH_HOST_STATUS__ === 'function') {
+          await window.__TK_REFRESH_HOST_STATUS__();
+        }
+        if (resp?.status === 'confirm_required') {
+          setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
           return;
         }
-        const res = await callTool('thoughtknot_app_save', { collection, record: next });
-        closeDrawer();
-        applySnapshot(res.structuredContent);
+        const snapRes = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic });
+        applySnapshot(snapRes.structuredContent);
         setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+        return;
+      }
+      const res = await callTool('thoughtknot_app_save', { collection, record: next });
+      closeThis();
+      applySnapshot(res.structuredContent);
+      setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+    };
+    const form = forms?.open({
+      name: `record/${collection}/${rec.id}`,
+      title: String(rec.title || rec.name || rec.question || rec.term || rec.id),
+      host: el.insBody,
+      fields: bindings,
+      latest: readLatest,
+      save: saveDrawer,
+      isShown: () => !el.drawer.hidden && state.selected?.rec === rec,
+    });
+    bSave.onclick = async () => {
+      try {
+        await (form ? form.save() : saveDrawer());
       } catch (err) {
         setStatus('Save failed: ' + (err?.message || err));
       }
@@ -2064,6 +2127,31 @@
     const intentInp = mk('textarea');
     intentInp.rows = 2;
     intentInp.placeholder = 'Describe the intended change, reader note (ℹ), or action (⚡)…';
+    // Which button was pressed, so that a save that is sent again later is of the same kind.
+    const kindInp = { value: '' };
+    let intentId = uid('ann');
+    const saveIntent = async () => {
+      const kind = kindInp.value || 'note';
+      const res = await callTool('thoughtknot_app_save', {
+        collection: 'comments',
+        record: {
+          id: intentId,
+          topic: state.activeTopic,
+          itemId: rec.id,
+          kind,
+          status: 'open',
+          body: intentInp.value.trim(),
+          assignee: '',
+          rev: 1,
+        },
+      });
+      intentInp.value = '';
+      kindInp.value = '';
+      intentId = uid('ann');
+      intentForm?.restart();
+      applySnapshot(res.structuredContent);
+      setStatus('Added ' + kind + ' annotation on ' + rec.id + '.');
+    };
     const intentRow = mk('div', 'mm-icon-group');
     for (const [kind, lbl] of [
       ['note', '+ ℹ Note'],
@@ -2074,28 +2162,29 @@
       ab.type = 'button';
       ab.onclick = async () => {
         if (!intentInp.value.trim()) return;
-        const res = await callTool('thoughtknot_app_save', {
-          collection: 'comments',
-          record: {
-            id: uid('ann'),
-            topic: state.activeTopic,
-            itemId: rec.id,
-            kind,
-            status: 'open',
-            body: intentInp.value.trim(),
-            assignee: '',
-            rev: 1,
-          },
-        });
-        intentInp.value = '';
-        applySnapshot(res.structuredContent);
-        setStatus('Added ' + kind + ' annotation on ' + rec.id + '.');
+        kindInp.value = kind;
+        try {
+          await (intentForm ? intentForm.save() : saveIntent());
+        } catch (err) {
+          setStatus('Save failed: ' + (err?.message || err));
+        }
       };
       intentRow.appendChild(ab);
     }
     sep.appendChild(intentInp);
     sep.appendChild(intentRow);
     el.insBody.appendChild(sep);
+    const intentForm = forms?.open({
+      name: `annotate/${collection}/${rec.id}`,
+      title: String(rec.title || rec.name || rec.question || rec.term || rec.id),
+      host: sep,
+      fields: [
+        { key: 'body', label: 'Change as Meant / Annotation', control: intentInp },
+        { key: 'kind', label: 'Kind', control: kindInp },
+      ],
+      save: saveIntent,
+      isShown: () => !el.drawer.hidden && state.selected?.rec === rec,
+    });
 
     // Inline saved contextual notes attached to this record (#3174)
     const notesSlot = mk('div', 'tk-drawer-notes-slot');
@@ -2143,6 +2232,7 @@
         getTopic: () => state.activeTopic,
         getScope: () => state.researchScope,
         onScopeChange: (scope) => setResearchScope(scope),
+        keeping,
         getAppAddress: () => state.runtime?.appAddress,
         onSnapshot: (snap) => applySnapshot(snap),
         setStatus,
@@ -2196,10 +2286,15 @@
         }),
         getAvailableTopics: () => state.topics,
         getActiveZone: () => 'research',
+        keeping,
         onSave: async (payload) => {
           const res = await callTool('thoughtknot_app_save', {
             collection: 'items',
             record: payload.itemRecord,
+          }).catch((err) => {
+            // The answer to the first try was lost, and the note was saved by it.
+            if (payload.isAgain && /^Stale save/.test(err?.message || '')) return null;
+            throw err;
           });
           if (stage2Host?.coreApi && payload.coreNodePayload) {
             try {
@@ -2232,6 +2327,26 @@
         onStatus: setStatus,
       })
     : null;
+
+  /** Opens the form that has something in it that is not saved. */
+  forms?.onReopen((name) => {
+    const [kind, collection, ...id] = name.split('/');
+    if (kind === 'new-note') return floatingNoteComposer ? void floatingNoteComposer.open() : false;
+    if (kind === 'reference' || kind === 'watcher') {
+      const mod = kind === 'reference' ? window.__TK_REFERENCES__ : window.__TK_WATCHERS__;
+      if (!mod) return false;
+      mod.showForm(name);
+      state.lens = kind === 'reference' ? 'references' : 'watchers';
+      state.lastWorkspaceLens = state.lens;
+      return void renderAll();
+    }
+    const rec = [...getStoreList(collection), ...(state[collection] ?? [])].find((one) => one.id === id.join('/'));
+    if (!rec) return false;
+    openDrawer(collection, rec);
+    return true;
+  });
+  if (keeping) $('saveSignSlot')?.append(keeping.makeSign());
+  window.__TK_FORMS__ = forms;
 
   window.__TK_STAGE2_MODULES__?.['./app-shell-actions.js']?.startShell({
     doc: document,

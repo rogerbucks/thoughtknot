@@ -30,7 +30,7 @@ export function makeStorage() {
   };
 }
 
-function makeVault(t, { area }) {
+export function makeVault(t, { area = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-remove-'));
   const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
   const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });

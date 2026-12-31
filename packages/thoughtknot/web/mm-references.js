@@ -133,7 +133,9 @@
     saveBtn.type = 'submit';
     const cancelBtn = mk('button', 'mm-icon-btn', 'Cancel');
     cancelBtn.type = 'button';
+    let forgetForm = () => {};
     cancelBtn.onclick = () => {
+      forgetForm();
       refState.showCaptureForm = false;
       onRerender();
     };
@@ -147,21 +149,39 @@
     box.appendChild(bodyArea);
     box.appendChild(actions);
 
+    const capture = async () => {
+      await callTool('thoughtknot_capture_reference', {
+        topic: activeTopic || 'workspace-main',
+        title: titleInp.value.trim(),
+        refType: typeSel.value,
+        issuer: issuerInp.value.trim() || undefined,
+        docDate: dateInp.value || undefined,
+        bodyText: bodyArea.value,
+      });
+      refState.showCaptureForm = false;
+      await onSnapshot();
+      setStatus('Captured reference into shared sources/ library (trust_status="not checked").');
+    };
+    const form = window.__TK_FORMS__?.open({
+      name: 'reference',
+      title: 'Capture Reference',
+      host: box,
+      fields: [
+        { key: 'title', label: 'Title', control: titleInp },
+        { key: 'type', label: 'Type', control: typeSel },
+        { key: 'issuer', label: 'Issuer', control: issuerInp },
+        { key: 'date', label: 'Date', control: dateInp },
+        { key: 'body', label: 'Text', control: bodyArea },
+      ],
+      isNew: true,
+      save: capture,
+    });
+    forgetForm = () => form?.forget();
     box.onsubmit = async (ev) => {
       ev.preventDefault();
       saveBtn.disabled = true;
       try {
-        await callTool('thoughtknot_capture_reference', {
-          topic: activeTopic || 'workspace-main',
-          title: titleInp.value.trim(),
-          refType: typeSel.value,
-          issuer: issuerInp.value.trim() || undefined,
-          docDate: dateInp.value || undefined,
-          bodyText: bodyArea.value,
-        });
-        refState.showCaptureForm = false;
-        await onSnapshot();
-        setStatus('Captured reference into shared sources/ library (trust_status="not checked").');
+        await (form ? form.save() : capture());
       } catch (err) {
         setStatus('Reference capture failed: ' + (err?.message || err));
       } finally {
@@ -523,5 +543,9 @@
     root.appendChild(wrap);
   }
 
-  window.__TK_REFERENCES__ = { renderReferencesLens, summariseReferenceUsage };
+  window.__TK_REFERENCES__ = {
+    renderReferencesLens,
+    summariseReferenceUsage,
+    showForm: () => (refState.showCaptureForm = true),
+  };
 })();

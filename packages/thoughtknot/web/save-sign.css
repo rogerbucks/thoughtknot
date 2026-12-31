@@ -66,6 +66,39 @@
   white-space: nowrap;
 }
 
+/* A note screen has the sign beside its own title. */
+body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
+  display: none;
+}
+
+/* What was typed in a form before, and what someone else made of it meanwhile */
+.tk-kept-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--tk-border);
+  border-inline-start: 3px solid var(--tk-warn);
+  border-radius: 6px;
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font-size: 14px;
+  grid-column: 1 / -1;
+}
+
+.tk-kept-form[hidden] {
+  display: none;
+}
+
+.tk-kept-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
 /* On a phone the title needs the room, so only the mark stays while all is well. Its name is still spoken. */
 @container note-screen (max-width: 700px) {
   .tk-save-sign:is([data-state='saved'], [data-state='saving']) .tk-save-word {

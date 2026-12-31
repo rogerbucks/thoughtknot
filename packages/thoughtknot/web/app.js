@@ -26,6 +26,7 @@ import {
 } from './research-scope.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { startShell } from './app-shell-actions.js';
+import { createPageKeeping } from './page-keeping.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 
 const state = {
@@ -195,7 +196,15 @@ function pushHistory(entry) {
   updateHistoryButtons();
 }
 
-async function api(url, { method = 'GET', body, signal } = {}) {
+let keeping = null;
+let listened = null;
+/** Every request goes past the sign that says whether everything is saved (#3497). */
+function api(url, opts) {
+  listened ??= keeping?.saving.listen(ask) ?? null;
+  return (listened ?? ask)(url, opts);
+}
+
+async function ask(url, { method = 'GET', body, signal } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && method !== 'HEAD' && state.csrf) {
@@ -452,6 +461,7 @@ async function loadTopicData() {
   state.files = files.records || [];
   state.comments = comments.records || [];
   renderAll();
+  void keeping?.forms.load();
 }
 
 function itemRect(item, idx = 0) {
@@ -1179,10 +1189,40 @@ function renderInspector() {
     document.getElementById('ins-reverse').onclick = () => reverseConnector(rel);
   }
 
-  document.getElementById('ins-save').onclick = async () => {
+  document.getElementById('ins-expires-30d').addEventListener('click', () => form?.typed());
+  const boxes = [
+    ['name', 'Title / Label', 'ins-name'],
+    ['body', item ? 'Note' : 'Why / Rationale', 'ins-body'],
+    ['trust', 'Trust status', 'ins-trust'],
+    ['expires', 'Expiry', 'ins-expires'],
+    ...(rel ? [['route', 'Connector routing', 'ins-route']] : []),
+    ['goals', 'Goal IDs', 'ins-goals'],
+    ['dkeys', 'Display keys', 'ins-dkeys'],
+  ].map(([key, label, id]) => ({ key, label, control: document.getElementById(id) }));
+  const valuesOf = (one) => ({
+    name: (item ? one.name : one.label) || '',
+    body: (item ? one.note : one.why) || '',
+    trust: one.trust_status || one.status || 'not checked',
+    expires: typeof one.expires_at === 'string' ? one.expires_at.slice(0, 10) : '',
+    route: one.routing_mode || 'auto_orthogonal',
+    goals: (one.classification?.goal_ids || []).join(', '),
+    dkeys: (one.properties?.display_keys || []).join(', '),
+  });
+  // The boxes of this record, also when another one is on the screen by the time that it is saved.
+  const typed = (key) => boxes.find((one) => one.key === key).control.value;
+  const { zone } = state;
+  let stored = rec;
+  /** What is stored now, so that a change made somewhere else is not saved over without a word. */
+  const readLatest = async () => {
+    const got = await api(`/api/zones/${zone}/collections/${col}/${encodeURIComponent(rec.id)}`);
+    stored = got.record;
+    return valuesOf(stored);
+  };
+  const saveRecord = async () => {
+    const rec = stored;
     const before = { ...rec };
-    const nextTrust = document.getElementById('ins-trust').value;
-    const rawExpires = document.getElementById('ins-expires').value.trim();
+    const nextTrust = typed('trust');
+    const rawExpires = typed('expires').trim();
     const nextExpires = rawExpires
       ? typeof rec.expires_at === 'string' && rec.expires_at.startsWith(rawExpires)
         ? rec.expires_at
@@ -1196,16 +1236,14 @@ function renderInspector() {
       expires_at: nextExpires,
       properties: {
         ...(rec.properties || {}),
-        display_keys: document
-          .getElementById('ins-dkeys')
-          .value.split(',')
+        display_keys: typed('dkeys')
+          .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
       },
     };
-    const nextGoals = document
-      .getElementById('ins-goals')
-      .value.split(',')
+    const nextGoals = typed('goals')
+      .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
     next['classification'] = {
@@ -1213,35 +1251,47 @@ function renderInspector() {
       goal_ids: nextGoals,
     };
     if (item) {
-      next.name = document.getElementById('ins-name').value;
-      next.note = document.getElementById('ins-body').value;
+      next.name = typed('name');
+      next.note = typed('body');
     } else {
-      next.label = document.getElementById('ins-name').value;
-      next.why = document.getElementById('ins-body').value;
-      next.routing_mode = document.getElementById('ins-route').value;
+      next.label = typed('name');
+      next.why = typed('body');
+      next.routing_mode = typed('route');
     }
+    const res = await putRecord(col, next);
+    if (res.status === 'confirm_required') {
+      setStatus('Held for host Confirm — review and confirm in the host dialog.');
+      await refreshStatus();
+      openConfirmDialog();
+      return;
+    }
+    let revCursor = next.rev;
+    pushHistory({
+      label: `Edit ${col}/${rec.id}`,
+      undo: async () => {
+        revCursor += 1;
+        await putRecord(col, { ...before, rev: revCursor });
+      },
+      redo: async () => {
+        revCursor += 1;
+        await putRecord(col, { ...next, rev: revCursor });
+      },
+    });
+    await loadTopicData();
+    setStatus(`Saved ${col}/${rec.id}.`);
+  };
+  const form = keeping?.forms.open({
+    name: `record/${col}/${rec.id}`,
+    title: (item ? rec.name : rec.label) || rec.id,
+    host: el.inspectorBody,
+    fields: boxes,
+    latest: readLatest,
+    save: saveRecord,
+    isShown: () => state.surface === 'canvas' && state.selectedId === rec.id,
+  });
+  document.getElementById('ins-save').onclick = async () => {
     try {
-      const res = await putRecord(col, next);
-      if (res.status === 'confirm_required') {
-        setStatus('Held for host Confirm — review and confirm in the host dialog.');
-        await refreshStatus();
-        openConfirmDialog();
-        return;
-      }
-      let revCursor = next.rev;
-      pushHistory({
-        label: `Edit ${col}/${rec.id}`,
-        undo: async () => {
-          revCursor += 1;
-          await putRecord(col, { ...before, rev: revCursor });
-        },
-        redo: async () => {
-          revCursor += 1;
-          await putRecord(col, { ...next, rev: revCursor });
-        },
-      });
-      await loadTopicData();
-      setStatus(`Saved ${col}/${rec.id}.`);
+      await (form ? form.save() : saveRecord());
     } catch (err) {
       setStatus(err.message);
     }
@@ -1759,7 +1809,7 @@ el.authForm.onsubmit = async (ev) => {
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     await api('/api/host/vault/lock', { method: 'POST' });
-    stage2Workspace?.forgetKey('private');
+    keeping?.forget('private');
     setStatus('Private vault locked (key and in-memory search index cleared).');
     await loadZone();
     return;
@@ -2413,6 +2463,27 @@ if (el.btnPrintPdf) {
   };
 }
 
+keeping = createPageKeeping({
+  doc: document,
+  userApi: () => ask,
+  getZone: () => state.zone,
+  ping: () => ask(`/api/core/${state.zone}/tags?limit=1`),
+  tell: setStatus,
+});
+document.getElementById('save-sign-slot')?.append(keeping.makeSign());
+keeping.forms.onReopen((name) => {
+  const [, col, ...id] = name.split('/');
+  const found = (state[col] ?? []).find((one) => one.id === id.join('/'));
+  if (!found) return false;
+  state.selectedId = found.id;
+  if (state.surface !== 'canvas') {
+    state.surface = 'canvas';
+    syncPublisherView();
+  }
+  renderAll();
+  return true;
+});
+
 const stage2Workspace = el.stage2Wrap
   ? createStage2Workspace({
       hostEl: el.stage2Wrap,
@@ -2428,6 +2499,8 @@ const stage2Workspace = el.stage2Wrap
         setStatus('Switched to Canvas & Ink view.');
       },
       host: {
+        saving: keeping.saving,
+        kept: keeping.kept,
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
         // The other screens keep their own copies, and would be refused when saving one older than the check.
         onChecked: loadTopicData,

@@ -560,6 +560,7 @@
     onSave,
     onOpenAllNotes,
     onStatus = () => {},
+    keeping = null,
   }) {
     if (!dialogEl) return null;
     bindDialogLightDismiss(dialogEl);
@@ -571,7 +572,11 @@
       inkStrokes: [],
       inkOpen: false,
       ctxEditOpen: false,
+      // The note keeps its id when a save that got no answer is sent again, so it is never saved twice.
+      noteId: '',
+      isAgain: false,
     };
+    let form = null;
     const q = (sel) => dialogEl.querySelector(sel);
     const els = {
       ctxChip: q('#fnContextChip'),
@@ -605,6 +610,13 @@
         containers: getAvailableContainers(),
         override: state.contextOverride,
       });
+    };
+
+    /** Where the note was started, which is not where the user is when it is opened again. */
+    const contextToKeep = () => {
+      const { mode, topic, lens, containerId } = currentCtx();
+      if (state.contextOverride) return state.contextOverride;
+      return mode === 'detached' ? { mode } : { mode: 'manual', topic, lens, containerId };
     };
 
     const setFeedback = (msg, isWarn = false) => {
@@ -666,6 +678,7 @@
         rm.onclick = () => {
           state.attachments.splice(idx, 1);
           renderAttachments();
+          form?.typed();
         };
         chip.appendChild(rm);
         els.attachList.appendChild(chip);
@@ -686,6 +699,7 @@
         kInp.setAttribute('aria-label', 'Field name');
         kInp.oninput = () => {
           row.key = kInp.value;
+          form?.typed();
         };
         const vInp = mk(doc, 'input');
         vInp.type = 'text';
@@ -694,6 +708,7 @@
         vInp.setAttribute('aria-label', 'Field value');
         vInp.oninput = () => {
           row.value = vInp.value;
+          form?.typed();
         };
         const rm = mk(doc, 'button', 'mm-icon-btn', '×');
         rm.type = 'button';
@@ -701,6 +716,7 @@
         rm.onclick = () => {
           state.fields.splice(idx, 1);
           renderFields();
+          form?.typed();
         };
         line.append(kInp, vInp, rm);
         els.fieldsList.appendChild(line);
@@ -712,6 +728,7 @@
       () => state.inkStrokes,
       (next) => {
         state.inkStrokes = next;
+        form?.typed();
         if (els.btnInk) els.btnInk.classList.toggle('active', state.inkOpen || next.length > 0);
       },
     );
@@ -733,6 +750,7 @@
         state.attachments.push(att);
       }
       renderAttachments();
+      form?.typed();
       if (oversized > 0) {
         setFeedback(
           `${oversized} image(s) exceeded the 256 KB inline limit and were not attached. Resize or save to vault files instead.`,
@@ -750,6 +768,8 @@
       state.inkStrokes = [];
       state.inkOpen = false;
       state.ctxEditOpen = false;
+      state.noteId = '';
+      state.isAgain = false;
       if (els.title) els.title.value = '';
       if (els.body) els.body.value = '';
       if (els.tags) els.tags.value = '';
@@ -762,8 +782,9 @@
       setFeedback('');
     };
 
-    const handleSave = async () => {
-      const payload = buildMixedMediaNotePayload({
+    const readPayload = () =>
+      buildMixedMediaNotePayload({
+        id: state.noteId,
         title: els.title?.value || '',
         body: els.body?.value || '',
         tags: els.tags?.value || '',
@@ -773,24 +794,75 @@
         context: currentCtx(),
         activeZone: getActiveZone(),
       });
-      if (!payload.hasContent) {
+
+    const send = async () => {
+      state.noteId ||= `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const payload = readPayload();
+      const { isAgain } = state;
+      state.isAgain = true;
+      await onSave?.({ ...payload, isAgain });
+      if (payload.blockedCount > 0) {
+        onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
+      }
+      resetForm();
+      form?.restart();
+      if (dialogEl.open) dialogEl.close('saved');
+    };
+
+    const handleSave = async () => {
+      if (!readPayload().hasContent) {
         setFeedback('Add note text, an attachment, a sketch, or a data field before saving.', true);
         return;
       }
       if (els.btnSave) els.btnSave.disabled = true;
       try {
-        await onSave?.(payload);
-        if (payload.blockedCount > 0) {
-          onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
-        }
-        resetForm();
-        if (dialogEl.open) dialogEl.close('saved');
+        await (form ? form.save() : send());
       } catch (err) {
         setFeedback(`Could not save note: ${err?.message || err}`, true);
       } finally {
         if (els.btnSave) els.btnSave.disabled = false;
       }
     };
+
+    /** What the note holds besides its words, as plain data. Where it belongs only matters once there is something in it. */
+    const extra = {
+      read: () => {
+        const { fields, attachments, inkStrokes, noteId, isAgain } = state;
+        const hasWords = [els.title, els.body, els.tags].some((box) => box?.value);
+        if (!hasWords && ![fields, attachments, inkStrokes].some((list) => list.length > 0)) return null;
+        return { fields, attachments, inkStrokes, noteId, isAgain, contextOverride: contextToKeep() };
+      },
+      write: (kept) => {
+        const { fields = [], attachments = [], inkStrokes = [], noteId = '', isAgain = false } = kept ?? {};
+        Object.assign(state, { fields, attachments, inkStrokes, noteId, isAgain });
+        state.contextOverride = kept?.contextOverride ?? null;
+        state.inkOpen = inkStrokes.length > 0;
+        inkPad.wrap.hidden = !state.inkOpen;
+        inkPad.redraw();
+        renderAttachments();
+        renderFields();
+        syncCtxChip();
+      },
+    };
+    const words = [
+      { key: 'title', label: 'Title', control: els.title },
+      { key: 'body', label: 'Note', control: els.body },
+      { key: 'tags', label: 'Tags', control: els.tags },
+    ].filter((one) => one.control);
+    const host = q('.tk-fn-body');
+    if (keeping && host) {
+      form = keeping.forms.open({
+        name: 'new-note',
+        title: 'New Note',
+        host,
+        fields: words,
+        extra,
+        isNew: true,
+        save: send,
+        isShown: () => Boolean(dialogEl.open),
+      });
+      q('.tk-fn-head-left')?.append(keeping.makeSign());
+    }
 
     if (els.ctxChip)
       els.ctxChip.onclick = () => {
@@ -865,8 +937,8 @@
 
     return {
       open: (overrideInput = null) => {
-        if (overrideInput) state.contextOverride = overrideInput;
-        else state.contextOverride = null;
+        // What is still in it was started somewhere, and stays there.
+        if (!form || extra.read() === null) state.contextOverride = overrideInput || null;
         state.ctxEditOpen = false;
         syncCtxOptions();
         syncCtxChip();

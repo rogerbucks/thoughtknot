@@ -68,6 +68,8 @@ async function bringBack(ctx, base) {
   if (!isReady || local.broughtBack.has(zone)) return;
   local.broughtBack.add(zone);
   for (const { id: name, data } of await kept.all(zone)) {
+    // The forms of the other screens (web/kept-form.js).
+    if (data.kind === 'form') continue;
     // Another window is typing in it, and saves it by itself.
     if (local.keeping.has(`${zone}/${name}`) || (await kept.isHeld(zone, name))) continue;
     if (data.kind === 'words') {
@@ -160,13 +162,13 @@ export function catchUp(ctx) {
 }
 
 /** Sets up `ctx.saving`, the sign, and the keeping of what is typed. `storage` is for tests. */
-export function bindKeeping(ctx, { storage } = {}) {
+export function bindKeeping(ctx, { storage, kept = null } = {}) {
   const { doc, local, saving } = ctx;
   const readKey = async (zone) => {
     const door = ctx.userApi();
     return door ? (await door(`/api/core/${zone}/typing-key`)).key : null;
   };
-  ctx.kept = createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) });
+  ctx.kept = kept ?? createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) });
   Object.assign(local, { broughtBack: new Set(), keeping: new Set(), catchingUp: null });
   ctx.keep = async (zone, id, data) => {
     local.keeping.add(`${zone}/${id}`);

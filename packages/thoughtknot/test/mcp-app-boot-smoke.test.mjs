@@ -10,6 +10,7 @@ import { windowPass, withWindowPass } from '../src/app-window.mjs';
 import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
+import { createPageKeeping } from '../web/page-keeping.js';
 import * as researchScope from '../web/research-scope.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
@@ -592,6 +593,7 @@ async function bootWebApp(indexHtml, respond) {
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
   ctx.startShell = () => {};
+  ctx.createPageKeeping = createPageKeeping;
   ctx.createStage2Workspace = (options) => {
     seen.options = options;
     return { openSlashPalette() {}, render() {}, hide() {} };

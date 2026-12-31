@@ -28,6 +28,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'research-scope.js',
   'ink-anywhere.js',
   'app-shell-actions.js',
+  'page-keeping.js',
   'stage2-workspace.js',
 ]);
 
