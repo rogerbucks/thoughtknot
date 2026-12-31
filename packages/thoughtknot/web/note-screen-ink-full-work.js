@@ -280,7 +280,7 @@ function keepIn(f, ev) {
   const { activeElement: now } = f.ctx.doc;
   const isStop = (el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
   // The panel for the look of a line is open over it, and comes last.
-  const holders = [f.root, ...f.ctx.hostEl.querySelectorAll('.tk-nm:not([hidden])')];
+  const holders = [f.root, ...[...f.ctx.hostEl.querySelectorAll('.tk-nm')].filter((one) => !one.hidden)];
   const all = holders.flatMap((one) => [...one.querySelectorAll('button, input, [tabindex]')]).filter(isStop);
   const isOut = !holders.some((one) => one.contains(now));
   if (!isOut && now !== (ev.shiftKey ? all[0] : all.at(-1))) return false;

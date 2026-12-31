@@ -192,7 +192,7 @@ test('Tab goes from the full view to the Style panel that is open over it, and s
   for (const el of fx.all()) el.getClientRects = () => [1];
   inside.focus();
   await fx.pressKey('Tab', { ctrlKey: false });
-  assert.equal(fx.doc.activeElement, inside, 'the browser takes it to the next one');
+  assert.ok(fx.doc.activeElement === inside, 'the browser takes it to the next one');
 });
 
 test('only Stop selects what was drawn last. A search that ends the drawing keeps the keys', async (t) => {
