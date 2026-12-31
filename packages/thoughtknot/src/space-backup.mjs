@@ -1,0 +1,145 @@
+// Backups of the workspaces beside the first one (#3553, docs/design/workspaces.md, "Backup, restore and updates"). Each
+// has a folder of its own, named by its code, next to the backups of the first one. An older app doesn't look in there.
+import fs from 'node:fs';
+import path from 'node:path';
+import { assertRoom, pruneTierSnapshots } from './backup-plan.mjs';
+import { copyOrClear, timestampSlug, whyNoPrivateCopy } from './backup-run.mjs';
+import { sha256File, verifyVaultBackup } from './backup-restore.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { readJsonIfThere, spacePaths, writeJsonSafely } from './space-files.mjs';
+import { readSpaceKey } from './space-keys.mjs';
+import { listPath, requireSpaceList } from './space-list.mjs';
+import { openSpace } from './spaces.mjs';
+import { listVaultBackups } from './vault-backup.mjs';
+
+const TIERS = Object.freeze({ research: 'tier2_research', private: 'tier1_private' });
+/** Go into each backup, so that it can be opened and put back without the folder that it came from. */
+const FILES = Object.freeze(['space.json', 'space-key.json']);
+
+export const spaceBackupDir = (backupRoot, code) => path.join(backupRoot, 'spaces', code);
+
+/** Opens a backup with the wrapped key that is inside it, and not with the one of the folder that it came from. */
+export function keyInside(snapshotDir, app) {
+  const { space } = readJsonIfThere(path.join(snapshotDir, 'backup-manifest.json')) ?? {};
+  if (!space?.files?.['space-key.json']) return null;
+  return {
+    getMasterKey() {
+      const appKey = app.keyStore.find();
+      if (!appKey) throw new Refusal('auth', 'The app key is missing.');
+      try {
+        return readSpaceKey(snapshotDir, space.code, appKey);
+      } finally {
+        appKey.fill(0);
+      }
+    },
+  };
+}
+
+function newestOf(dir, tier) {
+  const { latest } = listVaultBackups(dir, { tier });
+  if (!latest) return null;
+  return { name: latest, manifest: readJsonIfThere(path.join(dir, latest, 'backup-manifest.json')) };
+}
+
+/** Whether the newest copy has all that is there now, and is still whole. */
+function isUnchanged(dir, newest, isSame) {
+  if (!newest || !isSame(newest.manifest)) return false;
+  try {
+    return verifyVaultBackup(path.join(dir, newest.name)).verified;
+  } catch {
+    return false;
+  }
+}
+
+function backUpOne(app, entry, { backupRoot, keep, now }) {
+  const dir = spaceBackupDir(backupRoot, entry.code);
+  // It is held until the copy is there, so no restore or update runs through it. An old format is copied as it is.
+  const { root, db, close } = openSpace({ ...app, code: entry.code, readonly: true, anyFormat: true });
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const about = { code: entry.code, restores: entry.restores, files: FILES };
+    const isSameRestore = ({ space }) => space?.code === entry.code && space.restores === entry.restores;
+    const copy = (name, studioDb) => {
+      assertRoom({ vaultRoot: root, backupRoot: dir, researchDb: db, keep });
+      const snapshot = `${name}-${timestampSlug(now)}`;
+      const at = path.join(dir, snapshot);
+      copyOrClear({ vaultRoot: root, backupDir: at, tier: TIERS[name], studioDb, space: about, now });
+      try {
+        // A copy that was never opened proves nothing. Private notes can only be opened with their passphrase.
+        verifyVaultBackup(at, { keyProvider: keyInside(at, app) });
+      } catch (err) {
+        fs.rmSync(at, { recursive: true, force: true });
+        throw err;
+      }
+      pruneTierSnapshots(dir, TIERS[name], keep);
+      return path.join(dir, snapshot);
+    };
+    const snapshots = [];
+    const seq = db.changeSeq();
+    const last = newestOf(dir, TIERS.research);
+    const isSame = (manifest) => isSameRestore(manifest) && manifest.space.change_seq === seq;
+    if (!isUnchanged(dir, last, isSame)) snapshots.push(copy('research', db));
+
+    const files = spacePaths(root);
+    const hasPrivate = entry.holds.includes('private') && fs.existsSync(path.join(root, 'private', '.vault-key.json'));
+    const why = hasPrivate || fs.existsSync(files.private) ? whyNoPrivateCopy(root) : null;
+    if (why) return { ok: false, snapshots, reason: why.reason };
+    if (fs.existsSync(files.private)) {
+      const [sha, keySha] = [files.private, path.join(root, 'private', '.vault-key.json')].map(sha256File);
+      const isSamePrivate = (manifest) =>
+        isSameRestore(manifest) && manifest.db_sha256 === sha && manifest.vault_key_sha256 === keySha;
+      if (!isUnchanged(dir, newestOf(dir, TIERS.private), isSamePrivate)) snapshots.push(copy('private', null));
+    }
+    return { ok: true, snapshots, state: snapshots.length ? 'copied' : 'unchanged' };
+  } finally {
+    close();
+  }
+}
+
+const notesPath = (configDir) => path.join(configDir, 'space-backups.json');
+
+/** When each workspace was looked at and last had a good backup, and where, by its code. Only the backup job writes it. */
+export function readBackupNotes(configDir) {
+  try {
+    const notes = readJsonIfThere(notesPath(configDir));
+    return isPlainObject(notes) ? notes : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Backs up every workspace but the first one. Null when `firstRoot` is not the first one of a list. One that fails is
+ * in the answer with `ok: false`, and doesn't stop the others.
+ */
+export function backUpSpaces(app, { firstRoot, backupRoot, keep = 30, now = new Date() }) {
+  if (!fs.existsSync(listPath(app.configDir))) return null;
+  const list = requireSpaceList(app);
+  const first = list.spaces.find((entry) => entry.first);
+  if (first?.root !== path.resolve(firstRoot)) return null;
+  const notes = readBackupNotes(app.configDir);
+  const at = now.toISOString();
+  const results = [];
+  for (const entry of list.spaces) {
+    if (entry.first) continue;
+    let done;
+    if (entry.state === 'archived') {
+      // Nothing changes in it, and its last backup was made when it was archived.
+      done = { ok: true, snapshots: [], state: 'archived' };
+    } else {
+      try {
+        done = backUpOne(app, entry, { backupRoot, keep, now });
+      } catch (err) {
+        if (!(err instanceof Refusal) && !err?.code) throw err;
+        done = { ok: false, snapshots: [], reason: err.message };
+      }
+    }
+    results.push({ code: entry.code, ...done });
+    if (done.state === 'archived') continue;
+    const { goodAt = null, folder = null } = notes[entry.code] ?? {};
+    const good = { goodAt: at, folder: spaceBackupDir(backupRoot, entry.code) };
+    notes[entry.code] = { at, ok: done.ok, ...(done.ok ? good : { goodAt, folder, reason: done.reason }) };
+  }
+  if (results.length) writeJsonSafely(notesPath(app.configDir), notes);
+  return results;
+}

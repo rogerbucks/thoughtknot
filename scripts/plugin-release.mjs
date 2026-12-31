@@ -172,7 +172,12 @@ function switchServices(opts, targetDir, backupWith) {
     if (opts.vaultRestored) return { skipped: 'the vault was just restored', snapshots: [] };
     if (opts.noBackup) return { skipped: '--no-backup was used', snapshots: [] };
     return (
-      backupVault(backupWith, { vaultRoot, backupDir: opts.backupDir, env: opts.env }) || {
+      backupVault(backupWith, {
+        vaultRoot,
+        backupDir: opts.backupDir,
+        env: opts.env,
+        withoutSpaces: opts.withoutSpaces,
+      }) || {
         skipped: 'there is no vault yet',
         snapshots: [],
       }
@@ -447,6 +452,7 @@ function parseCliArgs(argv) {
     ship: '',
     unreviewed: false,
     noWayBack: false,
+    withoutSpaces: [],
     json: false,
     quiet: false,
   };
@@ -460,7 +466,11 @@ function parseCliArgs(argv) {
     else if (arg === '--vault-restored') opts.vaultRestored = true;
     else if (arg === '--unreviewed') opts.unreviewed = true;
     else if (arg === '--no-way-back') opts.noWayBack = true;
-    else if (arg === '--json') opts.json = true;
+    else if (arg === '--without-workspace') {
+      const code = String(argv[++i] ?? '');
+      if (!/^[a-z0-9]{12}$/.test(code)) throw new Error('--without-workspace needs the code of a workspace.');
+      opts.withoutSpaces.push(code);
+    } else if (arg === '--json') opts.json = true;
     else if (arg === '--quiet') opts.quiet = true;
     else if (Object.prototype.hasOwnProperty.call(flags, arg)) {
       const next = argv[++i];

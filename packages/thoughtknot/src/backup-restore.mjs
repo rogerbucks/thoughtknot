@@ -7,6 +7,7 @@ import path from 'node:path';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { Refusal, isSafeRelPath } from './schema.mjs';
+import { CODE_KEY } from './space-files.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
 
@@ -89,6 +90,11 @@ function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMi
       ? openPrivateDb({ dbPath: copyPath, keyRing, ownerRole: 'server' })
       : openResearchDb({ dbPath: copyPath, keyProvider, readonly: true });
 
+    const code = handle.meta()[CODE_KEY];
+    // Private notes from before there were workspaces have no code.
+    if (manifest.space && code !== manifest.space.code && (code || !isPrivate)) {
+      throw new Refusal('corrupt', 'This backup holds the notes of another workspace.');
+    }
     const integrity = handle.db.pragma('integrity_check');
     if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') {
       throw new Refusal('corrupt', 'Backup DB failed PRAGMA integrity_check.');
@@ -177,6 +183,7 @@ export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = n
   const tierSubdir = manifest.privacy_tier === 'tier1_private' ? 'private' : 'research';
   verifyFileHashes(path.join(absSnap, 'blobs', tierSubdir), manifest.blob_files, 'blob');
   verifyFileHashes(path.join(absSnap, tierSubdir), manifest.stored_files, 'stored');
+  verifyFileHashes(absSnap, manifest.space?.files, 'workspace');
 
   let deep = null;
   if (
