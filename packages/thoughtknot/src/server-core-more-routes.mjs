@@ -38,3 +38,6 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreTypingRoutes,
   handleCoreReminderRoutes,
 ]);
+
+/** What is sent as a POST and only reads, because what is asked for is too long for an address. */
+export const READS = new Set(['/nodes/query', '/data/read', '/data/row', '/data/notes', '/data/links']);

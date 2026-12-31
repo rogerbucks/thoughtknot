@@ -1,5 +1,6 @@
 // Unified revisions logging, edit coalescing, pinned-safe compaction, and Tier 1 true purge (#3115 Slice 2).
 
+import { dropFromOptions } from './core-options-purge.mjs';
 import crypto from 'node:crypto';
 import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { assertPlacesKept } from './embed-privacy.mjs';
@@ -283,10 +284,8 @@ function dropSound(db, ids, log) {
   }
 }
 
-/**
- * Removes notes for good inside an open transaction, with everything that goes with them and all that the change log says
- * about it. The caller deals with frozen copies and tables of data, and writes an entry for each note.
- */
+/** Removes notes for good in an open transaction, with what goes with them, also in the change log. The caller deals with
+ * frozen copies and tables of data, and writes an entry for each note. */
 export function purgeNodes(db, nodeIds, log) {
   const ids = JSON.stringify(nodeIds);
   const run = (sql) => db.prepare(sql).run({ ids }).changes;
@@ -297,6 +296,7 @@ export function purgeNodes(db, nodeIds, log) {
     run(`DELETE ${which}`);
   };
   dropSound(db, ids, log);
+  dropFromOptions(db, nodeIds);
   const theirTracks = `SELECT id FROM timeline_tracks WHERE container_id ${IN_IDS}`;
   // An effect that was deleted before has no row, and its entry in the log still says all of it.
   run(

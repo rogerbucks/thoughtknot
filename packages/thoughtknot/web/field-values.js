@@ -21,6 +21,9 @@ export const FIELD_KINDS = Object.freeze({
   duration: 'Duration',
 });
 
+/** The kinds of a column in a data table. One of them points to the rows of a table. */
+export const DATA_KINDS = Object.freeze({ ...FIELD_KINDS, link: 'Row from another table' });
+
 /** What to say after a value that doesn't fit, such as `"abc" is not a number`. */
 export const NOT_A = Object.freeze({
   text: 'is not text',
@@ -31,6 +34,7 @@ export const NOT_A = Object.freeze({
   choice: 'is not one of the choices',
   date: 'is not a date',
   duration: 'is not a number of days, from 1',
+  link: 'is not a row of that table',
 });
 /* eslint-enable thoughtknot/words-in-a-list */
 

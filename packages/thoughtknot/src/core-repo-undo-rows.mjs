@@ -327,6 +327,7 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   const words = [...new Set(added.map(({ table, row }) => addedAs(table, row, node.id)).filter(Boolean))].sort();
   if (words.length > 0) ask({ path: 'added_since', now: words.join(', ') });
   askAboutTable(db, ctx, node, revisions, out);
+  if (node.kind === 'dataset') out.hidden?.push({ id: node.id, title: node.title, rows: null, revId: until });
 }
 
 /** Takes back every row of one entry. A note that it added goes to the bin with what is on it. Returns what it wrote. */

@@ -10,6 +10,8 @@ import { windowPass } from '../src/app-window.mjs';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
+import { guardOptions, placeToTell } from '../src/leave-out-options.mjs';
+import { updateViewOverride } from '../src/core-repo-crud.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { compactRevisions, logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
@@ -509,4 +511,74 @@ test('a vault from before data tables still answers', (t) => {
   t.after(() => db.close());
   db.exec('CREATE TABLE datasets (dataset_id TEXT); CREATE TABLE nodes (id TEXT, kind TEXT)');
   assert.equal(needsWithoutTables(db, {}), false);
+});
+
+test('the options of a note, and their history, do not name what is left out', async (t) => {
+  const { repo, connect } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const links = { past: { 'lease|plain': [[1, 2]], 'plain|page': [[3, 4]] }, unwanted: ['lease', 'plain'] };
+  const { id } = repo.createViewOverride(
+    { target_container_id: 'page', owner_id: 'app:options', deltas_json: { links, layout: 'grid' } },
+    HUMAN,
+  );
+  const db = connect(t, hideBehindViews, true);
+  const read = (sql) => db.prepare(sql).pluck().all(id);
+  const [seen] = read('SELECT deltas_json FROM view_overrides WHERE id = ?').map(JSON.parse);
+  assert.deepEqual(seen, { links: { past: { 'plain|page': [[3, 4]] }, unwanted: ['plain'] }, layout: 'grid' });
+  assert.deepEqual(read('SELECT diff_json FROM revisions WHERE record_id = ?'), []);
+  assert.equal(read('SELECT diff_json FROM main.revisions WHERE record_id = ?').length, 1);
+});
+
+test('an assistant that changes the options of a note loses nothing it was not shown, and is not told of it', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const deltas = { links: { past: { 'lease|plain': [[1, 2]] }, unwanted: ['lease'] }, zoom: 1 };
+  const made = { target_container_id: 'page', owner_id: 'app:options', deltas_json: deltas };
+  const { id } = repo.createViewOverride(made, HUMAN);
+  const patch = (rev, change) =>
+    call('thoughtknot_core_request', { method: 'PATCH', path: `/view-overrides/${id}`, body: { expected_rev: rev, patch: change } }); // prettier-ignore
+  const saved = () => JSON.parse(researchDb.db.prepare('SELECT deltas_json FROM view_overrides WHERE id = ?').pluck().get(id)); // prettier-ignore
+  for (const [rev, change] of [
+    [1, { layout_mode: 'flow' }],
+    [2, { deltas_json: { links: { past: {}, unwanted: [] }, zoom: 2 } }],
+  ]) {
+    const { text } = await patch(rev, change);
+    assert.match(text, /app:options/);
+    assert.doesNotMatch(text, /lease/);
+  }
+  assert.deepEqual(saved(), { ...deltas, zoom: 2 });
+  const { dropFromOptions } = await import('../src/core-options-purge.mjs');
+  // An everyday word stays, because a setting can have the same one.
+  dropFromOptions(researchDb.db, ['lease']);
+  assert.deepEqual(saved(), { ...deltas, zoom: 2 });
+  const next = { ...deltas, links: { past: {}, unwanted: ['data-1'] }, find: '[ 1.0 ]' };
+  updateViewOverride(researchDb, id, 3, { deltas_json: next }, HUMAN);
+  dropFromOptions(researchDb.db, ['data-1']);
+  assert.deepEqual(saved(), { ...next, links: { past: {}, unwanted: [] } });
+  const history = researchDb.db.prepare('SELECT diff_json FROM revisions WHERE record_id = ?').pluck().all(id);
+  assert.equal(history.length, 4);
+  assert.doesNotMatch(history.join(), /data-1/);
+});
+
+test('what an assistant is asked at Undo does not name what is left out', async (t) => {
+  const { repo, call } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const deltas = { links: { past: {}, unwanted: ['lease'] } };
+  const { id } = repo.createViewOverride({ target_container_id: 'page', owner_id: 'app:options', deltas_json: deltas }, HUMAN); // prettier-ignore
+  const ask = (method, path, body) => call('thoughtknot_core_request', { method, path, body });
+  for (const [n, unwanted] of [[1, ['a']], [2, ['a', 'b']]]) // prettier-ignore
+    await ask('PATCH', `/view-overrides/${id}?by=device-one&step=step-000${n}`, { expected_rev: n, patch: { deltas_json: { links: { past: {}, unwanted } } } }); // prettier-ignore
+  const { text } = await ask('POST', '/steps/undo?by=device-one', { step: 'ai-step/step-0001' });
+  assert.match(text, /changed/);
+  assert.doesNotMatch(text, /lease/);
+});
+
+test('where a change is does not name what is left out', () => {
+  const db = {};
+  const path = 'deltas_json.links.past.a|lease.v1';
+  assert.equal(placeToTell(db, path), path);
+  guardOptions(db, new Set(['lease.v1']));
+  assert.equal(placeToTell(db, path), 'deltas_json.links.past');
+  assert.equal(placeToTell(db, 'links.lease.v1.at.lease.v1'), 'links');
+  assert.equal(placeToTell(db, 'deltas_json.zoom'), 'deltas_json.zoom');
 });

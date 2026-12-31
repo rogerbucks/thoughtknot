@@ -4,12 +4,14 @@ import { areFullColumns, columnNumber } from './core-repo-dataset-columns.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { moveNotes } from './core-data-notes.mjs';
 import { goneUpTo } from './core-data-empty.mjs';
-import { LIMITS, binIndex, dataTable, isShown, sizeOf } from './core-data-store.mjs';
+import { RowNames } from './core-data-links.mjs';
+import { LIMITS, binIndex, dataTable, isShown, linkIndex, sizeOf } from './core-data-store.mjs';
 import { ChangeWriter, Writers, getSetting, isByUser, isSame, setSetting } from './core-data-log.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
-import { asWords, choiceReader } from './core-data-choices.mjs';
+import { choiceReader } from './core-data-choices.mjs';
 import { readValue } from '../web/field-values.js';
+import { isRef } from '../web/row-links.js';
 
 /** What the log calls an entry of a data table. */
 export const DATA = 'datasets';
@@ -17,6 +19,13 @@ export const isDataEntry = (r) => r.table_name === DATA && r.op === 'batch';
 
 /** Two names that only differ in capitals are the same name. */
 export const nameKey = (name) => name.normalize('NFC').trim().toLowerCase();
+
+const namesOf = new WeakMap();
+/** All tables that one call works on share what the rows are called. */
+function namesFor(db, ctx) {
+  if (!namesOf.has(ctx)) namesOf.set(ctx, new RowNames(db));
+  return namesOf.get(ctx);
+}
 
 export class TableWork {
   /**
@@ -36,6 +45,8 @@ export class TableWork {
       edits: [],
       twice: false,
     });
+    this.names = namesFor(db, ctx);
+    if (!isNew) this.names.live.set(id, this.columns);
     this.isUser = isByUser(ctx.actorKind, ctx.actorId);
     this.next = { row: Math.max(data.reg.next_row_id, isNew ? 1 : this._lastRow() + 1), col: data.reg.next_col };
     this.size = { rows: data.reg.row_count, bytes: data.reg.size_bytes };
@@ -97,7 +108,7 @@ export class TableWork {
     return free;
   }
 
-  makeColumn({ name, kind, currency, choices, place }) {
+  makeColumn({ name, kind, currency, table, choices, place }) {
     const number = Math.max(this.next.col, ...this.columns.map((c) => columnNumber(c.col) + 1));
     if (number > LIMITS.columns)
       throw new Refusal('precondition', `A table can have ${LIMITS.columns} columns in all.`);
@@ -106,16 +117,22 @@ export class TableWork {
     }
     const column = {
       ...{ col: `c_${number}`, header: name, type: 'TEXT', kind, kind_rev: 1, place },
-      ...{ settings: currency ? { currency } : {}, choices, hidden_by: null },
+      ...{ settings: { ...(currency ? { currency } : {}), ...(table ? { table } : {}) }, choices, hidden_by: null },
     };
     this.next.col = number + 1;
     this.columns.push(column);
     this.needRoom({});
     if (!this.isNew) this.db.exec(`ALTER TABLE ${this.table} ADD COLUMN ${column.col} TEXT`);
+    this._ready(column);
     this.statements.clear();
     this.writer.add({ t: 'col', col: column.col, made: true, set: [] });
     this.count('columns_added');
     return column;
+  }
+
+  _ready(column) {
+    if (column.kind === 'link' && !this.isNew) this.db.exec(linkIndex(this.table, column.col));
+    this.names.changed(this.id);
   }
 
   /** Changes settings of a column, as `[path, value]`. A kind that changes gets a new version, which cells name. */
@@ -125,7 +142,9 @@ export class TableWork {
       .filter(([, before, after]) => !isSame(before, after));
     if (set.length === 0) return;
     for (const [path, , after] of set) setSetting(column, path, after);
-    if (set.some(([path]) => path === 'kind')) column.kind_rev += 1;
+    // A link to another table is another kind of value too.
+    if (set.some(([path]) => path === 'kind' || path === 'table')) column.kind_rev += 1;
+    this._ready(column);
     this.writer.add({ t: 'col', col: column.col, set });
     if (set.some(([path]) => !['name', 'place'].includes(path))) this.taken.delete(column.col);
     this.readers.delete(column.col);
@@ -185,6 +204,7 @@ export class TableWork {
     }
     this.writer.add({ t: 'add', rows: [range] });
     this.count('rows_added', rows.length);
+    this.names.changed(this.id);
     return range;
   }
 
@@ -206,6 +226,7 @@ export class TableWork {
       this.writer.cell(col, row, before, after);
     }
     this.count('cells', cells.length);
+    this.names.changed(this.id, cells.map(([col]) => col)); // prettier-ignore
   }
 
   /** Which note a row has. */
@@ -226,9 +247,10 @@ export class TableWork {
   /** What two values are compared by. 1.50 and 1.5 are the same amount. */
   keyOf(column, value) {
     if (value === null) return null;
-    if (column.kind === 'choice') return asWords(column, value).trim().toLowerCase() || null;
+    if (isRef(value) && column.kind === 'link') return value;
+    if (column.kind === 'choice') return this.names.words(column, value).trim().toLowerCase() || null;
     const { kind, settings } = column;
-    const read = readValue({ kind, settings }, asWords(column, value));
+    const read = readValue({ kind, settings }, this.names.words(column, value));
     return read.empty ? null : `${read.fits ? 'v' : 't'}${read.value}`;
   }
 
@@ -253,8 +275,10 @@ export class TableWork {
     return null;
   }
 
-  /** What is stored for a value: the id of a choice, or the value as it was typed. */
-  stored(column, value) {
+  /** What is stored for a value: the id of a choice, the row that a link goes to, or the value as it was typed. */
+  stored(column, value, row = null) {
+    const at = row === null ? null : { table: this.id, row, col: column.col };
+    if (column.kind === 'link' || isRef(value)) return this.names.stored(column, value, at);
     if (column.kind !== 'choice') return value;
     if (!this.readers.has(column.col)) this.readers.set(column.col, choiceReader(column));
     return this.readers.get(column.col)(value);
@@ -299,6 +323,7 @@ export class TableWork {
     }
     moveNotes(this.db, this.ctx, notes);
     this.taken.clear();
+    this.names.changed(this.id);
     if (runs.length > 0) this.writer.add({ t: 'marks', rows: runs });
     this.count(what, changed);
     return changed;

@@ -1,9 +1,9 @@
 // The note of a row of a data table (#3542). A row can have one, for words, comments and files. The values stay in the row,
 // and the note reads them from there. It goes to the Bin with its row, and the two come back together.
-import { asRead, asWords } from './core-data-choices.mjs';
 import { changedSince, goneUpTo, isGoing, readable } from './core-data-empty.mjs';
+import { RowNames, linksIn } from './core-data-links.mjs';
 import { shownColumns } from './core-data-log.mjs';
-import { ROW_NOTE, asRanges, dataTable, isInRanges, isShown } from './core-data-store.mjs';
+import { ROW_NOTE, asRanges, dataTable, isInRanges, isShown, namingColumn } from './core-data-store.mjs';
 import { DELETED, PUT_BACK, bringBack, hideNode, lastRevision, wentWithRow } from './core-repo-bin.mjs';
 import { onItemFinder } from './core-repo-bin-versions.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
@@ -22,8 +22,8 @@ export function noteForRow(run, work, { row }, i) {
   }
   const had = nodeOf(work.db, there.note_id);
   if (had?.deleted_at === null) return { row, note: had.id, is_new: false };
-  const [first] = shownColumns(work.columns);
-  const name = first ? asWords(work.column(first.id), there[first.id]) : null;
+  const first = namingColumn(work.columns);
+  const name = first ? work.names.words(first, there[first.col]) : null;
   const title = (name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) || `${work.title} ${row}`;
   const { topic } = nodeOf(work.db, work.id);
   const id = `row-${run.ctx.entry.slice(5, 29)}-${i}`;
@@ -199,8 +199,10 @@ export function rowOfNote(studioDb, note) {
       const row = data && db.prepare(`SELECT * FROM ${data.table} WHERE note_id = ? AND hidden_by IS NULL`).get(note);
       if (!row) continue;
       const { columns } = dataTable(db, id);
-      const values = columns.filter(isShown).map((column) => [column.col, asRead(column, row[column.col])]);
-      return { table: id, title: table.title, row: row.row_id, columns: shownColumns(columns), values: Object.fromEntries(values) }; // prettier-ignore
+      const names = new RowNames(db);
+      const values = columns.filter(isShown).map((column) => [column.col, names.read(column, row[column.col])]);
+      const links = linksIn(names, values.map(([, value]) => value)); // prettier-ignore
+      return { table: id, title: table.title, row: row.row_id, columns: shownColumns(columns), values: Object.fromEntries(values), ...links }; // prettier-ignore
     }
     return null;
   };

@@ -68,3 +68,29 @@ test('the user’s window in Antigravity gets in, and an assistant does not, at 
   }
   assert.equal(count(), before);
 });
+
+test('a link that asks for something else than a table is refused in words', async (t) => {
+  const app = await start(t);
+  const { answers } = await app.send('/data/change', { request_id: 'request-1', requests: TABLE });
+  const { table } = answers[0];
+  for (const asked of [
+    { what: 'rows', table: {} },
+    { what: 'uses', table: true },
+    { what: 'match', table, column: 'c_1', to: {} },
+  ])
+    // prettier-ignore
+    assert.equal((await app.send('/data/links', asked)).status, 404, JSON.stringify(asked));
+});
+
+test('reading in Private does not count as a change that keeps it open', async () => {
+  const { READS } = await import('../src/server-core-more-routes.mjs');
+  let kept = 0;
+  const store = { keyRing: { requireKey: () => (kept += 1) } };
+  const coordinator = { privateDb: { db: {} }, privateRepo: {} };
+  const ask = (rest) =>
+    handleCoreRoutes({ req: {}, res: {}, method: 'POST', pathname: `/api/core/private${rest}`, url: new URL('http://a/'), coordinator, store }).catch(() => {}); // prettier-ignore
+  for (const rest of READS) await ask(rest);
+  assert.equal(kept, 0);
+  await ask('/data/change');
+  assert.equal(kept, 1);
+});

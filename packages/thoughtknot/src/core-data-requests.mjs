@@ -4,7 +4,7 @@
 import { isGoing } from './core-data-empty.mjs';
 import crypto from 'node:crypto';
 import { addColumn, changeColumn, putBackColumn, removeColumn } from './core-data-column-requests.mjs';
-import { asRead } from './core-data-choices.mjs';
+import { RowNames, linksIn } from './core-data-links.mjs';
 import { isByUser, itemsBack } from './core-data-log.mjs';
 import { noteForRow } from './core-data-notes.mjs';
 import { takePaste, usedPaste } from './core-data-paste.mjs';
@@ -144,6 +144,7 @@ class Run {
     const made = columns.map((column) => addColumn(this, work, column).column);
     createStore(this.db, table, work.columns);
     work.isNew = false;
+    work.names.live.set(id, work.columns);
     return { table: id, columns: made };
   }
 
@@ -237,6 +238,10 @@ function joined(piece, rest) {
   return out;
 }
 
+/** What the links among the values of an answer say. */
+const withLinks = (names, answer) =>
+  answer.clashes ? { ...answer, ...linksIn(names, answer.clashes.map(({ now }) => now)) } : answer; // prettier-ignore
+
 /** The answer that is kept has no values, so what a cell with a clash says now is read again for the user. */
 const withNow =
   (db, { actorKind, actorId }) =>
@@ -249,13 +254,14 @@ const withNow =
       !isGoing(db, answer.table);
     const data = answer.clashes?.some(isCell) && isHere() ? dataTable(db, answer.table) : null;
     if (!data) return answer;
+    const names = new RowNames(db);
     const nowOf = ({ row, column: col }) => {
       const column = data.columns.find((c) => c.col === col);
       if (!isShown(column)) return null;
       const read = db.prepare(`SELECT ${column.col} FROM ${data.table} WHERE row_id = ? AND hidden_by IS NULL`);
-      return asRead(column, read.pluck().get(row) ?? null);
+      return names.read(column, read.pluck().get(row) ?? null);
     };
-    return { ...answer, clashes: answer.clashes.map((one) => (isCell(one) ? { ...one, now: nowOf(one) } : one)) };
+    return withLinks(names, { ...answer, clashes: answer.clashes.map((one) => (isCell(one) ? { ...one, now: nowOf(one) } : one)) }); // prettier-ignore
   };
 
 function answeredBefore(db, ctx, entry, content) {
@@ -306,7 +312,7 @@ export function changeData(repo, call, ctx) {
         const answers = requests.map((request, at) => {
           const [work, answer] = run.do(request, at);
           work.writer.answer(at, withoutValues(answer));
-          return answer;
+          return withLinks(work.names, answer);
         });
         for (const work of run.open.values()) work.finish({ request: { content, tables: run.open.size } });
         const changed = [...run.open.values()].some((work) => work.changed);

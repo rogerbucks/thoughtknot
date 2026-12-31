@@ -44,6 +44,8 @@ const say = wordsFor('noteScreenUsed', {
 const NOT_LINKS = new Set(['annotates', 'at_altitude']);
 /** A link between two items that the user made, or an assistant proposed. */
 export const isLink = (edge) => !edge.deleted_at && !NOT_LINKS.has(edge.kind);
+/** Those links, and the columns of data tables that point to another table. */
+export const allLinks = ({ edges, tableLinks }) => [...edges.filter(isLink), ...(tableLinks?.links ?? [])];
 const NOT_ITEMS = new Set(['grouping', 'ink', 'altitude_band', 'journal']);
 const FIRST_WORDS = 32;
 const titleOf = (node) => node?.title || untitled();
@@ -179,8 +181,8 @@ export function usesOf(local, id) {
     return isItem(node) ? node : null;
   };
   const links = (from, to) =>
-    findBy(local.edges, from, id)
-      .filter((e) => isLink(e) && e[to] !== id)
+    [...findBy(local.edges, from, id).filter(isLink), ...(local.tableLinks?.links ?? []).filter((e) => e[from] === id)]
+      .filter((e) => e[to] !== id)
       .map((e) => ({ kind: e.kind, node: item(e[to]) }))
       .filter((l) => l.node);
   const shownIn = holdersOf(local, id);

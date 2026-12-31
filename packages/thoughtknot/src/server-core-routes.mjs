@@ -23,7 +23,7 @@ import { decodeRouteParam } from './core-security.mjs';
 import { freezeContainerSnapshot, getSnapshot, listSnapshots, withoutBinned } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { MORE_ROUTES } from './server-core-more-routes.mjs';
+import { MORE_ROUTES, READS } from './server-core-more-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -376,7 +376,7 @@ export async function handleCoreRoutes(ctx) {
     /^[a-z0-9-]{8,64}$/i.test(url.searchParams.get(key) || '') ? url.searchParams.get(key) : null;
   const isUndone = (entry) => method !== 'GET' && wasUndone(studioDb.db, entry);
   Object.assign(req, { _device: named('by'), _step: named('step'), _isUndone: isUndone });
-  if (m[1] === 'private' && method !== 'GET') store?.keyRing?.requireKey(); // A change keeps Private open. Reading does not.
+  if (m[1] === 'private' && method !== 'GET' && !READS.has(m[2])) store?.keyRing?.requireKey(); // Only a change keeps Private open.
   // In a workspace, `sess` is a copy with a token of its own.
   const about = { appSettings: ctx.appSettings, coordinator, sessions, sess: ctx.signIn ?? ctx.sess };
   const vault = { store, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev, ...about };

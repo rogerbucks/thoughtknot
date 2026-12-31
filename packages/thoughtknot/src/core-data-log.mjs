@@ -12,7 +12,7 @@
 //   { t: 'gone', cells }                                          how many cells were removed for good since
 //   { t: 'answer', at, answer }                                   what the caller was told, without values
 import { liveChoices } from './core-data-choices.mjs';
-import { LIMITS, isEmptied, isShown } from './core-data-store.mjs';
+import { LIMITS, isEmptied, isShown, namingColumn } from './core-data-store.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -132,10 +132,13 @@ export function lastEntry(db, datasetId, before = undefined) {
   return 0;
 }
 
-/** One setting of a column, by its path: `name`, `kind`, `place`, `hidden_by`, `currency` or `choice/<id>`. */
+/** The table of a link, and whether the column names the rows, are settings as the currency is. */
+const IN_SETTINGS = new Set(['currency', 'table', 'names']);
+
+/** One setting of a column, by its path: `name`, `kind`, `place`, `hidden_by`, one of those, or `choice/<id>`. */
 export function getSetting(column, path) {
   if (path === 'name') return column.header;
-  if (path === 'currency') return column.settings.currency ?? null;
+  if (IN_SETTINGS.has(path)) return column.settings[path] ?? null;
   if (!path.startsWith('choice/')) return column[path] ?? null;
   const found = column.choices.find((one) => one.id === path.slice(7));
   return found && !found.gone ? { name: found.name, place: found.place } : null;
@@ -145,9 +148,9 @@ const byPlace = (a, b) => a.place - b.place || (a.id < b.id ? -1 : 1);
 
 export function setSetting(column, path, value) {
   if (path === 'name') column.header = value;
-  else if (path === 'currency') {
-    const { currency: _was, ...rest } = column.settings;
-    column.settings = value === null ? rest : { ...rest, currency: value };
+  else if (IN_SETTINGS.has(path)) {
+    const { [path]: _was, ...rest } = column.settings;
+    column.settings = value === null ? rest : { ...rest, [path]: value };
   } else if (path.startsWith('choice/')) {
     const id = path.slice(7);
     const was = column.choices.find((one) => one.id === id);
@@ -274,11 +277,14 @@ export class Writers {
 }
 
 /** The columns that show, in their order, as a reader gets them. */
-export const shownColumns = (columns) =>
-  columns
+export const shownColumns = (columns) => {
+  const first = namingColumn(columns);
+  return columns
     .filter(isShown)
     .sort((a, b) => a.place - b.place || a.col.localeCompare(b.col))
     .map(({ col, header, kind, kind_rev, place, settings, choices }) => ({
+      ...(col === first?.col ? { names: true } : {}),
+      ...(kind === 'link' ? { table: settings.table } : {}),
       id: col,
       name: header,
       kind,
@@ -287,3 +293,4 @@ export const shownColumns = (columns) =>
       currency: settings.currency ?? null,
       choices: liveChoices({ choices }),
     }));
+};

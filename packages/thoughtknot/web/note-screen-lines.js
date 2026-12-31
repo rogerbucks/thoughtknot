@@ -8,7 +8,8 @@ import { canvasOf, linesOnMap, spotOf, whenPlaced } from './item-place.js';
 import { optionsOf, setOptions } from './note-options.js';
 import { holdView } from './note-screen-canvas.js';
 import { idIn, slotsOf } from './note-screen-map.js';
-import { isLink } from './note-screen-used.js';
+import { allLinks } from './note-screen-used.js';
+import { readTableLinks } from './data-table-map.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** With more than this, only the lines of what is selected show. */
@@ -36,7 +37,7 @@ const pickedIds = ({ local }) => new Set([...(local.picked?.ids ?? []), local.se
 /** The linked items on the canvas, and whether there are too many lines to show all. */
 export function linkedPairs(ctx, id, ids) {
   const { past } = optionsOf(ctx, id).links;
-  const all = pairsOf(ctx.local.edges.filter(isLink), ids).map((pair) => ({ ...pair, via: past[pair.key] ?? [] }));
+  const all = pairsOf(allLinks(ctx.local), ids).map((pair) => ({ ...pair, via: past[pair.key] ?? [] }));
   if (all.length <= MOST_LINES) return { pairs: all, isCut: false };
   const picked = pickedIds(ctx);
   return { pairs: all.filter(({ from, to }) => picked.has(from) || picked.has(to)).slice(0, MOST_LINES), isCut: true };
@@ -152,6 +153,7 @@ function route(ctx) {
  * panel of a line, and what to do once they are drawn.
  */
 export function showLinks(ctx) {
+  void readTableLinks(ctx);
   const root = rootOf(ctx);
   if (!canvasOf(root)) {
     ctx.local.lines = null;

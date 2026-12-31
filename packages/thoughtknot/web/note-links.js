@@ -8,7 +8,7 @@ import { mindOf, ringOf } from './link-graph.js';
 import { saveMany } from './note-many.js';
 import { optionsOf, saveOptions, setOptions } from './note-options.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { isLink } from './note-screen-used.js';
+import { allLinks, isLink } from './note-screen-used.js';
 import { UPWARD } from './note-tree.js';
 import { wordsFor } from './words.js';
 
@@ -59,8 +59,8 @@ const shownIn = (ctx, id) => (ctx.local.treeItems.get(id) ?? []).map((one) => no
 /** The links between these items, each two of them once for each way. */
 function arrowsOn({ local }, ids, isTurned = false) {
   const arrows = new Map();
-  for (const edge of local.edges) {
-    if (!isLink(edge) || edge.from_id === edge.to_id || !ids.has(edge.from_id) || !ids.has(edge.to_id)) continue;
+  for (const edge of allLinks(local)) {
+    if (edge.from_id === edge.to_id || !ids.has(edge.from_id) || !ids.has(edge.to_id)) continue;
     // With the note in the middle a part branches off its whole, also where the link was made from the part.
     const isUp = isTurned && UPWARD.has(String(edge.kind).toLowerCase().replace(/\s+/g, '_'));
     const [from, to] = isUp ? [edge.to_id, edge.from_id] : [edge.from_id, edge.to_id];
