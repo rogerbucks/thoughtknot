@@ -6,8 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
-import { buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
+import { buildLanguageJs, buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
+import { scaleTextSizes } from './text-size-css.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(THIS_DIR, '..');
@@ -164,6 +165,7 @@ function buildArbuxFontCss(baseWeb) {
 }
 
 const SCRIPT_SLOTS = [
+  ['{{UI_ACCESS_JS}}', 'ui-access.js'],
   ['{{MM_CHROME_JS}}', 'mm-chrome.js'],
   ['{{MM_MARKDOWN_JS}}', 'mm-markdown.js'],
   ['{{MM_NOTE_CONTEXT_JS}}', 'mm-note-context.js'],
@@ -204,6 +206,7 @@ const STATIC_CSS_FILES = [
   'mm-markdown.css',
   'publisher.css',
   'settings-dialog.css',
+  'ui-access.css',
   'mcp-app.js',
   'icon.svg',
 ];
@@ -267,15 +270,20 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
   const readOpt = (fp) => (fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : '');
   let html = readOpt(path.join(baseWeb, 'mcp-shell.html')) || readOpt(MCP_SHELL_PATH);
 
+  const readCss = (name) => scaleTextSizes(readOpt(path.join(baseWeb, name)));
+
   html = html
+    .replace(/<style>[\s\S]*?<\/style>/, scaleTextSizes)
     .replace('{{ARBUX_FONT_CSS}}', () => buildArbuxFontCss(baseWeb))
-    .replace('{{MISSION_THEME_CSS}}', () => readOpt(path.join(baseWeb, 'mission-theme.css')))
-    .replace('{{MM_CHROME_CSS}}', () => readOpt(path.join(baseWeb, 'mm-chrome.css')))
-    .replace('{{MM_MARKDOWN_CSS}}', () => readOpt(path.join(baseWeb, 'mm-markdown.css')))
-    .replace('{{PUBLISHER_CSS}}', () => readOpt(path.join(baseWeb, 'publisher.css')))
-    .replace('{{SETTINGS_DIALOG_CSS}}', () => readOpt(path.join(baseWeb, 'settings-dialog.css')))
-    .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))
+    .replace('{{MISSION_THEME_CSS}}', () => readCss('mission-theme.css'))
+    .replace('{{MM_CHROME_CSS}}', () => readCss('mm-chrome.css'))
+    .replace('{{MM_MARKDOWN_CSS}}', () => readCss('mm-markdown.css'))
+    .replace('{{PUBLISHER_CSS}}', () => readCss('publisher.css'))
+    .replace('{{SETTINGS_DIALOG_CSS}}', () => readCss('settings-dialog.css'))
+    .replace('{{STAGE2_CSS}}', () => scaleTextSizes(buildStage2CssBundle(baseWeb)))
+    .replace('{{UI_ACCESS_CSS}}', () => readCss('ui-access.css'))
     .replace('{{ICON_SVG}}', () => readOpt(path.join(baseWeb, 'icon.svg')).trim())
+    .replace('{{LANGUAGE_JS}}', () => escapeHtmlScript(buildLanguageJs(baseWeb)))
     .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()))
     .replace('{{WORKBACK_CORE_JS}}', () => escapeHtmlScript(inlineWorkbackCore()))
     .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));

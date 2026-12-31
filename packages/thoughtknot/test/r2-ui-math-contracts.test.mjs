@@ -17,6 +17,7 @@ import { diffCalendarDays } from '../src/mission-derived-math.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { draftMissionFromResearch } from '../src/mission-generator.mjs';
 import { getTypeDef } from '../src/type-registry.mjs';
+import '../web/words.js';
 
 const PKG_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -91,6 +92,8 @@ function makeSandboxWindow() {
     addEventListener() {},
   };
   const win = {
+    __TK_REGION__: globalThis.__TK_REGION__,
+    __TK_WORDS__: globalThis.__TK_WORDS__,
     localStorage: { getItem: () => '{}', setItem() {} },
     matchMedia: () => ({ matches: false }),
     addEventListener() {},

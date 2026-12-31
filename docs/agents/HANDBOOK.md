@@ -110,6 +110,8 @@ link to a commit or a pull request.
   `check-data-guard.mjs --push` rejects an untracked symlink.
 - **DOM & security hygiene:** Zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or `window.prompt(`. Preserve strict
   CSP (`frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`).
+- **Any language:** Show dates, numbers and money through `web/region.js`, and keep a new screen's words with
+  `web/words.js`. The short list is in [docs/design/language-and-region.md](../design/language-and-region.md).
 - **Tier 1 & external MCP boundaries:** `private/` and `private.sqlite` stay local in RAM and never cross MCP or cloud
   tools. Keep `external-research` and `/mcp/external` fail-closed (never load `private.sqlite`, `AppSettingsStore`,
   Keychain secrets, or Mission stores; return uniform `not_found` refusals for out-of-scope records).

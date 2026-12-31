@@ -1,4 +1,5 @@
 // Modular MCP tool execution handlers for ThoughtKnot (Tier 2 research only).
+import { assertNothingHidden } from './embed-privacy.mjs';
 import { handleConnectionTestTool } from './connection-test.mjs';
 import { handleFeedToolCall } from './feed-mcp.mjs';
 import { runIntake } from './intake.mjs';
@@ -351,6 +352,7 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
     };
   }
   try {
+    if (!ctx?.isAppWindow) assertNothingHidden(args);
     for (const fn of TOOL_HANDLERS) {
       const res = await fn(id, toolName, args, ctx);
       if (res) {

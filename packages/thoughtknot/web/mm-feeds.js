@@ -45,14 +45,28 @@
     return { word: 'Low', tone: '' };
   }
 
-  const updatedText = (list) =>
-    `Updated ${new Date(list.last_ok_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
+  const say = window.__TK_WORDS__.wordsFor('feeds', {
+    working: '{list}: {progress}…',
+    noProgress: 'working',
+    count: '{list}: {total}',
+    failed: '{list}: {total}. The last update failed: {why}',
+    noReason: 'no reason given',
+    updated: '{list}: {total}. Updated {when}',
+    cves: { one: '{count} CVE. Updated {when}', other: '{count} CVEs. Updated {when}' },
+    cvesFlagged: {
+      one: '{count} CVE, {flagged} known exploited. Updated {when}',
+      other: '{count} CVEs, {flagged} known exploited. Updated {when}',
+    },
+  });
+  const whenUpdated = (list) => window.__TK_REGION__.region().moment(list.last_ok_at);
 
   function listStatusText(list) {
-    if (list.status === 'queued' || list.status === 'running') return `${list.label}: ${list.progress || 'working'}…`;
-    const count = `${list.label}: ${Number(list.count || 0).toLocaleString()}`;
-    if (list.status === 'error') return `${count}. The last update failed: ${list.error || 'no reason given'}`;
-    return list.last_ok_at ? `${count}. ${updatedText(list)}` : count;
+    if (list.status === 'queued' || list.status === 'running') {
+      return say('working', { list: list.label, progress: list.progress || say('noProgress') });
+    }
+    const about = { list: list.label, total: Number(list.count || 0) };
+    if (list.status === 'error') return say('failed', { ...about, why: list.error || say('noReason') });
+    return list.last_ok_at ? say('updated', { ...about, when: whenUpdated(list) }) : say('count', about);
   }
 
   function searchArgs(offset) {
@@ -250,8 +264,8 @@
       const cve = cveList();
       const flagged = lists.find((l) => l.source === 'cisa-kev');
       if (cve && lists.every((l) => l.status === 'ok')) {
-        const extra = flagged ? `, ${flagged.count.toLocaleString()} known exploited` : '';
-        status.appendChild(mk('span', 'mm-sub', `${cve.count.toLocaleString()} CVEs${extra}. ${updatedText(cve)}`));
+        const about = { count: cve.count, flagged: flagged?.count, when: whenUpdated(cve) };
+        status.appendChild(mk('span', 'mm-sub', say(flagged ? 'cvesFlagged' : 'cves', about)));
       } else for (const l of lists) status.appendChild(mk('span', 'mm-sub', listStatusText(l)));
       if ((cveList()?.count || 0) === 0 || (view.lists || []).some(isBusy)) return;
       const btn = button('mm-icon-btn', '↻ Update', () => startDownload(btn));
