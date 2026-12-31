@@ -268,6 +268,7 @@ function createShow(ctx) {
     // Only matches would leave out the other items without a word.
     screen.find.close({ refocus: false });
     const was = [ui.scroll.scrollLeft, ui.scroll.scrollTop];
+    ctx.timeline.leave();
     Object.assign(show, { was, wasAt: player.currentTimeMs, noteId: local.activeContainerId });
     hostEl.classList.add('is-show');
     ui.showBar.setAttribute('aria-label', say('presenting'));

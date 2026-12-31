@@ -8,6 +8,7 @@ import { withDrag } from './note-timeline-fine.js';
 import { forgetWants, keepInSight } from './note-timeline-ink.js';
 import { showLooks } from './note-timeline-look.js';
 import { moveHeads } from './note-timeline-rows.js';
+import { looksOn } from './timeline-looks.js';
 
 /** While lines are rubbed out or worked on, the drawing shows as it is stored. */
 const isBeingDrawn = ({ isRubbing, full }) => Boolean(isRubbing || full);
@@ -26,36 +27,39 @@ export function bindPaint(ctx, tl) {
     tl.inkId = local.ink.picked;
     tl.inkState = inkStateOf(local.ink);
     const { treeHost, stageBody } = ctx.ui;
-    const isStill = !tl.isRunning() && !ctx.show?.isOn();
+    const isStill = !tl.isRunning() && !tl.marks.isOn() && !ctx.show?.isOn();
     const ink = {
       isCalm: tl.isCalm(),
       wholeId: isBeingDrawn(local.ink) ? tl.inkId : null,
       faintId: isStill ? tl.inkId : null,
     };
+    // Everything on the note plays, also while the panel shows the time of one group.
+    const when = tl.data && tl.whenAt(tl.now());
     const looks = () =>
-      tl.data.days ? dayLooks(tl.data.days, dayAt(tl.data.days, tl.now())) : player.snapshot().evaluation.overrides;
+      tl.data.days ? dayLooks(tl.data.days, dayAt(tl.data.days, tl.now())) : looksOn(tl.playing(), when, ink.isCalm);
     const own = isShown ? withDrag(looks(), tl.dragged) : null;
     const isInner = !tl.isAside && (own || tl.inner.isOn());
-    const ms = own && tl.now();
+    const ms = own && when();
     const skip = new Set([
       ...tl.inner.showInk(isInner, ms, ink),
       ...showInk(stageBody, tl.ink, {
-        cues: isShown ? (tl.moving?.cues ?? player.cues) : null,
+        cues: isShown ? tl.playing() : null,
         parts: tl.data?.parts,
         groups: tl.data?.groups,
-        ms: tl.now(),
+        ms: when ?? 0,
         ...ink,
       }),
     ]);
     const more = { inkId: tl.inkId, lit: ctx.show?.lit, skip };
     showLooks(treeHost, isInner ? tl.inner.looks(own, ms) : null, tl.shown, more);
     const runs = [
-      ...(own && !tl.data.days ? [{ cues: tl.moving?.cues ?? player.cues, groups: tl.data.groups, ms }] : []),
+      ...(own && !tl.data.days ? [{ cues: tl.playing(), groups: tl.data.groups, ms: when }] : []),
       ...(isInner ? tl.inner.running(ms) : []),
     ];
     showItems(treeHost, tl.items, { runs, isCalm: ink.isCalm, faintId: isStill ? local.selectedNodeId : null });
     showPicked(ctx, Boolean(isShown && isStill && local.timelineOpen));
     if (isOn) moveHeads(ctx, tl);
+    tl.marks.place();
     tl.placeBox();
     // The buttons of the chosen item go where the item is, once it stands still.
     if (!player.playing) ctx.followItem?.();

@@ -5,7 +5,7 @@
 
 import { lineAt } from './note-embed-line.js';
 import { whatIsAt } from './note-screen-drag.js';
-import { KEYS, mapFor, nudge } from './note-screen-map.js';
+import { KEYS, holdNudge, mapFor, nudge } from './note-screen-map.js';
 import { moveBy } from './note-screen-order.js';
 import { holderOf, ITEM } from './note-screen-pick.js';
 import { sizeBy } from './note-screen-size.js';
@@ -154,7 +154,14 @@ export function bindKeys(ctx) {
     const isOnMap = now && mapFor(ctx, now.from);
     if (!now || !(isSize || way || isOnMap)) return;
     ev.preventDefault();
-    void (isSize ? sizeBy(ctx, what, ev.key) : isOnMap ? nudge(ctx, what, onMap) : moveBy(ctx, what, way));
+    void (isSize
+      ? sizeBy(ctx, what, ev.key)
+      : isOnMap
+        ? (ev.repeat ? holdNudge : nudge)(ctx, what, onMap)
+        : moveBy(ctx, what, way));
+  });
+  on(doc, 'keyup', (ev) => {
+    if (ev.key === 'Alt' || KEYS[ev.key]) void local.holding?.end();
   });
   on(doc, 'focusin', (ev) => {
     const el = ui.treeHost.contains(ev.target) ? ev.target.closest(ITEM) : null;

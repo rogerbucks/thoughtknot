@@ -2,7 +2,7 @@
 
 import { ALIGNS, alignBy, around } from './item-align.js';
 import { makeWay, makeWayAcross } from './item-map.js';
-import { spotOf } from './item-place.js';
+import { leftOutOn, spotOf } from './item-place.js';
 import { alignRows, alignWords as say, messageFor } from './note-align-rows.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { groupsOn, idIn, keyOf, mapFor, mapNow, saveOnMap } from './note-screen-map.js';
@@ -38,6 +38,7 @@ export function alignOnMap(ctx, from, ids, how) {
     if (by.every(([x, y]) => max(abs(x), abs(y)) < 0.5)) return void ctx.setStatus?.(say('already'));
     const isRow = ALIGNS.indexOf(how) > 2 || how === 'across';
     const done = all.filter((one) => !its.includes(one)).flatMap(({ slots }) => slots.map(spotOf));
+    done.push(...leftOutOn(body));
     const own = new Map();
     const side = isRow ? 'l' : 't';
     const order = its.map((_, i) => i).sort((a, b) => around(boxes[a])[side] - around(boxes[b])[side]);

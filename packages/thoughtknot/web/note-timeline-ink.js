@@ -3,6 +3,7 @@
 
 import { untitled } from './common-words.js';
 import { linesOf } from './group-boxes.js';
+import { clockFor } from './group-clocks.js';
 import { groupOf } from './ink-groups.js';
 import { asDrawn } from './ink-order.js';
 import { linesOn } from './note-ink-effects.js';
@@ -39,15 +40,21 @@ export function pickedDrawing(ctx) {
   return picked && also.length === 0 ? { id: picked, title: titleOf(ctx, picked), isInk: true } : null;
 }
 
+/** The first of these that is still on the page. */
+export function memberHere(ctx, of) {
+  const { ui } = ctx;
+  const items = new Set([...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].map((el) => el.dataset.nodeId));
+  return of.find((id) => (isInk(ctx, id) ? linesOn(ui.stageBody, id).length > 0 : items.has(id))) ?? of[0];
+}
+
 /** Chooses an item, a drawing or a group. One that is in a group stands for all of it, unless `isExact`. */
 export function choose(ctx, id, { isExact = true } = {}) {
-  const { timeline: tl, ui, local } = ctx;
+  const { timeline: tl, local } = ctx;
   // For a group, what is chosen on the page is one of the things in it.
   const { of = [id] } = groupsOf(ctx).get(id) ?? {};
   const now = local.selectedNodeId ?? local.ink.picked;
   const isIt = of.includes(now);
-  const isHere = (one) => (isInk(ctx, one) ? linesOn(ui.stageBody, one).length > 0 : true);
-  const one = isIt ? now : (of.find(isHere) ?? of[0]);
+  const one = isIt ? now : memberHere(ctx, of);
   if (tl) Object.assign(tl, { wants: isExact ? id : null, wantsOn: one });
   if (isIt) return tl?.redraw();
   return isInk(ctx, one) ? pickInk(ctx, one) : ctx.selectItem?.(one);
@@ -55,7 +62,8 @@ export function choose(ctx, id, { isExact = true } = {}) {
 
 /**
  * What new effects go on when this is chosen: its group, unless the user asked for only this. `wants` has the id of what
- * was asked for, and that lasts until something else is chosen on the page.
+ * was asked for, and that lasts until something else is chosen on the page. A press on something in a group with a timeline
+ * of its own is about that thing, and opens it.
  */
 export function withGroup(ctx, item) {
   if (!item) return item;
@@ -63,6 +71,7 @@ export function withGroup(ctx, item) {
   const its = wantsOn === item.id ? wants : null;
   if (its === item.id) return item;
   const asked = groupsOf(ctx).get(its);
+  if (!asked && clockFor(groupsOf(ctx), item.id)) return item;
   const group = asked?.of.includes(item.id) ? asked : groupOf(groupsOf(ctx), item.id);
   return group ? { id: group.id, title: titleOf(ctx, group.id), isGroup: true, member: item } : item;
 }

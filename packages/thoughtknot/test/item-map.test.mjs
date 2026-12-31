@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
 import { boxAt, freeSpot, isFree, makeWay, pullSize, pullTo, settle, spread, stepTo } from '../web/item-map.js';
-import { spotOf } from '../web/item-place.js';
+import { leftOutOn, spotOf } from '../web/item-place.js';
 import { stopTrying, trySizes } from '../web/item-size.js';
 import { alignOnMap } from '../web/note-align-map.js';
 import { changesOn } from '../web/note-screen-map.js';
@@ -215,6 +215,70 @@ test('an item is moved from the menu and with the keys, and the others are kept 
   await undo(fx);
   assert.match(fx.said(), /Undone: Moved "diary"\./);
   assert.equal(stored(fx), before);
+});
+
+test('a key that is held down moves the item along, and saves once when it is let go', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  const down = (repeat) => fx.pressKey('ArrowRight', { ctrlKey: false, altKey: true, repeat });
+  await down(false);
+  await rest();
+  const { x, rev } = placeOf(fx, 'diary');
+  for (let i = 0; i < 6; i += 1) await down(true);
+  assert.equal(itemOf(fx, 'diary').parentElement.style.translate, '60px 0px');
+  assert.equal(placeOf(fx, 'diary').rev, rev, 'nothing is saved yet');
+  await fx.pressKey('ArrowRight', { type: 'keyup' });
+  await rest();
+  assert.deepEqual([placeOf(fx, 'diary').x, placeOf(fx, 'diary').rev], [x + 60, rev + 1]);
+  await undo(fx);
+  assert.equal(placeOf(fx, 'diary').x, x, 'and it is one step of Undo');
+});
+
+test('nothing goes where an item is that a filter leaves out', async (t) => {
+  const fx = await open(t);
+  const deltas_json = { v: 1, filter: { any: false, rules: [{ field: 'name', op: 'has', value: 'diary' }] } };
+  const body = { target_container_id: 'garden', owner_id: 'app:options', persistence: 'saved', deltas_json };
+  await fx.api(`${HERE}/view-overrides`, { method: 'POST', body });
+  await fx.ws.load();
+  assert.equal(itemOf(fx, 'jobs'), undefined);
+  await fx.select('diary');
+  for (let i = 0; i < 26; i += 1) await fx.pressKey('ArrowLeft', { ctrlKey: false, altKey: true });
+  await rest(300);
+  // It goes past the one that nobody sees, as it does when that shows.
+  const { l, r } = spotOf(itemOf(fx, 'diary').parentElement);
+  assert.ok(r <= 40, `at ${l}`);
+  assert.deepEqual([placeOf(fx, 'jobs').x, placeOf(fx, 'jobs').rev], [40, 1]);
+});
+
+test('a canvas that is read by its places leaves nothing out, and one that the focus hides keeps its place', async (t) => {
+  const fx = await open(t);
+  const [jobs, diary] = ['jobs', 'diary'].map((id) => itemOf(fx, id).parentElement);
+  jobs.classList.add('is-fit');
+  let high = 100;
+  Object.defineProperty(jobs, 'offsetHeight', { get: () => high });
+  stopTrying(diary, placeOf(fx, 'diary'));
+  high = 0;
+  stopTrying(diary, placeOf(fx, 'diary'));
+  assert.equal(spotOf(jobs).b, 140);
+  const deltas_json = { v: 1, sort: [{ field: 'place' }] };
+  const body = { target_container_id: 'garden', owner_id: 'app:options', persistence: 'saved', deltas_json };
+  await fx.api(`${HERE}/view-overrides`, { method: 'POST', body });
+  await fx.ws.load();
+  assert.deepEqual(leftOutOn(itemOf(fx, 'jobs').parentElement.parentElement), []);
+});
+
+test('zooming out does not move the items of a canvas, though they measure a little higher then', async (t) => {
+  const fx = await open(t);
+  const [jobs, diary] = ['jobs', 'diary'].map((id) => itemOf(fx, id).parentElement);
+  const host = jobs.closest('.tk-tree-host');
+  jobs.classList.add('is-fit');
+  Object.defineProperty(jobs, 'offsetHeight', { get: () => (host.style.zoom ? 130 : 100) });
+  const place = { ...placeOf(fx, 'diary'), x: 40, y: 150 };
+  stopTrying(diary, place);
+  const was = at(spotOf(diary));
+  Object.assign(host.style, { zoom: '0.3', width: '30%' });
+  stopTrying(diary, place);
+  assert.deepEqual([at(spotOf(diary)), was, host.style.zoom, host.style.width], [[40, 150], [40, 150], '0.3', '30%']);
 });
 
 test('what was not put anywhere stands in one column, all of it in sight, and keeps its size once it has a place', async (t) => {

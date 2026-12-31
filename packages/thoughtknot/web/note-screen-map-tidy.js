@@ -3,7 +3,7 @@
 
 import { tidyBoxes } from './canvas-tidy.js';
 import { makeWay } from './item-map.js';
-import { spotOf } from './item-place.js';
+import { leftOutOn, spotOf } from './item-place.js';
 import { optionsOf, saveOptions } from './note-options.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { groupsOn, idIn, keyOf, mapFor, mapNow, saveOnMap } from './note-screen-map.js';
@@ -64,7 +64,7 @@ export async function tidyMap(ctx, kind) {
   const groups = every.filter(isMeant);
   if (groups.length === 0) return;
   const others = every.filter((group) => !isMeant(group)).flatMap(({ slots }) => slots.map(spotOf));
-  const to = tidied(ctx, id, kind, groups, others);
+  const to = tidied(ctx, id, kind, groups, [...others, ...leftOutOn(body)]);
   const own = new Map();
   groups.forEach(({ slots }, i) => {
     const from = around(slots.map(spotOf));

@@ -96,7 +96,8 @@ export function renderLines(ctx, drawing) {
 function partOf(data, lines) {
   const { id, parts } = partFor(data.deltas.parts, lines, newId);
   if (!parts) return { id };
-  const used = partsNamed([{ part: id }, ...data.cues.map((cue) => parseCueProps(cue.props_json).ink)]);
+  // Also those of effects on the time of a group, whichever timeline is open.
+  const used = partsNamed([{ part: id }, ...(data.all ?? data.cues).map((cue) => parseCueProps(cue.props_json).ink)]);
   return { id, set: { parts: partsInUse(parts, used) } };
 }
 

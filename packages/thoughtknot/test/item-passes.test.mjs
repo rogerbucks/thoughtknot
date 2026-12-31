@@ -5,7 +5,7 @@ import test from 'node:test';
 import { joinBars, joinable, missingIn, splitBar } from '../web/ink-bars.js';
 import { isInkEffect, readInkEffect } from '../web/ink-effect.js';
 import { cellOf, closerAt, maskFor, planItems, showsAt, tonesAt, zoomFor } from '../web/item-passes.js';
-import { kindOfItem, showItems } from '../web/note-item-effects.js';
+import { flippedOf, kindOfItem, showItems } from '../web/note-item-effects.js';
 import { showInk } from '../web/note-ink-effects.js';
 import { hexOf } from '../web/note-sketch-edit.js';
 import { effectsIn } from '../web/note-timeline-data.js';
@@ -207,4 +207,9 @@ test('a colour of the page is kept with a sketch, also a mixed one', () => {
   assert.equal(hexOf('rgba(255, 0, 10, 0.5)'), '#ff000a');
   assert.equal(hexOf('color(srgb 1 0.5 0)'), '#ff8000');
   assert.equal(hexOf('none'), '#1d4ed8');
+});
+
+test('a picture that is flipped both ways is so on both sides, also when the browser says it with one number', () => {
+  const of = (scale) => flippedOf({ ownerDocument: { defaultView: { getComputedStyle: () => ({ scale }) } } });
+  assert.deepEqual(['none', '-1 1', '1 -1', '-1'].map(of), [[false, false], [true, false], [false, true], [true, true]]); // prettier-ignore
 });
