@@ -3,6 +3,7 @@
 
 import { mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { createSender } from './spaces-again.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('workspace-assistants', {
@@ -23,9 +24,6 @@ const say = wordsFor('workspace-assistants', {
   can: 'Can use it',
   cannot: "Can't use it",
   change: 'Change {name}',
-  code: 'Access code',
-  codeHint: 'The one that you sign in with.',
-  codeTitle: 'Is it you?',
   copied: 'Copied.',
   copy: 'Copy',
   days: 'Works for',
@@ -34,7 +32,6 @@ const say = wordsFor('workspace-assistants', {
   finance: 'Use finance',
   give: 'Let it in',
   giveTitle: 'Let {name} in?',
-  go: 'Go on',
   jobs: 'What it may do',
   mainTopic: 'General',
   make: 'Make it',
@@ -87,12 +84,10 @@ const ANSWERS = ['no', 'ask', 'yes'];
 /** One line for many assistants, for the first workspace only. */
 const FOR_MANY = ['open', 'outside'];
 
-/** The browser asks for the passkey. Null when the user said no, or there is none here. */
-const passkeyFor = (again) => globalThis.__TK_PASSKEYS__?.answerAgain(again) ?? null;
-
 /** `win` is the window with what it draws with, and `onChange` hears when the list of workspaces has to be read again. */
-export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askPasskey = passkeyFor }) {
+export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
   const { button, pick, form, field, show, tell, attempt } = win;
+  const sendChange = createSender({ doc, api, win });
   const NONE = { code: null, tokens: [] };
   let now = { assistants: [], accepts: {}, asks: [], fromBefore: NONE };
   const hint = (text) => mk(doc, 'p', 'tk-space-hint', text);
@@ -106,33 +101,10 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
   const take = ({ assistants, accepts, asks, fromBefore = NONE }) => (now = { assistants, accepts, asks, fromBefore });
   const read = async () => take(await api(ROUTE));
 
-  /** The access code, for who has no passkey here. `back` draws the screen from before. */
-  const askCode = (back) =>
-    win.question((answer) => {
-      const { label, input } = field(say('code'), '', 'password');
-      const stop = () => {
-        back();
-        answer(null);
-      };
-      show(
-        say('codeTitle'),
-        stop,
-        hint(say('codeHint')),
-        form([label], async () => answer({ secret: input.value }), say('go')),
-      );
-      input.focus();
-    });
-
   /** Sends a change, and asks who it is first when the app wants that. Null when the user stopped. */
   async function send(path, body, back) {
-    const url = `${ROUTE}${path}`;
-    const { again, isNeeded } = await api(url, { method: 'POST', body: { ...body, isQuestion: true } });
-    let proof = null;
-    if (isNeeded) {
-      proof = (again && (await askPasskey(again))) || (await askCode(back));
-      if (!proof) return null;
-    }
-    const answer = await api(url, { method: 'POST', body: { ...body, ...(proof ? { proof } : {}) } });
+    const answer = await sendChange(`${ROUTE}${path}`, body, back);
+    if (!answer) return null;
     take(answer);
     await onChange();
     return answer;

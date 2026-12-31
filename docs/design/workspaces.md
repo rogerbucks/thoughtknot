@@ -224,6 +224,13 @@ An assistant reaches a workspace only if the user gave it, and only its research
   secure, trusted and untrusted AI apart. [ai-levels.md](ai-levels.md) has the levels and what each may do. A connection is
   trusted or untrusted, never secure. The user has to give the workspace **and** the workspace has to accept the level. Both are checked in the router,
   and both are in the sealed list. No level ever reaches private notes through a tool (rule 6).
+- **An assistant on this Mac is trusted, or it is off.** Only a token from outside has topics of its own, so without trust the
+  others would read a whole workspace.
+- **What no longer fits is taken away,** and doesn't come back by itself. This is so when a workspace stops taking a level, and
+  when the user trusts a connection less: it loses that workspace, and the kinds of work that its new level can't have.
+- **An OK for an hour is for one connection.** For a token from before, the card names the one that asks, and the OK is for that one.
+- **New outside tokens are made only on the screen of a workspace,** which asks who the user is. The older route that makes one is
+  refused while there are workspaces.
 - **A new connection starts as untrusted and with no workspace.** A new workspace accepts secure and trusted connections, not
   untrusted ones, until the user says so. The first workspace accepts all three, because it had them before.
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
@@ -235,8 +242,9 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
   kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. Outside tokens go
   through it (`src/external-callers.mjs`), and so does the plugin (`src/space-plugin.mjs`).
-- **The app's page goes only to a trusted plugin,** never to a token, because the page holds the pass of the app's window. A click
-  there needs no OK, but the pass gives nothing that the user said no to, and no finance without a yes.
+- **The app's page goes only to a trusted plugin,** never to a token, because the page holds the pass of the app's window. The
+  assistant can have read that pass, so what needs the user's OK needs it for a click there too. A backup is the exception,
+  because it changes nothing in the notes.
 - **The developer copy of the plugin has no door,** so it refuses a folder that is or was in a list.
 - With several, the tools end in `_in`, such as `thoughtknot_search_in`, and `thoughtknot_workspaces` lists the workspaces.
 
@@ -279,13 +287,19 @@ leave today's workspace.
    group. Just before, it checks that the copy is still there, not in the Bin and the same as when it was compared. In the same step it checks that the original didn't change. If something did, nothing is binned, and the app offers to copy again. **Copy again** makes a new copy. The earlier one goes in the Bin only if it is unchanged. If not, both stay, and the app says so.
 
 - **At every moment the note is in at least one workspace.** Nothing is put in the Bin by itself at a restart.
-- **Undo** first brings the original back and checks it, then puts the copy in the other Bin. If the copy was changed, it shows that and asks first. If the original is gone for good,
+- **Undo** first brings the original back and checks it, then puts the copy in the other Bin. If the copy was changed, or something else there uses it now, it says so and asks first. What is used by something else stays there.
+  While a part of the original is missing, the copy stays. Undo is there until the window is closed, and the window says so. If the original is gone for good,
   Undo isn't offered.
 - **Both log it.** The record with the other code is one that no assistant's tool can read. An assistant sees no more than a new
   note in one, and nothing in the other.
 - **What can't go as it is:** old versions, comments and the journal stay. A link to a note that stays becomes plain words. A
-  field is matched to one there with the same name and kind, or made. A note that an assistant changed after your tick arrives
+  field is matched to one there with the same name and kind, or made. Only the choices of a field that are used go along,
+  because the others can be names of other clients. No id of a note that stays goes along, and no address of this workspace. A note that an assistant changed after your tick arrives
   as "not checked". A note with a data table is refused for now.
+- **A file that can't be read stops the copy.** One that is damaged or gone is counted, and then the original goes in the Bin only
+  when the user says so once more.
+- **The screen names the assistants that can read the other workspace.** It asks for no passkey, because whoever is at the window
+  can read the notes already.
 - **Private notes can take a copy in** while they are unlocked. They never give one out this way.
 - **Where it is:** the menu of a note or a topic, and **Move** in the message after a new note. It is not in the pane beside an
   assistant. From a topic it can start a new workspace too. That one is for research notes, and no assistant can use it at first.
@@ -317,7 +331,8 @@ itself,** marked not checked, with Undo. What can wait is every other place that
   So does one that an assistant brings back from the Bin. Putting it somewhere is not a second thing to check.
 - Links between notes, and the timeline, have no baseline, so they show at once in every workflow, as in #3457.
 - It is one setting of a workspace, and leaves room for others beside it, such as steps for research.
-- Changing it decides nothing. What waits keeps waiting. Each change of workflow is in History.
+- Changing it decides nothing. What waits keeps waiting. Each change of workflow is in History. "Straight away" asks for
+  the passkey or the access code, because what an assistant changes then shows without a check.
 - The first workspace starts with "Use straight away", which is what the app does from Ship 5.
 
 ## Backup, restore and updates _(Proposed)_

@@ -125,7 +125,10 @@ test('a workspace for a client starts with "after I check", and only the signed-
   const own = (await ask(ROUTE, { name: 'Garden', kind: 'personal' })).json.code;
   assert.deepEqual([await flow(first), await flow(client), await flow(own)], ['straight', 'check', 'straight']);
   assert.equal((await ask(`${ROUTE}/${first}/workflow`, { workflow: 'check' })).status, 200);
-  assert.equal((await ask(`${ROUTE}/${client}/workflow`, { workflow: 'straight' })).status, 200);
+  const straight = (more) => ask(`${ROUTE}/${client}/workflow`, { workflow: 'straight', ...more });
+  assert.deepEqual((await straight({ isQuestion: true })).json, { again: null, isNeeded: true });
+  assert.equal((await straight()).json.code, 'ask_again', 'it lets more by unseen');
+  assert.equal((await straight({ proof: { secret: ACCESS_CODE } })).status, 200);
   assert.deepEqual([await flow(first), await flow(client), await flow(own)], ['check', 'straight', 'straight']);
   assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'formal' })).json.code, 'schema');
   assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'check' }, 'wrong')).json.code, 'auth');

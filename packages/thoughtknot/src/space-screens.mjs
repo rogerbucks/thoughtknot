@@ -1,6 +1,7 @@
 // What the screens ask about the workspaces themselves (#3553, step 6): their names, and making, changing, archiving and
 // restoring them. Only for the signed-in user of the browser. No tool of an assistant and no pane comes here.
 import path from 'node:path';
+import { askAgain, requireAgain } from './ask-again.mjs';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { handleAssistantScreens, openAsks } from './space-assistants.mjs';
@@ -151,7 +152,18 @@ export async function handleSpaceScreens(ctx) {
   if (method !== 'POST' || !Object.hasOwn(ACTIONS, action ?? '')) {
     throw new Refusal('not_found', 'Unknown API route.');
   }
-  const more = await ACTIONS[action](spaces, code, await readJsonBody(req));
+  const { proof, isQuestion, ...body } = await readJsonBody(req);
+  if (action === 'workflow') {
+    // Without the check, what an assistant changes shows everywhere at once, so that is one more thing given to it.
+    const isLess = body.workflow === 'straight' && (await withNotes(spaces, code, readWorkflow)) !== 'straight';
+    const what = `workflow ${code} straight`;
+    if (isQuestion) {
+      sendJson(res, 200, { again: isLess ? await askAgain(ctx, what) : null, isNeeded: isLess });
+      return true;
+    }
+    if (isLess) await requireAgain(ctx, what, proof);
+  }
+  const more = await ACTIONS[action](spaces, code, body);
   // Windows on it hear at once that it changed.
   spaces.look();
   answer(200, more);

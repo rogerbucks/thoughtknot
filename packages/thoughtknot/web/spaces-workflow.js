@@ -1,6 +1,7 @@
 // The workflow of one workspace, in the window with all of them (#3553, docs/design/workspaces.md, "Workflow for each
 // workspace"): whether what an assistant changes shows in other places at once, or after the user has looked.
 import { mk } from './note-screen-menus.js';
+import { createSender } from './spaces-again.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('workspace-workflow', {
@@ -16,6 +17,7 @@ const say = wordsFor('workspace-workflow', {
 });
 
 export function createWorkflowScreen({ doc, api, win }) {
+  const send = createSender({ doc, api, win });
   const at = (code) => `/api/host/spaces/${code}/workflow`;
   /** Opens for the workspace with this code. `back` goes to where it was opened. */
   async function open(code, back) {
@@ -23,7 +25,9 @@ export function createWorkflowScreen({ doc, api, win }) {
     const options = ['straight', 'check'].map((value) => ({ value, label: say(value), hint: say(`${value}Hint`) }));
     const choice = win.pick(say('legend'), 'workflow', options, workflow);
     const save = async () => {
-      await api(at(code), { method: 'POST', body: { workflow: choice.value() } });
+      // "Straight away" lets more by unseen, so the app asks who it is.
+      const answer = await send(at(code), { workflow: choice.value() }, () => void open(code, back));
+      if (!answer) return;
       back();
       win.tell(say('saved'));
     };

@@ -353,9 +353,9 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Check what an assistant changed',
     also: 'review approve accept reject baseline waiting tracked changes two versions',
     steps: [
-      'Open your notes, and press Review. The button shows when a note you ticked was changed.',
+      'Open your notes, and press Review. The button shows when a change by an assistant waits for you.',
       'Read one change at a time, and press Keep or Undo it.',
-      'Until you decide, every other place that uses the note shows what you ticked.',
+      'Until you decide, every other place that uses the note shows it as it was before.',
     ],
     at: ['notes'],
     run: 'note.review',

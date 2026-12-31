@@ -2,6 +2,7 @@
 // gone from this Mac, and making a damaged list again. It draws in the window of spaces-ui.js.
 
 import { mk } from './note-screen-menus.js';
+import { passkeyFor } from './spaces-again.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('workspace-key', {
@@ -41,9 +42,6 @@ const say = wordsFor('workspace-key', {
 
 const ROUTE = '/api/host/spaces';
 const SHOWN_MS = 60_000;
-
-/** The browser asks for the passkey. Null when the user said no. */
-const passkeyFor = (again) => globalThis.__TK_PASSKEYS__?.answerAgain(again) ?? null;
 
 /** `win` is the window with what it draws with. `onDone` takes the new list and draws all workspaces, with a line of words. */
 export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFor, showMs = SHOWN_MS }) {

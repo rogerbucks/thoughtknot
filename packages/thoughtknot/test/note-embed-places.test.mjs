@@ -73,7 +73,7 @@ test("an assistant's change to what the user checked waits, and nothing can be c
   assert.equal(fx.box().classList.contains('is-fixed'), false, 'what is the same as the note is changed right here');
   await fx.change('gate', { title: 'Its gate' }, fx.assistant);
   await fx.reload();
-  assert.match(fx.words(fx.box()), /gate.*\$420\.50.*This is the version you checked on/);
+  assert.match(fx.words(fx.box()), /gate.*\$420\.50.*This is how it was on/);
   assert.doesNotMatch(fx.words(fx.box()), /Its gate/);
   assert.equal(fx.box().querySelectorAll('.tk-t-new-row').length, 0);
   const rows = fx.box().querySelectorAll('tr');

@@ -365,7 +365,11 @@ test('when changes by assistants show is one choice for each workspace', async (
   Object.assign(field(0), { checked: true });
   Object.assign(field(1), { checked: false });
   await submit();
-  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/workflow`, { workflow: 'straight' }]]);
+  const at = `/api/host/spaces/${THERE}/workflow`;
+  assert.deepEqual(asked, [
+    [at, { workflow: 'straight', isQuestion: true }],
+    [at, { workflow: 'straight' }],
+  ]);
   assert.match(read(), /What waits already keeps waiting/);
 });
 
