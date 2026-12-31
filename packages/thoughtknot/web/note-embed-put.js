@@ -49,10 +49,10 @@ async function changeWords(ctx, id, partOf, change, message, want = null) {
 const titleOf = ({ local }, id) => local.nodes.find((n) => n.id === id)?.title || say('untitled');
 
 /** Shows something after the last words of a note, and goes there. */
-export async function addEmbed(ctx, noteId, { id, as }) {
+export async function addEmbed(ctx, noteId, { id, as, title = titleOf(ctx, id) }) {
   const line = writeEmbed({ id, as });
   const add = (words) => (words.trim() ? `${words.trimEnd()}\n\n${line}` : line);
-  const message = say('added', { title: titleOf(ctx, id) });
+  const message = say('added', { title });
   await changeWords(ctx, noteId, firstWords, add, message, { noteId, id });
 }
 
