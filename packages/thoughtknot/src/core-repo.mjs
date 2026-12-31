@@ -6,7 +6,8 @@ import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import { dropPaste, holdPaste, listPastes } from './core-data-paste.mjs';
-import { changeData, orBusy, readData } from './core-data-requests.mjs';
+import { readData } from './core-data-read.mjs';
+import { changeData, orBusy } from './core-data-requests.mjs';
 import { deleteNode } from './core-repo-bin.mjs';
 import {
   attachBlobToNodeRecord,

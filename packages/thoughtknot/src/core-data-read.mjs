@@ -1,0 +1,233 @@
+// Reads a data table (#3542): the columns that show, filters, sorting, groups, totals and a page. A request names columns of
+// this table and is never database code. Values are compared and added with the same code as fields on notes, so a filter or
+// a total says the same in both, with exact decimals.
+import { asRead } from './core-data-choices.mjs';
+import { lastEntry, shownColumns } from './core-data-log.mjs';
+import { dataTable } from './core-data-store.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { groupsOf } from '../web/note-groups.js';
+import { PARTS, keyFor, opsFor, testOf } from '../web/note-rules.js';
+import { compareKeys } from '../web/note-sort.js';
+import { totalOf, totalsFor } from '../web/note-totals.js';
+import { cleanRegion, inRegion } from '../web/region.js';
+
+const MOST_MS = 5000;
+const MOST = Object.freeze({ page: 1000, filters: 20, sort: 5, totals: 128, groups: 1000, kept: 4 });
+
+const list = (raw, most, what) => {
+  if (raw === undefined || raw === null) return [];
+  if (Array.isArray(raw) && raw.length <= most && raw.every(isPlainObject)) return raw;
+  throw new Refusal('schema', `${what} must be a list of ${most} at most.`);
+};
+const place = (raw, what) => {
+  if (raw === undefined || raw === null) return null;
+  const n = Number(raw);
+  if (Number.isSafeInteger(n) && n >= 0) return n;
+  throw new Refusal('schema', `${what} must be a whole number.`);
+};
+
+/** A column as the code for fields knows it. */
+const asField = ({ id, name, kind, currency, choices }) => ({
+  id,
+  key: id,
+  name,
+  kind,
+  settings: { currency },
+  choices,
+});
+
+/** What was asked, checked against the columns of this table that show. */
+function readQuery(raw, columns) {
+  if (!isPlainObject(raw)) throw new Refusal('schema', 'The request must be a JSON object.');
+  const fields = new Map(columns.map((c) => [c.id, asField(c)]));
+  const fieldOf = (id) => {
+    if (typeof id === 'string' && fields.has(id)) return fields.get(id);
+    throw new Refusal('not_found', `Column not found: ${typeof id === 'string' ? id.slice(0, 100) : typeof id}`);
+  };
+  const partOf = (field, part = null) => {
+    if (part === null || PARTS[field.kind]?.some(([one]) => one === part)) return part;
+    throw new Refusal('schema', `"${field.name}" has no such part.`);
+  };
+  const by = (one) => {
+    const field = fieldOf(one.column);
+    return { field, part: partOf(field, one.part), isDown: one.down === true };
+  };
+  const filters = list(raw.filters, MOST.filters, 'filters').map((one) => {
+    const { field, part } = by(one);
+    if (opsFor(field, part).some(([op]) => op === one.op))
+      return { field, part, op: one.op, value: one.value, to: one.to };
+    const known = opsFor(field, part).map(([op]) => op);
+    throw new Refusal('schema', `The filter on "${field.name}" must be one of ${known.join(', ')}.`);
+  });
+  const totals = list(raw.totals, MOST.totals, 'totals').map(({ column, total }) => {
+    const field = fieldOf(column);
+    if (typeof total === 'string' && Object.hasOwn(totalsFor(field), total)) return { field, total };
+    throw new Refusal(
+      'schema',
+      `The total of "${field.name}" must be one of ${Object.keys(totalsFor(field)).join(', ')}.`,
+    );
+  });
+  if (![undefined, 'all', 'any'].includes(raw.match)) throw new Refusal('schema', 'match must be all or any.');
+  if (raw.group !== undefined && raw.group !== null && !isPlainObject(raw.group)) {
+    throw new Refusal('schema', 'group must name a column.');
+  }
+  return {
+    filters,
+    totals,
+    sort: list(raw.sort, MOST.sort, 'sort').map(by),
+    group: raw.group ? by(raw.group) : null,
+    isAny: raw.match === 'any',
+    show: Array.isArray(raw.columns) ? raw.columns.map((id) => fieldOf(id).id) : columns.map((c) => c.id),
+    after: place(raw.after, 'after'),
+    from: place(raw.from, 'from'),
+    limit: Math.min(Math.max(1, place(raw.limit, 'limit') ?? 100), MOST.page),
+  };
+}
+
+function clockOf() {
+  const end = Date.now() + MOST_MS;
+  let n = 0;
+  return (isLong = false) => {
+    n += 1;
+    if ((!isLong && n % 2048 > 0) || Date.now() < end) return;
+    throw new Refusal(
+      'unavailable',
+      'This takes too long to work out. Filter on fewer columns, or ask for fewer totals.',
+    );
+  };
+}
+
+const cells = (ids) => ['row_id AS row', ...ids].join(', ');
+
+/** Every row that shows, with only the values that are needed to work something out. */
+function rowsFor(db, data, ids, tick) {
+  const wanted = data.columns.filter((c) => ids.has(c.col));
+  const withIds = wanted.filter((c) => c.choices.length > 0);
+  const rows = [];
+  const read = db.prepare(
+    `SELECT ${cells(wanted.map((c) => c.col))} FROM ${data.table} WHERE hidden_by IS NULL ORDER BY row_id`,
+  );
+  for (const values of read.iterate()) {
+    tick();
+    for (const c of withIds) values[c.col] = asRead(c, values[c.col]);
+    // As a note, which is what the code for fields works with.
+    rows.push({ id: values.row, role: 'element', kind: 'row', properties_json: values });
+  }
+  return rows;
+}
+
+function filtered(rows, { filters, isAny }, tick) {
+  if (filters.length === 0) return rows;
+  const tests = filters.map((rule) => {
+    const test = testOf(rule, []);
+    if (test) return test;
+    throw new Refusal('schema', `The filter on "${rule.field.name}" has no value that fits.`);
+  });
+  const passes = isAny ? (row) => tests.some((test) => test(row)) : (row) => tests.every((test) => test(row));
+  return rows.filter((row) => (tick(), passes(row)));
+}
+
+function sorted(rows, sort, tick) {
+  if (sort.length === 0) return rows;
+  const keyed = rows.map((row) => (tick(), [row, sort.map(({ field, part }) => keyFor(row, field, part))]));
+  keyed.sort(([a, x], [b, y]) => {
+    tick();
+    for (let i = 0; i < sort.length; i += 1) {
+      const by = compareKeys(x[i], y[i], sort[i].isDown);
+      if (by !== 0) return by;
+    }
+    return a.id - b.id;
+  });
+  return keyed.map(([row]) => row);
+}
+
+const totalsOf = (rows, totals, tick) =>
+  totals.map(({ field, total }) => {
+    tick(true);
+    const { text, leftOut, size } = totalOf(field, total, rows);
+    return { column: field.id, total, text, left_out: leftOut, ...(size === undefined ? {} : { size }) };
+  });
+
+/** Works out which rows show in which order, and what they come to. It keeps row numbers, totals and the names of groups. */
+function workOut(db, data, query) {
+  const tick = clockOf();
+  const { filters, sort, totals, group } = query;
+  const needed = new Set([...filters, ...sort, ...totals, ...(group ? [group] : [])].map(({ field }) => field.id));
+  const all = rowsFor(db, data, needed, tick);
+  const rows = sorted(filtered(all, query, tick), sort, tick);
+  const out = { all: all.length, count: rows.length, totals: totalsOf(rows, totals, tick), groups: null };
+  if (!group) return { ...out, order: Float64Array.from(rows, (row) => row.id) };
+  const groups = groupsOf(group, rows, { isDown: group.isDown });
+  if (groups.length > MOST.groups) {
+    throw new Refusal('precondition', `"${group.field.name}" makes ${groups.length} groups. It can be ${MOST.groups}.`);
+  }
+  let from = 0;
+  out.groups = groups.map(({ key, name, value, nodes }) => {
+    const one = { key, name, value, from, count: nodes.length, totals: totalsOf(nodes, totals, tick) };
+    from += nodes.length;
+    return one;
+  });
+  return { ...out, order: Float64Array.from(groups.flatMap(({ nodes }) => nodes), (row) => row.id) }; // prettier-ignore
+}
+
+/** The last few orders of each open vault, so that the next page isn't worked out from the start. They go when it closes. */
+const orders = new WeakMap();
+
+function workedOut(studioDb, data, query, asked) {
+  if (!orders.has(studioDb)) orders.set(studioDb, new Map());
+  const kept = orders.get(studioDb);
+  const { columns: _c, after: _a, from: _f, limit: _l, ...rest } = asked;
+  // The number goes up with every change of the vault, by any program. Some filters go by the day.
+  const key = canonicalJson([data.id, studioDb.changeSeq(), new Date().toDateString(), rest]);
+  const found = kept.get(key) ?? workOut(studioDb.db, data, query);
+  kept.delete(key);
+  kept.set(key, found);
+  if (kept.size > MOST.kept) kept.delete(kept.keys().next().value);
+  return found;
+}
+
+/** Where the page starts: after the last row that was seen, or at a place. A row that has gone since says no place. */
+function startOf({ order }, { after, from }) {
+  if (after === null) return from ?? 0;
+  const at = order.indexOf(after);
+  return at < 0 ? (from ?? 0) : at + 1;
+}
+
+function pageOf(db, data, show, ids) {
+  const wanted = data.columns.filter((c) => show.includes(c.col));
+  const withIds = wanted.filter((c) => c.choices.length > 0);
+  const rows = db
+    .prepare(`SELECT ${cells(show)} FROM ${data.table} WHERE row_id IN (SELECT value FROM json_each(?))`)
+    .all(JSON.stringify(ids));
+  for (const row of rows) for (const c of withIds) row[c.col] = asRead(c, row[c.col]);
+  const byId = new Map(rows.map((row) => [row.row, row]));
+  return ids.map((id) => byId.get(id));
+}
+
+function readNow(studioDb, id, asked) {
+  const { db } = studioDb;
+  const data = dataTable(db, id);
+  const node = data && db.prepare('SELECT title, deleted_at FROM nodes WHERE id = ?').get(id);
+  if (node?.deleted_at !== null) throw new Refusal('not_found', `Table not found: ${id}`);
+  const columns = shownColumns(data.columns);
+  const query = readQuery(asked, columns);
+  const found = workedOut(studioDb, data, query, asked);
+  const from = startOf(found, query);
+  const ids = [...found.order.subarray(from, from + query.limit)];
+  const { all, count, groups, totals } = found;
+  return {
+    ...{ table: id, title: node.title, as_at: lastEntry(db, id), columns },
+    ...{ all, count, from, totals, ...(groups ? { groups } : {}) },
+    rows: pageOf(db, data, query.show, ids),
+  };
+}
+
+/**
+ * A page of the rows that show. `all` is how many the table has, `count` how many pass the filters, and `from` the place of
+ * the first one on this page. All of it is from one moment. `region` is how the user writes dates and numbers, and sorts.
+ */
+export function readData(studioDb, id, asked = {}) {
+  const read = () => studioDb.db.transaction(() => readNow(studioDb, id, asked)).deferred();
+  return isPlainObject(asked?.region) ? inRegion(cleanRegion(asked.region), read) : read();
+}
