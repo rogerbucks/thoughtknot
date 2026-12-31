@@ -138,8 +138,6 @@
   min-height: 44px;
   box-sizing: border-box;
   font-size: max(16px, 1em);
-  /* So that the buttons that stay in sight do not cover it when the keyboard goes to it. */
-  scroll-margin-bottom: 140px;
 }
 
 .tk-load .form-error {
@@ -156,4 +154,9 @@
   bottom: 0;
   padding-block: 8px;
   background: var(--tk-card);
+}
+
+/* Not here, where they would cover the passphrase. */
+.tk-load form .tk-help-do {
+  position: static;
 }
