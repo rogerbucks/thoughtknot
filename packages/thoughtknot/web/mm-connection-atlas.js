@@ -5,6 +5,59 @@
 // Uses superscript ∑ (never fx) for proof inspector triggers.
 // Zero hardcoded personal data: mission bands derive from derived.strategic_outcomes.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmConnectionAtlas', {
+    portfolioCrossCutting: 'Portfolio / Cross-Cutting',
+    rows: 'Rows',
+    columns: 'Columns',
+    requiredDesiredOutcomes: 'Required & Desired Outcomes',
+    missionsOngoing: 'Missions & Ongoing',
+    milestonesRecurringChecks: 'Milestones & Recurring Checks',
+    assetsEquitySources: 'Assets & Equity Sources',
+    targetMissions: 'Target Missions',
+    requiredFloorsNon: 'Required Floors (Non-Negotiable)',
+    risksSituations: 'Risks & Situations',
+    contractsTerms: 'Contracts & Terms',
+    matrix: '{rowLabel} by {colLabel} matrix',
+    inspectCalculationProof: 'Inspect calculation proof',
+    gap: 'Gap',
+    link: {
+      one: '{from} ↔ {to} ({count} link)',
+      other: '{from} ↔ {to} ({count} links)',
+    },
+    connectionAtlas: '🕸 Connection Atlas',
+    connectLocalSqlcipher: 'Connect to the local SQLCipher daemon to view the 5-Lens Connection Atlas.',
+    clickAnyBox: 'Click any box to spotlight its full upstream/downstream chain.',
+    sankey: '🌊 Sankey',
+    diagram: '🕸 Diagram',
+    matrix2: '▦ Matrix',
+    flipAxes: '⇄ Flip Axes',
+    gaps: '⚠️ Gaps ({count})',
+    close: '✕ Close',
+    fullScreen: '⤢ Full Screen',
+    diagnosticGaps: 'Diagnostic Gaps:',
+    matrixCell: 'Matrix cell',
+    flowNode: 'Flow node',
+    connectedLink: 'Connected link',
+    diagnosticGaps2: 'Diagnostic gaps ({count})',
+    connectionAtlas2: 'Connection Atlas',
+    clickAnyNode: 'Click any node or cell to spotlight',
+    useMatrixDiagram: 'Use Matrix/Diagram & Flip Axes above',
+    ctrlScrollZoom: '⌘/Ctrl + scroll to zoom',
+    fullScreenEsc: '⤢ Full screen · Esc to exit',
+    howSMade: '∑ How It’s Made Up',
+    clearSpotlight: '✕ Clear Spotlight',
+    noneBoundaryColumn: 'None (boundary column)',
+    crossLink: '★ Cross-Link',
+    upstream: '← Upstream',
+    downstream: '→ Downstream',
+    nodesEdges: '{nodes} nodes · {edges} edges · Hover to preview · Click to lock',
+    nodesEdgesCross: {
+      one: '{nodes} nodes · {edges} edges ({count} ★ explicit cross-link) · Hover to preview · Click to lock',
+      other: '{nodes} nodes · {edges} edges ({count} ★ explicit cross-links) · Hover to preview · Click to lock',
+    },
+    sameMissionCross: '━━ Same Mission · ╌╌ Cross-Mission / ★ Cross-Link',
+  });
+
   const atlasState = {
     mode: {}, // lensId -> 'diagram' | 'matrix'
     gapsOnly: {}, // lensId -> boolean
@@ -149,7 +202,7 @@
         }
       }
     }
-    bands.push({ id: '__other__', label: 'Portfolio / Cross-Cutting', accent: 'var(--mm-muted)' });
+    bands.push({ id: '__other__', label: say('portfolioCrossCutting'), accent: 'var(--mm-muted)' });
     const bandIds = new Set(bands.map((b) => b.id));
     const bandOf = (n) => {
       const mid = n.mission_id || '';
@@ -209,33 +262,33 @@
 
     let rowItems = col0;
     let colItems = colLast.length && lastCol !== firstCol ? colLast : col1;
-    let rowLabel = (lens.columns && lens.columns[0]) || 'Rows';
-    let colLabel = (lens.columns && (lens.columns[colIndices.length - 1] || lens.columns[1])) || 'Columns';
+    let rowLabel = (lens.columns && lens.columns[0]) || say('rows');
+    let colLabel = (lens.columns && (lens.columns[colIndices.length - 1] || lens.columns[1])) || say('columns');
     if (lensId === 'strategy') {
       rowItems = col2;
       colItems = col0;
-      rowLabel = 'Required & Desired Outcomes';
-      colLabel = 'Missions & Ongoing';
+      rowLabel = say('requiredDesiredOutcomes');
+      colLabel = say('missionsOngoing');
     } else if (lensId === 'rhythm') {
       rowItems = col1.concat(col2);
       colItems = col0;
-      rowLabel = 'Milestones & Recurring Checks';
-      colLabel = 'Missions & Ongoing';
+      rowLabel = say('milestonesRecurringChecks');
+      colLabel = say('missionsOngoing');
     } else if (lensId === 'money') {
       rowItems = col0;
       colItems = colLast.length && lastCol !== firstCol ? colLast : col2;
-      rowLabel = (lens.columns && lens.columns[0]) || 'Assets & Equity Sources';
-      colLabel = (lens.columns && lens.columns[colIndices.length - 1]) || 'Target Missions';
+      rowLabel = (lens.columns && lens.columns[0]) || say('assetsEquitySources');
+      colLabel = (lens.columns && lens.columns[colIndices.length - 1]) || say('targetMissions');
     } else if (lensId === 'risk') {
       rowItems = col1;
       colItems = col0;
-      rowLabel = 'Required Floors (Non-Negotiable)';
-      colLabel = 'Risks & Situations';
+      rowLabel = say('requiredFloorsNon');
+      colLabel = say('risksSituations');
     } else if (lensId === 'people') {
       rowItems = col1;
       colItems = col2;
-      rowLabel = 'Contracts & Terms';
-      colLabel = 'Missions & Ongoing';
+      rowLabel = say('contractsTerms');
+      colLabel = say('missionsOngoing');
     }
     if (atlasState.flip[lensId]) {
       [rowItems, colItems] = [colItems, rowItems];
@@ -276,7 +329,7 @@
     const wrap = mk('div', 'atlas-matrix-wrap mm-table-scroll');
     wrap.tabIndex = 0;
     wrap.setAttribute('role', 'region');
-    wrap.setAttribute('aria-label', `${rowLabel} by ${colLabel} matrix`);
+    wrap.setAttribute('aria-label', say('matrix', { rowLabel, colLabel }));
     const tbl = mk('table', 'atlas-matrix');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
@@ -315,14 +368,14 @@
       tags.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
       if (proofRegistry && proofRegistry[src.id]) {
         const pb = mk('span', 'mm-calc-trigger', '∑');
-        pb.title = 'Inspect calculation proof';
+        pb.title = say('inspectCalculationProof');
         pb.onclick = (e) => {
           e.stopPropagation();
           if (onOpenProof) onOpenProof(src.id);
         };
         tags.appendChild(pb);
       }
-      if (rowTotal === 0) tags.appendChild(mk('span', 'mm-badge warn', 'Gap'));
+      if (rowTotal === 0) tags.appendChild(mk('span', 'mm-badge warn', say('gap')));
       rbox.appendChild(tags);
       td0.appendChild(rbox);
       tr.appendChild(td0);
@@ -335,7 +388,7 @@
           td.style.cssText = 'color:var(--mm-muted);opacity:0.35;';
         } else {
           const bg = res.explicit ? 'var(--mm-warn-bar)' : nodeColors[src.id] || toneCol(src.tone);
-          td.title = `${src.label} ↔ ${dst.label} (${res.count} link${res.count === 1 ? '' : 's'})`;
+          td.title = say('link', { from: src.label, to: dst.label, count: res.count });
           const dot = mk('span', 'atlas-dot', res.explicit ? '★' : String(res.count));
           dot.style.cssText = `background:color-mix(in srgb, ${bg} 20%, var(--mm-card));color:${bg};border:1px solid ${bg};`;
           td.appendChild(dot);
@@ -1033,8 +1086,8 @@
     card.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
 
     if (!lens) {
-      card.appendChild(mk('h2', '', '🕸 Connection Atlas'));
-      card.appendChild(mk('p', 'mm-sub', 'Connect to the local SQLCipher daemon to view the 5-Lens Connection Atlas.'));
+      card.appendChild(mk('h2', '', say('connectionAtlas')));
+      card.appendChild(mk('p', 'mm-sub', say('connectLocalSqlcipher')));
       return card;
     }
 
@@ -1079,23 +1132,21 @@
     head.style.marginBottom = '0';
     const hLeft = mk('div');
     hLeft.appendChild(mk('h2', '', `${lens.icon || '🕸'} ${lens.title || lensId}`));
-    hLeft.appendChild(
-      mk('div', 'mm-sub', `${lens.subtitle || ''} Click any box to spotlight its full upstream/downstream chain.`),
-    );
+    hLeft.appendChild(mk('div', 'mm-sub', [lens.subtitle, say('clickAnyBox')].filter(Boolean).join(' ')));
     head.appendChild(hLeft);
 
     const ctrls = mk('div', 'mm-icon-group');
     const bDiag = mk(
       'button',
       'mm-icon-btn' + (mode === 'diagram' ? ' active' : ''),
-      lens.kind === 'sankey' ? '🌊 Sankey' : '🕸 Diagram',
+      lens.kind === 'sankey' ? say('sankey') : say('diagram'),
     );
     bDiag.type = 'button';
     bDiag.onclick = () => {
       atlasState.mode[lensId] = 'diagram';
       onRerender();
     };
-    const bMat = mk('button', 'mm-icon-btn' + (mode === 'matrix' ? ' active' : ''), '▦ Matrix');
+    const bMat = mk('button', 'mm-icon-btn' + (mode === 'matrix' ? ' active' : ''), say('matrix2'));
     bMat.type = 'button';
     bMat.onclick = () => {
       atlasState.mode[lensId] = 'matrix';
@@ -1104,7 +1155,7 @@
     ctrls.append(bDiag, bMat);
 
     if (mode === 'matrix') {
-      const bFlip = mk('button', 'mm-icon-btn' + (atlasState.flip[lensId] ? ' active' : ''), '⇄ Flip Axes');
+      const bFlip = mk('button', 'mm-icon-btn' + (atlasState.flip[lensId] ? ' active' : ''), say('flipAxes'));
       bFlip.type = 'button';
       bFlip.onclick = () => {
         atlasState.flip[lensId] = !atlasState.flip[lensId];
@@ -1113,7 +1164,7 @@
       ctrls.appendChild(bFlip);
     }
     if (gaps.length) {
-      const bGaps = mk('button', 'mm-icon-btn' + (gapsOnly ? ' active' : ''), `⚠️ Gaps (${gaps.length})`);
+      const bGaps = mk('button', 'mm-icon-btn' + (gapsOnly ? ' active' : ''), say('gaps', { count: gaps.length }));
       bGaps.type = 'button';
       bGaps.onclick = () => {
         atlasState.gapsOnly[lensId] = !atlasState.gapsOnly[lensId];
@@ -1124,7 +1175,7 @@
     }
     const cnav = window.__TK_CONTAINER_NAV__;
     if (onToggleFullscreen && !cnav) {
-      const bFs = mk('button', 'mm-icon-btn', isWide ? '✕ Close' : '⤢ Full Screen');
+      const bFs = mk('button', 'mm-icon-btn', isWide ? say('close') : say('fullScreen'));
       bFs.type = 'button';
       bFs.onclick = onToggleFullscreen;
       ctrls.appendChild(bFs);
@@ -1135,13 +1186,13 @@
     // Diagnostic Gap Chips
     if (gaps.length) {
       const gapBar = mk('div', 'mm-icon-group');
-      gapBar.appendChild(mk('span', 'mm-micro', 'Diagnostic Gaps:'));
+      gapBar.appendChild(mk('span', 'mm-micro', say('diagnosticGaps')));
       for (const g of gaps) {
         const chip = mk('button', 'atlas-gap-chip');
         chip.type = 'button';
         chip.title = g.detail || g.label || '';
         chip.appendChild(mk('span', '', g.severity === 'risk' ? '🔴' : g.severity === 'warn' ? '🟡' : 'ℹ️'));
-        chip.appendChild(mk('span', '', g.label || 'Gap'));
+        chip.appendChild(mk('span', '', g.label || say('gap')));
         chip.onclick = () => {
           if (g.node_id) onSpot(g.node_id);
         };
@@ -1181,24 +1232,19 @@
     }
     if (cnav && typeof cnav.attachContainerNav === 'function') {
       const atlasLegend = [
-        { kind: 'dot', color: 'var(--tk-brand)', label: mode === 'matrix' ? 'Matrix cell' : 'Flow node' },
-        { kind: 'line', color: 'var(--tk-sys)', label: 'Connected link' },
+        { kind: 'dot', color: 'var(--tk-brand)', label: mode === 'matrix' ? say('matrixCell') : say('flowNode') },
+        { kind: 'line', color: 'var(--tk-sys)', label: say('connectedLink') },
       ];
       if (gaps.length) {
-        atlasLegend.push({ kind: 'dot', color: '#e11d48', label: `Diagnostic gaps (${gaps.length})` });
+        atlasLegend.push({ kind: 'dot', color: '#e11d48', label: say('diagnosticGaps2', { count: gaps.length }) });
       }
       cnav.attachContainerNav(visWrap, {
-        label: lens.title || 'Connection Atlas',
+        label: lens.title || say('connectionAtlas2'),
         contentEl: visWrap.firstChild,
         isFullscreen: isWide,
         ...(onToggleFullscreen ? { onToggleFullscreen } : {}),
         legend: atlasLegend,
-        hints: [
-          'Click any node or cell to spotlight',
-          'Use Matrix/Diagram & Flip Axes above',
-          '⌘/Ctrl + scroll to zoom',
-          '⤢ Full screen · Esc to exit',
-        ],
+        hints: [say('clickAnyNode'), say('useMatrixDiagram'), say('ctrlScrollZoom'), say('fullScreenEsc')],
       });
     }
     card.appendChild(visWrap);
@@ -1219,12 +1265,12 @@
 
       const tR = mk('div', 'mm-icon-group');
       if (proofRegistry[spotId] && onOpenProof) {
-        const pb = mk('button', 'mm-icon-btn active', '∑ How It’s Made Up');
+        const pb = mk('button', 'mm-icon-btn active', say('howSMade'));
         pb.type = 'button';
         pb.onclick = () => onOpenProof(spotId);
         tR.appendChild(pb);
       }
-      const clr = mk('button', 'mm-icon-btn', '✕ Clear Spotlight');
+      const clr = mk('button', 'mm-icon-btn', say('clearSpotlight'));
       clr.type = 'button';
       clr.onclick = () => {
         atlasState.spotlight[lensId] = null;
@@ -1239,7 +1285,7 @@
         const col = mk('div');
         col.appendChild(mk('strong', '', `${heading} (${list.length}):`));
         if (!list.length) {
-          col.appendChild(mk('div', 'mm-sub', 'None (boundary column)'));
+          col.appendChild(mk('div', 'mm-sub', say('noneBoundaryColumn')));
         } else {
           for (const e of list) {
             const target = nodeById[e[key]] || {};
@@ -1250,7 +1296,7 @@
             row.appendChild(document.createTextNode(` ${target.label || ''}`));
             if (e.explicit) {
               row.appendChild(document.createTextNode(' '));
-              row.appendChild(mk('span', 'mm-badge warn', '★ Cross-Link'));
+              row.appendChild(mk('span', 'mm-badge warn', say('crossLink')));
             }
             if (e.why) row.appendChild(document.createTextNode(` — ${e.why}`));
             col.appendChild(row);
@@ -1258,8 +1304,8 @@
         }
         return col;
       };
-      grid.appendChild(buildEdgeList('← Upstream', inEdges, 'from'));
-      grid.appendChild(buildEdgeList('→ Downstream', outEdges, 'to'));
+      grid.appendChild(buildEdgeList(say('upstream'), inEdges, 'from'));
+      grid.appendChild(buildEdgeList(say('downstream'), outEdges, 'to'));
       ins.appendChild(grid);
       card.appendChild(ins);
     }
@@ -1271,10 +1317,12 @@
       mk(
         'span',
         'mm-sub',
-        `${nodes.length} nodes · ${edges.length} edges${lens.explicit_links_count ? ` (${lens.explicit_links_count} ★ explicit cross-link${lens.explicit_links_count === 1 ? '' : 's'})` : ''} · Hover to preview · Click to lock`,
+        lens.explicit_links_count
+          ? say('nodesEdgesCross', { nodes: nodes.length, edges: edges.length, count: lens.explicit_links_count })
+          : say('nodesEdges', { nodes: nodes.length, edges: edges.length }),
       ),
     );
-    foot.appendChild(mk('span', 'mm-sub', '━━ Same Mission · ╌╌ Cross-Mission / ★ Cross-Link'));
+    foot.appendChild(mk('span', 'mm-sub', say('sameMissionCross')));
     card.appendChild(foot);
     return card;
   }

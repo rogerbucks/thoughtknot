@@ -47,6 +47,9 @@ export const ROWS = Object.freeze({
   node_blobs: isIn('node_id'),
   blobs: seen('blob_id', 'node_blobs', 'blob_id'),
   datasets: isIn('dataset_id'),
+  data_changes: isIn('dataset_id'),
+  // What a person pasted and hasn't used yet. No assistant reads it, whatever it may see.
+  data_pastes: '0',
   spans: isIn('node_id'),
   ink_strokes: isIn('ink_node_id'),
   timeline_tracks: `${isIn('container_id')} AND (audio_node_id IS NULL OR ${isIn('audio_node_id')})`,
@@ -252,6 +255,7 @@ export function guardChanges(db, jobs) {
     node_goals: ['node_id'],
     node_blobs: ['node_id'],
     datasets: ['dataset_id'],
+    data_changes: ['dataset_id'],
     spans: ['node_id'],
     ink_strokes: ['ink_node_id'],
     timeline_tracks: ['container_id', 'audio_node_id'],

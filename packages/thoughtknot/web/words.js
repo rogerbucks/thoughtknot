@@ -72,8 +72,10 @@ export function translationFaults(translation) {
       continue;
     }
     const isForms = typeof entry === 'object' && entry !== null && typeof entry.other === 'string';
+    // English says '{count} unread' for every number, and Arabic has a form for two.
+    const canCount = isForms && typeof source === 'string' && source.includes('{count}');
     if (typeof entry !== 'string' && !isForms) faults.push(`${key}: needs words, or plural forms with "other"`);
-    else if ((typeof entry === 'string') !== (typeof source === 'string')) {
+    else if ((typeof entry === 'string') !== (typeof source === 'string') && !canCount) {
       faults.push(`${key}: ${typeof source === 'string' ? 'has no count' : 'changes with a count'} in English`);
     } else if (isForms && Object.keys(entry).some((form) => !FORMS.includes(form))) {
       faults.push(`${key}: has a plural form that does not exist`);

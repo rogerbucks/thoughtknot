@@ -2,6 +2,49 @@
 // Strictly uses subtle superscript ∑ in ArbuxMono (never fx, so it never collides with FX Rate).
 // Zero innerHTML; 100% driven by snap.derived.proof_registry.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmProofInspector', {
+    adds: '+ Adds',
+    subtracts: '− Subtracts',
+    multiplies: '× Multiplies',
+    total: '= Total',
+    collapseAll: '▾ Collapse All',
+    expandAll: '▸ Expand All',
+    item: 'Item',
+    calculation: 'Calculation',
+    hideBreakdown: 'Hide breakdown',
+    showBreakdownInline: 'Show breakdown inline',
+    inspectLinkedCalculation: 'Inspect linked calculation proof',
+    calculationProofSheet: 'Calculation proof sheet',
+    formulaSummary: 'Formula Summary',
+    howSCalculated: 'How It’s Calculated',
+    linkedItemsReferences: 'Linked Items & References ({count})',
+    underlyingComponents: 'Underlying Components ({count})',
+    noSubComponents: 'No sub-components logged for this item.',
+    showAllItems: 'Show all {count} items in Side Drawer ⇔',
+    source: 'Source: {source}',
+    canonicalMissionLedger: 'Canonical Mission Ledger',
+    asOf: 'As of: {date}',
+    makePrimaryProof: 'Make Primary Proof →',
+    back: '← Back',
+    previousProof: 'Previous proof',
+    proof: 'Proof',
+    side: '⇔ Side',
+    dockResizableSide: 'Dock to resizable side panel',
+    full: '⤢ Full',
+    expandFullView: 'Expand to full-view proof tree',
+    close: 'Close',
+    dragResizeDouble: 'Drag to resize · Double-click to reset width',
+    peek: '↙ Peek',
+    returnAnchoredQuick: 'Return to anchored quick peek',
+    fullCalculationView: '∑ Full Calculation View',
+    shrinkAnchoredQuick: 'Shrink to anchored quick peek',
+    close2: '✕ Close',
+    linkedInput: '↗ Linked Input · {name}',
+    leafCalculation: 'Leaf Calculation',
+    noDeeperLinked: 'No deeper linked sub-proofs. All underlying figures and sources are shown on the left.',
+    inspectCalculationProof: 'Inspect calculation proof (∑)',
+  });
+
   const proofState = {
     stack: [], // array of proof IDs (breadcrumbs)
     mode: 'peek', // 'peek' | 'drawer' | 'full'
@@ -125,14 +168,14 @@
       const bar = mk('div', 'proof-sheet-bar');
       const leg = mk('div', 'proof-legend');
       leg.append(
-        mk('span', 'lg-pos', '+ Adds'),
-        mk('span', 'lg-neg', '− Subtracts'),
-        mk('span', 'lg-mul', '× Multiplies'),
-        mk('span', 'lg-tot', '= Total'),
+        mk('span', 'lg-pos', say('adds')),
+        mk('span', 'lg-neg', say('subtracts')),
+        mk('span', 'lg-mul', say('multiplies')),
+        mk('span', 'lg-tot', say('total')),
       );
       bar.appendChild(leg);
       if (expandableKeys.length) {
-        const expAll = mk('button', 'proof-mode-btn', allExpanded ? '▾ Collapse All' : '▸ Expand All');
+        const expAll = mk('button', 'proof-mode-btn', allExpanded ? say('collapseAll') : say('expandAll'));
         expAll.type = 'button';
         expAll.onclick = () => {
           const nextVal = !allExpanded;
@@ -146,8 +189,8 @@
       const tbl = mk('table', 'proof-sheet');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      hr.appendChild(mk('th', '', 'Item'));
-      hr.appendChild(mk('th', 'col-calc', 'Calculation'));
+      hr.appendChild(mk('th', '', say('item')));
+      hr.appendChild(mk('th', 'col-calc', say('calculation')));
       thead.appendChild(hr);
       tbl.appendChild(thead);
 
@@ -176,7 +219,7 @@
           if (hasKids) {
             const eb = mk('button', 'proof-expand-btn', open ? '▾' : '▸');
             eb.type = 'button';
-            eb.title = open ? 'Hide breakdown' : 'Show breakdown inline';
+            eb.title = open ? say('hideBreakdown') : say('showBreakdownInline');
             eb.onclick = (e) => {
               e.stopPropagation();
               proofState.expandedGroups[rKey] = !open;
@@ -192,7 +235,7 @@
           if (canDrill) {
             const dc = mk('button', 'proof-drill-chip', '∑ ↗');
             dc.type = 'button';
-            dc.title = 'Inspect linked calculation proof';
+            dc.title = say('inspectLinkedCalculation');
             dc.onclick = (e) => {
               e.stopPropagation();
               if (inFullPrimary) {
@@ -233,7 +276,7 @@
       const tScroll = mk('div', 'mm-table-scroll');
       tScroll.tabIndex = 0;
       tScroll.setAttribute('role', 'region');
-      tScroll.setAttribute('aria-label', 'Calculation proof sheet');
+      tScroll.setAttribute('aria-label', say('calculationProofSheet'));
       tScroll.appendChild(tbl);
       sw.appendChild(tScroll);
       frag.appendChild(sw);
@@ -243,7 +286,7 @@
     if (pr.formula) {
       const fw = mk('div');
       fw.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
-      fw.appendChild(mk('div', 'mm-micro', rows.length ? 'Formula Summary' : 'How It’s Calculated'));
+      fw.appendChild(mk('div', 'mm-micro', rows.length ? say('formulaSummary') : say('howSCalculated')));
       fw.appendChild(mk('div', 'proof-formula', pr.formula));
       frag.appendChild(fw);
     }
@@ -254,13 +297,13 @@
     const ch = mk('div', 'mm-section-head');
     ch.style.marginBottom = '0';
     ch.appendChild(
-      mk('strong', '', `${rows.length ? 'Linked Items & References' : 'Underlying Components'} (${comps.length})`),
+      mk('strong', '', say(rows.length ? 'linkedItemsReferences' : 'underlyingComponents', { count: comps.length })),
     );
     cw.appendChild(ch);
 
     const visibleComps = isCompact ? comps.slice(0, 6) : comps;
     if (visibleComps.length === 0) {
-      cw.appendChild(mk('div', 'mm-sub', 'No sub-components logged for this item.'));
+      cw.appendChild(mk('div', 'mm-sub', say('noSubComponents')));
     } else {
       for (const c of visibleComps) {
         const canDrill = Boolean(c.proof_id && reg[c.proof_id]);
@@ -289,7 +332,7 @@
       }
     }
     if (isCompact && comps.length > 6) {
-      const more = mk('button', 'mm-icon-btn', `Show all ${comps.length} items in Side Drawer ⇔`);
+      const more = mk('button', 'mm-icon-btn', say('showAllItems', { count: comps.length }));
       more.type = 'button';
       more.onclick = () => {
         proofState.mode = 'drawer';
@@ -302,10 +345,10 @@
     // Provenance Footer
     const meta = mk('div', 'mm-well');
     meta.style.cssText = 'cursor:default;display:flex;flex-direction:column;gap:4px;margin-top:auto;';
-    meta.appendChild(mk('div', 'mm-sub', `Source: ${pr.source || 'Canonical Mission Ledger'}`));
-    if (pr.as_of) meta.appendChild(mk('div', 'mm-sub mm-mono', `As of: ${pr.as_of}`));
+    meta.appendChild(mk('div', 'mm-sub', say('source', { source: pr.source || say('canonicalMissionLedger') })));
+    if (pr.as_of) meta.appendChild(mk('div', 'mm-sub mm-mono', say('asOf', { date: pr.as_of })));
     if (opts.promoteBtnId) {
-      const pb = mk('button', 'mm-icon-btn active', 'Make Primary Proof →');
+      const pb = mk('button', 'mm-icon-btn active', say('makePrimaryProof'));
       pb.type = 'button';
       pb.style.alignSelf = 'flex-start';
       pb.onclick = () => openProof(opts.promoteBtnId);
@@ -338,24 +381,24 @@
       const left = mk('div', 'mm-icon-group');
       if (proofState.stack.length > 1) {
         left.appendChild(
-          mkModeBtn('← Back', 'Previous proof', () => {
+          mkModeBtn(say('back'), say('previousProof'), () => {
             proofState.stack.pop();
             renderOverlay();
           }),
         );
       }
-      left.appendChild(mk('span', 'mm-badge brand mm-mono', `∑ ${pr.code || pr.kind || 'Proof'}`));
+      left.appendChild(mk('span', 'mm-badge brand mm-mono', `∑ ${pr.code || pr.kind || say('proof')}`));
       const right = mk('div', 'proof-mode-bar');
       right.append(
-        mkModeBtn('⇔ Side', 'Dock to resizable side panel', () => {
+        mkModeBtn(say('side'), say('dockResizableSide'), () => {
           proofState.mode = 'drawer';
           renderOverlay();
         }),
-        mkModeBtn('⤢ Full', 'Expand to full-view proof tree', () => {
+        mkModeBtn(say('full'), say('expandFullView'), () => {
           proofState.mode = 'full';
           renderOverlay();
         }),
-        mkModeBtn('✕', 'Close', closeAll),
+        mkModeBtn('✕', say('close'), closeAll),
       );
       hdr.append(left, right);
       aside.appendChild(hdr);
@@ -385,7 +428,7 @@
 
       // Drag-to-resize handle
       const handle = mk('div', 'proof-resize-handle');
-      handle.title = 'Drag to resize · Double-click to reset width';
+      handle.title = say('dragResizeDouble');
       handle.ondblclick = () => {
         proofState.drawerWidth = 520;
         shell.style.setProperty('--proof-drawer-w', '520px');
@@ -415,24 +458,24 @@
       const left = mk('div', 'mm-icon-group');
       if (proofState.stack.length > 1) {
         left.appendChild(
-          mkModeBtn('← Back', 'Previous proof', () => {
+          mkModeBtn(say('back'), say('previousProof'), () => {
             proofState.stack.pop();
             renderOverlay();
           }),
         );
       }
-      left.appendChild(mk('span', 'mm-badge brand mm-mono', `∑ ${pr.code || pr.kind || 'Proof'}`));
+      left.appendChild(mk('span', 'mm-badge brand mm-mono', `∑ ${pr.code || pr.kind || say('proof')}`));
       const right = mk('div', 'proof-mode-bar');
       right.append(
-        mkModeBtn('↙ Peek', 'Return to anchored quick peek', () => {
+        mkModeBtn(say('peek'), say('returnAnchoredQuick'), () => {
           proofState.mode = 'peek';
           renderOverlay();
         }),
-        mkModeBtn('⤢ Full', 'Expand to full-view proof tree', () => {
+        mkModeBtn(say('full'), say('expandFullView'), () => {
           proofState.mode = 'full';
           renderOverlay();
         }),
-        mkModeBtn('✕', 'Close', closeAll),
+        mkModeBtn('✕', say('close'), closeAll),
       );
       hdr.append(left, right);
       sc.appendChild(hdr);
@@ -450,7 +493,7 @@
 
     const hdr = mk('div', 'proof-full-hdr');
     const left = mk('div', 'mm-icon-group');
-    left.appendChild(mk('span', 'mm-badge brand mm-mono', '∑ Full Calculation View'));
+    left.appendChild(mk('span', 'mm-badge brand mm-mono', say('fullCalculationView')));
     const crumbs = mk('div', 'proof-crumbs');
     proofState.stack.forEach((id, idx) => {
       if (idx > 0) crumbs.appendChild(mk('span', 'mm-sub', '›'));
@@ -469,15 +512,15 @@
 
     const right = mk('div', 'proof-mode-bar');
     right.append(
-      mkModeBtn('↙ Peek', 'Shrink to anchored quick peek', () => {
+      mkModeBtn(say('peek'), say('shrinkAnchoredQuick'), () => {
         proofState.mode = 'peek';
         renderOverlay();
       }),
-      mkModeBtn('⇔ Side', 'Dock to resizable side panel', () => {
+      mkModeBtn(say('side'), say('dockResizableSide'), () => {
         proofState.mode = 'drawer';
         renderOverlay();
       }),
-      mkModeBtn('✕ Close', 'Close', closeAll),
+      mkModeBtn(say('close2'), say('close'), closeAll),
     );
     hdr.append(left, right);
     dlg.appendChild(hdr);
@@ -496,16 +539,18 @@
     const pRight = mk('div', 'proof-full-pane');
     if (childPr) {
       pRight.appendChild(
-        mk('span', 'mm-badge brand mm-mono', `↗ Linked Input · ${childPr.code || childPr.kind || 'Proof'}`),
+        mk(
+          'span',
+          'mm-badge brand mm-mono',
+          say('linkedInput', { name: childPr.code || childPr.kind || say('proof') }),
+        ),
       );
       pRight.appendChild(buildProofBody(childPr, { compact: false, promoteBtnId: childPr.id, paneKey: 'full-right' }));
     } else {
       const leaf = mk('div', 'mm-well');
       leaf.style.cursor = 'default';
-      leaf.appendChild(mk('strong', '', 'Leaf Calculation'));
-      leaf.appendChild(
-        mk('div', 'mm-sub', 'No deeper linked sub-proofs. All underlying figures and sources are shown on the left.'),
-      );
+      leaf.appendChild(mk('strong', '', say('leafCalculation')));
+      leaf.appendChild(mk('div', 'mm-sub', say('noDeeperLinked')));
       pRight.appendChild(leaf);
     }
     grid.append(pLeft, pRight);
@@ -520,7 +565,7 @@
     }
     const btn = mk('button', 'proof-num-btn');
     btn.type = 'button';
-    btn.title = 'Inspect calculation proof (∑)';
+    btn.title = say('inspectCalculationProof');
     btn.appendChild(mk('span', '', labelText));
     btn.appendChild(mk('span', 'mm-calc-trigger', '∑'));
     btn.onclick = (e) => {

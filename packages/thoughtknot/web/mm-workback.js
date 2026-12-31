@@ -1,25 +1,89 @@
 // Work-Back Planning shared UI card (#3105) for Antigravity MCP App + /app browser host.
 // Zero innerHTML, zero external deps, keyboard/ARIA accessible tablist, narrow-pane friendly.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmWorkback', {
+    actionPlan: 'Action Plan',
+    backwardPath: 'Backward Path',
+    alignmentConflicts: 'Alignment & Conflicts',
+    met: 'Met',
+    readyNow: 'Ready Now',
+    gap: 'Gap',
+    blocked: 'Blocked',
+    unknown: 'Unknown',
+    unblockFirst: 'Unblock First',
+    highLeverageShared: 'High-Leverage (Shared)',
+    criticalPath: 'Critical Path',
+    clarifyUnknowns: 'Clarify Unknowns',
+    targetGoalsOutcomes: 'Target Goals & Outcomes',
+    allActive: 'All Active',
+    clear: 'Clear',
+    noGoalsOutcomes: 'No goals or outcomes yet. Add one in Strategy to plan backwards.',
+    targetDateOverride: 'Target date override for {title}',
+    selectOneMore: 'Select one or more goals above to generate a backward action plan.',
+    cycleDetectedAcross: {
+      one: 'Cycle detected across {count} link; traced safely without looping.',
+      other: 'Cycle detected across {count} links; traced safely without looping.',
+    },
+    everythingSelectedBackward: 'Everything on the selected backward path looks clear or complete.',
+    selectOneMore2: 'Select one or more goals to visualize the backward path.',
+    backwardPlanningFlow: {
+      one: 'Backward planning flow from today to {count} target goal',
+      other: 'Backward planning flow from today to {count} target goals',
+    },
+    shared: 'Shared',
+    clash: 'Clash',
+    criticalPath2: 'Critical path',
+    sharedPrerequisiteHub: 'Shared prerequisite hub',
+    blockedRisk: 'Blocked / risk',
+    alreadyMet: 'Already met',
+    selectMoreGoals: 'Select 2 or more goals above to see shared prerequisites, clashes, and reinforcements.',
+    sharedPrerequisites: 'Shared Prerequisites ({count})',
+    noSharedPrerequisites: 'No shared prerequisites detected across the selected goals.',
+    prerequisite: 'Prerequisite',
+    status: 'Status',
+    unlocksGoals: 'Unlocks Goals',
+    sharedPrerequisites2: 'Shared prerequisites',
+    conflictsClashes: 'Conflicts & Clashes ({count})',
+    noContradictionsOwner: 'No contradictions, owner crunch windows, or cashflow clashes found.',
+    ownerCrunch: 'Owner crunch',
+    cashflowCrunch: 'Cashflow crunch',
+    contradiction: 'Contradiction',
+    reinforcements: 'Reinforcements ({count})',
+    noExplicitSupports: 'No explicit supports or enables links between the selected goals.',
+    reviewableProposalsNever: 'Reviewable Proposals ({count}) — Never Auto-Applied',
+    noPendingProposals: 'No pending proposals for this work-back plan.',
+    notChecked: 'not checked',
+    ownerOptional: 'Owner (optional)',
+    owner: 'Owner for {title}',
+    dueDate: 'Due date for {title}',
+    acceptAddNow: 'Accept → Add to Now',
+    dismiss: 'Dismiss',
+    workBackPlanner: 'Work-Back Planner',
+    workBackEngine: 'Work-back engine is not loaded yet.',
+    workBackPlanning: 'Work-Back Planning',
+    planBackwardsFrom: 'Plan backwards from one or more goals to today · propose, never auto-apply',
+    workBackPlan: 'Work-back plan views',
+  });
+
   const GOAL_STORES = ['goals', 'strategic_goals', 'outcomes'];
   const MET = new Set(['done', 'complete', 'completed', 'closed', 'resolved', 'shipped', 'archived']);
-  const TABS = [
-    ['action', 'Action Plan'],
-    ['path', 'Backward Path'],
-    ['align', 'Alignment & Conflicts'],
+  const tabs = () => [
+    ['action', say('actionPlan')],
+    ['path', say('backwardPath')],
+    ['align', say('alignmentConflicts')],
   ];
-  const READINESS_META = [
-    ['met', 'Met', 'ok'],
-    ['actionable', 'Ready Now', 'brand'],
-    ['gap', 'Gap', 'warn'],
-    ['blocked', 'Blocked', 'risk'],
-    ['unknown', 'Unknown', ''],
+  const readiness = () => [
+    ['met', say('met'), 'ok'],
+    ['actionable', say('readyNow'), 'brand'],
+    ['gap', say('gap'), 'warn'],
+    ['blocked', say('blocked'), 'risk'],
+    ['unknown', say('unknown'), ''],
   ];
-  const ADVICE_GROUPS = [
-    ['unblock_first', 'Unblock First', 'risk'],
-    ['high_leverage', 'High-Leverage (Shared)', 'brand'],
-    ['critical_path', 'Critical Path', 'warn'],
-    ['clarify_unknowns', 'Clarify Unknowns', ''],
+  const adviceGroups = () => [
+    ['unblock_first', say('unblockFirst'), 'risk'],
+    ['high_leverage', say('highLeverageShared'), 'brand'],
+    ['critical_path', say('criticalPath'), 'warn'],
+    ['clarify_unknowns', say('clarifyUnknowns'), ''],
   ];
 
   const wbState = {
@@ -68,15 +132,15 @@
   function buildGoalPicker(candidates, activeSet, refresh) {
     const box = mk('div', 'wb-picker');
     const head = mk('div', 'wb-picker-head');
-    head.appendChild(mk('span', 'mm-micro', 'Target Goals & Outcomes'));
+    head.appendChild(mk('span', 'mm-micro', say('targetGoalsOutcomes')));
     const actions = mk('div', 'mm-icon-group');
-    const btnAll = mk('button', 'mm-icon-btn wb-mini-btn', 'All Active');
+    const btnAll = mk('button', 'mm-icon-btn wb-mini-btn', say('allActive'));
     btnAll.type = 'button';
     btnAll.onclick = () => {
       wbState.selectedGoalIds = null;
       refresh();
     };
-    const btnClear = mk('button', 'mm-icon-btn wb-mini-btn', 'Clear');
+    const btnClear = mk('button', 'mm-icon-btn wb-mini-btn', say('clear'));
     btnClear.type = 'button';
     btnClear.onclick = () => {
       wbState.selectedGoalIds = [];
@@ -87,7 +151,7 @@
     box.appendChild(head);
 
     if (candidates.length === 0) {
-      box.appendChild(mk('div', 'mm-sub', 'No goals or outcomes yet. Add one in Strategy to plan backwards.'));
+      box.appendChild(mk('div', 'mm-sub', say('noGoalsOutcomes')));
       return box;
     }
 
@@ -120,7 +184,7 @@
         const inp = mk('input');
         inp.type = 'date';
         inp.value = wbState.targetDates[g.id] ?? g.due ?? '';
-        inp.setAttribute('aria-label', `Target date override for ${g.title}`);
+        inp.setAttribute('aria-label', say('targetDateOverride', { title: g.title }));
         inp.onchange = () => {
           if (inp.value) wbState.targetDates[g.id] = inp.value;
           else delete wbState.targetDates[g.id];
@@ -137,7 +201,7 @@
   function buildActionPlanPanel(plan, nodeById, onSelect) {
     const panel = mk('div', 'wb-panel');
     const summary = mk('div', 'wb-readiness-strip');
-    for (const [key, label, tone] of READINESS_META) {
+    for (const [key, label, tone] of readiness()) {
       const pill = mk('div', 'wb-stat-pill' + (tone ? ' tone-' + tone : ''));
       pill.append(mk('span', 'wb-stat-val', String(plan.readiness.counts[key] || 0)), mk('span', 'wb-stat-lbl', label));
       summary.appendChild(pill);
@@ -145,28 +209,22 @@
     panel.appendChild(summary);
 
     if (plan.targets.length === 0) {
-      panel.appendChild(mk('p', 'mm-sub', 'Select one or more goals above to generate a backward action plan.'));
+      panel.appendChild(mk('p', 'mm-sub', say('selectOneMore')));
       return panel;
     }
 
     if (plan.cycles.length > 0) {
-      panel.appendChild(
-        mk(
-          'div',
-          'wb-alert-line',
-          `Cycle detected across ${plan.cycles.length} link(s); traced safely without looping.`,
-        ),
-      );
+      panel.appendChild(mk('div', 'wb-alert-line', say('cycleDetectedAcross', { count: plan.cycles.length })));
     }
 
     const totalAdvice = plan.nextSteps.length;
     if (totalAdvice === 0) {
-      panel.appendChild(mk('p', 'mm-sub', 'Everything on the selected backward path looks clear or complete.'));
+      panel.appendChild(mk('p', 'mm-sub', say('everythingSelectedBackward')));
       return panel;
     }
 
     const grid = mk('div', 'wb-advice-grid');
-    for (const [cat, heading, tone] of ADVICE_GROUPS) {
+    for (const [cat, heading, tone] of adviceGroups()) {
       const list = plan.adviceByCategory[cat] || [];
       if (list.length === 0) continue;
       const grp = mk('section', 'wb-advice-group');
@@ -192,7 +250,7 @@
   function buildBackwardPathPanel(plan, nodeById, onSelect) {
     const panel = mk('div', 'wb-panel');
     if (plan.nodes.length === 0) {
-      panel.appendChild(mk('p', 'mm-sub', 'Select one or more goals to visualize the backward path.'));
+      panel.appendChild(mk('p', 'mm-sub', say('selectOneMore2')));
       return panel;
     }
 
@@ -252,7 +310,7 @@
       viewBox: `0 0 ${svgW} ${svgH}`,
       class: 'wb-flow-svg',
       role: 'img',
-      'aria-label': `Backward planning flow from today to ${plan.targets.length} target goal(s)`,
+      'aria-label': say('backwardPlanningFlow', { count: plan.targets.length }),
     });
 
     // Today / Now anchor column.
@@ -325,9 +383,9 @@
       const label = n.title.length > 22 ? n.title.slice(0, 21) + '…' : n.title;
       g.appendChild(svgEl('text', { x: p.x + 10, y: p.y + 21, class: 'wb-svg-lbl-bold' }, label));
       const tags = [];
-      if (sharedIds.has(n.id)) tags.push('Shared');
-      if (n.readiness.state === 'blocked') tags.push('Blocked');
-      else if (conflictNodeIds.has(n.id)) tags.push('Clash');
+      if (sharedIds.has(n.id)) tags.push(say('shared'));
+      if (n.readiness.state === 'blocked') tags.push(say('blocked'));
+      else if (conflictNodeIds.has(n.id)) tags.push(say('clash'));
       else tags.push(n.readiness.label.split(' ')[0]);
       if (n.latestStart) tags.push(n.latestStart);
       g.appendChild(
@@ -341,10 +399,10 @@
 
     const legend = mk('div', 'wb-legend');
     for (const [cls, text] of [
-      ['is-crit', 'Critical path'],
-      ['is-shared', 'Shared prerequisite hub'],
-      ['is-blocked', 'Blocked / risk'],
-      ['is-met', 'Already met'],
+      ['is-crit', say('criticalPath2')],
+      ['is-shared', say('sharedPrerequisiteHub')],
+      ['is-blocked', say('blockedRisk')],
+      ['is-met', say('alreadyMet')],
     ]) {
       const li = mk('span', 'wb-legend-item');
       li.append(mk('span', 'wb-legend-dot ' + cls), document.createTextNode(text));
@@ -357,22 +415,22 @@
   function buildAlignmentPanel(plan, nodeById, onSelect) {
     const panel = mk('div', 'wb-panel');
     if (plan.targets.length < 2) {
-      panel.appendChild(
-        mk('p', 'mm-sub', 'Select 2 or more goals above to see shared prerequisites, clashes, and reinforcements.'),
-      );
+      panel.appendChild(mk('p', 'mm-sub', say('selectMoreGoals')));
       return panel;
     }
 
     // Shared Prerequisites Matrix
     const spSec = mk('section', 'wb-align-sec');
-    spSec.appendChild(mk('h3', 'wb-align-title', `Shared Prerequisites (${plan.sharedPrerequisites.length})`));
+    spSec.appendChild(
+      mk('h3', 'wb-align-title', say('sharedPrerequisites', { count: plan.sharedPrerequisites.length })),
+    );
     if (plan.sharedPrerequisites.length === 0) {
-      spSec.appendChild(mk('p', 'mm-sub', 'No shared prerequisites detected across the selected goals.'));
+      spSec.appendChild(mk('p', 'mm-sub', say('noSharedPrerequisites')));
     } else {
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      hr.append(mk('th', '', 'Prerequisite'), mk('th', '', 'Status'), mk('th', '', 'Unlocks Goals'));
+      hr.append(mk('th', '', say('prerequisite')), mk('th', '', say('status')), mk('th', '', say('unlocksGoals')));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -393,7 +451,7 @@
       const tScroll = mk('div', 'mm-table-scroll');
       tScroll.tabIndex = 0;
       tScroll.setAttribute('role', 'region');
-      tScroll.setAttribute('aria-label', 'Shared prerequisites');
+      tScroll.setAttribute('aria-label', say('sharedPrerequisites2'));
       tScroll.appendChild(tbl);
       spSec.appendChild(tScroll);
     }
@@ -401,18 +459,18 @@
 
     // Conflicts & Clashes
     const cfSec = mk('section', 'wb-align-sec');
-    cfSec.appendChild(mk('h3', 'wb-align-title', `Conflicts & Clashes (${plan.conflicts.length})`));
+    cfSec.appendChild(mk('h3', 'wb-align-title', say('conflictsClashes', { count: plan.conflicts.length })));
     if (plan.conflicts.length === 0) {
-      cfSec.appendChild(mk('p', 'mm-sub', 'No contradictions, owner crunch windows, or cashflow clashes found.'));
+      cfSec.appendChild(mk('p', 'mm-sub', say('noContradictionsOwner')));
     } else {
       for (const cf of plan.conflicts) {
         const row = mk('div', 'wb-align-row is-conflict');
         const badgeText =
           cf.kind === 'owner_clash'
-            ? 'Owner crunch'
+            ? say('ownerCrunch')
             : cf.kind === 'cashflow_crunch'
-              ? 'Cashflow crunch'
-              : 'Contradiction';
+              ? say('cashflowCrunch')
+              : say('contradiction');
         row.append(mk('span', 'mm-badge risk', badgeText), mk('span', '', cf.label));
         cfSec.appendChild(row);
       }
@@ -421,9 +479,9 @@
 
     // Reinforcements
     const rfSec = mk('section', 'wb-align-sec');
-    rfSec.appendChild(mk('h3', 'wb-align-title', `Reinforcements (${plan.reinforcements.length})`));
+    rfSec.appendChild(mk('h3', 'wb-align-title', say('reinforcements', { count: plan.reinforcements.length })));
     if (plan.reinforcements.length === 0) {
-      rfSec.appendChild(mk('p', 'mm-sub', 'No explicit supports or enables links between the selected goals.'));
+      rfSec.appendChild(mk('p', 'mm-sub', say('noExplicitSupports')));
     } else {
       for (const rf of plan.reinforcements) {
         const row = mk('div', 'wb-align-row is-ok');
@@ -458,33 +516,33 @@
     const visible = plan.proposals.filter((p) => !wbState.dismissedIds.has(p.id) && !isAcceptedProposal(p, nowItems));
     const tray = mk('section', 'wb-proposal-tray');
     const head = mk('div', 'wb-picker-head');
-    head.appendChild(mk('span', 'mm-micro', `Reviewable Proposals (${visible.length}) — Never Auto-Applied`));
+    head.appendChild(mk('span', 'mm-micro', say('reviewableProposalsNever', { count: visible.length })));
     tray.appendChild(head);
     if (visible.length === 0) {
-      tray.appendChild(mk('p', 'mm-sub', 'No pending proposals for this work-back plan.'));
+      tray.appendChild(mk('p', 'mm-sub', say('noPendingProposals')));
       return tray;
     }
     for (const prop of visible) {
       const row = mk('div', 'wb-prop-row');
       const info = mk('div', 'wb-prop-info');
       const titleLine = mk('div', 'wb-prop-title-line');
-      titleLine.append(mk('strong', '', prop.title), mk('span', 'mm-badge warn', 'not checked'));
+      titleLine.append(mk('strong', '', prop.title), mk('span', 'mm-badge warn', say('notChecked')));
       info.append(titleLine, mk('div', 'mm-sub', prop.why));
       const fieldsRow = mk('div', 'wb-date-grid');
       fieldsRow.style.marginTop = '6px';
       const ownerInp = mk('input');
       ownerInp.type = 'text';
-      ownerInp.placeholder = 'Owner (optional)';
+      ownerInp.placeholder = say('ownerOptional');
       ownerInp.value = prop.owner || '';
-      ownerInp.setAttribute('aria-label', `Owner for ${prop.title}`);
+      ownerInp.setAttribute('aria-label', say('owner', { title: prop.title }));
       const dueInp = mk('input');
       dueInp.type = 'date';
       dueInp.value = String(prop.due || '').slice(0, 10);
-      dueInp.setAttribute('aria-label', `Due date for ${prop.title}`);
+      dueInp.setAttribute('aria-label', say('dueDate', { title: prop.title }));
       fieldsRow.append(ownerInp, dueInp);
       info.appendChild(fieldsRow);
       const btns = mk('div', 'mm-icon-group');
-      const acceptBtn = mk('button', 'mm-icon-btn active wb-mini-btn', 'Accept → Add to Now');
+      const acceptBtn = mk('button', 'mm-icon-btn active wb-mini-btn', say('acceptAddNow'));
       acceptBtn.type = 'button';
       acceptBtn.onclick = async () => {
         if (typeof onAcceptProposal !== 'function') return;
@@ -503,7 +561,7 @@
           acceptBtn.disabled = false;
         }
       };
-      const dismissBtn = mk('button', 'mm-icon-btn wb-mini-btn', 'Dismiss');
+      const dismissBtn = mk('button', 'mm-icon-btn wb-mini-btn', say('dismiss'));
       dismissBtn.type = 'button';
       dismissBtn.onclick = () => {
         wbState.dismissedIds.add(prop.id);
@@ -524,8 +582,8 @@
       card.textContent = '';
       const core = window.__TK_WORKBACK_CORE__;
       if (!core || typeof core.computeWorkbackPlan !== 'function') {
-        card.appendChild(mk('h2', '', 'Work-Back Planner'));
-        card.appendChild(mk('p', 'mm-sub', 'Work-back engine is not loaded yet.'));
+        card.appendChild(mk('h2', '', say('workBackPlanner')));
+        card.appendChild(mk('p', 'mm-sub', say('workBackEngine')));
         return;
       }
 
@@ -537,10 +595,7 @@
 
       const head = mk('div', 'mm-section-head');
       const titleWrap = mk('div');
-      titleWrap.append(
-        mk('h2', '', 'Work-Back Planning'),
-        mk('span', 'mm-sub', 'Plan backwards from one or more goals to today · propose, never auto-apply'),
-      );
+      titleWrap.append(mk('h2', '', say('workBackPlanning')), mk('span', 'mm-sub', say('planBackwardsFrom')));
       head.appendChild(titleWrap);
       card.appendChild(head);
 
@@ -576,8 +631,8 @@
       // Accessible ARIA tablist
       const tablist = mk('div', 'wb-tablist');
       tablist.setAttribute('role', 'tablist');
-      tablist.setAttribute('aria-label', 'Work-back plan views');
-      TABS.forEach(([tid, label], idx) => {
+      tablist.setAttribute('aria-label', say('workBackPlan'));
+      tabs().forEach(([tid, label], idx) => {
         const isSel = wbState.subTab === tid;
         const btn = mk('button', 'wb-tab' + (isSel ? ' active' : ''), label);
         btn.type = 'button';
@@ -592,13 +647,13 @@
         };
         btn.onkeydown = (ev) => {
           let nextIdx = -1;
-          if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length;
-          else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length;
+          if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % tabs().length;
+          else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs().length) % tabs().length;
           else if (ev.key === 'Home') nextIdx = 0;
-          else if (ev.key === 'End') nextIdx = TABS.length - 1;
+          else if (ev.key === 'End') nextIdx = tabs().length - 1;
           if (nextIdx >= 0) {
             ev.preventDefault();
-            const nextId = TABS[nextIdx][0];
+            const nextId = tabs()[nextIdx][0];
             wbState.subTab = nextId;
             renderInner(`wb-tab-${nextId}`);
           }
