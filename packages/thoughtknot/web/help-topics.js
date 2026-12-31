@@ -253,6 +253,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.load-folder',
   },
   {
+    id: 'replaceFile',
+    title: 'Put a newer file in the place of an old one',
+    also: 'replace update swap new version photo picture sound video document earlier old file history back',
+    steps: [
+      'Select the file in the note, open its menu and press Replace the file.',
+      'Choose the newer file. The name, the comments and the links of the item stay.',
+      'To see or put back the earlier one, press History of this in the same menu.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'exportAll',
     title: 'Save a copy of everything',
     also: 'export download take out archive zip markdown csv leave move files my notes note',
@@ -555,6 +566,16 @@ export const HELP_TOPICS = Object.freeze([
       'The copy is checked before anything goes in the Bin, and you can undo it there.',
     ],
     needs: 'app.workspaces',
+  },
+  {
+    id: 'set-up-private',
+    title: 'Set up a locked vault',
+    also: 'private lock start new passphrase recovery key vault notes first',
+    steps: [
+      'Press Set up Private at the top.',
+      'Choose a passphrase, and type it twice.',
+      'Save the recovery key in your password manager. You see it only this once.',
+    ],
   },
   {
     id: 'forgot',

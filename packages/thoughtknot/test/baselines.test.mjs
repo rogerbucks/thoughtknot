@@ -571,6 +571,25 @@ test('tidying the history leaves baselines, a copy of the vault has them, and re
   assert.equal(all(v.db), '[]');
 });
 
+test('a file that was replaced since a place was frozen is named, with the file of then', (t) => {
+  const v = openVault(t);
+  v.add('plan');
+  const [first, second] = ['a', 'b'].map((one) => `media/${one.repeat(64)}.sealed.json`);
+  const content_json = { ending: '.png', mime: 'image/png', size: 9 };
+  v.add('photo', { role: 'element', kind: 'media', representations: { original: first }, content_json });
+  v.put('plan', 'photo');
+  v.tick('photo');
+  v.tick('plan');
+  const { kept } = user(() => freezePlace(v.db, { note: 'plan' }, ME));
+  user(() => v.repo.updateNode('photo', v.repo.getNode('photo').rev, { representations: { original: second } }));
+  v.tick('photo');
+  v.tick('plan');
+  const { count, changes } = changesSince(v.db, { note: 'plan', kept });
+  assert.equal(count, 1);
+  assert.deepEqual([changes[0].id, changes[0].parts[0].name, changes[0].by], ['photo', 'File', 'me']);
+  assert.equal(changes[0].parts[0].file.was.mark, 'a'.repeat(16));
+});
+
 test('what changed since a place was frozen: what matters with its reason, a count of the rest, and what still waits', async (t) => {
   const v = openVault(t);
   v.add('roses');

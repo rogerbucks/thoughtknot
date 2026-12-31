@@ -128,35 +128,16 @@ export function keptBefore({ store, zone, repo }, id, buf) {
   return node;
 }
 
-/** Keeps a file and makes the item that holds it. Without the item nothing would say that the file is used. */
-export function keepFile(vault, { buf, name, said, topic, context = null, id, properties }, ctx) {
-  if (buf.length === 0) throw new Refusal('schema', 'The file is empty.');
-  const filename = cleanName(name);
-  const { kind, mime, ext } = kindOfFile(buf, said);
-  assertFits(kind, buf.length);
+/** Stores a file for the item that `give` names it in. Without the item nothing would say that the file is used. */
+export function holdFile(vault, { buf, filename, ext, kind }, give) {
   const sha256 = sha256Hex(buf);
   const file = { sha256, filename, ext, kind, buf };
   const { studioDb } = vault.repo;
-  const ending = endingOf(filename);
   // First, so that this fails before anything is stored if the vault was locked while the file was sent.
   const isKept = removeUnlessUsed(studioDb, `media/${sha256}${SEALED_SUFFIX}`);
   let node;
   try {
-    node = vault.repo.createNode(
-      {
-        id,
-        properties_json: properties,
-        role: 'element',
-        kind: 'media',
-        title: filename.slice(0, filename.length - ending.length) || filename,
-        topic,
-        context_id: context,
-        representations: { original: storeBytes(vault, file) },
-        // Not the name, which would stay here when the user gives the item another one.
-        content_json: { ending: ending || ext, mime, size: buf.length },
-      },
-      ctx,
-    );
+    node = give(storeBytes(vault, file));
   } catch (err) {
     try {
       const { store, zone } = vault;
@@ -177,6 +158,32 @@ export function keepFile(vault, { buf, name, said, topic, context = null, id, pr
   return node;
 }
 
+/** Keeps a file and makes the item that holds it. */
+export function keepFile(vault, { buf, name, said, topic, context = null, id, properties }, ctx) {
+  if (buf.length === 0) throw new Refusal('schema', 'The file is empty.');
+  const filename = cleanName(name);
+  const { kind, mime, ext } = kindOfFile(buf, said);
+  assertFits(kind, buf.length);
+  const ending = endingOf(filename);
+  return holdFile(vault, { buf, filename, ext, kind }, (original) =>
+    vault.repo.createNode(
+      {
+        id,
+        properties_json: properties,
+        role: 'element',
+        kind: 'media',
+        title: filename.slice(0, filename.length - ending.length) || filename,
+        topic,
+        context_id: context,
+        representations: { original },
+        // Not the name, which would stay here when the user gives the item another one.
+        content_json: { ending: ending || ext, mime, size: buf.length },
+      },
+      ctx,
+    ),
+  );
+}
+
 const opened = new Map();
 
 function forget(key) {
@@ -194,8 +201,10 @@ export function forgetFiles(store, zone = null) {
 }
 
 /** The bytes of the file that an item holds, with what it is. */
-export function openFile({ store, zone, repo }, id) {
-  const node = repo.getNode(id);
+export const openFile = (vault, id) => readFileOf(vault, vault.repo.getNode(id));
+
+/** The same for one version of an item. */
+export function readFileOf({ store, zone }, node) {
   const parse = (text) => (typeof text === 'string' ? JSON.parse(text || '{}') : (text ?? {}));
   const rel = node && parse(node.representations).original;
   if (typeof rel !== 'string' || !isStoredFileRel(rel)) throw new Refusal('not_found', 'This item has no file.');

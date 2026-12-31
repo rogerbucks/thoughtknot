@@ -3,6 +3,7 @@
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { asWords, leaves, parse, twoVersions } from './core-repo-change-values.mjs';
 import { fieldParts, fieldRowParts } from './core-repo-change-fields.mjs';
+import { fileOf } from './file-versions.mjs';
 import { layoutPart, looksOfRows } from './core-repo-change-looks.mjs';
 import { readRow } from './core-repo-undo-rows.mjs';
 import { isPlainObject } from './schema.mjs';
@@ -13,6 +14,8 @@ const LOOKS = /^(?:style|look|slide|theme|roles|size|chrome)$/;
 /** What the app fills in on something new. It is not worth reading beside the words. */
 const FILLED_IN = new Set(['Kind', 'Topic', 'Look', 'Layout', 'Details', 'status']);
 const PLACES = new Set(['placements', 'view_overrides', 'timeline_tracks', 'timeline_cues']);
+/** What the app keeps in an item about its file. */
+const OF_FILE = new Set(['ending', 'mime', 'size', 'filename', 'mark']);
 const COLUMNS = {
   title: 'Title',
   content_json: 'Words',
@@ -90,7 +93,7 @@ function eachOnce(found) {
   for (const { key, isRule, ...part } of found) {
     if (key && !isRule && others.has(words(part, NAMES[key] ?? part.name))) continue;
     const look = part.isLook ? [part.name, part.look ?? null] : null;
-    const own = key ? [key, isRule ?? false] : (part.reason ?? look);
+    const own = key ? [key, isRule ?? false] : (part.file ?? part.reason ?? look);
     const id = words(part, own);
     if (!kept.has(id)) kept.set(id, part);
   }
@@ -110,6 +113,16 @@ const withoutOrigin = (props) => {
  */
 export function partsBetween(db, was, now, revId = null) {
   const found = [];
+  const files = [was, now].map(fileOf);
+  const isFile = files[0]?.mark !== files[1]?.mark;
+  if (isFile)
+    found.push({
+      name: 'File',
+      was: '',
+      now: '',
+      isLook: false,
+      file: { id: now?.id ?? was?.id ?? null, was: files[0], now: files[1] },
+    });
   for (const column of Object.keys(COLUMNS)) {
     const read = (one) => (column.endsWith('_json') ? parse(one || '{}') : one);
     const own = (one) => (column === 'properties_json' ? withoutOrigin(read(one)) : read(one));
@@ -124,7 +137,8 @@ export function partsBetween(db, was, now, revId = null) {
     // An import can store a list or a text there. That shows like any other words.
     const hasFields = column === 'content_json' && areFields(...fields);
     if (hasFields) found.push(...fieldParts(db, ...fields, revId));
-    const isOwn = (one) => !(hasFields && one.path[0] === 'properties') && !isMark(one);
+    const isOfFile = ({ path }) => isFile && column === 'content_json' && OF_FILE.has(path[0]);
+    const isOwn = (one) => !isOfFile(one) && !(hasFields && one.path[0] === 'properties') && !isMark(one);
     found.push(...out.filter(isOwn).map((one) => partOf(column, one)));
   }
   return eachOnce(found);
@@ -152,7 +166,9 @@ function rowParts(db, row) {
   if (row.op === 'delete' && !versions?.[0]?.title) {
     return [{ name: 'Whole note', was: titleOf(db, row.record_id), now: '', isLook: false }];
   }
-  const parts = versions ? partsBetween(db, ...versions, row.rev_id) : [];
+  // A change names only what it changed, so the item comes from the row.
+  const own = (part) => (part.file ? { ...part, file: { ...part.file, id: row.record_id } } : part);
+  const parts = versions ? partsBetween(db, ...versions, row.rev_id).map(own) : [];
   return row.op === 'insert' ? parts.filter((one) => !one.isLook && !FILLED_IN.has(one.name)) : parts;
 }
 
@@ -165,7 +181,7 @@ export function partsOfRows(db, rows) {
   const parts = [];
   const looks = new Set();
   const add = (part) => {
-    const key = JSON.stringify([part.name, part.title, part.was, part.now, part.look]);
+    const key = JSON.stringify([part.name, part.title, part.was, part.now, part.look, part.file]);
     if (part.isLook && looks.has(key)) return;
     looks.add(key);
     parts.push(part);

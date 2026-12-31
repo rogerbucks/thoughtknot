@@ -5,6 +5,7 @@ import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { copyRow } from './note-copy.js';
 import { dataExportRow, openExport } from './note-export.js';
+import { replaceRow } from './note-files.js';
 import { remindRow } from './note-remind.js';
 import { sizeRow } from './note-screen-size.js';
 import { slideRow } from './note-slide-choices.js';
@@ -201,6 +202,7 @@ function historyRows(ctx, body, { node, target, run }) {
   const row = (key, label, fn, hint = null) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: () => run(fn) }));
   const canBeUser = Boolean(ctx.userApi());
+  replaceRow(ctx, body, { node, key: `${target}-replace-file`, run });
   historyRow(ctx, body, { key: `${target}-history`, node });
   if (canBeUser) row('earlier', say('goBackVersion'), () => actOn(ctx, target, 'revert_revision'));
   if (node.lifecycle_status !== 'archived') row('archive', say('archive'), () => archive(ctx, target, node));

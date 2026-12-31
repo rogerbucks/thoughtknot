@@ -218,15 +218,12 @@
     <dialog id="vault-dialog" class="host-dialog">
       <form method="dialog" id="vault-form" novalidate>
         <h3 id="vault-dialog-title">Unlock Private Vault</h3>
-        <p id="vault-dialog-hint" class="muted">
-          Enter your passphrase (14+ characters) to unlock Tier 1 AES-256-GCM records in memory.
-        </p>
+        <p id="vault-dialog-hint" class="muted">Enter your passphrase to open your private notes.</p>
         <label>
           Passphrase
           <input id="vault-passphrase" type="password" autocomplete="current-password" minlength="14" required />
         </label>
         <p id="vault-error" class="form-error" role="alert" hidden></p>
-        <p id="vault-recovery-out" class="recovery-box" hidden></p>
         <div class="dialog-actions">
           <button type="button" id="vault-cancel" class="btn-secondary">Cancel</button>
           <button type="submit" id="vault-submit" class="btn-primary">Unlock</button>

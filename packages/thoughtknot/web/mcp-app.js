@@ -113,9 +113,7 @@
     hostVaultTitle: $('hostVaultTitle'),
     hostVaultPass: $('hostVaultPass'),
     hostVaultError: $('hostVaultError'),
-    hostVaultRecovery: $('hostVaultRecovery'),
     hostVaultCancel: $('hostVaultCancel'),
-    hostVaultSubmit: $('hostVaultSubmit'),
     hostConfirmDialog: $('hostConfirmDialog'),
     hostConfirmPreview: $('hostConfirmPreview'),
     hostConfirmAccept: $('hostConfirmAccept'),
@@ -3374,7 +3372,7 @@
             ? '🔓 Private Unlocked'
             : hostState.privateStatus.initialised || hostState.privateStatus.keyMissing
               ? '🔓 Unlock Private'
-              : '🔒 Initialise Private';
+              : '🔒 Set up Private';
         }
       }
       if (el.hostConfirmsBtn) {
@@ -3455,6 +3453,18 @@
       onOpened: () => refreshHostStatus(),
       tell: setStatus,
     });
+    const privateSetup = window.__TK_STAGE2_MODULES__?.['./private-setup.js']?.createPrivateSetup({
+      doc: document,
+      api: window.__tkHostApi,
+      onOpened: () => refreshHostStatus(),
+      onShown: (title) =>
+        void window.__TK_STAGE2_MODULES__?.['./private-one-open.js']?.sayWhatLocks({
+          doc: document,
+          title,
+          api: window.__tkHostApi,
+        }),
+      tell: setStatus,
+    });
     const showRecoverButton = el.hostVaultDialog ? recover?.addTo(el.hostVaultDialog, 'mm-icon-btn') : null;
     if (el.hostVaultBtn) {
       el.hostVaultBtn.onclick = async () => {
@@ -3470,14 +3480,10 @@
         if (hostState.privateStatus.keyMissing) await refreshHostStatus();
         if (!hostState.signedIn) return void setStatus('Sign in again to open your private notes.');
         if (hostState.privateStatus.keyMissing) return void recover?.open({ isKeyFileLost: true });
+        if (!hostState.privateStatus.initialised) return void privateSetup?.open();
         setVaultErr('');
-        if (el.hostVaultRecovery) el.hostVaultRecovery.hidden = true;
         if (el.hostVaultPass) el.hostVaultPass.value = '';
-        const isInit = Boolean(hostState.privateStatus.initialised);
-        showRecoverButton?.(isInit);
-        if (el.hostVaultTitle)
-          el.hostVaultTitle.textContent = isInit ? 'Unlock Private Vault' : 'Initialise Private Vault';
-        if (el.hostVaultSubmit) el.hostVaultSubmit.textContent = isInit ? 'Unlock' : 'Initialise';
+        showRecoverButton?.(true);
         if (el.hostVaultDialog && !el.hostVaultDialog.open) el.hostVaultDialog.showModal();
         void window.__TK_STAGE2_MODULES__?.['./private-one-open.js']?.sayWhatLocks({
           doc: document,
@@ -3504,16 +3510,6 @@
           return;
         }
         try {
-          if (!hostState.privateStatus.initialised) {
-            const res = await window.__tkHostApi('/api/host/vault/init', { method: 'POST', body: { passphrase } });
-            if (el.hostVaultRecovery) {
-              el.hostVaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
-              el.hostVaultRecovery.hidden = false;
-            }
-            await refreshHostStatus();
-            setStatus('Private vault initialised and unlocked.');
-            return;
-          }
           await window.__tkHostApi('/api/host/vault/unlock', { method: 'POST', body: { passphrase } });
           el.hostVaultDialog?.close();
           await refreshHostStatus();

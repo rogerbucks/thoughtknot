@@ -28,7 +28,7 @@ import { Refusal, isSafeId } from './schema.mjs';
 const MOST = 50;
 const nameOf = (node) => node?.title || 'Untitled';
 const bare = (node) => ({ ...node, content_json: withoutReasons(node.content_json) });
-const isSaid = (one) => !one.isLook && Boolean(one.was || one.now);
+const isSaid = (one) => !one.isLook && Boolean(one.was || one.now || one.file);
 const isSame = (a, b) => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
 /** The parts that say something else, and how many there are that only look different. */
