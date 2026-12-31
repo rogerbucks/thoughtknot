@@ -13,7 +13,7 @@ export function queryVault(store, { zone = 'research', query, goalId = null, col
   tierForZone(zone);
   if (zone === 'private') store.keyRing.requireKey();
   if (typeof query !== 'string' || !query.trim()) throw new Refusal('schema', 'Query text must not be empty.');
-  const hits = store.search(zone, query, { collection, goalId, limit });
+  const hits = store.search(zone, query, { collection, goalId, limit, everyMatch: true });
   const results = hits.map((hit) => {
     const rec = store.get(zone, hit.collection, hit.record_id);
     const spans = Array.isArray(rec?.spans) ? rec.spans : [];

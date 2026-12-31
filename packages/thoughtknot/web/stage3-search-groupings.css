@@ -96,3 +96,8 @@
   border: 1px solid rgba(245, 158, 11, 0.55);
   color: #fde68a;
 }
+
+/* A piece, listed after the note it is in (#3408) */
+.tk-search-hit-chip.is-piece {
+  background: transparent;
+}

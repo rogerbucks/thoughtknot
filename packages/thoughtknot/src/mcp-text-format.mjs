@@ -130,7 +130,10 @@ export function formatSearchText(query, results) {
     const snippet = compact(r?.snippet, DEFAULT_SNIPPET_CHARS);
     const titleStr = title ? ` | ${title}` : '';
     const snippetStr = snippet ? ` — ${snippet}` : '';
-    return `- ${col}/${recId}${titleStr}${snippetStr}`;
+    const named = (list) => list.map((one) => compact(one.title || 'Untitled', 60)).join(', ');
+    const found = r?.found_inside ? ` | found inside: ${named(r.found_inside.slice(0, 3))}` : '';
+    const places = r?.in_notes ? ` | in: ${named(r.in_notes.slice(0, 3))}` : '';
+    return `- ${col}/${recId}${titleStr}${found}${places}${snippetStr}`;
   });
   return joinBoundedLines(header, lines);
 }

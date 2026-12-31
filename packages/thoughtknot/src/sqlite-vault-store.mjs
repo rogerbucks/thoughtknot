@@ -17,12 +17,11 @@ import {
   mapLegacyPlacement,
   rowCollection,
   rowToRecord,
-  safeJson,
-  sanitizeFts,
   writeVaultEdge,
   writeVaultNode,
   writeVaultPlacement,
 } from './sqlite-vault-helpers.mjs';
+import { searchVault } from './vault-search.mjs';
 
 /** The user deleted this record, so a job that runs by itself did not save it again. */
 const leftOut = (record) => ({ status: 'left_out', record });
@@ -289,61 +288,9 @@ export class SqliteVaultStore {
     return { deleted: true };
   }
 
-  search(
-    zone,
-    rawQuery,
-    { collection = null, goalId = null, limit = 25, allowedCollections = null, allowedTopics = null } = {},
-  ) {
-    const { studioDb } = this._requireRepo(zone);
-    const fts = sanitizeFts(rawQuery);
-    if (!fts) return [];
-    const clauses = ['nodes_fts MATCH ?', 'n.deleted_at IS NULL'];
-    const params = [fts];
-    if (Array.isArray(allowedCollections)) {
-      if (allowedCollections.length === 0) return [];
-      const colExpr =
-        "COALESCE(json_extract(n.properties_json,'$._legacy_collection'),json_extract(n.properties_json,'$._mission_store'),n.kind)";
-      clauses.push(`${colExpr} IN (${allowedCollections.map(() => '?').join(',')})`);
-      params.push(...allowedCollections);
-    }
-    if (Array.isArray(allowedTopics)) {
-      if (allowedTopics.length === 0) return [];
-      clauses.push(`n.topic IN (${allowedTopics.map(() => '?').join(',')})`);
-      params.push(...allowedTopics);
-    }
-    if (collection) {
-      const colExpr =
-        "COALESCE(json_extract(n.properties_json,'$._legacy_collection'),json_extract(n.properties_json,'$._mission_store'),n.kind)";
-      clauses.push(`${colExpr} = ?`);
-      params.push(collection);
-    }
-    if (goalId) {
-      clauses.push(
-        '(EXISTS (SELECT 1 FROM node_goals ng WHERE ng.node_id=n.id AND ng.goal_id=?) OR n.content_json LIKE ?)',
-      );
-      params.push(String(goalId), `%"${String(goalId).replace(/[%_]/g, '')}"%`);
-    }
-    params.push(Math.max(1, Math.min(Number(limit) || 25, 100)));
-    const rows = studioDb.db
-      .prepare(
-        `SELECT n.id,n.kind,n.title,n.topic,n.trust_status,n.properties_json,
-                snippet(nodes_fts,1,'[',']','...',14) AS snippet, bm25(nodes_fts) AS rank
-         FROM nodes_fts JOIN nodes n ON n.rowid=nodes_fts.rowid
-         WHERE ${clauses.join(' AND ')} ORDER BY rank LIMIT ?`,
-      )
-      .all(...params);
-    return rows.map((r) => {
-      const props = safeJson(r.properties_json, {});
-      return {
-        collection: String(props._legacy_collection || props._mission_store || r.kind || ''),
-        record_id: String(props._legacy_id || r.id),
-        title: r.title,
-        topic: r.topic,
-        status: r.trust_status || 'not checked',
-        snippet: r.snippet || '',
-        rank: r.rank,
-      };
-    });
+  /** See vault-search.mjs for the options. */
+  search(zone, rawQuery, options = {}) {
+    return searchVault(this._requireRepo(zone).studioDb.db, rawQuery, options);
   }
 
   rebuildIndex(zone) {

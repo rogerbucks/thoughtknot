@@ -3,6 +3,8 @@
 
 import { getActiveGrouping, normalizeStringList } from './core-repo-groupings.mjs';
 import { resolveQueryFieldExpr } from './core-repo-helpers.mjs';
+import { gather, keepWanted, oneByOne, picksPieces } from '../web/whats-listed.js';
+import { maybePiece, readHolders } from './core-repo-listed.mjs';
 import { collectNodeTagMap, evaluateFocusFilterDb, normalizeTag } from './core-repo-tags-focus.mjs';
 import { Refusal } from './schema.mjs';
 import { extractSearchableText } from './type-registry.mjs';
@@ -21,6 +23,7 @@ export {
 const VALID_SEARCH_FIELDS = new Set(['title', 'body', 'tags', 'properties']);
 const NOTE_COMPAT_KINDS = new Set(['note', 'text']);
 const SCAN_CAP = 2000;
+const MAX_INSIDE = 10;
 
 function safeJson(raw, fallback = {}) {
   if (raw && typeof raw === 'object') return raw;
@@ -74,8 +77,9 @@ function matchesQuery(node, needle, { caseSensitive, fields, nodeTags }) {
   return { matched: matchedFields.length > 0, matchedFields };
 }
 
-function buildSearchWhere(opts, normKinds, needle, activeFields) {
-  const where = ['deleted_at IS NULL', "kind != 'altitude_band'"];
+/** What was asked for apart from the words. It is asked of what is listed, not of a piece that was found inside it. */
+function buildFilterWhere(opts, normKinds) {
+  const where = ['1'];
   const params = [];
   if (opts.grouping_id) {
     where.push('id IN (SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL)');
@@ -101,6 +105,13 @@ function buildSearchWhere(opts, normKinds, needle, activeFields) {
     where.push(`LOWER(kind) IN (${sqlKinds.map(() => '?').join(',')})`);
     params.push(...sqlKinds);
   }
+  return { sql: where.join(' AND '), params };
+}
+
+function buildSearchWhere(filter, needle, activeFields, flat) {
+  const where = ['deleted_at IS NULL', "kind != 'altitude_band'"];
+  const params = [...filter.params];
+  where.push(flat || !needle ? filter.sql : `((${filter.sql}) OR ${maybePiece()})`);
   const fts = needle ? sanitizeFtsQuery(needle) : '';
   if (fts) {
     const ftsOr = [
@@ -115,6 +126,78 @@ function buildSearchWhere(opts, normKinds, needle, activeFields) {
     where.push(`(${ftsOr.join(' OR ')})`);
   }
   return { whereSql: where.join(' AND '), params };
+}
+
+/** Every item with the words in it, newest first. */
+function findMatches(studioDb, { opts, normKinds, needle, activeFields, caseSensitive, flat }) {
+  const filter = buildFilterWhere(opts, normKinds);
+  const { whereSql, params } = buildSearchWhere(filter, needle, activeFields, flat);
+  // A drawing can hold hundreds of pieces, so notes are read first and pieces never crowd them out.
+  const rows = studioDb.db
+    .prepare(`SELECT * FROM nodes WHERE ${whereSql} ORDER BY ${maybePiece()}, updated_at DESC LIMIT ?`)
+    .all(...params, SCAN_CAP + 1);
+  const scanTruncated = rows.length > SCAN_CAP;
+  const read = rows.slice(0, SCAN_CAP).sort((a, b) => (a.updated_at < b.updated_at) - (a.updated_at > b.updated_at));
+  const tagMap = collectNodeTagMap(studioDb, read);
+  const matches = [];
+  for (const node of read) {
+    const nodeTags = tagMap.get(node.id) || new Set();
+    const hit = matchesQuery(node, needle, { caseSensitive, fields: activeFields, nodeTags });
+    if (hit.matched) matches.push({ node, fields: hit.matchedFields });
+  }
+  return { matches, scanTruncated };
+}
+
+const nameOf = ({ id, kind, title }) => ({ id, kind, title });
+
+/** Turns matches into what is listed (web/whats-listed.js), and keeps what the other filters ask for. */
+function listMatches(studioDb, matches, { opts, normKinds, normTags, needle, flat }) {
+  const filter = buildFilterWhere(opts, normKinds);
+  const query = studioDb.db.prepare(
+    `SELECT * FROM nodes WHERE id IN (SELECT value FROM json_each(?)) AND ${filter.sql}`,
+  );
+  const passing = (nodes) => {
+    const rows = query.all(JSON.stringify([...new Set(nodes.map((n) => n.id))]), ...filter.params);
+    const tagMap = normTags.length > 0 ? collectNodeTagMap(studioDb, rows) : null;
+    const ok = rows.filter(
+      (n) =>
+        (normKinds.length === 0 || matchesSelectedKinds(n, normKinds)) &&
+        normTags.every((t) => tagMap.get(n.id)?.has(t)),
+    );
+    return new Set(ok.map((n) => n.id));
+  };
+  let found = matches;
+  // With no words to look for, only what the filters ask for is a match.
+  if (!needle) {
+    const ids = passing(matches.map((m) => m.node));
+    found = matches.filter((m) => ids.has(m.node.id));
+  }
+  const holdersOf = readHolders(
+    studioDb.db,
+    found.map((m) => m.node),
+  );
+  const entries = flat ? oneByOne(found, holdersOf) : gather(found, holdersOf);
+  if (!needle) return entries;
+  const ids = passing(entries.flatMap((e) => [e.node, ...e.inside.map((m) => m.node)]));
+  return keepWanted(entries, (n) => ids.has(n.id));
+}
+
+/** One result: the row, and what was found inside it or which notes it is in. */
+function toResult({ node, own, inside, places }, { needle, showPieces, tagsOf, hopOf }) {
+  const found = inside.length > 0 && (needle || !own);
+  return {
+    ...node,
+    _matched_fields: own?.fields || [],
+    _tags: tagsOf(node),
+    ...(found
+      ? { _found_inside: inside.slice(0, MAX_INSIDE).map((m) => nameOf(m.node)), _found_count: inside.length }
+      : {}),
+    ...(places.length > 0 ? { _in_notes: places.map(nameOf) } : {}),
+    ...(showPieces
+      ? { _pieces: inside.map((m) => ({ ...m.node, _matched_fields: m.fields, _tags: tagsOf(m.node) })) }
+      : {}),
+    ...(hopOf ? { _focus_hop: Math.min(...[node, ...inside.map((m) => m.node)].map(hopOf)) } : {}),
+  };
 }
 
 /**
@@ -139,22 +222,16 @@ export function searchCoreNodes(studioDb, opts = {}) {
   if (grouping_id) getActiveGrouping(studioDb, grouping_id);
 
   const needle = String(q || '').trim();
-  const { whereSql, params } = buildSearchWhere(opts, normKinds, needle, activeFields);
-  const rawNodes = studioDb.db
-    .prepare(`SELECT * FROM nodes WHERE ${whereSql} ORDER BY updated_at DESC LIMIT ?`)
-    .all(...params, SCAN_CAP + 1);
-  const scanTruncated = rawNodes.length > SCAN_CAP;
-  const allNodes = scanTruncated ? rawNodes.slice(0, SCAN_CAP) : rawNodes;
-  const tagMap = collectNodeTagMap(studioDb, allNodes);
-  const preFocusMatches = [];
-  for (const n of allNodes) {
-    if (normKinds.length > 0 && !matchesSelectedKinds(n, normKinds)) continue;
-    const nodeTags = tagMap.get(n.id) || new Set();
-    if (normTags.length > 0 && !normTags.every((t) => nodeTags.has(t))) continue;
-    const hit = matchesQuery(n, needle, { caseSensitive, fields: activeFields, nodeTags });
-    if (!hit.matched) continue;
-    preFocusMatches.push({ ...n, _matched_fields: hit.matchedFields, _tags: [...nodeTags].sort() });
-  }
+  const flat = picksPieces(normKinds);
+  const { matches, scanTruncated } = findMatches(studioDb, {
+    opts,
+    normKinds,
+    needle,
+    activeFields,
+    caseSensitive,
+    flat,
+  });
+  const preFocusMatches = listMatches(studioDb, matches, { opts, normKinds, normTags, needle, flat });
 
   let focusEval = null;
   let focusConstrained = false;
@@ -163,12 +240,23 @@ export function searchCoreNodes(studioDb, opts = {}) {
     focusEval = evaluateFocusFilterDb(studioDb, focus_filter);
     if (focusEval.active) {
       focusConstrained = true;
-      filtered = preFocusMatches
-        .filter((n) => focusEval.hopByNodeId[n.id] !== undefined)
-        .map((n) => ({ ...n, _focus_hop: focusEval.hopByNodeId[n.id] }));
+      filtered = keepWanted(preFocusMatches, (n) => focusEval.hopByNodeId[n.id] !== undefined);
     }
   }
-  const results = filtered.slice(0, cap);
+  const showPieces = opts.pieces === true || opts.pieces === 'true' || opts.pieces === '1';
+  const shown = filtered.slice(0, cap);
+  const tagMap = collectNodeTagMap(
+    studioDb,
+    shown.flatMap((e) => [e.node, ...(showPieces ? e.inside.map((m) => m.node) : [])]),
+  );
+  const results = shown.map((entry) =>
+    toResult(entry, {
+      needle,
+      showPieces,
+      tagsOf: (n) => [...(tagMap.get(n.id) || [])].sort(),
+      hopOf: focusConstrained ? (n) => focusEval.hopByNodeId[n.id] ?? Infinity : null,
+    }),
+  );
   const truncated = scanTruncated || Boolean(focusEval?.truncated) || filtered.length > cap;
   const focusSummary = focusConstrained
     ? (({ criteria, hops, directCount, visibleCount, truncated: ft }) => ({

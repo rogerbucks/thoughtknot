@@ -35,6 +35,7 @@ function parseSearchQueryParams(url) {
     tags: sp.get('tags') || '',
     fields: sp.get('fields') || '',
     grouping_id: sp.get('grouping_id') || null,
+    pieces: sp.get('pieces'),
     limit: sp.get('limit'),
     focus_filter: hasFocus
       ? {

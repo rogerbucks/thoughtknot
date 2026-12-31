@@ -8,6 +8,7 @@ import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { sortOf } from './whats-listed.js';
 
 const MAX_LISTED = 40;
 const MAX_NAMED = 6;
@@ -36,6 +37,7 @@ export function listExistingToAdd(local, containerId, query = '') {
       !holders.has(n.id) &&
       n.kind !== 'grouping' &&
       n.kind !== 'ink' &&
+      sortOf(n) !== 'part' &&
       !isMirroredTopicNode(n) &&
       (!q ||
         String(n.title || '')

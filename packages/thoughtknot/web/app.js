@@ -1629,7 +1629,10 @@ el.searchInput.addEventListener('input', async () => {
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = `${hit.title} (${hit.collection})`;
+      const inside = hit.found_inside?.map((one) => one.title || 'Untitled').slice(0, 3);
+      const where = inside ? ` · Found inside: ${inside.join(', ')}` : '';
+      const shared = hit.in_notes?.length > 1 ? `, in ${hit.in_notes.length} notes` : '';
+      btn.textContent = `${hit.title} (${hit.collection}${shared})${where}`;
       btn.onclick = async () => {
         // The canvas draws one area, so a hit from another area has to open that area to be seen.
         const drawnHere = ['items', 'boardels', 'relations'].includes(hit.collection);
@@ -1638,7 +1641,7 @@ el.searchInput.addEventListener('input', async () => {
           state.activeTopic = hit.topic;
           await loadTopicData();
         }
-        state.selectedId = hit.record_id;
+        state.selectedId = hit.only_inside ? hit.found_inside[0].record_id : hit.record_id;
         renderAll();
       };
       li.appendChild(btn);
