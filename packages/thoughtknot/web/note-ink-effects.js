@@ -1,0 +1,273 @@
+// Shows the effects on ink at a time (#3402). The line itself stays in the page as it is and is only hidden, because the
+// pen's tools read it. What shows in its place is a copy: whole, a piece of it, or whole under a mask when its edge is soft.
+
+import { readInkEffect } from './ink-effect.js';
+import { copyLine, penOn } from './ink-line.js';
+import { CELLS, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
+import { colourOf } from './ink-style.js';
+import { parseCueProps } from './timeline-engine.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ITEM = '[data-node-id]';
+const NONE = 0.004;
+/** Even a dot has a turn. */
+const DOT = 1e-3;
+/** A grain is a tile of one colour, so its colour changes in steps and few tiles are made. */
+const GRAIN_STEP = 24;
+
+const readPoints = (text) =>
+  text
+    .trim()
+    .split(/\s+/)
+    .map((one) => one.split(',').map(Number));
+const farIn = (points) => points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+
+/** A piece of a line by its length, `from` and `to` being from 0 to 1. Dashes can't do this in a stretched picture. */
+export function pieceOf(text, from, to) {
+  const points = readPoints(text);
+  const far = farIn(points);
+  const all = far.reduce((sum, n) => sum + n, 0);
+  if (all === 0) return text;
+  const [begin, end] = [from * all, to * all];
+  const between = (i, by) => [0, 1].map((n) => points[i][n] + (points[i + 1][n] - points[i][n]) * by);
+  const kept = [];
+  let done = 0;
+  for (const [i, long] of far.entries()) {
+    const next = done + long;
+    if (long > 0 && next > begin && done < end) {
+      if (kept.length === 0) kept.push(between(i, Math.max(0, begin - done) / long));
+      kept.push(next > end ? between(i, (end - done) / long) : points[i + 1]);
+    }
+    done = next;
+  }
+  return kept.map((at) => at.join(',')).join(' ');
+}
+
+/** The lines that an effect is on, for each place on the page where its item is: on the item, or the lines of a drawing. */
+export function linesOn(root, target) {
+  const all = [...(root.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing);
+  const groups = new Map();
+  for (const line of all) {
+    const item = line.closest(ITEM);
+    if (line.dataset.drawing !== target && item?.dataset.nodeId !== target) continue;
+    groups.set(item, [...(groups.get(item) ?? []), line]);
+  }
+  return [...groups.values()];
+}
+
+/** The effects on ink among the changes of a timeline. */
+const effectsOn = (cues) =>
+  cues
+    .map((cue) => ({ cue, ink: readInkEffect(parseCueProps(cue.props_json).ink) }))
+    .filter(({ ink, cue }) => ink && !cue.target_stroke_id && !cue.target_span_id)
+    .map(({ ink, cue }) => ({
+      ...ink,
+      id: cue.id,
+      target: cue.target_node_id,
+      at: cue.at_ms,
+      length: cue.duration_ms,
+    }));
+
+/** Three numbers for a colour, also for one of the theme. */
+function numbersOf(host, css) {
+  const hex = /^#([0-9a-f]{6})$/i.exec(css);
+  if (hex) return [0, 2, 4].map((i) => Number.parseInt(hex[1].slice(i, i + 2), 16));
+  const doc = host.ownerDocument;
+  const probe = doc.createElement('span');
+  probe.style.color = css;
+  host.append(probe);
+  const said = doc.defaultView?.getComputedStyle?.(probe).color ?? '';
+  probe.remove();
+  const [r = 100, g = 116, b = 139] = (said.match(/[\d.]+/g) ?? []).map(Number);
+  return said.startsWith('color(') ? [r, g, b].map((n) => n * 255) : [r, g, b];
+}
+
+/** Works the effects out again when they, or the lines they are on, are not the ones from before. */
+function planFor(root, state, { cues, isCalm }) {
+  if (state.cues !== cues) Object.assign(state, { cues, effects: effectsOn(cues), plan: null });
+  if (state.effects.length === 0) return null;
+  const strokes = state.effects.map(({ target }) => linesOn(root, target));
+  const texts = new Map(strokes.flat(2).map((line) => [line, line.getAttribute('points')]));
+  const isSame =
+    state.plan &&
+    state.isCalm === isCalm &&
+    texts.size === state.texts.size &&
+    [...texts].every(([line, text]) => state.texts.get(line) === text);
+  if (isSame) return state.plan;
+  // A line that shows more than once on an item, such as on words that wrap, has one turn there.
+  const keys = new Map();
+  for (const lines of strokes.flat()) {
+    for (const line of lines) {
+      const { line: id } = line.dataset;
+      keys.set(line, (id && lines.find((one) => one.dataset.line === id)) || line);
+    }
+  }
+  const lengths = new Map();
+  for (const [line, text] of texts) {
+    lengths.set(
+      line,
+      Math.max(
+        DOT,
+        farIn(readPoints(text)).reduce((sum, n) => sum + n, 0),
+      ),
+    );
+  }
+  const color = (tone) => (tone && tone !== 'own' ? numbersOf(root, colourOf({ tone }, '')) : (tone ?? null));
+  const effects = state.effects.flatMap((one, i) =>
+    strokes[i].map((lines) => ({
+      ...one,
+      color: color(one.color),
+      strokes: [...new Set(lines.map((line) => keys.get(line)))],
+    })),
+  );
+  const plan = planPasses(effects, lengths, { isCalm });
+  Object.assign(state, { isCalm, texts, keys, plan, own: new Map() });
+  return plan;
+}
+
+const isNear = (a, b, by) => Math.abs(a - b) <= by;
+const isSameLook = (a, b) =>
+  isNear(a.width, b.width, 0.01) && a.color.every((n, i) => isNear(n, b.color[i], 1)) && a.isOwn === b.isOwn;
+
+/** The pieces that an edge without a soft side leaves. It can be inside a cell, next to the side that shows. */
+export function sharpStretches(shows) {
+  const isPart = (n) => n > NONE && n < 1 - NONE;
+  if (shows.some((n, i) => isPart(n) && isPart(shows[i + 1] ?? 0))) return null;
+  const out = [];
+  shows.forEach((much, i) => {
+    if (much <= NONE) return;
+    const [from, to] = [i / CELLS, (i + 1) / CELLS];
+    const [before, after] = [shows[i - 1] ?? (shows[i + 1] > much ? 0 : 1), shows[i + 1] ?? 0];
+    const long = isPart(much) ? much / CELLS : to - from;
+    const next = before >= after ? [from, from + long] : [to - long, to];
+    const last = out.at(-1);
+    if (last && isNear(last[1], next[0], 1e-9)) last[1] = next[1];
+    else out.push(next);
+  });
+  return out;
+}
+
+/**
+ * What to draw for a line: its `pieces`, each with its look, how strong all of it is, and a `mask` with how much each
+ * stretch shows when that is not the same everywhere. Nothing when the line is as it always is.
+ */
+export function drawingOf(shows, looks) {
+  const [look] = looks;
+  const isOne = looks.length === 1;
+  const isEven = shows.every((n) => isNear(n, shows[0], NONE));
+  if (isEven && shows[0] <= NONE) return { pieces: [], strength: 1, mask: null };
+  if (isOne && isEven) {
+    if (shows[0] > 1 - NONE && look.isOwn && look.width === 1 && look.strength === 1) return null;
+    return { pieces: [[0, 1, look]], strength: look.strength * shows[0], mask: null };
+  }
+  const sharp = isOne ? sharpStretches(shows) : null;
+  if (sharp) return { pieces: sharp.map((at) => [...at, look]), strength: look.strength, mask: null };
+  const mask = stretchesOf(shows.map((n, i) => n * (looks[i] ?? look).strength));
+  if (isOne) return { pieces: [[0, 1, look]], strength: 1, mask };
+  const pieces = [];
+  for (const [i, one] of looks.entries()) {
+    const last = pieces.at(-1);
+    if (last && isSameLook(last[2], one)) last[1] = (i + 1) / CELLS;
+    else pieces.push([i / CELLS, (i + 1) / CELLS, one]);
+  }
+  return { pieces, strength: 1, mask };
+}
+
+let last = 0;
+
+/** A mask that lets through as much of each stretch as shows. It is wider than the line, so it cuts only across it. */
+function maskFor(doc, line, mask, widest) {
+  const el = doc.createElementNS(SVG_NS, 'mask');
+  last += 1;
+  const id = `tk-ink-mask-${last}`;
+  const everywhere = { x: '-100%', y: '-100%', width: '300%', height: '300%' };
+  for (const [name, value] of Object.entries({ id, maskUnits: 'userSpaceOnUse', ...everywhere })) {
+    el.setAttribute(name, value);
+  }
+  const width = Number(line.getAttribute('stroke-width')) * widest * 1.6;
+  for (const [from, to, much] of mask) {
+    const part = doc.createElementNS(SVG_NS, 'polyline');
+    const grey = Math.round(much * 255);
+    part.setAttribute('points', pieceOf(line.getAttribute('points'), from, to));
+    part.setAttribute('stroke', `rgb(${grey} ${grey} ${grey})`);
+    part.setAttribute('stroke-width', String(width));
+    if (line.getAttribute('vector-effect')) part.setAttribute('vector-effect', line.getAttribute('vector-effect'));
+    // The ends of the line are round, and an edge inside it is straight.
+    part.style.strokeLinecap = from === 0 || to === 1 ? 'round' : 'butt';
+    el.appendChild(part);
+  }
+  return { el, id };
+}
+
+const cssOf = ([r, g, b]) => `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
+const inSteps = (color) => color.map((n) => Math.min(255, Math.round(n / GRAIN_STEP) * GRAIN_STEP));
+
+function showDrawing(line, { pieces, strength, mask }) {
+  const doc = line.ownerDocument;
+  const group = doc.createElementNS(SVG_NS, 'g');
+  group.setAttribute('class', 'is-ink-effect');
+  if (strength < 1) group.setAttribute('opacity', String(Number(strength.toFixed(3))));
+  const text = line.getAttribute('points');
+  const hasGrain = Boolean(penOn(line).grain);
+  const copies = doc.createElementNS(SVG_NS, 'g');
+  if (mask) {
+    const { el, id } = maskFor(doc, line, mask, Math.max(...pieces.map(([, , { width }]) => width)));
+    copies.setAttribute('mask', `url(#${id})`);
+    group.appendChild(el);
+  }
+  group.appendChild(copies);
+  for (const [from, to, { color, isOwn, width }] of pieces) {
+    copyLine(line, 'is-tl-part', {
+      points: from === 0 && to === 1 ? text : pieceOf(text, from, to),
+      color: isOwn ? null : cssOf(hasGrain ? inSteps(color) : color),
+      width,
+      into: copies,
+    });
+  }
+  return group;
+}
+
+/**
+ * Puts the effects on the page as they are at a time. `state` is kept from one time to the next. Without `cues` the lines
+ * are as they always are, and so are those of the drawing `wholeId`. What is hidden of `faintId` shows faintly, so that
+ * it can be found and pressed. Gives the lines that have effects.
+ */
+export function showInk(root, state, { cues = null, ms = 0, isCalm = false, wholeId = null, faintId = null } = {}) {
+  state.shown ??= new Map();
+  const plan = cues && planFor(root, state, { cues, isCalm });
+  const lines = plan ? [...state.texts.keys()] : [];
+  for (const [line, { group }] of state.shown) {
+    if (lines.includes(line) && line.isConnected !== false) continue;
+    group?.remove();
+    for (const name of ['is-tl-undrawn', 'is-tl-faint']) line.classList.toggle(name, false);
+    state.shown.delete(line);
+  }
+  for (const line of lines) {
+    const now = line.dataset.drawing === wholeId ? null : lookNow(root, state, line, ms);
+    const key = JSON.stringify(now);
+    const was = state.shown.get(line);
+    if (was?.key !== key) {
+      was?.group?.remove();
+      const group = now?.pieces.length > 0 ? showDrawing(line, now) : null;
+      const look = line.nextElementSibling;
+      if (group) (look?.classList.contains('tk-ink-look') ? look : line).after(group);
+      state.shown.set(line, { key, group });
+    }
+    const isFaint = now !== null && line.dataset.drawing === faintId;
+    line.classList.toggle('is-tl-undrawn', now !== null && !isFaint);
+    line.classList.toggle('is-tl-faint', isFaint);
+  }
+  return new Set(lines);
+}
+
+function lookNow(root, state, line, ms) {
+  const { plan, own } = state;
+  const key = state.keys.get(line);
+  const hasStyle = plan.passes.get(key).some(({ effect }) => effect.kind === 'style');
+  if (hasStyle && !own.get(line)) {
+    own.set(line, numbersOf(root, colourOf(penOn(line), line.getAttribute('stroke'))));
+  }
+  const color = own.get(line) ?? [0, 0, 0];
+  const looks = styleAt(plan, key, ms, color).map((one) => ({ ...one, isOwn: one.color === color }));
+  return drawingOf(showingAt(plan, key, ms), looks);
+}

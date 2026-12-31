@@ -1,0 +1,53 @@
+// Drawings as something a timeline can change (#3402). A drawing can be on an item or on the note itself, and it is chosen
+// by pressing it, as for its other tools.
+
+import { linesOn } from './note-ink-effects.js';
+import { pickInk } from './note-screen-ink-pick.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('timeline-ink', { one: 'Drawing', many: 'Drawing {number}' });
+
+/** The drawings on the screen, in the order they are drawn there. */
+export function drawingsHere({ ui }) {
+  const all = [...(ui.stageBody.querySelectorAll?.('polyline') ?? [])].filter(
+    (line) => line.dataset.drawing && !line.closest('.tk-edit-back'),
+  );
+  return [...new Set(all.map((line) => line.dataset.drawing))];
+}
+
+const isInk = ({ local }, id) => local.nodes.some((node) => node.id === id && node.kind === 'ink');
+
+/** What the timeline calls an item. Drawings have no names, so they are counted. */
+export function titleOf(ctx, id) {
+  if (!isInk(ctx, id)) return ctx.local.nodes.find((node) => node.id === id)?.title || 'Untitled';
+  const all = drawingsHere(ctx);
+  return all.length > 1 && all.includes(id) ? say('many', { number: all.indexOf(id) + 1 }) : say('one');
+}
+
+/** The drawing that is picked, when it is only one. */
+export function pickedDrawing(ctx) {
+  const { picked, also } = ctx.local.ink;
+  return picked && also.length === 0 ? { id: picked, title: titleOf(ctx, picked), isInk: true } : null;
+}
+
+/** Chooses an item or a drawing, from a list or a row. */
+export const choose = (ctx, id) => (isInk(ctx, id) ? void pickInk(ctx, id) : ctx.selectItem?.(id));
+
+/** The drawings on these items. */
+export const drawingsOn = ({ local }, ids) =>
+  local.edges.filter((e) => !e.deleted_at && e.kind === 'annotates' && ids.has(e.to_id)).map((e) => e.from_id);
+
+/** How many lines of ink an effect on this item or drawing is about. */
+export const countLines = ({ ui }, id) => linesOn(ui.stageBody, id)[0]?.length ?? 0;
+
+/** Scrolls to the picked drawing when the panel has grown over it. */
+export function keepInSight({ ui, local }) {
+  const lines = linesOn(ui.stageBody, local.ink.picked).flat();
+  const view = ui.scroll.getBoundingClientRect?.();
+  if (!view || lines.length === 0) return;
+  const isSeen = lines.some((line) => {
+    const { top, bottom } = line.getBoundingClientRect();
+    return bottom <= view.bottom && top >= view.top;
+  });
+  if (!isSeen) lines[0].scrollIntoView?.({ block: 'center' });
+}

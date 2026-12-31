@@ -1,0 +1,157 @@
+// Requirements: container_layouts
+// Effects on ink, shown on a note and changed in the timeline (#3402).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readInkEffect, takesIn } from '../web/ink-effect.js';
+import { drawingOf, pieceOf, sharpStretches } from '../web/note-ink-effects.js';
+import { nameOfEffect } from '../web/note-timeline-fx.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const HERE = '/api/core/research';
+const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const LINE = { color: '#ff0000', width: 2, coord_unit: 'norm', ref_w: 100, ref_h: 50 };
+
+/** A note with two lines on one of its items, and a timeline that is open. */
+async function open(t, more) {
+  const fx = await openRealScreen(t, 'garden', more);
+  const strokes = [0.2, 0.6].map((y) => ({ ...LINE, path_json: [[0, y], [0.5, y], [1, y]] })); // prettier-ignore
+  const body = { target_id: 'diary', anchor_space: 'element', strokes, kept: { as: 'card', w: 100 } };
+  await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
+  await fx.ws.load();
+  await fx.press('add-timeline');
+  await rest(60);
+  const tl = fx.ws.inner().timeline;
+  const lines = () => fx.all().filter((el) => el.dataset.drawing && el.getAttribute('points'));
+  const copies = () => fx.all().filter((el) => el.classList.contains('is-tl-part'));
+  const hidden = () => lines().map((line) => line.classList.contains('is-tl-undrawn'));
+  const cues = async () => (await fx.api(`${HERE}/timeline-cues?limit=5000`)).cues;
+  return Object.assign(fx, { tl, lines, copies, hidden, cues });
+}
+
+test('an effect is added with a press, plays on the lines, and leaves them as they were', async (t) => {
+  const fx = await open(t);
+  const before = fx.lines().map((line) => line.getAttribute('points'));
+  assert.equal(before.length, 2);
+  await fx.select('diary');
+  await fx.press('tl-fx-draw');
+  await rest(60);
+  const [cue] = await fx.cues();
+  assert.deepEqual([cue.duration_ms, JSON.parse(cue.props_json).ink], [1000, { v: 1, kind: 'on' }]);
+  fx.tl.jump(250);
+  assert.deepEqual([fx.hidden(), fx.copies().length], [[true, true], 1]);
+  fx.tl.jump(750);
+  assert.deepEqual([fx.hidden(), fx.copies().length], [[false, true], 1]);
+  fx.tl.jump(1000);
+  assert.deepEqual([fx.hidden(), fx.copies().length], [[false, false], 0]);
+  fx.tl.jump(250);
+  await fx.press('tl-close');
+  await rest();
+  assert.deepEqual([fx.hidden(), fx.copies().length], [[false, false], 0]);
+  assert.deepEqual(fx.lines().map((line) => line.getAttribute('points')), before); // prettier-ignore
+});
+
+test('its settings are saved one at a time, and one from a newer version is left alone', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  await fx.press('tl-fx-restyle');
+  await rest(60);
+  await fx.press(fx.all().find((el) => el.dataset.k?.startsWith('tl-chip-')).dataset.k);
+  const pick = async (key, value) => {
+    const list = fx.byKey(`tl-ink-${key}`);
+    list.value = value;
+    list.onchange();
+    await rest(60);
+  };
+  await pick('width', '3');
+  await pick('color', 'blue');
+  await fx.press('tl-ink-back');
+  await rest(60);
+  const ink = async () => JSON.parse((await fx.cues())[0].props_json).ink;
+  assert.deepEqual(await ink(), { v: 1, kind: 'style', color: 'blue', width: 3, back: true });
+  assert.equal(fx.byKey('tl-ink-from'), undefined, 'an even edge starts nowhere');
+  await pick('edge', 'faded');
+  assert.ok(fx.byKey('tl-ink-from'));
+  await fx.pressKey('z');
+  await rest(60);
+  assert.equal((await ink()).edge, undefined);
+});
+
+test('one that can’t be read in full does nothing and says so', () => {
+  assert.equal(readInkEffect({ v: 1, kind: 'on', part: 'p' }), null);
+  assert.equal(readInkEffect({ v: 2, kind: 'on' }), null);
+  assert.deepEqual(
+    [readInkEffect({ v: 1, kind: 'off' }).from, readInkEffect({ v: 1, kind: 'off', back: true }).isBack],
+    ['end', true],
+  );
+  const props = { ink: { v: 1, kind: 'on', repeat: 3, back: true } };
+  assert.deepEqual([takesIn({ duration_ms: 500 }, props), takesIn({ duration_ms: 500 }, {})], [3000, 500]);
+  assert.match(nameOfEffect({ name: 'later', cues: [{ props: { ink: { v: 2, kind: 'melt' } } }] }), /newer version/);
+});
+
+test('a piece of a line is cut at its length, and a dot stays whole', () => {
+  const text = '0,0 10,0 10,10';
+  assert.equal(pieceOf(text, 0, 1), text);
+  assert.equal(pieceOf(text, 0.25, 0.75), '5,0 10,0 10,5');
+  assert.equal(pieceOf(text, 0.6, 0.7), '10,2 10,4');
+  assert.equal(pieceOf('3,3 3,3', 0, 0.1), '3,3 3,3');
+});
+
+test('a hard edge is drawn as a shorter line, and a soft one with a mask', () => {
+  const cells = (fn) => Array.from({ length: 60 }, (_, i) => fn(i));
+  const near = (list, want) => {
+    assert.equal(list.length, want.length);
+    for (const [i, [a, b]] of list.entries()) {
+      assert.ok(Math.abs(a - want[i][0]) + Math.abs(b - want[i][1]) < 1e-9, `${a} to ${b}`);
+    }
+  };
+  near(sharpStretches(cells((i) => (i < 30 ? 1 : i === 30 ? 0.5 : 0))), [[0, 30.5 / 60]]);
+  near(sharpStretches(cells((i) => (i > 30 ? 1 : i === 30 ? 0.5 : 0))), [[30.5 / 60, 1]]);
+  near(sharpStretches(cells((i) => (i === 0 ? 0.5 : 0))), [[0, 0.5 / 60]]);
+  near(sharpStretches(cells((i) => (i === 0 ? 0.5 : 1))), [[0.5 / 60, 1]]);
+  assert.equal(sharpStretches(cells((i) => 1 - i / 60)), null);
+
+  const plain = { color: [0, 0, 0], width: 1, strength: 1, isOwn: true };
+  const all = cells(() => 1);
+  assert.equal(drawingOf(all, [plain]), null, 'a line that is as always is not copied');
+  assert.deepEqual(drawingOf(cells(() => 0), [plain]).pieces, []); // prettier-ignore
+  const even = drawingOf(cells(() => 0.5), [{ ...plain, strength: 0.5 }]); // prettier-ignore
+  assert.deepEqual([even.pieces.length, even.strength, even.mask], [1, 0.25, null]);
+  const soft = drawingOf(cells((i) => 1 - i / 60), [plain]); // prettier-ignore
+  assert.ok(soft.pieces.length === 1 && soft.mask.length > 10);
+  const wide = drawingOf(all, cells((i) => (i < 20 ? { ...plain, width: 3 } : plain))); // prettier-ignore
+  assert.deepEqual(wide.pieces.map(([a, b, look]) => [Math.round(a * 60), Math.round(b * 60), look.width]), [[0, 20, 3], [20, 60, 1]]); // prettier-ignore
+});
+
+test('a drawing can be chosen from the list, is offered only what is for ink, and shows faintly where it is hidden', async (t) => {
+  const fx = await open(t);
+  const list = fx.byKey('tl-pick');
+  const drawing = fx.lines()[0].dataset.drawing;
+  assert.ok(list.children.some((option) => option.value === drawing));
+  list.value = drawing;
+  list.onchange();
+  await rest(60);
+  assert.equal(fx.ws.inner().local.ink.picked, drawing);
+  assert.deepEqual([Boolean(fx.byKey('tl-fx-draw')), fx.byKey('tl-fx-appear')], [true, undefined]);
+  await fx.press('tl-fx-rub');
+  await rest(60);
+  assert.equal((await fx.cues())[0].target_node_id, drawing);
+  fx.tl.jump(1000);
+  const faint = () => fx.lines().map((line) => line.classList.contains('is-tl-faint'));
+  assert.deepEqual(
+    [faint(), fx.hidden()],
+    [
+      [true, true],
+      [false, false],
+    ],
+  );
+  await fx.pressKey('Escape', { ctrlKey: false });
+  await rest();
+  assert.deepEqual(
+    [faint(), fx.hidden()],
+    [
+      [false, false],
+      [true, true],
+    ],
+  );
+  assert.equal(fx.all().some((el) => /waiting/.test(el.textContent)), false); // prettier-ignore
+});

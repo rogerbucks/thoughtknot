@@ -205,7 +205,7 @@ async function openTwo(t) {
   await fx.ws.load();
   const lines = async (id) => (await fx.api(`${HERE}/ink-strokes?ink_node_id=${id}`)).ink_strokes;
   const counts = async () => [(await lines(fx.ink.id)).length, (await lines(other.id)).length];
-  return Object.assign(fx, { counts, ink: fx.ink, picks: () => fx.ws.inner().local.ink });
+  return Object.assign(fx, { counts, ink: fx.ink, other: other.id, picks: () => fx.ws.inner().local.ink });
 }
 
 test('Shift and a press pick another drawing, Join makes them one, and Undo takes them apart', async (t) => {
@@ -454,4 +454,35 @@ test('Esc during a drag shows the drawing where it was', async (t) => {
   const shown = fx.all().filter((el) => el.dataset.drawing === fx.ink.id);
   assert.deepEqual([shown.length > 0, shown.some((el) => el.style.visibility === 'hidden')], [true, false]);
   assert.equal((await fx.lines())[0].rev, 1);
+});
+
+test('a typed angle is the same for each picked drawing, and drawings turned in different ways join upright', async (t) => {
+  const fx = await openTwo(t);
+  await fx.clickOn();
+  await fx.press('ink-align');
+  const type = async (value) => {
+    Object.assign(fx.byKey('turn-angle'), { value }).onchange();
+    await rest(60);
+  };
+  await type('10');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  fx.picks().also = [fx.other];
+  fx.ws.inner().drawMarks();
+  await fx.press('ink-align');
+  assert.equal(fx.byKey('turn-angle').value, '', 'they have no angle together');
+  const angles = async () =>
+    Promise.all(
+      [fx.ink.id, fx.other].map(
+        async (id) => JSON.parse((await fx.api(`${HERE}/nodes/${id}`)).node.properties_json).turn,
+      ),
+    );
+  await type('30');
+  assert.deepEqual([await angles(), fx.byKey('turn-angle').value], [[30, 30], '30']);
+  await fx.pressKey('z');
+  await rest(60);
+  assert.deepEqual(await angles(), [10, undefined]);
+  await fx.pressKey('Escape', { ctrlKey: false });
+  await fx.press('ink-join');
+  await rest(60);
+  assert.deepEqual([await fx.counts(), (await angles()).filter(Boolean)], [[2, 0], []]);
 });

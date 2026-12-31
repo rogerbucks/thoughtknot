@@ -2,6 +2,7 @@
 // change of look a row of timeline_cues. Moments, and what the playhead runs on, are kept beside the note under a name
 // of their own, so changing them takes no check off.
 
+import { takesIn } from './ink-effect.js';
 import { parseCueProps } from './timeline-engine.js';
 
 const OWNER = 'app:timeline';
@@ -170,7 +171,7 @@ export function effectsIn(cues) {
 }
 
 /** When a change of look is complete. */
-export const endOf = (cue) => cue.at_ms + cue.duration_ms;
+export const endOf = (cue) => cue.at_ms + takesIn(cue, cue.props ?? parseCueProps(cue.props_json));
 
 /** When a timeline ends: with its last effect, or its last moment. */
 export const lengthOf = ({ cues, moments }) => Math.max(0, ...cues.map(endOf), ...moments.map((m) => m.at));

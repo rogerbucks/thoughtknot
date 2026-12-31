@@ -14,6 +14,7 @@ const say = wordsFor('turn', {
   'by-90': '90° left',
   by90: '90° right',
   angle: 'Angle in degrees',
+  by: 'Turn by, in degrees',
   upright: 'Upright',
   flip: 'Flip',
   across: 'Left to right',
@@ -76,7 +77,9 @@ function targetOf(ctx) {
   const lines = f ? f.picked() : pickedLines(ctx);
   const was = angleIn(ctx, !f || isWhole(f));
   const angles = new Set(lines.map(was));
-  return { f, lines, was, angle: angles.size === 1 ? was(lines[0]) : undefined, isTurned: lines.some(was) };
+  const angle = angles.size === 1 ? was(lines[0]) : undefined;
+  // Some lines of a drawing have no angle of their own.
+  return { lines, was, angle, isTurned: lines.some(was), isLoose: lines.length > 0 && was(lines[0]) === undefined };
 }
 
 /** Does something with the lines as they are once the last change is saved. */
@@ -92,16 +95,18 @@ async function change(ctx, message, how) {
 }
 
 const turn = (ctx, by) => change(ctx, say('turned'), ({ lines, was }) => turnLines(lines, by, was));
-/** Several drawings each go round their own middle, because each has its own angle. */
-const upright = (ctx) =>
+/** Gives each drawing this angle. Each goes round its own middle, because each has its own angle. */
+const turnTo = (ctx, to) =>
   change(ctx, say('turned'), ({ lines, was }) =>
-    [...Map.groupBy(lines, (line) => line.drawing).values()].flatMap((its) => turnLines(its, -was(its[0]), was)),
+    [...Map.groupBy(lines, (line) => line.drawing).values()].flatMap((its) =>
+      turnLines(its, tidyAngle(to - was(its[0])), was),
+    ),
   );
 
 /** The choices, under those that line things up. */
 export function turnRows(ctx, body) {
   const { doc } = ctx;
-  const { angle, isTurned } = targetOf(ctx);
+  const { angle, isTurned, isLoose } = targetOf(ctx);
   const group = (label, all, runOf) => {
     const seg = mk(doc, 'div', 'tk-nm-seg is-widths is-two');
     seg.setAttribute('role', 'group');
@@ -115,18 +120,19 @@ export function turnRows(ctx, body) {
     group(say('turn'), turns, (by) => () => void turn(ctx, by)),
   );
   const row = mk(doc, 'div', 'tk-turn-row');
-  const field = mk(doc, 'label', '', say('angle'));
+  const field = mk(doc, 'label', '', say(isLoose ? 'by' : 'angle'));
   const input = mk(doc, 'input', '');
   Object.assign(input, { type: 'number', step: 'any', value: angle === undefined ? '' : String(angle) });
   input.dataset.k = 'turn-angle';
   input.onchange = () => {
     const to = Number(input.value);
-    if (input.value !== '' && Number.isFinite(to)) void turn(ctx, tidyAngle(to - (angle ?? 0)));
+    if (input.value === '' || !Number.isFinite(to)) return;
+    void (isLoose ? turn(ctx, tidyAngle(to)) : turnTo(ctx, to));
   };
   field.append(input);
   const back = barButton(doc, {
     ...{ key: 'turn-upright', label: say('upright'), text: say('upright') },
-    run: () => void upright(ctx),
+    run: () => void turnTo(ctx, 0),
   });
   back.disabled = !isTurned;
   row.append(field, back);

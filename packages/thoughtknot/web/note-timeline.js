@@ -2,11 +2,13 @@
 // changes how items look while the playhead moves, never the note. This file holds the panel and plays it. The strip for
 // editing is in note-timeline-edit.js, and the ruler and rows are in note-timeline-rows.js.
 
+import { showInk } from './note-ink-effects.js';
 import { barButton, icon, keepFocus, mk, panelButton } from './note-screen-menus.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
 import { changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './note-timeline-data.js';
 import { renderEdit } from './note-timeline-edit.js';
 import { clock } from './note-timeline-fx.js';
+import { keepInSight, pickedDrawing, titleOf } from './note-timeline-ink.js';
 import { showLooks } from './note-timeline-look.js';
 import { endPress, showPress } from './note-timeline-press.js';
 import { moveHeads, renderRows, spanOf } from './note-timeline-rows.js';
@@ -20,13 +22,12 @@ const NEAR = 20;
 
 const isCalm = ({ doc }) => Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-const titleOf = (ctx, id) => ctx.local.nodes.find((n) => n.id === id)?.title || 'Untitled';
-
 /** The item that is chosen on the page, when it is one that can have effects. */
 function chosenItem(ctx) {
   const { local, ui } = ctx;
   const id = local.selectedNodeId;
-  if (!id || id === local.activeContainerId) return null;
+  if (!id) return pickedDrawing(ctx);
+  if (id === local.activeContainerId) return null;
   const el = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])].find((one) => one.dataset.nodeId === id);
   return el ? { id, title: titleOf(ctx, id), el } : null;
 }
@@ -37,6 +38,10 @@ function showMoment(ctx, moment) {
   const el = all.find((one) => one.dataset.nodeId === moment.see);
   el?.scrollIntoView?.({ block: 'nearest', behavior: isCalm(ctx) ? 'auto' : 'smooth' });
 }
+
+/** While lines are rubbed out or worked on, the drawing shows as it is stored. */
+const isBeingDrawn = ({ isRubbing, full }) => Boolean(isRubbing || full);
+const inkStateOf = (ink) => `${ink.picked} ${ink.also?.length ?? 0} ${isBeingDrawn(ink)}`;
 
 const lastMoment = (moments, ms) => moments.findLast((m) => m.at <= ms + NEAR) ?? null;
 
@@ -56,6 +61,7 @@ function createTimeline(ctx) {
     isFine: false,
     isDetails: false,
     shown: new Map(),
+    ink: {},
     seen: null,
     isHeld: false,
     isAside: false,
@@ -76,8 +82,16 @@ function createTimeline(ctx) {
       (local.timelineOpen || tl.isPressed || how === 'moments') && !['tour', 'slides'].includes(how) && tl.data;
     const isShown = isOn && !tl.isAside;
     tl.inkId = local.ink.picked;
-    const more = { inkId: tl.inkId, lit: ctx.show?.lit };
-    showLooks(ctx.ui.treeHost, isShown ? player.snapshot().evaluation.overrides : null, tl.shown, more);
+    tl.inkState = inkStateOf(local.ink);
+    const { treeHost, stageBody } = ctx.ui;
+    const isStill = !player.playing && !ctx.show?.isOn();
+    const skip = showInk(stageBody, tl.ink, {
+      ...{ cues: isShown ? player.cues : null, ms: tl.now(), isCalm: player.isCalm },
+      wholeId: isBeingDrawn(local.ink) ? tl.inkId : null,
+      faintId: isStill ? tl.inkId : null,
+    });
+    const more = { inkId: tl.inkId, lit: ctx.show?.lit, skip };
+    showLooks(treeHost, isShown ? player.snapshot().evaluation.overrides : null, tl.shown, more);
     if (isOn) moveHeads(ctx, tl);
     // The buttons of the chosen item go where the item is, once it stands still.
     if (!player.playing) ctx.followItem?.();
@@ -89,7 +103,15 @@ function createTimeline(ctx) {
     tl.isAside = isAside;
     paint();
   };
-  tl.afterInk = () => tl.inkId !== local.ink.picked && paint();
+  tl.afterInk = () => {
+    if (tl.inkState === inkStateOf(local.ink)) return;
+    const isOther = tl.inkId !== local.ink.picked;
+    paint();
+    if (!isOther || !tl.data || !local.timelineOpen) return;
+    if (local.ink.picked) tl.picked = null;
+    tl.redraw();
+    keepInSight(ctx);
+  };
   let wasPlaying = false;
   player.subscribe(() => {
     paint();
@@ -139,6 +161,7 @@ function createTimeline(ctx) {
   tl.pick = (picked) => {
     tl.picked = picked;
     tl.redraw();
+    keepInSight(ctx);
   };
   /** Saves a change, then says so with Undo beside it. */
   tl.change = async (make, message = null) => {
@@ -357,7 +380,7 @@ export function bindTimeline(ctx) {
       return;
     if (!hostEl.getClientRects?.().length) return;
     const at = doc.activeElement;
-    const isItem = Boolean(at?.dataset?.nodeId);
+    const isItem = Boolean(at?.dataset?.nodeId) || at === ui.inkBox;
     const isFree = !at || isItem || at === doc.body || at === ui.scroll || at.dataset?.k === 'tl-ruler';
     if (!isFree) return;
     ev.preventDefault();

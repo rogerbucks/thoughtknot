@@ -4,6 +4,7 @@
 import { mk } from './note-screen-menus.js';
 import { effectsIn, endOf, lengthOf } from './note-timeline-data.js';
 import { clock, describeLook, nameOfEffect } from './note-timeline-fx.js';
+import { choose, titleOf } from './note-timeline-ink.js';
 
 const LEAST = 10_000;
 const STEPS = [500, 1000, 2000, 5000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000];
@@ -296,13 +297,13 @@ function targetsOf(ctx, effects) {
 
 function renderItem(ctx, tl, { id, effects, span }) {
   const { doc, local } = ctx;
-  const title = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
-  const row = mk(doc, 'div', `tk-tl-item${local.selectedNodeId === id ? ' is-on' : ''}`);
+  const title = titleOf(ctx, id);
+  const row = mk(doc, 'div', `tk-tl-item${[local.selectedNodeId, local.ink.picked].includes(id) ? ' is-on' : ''}`);
   const name = mk(doc, 'button', 'tk-tl-name', title);
   name.type = 'button';
   name.dataset.k = `tl-i-${id}`;
   name.title = title;
-  name.onclick = () => ctx.selectItem?.(id);
+  name.onclick = () => choose(ctx, id);
   const line = mk(doc, 'div', 'tk-tl-line');
   const lanes = lanesOf(effects);
   line.style.height = `${(Math.max(...lanes) + 1) * LANE}px`;
