@@ -83,7 +83,7 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, coun
   box.append(head, mk(doc, 'p', 'tk-element-body', words), foot);
   box.onclick = (ev) => {
     ev?.stopPropagation?.();
-    callbacks.onSelect?.(id);
+    callbacks.onPick?.(id);
   };
   box.ondblclick = (ev) => {
     ev?.stopPropagation?.();

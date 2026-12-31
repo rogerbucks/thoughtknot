@@ -79,7 +79,7 @@ export function placeItemBar(ctx, screen) {
       'Control+Enter Meta+Enter',
       isMac() ? '⌘ Enter' : 'Ctrl+Enter',
     ),
-    ...(ctx.canEditWords(node)
+    ...(ctx.canEditWords(node) && !el.classList.contains('tk-map-preview')
       ? [
           withKeys(
             barButton(doc, {

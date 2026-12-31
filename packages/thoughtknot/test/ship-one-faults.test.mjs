@@ -7,6 +7,9 @@ import { listPlacements } from '../src/core-repo-crud.mjs';
 import { buildMaps } from '../web/stage2-scope.js';
 import { buildScopedMaps } from '../web/stage2-slash-actions.js';
 import { notLoaded } from '../web/note-screen-subline.js';
+import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
+import { leaveNew } from '../web/note-options.js';
+import { reveal } from '../web/note-screen-used.js';
 import { ALL_AREAS } from '../web/research-scope.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -78,7 +81,7 @@ test('a map inside a note is an item with a name, and opens without opening the 
     childNode: { id: 'beds', title: 'Beds' },
     placement: {},
     count: 2,
-    callbacks: { onOpen: (id) => did.push(`open ${id}`), onSelect: (id) => did.push(`select ${id}`) },
+    callbacks: { onOpen: (id) => did.push(`open ${id}`), onPick: (id) => did.push(`select ${id}`) },
   });
   assert.deepEqual([box.dataset.nodeId, box.tabIndex, box.attrs['aria-label']], ['beds', 0, 'Beds']);
   let stopped = 0;
@@ -208,4 +211,184 @@ test('the note says when some of its items could not be loaded', () => {
   assert.equal(say({ placements: [place('jobs')] }), undefined);
   assert.equal(say({ isCut: { nodes: false } }), undefined);
   assert.match(say({ placements: [] }, { ...note, _virtual: true }), /^Some items can’t be shown/);
+});
+
+test('one press on a map inside a note selects it, and Enter opens it', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const beds = { id: 'beds', role: 'container', kind: 'note', title: 'Beds', topic: 'garden' };
+  fx.repo.createNode({ ...beds, default_layout: 'spatial' });
+  fx.repo.createPlacement({ id: 'garden>beds', parent_id: 'garden', child_id: 'beds', order_idx: 90 });
+  await fx.ws.load();
+  const box = () => fx.all().find((el) => el.dataset.nodeId === 'beds' && el.className.includes('tk-map-preview'));
+  box().onclick({ target: box(), stopPropagation() {} });
+  await rest();
+  assert.equal(openTitle(fx), 'garden', 'the note around it stays open');
+  assert.ok(fx.byKey('item-open'));
+  assert.equal(fx.byKey('item-edit'), undefined, 'its words would not show here');
+  const ev = { key: 'Enter', target: box(), preventDefault() {}, stopPropagation() {} };
+  box().closest('.tk-tree-host').dispatch('keydown', ev);
+  await rest();
+  assert.equal(openTitle(fx), 'Beds');
+  assert.ok(!fx.all().some((el) => el.className.startsWith('tk-edit')));
+});
+
+/** Keeps a filter on a note that leaves only what has `value` in its name. */
+const keepFilter = (fx, id, value) =>
+  post(fx, '/view-overrides', {
+    target_container_id: id,
+    owner_id: 'app:options',
+    deltas_json: { v: 1, filter: { any: false, rules: [{ field: 'name', op: 'has', value }] } },
+  });
+
+test('a map inside a note counts what its own filter hides', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.createNode({
+    id: 'plot',
+    role: 'container',
+    kind: 'map',
+    title: 'Plot',
+    topic: 'garden',
+    default_layout: 'spatial',
+  });
+  fx.repo.createPlacement({ parent_id: 'garden', child_id: 'plot', order_idx: 90 });
+  for (const child_id of ['gate', 'seeds', 'diary']) fx.repo.createPlacement({ parent_id: 'plot', child_id });
+  await keepFilter(fx, 'plot', 'gate');
+  await fx.ws.load();
+  await rest();
+  const map = fx.all().find((el) => el.dataset.nodeId === 'plot');
+  assert.match(fx.words(map), /A map with 3 items\./);
+});
+
+test('a note that was shown because of what is in it stays while that is chosen', async () => {
+  const place = (parent_id, child_id) => ({ parent_id, child_id });
+  const local = {
+    placements: [place('garden', 'bed'), place('bed', 'row'), place('row', 'pea'), place('garden', 'kale')],
+    newItems: new Set(['bed', 'row', 'pea', 'mint']),
+    changedRow: null,
+    activeContainerId: 'garden',
+    triedOptions: new Map(),
+    noteOptions: [],
+  };
+  const ctx = { local, coreBase: () => '' };
+  await leaveNew(ctx, 'pea');
+  assert.deepEqual([...local.newItems], ['bed', 'row', 'pea']);
+  await leaveNew(ctx, 'kale');
+  assert.deepEqual([...local.newItems], []);
+});
+
+test('a title that is changed again after a failed save is saved, and not called changed elsewhere', async (t) => {
+  let isDown = true;
+  const fx = await openRealScreen(t, 'garden');
+  fx.before = (method) => {
+    if (method !== 'PATCH' || !isDown) return;
+    isDown = false;
+    throw new Error('No connection.');
+  };
+  const title = fx.byKey('title');
+  for (const name of ['First', 'Second']) {
+    title.textContent = name;
+    title.oninput();
+    title.onblur();
+  }
+  await rest(120);
+  assert.equal(fx.repo.getNode('garden').title, 'Second');
+  assert.doesNotMatch(fx.words(fx.hostEl), /Not saved/);
+});
+
+test('an item that a filter, a tab or a folded group hides shows when it is looked for', () => {
+  const place = (parent_id, child_id) => ({ parent_id, child_id });
+  const groups = [{ isFolded: true, nodes: [{ id: 'leek' }] }];
+  const local = {
+    placements: [
+      ...['kale', 'mint', 'bed'].map((id) => place('garden', id)),
+      ...['leek', 'row'].map((id) => place('bed', id)),
+      ...[place('row', 'pea'), place('pea', 'row'), { ...place('garden', 'pea'), deleted_at: '2026-12-31' }],
+    ],
+    activeTabByContainer: new Map(),
+    newItems: new Set(),
+    itemsIn: new Map([
+      ['garden', { fits: new Set(['kale']) }],
+      ['bed', { fits: new Set(['leek']), groups }],
+    ]),
+  };
+  const look = (id, holder = 'garden') => {
+    local.newItems.clear();
+    local.activeTabByContainer.clear();
+    reveal({ local }, holder, id);
+    return [[...local.newItems], [...local.activeTabByContainer]];
+  };
+  assert.deepEqual(look('kale'), [[], [['garden', 'kale']]], 'it shows already');
+  assert.deepEqual(look('mint'), [['mint'], [['garden', 'mint']]]);
+  // The tab that opens is the one that the item is in, however deep.
+  assert.deepEqual(look('leek'), [['bed', 'leek'], [['garden', 'bed'], ['bed', 'leek']]]); // prettier-ignore
+  assert.deepEqual(look('pea')[1], [['garden', 'bed'], ['bed', 'row'], ['row', 'pea']]); // prettier-ignore
+  assert.deepEqual(look('elsewhere'), [[], []], 'and nothing changes for one that is not in it');
+});
+
+test('a search result on another tab, or in a group there, opens that tab', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'tabs' });
+  await fx.ws.load();
+  const isShown = (id) => fx.all().some((el) => el.dataset.nodeId === id);
+  assert.deepEqual([isShown('gate'), isShown('diary')], [true, false]);
+  const [found] = await search(fx, 'diary');
+  await fx.click(found);
+  await rest();
+  assert.deepEqual([openTitle(fx), isShown('diary')], ['garden', true]);
+});
+
+test('a dropped file says that only its name was kept, when it is dropped and on its card', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const frame = () => fx.all().find((el) => el.dataset.nodeId === 'garden' && el.className.startsWith('tk-container'));
+  const drop = async (...files) => {
+    frame().dispatch('drop', { dataTransfer: { files, types: ['Files'], getData: () => '' } });
+    await rest();
+  };
+  await drop({ name: 'bed.jpg', type: 'image/jpeg', size: 3_000_000 }, { name: 'quote.pdf', type: 'application/pdf' });
+  assert.match(fx.said(), /Only the names were kept, not the files\. Keep your originals\./);
+  const cards = fx.all().filter((el) => el.className === 'tk-mm-name-only');
+  assert.deepEqual(
+    cards.map(fx.words).map((words) => words.trim().replace(/\s+/g, ' ')),
+    [
+      '📎 bed.jpg · image/jpeg · 2930 KB Only the name was kept, not the file. Keep your original.',
+      '📎 quote.pdf · application/pdf Only the name was kept, not the file. Keep your original.',
+    ],
+  );
+  assert.doesNotMatch(fx.words(fx.hostEl), /Pending|OCR/);
+  await fx.click(fx.toastButton('Undo'));
+  await rest();
+  assert.equal(fx.inside('garden').length, 2);
+  await drop({ name: 'bird.mp3', type: 'audio/mpeg', size: 9000 });
+  assert.match(fx.said(), /Only the name was kept, not the file\. Keep your original\./);
+});
+
+test('a picture or a sound that is there is shown as before', () => {
+  const shown = (content_json) => {
+    const node = { id: 'n', role: 'element', kind: 'media', title: 'Bed', content_json };
+    return renderUnifiedMultimediaBody({ doc: makeFakeDoc(), node });
+  };
+  const src = 'data:image/png;base64,AAAA';
+  for (const held of [
+    { filename: 'bed.png', mime: 'image/png', src },
+    { blocks: [{ type: 'image', filename: 'bed.png', src }] },
+    { blocks: [{ type: 'file', filename: 'quote.pdf', path: 'sources/quote.pdf' }] },
+    { filename: 'old.png', mime: 'image/png', path: 'sources/old.png' },
+    { blocks: [{ type: 'audio', title: 'Bird', src: 'https://example.com/bird.mp3' }] },
+  ])
+    assert.equal([...shown(held).querySelectorAll('.tk-mm-name-only')].length, 0, JSON.stringify(held));
+  const lost = shown({ blocks: [{ type: 'audio', filename: 'bird.mp3', mime: 'audio/mpeg', src: '' }] });
+  assert.equal([...lost.querySelectorAll('.tk-mm-name-only')].length, 1);
+});
+
+test('the text that an older drop said it would read is not promised any more, and real text shows', () => {
+  const file = { id: 'n', role: 'element', kind: 'media', title: 'Bed', content_json: { filename: 'bed.jpg', mime: 'image/jpeg' } }; // prettier-ignore
+  const drawn = (text) => {
+    const read = { id: 'd', role: 'element', kind: 'note', title: 'Words in it', content_json: { text } };
+    const nodesById = new Map([file, read].map((node) => [node.id, node]));
+    const edges = [{ id: 'e', from_id: 'd', to_id: 'n', kind: 'derived_from' }];
+    const body = renderUnifiedMultimediaBody({ doc: makeFakeDoc(), node: file, nodesById, edges });
+    return [...body.querySelectorAll('.tk-derived-drawer')].length;
+  };
+  assert.equal(drawn('Pending local OCR of bed.jpg'), 0);
+  assert.equal(drawn('Six rows of kale'), 1);
 });
