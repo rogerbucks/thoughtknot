@@ -66,6 +66,7 @@
     cite: 'Cite',
     sharedReferencesLibrary2: 'Shared references library',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   const RESEARCH_COLS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
   const PLANNING_COLS = new Set([
@@ -576,7 +577,7 @@
 
       const tdTrust = document.createElement('td');
       const tVal = s.trust_status || s.status || say('notChecked2');
-      tdTrust.appendChild(mk('span', 'mm-badge ' + (tVal === 'official' ? 'ok' : 'warn'), tVal));
+      tdTrust.appendChild(mk('span', 'mm-badge ' + (tVal === 'official' ? 'ok' : 'warn'), choiceName(tVal)));
       tr.appendChild(tdTrust);
 
       const tdAct = document.createElement('td');

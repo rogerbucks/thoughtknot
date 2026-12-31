@@ -8,6 +8,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import { windowPass, withWindowPass } from '../src/app-window.mjs';
 import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
+import { choiceName } from '../web/known-names.js';
 import { useRegion } from '../web/region.js';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
@@ -597,7 +598,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, wordsFor });
+  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, choiceName, wordsFor });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];

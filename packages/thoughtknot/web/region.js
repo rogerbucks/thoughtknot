@@ -69,6 +69,18 @@ export function clockAt(instant, zone) {
   return { day: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
 }
 
+/** A language and the ones it can borrow words from, nearest first: `zh-CN` is `zh-Hans`, and never `zh-Hant`. */
+export function languageSteps(language) {
+  const locale = localeOf(language);
+  if (!locale) return [];
+  const { baseName } = locale;
+  const parts = baseName.split('-');
+  const steps = parts.map((_part, i) => parts.slice(0, parts.length - i).join('-'));
+  const { script } = locale.maximize();
+  if (script && !locale.script) steps.splice(-1, 0, `${locale.language}-${script}`);
+  return [...new Set(steps)];
+}
+
 /** The saved settings with everything that is not a real choice left out, so an old or damaged file still opens. */
 export function cleanRegion(saved) {
   const from = saved && typeof saved === 'object' ? saved : {};

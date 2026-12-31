@@ -8,3 +8,5 @@ licences/
 test/tests-first/
 # MCP HTML shell template contains {{TOKEN}} placeholders inside <script>/<style> that Prettier rewrites as JS blocks
 packages/thoughtknot/web/mcp-shell.html
+# Written by scripts/translations.mjs, with one text on each line
+packages/thoughtknot/translations/

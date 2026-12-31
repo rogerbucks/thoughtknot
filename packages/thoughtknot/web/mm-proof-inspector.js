@@ -45,6 +45,9 @@
     inspectCalculationProof: 'Inspect calculation proof (∑)',
   });
   const { dataName } = window.__TK_WORDS__.names;
+  /** The lines that the server made. The others have the name that the user gave to an asset or a cost. */
+  const MADE_HERE = ['gross', 'debt', 'net', 'open', 'floor', 'crunch'];
+  const rowName = (row) => (MADE_HERE.includes(row.id) ? dataName(row.label) : row.label);
 
   const proofState = {
     stack: [], // array of proof IDs (breadcrumbs)
@@ -231,7 +234,7 @@
           const txt = mk('div');
           txt.style.cssText = 'min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;';
           const nm = mk('div');
-          nm.appendChild(document.createTextNode(row.item || dataName(row.label) || ''));
+          nm.appendChild(document.createTextNode(row.item || rowName(row) || ''));
           const canDrill = Boolean(row.proof_id && reg[row.proof_id] && row.proof_id !== pr.id);
           if (canDrill) {
             const dc = mk('button', 'proof-drill-chip', '∑ ↗');

@@ -46,6 +46,7 @@
     next: 'Next →',
     closeEsc: '✕ Close (Esc)',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -242,7 +243,7 @@
       const tr = document.createElement('tr');
       tr.appendChild(mk('td', '', r.title || r.id));
       const c2 = document.createElement('td');
-      c2.appendChild(mk('span', 'mm-badge warn', r.status || say('open')));
+      c2.appendChild(mk('span', 'mm-badge warn', choiceName(r.status) || say('open')));
       tr.appendChild(c2);
       tr.appendChild(mk('td', 'mm-sub', String(r.mitigation || r.summary || '').slice(0, 120)));
       makeAct(tr, say('inspectRisk', { title: r.title || r.id }), () => onSelect && onSelect('risks', r));
@@ -457,7 +458,7 @@
         say('activeContracts'),
         String(contracts.length),
         'var(--tk-sys)',
-        contracts.map((r) => (r.title || r.vendor || r.id) + ' (' + (r.status || 'active') + ')'),
+        contracts.map((r) => (r.title || r.vendor || r.id) + ' (' + choiceName(r.status || 'active') + ')'),
       ],
     ];
 
@@ -502,14 +503,19 @@
         title: say('goal', { title: g.title || g.id }),
         bullets: [
           g.summary || g.why || say('activeMissionGoal'),
-          [say('status', { status: g.status || say('active') }), g.owner && say('owner', { owner: g.owner })]
+          [
+            say('status', { status: choiceName(g.status) || say('active') }),
+            g.owner && say('owner', { owner: g.owner }),
+          ]
             .filter(Boolean)
             .join(' · '),
         ],
       })),
       {
         title: say('topRisks'),
-        bullets: risks.slice(0, 6).map((r) => (r.title || r.id) + ' — ' + (r.mitigation || r.status || say('open'))),
+        bullets: risks
+          .slice(0, 6)
+          .map((r) => (r.title || r.id) + ' — ' + (r.mitigation || choiceName(r.status) || say('open'))),
       },
     ];
     st4.slideIdx = 0;

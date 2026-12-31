@@ -60,7 +60,7 @@
     timeBoundMission: '━━ Time-Bound Mission',
     ongoingVision: '╌╌ Ongoing Vision',
   });
-  const { dataName } = window.__TK_WORDS__.names;
+  const { choiceName, dataName } = window.__TK_WORDS__.names;
 
   const mapState = {
     activeLens: 'portfolio', // 'portfolio' | 'strategy' | 'rhythm' | 'money' | 'risk' | 'people'
@@ -408,7 +408,7 @@
             fill: 'var(--mm-muted)',
             'font-size': 10.2,
           },
-          trunc(o.summary || o.status || '', 30),
+          trunc(o.summary || choiceName(o.status) || '', 30),
         ),
       );
       makeAct(g, say('inspectOutcome', { title: o.title || o.id }), () => onSelect && onSelect('outcomes', o));
@@ -781,7 +781,7 @@
           svgEl(
             'text',
             { x: cx - colW / 2 + 28, y: gy + 15, fill: 'var(--mm-muted)', 'font-size': 10.5 },
-            trunc(`${gItem.status || 'active'}${freshLbl}`, 38),
+            trunc(`${choiceName(gItem.status || 'active')}${freshLbl}`, 38),
           ),
         );
         makeAct(

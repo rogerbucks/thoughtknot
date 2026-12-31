@@ -1025,7 +1025,7 @@
           title: n.title,
           inCount,
           outCount,
-          status: n.status,
+          status: choiceName(n.status),
         }),
       });
 
@@ -1096,7 +1096,7 @@
         'font-weight': 700,
         'letter-spacing': '0.03em',
       });
-      const statusPart = n.status ? ` · ${n.status.slice(0, 14)}` : '';
+      const statusPart = n.status ? ` · ${choiceName(n.status).slice(0, 14)}` : '';
       metaLeft.textContent = `${n.kindLabel.toUpperCase()}${statusPart}`;
       g.appendChild(metaLeft);
 
@@ -1135,7 +1135,7 @@
         n.title,
         [
           say('type', { kind: n.kindLabel }),
-          n.status && say('withThisStatus', { status: n.status }),
+          n.status && say('withThisStatus', { status: choiceName(n.status) }),
           n.owner && say('withOwner', { owner: n.owner }),
         ]
           .filter(Boolean)
