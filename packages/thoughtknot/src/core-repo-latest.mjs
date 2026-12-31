@@ -2,10 +2,11 @@
 // lines of its own, so a change to any of them, or taking one away, is a change to the note that they are all in.
 
 const AREAS = new Set(['topics', 'grouping']);
+const GROUPS = new Set(['section', 'sections']);
 const WORDS = new Set(['note', 'text', 'items']);
 /** What can be a note of its own. A titled group is only ever a part, and a topic is where notes are. */
 const canBeNote = ({ role, kind }) =>
-  role === 'container' ? kind !== 'section' : role === 'element' && WORDS.has(kind);
+  role === 'container' ? !GROUPS.has(kind) : role === 'element' && WORDS.has(kind);
 
 /** Gives the notes that something is in at the end, also when it is in several. One that is in no other is itself. */
 function climber(db) {
@@ -31,9 +32,11 @@ function climber(db) {
 /** Their ids and titles, and when they changed, newest first. */
 export function latestNotes(db, limit) {
   const notesOf = climber(db);
+  // When something was put in a note, or moved in it, is only in the change log.
   const changes = db.prepare(
     `SELECT id, updated_at AS at FROM nodes WHERE deleted_at IS NULL
-     UNION ALL SELECT parent_id, deleted_at FROM placements WHERE deleted_at IS NOT NULL
+     UNION ALL SELECT p.parent_id, COALESCE(p.deleted_at, (SELECT r.recorded_at FROM revisions r
+       WHERE r.table_name = 'placements' AND r.record_id = p.id ORDER BY r.rev_id DESC LIMIT 1)) FROM placements p
      ORDER BY at DESC`,
   );
   const latest = new Map();

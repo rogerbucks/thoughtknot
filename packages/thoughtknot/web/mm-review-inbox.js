@@ -1205,7 +1205,8 @@
     for (const [col, list] of Object.entries(resolved)) {
       if (col === 'relations') continue;
       for (const rec of list) {
-        if (rec && rec.id) parentKeys.add(`${col}/${rec.id}`);
+        // The user's own note is not in the list, so what was cited on it can't be shown with it.
+        if (rec && rec.id && !rec.is_own_note) parentKeys.add(`${col}/${rec.id}`);
       }
     }
     const foldedEdgesByParent = {};

@@ -84,6 +84,7 @@ test('the notes that changed last count what is in them, and are not topics, gro
 
   make('area', 9, { kind: 'topics' });
   make('group', 1, { kind: 'section' });
+  make('tool-group', 9, { kind: 'sections' });
   make('long', 1);
   // A line with a line of its own is a container, and still a line. So is one from Ideate that was put in a note.
   make('line', 1);
@@ -105,4 +106,8 @@ test('the notes that changed last count what is in them, and are not topics, gro
   softDeletePlacement(repo.studioDb, gone, at(7));
   repo.softDeleteNode('words', at(7));
   assert.deepEqual(await read(), ['long', 'blank', 'idea', 'plain']);
+  // To put something that is there already in a note changes only where it is.
+  change('blank', 8);
+  repo.createPlacement({ parent_id: 'line', child_id: 'photo', order_idx: 1 }, at(9));
+  assert.deepEqual((await read()).slice(0, 2), ['long', 'blank']);
 });

@@ -33,6 +33,12 @@ test('your own note does not wait in Review, and one that anything else wrote or
   save('own');
   save('own', { note: 'More words' });
   assert.deepEqual(waiting(), []);
+  // What an assistant cites on it is shown by itself, because the note is not there to show it with.
+  const cites = { id: 'c', from: 'items/own', to: 'sources/s', kind: 'cites', trust_status: 'not checked' };
+  const source = { id: 's', title: 'A page', trust_status: 'not checked' };
+  const inbox = page.window.__TK_REVIEW_INBOX__;
+  const cited = inbox.computeInboxSummary({ items: listed(), relations: [cites], sources: [source] });
+  assert.deepEqual(Array.from(cited.needsCheck, ({ rec }) => rec.id).sort(), ['c', 's']);
   // What the page read comes back to be saved. The sign is not kept with it.
   save(
     'own',
