@@ -249,6 +249,12 @@ function sendEmpty(res, status, extraHeaders = {}) {
   res.end();
 }
 
+function refuseToken(res) {
+  const error = 'Valid Bearer token required.';
+  sendJson(res, 401, { code: 'unauthorized', error }, { 'www-authenticate': 'Bearer' });
+  return true;
+}
+
 function authenticateExternalRequest(req, res, externalTokens) {
   const remoteIp = String(req?.socket?.remoteAddress || 'local');
   const failRate = externalTokens.checkAuthFailureRate(remoteIp);
@@ -265,13 +271,7 @@ function authenticateExternalRequest(req, res, externalTokens) {
   const auth = rawToken ? externalTokens.verifyToken(rawToken) : null;
   if (!auth) {
     externalTokens.recordAuthFailure(remoteIp);
-    sendJson(
-      res,
-      401,
-      { code: 'unauthorized', error: 'Valid Bearer token required.' },
-      { 'www-authenticate': 'Bearer' },
-    );
-    return null;
+    return void refuseToken(res);
   }
   const reqRate = externalTokens.consumeRequestRate(auth.record.id);
   if (!reqRate.allowed) {
@@ -305,7 +305,9 @@ export async function handleExternalMcpRoute(ctx) {
     sendEmpty(res, 204);
     return true;
   }
+  // Asked again after each wait, so a token that was taken back stops at once, also halfway through a batch.
   const parsed = await readBoundedBody(req, EXTERNAL_MCP_MAX_BODY_BYTES);
+  if (!externalTokens.isGood(auth)) return refuseToken(res);
   if (!parsed.ok) {
     sendJson(res, parsed.status, parsed.body);
     return true;
@@ -329,6 +331,7 @@ export async function handleExternalMcpRoute(ctx) {
     }
     const responses = [];
     for (const msg of payload) {
+      if (!externalTokens.isGood(auth)) return refuseToken(res);
       const resp = await handler.handleRequest(msg);
       if (resp !== null && resp !== undefined) responses.push(resp);
     }
