@@ -401,7 +401,7 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
         'muted',
         model.isCurated
           ? 'No resolved blocks on this curated page yet.'
-          : 'No items in this workspace yet. Add notes, ink sketches, or draft a mission from research.',
+          : 'No items in this topic yet. Add notes, ink sketches, or draft a mission from research.',
       ),
     );
   }

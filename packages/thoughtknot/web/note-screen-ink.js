@@ -33,7 +33,7 @@ const say = wordsFor('noteScreenInk', {
   keepsShape: '"{title}" keeps its shape for this drawing.',
   letChangeShape: 'Let it change shape',
   linesYouDrew: { one: 'the line you drew', other: '{count} lines you drew' },
-  openNoteArea: 'Open a note or an area to draw. All research can not hold drawings.',
+  openNoteArea: 'Open a note or a topic to draw. All research can not hold drawings.',
 });
 
 /** Drawings from before this was kept have no box, so they are round their words as they are round a square. */

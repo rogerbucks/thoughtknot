@@ -1,6 +1,5 @@
 // proves: storage_contract
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,6 +14,7 @@ import {
   resolveWebAuthnContext,
 } from '../src/passkey-auth.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import { createVirtualP256Authenticator } from './fake-passkey.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -55,109 +55,6 @@ function dispatchHttp(server, { method = 'GET', url = '/', headers = {}, body, e
     };
     server.emit('request', req, res);
   });
-}
-
-// Minimal deterministic CBOR encoder for test authenticator attestation objects.
-function cborHeader(major, length) {
-  const m = major << 5;
-  if (length < 24) return Buffer.from([m | length]);
-  if (length < 0x100) return Buffer.from([m | 24, length]);
-  if (length < 0x10000) return Buffer.from([m | 25, length >> 8, length & 0xff]);
-  throw new Error('CBOR length too large for test helper');
-}
-
-function cborEncode(val) {
-  if (typeof val === 'number') {
-    return val >= 0 ? cborHeader(0, val) : cborHeader(1, -1 - val);
-  }
-  if (Buffer.isBuffer(val)) return Buffer.concat([cborHeader(2, val.length), val]);
-  if (typeof val === 'string') {
-    const b = Buffer.from(val, 'utf8');
-    return Buffer.concat([cborHeader(3, b.length), b]);
-  }
-  if (val instanceof Map) {
-    const parts = [cborHeader(5, val.size)];
-    for (const [k, v] of val.entries()) parts.push(cborEncode(k), cborEncode(v));
-    return Buffer.concat(parts);
-  }
-  if (val && typeof val === 'object') {
-    const entries = Object.entries(val);
-    const parts = [cborHeader(5, entries.length)];
-    for (const [k, v] of entries) parts.push(cborEncode(k), cborEncode(v));
-    return Buffer.concat(parts);
-  }
-  throw new Error(`Unsupported CBOR type: ${typeof val}`);
-}
-
-function uuidToBytes(uuid) {
-  return Buffer.from(uuid.replace(/-/g, ''), 'hex');
-}
-
-function createVirtualP256Authenticator({ aaguid = 'bada5566-a7aa-401f-bd96-45619a55120d' } = {}) {
-  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  const jwk = publicKey.export({ format: 'jwk' });
-  const credentialId = crypto.randomBytes(32);
-  const coseKey = new Map([
-    [1, 2], // kty: EC2
-    [3, -7], // alg: ES256
-    [-1, 1], // crv: P-256
-    [-2, Buffer.from(jwk.x, 'base64url')],
-    [-3, Buffer.from(jwk.y, 'base64url')],
-  ]);
-  const coseBytes = cborEncode(coseKey);
-  let counter = 0;
-
-  return {
-    credentialIdB64: credentialId.toString('base64url'),
-    register({ challenge, origin, rpId }) {
-      const rpIdHash = crypto.createHash('sha256').update(rpId).digest();
-      const flags = Buffer.from([0x45]); // UP (0x01) + UV (0x04) + AT (0x40)
-      const countBuf = Buffer.alloc(4);
-      countBuf.writeUInt32BE(counter, 0);
-      const lenBuf = Buffer.alloc(2);
-      lenBuf.writeUInt16BE(credentialId.length, 0);
-      const authData = Buffer.concat([rpIdHash, flags, countBuf, uuidToBytes(aaguid), lenBuf, credentialId, coseBytes]);
-      const attestationObject = cborEncode({ fmt: 'none', attStmt: {}, authData });
-      const clientDataJSON = Buffer.from(
-        JSON.stringify({ type: 'webauthn.create', challenge, origin, crossOrigin: false }),
-      );
-      return {
-        id: credentialId.toString('base64url'),
-        rawId: credentialId.toString('base64url'),
-        type: 'public-key',
-        response: {
-          clientDataJSON: clientDataJSON.toString('base64url'),
-          attestationObject: attestationObject.toString('base64url'),
-          transports: ['internal', 'hybrid'],
-        },
-        clientExtensionResults: {},
-      };
-    },
-    assert({ challenge, origin, rpId, incrementCounter = true }) {
-      if (incrementCounter) counter += 1;
-      const rpIdHash = crypto.createHash('sha256').update(rpId).digest();
-      const flags = Buffer.from([0x05]); // UP (0x01) + UV (0x04)
-      const countBuf = Buffer.alloc(4);
-      countBuf.writeUInt32BE(counter, 0);
-      const authData = Buffer.concat([rpIdHash, flags, countBuf]);
-      const clientDataJSON = Buffer.from(
-        JSON.stringify({ type: 'webauthn.get', challenge, origin, crossOrigin: false }),
-      );
-      const clientDataHash = crypto.createHash('sha256').update(clientDataJSON).digest();
-      const signature = crypto.sign('sha256', Buffer.concat([authData, clientDataHash]), privateKey);
-      return {
-        id: credentialId.toString('base64url'),
-        rawId: credentialId.toString('base64url'),
-        type: 'public-key',
-        response: {
-          clientDataJSON: clientDataJSON.toString('base64url'),
-          authenticatorData: authData.toString('base64url'),
-          signature: signature.toString('base64url'),
-        },
-        clientExtensionResults: {},
-      };
-    },
-  };
 }
 
 test('resolveWebAuthnContext allows localhost and HTTPS *.ts.net and rejects raw IPs and HTTP *.ts.net', () => {
@@ -236,7 +133,7 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
       method: 'POST',
       url: '/api/host/passkeys/register/options',
       headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
-      body: {},
+      body: { proof: { secret: accessSecret } },
     });
     assert.equal(regOptsRes.status, 200);
     const regOpts = regOptsRes.json();
@@ -283,7 +180,7 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
       method: 'PUT',
       url: `/api/host/passkeys/${encodeURIComponent(auth.credentialIdB64)}`,
       headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
-      body: { name: 'Laptop 1Password' },
+      body: { name: 'Laptop 1Password', proof: { secret: accessSecret } },
     });
     assert.equal(renRes.status, 200);
     assert.equal(renRes.json().name, 'Laptop 1Password');
@@ -338,7 +235,8 @@ test('Full WebAuthn Passkeys lifecycle: auth guard, register, 0600 file, rename,
     const delRes = await dispatchHttp(server, {
       method: 'DELETE',
       url: `/api/host/passkeys/${encodeURIComponent(auth.credentialIdB64)}`,
-      headers: { cookie, 'x-thoughtknot-csrf': csrf },
+      headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
+      body: { proof: { secret: accessSecret } },
     });
     assert.equal(delRes.status, 200);
     assert.deepEqual(delRes.json(), {
@@ -431,4 +329,59 @@ test('UI parity and guards: / and /app ship native <dialog> passkey flows, zero 
   }
   const clientText = fs.readFileSync(path.join(WEB_DIR, 'passkey-client.js'), 'utf8');
   assert.equal(/\b(innerHTML|outerHTML|insertAdjacentHTML|eval)\s*[=(]/.test(clientText), false);
+});
+
+test('changing the passkeys asks who it is, and an answer is good for that change alone', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-pk-again-'));
+  const [vaultRoot, configDir] = [path.join(home, 'vault'), path.join(home, 'config')];
+  const { server, accessSecret } = createStudioServer({ vaultRoot, configDir, autoLockMs: 0 });
+  t.after(async () => {
+    await new Promise((done) => server.close(done));
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  let headers = { 'content-type': 'application/json' };
+  const ask = async (url, body, method = 'POST') => {
+    const res = await dispatchHttp(server, { method, url, headers, body });
+    return { status: res.status, json: res.json(), cookie: res.headers['set-cookie'] };
+  };
+  const signIn = async () => {
+    headers = { 'content-type': 'application/json' };
+    const { json, cookie } = await ask('/api/auth/login', { secret: accessSecret });
+    headers = { ...headers, cookie: String(cookie).split(';')[0], 'x-thoughtknot-csrf': json.csrf };
+  };
+  const at = '/api/host/passkeys';
+  const about = { origin: 'http://localhost:8787', rpId: 'localhost' };
+  const question = async (body) => (await ask(`${at}/again`, body)).json.again;
+  const sign = (device, { challengeId, options }) => ({
+    challengeId,
+    response: device.assert({ challenge: options.challenge, ...about }),
+  });
+  const add = async (device, proof) => {
+    const wanted = await ask(`${at}/register/options`, { proof });
+    if (wanted.status !== 200) return wanted.json.code;
+    const response = device.register({ challenge: wanted.json.options.challenge, ...about });
+    return (await ask(`${at}/register/verify`, { challengeId: wanted.json.challengeId, response })).status;
+  };
+  const [mine, second, strange] = [1, 2, 3].map(() => createVirtualP256Authenticator());
+  const mineAt = `${at}/${encodeURIComponent(mine.credentialIdB64)}`;
+
+  await signIn();
+  assert.equal(await question({ action: 'add' }), null, 'the first one can only ask for the code');
+  for (const proof of [undefined, {}, { secret: 'wrong' }]) assert.equal(await add(strange, proof), 'ask_again');
+  assert.equal(await add(mine, { secret: accessSecret }), 200);
+
+  // A passkey from the very millisecond of the sign-in counts as new, so the next sign-in has to be a later one.
+  for (const made = Date.now(); Date.now() === made;) await new Promise((done) => setTimeout(done, 1));
+  await signIn();
+  const forName = await question({ action: 'rename', id: mine.credentialIdB64, name: 'Mine' });
+  assert.equal(await add(strange, sign(mine, forName)), 'ask_again', 'an answer for a name adds nothing');
+  assert.equal((await ask(mineAt, {}, 'DELETE')).json.code, 'ask_again');
+  assert.equal((await ask(mineAt, { name: 'Theirs' }, 'PUT')).json.code, 'ask_again');
+  const again = await question({ action: 'rename', id: mine.credentialIdB64, name: 'Mine' });
+  assert.equal((await ask(mineAt, { name: 'Theirs', proof: sign(mine, again) }, 'PUT')).json.code, 'ask_again');
+  assert.equal(await add(second, sign(mine, await question({ action: 'add' }))), 200);
+  const gone = await question({ action: 'remove', id: mine.credentialIdB64 });
+  assert.equal((await ask(mineAt, { proof: sign(second, gone) }, 'DELETE')).json.code, 'ask_again', 'it is new');
+  const really = await question({ action: 'remove', id: mine.credentialIdB64 });
+  assert.equal((await ask(mineAt, { proof: sign(mine, really) }, 'DELETE')).status, 200);
 });

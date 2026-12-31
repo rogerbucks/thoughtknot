@@ -13,7 +13,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteScreenPick', {
   sameNote: 'Select items that are in the same note.',
   inWords: "This is shown in the words, so it can't be selected with others.",
-  fromArea: '"{name}" shows here because it belongs to this area, so it can\'t be grouped.',
+  fromArea: '"{name}" shows here because it belongs to this topic, so it can\'t be grouped.',
   grouped: {
     one: '{count} item is in a new group. Give it a name.',
     other: '{count} items are in a new group. Give it a name.',

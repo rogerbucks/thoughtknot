@@ -43,8 +43,8 @@ const NEXT_STATES = Object.freeze({
   repair: ['ready', 'archived', 'restoring', 'updating'],
 });
 const DURING = Object.freeze(['updating', 'restoring']);
-const COLOURS = Object.freeze(['blue', 'green', 'amber', 'purple', 'teal', 'red', 'pink', 'grey']);
-const SYMBOLS = Object.freeze(['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'leaf']);
+export const COLOURS = Object.freeze(['blue', 'green', 'amber', 'purple', 'teal', 'red', 'pink', 'grey']);
+export const SYMBOLS = Object.freeze(['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'leaf']);
 
 export { lastGoodPath, listPath };
 
@@ -208,6 +208,17 @@ export function setAsideDamagedList(app, { newAppKey = false, seen = 0 } = {}) {
 export function addToSpaceList(app, entry) {
   const list = requireSpaceList(app);
   return saveList(app, { ...list, spaces: [...list.spaces, entry] });
+}
+
+/** Changes how one workspace looks in the list: `name` (sealed), `colour` or `symbol`. Inside withListLock. */
+export function saveLook(app, code, look) {
+  const list = requireSpaceList(app);
+  const entry = findSpace(list, code);
+  const changed = { ...entry, ...look };
+  saveList(app, { ...list, spaces: list.spaces.map((one) => (one === entry ? changed : one)) });
+  const root = rootOf(entry, app.spacesRoot);
+  if (!entry.first && isRealFolder(root)) writeSpaceFile(root, changed);
+  return changed;
 }
 
 /** Use changeAccess in spaces.mjs, which also tells the databases. */

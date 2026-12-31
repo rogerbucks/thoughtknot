@@ -2,6 +2,7 @@
 // picks the bundle of that workspace (space-bundles.mjs). Off unless createStudioServer is given `spaces`.
 import crypto from 'node:crypto';
 import { Refusal } from './schema.mjs';
+import { assertNoResearch, isPrivateOnly } from './space-private-only.mjs';
 
 /** What belongs to a workspace, so it needs a code in its address. web/space-address.js has the same rule. */
 export const SPACE_ROUTE =
@@ -9,15 +10,15 @@ export const SPACE_ROUTE =
 
 /** What belongs to the whole app, so it has no code. Anything else is refused, also what is added later and not named here. */
 const APP_ROUTE =
-  /^\/api\/(?:status$|ai\/|host\/(?:check|language|settings|problems|passkeys|external-tokens)(?:\/|$))/;
+  /^\/api\/(?:status$|ai\/|host\/(?:check|language|settings|problems|passkeys|external-tokens|spaces|assistants)(?:\/|$))/;
 
-/** What works in a new workspace so far. Files and lists follow in later steps. */
+/** What works in a new workspace so far. */
 const NEW_SPACE_ROUTE =
-  /^\/api\/(?:status$|events$|core\/research\/(?!(?:files|loads)(?:\/|$))|zones\/research\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
+  /^\/api\/(?:status$|events$|core\/research\/|zones\/research\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
 
 /** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
 const NEW_SPACE_PRIVATE_ROUTE =
-  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
+  /^\/api\/(?:core\/private\/|zones\/private\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock|saved)$)/;
 
 /** The two pages, and the other ways to write their addresses. */
 const PAGES = Object.freeze({ '/': '/', '/index.html': '/', '/app': '/app', '/app/': '/app' });
@@ -62,18 +63,21 @@ export async function routeInSpace(ctx, space, route) {
   }
   const { code } = space;
   if (pathname !== '/api/status' && !SPACE_ROUTE.test(pathname)) throw new Refusal('not_found', 'Unknown API route.');
-  const answer = (parts, entry) => {
+  const answer = async (parts, entry) => {
     const isFirst = code === spaces.firstCode;
     const isBuilt =
       NEW_SPACE_ROUTE.test(pathname) || (entry.holds.includes('private') && NEW_SPACE_PRIVATE_ROUTE.test(pathname));
     if (!isFirst && !isBuilt) {
       throw new Refusal('unavailable', 'This does not work in a new workspace yet.');
     }
+    assertNoResearch(entry, ctx);
+    if (await spaces.saveFirst.hears(ctx, parts)) return undefined;
+    await spaces.saveFirst.before(ctx, parts);
     return route({
       ...ctx,
       ...parts,
       spaces: null,
-      space: { isFirst },
+      space: { isFirst, isPrivateOnly: isPrivateOnly(entry) },
       signIn: ctx.sess,
       sess: { ...ctx.sess, csrf: csrfFor(ctx.sess, code) },
     });

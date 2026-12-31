@@ -33,7 +33,7 @@ const say = wordsFor('noteOptionsPanel', {
   group: 'Group',
   look: 'Look',
   options: 'Options',
-  areaKindTag: 'By area, kind or tag, for now',
+  areaKindTag: 'By topic, kind or tag, for now',
   savedViews: 'Saved views',
   findFieldName: 'Find a field, or name a new one',
   newFieldWhat: 'New field: {name}. What kind?',

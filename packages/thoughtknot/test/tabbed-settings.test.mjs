@@ -253,8 +253,8 @@ test('tabbed Settings HTML, CSS, and safety invariants across /, /app, and MCP A
   // All 5 category tabs defined.
   for (const label of [
     'Appearance',
-    'General & Workspace',
-    'Vault, Backup & Sync',
+    'General',
+    'Workspace and backup',
     'Connectors & Endpoints',
     'Security & Secrets',
   ]) {

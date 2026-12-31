@@ -29,6 +29,8 @@ import {
   writePluginSecret,
 } from './space-keys.mjs';
 import {
+  COLOURS,
+  SYMBOLS,
   addToSpaceList,
   checkListNumber,
   findSpace,
@@ -36,17 +38,23 @@ import {
   readSpaceList,
   requireSpaceList,
   saveAccess,
+  saveLook,
   rootOf,
   startSpaceList,
 } from './space-list.mjs';
 import { holdSpace, withListLock } from './space-locks.mjs';
 import { getLatestSchemaVersion, openResearchDb } from './sqlite-engine.mjs';
+import { setWorkflow } from './workflow.mjs';
 
 const MAX_NAME = 80;
 
-export const SPACE_KINDS = Object.freeze({ client: ['research'], personal: ['research', 'private'] });
+export const SPACE_KINDS = Object.freeze({
+  client: ['research'],
+  personal: ['research', 'private'],
+  private: ['private'],
+});
 
-function cleanName(raw) {
+export function cleanName(raw) {
   const name = typeof raw === 'string' ? raw.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
   if (!name || name.length > MAX_NAME || /\p{C}/u.test(name)) {
     throw new Refusal('schema', `A workspace needs a name of 1 to ${MAX_NAME} characters.`);
@@ -124,6 +132,46 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
   });
 }
 
+function assertNewName(list, appKey, name, code = null) {
+  for (const [other, taken] of readSpaceNames(list, appKey)) {
+    if (other !== code && taken !== null && sameName(taken, name)) {
+      throw new Refusal('already_exists', 'A workspace with this name is already there.');
+    }
+  }
+}
+
+/** The same name, with a number behind it when another one has it. */
+export function freeName(list, appKey, name) {
+  const taken = [...readSpaceNames(list, appKey).values()].filter(Boolean);
+  let free = name;
+  for (let at = 2; taken.some((one) => sameName(one, free)); at += 1) free = `${name.slice(0, MAX_NAME - 8)} (${at})`;
+  return free;
+}
+
+/** Gives a workspace another name, colour or symbol. What isn't given stays. */
+export function changeLook(app, code, { name: rawName, colour, symbol }) {
+  const name = rawName === undefined ? null : cleanName(rawName);
+  if (colour !== undefined && !COLOURS.includes(colour)) throw new Refusal('schema', 'Pick one of the colours.');
+  if (symbol !== undefined && !SYMBOLS.includes(symbol)) throw new Refusal('schema', 'Pick one of the symbols.');
+  return withListLock(app.configDir, () => {
+    const list = requireSpaceList(app);
+    const appKey = requireAppKey(app.keyStore, list.appKeyId);
+    try {
+      if (name) assertNewName(list, appKey, name, code);
+      return saveLook(app, code, {
+        ...(name ? { name: sealSpaceName(appKey, code, name) } : {}),
+        ...(colour ? { colour } : {}),
+        ...(symbol ? { symbol } : {}),
+      });
+    } finally {
+      appKey.fill(0);
+    }
+  });
+}
+
+/** The workflow that a kind starts with. The user can change it at any time. */
+const STARTS_WITH = Object.freeze({ client: 'check', personal: 'straight', private: 'straight' });
+
 /** Makes a new, empty workspace. The entry in the list comes last, so one that is half made is never seen. */
 export function createSpace({ name: rawName, kind, ...app }) {
   const name = cleanName(rawName);
@@ -132,10 +180,7 @@ export function createSpace({ name: rawName, kind, ...app }) {
     const list = requireSpaceList(app);
     const appKey = requireAppKey(app.keyStore, list.appKeyId);
     try {
-      const taken = [...readSpaceNames(list, appKey).values()];
-      if (taken.some((other) => other !== null && sameName(other, name))) {
-        throw new Refusal('already_exists', 'A workspace with this name is already there.');
-      }
+      assertNewName(list, appKey, name);
       const code = newSpaceCode();
       const root = spaceRoot(app.spacesRoot, code);
       const files = spacePaths(root);
@@ -148,14 +193,17 @@ export function createSpace({ name: rawName, kind, ...app }) {
         const db = openResearchDb({ dbPath: files.research, masterKey, vaultId: code });
         try {
           writeCode(db, code);
+          setWorkflow(db, STARTS_WITH[kind]);
         } finally {
           db.close();
         }
       } finally {
         masterKey.fill(0);
       }
-      const sealed = sealSpaceName(appKey, code, name);
-      const entry = newSpaceEntry(list, { code, name: sealed, holds: [...SPACE_KINDS[kind]] });
+      const holds = [...SPACE_KINDS[kind]];
+      // The name of one with only private notes is private too (space-private-only.mjs).
+      const sealed = holds.includes('research') ? { name: sealSpaceName(appKey, code, name) } : {};
+      const entry = newSpaceEntry(list, { code, ...sealed, holds });
       entry.format = getLatestSchemaVersion();
       writeSpaceFile(root, entry);
       addToSpaceList(app, entry);

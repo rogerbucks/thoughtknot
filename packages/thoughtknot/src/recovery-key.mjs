@@ -2,6 +2,7 @@
 // Shows the Tier 2 recovery key once, and puts it into the Keychain of a new Mac.
 // The key only ever travels through the terminal itself (/dev/tty), never stdout, arguments, files or MCP.
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,9 +12,13 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { EnvKeyProvider, MacOsKeychainProvider, createResearchKeyProvider, parseHexKey } from './key-ring.mjs';
 import { resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { Refusal } from './schema.mjs';
+import { bringSpaces } from './space-bring.mjs';
+import { appKeyId, appPlaces } from './space-keys.mjs';
+import { KEY_PARTS, isPartOf, noteKeySaved, readAppKey, sayAppKey, withAppKey } from './space-recovery.mjs';
 import { openResearchDb } from './sqlite-engine.mjs';
 
-const USAGE = 'Usage: node src/recovery-key.mjs show | store  [--vault <dir>]';
+const USAGE =
+  'Usage: node src/recovery-key.mjs show | store  [--vault <dir>], show --workspaces, or bring --backups <dir>';
 
 /** Opens the terminal the person is typing in. Refuses when there is none, such as a script or a background job. */
 export function openTerminal() {
@@ -96,14 +101,68 @@ export function storeRecoveryKey({ vaultRoot, keychain, terminal }) {
   }
 }
 
+/** The other recovery key, for every workspace but the first one (space-recovery.mjs). */
+export function showWorkspacesKey({ app, terminal }) {
+  const [key, id] = withAppKey(app, (appKey) => [sayAppKey(appKey), appKeyId(appKey)]);
+  terminal.write(
+    'This is the recovery key of your workspaces. It opens every one but "My notes", and their backups.\n' +
+      'Write it on paper or save it in a password manager. Do not paste it into a chat or a note.\n',
+  );
+  if (terminal.ask('Type SHOW to see it: ') !== 'SHOW') return 'Cancelled. The key was not shown.';
+  terminal.write(`\n${key}\n\n`);
+  const number = crypto.randomInt(1, KEY_PARTS + 1);
+  const typed = terminal.ask(`Save it now. Then type part ${number} of the ${KEY_PARTS} after the W: `);
+  if (!withAppKey(app, (appKey) => isPartOf(appKey, number, typed))) {
+    return 'That is not the same, so it does not count as saved. Clear this window and try again.';
+  }
+  noteKeySaved(app, id);
+  return 'Saved. Clear this window now.';
+}
+
+/** Brings the workspaces of another Mac here from the folder with its backups (space-bring.mjs). */
+export function bringWorkspaces({ app, backupRoot, terminal }) {
+  const oldKey = readAppKey(terminal.ask('Recovery key of the workspaces (typing stays hidden): ', { hidden: true }));
+  try {
+    const lines = bringSpaces(app, { backupRoot, oldKey });
+    if (lines.length === 0) throw new Refusal('not_found', 'There are no backups of workspaces in this folder.');
+    const bad = lines.filter((one) => !one.ok && !one.isHere);
+    const good = lines.filter((one) => one.ok).length;
+    const words = [
+      `${good} of ${lines.length} workspaces were brought here. No assistant can use them until you say so.`,
+      ...lines.filter((one) => !one.ok).map(({ code, reason }) => `  ${code}: ${reason}`),
+    ].join('\n');
+    if (bad.length) throw new Refusal('unavailable', words);
+    return words;
+  } finally {
+    oldKey.fill(0);
+  }
+}
+
 export function runRecoveryKeyCli(argv, { env = process.env, homeDir = os.homedir() } = {}) {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { vault: { type: 'string' } },
+    options: {
+      vault: { type: 'string' },
+      backups: { type: 'string' },
+      workspaces: { type: 'boolean', default: false },
+    },
   });
   const command = positionals[0];
-  if (command !== 'show' && command !== 'store') throw new Refusal('schema', USAGE);
+  const isForWorkspaces = (command === 'show' && values.workspaces) || (command === 'bring' && values.backups);
+  if (!isForWorkspaces && ((command !== 'show' && command !== 'store') || values.workspaces)) {
+    throw new Refusal('schema', USAGE);
+  }
+  if (isForWorkspaces) {
+    const app = appPlaces({ homeDir, env });
+    const terminal = openTerminal();
+    try {
+      if (command === 'show') return showWorkspacesKey({ app, terminal });
+      return bringWorkspaces({ app, backupRoot: path.resolve(values.backups), terminal });
+    } finally {
+      terminal.close();
+    }
+  }
   const settings = new AppSettingsStore({ configDir: resolveConfigDir(homeDir, env), homeDir });
   const vaultRoot = path.resolve(
     values.vault || settings.getSettings().resolvedVaultRoot || resolveDefaultVaultRoot(homeDir),

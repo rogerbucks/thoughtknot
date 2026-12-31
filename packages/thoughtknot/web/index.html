@@ -46,6 +46,7 @@
     <link rel="stylesheet" href="/reminders.css" />
     <link rel="stylesheet" href="/problem-report.css" />
     <link rel="stylesheet" href="/folder-load.css" />
+    <link rel="stylesheet" href="/spaces-ui.css" />
     <link rel="stylesheet" href="/stage2-slice5.css" />
     <link rel="stylesheet" href="/stage3-search-groupings.css" />
     <link rel="stylesheet" href="/review-inbox.css" />
@@ -61,11 +62,12 @@
         <strong>ThoughtKnot</strong>
         <span class="badge" id="zone-badge">Research · Tier 2</span>
         <span class="mm-badge" id="app-version-badge" hidden></span>
+        <span id="spaceSlot"></span>
         <span id="save-sign-slot"></span>
       </div>
       <div class="host-controls" data-tk-menu>
-        <label class="sr-only" for="zone-select">Vault zone</label>
-        <select id="zone-select" aria-label="Vault zone">
+        <label class="sr-only" for="zone-select">Research or private notes</label>
+        <select id="zone-select" aria-label="Research or private notes">
           <option value="research">Research (Tier 2 · SQLCipher 4)</option>
           <option value="private">Private (Tier 1 · AES-256-GCM)</option>
         </select>
@@ -78,7 +80,7 @@
         >
           🔍 Search
         </button>
-        <input id="search-input" type="search" placeholder="Search notes, OCR, goals…" aria-label="Search vault" />
+        <input id="search-input" type="search" placeholder="Search notes, OCR, goals…" aria-label="Search notes" />
         <button id="btnHelp" type="button" class="btn-secondary" title="Help" aria-label="Help">❓ Help</button>
         <button id="btn-vault-lock" type="button" class="btn-secondary">🔒 Private Locked</button>
         <button id="btn-settings" type="button" class="btn-secondary" title="Settings (⌘, / Ctrl+,)">
@@ -91,10 +93,10 @@
     </header>
 
     <main class="workspace">
-      <aside class="sidebar" aria-label="Workspaces and search">
+      <aside class="sidebar" aria-label="Topics and search">
         <section>
           <div class="panel-head">
-            <h2>Workspaces</h2>
+            <h2>Topics</h2>
             <button id="btn-new-topic" type="button" class="btn-tiny">+ New</button>
           </div>
           <ul id="topic-list" class="nav-list"></ul>

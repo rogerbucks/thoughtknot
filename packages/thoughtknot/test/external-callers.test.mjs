@@ -169,7 +169,7 @@ test('a new token reads its own workspace and nothing else, until it is taken ba
   changeAccess(app, (list) => withSpaceGiven(list, id, code));
   assert.match(await find(token, 'heron'), /n-heron/);
   assert.doesNotMatch(await find(token, 'pelican'), /n-pelican/);
-  assert.match((await call(token, 'thoughtknot_propose_note', NOTE)).text, /only be read/);
+  assert.match((await call(token, 'thoughtknot_propose_note', NOTE)).text, /needs the user's OK/);
   assert.match((await call(token, 'thoughtknot_get', { collection: 'contracts', id: 'x' })).text, /can't do that/);
 
   // Its workspace is closed and opened again, and the tools don't keep the closed one.

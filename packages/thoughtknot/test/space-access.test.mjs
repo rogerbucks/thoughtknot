@@ -8,6 +8,7 @@ import test from 'node:test';
 import { EnvKeyProvider } from '../src/key-ring.mjs';
 import {
   findConnection,
+  hasOkay,
   requireSpaceFor,
   spacesFor,
   withConnectionOn,
@@ -15,6 +16,7 @@ import {
   withLevel,
   withLevelsOf,
   withNewConnection,
+  withOkay,
   withSpaceGiven,
   withSpaceTaken,
   withoutConnection,
@@ -191,4 +193,14 @@ test('a busy database does not undo or stop a change of access', (t) => {
   changeAccess({ ...app, db: asBusy }, (now) => withLevelsOf(now, a, ['secure']));
   assert.deepEqual(list().spaces.find((one) => one.code === a).levels, ['secure']);
   change((now) => withLevelsOf(now, a, ['trusted']));
+});
+
+test('an OK for one hour ends when the user changes how far they trust the assistant', () => {
+  const code = 'aaaaaaaaaaa1';
+  const spaces = [{ code, levels: ['trusted', 'untrusted'], state: 'ready', holds: ['research'], jobs: {} }];
+  const about = { kind: 'plugin', name: 'Antigravity', level: 'trusted', scope: { topics: ['workspace-main'] } };
+  const { list, connection } = withNewConnection({ connections: [], spaces }, about);
+  const allowed = withOkay(withSpaceGiven(list, connection.id, code), connection.id, { code, jobs: ['write'] });
+  assert.equal(hasOkay(allowed.connections[0], code, 'write'), true);
+  assert.equal(hasOkay(withLevel(allowed, connection.id, 'trusted').connections[0], code, 'write'), false);
 });

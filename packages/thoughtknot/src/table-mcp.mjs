@@ -48,7 +48,7 @@ export const TABLE_MCP_TOOLS = Object.freeze([
           items: { type: 'array', items: { type: ['string', 'number', 'boolean', 'null'] } },
         },
         into: { type: 'string', description: 'Id of a note that holds others, to put the table in.' },
-        topic: { type: 'string', description: 'Research area, when it goes in no note.' },
+        topic: { type: 'string', description: 'Topic, when it goes in no note.' },
         another: { type: 'boolean', description: 'Make it although there is a table with a name like it.' },
       },
     },

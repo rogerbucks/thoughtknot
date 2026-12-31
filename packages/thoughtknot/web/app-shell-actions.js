@@ -13,6 +13,7 @@ import { lessAction, startLess } from './less-on-screen.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
+import { startSpaces } from './spaces-ui.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
 import { GROUPS } from './common-words.js';
@@ -26,7 +27,7 @@ const say = wordsFor('appShellActions', {
   light: 'Light',
   dark: 'Dark',
   sameDevice: 'The same as this device',
-  researchArea: 'Research area',
+  researchArea: 'Topic',
   topicChangeSwitch: 'topic change switch',
   findScreen: 'Find on this screen',
   searchFilterPage: 'search filter page words',
@@ -330,8 +331,10 @@ export function startShell(host, list = appActions) {
   const readKey = async (zone) => (await host.api(`/api/core/${zone}/typing-key`)).key;
   const typing = (zone) => createKeptTyping({ readKey }).all(zone);
   const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones, typing });
+  const spaces = startSpaces({ doc, api: host.api, setStatus, saving: host.saving });
   const copyAll = createExportAll({ doc, api: host.api });
   list.set('shell', [
+    ...(spaces ? [spaces.action] : []),
     ...remind,
     ...own,
     folderLoad.action,

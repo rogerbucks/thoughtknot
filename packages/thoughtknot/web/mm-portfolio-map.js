@@ -21,7 +21,7 @@
     inspectGoal: 'Inspect goal {title}',
     openActions: 'Open Actions ({count})',
     actionsOpenDecisions: '{actions} actions · {decisions} open decisions',
-    workspacesThreads: 'Workspaces & Threads',
+    workspacesThreads: 'Topics & threads',
     pinnedHubsActive: '{hubs} pinned hubs · {threads} active threads',
     localRuntimeSpend: 'Local Runtime & Spend',
     runtimeSpend: '{amount}/mo · runtime {status}',

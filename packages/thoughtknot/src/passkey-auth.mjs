@@ -8,6 +8,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
+import { askAgain, requireAgain } from './ask-again.mjs';
 import { decodeRouteParam } from './core-security.mjs';
 import { MAX_CHALLENGES, createLoginRateLimiter, sweepAndCapMap } from './http-guards.mjs';
 import {
@@ -86,7 +87,8 @@ export class PasskeyAuthService {
     };
   }
 
-  async createLoginOptions(req) {
+  /** `kind` keeps an answer to one question from being used for another. */
+  async createLoginOptions(req, kind = 'login') {
     const ctx = resolveWebAuthnContext(req);
     if (!ctx.supported) throw new Refusal('schema', ctx.reason);
     const options = await generateAuthenticationOptions({
@@ -99,13 +101,13 @@ export class PasskeyAuthService {
       expectedOrigin: ctx.origin,
       expectedRpId: ctx.rpId,
       expectedUserVerification: 'required',
-      kind: 'login',
+      kind,
     });
     return { challengeId, options };
   }
 
-  async verifyLogin({ challengeId, response }) {
-    const stored = this._consumeChallenge(challengeId, 'login');
+  async verifyLogin({ challengeId, response }, kind = 'login') {
+    const stored = this._consumeChallenge(challengeId, kind);
     if (!isPlainObject(response) || typeof response.id !== 'string' || !response.id) {
       throw new Refusal('schema', 'Invalid passkey authentication response.');
     }
@@ -132,7 +134,7 @@ export class PasskeyAuthService {
     if (!verification.verified) throw new Refusal('auth', 'Passkey verification failed.');
     this.store.recordUse(cred.id, verification.authenticationInfo.newCounter);
     this._optionsLimiter.reset();
-    return { verified: true, credentialId: cred.id };
+    return { verified: true, credentialId: cred.id, registeredAt: cred.registeredAt };
   }
 
   async createRegistrationOptions(req) {
@@ -259,13 +261,28 @@ export async function handlePublicPasskeyRoutes({ req, res, method, pathname, pa
   return false;
 }
 
-export async function handleHostPasskeyRoutes({ req, res, method, pathname, passkeyAuth, sessions }) {
+/** What the user is asked for when they change their passkeys. An answer is good for this change alone. */
+const changeOf = (action, id = null, name = null) => JSON.stringify(['passkeys', action, id, name]);
+
+/**
+ * A passkey stays when the sign-in ends, so whoever finds an open window must not add, name or remove one. Each change
+ * asks for a passkey that was there before, or for the access code, and the first one for the code.
+ */
+export async function handleHostPasskeyRoutes(ctx) {
+  const { req, res, method, pathname, passkeyAuth, sessions } = ctx;
   if (!passkeyAuth || !pathname.startsWith('/api/host/passkeys')) return false;
   if (method === 'GET' && pathname === '/api/host/passkeys') {
     sendJson(res, 200, passkeyAuth.listCredentials(req));
     return true;
   }
+  if (method === 'POST' && pathname === '/api/host/passkeys/again') {
+    const { action, id, name } = await readJsonBody(req);
+    sendJson(res, 200, { again: await askAgain(ctx, changeOf(action, id, name)) });
+    return true;
+  }
   if (method === 'POST' && pathname === '/api/host/passkeys/register/options') {
+    const { proof } = await readJsonBody(req);
+    await requireAgain(ctx, changeOf('add'), proof);
     sendJson(res, 200, await passkeyAuth.createRegistrationOptions(req));
     return true;
   }
@@ -282,11 +299,14 @@ export async function handleHostPasskeyRoutes({ req, res, method, pathname, pass
   if (idMatch) {
     const id = decodeRouteParam(idMatch[1]);
     if (method === 'PUT') {
-      const body = await readJsonBody(req);
-      sendJson(res, 200, passkeyAuth.renameCredential(id, body.name));
+      const { name, proof } = await readJsonBody(req);
+      await requireAgain(ctx, changeOf('rename', id, name), proof);
+      sendJson(res, 200, passkeyAuth.renameCredential(id, name));
       return true;
     }
     if (method === 'DELETE') {
+      const { proof } = await readJsonBody(req);
+      await requireAgain(ctx, changeOf('remove', id), proof);
       const result = passkeyAuth.deleteCredential(req, id);
       sessions?.clear();
       sendJson(res, 200, result);

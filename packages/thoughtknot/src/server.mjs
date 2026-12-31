@@ -49,6 +49,7 @@ import { broadcasterTo } from './space-bundle.mjs';
 import { ClosedSpaces, SpaceBundles } from './space-bundles.mjs';
 import { SPACES_ON } from './space-files.mjs';
 import { appPlaces } from './space-keys.mjs';
+import { handleSpaceScreens } from './space-screens.mjs';
 import { hasListOrTraces } from './space-traces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
@@ -104,6 +105,7 @@ function requireSession(req, method, sessions, spaceCode) {
 
 const routeSignedIn = asOwner(async (ctx) => {
   if (await handleProblemRoutes(ctx)) return;
+  if (await handleSpaceScreens(ctx)) return;
   if (await handleHostRoutes(ctx)) return;
   if (await handleExternalTokenHostRoutes(ctx)) return;
   if (await handleSetupRoutes(ctx)) return;

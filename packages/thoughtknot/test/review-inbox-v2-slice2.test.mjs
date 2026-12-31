@@ -151,7 +151,7 @@ test('Review Inbox v2 Slice 2: Clustered Queue lanes, grouping axes, and max-2 a
   const defaultGroups = findAll(defaultTree, (n) => n.className === 'tk-pub-card mm-rv-group');
   assert.deepEqual(
     defaultGroups.map((g) => g.children[0].children[0].textContent.replace(/\s*\(\d+\)$/, '')),
-    ['⚠ Conflicts & Checks', '🔥 Urgent', '🎯 Goal / Area', '📦 Routine Bundles'],
+    ['⚠ Conflicts & Checks', '🔥 Urgent', '🎯 Goal / topic', '📦 Routine Bundles'],
   );
   // Max 2 auto-expanded on load: Conflicts & Checks + Urgent
   assert.deepEqual(
