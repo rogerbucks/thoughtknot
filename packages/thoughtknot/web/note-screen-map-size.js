@@ -80,7 +80,10 @@ export function mapSizeAt(ctx, { it, from }, ev) {
   const isPulled = !ev.ctrlKey && !ev.metaKey && optionsOf(ctx, it.what.from).magnets;
   const { box, lines } = isPulled ? pullSize(want, others, NEAR / scale) : { box: want, lines: [] };
   drawLines(ctx, { lines, body: it.body, zoom: scale });
-  return { w: round(box.r - l), ...(isSmall(it.el) ? {} : { h: round(box.b - t), fit: null }) };
+  // One that is only made wider still fits its contents.
+  const isHigher = Math.abs(ev.clientY - from.y) > NEAR && !isSmall(it.el);
+  const isWider = Math.abs(ev.clientX - from.x) > NEAR;
+  return { ...(isWider ? { w: round(box.r - l) } : {}), ...(isHigher ? { h: round(box.b - t), fit: null } : {}) };
 }
 
 /** One step wider, narrower, higher or lower. */

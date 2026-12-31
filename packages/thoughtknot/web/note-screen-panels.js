@@ -160,17 +160,20 @@ export function renderMoreTop(ctx, body, view) {
   };
   toggle('more-ink-here', 'Show drawings in this note', here, flip, unseen);
 
-  const zoom = mk(doc, 'div', 'tk-nm-seg tk-nm-zoom');
+  const zoom = mk(doc, 'div', 'tk-nm-seg');
   zoom.setAttribute('role', 'group');
   zoom.setAttribute('aria-label', 'Zoom');
   for (const [key, label, name] of [
     ['zoomOut', '−', 'Zoom out'],
-    ['zoomPct', '100%', 'Zoom to 100%'],
+    ['zoomPct', nav?.buttons.zoomPct.textContent, 'Zoom options'],
     ['zoomIn', '+', 'Zoom in'],
-    ['fit', 'Fit', 'Fit it all in'],
+    ['fit', 'Fit', 'Fit everything'],
     ['fullscreen', '⤢', 'Full screen'],
   ]) {
-    const press = () => nav?.buttons[key].onclick?.({ stopPropagation() {} });
+    const press = () =>
+      key === 'zoomPct'
+        ? ctx.screen.panels.open('zoom', ctx.screen.moreButton())
+        : nav?.buttons[key].onclick?.({ stopPropagation() {} });
     // Full screen closes this menu, so the next Escape leaves full screen.
     const b = menuRow(doc, { key: `more-${key}`, label, run: () => (key === 'fullscreen' ? run(press) : press()) });
     b.setAttribute('aria-label', name);

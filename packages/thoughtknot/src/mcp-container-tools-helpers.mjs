@@ -125,7 +125,7 @@ function logAiRev(db, { txId, entryKind, recordRev, tableName, recordId, op, dif
   });
 }
 
-/** How big an item is, and where it is on a map, stays as the user set it when an assistant sends the item again. */
+/** An assistant that sends an item again without a size or a place on the map leaves those as the user set them. */
 function keepSize(existing, prevProps, item) {
   if (!existing) return item;
   const spot = Object.fromEntries(['x', 'y', 'w', 'h'].map((key) => [key, item[key] ?? existing[key]]));

@@ -222,6 +222,13 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* Two fingers zoom the note, and not the whole app. */
+  touch-action: pan-x pan-y;
+}
+
+.tk-note-screen.is-panning .tk-note-scroll,
+.tk-note-screen.is-panning .tk-note-scroll * {
+  cursor: grabbing;
 }
 
 .tk-nm:focus,
@@ -1078,7 +1085,10 @@
   }
 
   .tk-note-tools,
-  .tk-note-zoom,
+  /* The buttons only show while there is a zoom to end. The others are in Tools. */
+  .tk-note-screen:not(.is-note-zoomed) .tk-note-zoom,
+  .tk-note-zoom .tk-cnav-fs,
+  .tk-note-zoom .tk-cnav-info,
   .tk-note-floats,
   .tk-note-path,
   .tk-only-wide,
@@ -1088,6 +1098,16 @@
 
   .tk-only-phone {
     display: block;
+  }
+
+  .tk-note-zoom {
+    left: 10px;
+    bottom: 84px;
+  }
+
+  .tk-note-zoom .tk-cnav-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .tk-note-sub {
