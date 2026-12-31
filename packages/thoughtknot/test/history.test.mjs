@@ -76,6 +76,16 @@ test('what the window beside an assistant saved is told apart from what the user
   await v.tool('thoughtknot_app_delete', { collection: 'items', id: 'tulips', window_pass });
   const [gone] = listHistory(v.db, {}).changes;
   assert.deepEqual([gone.by, gone.label], ['window', 'Deleted "Tulips"']);
+  const task = { id: 'dig', title: 'Dig', topic: 'garden', status: 'todo' };
+  const saveTask = (record, how) => v.rpc('tools/call', { name: 'thoughtknot_app_save', arguments: { collection: 'schedule', record, window_pass } }, how); // prettier-ignore
+  const byFor = (label) => listHistory(v.db, {}).changes.find((one) => one.label === label)?.by;
+  const made = await saveTask(task);
+  assert.ok(!made.result?.isError && !made.error, JSON.stringify(made));
+  assert.equal(byFor('Added "Dig"'), 'window');
+  await v.tool('thoughtknot_app_delete', { collection: 'schedule', id: 'dig', expectedEtag: 'rev:1', window_pass });
+  assert.equal(byFor('Deleted "Dig"'), 'window');
+  await saveTask({ ...task, id: 'sow', title: 'Sow' }, { isSignedIn: true });
+  assert.equal(byFor('Added "Sow"'), 'me');
   await v.ask('PATCH', '/nodes/roses', { expected_rev: 1, patch: { title: 'Red' } }, { window_pass });
   assert.equal(newest(), 'window');
   assert.ok(listHistory(v.db, { by: 'me' }).changes.every((one) => one.by === 'me'));
