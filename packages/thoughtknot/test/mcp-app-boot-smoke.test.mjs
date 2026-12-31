@@ -885,7 +885,14 @@ test('browser app: a note pressed in Research opens in the note screen, and Back
   });
   const { byId, state, calls, workspace } = await bootWebApp(indexHtml, answer);
   const opened = [];
-  Object.assign(workspace, { focusContainer: (...args) => opened.push(args), load: async () => {}, forgetWay() {} });
+  let ended = 0;
+  Object.assign(workspace, {
+    focusContainer: (...args) => opened.push(args),
+    load: async () => {},
+    forgetWay() {},
+    // While the notes are still in sight.
+    stopDrawing: () => (ended += byId.get('stage2-wrap').hidden ? 0 : 1),
+  });
   const research = byId.get('research-wrap');
   Object.assign(byId.get('btn-view-research'), { textContent: '🔬 Research' }).click();
   research.scrollTo = ({ top }) => (research.wentTo = top);
@@ -896,6 +903,7 @@ test('browser app: a note pressed in Research opens in the note screen, and Back
   assert.equal(Boolean(state.isRecordPage), false);
   from.run();
   assert.deepEqual([state.surface, research.wentTo], ['research', 320]);
+  assert.equal(ended, 1, 'the pen is put away when the notes are left');
 
   await calls.openRecord('questions', { id: 'q1', question: 'Which tomato?' });
   assert.deepEqual([opened.length, state.isRecordPage, byId.get('btn-record-back').hidden], [1, true, false]);
