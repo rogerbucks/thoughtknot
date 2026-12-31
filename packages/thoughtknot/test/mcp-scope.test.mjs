@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { HIDDEN } from '../src/embed-privacy.mjs';
+import { writeEmbed } from '../web/note-embed-line.js';
 import {
   EXTERNAL_DEFAULT_COLLECTIONS,
   EXTERNAL_HARD_BLOCKED_COLLECTIONS,
@@ -1039,4 +1041,35 @@ test('external-research --allow-create-topics enforces prefixed topic isolation,
     handler.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('external-research is told only that something is hidden where a text shows a note of another topic', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-scope-embed-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const keyHex = makeKeyHex();
+  const vaultRoot = path.join(dir, 'vault');
+  const vaultId = seedEncryptedVault(vaultRoot, keyHex);
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot, ownerRole: 'mcp', keyHex });
+  const store = new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs: 0, disablePrivate: true });
+  const line = (id) => writeEmbed({ id, as: 'chart' });
+  const note = `${line('note-a1')}\n\n${line('note-b1')}`;
+  const record = { id: 'note-a9', topic: 'topic-a', kind: 'note', name: 'Shows two', note, rev: 1 };
+  store.save({ zone: ZONE, collection: 'items', id: 'note-a9', record, source: 'host' });
+  store.close();
+  coordinator.close();
+  const scope = resolveMcpScope({
+    profile: 'external-research',
+    topics: 'topic-a',
+    vaultRoot,
+    expectVaultId: vaultId,
+    clientId: 'ext-embed',
+  });
+  const handler = createStudioMcpHandler({ scope, researchKeyHex: keyHex, configPath: path.join(dir, 'none.json') });
+  t.after(() => handler.close());
+  const params = { name: 'thoughtknot_get', arguments: { collection: 'items', id: 'note-a9' } };
+  const answer = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+  const text = JSON.stringify(answer);
+  assert.ok(text.includes(line('note-a1')));
+  assert.ok(text.includes(HIDDEN));
+  assert.doesNotMatch(text, /note-b1/);
 });

@@ -1,6 +1,7 @@
 // Full-text search over the vault's collections, for the app's search box and the AI tools.
 import { gather, keepWanted, oneByOne, picksPieces } from '../web/whats-listed.js';
 import { maybePiece, readHolders } from './core-repo-listed.mjs';
+import { plainSnippet, showsPlaces } from './embed-privacy.mjs';
 import { rowCollection, sanitizeFts } from './sqlite-vault-helpers.mjs';
 
 const COLLECTION =
@@ -88,7 +89,7 @@ export function searchVault(
     ...nameOf(node),
     topic: node.topic,
     status: node.trust_status || 'not checked',
-    snippet: match._snippet || '',
+    snippet: showsPlaces(match.content_json) ? plainSnippet(match.content_json, rawQuery) : match._snippet || '',
     rank: match._rank,
   });
   const notesOf = new Map();
