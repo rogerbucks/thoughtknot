@@ -248,3 +248,59 @@ test('the lines of the selected item stand out, and each item says what it links
   assert.equal(fx.has('tk-net-one').length, 64);
   assert.match(words('peas'), /and 57 others\.$/);
 });
+
+test('a two-way link and one that goes no way are told in words, and several make one line with all arrows', async (t) => {
+  const fx = await openIn(t, 'network', { links: [] });
+  const link = (from_id, to_id, direction_mode, kind) => fx.repo.createEdge({ from_id, to_id, kind, direction_mode });
+  link('peas', 'beans', 'bidirectional', 'relates_to');
+  link('peas', 'beans', 'directed', 'supports');
+  link('corn', 'jobs', 'undirected', 'relates_to');
+  await fx.reload();
+  const words = (id) => fx.has('tk-net-one').find((el) => fx.all(el).includes(fx.mini(id))).children[1]._text;
+  assert.equal(words('peas'), 'Links to beans. Linked from beans.');
+  assert.equal(words('beans'), 'Links to peas. Linked from peas.');
+  assert.deepEqual([words('corn'), words('jobs')], ['Linked with jobs.', 'Linked with corn.']);
+  const lines = fx.has('tk-links').flatMap((svg) => svg.children);
+  const heads = lines.map(({ children }) => (children[1]?.getAttribute('d').match(/M/g) ?? []).length);
+  assert.deepEqual(heads.toSorted(), [0, 2]);
+});
+
+test('a part branches off its whole, and linked items that are not linked to the middle are named so', async (t) => {
+  const fx = await openIn(t, 'mind', { links: ['beans corn'] });
+  fx.repo.createEdge({ from_id: 'jobs', to_id: 'peas', kind: 'part_of' });
+  await fx.reload();
+  const under = fx.has('tk-tree-line').find((el) => fx.all(el).includes(fx.mini('peas'))).parentNode;
+  assert.ok(fx.all(under).includes(fx.mini('jobs')), 'jobs is under peas');
+  await fx.menu('peas', 'item-links-middle');
+  assert.equal(
+    fx.byKey('mind-loose-garden')._text || fx.byKey('mind-loose-garden').getAttribute('aria-label'),
+    'Hide 3 that are not linked to it',
+  );
+});
+
+test('an item that was added or gone to shows, whatever is hidden, folded or further out', async (t) => {
+  const fx = await openIn(t, 'mind');
+  const { local } = fx.ws.inner();
+  const goTo = async (id) => {
+    local.newItems.clear();
+    local.lookFor.set('garden', id);
+    await fx.reload();
+  };
+  await fx.menu('peas', 'item-links-middle');
+  await fx.press('mind-loose-garden');
+  await fx.press('mind-far-1-garden');
+  await rest();
+  assert.deepEqual([fx.ids('tk-loose'), fx.mini('corn')], [[], undefined]);
+  await goTo('jobs');
+  assert.deepEqual(fx.ids('tk-loose'), ['jobs']);
+  await goTo('corn');
+  assert.ok(fx.mini('corn'));
+  assert.deepEqual(fx.ids('tk-loose'), []);
+  assert.equal(fx.options().far, 1, 'what the note keeps is as it was');
+  const [fold] = fx.has('tk-tree-fold');
+  await fx.click(fold);
+  await rest();
+  assert.equal(fx.mini('corn'), undefined);
+  await goTo('corn');
+  assert.ok(fx.mini('corn'), 'its branch is open again');
+});

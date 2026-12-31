@@ -97,7 +97,8 @@ function tray(doc, items, how) {
   return box;
 }
 
-function noField(doc, { onAddField }) {
+/** What says that there is no date to go by, with the way to add one. */
+export function noField(doc, { onAddField }) {
   const box = mk(doc, 'div', 'tk-dates-none');
   box.append(mk(doc, 'p', '', say('noField')));
   if (onAddField) box.append(button(doc, { key: 'dates-add', text: say('add'), run: onAddField }));

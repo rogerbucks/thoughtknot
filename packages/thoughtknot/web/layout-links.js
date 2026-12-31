@@ -20,6 +20,7 @@ const say = wordsFor('layout-links', {
   alone: 'Not linked to anything here: {count}',
   to: 'Links to {names}.',
   from: 'Linked from {names}.',
+  beside: 'Linked with {names}.',
   more: { one: '{count} other', other: '{count} others' },
   none: 'Nothing is linked here yet. Drag an item onto another one to link the two.',
   noneHere: 'Nothing is linked here yet.',
@@ -144,8 +145,8 @@ const listed = (nodes) => {
 };
 
 /**
- * A network. `ring` are the linked items, each `{ node, placement, to, from }` with the items that it links to and that
- * link to it. A line has the numbers of its two items in the ring, and which of its ends have an arrow.
+ * A network. `ring` are the linked items, each `{ node, placement, to, from, beside }` with the items that it links to,
+ * that link to it, and that it has a link with that goes no way. A line has the numbers of its two items in the ring, and which of its ends have an arrow.
  */
 export function renderNetworkLayout(doc, { ring, lines, loose }, { callbacks }) {
   const wrap = mk(doc, 'div', 'tk-linked tk-net');
@@ -166,6 +167,7 @@ export function renderNetworkLayout(doc, { ring, lines, loose }, { callbacks }) 
       const words = [
         item.to.length > 0 ? say('to', { names: listed(item.to) }) : '',
         item.from.length > 0 ? say('from', { names: listed(item.from) }) : '',
+        item.beside.length > 0 ? say('beside', { names: listed(item.beside) }) : '',
       ];
       const { slot, el } = renderMini(doc, item, { callbacks });
       el.title = nameOf(item.node);
