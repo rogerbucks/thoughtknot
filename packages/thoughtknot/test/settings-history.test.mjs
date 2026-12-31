@@ -91,8 +91,12 @@ test('the language, the reminders and the way of working are put back in the sam
   setWorkflow(app.coordinator.researchDb, 'check');
   const [way] = await app.list();
   assert.deepEqual(said(way), [['When changes by assistants show', 'Straight away', 'After I check']]);
-  await app.back(way.step);
-  assert.equal(readWorkflow(app.coordinator.researchDb), 'straight');
+  // Less strict is for the window that asks who it is.
+  await Promise.resolve(app.back(way.step)).catch(() => {});
+  assert.equal(readWorkflow(app.coordinator.researchDb), 'check');
+  setWorkflow(app.coordinator.researchDb, 'straight');
+  await app.back((await app.list())[0].step);
+  assert.equal(readWorkflow(app.coordinator.researchDb), 'check');
 });
 
 test('one press in History puts the old setting back, and says why when it can not', async (t) => {

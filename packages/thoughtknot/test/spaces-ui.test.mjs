@@ -5,6 +5,7 @@ import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import { showSpaceName, spaceTag } from '../web/space-name.js';
 import { keepPrivateIn } from '../web/private-lock.js';
+import { copyRowFor } from '../web/spaces-copy.js';
 import { createSpaces, lineOf } from '../web/spaces-ui.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -33,6 +34,7 @@ async function opened({
   made = {},
   more = {},
   onPost = () => {},
+  copies = null,
 } = {}) {
   const doc = makeFakeDoc();
   const { createElement } = doc;
@@ -46,7 +48,7 @@ async function opened({
     return el;
   };
   doc.body = doc.createElement('body');
-  doc.defaultView.location = { pathname: `/s/${HERE}/app`, href: 'http://localhost/now' };
+  doc.defaultView.location = { pathname: `/s/${HERE}/app`, href: 'http://localhost/now', origin: 'http://localhost' };
   const [asked, went] = [[], []];
   const answer = { isOn: true, spaces, looks: { colours: ['blue', 'red'], symbols: ['circle', 'star'] }, ...more };
   const api = async (url, { body } = {}) => {
@@ -54,6 +56,7 @@ async function opened({
     if (key && /\/(key|key\/saved|mend)$/.test(url)) return key(url.split('/spaces')[1], body, answer);
     if (body) asked.push([url, body]);
     if (body) onPost(doc);
+    if (copies && url.includes('/copies')) return copies(url.split('/copies')[1], body);
     if (!body && url.endsWith('/workflow')) return { workflow: 'check' };
     if (fail && body) throw new Error(fail);
     if (url.endsWith('/backups')) {
@@ -208,20 +211,25 @@ test('going back to a backup asks first, and only the first workspace has no suc
 });
 
 /** The window with one assistant, and an app that wants to know who it is when an assistant gets more. */
-async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE] } = {}) {
+async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE], olds = [] } = {}) {
   const jobs = Object.fromEntries(
     ['write', 'tables', 'finance', 'upkeep'].map((job) => [job, { now: 'ask', most: 'yes' }]),
   );
   const one = { id: 'con-1', kind: 'plugin', name: 'Antigravity', level: 'trusted', isOn: true, spaces: given, jobs };
   const view = { assistants: [one], accepts: { [HERE]: ['trusted'], [THERE]: accepts }, asks };
+  view.fromBefore = { code: HERE, tokens: olds };
   const sent = [];
   const assistants = (url, body) => {
     if (url.includes('/topics/')) return { topics: [{ id: 'workspace-main', title: null }] };
     if (!body) return view;
     sent.push([url.replace('/api/host/assistants', ''), body]);
-    return body.isQuestion ? { again: null, isNeeded: !/take|off|refuse/.test(url) } : view;
+    if (body.proof?.secret === 'a slip')
+      throw Object.assign(new Error('That is not the access code.'), { code: 'ask_again' });
+    return body.isQuestion
+      ? { again: null, isNeeded: !/take|off|refuse|say/.test(url) }
+      : { ...view, secret: 'made-up' };
   };
-  const spaces = [line(HERE, 'My notes', { asks: asks.length }), line(THERE, 'Client A')];
+  const spaces = [line(HERE, 'My notes', { asks: asks.length + olds.length }), line(THERE, 'Client A')];
   return { ...(await opened({ spaces, assistants })), sent };
 }
 
@@ -242,6 +250,9 @@ test('letting an assistant in asks who it is, says what it means, and stopping c
   );
   await press('Let it in: Antigravity');
   await press('Let it in');
+  field(0).value = 'a slip';
+  await submit();
+  assert.match(read(), /Is it you\?.*not the access code/);
   field(0).value = 'my code';
   await submit();
   const about = { code: THERE, isAccepted: true };
@@ -254,7 +265,7 @@ test('a new outside assistant opens the workspace to strangers only after the sc
     [['trusted'], true],
     [['trusted', 'untrusted'], false],
   ]) {
-    const { press, submit, field, sent, dialog } = await withAssistants({ accepts });
+    const { press, submit, field, sent, dialog, read } = await withAssistants({ accepts });
     await press('Change Client A');
     await press('Assistants');
     await press('New outside assistant');
@@ -262,8 +273,39 @@ test('a new outside assistant opens the workspace to strangers only after the sc
     const told = dialog.querySelectorAll('p').find((one) => /lets in one that you don't/.test(one.textContent));
     assert.equal(told.hidden, !isTold);
     await submit();
+    assert.equal(sent.length, 0, 'the user picks what it may read');
+    dialog.querySelectorAll('input').find((one) => one.type === 'checkbox').checked = true;
+    await submit();
     assert.equal(sent.at(-1)[1].isAccepted, isTold ? true : undefined);
+    await press('Back');
+    assert.equal(field(0).value, 'Reader', 'what was filled in is still there');
+    await submit();
+    field(0).value = 'my code';
+    await submit();
+    assert.match(read(), /with this address and key/);
+    const values = dialog.querySelectorAll('input').map((one) => one.value);
+    assert.deepEqual(values, ['http://localhost/mcp/external', 'made-up']);
+    let isStopped = false;
+    dialog.dispatch('cancel', { preventDefault: () => (isStopped = true) });
+    assert.ok(isStopped, 'Escape does not lose the key');
+    await press('I have copied it');
+    assert.match(read(), /Assistants in Client A/);
   }
+});
+
+test('what an assistant may do is saved with a button, and the screen says where it counts', async () => {
+  const { press, submit, read, sent, dialog } = await withAssistants({ spaces: [HERE, THERE] });
+  await press('Change Client A');
+  await press('Assistants');
+  await press('Change Antigravity');
+  assert.match(read(), /counts in every workspace that it can use: My notes and Client A.*Turn off everywhere/);
+  await submit();
+  assert.deepEqual(sent, [], 'nothing was changed');
+  const selects = dialog.querySelectorAll('select');
+  [selects[0].value, selects[2].value] = ['yes', 'no'];
+  await submit();
+  const answers = { write: 'yes', finance: 'no' };
+  assert.deepEqual(sent, [['/con-1/jobs', { answers, isQuestion: true }]]);
 });
 
 test('what an assistant asks is a card at the top, and saying no needs no code', async () => {
@@ -281,7 +323,8 @@ test('what an assistant asks is a card at the top, and saying no needs no code',
 test('each line says what matters most about its workspace', () => {
   const goodAt = '2027-01-01T00:00:00Z';
   const say = (more) => lineOf(line(THERE, 'x', more), HERE);
-  assert.equal(say({ state: 'repair', backup: { ok: true, goodAt } }), 'Busy, or needs repair');
+  assert.equal(say({ state: 'repair', backup: { ok: true, goodAt } }), 'Needs repair');
+  assert.match(say({ state: 'updating' }), /^Busy/);
   assert.equal(say({ backup: { ok: false, goodAt } }), 'The last backup did not work');
   assert.match(say({ backup: { ok: true, goodAt, missingFiles: 2 } }), /some files were left out/);
   assert.match(say({ backup: { ok: true, goodAt } }), /^Backed up /);
@@ -302,9 +345,14 @@ test('the recovery key is on the screen for a moment, and saved once a part of i
   await press('Save the key');
   await tick();
   assert.ok(read().includes(shown), read());
-  t.mock.timers.tick(60_000);
+  t.mock.timers.tick(45_000);
+  assert.match(read(), /goes away in 20 seconds/);
+  await press('One more minute');
+  t.mock.timers.tick(45_000);
+  assert.ok(read().includes(shown));
+  t.mock.timers.tick(15_000);
   assert.equal(read().includes(shown), false);
-  assert.match(read(), /Type part 2 of the 8/);
+  assert.match(read(), /Type part 2 of the key.*off the screen now/);
   await press('Show it again');
   await tick();
   assert.ok(read().includes(shown));
@@ -341,12 +389,15 @@ test('a list that needs repair says so in the top bar, and has one thing to do',
   const three = await opened(about('app-key'));
   await three.press("I don't have it");
   await three.press('Go on without it');
+  assert.match(three.read(), /The others wait for their old recovery key/);
   assert.deepEqual(sent, [
     ['/mend', {}],
     ['/mend', { key: 'W-1' }],
     ['/mend', { isNewKey: true }],
   ]);
-  assert.match((await opened(about('place'))).read(), /Look at the folder/);
+  const four = await opened(about('place'));
+  await four.press('Look again');
+  assert.match(four.read(), /Look at the folder.*still needs repair/);
 });
 
 test('when changes by assistants show is one choice for each workspace', async () => {
@@ -358,7 +409,11 @@ test('when changes by assistants show is one choice for each workspace', async (
   Object.assign(field(0), { checked: true });
   Object.assign(field(1), { checked: false });
   await submit();
-  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/workflow`, { workflow: 'straight' }]]);
+  const at = `/api/host/spaces/${THERE}/workflow`;
+  assert.deepEqual(asked, [
+    [at, { workflow: 'straight', isQuestion: true }],
+    [at, { workflow: 'straight' }],
+  ]);
   assert.match(read(), /What waits already keeps waiting/);
 });
 
@@ -374,4 +429,145 @@ test('the name stands beside a title only when there is more than one, and follo
   assert.equal(spaceTag(doc).children.length, 2, 'one that is made later has it at once');
   showSpaceName(doc, null);
   assert.deepEqual([tag.hidden, tag.children.length], [true, 0]);
+});
+
+/** The app behind the copy screens. `bad` is what it refuses, by the end of the address. */
+const copying =
+  ({ bad = {}, asks = false, missing = 0, readers = [] } = {}) =>
+  (action, body) => {
+    if (bad[action]) throw bad[action];
+    if (action === '/bin' && missing > 0 && !body.isSure) return { asks: 'files' };
+    if (action === '/topics') return { topics: [{ id: 'workspace-main', title: 'General' }], readers };
+    if (action === '/look') {
+      return {
+        goes: { notes: 1, items: 4, files: 2 },
+        stays: { links: 3, comments: 0, alsoUsedHere: 0 },
+        notChecked: 1,
+      };
+    }
+    if (action === '/undo') return asks && !body.isSure ? { asks: 'changed' } : { isUndone: true };
+    return { openId: 'note-there', stayed: 0, missingFiles: missing, to: { code: THERE, zone: 'research' } };
+  };
+
+/** Opens the copy screen from the menu of a note, up to the choice between a copy and a move. */
+async function toCopy(options = {}, isMove = false) {
+  const page = await opened({ copies: copying(options), saving: options.saving });
+  page.dialog.close();
+  const ctx = { doc: page.doc, userApi: () => ({}), coreBase: () => '/api/core/research' };
+  await copyRowFor(ctx, [{ id: 'note-here', kind: 'note' }]).run();
+  await tick();
+  await page.press('Client A');
+  for (const one of page.dialog.querySelectorAll('input')) {
+    if (one.value === 'copy') one.checked = !isMove;
+    if (one.value === 'move') one.checked = isMove;
+  }
+  return { ...page, ctx, sent: (end) => page.asked.filter(([url]) => url.endsWith(end)).map(([, body]) => body) };
+}
+
+test('a copy says what goes and what stays, and the original goes in the Bin only when asked', async () => {
+  const { read, submit, press, sent, went, dialog } = await toCopy();
+  assert.match(read(), /Goes: 1 note, 4 items, 2 files\..*only here: 3 links, old versions\..*That copy has no tick/);
+  await submit();
+  const [body] = sent('/copies');
+  assert.deepEqual([body.ids, body.to], [['note-here'], { code: THERE, zone: 'research', topic: 'workspace-main' }]);
+  assert.match(read(), /Copied to Client A, and checked/);
+  assert.equal(sent('/bin').length, 0);
+  await press('Put the original in the Bin');
+  assert.deepEqual(sent('/bin'), [{ copyId: body.copyId, isSure: false }]);
+  assert.match(read(), /Moved to Client A/);
+  dialog.close();
+  assert.deepEqual(went, [`/s/${HERE}/app`], 'the page no longer shows what is in the Bin');
+});
+
+test('a move that can not finish leaves both, and a copy again takes the earlier one away', async () => {
+  const changed = Object.assign(new Error('The original was changed.'), { code: 'conflict' });
+  const { read, submit, press, sent } = await toCopy({ bad: { '/bin': changed } }, true);
+  await submit();
+  assert.match(read(), /in both workspaces now\..*The original was changed\./);
+  const [first] = sent('/copies');
+  await press('Copy again');
+  const [, second] = sent('/copies');
+  assert.notEqual(second.copyId, first.copyId);
+  assert.deepEqual(sent('/undo'), [{ copyId: first.copyId }]);
+});
+
+test('an answer that got lost is asked for again, as the same copy', async () => {
+  const bad = { '': new Error('No answer.') };
+  const { submit, press, sent } = await toCopy({ bad }, true);
+  await submit();
+  bad[''] = null;
+  bad['/bin'] = new Error('No answer.');
+  await submit();
+  bad['/bin'] = null;
+  await press('Try again');
+  const ids = [...sent('/copies'), ...sent('/bin')].map(({ copyId }) => copyId);
+  assert.deepEqual([ids.length, new Set(ids).size], [4, 1]);
+  assert.equal(sent('/undo').length, 0);
+});
+
+test('a file that could not be read keeps the original here until the user says so', async () => {
+  const { read, submit, press, sent } = await toCopy({ missing: 2 }, true);
+  await submit();
+  assert.match(read(), /2 files could not be read here.*The original is still here/);
+  await press('Put the original in the Bin anyway');
+  assert.equal(sent('/bin').at(-1).isSure, true);
+  assert.match(read(), /Moved to Client A.*undo this until you close/);
+});
+
+test('a copy says which assistants can read it there', async () => {
+  const readers = [{ kind: 'plugin', name: 'Antigravity' }, { kind: 'outside', name: '' }]; // prettier-ignore
+  const { read } = await toCopy({ readers });
+  assert.match(read(), /Antigravity and Outside assistants from before can read that workspace/);
+});
+
+test('a changed copy is not thrown away without asking, and unsaved words stop a copy', async () => {
+  const { read, submit, press, sent } = await toCopy({ asks: true });
+  await submit();
+  await press('Undo');
+  assert.match(read(), /changed or used after it was made/);
+  await press('Put the copy in the Bin');
+  assert.equal(sent('/undo').at(-1).isSure, true);
+  assert.match(read(), /Undone/);
+
+  const typing = await toCopy({ saving: { state: () => 'waiting', isKept: () => true } });
+  await typing.submit();
+  assert.match(typing.read(), /not saved yet/);
+  assert.equal(typing.sent('/copies').length, 0);
+});
+
+test('the row is not there beside an assistant, for private notes, or with one workspace', async () => {
+  const { ctx } = await toCopy();
+  const nodes = [{ id: 'note-here', kind: 'note' }];
+  assert.ok(copyRowFor(ctx, nodes));
+  assert.equal(copyRowFor({ ...ctx, userApi: () => null }, nodes), null);
+  assert.equal(copyRowFor({ ...ctx, coreBase: () => '/api/core/private' }, nodes), null);
+  assert.equal(copyRowFor({ ...ctx, doc: {} }, nodes), null);
+  const one = await opened({ spaces: [line(HERE, 'My notes')] });
+  assert.equal(copyRowFor({ ...ctx, doc: one.doc }, nodes), null);
+  assert.ok(
+    copyRowFor({ ...ctx, doc: one.doc }, [{ id: 'topic-here', kind: 'topics' }]),
+    'a topic can start a new one',
+  );
+});
+
+test('an outside assistant from before is one card, and the answer needs no code', async () => {
+  const olds = [
+    { id: 'tok-1', name: 'Reader', answer: null },
+    { id: 'tok-2', name: 'Helper', answer: 'keep' },
+  ];
+  const { press, read, sent } = await withAssistants({ olds });
+  assert.match(read(), /Reader can suggest notes without asking you/);
+  assert.doesNotMatch(read(), /Helper/);
+  await press('Ask me each time: Reader');
+  assert.deepEqual(sent.at(-1), ['/before/say', { token: 'tok-1', answer: 'ask' }]);
+  assert.match(read(), /Saved\./);
+});
+
+test('one that needs repair can be looked at again from its own screen', async () => {
+  const { press, asked } = await opened({
+    spaces: [line(HERE, 'My notes'), line(THERE, 'Client A', { state: 'repair' })],
+  });
+  await press('Change Client A');
+  await press('Check it again');
+  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/check`, {}]]);
 });

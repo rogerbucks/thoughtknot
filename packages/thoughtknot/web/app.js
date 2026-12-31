@@ -544,9 +544,12 @@ function makeId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** The name of this window, for the server. Another load of the page has another one. */
+const WINDOW = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
 function connectEvents() {
   if (state.events) state.events.close();
-  const evs = new EventSource(space.at('/api/events'));
+  const evs = new EventSource(space.at(`/api/events?by=${WINDOW}`));
   evs.onmessage = (msg) => {
     let evt;
     try {
@@ -3048,6 +3051,7 @@ keeping = createPageKeeping({
 });
 const saveNow = createSaveNow({
   doc: document,
+  by: WINDOW,
   saving: keeping.saving,
   finish: async () => {
     await unsent.finish(STORE_FIRST_MS, { isPrivate: true });

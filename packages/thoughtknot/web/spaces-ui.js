@@ -3,6 +3,7 @@
 
 import { icon, mk } from './note-screen-menus.js';
 import { createAssistants } from './spaces-assistants.js';
+import { createCopyScreens, offerMove } from './spaces-copy.js';
 import { createKeyScreens } from './spaces-key.js';
 import { createWorkflowScreen } from './spaces-workflow.js';
 import { region } from './region.js';
@@ -20,9 +21,13 @@ const say = wordsFor('workspaces', {
   back: 'Back',
   backedUp: 'Backed up {when}',
   backups: 'Go back to a backup',
-  backupsHint: 'The notes from now are kept in a folder beside it.',
+  backupsHint:
+    'What you changed since then is not in it. The notes from now are kept in a folder beside it, until you delete that.',
   bad: 'The last backup did not work',
+  busy: 'Busy. Try again in a moment.',
   change: 'Change {name}',
+  check: 'Check it again',
+  checked: '{name} is well again.',
   client: 'Client or confidential',
   clientHint: 'Research notes. No assistant can use it until you say so.',
   close: 'Close',
@@ -33,7 +38,8 @@ const say = wordsFor('workspaces', {
   here: 'You are here',
   keySaved: 'I have saved it',
   keyShown:
-    'Save this recovery key now, for example in your password manager. It opens these notes when you forget the passphrase, and it is shown only once.',
+    'Save this recovery key now, for example in your password manager. It opens only these private notes, when you forget the passphrase. It is shown only once. Your workspaces have another key.',
+  keyTitle: 'Recovery key of these private notes',
   kind: 'What is it for?',
   locked: 'Locked workspace {number}',
   lockedName: 'Its name is private too. Open its private notes to see or change it.',
@@ -43,10 +49,11 @@ const say = wordsFor('workspaces', {
   needRepair: 'Workspaces need repair',
   needsKey: 'Needs its recovery key',
   noBackup: 'No backup yet',
-  noBackups: 'There is no backup to go back to yet. The first one is made tonight.',
+  noBackups:
+    'There is no backup to go back to yet. One is made each time backups run by themselves on this Mac. Check my app says whether they do.',
   noName: 'A workspace without a name',
   none: 'Nothing by that name.',
-  notReady: 'Busy, or needs repair',
+  notReady: 'Needs repair',
   passphrase: 'Passphrase',
   passphraseHint: 'At least 14 characters. You type it to open the notes.',
   personal: 'Personal',
@@ -59,6 +66,8 @@ const say = wordsFor('workspaces', {
   researchNotes: 'Research notes, {when}',
   restore: 'Use this one',
   restored: '{name} is as it was {when}.',
+  restoredChecked:
+    '{name} is as it was {when}. It uses changes by assistants after you check them, because its setting from before could not be read. You can change that.',
   restoreSure: 'Put back the notes from {when}?',
   save: 'Save',
   saved: 'Saved.',
@@ -72,7 +81,7 @@ const say = wordsFor('workspaces', {
   unsavedKept: 'What you typed here waits in {name}. You see it again when you come back.',
   unsavedLost: 'What you typed here is lost when you switch. Save it first.',
   tooDamaged: 'Damaged, so it can not be used',
-  walls: 'Notes, search and assistants of one never reach another.',
+  walls: 'Notes and search of one never reach another. An assistant uses only the ones that you give it.',
 });
 
 /** The words of the choices, for people who don't see the colour or the shape. */
@@ -102,7 +111,8 @@ const whenOf = (iso) => region().moment(iso);
 /** What one line of the list says under the name. */
 export function lineOf(one, codeNow) {
   if (one.needsKey) return say('needsKey');
-  if (one.state !== 'ready' && one.state !== 'archived') return say('notReady');
+  if (one.state === 'repair') return say('notReady');
+  if (one.state !== 'ready' && one.state !== 'archived') return say('busy');
   if (one.code === codeNow) return say('here');
   if (one.isFirst) return '';
   const { backup } = one;
@@ -375,7 +385,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
         switchTo({ code, isPrivateOnly: true });
       }),
     );
-    show(say('private'), null, mk(doc, 'p', '', say('keyShown')), mk(doc, 'code', 'tk-space-code', recoveryKey), foot);
+    show(say('keyTitle'), null, mk(doc, 'p', '', say('keyShown')), mk(doc, 'code', 'tk-space-code', recoveryKey), foot);
     foot.firstChild.focus();
   }
 
@@ -422,6 +432,8 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
         more.append(button(flow.title(), 'tk-less-btn', run));
       }
     }
+    if (one.state === 'repair' && !one.needsKey)
+      more.append(button(say('check'), 'tk-less-btn is-main', act('check', 'checked')));
     if (one.needsKey) more.append(button(keys.typeIt(), 'tk-less-btn', () => keys.drawType(() => drawOne(code))));
     if (isShut) more.append(button(say('reopen'), 'tk-less-btn', act('reopen', 'reopened')));
     else if (one.state === 'ready') more.append(button(say('archive'), 'tk-less-btn', act('archive', 'archivedNow')));
@@ -452,11 +464,25 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   Object.assign(win, {
     tell: (text) => tell(text),
     focusBack: () => ui.back.focus(),
-    focusClose: () => ui.shut.focus(),
+    hold,
     onClose: (run) => ui.dialog.addEventListener('close', run, { once: true }),
+    close: () => ui.dialog.close(),
+    focusMain: () => ui.body.querySelector('.is-main')?.focus(),
     focusFirst: () => (ui.body.querySelector('button') ?? ui.back).focus(),
   });
   const assistants = createAssistants({ doc, api, win, nameOf, spaces: () => all, onChange: refresh });
+  createCopyScreens({
+    doc,
+    api,
+    win,
+    nameOf,
+    here,
+    spaces: () => all,
+    refresh,
+    openWindow: (draw) => open(draw),
+    go,
+    saving,
+  });
   const flow = createWorkflowScreen({ doc, api, win });
   /** After a repair the page still shows what it had, so it is loaded again when the window closes. */
   const onDone = (answer, words) => {
@@ -499,8 +525,9 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     const back = () => void attempt(() => drawBackups(one));
     const run = () =>
       attempt(async () => {
-        take(await post(`/${one.code}/restore`, { [half]: id }));
-        const said = say('restored', { name: nameOf(one), when });
+        const answer = await post(`/${one.code}/restore`, { [half]: id });
+        take(answer);
+        const said = say(answer.isNowChecked ? 'restoredChecked' : 'restored', { name: nameOf(one), when });
         // What this page shows is from before.
         if (one.code === here()?.code) return go(doc.defaultView.location.href);
         drawAll();
@@ -547,7 +574,8 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     doc.body.append(dialog);
     ui = { dialog, back, title, body, said, shut };
   }
-  async function open() {
+  /** `draw` shows something else than the list. */
+  async function open(draw = drawAll) {
     if (!ui) build();
     if (ui.dialog.open) return;
     opener = doc.activeElement;
@@ -559,7 +587,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
       return;
     }
     ui.dialog.showModal();
-    drawAll();
+    draw();
   }
 
   const action = {
@@ -592,6 +620,7 @@ export function startSpaces({ doc, api, setStatus, saving }) {
   doc.defaultView?.addEventListener?.('tk-signed-in', () => void read());
   // The name of one with only private notes comes and goes with them.
   doc.defaultView?.addEventListener?.('tk-private-opened', () => void spaces.refresh().catch(() => {}));
+  doc.addEventListener?.('tk-note-saved', ({ detail }) => offerMove(doc, detail.id));
   // An assistant that needs an OK says so to the user, who then comes here.
   doc.addEventListener?.('visibilitychange', () => {
     if (isRead && !doc.hidden) void spaces.refresh().catch(() => {});

@@ -96,7 +96,9 @@ function findOutside(list, secret, externalTokens, options) {
   }
   const line = list.connections.find((one) => one.kind === 'outside' && one.isOn);
   const old = line && oldToken(externalTokens, secret, options);
-  return old ? { ...line, ...old, lineId: line.id, mayPropose: line.before.includes(old.mark) } : null;
+  return old
+    ? { ...line, ...old, lineId: line.id, tokenMark: old.mark, mayPropose: line.before.includes(old.mark) }
+    : null;
 }
 
 function callerInSpaces(ctx, secret) {

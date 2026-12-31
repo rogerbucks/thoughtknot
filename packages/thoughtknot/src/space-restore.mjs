@@ -7,11 +7,14 @@ import { restoreVaultBackup, verifyVaultBackup } from './backup-restore.mjs';
 import { IN_USE, takeForRestore } from './safe-restore.mjs';
 import { Refusal } from './schema.mjs';
 import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, spacePaths } from './space-files.mjs';
+import { readSpaceKey, requireAppKey } from './space-keys.mjs';
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
 import { PLACE_LOCK, tryAlone } from './space-locks.mjs';
 import { clearSwap, mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
-import { assertRealSpacesRoot, tellSpace } from './spaces.mjs';
+import { assertRealSpacesRoot, openSpace, tellSpace } from './spaces.mjs';
+import { getLatestSchemaVersion, openResearchDb } from './sqlite-engine.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
+import { readWorkflow, setWorkflow } from './workflow.mjs';
 
 const TIERS = Object.freeze({ research: 'tier2_research', private: 'tier1_private' });
 /** What belongs to each half. A database keeps its newest changes in the files beside it. */
@@ -94,6 +97,42 @@ function keepHalf(half, root, made) {
   }
 }
 
+/** How it works now, or null when these notes can't be read. That never stops a restore: it can be what the restore is for. */
+function workflowNow(app, code) {
+  let space = null;
+  try {
+    space = openSpace({ ...app, code, isAlone: true, readonly: true, anyFormat: true });
+    return readWorkflow(space.db);
+  } catch {
+    return null;
+  } finally {
+    space?.close();
+  }
+}
+
+/**
+ * A backup from before "After I check" must not let changes by assistants show unseen again. So the notes that come back
+ * are not less strict than those before, and when nobody knows how those were, they are strict. This is done in the new
+ * folder before it takes its place, so a crash can't leave them less strict.
+ */
+function keepStrict(app, code, root, before) {
+  if (before === 'straight') return {};
+  const appKey = requireAppKey(app.keyStore, requireSpaceList(app).appKeyId);
+  let masterKey = null;
+  let db = null;
+  try {
+    masterKey = readSpaceKey(root, code, appKey);
+    db = openResearchDb({ dbPath: spacePaths(root).research, masterKey });
+    const isLess = readWorkflow(db) !== 'check';
+    if (isLess) setWorkflow(db, 'check');
+    return { format: getLatestSchemaVersion(), isNowChecked: isLess && before === null };
+  } finally {
+    db?.close();
+    masterKey?.fill(0);
+    appKey.fill(0);
+  }
+}
+
 /**
  * Makes one workspace again from its backups. `research` and `private` are names of copies from listSpaceBackups. A half
  * that isn't named stays as it is now, or comes from its newest copy when it is gone. Nothing else may use the workspace
@@ -128,6 +167,7 @@ export async function restoreSpace(
 
   const done = await runAlone(app, code, { during: 'restoring', waitMs }, () => {
     const made = newFolderOf(app.spacesRoot, code);
+    const before = picked.research ? workflowNow(app, code) : 'straight';
     let isSwapped = false;
     try {
       // From a restore that a crash stopped. Only copies are in it.
@@ -141,9 +181,11 @@ export async function restoreSpace(
       for (const [, copy] of copies) {
         restoreVaultBackup(copy, made, { overwrite: true, keyProvider: keyInside(copy, app) });
       }
+      const strict = keepStrict(app, code, made, before);
       const setAside = swapFolders({ spacesRoot: app.spacesRoot, code, now });
       isSwapped = true;
-      return { code, setAside, from: Object.fromEntries(copies.map(([half, copy]) => [half, path.basename(copy)])) };
+      const from = Object.fromEntries(copies.map(([half, copy]) => [half, path.basename(copy)]));
+      return { code, setAside, from, ...strict };
     } catch (err) {
       fs.rmSync(made, { recursive: true, force: true });
       if (!isSwapped && (isRealFolder(root) || entry.state === 'repair')) err.isUnchanged = true;

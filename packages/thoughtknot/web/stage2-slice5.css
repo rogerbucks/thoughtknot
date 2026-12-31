@@ -102,6 +102,24 @@
   color: #f8fafc;
 }
 
+/* The shared app has no look of its own for these, so the browser's grey one showed. */
+.tk-undo-toast > .btn-tiny {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tk-undo-toast > a.btn-tiny {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 /* Altitude Bands, Derived Media Drawer & External Ref */
 .tk-element-head,
 .tk-ext-ref-head,

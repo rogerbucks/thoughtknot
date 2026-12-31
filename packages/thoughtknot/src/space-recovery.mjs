@@ -8,6 +8,7 @@ import { checkSpace } from './space-care.mjs';
 import {
   isRealFolder,
   isSpaceCode,
+  needsRepair,
   readJsonIfThere,
   readSpaceFile,
   spacePaths,
@@ -84,16 +85,29 @@ export function keyIdIn(root) {
   }
 }
 
+/** The name in the folder. After a stop it can be sealed with the new key already. */
+function nameIn(sealed, code, keys) {
+  for (const key of keys) {
+    try {
+      return openSpaceName(key, code, sealed);
+    } catch {
+      // The other key, then.
+    }
+  }
+  throw needsRepair('about', 'The name of this workspace is damaged.');
+}
+
 /**
- * Wraps the key of one workspace again, with the app key of this Mac. Returns its name, sealed with that one too. The old
- * wrap is replaced last, so after a stop the old key still opens it.
+ * Wraps the key of one workspace again, with the app key of this Mac. `saveName` gets its name, sealed with that one too.
+ * The old wrap is replaced last, so after a stop the old key still opens it and all of this can be done again.
  */
-export function wrapAgain(root, code, oldKey, appKey) {
+export function wrapAgain(root, code, oldKey, appKey, saveName = () => {}) {
   const masterKey = readSpaceKey(root, code, oldKey);
   try {
     const old = readSpaceFile(root).name;
     // One with only private notes has its name in those.
-    const name = old === undefined ? undefined : sealSpaceName(appKey, code, openSpaceName(oldKey, code, old));
+    const name = old === undefined ? undefined : sealSpaceName(appKey, code, nameIn(old, code, [oldKey, appKey]));
+    saveName(name);
     wrapSpaceKey(root, code, appKey, masterKey);
     return name;
   } finally {
@@ -120,24 +134,37 @@ async function openWaiting(app, oldKey) {
     (entry) => !entry.first && entry.state === 'repair' && keyIdIn(rootOf(entry, app.spacesRoot)) === id,
   );
   if (waiting.length === 0) throw new Refusal('auth', 'This key opens none of the workspaces that wait for one.');
-  for (const entry of waiting) {
-    withListLock(app.configDir, () =>
-      withAppKey(app, (appKey) => {
-        const name = wrapAgain(rootOf(entry, app.spacesRoot), entry.code, oldKey, appKey);
-        saveLook(app, entry.code, { name });
-      }),
-    );
-  }
   // Each by itself, so a damaged one doesn't keep the others shut.
   const opened = [];
-  for (const { code } of waiting) {
+  let fault = null;
+  for (const entry of waiting) {
+    const { code } = entry;
+    try {
+      withListLock(app.configDir, () =>
+        withAppKey(app, (appKey) => {
+          const saveName = (name) => void saveLook(app, code, { name });
+          wrapAgain(rootOf(entry, app.spacesRoot), code, oldKey, appKey, saveName);
+        }),
+      );
+    } catch (err) {
+      // A busy Keychain or list is not about this one, so the user can try again.
+      if (!(err instanceof Refusal) || err.code === 'unavailable') throw err;
+      fault ??= err;
+      continue;
+    }
+    // From here this key is not needed for it any more, whatever the check says.
     try {
       await checkSpace(app, code);
       opened.push(code);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
+      const isBusy = err.code === 'unavailable';
+      fault ??= isBusy
+        ? new Refusal('unavailable', 'The key fits. The workspace is busy now, so check it again soon.')
+        : err;
     }
   }
+  if (opened.length === 0) throw fault;
   return opened;
 }
 

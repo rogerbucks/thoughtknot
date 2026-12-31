@@ -44,7 +44,7 @@ class PluginDoor {
       onAsk: (ask) => noteAsk(app.configDir, ask),
     });
     this.given = this.whatIsGiven();
-    this.timer = setInterval(() => this.look(), options.lookEveryMs ?? LOOK_EVERY_MS);
+    this.timer = setInterval(() => this.lookSafely(), options.lookEveryMs ?? LOOK_EVERY_MS);
     this.timer.unref();
   }
 
@@ -61,7 +61,7 @@ class PluginDoor {
       const entry = list.spaces.find((space) => space.code === code);
       return Boolean(entry) && realPlace(rootOf(entry, this.app.spacesRoot)) === named;
     };
-    return { ...one, spaces: one.spaces.filter(isNamed) };
+    return { ...one, spaces: one.spaces.filter(isNamed), hasOthers: spacesFor(list, one).length > 1 };
   }
 
   nameOf({ code }) {
@@ -141,8 +141,11 @@ class PluginDoor {
   }
 
   shut(one) {
-    one.handler.close();
-    one.space.close();
+    try {
+      one.handler.close();
+    } finally {
+      one.space.close();
+    }
   }
 
   /** Nobody new gets this one. A message that is being answered finishes first. */
@@ -169,8 +172,9 @@ class PluginDoor {
     let list = null;
     try {
       list = this.reader.read();
-    } catch {
-      // Without a good list nothing stays open. The next message gets the answer.
+    } catch (err) {
+      // Without a good list nothing stays open. The next message gets the answer. A fault that passes closes nothing.
+      if (err instanceof Refusal && err.code !== 'needs_repair') return;
     }
     for (const [code, one] of this.open) {
       const entry = list?.spaces.find((space) => space.code === code);
@@ -181,6 +185,15 @@ class PluginDoor {
     if (given === this.given) return;
     this.given = given;
     if (this.hello) this.options.onToolsChanged?.();
+  }
+
+  /** A fault here must not stop the plugin. The next message meets it too, and gets the answer. */
+  lookSafely() {
+    try {
+      this.look();
+    } catch (err) {
+      this.options.problems?.record('looking after the workspaces', err);
+    }
   }
 
   async handleRequest(msg) {
