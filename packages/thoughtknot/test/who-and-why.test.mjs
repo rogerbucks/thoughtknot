@@ -63,6 +63,32 @@ test('a change by an assistant keeps its name, its reason and its job, by every 
   assert.doesNotMatch(stored, /change_reason|change_job|guide says/, 'the reason is not part of the note');
 });
 
+test('the version it started from is only there when the assistant said it', async (t) => {
+  const app = openApp(t);
+  const from = () => app.db.db.prepare('SELECT from_rev FROM revisions WHERE op = ? ORDER BY rev_id').pluck();
+  await app.call('thoughtknot_propose_container', NOTE);
+  await app.call('thoughtknot_propose_container', { ...NOTE, title: 'Red roses' });
+  await app.call('thoughtknot_propose_note', { id: 'tulips', topic: 'garden', name: 'Tulips' });
+  await app.call('thoughtknot_propose_note', { id: 'tulips', topic: 'garden', name: 'Red tulips' });
+  const unsaid = from().all('update');
+  assert.ok(unsaid.length >= 2 && unsaid.every((rev) => rev === null), JSON.stringify(unsaid));
+  await app.call('thoughtknot_core_request', patchTitle(app.repo.getNode('roses').rev, 'Old roses'));
+  await app.call('thoughtknot_core_request', patchTitle(app.repo.getNode('roses').rev, 'Tea roses'));
+  assert.deepEqual(from().all('update').slice(-2), [2, 3]);
+  compactRevisions(app.db, { olderThanIso: '2100-01-01T00:00:00.000Z', keepNewest: 0 });
+  assert.equal(from().all('update').at(-1), 2, 'a tidied run starts where its first change did');
+});
+
+test('an assistant reads who made a change, and not the reason, which may name what the user deleted', async (t) => {
+  const app = openApp(t);
+  await app.start();
+  await app.call('thoughtknot_propose_container', { ...NOTE, ...WHY });
+  const out = await app.call('thoughtknot_core_request', { method: 'GET', path: '/revisions?record_id=roses' });
+  const text = JSON.stringify(out);
+  assert.match(text, /Grok/);
+  assert.doesNotMatch(text, /guide says|Check the roses|"why"|"job"/);
+});
+
 test('an assistant that gives no name or reason is still logged as one', async (t) => {
   const app = openApp(t);
   await app.call('thoughtknot_propose_container', NOTE);
@@ -154,10 +180,12 @@ test('changes for different reasons are never folded into one', async (t) => {
 test('each tool that can change something asks why, and the others do not', async (t) => {
   const { tools } = (await openApp(t).ask('tools/list')).result;
   const asks = tools.filter((tool) => tool.inputSchema.properties.change_reason).map((tool) => tool.name);
-  for (const name of ['propose_note', 'propose_record', 'propose_placements', 'cite_reference', 'core_request'])
-    assert.ok(asks.includes(`thoughtknot_${name}`), name);
-  for (const name of ['search', 'list', 'get', 'core_query', 'list_types'])
-    assert.ok(!asks.includes(`thoughtknot_${name}`), name);
+  // A new tool belongs in this list when it changes nothing in the notes. Otherwise it has to ask.
+  const changesNothing =
+    /^(?:open_thoughtknot|thoughtknot_(?:search|list|get|get_derived|workback_plan|list_types|core_query|app_snapshot|compose_page|search_lists|list_watchers|backup_status|backup_now|test_connection|change_fastmail_key))$/;
+  const others = tools.map((tool) => tool.name).filter((name) => !changesNothing.test(name));
+  assert.deepEqual(asks.sort(), others.sort());
+  assert.ok(asks.includes('thoughtknot_run_watcher') && asks.includes('thoughtknot_intake_run'));
 });
 
 test('an effect or a timeline that is added is in the history', (t) => {

@@ -64,6 +64,7 @@ export class CoreRepository {
       txId: ctx.txId || crypto.randomUUID(),
       confirmDigest: ctx.confirmDigest ?? null,
       coalesceWindowMs: ctx.coalesceWindowMs || 0,
+      isRevStated: ctx.isRevStated === true,
       allowSystemPromotion: Boolean(ctx.allowSystemPromotion),
     };
   }
@@ -251,7 +252,7 @@ export class CoreRepository {
         confirmDigest: isOfficial ? ctx.confirmDigest : null,
         verifiedAt: isOfficial ? next.verified_at : null,
         coalesceWindowMs: isOfficial ? 0 : ctx.coalesceWindowMs,
-        fromRev: expectedRev,
+        fromRev: ctx.isRevStated ? expectedRev : null,
       });
       return db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
     }).result;

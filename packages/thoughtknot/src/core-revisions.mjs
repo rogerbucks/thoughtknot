@@ -56,7 +56,7 @@ export function mergeDiffLists(prevDiffs, nextDiffs) {
 
 /**
  * Logs a unified revision row inside an open transaction, optionally coalescing rapid unpinned edits. `fromRev` is the
- * version that the writer said the change starts from.
+ * version that the writer said the change starts from. It stays empty when the writer did not say one.
  */
 export function logRevision(
   db,
@@ -245,7 +245,7 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
     }
     flush();
 
-    const updateStmt = db.prepare('UPDATE revisions SET diff_json = ?, base_rev_id = ? WHERE rev_id = ?');
+    const updateStmt = db.prepare('UPDATE revisions SET diff_json = ?, base_rev_id = ?, from_rev = ? WHERE rev_id = ?');
     const deleteStmt = db.prepare('DELETE FROM revisions WHERE rev_id = ?');
 
     for (const run of runs) {
@@ -255,7 +255,7 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
         if (Array.isArray(parsed)) merged = mergeDiffLists(merged, parsed);
       }
       const keep = run.at(-1);
-      updateStmt.run(canonicalJson(merged), run[0].base_rev_id, keep.rev_id);
+      updateStmt.run(canonicalJson(merged), run[0].base_rev_id, run[0].from_rev, keep.rev_id);
       for (let i = 0; i < run.length - 1; i += 1) {
         deleteStmt.run(run[i].rev_id);
         deletedRows += 1;
