@@ -1,5 +1,6 @@
 // The Add panel of the note screen (#3352): new things, and things the vault already has.
 
+import { appActions } from './app-actions.js';
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { renderNewTable } from './new-table.js';
 import { choosePlace } from './note-embed-menu.js';
@@ -204,6 +205,10 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   const canKeep = Boolean(ctx.userApi());
   const where = canKeep ? 'from this device' : 'only in ThoughtKnot itself';
   row('add-media', 'Photo, sound or file', where, () => run(() => void chooseFiles(ctx)), !canKeep);
+  if (appActions.can('app.load-folder')) {
+    const load = () => run(() => void appActions.run('app.load-folder'));
+    row('add-folder', 'Folder of notes and files', 'comes in as a note of its own', load);
+  }
   row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
   row('add-map', 'Map', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
   row('add-tab', 'Tab', null, make('tab_add', {}));

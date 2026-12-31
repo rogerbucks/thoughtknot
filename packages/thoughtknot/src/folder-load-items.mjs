@@ -106,7 +106,7 @@ function matchFiles(items, root, files) {
   };
   for (const file of files) take(file, byPath.get(file.path));
   for (const file of files) if (!out.has(file.path)) take(file, bySha.get(file.sha256));
-  return { same: out, hasPath: (path) => byPath.has(path) };
+  return { same: out, atPath: (path) => byPath.get(path)?.at(-1)?.id ?? null };
 }
 
 /** Why a file can't come in, from its size and first bytes, or null. */
@@ -131,7 +131,7 @@ export function checkFolder({ studioDb }, body) {
   const root = rootFor(items, folder, files);
   const stopped = root?.props.loads.findLast((l) => l.state === 'loading' && l.folder === folder)?.id ?? null;
   const load = stopped ?? `load-${crypto.randomUUID()}`;
-  const { same, hasPath } = matchFiles(items, root, files);
+  const { same, atPath } = matchFiles(items, root, files);
   const inThis = new Map(
     items.filter((o) => stopped && isFile(o) && o.props.loaded.load === stopped).map((o) => [o.id, o]),
   );
@@ -142,7 +142,8 @@ export function checkFolder({ studioDb }, body) {
     if (here) return { path: file.path, state: 'here', id: here.id };
     const why = file.isNote ? null : tooBig(file);
     if (why) return { path: file.path, state: 'refused', why };
-    return { path: file.path, state: hasPath(file.path) ? 'changed' : 'new', id };
+    const was = atPath(file.path);
+    return { path: file.path, state: was ? 'changed' : 'new', id, ...(was ? { was } : {}) };
   });
   return { load, is_again: Boolean(stopped), root: root?.id ?? null, files: states };
 }

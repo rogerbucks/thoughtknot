@@ -6,6 +6,7 @@ import { createHelp, helpWords } from './app-help.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
 import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
+import { createFolderLoad } from './folder-load.js';
 import { lessAction, startLess } from './less-on-screen.js';
 import { icon } from './note-screen-menus.js';
 import { startProblems } from './problem-report.js';
@@ -106,6 +107,21 @@ function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOver
   };
   if (isReady && prefs()) offer();
   return { help, welcome };
+}
+
+/** A link in the words of a note to another note opens it (#3589). Before the note's own keys and clicks, which would edit. */
+function followNoteLinks(doc, openNote, setStatus) {
+  doc.addEventListener?.(
+    'click',
+    (ev) => {
+      const link = ev.target?.closest?.('a[data-note]');
+      if (!link) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      Promise.resolve(openNote(link.dataset.note)).catch((err) => setStatus(err.message));
+    },
+    true,
+  );
 }
 
 /** Starts the palette. `host` gives how to read and open notes, and how to leave the notes that lie over a screen. */
@@ -222,7 +238,9 @@ export function startShell(host, list = appActions) {
   const screenNow = () =>
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
   const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
-  list.set('shell', [...own, area, find, theme, lessAction(), ...problems, keysAction, helpAction]);
+  const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones });
+  list.set('shell', [...own, folderLoad.action, area, find, theme, lessAction(), ...problems, keysAction, helpAction]);
+  followNoteLinks(doc, openNote, setStatus);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {

@@ -2,58 +2,13 @@
 // Loading a folder of existing notes and files (#3589): every file is accounted for, the same folder adds nothing twice,
 // a load that stopped goes on, and a whole load can be undone.
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { MOST_AT_ONCE } from '../src/folder-load.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
-import { createStudioServer } from '../src/server.mjs';
+import { PASS, sha, start } from './folder-load-fixture.mjs';
 
-process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
-const SECRET = crypto.randomBytes(24).toString('hex');
-const PASS = crypto.randomBytes(24).toString('hex');
-const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const MODIFIED = '2024-05-06T07:08:09.000Z';
-
-async function start(t, zone = 'research') {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-folder-'));
-  const srv = createStudioServer({
-    vaultRoot: path.join(dir, 'vault'),
-    configDir: path.join(dir, 'config'),
-    accessSecret: SECRET,
-    researchKeyHex: 'd4'.repeat(32),
-    dbPollMs: 0,
-  });
-  await new Promise((resolve) => srv.server.listen(0, '127.0.0.1', resolve));
-  t.after(async () => {
-    await new Promise((resolve) => srv.server.close(resolve));
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-  const base = `http://127.0.0.1:${srv.server.address().port}`;
-  const signIn = await fetch(`${base}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ secret: SECRET }),
-  });
-  const cookie = signIn.headers.get('set-cookie').split(';')[0];
-  const { csrf } = await signIn.json();
-  const ask = (at, { headers = {}, ...more } = {}) =>
-    fetch(`${base}${at}`, { ...more, headers: { cookie, 'x-thoughtknot-csrf': csrf, ...headers } });
-  const send = async (at, body, zoneNow = zone) => {
-    const headers = { 'content-type': 'application/json' };
-    const r = await ask(`/api/core/${zoneNow}${at}`, { method: 'POST', headers, body: JSON.stringify(body) });
-    return { status: r.status, ...(await r.json()) };
-  };
-  const sendFile = async (about, buf) => {
-    const headers = { 'x-thoughtknot-name': encodeURIComponent(JSON.stringify(about)) };
-    const r = await ask(`/api/core/${zone}/loads/files`, { method: 'POST', headers, body: buf });
-    return { status: r.status, ...(await r.json()) };
-  };
-  const read = async (at) => (await ask(`/api/core/${zone}${at}`)).json();
-  return { dir, srv, ask, send, sendFile, read, coordinator: srv.coordinator };
-}
 
 /** A made-up folder: path to words, or to bytes for a file. */
 const listOf = (tree) =>

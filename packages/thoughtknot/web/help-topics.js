@@ -18,6 +18,19 @@ export const HELP_TOPICS = Object.freeze([
     run: 'write',
   },
   {
+    id: 'loadFolder',
+    title: 'Bring in a folder of notes and files',
+    also: 'import load upload obsidian markdown word excel photos existing move copy start',
+    steps: [
+      'Press Load a folder, and say if it goes in Research or Private.',
+      'Choose the folder. You see what will come in, and nothing is stored yet.',
+      'Press Load. Your own files stay as they are.',
+      'To take it all out again, open Load a folder and press Undo this load.',
+    ],
+    at: [''],
+    run: 'app.load-folder',
+  },
+  {
     id: 'find',
     title: 'Find a note again',
     also: 'search lost where look open note notes',
