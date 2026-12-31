@@ -3,7 +3,6 @@
 
 import { getActiveGrouping, normalizeStringList } from './core-repo-groupings.mjs';
 import { resolveQueryFieldExpr } from './core-repo-helpers.mjs';
-import { deletedKeys, hideKeys } from './field-privacy.mjs';
 import { collectNodeTagMap, evaluateFocusFilterDb, normalizeTag } from './core-repo-tags-focus.mjs';
 import { Refusal } from './schema.mjs';
 import { extractSearchableText } from './type-registry.mjs';
@@ -60,7 +59,7 @@ function extractBodyText(node) {
   return parts.join('\n');
 }
 
-function matchesQuery(node, needle, { caseSensitive, fields, nodeTags, hidden }) {
+function matchesQuery(node, needle, { caseSensitive, fields, nodeTags }) {
   if (!needle) return { matched: true, matchedFields: [] };
   const hay = (val) => (caseSensitive ? String(val || '') : String(val || '').toLowerCase());
   const q = caseSensitive ? needle : needle.toLowerCase();
@@ -71,8 +70,7 @@ function matchesQuery(node, needle, { caseSensitive, fields, nodeTags, hidden })
     const tagStr = [...nodeTags].join(' ');
     if (hay(tagStr).includes(q)) matchedFields.push('tags');
   }
-  const props = () => (hidden.size > 0 ? hideKeys(node, hidden) : node).properties_json;
-  if (fields.includes('properties') && hay(props()).includes(q)) matchedFields.push('properties');
+  if (fields.includes('properties') && hay(node.properties_json).includes(q)) matchedFields.push('properties');
   return { matched: matchedFields.length > 0, matchedFields };
 }
 
@@ -149,12 +147,11 @@ export function searchCoreNodes(studioDb, opts = {}) {
   const allNodes = scanTruncated ? rawNodes.slice(0, SCAN_CAP) : rawNodes;
   const tagMap = collectNodeTagMap(studioDb, allNodes);
   const preFocusMatches = [];
-  const hidden = new Set(deletedKeys(studioDb.db));
   for (const n of allNodes) {
     if (normKinds.length > 0 && !matchesSelectedKinds(n, normKinds)) continue;
     const nodeTags = tagMap.get(n.id) || new Set();
     if (normTags.length > 0 && !normTags.every((t) => nodeTags.has(t))) continue;
-    const hit = matchesQuery(n, needle, { caseSensitive, fields: activeFields, nodeTags, hidden });
+    const hit = matchesQuery(n, needle, { caseSensitive, fields: activeFields, nodeTags });
     if (!hit.matched) continue;
     preFocusMatches.push({ ...n, _matched_fields: hit.matchedFields, _tags: [...nodeTags].sort() });
   }

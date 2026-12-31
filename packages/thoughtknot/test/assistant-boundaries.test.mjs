@@ -10,6 +10,7 @@ import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
+import { deleteField, listFields } from '../src/core-repo-fields.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
@@ -321,6 +322,45 @@ test('every tool answers the same whether the private vault is empty or full', a
     if (!JSON.stringify(args).includes(PRIVATE_WORD)) assert.equal(answer.includes(PRIVATE_WORD), false, label);
   });
   assert.deepEqual(dumpVault(full.coordinator.privateDb.db), before, 'a tool changed the private vault');
+});
+
+test('no tool shows or finds the value of a deleted field, in the note, its history or a frozen copy', async (t) => {
+  const app = openApp(t);
+  const { researchDb, researchRepo } = app.coordinator;
+  put(app.store, 'research', 'items', { id: 'seed', name: 'Seed', topic: 'garden', properties: { Code: 'zebracode' } });
+  await app.call('thoughtknot_app_save', {
+    collection: 'items',
+    record: { ...app.store.get('research', 'items', 'seed'), note: 'Sow in May' },
+  });
+  const node = rowOf(app, 'seed');
+  researchRepo.createSnapshot({ id: 'frozen-seed', rootNodeId: node.id, payload: { nodes: [node] } });
+  const calls = {
+    ...CALLS,
+    thoughtknot_search: [{ query: 'zebracode' }, { query: 'Sow' }, { query: 'Seed' }],
+    thoughtknot_get: [{ collection: 'items', id: 'seed' }],
+    thoughtknot_core_request: [
+      ...['/nodes', `/nodes/${node.id}`, '/snapshots', '/snapshots/frozen-seed', '/search?q=zebracode', '/fields'],
+      ...['/revisions', '/revisions?table_name=nodes', '/steps'],
+    ].map((at) => ({ path: at })),
+  };
+  const everything = async () => {
+    const out = [];
+    for (const [name, list] of Object.entries(calls)) {
+      for (const args of list) {
+        const { result } = await app.call(name, args);
+        // What was asked for can be said again.
+        const text = JSON.stringify(result).replaceAll(/"(?:query|q)":"zebracode"/g, '');
+        if (text.includes('zebracode') && !/zebracode/.test(JSON.stringify(args)))
+          out.push(`${name} ${JSON.stringify(args)}`);
+      }
+    }
+    return out;
+  };
+  assert.ok((await everything()).length > 5, 'the value is there to be found');
+  const { id } = listFields(researchDb.db).find((f) => f.name === 'Code');
+  deleteField(researchDb, id, {});
+  assert.deepEqual(await everything(), []);
+  assert.equal((await app.call('thoughtknot_search', { query: 'zebracode' })).result.structuredContent.count, 0);
 });
 
 /** Every checked row, and the rows that exist at all, so nothing can be checked, unchecked or removed unseen. */

@@ -84,8 +84,9 @@ function amountOf(raw, currency) {
   if (typeof raw !== 'string' || !isCurrency(currency)) return exactNumber(raw);
   const minus = /^\s*[-\u2212]/.test(raw);
   let text = raw.trim().replace(/^[-\u2212]\s*/, '');
-  const sign = signsOf(currency).find((s) => text.toUpperCase().startsWith(s) || text.toUpperCase().endsWith(s));
-  if (sign) text = text.toUpperCase().replace(sign, '').trim();
+  const low = text.toLowerCase();
+  const sign = signsOf(currency).find((s) => low.startsWith(s.toLowerCase()) || low.endsWith(s.toLowerCase()));
+  if (sign) text = low.replace(sign.toLowerCase(), '').trim();
   return exactNumber(minus ? `-${text}` : text);
 }
 
@@ -102,7 +103,10 @@ const READ = {
   choice: (raw, { choices = [] }) => {
     const word = String(raw).trim();
     const found =
-      choices.find((c) => c.id === String(raw)) || choices.find((c) => c.name.toLowerCase() === word.toLowerCase());
+      choices.find((c) => c.id === String(raw)) ||
+      choices.find((c) => c.name.toLowerCase() === word.toLowerCase()) ||
+      // Two spellings of one word became one choice, and it can have been renamed since.
+      choices.find((c) => c.id.toLowerCase() === word.toLowerCase());
     return found?.id ?? null;
   },
   date: (raw) => (dayOf(raw) === null ? null : raw.trim()),
@@ -146,7 +150,7 @@ export function linkDates(was, set) {
   let days = isEmptyValue(next.duration) ? null : Number(next.duration);
   // An older app can change one of them alone. Then the two dates are what counts.
   const [wasStart, wasEnd] = [dayOf(was.start), dayOf(was.end)];
-  if (!has('duration') && wasStart !== null && wasEnd !== null) days = wasEnd - wasStart + 1;
+  if (!has('duration') && wasStart !== null && wasEnd !== null && wasEnd >= wasStart) days = wasEnd - wasStart + 1;
   const isCleared = (k) => has(k) && isEmptyValue(set[k]);
   if (isCleared('duration')) {
     // Without a duration, only one of the two dates can stay unless both were given.

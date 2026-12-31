@@ -296,6 +296,8 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
   }
 
   const { manifest: upcasted, upcastedFrom, optionalMissingTables } = upcastBundleManifest(manifest);
+  // The list of fields came with format 7.
+  if (Number(manifest.schema_version) < 7) optionalMissingTables.add('fields');
   const { parsedTables, parsedDatasets } = verifyAndReadBundleFiles(absIn, upcasted, blobStore, optionalMissingTables);
 
   studioDb.writeImmediate((db) => {

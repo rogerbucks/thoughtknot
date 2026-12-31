@@ -6,6 +6,9 @@ import { isPlainObject } from './schema.mjs';
 /** Version numbers, times and copies of the check in a record's own first level. They follow the row, so they agree. */
 const FOLLOWS = new Set(['rev', 'trust_status', 'verifiedAt', 'verified_at', 'updatedAt', 'updated_at']);
 
+/** Stops the undoing, and everything it did so far is taken back. The message is shown to the user. */
+export class CannotUndo extends Error {}
+
 const same = (a, b) => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
 const parse = (raw) => {
@@ -90,4 +93,15 @@ export function mergeField(field, { before, after, now }, out, { check = false, 
     next = { ...next, _lens_meta: newer(list, current._lens_meta) };
   }
   return canonicalJson(next);
+}
+
+/** The tags of a note are also kept in a list of their own, for search. */
+export function syncTags(db, ctx, row, patch) {
+  if (patch.properties_json === undefined) return;
+  const tags = (raw) => JSON.parse(raw || '{}').tags;
+  const now = tags(patch.properties_json) ?? [];
+  if (!Array.isArray(now) || canonicalJson(now) === canonicalJson(tags(row.properties_json) ?? [])) return;
+  db.prepare('DELETE FROM node_tags WHERE node_id = ?').run(row.id);
+  const add = db.prepare('INSERT OR IGNORE INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)');
+  for (const tag of now) add.run(row.id, String(tag), ctx.now);
 }

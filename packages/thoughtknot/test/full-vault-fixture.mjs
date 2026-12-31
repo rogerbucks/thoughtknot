@@ -279,6 +279,7 @@ const fieldRows = () => [
     storage_key: 'Cost',
     name: 'Price',
     kind: 'money',
+    kept_json: '[]',
     choices_json: '[{"id":"low","name":"Low"}]',
     settings_json: '{"currency":"AUD"}',
     created_by_kind: 'system',

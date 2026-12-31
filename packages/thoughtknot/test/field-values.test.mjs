@@ -37,6 +37,7 @@ test('each kind reads what fits it, and keeps the rest as text', () => {
   assert.equal(read('money', '5 aud', aud), '5');
   assert.equal(read('money', '€5', aud), 'not: €5');
   assert.equal(read('money', 'US$5', aud), 'not: US$5');
+  assert.equal(read('money', '5 kr', { settings: { currency: 'SEK' } }), '5');
   assert.equal(read('percent', '12.5 %'), '12.5');
   assert.equal(read('yesno', 'Yes'), true);
   assert.equal(read('yesno', false), false);
@@ -86,5 +87,7 @@ test('a duration counts both ends, and the three dates move together', () => {
     end: '2027-01-08',
     duration: 4,
   });
+  const backwards = { start: '2027-01-10', end: '2027-01-01' };
+  assert.equal(link(backwards, { start: '2026-12-20' }).end, '2027-01-01');
   assert.match(link({ duration: 90_000 }, { start: '9999-01-01' }).error, /too far/);
 });

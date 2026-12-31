@@ -4,24 +4,24 @@
 import crypto from 'node:crypto';
 import { FIELD_KINDS, guessKind, isCurrency, isEmptyValue, readValue } from '../web/field-values.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
+import { HAS_FIELDS, takeValuesAway } from './core-repo-fields-kept.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const MAX_NAME = 80;
 const MAX_CHOICES = 200;
+const MAX_CHOICE = 200;
 /** Keys that the app writes for itself. Any that start with `_`, or hold a list or an object, are left out as well. */
 const APP_KEYS = new Set(
-  `at bbox captured_at conflict created_by_kind display display_keys el end_ms external_client_id extractor focus_tags
+  `at bbox captured_at captured_via conflict context_lens context_target_id derived_kind grouping_mode ink_tool
+   latest_artefact_id mime ocr_model one_way scoped_grouping_id target_tier created_by_kind display display_keys el end_ms external_client_id extractor focus_tags
    goal id intake kind level page pinned promoted promoted_from_relation quote reference renamed_by_human review
    routing_mode scope_profile source source_ref_id span_id status tags timestamp_ms title topic trust trust_status url
    verified_at verifiedAt watcher_id why working_autorule_id working_expires_at constructor toString valueOf`.split(
     /\s+/,
   ),
 );
-/** Records of the app's own, which are not notes. */
-const APP_KINDS = ['ink', 'journal', 'altitude_band', 'grouping', 'watchers', 'proposals'];
-
 const isFieldKey = (key) =>
   key.length <= MAX_NAME && key.trim() === key && !/^_|\p{Cc}/u.test(key) && !APP_KEYS.has(key);
 /** The same key always gets the same id, so a field that has no row yet can still be named. */
@@ -35,8 +35,7 @@ const USED_KEYS = `
          SUM(j.type = 'text' AND j.value GLOB '${DATE}') AS dates,
          SUM(j.type IN ('array', 'object')) AS others
   FROM nodes n, json_each(n.properties_json) j
-  WHERE n.deleted_at IS NULL AND n.role <> 'lens' AND n.kind NOT IN (${APP_KINDS.map((k) => `'${k}'`).join(', ')})
-    AND json_type(n.properties_json) = 'object' AND j.type <> 'null' AND j.value <> ''
+  WHERE n.deleted_at IS NULL AND ${HAS_FIELDS} AND j.type <> 'null' AND j.value <> ''
   GROUP BY j.key ORDER BY j.key`;
 
 const shown = (row, used = 0) => ({
@@ -167,9 +166,12 @@ function readChoices(raw) {
   }
   const choices = raw.map((one) => {
     const name = String((isPlainObject(one) ? one.name : one) ?? '').trim();
-    if (!name || name.length > 200) throw new Refusal('schema', 'Each choice needs a name.');
+    if (!name || name.length > MAX_CHOICE) throw new Refusal('schema', 'Each choice needs a name.');
     // The id is what a note holds, so a choice can be renamed without changing a note.
-    return { id: isPlainObject(one) && typeof one.id === 'string' && one.id ? one.id.slice(0, 200) : name, name };
+    return {
+      id: isPlainObject(one) && typeof one.id === 'string' && one.id ? one.id.slice(0, MAX_CHOICE) : name,
+      name,
+    };
   });
   for (const part of ['id', 'name']) {
     if (new Set(choices.map((c) => c[part].toLowerCase())).size !== choices.length) {
@@ -179,7 +181,7 @@ function readChoices(raw) {
   return choices;
 }
 
-function readSettings(db, raw, kind) {
+function readSettings(db, raw, kind, id = null) {
   if (!isPlainObject(raw)) throw new Refusal('schema', 'settings must be a JSON object.');
   if (canonicalJson(raw).length > 10_000) throw new Refusal('schema', 'The settings of this field are too long.');
   if (kind === 'money' && !isCurrency(raw.currency)) {
@@ -191,6 +193,14 @@ function readSettings(db, raw, kind) {
     if (raw.start === raw.end || !isDate(raw.start) || !isDate(raw.end)) {
       throw new Refusal('schema', 'A duration is linked to two different date fields, a start and an end.');
     }
+    // With a date in two of them, moving one would leave the other wrong.
+    const other = listFields(db).find(
+      (f) =>
+        f.kind === 'duration' &&
+        f.id !== id &&
+        [f.settings.start, f.settings.end].some((d) => [raw.start, raw.end].includes(d)),
+    );
+    if (other) throw new Refusal('conflict', `"${other.name}" is linked to one of these dates already.`);
   }
   return raw;
 }
@@ -234,7 +244,7 @@ const valuesOf = (db, key) =>
   db
     .prepare(
       `SELECT n.id, n.title, n.properties_json FROM nodes n
-       WHERE n.deleted_at IS NULL AND EXISTS (SELECT 1 FROM json_each(n.properties_json) j WHERE j.key = ?)
+       WHERE n.deleted_at IS NULL AND ${HAS_FIELDS} AND EXISTS (SELECT 1 FROM json_each(n.properties_json) j WHERE j.key = ?)
        ORDER BY n.title, n.id`,
     )
     .all(key)
@@ -242,7 +252,10 @@ const valuesOf = (db, key) =>
     .filter(({ value }) => !isEmptyValue(value));
 
 const choicesIn = (values) => {
-  const texts = values.filter(({ value }) => typeof value !== 'object').map(({ value }) => String(value).trim());
+  const texts = values
+    .filter(({ value }) => typeof value !== 'object')
+    .map(({ value }) => String(value).trim())
+    .filter((text) => text.length <= MAX_CHOICE);
   const byWord = new Map(texts.map((text) => [text.toLowerCase(), text]));
   return [...byWord.values()].sort((a, b) => a.localeCompare(b, 'en')).slice(0, MAX_CHOICES);
 };
@@ -282,7 +295,7 @@ export function changeField(studioDb, id, expectedRev, input, rawCtx) {
     }
     if (input.settings !== undefined || kind !== row.kind) {
       const settings = input.settings ?? JSON.parse(row.settings_json);
-      patch.settings_json = canonicalJson(readSettings(db, settings, kind));
+      patch.settings_json = canonicalJson(readSettings(db, settings, kind, id));
       holdDates(db, ctx, { kind, settings });
     }
     const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => row[k] !== v));
@@ -290,12 +303,15 @@ export function changeField(studioDb, id, expectedRev, input, rawCtx) {
   }).result;
 }
 
-/** Takes a field away everywhere. Its values stay on the notes, out of sight, until the bin is emptied. */
+/** Takes a field away everywhere. Its values are kept until the bin is emptied, and Undo puts them back. */
 export function deleteField(studioDb, id, rawCtx) {
   const ctx = fieldCtx(rawCtx);
   assertActorAllowed(ctx.actorKind, { privileged: true });
   return studioDb.writeImmediate((db) => {
-    const row = update(db, ctx, rowFor(db, ctx, id), { deleted_at: ctx.now }, 'delete');
-    return { id, name: row.name, used: valuesOf(db, row.storage_key).length };
+    const row = rowFor(db, ctx, id);
+    const used = valuesOf(db, row.storage_key).length;
+    takeValuesAway(db, row);
+    update(db, ctx, row, { deleted_at: ctx.now }, 'delete');
+    return { id, name: row.name, used };
   }).result;
 }

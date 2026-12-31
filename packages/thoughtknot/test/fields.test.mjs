@@ -6,7 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { listFields } from '../src/core-repo-fields.mjs';
-import { hideDeletedFields, wordsToFind } from '../src/field-privacy.mjs';
+import { hideDeletedFields } from '../src/field-privacy.mjs';
+import { dumpVault } from './full-vault-fixture.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -196,21 +197,28 @@ test('a deleted field is out of sight, comes back with Undo, and goes for good w
   assert.equal((await send(fx, 'DELETE', `/fields/${code.id}`)).used, 1);
   assert.equal(await named(fx, 'Code'), undefined);
   assert.equal((await fx.api(`${HERE}/fields?deleted=true`)).fields[0].name, 'Code');
-  assert.equal(props(fx, 'gate').Code, 'zebra');
+  assert.deepEqual([props(fx, 'gate'), props(fx, 'diary')], [{ Cost: 1 }, {}]);
   const found = async () => (await fx.api(`${HERE}/search?q=zebra`)).count;
   assert.equal(await found(), 0);
-  assert.equal((await step(fx, 'undo')).label, 'Deleted the field "Code"');
+  // An edit in between, by something that never saw the value, does not lose it.
+  give(fx, 'gate', { Cost: 2 });
+  assert.equal((await fx.api(`${HERE}/steps?${by}`)).undo.label, 'Deleted the field "Code"');
+  await step(fx, 'undo');
+  assert.deepEqual([props(fx, 'gate'), props(fx, 'diary').Code], [{ Code: 'zebra', Cost: 2 }, 'zebra']);
   assert.equal((await named(fx, 'Code')).used, 1);
   assert.equal(await found(), 1);
   await step(fx, 'redo');
 
   const gate = fx.repo.getNode('gate');
+  fx.repo.createSnapshot({
+    id: 'frozen',
+    rootNodeId: 'gate',
+    payload: { nodes: [{ ...gate, properties_json: '{"Code":"zebra"}' }] },
+  });
   empty(fx);
-  assert.deepEqual(props(fx, 'gate'), { Cost: 1 });
-  assert.equal(fx.repo.getNode('gate').rev, gate.rev + 1);
+  assert.deepEqual(fx.repo.getNode('gate'), gate);
   assert.deepEqual([listFields(fx.db.db, { deleted: true }), await named(fx, 'Code')], [[], undefined]);
-  const log = fx.db.db.prepare("SELECT COUNT(*) AS n FROM revisions WHERE instr(diff_json, 'zebra') > 0").get().n;
-  assert.equal(log, 0);
+  assert.equal(JSON.stringify(dumpVault(fx.db.db)).includes('zebra'), false, 'nowhere in the vault');
 });
 
 test('emptying the bin for a field keeps the check, and a field deleted after the list was read', async (t) => {
@@ -223,6 +231,9 @@ test('emptying the bin for a field keeps the check, and a field deleted after th
   await send(fx, 'DELETE', `/fields/${fields.find((f) => f.name === 'Later').id}`);
   const zoneDir = dir(fx.db.dbPath);
   emptyBin(fx.db, { asAt: last, zoneDir, blobsDir: path.join(zoneDir, 'blobs') });
+  assert.deepEqual(props(fx, 'gate'), {});
+  assert.equal(fx.db.db.prepare('SELECT COUNT(*) AS n FROM fields').get().n, 1);
+  await step(fx, 'undo');
   assert.deepEqual(props(fx, 'gate'), { Later: 'b' });
   assert.equal(fx.repo.getNode('gate').trust_status, 'official');
 });
@@ -262,5 +273,76 @@ test('an answer to an AI tool never holds the value of a deleted field, however 
   const answer = hideDeletedFields(fx.db.db, { id: 1, result });
   assert.equal(JSON.stringify(answer).includes('zebra'), false);
   assert.equal(JSON.parse(answer.result.structuredContent.node.properties_json).Cost, 1);
-  assert.match(wordsToFind(fx.db.db, 'zebra'), /^\{title content_json topic\}/);
+});
+
+test('a value given under the same key after the deletion is never touched', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Cost: 1 });
+  give(fx, 'seeds', { Cost: 2 });
+  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Cost')).id}`);
+  give(fx, 'gate', { Cost: 7 });
+  await step(fx, 'undo');
+  assert.deepEqual([props(fx, 'gate').Cost, props(fx, 'seeds').Cost], [7, 2]);
+  await step(fx, 'redo');
+  give(fx, 'gate', { Cost: 8 });
+  empty(fx);
+  assert.deepEqual([props(fx, 'gate').Cost, props(fx, 'seeds').Cost], [8, undefined]);
+  assert.equal((await named(fx, 'Cost')).used, 1);
+});
+
+test('every copy of a value goes and comes back, and a record of the app itself is left alone', async (t) => {
+  const fx = await open(t);
+  const more = { rev: 4, note: 'Words', properties: { scale: 'x' } };
+  fx.repo.updateNode('gate', 1, { content_json: more, properties_json: { scale: 'x' } });
+  const band = { id: 'band', role: 'element', kind: 'altitude_band', title: 'Days', topic: 'garden' };
+  fx.repo.createNode({ ...band, properties_json: { level: 1, scale: 'days' } });
+  await send(fx, 'DELETE', `/fields/${(await named(fx, 'scale')).id}`);
+  const content = () => JSON.parse(fx.repo.getNode('gate').content_json);
+  assert.deepEqual(content(), { rev: 5, note: 'Words', properties: {} });
+  assert.equal(props(fx, 'band').scale, 'days');
+  await step(fx, 'undo');
+  assert.deepEqual(content(), { rev: 6, note: 'Words', properties: { scale: 'x' } });
+});
+
+test('a note that was checked without the value is not checked once the value is back', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Cost: 1 });
+  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Cost')).id}`);
+  const check = (when) =>
+    fx.db.db.prepare("UPDATE nodes SET trust_status = 'official', verified_at = ? WHERE id = 'gate'").run(when);
+  check('2999-01-01T00:00:00.000Z');
+  await step(fx, 'undo');
+  assert.deepEqual([fx.repo.getNode('gate').trust_status, props(fx, 'gate').Cost], ['not checked', 1]);
+  await step(fx, 'redo');
+  check('2020-01-01T00:00:00.000Z');
+  await step(fx, 'undo');
+  assert.equal(fx.repo.getNode('gate').trust_status, 'official');
+});
+
+test('undoing that a field was made waits while notes have values in it', async (t) => {
+  const fx = await open(t);
+  const at = (more) => `${HERE}${more}?by=window-of-an-assistant`;
+  const post = (more, body) => fx.assistant(at(more), { method: 'POST', body });
+  const { field } = await post('/fields', { name: 'Budget', kind: 'number' });
+  await put(fx, 'gate', { [field.id]: 500 });
+  const { undo } = await fx.assistant(at('/steps'));
+  const out = undo ? await post('/steps/undo', { step: undo.step }) : { status: 'stuck' };
+  assert.equal(out.status, 'stuck');
+  assert.equal((await named(fx, 'Budget')).used, 1);
+});
+
+test('two durations can not share a date, and typing the same value again is no change', async (t) => {
+  const fx = await open(t);
+  const ids = [];
+  for (const name of ['A', 'B', 'C']) ids.push((await make(fx, { name, kind: 'date' })).id);
+  await make(fx, { name: 'One', kind: 'duration', settings: { start: ids[0], end: ids[1] } });
+  const two = { name: 'Two', kind: 'duration', settings: { start: ids[1], end: ids[2] } };
+  await assert.rejects(make(fx, two), /"One" is linked/);
+  const size = await make(fx, { name: 'Size', kind: 'number' });
+  give(fx, 'gate', { Size: '5', One: '3 days' });
+  const { rev } = fx.repo.getNode('gate');
+  await put(fx, 'gate', { [size.id]: 5 });
+  assert.equal(fx.repo.getNode('gate').rev, rev);
+  await put(fx, 'gate', { [ids[0]]: '2027-01-04' });
+  assert.equal(props(fx, 'gate').B, '2027-01-06');
 });

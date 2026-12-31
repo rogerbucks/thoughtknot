@@ -8,6 +8,8 @@ CREATE TABLE fields (
   kind             TEXT NOT NULL,
   choices_json     TEXT NOT NULL DEFAULT '[]' CHECK (json_type(choices_json) = 'array'),
   settings_json    TEXT NOT NULL DEFAULT '{}' CHECK (json_type(settings_json) = 'object'),
+  -- The values of a deleted field wait here until the bin is emptied.
+  kept_json        TEXT NOT NULL DEFAULT '[]' CHECK (json_type(kept_json) = 'array'),
   created_by_kind  TEXT NOT NULL DEFAULT 'human' CHECK (created_by_kind IN ('human','ai','importer','system')),
   rev              INTEGER NOT NULL DEFAULT 1,
   created_at       TEXT NOT NULL,

@@ -1,12 +1,11 @@
-// Keeps the values of deleted fields out of every answer to an AI tool (#3346). They are still on the notes, so that a
-// deletion can be undone, until the bin is emptied. This looks at whole answers on their way out, so no tool can miss it.
+// Keeps the values of deleted fields out of every answer to an AI tool (#3346). They have left the notes by then, and
+// only the change log and frozen copies still hold them, until the bin is emptied. Those go out as data, never in words.
 import { isPlainObject } from './schema.mjs';
-import { sanitizeFtsQuery } from './vault-fts.mjs';
 
 /** A format from before fields has no list of them. */
 const hasFields = (db) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'fields'").get());
 
-export const deletedKeys = (db) =>
+const deletedKeys = (db) =>
   hasFields(db)
     ? db.prepare('SELECT storage_key FROM fields WHERE deleted_at IS NOT NULL ORDER BY storage_key').pluck().all()
     : [];
@@ -50,10 +49,4 @@ export function hideDeletedFields(db, answer) {
   if (!db || !answer?.result) return answer;
   const keys = new Set(deletedKeys(db));
   return keys.size === 0 ? answer : { ...answer, result: hideKeys(answer.result, keys) };
-}
-
-/** The words to look for. While a deleted field waits in the bin, fields are left out of what is searched. */
-export function wordsToFind(db, raw) {
-  const query = sanitizeFtsQuery(raw);
-  return query && deletedKeys(db).length > 0 ? `{title content_json topic} : (${query})` : query;
 }

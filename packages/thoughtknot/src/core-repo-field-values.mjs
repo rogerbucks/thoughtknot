@@ -38,6 +38,7 @@ function moveLinked(props, values, byId) {
     if (!all.some(([, f]) => values.has(f.id))) continue;
     const was = Object.fromEntries(all.map(([k, f]) => [k, props[f.key] ?? null]));
     if (all.some(([k, f]) => !values.has(f.id) && !readValue(f, was[k]).fits)) continue;
+    for (const [k, f] of all) was[k] = readValue(f, was[k]).fits ? readValue(f, was[k]).value : null;
     const set = Object.fromEntries(all.filter(([, f]) => values.has(f.id)).map(([k, f]) => [k, values.get(f.id)]));
     const next = linkDates(was, set);
     if (next.error) throw new Refusal('schema', next.error);
@@ -87,8 +88,10 @@ export function setFieldValues(repo, { changes }, rawCtx) {
       const props = parse(node.properties_json);
       moveLinked(props, values, byId);
       for (const [fieldId, value] of values) {
-        const { key } = byId.get(fieldId);
-        if ((props[key] ?? null) === value) values.delete(fieldId);
+        const field = byId.get(fieldId);
+        // The same value typed in another way, such as 5 over "5", is not a change.
+        const [was, now] = [readValue(field, props[field.key]), readValue(field, value)];
+        if (was.fits && was.value === now.value) values.delete(fieldId);
         else written.add(fieldId);
       }
       if (values.size === 0) return node;

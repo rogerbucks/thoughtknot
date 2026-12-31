@@ -6,7 +6,7 @@ import path from 'node:path';
 import { itemsInBin } from './core-repo-bin-lists.mjs';
 import { namesOf, versionFinder } from './core-repo-bin-versions.mjs';
 import { EMPTIED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
-import { removeDeletedFields } from './core-repo-fields-empty.mjs';
+import { removeDeletedFields } from './core-repo-fields-kept.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision, purgeNodes } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';

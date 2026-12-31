@@ -10,6 +10,7 @@ import { PrivateBlobStore, ResearchBlobStore } from '../src/blob-store.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { rehearseDbFile } from '../src/db-rehearsal.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from '../src/ephemeral-surfaces.mjs';
+import { sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
 import { PrivateKeyRing, createResearchKeyProvider } from '../src/key-ring.mjs';
 import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
@@ -142,6 +143,17 @@ test('Canonical Interchange Bundle achieves dbA -> bundle -> dbB exact hash pari
     // Verify FTS5 works on dbB after import and dataset rows survived intact.
     assert.equal(dbB.db.prepare("SELECT count(*) AS n FROM nodes_fts WHERE nodes_fts MATCH 'Island'").get().n, 1);
     assert.equal(dbB.db.prepare('SELECT c_1, c_2 FROM ds_geo_points WHERE row_id = 1').get().c_1, 'Peak, "North"');
+
+    // A bundle from before the list of fields has no file for it.
+    const at = path.join(bundleBDir, 'manifest.json');
+    const { bundle_sha256: _sum, ...older } = JSON.parse(fs.readFileSync(at, 'utf8'));
+    older.schema_version = '6';
+    delete older.table_hashes.fields;
+    delete older.row_counts.fields;
+    fs.rmSync(path.join(bundleBDir, 'tables', 'fields.jsonl'));
+    fs.writeFileSync(at, JSON.stringify({ ...older, bundle_sha256: sha256Canonical(older) }));
+    importCanonicalBundle(bundleBDir, dbB, { blobStore: blobsB });
+    assert.equal(dbB.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 2);
 
     // Tampered table file is rejected fail-closed.
     fs.appendFileSync(path.join(bundleADir, 'tables', 'nodes.jsonl'), '\n');
