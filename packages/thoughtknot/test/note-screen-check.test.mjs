@@ -149,6 +149,7 @@ test('a tick that covers everything comes straight off, and one that does not as
   await mixed.press();
   assert.equal(mixed.posts.length, 0);
   assert.ok(mixed.byKey('check-off') && mixed.byKey('check-show'));
+  assert.equal(mixed.byKey('check-off-all').children[0].textContent, 'Take off all 2 checks');
   await mixed.byKey('check-off-all').onclick();
   assert.equal(mixed.posts[0][1].items.length, 2);
 });

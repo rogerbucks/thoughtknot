@@ -12,6 +12,29 @@ import {
   stepZoom,
   wireRovingTabindex,
 } from './container-nav-bar-core.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('containerNavBar', {
+  container: 'Container',
+  navigation: '{label} navigation',
+  zoom: 'Zoom',
+  zoomOut: 'Zoom out',
+  zoomIn: 'Zoom in',
+  zoomIs: 'Zoom {zoom}, reset to {whole}',
+  reset: 'Reset zoom to {whole}',
+  fit: 'Fit',
+  fitContent: 'Fit content to container',
+  fitTo: 'Fit to container',
+  full: 'Full screen',
+  leaveFull: 'Exit full screen',
+  fullOf: '{label} full screen',
+  keyHelp: 'Key and navigation help',
+  keyHelpShort: 'Key & navigation help',
+});
+
+/** A size such as 100%, written the way of the user. */
+const percent = (value) => region().percentOf100(String(value));
 
 let _navSeq = 0;
 
@@ -25,7 +48,7 @@ function makeBtn(doc, cls, text, label, title) {
 
 export function createContainerNavBar({
   doc = globalThis.document,
-  label = 'Container',
+  label = say('container'),
   orientation = 'horizontal',
   placement = 'floating',
   quiet = false,
@@ -50,33 +73,33 @@ export function createContainerNavBar({
 
   const bar = mk(doc, 'div', `tk-cnav-bar is-${placement}${vertical ? ' is-vertical' : ''}${quiet ? ' is-quiet' : ''}`);
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', `${label} navigation`);
+  bar.setAttribute('aria-label', say('navigation', { label }));
   bar.setAttribute('focusgroup', vertical ? 'toolbar wrap block' : 'toolbar wrap');
   if (vertical) bar.setAttribute('aria-orientation', 'vertical');
   for (const evName of ['click', 'dblclick', 'pointerdown']) bar.addEventListener?.(evName, stopEv);
 
   const zoomGroup = mk(doc, 'div', 'tk-cnav-group');
   zoomGroup.setAttribute('role', 'group');
-  zoomGroup.setAttribute('aria-label', 'Zoom');
-  const bOut = makeBtn(doc, 'tk-cnav-btn tk-cnav-out', '−', 'Zoom out', 'Zoom out');
-  const bPct = makeBtn(doc, 'tk-cnav-btn tk-cnav-pct', '100%', 'Zoom 100%, reset to 100%', 'Reset zoom to 100%');
-  const bIn = makeBtn(doc, 'tk-cnav-btn tk-cnav-in', '+', 'Zoom in', 'Zoom in');
+  zoomGroup.setAttribute('aria-label', say('zoom'));
+  const bOut = makeBtn(doc, 'tk-cnav-btn tk-cnav-out', '−', say('zoomOut'), say('zoomOut'));
+  const bPct = makeBtn(doc, 'tk-cnav-btn tk-cnav-pct', '', '', say('reset', { whole: percent(100) }));
+  const bIn = makeBtn(doc, 'tk-cnav-btn tk-cnav-in', '+', say('zoomIn'), say('zoomIn'));
   zoomGroup.append(bOut, bPct, bIn);
 
   const sep = mk(doc, 'span', 'tk-cnav-sep');
   sep.setAttribute('role', 'separator');
   sep.setAttribute('aria-orientation', vertical ? 'horizontal' : 'vertical');
 
-  const bFit = makeBtn(doc, 'tk-cnav-btn tk-cnav-fit', 'Fit', 'Fit content to container', 'Fit to container');
+  const bFit = makeBtn(doc, 'tk-cnav-btn tk-cnav-fit', say('fit'), say('fitContent'), say('fitTo'));
   const bFs = makeBtn(
     doc,
     'tk-cnav-btn tk-cnav-fs',
     fsActive ? '⤡' : '⤢',
-    'Full screen',
-    fsActive ? 'Exit full screen' : 'Full screen',
+    say('full'),
+    say(fsActive ? 'leaveFull' : 'full'),
   );
   bFs.setAttribute('aria-pressed', fsActive ? 'true' : 'false');
-  const bInfo = makeBtn(doc, 'tk-cnav-btn tk-cnav-info', 'i', 'Key and navigation help', 'Key & navigation help');
+  const bInfo = makeBtn(doc, 'tk-cnav-btn tk-cnav-info', 'i', say('keyHelp'), say('keyHelpShort'));
   bInfo.setAttribute('aria-expanded', 'false');
   bInfo.setAttribute('popovertarget', popId);
 
@@ -137,15 +160,15 @@ export function createContainerNavBar({
 
   const setZoom = (ratioOrPct, isPercent = false) => {
     const pct = Math.max(1, Math.round(isPercent ? Number(ratioOrPct) || 100 : (Number(ratioOrPct) || 1) * 100));
-    bPct.textContent = `${pct}%`;
-    bPct.setAttribute('aria-label', `Zoom ${pct}%, reset to 100%`);
+    bPct.textContent = percent(pct);
+    bPct.setAttribute('aria-label', say('zoomIs', { zoom: percent(pct), whole: percent(100) }));
     bar.classList?.toggle('is-zoomed', pct !== 100);
   };
   const setFullscreen = (next) => {
     fsActive = Boolean(next);
     bFs.textContent = fsActive ? '⤡' : '⤢';
     bFs.setAttribute('aria-pressed', fsActive ? 'true' : 'false');
-    bFs.title = fsActive ? 'Exit full screen' : 'Full screen';
+    bFs.title = say(fsActive ? 'leaveFull' : 'full');
     bar.classList?.toggle('is-fs', fsActive);
   };
   const setDisabled = ({ zoomIn, zoomOut, fit } = {}) => {
@@ -226,7 +249,7 @@ export function attachContainerNav(containerEl, options = {}) {
       dialogEl = testDlg;
       dialogEl.className = 'tk-cnav-fs-dialog';
       dialogEl.setAttribute('closedby', 'any');
-      dialogEl.setAttribute('aria-label', `${options.label || 'Container'} full screen`);
+      dialogEl.setAttribute('aria-label', say('fullOf', { label: options.label || say('container') }));
       const body = mk(doc, 'div', 'tk-cnav-fs-body');
       dialogEl.appendChild(body);
       placeholder = mk(doc, 'div', 'tk-cnav-fs-placeholder');

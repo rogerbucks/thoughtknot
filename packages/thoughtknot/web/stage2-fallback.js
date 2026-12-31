@@ -1,5 +1,16 @@
 // In-panel fallback & initial local state for Stage 2 Layouts when SQLite3MC is closed or unavailable (HTTP 503).
 
+import { wordsFor } from './words.js';
+
+const say = wordsFor('cannotOpenNotes', {
+  title: "Your notes can't be opened yet",
+  why: 'The key that opens your research notes is missing or does not fit. Nothing is lost. Set {setting} and restart ThoughtKnot, then try again.',
+  again: 'Try again',
+  back: 'Go back',
+});
+
+const HERE = '\u0000';
+
 export function createStage2LocalState() {
   return {
     nodes: [],
@@ -119,13 +130,12 @@ export function renderStage2Unavailable({ doc, targetEl, error, onRetry, onBackT
   const box = mk(doc, 'div', 'tk-stage2-unavailable');
   box.setAttribute('role', 'status');
 
-  const heading = mk(doc, 'h3', 'tk-stage2-unavailable-title', "Your notes can't be opened yet");
+  const heading = mk(doc, 'h3', 'tk-stage2-unavailable-title', say('title'));
   const desc = mk(doc, 'p', 'tk-stage2-unavailable-desc');
-  desc.appendChild(
-    doc.createTextNode('The key that opens your research notes is missing or does not fit. Nothing is lost. Set '),
-  );
-  desc.appendChild(mk(doc, 'code', '', 'THOUGHTKNOT_RESEARCH_KEY'));
-  desc.appendChild(doc.createTextNode(' and restart ThoughtKnot, then try again.'));
+  // The name of the setting stands where the language puts it.
+  const [before, after = ''] = say('why', { setting: HERE }).split(HERE);
+  const setting = mk(doc, 'code', '', 'THOUGHTKNOT_RESEARCH_KEY');
+  desc.append(doc.createTextNode(before), setting, doc.createTextNode(after));
 
   box.append(heading, desc);
   const detailText = error?.message ? String(error.message) : '';
@@ -134,14 +144,14 @@ export function renderStage2Unavailable({ doc, targetEl, error, onRetry, onBackT
   }
 
   const actions = mk(doc, 'div', 'tk-stage2-unavailable-actions');
-  const retryBtn = mk(doc, 'button', 'btn-primary tk-stage2-retry', 'Try again');
+  const retryBtn = mk(doc, 'button', 'btn-primary tk-stage2-retry', say('again'));
   retryBtn.type = 'button';
   retryBtn.onclick = () => {
     if (typeof onRetry === 'function') onRetry();
   };
   actions.appendChild(retryBtn);
 
-  const backBtn = mk(doc, 'button', 'btn-secondary tk-stage2-back', 'Go back');
+  const backBtn = mk(doc, 'button', 'btn-secondary tk-stage2-back', say('back'));
   backBtn.type = 'button';
   backBtn.onclick = () => {
     if (typeof onBackToIdeate === 'function') onBackToIdeate();

@@ -21,6 +21,19 @@ import { buildMaps, changeFilter, clearFilter, listAreas, scopeActiveContainer }
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { capture, fileUrl } from './note-files.js';
 import { canTakeItems, isGroup, noteAround, reveal, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('workspaceActions', {
+  madeGrouping: 'Created research grouping "{name}".',
+  savedGrouping: 'Saved the grouping "{name}".',
+  comment: 'Added your comment to the grouping.',
+  cantHold: "This can't hold other items.",
+  nothingInside: 'Nothing is inside this note yet, so there is nothing to arrange.',
+  failed: 'Slash command failed: {reason}',
+  kept: 'The canvas in this note will stay as it is now.',
+  tabBeside: 'The tab is now beside the others.',
+  tabAdded: 'Added it as a tab.',
+});
 
 /**
  * Goes to what was found, and closes the panel. A piece is shown in the note it was found through. An item that is not on
@@ -64,7 +77,7 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
         local.activeGroupingId = out.grouping?.id || null;
         local.activeContainerId = local.activeGroupingId || local.rootNodeId;
         await loadStage();
-        setStatus(`Created research grouping "${payload.title}".`);
+        setStatus(say('madeGrouping', { name: payload.title }));
       },
       onSaveGrouping: async (grp) => {
         await api(`${coreBase()}/groupings/${encodeURIComponent(grp.id)}/save`, {
@@ -72,7 +85,7 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
           body: { expected_rev: grp.rev },
         });
         await loadStage();
-        setStatus(`Saved the grouping "${grp.title}".`);
+        setStatus(say('savedGrouping', { name: grp.title }));
       },
       onAddMember: async (gid, memberId) => {
         await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/members`, {
@@ -90,7 +103,7 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
       onAnnotateGrouping: async (gid, text) => {
         await api(`${coreBase()}/groupings/${encodeURIComponent(gid)}/annotations`, { method: 'POST', body: { text } });
         await loadStage();
-        setStatus('Added your comment to the grouping.');
+        setStatus(say('comment'));
       },
     },
   });
@@ -170,14 +183,14 @@ export async function runSlash(ctx, cmd) {
     const open = ctx.local.nodes.find((n) => n.id === ctx.local.activeContainerId);
     const type = cmd?.action?.type;
     if (!canHoldItems(open) && ADDS.has(type) && !canTakeItems(ctx, open)) {
-      return void ctx.setStatus?.("This can't hold other items.");
+      return void ctx.setStatus?.(say('cantHold'));
     }
     if (!canHoldItems(open) && NEEDS_ITEMS.has(type)) {
-      return void ctx.setStatus?.('Nothing is inside this note yet, so there is nothing to arrange.');
+      return void ctx.setStatus?.(say('nothingInside'));
     }
     await executeSlashCommand(cmd, createSlashHandlers(ctx, tidyMap));
   } catch (err) {
-    ctx.setStatus?.(`Slash command failed: ${err.message}`);
+    ctx.setStatus?.(say('failed', { reason: err.message }));
   }
 }
 
@@ -249,7 +262,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
           },
         });
         await loadStage();
-        setStatus('The canvas in this note will stay as it is now.');
+        setStatus(say('kept'));
       }),
     onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
@@ -265,13 +278,13 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
         }),
       );
       await loadStage();
-      setStatus('The tab is now beside the others.');
+      setStatus(say('tabBeside'));
     },
     onDropCardToTab: async (plan) => {
       const body = plan.newPlacementPayload;
       await ctx.asStep(() => api(`${coreBase()}/placements`, { method: 'POST', body }));
       await loadStage();
-      setStatus('Added it as a tab.');
+      setStatus(say('tabAdded'));
     },
   };
 }

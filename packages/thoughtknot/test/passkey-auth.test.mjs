@@ -370,6 +370,8 @@ test('changing the passkeys asks who it is, and an answer is good for that chang
   for (const proof of [undefined, {}, { secret: 'wrong' }]) assert.equal(await add(strange, proof), 'ask_again');
   assert.equal(await add(mine, { secret: accessSecret }), 200);
 
+  // A passkey from the very millisecond of the sign-in counts as new, so the next sign-in has to be a later one.
+  for (const made = Date.now(); Date.now() === made;) await new Promise((done) => setTimeout(done, 1));
   await signIn();
   const forName = await question({ action: 'rename', id: mine.credentialIdB64, name: 'Mine' });
   assert.equal(await add(strange, sign(mine, forName)), 'ask_again', 'an answer for a name adds nothing');

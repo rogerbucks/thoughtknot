@@ -29,7 +29,7 @@ const PLAIN_KINDS = new Set([
 const PICTURE = /^data:([a-z]+\/[a-z0-9.+-]+)?(?:;[a-z0-9=-]+)*;base64,([a-z0-9+/=\s]+)$/i;
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const lines = (text) => text.replace(/\r\n?/g, '\n');
-const plain = (text) => String(text ?? '').replace(/\s+/g, ' ').replace(/[\\[\]*_`|<>]/g, '\\$&').trim(); // prettier-ignore
+export const plain = (text) => String(text ?? '').replace(/\s+/g, ' ').replace(/[\\[\]*_`|<>]/g, '\\$&').trim(); // prettier-ignore
 const shown = (value) => (value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value));
 const listed = (data) =>
   Object.entries(data)
