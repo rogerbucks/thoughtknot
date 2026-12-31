@@ -5,6 +5,12 @@ import { undoThis } from './note-screen-undo.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteCheck', {
+  onlyYou: 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.',
+  holdsMore: 'Open "{title}" to check it, because it holds other notes.',
+});
 
 const ASK_ABOVE = 10;
 const isChecked = (node) => node?.trust_status === 'official';
@@ -122,6 +128,22 @@ async function takeOff(ctx, note, nodes = null) {
 /** Ticks or unticks one item from its own menu. */
 export const toggleOne = (ctx, node) => (isChecked(node) ? takeOff(ctx, node, [node]) : putOn(ctx, node, [node]));
 
+/** Ticks or unticks a row of a table where it stands. It covers the words that the user saw, and nothing newer. */
+export async function toggleInTable(ctx, node) {
+  if (!ctx.userApi()) return void ctx.setStatus(say('onlyYou'));
+  // As in its menu, a note that holds others has its own tick box, which shows what the tick covers.
+  if (node.role === 'container') return void ctx.setStatus(say('holdsMore', { title: node.title || 'Untitled' }));
+  if (ctx.isChecking) return;
+  ctx.isChecking = true;
+  // The row stays in sight, also when a filter goes by the tick.
+  ctx.local.changedRow = node.id;
+  try {
+    await ctx.screen.run(() => toggleOne(ctx, node));
+  } finally {
+    ctx.isChecking = false;
+  }
+}
+
 function renderQuestion(ctx, screen, body, { text, rows }) {
   const { doc } = ctx;
   body.append(mk(doc, 'p', 'tk-nm-note', text));
@@ -196,8 +218,9 @@ async function press(ctx, screen, note, button) {
     panels.open('check', ui.toolbar.querySelector?.('[data-k="check"]') || button);
   };
   if (!ctx.userApi()) {
-    const text = 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.';
-    return open(() => renderElsewhere(doc, body.check, { text, url: ctx.checkUrl(note.id), key: 'check-open' }));
+    return open(() =>
+      renderElsewhere(doc, body.check, { text: say('onlyYou'), url: ctx.checkUrl(note.id), key: 'check-open' }),
+    );
   }
   const { inside, missing } = readCheckState(local.nodes, placementsOf(ctx), note, local.isCut?.nodes);
   const showing = listShowing(ui.treeHost);
