@@ -10,7 +10,7 @@ export function unsavedIn(local, base) {
     ...[...fieldDrafts].map(([key, it]) => [key, it.text]),
     ...[...formulaDrafts].filter(([, words]) => words.trim() !== '='),
     // The name of a moment or the words of a sound, while they are typed.
-    ...[...timelineTyping].filter(([key]) => !unsaved.has(key)),
+    ...[...timelineTyping].flatMap(([key, it]) => (unsaved.has(key) ? [] : [[key, it.words]])),
     // Comments.
     ...drafts,
   ];

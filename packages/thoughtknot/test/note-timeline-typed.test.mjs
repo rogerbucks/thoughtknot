@@ -46,6 +46,13 @@ function type(fx, key, words) {
   return box;
 }
 
+/** The app closes: nothing that this screen still wants to do reaches the vault. */
+async function close(fx) {
+  fx.before = down;
+  fx.ws.inner().kept.forget('research');
+  await wait(50);
+}
+
 async function withMoment(t) {
   const fx = await open(t, 'garden');
   await fx.press('add-timeline');
@@ -108,9 +115,12 @@ test('a refused name says why, and can be typed again or let go of', async (t) =
   // Typed back to what it was: nothing is left to save.
   type(fx, 'tl-moment-name', before).onblur();
   assert.deepEqual([fx.ws.unsavedIn(`${HERE}/`).length, /Not saved: /.test(shown(fx))], [0, false]);
-  fx.before = null;
   type(fx, 'tl-moment-name', 'Costs').onchange();
-  await until(() => nameIn(fx) === 'Costs' && sign(fx) === 'Saved', 'the next one is saved');
+  await until(() => /Not saved: "Costs"/.test(shown(fx)), 'the next one is refused too');
+  fx.before = null;
+  await fx.press(fx.all().find((el) => el.dataset.k?.startsWith('unsaved-again-')).dataset.k);
+  await until(() => nameIn(fx) === 'Costs' && sign(fx) === 'Saved', 'Try again saves it');
+  assert.doesNotMatch(shown(fx), /Not saved: /, 'and its line goes');
 });
 
 test('the app closes while a name is typed: it is saved when the app opens again', async (t) => {
@@ -118,12 +128,48 @@ test('the app closes while a name is typed: it is saved when the app opens again
   type(fx, 'tl-moment-name', 'Pri');
   await until(() => fx.storage.kept.size === 1, 'it is kept');
   assert.ok(!/Pri"/.test([...fx.storage.kept].flat().join()), 'nothing readable is left on the disk');
-  fx.before = down;
-  fx.ws.inner().kept.forget('research');
-  await wait(50);
+  await close(fx);
   const again = await open(t, 'garden', { from: fx });
   await until(() => nameIn(again) === 'Pri', 'it is saved');
   await until(() => again.storage.kept.size === 0 && sign(again) === 'Saved', 'and let go');
+});
+
+/** Another window gives the last moment this name. */
+function renameElsewhere(fx, name) {
+  const row = rowOf(fx);
+  const { moments, ...rest } = stored(fx);
+  const deltas_json = { ...rest, moments: moments.map((m, i) => (i === moments.length - 1 ? { ...m, name } : m)) };
+  updateViewOverride(fx.repo.studioDb, row.id, row.rev, { deltas_json });
+}
+
+test('a name that was changed somewhere else meanwhile is not written over until the user says so', async (t) => {
+  const fx = await withMoment(t);
+  fx.before = down;
+  type(fx, 'tl-moment-name', 'Mine').onchange();
+  await until(() => /Not saved: "Mine"/.test(shown(fx)), 'it waits');
+  renameElsewhere(fx, 'Theirs');
+  fx.before = null;
+  await until(() => /changed somewhere else meanwhile, to "Theirs"/.test(shown(fx)), 'it says so');
+  assert.deepEqual([nameIn(fx), sign(fx)], ['Theirs', 'Not saved']);
+  // The app closes: it asks again, and does not count as read.
+  await close(fx);
+  const again = await open(t, 'garden', { from: fx });
+  await until(() => /to "Theirs"/.test(shown(again)), 'it still says so');
+  assert.equal(nameIn(again), 'Theirs');
+  await again.press(again.all().find((el) => el.dataset.k?.startsWith('unsaved-again-')).dataset.k);
+  await until(() => nameIn(again) === 'Mine' && sign(again) === 'Saved', 'now it is saved');
+});
+
+test('typing on while the words before are being saved is not taken for a change somewhere else', async (t) => {
+  const fx = await withMoment(t);
+  type(fx, 'tl-moment-name', 'Pri').onchange();
+  type(fx, 'tl-moment-name', 'Prices');
+  await until(() => nameIn(fx) === 'Pri', 'the first is saved');
+  await until(() => fx.byKey('tl-moment-name').value === 'Prices', 'and the rest is still in the box');
+  await wait(50);
+  fx.byKey('tl-moment-name').onblur();
+  await until(() => nameIn(fx) === 'Prices' && sign(fx) === 'Saved', 'then the rest');
+  assert.doesNotMatch(shown(fx), /Not saved: /);
 });
 
 test('the words of a sound stay without a connection, also when more is typed meanwhile', async (t) => {

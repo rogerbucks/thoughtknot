@@ -5,7 +5,7 @@ import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
 import { noteOf, saveField, typedWords } from './note-fields-data.js';
 import { mk } from './note-screen-menus.js';
-import { hold } from './note-timeline-typed.js';
+import { restoreTyped } from './note-timeline-typed.js';
 import { createOwnTyping } from './own-typing.js';
 import { createSaveSign, explain } from './save-sign.js';
 import { isOffline } from './save-state.js';
@@ -109,7 +109,7 @@ async function bringBack(ctx, base) {
         drop: () => ctx.titleIsSaved(data.id, zone),
       });
     } else if (data.kind === 'timeline') {
-      hold(ctx, { ...data, base }, data.words, say('waiting'));
+      restoreTyped(ctx, base, data, say('waiting'));
     } else if (data.kind === 'field' && !local.fieldDrafts.has(data.key)) {
       const isTried = data.value.why && !isOffline({ message: data.value.why });
       local.fieldDrafts.restore(
