@@ -2,21 +2,50 @@
 // ordered from palette-search.js. It remembers which actions were used, by id, on this device. It never keeps a name or
 // a word from a note.
 
-import { groupName } from './common-words.js';
+import { GROUPS, groupName } from './common-words.js';
 import { createSearch } from './palette-search.js';
 import { icon, isMac, mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('appPalette', {
+  ctrl: 'Ctrl',
+  shift: 'Shift',
+  alt: 'Alt',
+  enter: 'Enter',
+  backspace: 'Backspace',
+  esc: 'Esc',
+  searchDoAnything: 'Search or do anything',
+  close: 'Close',
+  results: 'Results',
+  choose: 'choose',
+  do: 'do it',
+  shut: 'close',
+  nothingNameTry: 'Nothing by that name. Try fewer words.',
+  lookingYourNotes: 'Looking in your notes…',
+  backEverything: '{title}. Back to everything',
+  back: 'Back',
+  then: 'then',
+  chooseType: 'Choose or type',
+  didNotWork: 'That did not work: {message}',
+});
 
 const SHOWN = 12;
 const REMEMBERED = 5;
 const KEPT_AS = 'tk-studio:palette';
 
 const MAC = { mod: '⌘', shift: '⇧', alt: '⌥', enter: '↵', backspace: '⌫' };
-const OTHER = { mod: 'Ctrl', shift: 'Shift', alt: 'Alt', enter: 'Enter', backspace: 'Backspace' };
-const BOTH = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', escape: 'Esc' };
+const others = () => ({
+  mod: say('ctrl'),
+  shift: say('shift'),
+  alt: say('alt'),
+  enter: say('enter'),
+  backspace: say('backspace'),
+});
+const ARROWS = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→' };
 
 /** The keys of 'mod+shift+z' or 'g f', as they are on this keyboard. */
 export function nameKeys(keys, mac = isMac()) {
-  const names = { ...BOTH, ...(mac ? MAC : OTHER) };
+  const names = { ...ARROWS, escape: say('esc'), ...(mac ? MAC : others()) };
   const nameOf = (key) => names[key] || (key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1));
   return keys
     .split(' ')
@@ -26,7 +55,7 @@ export function nameKeys(keys, mac = isMac()) {
 export function drawKeys(doc, keys) {
   const all = mk(doc, 'span', 'tk-keys');
   for (const [i, press] of nameKeys(keys).entries()) {
-    if (i > 0) all.append(mk(doc, 'span', 'tk-keys-then', 'then'));
+    if (i > 0) all.append(mk(doc, 'span', 'tk-keys-then', say('then')));
     all.append(...press.map((key) => mk(doc, 'kbd', '', key)));
   }
   return all;
@@ -78,9 +107,9 @@ export function arrange(results, { recent }, firstGroup = null) {
   const rest = [...groups.values()].sort((a, b) => fitOf(b) - fitOf(a)).flat();
   const risky = results.filter((one) => one.isRisky && !one.off);
   return [
-    ...lately.map((one) => ({ ...one, group: 'Used lately' })),
+    ...lately.map((one) => ({ ...one, group: GROUPS.lately })),
     ...rest,
-    ...risky.map((one) => ({ ...one, group: 'Put away' })),
+    ...risky.map((one) => ({ ...one, group: GROUPS.away })),
   ];
 }
 
@@ -108,7 +137,7 @@ export function createPalette({
 
   const build = () => {
     const dialog = mk(doc, 'dialog', 'tk-palette');
-    dialog.setAttribute('aria-label', 'Search or do anything');
+    dialog.setAttribute('aria-label', say('searchDoAnything'));
     const head = mk(doc, 'div', 'tk-palette-head');
     const back = mk(doc, 'button', 'tk-palette-step');
     back.type = 'button';
@@ -120,24 +149,24 @@ export function createPalette({
       ['aria-expanded', 'true'],
       ['aria-controls', 'tk-palette-list'],
       ['aria-autocomplete', 'list'],
-      ['aria-label', 'Search or do anything'],
+      ['aria-label', say('searchDoAnything')],
     ])
       input.setAttribute(name, value);
     const shut = mk(doc, 'button', 'tk-palette-close');
     shut.type = 'button';
-    shut.setAttribute('aria-label', 'Close');
+    shut.setAttribute('aria-label', say('close'));
     shut.append(icon(doc, 'close'));
     shut.onclick = close;
     head.append(icon(doc, 'search'), back, input, shut);
     const list = mk(doc, 'div', 'tk-palette-list');
     list.id = 'tk-palette-list';
     list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', 'Results');
+    list.setAttribute('aria-label', say('results'));
     const foot = mk(doc, 'div', 'tk-palette-foot');
     for (const [keys, does] of [
-      ['arrowdown', 'choose'],
-      ['enter', 'do it'],
-      ['escape', 'close'],
+      ['arrowdown', say('choose')],
+      ['enter', say('do')],
+      ['escape', say('shut')],
     ]) {
       const one = mk(doc, 'span', '');
       one.append(drawKeys(doc, keys), mk(doc, 'span', '', does));
@@ -202,7 +231,7 @@ export function createPalette({
       list.append(row);
       return row;
     });
-    ui.said.textContent = rows.length === 0 ? 'Nothing by that name. Try fewer words.' : '';
+    ui.said.textContent = rows.length === 0 ? say('nothingNameTry') : '';
     point(Math.min(at, Math.max(0, rows.length - 1)));
   };
 
@@ -227,7 +256,7 @@ export function createPalette({
     const shown = all.filter((one) => !last.includes(one));
     rows = shown;
     draw();
-    if (isWaiting && rows.length === 0) ui.said.textContent = 'Looking in your notes…';
+    if (isWaiting && rows.length === 0) ui.said.textContent = say('lookingYourNotes');
     for (const later of asked.filter(isLater)) {
       const more = await later.catch(() => []);
       if (mine !== turn || !isOpen()) continue;
@@ -246,9 +275,9 @@ export function createPalette({
     step = next;
     ui.back.hidden = !step;
     ui.back.textContent = step ? `${step.title} ×` : '';
-    ui.back.setAttribute('aria-label', step ? `${step.title}. Back to everything` : 'Back');
+    ui.back.setAttribute('aria-label', step ? say('backEverything', { title: step.title }) : say('back'));
     ui.input.value = '';
-    ui.input.placeholder = step ? 'Choose or type' : 'Search or do anything';
+    ui.input.placeholder = step ? say('chooseType') : say('searchDoAnything');
     ui.input.focus();
     return fill();
   };
@@ -268,7 +297,7 @@ export function createPalette({
       if (typeof why === 'string' && why) return void setStatus?.(why);
       if (one.canRemember) memory.add(one.id);
     } catch (err) {
-      setStatus?.(`That did not work: ${err.message}`);
+      setStatus?.(say('didNotWork', { message: err.message }));
     }
   }
 

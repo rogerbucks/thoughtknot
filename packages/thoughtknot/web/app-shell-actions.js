@@ -14,7 +14,29 @@ import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
+import { GROUPS } from './common-words.js';
+import { wordsFor } from './words.js';
 
+const say = wordsFor('appShellActions', {
+  goOpenShow: '{words} go open show screen',
+  youThereNow: 'You are there now.',
+  lightDark: 'Light or dark',
+  themeColoursNight: 'theme colours night day mode appearance',
+  light: 'Light',
+  dark: 'Dark',
+  sameDevice: 'The same as this device',
+  researchArea: 'Research area',
+  topicChangeSwitch: 'topic change switch',
+  findScreen: 'Find on this screen',
+  searchFilterPage: 'search filter page words',
+  allShortcuts: 'All shortcuts',
+  keyboardKeysHelp: 'keyboard keys help hotkeys',
+  howGuideLearn: 'how to guide learn support question tour welcome',
+  note: 'in this note',
+  screen: 'on this screen',
+});
+
+/* eslint-disable thoughtknot/words-in-a-list -- this is the word list: `named` below makes it from these */
 /** id, what it is, other words for it, its button in either app, and more. */
 export const SHELL_ACTIONS = Object.freeze([
   ['go.dashboard', 'Dashboard', 'home overview', ['lensDashboard'], { isPlace: true, keys: ['g d'] }],
@@ -87,6 +109,16 @@ export const SHELL_ACTIONS = Object.freeze([
     { group: 'App', keys: ['mod+,'], icon: 'options' },
   ],
 ]);
+const named = wordsFor(
+  'shellActions',
+  Object.fromEntries(
+    SHELL_ACTIONS.flatMap(([id, label, words]) => [
+      [id, label],
+      [`${id} words`, words],
+    ]),
+  ),
+);
+/* eslint-enable thoughtknot/words-in-a-list */
 
 /** The help, the welcome and Less on screen (#3496, #3499). `isReady` says when the notes can be read. */
 function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOverNotes = () => false, isReady }) {
@@ -149,12 +181,16 @@ export function startShell(host, list = appActions) {
     const el = ids.map((id) => doc.getElementById(id)).find(Boolean);
     return el && !el.hidden ? el : null;
   };
-  const make = ([id, label, words, buttons, { isPlace, group = 'Go to', isUnder, ...more } = {}]) => ({
+  const make = ([id, , , buttons, { isPlace, group = GROUPS.go, isUnder, ...more } = {}]) => ({
     id,
     scope: 'app',
     group,
-    label,
-    words: isPlace ? `${words} go open show screen` : words,
+    get label() {
+      return named(id);
+    },
+    get words() {
+      return isPlace ? say('goOpenShow', { words: named(`${id} words`) }) : named(`${id} words`);
+    },
     icon: isPlace ? 'open' : undefined,
     // The keys with Command or Ctrl are read by the screens already.
     isHandled: Boolean(more.keys?.[0].startsWith('mod+')),
@@ -164,7 +200,7 @@ export function startShell(host, list = appActions) {
       if (!el || (isUnder && isOverNotes())) return null;
       // Some of these buttons go back when they are pressed twice.
       const isHere = id === 'go.notes' ? isOverNotes() : isPlace && !isOverNotes() && el.classList.contains('active');
-      return { off: isHere ? 'You are there now.' : '' };
+      return { off: isHere ? say('youThereNow') : '' };
     },
     run: () => {
       if (isPlace) leaveNotes();
@@ -175,8 +211,12 @@ export function startShell(host, list = appActions) {
     id: 'app.theme',
     scope: 'app',
     group: 'View',
-    label: 'Light or dark',
-    words: 'theme colours night day mode appearance',
+    get label() {
+      return say('lightDark');
+    },
+    get words() {
+      return say('themeColoursNight');
+    },
     keys: ['alt+shift+t'],
     press: () => {
       const prefs = globalThis.window.__TK_UI_PREFS__;
@@ -186,9 +226,9 @@ export function startShell(host, list = appActions) {
     icon: 'options',
     state: () => (globalThis.window?.__TK_UI_PREFS__?.setPref ? { off: '' } : null),
     choices: () => [
-      { value: 'light', label: 'Light' },
-      { value: 'dark', label: 'Dark' },
-      { value: 'auto', label: 'The same as this device' },
+      { value: 'light', label: say('light') },
+      { value: 'dark', label: say('dark') },
+      { value: 'auto', label: say('sameDevice') },
     ],
     run: (mode) => globalThis.window.__TK_UI_PREFS__.setPref('themeMode', mode),
   };
@@ -197,8 +237,12 @@ export function startShell(host, list = appActions) {
     id: 'app.area',
     scope: 'app',
     group: 'Go to',
-    label: 'Research area',
-    words: 'topic change switch',
+    get label() {
+      return say('researchArea');
+    },
+    get words() {
+      return say('topicChangeSwitch');
+    },
     icon: 'group',
     state: () => (areas()?.options?.length > 1 && !isOverNotes() ? { off: '' } : null),
     choices: () => [...areas().options].map(({ value, text }) => ({ value, label: text })),
@@ -211,8 +255,12 @@ export function startShell(host, list = appActions) {
     id: 'app.find',
     scope: 'app',
     group: 'View',
-    label: 'Find on this screen',
-    words: 'search filter page words',
+    get label() {
+      return say('findScreen');
+    },
+    get words() {
+      return say('searchFilterPage');
+    },
     keys: ['mod+f'],
     icon: 'search',
     isHandled: true,
@@ -220,19 +268,25 @@ export function startShell(host, list = appActions) {
     run: () => globalThis.window.__TK_FIND_HERE__(),
   };
   // In a note, the new one belongs in it.
-  const withNew = (action) => ({
-    ...action,
-    state: () => (isOverNotes() && list.can('note.new') ? { off: '' } : action.state()),
-    run: () => (isOverNotes() && list.can('note.new') ? list.run('note.new') : action.run()),
-  });
+  const withNew = (action) => {
+    const { state, run } = action;
+    return Object.assign(action, {
+      state: () => (isOverNotes() && list.can('note.new') ? { off: '' } : state()),
+      run: () => (isOverNotes() && list.can('note.new') ? list.run('note.new') : run()),
+    });
+  };
   const own = SHELL_ACTIONS.map(make).map((action) => (action.id === 'app.new-note' ? withNew(action) : action));
   let shortcuts = null;
   const keysAction = {
     id: 'app.keys',
     scope: 'app',
     group: 'App',
-    label: 'All shortcuts',
-    words: 'keyboard keys help hotkeys',
+    get label() {
+      return say('allShortcuts');
+    },
+    get words() {
+      return say('keyboardKeysHelp');
+    },
     icon: 'options',
     run: () => shortcuts.openSheet(),
   };
@@ -241,8 +295,12 @@ export function startShell(host, list = appActions) {
     id: 'app.help',
     scope: 'app',
     group: 'App',
-    label: helpWords().title,
-    words: 'how to guide learn support question tour welcome',
+    get label() {
+      return helpWords().title;
+    },
+    get words() {
+      return say('howGuideLearn');
+    },
     keys: ['g h'],
     icon: 'details',
     run: () => help.open(),
@@ -293,7 +351,7 @@ export function startShell(host, list = appActions) {
     return others.every((one) => one.id === 'notesOverlayDialog') && !isOnShow(doc, '.tk-ink-full');
   };
   // On a phone the screens have no buttons in reach, so they are what it is opened for most.
-  const firstGroup = () => (globalThis.window?.matchMedia?.('(max-width: 700px)').matches ? 'Go to' : null);
+  const firstGroup = () => (globalThis.window?.matchMedia?.('(max-width: 700px)').matches ? GROUPS.go : null);
   const storage = storageOf(host);
   const palette = usePalette(createPalette({ doc, setStatus, canOpen, storage, firstGroup }));
   palette.addSource(actionSource(list));
@@ -306,7 +364,7 @@ export function startShell(host, list = appActions) {
   palette.addSource(noteSource({ read: readNotes, open: openFound }));
   palette.addSource(
     hereSource({
-      nameOf: () => (isOverNotes() ? 'in this note' : 'on this screen'),
+      nameOf: () => (isOverNotes() ? say('note') : say('screen')),
       look: async (words) => {
         const why = await list.run(isOverNotes() ? 'note.search' : 'app.find');
         const box = doc.querySelector(isOverNotes() ? '.tk-find-words' : '#filterInput, #search-input');

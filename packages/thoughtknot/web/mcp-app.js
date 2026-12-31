@@ -2373,7 +2373,11 @@
         },
       })
     : null;
-  window.__TK_RENDER_QUICK_CANVAS__ = () => renderCanvas();
+  window.__TK_RENDER_QUICK_CANVAS__ = () => {
+    // The user comes back to it from somewhere else, so the pen is not in hand any more.
+    if (state.tool === 'ink') setTool('select');
+    renderCanvas();
+  };
 
   const openNotesOverlay = () => {
     if (stage2Host && typeof stage2Host.openNotesOverlay === 'function') {
@@ -3289,7 +3293,6 @@
     settingsCtrl = window.__TK_SETTINGS_DIALOG__.createSettingsDialog({
       dialog: el.settingsDialog,
       openTrigger: el.themeMenuBtn,
-      titleText: 'ThoughtKnot Settings',
       hostApi,
       setStatus,
       existingNodes: {

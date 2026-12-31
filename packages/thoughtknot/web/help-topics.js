@@ -3,6 +3,7 @@
 
 import { wordsFor } from './words.js';
 
+/* eslint-disable thoughtknot/words-in-a-list -- this is the word list: `words` below makes it from these */
 /** `at` lists the screens it is offered on first. `run` is an action that does it, or 'write', 'find' or 'layout'. */
 export const HELP_TOPICS = Object.freeze([
   {
@@ -517,6 +518,8 @@ export const readTopics = (keys) =>
     words: say(`${id}Also`),
     steps: steps.map((_, i) => say(`${id}Step${i + 1}`, keys)),
   }));
+
+/* eslint-enable thoughtknot/words-in-a-list */
 
 /** What a question asks about, without the words that every question has, such as “how do I”. */
 const ASKING = /^(?:how|do|does|did|i|is|are|it|can|could|where|what|why|when|which|me|you|get|want|need|there)$/i;
