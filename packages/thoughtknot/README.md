@@ -99,7 +99,7 @@ node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path
 # Verify a snapshot manifest, DB/blob SHA-256 hashes, and SQLite integrity
 node packages/thoughtknot/src/backup-cli.mjs verify --from /path/to/backups/research-<stamp> --json
 
-# Restore a verified snapshot into a clean vault directory (--force restores over a vault, and keeps what it replaces)
+# Restore a verified snapshot into a clean vault directory (--force restores over a vault that nothing has open, and keeps what it replaces)
 node packages/thoughtknot/src/backup-cli.mjs restore --from /path/to/backups/research-<stamp> --to /path/to/restored-vault --force
 
 # Open one captured original as a normal file (originals are sealed inside the vault)
@@ -149,7 +149,8 @@ lost, so keep the current vault until you have looked.
 2. Restore each snapshot from before the update:
    `backup-cli.mjs restore --from ~/.thoughtknot/release-backups/<snapshot> --to ~/.thoughtknot/vault --force`.
    Each one keeps the files that it replaces in a folder `~/.thoughtknot/vault.replaced-<time>`, and prints that path
-   first. If a restore is cut off, run it again before you open ThoughtKnot. To undo, with the jobs still stopped, do
+   first. It refuses while something still has the notes open. If it is cut off, such as by a power cut, the next start puts
+   the notes from before back, and you can run it again. To undo, with the jobs still stopped, do
    this for each database, `research` and `private`: take the oldest of those folders that holds `<name>.sqlite`, but not
    one whose path was never printed. Delete `<name>.sqlite-wal` and `<name>.sqlite-shm` from the vault, then copy what is
    in that folder over the vault. Leave a database that is in none of the folders alone, with all its files. These folders

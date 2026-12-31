@@ -60,6 +60,8 @@ function twoSpaces(t) {
   return { ...base, first, client, clientFiles: spacePaths(spaceRoot(base.spacesRoot, client.code)) };
 }
 
+const isNoLock = (name) => name !== '.in-use';
+
 const filesUnder = (dir) =>
   fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter((f) => !f.startsWith('space-locks')) : [];
 
@@ -70,7 +72,7 @@ test("today's notes become the first workspace: same folder, same key, same file
     return { ...base, first: base.withFirst(adoptFirstSpace) };
   })();
   assert.equal(first.root, vaultRoot);
-  assert.deepEqual(fs.readdirSync(vaultRoot), ['research.sqlite']);
+  assert.deepEqual(fs.readdirSync(vaultRoot).filter(isNoLock), ['research.sqlite']);
   assert.equal(fs.statSync(listPath(configDir)).mode & 0o777, 0o600);
 
   assert.deepEqual(withFirst(adoptFirstSpace), first, 'a second start changes nothing');
@@ -184,7 +186,7 @@ test('the first workspace is not made again either', (t) => {
   const { app, first, vaultRoot } = twoSpaces(t);
   fs.rmSync(path.join(vaultRoot, 'research.sqlite'));
   assert.throws(() => openSpace({ ...app, code: first.code }), repair('research'));
-  assert.deepEqual(fs.readdirSync(vaultRoot), []);
+  assert.deepEqual(fs.readdirSync(vaultRoot).filter(isNoLock), []);
 });
 
 test("another workspace's key, database or folder is refused", (t) => {
