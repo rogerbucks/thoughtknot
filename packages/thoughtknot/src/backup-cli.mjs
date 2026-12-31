@@ -12,6 +12,7 @@ import { noteJobFailure } from './job-problems.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
+import { takeForRestore } from './safe-restore.mjs';
 import { Refusal } from './schema.mjs';
 import { backUpSpaces, keyInside } from './space-backup.mjs';
 import { appPlaces } from './space-keys.mjs';
@@ -233,7 +234,13 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     const kp = resolveCliKeyProvider(opts, env);
     // Before anything changes, so the way back is on the screen even if the power goes.
     const onKept = (dir) => console.error(`The files that will be replaced are kept in ${dir}.`);
-    const out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp, onKept });
+    const release = takeForRestore(opts.to);
+    let out;
+    try {
+      out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp, onKept });
+    } finally {
+      release();
+    }
     printReport({
       status: 'OK',
       exitCode: 0,

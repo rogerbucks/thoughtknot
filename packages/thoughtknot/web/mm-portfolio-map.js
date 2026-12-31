@@ -24,6 +24,7 @@
     workspacesThreads: 'Workspaces & Threads',
     pinnedHubsActive: '{hubs} pinned hubs · {threads} active threads',
     localRuntimeSpend: 'Local Runtime & Spend',
+    runtimeSpend: '{amount}/mo · runtime {status}',
     localEncryptedSqlite: 'Local encrypted SQLite · {status}',
     outcomes: 'Outcomes',
     goals: 'Goals',
@@ -810,7 +811,7 @@
         stroke: 'var(--tk-sys, var(--mm-brand))',
         title: say('localRuntimeSpend'),
         sub: targetMo
-          ? `${targetMo.toFixed(2)}/mo · runtime ${probeStatus}`
+          ? say('runtimeSpend', { amount: targetMo.toFixed(2), status: probeStatus })
           : say('localEncryptedSqlite', { status: probeStatus }),
       },
     ];

@@ -241,7 +241,7 @@
           leftPct: ((m - sIdx) / span) * 100,
           widthPct: (1 / span) * 100,
           label: `${monthName(mo)} ${yr}`,
-          title: say('clickFocusMonth', { monthName: monthName(mo), yr }),
+          title: say('clickFocusMonth', { monthName: monthName(mo), yr: String(yr) }),
           bandAlt: (m - sIdx) % 2 === 1,
           isYearEdge: mo === 0 && m > sIdx,
         });
@@ -263,7 +263,7 @@
           leftPct,
           widthPct,
           label,
-          title: say('clickZoomInto', { y, rangeText }),
+          title: say('clickZoomInto', { y: String(y), rangeText }),
           bandAlt: (y - startYr) % 2 === 1,
           isYearEdge: segS > sIdx,
         });
@@ -284,7 +284,7 @@
             leftPct: mLeft + (w * mW) / 4,
             widthPct: mW / 4,
             label: `W${w + 1}`,
-            title: say('week', { week: w + 1, monthName: monthName(mo), yr }),
+            title: say('week', { week: w + 1, monthName: monthName(mo), yr: String(yr) }),
             isYearEdge: w === 0 && m > sIdx,
             bandAlt: (m - sIdx) % 2 === 1,
           });
@@ -300,7 +300,7 @@
           leftPct: ((m - sIdx) / span) * 100,
           widthPct: (1 / span) * 100,
           label: monthName(mo),
-          title: say('clickZoomAround', { monthName: monthName(mo), yr }),
+          title: say('clickZoomAround', { monthName: monthName(mo), yr: String(yr) }),
           isYearEdge: mo === 0 && m > sIdx,
           bandAlt: Math.floor(mo / 3) % 2 === 1,
         });
@@ -324,7 +324,7 @@
           leftPct,
           widthPct,
           label,
-          title: say('qClickZoom', { qNum, yr, rangeText }),
+          title: say('qClickZoom', { qNum, yr: String(yr), rangeText }),
           isYearEdge: qS % 12 === 0 && qS > sIdx,
           bandAlt: (q - startQ) % 2 === 1,
         });
@@ -347,7 +347,7 @@
           leftPct,
           widthPct,
           label: `H${hNum}`,
-          title: say('hClickZoom', { hNum, yr, rangeText }),
+          title: say('hClickZoom', { hNum, yr: String(yr), rangeText }),
           isYearEdge: hS % 12 === 0 && hS > sIdx,
           bandAlt: (h - startH) % 2 === 1,
         });
@@ -487,7 +487,8 @@
         forecast_start: start,
         forecast_end: end,
         firm_date: m.firm_date || (m.firmed ? m.target_date : null) || null,
-        status: m.status || say('track'),
+        // eslint-disable-next-line thoughtknot/words-in-a-list -- compared for its colour. What is shown is variance_label
+        status: m.status || 'On track',
         variance_label: m.variance_label || m.status || say('track'),
         progress_pct: Number(m.progress_pct || m.progress || 0),
         owner: m.owner || say('unassigned'),

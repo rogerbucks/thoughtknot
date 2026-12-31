@@ -29,7 +29,7 @@ export function isWords(text) {
   if (/[;<>]/.test(words) && !/^[^<>]*\p{Lu}\p{Ll}+ [^:=]*\p{Ll} \p{Ll}[^:=]*$|^< \d/u.test(words)) return false;
   if (text.includes(`:${GAP}`)) return false;
   // A name in the code that ends in a number, such as `arrow-3`.
-  if (new RegExp(`\\p{Ll}-${GAP}`, 'u').test(text)) return false;
+  if (new RegExp(`^[\\p{Ll}-]+-${GAP}\\S*$`, 'u').test(text)) return false;
   if (/^[A-Z][a-z]+(?:[A-Z][a-z]*)+$|^[\d.\s]*(?:px|em|rem|ms|deg|KB|MB)\b/.test(words)) return false;
   const parts = words.split(' ');
   if (parts.length === 1) {

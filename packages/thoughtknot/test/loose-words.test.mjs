@@ -37,6 +37,9 @@ test('a sentence built from pieces is found whole, also in the older screens', (
 
 test('words in a list, and names for the computer, are left alone', () => {
   assert.deepEqual(found("const say = wordsFor('table', { add: 'Add a row' }); mk(doc, 'p', '', say('add'));"), []);
+  assert.deepEqual(found("save({ trust: 'not checked' }); setAttr(a, 'rel', 'noopener noreferrer');"), []);
+  assert.deepEqual(found('const id = `arrow-cat-${column}-${n}`;'), []);
+  assert.deepEqual(found('tell(`Move this card to the pre-${name} column`);'), ['Move this card to the pre-… column']);
   assert.deepEqual(found("const say = wordsFor('steps', {}); say(`${step}Title`);"), []);
   assert.deepEqual(found("const act = { scope: 'app', group: 'View' }; go('/api/core x');"), []);
   assert.deepEqual(found("const kinds = 'text media data ink'.split(' ');"), []);

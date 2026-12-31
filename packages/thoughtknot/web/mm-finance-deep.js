@@ -34,6 +34,7 @@
     varianceTasks2: 'Variance tasks',
     modelAssumptions: 'Model Assumptions',
     ongoing2: '{percent}% ongoing',
+    oneOffShare: '{percent}% one-off',
     modelAssumptions2: 'Model assumptions',
     planChangeLog: 'Plan Change Log',
     planChangeLog2: 'Plan change log',
@@ -277,7 +278,7 @@
               ? String(a.value)
               : [
                   a.ongoing_factor != null ? say('ongoing2', { percent: Math.round(a.ongoing_factor * 100) }) : '',
-                  a.one_off_factor != null ? `${Math.round(a.one_off_factor * 100)}% one-off` : '',
+                  a.one_off_factor != null ? say('oneOffShare', { percent: Math.round(a.one_off_factor * 100) }) : '',
                 ]
                   .filter(Boolean)
                   .join(' · ');

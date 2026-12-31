@@ -72,7 +72,7 @@ export function isRealFolder(dir) {
   return fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
-function syncFolder(dir) {
+export function syncFolder(dir) {
   const fd = fs.openSync(dir, 'r');
   try {
     fs.fsyncSync(fd);

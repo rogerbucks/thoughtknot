@@ -596,3 +596,17 @@ test('Risk Appetite heatmap scores word and numeric likelihood/impact values wit
   assert.deepEqual({ ...scoreRiskCell(sampleRisks[4], 4) }, { likelihood: 2, impact: 1, key: '2x1' });
   assert.equal(scoreRiskCell(sampleRisks[5], 5).impact, 4);
 });
+
+test('the tips of the plan timeline write a year as 2026, not as a count', () => {
+  const src = fs.readFileSync(new URL('../web/mm-plan-timeline.js', import.meta.url), 'utf8');
+  const window = { __TK_WORDS__: globalThis.__TK_WORDS__, __TK_REGION__: globalThis.__TK_REGION__ };
+  vm.runInNewContext(src, { window });
+  const { buildTimelineScale } = window.__TK_PLAN_TIMELINE__;
+  const january = 2026 * 12;
+  for (const months of [2, 9, 24, 48, 120]) {
+    const scale = buildTimelineScale(january, january + months - 1);
+    const titles = [...scale.majorSegs, ...scale.minorSegs].map((seg) => seg.title).join('\n');
+    assert.match(titles, /2026/, scale.scaleLabel);
+    assert.doesNotMatch(titles, /\d,\d{3}/, scale.scaleLabel);
+  }
+});

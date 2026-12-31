@@ -206,7 +206,7 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
   assert.deepEqual(files(), before);
   assert.deepEqual(fs.readdirSync(tmp).sort(), ['live', 'snap', 'vault']);
 
-  // A power cut after each step in turn: the newest note is in the vault or in the folder beside it.
+  // A power cut after each step in turn: the next opening finds the old notes or the restored ones, never a mix of both.
   const script = `
     import fs from 'node:fs';
     import { restoreVaultBackup } from ${JSON.stringify(new URL('../src/vault-backup.mjs', import.meta.url).href)};
@@ -220,17 +220,26 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
     }
     restoreVaultBackup(process.argv[1], process.argv[2], { overwrite: true });`;
   let cuts = 0;
+  let undone = 0;
+  const at = (dir) => ({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
   for (let status = null; status === null; cuts += 1) {
     const [home, cut] = [path.join(tmp, `cut-${cuts}`), path.join(tmp, `cut-${cuts}`, 'vault')];
     fs.cpSync(vault, cut, { recursive: true });
     ({ status } = spawnSync(process.execPath, ['--input-type=module', '-e', script, snap, cut, String(cuts + 1)]));
+    const goingOn = path.join(cut, '.restore-going-on.json');
+    const wasGoingOn = fs.existsSync(goingOn);
+    if (wasGoingOn) assert.throws(() => openResearchDb({ ...at(cut), readonly: true }), { code: 'unavailable' });
     const found = fs
       .readdirSync(home)
       .map((name) => path.join(home, name))
       .filter((dir) => fs.existsSync(path.join(dir, 'research.sqlite')) && titles(dir).includes('newest'));
     assert.ok(found.length > 0, `cut ${cuts + 1} lost the newest note`);
+    assert.equal(fs.existsSync(goingOn), false, 'the opening finished it');
+    const isDone = !wasGoingOn && fs.readdirSync(home).length > 1 && !titles(cut).includes('newest');
+    assert.deepEqual(titles(cut), isDone ? ['old'] : ['newest', 'old']);
+    undone += wasGoingOn ? 1 : 0;
   }
-  assert.ok(cuts > 5);
+  assert.ok(cuts > 5 && undone > 3);
 
   let said = '';
   const hasWal = () => fs.existsSync(path.join(vault, 'research.sqlite-wal'));
