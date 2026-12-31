@@ -351,7 +351,7 @@ test('a drawing over two items keeps them together, and moves with them, until t
   await fx.press('item-more');
   await fx.press('item-map-down');
   await rest();
-  assert.match(fx.said(), /with the item under the same drawing/);
+  assert.match(fx.said(), /The item under the same drawing goes along/);
   assert.deepEqual([whereIs(fx, 'diary')[1], whereIs(fx, 'jobs')[1]], [80, 80]);
   const [first] = fx.db.db.prepare('SELECT path_json FROM ink_strokes ORDER BY seq').all();
   assert.deepEqual(

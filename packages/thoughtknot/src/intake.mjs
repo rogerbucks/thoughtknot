@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { OmlxClient, assertNotPrivate } from './omlx-client.mjs';
 import { extractDocumentRepresentation } from './references.mjs';
 import { Refusal, isSafeId, tierForZone } from './schema.mjs';
+import { wasTakenBack } from './space-recheck.mjs';
 import {
   autoRuleMetaFields,
   listIntakeEntries,
@@ -185,6 +186,8 @@ function cleanupFailedIngest(ctx, { id, sha256, sizeBytes, storedAsset, rep, err
       fs.rmSync(path.join(zoneDir, rep.representations.proposals), { force: true });
     }
   }
+  // Nothing is wrong with the file, so it stays where it is.
+  if (wasTakenBack(err)) throw err;
   const q = quarantineFile(store, zone, filePath, {
     zone,
     reason: 'save_refused',

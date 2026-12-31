@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { BUILTIN_VIEWS } from '../src/view-registry.mjs';
+import '../web/words.js';
 
 test('Strategic Mission Map computeMapFit fills top-to-bottom and only shifts/shrinks when vertical toolbar overlaps', () => {
   const src = fs.readFileSync(new URL('../web/mm-portfolio-map.js', import.meta.url), 'utf8');
@@ -74,7 +75,7 @@ test('Execution Views (Agenda, Workload Heatmap, Priority Matrix, Pulse) and Dec
   const kbSrc = fs.readFileSync(new URL('../web/mm-kanban-board.js', import.meta.url), 'utf8');
   const exSrc = fs.readFileSync(new URL('../web/mm-execution-views.js', import.meta.url), 'utf8');
   const dlSrc = fs.readFileSync(new URL('../web/mm-decision-log.js', import.meta.url), 'utf8');
-  const sandbox = { window: {} };
+  const sandbox = { window: { __TK_WORDS__: globalThis.__TK_WORDS__ } };
   vm.runInNewContext(kbSrc, sandbox);
   vm.runInNewContext(exSrc, sandbox);
   vm.runInNewContext(dlSrc, sandbox);
@@ -176,7 +177,7 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
   assert.match(js, /edgeEls\.forEach\(\(eEl,\s*eIdx\)\s*=>/);
 
   // 3. Execute computeSankeyLayout and verify exact Sankey geometry invariants
-  const sandbox = { window: {}, document: {} };
+  const sandbox = { window: { __TK_WORDS__: globalThis.__TK_WORDS__ }, document: {} };
   vm.runInNewContext(js, sandbox);
   const { computeSankeyLayout } = sandbox.window.__TK_ATLAS__;
   assert.equal(typeof computeSankeyLayout, 'function');

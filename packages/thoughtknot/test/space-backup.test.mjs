@@ -1,0 +1,213 @@
+// proves: storage_contract, security_contract
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { backupVault } from '../../../scripts/plugin-backup.mjs';
+import { sha256Canonical } from '../src/core-repo-helpers.mjs';
+import { CoreRepository } from '../src/core-repo.mjs';
+import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
+import { backUpSpaces, keyInside, readBackupNotes, spaceBackupDir } from '../src/space-backup.mjs';
+import { spacePaths, spaceRoot } from '../src/space-files.mjs';
+import { appPlaces, readSpaceKey } from '../src/space-keys.mjs';
+import { changeSpaceState, listPath } from '../src/space-list.mjs';
+import { adoptFirstSpace, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
+import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
+import { verifyVaultBackup } from '../src/vault-backup.mjs';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
+const CLI = path.join(import.meta.dirname, '..', 'src', 'backup-cli.mjs');
+
+/** The first workspace and two others, each with one note. B holds private notes too. */
+function threeSpaces(t) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-space-backup-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const vaultRoot = path.join(home, 'vault');
+  const keyHex = crypto.randomBytes(32).toString('hex');
+  const env = {
+    ...process.env,
+    THOUGHTKNOT_CONFIG_DIR: path.join(home, 'config'),
+    THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
+    THOUGHTKNOT_RESEARCH_KEY: keyHex,
+  };
+  const app = appPlaces({ homeDir: home, env });
+  const db = openResearchDb({
+    dbPath: path.join(vaultRoot, 'research.sqlite'),
+    keyProvider: new EnvKeyProvider({ keyHex }),
+  });
+  adoptFirstSpace({ ...app, vaultRoot, db });
+  const addNote = (to, title) =>
+    new CoreRepository(to).createNode({ role: 'element', kind: 'note', title, topic: 'workspace-main' });
+  addNote(db, 'pelican');
+  db.close();
+  const a = createSpace({ ...app, name: 'Client A', kind: 'client' }).code;
+  const b = createSpace({ ...app, name: 'Personal B', kind: 'personal' }).code;
+  const write = (code, title) => {
+    const space = openSpace({ ...app, code });
+    addNote(space.db, title);
+    space.close();
+  };
+  write(a, 'heron');
+  write(b, 'ibis');
+  const rootOf = (code) => spaceRoot(app.spacesRoot, code);
+  const keyRing = new PrivateKeyRing(path.join(rootOf(b), 'private'), { autoLockMs: 0 });
+  keyRing.init('space-backup-passphrase-14');
+  const openPrivate = () => openPrivateDb({ dbPath: spacePaths(rootOf(b)).private, keyRing, ownerRole: 'server' });
+  const hidden = openPrivate();
+  writeCode(hidden, b);
+  hidden.close();
+  const backupRoot = path.join(vaultRoot, 'backups');
+  const run = (day = 1, more = {}) =>
+    backUpSpaces(app, { firstRoot: vaultRoot, backupRoot, now: new Date(Date.UTC(2027, 0, day)), ...more });
+  const copiesOf = (code) => fs.readdirSync(spaceBackupDir(backupRoot, code)).sort();
+  return { app, vaultRoot, env, a, b, write, rootOf, keyRing, openPrivate, backupRoot, run, copiesOf };
+}
+
+const byCode = (results) => Object.fromEntries(results.map(({ code, ...rest }) => [code, rest]));
+
+test('each workspace has its own backups, which open with the key that is inside them', (t) => {
+  const { app, a, b, rootOf, keyRing, backupRoot, run, copiesOf } = threeSpaces(t);
+  const done = byCode(run());
+  assert.deepEqual([done[a].state, done[b].state], ['copied', 'copied']);
+  assert.equal(copiesOf(a).length, 1);
+  assert.deepEqual(
+    copiesOf(b).map((name) => name.split('-')[0]),
+    ['private', 'research'],
+  );
+  // The folder that it came from is gone.
+  fs.rmSync(rootOf(a), { recursive: true });
+  const [copy] = done[a].snapshots;
+  assert.equal(path.dirname(copy), spaceBackupDir(backupRoot, a));
+  const keyProvider = keyInside(copy, app);
+  assert.ok(verifyVaultBackup(copy, { keyProvider }).deep.integrityOk);
+  const db = openResearchDb({ dbPath: path.join(copy, 'research.sqlite'), keyProvider, readonly: true });
+  assert.deepEqual(
+    db.db
+      .prepare('SELECT title FROM nodes')
+      .all()
+      .map((row) => row.title)
+      .filter((title) => /heron|ibis|pelican/.test(title)),
+    ['heron'],
+  );
+  db.close();
+  const hidden = done[b].snapshots.find((dir) => path.basename(dir).startsWith('private-'));
+  assert.ok(verifyVaultBackup(hidden, { keyRing }).deep.integrityOk);
+  const notes = readBackupNotes(app.configDir)[a];
+  assert.deepEqual([notes.ok, notes.goodAt, notes.folder], [true, '2027-01-01T00:00:00.000Z', path.dirname(copy)]);
+});
+
+test('without a change the last copy is checked, and a new one is made when it is damaged', (t) => {
+  const { app, a, b, write, openPrivate, backupRoot, run, copiesOf } = threeSpaces(t);
+  run(1);
+  let done = byCode(run(2));
+  assert.deepEqual([done[a].state, done[b].state], ['unchanged', 'unchanged']);
+  assert.equal(readBackupNotes(app.configDir)[a].goodAt, '2027-01-02T00:00:00.000Z');
+  write(a, 'crane');
+  const hidden = openPrivate();
+  new CoreRepository(hidden).createNode({ role: 'element', kind: 'note', title: 'owl', topic: 'workspace-main' });
+  hidden.close();
+  run(3);
+  assert.deepEqual([copiesOf(a).length, copiesOf(b).length], [2, 3]);
+  fs.appendFileSync(path.join(spaceBackupDir(backupRoot, a), copiesOf(a).at(-1), 'research.sqlite'), 'x');
+  assert.equal(byCode(run(4))[a].state, 'copied');
+});
+
+test('one that fails is named, and does not stop or cost the others', (t) => {
+  const { app, vaultRoot, a, b, write, rootOf, openPrivate, run, copiesOf } = threeSpaces(t);
+  run(1);
+  write(b, 'crane');
+  const { key } = spacePaths(rootOf(a));
+  const kept = fs.readFileSync(key);
+  fs.writeFileSync(key, '{}');
+  let done = byCode(run(2));
+  assert.equal(done[a].ok, false);
+  assert.equal(done[b].state, 'copied');
+  assert.equal(copiesOf(a).length, 1);
+  const notes = readBackupNotes(app.configDir)[a];
+  assert.deepEqual([notes.ok, notes.goodAt], [false, '2027-01-01T00:00:00.000Z']);
+  fs.writeFileSync(key, kept);
+
+  const hidden = openPrivate();
+  hidden.writeImmediate(() => {});
+  done = byCode(run(3));
+  assert.match(done[b].reason, /unlocked/);
+  hidden.close();
+  changeSpaceState(app, a, { from: 'ready', to: 'archived' });
+  assert.equal(byCode(run(4))[a].state, 'archived');
+  assert.equal(run(5, { firstRoot: path.join(vaultRoot, 'other') }), null, 'another folder has no part in this list');
+});
+
+test('a backup that holds the notes of another workspace is refused', (t) => {
+  const { app, a, b, run } = threeSpaces(t);
+  const [copy] = byCode(run())[a].snapshots;
+  // The key fits, and only the code in the list of files is another one.
+  const appKey = app.keyStore.find();
+  const keyProvider = { getMasterKey: () => readSpaceKey(copy, a, appKey) };
+  assert.ok(verifyVaultBackup(copy, { keyProvider }).deep.integrityOk);
+  const file = path.join(copy, 'backup-manifest.json');
+  const { manifest_sha256: _old, ...manifest } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.space.code = b;
+  fs.writeFileSync(file, JSON.stringify({ ...manifest, manifest_sha256: sha256Canonical(manifest) }));
+  assert.throws(() => verifyVaultBackup(copy, { keyProvider }), /holds the notes of another workspace/);
+});
+
+test('one that was not updated yet is backed up as it is', (t) => {
+  const { app, a, run } = threeSpaces(t);
+  const old = openSpace({ ...app, code: a });
+  old.db.writeImmediate((raw) => raw.exec("UPDATE vault_meta SET value = '1' WHERE key = 'schema_version'"));
+  old.close();
+  assert.throws(() => openSpace({ ...app, code: a, readonly: true }), { code: 'precondition' });
+  assert.equal(byCode(run())[a].state, 'copied');
+});
+
+test('a file that is missing is named, and a link to the first folder is the same folder', (t) => {
+  const { app, vaultRoot, env, a, run } = threeSpaces(t);
+  const space = openSpace({ ...app, code: a });
+  space.db.writeImmediate((raw) =>
+    raw.prepare('UPDATE nodes SET representations = ? WHERE title = ?').run('{"text":"media/gone.txt"}', 'heron'),
+  );
+  space.close();
+  const link = path.join(vaultRoot, '..', 'link');
+  fs.symlinkSync(vaultRoot, link);
+  assert.equal(byCode(run(1, { firstRoot: link }))[a].missingFiles, 1);
+  assert.equal(byCode(run(2))[a].missingFiles, 1, 'also when nothing changed');
+  const made = spawnSync(process.execPath, [CLI, '--once', '--vault', link, '--json'], { env, encoding: 'utf8' });
+  const { status, summary } = JSON.parse(made.stdout);
+  assert.equal(status, 'WARN');
+  assert.match(summary, new RegExp(`Left out: ${a} \\(1 missing file`));
+});
+
+test('the job and the install back up all of them, and the install names one that fails', (t) => {
+  const { app, vaultRoot, env, a, b, rootOf } = threeSpaces(t);
+  const cli = (...args) => {
+    const done = spawnSync(process.execPath, [CLI, ...args, '--json'], { env, encoding: 'utf8' });
+    return { status: done.status, ...JSON.parse(done.stdout) };
+  };
+  const made = cli('--once', '--vault', vaultRoot);
+  assert.equal(made.exitCode, 0, made.summary);
+  assert.match(made.summary, /2 of 2 other workspace/);
+  const copy = made.spaces.find((one) => one.code === a).snapshots[0];
+  assert.equal(cli('verify', '--from', copy).deep.integrityOk, true);
+
+  const options = { vaultRoot, backupDir: path.join(vaultRoot, '..', 'sets'), env };
+  const noted = readBackupNotes(app.configDir);
+  const { snapshots } = backupVault(REPO_ROOT, options);
+  assert.deepEqual(readBackupNotes(app.configDir), noted, 'a set of an install can be deleted again');
+  assert.deepEqual(
+    [a, b].map((code) => snapshots.filter((dir) => dir.includes(code)).length),
+    [1, 2],
+  );
+  fs.rmSync(spacePaths(rootOf(a)).key);
+  assert.equal(cli('--once', '--vault', vaultRoot).exitCode, 1);
+  assert.throws(() => backupVault(REPO_ROOT, options), new RegExp(`--without-workspace ${a}`));
+  const without = backupVault(REPO_ROOT, { ...options, withoutSpaces: [a] });
+  assert.equal(
+    without.snapshots.some((dir) => dir.includes(a)),
+    false,
+  );
+  fs.writeFileSync(listPath(app.configDir), '{}');
+  assert.throws(() => backupVault(REPO_ROOT, options), /list of workspaces has a problem/);
+});

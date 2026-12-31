@@ -110,6 +110,7 @@ export function createVaultBackup({
   tier = 'tier2_research',
   studioDb = null,
   now = new Date(),
+  space = null,
 } = {}) {
   if (tier !== 'tier1_private' && tier !== 'tier2_research') {
     throw new Refusal('schema', `Unknown privacy tier for backup: ${String(tier)}`);
@@ -146,6 +147,25 @@ export function createVaultBackup({
       vaultKeyFile = TIER1_KEY_REL_PATH;
       vaultKeySha256 = sha256File(destKeyPath);
     }
+  }
+
+  // 1c. Which workspace it is of (#3553), and what is needed to open it without its folder. The number of changes is read
+  // before the copy: a change in between then only makes the next backup a new one.
+  let spaceNote = null;
+  if (space) {
+    const files = {};
+    for (const name of space.files) {
+      const dest = path.join(absSnap, name);
+      copyFileAtomic(path.join(absVault, name), dest, { mode: 0o600, dirMode: 0o700 });
+      files[name] = sha256File(dest);
+    }
+    const isOpen = Boolean(studioDb?.isOpen());
+    spaceNote = {
+      code: space.code,
+      files,
+      ...(space.restores === undefined ? {} : { restores: space.restores }),
+      ...(isOpen ? { change_seq: studioDb.changeSeq() } : {}),
+    };
   }
 
   // 2. Take atomic encrypted DB snapshot.
@@ -200,6 +220,7 @@ export function createVaultBackup({
     blob_files: blobFiles,
     stored_files: storedFiles,
     ...(counts ? { counts } : {}),
+    ...(spaceNote ? { space: spaceNote } : {}),
     ...(missingStoredFiles ? { missing_stored_files: missingStoredFiles } : {}),
     ...(unsealedSkipped ? { unsealed_files_skipped: unsealedSkipped } : {}),
     ...(vaultKeyFile ? { vault_key_file: vaultKeyFile, vault_key_sha256: vaultKeySha256 } : {}),
