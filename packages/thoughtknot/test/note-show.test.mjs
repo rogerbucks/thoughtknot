@@ -142,6 +142,69 @@ test('only checked items can be shown, and undoing the timeline while presenting
   assert.equal(Boolean(fx.byKey('present-moments')), false);
 });
 
+test('a click or a swipe goes on, a drag with the mouse goes on once, and a link keeps its own press', async (t) => {
+  const fx = await withMoments(t);
+  await fx.press('present');
+  await fx.press('present-tour');
+  const { show, ui, screen } = fx.ws.inner();
+  const item = fx.all().find((el) => el.dataset.nodeId === 'jobs' && !el.classList.contains('is-root'));
+  const send = (type, x, target = item) => fx.pressKey('', { type, target, clientX: x, clientY: 0, ctrlKey: false });
+  const drag = async (x) => {
+    await send('pointerdown', 200);
+    await send('pointerup', 200 + x);
+  };
+  assert.equal(await send('click', 0), true);
+  assert.equal(show.at, 1);
+  await drag(-120);
+  assert.equal(show.at, 2);
+  await drag(120);
+  // A mouse sends a click after it.
+  await send('click', 0);
+  assert.equal(show.at, 1);
+  await drag(10);
+  await send('click', 0);
+  assert.equal(show.at, 2);
+  show.go(0);
+  // An open panel closes first.
+  await fx.press('show-set');
+  assert.equal(screen.panels.current(), 'present');
+  await send('click', 0);
+  assert.deepEqual([screen.panels.current() ?? null, show.at], [null, 0]);
+  const link = item.appendChild(fx.doc.createElement('a'));
+  link.closest = (what) => (what.includes('a[href]') ? link : null);
+  assert.equal(await send('click', 0, link), false);
+  assert.equal(show.at, 0);
+  assert.equal(ui.scroll.contains(link), true);
+});
+
+test('it starts with only checked items when that was chosen before, and the playhead goes back to where it was', async (t) => {
+  const fx = await withMoments(t);
+  const { show } = fx.ws.inner();
+  fx.player.seek(1500);
+  await fx.press('present');
+  await fx.press('present-checked');
+  await fx.press('present-tour');
+  assert.ok(fx.all().some((el) => el.classList.contains('is-show-out')));
+  show.set({ isOnlyChecked: false, how: 'moments' });
+  show.go(3);
+  show.stop();
+  assert.equal(fx.player.currentTimeMs, 1500);
+});
+
+test('when another screen takes its place, the keys belong to that one and presenting ends', async (t) => {
+  const fx = await withMoments(t);
+  await fx.press('present');
+  await fx.press('present-tour');
+  const { show } = fx.ws.inner();
+  const shown = fx.hostEl.getClientRects;
+  fx.hostEl.getClientRects = () => [];
+  assert.equal(await fx.key(' '), false);
+  assert.equal(show.at, 0);
+  show.again();
+  assert.equal(show.isOn(), false);
+  fx.hostEl.getClientRects = shown;
+});
+
 test('an item fills the screen, and a very tall one is shown from its top at a size that can be read', () => {
   const room = { w: 1440, h: 900 };
   const small = fitIn({ x: 0, y: 500, w: 500, h: 100 }, room, { isItem: true });

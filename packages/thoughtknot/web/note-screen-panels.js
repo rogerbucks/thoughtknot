@@ -3,6 +3,7 @@
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { openExport } from './note-export.js';
 import { sizeRow } from './note-screen-size.js';
+import { slideRow } from './note-slide-choices.js';
 import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
@@ -239,6 +240,7 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
   const button = () => ctx.ui.itemBar.querySelector('[aria-expanded="true"]');
   if (node.role === 'container') spaceRow(ctx, body, { note: node, key: 'item-space', button });
   magnetRow(ctx, body, { note: node, key: 'item-magnets' });
+  slideRow(ctx, body, { node, from: place?.parent_id, button });
   if (placement && eff.layout_mode === 'tabs') {
     body.appendChild(
       menuRow(doc, {
