@@ -19,7 +19,7 @@ date or a ship elsewhere differs, this page wins.
 Thu 31 Dec   1  Tables and maps            in TEST
 Fri 1 Jan    2  Layouts and presenting
 Sat 2 Jan    3  Writing, pens and media
-Sun 3 Jan    4  Notes inside notes, and baselines
+Sun 3 Jan    4  Baselines, and several assistants at once
 Mon 4 Jan    5  Review and History
 Tue 5 Jan    6  Movement, help, offline, reminders
 Wed 6 Jan    7  Languages and finishing touches
@@ -30,9 +30,9 @@ Wed 6 Jan    7  Languages and finishing touches
 | 1 | Fields and tables (#3346), search, editing in place, map and zoom |
 | 2 | The first 12 layouts (#3488), presenting, slides and export (#3337), the timeline (#3345), the ⌘K palette (#3425), search in a note, note themes (#3380, part 5), the format painter, Accessibility view and text size (#3475), drawings that stay with their items |
 | 3 | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document (#3337), pens and chalk (#3495), storing photos, sound, video and files (#3503), language settings and what AI is told (#3467, #3469) |
-| 4 | Placing things in the text (#3459), footnotes and merged cells (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468), links to an exact spot in a note (#3506). Baselines, Follows, Frozen, and a record of who changed what (#3457) |
-| 5 | Review and History (#3457): the review, one change at a time, the companion note, "What's changed since this was frozen", and links to a change or a baseline. **History** on every note, element, drawing and view: what changed, who, when and why, at any time |
-| 6 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345). First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499) |
+| 4 | Placing things in the text (#3459), footnotes (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468), links to an exact spot in a note (#3506). Baselines, Follows, Frozen, and a record of who changed what, and from which version (#3457). Several assistants on one note at the same time, with nothing lost (#3521) |
+| 5 | Review and History (#3457): the review, one change at a time, the companion note, "What's changed since this was frozen", and links to a change or a baseline. **History** on every note, element, drawing and view: what changed, who, when and why, at any time (#3509). When two assistants change the same words, the user picks (#3521) |
+| 6 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345). Tables with merged cells (#3456). First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499) |
 | 7 | Right-to-left menus (#3471), the first languages (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
 
 ## After Ship 7
@@ -41,7 +41,8 @@ No dates yet.
 
 - Governance and Finance as notes (#3349)
 - A smaller history (#3500)
-- "Try a version", and several people editing live (#3457)
+- "Try a version" (#3457)
+- Several people, each with their own sign-in, on the same base as several assistants (#3521)
 - More for drawings: My shapes, linking from an arrow, searchable handwriting (#3501)
 - English written from top to bottom (#3454)
 
