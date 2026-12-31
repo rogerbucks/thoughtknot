@@ -24,6 +24,7 @@ CREATE TABLE baselines (
   ended_at       TEXT
 );
 CREATE UNIQUE INDEX idx_baselines_current ON baselines(node_id) WHERE is_current = 1;
+CREATE INDEX idx_baselines_waiting ON baselines(node_id) WHERE is_current = 1 AND waiting_since IS NOT NULL;
 CREATE INDEX idx_baselines_node ON baselines(node_id, set_at);
 
 -- Each note that is ticked now gets the words that were ticked.

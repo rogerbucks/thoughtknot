@@ -20,9 +20,12 @@ import { canonicalJson } from '../src/core-repo-helpers.mjs';
 import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
+import { runIntake } from '../src/intake.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
+import { createStudioServer } from '../src/server.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
+import { runWatcher } from '../src/watcher-engine.mjs';
 import { readingIn, whoWrites, writingAs } from '../src/who-writes.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
@@ -170,6 +173,38 @@ test('an undo of one change does not accept another that waits', async (t) => {
   user(() => undoStep(v.db, { step: lastStep(v.db) }, ME));
   assert.deepEqual([v.repo.getNode('roses').title, v.repo.getNode('roses').trust_status], ['roses', 'official']);
   assert.deepEqual([v.says('roses'), v.show('roses').is_waiting], ['roses', true]);
+});
+
+test('an item that an assistant takes out, changes, moves or deletes stays as it was where the user ticked it', async (t) => {
+  const v = openVault(t);
+  for (const id of ['plan', 'other', 'roses', 'tulips', 'ferns']) v.add(id);
+  ['roses', 'tulips', 'ferns'].forEach((id, i) => v.put('plan', id, i));
+  v.tick('plan');
+  const before = v.says('plan');
+  assert.ok((await v.ask('DELETE', '/placements/p-plan-roses', {})).structuredContent.ok);
+  await v.change('roses', { title: 'Its roses' });
+  const moved = { expected_rev: 1, patch: { parent_id: 'other' } };
+  await v.ask('PATCH', '/placements/p-plan-tulips', moved);
+  await v.change('tulips', { title: 'Its tulips' });
+  assert.ok((await v.ask('DELETE', '/nodes/ferns', {})).structuredContent.ok);
+  assert.deepEqual([v.says('plan'), v.show('plan').is_waiting], [before, true]);
+  user(() => putBackNode(v.db, 'ferns', ME));
+  user(() => deleteNode(v.db, 'ferns', ME));
+  assert.equal(v.says('plan'), 'plan, roses, tulips', 'what the user deletes is gone');
+});
+
+test('an undo of taking the tick off accepts nothing that waited, or came since', async (t) => {
+  const v = openVault(t);
+  for (const id of ['plan', 'roses', 'extra']) v.add(id);
+  v.put('plan', 'roses');
+  v.tick('plan');
+  await v.tool('thoughtknot_propose_placements', { parent_id: 'plan', placements: [{ child_id: 'extra' }] });
+  await v.change('roses', { title: 'Its roses' });
+  const { fingerprint } = withFingerprint(v.repo.getNode('plan'));
+  user(() => uncheckItems(v.db, { noteId: 'plan', items: [{ id: 'plan', fingerprint }] }));
+  assert.equal(v.says('plan'), 'plan, Its roses, extra');
+  user(() => undoStep(v.db, { step: lastStep(v.db) }, ME));
+  assert.deepEqual([v.says('plan'), v.show('plan').is_waiting], ['plan, roses', true]);
 });
 
 test('an item is held again after the note that it is in was ticked again', async (t) => {
@@ -415,6 +450,58 @@ test('what the app reads in by itself is not what the user typed, also when they
   user(() => readingIn(() => v.repo.updateNode('roses', v.repo.getNode('roses').rev, { title: 'Feed roses' })));
   assert.equal(v.says('roses'), 'roses');
   assert.equal(writingAs({ kind: 'assistant', name: 'Grok' }, () => readingIn(whoWrites)).name, 'Grok');
+});
+
+test('the app says who writes: the user in the browser, and nobody for a feed or the inbox', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-base-web-'));
+  const secret = 'made-up-secret-0123456789';
+  const paths = { vaultRoot: path.join(dir, 'vault'), configDir: path.join(dir, 'config') };
+  const app = createStudioServer({ ...paths, accessSecret: secret, researchKeyHex: KEY, dbPollMs: 0 });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise((resolve) => app.server.close(resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  let headers = { 'content-type': 'application/json' };
+  const send = async (method, at, body) => {
+    const url = `http://127.0.0.1:${app.server.address().port}/api${at}`;
+    const res = await fetch(url, { method, headers, body: JSON.stringify(body) });
+    const out = await res.json();
+    assert.ok(res.ok, JSON.stringify(out));
+    return [out, res];
+  };
+  const [{ csrf }, res] = await send('POST', '/auth/login', { secret });
+  headers = { ...headers, cookie: res.headers.get('set-cookie').split(';')[0], 'x-thoughtknot-csrf': csrf };
+  const { researchRepo: repo } = app.coordinator;
+  const here = '/core/research';
+  await send('POST', `${here}/nodes`, {
+    id: 'roses',
+    role: 'container',
+    kind: 'note',
+    title: 'Roses',
+    topic: 'garden',
+  });
+  const { id, fingerprint } = withFingerprint(repo.getNode('roses'));
+  await send('POST', `${here}/checks`, { note_id: id, items: [{ id, fingerprint }] });
+  const { rev } = repo.getNode('roses');
+  await send('PATCH', `${here}/nodes/roses`, { expected_rev: rev, patch: { title: 'My roses' } });
+  const [{ places }] = await send('POST', `${here}/places/show`, { places: [{ note: 'roses' }] });
+  assert.deepEqual([places[0].node.title, places[0].is_waiting], ['My roses', false]);
+
+  // Neither reads anything here. What counts is as whom they would save it.
+  const kinds = [];
+  const store = new Proxy(app.store, {
+    get: (own, key) => {
+      kinds.push(whoWrites().kind);
+      return typeof own[key] === 'function' ? own[key].bind(own) : own[key];
+    },
+  });
+  await user(() => runWatcher(store, { watcherId: 'none' })).catch(() => {});
+  assert.deepEqual([...new Set(kinds)], ['tool']);
+  fs.mkdirSync(path.join(paths.vaultRoot, 'research', 'inbox'), { recursive: true });
+  fs.writeFileSync(path.join(paths.vaultRoot, 'research', 'inbox', 'soil.md'), 'Test it in March.');
+  await user(() => runIntake(store, { zone: 'research', topic: 'garden' }));
+  assert.equal(kinds.at(-1), 'tool');
 });
 
 test('a big note is not looked at again for each thing that changes in it', async (t) => {
