@@ -8,6 +8,15 @@ import { readWorkflow, setWorkflow } from './workflow.mjs';
 
 const readApp = (appSettings) => () => appSettings.getSettings();
 
+/** The keys can be what made the save fail. Then the history still says which settings changed. */
+function statusOf(appSettings) {
+  try {
+    return appSettings.listSecretStatus();
+  } catch {
+    return { locked: true };
+  }
+}
+
 export function saveAppSettings(studioDb, appSettings, body) {
   const { secrets, clearSecrets } = body;
   const sent = isPlainObject(secrets) ? Object.keys(secrets).filter((key) => String(secrets[key] ?? '').trim()) : [];
@@ -16,7 +25,7 @@ export function saveAppSettings(studioDb, appSettings, body) {
   const keys = ({ isFailed }) => {
     const all = [...new Set([...sent, ...cleared])];
     if (!isFailed || all.length === 0) return all;
-    const { locked, secrets: now } = appSettings.listSecretStatus();
+    const { locked, secrets: now } = statusOf(appSettings);
     const isGone = (key) => cleared.includes(key) && now[key]?.configured === false;
     return locked ? [] : all.filter((key) => isGone(key) || now[key]?.updatedAt >= start);
   };
