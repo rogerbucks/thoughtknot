@@ -130,6 +130,26 @@ test('a column is made wider from its panel and by its edge', async (t) => {
   assert.equal(fx.cell('gate', 'Owner').style.width, '130px');
 });
 
+test('read from the right, the edge and the arrows go the other way', async (t) => {
+  const fx = await openTable(t);
+  const th = head(fx, 'Owner').closest('th');
+  th.closest('[data-node-id]').dataset.way = 'rtl';
+  const edge = th.querySelector('.tk-t-edge');
+  const at = (clientX) => ({ button: 0, clientX, preventDefault() {}, stopPropagation() {} });
+  edge.onpointerdown(at(100));
+  edge.onpointermove(at(70));
+  assert.equal(fx.cell('gate', 'Owner').style.width, '130px');
+  edge.onpointercancel();
+  fx.cell('gate', 'Cost').focus();
+  await fx.key(fx.cell('gate', 'Cost'), 'ArrowLeft');
+  assert.ok(fx.isAt('gate', 'Due'));
+  await fx.key(fx.cell('gate', 'Due'), 'ArrowUp');
+  // It was drawn again when the cell was chosen.
+  head(fx, 'Due').closest('[data-node-id]').dataset.way = 'rtl';
+  await fx.key(head(fx, 'Due'), 'ArrowRight');
+  assert.ok(fx.doc.activeElement === head(fx, 'Cost'));
+});
+
 test('the arrows reach the headings, and Escape comes out', async (t) => {
   const fx = await openTable(t);
   fx.cell('gate', 'Cost').focus();

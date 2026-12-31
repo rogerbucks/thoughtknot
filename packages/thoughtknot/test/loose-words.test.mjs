@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
-import { wordsInAList } from '../../../scripts/loose-words.mjs';
+import { wordListInSight, wordsInAList } from '../../../scripts/loose-words.mjs';
 import { WORDS_TO_MOVE } from '../../../scripts/words-to-move.mjs';
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../web');
@@ -30,6 +30,21 @@ test('words in a list, and names for the computer, are left alone', () => {
   assert.deepEqual(found("throw new Error('This never reaches a person');"), []);
   assert.deepEqual(found("if (['Enter', 'Home'].includes(ev.key)) box.className = 'tk-box is-open';"), []);
   assert.deepEqual(found("host.querySelector('button.tk-add, a[href]'); link.href = 'https://example.com/a b';"), []);
+});
+
+test('a variable that hides a word list is found where the list is asked for words', () => {
+  const faults = (code) => {
+    const rules = { sight: wordListInSight };
+    return new Linter().verify(code, { plugins: { tk: { rules } }, rules: { 'tk/sight': 'error' } }).length;
+  };
+  const list = "const say = wordsFor('link', { copied: 'Copied' });";
+  assert.equal(faults(`${list} function copy({ say }) { return say('copied'); }`), 1);
+  assert.equal(
+    faults(`${list} function copy() { const [say] = parts; try { go(); } catch { tell(say('copied')); } }`),
+    1,
+  );
+  assert.equal(faults(`${list} function copy(parts) { const { say } = parts; return say; }`), 0);
+  assert.equal(faults(`${list} const copy = () => say('copied');`), 0);
 });
 
 test('the list of files still to do names only files, each once', () => {

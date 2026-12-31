@@ -1,5 +1,5 @@
 // Links to an exact spot in a note (#3506): copying one, and going to the spot when one is opened. A link holds codes
-// and no words. An item, a drawing or a highlight has a code already. Words get one when a link to them is made.
+// and no words. An item, a drawing, a highlight or a comment has a code already. Words get one when a link to them is made.
 
 import { spotAt } from './drawn-words.js';
 import { itemsWithin } from './note-screen-find.js';
@@ -12,7 +12,7 @@ import { plainWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
-const words = wordsFor('noteLink', {
+const wording = wordsFor('noteLink', {
   linkCopied: 'Link copied.',
   copyThis: 'Copy this link: {url}',
   noLinkMade: 'No link was made. {message}',
@@ -37,7 +37,7 @@ export const canLink = (ctx) => ctx.coreBase() === '/api/core/research' && Boole
 export function addressOf(ctx, noteId, at = null) {
   const { origin } = ctx.userApi() ? (globalThis.location ?? {}) : {};
   const note = /^https?:/.test(origin ?? '')
-    ? `${origin}/app?note=${encodeURIComponent(noteId)}`
+    ? `${origin}${globalThis.__TK_SPACE__?.page('/app') ?? '/app'}?note=${encodeURIComponent(noteId)}`
     : ctx.checkUrl(noteId);
   return note && at && at !== noteId ? `${note}&at=${encodeURIComponent(at)}` : note;
 }
@@ -47,9 +47,9 @@ export async function copyLink(ctx, noteId, at = null) {
   const url = addressOf(ctx, noteId, at);
   try {
     await globalThis.navigator.clipboard.writeText(url);
-    say(ctx, words('linkCopied'));
+    say(ctx, wording('linkCopied'));
   } catch {
-    say(ctx, words('copyThis', { url }));
+    say(ctx, wording('copyThis', { url }));
   }
 }
 
@@ -64,20 +64,25 @@ export async function copyWordsLink(ctx) {
     const spot = await (ctx.userApi() ?? ctx.api)(`${ctx.coreBase()}/spots`, { method: 'POST', body });
     await copyLink(ctx, id, spot.id);
   } catch (err) {
-    ctx.setStatus(words('noLinkMade', { message: err.message }));
+    ctx.setStatus(wording('noLinkMade', { message: err.message }));
   }
 }
 
 /** The button for it in a bar, or nothing where a link can't be made. */
 export const linkButton = (ctx, key, run, text = null) =>
-  canLink(ctx) ? [barButton(ctx.doc, { key, label: words('copyLink'), iconName: 'link', text, run })] : [];
+  canLink(ctx) ? [barButton(ctx.doc, { key, label: wording('copyLink'), iconName: 'link', text, run })] : [];
+
+/** The note that a link to something in it names: the open one, or the item itself where none is open. */
+export function holderOf(ctx, id) {
+  const { activeContainerId: open } = ctx.local;
+  return nodeOf(ctx, open) ? open : id;
+}
 
 /** The row for it in the menu of a note or an item. */
 export function linkRow(ctx, body, { node, key, run }) {
   if (node._virtual || !canLink(ctx)) return;
-  const { activeContainerId: open } = ctx.local;
-  const holder = nodeOf(ctx, open) ? open : node.id;
-  const label = key === 'note-link' ? words('copyLinkNote') : words('copyLinkItem');
+  const holder = holderOf(ctx, node.id);
+  const label = key === 'note-link' ? wording('copyLinkNote') : wording('copyLinkItem');
   body.appendChild(menuRow(ctx.doc, { key, label, run: () => run(() => copyLink(ctx, holder, node.id)) }));
 }
 
@@ -125,7 +130,7 @@ function light(ctx) {
   lit.isShown = true;
   if (found) return void found.el?.scrollIntoView?.({ block: 'center' });
   lit.stop();
-  if (lit.spot.state === 'same') say(ctx, words('wordsLinkNote'));
+  if (lit.spot.state === 'same') say(ctx, wording('wordsLinkNote'));
 }
 
 /** Goes to an item. The note that is open stays open when the item is anywhere in it. */
@@ -146,8 +151,8 @@ async function goToWords(ctx, at) {
   }
   const { node_id: id, state, place, was } = spot;
   if (state !== 'same') {
-    const what = state === 'gone' ? words('wordsLinkWere') : words('theseWordsChanged');
-    say(ctx, `${what}${was ? words('theyWere', { was: plainWords(was, 160) }) : ''}`);
+    const what = state === 'gone' ? wording('wordsLinkWere') : wording('theseWordsChanged');
+    say(ctx, `${what}${was ? wording('theyWere', { was: plainWords(was, 160) }) : ''}`);
   }
   if (place) startLight(ctx, spot);
   // The words can be on an item in the note, or on one that was moved to another note.
@@ -163,8 +168,10 @@ export function arriveAtSpot(ctx) {
   if (!at || local.cannotOpen) return void light(ctx);
   const node = nodeOf(ctx, at);
   if (node && at === local.activeContainerId) return;
+  const comment = local.comments?.find((one) => one.id === at);
   // Not in the middle of drawing, because going there draws the note again.
   void Promise.resolve().then(() => {
+    if (comment) return void goToComment(ctx, comment);
     if (node?.kind === 'ink') return void goToDrawing(ctx, at);
     if (node) return void goToIn(ctx, at);
     const mark = markBy(local, at);
@@ -176,4 +183,9 @@ export function arriveAtSpot(ctx) {
 async function goToDrawing(ctx, id) {
   await pickInk(ctx, id);
   ctx.ui.inkBox?.scrollIntoView?.({ block: 'center' });
+}
+
+function goToComment(ctx, comment) {
+  if (comment.node_id !== ctx.local.activeContainerId) goToIn(ctx, comment.node_id);
+  ctx.showComment(comment);
 }

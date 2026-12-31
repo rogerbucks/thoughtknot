@@ -101,3 +101,25 @@ export const wordsInAList = {
     },
   }),
 };
+
+const isList = ({ defs }) => defs.some(({ node }) => nameOf(node.init?.callee ?? {}) === 'wordsFor');
+
+/** The rule for ESLint that a variable of the same name does not hide a word list where the list is asked for words. */
+export const wordListInSight = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: { hidden: 'Another "{{name}}" hides the word list here. Give one of them another name.' },
+  },
+  create: (context) => ({
+    Program() {
+      const { scopes } = context.sourceCode.scopeManager;
+      const names = new Set(scopes.flatMap(({ variables }) => variables.filter(isList).map(({ name }) => name)));
+      for (const { identifier, resolved } of scopes.flatMap(({ references }) => references)) {
+        const { name, parent } = identifier;
+        if (!names.has(name) || parent.type !== 'CallExpression' || parent.callee !== identifier) continue;
+        if (!resolved || !isList(resolved)) context.report({ node: identifier, messageId: 'hidden', data: { name } });
+      }
+    },
+  }),
+};
