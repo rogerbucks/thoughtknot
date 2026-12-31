@@ -21,7 +21,7 @@
 .layout-document
   :is(.layout-body-document, .is-group > .layout-body-flow)
   > .tk-slot
-  > .tk-element:not([data-look-box-fill], .tk-r-tint) {
+  > .tk-element:not([data-look-box-fill], [data-look-box-edge='strong'], .tk-r-tint) {
   padding-inline: 0;
   border-color: transparent;
   background: none;
