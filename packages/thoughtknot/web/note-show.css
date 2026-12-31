@@ -1,6 +1,8 @@
-/* Presenting a note (#3337, section 12): only the note and a small bar are left. */
+/* Presenting a note (#3337, section 12): only the note and a small bar are left. While the
+   microphone is on, what says so stays too. */
 
-.tk-note-screen.is-show > :not(.tk-note-scroll, .tk-show-bar, .tk-show-title, .tk-nm-present, .tk-undo-toast) {
+.tk-note-screen.is-show
+  > :not(.tk-note-scroll, .tk-show-bar, .tk-show-title, .tk-nm-present, .tk-undo-toast, .tk-tl-recording) {
   display: none;
 }
 

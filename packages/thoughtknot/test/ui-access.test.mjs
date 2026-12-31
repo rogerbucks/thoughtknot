@@ -88,6 +88,7 @@ function load(saved, { browserText = 16 } = {}) {
     querySelectorAll: (q) => (q === '[data-tk-words]' ? buttons.filter((b) => b.words) : buttons),
   };
   const window = {
+    ...PAGE_WORDS,
     localStorage: { getItem: () => JSON.stringify(saved) },
     matchMedia: () => ({ matches: false }),
     getComputedStyle: () => ({ fontSize: `${browserText}px` }),
@@ -342,6 +343,26 @@ test('in the view, every theme has 7:1 for words and 4.5:1 for edges', () => {
   }
 });
 
+test('in every theme, the tabs of a note can be read, open or not', () => {
+  const tabs = /\.tk-tab-btn \{[\s\S]*?\.tk-tab-badge \{[\s\S]*?\n\}/.exec(read('stage2.css'))[0];
+  const pairs = [...tabs.matchAll(/background: var\(--tk-([\w-]+)\);[^}]*?\n {2}color: var\(--tk-([\w-]+)\);/g)];
+  assert.equal(pairs.length, 3, 'a tab, the open one, and how many were found');
+  const css = read('mission-theme.css');
+  const usual = colours(/:root \{[\s\S]*?\n\}/.exec(css)[0]);
+  const themes = [...css.matchAll(/html\[data-(light|dark)-theme='([\w-]+)'\] \{([\s\S]*?)\n\}/g)];
+  for (const [side, name, own] of [
+    ['light', 'blue-white', ''],
+    ['dark', 'midnight-slate', ''],
+    ...themes.map(([, side, name, body]) => [side, name, body]),
+  ]) {
+    const all = { ...usual, ...colours(own) };
+    for (const [, back, word] of pairs) {
+      const got = contrast(all[`${word}-${side}`], all[`${back}-${side}`]);
+      assert.ok(got >= 4.5, `${name}: ${word} on ${back} is ${got.toFixed(1)}:1`);
+    }
+  }
+});
+
 // Colours written in a style file instead of taken from the theme. They ignore themes and Accessibility view, so each
 // count may only go down. A style file that is not here may have none. note-timeline.css comes with #3345.
 const FIXED_COLOURS = {
@@ -354,7 +375,7 @@ const FIXED_COLOURS = {
   'review-inbox.css': 55,
   'settings-dialog.css': 13,
   'stage2-slice5.css': 19,
-  'stage2.css': 21,
+  'stage2.css': 13,
   'stage3-search-groupings.css': 6,
   'stage4-multimedia-ink.css': 4,
   'styles.css': 22,

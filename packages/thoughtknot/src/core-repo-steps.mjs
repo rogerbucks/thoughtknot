@@ -1,6 +1,7 @@
 // The changes that Undo can step through, read from the change log (#3359). There is no second log: each undo is an
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
 import { isPenChange, regrouped } from './core-repo-drawing-parts.mjs';
+import { isFrontChange } from './core-repo-ink-fronts.mjs';
 import { DRAWING_OWNER } from './core-constraints.mjs';
 import { dataWords, didSomething } from './core-data-undo.mjs';
 import { isDataEntry } from './core-data-work.mjs';
@@ -167,6 +168,7 @@ function describeRows(db, rows) {
     [isOrder(rows) && lastPlace(rows), 'Moved'],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
+    [isInk(db, node) && isFrontChange(rows) && node, 'Changed what is in front on'],
     [isInk(db, node) && !find('ink_strokes', 'delete') && isPenChange(rows) && node, 'Changed a drawing on'],
     // What it is on can change with that.
     [isInk(db, node) && find('ink_strokes', 'delete'), 'Rubbed out ink on'],
@@ -180,6 +182,7 @@ function describeRows(db, rows) {
     [has('bin_state', 'persistence') && node, became(node, 'bin_state') === 'binned' ? 'Closed' : 'Kept'],
     [node, 'Changed'],
     [has('x', 'y', 'order_idx', 'col', 'tab_order') && lastPlace(rows), 'Moved'],
+    [has('frozen_snapshot_id') && place, 'Changed the version shown of'],
     [place, 'Resized'],
     [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
     [line, line && isRubbedOut(line) ? 'Rubbed out ink on' : 'Changed a drawing on'],

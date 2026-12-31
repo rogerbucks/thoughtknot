@@ -256,6 +256,10 @@ export function createInner(ctx, tl, makeSounds) {
       }
       drawButtons();
     },
+    /** An original that is shown in a note came after the rest, with items that the timelines inside can change. */
+    cameLate() {
+      for (const one of all) one.cues = cuesInside(ctx, one.id, one.data.cues);
+    },
     /** The times where the timeline around has to wait. */
     turns: () => all.filter((one) => one.how === 'turn').map((one) => one.at),
     /** Whether something still waits for its turn at this time. */
@@ -308,7 +312,7 @@ export function createInner(ctx, tl, makeSounds) {
       return all.flatMap((one) => {
         const at = isShown ? timeOf(one, ms) : null;
         const cues = at === null ? null : one.cues;
-        return [...showInk(ctx.ui.stageBody, runOf(one.id).ink, { ...how, cues, ms: at ?? 0 })];
+        return [...showInk(ctx.ui.stageBody, runOf(one.id).ink, { ...how, cues, parts: one.data.parts, ms: at ?? 0 })];
       });
     },
     /** The looks of everything inside, added to those of the timeline around it. `ms` is null when that one isn't shown. */

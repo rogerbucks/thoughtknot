@@ -26,6 +26,60 @@ import { orderFor, placeIn } from './note-screen-order.js';
 import { keyIn } from './note-way.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { itemCount, quoted } from './common-words.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('itemSize', {
+  done: '{name} {what}.',
+  quarter: 'Quarter',
+  third: 'Third',
+  half: 'Half',
+  twoThirds: 'Two thirds',
+  threeQuarters: 'Three quarters',
+  full: 'Full width',
+  'small-quarter': 'quarter',
+  'small-third': 'third',
+  'small-half': 'half',
+  'small-twoThirds': 'two thirds',
+  'small-threeQuarters': 'three quarters',
+  'small-full': 'full width',
+  'now-quarter': { one: 'is now a quarter of the width', other: 'are now a quarter of the width' },
+  'now-third': { one: 'is now a third of the width', other: 'are now a third of the width' },
+  'now-half': { one: 'is now half of the width', other: 'are now half of the width' },
+  'now-twoThirds': { one: 'is now two thirds of the width', other: 'are now two thirds of the width' },
+  'now-threeQuarters': { one: 'is now three quarters of the width', other: 'are now three quarters of the width' },
+  'now-full': { one: 'is now the full width', other: 'are now the full width' },
+  onlyTitle: { one: 'shows only its title', other: 'show only their titles' },
+  inFull: { one: 'shows in full', other: 'show in full' },
+  hidden: { one: 'is hidden when space is narrow', other: 'are hidden when space is narrow' },
+  notHidden: { one: 'shows when space is narrow too', other: 'show when space is narrow too' },
+  autoWidth: { one: 'has an automatic width', other: 'have an automatic width' },
+  fits: { one: 'fits its contents', other: 'fit their contents' },
+  matches: { one: 'matches its row', other: 'match their row' },
+  nowHigh: { one: 'is now {height} high', other: 'are now {height} high' },
+  scrolls: { one: 'scrolls', other: 'scroll' },
+  shrinks: { one: 'shrinks to fit', other: 'shrink to fit' },
+  size: 'Size',
+  width: 'Width',
+  widthNarrow: 'Width when space is narrow',
+  setByLayout: 'This layout sets the width. Choose Grid as the layout to set your own.',
+  auto: 'Automatic',
+  height: 'Height',
+  heightNarrow: 'Height when space is narrow',
+  fit: 'Fit the contents',
+  always: 'always',
+  match: 'Match the row',
+  fixed: 'Fixed',
+  high: '{height} high',
+  tooMuch: 'When there is too much inside',
+  scroll: 'Scroll',
+  shrink: 'Shrink to fit',
+  narrow: 'On phones and where space is narrow',
+  hide: 'Hide',
+  hideHint: 'a button shows it',
+  isShut: 'It shows only its title. Show it in full to change its height.',
+});
 
 const SHOWN_MS = 10_000;
 /** As in the style sheet, where the gaps of a small grid leave room for its items. */
@@ -33,14 +87,16 @@ export const gapOf = (body) =>
   Math.min(10 * (Number(body.style.getPropertyValue?.('--tk-space')) || 1), body.clientWidth * 0.025);
 /** One step with the arrow keys. */
 const STEP = 40;
+/** The widths by the names of their words. */
 const NAMES = new Map([
-  [3, 'Quarter'],
-  [4, 'Third'],
-  [6, 'Half'],
-  [8, 'Two thirds'],
-  [9, 'Three quarters'],
-  [ACROSS, 'Full width'],
+  [3, 'quarter'],
+  [4, 'third'],
+  [6, 'half'],
+  [8, 'twoThirds'],
+  [9, 'threeQuarters'],
+  [ACROSS, 'full'],
 ]);
+const widthHint = (across) => (NAMES.has(across) ? say(`small-${NAMES.get(across)}`) : null);
 export const CHOICES = Object.freeze({ wide: [...NAMES.keys()], middle: [6, 8, ACROSS], narrow: [6, ACROSS] });
 
 export const elOf = ({ ui }, { nodes, from }) =>
@@ -58,25 +114,27 @@ export function sizable(ctx, el) {
   return what && ctx.local.nodes.some((n) => n.id === what.from) ? { ...room, what, el } : null;
 }
 
-function wordsFor({ nodes }, { across, height, over, mini, hide, ...map }) {
-  const isOne = nodes.length === 1;
-  const name = isOne ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
-  const width = `${across === 3 || across === 4 ? 'a ' : ''}${NAMES.get(across)?.toLowerCase()}`;
+function describe({ nodes }, { across, height, over, mini, hide, ...map }) {
+  const count = nodes.length;
+  const name = count === 1 ? quoted(nodes[0]) : itemCount(count);
   const parts = [
-    mini && (isOne ? 'shows only its title' : 'show only their titles'),
-    mini === null && (isOne ? 'shows in full' : 'show in full'),
-    hide && `${isOne ? 'is' : 'are'} hidden when space is narrow`,
-    hide === null && across === undefined && `${isOne ? 'shows' : 'show'} when space is narrow too`,
-    across && `${isOne ? 'is' : 'are'} now ${across === ACROSS ? 'the full width' : `${width} of the width`}`,
-    across === null && (isOne ? 'has an automatic width' : 'have an automatic width'),
-    height === null && (isOne ? 'fits its contents' : 'fit their contents'),
-    height === 'row' && (isOne ? 'matches its row' : 'match their row'),
-    Number.isFinite(height) && `${isOne ? 'is' : 'are'} now ${height} high`,
-    ...mapWords(isOne, map),
-    over === 'scroll' && (isOne ? 'scrolls' : 'scroll'),
-    over === 'zoom' && (isOne ? 'shrinks to fit' : 'shrink to fit'),
+    mini && 'onlyTitle',
+    mini === null && 'inFull',
+    hide && 'hidden',
+    hide === null && across === undefined && 'notHidden',
+    across && `now-${NAMES.get(across)}`,
+    across === null && 'autoWidth',
+    height === null && 'fits',
+    height === 'row' && 'matches',
+    Number.isFinite(height) && 'nowHigh',
+  ].filter(Boolean);
+  const filled = { scroll: 'scrolls', zoom: 'shrinks' }[over];
+  const said = [
+    ...parts.map((key) => say(key, { count, height })),
+    ...mapWords(count, map).filter(Boolean),
+    ...(filled ? [say(filled, { count })] : []),
   ];
-  return `${name} ${parts.filter(Boolean).join(' and ')}.`;
+  return say('done', { name, what: region().list(said) });
 }
 
 /**
@@ -116,7 +174,7 @@ export async function savePlaces(ctx, { what, el }, patchOf, onSaved = null) {
 /** Saves a size for items of one note. `tier` says how much room there was when it was chosen. */
 export async function saveSize(ctx, { what, tier, el, mode }, change) {
   const { doc, hostEl } = ctx;
-  if (mode === 'spatial') return saveMapSize(ctx, what, change, (its) => wordsFor(what, its));
+  if (mode === 'spatial') return saveMapSize(ctx, what, change, (its) => describe(what, its));
   await savePlaces(
     ctx,
     { what, el },
@@ -128,7 +186,7 @@ export async function saveSize(ctx, { what, tier, el, mode }, change) {
   );
   showUndoToast({
     ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
-    message: wordsFor(what, change),
+    message: describe(what, change),
   });
 }
 
@@ -138,9 +196,9 @@ const setSize = (ctx, it, change) => ctx.screen.run(() => saveSize(ctx, it, chan
 function fillOver(doc, body, { looks, el, tier, row }) {
   const isShrunk = looks.every((look) => shrinks(el, look, tier));
   body.append(
-    menuHeading(doc, 'When there is too much inside'),
-    row('scroll', 'Scroll', { over: 'scroll' }, { checked: !isShrunk }),
-    row('zoom', 'Shrink to fit', { over: 'zoom' }, { checked: isShrunk }),
+    menuHeading(doc, say('tooMuch')),
+    row('scroll', say('scroll'), { over: 'scroll' }, { checked: !isShrunk }),
+    row('zoom', say('shrink'), { over: 'zoom' }, { checked: isShrunk }),
   );
 }
 
@@ -149,15 +207,22 @@ function fillHeights(doc, body, { looks, el, mode, tier, row }) {
   const heights = looks.map((look) => heightIn(look, tier));
   const fixed = heights.find((h) => Number.isFinite(h));
   body.append(
-    menuHeading(doc, isNarrow ? 'Height when space is narrow' : 'Height'),
-    row('fit', 'Fit the contents', { height: null }, { hint: 'always', checked: heights.every((h) => h === null) }),
+    menuHeading(doc, isNarrow ? say('heightNarrow') : say('height')),
+    row('fit', say('fit'), { height: null }, { hint: say('always'), checked: heights.every((h) => h === null) }),
   );
   if (mode === 'grid' && !isNarrow) {
-    body.append(row('row', 'Match the row', { height: 'row' }, { checked: heights.every((h) => h === 'row') }));
+    body.append(row('row', say('match'), { height: 'row' }, { checked: heights.every((h) => h === 'row') }));
   }
   const now = Math.round(Math.max(HEIGHT.least, Math.min(fixed ?? Math.min(naturalHeight(el), 360), HEIGHT.most)));
   const isFixed = heights.every((h) => Number.isFinite(h));
-  body.append(row('fixed', 'Fixed', { height: now }, { hint: isFixed ? `${fixed} high` : null, checked: isFixed }));
+  body.append(
+    row(
+      'fixed',
+      say('fixed'),
+      { height: now },
+      { hint: isFixed ? say('high', { height: fixed }) : null, checked: isFixed },
+    ),
+  );
   if (isFixed) fillOver(doc, body, { looks, el, tier, row });
 }
 
@@ -179,35 +244,35 @@ function fillSizes(ctx, body, it) {
     return;
   }
   const isNarrow = tier === 'narrow';
-  body.append(menuHeading(doc, isNarrow ? 'Width when space is narrow' : 'Width'));
+  body.append(menuHeading(doc, isNarrow ? say('widthNarrow') : say('width')));
   if (mode === 'grid') {
     const seg = mk(doc, 'div', 'tk-nm-seg is-widths');
     for (const across of CHOICES[tier]) {
       const checked = all((look) => acrossIn(look, tier) === across);
       const change = { across, ...(isNarrow ? { hide: null } : {}) };
-      seg.append(row(`across-${across}`, NAMES.get(across), change, { checked }));
+      seg.append(row(`across-${across}`, say(NAMES.get(across)), change, { checked }));
     }
     body.append(seg);
   } else {
-    body.append(mk(doc, 'p', 'tk-nm-note', 'This layout sets the width. Choose Grid as the layout to set your own.'));
+    body.append(mk(doc, 'p', 'tk-nm-note', say('setByLayout')));
   }
   const hideRow = (at) => {
     const checked = all(({ narrow }) => narrow.hide);
     // Pressed again, it shows as before.
-    body.append(row('hide', 'Hide', { hide: checked ? null : true }, { at, checked, hint: 'a button shows it' }));
+    body.append(row('hide', say('hide'), { hide: checked ? null : true }, { at, checked, hint: say('hideHint') }));
   };
   if (isNarrow) hideRow(it);
   if (!isShut) fillHeights(doc, body, { looks, el, mode, tier, row });
   if (isNarrow) return;
   const at = { ...it, tier: 'narrow' };
-  body.append(menuHeading(doc, 'On phones and where space is narrow'));
+  body.append(menuHeading(doc, say('narrow')));
   const widths = [
-    [null, 'Automatic'],
-    [6, 'Half'],
+    [null, say('auto')],
+    [6, say('half')],
   ];
   for (const [across, label] of mode === 'grid' ? widths : []) {
     const checked = all(({ narrow }) => !narrow.hide && (across === 6) === (narrow.across === 6));
-    const hint = across ? null : 'full width';
+    const hint = across ? null : say('small-full');
     body.append(row(`narrow-${across ?? 'auto'}`, label, { across, hide: null }, { at, checked, hint }));
   }
   hideRow(at);
@@ -233,15 +298,19 @@ export function sizeRow(ctx, body, target, what = null) {
   const look = lookOf(placeNow(ctx, shown.from, shown.nodes[0].id));
   const height = heightIn(look, tier);
   const hint = [
-    mode === 'grid' ? NAMES.get(acrossIn(look, tier))?.toLowerCase() : null,
-    height === null ? 'fits its contents' : height === 'row' ? 'matches its row' : `${height} high`,
+    mode === 'grid' ? widthHint(acrossIn(look, tier)) : null,
+    height === null
+      ? say('fits', { count: 1 })
+      : height === 'row'
+        ? say('matches', { count: 1 })
+        : say('high', { height }),
   ].filter(Boolean);
   const said = mode === 'spatial' ? mapHint(placeNow(ctx, shown.from, shown.nodes[0].id)) : hint.join(', ');
   const run = () => openSizes(ctx, { ...it, what: shown }, ctx.ui.itemBar.querySelector('[aria-expanded="true"]'));
   body.append(
     menuRow(ctx.doc, {
       key: `${target}-size`,
-      label: 'Size',
+      label: say('size'),
       hint: shown.nodes.length === 1 ? said : null,
       run,
     }),
@@ -259,7 +328,7 @@ export function sizeBy(ctx, readWhat, key) {
       const place = placeNow(ctx, what.from, what.nodes[0].id);
       const look = lookOf(place);
       if (isSmall(it.el) && (key === 'ArrowUp' || key === 'ArrowDown')) {
-        return void ctx.setStatus?.('It shows only its title. Show it in full to change its height.');
+        return void ctx.setStatus?.(say('isShut'));
       }
       if (it.mode === 'spatial') {
         return saveSize(ctx, { ...it, what }, mapStep(place, key, heightNow(ctx, it.el)));

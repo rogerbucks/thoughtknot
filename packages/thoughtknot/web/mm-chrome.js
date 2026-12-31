@@ -1,5 +1,5 @@
 // Stage 1: Mission Map Chrome Controller (6-Slot Theme + 5-Knob Per-Side Typography, UI Zoom, Floating Filter Bar).
-// Zero innerHTML; persists preferences in localStorage; matches Mission Map keyboard shortcuts.
+// Zero innerHTML; persists preferences in localStorage, or in the vault where a window has none (web/kept-look.js); matches Mission Map keyboard shortcuts.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmChrome', {
     enterValue: 'Enter value',
@@ -45,11 +45,9 @@
     for (const fn of listeners) fn(snap);
   }
 
-  function savePrefs() {
-    try {
-      window.localStorage.setItem('tk-studio:ui-prefs', JSON.stringify(prefs));
-    } catch (_) {}
-  }
+  // web/ui-access.js keeps them, and says where.
+  const keeper = window.__TK_ACCESS__?.keeper(prefs, () => applyPrefs());
+  const savePrefs = () => keeper?.save();
 
   function activeSide() {
     if (prefs.themeMode === 'dark') return 'dark';
@@ -88,8 +86,12 @@
     notifyListeners();
   }
 
+  // These have their base look in web/ui-access.js.
+  const BASE_LOOK = { textSize: undefined, corners: undefined, letters: undefined, signs: undefined };
+
   window.__TK_UI_PREFS__ = {
     getPrefs: () => Object.assign({}, prefs),
+    ...keeper?.parts,
     activeSide,
     setPref: (key, value) => {
       prefs[key] = value;
@@ -111,9 +113,7 @@
       applyPrefs();
     },
     resetDefaults: () => {
-      // These have their base look in web/ui-access.js.
-      const baseLook = { textSize: undefined, corners: undefined, letters: undefined, signs: undefined };
-      Object.assign(prefs, DEFAULTS, baseLook);
+      Object.assign(prefs, DEFAULTS, BASE_LOOK);
       applyPrefs();
     },
     subscribe: (fn) => {

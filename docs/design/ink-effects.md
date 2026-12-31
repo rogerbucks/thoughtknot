@@ -387,6 +387,21 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
 - A background goes behind the words of the note it is on, never over them. A fill is part of the drawing, so it covers words
   only where the user draws it over them.
 
+**Built so far (#3401):** Fill with the eight paints, and the outline shown or hidden, in the Style panel of a drawing and of a
+pen. To the front, Forward, Backward and To the back, in the panel that also lines things up, and with the keys `]` and `[`,
+with Shift for all the way. Not built yet: background, and locking the colours to dark or light.
+
+- A fill is part of the pen: `fill` and `rim` beside the texture and the tip. So it is copied, split, joined, undone and
+  kept in the user's own pens like those, and needs no row of its own.
+- For an open line the panel says why nothing shows. It does not offer Join up there yet.
+- A press on a line comes before a press in a filled shape, unless that shape is in front of the line.
+- A drawing goes in front of, or behind, the other drawings on the same item, page or words. In the full view, the lines that
+  are picked go past the other lines of that drawing.
+- The place of a drawing is the time it came there, and that of a line is its number. Only what the user moved has a number of
+  its own, between two others: `front` for the drawing and `fronts` for its lines, in its `properties_json`. So new ink is on
+  top without anything else being written, and `seq`, which effects play by, stays as it is.
+- A part that is split off stays right on top of the drawing it came from. Joined lines look as they did.
+
 ## Tidying
 
 **Tidy** is offered when ink is picked, and **Tidy all** when nothing is. It is never automatic, and runs on the device.
@@ -491,21 +506,23 @@ first drawing is kept as below.
 Settled on 31 December 2026 against the code on `main` at `edc5ead`. No new table or column, and nothing stored is converted.
 The storage rules in #3337, section 15, apply. The oldest app that can open the vault stays the same.
 
-| What                                                           | Where                                                                                                                           |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| An effect                                                      | One `timeline_cues` row on the note's track. `at_ms` is its start and `duration_ms` is one run                                  |
-| What it does, its part, its settings and its bar               | One new allowed key, `ink`, in that row's `props_json`, with a version number                                                   |
-| What it follows                                                | The other cue's id and "with" or "after", inside `ink`. `at_ms` holds the result                                                |
-| Parts, their order of strokes, frames, joints, groups, names   | The note's own saved `view_overrides` row with owner `app:timeline`, as lists of ids                                            |
-| How it presents, a set length, and Moments (#3345)             | The same row                                                                                                                    |
-| A group's own timeline, and a video's or sound's clip          | The same row: start, rounds, speed, trim, volume and how it plays, by the group's or item's id                                  |
-| An effect inside a group with its own timeline                 | An ordinary cue on the note's track. `ink.clock` names the group, and `at_ms` counts from the start of the group's own timeline |
-| Background, colours to follow, front-to-back order             | A saved `view_overrides` row for the note, with owner `app:drawing`                                                             |
-| Fill, hidden outline, and the first version of a tidied stroke | A saved `view_overrides` row for the ink item, with owner `app:drawing`, by stroke id                                           |
-| Tidied or moved strokes                                        | The stroke's own `ink_strokes` row, through `core-repo-drawings.mjs`                                                            |
-| Frame 1                                                        | Ordinary strokes in the drawing                                                                                                 |
-| Later frames                                                   | Ordinary strokes in one more ink item, which has **no** `annotates` link                                                        |
-| Photos, text, video and sound                                  | The items the note already holds. Nothing about them is copied                                                                  |
+| What                                                         | Where                                                                                                                           |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| An effect                                                    | One `timeline_cues` row on the note's track. `at_ms` is its start and `duration_ms` is one run                                  |
+| What it does, its part, its settings and its bar             | One new allowed key, `ink`, in that row's `props_json`, with a version number                                                   |
+| What it follows                                              | The other cue's id and "with" or "after", inside `ink`. `at_ms` holds the result                                                |
+| Parts, their order of strokes, frames, joints, groups, names | The note's own saved `view_overrides` row with owner `app:timeline`, as lists of ids                                            |
+| How it presents, a set length, and Moments (#3345)           | The same row                                                                                                                    |
+| A group's own timeline, and a video's or sound's clip        | The same row: start, rounds, speed, trim, volume and how it plays, by the group's or item's id                                  |
+| An effect inside a group with its own timeline               | An ordinary cue on the note's track. `ink.clock` names the group, and `at_ms` counts from the start of the group's own timeline |
+| Background, colours to follow                                | A saved `view_overrides` row for the note, with owner `app:drawing`                                                             |
+| Front-to-back order                                          | `front` and `fronts` in the ink item's `properties_json`, only for what the user moved                                          |
+| Fill and hidden outline                                      | The pen of the line, in the ink item's `properties_json` (`pen` and `pens`)                                                     |
+| The first version of a tidied stroke                         | A saved `view_overrides` row for the ink item, with owner `app:drawing`, by stroke id                                           |
+| Tidied or moved strokes                                      | The stroke's own `ink_strokes` row, through `core-repo-drawings.mjs`                                                            |
+| Frame 1                                                      | Ordinary strokes in the drawing                                                                                                 |
+| Later frames                                                 | Ordinary strokes in one more ink item, which has **no** `annotates` link                                                        |
+| Photos, text, video and sound                                | The items the note already holds. Nothing about them is copied                                                                  |
 
 This replaces the earlier plan in #3345 of one row per stroke with `stroke_progress`. One row per effect is needed because
 an effect shares its time between strokes, so adding a stroke to a part must not mean rewriting many rows.
@@ -551,8 +568,14 @@ an effect shares its time between strokes, so adding a stroke to a part must not
 
 The engine (`web/ink-passes.js`), and Draw on, Rub out and Restyle for all the ink of an item, or for a whole drawing
 (`web/ink-effect.js`, `web/note-ink-effects.js`). Each has its own settings in the timeline. Parts, picking single
-strokes, My order, combined bars, following another effect and presenting come next.
+strokes and My order came after that. Combined bars, following another effect and presenting come next.
 
+- With the timeline open, a press on a line of the chosen drawing picks it, and more presses add lines. The numbered
+  buttons in the panel do the same. New effects go on those lines. Pressing an effect picks its lines again.
+- A part is `{ id, lines }` in the list `parts` of the note's `app:timeline` row, and `ink.part` names it. The same lines in
+  the same order are one part. **As you picked them** is My order: the order of that list.
+- The new pieces of a line that was cut join its parts. When lines go to another drawing, the effects on them go along, and
+  one with lines in both drawings is on both. Parts have no names yet, and are all in one drawing.
 - An effect without a part is about every stroke of its target: all ink on that item, or one drawing.
 - An effect that isn't understood in full does nothing and says so. So a newer version can add to `ink`, and an older app
   never plays a part's effect on the whole drawing.

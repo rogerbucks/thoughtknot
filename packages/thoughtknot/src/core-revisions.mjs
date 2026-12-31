@@ -5,7 +5,7 @@ import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from
 import { assertPlacesKept } from './embed-privacy.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
-import { WRITER, writerOf } from './who-writes.mjs';
+import { APP_WINDOW, WRITER, writerOf } from './who-writes.mjs';
 
 const VALID_OPS = new Set(['insert', 'update', 'delete', 'batch', 'purge']);
 const VALID_ENTRY_KINDS = new Set(['diff', 'snapshot']);
@@ -18,7 +18,7 @@ export const UNDO_REACH = 20_000;
  * Whose name the log has for the user's own window in Antigravity. It may do no more than an assistant, so its changes
  * are of the kind 'ai', and this tells them apart.
  */
-export const APP_WINDOW = 'app-window';
+export { APP_WINDOW };
 export const isByAppWindow = (actorId) => String(actorId).split('/')[0] === APP_WINDOW;
 
 const PURGEABLE_TABLES = Object.freeze({
@@ -143,7 +143,7 @@ export function logRevision(
       recordedAt,
       source,
       actorKind,
-      actorId,
+      writer.actor_id,
       trustStatus,
       confirmDigest,
       verifiedAt,

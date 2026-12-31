@@ -5,16 +5,50 @@ import { undoThis } from './note-screen-undo.js';
 import { isGroup, placesOf } from './note-screen-used.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
+import { region } from './region.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { quoted } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenRemove', {
+  ungroup: 'Ungroup',
+  delete: 'Delete',
+  show: 'Show',
+  nowUnderNot: 'It is now under "Not in any note".',
+  deletedOlderVersion: 'It was deleted by an older version, so only the item itself came back.',
+  youCanPut: 'You can put it back from the Bin in ThoughtKnot.',
+  openThoughtknot: 'Open ThoughtKnot',
+  takeOutNote: 'Take out of this note',
+  belongsArea: 'it belongs to this area',
+  goesBin: 'goes to the Bin',
+  itemsMoveUp: 'its items move up',
+  still: { one: 'It is still in {count} other note.', other: 'It is still in {count} other notes.' },
+  otherNotes: { one: '{count} other note', other: '{count} other notes' },
+  tookOut: 'Took {item} out of {note}.',
+  putBack: 'Put {name} back.',
+  waiting: {
+    one: '{count} link will return with another deleted item.',
+    other: '{count} links will return with another deleted item.',
+  },
+  stayed: { one: '{count} item stays where you put it.', other: '{count} items stay where you put them.' },
+  ungrouped: 'Ungrouped {name}.',
+  deleted: 'Deleted {name}.',
+  insideNow: 'What was in it is now in {notes}.',
+  insideLoose: 'What was in it is now under "Not in any note".',
+  takeOut: 'Take out of {name}',
+  deleteNote: 'Delete this note',
+  deleteEverywhere: 'Delete everywhere',
+  ungroupEverywhere: 'Ungroup everywhere',
+  notes: { one: 'it is in {count} note', other: 'it is in {count} notes' },
+  moreThanOne: '{name} is in more than one note.',
+});
 
 const SHOWN_MS = 10_000;
-const named = (node) => `"${node?.title || 'Untitled'}"`;
-const counted = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Deleting a group keeps what is under it, so while it has items the button says what happens: it is ungrouped. */
 const ungroups = (local, node) =>
   isGroup(node) && local.placements.some((p) => !p.deleted_at && p.parent_id === node.id);
-export const deleteWord = (local, node) => (ungroups(local, node) ? 'Ungroup' : 'Delete');
+export const deleteWord = (local, node) => (ungroups(local, node) ? say('ungroup') : say('delete'));
 
 /** An area also lists what belongs to it by subject, so taking such an item out would change nothing on screen. */
 function staysAnyway(local, place) {
@@ -38,11 +72,11 @@ async function refresh(ctx) {
   await ctx.onChecked().catch(() => {});
 }
 
-const say = (ctx, message, more = {}) =>
+const tell = (ctx, message, more = {}) =>
   showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, durationMs: SHOWN_MS, ...more });
 
-const showLoose = (ctx) => ({ label: 'Show', run: () => ctx.openList('loose') });
-const showNote = (ctx, id) => ({ label: 'Show', run: () => ctx.openNote(id) });
+const showLoose = (ctx) => ({ label: say('show'), run: () => ctx.openList('loose') });
+const showNote = (ctx, id) => ({ label: say('show'), run: () => ctx.openNote(id) });
 
 /** Takes an item out of one note. It stays in every other note it is in. */
 export async function takeOut(ctx, node, place) {
@@ -54,8 +88,8 @@ export async function takeOut(ctx, node, place) {
   if (wasOpen) ctx.openNote(place.parent_id, { back: true });
   await refresh(ctx);
   const left = new Set(placesOf(local, node.id).map((p) => p.parent_id)).size;
-  const now = left > 0 ? `It is still in ${counted(left, 'other note')}.` : 'It is now under "Not in any note".';
-  say(ctx, `Took ${named(node)} out of ${named(parent)}. ${now}`, {
+  const now = left > 0 ? say('still', { count: left }) : say('nowUnderNot');
+  tell(ctx, `${say('tookOut', { item: quoted(node), note: quoted(parent) })} ${now}`, {
     onUndo: undoThis(ctx),
     more: left > 0 ? [] : [showLoose(ctx)],
   });
@@ -63,29 +97,25 @@ export async function takeOut(ctx, node, place) {
 
 /** Names the notes that something went to, two at most. */
 function nameNotes(local, ids) {
-  const names = ids.slice(0, 2).map((id) => named(local.nodes.find((n) => n.id === id)));
-  if (ids.length > 2) return `${names.join(', ')} and ${counted(ids.length - 2, 'other note')}`;
-  return names.join(' and ');
+  const names = ids.slice(0, 2).map((id) => quoted(local.nodes.find((n) => n.id === id)));
+  return region().list(ids.length > 2 ? [...names, say('otherNotes', { count: ids.length - 2 })] : names);
 }
 
 /** Puts an item back from the bin and says what came with it. Only the user can. */
 export async function putBack(ctx, item) {
   const out = await ctx.userApi()(`${ctx.coreBase()}/bin/put-back`, { method: 'POST', body: { id: item.id } });
   await refresh(ctx);
-  const notes = [`Put ${named(item)} back.`];
-  if (!out.complete) notes.push('It was deleted by an older version, so only the item itself came back.');
-  if (out.waiting > 0) notes.push(`${counted(out.waiting, 'link')} will return with another deleted item.`);
-  if (out.stayed?.length > 0) {
-    const n = new Set(out.stayed).size;
-    notes.push(`${counted(n, 'item')} ${n === 1 ? 'stays' : 'stay'} where you put ${n === 1 ? 'it' : 'them'}.`);
-  }
+  const notes = [say('putBack', { name: quoted(item) })];
+  if (!out.complete) notes.push(say('deletedOlderVersion'));
+  if (out.waiting > 0) notes.push(say('waiting', { count: out.waiting }));
+  if (out.stayed?.length > 0) notes.push(say('stayed', { count: new Set(out.stayed).size }));
   return notes.join(' ');
 }
 
 /** Deletes an item. What was inside it moves up into every note that held it. */
 export async function deleteItem(ctx, node) {
   const { local, coreBase } = ctx;
-  const word = ungroups(local, node) ? 'Ungrouped' : 'Deleted';
+  const wasGroup = ungroups(local, node);
   const wasOpen = local.activeContainerId === node.id;
   const back = wasOpen ? ctx.backTo()?.id || local.rootNodeId : null;
   const out = await ctx.api(`${coreBase()}/nodes/${encodeURIComponent(node.id)}`, { method: 'DELETE' });
@@ -94,17 +124,17 @@ export async function deleteItem(ctx, node) {
   await refresh(ctx);
   const went = [...new Set((out?.moved || []).map((m) => m.parent_id))];
   const held = out?.inside?.length || 0;
-  const words = [`${word} ${named(node)}.`];
+  const words = [say(wasGroup ? 'ungrouped' : 'deleted', { name: quoted(node) })];
   if (held > 0) {
-    words.push(`What was in it is now ${went.length ? `in ${nameNotes(local, went)}` : 'under "Not in any note"'}.`);
+    words.push(went.length ? say('insideNow', { notes: nameNotes(local, went) }) : say('insideLoose'));
   }
   const more = held > 0 ? [went.length ? showNote(ctx, went[0]) : showLoose(ctx)] : [];
   // An assistant's window may not put things back, so it leads to the place that can.
   const url = ctx.userApi() ? '' : ctx.checkUrl(back || local.activeContainerId);
-  if (!ctx.userApi()) words.push('You can put it back from the Bin in ThoughtKnot.');
-  if (url) more.push({ label: 'Open ThoughtKnot', href: url });
+  if (!ctx.userApi()) words.push(say('youCanPut'));
+  if (url) more.push({ label: say('openThoughtknot'), href: url });
   const onUndo = undoThis(ctx, { entry: out.entry, after: wasOpen ? () => ctx.openNote(node.id) : null });
-  say(ctx, words.join(' '), { more, onUndo: ctx.userApi() ? onUndo : null });
+  tell(ctx, words.join(' '), { more, onUndo: ctx.userApi() ? onUndo : null });
 }
 
 /** The two choices, Take out first. `from` names the note when the item is the one that is open. */
@@ -114,17 +144,18 @@ export function removeRows(ctx, body, { node, place, target, run, from = null })
   const row = (key, label, hint, fn, disabled = false) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, disabled, run: () => run(fn) }));
   if (canTakeOut) {
-    const label = from ? `Take out of ${named(from)}` : 'Take out of this note';
-    row('take-out', label, stays ? 'it belongs to this area' : null, () => takeOut(ctx, node, place), stays);
+    const label = from ? say('takeOut', { name: quoted(from) }) : say('takeOutNote');
+    row('take-out', label, stays ? say('belongsArea') : null, () => takeOut(ctx, node, place), stays);
   }
   if (!canDelete) return;
   const everywhere = notes > 1;
-  const word = deleteWord(ctx.local, node);
-  const label = everywhere
-    ? `${word} everywhere`
-    : `${word}${target === 'note' && word === 'Delete' ? ' this note' : ''}`;
-  const hint = word === 'Delete' ? 'goes to the Bin' : 'its items move up';
-  row('delete', label, everywhere ? `it is in ${notes} notes` : hint, () => deleteItem(ctx, node));
+  const isUngroup = ungroups(ctx.local, node);
+  const here = target === 'note' && !isUngroup ? say('deleteNote') : deleteWord(ctx.local, node);
+  const all = isUngroup ? say('ungroupEverywhere') : say('deleteEverywhere');
+  const hint = isUngroup ? say('itemsMoveUp') : say('goesBin');
+  row('delete', everywhere ? all : here, everywhere ? say('notes', { count: notes }) : hint, () =>
+    deleteItem(ctx, node),
+  );
 }
 
 /** Deletes at once, or asks first when the item is in several notes. */
@@ -133,7 +164,7 @@ export function pressDelete(ctx, screen, { node, place, from = null, button }) {
   const { doc } = ctx;
   const body = screen.body.remove;
   body.textContent = '';
-  body.appendChild(mk(doc, 'p', 'tk-nm-note', `${named(node)} is in more than one note.`));
+  body.appendChild(mk(doc, 'p', 'tk-nm-note', say('moreThanOne', { name: quoted(node) })));
   removeRows(ctx, body, { node, place, from, target: 'ask', run: screen.run });
   return screen.panels.toggle('remove', button);
 }

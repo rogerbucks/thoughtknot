@@ -3,6 +3,7 @@
 
 import { createDoors, undoThis } from './note-screen-undo.js';
 import { whereToAdd } from './stage2-slash-actions.js';
+import { unsent } from './unsent-files.js';
 import { buildCapturePlan, showUndoToast } from './uxin-capture-and-tabs.js';
 
 const MB = 1024 * 1024;
@@ -38,10 +39,25 @@ export function whyNot({ name, type = '', size = 0 }) {
   return size > most * MB ? `"${name}" is ${Math.ceil(size / MB)} MB. ${what} can be up to ${most} MB.` : null;
 }
 
-function keep(base, door, file, { topic, context_id }) {
+/** Whether what is kept at this address is private. */
+export const isForPrivate = (base) => base.endsWith('/private');
+
+/** Sends a file. The sign says so while it is on its way, and closing the page asks first. */
+async function keep(base, door, file, { topic, context_id }, { doc = globalThis.document, saving = null } = {}) {
   const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}) });
-  return door(`${base}/files?${about}`, { method: 'POST', file });
+  const isSent = unsent.begin(doc, { isPrivate: isForPrivate(base) });
+  const key = {};
+  saving?.typed(key, { isSlow: true });
+  try {
+    return await door(`${base}/files?${about}`, { method: 'POST', file });
+  } finally {
+    saving?.saved(key);
+    isSent();
+  }
 }
+
+/** A refusal stays one, however often it is sent. When nothing answers, or the server has a fault, it can work later. */
+const canWorkLater = (err) => !err.status || err.status >= 500;
 
 /** A file that is kept and has no place. Adding it again would make a second item. */
 const LOOSE = 'It is kept, but it is not in the note. Find it under "Not in any note".';
@@ -75,15 +91,17 @@ export async function addToNote({ door: api, base, note, onFile = () => {} }, fi
 /**
  * Puts what was dropped, pasted or chosen in the note, and gives the items that were made. Each file is kept by itself,
  * so one that fails loses no other. `base` is where they go, for a file that is ready only after a while: the user can
- * have gone to other notes since, and it still belongs with the ones where it was started.
+ * have gone to other notes since, and it still belongs with the ones where it was started. `isOnly` says that the files
+ * are nowhere else, so none is let go before it is stored. `onMade` gets each item, also one that was sent later.
  */
-export function capture(ctx, plan, base = ctx.coreBase()) {
+export function capture(ctx, plan, base = ctx.coreBase(), more = {}) {
   // An assistant's window has no door of its own, so its changes are tied together as any other action is.
-  return ctx.userApi() ? addAll(ctx, plan, base) : ctx.asStep(() => addAll(ctx, plan, base));
+  return ctx.userApi() ? addAll(ctx, plan, base, more) : ctx.asStep(() => addAll(ctx, plan, base, more));
 }
 
-async function addAll(ctx, plan, base) {
-  const { doc, hostEl, local, setStatus } = ctx;
+async function addAll(ctx, plan, base, more) {
+  const { doc, hostEl, local, saving, setStatus } = ctx;
+  const { isOnly = false, onMade = () => {} } = more;
   const isUser = Boolean(ctx.userApi());
   if (plan.some((item) => item.file) && !isUser) {
     return void setStatus('Photos, sounds and other files can only be added in ThoughtKnot itself.');
@@ -95,8 +113,18 @@ async function addAll(ctx, plan, base) {
   const made = [];
   const failed = [];
   let isKept = false;
-  for (const { file, nodePayload, placementPayload, inheritedTags } of plan) {
+  /** It stays in the page, for the user to send again. */
+  const hold = (item, why) => {
+    const again = () => addAll(ctx, [item], base, more);
+    unsent.hold({ doc, file: item.file, why, isOnly, isPrivate: isForPrivate(base), saving, again });
+  };
+  for (const item of plan) {
+    const { file, nodePayload, placementPayload, inheritedTags } = item;
     const why = file && whyNot(file);
+    if (why && isOnly) {
+      hold(item, why);
+      continue;
+    }
     if (why) {
       failed.push(why);
       continue;
@@ -104,19 +132,21 @@ async function addAll(ctx, plan, base) {
     let node = null;
     try {
       if (file) setStatus(`Adding "${file.name}"...`);
-      ({ node } = file ? await keep(base, door, file, nodePayload) : await post('nodes', nodePayload));
+      ({ node } = file ? await keep(base, door, file, nodePayload, ctx) : await post('nodes', nodePayload));
       isKept = true;
       if (inheritedTags?.length > 0) await post(`nodes/${encodeURIComponent(node.id)}/tags`, { tags: inheritedTags });
       await post('placements', { ...placementPayload, child_id: node.id });
       made.push(node);
     } catch (err) {
-      failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
+      if (file && !node && (isOnly || canWorkLater(err))) hold(item, err.message);
+      else failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
     }
   }
   const isHere = base === ctx.coreBase();
   if (isHere) for (const { id } of made) local.newItems.add(id);
-  await ctx.loadStage();
+  if (isKept) await ctx.loadStage();
   setStatus('');
+  if (made.length + failed.length === 0) return made;
   const added = made.length === 1 ? `Added "${made[0].title || 'Untitled'}".` : `Added ${made.length} items.`;
   showUndoToast({
     doc,
@@ -125,6 +155,8 @@ async function addAll(ctx, plan, base) {
     onUndo: isKept && isHere ? undoThis(ctx, isUser ? { entry: `step/${step}` } : {}) : null,
     durationMs: SHOWN_MS,
   });
+  // What is done with one says so itself, in place of this message and with its own Undo.
+  for (const node of made) await onMade(node);
   return made;
 }
 

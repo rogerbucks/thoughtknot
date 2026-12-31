@@ -3,6 +3,7 @@
 
 import { wordsFor } from './words.js';
 
+/* eslint-disable thoughtknot/words-in-a-list -- this is the word list: `words` below makes it from these */
 /** `at` lists the screens it is offered on first. `run` is an action that does it, or 'write', 'find' or 'layout'. */
 export const HELP_TOPICS = Object.freeze([
   {
@@ -349,6 +350,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'note.reason',
   },
   {
+    id: 'since',
+    title: 'See what changed since something was frozen',
+    also: 'freeze frozen update stay newest version older date decision what changed since',
+    steps: [
+      'What is shown inside a note can be frozen on a date. It says Frozen, and the date.',
+      'When there is something newer, press What changed? beside the date. You see each change, and why.',
+      'Then press Update to the newest, or stay on the date. If you stay, it asks again only after another change.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'bin',
     title: 'Get back something I deleted',
     also: 'bin trash restore recover lost removed gone note notes',
@@ -506,6 +518,8 @@ export const readTopics = (keys) =>
     words: say(`${id}Also`),
     steps: steps.map((_, i) => say(`${id}Step${i + 1}`, keys)),
   }));
+
+/* eslint-enable thoughtknot/words-in-a-list */
 
 /** What a question asks about, without the words that every question has, such as “how do I”. */
 const ASKING = /^(?:how|do|does|did|i|is|are|it|can|could|where|what|why|when|which|me|you|get|want|need|there)$/i;

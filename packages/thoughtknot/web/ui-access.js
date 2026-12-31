@@ -1,23 +1,48 @@
 // Text size, corners, lettering, icons and Accessibility view, for the whole app (#3475, #3595). The rules are in docs/design/ui-standard.md.
 // Kept with the other display settings, on this device only. Accessibility view is off until the user turns it on.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('uiAccess', {
+    corners: 'Corners',
+    cornersHint: 'How round buttons, cards and windows are.',
+    square: 'Square',
+    slight: 'Slightly rounded',
+    round: 'Round',
+    letters: 'Lettering',
+    lettersHint: 'Arbux comes with the app. Device is the lettering that your phone or computer uses.',
+    arbux: 'Arbux',
+    system: 'Device',
+    signs: 'Icons',
+    signsHint:
+      'Emoji help you tell the menus apart. Plain icons are lines in the colour of the words. Emoji in your notes stay as you wrote them.',
+    plain: 'Plain',
+    menus: 'Emoji in menus',
+    colour: 'Emoji everywhere',
+    text: 'Text size',
+    textHint: 'Changes words only. {size} is the usual size. UI Zoom, further down, changes everything.',
+    textDevice: 'Changes words only. Your device asks for {size}, so words are never smaller than that.',
+    access: 'Accessibility view',
+    accessHint: 'Stronger colours, a thicker focus ring, bigger buttons, and words beside icons.',
+    on: 'On',
+    off: 'Off',
+    offer: 'Your device asks for more contrast. Accessibility view has stronger colours and bigger buttons.',
+    turnOn: 'Turn it on',
+    notNow: 'Not now',
+  });
+
   const PREFS_KEY = 'tk-studio:ui-prefs';
   const SIZES = Object.freeze([0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2]);
   const BASE_SIZE = 0.9; // The base look, until the user picks another size.
+  // The names of these choices are words in the list above.
   // How round corners are: a share of the size in the style file, and the size for a pill.
   const CORNERS = Object.freeze({
-    square: { label: 'Square', corner: 0.2, pill: '2px' },
-    slight: { label: 'Slightly rounded', corner: 0.6, pill: '6px' },
-    round: { label: 'Round', corner: 1, pill: '999px' },
+    square: { corner: 0.2, pill: '2px' },
+    slight: { corner: 0.6, pill: '6px' },
+    round: { corner: 1, pill: '999px' },
   });
   const BASE_CORNERS = 'slight';
   // Each has a mark on the page while it is not the base look. The styles for it are in web/mission-theme.css.
-  const LETTERS = Object.freeze({ arbux: { label: 'Arbux' }, system: { label: 'Device' } });
-  const SIGNS = Object.freeze({
-    menus: { label: 'Emoji in menus' },
-    plain: { label: 'Plain' },
-    colour: { label: 'Emoji everywhere' },
-  });
+  const LETTERS = Object.freeze({ arbux: {}, system: {} });
+  const SIGNS = Object.freeze({ menus: {}, plain: {}, colour: {} });
   const NORMAL = 16; // What a browser calls a normal text size, in px.
   const NORMAL_IOS = 17; // What an iPhone or iPad calls one.
   const root = document.documentElement;
@@ -110,7 +135,7 @@
     const on = prefs.access === true;
     toggle('data-tk-access', on);
     watchButtons(on);
-    if (on && offer) closeOffer();
+    if (offer && (prefs.access !== undefined || prefs.accessOffered)) closeOffer();
   }
 
   function readSaved() {
@@ -120,6 +145,12 @@
     } catch {
       return {};
     }
+  }
+
+  /** The choices to show now. Where the browser keeps nothing, only the page still has them. */
+  function current() {
+    const live = window.__TK_UI_PREFS__;
+    return live?.isKeptHere?.() === false ? live.getPrefs() : readSaved();
   }
 
   function closeOffer() {
@@ -134,7 +165,7 @@
     if (!window.matchMedia?.('(prefers-contrast: more)').matches) return;
     offer = mk('div', 'tk-access-offer');
     offer.setAttribute('role', 'region');
-    offer.setAttribute('aria-label', 'Accessibility view');
+    offer.setAttribute('aria-label', say('access'));
     const answer = (label, key, cls) => {
       const b = mk('button', cls, label);
       b.type = 'button';
@@ -145,9 +176,9 @@
       return b;
     };
     offer.append(
-      mk('p', '', 'Your device asks for more contrast. Accessibility view has stronger colours and bigger buttons.'),
-      answer('Turn it on', 'access', 'mm-icon-btn active'),
-      answer('Not now', 'accessOffered', 'mm-icon-btn'),
+      mk('p', '', say('offer')),
+      answer(say('turnOn'), 'access', 'mm-icon-btn active'),
+      answer(say('notNow'), 'accessOffered', 'mm-icon-btn'),
     );
     document.body.prepend(offer);
   }
@@ -180,51 +211,72 @@
     const device = Math.round(deviceScale() * 100);
     const now = chosenSize(prefs);
     const percent = (n) => `${Math.round(n * 100)}%`;
-    const choices = (all, key, now) =>
-      Object.entries(all).map(([id, { label }]) => chip(label, id === now, pick(key, id, label)));
+    const choices = (all, key, now) => Object.keys(all).map((id) => chip(say(id), id === now, pick(key, id, say(id))));
     return {
-      corners: card(
-        'Corners',
-        choices(CORNERS, 'corners', chosenCorners(prefs)),
-        'How round buttons, cards and windows are.',
-      ),
-      letters: card(
-        'Lettering',
-        choices(LETTERS, 'letters', chosenLetters(prefs)),
-        'Arbux comes with the app. Device is the lettering that your phone or computer uses.',
-      ),
-      signs: card(
-        'Icons',
-        choices(SIGNS, 'signs', chosenSigns(prefs)),
-        'Emoji help you tell the menus apart. Plain icons are lines in the colour of the words. Emoji in your notes stay as you wrote them.',
-      ),
+      corners: card(say('corners'), choices(CORNERS, 'corners', chosenCorners(prefs)), say('cornersHint')),
+      letters: card(say('letters'), choices(LETTERS, 'letters', chosenLetters(prefs)), say('lettersHint')),
+      signs: card(say('signs'), choices(SIGNS, 'signs', chosenSigns(prefs)), say('signsHint')),
       text: card(
-        'Text size',
+        say('text'),
         SIZES.map((n) => chip(percent(n), n === now, pick('textSize', n, percent(n)))),
         device > 100
-          ? `Changes words only. Your device asks for ${Math.min(200, device)}%, so words are never smaller than that.`
-          : `Changes words only. ${percent(baseSize(prefs))} is the usual size. UI Zoom, further down, changes everything.`,
+          ? say('textDevice', { size: `${Math.min(200, device)}%` })
+          : say('textHint', { size: percent(baseSize(prefs)) }),
       ),
       access: card(
-        'Accessibility view',
+        say('access'),
         [
-          chip('Off', prefs.access !== true, pick('access', false, 'Off')),
-          chip('On', prefs.access === true, pick('access', true, 'On')),
+          chip(say('off'), prefs.access !== true, pick('access', false, say('off'))),
+          chip(say('on'), prefs.access === true, pick('access', true, say('on'))),
         ],
-        'Stronger colours, a thicker focus ring, bigger buttons, and words beside icons.',
+        say('accessHint'),
       ),
     };
   }
 
-  window.__TK_ACCESS__ = { apply, settingsCards, deviceScale };
+  /**
+   * Keeps the display settings in this browser. In a window that may keep nothing, web/kept-look.js keeps them in the
+   * vault instead, with these `parts`, which are part of `window.__TK_UI_PREFS__`.
+   */
+  function keeper(prefs, applyAll) {
+    let isHere = false;
+    let isInVault = null;
+    const save = () => {
+      try {
+        window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+        isHere = true;
+      } catch {
+        isHere = false;
+      }
+    };
+    save();
+    const parts = {
+      isKeptHere: () => isHere,
+      /** False when these choices go when the window closes. */
+      isKept: () => isHere || isInVault === true,
+      /** False while the vault may still have other choices for this window. */
+      isSettled: () => isHere || isInVault !== null,
+      keptInVault: (isKept) => {
+        isInVault = isKept;
+        for (const el of document.querySelectorAll('.tk-look-lost')) el.hidden = parts.isKept();
+      },
+      usePrefs: (kept) => {
+        Object.assign(prefs, kept);
+        applyAll();
+      },
+    };
+    return { save, parts };
+  }
+
+  window.__TK_ACCESS__ = { apply, keeper, settingsCards, deviceScale };
   apply(readSaved());
   const ready = () => {
-    apply(readSaved());
+    apply(current());
     maybeOffer();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(ready));
   else setTimeout(ready);
   window.matchMedia?.('(prefers-contrast: more)').addEventListener?.('change', maybeOffer);
   // The text size on the device can change while the app is open.
-  document.addEventListener('visibilitychange', () => document.hidden || apply(readSaved()));
+  document.addEventListener('visibilitychange', () => document.hidden || apply(current()));
 })();

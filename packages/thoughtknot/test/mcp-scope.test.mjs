@@ -1106,6 +1106,7 @@ test('each route is open or closed to assistants by choice', () => {
     'reminders',
     'drafts',
     'typing-key',
+    'look',
     'tables',
     'files',
     'loads',

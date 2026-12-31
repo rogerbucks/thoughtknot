@@ -249,7 +249,8 @@ export function createFind(ctx, screen) {
     'keydown',
     (ev) => {
       const isKey = (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && String(ev.key).toLowerCase() === 'f';
-      if (!isKey || !hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
+      // While presenting there is no place for it, and the browser looks by itself.
+      if (!isKey || ctx.show?.isOn() || !hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
       ev.preventDefault();
       ev.stopPropagation();
       open();

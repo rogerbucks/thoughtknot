@@ -6,6 +6,7 @@ import { alignBy } from './item-align.js';
 import { pullTo } from './item-map.js';
 import { alignRows, alignWords as say, messageFor } from './note-align-rows.js';
 import { optionsOf } from './note-options.js';
+import { orderRows } from './note-ink-order.js';
 import { NEAR, drawLines } from './note-screen-map-drag.js';
 import { linesOn, pickedDrawings, pickedLines, saveLines, whenSaved } from './note-screen-ink-pick.js';
 import { panelButton } from './note-screen-menus.js';
@@ -54,6 +55,7 @@ function fill(ctx) {
   const run = (how) => void (full ? alignLines(full, how) : alignPicked(ctx, how));
   refill(ctx, PANEL, (body) => {
     alignRows(ctx.doc, body, { key: 'align', count: lines || pickedDrawings(ctx.local.ink).length, run });
+    orderRows(ctx, body);
     turnRows(ctx, body);
   });
   full?.makeRoom(ctx.screen.body[PANEL]);

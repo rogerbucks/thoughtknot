@@ -42,6 +42,7 @@ test('words in a list, and names for the computer, are left alone', () => {
   assert.deepEqual(found('tell(`Move this card to the pre-${name} column`);'), ['Move this card to the pre-… column']);
   assert.deepEqual(found("const say = wordsFor('steps', {}); say(`${step}Title`);"), []);
   assert.deepEqual(found("const act = { scope: 'app', group: 'View' }; go('/api/core x');"), []);
+  assert.deepEqual(found("const keys = ['g f', 'as a list'];"), ['as a list'], 'keys, and words');
   assert.deepEqual(found("const kinds = 'text media data ink'.split(' ');"), []);
   assert.deepEqual(found("throw new Error('This never reaches a person');"), []);
   assert.deepEqual(found("if (['Enter', 'Home'].includes(ev.key)) box.className = 'tk-box is-open';"), []);

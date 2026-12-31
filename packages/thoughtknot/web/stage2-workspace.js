@@ -35,6 +35,7 @@ import { drawMinimap, holdView, showOrder, viewNow } from './note-screen-canvas.
 import { lineChanged, openLine } from './note-screen-line-panel.js';
 import { linesOfChosen, showLinks } from './note-screen-lines.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
+import { endLine, keepPenFor, stopDrawing } from './note-pen-off.js';
 import { readPlacesAgain } from './note-embed-places.js';
 import { readEverything } from './note-load.js';
 import { createSaveState, isOffline } from './save-state.js';
@@ -53,7 +54,7 @@ import {
 } from './view-overrides.js';
 
 function renderInspectorPanel(ctx, nodesById, activeNode) {
-  if (!ctx.inspectorEl) return;
+  if (!ctx.inspectorEl || ctx.screen.host.isPanelTaken?.()) return;
   const saveTags = async (at, opts) => {
     await ctx.asStep(() => ctx.api(`${ctx.coreBase()}/nodes/${at}`, opts));
     await ctx.loadStage();
@@ -130,6 +131,7 @@ function renderStage(ctx) {
   const eff = resolveEffectiveView(activeNode, local.activeOverride);
   const childPlacements = placementsByParent.get(activeNode.id) || [];
   const edges = looseLinks(local);
+  keepPenFor(ctx, activeNode, eff);
   const inkSummary = renderWorkspaceInk({
     doc,
     ui,
@@ -302,7 +304,7 @@ export function createStage2Workspace({
       placeItemBar(ctx, ctx.screen);
       afterChoosing(ctx);
     },
-    openNote: (id, { back = false } = {}) => openNote(ctx, id, back),
+    openNote: (id, { back = false } = {}) => (endLine(ctx), openNote(ctx, id, back)),
     backTo: () => backTo(ctx),
     saveTitle: (...title) => saveTitle(ctx, ...title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
@@ -313,7 +315,8 @@ export function createStage2Workspace({
       }),
       renderStage(ctx)
     ),
-    setOverride: (next) => (local.activeContainerId ? ((local.activeOverride = next), renderStage(ctx)) : undefined),
+    setOverride: (next) =>
+      local.activeContainerId ? (endLine(ctx), (local.activeOverride = next), renderStage(ctx)) : undefined,
     applyTemporaryOverride: (patch) =>
       ctx.setOverride({
         ...(local.activeOverride || { target_container_id: local.activeContainerId, owner_id: 'reader', name: '' }),
@@ -356,11 +359,14 @@ export function createStage2Workspace({
   renderEmptyScreen(ctx);
   return {
     load: () => loadStage(ctx),
-    /** Opens a note, and with `at` goes to that spot in it. */
-    focusContainer(id, at = null) {
+    /** Opens a note, and with `at` goes to that spot in it. `from` is the screen it was opened from: its name, and `run`. */
+    focusContainer(id, at = null, from = null) {
+      Object.assign(local, { cameFrom: from && { ...from, id: String(id) }, steps: from ? [] : local.steps });
       Object.assign(local, { pendingFocusContainerId: id ? String(id) : null, wantSpot: at });
       return loadStage(ctx);
     },
+    /** The notes were left, so the next time they open there is no screen to go back to. */
+    forgetWay: () => void (local.cameFrom = null),
     render: () => renderStage(ctx),
     inner: () => ctx,
     /** For a vault that was just locked: its key must not stay in memory. */
@@ -371,6 +377,7 @@ export function createStage2Workspace({
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
+    stopDrawing: () => stopDrawing(ctx),
     api: ctx.api,
     unsavedIn: (base) => unsavedIn(local, base),
     getRootNodeId: () => local.rootNodeId,

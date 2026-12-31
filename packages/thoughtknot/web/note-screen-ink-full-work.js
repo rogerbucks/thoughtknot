@@ -1,10 +1,11 @@
 // Presses, keys and saving in the full view of a drawing (#3382).
 
-import { boxOf, growth, lineAt, moved, rubMore, sized, stretched } from './drawn-lines.js';
+import { boxOf, growth, moved, rubMore, shapeAt, sized, stretched } from './drawn-lines.js';
 import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js';
 import { inColour } from './ink-pens.js';
 import { magnetsFor } from './note-align.js';
 import { angleOf, turnDrag, turnNow } from './note-turn.js';
+import { orderKey, reorder } from './note-ink-order.js';
 import { upright } from './item-turn.js';
 import { turnKey } from './note-turn-rows.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
@@ -280,7 +281,12 @@ function startOf(f, ev) {
   if (f.handle.contains(ev.target)) return turn(f, ev);
   if (f.corner.contains(ev.target)) return drag(f, ev, { isSize: true });
   const at = placeOf(f, ev.clientX, ev.clientY);
-  const line = lineAt(f.lines, at, (ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch) / f.zoom);
+  const line = shapeAt(
+    f.lines,
+    at,
+    (ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch) / f.zoom,
+    (one) => one.pen,
+  );
   const its = picked(f);
   const { left, top, right, bottom } = boxOf(its);
   const by = AROUND / f.zoom;
@@ -390,6 +396,8 @@ function press(f, ev) {
   if (ev.key === 'Delete' || ev.key === 'Backspace') return (void erase(f), true);
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   // The screen under this view has shortcuts of one letter, and what they open could not be seen.
+  const way = orderKey(ev.key);
+  if (way) return (void reorder(f.ctx, way), true);
   const by = turnKey(ev.key);
   if (dx === undefined && !by) return ev.key.length === 1;
   if (isBusy(f)) return true;

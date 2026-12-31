@@ -1,6 +1,7 @@
 // What the user typed in a window that has no storage of its own, such as the app in Antigravity, and has not saved yet
 // (#3497). It waits in the research vault, so closing the window does not lose it. It is not a note: no screen, search or
 // assistant sees it, and an export leaves it out (src/exit-hatch.mjs).
+import { LOOK_KEY } from './kept-look.mjs';
 import { Refusal } from './schema.mjs';
 import { CODE_KEY, LIST_SEEN_KEY } from './space-files.mjs';
 import { TYPING_KEY } from './typing-key.mjs';
@@ -13,8 +14,8 @@ const LONGEST = 512 * 1024;
 const HELD_MS = 150_000;
 
 const isDraftKey = (key) => key.startsWith(START);
-/** What the user is typing, and which workspace this is. An export leaves it out, and an import keeps what is there. */
-export const isOfThisCopy = (key) => [TYPING_KEY, CODE_KEY, LIST_SEEN_KEY].includes(key) || isDraftKey(key);
+/** What the user is typing, how the app looks, and which workspace this is. An export leaves it out, and an import keeps what is there. */
+export const isOfThisCopy = (key) => [TYPING_KEY, CODE_KEY, LIST_SEEN_KEY, LOOK_KEY].includes(key) || isDraftKey(key);
 
 const keyOf = (id) => {
   if (typeof id !== 'string' || !/^[^\p{Cc}]{1,300}$/u.test(id)) throw new Refusal('schema', 'A draft needs a name.');

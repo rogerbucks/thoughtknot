@@ -229,6 +229,8 @@ export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
     const from = local.nodes.find((n) => n.id === step.from && !n.deleted_at);
     if (from) return { id: from.id, title: from.title || 'Untitled' };
   }
+  // It was opened from another screen, so going back goes there.
+  if (local.cameFrom?.id === local.activeContainerId) return { title: local.cameFrom.title, run: local.cameFrom.run };
   return trail.at(-2) || null;
 }
 

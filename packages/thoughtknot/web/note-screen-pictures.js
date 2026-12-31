@@ -1,5 +1,6 @@
 // Pictures on the note screen: which there are, where they show, and what keeps its shape for them (#3382).
 
+import { placeOfDrawing } from './ink-order.js';
 import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf, startOf } from './ink-on-items.js';
 import { canvasOf, columnOf, holdColumn } from './item-place.js';
 import { turnedAround } from './item-turn.js';
@@ -33,7 +34,9 @@ export function picturesOf(local, id) {
     if (edge.kind !== 'annotates' || edge.to_id !== id || edge.deleted_at) return [];
     const node = nodeOf(local, edge.from_id);
     const kept = keptOf(node);
-    return kept && !onWords(local, edge) && hasLines(local, node.id) ? [{ id: node.id, node, kept }] : [];
+    return kept && !onWords(local, edge) && hasLines(local, node.id)
+      ? [{ id: node.id, node, kept, place: placeOfDrawing(node.properties_json, edge.created_at) }]
+      : [];
   });
 }
 
@@ -63,8 +66,8 @@ function heldBy(local, el, pictures, as) {
   return {
     el,
     w: fixed?.kept.w ?? null,
-    drawings: pictures.map(({ id, kept }) => ({
-      id,
+    drawings: pictures.map(({ id, kept, place }) => ({
+      ...{ id, place },
       // The items of a map keep their places when the note gets another size, and so does what is drawn over them.
       isFree: Boolean(kept.free) && Boolean(as),
       isLoose: Boolean(kept.free),

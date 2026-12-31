@@ -15,6 +15,7 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
+import { unsent } from './unsent-files.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -30,6 +31,7 @@ import { bindSettingsScreen } from './settings-view.js';
 import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
 import { createRecover } from './private-recover.js';
+import { isNote, recordWords, showAsPage } from './record-page.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch } from './common-words.js';
 
@@ -101,6 +103,9 @@ const el = {
   btnUndo: document.getElementById('btn-undo'),
   btnRedo: document.getElementById('btn-redo'),
   btnDeleteSelected: document.getElementById('btn-delete-selected'),
+  btnOpenNote: document.getElementById('btn-open-note'),
+  recordSaid: document.getElementById('record-said'),
+  btnRecordBack: document.getElementById('btn-record-back'),
   edgeLayer: document.getElementById('edge-layer'),
   inkLayer: document.getElementById('ink-layer'),
   nodeLayer: document.getElementById('node-layer'),
@@ -146,6 +151,8 @@ const el = {
 
 function setStatus(msg) {
   el.statusStrip.textContent = msg;
+  // The page of a record lies over the line at the bottom.
+  if (el.recordSaid) el.recordSaid.textContent = state.isRecordPage ? msg : '';
 }
 
 function setVaultError(msg) {
@@ -195,6 +202,7 @@ function updateHistoryButtons() {
       state.boardels.some((b) => b.id === state.selectedId)),
   );
   el.btnDeleteSelected.hidden = !hasSelection;
+  if (el.btnOpenNote) el.btnOpenNote.hidden = !state.items.some((i) => i.id === state.selectedId);
 }
 
 function pushHistory(entry) {
@@ -205,6 +213,14 @@ function pushHistory(entry) {
 }
 
 const changes = changesOnTheirWay();
+/** How long locking or signing out waits for a recording to be stored. After that it stays in the page, to send again. */
+const STORE_FIRST_MS = 20_000;
+const isAtWork = watchWork({
+  doc: document,
+  panel: el.inspectorBody,
+  changes,
+  unsaved: () => unsavedInResearch(),
+});
 const unsavedInResearch = () => stage2Workspace?.unsavedIn('/api/core/research/') ?? [];
 const privateNotes = keepPrivateIn({
   view: window,
@@ -216,7 +232,8 @@ const privateNotes = keepPrivateIn({
   // The one time that the recovery key is shown.
   stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
   unsaved: unsavedInResearch,
-  isAtWork: watchWork({ doc: document, panel: el.inspectorBody, changes, unsaved: unsavedInResearch }),
+  isAtWork: () => unsent.isBusy() || isAtWork(),
+  files: () => unsent.allOver(),
 });
 
 let keeping = null;
@@ -252,8 +269,10 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
     el.btnAuth.textContent = '🔑 Sign In';
+    unsent.privateIs(false);
     privateNotes.ended();
-    openAuthDialog();
+    // The page was emptied when Private closed, and only a recording is still in it. That says where to sign in.
+    if (el.authDialog.isConnected !== false) openAuthDialog();
   }
   if (!res.ok && res.status !== 202) {
     const err = new Error(data.error || `Request failed (${res.status})`);
@@ -333,10 +352,13 @@ function connectEvents() {
   state.events = evs;
 }
 
+unsent.lookFirst(refreshStatus);
+
 async function refreshStatus() {
   const st = await api('/api/status');
   space.saw(st);
   state.authenticated = true;
+  unsent.privateIs(st.privateVault.unlocked);
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
@@ -525,6 +547,7 @@ async function loadTopicData() {
   state.comments = comments.records || [];
   renderAll();
   void keeping?.forms.load();
+  void keeping?.look.load();
 }
 
 function itemRect(item, idx = 0) {
@@ -716,6 +739,9 @@ function renderCanvas() {
     card.append(titleEl, metaEl);
 
     card.addEventListener('pointerdown', (ev) => onNodePointerDown(ev, item, r, card));
+    card.addEventListener('dblclick', () => {
+      if (state.tool === 'select') void openRecord('items', item);
+    });
     el.nodeLayer.appendChild(card);
   });
 
@@ -1012,10 +1038,99 @@ function buildMarkdownPreviewDetails(textarea, initialText) {
   return { details, sync };
 }
 
+const SURFACE_BUTTONS = {
+  canvas: 'btnViewCanvas',
+  publisher: 'btnViewPublisher',
+  stage2: 'btnViewStage2',
+  research: 'btnViewResearch',
+  review: 'btnViewReview',
+};
+
+/** Goes to a screen, at the place where it was left. */
+function returnTo(surface, places) {
+  state.surface = surface;
+  syncPublisherView();
+  renderInspector();
+  const goThere = () => places.forEach(([one, top, left]) => one.scrollTo?.({ top, left }));
+  goThere();
+  // The list shows what was changed in the note.
+  void loadTopicData().then(() => (state.surface === surface ? goThere() : null));
+}
+
+/** Opens a note in the note screen, front and centre. Going back returns to the same place on this one (#3675). */
+function openInNotes(id, at = null) {
+  const { surface } = state;
+  const from = String(el[SURFACE_BUTTONS[surface]]?.textContent ?? '').replace(/^[^\p{L}]+|\s*\(\d+\)$/gu, '');
+  const places = [el.canvasWrap, el.publisherWrap, el.researchWrap, el.reviewWrap, document.scrollingElement]
+    .filter(Boolean)
+    .map((one) => [one, one.scrollTop, one.scrollLeft]);
+  closeRecordPage();
+  if (surface === 'stage2') return void stage2Workspace?.focusContainer(id, at);
+  state.surface = 'stage2';
+  syncPublisherView({ skipStage2Load: true });
+  const back = { title: from || recordWords('lastScreen'), run: () => returnTo(surface, places) };
+  void stage2Workspace?.focusContainer(id, at, back);
+}
+
+/** The lists that hold notes. */
+const NOTE_KINDS = ['items', 'topics', 'containers', 'pages', 'sections'];
+
+let opening = 0;
+/** What the screens call when a record is pressed. */
+async function openRecord(collection, rec) {
+  if (!rec?.id) return;
+  const nth = (opening += 1);
+  const { zone } = state;
+  const isInNotes = stage2Workspace && (await isNote(collection, rec, (at) => api(`/api/core/${zone}${at}`)));
+  // Another one was pressed, or the vault was changed meanwhile.
+  if (nth !== opening || zone !== state.zone) return;
+  if (isInNotes) return openInNotes(rec.id);
+  showFields(collection, rec);
+}
+
+/** The fields of a record as a page over the screen that it was opened from. */
+function showFields(collection, rec) {
+  opening += 1;
+  const isPicked = ['items', 'relations', 'boardels'].includes(collection);
+  state.selectedId = isPicked ? rec.id : null;
+  state.selectedReviewRecord = isPicked ? null : { collection, rec };
+  state.pageOpener = document.activeElement;
+  state.isRecordPage = true;
+  if (el.recordSaid) el.recordSaid.textContent = '';
+  renderInspector();
+  el.btnRecordBack?.focus();
+}
+
+/** What lies under the page of a record. */
+const underPage = () => [...document.querySelectorAll('.host-bar, .sidebar, .stage, #panic-banner')];
+
+function closeRecordPage() {
+  if (!state.isRecordPage) return;
+  Object.assign(state, { isRecordPage: false, selectedReviewRecord: null });
+  if (state.surface === 'stage2') void stage2Workspace?.load();
+  else renderInspector();
+  syncRecordPage();
+  if (state.pageOpener?.isConnected) state.pageOpener.focus?.();
+  state.pageOpener = null;
+}
+
+/** A line or a drawing has its panel beside it. A note never has. */
+function syncRecordPage(isBeside = false) {
+  const isPage = Boolean(state.isRecordPage);
+  showAsPage(document, underPage(), isPage);
+  document.body.classList.toggle('is-beside', !isPage && isBeside && state.surface === 'canvas');
+  if (el.btnRecordBack) el.btnRecordBack.hidden = !isPage;
+}
+
 function renderInspector() {
-  const item = state.items.find((i) => i.id === state.selectedId);
+  const picked = state.items.find((i) => i.id === state.selectedId);
+  // On the whiteboard a note that is picked can be moved, joined and deleted. Its fields show once they are asked for.
+  const item = state.isRecordPage ? picked : null;
   const rel = state.relations.find((r) => r.id === state.selectedId);
   const ink = state.boardels.find((b) => b.id === state.selectedId);
+  // What was open is gone, such as after a delete, or when the private notes are locked.
+  if (state.isRecordPage && !item && !rel && !ink && !state.selectedReviewRecord) return closeRecordPage();
+  syncRecordPage(Boolean(rel || ink));
 
   if (ink) {
     el.inspectorTitle.textContent = `Ink Stroke · ${ink.id}`;
@@ -1038,7 +1153,7 @@ function renderInspector() {
 
   if (!item && !rel && state.selectedReviewRecord) {
     const { collection, rec } = state.selectedReviewRecord;
-    el.inspectorTitle.textContent = `${collection} · ${rec.id || 'record'}`;
+    el.inspectorTitle.textContent = String(rec.title || rec.name || rec.question || rec.id || 'Record');
     el.inspectorBody.textContent = '';
     const titleP = document.createElement('p');
     const strong = document.createElement('strong');
@@ -1054,7 +1169,7 @@ function renderInspector() {
   }
 
   if (!item && !rel) {
-    el.inspectorTitle.textContent = 'Inspector';
+    el.inspectorTitle.textContent = 'Details';
     el.inspectorBody.textContent = '';
     const emptyMsg = document.createElement('p');
     emptyMsg.className = 'muted';
@@ -1065,7 +1180,7 @@ function renderInspector() {
 
   const rec = item || rel;
   const col = item ? 'items' : 'relations';
-  el.inspectorTitle.textContent = item ? `Note · ${rec.id}` : `Connector · ${rec.id}`;
+  el.inspectorTitle.textContent = item ? `Note · ${rec.name || rec.id}` : `Connector · ${rec.label || rec.id}`;
   const goals = (rec.classification?.goal_ids || []).join(', ');
   const displayKeys = (rec.properties?.display_keys || []).join(', ');
   const spansCount = Array.isArray(rec.spans) ? rec.spans.length : 0;
@@ -1079,11 +1194,7 @@ function renderInspector() {
       collection: col,
       rec,
       state,
-      onNavigate: (_targetStore, targetRec) => {
-        if (!targetRec || !targetRec.id) return;
-        state.selectedId = targetRec.id;
-        renderAll();
-      },
+      onNavigate: (targetStore, targetRec) => void openRecord(targetStore, targetRec),
     });
     if (ctxCard) el.inspectorBody.appendChild(ctxCard);
   }
@@ -1229,11 +1340,7 @@ function renderInspector() {
             setStatus(`Add element failed: ${err.message}`);
           }
         },
-        onOpenContainer: (target) => {
-          state.surface = 'stage2';
-          syncPublisherView({ skipStage2Load: true });
-          void stage2Workspace?.focusContainer(target.id);
-        },
+        onOpenContainer: (target) => openInNotes(target.id),
       }),
     );
   }
@@ -1350,7 +1457,7 @@ function renderInspector() {
     fields: boxes,
     latest: readLatest,
     save: saveRecord,
-    isShown: () => state.surface === 'canvas' && state.selectedId === rec.id,
+    isShown: () => (state.isRecordPage || state.surface === 'canvas') && state.selectedId === rec.id,
   });
   document.getElementById('ins-save').onclick = async () => {
     try {
@@ -1440,12 +1547,16 @@ el.inkLayer.addEventListener('pointermove', (ev) => {
   el.inkLayer.appendChild(live);
 });
 
-el.inkLayer.addEventListener('pointerup', async (ev) => {
+el.inkLayer.addEventListener('pointerup', (ev) => {
+  if (state.activeStroke?.length >= 2) ev.stopPropagation();
+  void saveStroke();
+});
+
+async function saveStroke() {
   if (!state.activeStroke || state.activeStroke.length < 2) {
     state.activeStroke = null;
     return;
   }
-  ev.stopPropagation();
   const id = makeId('ink');
   const rec = { id, topic: state.activeTopic, kind: 'ink', pts: state.activeStroke, rev: 1 };
   state.activeStroke = null;
@@ -1458,7 +1569,7 @@ el.inkLayer.addEventListener('pointerup', async (ev) => {
   });
   renderInk();
   setStatus(`Saved freehand stroke ${id} (${rec.pts.length} points).`);
-});
+}
 
 el.canvasWrap.addEventListener('click', (ev) => {
   if (state.tool === 'note') {
@@ -1474,11 +1585,12 @@ el.canvasWrap.addEventListener('click', (ev) => {
 
 // Keyboard shortcuts: Cmd/Ctrl+Z (Undo), Cmd/Ctrl+Shift+Z (Redo), Delete/Backspace (delete selected).
 bindCanvasKeys(window, {
-  isShown: () => !el.canvasWrap.hidden,
+  // The page of a record covers the canvas, and what is selected under it must not be deleted.
+  isShown: () => !el.canvasWrap.hidden && !state.isRecordPage,
   tool: () => state.tool,
   hasSelection: () => Boolean(state.selectedId),
-  undo: runUndo,
-  redo: runRedo,
+  undo: () => (state.isRecordPage ? null : runUndo()),
+  redo: () => (state.isRecordPage ? null : runRedo()),
   select: () => {
     setTool('select');
     setStatus('Returned to Select mode.');
@@ -1493,6 +1605,18 @@ document.getElementById('tool-ink').onclick = () => setTool('ink');
 el.btnUndo.onclick = () => runUndo();
 el.btnRedo.onclick = () => runRedo();
 el.btnDeleteSelected.onclick = () => deleteSelected();
+if (el.btnOpenNote) {
+  el.btnOpenNote.onclick = () => {
+    const item = state.items.find((one) => one.id === state.selectedId);
+    if (item) void openRecord('items', item);
+  };
+}
+if (el.btnRecordBack) el.btnRecordBack.onclick = closeRecordPage;
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || !state.isRecordPage || document.querySelector('dialog[open]')) return;
+  ev.preventDefault();
+  closeRecordPage();
+});
 
 el.routeMode.onchange = () => {
   state.routeMode = el.routeMode.value;
@@ -1772,7 +1896,16 @@ el.searchInput.addEventListener('input', async () => {
           state.activeTopic = hit.topic;
           await loadTopicData();
         }
-        state.selectedId = hit.only_inside ? hit.found_inside[0].record_id : hit.record_id;
+        const id = hit.only_inside ? hit.found_inside[0].record_id : hit.record_id;
+        // A search names a note by its kind.
+        const isRecord = Array.isArray(state[hit.collection]) && !NOTE_KINDS.includes(hit.collection);
+        const collection = hit.only_inside || !isRecord ? 'items' : hit.collection;
+        const rec = (state[collection] ?? []).find((one) => one.id === id) ?? { ...hit, id };
+        // A line or a drawing is shown where it is, on the whiteboard.
+        if (collection !== 'relations' && collection !== 'boardels') return void openRecord(collection, rec);
+        state.surface = 'canvas';
+        syncPublisherView();
+        state.selectedId = id;
         renderAll();
       };
       li.appendChild(btn);
@@ -1849,12 +1982,14 @@ if (el.authPasskeyBtn) {
 
 el.btnAuth.onclick = async () => {
   if (state.authenticated) {
+    await unsent.finish(STORE_FIRST_MS);
     await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
     space.signedIn('');
     if (state.events) state.events.close();
     el.btnAuth.textContent = '🔑 Sign In';
+    unsent.privateIs(false);
     setStatus('Signed out.');
     privateNotes.ended();
     void window.__TK_REMINDERS__?.refresh();
@@ -1892,7 +2027,9 @@ const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
-    // What was typed just before the press is saved first.
+    // What was recorded or typed just before the press is saved first.
+    setStatus('Locking Private...');
+    await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
     await changes.allSent();
     await api('/api/host/vault/lock', { method: 'POST' });
     keeping?.forget('private');
@@ -2093,8 +2230,7 @@ function renderReviewView() {
     badgeTone: reviewBadgeTone,
     readChanges: () => api(`/api/core/${state.zone}/review`),
     openChange: ({ id, note }) => {
-      el.btnViewStage2?.click();
-      void stage2Workspace?.focusContainer(note.id, `review:${id}`);
+      openInNotes(note.id, `review:${id}`);
     },
     onRerender: () => renderReviewView(),
     onAddSignal: async () => {
@@ -2266,17 +2402,7 @@ function renderReviewView() {
       }
       await refreshAfterSave('Undid last review action.');
     },
-    onOpenRecord: (collection, rec) => {
-      if (!rec) return;
-      if (collection === 'items' || collection === 'relations' || collection === 'boardels') {
-        state.selectedReviewRecord = null;
-        state.selectedId = rec.id;
-      } else {
-        state.selectedId = null;
-        state.selectedReviewRecord = { collection, rec };
-      }
-      renderInspector();
-    },
+    onOpenRecord: (collection, rec) => void openRecord(collection, rec),
   });
   el.reviewWrap.appendChild(card);
   if (restoreInboxFocus && typeof card.focus === 'function') {
@@ -2286,6 +2412,18 @@ function renderReviewView() {
       card.focus();
     }
   }
+}
+
+/** A row that opens something, by pointer and by keyboard. */
+function openOnPress(row, open) {
+  row.tabIndex = 0;
+  row.classList.add('tk-opens');
+  row.onclick = open;
+  row.onkeydown = (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    open();
+  };
 }
 
 function renderResearchLens() {
@@ -2307,21 +2445,9 @@ function renderResearchLens() {
       containers: topicContainers,
       areaName: scopeLabel(),
       areaNameOf: isAllAreas(state.researchScope) ? (id) => areaLabel(state.topics.find((t) => t.id === id)) : null,
-      onOpenContainer: (entry) => {
-        state.surface = 'stage2';
-        syncPublisherView({ skipStage2Load: true });
-        void stage2Workspace?.focusContainer(entry.id);
-      },
+      onOpenContainer: (entry) => openInNotes(entry.id),
       onInspectContainer: (entry) => {
-        if (!entry?.record) return;
-        if (entry.collection === 'items') {
-          state.selectedReviewRecord = null;
-          state.selectedId = entry.id;
-        } else {
-          state.selectedId = null;
-          state.selectedReviewRecord = { collection: entry.collection, rec: entry.record };
-        }
-        renderInspector();
+        if (entry?.record) showFields(entry.collection, entry.record);
       },
     }),
   );
@@ -2378,11 +2504,7 @@ function renderResearchLens() {
       const c3 = document.createElement('td');
       c3.textContent = q.priority || 'medium';
       tr.append(c1, c2, c3);
-      tr.onclick = () => {
-        state.selectedId = null;
-        state.selectedReviewRecord = { collection: 'questions', rec: q };
-        renderInspector();
-      };
+      openOnPress(tr, () => showFields('questions', q));
       tbody.appendChild(tr);
     }
     for (const it of state.items) {
@@ -2394,11 +2516,7 @@ function renderResearchLens() {
       const c3 = document.createElement('td');
       c3.textContent = it.trust_status || 'not checked';
       tr.append(c1, c2, c3);
-      tr.onclick = () => {
-        state.selectedReviewRecord = null;
-        state.selectedId = it.id;
-        renderInspector();
-      };
+      openOnPress(tr, () => void openRecord('items', it));
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
@@ -2408,11 +2526,15 @@ function renderResearchLens() {
 }
 
 function syncPublisherView({ skipStage2Load = false } = {}) {
+  // Another screen was chosen, so the record that lay over the last one goes.
+  closeRecordPage();
   if (!el.publisherWrap) return;
   const isPub = state.surface === 'publisher';
   const isStage2 = state.surface === 'stage2';
   const isResearch = state.surface === 'research';
   const isReview = state.surface === 'review';
+  // Before it is out of sight, because a line has its place by what is on the screen.
+  if (!isStage2 && el.stage2Wrap && !el.stage2Wrap.hidden) stage2Workspace?.stopDrawing();
   el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
@@ -2425,6 +2547,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   el.btnViewResearch?.classList.toggle('active', isResearch);
   el.btnViewReview?.classList.toggle('active', isReview);
   if ((isPub || isStage2 || isResearch || isReview) && state.tool === 'ink') {
+    void saveStroke();
     setTool('select');
   }
   const inkBtn = document.getElementById('tool-ink');
@@ -2491,10 +2614,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
         annotations: state.comments,
       });
   renderPublisherPage(el.publisherWrap, model, {
-    onSelectRecord: (_store, rec) => {
-      state.selectedId = rec.id;
-      renderInspector();
-    },
+    onSelectRecord: (store, rec) => void openRecord(store, rec),
   });
   if (topicPages.length > 0) {
     const bar = document.createElement('div');
@@ -2572,14 +2692,21 @@ keeping.forms.onReopen((name) => {
   const [, col, ...id] = name.split('/');
   const found = (state[col] ?? []).find((one) => one.id === id.join('/'));
   if (!found) return false;
-  state.selectedId = found.id;
-  if (state.surface !== 'canvas') {
-    state.surface = 'canvas';
-    syncPublisherView();
-  }
-  renderAll();
+  showFields(col, found);
   return true;
 });
+
+/** Every field of the note that is open, for those that the note screen does not show. */
+function fieldsOfOpenNote() {
+  const find = () => state.items.find((one) => one.id === stage2Workspace?.getActiveContainerId());
+  if (!find()) return [];
+  // The note may have been changed since the last reading, and an older copy must not be saved over it.
+  const run = async () => {
+    await loadTopicData();
+    if (find()) showFields('items', find());
+  };
+  return [{ label: recordWords('allFields'), wide: true, run }];
+}
 
 const stage2Workspace = el.stage2Wrap
   ? createStage2Workspace({
@@ -2598,6 +2725,7 @@ const stage2Workspace = el.stage2Wrap
       host: {
         saving: keeping.saving,
         kept: keeping.kept,
+        isPanelTaken: () => Boolean(state.isRecordPage),
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
         // The other screens keep their own copies, and would be refused when saving one older than the check.
         onChecked: loadTopicData,
@@ -2605,7 +2733,8 @@ const stage2Workspace = el.stage2Wrap
         menu: () =>
           [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnSettings]
             .filter(Boolean)
-            .map((b) => ({ label: b.textContent.replace('⚙ ', ''), run: () => b.click() })),
+            .map((b) => ({ label: b.textContent.replace('⚙ ', ''), run: () => b.click() }))
+            .concat(fieldsOfOpenNote()),
       },
     })
   : null;
@@ -2614,6 +2743,7 @@ document.getElementById('btn-close-details')?.addEventListener('click', () => st
 
 if (el.btnViewStage2) {
   el.btnViewStage2.onclick = () => {
+    stage2Workspace?.forgetWay?.();
     state.surface = 'stage2';
     syncPublisherView();
     setStatus('Showing your notes.');

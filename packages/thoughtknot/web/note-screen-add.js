@@ -15,6 +15,55 @@ import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions
 import { tidyMap } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { sortOf } from './whats-listed.js';
+import { quoted, untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenAdd', {
+  added: 'Added.',
+  findName: 'Find by name',
+  findSomethingYou: 'Find something you already have',
+  nothingElseAdd: 'Nothing else to add here.',
+  moreTypeName: '{count} more. Type a name to narrow it down.',
+  youAlreadyHave: 'You already have "{name}"',
+  useOneYou: 'Use the one you have',
+  useOne: 'Use this one',
+  noteAlready: 'in this note already',
+  noNote: 'in no note',
+  one: 'One is {where}.',
+  makeAnother: 'Make another',
+  newNote: 'New note: {name}',
+  alreadyThoughtknot: 'Already in ThoughtKnot',
+  nameNewNote: 'Name a new note, or find one you have',
+  note: 'Note',
+  wordsPhotosFiles: 'words, photos, files',
+  blankNote: 'Blank note',
+  opensReadyType: 'opens ready to type',
+  text: 'Text',
+  typeHere: 'type it here',
+  showWords: 'Show in the words',
+  noteTableChart: 'a note, table or chart',
+  noteHoldsOthers: 'Note that holds others',
+  group: 'Group',
+  headingItemsUnder: 'a heading with items under it',
+  table: 'Table',
+  pasteOneFrom: 'or paste one from a spreadsheet',
+  fromDevice: 'from this device',
+  onlyThoughtknotItself: 'only in ThoughtKnot itself',
+  photoSoundFile: 'Photo, sound or file',
+  folderNotesFiles: 'Folder of notes and files',
+  comesNoteOwn: 'comes in as a note of its own',
+  fields: 'Fields',
+  namesValues: 'names and values',
+  canvas: 'Canvas',
+  tab: 'Tab',
+  timeline: 'Timeline',
+  changeHowItems: 'change how items look over time',
+  somethingYouAlready: 'Something you already have',
+  openAreaFirst: 'open an area first',
+  newItemsGo: 'New items go in the General area.',
+  addedNamed: 'Added {name}.',
+  addedStays: 'Added {name}. It is still everywhere else it was.',
+});
 
 const MAX_LISTED = 40;
 const MAX_NAMED = 6;
@@ -60,7 +109,7 @@ export async function createThing(ctx, type, action, after = null) {
   showUndoToast({
     doc,
     hostEl,
-    message: 'Added.',
+    message: say('added'),
     onUndo: undoThis(ctx),
   });
 }
@@ -79,7 +128,7 @@ export async function addExisting(ctx, node) {
   showUndoToast({
     doc,
     hostEl,
-    message: `Added "${node.title || 'Untitled'}".${elsewhere ? ' It is still everywhere else it was.' : ''}`,
+    message: say(elsewhere ? 'addedStays' : 'addedNamed', { name: quoted(node) }),
     onUndo: undoThis(ctx),
   });
 }
@@ -89,26 +138,26 @@ function renderChooser(ctx, body, run) {
   body.textContent = '';
   const input = mk(doc, 'input', 'tk-nm-input');
   input.type = 'search';
-  input.placeholder = 'Find by name';
-  input.setAttribute('aria-label', 'Find something you already have');
+  input.placeholder = say('findName');
+  input.setAttribute('aria-label', say('findSomethingYou'));
   input.dataset.first = '1';
   const list = mk(doc, 'div', 'tk-nm-list');
   const draw = () => {
     list.textContent = '';
     const found = listExistingToAdd(local, local.activeContainerId, input.value);
-    if (found.length === 0) list.appendChild(mk(doc, 'p', 'tk-nm-note', 'Nothing else to add here.'));
+    if (found.length === 0) list.appendChild(mk(doc, 'p', 'tk-nm-note', say('nothingElseAdd')));
     for (const n of found.slice(0, MAX_LISTED)) {
       list.appendChild(
         menuRow(doc, {
           key: `have-${n.id}`,
-          label: n.title || 'Untitled',
+          label: n.title || untitled(),
           hint: tellApart(local, n),
           run: () => run(() => addExisting(ctx, n)),
         }),
       );
     }
     if (found.length > MAX_LISTED) {
-      list.appendChild(mk(doc, 'p', 'tk-nm-note', `${found.length - MAX_LISTED} more. Type a name to narrow it down.`));
+      list.appendChild(mk(doc, 'p', 'tk-nm-note', say('moreTypeName', { count: found.length - MAX_LISTED })));
     }
   };
   input.oninput = draw;
@@ -126,24 +175,24 @@ function renderNamed(ctx, list, name, run) {
   const same = namesakes(local, name);
   const canUse = same.filter((n) => usable.includes(n));
   const isHere = (n) => local.placements.some((p) => !p.deleted_at && p.parent_id === parentId && p.child_id === n.id);
-  if (same.length > 0) list.appendChild(menuHeading(doc, `You already have "${name}"`));
+  if (same.length > 0) list.appendChild(menuHeading(doc, say('youAlreadyHave', { name })));
   for (const [i, n] of canUse.slice(0, MAX_NAMED).entries()) {
-    const label = canUse.length === 1 ? 'Use the one you have' : 'Use this one';
+    const label = canUse.length === 1 ? say('useOneYou') : say('useOne');
     row({ key: `use-${i}`, label, hint: tellApart(local, n), run: () => run(() => addExisting(ctx, n)) });
   }
   // The ones that can't be added are named too, so that the choice is clear.
   for (const n of same.filter((one) => !canUse.includes(one)).slice(0, MAX_NAMED)) {
-    const where = isHere(n) ? 'in this note already' : tellApart(local, n) || 'in no note';
-    list.appendChild(mk(doc, 'p', 'tk-nm-note', `One is ${where}.`));
+    const where = isHere(n) ? say('noteAlready') : tellApart(local, n) || say('noNote');
+    list.appendChild(mk(doc, 'p', 'tk-nm-note', say('one', { where })));
   }
   const make = () => run(() => createThing(ctx, 'create_element', { kind: 'note', title: name }));
-  row({ key: 'add-named', label: same.length > 0 ? 'Make another' : `New note: ${name}`, run: make });
+  row({ key: 'add-named', label: same.length > 0 ? say('makeAnother') : say('newNote', { name }), run: make });
   if (partNote(local)) list.appendChild(mk(doc, 'p', 'tk-nm-note', partNote(local)));
   const others = usable.filter((n) => !same.includes(n)).slice(0, MAX_NAMED);
   if (others.length === 0) return;
-  list.appendChild(menuHeading(doc, 'Already in ThoughtKnot'));
+  list.appendChild(menuHeading(doc, say('alreadyThoughtknot')));
   for (const n of others) {
-    const label = n.title || 'Untitled';
+    const label = n.title || untitled();
     row({ key: `have-${n.id}`, label, hint: tellApart(local, n), run: () => run(() => addExisting(ctx, n)) });
   }
 }
@@ -157,8 +206,8 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   input.dataset.k = 'add-name';
   // On a phone the keyboard would cover what can be added.
   if (!doc.defaultView?.matchMedia?.('(pointer: coarse)').matches) input.dataset.first = '1';
-  input.placeholder = 'Name a new note, or find one you have';
-  input.setAttribute('aria-label', 'Name a new note, or find one you have');
+  input.placeholder = say('nameNewNote');
+  input.setAttribute('aria-label', say('nameNewNote'));
   const named = mk(doc, 'div', 'tk-nm-list');
   const kinds = mk(doc, 'div', 'tk-nm-list');
   input.oninput = () => {
@@ -179,48 +228,48 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   const row = (key, label, hint, fn, disabled = false) =>
     kinds.appendChild(menuRow(doc, { key, label, hint, disabled, run: fn }));
   const make = (type, action) => () => run(() => createThing(ctx, type, action));
-  if (onNewNote) row('add-note', 'Note', 'words, photos, files', () => run(() => onNewNote()));
+  if (onNewNote) row('add-note', say('note'), say('wordsPhotosFiles'), () => run(() => onNewNote()));
   const write = (action, after) => () => run(() => createThing(ctx, 'create_element', action, after));
   row(
     'add-blank',
-    'Blank note',
-    'opens ready to type',
+    say('blankNote'),
+    say('opensReadyType'),
     write({ kind: 'note' }, (id) => ctx.openNote(id)),
   );
   row(
     'add-text',
-    'Text',
-    'type it here',
+    say('text'),
+    say('typeHere'),
     write({ kind: 'text' }, (id) => void ctx.editWords(id)),
   );
   const open = local.nodes.find((n) => n.id === local.activeContainerId);
   if (ctx.canEditWords?.(open)) {
     const choose = () => choosePlace(ctx, body, open.id, run);
-    row('add-place', 'Show in the words', 'a note, table or chart', choose);
+    row('add-place', say('showWords'), say('noteTableChart'), choose);
   }
-  row('add-holder', 'Note that holds others', null, make('create_container', { kind: 'note', default_layout: 'flow' }));
+  row('add-holder', say('noteHoldsOthers'), null, make('create_container', { kind: 'note', default_layout: 'flow' }));
   const group = make('create_container', { kind: 'section', default_layout: 'flow' });
-  row('add-group', 'Group', 'a heading with items under it', group);
-  row('add-table', 'Table', 'or paste one from a spreadsheet', () => renderNewTable(ctx, body, run));
+  row('add-group', say('group'), say('headingItemsUnder'), group);
+  row('add-table', say('table'), say('pasteOneFrom'), () => renderNewTable(ctx, body, run));
   const canKeep = Boolean(ctx.userApi());
-  const where = canKeep ? 'from this device' : 'only in ThoughtKnot itself';
-  row('add-media', 'Photo, sound or file', where, () => run(() => void chooseFiles(ctx)), !canKeep);
+  const where = canKeep ? say('fromDevice') : say('onlyThoughtknotItself');
+  row('add-media', say('photoSoundFile'), where, () => run(() => void chooseFiles(ctx)), !canKeep);
   if (appActions.can('app.load-folder')) {
     const load = () => run(() => void appActions.run('app.load-folder'));
-    row('add-folder', 'Folder of notes and files', 'comes in as a note of its own', load);
+    row('add-folder', say('folderNotesFiles'), say('comesNoteOwn'), load);
   }
-  row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
-  row('add-map', 'Canvas', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
-  row('add-tab', 'Tab', null, make('tab_add', {}));
+  row('add-data', say('fields'), say('namesValues'), make('create_element', { kind: 'data' }));
+  row('add-map', say('canvas'), null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
+  row('add-tab', say('tab'), null, make('tab_add', {}));
   // A plain note shows no items, so there is nothing to change over time.
   if (!inAll && canHoldItems(ctx.screen?.lastView?.activeNode))
-    row('add-timeline', 'Timeline', 'change how items look over time', () => run(() => openTimeline(ctx, true)));
+    row('add-timeline', say('timeline'), say('changeHowItems'), () => run(() => openTimeline(ctx, true)));
   row(
     'add-have',
-    'Something you already have',
-    inAll ? 'open an area first' : null,
+    say('somethingYouAlready'),
+    inAll ? say('openAreaFirst') : null,
     () => renderChooser(ctx, body, run),
     inAll,
   );
-  if (inAll) kinds.appendChild(menuHeading(doc, 'New items go in the General area.'));
+  if (inAll) kinds.appendChild(menuHeading(doc, say('newItemsGo')));
 }

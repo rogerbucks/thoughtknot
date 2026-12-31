@@ -8,6 +8,8 @@
 //   npm run try -- --fresh       new sample notes; the notes from before are kept beside them
 //   npm run try -- --plugin      also show it in the Antigravity app, as "ThoughtKnot TEST" (#3423)
 //   npm run try -- --stop        stop the test copy, and take it out of the Antigravity app
+//   npm run try -- ship-2 --beside   a second copy next to the first, which keeps running. All it writes is in
+//                                ~/.thoughtknot-test-beside. Stop it with --beside --stop
 import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -25,15 +27,18 @@ const git = (repo, args) =>
   execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 export function parseTryArgs(argv) {
-  const opts = { version: '', fresh: false, plugin: false, stop: false, open: true };
+  const opts = { version: '', fresh: false, plugin: false, beside: false, stop: false, open: true };
   for (const arg of argv) {
     if (arg === '--fresh') opts.fresh = true;
     else if (arg === '--plugin') opts.plugin = true;
+    else if (arg === '--beside') opts.beside = true;
     else if (arg === '--stop') opts.stop = true;
     else if (arg === '--no-open') opts.open = false;
     else if (arg.startsWith('-') || opts.version) throw new Error(`Unknown option: ${arg}`);
     else opts.version = arg;
   }
+  if (opts.beside && opts.plugin)
+    throw new Error('Antigravity has room for one test copy, so --beside is only a page.');
   return opts;
 }
 
@@ -170,7 +175,7 @@ export async function stopTest(testHome) {
   const isOurs = () => {
     try {
       const command = execFileSync('ps', ['-ww', '-p', String(pid), '-o', 'command='], { encoding: 'utf8' });
-      return command.includes('try-test-serve.mjs') && command.includes(testHome);
+      return command.includes('try-test-serve.mjs') && command.includes(`${testHome} `);
     } catch {
       return false;
     }
@@ -219,12 +224,16 @@ export async function start(versionDir, testHome, port) {
 }
 
 export async function runTry(argv, given = {}) {
-  const { home = os.homedir(), repo = REPO, port = 8788, prepare = prepareVersion } = given;
+  const { home = os.homedir(), repo = REPO, prepare = prepareVersion } = given;
   const opts = parseTryArgs(argv);
   const userHome = fs.realpathSync(home);
-  const testHome = path.join(userHome, '.thoughtknot-test');
+  const testHome = path.join(userHome, opts.beside ? '.thoughtknot-test-beside' : '.thoughtknot-test');
+  const port = (given.port ?? 8788) + (opts.beside ? 1 : 0);
+  const stopWith = `npm run try -- ${opts.beside ? '--beside ' : ''}--stop`;
   if (opts.stop) {
     const stopped = await stopTest(testHome);
+    if (opts.beside)
+      return { stopped, text: `🟠 TEST: the second copy ${stopped ? 'has stopped' : 'was not running'}.` };
     const text = stopped ? '🟠 TEST has stopped. Your test notes are kept.' : '🟠 TEST was not running.';
     const wasPlugin = removePlugin(userHome);
     return {
@@ -247,8 +256,10 @@ export async function runTry(argv, given = {}) {
   }
   await start(versionDir, testHome, port);
   // One that is there already moves along, so that the page and Antigravity always run the same version.
-  const plugin = opts.plugin || hasPlugin(userHome) ? writePlugin(userHome, testHome, versionDir, port) : '';
-  const url = `http://localhost:${port}/`;
+  const plugin =
+    opts.plugin || (!opts.beside && hasPlugin(userHome)) ? writePlugin(userHome, testHome, versionDir, port) : '';
+  // A browser shares its sign-in between the ports of one name, so the second copy has a name of its own.
+  const url = `http://${opts.beside ? '127.0.0.1' : 'localhost'}:${port}/`;
   if (opts.open && process.platform === 'darwin') execFileSync('open', [url]);
   const text = [
     `🟠 TEST is running version ${commit.slice(0, 9)}.`,
@@ -264,7 +275,8 @@ export async function runTry(argv, given = {}) {
           '             2. Restart Antigravity, and use "ThoughtKnot TEST" (the same sample notes).',
         ]
       : []),
-    'Stop it with: npm run try -- --stop',
+    ...(opts.beside ? ['The first test copy was left alone.'] : []),
+    `Stop it with: ${stopWith}`,
   ].join('\n');
   return { commit, url, vault, kept, plugin, text };
 }
