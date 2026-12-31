@@ -35,15 +35,44 @@ export function keyInside(snapshotDir, app) {
   };
 }
 
-function newestOf(dir, tier) {
+export function newestOf(dir, tier) {
   const { latest } = listVaultBackups(dir, { tier });
   if (!latest) return null;
   return { name: latest, manifest: readJsonIfThere(path.join(dir, latest, 'backup-manifest.json')) };
 }
 
+const checkedPath = (dir) => path.join(dir, 'checked.json');
+
+/** Whether a copy of private notes was opened: true, false when it is damaged, or null when nobody tried yet. */
+export function wasOpened(dir) {
+  try {
+    return readJsonIfThere(checkedPath(dir))?.ok ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Opens the newest copy of the private notes with the key that is in use now. The backup job has no such key. */
+export function checkPrivateCopy({ configDir, code, keyRing }) {
+  const { folder } = readBackupNotes(configDir)[code] ?? {};
+  const newest = folder && newestOf(folder, TIERS.private);
+  if (!newest || !keyRing.isUnlocked()) return null;
+  const dir = path.join(folder, newest.name);
+  if (wasOpened(dir) !== null) return null;
+  const write = (ok) => writeJsonSafely(checkedPath(dir), { ok, at: new Date().toISOString() });
+  try {
+    verifyVaultBackup(dir, { keyRing, allowMissingFiles: true });
+  } catch (err) {
+    if (['corrupt', 'auth'].includes(err?.code)) write(false);
+    throw err;
+  }
+  write(true);
+  return dir;
+}
+
 /** Whether the newest copy has all that is there now, and is still whole. */
 function isUnchanged(dir, newest, isSame) {
-  if (!newest || !isSame(newest.manifest)) return false;
+  if (!newest || !isSame(newest.manifest) || wasOpened(path.join(dir, newest.name)) === false) return false;
   try {
     return verifyVaultBackup(path.join(dir, newest.name)).verified;
   } catch {
@@ -80,10 +109,11 @@ function backUpOne(app, entry, { backupRoot, keep, now }) {
         fs.rmSync(at, { recursive: true, force: true });
         throw err;
       }
-      pruneTierSnapshots(dir, TIERS[name], keep);
+      pruneTierSnapshots(dir, TIERS[name], keep, wasOpened);
       return path.join(dir, snapshot);
     };
     const snapshots = [];
+    const format = Number(db.meta().schema_version);
     const seq = db.changeSeq();
     const last = newestOf(dir, TIERS.research);
     const isSame = (manifest) => isSameRestore(manifest) && manifest.space.change_seq === seq;
@@ -99,7 +129,7 @@ function backUpOne(app, entry, { backupRoot, keep, now }) {
         isSameRestore(manifest) && manifest.db_sha256 === sha && manifest.vault_key_sha256 === keySha;
       if (!isUnchanged(dir, newestOf(dir, TIERS.private), isSamePrivate)) snapshots.push(copy('private', null));
     }
-    return { ok: true, snapshots, state: snapshots.length ? 'copied' : 'unchanged', ...gapsIn(dir) };
+    return { ok: true, snapshots, state: snapshots.length ? 'copied' : 'unchanged', format, ...gapsIn(dir) };
   } finally {
     close();
   }
@@ -146,9 +176,9 @@ export function backUpSpaces(app, { firstRoot, backupRoot, keep = 30, isSet = fa
     }
     results.push({ code: entry.code, ...done });
     if (done.state === 'archived') continue;
-    const { goodAt = null, folder = null } = notes[entry.code] ?? {};
-    const good = { goodAt: at, folder: spaceBackupDir(backupRoot, entry.code) };
-    notes[entry.code] = { at, ok: done.ok, ...(done.ok ? good : { goodAt, folder, reason: done.reason }) };
+    const { goodAt = null, folder = null, format = null } = notes[entry.code] ?? {};
+    const good = { goodAt: at, folder: spaceBackupDir(backupRoot, entry.code), format: done.format };
+    notes[entry.code] = { at, ok: done.ok, ...(done.ok ? good : { goodAt, folder, format, reason: done.reason }) };
   }
   if (results.length && !isSet) writeJsonSafely(notesPath(app.configDir), notes);
   return results;

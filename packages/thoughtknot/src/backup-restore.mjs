@@ -124,7 +124,13 @@ function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMi
     if (lost.length > 0 && !allowMissingFiles) {
       throw new Refusal('corrupt', `Backup is missing ${lost.length} file(s) that records depend on.`);
     }
-    return { integrityOk: true, fkViolations: 0, referencedBlobCount: rows.length, missingStoredFiles: missing };
+    return {
+      code: code ?? null,
+      integrityOk: true,
+      fkViolations: 0,
+      referencedBlobCount: rows.length,
+      missingStoredFiles: missing,
+    };
   } finally {
     try {
       handle?.close();
@@ -286,11 +292,12 @@ function swapFilesIn(vaultRoot, files, onKept = () => {}) {
 export function restoreVaultBackup(
   snapshotDir,
   targetVaultRoot,
-  { overwrite = false, keyProvider = null, keyRing = null, onKept } = {},
+  { overwrite = false, keyProvider = null, keyRing = null, onKept, check } = {},
 ) {
   // One lost original must not block getting the records back, so restore reports missing files instead of refusing.
   const verification = verifyVaultBackup(snapshotDir, { keyProvider, keyRing, allowMissingFiles: true });
   const { manifest } = verification;
+  check?.(verification);
   const isPrivate = manifest.privacy_tier === 'tier1_private';
   const dirMode = isPrivate ? 0o700 : 0o755;
   const fileMode = isPrivate ? 0o600 : 0o644;
@@ -317,7 +324,11 @@ export function restoreVaultBackup(
 
   const storedFiles = Object.keys(manifest.stored_files || {});
   const keyFile = manifest.vault_key_file || '';
+  // The research notes of a workspace don't open without these. The private notes have a key of their own.
+  const isNeeded = (rel) => !isPrivate || !fs.existsSync(path.join(absTarget, rel));
+  const about = Object.keys(manifest.space?.files ?? {}).filter(isNeeded);
   const files = [
+    ...about.map((rel) => ({ from: path.join(absSnap, rel), rel })),
     ...storedFiles.map((rel) => ({ from: path.join(absSnap, tierSubdir, rel), rel: path.join(tierSubdir, rel) })),
     ...(keyFile ? [{ from: path.join(absSnap, keyFile), rel: keyFile }] : []),
     { from: path.join(absSnap, manifest.db_file), rel: manifest.db_file, mode: fileMode, dirMode },

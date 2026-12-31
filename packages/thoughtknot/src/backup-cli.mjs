@@ -15,6 +15,7 @@ import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
 import { Refusal } from './schema.mjs';
 import { backUpSpaces, keyInside } from './space-backup.mjs';
 import { appPlaces } from './space-keys.mjs';
+import { guardPlace } from './space-restore.mjs';
 import { restoreVaultBackup, verifyVaultBackup } from './vault-backup.mjs';
 
 export { runDualTierBackup };
@@ -230,10 +231,17 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   if (opts.command === 'restore') {
     if (!opts.from || !opts.to)
       throw new Refusal('schema', 'restore requires --from <snapshotDir> and --to <targetVaultRoot>.');
-    const kp = resolveCliKeyProvider(opts, env);
+    const app = appPlaces({ env, configDir: opts.configDir });
+    const place = guardPlace(app, opts.to);
     // Before anything changes, so the way back is on the screen even if the power goes.
     const onKept = (dir) => console.error(`The files that will be replaced are kept in ${dir}.`);
-    const out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp, onKept });
+    let out;
+    try {
+      const keyProvider = keyInside(opts.from, app) ?? resolveCliKeyProvider(opts, env);
+      out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider, onKept, check: place.check });
+    } finally {
+      place.release();
+    }
     printReport({
       status: 'OK',
       exitCode: 0,

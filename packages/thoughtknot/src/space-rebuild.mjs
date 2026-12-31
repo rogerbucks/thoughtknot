@@ -66,6 +66,8 @@ export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, isOlder = f
       const spaces = [newSpaceEntry(null, { code, first: true, root, name, holds: [...SPACE_HOLDS] })];
       const odd = [];
       for (const folder of isRealFolder(spacesRoot) ? fs.readdirSync(spacesRoot).sort() : []) {
+        // What a restore set aside, or didn't finish.
+        if (folder.startsWith('.')) continue;
         const dir = path.join(spacesRoot, folder);
         if (!isRealFolder(dir) || fs.existsSync(spacePaths(dir).beingMade)) continue;
         const found = readFolder(dir, appKey);

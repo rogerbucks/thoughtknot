@@ -2,6 +2,8 @@
 // (#3497). It waits in the research vault, so closing the window does not lose it. It is not a note: no screen, search or
 // assistant sees it, and an export leaves it out (src/exit-hatch.mjs).
 import { Refusal } from './schema.mjs';
+import { CODE_KEY, LIST_SEEN_KEY } from './space-files.mjs';
+import { TYPING_KEY } from './typing-key.mjs';
 
 const START = 'draft/';
 const OLD_MS = 30 * 24 * 60 * 60 * 1000;
@@ -10,7 +12,9 @@ const LONGEST = 512 * 1024;
 /** A window that is typing says so every 30 seconds, or once a minute when it is behind another one. */
 const HELD_MS = 150_000;
 
-export const isDraftKey = (key) => key.startsWith(START);
+const isDraftKey = (key) => key.startsWith(START);
+/** What the user is typing, and which workspace this is. An export leaves it out, and an import keeps what is there. */
+export const isOfThisCopy = (key) => [TYPING_KEY, CODE_KEY, LIST_SEEN_KEY].includes(key) || isDraftKey(key);
 
 const keyOf = (id) => {
   if (typeof id !== 'string' || !/^[^\p{Cc}]{1,300}$/u.test(id)) throw new Refusal('schema', 'A draft needs a name.');

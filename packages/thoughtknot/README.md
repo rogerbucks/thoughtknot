@@ -227,6 +227,8 @@ hot-reload state.
   jobs to that release and restart them. Sign in to the web page again afterwards. If the web service doesn't come up, the
   old release is put back and the command fails. `plugin:status` shows what each job runs from. `--no-restart` leaves the
   jobs alone, and so does any `--releases-dir` other than the default.
+  Once there are several workspaces, going back to a version that doesn't know them would let assistants read the first one
+  again that you took it away from. The rollback names them and stops, until you add `--give-access-again`.
   Then the new version tests itself (`src/release-check.mjs`): the app answers and shows its page, and the vault opens, is in
   the right format and can be read. That changes nothing. If it fails, the version before is put back and started, and the
   message says why. Only after `--no-way-back` can the version before be unable to open the vault. Then nothing goes back:

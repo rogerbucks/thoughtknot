@@ -14,6 +14,7 @@ import { Refusal } from '../src/schema.mjs';
 import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE, settingsForNew } from '../src/server-spaces.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
+import { backUpSpaces, wasOpened } from '../src/space-backup.mjs';
 import { changeSpaceState, listPath, runAlone } from '../src/space-list.mjs';
 import { spacePaths } from '../src/space-files.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
@@ -104,7 +105,7 @@ async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir
 }
 
 async function until(check, what) {
-  for (let left = 100; left > 0; left -= 1) {
+  for (let left = 250; left > 0; left -= 1) {
     if (check()) return;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -509,6 +510,19 @@ test('a workspace opens its private notes with the recovery key, also without it
   assert.match((await a.read()).text, /mangoalpha/);
   assert.equal((await b.read()).status, 403);
   assert.equal((await a.unlock(newPassphrase)).status, 200);
+});
+
+test('the newest copy of private notes is opened soon after they are unlocked', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  assert.equal((await a.at('/api/host/vault/lock', { method: 'POST' })).status, 200);
+  const backupRoot = path.join(on.home, 'backups');
+  const [done] = backUpSpaces(on.app, { firstRoot: path.join(on.home, 'vault'), backupRoot });
+  assert.equal(done.ok, true, done.reason);
+  const copy = done.snapshots.find((dir) => path.basename(dir).startsWith('private-'));
+  assert.equal(wasOpened(copy), null);
+  assert.equal((await a.unlock()).status, 200);
+  await until(() => wasOpened(copy), 'the copy was not opened');
 });
 
 test('private notes that are missing or from another workspace are not opened, and none are made', async (t) => {

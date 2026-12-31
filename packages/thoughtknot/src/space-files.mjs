@@ -16,6 +16,8 @@ export const CODE_KEY = 'space_code';
 /** The number of the newest list that this database was opened with. */
 export const LIST_SEEN_KEY = 'space_list_seen';
 export const FIRST_NAME = 'My notes';
+/** Whether this version of the app uses the list of workspaces. scripts/plugin-spaces.mjs reads this line before going back. */
+export const SPACES_ON = false;
 
 /** Small letters only, because the usual Mac disk treats A and a as the same folder. */
 export function newSpaceCode() {
@@ -72,7 +74,7 @@ export function isRealFolder(dir) {
   return fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
-function syncFolder(dir) {
+export function syncFolder(dir) {
   const fd = fs.openSync(dir, 'r');
   try {
     fs.fsyncSync(fd);

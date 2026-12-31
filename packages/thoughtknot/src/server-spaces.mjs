@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { wirePrivateSqliteLifecycle } from './private-lifecycle.mjs';
 import { Refusal } from './schema.mjs';
+import { checkPrivateCopy } from './space-backup.mjs';
 import { CODE_KEY, isSpaceCode, needsRepair, spacePaths } from './space-files.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
 import { checkListNumber, findSpace, settleSpaceStates } from './space-list.mjs';
@@ -17,6 +18,7 @@ import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 const CLOSE_AFTER_MS = 10 * 60 * 1000;
 const LOOK_EVERY_MS = 1000;
 const START_AGAIN_MS = 10_000;
+const CHECK_COPY_AFTER_MS = 2000;
 
 /** What belongs to a workspace, so it needs a code in its address. web/space-address.js has the same rule. */
 export const SPACE_ROUTE =
@@ -120,7 +122,7 @@ export function settingsForNew(appSettings) {
  * Private notes are open in one workspace at a time (`lockOthers`). Their database is only made together with their key,
  * and has the workspace's code in it like the research one.
  */
-function wirePrivate(space, store, coordinator, lockOthers) {
+function wirePrivate(space, store, coordinator, { lockOthers, onReady }) {
   const dbPath = spacePaths(space.root).private;
   let isThere = false;
   wirePrivateSqliteLifecycle(store, coordinator, {
@@ -132,7 +134,7 @@ function wirePrivate(space, store, coordinator, lockOthers) {
     onOpened() {
       const { privateDb } = coordinator;
       const code = privateDb.meta()[CODE_KEY];
-      if (code === space.code) return;
+      if (code === space.code) return void onReady();
       const isEmpty = !privateDb.db.prepare('SELECT 1 FROM nodes LIMIT 1').get();
       if (code || (isThere && !isEmpty)) {
         throw needsRepair('private', 'These are the private notes of another workspace.');
@@ -140,6 +142,26 @@ function wirePrivate(space, store, coordinator, lockOthers) {
       writeCode(privateDb, space.code);
     },
   });
+}
+
+/** The backup job can't open private notes, so their newest copy is tried soon after they are unlocked. */
+function makeCopyCheck({ code }, store, { configDir, problems }) {
+  let timer = null;
+  const run = () => {
+    try {
+      checkPrivateCopy({ configDir, code, keyRing: store.keyRing });
+    } catch (err) {
+      problems?.record('checking a backup', err);
+    }
+  };
+  return {
+    start() {
+      clearTimeout(timer);
+      timer = setTimeout(run, CHECK_COPY_AFTER_MS);
+      timer.unref();
+    },
+    stop: () => clearTimeout(timer),
+  };
 }
 
 /** The tools of a new workspace, without those that have no part there yet. */
@@ -154,17 +176,19 @@ export const toolsForNew = (rpc) => ({
 });
 
 /** Everything that one new workspace needs, made from its open database. `close` throws all of it away. */
-function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers }) {
+function makeBundle(space, shared) {
+  const { appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers } = shared;
   // The database is open already and was checked, so no key is handed on.
   const keyProvider = { openDb: () => space.db };
   const coordinator = new StudioSqliteCoordinator({ vaultRoot: space.root, keyProvider });
   const hasPrivate = space.entry.holds.includes('private');
   const store = new SqliteVaultStore(space.root, { coordinator, autoLockMs, disablePrivate: !hasPrivate });
-  if (hasPrivate) wirePrivate(space, store, coordinator, lockOthers);
+  const copyCheck = makeCopyCheck(space, store, shared);
+  if (hasPrivate) wirePrivate(space, store, coordinator, { lockOthers, onReady: copyCheck.start });
   const getSetupStatus = () => ({ needsSetup: false, issues: [] });
   const pageBase = `/s/${space.code}`;
-  const shared = { pageBase, problems, omlx, settingsStore: settingsForNew(appSettings), fetchImpl };
-  const rpc = createStudioMcpHandler({ ...shared, vaultRoot: space.root, store, coordinator, getSetupStatus });
+  const forTools = { pageBase, problems, omlx, settingsStore: settingsForNew(appSettings), fetchImpl };
+  const rpc = createStudioMcpHandler({ ...forTools, vaultRoot: space.root, store, coordinator, getSetupStatus });
   const studioRpc = toolsForNew(rpc);
   const sseClients = new Set();
   const broadcast = broadcasterTo(sseClients);
@@ -187,6 +211,7 @@ function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, a
     running: 0,
     usedAt: Date.now(),
     close() {
+      copyCheck.stop();
       endAll(sseClients);
       unsubscribe();
       coordinator.stopDataVersionPolling();
@@ -203,7 +228,7 @@ export class SpaceBundles {
   constructor({ app, first, shared, closeAfterMs = CLOSE_AFTER_MS, lookEveryMs = LOOK_EVERY_MS }) {
     this.app = { ...app, db: first.coordinator.researchDb };
     this.first = first;
-    this.shared = { ...shared, lockOthers: (store) => this.lockOthers(store) };
+    this.shared = { ...shared, configDir: app.configDir, lockOthers: (store) => this.lockOthers(store) };
     this.closeAfterMs = closeAfterMs;
     this.open = new Map();
     this.reader = new SpaceListReader(this.app, (list) => checkListNumber(list, this.app.db, { mayNote: true }));

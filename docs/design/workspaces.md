@@ -294,6 +294,16 @@ itself,** marked not checked, with Undo. What can wait is every other place that
   shows "Checked today, no change". Red means changes without a backup for three days.
 - **Restore is on screen.** It refuses to go over another workspace, on the command line too. If the original is lost or broken,
   one button says **Use this copy from now on**. The old folder is set aside, not deleted. The copy takes its place on disk, so the jobs and an older version of the app find it too.
+- How (`src/space-restore.mjs`): the copies are checked first. Then the workspace is shut, a whole new folder is made beside the
+  old one, and the two are swapped. The user can pick a copy of the research notes, the private notes or both. A half that isn't
+  picked stays as it is, or comes from its newest copy when it is gone. If it fails before the swap, nothing has changed.
+- Folders that were set aside are in `spaces/.set-aside`, named by code and time. "Empty the bin" names them as places that still
+  hold the items.
+- **The first workspace is restored with the backup command for now,** because its folder also holds its backups and older versions
+  use it. The command refuses while the app or the plugin has it open.
+- A copy of private notes is tried two seconds after they are unlocked, once for each copy. A damaged one is made again by the next
+  job. This is for the workspaces beside the first one.
+- An export doesn't say which workspace it is from, and an import keeps the code that is there.
 - Each restore raises a number in the list. Every program compares it before each call, and throws its bundle away if it changed. So nothing is saved in a folder that was set aside.
 - A backup from before Ship 10 has no code. The app asks which one it is of, and shows its date and number of notes.
 - **A release backs up every workspace first,** as one set for each install. If one fails, the install stops and names its code, and
@@ -310,10 +320,11 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 | First workspace | Opens as before |
 | The others | Doesn't know them, and leaves their files alone. No new backups until the next update |
 | Addresses and tokens of the others | Not found |
-| An assistant that was taken off the first workspace | Has it again. Going back lists these first, and offers to turn them off |
+| An assistant that was taken off the first workspace | Has it again. Going back names these and stops. It goes on with `--give-access-again` |
 | A chat with an assistant that is still open | Start a new one. The install says so |
 
-Later versions keep the format of each workspace in the list. Going back names those that the older app couldn't open.
+Between two versions that both know the list, going back names the workspaces that the older one couldn't open. The backup job
+notes the format of each. `SPACES_ON` in `src/space-files.mjs` says whether a version uses the list. Step 9 sets it to true.
 
 ## Closing a workspace _(Proposed)_
 

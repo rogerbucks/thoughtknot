@@ -235,7 +235,9 @@ export function changeSpaceState(app, code, { from, to }) {
     const entry = findSpace(list, code);
     if (entry.state !== from) throw new Refusal('conflict', 'This workspace was just changed. Look at it again.');
     if (!NEXT_STATES[from].includes(to)) throw new Refusal('schema', `A workspace can't go from ${from} to ${to}.`);
-    const changed = { ...entry, state: to };
+    // A restore raises the number first, so that no program goes on with what it has open, also after a crash.
+    const restores = entry.restores + (to === 'restoring' ? 1 : 0);
+    const changed = { ...entry, state: to, restores };
     let next = { ...list, spaces: list.spaces.map((s) => (s === entry ? changed : s)) };
     // One that shows no secret must not come back with the notes when they are taken out of the archive.
     const open = entry.first && to === 'archived' && list.connections.find((one) => one.kind === 'open');
@@ -249,7 +251,7 @@ export function changeSpaceState(app, code, { from, to }) {
 
 /**
  * Runs one job, such as an update or a restore, while nothing else uses the workspace. If it can't start, the state goes
- * back. If it fails half way, the workspace stays shut for repair.
+ * back. If it fails half way, the workspace stays shut for repair, unless the error says that it `isUnchanged`.
  */
 export async function runAlone(app, code, { during, waitMs }, job) {
   const before = findSpace(requireSpaceList(app), code).state;
@@ -267,7 +269,7 @@ export async function runAlone(app, code, { during, waitMs }, job) {
     move(during, before === 'repair' ? 'ready' : before);
     return result;
   } catch (err) {
-    move(during, 'repair');
+    move(during, err?.isUnchanged ? before : 'repair');
     throw err;
   } finally {
     release();
