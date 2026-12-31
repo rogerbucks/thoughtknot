@@ -362,7 +362,9 @@ export function renderUnifiedMultimediaBody({
 
   // Without the file nothing was read from it, though an older drop wrote that it would be.
   const isWaiting = ({ node: one }) => String(safeJson(one.content_json).text).startsWith('Pending local ');
-  const hasNone = blocks.length > 0 && blocks.every(isNameOnly) && derivedItems.every(isWaiting);
+  // Words that were typed on the card do not bring the file back.
+  const files = blocks.filter(({ type }) => FILES.has(type));
+  const hasNone = files.length > 0 && files.every(isNameOnly) && derivedItems.every(isWaiting);
   if (!hasNone && (node.kind === 'media' || derivedItems.length > 0)) {
     container.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
   }

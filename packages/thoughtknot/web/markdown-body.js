@@ -22,6 +22,8 @@ export function renderMarkdownBody(doc, text, className = '', from = 0) {
       onText: (node, at) => pieces.push({ node, at: from + at }),
       place: (line, at) => embedPlace(doc, line, from + at),
     });
+    // A footnote is drawn at the end, wherever its words are in the text.
+    pieces.sort((a, b) => a.at - b.at);
     keepPieces(el, pieces);
     if (from)
       for (const box of el.querySelectorAll?.('.tk-md-check') || []) box.dataset.at = from + Number(box.dataset.at);

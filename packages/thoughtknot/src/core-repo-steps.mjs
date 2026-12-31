@@ -8,6 +8,8 @@ import { UNDO_REACH } from './core-revisions.mjs';
 export const STEPS = 'steps';
 /** What the name of an entry starts with that merged two fields. */
 export const MERGED = 'merge/';
+/** What an entry starts with that only kept the place of a link. Nothing on the screen changed, so Undo passes it by. */
+export const LINKED = 'link/';
 const CHECKS = { 'check/': 'Checked', 'uncheck/': 'Took the check off' };
 
 export const readSteps = (row) => JSON.parse(row.diff_json);
@@ -300,7 +302,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? ORDER BY rev_id ASC`,
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' ORDER BY rev_id ASC`,
     )
     .all(Math.max(from, rows.at(-1)?.rev_id ?? 0));
   const all = [...rows, ...added];

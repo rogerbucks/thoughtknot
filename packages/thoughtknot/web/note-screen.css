@@ -2068,6 +2068,12 @@
   text-decoration: underline 2px;
 }
 
+/* The words that an opened link points to. Underlined too, so that colour is not the only sign. */
+::highlight(tk-spot) {
+  background-color: color-mix(in srgb, var(--tk-brand) 30%, transparent);
+  text-decoration: underline 2px;
+}
+
 /* An item goes with the box it is in, so that no gap is left. */
 .is-no-match:not(.layout-body-spatial > .tk-slot > *),
 .tk-slot:not(.layout-body-spatial > *):has(> .is-no-match) {
