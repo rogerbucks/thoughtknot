@@ -270,7 +270,7 @@ function takeBackRow(db, ctx, revision, out) {
   const mark = diff?.find((d) => d.path === '/deleted_at');
   if (op === 'insert' || mark?.after === null) {
     if (row.deleted_at) return;
-    if (op === 'insert' || ctx.actorKind !== 'human') needUnused(db, table, row);
+    if (op === 'insert' || ctx.actorKind !== 'human') needUnused(db, table, row, out.binned);
     refuseOthers(db, ctx, table, id, revision.rev_id);
     hide(db, ctx, table, row, diff);
   } else if (op === 'delete') {
@@ -353,7 +353,7 @@ function askAboutTakenOut(db, moves, out) {
  */
 export function takeBackRows(db, ctx, revisions, out) {
   const entries = [];
-  const binned = new Set();
+  const binned = (out.binned = new Set());
   const newest = [...revisions].reverse();
   const made = new Set(newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));
   // Items that were put in a new group go back to where they were before the group goes, or they would only move up.

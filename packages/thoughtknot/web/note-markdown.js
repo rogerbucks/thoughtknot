@@ -3,6 +3,7 @@
 
 import { Mistake, isEmptyValue } from './field-values.js';
 import { dataOf, extractUnifiedBlocks, formatDataValue, isMediaBlockPrivacyBlocked } from './multimedia-block-view.js';
+import { readEmbed } from './note-embed-line.js';
 import { fieldsFor, inWords, nameFields, rawOf } from './note-fields-data.js';
 import { columnsOf, inOrder, matching } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
@@ -102,12 +103,59 @@ function tableOf(ctx, note, nodes) {
   ].join('\n');
 }
 
+/** Stands before and after what is shown, until there is one empty line there. */
+const APART = '\uE000';
+const AROUND = /\n*\uE000\n*/g;
+const FENCE = /^\s*(?:```|~~~)/;
+/** What is shown inside something that is shown, as deep as on the page. */
+const DEEPEST_SHOWN = 2;
+
+/**
+ * Words with what they show in place of each line that stands for it (#3459): a table for a table, a board or a chart, and
+ * a quote for a note. `inside` are the notes around it, because one that shows itself would never end.
+ */
+function withShown(job, text, inside) {
+  let isCode = false;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (FENCE.test(line)) isCode = !isCode;
+      const place = isCode ? null : readEmbed(line);
+      return place ? `${APART}${shownPlace(job, place, inside)}${APART}` : line;
+    })
+    .join('\n')
+    .replace(AROUND, '\n\n')
+    .trim();
+}
+
+function shownPlace(job, { id, as }, inside) {
+  const { ctx, raw, left, zone } = job;
+  const node = raw.nodesById.get(id);
+  if (!node || node.deleted_at) {
+    left.gone += 1;
+    return '*Something that was shown here is not there now.*';
+  }
+  const name = `**${plain(nameOf(node))}**`;
+  if (inside.includes(id) || inside.length > DEEPEST_SHOWN) return name;
+  if (as !== 'card') {
+    const items = itemsOf(ctx, node, 'table', raw, left);
+    if (items.length === 0) return name;
+    left.tables += items.length;
+    return `${name}\n\n${tableOf(ctx, node, items)}`;
+  }
+  const words = wordsOf(node, left, zone)
+    .map((text) => withShown(job, text.replace(/\r\n?/g, '\n').trim(), [...inside, id]))
+    .filter(Boolean);
+  return [name, ...words].join('\n\n').replace(/^/gm, '> ').replace(/^> $/gm, '>');
+}
+
 /** The text of the open note, and how much of each kind is not in it. */
 export function noteAsMarkdown(ctx, root, layoutMode) {
   const { local } = ctx;
   const raw = buildMaps(local);
   const maps = buildScopedMaps(local, raw.nodesById, raw.placementsByParent);
-  const left = { filtered: 0, files: 0, locked: 0, tables: 0, repeats: 0 };
+  const left = { filtered: 0, files: 0, locked: 0, tables: 0, repeats: 0, gone: 0 };
+  const job = { ctx, raw, left, zone: ctx.getZone() };
   const seen = new Set();
   const parts = [];
   const add = (node, depth) => {
@@ -128,7 +176,9 @@ export function noteAsMarkdown(ctx, root, layoutMode) {
     parts.push(listed(values.map(([field, value]) => [field.name, value])));
     // What the page shows that is not a field of the user's.
     parts.push(listedData(nameFields(ctx, node, fields, { hasFieldRow: true })));
-    parts.push(...wordsOf(node, left, ctx.getZone()).map((text) => text.replace(/\r\n?/g, '\n').trim()));
+    parts.push(
+      ...wordsOf(node, left, job.zone).map((text) => withShown(job, text.replace(/\r\n?/g, '\n').trim(), [node.id])),
+    );
     const { linksTo, linkedFrom } = node._virtual ? { linksTo: [], linkedFrom: [] } : usesOf(local, node.id);
     const linked = [
       ...new Set([...linksTo.map((one) => one.node), ...linkedFrom.map((one) => one.node), ...mapChips].map(nameOf)),
@@ -163,6 +213,8 @@ export function notInMarkdown(ctx, { left, ids }) {
     left.locked > 0 && `${count(left.locked, 'part')} marked private`,
     left.tables > 0 && `the text of ${count(left.tables, 'item')} in a table`,
     left.files > 0 && `${count(left.files, 'photo or file', 'photos and files')} kept on this device`,
+    left.gone > 0 &&
+      `${count(left.gone, 'thing')} shown in the words that ${left.gone === 1 ? 'is' : 'are'} no longer there`,
     drawings > 0 && count(drawings, 'drawing'),
     highlights > 0 && count(highlights, 'highlight'),
     'the layout, sizes and colours',
