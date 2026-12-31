@@ -1,0 +1,185 @@
+// Text size and Accessibility view, for the whole app (#3475). The rules are in docs/design/ui-standard.md.
+// Kept with the other display settings, on this device only. Accessibility view is off until the user turns it on.
+(function () {
+  const PREFS_KEY = 'tk-studio:ui-prefs';
+  const SIZES = Object.freeze([1, 1.15, 1.3, 1.5, 1.75, 2]);
+  const NORMAL = 16; // What a browser calls a normal text size, in px.
+  const NORMAL_IOS = 17; // What an iPhone or iPad calls one.
+  const root = document.documentElement;
+  let marker = null;
+  let offer = null;
+
+  const mk = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  };
+
+  /** How much bigger than normal the user has set text on the device or in the browser. Never less than 1. */
+  function deviceScale() {
+    const probe = mk('span');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;visibility:hidden;font-size:medium';
+    const size = () => parseFloat(window.getComputedStyle?.(probe)?.fontSize);
+    root.appendChild(probe);
+    let scale = size() / NORMAL;
+    // Only iPhone and iPad change this font with the text size in Settings. On a Mac it is always 13px.
+    if (window.CSS?.supports?.('-webkit-touch-callout', 'none')) {
+      probe.style.font = '-apple-system-body';
+      scale = Math.max(scale, size() / NORMAL_IOS);
+    }
+    probe.remove();
+    return Number.isFinite(scale) ? Math.max(1, scale) : 1;
+  }
+
+  const chosenSize = (prefs) => (SIZES.includes(prefs.textSize) ? prefs.textSize : 1);
+
+  /** Shows a picture and no words. A handle to drag, or a colour to pick, shows neither, and has no room for a name. */
+  const showsOnlyPicture = (b) =>
+    !/\p{L}{2}|\p{N}/u.test(b.textContent) && Boolean(b.textContent.trim() || b.querySelector('svg, img'));
+
+  /** A button that shows only a picture gets its name beside it. The style sheet draws it, so no code sees new text. */
+  function markIconButtons() {
+    for (const b of document.querySelectorAll('button, [role="button"], a.mm-icon-btn')) {
+      const name = b.getAttribute('aria-label') || b.getAttribute('title');
+      const short = String(name || '').replace(/\s*\([^)]*\)\s*$/, '');
+      if (short && short.length <= 32 && !b.closest('svg, [data-tk-no-words]') && showsOnlyPicture(b)) {
+        if (b.getAttribute('data-tk-words') !== short) b.setAttribute('data-tk-words', short);
+      } else if (b.hasAttribute('data-tk-words')) b.removeAttribute('data-tk-words');
+    }
+  }
+
+  function watchButtons(on) {
+    if (on && !marker) {
+      let waiting = 0;
+      marker = new MutationObserver(() => {
+        if (waiting) return;
+        waiting = requestAnimationFrame(() => {
+          waiting = 0;
+          if (marker) markIconButtons();
+        });
+      });
+      marker.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributeFilter: ['aria-label', 'title'],
+      });
+      markIconButtons();
+    } else if (!on && marker) {
+      marker.disconnect();
+      marker = null;
+      for (const b of document.querySelectorAll('[data-tk-words]')) b.removeAttribute('data-tk-words');
+    }
+  }
+
+  function apply(prefs) {
+    const scale = Math.min(2, Math.max(chosenSize(prefs), deviceScale()));
+    root.style.setProperty('--tk-text-scale', String(Math.round(scale * 100) / 100));
+    root.toggleAttribute('data-tk-larger-text', scale > 1);
+    root.toggleAttribute('data-tk-big-text', scale >= 1.3);
+    const on = prefs.access === true;
+    root.toggleAttribute('data-tk-access', on);
+    watchButtons(on);
+    if (on && offer) closeOffer();
+  }
+
+  function readSaved() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(PREFS_KEY) || '{}');
+      return saved && typeof saved === 'object' ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function closeOffer() {
+    offer?.remove();
+    offer = null;
+  }
+
+  /** Offers the view once when the device asks for more contrast. It never turns itself on. */
+  function maybeOffer() {
+    const prefs = window.__TK_UI_PREFS__?.getPrefs?.();
+    if (!prefs || prefs.access !== undefined || prefs.accessOffered || offer) return;
+    if (!window.matchMedia?.('(prefers-contrast: more)').matches) return;
+    offer = mk('div', 'tk-access-offer');
+    offer.setAttribute('role', 'region');
+    offer.setAttribute('aria-label', 'Accessibility view');
+    const answer = (label, key, cls) => {
+      const b = mk('button', cls, label);
+      b.type = 'button';
+      b.onclick = () => {
+        window.__TK_UI_PREFS__.setPref(key, true);
+        closeOffer();
+      };
+      return b;
+    };
+    offer.append(
+      mk('p', '', 'Your device asks for more contrast. Accessibility view has stronger colours and bigger buttons.'),
+      answer('Turn it on', 'access', 'mm-icon-btn active'),
+      answer('Not now', 'accessOffered', 'mm-icon-btn'),
+    );
+    document.body.prepend(offer);
+  }
+
+  function chip(label, pressed, onPick) {
+    const b = mk('button', 'tk-settings-chip' + (pressed ? ' active' : ''), label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(pressed));
+    b.onclick = onPick;
+    return b;
+  }
+
+  /** The two cards in Settings. `redraw` draws the tab again, and the button that was pressed keeps the focus. */
+  function settingsCards(uiPrefs, redraw) {
+    const prefs = uiPrefs.getPrefs();
+    const pick = (key, value, label) => () => {
+      uiPrefs.setPref(key, value);
+      redraw();
+      [...document.querySelectorAll('.tk-access-card button')].find((b) => b.textContent === label)?.focus();
+    };
+    const card = (title, choices, hint) => {
+      const c = mk('div', 'tk-settings-card tk-access-card');
+      const row = mk('div', 'tk-settings-chips');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', title);
+      row.append(...choices);
+      c.append(mk('h3', 'tk-settings-card-title', title), row, mk('span', 'tk-settings-hint', hint));
+      return c;
+    };
+    const device = Math.round(deviceScale() * 100);
+    const now = chosenSize(prefs);
+    const percent = (n) => `${Math.round(n * 100)}%`;
+    return {
+      text: card(
+        'Text size',
+        SIZES.map((n) => chip(percent(n), n === now, pick('textSize', n, percent(n)))),
+        device > 100
+          ? `Changes words only. Your device asks for ${Math.min(200, device)}%, so words are never smaller than that.`
+          : 'Changes words only. UI Zoom, further down, changes everything.',
+      ),
+      access: card(
+        'Accessibility view',
+        [
+          chip('Off', prefs.access !== true, pick('access', false, 'Off')),
+          chip('On', prefs.access === true, pick('access', true, 'On')),
+        ],
+        'Stronger colours, a thicker focus ring, bigger buttons, and words beside icons.',
+      ),
+    };
+  }
+
+  window.__TK_ACCESS__ = { apply, settingsCards, deviceScale };
+  apply(readSaved());
+  const ready = () => {
+    apply(readSaved());
+    maybeOffer();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(ready));
+  else setTimeout(ready);
+  window.matchMedia?.('(prefers-contrast: more)').addEventListener?.('change', maybeOffer);
+  // The text size on the device can change while the app is open.
+  document.addEventListener('visibilitychange', () => document.hidden || apply(readSaved()));
+})();

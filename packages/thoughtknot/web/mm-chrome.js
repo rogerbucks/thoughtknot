@@ -70,6 +70,7 @@
 
     const z = Math.max(0.5, Math.min(1.5, Math.round(Number(prefs.uiZoom || 1) * 10) / 10));
     prefs.uiZoom = z;
+    window.__TK_ACCESS__?.apply(prefs);
     s.setProperty('--mm-ui-zoom', String(z));
     s.setProperty('--mm-ui-zoom-inv', String(Math.round((1 / z) * 1000) / 1000));
 

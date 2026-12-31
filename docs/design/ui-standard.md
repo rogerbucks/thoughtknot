@@ -1,0 +1,71 @@
+---
+title: 'Screen standard: design, text size and accessibility'
+status: in force from Ship 2, set by Roger on 31 December 2026
+issue: '#3475'
+scope: every screen, button, menu and message in the Antigravity app and the browser app
+---
+
+# Screen standard
+
+Every new or changed screen follows this page, and every ship is checked against it from Ship 2. Notes have more rules of
+their own in `docs/design/note-page.md`, and colours are being reviewed in #3380.
+
+## 1. What is always on, and what is a setting
+
+Roger's rule: WCAG is an option, not the default, where possible. So what nobody sees is always on. What changes the look
+is a setting, **Settings › Appearance › Accessibility view**, which is off for a new user.
+
+| Always on, for everyone                                              | Only in Accessibility view                    |
+| -------------------------------------------------------------------- | --------------------------------------------- |
+| Every control has a name that a screen reader can say                | Stronger colours: 7:1 for words, 4.5:1 for edges |
+| Everything works from the keyboard, with the focus in plain sight    | A thicker focus ring                          |
+| Every drag has a button that does the same                           | Buttons at least 44 px each way               |
+| Less movement when the device asks for it                            | Words beside icons                            |
+| Text size, and the size set on the device                            |                                               |
+| Colour is never the only sign of a meaning                           |                                               |
+| Nothing flashes more than three times a second                       |                                               |
+
+- Never take away accessibility that the app already has in order to make it part of the setting.
+- When the device asks for more contrast, the app offers Accessibility view once. It never turns it on by itself.
+- With the setting on, aim for WCAG 2.2 AA. Do not claim that it is met until it has been tested with a real screen reader.
+
+## 2. Text size
+
+- The user picks 100% to 200% in Settings. It changes words only. UI Zoom changes everything.
+- Write sizes in a style sheet as plain `px`. The app multiplies them by the chosen size when it sends the styles.
+- A size set from a script needs it by hand: `calc(12px * var(--tk-text-scale, 1))`.
+- A box with words in it has no fixed height. Use `min-height`, and let words wrap. Never cut them off.
+- Try each screen at 200%, at 390 px and 1440 px wide.
+- Words on a map, or drawn in a chart, do not grow. Give them a zoom, or the same facts in a table.
+
+## 3. One set of parts
+
+Use these before you make a new one. Older screens move over when they are next changed.
+
+| Part     | Use                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------- |
+| Colours  | Only the `--tk-…` names in `web/mission-theme.css`. A new meaning gets a new name there       |
+| Text     | 12 px small, 14 px normal, 18 px heading. A field to type in is 16 px on a phone             |
+| Space    | 4, 8, 12, 16 or 24 px                                                                        |
+| Corners  | 6 px small, 10 px for buttons and cards, 14 px for windows                                   |
+| Buttons  | **Main**, one for each view. **Quiet**, for the rest. **Icon**, with a tooltip and a name     |
+| Menus    | A real menu. Never a `<select>` that runs a command                                          |
+| Messages | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone       |
+
+- Words in a note take their size and colour from the note's theme, not from this table.
+- Use start and end in styles, not left and right.
+- Every change reaches the Antigravity app and the browser app in the same pull request.
+
+## 4. Check before a pull request is ready
+
+- [ ] Pictures at 390 px and 1440 px, light and dark.
+- [ ] The same with Accessibility view on, and with text at 200%. No words cut off, no sideways scroll.
+- [ ] The main task done with the keyboard only.
+- [ ] Each new icon button has a name.
+- [ ] No new colour outside `web/mission-theme.css`. A test counts them, and the count may only go down.
+
+## 5. In a ship review
+
+Accessibility view is judged with the setting **on**. With it off, a reviewer checks only the "Always on" column. These are
+serious faults: words lost at 200%, a task that needs a mouse, a control with no name, or movement that ignores the device.
+Older screens that miss section 3 are listed, and do not hold up a ship.
