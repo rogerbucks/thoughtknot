@@ -362,6 +362,8 @@ export function createStage2Workspace({
     load: () => loadStage(ctx),
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
     render: () => renderStage(ctx),
+    /** A long note is drawn in several steps. */
+    isDrawn: () => !local.renderer?._queue.length,
     setDetails: (open) => ctx.setDetails(open),
     openSlashPalette: () => ctx.slashPalette.open('/'),
     setFocusFilter: (f) => void (local.focusFilter = f),

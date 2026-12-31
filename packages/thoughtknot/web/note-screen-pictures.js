@@ -200,6 +200,9 @@ export function keepOn(ctx, el) {
 export function goesOnWith(ctx, points, began) {
   const { last } = ctx.local.ink;
   if (!last || began - last.ended > SOON) return null;
+  // Another tab or layout was opened since.
+  const layout = ctx.screen?.lastView?.eff.layout_mode;
+  if (last.kept.as === 'page' && !showsAsPage(ctx.local, last.target, last.kept, layout)) return null;
   const root = frameOf(ctx.ui);
   const all = [root, ...root.querySelectorAll(ITEM)];
   const el = all.find((one) => one.dataset.nodeId === last.target);

@@ -1,0 +1,181 @@
+// Requirements: container_layouts
+// The full view of a drawing on the note screen (#3382).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const HERE = '/api/core/research';
+const LINE = {
+  path_json: [
+    [0, 0],
+    [0.5, 0.2],
+    [1, 0],
+  ],
+  color: '#111111',
+  width: 2,
+  ref_w: 100,
+  ref_h: 50,
+};
+const rest = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+/** There is 160 of paper round the item. Every element is at 10, 20 in the test's document, and the zoom is 100%. */
+const at = (x, y, more = {}) => ({
+  ...{ clientX: x + 170, clientY: y + 180, pointerId: 1, pointerType: 'mouse', button: 0, ...more },
+});
+
+async function open(t, options) {
+  const fx = await openRealScreen(t, 'jobs', options);
+  const body = { target_id: 'gate', anchor_space: 'element', strokes: [LINE], kept: { as: 'card', w: 100 } };
+  const { ink_node: ink } = await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
+  await fx.ws.load();
+  const find = (name) => fx.all().find((el) => el.classList.contains(name));
+  const stage = find('tk-stage2-body');
+  const onLine = { clientX: 40, clientY: 26, pointerType: 'mouse', pointerId: 1, button: 0 };
+  stage.dispatch('click', onLine);
+  await rest(20);
+  const lines = async () => (await fx.api(`${HERE}/ink-strokes?ink_node_id=${ink.id}`)).ink_strokes;
+  const points = async () =>
+    (await lines()).map((one) =>
+      JSON.parse(one.path_json).map(([x, y]) => [Math.round(x * one.ref_w), Math.round(y * one.ref_h)]),
+    );
+  const pull = async (from, to, more) => {
+    const paper = find('tk-ink-paper');
+    for (const el of fx.all().filter((one) => one.dataset.nodeId || one === find('tk-ink-sheet'))) {
+      Object.assign(el, { offsetWidth: 100, offsetHeight: 50 });
+      el.getBoundingClientRect = () => ({ left: 10, top: 20, right: 110, bottom: 70, width: 100, height: 50 });
+    }
+    paper.dispatch('pointerdown', { ...at(...from, more), target: paper });
+    paper.dispatch('pointermove', at(...to, more));
+    paper.dispatch('pointerup', at(...to, more));
+    await rest();
+  };
+  const fill = async (key, value) => {
+    const input = fx.byKey(`full-n-${key}`);
+    input.value = String(value);
+    input.onchange();
+    await rest();
+  };
+  const isOpen = () => Boolean(find('tk-ink-full'));
+  const key = (name, more = {}) => fx.pressKey(name, { ctrlKey: false, ...more });
+  return Object.assign(fx, { ink, find, stage, lines, points, pull, fill, isOpen, key });
+}
+
+test('a double press, Enter and the button each open it, and Esc goes back to the drawing', async (t) => {
+  const fx = await open(t);
+  const ways = [() => fx.stage.dispatch('dblclick', {}), () => fx.key('Enter'), () => fx.press('ink-full')];
+  for (const way of ways) {
+    await way();
+    await rest(20);
+    assert.equal(fx.isOpen(), true);
+    assert.ok(fx.doc.activeElement === fx.find('tk-ink-paper'));
+    await fx.key('Escape');
+    await rest(20);
+    assert.deepEqual([fx.isOpen(), fx.find('tk-ink-box').hidden], [false, false]);
+    assert.equal(fx.find('tk-note-scroll').inert, false);
+  }
+});
+
+test('exact numbers move, size and turn it, each one step', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  assert.deepEqual(
+    ['left', 'top', 'width', 'height', 'turn', 'thick'].map((name) => fx.byKey(`full-n-${name}`).value),
+    ['0', '0', '100', '10', '0', '2'],
+  );
+  await fx.fill('left', 5);
+  await fx.fill('width', 50);
+  assert.deepEqual(await fx.points(), [[[5, 0], [30, 10], [55, 0]]]); // prettier-ignore
+  await fx.fill('width', -3);
+  await fx.fill('left', '');
+  assert.equal((await fx.lines())[0].rev, 3, 'what makes no sense changes nothing');
+  await fx.fill('thick', 6);
+  assert.equal((await fx.lines())[0].width, 6);
+  await fx.pressKey('z');
+  await fx.pressKey('z');
+  await rest();
+  assert.deepEqual([(await fx.points())[0][2], fx.isOpen(), fx.byKey('full-n-width').value], [[105, 0], true, '100']);
+});
+
+test('the arrow keys move it by one pixel, and going back saves that', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.key('ArrowRight');
+  await fx.key('ArrowDown', { shiftKey: true });
+  assert.equal((await fx.lines())[0].rev, 1);
+  await fx.key('Escape');
+  await rest();
+  assert.deepEqual((await fx.points())[0][0], [1, 10]);
+});
+
+test('a line can be added, straight with Shift, and one line deleted', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.press('full-pen');
+  await fx.press('full-blue');
+  await fx.pull([10, 20], [60, 40], { shiftKey: true });
+  assert.deepEqual((await fx.points())[1], [[10, 20], [60, 40]]); // prettier-ignore
+  assert.deepEqual((await fx.lines()).map((one) => [one.color, one.ink_node_id]), [['#111111', fx.ink.id], ['#3b82f6', fx.ink.id]]); // prettier-ignore
+  await fx.press('full-select');
+  await fx.pull([35, 30], [35, 30]);
+  assert.equal(fx.byKey('full-delete').title, 'Delete this line');
+  await fx.press('full-delete');
+  await rest();
+  assert.deepEqual([(await fx.lines()).length, fx.isOpen()], [1, true]);
+});
+
+test('a press on another line selects that one', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.press('full-pen');
+  await fx.pull([10, 20], [60, 40], { shiftKey: true });
+  await fx.press('full-select');
+  const top = () => fx.byKey('full-n-top').value;
+  assert.equal(top(), '0');
+  await fx.pull([35, 30], [35, 30]);
+  assert.deepEqual([top(), fx.byKey('full-delete').title], ['20', 'Delete this line']);
+  await fx.pull([50, 9], [50, 9]);
+  assert.deepEqual([top(), fx.byKey('full-delete').title], ['0', 'Delete this line']);
+  await fx.press('full-delete');
+  await rest();
+  assert.deepEqual((await fx.points())[0][0], [10, 20], 'the one that was pressed last is gone');
+});
+
+test('a second press on the same line selects the whole drawing', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.press('full-pen');
+  await fx.pull([10, 20], [60, 40], { shiftKey: true });
+  await fx.press('full-select');
+  await fx.pull([35, 30], [35, 30]);
+  await fx.pull([35, 30], [35, 30]);
+  assert.equal(fx.byKey('full-delete').title, 'Delete the drawing');
+});
+
+test('a drag moves it, and the eraser takes a part', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.pull([50, 9], [53, 14]);
+  assert.deepEqual((await fx.points())[0][0], [3, 5]);
+  await fx.press('full-rub');
+  await fx.pull([53, 0], [53, 30]);
+  assert.equal((await fx.lines()).length, 2);
+  await fx.press('full-delete');
+  await rest();
+  assert.deepEqual([(await fx.lines()).length, fx.isOpen()], [0, false], 'nothing is left to look at');
+});
+
+test('it closes when the drawing goes away somewhere else', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  const [{ stroke_id: id }] = await fx.lines();
+  const body = { drawing: fx.ink.id, whole: true, lines: [{ id, rev: 1, parts: [] }] };
+  await fx.api(`${HERE}/ink/change?by=another-one`, { method: 'POST', body });
+  await fx.ws.load();
+  assert.equal(fx.isOpen(), false);
+});

@@ -44,6 +44,15 @@ export function boxOf(lines) {
   return { left: least(xs), top: least(ys), right: most(xs), bottom: most(ys) };
 }
 
+/** Whether one of the lines is by some words. The others can be further away, such as an arrow to a ring. */
+export const isBy = (lines, at) =>
+  lines.some((line) => {
+    const { left, right, top, bottom } = boxOf([line]);
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const { height } = at;
+    return Math.abs(at.top + height / 2 - y) <= height && x > at.left - height && x < at.left + at.width + height;
+  });
+
 function farFrom([x, y], [ax, ay], [bx, by]) {
   const [dx, dy] = [bx - ax, by - ay];
   const part = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
@@ -133,4 +142,20 @@ export function rubMore(cuts, path, reach) {
 export function growth({ left, top, right, bottom }, dx, dy) {
   const [w, h] = [max(1, right - left), max(1, bottom - top)];
   return max(0.2, min(6, 1 + (dx * w + dy * h) / (w * w + h * h)));
+}
+
+/** Makes lines wider or higher from the corner at the top left, each way by its own measure. */
+export function stretched(lines, byX, byY) {
+  const { left, top } = boxOf(lines);
+  const to = ([x, y]) => [left + (x - left) * byX, top + (y - top) * byY];
+  return lines.map((line) => ({ ...line, points: line.points.map(to) }));
+}
+
+/** Turns lines round their middle, to the right. */
+export function turned(lines, degrees) {
+  const { left, top, right, bottom } = boxOf(lines);
+  const [mx, my, turn] = [(left + right) / 2, (top + bottom) / 2, (degrees * Math.PI) / 180];
+  const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+  const to = ([x, y]) => [mx + (x - mx) * cos - (y - my) * sin, my + (x - mx) * sin + (y - my) * cos];
+  return lines.map((line) => ({ ...line, points: line.points.map(to) }));
 }

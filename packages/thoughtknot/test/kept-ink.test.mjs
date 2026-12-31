@@ -205,6 +205,23 @@ test('a drawing on a note with tabs but no items is kept', async (t) => {
   assert.equal((await linesNow(fx, 'bare')).length, 1);
 });
 
+test('a line drawn on another tab right after is a drawing of its own', async (t) => {
+  const fx = await open(t, 'jobs');
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'tabs' });
+  await fx.ws.load();
+  fx.press('pen');
+  lay(fx, ['gate']);
+  await pullPen(fx, [20, 220], [190, 390]);
+  fx.click(fx.all().find((one) => one.dataset.tabId === 'seeds'));
+  lay(fx, ['seeds']);
+  await pullPen(fx, [30, 230], [180, 380]);
+  await rest();
+  const on = await linesNow(fx, 'jobs');
+  assert.deepEqual([on.length, new Set(on).size], [2, 2]);
+  const tabs = [...new Set(on)].map((id) => keptOf(fx.repo.getNode(id)).tab);
+  assert.deepEqual(tabs, ['gate', 'seeds']);
+});
+
 test('the way to a drawing on a card selects that card', async (t) => {
   const fx = await open(t, 'gate');
   await drawOn(fx, { target_id: 'gate', kept: CARD });

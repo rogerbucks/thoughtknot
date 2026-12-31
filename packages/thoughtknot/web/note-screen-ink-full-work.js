@@ -1,0 +1,302 @@
+// Presses, keys and saving in the full view of a drawing (#3382).
+
+import { boxOf, growth, lineAt, moved, rubMore, sized, stretched, turned } from './drawn-lines.js';
+import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
+import { addLine, backTo, save, saveLines } from './note-screen-ink-pick.js';
+
+/** How close to a line a press has to be, and how wide the eraser is, in pixels on the screen. */
+const REACH = { mouse: 7, touch: 14 };
+const RUBS = 9;
+const REST_MS = 700;
+
+/** Lines by their places on the note, where they are saved from. */
+function onNote(f, lines) {
+  const { left, top, width } = f.frame.getBoundingClientRect();
+  const by = width / f.size.width || 1;
+  const to = ([x, y]) => [x * by + left, y * by + top];
+  return lines.map((line) => ({ ...line, points: line.points.map(to), scale: by }));
+}
+
+/** Puts changed lines in place of the ones that were there. */
+function swap(f, all, changed) {
+  const now = new Map(changed.map((line) => [line.id, line]));
+  f.lines = all.map((line) => now.get(line.id) ?? line);
+  draw(f);
+}
+
+function commit(f, message) {
+  clearTimeout(f.resting);
+  Object.assign(f, { resting: null, isMoved: false });
+  return saveLines(f.ctx, onNote(f, f.lines), message, f.frame);
+}
+
+/** Saves what the arrow keys did, before anything else happens. */
+export const flush = (f) => (f.isMoved ? commit(f, 'Drawing moved.') : f.ctx.local.ink.saving);
+
+const isBusy = (f) => f.ctx.local.ink.isSaving;
+const each = (f, how) => picked(f).map(({ id, rev }) => ({ id, rev, ...how }));
+
+/** Changes the look of what is selected. */
+async function dress(f, how, message) {
+  await flush(f);
+  if (isBusy(f)) return;
+  const { picked: drawing } = f.ctx.local.ink;
+  await save(f.ctx, { drawing, lines: each(f, how), whole: !f.only }, message);
+}
+export const recolor = (f, name, color) => dress(f, { color }, `It is ${name} now.`);
+export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
+export const erase = (f) => dress(f, { parts: [] }, f.only ? 'Line deleted.' : 'Drawing deleted.');
+
+/** What was filled in as an exact number. */
+export async function change(f, key, value) {
+  await flush(f);
+  const its = picked(f);
+  const { left, top, right, bottom } = boxOf(its);
+  const isSize = ['width', 'height', 'thick'].includes(key);
+  if (isBusy(f) || !Number.isFinite(value) || (isSize && value <= 0)) return void draw(f);
+  if (key === 'thick') return void (await thicken(f, Math.min(200, Math.max(0.5, value))));
+  const next = {
+    left: () => moved(its, value - left, 0),
+    top: () => moved(its, 0, value - top),
+    width: () => stretched(its, value / (right - left), 1),
+    height: () => stretched(its, 1, value / (bottom - top)),
+    turn: () => turned(its, value),
+  }[key]();
+  swap(f, f.lines, next);
+  await commit(
+    f,
+    { turn: 'Drawing turned.', left: 'Drawing moved.', top: 'Drawing moved.' }[key] ?? 'Drawing resized.',
+  );
+}
+
+/** A drag of the paper itself, and a press on it that lets go of one line. */
+function pan(f, ev) {
+  const { scrollLeft, scrollTop } = f.paper;
+  let far = 0;
+  return {
+    move(at) {
+      const [dx, dy] = [at.clientX - ev.clientX, at.clientY - ev.clientY];
+      far = Math.max(far, Math.hypot(dx, dy));
+      Object.assign(f.paper, { scrollLeft: scrollLeft - dx, scrollTop: scrollTop - dy });
+    },
+    end(isKept) {
+      if (!isKept || far > 4 || !f.only) return;
+      f.only = null;
+      draw(f);
+      f.tools();
+    },
+  };
+}
+
+/** Moves or resizes what is selected. A press on a line that does not move selects that line. */
+function drag(f, ev, { line = null, isSize = false }) {
+  const all = f.lines;
+  const was = f.only;
+  if (line && was && line.id !== was) f.only = line.id;
+  const its = picked(f);
+  let far = 0;
+  return {
+    isEdit: true,
+    move(at) {
+      const [dx, dy] = [(at.clientX - ev.clientX) / f.zoom, (at.clientY - ev.clientY) / f.zoom];
+      far = Math.max(far, Math.hypot(dx, dy) * f.zoom);
+      if (far < 4) return;
+      swap(f, all, isSize ? sized(its, growth(boxOf(its), dx, dy)) : moved(its, dx, dy));
+    },
+    end(isKept) {
+      if (isKept && far >= 4) return void commit(f, isSize ? 'Drawing resized.' : 'Drawing moved.');
+      if (isKept && line && all.length > 1) f.only = was === line.id ? null : line.id;
+      swap(f, all, []);
+      f.tools();
+    },
+  };
+}
+
+function pen(f, ev) {
+  const from = placeOf(f, ev.clientX, ev.clientY);
+  f.live = { ...f.pen, points: [from] };
+  return {
+    isEdit: true,
+    move(at) {
+      const to = placeOf(f, at.clientX, at.clientY);
+      f.live.points = at.shiftKey ? [from, to] : [...f.live.points, to];
+      draw(f);
+    },
+    end(isKept) {
+      const { live, lines } = f;
+      const { left, top, right, bottom } = boxOf([live]);
+      if (!isKept || live.points.length < 2 || Math.hypot(right - left, bottom - top) * f.zoom < 2) {
+        f.live = null;
+        return void draw(f);
+      }
+      const [line] = onNote(f, [live]);
+      if (addLine(f.ctx, line, onNote(f, lines), f.frame)) return;
+      f.live = null;
+      draw(f);
+    },
+  };
+}
+
+function rub(f, ev) {
+  const cuts = picked(f).map((line) => ({ line, parts: null }));
+  const all = f.lines;
+  let at = placeOf(f, ev.clientX, ev.clientY);
+  const look = (path) => {
+    if (!rubMore(cuts, path, RUBS / f.zoom)) return;
+    const left = new Map(cuts.filter(({ parts }) => parts).map(({ line, parts }) => [line.id, parts]));
+    f.lines = all.flatMap((line) => left.get(line.id)?.map((points) => ({ ...line, points })) ?? [line]);
+    draw(f);
+  };
+  look([at]);
+  return {
+    isEdit: true,
+    move(to) {
+      const [x, y] = placeOf(f, to.clientX, to.clientY);
+      const n = Math.ceil((Math.hypot(x - at[0], y - at[1]) * f.zoom) / 6);
+      if (n === 0) return;
+      look(Array.from({ length: n }, (_, i) => [0, 1].map((k) => at[k] + (([x, y][k] - at[k]) * (i + 1)) / n)));
+      at = [x, y];
+    },
+    end(isKept) {
+      const changed = isKept ? cuts.filter(({ parts }) => parts) : [];
+      if (changed.length === 0) return void swap(f, all, []);
+      const lines = changed.map(({ line, parts }) => {
+        return { id: line.id, rev: line.rev, parts: parts.map((points) => backTo(line, points)) };
+      });
+      void save(f.ctx, { drawing: f.ctx.local.ink.picked, lines }, 'Part of the drawing erased.');
+    },
+  };
+}
+
+/** Two fingers zoom and move the paper. */
+function pinch(f, fingers) {
+  const now = () => {
+    const [[ax, ay], [bx, by]] = [...fingers.values()];
+    return { at: [(ax + bx) / 2, (ay + by) / 2], far: Math.max(1, Math.hypot(ax - bx, ay - by)) };
+  };
+  const from = now();
+  const [zoom, spot] = [f.zoom, placeOf(f, ...from.at)];
+  return {
+    move() {
+      const { at, far } = now();
+      zoomTo(f, (zoom * far) / from.far, at, spot);
+    },
+    end() {},
+  };
+}
+
+function startOf(f, ev) {
+  if (f.mode === 'pen') return pen(f, ev);
+  if (f.mode === 'rub') return rub(f, ev);
+  if (f.corner.contains(ev.target)) return drag(f, ev, { isSize: true });
+  const at = placeOf(f, ev.clientX, ev.clientY);
+  const line = lineAt(f.lines, at, (ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch) / f.zoom);
+  const its = picked(f);
+  const { left, top, right, bottom } = boxOf(its);
+  const by = AROUND / f.zoom;
+  const isIn = at[0] > left - by && at[0] < right + by && at[1] > top - by && at[1] < bottom + by;
+  return line || isIn ? drag(f, ev, { line }) : pan(f, ev);
+}
+
+/** Presses, the wheel and the keys. */
+export function bindPaper(f) {
+  const { paper, ctx } = f;
+  const { ink } = ctx.local;
+  const fingers = new Map();
+  let job = null;
+  const finish = (isKept) => {
+    const done = job;
+    job = null;
+    ink.isHeld = false;
+    done?.end(isKept);
+    // What came in meanwhile, unless it comes with what is being saved now.
+    if (ink.isOwed && !isBusy(f)) ctx.renderStage();
+  };
+  paper.addEventListener('pointerdown', (ev) => {
+    if (ev.button || fingers.size > 1) return;
+    ev.preventDefault();
+    paper.focus({ preventScroll: true });
+    fingers.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    paper.setPointerCapture?.(ev.pointerId);
+    if (fingers.size === 2) {
+      finish(false);
+      job = pinch(f, fingers);
+      return;
+    }
+    if (f.isMoved) return void flush(f);
+    if (isBusy(f)) return;
+    job = startOf(f, ev);
+    ink.isHeld = Boolean(job.isEdit);
+  });
+  paper.addEventListener('pointermove', (ev) => {
+    if (!fingers.has(ev.pointerId)) return;
+    fingers.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    job?.move(ev);
+  });
+  const up = (isKept) => (ev) => {
+    if (fingers.delete(ev.pointerId)) finish(isKept);
+  };
+  paper.addEventListener('pointerup', up(true));
+  paper.addEventListener('pointercancel', up(false));
+  paper.addEventListener(
+    'wheel',
+    (ev) => {
+      if (!ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      zoomTo(f, f.zoom * Math.exp(-Math.max(-60, Math.min(60, ev.deltaY)) / 150), [ev.clientX, ev.clientY]);
+    },
+    { passive: false },
+  );
+  f.onKey = (ev) => onKey(f, ev);
+}
+
+/** Tab stays in the view. */
+function keepIn(f, ev) {
+  const { activeElement: now } = f.ctx.doc;
+  const isStop = (el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
+  const all = [...f.root.querySelectorAll('button, input, [tabindex]')].filter(isStop);
+  const isOut = !f.root.contains(now);
+  if (!isOut && now !== (ev.shiftKey ? all[0] : all.at(-1))) return false;
+  (ev.shiftKey ? all.at(-1) : all[0])?.focus();
+  return true;
+}
+
+/** Says whether the key was for this view. */
+function press(f, ev) {
+  const { doc, local } = f.ctx;
+  if (ev.key === 'Tab') return keepIn(f, ev);
+  if (ev.isComposing || ev.altKey) return false;
+  if (ev.ctrlKey || ev.metaKey) {
+    // Undo takes back the move that is on the screen.
+    void flush(f);
+    return false;
+  }
+  if (ev.key === 'Escape') {
+    if (local.ink.isHeld) return true;
+    if (f.only) f.only = null;
+    else if (f.mode !== 'select') f.mode = 'select';
+    else return (void f.close(), true);
+    draw(f);
+    f.tools();
+    return true;
+  }
+  if (doc.activeElement !== f.paper || local.ink.isHeld) return false;
+  const zoom = { '+': 'in', '=': 'in', '-': 'out' }[ev.key];
+  if (zoom) return (void zoomBy(f, zoom), true);
+  if (ev.key === 'Delete' || ev.key === 'Backspace') return (void erase(f), true);
+  const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
+  if (dx === undefined) return false;
+  if (isBusy(f)) return true;
+  const by = ev.shiftKey ? 10 : 1;
+  swap(f, f.lines, moved(picked(f), dx * by, dy * by));
+  f.isMoved = true;
+  clearTimeout(f.resting);
+  f.resting = setTimeout(() => void flush(f), REST_MS);
+  return true;
+}
+
+function onKey(f, ev) {
+  if (!press(f, ev)) return;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+}

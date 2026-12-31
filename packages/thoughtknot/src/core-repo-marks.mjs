@@ -261,9 +261,11 @@ function takeOff(studioDb, ctx, drawing, nodeId) {
 
 const PLACES_OF = `${LIVE_MARKS} AND json_extract(locator_json, '$.ink.drawing') = ?`;
 
-/** Ends the places of a drawing that has no lines any more, so that it can be drawn somewhere else. */
-export function endPlaces(db, ctx, drawing) {
-  for (const row of db.prepare(PLACES_OF).all(drawing)) change(db, ctx, row, { deleted_at: ctx.now }, 'delete');
+/** Ends the place of a drawing on words, so that it can be somewhere else. With `noteId`, only one that is on that note. */
+export function endPlaces(db, ctx, drawing, noteId = null) {
+  const all = db.prepare(PLACES_OF).all(drawing);
+  for (const row of all.filter((one) => !noteId || one.node_id === noteId))
+    change(db, ctx, row, { deleted_at: ctx.now }, 'delete');
 }
 
 /** A drawing can be put on words of the note that it is on, and on one place in it. */

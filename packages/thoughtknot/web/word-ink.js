@@ -143,6 +143,17 @@ export function stretch(points, was, size, now) {
   });
 }
 
+/** The other way round: where points on the words as they are now go in the measure that a drawing is stored in. */
+export function unstretch(points, was, size, now) {
+  const [left, top, width, height] = was;
+  const by = now.height / (height * size.height);
+  return points.map(([x, y]) => {
+    const [out, over] = [min(0, x - now.left), max(0, x - now.left - now.width)];
+    const inside = (x - now.left - out - over) / now.width;
+    return [left + inside * width + (out + over) / (size.width * by), top + ((y - now.top) / now.height) * height];
+  });
+}
+
 const held = new WeakMap();
 let watcher = null;
 

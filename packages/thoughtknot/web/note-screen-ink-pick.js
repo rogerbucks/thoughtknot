@@ -2,14 +2,14 @@
 // moved, made bigger or smaller, get another colour, be rubbed out in part, or be deleted. Every change is one step of
 // Undo. What it is dropped on is what it belongs to from then on, and that can be words.
 
-import { boxOf, moved, readLines } from './drawn-lines.js';
-import { normalizePointsToBounds } from './ink-anywhere.js';
+import { boxOf, isBy, moved, readLines } from './drawn-lines.js';
+import { buildObjectAttachedInkPayload, normalizePointsToBounds } from './ink-anywhere.js';
 import { keptOf } from './kept-ink.js';
 import { placeOnWords, putOnWords } from './note-screen-ink.js';
-import { drawLines, placePicture } from './note-screen-pictures.js';
+import { drawLines, keepOn, placePicture } from './note-screen-pictures.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { boxesOf } from './word-ink.js';
+import { boxesOf, unstretch } from './word-ink.js';
 
 const SHOWN_MS = 10_000;
 const AROUND = 8;
@@ -36,7 +36,11 @@ export function pickedLines(ctx) {
     const row = rowOf(ctx.local, id);
     const line = copies[ink.copy] ?? copies[0];
     const from = line.el.closest?.('[data-node-id]')?.dataset.nodeId ?? ctx.local.activeContainerId;
-    return row ? [{ ...line, from, rev: row.rev, own: row.path_json, copies: copies.length }] : [];
+    // The lines on words are drawn again whenever those get another width, so what they are in is read now.
+    const words = line.el.closest?.('[data-words]') ?? null;
+    const svg = line.el.closest?.('svg');
+    const nth = copies.filter(({ el }) => el.closest?.('svg') === svg).indexOf(line);
+    return row ? [{ ...line, from, words, nth, rev: row.rev, own: row.path_json, copies: copies.length }] : [];
   });
 }
 
@@ -51,13 +55,13 @@ function linkOf(local, drawing, from) {
  * Saves a change of the selected drawing. A failure draws the screen again as it is stored. Until the screen has what
  * was saved, the next change waits, or it would start from what was there before.
  */
-export function save(ctx, body, message) {
+export function save(ctx, body, message, at = '/ink/change') {
   const { doc, hostEl, local } = ctx;
   const { ink } = local;
   ink.isSaving = true;
   const done = ctx.screen.run(async () => {
     try {
-      await ctx.userApi()(`${ctx.coreBase()}/ink/change`, { method: 'POST', body });
+      await ctx.userApi()(`${ctx.coreBase()}${at}`, { method: 'POST', body });
     } finally {
       await ctx.loadStage();
       Object.assign(ink, { isSaving: false, draft: null });
@@ -85,43 +89,41 @@ function widen(local, { copies }, on) {
   return { ...on, start: was.place.start, end: was.place.end, words: was.words };
 }
 
-/** The words that the selected drawing is on where it was picked, with the box of them that is nearest to `points`. */
-function wordsOf(ctx, lines, points) {
-  const { local, doc } = ctx;
-  const el = lines[0].el.closest?.('[data-words]');
+/** The words that the selected drawing is on where it was picked, with the boxes that they have now. */
+function wordsOf({ local, doc }, lines) {
+  const { words: el, from } = lines[0];
   const isIt = ({ drawing, node_id: id, place }) =>
-    drawing === local.ink.picked && id === lines[0].from && place?.part === el.dataset.words;
+    drawing === local.ink.picked && id === from && place?.part === el.dataset.words;
   const mark = el && (local.marks ?? []).find(isIt);
   if (!mark) return null;
-  const { left, right, top, bottom } = boxOf([{ points }]);
-  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-  const far = (one) => Math.abs(one.top + one.height / 2 - y);
-  const [at] = boxesOf(doc, el, mark.place.start, mark.place.end).sort((a, b) => far(a) - far(b));
-  const isBy = at && far(at) <= at.height && x > at.left - at.height && x < at.left + at.width + at.height;
-  return isBy ? { mark, el, at } : null;
+  const boxes = boxesOf(doc, el, mark.place.start, mark.place.end);
+  return boxes.length > 0 ? { mark, el, boxes } : null;
 }
 
-/** What is left of a ring after a part was erased stays on its words for as long as it is by them. */
+/** Several lines, or one in the full view, stay on the words they were on for as long as they are by them. */
 function stayOnWords(ctx, lines, points) {
-  const found = wordsOf(ctx, lines, points);
-  if (!found) return null;
+  const found = wordsOf(ctx, lines);
+  if (!found?.boxes.some((at) => isBy(lines, at))) return null;
   const { mark, el } = found;
   const { part, start, end } = mark.place;
   return putOnWords(ctx, { id: mark.node_id, el, part, start, end, words: mark.words }, points);
 }
 
-/** What lines are on when they are where they are now, for the server. A single ring or line can be on words. */
-function placeFor(ctx, lines) {
+/**
+ * What lines are on when they are where they are now, for the server. A single ring or line can be on words. In the full
+ * view, `frame` is what the drawing is on, and it stays on that.
+ */
+function placeFor(ctx, lines, frame) {
   const { local } = ctx;
   const drawing = local.ink.picked;
   const link = linkOf(local, drawing, lines[0]?.from);
   if (!link) return null;
   const points = lines.flatMap((one) => one.points);
-  const words =
-    lines.length === 1
-      ? placeOnWords(ctx, points, (on) => widen(local, lines[0], on))
-      : stayOnWords(ctx, lines, points);
-  const found = words ?? placePicture(ctx, points);
+  const isOne = lines.length === 1;
+  const same = frame || !isOne ? stayOnWords(ctx, lines, points) : null;
+  const words = same ?? (isOne ? placeOnWords(ctx, points, (on) => widen(local, lines[0], on)) : null);
+  const isHere = words && (!frame || words.target.targetId === link.to_id);
+  const found = isHere ? words : frame ? keepOn(ctx, frame) : placePicture(ctx, points);
   if (!found) return null;
   const { target, kept, on = null } = found;
   const from = link.to_id;
@@ -131,9 +133,9 @@ function placeFor(ctx, lines) {
   return { target, place: { ...place, kept: { ...kept, ...(isFree ? { free: true } : {}) } } };
 }
 
-export function saveLines(ctx, lines, message) {
+export function saveLines(ctx, lines, message, frame = null) {
   const { local } = ctx;
-  const found = placeFor(ctx, lines);
+  const found = placeFor(ctx, lines, frame);
   if (!found) {
     local.ink.draft = null;
     ctx.renderStage();
@@ -148,6 +150,62 @@ export function saveLines(ctx, lines, message) {
   }));
   return save(ctx, { drawing: local.ink.picked, lines: changed, place: found.place }, message);
 }
+
+/**
+ * Adds a line to the selected drawing. `line` is by its place on the screen, and `lines` are the ones there now. Null
+ * when it could not be added.
+ */
+export function addLine(ctx, line, lines, frame) {
+  const { local } = ctx;
+  const drawing = local.ink.picked;
+  const link = linkOf(local, drawing, lines[0].from);
+  const { left, top, width, height } = frame.getBoundingClientRect();
+  const row = rowOf(local, lines[0].id);
+  const isOn = (local.marks ?? []).some((one) => one.drawing === drawing && one.place && one.node_id === link.to_id);
+  let points = line.points.map(([x, y]) => [(x - left) / width, (y - top) / height]);
+  let size = { width: frame.offsetWidth, height: frame.offsetHeight };
+  if (isOn) {
+    const found = wordsOf(ctx, lines);
+    if (!found) {
+      ctx.setStatus('The words of this drawing are not on the screen, so the line was not added.');
+      return null;
+    }
+    size = { width: row.ref_w || 1, height: row.ref_h || 1 };
+    points = unstretch(line.points, found.mark.box ?? [0, 0, 1, 1], size, found.boxes[lines[0].nth] ?? found.boxes[0]);
+  } else if (!keptOf(local.nodes.find((node) => node.id === drawing))) {
+    // From before a drawing kept its shape: it is stretched over what it is on.
+    const at = lines[0].el.closest('svg').getBoundingClientRect();
+    points = line.points.map(([x, y]) => [(x - at.left) / at.width, (y - at.top) / at.height]);
+  }
+  const payload = buildObjectAttachedInkPayload({
+    ...{ targetId: link.to_id, anchorSpace: link.anchor_space, points, size },
+    ...{ rect: { left: 0, top: 0, width: 1, height: 1 }, color: line.color, width: line.width },
+  });
+  return save(ctx, { ...payload, ink_node_id: drawing }, 'Line added.', '/ink/annotate');
+}
+
+/** Points on the screen in the measure that the line is stored in. Its own points stay just as they were. */
+export function backTo(line, points) {
+  const { own: raw } = line;
+  const own = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  const index = new Map(line.points.map((at, i) => [at, i]));
+  return points.map((at) => {
+    if (index.has(at)) return own[index.get(at)];
+    // A new end lies on the line between two of its own points.
+    const i = line.points.findIndex((to, n) => n > 0 && isOnWay(at, line.points[n - 1], to));
+    const [a, b] = [line.points[i - 1], line.points[i]];
+    const part = Math.hypot(at[0] - a[0], at[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [0, 1].map((n) => own[i - 1][n] + (own[i][n] - own[i - 1][n]) * part);
+  });
+}
+const isOnWay = (at, a, b) => {
+  const [one, two, all] = [
+    [at, a],
+    [at, b],
+    [a, b],
+  ].map(([[ax, ay], [bx, by]]) => Math.hypot(ax - bx, ay - by));
+  return one + two - all < 1e-6;
+};
 
 /** Shows lines where they would go, in place of where they are. */
 export function show(ctx, lines) {
@@ -201,12 +259,15 @@ export function drawPickedInk(ctx) {
   // The screen was drawn again before the arrow keys rested.
   if (is && ink.draft && !ink.isHeld) show(ctx, draftNow(ctx));
   else if (is) placeBox(ctx, ink.draft ?? lines);
+  ink.full?.refresh();
   return is;
 }
 
 export function letGoOfInk(ctx) {
   const { ink } = ctx.local;
   if (ink.resting) void settle(ctx);
+  // A drag that is let go of leaves the lines where they were.
+  if (ink.draft && !ink.isSaving) for (const { el } of linesOn(ctx)) el.style.visibility = '';
   Object.assign(ink, { picked: null, isRubbing: false, ...(ink.isSaving ? {} : { draft: null }) });
 }
 

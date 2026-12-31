@@ -1,0 +1,240 @@
+/* The full view of a drawing: what it is on, on dotted paper, as big as needed (#3382). */
+
+.tk-ink-full {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+}
+
+.tk-ink-full > .tk-note-bar {
+  display: flex;
+  align-items: center;
+}
+
+.tk-ink-full-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-ink-full-count {
+  color: var(--tk-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.tk-ink-middle {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.tk-ink-zoom {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+}
+
+.tk-ink-full .is-turned .tk-i {
+  transform: scaleX(-1);
+}
+
+.tk-ink-paper {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.tk-ink-paper:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -3px;
+}
+
+.tk-ink-paper[data-mode='pen'],
+.tk-ink-paper[data-mode='rub'] {
+  cursor: crosshair;
+}
+
+.tk-ink-sheet {
+  position: relative;
+  margin: auto;
+  overflow: hidden;
+  background-image: radial-gradient(color-mix(in srgb, var(--tk-muted) 45%, transparent) 1px, transparent 1.5px);
+}
+
+.tk-ink-layer {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.tk-ink-layer > .tk-tree-host {
+  position: static;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.tk-ink-layer .is-behind {
+  visibility: hidden;
+}
+
+.tk-ink-now {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tk-ink-now polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tk-ink-full .tk-ink-box {
+  pointer-events: none;
+}
+
+.tk-ink-full .tk-ink-corner {
+  pointer-events: auto;
+}
+
+.tk-ink-full [data-mode='pen'] .tk-ink-box,
+.tk-ink-full [data-mode='rub'] .tk-ink-box {
+  display: none;
+}
+
+.tk-ink-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 6px 12px max(6px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.tk-ink-foot [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tk-ink-zoom .tk-cnav-fs,
+.tk-ink-zoom .tk-cnav-info {
+  display: none;
+}
+
+.tk-ink-foot .tk-hl-dot {
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.tk-ink-wide {
+  width: 24px;
+  border-radius: 9px;
+  background: currentColor;
+}
+
+.tk-ink-numbers label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-ink-numbers input {
+  box-sizing: border-box;
+  width: 76px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-ink-foot .tk-ink-only-phone {
+  display: none;
+}
+
+.tk-note-screen.has-ink-full .tk-undo-toast {
+  z-index: 45;
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-ink-full-count {
+    display: none;
+  }
+
+  .tk-ink-foot .tk-ink-only-phone {
+    display: inline-flex;
+  }
+
+  .tk-ink-foot {
+    gap: 2px 4px;
+    padding-inline: 4px;
+  }
+
+  .tk-ink-foot [role='group'] {
+    gap: 0;
+  }
+
+  .tk-ink-zoom .tk-cnav-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .tk-ink-foot .tk-nb {
+    min-width: 42px;
+    padding: 2px;
+  }
+
+  .tk-ink-numbers {
+    display: none !important;
+  }
+
+  .tk-ink-numbers.is-open {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    flex-basis: 100%;
+    gap: 4px 8px;
+    padding: 0 8px;
+  }
+
+  .tk-ink-numbers label {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+  }
+
+  .tk-ink-numbers input {
+    width: 100%;
+  }
+
+  .tk-note-screen.has-ink-full .tk-undo-toast {
+    top: 64px;
+    bottom: auto;
+  }
+}

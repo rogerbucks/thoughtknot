@@ -3,7 +3,9 @@
 import { boxOf, growth, lineAt, moved, rubMore, sized } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
 import { drawingsIn, inkRows } from './note-screen-ink-bar.js';
+import { openFull } from './note-screen-ink-full.js';
 import {
+  backTo,
   draftNow,
   letGoOfInk,
   linesOn,
@@ -29,8 +31,10 @@ const isForMoving = (ev) => /^(?:Arrow\w+|[+=-]|Shift)$/.test(ev.key) && !(ev.al
 
 function onKey(ctx, ev) {
   const { ink } = ctx.local;
-  if (!ink.picked || ink.isHeld || ev.altKey || ev.ctrlKey || ev.metaKey) return false;
+  const isEnter = ev.key === 'Enter';
+  if (!ink.picked || ink.isHeld || ev.altKey || ((ev.ctrlKey || ev.metaKey) && !isEnter)) return false;
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
+  if (isEnter) return (void openFull(ctx), true);
   const by = { '+': 1.1, '=': 1.1, '-': 1 / 1.1 }[ev.key];
   if (dx === undefined && !by) {
     if (ev.key !== 'Delete' && ev.key !== 'Backspace') return false;
@@ -145,29 +149,6 @@ function bindRub(ctx) {
   });
 }
 
-/** Points on the screen in the measure that the line is stored in. Its own points stay just as they were. */
-function backTo(line, points) {
-  const { own: raw } = line;
-  const own = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  const index = new Map(line.points.map((at, i) => [at, i]));
-  return points.map((at) => {
-    if (index.has(at)) return own[index.get(at)];
-    // A new end lies on the line between two of its own points.
-    const i = line.points.findIndex((to, n) => n > 0 && isOn(at, line.points[n - 1], to));
-    const [a, b] = [line.points[i - 1], line.points[i]];
-    const part = Math.hypot(at[0] - a[0], at[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return [0, 1].map((n) => own[i - 1][n] + (own[i][n] - own[i - 1][n]) * part);
-  });
-}
-const isOn = (at, a, b) => {
-  const [one, two, all] = [
-    [at, a],
-    [at, b],
-    [a, b],
-  ].map(([[ax, ay], [bx, by]]) => Math.hypot(ax - bx, ay - by));
-  return one + two - all < 1e-6;
-};
-
 export function bindPickedInk(ctx) {
   const { doc, local, ui, hostEl } = ctx;
   if (!ui.stageBody.addEventListener) return;
@@ -176,7 +157,7 @@ export function bindPickedInk(ctx) {
   box.setAttribute('role', 'group');
   box.setAttribute(
     'aria-label',
-    'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, Delete deletes it.',
+    'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, Delete deletes it, Enter opens its full view.',
   );
   const corner = mk(doc, 'span', 'tk-ink-corner');
   corner.title = 'Drag to make it bigger or smaller';
@@ -220,12 +201,23 @@ export function bindPickedInk(ctx) {
     },
     true,
   );
+  ui.stageBody.addEventListener(
+    'dblclick',
+    (ev) => {
+      if (!local.ink.picked || local.ink.isRubbing) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      void openFull(ctx);
+    },
+    true,
+  );
   // Whatever comes after the arrow keys, such as Undo or opening another note, finds the move saved.
   const settleFirst = () => local.ink.resting && void settle(ctx);
   hostEl.addEventListener?.('pointerdown', settleFirst, true);
   doc.addEventListener?.(
     'keydown',
     (ev) => {
+      if (local.ink.full) return void local.ink.full.onKey(ev);
       if (!isForMoving(ev)) settleFirst();
       const isElsewhere = !hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ev.defaultPrevented;
       const at = doc.activeElement;

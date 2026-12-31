@@ -176,7 +176,7 @@ async function showSaved(ctx) {
 
 /** Nothing moves under the pen: a change of the screen waits until the stroke ends, or the drag of a drawing. */
 export function waitsForPen({ local: { ink } }) {
-  ink.isOwed = ink.isDown || ink.isHeld;
+  ink.isOwed = ink.isDown || ink.isHeld || Boolean(ink.full?.isMoved);
   return ink.isOwed;
 }
 
