@@ -1,12 +1,13 @@
 // HTTP routes for the bin (#3359). An assistant is refused on all of them, so it never learns what the bin holds.
 import path from 'node:path';
 import { foldersWithBackups } from './backup-folders.mjs';
-import { emptyBin, foldersOf, frozenCopiesOfBin, goOnEmptying, removeWaitingFiles } from './core-repo-bin-empty.mjs';
+import { emptyBin, frozenCopiesOfBin, goOnEmptying, removeWaitingFiles } from './core-repo-bin-empty.mjs';
 import { listBin, listNotInAnyNote } from './core-repo-bin-lists.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { putBackNode } from './core-repo-bin.mjs';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
+import { foldersOf } from './stored-files.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 /** The list, with what the user needs to know before emptying it. Files left from last time are tried again. */

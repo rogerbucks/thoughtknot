@@ -22,7 +22,7 @@ import { logRevision, purgeNodes } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { mayRevive, runsByItself } from './sqlite-vault-links.mjs';
-import { SEALED_SUFFIX, isStoredFileRel } from './stored-files.mjs';
+import { SEALED_SUFFIX, foldersOf, isStoredFileRel } from './stored-files.mjs';
 
 /** Files still to remove. Kept with the vault, so that a removal which was cut short is finished the next time. */
 const TO_REMOVE = 'bin_files_to_remove';
@@ -298,13 +298,6 @@ function wasEmptied(db, collection, id) {
 export function staysOut(db, row, { collection, id, source, by = null }) {
   if (row) return Boolean(row.deleted_at) && !mayRevive(source, by);
   return runsByItself(source) && wasEmptied(db, collection, id);
-}
-
-/** Where the files of a vault are. */
-export function foldersOf(studioDb) {
-  const vaultRoot = path.dirname(path.resolve(studioDb.db.name));
-  const zone = studioDb.privacyTier === 'tier1_private' ? 'private' : 'research';
-  return { zoneDir: path.join(vaultRoot, zone), blobsDir: path.join(vaultRoot, 'blobs', zone) };
 }
 
 /** Removes items for good, with everything on them. It is one transaction. Each of `whole` is marked, and goes later. */

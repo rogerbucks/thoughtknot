@@ -126,9 +126,9 @@ test('what the user agreed to about a new table still counts after a value that 
   assert.equal(asked.status, 'changed');
   fx.set(1, 'c_1', 'old', 'c', GROK);
   assert.equal(fx.rows()[0][1], 'b');
-  assert.equal(fx.undo(made).clashes[0].id, asked.clashes[0].id);
+  assert.equal(fx.undo(made).seen, asked.seen);
   fx.set(1, 'c_1', 'b', 'd');
-  assert.notEqual(fx.undo(made).clashes[0].id, asked.clashes[0].id);
+  assert.notEqual(fx.undo(made).seen, asked.seen);
 });
 
 test('a call that changed nothing is no step, and leaves Redo as it was', (t) => {
