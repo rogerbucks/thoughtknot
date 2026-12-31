@@ -1861,7 +1861,11 @@
     return details;
   }
 
-  function openDrawer(collection, rec) {
+  const makeRecord = (col, id, topic) =>
+    TYPE_REG ? TYPE_REG.buildDefaultRecord(col, { id, topic }) : { id, topic, title: 'New ' + col, rev: 1 };
+
+  /** `isNew` is for a record that is not stored yet. */
+  function openDrawer(collection, rec, { isNew = false } = {}) {
     const active = document.activeElement;
     if (el.drawer.hidden && active && (!el.drawer.contains || !el.drawer.contains(active))) {
       lastDrawerOpener = active;
@@ -2033,7 +2037,11 @@
       setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
     };
     const form = forms?.open({
-      name: `record/${collection}/${rec.id}`,
+      // One that is not stored is in no list, so its name has what it takes to make it again.
+      name: isNew
+        ? `new-record/${collection}/${encodeURIComponent(rec.topic ?? '')}/${rec.id}`
+        : `record/${collection}/${rec.id}`,
+      isNew,
       title: String(rec.title || rec.name || rec.question || rec.term || rec.id),
       host: el.insBody,
       fields: bindings,
@@ -2370,6 +2378,13 @@
       state.lens = kind === 'reference' ? 'references' : 'watchers';
       state.lastWorkspaceLens = state.lens;
       return void renderAll();
+    }
+    if (kind === 'new-record') {
+      const [topic, ...rest] = id;
+      openDrawer(collection, makeRecord(collection, rest.join('/'), decodeURIComponent(topic) || state.activeTopic), {
+        isNew: true,
+      });
+      return true;
     }
     const rec = [...getStoreList(collection), ...(state[collection] ?? [])].find((one) => one.id === id.join('/'));
     if (!rec) return false;
@@ -2743,10 +2758,7 @@
           const btn = mk('button', 'mm-icon-btn active', lbl);
           btn.type = 'button';
           btn.onclick = () => {
-            const def = TYPE_REG
-              ? TYPE_REG.buildDefaultRecord(col, { id: uid(col.slice(0, 3)), topic: state.activeTopic })
-              : { id: uid(col.slice(0, 3)), topic: state.activeTopic, title: 'New ' + col, rev: 1 };
-            openDrawer(col, def);
+            openDrawer(col, makeRecord(col, uid(col.slice(0, 3)), state.activeTopic), { isNew: true });
           };
           addRow.appendChild(btn);
         }

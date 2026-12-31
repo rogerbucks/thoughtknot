@@ -176,7 +176,9 @@ export function createReminders({ doc, host, setStatus, now = Date.now, storage 
   const stop = (one) => change(one.vault, { drop: one.id }, say('gone'));
   const openIt = (one) => {
     if (ui?.dialog.open) ui.dialog.close();
-    if (one.vault !== vaultNow()) return host.goTo?.(one.vault);
+    if (one.vault !== vaultNow()) host.goTo?.(one.vault);
+    // The vault was locked meanwhile, for one.
+    if (one.vault !== vaultNow()) return null;
     return one.kind === 'review' ? host.openReview() : host.openNote(one.node_id);
   };
 

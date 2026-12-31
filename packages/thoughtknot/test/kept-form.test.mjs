@@ -538,6 +538,26 @@ test('a record that is gone is not brought back unless the user says so', async 
   assert.deepEqual([page.sent, page.sign()], [['it'], 'saved']);
 });
 
+test('a record that is new is saved at the first press, and what is put back says that it changed', async (t) => {
+  const page = openPage(makeVault(t));
+  await page.keeping.kept.ready('research');
+  const more = { isNew: true, latest: async () => null, save: async () => void page.sent.push('it') };
+  const record = note({ title: 'New asset' }, { name: 'new-record/assets/garden/as-1' });
+  const panel = page.form(record, more);
+  panel.type('title', 'Shed');
+  panel.form.close();
+  const heard = [];
+  const host = page.doc.createElement('div');
+  const control = Object.assign(page.doc.createElement('input'), {
+    value: 'New asset',
+    dispatchEvent: ({ type }) => heard.push(type),
+  });
+  const again = page.keeping.forms.open({ ...more, name: record.name, host, fields: [{ key: 'title', control }] });
+  assert.deepEqual([control.value, heard], ['Shed', ['input', 'change']]);
+  await again.save();
+  assert.deepEqual([page.sent, page.sign()], [['it'], 'saved']);
+});
+
 test('a change without a form, such as a delete, is not called saved when it was refused', async (t) => {
   const page = openPage(makeVault(t));
   const { change, makeSign } = page.keeping;

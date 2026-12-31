@@ -225,6 +225,17 @@ test('a private reminder shows its words only in the private notes, also in a no
   vault = 'private';
   await refresh();
   assert.match(words(), /Clinic visit/);
+
+  // Pressing Open in the other vault goes there and opens it at once.
+  vault = 'research';
+  const opened = [];
+  Object.assign(host, { goTo: (to) => (vault = to), openNote: (id) => opened.push([vault, id]) });
+  await refresh();
+  const all = (el) => [el, ...el.children.flatMap(all)];
+  all(doc.body)
+    .find((el) => el._text === 'Open')
+    .onclick();
+  assert.deepEqual(opened, [['private', 'n']]);
 });
 
 test('only the user and the window of the app can use them', async (t) => {

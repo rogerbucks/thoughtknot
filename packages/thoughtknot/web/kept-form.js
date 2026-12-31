@@ -189,7 +189,8 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       if (isTick(field.control)) field.control.checked = value;
       else field.control.value = value;
       // The preview under it, and anything else that follows the typing.
-      if (globalThis.Event) field.control.dispatchEvent?.(new globalThis.Event('input'));
+      if (!globalThis.Event) return;
+      for (const kind of ['input', 'change']) field.control.dispatchEvent?.(new globalThis.Event(kind));
     };
     const drawNotice = () => {
       notice.textContent = '';
@@ -267,8 +268,8 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
 
     /** The fields that someone else changed since the user started. They get the newer value, beside what was typed. */
     const findClashes = async (isByUser) => {
-      const stored = latest && !isNew ? await latest() : {};
-      if (!stored && !(isByUser && isToldGone)) {
+      const stored = latest ? await latest() : {};
+      if (!stored && !isNew && !(isByUser && isToldGone)) {
         isToldGone = true;
         throw new Error(say('gone'));
       }
