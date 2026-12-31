@@ -24,7 +24,7 @@ const MOST_AT_ONCE = 500;
 /** Loading or undoing a folder is the user's own doing (#3589). */
 const OTHERS = `r.actor_kind <> 'human' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'
   AND NOT (r.actor_kind = 'importer' AND r.actor_id = 'folder-load')
-  AND r.tx_id NOT LIKE 'undo/%' AND r.table_name NOT IN ('steps', 'clashes', 'reviews', 'exports', 'workflow')`;
+  AND r.tx_id NOT LIKE 'undo/%' AND r.table_name NOT IN ('steps', 'clashes', 'reviews', 'exports', 'workflow', 'settings')`;
 const OF_NOTE = `((r.table_name = 'nodes' AND r.record_id = @id)
   OR (r.table_name = 'placements' AND r.record_id IN (SELECT p.id FROM placements p WHERE p.parent_id = @id))
   OR (r.table_name = 'ink_strokes' AND (r.record_id = @id
