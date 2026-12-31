@@ -3365,14 +3365,18 @@
         hostState.privateStatus = { initialised: false, unlocked: false };
         hostState.pendingConfirms = [];
       }
+      window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(hostState.privateStatus.unlocked);
       renderHostBar();
     };
+    window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.lookFirst(refreshHostStatus);
     if (el.hostAuthBtn) {
       el.hostAuthBtn.onclick = async () => {
         if (hostState.signedIn) {
+          await window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.finish(20_000);
           await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
           hostState.signedIn = false;
           hostState.privateStatus = { initialised: false, unlocked: false };
+          window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
           hostState.pendingConfirms = [];
           clearSessionData();
           renderHostBar();
@@ -3403,6 +3407,8 @@
     if (el.hostVaultBtn) {
       el.hostVaultBtn.onclick = async () => {
         if (hostState.privateStatus.unlocked) {
+          // A recording is stored first, or stays in the page to send again.
+          await window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.finish(20_000, { isPrivate: true });
           await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
           setStatus('Private vault locked (key and in-memory search index cleared).');
           await refreshHostStatus();

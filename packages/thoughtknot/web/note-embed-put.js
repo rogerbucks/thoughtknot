@@ -99,8 +99,8 @@ const changeLine = (ctx, line, change, message) =>
 export const showAs = (ctx, line, as) => changeLine(ctx, line, { as }, say('changed'));
 
 /** Keeps a place at what it shows now. On one that is frozen already, that is an update. */
-export const freezePlace = async (ctx, line) =>
-  changeLine(ctx, line, { kept: await freeze(ctx, line.id) }, say(line.kept ? 'updated' : 'frozen'));
+export const freezePlace = async (ctx, line, seen = null) =>
+  changeLine(ctx, line, { kept: await freeze(ctx, line.id, seen) }, say(line.kept ? 'updated' : 'frozen'));
 
 export const followAgain = (ctx, line) => changeLine(ctx, line, { kept: null }, say('follows'));
 
