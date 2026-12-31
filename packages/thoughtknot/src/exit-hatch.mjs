@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { endEmptying } from './core-repo-bin-empty.mjs';
 import { readLines, sumOfFile, writeLines } from './bundle-lines.mjs';
 import { linesOfData, loadData } from './core-data-bundle.mjs';
 import { rebuildOldTables } from './core-data-store.mjs';
@@ -75,6 +76,7 @@ export function exportCanonicalBundle(studioDb, outDir, { blobStore = null, key 
   if (key && blobStore) throw new Refusal('schema', 'A bundle with a key holds no stored files.');
   assertWholeSchemaKnown(studioDb.db);
   if (!studioDb.db.readonly) rebuildOldTables(studioDb.db);
+  endEmptying(studioDb);
   // One moment for all files, also when another program saves something in between.
   return studioDb.db.transaction(() => writeBundle(studioDb, outDir, blobStore, key)).deferred();
 }

@@ -278,6 +278,31 @@ test('private notes that were not closed cleanly are a problem at once, and the 
   assert.match(problems.join(), /private notes, which were not closed cleanly/);
 });
 
+test('private notes that are open now are no problem for a week, and also without any copy one after that', (t) => {
+  const { app, env, vaultRoot, b, rootOf } = threeSpaces(t);
+  fs.mkdirSync(path.join(vaultRoot, 'private'), { recursive: true });
+  const roots = [vaultRoot, rootOf(b)];
+  const keys = roots.map((root) => path.join(root, 'private', '.vault-key.json'));
+  fs.copyFileSync(keys[1], keys[0]);
+  for (const root of roots) {
+    fs.appendFileSync(path.join(root, 'private.sqlite'), '');
+    fs.writeFileSync(path.join(root, 'private.sqlite-wal'), 'open now');
+  }
+  const problems = () => {
+    const args = [CLI, '--once', '--vault', vaultRoot, '--config-dir', app.configDir, '--json'];
+    assert.equal(spawnSync(process.execPath, args, { env, encoding: 'utf8' }).status, 1);
+    const dir = path.join(app.configDir, 'problems');
+    const names = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+    return names.map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join();
+  };
+  assert.equal(problems(), '');
+  const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+  for (const key of keys) fs.utimesSync(key, old, old);
+  const found = problems();
+  assert.match(found, /private notes, which was not possible for a week/);
+  assert.match(found, /backing up a workspace/);
+});
+
 test('research notes that are gone, or a problem with a workspace, are for the problem log', (t) => {
   const { app, env, vaultRoot, a, rootOf } = threeSpaces(t);
   const job = () => {

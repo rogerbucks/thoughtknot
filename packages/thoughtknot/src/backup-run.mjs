@@ -3,6 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertRoom, pruneTierSnapshots } from './backup-plan.mjs';
+import { isEmptying } from './core-data-empty.mjs';
+import { endEmptying } from './core-repo-bin-empty.mjs';
 import { isPrivateKeyMissing } from './crypto-vault.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
@@ -50,6 +52,19 @@ export function whyNoPrivateCopy(vaultRoot) {
   return fs.existsSync(dbPath) ? null : { skipped: true, reason: 'private.sqlite not found' };
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Whether it is no problem yet that there is no new copy: the private notes are open now, and their newest copy is not a
+ * week old. Without any copy, the week starts when their key file was last written.
+ */
+export function canWait(vaultRoot, { notCopied, notClosed }, newestAt, now = new Date()) {
+  if (!notCopied || notClosed) return false;
+  const key = fs.statSync(path.join(vaultRoot, 'private', '.vault-key.json'), { throwIfNoEntry: false });
+  const since = newestAt ? Date.parse(newestAt) : (key?.mtimeMs ?? 0);
+  return now.getTime() - since <= WEEK_MS;
+}
+
 /**
  * Copies the locked private notes with `copy`, which returns the new folder. Nothing stops the user from unlocking them
  * meanwhile, so a copy that they changed under is thrown away. Returns why there is no copy, or null.
@@ -73,6 +88,23 @@ const sizesOf = (manifest) => ({
   blobCount: Object.keys(manifest.blob_files || {}).length,
   storedFileCount: Object.keys(manifest.stored_files || {}).length,
 });
+
+/**
+ * What the user removed for good and the app hadn't cleared yet must not be in a copy. This connection updates no format.
+ * When another program has the vault, the copy is made all the same: it still says what is to be cleared, so an app that
+ * opens it does that.
+ */
+function finishRemoving(researchDb) {
+  if (!isEmptying(researchDb.db)) return;
+  const own = researchDb.openAnother({ readonly: false });
+  try {
+    endEmptying(own);
+  } catch (err) {
+    if (!/^SQLITE_(?:BUSY|LOCKED)/.test(String(err?.code))) throw err;
+  } finally {
+    own.close();
+  }
+}
 
 /** Runs one dual-tier encrypted backup pass across research.sqlite (read-only) and private.sqlite with retention pruning. */
 export function runDualTierBackup({
@@ -114,6 +146,7 @@ export function runDualTierBackup({
     const kp = keyProvider || createResearchKeyProvider({ env });
     const db = openResearchDb({ dbPath: researchPath, keyProvider: kp, readonly: true });
     try {
+      finishRemoving(db);
       checkSpace(db);
       const code = db.meta()[CODE_KEY];
       about = code ? { code, files: [] } : null;

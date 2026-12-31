@@ -1,7 +1,6 @@
 // Who is calling /mcp/external, and what answers them. While there is no list of workspaces, a token goes to today's notes
 // as before. With one, each message goes through the door of the workspaces (space-router.mjs), and the sealed list says
 // which workspace a token is for.
-import { jobOfType } from './ai-tool-jobs.mjs';
 import { createScopedCoordinatorView, createScopedStoreView } from './external-views.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
@@ -88,15 +87,16 @@ function findOutside(list, secret, externalTokens, options) {
   const own = findConnection(list, secret);
   if (own) {
     if (own.kind !== 'token') return null;
-    return { ...own, scope: scopeOf(own), mark: JSON.stringify([own.secretHash, own.scope]) };
+    return {
+      ...own,
+      scope: scopeOf(own),
+      mark: JSON.stringify([own.secretHash, own.scope, own.level, own.jobs, own.spaces]),
+    };
   }
   const line = list.connections.find((one) => one.kind === 'outside' && one.isOn);
   const old = line && oldToken(externalTokens, secret, options);
   return old ? { ...line, ...old, mayPropose: line.before.includes(old.mark) } : null;
 }
-
-/** A token's own limits already keep finance out, so there is nothing to leave out of its answers. */
-const leavesOut = (scope) => (scope.collectionList.every((type) => jobOfType(type) === 'research') ? ['finance'] : []);
 
 function callerInSpaces(ctx, secret) {
   const { spaces, externalTokens, externalMcpHandlers: cache, externalAuditWriter: auditWriter, problems } = ctx;
@@ -123,10 +123,7 @@ function callerInSpaces(ctx, secret) {
       spaces.run(entry.code, ({ vaultRoot, store, coordinator }) => {
         const open = { vaultRoot, store, coordinator, auditWriter, problems };
         const handler = getOrCreateScopedHandler(cache, connection, open);
-        return fn({
-          handleRequest: handler.handleRequest,
-          canLeaveOut: handler.canLeaveOut ?? leavesOut(connection.scope),
-        });
+        return fn(handler);
       }),
   });
   return {

@@ -1,4 +1,5 @@
 // What is in the bin, and what is in no note (#3359). Only the user can see either.
+import { isEmptying, isGoing, partsInBin } from './core-data-empty.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { DELETED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
 
@@ -10,7 +11,7 @@ const LOST_PLACES = `SELECT json_extract(diff_json, '$.child_id') FROM revisions
   WHERE table_name = 'placements' AND op = 'purge' AND json_extract(diff_json, '$.child_id') IS NOT NULL`;
 
 /** Every item in the bin with the deletion that put it there, newest first. A drawing that went with its note is not one. */
-export function itemsInBin(db) {
+export function itemsInBin(db, { isAll = false } = {}) {
   return db
     .prepare(
       'SELECT id, title, kind, role, topic, deleted_at FROM nodes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id',
@@ -18,7 +19,7 @@ export function itemsInBin(db) {
     .all()
     .map((node) => ({ node, last: lastRevision(db, 'nodes', node.id) }))
     .filter(({ node, last }) => {
-      if (last?.source === 'vault_sync') return false;
+      if (last?.source === 'vault_sync' || (!isAll && isGoing(db, node.id))) return false;
       return !last?.tx_id.startsWith(DELETED) || isEntryOf(last, node.id);
     });
 }
@@ -45,7 +46,8 @@ export function listBin(studioDb, { limit = 200 } = {}) {
     const held = places.filter((p) => p.parent_id === node.id).length;
     return { ...node, complete, was_in, held, deleted_by: byWhom(last) };
   });
-  return { count: rows.length, items, as_at };
+  // The rows and columns that were removed from data tables. They go with the rest, and come back by `/data`.
+  return { count: rows.length, items, parts: partsInBin(db), emptying: isEmptying(db), as_at };
 }
 
 /** Live items that were once inside a note and now are in none. A note made at the top level is not one of them. */

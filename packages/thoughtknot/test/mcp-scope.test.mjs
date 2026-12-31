@@ -1101,6 +1101,7 @@ test('each route is open or closed to assistants by choice', () => {
   const closed = [
     'api',
     'bin',
+    'data',
     'checks',
     'groups',
     'reminders',
