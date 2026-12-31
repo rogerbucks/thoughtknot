@@ -1,5 +1,6 @@
 // Requirements: container_layouts
 // The picker of layouts, and the board (#3488).
+import { optionsOf } from '../web/note-options.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { layoutName, suggest } from '../web/layout-picker.js';
@@ -82,6 +83,42 @@ test('letting go in a lane sets the field, also in an empty one, and Undo puts i
   await fx.pressKey('z');
   await rest();
   assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
+});
+
+test('a board keeps its lanes once it was used, also with another field and after a value is cleared elsewhere', async (t) => {
+  const fx = await openBoard(t);
+  const { field } = await post(fx, '/fields', { name: 'Urgency', kind: 'choice', choices: [{ name: 'High' }] });
+  const set = (id, value) =>
+    post(fx, '/fields/values', {
+      changes: [{ node_id: id, expected_rev: fx.repo.getNode(id).rev, set: value }],
+    });
+  await set('seeds', { [field.id]: field.choices[0].id });
+  await fx.ws.load();
+  await rest();
+  await fx.drag('gate', fx.lane('Doing'));
+  await set('gate', { [fx.stage.id]: null });
+  fx.ws.inner().local.blankFields.clear();
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual(
+    fx.lanes().map(([name]) => name),
+    ['To do', 'Doing', 'Done', 'No Stage'],
+  );
+});
+
+test('other lanes that are chosen take the place of the kept ones, and Automatic finds them again', async (t) => {
+  const fx = await openBoard(t);
+  const kept = () => optionsOf(fx.ws.inner(), 'jobs').lanes;
+  await fx.drag('gate', fx.lane('Doing'));
+  assert.equal(kept(), fx.stage.id);
+  await fx.press('chip-group');
+  await fx.press('group-by-tags');
+  await rest();
+  assert.deepEqual(fx.lanes(), [['No tags', 'gate,seeds']], 'not the lanes that were kept');
+  await fx.press('group-none');
+  await rest();
+  assert.equal(fx.lanes().length, 4);
+  assert.equal(kept(), null);
 });
 
 test('an item that is put down in its own lane stays, also when the board is inside another note', async (t) => {
@@ -185,7 +222,7 @@ const type = (fx, words, key = null) => {
 test('the picker knows other words, and Enter takes the first', async (t) => {
   const fx = await openRealScreen(t, 'jobs');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 8);
+  assert.equal(tiles(fx, 'layout-').length, 10);
   type(fx, 'kanban');
   assert.deepEqual(tiles(fx, 'layout-'), ['board']);
   type(fx, 'zebra');
@@ -198,7 +235,7 @@ test('the picker knows other words, and Enter takes the first', async (t) => {
   assert.deepEqual(tiles(fx, 'layout-'), ['table', 'chart']);
   await fx.press('layout');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 8, 'it opens with all of them again');
+  assert.equal(tiles(fx, 'layout-').length, 10, 'it opens with all of them again');
 });
 
 test('the layouts that suit the items come first, with the reason', () => {
@@ -209,6 +246,14 @@ test('the layouts that suit the items come first, with the reason', () => {
   const costs = [1, 2, 3].map((Cost) => ({ Cost }));
   assert.deepEqual(suggest(ctx([field('Cost', 'money')]), items(costs)), [['table', 'amounts'], ['chart', 'amounts']]); // prettier-ignore
   assert.deepEqual(suggest(ctx([field('Cost', 'money')]), items(costs.slice(1))), []);
+  const dated = [{ Due: '2027-01-02' }, { Due: '2027-01-03' }, { Due: '2027-01-04' }];
+  assert.deepEqual(suggest(ctx([field('Due', 'date')]), items(dated)), [['calendar', 'dates']]);
+  assert.deepEqual(suggest(ctx([field('Due', 'date')]), items(dated.slice(1))), []);
+  const lasting = dated.map((one) => ({ ...one, Takes: 2 }));
+  assert.deepEqual(suggest(ctx([field('Due', 'date'), field('Takes', 'duration')]), items(lasting)), [
+    ['calendar', 'dates'],
+    ['schedule', 'start and end'],
+  ]);
   assert.deepEqual(suggest(ctx([]), items([{}, {}], ['todo'])), [['board', 'things to do']]);
   const edges = [[0, 1], [1, 2], [2, 0]].map(([a, b]) => ({ from_id: `n${a}`, to_id: `n${b}` })); // prettier-ignore
   assert.deepEqual(suggest(ctx([], edges), items([{}, {}, {}])), [['spatial', 'links']]);

@@ -2,14 +2,13 @@
 // reversible field diffs, safe declarative query validation, and hybrid datasets DDL.
 
 import crypto from 'node:crypto';
+import { DATASET_COLUMN_TYPES, DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { getQueryableFieldKeys } from './type-registry.mjs';
 
 const UTC_Z_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 const HEX64_RE = /^[a-f0-9]{64}$/;
-export const DATASET_TABLE_RE = /^ds_[a-z0-9_]{1,48}$/;
-const VALID_COL_TYPES = new Set(['TEXT', 'INTEGER', 'REAL', 'BLOB', 'NUMERIC']);
 const MAX_QUERY_LIMIT = 1000;
 const SAFE_QUERY_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
 
@@ -294,7 +293,7 @@ export function buildDatasetSchema(tableName, rawColumns) {
     if (typeof header !== 'string' || !header.trim()) {
       throw new Refusal('schema', `Dataset column ${idx + 1} must have a non-empty header.`);
     }
-    if (!VALID_COL_TYPES.has(rawType)) {
+    if (!DATASET_COLUMN_TYPES.has(rawType)) {
       throw new Refusal('schema', `Unsupported SQLite column type: ${rawType}`);
     }
     return { col: `c_${idx + 1}`, header: header.trim(), type: rawType };
@@ -348,8 +347,7 @@ export function insertDatasetRows(
   assertUtcZ(now, 'now');
   const reg = studioDb.db.prepare('SELECT * FROM datasets WHERE dataset_id = ?').get(datasetId);
   if (!reg) throw new Refusal('not_found', `Dataset not found: ${datasetId}`);
-  if (!DATASET_TABLE_RE.test(reg.table_name)) throw new Refusal('schema', `Unsafe dataset table: ${reg.table_name}`);
-  const cols = JSON.parse(reg.columns_json);
+  const cols = readDatasetColumns(reg);
   const colNames = cols.map((c) => c.col);
   const placeholders = colNames.map(() => '?').join(', ');
   const txId = crypto.randomUUID();
@@ -358,8 +356,8 @@ export function insertDatasetRows(
     const stmt = db.prepare(`INSERT INTO ${reg.table_name} (${colNames.join(', ')}) VALUES (${placeholders})`);
     const rowIds = [];
     for (const row of rows) {
-      const vals = cols.map((c) => {
-        if (Array.isArray(row)) return row[Number(c.col.slice(2)) - 1] ?? null;
+      const vals = cols.map((c, i) => {
+        if (Array.isArray(row)) return row[i] ?? null;
         return row[c.col] !== undefined ? row[c.col] : (row[c.header] ?? null);
       });
       const info = stmt.run(...vals);
