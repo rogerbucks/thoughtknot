@@ -12,6 +12,7 @@ import {
   stillSays,
   writeReason,
 } from './note-reasons.js';
+import { whoMade } from './note-history.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { plainWords } from './note-words.js';
@@ -21,6 +22,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('reasonsView', {
   title: 'How we got here',
   add: 'Add a reason',
+  by: 'Who wrote this: {who}',
   all: 'All of this note',
   beside: 'Beside',
   change: 'Edit',
@@ -30,6 +32,7 @@ const say = wordsFor('reasonsView', {
   inside: 'Inside',
   more: 'More',
   none: 'Off',
+  notKnown: 'It is not known who wrote this.',
   remove: 'Take out',
   show: 'Show in the note',
   together: 'Scroll together',
@@ -108,6 +111,40 @@ const nameOf = (ctx, { one, node }) => {
   return node.id === ctx.local.activeContainerId ? say('all') : node.title || say('untitled');
 };
 
+/** Says who wrote a reason, unless it was the user. `writer` comes from the change log, and never from the reason. */
+export function writerLine(doc, writer) {
+  if (!writer || writer.by === 'me') return null;
+  const words = writer.by === 'unknown' ? say('notKnown') : say('by', { who: whoMade(writer) });
+  return mk(doc, 'p', 'tk-nm-note', words);
+}
+
+const MOST_AT_ONCE = 100;
+const writersKey = (ctx, node) => `${ctx.coreBase()} ${node.id} ${node.rev}`;
+/** Undefined until the answer is in. */
+const writerOf = (ctx, { one, node }) => {
+  const known = ctx.local.why.writers.get(writersKey(ctx, node));
+  return known && (known[one.id] ?? { by: 'unknown' });
+};
+
+/** Asks who wrote the reasons on the screen, once for each version of a note, and draws them again with the answer. */
+async function askWriters(ctx) {
+  const { writers, pairs } = ctx.local.why;
+  const nodes = [...new Map(pairs.map(({ node }) => [writersKey(ctx, node), node]))].filter(
+    ([key]) => !writers.has(key),
+  );
+  if (nodes.length === 0) return;
+  for (const [key] of nodes) writers.set(key, null);
+  const base = ctx.coreBase();
+  for (let i = 0; i < nodes.length; i += MOST_AT_ONCE) {
+    const part = nodes.slice(i, i + MOST_AT_ONCE);
+    const ids = part.map(([, { id }]) => encodeURIComponent(id)).join(',');
+    // Without an answer it says that it is not known, because no name would mean that the user wrote it.
+    const { writers: found = {} } = await ctx.api(`${base}/reasons?notes=${ids}`).catch(() => ({}));
+    for (const [key, { id }] of part) writers.set(key, found[id] ?? {});
+  }
+  if (base === ctx.coreBase()) draw(ctx);
+}
+
 /** What only the user can do with a reason. */
 function drawActs(ctx, { one, node }) {
   const { doc, screen } = ctx;
@@ -160,6 +197,7 @@ function drawOne(ctx, it, { isLevel = false } = {}) {
     box.append(go);
   }
   if (it.isGone) box.append(mk(doc, 'p', 'tk-nm-note', say('gone')));
+  box.append(...[writerLine(doc, writerOf(ctx, it))].filter(Boolean));
   drawParts(ctx, box, it);
   return box;
 }
@@ -221,7 +259,10 @@ function setWhere(ctx, where) {
 function drawSide(ctx) {
   const { doc, ui, local } = ctx;
   const { pairs } = local.why;
-  const sign = JSON.stringify([pairs.map((it) => [it.one, it.isGone, nameOf(ctx, it)]), local.activeContainerId]);
+  const sign = JSON.stringify([
+    pairs.map((it) => [it.one, it.isGone, nameOf(ctx, it), writerOf(ctx, it)]),
+    local.activeContainerId,
+  ]);
   const [lists] = [...ui.reasons.children].slice(1);
   if (local.why.sign === sign && lists) {
     pairs.forEach((it, i) => (it.box = lists.children[i]));
@@ -321,6 +362,7 @@ function draw(ctx) {
   for (const old of ui.treeHost.querySelectorAll?.('.tk-why') ?? []) old.remove();
   const where = placeNow(ctx);
   local.why.pairs = where === 'none' || ctx.show?.isOn() ? [] : findAll(ctx);
+  void askWriters(ctx);
   const isBeside = where === 'beside' && local.why.pairs.length > 0;
   ui.reasons.hidden = !isBeside;
   hostEl.classList?.toggle('has-reasons', isBeside);
@@ -350,7 +392,7 @@ export function bindReasons(ctx, add) {
   ui.reasons.setAttribute('role', 'complementary');
   ui.reasons.setAttribute('aria-label', say('title'));
   ui.reasons.tabIndex = 0;
-  local.why = { pairs: [], open: new Set(), kept: new Map(), sign: null, moved: null, pressed: 0 };
+  local.why = { pairs: [], open: new Set(), kept: new Map(), writers: new Map(), sign: null, moved: null, pressed: 0 };
   ctx.drawReasons = () => draw(ctx);
   ui.scroll.addEventListener?.('scroll', () => follow(ctx, ui.scroll, ui.reasons, ['el', 'box']), { passive: true });
   ui.reasons.addEventListener?.('scroll', () => follow(ctx, ui.reasons, ui.scroll, ['box', 'el']), { passive: true });

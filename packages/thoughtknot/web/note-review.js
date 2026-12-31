@@ -4,6 +4,7 @@
 import { renderMarkdownBody } from './markdown-body.js';
 import { drawParts, focusKey, openHistory, whoMade } from './note-history.js';
 import { canLink, copyLink, reviewSpot } from './note-link.js';
+import { writerLine } from './note-reasons-view.js';
 import { nameOfPart, reasonsFor } from './note-reasons.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { go, refresh } from './note-screen-undo.js';
@@ -57,7 +58,7 @@ const say = wordsFor('review', {
 const post = (ctx, at, body) => ctx.userApi()(`${ctx.coreBase()}/review/${at}`, { method: 'POST', body });
 const DECIDES = new Set(['review-keep', 'review-undo', 'review-other']);
 /** More than this would hide the change itself. */
-const MOST_KNOWN = 4;
+const MOST_KNOWN = 6;
 const given = ({ id, seen }) => ({ id, seen });
 
 function tell(ctx, message, onUndo = null) {
@@ -181,8 +182,10 @@ export function drawKnown(ctx, one) {
   const { doc } = ctx;
   // The note may not be on the screen, so its reasons come with the change.
   const node = { id: one.note.id, content_json: { reasons: one.note.reasons ?? {} } };
-  const lines = reasonsFor(node, one.parts ?? []).flatMap((reason) =>
-    ['why', 'from']
+  const by = ({ id }) => writerLine(doc, one.note.writers?.[id] ?? { by: 'unknown' });
+  const lines = reasonsFor(node, one.parts ?? []).flatMap((reason) => [
+    ...[by(reason)].filter(Boolean),
+    ...['why', 'from']
       .filter((part) => reason[part])
       .map((part) => {
         const line = mk(doc, 'div', 'tk-rev-known');
@@ -192,7 +195,7 @@ export function drawKnown(ctx, one) {
         );
         return line;
       }),
-  );
+  ]);
   return lines.slice(0, MOST_KNOWN);
 }
 

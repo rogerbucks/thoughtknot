@@ -122,6 +122,45 @@ test('nothing of a reason goes in the box where words are typed', async (t) => {
   assert.doesNotMatch(fx.words(box), /Why/);
 });
 
+test('a reason says who wrote it, from the change log and not from the reason', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.hostEl.clientWidth = 1200;
+  const set = (reasons, how) =>
+    writingAs(how, () =>
+      fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: 'Prune.', reasons } }, how.ctx),
+    );
+  const me = { kind: 'owner', ctx: { actorKind: 'human' } };
+  const sara = { kind: 'assistant', name: 'Sara', ctx: ai };
+  const mine = { why: 'It is my rule' };
+  const hers = { why: 'I read it', by: 'me', who: 'You' };
+  set({ mine }, me);
+  set({ mine, hers }, sara);
+  const ask = async () => (await fx.api('/api/core/research/reasons?notes=diary')).writers.diary;
+  const said = { mine: { by: 'me', who: null }, hers: { by: 'assistant', who: 'Sara' } };
+  assert.deepEqual(await ask(), said);
+  // The user takes it out and puts it back, and the assistant does that with the user's.
+  set({ mine }, me);
+  set({ hers }, sara);
+  set({ mine, hers }, me);
+  assert.deepEqual(await ask(), said);
+  await fx.ws.load();
+  await wait(100);
+  const boxes = fx.all().filter((el) => el.classList.contains('tk-why-one')).map(fx.words); // prettier-ignore
+  assert.match(
+    boxes.find((text) => text.includes('I read it')),
+    /Who wrote this: Sara \(an assistant\)/,
+  );
+  assert.doesNotMatch(
+    boxes.find((text) => text.includes('my rule')),
+    /wrote this/,
+  );
+  // Once the user changes it, it is theirs.
+  set({ mine, hers: { why: 'I checked it' } }, me);
+  assert.equal((await ask()).hers.by, 'me');
+  fx.db.db.exec("DELETE FROM revisions WHERE table_name = 'nodes'");
+  assert.equal((await ask()).mine.by, 'unknown');
+});
+
 test('two notes with a reason of the same id each open their own', async (t) => {
   const fx = await open(t);
   fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, {
