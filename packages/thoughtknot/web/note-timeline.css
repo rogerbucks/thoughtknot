@@ -671,7 +671,7 @@
   }
 
   .tk-note-screen .tk-tl-head .tk-tl-wide,
-  .tk-tl-head .tk-nb-text {
+  .tk-tl-head :not([data-k='tl-play-all']) > .tk-nb-text {
     display: none;
   }
 
@@ -786,6 +786,34 @@
 
 .tk-tl-effect.is-off {
   opacity: 0.45;
+}
+
+/* A group's own timeline: one bar with a line between its rounds, or a mark when it waits for a click. */
+.tk-tl-effect.is-clip {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--tk-brand) 10%, var(--tk-card));
+}
+
+.tk-tl-effect.is-mark {
+  border-radius: 999px;
+}
+
+.tk-tl-round {
+  position: absolute;
+  inset-block: 0;
+  border-inline-start: 1px dashed var(--tk-brand);
+  pointer-events: none;
+}
+
+.tk-tl-of {
+  flex: 0 1 auto;
+  min-width: 3em;
+  max-width: 14em;
+  margin-inline-end: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
 }
 
 /* While "Move it" is on, the chosen item follows the pointer, and a finger on it doesn't scroll the page. */

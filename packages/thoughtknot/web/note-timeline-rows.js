@@ -3,6 +3,7 @@
 
 import { mk } from './note-screen-menus.js';
 import { renderInnerRow, renderSoundRow } from './note-timeline-clips.js';
+import { renderClip } from './note-group-clock.js';
 import { dayTicks, renderDayRows } from './note-timeline-dates.js';
 import { effectsIn, endOf, lengthOf } from './note-timeline-data.js';
 import {
@@ -202,14 +203,15 @@ function renderDot(ctx, tl, { effect, cue, lane, span, title }) {
 
 /** The items in the order they are on the page, and then the ones that are not on it. */
 function targetsOf(ctx, effects) {
-  const all = [...(ctx.ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].map((el) => el.dataset.nodeId);
+  const here = [...(ctx.ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].map((el) => el.dataset.nodeId);
   // A group is with the first of what is in it.
-  const { groups } = ctx.timeline.data;
+  const { groups, clips } = ctx.timeline.data;
   const place = (id) => {
-    const at = (groups.get(id)?.of ?? [id]).map((one) => all.indexOf(one)).filter((n) => n >= 0);
+    const at = (groups.get(id)?.of ?? [id]).map((one) => here.indexOf(one)).filter((n) => n >= 0);
     return at.length > 0 ? Math.min(...at) - (groups.has(id) ? 0.5 : 0) : Infinity;
   };
-  return [...new Set(effects.map((e) => e.target))].sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)));
+  const all = [...effects.map((e) => e.target), ...clips.map((one) => one.id)];
+  return [...new Set(all)].sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)));
 }
 
 function renderItem(ctx, tl, { id, effects, span }) {
@@ -223,10 +225,14 @@ function renderItem(ctx, tl, { id, effects, span }) {
   name.onclick = () => choose(ctx, id);
   const line = mk(doc, 'div', 'tk-tl-line');
   const lanes = lanesOf(effects);
-  line.style.height = `${(Math.max(...lanes) + 1) * LANE}px`;
+  // The group's own timeline is one bar, under what is done to the group itself.
+  const clip = tl.data.clips.find((one) => one.id === id);
+  const own = Math.max(-1, ...lanes) + 1;
+  line.style.height = `${(clip ? own + 1 : own) * LANE}px`;
   for (const [i, effect] of effects.entries()) {
     line.append(...renderBar(ctx, tl, effect, { lane: lanes[i], span, title }));
   }
+  if (clip) line.append(renderClip(ctx, tl, clip, { lane: own, span, title }));
   row.append(name, line);
   return row;
 }
@@ -246,7 +252,7 @@ export function renderRows(ctx, tl) {
     for (const sound of tl.data.sounds) box.append(renderSoundRow(ctx, tl, sound, span));
     const inner = (tl.data.inner ?? []).filter((one) => one.how !== 'press');
     for (const one of inner) box.append(renderInnerRow(ctx, tl, one, span));
-    if (effects.length + tl.data.sounds.length + inner.length === 0)
+    if (effects.length + tl.data.clips.length + tl.data.sounds.length + inner.length === 0)
       box.append(mk(doc, 'p', 'tk-tl-hint', say('nothingHappensYet')));
   }
   const rail = mk(doc, 'div', 'tk-tl-rail');

@@ -82,8 +82,12 @@ const PLAIN = Object.freeze(
 );
 
 /** Whether a picture is flipped to its side, and upside down. */
-const flippedOf = (el) =>
-  (el.ownerDocument.defaultView?.getComputedStyle?.(el).scale ?? '').split(' ').map((n) => Number.parseFloat(n) < 0);
+export function flippedOf(el) {
+  const said = el.ownerDocument.defaultView?.getComputedStyle?.(el).scale ?? '';
+  // One number is for both.
+  const [x, y = x] = said.split(' ').map((n) => Number.parseFloat(n) < 0);
+  return [x, y];
+}
 
 /** What to do with the box and the words of one item. */
 function lookOf(el, plan, ms, { least, words }) {

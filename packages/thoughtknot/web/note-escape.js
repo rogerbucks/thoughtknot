@@ -13,6 +13,8 @@ function endInnermost(ctx) {
   if (ctx.inkController?.dropStroke()) return true;
   if (isDrawing(ctx) || ink.isRubbing || ink.isAdding) return (stopDrawing(ctx), true);
   if (!ctx.local.timelineOpen || !ctx.timeline?.data) return false;
+  // From the timeline of a group, back to that of the note first.
+  if (ctx.timeline.open) return (ctx.timeline.toMain(), true);
   void openTimeline(ctx, false);
   return true;
 }
