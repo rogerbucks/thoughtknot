@@ -14,6 +14,8 @@ const PLAIN = new Set(['code', 'table', 'embed']);
 const say = wordsFor('slash', {
   todo: 'To-do',
   todoHint: 'can be ticked',
+  // Other words that find it, with spaces between them.
+  todoAlso: 'todo task tick checkbox',
   heading: 'Heading',
   list: 'List',
   steps: 'Numbered list',
@@ -58,6 +60,7 @@ export function createSlash(ctx, box, noteId) {
     key: `slash-${kind}`,
     label: say(kind),
     hint: kind === 'todo' ? say('todoHint') : null,
+    also: kind === 'todo' ? say('todoAlso') : '',
     iconName: kind,
     run: turnInto(kind),
   });
