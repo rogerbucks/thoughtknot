@@ -5,6 +5,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { renderExpander } from '../web/container-render-views.js';
+import { watchBar } from '../web/note-screen-item.js';
 import { draw, splitSign } from '../web/plain-signs.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
@@ -306,6 +308,12 @@ test('the view puts words beside pictures only, and takes them away again', () =
   assert.deepEqual([zoom.words, icon.words], ['', '']);
 });
 
+test('the button that folds a note gets no words, because the name of the note is beside it', () => {
+  const button = renderExpander(makeFakeDoc(), { node: { id: 'beds', title: 'Garden beds' }, isShut: false });
+  assert.equal(button.dataset.tkNoWords, '');
+  assert.match(read('ui-access.js'), /closest\('svg, \[data-tk-no-words\]'\)/);
+});
+
 const light = (hex) => {
   const [r, g, b] = [1, 3, 5]
     .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -343,10 +351,15 @@ test('in the view, every theme has 7:1 for words and 4.5:1 for edges', () => {
   }
 });
 
-test('in every theme, the tabs of a note can be read, open or not', () => {
+test('in every theme, tabs, the open screen and the hint in an empty box can be read', () => {
   const tabs = /\.tk-tab-btn \{[\s\S]*?\.tk-tab-badge \{[\s\S]*?\n\}/.exec(read('stage2.css'))[0];
-  const pairs = [...tabs.matchAll(/background: var\(--tk-([\w-]+)\);[^}]*?\n {2}color: var\(--tk-([\w-]+)\);/g)];
-  assert.equal(pairs.length, 3, 'a tab, the open one, and how many were found');
+  const screen = /\.tool\.active \{[\s\S]*?\n\}/.exec(read('styles.css'))[0];
+  const pairs = [
+    ...(tabs + screen).matchAll(/background: var\(--tk-([\w-]+)\);[^}]*?\n {2}color: var\(--tk-([\w-]+)\);/g),
+  ];
+  assert.equal(pairs.length, 4, 'a tab, the open one, how many were found, and the open screen');
+  assert.match(read('ui-access.css'), /\n::placeholder \{\s*color: var\(--tk-muted\);\s*opacity: 1;/);
+  for (const back of ['base', 'card', 'well']) pairs.push(['', back, 'muted']);
   const css = read('mission-theme.css');
   const usual = colours(/:root \{[\s\S]*?\n\}/.exec(css)[0]);
   const themes = [...css.matchAll(/html\[data-(light|dark)-theme='([\w-]+)'\] \{([\s\S]*?)\n\}/g)];
@@ -374,12 +387,38 @@ const FIXED_COLOURS = {
   'publisher.css': 6,
   'review-inbox.css': 55,
   'settings-dialog.css': 13,
-  'stage2-slice5.css': 19,
+  'stage2-slice5.css': 18,
   'stage2.css': 13,
   'stage3-search-groupings.css': 6,
   'stage4-multimedia-ink.css': 4,
-  'styles.css': 22,
+  'styles.css': 19,
 };
+
+test('a message has its place under the bar of the note, however high bigger words make that bar', () => {
+  const watched = new Map();
+  const set = {};
+  globalThis.ResizeObserver = class {
+    constructor(run) {
+      this.run = run;
+    }
+    observe(el) {
+      watched.set(el, this.run);
+    }
+  };
+  try {
+    const ui = { itemBar: { hidden: true }, toolbar: { offsetHeight: 116 } };
+    const hostEl = { style: { setProperty: (name, value) => (set[name] = value) } };
+    watchBar({ ui, hostEl, local: {} });
+    watched.get(ui.toolbar)();
+  } finally {
+    delete globalThis.ResizeObserver;
+  }
+  assert.deepEqual(set, { '--note-bar': '116px' });
+  assert.match(
+    read('note-screen.css'),
+    /\.tk-undo-toast \{\s*position: absolute;\s*top: calc\(var\(--note-bar, 60px\)/,
+  );
+});
 
 test('no style file gains a colour of its own', () => {
   for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.css'))) {
