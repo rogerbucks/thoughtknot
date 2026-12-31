@@ -1,6 +1,5 @@
 // Stage 2 Workspace actions: auto-layout, slash commands, timeline wiring, drop-to-capture & tab tear-off (#3115 Slices 4-5).
 
-import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
 import { nameFields } from './note-fields-data.js';
@@ -14,8 +13,6 @@ import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } fr
 import { executeSlashCommand } from './slash-commands.js';
 import { buildMaps, changeFilter, clearFilter, listAreas, scopeActiveContainer } from './stage2-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
-import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
-import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
 import { canTakeItems, isGroup, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -183,76 +180,6 @@ export async function runSlash(ctx, cmd) {
   }
 }
 
-export function renderTimelineSection(ctx, activeNode, nodesById) {
-  const { doc, ui, local, api, coreBase, setStatus, loadStage } = ctx;
-  const track = local.timelines.find((t) => t.container_id === activeNode.id) || null;
-  const cues = track ? local.timelineCues.filter((c) => c.track_id === track.id) : [];
-  if (!local.player || local.player.track?.id !== track?.id) {
-    local.player?.destroy();
-    local.player = track ? new TimelinePlayer({ track, cues }) : null;
-    local.player?.subscribe((snap) => {
-      applyTimelineOverridesToDom(ui.treeHost, snap.evaluation);
-    });
-  } else if (local.player) {
-    local.player.cues = cues;
-  }
-  const transcriptSegments = track?.audio_node_id
-    ? findDerivedNodesForMedia(track.audio_node_id, nodesById, local.edges)
-    : [];
-  const rerender = () => renderTimelineSection(ctx, activeNode, nodesById);
-  renderTimelineBar({
-    doc,
-    targetEl: ui.timelineHost,
-    track,
-    cues,
-    player: local.player,
-    transcriptSegments,
-    drawerOpen: local.timelineDrawerOpen,
-    callbacks: {
-      onCreateTrack: async () => {
-        await api(`${coreBase()}/timelines`, {
-          method: 'POST',
-          body: {
-            container_id: activeNode.id,
-            name: `${activeNode.title || activeNode.id} Timeline`,
-            duration_ms: 4000,
-          },
-        });
-        await loadStage();
-      },
-      onRecordStep: async (tr) => {
-        const nextStep = cues.reduce((m, c) => Math.max(m, Number(c.step_idx ?? -1)), -1) + 1;
-        const targetId = local.selectedNodeId || activeNode.id;
-        const prev = local.lastRecordedState || new Map();
-        const next = new Map([[`node:${targetId}`, { target_node_id: targetId, highlight: true, opacity: 1 }]]);
-        const diffCues = computeStepDiffCues({
-          trackId: tr.id,
-          stepIdx: nextStep,
-          atMs: nextStep * 1000,
-          prevState: prev,
-          nextState: next,
-        });
-        local.lastRecordedState = next;
-        await ctx.asStep(async () => {
-          for (const c of diffCues) await api(`${coreBase()}/timeline-cues`, { method: 'POST', body: c });
-        });
-        await loadStage();
-        setStatus(`Recorded step ${nextStep + 1}.`);
-      },
-      onDeleteCue: async (cue) => {
-        await api(`${coreBase()}/timeline-cues/${encodeURIComponent(cue.id)}`, { method: 'DELETE' });
-        await loadStage();
-      },
-      onToggleDrawer: () => {
-        local.timelineDrawerOpen = !local.timelineDrawerOpen;
-        rerender();
-      },
-      onTogglePlay: rerender,
-      onSelectStep: rerender,
-    },
-  });
-}
-
 export async function handleDropCapture(ctx, plan) {
   const { doc, hostEl, api, coreBase, loadStage } = ctx;
   const createdIds = [];
@@ -339,7 +266,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
         await loadStage();
         setStatus('The map in this note will stay as it is now.');
       }),
-    onSeekTimestamp: (ms) => local.player?.seek(ms),
+    onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,
     onDropCapture: (plan) => ctx.asStep(() => handleDropCapture(ctx, plan)),
