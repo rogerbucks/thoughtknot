@@ -1,6 +1,20 @@
 // Private notes in the page of the browser app, and how it lets go of them (#3503): when their vault locks, by a press,
 // after half an hour or from another window, and when the session ends.
 
+import { wordsFor } from './words.js';
+
+const say = wordsFor('privateLock', {
+  unsaved: 'Words that are not saved',
+  done: 'Done',
+  closed: 'Your private notes are closed',
+  copy: 'These words from Research could not be saved. Copy what you still need.',
+});
+/** Why they are closed. */
+const sayWhy = wordsFor('privateClosed', {
+  locked: 'The private vault is locked, so its notes are closed.',
+  ended: 'You are signed out, so your private notes are closed.',
+});
+
 const NEXT = 'tk-after-private';
 
 /**
@@ -95,8 +109,8 @@ function showWords(doc, words) {
   dialog.setAttribute('aria-labelledby', 'unsaved-words-title');
   const box = make('textarea');
   Object.assign(box, { value: words.join('\n\n'), readOnly: true, rows: 8, dir: 'auto' });
-  box.setAttribute('aria-label', 'Words that are not saved');
-  const done = make('button', 'Done');
+  box.setAttribute('aria-label', say('unsaved'));
+  const done = make('button', say('done'));
   Object.assign(done, { type: 'button', className: 'btn-primary', onclick: () => dialog.close() });
   const foot = make('div');
   foot.className = 'dialog-actions';
@@ -105,8 +119,8 @@ function showWords(doc, words) {
   box.style.width = '100%';
   done.style.minHeight = '44px';
   dialog.append(
-    Object.assign(make('h3', 'Your private notes are closed'), { id: 'unsaved-words-title' }),
-    make('p', 'These words from Research could not be saved. Copy what you still need.'),
+    Object.assign(make('h3', say('closed')), { id: 'unsaved-words-title' }),
+    make('p', say('copy')),
     box,
     foot,
   );
@@ -164,17 +178,12 @@ export function changesOnTheirWay({ maxMs = 3000, quietMs = 1000 } = {}) {
   };
 }
 
-const WORDS = {
-  locked: 'The private vault is locked, so its notes are closed.',
-  ended: 'You are signed out, so your private notes are closed.',
-};
-
 /** What to say and what to open, once after the page started again. */
 export function afterPrivate(view) {
   try {
     const { why, ...open } = JSON.parse(view.sessionStorage.getItem(NEXT) || '{}');
     view.sessionStorage.removeItem(NEXT);
-    return { ...open, said: WORDS[why] ?? null };
+    return { ...open, said: sayWhy.has(why) ? sayWhy(why) : null };
   } catch {
     return { said: null };
   }

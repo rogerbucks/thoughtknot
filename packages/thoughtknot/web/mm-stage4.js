@@ -218,7 +218,7 @@
         const tone = score >= 12 ? 'var(--tk-risk)' : score >= 6 ? 'var(--tk-warn)' : 'var(--tk-ok)';
         const cell = mk('button', 'mm-well');
         cell.type = 'button';
-        cell.style.textAlign = 'left';
+        cell.style.textAlign = 'start';
         cell.style.borderColor = st4.riskCellFilter === key ? 'var(--tk-brand)' : tone;
         cell.style.borderWidth = st4.riskCellFilter === key ? '2px' : '1px';
         cell.appendChild(mk('div', 'mm-micro', say('lIScore', { lik, imp, score }) + (score <= 6 ? ' ✓' : '')));

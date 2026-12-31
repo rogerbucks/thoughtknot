@@ -107,4 +107,8 @@ export function shownLanguage() {
   return language.split('-')[0] === 'en' && !TEST_LANGUAGES.includes(language) ? language : SOURCE;
 }
 
+/** The side that the page starts from, for its `dir`. A language with no words yet shows English, so the page stays as it is. */
+export const shownDirection = () =>
+  held.translations.has(shownLanguage()) || TEST_LANGUAGES.includes(region().language) ? region().direction : 'ltr';
+
 held.wordsFor ??= wordsFor;

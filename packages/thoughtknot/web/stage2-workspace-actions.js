@@ -31,7 +31,6 @@ const say = wordsFor('workspaceActions', {
   cantHold: "This can't hold other items.",
   nothingInside: 'Nothing is inside this note yet, so there is nothing to arrange.',
   failed: 'Slash command failed: {reason}',
-  kept: 'The canvas in this note will stay as it is now.',
   tabBeside: 'The tab is now beside the others.',
   tabAdded: 'Added it as a tab.',
 });
@@ -250,22 +249,6 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     },
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
     renderData: (node, how) => renderDataTable(ctx, node, how),
-    // Only the user can keep a copy, so an assistant's window does not offer it.
-    onFreezeSnapshot:
-      ctx.userApi?.() &&
-      (async ({ rootNodeId: mapId, placement }) => {
-        await ctx.userApi()(`${coreBase()}/snapshots`, {
-          method: 'POST',
-          body: {
-            freeze: true,
-            root_node_id: mapId,
-            placement_id: placement.id,
-            expected_placement_rev: placement.rev,
-          },
-        });
-        await loadStage();
-        setStatus(say('kept'));
-      }),
     onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,

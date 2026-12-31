@@ -75,9 +75,12 @@ export function mk(doc, tag, cls, text) {
   return n;
 }
 
+/** These point along the line that is read, so they turn around where reading starts from the right. */
+const TURNS = new Set(['back', 'closed', 'list']);
+
 export function icon(doc, name) {
   const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'tk-i');
+  svg.setAttribute('class', TURNS.has(name) ? 'tk-i tk-i-along' : 'tk-i');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   const p = doc.createElementNS(SVG_NS, 'path');

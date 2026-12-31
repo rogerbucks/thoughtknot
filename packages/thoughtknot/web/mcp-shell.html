@@ -25,7 +25,7 @@
     }
     .tk-mcp-stage2-wrap { flex: 1; min-height: 0; display: flex; position: relative; }
     .tk-mcp-stage2-main { flex: 1; min-width: 0; min-height: 0; }
-    .tk-mcp-stage2-side { flex: none; width: 320px; overflow: auto; padding: 8px 14px 20px; border-left: 1px solid var(--tk-border); background: var(--tk-card); }
+    .tk-mcp-stage2-side { flex: none; width: 320px; overflow: auto; padding: 8px 14px 20px; border-inline-start: 1px solid var(--tk-border); background: var(--tk-card); }
     /* The note screen has its own title and Close, so the window's heading is for screen readers only. */
     .tk-notes-overlay-shell:has(.tk-mcp-stage2-wrap:not([hidden]) .tk-note-bar:not([hidden])) .tk-notes-overlay-head {
       position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); visibility: hidden;
@@ -138,7 +138,7 @@
     .mm-sub { font-size: 12px; color: var(--tk-muted); }
     .mm-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     .mm-table th {
-      text-align: left;
+      text-align: start;
       font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;

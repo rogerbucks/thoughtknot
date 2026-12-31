@@ -332,6 +332,8 @@ function build(ctx) {
   f.paper.tabIndex = 0;
   f.paper.setAttribute('role', 'group');
   f.paper.setAttribute('aria-label', say('keys'));
+  // A drawing keeps its places in every language.
+  f.paper.setAttribute('dir', 'ltr');
   f.sheet = el('tk-ink-sheet', f.paper);
   f.layer = el('tk-ink-layer', f.sheet);
   f.now = doc.createElementNS(SVG, 'svg');

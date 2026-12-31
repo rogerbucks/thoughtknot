@@ -796,7 +796,7 @@
     axisRow.appendChild(mk('span', 'mm-micro', say('milestone')));
     axisRow.appendChild(buildAxisTrack(mainScale, viewTodayRaw, viewTodayVisible, todayYm, true, applyWindow));
     const varHead = mk('span', 'mm-micro', say('variance'));
-    varHead.style.textAlign = 'right';
+    varHead.style.textAlign = 'end';
     axisRow.appendChild(varHead);
     tlWell.appendChild(axisRow);
 

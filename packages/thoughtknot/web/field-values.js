@@ -221,3 +221,6 @@ export function linkDates(was, set) {
   if ([start, end].some((day) => day !== null && dayOf(put(day)) === null)) return { error: say('tooFar') };
   return { start: put(start), end: put(end), duration: days };
 }
+
+/** Whether this field was made as `word`, whatever it is called now. Its key never changes. */
+export const isKnownAs = ({ key }, word) => key?.toLowerCase() === word.toLowerCase();
