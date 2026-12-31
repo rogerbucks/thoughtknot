@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { add, cellAt, findTable, join, plainTables, split, takeOut, writeTable } from '../web/text-table.js';
+import { noteAsMarkdown } from '../web/note-markdown.js';
 import { newTextTable } from '../web/note-text-table.js';
 import { makeFakeDoc, openWords } from './text-table-fixture.mjs';
 
@@ -163,4 +164,60 @@ test('a new table that stays empty is taken out again, and one with words stays'
   await fx.typeIn('0|1', ' ');
   await fx.press('tt-done');
   assert.equal(fx.stored(), 'Words.\n\nMore.');
+});
+
+test('Enter on a table that has the focus opens it', async (t) => {
+  const fx = await openWords(t, PLAIN);
+  const table = fx.all().find((el) => el.dataset.tableAt === '0');
+  let isTaken = false;
+  const ev = { key: 'Enter', target: table, preventDefault: () => (isTaken = true) };
+  table.closest('.tk-tree-host').dispatch('keydown', ev);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.ok(isTaken);
+  assert.ok(fx.byKey('tt-done'));
+  await fx.press('tt-done');
+});
+
+test('Copy as Markdown gives a joined table without its signs', async (t) => {
+  const fx = await openWords(t, '| A | {<} |\n| --- | --- |\n| b | c |');
+  const ctx = fx.ws.inner();
+  const note = ctx.local.nodes.find(({ id }) => id === 'diary');
+  const { text = '' } = noteAsMarkdown(ctx, note, 'list');
+  assert.match(text, /\| A \| {2}\|/);
+  assert.doesNotMatch(text, /\{<\}/);
+});
+
+test('an empty new table that is gone already closes, and nothing is written', async (t) => {
+  const fx = await openWords(t, `${newTextTable()}\n\nMore.`);
+  await fx.ws.inner().openTextTable({ noteId: 'diary', part: 'note', at: 0, isNew: true });
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: 'Only this.' } });
+  await fx.press('tt-done');
+  assert.equal(fx.byKey('tt-done'), undefined);
+  assert.equal(fx.stored(), 'Only this.');
+});
+
+test('a table is followed when the parts of its note move, and never put in a part that is not words', async (t) => {
+  const fx = await openWords(t, 'x');
+  const text = (words) => ({ type: 'rich_text', text: words });
+  const write = (...blocks) => fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { blocks } });
+  const blocks = () => JSON.parse(fx.repo.getNode('diary').content_json).blocks;
+  write(text('First.'), text(PLAIN));
+  await fx.ws.load();
+  await fx.pressCell('1|0');
+  const photo = { type: 'image', src: '', caption: 'Wall' };
+  write(text('First.'), photo, text(PLAIN));
+  await fx.typeIn('1|0', 'Oak');
+  await fx.press('tt-done');
+  assert.deepEqual(
+    blocks().map((block) => block.text),
+    ['First.', undefined, PLAIN.replace('Timber', 'Oak')],
+  );
+  await fx.pressCell('1|0');
+  write(text('First.'), photo);
+  await fx.typeIn('1|0', 'Ash');
+  await fx.press('tt-done');
+  await fx.press('tt-atEnd');
+  assert.equal(blocks()[0].text, `First.\n\n${PLAIN.replace('Timber', 'Ash')}`);
+  assert.equal(blocks()[1].text, undefined);
+  await fx.press('tt-done');
 });

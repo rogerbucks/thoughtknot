@@ -4,7 +4,7 @@
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
-import { readWords, withWords } from './note-words.js';
+import { firstWords, partIn, readWords, withWords } from './note-words.js';
 import { add, cellAt, emptyTable, findTable, isEmptyTable, join, split, takeOut, writeTable } from './text-table.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
@@ -56,6 +56,8 @@ const ACTS = [
 
 /** Where the table is in the words now. It is known by its text, because words above it can be changed meanwhile. */
 function placeNow(words, { from, was }) {
+  // Nothing is in the words of a new table that was taken out again.
+  if (!was) return null;
   const isAt = (at) => {
     const found = findTable(words, at);
     return Boolean(found) && words.slice(at, found.to) === was;
@@ -80,30 +82,36 @@ function createSaver(ctx, { noteId, part, node, from, was }) {
   const door = ctx.inOwnStep(step);
   const at = `${ctx.coreBase()}/nodes/${encodeURIComponent(noteId)}`;
   const wasChecked = node.trust_status === 'official';
-  const state = { from, was, isChanged: false, needsCheck: false, step };
+  // `node` is the note as it was last read or saved here, to follow the part when the parts of the note move.
+  const state = { node, part, from, was, isChanged: false, needsCheck: false, step };
   let last = Promise.resolve();
   const write = async (next, isAtEnd, tries = 1) => {
     if (next === state.was) return;
     const { node: now } = await ctx.userApi()(at);
-    const words = readWords(now, part);
+    let key = partIn(state.node, now, state.part, readWords(state.node, state.part));
+    let words = key ? readWords(now, key) : '';
     let place = placeNow(words, state);
     let was = state.was;
     // The answer to a save can get lost on the way back, and then the table is there already.
     if (place === null && placeNow(words, { from: state.from, was: next }) !== null) {
-      return void Object.assign(state, { was: next, isChanged: true });
+      return void Object.assign(state, { node: now, part: key, was: next, isChanged: true });
     }
+    // An empty new table that is gone already has nothing to take out.
+    if (place === null && !next) return;
     if (place === null && !isAtEnd) throw Object.assign(new Error(say('moved')), { isMoved: true });
     let base = words;
     if (place === null) {
+      // Its own part can be gone, or be something else now. The first words are always there to read.
+      if (!key) [key, words] = [firstWords(now), readWords(now, firstWords(now))];
       base = words.trim() ? `${words.trimEnd()}\n\n` : '';
       [place, was] = [base.length, ''];
     }
-    const content = withWords(now, part, withTable(base, place, was, next));
+    const content = withWords(now, key, withTable(base, place, was, next));
     try {
       const body = { expected_rev: now.rev, patch: { content_json: content } };
       const out = await door(at, { method: 'PATCH', body });
       const needsCheck = wasChecked && out.node.trust_status !== 'official';
-      Object.assign(state, { from: place, was: next, isChanged: true, needsCheck });
+      Object.assign(state, { node: out.node, part: key, from: place, was: next, isChanged: true, needsCheck });
     } catch (err) {
       // Something else in the note can have been saved between the two.
       if (tries < 1) throw err;
@@ -320,7 +328,7 @@ function openWindow(ctx, { table: first, cell, saver, isNew, onDone }) {
 }
 
 /** Reads the note again after the window closed, says what was saved, and goes back to the table. */
-async function afterwards(ctx, { noteId, part }, { isChanged, needsCheck, step, from }) {
+async function afterwards(ctx, noteId, { part, isChanged, needsCheck, step, from }) {
   if (isChanged) {
     await ctx.loadStage();
     await ctx.onChecked().catch(() => {});
@@ -359,7 +367,7 @@ export async function openTextTable(ctx, { noteId, part, at, cell = '0|0', isNew
   const { from, to, table } = found;
   const [r, c] = cell.split('|').map(Number);
   const saver = createSaver(ctx, { noteId, part, node, from, was: words.slice(from, to) });
-  openWindow(ctx, { table, cell: { r, c }, saver, isNew, onDone: (state) => afterwards(ctx, { noteId, part }, state) });
+  openWindow(ctx, { table, cell: { r, c }, saver, isNew, onDone: (state) => afterwards(ctx, noteId, state) });
 }
 
 /** The words of a table that is still to be filled in. */
