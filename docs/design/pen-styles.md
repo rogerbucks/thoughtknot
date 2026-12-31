@@ -31,7 +31,8 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 
 | Built | Not yet |
 |---|---|
-| Width, colour, strength, line, tip, texture and ends | Under the words, and As I draw |
+| Width, colour, strength, line, tip, texture and ends | Under the words, and a brush that gets thicker when pressed harder |
+| As I draw, for new lines on the note | As I draw for a line that is added in the full view |
 | Saved pens, kept on each device | Pens shared by devices, or chosen by a theme |
 | Style for a selected drawing, or for one line in the full view | Double-click opens the panel too. For now it opens the full view, and Style is one press |
 | The newest drawing is selected when the user presses Stop | Selected when the pen lifts, joining near lines, Keep apart, and locking |
@@ -47,7 +48,7 @@ Keys 1 to 9 choose a pen while drawing.
 | Colour | Named colours, each a dark and light pair, or any colour the user mixes |
 | Strength | 10% to 100% |
 | Line | Solid, dashed or dotted |
-| Tip | Round, flat (highlighting, calligraphy) or brush (thicker when pressed harder) |
+| Tip | Round, flat (highlighting, calligraphy) or brush |
 | Texture | None, chalk, pencil or crayon |
 | Ends | Plain, an arrow at the end, or at both ends |
 | Under the words | On or off, as a highlighter needs |

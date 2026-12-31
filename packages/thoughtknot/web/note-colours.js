@@ -1,6 +1,7 @@
 // Shows the colour rules of a note on its items (#3346). A colour always comes with its own mark, so it never stands alone.
 
-import { isShownInWords } from './note-embed-line.js';
+import { isShownInWords, placeAround } from './note-embed-line.js';
+import { ownBody } from './note-lanes.js';
 import { coloursOf, itemsIn } from './note-options.js';
 import { CHECKED, NAME, kindOf, needs, ruleWords, shadesOf, testOf } from './note-rules.js';
 import { mk } from './note-screen-menus.js';
@@ -109,7 +110,8 @@ function wrapText(doc, el) {
   return words;
 }
 
-function colourItem(doc, el, hits) {
+/** Colours one item, drawn as a card, for the rules that hold for it. */
+export function colourItem(doc, el, hits) {
   const isOwn = (one) => one.closest('[data-node-id]') === el;
   const find = (selector) => [...el.querySelectorAll(selector)].find(isOwn);
   const title = find('.tk-element-title, .tk-container-title');
@@ -144,10 +146,12 @@ export function showRules(ctx) {
   for (const el of ui.treeHost.querySelectorAll?.('[data-node-id]') ?? []) {
     const id = el.dataset.nodeId;
     const count = local.itemsIn.get(id);
-    const body = count?.left !== undefined && id !== local.activeContainerId && el.querySelector('.tk-container-body');
+    const body = count?.left !== undefined && id !== local.activeContainerId && !isShownInWords(el) && ownBody(el);
     if (body) body.before(mk(doc, 'p', 'tk-r-left', `Filtered: ${count.left} of ${count.nodes.length}`));
     const holder = el.parentElement?.closest('[data-node-id]')?.dataset.nodeId;
     if (el.tagName === 'TR' || isShownInWords(el) || !holder || !byId.has(id)) continue;
+    // A board in the words has coloured its own.
+    if (placeAround(el, holder)) continue;
     if (!byNote.has(holder)) byNote.set(holder, hitsFor(ctx, holder));
     const hits = byNote.get(holder)?.(byId.get(id)) ?? [];
     if (hits.length > 0) colourItem(doc, el, hits);

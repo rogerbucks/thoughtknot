@@ -22,7 +22,7 @@ export function penOf(properties, id) {
  * stored for a drawing with the plain pen only.
  */
 export function withPens(properties, ids, changes) {
-  const { pen: _pen, pens: was = {}, ...others } = read(properties);
+  const { pen: _pen, pens: _pens, ...others } = read(properties);
   const now = new Map(ids.map((id) => [id, penOf(properties, id)]));
   for (const [id, pen] of Object.entries(changes)) now.set(id, readPen(pen));
   const counts = new Map();
@@ -30,8 +30,6 @@ export function withPens(properties, ids, changes) {
   for (const pen of now.values()) counts.set(keyOf(pen), (counts.get(keyOf(pen)) ?? 0) + 1);
   const [most] = [...counts].reduce((best, one) => (one[1] > best[1] ? one : best), ['[]', 0]);
   const rest = [...now].filter(([, pen]) => keyOf(pen) !== most);
-  // Undo can bring back a line that was rubbed out, and that has its pen then.
-  for (const [id, pen] of Object.entries(was)) if (!now.has(id)) rest.push([id, pen]);
   return {
     ...others,
     ...(most === '[]' ? {} : { pen: Object.fromEntries(JSON.parse(most)) }),
@@ -43,7 +41,7 @@ export function withPens(properties, ids, changes) {
 export const ownColour = (line) => (line?.pen?.tone ? undefined : line?.color);
 
 /** What makes a line another colour. One of its own takes the place of a colour of the theme. */
-export const inColour = (color, pen) => ({ color, pen: { ...pen, tone: 'own' } });
+export const inColour = (color) => ({ color, pen: { tone: 'own' } });
 
 /** The lines with their pens, for drawing them. */
 export function givePens(strokes, nodes) {

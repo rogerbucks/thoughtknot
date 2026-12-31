@@ -1,0 +1,16 @@
+// The words that the user typed in the notes of one vault and that are not saved (#3503). Every kind starts its keys with
+// the address of the vault, so words from one are never shown as the other's.
+
+/** `base` is where that vault is, such as /api/core/research/. */
+export function unsavedIn(local, base) {
+  const { unsaved, drafts = [], fieldDrafts = [], formulaDrafts = [] } = local;
+  const all = [
+    // Titles and text, and a line that was drawn, which has a name instead of words.
+    ...[...unsaved].map(([key, it]) => [key, it.what ?? it.title]),
+    ...[...fieldDrafts].map(([key, it]) => [key, it.text]),
+    ...[...formulaDrafts].filter(([, words]) => words.trim() !== '='),
+    // Comments.
+    ...drafts,
+  ];
+  return all.flatMap(([key, words]) => (key.startsWith(base) && String(words ?? '').trim() ? [String(words)] : []));
+}

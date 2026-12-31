@@ -118,11 +118,11 @@ export function statusForRefusal(code) {
     return 403;
   if (code === 'rate_limited') return 429;
   if (code === 'not_found') return 404;
-  if (code === 'aborted' || code === 'already_exists' || code === 'conflict') return 409;
+  if (code === 'aborted' || code === 'already_exists' || code === 'conflict' || code === 'reload') return 409;
   if (code === 'precondition') return 428;
   if (code === 'confirm_required') return 202;
   if (code === 'ai_auth') return 502;
-  if (code === 'ai_unavailable' || code === 'unavailable') return 503;
+  if (code === 'ai_unavailable' || code === 'unavailable' || code === 'needs_repair') return 503;
   return 400;
 }
 

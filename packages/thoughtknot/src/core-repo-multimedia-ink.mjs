@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { containsPrivatePathSegment, isSafeMediaUrl } from './core-security.mjs';
 import { withPens } from '../web/ink-pens.js';
 import { isPen } from '../web/ink-style.js';
+import { keepFirsts } from './core-repo-ink-first.mjs';
 import { saveMarks } from './core-repo-marks.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
@@ -110,6 +111,20 @@ export function updateNodeMultimediaBlocks(
   const rev = expectedRev !== undefined && expectedRev !== null ? Number(expectedRev) : existing.rev;
   return repo.updateNode(nodeId, rev, { content_json: nextContent }, rawCtx);
 }
+
+/** A pen can make a line neat as it is drawn. How it was really drawn is kept beside it, as after Tidy. */
+function keepDrawn(repo, db, drawing, ids, strokes, ctx) {
+  const read = db.prepare('SELECT * FROM ink_strokes WHERE stroke_id = ?');
+  const was = new Map();
+  strokes.forEach(({ first_path: path, path_json: now }, i) => {
+    if (path === undefined) return;
+    const isPath = Array.isArray(path) && path.length === now?.length && path.every((p) => isPoint(p));
+    if (!isPath) throw new Refusal('schema', 'first_path must have as many points as path_json.');
+    was.set(ids[i], { ...read.get(ids[i]), path_json: path });
+  });
+  keepFirsts(repo, db, drawing, { was, tidied: [...was.keys()], gone: [] }, ctx);
+}
+const isPoint = (p) => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite);
 
 function normalizeInkStrokes(inkNodeId, rawStrokes, last = 0) {
   return rawStrokes.map((s, idx) => {
@@ -225,8 +240,9 @@ export function keepPens(repo, db, drawing, pens, ctx) {
     throw new Refusal('schema', 'pen must say how the line looks, with choices that the app has.');
   }
   const node = repo.getNode(drawing);
+  // Also the ones that were rubbed out, because Undo can bring those back.
   const ids = db
-    .prepare('SELECT stroke_id AS id FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL')
+    .prepare('SELECT stroke_id AS id FROM ink_strokes WHERE ink_node_id = ?')
     .all(drawing)
     .map(({ id }) => id);
   const was = safeJson(node.properties_json);
@@ -312,6 +328,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
     // Those without one say so, because the drawing they are added to can have a pen of its own.
     const pens = Object.fromEntries(strokeIds.map((id, i) => [id, rawStrokes[i].pen ?? null]));
     keepPens(txRepo, db, inkNode.id, pens, txCtx);
+    keepDrawn(txRepo, db, inkNode.id, strokeIds, rawStrokes, txCtx);
     // The words it is drawn on, when it is a ring, a line under them or a line through them.
     const on = input.on ? putOnWords(txRepo, target, inkNode.id, input.on, txCtx) : {};
     return { ink_node: inkNode, edge, stroke_ids: strokeIds, ...on };
