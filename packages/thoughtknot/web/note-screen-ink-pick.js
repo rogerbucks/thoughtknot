@@ -65,9 +65,10 @@ function linkOf(local, drawing, from) {
 export function save(ctx, body, message, at = '/ink/change') {
   const { doc, hostEl, local } = ctx;
   const { ink } = local;
-  ink.isSaving = true;
+  // Only Undo of a split brings its drawing back. After any other change, a part that is gone was deleted.
+  Object.assign(ink, { isSaving: true, cameFrom: null });
   // Several things about a line can be set one after the other.
-  const stays = ['ink', 'neat'].includes(ctx.screen.panels?.current());
+  const stays = ['ink', 'neat', 'align'].includes(ctx.screen.panels?.current());
   const done = ctx.screen.run(
     async () => {
       try {

@@ -2,10 +2,11 @@
 // Items on a map: where they go, what lines them up, and moving and sizing them there (#3398).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { listPlacements } from '../src/core-repo-crud.mjs';
+import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
 import { boxAt, freeSpot, isFree, makeWay, pullSize, pullTo, settle, spread, stepTo } from '../web/item-map.js';
 import { spotOf } from '../web/item-place.js';
 import { stopTrying, trySizes } from '../web/item-size.js';
+import { alignOnMap } from '../web/note-align-map.js';
 import { changesOn } from '../web/note-screen-map.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -43,6 +44,29 @@ const undo = async (fx) => {
   await fx.pressKey('z');
   await rest();
 };
+
+test('several items on a map line up from their menu, one step in Undo, and none is on top of another', async (t) => {
+  const fx = await open(t);
+  const places = listPlacements(fx.db, { parentId: 'garden' });
+  const spots = [[0, 0], [300, 20]]; // prettier-ignore
+  places.forEach(({ id, rev }, i) => {
+    const [x, y] = spots[i];
+    updatePlacement(fx.db, id, rev, { x, y, w: 200, h: 100 });
+  });
+  await fx.ws.load();
+  const ids = places.map((p) => p.child_id);
+  const ctx = fx.ws.inner();
+  await alignOnMap(ctx, 'garden', ids, 'left');
+  await rest();
+  const now = ids.map((id) => whereIs(fx, id));
+  assert.deepEqual(now.map(([x]) => x), [0, 0]); // prettier-ignore
+  assert.ok(now[1][1] > 20, `the second one made way, to ${now[1][1]}`);
+  await undo(fx);
+  assert.deepEqual(ids.map((id) => whereIs(fx, id).slice(0, 2)), spots); // prettier-ignore
+  await alignOnMap(ctx, 'garden', ids, 'top');
+  await rest();
+  assert.deepEqual(ids.map((id) => whereIs(fx, id)[1]), [0, 0]); // prettier-ignore
+});
 
 test('magnets line up edges and middles, and only what is near', () => {
   const others = [boxAt(100, 100, 200, 100)];
