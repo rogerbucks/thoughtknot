@@ -115,9 +115,20 @@ export function createNewCards({ doc, view = null, zoneOf, find, store, rename, 
       for (const one of [...waiting.values()]) if (one.why && isHere(one) && !names.isUsed(one.rec.id)) await send(one);
     },
     isBusy,
-    /** For a vault that is locked. What is private does not stay in the page. */
-    forget(zone) {
-      for (const [id, one] of waiting) if (one.zone === zone) (waiting.delete(id), saving()?.saved(keyOf(one)));
+    /** The names in this vault that are typed and not stored, for the user to copy. */
+    wordsIn(zone) {
+      const all = [...waiting.values()].filter((one) => one.zone === zone);
+      return all.map((one) => one.words ?? (isInBox(one) ? names.words() : '')).filter(Boolean);
+    },
+    /** For a vault that is locked, or without one for both. What is private does not stay in the page. */
+    forget(zone = null) {
+      const gone = [...waiting.values()].filter((one) => zone === null || one.zone === zone);
+      if (gone.length === 0) return;
+      for (const one of gone) {
+        if (isInBox(one)) names.takeBack({ isUsed: true });
+        waiting.delete(one.rec.id);
+        saving()?.saved(keyOf(one));
+      }
       openNext();
       watch();
     },

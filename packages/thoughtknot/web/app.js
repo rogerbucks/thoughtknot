@@ -228,7 +228,10 @@ const isAtWork = watchWork({
   changes,
   unsaved: () => unsavedInResearch(),
 });
-const unsavedInResearch = () => stage2Workspace?.unsavedIn('/api/core/research/') ?? [];
+const unsavedInResearch = () => [
+  ...(stage2Workspace?.unsavedIn('/api/core/research/') ?? []),
+  ...newCards.wordsIn('research'),
+];
 const privateNotes = keepPrivateIn({
   view: window,
   isPrivateOpen: () => state.zone === 'private',
@@ -239,7 +242,8 @@ const privateNotes = keepPrivateIn({
   // The one time that the recovery key is shown.
   stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
   unsaved: unsavedInResearch,
-  isAtWork: () => unsent.isBusy() || newCards.isBusy() || isAtWork(),
+  letGo: (zone) => newCards.forget(zone),
+  isAtWork: () => unsent.isBusy() || isAtWork(),
   files: () => unsent.allOver(),
 });
 
@@ -278,7 +282,6 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
     markNoteScreen();
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
-    newCards.forget('private');
     privateNotes.ended();
     // The page was emptied when Private closed, and only a recording is still in it. That says where to sign in.
     if (el.authDialog.isConnected !== false) openAuthDialog();
@@ -1813,6 +1816,7 @@ function showZone(nextZone, { isStill = false } = {}) {
     syncPublisherView({ skipStage2Load: true });
     // Notes put their own details in the panel, also when they are not on the screen.
     if (state.surface !== 'stage2') renderInspector();
+    void newCards.sendAgain();
   });
 }
 
@@ -2090,7 +2094,6 @@ el.btnAuth.onclick = async () => {
     if (state.events) state.events.close();
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
-    newCards.forget('private');
     setStatus('Signed out.');
     privateNotes.ended();
     uncover();

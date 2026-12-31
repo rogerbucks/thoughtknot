@@ -69,6 +69,21 @@ test('the page empties and starts again when the vault locks after its notes wer
   assert.deepEqual(afterPrivate(view), { said: null });
 });
 
+test('what else holds private words lets go of them on every lock, and everything before the page starts again', async () => {
+  const view = makeView();
+  const gone = [];
+  const notes = watch(view, { unsaved: () => (gone.push('words'), []), letGo: (zone) => gone.push(zone ?? 'all') });
+  notes.tell({ unlocked: true });
+  assert.deepEqual(gone, []);
+  notes.tell({ unlocked: false });
+  assert.deepEqual(gone, ['private'], 'also when no private note was read');
+  notes.wasRead();
+  notes.ended();
+  await rest();
+  assert.deepEqual(gone.slice(1), ['private', 'words', 'all'], 'the words are taken down first');
+  assert.equal(view.reloads, 1);
+});
+
 test('it also does when the session ends, because the server then says nothing about the vault', async () => {
   const view = makeView();
   const notes = watch(view);

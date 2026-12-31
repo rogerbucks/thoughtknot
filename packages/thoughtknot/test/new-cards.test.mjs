@@ -105,3 +105,13 @@ test('one that waits is not shown or sent in the other vault, and a locked vault
   fx.zone = 'private';
   assert.deepEqual([fx.shown(), fx.cards.isBusy()], [[], false]);
 });
+
+test('before the page starts again it gives the words, and then nothing asks any more', async () => {
+  const fx = start();
+  fx.fails = refusal();
+  void fx.cards.begin({ id: 'a', name: 'New note' });
+  await fx.type('a', 'Late peas');
+  assert.deepEqual([fx.cards.wordsIn('research'), fx.cards.wordsIn('private'), fx.asks], [['Late peas'], [], 1]);
+  fx.cards.forget();
+  assert.deepEqual([fx.cards.wordsIn('research'), fx.shown(), fx.asks, fx.saving.state()], [[], [], 0, 'saved']);
+});

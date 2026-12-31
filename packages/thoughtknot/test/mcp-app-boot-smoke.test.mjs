@@ -1116,6 +1116,39 @@ test('in the Antigravity app, signing in while something is saved changes the si
   assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign Out/);
 });
 
+test('in the Antigravity app, signing out lets go of the open note, and the next sign-in reads the notes again', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const pane = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
+      __tkHostApi: async () => ({ privateVault: { initialised: false, unlocked: false } }),
+    },
+  });
+  const did = [];
+  const mark = (name, out) => async () => (did.push(name), out);
+  const host = {
+    loadNotes: mark('read'),
+    getCachedNodes: () => [],
+    getNotes: () => ({ leaveVault: mark('leave'), enterVault: mark('empty') }),
+    closeNotesOverlay: mark('close'),
+  };
+  const all = new Proxy(host, { get: (of, name) => of[name] ?? (() => undefined) });
+  const stub = { createUnifiedStage2Host: () => all, createMcpCoreApi: () => async () => ({}) };
+  // The real one is loaded by a script of the page, which can't replace this one.
+  Object.defineProperty(pane.win, '__TK_MCP_STAGE2_HOST__', { get: () => stub, set() {} });
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-sign-out-${i}.js` }).runInContext(pane.ctx),
+  );
+  const rest = () => new Promise((resolve) => setTimeout(resolve, 10));
+  await rest();
+  pane.byId.get('lensResearch').click();
+  await rest();
+  assert.deepEqual(did, ['read']);
+  await pane.byId.get('hostAuthBtn').onclick();
+  await rest();
+  assert.deepEqual(did.slice(0, 5), ['read', 'leave', 'close', 'empty', 'read']);
+});
+
 test('a new note on the whiteboard is stored, named, undone at once, and kept when the server did not get it', async () => {
   const puts = [];
   let isDown = false;

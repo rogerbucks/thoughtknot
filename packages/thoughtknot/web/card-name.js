@@ -66,10 +66,12 @@ export function createCardName({ doc, save }) {
     of: () => open?.rec ?? null,
     words: () => open?.box.value.trim() ?? '',
     /** Takes away a box that waits for the user, without saving what is in it. */
-    takeBack() {
-      if (!open?.isWaiting) return;
-      open.box.remove();
+    takeBack({ isUsed = false } = {}) {
+      if (!open || !(open.isWaiting || isUsed)) return;
+      const { box } = open;
+      // First, because the box says that it is left when it goes.
       open = null;
+      box.remove();
     },
     /** Whether the user is in the box of this note. One that waits for them is not in use. */
     isUsed: (id) => open?.rec.id === id && !open.isWaiting,
