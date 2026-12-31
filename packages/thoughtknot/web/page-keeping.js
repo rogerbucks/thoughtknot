@@ -62,6 +62,8 @@ export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, 
     prefs: () => globalThis.window?.__TK_UI_PREFS__,
   });
   const look = {
+    /** Follows the display settings from here on, once the page has them. */
+    watch: () => deviceHistory.watch(),
     load() {
       deviceHistory.watch();
       return keptLook.load();

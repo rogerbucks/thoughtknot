@@ -196,7 +196,10 @@ function isStillIn(db, noteId, id) {
   // The page of a topic also lists what is in no note.
   const note = readRow(db, 'nodes', noteId);
   const isTopic = note?.kind === 'topics' || parse(note?.properties_json || '{}')._legacy_collection === 'topics';
-  return isTopic && !db.prepare('SELECT 1 FROM placements WHERE child_id = ? AND deleted_at IS NULL').get(id);
+  if (!isTopic || (node.topic && note.topic && ![note.topic, note.id].includes(node.topic))) return false;
+  const inNote = `SELECT 1 FROM placements p JOIN nodes n ON n.id = p.parent_id
+    WHERE p.child_id = ? AND p.deleted_at IS NULL AND n.deleted_at IS NULL AND n.kind IS NOT 'grouping'`;
+  return !db.prepare(inNote).get(id);
 }
 
 function timingLooks(db, rows) {

@@ -3153,6 +3153,7 @@ if (el.btnViewReview) {
 
 // First, because the shell reads the display settings that this loads.
 bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
+keeping.look.watch();
 
 startShell({
   doc: document,
