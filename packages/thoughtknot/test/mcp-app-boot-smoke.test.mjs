@@ -607,6 +607,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.startShell = () => {};
   ctx.createPageKeeping = createPageKeeping;
   ctx.createRecover = () => ({ open() {}, addTo: () => () => {} });
+  ctx.createPrivateSetup = () => ({ open() {}, showsKey: () => null });
   ctx.EventSource = class {
     addEventListener() {}
     close() {}
@@ -899,7 +900,7 @@ test('a workspace without private notes offers no Private button, in both apps',
     byId.get('zone-select').onchange();
     await new Promise((resolve) => setTimeout(resolve, 20));
     const says = byId.get('status-strip').textContent;
-    assert.match(says, isOff ? /has no private notes/ : /not initialised yet/);
+    assert.match(says, isOff ? /has no private notes/ : /not set up yet/);
 
     const pane = createFakeBrowserContext(html, {
       bridgeGlobals: {

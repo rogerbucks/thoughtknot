@@ -295,12 +295,11 @@
   <dialog id="hostVaultDialog" class="tk-modal-dialog" aria-labelledby="hostVaultTitle">
     <form method="dialog" id="hostVaultForm" novalidate>
       <h1 id="hostVaultTitle" class="tk-dialog-title">Unlock Private Vault</h1>
-      <p class="mm-sub">Enter your passphrase (14+ characters) to unlock Tier 1 AES-256-GCM records in memory.</p>
+      <p class="mm-sub">Enter your passphrase to open your private notes.</p>
       <label class="mm-sub" for="hostVaultPass">Passphrase
         <input id="hostVaultPass" type="password" autocomplete="current-password" minlength="14" required autofocus />
       </label>
       <p id="hostVaultError" class="form-error" role="alert" hidden></p>
-      <pre id="hostVaultRecovery" class="code-box" hidden></pre>
       <div class="dialog-actions">
         <button type="button" id="hostVaultCancel" class="mm-icon-btn">Cancel</button>
         <button type="submit" id="hostVaultSubmit" class="mm-icon-btn active">Unlock</button>

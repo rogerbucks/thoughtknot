@@ -33,6 +33,7 @@ import { createNewCards } from './new-cards.js';
 import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
 import { createRecover } from './private-recover.js';
+import { createPrivateSetup } from './private-setup.js';
 import { isNote, recordWords, showAsPage } from './record-page.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch } from './common-words.js';
@@ -141,8 +142,6 @@ const el = {
   vaultTitle: document.getElementById('vault-dialog-title'),
   vaultPass: document.getElementById('vault-passphrase'),
   vaultError: document.getElementById('vault-error'),
-  vaultRecovery: document.getElementById('vault-recovery-out'),
-  vaultSubmit: document.getElementById('vault-submit'),
   vaultCancel: document.getElementById('vault-cancel'),
   confirmDialog: document.getElementById('confirm-dialog'),
   confirmPreview: document.getElementById('confirm-preview'),
@@ -239,8 +238,8 @@ const privateNotes = keepPrivateIn({
     isInNotes: state.surface === 'stage2',
     area: state.zone === 'research' ? state.researchScope : zoneSnapshots.get('research')?.researchScope,
   }),
-  // The one time that the recovery key is shown.
-  stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
+  // The one time that a recovery key is shown.
+  stays: () => privateSetup.showsKey(),
   unsaved: unsavedInResearch,
   letGo: (zone) => newCards.forget(zone),
   isAtWork: () => unsent.isBusy() || isAtWork(),
@@ -402,7 +401,7 @@ async function refreshStatus() {
     ? '🔒 Lock Private Now'
     : state.privateStatus.initialised || state.privateStatus.keyMissing
       ? '🔓 Unlock Private'
-      : '🔒 Initialise Private';
+      : '🔒 Set up Private';
 
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
@@ -447,13 +446,12 @@ async function loadZone() {
     state.relations = [];
     state.boardels = [];
     renderAll();
-    const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Initialise Private';
+    const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Set up Private';
     const msg = state.privateStatus.isOff
       ? 'This workspace has no private notes.'
       : state.privateStatus.initialised
         ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
-        : state.privateStatus.keyMissing ||
-          `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
+        : state.privateStatus.keyMissing || `Private vault is not set up yet. Use "${actionLabel}" in the host bar.`;
     setStatus(msg);
     return;
   }
@@ -2146,6 +2144,12 @@ async function openUnlocked() {
 }
 
 const recover = createRecover({ doc: document, api, onOpened: () => openUnlocked(), tell: setStatus });
+const privateSetup = createPrivateSetup({
+  doc: document,
+  api,
+  onOpened: () => openUnlocked(),
+  tell: setStatus,
+});
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
 el.btnVaultLock.onclick = async () => {
@@ -2174,12 +2178,10 @@ el.btnVaultLock.onclick = async () => {
   // The file may have been put back since the last look.
   if (state.privateStatus.keyMissing) await refreshStatus();
   if (state.privateStatus.keyMissing) return void recover.open({ isKeyFileLost: true });
-  showRecoverButton(state.privateStatus.initialised);
-  el.vaultRecovery.hidden = true;
+  if (!state.privateStatus.initialised) return void privateSetup.open();
+  showRecoverButton(true);
   setVaultError('');
   el.vaultPass.value = '';
-  el.vaultTitle.textContent = state.privateStatus.initialised ? 'Unlock Private Vault' : 'Initialise Private Vault';
-  el.vaultSubmit.textContent = state.privateStatus.initialised ? 'Unlock' : 'Initialise';
   el.vaultDialog.showModal();
 };
 
@@ -2200,17 +2202,6 @@ el.vaultForm.onsubmit = async (ev) => {
     return;
   }
   try {
-    if (!state.privateStatus.initialised) {
-      const res = await api('/api/host/vault/init', {
-        method: 'POST',
-        body: { passphrase },
-      });
-      el.vaultRecovery.textContent = `Save this recovery key now:\n${res.recoveryKey}`;
-      el.vaultRecovery.hidden = false;
-      await openUnlocked();
-      setStatus('Private vault initialised and unlocked.');
-      return;
-    }
     await api('/api/host/vault/unlock', {
       method: 'POST',
       body: { passphrase },

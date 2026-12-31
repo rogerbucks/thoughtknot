@@ -34,23 +34,24 @@ export function faultIn({ key, passphrase }) {
   return String(passphrase ?? '').length < 14 ? 'short' : null;
 }
 
-export function createRecover({ doc, api, onOpened, tell = () => {} }) {
-  const field = (id, label, hint, autocomplete) => {
-    const box = mk(doc, 'div', 'tk-recover-field');
-    const input = mk(doc, 'input');
-    input.id = id;
-    input.type = 'password';
-    input.setAttribute('autocomplete', autocomplete);
-    input.setAttribute('spellcheck', 'false');
-    input.setAttribute('aria-describedby', `${id}-hint`);
-    const name = mk(doc, 'label', '', label);
-    name.setAttribute('for', id);
-    const note = mk(doc, 'p', 'tk-check-hint', hint);
-    note.id = `${id}-hint`;
-    box.append(name, input, note);
-    return { box, input };
-  };
+/** A field for something secret, with its name above it and a hint below. */
+export function passwordField(doc, id, label, hint, autocomplete) {
+  const box = mk(doc, 'div', 'tk-recover-field');
+  const input = mk(doc, 'input');
+  input.id = id;
+  input.type = 'password';
+  input.setAttribute('autocomplete', autocomplete);
+  input.setAttribute('spellcheck', 'false');
+  input.setAttribute('aria-describedby', `${id}-hint`);
+  const name = mk(doc, 'label', '', label);
+  name.setAttribute('for', id);
+  const note = mk(doc, 'p', 'tk-check-hint', hint);
+  note.id = `${id}-hint`;
+  box.append(name, input, note);
+  return { box, input };
+}
 
+export function createRecover({ doc, api, onOpened, tell = () => {} }) {
   const open = ({ isKeyFileLost = false } = {}) => {
     const opener = doc.activeElement;
     const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-recover');
@@ -65,8 +66,8 @@ export function createRecover({ doc, api, onOpened, tell = () => {} }) {
     const shut = button('', 'tk-palette-close', 'button', close);
     shut.setAttribute('aria-label', say('cancel'));
     shut.append(icon(doc, 'close'));
-    const key = field('tk-recover-key', say('key'), say('keyHint'), 'off');
-    const pass = field('tk-recover-pass', say('passphrase'), say('passphraseHint'), 'new-password');
+    const key = passwordField(doc, 'tk-recover-key', say('key'), say('keyHint'), 'off');
+    const pass = passwordField(doc, 'tk-recover-pass', say('passphrase'), say('passphraseHint'), 'new-password');
     const said = mk(doc, 'p', 'form-error');
     said.setAttribute('role', 'alert');
     const go = button(say('go'), 'tk-less-btn is-main', 'submit');
