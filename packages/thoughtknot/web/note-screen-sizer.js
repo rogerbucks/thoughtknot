@@ -124,10 +124,10 @@ export function bindSizer(ctx) {
     const own = placeFor(slotOf(it.el));
     // An item can be in the note twice, and then the one that is held is the one to change.
     const place = own?.rev ? own : { ...own, ...placeNow(ctx, it.what.from, it.what.nodes[0].id) };
+    hold(ctx);
     const { width, height } = boxOf(it.el);
     const from = { x: ev.clientX, y: ev.clientY, width, height, scale: scaleOf(it.el), fits: naturalHeight(it.el) };
     b.wasDragged = false;
-    hold(ctx);
     drag = { id: ev.pointerId, it, place, look: lookOf(place), from, change: {} };
     b.setPointerCapture?.(ev.pointerId);
   });

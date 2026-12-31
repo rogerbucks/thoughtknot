@@ -56,6 +56,8 @@ function createTimeline(ctx) {
     shown: new Map(),
     seen: null,
     isHeld: false,
+    isAside: false,
+    inkId: null,
   };
   const player = new TimelinePlayer();
   tl.player = player;
@@ -66,16 +68,26 @@ function createTimeline(ctx) {
 
   const paint = () => {
     const isOn = local.timelineOpen && tl.data;
-    showLooks(ctx.ui.treeHost, isOn ? player.snapshot().evaluation.overrides : null, tl.shown);
+    const isShown = isOn && !tl.isAside;
+    tl.inkId = local.ink.picked;
+    showLooks(ctx.ui.treeHost, isShown ? player.snapshot().evaluation.overrides : null, tl.shown, tl.inkId);
     if (isOn) moveHeads(ctx, tl);
     // The buttons of the chosen item go where the item is, once it stands still.
     if (!player.playing) ctx.followItem?.();
   };
   tl.paint = paint;
+  /** While an item is moved or measured it looks as it does in the note, or a look would be saved as its size. */
+  tl.putAside = (isAside) => {
+    if (tl.isAside === isAside) return;
+    tl.isAside = isAside;
+    paint();
+  };
+  tl.afterInk = () => tl.inkId !== local.ink.picked && paint();
   let wasPlaying = false;
   player.subscribe(() => {
     paint();
-    if (player.playing && tl.data) {
+    // It has stopped already when it tells of the moment that it stops at.
+    if ((player.playing || wasPlaying) && tl.data) {
       const moment = lastMoment(tl.data.moments, tl.now());
       if (moment && moment.id !== tl.seen) showMoment(ctx, moment);
       tl.seen = moment?.id ?? null;

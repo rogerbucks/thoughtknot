@@ -55,7 +55,8 @@ export function looksOf(root, overrides) {
 export const inkOn = (el) =>
   [...(el.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing && line.closest(ITEM) === el);
 
-const wholeLines = new WeakMap();
+const PART = 'is-tl-part';
+const parts = new WeakMap();
 
 /** The first part of a line, by its length. Dashes can't do this, because a line can be drawn in a stretched picture. */
 export function startOf(points, part) {
@@ -74,18 +75,28 @@ export function startOf(points, part) {
   return kept.map((at) => at.join(',')).join(' ');
 }
 
-/** Draws the lines one after the other, as a pen does. */
+/**
+ * Draws the lines one after the other, as a pen does. A line that isn't whole yet is hidden, and a copy shows its first
+ * part, because the pen's tools read the line itself when it is changed.
+ */
 function drawInk(el, part) {
   const lines = inkOn(el);
   for (const [i, line] of lines.entries()) {
     const own = part === null ? 1 : Math.min(1, Math.max(0, part * lines.length - i));
-    const whole = wholeLines.get(line) ?? line.getAttribute('points') ?? '';
-    // Not a dot is left of a line that has not begun.
-    line.classList.toggle('is-tl-undrawn', own === 0);
-    if (own < 1) wholeLines.set(line, whole);
-    if (own > 0 && own < 1) line.setAttribute('points', startOf(whole, own));
-    else if (wholeLines.has(line)) line.setAttribute('points', whole);
-    if (own === 1) wholeLines.delete(line);
+    line.classList.toggle('is-tl-undrawn', own < 1);
+    if (own === 0 || own === 1) {
+      parts.get(line)?.remove();
+      parts.delete(line);
+      continue;
+    }
+    if (!parts.has(line)) {
+      const copy = line.cloneNode();
+      for (const name of ['data-drawing', 'data-line']) copy.removeAttribute(name);
+      copy.setAttribute('class', PART);
+      line.after(copy);
+      parts.set(line, copy);
+    }
+    parts.get(line).setAttribute('points', startOf(line.getAttribute('points'), own));
   }
 }
 
@@ -93,9 +104,10 @@ const VARS = Object.freeze({ opacity: '--tl-opacity', move: '--tl-move', size: '
 
 /**
  * Puts the looks on the page. `shown` holds the items that had one, each with what draws its box, so that the others lose
- * theirs. A card on a map, or one with a height of its own, has its box drawn by the place it is in.
+ * theirs. A card on a map, or one with a height of its own, has its box drawn by the place it is in. A drawing that is
+ * selected (`inkId`) shows whole.
  */
-export function showLooks(root, overrides, shown) {
+export function showLooks(root, overrides, shown, inkId = null) {
   const looks = overrides ? looksOf(root, overrides) : new Map();
   for (const [el, box] of shown) {
     if (looks.has(el) && boxElOf(el) === box) continue;
@@ -109,6 +121,6 @@ export function showLooks(root, overrides, shown) {
     shown.set(el, box);
     box.setAttribute('data-tl', look.tint);
     for (const [key, name] of Object.entries(VARS)) box.style.setProperty?.(name, String(look[key]));
-    drawInk(el, look.ink);
+    drawInk(el, inkOn(el).some((line) => line.dataset.drawing === inkId) ? null : look.ink);
   }
 }

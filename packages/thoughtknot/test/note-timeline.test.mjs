@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { snapTime, spanOf } from '../web/note-timeline-rows.js';
+import { boxElOf } from '../web/item-size.js';
+import { free, hold, measured } from '../web/note-screen-hold.js';
 import { fetchTimelines } from '../web/note-timeline-data.js';
 import { EFFECTS } from '../web/note-timeline-fx.js';
 import { looksOf, showLooks } from '../web/note-timeline-look.js';
@@ -103,9 +105,13 @@ test('moments are named, moved with buttons, and stop the playhead when it runs 
   await until(async () => (await setOf(fx)).unit === 'click');
   const { player } = fx.ws.timeline();
   player.seek(0);
+  const gone = [];
+  fx.ws.timeline().data.moments.at(-1).see = 'diary';
+  for (const el of fx.all()) if (el.dataset.nodeId === 'diary') el.scrollIntoView = () => gone.push('diary');
   await fx.press('tl-play');
   player.tick(9000);
   assert.deepEqual([player.playing, player.currentTimeMs], [false, 3100]);
+  assert.ok(gone.includes('diary'), 'what the moment is about is brought into sight when it stops there');
   // Settings that a newer app keeps beside the moments stay.
   const [row] = (await fx.api(`${HERE}/view-overrides?owner_id=app:timeline`)).view_overrides;
   const deltas_json = { ...(await setOf(fx)), later: { a: 1 } };
@@ -337,16 +343,22 @@ test('a card on a map gets its look where its box is drawn, and so does one with
 
 test('ink is drawn one line after the other, and is whole again when the timeline is closed', () => {
   const whole = '0,0 0.5,0 0.5,0.5';
+  const copies = new Set();
   const makeLine = () => {
     const [set, classes] = [{ points: whole }, new Set()];
-    return {
+    const line = {
       set,
       classes,
       dataset: { drawing: 'd' },
       classList: { toggle: (name, isOn) => (isOn ? classes.add(name) : classes.delete(name)) },
       getAttribute: (name) => set[name],
       setAttribute: (name, value) => (set[name] = value),
+      removeAttribute: (name) => delete set[name],
+      cloneNode: makeLine,
+      after: (copy) => copies.add(copy),
+      remove: () => copies.delete(line),
     };
+    return line;
   };
   const lines = [makeLine(), makeLine()];
   const item = { dataset: { nodeId: 'a' }, classList: { contains: () => false }, style: {}, setAttribute() {} };
@@ -355,18 +367,23 @@ test('ink is drawn one line after the other, and is whole again when the timelin
   const root = { querySelectorAll: () => [item] };
   const shown = new Map();
   const drawn = (stroke_progress) => new Map([['node:a', { target_node_id: 'a', stroke_progress }]]);
-  const points = () => lines.map((line) => line.set.points);
+  /** Which lines are hidden, and what is shown of one that is halfway. */
+  const seen = () => [lines.map((line) => line.classes.has('is-tl-undrawn')), [...copies].map((one) => one.set.points)];
   showLooks(root, drawn(0.75), shown);
-  assert.deepEqual(points(), [whole, '0,0 0.5,0']);
+  assert.deepEqual(seen(), [[false, true], ['0,0 0.5,0']]);
   showLooks(root, drawn(0.875), shown);
-  assert.deepEqual(points(), [whole, '0,0 0.5,0 0.5,0.25']);
-  showLooks(root, drawn(0), shown);
+  assert.deepEqual(seen(), [[false, true], ['0,0 0.5,0 0.5,0.25']]);
+  // The pen's tools read the lines themselves, so those never change.
   assert.deepEqual(
-    lines.map((line) => line.classes.has('is-tl-undrawn')),
-    [true, true],
+    lines.map((line) => line.set.points),
+    [whole, whole],
   );
+  showLooks(root, drawn(0.875), shown, 'd');
+  assert.deepEqual(seen(), [[false, false], []], 'a drawing that is selected shows whole');
+  showLooks(root, drawn(0), shown);
+  assert.deepEqual(seen(), [[true, true], []]);
   showLooks(root, null, shown);
-  assert.deepEqual([points(), lines[0].classes.size + lines[1].classes.size, shown.size], [[whole, whole], 0, 0]);
+  assert.deepEqual([...seen(), shown.size], [[false, false], [], 0]);
 });
 
 test('Grow never makes an item smaller, and more timelines than one answer holds are all read', async (t) => {
@@ -390,4 +407,23 @@ test('Grow never makes an item smaller, and more timelines than one answer holds
   };
   const all = await fetchTimelines({ api, coreBase: () => '' });
   assert.deepEqual([all.timelines.length, asked.length], [1001, 4]);
+});
+
+test('an item is measured and moved as it is in the note, and not as a timeline shows it', async (t) => {
+  const fx = await withTimeline(t);
+  await add(fx, 'diary', 'grow', 1);
+  const ctx = { local: { isHolding: false, ink: {} }, timeline: fx.ws.timeline() };
+  const itemOf = () => fx.all().find((el) => el.dataset.nodeId === 'diary');
+  const isLarger = () => (boxElOf(itemOf()).getAttribute('data-tl') ?? null) !== null;
+  ctx.timeline.halt();
+  ctx.timeline.player.seek(1600);
+  assert.ok(isLarger());
+  assert.equal(measured(ctx, isLarger), false);
+  assert.ok(isLarger());
+  hold(ctx);
+  assert.equal(isLarger(), false);
+  assert.equal(measured(ctx, isLarger), false);
+  assert.equal(isLarger(), false, 'measuring does not end what is held');
+  await free(ctx);
+  assert.ok(isLarger());
 });
