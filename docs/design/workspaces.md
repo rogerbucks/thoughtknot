@@ -1,0 +1,373 @@
+---
+title: 'Several workspaces: one for each purpose, with a wall between them'
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Not built
+issue: '#3553, #3542, #3457, #3506'
+scope: what a workspace is, opening and switching, keys, assistants, links, moving notes, workflow, backup and updates, closing, and how today's notes become the first one
+---
+
+# Several workspaces, with a wall between them
+
+One app opens several workspaces: one for each client, one for a confidential research area, one for personal notes. Nothing in
+one is ever seen from another. For when it ships, see the [roadmap](roadmap.md).
+
+## Decisions
+
+| Decision | By |
+|---|---|
+| Different workspaces for different purposes. Each holds research (L2), private notes (L1), or both | Roger |
+| They are added as needed, such as one for each client or confidential research area. So there can be many | Roger |
+| Each has its own workflow, to some level | Roger |
+| The words **Workspace** and **Topic** | Roger |
+| A workspace has its own files, key and backup. A topic stays a filter inside one | Roger, on Claude's proposal |
+| The database part gets its own adversarial review, on the design and on the built change | Claude, as Roger asked for Data (#3542) |
+| Everything marked _Proposed_ below | Claude. Roger tries it in 🟠 TEST |
+
+**Workspace** was called a vault. **Topic** was called an area or a workspace. **Private vault** stays the locked part of a
+workspace. The screen never says L1, L2 or vault for a workspace. The words on screen come from `web/words.js`. Code says
+`space`, so no stored format or address has the word in it.
+
+## What a workspace is
+
+```text
+        one app, one sign-in
+  ┌────────────┬─────────────┬─────────────┐
+  │ Personal   │ Business    │ Client A    │
+  │ L1 + L2    │ L1 + L2     │ L2          │
+  │ own files  │ own files   │ own files   │
+  │ own key    │ own key     │ own key     │
+  │ own backup │ own backup  │ own backup  │
+  └────────────┴─────────────┴─────────────┘
+```
+
+| | Workspace | Topic |
+|---|---|---|
+| Is | A separate set of files | A view inside one workspace |
+| Use it for | Things that must never mix | Subjects that often link |
+| Search, links, tables, embeds | Stop at the wall | Cross freely |
+| Assistants | Given one by one | See all of the workspace they were given |
+
+**In one workspace only:** notes, tables, fields, tags, themes, files, history, the Bin, comments, watchers, reminders, mail and
+alert connections, recent searches, typing that isn't saved yet, and which assistants may use it.
+
+**For the whole app:** sign-in, passkeys, text size, language, shortcuts, the local AI model, and the words that mark text as
+private. An assistant could test one word at a time against that last list, so refusals are limited and the user is told.
+
+## The wall
+
+The rules that the rest depends on.
+
+1. **Every request names its workspace, always,** from the first step on, also when there is only one. There is no "current
+   workspace" on the server. A request for notes that names none is refused, and the page asks to reload.
+2. **Each open workspace is one bundle:** store, database handles, caches, tool handlers, timers and live updates. No bundle
+   ever holds a part of another, and it is thrown away as a whole. Only copy, move and their Undo use two, in one function that no tool and no pane can call. It passes on the chosen notes, never a store or a key.
+3. **A handler never takes a workspace as a setting.** A small router checks what is allowed, picks the bundle, and hands over.
+   The check comes before anything is looked up or opened, so a refusal takes the same time for all.
+4. **Opening never creates.** Opening and creating are two functions, and only New workspace calls the second. A missing folder,
+   database or key file opens the repair screen. The app never makes a new one in its place, and never falls back to the old
+   JSON store or the old database service. Those two serve the first workspace only.
+5. **Live updates are sent only to windows on the same workspace.**
+6. **Private data never reaches an assistant or a cloud tool.** The name of a workspace with only private notes is private data
+   too.
+7. **Only a signed-in browser counts as the user.** The app pane inside Antigravity counts as an assistant.
+
+## Opening and switching _(Proposed)_
+
+- **The name is always on screen,** in words, with a colour and a symbol: in the top bar, beside the title of an open note, and
+  in every box that makes something ("New note in Client A"). After a new note, the message has **Move**.
+- **Click the name to switch.** Pinned and recent ones come first. The list has a search box from the eighth on, and ⌘K finds
+  them too. In the browser it also shows what is due or waits for review in each: "Client B · 2 due".
+- **Switching loads the page again,** so nothing of the other one stays in memory.
+- **The code is in the path, never the name:** `/s/CODE/app` and `/s/CODE/api/…`. It is 12 random letters and digits. An older
+  version of the app doesn't know that path and answers "not found", so it can't save a client's note in the first workspace.
+- `/app` without a code opens the first workspace, because every such link was made there. The home page opens the last one used.
+- An unknown code says so. The page itself is the same for every code. Names come only after sign-in.
+- The browser's tab shows "ThoughtKnot" and the symbol, never the name, because a browser may copy its history to a cloud.
+- **What the browser keeps is filed under the code.** Private typing is never kept there in plain text.
+- **There is no search across workspaces.** That is the price of the wall. See "Waiting for Roger".
+
+### Private notes
+
+They are unlocked in one workspace at a time. The app has one queue for this:
+
+1. Check the passphrase for B. If it is wrong, nothing else happens.
+2. The unlock box has said: "This locks private notes in Personal". Windows on A save, and confirm it.
+3. Lock A, then open B. If A doesn't confirm in time, B stays locked and the app says why.
+
+Signing out, sleep and stopping the app lock every workspace. Only that, the automatic lock and the user do so.
+
+### A new workspace in one step
+
+**New workspace** asks for a name. The kind is picked already, and one click changes it.
+
+| Kind | Holds | Assistants | Workflow |
+|---|---|---|---|
+| **Client or confidential** (picked) | Research | None yet | Use after I check |
+| **Personal** | Research, and private notes when first needed | None yet | Use straight away |
+| **Only private notes** (from step 7) | Private notes | Never | Use straight away |
+
+- A kind only fills in start settings. It never holds notes from another workspace.
+- The first screen's main button is "Write the first note". A quieter line says "Let Antigravity use this", and what that means.
+- Two can't have the same name. The colour and symbol are picked to differ from the recent ones.
+- **In the first version all workspaces are in the app's own folder,** each in a folder named by its code. Other drives come
+  later.
+- It is made in this order: folder, key, database, file with the code, entry in the list. What a crash leaves half made is
+  cleared at the next start, and only if its database has never been opened.
+
+## Keys _(Proposed)_
+
+Today one key in the Keychain opens the research database. Every new workspace gets its own random key.
+
+| Key | Kept | Opens |
+|---|---|---|
+| First key (today's) | Where it is now | Research in the first workspace |
+| App key (new, one) | Keychain | The wrapped keys below |
+| A workspace's research key | In its folder **and in each backup,** wrapped by the app key | Its research |
+| A workspace's private key | As today, wrapped by the passphrase | Its private notes |
+
+- **One more recovery key, not one for each client.** Without the app key, every new workspace and its backups are lost. So
+  until its recovery key is saved, every new workspace says "Can't be opened on another Mac yet. **Save key**", and its backups
+  don't count as good. Making a workspace is never interrupted for it.
+- The key is shown in the signed-in browser after the passkey is asked for again, or in Terminal as today. It is never shown in
+  the Antigravity pane. The user types one part back to confirm.
+- The two recovery keys have different names and a short check mark, so they can't be mistaken for each other.
+- **The app key has an id,** written in the list and in every wrap. Only the web app makes it, under a lock, once, and never over
+  one that is there. "Can't read the Keychain" is not "there is no key".
+- **A wrap is tied to its workspace's code,** so a key file can't be used in another folder.
+- **On a new Mac,** the typed recovery key opens the wraps, and they are wrapped again with that Mac's app key.
+- Only the first workspace may use the first key or a key from the environment. Any other without its own key is an error.
+- A database without its key file, or the other way round, opens the repair screen. This is so for private notes too.
+- Every file in a new workspace is encrypted, attachments and pictures included.
+- One function finds the keys and one finds the settings folder, for the app, plugin, watchers, backup and command line. TEST
+  has its own app key in a file, because it can't use the Keychain.
+
+## The list of workspaces
+
+`spaces.json`, in the settings folder, for this user only (mode 0600).
+
+- For each: code, place inside the app's folder, what it holds, colour, symbol, state, format, last good backup, next time that
+  something is due, and which connections may use it.
+- **Names are sealed with the app key,** so the list opens no workspace to show itself. A workspace with only private notes has
+  its name in its private database and nowhere else. Until unlocked it shows as "Locked workspace 2", with its colour and symbol.
+- **Only the web app writes it,** to a new file that is swapped in. The last good copy is kept. All other programs only read it,
+  and check a workspace's state before they open it and before each write.
+- **A missing list is not a first start.** A mark in the first workspace's database says that a list was made. If the mark is
+  there and the list isn't, or it is damaged, the repair screen opens and no assistant gets anything.
+- The list can be made again from the file in each folder, which has the code and state. That gives no assistant access.
+- Two folders with the same code are never both opened. The app shows both dates and asks which one to use.
+
+**States:** being made, ready, archived, being updated, being restored, needs repair. Anything that runs (a request, a watcher, a
+backup) holds the workspace. A change of state is set first, then waits until nothing holds it. A hold ends when its program does.
+
+## Assistants _(Proposed)_
+
+An assistant reaches a workspace only if the user gave it, and only its research.
+
+- **A connection is known by a secret that the app gave it,** not by the name it gives itself. The plugin install puts it in
+  place, so there is nothing to paste.
+- **"Connections without a secret" is one line in the list.** It has the first workspace at the update, as today, and never another. The user can turn it off, and is asked to when Antigravity is taken off the first workspace. It is off after that one is archived, or after the list is made again.
+- When there is a list, `--vault` and the environment setting have to name a workspace that this connection was given.
+- **Antigravity keeps the first workspace.** An outside token is for one workspace. Tokens for new workspaces are in a new file with
+  a new prefix, which older versions of the app don't read.
+- **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
+  other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
+- **With one, nothing changes.** Tools, answers and errors are the same to the letter, however many workspaces exist.
+- **With more, every tool needs `in`.** One tool lists the names and codes that this connection was given. Every change
+  answers "Saved in Client A". There is no tool to switch, because two jobs in one connection would change each other's. The tools then have other names, so an older version of the app refuses them and doesn't save in the first workspace.
+- **An assistant isn't told that others exist.** Not by name, number, error, path, link, history, backup list, repair notice or
+  time taken. One that it wasn't given and one that isn't there get the same answer.
+- **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
+  before a change is saved.
+- **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
+  switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
+- Until workflow is built (step 6), an assistant can only read in a new workspace.
+
+This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says where every connection's limits end.
+
+### Mail, alerts and watchers
+
+- Mail keys, mailbox, alert addresses and watchers are filed under the workspace's code, in a new file that older versions don't touch. What is set today belongs to the first, and stays where it is.
+  A new one has none. A missing setting means none, never the first one's.
+- The list keeps when each has something due, so the job opens only those. It never updates a format.
+- **Reminders work for every workspace that isn't archived.** An alert outside the app says "Something is due in ThoughtKnot",
+  with no name.
+
+## Links between workspaces _(Proposed)_
+
+- Inside a note, `tk:note/ID` always means this workspace. It never looks in another.
+- **Copy link** gives `/s/CODE/app?note=ID`, and no title. In the first workspace it stays `/app?note=ID`. A private note has no
+  link.
+- In a text, a link to another workspace reads "In another workspace". It has no title, preview, backlink or line on a map.
+- To an assistant every form of such an address reads "Something is hidden here", also a pasted web address.
+- Nothing is shown in, counted in or used as a source by another workspace. To use a note there, copy it there.
+
+## Copying or moving a note to another workspace _(Proposed)_
+
+Only the user does this: one note, a selection, or a whole topic. **Move this topic to a new workspace** is how a client's notes
+leave today's workspace.
+
+1. **Pick the workspace and a topic in it.** The app says what goes and what stays: "Goes: 1 note, 4 items, 2 files. Stays: 3
+   links, old versions, comments".
+2. **Copy,** all in one step there. Files are encrypted again with the other key, and are never on disk in plain form. The copy
+   has an id of its own, so trying again after a crash can't make a second one.
+3. **Read it back and compare,** files too. The note is now in both, and the screen says so.
+4. **Put the original in the Bin** is one button, picked already for Move. It bins the note and all that went with it, as one
+   group. Just before, it checks that the copy is still there, not in the Bin and the same as when it was compared. In the same step it checks that the original didn't change. If something did, nothing is binned, and the app offers to copy again. **Copy again** makes a new copy. The earlier one goes in the Bin only if it is unchanged. If not, both stay, and the app says so.
+
+- **At every moment the note is in at least one workspace.** Nothing is put in the Bin by itself at a restart.
+- **Undo** first brings the original back and checks it, then puts the copy in the other Bin. If the copy was changed, it shows that and asks first. If the original is gone for good,
+  Undo isn't offered.
+- **Both log it.** The record with the other code is one that no assistant's tool can read. An assistant sees no more than a new
+  note in one, and nothing in the other.
+- Old versions and comments stay in the original, which is in the Bin until that is emptied. The Bin says so.
+- Links to notes that stay become plain text. An item that is also used elsewhere is copied and stays.
+- The id is kept if it is free. If not, the note gets a new one, and links inside the selection follow.
+- **Private notes** can take in a copy when unlocked. They can't be copied out in the first version. The app says so, and offers to
+  open both side by side.
+- A container with data tables (#3542) is refused in the first version. Later a whole table moves, with the tables that it links
+  to or with their names as text.
+
+## Workflow for each workspace _(Proposed)_
+
+It is one setting on top of the baselines and Review of #3457. As agreed there, **an assistant's change always goes into the note
+itself,** marked not checked, with Undo. What can wait is every other place that uses the note.
+
+| Workflow | After an assistant's change, other places show | After your change |
+|---|---|---|
+| **Use straight away** | The new words. A note that you have ticked keeps its baseline until you look, as in #3457 | The new words |
+| **Use after I check** | The last baseline, for every note. A new note by an assistant shows nowhere else until you look | The new words |
+| **Formal** (later) | The last baseline | The last baseline, until you finish a review |
+
+- No workflow lets an assistant check anything, and there is no "approved" status.
+- A watcher counts as an assistant. How a change in the Antigravity pane counts is decided in #3457.
+- It is read in one function, `isByOthers()`, in the step that saves the change. A change on its way follows the new setting.
+- It is one setting of a workspace, and leaves room for others beside it, such as steps for research.
+- Changing it decides nothing. What waits keeps waiting. Each change of workflow is in History.
+- The first workspace starts with "Use straight away", which is what the app does from Ship 5.
+
+## Backup, restore and updates _(Proposed)_
+
+- **Backups go in a folder for each code.** Counting and clearing old ones happens inside that folder only, and never removes the
+  last good one. The first workspace's backups stay where they are.
+- **A backup has everything that is needed:** databases, files, wrapped key and code. It is good only after it was opened with the key inside it. The job has no passphrase, so a backup of private notes says "Complete, not opened yet" when all of it matches. It is tested at the next unlock. The newest complete one and the newest opened one are never cleared, and neither state stops an install.
+- The job goes through all, one at a time. One that fails doesn't stop the rest. One without changes is checked, not copied, and
+  shows "Checked today, no change". Red means changes without a backup for three days.
+- **Restore is on screen.** It refuses to go over another workspace, on the command line too. If the original is lost or broken,
+  one button says **Use this copy from now on**. The old folder is set aside, not deleted. The copy takes its place on disk, so the jobs and an older version of the app find it too.
+- Each restore raises a number in the list. Every program compares it before each call, and throws its bundle away if it changed. So nothing is saved in a folder that was set aside.
+- A backup from before Ship 10 has no code. The app asks which one it is of, and shows its date and number of notes.
+- **A release backs up every workspace first,** as one set for each install. If one fails, the install names it and asks whether to go
+  on without it. That one isn't updated until it has a good backup.
+- **A workspace is updated when the user first opens it,** each by itself, with a copy taken just before. If it fails, only that one
+  stays shut, at its old format.
+- The backup and watcher jobs keep the arguments that they have. The new version finds the list by itself, so the jobs still
+  work after going back.
+
+**After going back to a version from before Ship 10**
+
+| | What the older app does |
+|---|---|
+| First workspace | Opens as before |
+| The others | Doesn't know them, and leaves their files alone. No new backups until the next update |
+| Addresses and tokens of the others | Not found |
+| An assistant that was taken off the first workspace | Has it again. Going back lists these first, and offers to turn them off |
+| A chat with an assistant that is still open | Start a new one. The install says so |
+
+Later versions keep the format of each workspace in the list. Going back names those that the older app couldn't open.
+
+## Closing a workspace _(Proposed)_
+
+| Action | What happens | When |
+|---|---|---|
+| **Archive** | Assistants and watchers stop, then a last backup is made. It moves to "Archived" at the end of the list. One click opens it again, without assistants | First version |
+| **Hand over** | A new, clean copy with a new key, locked with a passphrase that the user types, with readable documents beside it | Later |
+| **Delete** | After 30 days in "Archived" | Later |
+
+- **Hand over is built from live notes only.** The Bin, old versions, comments, move records, codes, connections, watchers, searches
+  and private notes never go along. A test puts marked words in each of these.
+- **Delete** checks the code in the folder and removes only files that the app knows. It lists every copy that it knows of, also the
+  ones set aside by a restore, and says which it can't reach.
+
+## Many workspaces
+
+Made for 50, with 5 in use.
+
+- One closes after 10 minutes without use. An open window, a request and a running job count as use.
+- The list opens in 0.2 seconds and opens no workspace. Switching takes under 1 second, except the first time after an update,
+  which shows "Updating Client A". Tests measure both, and memory with 5 open.
+- **Public lists,** such as the CVE list, take about 500 MB each. Until all can share one copy, only the first workspace has them.
+
+## How today's notes become the first workspace
+
+1. The installer tells the web app which folder it uses today. Only the web app makes the list, and only after it has opened a
+   database there. If the folder is still to be moved by the install, that move comes first.
+2. **Nothing is moved, renamed or given a new key.** It gets the name "My notes" and a colour, which the user can change. Its
+   code and a mark are written in the settings table inside its own database.
+3. If the plugin or a saved setting points to another folder with notes, the app shows both with their dates and number of notes. The web
+   app's one is picked already.
+4. If the folder that the web app is told to use and the one in the list differ later, it stops and asks.
+5. Everything that is set today belongs to it: assistants, tokens, mail, watchers and backups.
+6. One line says it once: "What was called an area is now a topic. All your notes are in My notes."
+
+The name, code and workflow need no new database format. The record of a move may need one. If so, it is added in step 8, by the
+rule of one change to the format at a time.
+
+## Other ways that were weighed
+
+| Way | For | Against |
+|---|---|---|
+| **One bundle for each, in one program** (chosen) | Small change. One sign-in | The wall depends on rule 2, so a test has to guard it |
+| One program for each open workspace | The strongest wall | More memory. Sign-in, live updates and the one unlock have to be passed between them |
+| One database with a workspace column | Simple, and search across is easy | No wall: one key, one backup, and one missed filter leaks |
+
+If the review of the built change finds that bundles leak, the second way is next.
+
+## Order of work
+
+All of it stays switched off until step 9. Steps 1 to 5 show nothing.
+
+| Step | What |
+|---|---|
+| 1 | The list, states, holds, opening without creating, keys |
+| 2 | A bundle for each, the code in every path and link, live updates kept apart |
+| 3 | Assistants: secrets, tokens, `in`, the router |
+| 4 | Backup, restore, install, going back. Mail and alert settings filed by code, and only then watchers |
+| 5 | **Adversarial review of the built change** |
+| 6 | On screen, browser and Antigravity: name, switching, New workspace, saving the key, restore, archive, workflow, new labels |
+| 7 | A workspace with only private notes |
+| 8 | Copy and move, a whole topic too |
+| 9 | **Second adversarial review, of steps 6 to 8. Workspaces are turned on only when it passes** |
+| Later | Hand over, delete, other drives, Formal, shared public lists |
+
+If time runs out, step 7 goes to the next ship first. Then workflow: assistants stay read-only in new workspaces until it is there. What slips gets its own review before it is turned on.
+
+**The tests that have to stay**
+
+- Two workspaces with marked words in notes, the Bin, old versions, move records, mail settings and pasted addresses. Every route,
+  tool, live update, log, error and export of one is called, and fails if anything of the other is in it. A new route or tool that
+  isn't in the test fails it.
+- An assistant with one workspace gets the same answers, to the letter, before and after a second is made.
+- Back up, clear the Keychain and the folder, and restore with only the recovery key.
+- The version before Ship 10 started on settings from after it, where it also saves a setting.
+- A missing folder, database, key file and list. None of them makes a new one.
+- A crash after each step of making, copying and restoring.
+
+## Waiting for Roger
+
+- **Search across workspaces.** Not in the first version. It could be added for the browser only, showing just "Client B: 3
+  matches". It makes the wall a little lower, so it is Roger's choice.
+
+## Labels to change
+
+All of these change in the ship that turns workspaces on. Stored ids such as `workspace-main`, file names and settings keys stay. "Private vault" stays.
+
+| Now | Where | Becomes |
+|---|---|---|
+| New Workspace, Workspace name | `web/app.js` | New topic, Topic name |
+| Workspaces (heading and label) | `web/index.html` | Topics |
+| No … in this workspace yet | `web/mm-execution-views.js`, `mm-stage3.js`, `mcp-app.js`, `publisher-view.js` | No … in this topic yet |
+| Active Workspaces, Workspaces & Threads | `web/mm-governance-deep.js`, `mm-portfolio-map.js` | Active topics, Topics & threads |
+| Search and filter workspace | `web/search-filter-ui.js` | Search and filter this topic |
+| Area, Research area, All areas | `web/app-shell-actions.js`, `research-scope.js`, `mm-dashboard.js`, `note-screen-*.js`, `stage2-*.js`, `mcp-app.js`, `mcp-shell.html` | Topic, All topics |
+| Workspace (Settings), Workspace root folder, Vault Root Folder | `web/settings-dialog.js`, `mcp-shell.html` | General. The folder is shown with each workspace |
+| Vault, Backup & Sync, Vault Status, Local Vault | `web/settings-dialog.js`, `mcp-shell.html`, `mcp-app.js`, `mm-dashboard.js`, `mm-stage5.js` | Workspaces and backup, Workspace status, Local workspace |
+| Connected to … vault, Vault zone | `web/app.js`, `web/index.html` | The workspace's name, and Research or Private |

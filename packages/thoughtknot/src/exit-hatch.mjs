@@ -5,7 +5,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATASET_TABLE_RE, buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
+import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
+import { buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
 import { assertWholeSchemaKnown, getLatestSchemaVersion } from './sqlite-migrations.mjs';
 import { isDraftKey } from './kept-drafts.mjs';
@@ -131,11 +132,7 @@ export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {
   const datasetHashes = {};
   const dsRows = studioDb.db.prepare('SELECT * FROM datasets ORDER BY table_name ASC').all();
   for (const ds of dsRows) {
-    if (!DATASET_TABLE_RE.test(ds.table_name)) {
-      throw new Refusal('schema', `Unsafe dataset table name in registry: ${ds.table_name}`);
-    }
-    const cols = JSON.parse(ds.columns_json);
-    const colNames = ['row_id', ...cols.map((c) => c.col)];
+    const colNames = ['row_id', ...readDatasetColumns(ds).map((c) => c.col)];
     const records = studioDb.db
       .prepare(`SELECT ${colNames.join(', ')} FROM ${ds.table_name} ORDER BY row_id ASC`)
       .all();

@@ -3,6 +3,7 @@
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
 import { nameFields } from './note-fields-data.js';
+import { isDated, renderDates } from './note-dates.js';
 import { arranged, itemsIn, leaveNew } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderNoteTable } from './note-table.js';
@@ -271,6 +272,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       renderStage();
     },
     onEditTitle: (...title) => ctx.saveTitle(...title),
+    drawLayout: (node, data) => (isDated(data.mode) ? renderDates(ctx, node, data, nodesById) : null),
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
     // Only the user can keep a copy, so an assistant's window does not offer it.
     onFreezeSnapshot:

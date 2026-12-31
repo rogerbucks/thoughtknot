@@ -1,6 +1,7 @@
 // Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
 
 import { canHaveFields, formulaOf, isNumberKind, readValue, takesFormula } from './field-values.js';
+import { withoutThousands } from './new-table-data.js';
 import { makeBox } from './note-fields.js';
 import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
 import {
@@ -172,11 +173,9 @@ export function readCells(text) {
   return rows;
 }
 
-const THOUSANDS = /\d{1,3}(?:,\d{3})+(?![\d,])/;
 /** What a pasted value means. A choice goes by the name it has now, and not by one it had before. */
 function readPasted(col, text) {
-  if (isNumberKind(col.kind) && !text.trim().startsWith('='))
-    return text.replace(THOUSANDS, (n) => n.replaceAll(',', ''));
+  if (isNumberKind(col.kind) && !text.trim().startsWith('=')) return withoutThousands(text);
   const name = text.trim().toLowerCase();
   return (col.kind === 'choice' && col.choices.find((c) => c.name.toLowerCase() === name)?.id) || text;
 }

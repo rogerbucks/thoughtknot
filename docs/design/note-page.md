@@ -100,6 +100,9 @@ Roger asked to put a view, a table and the like inside the text. The details are
 
 - **Type `/`** to place a note, table, board, calendar, chart, map, saved filter, drawing or file. Typing on narrows the
   list, and Enter picks. Add does the same.
+- **`/table` makes a new one** in one step (#3541), and so does Add. It starts with three columns and one row, or with what
+  was pasted from a spreadsheet. A table with a name like it is offered first. An assistant's table is new for the user to
+  check, one Undo takes back all of it, and the assistant never hears of a table that it can't read.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
   belongs to the place, and the values to the original.
 - **Follows** to start with: it shows the newest baseline of the original, and a change made in it changes the original.

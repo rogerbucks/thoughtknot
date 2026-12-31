@@ -16,6 +16,7 @@ import {
   parseMcpCliArgs,
   resolveMcpScope,
 } from '../src/mcp-scope.mjs';
+import { OPEN_TO_ASSISTANTS, dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { APP_URI, createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
@@ -744,6 +745,20 @@ test('external-research --allow-propose enforces not checked, topic scoping, and
     assert.equal(badRelSrc.result.isError, true);
     assert.equal(badRelSrc.result.content[0].text, UNIFORM_REFUSAL);
 
+    // A note that isn't there gets the same answer as one that is hidden.
+    for (const missing of ['note-none', 'items/note-none']) {
+      for (const [name, args] of [
+        ['thoughtknot_propose_connector', { from: 'note-ext-1', to: missing, label: 'none' }],
+        ['thoughtknot_propose_note', { name: 'Child', parent_id: missing }],
+        ['thoughtknot_propose_placements', { parent_id: 'note-ext-1', placements: [{ child_id: missing }] }],
+      ]) {
+        const params = { name, arguments: args };
+        const answer = await handler.handleRequest({ jsonrpc: '2.0', id: 9, method: 'tools/call', params });
+        assert.equal(answer.result.isError, true);
+        assert.equal(answer.result.content[0].text, UNIFORM_REFUSAL, `${name} ${missing}`);
+      }
+    }
+
     // Hard-blocked tools (including propose_page and compose_page) remain disabled even with --allow-propose.
     for (const blockedTool of ['thoughtknot_propose_page', 'thoughtknot_compose_page', 'thoughtknot_get_derived']) {
       const resp = await handler.handleRequest({
@@ -1073,4 +1088,30 @@ test('external-research is told only that something is hidden where a text shows
   assert.ok(text.includes(line('note-a1')));
   assert.ok(text.includes(HIDDEN));
   assert.doesNotMatch(text, /note-b1/);
+});
+
+test('each route is open or closed to assistants by choice', () => {
+  const dir = path.resolve(THIS_DIR, '..', 'src');
+  const files = fs.readdirSync(dir).filter((name) => /^server-core-.*\.mjs$/.test(name));
+  const code = files.map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join('\n');
+  const words = code.matchAll(/rest(?: [!=]== |\.startsWith\()['`]\/([a-z-]+)|\/\^\\\/([a-z-]+)/g);
+  const found = [...new Set([...words].map((m) => m[1] ?? m[2]))];
+  assert.ok(found.length > 20);
+  // Let assistants in through OPEN_TO_ASSISTANTS once that is safe. Otherwise add the route here.
+  const closed = ['api', 'bin', 'checks', 'groups', 'reminders', 'drafts', 'typing-key', 'tables'];
+  assert.deepEqual(
+    found.filter((word) => OPEN_TO_ASSISTANTS.has(word) === closed.includes(word)),
+    [],
+  );
+});
+
+test("a closed route answers an assistant as if it wasn't there, and still works in the user's own window", async (t) => {
+  // Without a database an open route gets as far as saying so.
+  const status = async (isAppWindow) =>
+    (await dispatchMcpCoreRequest(1, { path: '/nodes' }, { isAppWindow, coordinator: {} })).result.structuredContent
+      .status;
+  assert.deepEqual([await status(false), await status(true)], [503, 503]);
+  OPEN_TO_ASSISTANTS.delete('nodes');
+  t.after(() => OPEN_TO_ASSISTANTS.add('nodes'));
+  assert.deepEqual([await status(false), await status(true)], [404, 503]);
 });

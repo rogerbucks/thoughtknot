@@ -12,6 +12,17 @@ import { handleCoreRoutes } from './server-core-routes.mjs';
 import { statusForRefusal } from './server-static.mjs';
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
+/**
+ * The routes that an assistant can reach, by their first word. A new route stays closed to assistants until it is added
+ * here, so add it only once it is safe for one to call. This is about the first word only: a new action under an open one,
+ * such as `/nodes/ID/…`, is open at once and needs its own check. The user's own window in the Antigravity app reaches the others too.
+ */
+export const OPEN_TO_ASSISTANTS = new Set(
+  (
+    'nodes edges placements fields tags groupings spots marks search steps snapshots revisions view-overrides surfaces ' +
+    'focus-filter altitude-bands external-refs ink ink-strokes timelines timeline-cues comments to-dos'
+  ).split(' '),
+);
 const PRIVILEGED_ROUTE_RE =
   /\/(?:compact|revert|checks|bin|groups)(?:\/|$)|\/surfaces(?:\/[^/]+)?\/(?:promote|prune)(?:\/|$)/i;
 
@@ -127,6 +138,9 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
       throw new Refusal('forbidden', 'MCP Core bridge is strictly limited to Tier 2 research/; private/ is forbidden.');
     }
     assertMcpRouteAllowed(url);
+    if (!ctx.isAppWindow && !OPEN_TO_ASSISTANTS.has(url.pathname.split('/')[4])) {
+      return structuredFailure(id, 404, 'not_found', `Unknown Core API route: ${method} ${url.pathname}`);
+    }
     const req = Object.assign(makeInMemoryReq(method, args.body), { _aiName: ctx.isAppWindow ? APP_WINDOW : 'mcp' });
     const res = makeInMemoryRes();
     const handled = await handleCoreRoutes({

@@ -3,7 +3,7 @@
 // drawings can go on using those places. It answers to the same names as an ordinary text box: `value`,
 // `selectionStart`, `selectionEnd`, `setSelectionRange`, `readOnly` and `oninput`.
 
-import { back, enter, forward, placeFor, remove, tick, turn, type } from './note-screen-words-change.js';
+import { back, enter, forward, placeFor, remove, takeAway, tick, turn, type } from './note-screen-words-change.js';
 import { lineAt, readLines } from './note-screen-words-read.js';
 import { createSteps, drawLine, readBack } from './note-screen-words-draw.js';
 import { mk } from './note-screen-menus.js';
@@ -183,10 +183,7 @@ export function createWordsBox(doc, words = '') {
       const given = data?.getData(OWN_TYPE) || data?.getData('text/plain') || ev.data || '';
       return type(text, from, to, given.replace(/\r\n?/g, '\n'));
     }
-    if (from === to || (start === end && start <= placeFor(lines, from))) {
-      return kind.endsWith('Forward') ? forward(text, start) : back(text, start);
-    }
-    return remove(text, from, to);
+    return takeAway(text, { start, end, from, to, kind });
   };
 
   /** Bold and such, before the words are typed. For chosen words the buttons beside the box do it. */

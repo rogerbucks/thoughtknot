@@ -172,10 +172,31 @@ test('a to-do and its record stay joined through every tick, on the last line an
       assert.equal(words(), text);
       fx.save(ticked);
       assert.equal(statusOf(fx, id), 'done');
+      assert.equal(words(), ticked, 'and no other one with the same words is ticked');
       fx.save(text);
       assert.equal(statusOf(fx, id), 'open');
     }
   }
+});
+
+test('a card that was moved on the board goes along with the tick, and the tick with the card', async (t) => {
+  const fx = await start(t);
+  const { id } = await plan(fx, 'prune');
+  const card = () => JSON.parse(fx.repo.getNode(id).content_json);
+  const move = (status, lane) => {
+    const { rev } = fx.repo.getNode(id);
+    fx.repo.updateNode(id, rev, { content_json: { ...card(), status, kanban_lane: lane } }, USER);
+  };
+  move('in_progress', 'in_progress');
+  fx.save(TEXT.replace('[ ] prune', '[x] prune'));
+  assert.deepEqual([card().status, card().kanban_lane], ['done', 'done']);
+  fx.save(TEXT);
+  assert.deepEqual([card().status, card().kanban_lane], ['open', 'ready']);
+  move('done', 'done');
+  assert.match(fx.repo.getNode('diary').content_json, /\[x\] prune/);
+  setStatus(fx, id, 'open');
+  assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
+  assert.equal(card().kanban_lane, 'ready', 'the column goes along too');
 });
 
 test('a record that is finished leaves the check of the note, and an assistant can not finish it', async (t) => {
