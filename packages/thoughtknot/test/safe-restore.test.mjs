@@ -61,6 +61,16 @@ test('a backup is never put over notes that something has open', async (t) => {
   assert.throws(open, { code: 'unavailable' });
   release();
 
+  // Also into a folder where the notes are gone.
+  const empty = path.join(home, 'empty');
+  const letGo = takeForRestore(empty);
+  const early = { dbPath: path.join(empty, 'research.sqlite'), keyProvider: new EnvKeyProvider({ keyHex }) };
+  assert.throws(() => openResearchDb(early), { code: 'unavailable' });
+  letGo();
+  // One that is refused leaves no folder, which a backup would take for an empty vault.
+  takeForRestore(path.join(home, 'new', 'deep'))();
+  assert.deepEqual([empty, path.join(home, 'new')].map(fs.existsSync), [false, false]);
+
   const done = restore();
   assert.equal(done.exitCode, 0, done.summary);
   const after = open();

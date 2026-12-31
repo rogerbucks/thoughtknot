@@ -12,6 +12,7 @@ const say = wordsFor('note-overlap', {
   which: 'Which tags overlap',
   up: 'Two or three. Take one off to choose another.',
   other: 'Another tag',
+  cannot: 'A tag has only the letters a to z, numbers and . _ : / -, and is up to 64 long.',
   add: 'Add {tags}',
   off: 'Take off {tags}',
   addOff: 'Add {tags}, take off {others}',
@@ -52,13 +53,20 @@ export function overlapRows(ctx, body, note) {
   const { doc } = ctx;
   const nodes = itemsIn(ctx, note.id);
   const now = tagsOf(optionsOf(ctx, note.id), nodes);
-  const save = (tags, key) =>
-    void setOptions(ctx, note.id, () => ({ overlap: tags })).then(() => key && focusKey(ctx, key));
+  // From what is chosen by then, because a press before this one may still be on its way.
+  const turn = (tag, isOn, key) => {
+    const change = (options) => {
+      const others = tagsOf(options, itemsIn(ctx, note.id)).filter((one) => one !== tag);
+      if (isOn && others.length >= MOST_TAGS) return null;
+      return { overlap: isOn ? [...others, tag] : others };
+    };
+    void setOptions(ctx, note.id, change).then(() => key && focusKey(ctx, key));
+  };
   const isFull = now.length >= MOST_TAGS;
   body.append(menuHeading(doc, say('which')));
   for (const tag of [...new Set([...now, ...tagsUsed(nodes)])].slice(0, MOST_LISTED)) {
     const checked = now.includes(tag);
-    const run = () => save(checked ? now.filter((one) => one !== tag) : [...now, tag]);
+    const run = () => turn(tag, !checked);
     body.append(menuRow(doc, { key: `overlap-${tag}`, label: `#${tag}`, checked, disabled: isFull && !checked, run }));
   }
   if (isFull) return void body.append(mk(doc, 'p', 'tk-nm-note', say('up')));
@@ -66,11 +74,14 @@ export function overlapRows(ctx, body, note) {
   Object.assign(box, { type: 'text', placeholder: say('other'), autocomplete: 'off' });
   box.setAttribute('aria-label', say('other'));
   box.dataset.k = 'overlap:other';
+  const why = mk(doc, 'p', 'tk-nm-note');
+  why.setAttribute('role', 'status');
   box.onkeydown = (ev) => {
-    const tag = normalizeClientTag(box.value);
-    if (ev.key !== 'Enter' || ev.isComposing || !tag) return;
+    if (ev.key !== 'Enter' || ev.isComposing || !box.value.trim()) return;
     ev.preventDefault();
-    if (!now.includes(tag)) save([...now, tag], 'overlap:other');
+    const tag = normalizeClientTag(box.value);
+    why.textContent = tag ? '' : say('cannot');
+    if (tag && !now.includes(tag)) turn(tag, true, 'overlap:other');
   };
-  body.append(box);
+  body.append(box, why);
 }

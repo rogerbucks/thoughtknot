@@ -38,6 +38,7 @@
 }
 
 .tk-tree-fold {
+  font-family: inherit;
   flex: none;
   min-width: 28px;
   min-height: 28px;
@@ -55,6 +56,7 @@
 }
 
 .tk-tree-also {
+  font-family: inherit;
   padding: 0 4px;
   border: 1px dashed var(--tk-muted);
   border-radius: 6px;

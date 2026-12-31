@@ -228,7 +228,8 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
     ({ status } = spawnSync(process.execPath, ['--input-type=module', '-e', script, snap, cut, String(cuts + 1)]));
     const goingOn = path.join(cut, '.restore-going-on.json');
     const wasGoingOn = fs.existsSync(goingOn);
-    if (wasGoingOn) assert.throws(() => openResearchDb({ ...at(cut), readonly: true }), { code: 'unavailable' });
+    // Whoever opens it first mends it, also one that only reads.
+    openResearchDb({ ...at(cut), readonly: true }).close();
     const found = fs
       .readdirSync(home)
       .map((name) => path.join(home, name))

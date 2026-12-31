@@ -2,6 +2,51 @@
 // Uses superscript ∑ for calculation proofs so it never collides with FX Rate.
 // Also includes parameterised Finance Summary and Slide Deck Present Modal.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmStage4', {
+    riskAppetiteHeatmap: '⚠ 4×4 Risk Appetite Heatmap',
+    likelihoodImpactClick: 'Likelihood × Impact (1–16) · Click any cell to filter the risk register',
+    clearCellFilter: '✕ Clear Cell Filter',
+    lIScore: 'L{lik} × I{imp} · Score {score}',
+    filterRisksLikelihood: 'Filter risks likelihood {lik} impact {imp} ({count})',
+    inspectRisk: 'Inspect risk {title}',
+    connectionAtlasSwimlanes: '🕸️ Connection Atlas (Swimlanes & Proportional Flows)',
+    strategy: 'Strategy',
+    moneySankey: 'Money Sankey',
+    risk: 'Risk',
+    people: 'People',
+    inspect: 'Inspect {title}',
+    glossaryTermsClick: '📖 Glossary ({count} Terms · Click any term for inline ELI12 popover)',
+    filterGlossary: 'Filter glossary…',
+    noDefinitionYet: 'No definition yet.',
+    example: 'Example: {example}',
+    glossary: 'Glossary',
+    financeOverviewClick: '💳 Finance Overview (Click ∑ on any metric to inspect calculation)',
+    ongoingSpendMo: 'Ongoing Spend (/mo)',
+    oneOffSpend: 'One-Off Spend',
+    trackedAssets: 'Tracked Assets ({count})',
+    activeContracts: 'Active Contracts',
+    inspectCalculationBreakdown: 'Inspect calculation breakdown',
+    calculationProof: '{label} — Calculation Proof',
+    noRowsRecorded: 'No rows recorded.',
+    proof: '∑ Proof',
+    executivePosture: 'Executive Posture',
+    goalsTracked: 'Goals tracked: {count}',
+    outcomes: 'Outcomes: {count}',
+    openRisks: 'Open Risks: {count}',
+    activeSituations: 'Active Situations: {count}',
+    goal: 'Goal · {title}',
+    activeMissionGoal: 'Active mission goal.',
+    status: 'Status: {status}',
+    active: 'active',
+    open: 'open',
+    owner: 'Owner: {owner}',
+    topRisks: 'Top Risks',
+    slide: 'Slide {number} / {count}',
+    prev: '← Prev',
+    next: 'Next →',
+    closeEsc: '✕ Close (Esc)',
+  });
+
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -148,11 +193,11 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '⚠ 4×4 Risk Appetite Heatmap'));
-    left.appendChild(mk('span', 'mm-sub', 'Likelihood × Impact (1–16) · Click any cell to filter the risk register'));
+    left.appendChild(mk('h2', '', say('riskAppetiteHeatmap')));
+    left.appendChild(mk('span', 'mm-sub', say('likelihoodImpactClick')));
     head.appendChild(left);
     if (st4.riskCellFilter) {
-      const clr = mk('button', 'mm-icon-btn', '✕ Clear Cell Filter');
+      const clr = mk('button', 'mm-icon-btn', say('clearCellFilter'));
       clr.onclick = () => {
         st4.riskCellFilter = null;
         if (window.__TK_RERENDER__) window.__TK_RERENDER__();
@@ -176,14 +221,12 @@
         cell.style.textAlign = 'left';
         cell.style.borderColor = st4.riskCellFilter === key ? 'var(--tk-brand)' : tone;
         cell.style.borderWidth = st4.riskCellFilter === key ? '2px' : '1px';
-        cell.appendChild(
-          mk('div', 'mm-micro', 'L' + lik + ' × I' + imp + ' · Score ' + score + (score <= 6 ? ' ✓' : '')),
-        );
+        cell.appendChild(mk('div', 'mm-micro', say('lIScore', { lik, imp, score }) + (score <= 6 ? ' ✓' : '')));
         const val = mk('div', 'mm-kpi-val', items.length);
         val.style.color = tone;
         val.style.fontSize = '18px';
         cell.appendChild(val);
-        makeAct(cell, `Filter risks likelihood ${lik} impact ${imp} (${items.length})`, () => {
+        makeAct(cell, say('filterRisksLikelihood', { lik, imp, count: items.length }), () => {
           st4.riskCellFilter = st4.riskCellFilter === key ? null : key;
           if (window.__TK_RERENDER__) window.__TK_RERENDER__();
         });
@@ -199,10 +242,10 @@
       const tr = document.createElement('tr');
       tr.appendChild(mk('td', '', r.title || r.id));
       const c2 = document.createElement('td');
-      c2.appendChild(mk('span', 'mm-badge warn', r.status || 'open'));
+      c2.appendChild(mk('span', 'mm-badge warn', r.status || say('open')));
       tr.appendChild(c2);
       tr.appendChild(mk('td', 'mm-sub', String(r.mitigation || r.summary || '').slice(0, 120)));
-      makeAct(tr, `Inspect risk ${r.title || r.id}`, () => onSelect && onSelect('risks', r));
+      makeAct(tr, say('inspectRisk', { title: r.title || r.id }), () => onSelect && onSelect('risks', r));
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
@@ -216,13 +259,13 @@
   function renderConnectionAtlasCard({ goals = [], outcomes = [], risks = [], people = [], spend = [], onSelect }) {
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
-    head.appendChild(mk('h2', '', '🕸️ Connection Atlas (Swimlanes & Proportional Flows)'));
+    head.appendChild(mk('h2', '', say('connectionAtlasSwimlanes')));
     const bar = mk('div', 'mm-icon-group');
     for (const [id, lbl] of [
-      ['strategy', 'Strategy'],
-      ['money', 'Money Sankey'],
-      ['risk', 'Risk'],
-      ['people', 'People'],
+      ['strategy', say('strategy')],
+      ['money', say('moneySankey')],
+      ['risk', say('risk')],
+      ['people', say('people')],
     ]) {
       const b = mk('button', 'mm-icon-btn' + (st4.atlasLens === id ? ' active' : ''), lbl);
       b.type = 'button';
@@ -275,7 +318,7 @@
       g.appendChild(t);
       makeAct(
         g,
-        `Inspect ${leftStore} ${l.title || l.name || l.vendor || l.id}`,
+        say('inspect', { title: l.title || l.name || l.vendor || l.id }),
         () => onSelect && onSelect(leftStore, l),
       );
       svg.appendChild(g);
@@ -320,7 +363,7 @@
       const t = svgEl('text', { x: 652, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
       t.textContent = String(r.title || r.name || r.id).slice(0, 34);
       g.appendChild(t);
-      makeAct(g, `Inspect ${rightStore} ${r.title || r.name || r.id}`, () => onSelect && onSelect(rightStore, r));
+      makeAct(g, say('inspect', { title: r.title || r.name || r.id }), () => onSelect && onSelect(rightStore, r));
       svg.appendChild(g);
     });
 
@@ -334,13 +377,11 @@
   function renderGlossaryCard({ glossary = [], onSelect }) {
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
-    head.appendChild(
-      mk('h2', '', '📖 Glossary (' + glossary.length + ' Terms · Click any term for inline ELI12 popover)'),
-    );
+    head.appendChild(mk('h2', '', say('glossaryTermsClick', { count: glossary.length })));
     const inp = mk('input');
     inp.type = 'search';
     inp.dataset.tkSearchId = 'glossary-filter';
-    inp.placeholder = 'Filter glossary…';
+    inp.placeholder = say('filterGlossary');
     inp.value = st4.glossaryQuery;
     inp.oninput = () => {
       st4.glossaryQuery = inp.value;
@@ -364,8 +405,11 @@
         openAnchoredPeek(
           chip,
           (g.acronym ? g.acronym + ' — ' : '') + (g.term || g.title || g.id),
-          [g.definition || g.summary || 'No definition yet.', g.example ? 'Example: ' + g.example : ''].filter(Boolean),
-          'Glossary',
+          [
+            g.definition || g.summary || say('noDefinitionYet'),
+            g.example ? say('example', { example: g.example }) : '',
+          ].filter(Boolean),
+          say('glossary'),
         );
       };
       chip.ondblclick = () => onSelect && onSelect('glossary', g);
@@ -379,7 +423,7 @@
   function renderFinanceSummaryCard({ spendOngoing = [], spendOneOff = [], assets = [], contracts = [] }) {
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
-    head.appendChild(mk('h2', '', '💳 Finance Overview (Click ∑ on any metric to inspect calculation)'));
+    head.appendChild(mk('h2', '', say('financeOverviewClick')));
     card.appendChild(head);
 
     const sumOngoing = spendOngoing.reduce((a, r) => a + numVal(r, ['monthly_aud', 'monthly', 'amount']), 0);
@@ -390,7 +434,7 @@
     const wells = mk('div', 'mm-wells');
     const kpis = [
       [
-        'Ongoing Spend (/mo)',
+        say('ongoingSpendMo'),
         fmt(sumOngoing),
         'var(--tk-brand)',
         spendOngoing.map(
@@ -398,19 +442,19 @@
         ),
       ],
       [
-        'One-Off Spend',
+        say('oneOffSpend'),
         fmt(sumOneOff),
         'var(--tk-warn)',
         spendOneOff.map((r) => (r.title || r.vendor || r.id) + ': ' + fmt(numVal(r, ['amount_aud', 'amount', 'cost']))),
       ],
       [
-        'Tracked Assets (' + assets.length + ')',
+        say('trackedAssets', { count: assets.length }),
         fmt(sumAssets),
         'var(--tk-ok)',
         assets.map((r) => (r.title || r.name || r.id) + ': ' + fmt(numVal(r, ['value_aud', 'gross_value', 'value']))),
       ],
       [
-        'Active Contracts',
+        say('activeContracts'),
         String(contracts.length),
         'var(--tk-sys)',
         contracts.map((r) => (r.title || r.vendor || r.id) + ' (' + (r.status || 'active') + ')'),
@@ -424,14 +468,14 @@
       vRow.style.color = color;
       vRow.appendChild(document.createTextNode(val));
       const trig = mk('span', 'mm-calc-trigger', '∑');
-      trig.title = 'Inspect calculation breakdown';
+      trig.title = say('inspectCalculationBreakdown');
       trig.onclick = (ev) => {
         ev.stopPropagation();
         openAnchoredPeek(
           trig,
-          label + ' — Calculation Proof',
-          proofLines.length ? proofLines : ['No rows recorded.'],
-          '∑ Proof',
+          say('calculationProof', { label }),
+          proofLines.length ? proofLines : [say('noRowsRecorded')],
+          say('proof'),
         );
       };
       vRow.appendChild(trig);
@@ -446,24 +490,26 @@
   function openSlideDeckModal({ goals = [], outcomes = [], risks = [], situations = [] }) {
     const slides = [
       {
-        title: 'Executive Posture',
+        title: say('executivePosture'),
         bullets: [
-          'Goals tracked: ' + goals.length,
-          'Outcomes: ' + outcomes.length,
-          'Open Risks: ' + risks.length,
-          'Active Situations: ' + situations.length,
+          say('goalsTracked', { count: goals.length }),
+          say('outcomes', { count: outcomes.length }),
+          say('openRisks', { count: risks.length }),
+          say('activeSituations', { count: situations.length }),
         ],
       },
       ...goals.slice(0, 6).map((g) => ({
-        title: 'Goal · ' + (g.title || g.id),
+        title: say('goal', { title: g.title || g.id }),
         bullets: [
-          g.summary || g.why || 'Active mission goal.',
-          'Status: ' + (g.status || 'active') + (g.owner ? ' · Owner: ' + g.owner : ''),
+          g.summary || g.why || say('activeMissionGoal'),
+          [say('status', { status: g.status || say('active') }), g.owner && say('owner', { owner: g.owner })]
+            .filter(Boolean)
+            .join(' · '),
         ],
       })),
       {
-        title: 'Top Risks',
-        bullets: risks.slice(0, 6).map((r) => (r.title || r.id) + ' — ' + (r.mitigation || r.status || 'open')),
+        title: say('topRisks'),
+        bullets: risks.slice(0, 6).map((r) => (r.title || r.id) + ' — ' + (r.mitigation || r.status || say('open'))),
       },
     ];
     st4.slideIdx = 0;
@@ -481,11 +527,11 @@
       const s = slides[st4.slideIdx] || slides[0];
       dlg.textContent = '';
       const head = mk('div', 'mm-section-head');
-      head.appendChild(mk('span', 'mm-badge brand', 'Slide ' + (st4.slideIdx + 1) + ' / ' + slides.length));
+      head.appendChild(mk('span', 'mm-badge brand', say('slide', { number: st4.slideIdx + 1, count: slides.length })));
       const ctrls = mk('div', 'mm-icon-group');
-      const prev = mk('button', 'mm-icon-btn', '← Prev');
-      const next = mk('button', 'mm-icon-btn', 'Next →');
-      const cls = mk('button', 'mm-icon-btn', '✕ Close (Esc)');
+      const prev = mk('button', 'mm-icon-btn', say('prev'));
+      const next = mk('button', 'mm-icon-btn', say('next'));
+      const cls = mk('button', 'mm-icon-btn', say('closeEsc'));
       prev.onclick = () => {
         st4.slideIdx = (st4.slideIdx - 1 + slides.length) % slides.length;
         drawSlide();

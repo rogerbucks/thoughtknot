@@ -13,7 +13,7 @@ const LIST_WAIT_MS = 5000;
 const held = new Set();
 
 /** Says that a folder with notes is open. It is in the folder itself, so it works with any settings folder. */
-const PLACE_LOCK = '.in-use';
+export const PLACE_LOCK = '.in-use';
 
 function fileOf(configDir, name) {
   const dir = path.join(configDir, 'space-locks');

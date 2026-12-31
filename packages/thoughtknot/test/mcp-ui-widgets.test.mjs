@@ -9,7 +9,7 @@ import '../web/words.js';
 
 test('Strategic Mission Map computeMapFit fills top-to-bottom and only shifts/shrinks when vertical toolbar overlaps', () => {
   const src = fs.readFileSync(new URL('../web/mm-portfolio-map.js', import.meta.url), 'utf8');
-  const sandbox = { window: {} };
+  const sandbox = { window: { __TK_WORDS__: globalThis.__TK_WORDS__ } };
   vm.runInNewContext(src, sandbox);
   const { computeMapFit } = sandbox.window.__TK_PORTFOLIO_MAP__;
   const vb = { width: 1120, height: 860 };
@@ -51,7 +51,7 @@ test('Strategic Mission Map computeMapFit fills top-to-bottom and only shifts/sh
 
 test('Kanban Board Map classifies record statuses across all five execution lanes', () => {
   const src = fs.readFileSync(new URL('../web/mm-kanban-board.js', import.meta.url), 'utf8');
-  const sandbox = { window: {} };
+  const sandbox = { window: { __TK_WORDS__: globalThis.__TK_WORDS__ } };
   vm.runInNewContext(src, sandbox);
   const { KANBAN_LANES, classifyKanbanLane } = sandbox.window.__TK_KANBAN_BOARD__;
 
@@ -360,7 +360,7 @@ test('Dependency Graph renders left-to-right layered DAG, edges behind nodes, an
     return node;
   };
   const sandbox = {
-    window: {},
+    window: { __TK_WORDS__: globalThis.__TK_WORDS__ },
     document: {
       createElement: makeNode,
       createElementNS: (_ns, tag) => makeNode(tag),
@@ -479,7 +479,7 @@ test('Dependency Graph renders left-to-right layered DAG, edges behind nodes, an
 
 test('Kanban Board Map supports pivoting columns by curated and auto-detected record fields', () => {
   const src = fs.readFileSync(new URL('../web/mm-kanban-board.js', import.meta.url), 'utf8');
-  const sandbox = { window: {} };
+  const sandbox = { window: { __TK_WORDS__: globalThis.__TK_WORDS__ } };
   vm.runInNewContext(src, sandbox);
   const { CURATED_GROUP_FIELDS, detectKanbanFields, buildKanbanColumns } = sandbox.window.__TK_KANBAN_BOARD__;
 
@@ -532,6 +532,17 @@ test('Kanban Board Map supports pivoting columns by curated and auto-detected re
   const growthCol = byPillar.columns.find((c) => c.id === 'Growth');
   assert.equal(growthCol.cards.length, 1);
   assert.equal(growthCol.patch.pillar, 'Growth');
+
+  // A card without a value goes last, and a drop there empties the field. "Unassigned" is only shown.
+  const cards = [{ owner: '', rec: { id: 'a' } }, ...sampleCards];
+  for (const [field, shown] of [
+    ['owner', 'Unassigned'],
+    ['horizon', 'Unscheduled'],
+    ['pillar', 'Unset'],
+  ]) {
+    const last = buildKanbanColumns(cards, field).columns.at(-1);
+    assert.deepEqual([last.label, last.patch[field], last.cards[0].rec.id], [shown, '', 'a']);
+  }
 });
 
 test('Every lens tab in mcp-shell.html is wired in both active-state and click loops of mcp-app.js via view registry', () => {
@@ -556,7 +567,7 @@ test('Every lens tab in mcp-shell.html is wired in both active-state and click l
 
 test('Risk Appetite heatmap scores word and numeric likelihood/impact values without NaN zeros', () => {
   const src = fs.readFileSync(new URL('../web/mm-stage4.js', import.meta.url), 'utf8');
-  const sandbox = { window: {} };
+  const sandbox = { window: { __TK_WORDS__: globalThis.__TK_WORDS__ } };
   vm.runInNewContext(src, sandbox);
   const { scoreRiskCell, bucketRisksForHeatmap } = sandbox.window.__TK_STAGE4__;
   assert.equal(typeof scoreRiskCell, 'function', 'scoreRiskCell must be exported on __TK_STAGE4__');
@@ -584,4 +595,18 @@ test('Risk Appetite heatmap scores word and numeric likelihood/impact values wit
   assert.deepEqual({ ...scoreRiskCell(sampleRisks[3], 3) }, { likelihood: 3, impact: 4, key: '3x4' });
   assert.deepEqual({ ...scoreRiskCell(sampleRisks[4], 4) }, { likelihood: 2, impact: 1, key: '2x1' });
   assert.equal(scoreRiskCell(sampleRisks[5], 5).impact, 4);
+});
+
+test('the tips of the plan timeline write a year as 2026, not as a count', () => {
+  const src = fs.readFileSync(new URL('../web/mm-plan-timeline.js', import.meta.url), 'utf8');
+  const window = { __TK_WORDS__: globalThis.__TK_WORDS__, __TK_REGION__: globalThis.__TK_REGION__ };
+  vm.runInNewContext(src, { window });
+  const { buildTimelineScale } = window.__TK_PLAN_TIMELINE__;
+  const january = 2026 * 12;
+  for (const months of [2, 9, 24, 48, 120]) {
+    const scale = buildTimelineScale(january, january + months - 1);
+    const titles = [...scale.majorSegs, ...scale.minorSegs].map((seg) => seg.title).join('\n');
+    assert.match(titles, /2026/, scale.scaleLabel);
+    assert.doesNotMatch(titles, /\d,\d{3}/, scale.scaleLabel);
+  }
 });

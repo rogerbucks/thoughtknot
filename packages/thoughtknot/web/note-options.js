@@ -5,6 +5,7 @@
 import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
+import { readLinked } from './link-graph.js';
 import { readLinks } from './canvas-links.js';
 import { ownGroups, readOwnBoxes } from './note-box-sets.js';
 import { asStored, doneLast, readKnown } from './note-done.js';
@@ -92,6 +93,7 @@ function tidy(raw) {
     links: readLinks(raw.links),
     known: readKnown(raw.known),
     ...readOwnBoxes(raw),
+    linked: readLinked(raw.linked),
     hasNumbers: raw.hasNumbers === true,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };

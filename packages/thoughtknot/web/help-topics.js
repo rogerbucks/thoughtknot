@@ -114,6 +114,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'links',
+    title: 'See how things link together',
+    also: 'mind map network graph connections relations links brainstorm ideas loop centre middle',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Mind map or Network.',
+      'Drag an item onto another one to link the two, or choose Link to in its menu.',
+      'In a mind map, choose Put in the middle in the menu of an item to see what links to it and from it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'overlap',
     title: 'See what tags have in common',
     also: 'overlap venn diagram circles both common shared tags',

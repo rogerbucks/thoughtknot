@@ -10,6 +10,7 @@ import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
+import { litPicked } from './note-links.js';
 import { followSizer, showSizer } from './note-screen-sizer.js';
 import { markUsed } from './note-screen-used.js';
 import { editRow } from './note-table.js';
@@ -57,6 +58,7 @@ export function placeItemBar(ctx, screen) {
   const { doc, ui, local, hostEl } = ctx;
   ctx.drawMarks?.();
   markUsed(ctx);
+  litPicked(ctx);
   arrangeStops(ctx);
   const view = screen.lastView;
   const naming = local.nameNext;
