@@ -7,8 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { COVERS } from '../src/mcp-handlers.mjs';
+import { addComment } from '../src/core-repo-comments.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
+import { TYPES_BY_JOB, jobOfType } from '../src/ai-tool-jobs.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { windowPass } from '../src/app-window.mjs';
@@ -123,8 +125,8 @@ function openApp(t, { fill = () => {} } = {}) {
     store.close?.();
     coordinator.close();
   });
-  const ask = (method, params) => handler.handleRequest({ jsonrpc: '2.0', id: 1, method, params });
-  const call = (name, args = {}) => ask('tools/call', { name, arguments: args });
+  const ask = (method, params, options) => handler.handleRequest({ jsonrpc: '2.0', id: 1, method, params }, options);
+  const call = (name, args = {}, options = undefined) => ask('tools/call', { name, arguments: args }, options);
   /** A change by an assistant that has just read what it changes. */
   const change = (name, args) => call(name, readFirst(coordinator.researchDb.db, args));
   return { dir, store, coordinator, ask, call, change, research: () => dumpVault(coordinator.researchDb.db) };
@@ -316,40 +318,207 @@ function firstDifference(a, b) {
   return a === b ? '' : `\n  ${a.slice(Math.max(0, i - 200), i + 200)}\n  ${b.slice(Math.max(0, i - 200), i + 200)}`;
 }
 
+/** What each tool answers to each of its calls, one after the other. */
+async function everyAnswer(app, clock, { calls: list = CALLS, options } = {}) {
+  const answers = [];
+  clock.restart(2);
+  for (const [name, calls] of Object.entries(list)) {
+    for (const args of calls) {
+      clock.tick();
+      const answer = JSON.stringify(await app.call(name, args, options))
+        .replaceAll(app.dir, '<dir>')
+        // Fingerprints of encrypted files differ each time the same file is written.
+        .replace(/("(?:db_sha256|dbSha256|manifest_sha256|[^"]+\.sealed\.json)":)"[0-9a-f]{64}"/g, '$1"<file>"');
+      // Said every time, so that it never tells that something was left out.
+      assert.equal(answer.split(COVERS).length, 2, name);
+      answers.push({ label: `${name} ${JSON.stringify(args)}`, args, answer });
+    }
+  }
+  return answers;
+}
+
 test('every tool answers the same whether the private vault is empty or full', async (t) => {
   const clock = repeatable(t);
-  const everyAnswer = async (app) => {
-    const answers = [];
-    clock.restart(2);
-    for (const [name, calls] of Object.entries(CALLS)) {
-      for (const args of calls) {
-        clock.tick();
-        const answer = JSON.stringify(await app.call(name, args))
-          .replaceAll(app.dir, '<dir>')
-          // Fingerprints of encrypted files differ each time the same file is written.
-          .replace(/("(?:db_sha256|dbSha256|manifest_sha256|[^"]+\.sealed\.json)":)"[0-9a-f]{64}"/g, '$1"<file>"');
-        // Said every time, so that it never tells that something was left out.
-        assert.equal(answer.split(COVERS).length, 2, name);
-        answers.push({ label: `${name} ${JSON.stringify(args)}`, args, answer });
-      }
-    }
-    return answers;
-  };
   clock.restart();
   const empty = openApp(t);
   const { tools } = (await empty.ask('tools/list')).result;
   assert.deepEqual(tools.map((tool) => tool.name).sort(), Object.keys(CALLS).sort(), 'every tool needs calls here');
-  const expected = await everyAnswer(empty);
+  const expected = await everyAnswer(empty, clock);
 
   clock.restart();
   const full = openApp(t, { fill: fillPrivate });
   const before = dumpVault(full.coordinator.privateDb.db);
-  const answers = await everyAnswer(full);
+  const answers = await everyAnswer(full, clock);
   answers.forEach(({ label, args, answer }, i) => {
     assert.equal(firstDifference(answer, expected[i].answer), '', label);
     if (!JSON.stringify(args).includes(PRIVATE_WORD)) assert.equal(answer.includes(PRIVATE_WORD), false, label);
   });
   assert.deepEqual(dumpVault(full.coordinator.privateDb.db), before, 'a tool changed the private vault');
+});
+
+const MONEY_WORD = 'quokka';
+/** A lease with everything that can hang on it, filled with one word and one number that are nowhere else. */
+function fillFinance(store, coordinator) {
+  const { researchDb, researchRepo: repo } = coordinator;
+  const { db } = researchDb;
+  const inIt = { topic: 'garden', note: `Pay ${MONEY_WORD}`, amount: 7391.25, name: `Lease ${MONEY_WORD}` };
+  put(store, 'research', 'contracts', { id: 'only-private', ...inIt });
+  for (const type of ['assets', 'spend_ongoing', 'spend_one_off']) {
+    put(store, 'research', type, {
+      ...inIt,
+      id: `${type}-1`,
+      value: 7391.25,
+      monthly: 7391.25,
+      start_date: '2027-01-01',
+    });
+  }
+  const words = { role: 'element', topic: 'garden', title: `Part ${MONEY_WORD}` };
+  repo.createNode({ ...words, id: 'box', role: 'container', kind: 'contracts' });
+  repo.createNode({ ...words, id: 'part', role: 'container', kind: 'note' });
+  repo.createNode({ ...words, id: 'part-of-part', kind: 'note' });
+  repo.createNode({ ...words, id: 'sketch', kind: 'ink' });
+  repo.createPlacement({ id: 'in-it', parent_id: 'box', child_id: 'part', order_idx: 0 });
+  repo.createPlacement({ id: 'in-that', parent_id: 'part', child_id: 'part-of-part', order_idx: 0 });
+  repo.createPlacement({ id: 'beside', parent_id: 'everything', child_id: 'only-private', order_idx: 9 });
+  repo.createEdge({
+    id: 'drawn',
+    from_id: 'sketch',
+    to_id: 'only-private',
+    kind: 'annotates',
+    anchor_space: 'element',
+  });
+  repo.createEdge({
+    id: 'near',
+    from_id: 'plain',
+    to_id: 'only-private',
+    kind: 'related',
+    properties_json: { why: MONEY_WORD },
+  });
+  put(store, 'research', 'relations', {
+    id: 'to-it',
+    from: 'items/roses',
+    to: 'contracts/only-private',
+    label: MONEY_WORD,
+  });
+  addComment(repo, { node_id: 'only-private', body: `Ask about ${MONEY_WORD}` }, { actorKind: 'human' });
+  put(store, 'research', 'journal', {
+    id: 'ver-1',
+    collection: 'contracts',
+    recordId: 'only-private',
+    before: { ...inIt },
+  });
+  repo.createSnapshot({ id: 'frozen', rootNodeId: 'everything', payload: { nodes: [repo.getNode('only-private')] } });
+  repo.createSnapshot({ id: 'frozen-own', rootNodeId: 'only-private', payload: { nodes: [] } });
+  const now = '2026-12-01T00:00:00.000Z';
+  const add = (table, row) =>
+    db
+      .prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`)
+      .run(Object.values(row));
+  add('node_tags', { node_id: 'only-private', tag: MONEY_WORD, created_at: now });
+  add('spans', {
+    span_id: 'sp',
+    node_id: 'only-private',
+    span_type: 'card_block',
+    locator_json: `{"at":"${MONEY_WORD}"}`,
+    created_at: now,
+  });
+  add('timeline_tracks', { id: 'tr', container_id: 'only-private', name: MONEY_WORD });
+  add('timeline_cues', {
+    id: 'cu',
+    track_id: 'track-1',
+    target_node_id: 'only-private',
+    props_json: `{"x":"${MONEY_WORD}"}`,
+  });
+  add('view_overrides', { id: 'vo', target_container_id: 'only-private', name: MONEY_WORD, updated_at: now });
+  add('baselines', {
+    id: 'ba',
+    node_id: 'only-private',
+    set_at: now,
+    kind: 'user',
+    node_json: JSON.stringify(inIt),
+    is_current: 0,
+  });
+  add('vault_meta', { key: 'backup_history_bin', value: JSON.stringify([inIt]) });
+  const { id } = createField(researchDb, { name: `Rent ${MONEY_WORD}`, kind: 'number' }, {});
+  setFieldValues(
+    repo,
+    { changes: [{ node_id: 'only-private', expected_rev: repo.getNode('only-private').rev, set: { [id]: 7391.25 } }] },
+    {},
+  );
+}
+
+/** Everything that an AI can ask for, and the parts of the vault that the other calls don't name. */
+const READS = {
+  ...CALLS,
+  thoughtknot_search: [{ query: 'roses' }, { query: 'lease' }, { query: 'pay ask part' }, { query: '7391' }],
+  thoughtknot_list: Object.values(TYPES_BY_JOB.research).map((collection) => ({ collection, limit: 200 })),
+  thoughtknot_core_request: [
+    // An id that is taken can't be used for a new note, and that has to be said.
+    ...CALLS.thoughtknot_core_request.filter(({ body }) => body?.id !== 'only-private'),
+    ...[
+      '/nodes?limit=200',
+      '/nodes/everything',
+      '/nodes/plain',
+      '/search?q=lease',
+      '/search?q=7391',
+      '/steps',
+      '/spots',
+    ],
+    ...[
+      '/snapshots',
+      '/snapshots/frozen',
+      '/snapshots/frozen-own',
+      '/comments',
+      '/to-dos',
+      '/ink',
+      '/surfaces',
+      '/marks',
+    ],
+    ...[
+      '/altitude-bands',
+      '/timeline-cues',
+      '/revisions?limit=500',
+      '/revisions?table_name=fields',
+      '/timelines/track-1',
+    ],
+    ...['/placements?parent_id=everything', '/edges?node_id=plain', '/nodes/everything/tree', '/view-overrides/vo'],
+  ].map((one) => (typeof one === 'string' ? { path: one } : one)),
+};
+
+test('every tool answers an AI without Finance as if there were no finance records at all', async (t) => {
+  const clock = repeatable(t);
+  const options = { leaveOut: ['finance'] };
+  // The numbers of the history go up with every change that anyone makes.
+  const plain = (answer) =>
+    answer.replace(/((?:rev_id|change_?seq|as_at|tx_id|at_rev|last)[a-z_]*\\?":)(\d+|"[^"]*")/gi, '$1 0');
+  const fill = (extra) => (store, coordinator) => {
+    fillVault(coordinator.researchDb.db, 'tier2_research');
+    extra(store, coordinator);
+  };
+  clock.restart();
+  const without = openApp(t, { fill: fill(() => {}) });
+  const expected = await everyAnswer(without, clock, { calls: READS, options });
+  clock.restart();
+  const app = openApp(t, { fill: fill(fillFinance) });
+  const finance = () => {
+    const { nodes } = app.research();
+    return nodes.filter((n) => jobOfType(n.kind) === 'finance');
+  };
+  const before = finance();
+  const answers = await everyAnswer(app, clock, { calls: READS, options });
+  const failures = [];
+  answers.forEach(({ label, args, answer }, i) => {
+    assert.match(answer, /Finance isn't included\./);
+    const difference = firstDifference(plain(answer), plain(expected[i].answer));
+    if (difference) failures.push(`${label}${difference}`);
+    if (!JSON.stringify(args).includes('7391') && /quokka|7391/.test(answer)) failures.push(`${label} tells`);
+  });
+  assert.equal(failures.join('\n\n'), '');
+  assert.deepEqual(finance(), before, 'and no tool changed one');
+
+  // The words are there to be found.
+  const all = await everyAnswer(app, clock, { calls: READS });
+  assert.ok(all.filter(({ answer }) => answer.includes(MONEY_WORD)).length > 20);
 });
 
 test('no tool shows or finds the value of a deleted field, in the note, its history or a frozen copy', async (t) => {

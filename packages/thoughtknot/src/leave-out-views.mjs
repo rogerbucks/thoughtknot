@@ -1,0 +1,232 @@
+// What is left out for an AI without a kind of work, such as Finance (#3584, docs/design/ai-levels.md). It is done in the
+// database and not in each tool: on a connection of its own, every table is hidden behind a view with the same name that
+// doesn't have those rows. So a tool, a total or a search that knows nothing about this can't read them either.
+import { FORMULAS } from '../web/field-cells.js';
+import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
+import { newAnswers } from './core-repo-formulas.mjs';
+import { Refusal } from './schema.mjs';
+
+const quoted = (list) => list.map((word) => `'${word}'`).join(',');
+/** A record can say its type in any of these. */
+const typesOf = (n) => [
+  `${n}.kind`,
+  `json_extract(${n}.properties_json, '$._legacy_collection')`,
+  `json_extract(${n}.properties_json, '$._mission_store')`,
+];
+const isOfType = (n, types) =>
+  `(${typesOf(n)
+    .map((type) => `LOWER(${type}) IN (${quoted(types)})`)
+    .join(' OR ')})`;
+
+/** Records that are about another one, and hold its words or its id. They go with it. */
+const ABOUT_ANOTHER = 'comments journal placements relations copies captures highlights reviews provenance feedback outputs'.split(' '); // prettier-ignore
+
+/** A total that was kept beside a formula, in an older version, can have been worked out from what is left out. */
+const hasTotal = (column) => `instr(${column}, '${FORMULAS}') > 0`;
+
+const OUT = 'SELECT id FROM temp.left_out';
+const isIn = (column) => `${column} NOT IN (${OUT})`;
+const seen = (column, table, key = 'id') => `${column} IN (SELECT ${key} FROM temp.${table})`;
+const oneOf = (table, key) => `(table_name = '${table}' AND ${seen('record_id', table, key)})`;
+
+/** Which rows of each table are there. A table without a line here is empty, until someone has thought about it. */
+export const ROWS = Object.freeze({
+  // An old import kept versions of records in here.
+  vault_meta: "key NOT LIKE 'backup_history%'",
+  nodes: isIn('id'),
+  edges: `${isIn('from_id')} AND ${isIn('to_id')}`,
+  placements: `${isIn('parent_id')} AND ${isIn('child_id')}`,
+  node_tags: isIn('node_id'),
+  node_goals: isIn('node_id'),
+  node_blobs: isIn('node_id'),
+  blobs: seen('blob_id', 'node_blobs', 'blob_id'),
+  datasets: isIn('dataset_id'),
+  spans: isIn('node_id'),
+  ink_strokes: isIn('ink_node_id'),
+  timeline_tracks: `${isIn('container_id')} AND (audio_node_id IS NULL OR ${isIn('audio_node_id')})`,
+  timeline_cues: `${isIn('target_node_id')} AND ${seen('track_id', 'timeline_tracks')}`,
+  view_overrides: isIn('target_container_id'),
+  fields: 'id NOT IN (SELECT id FROM temp.left_out_fields)',
+  snapshots: `${isIn('root_node_id')} AND id NOT IN (SELECT id FROM temp.left_out_copies)`,
+  baselines: `${isIn('node_id')} AND id NOT IN (SELECT id FROM temp.left_out_copies)`,
+  revisions: `(${[
+    ...'nodes edges placements timeline_tracks timeline_cues view_overrides fields snapshots baselines'
+      .split(' ')
+      .map((table) => oneOf(table, 'id')),
+    oneOf('spans', 'span_id'),
+    // Many strokes at once are logged under their drawing.
+    oneOf('ink_strokes', 'stroke_id'),
+    `(table_name = 'ink_strokes' AND ${seen('record_id', 'nodes')})`,
+    oneOf('datasets', 'dataset_id'),
+    `(table_name LIKE 'ds\\_%' ESCAPE '\\' AND ${seen('record_id', 'datasets', 'dataset_id')})`,
+    `(table_name = 'steps' AND NOT EXISTS (SELECT 1 FROM main.revisions o
+        WHERE o.tx_id = revisions.record_id AND o.record_id IN (${OUT})))`,
+  ].join(' OR ')}) AND NOT ${hasTotal('diff_json')}`,
+});
+
+const holdsOne = (column) =>
+  `EXISTS (SELECT 1 FROM json_tree(${column}) j WHERE j.type = 'text' AND j.atom IN (SELECT ref FROM temp.left_out_refs))`;
+
+/** Tables that the search index keeps for itself. No tool reads one by its name. */
+const isOfTheIndex = (name) => name.startsWith('nodes_fts') || name.startsWith('sqlite_');
+
+/** Adds what belongs to the records that are left out, until nothing new is found. */
+function addWhatBelongs(db) {
+  const add = [
+    // Comments, versions and links of the kind that is a record: by the id or the name of the other one, anywhere in it.
+    `INSERT OR IGNORE INTO temp.left_out SELECT n.id FROM main.nodes n
+     WHERE LOWER(n.kind) IN (${quoted(ABOUT_ANOTHER)}) AND n.id NOT IN (${OUT})
+       AND (${hasTotal('n.content_json')} OR ${holdsOne('n.content_json')})`,
+    // What is only in a record that is left out, or drawn only on one.
+    `INSERT OR IGNORE INTO temp.left_out SELECT p.child_id FROM main.placements p WHERE p.parent_id IN (${OUT})
+       AND NOT EXISTS (SELECT 1 FROM main.placements o
+         WHERE o.child_id = p.child_id AND o.deleted_at IS NULL AND o.parent_id NOT IN (${OUT}))`,
+    `INSERT OR IGNORE INTO temp.left_out SELECT e.from_id FROM main.edges e
+     WHERE e.kind IN ('annotates', 'derived_from') AND e.to_id IN (${OUT})
+       AND NOT EXISTS (SELECT 1 FROM main.edges o WHERE o.from_id = e.from_id AND o.kind = e.kind
+         AND o.deleted_at IS NULL AND o.to_id NOT IN (${OUT}))`,
+  ].map((sql) => db.prepare(sql));
+  const names = db.prepare(
+    `INSERT OR IGNORE INTO temp.left_out_refs
+     SELECT value FROM main.nodes n, json_each(json_array(n.id, json_extract(n.properties_json, '$._legacy_id'),
+       n.kind || '/' || n.id, n.kind || '/' || json_extract(n.properties_json, '$._legacy_id'),
+       json_extract(n.properties_json, '$._legacy_collection') || '/' || json_extract(n.properties_json, '$._legacy_id')))
+     WHERE n.id IN (${OUT}) AND value IS NOT NULL`,
+  );
+  // An id that another record has too says nothing about which one is meant.
+  const shared = db.prepare(
+    `DELETE FROM temp.left_out_refs WHERE ref IN (SELECT id FROM main.nodes WHERE id NOT IN (${OUT})
+       UNION SELECT json_extract(properties_json, '$._legacy_id') FROM main.nodes WHERE id NOT IN (${OUT}))`,
+  );
+  do {
+    names.run();
+    shared.run();
+  } while (add.map((statement) => statement.run().changes).some((count) => count > 0));
+}
+
+const hasTable = (db, name) => Boolean(db.prepare('SELECT 1 FROM main.sqlite_master WHERE name = ?').get(name));
+
+/** Lists what is left out: the records, the frozen copies that hold one, and the fields that only they have. */
+function listLeftOut(db, types) {
+  db.exec(`CREATE TEMP TABLE left_out (id TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TEMP TABLE left_out_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TEMP TABLE left_out_copies (id TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TEMP TABLE left_out_fields (id TEXT PRIMARY KEY) WITHOUT ROWID;
+    INSERT INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', types)}`);
+  addWhatBelongs(db);
+  db.exec(
+    `INSERT INTO temp.left_out_copies SELECT id FROM main.snapshots WHERE ${holdsOne('payload_json')} OR ${hasTotal('payload_json')}`,
+  );
+  if (hasTable(db, 'baselines')) {
+    db.exec(`INSERT OR IGNORE INTO temp.left_out_copies SELECT id FROM main.baselines
+      WHERE ${holdsOne('node_json')} OR ${holdsOne('items_json')} OR ${hasTotal('node_json')}`);
+  }
+  if (!hasTable(db, 'fields')) return;
+  const has = (rows) => `EXISTS (SELECT 1 FROM main.nodes n, json_each(n.properties_json) p
+    WHERE n.id ${rows} (${OUT}) AND p.key = f.storage_key)`;
+  db.exec(
+    `INSERT INTO temp.left_out_fields SELECT f.id FROM main.fields f WHERE ${has('IN')} AND NOT ${has('NOT IN')}`,
+  );
+}
+
+const typesFor = (jobs) => {
+  const types = jobs.flatMap((job) => TYPES_BY_JOB[job] ?? []);
+  if (types.length === 0) throw new Refusal('forbidden', 'That kind of work can not be left out.');
+  return types;
+};
+
+/** For reading. The connection stays at one moment, so nothing that is added now can slip in. */
+export function hideBehindViews(db, jobs) {
+  // The lists are in memory and not in the database, which this connection can't write to.
+  db.exec('BEGIN');
+  listLeftOut(db, typesFor(jobs));
+  const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table'").pluck().all();
+  for (const name of tables) {
+    if (isOfTheIndex(name)) continue;
+    // Each table of data is named after the note that it belongs to, and is found through `datasets`.
+    const isData = name.startsWith('ds_');
+    const rows = isData
+      ? `EXISTS (SELECT 1 FROM temp.datasets d WHERE d.table_name = '${name}')`
+      : Object.hasOwn(ROWS, name)
+        ? ROWS[name]
+        : '0';
+    db.exec(`CREATE TEMP VIEW "${name}" AS SELECT rowid AS rowid, * FROM main."${name}" WHERE ${rows}`);
+  }
+  workOutTotals(db);
+}
+
+/**
+ * A note can hold a total of what is inside it. The answer that is kept there counts what is left out, so those notes get
+ * their answers worked out again. The search index still has the old one, so a search doesn't find them by their words.
+ */
+function workOutTotals(db) {
+  const notes = newAnswers(db, null);
+  if (notes.length === 0) return;
+  db.exec(`CREATE TEMP TABLE left_out_totals (id TEXT PRIMARY KEY, properties_json TEXT, content_json TEXT) WITHOUT ROWID;
+    DROP VIEW temp.nodes`);
+  const add = db.prepare('INSERT INTO temp.left_out_totals VALUES (?, ?, ?)');
+  for (const { node, props, content } of notes) {
+    add.run(node.id, JSON.stringify(props), content ? JSON.stringify(content) : node.content_json);
+  }
+  const columns = db.prepare("SELECT name FROM pragma_table_info('nodes', 'main')").pluck().all();
+  const own = (name) =>
+    ['properties_json', 'content_json'].includes(name) ? `COALESCE(t.${name}, n.${name}) AS ${name}` : `n.${name}`;
+  db.exec(`CREATE TEMP VIEW nodes AS SELECT IIF(t.id IS NULL, n.rowid, NULL) AS rowid, ${columns.map(own).join(', ')}
+    FROM main.nodes n LEFT JOIN temp.left_out_totals t ON t.id = n.id WHERE ${isIn('n.id')}`);
+}
+
+export const NOT_THERE = 'There is nothing here that you can change.';
+
+/** For changes, which need the tables themselves. What is left out can't be changed, added, or tied to anything. */
+export function guardChanges(db, jobs) {
+  const types = typesFor(jobs);
+  listLeftOut(db, types);
+  db.function('refuse_left_out', () => {
+    throw new Refusal('not_found', NOT_THERE);
+  });
+  const isOut = (...columns) => columns.map((column) => `${column} IN (${OUT})`).join(' OR ');
+  const refuse = (name, when, table, test) =>
+    db.exec(`CREATE TEMP TRIGGER "left_out_${table}_${name}" BEFORE ${when} ON main."${table}"
+      WHEN ${test} BEGIN SELECT refuse_left_out(); END`);
+  refuse('add', 'INSERT', 'nodes', isOfType('NEW', types));
+  refuse('change', 'UPDATE', 'nodes', `${isOut('OLD.id')} OR ${isOfType('NEW', types)}`);
+  refuse('remove', 'DELETE', 'nodes', isOut('OLD.id'));
+  const owners = {
+    edges: ['from_id', 'to_id'],
+    placements: ['parent_id', 'child_id'],
+    node_tags: ['node_id'],
+    node_goals: ['node_id'],
+    node_blobs: ['node_id'],
+    datasets: ['dataset_id'],
+    spans: ['node_id'],
+    ink_strokes: ['ink_node_id'],
+    timeline_tracks: ['container_id', 'audio_node_id'],
+    timeline_cues: ['target_node_id'],
+    view_overrides: ['target_container_id'],
+    baselines: ['node_id'],
+  };
+  for (const [table, columns] of Object.entries(owners)) {
+    if (!hasTable(db, table)) continue;
+    const [was, is] = ['OLD', 'NEW'].map((row) => isOut(...columns.map((column) => `${row}.${column}`)));
+    refuse('add', 'INSERT', table, is);
+    refuse('remove', 'DELETE', table, was);
+    // Something beside it in a list may move, and then its own place in the list gets another number.
+    const what = table === 'placements' ? 'UPDATE OF parent_id, child_id, deleted_at' : 'UPDATE';
+    refuse('change', what, table, `${was} OR ${is}`);
+  }
+}
+
+/** The ids and names by which a record that is left out could be told, and the titles. */
+export const readRefs = (db) => new Set(db.prepare('SELECT ref FROM temp.left_out_refs').pluck().all());
+export const readTitles = (db) =>
+  db.prepare(`SELECT DISTINCT title FROM main.nodes WHERE id IN (${OUT}) AND title <> ''`).pluck().all();
+
+/** Whether a text is in a record that this connection can see. */
+export const isTextOf = (db, text) =>
+  Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM nodes WHERE instr(title, @text) OR instr(content_json, @inJson) OR instr(properties_json, @inJson) LIMIT 1`,
+      )
+      .get({ text, inJson: JSON.stringify(text).slice(1, -1) }),
+  );

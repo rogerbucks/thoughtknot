@@ -105,7 +105,7 @@ function fieldsAfter(id, fields, notes) {
   return found;
 }
 
-/** What the notes with a formula that needs this field would hold with their answers worked out again. */
+/** What the notes with a formula that needs this field would hold with their answers worked out again. Without a field: all of them. */
 export function newAnswers(db, id, { fields = listFields(db), isNew = () => false, withBin = false } = {}) {
   const notes = db
     .prepare(`SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND json_type(n.properties_json, '$.${FORMULAS}') = 'object'`)
@@ -113,7 +113,7 @@ export function newAnswers(db, id, { fields = listFields(db), isNew = () => fals
     .map((node) => ({ node, props: JSON.parse(node.properties_json) }));
   const after = fieldsAfter(id, fields, notes);
   const isAfter = (text) => [...after].some((f) => String(text).includes(`[${f}]`));
-  const needs = ({ props }) => Object.values(props[FORMULAS]).some((one) => isAfter(one?.text));
+  const needs = ({ props }) => id === null || Object.values(props[FORMULAS]).some((one) => isAfter(one?.text));
   const some = new Map(
     notes.filter((one) => needs(one) || (withBin && one.node.deleted_at)).map((one) => [one.node.id, one]),
   );
@@ -122,7 +122,7 @@ export function newAnswers(db, id, { fields = listFields(db), isNew = () => fals
     if (!some.get(id).node.deleted_at) continue;
     // What is inside can't be read while a note is in the Bin. An answer that has nothing to do with the field stays.
     for (const [field, { formula, value }] of answers) {
-      if (value === null && !isAfter(formula)) answers.delete(field);
+      if (id !== null && value === null && !isAfter(formula)) answers.delete(field);
     }
   }
   return [...some.values()].flatMap(({ node, props }) => {

@@ -1,0 +1,190 @@
+// proves: security_contract
+// What an AI without Finance can't reach, down to the tables (#3584). What each tool says is in assistant-boundaries.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { windowPass } from '../src/app-window.mjs';
+import { setFieldValues } from '../src/core-repo-field-values.mjs';
+import { createField } from '../src/core-repo-fields.mjs';
+import { answerWithout } from '../src/leave-out.mjs';
+import { ROWS, guardChanges, hideBehindViews } from '../src/leave-out-views.mjs';
+import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
+import { resolveMcpScope } from '../src/mcp-scope.mjs';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { contentTables, fillVault } from './full-vault-fixture.mjs';
+
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+const LEFT = { leaveOut: ['finance'] };
+
+function start(t, options = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-leave-out-'));
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot: dir, ownerRole: 'server', keyHex: 'c3'.repeat(32) });
+  const configPath = path.join(dir, 'config', 'studio.json');
+  const handler = createStudioMcpHandler({ vaultRoot: dir, coordinator, configPath, ...options });
+  t.after(() => {
+    handler.close();
+    coordinator.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const { researchDb, researchRepo: repo } = coordinator;
+  fillVault(researchDb.db, 'tier2_research');
+  repo.createNode({ id: 'lease', role: 'element', kind: 'contracts', title: 'Quokka', topic: 'garden' });
+  const call = async (name, args, opts = LEFT) => {
+    const params = { name, arguments: args };
+    const { result } = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }, opts);
+    return { text: JSON.stringify(result), result };
+  };
+  const connect = (t, prepare, readonly) => {
+    const own = researchDb.openAnother({ readonly });
+    t.after(() => own.close());
+    prepare(own.db, ['finance']);
+    return own.db;
+  };
+  return { dir, handler, repo, researchDb, call, connect };
+}
+
+test('a table that nobody has thought about is empty for an AI without Finance', (t) => {
+  const { researchDb, connect } = start(t);
+  const own = contentTables(researchDb.db).filter((name) => !name.startsWith('ds_'));
+  assert.deepEqual(own, Object.keys(ROWS).sort(), 'each table needs a line in ROWS');
+  researchDb.db.exec("CREATE TABLE new_one (id TEXT PRIMARY KEY); INSERT INTO new_one VALUES ('a')");
+  const db = connect(t, hideBehindViews, true);
+  const count = (table) => db.prepare(`SELECT count(*) FROM ${table}`).pluck().get();
+  assert.equal(count('new_one'), 0);
+  assert.equal(count('main.new_one'), 1);
+  assert.equal(count('ds_sheet'), 2);
+  for (const table of own) assert.ok(count(table) > 0, `${table} shows what isn't finance`);
+});
+
+test('the database itself refuses a change to what is left out', (t) => {
+  const { connect, repo, researchDb } = start(t);
+  repo.createPlacement({ id: 'in-page', parent_id: 'everything', child_id: 'lease', order_idx: 3 });
+  const db = connect(t, guardChanges, false);
+  const before = repo.getNode('lease');
+  for (const sql of [
+    "UPDATE nodes SET title = 'x' WHERE id = 'lease'",
+    "DELETE FROM nodes WHERE id = 'lease'",
+    "UPDATE nodes SET kind = 'Assets' WHERE id = 'plain'",
+    'UPDATE nodes SET properties_json = \'{"_legacy_collection":"spend_one_off"}\' WHERE id = \'plain\'',
+    "INSERT INTO nodes (id, role, kind, topic, privacy_tier, created_at, updated_at) VALUES ('n', 'element', 'assets', 't', 'tier2_research', 'a', 'a')",
+    "INSERT INTO edges (id, from_id, to_id, kind, created_at) VALUES ('e', 'plain', 'lease', 'related', 'a')",
+    "UPDATE edges SET to_id = 'lease' WHERE id = 'edge-1'",
+    "UPDATE placements SET deleted_at = 'now' WHERE id = 'in-page'",
+    "DELETE FROM placements WHERE id = 'in-page'",
+    "INSERT INTO node_tags (node_id, tag, created_at) VALUES ('lease', 'x', 'a')",
+  ]) {
+    assert.throws(() => db.exec(sql), { code: 'not_found' }, sql);
+  }
+  assert.deepEqual(repo.getNode('lease'), before);
+  db.exec("UPDATE placements SET order_idx = 4 WHERE id = 'in-page'");
+  db.exec("UPDATE nodes SET title = 'Mine' WHERE id = 'plain'");
+  assert.equal(researchDb.db.prepare("SELECT title FROM nodes WHERE id = 'plain'").pluck().get(), 'Mine');
+});
+
+test('a total of what is in a note counts only what the AI may see, also in its history', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  const [cost, total] = ['Fee', 'Sum'].map((name) => createField(researchDb, { name, kind: 'number' }, {}).id);
+  repo.createNode({ id: 'shed', role: 'container', kind: 'note', title: 'Shed', topic: 'garden' });
+  repo.createNode({ id: 'roof', role: 'element', kind: 'note', title: 'Roof', topic: 'garden' });
+  for (const child of ['roof', 'lease']) {
+    repo.createPlacement({ id: `shed>${child}`, parent_id: 'shed', child_id: child, order_idx: 0 });
+  }
+  const set = (id, values) =>
+    setFieldValues(repo, { changes: [{ node_id: id, expected_rev: repo.getNode(id).rev, set: values }] }, {});
+  set('roof', { [cost]: 100.25 });
+  set('lease', { [cost]: 7000.5 });
+  set('shed', { [total]: '=SUM(inside [Fee])' });
+  repo.updateNode('shed', repo.getNode('shed').rev, { title: 'Old shed' }, {});
+  assert.match(repo.getNode('shed').properties_json, /7100\.75/);
+  const calls = [
+    ...['/nodes/shed', '/nodes?limit=100', '/revisions?limit=500', '/search?q=shed', '/search?q=7100'],
+    ...['/revisions?record_id=shed', '/fields', '/placements?parent_id=shed'],
+  ].map((at) => ['thoughtknot_core_request', { path: at }]);
+  calls.push(['thoughtknot_search', { query: 'Shed' }], ['thoughtknot_core_query', { query: { limit: 200 } }]);
+  let seen = 0;
+  for (const [name, args] of calls) {
+    const { text } = await call(name, args);
+    assert.doesNotMatch(text, /7100\.75|7000\.5|Quokka/, JSON.stringify(args));
+    seen += Number(/7100\.75/.test((await call(name, args, {})).text));
+  }
+  assert.ok(seen >= 3, 'the total is there to be found');
+  assert.match((await call('thoughtknot_core_request', { path: '/nodes/shed' })).text, /100\.25/);
+});
+
+test('the answer to a change says only that it is done when a finance title would be in it', async (t) => {
+  const { dir, researchDb } = start(t);
+  const at = { leaveOut: ['finance'], studioDb: researchDb, vaultRoot: dir };
+  const msg = { id: 1, params: { name: 'thoughtknot_propose_note', arguments: { name: 'New' } } };
+  const say = async (text, isError) => {
+    const call = async () => ({ result: { isError, content: [{ type: 'text', text }] } });
+    return (await answerWithout({ ...at, msg, call })).result.content[0].text;
+  };
+  assert.equal(await say('Saved New.'), 'Saved New.');
+  assert.equal(await say('Saved New beside Quokka.'), 'Done.');
+  assert.equal(await say('Quokka is in the way.', true), 'That was not done.');
+  const sums = { id: 1, params: { name: 'thoughtknot_get_derived', arguments: { section: 'assets' } } };
+  const refused = await answerWithout({ ...at, msg: sums, call: () => assert.fail('nothing is opened for it') });
+  assert.equal(refused.result.isError, true);
+});
+
+test("the app's own window beside such an AI works, and has no finance in it", async (t) => {
+  const { dir, repo, handler, call } = start(t);
+  const pass = windowPass(path.join(dir, 'config'));
+  const click = (name, args) => call(name, { ...args, window_pass: pass });
+  const core = (path, more) => click('thoughtknot_core_request', { path, ...more });
+  repo.createNode({ id: 'car', role: 'element', kind: 'assets', title: 'Car', topic: 'garden' });
+  repo.createNode({ id: 'park', role: 'element', kind: 'note', title: 'Car park', topic: 'garden' });
+  repo.createNode({ id: 'old-lease', role: 'element', kind: 'contracts', title: 'Quokka two', topic: 'garden' });
+  repo.softDeleteNode('old-lease', {});
+  const record = { id: 'hose', name: 'Hose for the Car', topic: 'garden', note: 'About contracts and assets' };
+  const saved = await click('thoughtknot_app_save', { collection: 'items', record });
+  assert.equal(saved.result.isError, undefined, saved.text);
+  assert.match(JSON.stringify(saved.result.structuredContent), /Hose/, 'the window gets what is there now');
+  const shown = await click('thoughtknot_app_snapshot', { topic: 'garden' });
+  assert.match(shown.text, /Hose/);
+  assert.doesNotMatch(shown.text, /Quokka|"Car"/);
+  assert.match(shown.text, /Finance isn't included/);
+  const body = { expected_rev: repo.getNode('park').rev, patch: { title: 'Car park contracts' } };
+  assert.match((await core('/nodes/park', { method: 'PATCH', body })).text, /"ok":true/);
+  assert.equal(repo.getNode('park').title, 'Car park contracts');
+  assert.match((await click('thoughtknot_app_language', {})).text, /language/);
+
+  const before = ['lease', 'car', 'old-lease'].map((id) => repo.getNode(id, { includeDeleted: true }));
+  for (const [name, args] of [
+    ['thoughtknot_app_save', { collection: 'contracts', record: { id: 'new', name: 'New', topic: 'garden' } }],
+    ['thoughtknot_app_save', { collection: 'contracts', record: { id: 'lease', name: 'Mine', topic: 'garden' } }],
+    ['thoughtknot_app_delete', { collection: 'contracts', id: 'lease' }],
+    ['thoughtknot_get', { collection: 'contracts', id: 'lease' }],
+  ]) {
+    const { result, text } = await click(name, args);
+    assert.equal(result.isError, true, text);
+    assert.doesNotMatch(text, /Quokka/);
+  }
+  for (const [at, more] of [
+    ['/nodes/lease'],
+    ['/nodes/lease', { method: 'PATCH', body: { expected_rev: 1, patch: { title: 'Mine' } } }],
+    ['/nodes/lease', { method: 'DELETE', body: { expected_rev: 1 } }],
+  ]) {
+    const { text } = await core(at, more);
+    assert.match(text, /"ok":false/, at);
+    assert.doesNotMatch(text, /Quokka/);
+  }
+  const after = ['lease', 'car', 'old-lease'].map((id) => repo.getNode(id, { includeDeleted: true }));
+  assert.deepEqual(after, before);
+  assert.equal(repo.getNode('new'), null);
+
+  // An assistant has none of these tools, with a wrong pass or without one.
+  assert.match((await call('thoughtknot_app_snapshot', { window_pass: 'f'.repeat(64) })).text, /can't do that/);
+  assert.match((await call('thoughtknot_app_snapshot', {})).text, /can't do that/);
+  assert.deepEqual(handler.canLeaveOut, ['finance']);
+  await assert.rejects(call('thoughtknot_search', { query: 'a' }, { leaveOut: ['research'] }), { code: 'forbidden' });
+});
+
+test('it also works for an assistant from outside, with its own limits', async (t) => {
+  const scope = resolveMcpScope({ profile: 'external-research', topics: ['garden'], clientId: 'Grok' });
+  const { call } = start(t, { scope });
+  assert.doesNotMatch((await call('thoughtknot_search', { query: 'Quokka' })).text, /lease/);
+  assert.match((await call('thoughtknot_search', { query: 'Words' })).text, /plain/);
+});
