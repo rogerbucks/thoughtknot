@@ -259,6 +259,11 @@ html[data-theme='dark'] {
   vertical-align: top;
 }
 
+/* A row without words is as high as one with them. */
+.tk-md-table :is(th, td):empty::before {
+  content: '\200b';
+}
+
 .tk-md-code-block {
   margin: 0.6em 0;
   border: 1px solid var(--tk-border);

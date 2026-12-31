@@ -230,7 +230,7 @@ let menus = 0;
 
 /**
  * The list that opens on "/" while words are typed in `box`, which keeps the focus. `at` is where the cursor is on the
- * screen, `rows` are the editor's own choices as `{ key, label, hint, iconName, run }`, and `insert` gets the line that
+ * screen, `rows` are the editor's own choices as `{ key, label, hint, iconName, run }`, with `isLast` for one after the tables, and `insert` gets the line that
  * was chosen. Returns `update(query, at)`, which says whether anything is left to choose, `press(ev)`, which says whether
  * it took a key, and `close()`.
  */
@@ -281,7 +281,8 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
     at = where;
     const wanted = text.trim().toLowerCase();
     const own = rows.filter((one) => one.label.toLowerCase().includes(wanted));
-    all = [...own, ...tablesFirst(ctx, noteId, text, newTable), ...placesToShow(ctx, noteId, text)];
+    const [last, first] = [own.filter((one) => one.isLast), own.filter((one) => !one.isLast)];
+    all = [...first, ...tablesFirst(ctx, noteId, text, newTable), ...last, ...placesToShow(ctx, noteId, text)];
     all = all.filter((one, i) => !one.node || all.findIndex((o) => o.node === one.node && o.as === one.as) === i);
     all = all.slice(0, MOST_TYPED);
     chosen = 0;

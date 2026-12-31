@@ -3,6 +3,7 @@
 
 import { openPlaceMenu } from './note-embed-menu.js';
 import { mark } from './note-screen-marks.js';
+import { newTextTable } from './note-text-table.js';
 import { lineAt, readLines } from './note-screen-words-read.js';
 import { wordsFor } from './words.js';
 
@@ -16,6 +17,8 @@ const say = wordsFor('slash', {
   heading: 'Heading',
   list: 'List',
   steps: 'Numbered list',
+  textTable: 'Table for text',
+  textTableHint: 'its cells can be joined',
 });
 
 /** The "/" before the cursor with what was typed after it, or null. */
@@ -58,6 +61,25 @@ export function createSlash(ctx, box, noteId) {
     iconName: kind,
     run: turnInto(kind),
   });
+  /** Puts an empty table in the words, and opens it. */
+  const makeTextTable = async () => {
+    const { from } = now() ?? {};
+    const { key: part } = ctx.local.editing ?? {};
+    if (from === undefined || !part) return;
+    const table = newTextTable();
+    box.putLine(from, box.selectionStart, table);
+    const at = box.value.lastIndexOf(table, box.selectionStart);
+    await ctx.stopEditing();
+    await ctx.openTextTable({ noteId, part, at, isNew: true });
+  };
+  const textTable = {
+    key: 'slash-text-table',
+    label: say('textTable'),
+    hint: say('textTableHint'),
+    iconName: 'table',
+    isLast: true,
+    run: () => makeTextTable().catch((err) => ctx.setStatus(err.message)),
+  };
   /** What was typed for the choice that was made: from the "/" to the cursor. */
   let asked = null;
   const onClose = () => {
@@ -81,7 +103,7 @@ export function createSlash(ctx, box, noteId) {
     if (menu) return void (menu.update(found.query, at) || close());
     // It opens for a "/" that was just typed, and not for one that was there.
     if (found.query !== '' || ev?.inputType !== 'insertText') return;
-    const rows = ['todo', 'heading', 'list', 'steps'].map(row);
+    const rows = [...['todo', 'heading', 'list', 'steps'].map(row), textTable];
     menu = openPlaceMenu({ ctx, box, at, query: '', noteId, rows, insert, onClose });
   };
   box.addEventListener('keydown', (ev) => menu?.press(ev) && ev.stopImmediatePropagation(), true);
