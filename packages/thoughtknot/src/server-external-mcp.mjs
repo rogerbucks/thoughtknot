@@ -179,7 +179,7 @@ async function readBoundedBody(req, maxBytes) {
   }
 }
 
-function getOrCreateScopedHandler(cache, auth, { vaultRoot, store, coordinator, auditWriter }) {
+function getOrCreateScopedHandler(cache, auth, { vaultRoot, store, coordinator, auditWriter, problems }) {
   const tokenId = auth.record.id;
   const fingerprint = JSON.stringify({ h: auth.tokenHash, s: auth.record.scopeConfig });
   const existing = cache.get(tokenId);
@@ -211,6 +211,7 @@ function getOrCreateScopedHandler(cache, auth, { vaultRoot, store, coordinator, 
     coordinator: scopedCoordinator,
     scope: auth.scope,
     auditWriter: auditWriter || null,
+    problems,
   });
   cache.set(tokenId, { fingerprint, handler });
   return handler;
@@ -314,6 +315,7 @@ export async function handleExternalMcpRoute(ctx) {
     store,
     coordinator,
     auditWriter: ctx.externalAuditWriter || null,
+    problems: ctx.problems,
   });
   const payload = parsed.value;
   if (Array.isArray(payload)) {

@@ -96,8 +96,8 @@ export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir 
   };
 }
 
-function escapeHtmlScript(code) {
-  return String(code || '').replace(/<\/script/gi, '<\\/script');
+function escapeHtmlScript(code, name = '') {
+  return String(code || '').replace(/<\/script/gi, '<\\/script') + (name && `\n//# sourceURL=${name}`);
 }
 
 function inlineRouterModule() {
@@ -165,6 +165,7 @@ function buildArbuxFontCss(baseWeb) {
 }
 
 const SCRIPT_SLOTS = [
+  ['{{PROBLEM_WATCH_JS}}', 'problem-watch.js'],
   ['{{UI_ACCESS_JS}}', 'ui-access.js'],
   ['{{MM_CHROME_JS}}', 'mm-chrome.js'],
   ['{{MM_MARKDOWN_JS}}', 'mm-markdown.js'],
@@ -289,9 +290,9 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));
 
   for (const [token, file] of SCRIPT_SLOTS) {
-    html = html.replace(token, () => escapeHtmlScript(readOpt(path.join(baseWeb, file))));
+    html = html.replace(token, () => escapeHtmlScript(readOpt(path.join(baseWeb, file)), file));
   }
-  const appJs = escapeHtmlScript(readOpt(path.join(baseWeb, 'mcp-app.js')) || readOpt(MCP_APP_JS_PATH));
+  const appJs = escapeHtmlScript(readOpt(path.join(baseWeb, 'mcp-app.js')) || readOpt(MCP_APP_JS_PATH), 'mcp-app.js');
   html = html
     .replace('{{TYPE_REGISTRY_JS}}', () => escapeHtmlScript(inlineTypeRegistry()))
     .replace('{{VIEW_REGISTRY_JS}}', () => escapeHtmlScript(inlineViewRegistry()))
