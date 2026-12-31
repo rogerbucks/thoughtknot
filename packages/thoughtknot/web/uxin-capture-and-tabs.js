@@ -10,10 +10,6 @@ function mk(doc, tag, cls, text) {
   return n;
 }
 
-/** A dropped, pasted or attached file is not stored yet. The New Note box says the same before it saves. */
-export const ONLY_THE_NAME = 'Only the name was kept, not the file. Keep your original.';
-export const ONLY_THE_NAMES = 'Only the names were kept, not the files. Keep your originals.';
-
 /** UXIN C: Extracts normalized capture items from a DragEvent/ClipboardEvent DataTransfer object. */
 export function extractCaptureItems(dataTransfer) {
   if (!dataTransfer) return [];
@@ -21,14 +17,12 @@ export function extractCaptureItems(dataTransfer) {
   const files = dataTransfer.files ? [...dataTransfer.files] : [];
   for (const f of files) {
     const mime = String(f.type || 'application/octet-stream');
-    const isMedia = mime.startsWith('image/') || mime.startsWith('audio/') || mime === 'application/pdf';
     items.push({
-      kind: isMedia ? 'media' : 'text',
+      kind: 'media',
+      file: f,
       title: f.name || 'Dropped file',
       mime,
       content_json: { filename: f.name || 'unnamed', mime, size: Number(f.size) || 0 },
-      needsDerived: isMedia,
-      derivedKind: mime.startsWith('audio/') ? 'transcript' : 'ocr',
     });
   }
   if (items.length > 0) return items;
@@ -42,8 +36,6 @@ export function extractCaptureItems(dataTransfer) {
       title: firstLine || 'Captured note',
       mime: 'text/plain',
       content_json: { note: trimmed },
-      needsDerived: false,
-      derivedKind: null,
     });
   }
   return items;
@@ -51,8 +43,8 @@ export function extractCaptureItems(dataTransfer) {
 
 /**
  * UXIN C: Builds a Drop-to-Capture plan for a target Container:
- * creates flat Element(s), places them in containerId, triggers local OCR/transcript derived_from stub
- * for media items (trust_status = 'not checked'), and inherits the active Focus Filter (#3117).
+ * creates flat Element(s), places them in containerId, and inherits the active Focus Filter (#3117). A file comes along
+ * with its item, so that it is kept (#3345).
  */
 export function buildCapturePlan({
   containerId,
@@ -76,6 +68,7 @@ export function buildCapturePlan({
     };
     const { nodePayload, inheritedTags, inheritedChips } = applyFocusFilterToCreate(baseNode, activeFocusFilter);
     return {
+      file: item.file ?? null,
       nodePayload,
       inheritedTags,
       inheritedChips,
@@ -84,17 +77,6 @@ export function buildCapturePlan({
         order_idx: Date.now() + idx,
         ...(dropCoords ? { x: Math.round(dropCoords.x + idx * 24), y: Math.round(dropCoords.y + idx * 24) } : {}),
       },
-      // Without the file there is nothing to read the words from.
-      derivedPayload:
-        item.needsDerived && item.content_json?.src
-          ? {
-              kind: 'text',
-              title: item.derivedKind === 'transcript' ? `Transcript · ${item.title}` : `OCR · ${item.title}`,
-              extractor: item.derivedKind === 'transcript' ? 'local_transcript' : 'local_ocr',
-              derived_kind: item.derivedKind,
-              content_json: { text: `Pending local ${item.derivedKind} extraction for ${item.title}.` },
-            }
-          : null,
     };
   });
 }

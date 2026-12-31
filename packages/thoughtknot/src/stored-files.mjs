@@ -77,7 +77,8 @@ function writeResearchFile(store, { plainRel, sealedRel, buf }) {
   };
 }
 
-export function storeAssetFile(store, zone, { sha256, filename, ext, kind, buf }) {
+/** Stores a file under its own SHA-256. `isAgain` writes it over a copy that is there and damaged, which stays if that fails. */
+export function storeAssetFile(store, zone, { sha256, filename, ext, kind, buf }, { isAgain = false } = {}) {
   if (zone === 'private') {
     const key = store.keyRing.requireKey();
     const storedName = `${sha256}${SEALED_SUFFIX}`;
@@ -85,7 +86,7 @@ export function storeAssetFile(store, zone, { sha256, filename, ext, kind, buf }
     ensureDir(mediaDir, 0o700);
     const destPath = path.join(mediaDir, storedName);
     const existed = fs.existsSync(destPath);
-    if (!existed) atomicWriteJson(destPath, sealBuffer(buf, key, '_media', sha256), 0o600);
+    if (!existed || isAgain) atomicWriteJson(destPath, sealBuffer(buf, key, '_media', sha256), 0o600);
     return { rel: path.posix.join('media', storedName), existed };
   }
   const subDir = kind === 'note' ? 'notes' : 'media';
@@ -94,7 +95,7 @@ export function storeAssetFile(store, zone, { sha256, filename, ext, kind, buf }
     sealedRel: `${subDir}/${sha256}${SEALED_SUFFIX}`,
     buf,
   });
-  if (!file.existed) file.write();
+  if (!file.existed || isAgain) file.write();
   return { rel: file.rel, existed: file.existed };
 }
 

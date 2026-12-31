@@ -1,8 +1,16 @@
-// Text size and Accessibility view, for the whole app (#3475). The rules are in docs/design/ui-standard.md.
+// Text size, corners and Accessibility view, for the whole app (#3475, #3595). The rules are in docs/design/ui-standard.md.
 // Kept with the other display settings, on this device only. Accessibility view is off until the user turns it on.
 (function () {
   const PREFS_KEY = 'tk-studio:ui-prefs';
-  const SIZES = Object.freeze([1, 1.15, 1.3, 1.5, 1.75, 2]);
+  const SIZES = Object.freeze([0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2]);
+  const BASE_SIZE = 0.9; // The base look, until the user picks another size.
+  // How round corners are: a share of the size in the style file, and the size for a pill.
+  const CORNERS = Object.freeze({
+    square: { label: 'Square', corner: 0.2, pill: '2px' },
+    slight: { label: 'Slightly rounded', corner: 0.6, pill: '6px' },
+    round: { label: 'Round', corner: 1, pill: '999px' },
+  });
+  const BASE_CORNERS = 'slight';
   const NORMAL = 16; // What a browser calls a normal text size, in px.
   const NORMAL_IOS = 17; // What an iPhone or iPad calls one.
   const root = document.documentElement;
@@ -34,7 +42,9 @@
   }
 
   const toggle = (name, on) => (on ? root.setAttribute(name, '') : root.removeAttribute(name));
-  const chosenSize = (prefs) => (SIZES.includes(prefs.textSize) ? prefs.textSize : 1);
+  const baseSize = (prefs) => (prefs.access === true ? 1 : BASE_SIZE);
+  const chosenSize = (prefs) => (SIZES.includes(prefs.textSize) ? prefs.textSize : baseSize(prefs));
+  const chosenCorners = (prefs) => (Object.hasOwn(CORNERS, prefs.corners) ? prefs.corners : BASE_CORNERS);
 
   /** Shows a picture and no words. A handle to drag, or a colour to pick, shows neither, and has no room for a name. */
   const showsOnlyPicture = (b) =>
@@ -76,9 +86,13 @@
   }
 
   function apply(prefs) {
-    const scale = Math.min(2, Math.max(chosenSize(prefs), deviceScale()));
+    const device = deviceScale();
+    // Only a device that asks for bigger words has a say. A usual one leaves smaller words as they are.
+    const scale = Math.min(2, device > 1 ? Math.max(chosenSize(prefs), device) : chosenSize(prefs));
+    const { corner, pill } = CORNERS[chosenCorners(prefs)];
+    root.style.setProperty('--tk-corner', String(corner));
+    root.style.setProperty('--tk-pill', pill);
     root.style.setProperty('--tk-text-scale', String(Math.round(scale * 100) / 100));
-    toggle('data-tk-larger-text', scale > 1);
     toggle('data-tk-big-text', scale >= 1.3);
     const on = prefs.access === true;
     toggle('data-tk-access', on);
@@ -133,7 +147,7 @@
     return b;
   }
 
-  /** The two cards in Settings. `redraw` draws the tab again, and the button that was pressed keeps the focus. */
+  /** The cards in Settings. `redraw` draws the tab again, and the button that was pressed keeps the focus. */
   function settingsCards(uiPrefs, redraw) {
     const prefs = uiPrefs.getPrefs();
     const pick = (key, value, label) => () => {
@@ -153,13 +167,19 @@
     const device = Math.round(deviceScale() * 100);
     const now = chosenSize(prefs);
     const percent = (n) => `${Math.round(n * 100)}%`;
+    const corners = chosenCorners(prefs);
     return {
+      corners: card(
+        'Corners',
+        Object.entries(CORNERS).map(([id, { label }]) => chip(label, id === corners, pick('corners', id, label))),
+        'How round buttons, cards and windows are.',
+      ),
       text: card(
         'Text size',
         SIZES.map((n) => chip(percent(n), n === now, pick('textSize', n, percent(n)))),
         device > 100
           ? `Changes words only. Your device asks for ${Math.min(200, device)}%, so words are never smaller than that.`
-          : 'Changes words only. UI Zoom, further down, changes everything.',
+          : `Changes words only. ${percent(baseSize(prefs))} is the usual size. UI Zoom, further down, changes everything.`,
       ),
       access: card(
         'Accessibility view',
