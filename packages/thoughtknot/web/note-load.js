@@ -19,19 +19,23 @@ async function readList({ api, coreBase, local }, name, size, more = '') {
 }
 
 export async function readEverything(ctx) {
-  const { api, coreBase, local } = ctx;
+  const { api, local } = ctx;
+  // The same vault for every part, also when the user goes to the other one meanwhile.
+  const base = ctx.coreBase();
+  const coreBase = () => base;
+  const from = { ...ctx, coreBase };
   local.isLong ??= {};
   const [nodes, placements, edges, views, inkStrokes, tags, fields, noteOptions, marks, timelines] = await Promise.all([
-    readList(ctx, 'nodes', 1000, '&fingerprints=true'),
-    readList(ctx, 'placements', 2000),
-    readList(ctx, 'edges', 1000),
+    readList(from, 'nodes', 1000, '&fingerprints=true'),
+    readList(from, 'placements', 2000),
+    readList(from, 'edges', 1000),
     api(`${coreBase()}/view-overrides?limit=200`),
-    readInk(ctx),
+    readInk(from),
     api(`${coreBase()}/tags?limit=200`),
     api(`${coreBase()}/fields`),
     readOptions(ctx),
     readMarks(ctx),
-    readTimelines(ctx),
+    readTimelines(from),
     ctx.readSteps(ctx),
   ]);
   return {
