@@ -1,0 +1,213 @@
+// Moving items on a map (#3398): with the arrow keys and Alt, from the menu, and all of them when the space between them
+// changes. A change also keeps every other item where it shows, so that nothing on a map moves by itself later. Each is
+// one step of Undo. Dragging is in `note-screen-map-drag.js`.
+
+import { boxAt, spread, stepTo } from './item-map.js';
+import { spotOf } from './item-place.js';
+import { placeFor } from './item-size.js';
+import { optionsOf, setOptions, spaceRow } from './note-options.js';
+import { inkBody, keptTogether } from './note-screen-map-ink.js';
+import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { holdPlaces } from './note-screen-glide.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+const ITEM = '[data-node-id]';
+/** One step in pixels, from the menu and with a key. */
+const STEP = Object.freeze({ menu: 40, key: 10 });
+const { max, round } = Math;
+
+export const isMap = (el) =>
+  el.classList.contains('layout-spatial') && !el.classList.contains('is-folded') && !el.classList.contains('is-mirror');
+export const bodyOf = (el) => [...el.children].find((one) => one.classList.contains('layout-body-spatial')) ?? null;
+/** The boxes of the items on a map that have a place there. */
+export const slotsOf = (body) => [...body.children].filter((slot) => spotOf(slot));
+export const idIn = (slot) => placeFor(slot).child_id;
+
+/** The map on the screen that a note is shown as, or null. */
+export function mapFor({ ui, local }, id) {
+  if (!local.nodes.some((n) => n.id === id)) return null;
+  const all = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])];
+  const el = all.find((one) => one.dataset.nodeId === id && isMap(one));
+  return el ? bodyOf(el) : null;
+}
+
+/** Tells the places of a map apart, because an item can be in a note twice. One that has no place goes by its item. */
+export const keyOf = (slot) => (placeFor(slot).rev ? placeFor(slot).id : idIn(slot));
+/** What is stored of the place that a box shows. */
+export const storedFor = ({ local }, slot) => local.placements.find((p) => p.id === placeFor(slot).id && !p.deleted_at);
+
+/** A long note is drawn in several steps. A change waits until its items are there. */
+async function whenDrawn({ local }) {
+  for (let i = 0; i < 40 && local.renderer?._queue.length > 0; i += 1) await new Promise((go) => setTimeout(go, 25));
+}
+
+/**
+ * The map as it is now. The change before this one, or one from another device, can have drawn it again since the user
+ * pressed or let go, and where things were then is not to be saved over it.
+ */
+export async function mapNow(ctx, id) {
+  await whenDrawn(ctx);
+  const body = mapFor(ctx, id);
+  if (!body) throw new Error('This note is no longer a map.');
+  return body;
+}
+
+/**
+ * What to save on a map: `own` has the changes by `keyOf`, and every other item is kept where it shows. The ones that
+ * the user changed come last, in the order of `own`, because the last one names the step.
+ */
+export function changesOn(ctx, body, own) {
+  const rows = slotsOf(body).flatMap((slot) => {
+    const { id, rev, child_id: item } = placeFor(slot);
+    const place = storedFor(ctx, slot);
+    const { l, t } = spotOf(slot);
+    const isKept = place && place.x === l && place.y === t;
+    const key = keyOf(slot);
+    // An older app or an import can have put it over the edge.
+    const patch = { ...(isKept ? {} : { x: max(0, round(l)), y: max(0, round(t)) }), ...own.get(key) };
+    if (Object.keys(patch).length === 0) return [];
+    // With the version that is on the screen, so that a change since is not lost.
+    // What an area lists has no place that is stored, so it has no version either.
+    return [{ key, place: rev ? { id, rev, patch } : null, item: { item, patch } }];
+  });
+  const nth = [...own.keys()];
+  rows.sort((a, b) => nth.indexOf(a.key) - nth.indexOf(b.key));
+  return {
+    in: body.parentElement.dataset.nodeId,
+    last: nth.at(-1),
+    places: rows.flatMap(({ place }) => (place ? [place] : [])),
+    items: rows.flatMap(({ place, item }) => (place ? [] : [item])),
+  };
+}
+
+/** Saves changes of one map, inside `screen.run`, which makes it one step of Undo. All of it is saved, or nothing. */
+export async function saveOnMap(ctx, body, own, { message, ...more }) {
+  const { doc, hostEl } = ctx;
+  const change = { ...changesOn(ctx, body, own), ...more };
+  try {
+    if (change.places.length + change.items.length > 0) {
+      await ctx.userApi()(`${ctx.coreBase()}/groups/size`, { method: 'POST', body: change });
+    }
+  } finally {
+    // What is on the screen may be out of date, so the next try starts from what is there now.
+    await ctx.loadStage();
+  }
+  await ctx.onChecked().catch(() => {});
+  showUndoToast({ ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) }, message });
+}
+
+/** The items that move when these do: a drawing over several of them keeps those together, and moves along. */
+export function movingOn(ctx, body, ids) {
+  const slots = slotsOf(body);
+  const { ids: all, drawings } = keptTogether(ctx, body, slots, ids);
+  const isMoving = (slot) => all.has(idIn(slot));
+  return { moving: slots.filter(isMoving), others: slots.filter((slot) => !isMoving(slot)).map(spotOf), drawings };
+}
+
+/** Says which other items go along, because a drawing goes over all of them. */
+export function alongWith(nodes, moving) {
+  const ids = nodes.map((n) => n.id);
+  const extra = new Set(moving.map(idIn).filter((id) => !ids.includes(id))).size;
+  return extra > 0 ? `, with ${extra === 1 ? 'the item' : `the ${extra} items`} under the same drawing` : '';
+}
+
+/**
+ * Moves items of a map together, with the drawings that hold them together. `toBoxes` says where they go, from where they
+ * and the others are now, or null when there is no room.
+ */
+export async function moveOnMap(ctx, { nodes, from }, toBoxes) {
+  const body = await mapNow(ctx, from);
+  const ids = nodes.map((n) => n.id);
+  const { moving, others, drawings } = movingOn(ctx, body, ids);
+  const boxes = moving.length > 0 ? toBoxes(moving, others) : null;
+  if (!boxes) return false;
+  const spots = moving.map((slot, i) => [slot, { x: round(boxes[i].l), y: round(boxes[i].t) }]);
+  // The first that was picked names the step.
+  spots.sort(([a], [b]) => (idIn(a) === ids[0]) - (idIn(b) === ids[0]));
+  const own = new Map(spots.map(([slot, spot]) => [keyOf(slot), spot]));
+  const was = spotOf(moving[0]);
+  const by = [round(boxes[0].l) - was.l, round(boxes[0].t) - was.t];
+  const what = nodes.length === 1 ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
+  await saveOnMap(ctx, body, own, {
+    message: `Moved ${what}${alongWith(nodes, moving)}.`,
+    drawings: drawings.map((drawing) => inkBody(ctx, drawing, by)),
+  });
+  return true;
+}
+
+const WAYS = Object.freeze([
+  ['left', 'Left', -1, 0],
+  ['up', 'Up', 0, -1],
+  ['down', 'Down', 0, 1],
+  ['right', 'Right', 1, 0],
+]);
+export const KEYS = Object.freeze({ ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'right' });
+
+/** Moves items one step. Presses that come quickly are done one after the other. */
+export function nudge(ctx, readWhat, way, by = STEP.key) {
+  const { local } = ctx;
+  const [, , dx, dy] = WAYS.find(([key]) => key === way);
+  const go = () =>
+    ctx.screen.run(async () => {
+      await whenDrawn(ctx);
+      const what = readWhat();
+      if (!what || !mapFor(ctx, what.from)) return;
+      const isDone = await moveOnMap(ctx, what, (moving, others) => {
+        const boxes = stepTo(moving.map(spotOf), others, dx * by, dy * by);
+        if (boxes) holdPlaces(ctx);
+        return boxes;
+      });
+      if (!isDone) return void ctx.setStatus?.(`There is no room to move it ${way}.`);
+      const now = mapFor(ctx, what.from);
+      const slot = now && slotsOf(now).find((one) => idIn(one) === what.nodes[0].id);
+      slot?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
+  local.arranging = (local.arranging ?? Promise.resolve()).then(go);
+  return local.arranging;
+}
+
+/** The rows in the menu of an item on a map, or of several that are selected. */
+export function mapRows(ctx, body, { target, nodes, places, from }) {
+  const { doc } = ctx;
+  const map = mapFor(ctx, from);
+  if (!map || !slotsOf(map).some((slot) => nodes.some((n) => n.id === idIn(slot)))) return;
+  const seg = mk(doc, 'div', 'tk-nm-seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', 'Move on the map');
+  for (const [way, label] of WAYS) {
+    const run = () => nudge(ctx, () => ({ nodes, places, from }), way, STEP.menu);
+    seg.appendChild(menuRow(doc, { key: `${target}-map-${way}`, label, run }));
+  }
+  body.append(menuHeading(doc, 'Move on the map'), seg);
+}
+
+/** Makes the space between all items of a map larger or smaller. The items keep their sizes. */
+export function spaceMap(ctx, note, space) {
+  if (!mapFor(ctx, note.id) || space === optionsOf(ctx, note.id).space) return null;
+  return ctx.screen.run(async () => {
+    const body = await mapNow(ctx, note.id);
+    const slots = slotsOf(body);
+    const boxes = spread(slots.map(spotOf), space / optionsOf(ctx, note.id).space);
+    const own = new Map(slots.map((slot, i) => [keyOf(slot), { x: max(0, boxes[i].l), y: max(0, boxes[i].t) }]));
+    holdPlaces(ctx);
+    const options = spaceRow(ctx, note.id, space);
+    await saveOnMap(ctx, body, own, { message: 'Changed the space between the items.', options });
+  });
+}
+
+/** The switch for the magnets, in the menu of a note that is a map. */
+export function magnetRow(ctx, body, { note, key }) {
+  if (!mapFor(ctx, note.id) || !ctx.userApi()) return;
+  const { magnets } = optionsOf(ctx, note.id);
+  const run = () => setOptions(ctx, note.id, () => ({ magnets: !magnets }));
+  body.append(menuRow(ctx.doc, { key, label: 'Magnets', hint: 'line items up', checked: magnets, run }));
+}
+
+/** Where an item of `w` by `h` is, when its top left corner is at a place on the screen. */
+export function boxOn(body, [left, top], w, h) {
+  const at = body.getBoundingClientRect();
+  const zoom = at.width / body.offsetWidth || 1;
+  return { zoom, at, box: boxAt((left - at.left) / zoom, (top - at.top) / zoom, w, h) };
+}

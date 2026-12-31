@@ -2,6 +2,8 @@
 // high as its row, or as high as the user set. It is kept with the place of the item, so the same item can have another
 // size in another note. What an older version of the app knows, `col_span`, is kept as close to it as it can be.
 
+import { mapSizeOf, placeOnMap, sizeOnMap, spotOf } from './item-place.js';
+
 /** A grid has twelve parts across. That makes a quarter, a third, a half and two thirds. */
 export const ACROSS = 12;
 const PER_SPAN = 3;
@@ -41,7 +43,7 @@ const parse = (raw) => {
 /** The size of a place, without anything that can't be read. `across` is null for one that keeps its older size. */
 export function lookOf(place) {
   const { look } = parse(place?.properties_json);
-  const { across, height, over, narrow, mini } = look && typeof look === 'object' ? look : {};
+  const { across, height, over, narrow, mini, fit } = look && typeof look === 'object' ? look : {};
   const span = max(1, Number(place?.col_span) || 1);
   // Something that knows quarters only, such as an older app, can have changed the width since.
   const isIts = partsOf(across) && (place.col_span === undefined || nearest(across) === span);
@@ -50,6 +52,7 @@ export function lookOf(place) {
     height: heightOf(height),
     over: overOf(over),
     mini: mini === true,
+    fit: fit === true,
     narrow: {
       across: partsOf(narrow?.across),
       height: heightOf(narrow?.height, false),
@@ -63,17 +66,21 @@ export function lookOf(place) {
 export function sizePatch(place, change, isNarrow) {
   const props = parse(place.properties_json);
   const was = props.look && typeof props.look === 'object' ? props.look : {};
-  // Showing only the title goes for every width.
-  const { mini, ...size } = change;
+  // Showing only the title goes for every width, and so do the sizes on a map.
+  const { mini, fit, w, h, ...size } = change;
   const next = {
     ...was,
     ...(isNarrow ? { narrow: { ...was.narrow, ...size } } : size),
     ...('mini' in change ? { mini } : {}),
+    ...('fit' in change ? { fit } : {}),
   };
   const clean = (one) => Object.fromEntries(Object.entries(one).filter(([, value]) => value !== null));
   if (next.narrow) next.narrow = clean(next.narrow);
   if (next.narrow && Object.keys(next.narrow).length === 0) delete next.narrow;
-  const patch = { properties_json: { ...props, look: clean(next) } };
+  const patch = { ...('w' in change ? { w } : {}), ...('h' in change ? { h } : {}) };
+  if (Object.keys(size).length > 0 || 'mini' in change || 'fit' in change) {
+    patch.properties_json = { ...props, look: clean(next) };
+  }
   // The app before this one has quarters only, and shows the nearest.
   if (!isNarrow && change.across) patch.col_span = nearest(change.across);
   // A height of its own takes the place of the older way, which was to go over two rows.
@@ -202,14 +209,19 @@ function sayLeftOut(body, tier) {
   b.textContent = unhidden.has(nodeId) ? `Hide ${many} again` : `${many} hidden on narrow screens. Show`;
 }
 
+/** Whether an item shows only its title, so that its height says nothing. */
+export const isSmall = (item, slot = slotOf(item)) =>
+  Boolean(slot?.classList.contains('is-mini') || item?.classList.contains('is-folded'));
+
 /** Gives an item the size that is kept for it, as it shows with this much room. */
 function apply(slot, tier, mode) {
   const { look, place } = looks.get(slot);
   const isGrid = mode === 'grid';
+  const isMap = mode === 'spatial';
   // One that shows only its title is as high as that.
-  const isShut = slot.classList.contains('is-mini') || itemOf(slot)?.classList.contains('is-folded');
-  const height = isShut ? null : heightIn(look, tier);
-  const px = isHeight(height) ? height : null;
+  const isShut = isSmall(itemOf(slot), slot);
+  const height = isShut || isMap ? null : heightIn(look, tier);
+  const px = isMap ? sizeOnMap(slot, mapSizeOf(place, look), isShut) : isHeight(height) ? height : null;
   const set = (name, value) => slot.style.setProperty?.(name, value);
   if (isGrid) {
     set('--tk-across', String(acrossIn(look, tier)));
@@ -226,14 +238,18 @@ function apply(slot, tier, mode) {
   if (item && !slot.classList.contains('holds-shape')) item.style.zoom = '';
 }
 
+/** The place of the item that a box is for. */
+export const placeFor = (slot) => looks.get(slot)?.place ?? null;
+
 /** Keeps the size with the box that an item is in, before what is in it is drawn. */
 export function sizeSlot(slot, place) {
   looks.set(slot, { look: lookOf(place), place, id: place.id });
 }
 
 const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];
-/** Sizes are for the layouts that put items one after the other. */
-export const SIZED = Object.freeze(['flow', 'grid', 'columns']);
+/** Sizes are for the layouts that put items one after the other, and for a map. */
+export const SIZED = Object.freeze(['flow', 'grid', 'columns', 'spatial']);
+const isMapBody = (body) => modeOf(body) === 'spatial';
 
 /**
  * Gives the items of notes their sizes. All are measured before any is changed, because measuring after each change
@@ -242,9 +258,20 @@ export const SIZED = Object.freeze(['flow', 'grid', 'columns']);
 export function sizeAll(bodies) {
   const all = bodies.filter((body) => SIZED.includes(modeOf(body)) && body.parentElement);
   for (const body of all) {
-    rooms.set(body, { room: tierOf(body.parentElement, rooms.get(body)), width: body.clientWidth });
+    // A map is the same on every screen, and scrolls where there is little room.
+    const room = isMapBody(body) ? 'wide' : tierOf(body.parentElement, rooms.get(body));
+    rooms.set(body, { room, width: body.clientWidth });
   }
   for (const body of all) sizeItems(body, rooms.get(body).room);
+  for (const body of all.filter(isMapBody)) placeItems(body);
+}
+
+/** Those that are being changed keep their place on a map, and the others make way. */
+const trying = new WeakMap();
+
+function placeItems(body) {
+  const slots = [...body.children].filter((slot) => looks.has(slot));
+  placeOnMap(body, slots, placeFor, trying.get(body));
 }
 
 function sizeItems(body, tier) {
@@ -254,12 +281,35 @@ function sizeItems(body, tier) {
   sayLeftOut(body, tier);
 }
 
-/** Shows an item in a size that is not saved, while the user is still choosing. */
-export function trySize(slot, place) {
+/**
+ * Shows items of one note in sizes that are not saved, while the user is still choosing. On a map they stay where they
+ * show, which can be lower than where they are kept.
+ */
+export function trySizes(list) {
+  const body = list[0]?.[0].parentElement;
+  if (!body) return;
+  const at = list.map(([slot]) => (isMapBody(body) ? spotOf(slot) : null));
+  list.forEach(([slot, place], i) => sizeSlot(slot, at[i] ? { ...place, x: at[i].l, y: at[i].t } : place));
+  trying.set(
+    body,
+    list.map(([slot]) => slot),
+  );
+  sizeNow(list);
+}
+
+/** Shows an item as it is kept again. */
+export function stopTrying(slot, place) {
   sizeSlot(slot, place);
-  sizeAll([slot.parentElement]);
-  fitted.delete(slot);
-  fill(slot);
+  trying.delete(slot.parentElement);
+  sizeNow([[slot]]);
+}
+
+function sizeNow(list) {
+  sizeAll([list[0][0].parentElement]);
+  for (const [slot] of list) {
+    fitted.delete(slot);
+    fill(slot);
+  }
 }
 
 /** An item that scrolls stays where the user scrolled it to when the note is drawn again. */
@@ -275,18 +325,25 @@ export function keepSizes(root) {
   watcher ??=
     globalThis.ResizeObserver &&
     new ResizeObserver((seen) => {
+      const maps = new Set();
       for (const { target } of seen) {
         const isBody = target.classList.contains('tk-container-body');
-        if (isBody && tierOf(target.parentElement, rooms.get(target)) !== target.dataset.room) sizeAll([target]);
+        const isMap = isBody && isMapBody(target);
+        if (isBody && !isMap && tierOf(target.parentElement, rooms.get(target)) !== target.dataset.room)
+          sizeAll([target]);
         const slot = isBody ? null : target.classList.contains('tk-slot') ? target : slotOf(target);
         if (slot) fill(slot);
+        // What is in an item of a map has loaded or grown, so the ones below it may have to make way.
+        if (slot && isMapBody(slot.parentElement)) maps.add(slot.parentElement);
       }
+      for (const body of maps) if (body.isConnected) placeItems(body);
     });
   const bodies = [...(root.querySelectorAll?.('.tk-container-body') ?? [])];
   sizeAll(bodies);
   for (const body of bodies) {
     if (body.dataset.room) watcher?.observe(body);
     for (const slot of body.children) {
+      if (isMapBody(body) && slot.firstElementChild) watcher?.observe(slot.firstElementChild);
       if (!isFixed(slot)) continue;
       fill(slot);
       keepScroll(slot);
@@ -301,7 +358,7 @@ export function keepSizes(root) {
 export function roomAround(el) {
   const body = slotOf(el)?.parentElement;
   const mode = body && modeOf(body);
-  return mode && SIZED.includes(mode) ? { body, mode, tier: body.dataset.room ?? tierOf(body.parentElement) } : null;
+  return SIZED.includes(mode) ? { body, mode, tier: body.dataset.room ?? tierOf(body.parentElement) } : null;
 }
 
 /** The height that an item has without one of its own. It is measured without it, because the item fills its box. */

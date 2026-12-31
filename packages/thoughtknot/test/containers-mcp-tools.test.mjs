@@ -409,10 +409,12 @@ test('an assistant can set the properties of its own place, but not the size tha
     await put(1, { mine: 1, look: { across: 12 } });
     assert.deepEqual([propsNow().props.mine, propsNow().props.look], [1, undefined]);
     const { place, props } = propsNow();
-    const patch = { properties_json: { ...props, look: { across: 4 } } };
+    const patch = { properties_json: { ...props, look: { across: 8 } }, col_span: 3, x: 300, y: 70, h: 90 };
     updatePlacement(h.coord.researchDb, place.id, place.rev, patch, { actorKind: 'human' });
     await put(2, { mine: 2, look: { across: 12 } });
-    assert.deepEqual([propsNow().props.mine, propsNow().props.look], [2, { across: 4 }]);
+    assert.deepEqual([propsNow().props.mine, propsNow().props.look], [2, { across: 8 }]);
+    const { col_span: span, x, y, h: high } = propsNow().place;
+    assert.deepEqual([span, x, y, high], [3, 300, 70, 90]);
   } finally {
     h.cleanup();
   }

@@ -1,0 +1,224 @@
+// Where items go on a map (#3398): the magnets that line them up, a place that nothing else is on, and more or less room
+// between them. A box is `{ l, t, r, b }`, in the map's own pixels.
+
+const { abs, max, min, hypot, round } = Math;
+
+/** The room left beside an item that had to make way for another. */
+const GAP = 16;
+/** How large an item can be, and how far away. */
+export const MAP = Object.freeze({ width: 230, least: 60, narrow: 140, most: 4000, far: 100_000 });
+
+export const boxAt = (x, y, w, h) => ({ l: x, t: y, r: x + w, b: y + h });
+const clash = (a, b, gap = 0) => a.l < b.r + gap && b.l < a.r + gap && a.t < b.b + gap && b.t < a.b + gap;
+export const isFree = (box, others) => !others.some((o) => clash(box, o));
+
+const ACROSS = { lo: 'l', hi: 'r', lo2: 't', hi2: 'b' };
+const DOWN = { lo: 't', hi: 'b', lo2: 'l', hi2: 'r' };
+const overlaps = (a, b, { lo2, hi2 }) => min(a[hi2], b[hi2]) > max(a[lo2], b[lo2]);
+
+/**
+ * Items beside each other with nothing between them, in one direction. They are the same for as long as an item is
+ * dragged, so they are looked for once.
+ */
+const known = new WeakMap();
+function pairsOf(others, way) {
+  const both = known.get(others) ?? new Map();
+  known.set(others, both);
+  if (both.has(way)) return both.get(way);
+  const { lo, hi } = way;
+  const order = [...others].sort((a, b) => a[lo] - b[lo]);
+  const pairs = [];
+  for (const a of others) {
+    const beside = order.filter((o) => o[hi] > a[hi] && overlaps(o, a, way));
+    beside.forEach((b, i) => {
+      if (b[lo] <= a[hi]) return;
+      const isBetween = beside.slice(0, i).some((c) => c[lo] < b[lo] && overlaps(c, b, way));
+      if (!isBetween) pairs.push([a, b]);
+    });
+  }
+  both.set(way, pairs);
+  return pairs;
+}
+
+/** What an item can line up with in one direction. A lower rank goes first, and nearer things before those far away. */
+function pullsOf(me, others, way, page) {
+  const { lo, hi, lo2, hi2 } = way;
+  const size = me[hi] - me[lo];
+  const found = [];
+  const add = (to, line, rank, refs = [], gaps = []) => found.push({ to, line, rank, refs, gaps });
+  for (const o of others) {
+    const far = max(0, o[lo2] - me[hi2], me[lo2] - o[hi2]) / 1e5;
+    const middle = (o[lo] + o[hi]) / 2;
+    add(o[lo], o[lo], 2 + far, [o]);
+    add(o[hi] - size, o[hi], 2 + far, [o]);
+    add(middle - size / 2, middle, 1.5 + far, [o]);
+    add(o[hi], o[hi], 4 + far, [o]);
+    add(o[lo] - size, o[lo], 4 + far, [o]);
+  }
+  if (page) add((page - size) / 2, page / 2, 1.8);
+  for (const [a, b] of pairsOf(others, way)) {
+    const gap = b[lo] - a[hi];
+    const middle = (a[hi] + b[lo]) / 2;
+    const isInRow = overlaps(me, a, way) || overlaps(me, b, way);
+    if (!isInRow || gap >= size) {
+      const sides = [
+        [a[hi], middle - size / 2],
+        [middle + size / 2, b[lo]],
+      ];
+      add(middle - size / 2, middle, 1, [a, b], isInRow ? sides : []);
+    }
+    if (!isInRow) {
+      const both = (a[lo] + b[hi]) / 2;
+      add(both - size / 2, both, 1.1, [a, b]);
+      continue;
+    }
+    const same = [a[hi], b[lo]];
+    add(b[hi] + gap, b[hi] + gap, 1.3, [a, b], [same, [b[hi], b[hi] + gap]]);
+    add(a[lo] - gap - size, a[lo] - gap, 1.3, [a, b], [[a[lo] - gap, a[lo]], same]);
+  }
+  return found;
+}
+
+const nearest = (pulls, now, near) =>
+  pulls
+    .map((one) => ({ ...one, off: abs(one.to - now) }))
+    .filter(({ off, to }) => off <= near && to >= 0)
+    .sort((a, b) => a.rank - b.rank || a.off - b.off)[0] ?? null;
+
+/** The line that shows what an item lined up with, and the gaps that are the same. */
+function linesFor(pull, me, way) {
+  if (!pull) return [];
+  const { lo2, hi2 } = way;
+  const all = [me, ...pull.refs];
+  const point = (along, over) => (way === ACROSS ? [along, over] : [over, along]);
+  const line = (a, b, kind) => ({ from: a, to: b, kind });
+  const ends = [min(...all.map((o) => o[lo2])) - 8, max(...all.map((o) => o[hi2])) + 8];
+  const over = max(...pull.refs.map((o) => o[lo2])) + 16;
+  return [
+    line(point(pull.line, ends[0]), point(pull.line, ends[1]), 'line'),
+    ...pull.gaps.map(([from, to]) => line(point(from, over), point(to, over), 'gap')),
+  ];
+}
+
+/**
+ * Lines up an item that is being moved. `page` is how wide the map shows, for its centre, and `near` how close a line
+ * has to be.
+ */
+export function pullTo(me, others, { page = 0, near = 6 } = {}) {
+  const x = nearest(pullsOf(me, others, ACROSS, page), me.l, near);
+  const y = nearest(pullsOf(me, others, DOWN, 0), me.t, near);
+  const at = boxAt(x?.to ?? me.l, y?.to ?? me.t, me.r - me.l, me.b - me.t);
+  return { box: at, lines: [...linesFor(x, at, ACROSS), ...linesFor(y, at, DOWN)] };
+}
+
+/** Lines up the right and bottom of an item that is being made larger or smaller, or makes it as large as another. */
+export function pullSize(me, others, near = 6) {
+  const fit = (way, least) => {
+    const { lo, hi } = way;
+    const pulls = others.flatMap((o) => [
+      { to: o[hi], isSame: false, o },
+      { to: o[lo], isSame: false, o },
+      { to: me[lo] + o[hi] - o[lo], isSame: true, o },
+    ]);
+    return (
+      pulls
+        .map((one) => ({ ...one, off: abs(one.to - me[hi]) }))
+        .filter(({ off, to }) => off <= near && to - me[lo] >= least)
+        .sort((a, b) => a.off - b.off || b.isSame - a.isSame)[0] ?? null
+    );
+  };
+  const [x, y] = [fit(ACROSS, MAP.narrow), fit(DOWN, MAP.least)];
+  const at = { ...me, r: x?.to ?? me.r, b: y?.to ?? me.b };
+  const lines = [];
+  if (x?.isSame) lines.push({ from: [x.o.l, x.o.b + 7], to: [x.o.r, x.o.b + 7], kind: 'gap' });
+  else if (x) lines.push(...linesFor({ line: x.to, refs: [x.o], gaps: [] }, at, ACROSS));
+  if (y?.isSame) lines.push({ from: [y.o.r + 7, y.o.t], to: [y.o.r + 7, y.o.b], kind: 'gap' });
+  else if (y) lines.push(...linesFor({ line: y.to, refs: [y.o], gaps: [] }, at, DOWN));
+  return { box: at, lines };
+}
+
+/** The free place nearest to where an item was let go. */
+export function freeSpot(box, others) {
+  if (isFree(box, others)) return box;
+  const [w, h] = [box.r - box.l, box.b - box.t];
+  const xs = others.flatMap((o) => [o.r + GAP, o.l - GAP - w]);
+  const ys = others.flatMap((o) => [o.b + GAP, o.t - GAP - h]);
+  const spots = [...xs.map((x) => [x, box.t]), ...ys.map((y) => [box.l, y])];
+  const best = (list) =>
+    list
+      .filter(([x, y]) => x >= 0 && y >= 0)
+      .sort((a, b) => hypot(a[0] - box.l, a[1] - box.t) - hypot(b[0] - box.l, b[1] - box.t))
+      .map(([x, y]) => boxAt(x, y, w, h))
+      .find((one) => isFree(one, others));
+  // Beside one and below another is only tried where one step aside is not enough. Below everything is always free.
+  const corners = () => best(others.length > 60 ? [] : xs.flatMap((x) => ys.map((y) => [x, y])));
+  return best(spots) ?? corners() ?? boxAt(box.l, max(...others.map((o) => o.b)) + GAP, w, h);
+}
+
+/** Items that go together are moved down as far as they have to, so that none is on top of another. */
+export function makeWay(boxes, others) {
+  const down = (by) => boxes.map(({ l, t, r, b }) => ({ l, t: t + by, r, b: b + by }));
+  let by = 0;
+  for (;;) {
+    const now = down(by);
+    const more = max(0, ...now.flatMap((box) => others.filter((o) => clash(box, o)).map((o) => o.b + GAP - box.t)));
+    if (more === 0) return now;
+    by += more;
+  }
+}
+
+/** One step in a direction, for items that go together. What is in the way is passed. Null when there is no room. */
+export function stepTo(boxes, others, dx, dy) {
+  const [left, top] = [min(...boxes.map((o) => o.l)), min(...boxes.map((o) => o.t))];
+  for (let n = 1; n <= 500; n += 1) {
+    const [x, y] = [max(-left, dx * n), max(-top, dy * n)];
+    if (x === 0 && y === 0) return null;
+    const now = boxes.map(({ l, t, r, b }) => ({ l: l + x, t: t + y, r: r + x, b: b + y }));
+    if (now.every((box) => isFree(box, others))) return now;
+    if ((dx < 0 && x === -left) || (dy < 0 && y === -top)) return null;
+  }
+  return null;
+}
+
+const rankOf = ({ isFirst, isPlaced }) => (isFirst ? 2 : isPlaced ? 1 : 0);
+
+/**
+ * Items that would be on top of each other make way downwards. Those with a place of their own come before the ones
+ * without, and the one that is being changed, `isFirst`, before all others.
+ */
+export function settle(boxes) {
+  const order = boxes
+    .map((box, i) => ({ ...box, i }))
+    .sort((a, b) => rankOf(b) - rankOf(a) || a.t - b.t || a.l - b.l || a.i - b.i);
+  const done = [];
+  const out = [];
+  for (const { i, l, t, r, b } of order) {
+    let at = { l, t, r, b };
+    for (let inWay = done.filter((o) => clash(at, o)); inWay.length > 0; inWay = done.filter((o) => clash(at, o))) {
+      at = boxAt(l, max(...inWay.map((o) => o.b)) + GAP, r - l, b - t);
+    }
+    done.push(at);
+    out[i] = at;
+  }
+  return out;
+}
+
+/** Makes the gaps between items `by` times as large. The items keep their sizes, and those in a line stay in it. */
+export function spread(boxes, by) {
+  const along = (lo, hi) => {
+    const order = [...boxes].sort((a, b) => a[lo] - b[lo]);
+    const now = new Map();
+    for (const one of order) {
+      const before = order.filter((o) => o !== one && o[hi] <= one[lo] && now.has(o));
+      // Those with another one between them and this one are kept clear of by that one.
+      const near = max(...before.map((o) => o[lo]));
+      const clear = before
+        .filter((o) => o[hi] > near)
+        .map((o) => now.get(o) + o[hi] - o[lo] + max(GAP / 2, (one[lo] - o[hi]) * by));
+      now.set(one, before.length > 0 ? max(...clear) : one[lo]);
+    }
+    return now;
+  };
+  const [xs, ys] = [along('l', 'r'), along('t', 'b')];
+  return boxes.map((one) => boxAt(round(xs.get(one)), round(ys.get(one)), one.r - one.l, one.b - one.t));
+}

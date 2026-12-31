@@ -3,6 +3,7 @@
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { openExport } from './note-export.js';
 import { sizeRow } from './note-screen-size.js';
+import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
@@ -184,6 +185,7 @@ export function renderMoreTop(ctx, body, view) {
       body.appendChild(menuRow(doc, { key: 'note-edit', label: 'Edit the words', run: write }));
     }
     spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
+    magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
     allMiniRows(ctx, body, { note: activeNode, run });
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
@@ -231,6 +233,7 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
   miniRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), key: 'item', run });
   const button = () => ctx.ui.itemBar.querySelector('[aria-expanded="true"]');
   if (node.role === 'container') spaceRow(ctx, body, { note: node, key: 'item-space', button });
+  magnetRow(ctx, body, { note: node, key: 'item-magnets' });
   if (placement && eff.layout_mode === 'tabs') {
     body.appendChild(
       menuRow(doc, {

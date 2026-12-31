@@ -1,10 +1,13 @@
 // Dragging an item by mouse, pen and touch. Between two others it changes the order, and a line shows where it goes
 // (#3398). Held still over a note for a third of a second, it goes inside (#3369). A label says what letting go will do.
+// On a map it goes anywhere (`note-screen-map-drag.js`).
 // The menus do the same.
 
-import { boxOf } from './item-size.js';
+import { spotOf } from './item-place.js';
+import { boxOf, slotOf } from './item-size.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
+import { drawLines, dropOnMap } from './note-screen-map-drag.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
 import { canPick, CONTROL, holderOf, ITEM, placeOf } from './note-screen-pick.js';
@@ -65,9 +68,12 @@ function copyOf(ctx, el, x, y) {
   const box = mk(ctx.doc, 'div', 'tk-drag-copy tk-tree-host');
   box.setAttribute('aria-hidden', 'true');
   box.inert = true;
-  // No wider than a card, so that it doesn't cover the place it is going to.
-  const across = Math.min(width, COPY_WIDTH);
+  // No wider than a card, so that it doesn't cover the place it is going to. On a map its edges have to show.
+  const spot = slotOf(el) && spotOf(slotOf(el));
+  const across = spot ? width : Math.min(width, COPY_WIDTH);
   Object.assign(box.style, { width: `${across / zoom}px`, zoom: String(zoom) });
+  // It can be open for reading while the pointer is on it, and goes to the map as high as it is there.
+  if (spot) Object.assign(box.style, { height: `${spot.b - spot.t}px`, overflow: 'hidden' });
   box.append(copy);
   const by = [Math.min(x - left, across - 16), y - top];
   const start = [x - by[0], top];
@@ -87,23 +93,27 @@ export function bindDragging(ctx) {
 
   /** What letting go does now: what is under the pointer after a hold, and otherwise the place between two items. */
   const chosen = () => {
-    const { held, choice, spot, at } = drag;
-    return held && choice?.run ? choice : spot && !spot.isDeeper ? at : null;
+    const { held, choice, spot, at, onMap } = drag;
+    return held && choice?.run ? choice : spot && !spot.isDeeper ? at : (onMap?.choice ?? null);
   };
 
   /** Shows where the item would go, and what letting go does now. */
   const draw = () => {
-    const { chip, label, hint, line, copy, held, target, choice, spot, at, x, y } = drag;
+    const { chip, label, hint, line, copy, held, target, choice, spot, at, onMap, x, y } = drag;
     const isReady = held && Boolean(choice?.run);
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
-    if (choice?.run && (isReady || !at?.run)) target.el.classList.add('is-drop-into', ...(isReady ? ['is-ready'] : []));
     const now = chosen();
+    const isOnMap = Boolean(now) && now === onMap?.choice;
+    if (choice?.run && (isReady || !(at?.run || isOnMap)))
+      target.el.classList.add('is-drop-into', ...(isReady ? ['is-ready'] : []));
     label.textContent =
       now?.say ?? drag.refused ?? (choice && !choice.run ? choice.say : choice ? `Hold: ${choice.say}` : HINT);
     hint.textContent = now && !isReady && choice?.run ? `Hold: ${choice.say}` : '';
-    drawSpot(ctx, line, spot && now && (now === at || spot.isDeeper) ? spot : null);
+    drawSpot(ctx, line, spot && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
-    copy?.go(copy.place(x, y));
+    drawLines(ctx, isOnMap ? onMap : null);
+    drag.shown = isOnMap ? onMap.shown : copy?.place(x, y);
+    copy?.go(drag.shown);
     const box = hostEl.getBoundingClientRect();
     const left = Math.min(x - box.left + 14, box.width - chip.offsetWidth - 8);
     // Above a finger, which would hide it, and below a mouse pointer.
@@ -113,6 +123,7 @@ export function bindDragging(ctx) {
   };
 
   const aim = () => {
+    drag.isStale = false;
     const under = doc.elementFromPoint?.(drag.x, drag.y);
     const target = noteUnder(ctx, drag.what, drag, under);
     if (target?.note.id !== drag.target?.note.id) {
@@ -132,7 +143,8 @@ export function bindDragging(ctx) {
     // Held over a note that shows its items, it goes to the exact place in it.
     const isIn = at && spot.isDeeper && spot.note === target?.note;
     const choice = isIn ? at : target && dropOn(ctx, drag.what, target.note, drag.alt);
-    Object.assign(drag, { target, choice, spot: at?.run ? spot : null, at });
+    const onMap = drag.copy && dropOnMap(ctx, drag.what, drag, under);
+    Object.assign(drag, { target, choice, spot: at?.run ? spot : null, at, onMap });
     draw();
   };
 
@@ -144,7 +156,12 @@ export function bindDragging(ctx) {
     const by = isUp ? -STEP : drag.y > bottom - EDGE ? STEP : 0;
     const was = ui.scroll.scrollTop;
     if (by) ui.scroll.scrollTop = was + by;
-    if (ui.scroll.scrollTop !== was) aim();
+    // A map can be wider than the screen.
+    const { left, right } = ui.scroll.getBoundingClientRect();
+    const wasLeft = ui.scroll.scrollLeft;
+    const over = drag.onMap ? (drag.x < left + EDGE ? -STEP : drag.x > right - EDGE ? STEP : 0) : 0;
+    if (over) ui.scroll.scrollLeft = wasLeft + over;
+    if (ui.scroll.scrollTop !== was || ui.scroll.scrollLeft !== wasLeft || drag.isStale) aim();
     drag.frame = globalThis.requestAnimationFrame?.(scrollAtEdge);
   };
 
@@ -171,7 +188,7 @@ export function bindDragging(ctx) {
       (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from,
     );
     for (const one of lifted) one.classList.add('is-lifted');
-    drag = { what, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {} };
+    drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };
     hostEl.setPointerCapture?.(id);
     aim();
     scrollAtEdge();
@@ -182,14 +199,15 @@ export function bindDragging(ctx) {
     clearTimeout(press?.timer);
     press = null;
     if (!drag) return null;
-    const { timer, frame, chip, line, copy, lifted, what, x, y } = drag;
+    const { timer, frame, chip, line, copy, lifted, what, shown } = drag;
     const go = isKept ? chosen()?.run : null;
     clearTimeout(timer);
     globalThis.cancelAnimationFrame?.(frame);
     drag = null;
     for (const el of [chip, line, copy?.box]) el?.remove();
+    drawLines(ctx, null);
     if (go && copy) {
-      const [left, top] = copy.place(x, y);
+      const [left, top] = shown;
       holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
     }
     hostEl.classList.remove('is-dragging');
@@ -222,10 +240,13 @@ export function bindDragging(ctx) {
   };
 
   const move = (ev) => {
-    const at = { x: ev.clientX, y: ev.clientY, alt: ev.altKey };
+    const at = { x: ev.clientX, y: ev.clientY, alt: ev.altKey, isFree: ev.ctrlKey || ev.metaKey };
     if (drag?.id === ev.pointerId) {
       Object.assign(drag, at);
-      return void aim();
+      // A mouse can send many moves for each time the screen is drawn.
+      if (!drag.frame) return void aim();
+      drag.isStale = true;
+      return;
     }
     if (press?.id !== ev.pointerId) return;
     const slipped = Math.hypot(at.x - press.x, at.y - press.y) > SLIP[press.isTouch ? 'touch' : 'mouse'];
@@ -237,14 +258,16 @@ export function bindDragging(ctx) {
 
   const letGo = (ev) => {
     if ((drag || press)?.id !== ev.pointerId) return;
+    if (drag?.isStale) aim();
     const go = end(true);
     if (go) ctx.screen.run(go);
   };
 
   const keys = (ev) => {
     if (!drag) return;
-    if (ev.key === 'Alt') {
-      drag.alt = ev.type === 'keydown';
+    const held = { Alt: 'alt', Control: 'isFree', Meta: 'isFree' }[ev.key];
+    if (held) {
+      drag[held] = ev.type === 'keydown';
       aim();
     }
     // Nothing else may act on a key while an item is in the hand, such as Escape closing the screen.

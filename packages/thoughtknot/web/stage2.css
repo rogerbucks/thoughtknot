@@ -282,8 +282,22 @@
 .layout-body-spatial > .tk-slot:hover,
 .layout-body-spatial > .tk-slot:focus-within {
   z-index: 5;
-  max-height: max(420px, var(--tk-slot-h, 110px));
   outline: 1px solid var(--tk-brand, #38bdf8);
+}
+
+.layout-body-spatial > .tk-slot:not(.has-height, .is-fit):hover,
+.layout-body-spatial > .tk-slot:not(.has-height, .is-fit):focus-within {
+  max-height: max(420px, var(--tk-slot-h, 110px));
+}
+
+/* Nothing opens under an item that is being dragged. */
+.is-dragging .layout-body-spatial > .tk-slot:not(.has-height, .is-fit):is(:hover, :focus-within) {
+  max-height: var(--tk-slot-h, 110px);
+}
+
+/* As high as its contents, however high that is (#3398) */
+.layout-body-spatial > .tk-slot.is-fit {
+  max-height: none;
 }
 
 /* Element cards (#3281) */

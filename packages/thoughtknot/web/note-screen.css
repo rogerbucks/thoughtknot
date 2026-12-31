@@ -479,6 +479,47 @@
   pointer-events: none;
 }
 
+/* What an item on a map lines up with, and the gaps that are the same (#3398) */
+.tk-map-lines > span {
+  position: absolute;
+  z-index: 39;
+  box-sizing: border-box;
+  background: var(--tk-brand);
+  pointer-events: none;
+}
+
+.tk-map-lines > .is-gap::before,
+.tk-map-lines > .is-gap::after {
+  position: absolute;
+  left: -4px;
+  width: 9px;
+  height: 1px;
+  background: inherit;
+  content: '';
+}
+
+.tk-map-lines > .is-gap::before {
+  top: 0;
+}
+
+.tk-map-lines > .is-gap::after {
+  bottom: 0;
+}
+
+.tk-map-lines > .is-gap.is-flat::before,
+.tk-map-lines > .is-gap.is-flat::after {
+  top: -4px;
+  bottom: auto;
+  left: 0;
+  width: 1px;
+  height: 9px;
+}
+
+.tk-map-lines > .is-gap.is-flat::after {
+  right: 0;
+  left: auto;
+}
+
 .tk-drag-hint {
   opacity: 0.8;
 }

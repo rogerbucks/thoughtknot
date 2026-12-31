@@ -125,8 +125,17 @@ function logAiRev(db, { txId, entryKind, recordRev, tableName, recordId, op, dif
   });
 }
 
-function writePlacementRow(db, { existing, parentId, item, now, txId }) {
+/** How big an item is, and where it is on a map, stays as the user set it when an assistant sends the item again. */
+function keepSize(existing, prevProps, item) {
+  if (!existing) return item;
+  const spot = Object.fromEntries(['x', 'y', 'w', 'h'].map((key) => [key, item[key] ?? existing[key]]));
+  const spans = prevProps.look ? { col_span: existing.col_span, row_span: existing.row_span } : {};
+  return { ...item, ...spot, ...spans };
+}
+
+function writePlacementRow(db, { existing, parentId, item: sent, now, txId }) {
   const prevProps = existing ? cleanProps(safeJson(existing.properties_json)) : {};
+  const item = keepSize(existing, prevProps, sent);
   const propsJson = canonicalJson({
     ...prevProps,
     ...item.properties,
@@ -136,21 +145,10 @@ function writePlacementRow(db, { existing, parentId, item, now, txId }) {
     ...(item.section !== null ? { section: item.section } : {}),
   });
   if (existing) {
+    const fields = ['x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'];
     db.prepare(
-      'UPDATE placements SET x=?,y=?,w=?,h=?,col=?,order_idx=?,col_span=?,row_span=?,tab_order=?,properties_json=?,rev=rev+1 WHERE id=?',
-    ).run(
-      item.x,
-      item.y,
-      item.w,
-      item.h,
-      item.col,
-      item.order_idx,
-      item.col_span,
-      item.row_span,
-      item.tab_order,
-      propsJson,
-      existing.id,
-    );
+      `UPDATE placements SET ${fields.map((field) => `${field}=?`).join(',')},properties_json=?,rev=rev+1 WHERE id=?`,
+    ).run(...fields.map((field) => item[field]), propsJson, existing.id);
     const row = db.prepare('SELECT * FROM placements WHERE id = ?').get(existing.id);
     logAiRev(db, {
       txId,

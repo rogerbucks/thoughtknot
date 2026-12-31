@@ -3,6 +3,7 @@
 
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
+import { mapRows } from './note-screen-map.js';
 import { orderRows } from './note-screen-order.js';
 import { canTakeItems, placesOf, whereItIs } from './note-screen-used.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
@@ -82,7 +83,7 @@ async function send(ctx, { nodes, places, from }, to, { keep = false, after = nu
   const isStored = ctx.local.nodes.some((n) => n.id === from);
   if (spot && isStored) return post('/groups/move', { from, to, items: nodes.map((n) => n.id), ...spot });
   // There is no place to take away: it has none, or it stays in the ones it has.
-  return post('/placements', { parent_id: to, child_id: nodes[0].id });
+  return post('/placements', { parent_id: to, child_id: nodes[0].id, ...spot?.at?.[nodes[0].id] });
 }
 
 async function moveTo(ctx, what, to, { say, ...how }) {
@@ -194,7 +195,10 @@ export function moveRows(ctx, body, { target, run, ...shown }) {
   if (!canMove(ctx, nodes)) return;
   const what = placed(ctx, shown);
   const { places, from, onlyAlso } = what;
-  if (target !== 'note') orderRows(ctx, body, { target, ...shown });
+  if (target !== 'note') {
+    orderRows(ctx, body, { target, ...shown });
+    mapRows(ctx, body, { target, ...shown });
+  }
   const row = (key, label, hint, go) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: go }));
   if (!onlyAlso)

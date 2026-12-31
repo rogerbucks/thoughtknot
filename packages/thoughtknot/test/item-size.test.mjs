@@ -44,6 +44,7 @@ test('an item without a size of its own keeps the one it had', () => {
       height: null,
       over: null,
       mini: false,
+      fit: false,
       narrow: { across: null, height: null, over: null, hide: false },
     });
   }

@@ -78,11 +78,27 @@ const isOrder = (rows) => {
   return last?.op === 'update' && diffOf(last)?.some((d) => d.path === '/order_idx' && d.before !== d.after);
 };
 
-/** Whether items were given a size. One that had no place in its note gets one first. */
+/**
+ * Whether items were given a size. One that had no place in its note gets one first. On a map an item can make way, so
+ * a size can come with another place.
+ */
 const isSize = (rows) => {
   const last = lastPlace(rows);
-  const isIts = (d) => /^\/(?:w|h|col_span|row_span|properties_json)$/.test(d.path) || STAMPS.has(d.path);
-  return last?.op === 'update' && !rows.some((r) => r.table_name === 'nodes') && diffOf(last)?.every(isIts);
+  if (last?.op !== 'update' || rows.some((r) => r.table_name === 'nodes')) return false;
+  const paths = diffOf(last).flatMap((d) => (STAMPS.has(d.path) || d.before === d.after ? [] : [d.path]));
+  const isIts = (path) => /^\/(?:w|h|col_span|row_span|properties_json)$/.test(path);
+  return paths.every((path) => isIts(path) || /^\/[xy]$/.test(path)) && (paths.length === 0 || paths.some(isIts));
+};
+
+/** Whether items of a map were moved. A drawing over them can have moved along, and items without a place got one. */
+const isMapMove = (rows) => {
+  const last = lastPlace(rows);
+  const isTo = (d) => ['/x', '/y'].includes(d.path) && d.before !== d.after;
+  return (
+    last?.op === 'update' &&
+    !rows.some((r) => r.table_name === 'nodes' && r.op === 'insert') &&
+    diffOf(last)?.some(isTo)
+  );
 };
 
 /** Showing only the title of an item is kept with its size, and has a name of its own. */
@@ -120,6 +136,9 @@ function describeRows(db, rows) {
     [has('deleted_at') && field, 'Put back the field'],
     [has('name') && field, 'Renamed the field'],
     [field, 'Changed the field'],
+    [isMapMove(rows) && rows.find((r) => r.table_name === 'view_overrides'), 'Changed the space between items of'],
+    [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
+    [isMapMove(rows) && lastPlace(rows), 'Moved'],
     // A line that is cut in two is one that changed and one that is new.
     [find('ink_strokes', 'batch') && line, 'Rubbed out ink on'],
     [find('ink_strokes', 'batch'), 'Drew on'],
@@ -127,7 +146,6 @@ function describeRows(db, rows) {
     [made, 'Added'],
     [find('placements', 'insert') && find('placements', 'delete'), 'Moved'],
     [isOrder(rows) && lastPlace(rows), 'Moved'],
-    [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
     [line && node && readRow(db, 'nodes', node.record_id)?.kind === 'ink' && line, 'Moved a drawing on'],
@@ -136,7 +154,7 @@ function describeRows(db, rows) {
     [has('lifecycle_status') && node, became(node, 'lifecycle_status') === 'archived' ? 'Archived' : 'Brought back'],
     [has('bin_state', 'persistence') && node, became(node, 'bin_state') === 'binned' ? 'Closed' : 'Kept'],
     [node, 'Changed'],
-    [has('x', 'y', 'order_idx', 'col', 'tab_order') && place, 'Moved'],
+    [has('x', 'y', 'order_idx', 'col', 'tab_order') && lastPlace(rows), 'Moved'],
     [place, 'Resized'],
     [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
     [line, line && isRubbedOut(line) ? 'Rubbed out ink on' : 'Changed a drawing on'],
@@ -175,11 +193,23 @@ function drawnOn(db, node) {
   return (edge && readRow(db, 'nodes', edge.to_id)) || node;
 }
 
+/**
+ * Whether an item of a map only stayed where it showed. The first change of a map gives every item a place, and an item
+ * that gets larger moves the ones below it. The user asked for neither.
+ */
+function madeWay(row, last, verb) {
+  if (row === last || row.table_name !== 'placements' || row.op !== 'update') return false;
+  const changed = diffOf(row).filter((d) => !STAMPS.has(d.path) && d.before !== d.after);
+  const isPlace = changed.every(({ path }) => path === '/x' || path === '/y');
+  return isPlace && (verb !== 'Moved' || changed.every((d) => d.before === null));
+}
+
 /** Says what a change was, such as `Moved "Gate"`. */
 export function describeEntry(db, rows) {
   const [verb, row] = wordsFor(db, rows);
   const node = nodeOf(db, row);
-  const main = new Set(rows.filter((r) => r.table_name === row.table_name && r.op === row.op).map((r) => r.record_id));
+  const isMain = (r) => r.table_name === row.table_name && r.op === row.op && !madeWay(r, row, verb);
+  const main = new Set(rows.filter(isMain).map((r) => r.record_id));
   // How many made room for it is not worth saying.
   const isOne = ['ink_strokes', 'spans'].includes(row.table_name) || (verb === 'Moved' && isOrder(rows));
   const others = row.op && !isOne && main.size > 1 ? ` and ${main.size - 1} more` : '';

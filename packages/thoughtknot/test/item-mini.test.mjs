@@ -83,14 +83,26 @@ test('everything is made small in one step, and other layouts show it in full', 
   await rest();
   assert.deepEqual([isSmall(fx, 'diary'), isSmall(fx, 'jobs')], [true, true]);
   await fx.press('layout');
-  await fx.press('layout-spatial');
-  assert.equal(isSmall(fx, 'diary'), false);
-  assert.equal(itemOf(fx, 'diary').querySelector('.tk-expander'), null);
+  await fx.press('layout-tabs');
+  assert.equal(isSmall(fx, 'jobs'), false);
   await fx.press('layout');
   await fx.press('layout-grid');
   await fx.pressKey('z');
   await rest();
   assert.equal(stored(fx), before);
+});
+
+test('Undo and another layout end what the arrow did, and a small item has no height to choose', async (t) => {
+  const fx = await open(t);
+  await choose(fx, 'diary', 'item-mini');
+  await fx.click(itemOf(fx, 'diary').querySelector('.tk-expander'));
+  assert.equal(isSmall(fx, 'diary'), false);
+  await fx.pressKey('z');
+  await rest();
+  assert.deepEqual([isSmall(fx, 'diary'), itemOf(fx, 'diary').querySelector('.tk-expander')], [false, null]);
+  await choose(fx, 'diary', 'item-mini');
+  await choose(fx, 'diary', 'item-size');
+  assert.deepEqual([fx.byKey('size-fixed'), fx.byKey('size-fit')], [undefined, undefined]);
 });
 
 test('making everything small says so in Undo when the last item was small already', async (t) => {
