@@ -1,0 +1,241 @@
+// Making and opening workspaces (#3553, docs/design/workspaces.md). Opening never creates: a missing folder, database or
+// key is an error for the user to look at. Nothing in the app calls this yet. It is switched on in a later step.
+import fs from 'node:fs';
+import path from 'node:path';
+import { Refusal } from './schema.mjs';
+import {
+  CODE_KEY,
+  FIRST_NAME,
+  isRealFolder,
+  isSpaceCode,
+  needsRepair,
+  newSpaceCode,
+  readSpaceFile,
+  spacePaths,
+  spaceRoot,
+  writeSpaceFile,
+} from './space-files.mjs';
+import {
+  appKeyId,
+  findOrMakeAppKey,
+  makeSpaceKey,
+  openSpaceName,
+  readSpaceKey,
+  requireAppKey,
+  sealSpaceName,
+} from './space-keys.mjs';
+import {
+  addToSpaceList,
+  findSpace,
+  newSpaceEntry,
+  readSpaceList,
+  requireSpaceList,
+  rootOf,
+  startSpaceList,
+} from './space-list.mjs';
+import { holdSpace, withListLock } from './space-locks.mjs';
+import { getLatestSchemaVersion, openResearchDb } from './sqlite-engine.mjs';
+
+const MAX_NAME = 80;
+
+export const SPACE_KINDS = Object.freeze({ client: ['research'], personal: ['research', 'private'] });
+
+function cleanName(raw) {
+  const name = typeof raw === 'string' ? raw.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+  if (!name || name.length > MAX_NAME || /\p{C}/u.test(name)) {
+    throw new Refusal('schema', `A workspace needs a name of 1 to ${MAX_NAME} characters.`);
+  }
+  return name;
+}
+
+const sameName = (a, b) => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
+
+function writeCode(db, code) {
+  db.writeImmediate((raw) => raw.prepare('INSERT INTO vault_meta (key, value) VALUES (?, ?)').run(CODE_KEY, code));
+}
+
+/** The names, for the signed-in user. A name that can't be opened is null and never stops the list. */
+export function readSpaceNames(list, appKey) {
+  return new Map(
+    list.spaces.map((entry) => {
+      try {
+        return [entry.code, openSpaceName(appKey, entry.code, entry.name)];
+      } catch {
+        return [entry.code, null];
+      }
+    }),
+  );
+}
+
+/**
+ * Makes today's notes the first workspace. `db` is the research database that the web app has open in `vaultRoot`. The
+ * list is written before the mark in the database, so a stop between the two is mended by the next start.
+ */
+export function adoptFirstSpace({ vaultRoot, db, ...app }) {
+  const root = path.resolve(vaultRoot);
+  return withListLock(app.configDir, () => {
+    const marked = db.meta()[CODE_KEY] ?? null;
+    const list = readSpaceList(app);
+    if (!list && marked) throw needsRepair('list', 'The list of workspaces is missing.');
+    const first = list?.spaces.find((s) => s.first);
+    if (list && !first) throw needsRepair('list', 'The first workspace is not in the list.');
+    if (first) {
+      if (first.root !== root) throw needsRepair('place', 'The app was given another folder than the one in the list.');
+      if (marked && marked !== first.code) throw needsRepair('code', 'These are the notes of another workspace.');
+      if (!marked) writeCode(db, first.code);
+      return first;
+    }
+    const appKey = findOrMakeAppKey(app.keyStore);
+    try {
+      const code = newSpaceCode();
+      const name = sealSpaceName(appKey, code, FIRST_NAME);
+      const entry = newSpaceEntry(null, { code, first: true, root, name, holds: ['research', 'private'] });
+      startSpaceList(app, { appKeyId: appKeyId(appKey), spaces: [entry] });
+      writeCode(db, code);
+      return entry;
+    } finally {
+      appKey.fill(0);
+    }
+  });
+}
+
+/** Makes a new, empty workspace. The entry in the list comes last, so one that is half made is never seen. */
+export function createSpace({ name: rawName, kind, ...app }) {
+  const name = cleanName(rawName);
+  if (!Object.hasOwn(SPACE_KINDS, kind)) throw new Refusal('schema', 'Pick what the workspace is for.');
+  return withListLock(app.configDir, () => {
+    const list = requireSpaceList(app);
+    const appKey = requireAppKey(app.keyStore, list.appKeyId);
+    try {
+      const taken = [...readSpaceNames(list, appKey).values()];
+      if (taken.some((other) => other !== null && sameName(other, name))) {
+        throw new Refusal('already_exists', 'A workspace with this name is already there.');
+      }
+      const code = newSpaceCode();
+      const root = spaceRoot(app.spacesRoot, code);
+      const files = spacePaths(root);
+      fs.mkdirSync(path.dirname(root), { recursive: true, mode: 0o700 });
+      fs.mkdirSync(root, { mode: 0o700 });
+      fs.writeFileSync(files.beingMade, '', { mode: 0o600, flag: 'wx', flush: true });
+      const masterKey = makeSpaceKey(root, code, appKey);
+      try {
+        const db = openResearchDb({ dbPath: files.research, masterKey, vaultId: code });
+        try {
+          writeCode(db, code);
+        } finally {
+          db.close();
+        }
+      } finally {
+        masterKey.fill(0);
+      }
+      const sealed = sealSpaceName(appKey, code, name);
+      const entry = newSpaceEntry(list, { code, name: sealed, holds: [...SPACE_KINDS[kind]] });
+      writeSpaceFile(root, entry);
+      addToSpaceList(app, entry);
+      fs.rmSync(files.beingMade);
+      return entry;
+    } finally {
+      appKey.fill(0);
+    }
+  });
+}
+
+/**
+ * At a start: removes what a crash left half made. Such a folder has the file .being-made and is not in the list, so
+ * nobody ever opened it. Without a list nothing is removed.
+ */
+export function clearHalfMadeSpaces(app) {
+  const { spacesRoot } = app;
+  return withListLock(app.configDir, () => {
+    const listed = new Set(requireSpaceList(app).spaces.map((s) => s.code));
+    if (!isRealFolder(spacesRoot)) return [];
+    const cleared = [];
+    for (const code of fs.readdirSync(spacesRoot)) {
+      if (!isSpaceCode(code) || listed.has(code)) continue;
+      const root = spaceRoot(spacesRoot, code);
+      if (!isRealFolder(root)) continue;
+      // An empty folder is from a stop before the mark was there.
+      if (!fs.existsSync(spacePaths(root).beingMade) && fs.readdirSync(root).length > 0) continue;
+      fs.rmSync(root, { recursive: true });
+      cleared.push(code);
+    }
+    return cleared;
+  });
+}
+
+/** Runs something that opens the database, and turns "missing, damaged or wrong key" into a repair. */
+function openOrRepair(open) {
+  try {
+    return open();
+  } catch (err) {
+    if (/locked|busy/i.test(String(err?.message)) || String(err?.code).startsWith('SQLITE_BUSY')) {
+      throw new Refusal('unavailable', 'This workspace is busy. Try again in a moment.');
+    }
+    if (err instanceof Refusal && !['auth', 'corrupt', 'not_found'].includes(err.code)) throw err;
+    throw needsRepair('research', "The notes of this workspace can't be opened.");
+  }
+}
+
+function openChecked({ dbPath, masterKey, code, readonly, mayUpdate }) {
+  // The first look is read-only, so it can't make a file or change a format.
+  const look = openOrRepair(() => openResearchDb({ dbPath, masterKey, readonly: true }));
+  let meta;
+  try {
+    meta = openOrRepair(() => look.meta());
+  } finally {
+    look.close();
+  }
+  if (meta[CODE_KEY] !== code) throw needsRepair('code', 'These are the notes of another workspace.');
+  if (!mayUpdate && Number(meta.schema_version) < getLatestSchemaVersion()) {
+    throw new Refusal('precondition', 'Open this workspace in the browser first. It has to be updated.');
+  }
+  return openOrRepair(() => openResearchDb({ dbPath, masterKey, readonly }));
+}
+
+/**
+ * Opens the research notes of one workspace and holds it until `close`. `firstKeys` is the key provider of today's
+ * notes. Only the first workspace may use it.
+ */
+export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false, ...app }) {
+  findSpace(requireSpaceList(app), code);
+  const release = holdSpace(app.configDir, code);
+  let masterKey = null;
+  try {
+    // Read again now that it is held: a change of state waits for holds, so this answer stays true.
+    const list = requireSpaceList(app);
+    const entry = findSpace(list, code);
+    if (entry.state !== 'ready') {
+      throw Object.assign(new Refusal('unavailable', "This workspace can't be opened now."), { state: entry.state });
+    }
+    const root = rootOf(entry, app.spacesRoot);
+    const { research: dbPath, beingMade } = spacePaths(root);
+    if (!isRealFolder(root)) throw needsRepair('folder', 'The folder of this workspace is missing.');
+    if (!fs.existsSync(dbPath)) throw needsRepair('research', 'The notes of this workspace are missing.');
+    if (entry.first) {
+      masterKey = firstKeys.getMasterKey({ createIfMissing: false });
+    } else {
+      if (readSpaceFile(root).code !== code) throw needsRepair('code', 'This folder is from another workspace.');
+      const appKey = requireAppKey(app.keyStore, list.appKeyId);
+      try {
+        masterKey = readSpaceKey(root, code, appKey);
+      } finally {
+        appKey.fill(0);
+      }
+      fs.rmSync(beingMade, { force: true });
+    }
+    const db = openChecked({ dbPath, masterKey, code, readonly, mayUpdate });
+    const close = () => {
+      try {
+        db.close();
+      } finally {
+        release();
+      }
+    };
+    return { code, entry, root, db, close };
+  } catch (err) {
+    release();
+    throw err;
+  } finally {
+    masterKey?.fill(0);
+  }
+}
