@@ -22,6 +22,7 @@ import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
+import { undoStep } from '../src/core-repo-undo.mjs';
 import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
 import { runWatcher, saveWatcher } from '../src/watcher-engine.mjs';
 import { writeEmbed } from '../web/note-embed-line.js';
@@ -561,7 +562,14 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
   repo.createPlacement({ id: 'note-in-all', parent_id: 'everything', child_id: note, order_idx: 8 }, USER);
   repo.createEdge({ id: 'to-note', from_id: 'linked', to_id: note, kind: 'related' }, USER);
   addComment(repo, { node_id: note, body: `Where is the ${TABLE_WORD}` }, USER);
-  // Words that the app says itself, and that no note has.
+  // Fields of notes that link to rows, one of them of a row in the Bin, taken away again and with another name.
+  const link = (id, row, name = `Firm ${TABLE_WORD}`) =>
+    change({ op: 'link_note', table: kept, note: id, name, set: row ? [`tk-row:${kept}:${row}`] : [], was: row ? [] : [`tk-row:${kept}:2`] }); // prettier-ignore
+  for (const id of ['plain', 'linked', 'holder', 'everything']) link(id, 2);
+  link('linked', null);
+  link('plain', 2, 'Other');
+  change({ op: 'rename_note_links', table: kept, name: 'Other', to: `Maker ${TABLE_WORD}` });
+  undoStep(researchDb, { step: link('kid', 2).entry }, repo._ctx(USER));
   for (const title of APP_WORDS) change({ op: 'create_table', as: 't', title, columns: [{ as: 'a', name: 'Item' }] });
   repo.holdPaste({ paste: 'paste-0001', part: 1, rows: [[TABLE_WORD]], parts: 2, about: TABLE_WORD }, USER);
   repo.createEdge({ id: 'to-table', from_id: 'plain', to_id: kept, kind: 'related' }, USER);

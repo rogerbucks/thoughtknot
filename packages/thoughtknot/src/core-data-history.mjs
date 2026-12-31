@@ -4,6 +4,7 @@ import { RowNames, linksIn } from './core-data-links.mjs';
 import { shownColumns } from './core-data-log.mjs';
 import { goneUpTo, isGoing, readable } from './core-data-empty.mjs';
 import { isEmptied, isShown } from './core-data-store.mjs';
+import { noteLinksOfEntry } from './core-data-note-links.mjs';
 import { isDataEntry } from './core-data-work.mjs';
 import { cellOf, isRef, partsOf, refsIn } from '../web/row-links.js';
 import { rowsOfEntry } from './core-repo-steps.mjs';
@@ -46,11 +47,11 @@ function settingOf(column, [path, was, now], titleOf) {
   return SAID.has(path) ? { column, what: path, was: was ?? null, now: now ?? null } : null;
 }
 
-function tableOf(db, { record_id: id, rev_id: revId, diff_json: diff }) {
+function tableOf(db, { record_id: id, rev_id: revId, tx_id: entry, diff_json: diff }) {
   const title = db.prepare('SELECT title FROM nodes WHERE id = ?').pluck().get(id) ?? '';
   const counts = JSON.parse(diff).counts ?? {};
   const data = readable(db, id);
-  if (!data) return { table: id, title, counts, columns: [], cells: [], settings: [] };
+  if (!data) return { table: id, title, counts, notes: [], columns: [], cells: [], settings: [] };
   /** A choice that is gone, or that the column doesn't have now, in words. */
   const links = new RowNames(db);
   const titleOf = (table) => (table ? (links.table(table)?.title ?? '') : null);
@@ -95,10 +96,11 @@ function tableOf(db, { record_id: id, rev_id: revId, diff_json: diff }) {
   const used = new Set([...cells, ...settings].map(({ column }) => column));
   // A column in the Bin is still named, because the change was about it.
   const columns = shownColumns([...live.values()].map((c) => (isShown(c) ? c : { ...c, hidden_by: null })));
+  const notes = noteLinksOfEntry(db, entry, id).map((one) => ({ ...one, was: short(one.was), now: short(one.now) }));
   return {
-    ...{ table: id, title, counts },
+    ...{ table: id, title, counts, notes },
     first: first?.id ?? null,
-    ...linksIn(links, [...cells.flatMap(({ was, now }) => [was, now]), ...[...names.values()].map((one) => one?.name)]), // prettier-ignore
+    ...linksIn(links, [...[...cells, ...notes].flatMap(({ was, now }) => [was, now]), ...[...names.values()].map((one) => one?.name)]), // prettier-ignore
     columns: columns.filter((c) => used.has(c.id) || c.id === first?.id),
     cells: cells.map((cell) => ({ ...cell, ...names.get(cell.row) })).sort((a, b) => a.row - b.row),
     settings: settings.slice(0, MOST),

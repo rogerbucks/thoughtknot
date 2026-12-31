@@ -2,6 +2,7 @@
 // the lines for a map.
 import { isGoing, liveTables } from './core-data-empty.mjs';
 import { RowNames, isLinkTo, nameKey } from './core-data-links.mjs';
+import { linksFromNotes, linksOfNote, noteLinksTo } from './core-data-note-links.mjs';
 import { asRanges, isInRanges, isShown } from './core-data-store.mjs';
 import { Refusal } from './schema.mjs';
 import { isRef, readRef, refTo, refsIn } from '../web/row-links.js';
@@ -89,7 +90,7 @@ export function linksToBin(db) {
         if (refsIn(value).some((ref) => names.about(ref).state === 'bin')) count += n;
     }
   }
-  return count;
+  return count + noteLinksTo(db, (ref) => names.about(ref).state === 'bin');
 }
 
 const FEW = 5000;
@@ -135,7 +136,19 @@ export function usersOf(db, { table, rows = null }, isGone = false, counts = () 
     const about = first.map((row) => ({ row, name: names.about(refTo(id, row)).name ?? null }));
     used.push({ table: id, title: of.title, column: col, name: column.header, count, rows: about });
   }
-  return { used };
+  return { used, notes: isGone ? [] : notesThatLink(db, table, ranges) };
+}
+
+/** The notes that link to these rows, for each field of theirs, with the first few by name. */
+function notesThatLink(db, table, ranges) {
+  const fields = Map.groupBy(
+    linksFromNotes(db, table).filter(({ row }) => ranges === null || isInRanges(ranges, row)),
+    ({ name }) => name ?? '',
+  );
+  return [...fields].map(([name, links]) => {
+    const notes = new Map(links.map(({ note, title }) => [note, { note, title }]));
+    return { name, count: notes.size, notes: [...notes.values()].slice(0, NAMED) };
+  });
 }
 
 /** The links between these tables, for a map: one for each column that points to one of them, with how many cells do. */
@@ -169,9 +182,18 @@ export function tablesToLink(db) {
   return { tables: all.all().filter(({ id }) => !isGoing(db, id) && isRef(refTo(id, 1))) };
 }
 
+const ofNote = (db, asked) => linksOfNote(new RowNames(db), asked);
+
 /** Reads what the user asked about links, all of it from one moment. */
 export function readLinks(studioDb, { what, ...asked }) {
-  const read = { rows: findRows, match: matchRows, uses: usersOf, between: linksBetween, tables: tablesToLink };
+  const read = {
+    rows: findRows,
+    match: matchRows,
+    uses: usersOf,
+    between: linksBetween,
+    tables: tablesToLink,
+    note: ofNote,
+  };
   if (!Object.hasOwn(read, String(what)))
     throw new Refusal('schema', `what is one of ${Object.keys(read).join(', ')}.`);
   return studioDb.db.transaction(() => read[what](studioDb.db, asked)).deferred();

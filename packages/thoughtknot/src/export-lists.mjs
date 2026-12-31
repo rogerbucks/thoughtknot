@@ -4,6 +4,7 @@ import { NAME } from '../web/note-rules.js';
 import { partsOf as shapesOf } from '../web/ink-style.js';
 import { penOf } from '../web/ink-pens.js';
 import { pointsOf } from '../web/ink-first.js';
+import { refTo } from '../web/row-links.js';
 import { asText, csvText, tableText, valueIn } from '../web/table-text.js';
 import { RowNames } from './core-data-links.mjs';
 import { listComments } from './core-repo-comments.mjs';
@@ -52,6 +53,7 @@ export const otherRecords = (own) =>
 export function links({ db, privacyTier }, pathOf, byId) {
   const isShown = (id) => pathOf(id) && !byId.get(id)?.isClosed;
   const open = privacyTier === 'tier1_private' ? (one) => one : openPart;
+  const names = new RowNames(db);
   // What a drawing is on is said by where its file is.
   const rows = db
     .prepare(
@@ -67,6 +69,7 @@ export function links({ db, privacyTier }, pathOf, byId) {
       // One that is marked itself stays behind whole.
       .filter(([, props]) => props !== null)
       .map(([e, { label, why, ...rest }]) => {
+        if (e.to_sub_kind === 'row') rest.row = names.about(refTo(e.to_id, e.to_sub_id)).name ?? e.to_sub_id;
         const details = Object.keys(rest).length > 0 ? rest : '';
         const at = [pathOf(e.from_id), pathOf(e.to_id)];
         return [...at, e.kind, label, why, e.direction_mode, e.trust_status, e.created_at, details];

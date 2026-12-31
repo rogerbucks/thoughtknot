@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { addColumn, changeColumn, putBackColumn, removeColumn } from './core-data-column-requests.mjs';
 import { RowNames, linksIn } from './core-data-links.mjs';
 import { isByUser, itemsBack } from './core-data-log.mjs';
+import { linkNote, renameNoteLinks } from './core-data-note-links.mjs';
 import { noteForRow } from './core-data-notes.mjs';
 import { takePaste, usedPaste } from './core-data-paste.mjs';
 import { addRows, changeRows, columnsNamed, putBackRows, removeRows } from './core-data-rows.mjs';
@@ -31,6 +32,8 @@ const ON_A_TABLE = {
   put_back_rows: putBackRows,
   change_rows: changeRows,
   note_for_row: noteForRow,
+  link_note: linkNote,
+  rename_note_links: renameNoteLinks,
 };
 const TAKES_ROWS = new Set(['add_rows', 'change_rows']);
 const readId = (id) => {

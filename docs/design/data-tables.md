@@ -462,6 +462,25 @@ Each screen comes to the browser and the Antigravity app together.
   ten names, and 300 characters, also where links to it become text. In the panel of a row the list can lie over the button
   that closes the panel, and at 200% text the panel can lie over a message. Sorting and filtering go by the names as they stand in the cell.
 
+### How step 4c is built
+
+- Such a field is not a value in the note. Each row it links to is a relationship from the note to that row, of the kind
+  `row_link`, with the name of the field. All links of one note with the same table and name are one field.
+- That is on purpose. The fields of a note go to assistants, exports, copies and searches in about 50 places, and each would have
+  needed a rule to leave this one out. Relationships that end at a data table are already hidden from every assistant, with
+  their history. The note's own version, check mark and baselines stay as they are.
+- `link_note` puts rows in and takes them out, for one note and one field. `rename_note_links` gives the field another name on
+  every note. Only the user can send them. What each of two devices added is there, and what each removed is not.
+- **+ Field** offers **Link to a data table**, and the fields of this kind that other notes have. The field stands after the
+  others, and a press opens a panel to pick rows, go to one, rename the field, or take it off the note. A field without a row
+  is not kept.
+- The panel of a row lists the notes that link to it. Removing a row or a table, and the Bin, count them. The Map draws one
+  line for each field.
+- Removing a row for good keeps the link, which then says that the row was removed. Undo leaves out only the links to such rows.
+- No update of the vault.
+- Known: the field is not a column in a table of notes, and can't be sorted, filtered, grouped or used in a formula. A baseline
+  does not hold it. A copy of a note in another workspace doesn't have it. A field holds 200 rows at most.
+
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.

@@ -5,6 +5,10 @@ import { askLinks } from './data-table-pick.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataMap', {
+  field: {
+    one: 'The field {column} of {from} links to {count} row of {to}',
+    other: 'The field {column} of {from} links to {count} rows of {to}',
+  },
   column: {
     one: 'The column {column} of {from} points to {to}, in {count} cell',
     other: 'The column {column} of {from} points to {to}, in {count} cells',
@@ -18,7 +22,8 @@ const asLink = ({ from, to, column, name, count }) => ({
 });
 
 /** What a line that comes from a column says about itself. */
-export const columnWords = ({ column, count }, from, to) => say('column', { column, count, from, to });
+export const columnWords = ({ column, count, isField = false }, from, to) =>
+  say(isField ? 'field' : 'column', { column, count, from, to });
 
 /**
  * Reads the links between the tables that are on this screen, once for each time that the notes are read. What was there
