@@ -338,14 +338,14 @@ export function drawLines(ctx, lines) {
   }
 }
 
-/** Shows the line while it is drawn. It stays until the drawing itself is there. Without points it is taken away. */
+/** Shows all of the line again, when the pen made it neat. */
 export function redrawLive({ ui, local }, points) {
   const at = ui.stageBody.getBoundingClientRect();
   const text = points.map(([x, y]) => `${(x - at.left).toFixed(1)},${(y - at.top).toFixed(1)}`).join(' ');
   if (local.ink.liveLine) setPoints(local.ink.liveLine, text);
 }
 
-/** Shows the line that is being drawn, one point at a time. */
+/** Shows the line while it is drawn. It stays until the drawing itself is there. Without points it is taken away. */
 export function drawLive(ctx, points, { color, width, pen } = {}) {
   const { doc, ui, local } = ctx;
   if (!doc.createElementNS) return;

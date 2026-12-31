@@ -87,6 +87,8 @@ export function runDualTierBackup({
   now = new Date(),
 } = {}) {
   const absVault = path.resolve(vaultRoot);
+  if (!fs.existsSync(absVault))
+    throw new Refusal('not_found', `The vault folder is missing: ${absVault}. No backup was made.`);
   const absBackupRoot = path.resolve(backupDir || backupRoot || path.join(absVault, 'backups'));
   const stamp = timestampSlug(now);
   fs.mkdirSync(absBackupRoot, { recursive: true, mode: 0o700 });

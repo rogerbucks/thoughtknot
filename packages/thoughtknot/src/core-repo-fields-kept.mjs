@@ -198,14 +198,23 @@ export function needFreeName(db, table, row, patch) {
   throw new CannotUndo(`Another field is called "${patch.name}" now. Rename that one first.`);
 }
 
-/** Undoing that a field was made would take away what was filled in since, and only deleting it may do that. */
-export function needUnused(db, table, row) {
+/**
+ * Undoing that a field was made would take away what was filled in since, and only deleting it may do that. `binned` are
+ * the notes that go with it, such as the rows of a new table.
+ */
+export function needUnused(db, table, row, binned = new Set()) {
   if (table !== 'fields') return;
   const used = db.prepare(
-    `SELECT COUNT(*) AS n FROM nodes n WHERE ${HAS_FIELDS} AND EXISTS
+    `SELECT n.id FROM nodes n WHERE ${HAS_FIELDS} AND EXISTS
        (SELECT 1 FROM json_each(n.properties_json) j WHERE j.key = ?)`,
   );
-  if (used.get(row.storage_key).n > 0) throw new CannotUndo(`"${row.name}" has values on notes now.`);
+  if (
+    used
+      .pluck()
+      .all(row.storage_key)
+      .some((id) => !binned.has(id))
+  )
+    throw new CannotUndo(`"${row.name}" has values on notes now.`);
 }
 
 /** Removes the fields that were in the bin at `asAt` for good, with their values and what the change log says of them. */

@@ -177,6 +177,8 @@ function describeRows(db, rows) {
   const field = find('fields', 'update');
   const line = find('ink_strokes', 'update');
   const known = [
+    // A new table brings its fields along.
+    [made && find('fields', 'insert') && made, 'Added'],
     [find('fields', 'insert'), 'Added the field'],
     [find('fields', 'delete'), 'Deleted the field'],
     [has('deleted_at') && field, 'Put back the field'],

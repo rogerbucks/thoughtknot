@@ -76,7 +76,7 @@ function drawCard(job) {
 function drawTable({ ctx, node, places, nodesById, nth }) {
   const computed = getLayout('table').compute({ placements: places, nodesById });
   const table = renderNoteTable(ctx, node, computed, { firstCopy: nth * COPIES });
-  return leftIn(ctx, node.id)?.left !== 0 && places.length === 0 ? [note(ctx, say('empty'))] : [table];
+  return [table];
 }
 
 /** A bar for each item that has a number, from the first column that has any. */

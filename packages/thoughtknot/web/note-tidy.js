@@ -34,6 +34,7 @@ const say = wordsFor('tidy', {
   compareShort: 'Compare',
   back: 'Bring back my first drawing',
   backShort: 'My drawing',
+  noBack: 'Your first drawing could not be read just now. Try again in a moment.',
   isBack: 'Your first drawing is back.',
   done: 'Drawing tidied.',
   nothing: 'There is nothing to change here with that.',
@@ -99,7 +100,7 @@ async function goBack(f) {
   // What is being saved gets there first, because that is what these lines and their first versions are read from.
   await flush(f);
   if (f.ctx.local.ink.isSaving) return;
-  await f.readFirst();
+  if (!(await f.readFirst())) return void f.ctx.setStatus(say('noBack'));
   const back = picked(f).flatMap((line) => {
     const kept = f.firsts.get(line.id);
     return kept ? [{ ...line, ...firstNow(kept, line), first: 'back' }] : [];
@@ -131,6 +132,8 @@ export function fillTidy(ctx) {
     body.append(options);
     if (f.tidy) {
       const set = (n) => {
+        // It was saved with the slider at 0, so there is nothing to change any more.
+        if (!f.tidy) return again(f);
         f.tidy.amount = n / 100;
         show(f);
       };
@@ -161,22 +164,25 @@ export function fillTidy(ctx) {
   f.makeRoom(ctx.screen.body[PANEL]);
 }
 
-/** Gets the first versions of the lines, which are kept beside the drawing. */
+/** Gets the first versions of the lines, which are kept beside the drawing. When that fails, the ones from before stay. */
 async function readFirst(f) {
   const { ctx } = f;
   const drawing = ctx.local.ink.picked;
   const of = `owner_id=app:drawing&target_container_id=${encodeURIComponent(drawing)}&limit=${AT_ONCE}`;
   const rows = [];
   let some;
+  const nothing = () => ({ view_overrides: null });
   do {
     const at = `${ctx.coreBase()}/view-overrides?${of}&offset=${rows.length}`;
-    ({ view_overrides: some = [] } = await ctx.api(at).catch(() => ({})));
+    ({ view_overrides: some } = await ctx.api(at).catch(nothing));
+    if (!some) return false;
     rows.push(...some);
   } while (some.length === AT_ONCE);
-  if (ctx.local.ink.full !== f || ctx.local.ink.picked !== drawing) return;
+  if (ctx.local.ink.full !== f || ctx.local.ink.picked !== drawing) return false;
   f.firsts = readFirsts(rows);
   if (f.isComparing) draw(f);
   again(f);
+  return true;
 }
 
 /** Tidy for a full view that opens. */

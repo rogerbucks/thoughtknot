@@ -124,3 +124,20 @@ test('My drawing right after Keep waits for that to be saved', async (t) => {
   assert.deepEqual(await fx.ys(), was);
   assert.doesNotMatch(fx.said(), /changed since/);
 });
+
+test('the panel goes when the full view closes, and My drawing says when it could not be read', async (t) => {
+  const fx = await open(t);
+  await fx.tap('neat-straighten');
+  await fx.tap('neat-keep');
+  const { ctx } = fx.full();
+  const { api } = ctx;
+  ctx.api = (at, ...more) => (at.includes('/view-overrides') ? Promise.reject(new Error('gone')) : api(at, ...more));
+  await fx.tap('neat-back');
+  assert.match(fx.said(), /could not be read/);
+  assert.ok(fx.byKey('neat-back'), 'it can be tried again');
+  ctx.api = api;
+  await fx.tap('neat-back');
+  assert.deepEqual(await fx.wobble(), [2, 2]);
+  fx.full().close();
+  assert.equal(ctx.screen.panels.current(), null);
+});

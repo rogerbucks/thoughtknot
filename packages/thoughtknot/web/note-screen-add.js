@@ -1,6 +1,7 @@
 // The Add panel of the note screen (#3352): new things, and things the vault already has.
 
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
+import { renderNewTable } from './new-table.js';
 import { choosePlace } from './note-embed-menu.js';
 import { canHoldItems } from './note-page.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -177,7 +178,19 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
     kinds.appendChild(menuRow(doc, { key, label, hint, disabled, run: fn }));
   const make = (type, action) => () => run(() => createThing(ctx, type, action));
   if (onNewNote) row('add-note', 'Note', 'words, photos, files', () => run(() => onNewNote()));
-  row('add-text', 'Text', 'a block of words', make('create_element', { kind: 'text' }));
+  const write = (action, after) => () => run(() => createThing(ctx, 'create_element', action, after));
+  row(
+    'add-blank',
+    'Blank note',
+    'opens ready to type',
+    write({ kind: 'note' }, (id) => ctx.openNote(id)),
+  );
+  row(
+    'add-text',
+    'Text',
+    'type it here',
+    write({ kind: 'text' }, (id) => void ctx.editWords(id)),
+  );
   const open = local.nodes.find((n) => n.id === local.activeContainerId);
   if (ctx.canEditWords?.(open)) {
     const choose = () => choosePlace(ctx, body, open.id, run);
@@ -186,6 +199,7 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   row('add-holder', 'Note that holds others', null, make('create_container', { kind: 'note', default_layout: 'flow' }));
   const group = make('create_container', { kind: 'section', default_layout: 'flow' });
   row('add-group', 'Group', 'a heading with items under it', group);
+  row('add-table', 'Table', 'or paste one from a spreadsheet', () => renderNewTable(ctx, body, run));
   row('add-media', 'Photo, sound or file', 'a space to drop one on', make('create_element', { kind: 'media' }));
   row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
   row('add-map', 'Map', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));

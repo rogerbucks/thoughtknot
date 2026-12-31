@@ -262,6 +262,8 @@ function build(ctx) {
   f.close = () => {
     if (local.ink.full !== f) return;
     void flush(f);
+    // Its panels are over the note otherwise, for a drawing that is not on the paper any more.
+    if (['neat', 'ink'].includes(ctx.screen.panels.current())) ctx.screen.panels.close({ refocus: false });
     local.ink.full = null;
     f.nav.destroy();
     root.remove();

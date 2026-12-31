@@ -13,11 +13,17 @@ const SHOWN_MS = 10_000;
 /** How long the selection has to stay the same before the bar comes. */
 const REST_MS = 150;
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
-/** Highlights, and drawings on words, which move with them in the same way. */
+/** Highlights, and drawings and comments on words, which move with them in the same way. */
 export const allMarksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
-export const marksOf = (local, id) => allMarksOf(local, id).filter((one) => !one.drawing);
-/** Both lists that the server sends, as one. */
-export const bothOf = ({ marks, drawings }) => [...(marks || []), ...(drawings || [])];
+export const marksOf = (local, id) => allMarksOf(local, id).filter((one) => !one.drawing && !one.comment && !one.plan);
+/** The lists that the server sends, as one. The words of a comment have a look of their own (#3453). */
+export const bothOf = ({ marks, drawings, comments, plans }) => [
+  ...(marks || []),
+  ...(drawings || []),
+  ...(comments || []).map((one) => ({ ...one, color: 'comment' })),
+  ...(plans || []),
+];
+const lengthOf = ({ place }) => (place ? place.end - place.start : Infinity);
 export const markBy = (local, id) => (id && (local.marks ?? []).find((one) => one.id === id)) || null;
 const textOf = (local, { node_id: id, place }) => readWords(nodeOf(local, id), place.part);
 /** Read apart from the notes, so it is only drawn where the words are the ones it was put on. */
@@ -87,7 +93,10 @@ function readChosen(ctx) {
     const id = el.closest(ITEM)?.dataset.nodeId;
     if (chosen && chosen.id !== id) continue;
     const node = nodeOf(local, id);
-    const place = ctx.canEditWords(node) ? placeOfRange(el, range, readWords(node, el.dataset.words)) : null;
+    const place =
+      ctx.canEditWords(node) || ctx.canComment(node)
+        ? placeOfRange(el, range, readWords(node, el.dataset.words))
+        : null;
     if (!place) continue;
     chosen ??= { id, range: range.cloneRange(), parts: [] };
     chosen.parts.push({ part: el.dataset.words, ...place });
@@ -157,7 +166,10 @@ function listed(ctx, node) {
   const inside = node.id === local.activeContainerId ? itemsIn(local, node.id) : [];
   const theirs = inside.filter((id) => ctx.canEditWords(nodeOf(local, id))).flatMap((id) => allMarksOf(local, id));
   const isToPlace = (mark) => mark.drawing && !mark.place;
-  return [...own.filter((mark) => !mark.drawing || !mark.place), ...theirs.filter(isToPlace)];
+  return [
+    ...own.filter((mark) => !mark.comment && !mark.plan && (!mark.drawing || !mark.place)),
+    ...theirs.filter(isToPlace),
+  ];
 }
 
 /** Everything that is shown in a note, also in the notes in it. */
@@ -219,6 +231,10 @@ export async function readMarks(ctx, base = ctx.coreBase()) {
   return bothOf(await (ctx.userApi() ?? ctx.api)(`${base}/marks`));
 }
 
+/** The words of a comment that is resolved look as they did before it. */
+export const isOpenComment = (local, { comment }) =>
+  !comment || Boolean(local.comments?.find((one) => one.id === comment)?.is_open);
+
 /** Draws the highlights in all words on the screen that do not have them yet. `more` draws what goes over them. */
 export function drawAllMarks(ctx, done, more) {
   const { doc, local, ui } = ctx;
@@ -227,7 +243,10 @@ export function drawAllMarks(ctx, done, more) {
     done.add(el);
     const { words: part } = el.dataset;
     const id = el.closest(ITEM)?.dataset.nodeId;
-    const its = marksOf(local, id).filter((mark) => mark.place?.part === part && isThere(local, mark));
+    const isSeen = (mark) => !mark.drawing && !mark.plan && isOpenComment(local, mark);
+    const its = allMarksOf(local, id).filter(
+      (mark) => isSeen(mark) && mark.place?.part === part && isThere(local, mark),
+    );
     drawMarks(
       doc,
       el,
@@ -281,12 +300,23 @@ export function bindMarks(ctx) {
     const isReady = id && (id === local.activeContainerId || id === local.selectedNodeId);
     const isFree = !local.picked && !hl.placing && !String(doc.getSelection?.() ?? '');
     const ids = at?.dataset.marks.split(' ') || [];
+    const under = ids.map((one) => markBy(local, one));
+    const comment = under.find((one) => one?.comment);
+    // A highlight that a comment covers goes first, or it could not be reached. The next press opens the comment.
+    const covered =
+      comment && under.find((one) => one && !one.comment && !one.plan && lengthOf(one) <= lengthOf(comment));
+    const isPicking = covered && covered.id !== hl.picked && ctx.canEditWords(nodeOf(local, id));
+    if (comment && !isPicking && isReady && isPlain && isFree) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      return void ctx.openComments(id, { anchor: at, isToggled: false });
+    }
     // A second press on it goes to its words.
     const isNew = isReady && isPlain && isFree && !ids.includes(hl.picked);
     if (isNew && ctx.canEditWords(nodeOf(local, id))) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      return void pickMark(ctx, ids[0]);
+      return void pickMark(ctx, covered?.id ?? ids[0]);
     }
     if (hl.picked) leaveMark(ctx);
   });
@@ -301,6 +331,7 @@ export function bindMarks(ctx) {
       return;
     ev.preventDefault();
     ev.stopPropagation();
+    if (isKeys && !ctx.canEditWords(nodeOf(local, hl.chosen.id))) return;
     if (isKeys) void highlightChosen(ctx);
     else leaveMark(ctx);
   });

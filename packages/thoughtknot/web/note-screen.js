@@ -13,6 +13,8 @@ import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { createFind, findButton } from './note-screen-find.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
+import { commentPin } from './note-screen-comments.js';
+import { openToDos } from './note-screen-to-do.js';
 import { bindWork } from './note-screen-bind.js';
 import { renderCheckBox } from './note-screen-check.js';
 import {
@@ -25,6 +27,7 @@ import {
   mk,
   panelButton,
 } from './note-screen-menus.js';
+import { PANELS } from './note-screen-titles.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
@@ -97,42 +100,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     ctx.show?.resume();
   };
   const panels = createPanels({ doc, hostEl, onChange });
-  const body = {
-    layout: panels.add('layout', 'Layout'),
-    options: panels.add('options', 'Options'),
-    more: panels.add('more', 'More'),
-    add: panels.add('add', 'Add'),
-    search: panels.add('search', 'Search all notes'),
-    item: panels.add('item', 'This item'),
-    menu: panels.add('menu', 'Menu'),
-    check: panels.add('check', 'Check'),
-    remove: panels.add('remove', 'Delete'),
-    bin: panels.add('bin', 'Bin'),
-    loose: panels.add('loose', 'Not in any note'),
-    changes: panels.add('changes', 'Recent changes'),
-    pick: panels.add('pick', 'Changed since'),
-    used: panels.add('used', 'Where it is used'),
-    marks: panels.add('marks', 'Highlights and drawings'),
-    'add-field': panels.add('add-field', 'Add a field'),
-    field: panels.add('field', 'Field'),
-    size: panels.add('size', 'Size'),
-    space: panels.add('space', 'Spacing'),
-    style: panels.add('style', 'Style'),
-    theme: panels.add('theme', 'Theme'),
-    pen: panels.add('pen', 'Pen'),
-    ink: panels.add('ink', 'Style of the line'),
-    neat: panels.add('neat', 'Tidy'),
-    zoom: panels.add('zoom', 'Zoom'),
-    column: panels.add('column', 'Column'),
-    total: panels.add('total', 'Total'),
-    set: panels.add('set', 'Set a field'),
-    formula: panels.add('formula', 'Formula'),
-    export: panels.add('export', 'Save the table'),
-    timeline: panels.add('timeline', 'Timeline settings'),
-    present: panels.add('present', 'Present'),
-    slides: panels.add('slides', 'On slides'),
-    copy: panels.add('copy', 'Print or save a copy'),
-  };
+  const body = Object.fromEntries(Object.entries(PANELS).map(([key, title]) => [key, panels.add(key, title)]));
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
   add('phoneMore', 'tk-nm-part tk-only-phone', body.more);
@@ -171,6 +139,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   bindZoom(ctx, screen.zoom);
   ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
+  ctx.openToDos = () => openToDos(ctx, screen);
   ctx.setDetails = (open) => {
     local.detailsOpen = Boolean(open);
     host.onToggleDetails?.(local.detailsOpen);
@@ -233,6 +202,8 @@ function renderTopBar(ctx, screen, view) {
   }
   where.append(ui.breadcrumbHost, renderTitle(ctx, view));
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
+  const pin = commentPin(ctx, view.activeNode.id);
+  if (pin) where.append(pin);
   const right = mk(doc, 'div', 'tk-note-tools');
   const holds = canHoldItems(view.activeNode);
   const forItems = [
