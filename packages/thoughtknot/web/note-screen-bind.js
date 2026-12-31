@@ -10,6 +10,7 @@ import { bindPickedInk } from './note-screen-ink-drag.js';
 import { bindKeys } from './note-screen-keys.js';
 import { bindPicking } from './note-screen-pick.js';
 import { createSlash } from './note-screen-slash.js';
+import { openTextTable, pressTable } from './note-text-table.js';
 import { bindToDos } from './note-screen-to-do.js';
 
 export function bindWork(ctx) {
@@ -23,6 +24,8 @@ export function bindWork(ctx) {
   bindEditing(ctx);
   // The list is made here, because what it offers can change words too.
   ctx.slashFor = (box, noteId) => createSlash(ctx, box, noteId);
+  ctx.openTextTable = (place) => openTextTable(ctx, place);
+  ctx.pressTable = (press) => pressTable(ctx, press);
   bindToDos(ctx);
   bindKeys(ctx);
   bindPicking(ctx);
