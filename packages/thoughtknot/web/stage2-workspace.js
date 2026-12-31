@@ -26,24 +26,14 @@ import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
 import { shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
-import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
-import { readMarks } from './note-screen-highlights.js';
 import { glide } from './note-screen-glide.js';
-import {
-  bindInk,
-  drawAllPictures,
-  hiddenInk,
-  looseLinks,
-  readInk,
-  waitsForPen,
-  withDrawings,
-  withInkLinks,
-} from './note-screen-ink.js';
+import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
+import { readEverything } from './note-load.js';
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
-import { afterChoosing, afterItems, readTimelines, showTimeline } from './note-timeline.js';
+import { afterChoosing, afterItems, showTimeline } from './note-timeline.js';
 import {
   buildMaps,
   handleDropCapture,
@@ -230,34 +220,14 @@ function areaNameOf(ctx) {
 }
 
 async function loadStage(ctx) {
-  const { local, api, coreBase, setStatus } = ctx;
+  const { local, setStatus } = ctx;
   try {
-    const [n, p, e, v, i, tg, f, noteOptions, marks, timelines] = await Promise.all([
-      api(`${coreBase()}/nodes?limit=1000&fingerprints=true`),
-      api(`${coreBase()}/placements?limit=2000`),
-      api(`${coreBase()}/edges?limit=1000`),
-      api(`${coreBase()}/view-overrides?limit=200`),
-      readInk(ctx),
-      api(`${coreBase()}/tags?limit=200`),
-      api(`${coreBase()}/fields`),
-      readOptions(ctx),
-      readMarks(ctx),
-      readTimelines(ctx),
-      ctx.readSteps(ctx),
-    ]);
-    Object.assign(local, {
-      nodes: await withDrawings(ctx, n.nodes || [], 1000),
-      placements: p.placements || [],
-      isCut: { nodes: n.nodes?.length >= 1000, placements: p.placements?.length >= 2000 },
-      edges: await withInkLinks(ctx, e.edges || [], 1000),
-      viewOverrides: v.view_overrides || [],
-      inkStrokes: i,
-      tags: tg.tags || [],
-      fields: f?.fields || [],
-      noteOptions,
-      marks,
-      ...timelines,
-    });
+    const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
+    const all = await readEverything(ctx);
+    // One that was asked for later has shown newer notes already.
+    if (turn < ctx.shown) return;
+    ctx.shown = turn;
+    Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx);
     sayIfNotOpen(ctx);
