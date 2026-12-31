@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppSettingsStore } from './app-settings.mjs';
+import { hideDeletedFields } from './field-privacy.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
@@ -281,7 +282,11 @@ export function createStudioMcpHandler({
     recordJournal,
     collectSnapshot,
   };
-  const handleRequest = (msg) => handleMcpRequest(msg, ctx, loadBridgeJs);
+  const handleRequest = async (msg) => {
+    const answer = await handleMcpRequest(msg, ctx, loadBridgeJs);
+    const db = activeCoordinator?.researchDb;
+    return msg?.method === 'tools/call' && db?.isOpen() ? hideDeletedFields(db.db, answer) : answer;
+  };
   const close = () => {
     unsubSync?.();
     ownCoordinator?.close();

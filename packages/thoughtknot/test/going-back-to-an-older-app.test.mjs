@@ -22,8 +22,8 @@ const KNOWN = getLatestSchemaVersion();
 const TIER = 'tier2_research';
 const TOO_NEW = { code: 'schema_too_new', message: /Update ThoughtKnot/ };
 const ADDS_ONLY = `-- oldest_reader: ${KNOWN}
-CREATE TABLE fields (id TEXT PRIMARY KEY, name TEXT);
-INSERT INTO fields VALUES ('f-1', 'Cost');
+CREATE TABLE later_list (id TEXT PRIMARY KEY, name TEXT);
+INSERT INTO later_list VALUES ('f-1', 'Cost');
 ALTER TABLE nodes ADD COLUMN later_setting TEXT;
 UPDATE nodes SET later_setting = 'from the newer app';`;
 const CHANGES_THINGS = 'ALTER TABLE nodes RENAME COLUMN title TO heading;';
@@ -76,7 +76,7 @@ test('an update that only adds leaves the vault open to this app, which works in
   handle.close();
 
   const after = raw(dumpVault);
-  assert.deepEqual(after.fields, before.fields);
+  assert.deepEqual(after.later_list, before.later_list);
   const metaNow = Object.fromEntries(after.vault_meta.map((r) => [r.key, r.value]));
   assert.equal(metaNow.schema_version, String(KNOWN + 1));
   assert.equal(metaNow.oldest_reader_version, String(KNOWN));

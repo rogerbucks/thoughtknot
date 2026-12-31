@@ -356,6 +356,7 @@ export const WITHOUT_BIN = [
   "table_name <> 'steps'",
   `NOT (tx_id LIKE 'undo/%' AND diff_json LIKE '%"/deleted_at"%')`,
   ...[NODES, ...PARTS].map((part) => live(part.table, part.pk)),
+  live('fields', 'id'),
   live('timeline_cues', 'id', 'target_node_id'),
   live('snapshots', 'id', 'root_node_id'),
   live('datasets', 'dataset_id', 'dataset_id'),

@@ -1,0 +1,266 @@
+// Requirements: container_layouts, storage_contract, privacy_tiers
+// The list of fields, setting values, Undo, deleting, and what an assistant can see of it (#3346).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { emptyBin } from '../src/core-repo-bin-empty.mjs';
+import { listFields } from '../src/core-repo-fields.mjs';
+import { hideDeletedFields, wordsToFind } from '../src/field-privacy.mjs';
+import { openRealScreen as open } from './note-screen-fixture.mjs';
+
+const HERE = '/api/core/research';
+const by = 'by=device-of-the-mac';
+const send = (fx, method, at, body) => fx.api(`${HERE}${at}?${by}`, { method, body });
+const fieldsOf = async (fx) => (await fx.api(`${HERE}/fields`)).fields;
+const named = async (fx, name) => (await fieldsOf(fx)).find((f) => f.name === name);
+const props = (fx, id) => JSON.parse(fx.repo.getNode(id, { includeDeleted: true }).properties_json);
+const make = async (fx, input) => (await send(fx, 'POST', '/fields', input)).field;
+const change = async (fx, { id, rev }, patch) =>
+  (await send(fx, 'PATCH', `/fields/${id}`, { expected_rev: rev, patch })).field;
+const put = (fx, at, set) =>
+  send(fx, 'POST', '/fields/values', { changes: [{ node_id: at, expected_rev: fx.repo.getNode(at).rev, set }] });
+const give = (fx, id, values) => fx.repo.updateNode(id, fx.repo.getNode(id).rev, { properties_json: values });
+
+async function step(fx, kind) {
+  const next = await fx.api(`${HERE}/steps?${by}`);
+  return { label: next[kind].label, ...(await send(fx, 'POST', `/steps/${kind}`, { step: next[kind].step })) };
+}
+const dir = path.dirname;
+const empty = (fx) => {
+  const zoneDir = path.join(dir(fx.db.dbPath), 'zone');
+  fs.mkdirSync(path.join(zoneDir, 'blobs'), { recursive: true });
+  const { last } = fx.db.db.prepare('SELECT MAX(rev_id) AS last FROM revisions').get();
+  return emptyBin(fx.db, { asAt: last, zoneDir, blobsDir: path.join(zoneDir, 'blobs') });
+};
+
+test('keys that are on notes already are fields, with nothing written', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', {
+    Cost: 420,
+    cost: 'about 5',
+    Due: '2027-01-04',
+    Done: true,
+    tags: ['x'],
+    _own: 1,
+    Where: { a: 1 },
+  });
+  give(fx, 'seeds', { Cost: 3.5, status: 'open', Due: null });
+  const count = () => fx.db.db.prepare('SELECT COUNT(*) AS n FROM fields').get().n;
+  const list = await fieldsOf(fx);
+  assert.deepEqual(
+    list.map((f) => [f.name, f.kind, f.used, f.rev]).sort(),
+    [
+      ['Cost', 'number', 2, 0],
+      ['Done', 'yesno', 1, 0],
+      ['Due', 'date', 1, 0],
+      ['cost', 'text', 1, 0],
+    ].sort(),
+  );
+  assert.equal(count(), 0);
+  assert.deepEqual(await fieldsOf(fx), list, 'the ids stay the same');
+});
+
+test('renaming a field, or changing its kind, touches no note and can be undone', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Cost: 420 });
+  const before = fx.repo.getNode('gate');
+  const cost = await named(fx, 'Cost');
+  const price = await change(fx, cost, { name: 'Price' });
+  assert.deepEqual([price.id, price.key, price.name, price.kind], [cost.id, 'Cost', 'Price', 'number']);
+  await assert.rejects(change(fx, price, { kind: 'money' }), /needs a currency/);
+  await change(fx, price, { kind: 'money', settings: { currency: 'AUD' } });
+  assert.deepEqual(fx.repo.getNode('gate'), before);
+  assert.equal((await step(fx, 'undo')).label, 'Changed the field "Price"');
+  assert.equal((await named(fx, 'Price')).kind, 'number');
+  assert.equal((await step(fx, 'undo')).label, 'Renamed the field "Cost" to "Price"');
+  assert.equal((await named(fx, 'Cost')).used, 1);
+  await step(fx, 'redo');
+  assert.equal((await named(fx, 'Price')).used, 1);
+  await assert.rejects(change(fx, cost, { name: 'Other' }), /changed since/);
+  await assert.rejects(make(fx, { name: 'price' }), /called "Price" already/);
+  // The key is taken for good, so a new field of that name gets another one.
+  const next = await make(fx, { name: 'Cost' });
+  assert.equal(next.key, next.id);
+});
+
+test('trying another kind says what would not fit, and changes nothing', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Size: '12' });
+  give(fx, 'seeds', { Size: 'big' });
+  const size = await named(fx, 'Size');
+  const { used, misfits, examples } = await fx.api(`${HERE}/fields/${size.id}/try?kind=number`);
+  assert.deepEqual([used, misfits, examples.map((e) => e.value)], [2, 1, ['big']]);
+  const asChoice = await fx.api(`${HERE}/fields/${size.id}/try?kind=choice`);
+  assert.deepEqual([asChoice.misfits, asChoice.choices.map((c) => c.name)], [0, ['12', 'big']]);
+  assert.deepEqual(await named(fx, 'Size'), size);
+  const changed = await change(fx, size, { kind: 'choice' });
+  assert.deepEqual(
+    changed.choices.map((c) => c.id),
+    ['12', 'big'],
+  );
+  // A choice that is renamed keeps its id, which is what the notes hold.
+  await change(fx, changed, { choices: [{ id: 'big', name: 'Large' }, 'Tiny'] });
+  await put(fx, 'gate', { [size.id]: 'large' });
+  assert.equal(props(fx, 'gate').Size, 'big');
+});
+
+test('a value is saved by its kind, takes the check off, and is one step of Undo for many notes', async (t) => {
+  const fx = await open(t);
+  const cost = await make(fx, { name: 'Cost', kind: 'money', settings: { currency: 'AUD' } });
+  fx.db.db.prepare("UPDATE nodes SET trust_status = 'official', verified_at = updated_at WHERE id = 'gate'").run();
+  const changes = ['gate', 'seeds', 'diary'].map((id, i) => ({
+    node_id: id,
+    expected_rev: fx.repo.getNode(id).rev,
+    set: { [cost.id]: `$${i + 1},000.10` },
+  }));
+  const { nodes } = await send(fx, 'POST', '/fields/values', { changes });
+  assert.deepEqual(
+    nodes.map((n) => JSON.parse(n.properties_json).Cost),
+    [1000.1, 2000.1, 3000.1],
+  );
+  assert.equal(nodes[0].trust_status, 'not checked');
+  // Asked for again, because the answer to the first time got lost.
+  const again = await send(fx, 'POST', '/fields/values', { changes });
+  assert.deepEqual(again.nodes, nodes);
+  const stale = [{ ...changes[0], set: { [cost.id]: 7 } }];
+  await assert.rejects(send(fx, 'POST', '/fields/values', { changes: stale }), /Revision mismatch/);
+  await assert.rejects(put(fx, 'gate', { [cost.id]: 'lots' }), /"lots" is not an amount/);
+  const two = [
+    { node_id: 'gate', expected_rev: fx.repo.getNode('gate').rev, set: { [cost.id]: 5 } },
+    { node_id: 'seeds', expected_rev: fx.repo.getNode('seeds').rev, set: { [cost.id]: 'x' } },
+  ];
+  await assert.rejects(send(fx, 'POST', '/fields/values', { changes: two }), /not an amount/);
+  assert.equal(props(fx, 'gate').Cost, 1000.1, 'all of it or none');
+  assert.match((await step(fx, 'undo')).label, /and 2 more/);
+  assert.deepEqual(
+    ['gate', 'seeds', 'diary'].map((id) => props(fx, id).Cost),
+    [undefined, undefined, undefined],
+  );
+  await step(fx, 'redo');
+  await put(fx, 'gate', { [cost.id]: '' });
+  assert.equal('Cost' in props(fx, 'gate'), false);
+});
+
+test('undoing the first value of a found key leaves the field there', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Size: 1 });
+  const size = await named(fx, 'Size');
+  await put(fx, 'seeds', { [size.id]: 2 });
+  assert.equal((await named(fx, 'Size')).rev, 1);
+  await step(fx, 'undo');
+  assert.deepEqual([(await named(fx, 'Size')).used, props(fx, 'seeds').Size], [1, undefined]);
+  // Its kind is settled now, so one odd value does not turn the whole field into text.
+  give(fx, 'seeds', { Size: 'odd' });
+  assert.equal((await named(fx, 'Size')).kind, 'number');
+});
+
+test('start, end and duration move together, and an end before the start is refused', async (t) => {
+  const fx = await open(t);
+  const start = await make(fx, { name: 'Start', kind: 'date' });
+  const end = await make(fx, { name: 'End', kind: 'date' });
+  await assert.rejects(
+    make(fx, { name: 'Days', kind: 'duration', settings: { start: start.id, end: 'no' } }),
+    /linked/,
+  );
+  const days = await make(fx, { name: 'Days', kind: 'duration', settings: { start: start.id, end: end.id } });
+  await put(fx, 'gate', { [start.id]: '2027-01-04', [days.id]: 3 });
+  assert.deepEqual(props(fx, 'gate'), { Start: '2027-01-04', End: '2027-01-06', Days: 3 });
+  await assert.rejects(put(fx, 'gate', { [end.id]: '2027-01-01' }), /before the start/);
+  await put(fx, 'gate', { [start.id]: '2027-01-05' });
+  assert.deepEqual(props(fx, 'gate'), { Start: '2027-01-05', End: '2027-01-07', Days: 3 });
+  await step(fx, 'undo');
+  assert.deepEqual(props(fx, 'gate'), { Start: '2027-01-04', End: '2027-01-06', Days: 3 });
+  // Words where a date should be are kept, and nothing is worked out from them.
+  give(fx, 'gate', { Start: 'soon', End: '2027-01-06' });
+  await put(fx, 'gate', { [days.id]: 2 });
+  assert.deepEqual(props(fx, 'gate'), { Start: 'soon', End: '2027-01-06', Days: 2 });
+});
+
+test('a record with a second copy of its properties gets the value in both', async (t) => {
+  const fx = await open(t);
+  const { rev } = fx.repo.getNode('gate');
+  const content = { rev: 4, note: 'Words', properties: { Cost: 420 } };
+  fx.repo.updateNode('gate', rev, { content_json: content, properties_json: { Cost: 420 } });
+  await put(fx, 'gate', { [(await named(fx, 'Cost')).id]: 500 });
+  const now = JSON.parse(fx.repo.getNode('gate').content_json);
+  assert.deepEqual([now.properties.Cost, now.rev, now.note, props(fx, 'gate').Cost], [500, 5, 'Words', 500]);
+});
+
+test('a deleted field is out of sight, comes back with Undo, and goes for good with the bin', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Code: 'zebra', Cost: 1 });
+  give(fx, 'diary', { Code: 'zebra' });
+  const code = await named(fx, 'Code');
+  await send(fx, 'DELETE', '/nodes/diary');
+  assert.equal((await send(fx, 'DELETE', `/fields/${code.id}`)).used, 1);
+  assert.equal(await named(fx, 'Code'), undefined);
+  assert.equal((await fx.api(`${HERE}/fields?deleted=true`)).fields[0].name, 'Code');
+  assert.equal(props(fx, 'gate').Code, 'zebra');
+  const found = async () => (await fx.api(`${HERE}/search?q=zebra`)).count;
+  assert.equal(await found(), 0);
+  assert.equal((await step(fx, 'undo')).label, 'Deleted the field "Code"');
+  assert.equal((await named(fx, 'Code')).used, 1);
+  assert.equal(await found(), 1);
+  await step(fx, 'redo');
+
+  const gate = fx.repo.getNode('gate');
+  empty(fx);
+  assert.deepEqual(props(fx, 'gate'), { Cost: 1 });
+  assert.equal(fx.repo.getNode('gate').rev, gate.rev + 1);
+  assert.deepEqual([listFields(fx.db.db, { deleted: true }), await named(fx, 'Code')], [[], undefined]);
+  const log = fx.db.db.prepare("SELECT COUNT(*) AS n FROM revisions WHERE instr(diff_json, 'zebra') > 0").get().n;
+  assert.equal(log, 0);
+});
+
+test('emptying the bin for a field keeps the check, and a field deleted after the list was read', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Code: 'a', Later: 'b' });
+  const fields = await fieldsOf(fx);
+  await send(fx, 'DELETE', `/fields/${fields.find((f) => f.name === 'Code').id}`);
+  fx.db.db.prepare("UPDATE nodes SET trust_status = 'official', verified_at = updated_at WHERE id = 'gate'").run();
+  const { last } = fx.db.db.prepare('SELECT MAX(rev_id) AS last FROM revisions').get();
+  await send(fx, 'DELETE', `/fields/${fields.find((f) => f.name === 'Later').id}`);
+  const zoneDir = dir(fx.db.dbPath);
+  emptyBin(fx.db, { asAt: last, zoneDir, blobsDir: path.join(zoneDir, 'blobs') });
+  assert.deepEqual(props(fx, 'gate'), { Later: 'b' });
+  assert.equal(fx.repo.getNode('gate').trust_status, 'official');
+});
+
+test('an assistant can make a field and set values, unchecked, and nothing else', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Cost: 1 });
+  const cost = await named(fx, 'Cost');
+  const at = `${HERE}/fields/${cost.id}`;
+  const no = /requires actor_kind "human"/;
+  await assert.rejects(fx.assistant(at, { method: 'PATCH', body: { expected_rev: 0, patch: { name: 'Mine' } } }), no);
+  await assert.rejects(fx.assistant(at, { method: 'DELETE' }), no);
+  const body = { changes: [{ node_id: 'gate', expected_rev: fx.repo.getNode('gate').rev, set: { [cost.id]: 9 } }] };
+  const { nodes } = await fx.assistant(`${HERE}/fields/values`, { method: 'POST', body });
+  assert.deepEqual([nodes[0].trust_status, nodes[0].updated_by_kind], ['not checked', 'ai']);
+  await fx.api(at, { method: 'DELETE' });
+  const { fields } = await fx.assistant(`${HERE}/fields?deleted=true`);
+  assert.equal(
+    fields.some((f) => f.name === 'Cost'),
+    false,
+  );
+  const { revisions } = await fx.assistant(`${HERE}/revisions`);
+  assert.equal(
+    revisions.some((r) => r.table_name === 'fields'),
+    false,
+  );
+});
+
+test('an answer to an AI tool never holds the value of a deleted field, however it is packed', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Code: 'zebra', Cost: 1 });
+  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Code')).id}`);
+  const node = fx.repo.getNode('gate');
+  const revisions = fx.db.db.prepare("SELECT * FROM revisions WHERE table_name = 'nodes'").all();
+  const packed = { node, revisions, record: { properties: { Code: 'zebra', Cost: 1 } } };
+  const result = { structuredContent: packed, content: [{ type: 'text', text: JSON.stringify(packed) }] };
+  const answer = hideDeletedFields(fx.db.db, { id: 1, result });
+  assert.equal(JSON.stringify(answer).includes('zebra'), false);
+  assert.equal(JSON.parse(answer.result.structuredContent.node.properties_json).Cost, 1);
+  assert.match(wordsToFind(fx.db.db, 'zebra'), /^\{title content_json topic\}/);
+});

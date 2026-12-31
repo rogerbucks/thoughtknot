@@ -1,0 +1,172 @@
+// What the values of a field mean, by its kind (#3346). The screen and the server both read values with this, so a value
+// is never right on one and wrong on the other. A value that doesn't fit its kind is kept, and shown as text.
+
+export const FIELD_KINDS = Object.freeze({
+  text: 'Text',
+  number: 'Number',
+  money: 'Money',
+  percent: 'Percent',
+  yesno: 'Yes or no',
+  choice: 'Choices',
+  date: 'Date',
+  duration: 'Duration',
+});
+
+/** What to say after a value that doesn't fit, such as `"abc" is not a number`. */
+export const NOT_A = Object.freeze({
+  text: 'is not text',
+  number: 'is not a number',
+  money: 'is not an amount in this currency',
+  percent: 'is not a percentage',
+  yesno: 'is not yes or no',
+  choice: 'is not one of the choices',
+  date: 'is not a date',
+  duration: 'is not a number of days, from 1',
+});
+
+const DAY_MS = 86_400_000;
+const MAX_DAYS = 100_000;
+const MAX_DIGITS = 60;
+const YES = new Set(['yes', 'y', 'true']);
+const NO = new Set(['no', 'n', 'false']);
+
+export const isEmptyValue = (raw) => raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim());
+
+/** A number as its own digits, such as `0.335`, with no rounding. Null when it is not a plain number. */
+export function exactNumber(raw) {
+  if (typeof raw === 'number' && !Number.isFinite(raw)) return null;
+  if (typeof raw !== 'number' && typeof raw !== 'string') return null;
+  const text = String(raw).trim().replace('\u2212', '-');
+  const grouped = /^[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text) ? text.replaceAll(',', '') : text;
+  const m = /^([-+]?)(\d*)(?:\.(\d*))?(?:e([-+]?\d{1,3}))?$/i.exec(grouped);
+  if (!m || !(m[2] || m[3])) return null;
+  const [, sign, whole, part = '', power = '0'] = m;
+  const digits = whole + part;
+  const point = whole.length + Number(power);
+  const wide = digits.padEnd(point, '0').padStart(digits.length - Math.min(0, point), '0');
+  const at = Math.max(0, point);
+  const left = wide.slice(0, at).replace(/^0+/, '') || '0';
+  const right = wide.slice(at).replace(/0+$/, '');
+  if (typeof raw === 'string' && left.length + right.length > MAX_DIGITS) return null;
+  const out = right ? `${left}.${right}` : left;
+  return sign === '-' && out !== '0' ? `-${out}` : out;
+}
+
+/** How a number is kept: as a plain number where that has the same digits, and otherwise as text. */
+export const storedNumber = (exact) => (exactNumber(Number(exact)) === exact ? Number(exact) : exact);
+
+/** Days since 1970 of a plain date, or null. There is no time in it, so no time zone can move it. */
+export function dayOf(date) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(typeof date === 'string' ? date.trim() : '');
+  if (!m) return null;
+  const at = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return dateOf(at / DAY_MS) === m[0] ? at / DAY_MS : null;
+}
+
+export const dateOf = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+/** The signs that may stand beside an amount in this currency. An amount in another one is not converted. */
+function signsOf(currency) {
+  const signs = ['symbol', 'narrowSymbol', 'code'].map(
+    (currencyDisplay) =>
+      new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay })
+        .formatToParts(1)
+        .find((p) => p.type === 'currency').value,
+  );
+  return [...new Set(signs)].sort((a, b) => b.length - a.length);
+}
+
+export function isCurrency(code) {
+  return typeof code === 'string' && /^[A-Z]{3}$/.test(code);
+}
+
+function amountOf(raw, currency) {
+  if (typeof raw !== 'string' || !isCurrency(currency)) return exactNumber(raw);
+  const minus = /^\s*[-\u2212]/.test(raw);
+  let text = raw.trim().replace(/^[-\u2212]\s*/, '');
+  const sign = signsOf(currency).find((s) => text.toUpperCase().startsWith(s) || text.toUpperCase().endsWith(s));
+  if (sign) text = text.toUpperCase().replace(sign, '').trim();
+  return exactNumber(minus ? `-${text}` : text);
+}
+
+const READ = {
+  text: (raw) => (typeof raw === 'object' ? null : String(raw)),
+  number: exactNumber,
+  money: (raw, { settings }) => amountOf(raw, settings?.currency),
+  percent: (raw) => exactNumber(typeof raw === 'string' ? raw.trim().replace(/\s*%$/, '') : raw),
+  yesno: (raw) => {
+    if (typeof raw === 'boolean') return raw;
+    const word = String(raw).trim().toLowerCase();
+    return YES.has(word) || (NO.has(word) ? false : null);
+  },
+  choice: (raw, { choices = [] }) => {
+    const word = String(raw).trim();
+    const found =
+      choices.find((c) => c.id === String(raw)) || choices.find((c) => c.name.toLowerCase() === word.toLowerCase());
+    return found?.id ?? null;
+  },
+  date: (raw) => (dayOf(raw) === null ? null : raw.trim()),
+  duration: (raw) => {
+    const days = exactNumber(typeof raw === 'string' ? raw.trim().replace(/\s*days?$/i, '') : raw);
+    return days !== null && /^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= MAX_DAYS ? days : null;
+  },
+};
+
+/** Reads what is stored, or what was typed. `value` is exact digits for a number and an id for a choice. */
+export function readValue(field, raw) {
+  if (isEmptyValue(raw)) return { empty: true, fits: true, value: null };
+  // A kind from a newer app is shown as text here.
+  const value = (READ[field.kind] ?? READ.text)(raw, field);
+  if (value !== null) return { empty: false, fits: true, value };
+  return { empty: false, fits: false, value: typeof raw === 'object' ? JSON.stringify(raw) : String(raw) };
+}
+
+const NUMBERS = new Set(['number', 'money', 'percent', 'duration']);
+export const isNumberKind = (kind) => NUMBERS.has(kind);
+
+/** What to store for a value that fits. */
+export const storedValue = (field, { value }) => (isNumberKind(field.kind) ? storedNumber(value) : value);
+
+/** A first guess at the kind of a key that has no field yet, from what is stored under it. */
+export function guessKind({ total, numbers, yesnos, dates }) {
+  if (total > 0 && numbers === total) return 'number';
+  if (total > 0 && yesnos === total) return 'yesno';
+  return total > 0 && dates === total ? 'date' : 'text';
+}
+
+/**
+ * Start, End and Duration, after some of them were changed. A duration counts both ends, so Monday for one day ends on
+ * Monday. `was` and `set` hold stored values, and only the ones in `set` were changed by the user.
+ * Returns the three to store, or `error` when the End would be before the Start.
+ */
+export function linkDates(was, set) {
+  const has = (k) => Object.hasOwn(set, k);
+  const next = { ...was, ...set };
+  let [start, end] = [dayOf(next.start), dayOf(next.end)];
+  let days = isEmptyValue(next.duration) ? null : Number(next.duration);
+  // An older app can change one of them alone. Then the two dates are what counts.
+  const [wasStart, wasEnd] = [dayOf(was.start), dayOf(was.end)];
+  if (!has('duration') && wasStart !== null && wasEnd !== null) days = wasEnd - wasStart + 1;
+  const isCleared = (k) => has(k) && isEmptyValue(set[k]);
+  if (isCleared('duration')) {
+    // Without a duration, only one of the two dates can stay unless both were given.
+    if (!has('end') && start !== null) end = null;
+  } else if (isCleared('start') || isCleared('end')) {
+    if (!has('duration')) days = null;
+  } else if (end !== null && has('end') && has('duration') && !has('start') && days !== null) {
+    start = end - days + 1;
+  } else if (start !== null && days !== null && !has('end')) {
+    end = start + days - 1;
+  } else if (start === null && end !== null && days !== null) {
+    start = end - days + 1;
+  }
+  if (start !== null && end !== null) {
+    if (end < start) return { error: 'The end can not be before the start.' };
+    days = end - start + 1;
+    if (days > MAX_DAYS) return { error: `A duration can be ${MAX_DAYS} days at most.` };
+  }
+  const put = (day) => (day === null ? null : dateOf(day));
+  if ([start, end].some((day) => day !== null && dayOf(put(day)) === null))
+    return { error: 'That date is too far away.' };
+  return { start: put(start), end: put(end), duration: days };
+}

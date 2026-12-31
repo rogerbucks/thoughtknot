@@ -32,6 +32,7 @@ export const TABLES = Object.freeze({
     versioned: true,
     stamped: true,
   },
+  fields: { pk: 'id', ends: [], node: 'id', versioned: true, stamped: true },
 });
 
 /** Written by the app with every change, so they say nothing about what the user did. */
@@ -43,7 +44,7 @@ export class CannotUndo extends Error {}
 export const readRow = (db, table, id) =>
   db.prepare(`SELECT * FROM ${table} WHERE ${TABLES[table].pk} = ?`).get(id) || null;
 const isLive = (db, id) => readRow(db, 'nodes', id)?.deleted_at === null;
-const nameOf = (db, id) => readRow(db, 'nodes', id)?.title || 'Untitled';
+const nameOf = (db, id) => (readRow(db, 'nodes', id)?.title ?? readRow(db, 'fields', id)?.name) || 'Untitled';
 
 export const diffOf = (revision) => {
   const diff = JSON.parse(revision.diff_json);

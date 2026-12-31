@@ -1,4 +1,5 @@
 // The parts of the core routes that have a file of their own, in the order they are tried.
+import { handleCoreFieldRoutes } from './server-core-field-routes.mjs';
 import { handleCoreGroupRoutes } from './server-core-group-routes.mjs';
 import { handleCoreMarkRoutes } from './server-core-mark-routes.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
@@ -10,5 +11,6 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreStepRoutes,
   handleCoreGroupRoutes,
   handleCoreMarkRoutes,
+  handleCoreFieldRoutes,
   handleCoreSlice5Routes,
 ]);

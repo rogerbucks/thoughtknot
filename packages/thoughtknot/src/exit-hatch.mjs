@@ -28,6 +28,7 @@ export const CANONICAL_TABLES = Object.freeze([
   { name: 'timeline_tracks', orderBy: 'id ASC' },
   { name: 'timeline_cues', orderBy: 'id ASC' },
   { name: 'view_overrides', orderBy: 'id ASC' },
+  { name: 'fields', orderBy: 'id ASC' },
   { name: 'revisions', orderBy: 'rev_id ASC' },
 ]);
 

@@ -9,6 +9,7 @@ import { staysOut } from './core-repo-bin-empty.mjs';
 import { putBackNode } from './core-repo-bin.mjs';
 import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
+import { wordsToFind } from './field-privacy.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
@@ -18,7 +19,6 @@ import {
   rowCollection,
   rowToRecord,
   safeJson,
-  sanitizeFts,
   writeVaultEdge,
   writeVaultNode,
   writeVaultPlacement,
@@ -295,7 +295,7 @@ export class SqliteVaultStore {
     { collection = null, goalId = null, limit = 25, allowedCollections = null, allowedTopics = null } = {},
   ) {
     const { studioDb } = this._requireRepo(zone);
-    const fts = sanitizeFts(rawQuery);
+    const fts = wordsToFind(studioDb.db, rawQuery);
     if (!fts) return [];
     const clauses = ['nodes_fts MATCH ?', 'n.deleted_at IS NULL'];
     const params = [fts];
