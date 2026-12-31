@@ -18,6 +18,7 @@ import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
+import { readFirst } from './read-first.mjs';
 
 const TEST_KEY = crypto.randomBytes(32).toString('hex');
 const T0 = '2026-06-20T09:00:00.000Z';
@@ -49,7 +50,12 @@ function makeHarness(prefix = 'tk-ctr-e2e-') {
     store,
     mcp,
     call: (id, name, args = {}) =>
-      mcp.handleRequest({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
+      mcp.handleRequest({
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name, arguments: readFirst(coord.researchDb.db, args) },
+      }),
     cleanup: ({ alreadyClosed = false } = {}) => {
       if (!alreadyClosed) {
         mcp.close();

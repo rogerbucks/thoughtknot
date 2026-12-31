@@ -1,5 +1,6 @@
 // Modular MCP tool execution handlers for ThoughtKnot (Tier 2 research only).
 import { translateSqliteConstraintError } from './core-constraints.mjs';
+import { showVersion } from './core-repo-several.mjs';
 import { assertNothingHidden } from './embed-privacy.mjs';
 import { handleConnectionTestTool } from './connection-test.mjs';
 import { handleFeedToolCall } from './feed-mcp.mjs';
@@ -107,15 +108,12 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
         ? await readLiveOrLocalList(ctx, ZONE, col, topic)
         : store.list(ZONE, col, topic ? { field: 'topic', value: topic } : null);
     const allRecords = scope?.isExternal
-      ? raw.filter((r) => recordInTopicScope(col, r, scope, store)).map((r) => sanitizeRecordForScope(col, r, scope))
-      : raw;
-    const offset =
-      args.offset !== undefined && args.offset !== null ? Math.max(0, Math.floor(Number(args.offset) || 0)) : 0;
-    const rawLimit =
-      args.limit !== undefined && args.limit !== null
-        ? Math.floor(Number(args.limit) || DEFAULT_LIST_LIMIT)
-        : DEFAULT_LIST_LIMIT;
-    const limit = Math.max(1, Math.min(rawLimit, MAX_LIST_LIMIT));
+      ? raw
+          .filter((r) => recordInTopicScope(col, r, scope, store))
+          .map((r) => showVersion(sanitizeRecordForScope(col, r, scope), r))
+      : raw.map((r) => showVersion(r));
+    const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
+    const limit = Math.max(1, Math.min(Math.floor(Number(args.limit) || DEFAULT_LIST_LIMIT), MAX_LIST_LIMIT));
     const records = allRecords.slice(offset, offset + limit);
     const total = allRecords.length;
     const hasMore = offset + records.length < total;
@@ -147,7 +145,7 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
       throw new Refusal('not_found', `Record ${col}/${args.id} not found in research/.`);
     }
     if (scope?.isExternal && !recordInTopicScope(col, rawRec, scope, store)) throw uniformScopeRefusal();
-    const rec = scope?.isExternal ? sanitizeRecordForScope(col, rawRec, scope) : rawRec;
+    const rec = showVersion(scope?.isExternal ? sanitizeRecordForScope(col, rawRec, scope) : rawRec, rawRec);
     return okRes(id, formatRecordText(col, recId, rec), { zone: ZONE, collection: col, record: rec });
   }
   if (toolName === 'thoughtknot_core_query') {

@@ -62,6 +62,9 @@ ThoughtKnot enforces `Content != Placement != Layout`:
 - **Containers-with-Layouts (`role="container"`):** `topic`, `page`, `section`, `mission`, `grouping`, or promoted
   notes/items with `default_layout` (`flow`, `spatial`, `columns`, `grid`, `tabs`, `table`, `chart`), optional
   `default_chrome` (`unbounded`, `whisper`, `boxed`), and `nesting_style` (`flush`, `indented`).
+- **Several assistants on one note:** a tool that writes a whole record needs `started_from`, the `current_version` that
+  the assistant read. `core-repo-several.mjs` puts its change on top of what others did since. Where both changed the
+  same words, the saved ones stay and the other version is kept in the change log, under `clashes`, for the user.
 - **Lenses (`role="lens"`):** live query views (`livelists`) that hold no inline `content_json` (`{}`).
 - **Non-destructive reuse & promotion:** the same element can appear in multiple containers or groupings via separate
   placements. Removing a placement removes only the grouping reference, never the underlying element. Promoting a `note`

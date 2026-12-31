@@ -146,7 +146,7 @@ function whyNotJob(folder, now) {
 }
 
 /** Everything that a plain PASS would hide. `vault` is only known when these are the backups of this Mac. */
-function findIssues({ newest, vault, jobFolder, missing, now }) {
+function findIssues({ newest, vault, jobFolder, isJobOff, missing, now }) {
   const { research, private: own, broken } = newest;
   const isOld = (one) => vault && now - Date.parse(one.createdAt) > OLD_MS;
   const hasPrivate = vault && (fs.existsSync(path.join(vault, 'private.sqlite')) || isPrivateKeyMissing(vault));
@@ -159,6 +159,7 @@ function findIssues({ newest, vault, jobFolder, missing, now }) {
     broken.includes('private') && 'A newer backup of your private notes is damaged.',
     isOld(research) && 'This backup is more than two days old. The backup job may have stopped.',
     !isOld(research) && jobFolder && whyNotJob(jobFolder, now),
+    isJobOff && 'The backup job is off, so no new backups are made by themselves. Open "Check my app" to see more.',
     !hasFiles && 'This older backup holds your notes, but not your files.',
     hasFiles && missing > 0 && `${missing} file(s) were already missing from the vault when the backup was made.`,
     hasPrivate && !own && 'You have private notes, but there is no backup of them.',
@@ -170,7 +171,15 @@ function findIssues({ newest, vault, jobFolder, missing, now }) {
 }
 
 /** Restores the newest backup into a new folder in `practiceRoot`, and tests it. The caller removes `copy`. */
-export function practiseRestore({ folders, practiceRoot, keyProvider, vault = '', jobFolder = '', now = Date.now() }) {
+export function practiseRestore({
+  folders,
+  practiceRoot,
+  keyProvider,
+  vault = '',
+  jobFolder = '',
+  isJobOff = false,
+  now = Date.now(),
+}) {
   const newest = findNewest(folders, now);
   if (!newest.research) {
     throw new Refusal('not_found', `There is no backup of your notes that can be read in ${folders.join(' or ')}.`);
@@ -190,7 +199,7 @@ export function practiseRestore({ folders, practiceRoot, keyProvider, vault = ''
     const counts = openCopy(copy, keyProvider);
     const expected = newest.research.counts;
     const wrong = expected ? Object.keys(WORDS).filter((what) => counts[what] !== expected[what]) : [];
-    const issues = findIssues({ newest, vault, jobFolder, missing: missingStoredFiles.length, now });
+    const issues = findIssues({ newest, vault, jobFolder, isJobOff, missing: missingStoredFiles.length, now });
     return { copy, newest, counts, expected, wrong, issues };
   } catch (err) {
     fs.rmSync(copy, { recursive: true, force: true });
@@ -227,13 +236,13 @@ export function describeResult({ newest, counts, expected, wrong, issues }, { us
 }
 
 /** Where backups are: the vault, the folder of the backup job, and the ones that each install makes. */
-async function findBackups(named) {
-  const job = await readJob('backup');
+export async function findBackups(named, { readJobImpl = readJob } = {}) {
+  const job = await readJobImpl('backup');
   const vault = path.resolve(named || job?.vaultRoot || resolveDefaultVaultRoot(os.homedir()));
   const releases = path.join(os.homedir(), '.thoughtknot', 'release-backups');
   const folders = [path.join(vault, 'backups'), named ? '' : job?.backupRoot, named ? '' : releases];
   const jobFolder = !named && job?.vaultRoot ? job.backupRoot || path.join(vault, 'backups') : '';
-  return { vault, jobFolder, folders: [...new Set(folders.filter(Boolean))] };
+  return { vault, jobFolder, isJobOff: !named && job?.isOn === false, folders: [...new Set(folders.filter(Boolean))] };
 }
 
 function askKey(terminal) {

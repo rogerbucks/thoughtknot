@@ -67,16 +67,19 @@ test('the version it started from is only there when the assistant said it', asy
   const app = openApp(t);
   const from = () => app.db.db.prepare('SELECT from_rev FROM revisions WHERE op = ? ORDER BY rev_id').pluck();
   await app.call('thoughtknot_propose_container', NOTE);
-  await app.call('thoughtknot_propose_container', { ...NOTE, title: 'Red roses' });
   await app.call('thoughtknot_propose_note', { id: 'tulips', topic: 'garden', name: 'Tulips' });
-  await app.call('thoughtknot_propose_note', { id: 'tulips', topic: 'garden', name: 'Red tulips' });
+  await app.call('thoughtknot_propose_placements', {
+    parent_id: 'tulips',
+    promoteParent: true,
+    placements: [{ child_id: 'roses' }],
+  });
   const unsaid = from().all('update');
-  assert.ok(unsaid.length >= 2 && unsaid.every((rev) => rev === null), JSON.stringify(unsaid));
+  assert.ok(unsaid.length >= 1 && unsaid.every((rev) => rev === null), 'a tool that reads by itself says nothing');
   await app.call('thoughtknot_core_request', patchTitle(app.repo.getNode('roses').rev, 'Old roses'));
   await app.call('thoughtknot_core_request', patchTitle(app.repo.getNode('roses').rev, 'Tea roses'));
-  assert.deepEqual(from().all('update').slice(-2), [2, 3]);
+  assert.deepEqual(from().all('update').slice(-2), [1, 2]);
   compactRevisions(app.db, { olderThanIso: '2100-01-01T00:00:00.000Z', keepNewest: 0 });
-  assert.equal(from().all('update').at(-1), 2, 'a tidied run starts where its first change did');
+  assert.equal(from().all('update').at(-1), 1, 'a tidied run starts where its first change did');
 });
 
 test('an assistant reads who made a change, and not the reason, which may name what the user deleted', async (t) => {

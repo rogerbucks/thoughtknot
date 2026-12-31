@@ -304,7 +304,10 @@ test('thoughtknot_app_restore routes live SQLCipher restores with current etag, 
       },
       source: 'mcp_app',
     });
-    const patchRes = await callTool(mcp, 1, 'thoughtknot_app_restore', { versionId: 'ver-risk-patch' });
+    const patchRes = await callTool(mcp, 1, 'thoughtknot_app_restore', {
+      versionId: 'ver-risk-patch',
+      started_from: 5,
+    });
     assert.equal(patchRes.result.isError, undefined);
     assert.match(patchRes.result.content[0].text, /SQLCipher/);
     const patchCall = calls.find((c) => c.op === 'patch');

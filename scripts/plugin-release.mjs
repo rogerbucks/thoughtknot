@@ -349,7 +349,9 @@ function installOne(opts) {
   } catch (err) {
     // Going back starts from `previous`, once the backup is restored.
     if (err.stopped) {
-      makeCurrent(releasesDir, finalDir);
+      const before = makeCurrent(releasesDir, finalDir);
+      if (!before)
+        err.message += ' There is no earlier release, so step 3 there can’t run: install a fixed version instead.';
       fs.writeFileSync(stoppedFile(releasesDir), `${JSON.stringify({ jobs: err.stopped })}\n`, 'utf8');
     }
     if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });

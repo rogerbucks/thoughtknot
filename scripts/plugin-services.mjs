@@ -337,7 +337,8 @@ export function moveServices(
     const copy = saved?.snapshots.length ? ` Your vault's backup is in ${saved.snapshots.join(' and ')}.` : '';
     if (started && touched.some(({ folder }) => !canGoBack(folder))) {
       const left = stopAll(ctx, moves);
-      const why = 'The version before can’t open the vault any more, so ThoughtKnot is stopped and nothing went back.';
+      const why =
+        'The new version may have updated the vault, and the version before can’t open it then. So ThoughtKnot is stopped, and nothing went back.';
       const how = 'See "Going back after a format change" in packages/thoughtknot/README.md.';
       throw Object.assign(new Error(`${err.message} ${why}${left}${copy} ${how}`, { cause: err }), {
         releaseInUse: true,
