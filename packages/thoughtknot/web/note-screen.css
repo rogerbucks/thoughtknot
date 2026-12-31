@@ -1464,6 +1464,10 @@
   overflow-wrap: anywhere;
 }
 
+.tk-remark[aria-current] {
+  background: var(--tk-well);
+}
+
 .tk-remark + .tk-remark,
 .tk-remark + .tk-say {
   margin-inline-start: 16px;

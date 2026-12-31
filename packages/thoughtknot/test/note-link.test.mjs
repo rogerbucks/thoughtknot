@@ -293,3 +293,46 @@ test('a highlight and a drawing have links of their own, and each is selected wh
   assert.equal(local.ink.picked, ink.id);
   assert.deepEqual(copied, [`${start}&at=mark-00001`]);
 });
+
+test('the link of a comment opens it beside its note, also when it is resolved or an answer to one', async (t) => {
+  const { fx, copied, follow, chosen } = await onScreen(t);
+  const add = (more) => fx.api(`${HERE}/comments`, { method: 'POST', body: { node_id: 'gate', body: 'Why?', ...more } });
+  const { comment } = await add();
+  const { comment: answer } = await add({ body: 'Because.', reply_to: comment.id });
+  await fx.ws.load();
+  fx.ws.inner().openComments('gate');
+  await fx.press(`link-${comment.id}`);
+  const [url] = copied;
+  assert.equal(url, `http://127.0.0.1:1/app?note=jobs&at=${comment.id}`);
+  const { screen } = fx.ws.inner();
+  const seen = () => fx.all().find((el) => el.classList.contains('tk-remark') && el.getAttribute('aria-current'));
+  const follows = async (at) => {
+    screen.panels.close();
+    await follow(at);
+    assert.deepEqual([fx.ws.getActiveContainerId(), chosen(), screen.panels.current()], ['jobs', 'gate', 'comments']);
+    return fx.words(seen());
+  };
+  assert.match(await follows(url), /Why\?/);
+  await fx.api(`${HERE}/comments/${comment.id}`, { method: 'PATCH', body: { is_open: false } });
+  assert.match(await follows(url), /Why\?/);
+  assert.match(await follows(url.replace(comment.id, answer.id)), /Because/);
+  await fx.api(`${HERE}/comments/${comment.id}?${by}`, { method: 'DELETE' });
+  screen.panels.close();
+  await follow(url);
+  assert.equal(screen.panels.current(), null);
+  assert.match(fx.said(), /something that is not there/);
+});
+
+test('a comment in the private notes offers no link', async (t) => {
+  const { fx } = await onScreen(t);
+  const body = { node_id: 'gate', body: 'Why?' };
+  const { comment } = await fx.api(`${HERE}/comments`, { method: 'POST', body });
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  ctx.openComments('gate');
+  assert.ok(fx.byKey(`link-${comment.id}`));
+  ctx.screen.panels.close();
+  fx.zone = 'private';
+  ctx.openComments('gate');
+  assert.equal(fx.byKey(`link-${comment.id}`), undefined);
+});

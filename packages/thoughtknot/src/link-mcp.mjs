@@ -13,14 +13,14 @@ export const LINK_MCP_TOOLS = Object.freeze([
     name: 'thoughtknot_link',
     title: 'Link to a Spot in a Note',
     description:
-      'Get a link that opens a note in ThoughtKnot at an exact spot. Use it whenever you ask the user to check, decide or look at something in a note. For a paragraph, a to-do or part of one, pass its exact words as stored. For an item, a table row, a drawing or a highlight, pass its id as at. With neither, the link opens the note. The link opens only for the signed-in user, and changes nothing.',
+      'Get a link that opens a note in ThoughtKnot at an exact spot. Use it whenever you ask the user to check, decide or look at something in a note. For a paragraph, a to-do or part of one, pass its exact words as stored. For an item, a table row, a drawing, a highlight or a comment, pass its id as at. With neither, the link opens the note. The link opens only for the signed-in user, and changes nothing.',
     inputSchema: {
       type: 'object',
       required: ['note'],
       properties: {
         note: { type: 'string', description: 'Id of the note.' },
         words: { type: 'string', maxLength: MAX_WORDS, description: 'Exact words in the note, there only once.' },
-        at: { type: 'string', description: 'Id of an item, table row, drawing or highlight.' },
+        at: { type: 'string', description: 'Id of an item, table row, drawing, highlight or comment.' },
       },
     },
   },
