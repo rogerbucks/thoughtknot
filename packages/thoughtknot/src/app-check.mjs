@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJob } from './background-jobs.mjs';
 import { sha256File } from './backup-restore.mjs';
+import { isPrivateKeyMissing } from './crypto-vault.mjs';
 import { openFeedFile } from './feed-file.mjs';
 import { getFeedState, listEnabledSources } from './feed-store.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
@@ -86,6 +87,8 @@ function testJob(id, job, { vaultRoot, isNeeded = true, isExplained = false }) {
   // A job that starts a script of its own doesn't show which vault it is for.
   if (!job.vaultRoot) return none(id, 'script');
   if (realPath(job.vaultRoot) !== realPath(vaultRoot)) return fix(id, 'elsewhere');
+  // This stays until the user puts the file back, so it has an answer of its own.
+  if (id === 'backupJob' && isPrivateKeyMissing(vaultRoot)) return fix(id, 'no-key');
   return job.hasFailed && !job.isRunning && !isExplained ? fix(id, 'failed') : ok(id);
 }
 

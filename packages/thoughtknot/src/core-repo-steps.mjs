@@ -1,5 +1,6 @@
 // The changes that Undo can step through, read from the change log (#3359). There is no second log: each undo is an
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
+import { DRAWING_OWNER } from './core-constraints.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
 import { drawingOf } from './core-repo-undo-ink.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
@@ -146,6 +147,15 @@ const penIn = (raw) => {
   return JSON.stringify([pen, pens]);
 };
 
+/** The row with the first versions of the lines of a drawing, when they changed (#3400). */
+const tidied = (db, rows) =>
+  // Rubbing out a line, or a part of it, lets go of its first version too.
+  !rows.some((r) => r.table_name === 'ink_strokes' && (r.op === 'delete' || isRubbedOut(r))) &&
+  rows.find(
+    (r) => r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === DRAWING_OWNER,
+  );
+const wentBack = (row) => row?.op === 'delete';
+
 const isInk = (db, row) => Boolean(row) && readRow(db, 'nodes', row.record_id)?.kind === 'ink';
 
 function describeRows(db, rows) {
@@ -190,6 +200,7 @@ function describeRows(db, rows) {
     // What it is on can change with that.
     [isInk(db, node) && find('ink_strokes', 'delete'), 'Rubbed out ink on'],
     [isInk(db, node) && line && isRubbedOut(line) && line, 'Rubbed out ink on'],
+    [tidied(db, rows), wentBack(tidied(db, rows)) ? 'Brought back the first drawing on' : 'Tidied a drawing on'],
     [isInk(db, node) && line, 'Moved a drawing on'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],
     [has('title') && node, 'Renamed'],

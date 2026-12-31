@@ -6,6 +6,7 @@ import { canHoldItems } from './note-page.js';
 import { allMarksOf } from './note-screen-highlights.js';
 import { isHolding } from './note-screen-hold.js';
 import { ITEM } from './note-screen-pick.js';
+import { drawnAs } from './ink-tidy.js';
 import {
   drawLive,
   drawPictures,
@@ -16,6 +17,7 @@ import {
   letChange,
   picturesOf,
   placePicture,
+  redrawLive,
   remember,
 } from './note-screen-pictures.js';
 import { readWords } from './note-words.js';
@@ -302,6 +304,11 @@ export function bindInk(ctx) {
   const { local, ui } = ctx;
   ctx.inkController = createGlobalInkController({
     onCommitStroke: (p) => saveInk(ctx, p),
+    finishStroke: (points, way) => {
+      const made = drawnAs(way, points);
+      if (made !== points) redrawLive(ctx, made);
+      return made;
+    },
     placeStroke: (points) => placeStroke(ctx, points),
     onDraft: (points, pen) => followStroke(ctx, points, pen),
   });

@@ -10,18 +10,20 @@ import { wordsFor } from './words.js';
 
 const MOST_LISTED = 40;
 const MOST_TYPED = 8;
-const ICONS = { card: 'note', table: 'table', chart: 'chart' };
+const ICONS = { card: 'note', table: 'table', board: 'board', chart: 'chart' };
 
 const say = wordsFor('embedMenu', {
   card: 'as a card',
   table: 'as a table',
+  board: 'as a board',
   chart: 'as a chart',
   showCard: 'Show as a card',
   showTable: 'Show as a table',
+  showBoard: 'Show as a board',
   showChart: 'Show as a chart',
   takeOut: 'Take out of the words',
   original: 'the original stays',
-  find: 'Find by name, or type table or chart',
+  find: 'Find by name, or type table, board or chart',
   findName: 'Find something to show here',
   end: 'It goes after the last words. Press it there to show it another way.',
   none: 'Nothing by that name.',
@@ -34,10 +36,12 @@ const say = wordsFor('embedMenu', {
   untitled: 'Untitled',
 });
 
-/** The ways a note can be shown. One without items has nothing for a table or a chart. */
+/** The ways a note can be shown. One without items has nothing for the others. */
 function viewsOf(node, holders) {
   if (!holders.has(node.id)) return ['card'];
-  return node.default_layout === 'table' ? ['table', 'chart', 'card'] : ['card', 'table', 'chart'];
+  const all = ['card', 'table', 'board', 'chart'];
+  const usual = ['table', 'board'].find((as) => as === node.default_layout) ?? 'card';
+  return [usual, ...all.filter((as) => as !== usual)];
 }
 
 /**
@@ -129,7 +133,7 @@ export function embedRows(ctx, body, { el, node, run }) {
   const line = lineOf(ctx, el);
   if (!line) return;
   const holders = new Set(local.placements.filter((p) => !p.deleted_at).map((p) => p.parent_id));
-  const names = { card: 'showCard', table: 'showTable', chart: 'showChart' };
+  const names = { card: 'showCard', table: 'showTable', board: 'showBoard', chart: 'showChart' };
   const views = viewsOf(node, holders);
   for (const as of views.length > 1 ? views : []) {
     const go = () => as !== line.as && run(() => showAs(ctx, line, as));

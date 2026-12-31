@@ -1,6 +1,6 @@
 // Where the filter and the colours of a note are set, in Options, and the chips that say what is on (#3346).
 
-import { NOT_A, isNumberKind } from './field-values.js';
+import { NOT_A, isNumberKind, readValue } from './field-values.js';
 import { COLOURS, canMarkWords } from './note-colours.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
 import { datesText, fillDates, isDated } from './note-dates.js';
@@ -65,7 +65,9 @@ function valueBox(ctx, { key, draft, field, label, value: stored, save }) {
     if (read.isWrong) return void ctx.setStatus(`"${text}" ${NOT_A[field.kind]}.${read.why}`);
     await whenReleased(ctx);
     local.ruleDraft = null;
-    save(read.text);
+    // Without its % or its sign, the box can show the number in the user's own form again.
+    const { empty, fits, value: plain } = isNumber ? readValue(field, read.text) : {};
+    save(!empty && fits ? String(plain) : read.text);
   };
   const reading = isNumber || isDate ? readingLine(doc, field, box) : null;
   box.oninput = () => {

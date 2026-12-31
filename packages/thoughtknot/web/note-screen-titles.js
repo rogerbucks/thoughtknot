@@ -25,6 +25,7 @@ export const PANELS = Object.freeze({
   theme: 'Theme',
   pen: 'Pen',
   ink: 'Style of the line',
+  neat: 'Tidy',
   zoom: 'Zoom',
   column: 'Column',
   total: 'Total',
