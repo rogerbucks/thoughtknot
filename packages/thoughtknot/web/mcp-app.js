@@ -2213,14 +2213,14 @@
         getAvailableTopics: () => state.topics,
         getActiveZone: () => 'research',
         onSave: async (payload) => {
-          const res = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool);
+          const { res, isInArea } = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool);
           if (res?.structuredContent) applySnapshot(res.structuredContent);
           if (el.drawer && !el.drawer.hidden && state.selected) {
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);
           }
           if (stage2Host) stage2Host.reloadIfActive();
           setStatus(
-            `Saved note "${payload.itemRecord.name}"${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
+            `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its area, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
           );
         },
         onOpenAllNotes: () => openNotesOverlay(),
@@ -2241,9 +2241,11 @@
   if (el.btnOverlayNewNote) el.btnOverlayNewNote.onclick = () => floatingNoteComposer?.open();
   if (el.btnCloseNotesOverlay) el.btnCloseNotesOverlay.onclick = () => stage2Host?.closeNotesOverlay();
   window.__TK_OPEN_NOTES_OVERLAY__ = openNotesOverlay;
-  // A link from an assistant's window can name the note to open.
-  const linkedNote = new URLSearchParams(window.location?.search || '').get('note');
-  if (linkedNote) window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote));
+  // A link can name the note to open, and the spot in it.
+  const linked = new URLSearchParams(window.location?.search || '');
+  const linkedNote = linked.get('note');
+  if (linkedNote)
+    window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote, linked.get('at')));
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
   function renderAll() {

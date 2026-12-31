@@ -14,7 +14,7 @@ import { executeSlashCommand } from './slash-commands.js';
 import { buildMaps, changeFilter, clearFilter, listAreas, scopeActiveContainer } from './stage2-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { undoThis } from './note-screen-undo.js';
-import { canTakeItems, holdersOf, isGroup, reveal, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
+import { canTakeItems, isGroup, noteAround, reveal, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
 import { ONLY_THE_NAME, ONLY_THE_NAMES, showUndoToast } from './uxin-capture-and-tabs.js';
 
 /**
@@ -28,7 +28,7 @@ function goTo(ctx, id, foundIn = null) {
     id !== local.activeContainerId &&
     [...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].some((el) => el.dataset.nodeId === id);
   const isItem = node?.role === 'element' || isGroup(node);
-  const holder = foundIn ?? (isHere() ? null : isItem ? (holdersOf(local, id)[0]?.id ?? id) : id);
+  const holder = foundIn ?? (isHere() ? null : isItem ? (noteAround(local, id)?.id ?? id) : id);
   if (holder && holder !== local.activeContainerId) ctx.openNote(holder);
   // A drawing has no box of its own, so its note opens.
   const isShown = holder !== id && node?.kind !== 'ink';

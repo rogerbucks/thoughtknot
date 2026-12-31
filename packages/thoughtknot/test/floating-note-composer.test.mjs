@@ -5,10 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
+import { collectNodeTagMap } from '../src/core-repo-tags-focus.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
+import { extractNodeTags } from '../web/tags-ui.js';
 
 const WEB_DIR = path.resolve(new URL('../web', import.meta.url).pathname);
 const SRC_DIR = path.resolve(new URL('../src', import.meta.url).pathname);
@@ -500,9 +502,13 @@ test('one save makes one note, with everything in it, in the note it was made fo
     coordinator.close();
     fs.rmSync(root, { recursive: true, force: true });
   });
+  let isUser = true;
   const callTool = async (name, args) => {
     const params = { name, arguments: args };
-    const res = await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+    const res = await mcp.handleRequest(
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params },
+      { isSignedIn: isUser },
+    );
     if (res.error) throw new Error(res.error.message);
     return res.result;
   };
@@ -538,6 +544,9 @@ test('one save makes one note, with everything in it, in the note it was made fo
   const kept = JSON.parse(notes('Paint the fence')[0].content_json);
   assert.equal(kept.note, 'Green paint');
   assert.deepEqual(kept.tags, ['garden']);
+  const [fence] = notes('Paint the fence');
+  assert.deepEqual(extractNodeTags(fence), ['garden'], 'the note screen shows the tag');
+  assert.deepEqual([...collectNodeTagMap(coordinator.researchDb, [fence]).get(fence.id)], ['garden']);
   assert.equal(kept.fields.Cost, '40');
   assert.deepEqual(
     kept.blocks.map((b) => b.type),
@@ -554,7 +563,21 @@ test('one save makes one note, with everything in it, in the note it was made fo
   assert.equal(notes('Fix the door').length, 1);
   assert.deepEqual(places('Fix the door'), [shed.id]);
 
-  await write('Sweep the floor', 'gone');
+  // The user's own note opens up when something is put in it. An assistant can't do that.
+  const { id: fenceId } = notes('Paint the fence')[0];
+  assert.equal((await write('Buy a brush', fenceId)).isInArea, false);
+  assert.deepEqual(places('Buy a brush'), [fenceId]);
+  assert.equal(notes('Paint the fence')[0].role, 'container');
+  assert.equal(notes('Paint the fence')[0].default_layout, 'flow');
+  isUser = false;
+  const { id: brushId } = notes('Buy a brush')[0];
+  await write('From an assistant', brushId);
+  assert.deepEqual(places('From an assistant'), ['workspace-main']);
+  assert.equal(notes('Buy a brush')[0].role, 'element');
+  isUser = true;
+
+  const swept = await write('Sweep the floor', 'gone');
+  assert.equal(swept.isInArea, true);
   assert.equal(notes('Sweep the floor').length, 1);
   assert.deepEqual(places('Sweep the floor'), ['workspace-main'], 'kept in its area when its note is gone');
 

@@ -121,7 +121,7 @@ export async function saveSize(ctx, { what, tier, el, mode }, change) {
     (place) => sizePatch(place, change, tier === 'narrow'),
     () => {
       // Nothing stays selected that can't be seen.
-      if (change.hide && el.parentElement.parentElement.dataset.room === 'narrow') ctx.local.selectedNodeId = null;
+      if (change.hide && roomAround(el)?.tier === 'narrow') ctx.local.selectedNodeId = null;
     },
   );
   showUndoToast({

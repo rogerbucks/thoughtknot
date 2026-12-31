@@ -6,7 +6,7 @@
 
 import crypto from 'node:crypto';
 import { hideNode } from './core-repo-bin.mjs';
-import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
+import { assertUtcZ, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { sweepExpiredWorkingNodes } from './working-trust.mjs';
@@ -152,10 +152,34 @@ function hasMediumNodeReference(db, node, savedHumanIds, savedGroupingIds) {
   return null;
 }
 
-function promoteStrongSurfaces(
-  db,
-  { privacyTier, savedHumanIds, officialOrDecisionIds, savedGroupingIds, txId, now, source, actorId },
-) {
+const SAVED = { persistence: 'saved', bin_state: 'open', closed_at: null, expires_at: null };
+
+/** Writes what the sweep does to one view, and logs what each field was before. */
+function sweepRow(db, table, row, patch, { txId, now, source, actorId }) {
+  const cols = Object.keys(patch);
+  const next = { ...row, ...patch, rev: row.rev + 1 };
+  const set = cols.map((col) => `${col} = ?`).join(', ');
+  db.prepare(`UPDATE ${table} SET ${set}, updated_at = ?, rev = rev + 1 WHERE id = ?`).run(
+    ...Object.values(patch),
+    now,
+    row.id,
+  );
+  logRevision(db, {
+    txId,
+    entryKind: 'diff',
+    recordRev: next.rev,
+    tableName: table,
+    recordId: row.id,
+    op: patch.deleted_at ? 'delete' : 'update',
+    diff: computeFieldDiffs(row, next, cols),
+    recordedAt: now,
+    source,
+    actorKind: 'system',
+    actorId,
+  });
+}
+
+function promoteStrongSurfaces(db, { privacyTier, savedHumanIds, officialOrDecisionIds, savedGroupingIds, by }) {
   const promotedNodes = [];
   const promotedOverrides = [];
   let changed = true;
@@ -172,28 +196,7 @@ function promoteStrongSurfaces(
     for (const node of ephemeralNodes) {
       const reason = hasStrongNodeReference(db, node, savedHumanIds, officialOrDecisionIds, savedGroupingIds);
       if (!reason) continue;
-      db.prepare(
-        `UPDATE nodes
-         SET persistence = 'saved', bin_state = 'open', closed_at = NULL, expires_at = NULL,
-             updated_at = ?, rev = rev + 1
-         WHERE id = ?`,
-      ).run(now, node.id);
-      logRevision(db, {
-        txId,
-        entryKind: 'diff',
-        recordRev: node.rev + 1,
-        tableName: 'nodes',
-        recordId: node.id,
-        op: 'update',
-        diff: [
-          { op: 'replace', path: '/persistence', before: 'ephemeral', after: 'saved' },
-          { op: 'replace', path: '/bin_state', before: node.bin_state, after: 'open' },
-        ],
-        recordedAt: now,
-        source,
-        actorKind: 'system',
-        actorId,
-      });
+      sweepRow(db, 'nodes', node, SAVED, by);
       savedHumanIds.add(node.id);
       if (node.trust_status === 'official' || node.kind === 'decision' || node.kind === 'outcome') {
         officialOrDecisionIds.add(node.id);
@@ -207,12 +210,7 @@ function promoteStrongSurfaces(
     for (const vo of ephemeralVos) {
       const deltas = parseJsonSafe(vo.deltas_json);
       if (vo.created_by_kind === 'human' && (deltas.pinned === true || deltas.renamed_by_human === true)) {
-        db.prepare(
-          `UPDATE view_overrides
-           SET persistence = 'saved', bin_state = 'open', closed_at = NULL, expires_at = NULL,
-               updated_at = ?, rev = rev + 1
-           WHERE id = ?`,
-        ).run(now, vo.id);
+        sweepRow(db, 'view_overrides', vo, SAVED, by);
         promotedOverrides.push({ id: vo.id, reason: 'human_pin_or_rename' });
         changed = true;
       }
@@ -221,7 +219,8 @@ function promoteStrongSurfaces(
   return { promotedNodes, promotedOverrides };
 }
 
-function pauseOrPruneRemaining(db, { privacyTier, savedHumanIds, savedGroupingIds, now, nowMs, source, actorId }) {
+function pauseOrPruneRemaining(db, { privacyTier, savedHumanIds, savedGroupingIds, nowMs, by }) {
+  const { now, source, actorId } = by;
   const pausedNodes = [];
   const prunedNodes = [];
   const prunedOverrides = [];
@@ -238,9 +237,7 @@ function pauseOrPruneRemaining(db, { privacyTier, savedHumanIds, savedGroupingId
     const mediumReason = hasMediumNodeReference(db, node, savedHumanIds, savedGroupingIds);
     if (mediumReason) {
       if (node.bin_state !== 'paused_linked' || node.expires_at !== null) {
-        db.prepare(
-          "UPDATE nodes SET bin_state = 'paused_linked', expires_at = NULL, updated_at = ?, rev = rev + 1 WHERE id = ?",
-        ).run(now, node.id);
+        sweepRow(db, 'nodes', node, { bin_state: 'paused_linked', expires_at: null }, by);
         pausedNodes.push({ id: node.id, reason: mediumReason });
       }
       continue;
@@ -256,11 +253,7 @@ function pauseOrPruneRemaining(db, { privacyTier, savedHumanIds, savedGroupingId
     .all();
   for (const vo of remainingVos) {
     if (vo.bin_state === 'binned' && vo.expires_at && Date.parse(vo.expires_at) <= nowMs) {
-      db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?').run(
-        now,
-        now,
-        vo.id,
-      );
+      sweepRow(db, 'view_overrides', vo, { deleted_at: now }, by);
       prunedOverrides.push(vo.id);
     }
   }
@@ -279,7 +272,7 @@ export function sweepEphemeralSurfaces(
 ) {
   assertUtcZ(now, 'now');
   const nowMs = Date.parse(now);
-  const txId = crypto.randomUUID();
+  const by = { txId: crypto.randomUUID(), now, source, actorId };
 
   return studioDb.writeImmediate((db) => {
     const savedRows = db
@@ -303,19 +296,14 @@ export function sweepEphemeralSurfaces(
       savedHumanIds,
       officialOrDecisionIds,
       savedGroupingIds,
-      txId,
-      now,
-      source,
-      actorId,
+      by,
     });
     const rest = pauseOrPruneRemaining(db, {
       privacyTier: studioDb.privacyTier,
       savedHumanIds,
       savedGroupingIds,
-      now,
       nowMs,
-      source,
-      actorId,
+      by,
     });
     const workingArchived = sweepExpiredWorkingNodes(db, { now, actorId });
     return { ...strong, ...rest, workingArchived };

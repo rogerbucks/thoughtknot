@@ -266,40 +266,6 @@ export function createInkStrokeBatch(studioDb, strokes, ctx) {
   }).result;
 }
 
-export function createTimelineTrackRecord(studioDb, input) {
-  const id = input.id || `track-${crypto.randomUUID()}`;
-  return studioDb.writeImmediate((db) => {
-    db.prepare(
-      'INSERT INTO timeline_tracks (id, container_id, name, audio_node_id, duration_ms, rev) VALUES (?, ?, ?, ?, ?, 1)',
-    ).run(id, input.container_id, input.name, input.audio_node_id ?? null, input.duration_ms ?? 0);
-    return db.prepare('SELECT * FROM timeline_tracks WHERE id = ?').get(id);
-  }).result;
-}
-
-export function createTimelineCueRecord(studioDb, input) {
-  const id = input.id || `cue-${crypto.randomUUID()}`;
-  return studioDb.writeImmediate((db) => {
-    db.prepare(
-      `INSERT INTO timeline_cues (
-        id, track_id, step_idx, at_ms, duration_ms, easing,
-        target_node_id, target_stroke_id, target_span_id, props_json, rev
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-    ).run(
-      id,
-      input.track_id,
-      input.step_idx ?? null,
-      input.at_ms ?? 0,
-      input.duration_ms ?? 300,
-      input.easing || 'ease-in-out',
-      input.target_node_id,
-      input.target_stroke_id ?? null,
-      input.target_span_id ?? null,
-      toJsonStr(input.props_json, '{}'),
-    );
-    return db.prepare('SELECT * FROM timeline_cues WHERE id = ?').get(id);
-  }).result;
-}
-
 /** `isWithInk` is for the row that the app itself keeps beside a line, which whoever may draw the line may write. */
 export function createViewOverrideRecord(studioDb, input, ctx, { isWithInk = false } = {}) {
   const ownerId = input.owner_id || 'default';

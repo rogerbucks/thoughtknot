@@ -66,7 +66,10 @@ export function validateMediaBlocks(blocks, { privacyTier }) {
   return normalized;
 }
 
-/** Updates or appends multi-media blocks and structured data fields on a Note, Comment, Data, or Media node. */
+/**
+ * Updates or appends multi-media blocks and structured data fields on a Note, Comment, Data, or Media node.
+ * Replacing the blocks needs the version they were read from. Adding to them doesn't, as nothing is lost.
+ */
 export function updateNodeMultimediaBlocks(
   studioDb,
   repo,
@@ -78,6 +81,10 @@ export function updateNodeMultimediaBlocks(
   if (!existing) throw new Refusal('not_found', `Node not found: ${nodeId}`);
   if (!UNIFIED_MEDIA_KINDS.has(existing.kind)) {
     throw new Refusal('schema', `Node kind "${existing.kind}" does not support unified multi-media blocks.`);
+  }
+
+  if (blocks !== null && !Number.isInteger(Number(expectedRev ?? NaN))) {
+    throw new Refusal('precondition', 'expected_rev (positive integer) is required to replace the blocks of a note.');
   }
 
   const content = safeJson(existing.content_json);

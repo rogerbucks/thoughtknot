@@ -4,7 +4,7 @@
 import { addLineTo } from './ink-line.js';
 import { readPen } from './ink-style.js';
 
-const NON_SPATIAL_LAYOUTS = new Set(['columns', 'grid', 'flow', 'tabs', 'table', 'chart']);
+const NON_SPATIAL_LAYOUTS = new Set(['columns', 'grid', 'flow', 'tabs', 'table', 'chart', 'board']);
 
 /** Computes tight bounding box { min_x, min_y, max_x, max_y } for an array of [x, y] or { x, y } points. */
 export function computeStrokeBounds(points = []) {
