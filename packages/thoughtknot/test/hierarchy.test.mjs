@@ -227,3 +227,42 @@ test('Earlier goes past the one that shows before it, not one that a filter leav
   await rest(80);
   assert.deepEqual(fx.tree(), ['ana', 'ben', 'eve', 'cy']);
 });
+
+test('side by side, an item goes before or after by left and right, turned round from right to left', async (t) => {
+  const fx = await openTree(t);
+  const was = globalThis.getComputedStyle;
+  t.after(() => (globalThis.getComputedStyle = was));
+  let direction = 'ltr';
+  globalThis.getComputedStyle = () => ({ direction, getPropertyValue: (name) => (name === '--tk-beside' ? '1' : '') });
+  const aim = async (x) => {
+    const to = fx.item('ben');
+    to.getBoundingClientRect = () => ({ left: 0, right: 200, width: 200, top: 0, bottom: 100, height: 100 });
+    await fx.point('pointerdown', fx.item('eve'), { clientX: 0, clientY: 200 });
+    await fx.point('pointermove', to, { clientX: x, clientY: 80 });
+    await fx.point('pointermove', to, { clientX: x, clientY: 50 });
+    const label = fx.all().find((el) => el.className === 'tk-drag-say')?._text;
+    await fx.point('pointercancel', to, { clientX: x, clientY: 50 });
+    return label;
+  };
+  assert.deepEqual(
+    [await aim(10), await aim(100), await aim(190)],
+    ['Put before ben', 'Put under ben', 'Put after ben'],
+  );
+  direction = 'rtl';
+  assert.deepEqual([await aim(10), await aim(190)], ['Put after ben', 'Put before ben']);
+});
+
+test('an item keeps its place under one that is in the Bin, and a kind of link can have spaces', async (t) => {
+  const fx = await openTree(t);
+  await fx.drag('eve', fx.item('cy'));
+  fx.db.db.prepare("UPDATE nodes SET deleted_at = '2027-01-01T00:00:00Z' WHERE id = 'cy'").run();
+  await fx.ws.load();
+  await fx.drag('dee', fx.item('ana'));
+  fx.db.db.prepare("UPDATE nodes SET deleted_at = NULL WHERE id = 'cy'").run();
+  await fx.ws.load();
+  assert.match(JSON.stringify(fx.tree()), /\["cy",\["eve"\]\]/);
+  const other = await openTree(t);
+  other.link('eve', 'dee', 'Part of');
+  await other.ws.load();
+  assert.match(JSON.stringify(other.tree()), /\["dee",\["eve"\]\]/);
+});
