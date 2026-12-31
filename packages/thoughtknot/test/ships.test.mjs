@@ -13,6 +13,7 @@ import {
   parseTryArgs,
   prepareHome,
   removePlugin,
+  runTry,
   start,
   stopTest,
   testEnv,
@@ -199,8 +200,41 @@ test('the plugin for Antigravity runs on the test vault, whatever Antigravity it
   assert.equal(removePlugin(home), false);
   fs.mkdirSync(at);
   fs.writeFileSync(path.join(at, 'plugin.json'), '{"name":"thoughtknot-test"}');
-  assert.throws(() => removePlugin(home), /was not made by this command/);
+  assert.equal(removePlugin(home), false);
+  assert.equal(fs.existsSync(at), true);
   assert.throws(() => writePlugin(home, testHome, root, 1), /was not made by this command/);
+});
+
+test('Antigravity follows the version of the page, and --stop takes it out', async (t) => {
+  const p = project(t);
+  const newer = p.commit({ 'word.txt': 'newer' });
+  const home = path.join(p.tmp, 'mac');
+  fs.mkdirSync(home);
+  // Each version is this folder under its own name.
+  const prepare = (_repo, testHome, commit) => {
+    const at = path.join(testHome, 'versions', commit);
+    if (!fs.existsSync(at)) fs.symlinkSync(path.resolve(import.meta.dirname, '..', '..', '..'), at);
+    return at;
+  };
+  const port = 40_000 + (process.pid % 20_000);
+  const run = (...argv) => runTry([...argv, '--no-open'], { home, repo: p.repo, port, prepare });
+  await assert.rejects(run('--plugin'), /Antigravity is not set up/);
+  assert.equal(fs.existsSync(path.join(home, '.thoughtknot-test')), false, 'nothing was started');
+  fs.mkdirSync(path.join(home, '.gemini'));
+
+  try {
+    assert.equal((await run(p.first)).plugin, '');
+    const { plugin, text } = await run(p.first, '--plugin');
+    assert.match(text, /Turn off the daily ThoughtKnot plugin/);
+    const runs = () => fs.readFileSync(path.join(plugin, 'mcp_config.json'), 'utf8');
+    assert.match(runs(), new RegExp(p.first));
+    await run(newer);
+    assert.match(runs(), new RegExp(newer));
+    assert.match((await run('--stop')).text, /out of Antigravity too/);
+    assert.equal(fs.existsSync(plugin), false);
+  } finally {
+    await run('--stop');
+  }
 });
 
 test('only the named options and one version are accepted', () => {
