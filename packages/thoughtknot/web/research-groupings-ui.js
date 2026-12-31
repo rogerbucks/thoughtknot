@@ -1,6 +1,24 @@
 // Zero-dependency Research Groupings / Working Sets UI (#3119).
 // Bundles elements, pages, and references non-destructively (kind='grouping' + placements)
 // and integrates with Focus Filter scoping and Ephemeral Surfaces Medium-ref protection (paused_linked).
+import { wordsFor } from './words.js';
+
+const say = wordsFor('researchGroupingsUi', {
+  researchGroupings: 'Research Groupings',
+  groupings: 'Groupings:',
+  saved: 'Saved',
+  adHoc: 'Ad-hoc',
+  newGroupingName: 'New grouping name…',
+  newResearchGrouping: 'New research grouping name',
+  adHoc2: '+ Ad-hoc',
+  saveSet: 'Save Set',
+  promoteAdHoc: 'Promote ad-hoc grouping to Saved (protects bundled ephemeral surfaces as paused_linked)',
+  remove: 'Remove "{title}"',
+  add: '+ Add "{title}"',
+  annotate: 'Annotate "{title}"…',
+  addGroupingAnnotation: 'Add grouping annotation',
+  exitGrouping: 'Exit Grouping',
+});
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -46,15 +64,15 @@ export function renderResearchGroupingsBar({
   if (!targetEl) return null;
   const bar = mk(doc, 'div', `tk-groupings-bar${activeGroupingId ? ' is-scoped' : ''}`);
   bar.setAttribute('role', 'region');
-  bar.setAttribute('aria-label', 'Research Groupings');
+  bar.setAttribute('aria-label', say('researchGroupings'));
 
   const activeGrouping = groupings.find((g) => g.id === activeGroupingId) || null;
-  const label = mk(doc, 'span', 'tk-pill-label', 'Groupings:');
+  const label = mk(doc, 'span', 'tk-pill-label', say('groupings'));
   bar.appendChild(label);
 
   for (const g of groupings) {
     const isActive = g.id === activeGroupingId;
-    const modeTag = g.persistence === 'saved' ? 'Saved' : 'Ad-hoc';
+    const modeTag = g.persistence === 'saved' ? say('saved') : say('adHoc');
     const chip = mk(
       doc,
       'button',
@@ -69,10 +87,10 @@ export function renderResearchGroupingsBar({
 
   const newInput = mk(doc, 'input', 'tk-tag-input');
   newInput.type = 'text';
-  newInput.placeholder = 'New grouping name…';
-  newInput.setAttribute('aria-label', 'New research grouping name');
+  newInput.placeholder = say('newGroupingName');
+  newInput.setAttribute('aria-label', say('newResearchGrouping'));
 
-  const addBtn = mk(doc, 'button', 'btn-tiny', '+ Ad-hoc');
+  const addBtn = mk(doc, 'button', 'btn-tiny', say('adHoc2'));
   addBtn.type = 'button';
   addBtn.onclick = () => {
     const name = newInput.value.trim();
@@ -88,9 +106,9 @@ export function renderResearchGroupingsBar({
 
   if (activeGrouping) {
     if (activeGrouping.persistence !== 'saved') {
-      const saveBtn = mk(doc, 'button', 'btn-tiny', 'Save Set');
+      const saveBtn = mk(doc, 'button', 'btn-tiny', say('saveSet'));
       saveBtn.type = 'button';
-      saveBtn.title = 'Promote ad-hoc grouping to Saved (protects bundled ephemeral surfaces as paused_linked)';
+      saveBtn.title = say('promoteAdHoc');
       saveBtn.onclick = () => callbacks.onSaveGrouping?.(activeGrouping);
       bar.appendChild(saveBtn);
     }
@@ -102,8 +120,8 @@ export function renderResearchGroupingsBar({
         'button',
         'btn-tiny',
         inSet
-          ? `Remove "${selectedNode.title || selectedNode.id}"`
-          : `+ Add "${selectedNode.title || selectedNode.id}"`,
+          ? say('remove', { title: selectedNode.title || selectedNode.id })
+          : say('add', { title: selectedNode.title || selectedNode.id }),
       );
       memBtn.type = 'button';
       memBtn.onclick = () =>
@@ -115,8 +133,8 @@ export function renderResearchGroupingsBar({
 
     const annInput = mk(doc, 'input', 'tk-tag-input');
     annInput.type = 'text';
-    annInput.placeholder = `Annotate "${activeGrouping.title}"…`;
-    annInput.setAttribute('aria-label', 'Add grouping annotation');
+    annInput.placeholder = say('annotate', { title: activeGrouping.title });
+    annInput.setAttribute('aria-label', say('addGroupingAnnotation'));
     annInput.onkeydown = (ev) => {
       if (ev.key !== 'Enter') return;
       ev.preventDefault();
@@ -127,7 +145,7 @@ export function renderResearchGroupingsBar({
     };
     bar.appendChild(annInput);
 
-    const exitBtn = mk(doc, 'button', 'btn-tiny', 'Exit Grouping');
+    const exitBtn = mk(doc, 'button', 'btn-tiny', say('exitGrouping'));
     exitBtn.type = 'button';
     exitBtn.onclick = () => callbacks.onSelectGrouping?.(null);
     bar.appendChild(exitBtn);

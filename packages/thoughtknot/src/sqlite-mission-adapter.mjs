@@ -10,23 +10,16 @@ import { EnvKeyProvider, createResearchKeyProvider } from './key-ring.mjs';
 import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
+import { parseRevEtag } from './rev-etag.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { sanitizeFts } from './sqlite-vault-helpers.mjs';
 import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
+import { noteSaved } from './who-writes.mjs';
 
 function assertTier2Zone(zone) {
   if (zone !== 'research') {
     throw new Refusal('privacy', `SqliteMissionAdapter is strictly Tier 2 (research); refused zone "${String(zone)}".`);
   }
-}
-
-function parseRevEtag(expectedEtag) {
-  if (!expectedEtag || typeof expectedEtag !== 'string') {
-    throw new Refusal('precondition', 'expectedEtag is required for optimistic concurrency.');
-  }
-  const m = /^rev:(\d+)$/.exec(expectedEtag.trim());
-  if (!m) throw new Refusal('conflict', `Invalid or stale expectedEtag "${expectedEtag}".`);
-  return Number.parseInt(m[1], 10);
 }
 
 function nodeToMissionItem(node, storeName) {
@@ -112,10 +105,12 @@ export class SqliteMissionAdapter {
       },
       { actorKind: resolvedActor, actorId: actorId || resolvedActor, source: reason || 'sqlite_mission' },
     );
+    noteSaved(id, node.rev);
     return { item: nodeToMissionItem(node, store), itemId: node.id, etag: `rev:${node.rev}` };
   }
 
-  async patch({ zone = 'research', store, id, patch, expectedEtag, reason = '', actorKind = 'human', actorId = null }) {
+  async patch({ zone = 'research', store, id, patch, expectedEtag, reason = '', ...by }) {
+    const { actorKind = 'human', actorId = null, isRevStated = false } = by;
     assertTier2Zone(zone);
     if (!isSafeId(store) || !isSafeId(id)) throw new Refusal('schema', `Invalid store/id: ${store}/${id}`);
     const expectedRev = parseRevEtag(expectedEtag);
@@ -135,8 +130,9 @@ export class SqliteMissionAdapter {
         title: String(merged.title || merged.name || existing.title || id),
         content_json: merged,
       },
-      { actorKind: resolvedActor, actorId: actorId || resolvedActor, source: reason || 'sqlite_mission' },
+      { actorKind: resolvedActor, actorId: actorId || resolvedActor, source: reason || 'sqlite_mission', isRevStated },
     );
+    noteSaved(id, updated.rev);
     return { item: nodeToMissionItem(updated, store), itemId: updated.id, etag: `rev:${updated.rev}` };
   }
 

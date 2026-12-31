@@ -75,6 +75,9 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
   bottom, then left to right. Changing it never moves anything on the canvas. Screen readers and Document use it.
 - Every layout keeps the reading order, and treats every kind of object alike.
 
+- **Lines** go between linked items, dashed until the link is checked. They go round items with square corners, and the
+  user can lead one another way by dragging it or from its panel. Linked items that are not on the canvas are offered, and
+  never added by themselves (#3609). An item inside a group or note on the canvas has no line of its own there.
 - The canvas has no edges. It grows on every side, and **See all of it** brings everything into view.
 
 ## Typing
@@ -110,12 +113,15 @@ Roger asked to put a view, a table and the like inside the text. The details are
   check, one Undo takes back all of it, and the assistant never hears of a table that it can't read.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
   belongs to the place, and the values to the original. The views are card, table, board, calendar, schedule, hierarchy,
-  map and chart. Those that need dates or links are offered where there are some. A drawing shows as its lines alone, and
+  pivot, map and chart. Those that need dates, links or numbers are offered where there are some. A photo, sound, video
+  or file shows as itself, and typing one of those words finds it. A note with a filter shows what its filter leaves. A drawing shows as its lines alone, and
   opens in the note that it is in.
 - **Follows** to start with: it shows the newest baseline of the original, and a change made in it changes the original.
   A place can also be **Frozen, with a date**, and then stays at that version until the user presses Update. What a
   decision or a quote uses starts as Frozen. An assistant's words that the user has not kept never show in another note.
   The full rule is in #3457 (Roger agreed it on 31 Dec 2026).
+  Its menu has **Freeze**, and then **Update** and **Follow**. The line of a frozen place also names the dated copy:
+  `[Shown here: table](tk:note/ID?as=table&kept=COPY)`. A place that shows an older version can't be changed there.
 - **Stored as one short line** in the Markdown, a paragraph of its own: `[Shown here: table](tk:note/ID?as=table)`. Its
   words are always the same for a view. Where it is not supported, that line stays as readable text.
 - **Exported** as a plain table, a picture or a link.

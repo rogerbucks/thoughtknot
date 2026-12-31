@@ -22,6 +22,19 @@ import {
 import { formulaShown, formulaTyped } from './note-typed.js';
 import { openFormulaPanel } from './note-formula-panel.js';
 import { barButton } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteFormulaJobs', {
+  putField: 'Put in a field',
+  addUpWhat: 'Add up what is inside',
+  empty: 'it empty',
+  workOutFormula: 'Work it out with a formula',
+  onlyYouCan: 'Only you can change this formula, in ThoughtKnot.',
+  everyNote: '{name}, on every note',
+  total: 'Total of {name}',
+  putSum: 'Put in a sum',
+  notAllRows: 'Not all rows are loaded, so there is no total.',
+});
 
 const MOST_FIELDS = 12;
 /** What the answers of a field can be. A choice is picked from a list, so it can't be worked out. */
@@ -41,8 +54,8 @@ function piecesFor(ctx, nodes, field) {
     all.filter((n) => under.has(n.id)),
   );
   return [
-    ['Put in a field', usable(fieldsFor(ctx, nodes), field).map((f) => `[${f.name}]`)],
-    ['Add up what is inside', summable(inside).map((f) => `SUM(inside [${f.name}])`)],
+    [say('putField'), usable(fieldsFor(ctx, nodes), field).map((f) => `[${f.name}]`)],
+    [say('addUpWhat'), summable(inside).map((f) => `SUM(inside [${f.name}])`)],
   ];
 }
 
@@ -62,7 +75,7 @@ export function openFormula(ctx, { nodeId, fieldId, button }) {
       example: '[Cost] * 3',
       text: waiting ? formulaShown(waiting, local.fields) : hasFormula(node, field) ? textOf(ctx, node, field) : null,
       // What was typed over it, in words.
-      isWaiting: waiting && (inWords(field, rawOf(node, field)) || 'it empty'),
+      isWaiting: waiting && (inWords(field, rawOf(node, field)) || say('empty')),
       pieces: piecesFor(ctx, [node], field),
       try: (typed) => tryFormula(ctx, node, field, typed),
       save: async (typed) => {
@@ -94,7 +107,7 @@ export function formulaButton(ctx, { node, field, leave, anchor }) {
       ctx.local.formulaDrafts.set(draftKey(ctx, node, field), `=${typed.trim().replace(/^=/, '')}`);
     openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: anchor });
   };
-  const b = barButton(ctx.doc, { key: 'cell-formula', label: 'Work it out with a formula', text: '=', run });
+  const b = barButton(ctx.doc, { key: 'cell-formula', label: say('workOutFormula'), text: '=', run });
   b.tabIndex = -1;
   b.dataset.panel = 'formula';
   // The box keeps the focus until the panel takes over, so that nothing is saved in between.
@@ -119,7 +132,7 @@ async function asked(ctx, fn) {
 /** A field that is worked out on every note. Only the user changes it, as with everything about a field. */
 export function openFieldFormula(ctx, { nodes, fieldId, button }) {
   const { local } = ctx;
-  if (!ctx.userApi()) return void ctx.setStatus('Only you can change this formula, in ThoughtKnot.');
+  if (!ctx.userApi()) return void ctx.setStatus(say('onlyYouCan'));
   const job = () => {
     const field = local.fields.find((f) => f.id === fieldId);
     if (!field) return null;
@@ -128,7 +141,7 @@ export function openFieldFormula(ctx, { nodes, fieldId, button }) {
     return {
       key: `${ctx.coreBase()}/every/${field.id}`,
       field,
-      title: `${field.name}, on every note`,
+      title: say('everyNote', { name: field.name }),
       example: '[Cost] * [Quantity]',
       text: formula ? formulaShown(formula, local.fields) : null,
       pieces: piecesFor(ctx, now, field),
@@ -193,13 +206,13 @@ export function openTotalFormula(ctx, { noteId, nodes, col, text, button, set })
   const job = () => ({
     key: `${ctx.coreBase()}/total/${noteId}/${col.id}`,
     field: col,
-    title: `Total of ${col.name}`,
+    title: say('total', { name: col.name }),
     example: 'SUM([Cost]) / COUNT([Cost])',
     text: text && formulaShown(text, ctx.local.fields),
-    pieces: [['Put in a sum', summable(fieldsFor(ctx, nodes)).map((f) => `SUM([${f.name}])`)]],
+    pieces: [[say('putSum'), summable(fieldsFor(ctx, nodes)).map((f) => `SUM([${f.name}])`)]],
     try: (typed) => {
       const out = tryTotal(ctx, nodes, col, typed);
-      return isShort(ctx, noteId) && !out.why ? { why: 'Not all rows are loaded, so there is no total.' } : out;
+      return isShort(ctx, noteId) && !out.why ? { why: say('notAllRows') } : out;
     },
     save: async (typed) => void (await set(formulaTyped(typed, ctx.local.fields))),
     remove: () => set('none'),

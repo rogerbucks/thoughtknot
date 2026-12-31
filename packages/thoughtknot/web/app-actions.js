@@ -15,6 +15,12 @@
 //   run       does it. An action without one is only there to list its keys
 //   press     what its key does, when that is not to open its choices
 //   choices   gives what to choose from, each { value, label }, and `run` gets the value
+import { wordsFor } from './words.js';
+
+const say = wordsFor('appActions', {
+  notPossibleHere: 'That is not possible here.',
+  chooseOneList: 'Choose one of the list first.',
+});
 
 const isWithin = (inner, outer) => outer === 'app' || inner === outer || inner.startsWith(`${outer}.`);
 const canMeet = (a, b) => isWithin(a, b) || isWithin(b, a);
@@ -91,10 +97,9 @@ export function createActionList() {
     async run(id, choice) {
       const action = find(id);
       const state = action?.run ? stateOf(action) : null;
-      if (!state) return 'That is not possible here.';
+      if (!state) return say('notPossibleHere');
       if (state.off) return state.off;
-      if (action.choices && !action.choices().some(({ value }) => value === choice))
-        return 'Choose one of the list first.';
+      if (action.choices && !action.choices().some(({ value }) => value === choice)) return say('chooseOneList');
       await action.run(choice);
       return '';
     },

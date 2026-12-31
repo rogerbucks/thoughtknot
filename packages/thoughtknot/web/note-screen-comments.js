@@ -127,8 +127,8 @@ function writeBox(ctx, { key, label, words = '', isFirst = false, extra = [], se
     if (go.disabled) return;
     go.disabled = true;
     const draft = box.value;
-    local.drafts.delete(kept);
-    if (await send(draft.trim())) return;
+    local.drafts.take(kept);
+    if (await send(draft.trim())) return void local.drafts.sent(kept);
     local.drafts.set(kept, draft);
     fill(ctx);
   };
@@ -418,7 +418,7 @@ export function commentOnChosen(ctx) {
 
 export function bindComments(ctx) {
   const { local } = ctx;
-  Object.assign(local, { comments: [], commenting: null, drafts: new Map(), sending: new Map() });
+  Object.assign(local, { comments: [], commenting: null, sending: new Map() });
   ctx.canComment = (node) => canComment(ctx, node);
   ctx.settleComment = (id) => save(ctx, `/${id}`, { method: 'PATCH', body: { is_open: false } });
   ctx.showComment = (one) => showComment(ctx, one);

@@ -5,6 +5,8 @@ import { mk } from './note-screen-menus.js';
 import { effectsIn, endOf, lengthOf } from './note-timeline-data.js';
 import { clock, describeLook, nameOfEffect } from './note-timeline-fx.js';
 import { choose, titleOf } from './note-timeline-ink.js';
+import { heardFor } from './note-timeline-sound.js';
+import { setSound } from './note-timeline-sounds.js';
 
 const LEAST = 10_000;
 const STEPS = [500, 1000, 2000, 5000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000];
@@ -23,7 +25,11 @@ export function spanOf(data) {
 const percent = (ms, span) => `${Number(((ms / span) * 100).toFixed(3))}%`;
 
 /** Every time that a drag holds on to: moments, and where effects start and end. */
-const stopsOf = ({ cues, moments }) => [...moments.map((m) => m.at), ...cues.flatMap((c) => [c.at_ms, endOf(c)])];
+const stopsOf = ({ cues, moments, sounds = [] }) => [
+  ...moments.map((m) => m.at),
+  ...cues.flatMap((c) => [c.at_ms, endOf(c)]),
+  ...sounds.map((one) => one.at),
+];
 
 /** The nearest of those times when it is close, and otherwise the time to a twentieth of a second. */
 export function snapTime(data, ms, span, without = []) {
@@ -316,6 +322,38 @@ function renderItem(ctx, tl, { id, effects, span }) {
   return row;
 }
 
+function renderSoundRow(ctx, tl, sound, span) {
+  const { doc } = ctx;
+  const row = mk(doc, 'div', 'tk-tl-item is-sound');
+  const line = mk(doc, 'div', 'tk-tl-line');
+  line.style.height = `${LANE}px`;
+  const bar = mk(doc, 'button', `tk-tl-effect${sound.isOff ? ' is-off' : ''}`);
+  bar.type = 'button';
+  bar.dataset.k = `tl-s-${sound.id}`;
+  bar.dataset.effect = sound.kind;
+  bar.append(mk(doc, 'span', '', sound.name));
+  const end = sound.at + heardFor(sound);
+  bar.setAttribute('aria-label', `Sound ${sound.name}, ${clock(sound.at)} to ${clock(end)}`);
+  bar.title = `${sound.name}. Drag to move it`;
+  Object.assign(bar.style, { left: percent(sound.at, span), top: '3px' });
+  // On clicks it can run on past the end of the ruler.
+  bar.style.width = percent(Math.min(heardFor(sound), Math.max(0, span - sound.at)), span);
+  movable(ctx, tl, bar, {
+    at: sound.at,
+    room: { least: -sound.at, most: Infinity },
+    save: (by) => setSound(tl, sound.id, ({ at }) => ({ at: Math.max(0, at + by) })),
+    press: () => {
+      tl.jump(sound.at);
+      tl.openSound = sound.id;
+      ctx.screen.fill.sounds();
+      ctx.screen.panels.open('sounds', bar);
+    },
+  });
+  line.append(bar);
+  row.append(mk(doc, 'span', 'tk-tl-name', sound.name), line);
+  return row;
+}
+
 /** The ruler, and in Details the rows under it, with one playhead through all of them. */
 export function renderRows(ctx, tl) {
   const { doc } = ctx;
@@ -327,7 +365,8 @@ export function renderRows(ctx, tl) {
     for (const id of targetsOf(ctx, effects)) {
       box.append(renderItem(ctx, tl, { id, effects: effects.filter((e) => e.target === id), span }));
     }
-    if (effects.length === 0) box.append(mk(doc, 'p', 'tk-tl-hint', 'Nothing happens yet.'));
+    for (const sound of tl.data.sounds) box.append(renderSoundRow(ctx, tl, sound, span));
+    if (effects.length + tl.data.sounds.length === 0) box.append(mk(doc, 'p', 'tk-tl-hint', 'Nothing happens yet.'));
   }
   const rail = mk(doc, 'div', 'tk-tl-rail');
   tl.head = mk(doc, 'div', 'tk-tl-playhead');

@@ -2,11 +2,30 @@
 
 import { canHoldItems, renderUnsaved } from './note-page.js';
 import { renderChips } from './note-rules-panel.js';
+import { linesAway } from './note-screen-lines-away.js';
 import { lostMarks } from './note-screen-highlights.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { layoutName } from './note-screen-panels.js';
 import { picturesElsewhere } from './note-screen-pictures.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('noteScreenSubline', {
+  notShown: {
+    one: '{count} item of this note can’t be shown: there are more notes than this screen can load.',
+    other: '{count} items of this note can’t be shown: there are more notes than this screen can load.',
+  },
+  someNotShown: 'Some items can’t be shown: there are more notes than this screen can load.',
+  showing: 'Showing {shown} of {count}',
+  filter: 'Filter on',
+  clearFilter: 'Clear the filter',
+  clear: 'Clear',
+  shownNow: 'Shown as {layout} on this device',
+  keepView: 'Keep this view',
+  keep: 'Keep it',
+  goBackSaved: 'Go back to the saved view',
+  undo: 'Undo',
+});
 
 /** Says that items are missing here, because there are more notes than the screen can load. */
 export function notLoaded({ doc, local }, note) {
@@ -15,13 +34,8 @@ export function notLoaded({ doc, local }, note) {
   const gone = local.placements.filter((p) => !p.deleted_at && p.parent_id === note.id && !here.has(p.child_id)).length;
   const isList = note._virtual || isMirroredTopicNode(note);
   if (gone === 0 && !isList && !local.isCut.placements) return [];
-  const what = gone > 0 ? `${gone} ${gone === 1 ? 'item' : 'items'} of this note` : 'Some items';
-  const line = mk(
-    doc,
-    'span',
-    'tk-note-cut',
-    `${what} can’t be shown: there are more notes than this screen can load.`,
-  );
+  const what = gone > 0 ? words('notShown', { count: gone }) : words('someNotShown');
+  const line = mk(doc, 'span', 'tk-note-cut', what);
   line.setAttribute('role', 'status');
   return [line];
 }
@@ -37,28 +51,33 @@ export function renderSubline(ctx, view) {
     ...renderUnsaved(ctx),
     ...lostMarks(ctx, activeNode),
     ...picturesElsewhere(ctx, view, layoutName),
+    ...linesAway(ctx, view),
   ];
   if (shown?.active) {
     const f = shown.filter || {};
     const tags = (f.tags || []).map((t) => `#${t}`).join(' ');
     // A plain note holds nothing to count, but a tag pressed on it still sets the filter, so say that it is on.
-    const what = canHoldItems(activeNode) ? `Showing ${shown.visibleCount} of ${shown.totalCount}` : 'Filter on';
+    const what = canHoldItems(activeNode)
+      ? words('showing', { shown: shown.visibleCount, count: shown.totalCount })
+      : words('filter');
     const text = [what, view.areaName, tags].filter(Boolean).join(' · ');
     parts.push(mk(doc, 'span', 'tk-note-filter', text));
     if (shown.canClear !== false) {
-      parts.push(barButton(doc, { key: 'clear-filter', label: 'Clear the filter', text: 'Clear', run: onClearFilter }));
+      parts.push(
+        barButton(doc, { key: 'clear-filter', label: words('clearFilter'), text: words('clear'), run: onClearFilter }),
+      );
     }
   }
   if (eff.isOverridden) {
-    parts.push(mk(doc, 'span', 'tk-note-changed', `Shown as ${layoutName(eff.layout_mode)} on this device`));
+    parts.push(mk(doc, 'span', 'tk-note-changed', words('shownNow', { layout: layoutName(eff.layout_mode) })));
     if (!activeNode._virtual) {
-      parts.push(barButton(doc, { key: 'keep-view', label: 'Keep this view', text: 'Keep it', run: onKeepView }));
+      parts.push(barButton(doc, { key: 'keep-view', label: words('keepView'), text: words('keep'), run: onKeepView }));
     }
     parts.push(
       barButton(doc, {
         key: 'reset-view',
-        label: 'Go back to the saved view',
-        text: 'Undo',
+        label: words('goBackSaved'),
+        text: words('undo'),
         run: () => ctx.setOverride(null),
       }),
     );

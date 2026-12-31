@@ -3,6 +3,7 @@
 // of their own, so changing them takes no check off.
 
 import { takesIn } from './ink-effect.js';
+import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
 
 const OWNER = 'app:timeline';
@@ -65,23 +66,70 @@ function tidy({ unit, moments, starts }) {
   };
 }
 
+/** The kinds of sound. Music gets softer while someone speaks. */
+export const SOUND_KINDS = Object.freeze(['music', 'speech', 'sound']);
+
+/**
+ * The sounds of a timeline. Each has a track of its own for the file, and how it is played is kept with the moments.
+ * One whose file was deleted for good stays in the list, so that the user can see it and take it off.
+ */
+function soundsOf(tracks, deltas) {
+  const kept = deltas.sounds && typeof deltas.sounds === 'object' ? deltas.sounds : {};
+  return tracks
+    .filter((track) => track.audio_node_id || Object.hasOwn(kept, track.id))
+    .map((track) => {
+      const how = kept[track.id] ?? {};
+      const long = track.duration_ms;
+      const from = isTime(how.from) && how.from < long ? how.from : 0;
+      return {
+        id: track.id,
+        rev: track.rev,
+        name: track.name,
+        nodeId: track.audio_node_id ?? null,
+        long,
+        at: isTime(how.at) ? how.at : 0,
+        from,
+        to: isTime(how.to) && how.to > from ? Math.min(how.to, long) : long,
+        volume: isTime(how.volume) ? Math.min(1, how.volume) : 1,
+        isOff: how.isOff === true,
+        kind: SOUND_KINDS.includes(how.kind) ? how.kind : 'sound',
+        words: typeof how.words === 'string' ? how.words : '',
+      };
+    })
+    .sort((a, b) => a.at - b.at);
+}
+
+/** What to save for one sound. What a newer app keeps about it stays. */
+export const withSound = (now, id, patch) => ({
+  sounds: { ...now?.deltas.sounds, [id]: { ...now?.deltas.sounds?.[id], ...patch } },
+});
+
+/** The same without one sound. */
+export const withoutSound = (now, id) => ({
+  sounds: Object.fromEntries(Object.entries(now.deltas.sounds ?? {}).filter(([key]) => key !== id)),
+});
+
 const triedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
 /** The timeline of a note, or null when it has none. A sound has a track of its own (#3345), and that isn't it. `row` is where its moments are kept, if it has any. */
 export function timelineOf(ctx, id) {
   const { local } = ctx;
   const tried = local.triedTimelines.get(triedKey(ctx, id));
-  if (tried) return tried.track ? { ...tried, ...tidy(tried.deltas) } : null;
-  const track = local.timelines.find((t) => t.container_id === id && !t.audio_node_id);
-  if (!track) return null;
+  if (tried)
+    return tried.track ? { ...tried, ...tidy(tried.deltas), sounds: soundsOf(tried.tracks, tried.deltas) } : null;
   const row = local.timelineSets.find((r) => r.target_container_id === id) ?? null;
+  const deltas = parse(row?.deltas_json);
+  const tracks = local.timelines.filter((t) => t.container_id === id);
+  // The track of a sound stays one when its file was deleted for good.
+  const track = tracks.find((t) => !t.audio_node_id && !Object.hasOwn(deltas.sounds ?? {}, t.id));
+  if (!track) return null;
   const cues = local.timelineCues.filter((c) => c.track_id === track.id);
-  return { track, cues, row, deltas: parse(row?.deltas_json), ...tidy(parse(row?.deltas_json)) };
+  return { track, tracks, cues, row, deltas, ...tidy(deltas), sounds: soundsOf(tracks, deltas) };
 }
 
 /** Changes the copy that an assistant's window has. It is never saved, because the note is the user's. */
-function tryChange(ctx, id, now, { add, remove, cues = {}, set }) {
-  const at = now ?? { track: null, cues: [], deltas: {} };
+function tryChange(ctx, id, now, { add, remove, cues = {}, set, tracks = {} }) {
+  const at = now ?? { track: null, tracks: [], cues: [], deltas: {} };
   const track = add ? { id: add.id, container_id: id, name: add.name } : at.track;
   const gone = new Set((cues.delete ?? []).map((one) => one.id));
   const patches = new Map((cues.update ?? []).map((one) => [one.id, one.patch]));
@@ -91,6 +139,10 @@ function tryChange(ctx, id, now, { add, remove, cues = {}, set }) {
   const made = (cues.create ?? []).map((cue) => ({ easing: 'ease-in-out', ...cue, id: newId('cue'), rev: 1 }));
   ctx.local.triedTimelines.set(triedKey(ctx, id), {
     track: remove ? null : track,
+    tracks: [
+      ...at.tracks.filter((one) => !tracks.remove?.includes(one.id)),
+      ...(tracks.add ?? []).map((one) => ({ ...one, container_id: id, rev: 1 })),
+    ],
     cues: remove ? [] : [...kept, ...made],
     deltas: { ...at.deltas, ...set },
     row: null,
@@ -110,9 +162,14 @@ async function save(ctx, id, change) {
     tryChange(ctx, id, now, what);
     return true;
   }
-  const { add, remove, cues, set } = what;
+  const { add, remove, cues, set, tracks = {} } = what;
   const base = ctx.coreBase();
   if (add) await user(`${base}/timelines`, { method: 'POST', body: { ...add, container_id: id } });
+  const drop = (track) => user(`${base}/timelines/${encodeURIComponent(track)}`, { method: 'DELETE', body: {} });
+  for (const one of tracks.add ?? []) {
+    await user(`${base}/timelines`, { method: 'POST', body: { ...one, container_id: id } });
+  }
+  for (const one of tracks.remove ?? []) await drop(one);
   if (cues) await user(`${base}/timeline-cues/change`, { method: 'POST', body: cues });
   const row = now?.row ?? ctx.local.timelineSets.find((r) => r.target_container_id === id);
   const at = `${base}/view-overrides`;
@@ -126,7 +183,7 @@ async function save(ctx, id, change) {
     await user(at, { method: 'POST', body: { target_container_id: id, ...kept } });
   }
   if (remove) {
-    await user(`${base}/timelines/${encodeURIComponent(now.track.id)}`, { method: 'DELETE', body: {} });
+    for (const one of [now.track, ...now.sounds]) await drop(one.id);
     if (row) await user(`${at}/${encodeURIComponent(row.id)}`, { method: 'DELETE', body: {} });
   }
   await ctx.loadStage();
@@ -173,5 +230,14 @@ export function effectsIn(cues) {
 /** When a change of look is complete. */
 export const endOf = (cue) => cue.at_ms + takesIn(cue, cue.props ?? parseCueProps(cue.props_json));
 
-/** When a timeline ends: with its last effect, or its last moment. */
-export const lengthOf = ({ cues, moments }) => Math.max(0, ...cues.map(endOf), ...moments.map((m) => m.at));
+/** On clicks a sound runs on by itself, so only its start counts. That takes a moment, or nothing would play one at 0. */
+const BEGINS = 100;
+
+/** When a timeline ends: with its last effect, moment or sound. */
+export const lengthOf = ({ cues, moments, sounds = [], unit }) =>
+  Math.max(
+    0,
+    ...cues.map(endOf),
+    ...moments.map((m) => m.at),
+    ...sounds.filter((one) => !one.isOff).map((one) => one.at + (unit === 'click' ? BEGINS : heardFor(one))),
+  );

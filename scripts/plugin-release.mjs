@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backupVault } from './plugin-backup.mjs';
+import { checkInstalled } from './plugin-check.mjs';
 import { findShip } from './ships.mjs';
 import { canOpenAfter, exportCommit, findStepBetween, formatsIn } from './plugin-formats.mjs';
 import { moveScratchVault, settleInterruptedMove } from './plugin-vault-move.mjs';
@@ -133,6 +134,33 @@ export function managesServices({ releasesDir, noRestart = false }, platform = p
   return platform === 'darwin' && !noRestart && path.resolve(releasesDir) === DEFAULT_RELEASES_DIR;
 }
 
+/** Null when it is unclear, so that the check looks at no vault rather than the wrong one. */
+function liveVault(ctx) {
+  try {
+    return serviceVault(ctx);
+  } catch {
+    return null;
+  }
+}
+
+/** A folder without numbered formats is not a release, so nothing is known against it. */
+function canGoBackTo(folder, newerDir) {
+  const formats = formatsIn(folder);
+  return !formats.latest || canOpenAfter(formats, formatsIn(newerDir));
+}
+
+/** The jobs can run from another folder than `current`, such as an older checkout, and they have to work again too. */
+function assertWayBack(ctx, targetDir) {
+  const stuck = inspectServices(ctx).find(({ on, runsFrom }) => on && runsFrom && !canGoBackTo(runsFrom, targetDir));
+  if (!stuck) return;
+  throw new Error(
+    `${stuck.label} runs from ${stuck.runsFrom}, which could not open the vault after this update. Nothing was installed. To install it anyway, add --no-way-back: going back then means restoring the backup that the install makes.`,
+  );
+}
+
+/** The jobs that a failed install left off, so that the next one starts them again. */
+const stoppedFile = (releasesDir) => path.join(releasesDir, 'stopped-jobs.json');
+
 /** Backs up the vault, then moves the services. `backupWith` is the newer release, which can read the live vault. */
 function switchServices(opts, targetDir, backupWith) {
   if (opts.moveServices) return opts.moveServices(targetDir);
@@ -150,12 +178,20 @@ function switchServices(opts, targetDir, backupWith) {
       }
     );
   };
+  const releasesDir = path.resolve(opts.releasesDir);
   try {
+    if (!opts.noRestart && !opts.noWayBack && !opts.vaultRestored) assertWayBack(ctx, targetDir);
     // Read before anything stops, so an unclear vault changes nothing.
     if (!opts.noBackup && !opts.vaultRestored) vaultRoot = serviceVault(ctx);
     const switched = opts.noRestart
       ? { services: [], backup: backup() }
-      : moveServices(targetDir, ctx, backup, { evenOff: opts.vaultRestored });
+      : moveServices(targetDir, ctx, backup, {
+          evenOff: opts.vaultRestored,
+          wake: readJsonOpt(stoppedFile(releasesDir))?.jobs ?? [],
+          check: (at) => checkInstalled(targetDir, { vaultRoot: liveVault(ctx), at, env: opts.env }),
+          canGoBack: (folder) => canGoBackTo(folder, targetDir),
+        });
+    if (!opts.noRestart) fs.rmSync(stoppedFile(releasesDir), { force: true });
     return { ...switched, settled };
   } catch (err) {
     if (settled) err.message = `${settled} ${err.message}`;
@@ -249,6 +285,15 @@ function vaultFormats(releasesDir, dir) {
   return seen?.latest > here.latest && Array.isArray(seen.migrations) ? seen : here;
 }
 
+/** Makes this release `current`, and the one before it `previous`. Returns the one before. */
+function makeCurrent(releasesDir, finalDir) {
+  const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
+  const before = readLinkTarget(currentLink);
+  if (before && before !== finalDir && fs.existsSync(before)) atomicSymlink(previousLink, before);
+  atomicSymlink(currentLink, finalDir);
+  return before;
+}
+
 function installOne(opts) {
   const sourceDir = path.resolve(opts.sourceDir);
   const releasesDir = path.resolve(opts.releasesDir);
@@ -289,21 +334,26 @@ function installOne(opts) {
     formatsBefore = readJsonOpt(formatsFile(releasesDir));
     fs.writeFileSync(formatsFile(releasesDir), JSON.stringify(vaultFormats(releasesDir, finalDir)) + '\n', 'utf8');
     // Services first: if they cannot run this release, `current` stays on the old one.
-    const { services, backup, settled } = switchServices(opts, finalDir, finalDir);
+    const { services, backup, settled, checked } = switchServices(opts, finalDir, finalDir);
     formatsBefore = undefined;
     unused = null;
-    const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
-    const prevTarget = readLinkTarget(currentLink);
-    if (prevTarget && prevTarget !== finalDir && fs.existsSync(prevTarget)) atomicSymlink(previousLink, prevTarget);
-    atomicSymlink(currentLink, finalDir);
+    const prevTarget = makeCurrent(releasesDir, finalDir);
     result = buildSwitchResult('install', releasesDir, finalDir, prevTarget, {
       depsMode,
       release,
       services,
       backup,
       settled,
+      checked,
     });
   } catch (err) {
+    // Going back starts from `previous`, once the backup is restored.
+    if (err.stopped) {
+      const before = makeCurrent(releasesDir, finalDir);
+      if (!before)
+        err.message += ' There is no earlier release, so step 3 there can’t run: install a fixed version instead.';
+      fs.writeFileSync(stoppedFile(releasesDir), `${JSON.stringify({ jobs: err.stopped })}\n`, 'utf8');
+    }
     if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });
     // No job had started the new release, so the vault is as it was.
     if (formatsBefore !== undefined && !err.releaseStarted) {
@@ -341,10 +391,10 @@ export function runRollback(opts) {
       `${path.basename(prevTarget)} cannot open the vault since a newer release updated it, so nothing was changed. To go back, see "Going back after a format change" in packages/thoughtknot/README.md.`,
     );
   }
-  const { services, backup, settled } = switchServices(opts, prevTarget, newer);
+  const { services, backup, settled, checked } = switchServices(opts, prevTarget, newer);
   atomicSymlink(currentLink, prevTarget);
   if (currTarget && currTarget !== prevTarget && fs.existsSync(currTarget)) atomicSymlink(previousLink, currTarget);
-  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services, backup, settled });
+  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services, backup, settled, checked });
 }
 
 export function runStatus(opts) {
@@ -457,6 +507,11 @@ function formatServices(r) {
   return ` Services: ${words.join(', ')}.`;
 }
 
+function formatCheck({ checked }) {
+  const words = { web: 'the app answers', vault: 'your vault opens and can be read' };
+  return checked?.length ? ` Health check passed: ${checked.map((one) => words[one]).join(', and ')}.` : '';
+}
+
 export function formatSummary(r) {
   if (r.action === 'install') {
     return `Installed ${r.releaseId} (v${r.release.version}, deps: ${r.depsMode}). Daily plugin: ${r.dailyPluginPath}`;
@@ -503,7 +558,12 @@ function main(argv = process.argv.slice(2)) {
     }
     if (cmd === 'install') assertNamed(opts);
     const result = handlers[cmd](opts);
-    const summary = formatSummary(result) + formatBackup(result) + formatServices(result) + formatVaultMove(result);
+    const summary =
+      formatSummary(result) +
+      formatCheck(result) +
+      formatBackup(result) +
+      formatServices(result) +
+      formatVaultMove(result);
     if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     else if (!opts.quiet) {
       process.stdout.write(`${summary}\n`);

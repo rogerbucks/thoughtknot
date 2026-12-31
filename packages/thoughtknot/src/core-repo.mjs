@@ -38,6 +38,7 @@ import { keepPlaces } from './core-repo-places.mjs';
 import { partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
+import { keepClashes, onTopOf } from './core-repo-several.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -189,10 +190,11 @@ export class CoreRepository {
     const ctx = this._ctx(rawCtx);
     const existing = this.getNode(id);
     if (!existing) throw new Refusal('not_found', `Node not found: ${id}`);
-    if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on nodes/${id}.`);
+    const isBehind = existing.rev !== expectedRev;
+    const late = isBehind ? onTopOf(this.studioDb.db, existing, expectedRev, patch || {}, ctx) : null;
 
     const updates = {};
-    for (const [k, v] of Object.entries(patch || {})) {
+    for (const [k, v] of Object.entries(late?.patch ?? (patch || {}))) {
       if (!NODE_EDITABLE.has(k)) throw new Refusal('schema', `Field "${k}" is not editable on nodes.`);
       updates[k] = ['content_json', 'properties_json', 'representations', 'inspector_hint'].includes(k)
         ? toJsonStr(v, k === 'inspector_hint' ? null : '{}')
@@ -251,7 +253,7 @@ export class CoreRepository {
         .prepare(
           `UPDATE nodes SET ${setCols.map((c) => `${c} = ?`).join(', ')}, rev = rev + 1 WHERE id = ? AND rev = ? AND deleted_at IS NULL`,
         )
-        .run(...setCols.map((c) => next[c]), id, expectedRev);
+        .run(...setCols.map((c) => next[c]), id, existing.rev);
       if (info.changes === 0) throw new Refusal('conflict', `Revision mismatch on nodes/${id}.`);
       logRevision(db, {
         txId: ctx.txId,
@@ -272,6 +274,7 @@ export class CoreRepository {
         coalesceWindowMs: isOfficial ? 0 : ctx.coalesceWindowMs,
         fromRev: ctx.isRevStated ? expectedRev : null,
       });
+      if (late) keepClashes(db, next, { from: expectedRev, clashes: late.clashes, ctx });
       followPlans(this, db, { before: existing, after: next }, ctx);
       if (differsInTicksOnly(existing.content_json, next.content_json))
         keepPlaces(db, { before: existing, after: next }, this.privacyTier, ctx);

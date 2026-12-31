@@ -37,7 +37,8 @@
 
 .tk-embed-title {
   flex: 1 1 0;
-  min-width: 0;
+  /* The date of a frozen place goes to the next line before the title is squeezed. */
+  min-width: 50%;
   font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -127,6 +128,11 @@
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The totals of a table that can't be changed are words, and not buttons. */
+.tk-embed-box.is-fixed tfoot td {
+  vertical-align: middle;
 }
 
 /* The list that opens on "/" while words are typed. */

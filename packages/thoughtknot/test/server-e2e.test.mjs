@@ -240,6 +240,16 @@ test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind Http
     const studioHtml = await dispatch(server, { url: '/app' });
     assert.equal(studioHtml.status, 200);
     assert.match(studioHtml.text, /r\.status === 403 && data\.code === 'auth' && _retryDepth < 1/);
+
+    // 11. The browser runs only the scripts that /app is built from. Each one is named by its hash (#3606).
+    const [scripts] = /script-src [^;]+/.exec(studioHtml.headers['content-security-policy']);
+    assert.doesNotMatch(scripts, /unsafe/);
+    const tags = studioHtml.text.match(/<script\b/gi).length;
+    assert.ok(tags > 10);
+    assert.equal(scripts.match(/'sha256-/g).length, tags, 'a <script> with attributes has no hash');
+    const [head, ...parts] = studioHtml.text.split('<script>');
+    const page = [head, ...parts.map((part) => part.slice(part.indexOf('</script>')))].join('');
+    assert.doesNotMatch(page, /<[^>]+\son[a-z]+\s*=/i);
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });

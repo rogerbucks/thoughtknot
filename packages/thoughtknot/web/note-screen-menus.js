@@ -44,12 +44,15 @@ const ICONS = Object.freeze({
   steps: 'M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.5c0-2 3-2 3 0 0 1-3 2.5-3 3.5h3',
   group: 'M4 5h16M8 10.5h12M8 15h12M8 19.5h12',
   play: 'M7 5l12 7-12 7z',
+  sound:
+    'M9 17V6l10-2v11M9 17a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 9 17zM19 15a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 19 15z',
   present: 'M4 5h16v11H4zM12 16v4M8 20h8M10 8l5 2.5-5 2.5z',
   restart: 'M5 12a7 7 0 1 0 2.5-5.4L5 9M5 4v5h5',
   pause: 'M8 5v14M16 5v14',
   style:
     'M12 4a8 8 0 1 0 0 16c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a2.6 2.6 0 0 0 2-2.6C20 7.6 16.4 4 12 4zM8 11h.01M10.5 7.8h.01M14.5 8h.01',
   painter: 'M5 4h12v5H5zM17 6h3v6h-8v3M10.5 15h3v5h-3z',
+  bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
   tidy: 'M4 20L15 9M13 7l4 4M18 3v4M16 5h4M19 13v3M17.5 14.5h3M8 4v3M6.5 5.5h3',
   split: 'M4 6h5v12H4zM15 6h5v12h-5zM12 3v3M12 10.5v3M12 18v3',
   join: 'M4 4h10v10H4zM10 10h10v10H10z',
@@ -108,7 +111,8 @@ export function withKeys(button, keys, shown = keys) {
 
 /** Lets the user change a title where it stands. Enter, Escape and leaving it save. An empty one goes back.
  * `save` also gets what was saved from here before, if anything. */
-export function editTitle(title, saved, save) {
+/** `onType` hears what stands there after each change, and null when the title is left as it was. */
+export function editTitle(title, saved, save, onType = null) {
   let again;
   title.contentEditable = 'plaintext-only';
   title.spellcheck = true;
@@ -121,6 +125,7 @@ export function editTitle(title, saved, save) {
   };
   title.oninput = () => {
     title.dataset.typed = 'yes';
+    onType?.(String(title.textContent || '').trim() || null);
   };
   title.onblur = () => {
     const next = String(title.textContent || '').trim();
@@ -128,7 +133,10 @@ export function editTitle(title, saved, save) {
     title.dataset.typed = isNew ? 'saves' : '';
     // Pressed again before the screen is drawn, it starts from what it says now.
     if (isNew) [saved, again] = [next, next, save(next, again)];
-    else title.textContent = saved;
+    else {
+      title.textContent = saved;
+      onType?.(null);
+    }
   };
 }
 

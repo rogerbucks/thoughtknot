@@ -10,9 +10,10 @@ import { renderEdit } from './note-timeline-edit.js';
 import { clock } from './note-timeline-fx.js';
 import { keepInSight, pickedDrawing, titleOf } from './note-timeline-ink.js';
 import { showLooks } from './note-timeline-look.js';
-import { endPress, showPress } from './note-timeline-press.js';
+import { endPress, liftButtons, showPress } from './note-timeline-press.js';
 import { moveHeads, renderRows, spanOf } from './note-timeline-rows.js';
 import { fillSettings } from './note-timeline-settings.js';
+import { bindSounds } from './note-timeline-sounds.js';
 import { TimelinePlayer } from './timeline-engine.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -75,6 +76,7 @@ function createTimeline(ctx) {
   tl.timeWords = (ms) => timeWords(tl.data, ms);
   tl.chosenItem = () => chosenItem(ctx);
   tl.redraw = () => drawPanel(ctx);
+  tl.sounds = bindSounds(ctx, tl);
 
   const paint = () => {
     const how = ctx.show?.how;
@@ -115,6 +117,7 @@ function createTimeline(ctx) {
   let wasPlaying = false;
   player.subscribe(() => {
     paint();
+    if (tl.data) tl.sounds.follow({ playing: player.playing, ms: tl.now(), speed: player.speed });
     // It has stopped already when it tells of the moment that it stops at.
     if ((player.playing || wasPlaying) && tl.data && !ctx.show?.isOn()) {
       const moment = lastMoment(tl.data.moments, tl.now());
@@ -129,7 +132,15 @@ function createTimeline(ctx) {
   });
 
   tl.halt = () => {
+    tl.sounds.hold(tl.now());
     if (player.playing) player.pause();
+  };
+  /** Goes on to a later time at once. What is heard runs on, and what would have begun on the way begins. */
+  tl.skipTo = (ms) => {
+    const from = tl.now();
+    if (player.playing) player.pause();
+    player.seek(ms);
+    tl.sounds.reach(from, ms);
   };
   /** Goes to a time and stays there. */
   tl.jump = (ms, { see = null } = {}) => {
@@ -143,13 +154,18 @@ function createTimeline(ctx) {
     if (!tl.data) return;
     const end = until ?? lengthOf(tl.data);
     if (end <= 0) return void ctx.setStatus('Nothing happens yet. Choose an item, then what it does.');
-    if (tl.now() >= end - 1) player.seek(0);
+    if (tl.now() >= end - 1) {
+      // Also a sound that is still running on after the end begins again.
+      tl.sounds.hush();
+      player.seek(0);
+    }
     player.isCalm = isCalm(ctx);
     player.stops = until === null && tl.data.unit === 'click' ? tl.data.moments.map((m) => m.at) : [];
     player.until = end;
+    tl.sounds.prime();
     player.play();
   };
-  tl.toggle = () => (player.playing ? player.pause() : tl.play());
+  tl.toggle = () => (player.playing ? tl.halt() : tl.play());
   /** The moment before or after this time. */
   tl.step = (by) => {
     const { moments } = tl.data;
@@ -211,6 +227,7 @@ function renderHead(ctx, tl) {
   const button = (props) => barButton(doc, props);
   const isPlaying = tl.player.playing;
   const time = mk(doc, 'span', 'tk-tl-time', timeWords(tl.data, tl.now()));
+  const sounds = panelButton(screen, doc, 'tl-sounds', 'sounds', { label: 'Sounds', text: 'Sound', iconName: 'sound' });
   const gear = panelButton(screen, doc, 'tl-set', 'timeline', { label: 'Timeline settings', iconName: 'options' });
   head.append(
     button({ key: 'tl-back', label: 'Moment before', iconName: 'back', cls: 'tk-tl-wide', run: () => tl.step(-1) }),
@@ -230,6 +247,7 @@ function renderHead(ctx, tl) {
       iconName: 'add',
       run: () => tl.addMoment(),
     }),
+    sounds,
     mk(doc, 'span', 'tk-tl-gap'),
     gear,
     button({
@@ -263,21 +281,6 @@ function renderClosed(ctx, tl) {
   return bar;
 }
 
-/** Keeps the round buttons above the panel. */
-function liftButtons({ ui, hostEl }) {
-  const bottomOf = (el) => el.getBoundingClientRect?.().bottom ?? 0;
-  const lift = () => {
-    hostEl.style.setProperty?.('--tk-foot', `${ui.timelineHost.offsetHeight || 0}px`);
-    // On a phone there is a row of buttons under it.
-    const under = ui.timelineHost.offsetHeight ? bottomOf(hostEl) - bottomOf(ui.timelineHost) : 0;
-    hostEl.style.setProperty?.('--tl-under', `${Math.max(0, Math.round(under))}px`);
-  };
-  lift();
-  if (ui.timelineSize || typeof ResizeObserver !== 'function') return;
-  ui.timelineSize = new ResizeObserver(lift);
-  for (const el of [ui.timelineHost, ui.phoneBar, hostEl]) if (el) ui.timelineSize.observe(el);
-}
-
 function drawPanel(ctx) {
   const { doc, ui, hostEl, local, screen, timeline: tl } = ctx;
   // What is being dragged stays the same element until it is let go.
@@ -286,8 +289,9 @@ function drawPanel(ctx) {
   if (ctx.show?.isOn()) return;
   const host = ui.timelineHost;
   host.hidden = !tl.data;
-  const old = host.querySelector?.('.tk-tl-rows');
-  const top = old?.scrollTop ?? 0;
+  // With large text the whole panel scrolls, and otherwise the rows.
+  const scrolls = ['.tk-tl', '.tk-tl-rows'];
+  const tops = scrolls.map((at) => host.querySelector?.(at)?.scrollTop ?? 0);
   keepFocus(doc, hostEl, () => {
     tl.isDrawing = true;
     host.textContent = '';
@@ -299,8 +303,12 @@ function drawPanel(ctx) {
     const rows = renderRows(ctx, tl);
     panel.append(renderHead(ctx, tl), renderEdit(ctx, tl), rows);
     host.append(panel);
-    rows.scrollTop = top;
     moveHeads(ctx, tl);
+  });
+  // After the focus is back, because that scrolls too.
+  scrolls.forEach((at, i) => {
+    const el = host.querySelector?.(at);
+    if (el) el.scrollTop = tops[i];
   });
   if (screen.panels.current() === 'timeline') fillSettings(ctx, tl);
   liftButtons(ctx);
@@ -310,6 +318,8 @@ function drawPanel(ctx) {
 export function openTimeline(ctx, isOpen) {
   const { local, timeline: tl } = ctx;
   tl.halt();
+  tl.sounds.hush();
+  if (!isOpen) tl.recording?.keep();
   endPress(ctx);
   local.timelineOpen = isOpen;
   Object.assign(tl, { picked: null, chosen: local.selectedNodeId });
@@ -330,6 +340,8 @@ export function showTimeline(ctx, note, canHold) {
   const { local, timeline: tl } = ctx;
   if (tl.noteId !== note.id) {
     tl.halt();
+    tl.sounds.hush();
+    tl.recording?.keep();
     endPress(ctx);
     // The timeline of another note starts at its own beginning, and closed.
     if (tl.noteId) local.timelineOpen = false;
@@ -339,6 +351,7 @@ export function showTimeline(ctx, note, canHold) {
   tl.data = note._virtual || !canHold ? null : timelineOf(ctx, note.id);
   // It can be undone while it plays, and then there is no end to stop at.
   if (!tl.data) tl.halt();
+  tl.sounds.show(tl.data);
   tl.player.cues = tl.data?.cues ?? [];
   // The playhead can go past the end, because that is where the next effect may have to be.
   tl.player.lengthMs = tl.data ? spanOf(tl.data) : 0;

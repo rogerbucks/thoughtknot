@@ -5,6 +5,7 @@
 import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
+import { readLinks } from './canvas-links.js';
 import { readRoles, readTheme } from './note-theme-values.js';
 import { CHECKED, NAME, PARTS, testOf } from './note-rules.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
@@ -86,6 +87,7 @@ function tidy(raw) {
     dates: { start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
     tree: tidyTree(tree),
     pivot: tidyPivot(pivot),
+    links: readLinks(raw.links),
     hasNumbers: raw.hasNumbers === true,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };

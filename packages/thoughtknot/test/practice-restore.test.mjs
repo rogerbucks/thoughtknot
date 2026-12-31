@@ -11,7 +11,7 @@ import { runDualTierBackup } from '../src/backup-cli.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { canonicalJson, sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { EnvKeyProvider } from '../src/key-ring.mjs';
-import { describeResult, findNewest, practiseRestore } from '../src/practice-restore.mjs';
+import { describeResult, findBackups, findNewest, practiseRestore } from '../src/practice-restore.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
 import { sealResearchFile } from '../src/stored-files.mjs';
 
@@ -142,6 +142,35 @@ test('a plain PASS never hides a broken newer backup, an old one, or private not
   assert.match(result.issues.join(), /no backup of them/);
   assert.match(describeResult(result), /ALMOST/);
   assert.doesNotMatch(describeResult(result), /PASS/);
+});
+
+test('a backup from an install never hides a job that stopped or a disk that is not there', (t) => {
+  const s = setUp(t);
+  s.backUp();
+  const jobFolder = path.join(s.home, 'other-disk');
+  assert.match(s.practise({ vault: s.vault, jobFolder }).issues.join(), /not there, so this tested another copy/);
+  fs.mkdirSync(jobFolder);
+  assert.match(s.practise({ vault: s.vault, jobFolder }).issues.join(), /no backup in two days/);
+  assert.deepEqual(s.practise({ vault: s.vault, jobFolder: s.folder }).issues, []);
+});
+
+test('a backup job that is off is said, and never a plain PASS', async (t) => {
+  const s = setUp(t);
+  s.backUp();
+  const find = (job) => findBackups('', { readJobImpl: async () => job });
+  const { isJobOff } = await find({ isOn: false });
+  assert.match(describeResult(s.practise({ isJobOff })), /ALMOST[^]*backup job is off/);
+  const on = await find({ isOn: true, vaultRoot: s.vault, backupRoot: '/Volumes/B' });
+  assert.deepEqual([on.isJobOff, on.vault, on.jobFolder], [false, s.vault, '/Volumes/B']);
+  assert.ok(on.folders.includes('/Volumes/B'));
+  assert.equal((await find(null)).isJobOff, false, 'a computer that can’t say');
+});
+
+test('a key that can’t be read is not a fault of the backup', (t) => {
+  const s = setUp(t);
+  s.backUp();
+  const keyProvider = new EnvKeyProvider({ env: {} });
+  assert.throws(() => s.practise({ keyProvider }), /The key could not be read/);
 });
 
 test('the copy of a run that was stopped goes away, and one that was kept stays', (t) => {

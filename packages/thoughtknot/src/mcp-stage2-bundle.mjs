@@ -19,6 +19,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'layout-tree.css',
   'layout-pivot.css',
   'note-document.css',
+  'note-lines.css',
   'note-timeline.css',
   'note-theme.css',
   'note-show.css',
@@ -26,8 +27,10 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-ink-full.css',
   'note-pens.css',
   'app-palette.css',
+  'save-sign.css',
   'app-help.css',
   'less-on-screen.css',
+  'reminders.css',
   'problem-report.css',
   'folder-load.css',
 ]);
@@ -40,7 +43,10 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'research-scope.js',
   'ink-anywhere.js',
   'app-shell-actions.js',
+  'own-typing.js',
+  'page-keeping.js',
   'language-settings.js',
+  'private-recover.js',
   'stage2-workspace.js',
 ]);
 
@@ -48,7 +54,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
 export const STAGE2_BUNDLE_NAME = 'thoughtknot-bundle.js';
 
 const IMPORT_RE = /^import\s*\{([\s\S]*?)\}\s*from\s*['"](\.\/[^'"]+)['"];?\s*$/gm;
-const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
+const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
 const EXPORT_BLOCK_RE = /^export\s*\{([\s\S]*?)\};?\s*$/gm;
 
 /** Keeps the later lines of a file at the same distance from its first one. See `placeInBundle`. */

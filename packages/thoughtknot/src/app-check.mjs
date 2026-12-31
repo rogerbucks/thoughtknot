@@ -23,7 +23,7 @@ const none = (id, why, more = {}) => ({ id, state: 'none', why, ...more });
 const realPath = (dir) => (fs.existsSync(dir) ? fs.realpathSync(dir) : path.resolve(dir));
 
 /** Reads every page of the file. Damage is noted in the problem log, because a report is what a helper asks for. */
-function testDatabase(id, handle, problems) {
+export function testDatabase(id, handle, problems) {
   if (!handle?.isOpen()) return fix(id, 'closed');
   try {
     const [first] = handle.db.pragma('quick_check(1)');

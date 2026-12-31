@@ -2,6 +2,24 @@
 // Always preserves a 1-click "Raw / Default" tab alongside custom Linked Inspector views.
 
 import { renderTagEditor } from './tags-ui.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('linkedInspector', {
+  linkedView: 'Linked View',
+  rawDefault: 'Raw / Default',
+  linkageTriage: 'Linkage & Triage ({count})',
+  noUnclassifiedPeer: 'No unclassified peer links on the selected record.',
+  makeChild: 'Make Child',
+  makeParent: 'Make Parent',
+  keepPeer: 'Keep Peer',
+  setAltitude: 'Set Altitude',
+  selectionInsideLinked: 'Selection is inside this Linked Inspector subtree — kept unchanged to prevent loops.',
+  selectNodeOutside: 'Select a node outside the inspector to populate this Linked View.',
+  boundVia: 'Bound via "{title}" · {kind} · {trust}',
+  selectAnyElement: 'Select any Element or Container to inspect its properties and history.',
+  rev: '{role} · {kind} · rev {rev} · {trust}',
+  notChecked: 'not checked',
+});
 
 function parseHint(raw) {
   if (!raw) return null;
@@ -137,7 +155,7 @@ export function renderLinkedInspector({
       doc,
       'button',
       `btn-tiny${activeTab !== 'raw_default' && activeTab !== 'triage' ? ' active' : ''}`,
-      resolved.inspectorNode.title || 'Linked View',
+      resolved.inspectorNode.title || say('linkedView'),
     );
     btnLinked.type = 'button';
     btnLinked.onclick = () => callbacks.onSwitchTab?.('linked');
@@ -147,7 +165,7 @@ export function renderLinkedInspector({
     doc,
     'button',
     `btn-tiny${resolved.mode === 'raw_default' && activeTab !== 'triage' ? ' active' : ''}`,
-    'Raw / Default',
+    say('rawDefault'),
   );
   btnRaw.type = 'button';
   btnRaw.onclick = () => callbacks.onSwitchTab?.('raw_default');
@@ -158,7 +176,7 @@ export function renderLinkedInspector({
     doc,
     'button',
     `btn-tiny${activeTab === 'triage' ? ' active' : ''}`,
-    `Linkage & Triage (${peers.length})`,
+    say('linkageTriage', { count: peers.length }),
   );
   btnTriage.type = 'button';
   btnTriage.onclick = () => callbacks.onSwitchTab?.('triage');
@@ -168,7 +186,7 @@ export function renderLinkedInspector({
   if (activeTab === 'triage') {
     const box = mk(doc, 'div', 'tk-triage-list');
     if (peers.length === 0) {
-      box.appendChild(mk(doc, 'p', 'muted', 'No unclassified peer links on the selected record.'));
+      box.appendChild(mk(doc, 'p', 'muted', say('noUnclassifiedPeer')));
     } else {
       for (const edge of peers) {
         const otherId = edge.from_id === selectedNode.id ? edge.to_id : edge.from_id;
@@ -176,10 +194,10 @@ export function renderLinkedInspector({
         const row = mk(doc, 'div', 'tk-triage-row');
         row.appendChild(mk(doc, 'span', '', other?.title || otherId));
         for (const [act, label] of [
-          ['make_child', 'Make Child'],
-          ['make_parent', 'Make Parent'],
-          ['keep_peer', 'Keep Peer'],
-          ['set_altitude', 'Set Altitude'],
+          ['make_child', say('makeChild')],
+          ['make_parent', say('makeParent')],
+          ['keep_peer', say('keepPeer')],
+          ['set_altitude', say('setAltitude')],
         ]) {
           const b = mk(doc, 'button', 'btn-tiny', label);
           b.type = 'button';
@@ -196,11 +214,9 @@ export function renderLinkedInspector({
   if (resolved.mode === 'linked') {
     const panel = mk(doc, 'div', 'tk-linked-inspector-body');
     if (resolved.blockedSelfSelection) {
-      panel.appendChild(
-        mk(doc, 'p', 'muted', 'Selection is inside this Linked Inspector subtree — kept unchanged to prevent loops.'),
-      );
+      panel.appendChild(mk(doc, 'p', 'muted', say('selectionInsideLinked')));
     } else if (!resolved.boundNode) {
-      panel.appendChild(mk(doc, 'p', 'muted', 'Select a node outside the inspector to populate this Linked View.'));
+      panel.appendChild(mk(doc, 'p', 'muted', say('selectNodeOutside')));
     } else {
       panel.appendChild(mk(doc, 'h4', '', resolved.boundNode.title || resolved.boundNode.id));
       panel.appendChild(
@@ -208,7 +224,11 @@ export function renderLinkedInspector({
           doc,
           'p',
           'muted',
-          `Bound via "${resolved.inspectorNode.title || resolved.inspectorNode.id}" · ${resolved.boundNode.kind} · ${resolved.boundNode.trust_status}`,
+          say('boundVia', {
+            title: resolved.inspectorNode.title || resolved.inspectorNode.id,
+            kind: resolved.boundNode.kind,
+            trust: resolved.boundNode.trust_status,
+          }),
         ),
       );
     }
@@ -218,7 +238,7 @@ export function renderLinkedInspector({
 
   const rawBox = mk(doc, 'div', 'tk-raw-inspector-body');
   if (!selectedNode) {
-    rawBox.appendChild(mk(doc, 'p', 'muted', 'Select any Element or Container to inspect its properties and history.'));
+    rawBox.appendChild(mk(doc, 'p', 'muted', say('selectAnyElement')));
   } else {
     rawBox.appendChild(mk(doc, 'h4', '', selectedNode.title || selectedNode.id));
     rawBox.appendChild(
@@ -226,7 +246,12 @@ export function renderLinkedInspector({
         doc,
         'p',
         'muted',
-        `${selectedNode.role} · ${selectedNode.kind} · rev ${selectedNode.rev || 1} · ${selectedNode.trust_status || 'not checked'}`,
+        say('rev', {
+          role: selectedNode.role,
+          kind: selectedNode.kind,
+          rev: selectedNode.rev || 1,
+          trust: selectedNode.trust_status || say('notChecked'),
+        }),
       ),
     );
     renderTagEditor({ doc, targetEl: rawBox, node: selectedNode, allTags, callbacks });

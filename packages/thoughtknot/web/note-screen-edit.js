@@ -3,6 +3,7 @@
 
 import { placeOfSpot } from './drawn-words.js';
 import { piecesOf } from './markdown-body.js';
+import { isFixed } from './note-embed-line.js';
 import {
   bindBoxMarks,
   marksToSave,
@@ -14,6 +15,7 @@ import {
 } from './note-screen-edit-marks.js';
 import { bothOf } from './note-screen-highlights.js';
 import { markButtons } from './note-screen-marks.js';
+import { followMarks } from './moving-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
@@ -27,6 +29,7 @@ import { warnShared } from './note-screen-used.js';
 import { firstWords, hasParts, newPart, partIn, placeInWords, readWords, withWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
+const ELSEWHERE = 'The same words were also changed somewhere else.';
 const PAUSE_MS = 900;
 const SHOWN_MS = 10_000;
 /** How long a press on a selected item waits, in case it is the first of a double one. */
@@ -141,6 +144,23 @@ async function write(ctx, edit, tries = 2, why = '') {
   }
 }
 
+/** Whether everything in the box is saved, so that nothing of it has to be kept. */
+const isAllSaved = (edit) => !edit.theirs && edit.box.value === edit.saved && !marksToSave(edit, edit.saved);
+
+// One at a time, so that each save starts from what the one before it wrote.
+const saveInTurn = (ctx, edit) => () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));
+
+/** Goes on with words that were typed before the app was closed (#3497). There is no box on the screen for them. */
+export function carryOn(ctx, base, { words, marks, kept, sent, removed, ...was }) {
+  const { doc } = ctx;
+  const edit = { ...was, doc, base, box: { value: words }, back: mk(doc, 'div'), line: mk(doc, 'div') };
+  Object.assign(edit, { kept: new Map(kept), sent: new Map(sent), removed: new Set(removed), refused: '' });
+  Object.assign(edit, { marks: followMarks(words, marks), changed: false, isEnding: true, last: Promise.resolve() });
+  edit.door = ctx.inOwnStep(edit.step);
+  edit.save = saveInTurn(ctx, edit);
+  return edit;
+}
+
 /** Fallback for browsers where the box does not grow with its words by itself. */
 function fit({ box }) {
   if (box.showMarks) return;
@@ -172,14 +192,19 @@ export async function stopEditing(ctx) {
   let why = '';
   try {
     await edit.save();
-    if (edit.theirs) why = 'The words were also changed somewhere else.';
+    if (edit.theirs) why = ELSEWHERE;
   } catch (err) {
     why = err.message;
   }
-  if (why) local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit });
+  if (why) {
+    // Letting go of the words also lets go of what is kept of them.
+    const drop = () => ctx.wordsAreSaved(edit);
+    local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit, drop });
+    ctx.wordsAreNotSaved(edit, why);
+  } else ctx.wordsAreSaved(edit);
   // The press that ended this still has to reach what was pressed, so nothing is drawn again before it does.
   await edit.pressed;
-  if (!why && edit.changed) await rename(edit).catch(() => {});
+  if (!why && edit.changed) await renameAfter(edit).catch(() => {});
   // The stage waits while a box is open, so this one makes place for its words by itself.
   if (edit.frame.isConnected) {
     const plain = mk(ctx.doc, 'div', 'tk-edit-was', words);
@@ -208,7 +233,7 @@ export async function stopEditing(ctx) {
 }
 
 /** The first words of a note are its name, until the user gives it another. It is one step of Undo with the words. */
-async function rename(edit) {
+export async function renameAfter(edit) {
   const { node, door } = edit;
   const title = renamed(node, edit.first, edit.saved);
   if (!title || edit.key !== firstWords(node)) return;
@@ -263,8 +288,9 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     if (!(await local.closing.closed) || local.editing) return false;
   }
   const node = nodeOf(local, id);
-  if (!canEditWords(ctx, node)) {
-    ctx.setStatus("The words of this can't be changed here.");
+  if (!canEditWords(ctx, node) || isFixed(el)) {
+    const why = isFixed(el) ? 'This is a dated version. Open the note to change it.' : null;
+    ctx.setStatus(why ?? "The words of this can't be changed here.");
     return false;
   }
   // If the part is gone, the words go in one of their own, so nothing is written over.
@@ -309,19 +335,22 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   };
   edit.door = ctx.inOwnStep(edit.step);
   Object.assign(edit, { wasChecked: node.trust_status === 'official', changed: false, last: Promise.resolve() });
-  // One at a time, so that each save starts from what the one before it wrote.
-  edit.save = () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));
+  edit.save = saveInTurn(ctx, edit);
   const saveNow = async () => {
     try {
       await edit.save();
-      if (!edit.theirs) say(edit, '');
+      if (edit.theirs) return void ctx.wordsAreNotSaved(edit, ELSEWHERE);
+      say(edit, '');
+      if (isAllSaved(edit)) ctx.wordsAreSaved(edit);
     } catch (err) {
+      ctx.wordsAreNotSaved(edit, err.message);
       const again = { key: 'edit-again', label: 'Try to save again', text: 'Try again', run: () => void saveNow() };
-      say(edit, `Not saved: ${err.message}`, [barButton(doc, again)]);
+      say(edit, ctx.whyNotSaved(err) ?? `Not saved: ${err.message}`, [barButton(doc, again)]);
     }
   };
   edit.saveNow = saveNow;
   const soon = () => {
+    ctx.wordsAreTyped(edit);
     paintMarks(ctx, edit);
     clearTimeout(edit.timer);
     edit.timer = setTimeout(saveNow, PAUSE_MS);
@@ -359,8 +388,11 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   box.scrollIntoView?.({ block: 'nearest' });
   warnShared(ctx, node);
   const isNew = again === newPart(node);
-  if (from && !isNew && stored !== tried.saved && stored !== words) askWhich(ctx, edit, node);
-  else if (from) void saveNow();
+  if (from) ctx.wordsAreTyped(edit);
+  if (from && !isNew && stored !== tried.saved && stored !== words) {
+    askWhich(ctx, edit, node);
+    ctx.wordsAreNotSaved(edit, ELSEWHERE);
+  } else if (from) void saveNow();
   return true;
 }
 
@@ -432,7 +464,7 @@ export function bindEditing(ctx) {
     const el = drawn.closest(ITEM);
     const id = el?.dataset.nodeId;
     const isOpen = id === local.activeContainerId;
-    if (!isOpen && local.selectedNodeId !== id) return;
+    if ((!isOpen && local.selectedNodeId !== id) || isFixed(el)) return;
     if (!canEditWords(ctx, nodeOf(local, id)) || String(doc.getSelection?.() ?? '')) return;
     const at = spotOf(doc, drawn, ev);
     const part = drawn.dataset.words;
@@ -442,7 +474,7 @@ export function bindEditing(ctx) {
     waiting = setTimeout(go, isOpen ? 0 : DOUBLE_MS);
   });
   on(ui.treeHost, 'keydown', (ev) => {
-    if (ev.key !== 'Enter' || ev.isComposing || ev.target.dataset?.tableAt === undefined) return;
+    if (ev.key !== 'Enter' || ev.isComposing || ev.target.dataset?.tableAt === undefined || isFixed(ev.target)) return;
     const drawn = ev.target.closest('[data-words]');
     const id = drawn?.closest(ITEM)?.dataset.nodeId;
     if (!canEditWords(ctx, nodeOf(local, id))) return;

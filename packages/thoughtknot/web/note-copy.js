@@ -2,7 +2,7 @@
 // CSV. Only the user can ask for it. Everything is made on this device, and no AI tool and no server hears of it.
 
 import { fileName, openExport, saveFile, warnAndList } from './note-export.js';
-import { noteAsMarkdown, notInMarkdown } from './note-markdown.js';
+import { noteAsMarkdown, notInMarkdown, wholeAsMarkdown } from './note-markdown.js';
 import { pictureOf, printNote } from './note-picture.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 
@@ -45,7 +45,7 @@ async function make(ctx, kind) {
   }
   if (kind === 'text') {
     const name = fileName(note.title, 'md', 'Note');
-    const { text } = noteAsMarkdown(ctx, note, layoutOf(ctx));
+    const { text } = await wholeAsMarkdown(ctx, note, layoutOf(ctx));
     return (await saveFile(ctx, name, () => text, { label: 'Markdown', type: 'text/markdown' }))
       ? `Saved ${name}.`
       : null;
@@ -84,11 +84,14 @@ function fillCopy(ctx, state) {
   const { kind } = state;
   const [, words, what] = KINDS[kind];
   body.append(kinds, mk(doc, 'p', 'tk-nm-note', what));
-  warnAndList(
-    ctx,
-    body,
-    kind === 'text' ? notInMarkdown(ctx, noteAsMarkdown(ctx, note, layoutOf(ctx))) : notOnPage(ctx, kind),
-  );
+  const made = kind === 'text' ? noteAsMarkdown(ctx, note, layoutOf(ctx)) : null;
+  warnAndList(ctx, body, made ? notInMarkdown(ctx, made) : notOnPage(ctx, kind));
+  if (made?.unknown.length > 0 && !state.hasAsked) {
+    state.hasAsked = true;
+    const again = () => screen.panels.current() === 'copy' && state.kind === 'text' && fillCopy(ctx, state);
+    // A failure is told when the copy is made.
+    void wholeAsMarkdown(ctx, note, layoutOf(ctx)).then(again, () => {});
+  }
   const run = async () => {
     if (state.isBusy) return;
     state.isBusy = true;

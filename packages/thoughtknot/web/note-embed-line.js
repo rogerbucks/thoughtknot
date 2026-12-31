@@ -1,10 +1,11 @@
 // The one line in a note's text that stands for something shown there (#3459): a note, or a table, board or chart of what
-// is in it. It names the original by its id and says how to show it. It never holds a title or a value.
+// is in it. It names the original by its id and says how to show it. A place that is frozen names its dated copy too. It
+// never holds a title or a value.
 
 import { wordsFor } from './words.js';
 
-export const EMBED_VIEWS = ['card', 'table', 'board', 'calendar', 'schedule', 'hierarchy', 'chart', 'map'];
-const WHOLE = /^\[[^[\]\n]*\]\(tk:note\/([A-Za-z0-9_.:-]+)\?as=([a-z]+)\)$/;
+export const EMBED_VIEWS = ['card', 'table', 'board', 'calendar', 'schedule', 'hierarchy', 'pivot', 'chart', 'map'];
+const WHOLE = /^\[[^[\]\n]*\]\(tk:note\/([A-Za-z0-9_.:-]+)\?as=([a-z]+)(?:&kept=([A-Za-z0-9_.:-]+))?\)$/;
 
 const say = wordsFor('embedLine', {
   cardHere: 'A note is shown here.',
@@ -13,26 +14,31 @@ const say = wordsFor('embedLine', {
   calendarHere: 'A calendar is shown here.',
   scheduleHere: 'A schedule is shown here.',
   hierarchyHere: 'A hierarchy is shown here.',
+  pivotHere: 'A pivot is shown here.',
   chartHere: 'A chart is shown here.',
   mapHere: 'A canvas is shown here.',
 });
 
 /** What a line stands for, or null when it is ordinary text. An id or a view that is not known leaves it as text. */
 export function readEmbed(line) {
-  const [, id, as] = WHOLE.exec(String(line ?? '').trim()) ?? [];
-  return id && EMBED_VIEWS.includes(as) ? { id, as } : null;
+  const [, id, as, kept] = WHOLE.exec(String(line ?? '').trim()) ?? [];
+  return id && EMBED_VIEWS.includes(as) ? { id, as, ...(kept && { kept }) } : null;
 }
 
 /** The ids of all that is shown in the words of a note, from its content as it is stored. */
 export function embedIdsIn(content) {
   const text = typeof content === 'string' ? content : content ? JSON.stringify(content) : '';
   if (!text.includes('(tk:note/')) return [];
-  return [...new Set([...text.matchAll(/\(tk:note\/([A-Za-z0-9_.:-]+)\?as=[a-z]+\)/g)].map(([, id]) => id))];
+  return [
+    ...new Set(
+      [...text.matchAll(/\(tk:note\/([A-Za-z0-9_.:-]+)\?as=[a-z]+(?:&kept=[A-Za-z0-9_.:-]+)?\)/g)].map(([, id]) => id),
+    ),
+  ];
 }
 
 /** The line for a place. An older version of the app, or another program, shows it as it is. */
-export function writeEmbed({ id, as }) {
-  const line = `[Shown here: ${as}](tk:note/${id}?as=${as})`;
+export function writeEmbed({ id, as, kept = null }) {
+  const line = `[Shown here: ${as}](tk:note/${id}?as=${as}${kept ? `&kept=${kept}` : ''})`;
   if (!readEmbed(line)) throw new Error("This can't be shown inside a note.");
   return line;
 }
@@ -47,6 +53,7 @@ export function embedPlace(doc, line, at = null) {
   const el = doc.createElement('div');
   el.className = 'tk-embed';
   Object.assign(el.dataset, { embedId: found.id, embedAs: found.as });
+  if (found.kept) el.dataset.embedKept = found.kept;
   if (at !== null) el.dataset.embedAt = String(at);
   el.textContent = say(`${found.as}Here`);
   return el;
@@ -64,6 +71,9 @@ export function placeAround(el, noteId) {
   return box?.dataset.nodeId === noteId ? box : null;
 }
 export const lanesIn = (box) => boards.get(box) ?? null;
+
+/** Inside a place that shows another version than the note has now. A change there would land on words that aren't shown. */
+export const isFixed = (el) => Boolean(el?.closest?.('.tk-embed-box.is-fixed'));
 
 /** Which line of the words shows it. The same note can be shown by two lines, and be an item as well. */
 export const lineAt = (el) => (isShownInWords(el) ? el.parentElement.dataset.embedAt : undefined);

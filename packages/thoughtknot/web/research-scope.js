@@ -1,9 +1,9 @@
 // One research area choice for every research screen (#3336).
 // Pure helpers: which records belong to the chosen area, and which items a container shows for it.
+import { allResearch, generalTopic } from './common-words.js';
 
 /** Scope value for "All research". It is not a valid record id, so it can't clash with a real area. */
 export const ALL_AREAS = '*';
-export const ALL_AREAS_LABEL = 'All research';
 
 export const isAllAreas = (scope) => scope === ALL_AREAS;
 
@@ -19,13 +19,13 @@ export function inScope(rec, scope) {
 export function areaLabel(topic) {
   if (!topic) return '';
   const name = topic.name || topic.title || '';
-  if (topic.id === 'workspace-main' && (!name || name === 'Main Studio')) return 'General';
+  if (topic.id === 'workspace-main' && (!name || name === 'Main Studio')) return generalTopic();
   return name || topic.id;
 }
 
 /** Builds the [value, label] choices for a research area picker, with All research first. */
 export function buildAreaOptions(topics = []) {
-  return [[ALL_AREAS, ALL_AREAS_LABEL], ...topics.filter((t) => t?.id).map((t) => [t.id, areaLabel(t)])];
+  return [[ALL_AREAS, allResearch()], ...topics.filter((t) => t?.id).map((t) => [t.id, areaLabel(t)])];
 }
 
 /** The area a new record is saved in: the chosen one, or General while All research is chosen. */

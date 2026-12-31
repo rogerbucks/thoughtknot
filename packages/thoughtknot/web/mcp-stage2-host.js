@@ -86,6 +86,7 @@
     onSnapshot,
     setStatus,
     onNewNote = null,
+    keeping = null,
     els,
   }) {
     const coreApi = createMcpCoreApi(callTool);
@@ -148,6 +149,9 @@
         setStatus,
         onBackToIdeate: () => setSubMode('quick'),
         host: {
+          // One sign and one store of typing for the whole page.
+          saving: keeping?.saving,
+          kept: keeping?.kept,
           // The bridge above acts as an assistant. On the user's own local page, their jobs go in by its own door.
           userApi: () => (typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null),
           checkUrl: (id) => {

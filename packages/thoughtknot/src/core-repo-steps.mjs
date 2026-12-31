@@ -88,9 +88,19 @@ const isTimeline = (db, r) =>
   r.table_name.startsWith('timeline') ||
   (r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === 'app:timeline');
 
-function timelineWords(rows, row) {
-  const track = rows.find((r) => r.table_name === 'timeline_tracks' && r.op !== 'update');
+/** A sound has a track of its own beside the one of the timeline (#3345). */
+function isSound(db, r) {
+  const track = readRow(db, 'timeline_tracks', r.record_id) || wasRow(db, r);
+  // A sound whose file was deleted for good has no item any more, and it still says how long it was.
+  return Boolean(track?.audio_node_id || track?.duration_ms);
+}
+
+function timelineWords(db, rows, row) {
+  const tracks = rows.filter((r) => r.table_name === 'timeline_tracks' && r.op !== 'update');
+  const track = tracks.find((r) => !isSound(db, r));
   if (track) return [track.op === 'insert' ? 'Added a timeline to' : 'Took the timeline off', track];
+  const [sound] = tracks;
+  if (sound) return [sound.op === 'insert' ? 'Added a sound to' : 'Took a sound off', sound];
   return ['Changed the timeline of', row];
 }
 
@@ -170,7 +180,7 @@ function describeRows(db, rows) {
   if (known) return [known[1], known[0]];
   const [row] = rows;
   const effect = rows.find((r) => isTimeline(db, r));
-  if (effect) return timelineWords(rows, effect);
+  if (effect) return timelineWords(db, rows, effect);
   return [row.table_name === 'view_overrides' ? 'Changed a view of' : 'Changed', row];
 }
 
@@ -266,7 +276,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' ORDER BY rev_id ASC`,
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name <> 'clashes' ORDER BY rev_id ASC`,
     )
     .all(Math.max(from, rows.at(-1)?.rev_id ?? 0));
   const all = [...rows, ...added];
