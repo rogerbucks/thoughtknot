@@ -10,6 +10,7 @@ import { makeFakeDoc } from './fake-dom.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { serveStaticOrStudio } from '../src/server-static.mjs';
 import { scaleCorners, scaleTextSizes } from '../src/text-size-css.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const read = (name) => fs.readFileSync(path.join(WEB, name), 'utf8');
@@ -215,7 +216,7 @@ test('a button gets a plain icon and keeps its text', () => {
 test('a heading and a link that a user wrote in a note keep their emoji', () => {
   const doc = makeFakeDoc();
   doc.createTextNode = (data) => Object.assign(doc.createElement('#text'), { data });
-  const window = {};
+  const window = { ...PAGE_WORDS };
   vm.runInNewContext(read('mm-markdown.js'), { window, document: doc, globalThis: { window, document: doc }, URL });
   for (const compact of [false, true]) {
     const note = window.__TK_MARKDOWN__.renderMarkdown('## 🔥 Urgent\n\n[🔥 Hot](https://example.com)', {

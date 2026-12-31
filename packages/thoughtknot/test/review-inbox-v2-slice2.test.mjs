@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const FIXED_NOW = Date.parse('2026-12-30T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,6 +26,7 @@ function loadReviewInbox(innerWidth = 1024) {
   let rerenderCount = 0;
   const sandbox = {
     window: {
+      ...PAGE_WORDS,
       innerWidth,
       __TK_RERENDER__: () => {
         rerenderCount += 1;

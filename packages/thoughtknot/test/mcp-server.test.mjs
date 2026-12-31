@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { APP_URI, createStudioMcpHandler, expandHome, loadUserStudioConfig } from '../src/mcp-server.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -443,7 +444,7 @@ test('Unified Review Inbox surfaces signals (feeds), not-checked intake/AI propo
       };
       return node;
     };
-    const sandbox = { window: {}, document: { createElement: makeEl } };
+    const sandbox = { window: { ...PAGE_WORDS }, document: { createElement: makeEl } };
     vm.runInNewContext(code, sandbox);
 
     const api = sandbox.window.__TK_REVIEW_INBOX__;

@@ -3,6 +3,195 @@
 // and snooze presets persisted under properties.review.{snoozed_until, snooze_count}.
 // Zero innerHTML/outerHTML/insertAdjacentHTML/window.prompt; respects human-only trust rules.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmReviewInbox', {
+    untitled: 'Untitled',
+    tomorrow: 'Tomorrow',
+    threeDays: '3 days',
+    nextWeek: 'Next week',
+    thirtyDays: '30 days',
+    conflictsChecks: 'Conflicts & Checks',
+    urgent: 'Urgent',
+    goalArea: 'Goal / Area',
+    routineBundles: 'Routine Bundles',
+    criticalConflicts: 'Critical / Conflicts',
+    urgentHigh: 'Urgent & High',
+    high: 'High',
+    medium: 'Medium',
+    low: 'Low',
+    lowRoutine: 'Low / Routine',
+    conflict: 'Conflict',
+    updatedItemS: 'Updated item(s).',
+    justNow: 'just now',
+    mAgo: '{mins}m ago',
+    hAgo: '{hours}h ago',
+    dAgo: '{days}d ago',
+    wAgo: '{weeks}w ago',
+    moAgo: '{months}mo ago',
+    yAgo: '{years}y ago',
+    expires: 'Expires {date}',
+    expired: 'Expired {date}',
+    expShort: 'exp {date}',
+    expiredShort: 'expired {date}',
+    expiresD: 'expires in {days}d',
+    workingTrusted: 'Working · Trusted',
+    official: 'Official',
+    myLink: 'My Link',
+    notChecked: 'Not Checked',
+    resolveConflict: 'Resolve conflict',
+    decide: 'Decide',
+    link: 'Link',
+    read: 'Read',
+    verify: 'Verify',
+    unsnooze: 'Unsnooze',
+    custom: 'Custom',
+    fromSignal: 'signal',
+    fromComment: 'comment',
+    fromFile: 'intake file',
+    fromConnector: 'connector',
+    fromReference: 'reference',
+    fromWorkback: 'workback proposal',
+    fromWatcher: 'watcher',
+    fromIntake: 'intake',
+    fromAi: 'ai proposal',
+    fromNote: 'note',
+    signal: 'Signal',
+    general: 'General',
+    relates: 'relates to',
+    ingestedFile: 'Ingested file',
+    conflictAlert: 'conflict alert · {origin}',
+    snooze: '💤 Snooze ▾',
+    snooze2: 'Snooze',
+    snoozed: 'Snoozed "{title}" ({label}).',
+    unlinkedNoGoal: 'Unlinked — no goal yet',
+    whyMatters: 'Why it matters:',
+    asset: 'Asset: {names}',
+    openClash: 'Open clash →',
+    open: 'Open {collection}/{id}',
+    openConflictingRecord: 'Open conflicting record {label}',
+    markedConflictReview: '⚠ Marked as conflict — review before accepting.',
+    more: '+{count} more',
+    confidenceClickBreakdown: 'Confidence {band} {score} — click for breakdown',
+    similar: '+{count} similar',
+    preview: 'Preview',
+    officialStar: '★ Official*',
+    untilDate: 'until {date}',
+    dismissedTag: 'dismissed',
+    and: 'and',
+    isConflict: 'conflict',
+    isUrgent: 'urgent',
+    isHigh: 'high',
+    isMedium: 'medium',
+    isLow: 'low',
+    refs: { one: '📎 {count} ref', other: '📎 {count} refs' },
+    actionableClusters: { one: '{count} actionable cluster', other: '{count} actionable clusters' },
+    noAdditionalDetail: 'No additional detail.',
+    acceptedMyLink: 'Accepted "{title}" as my link.',
+    markedWorkingD: 'Marked "{title}" Working (30d).',
+    dismissedReversible: 'Dismissed "{title}" (reversible).',
+    resolvedReversible: 'Resolved "{title}" (reversible).',
+    promoteNote: '→ Promote to Note',
+    dismiss: '✓ Dismiss',
+    acceptMyLink: '✓ Accept (My Link)',
+    acceptMyLink2: 'Accept as my link',
+    acceptMyLink3: 'Accept (my link)',
+    markWorkingD: '⏱ Mark Working (30d)',
+    trustWorkingTrusted: 'Trust as Working · Trusted for 30 days',
+    workingD: 'Working 30d',
+    queueLocalHost: 'Queue local host Confirm bar to mark official (human-only)',
+    officialRequiresLocal: 'Official (requires local host Confirm)',
+    dismiss2: '✕ Dismiss',
+    dismissReversibleHandled: 'Dismiss (reversible in Handled)',
+    markResolved: '✓ Mark Resolved',
+    group: '⇄ Group',
+    groupedSimilar: 'Grouped "{title}" with {count} similar.',
+    groupSimilar: { one: 'Group with {count} similar record', other: 'Group with {count} similar records' },
+    select: 'Select {title}',
+    snoozedDecide: '↻ {count}× snoozed — decide?',
+    bundle: '📦 {source} bundle ({count})',
+    routineItems: '{count} routine items',
+    repeatSnooze: '↻ repeat snooze',
+    showNext: 'Show next {step} of {remaining}',
+    cards: '{count} cards',
+    needsCheck: 'needs check',
+    focusDeckNext: 'Focus Deck (Next 3) — top priority unsnoozed items. Switch back anytime for the full queue.',
+    backlogMoreWaiting: 'Backlog ({count} more waiting)',
+    openClusteredQueue: 'Open Clustered Queue',
+    snoozedQuietUntil: 'Snoozed ({count}) — quiet until scheduled time',
+    unsnooze2: '↺ Unsnooze',
+    handledResolvedDismissed: 'Handled ({count}) — resolved & dismissed',
+    restore: '↺ Restore',
+    review: { one: 'Review {count} change', other: 'Review {count} changes' },
+    assistantsMadeChanges: 'Assistants made changes that wait for you.',
+    somethingDisagreesThese: 'Something disagrees with these',
+    youTrustThem: 'You trust them, and nothing about them was changed. Look at both sides.',
+    reviewInbox: 'Review Inbox',
+    incomingSignalsNeeds: 'Incoming Signals · Needs Check · Notes & Actions — clustered by priority.',
+    citationLinksFolded: '{count} citation links folded.',
+    snoozed2: '{count} snoozed.',
+    checkConflictsLocal: '🧠 Check Conflicts (Local)',
+    signal2: '+ 📡 Signal',
+    note: '+ ℹ Note',
+    action: '+ ⚡ Action',
+    proposal: '+ ✎ Proposal',
+    clusteredQueue: 'Clustered Queue ({count})',
+    focusDeckNext2: 'Focus Deck (Next {count})',
+    group2: 'Group:',
+    default: 'Default',
+    urgency: 'Urgency',
+    source: 'Source',
+    workingD2: 'Working (30d)',
+    blockedBatchSelected:
+      'Blocked batch {action}: {count} selected card(s) have hard conflicts ({reasons}). Resolve each conflict 1-by-1.',
+    noSelectedCards:
+      'No selected cards are eligible for batch {action} (only unverified Needs Check cards can be accepted).',
+    markedCardS: 'Marked {count} card(s) Working (30d).',
+    acceptedCardS: 'Accepted {count} card(s) as my link.',
+    skippedCardS: 'Skipped {count} card(s) with hard conflict ({reasons}) — resolve 1-by-1.',
+    skippedNonNeeds: 'Skipped {count} non-Needs-Check card(s).',
+    snoozedCardS: 'Snoozed {count} card(s) ({label}).',
+    dismissedCardS: 'Dismissed {count} card(s) (reversible in Handled).',
+    selectLeastCards: 'Select at least 2 cards to group duplicates.',
+    groupedDuplicateS: 'Grouped {count} duplicate(s) under "{title}".',
+    batchTriageActions: 'Batch triage actions',
+    selected: '{count} selected',
+    selectAllVisible: 'Select all visible',
+    clear: 'Clear',
+    acceptMyLink4: '✓ Accept (my link)',
+    acceptNonConflicting: 'Accept non-conflicting Needs Check cards as my link (never Official)',
+    workingD3: '⏱ Working (30d)',
+    markNonConflicting: 'Mark non-conflicting Needs Check cards Working · Trusted for 30 days',
+    batchSnooze: 'Batch snooze',
+    reversibleDismissMoves: 'Reversible dismiss (moves to Handled — never permanently deletes)',
+    keepHighestConfidence: 'Keep highest-confidence card as primary and link the rest',
+    selectLeastCards2: 'Select at least 2 cards to group',
+    undoU: 'Undo (u)',
+    undoLastReview: 'Undo last review action',
+    dismissUndoToast: 'Dismiss undo toast',
+    nothingElseWaiting: 'Nothing else is waiting.',
+    activeQueueClear: 'Active queue clear. Snoozed items will re-surface automatically when due.',
+    inboxClearIncoming:
+      'Inbox clear. Incoming signals, unverified records across trusted collections, and review notes will appear here.',
+    acceptMarksMy:
+      'Accept marks "my link". Mark Working trusts for 30 days. Dismiss is reversible in Handled. Confirming "official" stays in the local host bar.',
+    keysJK:
+      'Keys: j/k move · x select · a accept · w working 30d · s snooze 3d · d dismiss · o/Enter preview · e open · u undo',
+  });
+  /** Where an item came from is a name in the code, and it groups the items. This is how it is shown. */
+  const SOURCE_WORDS = {
+    signal: 'fromSignal',
+    comment: 'fromComment',
+    'intake file': 'fromFile',
+    connector: 'fromConnector',
+    reference: 'fromReference',
+    'workback proposal': 'fromWorkback',
+    watcher: 'fromWatcher',
+    intake: 'fromIntake',
+    'ai proposal': 'fromAi',
+    note: 'fromNote',
+  };
+  const shownSource = (tag) => (Object.hasOwn(SOURCE_WORDS, tag) ? say(SOURCE_WORDS[tag]) : tag);
+  const BAND_WORDS = { High: 'high', Medium: 'medium', Low: 'low' };
+
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const CLOSED_SIGNAL_STATES = new Set(['resolved', 'dismissed', 'archived']);
   const CLOSED_COMMENT_STATES = new Set(['resolved', 'dismissed', 'archived']);
@@ -43,24 +232,96 @@
   ];
 
   const SNOOZE_PRESETS = [
-    { id: 'tomorrow', label: 'Tomorrow', days: 1 },
-    { id: '3d', label: '3 days', days: 3 },
-    { id: 'week', label: 'Next week', days: 7 },
-    { id: '30d', label: '30 days', days: 30 },
+    {
+      id: 'tomorrow',
+      get label() {
+        return say('tomorrow');
+      },
+      days: 1,
+    },
+    {
+      id: '3d',
+      get label() {
+        return say('threeDays');
+      },
+      days: 3,
+    },
+    {
+      id: 'week',
+      get label() {
+        return say('nextWeek');
+      },
+      days: 7,
+    },
+    {
+      id: '30d',
+      get label() {
+        return say('thirtyDays');
+      },
+      days: 30,
+    },
   ];
 
   const DEFAULT_LANES = [
-    { key: 'conflicts', label: 'Conflicts & Checks', icon: '⚠' },
-    { key: 'urgent', label: 'Urgent', icon: '🔥' },
-    { key: 'goal_area', label: 'Goal / Area', icon: '🎯' },
-    { key: 'routine', label: 'Routine Bundles', icon: '📦' },
+    {
+      key: 'conflicts',
+      get label() {
+        return say('conflictsChecks');
+      },
+      icon: '⚠',
+    },
+    {
+      key: 'urgent',
+      get label() {
+        return say('urgent');
+      },
+      icon: '🔥',
+    },
+    {
+      key: 'goal_area',
+      get label() {
+        return say('goalArea');
+      },
+      icon: '🎯',
+    },
+    {
+      key: 'routine',
+      get label() {
+        return say('routineBundles');
+      },
+      icon: '📦',
+    },
   ];
 
   const URGENCY_LANES = [
-    { key: 'u_critical', label: 'Critical / Conflicts', icon: '⚠' },
-    { key: 'u_high', label: 'Urgent & High', icon: '🔥' },
-    { key: 'u_medium', label: 'Medium', icon: '▪' },
-    { key: 'u_low', label: 'Low / Routine', icon: '·' },
+    {
+      key: 'u_critical',
+      get label() {
+        return say('criticalConflicts');
+      },
+      icon: '⚠',
+    },
+    {
+      key: 'u_high',
+      get label() {
+        return say('urgentHigh');
+      },
+      icon: '🔥',
+    },
+    {
+      key: 'u_medium',
+      get label() {
+        return say('medium');
+      },
+      icon: '▪',
+    },
+    {
+      key: 'u_low',
+      get label() {
+        return say('lowRoutine');
+      },
+      icon: '·',
+    },
   ];
 
   const inboxState = {
@@ -129,7 +390,7 @@
     if (reasons.length === 0) {
       const explicitHard = entry.itemType === 'working_conflict' || hasConflictMarker(entry.collection, entry.rec);
       const hasOnlySoft = conflicts.length > 0 && conflicts.every((c) => c && !HARD_BATCH_CONFLICT_KINDS.has(c.kind));
-      if (explicitHard || (entry.isConflict && !hasOnlySoft)) reasons.push('Conflict');
+      if (explicitHard || (entry.isConflict && !hasOnlySoft)) reasons.push(say('conflict'));
     }
     return reasons;
   }
@@ -157,7 +418,7 @@
     const id = ++inboxState.undoSeq;
     const toast = {
       id,
-      label: String(label || 'Updated item(s).'),
+      label: String(label || say('updatedItemS')),
       snapshots: snapshots.map((s) => ({
         collection: s.collection,
         rec: cloneRecordSnapshot(s.rec),
@@ -299,14 +560,14 @@
     if (diff < 0) return 'upcoming';
     if (diff < HOUR_MS) {
       const mins = Math.max(1, Math.floor(diff / (60 * 1000)));
-      return mins <= 1 ? 'just now' : `${mins}m ago`;
+      return mins <= 1 ? say('justNow') : say('mAgo', { mins });
     }
-    if (diff < DAY_MS) return `${Math.floor(diff / HOUR_MS)}h ago`;
+    if (diff < DAY_MS) return say('hAgo', { hours: Math.floor(diff / HOUR_MS) });
     const days = Math.floor(diff / DAY_MS);
-    if (days < 14) return `${days}d ago`;
-    if (days < 60) return `${Math.floor(days / 7)}w ago`;
-    if (days < 365) return `${Math.floor(days / 30)}mo ago`;
-    return `${Math.floor(days / 365)}y ago`;
+    if (days < 14) return say('dAgo', { days });
+    if (days < 60) return say('wAgo', { weeks: Math.floor(days / 7) });
+    if (days < 365) return say('moAgo', { months: Math.floor(days / 30) });
+    return say('yAgo', { years: Math.floor(days / 365) });
   }
 
   function formatExpiryCue(rec, nowMs) {
@@ -318,10 +579,12 @@
     if (!str) return null;
     const isoDate = str.slice(0, 10);
     const ms = Date.parse(str);
-    if (!Number.isFinite(ms)) return { label: `exp ${isoDate}`, title: `Expires ${str}`, expired: false };
-    if (ms <= nowMs) return { label: `expired ${isoDate}`, title: `Expired ${str}`, expired: true };
+    if (!Number.isFinite(ms))
+      return { label: say('expShort', { date: isoDate }), title: say('expires', { date: str }), expired: false };
+    if (ms <= nowMs)
+      return { label: say('expiredShort', { date: isoDate }), title: say('expired', { date: str }), expired: true };
     const days = Math.max(1, Math.ceil((ms - nowMs) / DAY_MS));
-    return { label: `expires in ${days}d`, title: `Expires ${isoDate}`, expired: false };
+    return { label: say('expiresD', { days }), title: say('expires', { date: isoDate }), expired: false };
   }
 
   function normaliseTrustBadge(entry, badgeTone, nowMs) {
@@ -330,11 +593,11 @@
     const statusVal = typeof rec.status === 'string' ? rec.status.trim().toLowerCase() : '';
     const raw = explicit || (TRUST_TIERS.has(statusVal) ? statusVal : '');
     const expiry = formatExpiryCue(rec, nowMs);
-    if (raw === 'working') return { label: 'Working · Trusted', tone: 'info', expiry };
-    if (raw === 'official') return { label: 'Official', tone: 'ok', expiry };
-    if (raw === 'my link') return { label: 'My Link', tone: 'brand', expiry };
+    if (raw === 'working') return { label: say('workingTrusted'), tone: 'info', expiry };
+    if (raw === 'official') return { label: say('official'), tone: 'ok', expiry };
+    if (raw === 'my link') return { label: say('myLink'), tone: 'brand', expiry };
     if (raw === 'not checked' || entry.itemType === 'needs_check') {
-      return { label: 'Not Checked', tone: 'warn', expiry };
+      return { label: say('notChecked'), tone: 'warn', expiry };
     }
     const fallback = String(rec.status || 'open');
     return { label: fallback, tone: badgeTone(fallback), expiry };
@@ -346,7 +609,7 @@
     const hasHardConflict = conflicts.some((c) => c && c.kind !== 'unanchored_claim');
     const kind = String((entry.rec && entry.rec.kind) || '').toLowerCase();
     if (hasHardConflict || (entry.isConflict && !hasUnanchored)) {
-      return { verb: 'Resolve conflict', tone: 'risk' };
+      return { verb: say('resolveConflict'), tone: 'risk' };
     }
     if (
       entry.collection === 'decisions' ||
@@ -355,30 +618,30 @@
       entry.sourceTag === 'workback proposal' ||
       entry.priority === 'urgent'
     ) {
-      return { verb: 'Decide', tone: entry.priority === 'urgent' ? 'risk' : 'warn' };
+      return { verb: say('decide'), tone: entry.priority === 'urgent' ? 'risk' : 'warn' };
     }
     if (entry.collection === 'relations' || hasUnanchored) {
-      return { verb: 'Link', tone: 'brand' };
+      return { verb: say('link'), tone: 'brand' };
     }
     if (
       (entry.itemType === 'signal' && (entry.priority === 'low' || entry.priority === 'medium')) ||
       (entry.itemType === 'comment' && kind === 'note') ||
       (entry.collection === 'sources' && entry.priority === 'low')
     ) {
-      return { verb: 'Read', tone: 'info' };
+      return { verb: say('read'), tone: 'info' };
     }
     if (entry.itemType === 'needs_check') {
-      return { verb: 'Verify', tone: entry.priority === 'high' ? 'warn' : 'brand' };
+      return { verb: say('verify'), tone: entry.priority === 'high' ? 'warn' : 'brand' };
     }
-    return { verb: 'Read', tone: 'info' };
+    return { verb: say('read'), tone: 'info' };
   }
 
   function resolveUrgencyBadge(entry) {
-    if (entry.isConflict) return { label: 'conflict', tone: 'risk' };
-    if (entry.priority === 'urgent') return { label: 'urgent', tone: 'risk' };
-    if (entry.priority === 'high') return { label: 'high', tone: 'warn' };
-    if (entry.priority === 'medium') return { label: 'medium', tone: 'info' };
-    return { label: 'low', tone: '' };
+    if (entry.isConflict) return { label: say('isConflict'), tone: 'risk' };
+    if (entry.priority === 'urgent') return { label: say('isUrgent'), tone: 'risk' };
+    if (entry.priority === 'high') return { label: say('isHigh'), tone: 'warn' };
+    if (entry.priority === 'medium') return { label: say('isMedium'), tone: 'info' };
+    return { label: say('isLow'), tone: '' };
   }
 
   function getMatchedAssetLabels(rec) {
@@ -502,7 +765,7 @@
   function computeSnoozePatch(rec, presetOrIso, nowMs = Date.now()) {
     const { snoozeCount } = parseSnoozeState(rec, nowMs);
     if (!presetOrIso || presetOrIso === 'unsnooze') {
-      return { snoozed_until: null, snooze_count: snoozeCount, preset: 'unsnooze', label: 'Unsnooze' };
+      return { snoozed_until: null, snooze_count: snoozeCount, preset: 'unsnooze', label: say('unsnooze') };
     }
     const preset = SNOOZE_PRESETS.find((p) => p.id === presetOrIso);
     if (preset) {
@@ -517,7 +780,7 @@
       snoozed_until: String(presetOrIso),
       snooze_count: snoozeCount + 1,
       preset: 'custom',
-      label: 'Custom',
+      label: say('custom'),
     };
   }
 
@@ -549,6 +812,7 @@
     return kind === 'cites' || label === 'cites reference';
   }
 
+  /* eslint-disable thoughtknot/words-in-a-list -- names that group the items. shownSource() has the words */
   function sourceTagFor(collection, rec) {
     if (collection === 'feeds') {
       return (
@@ -568,12 +832,13 @@
     if (src === 'ai') return 'ai proposal';
     return collection === 'items' ? 'note' : collection;
   }
+  /* eslint-enable thoughtknot/words-in-a-list */
 
   function titleFor(collection, rec) {
-    if (collection === 'feeds') return String(rec.title || rec.name || rec.id || 'Signal');
-    if (collection === 'comments') return String(rec.itemId || 'General');
+    if (collection === 'feeds') return String(rec.title || rec.name || rec.id || say('signal'));
+    if (collection === 'comments') return String(rec.itemId || say('general'));
     if (collection === 'relations') {
-      return `${rec.from || '?'} → ${rec.to || '?'} (${rec.label || 'relates to'})`;
+      return `${rec.from || '?'} → ${rec.to || '?'} (${rec.label || say('relates')})`;
     }
     return String(
       rec.name ||
@@ -581,7 +846,7 @@
         rec.question ||
         rec.term ||
         rec.id ||
-        (collection === 'files' ? 'Ingested file' : 'Untitled'),
+        (collection === 'files' ? say('ingestedFile') : say('untitled')),
     );
   }
 
@@ -835,7 +1100,7 @@
           const groupKey = `source:${sourceTag}`;
           return {
             key: groupKey,
-            label: sourceTag,
+            label: shownSource(sourceTag),
             icon: '🏷',
             axis,
             hasConflict,
@@ -1064,7 +1329,7 @@
         entry.lane = 'conflicts';
         entry.urgencyRank = 0;
         entry.conflicts = alert.conflicts;
-        entry.sourceTag = `conflict alert · ${alert.origin}`;
+        entry.sourceTag = say('conflictAlert', { origin: alert.origin });
         entry.alertKind = 'conflict_alert';
         entry.workingOrigin = alert.origin;
         if (entry.isSnoozed) snoozedItems.push(entry);
@@ -1117,8 +1382,8 @@
     if (!onSnoozeReviewItem) return null;
     const menu = mk('details', 'mm-rv-snooze-menu');
     menu.open = false;
-    const sum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', '💤 Snooze ▾');
-    setAttr(sum, 'aria-label', 'Snooze');
+    const sum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', say('snooze'));
+    setAttr(sum, 'aria-label', say('snooze2'));
     sum.onclick = (ev) => ev.stopPropagation();
     menu.appendChild(sum);
     const list = mk('div', 'mm-rv-snooze-options');
@@ -1130,7 +1395,7 @@
         menu.open = false;
         const snap = [{ collection: entry.collection, rec: entry.rec }];
         pushUndoToast({
-          label: `Snoozed "${clampTitleText(entry.title, 44)}" (${preset.label}).`,
+          label: say('snoozed', { title: clampTitleText(entry.title, 44), label: preset.label }),
           snapshots: snap,
           onUndoAction,
           nowMs,
@@ -1155,10 +1420,10 @@
     }
     const assets = getMatchedAssetLabels(entry.rec);
     if (anchors.length === 0 && assets.length === 0) {
-      return mk('div', 'mm-rv-why-line is-unlinked', 'Unlinked — no goal yet');
+      return mk('div', 'mm-rv-why-line is-unlinked', say('unlinkedNoGoal'));
     }
     const line = mk('div', 'mm-rv-why-line');
-    line.appendChild(mk('span', 'mm-rv-why-label', 'Why it matters:'));
+    line.appendChild(mk('span', 'mm-rv-why-label', say('whyMatters')));
     const primary = anchors[0] || null;
     if (primary) {
       const text = `${primary.roleLabel}: ${primary.title}`;
@@ -1176,8 +1441,8 @@
     }
     if (assets.length > 0) {
       const assetText = primary
-        ? ` · Asset: ${assets.slice(0, 2).join(', ')}`
-        : `Asset: ${assets.slice(0, 2).join(', ')}`;
+        ? ` · ${say('asset', { names: assets.slice(0, 2).join(', ') })}`
+        : say('asset', { names: assets.slice(0, 2).join(', ') });
       line.appendChild(mk('span', 'mm-rv-why-assets', assetText));
     }
     return line;
@@ -1188,10 +1453,10 @@
     line.appendChild(mk('span', 'mm-rv-conflict-text', `⚠ ${cf.line}`));
     const target = cf.existingRef ? resolveConflictTarget(cf.existingRef, contextState) : null;
     if (target && onOpenRecord) {
-      const navBtn = mk('button', 'mm-rv-conflict-link', 'Open clash →');
+      const navBtn = mk('button', 'mm-rv-conflict-link', say('openClash'));
       navBtn.type = 'button';
-      navBtn.title = `Open ${target.collection}/${target.rec.id}`;
-      setAttr(navBtn, 'aria-label', `Open conflicting record ${target.label}`);
+      navBtn.title = say('open', { collection: target.collection, id: target.rec.id });
+      setAttr(navBtn, 'aria-label', say('openConflictingRecord', { label: target.label }));
       navBtn.onclick = (ev) => {
         ev.stopPropagation();
         onOpenRecord(target.collection, target.rec);
@@ -1207,12 +1472,12 @@
     const wrap = mk('div', 'mm-rv-conflict-lines');
     setAttr(wrap, 'role', 'note');
     if (conflicts.length === 0) {
-      wrap.appendChild(mk('div', 'mm-rv-conflict-line', '⚠ Marked as conflict — review before accepting.'));
+      wrap.appendChild(mk('div', 'mm-rv-conflict-line', say('markedConflictReview')));
       return wrap;
     }
     const row = renderConflictRow(conflicts[0], contextState, onOpenRecord);
     if (conflicts.length > 1) {
-      const more = mk('span', 'mm-rv-conflict-more', `+${conflicts.length - 1} more`);
+      const more = mk('span', 'mm-rv-conflict-more', say('more', { count: conflicts.length - 1 }));
       more.title = conflicts
         .slice(1)
         .map((c) => c.line)
@@ -1229,9 +1494,17 @@
     const factors = Array.isArray(entry.scoring.factors) ? entry.scoring.factors : [];
     const details = mk('details', 'mm-rv-conf-details');
     details.open = false;
-    const sum = mk('summary', `mm-badge ${tone} mm-rv-score-badge`, `${entry.confidenceBand} ${entry.confidence}`);
+    const sum = mk(
+      'summary',
+      `mm-badge ${tone} mm-rv-score-badge`,
+      `${say(BAND_WORDS[entry.confidenceBand])} ${entry.confidence}`,
+    );
     sum.title = factors.map((f) => `${f.label} (${f.delta >= 0 ? '+' : ''}${f.delta}): ${f.explanation}`).join(' · ');
-    setAttr(sum, 'aria-label', `Confidence ${entry.confidenceBand} ${entry.confidence} — click for breakdown`);
+    setAttr(
+      sum,
+      'aria-label',
+      say('confidenceClickBreakdown', { band: say(BAND_WORDS[entry.confidenceBand]), score: entry.confidence }),
+    );
     sum.onclick = (ev) => ev.stopPropagation();
     details.appendChild(sum);
     if (factors.length > 0) {
@@ -1269,21 +1542,15 @@
     }
 
     const age = formatRelativeAge(entry.updatedMs, nowMs);
-    const sourceLabel = age ? `${entry.sourceTag} · ${age}` : entry.sourceTag;
+    const sourceLabel = age ? `${shownSource(entry.sourceTag)} · ${age}` : shownSource(entry.sourceTag);
     row.appendChild(mk('span', 'mm-badge brand mm-rv-source-chip', sourceLabel));
 
     if (entry.foldedCitations > 0) {
-      row.appendChild(
-        mk(
-          'span',
-          'mm-badge mm-rv-refs-chip',
-          `📎 ${entry.foldedCitations} ${entry.foldedCitations === 1 ? 'ref' : 'refs'}`,
-        ),
-      );
+      row.appendChild(mk('span', 'mm-badge mm-rv-refs-chip', say('refs', { count: entry.foldedCitations })));
     }
 
     if (similar.count > 0) {
-      row.appendChild(mk('span', 'mm-badge brand mm-rv-similar-chip', `+${similar.count} similar`));
+      row.appendChild(mk('span', 'mm-badge brand mm-rv-similar-chip', say('similar', { count: similar.count })));
     }
     return row;
   }
@@ -1291,13 +1558,13 @@
   function renderPreviewPanel(entry, { contextState, onOpenRecord, badgeTone, noteContext = null }) {
     const details = mk('details', 'mm-rv-preview');
     details.open = false;
-    const sum = mk('summary', 'mm-rv-preview-toggle', 'Preview');
+    const sum = mk('summary', 'mm-rv-preview-toggle', say('preview'));
     sum.onclick = (ev) => ev.stopPropagation();
     details.appendChild(sum);
 
     const body = mk('div', 'mm-rv-preview-body');
     if (entry.detail) appendDetailText(body, entry.detail);
-    else body.appendChild(mk('p', 'mm-sub mm-rv-preview-empty', 'No additional detail.'));
+    else body.appendChild(mk('p', 'mm-sub mm-rv-preview-empty', say('noAdditionalDetail')));
 
     if (Array.isArray(entry.conflicts) && entry.conflicts.length > 1) {
       const allCf = mk('div', 'mm-rv-preview-conflicts');
@@ -1340,7 +1607,7 @@
     if (!entry || !handlers) return false;
     if (entry.itemType === 'needs_check' && handlers.onAcceptNeedsCheck) {
       pushUndoToast({
-        label: `Accepted "${clampTitleText(entry.title, 44)}" as my link.`,
+        label: say('acceptedMyLink', { title: clampTitleText(entry.title, 44) }),
         snapshots: [{ collection: entry.collection, rec: entry.rec }],
         onUndoAction: handlers.onUndoAction,
         nowMs: handlers.nowMs,
@@ -1355,7 +1622,7 @@
     if (!entry || !handlers) return false;
     if (entry.itemType === 'needs_check' && handlers.onMarkWorkingNeedsCheck) {
       pushUndoToast({
-        label: `Marked "${clampTitleText(entry.title, 44)}" Working (30d).`,
+        label: say('markedWorkingD', { title: clampTitleText(entry.title, 44) }),
         snapshots: [{ collection: entry.collection, rec: entry.rec }],
         onUndoAction: handlers.onUndoAction,
         nowMs: handlers.nowMs,
@@ -1371,7 +1638,7 @@
     const snap = [{ collection: entry.collection, rec: entry.rec }];
     if (entry.itemType === 'signal' && handlers.onDismissSignal) {
       pushUndoToast({
-        label: `Dismissed "${clampTitleText(entry.title, 44)}" (reversible).`,
+        label: say('dismissedReversible', { title: clampTitleText(entry.title, 44) }),
         snapshots: snap,
         onUndoAction: handlers.onUndoAction,
         nowMs: handlers.nowMs,
@@ -1381,7 +1648,7 @@
     }
     if ((entry.itemType === 'needs_check' || entry.itemType === 'working_conflict') && handlers.onDismissNeedsCheck) {
       pushUndoToast({
-        label: `Dismissed "${clampTitleText(entry.title, 44)}" (reversible).`,
+        label: say('dismissedReversible', { title: clampTitleText(entry.title, 44) }),
         snapshots: snap,
         onUndoAction: handlers.onUndoAction,
         nowMs: handlers.nowMs,
@@ -1393,7 +1660,7 @@
       const fn = handlers.onDismissComment || handlers.onResolveComment;
       if (fn) {
         pushUndoToast({
-          label: `Resolved "${clampTitleText(entry.title, 44)}" (reversible).`,
+          label: say('resolvedReversible', { title: clampTitleText(entry.title, 44) }),
           snapshots: snap,
           onUndoAction: handlers.onUndoAction,
           nowMs: handlers.nowMs,
@@ -1409,7 +1676,7 @@
     if (!entry || !handlers || !handlers.onSnoozeReviewItem) return false;
     const patch = computeSnoozePatch(entry.rec, presetId, handlers.nowMs);
     pushUndoToast({
-      label: `Snoozed "${clampTitleText(entry.title, 44)}" (${patch.label}).`,
+      label: say('snoozed', { title: clampTitleText(entry.title, 44), label: patch.label }),
       snapshots: [{ collection: entry.collection, rec: entry.rec }],
       onUndoAction: handlers.onUndoAction,
       nowMs: handlers.nowMs,
@@ -1434,53 +1701,53 @@
     } = handlers;
     const actions = mk('div', 'mm-icon-group mm-rv-card-actions');
     if (entry.itemType === 'signal') {
-      if (onPromoteSignal) actions.appendChild(makeActionBtn('→ Promote to Note', () => onPromoteSignal(entry.rec)));
-      if (onDismissSignal) actions.appendChild(makeActionBtn('✓ Dismiss', () => runSingleDismiss(entry, handlers)));
+      if (onPromoteSignal) actions.appendChild(makeActionBtn(say('promoteNote'), () => onPromoteSignal(entry.rec)));
+      if (onDismissSignal) actions.appendChild(makeActionBtn(say('dismiss'), () => runSingleDismiss(entry, handlers)));
     } else if (entry.itemType === 'needs_check') {
       if (onAcceptNeedsCheck) {
         actions.appendChild(
-          makeActionBtn('✓ Accept (My Link)', () => runSingleAccept(entry, handlers), {
-            title: 'Accept as my link',
-            ariaLabel: 'Accept (my link)',
+          makeActionBtn(say('acceptMyLink'), () => runSingleAccept(entry, handlers), {
+            title: say('acceptMyLink2'),
+            ariaLabel: say('acceptMyLink3'),
           }),
         );
       }
       if (onMarkWorkingNeedsCheck) {
         actions.appendChild(
-          makeActionBtn('⏱ Mark Working (30d)', () => runSingleWorking(entry, handlers), {
-            title: 'Trust as Working · Trusted for 30 days',
-            ariaLabel: 'Working 30d',
+          makeActionBtn(say('markWorkingD'), () => runSingleWorking(entry, handlers), {
+            title: say('trustWorkingTrusted'),
+            ariaLabel: say('workingD'),
           }),
         );
       }
       if (onRequestOfficialConfirm) {
         actions.appendChild(
-          makeActionBtn('★ Official*', () => onRequestOfficialConfirm(entry.collection, entry.rec), {
+          makeActionBtn(say('officialStar'), () => onRequestOfficialConfirm(entry.collection, entry.rec), {
             cls: 'mm-rv-official-btn',
-            title: 'Queue local host Confirm bar to mark official (human-only)',
-            ariaLabel: 'Official (requires local host Confirm)',
+            title: say('queueLocalHost'),
+            ariaLabel: say('officialRequiresLocal'),
           }),
         );
       }
       if (onDismissNeedsCheck) {
         actions.appendChild(
-          makeActionBtn('✕ Dismiss', () => runSingleDismiss(entry, handlers), {
-            title: 'Dismiss (reversible in Handled)',
+          makeActionBtn(say('dismiss2'), () => runSingleDismiss(entry, handlers), {
+            title: say('dismissReversibleHandled'),
           }),
         );
       }
     } else if (onResolveComment) {
-      actions.appendChild(makeActionBtn('✓ Mark Resolved', () => runSingleDismiss(entry, handlers)));
+      actions.appendChild(makeActionBtn(say('markResolved'), () => runSingleDismiss(entry, handlers)));
     }
     const snoozeEl = renderSnoozeControl(entry, { onSnoozeReviewItem, onUndoAction, nowMs });
     if (snoozeEl) actions.appendChild(snoozeEl);
     if (similar.count > 0 && onGroupReviewItem) {
       actions.appendChild(
         makeActionBtn(
-          '⇄ Group',
+          say('group'),
           () => {
             pushUndoToast({
-              label: `Grouped "${clampTitleText(entry.title, 44)}" with ${similar.count} similar.`,
+              label: say('groupedSimilar', { title: clampTitleText(entry.title, 44), count: similar.count }),
               snapshots: [{ collection: entry.collection, rec: entry.rec }],
               onUndoAction,
               nowMs,
@@ -1489,7 +1756,7 @@
           },
           {
             cls: 'mm-rv-group-btn',
-            title: `Group with ${similar.count} similar ${similar.count === 1 ? 'record' : 'records'}`,
+            title: say('groupSimilar', { count: similar.count }),
           },
         ),
       );
@@ -1518,7 +1785,7 @@
     cb.type = 'checkbox';
     cb.checked = isSelected;
     setAttr(cb, 'data-rv-key', entry.key);
-    setAttr(cb, 'aria-label', `Select ${clampTitleText(entry.title, 60)}`);
+    setAttr(cb, 'aria-label', say('select', { title: clampTitleText(entry.title, 60) }));
     const toggleSel = (ev) => {
       if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
       const nextChecked =
@@ -1544,7 +1811,7 @@
     const urgencyCls = urgency.tone ? `mm-badge ${urgency.tone} mm-rv-urgency-badge` : 'mm-badge mm-rv-urgency-badge';
     head.appendChild(mk('span', urgencyCls, urgency.label));
     if (entry.snoozeCount >= SNOOZE_NUDGE_THRESHOLD) {
-      head.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', `↻ ${entry.snoozeCount}× snoozed — decide?`));
+      head.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', say('snoozedDecide', { count: entry.snoozeCount })));
     }
     row.appendChild(head);
 
@@ -1594,11 +1861,13 @@
     const isOpen = inboxState.expandedBundles.has(bundle.key);
     details.open = isOpen;
     const summary = mk('summary', 'mm-rv-bundle-summary');
-    summary.appendChild(mk('strong', '', `📦 ${bundle.sourceTag} bundle (${bundle.count})`));
+    summary.appendChild(
+      mk('strong', '', say('bundle', { source: shownSource(bundle.sourceTag), count: bundle.count })),
+    );
     const badges = mk('div', 'mm-icon-group');
-    badges.appendChild(mk('span', 'mm-badge brand', `${bundle.count} routine items`));
+    badges.appendChild(mk('span', 'mm-badge brand', say('routineItems', { count: bundle.count })));
     badges.appendChild(mk('span', 'mm-badge', bundle.priority));
-    if (bundle.hasNudge) badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', '↻ repeat snooze'));
+    if (bundle.hasNudge) badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', say('repeatSnooze')));
     summary.appendChild(badges);
     summary.onclick = () => {
       if (inboxState.expandedBundles.has(bundle.key)) inboxState.expandedBundles.delete(bundle.key);
@@ -1616,7 +1885,7 @@
     const remaining = bundle.entries.length - shown.length;
     if (remaining > 0) {
       const step = Math.min(pageStep, remaining);
-      const moreBtn = mk('button', 'mm-icon-btn mm-rv-more-btn', `Show next ${step} of ${remaining}`);
+      const moreBtn = mk('button', 'mm-icon-btn mm-rv-more-btn', say('showNext', { step, remaining }));
       moreBtn.type = 'button';
       moreBtn.onclick = (ev) => {
         ev.stopPropagation();
@@ -1638,9 +1907,9 @@
     sum.appendChild(left);
     const meta = mk('span', 'mm-icon-group');
     if (cluster.units.length !== cluster.itemCount) {
-      meta.appendChild(mk('span', 'mm-badge brand', `${cluster.units.length} cards`));
+      meta.appendChild(mk('span', 'mm-badge brand', say('cards', { count: cluster.units.length })));
     }
-    if (cluster.hasConflict) meta.appendChild(mk('span', 'mm-badge risk', 'needs check'));
+    if (cluster.hasConflict) meta.appendChild(mk('span', 'mm-badge risk', say('needsCheck')));
     sum.appendChild(meta);
     sum.onclick = () => {
       if (isExpanded) {
@@ -1666,7 +1935,7 @@
     const remaining = cluster.units.length - shownUnits.length;
     if (remaining > 0) {
       const nextStep = Math.min(pageStep, remaining);
-      const moreBtn = mk('button', 'mm-icon-btn mm-rv-more-btn', `Show next ${nextStep} of ${remaining}`);
+      const moreBtn = mk('button', 'mm-icon-btn mm-rv-more-btn', say('showNext', { step: nextStep, remaining }));
       moreBtn.type = 'button';
       moreBtn.onclick = (ev) => {
         ev.stopPropagation();
@@ -1687,9 +1956,7 @@
     const backlog = allActive.slice(FOCUS_DECK_SIZE);
 
     const wrap = mk('div', 'mm-rv-focus-deck');
-    wrap.appendChild(
-      mk('p', 'mm-sub', 'Focus Deck (Next 3) — top priority unsnoozed items. Switch back anytime for the full queue.'),
-    );
+    wrap.appendChild(mk('p', 'mm-sub', say('focusDeckNext')));
     for (const entry of top) {
       if (visibleOut) visibleOut.push(entry);
       wrap.appendChild(renderEntryCard(entry, handlers));
@@ -1701,10 +1968,11 @@
       const laneCounts = {};
       for (const e of backlog) laneCounts[e.lane] = (laneCounts[e.lane] || 0) + 1;
       const parts = DEFAULT_LANES.filter((l) => laneCounts[l.key] > 0).map((l) => `${laneCounts[l.key]} ${l.label}`);
-      const label = `Backlog (${backlog.length} more waiting)${parts.length ? ' — ' + parts.join(' · ') : ''}`;
+      const label =
+        say('backlogMoreWaiting', { count: backlog.length }) + (parts.length ? ' — ' + parts.join(' · ') : '');
       details.appendChild(mk('summary', 'mm-sub', label));
       const inner = mk('div', 'mm-rv-backlog-body');
-      const switchBtn = mk('button', 'mm-icon-btn', 'Open Clustered Queue');
+      const switchBtn = mk('button', 'mm-icon-btn', say('openClusteredQueue'));
       switchBtn.type = 'button';
       switchBtn.onclick = () => {
         inboxState.mode = 'clustered';
@@ -1721,7 +1989,7 @@
     if (!summary.snoozedCount) return null;
     const details = mk('details', 'tk-pub-card mm-rv-snoozed');
     details.open = inboxState.snoozedOpen;
-    const sum = mk('summary', 'mm-sub', `Snoozed (${summary.snoozedCount}) — quiet until scheduled time`);
+    const sum = mk('summary', 'mm-sub', say('snoozedQuietUntil', { count: summary.snoozedCount }));
     sum.onclick = () => {
       inboxState.snoozedOpen = !inboxState.snoozedOpen;
     };
@@ -1734,17 +2002,17 @@
       const rh = mk('div', 'tk-pub-block-head');
       rh.appendChild(mk('strong', '', entry.title));
       const badges = mk('div', 'mm-icon-group');
-      badges.appendChild(mk('span', 'mm-badge brand', entry.sourceTag));
+      badges.appendChild(mk('span', 'mm-badge brand', shownSource(entry.sourceTag)));
       if (entry.snoozedUntil) {
-        badges.appendChild(mk('span', 'mm-badge', `until ${String(entry.snoozedUntil).slice(0, 10)}`));
+        badges.appendChild(mk('span', 'mm-badge', say('untilDate', { date: String(entry.snoozedUntil).slice(0, 10) })));
       }
       if (entry.snoozeCount >= SNOOZE_NUDGE_THRESHOLD) {
-        badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', `↻ ${entry.snoozeCount}× snoozed — decide?`));
+        badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', say('snoozedDecide', { count: entry.snoozeCount })));
       }
       rh.appendChild(badges);
       row.appendChild(rh);
       if (onSnoozeReviewItem) {
-        const ub = mk('button', 'mm-icon-btn', '↺ Unsnooze');
+        const ub = mk('button', 'mm-icon-btn', say('unsnooze2'));
         ub.type = 'button';
         ub.style.marginTop = '6px';
         ub.onclick = (ev) => {
@@ -1767,7 +2035,7 @@
     if (summary.handledCount === 0) return null;
     const details = mk('details', 'tk-pub-card mm-rv-handled');
     details.open = inboxState.handledOpen;
-    const sum = mk('summary', 'mm-sub', `Handled (${summary.handledCount}) — resolved & dismissed`);
+    const sum = mk('summary', 'mm-sub', say('handledResolvedDismissed', { count: summary.handledCount }));
     sum.onclick = () => {
       inboxState.handledOpen = !inboxState.handledOpen;
     };
@@ -1780,12 +2048,12 @@
       const rh = mk('div', 'tk-pub-block-head');
       rh.appendChild(mk('strong', '', entry.title));
       const badges = mk('div', 'mm-icon-group');
-      badges.appendChild(mk('span', 'mm-badge brand', entry.sourceTag));
-      badges.appendChild(mk('span', 'mm-badge', 'dismissed'));
+      badges.appendChild(mk('span', 'mm-badge brand', shownSource(entry.sourceTag)));
+      badges.appendChild(mk('span', 'mm-badge', say('dismissedTag')));
       rh.appendChild(badges);
       row.appendChild(rh);
       if (onRestoreNeedsCheck) {
-        const rb = mk('button', 'mm-icon-btn', '↺ Restore');
+        const rb = mk('button', 'mm-icon-btn', say('restore'));
         rb.type = 'button';
         rb.style.marginTop = '6px';
         rb.onclick = (ev) => {
@@ -1802,7 +2070,7 @@
       const row = mk('div', 'tk-pub-card');
       row.style.marginBottom = '6px';
       const rh = mk('div', 'tk-pub-block-head');
-      rh.appendChild(mk('strong', '', '📡 ' + String(f.title || f.name || f.id || 'Signal')));
+      rh.appendChild(mk('strong', '', '📡 ' + String(f.title || f.name || f.id || say('signal'))));
       rh.appendChild(mk('span', 'mm-badge ' + badgeTone(f.status || 'dismissed'), String(f.status || 'dismissed')));
       row.appendChild(rh);
       row.onclick = () => onOpenRecord && onOpenRecord('feeds', f);
@@ -1813,7 +2081,7 @@
       const row = mk('div', 'tk-pub-card');
       row.style.marginBottom = '6px';
       const rh = mk('div', 'tk-pub-block-head');
-      rh.appendChild(mk('strong', '', (NOTE_ICON[c.kind] || 'ℹ') + ' ' + (c.itemId || 'General')));
+      rh.appendChild(mk('strong', '', (NOTE_ICON[c.kind] || 'ℹ') + ' ' + (c.itemId || say('general'))));
       rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status || 'resolved'), c.status || 'resolved'));
       row.appendChild(rh);
       row.onclick = () => onOpenRecord && onOpenRecord('comments', c);
@@ -1831,10 +2099,10 @@
     box.hidden = true;
     const { changes = [], count = 0 } = await readChanges().catch(() => ({}));
     if (count === 0) return;
-    const b = mk('button', 'mm-icon-btn active', `Review ${count} ${count === 1 ? 'change' : 'changes'}`);
+    const b = mk('button', 'mm-icon-btn active', say('review', { count }));
     b.type = 'button';
     b.onclick = () => openChange(changes[0]);
-    box.append(mk('span', 'mm-sub', 'Assistants made changes that wait for you.'), b);
+    box.append(mk('span', 'mm-sub', say('assistantsMadeChanges')), b);
     box.hidden = false;
   }
 
@@ -1842,9 +2110,9 @@
   function renderDisagreements(card, { disagreements = [] }, onOpenRecord) {
     if (disagreements.length === 0) return;
     const box = mk('section', 'mm-rv-disagreements');
-    setAttr(box, 'aria-label', 'Something disagrees with these');
-    box.appendChild(mk('h3', '', 'Something disagrees with these'));
-    box.appendChild(mk('p', 'mm-sub', 'You trust them, and nothing about them was changed. Look at both sides.'));
+    setAttr(box, 'aria-label', say('somethingDisagreesThese'));
+    box.appendChild(mk('h3', '', say('somethingDisagreesThese')));
+    box.appendChild(mk('p', 'mm-sub', say('youTrustThem')));
     for (const { collection, rec, by } of disagreements) {
       const row = mk('div', 'mm-rv-disagreement');
       const link = (at, one, text) => {
@@ -1855,7 +2123,7 @@
       };
       row.appendChild(link(collection, rec, titleFor(collection, rec)));
       for (const other of by) {
-        row.appendChild(mk('span', 'mm-sub', 'and'));
+        row.appendChild(mk('span', 'mm-sub', say('and')));
         row.appendChild(link(other.collection, other.rec, other.title));
         if (other.reason) row.appendChild(mk('span', 'mm-sub', `(${other.reason})`));
       }
@@ -1867,35 +2135,35 @@
   function renderHeaderControls(card, summary, activeMode, activeGroupBy, opts) {
     const head = mk('div', 'mm-section-head');
     const titleWrap = mk('div');
-    titleWrap.appendChild(mk('h2', '', 'Review Inbox'));
+    titleWrap.appendChild(mk('h2', '', say('reviewInbox')));
     const subParts = [
-      'Incoming Signals · Needs Check · Notes & Actions — clustered by priority.',
-      `${summary.actionableClusterCount} actionable ${summary.actionableClusterCount === 1 ? 'cluster' : 'clusters'}`,
+      say('incomingSignalsNeeds'),
+      say('actionableClusters', { count: summary.actionableClusterCount }),
     ];
     if (summary.foldedEdgeCount > 0) {
-      subParts.push(`${summary.foldedEdgeCount} citation links folded.`);
+      subParts.push(say('citationLinksFolded', { count: summary.foldedEdgeCount }));
     }
-    if (summary.snoozedCount > 0) subParts.push(`${summary.snoozedCount} snoozed.`);
+    if (summary.snoozedCount > 0) subParts.push(say('snoozed2', { count: summary.snoozedCount }));
     titleWrap.appendChild(mk('span', 'mm-sub', subParts.join(' ')));
     head.appendChild(titleWrap);
 
     const bar = mk('div', 'mm-icon-group');
     if (opts.onRunLocalSemanticCheck) {
-      const scBtn = mk('button', 'mm-icon-btn mm-rv-omlx-btn', '🧠 Check Conflicts (Local)');
+      const scBtn = mk('button', 'mm-icon-btn mm-rv-omlx-btn', say('checkConflictsLocal'));
       scBtn.type = 'button';
       scBtn.onclick = () => opts.onRunLocalSemanticCheck(summary);
       bar.appendChild(scBtn);
     }
     if (opts.onAddSignal) {
-      const sb = mk('button', 'mm-icon-btn active', '+ 📡 Signal');
+      const sb = mk('button', 'mm-icon-btn active', say('signal2'));
       sb.type = 'button';
       sb.onclick = () => opts.onAddSignal();
       bar.appendChild(sb);
     }
     for (const [kind, lbl] of [
-      ['note', '+ ℹ Note'],
-      ['action', '+ ⚡ Action'],
-      ['proposal', '+ ✎ Proposal'],
+      ['note', say('note')],
+      ['action', say('action')],
+      ['proposal', say('proposal')],
     ]) {
       const b = mk('button', 'mm-icon-btn', lbl);
       b.type = 'button';
@@ -1908,8 +2176,8 @@
     const modeBar = mk('div', 'mm-rv-toolbar');
     const modes = mk('div', 'mm-icon-group');
     for (const [modeKey, lbl] of [
-      ['clustered', `Clustered Queue (${summary.actionableClusterCount})`],
-      ['focus', `Focus Deck (Next ${FOCUS_DECK_SIZE})`],
+      ['clustered', say('clusteredQueue', { count: summary.actionableClusterCount })],
+      ['focus', say('focusDeckNext2', { count: FOCUS_DECK_SIZE })],
     ]) {
       const mb = mk('button', 'mm-icon-btn' + (activeMode === modeKey ? ' active' : ''), lbl);
       mb.type = 'button';
@@ -1924,11 +2192,11 @@
 
     if (activeMode === 'clustered') {
       const groupSwitch = mk('div', 'mm-icon-group mm-rv-group-switch');
-      groupSwitch.appendChild(mk('span', 'mm-sub', 'Group:'));
+      groupSwitch.appendChild(mk('span', 'mm-sub', say('group2')));
       for (const [axisKey, lbl] of [
-        ['default', 'Default'],
-        ['urgency', 'Urgency'],
-        ['source', 'Source'],
+        ['default', say('default')],
+        ['urgency', say('urgency')],
+        ['source', say('source')],
       ]) {
         const gb = mk('button', 'mm-icon-btn' + (activeGroupBy === axisKey ? ' active' : ''), lbl);
         gb.type = 'button';
@@ -1963,12 +2231,12 @@
         }
       }
     }
-    return kinds.length > 0 ? kinds.join(', ') : 'Conflict';
+    return kinds.length > 0 ? kinds.join(', ') : say('conflict');
   }
 
   function executeBatchTrustAction(mode, selectedEntries, handlers) {
     const isWorking = mode === 'working';
-    const actionLabel = isWorking ? 'Working (30d)' : 'Accept (my link)';
+    const actionLabel = isWorking ? say('workingD2') : say('acceptMyLink3');
     const cb = isWorking ? handlers.onBatchWorking : handlers.onBatchAccept;
     const perItem = isWorking ? handlers.onMarkWorkingNeedsCheck : handlers.onAcceptNeedsCheck;
     if (!cb && !perItem) return;
@@ -1993,12 +2261,16 @@
       if (blocked.length > 0) {
         inboxState.batchNotice = {
           tone: 'risk',
-          text: `Blocked batch ${actionLabel}: ${blocked.length} selected card(s) have hard conflicts (${formatBlockedReasons(blocked)}). Resolve each conflict 1-by-1.`,
+          text: say('blockedBatchSelected', {
+            action: actionLabel,
+            count: blocked.length,
+            reasons: formatBlockedReasons(blocked),
+          }),
         };
       } else {
         inboxState.batchNotice = {
           tone: 'warn',
-          text: `No selected cards are eligible for batch ${actionLabel} (only unverified Needs Check cards can be accepted).`,
+          text: say('noSelectedCards', { action: actionLabel }),
         };
       }
       rerender();
@@ -2007,8 +2279,8 @@
 
     const snapshots = eligible.map((e) => ({ collection: e.collection, rec: e.rec }));
     const pastVerb = isWorking
-      ? `Marked ${eligible.length} card(s) Working (30d).`
-      : `Accepted ${eligible.length} card(s) as my link.`;
+      ? say('markedCardS', { count: eligible.length })
+      : say('acceptedCardS', { count: eligible.length });
     pushUndoToast({ label: pastVerb, snapshots, onUndoAction: handlers.onUndoAction, nowMs: handlers.nowMs });
 
     if (cb) {
@@ -2021,11 +2293,9 @@
     if (blocked.length > 0 || skippedType.length > 0) {
       const parts = [pastVerb];
       if (blocked.length > 0) {
-        parts.push(
-          `Skipped ${blocked.length} card(s) with hard conflict (${formatBlockedReasons(blocked)}) — resolve 1-by-1.`,
-        );
+        parts.push(say('skippedCardS', { count: blocked.length, reasons: formatBlockedReasons(blocked) }));
       }
-      if (skippedType.length > 0) parts.push(`Skipped ${skippedType.length} non-Needs-Check card(s).`);
+      if (skippedType.length > 0) parts.push(say('skippedNonNeeds', { count: skippedType.length }));
       inboxState.batchNotice = { tone: 'warn', text: parts.join(' ') };
     } else {
       inboxState.batchNotice = null;
@@ -2040,7 +2310,7 @@
     const label = presetObj ? presetObj.label : presetId;
     const snapshots = selectedEntries.map((e) => ({ collection: e.collection, rec: e.rec }));
     pushUndoToast({
-      label: `Snoozed ${selectedEntries.length} card(s) (${label}).`,
+      label: say('snoozedCardS', { count: selectedEntries.length, label }),
       snapshots,
       onUndoAction: handlers.onUndoAction,
       nowMs: handlers.nowMs,
@@ -2074,7 +2344,7 @@
     if (eligible.length === 0) return;
     const snapshots = eligible.map((e) => ({ collection: e.collection, rec: e.rec }));
     pushUndoToast({
-      label: `Dismissed ${eligible.length} card(s) (reversible in Handled).`,
+      label: say('dismissedCardS', { count: eligible.length }),
       snapshots,
       onUndoAction: handlers.onUndoAction,
       nowMs: handlers.nowMs,
@@ -2113,7 +2383,7 @@
 
   function executeBatchGroup(selectedEntries, handlers) {
     if (selectedEntries.length < 2) {
-      inboxState.batchNotice = { tone: 'info', text: 'Select at least 2 cards to group duplicates.' };
+      inboxState.batchNotice = { tone: 'info', text: say('selectLeastCards') };
       rerender();
       return;
     }
@@ -2123,7 +2393,7 @@
     const duplicates = ranked.slice(1);
     const dupRefs = duplicates.map((d) => `${d.collection}/${d.rec && d.rec.id ? d.rec.id : d.title}`);
     pushUndoToast({
-      label: `Grouped ${duplicates.length} duplicate(s) under "${clampTitleText(primary.title, 36)}".`,
+      label: say('groupedDuplicateS', { count: duplicates.length, title: clampTitleText(primary.title, 36) }),
       snapshots: [{ collection: primary.collection, rec: primary.rec }],
       onUndoAction: handlers.onUndoAction,
       nowMs: handlers.nowMs,
@@ -2144,21 +2414,23 @@
 
     const bar = mk('div', 'mm-rv-batch-bar');
     setAttr(bar, 'role', 'region');
-    setAttr(bar, 'aria-label', 'Batch triage actions');
+    setAttr(bar, 'aria-label', say('batchTriageActions'));
 
     if (selectedEntries.length > 0) {
       const row = mk('div', 'mm-rv-batch-row');
-      row.appendChild(mk('span', 'mm-badge brand mm-rv-batch-count', `${selectedEntries.length} selected`));
+      row.appendChild(
+        mk('span', 'mm-badge brand mm-rv-batch-count', say('selected', { count: selectedEntries.length })),
+      );
 
       const selCtrl = mk('div', 'mm-icon-group mm-rv-batch-sel-controls');
-      const allBtn = makeActionBtn('Select all visible', () => {
+      const allBtn = makeActionBtn(say('selectAllVisible'), () => {
         for (const e of visibleEntries) inboxState.selectedKeys.add(e.key);
         rerender();
       });
       allBtn.className = 'mm-icon-btn mm-rv-batch-select-all';
       selCtrl.appendChild(allBtn);
 
-      const clearBtn = makeActionBtn('Clear', () => {
+      const clearBtn = makeActionBtn(say('clear'), () => {
         inboxState.selectedKeys.clear();
         inboxState.batchNotice = null;
         rerender();
@@ -2170,25 +2442,25 @@
       const actCtrl = mk('div', 'mm-icon-group mm-rv-batch-actions');
       if (handlers.onBatchAccept || handlers.onAcceptNeedsCheck) {
         actCtrl.appendChild(
-          makeActionBtn('✓ Accept (my link)', () => executeBatchTrustAction('accept', selectedEntries, handlers), {
+          makeActionBtn(say('acceptMyLink4'), () => executeBatchTrustAction('accept', selectedEntries, handlers), {
             cls: 'mm-rv-batch-accept',
-            title: 'Accept non-conflicting Needs Check cards as my link (never Official)',
+            title: say('acceptNonConflicting'),
           }),
         );
       }
       if (handlers.onBatchWorking || handlers.onMarkWorkingNeedsCheck) {
         actCtrl.appendChild(
-          makeActionBtn('⏱ Working (30d)', () => executeBatchTrustAction('working', selectedEntries, handlers), {
+          makeActionBtn(say('workingD3'), () => executeBatchTrustAction('working', selectedEntries, handlers), {
             cls: 'mm-rv-batch-working',
-            title: 'Mark non-conflicting Needs Check cards Working · Trusted for 30 days',
+            title: say('markNonConflicting'),
           }),
         );
       }
       if (handlers.onBatchSnooze || handlers.onSnoozeReviewItem) {
         const snoozeMenu = mk('details', 'mm-rv-snooze-menu mm-rv-batch-snooze');
         snoozeMenu.open = false;
-        const sSum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', '💤 Snooze ▾');
-        setAttr(sSum, 'aria-label', 'Batch snooze');
+        const sSum = mk('summary', 'mm-icon-btn mm-rv-snooze-trigger', say('snooze'));
+        setAttr(sSum, 'aria-label', say('batchSnooze'));
         sSum.onclick = (ev) => ev.stopPropagation();
         snoozeMenu.appendChild(sSum);
         const sList = mk('div', 'mm-rv-snooze-options');
@@ -2213,19 +2485,16 @@
         handlers.onResolveComment
       ) {
         actCtrl.appendChild(
-          makeActionBtn('✕ Dismiss', () => executeBatchDismiss(selectedEntries, handlers), {
+          makeActionBtn(say('dismiss2'), () => executeBatchDismiss(selectedEntries, handlers), {
             cls: 'mm-rv-batch-dismiss',
-            title: 'Reversible dismiss (moves to Handled — never permanently deletes)',
+            title: say('reversibleDismissMoves'),
           }),
         );
       }
       if (handlers.onBatchGroup || handlers.onGroupReviewItem) {
-        const gBtn = makeActionBtn('⇄ Group', () => executeBatchGroup(selectedEntries, handlers), {
+        const gBtn = makeActionBtn(say('group'), () => executeBatchGroup(selectedEntries, handlers), {
           cls: 'mm-rv-batch-group',
-          title:
-            selectedEntries.length >= 2
-              ? 'Keep highest-confidence card as primary and link the rest'
-              : 'Select at least 2 cards to group',
+          title: selectedEntries.length >= 2 ? say('keepHighestConfidence') : say('selectLeastCards2'),
         });
         if (selectedEntries.length < 2) gBtn.disabled = true;
         actCtrl.appendChild(gBtn);
@@ -2256,14 +2525,14 @@
     setAttr(wrap, 'aria-live', 'polite');
     wrap.appendChild(mk('span', 'mm-rv-undo-text', toast.label));
     const btns = mk('div', 'mm-icon-group');
-    const uBtn = makeActionBtn('Undo (u)', () => triggerUndo(), {
+    const uBtn = makeActionBtn(say('undoU'), () => triggerUndo(), {
       cls: 'mm-rv-undo-btn',
-      ariaLabel: 'Undo last review action',
+      ariaLabel: say('undoLastReview'),
     });
     btns.appendChild(uBtn);
     const closeBtn = makeActionBtn('×', () => clearUndoToast(true), {
       cls: 'mm-rv-undo-close',
-      ariaLabel: 'Dismiss undo toast',
+      ariaLabel: say('dismissUndoToast'),
     });
     btns.appendChild(closeBtn);
     wrap.appendChild(btns);
@@ -2303,6 +2572,7 @@
       if (isEditableTarget(ev.target) || isEditableTarget(activeEl)) return;
 
       const rawKey = String(ev.key || '');
+      // eslint-disable-next-line thoughtknot/words-in-a-list -- the name of a key
       const k = rawKey === 'Enter' ? 'Enter' : rawKey.toLowerCase();
       const areLettersOff = typeof document !== 'undefined' && document.documentElement?.dataset?.letterKeys === 'off';
       if (areLettersOff && k !== 'Enter') return;
@@ -2448,7 +2718,7 @@
     };
     const card = mk('section', 'mm-card mm-rv-inbox');
     setAttr(card, 'tabindex', '0');
-    setAttr(card, 'aria-label', 'Review Inbox');
+    setAttr(card, 'aria-label', say('reviewInbox'));
     renderHeaderControls(card, summary, activeMode, activeGroupBy, opts);
     void showChanges(card, opts);
     renderDisagreements(card, summary, onOpenRecord);
@@ -2489,22 +2759,16 @@
           'p',
           'mm-sub',
           summary.disagreements.length > 0
-            ? 'Nothing else is waiting.'
+            ? say('nothingElseWaiting')
             : summary.snoozedCount > 0
-              ? 'Active queue clear. Snoozed items will re-surface automatically when due.'
-              : 'Inbox clear. Incoming signals, unverified records across trusted collections, and review notes will appear here.',
+              ? say('activeQueueClear')
+              : say('inboxClearIncoming'),
         ),
       );
     } else if (activeMode === 'focus') {
       bodyNodes.push(renderFocusDeck(summary, handlers, visibleEntries));
     } else {
-      bodyNodes.push(
-        mk(
-          'p',
-          'mm-sub mm-rv-trust-hint',
-          'Accept marks "my link". Mark Working trusts for 30 days. Dismiss is reversible in Handled. Confirming "official" stays in the local host bar.',
-        ),
-      );
+      bodyNodes.push(mk('p', 'mm-sub mm-rv-trust-hint', say('acceptMarksMy')));
       const autoExpanded = resolveAutoExpandedKeys(summary.clusters);
       for (const cluster of summary.clusters) {
         const isExpanded = inboxState.collapsedGroups.has(cluster.key)
@@ -2530,13 +2794,7 @@
     for (const n of bodyNodes) card.appendChild(n);
 
     if (summary.totalOpen > 0) {
-      card.appendChild(
-        mk(
-          'p',
-          'mm-sub mm-rv-kbd-hint',
-          'Keys: j/k move · x select · a accept · w working 30d · s snooze 3d · d dismiss · o/Enter preview · e open · u undo',
-        ),
-      );
+      card.appendChild(mk('p', 'mm-sub mm-rv-kbd-hint', say('keysJK')));
     }
 
     const snoozedEl = renderSnoozedSection(summary, { onSnoozeReviewItem, onOpenRecord, nowMs });

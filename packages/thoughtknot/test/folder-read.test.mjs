@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { leftOut, linkFinder, noteFrom, splitTop, wordsIn } from '../web/folder-read.js';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const FILES = [
   { path: 'Plan.md', id: 'plan', isNote: true, aliases: ['The plan'] },
@@ -108,7 +109,7 @@ test('a link to a note is one that the app opens, and nothing else with that sta
     },
   });
   const doc = { createElement: make, createTextNode: (text) => ({ text }) };
-  const page = { window: {}, URL, document: doc };
+  const page = { window: { ...PAGE_WORDS }, URL, document: doc };
   vm.runInNewContext(fs.readFileSync(new URL('../web/mm-markdown.js', import.meta.url), 'utf8'), page);
   const linksIn = (words) => {
     const found = [];
