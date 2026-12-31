@@ -6,6 +6,7 @@
 import { isShownInWords } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
+import { dayGrabbed } from './note-dates.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { free, hold } from './note-screen-hold.js';
@@ -141,7 +142,7 @@ export function bindDragging(ctx) {
         }, HOLD_MS);
       }
     }
-    const lane = laneUnder(ctx, drag.what, under);
+    const lane = laneUnder(ctx, drag.what, under, drag.x);
     const spot = lane ?? spotUnder(ctx, drag.what, drag, under);
     const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
     drag.refused = lane && at && !at.run ? at.say : null;
@@ -188,7 +189,10 @@ export function bindDragging(ctx) {
     line.hidden = true;
     const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, x, y) : null;
     hostEl.append(...(copy ? [copy.box] : []), line, chip);
+    // Places that only show while something is dragged, such as empty days, leave it under the finger.
+    const { top } = el.getBoundingClientRect();
     hostEl.classList.add('is-dragging');
+    ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = [...ui.treeHost.querySelectorAll(ITEM)].filter(
       (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
@@ -239,6 +243,7 @@ export function bindDragging(ctx) {
     const what = whatIsAt(ctx, el);
     if (!what) return;
     what.lane = laneOf(what.from, el);
+    what.day = dayGrabbed(what.from, el, ev.clientX);
     // The browser's own way of dragging would take over.
     el.draggable = false;
     press = { what, el, isTouch, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };

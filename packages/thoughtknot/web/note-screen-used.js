@@ -190,6 +190,8 @@ function wayTo({ placements }, holder, id) {
 export function reveal({ local }, holder, id) {
   for (const [above, held] of wayTo(local, holder, id)) {
     local.activeTabByContainer.set(above, held);
+    // A calendar turns to its month (`note-dates.js`).
+    local.lookFor?.set(above, held);
     const { fits, groups } = local.itemsIn.get(above) ?? {};
     const isFolded = groups?.some((group) => group.isFolded && group.nodes.some((node) => node.id === held));
     if (isFolded || (fits && !fits.has(held))) local.newItems.add(held);

@@ -47,10 +47,20 @@
 /* What scrolls on a screen shows all of it here. A map keeps its places, and so do its boxes. */
 .tk-copy .layout-body-flow > .tk-slot,
 .tk-copy .layout-body-grid > .tk-slot,
-.tk-copy .layout-body-columns > .tk-slot {
+.tk-copy .layout-body-columns > .tk-slot,
+.tk-copy .layout-body-board > .tk-lane > .tk-slot {
   height: auto;
   max-height: none;
   overflow: visible;
+}
+
+/* A long time is as wide as the paper, not wider. */
+.tk-copy .tk-sch-scroll {
+  overflow: visible;
+}
+
+.tk-copy .tk-sch-time {
+  min-width: 0;
 }
 
 .tk-copy .layout-body-spatial > .tk-slot {

@@ -1,8 +1,8 @@
 // Choosing a layout (#3488): search by other names, such as kanban, by kind, and first the ones that suit what is in the
 // note. A layout is one line in this list, and shows in the picker once it can be drawn.
 
-import { fieldsFor } from './note-fields-data.js';
-import { canHaveFields, formulaOf } from './field-values.js';
+import { fieldsFor, rawOf } from './note-fields-data.js';
+import { canHaveFields, formulaOf, isEmptyValue } from './field-values.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { extractNodeTags } from './tags-ui.js';
 import { wordsFor } from './words.js';
@@ -17,6 +17,8 @@ const say = wordsFor('layouts', {
   none: 'No layout matches. Try another word, such as tasks, dates or money.',
   amounts: 'amounts',
   links: 'links',
+  dates: 'dates',
+  lasting: 'start and end',
   todo: 'things to do',
   by: 'by {name}',
   arrange: 'Arrange',
@@ -47,12 +49,18 @@ const say = wordsFor('layouts', {
   chart: 'Chart',
   chartHint: 'bars',
   chartWords: 'bar graph budget money',
+  calendar: 'Calendar',
+  calendarHint: 'a month of days',
+  calendarWords: 'month dates diary',
+  schedule: 'Schedule',
+  scheduleHint: 'bars from start to end',
+  scheduleWords: 'gantt project plan bars roadmap dates',
 });
 
 /** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
 const KINDS = Object.freeze({
   arrange: ['flow', 'columns', 'grid', 'tabs'],
-  plan: ['board'],
+  plan: ['board', 'calendar', 'schedule'],
   think: ['spatial'],
   numbers: ['table', 'chart'],
 });
@@ -64,6 +72,9 @@ const PICTURES = Object.freeze({
   grid: '2,2,38,18,43,2,19,18,2,23,19,19,24,23,38,19',
   tabs: '2,2,16,7,21,2,16,7,40,2,16,7,2,12,60,30',
   board: '2,2,18,5,2,10,18,10,2,23,18,10,23,2,18,5,23,10,18,10,44,2,18,5,44,10,18,10,44,23,18,10',
+  calendar:
+    '2,2,60,5,2,10,11,10,14,10,11,10,26,10,11,10,38,10,11,10,51,10,11,10,2,22,11,10,14,22,11,10,26,22,11,10,38,22,11,10,51,22,11,10,2,34,11,8,14,34,11,8',
+  schedule: '2,4,24,7,14,14,20,7,24,24,26,7,40,34,20,7',
   spatial: '3,4,22,12,38,2,22,12,18,26,24,14,25,10,13,2,30,14,2,12',
   table: '2,2,60,7,2,12,18,6,23,12,39,6,2,21,18,6,23,21,39,6,2,30,18,6,23,30,39,6',
   chart: '2,4,44,8,2,17,28,8,2,30,56,8',
@@ -104,6 +115,8 @@ export function suggest(ctx, nodes) {
   const links = ctx.local.edges.filter((e) => !e.deleted_at && ids.has(e.from_id) && ids.has(e.to_id));
   const stage = fields.find((field) => field.kind === 'choice' && !formulaOf(field));
   const todo = nodes.filter((node) => extractNodeTags(node).some((tag) => /^to-?do$/i.test(tag)));
+  const dates = fields.filter(({ kind }) => kind === 'date');
+  const dated = own.filter((node) => dates.some((field) => !isEmptyValue(rawOf(node, field)))).length;
   const found = [
     stage && ['board', say('by', { name: stage.name })],
     !stage && todo.length > 1 && ['board', say('todo')],
@@ -113,6 +126,8 @@ export function suggest(ctx, nodes) {
           ['chart', say('amounts')],
         ]
       : []),
+    dated > 2 && ['calendar', say('dates')],
+    dated > 2 && fields.some(({ kind }) => kind === 'duration') && ['schedule', say('lasting')],
     links.length > 2 && ['spatial', say('links')],
   ];
   return found.filter(Boolean).slice(0, MOST);
