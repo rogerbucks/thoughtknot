@@ -217,6 +217,11 @@ export class CoreRepository {
       const nextG = 'query_grammar' in updates ? updates.query_grammar : existing.query_grammar;
       if (nextQ !== null) validateDeclarativeQuery(nextQ, nextG, { privacyTier: this.privacyTier });
     }
+    if ('representations' in updates) {
+      // The user would see another file under the name of this item.
+      const [was, now] = [existing, updates].map((row) => JSON.parse(row.representations || '{}')?.original);
+      if (was !== now) assertActorAllowed(ctx.actorKind, { privileged: true });
+    }
     if ('content_json' in updates) {
       assertLensNoData(existing.role, updates.content_json);
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);

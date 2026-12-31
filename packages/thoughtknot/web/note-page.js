@@ -3,13 +3,14 @@
 
 import { clearFilterOf, groupsIn, leftIn } from './note-options.js';
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
+import { keptOf } from './kept-ink.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { offerWriting } from './note-screen-write.js';
-import { canTakeItems, describeNamesake } from './note-screen-used.js';
+import { canTakeItems, describeNamesake, noteAround } from './note-screen-used.js';
 import { ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
@@ -238,9 +239,20 @@ function recordStep(local, id, back) {
   }
 }
 
+/** The note to open for this one: for a drawing the note where it shows, and otherwise the note itself. */
+function drawnOn(local, id) {
+  if (local.nodes.find((n) => n.id === id)?.kind !== 'ink') return id;
+  const on = local.edges.find((e) => e.kind === 'annotates' && e.from_id === id && !e.deleted_at)?.to_id;
+  if (!on || keptOf(local.nodes.find((n) => n.id === id))?.as === 'page') return on ?? id;
+  return noteAround(local, on)?.id ?? on;
+}
+
 /** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
-export function openNote(ctx, id, back) {
+export function openNote(ctx, opened, back) {
   const { local, ui } = ctx;
+  const id = drawnOn(local, opened);
+  // A drawing is no page. It opens where it is, and is selected there.
+  if (id !== opened) local.wantSpot = opened;
   const plain = local.nodes.find((n) => n.id === id)?.role === 'element';
   // Whatever way the user leaves a note, what they were typing in it is saved and put away.
   if (id !== local.activeContainerId) void ctx.stopEditing?.();

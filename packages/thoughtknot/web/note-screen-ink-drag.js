@@ -3,6 +3,8 @@
 import { boxOf, growth, lineAt, moved, rubMore, sized } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
 import { drawingsIn, inkRows } from './note-screen-ink-bar.js';
+import { bindLoop, joinPicked, pickAlso } from './note-ink-join.js';
+import { openToSplit } from './note-ink-split.js';
 import { openFull } from './note-screen-ink-full.js';
 import {
   backTo,
@@ -33,7 +35,13 @@ const isForMoving = (ev) => /^(?:Arrow\w+|[+=-]|Shift)$/.test(ev.key) && !(ev.al
 function onKey(ctx, ev) {
   const { ink } = ctx.local;
   const isEnter = ev.key === 'Enter';
-  if (!ink.picked || ink.isHeld || ev.altKey || ((ev.ctrlKey || ev.metaKey) && !isEnter)) return false;
+  if (!ink.picked || ink.isHeld || ev.altKey) return false;
+  if ((ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 'g') {
+    if (ev.shiftKey) void openToSplit(ctx, openFull);
+    else void joinPicked(ctx);
+    return true;
+  }
+  if ((ev.ctrlKey || ev.metaKey) && !isEnter) return false;
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   if (isEnter) return (void openFull(ctx), true);
   const by = { '+': 1.1, '=': 1.1, '-': 1 / 1.1 }[ev.key];
@@ -66,7 +74,7 @@ function bindBox(ctx, box, corner) {
   const { ink } = local;
   let drag = null;
   box.addEventListener('pointerdown', (ev) => {
-    if (ev.button || drag || ink.isSaving || ink.isRubbing) return;
+    if (ev.button || drag || ink.isSaving || ink.isRubbing || ink.isAdding) return;
     ev.preventDefault();
     ev.stopPropagation();
     if (ink.resting) return void settle(ctx);
@@ -175,13 +183,17 @@ export function bindPickedInk(ctx) {
   };
   bindBox(ctx, box, corner);
   bindRub(ctx);
+  bindLoop(ctx);
   // Comes before a press on words, a highlight or an item.
   ui.stageBody.addEventListener(
     'click',
     (ev) => {
       const { ink } = local;
-      if (ink.isRubbing || box.contains(ev.target)) return void ev.stopPropagation();
-      const isPlain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.target.closest?.(CONTROL);
+      const isMore = ev.shiftKey || ev.ctrlKey || ev.metaKey;
+      const isAdded = ink.isAdding || (isMore && Boolean(ink.picked));
+      if (ink.isRubbing || (box.contains(ev.target) && !isAdded)) return void ev.stopPropagation();
+      if (ink.isAdding && Date.now() - ink.looped < 400) return void ev.stopPropagation();
+      const isPlain = (!isMore || isAdded) && !ev.target.closest?.(CONTROL);
       const isFree = !local.picked && !local.hl.placing && !local.editing && !String(doc.getSelection?.() ?? '');
       const canPick = ctx.userApi() && !ctx.inkController?.getState().drawMode;
       const reach = ev.pointerType === 'touch' || ev.pointerType === 'pen' ? REACH.touch : REACH.mouse;
@@ -189,6 +201,7 @@ export function bindPickedInk(ctx) {
       if (found) {
         ev.preventDefault();
         ev.stopPropagation();
+        if (isAdded) return void pickAlso(ctx, found.drawing);
         const copies = linesOn(ctx, found.drawing).filter(({ id }) => id === found.id);
         return void pickInk(
           ctx,
@@ -200,6 +213,8 @@ export function bindPickedInk(ctx) {
         );
       }
       if (!ink.picked) return;
+      // A press beside them while more are picked, or with Shift, keeps the ones that are.
+      if (isAdded && isPlain) return void ev.stopPropagation();
       letGoOfInk(ctx);
       ctx.drawMarks();
     },

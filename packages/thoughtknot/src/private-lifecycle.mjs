@@ -1,4 +1,5 @@
 // Opens the private database when its key is unlocked, and closes it before the key is thrown away.
+import { forgetFiles } from './media-files.mjs';
 
 /** `onOpening` runs once the passphrase was right and before the notes are open. When it or `onOpened` throws, all is locked again. */
 export function wirePrivateSqliteLifecycle(store, coordinator, { onOpening = null, onOpened = null } = {}) {
@@ -31,6 +32,7 @@ export function wirePrivateSqliteLifecycle(store, coordinator, { onOpening = nul
   }
   const origLock = store.keyRing.lock.bind(store.keyRing);
   store.keyRing.lock = () => {
+    forgetFiles(store, 'private');
     coordinator.lockPrivate();
     return origLock();
   };

@@ -86,6 +86,7 @@ function tidy(raw) {
     dates: { start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
     tree: tidyTree(tree),
     pivot: tidyPivot(pivot),
+    hasNumbers: raw.hasNumbers === true,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
 }

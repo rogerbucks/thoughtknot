@@ -110,6 +110,12 @@ test('in Research it waits until the user is done, and opening the vault again c
   isBusy = false;
   await rest(20);
   assert.equal(view.reloads, 0, 'the vault is open again');
+  isBusy = true;
+  notes.ended();
+  notes.tell({ unlocked: true });
+  isBusy = false;
+  await rest(20);
+  assert.equal(view.reloads, 0, 'signed in again, with the vault open');
   isPrivate = true;
   notes.tell({ unlocked: false });
   await rest();

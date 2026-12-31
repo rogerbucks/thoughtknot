@@ -168,3 +168,13 @@ test('writing stays open: a dash, a C and a short stroke keep their ends, and a 
   assert.ok(gap(after('join', arc(40, 345))) < 1);
   assert.ok(gap(drawnAs('shapes', arc(40, 350))) < 1);
 });
+
+test('Join up leaves the two lines of an equals sign apart', () => {
+  const two = [0, 10].map((y, i) =>
+    line(
+      `${i}`,
+      Array.from({ length: 9 }, (_, n) => [n * 2.5, y]),
+    ),
+  );
+  assert.deepEqual(tidy('join', two), two);
+});
