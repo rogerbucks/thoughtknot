@@ -205,3 +205,21 @@ test('a copy of the page, for paper or for the full view, shows the drawing and 
     assert.deepEqual([added().length, fx.hidden(), fx.lines().length], [0, [false, false], 2], kind);
   }
 });
+
+test('a drawing is in the list to pick from only where the user’s own tools can be used', async (t) => {
+  const fx = await open(t);
+  const names = () => fx.byKey('tl-pick').children.map((el) => el.value);
+  const ctx = fx.ws.inner();
+  const [ink] = new Set(fx.lines().map((el) => el.dataset.drawing));
+  const again = async () => {
+    await fx.press('tl-close');
+    await rest(60);
+    await fx.press('tl-open');
+    await rest(60);
+  };
+  await again();
+  assert.ok(names().includes(ink));
+  ctx.userApi = () => null;
+  await again();
+  assert.deepEqual([names().includes(ink), names().includes('diary')], [false, true]);
+});

@@ -421,3 +421,18 @@ test('the zoom keys leave the note under the view alone', async (t) => {
   const zooms = fx.all().filter((el) => el.classList.contains('tk-tree-host') && Number(el.style.zoom || 1) !== 1);
   assert.equal(zooms.length, 0);
 });
+
+test('the full view shows the drawing as it is kept while a timeline shows only a part of it', async (t) => {
+  const fx = await open(t);
+  const frame = fx.all().find((el) => el.dataset.nodeId === 'gate');
+  const el = (name, tag) => Object.assign(fx.doc.createElement(tag), { className: name });
+  let copy = null;
+  frame.cloneNode = () => {
+    copy = el('', 'div');
+    copy.append(el('is-tl-undrawn', 'polyline'), el('is-tl-part', 'polyline'), el('is-ink-effect', 'g'));
+    return copy;
+  };
+  await fx.press('ink-full');
+  assert.ok(fx.isOpen());
+  assert.deepEqual(copy.children.map((one) => one.className), ['']); // prettier-ignore
+});

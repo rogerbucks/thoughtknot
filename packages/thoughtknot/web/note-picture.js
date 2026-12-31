@@ -77,9 +77,11 @@ export function copyOf(ctx, wide) {
   doc.body.append(all);
   // An item that keeps its shape for a drawing is made smaller by itself, so the rest stays easy to read.
   for (const slot of rowsOf(all, '.holds-shape')) {
-    const item = rowsOf(slot, ':scope > .has-kept-ink')[0];
+    const item = [...slot.children].find((el) => el.classList.contains('has-kept-ink'));
     const own = Number.parseFloat(item?.style.width);
-    if (own > 0) item.style.zoom = String(Math.min(1, slot.clientWidth / own));
+    // On a canvas it can be scaled to more than its own size.
+    const most = Math.max(1, Number(item.style.zoom) || 1);
+    if (own > 0) item.style.zoom = String(Math.min(most, slot.clientWidth / own));
   }
   // Something wider than the paper, such as a map, is made smaller until it fits.
   const most = Math.max(tree.scrollWidth, ...rowsOf(tree, '.tk-container').map((el) => el.scrollWidth));

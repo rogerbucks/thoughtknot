@@ -254,7 +254,6 @@ function apply(slot, tier, mode) {
   if (isMap) standIn(place, slot.parentElement);
   // Turning is for a canvas, and everything else shows it upright.
   turnBox(slot, isMap ? look.turn : 0);
-  for (const way of ['x', 'y']) slot.classList.toggle(`is-flip-${way}`, Boolean(look.flip?.includes(way)));
   // One that shows only its title is as high as that.
   const isShut = isSmall(itemOf(slot), slot);
   const height = isShut || isMap ? null : heightIn(look, tier);
@@ -283,9 +282,11 @@ function apply(slot, tier, mode) {
 /** The place of the item that a box is for. */
 export const placeFor = (slot) => looks.get(slot)?.place ?? null;
 
-/** Keeps the size with the box that an item is in, before what is in it is drawn. */
+/** Keeps the size with the box that an item is in, before what is in it is drawn. A photo is mirrored in every layout. */
 export function sizeSlot(slot, place) {
-  looks.set(slot, { look: lookOf(place), place, id: place.id });
+  const look = lookOf(place);
+  looks.set(slot, { look, place, id: place.id });
+  for (const way of ['x', 'y']) slot.classList.toggle(`is-flip-${way}`, Boolean(look.flip?.includes(way)));
 }
 
 const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];

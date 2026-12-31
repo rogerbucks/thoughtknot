@@ -176,6 +176,65 @@ test('a photo flips in any layout, turns only on a canvas, and leans the other w
   assert.equal(fx.byKey('item-flip-across'), undefined, 'a note does not flip');
 });
 
+test('a flip shows in the layouts that give items no size, and a note with a photo in it has none', async (t) => {
+  const fx = await open(t, {
+    ...{ layout: 'gallery', kinds: { diary: ['media', 'element'], gate: ['media', 'element'] } },
+    content: { diary: PHOTO },
+  });
+  fx.db.db.prepare("UPDATE nodes SET kind = 'media', content_json = ? WHERE id = 'gate'").run(JSON.stringify(PHOTO));
+  await fx.ws.load();
+  await menu(fx, 'diary');
+  await fx.press('item-flip-across');
+  await rest();
+  const isFlipped = () => slotOf(itemOf(fx, 'diary')).classList.contains('is-flip-x');
+  assert.deepEqual([lookOf(placeOf(fx, 'diary')).flip, isFlipped()], ['x', true]);
+  for (const layout of ['flashcards', 'steps', 'matrix', 'pyramid', 'checklist', 'fold']) {
+    fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: layout });
+    await fx.ws.load();
+    if (itemOf(fx, 'diary')) assert.ok(isFlipped(), layout);
+  }
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
+  await fx.ws.load();
+  assert.ok(isFlipped());
+  await menu(fx, 'jobs');
+  assert.ok(itemOf(fx, 'jobs').querySelector('.tk-mm-image'), 'it shows the photo in it');
+  assert.ok(fx.byKey('item-turn-by15'));
+  assert.equal(fx.byKey('item-flip-across'), undefined);
+});
+
+test('an item that is open for reading turns as high as it is when it is closed', async (t) => {
+  const fx = await open(t);
+  fx.db.db.prepare("UPDATE placements SET h = NULL WHERE child_id = 'jobs'").run();
+  await fx.ws.load();
+  await select(fx, 'jobs');
+  const slot = slotOf(itemOf(fx, 'jobs'));
+  Object.assign(slot, { offsetWidth: 200, offsetHeight: 420 });
+  slot.children[0].offsetHeight = 600;
+  const { turnItems } = await import('../web/note-turn-map.js');
+  const ctx = fx.ws.inner();
+  await turnItems(ctx, { nodes: [ctx.local.nodes.find((n) => n.id === 'jobs')], from: 'garden' }, 90);
+  await rest();
+  // 200 by 110 becomes 110 by 200 round the same middle.
+  assert.deepEqual([placeOf(fx, 'jobs').x, placeOf(fx, 'jobs').y], [445, 355]);
+});
+
+test('what is dragged shows as large as it is, also when it is turned and scaled', async (t) => {
+  const fx = await open(t);
+  fx.db.db
+    .prepare("UPDATE placements SET properties_json = ? WHERE parent_id = 'garden' AND child_id = 'jobs'")
+    .run(JSON.stringify({ look: { turn: 90, scale: 2 } }));
+  await fx.ws.load();
+  const item = itemOf(fx, 'jobs');
+  Object.assign(slotOf(item), { offsetWidth: 200, offsetHeight: 100 });
+  const { cloneNode } = item;
+  item.cloneNode = (...given) => Object.assign(cloneNode(...given), { style: { ...item.style } });
+  await fx.point('pointerdown', item);
+  await fx.point('pointermove', itemOf(fx, 'diary'), { clientX: 60, clientY: 60 });
+  const [copy] = fx.all().find((el) => el.classList.contains('tk-drag-copy')).children;
+  assert.deepEqual([copy.style.zoom, copy.style.width, copy.style.height, copy.style.rotate], ['2', '100px', '50px', '90deg']); // prettier-ignore
+  await fx.pressKey('Escape', { ctrlKey: false });
+});
+
 test('a note scales with all that is in it, and 100% brings back its size', async (t) => {
   const fx = await open(t);
   const size = () => {

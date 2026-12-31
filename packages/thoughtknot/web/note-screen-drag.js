@@ -85,8 +85,10 @@ function copyOf(ctx, el, x, y) {
   if (spot) Object.assign(box.style, { height: `${spot.b - spot.t}px`, overflow: 'hidden' });
   if (turn) {
     const { offsetWidth: w, offsetHeight: h } = slotOf(el);
-    const inset = { left: `${(spot.r - spot.l - w) / 2}px`, top: `${(spot.b - spot.t - h) / 2}px` };
-    Object.assign(copy.style, { ...inset, position: 'absolute', width: `${w}px`, height: `${h}px`, margin: '0' });
+    // What is scaled measures its own box in larger pixels.
+    const px = (n) => `${n / (Number(copy.style.zoom) || 1)}px`;
+    const inset = { left: px((spot.r - spot.l - w) / 2), top: px((spot.b - spot.t - h) / 2) };
+    Object.assign(copy.style, { ...inset, position: 'absolute', width: px(w), height: px(h), margin: '0' });
     copy.style.rotate = `${turn}deg`;
   }
   box.append(copy);

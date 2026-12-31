@@ -109,6 +109,13 @@ export function whenPlaced(note, run, name = 'ink') {
   followers.get(note).set(name, run);
 }
 
+/** How high an item of a map is. One that is pointed at is open for reading, which is not its height. */
+export function highOf(slot) {
+  const own = slot.offsetHeight || 0;
+  if (slot.classList.contains('has-height') || slot.classList.contains('is-fit')) return own;
+  return min(slot.firstElementChild?.offsetHeight || own, SHORT) * scaleOn(slot);
+}
+
 /** Puts every item in its place. All are measured before any is moved. `first` are being changed, and stay. */
 export function placeOnMap(body, slots, placeOf, first = []) {
   const block = blocks.get(body.parentElement);
@@ -120,12 +127,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
         [slot.style.left, slot.style.top].map((at) => parseFloat(at) || 0),
       );
     const [left, top] = starts.get(slot);
-    const isOpen = !slot.classList.contains('has-height') && !slot.classList.contains('is-fit');
-    // One that is pointed at is open for reading, which is not its height.
-    const natural = slot.firstElementChild?.offsetHeight || slot.offsetHeight || 0;
-    const scale = scaleOn(slot);
-    const height = isOpen ? min(natural, SHORT) * scale : slot.offsetHeight || 0;
-    const own = [slot.offsetWidth || MAP.width, height];
+    const own = [slot.offsetWidth || MAP.width, highOf(slot)];
     const size = turnOfBox(slot) ? roundOf(...own, turnOfBox(slot)) : own;
     const box = boxAt(isNumber(x) ? x : left, isNumber(y) ? y : top, ...size);
     const isPlaced = isNumber(x) && isNumber(y);

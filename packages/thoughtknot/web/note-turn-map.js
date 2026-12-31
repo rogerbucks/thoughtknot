@@ -2,7 +2,7 @@
 // selected item. Writing stays upright: when it is turned with others, only its place goes round. Each is one step of Undo.
 
 import { turnBy } from './ink-turn.js';
-import { restOf } from './item-place.js';
+import { highOf, restOf } from './item-place.js';
 import { lookOf, placeFor, sizePatch, slotOf, stopTrying, trySizes } from './item-size.js';
 import { flipped, onScreen, shiftFor, tidyAngle, turnOfBox, turnedStep } from './item-turn.js';
 import { free, hold } from './note-screen-hold.js';
@@ -28,7 +28,7 @@ const photoIn = (el) => el?.querySelector?.('.tk-mm-image') ?? null;
 function turnedTo(slot, from, to, by = 0, around = null) {
   const { l, t, r, b } = restOf(slot);
   const middle = [(l + r) / 2, (t + b) / 2];
-  const was = { w: slot.offsetWidth, h: slot.offsetHeight, turn: from };
+  const was = { w: slot.offsetWidth, h: highOf(slot), turn: from };
   const goes = shiftFor(was, { ...was, turn: to });
   if (!around) return { turn: to, by: goes };
   const [x, y] = turnedStep([middle[0] - around[0], middle[1] - around[1]], by);
@@ -105,7 +105,11 @@ function turnItemRows(ctx, body, { target, nodes, from }) {
       turnTo: (to) => void turnItemsTo(ctx, what, to),
     });
   }
-  const isPhoto = ({ id }) => photoIn(elOf(ctx, { nodes: [{ id }], from })) && placeNow(ctx, from, id).id;
+  // A note with a photo in it is not one.
+  const isPhoto = ({ id }) =>
+    ctx.local.nodes.find((n) => n.id === id)?.kind === 'media' &&
+    photoIn(elOf(ctx, { nodes: [{ id }], from })) &&
+    placeNow(ctx, from, id).id;
   if (nodes.every(isPhoto))
     flipChoices(ctx.doc, body, { key: `${target}-flip`, flip: (way) => void flipItems(ctx, what, way) });
 }
