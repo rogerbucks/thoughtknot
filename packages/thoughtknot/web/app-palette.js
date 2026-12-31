@@ -219,7 +219,7 @@ export function createPalette({
       if (mine !== turn || !isOpen()) continue;
       const found = search.rank(more, query, context);
       if (found.length === 0) continue;
-      rows = shown.length > 0 ? [...rows, ...found.slice(0, SHOWN)] : found.slice(0, SHOWN);
+      rows = [...rows, ...found.slice(0, SHOWN)];
       draw();
     }
     // What always comes last waits for them, so that it is never moved.

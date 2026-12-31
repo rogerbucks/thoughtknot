@@ -5,6 +5,7 @@ import { appActions, isPress } from './app-actions.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
 import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { icon } from './note-screen-menus.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { actionSource, hereSource, noteSource } from './palette-sources.js';
 
 /** id, what it is, other words for it, its button in either app, and more. */
@@ -82,7 +83,13 @@ export const SHELL_ACTIONS = Object.freeze([
 
 /** Starts the palette. `host` gives how to read and open notes, and how to leave the notes that lie over a screen. */
 export function startShell(host, list = appActions) {
-  const { doc, setStatus, readNotes, openNote, leaveNotes = () => {}, isOverNotes = () => false } = host;
+  const { doc, readNotes, openNote, leaveNotes = () => {}, isOverNotes = () => false } = host;
+  // Over the status line of the page, the notes are where it can be seen.
+  const setStatus = (message) => {
+    const hostEl = isOverNotes() && doc.querySelector?.('.tk-note-screen');
+    if (hostEl) showUndoToast({ doc, hostEl, message });
+    else host.setStatus(message);
+  };
   const buttonOf = (ids) => {
     const el = ids.map((id) => doc.getElementById(id)).find(Boolean);
     return el && !el.hidden ? el : null;

@@ -9,7 +9,7 @@ import { hintKeys, listKeys, startShortcuts } from '../web/app-shortcuts.js';
 import { MATCHERS, SIGNALS, createSearch, isNear } from '../web/palette-search.js';
 import { actionSource, noteSource, readAll, searchWords } from '../web/palette-sources.js';
 import { makeFakeDoc } from './fake-dom.mjs';
-import { syncRootForTopicAndFocus, whyNotOpen } from '../web/stage2-slash-actions.js';
+import { sayIfNotOpen } from '../web/stage2-slash-actions.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const makeDoc = () => Object.assign(makeFakeDoc(), { documentElement: { dataset: {} } });
@@ -408,6 +408,7 @@ test('notes that come late go below, so the row about to be chosen stays', async
   const one = (id, more) => ({ id, title: id, group: 'G', run() {}, ...more });
   palette.addSource({ id: 'a', find: () => [one('garden tools')] });
   palette.addSource({ id: 'b', find: (query) => (query ? new Promise((resolve) => (arrive = resolve)) : []) });
+  palette.addSource({ id: 'd', find: async (query) => (query ? [one('garden late')] : []) });
   palette.addSource({ id: 'c', find: (query) => (query ? [one('look here', { isLast: true })] : []) });
   palette.open();
   const input = at('tk-palette-input');
@@ -420,15 +421,23 @@ test('notes that come late go below, so the row about to be chosen stays', async
   assert.deepEqual(names(), ['garden tools']);
   arrive([one('garden')]);
   await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.deepEqual(names(), ['garden tools', 'garden', 'look here']);
+  assert.deepEqual(names(), ['garden tools', 'garden', 'garden late', 'look here']);
+  input.value = 'garden late';
+  input.oninput();
+  assert.deepEqual(names(), [], 'nothing is there at first');
+  arrive([one('garden late too')]);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(names(), ['garden late too', 'garden late', 'look here']);
 });
 
-test('a note that is not among those loaded says so', () => {
-  const local = { nodes: [{ id: 'a', role: 'container', kind: 'note' }], placements: [], rootNodeId: 'a' };
-  syncRootForTopicAndFocus(Object.assign(local, { pendingFocusContainerId: 'old' }));
-  assert.equal(local.cannotOpen, true);
-  syncRootForTopicAndFocus(Object.assign(local, { pendingFocusContainerId: 'a' }));
-  assert.equal(local.cannotOpen, false);
-  assert.match(whyNotOpen({ isCut: { nodes: true } }), /newest 1,000/);
-  assert.match(whyNotOpen({ isCut: { nodes: false } }), /Bin/);
+test('a note that is not among those loaded says so, in the notes themselves', async (t) => {
+  const fx = await openRealScreen(t);
+  await fx.ws.focusContainer('jobs');
+  assert.ok(!fx.all().some((el) => el.classList.contains('tk-undo-toast')));
+  await fx.ws.focusContainer('not-there');
+  assert.match(fx.said(), /Bin/);
+  const doc = makeDoc();
+  const hostEl = doc.createElement('div');
+  sayIfNotOpen({ doc, hostEl, local: { cannotOpen: true, isCut: { nodes: true } } });
+  assert.match(hostEl.children[0].children[0].textContent, /newest 1,000/);
 });
