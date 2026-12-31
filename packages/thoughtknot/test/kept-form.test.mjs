@@ -221,6 +221,46 @@ test('words that are typed while it is being saved are not taken as saved', asyn
   await until(() => page.sign() === 'saved', 'leaving the box changes nothing');
 });
 
+test('a panel that a save draws again has no clash with the save itself', async (t) => {
+  const page = openPage(makeVault(t));
+  const values = { goals: '', why: '' };
+  let again;
+  let first;
+  let fails = false;
+  let late = null;
+  const save = async () => {
+    if (late) first.type('why', late);
+    // Stored as the app writes it, and drawn again before the save is done.
+    if (!fails) Object.assign(values, { goals: first.controls.goals.value.split(',').join(', ') });
+    again = page.form(note(values), { save });
+    await wait();
+    if (fails) throw new Error('The disk is full.');
+  };
+  first = page.form(note(values), { save });
+  first.type('goals', 'a,b');
+  await first.form.save();
+  assert.equal(page.sign(), 'saved');
+  assert.deepEqual([again.controls.goals.value, again.notice.hidden], ['a, b', true]);
+  first = again;
+  first.type('goals', 'a,c');
+  await first.form.save();
+  assert.equal(again.controls.goals.value, 'a, c', 'and the next save is not refused');
+
+  first = again;
+  late = 'Because';
+  first.type('goals', 'd,e');
+  await first.form.save();
+  assert.deepEqual([again.controls.goals.value, again.controls.why.value], ['d, e', 'Because'], 'what came after it');
+  assert.equal(page.sign(), 'waiting');
+
+  first = again;
+  late = null;
+  fails = true;
+  first.type('goals', 'f,g');
+  await assert.rejects(first.form.save(), /disk is full/);
+  assert.equal(again.controls.goals.value, 'f,g', 'a save that fails puts the words in the new panel');
+});
+
 test('what was typed for something that is gone does not wait for ever', async (t) => {
   const vault = makeVault(t);
   const page = openPage(vault);

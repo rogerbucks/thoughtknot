@@ -55,7 +55,7 @@ class KeptDrafts extends Map {
   delete(key) {
     if (!super.delete(key)) return false;
     const id = `${this.kind}/${key}`;
-    void this.ctx.kept.drop(zoneIn(key), id);
+    this.ctx.unkeep(zoneIn(key), id);
     if (this.ofBox) this.ctx.saving.saved(id);
     return true;
   }
@@ -79,9 +79,9 @@ async function bringBack(ctx, base) {
       continue;
     }
     local.broughtBack.add(`${zone}/${name}`);
+    ctx.hold(zone, name);
     if (data.kind === 'words') {
       const edit = carryOn(ctx, base, data);
-      edit.letGo = kept.hold(zone, name);
       const drop = () => ctx.wordsAreSaved(edit);
       local.unsaved.set(`${base}/${data.step}`, { id: data.id, title: data.words, why: say('waiting'), edit, drop });
     } else if (data.kind === 'title') {
@@ -176,10 +176,22 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     return door ? (await door(`/api/core/${zone}/typing-key`)).key : null;
   };
   ctx.kept = kept ?? createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) });
-  Object.assign(local, { broughtBack: new Set(), keeping: new Set(), catchingUp: null });
+  Object.assign(local, { broughtBack: new Set(), keeping: new Set(), holding: new Map(), catchingUp: null });
+  /** Another window leaves it alone from now on, until it is saved or this window closes. */
+  ctx.hold = (zone, id) => {
+    const at = `${zone}/${id}`;
+    if (!local.holding.has(at)) local.holding.set(at, ctx.kept.hold(zone, id));
+  };
   ctx.keep = async (zone, id, data) => {
     local.keeping.add(`${zone}/${id}`);
+    ctx.hold(zone, id);
     saving.setKept(await ctx.kept.put(zone, id, data));
+  };
+  ctx.unkeep = (zone, id) => {
+    const at = `${zone}/${id}`;
+    void ctx.kept.drop(zone, id);
+    local.holding.get(at)?.();
+    local.holding.delete(at);
   };
 
   const box = (id, { why, isClash }) => (why || isClash ? saving.refused(id, why) : saving.typed(id));
@@ -193,16 +205,14 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
   };
   ctx.wordsAreTyped = (edit) => {
     saving.typed(`words/${edit.step}`);
-    edit.letGo ??= ctx.kept.hold(zoneOf(edit.base), `words/${edit.step}`);
+    ctx.hold(zoneOf(edit.base), `words/${edit.step}`);
     edit.keeping ??= setTimeout(() => void keepNow(edit), KEEP_EVERY_MS);
   };
   ctx.wordsAreSaved = (edit) => {
     clearTimeout(edit.keeping);
     edit.keeping = null;
-    void ctx.kept.drop(zoneOf(edit.base), `words/${edit.step}`);
+    ctx.unkeep(zoneOf(edit.base), `words/${edit.step}`);
     saving.saved(`words/${edit.step}`);
-    edit.letGo?.();
-    edit.letGo = null;
   };
   ctx.wordsAreNotSaved = (edit, why) => {
     void keepNow(edit);
@@ -215,7 +225,7 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     void ctx.keep(ctx.getZone(), titleOf(id), { kind: 'title', id, title, from });
   };
   ctx.titleIsSaved = (id, zone = ctx.getZone()) => {
-    void ctx.kept.drop(zone, titleOf(id));
+    ctx.unkeep(zone, titleOf(id));
     saving.saved(titleOf(id));
   };
   ctx.titleIsNotSaved = (id, from, title, why, zone) => {

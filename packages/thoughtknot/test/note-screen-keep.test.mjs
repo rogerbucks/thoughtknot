@@ -53,9 +53,9 @@ async function edit(fx, words) {
 /** The app closes: nothing that this screen still wants to do reaches the vault. */
 async function close(fx) {
   fx.before = down;
-  const { editing, unsaved } = fx.ws.inner().local;
+  const { holding } = fx.ws.inner().local;
   // The browser does this for a window that is gone.
-  for (const one of [editing, ...[...unsaved.values()].map((it) => it.edit)]) one?.letGo?.();
+  for (const letGo of holding.values()) letGo();
   await wait(5);
 }
 
@@ -211,12 +211,32 @@ test('what was typed for a field is saved the next time, and after a lost connec
   await until(() => again.storage.kept.size === 0, 'and let go');
 });
 
+test('another window leaves alone a field, a title and a comment that wait in the first one', async (t) => {
+  const fx = await start(t);
+  const ctx = fx.ws.inner();
+  const [diary, plan] = ['diary', 'garden'].map((id) => `/api/core/research/${id}`);
+  ctx.local.fieldDrafts.set(`${diary}/cost`, { text: '4' });
+  ctx.local.drafts.set(`${plan}/new`, 'Ask Ann');
+  ctx.titleIsNotSaved('diary', fx.repo.getNode('diary').title, 'Log', 'Failed to fetch', 'research');
+  await until(() => fx.storage.kept.size === 3, 'they are kept');
+  const beside = await open(t, 'garden', { from: fx });
+  await wait(100);
+  const { fieldDrafts, drafts, unsaved } = beside.ws.inner().local;
+  assert.deepEqual([fieldDrafts.size, drafts.size, unsaved.size], [0, 0, 0]);
+  assert.notEqual(beside.repo.getNode('diary').title, 'Log');
+  // The first one closes, and the next look finds them.
+  for (const letGo of ctx.local.holding.values()) letGo();
+  await wait();
+  await beside.ws.load();
+  await until(() => drafts.size === 1 && beside.repo.getNode('diary').title === 'Log', 'they are taken over');
+});
+
 test('a save that fails after another vault was opened keeps the words in the vault they belong to', async (t) => {
   const fx = await start(t);
   const ctx = fx.ws.inner();
   const kept = [];
   ctx.keep = async (zone, id) => kept.push([zone, id]);
-  ctx.kept = { ...ctx.kept, drop: async (zone, id) => kept.push(['drop', zone, id]) };
+  ctx.unkeep = (zone, id) => kept.push(['drop', zone, id]);
   ctx.getZone = () => 'research';
   ctx.titleIsNotSaved('n', 'Old', 'New', 'Failed to fetch', 'private');
   ctx.local.fieldDrafts.set('/api/core/private/n/f', { text: '4' });

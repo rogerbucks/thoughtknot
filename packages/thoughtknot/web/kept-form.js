@@ -31,6 +31,8 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
   /** The forms on the screen. */
   const shown = new Map();
   const loaded = new Map();
+  /** The saves on their way: what each one sent, and whether something else was typed since. */
+  const going = new Map();
   let reopen = null;
 
   const mk = (tag, cls, text) => {
@@ -212,9 +214,16 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       const entry = forms.get(at);
       if (!entry || changed().length > 0) return;
       clashes = {};
+      // A save draws the panel again before it is done. What it sent may be stored a little differently, as "a, b" for
+      // "a,b", and is no clash. Only what came after it is put back.
+      const onItsWay = going.get(at);
       for (const f of fields) {
         const one = entry.values[f.key];
         if (!one || one.now === start[f.key]) continue;
+        if (onItsWay && !(isNew && onItsWay.hasMore())) {
+          if (one.now !== onItsWay.sent[f.key]) write(f, one.now);
+          continue;
+        }
         const isSame = one.was === start[f.key] || ('sent' in one && one.sent === start[f.key]);
         if (isSame && 'mine' in one) clashes[f.key] = { was: one.was, now: one.mine };
         if (isNew || isSame) write(f, one.now);
@@ -222,7 +231,11 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       }
       if (entry.extra) extra?.write(entry.extra);
       clearTimeout(timer);
-      if (Object.keys(read()).length === 0 && isEmpty(entry.extra)) return void forget(zone, name);
+      if (Object.keys(read()).length === 0 && isEmpty(entry.extra)) {
+        // While it is on its way, it is not known yet that it was saved.
+        if (!onItsWay) forget(zone, name);
+        return;
+      }
       saving.unsaved(signKey(at));
       if (unsettled().length > 0) saving.refused(signKey(at), say('elsewhere'));
       drawNotice();
@@ -261,22 +274,27 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
           if (getZone() !== zone) throw Object.assign(new Error(say('elsewhere')), { isOffline: true });
           sent = Object.fromEntries(fields.map((f) => [f.key, readFrom(f.control)]));
           isMore = false;
+          going.set(at, { sent, hasMore: () => isMore });
           const out = await save({ changed: changed(), hasMore: () => isMore });
+          going.delete(at);
           clashes = {};
           start = sent;
           if (isMore) {
             // As it is stored: spaces at the end, for one, may be gone.
             start = { ...sent, ...(await latest?.().catch(() => null)) };
             sent = {};
-            // Not when the panel was drawn again meanwhile: the new one has the words.
-            if (shown.get(at) === handle) keepNow();
           } else {
             sent = {};
             forget(zone, name);
           }
+          // A panel that was drawn again meanwhile has the words that came after.
+          const now = shown.get(at);
+          if (now !== handle) now?.keep();
+          else if (isMore) keepNow();
           notice.hidden = true;
           return out;
         } catch (err) {
+          going.delete(at);
           const isAway = isOffline(err);
           if (entry) {
             entry.values = read();
@@ -292,6 +310,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
           }
           if (isAway) saving.unsaved(signKey(at));
           else saving.refused(signKey(at), err.message);
+          if (shown.get(at) !== handle) shown.get(at)?.putBack();
           throw err;
         } finally {
           saved = null;
@@ -319,6 +338,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
         typed();
       },
       putBack,
+      keep: keepNow,
       /** The form was emptied for the next one. */
       restart: () => {
         start = Object.fromEntries(fields.map((f) => [f.key, readFrom(f.control)]));

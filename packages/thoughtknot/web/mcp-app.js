@@ -201,8 +201,14 @@
 
   let savesSent = 0;
   async function callTool(name, args) {
-    if (!keeping) return askTool(name, args);
     const isChange = CHANGES.test(name);
+    const answer = await askBesideSign(name, args, isChange);
+    // Beside an assistant, a refusal can come back as an answer. It must not be taken for a save, or the words would go.
+    if (isChange && answer?.isError) throw new Error(answer.content?.[0]?.text || 'It was not saved.');
+    return answer;
+  }
+  async function askBesideSign(name, args, isChange) {
+    if (!keeping) return askTool(name, args);
     const key = isChange ? `tool/${(savesSent += 1)}` : null;
     if (key) keeping.saving.typed(key);
     try {
