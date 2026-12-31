@@ -346,7 +346,7 @@ test('undelete logs a revision with updated_by_kind, proposedDigest is 64-hex ca
         zone: 'research',
         collection: 'items',
         id: 'it-undel',
-        record: { topic: 't1', name: 'Restored', note: 'back', rev: 1 },
+        record: { topic: 't1', name: 'Restored', note: 'back', rev: 2 },
         source,
       });
     // Only the user brings something back from the bin (#3359).

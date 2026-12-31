@@ -841,6 +841,22 @@ test('an assistant running intake on a deleted file keeps the file and brings no
   assert.ok(fs.existsSync(path.join(zoneDir, file)), 'the deleted item still has its file, for putting back');
 });
 
+test('the older versions of a deleted note wait in the bin with it, so none is restored over it', async (t) => {
+  const app = openApp(t);
+  for (const [i, note] of ['old', 'newer', 'newest'].entries()) {
+    const record = { id: 'hose', name: 'Hose', topic: 'garden', note, rev: i + 1 };
+    await app.call('thoughtknot_app_save', { collection: 'items', record });
+  }
+  const versions = () => app.store.list('research', 'journal').filter((v) => v.recordId === 'hose');
+  const { id: versionId } = versions().find((v) => v.before?.note === 'old');
+  await app.call('thoughtknot_app_delete', { collection: 'items', id: 'hose' });
+  assert.equal(versions().length, 0);
+  assert.match((await app.call('thoughtknot_app_restore', { versionId })).result.content[0].text, /not found/);
+  putBackNode(app.coordinator.researchDb, 'hose');
+  assert.equal((await app.call('thoughtknot_app_restore', { versionId })).result.isError, undefined);
+  assert.equal(app.store.get('research', 'items', 'hose').note, 'old');
+});
+
 test('capturing the same words again does not bring back what the user deleted', async (t) => {
   const app = openApp(t);
   const capture = () =>
