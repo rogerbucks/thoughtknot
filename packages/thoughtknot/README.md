@@ -155,7 +155,7 @@ A backup is only proven once it has opened without this Mac's Keychain. Do this 
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 
-`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (24 AI-callable tools and 11 app-only tools; 35 total in `THOUGHTKNOT_TOOLS`):
+`src/mcp-server.mjs` exposes the `research/` zone over stdio JSON-RPC 2.0 (MCP `2025-11-25`) along with a self-contained MCP App (`ui://thoughtknot/app.html`) for side-pane and sidebar hosting (25 AI-callable tools and 11 app-only tools; 36 total in `THOUGHTKNOT_TOOLS`):
 
 - **Tier 2 boundary enforced in code:** `private/` is never opened, listed, searched, or written; any attempt to pass `zone: "private"` is rejected.
 - **Human-only trust gate:** AI-created notes, records, connectors, containers (`thoughtknot_propose_container`), placements (`thoughtknot_propose_placements`), curated Publisher Pages (`thoughtknot_propose_page`), work-back steps, and watcher outputs are always forced to `trust_status: "not checked"` and `created_by_kind: "ai"` (never `official`).

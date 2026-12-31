@@ -93,7 +93,7 @@ test('selected words are highlighted, recoloured and cleared, each with Undo', a
   const fx = await open(t);
   assert.deepEqual(buttons(fx), []);
   await select(fx, 'the soil');
-  assert.deepEqual(buttons(fx), ['hl-make', 'hl-close']);
+  assert.deepEqual(buttons(fx), ['hl-make', 'hl-link', 'hl-close']);
   await fx.press('hl-make');
   assert.deepEqual(shown(fx), ['yellow the soil']);
   assert.match(fx.said(), /Highlighted\./);

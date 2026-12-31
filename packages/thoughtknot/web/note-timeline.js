@@ -99,7 +99,7 @@ function createTimeline(ctx) {
     if (wasPlaying !== player.playing) {
       wasPlaying = player.playing;
       if (tl.data) drawPanel(ctx);
-      ctx.show?.afterPlaying();
+      ctx.show?.resume();
     }
   });
 

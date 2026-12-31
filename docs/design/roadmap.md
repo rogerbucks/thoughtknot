@@ -12,6 +12,7 @@ date or a ship elsewhere differs, this page wins.
 
 - Every ship reaches 🟠 TEST first, with made-up notes. The dates below are for TEST, 6 PM Brisbane time.
 - 🟢 PROD comes later, and only when Roger says so. See [SHIPPING.md](../agents/SHIPPING.md).
+- A ship leaves on time. What is late or unfinished goes into the next one.
 - **Coding does not wait for Roger to approve a mock-up.** He reviews each ship in TEST, and what he wants changed goes into
   the next one. A mock-up is an optional preview. His OK is still needed before PROD, and before anything that can't be undone.
 
@@ -23,22 +24,25 @@ Sun 3 Jan    4  Baselines, and several assistants at once
 Mon 4 Jan    5  Review and History
 Tue 5 Jan    6  Movement, help, offline, reminders
 Wed 6 Jan    7  Languages and finishing touches
+Thu 7 Jan    8  Reliability
 ```
 
 | Ship | Holds |
 |---|---|
 | 1 | Fields and tables (#3346), search, editing in place, map and zoom |
-| 2 | The first 12 layouts (#3488), presenting, slides and export (#3337), the timeline (#3345), the ⌘K palette (#3425), search in a note, note themes (#3380, part 5), the format painter, Accessibility view and text size (#3475), drawings that stay with their items |
-| 3 | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document (#3337), pens and chalk (#3495), storing photos, sound, video and files (#3503), language settings and what AI is told (#3467, #3469) |
+| 2 | The first 12 layouts (#3488), presenting, slides and export (#3337), the timeline (#3345), the ⌘K palette (#3425), search in a note, note themes (#3380, part 5), the format painter, Accessibility view and text size (#3475), drawings that stay with their items, a problem log (#3533) |
+| 3 | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document (#3337), pens and chalk (#3495), storing photos, sound, video and files (#3503), language settings and what AI is told (#3467, #3469), "Check my app" (#3534) |
 | 4 | Placing things in the text (#3459), footnotes (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468), links to an exact spot in a note (#3506). Baselines, Follows, Frozen, and a record of who changed what, and from which version (#3457). Several assistants on one note at the same time, with nothing lost (#3521) |
 | 5 | Review and History (#3457): the review, one change at a time, the companion note, "What's changed since this was frozen", and links to a change or a baseline. **History** on every note, element, drawing and view: what changed, who, when and why, at any time (#3509). When two assistants change the same words, the user picks (#3521) |
 | 6 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345). Tables with merged cells (#3456). First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499) |
 | 7 | Right-to-left menus (#3471), the first languages (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
+| 8 | Reliability: checks on a Mac and in Safari's engine (#3535), a health check after an install that goes back a version if it fails (#3536), a practice restore on a copy (#3537), speed limits (#3538) |
 
-## After Ship 7
+## Later
 
-No dates yet.
+No dates yet. Features keep shipping after Ship 8, at the same pace.
 
+- Splitting the largest screen files, once the main features are shipped and working (#3539)
 - Governance and Finance as notes (#3349)
 - A smaller history (#3500)
 - "Try a version" (#3457)

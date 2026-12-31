@@ -93,6 +93,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   const onChange = (key, closed) => {
     if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
     hintNoteKeys(ctx);
+    ctx.show?.resume();
   };
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
@@ -128,6 +129,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     timeline: panels.add('timeline', 'Timeline settings'),
     present: panels.add('present', 'Present'),
     slides: panels.add('slides', 'On slides'),
+    copy: panels.add('copy', 'Print or save a copy'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
