@@ -346,7 +346,7 @@ export async function saveField(ctx, id, field, typed, from = null) {
   stopAsking(ctx, key);
   const { value, why } = readTyped(ctx, field, typed);
   if (why) {
-    local.fieldDrafts.set(key, { text: typed, why });
+    local.fieldDrafts.set(key, { text: typed, why, from });
     return void ctx.renderStage();
   }
   try {
@@ -369,7 +369,7 @@ export async function saveField(ctx, id, field, typed, from = null) {
       showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message: words.join(' '), onUndo: undoThis(ctx) });
     });
   } catch (err) {
-    local.fieldDrafts.set(key, { text: typed, why: err.message, isClash: err instanceof Clash });
+    local.fieldDrafts.set(key, { text: typed, from, why: err.message, isClash: err instanceof Clash });
     ctx.renderStage();
     if (err instanceof Clash) askWhich(ctx, id, field, typed, err);
   }

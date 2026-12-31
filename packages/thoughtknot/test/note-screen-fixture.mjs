@@ -15,8 +15,22 @@ import { makeFakeDoc } from './fake-dom.mjs';
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-/** garden > (jobs > (gate, seeds), diary); allotment > diary. */
-export async function openRealScreen(t, at = 'garden', { assistant = false, bridge = false, area = false } = {}) {
+/** The storage of a browser, which is still there when the app is opened again. */
+export function makeStorage() {
+  const kept = new Map();
+  return {
+    kept,
+    get length() {
+      return kept.size;
+    },
+    key: (i) => [...kept.keys()][i] ?? null,
+    getItem: (name) => kept.get(name) ?? null,
+    setItem: (name, text) => void kept.set(name, text),
+    removeItem: (name) => void kept.delete(name),
+  };
+}
+
+function makeVault(t, { area }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-remove-'));
   const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
   const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
@@ -39,7 +53,18 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     ['allotment', 'diary'],
   ].entries())
     repo.createPlacement({ id: `${parent_id}>${child_id}`, parent_id, child_id, order_idx: i, col_span: 2 });
+  return { db, repo };
+}
 
+/** garden > (jobs > (gate, seeds), diary); allotment > diary. */
+export async function openRealScreen(
+  t,
+  at = 'garden',
+  { assistant = false, bridge = false, area = false, from = null } = {},
+) {
+  // `from` is another screen: its vault and browser, opened again.
+  const { db, repo } = from ?? makeVault(t, { area });
+  const storage = from?.storage ?? makeStorage();
   const refreshed = [];
   /** `before` runs before each request, and throwing in it is a server that can't be reached. */
   /** `afterChange` runs once, after the next edit is saved and before the screen hears of it. */
@@ -82,6 +107,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
     api: serve(!assistant && !bridge),
     host: {
+      storage,
       userApi: () => (assistant ? null : serve(true)),
       checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
       onChecked: async () => refreshed.push(1),
@@ -136,6 +162,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     assistant: serve(false),
     db,
     repo,
+    storage,
     doc,
     hostEl,
     all,

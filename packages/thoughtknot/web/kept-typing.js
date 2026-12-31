@@ -95,7 +95,9 @@ export function createKeptTyping({
       const key = await keyOf(zone);
       if (!key) return [];
       const start = `${START}${zone}/`;
-      const names = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((n) => n?.startsWith(start));
+      const names = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((n) =>
+        n?.startsWith(start),
+      );
       const found = [];
       for (const name of names) {
         try {

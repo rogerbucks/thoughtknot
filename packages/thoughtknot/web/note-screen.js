@@ -25,6 +25,7 @@ import {
   mk,
   panelButton,
 } from './note-screen-menus.js';
+import { bindKeeping } from './note-screen-keep.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
@@ -165,6 +166,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     host.onToggleDetails?.(local.detailsOpen);
     if (screen.lastView) ctx.renderStage();
   };
+  bindKeeping(ctx, host);
   bindUndoKeys(ctx);
   bindTimeline(ctx);
   createPresenting(ctx, screen, add);
@@ -193,9 +195,9 @@ function renderTitle(ctx, view) {
   // Another note is open now, so the warning is given again when the user comes back.
   if (ctx.local.warnedAbout !== activeNode.id) ctx.local.warnedAbout = null;
   title.onfocus = () => warnShared(ctx, activeNode);
-  editTitle(title, activeNode.title || 'Untitled', (next, was = activeNode.title ?? '') =>
-    onEditTitle(activeNode.id, next, was),
-  );
+  const { id, title: from } = activeNode;
+  const onType = (words) => (words ? ctx.titleIsTyped(id, from ?? '', words) : ctx.titleIsSaved(id));
+  editTitle(title, from || 'Untitled', (next, was = from ?? '') => onEditTitle(id, next, was), onType);
   return title;
 }
 
@@ -241,7 +243,7 @@ function renderTopBar(ctx, screen, view) {
       ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
   );
-  ui.toolbar.append(where, right);
+  ui.toolbar.append(where, ctx.saveSign, right);
   if (host.onClose) {
     ui.toolbar.appendChild(
       barButton(doc, {

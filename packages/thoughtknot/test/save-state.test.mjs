@@ -6,6 +6,7 @@ import { createKeptTyping } from '../web/kept-typing.js';
 import { createSaveSign, explain } from '../web/save-sign.js';
 import { createSaveState, isOffline } from '../web/save-state.js';
 import { makeFakeDoc } from './fake-dom.mjs';
+import { makeStorage } from './note-screen-fixture.mjs';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const noAnswer = () => Promise.reject(new TypeError('Failed to fetch'));
@@ -28,21 +29,6 @@ function makeClock() {
       for (const one of due) one.fn();
       await settle();
     },
-  };
-}
-
-/** The storage of a browser. */
-function makeStorage() {
-  const kept = new Map();
-  return {
-    kept,
-    get length() {
-      return kept.size;
-    },
-    key: (i) => [...kept.keys()][i] ?? null,
-    getItem: (name) => kept.get(name) ?? null,
-    setItem: (name, text) => kept.set(name, text),
-    removeItem: (name) => kept.delete(name),
   };
 }
 
@@ -140,7 +126,9 @@ test('typing is kept locked, and read again only with the key of its own vault',
   assert.ok(await kept.put('private', 'words/1', { words: 'Zanzibar' }));
   await kept.put('research', 'words/2', { words: 'Tulips' });
   const onDisk = [...storage.kept].flat().join();
-  assert.ok(!/Zanzibar|Tulips/.test(onDisk) && !onDisk.includes(Buffer.from('Zanzibar').toString('base64').slice(0, 8)));
+  assert.ok(
+    !/Zanzibar|Tulips/.test(onDisk) && !onDisk.includes(Buffer.from('Zanzibar').toString('base64').slice(0, 8)),
+  );
   assert.deepEqual(await open((zone) => keys[zone]).all('private'), [{ id: 'words/1', data: { words: 'Zanzibar' } }]);
   const locked = open((zone) => (zone === 'private' ? Promise.reject(new Error('locked')) : keys[zone]));
   assert.deepEqual(await locked.all('private'), []);

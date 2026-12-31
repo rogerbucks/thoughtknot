@@ -386,7 +386,7 @@ export function commentOnChosen(ctx) {
 
 export function bindComments(ctx) {
   const { local } = ctx;
-  Object.assign(local, { comments: [], commenting: null, drafts: new Map() });
+  Object.assign(local, { comments: [], commenting: null });
   ctx.canComment = (node) => canComment(ctx, node);
   ctx.settleComment = (id) => save(ctx, `/${id}`, { method: 'PATCH', body: { is_open: false } });
   ctx.openComments = (id, how) => openComments(ctx, id, how);

@@ -6,11 +6,14 @@ const SHOWN_AFTER_MS = 300;
 const FIRST_TRY_MS = 1500;
 const LAST_TRY_MS = 30_000;
 /** What browsers and the bridge to an assistant's app say when there is no answer at all. */
-const NO_ANSWER = /failed to fetch|load failed|networkerror|network error|connection (?:closed|refused|lost)|not connected/i;
+const NO_ANSWER =
+  /failed to fetch|load failed|networkerror|network error|connection (?:closed|refused|lost)|not connected/i;
 
 /** Whether a request failed because nothing answered. A refusal is an answer. */
 export const isOffline = (err) =>
   Boolean(err) && !err.status && (err.isOffline === true || NO_ANSWER.test(String(err.message ?? err)));
+
+const isChange = (opts) => Boolean(opts?.method) && opts.method !== 'GET';
 
 /** `ping` asks the server for something small. It fails as any other request does when nothing answers. */
 export function createSaveState({ ping = null, later = setTimeout, cancel = clearTimeout } = {}) {
@@ -21,6 +24,9 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
   let isAway = false;
   let isKept = false;
   let tries = 0;
+  /** How often it went away since something was saved. A connection that comes and goes is asked less often. */
+  let times = 0;
+  let isSoon = false;
   let timer = null;
   let shown = 'saved';
 
@@ -43,20 +49,32 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
   const back = async () => {
     if (!isAway) return;
     isAway = false;
-    tries = 0;
     cancel(timer);
     tell();
     for (const fn of onBack) await Promise.resolve(fn()).catch(() => {});
   };
+  const askIn = (step) => {
+    cancel(timer);
+    timer = later(lookAgain, Math.min(LAST_TRY_MS, FIRST_TRY_MS * 2 ** step));
+    // Only a browser waits for it. A test that has ended does not.
+    timer?.unref?.();
+  };
+  /** Something was read while it was away, so it is worth asking soon, but not at once: writing may still fail. */
+  const askSoon = () => {
+    if (isSoon) return;
+    isSoon = true;
+    askIn(times - 1);
+  };
   const lookAgain = async () => {
     cancel(timer);
+    isSoon = false;
     if (!isAway || !ping) return;
     try {
       await ping();
     } catch (err) {
       if (isOffline(err)) {
-        cancel(timer);
-        if (isAway) timer = later(lookAgain, Math.min(LAST_TRY_MS, FIRST_TRY_MS * 2 ** tries++));
+        tries += 1;
+        if (isAway) askIn(tries);
         return;
       }
     }
@@ -65,8 +83,11 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
   const lost = () => {
     if (isAway) return;
     isAway = true;
+    times += 1;
+    tries = times - 1;
+    isSoon = true;
+    askIn(tries);
     tell();
-    timer = later(lookAgain, FIRST_TRY_MS);
   };
 
   return {
@@ -86,6 +107,7 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
       tell();
     },
     saved(key) {
+      times = 0;
       stopWaiting(key);
       refused.delete(key);
       tell();
@@ -104,11 +126,12 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
       (async (...given) => {
         try {
           const out = await door(...given);
-          if (isAway) void back();
+          if (isAway && isChange(given[1])) void back();
+          else if (isAway) askSoon();
           return out;
         } catch (err) {
           if (isOffline(err)) lost();
-          else if (isAway && err?.status) void back();
+          else if (isAway && err?.status) askSoon();
           throw err;
         }
       }),

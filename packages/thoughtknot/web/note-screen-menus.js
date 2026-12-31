@@ -95,7 +95,8 @@ export function withKeys(button, keys, shown = keys) {
 
 /** Lets the user change a title where it stands. Enter, Escape and leaving it save. An empty one goes back.
  * `save` also gets what was saved from here before, if anything. */
-export function editTitle(title, saved, save) {
+/** `onType` hears what stands there after each change, and null when the title is left as it was. */
+export function editTitle(title, saved, save, onType = null) {
   let again;
   title.contentEditable = 'plaintext-only';
   title.spellcheck = true;
@@ -108,6 +109,7 @@ export function editTitle(title, saved, save) {
   };
   title.oninput = () => {
     title.dataset.typed = 'yes';
+    onType?.(String(title.textContent || '').trim() || null);
   };
   title.onblur = () => {
     const next = String(title.textContent || '').trim();
@@ -115,7 +117,10 @@ export function editTitle(title, saved, save) {
     title.dataset.typed = isNew ? 'saves' : '';
     // Pressed again before the screen is drawn, it starts from what it says now.
     if (isNew) [saved, again] = [next, next, save(next, again)];
-    else title.textContent = saved;
+    else {
+      title.textContent = saved;
+      onType?.(null);
+    }
   };
 }
 

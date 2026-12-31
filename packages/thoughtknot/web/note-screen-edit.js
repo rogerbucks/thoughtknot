@@ -13,6 +13,7 @@ import {
 import { piecesOf } from './markdown-body.js';
 import { bothOf } from './note-screen-highlights.js';
 import { markButtons } from './note-screen-marks.js';
+import { followMarks } from './moving-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
@@ -137,6 +138,23 @@ async function write(ctx, edit, tries = 2, why = '') {
   }
 }
 
+/** Whether everything in the box is saved, so that nothing of it has to be kept. */
+const isAllSaved = (edit) => !edit.theirs && edit.box.value === edit.saved && !marksToSave(edit, edit.saved);
+
+// One at a time, so that each save starts from what the one before it wrote.
+const saveInTurn = (ctx, edit) => () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));
+
+/** Goes on with words that were typed before the app was closed (#3497). There is no box on the screen for them. */
+export function carryOn(ctx, base, { words, marks, kept, sent, removed, ...was }) {
+  const { doc } = ctx;
+  const edit = { ...was, doc, base, box: { value: words }, back: mk(doc, 'div'), line: mk(doc, 'div') };
+  Object.assign(edit, { kept: new Map(kept), sent: new Map(sent), removed: new Set(removed), refused: '' });
+  Object.assign(edit, { marks: followMarks(words, marks), changed: false, isEnding: true, last: Promise.resolve() });
+  edit.door = ctx.inOwnStep(edit.step);
+  edit.save = saveInTurn(ctx, edit);
+  return edit;
+}
+
 /** Fallback for browsers where the box does not grow with its words by itself. */
 function fit({ box }) {
   if (box.showMarks) return;
@@ -171,10 +189,15 @@ export async function stopEditing(ctx) {
   } catch (err) {
     why = err.message;
   }
-  if (why) local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit });
+  if (why) {
+    // Letting go of the words also lets go of what is kept of them.
+    const drop = () => ctx.wordsAreSaved(edit);
+    local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit, drop });
+    ctx.wordsAreNotSaved(edit, why);
+  } else ctx.wordsAreSaved(edit);
   // The press that ended this still has to reach what was pressed, so nothing is drawn again before it does.
   await edit.pressed;
-  if (!why && edit.changed) await rename(edit).catch(() => {});
+  if (!why && edit.changed) await renameAfter(edit).catch(() => {});
   // The stage waits while a box is open, so this one makes place for its words by itself.
   if (edit.frame.isConnected) {
     const plain = mk(ctx.doc, 'div', 'tk-edit-was', words);
@@ -203,7 +226,7 @@ export async function stopEditing(ctx) {
 }
 
 /** The first words of a note are its name, until the user gives it another. It is one step of Undo with the words. */
-async function rename(edit) {
+export async function renameAfter(edit) {
   const { node, door } = edit;
   const title = renamed(node, edit.first, edit.saved);
   if (!title || edit.key !== firstWords(node)) return;
@@ -299,19 +322,22 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   };
   edit.door = ctx.inOwnStep(edit.step);
   Object.assign(edit, { wasChecked: node.trust_status === 'official', changed: false, last: Promise.resolve() });
-  // One at a time, so that each save starts from what the one before it wrote.
-  edit.save = () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));
+  edit.save = saveInTurn(ctx, edit);
   const saveNow = async () => {
     try {
       await edit.save();
-      if (!edit.theirs) say(edit, '');
+      if (edit.theirs) return void ctx.wordsAreNotSaved(edit, 'The same words were also changed somewhere else.');
+      say(edit, '');
+      if (isAllSaved(edit)) ctx.wordsAreSaved(edit);
     } catch (err) {
+      ctx.wordsAreNotSaved(edit, err.message);
       const again = { key: 'edit-again', label: 'Try to save again', text: 'Try again', run: () => void saveNow() };
-      say(edit, `Not saved: ${err.message}`, [barButton(doc, again)]);
+      say(edit, ctx.whyNotSaved(err) ?? `Not saved: ${err.message}`, [barButton(doc, again)]);
     }
   };
   edit.saveNow = saveNow;
   const soon = () => {
+    ctx.wordsAreTyped(edit);
     paintMarks(ctx, edit);
     clearTimeout(edit.timer);
     edit.timer = setTimeout(saveNow, PAUSE_MS);
