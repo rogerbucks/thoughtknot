@@ -3,6 +3,7 @@
 // less room. `kept` says how, and is stored with the drawing: `as` is 'card' for an item among others and 'page' for the
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
+import { openEdges } from './ink-edges.js';
 import { addLineTo } from './ink-line.js';
 import { stacked } from './ink-order.js';
 import { shiftOf, startOf } from './ink-on-items.js';
@@ -187,6 +188,18 @@ function measure(one) {
   return { one, left: el.clientLeft, top: el.clientTop, size, shifts };
 }
 
+/** Whether a line goes over the edge of what it is on, and not only by the width of the pen. */
+const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
+  drawings.some(({ lines, isFree }, i) =>
+    lines.some(({ points, size: own }) => {
+      const at = around(points);
+      const by = isFree ? size : own;
+      const [x, y] = [shifts[i][0] - left, shifts[i][1] - top];
+      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      return at.left * by.width + x < -2 || at.right * by.width + x > w || at.top * by.height + y < -2 || at.bottom * by.height + y > h; // prettier-ignore
+    }),
+  );
+
 /** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */
 function makeReach({ el, drawings }, shifts) {
   const body = canvasOf(el);
@@ -250,6 +263,7 @@ function draw(all) {
     one.el.append(next);
     Object.assign(one, { key, svg: next });
   }
+  openEdges(measured.map((at) => ({ one: at.one, isOver: goesOver(at) })));
 }
 
 /** Draws them again, and says so where something changed. */
