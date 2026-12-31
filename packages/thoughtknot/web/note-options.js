@@ -55,9 +55,14 @@ const tidyTree = (tree) => ({
   ),
 });
 
+/** The fields of a pivot, each as text: down, across, what is added up, and how. */
+const tidyPivot = (pivot) =>
+  Object.fromEntries(['down', 'across', 'of', 'how'].map((key) => [key, isId(pivot?.[key]) ? pivot[key] : null]));
+
 /** What is stored, without anything that can't be read. */
 function tidy(raw) {
-  const { columns, widths, looks, sort, filter, colours, totals, group, dates, tree, space, magnets, zoom } = raw;
+  const { columns, widths, looks, sort, filter, colours, totals, group, dates, tree, pivot, space, magnets, zoom } =
+    raw;
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
@@ -80,6 +85,7 @@ function tidy(raw) {
     lanes: isId(raw.lanes) ? raw.lanes : null,
     dates: { start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
     tree: tidyTree(tree),
+    pivot: tidyPivot(pivot),
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
 }

@@ -53,5 +53,15 @@ export function embedPlace(doc, line, at = null) {
 /** Shown by a line in the words of a note, and not one of its items: it has no place, order or size among those. */
 export const isShownInWords = (el) => Boolean(el?.parentElement?.classList?.contains('tk-embed'));
 
+const boards = new WeakMap();
+/** Keeps the lanes of a board in the words with its box. The same note can be drawn elsewhere on the screen without them. */
+export const keepLanesOf = (box, items) => void boards.set(box, items);
+/** The place in the words where this note shows the item, or null where the note itself does. */
+export function placeAround(el, noteId) {
+  const box = el?.closest?.('.tk-embed-box');
+  return box?.dataset.nodeId === noteId ? box : null;
+}
+export const lanesIn = (box) => boards.get(box) ?? null;
+
 /** Which line of the words shows it. The same note can be shown by two lines, and be an item as well. */
 export const lineAt = (el) => (isShownInWords(el) ? el.parentElement.dataset.embedAt : undefined);

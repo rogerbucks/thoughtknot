@@ -5,6 +5,7 @@ import { computeAutoLayout } from './layout-registry.js';
 import { nameFields } from './note-fields-data.js';
 import { isDated, renderDates } from './note-dates.js';
 import { renderTree } from './note-tree.js';
+import { renderPivot } from './note-pivot.js';
 import { arranged, itemsIn, leaveNew } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderNoteTable } from './note-table.js';
@@ -275,6 +276,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     onEditTitle: (...title) => ctx.saveTitle(...title),
     drawLayout: (node, data) => {
       if (data.mode === 'hierarchy') return renderTree(ctx, node, data, nodesById);
+      if (data.mode === 'pivot') return renderPivot(ctx, node, data, nodesById);
       return isDated(data.mode) ? renderDates(ctx, node, data, nodesById) : null;
     },
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),

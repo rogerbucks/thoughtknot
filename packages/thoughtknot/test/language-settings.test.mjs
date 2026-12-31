@@ -182,6 +182,14 @@ test('the screen saves each change at once, and puts it back when that fails', a
   assert.equal(globalThis.document.documentElement.lang, 'en-GB', 'the words on the screen are still English');
   assert.ok(says('Menus are in English for now'));
 
+  globalThis.window.getComputedStyle = () => ({ getPropertyValue: () => '2' });
+  doc.documentElement = globalThis.document.documentElement;
+  await pick('tk-language-calendar', 'islamic-umalqura');
+  const whole = by('tk-language-calendar').parentNode.children.at(-1);
+  assert.match(whole._text, /Umm al-Qura/, 'a closed box cuts a long choice short, so it stands below too');
+  await pick('tk-language-calendar', '');
+  delete globalThis.window.getComputedStyle;
+
   fail = true;
   await pick('tk-language-dateOrder', 'ymd');
   assert.match(told, /That was not saved/);

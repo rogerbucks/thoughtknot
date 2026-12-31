@@ -295,6 +295,7 @@ test('clearing never touches a folder without the mark, or one that is in the li
   fs.writeFileSync(path.join(unknown, 'research.sqlite'), 'somebody');
   assert.deepEqual(clearHalfMadeSpaces(app), []);
   assert.ok(fs.existsSync(unknown) && fs.existsSync(clientFiles.research));
+  assert.equal(fs.existsSync(clientFiles.beingMade), false, 'a finished one loses the mark');
 });
 
 test('only a workspace that is ready opens, and a wrong code gives one answer', (t) => {
@@ -408,6 +409,12 @@ test('without the app key the first workspace can work again, and the others wai
   assert.throws(() => openSpace({ ...app, code: first.code }), repair('app-key'));
   assert.throws(() => withFirst(rebuildSpaceList), repair('app-key'));
   assert.equal(fs.existsSync(filePath), false);
+
+  const good = fs.readFileSync(listPath(configDir), 'utf8');
+  fs.writeFileSync(filePath, crypto.randomBytes(32).toString('hex'));
+  assert.throws(() => withFirst(rebuildSpaceList), repair('app-key'));
+  assert.equal(fs.readFileSync(listPath(configDir), 'utf8'), good, 'another key never replaces a good list');
+  fs.rmSync(filePath);
 
   const { list } = withFirst((ctx) => rebuildSpaceList({ ...ctx, newAppKey: true }));
   assert.deepEqual(

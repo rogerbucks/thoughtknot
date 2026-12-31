@@ -36,7 +36,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Open a note that holds other notes.',
       'Press Layout, the button that says List, Grid or Map. On a phone, press Tools first.',
-      'Choose one. If it asks, press Keep it.',
+      'Choose one. The note keeps it, and Undo goes back to the one before.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -92,6 +92,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'note.draw',
   },
   {
+    id: 'pivot',
+    title: 'Add things up by two fields',
+    also: 'pivot total sum count average cross table budget money numbers',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Pivot.',
+      'Choose what goes down, what goes across, and what to add up.',
+      'Press a number to see the items behind it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'undo',
     title: 'Undo a mistake',
     also: 'back wrong revert changes history redo note notes',
@@ -140,6 +152,17 @@ export const HELP_TOPICS = Object.freeze([
       'Open Settings, then Appearance.',
       'Choose a Text size.',
       'Accessibility view, below it, has stronger colours and bigger buttons.',
+    ],
+    run: 'app.settings',
+  },
+  {
+    id: 'language',
+    title: 'Write dates and numbers my way',
+    also: 'language region format date day month number comma decimal money currency time zone clock calendar units ai culture note notes',
+    steps: [
+      'Open Settings, then Language & Region.',
+      'Change what you like. It shows at once, and nothing stored changes.',
+      'To let AI know how you write, turn on Tell AI my language and formats.',
     ],
     run: 'app.settings',
   },

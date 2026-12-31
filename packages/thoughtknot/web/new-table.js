@@ -1,13 +1,13 @@
 // A new table in one step (#3541): name it and start typing, or paste one from a spreadsheet. A table with a name like it
 // is offered first, so that the same facts don't end up in two places.
 
-import { isAlike, readColumn, readFor } from './new-table-data.js';
+import { isAlike } from './new-table-data.js';
+import { readColumn, readFor } from './new-table-paste.js';
 import { usualCurrency } from './note-field-add.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { tellApart } from './note-screen-used.js';
 import { readCells } from './note-table-edit.js';
-import { region } from './region.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
@@ -45,14 +45,6 @@ export const tablesLike = ({ local }, name) =>
     .filter((n) => !n.deleted_at && n.role === 'container' && n.default_layout === 'table' && isAlike(n.title, name))
     .slice(0, MOST_ALIKE);
 
-/** Which of the day, the month and the year comes first where the user is. */
-function dateOrder() {
-  const shown = region().day('2033-11-22', 'figures');
-  const parts = { day: '22', month: '11', year: '33' };
-  const order = Object.keys(parts).sort((a, b) => shown.indexOf(parts[a]) - shown.indexOf(parts[b]));
-  return order.every((part) => shown.includes(parts[part])) ? order : ['day', 'month', 'year'];
-}
-
 /** A name that no other column has. Square brackets hold the names of fields in a formula. */
 function freeName(raw, i, taken) {
   const name =
@@ -72,34 +64,38 @@ export function readCopied(text) {
   return { heads: Array.from({ length: wide }, (_, i) => heads[i] ?? ''), rows: filled };
 }
 
-/** The columns and rows to make from copied cells. A field that is there already is used when every cell fits it. */
+/** The columns and rows to make from copied cells, and how the first unclear one was read. A field that is there already is used when every cell fits it. */
 export function planCopied(ctx, { heads, rows }) {
-  const how = { currency: usualCurrency(ctx.local.fields), order: dateOrder() };
+  const how = { currency: usualCurrency(ctx.local.fields) };
   const named = (name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
   const taken = new Set();
   const columns = [];
   const cells = [];
+  let unsure = '';
   for (const [i, head] of heads.slice(1).entries()) {
     const texts = rows.map((row) => row[i + 1] ?? '');
     const name = freeName(head, i + 2, taken);
     const had = named(name);
-    const fitting = had && readFor(had, texts, how);
+    const fitting = had && readFor(had, texts);
     if (fitting) {
       columns.push({ name });
-      cells.push(fitting);
+      cells.push(fitting.values);
+      unsure ||= fitting.unsure;
       continue;
     }
     // What was pasted is kept as it is, beside a field of the same name that can't hold it.
     const others = new Set([...taken, ...ctx.local.fields.map((f) => f.name.toLowerCase())]);
-    const { kind, values } = readColumn(texts, how);
+    const read = readColumn(texts, how);
+    const { kind } = read;
     const free = had ? freeName(name, i + 2, others) : name;
     taken.add(free.toLowerCase());
     columns.push({ name: free, kind, ...(kind === 'money' && { currency: how.currency }) });
-    cells.push(values);
+    cells.push(read.values);
+    unsure ||= read.unsure;
   }
   // A row without a name gets the first of its cells that has anything in it.
   const nameOf = (row) => row.find((cell) => cell.trim()).trim();
-  return { columns, rows: rows.map((row, y) => [nameOf(row), ...cells.map((column) => column[y])]) };
+  return { columns, rows: rows.map((row, y) => [nameOf(row), ...cells.map((column) => column[y])]), unsure };
 }
 
 /** The columns that an empty table starts with, besides the name. */
@@ -118,7 +114,8 @@ function firstColumns({ local }) {
  * `topic` is its area. An empty table starts with one row, ready to be typed in.
  */
 export async function makeTable(ctx, { title, copied = null, into = null, topic }) {
-  const { columns, rows } = copied ? planCopied(ctx, copied) : { columns: firstColumns(ctx), rows: [[say('row')]] };
+  const plan = copied ? planCopied(ctx, copied) : { columns: firstColumns(ctx), rows: [[say('row')]] };
+  const { columns, rows, unsure = '' } = plan;
   const body = {
     title: title || say('untitled'),
     columns,
@@ -128,7 +125,7 @@ export async function makeTable(ctx, { title, copied = null, into = null, topic 
     tags: ctx.local.focusFilter?.tags ?? [],
   };
   const { table, rows: ids } = await ctx.api(`${ctx.coreBase()}/tables`, { method: 'POST', body });
-  return { table, firstRow: copied ? null : ids[0] };
+  return { table, firstRow: copied ? null : ids[0], unsure };
 }
 
 /** Puts the cursor in the name of the first row, wherever on the screen that table is. */
@@ -144,13 +141,13 @@ export function startTable(ctx, rowId) {
 
 async function addTable(ctx, { title, copied }) {
   const { doc, hostEl, local } = ctx;
-  const { table, firstRow } = await makeTable(ctx, { title, copied, into: whereToAdd(local)?.id ?? null });
+  const { table, firstRow, unsure } = await makeTable(ctx, { title, copied, into: whereToAdd(local)?.id ?? null });
   local.newItems?.clear();
   local.newItems?.add(table.id);
   Object.assign(local, { selectedNodeId: table.id, bringIntoView: table.id });
   await ctx.loadStage();
   startTable(ctx, firstRow);
-  const message = say('made', { title: table.title });
+  const message = [say('made', { title: table.title }), unsure].filter(Boolean).join(' ');
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
 }
 

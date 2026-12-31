@@ -14,7 +14,7 @@ import {
   inWords,
   rawOf,
   saveField,
-  shownValue,
+  boxValue,
   startTyping,
   stopAsking,
   textOf,
@@ -22,6 +22,7 @@ import {
   whenReleased,
 } from './note-fields-data.js';
 import { barButton, mk, panelButton } from './note-screen-menus.js';
+import { readingLine } from './note-typed.js';
 
 /** With more than this, the rest fold away, so that the words of the note stay in sight. */
 const SHOWN = 6;
@@ -75,7 +76,7 @@ export function makeBox(doc, field, value, fits) {
   return { box, isDate: true };
 }
 
-function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
+function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate, reading }) {
   // What the box makes of the value, so that only what is typed counts as a change.
   const saved = box.value;
   const from = textOf(ctx, node, field);
@@ -101,6 +102,7 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
     fieldDrafts.set(key, { text: box.value, from: fieldDrafts.get(key)?.from ?? from });
     box.removeAttribute('aria-invalid');
     fit?.();
+    reading?.show();
   };
   // A date that is typed changes with every digit, so it waits. One that is picked is done.
   // The same goes for a choice: some browsers tell of a change at every arrow key.
@@ -188,17 +190,19 @@ function renderOne(ctx, node, field) {
   if (formulaOf(field) || (hasFormula(node, field) && !local.fieldDrafts.has(draftKey(ctx, node, field))))
     return renderAnswer(ctx, node, field);
   const raw = rawOf(node, field);
-  const saved = shownValue(field, raw);
+  const saved = boxValue(field, raw);
   const draft = local.fieldDrafts.get(draftKey(ctx, node, field));
   const fits = readValue(field, raw).fits;
   const { wrap, name } = frameOf(ctx, node, field);
   const made = makeBox(doc, field, saved, fits);
   const { box } = made;
+  if (!made.isPick) made.reading = readingLine(doc, field, box);
   box.dataset.k = `value-${field.id}`;
   box.setAttribute('aria-label', field.name);
   bindBox(ctx, node, field, made);
   if (draft) box.value = draft.text;
   made.fit?.();
+  made.reading?.show();
   const unit = (text) => mk(doc, 'span', 'tk-f-unit', text);
   wrap.append(name);
   if (field.kind === 'money') wrap.append(unit(currencySign(field.settings.currency)));
@@ -206,6 +210,7 @@ function renderOne(ctx, node, field) {
   if (field.kind === 'percent') wrap.append(unit('%'));
   if (field.kind === 'duration') wrap.append(unit(box.value === '1' ? 'day' : 'days'));
   if (waitingFormula(node, field)) wrap.append(renderAsk(ctx, node, field));
+  if (made.reading) wrap.append(made.reading.line);
   const why = draft?.why ?? (fits || draft ? '' : `This ${NOT_A[field.kind] ?? NOT_A.text}.`);
   if (why) {
     const note = mk(doc, 'p', 'tk-f-why', why);
@@ -262,7 +267,7 @@ export function renderFieldRow(ctx, node) {
 export function holdField(ctx) {
   const { doc, local } = ctx;
   const at = doc.activeElement;
-  if (!at?.dataset?.k || !at.closest?.('.tk-fields, .tk-table, .tk-g-head')) return;
+  if (!at?.dataset?.k || !at.closest?.('.tk-fields, .tk-table, .tk-pivot, .tk-g-head')) return;
   // Some browsers count being replaced as leaving, and that would save half a word.
   if (at.onblur) at.onblur = null;
   let caret = null;
