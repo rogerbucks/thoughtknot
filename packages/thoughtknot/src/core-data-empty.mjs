@@ -70,7 +70,7 @@ export function readable(db, id) {
 }
 
 /** Data tables that are not in the Bin themselves. One that this app can't read has nothing to offer here. */
-function* liveTables(db) {
+export function* liveTables(db) {
   const ids = db.prepare(
     `SELECT dataset_id FROM datasets JOIN nodes ON id = dataset_id
      WHERE deleted_at IS NULL AND next_row_id IS NOT NULL ORDER BY title, id`,
@@ -81,27 +81,16 @@ function* liveTables(db) {
   }
 }
 
-/** The rows and columns that are in the Bin, one entry for all rows that one change removed. The last removed comes first. */
-export function partsInBin(db) {
-  const parts = [];
-  const entry = db.prepare('SELECT recorded_at, actor_kind, actor_id FROM revisions WHERE rev_id = ?');
-  const title = db.prepare('SELECT title FROM nodes WHERE id = ?').pluck();
-  for (const { id, table, columns } of liveTables(db)) {
-    const of = { table: id, title: title.get(id) };
-    const add = (removedBy, part) => {
-      const { recorded_at: at = null, ...by } = entry.get(removedBy) ?? {};
-      parts.push({ ...of, ...part, removed_by: removedBy, removed_at: at, ...by });
-    };
-    const rows = db.prepare(
-      `SELECT hidden_by AS mark, COUNT(*) AS count, COUNT(note_id) AS notes, MIN(row_id) AS first FROM ${table}
-       WHERE hidden_by > ? GROUP BY hidden_by`,
-    );
-    for (const { mark, ...found } of rows.all(goneUpTo(db, id))) add(mark, { kind: 'rows', ...found });
-    for (const c of columns) {
-      if (!isShown(c) && !isEmptied(c)) add(c.hidden_by, { kind: 'column', column: c.col, name: c.header });
-    }
-  }
-  return parts.sort((a, b) => b.removed_by - a.removed_by);
+/** The notes of the rows of a table that show, for when the table goes to the Bin, or comes back. */
+export function notesOfTable(db, { id, kind }, isInBin) {
+  const data = kind === 'dataset' ? readable(db, id) : null;
+  if (!data) return [];
+  return db
+    .prepare(
+      `SELECT n.* FROM ${data.table} JOIN nodes n ON n.id = note_id
+       WHERE hidden_by IS NULL AND n.deleted_at IS ${isInBin ? 'NOT ' : ''}NULL ORDER BY row_id`,
+    )
+    .all();
 }
 
 /** Which of these notes are data tables that take too long to remove now. The small ones go at once, until that is enough. */
@@ -129,7 +118,7 @@ export function largeOf(db, ids) {
  * put back since. An undo can hide a row with an older mark, so the marks alone don't tell. Those tables stay as they are
  * until the next time.
  */
-function changedSince(db, id, asAt) {
+export function changedSince(db, id, asAt) {
   const wasBack = db.prepare(
     `SELECT 1 FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND rev_id > ? AND instr(diff_json, '"/deleted_at"')`,
   );

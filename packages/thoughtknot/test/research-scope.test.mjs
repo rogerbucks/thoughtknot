@@ -100,6 +100,8 @@ test('the area picker offers All research first, and General for the starter are
     ['workspace-main', 'General'],
     ['garden', 'Garden plan'],
   ]);
+  // Its name is stored in English, and shown in the user's language.
+  assert.deepEqual(buildAreaOptions([{ id: 'workspace-main', name: 'General' }])[1], ['workspace-main', 'General']);
   assert.equal(saveAreaFor('garden', topics), 'garden');
   assert.equal(saveAreaFor(ALL_AREAS, topics), 'workspace-main', 'new records always get a real area');
   assert.equal(inScope({ topic: 'cycling' }, 'garden'), false);

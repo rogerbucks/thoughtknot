@@ -10,6 +10,7 @@ import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { dumpVault } from './full-vault-fixture.mjs';
 
 const KEY = 'c3'.repeat(32);
+const MARKED = JSON.stringify({ parts: [{ text: 'Zanzibar', privacy_tier: 'Private' }] });
 const CHECK = { trust_status: 'official', status: 'official', verifiedAt: '2026-12-01T00:00:00.000Z' };
 
 test('the count sorts checks by who gave them, and leaves the vault as it was', (t) => {
@@ -35,7 +36,8 @@ test('the count sorts checks by who gave them, and leaves the vault as it was', 
     });
   add('plain', {});
   add('mine', CHECK);
-  assert.match(count(), /Notes: 2, of which checked: 1\n[^]*nothing needs a look/);
+  add('binned', {});
+  assert.match(count(), /Notes: 3, of which checked: 1\n[^]*nothing needs a look/);
 
   // Rows as an older app could leave them: the check is in the copy, and the history says who wrote it.
   add('older', CHECK);
@@ -53,10 +55,15 @@ test('the count sorts checks by who gave them, and leaves the vault as it was', 
   db.prepare(
     "UPDATE nodes SET properties_json = json_set(properties_json, '$.privacy_tier', 'private') WHERE title = ?",
   ).run('Zanzibar plain');
+  // One in the Bin, and what the history says of a mark that is gone.
+  db.prepare("UPDATE nodes SET content_json = ?, deleted_at = ? WHERE id = 'binned'").run(MARKED, CHECK.verifiedAt);
+  db.prepare("UPDATE revisions SET diff_json = ? WHERE record_id = 'mine' AND op = 'insert'").run(
+    JSON.stringify([{ path: '/content_json', before: MARKED, after: '{}' }]),
+  );
   const before = dumpVault(db);
   const text = count();
   assert.match(text, /Notes: 7, of which checked: 3/);
-  for (const line of [/^A\..*: 1$/m, /^B\..*: 2$/m, /^C\..*: 1$/m, /^D\..*: 1$/m, /^E\..*: 1$/m])
+  for (const line of [/^A\..*: 1$/m, /^B\..*: 2$/m, /^C\..*: 1$/m, /^D\..*: 1$/m, /^E\..*: 3 \(history 1, notes 2\)$/m])
     assert.match(text, line);
   assert.match(text, /some notes need a look/);
   assert.doesNotMatch(text, /Zanzibar|garden/);

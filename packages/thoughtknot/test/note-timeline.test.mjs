@@ -5,6 +5,7 @@ import test from 'node:test';
 import { snapTime, spanOf } from '../web/note-timeline-drag.js';
 import { boxElOf } from '../web/item-size.js';
 import { free, hold, measured } from '../web/note-screen-hold.js';
+import { openHistory } from '../web/note-history.js';
 import { fetchTimelines } from '../web/note-timeline-data.js';
 import { EFFECTS } from '../web/note-timeline-fx.js';
 import { looksOf, showLooks } from '../web/note-timeline-look.js';
@@ -511,4 +512,49 @@ test('a name that is being typed stays when the panel is drawn again, and a soun
   now.oninput();
   now.onblur();
   await until(async () => (await setOf(fx)).moments.at(-1).name === 'Prices');
+});
+
+test('a movement in the history is played from its start to its end, and not when the note has it otherwise', async (t) => {
+  const fx = await withTimeline(t);
+  await add(fx, 'diary', 'appear', 4);
+  const ctx = fx.ws.inner();
+  const tl = ctx.timeline;
+  goTo(fx, 0);
+  const { createElement } = ctx.doc;
+  ctx.doc.createElement = (tag) => {
+    const el = createElement.call(ctx.doc, tag);
+    el.style.setProperty ??= (name, value) => (el.style[name] = value);
+    return el;
+  };
+  const heads = () => fx.all().filter((el) => el.dataset.k?.startsWith('history-') && el.classList.contains('tk-hist-head')); // prettier-ignore
+  const openNewest = async () => {
+    await openHistory(ctx);
+    await until(() => heads().length > 0);
+    await fx.click(heads()[0]);
+  };
+  await openNewest();
+  await until(() => fx.byKey('look-play-0'));
+  const seen = [];
+  tl.player.schedule = () => 0;
+  tl.player.subscribe(({ playing, currentTimeMs }) => seen.push([playing, currentTimeMs]));
+  await fx.press('look-play-0');
+  await until(() => tl.player.playing);
+  assert.deepEqual(seen.at(-1), [true, 4000]);
+  tl.player.tick(5000);
+  assert.deepEqual(seen.at(-1), [false, 4800], 'it stops at the end of that movement');
+
+  await ctx.openNote('diary');
+  await until(() => tl.noteId === 'diary');
+  await openNewest();
+  await fx.press('look-play-0');
+  await until(() => tl.noteId === 'garden' && tl.player.playing);
+  assert.equal(ctx.local.timelineOpen, true, 'nothing moves while the timeline is closed');
+  tl.player.tick(1);
+  assert.ok(tl.shown.size > 0, 'the item looks as the movement has it');
+  tl.halt();
+
+  await openNewest();
+  await fx.press('history-back');
+  await until(async () => (await cuesOf(fx)).length === 0);
+  await until(() => !fx.byKey('look-play-0'));
 });

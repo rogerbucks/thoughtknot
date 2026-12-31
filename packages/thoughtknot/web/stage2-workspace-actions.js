@@ -12,6 +12,7 @@ import { renderPivot } from './note-pivot.js';
 import { arranged, itemsIn, leaveNew } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderDataTable } from './data-table.js';
+import { renderRowOf } from './data-table-note.js';
 import { renderNoteTable } from './note-table.js';
 import { canHoldItems } from './note-page.js';
 import { isAllAreas } from './research-scope.js';
@@ -249,6 +250,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     },
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
     renderData: (node, how) => renderDataTable(ctx, node, how),
+    renderRowOf: (node) => renderRowOf(ctx, node),
     onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,

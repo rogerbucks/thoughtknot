@@ -40,6 +40,199 @@ import { isNote, recordWords, showAsPage } from './record-page.js';
 import { spaceTag } from './space-name.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch } from './common-words.js';
+import { region } from './region.js';
+import { untitled } from './common-words.js';
+
+const say = wordsFor('app', {
+  undoCount: '↩️ Undo ({number})',
+  undo: '↩️ Undo',
+  redoCount: '↪️ Redo ({number})',
+  redo: '↪️ Redo',
+  signIn: '🔑 Sign In',
+  undid: 'Undid: {label}',
+  undoFailed: 'Undo failed: {reason}',
+  redid: 'Redid: {label}',
+  redoFailed: 'Redo failed: {reason}',
+  signOut: '🚪 Sign Out',
+  privateTier: 'Private · Tier 1',
+  researchTier: 'Research · Tier 2',
+  testMark: 'v{version} · TEST, sample notes',
+  devMark: 'v{version} · dev',
+  testTitle: 'TEST · ThoughtKnot',
+  lockPrivate: '🔒 Lock Private Now',
+  openPrivate: '🔓 Unlock Private',
+  setUpPrivate: '🔒 Set up Private',
+  confirms: '✅ Confirm ({number})',
+  needsSetup: 'Setup & Repair required before opening your notes.',
+  unlockPrivate: 'Unlock Private',
+  setUp: 'Set up Private',
+  noPrivate: 'This workspace has no private notes.',
+  isLocked: 'Private vault is locked. Use "{actionLabel}" in the host bar.',
+  notSetUp: 'Private vault is not set up yet. Use "{actionLabel}" in the host bar.',
+  private: 'Private',
+  research: 'Research',
+  showing: '{label} notes · {topicLabel}.',
+  selectedConnector: 'Selected connector "{name}" ({from} → {to}).',
+  selectedInk: 'Selected ink stroke {id}. Press Delete to remove.',
+  working: 'Working · Trusted',
+  trustUntil: '{trustLabel} · exp {expiryStr}',
+  pickedFrom: 'Source (FROM): "{name}" — now click the TARGET (TO) card.',
+  linkCancelled: 'Cancelled link start.',
+  move: 'Move "{name}"',
+  moved: 'Moved "{name}".',
+  createNote: 'Create note "{name}"',
+  relatesTo: 'relates to',
+  connect: 'Connect {fromId} → {toId}',
+  connected: 'Connected {fromId} → {toId}. Click the link to reverse direction or delete.',
+  reverseLink: 'Reverse link "{name}"',
+  reversed: 'Reversed connector: {from} → {to}.',
+  deleteLink: 'Delete link "{name}"',
+  deletedLink: 'Deleted connector "{name}".',
+  deleteNote: 'Delete note "{name}"',
+  deletedNote: 'Deleted note "{name}".',
+  deletedWithLinks: {
+    one: 'Deleted note "{name}" and {count} link.',
+    other: 'Deleted note "{name}" and {count} links.',
+  },
+  deleteInk: 'Delete ink {id}',
+  deletedInk: 'Deleted ink stroke {id}.',
+  preview: 'Formatted Preview',
+  nothingYet: 'Nothing to preview yet.',
+  inkStroke: 'Ink Stroke · {id}',
+  inkPoints: { one: '{count} point captured on canvas.', other: '{count} points captured on canvas.' },
+  deleteThisInk: 'Delete Ink',
+  record: 'Record',
+  trustIn: 'Trust: {trust} · Collection: {collection}',
+  noText: 'No additional text.',
+  details: 'Details',
+  pickOne: 'Select a note, connector, or ink stroke on the canvas to edit, reverse, or delete it.',
+  noteNamed: 'Note · {name}',
+  linkNamed: 'Connector · {name}',
+  direction: 'Direction:',
+  note: 'Note',
+  why: 'Why / Rationale',
+  titleLabel: 'Title / Label',
+  trustStatus: 'Trust status',
+  official: 'official (host Confirm)',
+  expiryHow: 'Expiry (optional, fades to archive)',
+  routing: 'Connector routing',
+  goalIdsHow: 'Goal IDs (comma-separated)',
+  displayKeysHow: 'Display keys (properties whitelist)',
+  save: 'Save',
+  reverseDirection: '⇄ Reverse Direction',
+  promote: 'Promote to Note',
+  delete: 'Delete',
+  spans: 'Spans ({spansCount})',
+  controlLayer: 'Control layer (hidden by default)',
+  converted: 'Converted "{name}" to {layout} container.',
+  convertedAndAdded: 'Converted "{name}" to {layout} container and added element.',
+  convertFailed: 'Convert to container failed: {reason}',
+  addedTo: 'Added element to container "{name}".',
+  addFailed: 'Add element failed: {reason}',
+  expiry: 'Expiry',
+  goalIds: 'Goal IDs',
+  displayKeys: 'Display keys',
+  held: 'Held for host Confirm — review and confirm in the host dialog.',
+  edit: 'Edit {col}/{id}',
+  saved: 'Saved {col}/{id}.',
+  noteOfLink: 'Connector Note: {name}',
+  promoted: 'Promoted connector {id} to note {noteId}.',
+  drawMode: 'Draw Ink mode active — drag anywhere on the canvas to sketch.',
+  connectMode: 'Connect mode — click the FROM card first, then click the TO card.',
+  drawInk: { one: 'Draw ink ({count} pt)', other: 'Draw ink ({count} pts)' },
+  savedInk: {
+    one: 'Saved freehand stroke {id} ({count} point).',
+    other: 'Saved freehand stroke {id} ({count} points).',
+  },
+  selectMode: 'Returned to Select mode.',
+  rebuilt: {
+    one: 'Rebuilt {zone} search index ({count} record in {storage}).',
+    other: 'Rebuilt {zone} search index ({count} records in {storage}).',
+  },
+  drawFirst: 'Draw at least one ink stroke before running Vision OCR.',
+  reading: 'Sending rasterised ink to local oMLX Vision OCR…',
+  region: 'Region {number}',
+  ocrDraft: 'Ink OCR Draft (not checked)',
+  ocrNothing: '(no text recognised)',
+  ocrDone: {
+    one: 'Created OCR draft {id} ({count} region span, marked not checked).',
+    other: 'Created OCR draft {id} ({count} region spans, marked not checked).',
+  },
+  ocrFailed: 'OCR failed: {reason}',
+  enterValue: 'Enter value',
+  cancel: 'Cancel',
+  valueNeeded: 'Please enter a value.',
+  newTopic: 'New topic',
+  topicName: 'Topic name',
+  create: 'Create',
+  foundInside: ' · Found inside: {names}',
+  inNotes: { one: ', in {count} note', other: ', in {count} notes' },
+  passkeyFailed: 'Passkey sign-in failed.',
+  signedOut: 'Signed out.',
+  codeNeeded: 'Enter your access code or use Passkey.',
+  lockingPrivate: 'Locking Private...',
+  lockedPrivate: 'Private vault locked (key and in-memory search index cleared).',
+  passphraseShort: 'Passphrase must be at least 14 characters.',
+  nowUnlocked: 'Private vault unlocked.',
+  confirmed: 'Confirmed {collection}/{id} as official.',
+  notConfirmed: 'Cancelled official promotion for {collection}/{id}.',
+  review: '💬 Review ({count})',
+  toReviewSnoozed: {
+    one: '{count} actionable cluster · {snoozed} snoozed',
+    other: '{count} actionable clusters · {snoozed} snoozed',
+  },
+  toReview: { one: '{count} actionable cluster', other: '{count} actionable clusters' },
+  noInbox: 'Review Inbox module not loaded.',
+  newSignal: 'New Signal…',
+  addedSignal: 'Added signal {id}.',
+  newComment: 'New {kind}…',
+  added: 'Added {kind} {id}.',
+  promotedSignal: 'Promoted signal to note {noteId} (not checked).',
+  dismissedSignal: 'Dismissed signal {id} (reversible in Handled).',
+  accepted: 'Accepted {collection}/{id} as my link.',
+  markedWorking: 'Marked {collection}/{id} as Working (expires {date}).',
+  waitsForConfirm: 'Pending confirmation created — click "Confirm" in the host bar to mark official.',
+  needsConfirm: 'Local host Confirm dialog required to mark {collection}/{id} official.',
+  confirmFailed: 'Official confirm queue failed: {reason}',
+  grouped: {
+    one: 'Grouped {collection}/{id} with {count} similar record.',
+    other: 'Grouped {collection}/{id} with {count} similar records.',
+  },
+  dismissed: 'Dismissed {collection}/{id} (reversible in Handled).',
+  restored: 'Restored {collection}/{id} to Review Inbox.',
+  resolvedComment: 'Resolved comment {id}.',
+  unsnoozed: 'Unsnoozed {collection}/{id} back to Review Inbox.',
+  snoozed: 'Snoozed {collection}/{id} until {date}.',
+  undidReview: 'Undid last review action.',
+  queue: 'Research Queue ({open} Open) & Findings ({findings})',
+  queueOf: 'Research Queue ({open} / {most} Open) & Findings ({findings})',
+  addQuestion: '+ Add Question',
+  questionsFull: 'Max 12 open questions reached.',
+  newResearchQuestion: 'New research question…',
+  noQuestions: 'No research questions or findings yet.',
+  question: 'Question',
+  finding: 'Finding',
+  curatedPage: 'Curated Page',
+  pickPage: 'Curated Publisher page',
+  livePage: 'Live View (auto)',
+  onCanvas: 'Switched to Canvas & Ink view.',
+  onPage: 'Publisher Page ({presetId}).',
+  presetChanged: 'Switched Publisher preset to {presetId} (canonical content unchanged).',
+  onNotes: 'Showing your notes.',
+  onResearch: 'Switched to Research view.',
+  onReview: 'Switched to Review Inbox view.',
+  whiteboard: 'Ideate Whiteboard',
+  legendSelect: 'Select / drag notes',
+  legendAdd: 'Add note',
+  legendConnect: 'Connect (From → To)',
+  legendInk: 'Ink Review stroke',
+  hintPan: 'Scroll to pan whiteboard',
+  hintZoom: '⌘/Ctrl + scroll to zoom',
+  hintReset: 'Click % to reset 100%',
+  hintFit: 'Fit frames canvas in view',
+  hintFull: '⤢ Full screen · Esc to exit',
+  signInFirst: 'Sign in with your ThoughtKnot access code to open your notes.',
+});
 
 const state = {
   authenticated: false,
@@ -197,8 +390,8 @@ function restoreZoneSnapshot(zone) {
 function updateHistoryButtons() {
   el.btnUndo.disabled = state.undoStack.length === 0;
   el.btnRedo.disabled = state.redoStack.length === 0;
-  el.btnUndo.textContent = state.undoStack.length ? `↩️ Undo (${state.undoStack.length})` : '↩️ Undo';
-  el.btnRedo.textContent = state.redoStack.length ? `↪️ Redo (${state.redoStack.length})` : '↪️ Redo';
+  el.btnUndo.textContent = state.undoStack.length ? say('undoCount', { number: state.undoStack.length }) : say('undo');
+  el.btnRedo.textContent = state.redoStack.length ? say('redoCount', { number: state.redoStack.length }) : say('redo');
   const hasSelection = Boolean(
     state.selectedId &&
     (state.items.some((i) => i.id === state.selectedId) ||
@@ -283,7 +476,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
     markNoteScreen();
-    el.btnAuth.textContent = '🔑 Sign In';
+    el.btnAuth.textContent = say('signIn');
     unsent.privateIs(false);
     privateNotes.ended();
     // The page was emptied when Private closed, and only a recording is still in it. That says where to sign in.
@@ -325,9 +518,9 @@ async function runUndo() {
     redoStack.push(entry);
     updateHistoryButtons();
     await loadTopicData();
-    setStatus(`Undid: ${entry.label}`);
+    setStatus(say('undid', { label: entry.label }));
   } catch (err) {
-    setStatus(`Undo failed: ${err.message}`);
+    setStatus(say('undoFailed', { reason: err.message }));
   }
 }
 
@@ -341,9 +534,9 @@ async function runRedo() {
     undoStack.push(entry);
     updateHistoryButtons();
     await loadTopicData();
-    setStatus(`Redid: ${entry.label}`);
+    setStatus(say('redid', { label: entry.label }));
   } catch (err) {
-    setStatus(`Redo failed: ${err.message}`);
+    setStatus(say('redoFailed', { reason: err.message }));
   }
 }
 
@@ -394,18 +587,18 @@ async function refreshStatus() {
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
-  el.btnAuth.textContent = '🚪 Sign Out';
+  el.btnAuth.textContent = say('signOut');
 
   const isPrivate = state.zone === 'private';
-  el.zoneBadge.textContent = isPrivate ? 'Private · Tier 1' : 'Research · Tier 2';
+  el.zoneBadge.textContent = isPrivate ? say('privateTier') : say('researchTier');
   el.zoneBadge.classList.toggle('private', isPrivate);
   if (el.appVersionBadge && st.runtime && st.runtime.version) {
     const rt = st.runtime;
     const isTest = rt.mode === 'test';
-    const mark = isTest ? ' · TEST, sample notes' : rt.mode === 'dev' ? ' · dev' : '';
-    el.appVersionBadge.textContent = `v${rt.version}${mark}`;
+    const mark = isTest ? 'testMark' : rt.mode === 'dev' ? 'devMark' : null;
+    el.appVersionBadge.textContent = mark ? say(mark, { version: rt.version }) : `v${rt.version}`;
     el.appVersionBadge.className = mark ? 'mm-badge warn' : 'mm-badge';
-    if (isTest) document.title = 'TEST · ThoughtKnot';
+    if (isTest) document.title = say('testTitle');
     const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
     if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
     if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
@@ -415,15 +608,15 @@ async function refreshStatus() {
   }
   el.btnVaultLock.hidden = state.privateStatus.isOff === true;
   el.btnVaultLock.textContent = state.privateStatus.unlocked
-    ? '🔒 Lock Private Now'
+    ? say('lockPrivate')
     : state.privateStatus.initialised || state.privateStatus.keyMissing
-      ? '🔓 Unlock Private'
-      : '🔒 Set up Private';
+      ? say('openPrivate')
+      : say('setUpPrivate');
 
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
   el.btnConfirms.hidden = state.pendingConfirms.length === 0;
-  el.btnConfirms.textContent = `✅ Confirm (${state.pendingConfirms.length})`;
+  el.btnConfirms.textContent = say('confirms', { number: state.pendingConfirms.length });
 }
 
 /** The user's language and formats are asked for once they are signed in. */
@@ -437,6 +630,10 @@ function askLanguage() {
     },
   });
 }
+
+// It is stored in English, and areaLabel() shows it in the user's language.
+// eslint-disable-next-line thoughtknot/words-in-a-list
+const GENERAL = 'General';
 
 async function loadZone() {
   await refreshStatus();
@@ -453,7 +650,7 @@ async function loadZone() {
       onRecheck: () => openHere(),
     });
     if (!setupDlg.open && typeof setupDlg.showModal === 'function') setupDlg.showModal();
-    setStatus('Setup & Repair required before opening your notes.');
+    setStatus(say('needsSetup'));
     return;
   }
   if (setupDlg && setupDlg.open && typeof setupDlg.close === 'function') setupDlg.close();
@@ -463,12 +660,12 @@ async function loadZone() {
     state.relations = [];
     state.boardels = [];
     renderAll();
-    const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Set up Private';
+    const actionLabel = state.privateStatus.initialised ? say('unlockPrivate') : say('setUp');
     const msg = state.privateStatus.isOff
-      ? 'This workspace has no private notes.'
+      ? say('noPrivate')
       : state.privateStatus.initialised
-        ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
-        : state.privateStatus.keyMissing || `Private vault is not set up yet. Use "${actionLabel}" in the host bar.`;
+        ? say('isLocked', { actionLabel })
+        : state.privateStatus.keyMissing || say('notSetUp', { actionLabel });
     setStatus(msg);
     return;
   }
@@ -477,7 +674,7 @@ async function loadZone() {
   if (zone !== state.zone) return;
   state.topics = tRes.records || [];
   if (state.topics.length === 0) {
-    const starter = { id: 'workspace-main', name: 'General', rev: 1 };
+    const starter = { id: 'workspace-main', name: GENERAL, rev: 1 };
     await putRecord('topics', starter);
     if (zone !== state.zone) return;
     state.topics = [starter];
@@ -487,9 +684,9 @@ async function loadZone() {
   await loadTopicData();
   if (zone !== state.zone) return;
   const active = state.topics.find((t) => t.id === state.researchScope);
-  const label = state.zone === 'private' ? 'Private' : 'Research';
+  const label = state.zone === 'private' ? say('private') : say('research');
   const topicLabel = active ? areaLabel(active) : allResearch();
-  setStatus(`${label} notes · ${topicLabel}.`);
+  setStatus(say('showing', { label, topicLabel }));
 }
 
 async function loadTopicData() {
@@ -678,7 +875,7 @@ function renderEdges(rects = currentRectsMap()) {
       ev.stopPropagation();
       state.selectedId = rel.id;
       renderAll();
-      setStatus(`Selected connector "${rel.label || rel.id}" (${rel.from} → ${rel.to}).`);
+      setStatus(say('selectedConnector', { name: rel.label || rel.id, from: rel.from, to: rel.to }));
     });
     el.edgeLayer.appendChild(hit);
 
@@ -728,7 +925,7 @@ function renderInk() {
         ev.stopPropagation();
         state.selectedId = b.id;
         renderAll();
-        setStatus(`Selected ink stroke ${b.id}. Press Delete to remove.`);
+        setStatus(say('selectedInk', { id: b.id }));
       });
     }
     el.inkLayer.appendChild(hit);
@@ -787,9 +984,9 @@ function drawCanvas() {
     metaEl.className = 'card-meta';
     const trustEl = document.createElement('span');
     trustEl.className = `trust-pill ${statusSlug}`;
-    const expiryStr = trust === 'working' && item.expires_at ? String(item.expires_at).slice(0, 10) : '';
-    const trustLabel = trust === 'working' ? 'Working · Trusted' : trust;
-    trustEl.textContent = expiryStr ? `${trustLabel} · exp ${expiryStr}` : trustLabel;
+    const expiryStr = trust === 'working' && item.expires_at ? region().day(String(item.expires_at).slice(0, 10)) : '';
+    const trustLabel = trust === 'working' ? say('working') : trust;
+    trustEl.textContent = expiryStr ? say('trustUntil', { trustLabel, expiryStr }) : trustLabel;
     const kindEl = document.createElement('span');
     kindEl.className = 'kind-pill';
     kindEl.textContent = item.kind || 'note';
@@ -819,7 +1016,7 @@ function onNodePointerDown(ev, item, rect, card) {
     if (!state.connectFromId) {
       state.connectFromId = item.id;
       renderCanvas();
-      setStatus(`Source (FROM): "${item.name || item.id}" — now click the TARGET (TO) card.`);
+      setStatus(say('pickedFrom', { name: item.name || item.id }));
     } else if (state.connectFromId !== item.id) {
       const fromId = state.connectFromId;
       state.connectFromId = null;
@@ -827,7 +1024,7 @@ function onNodePointerDown(ev, item, rect, card) {
     } else {
       state.connectFromId = null;
       renderCanvas();
-      setStatus('Cancelled link start.');
+      setStatus(say('linkCancelled'));
     }
     return;
   }
@@ -874,7 +1071,7 @@ function onNodePointerDown(ev, item, rect, card) {
       item.rev = next.rev;
       let revCursor = next.rev;
       pushHistory({
-        label: `Move "${item.name || item.id}"`,
+        label: say('move', { name: item.name || item.id }),
         undo: async () => {
           revCursor += 1;
           await putRecord('items', { ...before, rev: revCursor });
@@ -884,7 +1081,7 @@ function onNodePointerDown(ev, item, rect, card) {
           await putRecord('items', { ...before, x: finalX, y: finalY, rev: revCursor });
         },
       });
-      setStatus(`Moved "${item.name || item.id}".`);
+      setStatus(say('moved', { name: item.name || item.id }));
     } catch (err) {
       setStatus(err.message);
     }
@@ -958,7 +1155,7 @@ async function storeNew(rec) {
   if (undoStack !== state.undoStack) return;
   if (!state.items.some((one) => one.id === id)) state.items.push(rec);
   pushHistory({
-    label: `Create note "${rec.name}"`,
+    label: say('createNote', { name: rec.name }),
     undo: () => deleteRecord('items', id),
     redo: () => putRecord('items', { ...rec, rev: 1 }),
   });
@@ -971,7 +1168,7 @@ async function createConnector(fromId, toId) {
     topic: state.activeTopic,
     from: fromId,
     to: toId,
-    label: 'relates to',
+    label: say('relatesTo'),
     why: '',
     trust_status: 'not checked',
     status: 'not checked',
@@ -982,13 +1179,13 @@ async function createConnector(fromId, toId) {
   state.relations.push(rec);
   state.selectedId = id;
   pushHistory({
-    label: `Connect ${fromId} → ${toId}`,
+    label: say('connect', { fromId, toId }),
     undo: () => deleteRecord('relations', id),
     redo: () => putRecord('relations', { ...rec, rev: 1 }),
   });
   setTool('select');
   renderAll();
-  setStatus(`Connected ${fromId} → ${toId}. Click the link to reverse direction or delete.`);
+  setStatus(say('connected', { fromId, toId }));
 }
 
 async function reverseConnector(rel) {
@@ -997,7 +1194,7 @@ async function reverseConnector(rel) {
   await putRecord('relations', after);
   let revCursor = after.rev;
   pushHistory({
-    label: `Reverse link "${rel.label || rel.id}"`,
+    label: say('reverseLink', { name: rel.label || rel.id }),
     undo: async () => {
       revCursor += 1;
       await putRecord('relations', { ...before, rev: revCursor });
@@ -1008,7 +1205,7 @@ async function reverseConnector(rel) {
     },
   });
   await loadTopicData();
-  setStatus(`Reversed connector: ${after.from} → ${after.to}.`);
+  setStatus(say('reversed', { from: after.from, to: after.to }));
 }
 
 async function deleteSelected() {
@@ -1022,12 +1219,12 @@ async function deleteSelected() {
     await deleteRecord('relations', rel.id);
     state.selectedId = null;
     pushHistory({
-      label: `Delete link "${snap.label || snap.id}"`,
+      label: say('deleteLink', { name: snap.label || snap.id }),
       undo: () => putRecord('relations', { ...snap, rev: (snap.rev || 0) + 1 }),
       redo: () => deleteRecord('relations', snap.id),
     });
     await loadTopicData();
-    setStatus(`Deleted connector "${snap.label || snap.id}".`);
+    setStatus(say('deletedLink', { name: snap.label || snap.id }));
     return;
   }
 
@@ -1038,7 +1235,7 @@ async function deleteSelected() {
     for (const r of attachedRels) await deleteRecord('relations', r.id);
     state.selectedId = null;
     pushHistory({
-      label: `Delete note "${snap.name || snap.id}"`,
+      label: say('deleteNote', { name: snap.name || snap.id }),
       undo: async () => {
         await putRecord('items', { ...snap, rev: (snap.rev || 0) + 1 });
         for (const r of attachedRels) await putRecord('relations', { ...r, rev: (r.rev || 0) + 1 });
@@ -1050,7 +1247,10 @@ async function deleteSelected() {
     });
     await loadTopicData();
     setStatus(
-      `Deleted note "${snap.name || snap.id}"${attachedRels.length ? ` and ${attachedRels.length} link(s)` : ''}.`,
+      say(attachedRels.length ? 'deletedWithLinks' : 'deletedNote', {
+        name: snap.name || snap.id,
+        count: attachedRels.length,
+      }),
     );
     return;
   }
@@ -1060,12 +1260,12 @@ async function deleteSelected() {
     await deleteRecord('boardels', ink.id);
     state.selectedId = null;
     pushHistory({
-      label: `Delete ink ${snap.id}`,
+      label: say('deleteInk', { id: snap.id }),
       undo: () => putRecord('boardels', { ...snap, rev: (snap.rev || 0) + 1 }),
       redo: () => deleteRecord('boardels', snap.id),
     });
     await loadTopicData();
-    setStatus(`Deleted ink stroke ${snap.id}.`);
+    setStatus(say('deletedInk', { id: snap.id }));
   }
 }
 
@@ -1111,7 +1311,7 @@ function buildMarkdownPreviewDetails(textarea, initialText) {
   details.className = 'tk-md-preview-details';
   details.open = Boolean(String(initialText || '').trim());
   const summary = document.createElement('summary');
-  summary.textContent = 'Formatted Preview';
+  summary.textContent = say('preview');
   const preview = document.createElement('div');
   preview.className = 'tk-md-preview';
   preview.id = 'ins-body-preview';
@@ -1121,7 +1321,7 @@ function buildMarkdownPreviewDetails(textarea, initialText) {
     if (!text.trim()) {
       const empty = document.createElement('span');
       empty.className = 'muted';
-      empty.textContent = 'Nothing to preview yet.';
+      empty.textContent = say('nothingYet');
       preview.appendChild(empty);
       return;
     }
@@ -1235,18 +1435,18 @@ function renderInspector() {
   syncRecordPage(Boolean(rel || ink));
 
   if (ink) {
-    el.inspectorTitle.textContent = `Ink Stroke · ${ink.id}`;
+    el.inspectorTitle.textContent = say('inkStroke', { id: ink.id });
     el.inspectorBody.textContent = '';
     const msg = document.createElement('p');
     msg.className = 'muted';
-    msg.textContent = `${ink.pts?.length || 0} points captured on canvas.`;
+    msg.textContent = say('inkPoints', { count: ink.pts?.length || 0 });
     const actions = document.createElement('div');
     actions.style.cssText = 'display:flex;gap:8px;margin-top:8px;';
     const delBtn = document.createElement('button');
     delBtn.id = 'ins-delete';
     delBtn.type = 'button';
     delBtn.className = 'btn-danger';
-    delBtn.textContent = 'Delete Ink';
+    delBtn.textContent = say('deleteThisInk');
     delBtn.onclick = () => deleteSelected();
     actions.appendChild(delBtn);
     el.inspectorBody.append(msg, actions);
@@ -1255,34 +1455,36 @@ function renderInspector() {
 
   if (!item && !rel && state.selectedReviewRecord) {
     const { collection, rec } = state.selectedReviewRecord;
-    el.inspectorTitle.textContent = String(rec.title || rec.name || rec.question || rec.id || 'Record');
+    el.inspectorTitle.textContent = String(rec.title || rec.name || rec.question || rec.id || say('record'));
     el.inspectorBody.textContent = '';
     const titleP = document.createElement('p');
     const strong = document.createElement('strong');
-    strong.textContent = rec.title || rec.name || rec.question || rec.id || 'Record';
+    strong.textContent = rec.title || rec.name || rec.question || rec.id || say('record');
     titleP.appendChild(strong);
     const metaP = document.createElement('p');
     metaP.className = 'muted';
-    metaP.textContent = `Trust: ${rec.trust_status || rec.status || 'not checked'} · Collection: ${collection}`;
+    metaP.textContent = say('trustIn', { trust: rec.trust_status || rec.status || 'not checked', collection });
     const bodyP = document.createElement('p');
-    bodyP.textContent = rec.summary || rec.note || rec.body || rec.why || 'No additional text.';
+    bodyP.textContent = rec.summary || rec.note || rec.body || rec.why || say('noText');
     el.inspectorBody.append(titleP, metaP, bodyP);
     return;
   }
 
   if (!item && !rel) {
-    el.inspectorTitle.textContent = 'Details';
+    el.inspectorTitle.textContent = say('details');
     el.inspectorBody.textContent = '';
     const emptyMsg = document.createElement('p');
     emptyMsg.className = 'muted';
-    emptyMsg.textContent = 'Select a note, connector, or ink stroke on the canvas to edit, reverse, or delete it.';
+    emptyMsg.textContent = say('pickOne');
     el.inspectorBody.appendChild(emptyMsg);
     return;
   }
 
   const rec = item || rel;
   const col = item ? 'items' : 'relations';
-  el.inspectorTitle.textContent = item ? `Note · ${rec.name || rec.id}` : `Connector · ${rec.label || rec.id}`;
+  el.inspectorTitle.textContent = item
+    ? say('noteNamed', { name: rec.name || rec.id })
+    : say('linkNamed', { name: rec.label || rec.id });
   const goals = (rec.classification?.goal_ids || []).join(', ');
   const displayKeys = (rec.properties?.display_keys || []).join(', ');
   const spansCount = Array.isArray(rec.spans) ? rec.spans.length : 0;
@@ -1304,29 +1506,29 @@ function renderInspector() {
     const dirP = document.createElement('p');
     dirP.className = 'muted';
     const strong = document.createElement('strong');
-    strong.textContent = 'Direction:';
+    strong.textContent = say('direction');
     const dirSpan = document.createElement('span');
     dirSpan.id = 'ins-dir';
     dirSpan.textContent = `${fromName} → ${toName}`;
     dirP.append(strong, document.createTextNode(' '), dirSpan);
     el.inspectorBody.appendChild(dirP);
   }
-  const bodyField = buildInputField(item ? 'Note' : 'Why / Rationale', 'ins-body', 'textarea', 4);
+  const bodyField = buildInputField(item ? say('note') : say('why'), 'ins-body', 'textarea', 4);
   const bodyTextarea = bodyField.querySelector('textarea');
   const bodyPreview = buildMarkdownPreviewDetails(bodyTextarea, item ? rec.note || '' : rec.why || '');
   el.inspectorBody.append(
-    buildInputField('Title / Label', 'ins-name'),
+    buildInputField(say('titleLabel'), 'ins-name'),
     bodyField,
     bodyPreview.details,
-    buildSelectField('Trust status', 'ins-trust', [
+    buildSelectField(say('trustStatus'), 'ins-trust', [
       ['not checked', 'not checked'],
       ['my link', 'my link'],
-      ['working', 'Working · Trusted'],
-      ['official', 'official (host Confirm)'],
+      ['working', say('working')],
+      ['official', say('official')],
     ]),
     (() => {
       const wrap = document.createElement('label');
-      wrap.textContent = 'Expiry (optional, fades to archive)';
+      wrap.textContent = say('expiryHow');
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;align-items:center;';
       const inp = document.createElement('input');
@@ -1347,7 +1549,7 @@ function renderInspector() {
   );
   if (rel) {
     el.inspectorBody.appendChild(
-      buildSelectField('Connector routing', 'ins-route', [
+      buildSelectField(say('routing'), 'ins-route', [
         ['auto_orthogonal', 'auto_orthogonal'],
         ['auto_curved', 'auto_curved'],
         ['manual', 'manual'],
@@ -1355,8 +1557,8 @@ function renderInspector() {
     );
   }
   el.inspectorBody.append(
-    buildInputField('Goal IDs (comma-separated)', 'ins-goals'),
-    buildInputField('Display keys (properties whitelist)', 'ins-dkeys'),
+    buildInputField(say('goalIdsHow'), 'ins-goals'),
+    buildInputField(say('displayKeysHow'), 'ins-dkeys'),
   );
 
   const actions = document.createElement('div');
@@ -1365,30 +1567,30 @@ function renderInspector() {
   saveBtn.id = 'ins-save';
   saveBtn.type = 'button';
   saveBtn.className = 'btn-primary';
-  saveBtn.textContent = 'Save';
+  saveBtn.textContent = say('save');
   actions.appendChild(saveBtn);
   if (rel) {
     const revBtn = document.createElement('button');
     revBtn.id = 'ins-reverse';
     revBtn.type = 'button';
-    revBtn.textContent = '⇄ Reverse Direction';
+    revBtn.textContent = say('reverseDirection');
     actions.appendChild(revBtn);
     const promBtn = document.createElement('button');
     promBtn.id = 'ins-promote';
     promBtn.type = 'button';
-    promBtn.textContent = 'Promote to Note';
+    promBtn.textContent = say('promote');
     actions.appendChild(promBtn);
   }
   const delBtn = document.createElement('button');
   delBtn.id = 'ins-delete';
   delBtn.type = 'button';
   delBtn.className = 'btn-danger';
-  delBtn.textContent = 'Delete';
+  delBtn.textContent = say('delete');
   actions.appendChild(delBtn);
   el.inspectorBody.append(
     actions,
-    buildDetailsBox(`Spans (${spansCount})`, 'ins-spans', JSON.stringify(rec.spans || [], null, 2)),
-    buildDetailsBox('Control layer (hidden by default)', 'ins-control', JSON.stringify(rec.control || {}, null, 2)),
+    buildDetailsBox(say('spans', { spansCount }), 'ins-spans', JSON.stringify(rec.spans || [], null, 2)),
+    buildDetailsBox(say('controlLayer'), 'ins-control', JSON.stringify(rec.control || {}, null, 2)),
   );
   if (item) {
     const allPlcs = [...state.placements, ...(stage2Workspace?.getPlacements?.() || [])];
@@ -1426,10 +1628,13 @@ function renderInspector() {
             await loadTopicData();
             if (state.surface === 'stage2') stage2Workspace?.load();
             setStatus(
-              `Converted "${target.name || target.id}" to ${formatContainerLayoutLabel(layoutMode)} container${childId ? ' and added element' : ''}.`,
+              say(childId ? 'convertedAndAdded' : 'converted', {
+                name: target.name || target.id,
+                layout: formatContainerLayoutLabel(layoutMode),
+              }),
             );
           } catch (err) {
-            setStatus(`Convert to container failed: ${err.message}`);
+            setStatus(say('convertFailed', { reason: err.message }));
           }
         },
         onAddElement: async (target, childId) => {
@@ -1437,9 +1642,9 @@ function renderInspector() {
             await placeChild(target.id, childId);
             await loadTopicData();
             if (state.surface === 'stage2') stage2Workspace?.load();
-            setStatus(`Added element to container "${target.name || target.id}".`);
+            setStatus(say('addedTo', { name: target.name || target.id }));
           } catch (err) {
-            setStatus(`Add element failed: ${err.message}`);
+            setStatus(say('addFailed', { reason: err.message }));
           }
         },
         onOpenContainer: (target) => openInNotes(target.id),
@@ -1463,13 +1668,13 @@ function renderInspector() {
 
   document.getElementById('ins-expires-30d').addEventListener('click', () => form?.typed());
   const boxes = [
-    ['name', 'Title / Label', 'ins-name'],
-    ['body', item ? 'Note' : 'Why / Rationale', 'ins-body'],
-    ['trust', 'Trust status', 'ins-trust'],
-    ['expires', 'Expiry', 'ins-expires'],
-    ...(rel ? [['route', 'Connector routing', 'ins-route']] : []),
-    ['goals', 'Goal IDs', 'ins-goals'],
-    ['dkeys', 'Display keys', 'ins-dkeys'],
+    ['name', say('titleLabel'), 'ins-name'],
+    ['body', item ? say('note') : say('why'), 'ins-body'],
+    ['trust', say('trustStatus'), 'ins-trust'],
+    ['expires', say('expiry'), 'ins-expires'],
+    ...(rel ? [['route', say('routing'), 'ins-route']] : []),
+    ['goals', say('goalIds'), 'ins-goals'],
+    ['dkeys', say('displayKeys'), 'ins-dkeys'],
   ].map(([key, label, id]) => ({ key, label, control: document.getElementById(id) }));
   const valuesOf = (one) => ({
     name: (item ? one.name : one.label) || '',
@@ -1532,14 +1737,14 @@ function renderInspector() {
     }
     const res = await putRecord(col, next);
     if (res.status === 'confirm_required') {
-      setStatus('Held for host Confirm — review and confirm in the host dialog.');
+      setStatus(say('held'));
       await refreshStatus();
       openConfirmDialog();
       return;
     }
     let revCursor = next.rev;
     pushHistory({
-      label: `Edit ${col}/${rec.id}`,
+      label: say('edit', { col, id: rec.id }),
       undo: async () => {
         revCursor += 1;
         await putRecord(col, { ...before, rev: revCursor });
@@ -1550,7 +1755,7 @@ function renderInspector() {
       },
     });
     await loadTopicData();
-    setStatus(`Saved ${col}/${rec.id}.`);
+    setStatus(say('saved', { col, id: rec.id }));
   };
   const form = keeping?.forms.open({
     name: `record/${col}/${rec.id}`,
@@ -1577,7 +1782,7 @@ function renderInspector() {
         id: noteId,
         topic: state.activeTopic,
         kind: 'note',
-        name: `Connector Note: ${rel.label || rel.id}`,
+        name: say('noteOfLink', { name: rel.label || rel.id }),
         note: rel.why || '',
         trust_status: 'not checked',
         status: 'not checked',
@@ -1594,7 +1799,7 @@ function renderInspector() {
       };
       await putRecord('relations', updatedRel);
       await loadTopicData();
-      setStatus(`Promoted connector ${rel.id} to note ${noteId}.`);
+      setStatus(say('promoted', { id: rel.id, noteId }));
     };
   }
 }
@@ -1618,8 +1823,8 @@ function setTool(name) {
   if (inkBtn) inkBtn.setAttribute('aria-pressed', name === 'ink' ? 'true' : 'false');
   el.inkLayer.classList.toggle('drawing', name === 'ink');
   renderCanvas();
-  if (name === 'ink') setStatus('Draw Ink mode active — drag anywhere on the canvas to sketch.');
-  else if (name === 'connect') setStatus('Connect mode — click the FROM card first, then click the TO card.');
+  if (name === 'ink') setStatus(say('drawMode'));
+  else if (name === 'connect') setStatus(say('connectMode'));
 }
 
 // Freehand ink capture on top-most inkLayer -> saved as boardels.pts with Undo.
@@ -1664,12 +1869,12 @@ async function saveStroke() {
   await putRecord('boardels', rec);
   state.boardels.push(rec);
   pushHistory({
-    label: `Draw ink (${rec.pts.length} pts)`,
+    label: say('drawInk', { count: rec.pts.length }),
     undo: () => deleteRecord('boardels', id),
     redo: () => putRecord('boardels', { ...rec, rev: 1 }),
   });
   renderInk();
-  setStatus(`Saved freehand stroke ${id} (${rec.pts.length} points).`);
+  setStatus(say('savedInk', { id, count: rec.pts.length }));
 }
 
 el.canvasWrap.addEventListener('click', (ev) => {
@@ -1689,7 +1894,7 @@ bindCanvasKeys(window, {
   redo: () => (state.isRecordPage ? null : runRedo()),
   select: () => {
     setTool('select');
-    setStatus('Returned to Select mode.');
+    setStatus(say('selectMode'));
   },
   deleteSelected,
 });
@@ -1724,7 +1929,7 @@ el.routeMode.onchange = () => {
 
 document.getElementById('btn-rebuild').onclick = async () => {
   const res = await api(`/api/zones/${state.zone}/rebuild-index`, { method: 'POST' });
-  setStatus(`Rebuilt ${res.zone} search index (${res.indexed} records in ${res.storage}).`);
+  setStatus(say('rebuilt', { zone: res.zone, count: res.indexed, storage: res.storage }));
 };
 
 document.getElementById('btn-ocr-ink').onclick = async () => {
@@ -1732,7 +1937,7 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   const selectedStroke = drawn.find((b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2);
   const strokes = selectedStroke ? [selectedStroke] : drawn.filter((b) => Array.isArray(b.pts) && b.pts.length >= 2);
   if (strokes.length === 0) {
-    setStatus('Draw at least one ink stroke before running Vision OCR.');
+    setStatus(say('drawFirst'));
     return;
   }
   let minX = Infinity;
@@ -1767,7 +1972,7 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
     ctx.stroke();
   }
 
-  setStatus('Sending rasterised ink to local oMLX Vision OCR…');
+  setStatus(say('reading'));
   const { zone, activeTopic: topic } = state;
   try {
     const out = await api('/api/ai/ocr', {
@@ -1784,15 +1989,15 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
         type: 'region_box',
         source_file: `boardels/${strokes[0].id}.json`,
         box: { x: r.box.x, y: r.box.y, w: r.box.w, h: r.box.h, unit: r.box.unit || 'norm' },
-        label: r.label || `Region ${i + 1}`,
+        label: r.label || say('region', { number: i + 1 }),
         ocr_text: r.text || '',
       }));
     await putRecord('items', {
       id,
       topic,
       kind: 'note',
-      name: 'Ink OCR Draft (not checked)',
-      note: out.ocrText || '(no text recognised)',
+      name: say('ocrDraft'),
+      note: out.ocrText || say('ocrNothing'),
       trust_status: 'not checked',
       status: 'not checked',
       x: Math.max(40, Math.round(minX)),
@@ -1802,9 +2007,9 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
       spans,
     });
     await loadTopicData();
-    setStatus(`Created OCR draft ${id} (${spans.length} region spans, marked not checked).`);
+    setStatus(say('ocrDone', { id, count: spans.length }));
   } catch (err) {
-    setStatus(`OCR failed: ${err.message}`);
+    setStatus(say('ocrFailed', { reason: err.message }));
   }
 };
 
@@ -1868,7 +2073,7 @@ el.zoneSelect.onchange = () => (isChangingZone ??= changeZone().finally(() => (i
 function promptTextDialog(opts) {
   if (typeof window.__TK_PROMPT__ === 'function') return window.__TK_PROMPT__(opts);
   const cfg = typeof opts === 'string' ? { title: opts } : opts || {};
-  const titleText = String(cfg.title || 'Enter value');
+  const titleText = String(cfg.title || say('enterValue'));
   const prevActive = document.activeElement;
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
@@ -1907,7 +2112,7 @@ function promptTextDialog(opts) {
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'btn-secondary';
-    cancelBtn.textContent = cfg.cancelLabel || 'Cancel';
+    cancelBtn.textContent = cfg.cancelLabel || say('cancel');
     const okBtn = document.createElement('button');
     okBtn.type = 'submit';
     okBtn.className = 'btn-primary';
@@ -1935,7 +2140,7 @@ function promptTextDialog(opts) {
       const val = input.value;
       const err =
         cfg.required && !val.trim()
-          ? cfg.requiredMessage || 'Please enter a value.'
+          ? cfg.requiredMessage || say('valueNeeded')
           : typeof cfg.validate === 'function'
             ? cfg.validate(val) || ''
             : '';
@@ -1977,10 +2182,10 @@ function promptTextDialog(opts) {
 
 el.btnNewTopic.onclick = async () => {
   const name = await promptTextDialog({
-    title: 'New topic',
+    title: say('newTopic'),
     isNew: true,
-    placeholder: 'Topic name',
-    confirmLabel: 'Create',
+    placeholder: say('topicName'),
+    confirmLabel: say('create'),
     required: true,
   });
   if (!name || !name.trim()) return;
@@ -2006,9 +2211,9 @@ el.searchInput.addEventListener('input', async () => {
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.type = 'button';
-      const inside = hit.found_inside?.map((one) => one.title || 'Untitled').slice(0, 3);
-      const where = inside ? ` · Found inside: ${inside.join(', ')}` : '';
-      const shared = hit.in_notes?.length > 1 ? `, in ${hit.in_notes.length} notes` : '';
+      const inside = hit.found_inside?.map((one) => one.title || untitled()).slice(0, 3);
+      const where = inside ? say('foundInside', { names: inside.join(', ') }) : '';
+      const shared = hit.in_notes?.length > 1 ? say('inNotes', { count: hit.in_notes.length }) : '';
       btn.textContent = `${hit.title} (${hit.collection}${shared})${where}`;
       btn.onclick = async () => {
         // The canvas draws one area, so a hit from another area has to open that area to be seen.
@@ -2082,7 +2287,7 @@ function openAuthDialog() {
       void pk.startConditionalSignIn({
         status,
         onSuccess: (verified) => void finishAuthSignIn(verified),
-        onError: (err) => setAuthError(err.message || 'Passkey sign-in failed.'),
+        onError: (err) => setAuthError(err.message || say('passkeyFailed')),
       });
     }
   });
@@ -2104,7 +2309,7 @@ if (el.authPasskeyBtn) {
       if (out && out.cancelled) return;
       await finishAuthSignIn(out);
     } catch (err) {
-      setAuthError(err.message || 'Passkey sign-in failed.');
+      setAuthError(err.message || say('passkeyFailed'));
     } finally {
       el.authPasskeyBtn.disabled = false;
     }
@@ -2121,9 +2326,9 @@ el.btnAuth.onclick = async () => {
     markNoteScreen();
     space.signedIn('');
     if (state.events) state.events.close();
-    el.btnAuth.textContent = '🔑 Sign In';
+    el.btnAuth.textContent = say('signIn');
     unsent.privateIs(false);
-    setStatus('Signed out.');
+    setStatus(say('signedOut'));
     privateNotes.ended();
     uncover();
     void window.__TK_REMINDERS__?.refresh();
@@ -2143,7 +2348,7 @@ el.authForm.onsubmit = async (ev) => {
   setAuthError('');
   const secret = el.authSecret.value;
   if (!secret) {
-    setAuthError('Enter your access code or use Passkey.');
+    setAuthError(say('codeNeeded'));
     el.authSecret.focus();
     return;
   }
@@ -2175,14 +2380,14 @@ const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     // What was recorded or typed just before the press is saved first.
-    setStatus('Locking Private...');
+    setStatus(say('lockingPrivate'));
     const uncover = coverPrivate('lock');
     try {
       await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
       await changes.allSent();
       await api('/api/host/vault/lock', { method: 'POST' });
       keeping?.forget('private');
-      setStatus('Private vault locked (key and in-memory search index cleared).');
+      setStatus(say('lockedPrivate'));
       await loadZone();
     } catch (err) {
       // It is still open, and the page says so.
@@ -2218,7 +2423,7 @@ el.vaultForm.onsubmit = async (ev) => {
   setVaultError('');
   const passphrase = el.vaultPass.value;
   if (passphrase.length < 14) {
-    setVaultError('Passphrase must be at least 14 characters.');
+    setVaultError(say('passphraseShort'));
     el.vaultPass.focus();
     return;
   }
@@ -2229,7 +2434,7 @@ el.vaultForm.onsubmit = async (ev) => {
     });
     el.vaultDialog.close();
     await openUnlocked();
-    setStatus('Private vault unlocked.');
+    setStatus(say('nowUnlocked'));
   } catch (err) {
     setVaultError(err.message);
     setStatus(err.message);
@@ -2254,7 +2459,7 @@ el.confirmAccept.onclick = async () => {
   });
   el.confirmDialog.close();
   await loadZone();
-  setStatus(`Confirmed ${first.collection}/${first.id} as official.`);
+  setStatus(say('confirmed', { collection: first.collection, id: first.id }));
 };
 
 el.confirmReject.onclick = async () => {
@@ -2263,7 +2468,7 @@ el.confirmReject.onclick = async () => {
   await api(`/api/host/confirms/${first.confirmId}`, { method: 'POST', body: { action: 'cancel' } }).catch(() => {});
   el.confirmDialog.close();
   await refreshStatus();
-  setStatus(`Cancelled official promotion for ${first.collection}/${first.id}.`);
+  setStatus(say('notConfirmed', { collection: first.collection, id: first.id }));
 };
 
 function reviewBadgeTone(status) {
@@ -2331,11 +2536,11 @@ function updateReviewBadge() {
   const count = summary
     ? (summary.toLookAt ?? summary.totalOpen)
     : state.comments.filter((c) => c && c.status !== 'resolved').length;
-  el.btnViewReview.textContent = `💬 Review (${count})`;
+  el.btnViewReview.textContent = say('review', { count });
   el.btnViewReview.title =
     summary && summary.snoozedCount > 0
-      ? `${count} actionable cluster${count === 1 ? '' : 's'} · ${summary.snoozedCount} snoozed`
-      : `${count} actionable cluster${count === 1 ? '' : 's'}`;
+      ? say('toReviewSnoozed', { count, snoozed: summary.snoozedCount })
+      : say('toReview', { count });
 }
 
 function getLatestRecordRev(collection, id, fallbackRev = 0) {
@@ -2358,7 +2563,7 @@ function renderReviewView() {
   if (!inbox || typeof inbox.renderReviewInbox !== 'function') {
     const p = document.createElement('p');
     p.className = 'muted';
-    p.textContent = 'Review Inbox module not loaded.';
+    p.textContent = say('noInbox');
     el.reviewWrap.appendChild(p);
     return;
   }
@@ -2382,13 +2587,13 @@ function renderReviewView() {
       await putRecord('feeds', {
         id,
         topic: state.activeTopic,
-        title: 'New Signal…',
+        title: say('newSignal'),
         channel: 'manual',
         status: 'open',
         summary: '',
         rev: 1,
       });
-      await refreshAfterSave(`Added signal ${id}.`);
+      await refreshAfterSave(say('addedSignal', { id }));
     },
     onAddComment: async (kind) => {
       const id = makeId('ann');
@@ -2399,11 +2604,11 @@ function renderReviewView() {
         itemId: targetId,
         kind,
         status: 'open',
-        body: `New ${kind}…`,
+        body: say('newComment', { kind }),
         assignee: '',
         rev: 1,
       });
-      await refreshAfterSave(`Added ${kind} ${id}.`);
+      await refreshAfterSave(say('added', { kind, id }));
     },
     onPromoteSignal: async (sig) => {
       const noteId = makeId('note');
@@ -2421,17 +2626,17 @@ function renderReviewView() {
         'feeds',
         Object.assign({}, sig, { status: 'resolved', promoted_to: noteId, rev: (sig.rev || 0) + 1 }),
       );
-      await refreshAfterSave(`Promoted signal to note ${noteId} (not checked).`);
+      await refreshAfterSave(say('promotedSignal', { noteId }));
     },
     onDismissSignal: async (sig) => {
       await putRecord('feeds', Object.assign({}, sig, { status: 'dismissed', rev: (sig.rev || 0) + 1 }));
-      await refreshAfterSave(`Dismissed signal ${sig.id} (reversible in Handled).`);
+      await refreshAfterSave(say('dismissedSignal', { id: sig.id }));
     },
     onAcceptNeedsCheck: async (collection, rec) => {
       const next = Object.assign({}, rec, { trust_status: 'my link', rev: (rec.rev || 0) + 1 });
       if (next.status === 'not checked') next.status = 'my link';
       await putRecord(collection, next);
-      await refreshAfterSave(`Accepted ${collection}/${rec.id} as my link.`);
+      await refreshAfterSave(say('accepted', { collection, id: rec.id }));
     },
     onMarkWorkingNeedsCheck: async (collection, rec) => {
       const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -2442,7 +2647,9 @@ function renderReviewView() {
       });
       if (next.status === 'not checked') next.status = 'working';
       await putRecord(collection, next);
-      await refreshAfterSave(`Marked ${collection}/${rec.id} as Working (expires ${expiresAt.slice(0, 10)}).`);
+      await refreshAfterSave(
+        say('markedWorking', { collection, id: rec.id, date: region().day(expiresAt.slice(0, 10)) }),
+      );
     },
     onRequestOfficialConfirm: async (collection, rec) => {
       const next = Object.assign({}, rec, { trust_status: 'official', rev: (rec.rev || 0) + 1 });
@@ -2456,12 +2663,12 @@ function renderReviewView() {
         );
         await refreshStatus();
         if (resp && resp.status === 'confirm_required') {
-          setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
+          setStatus(say('waitsForConfirm'));
           return;
         }
-        setStatus(`Local host Confirm dialog required to mark ${collection}/${rec.id} official.`);
+        setStatus(say('needsConfirm', { collection, id: rec.id }));
       } catch (err) {
-        setStatus(`Official confirm queue failed: ${err?.message || err}`);
+        setStatus(say('confirmFailed', { reason: err?.message || err }));
       }
     },
     onGroupReviewItem: async (collection, rec, matches) => {
@@ -2480,7 +2687,7 @@ function renderReviewView() {
         rev: (rec.rev || 0) + 1,
       });
       await putRecord(collection, next);
-      await refreshAfterSave(`Grouped ${collection}/${rec.id} with ${merged.length} similar record(s).`);
+      await refreshAfterSave(say('grouped', { collection, id: rec.id, count: merged.length }));
     },
     onDismissNeedsCheck: async (collection, rec) => {
       const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
@@ -2495,7 +2702,7 @@ function renderReviewView() {
         rev: (rec.rev || 0) + 1,
       });
       await putRecord(collection, next);
-      await refreshAfterSave(`Dismissed ${collection}/${rec.id} (reversible in Handled).`);
+      await refreshAfterSave(say('dismissed', { collection, id: rec.id }));
     },
     onRestoreNeedsCheck: async (collection, rec) => {
       const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
@@ -2510,11 +2717,11 @@ function renderReviewView() {
         rev: (rec.rev || 0) + 1,
       });
       await putRecord(collection, next);
-      await refreshAfterSave(`Restored ${collection}/${rec.id} to Review Inbox.`);
+      await refreshAfterSave(say('restored', { collection, id: rec.id }));
     },
     onResolveComment: async (c) => {
       await putRecord('comments', Object.assign({}, c, { status: 'resolved', rev: (c.rev || 0) + 1 }));
-      await refreshAfterSave(`Resolved comment ${c.id}.`);
+      await refreshAfterSave(say('resolvedComment', { id: c.id }));
     },
     onSnoozeReviewItem: async (collection, rec, info) => {
       const prevProps = rec.properties && typeof rec.properties === 'object' ? rec.properties : {};
@@ -2534,8 +2741,8 @@ function renderReviewView() {
       await putRecord(collection, next);
       await refreshAfterSave(
         isUnsnooze
-          ? `Unsnoozed ${collection}/${rec.id} back to Review Inbox.`
-          : `Snoozed ${collection}/${rec.id} until ${String(info.snoozed_until).slice(0, 10)}.`,
+          ? say('unsnoozed', { collection, id: rec.id })
+          : say('snoozed', { collection, id: rec.id, date: region().day(String(info.snoozed_until).slice(0, 10)) }),
       );
     },
     onUndoAction: async (snapshots) => {
@@ -2544,7 +2751,7 @@ function renderReviewView() {
         const nextRev = getLatestRecordRev(snap.collection, snap.rec.id, snap.rec.rev) + 1;
         await putRecord(snap.collection, Object.assign({}, snap.rec, { rev: nextRev }));
       }
-      await refreshAfterSave('Undid last review action.');
+      await refreshAfterSave(say('undidReview'));
     },
     onOpenRecord: (collection, rec) => void openRecord(collection, rec),
   });
@@ -2604,24 +2811,27 @@ function renderResearchLens() {
   const openQs = topicQs.filter((q) => !q.answer);
   // The limit of 12 is for each area, so All research shows no limit and checks the area it saves to.
   const openInArea = openQs.filter((q) => inScope(q, state.activeTopic)).length;
-  const limitText = isAllAreas(state.researchScope) ? '' : ' / 12';
   const h2 = document.createElement('h2');
-  h2.textContent = `Research Queue (${openQs.length}${limitText} Open) & Findings (${state.items.length})`;
+  h2.textContent = say(isAllAreas(state.researchScope) ? 'queue' : 'queueOf', {
+    open: openQs.length,
+    most: 12,
+    findings: state.items.length,
+  });
   head.appendChild(h2);
   const addQ = document.createElement('button');
   addQ.type = 'button';
   addQ.className = 'btn-primary';
-  addQ.textContent = '+ Add Question';
+  addQ.textContent = say('addQuestion');
   addQ.onclick = async () => {
     if (openInArea >= 12) {
-      setStatus('Max 12 open questions reached.');
+      setStatus(say('questionsFull'));
       return;
     }
     const id = makeId('q');
     await putRecord('questions', {
       id,
       topic: state.activeTopic,
-      question: 'New research question…',
+      question: say('newResearchQuestion'),
       priority: 'medium',
       rev: 1,
     });
@@ -2633,7 +2843,7 @@ function renderResearchLens() {
   if (topicQs.length === 0 && state.items.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'muted';
-    empty.textContent = 'No research questions or findings yet.';
+    empty.textContent = say('noQuestions');
     qCard.appendChild(empty);
   } else {
     const tbl = document.createElement('table');
@@ -2642,7 +2852,7 @@ function renderResearchLens() {
     for (const q of topicQs) {
       const tr = document.createElement('tr');
       const c1 = document.createElement('td');
-      c1.textContent = 'Question';
+      c1.textContent = say('question');
       const c2 = document.createElement('td');
       c2.textContent = q.question || q.id;
       const c3 = document.createElement('td');
@@ -2654,7 +2864,7 @@ function renderResearchLens() {
     for (const it of state.items) {
       const tr = document.createElement('tr');
       const c1 = document.createElement('td');
-      c1.textContent = 'Finding';
+      c1.textContent = say('finding');
       const c2 = document.createElement('td');
       c2.textContent = it.name || it.id;
       const c3 = document.createElement('td');
@@ -2772,9 +2982,9 @@ function showSurface({ skipStage2Load = false } = {}) {
     const bar = document.createElement('div');
     bar.className = 'tk-pub-page-bar tk-pub-edit-chrome';
     const label = document.createElement('label');
-    label.textContent = 'Curated Page ';
+    label.textContent = `${say('curatedPage')} `;
     const sel = document.createElement('select');
-    sel.setAttribute('aria-label', 'Curated Publisher page');
+    sel.setAttribute('aria-label', say('pickPage'));
     for (const p of topicPages) {
       const opt = document.createElement('option');
       opt.value = p.id;
@@ -2784,7 +2994,7 @@ function showSurface({ skipStage2Load = false } = {}) {
     }
     const liveOpt = document.createElement('option');
     liveOpt.value = '__live__';
-    liveOpt.textContent = 'Live View (auto)';
+    liveOpt.textContent = say('livePage');
     liveOpt.selected = !activePage;
     sel.appendChild(liveOpt);
     sel.onchange = () => {
@@ -2802,14 +3012,14 @@ if (el.btnViewCanvas) {
   el.btnViewCanvas.onclick = () => {
     state.surface = 'canvas';
     syncPublisherView();
-    setStatus('Switched to Canvas & Ink view.');
+    setStatus(say('onCanvas'));
   };
 }
 if (el.btnViewPublisher) {
   el.btnViewPublisher.onclick = () => {
     state.surface = 'publisher';
     syncPublisherView();
-    setStatus(`Publisher Page (${state.presetId}).`);
+    setStatus(say('onPage', { presetId: state.presetId }));
   };
 }
 if (el.presetSelect) {
@@ -2819,7 +3029,7 @@ if (el.presetSelect) {
     if (state.presetId === 'freeform-canvas') state.surface = 'canvas';
     else state.surface = 'publisher';
     syncPublisherView();
-    setStatus(`Switched Publisher preset to ${state.presetId} (canonical content unchanged).`);
+    setStatus(say('presetChanged', { presetId: state.presetId }));
   };
 }
 if (el.btnPrintPdf) {
@@ -2883,7 +3093,7 @@ const stage2Workspace = el.stage2Wrap
       onBackToIdeate: () => {
         state.surface = 'canvas';
         syncPublisherView();
-        setStatus('Switched to Canvas & Ink view.');
+        setStatus(say('onCanvas'));
       },
       host: {
         saving: keeping.saving,
@@ -2910,7 +3120,7 @@ if (el.btnViewStage2) {
     stage2Workspace?.forgetWay?.();
     state.surface = 'stage2';
     syncPublisherView();
-    setStatus('Showing your notes.');
+    setStatus(say('onNotes'));
   };
 }
 
@@ -2918,7 +3128,7 @@ if (el.btnViewResearch) {
   el.btnViewResearch.onclick = () => {
     state.surface = 'research';
     syncPublisherView();
-    setStatus('Switched to Research view.');
+    setStatus(say('onResearch'));
   };
 }
 
@@ -2926,7 +3136,7 @@ if (el.btnViewReview) {
   el.btnViewReview.onclick = () => {
     state.surface = 'review';
     syncPublisherView();
-    setStatus('Switched to Review Inbox view.');
+    setStatus(say('onReview'));
   };
 }
 
@@ -2967,7 +3177,7 @@ startShell({
 
 if (el.canvasWrap) {
   attachContainerNav(el.canvasWrap, {
-    label: 'Ideate Whiteboard',
+    label: say('whiteboard'),
     contentEl: el.nodeLayer,
     onZoomChange: (z) => {
       const val = z === 1 ? '' : `scale(${z})`;
@@ -2980,18 +3190,12 @@ if (el.canvasWrap) {
       }
     },
     legend: [
-      { kind: 'badge', symbol: '↖', color: '#38bdf8', label: 'Select / drag notes' },
-      { kind: 'badge', symbol: '+', color: '#10b981', label: 'Add note' },
-      { kind: 'badge', symbol: '→', color: '#94a3b8', label: 'Connect (From → To)' },
-      { kind: 'badge', symbol: '✏', color: '#e11d48', label: 'Ink Review stroke' },
+      { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
+      { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
+      { kind: 'badge', symbol: '→', color: '#94a3b8', label: say('legendConnect') },
+      { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
     ],
-    hints: [
-      'Scroll to pan whiteboard',
-      '⌘/Ctrl + scroll to zoom',
-      'Click % to reset 100%',
-      'Fit frames canvas in view',
-      '⤢ Full screen · Esc to exit',
-    ],
+    hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
   });
 }
 
@@ -3012,5 +3216,5 @@ openHere()
     if (next.said) setStatus(next.said);
   })
   .catch(() => {
-    setStatus(next.said ?? 'Sign in with your ThoughtKnot access code to open your notes.');
+    setStatus(next.said ?? say('signInFirst'));
   });

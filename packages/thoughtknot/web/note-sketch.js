@@ -9,21 +9,30 @@ const EDGE = 4;
 
 const isPoint = (at) => Array.isArray(at) && at.length >= 2 && at.slice(0, 2).every(Number.isFinite);
 
-const strokesOf = ({ content_json: raw }) => {
+const contentOf = ({ content_json: raw }) => {
   try {
-    return (typeof raw === 'string' ? JSON.parse(raw) : raw)?.ink_strokes;
+    return (typeof raw === 'string' ? JSON.parse(raw) : raw) ?? {};
   } catch {
-    return null;
+    return {};
   }
 };
 
+/** Where a sketch was that is a drawing now, so that nothing moves under it. */
+function roomFor(doc, high) {
+  if (!Number.isInteger(high) || high < 1) return null;
+  const el = doc.createElement('div');
+  el.className = 'tk-mm-sketch-room';
+  el.style.height = `${high}px`;
+  return el;
+}
+
 /** The sketch of a note, or null. It is just as large as its lines, which can go past the sides of the pad. */
-export function drawSketch(doc, node) {
-  const strokes = strokesOf(node);
+export function drawSketch(doc, node, { isPage = false } = {}) {
+  const { ink_strokes: strokes, sketch_room: room } = contentOf(node);
   const lines = (Array.isArray(strokes) ? strokes : [])
     .map((line) => (Array.isArray(line) ? line.filter(isPoint) : []))
     .filter((line) => line.length >= 2);
-  if (lines.length === 0) return null;
+  if (lines.length === 0) return isPage ? roomFor(doc, room) : null;
   const all = lines.flat();
   const [left, top] = [0, 1].map((n) => all.reduce((least, at) => Math.min(least, at[n]), Infinity) - EDGE);
   const [right, bottom] = [0, 1].map((n) => all.reduce((most, at) => Math.max(most, at[n]), -Infinity) + EDGE);

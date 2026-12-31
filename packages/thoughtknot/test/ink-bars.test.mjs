@@ -67,5 +67,7 @@ test('an effect that is put in fits in the bar, and all of a bar can be made lon
   }).create;
   assert.deepEqual([made.at_ms, made.props_json], [2200, { ink: { v: 1, kind: 'off', part: 'p' }, fx: { v: 1, id: 'f', name: 'rub' } }]); // prettier-ignore
   const its = (by) => stretch(bar, by)?.update.map(({ patch }) => [patch.at_ms, patch.duration_ms]);
-  assert.deepEqual([its(1000), its(-1900)], [[[1000, 1500], [2500, 1500]], undefined]); // prettier-ignore
+  assert.deepEqual([its(1000), its(-1900)], [[[1000, 1500], [2500, 1500]], [[1000, 100], [1050, 100]]]); // prettier-ignore
+  const short = [cue('a', 0, 'on', { fx: 'g' }), cue('b', 0, 'move', { fx: 'g' })].map((one) => ({ ...one, duration_ms: 100 })); // prettier-ignore
+  assert.equal(stretch(effectsIn(short)[0], -50), null, 'nothing in it can be shorter');
 });

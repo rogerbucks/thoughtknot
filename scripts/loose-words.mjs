@@ -1,5 +1,5 @@
 // Finds the words in a screen's code that a person reads but no word list holds (#3470), so they can't be translated.
-// ESLint runs it on every file in `web/` that is not in `scripts/words-to-move.mjs`.
+// ESLint runs it on every file in `web/`.
 
 /** Where words are for the computer, or for the next programmer. */
 const NOT_SHOWN = new Set(

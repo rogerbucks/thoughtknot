@@ -2,11 +2,18 @@
 // filled in, and what was put in a table that would go to the Bin.
 import crypto from 'node:crypto';
 import { entriesBack, isSame, stateAfter } from './core-data-log.mjs';
+import { notesSince } from './core-data-notes.mjs';
 import { dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 
 export const some = (n, one, many = `${one}s`) => (n > 0 ? [`${n.toLocaleString('en')} ${n === 1 ? one : many}`] : []);
+/** One note is named, because the user has to know which words they would lose. */
+const noteWords = (db, notes) =>
+  notes.length === 1
+    ? [`the note "${db.prepare('SELECT title FROM nodes WHERE id = ?').pluck().get(notes[0][0]) || 'Untitled'}"`]
+    : some(notes.length, 'note');
+const ALL = [[1, Number.MAX_SAFE_INTEGER]];
 export const isBy = (ctx, kind, id) => kind === ctx.actorKind && id === ctx.actorId;
 
 /** An assistant can't take back what someone else has built on. */
@@ -41,7 +48,8 @@ export function askAboutTable(db, ctx, node, revisions, out) {
   const own = revisions.findLast((r) => isDataEntry(r) && r.record_id === node.id);
   const revId = own?.rev_id ?? revisions.at(-1).rev_id;
   const state = stateAfter(db, data, revId);
-  if (state.later === 0) return;
+  const notes = notesSince(db, data.table, { ranges: ALL, revId: revisions.at(-1).rev_id });
+  if (state.later + notes.length === 0) return;
   refuseOthers(db, ctx, node.id, { after: revId });
   const showing = db
     .prepare(`SELECT COUNT(*) FROM ${data.table} WHERE hidden_by IS NULL AND row_id BETWEEN ? AND ?`)
@@ -52,8 +60,8 @@ export function askAboutTable(db, ctx, node, revisions, out) {
   const columns = shown.filter((c) => !state.columns.has(c.col)).length;
   const settings = shown.filter((c) => state.columns.has(c.col) && isChanged(c, state)).length;
   const words = [...some(rows, 'row'), ...some(columns, 'column'), ...some(cells, 'cell')];
-  words.push(...some(settings, 'changed column'));
-  if (words.length > 0) askSince(out, node, lastChange(db, node.id, revId), words);
+  words.push(...noteWords(db, notes), ...some(settings, 'changed column'));
+  if (words.length > 0) askSince(out, node, [lastChange(db, node.id, revId), ...notes.flat()].join('/'), words);
 }
 
 /** Whether a setting of a column is different now, other than where the column is. */
@@ -89,10 +97,12 @@ function changedSince(db, { table, columns }, state, goes, see = () => {}) {
 }
 
 /** Asks before rows and columns go that hold something from later. */
-export function askAboutLater(db, ctx, work, revId, { goneRows, goneColumns }, out) {
-  if (goneRows.length === 0 && goneColumns.size === 0) return;
+export function askAboutLater(db, ctx, work, revId, { goneRows, goneColumns, notes: had }, out) {
+  const goes = [...had].filter(([row, [, after]]) => after !== null && work.row(row)?.note_id === after);
+  if (goneRows.length === 0 && goneColumns.size === 0 && goes.length === 0) return;
   const state = stateAfter(db, work, revId, work.revId);
-  if (state.later === 0) return;
+  const notes = notesSince(db, work.table, { ranges: goneRows, ids: goes.map(([, [, id]]) => id), revId });
+  if (state.later + notes.length === 0) return;
   const seen = crypto.createHash('sha256');
   const see = (...what) => seen.update(JSON.stringify(what));
   let cells = changedSince(db, work, state, (row, col) => goneColumns.has(col) || isInRanges(goneRows, row), see);
@@ -115,7 +125,9 @@ export function askAboutLater(db, ctx, work, revId, { goneRows, goneColumns }, o
       settings += 1;
     }
   }
-  if (cells + settings === 0) return;
+  see('notes', notes);
+  if (cells + settings + notes.length === 0) return;
   refuseOthers(db, ctx, work.id, { after: revId, before: work.revId });
-  askSince(out, work, seen.digest('hex'), [...some(cells, 'cell'), ...some(settings, 'changed column')]);
+  const words = [...some(cells, 'cell'), ...some(settings, 'changed column'), ...noteWords(db, notes)];
+  askSince(out, work, seen.digest('hex'), words);
 }

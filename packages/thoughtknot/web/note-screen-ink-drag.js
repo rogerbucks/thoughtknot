@@ -28,6 +28,7 @@ import {
 } from './note-screen-ink-pick.js';
 import { CONTROL } from './note-screen-pick.js';
 import { isBehind } from './note-screen-undo.js';
+import { offerSketch } from './note-sketch-edit.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('inkDrag', {
@@ -214,6 +215,7 @@ export function bindPickedInk(ctx) {
   ui.stageBody.appendChild(box);
   ui.inkBox = box;
   ctx.drawings = {
+    offer: () => offerSketch(ctx),
     rows: (body, node) => inkRows(ctx, body, node),
     in: (node) => drawingsIn(ctx, node),
     any: () => linesOn(ctx).length > 0,

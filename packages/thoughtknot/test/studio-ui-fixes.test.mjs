@@ -206,14 +206,16 @@ test('Fix 4: Private Vault form uses novalidate and visible #vault-error alert f
 
 test('Fix 5: Successful loadZone updates status strip after sign-in', () => {
   const appJs = readWeb('app.js');
-  assert.match(appJs, /\$\{label\} notes ·/);
+  assert.match(appJs, /showing: '\{label\} notes · \{topicLabel\}\.'/);
+  assert.match(appJs, /setStatus\(say\('showing', \{ label, topicLabel \}\)\)/);
 });
 
 test('Fix 6: Private locked status message matches Set up Private vs Unlock Private button label', () => {
   const appJs = readWeb('app.js');
-  assert.match(appJs, /state\.privateStatus\.initialised\s*\?\s*'Unlock Private'\s*:\s*'Set up Private'/);
-  assert.match(appJs, /Private vault is not set up yet\. Use "\$\{actionLabel\}"/);
-  assert.match(appJs, /Private vault is locked\. Use "\$\{actionLabel\}"/);
+  assert.match(appJs, /state\.privateStatus\.initialised \? say\('unlockPrivate'\) : say\('setUp'\)/);
+  assert.match(appJs, /unlockPrivate: 'Unlock Private',\n\s*setUp: 'Set up Private',/);
+  assert.match(appJs, /Private vault is not set up yet\. Use "\{actionLabel\}"/);
+  assert.match(appJs, /Private vault is locked\. Use "\{actionLabel\}"/);
 });
 
 test('Fix 7: Accessibility & polish — ink aria-pressed, float clearance, inline checkbox, zone undo snapshot', () => {

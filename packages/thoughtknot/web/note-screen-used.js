@@ -67,7 +67,7 @@ export function safeObj(raw) {
 }
 
 /** The same list as the server's, so that nothing is offered that it would refuse. */
-const NOTE_KINDS = new Set(['note', 'items', 'page', 'container']);
+const NOTE_KINDS = new Set(['note', 'items', 'page', 'container', 'row_note']);
 export const isNote = ({ kind, properties_json: props }) =>
   NOTE_KINDS.has(kind) && (kind !== 'items' || Boolean(safeObj(props)._legacy_collection));
 

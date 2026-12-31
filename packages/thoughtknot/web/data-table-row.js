@@ -1,6 +1,7 @@
 // The panel of a row of a data table (#3542): every value of it, one under the other, for a table with many columns or a
 // narrow screen. With several rows marked, it says how many and removes them.
 
+import { askIn, noteButton, whatGoes } from './data-table-note.js';
 import { rowAt, rowsSeen } from './data-table-model.js';
 import { openPanel } from './data-table-filter.js';
 import { LONGEST } from './data-table-edit.js';
@@ -17,6 +18,7 @@ const say = wordsFor('dataRow', {
   remove: { one: 'Remove this row', other: 'Remove {count} rows' },
   removed: { one: 'Removed {count} row. It is in the Bin.', other: 'Removed {count} rows. They are in the Bin.' },
   hint: 'Hold Shift and press another row number to mark all the rows between.',
+  notRemoved: 'Nothing was removed. {why}',
   gone: 'This row is not in the table now.',
   moved: 'The table changed meanwhile, so those rows are not marked now. Mark them again.',
 });
@@ -32,17 +34,37 @@ function asRanges(rows) {
   return ranges;
 }
 
+/** Whether the panel of the row is still what the user looks at. */
+const isOpenOn = ({ screen }, body) => screen.panels.current() === 'data-row' && screen.body['data-row'] === body;
+
 /** Removes the rows that were marked when the panel was opened: `id` alone, or all from one place to another. */
-async function remove(view, { id, range }) {
+async function remove(view, { id, range, body }) {
   const { ctx, model } = view;
-  ctx.screen.panels.close();
   const isMany = range[0] !== range[1];
-  if (isMany && !model.range?.every((i) => range.includes(i))) return void ctx.setStatus(say('moved'));
+  if (isMany && !model.range?.every((i) => range.includes(i))) {
+    ctx.screen.panels.close();
+    return void ctx.setStatus(say('moved'));
+  }
   const seen = isMany ? await rowsSeen(ctx, model, ...range) : [{ row: id }];
-  if (!seen) return;
-  model.range = null;
+  if (!seen) return void ctx.screen.panels.close();
   const rows = asRanges(seen.map(({ row }) => row));
-  await change(ctx, model, [{ op: 'remove_rows', table: model.id, rows }], say('removed', { count: seen.length }));
+  // Rows that are not on the screen can have notes too, so the server is asked for each removal.
+  const goes = await whatGoes(ctx, model.id, rows).catch((err) => ({ err }));
+  if (goes.err) return void ctx.setStatus(say('notRemoved', { why: goes.err.message }));
+  const go = async () => {
+    ctx.screen.panels.close();
+    model.range = null;
+    const words = say('removed', { count: seen.length }) + goes.said;
+    const out = await change(ctx, model, [{ op: 'remove_rows', table: model.id, rows }], words);
+    // Their notes can be on the screen as well.
+    if (out) await ctx.loadStage();
+  };
+  if (!goes.ask) return void (await go());
+  if (!isOpenOn(ctx, body)) return;
+  // Nothing draws the row over the question.
+  model.refill = null;
+  ctx.screen.fill['data-row'] = () => {};
+  askIn(ctx, body, goes.ask, () => void go());
 }
 
 function valueLine(view, row, field) {
@@ -72,7 +94,8 @@ function valueLine(view, row, field) {
     };
     box.oninput = () => (box.dataset.typed = '1');
     if (isPick(field)) box.onchange = save;
-    box.onblur = save;
+    // Once the focus is where it goes, so that drawing the panel again can keep it there.
+    box.onblur = () => setTimeout(save);
     line.append(box);
   }
   if (why ?? draft?.why) line.append(mk(doc, 'p', 'tk-f-why', draft?.why ?? why));
@@ -93,10 +116,12 @@ export function openRow(view, button) {
       const row = find();
       if (!row) return void body.append(mk(doc, 'p', 'tk-nm-note', say('gone')));
       body.append(mk(doc, 'p', 'tk-nm-note', say('row', { n: region().number(range[0] + 1) })));
+      const note = noteButton(view, row);
+      if (note) body.append(note);
       body.append(...model.fields.map((field) => valueLine(view, row, field)));
     }
     if (view.isFixed) return;
-    const run = () => void remove(view, { id, range });
+    const run = () => void remove(view, { id, range, body });
     body.append(menuRow(doc, { key: 'data-rows-off', label: say('remove', { count }), run }));
     if (count === 1) body.append(mk(doc, 'p', 'tk-nm-note', say('hint')));
   };

@@ -7,6 +7,7 @@
 //   { t: 'marks', rows: [[from, to, before, after]] }             what had hidden these rows, and what does now
 //   { t: 'cells', col, rows: [], before: [], after: [] }          the values of one column
 //   { t: 'col', col, made, set: [[path, before, after]] }         a new column, or settings of one
+//   { t: 'note', row, before, after }                             the note of a row
 //   { t: 'clash', row, col, path, stands, other, base }           a value that was not used
 //   { t: 'gone', cells }                                          how many cells were removed for good since
 //   { t: 'answer', at, answer }                                   what the caller was told, without values

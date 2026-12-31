@@ -82,6 +82,8 @@ export function renderNotePage(doc, node, frame, view) {
   }
   const fields = frame.classList?.contains('is-root') && !node._virtual && callbacks.renderFields?.(node);
   if (fields) page.appendChild(fields);
+  const rowOf = node.kind === 'row_note' && callbacks.renderRowOf?.(node);
+  if (rowOf) page.appendChild(rowOf);
   if (node.kind === 'external_ref') {
     page.appendChild(renderExternalRefCard({ doc, node, callbacks }));
   } else if (node.kind === 'dataset' && callbacks.renderData) {
@@ -111,7 +113,8 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   if (!isEmpty || groupsIn(ctx, activeNode.id)?.some((group) => group.nodes.length > 0)) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');
-  const isMore = (el) => !el.classList.contains('tk-fields') || el.querySelector('input, select, textarea');
+  const isMore = (el) =>
+    !['tk-fields', 'tk-dt-of'].some((cls) => el.classList.contains(cls)) || el.querySelector('input, select, textarea');
   const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');
   const line = (text) => box.appendChild(mk(doc, 'p', '', text));

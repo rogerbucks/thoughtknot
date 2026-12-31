@@ -3,6 +3,11 @@ import { isCopyMarkedPrivate, isMarkedPrivate } from './marked-private.mjs';
 
 /** Until there is a tool for them (#3542). */
 export const DATA_TABLES = 'data_tables';
+/** A table, and the note of one of its rows. */
+export const DATA_KINDS = Object.freeze(['dataset', 'row_note']);
+const KINDS = DATA_KINDS.map((kind) => `'${kind}'`).join(',');
+/** Whether the row of `nodes` is one of those. */
+export const IS_DATA = `LOWER(kind) IN (${KINDS})`;
 /**
  * A record that is marked private belongs in Private. New ones are refused (marked-private.mjs), and one that is in the
  * research notes from before is only for the user (#3584), who can take the mark off or move it.
@@ -19,11 +24,12 @@ function hasDataTables(db) {
   // A vault from before, on a connection that can't update it, has no place for pastes.
   const pastes = hasTable(db, 'data_pastes') ? 'EXISTS (SELECT 1 FROM data_pastes)' : '0';
   const sql = `SELECT EXISTS (SELECT 1 FROM datasets) OR ${pastes}
-    OR EXISTS (SELECT 1 FROM nodes WHERE LOWER(kind) = 'dataset')`;
+    OR EXISTS (SELECT 1 FROM nodes WHERE ${IS_DATA})`;
   return Boolean(db.prepare(sql).pluck().get());
 }
 /** Whether this call has to go without the data tables. One that names the kind could make a note of it. */
-export const needsWithoutTables = (db, args) => hasDataTables(db) || /dataset/i.test(JSON.stringify(args ?? null));
+export const needsWithoutTables = (db, args) =>
+  hasDataTables(db) || /dataset|row_note/i.test(JSON.stringify(args ?? null));
 
 /** Where a mark can be, in each table that holds records, links, places, or a copy of those. */
 const PLACES = Object.freeze({
@@ -63,19 +69,22 @@ export const stampOf = ({ db }) =>
 const history = new WeakMap();
 /**
  * The entries of the history that hold a mark. A note may have lost the part that was private, or its mark, and the entry
- * still has the words. The history only grows, so each entry is read once.
+ * still has the words. Each entry is read once, until entries were merged or removed: then all of them are read again.
  */
 function markedHistory({ db }) {
   learnMark(db);
-  if (!history.has(db)) history.set(db, { upTo: 0, ids: [] });
-  const found = history.get(db);
-  const last = db.prepare('SELECT MAX(rev_id) FROM main.revisions').pluck().get() ?? 0;
-  if (last > found.upTo) {
-    const sql = `SELECT rev_id FROM main.revisions WHERE rev_id > ? AND rev_id <= ? AND ${isMarked('diff_json', true)}`;
-    found.ids.push(...db.prepare(sql).pluck().all(found.upTo, last));
-    found.upTo = last;
-  }
-  return found.ids;
+  const stamp = stampOf({ db });
+  let found = history.get(db);
+  if (found?.stamp === stamp) return found.ids;
+  const { last, all } = db
+    .prepare(`SELECT COALESCE(MAX(rev_id), 0) AS last, COUNT(*) AS "all" FROM main.revisions`)
+    .get();
+  const added = db.prepare('SELECT COUNT(*) FROM main.revisions WHERE rev_id > ?').pluck();
+  if (!found || found.all + added.get(found.last) !== all) found = { last: 0, ids: [] };
+  const sql = `SELECT rev_id FROM main.revisions WHERE rev_id > ? AND rev_id <= ? AND ${isMarked('diff_json', true)}`;
+  const ids = [...found.ids, ...db.prepare(sql).pluck().all(found.last, last)];
+  history.set(db, { stamp, last, all, ids });
+  return ids;
 }
 
 /** `from` is the open vault, whose history was mostly read before. */

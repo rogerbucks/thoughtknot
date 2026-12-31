@@ -6,6 +6,7 @@ import { computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs
 import { isGoing } from './core-data-empty.mjs';
 import { askAboutTable } from './core-data-undo-asks.mjs';
 import { leftGone, takeBackData } from './core-data-undo.mjs';
+import { ROW_NOTE } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { commentsOn } from './core-repo-bin-versions.mjs';
@@ -13,6 +14,7 @@ import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, addedAs, givenTo, isSpot, linesFirst } from './core-repo-undo-ink.mjs';
 import { needsNoLaterMove, needsOnePlace, refuseOthers, takeBackPath } from './core-repo-undo-ink.mjs';
+import { askAboutTakenOut } from './core-repo-undo-taken.mjs';
 import { changedParts, diffOf, mergeField, stateAfter, syncTags } from './core-repo-undo-merge.mjs';
 import { hasSettings, withOther, withoutFirst } from './core-repo-undo-settings.mjs';
 import { logRevision } from './core-revisions.mjs';
@@ -291,7 +293,7 @@ function takeBackRow(db, ctx, revision, out) {
 }
 
 /** The live rows that hang on an item, such as its drawings, links, places and comments. */
-const rowsOn = (db, { id }) => [
+export const rowsOn = (db, { id }) => [
   ...commentsOn(db, { id }).map((row) => ({ table: 'nodes', row, key: row.id })),
   ...Object.entries(TABLES).flatMap(([table, { ends, noMark }]) => {
     if (ends.length === 0) return [];
@@ -327,30 +329,12 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   askAboutTable(db, ctx, node, revisions, out);
 }
 
-const isShowing = (r) => diffOf(r)?.some((d) => d.path === '/deleted_at' && d.after === null);
-
-/** Undoing a group or a move puts items back where they were, so it asks first when one was taken out since. */
-function askAboutTakenOut(db, moves, out) {
-  const gone = new Set(moves.filter((r) => r.op === 'delete').map((r) => r.record_id));
-  // A change that was done again shows its places once more in place of making them.
-  const put = (r) => r.op === 'insert' || (r.op === 'update' && isShowing(r));
-  for (const { record_id: placeId } of moves.filter((r) => put(r) && !gone.has(r.record_id))) {
-    const place = readRow(db, 'placements', placeId);
-    const group = place && readRow(db, 'nodes', place.parent_id);
-    if (!place?.deleted_at || group?.deleted_at !== null) continue;
-    const item = readRow(db, 'nodes', place.child_id);
-    if (item?.deleted_at !== null) continue;
-    const id = item.id;
-    const part = { path: 'taken_out_since', was: `In "${group.title || 'Untitled'}"`, now: 'Taken out of it' };
-    out.clashes.push({ ...part, table: 'nodes', id, node: id, title: item.title });
-  }
-}
-
 /** Takes back every row of one entry. A note that it added goes to the bin with what is on it. Returns what it wrote. */
 export function takeBackRows(db, ctx, revisions, out) {
   const entries = [];
   const binned = (out.binned = new Set());
   const newest = linesFirst(revisions);
+  const withTable = revisions.some(isDataEntry);
   const made = new Set(newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));
   // Items that were put in a new group go back to where they were before the group goes, or they would only move up.
   const isPlace = (r) => r.table_name === 'placements' && !made.has(readRow(db, 'placements', r.record_id)?.child_id);
@@ -361,6 +345,11 @@ export function takeBackRows(db, ctx, revisions, out) {
   if (moves.length > 0) entries.push(ctx.entry);
   for (const { record_id: id } of newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert')) {
     const node = readRow(db, 'nodes', id);
+    // The note of a row goes with what is taken back in the table.
+    if (withTable && (!node || node.kind === ROW_NOTE)) {
+      binned.add(id);
+      continue;
+    }
     if (!node) throw new CannotUndo('It was removed for good.');
     if (node.deleted_at === null) {
       askBeforeHiding(db, ctx, revisions, node, out);

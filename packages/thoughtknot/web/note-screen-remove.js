@@ -1,5 +1,6 @@
 // Taking an item out of a note, deleting it, and putting it back (#3359). Every one of these can be undone.
 
+import { askIn, whatGoes } from './data-table-note.js';
 import { menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { isGroup, placesOf } from './note-screen-used.js';
@@ -113,8 +114,16 @@ export async function putBack(ctx, item) {
 }
 
 /** Deletes an item. What was inside it moves up into every note that held it. */
-export async function deleteItem(ctx, node) {
-  const { local, coreBase } = ctx;
+export async function deleteItem(ctx, node, { isSure = false } = {}) {
+  const { local, coreBase, screen } = ctx;
+  const goes = node.kind === 'dataset' && ctx.userApi() ? await whatGoes(ctx, node.id) : null;
+  if (goes?.ask && !isSure) {
+    screen.panels.open('remove', screen.moreButton());
+    return askIn(ctx, screen.body.remove, goes.ask, () => {
+      screen.panels.close();
+      void screen.run(() => deleteItem(ctx, node, { isSure: true }));
+    });
+  }
   const wasGroup = ungroups(local, node);
   const wasOpen = local.activeContainerId === node.id;
   const back = wasOpen ? ctx.backTo()?.id || local.rootNodeId : null;
@@ -124,7 +133,7 @@ export async function deleteItem(ctx, node) {
   await refresh(ctx);
   const went = [...new Set((out?.moved || []).map((m) => m.parent_id))];
   const held = out?.inside?.length || 0;
-  const words = [say(wasGroup ? 'ungrouped' : 'deleted', { name: quoted(node) })];
+  const words = [say(wasGroup ? 'ungrouped' : 'deleted', { name: quoted(node) }) + (goes?.said ?? '')];
   if (held > 0) {
     words.push(went.length ? say('insideNow', { notes: nameNotes(local, went) }) : say('insideLoose'));
   }

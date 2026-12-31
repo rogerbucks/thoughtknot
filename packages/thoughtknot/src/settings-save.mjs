@@ -3,7 +3,7 @@ import { rowsOfEntry } from './core-repo-steps.mjs';
 import { LANGUAGE_TOOL, languageSettings } from './language-settings.mjs';
 import { readSettings, saveSettings } from './reminders.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { savingSettings, valuesOf } from './settings-log.mjs';
+import { isSettings, savingSettings, settingParts, valuesOf } from './settings-log.mjs';
 import { readWorkflow, setWorkflow } from './workflow.mjs';
 
 const readApp = (appSettings) => () => appSettings.getSettings();
@@ -11,7 +11,15 @@ const readApp = (appSettings) => () => appSettings.getSettings();
 export function saveAppSettings(studioDb, appSettings, body) {
   const { secrets, clearSecrets } = body;
   const sent = isPlainObject(secrets) ? Object.keys(secrets).filter((key) => String(secrets[key] ?? '').trim()) : [];
-  const keys = [...new Set([...sent, ...(Array.isArray(clearSecrets) ? clearSecrets.map(String) : [])])];
+  const cleared = Array.isArray(clearSecrets) ? clearSecrets.map(String) : [];
+  const start = new Date().toISOString();
+  const keys = ({ isFailed }) => {
+    const all = [...new Set([...sent, ...cleared])];
+    if (!isFailed || all.length === 0) return all;
+    const { locked, secrets: now } = appSettings.listSecretStatus();
+    const isGone = (key) => cleared.includes(key) && now[key]?.configured === false;
+    return locked ? [] : all.filter((key) => isGone(key) || now[key]?.updatedAt >= start);
+  };
   return savingSettings(studioDb, { group: 'app', read: readApp(appSettings), keys }, () =>
     appSettings.applyUpdate(body),
   );
@@ -69,7 +77,8 @@ const KINDS = {
  */
 export function putSettingBack(at, { step }) {
   if (typeof step !== 'string' || !step) throw new Refusal('schema', 'step is required.');
-  const values = valuesOf(rowsOfEntry(at.studioDb.db, step));
+  const rows = rowsOfEntry(at.studioDb.db, step).filter(isSettings);
+  const values = valuesOf(rows);
   if (!values) throw new Refusal('not_found', "The old value of this setting isn't kept. Change it in Settings.");
   const [{ group }] = values;
   if (!at.appSettings && ['app', 'language'].includes(group))
@@ -83,7 +92,8 @@ export function putSettingBack(at, { step }) {
     );
   }
   save(at, Object.fromEntries(values.map(({ key, before }) => [key, before])));
-  return { ok: true };
+  // The value of any other one of that entry isn't kept.
+  return { ok: true, left: rows.flatMap(settingParts).some((one) => one.isHidden) };
 }
 
 /** The same for the Antigravity window. */

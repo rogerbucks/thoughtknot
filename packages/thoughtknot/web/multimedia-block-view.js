@@ -347,7 +347,7 @@ export function renderUnifiedMultimediaBody({
     if (rendered && wordKeys.has(b)) rendered.dataset.words = wordKeys.get(b);
     if (rendered) container.appendChild(rendered);
   }
-  const sketch = drawSketch(doc, node);
+  const sketch = drawSketch(doc, node, { isPage: Boolean(asPage) });
   if (sketch) container.appendChild(sketch);
 
   if (fieldsEl && !asPage) container.appendChild(fieldsEl);

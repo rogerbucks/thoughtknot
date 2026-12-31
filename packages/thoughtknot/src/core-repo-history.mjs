@@ -2,7 +2,7 @@
 // uses, so what is shown here is what can be put back. Only the user can see it.
 import { goingTables } from './core-data-empty.mjs';
 import { isDataEntry } from './core-data-work.mjs';
-import { DELETED } from './core-repo-bin.mjs';
+import { DELETED, isPartOfRow } from './core-repo-bin.mjs';
 import { partsOfRows } from './core-repo-change-words.mjs';
 import { canTakeBack, describeEntry, reachOf, rowsOfEntry, wasUndone } from './core-repo-steps.mjs';
 import { isSettings, valuesOf } from './settings-log.mjs';
@@ -36,6 +36,7 @@ const WHO = Object.freeze({
  */
 const SHOWN =
   "r.table_name NOT IN ('steps', 'clashes', 'reviews', 'snapshots') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'" +
+  ` AND NOT ${isPartOfRow('r.tx_id')}` +
   " AND NOT (r.table_name = 'nodes' AND EXISTS" +
   " (SELECT 1 FROM nodes own WHERE own.id = r.record_id AND own.kind = 'journal'))" +
   // A call to a data table that changed nothing, and what is left of a table that is being removed for good.
@@ -142,7 +143,7 @@ function cardOf(db, step) {
     undone: isUndone,
     beside: isBeside,
     can: rows.some((one) => one.rev_id > reachOf(db)) && (isDeletion || canTakeBack(rows)),
-    // Settings are put back in their own way (settings-back.mjs).
+    // Settings are put back in their own way (settings-save.mjs).
     setting: isSettings(rows[0]) ? { can: valuesOf(rows) !== null } : null,
     // The cells are read when the user opens the change.
     tables: rows.some(isDataEntry),

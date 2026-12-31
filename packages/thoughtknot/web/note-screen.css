@@ -1541,6 +1541,13 @@
   }
 }
 
+/* The panel of a row of a data table is at the row, so there the message keeps to the other side. */
+@media (min-width: 1001px) {
+  .tk-note-screen:has(.tk-nm-data-row:not([hidden])) .tk-undo-toast {
+    inset-inline: auto 16px;
+  }
+}
+
 /* The words that a comment is on, its pin, and the panel (#3453) */
 .tk-hl[data-color='comment'],
 .tk-w-mark[data-color='comment'] {
