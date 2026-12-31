@@ -19,7 +19,7 @@ const FRAME = 'http://www.w3.org/2000/svg';
 const rowsOf = (el, what) => [...(el.querySelectorAll?.(what) ?? [])];
 
 /** Boxes that something was typed in show it as words, because a copy of a box is empty. */
-function fillIn(doc, from, to) {
+export function fillIn(doc, from, to) {
   const [was, now] = [from, to].map((el) => rowsOf(el, 'input, textarea, select, canvas'));
   for (const [i, box] of was.entries()) {
     const copy = now[i];
@@ -79,7 +79,14 @@ export function copyOf(ctx, wide) {
   return all;
 }
 
-const loaded = (el) => Promise.all(rowsOf(el, 'img').map((img) => img.decode?.().catch(() => {})));
+const loaded = (el) =>
+  Promise.all(
+    rowsOf(el, 'img').map((img) => {
+      // The copy is out of sight, where a photo that loads when it is reached never would.
+      img.loading = 'eager';
+      return img.decode?.().catch(() => {});
+    }),
+  );
 
 /** Opens the print window of the browser, where the user can also choose PDF. False where a window may not print. */
 export async function printNote(ctx) {
@@ -113,7 +120,9 @@ export async function printNote(ctx) {
 }
 
 const asData = async (view, url) => {
-  const blob = await (await view.fetch(url)).blob();
+  const answer = await view.fetch(url);
+  if (!answer.ok) throw new Error('It is not there.');
+  const blob = await answer.blob();
   return new Promise((resolve, reject) => {
     const reader = new view.FileReader();
     reader.onload = () => resolve(reader.result);
@@ -149,6 +158,22 @@ async function stylesOf(doc) {
 /** How much larger than usual the picture can be, for sharp letters. */
 export const sharpness = (wide, high) => Math.min(2, SIDE / Math.max(wide, high), Math.sqrt(AREA / (wide * high)));
 
+/** Puts the photos themselves in the copy, and words for what a picture can't show. Returns how many photos are missing. */
+export async function putMediaIn(doc, view, copy) {
+  let missing = 0;
+  for (const img of rowsOf(copy, 'img')) {
+    const data = img.src.startsWith('data:') ? img.src : await asData(view, img.src).catch(() => null);
+    if (data) img.src = data;
+    else {
+      missing += 1;
+      img.replaceWith(mk(doc, 'span', 'tk-copy-value', img.alt || 'Photo'));
+    }
+  }
+  for (const el of rowsOf(copy, 'video, audio, iframe'))
+    el.replaceWith(mk(doc, 'span', 'tk-copy-value', 'Sound or video'));
+  return missing;
+}
+
 /** The note as one PNG picture, with how many photos could not be put in it. */
 export async function pictureOf(ctx) {
   const { doc } = ctx;
@@ -156,17 +181,7 @@ export async function pictureOf(ctx) {
   const copy = copyOf(ctx, WIDE.picture);
   try {
     await loaded(copy);
-    let missing = 0;
-    for (const img of rowsOf(copy, 'img')) {
-      const data = img.src.startsWith('data:') ? img.src : await asData(view, img.src).catch(() => null);
-      if (data) img.src = data;
-      else {
-        missing += 1;
-        img.replaceWith(mk(doc, 'span', 'tk-copy-value', img.alt || 'Photo'));
-      }
-    }
-    for (const el of rowsOf(copy, 'video, audio, iframe'))
-      el.replaceWith(mk(doc, 'span', 'tk-copy-value', 'Sound or video'));
+    const missing = await putMediaIn(doc, view, copy);
     const { width, height } = copy.getBoundingClientRect();
     const svg = doc.createElementNS(FRAME, 'svg');
     svg.setAttribute('width', width);

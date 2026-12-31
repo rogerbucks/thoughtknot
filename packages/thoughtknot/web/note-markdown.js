@@ -2,7 +2,7 @@
 // links, and everything inside it under headings. What has no place in plain text is counted, so the user hears of it.
 
 import { Mistake, isEmptyValue } from './field-values.js';
-import { dataOf, extractUnifiedBlocks, formatDataValue } from './multimedia-block-view.js';
+import { dataOf, extractUnifiedBlocks, formatDataValue, isMediaBlockPrivacyBlocked } from './multimedia-block-view.js';
 import { fieldsFor, inWords, nameFields, rawOf } from './note-fields-data.js';
 import { columnsOf, inOrder, matching } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
@@ -10,7 +10,6 @@ import { summaryOf } from './note-page.js';
 import { safeObj, usesOf } from './note-screen-used.js';
 import { buildMaps } from './stage2-scope.js';
 import { buildScopedMaps } from './stage2-slash-actions.js';
-import { isOpenBlock } from './note-words.js';
 import { extractNodeTags } from './tags-ui.js';
 
 const DEEPEST = 6;
@@ -55,13 +54,13 @@ const listed = (rows) =>
 const listedData = (data) => listed(Object.entries(data).map(([name, value]) => [name, formatDataValue(value)]));
 
 /** The words of an item, in the order in which its page shows them. */
-function wordsOf(node, left) {
+function wordsOf(node, left, zone) {
   const lead = summaryOf(node);
   const isBlank = !(safeObj(node.content_json).blocks?.length > 0);
-  return [...(lead && isBlank ? [] : blockWords(node, left)), ...(lead ? [lead.text] : [])];
+  return [...(lead && isBlank ? [] : blockWords(node, left, zone)), ...(lead ? [lead.text] : [])];
 }
 
-function blockWords(node, left) {
+function blockWords(node, left, zone) {
   const content = safeObj(node.content_json);
   const blocks = Array.isArray(content.blocks) ? content.blocks.filter((b) => b && typeof b === 'object') : [];
   if (blocks.length === 0) {
@@ -69,7 +68,8 @@ function blockWords(node, left) {
     return [content.note || content.text || content.summary || content.body || ''];
   }
   return blocks.map((block) => {
-    const isLocked = !isOpenBlock(node, { ...block, type: 'text' });
+    // As on the page, where an older block with a private address is locked too.
+    const isLocked = isMediaBlockPrivacyBlocked(block, { activeZone: zone });
     if (isLocked) left.locked += 1;
     if (isLocked) return '';
     // A map in the note is among its links.
@@ -128,7 +128,7 @@ export function noteAsMarkdown(ctx, root, layoutMode) {
     parts.push(listed(values.map(([field, value]) => [field.name, value])));
     // What the page shows that is not a field of the user's.
     parts.push(listedData(nameFields(ctx, node, fields, { hasFieldRow: true })));
-    parts.push(...wordsOf(node, left).map((text) => text.replace(/\r\n?/g, '\n').trim()));
+    parts.push(...wordsOf(node, left, ctx.getZone()).map((text) => text.replace(/\r\n?/g, '\n').trim()));
     const { linksTo, linkedFrom } = node._virtual ? { linksTo: [], linkedFrom: [] } : usesOf(local, node.id);
     const linked = [
       ...new Set([...linksTo.map((one) => one.node), ...linkedFrom.map((one) => one.node), ...mapChips].map(nameOf)),

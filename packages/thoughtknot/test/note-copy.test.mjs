@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveFile } from '../web/note-export.js';
 import { noteAsMarkdown, notInMarkdown } from '../web/note-markdown.js';
-import { printNote, sharpness } from '../web/note-picture.js';
+import { fillIn, printNote, putMediaIn, sharpness } from '../web/note-picture.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 import { openTable, settle } from './note-table-fixture.mjs';
 
@@ -55,7 +56,10 @@ test('fields are listed, a table stays a table, and what has no place in text is
   // The server refuses to save this now, but an older note can have it.
   const old = fx.ws.inner().local.nodes.find((n) => n.id === 'seeds');
   const content = typeof old.content_json === 'string' ? JSON.parse(old.content_json) : old.content_json;
-  content.blocks.push({ type: 'rich_text', text: 'Locked words', privacy_tier: 'tier1_private' });
+  content.blocks.push(
+    { type: 'rich_text', text: 'Locked words', privacy_tier: 'tier1_private' },
+    { type: 'image', src: 'https://example.com/private/plan.jpg' },
+  );
   old.content_json = JSON.stringify(content);
   const table = textOf(fx, 'jobs', 'table');
   assert.match(table.text, /\| gate \| \$420\.50 \|/);
@@ -64,8 +68,8 @@ test('fields are listed, a table stays a table, and what has no place in text is
   const list = textOf(fx, 'jobs');
   assert.match(list.text, /## gate\n\n- \*\*Cost:\*\* \$420\.50\n/);
   assert.match(list.text, /Open words\n\n!\[Plan\]\(https:\/\/example\.com\/a%20b\.png\)/);
-  assert.doesNotMatch(list.text, /Locked words|x\.png/);
-  assert.ok(list.left.includes('1 part marked private'));
+  assert.doesNotMatch(list.text, /Locked words|x\.png|plan\.jpg/);
+  assert.ok(list.left.includes('2 parts marked private'));
   assert.ok(list.left.includes('1 photo or file kept on this device'));
 });
 
@@ -213,6 +217,58 @@ test('a copy with the title and the theme is printed, and goes again however the
   });
   await assert.rejects(fails.print(), /Not here/);
   assert.deepEqual(fails.state(), [0, false]);
+});
+
+test('a table is offered as a file only while the note shows it', async (t) => {
+  const fx = await openTable(t);
+  const { local } = fx.ws.inner();
+  local.shownTable = { note: { id: local.activeContainerId } };
+  const offered = async (layoutMode) => {
+    fx.ws.inner().screen.lastView.layoutMode = layoutMode;
+    fx.ws.inner().screen.panels.close();
+    await fx.press('more');
+    await fx.press('more-copy');
+    return Boolean(fx.byKey('copy-table'));
+  };
+  assert.deepEqual([await offered('table'), await offered('flow')], [true, false]);
+});
+
+test('what was typed or ticked is in the copy, and a photo that is gone is counted and named', async () => {
+  const doc = makeFakeDoc();
+  const box = (tag, more) => {
+    const el = Object.assign(doc.createElement(tag), more);
+    el.tagName = tag.toUpperCase();
+    el.toggleAttribute = (name, isOn) => (isOn ? el.setAttribute(name, '') : el.removeAttribute(name));
+    return el;
+  };
+  const page = (kids) => {
+    const el = doc.createElement('div');
+    el.append(...kids);
+    // The stand-in for a page knows only one kind of element at a time.
+    const find = el.querySelectorAll;
+    el.querySelectorAll = (what) => what.split(', ').flatMap((one) => find(one));
+    return el;
+  };
+  const was = page([box('input', { type: 'text', value: 'Peas' }), box('input', { type: 'checkbox', checked: true })]);
+  const now = page([box('input', { type: 'text' }), box('input', { type: 'checkbox' })]);
+  fillIn(doc, was, now);
+  assert.equal(now.children[0].textContent, 'Peas');
+  assert.ok(now.children[1].hasAttribute('checked'));
+
+  const srcs = ['/files/a', '/files/gone', 'data:image/png;base64,AA'];
+  const copy = page([...srcs.map((src) => box('img', { src, alt: `Photo ${src}` })), box('video', {})]);
+  const view = {
+    fetch: async (url) => ({ ok: url !== '/files/gone', blob: async () => 'bytes' }),
+    FileReader: class {
+      readAsDataURL(blob) {
+        this.result = `data:${blob}`;
+        this.onload();
+      }
+    },
+  };
+  assert.equal(await putMediaIn(doc, view, copy), 1);
+  const shown = copy.children.map((el) => el.src ?? el.textContent);
+  assert.deepEqual(shown, ['data:bytes', 'Photo /files/gone', srcs[2], 'Sound or video']);
 });
 
 test('an assistant has no way to make a copy', async (t) => {

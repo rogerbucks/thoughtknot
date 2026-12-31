@@ -77,7 +77,7 @@ function fillCopy(ctx, state) {
     };
     kinds.append(menuRow(doc, { key: `copy-${kind}`, label, checked: state.kind === kind, run }));
   }
-  if (local.shownTable?.note.id === note.id) {
+  if (local.shownTable?.note.id === note.id && layoutOf(ctx) === 'table') {
     const run = () => openExport(ctx, screen.moreButton());
     kinds.append(menuRow(doc, { key: 'copy-table', label: 'Table (CSV)', run }));
   }
