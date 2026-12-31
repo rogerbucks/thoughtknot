@@ -344,7 +344,7 @@ async function refreshStatus() {
   }
   el.btnVaultLock.textContent = state.privateStatus.unlocked
     ? 'Lock Private Now'
-    : state.privateStatus.initialised
+    : state.privateStatus.initialised || state.privateStatus.keyMissing
       ? 'Unlock Private'
       : 'Initialise Private';
 
@@ -394,7 +394,7 @@ async function loadZone() {
     const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Initialise Private';
     const msg = state.privateStatus.initialised
       ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
-      : `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
+      : state.privateStatus.keyMissing || `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
     setStatus(msg);
     return;
   }
@@ -1815,6 +1815,9 @@ el.btnVaultLock.onclick = async () => {
     await loadZone();
     return;
   }
+  // The file may have been put back since the last look.
+  if (state.privateStatus.keyMissing) await refreshStatus();
+  if (state.privateStatus.keyMissing) return void setStatus(state.privateStatus.keyMissing);
   el.vaultRecovery.hidden = true;
   setVaultError('');
   el.vaultPass.value = '';

@@ -119,10 +119,12 @@ registerLayout('board', {
   },
 });
 
-/** By the dates of the items. The dates and the drawing are in `note-dates.js` and `layout-dates.js`. */
+/** Drawn as a whole: `note-dates.js` for the first two, `note-tree.js` and `note-pivot.js`. */
 for (const [mode, label] of [
   ['calendar', 'Calendar'],
   ['schedule', 'Schedule'],
+  ['hierarchy', 'Hierarchy'],
+  ['pivot', 'Pivot'],
 ]) {
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }

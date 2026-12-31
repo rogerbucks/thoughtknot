@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPrivateKeyMissing } from './crypto-vault.mjs';
+import { noteJobFailure } from './job-problems.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
@@ -129,10 +131,13 @@ export function runDualTierBackup({
   // Tier 1: private.sqlite (locked ciphertext backup + wrapped .vault-key.json — zero passphrase required).
   const privatePath = path.join(absVault, 'private.sqlite');
   const privateWal = `${privatePath}-wal`;
-  if (!fs.existsSync(privatePath)) {
-    results.private = { skipped: true, reason: 'private.sqlite not found' };
-  } else if (fs.existsSync(privateWal) && fs.statSync(privateWal).size > 0) {
+  if (fs.existsSync(privatePath) && fs.existsSync(privateWal) && fs.statSync(privateWal).size > 0) {
     results.private = { skipped: true, reason: 'private.sqlite has active WAL (unlocked); lock cleanly before backup' };
+  } else if (isPrivateKeyMissing(absVault)) {
+    // A copy without the key can't be opened, and it would push out the older ones that can.
+    results.private = { skipped: true, keyMissing: true, reason: 'the key file of the private notes is missing' };
+  } else if (!fs.existsSync(privatePath)) {
+    results.private = { skipped: true, reason: 'private.sqlite not found' };
   } else {
     const snapName = `private-${stamp}`;
     const { manifest } = createVaultBackup({
@@ -188,6 +193,7 @@ function parseCliArgs(argv) {
   const opts = {
     command: 'backup',
     vault: '',
+    configDir: '',
     backupRoot: '',
     from: '',
     to: '',
@@ -214,6 +220,7 @@ function parseCliArgs(argv) {
     const a = argv[i];
     if (a === '--vault') opts.vault = takeOptValue(argv, i++, '--vault');
     else if (a.startsWith('--vault=')) opts.vault = a.slice('--vault='.length);
+    else if (a === '--config-dir') opts.configDir = takeOptValue(argv, i++, '--config-dir');
     else if (a === '--backup-root') opts.backupRoot = takeOptValue(argv, i++, '--backup-root');
     else if (a.startsWith('--backup-root=')) opts.backupRoot = a.slice('--backup-root='.length);
     else if (a === '--backup-dir') opts.backupRoot = takeOptValue(argv, i++, '--backup-dir');
@@ -255,7 +262,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const opts = parseCliArgs(argv);
   if (opts.help) {
     console.log(
-      'Usage: node src/backup-cli.mjs [backup | verify --from <dir> | restore --from <dir> --to <dir> [--force]] [--recovery-key] [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--backup-dir <dir>] [--backup-root <dir>] [--json] [--quiet]',
+      'Usage: node src/backup-cli.mjs [backup | verify --from <dir> | restore --from <dir> --to <dir> [--force]] [--recovery-key] [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--config-dir <dir>] [--backup-dir <dir>] [--backup-root <dir>] [--json] [--quiet]',
     );
     return 0;
   }
@@ -316,17 +323,22 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   );
   const missingFiles = out.results.research?.missingStoredFiles?.length || 0;
   const unsealedSkipped = out.results.private?.unsealedFilesSkipped || 0;
-  const hasWarn = Boolean(out.results.research?.skipped || privateWalSkipped || missingFiles || unsealedSkipped);
-  const exitCode = privateWalSkipped ? 1 : 0;
-  const next = out.results.research?.skipped
-    ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
-    : privateWalSkipped
-      ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
-      : missingFiles || unsealedSkipped
-        ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`
-        : out.sameDisk
-          ? 'This backup is on the same disk as the vault, so one disk failure loses both. Use --backup-dir on another disk.'
-          : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
+  const keyMissing = Boolean(out.results.private?.keyMissing);
+  const hasWarn = Boolean(
+    out.results.research?.skipped || privateWalSkipped || keyMissing || missingFiles || unsealedSkipped,
+  );
+  const exitCode = privateWalSkipped || keyMissing ? 1 : 0;
+  const next = keyMissing
+    ? 'Put private/.vault-key.json back from any older copy of the vault folder. Backups of the private notes hold it too, and none is deleted.'
+    : out.results.research?.skipped
+      ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
+      : privateWalSkipped
+        ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
+        : missingFiles || unsealedSkipped
+          ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`
+          : out.sameDisk
+            ? 'This backup is on the same disk as the vault, so one disk failure loses both. Use --backup-dir on another disk.'
+            : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
     exitCode,
@@ -344,6 +356,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const code = runBackupCli();
     if (code) process.exitCode = code;
   } catch (err) {
+    // A person who started it has just seen it fail.
+    if (process.argv.includes('--once')) noteJobFailure('backup', 'making a backup', err);
     printReport({
       status: 'FAIL',
       exitCode: 1,

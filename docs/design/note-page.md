@@ -47,7 +47,8 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 | Inside another note | One line, a card with its first lines, or all of it. Opening it goes into the note itself             |
 | Opened              | List, Document or Canvas, beside the note's other layouts (Board, Calendar, Table and so on in #3337) |
 
-- A note opens in the view that was used last. A new note opens as a Document.
+- A note opens in the view that was used last, on every device: the one that is picked is kept with the note at once, and
+  Undo goes back (Roger, 31 December 2026). A new note opens as a Document.
 - Its name is its first heading, or its first words when it has none. Moving other things on the canvas never renames it.
 - A nested note shown in full inside another shows the notes in it as one line each, so nothing nests without end.
 

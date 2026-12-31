@@ -14,6 +14,8 @@ const NON_SPATIAL_LAYOUTS = new Set([
   'board',
   'calendar',
   'schedule',
+  'hierarchy',
+  'pivot',
 ]);
 
 /** Computes tight bounding box { min_x, min_y, max_x, max_y } for an array of [x, y] or { x, y } points. */

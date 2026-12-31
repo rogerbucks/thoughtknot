@@ -1,6 +1,7 @@
 // Copy problem report (#3533): the notice when work may be at risk, the card in Settings and the action in the palette.
 // The log is on this computer, and it never holds what the user wrote. See docs/design/problem-log.md.
 
+import { createCheck } from './app-check.js';
 import { mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -24,6 +25,7 @@ const PATH = '/api/host/problems';
 
 /** `api` calls the local page. In the Antigravity app there is none, and `callTool` asks the plugin instead. */
 export function createProblems({ doc, api = null, callTool = null, setStatus, screenNow = () => '' }) {
+  const check = createCheck({ doc, api, callTool });
   const told = new Set();
   let notice = null;
 
@@ -137,6 +139,7 @@ export function createProblems({ doc, api = null, callTool = null, setStatus, sc
     const said = mk(doc, 'p', 'tk-settings-hint tk-problem-said');
     said.setAttribute('role', 'status');
     row.append(
+      button(check.label, 'tk-settings-chip', () => void check.open()),
       button(say('copy'), 'tk-settings-chip', async () => {
         const { message, text } = await copy();
         said.textContent = message;
@@ -172,10 +175,10 @@ export function createProblems({ doc, api = null, callTool = null, setStatus, sc
       notice.querySelector('.tk-problem-do').before(reportBox(text));
     },
   };
-  return { hear, settingsCard, action };
+  return { hear, settingsCard, actions: [check.action, action] };
 }
 
-/** Starts it for the whole app, and answers with its action for the list. */
+/** Starts it for the whole app, and answers with its actions for the list. */
 export function startProblems(host) {
   const problems = createProblems(host);
   const watch = globalThis.window?.__TK_PROBLEMS__;
@@ -183,5 +186,5 @@ export function startProblems(host) {
     watch.settingsCard = problems.settingsCard;
     watch.listen(problems.hear);
   }
-  return problems.action;
+  return problems.actions;
 }

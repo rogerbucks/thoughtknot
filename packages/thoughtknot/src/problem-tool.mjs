@@ -1,4 +1,4 @@
-// The app window's way to the problem log (#3533). It can add to the log and put a report on the clipboard. It never
+// The app window's way to the problem log (#3533) and to "Check my app" (#3534). It can put a report on the clipboard. It never
 // answers with what the log says, so no assistant can read it here, not even one that acts as the window.
 import { execFile } from 'node:child_process';
 import { factsOf, toolShape } from './problem-log.mjs';
@@ -39,7 +39,8 @@ export async function handleProblemTool(id, toolName, args, ctx) {
     const problem = ctx.problems.recordScreen(args.crash);
     return answer('Noted.', { problem });
   }
-  if (args.action !== 'copy') throw new Refusal('schema', 'action must be note or copy.');
+  if (args.action === 'check' && ctx.checkApp) return answer('Checked.', await ctx.checkApp());
+  if (args.action !== 'copy') throw new Refusal('schema', 'action must be note, copy or check.');
   const report = ctx.problems.report(Number(args.number) || null);
   if (report) await putOnClipboard(report, ctx.clipboard);
   return answer(report ? 'Copied.' : 'No problems.', { copied: Boolean(report) });

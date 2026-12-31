@@ -193,6 +193,7 @@ function describeRows(db, rows) {
     [isInk(db, node) && line, 'Moved a drawing on'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],
     [has('title') && node, 'Renamed'],
+    [has('default_layout') && node, 'Changed the layout of'],
     [has('lifecycle_status') && node, became(node, 'lifecycle_status') === 'archived' ? 'Archived' : 'Brought back'],
     [has('bin_state', 'persistence') && node, became(node, 'bin_state') === 'binned' ? 'Closed' : 'Kept'],
     [node, 'Changed'],

@@ -312,7 +312,7 @@ export class SqliteVaultStore {
   }
 
   summary(zone) {
-    if (zone === 'private' && (!this.keyRing.isUnlocked() || !this.coordinator.privateDb?.isOpen())) {
+    if (zone === 'private' && (!this.keyRing?.isUnlocked() || !this.coordinator.privateDb?.isOpen())) {
       return { zone, locked: true, collections: {}, total: 0 };
     }
     const { studioDb } = this._requireRepo(zone);
@@ -332,7 +332,8 @@ export class SqliteVaultStore {
 
   lockPrivate() {
     this.coordinator.lockPrivate();
-    return this.keyRing.lock();
+    // The key ring says so itself, once, whichever way it was locked.
+    return this.keyRing?.lock() ?? null;
   }
 
   close() {

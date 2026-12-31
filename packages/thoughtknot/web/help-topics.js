@@ -36,7 +36,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Open a note that holds other notes.',
       'Press Layout, the button that says List, Grid or Map. On a phone, press Tools first.',
-      'Choose one. If it asks, press Keep it.',
+      'Choose one. The note keeps it, and Undo goes back to the one before.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -73,11 +73,35 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'hierarchy',
+    title: 'Show what belongs under what',
+    also: 'hierarchy tree org chart family outline organisation parent child',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Hierarchy.',
+      'It starts from the links between them. Drag one onto another to put it under that one.',
+      'Press the small button beside an item to fold away what is under it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'draw',
     title: 'Draw on your notes',
     also: 'pen ink sketch handwriting picture note notes',
     steps: ['Open your notes.', 'Press Draw, the pen.', 'Draw. Press it again to stop.'],
     run: 'note.draw',
+  },
+  {
+    id: 'pivot',
+    title: 'Add things up by two fields',
+    also: 'pivot total sum count average cross table budget money numbers',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Pivot.',
+      'Choose what goes down, what goes across, and what to add up.',
+      'Press a number to see the items behind it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
   },
   {
     id: 'undo',
@@ -132,6 +156,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.settings',
   },
   {
+    id: 'language',
+    title: 'Write dates and numbers my way',
+    also: 'language region format date day month number comma decimal money currency time zone clock calendar units ai culture note notes',
+    steps: [
+      'Open Settings, then Language & Region.',
+      'Change what you like. It shows at once, and nothing stored changes.',
+      'To let AI know how you write, turn on Tell AI my language and formats.',
+    ],
+    run: 'app.settings',
+  },
+  {
     id: 'less',
     title: 'Show less on screen',
     also: 'busy focus calm overwhelmed simple too much adhd quiet hide note notes',
@@ -168,6 +203,17 @@ export const HELP_TOPICS = Object.freeze([
       'It says what failed and where. It never says what you wrote.',
     ],
     run: 'app.problem',
+  },
+  {
+    id: 'check',
+    title: 'Is everything working?',
+    also: 'check test health working backup database job watcher broken safe',
+    steps: [
+      'Press Check my app, here or in Settings.',
+      'Each line says Works, Needs you or Not tested.',
+      'A line that needs you says what to do.',
+    ],
+    run: 'app.check',
   },
   {
     id: 'safe',

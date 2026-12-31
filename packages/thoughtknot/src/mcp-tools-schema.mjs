@@ -335,14 +335,14 @@ export const THOUGHTKNOT_TOOLS = [
   },
   {
     name: 'thoughtknot_problem',
-    title: 'Note or Copy a Problem',
+    title: 'Problems and Check My App',
     description:
-      'App-only: notes that a screen failed, or puts the problem report on the clipboard of this computer. Never returns what the problem log says.',
+      "App-only: notes that a screen failed, puts the problem report on this computer's clipboard, or tests the database, backups and background jobs. Never returns what the problem log says.",
     inputSchema: {
       type: 'object',
       required: ['action'],
       properties: {
-        action: { type: 'string', enum: ['note', 'copy'] },
+        action: { type: 'string', enum: ['note', 'copy', 'check'] },
         crash: { type: 'object', description: 'For note: name, meaning, screen and frames.' },
         number: { type: 'integer', description: 'For copy: one problem. Without it, the newest five.' },
       },

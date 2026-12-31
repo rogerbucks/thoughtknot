@@ -1,5 +1,6 @@
 // Stage 2 slash insert/mutation handlers and root workspace fallback placement synthesis (#3167).
 
+import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
 import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
@@ -312,7 +313,7 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
     return userApi(url, opts);
   };
   return {
-    set_layout: (a) => applyTemporaryOverride({ layout_mode: a.layout_mode }),
+    set_layout: (a) => pickLayout(ctx, a.layout_mode),
     set_chrome: (a) => applyTemporaryOverride({ chrome: a.chrome }),
     set_nesting: (a) => applyTemporaryOverride({ nesting_style: a.nesting_style }),
     auto_layout: (a) => applyAutoLayout(ctx, a.kind),
