@@ -197,7 +197,7 @@ function openOrRepair(open) {
   }
 }
 
-function openChecked({ dbPath, masterKey, code, readonly, mayUpdate }) {
+function openChecked({ dbPath, masterKey, code, readonly, mayUpdate, anyFormat }) {
   // The first look is read-only, so it can't make a file or change a format.
   const look = openOrRepair(() => openResearchDb({ dbPath, masterKey, readonly: true }));
   let meta;
@@ -207,7 +207,8 @@ function openChecked({ dbPath, masterKey, code, readonly, mayUpdate }) {
     look.close();
   }
   if (meta[CODE_KEY] !== code) throw needsRepair('code', 'These are the notes of another workspace.');
-  if (!mayUpdate && Number(meta.schema_version) < getLatestSchemaVersion()) {
+  const isOldGood = mayUpdate || (readonly && anyFormat);
+  if (!isOldGood && Number(meta.schema_version) < getLatestSchemaVersion()) {
     throw new Refusal('precondition', 'Open this workspace in the browser first. It has to be updated.');
   }
   return openOrRepair(() => openResearchDb({ dbPath, masterKey, readonly }));
@@ -215,9 +216,9 @@ function openChecked({ dbPath, masterKey, code, readonly, mayUpdate }) {
 
 /**
  * Opens the research notes of one workspace and holds it until `close`. `firstKeys` is the key provider of today's
- * notes. Only the first workspace may use it.
+ * notes. Only the first workspace may use it. With `anyFormat` one that still has to be updated can be read, for a backup.
  */
-export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false, ...app }) {
+export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false, anyFormat = false, ...app }) {
   findSpace(requireSpaceList(app), code);
   const release = holdSpace(app.configDir, code);
   let masterKey = null;
@@ -244,7 +245,7 @@ export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false
       }
       fs.rmSync(beingMade, { force: true });
     }
-    const db = openChecked({ dbPath, masterKey, code, readonly, mayUpdate });
+    const db = openChecked({ dbPath, masterKey, code, readonly, mayUpdate, anyFormat });
     try {
       checkListNumber(list, db, { mayNote: mayUpdate && !readonly });
     } catch (err) {

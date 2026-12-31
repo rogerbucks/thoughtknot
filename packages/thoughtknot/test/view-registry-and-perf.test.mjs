@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import '../web/words.js';
 import { buildMcpAppHtml, readKeychainSecret } from '../src/mcp-html.mjs';
 import {
   BUILTIN_VIEWS,
@@ -240,6 +241,7 @@ test('buildMcpAppHtml caches HTML, invalidates on bridge/mtime change, and omits
 test('mm-stage6 and floating-note-composer derive views dynamically from __TK_VIEW_REGISTRY__', () => {
   const doc = makeFakeDoc();
   const win = {
+    __TK_WORDS__: globalThis.__TK_WORDS__,
     __TK_VIEW_REGISTRY__: {
       getContextModes: () => [
         ['custom', '🧪 Custom Mode'],

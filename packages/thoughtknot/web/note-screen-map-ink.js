@@ -11,8 +11,8 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenMapInk', {
   alongWith: {
-    one: ', with the item under the same drawing',
-    other: ', with the {count} items under the same drawing',
+    one: 'The item under the same drawing goes along.',
+    other: 'The {count} items under the same drawing go along.',
   },
 });
 
@@ -91,7 +91,7 @@ export function behindOn({ local, ui }, frame, restOf) {
 export const blocksOn = (ctx, frame) =>
   ringsOn(ctx, frame, 'spatial').rings.flatMap(({ isBehind, on }) => (isBehind ? [] : [on.map(({ slot }) => slot)]));
 
-/** Says which other items go along, because a drawing goes over all of them. */
+/** A sentence that says which other items go along, or none, because a drawing goes over all of them. */
 export function alongWith(ids, moving) {
   const extra = new Set(moving.filter((id) => !ids.includes(id))).size;
   return extra > 0 ? say('alongWith', { count: extra }) : '';

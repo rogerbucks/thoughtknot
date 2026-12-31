@@ -155,3 +155,12 @@ test('an action is in one group in every language, and its words follow the lang
   assert.match(action.label, /^\[Léšš/);
   assert.equal(groupName('Sort by'), 'Sort by');
 });
+
+test('a language can have plural forms where English has one text with a count', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const say = wordsFor('testCount', { unread: '{count} unread', name: 'Name' });
+  addTranslation('ar', { 'testCount.unread': { two: 'two: {count}', other: 'other: {count}' } });
+  useRegion({ language: 'ar', digits: 'latn' });
+  assert.deepEqual([say('unread', { count: 2 }), say('unread', { count: 100 })], ['two: 2', 'other: 100']);
+  assert.match(translationFaults({ 'testCount.name': { other: 'x' } })[0], /has no count/);
+});

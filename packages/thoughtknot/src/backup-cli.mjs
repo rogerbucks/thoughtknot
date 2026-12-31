@@ -6,25 +6,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertRoom, pruneTierSnapshots, sayBytes } from './backup-plan.mjs';
-import { isPrivateKeyMissing } from './crypto-vault.mjs';
+import { sayBytes } from './backup-plan.mjs';
+import { runDualTierBackup } from './backup-run.mjs';
 import { noteJobFailure } from './job-problems.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
+import { takeForRestore } from './safe-restore.mjs';
 import { Refusal } from './schema.mjs';
-import { openResearchDb } from './sqlite-engine.mjs';
-import { createVaultBackup, restoreVaultBackup, verifyVaultBackup } from './vault-backup.mjs';
+import { backUpSpaces, keyInside } from './space-backup.mjs';
+import { appPlaces } from './space-keys.mjs';
+import { restoreVaultBackup, verifyVaultBackup } from './vault-backup.mjs';
+
+export { runDualTierBackup };
 
 function escapeXml(s) {
   return String(s || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-function timestampSlug(date = new Date()) {
-  return date.toISOString().replace(/[:.]/g, '-');
 }
 
 /** Builds a macOS LaunchAgent plist for scheduled dual-tier encrypted backups. */
@@ -63,104 +63,6 @@ export function buildBackupLaunchdPlist({
     '</dict>',
     '</plist>',
   ].join('\n');
-}
-
-/** Runs one dual-tier encrypted backup pass across research.sqlite (read-only) and private.sqlite with retention pruning. */
-export function runDualTierBackup({
-  vaultRoot,
-  backupRoot = null,
-  backupDir = null,
-  keep = 30,
-  keyProvider = null,
-  env = process.env,
-  now = new Date(),
-} = {}) {
-  const absVault = path.resolve(vaultRoot);
-  if (!fs.existsSync(absVault))
-    throw new Refusal('not_found', `The vault folder is missing: ${absVault}. No backup was made.`);
-  const absBackupRoot = path.resolve(backupDir || backupRoot || path.join(absVault, 'backups'));
-  const stamp = timestampSlug(now);
-  fs.mkdirSync(absBackupRoot, { recursive: true, mode: 0o700 });
-
-  let space = null;
-  const checkSpace = (researchDb = null) =>
-    (space = assertRoom({ vaultRoot: absVault, backupRoot: absBackupRoot, researchDb, keep }));
-  /** Half a backup is of no use, and nothing would ever delete it. */
-  const copyOrClear = (given) => {
-    const isNew = !fs.existsSync(given.backupDir);
-    try {
-      return createVaultBackup({ vaultRoot: absVault, now, ...given });
-    } catch (err) {
-      if (isNew) fs.rmSync(given.backupDir, { recursive: true, force: true });
-      throw err;
-    }
-  };
-
-  const results = { research: null, private: null };
-  const pruned = { research: [], private: [] };
-
-  // Tier 2: research.sqlite opened read-only so backups never auto-migrate or mutate the live DB.
-  const researchPath = path.join(absVault, 'research.sqlite');
-  if (fs.existsSync(researchPath)) {
-    const kp = keyProvider || createResearchKeyProvider({ env });
-    const db = openResearchDb({ dbPath: researchPath, keyProvider: kp, readonly: true });
-    try {
-      checkSpace(db);
-      const snapName = `research-${stamp}`;
-      const { manifest } = copyOrClear({
-        backupDir: path.join(absBackupRoot, snapName),
-        tier: 'tier2_research',
-        studioDb: db,
-      });
-      results.research = {
-        snapshot: snapName,
-        dbSha256: manifest.db_sha256,
-        dbByteSize: manifest.db_byte_size,
-        blobCount: Object.keys(manifest.blob_files || {}).length,
-        storedFileCount: Object.keys(manifest.stored_files || {}).length,
-        missingStoredFiles: manifest.missing_stored_files || [],
-      };
-      pruned.research = pruneTierSnapshots(absBackupRoot, 'tier2_research', keep);
-    } finally {
-      db.close();
-    }
-  } else {
-    checkSpace();
-    results.research = { skipped: true, reason: 'research.sqlite not found' };
-  }
-
-  // Tier 1: private.sqlite (locked ciphertext backup + wrapped .vault-key.json — zero passphrase required).
-  const privatePath = path.join(absVault, 'private.sqlite');
-  const privateWal = `${privatePath}-wal`;
-  if (fs.existsSync(privatePath) && fs.existsSync(privateWal) && fs.statSync(privateWal).size > 0) {
-    results.private = { skipped: true, reason: 'private.sqlite has active WAL (unlocked); lock cleanly before backup' };
-  } else if (isPrivateKeyMissing(absVault)) {
-    // A copy without the key can't be opened, and it would push out the older ones that can.
-    results.private = { skipped: true, keyMissing: true, reason: 'the key file of the private notes is missing' };
-  } else if (!fs.existsSync(privatePath)) {
-    results.private = { skipped: true, reason: 'private.sqlite not found' };
-  } else {
-    const snapName = `private-${stamp}`;
-    const { manifest } = copyOrClear({
-      backupDir: path.join(absBackupRoot, snapName),
-      tier: 'tier1_private',
-      studioDb: null,
-    });
-    results.private = {
-      snapshot: snapName,
-      dbSha256: manifest.db_sha256,
-      dbByteSize: manifest.db_byte_size,
-      blobCount: Object.keys(manifest.blob_files || {}).length,
-      storedFileCount: Object.keys(manifest.stored_files || {}).length,
-      unsealedFilesSkipped: manifest.unsealed_files_skipped || 0,
-      vaultKeyIncluded: Boolean(manifest.vault_key_file),
-      lockedCiphertextBackup: true,
-    };
-    pruned.private = pruneTierSnapshots(absBackupRoot, 'tier1_private', keep);
-  }
-
-  const sameDisk = fs.statSync(absVault).dev === fs.statSync(absBackupRoot).dev;
-  return { ok: true, vaultRoot: absVault, backupRoot: absBackupRoot, sameDisk, keep, space, stamp, results, pruned };
 }
 
 function resolveOptionalKeyProvider(env = process.env) {
@@ -257,6 +159,51 @@ function printReport({ status, exitCode, summary, next, data, json, quiet }) {
   console.log(`Consider next (for Sara): ${next}`);
 }
 
+const hasGaps = ({ missingFiles, unsealedFiles }) => Boolean(missingFiles || unsealedFiles);
+const sayGaps = ({ missingFiles, unsealedFiles }) =>
+  `${missingFiles} missing file(s), ${unsealedFiles} unencrypted private file(s)`;
+
+/** The other workspaces in one line, by their codes, because a name can be private. */
+function saySpaces(spaces) {
+  if (!spaces?.length) return '';
+  const failed = spaces.filter((one) => !one.ok).map(({ code, reason }) => `${code ?? 'the list'} (${reason})`);
+  const good = ` ${spaces.length - failed.length} of ${spaces.length} other workspace(s) are safe.`;
+  const gaps = spaces.filter(hasGaps).map((one) => `${one.code} (${sayGaps(one)})`);
+  const more = gaps.length ? ` Left out: ${gaps.join(', ')}.` : '';
+  return `${good}${failed.length ? ` NOT backed up: ${failed.join(', ')}.` : ''}${more}`;
+}
+
+/** The first workspace, and then each of the others (#3553). One that fails doesn't stop the rest. */
+function backUpAll(opts, env) {
+  let first = null;
+  let failure = null;
+  try {
+    const { vault: vaultRoot, keep } = opts;
+    first = runDualTierBackup({ vaultRoot, backupDir: opts.backupRoot || null, keep, env });
+  } catch (err) {
+    failure = err;
+  }
+  let spaces = null;
+  // Without the folder of the first one, its own folder for backups must not be made again.
+  if (opts.backupRoot || fs.existsSync(opts.vault)) {
+    const backupRoot = path.resolve(opts.backupRoot || path.join(opts.vault, 'backups'));
+    try {
+      const app = appPlaces({ env, configDir: opts.configDir });
+      spaces = backUpSpaces(app, {
+        firstRoot: opts.vault,
+        backupRoot,
+        keep: opts.keep,
+        isSet: env.THOUGHTKNOT_BACKUP_SET === '1',
+      });
+    } catch (err) {
+      if (!(err instanceof Refusal)) throw err;
+      spaces = [{ code: null, ok: false, snapshots: [], reason: err.message }];
+    }
+  }
+  if (failure) throw failure;
+  return { ...first, ...(spaces ? { spaces } : {}) };
+}
+
 export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const opts = parseCliArgs(argv);
   if (opts.help) {
@@ -267,7 +214,8 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   }
   if (opts.command === 'verify') {
     if (!opts.from) throw new Refusal('schema', 'verify requires --from <snapshotDir>.');
-    const kp = resolveCliKeyProvider(opts, env);
+    const app = appPlaces({ env, configDir: opts.configDir });
+    const kp = keyInside(opts.from, app) ?? resolveCliKeyProvider(opts, env);
     const out = verifyVaultBackup(opts.from, { keyProvider: kp });
     printReport({
       status: 'OK',
@@ -286,7 +234,13 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     const kp = resolveCliKeyProvider(opts, env);
     // Before anything changes, so the way back is on the screen even if the power goes.
     const onKept = (dir) => console.error(`The files that will be replaced are kept in ${dir}.`);
-    const out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp, onKept });
+    const release = takeForRestore(opts.to);
+    let out;
+    try {
+      out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp, onKept });
+    } finally {
+      release();
+    }
     printReport({
       status: 'OK',
       exitCode: 0,
@@ -309,12 +263,8 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     );
     return 0;
   }
-  const out = runDualTierBackup({
-    vaultRoot: opts.vault,
-    backupDir: opts.backupRoot || null,
-    keep: opts.keep,
-    env,
-  });
+  const out = backUpAll(opts, env);
+  const badSpaces = (out.spaces ?? []).filter((one) => !one.ok);
   const t2 = out.results.research?.skipped ? `skipped (${out.results.research.reason})` : out.results.research.snapshot;
   const t1 = out.results.private?.skipped ? `skipped (${out.results.private.reason})` : out.results.private.snapshot;
   const privateWalSkipped = Boolean(
@@ -329,9 +279,11 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     keyMissing ||
     missingFiles ||
     unsealedSkipped ||
+    badSpaces.length ||
+    out.spaces?.some(hasGaps) ||
     out.space.isLow,
   );
-  const exitCode = privateWalSkipped || keyMissing ? 1 : 0;
+  const exitCode = privateWalSkipped || keyMissing || badSpaces.length ? 1 : 0;
   const next = keyMissing
     ? 'Put private/.vault-key.json back from any older copy of the vault folder. Backups of the private notes hold it too, and none is deleted.'
     : out.results.research?.skipped
@@ -348,7 +300,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
     exitCode,
-    summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}. A year of backups needs up to ${sayBytes(out.space.year)}, and ${sayBytes(out.space.free)} is free.${out.sameDisk ? ' Warning: same disk as the vault.' : ''}`,
+    summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}. A year of backups needs up to ${sayBytes(out.space.year)}, and ${sayBytes(out.space.free)} is free.${out.sameDisk ? ' Warning: same disk as the vault.' : ''}${saySpaces(out.spaces)}`,
     next,
     data: out,
     json: opts.json,
