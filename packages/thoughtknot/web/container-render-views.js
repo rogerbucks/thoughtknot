@@ -129,6 +129,7 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
   const list = mk(doc, 'div', 'tk-chart-bars');
   for (const pt of layoutData.points) {
     const row = mk(doc, 'button', 'tk-chart-bar-row');
+    row.dataset.names = pt.nodeId;
     row.type = 'button';
     const pct = Math.max(4, Math.round((Math.abs(pt.value) / layoutData.maxVal) * 100));
     row.appendChild(mk(doc, 'span', 'tk-chart-label', pt.label));

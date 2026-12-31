@@ -40,6 +40,7 @@ export const NOTE_ACTIONS = Object.freeze([
   ['fields', 'Fields to show', 'columns properties', 'options-fields', OPTIONS],
   ['sort', 'Sorting rules', 'order arrange sort then by', 'options-sort', OPTIONS],
   ['filter', 'Filter', 'show only hide', 'options-filter', { ...OPTIONS, keys: ['f'] }],
+  ['theme', 'Theme', 'style look colors chalkboard notebook blueprint', 'look-theme', OPTIONS],
   ['colours', 'Colour by', 'colors rules highlight', 'options-colours', OPTIONS],
   ['calm', 'Calm view', 'focus quiet just the words', 'look-calm'],
   ['details', 'Details', 'inspector information side panel', 'more-details'],
@@ -69,6 +70,8 @@ export const ITEM_ACTIONS = Object.freeze([
   ['edit', 'Edit the words', 'write change text rename', 'item-edit', { keys: ['enter', 'f2'], isHandled: true }],
   ['open', 'Open', 'full view', 'item-open', { keys: ['mod+enter'], isHandled: true }],
   ['check', 'Checked', 'tick approve official untick', 'item-check', { isUserOnly: true, keys: ['c'] }],
+  ['style', 'Style', 'colour color fill size look', 'item-style', { isUserOnly: true }],
+  ['paint', 'Copy this style to other items', 'format painter brush look', 'item-paint', { isUserOnly: true }],
   ['earlier', 'Move earlier', 'order up left', 'item-order-earlier', { keys: ['alt+arrowup'], isHandled: true }],
   ['later', 'Move later', 'order down right', 'item-order-later', { keys: ['alt+arrowdown'], isHandled: true }],
   ['select', 'Select several', 'pick many', 'item-pick', { isUserOnly: true }],
@@ -106,6 +109,9 @@ const PICTURES = Object.freeze({
   later: 'down',
   used: 'link',
   span: 'size',
+  theme: 'style',
+  style: 'style',
+  paint: 'painter',
   archive: 'bin',
   delete: 'bin',
   bin: 'bin',
@@ -169,6 +175,8 @@ export function offerNoteActions(ctx, list = appActions) {
   };
   const press = (el) => {
     const { panels } = ctx.screen;
+    // The button of the search closes it, and here it is asked for.
+    if (el.dataset.k === 'search' && ctx.screen.find.isOpen()) return ctx.screen.find.open();
     // Its button closes a panel that is open already, and here it is asked for.
     if (el.dataset.panel && el.dataset.panel === panels.current()) panels.close({ refocus: false });
     return el.onclick({ stopPropagation() {}, preventDefault() {}, target: el, currentTarget: el });

@@ -17,6 +17,7 @@ import { removeRows } from './note-screen-remove.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
+import { themeRow } from './note-theme-panel.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -64,6 +65,7 @@ export function renderLayoutPanel(ctx, body, { eff, run }) {
 export function renderLookSection(ctx, body, { eff }) {
   const { doc } = ctx;
   body.textContent = '';
+  themeRow(ctx, body);
   const group = (title, field, options) => {
     body.appendChild(menuHeading(doc, title));
     const seg = mk(doc, 'div', 'tk-nm-seg');
