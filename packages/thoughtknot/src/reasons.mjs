@@ -115,23 +115,28 @@ const parse = (raw) => {
   }
 };
 
-/** The content of a note as text without its reasons, for the few words that a search shows. */
+/** The reasons that a note holds, by their ids. */
+export function reasonsIn(raw) {
+  const { reasons } = parse(raw) ?? {};
+  return isPlainObject(reasons) ? reasons : {};
+}
+
+/** The content of a note as text without its reasons. */
 export function withoutReasons(raw) {
-  if (typeof raw !== 'string' || !raw.includes('"reasons"')) return raw;
-  const { reasons: _reasons, ...rest } = parse(raw) ?? {};
+  const content = parse(raw);
+  if (!content || !Object.hasOwn(content, 'reasons')) return raw;
+  const { reasons: _reasons, ...rest } = content;
   return JSON.stringify(rest);
 }
 
 /**
- * The content of a note without the reasons that are still there after a change. Such a reason may name another source
- * than before, unless the assistant can't read it. Then it is only still there when it is the same.
+ * The reasons that a change takes out, or that it writes over while the assistant can't read them. One that it can read
+ * may be sent again with another source than before.
  */
-export function withoutKept(before, after) {
-  const [was, now] = [before, after].map(parse);
-  if (!isPlainObject(was?.reasons) || !isPlainObject(now?.reasons)) return before;
-  const isSame = (id) => isDeepStrictEqual(was.reasons[id], now.reasons[id]);
-  const gone = Object.entries(was.reasons).filter(
-    ([id, one]) => !Object.hasOwn(now.reasons, id) || (!isSame(id) && isKeptFrom(one)),
-  );
-  return { ...was, reasons: Object.fromEntries(gone) };
+export function reasonsLost(before, after) {
+  const [was, now] = [before, after].map(reasonsIn);
+  const isSame = (id) => isDeepStrictEqual(was[id], now[id]);
+  return Object.entries(was)
+    .filter(([id, one]) => !Object.hasOwn(now, id) || (!isSame(id) && isKeptFrom(one)))
+    .map(([, one]) => one);
 }

@@ -101,6 +101,8 @@ test('the review shows what the note says of the words that changed, and not its
   assert.match(fx.panel('review'), /Water.*daily.*It is hot/s);
   assert.doesNotMatch(fx.panel('review'), /No reason was given/);
   assert.doesNotMatch(fx.panel('review'), /It is July/);
+  const [{ note }] = (await fx.api('/api/core/research/review')).changes;
+  assert.deepEqual(note.reasons, reasons, 'they come with the change, as its note may not be on the screen');
 });
 
 test('nothing of a reason goes in the box where words are typed', async (t) => {

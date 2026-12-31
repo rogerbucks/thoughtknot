@@ -1346,6 +1346,25 @@ test('the reasons of a note stay with it, and one that names what an assistant c
     assert.deepEqual(now.map((one) => one.why).sort(), ['It is cooler then', why], 'its own goes beside it, once');
   }
 
+  // A long note is cut off in the text of the answer, also in the middle of a reason.
+  const long = { why: 'So', affects: `An aardvark ${'digs '.repeat(780)}`, from: '[Plan](tk:note/only-private)' };
+  const big = { ...content(), id: 'bulbs', rev: from() + 1, note: 'Dig. '.repeat(1800), reasons: { long } };
+  put(app.store, 'research', 'items', big);
+  assert.doesNotMatch(
+    JSON.stringify(await app.call('thoughtknot_get', { collection: 'items', id: 'bulbs' })),
+    /aardvark/,
+  );
+
+  // A reason that names the same note does not stand in for the place in the words.
+  const place = '[Tulips](tk:note/tulips)';
+  const both = { ...content(), rev: from() + 1, note: `See ${place}`, reasons: { a: { why: 'So', from: place } } };
+  put(app.store, 'research', 'items', { ...both, id: 'bulbs' });
+  const without = await app.call('thoughtknot_core_request', {
+    ...{ method: 'PATCH', path: '/nodes/bulbs' },
+    body: { expected_rev: from(), patch: { content_json: { ...content(), note: 'See nothing' } } },
+  });
+  assert.match(JSON.stringify(without), /they stay/);
+
   // A container takes them too.
   const box = { id: 'beds-3', title: 'Beds', topic: 'garden', kind: 'section', reasons: [{ why: 'You asked for it' }] };
   await app.call('thoughtknot_propose_container', box);

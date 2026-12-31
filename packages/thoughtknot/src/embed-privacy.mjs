@@ -1,7 +1,7 @@
 // What an assistant sees of a thing that is shown inside a note's text (#3459). The line in the text names the original.
 // When the assistant can't read that one, it is told only that something is hidden: no title, no kind, and no id.
 import { lookupNodeMeta, nodeRefInScope } from './mcp-scope-helpers.mjs';
-import { leaveOutHidden, withoutKept } from './reasons.mjs';
+import { leaveOutHidden, reasonsLost, withoutReasons } from './reasons.mjs';
 import { Refusal } from './schema.mjs';
 
 export const HIDDEN = '[Something is hidden here](tk:hidden)';
@@ -51,8 +51,10 @@ const placesIn = (value) => {
 export function assertPlacesKept(diffs) {
   for (const { path, before, after } of diffs) {
     if (path !== '/content_json') continue;
-    const left = new Set(placesIn(after));
-    if (placesIn(withoutKept(before, after)).every((place) => left.has(place))) continue;
+    // A reason that names the same note does not stand in for the place in the words.
+    const left = new Set(placesIn(withoutReasons(after)));
+    const isKept = placesIn(withoutReasons(before)).every((place) => left.has(place));
+    if (isKept && placesIn(reasonsLost(before, after)).length === 0) continue;
     throw new Refusal('forbidden', `This note shows other things inside its text, and they stay. ${INSTEAD}`);
   }
 }
