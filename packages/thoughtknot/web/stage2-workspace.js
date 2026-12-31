@@ -289,7 +289,7 @@ export function createStage2Workspace({
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
     saving,
-    ...createDoors({ api: listened, userApi: () => saving.listen(findUser()), getZone }),
+    ...createDoors({ api: listened, userApi: () => saving.listen(findUser()), getZone, saving }),
     checkUrl: host.checkUrl || (() => ''),
     onChecked: host.onChecked || (async () => {}),
     inkController: null,

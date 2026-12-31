@@ -174,12 +174,12 @@ test('a drawing on a plain note belongs to the note itself, so it always shows',
   assert.match(JSON.stringify(fx.calls), /"anchor_space":"element"/);
 });
 
-test('a map inside a note offers to freeze it only to the user', async () => {
+test('a canvas inside a note does not offer to stay as it is, until its copy can be opened and changed back', async () => {
   const nodes = [...NODES, holder('beds', { kind: 'map', default_layout: 'spatial' })];
   const placements = [...PLACEMENTS, { id: 'p-beds', parent_id: 'garden', child_id: 'beds', order_idx: 5, rev: 1 }];
-  const offers = async (host) =>
-    (await open('garden', { nodes, placements, host })).words().includes('Keep it as it is now');
-  assert.deepEqual([await offers({}), await offers({ userApi: () => null })], [true, false]);
+  const page = await open('garden', { nodes, placements });
+  assert.ok(page.words().includes('Open the canvas'));
+  assert.ok(!page.words().includes('Keep it as it is now'));
 });
 
 test('an assistant can put nothing in a plain note by button, command, paste or drop', async () => {
@@ -413,16 +413,6 @@ test('keeping a copy goes in as the user, and never as an assistant', async () =
   await fx.press(fx.byKey('more-freeze'));
   assert.deepEqual(asUser, ['/api/core/research/snapshots']);
   assert.deepEqual(fx.calls, []);
-
-  const nodes = [holder('garden'), holder('map', { kind: 'map', default_layout: 'spatial' })];
-  const placements = [{ id: 'p-map', parent_id: 'garden', child_id: 'map', order_idx: 0, rev: 1 }];
-  const page = await open('garden', { host, nodes, placements });
-  const button = page
-    .all()
-    .find((el) => /Keep it as it is now/.test(el._text) && !el.dataset.k && el.type === 'button');
-  await page.press(button);
-  assert.equal(asUser.length, 2);
-  assert.deepEqual(page.calls, []);
 });
 
 test('beside an assistant, keeping a copy is not offered, because only the user can', async () => {
