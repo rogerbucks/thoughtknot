@@ -6,6 +6,8 @@ import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { VaultStore } from './vault-store.mjs';
 
+const MAKE_DATABASE = path.join(import.meta.dirname, 'legacy-migrate.mjs');
+
 /**
  * Research notes go in `research.sqlite`. Without it, or without its key, the command stops, because the older store
  * would write them as plain files. Private notes can use the older store, which seals each file, but only in a vault that
@@ -26,7 +28,7 @@ export function openCommandStore({ vaultRoot, zone, ownerRole, autoLockMs = 30 *
     coordinator.close();
     throw new Refusal(
       'auth',
-      'This vault has no encrypted database here, or its key is missing. Open the vault in ThoughtKnot first. Nothing was saved.',
+      `This vault has no encrypted database, and a command needs one. Make it with its key: node ${MAKE_DATABASE} --vault "${vaultRoot}". Nothing was saved.`,
     );
   }
   return { store: new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs }), coordinator };

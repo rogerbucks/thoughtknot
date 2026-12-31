@@ -79,6 +79,18 @@ test('without the key, a command stops and saves nothing', (t) => {
   }
 });
 
+test('a vault without a database says how to make one, and then the command works', (t) => {
+  const { vault, inbox, run, files, filesWithIt } = openFolder(t);
+  fs.writeFileSync(path.join(inbox, 'heron.md'), `# Heron\n${SENTENCE}\n`);
+  const [, script, folder] = /node .*\/([\w-]+\.mjs) --vault "(.+)"\./.exec(run('intake.mjs', ['--once']).stderr);
+  assert.equal(folder, vault);
+  const made = run(script, [], WITH_KEY);
+  assert.equal(made.status, 0, made.stdout + made.stderr);
+  assert.equal(run('intake.mjs', ['--once'], WITH_KEY).status, 0);
+  assert.deepEqual(filesWithIt(), []);
+  assert.ok(files().includes(path.join(vault, 'research.sqlite')));
+});
+
 test('private notes are not put beside a private database, where the app would not find them', (t) => {
   const { vault, run } = openFolder(t);
   fs.writeFileSync(path.join(vault, 'private.sqlite'), 'x');
