@@ -126,8 +126,11 @@ export function statusForRefusal(code) {
 
 /** The scripts written into the page, each by its hash, so that the browser runs no other (#3606). */
 export function scriptHashes(html) {
-  return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    .map(([, script]) => `'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`)
+  return html
+    .split('<script>')
+    .slice(1)
+    .map((part) => part.slice(0, part.indexOf('</script>')))
+    .map((script) => `'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`)
     .join(' ');
 }
 

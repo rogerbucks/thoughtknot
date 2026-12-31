@@ -441,7 +441,13 @@ async function withPrivate({ app, page }, name, word) {
   assert.equal(made.status, 200, made.text);
   const body = { role: 'element', kind: 'note', topic: 'workspace-main', title: word };
   assert.equal((await here.at('/api/core/private/nodes', { method: 'POST', body })).status, 201);
-  return { ...here, unlock, read, files: spacePaths(path.join(app.spacesRoot, code)) };
+  return {
+    ...here,
+    unlock,
+    read,
+    recoveryKey: made.json.recoveryKey,
+    files: spacePaths(path.join(app.spacesRoot, code)),
+  };
 }
 
 test('private notes are open in one workspace at a time, and a wrong passphrase locks nothing', async (t) => {
@@ -470,6 +476,22 @@ test('private notes are open in one workspace at a time, and a wrong passphrase 
   await on.ask('/api/auth/logout', { method: 'POST' });
   on.spaces.look();
   assert.equal(on.spaces.open.size, 0, 'signing out locks every workspace');
+});
+
+test('a workspace opens its private notes with the recovery key, also without its key file', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  const b = await withPrivate(on, 'Other', 'mangobravo');
+  const newPassphrase = crypto.randomUUID();
+  const recover = (recoveryKey) =>
+    a.at('/api/host/vault/recover', { method: 'POST', body: { recoveryKey, newPassphrase } });
+  fs.rmSync(path.join(a.files.root, 'private', '.vault-key.json'));
+  assert.equal((await recover(b.recoveryKey)).json.code, 'wrong_key');
+  assert.equal((await b.read()).status, 200, 'a wrong key locks nothing');
+  assert.equal((await recover(a.recoveryKey)).status, 200);
+  assert.match((await a.read()).text, /mangoalpha/);
+  assert.equal((await b.read()).status, 403);
+  assert.equal((await a.unlock(newPassphrase)).status, 200);
 });
 
 test('private notes that are missing or from another workspace are not opened, and none are made', async (t) => {

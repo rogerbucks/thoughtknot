@@ -618,7 +618,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.fetch = respond;
-  return { byId, ...seen };
+  return { byId, ctx, ...seen };
 }
 
 test('in the browser app, a check refreshes the copies the other screens save from', async () => {
@@ -680,6 +680,30 @@ test('a late answer for one vault does not show in the other', async () => {
   await wait();
   assert.equal(state.items.length, 0);
   assert.match(byId.get('status-strip').textContent, /Private vault is locked/);
+});
+
+test('words read from a drawing are not saved when the vault was switched', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  for (const isSwitched of [false, true]) {
+    const saved = [];
+    let atModel = null;
+    const { byId, ctx, state } = await bootWebApp(indexHtml, async (url, opts) => {
+      if (url.includes('/ai/ocr')) await new Promise((resolve) => (atModel = resolve));
+      if (opts?.method === 'PUT') saved.push(url);
+      return { ok: true, status: 200, json: async () => ({ records: [], ocrText: 'private words' }) };
+    });
+    const drawing = { id: 'd1', topic: 'garden', pts: [[0, 0], [9, 9]] }; // prettier-ignore
+    Object.assign(state, { zone: 'private', activeTopic: 'garden', boardels: [drawing], selectedId: 'd1' });
+    const pen = new Proxy({}, { get: () => () => {}, set: () => true });
+    ctx.document.createElement = () => ({ getContext: () => pen, toDataURL: () => 'data:' });
+    const running = byId.get('btn-ocr-ink').onclick();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (isSwitched) state.zone = 'research';
+    atModel();
+    await running;
+    assert.equal(saved.length > 0, !isSwitched, `saved: ${saved}`);
+    assert.ok(saved.every((url) => url.includes('/zones/private/')));
+  }
 });
 
 test('leaving Private for Research loads the notes again, and their details do not stay on the other screens', async () => {

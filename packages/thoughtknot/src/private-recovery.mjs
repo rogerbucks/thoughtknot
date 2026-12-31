@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { unsealBuffer } from './crypto-vault.mjs';
 import { deriveSubkeys } from './key-ring.mjs';
+import { Refusal } from './schema.mjs';
 import { openEncryptedSqlite } from './sqlite-engine.mjs';
 
 function opensDatabase(dbPath, masterKey) {
@@ -12,9 +13,10 @@ function opensDatabase(dbPath, masterKey) {
     openEncryptedSqlite(dbPath, subkeys.dbKeyHex, { isPrivate: true, readonly: true }).close();
     return true;
   } catch (err) {
+    if (err?.isWrongKey) return false;
     // Any other fault, such as a file that is in use, isn't the fault of the key.
-    if (err?.code === 'auth') return false;
-    throw err;
+    if (err instanceof Refusal && err.code !== 'auth') throw err;
+    throw new Refusal('unavailable', "Your private notes can't be read now. Nothing was changed. Try again.");
   } finally {
     subkeys.zeroize();
   }
@@ -40,6 +42,9 @@ function opensSealedFile(privateRoot, masterKey) {
 export function recoverPrivateNotes({ keyRing, vaultRoot, privateRoot }, { recoveryKey, newPassphrase }) {
   const dbPath = path.join(vaultRoot, 'private.sqlite');
   return keyRing.recoverAsync(recoveryKey, newPassphrase, (key) =>
-    fs.existsSync(dbPath) ? opensDatabase(dbPath, key) : opensSealedFile(privateRoot, key),
+    // Every key opens an empty file, so that says nothing about this one.
+    fs.statSync(dbPath, { throwIfNoEntry: false })?.size > 0
+      ? opensDatabase(dbPath, key)
+      : opensSealedFile(privateRoot, key),
   );
 }

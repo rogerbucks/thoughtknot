@@ -27,7 +27,7 @@ const NEW_SPACE_ROUTE =
 
 /** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
 const NEW_SPACE_PRIVATE_ROUTE =
-  /^\/api\/(?:core\/private\/(?!files(?:\/|$))|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|lock)$)/;
+  /^\/api\/(?:core\/private\/(?!files(?:\/|$))|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
 
 const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${word}`));
 export const NEW_SPACE_TOOLS = tools(

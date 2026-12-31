@@ -127,6 +127,23 @@ test('a wrong passphrase or key is not taken for the end of the sign-in', async 
   );
 });
 
+test('a database that is empty or in use is no proof for a key', async (t) => {
+  const { app, recover, recoveryKey, keyFile, root } = await start(t);
+  const dbPath = path.join(root, 'private.sqlite');
+  const before = fs.readFileSync(keyFile, 'utf8');
+  fs.renameSync(dbPath, `${dbPath}.kept`);
+  fs.mkdirSync(dbPath);
+  const inUse = await recover(recoveryKey);
+  assert.deepEqual([inUse.status, inUse.json().code], [503, 'unavailable']);
+  fs.rmdirSync(dbPath);
+  fs.writeFileSync(dbPath, '');
+  assert.equal((await recover(WRONG)).json().code, 'wrong_key');
+  assert.equal(fs.readFileSync(keyFile, 'utf8'), before);
+  fs.renameSync(`${dbPath}.kept`, dbPath);
+  assert.equal((await recover(recoveryKey)).status, 200);
+  assert.equal((await app.call('POST', '/api/host/vault/unlock', { passphrase: NEW })).status, 200);
+});
+
 test('after five wrong keys it waits, also for the right one', async (t) => {
   const env = await start(t);
   fs.rmSync(env.keyFile);

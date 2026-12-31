@@ -247,7 +247,9 @@ test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind Http
     const tags = studioHtml.text.match(/<script\b/gi).length;
     assert.ok(tags > 10);
     assert.equal(scripts.match(/'sha256-/g).length, tags, 'a <script> with attributes has no hash');
-    assert.doesNotMatch(studioHtml.text.replace(/<script>[\s\S]*?<\/script>/g, ''), /<[^>]+\son[a-z]+\s*=/i);
+    const [head, ...parts] = studioHtml.text.split('<script>');
+    const page = [head, ...parts.map((part) => part.slice(part.indexOf('</script>')))].join('');
+    assert.doesNotMatch(page, /<[^>]+\son[a-z]+\s*=/i);
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
