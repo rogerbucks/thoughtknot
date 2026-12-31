@@ -151,5 +151,6 @@ test('a remark after a title is not lost', () => {
 test('odd text takes no longer than other text', () => {
   const from = Date.now();
   for (const part of ['![[', '[', '`', '![[Plan]] ', '[a](', '#', '```\n']) read(part.repeat(20_000));
+  assert.equal(splitTop(`---\ntitle: a${' '.repeat(200_000)}b\n---\n`).title.length, 200_002);
   assert.ok(Date.now() - from < 5000);
 });
