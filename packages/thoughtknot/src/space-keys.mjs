@@ -3,12 +3,21 @@
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { quoteSecurityInteractiveArg } from './core-security.mjs';
 import { sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { MacOsKeychainProvider, parseHexKey } from './key-ring.mjs';
+import { resolveConfigDir } from './mcp-html.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { assertSpaceCode, needsRepair, readJsonIfThere, spacePaths, writeJsonSafely } from './space-files.mjs';
+import {
+  assertSpaceCode,
+  needsRepair,
+  readJsonIfThere,
+  resolveSpacesRoot,
+  spacePaths,
+  writeJsonSafely,
+} from './space-files.mjs';
 
 const KEY_BYTES = 32;
 const KEY_FILE_FORMAT = 'thoughtknot-space-key-v1';
@@ -87,6 +96,30 @@ export class FileAppKey {
 export function createAppKeyStore({ configDir, env = process.env, platform = process.platform, execFileImpl } = {}) {
   if (platform === 'darwin' && env.THOUGHTKNOT_DISABLE_KEYCHAIN !== '1') return new KeychainAppKey({ execFileImpl });
   return new FileAppKey({ filePath: path.join(configDir, 'app.key') });
+}
+
+/** Where everything about the workspaces is, for each program of the app. `app` in the other files is this. */
+export function appPlaces({ homeDir = os.homedir(), env = process.env, platform } = {}) {
+  const configDir = resolveConfigDir(homeDir, env);
+  // A copy of the app with its own settings folder keeps its workspaces in there, away from the real ones.
+  const spacesRoot = env.THOUGHTKNOT_CONFIG_DIR ? path.join(configDir, 'spaces') : resolveSpacesRoot(homeDir);
+  return { configDir, spacesRoot, keyStore: createAppKeyStore({ configDir, env, platform }) };
+}
+
+const pluginSecretPath = (configDir) => path.join(configDir, 'plugin-connection.json');
+
+/** Puts the secret of the Antigravity plugin where the installed plugin finds it, so there is nothing to paste. */
+export function writePluginSecret(configDir, secret) {
+  fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  writeJsonSafely(pluginSecretPath(configDir), { secret });
+}
+
+export function readPluginSecret(configDir) {
+  try {
+    return readJsonIfThere(pluginSecretPath(configDir))?.secret ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Returns the app key that the list was made with. Another key, or none, is a repair and never a reason for a new one. */

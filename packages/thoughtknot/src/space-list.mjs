@@ -160,11 +160,15 @@ function saveList(app, { number: before = 0, ...unsealed }) {
 }
 
 /** Makes the first list, or makes it again. Then no assistant has anything, not even as before. Inside withListLock. */
-export function startSpaceList(app, { appKeyId, spaces, rebuiltAt = null, seen = 0, tokensBefore = [] }) {
+export function startSpaceList(
+  app,
+  { appKeyId, spaces, rebuiltAt = null, seen = 0, tokensBefore = [], plugin = null },
+) {
   if (readSpaceList(app)) throw new Refusal('already_exists', 'There is already a list of workspaces.');
   const { code } = spaces.find((s) => s.first);
   const isOn = rebuiltAt === null;
   const connections = [openConnection(code, { isOn }), outsideConnection(code, { isOn, before: tokensBefore })];
+  if (plugin) connections.push(plugin);
   return saveList(app, { format: LIST_FORMAT, number: seen, appKeyId, rebuiltAt, connections, spaces });
 }
 

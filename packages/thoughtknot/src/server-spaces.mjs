@@ -7,7 +7,8 @@ import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { wirePrivateSqliteLifecycle } from './private-lifecycle.mjs';
 import { Refusal } from './schema.mjs';
 import { CODE_KEY, isSpaceCode, needsRepair, spacePaths } from './space-files.mjs';
-import { checkListNumber, findSpace, listPath, requireSpaceList, settleSpaceStates } from './space-list.mjs';
+import { SpaceListReader } from './space-list-reader.mjs';
+import { checkListNumber, findSpace, settleSpaceStates } from './space-list.mjs';
 import { holdSpace } from './space-locks.mjs';
 import { adoptFirstSpace, clearHalfMadeSpaces, openSpace, writeCode } from './spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
@@ -141,6 +142,17 @@ function wirePrivate(space, store, coordinator, lockOthers) {
   });
 }
 
+/** The tools of a new workspace, without those that have no part there yet. */
+export const toolsForNew = (rpc) => ({
+  canLeaveOut: rpc.canLeaveOut,
+  handleRequest(msg, options) {
+    if (msg?.method === 'tools/call' && !NEW_SPACE_TOOLS.has(msg.params?.name)) {
+      throw new Refusal('unavailable', 'This does not work in a new workspace yet.');
+    }
+    return rpc.handleRequest(msg, options);
+  },
+});
+
 /** Everything that one new workspace needs, made from its open database. `close` throws all of it away. */
 function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers }) {
   // The database is open already and was checked, so no key is handed on.
@@ -153,15 +165,7 @@ function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, a
   const pageBase = `/s/${space.code}`;
   const shared = { pageBase, problems, omlx, settingsStore: settingsForNew(appSettings), fetchImpl };
   const rpc = createStudioMcpHandler({ ...shared, vaultRoot: space.root, store, coordinator, getSetupStatus });
-  const studioRpc = {
-    canLeaveOut: rpc.canLeaveOut,
-    handleRequest(msg, options) {
-      if (msg?.method === 'tools/call' && !NEW_SPACE_TOOLS.has(msg.params?.name)) {
-        throw new Refusal('unavailable', 'This does not work in a new workspace yet.');
-      }
-      return rpc.handleRequest(msg, options);
-    },
-  };
+  const studioRpc = toolsForNew(rpc);
   const sseClients = new Set();
   const broadcast = broadcasterTo(sseClients);
   const unsubscribe = store.onChange(broadcast);
@@ -202,7 +206,7 @@ export class SpaceBundles {
     this.shared = { ...shared, lockOthers: (store) => this.lockOthers(store) };
     this.closeAfterMs = closeAfterMs;
     this.open = new Map();
-    this._seen = null;
+    this.reader = new SpaceListReader(this.app, (list) => checkListNumber(list, this.app.db, { mayNote: true }));
     this._tryStart();
     this._timer = setInterval(() => this.look(), lookEveryMs);
     this._timer.unref();
@@ -229,24 +233,9 @@ export class SpaceBundles {
     this._releaseFirst = holdSpace(app.configDir, this.firstCode);
   }
 
-  /** The list, read again only when its file changed. Checking its seal asks the Keychain, which is slow. */
+  /** The list as it is now. */
   list() {
-    const stat = fs.statSync(listPath(this.app.configDir), { bigint: true, throwIfNoEntry: false });
-    const mark = stat && `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
-    // What is wrong may be put right without a change of the file, such as an app key that is back.
-    const isStale = this._seen?.err && Date.now() - this._seen.at >= START_AGAIN_MS;
-    if (!mark || isStale || this._seen?.mark !== mark) {
-      try {
-        const list = requireSpaceList(this.app);
-        checkListNumber(list, this.first.coordinator.researchDb, { mayNote: true });
-        this._seen = { mark, list };
-      } catch (err) {
-        // A Keychain that was locked can be open the next time, with the same file.
-        this._seen = { mark: err.code === 'needs_repair' ? mark : null, err, at: Date.now() };
-      }
-    }
-    if (this._seen.err) throw this._seen.err;
-    return this._seen.list;
+    return this.reader.read();
   }
 
   /** Runs one request in its workspace. Whether the user may have it is checked before anything is opened. */

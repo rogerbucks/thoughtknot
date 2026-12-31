@@ -125,6 +125,9 @@ export const RISKY = {
     `${WEB}note-done.js`,
     `${WEB}note-cards.js`,
     `${WEB}note-read-layouts.js`,
+    // Puts items in boxes, and sets the two fields of a matrix.
+    `${WEB}note-boxes.js`,
+    `${WEB}note-box-sets.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],
