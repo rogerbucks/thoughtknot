@@ -49,7 +49,8 @@ function* versionsOf(db, id) {
 
 /** The file with this mark, which has to be one that this item has or had. */
 export function openVersion(vault, id, mark) {
-  const node = vault.repo.getNode(id);
+  // Also of an item in the bin, because the history shows it.
+  const node = vault.repo.studioDb.db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
   if (node) {
     for (const row of versionsOf(vault.repo.studioDb.db, id)) {
       const rel = originalOf(row);

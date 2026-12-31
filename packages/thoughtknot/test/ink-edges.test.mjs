@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { openEdges } from '../web/ink-edges.js';
+import { drawKeptInk } from '../web/kept-ink.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 /** A page, a box on it with an edge, and an item in the box with a drawing on it. */
 function make({ isLong = false } = {}) {
+  const page = { isLong };
   const doc = makeFakeDoc();
   const [root, slot, el, svg] = ['div', 'div', 'div', 'svg'].map((tag) => doc.createElement(tag));
   root.classList.add('is-root');
@@ -17,21 +19,21 @@ function make({ isLong = false } = {}) {
   slot.append(el);
   el.append(svg);
   const styleOf = (one) => ({
-    overflow: one === el ? 'visible' : 'auto',
+    overflow: one === el || one.classList.contains('is-ink-open') ? 'visible' : 'auto',
     ...{ borderLeftWidth: '1px', borderRightWidth: '1px', paddingInlineEnd: '4px' },
   });
   doc.defaultView = { getComputedStyle: styleOf };
   for (const one of [root, slot, el]) {
     one.ownerDocument = doc;
     // The drawing makes it look as if there is more to scroll to.
-    const high = () => (isLong || svg.style.display !== 'none' ? 300 : 100);
+    const high = () => (page.isLong || svg.style.display !== 'none' ? 300 : 100);
     Object.defineProperties(one, {
       ...{ clientHeight: { value: 100 }, scrollHeight: { get: high }, clientWidth: { value: 188 } },
       ...{ scrollWidth: { value: 188 }, offsetWidth: { value: 200 } },
     });
   }
   const isOpen = () => [root, slot, el].map((one) => one.classList.contains('is-ink-open'));
-  return { slot, isOpen, one: { el, svg }, svg };
+  return { slot, el, isOpen, one: { el, svg }, svg, page };
 }
 
 test('an item with nothing to scroll to lets its drawings go over the edge, and keeps its width', () => {
@@ -46,6 +48,25 @@ test('an item with nothing to scroll to lets its drawings go over the edge, and 
   assert.deepEqual(isOpen(), [false, true, false], 'the first one still goes over it');
   openEdges([{ one, isOver: false }]);
   assert.deepEqual([isOpen()[1], slot.style.paddingInlineEnd], [false, '']);
+});
+
+test('a line over the edge of its item opens it, one inside does not, and it cuts off again once it scrolls', () => {
+  const lines = (x) => [{ id: 'l', points: [[0.1, 0.1], [x, 0.5]], size: { width: 200, height: 100 }, width: 2 }]; // prettier-ignore
+  for (const [x, isOver] of [
+    [0.9, false],
+    [1.2, true],
+  ]) {
+    const { el, svg, isOpen, page } = make();
+    svg.remove();
+    Object.assign(el, { offsetHeight: 100, clientLeft: 0, clientTop: 0 });
+    // The picture is another one here, so what is drawn never looks like more to scroll to.
+    svg.style.display = 'none';
+    drawKeptInk([{ el, w: null, drawings: [{ id: 'd', lines: lines(x), isFree: false }] }]);
+    assert.deepEqual(isOpen(), [false, isOver, false]);
+    page.isLong = true;
+    el.dispatch('load');
+    assert.deepEqual(isOpen(), [false, false, false]);
+  }
 });
 
 test('one that scrolls keeps its edge', () => {

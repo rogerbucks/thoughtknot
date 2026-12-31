@@ -43,6 +43,39 @@
   visibility: hidden;
 }
 
+/* Where a Move takes ink to, and the way it goes. The box of the drawing itself waits meanwhile. */
+.has-tl-goal .tk-ink-box:not(.tk-tl-goal) {
+  visibility: hidden;
+}
+
+.tk-ink-box.tk-tl-goal {
+  border-style: solid;
+}
+
+.tk-tl-way {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 24;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tk-tl-way polyline {
+  fill: none;
+  stroke: var(--tk-brand);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  stroke-linejoin: round;
+}
+
+/* While a way is drawn, the page waits for it. */
+.is-tl-waying .tk-stage2-body {
+  cursor: crosshair;
+  touch-action: none;
+}
+
 /* A drawing that is chosen, where an effect hides it: just enough to find it. */
 .tk-note-screen polyline.is-tl-faint,
 .tk-note-screen polyline.is-tl-faint + .tk-ink-look {
@@ -130,12 +163,18 @@
 
 /* The strip for editing */
 .tk-tl-edit {
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 2px 14px 10px;
   border-bottom: 1px solid var(--tk-border);
+}
+
+.tk-tl-edit > * {
+  flex: none;
 }
 
 .tk-tl-part,
@@ -255,7 +294,9 @@
   --tl-names: 28px;
 
   position: relative;
-  min-height: 0;
+  /* However much there is to set, the times can be seen. */
+  flex: 0 100 auto;
+  min-height: 72px;
   padding-block: 0 8px;
   padding-inline: 0 28px;
   overflow: hidden auto;
@@ -265,6 +306,9 @@
 
 .has-details .tk-tl-rows {
   --tl-names: 190px;
+
+  /* The ruler, and a row under it. */
+  min-height: 124px;
 }
 
 .tk-tl-row-top,
@@ -392,6 +436,21 @@
 
 .tk-tl-effect[aria-pressed='true'] {
   box-shadow: 0 0 0 2px var(--tk-brand);
+}
+
+/* Which part of a bar each effect in it takes. */
+.tk-tl-band {
+  position: absolute;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--tk-brand);
+  pointer-events: none;
+}
+
+.tk-tl-band:nth-of-type(even) {
+  top: 2px;
+  bottom: auto;
 }
 
 .tk-tl-dot {
@@ -764,6 +823,11 @@ html:is([data-tk-big-text], [data-tk-access]) .tk-tl :is(.tk-tl-head > button, .
 html[data-tk-access] .tk-tl-head > .is-main {
   padding-inline: 14px;
   border-radius: 22px;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl-edit {
+  flex: none;
+  overflow: visible;
 }
 
 html:is([data-tk-big-text], [data-tk-access]) .tk-tl-rows {

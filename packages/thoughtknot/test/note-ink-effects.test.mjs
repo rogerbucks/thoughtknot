@@ -5,6 +5,7 @@ import test from 'node:test';
 import { readInkEffect, takesIn } from '../web/ink-effect.js';
 import { showAsKept } from '../web/ink-line.js';
 import { drawingOf, pieceOf, sharpStretches } from '../web/note-ink-effects.js';
+import { draggedTo } from '../web/note-ink-move-box.js';
 import { nameOfEffect } from '../web/note-timeline-fx.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -297,4 +298,193 @@ test('a drawing is in the list to pick from only where the user’s own tools ca
   ctx.userApi = () => null;
   await again();
   assert.deepEqual([names().includes(ink), names().includes('diary')], [false, true]);
+});
+
+test('a Move goes on the lines, ready-made ones have parts to change, and the box where it goes has keys', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  await fx.press('tl-fx-move');
+  await rest(60);
+  fx.tl.halt();
+  const inkOf = (cue) => JSON.parse(cue.props_json).ink;
+  const [cue] = await fx.cues();
+  assert.deepEqual(inkOf(cue), { v: 1, kind: 'move', dx: 120 });
+  const at = () => fx.copies().map((el) => el.parentNode.parentNode.getAttribute('transform'));
+  fx.tl.jump(600);
+  // This drawing is stretched over its item, and the slide is in pixels.
+  assert.deepEqual([at().length, new Set(at()).size, /^matrix\(1 0 0 1 [\d.]+ 0\)$/.test(at()[0])], [2, 1, true]);
+  assert.deepEqual(fx.hidden(), [true, true]);
+  // The box is there while the effect is open, and its keys do what a drag does.
+  const box = fx.all().find((el) => el.classList.contains('tk-tl-goal'));
+  assert.ok(box.hidden);
+  await fx.press(fx.all().find((el) => el.dataset.k?.startsWith('tl-chip-')).dataset.k);
+  assert.ok(!box.hidden);
+  const press = (key) => box.dispatch('keydown', { key });
+  for (const key of ['+', '.', '.']) press(key);
+  await rest(800);
+  assert.deepEqual(inkOf((await fx.cues())[0]), { v: 1, kind: 'move', dx: 120, dy: 0, size: 1.1, turn: 10 });
+  for (const [key, value] of [
+    ['size', '2'],
+    ['pace', 'springy'],
+  ]) {
+    // prettier-ignore
+    const list = fx.byKey(`tl-ink-${key}`);
+    list.value = value;
+    list.onchange();
+    await rest(60);
+  }
+  const now = inkOf((await fx.cues())[0]);
+  assert.deepEqual([now.size, now.pace], [2, 'springy']);
+  // It can go as another line does, and turn along.
+  const way = fx.byKey('tl-ink-way');
+  way.value = fx.lines()[1].dataset.line;
+  way.onchange();
+  await rest(60);
+  await fx.press('tl-way-faces');
+  await rest(60);
+  const along = inkOf((await fx.cues())[0]);
+  assert.deepEqual(
+    [along.path[0], along.path.at(-1)[1], along.faces, along.dx, along.size],
+    [[0, 0], 0, true, undefined, 2],
+  );
+  assert.ok(along.path.at(-1)[0] > 20);
+  fx.byKey('tl-ink-way').value = 'straight';
+  fx.byKey('tl-ink-way').onchange();
+  await rest(60);
+  assert.deepEqual(inkOf((await fx.cues())[0]).path, undefined);
+  // Ready-made: one name, with parts that can be changed one at a time.
+  await fx.press('tl-ready');
+  await fx.press('tl-fx-fly');
+  await rest(60);
+  fx.tl.halt();
+  const chip = fx.all().find((el) => /^Fly away at/.test(el.getAttribute('aria-label') ?? '') && el.dataset.k);
+  await fx.press(chip.dataset.k);
+  const parts = () => fx.all().filter((el) => el.dataset.k?.startsWith('tl-of-'));
+  assert.equal(parts().length, 2);
+  const kinds = new Set();
+  for (const { dataset } of parts()) {
+    await fx.press(dataset.k);
+    kinds.add(Boolean(fx.byKey('tl-ink-dx')));
+  }
+  assert.equal(kinds.size, 2, 'each has its own settings');
+});
+
+test('a drag slides, sizes and turns a Move, also on an item that is turned itself', () => {
+  const goal = { middle: [100, 100], x: [0, 2], y: [-2, 0] };
+  const ink = { dx: 10, dy: 0, size: 1, turn: 350 };
+  const to = (part, start, at, ...more) => draggedTo({ part, ink, goal, start }, at, ...more);
+  // The item is turned a quarter and shows twice as large: down on the screen is to the right on it.
+  const slid = to('slide', [0, 0], [0, 40]);
+  assert.deepEqual([slid.dx, slid.dy + 0], [30, 0]);
+  assert.equal(to('size', [110, 100], [130, 100]).size, 3);
+  assert.equal(to('turn', [100, 90], [109, 99]).turn, 435);
+  assert.ok(Math.abs(to('turn', [100, 90], [109, 99], true).turn - 433.66) < 0.01, 'free with Shift');
+});
+
+test('an effect can start after another one, and goes along with it until it is moved itself', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  await fx.press('tl-fx-draw');
+  await rest(60);
+  fx.tl.halt();
+  assert.equal(fx.byKey('tl-ink-starts'), undefined);
+  fx.tl.jump(5000);
+  await fx.press('tl-fx-restyle');
+  await rest(60);
+  fx.tl.halt();
+  const both = async () => {
+    const all = (await fx.cues()).map((one) => ({ ...one, ink: JSON.parse(one.props_json).ink }));
+    return [all.find((one) => one.ink.kind === 'on'), all.find((one) => one.ink.kind === 'style')];
+  };
+  fx.tl.pick({ kind: 'cue', id: (await both())[1].id });
+  const list = fx.byKey('tl-ink-starts');
+  list.value = 'after';
+  list.onchange();
+  await rest(60);
+  let [on, style] = await both();
+  assert.deepEqual([style.at_ms, style.ink.follows], [on.at_ms + on.duration_ms, { id: on.id, how: 'after' }]);
+  assert.ok(fx.byKey('tl-ink-which'));
+  fx.tl.pick({ kind: 'cue', id: on.id });
+  assert.equal(fx.byKey('tl-ink-starts'), undefined, 'not after one that follows it');
+  await fx.press('tl-longer');
+  await rest(60);
+  const long = on.duration_ms;
+  [on, style] = await both();
+  assert.ok(on.duration_ms > long);
+  assert.equal(style.at_ms, on.at_ms + on.duration_ms);
+  await fx.pressKey('z');
+  await rest(60);
+  assert.deepEqual(
+    (await both()).map((one) => one.at_ms + one.duration_ms * (one.ink.kind === 'on')),
+    [long, long],
+  );
+  fx.tl.pick({ kind: 'cue', id: style.id });
+  await fx.press('tl-cue-later');
+  await rest(60);
+  assert.equal((await both())[1].ink.follows, undefined);
+  assert.equal(fx.byKey('tl-ink-starts').value, 'time');
+});
+
+test('effects share a bar: one is put in, all go together, and they are split apart again', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  await fx.press('tl-fx-move');
+  await rest(60);
+  fx.tl.halt();
+  fx.tl.pick({ kind: 'cue', id: (await fx.cues())[0].id });
+  await fx.press('tl-put-on');
+  await rest(60);
+  const names = async () => (await fx.cues()).map((one) => JSON.parse(one.props_json).fx);
+  assert.equal(new Set((await names()).map(({ id }) => id)).size, 1);
+  assert.ok(fx.byKey('tl-ink-edge'), 'the new one is chosen');
+  assert.ok(fx.byKey('tl-of-1'));
+  await fx.press('tl-bar-split');
+  await rest(60);
+  assert.equal(new Set((await names()).map(({ id }) => id)).size, 2);
+  const join = fx.all().find((el) => el.dataset.k?.startsWith('tl-join-'));
+  await fx.press(join.dataset.k);
+  await rest(60);
+  assert.equal(new Set((await names()).map(({ id }) => id)).size, 1);
+  await fx.press('tl-bar-only');
+  await rest(60);
+  assert.deepEqual((await names()).map(({ name }) => name), ['draw']); // prettier-ignore
+  await fx.pressKey('z');
+  await rest(60);
+  assert.equal((await names()).length, 2);
+});
+
+test('ink changes into a ready shape or into other lines, which are not drawn twice', async (t) => {
+  const fx = await open(t);
+  fx.byKey('tl-pick').value = fx.lines()[0].dataset.drawing;
+  fx.byKey('tl-pick').onchange();
+  await rest(60);
+  await fx.press('tl-line-1');
+  await fx.press('tl-fx-morph');
+  await rest(60);
+  const inkOf = async () => JSON.parse((await fx.cues())[0].props_json).ink;
+  assert.deepEqual([(await inkOf()).kind, (await inkOf()).shape], ['morph', 'circle']);
+  fx.tl.jump(700);
+  assert.deepEqual([fx.copies().length, fx.copies()[0].getAttribute('points').split(' ').length], [1, 97]);
+  await fx.press(fx.all().find((el) => el.dataset.k?.startsWith('tl-chip-')).dataset.k);
+  const list = fx.byKey('tl-ink-shape');
+  list.value = 'lines';
+  list.onchange();
+  await rest(60);
+  // Nothing is chosen yet, so nothing changes.
+  fx.tl.jump(700);
+  assert.equal(fx.copies().length, 0);
+  assert.equal(fx.byKey('tl-into-1'), undefined, 'not into itself');
+  await fx.press('tl-into-2');
+  await rest(60);
+  assert.deepEqual([...fx.tl.data.parts.values()].map(({ lines }) => lines.length), [1, 1]); // prettier-ignore
+  assert.ok(fx.tl.data.parts.has((await inkOf()).to));
+  fx.tl.jump(5000);
+  const its = () => fx.lines().map((line) => JSON.parse(fx.tl.ink.shown.get(line).key));
+  assert.deepEqual([its()[0].stretches.length, its()[1].pieces.length], [1, 0]);
+  await fx.press('tl-ink-here');
+  await rest(60);
+  assert.equal((await inkOf()).here, true);
+  await fx.press('tl-into-2');
+  await rest(60);
+  assert.equal((await inkOf()).to, undefined);
 });

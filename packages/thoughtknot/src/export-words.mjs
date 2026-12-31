@@ -9,7 +9,7 @@ import { isPlainObject } from './schema.mjs';
 /** What the app keeps about an item, which is not something that the user wrote. */
 const ABOUT = new Set(
   (
-    'id rev name title topic kind role status trust_status tags representations ending mime size blocks source rev_id ' +
+    'id rev name title topic kind role status trust_status tags representations ending mime size mark blocks source rev_id ' +
     'default_layout default_chrome nesting_style source_query query_grammar created_at updated_at createdAt updatedAt ' +
     'filename sha256 itemId'
   ).split(' '),

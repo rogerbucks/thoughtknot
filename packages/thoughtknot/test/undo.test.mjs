@@ -524,6 +524,20 @@ test('each Undo of a second deletion and its Put back leads to the places from b
   }
 });
 
+test('an item that is put in while the note is back leaves the order of the others alone', async (t) => {
+  const fx = start(t);
+  await fx.mac.del('/nodes/jobs');
+  const place = (id) => listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === id);
+  await fx.mac.patch(`/placements/${place('seeds').id}`, place('seeds').rev, { order_idx: -1 });
+  assert.deepEqual(fx.inside('garden'), ['seeds', 'gate', 'diary']);
+  await fx.mac.post('/bin/put-back', { id: 'jobs' });
+  await fx.phone.post('/placements', { parent_id: 'jobs', child_id: 'shed', order_idx: 9 });
+  const { seen, status } = await fx.mac.go('undo');
+  assert.equal(status, 'changed', 'it asks first, because the other device added something');
+  await fx.mac.go('undo', { pick: 'earlier', seen });
+  assert.deepEqual(fx.inside('garden').filter((id) => id !== 'shed'), ['seeds', 'gate', 'diary']); // prettier-ignore
+});
+
 test('a move after two nested deletions is there again when both are done again', async (t) => {
   const fx = start(t);
   await fx.mac.post('/placements', { parent_id: 'jobs', child_id: 'shed' });
@@ -792,7 +806,7 @@ test('a line that was rubbed out and brought back is part of its drawing, and on
 });
 
 /** Two windows on the settings of one note. The first one zooms, which makes the row that holds all the settings. */
-async function zoomFirst(t, owner_id = 'app:options') {
+async function zoomFirst(t, owner_id = 'app:options', first = { zoom: { wide: 2 } }) {
   const fx = start(t);
   const rows = () => fx.db.db.prepare('SELECT * FROM view_overrides WHERE deleted_at IS NULL').all();
   const options = () => rows().map((row) => JSON.parse(row.deltas_json));
@@ -806,7 +820,7 @@ async function zoomFirst(t, owner_id = 'app:options') {
     const deltas_json = { ...JSON.parse(row.deltas_json), ...set };
     return who.patch(`/view-overrides/${row.id}`, row.rev, { deltas_json });
   };
-  await make(fx.mac, { zoom: { wide: 2 } });
+  await make(fx.mac, first);
   return { fx, options, make, change };
 }
 const byName = [{ field: 'name' }];
@@ -863,6 +877,33 @@ for (const owner of ['app:options', 'app:timeline']) {
   });
 }
 
+test('settings with parts keep what each window chose, and one choice is never split (#3464)', async (t) => {
+  const mine = {
+    widths: { a: 100 },
+    links: { isOff: true },
+    measures: { hill: 'a' },
+    group: { field: 'a', part: 'year' },
+  };
+  const theirs = { widths: { b: 200 }, links: { unwanted: ['x'] }, measures: { items: ['x'] }, group: { field: 'b' } };
+  const { fx, options, make } = await zoomFirst(t, 'app:options', mine);
+  await fx.mac.go('undo');
+  await make(fx.phone, theirs);
+  assert.equal((await fx.mac.go('redo')).status, 'done');
+  const both = {
+    widths: { a: 100, b: 200 },
+    links: { isOff: true, unwanted: ['x'] },
+    measures: { hill: 'a', items: ['x'] },
+  };
+  assert.deepEqual(options(), [{ v: 1, ...both, group: { field: 'b' } }]);
+});
+
+test('undo of a first width leaves the widths that another window set since (#3464)', async (t) => {
+  const { fx, options, change } = await zoomFirst(t, 'app:options', { widths: { a: 100 } });
+  await change(fx.phone, { widths: { a: 100, b: 200 } });
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.deepEqual(options(), [{ v: 1, widths: { b: 200 } }]);
+});
+
 test('settings that were taken off go again with redo, also what was set in between (#3464)', async (t) => {
   const { fx, options, change } = await zoomFirst(t, 'app:timeline');
   const [{ id }] = fx.db.db.prepare('SELECT id FROM view_overrides').all();
@@ -871,4 +912,31 @@ test('settings that were taken off go again with redo, also what was set in betw
   await change(fx.phone, { starts: 'press' });
   await fx.mac.go('redo');
   assert.deepEqual(options(), []);
+});
+
+test('a grouping is one choice, so one that was changed since is asked about, and not split (#3464)', async (t) => {
+  const grouped = start(t);
+  const rows = () => grouped.db.db.prepare('SELECT * FROM view_overrides WHERE deleted_at IS NULL').all();
+  await grouped.mac.post('/view-overrides', {
+    ...{ target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved' },
+    deltas_json: { v: 1, group: { field: 'due', part: null }, lanes: null },
+  });
+  const [row] = rows();
+  const deltas_json = { v: 1, group: { field: 'due', part: 'week' }, lanes: null };
+  await grouped.phone.patch(`/view-overrides/${row.id}`, row.rev, { deltas_json });
+  assert.equal((await grouped.mac.go('undo')).status, 'changed');
+  assert.deepEqual(JSON.parse(rows()[0].deltas_json).group, { field: 'due', part: 'week' });
+  await grouped.phone.go('undo');
+  assert.equal((await grouped.mac.go('undo')).status, 'done');
+  assert.deepEqual(rows(), [], 'a setting that says nothing does not keep the row');
+});
+
+test('of two rows of settings, the one that was written last wins when it comes back (#3464)', async (t) => {
+  const { fx, options, make } = await zoomFirst(t, 'app:timeline');
+  await make(fx.mac, { zoom: { wide: 5 } });
+  const newest = fx.db.db.prepare('SELECT id FROM view_overrides ORDER BY rowid DESC LIMIT 1').get();
+  await fx.mac.del(`/view-overrides/${newest.id}`);
+  assert.deepEqual(options(), [{ v: 1, zoom: { wide: 2 } }]);
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.deepEqual(options(), [{ v: 1, zoom: { wide: 5 } }]);
 });

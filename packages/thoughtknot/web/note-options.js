@@ -341,8 +341,8 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const fixed = days ? { field: days, part: null } : ownGroups(layout, optionsOf(ctx, id), ctx.local.fields, nodes);
   const isPlain = sort.length + filter.rules.length + colours.length === 0 && !group;
   if (isPlain && !isBoard && !hasDone && !fixed) return places;
-  const isByRule = sort.length > 0 && !(days && sort[0].field !== days.id);
-  const own = isByRule ? inOrder(ctx, id, places, nodesById) : days ? byDay(places, nodesById, days) : places;
+  // By date, a sort says the order within each month.
+  const own = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : days ? byDay(places, nodesById, days) : places;
   const sorted = hasDone ? doneLast(ctx, own, nodesById) : own;
   // A canvas draws its items in no other order than by their places. It can still say which one they are read in.
   const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;

@@ -81,6 +81,12 @@ const changed =
   ({ linked }) => ({ linked: { ...linked, ...change } });
 const fits = (ctx, id, change) => setOptions(ctx, id, changed(change));
 
+/** Shows so many steps. An item further out that was gone to no longer stays in sight for that. */
+function goFar(ctx, id, far) {
+  ctx.local.newItems.clear();
+  void fits(ctx, id, { far });
+}
+
 /** What sits above the branches of an item: what is in the middle, how far they go, and whether the rest shows. */
 function barFor(ctx, note, { middle, apart, far }) {
   const { doc } = ctx;
@@ -94,7 +100,7 @@ function barFor(ctx, note, { middle, apart, far }) {
   if (middle) {
     button('mind-note', say('noteMiddle'), () => void fits(ctx, note.id, { centre: null }));
     for (const steps of FAR) {
-      const el = button(`mind-far-${steps}`, say(`far${steps}`), () => void fits(ctx, note.id, { far: steps }));
+      const el = button(`mind-far-${steps}`, say(`far${steps}`), () => goFar(ctx, note.id, steps));
       el.setAttribute('aria-pressed', String(steps === far));
     }
   }
@@ -357,7 +363,7 @@ export function linkWays(ctx, body, note, mode) {
       seg.setAttribute('role', 'group');
       seg.setAttribute('aria-label', say('far'));
       for (const steps of FAR)
-        seg.append(row({ key: `mind-far-${steps}`, label: say(`far${steps}`), checked: steps === far, run: set({ far: steps }) })); // prettier-ignore
+        seg.append(row({ key: `mind-far-${steps}`, label: say(`far${steps}`), checked: steps === far, run: () => goFar(ctx, note.id, steps) })); // prettier-ignore
       body.append(menuHeading(doc, say('far')), seg);
     }
     if (isNote) return;

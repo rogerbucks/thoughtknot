@@ -16,6 +16,7 @@ import {
   nameOfEffect,
   paceNames,
 } from './note-timeline-fx.js';
+import { renderInkBar } from './note-ink-bar.js';
 import { renderInkEffect } from './note-ink-effect-edit.js';
 import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
 import { moveCues, moveMoment } from './note-timeline-drag.js';
@@ -67,6 +68,8 @@ const say = wordsFor('noteTimelineEdit', {
   everyEffectTaken: 'Every effect of "{title}" taken off.',
   takeOffEvery: 'Take off every effect of this item',
   clearAll: 'Clear all',
+  ready: 'Ready-made',
+  readyLong: 'Show ready-made effects for ink',
 });
 
 const NUDGE = 100;
@@ -346,12 +349,21 @@ function renderItem(ctx, tl, item) {
   ask.className = 'tk-tl-ask';
   const buttons = mk(doc, 'div', 'tk-tl-choices');
   const hasInk = countLines(ctx, item.id) > 0;
-  for (const [name, { needsInk }] of Object.entries(EFFECTS)) {
-    if (needsInk ? !hasInk : item.isInk) continue;
+  const ready = mk(doc, 'div', 'tk-tl-choices');
+  for (const [name, effect] of Object.entries(EFFECTS)) {
+    if (effect.needsInk ? !hasInk : item.isInk) continue;
     const run = () => void addEffect(ctx, tl, item, name);
-    buttons.append(
+    (effect.isReady ? ready : buttons).append(
       barButton(doc, { key: `tl-fx-${name}`, label: effectName(name), text: effectName(name), cls: 'tk-tl-fx', run }),
     );
+  }
+  if (hasInk) {
+    const run = () => {
+      tl.isReady = !tl.isReady;
+      tl.redraw();
+    };
+    const words = { label: say('readyLong'), text: say('ready') };
+    buttons.append(barButton(doc, { key: 'tl-ready', ...words, pressed: Boolean(tl.isReady), run }));
   }
   const fine = () => {
     tl.isFine = !tl.isFine;
@@ -362,7 +374,13 @@ function renderItem(ctx, tl, item) {
   const tune = { key: 'tl-fine', label, text: say('fineTune'), iconName: 'options', pressed: tl.isFine, run: fine };
   if (!item.isInk) buttons.append(barButton(doc, tune));
   const lines = item.isInk && renderLines(ctx, item.id);
-  const parts = [row(doc, ask, buttons), ...(lines ? [row(doc, lines)] : []), ...renderInnerChoice(ctx, tl, item)];
+  const more = hasInk && tl.isReady ? [row(doc, ready)] : [];
+  const parts = [
+    row(doc, ask, buttons),
+    ...more,
+    ...(lines ? [row(doc, lines)] : []),
+    ...renderInnerChoice(ctx, tl, item),
+  ];
   if (tl.isFine && !item.isInk) parts.push(renderFine(ctx, tl, item));
   if (own.length > 0) {
     const chips = mk(doc, 'div', 'tk-tl-choices');
@@ -381,8 +399,13 @@ function renderItem(ctx, tl, item) {
   }
   for (const effect of own) {
     const cue = effect.cues.find((c) => c.id === tl.picked?.id);
+    const [what, tools] = cue?.props.ink ? renderInkBar(ctx, tl, effect, cue) : [];
+    // With one effect in it there is nothing to choose, so its settings come first.
+    const isSeveral = effect.cues.length > 1;
+    if (what && isSeveral) parts.push(what);
     if (cue) parts.push(renderCue(ctx, tl, effect, cue));
     if (cue?.props.ink) parts.push(renderInkEffect(ctx, tl, cue));
+    if (what) parts.push(...(isSeveral ? [tools] : [what, tools]));
   }
   return parts;
 }
