@@ -38,7 +38,11 @@ function whoComesBack(list) {
   const first = list.spaces.find((one) => one.first);
   const has = (one) =>
     one.isOn && first?.state === 'ready' && one.spaces.includes(first.code) && first.levels.includes(one.level);
-  return Object.keys(WHO).filter((kind) => !list.connections.some((one) => one.kind === kind && has(one)));
+  // There can be more than one plugin. One that still has it says nothing about the others.
+  return Object.keys(WHO).filter((kind) => {
+    const all = list.connections.filter((one) => one.kind === kind);
+    return !all.length || !all.every(has);
+  });
 }
 
 /**

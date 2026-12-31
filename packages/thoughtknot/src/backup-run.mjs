@@ -28,11 +28,20 @@ export function whyNoPrivateCopy(vaultRoot) {
   const dbPath = path.join(vaultRoot, 'private.sqlite');
   const wal = fs.statSync(`${dbPath}-wal`, { throwIfNoEntry: false });
   if (fs.existsSync(dbPath) && wal?.size > 0) {
-    return { skipped: true, reason: 'private.sqlite has active WAL (unlocked); lock cleanly before backup' };
+    return {
+      skipped: true,
+      notCopied: true,
+      reason: 'private.sqlite has active WAL (unlocked); lock cleanly before backup',
+    };
   }
   // Something that stopped half-way in a save.
   if (fs.existsSync(dbPath) && fs.statSync(`${dbPath}-journal`, { throwIfNoEntry: false })?.size > 0) {
-    return { skipped: true, reason: 'private.sqlite was not closed cleanly; unlock and lock it once' };
+    return {
+      skipped: true,
+      notCopied: true,
+      notClosed: true,
+      reason: 'private.sqlite was not closed cleanly; unlock and lock it once',
+    };
   }
   // A copy without the key can't be opened, and it would push out the older ones that can.
   if (isPrivateKeyMissing(vaultRoot)) {
@@ -55,7 +64,7 @@ export function copyWhileLocked(vaultRoot, copy) {
   const dir = copy();
   if (markOf() === before && !whyNoPrivateCopy(vaultRoot)) return null;
   fs.rmSync(dir, { recursive: true, force: true });
-  return { skipped: true, reason: 'the private notes were unlocked while they were copied' };
+  return { skipped: true, notCopied: true, reason: 'the private notes were unlocked while they were copied' };
 }
 
 const sizesOf = (manifest) => ({
