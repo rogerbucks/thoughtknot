@@ -31,16 +31,21 @@ const TICKS = [1, 2, 7, 14, 28, 91, 182, 365, 730, 1825, 3650, 18_250];
 const words = (day) => region().day(dateOf(day));
 const spoken = (from, to) => (from === to ? words(from) : say('from', { from: words(from), to: words(to) }));
 
-/** What a timeline plays on dates, in place of its effects, moments and sounds. Any other timeline stays as it is. */
-export function onDates(ctx, id, data) {
+/**
+ * What a timeline plays on dates, in place of its effects, moments and sounds. Any other timeline stays as it is. `inner`
+ * is what runs inside the note: the days of a note that keeps in step belong to the plan too.
+ */
+export function onDates(ctx, id, data, inner = []) {
   if (data?.unit !== 'date') return data;
   const { field, items: found } = datedItems(ctx, id);
   const items = found.sort((a, b) => a.start - b.start);
-  const first = items[0]?.start ?? 0;
-  const count = items.reduce((most, { start, days }) => Math.max(most, start + days - first), 0);
+  const along = inner.flatMap((one) => (one.how === 'follow' && one.data.days) || []);
+  const all = [...items, ...along.flatMap((days) => days.items)].sort((a, b) => a.start - b.start);
+  const first = all[0]?.start ?? 0;
+  const count = all.reduce((most, { start, days }) => Math.max(most, start + days - first), 0);
   const perDay = Math.round(Math.min(LONGEST, Math.max(SHORTEST, WHOLE / Math.max(1, count))));
   const starts = new Map();
-  for (const { node, start } of items) if (!starts.has(start)) starts.set(start, node.id);
+  for (const { node, start } of all) if (!starts.has(start)) starts.set(start, node.id);
   const moments = [...starts].map(([day, see]) => ({
     id: `day-${day}`,
     at: (day - first) * perDay,
@@ -53,7 +58,7 @@ export function onDates(ctx, id, data) {
     cues: [],
     sounds: [],
     moments,
-    days: { name: field?.name ?? '', items, first, count, perDay, hasOwn },
+    days: { name: field?.name || along[0]?.name || '', items, first, count, perDay, hasOwn },
   };
 }
 

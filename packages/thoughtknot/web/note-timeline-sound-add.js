@@ -28,6 +28,9 @@ const BITS = 64_000;
 const MOST_MS = 60 * 60_000;
 const MOST_BYTES = 45 * 1024 * 1024;
 
+/** Some regions write a date with slashes, and the name of a file begins after its last one. */
+export const voiceName = (date) => say('name', { when: region().moment(date) }).replace(/[\\/]/g, '-');
+
 /** What the button says while it records. */
 export const lasts = (recording) => say('recording', { time: clock(recording.lasts()) });
 
@@ -142,9 +145,7 @@ export async function recordVoice(ctx, tl, add) {
     redraw();
     if (!isKept || parts.length === 0) return void ctx.setStatus(say('stopped'));
     const type = (recorder.mimeType || 'audio/webm').split(';')[0];
-    // Some regions write a date with slashes, and a file name ends at its last one.
-    const name = say('name', { when: region().moment(new Date()) }).replace(/[\\/]/g, '-');
-    const file = new win.File(parts, `${name}.${type.split('/')[1]}`, { type });
+    const file = new win.File(parts, `${voiceName(new Date())}.${type.split('/')[1]}`, { type });
     await keepFiles(ctx, [file], place, add);
   };
   const end = (keep) => {

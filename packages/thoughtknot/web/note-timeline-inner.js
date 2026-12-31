@@ -138,6 +138,9 @@ export function createInner(ctx, tl, makeSounds) {
     const run = runOf(id);
     const { player, data } = run;
     clearTimeout(run.goesBack);
+    // Two notes that are heard at once can't be followed.
+    for (const [other, { player: its }] of runs)
+      if (other !== id && (its.playing || isHeard(runs.get(other)))) hold(other);
     if (run.isTail) {
       // Only its sound was still running on.
       run.isTail = false;

@@ -275,7 +275,7 @@ function drawSounds(ctx, tl) {
 }
 
 /** What is heard: the sounds of the timeline itself, or without any those of the first note inside that keeps in step. */
-function heardIn(data) {
+export function heardIn(data) {
   if (!data) return [];
   if (data.sounds.length > 0) return data.sounds;
   const one = data.inner?.find(({ how, data: its }) => how === 'follow' && its.sounds.length > 0);

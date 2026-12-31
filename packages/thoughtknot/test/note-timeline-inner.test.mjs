@@ -261,3 +261,20 @@ test('two notes at one time each have their turn, and one that leaves the page e
   inner.show(both.slice(0, 1));
   assert.deepEqual([inner.turn, inner.takeTurn(0)], [null, false]);
 });
+
+test('pressing Play on one note inside pauses the other', () => {
+  const sounds = { playing: () => [], hush() {}, follow() {}, prime() {}, hold() {}, show() {} };
+  const ctx = { ui: { treeHost: {} }, local: { timelines: [], triedTimelines: new Map() } };
+  const tl = { player: {}, paint() {}, redraw() {}, isCalm: () => false, afterTurn() {} };
+  const players = [];
+  const inner = createInner(ctx, tl, ({ player }) => (players.push(player), sounds));
+  const data = { unit: 'sec', moments: [], cues: [{ at_ms: 0, duration_ms: 5000 }], sounds: [] };
+  inner.show(['a', 'b'].map((id, at) => ({ id, how: 'turn', at: at * 100, long: 5000, title: id, data })));
+  inner.takeTurn(0);
+  inner.takeTurn(100);
+  assert.deepEqual(
+    players.map((one) => one.playing),
+    [false, true],
+  );
+  inner.stop();
+});

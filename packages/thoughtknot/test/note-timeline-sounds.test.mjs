@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { capture } from '../web/note-files.js';
 import { timelineOf } from '../web/note-timeline-data.js';
-import { addSound } from '../web/note-timeline-sounds.js';
-import { recordVoice } from '../web/note-timeline-sound-add.js';
+import { addSound, heardIn } from '../web/note-timeline-sounds.js';
+import { recordVoice, voiceName } from '../web/note-timeline-sound-add.js';
+import { useRegion } from '../web/region.js';
 import { buildCapturePlan, extractCaptureItems } from '../web/uxin-capture-and-tabs.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -170,6 +171,21 @@ test('a sound that takes a while to open is not put on the timeline of another n
   await adding;
   tl.noteId = noteId;
   assert.equal(sounds().length, 0);
+});
+
+test('a recording keeps its whole name where dates have slashes', (t) => {
+  t.after(() => useRegion());
+  useRegion({ language: 'ja-JP' });
+  assert.match(voiceName(new Date(2026, 11, 31, 14)), /^My voice, 2026-12-31/);
+});
+
+test('without sounds of its own a timeline plays those of the note in step with it, from when that one begins', () => {
+  const sound = { id: 'a', at: 100 };
+  const inner = (how) => [{ how, at: 500, data: { sounds: [sound] } }];
+  assert.deepEqual(heardIn({ sounds: [], inner: inner('follow') }), [{ id: 'a', at: 600 }]);
+  assert.deepEqual(heardIn({ sounds: [], inner: inner('press') }), []);
+  assert.deepEqual(heardIn({ sounds: [{ id: 'b', at: 0 }], inner: inner('follow') }), [{ id: 'b', at: 0 }]);
+  assert.deepEqual(heardIn(null), []);
 });
 
 test('a file that this browser can’t play stays in the note, and is not put on the timeline', async (t) => {

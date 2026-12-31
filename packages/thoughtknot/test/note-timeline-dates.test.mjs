@@ -129,3 +129,17 @@ test('presenting rests on each day on which something starts', async (t) => {
     ],
   );
 });
+
+test('the days of a note that keeps in step belong to the plan', () => {
+  const data = { unit: 'date', cues: [], sounds: [], moments: [] };
+  const ctx = { ui: {}, local: { nodes: [], placements: [], fields: [], datesIn: new Map() } };
+  const days = { name: 'Sow on', items: [{ node: { id: 'peas' }, start: 20, days: 3 }] };
+  const plan = (how) => onDates(ctx, 'garden', data, [{ how, data: { days } }]);
+  const { first, count, name, items } = plan('follow').days;
+  assert.deepEqual([first, count, name, items.length], [20, 3, 'Sow on', 0]);
+  assert.deepEqual(
+    plan('follow').moments.map((m) => m.see),
+    ['peas'],
+  );
+  assert.equal(plan('press').days.count, 0);
+});

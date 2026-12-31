@@ -318,7 +318,7 @@ export function showTimeline(ctx, note, canHold) {
   }
   const wasOnDates = Boolean(tl.data?.days);
   const inner = tl.data?.inner ?? [];
-  tl.data = note._virtual || !canHold ? null : onDates(ctx, note.id, timelineOf(ctx, note.id));
+  tl.data = note._virtual || !canHold ? null : onDates(ctx, note.id, timelineOf(ctx, note.id), inner);
   // The notes inside are read once the items are drawn. Until then they are as they were.
   if (tl.data) tl.data.inner = inner;
   // A time on dates is a day, so it says nothing about seconds.
@@ -343,7 +343,7 @@ export function afterItems(ctx) {
   tl.shown.clear();
   const inner = readInner(ctx, tl.data);
   if (tl.data) {
-    tl.data.inner = inner;
+    tl.data = { ...onDates(ctx, tl.noteId, timelineOf(ctx, tl.noteId), inner), inner };
     tl.player.lengthMs = spanOf(tl.data);
     tl.sounds.show(tl.data);
   }
