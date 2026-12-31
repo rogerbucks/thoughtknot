@@ -47,7 +47,7 @@ async function open(t) {
     assert.equal(asked.status, 'confirm_required');
     store.resolveConfirm(asked.confirmId, 'confirm', { expectedDigest: asked.proposedDigest });
   };
-  return { confirm, titleOf, tick, fold, save, cite, waiting, byAi };
+  return { app, confirm, titleOf, tick, fold, save, cite, waiting, byAi };
 }
 
 const DECISIONS = {
@@ -114,4 +114,40 @@ test('a change by a job of the app is no decision, and a citation that was confi
   assert.ok(!waiting().includes('first-page'));
   save('relations', 'first', { quote: 'Other words' }, byAi);
   assert.ok(waiting().includes('first-page'));
+});
+
+test('what the user links with Link citation is theirs, in the browser and in the window of the app', async (t) => {
+  const { app, save, waiting, byAi } = await open(t);
+  save('items', 'note', DECISIONS.accepted);
+  const cited = { targetCollection: 'items', targetId: 'note' };
+  const post = async (at, body) => {
+    const headers = { 'content-type': 'application/json' };
+    assert.ok((await app.ask(at, { method: 'POST', headers, body: JSON.stringify(body) })).ok);
+  };
+  for (const id of ['page', 'book']) save('sources', id, { title: id }, byAi);
+  await post('/api/thoughtknot/rpc', {
+    name: 'thoughtknot_cite_reference',
+    arguments: { ...cited, referenceId: 'page' },
+  });
+  await post('/api/zones/research/references/cite', { ...cited, referenceId: 'book' });
+  assert.deepEqual(waiting(), ['book', 'page'], 'only the sources that an assistant found');
+});
+
+test('on the user’s own note a citation waits until they look at it, also when they trust the note', async (t) => {
+  const { save, cite, waiting } = await open(t);
+  save('items', 'own', { name: 'Mine' });
+  cite('third', 'own');
+  assert.deepEqual(waiting(), ['note', 'third', 'third-page']);
+  save('items', 'own', DECISIONS.accepted);
+  assert.deepEqual(waiting(), ['note', 'third', 'third-page']);
+});
+
+test('a note that something else trusted, or an older vault, does not fill Review with old citations', async (t) => {
+  const { app, save, cite, waiting } = await open(t);
+  save('items', 'note', { trust_status: 'working', status: 'working' }, { source: 'watcher_artefact' });
+  assert.deepEqual(waiting(), []);
+  cite('second');
+  assert.deepEqual(waiting(), ['second', 'second-page']);
+  app.srv.coordinator.researchDb.db.prepare("DELETE FROM revisions WHERE record_id IN ('first', 'note')").run();
+  assert.deepEqual(waiting(), ['second', 'second-page'], 'only what the log says came later');
 });

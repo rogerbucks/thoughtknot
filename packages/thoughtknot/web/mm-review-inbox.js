@@ -1205,6 +1205,7 @@
   /** What is cited on a note shows with it while the note waits. After that, only what the user has not seen shows. */
   function indexParentsAndCitations(resolved, nowMs) {
     const parents = new Map();
+    const ownNotes = new Set();
     const names = new Map();
     const isWaiting = (col, rec) =>
       isNeedsCheck(rec) &&
@@ -1216,6 +1217,7 @@
       for (const rec of list) {
         if (!rec || !rec.id) continue;
         parents.set(`${col}/${rec.id}`, isWaiting(col, rec));
+        if (col === 'items' && rec.is_own_note) ownNotes.add(`${col}/${rec.id}`);
         names.set(`${col}/${rec.id}`, clampTitleText(titleFor(col, rec), 44));
       }
     }
@@ -1233,13 +1235,15 @@
       if (!isCitationEdge(rel)) continue;
       const fromKey = String(rel.from || '');
       const toKey = String(rel.to || '');
-      if (!parents.has(fromKey) || !(parents.get(fromKey) || rel.seen_by_user)) continue;
+      // The user's own note never waited, so nothing cited on it was counted when they decided about it.
+      const seen = ownNotes.has(fromKey) && rel.seen_by_user !== 'made' ? null : rel.seen_by_user;
+      if (!parents.has(fromKey) || !(parents.get(fromKey) || seen)) continue;
       foldedEdgeIds.add(rel.id);
       foldedEdgeCount += 1;
       if (!foldedEdgesByParent[fromKey]) foldedEdgesByParent[fromKey] = [];
       foldedEdgesByParent[fromKey].push(rel);
       // A source that the user only linked to can still be one that they never looked at.
-      const isSeen = parents.get(fromKey) || rel.seen_by_user === 'decided';
+      const isSeen = parents.get(fromKey) || seen === 'decided';
       if (isSeen && toKey.startsWith('sources/')) foldedSourceIds.add(toKey.slice('sources/'.length));
     }
     return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount, citationTitle };

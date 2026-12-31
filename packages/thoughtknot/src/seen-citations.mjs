@@ -9,6 +9,9 @@ import { WRITTEN_BY_USER } from './who-writes.mjs';
  */
 const BY_USER = `(${WRITTEN_BY_USER} OR (r.actor_kind = 'human' AND r.source = 'host' AND r.op = 'update'
   AND r.trust_status = 'official' AND instr(r.diff_json, '"path":"/trust_status"') > 0))`;
+/** Link citation has doors of its own. An assistant that uses them is logged as one, and a watcher has another name. */
+const CITED_BY_USER = `(${BY_USER} OR (r.actor_kind = 'human'
+  AND r.source IN ('reference_cite', 'http_reference_cite')))`;
 
 const parse = (raw) => {
   try {
@@ -18,46 +21,53 @@ const parse = (raw) => {
   }
 };
 
-/** Whether a change is the user's decision about a note: how far they trust it, or what Review keeps for it. */
-export function isDecision(diff) {
+const partsOf = (diff) => {
   const parts = parse(diff);
-  if (!Array.isArray(parts)) return false;
-  const reviewIn = (words) => JSON.stringify(parse(words)?.properties?.review ?? null);
-  return parts.some(({ path, before, after }) => {
-    if (path === '/trust_status') return after !== 'not checked';
-    return path === '/content_json' && reviewIn(before) !== reviewIn(after);
-  });
-}
+  return Array.isArray(parts) ? parts : [];
+};
+const isTrusted = (diff) =>
+  partsOf(diff).some(({ path, after }) => path === '/trust_status' && after !== 'not checked');
+const reviewIn = (words) => JSON.stringify(parse(words)?.properties?.review ?? null);
 
-/** Tells of the row of a citation whether the user has seen it: `'made'` by them, `'decided'` on its note since, or null. */
+/** Whether a change says how far a note is trusted, or what Review keeps for it. */
+export const isDecision = (diff) =>
+  isTrusted(diff) ||
+  partsOf(diff).some(({ path, before, after }) => path === '/content_json' && reviewIn(before) !== reviewIn(after));
+
+/**
+ * Tells of the row of a citation whether the user has seen it: `'made'` by them, `'decided'` when its note stopped waiting
+ * since, or null. When the user never decided about the note, it counts from when anything else, such as a rule, trusted
+ * it. So a note that was trusted long ago does not bring all of its sources to Review at once.
+ */
 export function seenCitations(db) {
-  const lastByOthers = db
-    .prepare(`SELECT MAX(rev_id) FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = ? AND NOT ${BY_USER}`)
-    .pluck();
-  const isMade = db
-    .prepare("SELECT 1 FROM revisions WHERE table_name = 'edges' AND record_id = ? AND op = 'insert'")
-    .pluck();
-  const byUser = db.prepare(
-    `SELECT r.rev_id, r.diff_json FROM revisions r WHERE r.table_name = 'nodes' AND r.record_id = ?
-       AND r.op = 'update' AND ${BY_USER} ORDER BY r.rev_id DESC`,
+  const history = db.prepare(
+    `SELECT MAX(CASE WHEN NOT ${CITED_BY_USER} THEN r.rev_id END) AS theirs, COUNT(*) AS changes,
+       MAX(r.op = 'insert') AS isWhole FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = ?`,
+  );
+  const changes = db.prepare(
+    `SELECT r.rev_id, r.op, r.diff_json, ${BY_USER} AS is_user FROM revisions r
+     WHERE r.table_name = 'nodes' AND r.record_id = ? AND r.op IN ('insert', 'update') ORDER BY r.rev_id DESC`,
   );
   const decided = new Map();
-  const lastDecision = (noteId) => {
-    if (!decided.has(noteId)) {
-      let last = 0;
-      for (const row of byUser.iterate(noteId)) {
-        if (!isDecision(row.diff_json)) continue;
-        last = row.rev_id;
-        break;
+  const readDecision = (noteId) => {
+    let trusted = 0;
+    for (const { rev_id: rev, op, diff_json: diff, is_user: isUser } of changes.iterate(noteId)) {
+      if (op === 'insert') {
+        const status = parse(diff).trust_status ?? 'not checked';
+        return trusted || (status === 'not checked' ? 0 : rev);
       }
-      decided.set(noteId, last);
+      if (isUser && isDecision(diff)) return rev;
+      if (!trusted && isTrusted(diff)) trusted = rev;
     }
-    return decided.get(noteId);
+    return trusted;
   };
   return ({ id, kind, from_id: noteId }) => {
     if (kind !== 'cites') return null;
-    const theirs = lastByOthers.get(id);
-    if (theirs === null && isMade.get(id)) return 'made';
-    return lastDecision(noteId) > (theirs ?? 0) ? 'decided' : null;
+    const { theirs, changes: count, isWhole } = history.get(id);
+    if (theirs === null && isWhole) return 'made';
+    // One from an older vault came without a log. It was there before anything that the log tells of.
+    if (count === 0) return 'decided';
+    if (!decided.has(noteId)) decided.set(noteId, readDecision(noteId));
+    return decided.get(noteId) > (theirs ?? 0) ? 'decided' : null;
   };
 }
