@@ -186,7 +186,7 @@ function valueLine(view, row, field) {
     // Once the focus is where it goes, so that drawing the panel again can keep it there.
     box.onblur = () => setTimeout(save);
     // The box of several is for the next one, so what is there is said above it.
-    if (pick?.chosen && refs.length > 0) line.append(mk(doc, 'p', 'tk-dt-row-links', text));
+    if (pick?.chosen && text) line.append(mk(doc, 'p', 'tk-dt-row-links', text));
     line.append(box, ...(pick ? [pick.list, pick.told] : []));
   }
   if (states.includes('bin')) line.append(mk(doc, 'p', 'tk-nm-note', say('inBin')));
