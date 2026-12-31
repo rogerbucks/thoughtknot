@@ -194,6 +194,24 @@ test('notes are found by the words in them, but not in a part that is marked pri
   assert.equal(reads, 2);
 });
 
+test('of notes that match as well, the last changed ones are shown', async () => {
+  const nodes = Array.from({ length: 30 }, (_, i) => ({
+    id: `n${String(i).padStart(2, '0')}`,
+    role: 'element',
+    kind: 'note',
+    title: `Garden ${i}`,
+    updated_at: `2026-01-${String(((i * 7) % 30) + 1).padStart(2, '0')}T00:00:00Z`,
+  }));
+  const source = noteSource({ read: async () => ({ nodes }), open() {} });
+  await source.find('g');
+  const shown = createSearch().rank(await source.find('garden'), 'garden');
+  const newest = nodes.toSorted((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  assert.deepEqual(
+    shown.map(({ id }) => id),
+    newest.map(({ id }) => `note:${id}`),
+  );
+});
+
 test('it stays shut over another window, and keys are named for the keyboard', () => {
   const palette = createPalette({ doc: makeDoc(), canOpen: () => false });
   palette.addSource(actionSource(createActionList()));

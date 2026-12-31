@@ -4,15 +4,7 @@ import { readOptions } from './note-options.js';
 import { readMarks } from './note-screen-highlights.js';
 import { readInk } from './note-screen-ink.js';
 import { readTimelines } from './note-timeline.js';
-import { readByParts } from './read-by-parts.js';
-
-const compare = (a, b) => (a < b ? -1 : Number(a > b));
-/** The order that the server gives each list in. */
-const ORDERS = {
-  nodes: (a, b) => compare(b.updated_at, a.updated_at) || compare(a.id, b.id),
-  placements: (a, b) => a.order_idx - b.order_idx || compare(a.id, b.id),
-  edges: (a, b) => compare(a.created_at, b.created_at) || compare(a.id, b.id),
-};
+import { ORDERS, readByParts } from './read-by-parts.js';
 
 /** A list that fits in one answer takes one request. A long one is asked for in parts from then on. */
 async function readList({ api, coreBase, local }, name, size, more = '') {

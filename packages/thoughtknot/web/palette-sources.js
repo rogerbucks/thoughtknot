@@ -4,7 +4,7 @@
 
 import { fieldWords, isOpenBlock } from './note-words.js';
 import { safeObj } from './note-screen-used.js';
-import { readByParts } from './read-by-parts.js';
+import { ORDERS, readByParts } from './read-by-parts.js';
 
 const ITEM = 'note.item';
 
@@ -113,14 +113,18 @@ export function noteSource({ read, open }) {
     const { rows: nodes } = await readByParts(async (part) => (await read(part))?.nodes, PART).catch(() => ({
       rows: [],
     }));
-    const found = nodes.filter(isNote).map((node) => ({
-      id: `note:${node.id}`,
-      title: node.title,
-      words: searchWords(node),
-      group: 'Notes',
-      icon: 'open',
-      run: () => open(node.id),
-    }));
+    // Of notes that match as well, the one that was changed last comes first.
+    const found = nodes
+      .filter(isNote)
+      .sort(ORDERS.nodes)
+      .map((node) => ({
+        id: `note:${node.id}`,
+        title: node.title,
+        words: searchWords(node),
+        group: 'Notes',
+        icon: 'open',
+        run: () => open(node.id),
+      }));
     if (mine === turn) notes = found;
     return found;
   };

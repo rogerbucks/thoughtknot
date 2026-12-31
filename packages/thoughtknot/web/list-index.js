@@ -2,7 +2,10 @@
 
 const indexes = new WeakMap();
 
-/** The records of `list` whose `field` is `value`, in the order of the list. A list that has grown is read again. */
+/**
+ * The records of `list` whose `field` is `value`, in the order of the list. A list that has
+ * grown is read again, but one with a record replaced in it is not: make a new list for that.
+ */
 export function findBy(list, field, value) {
   if (!list) return [];
   let known = indexes.get(list);
