@@ -5,6 +5,9 @@ import { createDoors, undoThis } from './note-screen-undo.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { unsent } from './unsent-files.js';
 import { buildCapturePlan, showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-files', { elsewhere: 'Something you added to your other notes was not saved. Add it there again.' }); // prettier-ignore
 
 const MB = 1024 * 1024;
 /** As in src/media-files.mjs, which has the last word. Saying it here saves sending a file that is refused. */
@@ -146,6 +149,11 @@ async function addAll(ctx, plan, base, more) {
   if (isHere) for (const { id } of made) local.newItems.add(id);
   if (isKept) await ctx.loadStage();
   setStatus('');
+  // The names are of the other vault, and only its own screen shows them.
+  if (base !== ctx.coreBase()) {
+    if (failed.length > 0) setStatus(say('elsewhere'));
+    return made;
+  }
   if (made.length + failed.length === 0) return made;
   const added = made.length === 1 ? `Added "${made[0].title || 'Untitled'}".` : `Added ${made.length} items.`;
   showUndoToast({

@@ -174,9 +174,10 @@ export function createReminders({ doc, host, setStatus, now = Date.now, storage 
   // --- The card of what is due ---
 
   const stop = (one) => change(one.vault, { drop: one.id }, say('gone'));
-  const openIt = (one) => {
+  const openIt = async (one) => {
     if (ui?.dialog.open) ui.dialog.close();
-    if (one.vault !== vaultNow()) host.goTo?.(one.vault);
+    // What was begun in this vault is saved first, so it takes a moment.
+    if (one.vault !== vaultNow()) await host.goTo?.(one.vault);
     // The vault was locked meanwhile, for one.
     if (one.vault !== vaultNow()) return null;
     return one.kind === 'review' ? host.openReview() : host.openNote(one.node_id);

@@ -187,7 +187,9 @@ export async function openToDos(ctx, screen) {
   }
   const parts = [];
   try {
-    const { notes, is_cut: isCut } = await ctx.api(`${ctx.coreBase()}/to-dos`);
+    const base = ctx.coreBase();
+    const { notes, is_cut: isCut } = await ctx.api(`${base}/to-dos`);
+    if (base !== ctx.coreBase()) return;
     const count = notes.reduce((n, one) => n + one.to_dos.length, 0);
     parts.push(note(count === 0 ? say('none') : say(isCut ? 'first' : 'open', { count })));
     for (const one of notes) {

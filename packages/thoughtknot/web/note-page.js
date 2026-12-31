@@ -334,7 +334,16 @@ export async function saveTitle(ctx, id, title, from = null) {
         showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, ...other, onUndo: undoThis(ctx), durationMs: 10_000 });
     });
   } catch (err) {
-    local.unsaved.set(key, { id, title, from: was, why: err.message, drop: () => ctx.titleIsSaved(id, zone) });
+    // In the other vault nothing is wrong with it. It goes on when this one is opened again.
+    const isWaiting = zone !== ctx.getZone();
+    local.unsaved.set(key, {
+      id,
+      title,
+      from: was,
+      why: err.message,
+      isWaiting,
+      drop: () => ctx.titleIsSaved(id, zone),
+    });
     ctx.titleIsNotSaved(id, was, title, err.message, zone);
     ctx.renderStage();
   }

@@ -219,7 +219,8 @@ export async function stopEditing(ctx) {
   const refused = edit.refused && !why ? `A highlight was not saved. ${edit.refused}` : '';
   if (!edit.changed) return void (refused && ctx.setStatus(refused));
   await ctx.onChecked().catch(() => {});
-  if (why) return;
+  // In the other vault there is nothing to undo of it.
+  if (why || ctx.coreBase() !== edit.base) return;
   const lost = edit.wasChecked && nodeOf(local, edit.id)?.trust_status !== 'official';
   showUndoToast({
     doc: ctx.doc,
