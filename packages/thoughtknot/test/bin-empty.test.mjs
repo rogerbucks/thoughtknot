@@ -429,8 +429,14 @@ test('a new name or words from another screen count as newer, although the recor
   const change = (patch) => repo.updateNode('gate', repo.getNode('gate').rev, patch);
   save();
   change({ title: 'Front gate' });
+  const upToDate = store.get('research', 'items', 'gate');
+  assert.equal(upToDate.name, 'Front gate');
   store.delete('research', 'items', 'gate');
-  for (const more of [{}, { rev: 2 }]) assert.throws(() => save(more), /newer copy of this/);
+  assert.equal(save({ ...upToDate, rev: 2 }).status, 'saved', 'an undo from a window that has the new name');
+  assert.equal(repo.getNode('gate').title, 'Front gate');
+  change({ title: 'Back gate' });
+  store.delete('research', 'items', 'gate');
+  for (const more of [{}, { rev: 3 }]) assert.throws(() => save(more), /newer copy of this/);
   assert.equal(
     store.save({ zone: 'research', collection: 'items', id: 'gate', record, source: 'restore' }).status,
     'saved',

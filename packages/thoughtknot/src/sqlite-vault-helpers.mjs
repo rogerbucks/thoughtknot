@@ -12,7 +12,7 @@ import { validateNodeFields } from './core-constraints.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
-import { listProperties, mergeStoredProperties } from './sqlite-vault-properties.mjs';
+import { listProperties, mergeStoredProperties, nameFromRow } from './sqlite-vault-properties.mjs';
 import { defaultLayoutForCollection, roleForCollection } from './type-registry.mjs';
 export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
 export { resolveVaultNodeId, writeVaultEdge, writeVaultPlacement } from './sqlite-vault-links.mjs';
@@ -40,6 +40,7 @@ export function rowToRecord(row) {
   for (const key of NODE_META_KEYS) {
     if (row[key] !== null && row[key] !== undefined) out[key] = row[key];
   }
+  nameFromRow(out, row);
   return agreeWithRow(out, row);
 }
 
