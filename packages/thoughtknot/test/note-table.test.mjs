@@ -919,3 +919,66 @@ test('Enter saves a row whose box is not there yet, and goes on', async (t) => {
   assert.notEqual(next, id);
   assert.equal(fx.box(next, 'name').value, 'B');
 });
+
+const waitingLines = (fx) => [...fx.ws.inner().local.unsaved.values()].map((one) => one.title);
+
+test('rows that wait when the vault changes are never written in the other one, and are saved on the way back', async (t) => {
+  const fx = await open(t);
+  const asked = [];
+  await fx.type('seeds', 'name', 'Seeds');
+  slow(fx, 150);
+  const { before } = fx;
+  fx.before = (method, at) => (method === 'GET' || asked.push([at, fx.zone]), before(method));
+  typeOn(fx, 'A', 'l', 'p', 'h', 'a', 'Enter', 'B', 'e', 't', 'a', 'Enter', 'C', 'y', 'Enter');
+  await fx.ws.leaveVault({ maxMs: 200 });
+  fx.zone = 'private';
+  fx.ws.enterVault();
+  await wait();
+  assert.deepEqual(
+    asked.filter(([at]) => at.includes('/private/') && !at.includes('typing-key')),
+    [],
+  );
+  assert.doesNotMatch(fx.words(fx.hostEl), /Beta|Cy/);
+  fx.before = null;
+  await fx.ws.leaveVault();
+  fx.zone = 'research';
+  fx.ws.enterVault();
+  await fx.ws.load();
+  await wait(1200);
+  const all = titles(fx);
+  for (const name of ['Alpha', 'Beta', 'Cy']) assert.equal(all.filter((one) => one === name).length, 1, name);
+  assert.deepEqual(waitingLines(fx), []);
+});
+
+test('lines that could not be saved are shown, and Try again makes a row for each', async (t) => {
+  const fx = await open(t);
+  await fx.type('seeds', 'name', 'Seeds');
+  fx.before = async (method) => {
+    await new Promise((go) => setTimeout(go, 20));
+    if (method !== 'GET') throw new Error('The disk is full.');
+  };
+  typeOn(fx, 'A', 'b', 'Enter', 'C', 'd');
+  await wait(300);
+  assert.deepEqual(waitingLines(fx), ['Ab\nCd']);
+  assert.equal(fx.inside('jobs').length, 2);
+  fx.before = null;
+  const again = fx.all().find((el) => el.dataset.k?.startsWith('unsaved-again-rows-'));
+  await fx.click(again);
+  await wait();
+  assert.deepEqual(titles(fx).slice(-2), ['Ab', 'Cd']);
+  assert.deepEqual(waitingLines(fx), []);
+});
+
+test('a cell that is pressed while rows are being saved stays chosen, and keeps its box', async (t) => {
+  const fx = await open(t);
+  await fx.type('seeds', 'name', 'Seeds');
+  slow(fx);
+  typeOn(fx, 'A', 'b', 'Enter', 'C', 'd');
+  fx.cell('gate', 'Owner').focus();
+  await fx.key(fx.cell('gate', 'Owner'), 'F2');
+  fx.box('gate', 'Owner').value = 'Zed';
+  fx.box('gate', 'Owner').oninput();
+  await wait();
+  assert.equal(fx.box('gate', 'Owner')?.value, 'Zed');
+  assert.deepEqual(titles(fx).slice(-2), ['Ab', 'Cd']);
+});
