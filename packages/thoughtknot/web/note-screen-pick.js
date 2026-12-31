@@ -85,7 +85,7 @@ async function groupPicked(ctx, { holder, ids }) {
 function showMoves(ctx, screen) {
   const { local } = ctx;
   // They were let go of while this was open.
-  if (!local.picked) return;
+  if (!local.picked?.ids.length) return;
   const { holder, ids } = local.picked;
   const body = screen.body.item;
   body.textContent = '';
