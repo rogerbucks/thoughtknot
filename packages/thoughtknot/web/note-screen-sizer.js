@@ -15,6 +15,7 @@ import {
   stopTrying,
   trySizes,
 } from './item-size.js';
+import { free, hold } from './note-screen-hold.js';
 import { drawLines } from './note-screen-map-drag.js';
 import { mapSizeAt } from './note-screen-map-size.js';
 import { mk } from './note-screen-menus.js';
@@ -103,7 +104,12 @@ export function bindSizer(ctx) {
     return was;
   };
   /** Nothing can be measured on an item that was drawn again meanwhile, so a drag of it ends without a change. */
-  const isGone = () => drag.it.el.isConnected === false && Boolean(end());
+  const isGone = () => {
+    if (drag.it.el.isConnected !== false) return false;
+    end();
+    void free(ctx);
+    return true;
+  };
   b.onclick = (ev) => {
     ev?.stopPropagation?.();
     const it = sizable(ctx, local.sizing?.el);
@@ -121,6 +127,7 @@ export function bindSizer(ctx) {
     const { width, height } = boxOf(it.el);
     const from = { x: ev.clientX, y: ev.clientY, width, height, scale: scaleOf(it.el), fits: naturalHeight(it.el) };
     b.wasDragged = false;
+    hold(ctx);
     drag = { id: ev.pointerId, it, place, look: lookOf(place), from, change: {} };
     b.setPointerCapture?.(ev.pointerId);
   });
@@ -135,13 +142,15 @@ export function bindSizer(ctx) {
   b.addEventListener('pointerup', (ev) => {
     if (drag?.id !== ev.pointerId || isGone()) return;
     const { it, change } = end();
-    if (Object.keys(change).length > 0) void ctx.screen.run(() => saveSize(ctx, it, change));
+    const isNew = Object.keys(change).length > 0;
+    void free(ctx, isNew ? () => ctx.screen.run(() => saveSize(ctx, it, change)) : null);
   });
   const stop = () => {
     if (!drag) return;
     stopTrying(slotOf(drag.it.el), drag.place);
     followSizer(ctx);
     end();
+    void free(ctx);
   };
   b.addEventListener('pointercancel', (ev) => drag?.id === ev.pointerId && stop());
   // Nothing else may act on Escape while the corner is held, such as closing the screen.

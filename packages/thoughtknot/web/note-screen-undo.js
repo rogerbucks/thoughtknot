@@ -130,9 +130,10 @@ async function takeStep(ctx, kind, { step, after = null, ...more }) {
 function go(ctx, kind, given = null) {
   const run = async () => {
     try {
-      // Strokes are saved one after the other, and the last one is the one to take back.
+      // Strokes and moves are saved one after the other, and the last one is the one to take back.
       await ctx.local.ink?.queue;
       await ctx.local.ink?.saving;
+      await ctx.local.arranging;
       await ctx.settled();
       if (!given) await ctx.readSteps(ctx);
       const input = given ?? (ctx.steps[kind] && { step: ctx.steps[kind].step });

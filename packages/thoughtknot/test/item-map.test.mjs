@@ -299,6 +299,20 @@ test('a drawing over two items keeps them together, and moves with them, until t
   );
   await undo(fx);
   assert.equal(stored(fx), before);
+  // A line that was added elsewhere since is not on this screen, so nothing moves without it.
+  const node = fx.db.db.prepare('SELECT ink_node_id AS id FROM ink_strokes').get().id;
+  const extra = { ink_node_id: node, target_id: 'garden', anchor_space: 'container' };
+  await fx.api(`${HERE}/ink/annotate?by=another-one`, {
+    method: 'POST',
+    body: { ...extra, strokes: [{ ...line, path_json: path }] },
+  });
+  await fx.press('item-more');
+  await fx.press('item-map-down');
+  await rest(80);
+  assert.equal(whereIs(fx, 'diary')[1], null);
+  fx.db.db.prepare('DELETE FROM ink_strokes WHERE rowid = (SELECT max(rowid) FROM ink_strokes)').run();
+  assert.equal(stored(fx), before);
+  await fx.ws.load();
   // With more space, those two stay as they are to each other.
   await fx.press('more');
   await fx.press('note-space');
@@ -370,6 +384,27 @@ test('an item that is in a note twice keeps two places', async (t) => {
       [300, 80],
       [40, 440],
     ],
+  );
+  // The corner of the second one.
+  await fx.select('diary');
+  const slots = fx.all().filter((el) => el.classList.contains('tk-slot') && el.children[0]?.dataset.nodeId === 'diary');
+  const second = slots.find((slot) => slot.style.top === '440px').children[0];
+  await fx.pressOn(second);
+  const corner = fx.byKey('item-size-corner');
+  const send = (type, x) => corner.dispatch(type, { pointerId: 1, button: 0, clientX: x, clientY: 100 });
+  send('pointerdown', 100);
+  send('pointermove', 260);
+  send('pointerup', 260);
+  await rest(80);
+  const sized = listPlacements(fx.db, { parentId: 'garden' }).filter((p) => p.child_id === 'diary');
+  // The item gets the size in both, and each of them stays where it is.
+  assert.deepEqual(
+    sized.map(({ x, y, w }) => [x, y, w]),
+    [
+      [300, 80, 260],
+      [40, 440, 260],
+    ],
+    fx.said(),
   );
 });
 

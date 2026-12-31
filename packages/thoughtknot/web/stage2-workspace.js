@@ -170,7 +170,7 @@ function renderStage(ctx) {
     areaName: areaNameOf(ctx),
     hiddenInk: inkSummary.preservedHiddenCount + hiddenInk(local, activeNode.id, childPlacements, eff.layout_mode),
     onNavigate: (id) => ctx.openNote(id, { back: true }),
-    onEditTitle: (id, title) => void ctx.saveTitle(id, title),
+    onEditTitle: (...title) => void ctx.saveTitle(...title),
     onClearFilter: () => clearFilter(ctx),
     onKeepView: () => void saveDefaultView(ctx, activeNode, buildUpdateDefaultPatch(activeNode, local.activeOverride)),
   });
@@ -322,7 +322,7 @@ export function createStage2Workspace({
     },
     openNote: (id, { back = false } = {}) => openNote(ctx, id, back),
     backTo: () => backTo(ctx),
-    saveTitle: (id, title) => saveTitle(ctx, id, title),
+    saveTitle: (...title) => saveTitle(ctx, ...title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
     onFilterByTag: (tag) => (
       (local.focusFilter = {
