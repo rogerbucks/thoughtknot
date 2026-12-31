@@ -383,7 +383,6 @@ async function refreshStatus() {
     state.zone = el.zoneSelect.value = 'private';
     el.zoneSelect.hidden = true;
   }
-  if (st.privateVault.unlocked && !state.privateStatus.unlocked) window.dispatchEvent(new Event('tk-private-opened'));
   unsent.privateIs(st.privateVault.unlocked);
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
@@ -484,7 +483,7 @@ async function loadZone() {
   const active = state.topics.find((t) => t.id === state.researchScope);
   const label = state.zone === 'private' ? 'Private' : 'Research';
   const topicLabel = active ? areaLabel(active) : allResearch();
-  setStatus(`${label} notes · ${topicLabel} (${state.items.length} notes).`);
+  setStatus(`${label} notes · ${topicLabel}.`);
 }
 
 async function loadTopicData() {

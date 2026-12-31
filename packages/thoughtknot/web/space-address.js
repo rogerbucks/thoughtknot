@@ -10,13 +10,13 @@
   const isOwn = (url) => OWN.test(String(url).split('?')[0]);
   let isFirst = !code;
   let isPrivateOnly = false;
+  let isOpen = false;
   // One token for this workspace, and one for what belongs to the whole app.
   const tokens = { app: '', own: '' };
 
+  const tell = (what) => globalThis.dispatchEvent?.(new globalThis.Event(what));
   /** The screen asks for the workspaces only when somebody is signed in, so it never opens the sign-in by itself. */
-  function tellSignedIn() {
-    globalThis.dispatchEvent?.(new globalThis.Event('tk-signed-in'));
-  }
+  const tellSignedIn = () => tell('tk-signed-in');
 
   /** Takes the token out of an answer of /api/status. A new sign-in, also in another window, gives new ones. */
   function saw(status) {
@@ -28,6 +28,9 @@
     // The shared app shows research only, and there is none here.
     if (isPrivateOnly && /\/app\/?$/.test(globalThis.location.pathname)) globalThis.location.replace(`${base}/`);
     if (status.csrf) tellSignedIn();
+    // The name of this workspace may be in its private notes.
+    if (isPrivateOnly && status.privateVault?.unlocked && !isOpen) tell('tk-private-opened');
+    isOpen = status.privateVault?.unlocked === true;
   }
 
   async function token(url) {

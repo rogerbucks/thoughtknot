@@ -140,7 +140,7 @@ test('one with only private notes has a number for a name while it is locked, an
   assert.match(read(), /Its name is private too/);
   assert.doesNotMatch(read(), /Assistants|How changes/);
   await submit();
-  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/look`, { colour: undefined, symbol: undefined }]]);
+  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/look`, { colour: 'blue', symbol: 'circle' }]]);
   await press('Locked workspace 2 No backup yet');
   assert.deepEqual(went, [`/s/${THERE}/`]);
 });
