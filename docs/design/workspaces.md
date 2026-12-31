@@ -59,7 +59,7 @@ The rules that the rest depends on.
 1. **Every request names its workspace, always,** from the first step on, also when there is only one. There is no "current
    workspace" on the server. A request for notes that names none is refused, and the page asks to reload.
 2. **Each open workspace is one bundle:** store, database handles, caches, tool handlers, timers and live updates. No bundle
-   ever holds a part of another, and it is thrown away as a whole.
+   ever holds a part of another, and it is thrown away as a whole. Only copy, move and their Undo use two, in one function that no tool and no pane can call. It passes on the chosen notes, never a store or a key.
 3. **A handler never takes a workspace as a setting.** A small router checks what is allowed, picks the bundle, and hands over.
    The check comes before anything is looked up or opened, so a refusal takes the same time for all.
 4. **Opening never creates.** Opening and creating are two functions, and only New workspace calls the second. A missing folder,
@@ -163,7 +163,8 @@ backup) holds the workspace. A change of state is set first, then waits until no
 An assistant reaches a workspace only if the user gave it, and only its research.
 
 - **A connection is known by a secret that the app gave it,** not by the name it gives itself. The plugin install puts it in
-  place, so there is nothing to paste. A connection without one reaches the first workspace only, as today.
+  place, so there is nothing to paste. 
+- **"Connections without a secret" is one line in the list.** It has the first workspace at the update, as today, and never another. The user can turn it off, and is asked to when Antigravity is taken off the first workspace. It is off after that one is archived, or after the list is made again.
 - When there is a list, `--vault` and the environment setting have to name a workspace that this connection was given.
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. Tokens for new workspaces are in a new file with
   a new prefix, which older versions of the app don't read.
@@ -171,7 +172,7 @@ An assistant reaches a workspace only if the user gave it, and only its research
   other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
 - **With one, nothing changes.** Tools, answers and errors are the same to the letter, however many workspaces exist.
 - **With more, every tool needs `in`.** One tool lists the names and codes that this connection was given. Every change
-  answers "Saved in Client A". There is no tool to switch, because two jobs in one connection would change each other's.
+  answers "Saved in Client A". There is no tool to switch, because two jobs in one connection would change each other's. The tools then have other names, so an older version of the app refuses them and doesn't save in the first workspace.
 - **An assistant isn't told that others exist.** Not by name, number, error, path, link, history, backup list, repair notice or
   time taken. One that it wasn't given and one that isn't there get the same answer.
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
@@ -184,7 +185,7 @@ This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says
 
 ### Mail, alerts and watchers
 
-- Mail keys, mailbox, alert addresses and watchers are filed under the workspace's code. What is set today belongs to the first.
+- Mail keys, mailbox, alert addresses and watchers are filed under the workspace's code, in a new file that older versions don't touch. What is set today belongs to the first, and stays where it is.
   A new one has none. A missing setting means none, never the first one's.
 - The list keeps when each has something due, so the job opens only those. It never updates a format.
 - **Reminders work for every workspace that isn't archived.** An alert outside the app says "Something is due in ThoughtKnot",
@@ -210,11 +211,10 @@ leave today's workspace.
    has an id of its own, so trying again after a crash can't make a second one.
 3. **Read it back and compare,** files too. The note is now in both, and the screen says so.
 4. **Put the original in the Bin** is one button, picked already for Move. It bins the note and all that went with it, as one
-   group. In the same step it checks that nothing changed since the copy. If something did, nothing is binned, and the app offers
-   to copy again.
+   group. Just before, it checks that the copy is still there, not in the Bin and the same as when it was compared. In the same step it checks that the original didn't change. If something did, nothing is binned, and the app offers to copy again. **Copy again** makes a new copy. The earlier one goes in the Bin only if it is unchanged. If not, both stay, and the app says so.
 
 - **At every moment the note is in at least one workspace.** Nothing is put in the Bin by itself at a restart.
-- **Undo** first brings the original back and checks it, then puts the copy in the other Bin. If the original is gone for good,
+- **Undo** first brings the original back and checks it, then puts the copy in the other Bin. If the copy was changed, it shows that and asks first. If the original is gone for good,
   Undo isn't offered.
 - **Both log it.** The record with the other code is one that no assistant's tool can read. An assistant sees no more than a new
   note in one, and nothing in the other.
@@ -248,12 +248,12 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 
 - **Backups go in a folder for each code.** Counting and clearing old ones happens inside that folder only, and never removes the
   last good one. The first workspace's backups stay where they are.
-- **A backup has everything that is needed:** databases, files, wrapped key and code. It is good only after it was opened with the
-  key inside it.
+- **A backup has everything that is needed:** databases, files, wrapped key and code. It is good only after it was opened with the key inside it. The job has no passphrase, so a backup of private notes says "Complete, not opened yet" when all of it matches. It is tested at the next unlock. The newest complete one and the newest opened one are never cleared, and neither state stops an install.
 - The job goes through all, one at a time. One that fails doesn't stop the rest. One without changes is checked, not copied, and
   shows "Checked today, no change". Red means changes without a backup for three days.
 - **Restore is on screen.** It refuses to go over another workspace, on the command line too. If the original is lost or broken,
-  one button says **Use this copy from now on**. The old folder is set aside, not deleted.
+  one button says **Use this copy from now on**. The old folder is set aside, not deleted. The copy takes its place on disk, so the jobs and an older version of the app find it too.
+- Each restore raises a number in the list. Every program compares it before each call, and throws its bundle away if it changed. So nothing is saved in a folder that was set aside.
 - A backup from before Ship 10 has no code. The app asks which one it is of, and shows its date and number of notes.
 - **A release backs up every workspace first,** as one set for each install. If one fails, the install names it and asks whether to go
   on without it. That one isn't updated until it has a good backup.
@@ -304,8 +304,9 @@ Made for 50, with 5 in use.
    code and a mark are written in the settings table inside its own database.
 3. If the plugin or a saved setting points to another folder with notes, the app shows both with their dates and number of notes. The web
    app's one is picked already.
-4. Everything that is set today belongs to it: assistants, tokens, mail, watchers and backups.
-5. One line says it once: "What was called an area is now a topic. All your notes are in My notes."
+4. If the folder that the web app is told to use and the one in the list differ later, it stops and asks.
+5. Everything that is set today belongs to it: assistants, tokens, mail, watchers and backups.
+6. One line says it once: "What was called an area is now a topic. All your notes are in My notes."
 
 The name, code and workflow need no new database format. The record of a move may need one. If so, it is added in step 8, by the
 rule of one change to the format at a time.
@@ -322,7 +323,7 @@ If the review of the built change finds that bundles leak, the second way is nex
 
 ## Order of work
 
-Nothing shows until step 6. All of it stays switched off until the review has passed.
+All of it stays switched off until step 9. Steps 1 to 5 show nothing.
 
 | Step | What |
 |---|---|
@@ -333,10 +334,11 @@ Nothing shows until step 6. All of it stays switched off until the review has pa
 | 5 | **Adversarial review of the built change** |
 | 6 | On screen, browser and Antigravity: name, switching, New workspace, saving the key, restore, archive, workflow, new labels |
 | 7 | A workspace with only private notes |
-| 8 | Copy and move, a whole topic too. **Workspaces are turned on here** |
-| 9 | Later: hand over, delete, other drives, Formal, shared public lists |
+| 8 | Copy and move, a whole topic too |
+| 9 | **Second adversarial review, of steps 6 to 8. Workspaces are turned on only when it passes** |
+| Later | Hand over, delete, other drives, Formal, shared public lists |
 
-If time runs out, step 7 goes to the next ship first. Then workflow: assistants stay read-only in new workspaces until it is there.
+If time runs out, step 7 goes to the next ship first. Then workflow: assistants stay read-only in new workspaces until it is there. What slips gets its own review before it is turned on.
 
 **The tests that have to stay**
 
@@ -345,7 +347,7 @@ If time runs out, step 7 goes to the next ship first. Then workflow: assistants 
   isn't in the test fails it.
 - An assistant with one workspace gets the same answers, to the letter, before and after a second is made.
 - Back up, clear the Keychain and the folder, and restore with only the recovery key.
-- The version before Ship 10 started on settings from after it.
+- The version before Ship 10 started on settings from after it, where it also saves a setting.
 - A missing folder, database, key file and list. None of them makes a new one.
 - A crash after each step of making, copying and restoring.
 
