@@ -1,5 +1,6 @@
 // Stage 2 Core CRUD and CAS revision update helpers for placements, edges, view_overrides, and ink (#3115 Slice 4).
 
+import { optionsToSave } from './leave-out-options.mjs';
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
 import { assertMayWriteView, assertWithinReach } from './core-constraints.mjs';
@@ -289,6 +290,7 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on view_overrides/${id}.`);
   const updates = pickPatch(patch, VIEW_OVERRIDE_EDITABLE, 'view_overrides');
   assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: updates.persistence === 'saved' });
+  if ('deltas_json' in updates) updates.deltas_json = optionsToSave(studioDb.db, existing.deltas_json, updates.deltas_json); // prettier-ignore
   const cols = [...Object.keys(updates), 'updated_at'];
   const next = { ...existing, ...updates, updated_at: ctx.now, rev: existing.rev + 1 };
   return studioDb.writeImmediate((db) => {

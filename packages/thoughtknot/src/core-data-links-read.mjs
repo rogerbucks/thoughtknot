@@ -97,9 +97,10 @@ const NAMED = 5;
 
 /**
  * What points to rows of a table, or to any of them: for each column how many cells do, with the first few by name. Rows
- * that go along with them are left out. `isGone` is for once they are in the Bin.
+ * that go along with them are left out. `isGone` is for once they are in the Bin, and
+ * `counts` picks the cells.
  */
-export function usersOf(db, { table, rows = null }, isGone = false) {
+export function usersOf(db, { table, rows = null }, isGone = false, counts = () => true) {
   const names = new RowNames(db);
   if (!isGone) need(names, table);
   const ranges = rows === null ? null : asRanges(rows);
@@ -121,6 +122,7 @@ export function usersOf(db, { table, rows = null }, isGone = false) {
       const ref = readRef(value);
       if (ref?.table !== table || (ranges && !isInRanges(ranges, ref.row))) continue;
       if (isOwn && isInRanges(ranges, row)) continue;
+      if (!counts({ id, row, col, value })) continue;
       count += 1;
       if (first.length < NAMED) first.push(row);
     }

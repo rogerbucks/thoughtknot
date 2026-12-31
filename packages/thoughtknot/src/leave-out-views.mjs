@@ -4,7 +4,7 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
-import { listKept, listOptions, optionColumns } from './leave-out-options.mjs';
+import { guardOptions, listKept, listOptions, optionColumns } from './leave-out-options.mjs';
 import { guardUntold } from './letting-go.mjs';
 import {
   DATA_KINDS,
@@ -156,7 +156,7 @@ function listLeftOut(db, jobs, from = null, before = null) {
     db.exec(`CREATE TEMP TABLE ${name} (${columns.join(', ')}) WITHOUT ROWID`);
   }
   if (jobs.includes(MARKED)) listMarkedHistory(db, from ?? { db });
-  if (!from) return makeLists(db, jobs);
+  if (!from) return makeLists(db, jobs, db);
   if (!madeFor.has(from)) madeFor.set(from, new Map());
   const made = madeFor.get(from);
   const known = made.get(jobs.join());
@@ -168,13 +168,13 @@ function listLeftOut(db, jobs, from = null, before = null) {
     }
     return;
   }
-  makeLists(db, jobs);
+  makeLists(db, jobs, from);
   const read = (name) => [name, JSON.stringify(db.prepare(`SELECT * FROM temp.${name}`).raw().all())];
   made.set(jobs.join(), { stamp: before, lists: Object.fromEntries(Object.keys(LISTS).map(read)) });
 }
 
 /** Lists what is left out: the records, the frozen copies that hold one, and the fields that only they have. */
-function makeLists(db, jobs) {
+function makeLists(db, jobs, from) {
   const types = typesFor(jobs);
   const addTypes = (some) =>
     db.exec(`INSERT OR IGNORE INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', some)}`);
@@ -192,7 +192,7 @@ function makeLists(db, jobs) {
   }
   const refs = readRefs(db, { isByRow: true });
   listKept(db, types, refs);
-  listOptions(db, refs);
+  listOptions(db, refs, from);
   db.exec(
     `INSERT OR IGNORE INTO temp.left_out_copies SELECT id FROM main.snapshots WHERE ${holdsOne('payload_json')} OR ${hasTotal('payload_json')}`,
   );
@@ -274,6 +274,7 @@ export function guardChanges(db, jobs, from = null) {
   const isTie = (id) => `${id} IN (SELECT id FROM temp.left_out_ties)`;
   const UNTOLD = 'SELECT id FROM temp.left_out_untold';
   const untold = db.prepare(`SELECT @id IN (${UNTOLD}) OR ${isTie('@id')}`).pluck();
+  guardOptions(db, readRefs(db, { isByRow: true }));
   guardUntold(db, (id) => Boolean(untold.get({ id })));
   db.function('refuse_left_out', () => {
     throw new Refusal('not_found', NOT_THERE);

@@ -382,6 +382,42 @@ test('the history says which table a link went to, and which column names the ro
   ]);
 });
 
+test('a table can be read after a link column was removed for good', (t) => {
+  const fx = linked(t);
+  fx.send({ op: 'remove_column', table: fx.id, column: fx.col('c_2') });
+  emptyBin(fx.db, { asAt: listBin(fx.db).as_at, zoneDir: path.dirname(fx.db.dbPath), blobsDir: '/none' }, MAC);
+  assert.deepEqual(fx.rows(), [[1, 'Hose'], [2, 'Pump']]); // prettier-ignore
+});
+
+test('Undo puts words back as they were, also when a row got that name in the same call', (t) => {
+  const fx = linked(t, [['Hose', 'Cable'], ['Pump', 'Zed']]); // prettier-ignore
+  const [name] = fx.at(fx.suppliers, () => [fx.col('c_1')]);
+  const cell = (row, was, to) => ({ op: 'change_rows', table: fx.id, columns: [fx.col('c_2')], rows: [{ row, set: [to], was: [was] }] }); // prettier-ignore
+  const { entry } = fx.send([
+    { op: 'add_rows', table: fx.suppliers, columns: [name], rows: [['Cable']] },
+    cell(1, 'Cable', 'Cable'),
+    { op: 'change_rows', table: fx.suppliers, columns: [name], rows: [{ row: 3, set: ['Zed'], was: ['Cord'] }] },
+    cell(2, 'Zed', 'Bolt'),
+  ]);
+  assert.equal(fx.undo(entry).status, 'done');
+  assert.deepEqual(fx.read().rows.map((row) => row.c_2), ['Cable', 'Zed']); // prettier-ignore
+});
+
+test('two rows can not come to name each other in one call', (t) => {
+  const fx = linked(t);
+  fx.at(fx.suppliers, () => fx.change('c_1', { what: 'kind', to: 'link', to_table: fx.suppliers, was: 'text' }));
+  const rows = [{ row: 1, set: [fx.ref(2)], was: ['Acme'] }, { row: 2, set: [fx.ref(1)], was: ['Bolt'] }]; // prettier-ignore
+  const send = () => fx.send({ op: 'change_rows', table: fx.suppliers, columns: [fx.at(fx.suppliers, () => fx.col('c_1'))], rows }); // prettier-ignore
+  assert.throws(send, /get its name from itself/);
+});
+
+test('Redo of a removal asks nothing about cells that pointed there before it', (t) => {
+  const fx = linked(t);
+  const { entry } = fx.send({ op: 'remove_rows', table: fx.suppliers, rows: [1] });
+  fx.undo(entry);
+  assert.equal(fx.redo(entry).status, 'done');
+});
+
 test('what points to a row is counted before it goes, and a row that goes with it is not', (t) => {
   const fx = linked(t, [
     ['Hose', 'Acme'],

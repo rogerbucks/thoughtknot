@@ -21,6 +21,7 @@ const say = wordsFor('dataRow', {
   remove: { one: 'Remove this row', other: 'Remove {count} rows' },
   removed: { one: 'Removed {count} row. It is in the Bin.', other: 'Removed {count} rows. They are in the Bin.' },
   open: 'Open {name}',
+  inBin: 'That row is in the Bin.',
   uses: 'Used in {table}, {column}',
   usesMore: { one: 'And {count} more.', other: 'And {count} more.' },
   hint: 'Hold Shift and press another row number to mark all the rows between.',
@@ -165,6 +166,7 @@ function valueLine(view, row, field) {
     box.onblur = () => setTimeout(save);
     line.append(box, ...(pick ? [pick.list, pick.told] : []));
   }
+  if (to && field.links?.get(raw)?.state === 'bin') line.append(mk(doc, 'p', 'tk-nm-note', say('inBin')));
   if (open) {
     const hint = mk(doc, 'p', 'tk-nm-note');
     line.append(open);

@@ -1,5 +1,6 @@
 // The requests that change the rows of a data table (#3542): add, remove, put back and change. Two who change the same cell
 // never lose either value: one stands, and the other is kept in the history.
+import { needNames } from './core-data-links.mjs';
 import { LIMITS, asRanges, isInRanges, sizeOf } from './core-data-store.mjs';
 import { entriesBack, isByUser, itemsBack, lastEntry } from './core-data-log.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -200,6 +201,8 @@ export function changeRows(run, work, { columns, rows, unique }) {
     work.setCells(row, cells);
     answer.changed += cells.length;
   }
+  // Two rows can come to point to each other in one call.
+  for (const column of cols) needNames(work, column, changes);
   work.edited(new Set(changes.map((one) => one.row)), new Set(cols.map((c) => c.col)));
   const typed = changes.flatMap(({ set, was }, at) => [...stored[at].entries()].filter(([i]) => set[i] !== was[i]));
   return { ...answer, ...noRow(cols, typed) };

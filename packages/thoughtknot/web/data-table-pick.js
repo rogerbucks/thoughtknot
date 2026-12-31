@@ -20,7 +20,8 @@ const say = wordsFor('dataPick', {
   found: { one: '{count} row', other: '{count} rows' },
   hidden: 'That row is there, but the filter or the search of its table hides it.',
   gone: 'That row is not in its table now.',
-  kept: 'No one row in {table} is called "{typed}", so the cell still says {name}.',
+  kept: 'No row in {table} is called "{typed}", so the cell still says {name}.',
+  keptMany: 'More than one row in {table} is called "{typed}", so the cell still says {name}. Pick one in the list.',
 });
 
 const SOON_MS = 120;
@@ -106,6 +107,7 @@ export function linkBox(ctx, field, raw, { onPick }) {
     if (list.isConnected && !list.hidden) list.hidePopover?.();
     list.hidden = true;
     box.setAttribute('aria-expanded', 'false');
+    delete box.dataset.hasList;
     box.removeAttribute('aria-activedescendant');
   };
   const choose = (one, next) => {
@@ -157,6 +159,7 @@ export function linkBox(ctx, field, raw, { onPick }) {
     if (list.isConnected && !list.matches?.(':popover-open')) list.showPopover?.();
     place(list, box);
     box.setAttribute('aria-expanded', 'true');
+    box.dataset.hasList = '1';
     told.textContent = say('found', { count });
     // With two of one name the user has to say which.
     const isClear = rows.length < 2 || rows[0].name !== rows[1].name;
@@ -223,10 +226,11 @@ export function stays(ctx, field, raw, { box, picked, stored }, use) {
   const typed = box.value.trim();
   if (!isRef(raw) || picked || !typed || box.value === stored) return false;
   const { table, title } = field.link;
-  const keep = () => ctx.setStatus(say('kept', { typed, name: stored, table: title || untitled() }));
+  const keep = (exact) =>
+    ctx.setStatus(say(exact > 1 ? 'keptMany' : 'kept', { typed, name: stored, table: title || untitled() }));
   askLinks(ctx, 'rows', { table, words: typed, limit: 1 }).then(
-    ({ exact, rows: [one] }) => (exact === 1 ? use({ value: one.ref, name: one.name }) : keep()),
-    keep,
+    ({ exact, rows: [one] }) => (exact === 1 ? use({ value: one.ref, name: one.name }) : keep(exact)),
+    () => keep(0),
   );
   return true;
 }

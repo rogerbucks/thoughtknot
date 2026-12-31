@@ -526,3 +526,29 @@ test('the options of a note, and their history, do not name what is left out', a
   assert.deepEqual(read('SELECT diff_json FROM revisions WHERE record_id = ?'), []);
   assert.equal(read('SELECT diff_json FROM main.revisions WHERE record_id = ?').length, 1);
 });
+
+test('an assistant that changes the options of a note loses nothing it was not shown, and is not told of it', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const deltas = { links: { past: { 'lease|plain': [[1, 2]] }, unwanted: ['lease'] }, zoom: 1 };
+  const made = { target_container_id: 'page', owner_id: 'app:options', deltas_json: deltas };
+  const { id } = repo.createViewOverride(made, HUMAN);
+  const patch = (rev, change) =>
+    call('thoughtknot_core_request', { method: 'PATCH', path: `/view-overrides/${id}`, body: { expected_rev: rev, patch: change } }); // prettier-ignore
+  const saved = () => JSON.parse(researchDb.db.prepare('SELECT deltas_json FROM view_overrides WHERE id = ?').pluck().get(id)); // prettier-ignore
+  for (const [rev, change] of [
+    [1, { layout_mode: 'flow' }],
+    [2, { deltas_json: { links: { past: {}, unwanted: [] }, zoom: 2 } }],
+  ]) {
+    const { text } = await patch(rev, change);
+    assert.match(text, /app:options/);
+    assert.doesNotMatch(text, /lease/);
+  }
+  assert.deepEqual(saved(), { ...deltas, zoom: 2 });
+  const { dropFromOptions } = await import('../src/leave-out-options.mjs');
+  dropFromOptions(researchDb.db, ['lease']);
+  assert.deepEqual(saved(), { links: { past: {}, unwanted: [] }, zoom: 2 });
+  const history = researchDb.db.prepare('SELECT diff_json FROM revisions WHERE record_id = ?').pluck().all(id);
+  assert.equal(history.length, 3);
+  assert.doesNotMatch(history.join(), /lease/);
+});

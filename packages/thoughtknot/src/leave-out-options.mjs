@@ -6,24 +6,85 @@ import { FORMULAS } from '../web/field-cells.js';
 const EDGES = /["|\\]/;
 const namesOne = (text, refs) => text.split(EDGES).some((part) => refs.has(part));
 
+const isPart = (value) => value !== null && typeof value === 'object';
+/** A text that is JSON itself, as in the change log. */
+const asPart = (text) => {
+  if (typeof text !== 'string' || !/^[[{]/.test(text)) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
 /** A setting without what names such a record. */
 function without(value, refs) {
+  const inText = asPart(value);
+  if (inText) return JSON.stringify(without(inText, refs));
   if (Array.isArray(value)) return value.filter((one) => !refs.has(one)).map((one) => without(one, refs));
-  if (value === null || typeof value !== 'object') return value;
+  if (!isPart(value)) return value;
   const kept = Object.entries(value).filter(([key, one]) => !namesOne(key, refs) && !refs.has(one));
   return Object.fromEntries(kept.map(([key, one]) => [key, without(one, refs)]));
 }
 
+/** What an AI saves, with what it could not see put back where it was. */
+function withHidden(was, now, refs) {
+  if (Array.isArray(was)) {
+    const list = Array.isArray(now) ? now : [];
+    return [...list, ...was.filter((one) => refs.has(one) && !list.includes(one))];
+  }
+  const out = isPart(now) && !Array.isArray(now) ? { ...now } : {};
+  for (const [key, one] of Object.entries(was)) {
+    if (namesOne(key, refs)) out[key] = one;
+    else if (refs.has(one)) out[key] ??= one;
+    else if (isPart(one) && namesOne(JSON.stringify(one), refs)) out[key] = withHidden(one, out[key], refs);
+  }
+  return out;
+}
+
+/** What may not be told, for each connection on which an AI makes changes. */
+const hiddenOn = new WeakMap();
+export const guardOptions = (db, refs) => hiddenOn.set(db, refs);
+/** The options to save: `now`, and what the one who saves them may not know of. Both are JSON. */
+export function optionsToSave(db, was, now) {
+  const refs = hiddenOn.get(db);
+  return refs && was && namesOne(was, refs) ? JSON.stringify(withHidden(JSON.parse(was), JSON.parse(now), refs)) : now;
+}
+
+/** Records that were removed for good are not named in any options, or in their history, any more. */
+export function dropFromOptions(db, ids) {
+  const refs = new Set(ids);
+  const clean = (read, save) => {
+    for (const [key, text] of db.prepare(read).raw().all())
+      if (text && namesOne(text, refs)) db.prepare(save).run(without(text, refs), key);
+  };
+  clean('SELECT id, deltas_json FROM view_overrides', 'UPDATE view_overrides SET deltas_json = ?, rev = rev + 1 WHERE id = ?'); // prettier-ignore
+  clean("SELECT rev_id, diff_json FROM revisions WHERE table_name = 'view_overrides'", 'UPDATE revisions SET diff_json = ? WHERE rev_id = ?'); // prettier-ignore
+}
+
+const told = new WeakMap();
+/** The entries that name one of them. Only the new ones are read, as long as the same records are left out. */
+function namedInHistory(db, refs, from) {
+  const key = [...refs].sort().join();
+  const known = told.get(from);
+  const found = known?.key === key ? known : { key, last: 0, ids: [] };
+  const read = db.prepare("SELECT rev_id, diff_json FROM main.revisions WHERE rev_id > ? AND table_name = 'view_overrides' ORDER BY rev_id"); // prettier-ignore
+  for (const [rev, diff] of read.raw().iterate(found.last)) {
+    if (diff && namesOne(diff, refs)) found.ids.push(String(rev));
+    found.last = rev;
+  }
+  told.set(from, found);
+  return found.ids;
+}
+
 /** Lists the options that name one of `refs`, as they are given, and the entries in their history, which are left out. */
-export function listOptions(db, refs) {
+export function listOptions(db, refs, from) {
   if (refs.size === 0) return;
   const add = db.prepare('INSERT INTO temp.left_out_options VALUES (?, ?)');
   const all = db.prepare("SELECT id, deltas_json FROM main.view_overrides WHERE owner_id <> 'app:drawing'").raw();
-  for (const [id, deltas] of all.all())
-    if (deltas && namesOne(deltas, refs)) add.run(id, JSON.stringify(without(JSON.parse(deltas), refs)));
-  const told = db.prepare('INSERT INTO temp.left_out_told VALUES (?)');
-  const before = db.prepare("SELECT rev_id, diff_json FROM main.revisions WHERE table_name = 'view_overrides'").raw();
-  for (const [rev, diff] of before.all()) if (diff && namesOne(diff, refs)) told.run(String(rev));
+  for (const [id, deltas] of all.all()) if (deltas && namesOne(deltas, refs)) add.run(id, without(deltas, refs));
+  const ids = JSON.stringify(namedInHistory(db, refs, from));
+  db.prepare('INSERT INTO temp.left_out_told SELECT value FROM json_each(?)').run(ids);
 }
 
 /** The columns of the options, for a view of them. */

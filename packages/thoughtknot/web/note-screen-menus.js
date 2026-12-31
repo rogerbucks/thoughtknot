@@ -272,7 +272,8 @@ export function createPanels({ doc, hostEl, onChange = null, isBusy = () => fals
   });
   // On the document, because focus can be on nothing just after a control was drawn again.
   const onKey = (ev) => {
-    if (ev.key !== 'Escape' || !openKey || isBusy()) return;
+    // A list that is open under a box closes first, and the box sees to that.
+    if (ev.key !== 'Escape' || !openKey || isBusy() || ev.target?.dataset?.hasList) return;
     // The screen itself can be a dialog, and Escape would close that too.
     ev.preventDefault();
     ev.stopPropagation();

@@ -6,6 +6,7 @@ import { usersOf } from './core-data-links-read.mjs';
 import { notesSince } from './core-data-notes.mjs';
 import { dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
+import { readRef } from '../web/row-links.js';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 
 export const some = (n, one, many = `${one}s`) => (n > 0 ? [`${n.toLocaleString('en')} ${n === 1 ? one : many}`] : []);
@@ -97,13 +98,32 @@ function changedSince(db, { table, columns }, state, goes, see = () => {}) {
   return count;
 }
 
-/** Once all of a step is taken back: which cells still point to rows and tables that went with it. */
+/** Once all of a step is taken back: which cells came to point, after it, to rows and tables that went with it. */
 export function askAboutLinks(db, out) {
-  for (const { id, title, rows } of out.hidden) {
-    if (!dataTable(db, id)) continue;
-    const { used } = usersOf(db, { table: id, rows }, true);
-    const count = used.reduce((sum, one) => sum + one.count, 0);
-    if (count > 0) askSince(out, { id, title }, `links/${count}`, some(count, 'cell that points to it', 'cells that point to it')); // prettier-ignore
+  const states = new Map();
+  const stateOf = (id, revId) => {
+    const key = `${id}/${revId}`;
+    if (!states.has(key)) states.set(key, stateAfter(db, dataTable(db, id), revId));
+    return states.get(key);
+  };
+  for (const { id, title, rows, mark, revId } of out.hidden) {
+    const data = dataTable(db, id);
+    if (!data) continue;
+    const hides = db.prepare(`SELECT hidden_by FROM ${data.table} WHERE row_id = ?`).pluck();
+    const seen = crypto.createHash('sha256');
+    let count = 0;
+    usersOf(db, { table: id, rows }, true, (cell) => {
+      const { row: to } = readRef(cell.value);
+      if (rows !== null && hides.get(to) !== mark) return false;
+      const { added, cells } = stateOf(cell.id, revId);
+      const then = cells.get(cell.col);
+      const isSince = then?.has(cell.row) ? then.get(cell.row) !== cell.value : added.some(([a, b]) => cell.row >= a && cell.row <= b); // prettier-ignore
+      if (!isSince) return false;
+      seen.update(`${cell.id}/${cell.row}/${cell.col}/${cell.value};`);
+      count += 1;
+      return true;
+    });
+    if (count > 0) askSince(out, { id, title }, `links/${seen.digest('hex')}`, some(count, 'cell that points to it', 'cells that point to it')); // prettier-ignore
   }
 }
 

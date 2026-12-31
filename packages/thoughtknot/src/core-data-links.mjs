@@ -199,13 +199,18 @@ export function targetId(run, raw) {
   return id;
 }
 
-/** Before a column of links names the rows: no row may get its name from itself. */
-export function needNames(work, column) {
-  if (column.kind !== 'link') return;
+/** Where a column of links names the rows: no row may get its name from itself. `rows` are those that changed, or all. */
+export function needNames(work, column, rows = null) {
   const { col } = column;
+  if (column.kind !== 'link' || work.names.table(work.id)?.first?.col !== col) return;
+  const isRound = (row, value) => work.names.isRound(value, { table: work.id, row, col });
+  if (rows) {
+    if (rows.some(({ row }) => isRound(row, work.cellsOf(row, [col])?.[col] ?? null)))
+      throw new Refusal('precondition', ROUND);
+    return;
+  }
   const all = work.db.prepare(`SELECT row_id, ${col} FROM ${work.table} WHERE ${col} IS NOT NULL`).raw();
-  for (const [row, value] of all.iterate())
-    if (work.names.isRound(value, { table: work.id, row, col })) throw new Refusal('precondition', ROUND);
+  for (const [row, value] of all.iterate()) if (isRound(row, value)) throw new Refusal('precondition', ROUND);
 }
 
 /**
