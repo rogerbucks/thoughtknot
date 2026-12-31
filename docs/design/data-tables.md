@@ -1,6 +1,6 @@
 ---
 title: 'Data: tables in a container or a note, and how they are changed'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Not built
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Not built. The design passed its adversarial review
 issue: '#3542, #3541, #3459, #3457, #3521, #3349'
 scope: the two kinds of table, sets of linked tables, using them elsewhere, the requests that change them, history and storage
 ---
@@ -304,6 +304,8 @@ From the reviewers, for the step that each belongs to.
   its rows along. When a note is also shown elsewhere, the app says so first.
 - What the user saw in the Bin is compared with the last time a row was hidden, not with an earlier mark.
 - When a column goes or changes kind while someone types in it, the words stay on the screen.
+- **Change** after a paste keeps, or asks about, cells that were edited since. The kept pasted text is cleaned when the Bin is
+  emptied or rows are removed for good.
 - Changing over also changes links in rows and notes that are in the Bin.
 - Step 5 raises the oldest app that can open the vault, because an older one doesn't know what a Frozen place still needs.
 
