@@ -20,7 +20,7 @@ import {
 import { placeItem } from './core-repo-move.mjs';
 import { withFingerprint } from './core-repo-checks.mjs';
 import { decodeRouteParam } from './core-security.mjs';
-import { freezeContainerSnapshot, getSnapshot, listSnapshots } from './core-repo-snapshots.mjs';
+import { freezeContainerSnapshot, getSnapshot, listSnapshots, withoutBinned } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { MORE_ROUTES } from './server-core-more-routes.mjs';
@@ -56,13 +56,15 @@ function actorCtxFrom(req, body = {}) {
   return {
     actorKind,
     // The device is part of the name, so Undo steps back through the changes made on this one.
-    actorId: [isAi ? 'mcp' : String(body.actor_id || actorKind), req._device].filter(Boolean).join('/'),
+    actorId: [isAi ? req._aiName || 'mcp' : String(body.actor_id || actorKind), req._device].filter(Boolean).join('/'),
     txId: entryFor(req, isAi),
     source: isAi ? 'mcp_core' : String(body.source || 'http_core'),
     confirmDigest: isAi ? null : (body.confirm_digest ?? null),
     now: isAi ? undefined : body.now || undefined,
   };
 }
+
+const isAiRequest = (req) => req._trustedActorKind === 'ai';
 
 function requireExpectedRev(body) {
   const rev = Number(body.expected_rev);
@@ -282,7 +284,8 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
       rootNodeId: url.searchParams.get('root_node_id'),
       limit: url.searchParams.get('limit'),
     });
-    return (void sendJson(res, 200, { count: snapshots.length, snapshots }), true);
+    const shown = isAiRequest(req) ? snapshots.map((s) => withoutBinned(studioDb, s)) : snapshots;
+    return (void sendJson(res, 200, { count: shown.length, snapshots: shown }), true);
   }
   if (rest === '/snapshots' && method === 'POST') {
     const body = await readJsonBody(req);
@@ -313,7 +316,8 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
   }
   const sm = /^\/snapshots\/([^/]+)$/.exec(rest);
   if (sm && method === 'GET') {
-    const snapshot = getSnapshot(studioDb, decodeRouteParam(sm[1]));
+    const found = getSnapshot(studioDb, decodeRouteParam(sm[1]));
+    const snapshot = isAiRequest(req) ? withoutBinned(studioDb, found) : found;
     if (!snapshot) throw new Refusal('not_found', `Snapshot not found: ${sm[1]}`);
     return (void sendJson(res, 200, { snapshot }), true);
   }

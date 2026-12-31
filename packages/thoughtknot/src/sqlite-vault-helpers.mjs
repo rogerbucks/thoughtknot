@@ -15,6 +15,7 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 import { listProperties, mergeStoredProperties } from './sqlite-vault-properties.mjs';
 import { defaultLayoutForCollection, roleForCollection } from './type-registry.mjs';
 export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
+import { actorForWrite } from './sqlite-vault-links.mjs';
 export { resolveVaultNodeId, writeVaultEdge, writeVaultPlacement } from './sqlite-vault-links.mjs';
 
 export const COL_EXPR =
@@ -289,7 +290,7 @@ function buildNodePatch({
 }
 
 /** Writes or updates a workspace record inside `nodes`, keeping roles, layout metadata, and official digests valid. */
-export function writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost }) {
+export function writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost, by }) {
   const baseRole = roleForCollection(collection);
   const role = resolveVaultRole(collection, checked, existing, studioDb.db);
   const meta = pickNodeMeta(checked, existing, collection, role);
@@ -302,8 +303,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   const trustStatus = TRUST_LABELS.includes(rawTrust) ? rawTrust : 'not checked';
   const verifiedAt = trustStatus === 'official' ? checked.verifiedAt || new Date().toISOString() : null;
   const isOfficial = trustStatus === 'official';
-  const canPromote = confirmedByHost || source === 'restore' || source === 'sync' || source === 'host';
-  const actorKind = isOfficial && canPromote ? 'human' : source === 'ai' ? 'ai' : 'human';
+  const actorKind = actorForWrite({ trustStatus, source, confirmedByHost, by });
   const propsObj = {
     ...mergeStoredProperties(safeJson(existing?.properties_json), safeJson(existing?.content_json), checked, role),
     _legacy_collection: collection,

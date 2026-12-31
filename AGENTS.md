@@ -6,6 +6,9 @@ ThoughtKnot lives in `packages/thoughtknot/` (local-first Node 24 PWA + MCP App)
 Read [docs/agents/ROLES.md](docs/agents/ROLES.md) and [docs/agents/HANDBOOK.md](docs/agents/HANDBOOK.md) for tool roles,
 model selection, safe coding invariants, and PR workflow.
 
+**Before you ship anything to Roger**, follow [docs/agents/SHIPPING.md](docs/agents/SHIPPING.md): a fixed version, ten
+reviewers, 🟠 TEST first, and 🟢 PROD only on Roger's OK.
+
 ## Tests and checks
 
 - `npm run test:ai` runs the full suite quietly; `npm test` runs it verbosely. Both are capped by

@@ -47,6 +47,8 @@ export const RISKY = {
   ],
   'AI write tools': [
     `${SRC}mcp-*`,
+    `${SRC}app-window.mjs`,
+    `${SRC}assistant-store.mjs`,
     `${SRC}watcher-mcp.mjs`,
     `${SRC}publisher-mcp.mjs`,
     `${SRC}workback-mcp.mjs`,

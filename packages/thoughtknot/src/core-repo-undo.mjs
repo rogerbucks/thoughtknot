@@ -17,7 +17,7 @@ import {
 } from './core-repo-steps.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { askBeforeHiding, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
-import { logRevision } from './core-revisions.mjs';
+import { isByAppWindow, logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const RECENT = 40;
@@ -89,7 +89,7 @@ export function listChanges(studioDb, ctx) {
     const { label, node } = describeEntry(db, rows);
     // The app's own notes about versions are not something the user did.
     if (!node || node.kind === 'journal') continue;
-    const by = one.by === 'ai' ? 'ai' : one.from === ctx.actorId ? 'here' : 'elsewhere';
+    const by = one.by === 'ai' && !isByAppWindow(one.from) ? 'ai' : one.from === ctx.actorId ? 'here' : 'elsewhere';
     const can = one.undone || stands(db, ctx, { entries: inForce(db, one.step) });
     changes.push({ step: one.step, label, at: one.at, by, undone: one.undone, can });
   }

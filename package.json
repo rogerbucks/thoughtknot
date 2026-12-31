@@ -17,6 +17,7 @@
     "plugin:install": "node scripts/plugin-release.mjs install",
     "plugin:rollback": "node scripts/plugin-release.mjs rollback",
     "plugin:status": "node scripts/plugin-release.mjs status",
+    "try": "node scripts/try-test.mjs",
     "lint": "eslint . --max-warnings 0",
     "test": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 packages/thoughtknot/test/*.test.mjs test/*.test.js",
     "test:ai": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 --test-reporter=./scripts/quiet-reporter.mjs packages/thoughtknot/test/*.test.mjs test/*.test.js",

@@ -1,0 +1,51 @@
+# Shipping standard
+
+Roger set this on 31 December 2026 for every ship, whoever ships it: Claude, Sara or anyone else. A **ship** is one fixed
+version of ThoughtKnot. `main` carries on while Roger tries it.
+
+```text
+name the version → data safety + privacy reviews → 🟠 TEST → other eight reviews → fix, check again → Roger's OK → 🟢 PROD
+```
+
+## Steps
+
+1. **Name the version.** Add it to `ships.json` in a pull request: `"1": { "commit": "<full id on main>" }`.
+2. **Data safety, and Privacy and security, review it first.** Fix every serious fault before TEST.
+3. **🟠 TEST.** Roger tries it with sample notes: `npm run try -- ship-1`. Never offer PROD first.
+4. **The other eight reviewers run while Roger tries it.** Building the next ship does not wait.
+5. **Fix every serious fault, and check each fix again.** New ideas go to a later ship.
+6. **Give Roger one page** with a pass or fail from each reviewer. When all ten pass, set `"reviewed"` in `ships.json` to
+   the same commit id. Never set it before then.
+7. **🟢 PROD, only when Roger says so:** `npm run plugin:install -- --ship 1`. It stops if that commit has not passed.
+   Only Roger may decide to add `--unreviewed`.
+
+Start every request to Roger with 🟠 TEST or 🟢 PROD, and say which vault it writes to.
+
+## The ten reviewers
+
+Each one works alone, tries to break the ship, and reads only public code and made-up notes. Never the real vault.
+
+| When | Reviewer | Asks |
+|---|---|---|
+| Before TEST | Data safety | Do backup, update and going back all work? |
+| Before TEST | Privacy and security | Can private notes leak to an AI tool? |
+| During TEST | Solution | Does it fit together, and leave room for what is next? |
+| During TEST | Software | Is the code correct and easy to maintain? |
+| During TEST | UX | Can each job be done in few steps? |
+| During TEST | Design | Is it clear and consistent, in light and dark? |
+| During TEST | State machine | Can any order of clicks, undo or saves break it? |
+| During TEST | Access and devices | Does it work by keyboard, touch, phone and Safari? |
+| During TEST | Speed | Is it quick with thousands of notes? |
+| During TEST | First-time user | Can someone new use it without help? |
+
+A security fault stays out of public issues and pull requests until it is fixed.
+
+## Fixing a fault in a ship
+
+1. Fix it on `main` first, with a test, as usual.
+2. If `main` has nothing else that is new, move the ship to that commit in `ships.json`.
+3. If it has, pick only the fix onto the branch `ship/1`, through a pull request against that branch. Start the branch from
+   the ship's commit. Then move `ships.json` to the new commit.
+4. The new commit has not been reviewed, so PROD waits until the fix is checked and `"reviewed"` is moved too.
+
+A fix may not add a database format to a ship. A version with a format that `main` lacks is refused.
