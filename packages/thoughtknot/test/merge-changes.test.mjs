@@ -86,3 +86,10 @@ test('a table that got another column stays whole, and the other version is kept
   const wider = { columns: ['A', 'B', 'C'], rows: [[1, 2, 5]] };
   assert.deepEqual(merge(was, taller, wider), [taller, [['', taller, wider]]]);
 });
+
+test('lines that are there more than once all stay, when others changed elsewhere', () => {
+  const base = 'Intro\n\n```\nx\n```\n\n- [ ] Water\n- [ ] Water\n\nEnd\n';
+  const { merged, clashes } = mergeChanges(base, base.replace('Intro', 'Intro by A'), base.replace('End', 'End by B'));
+  assert.equal(merged, base.replace('Intro', 'Intro by A').replace('End', 'End by B'));
+  assert.deepEqual(clashes, []);
+});

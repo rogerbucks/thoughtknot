@@ -150,8 +150,12 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
         : store.get(ZONE, ver.collection, ver.recordId);
     if (current && versionOf(current)) {
       // An older version replaces all of the note, so nothing that came after it may be missed.
-      needNewest(current, ver.id);
-      whoWrites().starts?.set(ver.recordId, versionOf(current));
+      const { starts } = whoWrites();
+      // The version is of the record, so that is what a refusal has to name.
+      const name = `${ver.collection}/${ver.recordId}`;
+      starts?.set(name, starts.get(ver.id) ?? null);
+      needNewest(current, name);
+      starts?.set(ver.recordId, versionOf(current));
     }
     const restored = { ...ver.before, rev: Math.max(Number(current?.rev || 0), Number(ver.before.rev || 0)) + 1 };
     const label = labelOf(restored);

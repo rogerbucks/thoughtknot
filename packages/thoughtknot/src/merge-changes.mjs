@@ -58,11 +58,11 @@ function holds(long, short) {
 }
 
 /** A piece that was there once in each version is not there twice, as when both moved it to another place. */
-function onlyOnce(list, all, keyOf) {
+function onlyOnce(list, all, keyOf, isFree = () => false) {
   const isRepeated = (one) => new Set(one.map(keyOf)).size < one.length;
   if (all.some((one) => isRepeated(one))) return list;
   const seen = new Set();
-  return list.filter((one) => !seen.has(keyOf(one)) && seen.add(keyOf(one)));
+  return list.filter((one) => isFree(one) || (!seen.has(keyOf(one)) && seen.add(keyOf(one))));
 }
 
 /** Merges two lists that are given with a key for each piece. `clash` says what stays when a stretch was changed twice. */
@@ -104,15 +104,9 @@ function mergeText(base, theirs, mine, note) {
     return part.theirs;
   });
   if (!list) return null;
-  const words = Object.values(all).map((one) => one.map(asParagraph).filter((text) => text.trim()));
-  const left = new Set(
-    onlyOnce(
-      list.filter((one) => one.trim()),
-      words,
-      asParagraph,
-    ),
-  );
-  const kept = list.filter((one) => !one.trim() || left.delete(one));
+  const words = Object.values(all).map((one) => one.filter((text) => text.trim()));
+  // An empty line can be there any number of times.
+  const kept = onlyOnce(list, words, asParagraph, (one) => !one.trim());
   // One that was last can now be in the middle.
   return kept.map((one, i) => (i < kept.length - 1 && !one.endsWith('\n') ? `${one}\n` : one)).join('');
 }

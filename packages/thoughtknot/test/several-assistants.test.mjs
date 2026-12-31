@@ -8,7 +8,7 @@ import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { undoStep } from '../src/core-repo-undo.mjs';
-import { purgeNodes } from '../src/core-revisions.mjs';
+import { compactRevisions, purgeNodes } from '../src/core-revisions.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
@@ -97,6 +97,26 @@ test('they change the same words: what is saved stays, the other is kept, and it
   const by = { actorKind: 'human', actorId: 'human', source: 'web' };
   assert.equal(undoStep(v.research, { step: last.get() }, by).status, 'done');
   assert.equal(noteOf(v), NOTE.replace('July', 'June'));
+});
+
+test('a version that the history can not give back is refused, and nothing is written over', async (t) => {
+  const v = await openVault(t);
+  const { current_version: from } = await v.a.read('roses');
+  const late = { id: 'roses', topic: 'garden', name: 'Roses', note: 'Late', started_from: from };
+  // As when a field is deleted for good, which leaves no entry.
+  v.db.prepare("UPDATE nodes SET rev = rev + 1 WHERE id = 'roses'").run();
+  assert.match((await v.b.tool('propose_note', late)).content[0].text, /Read it again/);
+  assert.equal(noteOf(v), NOTE);
+  const { current_version: now } = await v.a.read('roses');
+  await v.a.says('propose_note', { ...late, note: 'One', started_from: now });
+  await v.a.says('propose_note', { ...late, note: 'Two', started_from: now + 1 });
+  // Tidying an old part of the history makes one entry of several.
+  assert.equal(
+    compactRevisions(v.research, { olderThanIso: '2999-01-01T00:00:00.000Z', keepNewest: 0 }).deletedRows,
+    1,
+  );
+  assert.match((await v.b.tool('propose_note', { ...late, started_from: now + 1 })).content[0].text, /Read it again/);
+  assert.equal(noteOf(v), 'Two');
 });
 
 test('a tool that writes a whole record is refused until it says which version it read', async (t) => {
@@ -192,7 +212,7 @@ test('no way around it: another id beside the record, an older version, or half 
   const { current_version: from } = await v.a.read('roses');
   await v.a.says('app_save', { collection: 'items', record: { ...record, note: 'Newer' }, started_from: from });
   const versionId = v.store.list('research', 'journal').find((one) => one.before?.note === NOTE).id;
-  assert.match((await v.b.tool('app_restore', { versionId })).content[0].text, /Read it first/);
+  assert.match((await v.b.tool('app_restore', { versionId })).content[0].text, /"items\/roses" already. Read it first/);
   assert.match((await v.b.tool('app_restore', { versionId, started_from: from })).content[0].text, /Read it again/);
   assert.equal(noteOf(v), 'Newer');
   const { current_version: now } = await v.b.read('roses');

@@ -51,14 +51,16 @@ function parseGiven(col, value) {
 
 /** The note as it was at this version, or null when the change log no longer has all of it. */
 function versionAt(db, node, rev) {
-  const later = db
+  const all = db
     .prepare(
-      `SELECT op, diff_json FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND record_rev > ?
+      `SELECT op, record_rev, diff_json FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND record_rev >= ?
        ORDER BY rev_id DESC`,
     )
     .all(node.id, rev);
+  // One entry can stand for several versions, and a change can have none. Then what it was like at this one is not known.
+  if (new Set(all.map((one) => one.record_rev)).size <= node.rev - rev) return null;
   let then = node;
-  for (const { op, diff_json: text } of later) {
+  for (const { op, diff_json: text } of all.filter((one) => one.record_rev > rev)) {
     const diff = JSON.parse(text);
     if (op === 'insert' || !Array.isArray(diff)) return null;
     then = applyFieldDiffs(then, diff, { reverse: true });
