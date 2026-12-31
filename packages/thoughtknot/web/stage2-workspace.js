@@ -25,6 +25,7 @@ import { acceptDrops, arrive, backTo, openNote, renderNothingHere, saveTitle } f
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { holdField } from './note-fields.js';
 import { showRules } from './note-colours.js';
+import { showGroups } from './note-groups-view.js';
 import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
@@ -201,6 +202,7 @@ function renderStage(ctx) {
         });
         applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
         showRules(ctx);
+        showGroups(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);

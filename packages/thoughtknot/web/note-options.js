@@ -2,9 +2,11 @@
 // for everyone who opens it, and it is kept beside the note, so changing it takes no check off. Fields go by their id, so
 // renaming one changes nothing here.
 
+import { compareNumbers } from './exact-decimals.js';
 import { isNumberKind } from './field-values.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
-import { CHECKED, NAME, PARTS, compareNumbers, keyFor, opsFor, testOf } from './note-rules.js';
+import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
+import { CHECKED, NAME, PARTS, keyFor, testOf } from './note-rules.js';
 import { resolveEffectiveView } from './view-overrides.js';
 
 const OWNER = 'app:options';
@@ -28,7 +30,7 @@ const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
 /** What is stored, without anything that can't be read. */
-function tidy({ columns, widths, sort, filter, colours }) {
+function tidy({ columns, widths, sort, filter, colours, totals, group }) {
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
@@ -38,6 +40,8 @@ function tidy({ columns, widths, sort, filter, colours }) {
     sort: rules(sort),
     filter: { any: filter?.any === true, rules: rules(filter?.rules) },
     colours: rules(colours),
+    totals: totals && typeof totals === 'object' ? totals : {},
+    group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
 }
 
@@ -139,19 +143,20 @@ function withFields(ctx, rules) {
 export const sortOf = (ctx, id) =>
   withFields(ctx, optionsOf(ctx, id).sort).map(({ field, part, down }) => ({ field, part, down: down === true }));
 
-const known = (rules, forColour) =>
-  rules.map((rule) => {
-    const ops = opsFor(rule.field, rule.part, { forColour });
-    // A field can have changed kind since, and then this can't be asked of it any more.
-    return ops.some(([op]) => op === rule.op) ? rule : { ...rule, op: ops[0][0], value: '', to: '' };
-  });
-
 export function filterOf(ctx, id) {
   const { any, rules } = optionsOf(ctx, id).filter;
-  return { any, rules: known(withFields(ctx, rules), false) };
+  return { any, rules: withFields(ctx, rules) };
 }
 
-export const coloursOf = (ctx, id) => known(withFields(ctx, optionsOf(ctx, id).colours), true);
+export const coloursOf = (ctx, id) => withFields(ctx, optionsOf(ctx, id).colours);
+
+/** What the items are grouped by, or null. */
+export function groupOf(ctx, id) {
+  const { group } = optionsOf(ctx, id);
+  const field = [NAME, CHECKED, TAGS, ...ctx.local.fields].find((f) => f.id === group?.field);
+  if (!field) return null;
+  return { field, part: partsFor(field).some(([part]) => part === group.part) ? group.part : null };
+}
 
 /** Items that were just made or added stay in sight until another one is chosen, also when a filter would hide them. */
 const isNew = ({ local }, id) => local.newItems.has(id);
@@ -204,6 +209,24 @@ export function inOrder(ctx, id, places, nodesById) {
   });
 }
 
+/** The places under their headings. What is in a folded group is not drawn, so it doesn't count as showing either. */
+function inGroups(ctx, id, by, places, nodesById) {
+  const placeOf = new Map(places.map((p) => [p.child_id, p]));
+  const own = [...places].sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
+  const nodes = own.map((p) => nodesById.get(p.child_id)).filter(Boolean);
+  const [first] = sortOf(ctx, id);
+  const isDown = Boolean(first?.down) && first.field === by.field;
+  const drawn = [];
+  const groups = groupsOf(by, nodes, { isDown }).map((group) => {
+    const key = `${triedKey(ctx, id)}|${by.field.id}|${by.part}|${group.key}`;
+    const isFolded = ctx.local.foldedGroups.has(key) && !group.nodes.some((node) => isNew(ctx, node.id));
+    const from = drawn.length;
+    if (!isFolded) drawn.push(...group.nodes.map((node) => placeOf.get(node.id)));
+    return { ...group, id: key, isFolded, from };
+  });
+  return { groups, places: drawn.map((place, i) => ({ ...place, order_idx: i })) };
+}
+
 /** Every note from this one down. The notes above it are only used to find the way back, so nothing is left out there. */
 function insideOf(id, placementsByParent) {
   const found = new Set([id]);
@@ -223,15 +246,18 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
   for (const id of insideOf(local.activeContainerId, placementsByParent)) {
     const places = placementsByParent.get(id);
     if (!places) continue;
-    const { sort, filter, colours } = optionsOf(ctx, id);
-    const isOpen = id === local.activeContainerId;
-    const isMap = () =>
-      resolveEffectiveView(nodesById.get(id), isOpen ? local.activeOverride : null).layout_mode === 'spatial';
-    const ordered = sort.length > 0 && !isMap() ? inOrder(ctx, id, places, nodesById) : places;
+    const { sort, filter, colours, group } = optionsOf(ctx, id);
+    if (sort.length + filter.rules.length + colours.length === 0 && !group) continue;
+    const override = id === local.activeContainerId ? local.activeOverride : null;
+    const layout = resolveEffectiveView(nodesById.get(id), override).layout_mode;
+    const ordered = sort.length > 0 && layout !== 'spatial' ? inOrder(ctx, id, places, nodesById) : places;
     const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
     const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
-    if (fits || colours.length > 0) local.itemsIn.set(id, { nodes, left: fits?.size });
-    next.set(id, fits ? ordered.filter((p) => fits.has(p.child_id) || isNew(ctx, p.child_id)) : ordered);
+    const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isNew(ctx, p.child_id)) : ordered;
+    const by = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;
+    const grouped = by && inGroups(ctx, id, by, left, nodesById);
+    local.itemsIn.set(id, { nodes, left: fits?.size, groups: grouped?.groups });
+    next.set(id, grouped?.places ?? left);
   }
   return next;
 }
@@ -244,6 +270,9 @@ export function leftIn({ local }, id) {
   const { left, nodes } = local.itemsIn.get(id) ?? {};
   return left === undefined ? null : { left, all: nodes.length };
 }
+
+/** The groups of a note as they are drawn, or null when it has none. */
+export const groupsIn = ({ local }, id) => local.itemsIn.get(id)?.groups ?? null;
 
 const only = (rules) => rules.map(({ field, part, down }) => ({ field: field.id, part, down }));
 
@@ -299,3 +328,9 @@ export function changeRule(rules, id, patch) {
   if (at < 0) return null;
   return patch ? rules.with(at, { ...rules[at], ...patch }) : rules.toSpliced(at, 1);
 }
+
+export const setTotal = (ctx, id, field, kind) =>
+  setOptions(ctx, id, ({ totals }) => ({ totals: { ...totals, [field]: kind } }));
+
+export const setGroup = (ctx, id, group) =>
+  setOptions(ctx, id, () => ({ group: group && { field: group.field.id, part: group.part ?? null } }));

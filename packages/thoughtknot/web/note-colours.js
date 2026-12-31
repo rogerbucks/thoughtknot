@@ -85,10 +85,12 @@ function putOn(doc, box, text, hit) {
 }
 
 /** For a cell of the table. `isFirst` is the cell that also stands for the whole row. */
-export function colourCell(doc, { td, col, isFirst, hits }, text) {
+export function colourCell(doc, { td, col, isFirst, hits, isLost }, text) {
   for (const hit of hits) {
     if (hit.on !== 'row' && hit.rule.field.id === col.id) putOn(doc, td, text, hit);
     else if (hit.on === 'row' && isFirst) text.before(markOf(doc, hit));
+    // A field without a column shows its colour on the name.
+    else if (isFirst && isLost(hit.rule.field)) putOn(doc, td, text, { ...hit, on: 'field' });
   }
 }
 

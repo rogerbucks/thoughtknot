@@ -1,7 +1,8 @@
 // The rules that filter and colour the items of a note, and the parts of a value they can look at (#3346). A rule names a
 // field by its id. One that is not filled in yet does nothing.
 
-import { dateOf, dayOf, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { compareNumbers } from './exact-decimals.js';
+import { dateOf, dayOf, exactNumber, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
 
 export const NAME = Object.freeze({ id: 'name', name: 'Name', kind: 'text' });
@@ -21,18 +22,6 @@ export const MONTHS = Object.freeze(
     new Date(Date.UTC(2027, i, 1)).toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' }),
   ),
 );
-
-/** Exact, also for amounts that a plain number can't hold. */
-export function compareNumbers(a, b) {
-  const rough = Number(a) - Number(b);
-  if (rough !== 0) return rough;
-  if (a === b) return 0;
-  const digits = (x) => (x.split('.')[1] ?? '').length;
-  const scale = Math.max(digits(a), digits(b));
-  const whole = (x) => BigInt(x.replace('.', '') + '0'.repeat(scale - digits(x)));
-  const [x, y] = [whole(a), whole(b)];
-  return x < y ? -1 : Number(x > y);
-}
 
 const NOTHING = Object.freeze({ rank: 2 });
 
@@ -54,7 +43,8 @@ export function keyFor(node, field, part = null) {
   if (field.kind === 'choice') return { rank: 0, value: field.choices.findIndex((c) => c.id === value) };
   if (isNumberKind(field.kind)) return { rank: 0, value, isExact: true };
   if (part === 'number') {
-    const found = numberIn(value);
+    // 1.5 and 1.50 are one number.
+    const found = exactNumber(numberIn(value));
     return found === null ? { rank: 1, value, isText: true } : { rank: 0, value: found, isExact: true };
   }
   return { rank: 0, value: part === 'word' ? value.trim().split(/\s+/)[0] : value, isText: true };

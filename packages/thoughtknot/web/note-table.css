@@ -326,3 +326,103 @@ span.tk-r-tint {
   color: var(--tk-ink);
   font: inherit;
 }
+
+.tk-note-screen .tk-o-tabs {
+  gap: 2px;
+}
+
+.tk-note-screen .tk-o-tabs .tk-nm-row {
+  padding: 0 2px;
+  font-size: 14px;
+}
+
+/* Groups and totals */
+.tk-g-row > * {
+  border-top: 1px solid var(--tk-border);
+  background: var(--tk-well);
+}
+
+.tk-g-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--tk-ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.tk-note-screen .tk-g-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tk-note-screen .tk-g-fold:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-g-fold .tk-i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.tk-g-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-g-count,
+.tk-g-totals,
+.tk-g-kind {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-t :is(.tk-g-row, tfoot) td {
+  padding: 0 12px;
+}
+
+.tk-t tfoot :is(th, td) {
+  border-top: 2px solid var(--tk-border);
+  vertical-align: top;
+}
+
+.tk-t tfoot td:has(> .tk-nb) {
+  padding: 0;
+}
+
+.tk-t tfoot .tk-g-rows {
+  padding: 0 12px;
+  line-height: 44px;
+}
+
+.tk-note-screen .tk-g-total {
+  gap: 6px;
+  width: 100%;
+  padding: 0 12px;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.tk-note-screen .is-number .tk-g-total {
+  justify-content: flex-end;
+}
+
+.tk-t tfoot .tk-t-why {
+  padding: 0 12px 8px;
+}
