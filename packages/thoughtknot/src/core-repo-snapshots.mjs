@@ -37,6 +37,32 @@ export function getSnapshot(studioDb, id) {
   return studioDb.db.prepare(`SELECT * FROM snapshots WHERE id = ? AND ${ROOT_IS_LIVE}`).get(id) || null;
 }
 
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * A frozen copy keeps what is in the bin, or was emptied from it, which an assistant may not see (#3359). It gets the
+ * copy without those items, their places and their links. A copy that isn't made of items is only its list of facts.
+ */
+export function withoutBinned(studioDb, snapshot) {
+  if (!snapshot) return snapshot;
+  const copy = JSON.parse(snapshot.payload_json);
+  if (!isObject(copy) || !Array.isArray(copy.nodes)) return { ...snapshot, payload_json: '{}' };
+  const find = studioDb.db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL');
+  const known = new Map();
+  const isLive = (id) => {
+    if (!known.has(id)) known.set(id, typeof id === 'string' && Boolean(find.get(id)));
+    return known.get(id);
+  };
+  const keep = (rows, ...keys) => (Array.isArray(rows) ? rows.filter((r) => keys.every((k) => isLive(r?.[k]))) : []);
+  const shown = {
+    root_node_id: snapshot.root_node_id,
+    nodes: keep(copy.nodes, 'id'),
+    placements: keep(copy.placements, 'parent_id', 'child_id'),
+    edges: keep(copy.edges, 'from_id', 'to_id'),
+  };
+  return { ...snapshot, payload_json: JSON.stringify(shown) };
+}
+
 /** Captures an immutable Freeze as-at snapshot of a container subtree and optionally pins a placement. */
 export function freezeContainerSnapshot(
   studioDb,

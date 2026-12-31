@@ -251,12 +251,11 @@ export async function handleZoneAndRpcRoutes({ req, res, method, pathname, url, 
   }
   if (method === 'POST' && pathname === '/api/thoughtknot/rpc') {
     const body = await readJsonBody(req);
-    const rpc = await studioRpc.handleRequest({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: String(body.name || ''), arguments: isPlainObject(body.arguments) ? body.arguments : {} },
-    });
+    const params = { name: String(body.name || ''), arguments: isPlainObject(body.arguments) ? body.arguments : {} };
+    const rpc = await studioRpc.handleRequest(
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params },
+      { isSignedIn: true },
+    );
     sendJson(res, rpc?.error ? 400 : 200, rpc?.error ? { error: rpc.error.message } : rpc?.result || {});
     return true;
   }

@@ -185,6 +185,8 @@ export function ensureThreeLayerMeta(record, { zone, nowIso = new Date().toISOSt
 }
 
 const AUTOMATION_KINDS = new Set(['watcher', 'working_autorule']);
+/** The tools that make and run watchers. They check what an assistant may do with one themselves. */
+const WATCHER_TOOL_SOURCES = new Set(['mcp_watcher_config', 'watcher_run']);
 const AI_CHANNEL_SOURCES = new Set(['ai', 'mcp', 'mcp_app']);
 
 /** True for records that act on their own once saved (Watchers and working auto-rules). */
@@ -215,8 +217,9 @@ function nodeRowAsRecord(row) {
 }
 
 /** Same rule for raw `nodes` rows, so the Core API cannot reach an automation by its node id. */
-export function assertNodeAutomationAllowed(actorKind, beforeRow, afterRow) {
-  if (actorKind === 'ai') assertAutomationWriteAllowed(nodeRowAsRecord(beforeRow), nodeRowAsRecord(afterRow));
+export function assertNodeAutomationAllowed(actorKind, beforeRow, afterRow, source = null) {
+  if (actorKind !== 'ai' || WATCHER_TOOL_SOURCES.has(source)) return;
+  assertAutomationWriteAllowed(nodeRowAsRecord(beforeRow), nodeRowAsRecord(afterRow));
 }
 
 /**
