@@ -149,7 +149,7 @@ test('corners can be square, slightly rounded or round', () => {
   assert.equal(load({ corners: 'toString' }).corners(), '0.6 6px');
 });
 
-test('the base look has plain icons and Arbux, and both can be changed', () => {
+test('the base look has Arbux, emoji in the menus and plain icons elsewhere, and both can be changed', () => {
   const marks = (saved) => [...load(saved).attrs].sort();
   assert.deepEqual(marks({}), []);
   assert.deepEqual(marks({ letters: 'arbux' }), []);
@@ -158,7 +158,11 @@ test('the base look has plain icons and Arbux, and both can be changed', () => {
   const css = read('mission-theme.css');
   assert.match(css.split('html[data-tk-device-letters]')[0], /--font: 'ArbuxSans', .+\n\s+--mono: 'ArbuxMono', /);
   assert.match(css, /html\[data-tk-device-letters\] \{\s+--font: var\(--font-sans, system-ui/);
-  assert.match(css, /html\[data-tk-colour-signs\] \.tk-sign-line \{\s+display: none/);
+  assert.deepEqual(marks({ signs: 'plain' }), ['data-tk-plain-signs']);
+  assert.match(
+    css,
+    /:is\(html\[data-tk-colour-signs\], html:not\(\[data-tk-plain-signs\]\) \[data-tk-menu\]\) \.tk-sign-line \{\s+display: none/,
+  );
 });
 
 test('both browser pages load Arbux from the app itself, and may load a font from nowhere else', () => {
@@ -236,6 +240,46 @@ test('every emoji before the words of a screen has a plain icon', () => {
   for (const file of fs.readdirSync(WEB).filter((f) => /\.(js|html)$/.test(f) && f !== 'plain-signs.js'))
     for (const [, , sign] of read(file).matchAll(lead)) if (!splitSign(`${sign} Word`)) missing.add(`${file} ${sign}`);
   assert.deepEqual([...missing], []);
+});
+
+/** The buttons in the menus of a page, each with its id and its words. */
+function menuItems(file) {
+  const html = read(file).replace(/\{\{\w+\}\}/g, '');
+  const found = new Map();
+  for (const [, tag, rest] of html.matchAll(/<(div|nav)([^>]*data-tk-menu[\s\S]*?)\n {6,8}<\/\1>/g))
+    for (const [, id, words] of rest.matchAll(/<(?:button|a)\s[^>]*?id="([\w-]+)"[^>]*>\s*([^<]*)/g))
+      found.set(id, { tag, words: words.trim() });
+  return found;
+}
+
+test('each item in the menus has its own emoji and words, and one screen has the same emoji on both pages', () => {
+  const pages = ['index.html', 'mcp-shell.html'].map(menuItems);
+  const zoom = ['zoomOutBtn', 'zoomResetBtn', 'zoomInBtn', 'btnSavePreset'];
+  for (const [i, items] of pages.entries()) {
+    assert.ok(items.size > 15, `${items.size} on page ${i}`);
+    const seen = new Map();
+    for (const [id, { words }] of items) {
+      if (zoom.includes(id)) continue;
+      const parts = splitSign(words);
+      assert.ok(parts && /\p{L}{2}/u.test(parts.rest), `${id}: ${words}`);
+      // Without the mark after it, a sign that is also a letter shows with no colour.
+      assert.match(parts.sign, /^\p{Emoji_Presentation}$|\uFE0F$/u, id);
+      assert.equal(seen.get(parts.sign), undefined, `${id} and ${seen.get(parts.sign)} look the same`);
+      seen.set(parts.sign, id);
+    }
+  }
+  const [main, app] = pages;
+  for (const [one, other] of [
+    ['btn-view-research', 'lensResearch'],
+    ['btn-view-publisher', 'lensPublisher'],
+    ['btn-view-review', 'btnReview'],
+    ['btn-settings', 'themeMenuBtn'],
+    ['btn-print-pdf', 'btnPrint'],
+    ['btn-auth', 'hostAuthBtn'],
+    ['btnPalette', 'btnPalette'],
+    ['btnHelp', 'btnHelp'],
+  ])
+    assert.equal(splitSign(main.get(one).words).sign, splitSign(app.get(other).words).sign, one);
 });
 
 test('no script sets a corner that the user cannot change', () => {

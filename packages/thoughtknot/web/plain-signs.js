@@ -1,6 +1,6 @@
 // Plain icons (#3595): the pictures before the words of a button, a label or a heading are drawn as one-colour lines, in the
 // colour of the words. The words of a screen keep their emoji in the code, so a new screen needs nothing. Settings can
-// bring the colour emoji back. An emoji that a user typed in a note is never touched.
+// bring the colour emoji back, and a menu has them from the start. An emoji that a user typed in a note is never touched.
 
 import { icon } from './note-screen-menus.js';
 
@@ -72,6 +72,20 @@ const SIGNS = Object.freeze({
   '🔄': 'M5 11a7 7 0 0 1 12-4l2 2M19 4v5h-5M19 13a7 7 0 0 1-12 4l-2-2M5 20v-5h5',
   '🔮': 'M12 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM6 20.5h12M8.5 9a4 4 0 0 1 3-2.5',
   '⛰': 'M3 19l6-11 4 6 2.5-3.5L21 19z',
+  '💡': 'M9 17h6M10 20h4M9 17c0-2-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 5-3 7',
+  '📝': '=note',
+  '👆': '=pointer',
+  '➕': '=add',
+  '↩': 'M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3',
+  '↪': 'M15 6l5 5-5 5M20 11H10a5 5 0 0 0 0 10h3',
+  '🗑': '=bin',
+  '🔤': 'M3 18l4-11 4 11M4.5 14.5h5M14 7v11M14 12a3 3 0 1 1 0 4',
+  '🔀': 'M4 7h3l9 10h4M4 17h3l9-10h4M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5',
+  '🔓': 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
+  '🏠': 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6',
+  '✅': '=check',
+  '🚪': 'M6 20V4h11v16M4 20h16M13.5 12h.01',
+  '❓': 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9.8 10a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.5M12 16.5h.01',
   '🌊': 'M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0',
 });
 
