@@ -1,8 +1,9 @@
 // The note screen: one toolbar, a bar for the selected item, and a bottom bar on a phone (#3352).
 // Every control of the old stacked bars lives in one of the panels here.
 
+import { openPalette } from './app-palette.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
-import { offerNoteActions } from './note-screen-actions.js';
+import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems } from './note-page.js';
@@ -250,7 +251,12 @@ function renderFloats(ctx, screen) {
     ...(screen.canHoldHere()
       ? [panelButton(screen, doc, 'p-add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
-    panelButton(screen, doc, 'p-search', 'search', { label: 'Search', text: 'Search', iconName: 'search' }),
+    panelButton(screen, doc, 'p-search', 'search', {
+      label: 'Search',
+      text: 'Search',
+      iconName: 'search',
+      run: (el) => openPalette() || screen.panels.toggle('search', el),
+    }),
     panelButton(screen, doc, 'p-more', 'more', { label: 'Tools', text: 'Tools', iconName: 'tools' }),
   );
 }
@@ -317,7 +323,8 @@ export function renderNoteScreen(ctx, screen, view) {
     Object.assign(screen.fill, {
       options: () => fillOptions(ctx, view),
       add: () => drawAdd(ctx, screen),
-      more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),
+      more: () =>
+        renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => openPalette() || ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
     if (['options', 'column', 'total', 'space', 'zoom'].includes(screen.panels.current()))
@@ -325,6 +332,7 @@ export function renderNoteScreen(ctx, screen, view) {
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);
   });
+  hintNoteKeys(ctx);
   screen.panels.syncButtons();
   screen.panels.holdFocus();
 }

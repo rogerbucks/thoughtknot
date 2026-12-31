@@ -1,7 +1,7 @@
 // Direct Core-table writers for legacy `relations` -> `edges` and `placements` -> `placements` (#3213).
 
 import crypto from 'node:crypto';
-import { assertValidPlacement } from './core-constraints.mjs';
+import { assertValidPlacement, assertWithinReach } from './core-constraints.mjs';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, TRUST_LABELS, isPlainObject } from './schema.mjs';
@@ -227,6 +227,7 @@ function upsertPlacementRow(
       existing.id,
     );
     const updated = db.prepare('SELECT * FROM placements WHERE id = ?').get(existing.id);
+    assertWithinReach(actorKind, updated, existing);
     logRevision(db, {
       txId: crypto.randomUUID(),
       entryKind: 'diff',
@@ -263,6 +264,7 @@ function upsertPlacementRow(
     actorKind,
   );
   const created = db.prepare('SELECT * FROM placements WHERE id = ?').get(id);
+  assertWithinReach(actorKind, created);
   logRevision(db, {
     txId: crypto.randomUUID(),
     entryKind: 'snapshot',

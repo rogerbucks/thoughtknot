@@ -2,6 +2,7 @@
 
 import { boxOf } from './item-size.js';
 import { arrangeStops } from './note-screen-keys.js';
+import { hintNoteKeys } from './note-screen-actions.js';
 import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
@@ -120,6 +121,7 @@ export function placeItemBar(ctx, screen) {
   placeBar(ctx, el);
   showSizer(ctx, el);
   nameGroup(ctx, node, el, naming === id);
+  hintNoteKeys(ctx);
 }
 
 export function followItem(ctx) {

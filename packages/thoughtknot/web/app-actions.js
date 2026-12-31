@@ -13,6 +13,7 @@
 //   state     says whether it can be done now: null when it is not for this window, or { off: 'why not' } or { off: '' }.
 //             With { off: '', fit: 0 to 1 } it also says how well it suits what the user is doing, for the order of a list
 //   run       does it. An action without one is only there to list its keys
+//   press     what its key does, when that is not to open its choices
 //   choices   gives what to choose from, each { value, label }, and `run` gets the value
 
 const isWithin = (inner, outer) => outer === 'app' || inner === outer || inner.startsWith(`${outer}.`);
@@ -80,6 +81,11 @@ export function createActionList() {
         const state = action.run ? stateOf(action) : null;
         return state ? [{ action, off: state.off, fit: state.fit ?? 0 }] : [];
       });
+    },
+    /** Whether it can be done now. */
+    can(id) {
+      const action = find(id);
+      return Boolean(action?.run) && stateOf(action)?.off === '';
     },
     /** Does it, when it can be done now. Answers with why not, or ''. */
     async run(id, choice) {

@@ -2,6 +2,7 @@
 
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
+import { assertWithinReach } from './core-constraints.mjs';
 import {
   assertHex64,
   assertUtcZ,
@@ -150,6 +151,7 @@ export function updatePlacement(studioDb, id, expectedRev, patch, rawCtx = {}) {
   const cols = Object.keys(updates);
   if (cols.length === 0) return existing;
   const next = { ...existing, ...updates, rev: existing.rev + 1 };
+  assertWithinReach(ctx.actorKind, next, existing);
   return studioDb.writeImmediate((db) => {
     const info = db
       .prepare(

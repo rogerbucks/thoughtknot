@@ -513,3 +513,16 @@ test('the corner sizes an item on a map, also one that an area only lists, and E
   await rest(80);
   assert.ok(whereIs(fx, 'idea')[2] > 60 && whereIs(fx, 'idea')[3] === null, fx.said());
 });
+
+test('items that are stored too far out do not stop the user from moving another one', async (t) => {
+  const fx = await open(t);
+  const size = (places) =>
+    fx.api(`${HERE}/groups/size?by=device-of-the-mac`, { method: 'POST', body: { in: 'garden', places } });
+  const [jobs, diary] = ['jobs', 'diary'].map((id) => placeOf(fx, id));
+  await size([
+    { id: jobs.id, rev: jobs.rev, patch: { x: 2_000_000, y: 3_000_000 } },
+    { id: diary.id, rev: diary.rev, patch: { x: 40, y: 60 } },
+  ]);
+  assert.deepEqual(whereIs(fx, 'jobs').slice(0, 2), [1e6, 1e6]);
+  assert.deepEqual(whereIs(fx, 'diary').slice(0, 2), [40, 60]);
+});

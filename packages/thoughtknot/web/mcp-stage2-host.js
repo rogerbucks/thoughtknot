@@ -344,11 +344,6 @@
     if (doc && typeof doc.addEventListener === 'function') {
       doc.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape' && inkActive) toggleGlobalInk(false);
-        const typing = /INPUT|TEXTAREA|SELECT/.test(ev.target?.tagName || '') || ev.target?.isContentEditable;
-        if (ev.key === '/' && !typing && isOverlayOpen() && subMode === 'stage2') {
-          ev.preventDefault();
-          stage2Ws?.openSlashPalette?.();
-        }
       });
     }
 

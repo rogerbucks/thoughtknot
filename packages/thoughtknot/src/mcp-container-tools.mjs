@@ -2,7 +2,7 @@
 // Enforces Content != Placement != Layout, Tier 2 isolation, cycle checks, and AI-only replacement safety.
 
 import crypto from 'node:crypto';
-import { promoteNodeToContainer } from './core-constraints.mjs';
+import { assertWithinReach, promoteNodeToContainer } from './core-constraints.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import {
   ZONE,
@@ -118,7 +118,7 @@ function normalizeEntries(rawList, field) {
     const childRef = typeof e.child_id === 'string' ? e.child_id.trim() : '';
     if (!childRef) throw new Refusal('schema', `${p}.child_id must be a non-empty string.`);
     assertNotPrivate(childRef, `${p}.child_id`);
-    return {
+    const entry = {
       child_ref: childRef,
       order_idx: optNum(e.order_idx, `${p}.order_idx`) ?? i,
       x: optNum(e.x, `${p}.x`),
@@ -132,6 +132,8 @@ function normalizeEntries(rawList, field) {
       section: e.section !== undefined && e.section !== null ? String(e.section).trim() || null : null,
       properties: cleanProps(e.properties),
     };
+    assertWithinReach('ai', entry);
+    return entry;
   });
 }
 
