@@ -1,7 +1,6 @@
 // The two versions that a row of the log has of something, and the values in them that differ (#3457, #3509).
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { isPlainObject } from './schema.mjs';
-import { FORMULAS } from '../web/field-cells.js';
 
 /** What the app keeps for itself. Nobody reads it, so it is no part of a review. */
 const APPS_OWN =
@@ -32,9 +31,8 @@ export function leaves(was, now, path, out) {
   if (same(was, now)) return;
   if ([was, now].some(isPlainObject) && [was, now].every((one) => one === undefined || isPlainObject(one))) {
     for (const key of new Set([...Object.keys(was ?? {}), ...Object.keys(now ?? {})])) {
-      if (key === FORMULAS) leaves(was?.[key], now?.[key], [...path, 'formula'], out);
       // The record of a note names itself, which its title says already.
-      else if (!APPS_OWN.test(key)) leaves(was?.[key], now?.[key], [...path, key], out);
+      if (!APPS_OWN.test(key)) leaves(was?.[key], now?.[key], [...path, key], out);
     }
     return;
   }

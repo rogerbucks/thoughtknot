@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { changeField, createField } from '../src/core-repo-fields.mjs';
+import { partsBetween } from '../src/core-repo-change-words.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { writingAs } from '../src/who-writes.mjs';
@@ -100,4 +101,59 @@ test('a rule for every note shows what it comes to on each, until it is changed 
     partsOf(v, 'name').map(({ name, was, now }) => [name, was, now]),
     [['Field', 'Days', 'Time']],
   );
+});
+
+test('fields that no list has yet each show, also when they changed in the same way', (t) => {
+  const { v } = jobs(t);
+  const between = (was, now) => {
+    const [a, b] = [was, now].map((properties) => ({ title: 'gate', properties_json: JSON.stringify(properties) }));
+    return partsBetween(v.db.db, a, b).map((one) => [one.name, one.was, one.now]);
+  };
+  assert.deepEqual(between({ price: 1, qty: 1 }, { price: 2, qty: 2 }), [
+    ['price', '1', '2'],
+    ['qty', '1', '2'],
+  ]);
+  const rule = { text: '=1+1' };
+  const rules = between({}, { _formulas: { price: rule, qty: rule } });
+  assert.deepEqual(
+    rules.map(([name]) => name),
+    ['Rule for price', 'Rule for qty'],
+  );
+  assert.deepEqual(between({ formula: 'H2O' }, { formula: 'CO2' }), [['formula', 'H2O', 'CO2']]);
+  const twice = (title, qty) => {
+    const properties = { title, qty };
+    return {
+      title,
+      content_json: JSON.stringify({ title, qty, properties }),
+      properties_json: JSON.stringify(properties),
+    };
+  };
+  assert.deepEqual(
+    partsBetween(v.db.db, twice('Old', 1), twice('New', 2)).map((one) => one.name),
+    ['Title', 'qty'],
+    'what is stored in several places shows once',
+  );
+});
+
+test('fields that are stored as a list or a text do not stop the history or the review', (t) => {
+  const { v } = jobs(t);
+  v.tick('gate');
+  const save = (properties, txId) =>
+    writingAs({ kind: 'assistant', name: 'Sara' }, () =>
+      v.repo.updateNode(
+        'gate',
+        v.repo.getNode('gate').rev,
+        { content_json: { kind: 'note', name: 'gate', properties } },
+        { ...step(txId), actorKind: 'ai', actorId: 'mcp' },
+      ),
+    );
+  save(['red', 'blue'], 'list');
+  save('green', 'text');
+  save({ qty: 1 }, 'fields');
+  save(null, 'none');
+  assert.match(words(partsOf(v, 'list')), /red\s+blue/);
+  assert.match(words(partsOf(v, 'text')), /green/);
+  assert.match(words(partsOf(v, 'fields')), /qty: 1/);
+  assert.ok(partsOf(v, 'none').length > 0);
+  assert.ok(listReview(v.db).changes.length > 0);
 });

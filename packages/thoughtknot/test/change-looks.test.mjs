@@ -1,7 +1,7 @@
 // What a change did to the look (#3457): where things stand, their order, the layout and the timing, before and after.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { updatePlacement } from '../src/core-repo-crud.mjs';
+import { softDeletePlacement, updatePlacement } from '../src/core-repo-crud.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { changeTimelineCues, createTimelineCue, deleteTimelineCue } from '../src/core-repo-timeline-cues.mjs';
@@ -118,6 +118,17 @@ test('a movement says when it ran before and after, also when it is new or gone'
     'an effect is all of its rows, also those that stayed',
   );
   assert.deepEqual(span('gone'), [['slide', 4000, 4500], null]);
+});
+
+test('the old place counts the items that were there then', (t) => {
+  const { v, move } = garden(t);
+  for (const id of ['oak', 'elm']) v.add(id);
+  ['oak', 'elm'].forEach((id, i) => v.put('map', id, i + 4));
+  // From rose, fern, pond, oak, elm to fern, elm, pond, oak.
+  user(() => softDeletePlacement(v.db, 'p-map-rose', step('both')));
+  move('both', 'elm', { order_idx: 2.5 });
+  const { look } = partsOf(v, 'both').find((one) => one.name === 'Order');
+  assert.deepEqual([look.moves, look.count], [[{ title: 'elm', was: 5, now: 2 }], 4]);
 });
 
 test('the picture shows after, before, or the change with a line from the old place', (t) => {

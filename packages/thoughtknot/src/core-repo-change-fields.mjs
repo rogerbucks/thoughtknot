@@ -1,6 +1,7 @@
 // What a change did to the fields of a note, and to the fields themselves (#3457): each value under the name that the user
 // knows, a rule as it was typed, and what the rule comes to on each note, before and after.
 import { answerFor, isOnNote, openBook } from '../web/field-answers.js';
+import { FORMULAS } from '../web/field-cells.js';
 import { Mistake, formulaOf } from '../web/field-values.js';
 import { shownFormula } from '../web/formula-parse.js';
 import { asWords, leaves, parse, twoVersions } from './core-repo-change-values.mjs';
@@ -47,23 +48,24 @@ function valuePart(db, key, was, now) {
   return row ? { ...part, field: howOf(row), raw: { was: was ?? null, now: now ?? null } } : part;
 }
 
-/** The fields that two versions of the properties of a note say differently. A rule comes before its result. */
+/**
+ * The fields that two versions of the properties of a note say differently. A rule comes before its result. Each part has
+ * the key of its field, and `isRule`, so two fields that changed in the same way stay two parts.
+ */
 export function fieldParts(db, was, now) {
-  const found = [];
-  leaves(was, now, [], found);
-  const rules = found.filter(({ path }) => path[0] === 'formula' && path.at(-1) === 'text');
-  const values = found.filter(({ path }) => path[0] !== 'formula');
-  const parts = rules.map(({ path: [, key], was: a, now: b }) => {
+  const [values, inRules] = [[], []];
+  leaves(was, now, [], values);
+  leaves(was?.[FORMULAS], now?.[FORMULAS], [], inRules);
+  const rules = inRules.filter(({ path }) => path.length === 2 && path[1] === 'text');
+  const parts = rules.map(({ path: [key], was: a, now: b }) => {
     const { name, ...result } = valuePart(db, key, was?.[key], now?.[key]);
     const isSame = !values.some(({ path }) => path[0] === key) && !isEmpty(now?.[key]);
     const rule = { name: `Rule for ${name}`, was: ruleIn(db, a), now: ruleIn(db, b), isLook: false };
-    return { key, ...rule, ...(isSame ? { same: result } : {}) };
+    return { key, isRule: true, ...rule, ...(isSame ? { same: result } : {}) };
   });
   const whole = [...new Set(values.map(({ path }) => path[0]))];
   const out = whole.map((key) => ({ key, ...valuePart(db, key, was?.[key], now?.[key]) }));
-  return [...parts, ...out]
-    .toSorted((a, b) => whole.indexOf(a.key) - whole.indexOf(b.key))
-    .map(({ key: _key, ...part }) => part);
+  return [...parts, ...out].toSorted((a, b) => whole.indexOf(a.key) - whole.indexOf(b.key));
 }
 
 /** The answer of a field that is worked out everywhere, in two versions of a note. */

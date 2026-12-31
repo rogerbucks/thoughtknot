@@ -73,12 +73,21 @@ function placesOf(items) {
   return new Map(sorted.map((one, i) => [one.id, i + 1]));
 }
 
-function orderPart(db, items, changed, title) {
+/** The items of a note before the change, also the ones that it took away. */
+function itemsBefore(items, versions, noteId) {
+  const touched = new Set(versions.map((one) => one.id));
+  const then = versions.map((one) => one.was).filter((one) => one && !one.deleted_at && one.parent_id === noteId);
+  return [...items.filter((one) => !touched.has(one.id)), ...then];
+}
+
+function orderPart(db, items, changed, title, then) {
   const was = new Map(changed.map((one) => [one.id, one.was]));
   const [old, now] = [placesOf(items.map((one) => was.get(one.id) ?? one)), placesOf(items)];
+  // One that only closed the gap after another item left did not move.
+  const place = placesOf(then);
   const moves = changed
-    .filter(({ id }) => old.get(id) !== now.get(id) && now.has(id))
-    .map((one) => ({ title: titleOf(db, one.now.child_id), was: old.get(one.id), now: now.get(one.id) }));
+    .filter(({ id }) => now.has(id) && place.has(id) && old.get(id) !== now.get(id) && place.get(id) !== now.get(id))
+    .map((one) => ({ title: titleOf(db, one.now.child_id), was: place.get(one.id), now: now.get(one.id) }));
   if (moves.length === 0) return [];
   const more = Math.max(0, moves.length - MOST_MOVES);
   return [
@@ -118,7 +127,8 @@ function settingsOf(one, json, title) {
 }
 
 function placementLooks(db, rows) {
-  const changed = versionsOf(db, 'placements', rows).filter((one) => one.was && one.now && one.op === 'update');
+  const versions = versionsOf(db, 'placements', rows);
+  const changed = versions.filter((one) => one.was && one.now && one.op === 'update');
   const parts = [];
   for (const [noteId, list] of Map.groupBy(changed, (one) => one.now.parent_id)) {
     const title = titleOf(db, noteId);
@@ -131,7 +141,7 @@ function placementLooks(db, rows) {
     }
     // On a canvas the order only says what lies on top.
     const ordered = list.filter((one) => !isPlaced(one.now) && differs(one, ['order_idx']));
-    if (ordered.length > 0) parts.push(...orderPart(db, items, ordered, title));
+    if (ordered.length > 0) parts.push(...orderPart(db, items, ordered, title, itemsBefore(items, versions, noteId)));
     parts.push(...list.flatMap((one) => settingsOf(one, 'properties_json', titleOf(db, one.now.child_id))));
   }
   return parts;

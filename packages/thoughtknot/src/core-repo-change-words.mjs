@@ -5,6 +5,7 @@ import { asWords, leaves, parse, twoVersions } from './core-repo-change-values.m
 import { fieldParts, fieldRowParts } from './core-repo-change-fields.mjs';
 import { layoutPart, looksOfRows } from './core-repo-change-looks.mjs';
 import { readRow } from './core-repo-undo-rows.mjs';
+import { isPlainObject } from './schema.mjs';
 
 const MOST_PARTS = 12;
 const MOST_LETTERS = 1200;
@@ -64,29 +65,40 @@ function partOf(column, { path, was, now }) {
   return { name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column], ...words, isLook };
 }
 
+const areFields = (...versions) => versions.every((one) => one === undefined || isPlainObject(one));
+
+/** Each part once. Some notes hold their title or their fields twice, but two fields can also change in the same way. */
+function eachOnce(found) {
+  const words = ({ was, now }, own) => canonicalJson([was, now, own ?? null]);
+  const others = new Set(found.filter((one) => !one.key).map((one) => words(one, one.name)));
+  const kept = new Map();
+  for (const { key, isRule, ...part } of found) {
+    if (key && !isRule && others.has(words(part, NAMES[key] ?? part.name))) continue;
+    const own = key ? [key, isRule ?? false] : part.isLook ? [part.name, part.look ?? null] : null;
+    const id = words(part, own);
+    if (!kept.has(id)) kept.set(id, part);
+  }
+  return [...kept.values()];
+}
+
 /** The parts of two versions of a note that differ. A title is stored in several places, and is one part. */
 export function partsBetween(db, was, now) {
   const found = [];
   for (const column of Object.keys(COLUMNS)) {
     const [a, b] = [was?.[column], now?.[column]].map((one) => (column.endsWith('_json') ? parse(one || '{}') : one));
-    if (column === 'properties_json') {
+    if (column === 'properties_json' && areFields(a ?? undefined, b ?? undefined)) {
       found.push(...fieldParts(db, a ?? undefined, b ?? undefined));
       continue;
     }
     const out = [];
     leaves(a ?? undefined, b ?? undefined, [], out);
-    // Some notes hold their fields twice. Then each part is there once.
-    if (column === 'content_json') found.push(...fieldParts(db, a?.properties, b?.properties));
-    found.push(...out.filter(({ path }) => path[0] !== 'properties').map((one) => partOf(column, one)));
+    const fields = [a, b].map((one) => one?.properties ?? undefined);
+    // An import can store a list or a text there. That shows like any other words.
+    const hasFields = column === 'content_json' && areFields(...fields);
+    if (hasFields) found.push(...fieldParts(db, ...fields));
+    found.push(...out.filter(({ path }) => !hasFields || path[0] !== 'properties').map((one) => partOf(column, one)));
   }
-  const byWords = new Map();
-  for (const part of found) {
-    // Two fields can go from the same value to the same value.
-    const own = part.isLook || part.field || part.same ? [part.name, part.look ?? null] : null;
-    const key = canonicalJson([part.was, part.now, own]);
-    if (!byWords.has(key)) byWords.set(key, part);
-  }
-  return [...byWords.values()];
+  return eachOnce(found);
 }
 
 const titleOf = (db, id) => (id && readRow(db, 'nodes', id)?.title) || 'Untitled';
