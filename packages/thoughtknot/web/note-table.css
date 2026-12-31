@@ -17,6 +17,19 @@
   background: var(--tk-card);
 }
 
+/* What is typed for a row that is not there yet. */
+.tk-t-typed {
+  margin-inline-start: 8px;
+  color: var(--tk-ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.tk-t-new-row,
+.tk-t-typed {
+  vertical-align: middle;
+}
+
 .tk-t {
   width: 100%;
   border-collapse: collapse;
