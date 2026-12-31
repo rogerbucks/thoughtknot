@@ -55,7 +55,7 @@ export function placesOf(local, id) {
   });
 }
 
-const holdersOf = (local, id) =>
+export const holdersOf = (local, id) =>
   [...new Set(placesOf(local, id).map((p) => p.parent_id))]
     .map((one) => local.nodes.find((n) => n.id === one))
     .filter(Boolean);

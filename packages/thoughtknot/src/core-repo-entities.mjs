@@ -11,6 +11,7 @@ import {
   computeConfirmDigest,
   sha256Canonical,
 } from './core-repo-helpers.mjs';
+import { NOTE_OPTIONS, addOptions, optionsRow } from './core-repo-note-options.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, validateSpan } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -308,6 +309,8 @@ export function createViewOverrideRecord(studioDb, input, ctx) {
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
     assertNodeExists(db, input.target_container_id, 'target_container_id');
+    const had = ownerId === NOTE_OPTIONS && optionsRow(db, input.target_container_id);
+    if (had) return addOptions(db, ctx, had, input.deltas_json);
     db.prepare(
       `INSERT INTO view_overrides (
         id, target_container_id, owner_id, name, layout_mode, chrome, nesting_style, deltas_json,

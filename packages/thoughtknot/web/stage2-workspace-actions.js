@@ -17,8 +17,28 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
-import { canTakeItems, isGroup, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
+import { canTakeItems, holdersOf, isGroup, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+/**
+ * Goes to what was found, and closes the panel. A piece is shown in the note it was found through. An item that is not on
+ * the screen is shown in the note that holds it, and any other note opens.
+ */
+function goTo(ctx, id, foundIn = null) {
+  const { local, ui, screen } = ctx;
+  const node = local.nodes.find((n) => n.id === id);
+  const isHere = () =>
+    id !== local.activeContainerId &&
+    [...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].some((el) => el.dataset.nodeId === id);
+  const isItem = node?.role === 'element' || isGroup(node);
+  const holder = foundIn ?? (isHere() ? null : isItem ? holdersOf(local, id)[0]?.id : id) ?? null;
+  if (holder && holder !== local.activeContainerId) ctx.openNote(holder);
+  // A drawing has no box of its own, so its note opens.
+  const isShown = holder !== id && node?.kind !== 'ink';
+  if (isShown) Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
+  screen?.panels.close({ refocus: false });
+  ctx.renderStage();
+}
 
 function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.ui.groupingsHost) {
   const { doc, local, api, coreBase, setStatus, loadStage, renderStage } = ctx;
@@ -126,14 +146,8 @@ export function renderFocusSection(ctx) {
         local.searchQuery = local.searchParams.q;
         renderStage();
       },
-      // A piece is shown in the note it was found through. A drawing has no box of its own, so its note opens.
-      onJumpToNode: (id, holderId = null) => {
-        if (holderId && holderId !== local.activeContainerId) ctx.openNote(holderId);
-        const isDrawing = holderId && local.nodes.find((n) => n.id === id)?.kind === 'ink';
-        if (!isDrawing) local.selectedNodeId = id;
-        if (holderId && !isDrawing) Object.assign(local, { bringIntoView: id, returnTop: null });
-        renderStage();
-      },
+      isCut: () => Boolean(local.isCut?.nodes),
+      onJumpToNode: (id, holderId) => goTo(ctx, id, holderId),
       tellApart: (node) => tellApartIfNeeded(local, node) || whereItIs(local, node.id),
     },
   });

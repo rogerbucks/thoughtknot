@@ -176,7 +176,8 @@ test('a drawing on a plain note belongs to the note itself, so it always shows',
 test('a map inside a note offers to freeze it only to the user', async () => {
   const nodes = [...NODES, holder('beds', { kind: 'map', default_layout: 'spatial' })];
   const placements = [...PLACEMENTS, { id: 'p-beds', parent_id: 'garden', child_id: 'beds', order_idx: 5, rev: 1 }];
-  const offers = async (host) => (await open('garden', { nodes, placements, host })).words().includes('Freeze as-at');
+  const offers = async (host) =>
+    (await open('garden', { nodes, placements, host })).words().includes('Keep it as it is now');
   assert.deepEqual([await offers({}), await offers({ userApi: () => null })], [true, false]);
 });
 
@@ -414,7 +415,9 @@ test('keeping a copy goes in as the user, and never as an assistant', async () =
   const nodes = [holder('garden'), holder('map', { kind: 'map', default_layout: 'spatial' })];
   const placements = [{ id: 'p-map', parent_id: 'garden', child_id: 'map', order_idx: 0, rev: 1 }];
   const page = await open('garden', { host, nodes, placements });
-  const button = page.all().find((el) => /Freeze/.test(el._text) && !el.dataset.k && el.type === 'button');
+  const button = page
+    .all()
+    .find((el) => /Keep it as it is now/.test(el._text) && !el.dataset.k && el.type === 'button');
   await page.press(button);
   assert.equal(asUser.length, 2);
   assert.deepEqual(page.calls, []);

@@ -129,6 +129,7 @@ export function drawHeads(table, note, nodes, { canAdd }) {
     add.onclick = (ev) => {
       ui.showOptions('fields');
       open(ev);
+      if (ctx.screen.panels.current()) ctx.hostEl.querySelector?.('[data-k="col-find"]')?.focus();
     };
     const th = mk(doc, 'th', 'tk-t-add');
     th.append(add);

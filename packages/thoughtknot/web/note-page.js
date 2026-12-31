@@ -275,11 +275,14 @@ export function arrive(ctx) {
 export async function saveTitle(ctx, id, title, was = null) {
   const { local } = ctx;
   const key = unsavedKey(ctx, id);
-  const node = local.nodes.find((n) => n.id === id);
-  if (!node) return void ctx.setStatus(GONE);
+  const now = () => local.nodes.find((n) => n.id === id);
+  if (!now()) return void ctx.setStatus(GONE);
   try {
-    if (was !== null && (node.title ?? '') !== was) throw new Error(`It was changed to "${node.title}" meanwhile.`);
     await ctx.asStep(async () => {
+      // As it is after the change before this one.
+      const node = now();
+      if (!node) throw new Error(GONE);
+      if (was !== null && (node.title ?? '') !== was) throw new Error(`It was changed to "${node.title}" meanwhile.`);
       await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: { expected_rev: node.rev, patch: { title } },

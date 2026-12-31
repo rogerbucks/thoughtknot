@@ -4,13 +4,12 @@ import { detectPlacementCycle } from './core-constraints.mjs';
 import { changeDrawing } from './core-repo-drawings.mjs';
 import { asShown, change, isNote, joinedTo, keptOf, nodeRow, readPlaces } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
+import { NOTE_OPTIONS } from './core-repo-note-options.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const MAX_MOVED = 500;
 const MAX_ORDERED = 5000;
-/** Whose options of a note the app keeps, as in `web/note-options.js`. */
-const OWNER = 'app:options';
 const named = (node) => `"${node?.title || 'Untitled'}"`;
 
 /** A plain note becomes able to hold others when the first item is put in it. Its id, words, links and check stay. */
@@ -316,7 +315,12 @@ function readSize(patch) {
 function saveSpace(repo, db, ctx, note, { id = null, rev, v, space }) {
   if (!Number.isFinite(space) || space <= 0 || space > 10) throw new Refusal('schema', 'The space is not valid.');
   if (id !== null) return void changeOptions(db, ctx, note, { id, rev }, { space });
-  const input = { target_container_id: note.id, owner_id: OWNER, persistence: 'saved', deltas_json: { v, space } };
+  const input = {
+    target_container_id: note.id,
+    owner_id: NOTE_OPTIONS,
+    persistence: 'saved',
+    deltas_json: { v, space },
+  };
   joinedTo(repo, db).createViewOverride(input, ctx);
 }
 

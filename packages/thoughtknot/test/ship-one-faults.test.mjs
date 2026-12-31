@@ -1,0 +1,171 @@
+// Requirements: container_layouts, storage_contract
+// Faults that the reviewers of the first ship found on the note screen (#3447).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { renderEmbeddedMapElement } from '../web/container-render-views.js';
+import { listPlacements } from '../src/core-repo-crud.mjs';
+import { buildMaps } from '../web/stage2-scope.js';
+import { buildScopedMaps } from '../web/stage2-slash-actions.js';
+import { notLoaded } from '../web/note-screen-subline.js';
+import { ALL_AREAS } from '../web/research-scope.js';
+import { makeFakeDoc } from './fake-dom.mjs';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const HERE = '/api/core/research';
+const rest = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+const openTitle = (fx) => fx.byKey('title').textContent;
+const BY = 'by=device-of-the-mac';
+const post = (fx, path, body) => fx.api(`${HERE}${path}?${BY}`, { method: 'POST', body });
+
+async function search(fx, words) {
+  await fx.press('search');
+  const box = fx.all().find((el) => el.className.includes('tk-search-input'));
+  assert.equal(box.attrs['data-first'], '1', 'the panel opens with the cursor here');
+  box.value = words;
+  box.oninput();
+  return fx.all().filter((el) => el.className.includes('tk-search-hit-chip'));
+}
+
+test('a search result that is not on the screen opens where it is, and closes the panel', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.createNode({ id: 'elsewhere', role: 'container', kind: 'note', title: 'Trip to the coast', topic: 'garden' });
+  fx.repo.createNode({ id: 'tent', role: 'element', kind: 'note', title: 'Zebra tent', topic: 'garden' });
+  fx.repo.createPlacement({ parent_id: 'elsewhere', child_id: 'tent', order_idx: 0 });
+  await fx.ws.load();
+  const [hit] = await search(fx, 'zebra tent');
+  hit.onclick();
+  await rest();
+  assert.equal(openTitle(fx), 'Trip to the coast');
+  assert.equal(fx.ctx?.local.selectedNodeId ?? 'tent', 'tent');
+  assert.equal(fx.byKey('search').attrs['aria-expanded'], 'false');
+  const [note] = await search(fx, 'garden');
+  assert.ok(note);
+});
+
+test('a map inside a note is an item with a name, and opens without opening the note around it', () => {
+  const doc = makeFakeDoc();
+  const did = [];
+  const box = renderEmbeddedMapElement(doc, {
+    mode: 'live_preview',
+    childNode: { id: 'beds', title: 'Beds' },
+    placement: {},
+    count: 2,
+    callbacks: { onOpen: (id) => did.push(`open ${id}`), onSelect: (id) => did.push(`select ${id}`) },
+  });
+  assert.deepEqual([box.dataset.nodeId, box.tabIndex, box.attrs['aria-label']], ['beds', 0, 'Beds']);
+  let stopped = 0;
+  const ev = { target: box, stopPropagation: () => (stopped += 1) };
+  box.onclick(ev);
+  const open = [...box.querySelectorAll('button')][0];
+  assert.equal(open.textContent, 'Open the map');
+  open.onclick(ev);
+  assert.deepEqual([did, stopped], [['select beds', 'open beds'], 2]);
+});
+
+test('a new note starts empty', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  await fx.press('add');
+  await fx.press('add-holder');
+  await rest();
+  const made = fx.repo.listNodes?.({ limit: 100 }) ?? fx.db.db.prepare('SELECT * FROM nodes').all();
+  const row = made.find((n) => n.title === 'New Note');
+  assert.equal(row.content_json, '{}');
+});
+
+test('taking a group apart keeps the size and the place of its items on a map', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.createNode({
+    id: 'map',
+    role: 'container',
+    kind: 'note',
+    title: 'Map',
+    topic: 'garden',
+    default_layout: 'spatial',
+  });
+  const at = { a: { x: 300, y: 80, w: 340, h: 200 }, b: { x: 60, y: 400, w: 160, h: null } };
+  for (const [id, box] of Object.entries(at)) {
+    fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
+    fx.repo.createPlacement({ id: `map>${id}`, parent_id: 'map', child_id: id, order_idx: 0, ...box });
+  }
+  const places = listPlacements(fx.db, { parentId: 'map' }).map(({ id, rev }) => ({ id, rev }));
+  const { group, placement } = await post(fx, '/groups', { parent_id: 'map', places });
+  assert.deepEqual([placement.x, placement.y], [60, 80]);
+  await fx.api(`${HERE}/nodes/${group.id}?${BY}`, { method: 'DELETE', body: { expected_rev: group.rev } });
+  const now = listPlacements(fx.db, { parentId: 'map' });
+  assert.deepEqual(Object.fromEntries(now.map(({ child_id: id, x, y, w, h }) => [id, { x, y, w, h }])), at);
+});
+
+test('two windows that each make the first setting of a note keep both', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const row = (deltas_json) => ({
+    ...{ target_container_id: 'garden', owner_id: 'app:options', persistence: 'saved', deltas_json },
+  });
+  const one = await post(fx, '/view-overrides', row({ v: 1, zoom: { desktop: 1.5 } }));
+  const two = await post(fx, '/view-overrides', row({ v: 1, sort: [{ field: 'name', isDown: true }] }));
+  assert.equal(two.view_override.id, one.view_override.id);
+  const all = fx.db.db.prepare("SELECT * FROM view_overrides WHERE owner_id = 'app:options'").all();
+  assert.equal(all.length, 1);
+  assert.deepEqual(JSON.parse(all[0].deltas_json), {
+    ...{ v: 1, zoom: { desktop: 1.5 } },
+    sort: [{ field: 'name', isDown: true }],
+  });
+  // Another reader's own view is a row of its own.
+  const other = { ...row({ calmMode: true }), owner_id: 'reader' };
+  assert.notEqual((await post(fx, '/view-overrides', other)).view_override.id, one.view_override.id);
+});
+
+test('an item whose note could not be loaded is still listed', () => {
+  const local = {
+    rootNodeId: ALL_AREAS,
+    activeContainerId: ALL_AREAS,
+    nodes: [
+      { id: 'here', role: 'container', kind: 'note', title: 'Here' },
+      { id: 'inside', role: 'container', kind: 'note', title: 'Inside' },
+      { id: 'lost', role: 'container', kind: 'note', title: 'Lost' },
+    ],
+    placements: [
+      { id: 'p1', parent_id: 'here', child_id: 'inside' },
+      { id: 'p2', parent_id: 'not-loaded', child_id: 'lost' },
+    ],
+  };
+  const maps = buildMaps(local);
+  const { placementsByParent } = buildScopedMaps(local, maps.nodesById, maps.placementsByParent);
+  const listed = placementsByParent.get(ALL_AREAS).map((p) => p.child_id);
+  assert.deepEqual(listed, ['here', 'lost']);
+});
+
+test('a title that is changed twice quickly is not reported as changed elsewhere', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const title = fx.byKey('title');
+  for (const name of ['First', 'Second']) {
+    title.textContent = name;
+    title.oninput();
+    title.onblur();
+  }
+  await rest(120);
+  assert.equal(fx.repo.getNode('garden').title, 'Second');
+  assert.doesNotMatch(fx.words(fx.hostEl), /Not saved/);
+});
+
+test('a note inside a note has a name, and its fold button says whether it is open', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const frame = () => fx.all().find((el) => el.dataset.nodeId === 'jobs' && el.className.includes('tk-container '));
+  const fold = () => fx.all(frame()).find((el) => el.className === 'tk-expander');
+  const title = fx.repo.getNode('jobs').title;
+  assert.equal(frame().attrs['aria-label'], title);
+  assert.deepEqual([fold().attrs['aria-label'], fold().attrs['aria-expanded']], [`What is in ${title}`, 'true']);
+  await fx.click(fold());
+  assert.equal(fold().attrs['aria-expanded'], 'false');
+});
+
+test('the note says when some of its items could not be loaded', () => {
+  const note = { id: 'garden', kind: 'note' };
+  const place = (child_id) => ({ id: `p-${child_id}`, parent_id: 'garden', child_id });
+  const local = { nodes: [note, { id: 'jobs' }], placements: [place('jobs'), place('lost')], isCut: { nodes: true } };
+  const say = (more, open = note) =>
+    notLoaded({ doc: makeFakeDoc(), local: { ...local, ...more } }, open)[0]?.textContent;
+  assert.match(say(), /^1 item of this note can’t be shown: there are more notes than this screen can load\.$/);
+  assert.equal(say({ placements: [place('jobs')] }), undefined);
+  assert.equal(say({ isCut: { nodes: false } }), undefined);
+  assert.match(say({ placements: [] }, { ...note, _virtual: true }), /^Some items can’t be shown/);
+});
