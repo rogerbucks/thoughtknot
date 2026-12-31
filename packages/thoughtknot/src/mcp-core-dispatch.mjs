@@ -4,6 +4,7 @@ import { APP_WINDOW } from './core-revisions.mjs';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
+import { noteToolFault } from './problem-tool.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { THOUGHTKNOT_TOOLS } from './mcp-tools-schema.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -156,10 +157,8 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
     };
   } catch (err) {
     const mapped = err instanceof Refusal ? err : translateSqliteConstraintError(err);
-    const status = mapped ? statusForRefusal(mapped.code) : 500;
-    const code = mapped ? mapped.code : 'internal';
-    const message = mapped ? mapped.message : 'Internal Core error.';
-    return structuredFailure(id, status, code, message);
+    if (mapped) return structuredFailure(id, statusForRefusal(mapped.code), mapped.code, mapped.message);
+    return structuredFailure(id, 500, 'internal', noteToolFault('thoughtknot_core_request', args, err, ctx));
   }
 }
 

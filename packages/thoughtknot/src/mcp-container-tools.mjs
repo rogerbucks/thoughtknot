@@ -31,6 +31,7 @@ import {
 } from './mcp-scope.mjs';
 import { MAX_TEXT_BYTES } from './mcp-text-format.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
+import { handleTableToolCall } from './table-mcp.mjs';
 
 const KIND_SET = new Set(CONTAINER_KINDS);
 const LAYOUT_SET = new Set(CONTAINER_LAYOUTS);
@@ -357,5 +358,5 @@ function handleProposePlacements(id, args, ctx) {
 export function handleContainerToolCall(id, toolName, args, ctx) {
   if (toolName === 'thoughtknot_propose_container') return handleProposeContainer(id, args, ctx);
   if (toolName === 'thoughtknot_propose_placements') return handleProposePlacements(id, args, ctx);
-  return null;
+  return handleTableToolCall(id, toolName, args, ctx);
 }

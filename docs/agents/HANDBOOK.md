@@ -115,6 +115,8 @@ link to a commit or a pull request.
 - **Tier 1 & external MCP boundaries:** `private/` and `private.sqlite` stay local in RAM and never cross MCP or cloud
   tools. Keep `external-research` and `/mcp/external` fail-closed (never load `private.sqlite`, `AppSettingsStore`,
   Keychain secrets, or Mission stores; return uniform `not_found` refusals for out-of-scope records).
+- **Problem log:** record an unexpected error through `ctx.problems` ([problem-log.md](../design/problem-log.md)). Never add
+  a message, title, id or address to it, and never let a tool return what it says.
 - **Trust & watcher approval gates:** Every AI proposal stays `trust_status: "not checked"` with
   `created_by_kind: "ai"`. Only a human Confirm action promotes a record to `official`, and AI tools cannot change
   protected watcher settings (`enabled: true`, `allowed_hosts`, `email_to`, `macos_notify`, `trust_level`,
@@ -176,7 +178,7 @@ engine, migrations, backup CLI, and tests check each change for you.
 ## Content model & container authoring
 
 ThoughtKnot separates canonical data from arrangement (`Content != Placement != Layout`) across `THOUGHTKNOT_TOOLS`
-(**37 total: 26 AI-callable, 11 app-only**):
+(**38 total: 26 AI-callable, 12 app-only**):
 
 - **Three roles (`006_container_roles.sql`):**
   - **Elements (`role="element"`):** reusable content records (`note`, `items`, `media`). Creating a note via

@@ -1,4 +1,5 @@
 // Modular MCP tool execution handlers for ThoughtKnot (Tier 2 research only).
+import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { assertNothingHidden } from './embed-privacy.mjs';
 import { handleConnectionTestTool } from './connection-test.mjs';
 import { handleFeedToolCall } from './feed-mcp.mjs';
@@ -9,7 +10,6 @@ import { PresetRegistry } from './presets.mjs';
 import { handlePublisherToolCall } from './publisher-mcp.mjs';
 import { composePage } from './publisher.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { handleTableToolCall } from './table-mcp.mjs';
 import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
 import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
 import { handleContainerToolCall } from './mcp-container-tools.mjs';
@@ -33,6 +33,8 @@ import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleLanguageTool } from './language-settings.mjs';
 import { handleChangeFastmailKeyTool } from './secret-prompt.mjs';
+import { isExpected } from './problem-log.mjs';
+import { handleProblemTool, noteToolFault } from './problem-tool.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
 
@@ -338,9 +340,9 @@ const TOOL_HANDLERS = [
   handleWatcherToolCall,
   handleFeedToolCall,
   handleLinkToolCall,
-  handleTableToolCall,
   handleWorkbackToolCall,
   handleAppWriteTools,
+  handleProblemTool,
 ];
 export async function dispatchToolCall(id, toolName, args, ctx) {
   const scope = ctx?.scope || null;
@@ -375,7 +377,8 @@ export async function dispatchToolCall(id, toolName, args, ctx) {
     return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${String(toolName)}` } };
   } catch (err) {
     audit(err?.code === 'not_found' ? 'not_found' : 'error');
-    const text = err instanceof Error ? err.message : String(err);
+    const known = isExpected(err) ? err : translateSqliteConstraintError(err);
+    const text = known ? known.message : noteToolFault(toolName, args, err, ctx);
     return { jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text }] } };
   }
 }

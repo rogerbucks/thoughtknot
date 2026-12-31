@@ -147,6 +147,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'go.publish',
   },
   {
+    id: 'problem',
+    title: 'Something went wrong',
+    also: 'problem bug error fault crash broken stuck log support fix note notes',
+    steps: [
+      'Press Copy problem report, here or in Settings.',
+      'Paste it to whoever helps you.',
+      'It says what failed and where. It never says what you wrote.',
+    ],
+    run: 'app.problem',
+  },
+  {
     id: 'safe',
     title: 'Where my notes are kept',
     also: 'private safe security encrypted backup cloud passphrase data note notes',
