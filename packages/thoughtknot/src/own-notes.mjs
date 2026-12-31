@@ -61,7 +61,7 @@ export function asOwn(row, given, isOwnInside) {
 
 /** A record without what only the list may say. */
 export function unsaid(record) {
-  if (!isPlainObject(record) || !('is_own_note' in record)) return record;
-  const { is_own_note: _said, ...rest } = record;
+  if (!isPlainObject(record) || !('is_own_note' in record || 'seen_by_user' in record)) return record;
+  const { is_own_note: _said, seen_by_user: _seen, ...rest } = record;
   return rest;
 }

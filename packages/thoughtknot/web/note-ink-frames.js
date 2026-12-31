@@ -3,6 +3,7 @@
 
 import { POSE_MS } from './ink-frames.js';
 import { booksFor, bookNow, changeFrames, frameLines } from './note-ink-frame-lines.js';
+import { hasJoints, jointRow } from './note-ink-joints.js';
 import { draw } from './note-screen-ink-full-view.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
 import { wordsFor } from './words.js';
@@ -17,6 +18,8 @@ const say = wordsFor('ink-frames', {
   delete: 'Delete frame',
   preview: 'Preview',
   previewLong: 'Play the frames three times',
+  joints: 'Joints',
+  jointsLong: 'Joints: where a line bends, and where lines hold together',
   near: 'Before and after',
   nearLong: 'Show the frames before and after this one, faint',
   play: 'Play on timeline',
@@ -26,6 +29,7 @@ const say = wordsFor('ink-frames', {
   all: 'Whole line',
   start: 'Its start',
   end: 'Its end',
+  bend: 'Bend {number}',
   hint: 'Drag the end of a line to bend a pose. Drag its middle to move it.',
   made: 'Flip-book made. This is frame 2: change it to the next pose.',
   added: 'Frame {number} added.',
@@ -33,7 +37,14 @@ const say = wordsFor('ink-frames', {
 });
 
 const ROUNDS = 3;
-const GRIPS = Object.freeze(['all', 'start', 'end']);
+/** What the arrow keys can move of a line: all of it, one of its ends, or a bend, by its place. */
+function gripsOf(f) {
+  const [line] = f.lines.filter(({ id }) => f.picks.includes(id));
+  const bends = line && hasJoints(f, line) ? (f.book.joints.bends[line.limb ?? line.id] ?? []) : [];
+  const names = ['all', 'start', 'end'].map((one) => ({ grip: one, key: one, text: say(one) }));
+  const more = bends.toSorted((a, b) => a - b).map((grip, i) => ({ grip, key: `bend${i + 1}`, text: say('bend', { number: i + 1 }) })); // prettier-ignore
+  return [...names, ...more];
+}
 
 /** Shows another frame. */
 async function goTo(f, at) {
@@ -73,19 +84,19 @@ export async function startFrames(f) {
 
 async function add(f) {
   await f.flush();
-  const { at, count } = f.book;
+  const { at, count, frame } = f.book;
   // The screen shows the new one as soon as it is there.
   f.book.at = at + 1;
   f.picks = [];
-  await changeFrames(f, { do: 'add', at }, say('added', { number: at + 2 }));
+  await changeFrames(f, { do: 'add', at, frame: frame?.id }, say('added', { number: at + 2 }));
   if (f.book?.count === count) await goTo(f, at);
 }
 
 export async function deleteFrame(f) {
   await f.flush();
-  const { at } = f.book;
+  const { at, frame } = f.book;
   f.picks = [];
-  await changeFrames(f, { do: 'delete', at }, say('deleted', { number: at + 1 }));
+  await changeFrames(f, { do: 'delete', at, frame: frame?.id, rev: frame?.rev }, say('deleted', { number: at + 1 }));
 }
 
 export function stopPreview(f) {
@@ -128,6 +139,7 @@ async function toTimeline(f) {
 }
 
 const closeFrames = async (f) => {
+  if (f.mode === 'joints') f.mode = 'select';
   await goTo(f, 0);
   f.book = null;
   f.refresh();
@@ -173,12 +185,18 @@ export function drawStrip(f) {
     drawStrip(f);
     f.paper.focus({ preventScroll: true });
   };
-  const its = GRIPS.map((one) =>
-    barButton(doc, {
-      ...{ key: `frame-grip-${one}`, label: say(one), text: say(one) },
-      ...{ pressed: book.grip === one, run: hold(one) },
-    }),
+  const all = gripsOf(f);
+  // A bend is of one line, and another one is picked now.
+  if (!all.some(({ grip }) => grip === book.grip)) book.grip = 'all';
+  const its = all.map(({ grip, key, text }) =>
+    barButton(doc, { key: `frame-grip-${key}`, label: text, text, pressed: book.grip === grip, run: hold(grip) }),
   );
+  const joints = () => {
+    f.mode = f.mode === 'joints' ? 'select' : 'joints';
+    f.picks = [];
+    draw(f);
+    f.tools();
+  };
   grips.append(mk(doc, 'span', 'tk-frame-hint', say('grip')), ...its);
   keepFocus(doc, strip, () => {
     strip.textContent = '';
@@ -188,11 +206,15 @@ export function drawStrip(f) {
       act('add', add, { iconName: 'add' }),
       act('delete', deleteFrame, { iconName: 'bin', isShort: true }),
       act('preview', preview, { iconName: f.playing ? 'pause' : 'play', pressed: Boolean(f.playing) }),
+      act('joints', joints, { pressed: f.mode === 'joints' }),
       act('near', near, { pressed: book.isNear }),
       act('play', toTimeline),
       act('close', closeFrames, { isShort: true }),
     );
-    strip.append(row, isOne ? grips : mk(doc, 'span', 'tk-frame-hint', say('hint')));
+    strip.append(
+      row,
+      ...(f.mode === 'joints' ? jointRow(f) : [isOne ? grips : mk(doc, 'span', 'tk-frame-hint', say('hint'))]),
+    );
     list.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
 }

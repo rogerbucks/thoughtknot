@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { assertPlacesKept } from './embed-privacy.mjs';
 import { Refusal } from './schema.mjs';
+import { isDecision } from './seen-citations.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { APP_WINDOW, WRITER, writerOf } from './who-writes.mjs';
 
@@ -12,13 +13,10 @@ const VALID_OPS = new Set(['insert', 'update', 'delete', 'batch', 'purge']);
 const VALID_ENTRY_KINDS = new Set(['diff', 'snapshot']);
 const VALID_PINNED = new Set(['official', 'frozen']);
 
-/** Undo reaches back through this many rows of the change log, so tidying it leaves those whole. */
+/** Undo reaches this far back in the change log, so tidying leaves that whole. */
 export const UNDO_REACH = 20_000;
 
-/**
- * Whose name the log has for the user's own window in Antigravity. It may do no more than an assistant, so its changes
- * are of the kind 'ai', and this tells them apart.
- */
+/** The user's own window in Antigravity. It may do no more than an assistant, so its kind is 'ai', and this tells them apart. */
 export { APP_WINDOW };
 export const isByAppWindow = (actorId) => String(actorId).split('/')[0] === APP_WINDOW;
 
@@ -227,9 +225,10 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
     const isCut = (from, to) => cuts.some((at) => at > from && at < to);
 
     for (const row of rows) {
-      // These stay whole: checks taken off and notes put back, what a titled group was before, and a change of settings.
-      const setsKind = row.table_name === 'nodes' && row.diff_json.includes('"/kind"');
-      const isSaid = setsKind || /^(?:settings|workflow)$/.test(row.table_name);
+      // These stay whole: checks taken off, notes put back, what a group was, settings, and decisions in Review (#3770).
+      const isKept = (diff) => diff.includes('"/kind"') || isDecision(diff);
+      const isSaid =
+        (row.table_name === 'nodes' && isKept(row.diff_json)) || /^(?:settings|workflow)$/.test(row.table_name);
       if (row.pinned_reason !== null || isSaid || /^(?:uncheck|putback)\//.test(row.tx_id)) {
         preservedPinned += 1;
         flush();

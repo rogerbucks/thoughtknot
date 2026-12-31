@@ -1,6 +1,7 @@
 // Shared Reference library helpers for ThoughtKnot (sources collection).
 // Keeps original statements immutable and lets both Research and Planning cite them by ID and span.
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { REF_OPT_FIELDS, decodeReferenceBuffer, screenReferenceContent } from './core-security.mjs';
 import { DEFAULT_TIER1_MARKERS, detectTier1Marker } from './fastmail-jmap.mjs';
 import { buildTextBlockSpans, ensureTopicExists } from './intake-spans.mjs';
@@ -341,8 +342,11 @@ export function citeReference(
       ...(quote ? { quote: String(quote).slice(0, 1000) } : {}),
     },
   };
-  const saved = store.save({ zone, collection: 'relations', id: relId, record, source });
-  return { status: 'cited', domain, relation: saved.record, usage: getReferenceUsage(store, zone, referenceId) };
+  // The same citation again says nothing new, so it stays as it is, with how far the user trusts it.
+  const trust = existing && { rev: existing.rev, status: existing.status, trust_status: existing.trust_status };
+  const isSame = Boolean(existing) && isDeepStrictEqual({ ...record, ...trust }, existing);
+  const relation = isSame ? existing : store.save({ zone, collection: 'relations', id: relId, record, source }).record;
+  return { status: 'cited', domain, relation, usage: getReferenceUsage(store, zone, referenceId) };
 }
 
 export function getReferenceUsage(store, zone, referenceId) {

@@ -2,6 +2,7 @@
 // row of its own beside the drawing, with where its lines go, how thick they are and with which pen. A `limb` is one line
 // through all the frames, by the id that it has in the first one where it is. The rules are in docs/design/ink-effects.md.
 
+import { NONE, readJoints } from './ink-joints.js';
 import { placer } from './ink-first.js';
 import { sampled } from './ink-moves.js';
 import { lastsFor, phaseAt, timeFor } from './ink-passes.js';
@@ -67,7 +68,15 @@ export function posedParts(parts, frames, { rowOf, pointsOf }) {
     if (its.length === 0) continue;
     const stored = new Map(lines.map((line) => [line.stroke_id, pointsOf(line)]));
     const widths = new Map(lines.map((line) => [line.stroke_id, line.width]));
-    out.set(part.id, { id: part.id, drawing, lines: part.lines, frames: its, stored, widths });
+    out.set(part.id, {
+      id: part.id,
+      drawing,
+      lines: part.lines,
+      frames: its,
+      stored,
+      widths,
+      joints: readJoints(part.joints ?? NONE),
+    });
   }
   return out;
 }

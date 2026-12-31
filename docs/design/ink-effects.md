@@ -647,9 +647,14 @@ strokes and My order came after that. Several in one bar came last.
   takes the later frames along, and moving one line of it does not. All the lines of a flip-book stay in one drawing, so
   Split needs all or none of them, and Tidy and Split wait until its frames are closed.
   Dragging near an end moves that end. **Whole line**, **Its start** and **Its end** do the same for the arrow keys.
+- **Joints** (`web/ink-joints.js`, `web/note-ink-joints.js`) are `joints` in the part: `bends`, a list of places for each limb,
+  and `pins`, each with `of` (the limb that is carried), its `end`, and `to` and `at` for what carries it. The server refuses a
+  limb with two pins, and a circle. A straight line has only its two ends, so it gets a point where it bends.
+  Each dot has a button in the row under the frames, to take it off without pressing it. The arrow keys can move a bend too.
+  To the front and to the back are for the whole drawing, so they are away while its frames are open.
 - **Flip** is `kind: 'flip'` with `way`, `back`, `speed` and `smooth`, and is called **Play the frames** on the screen. It is
   there only for a drawing with frames, on all of the flip-book, and then Change shape is not. `duration_ms` is one round.
-  A flip that is about to start again goes on smoothly from its last pose to its first. Joints are not built yet.
+  A flip that is about to start again goes on smoothly from its last pose to its first. One with joints swings.
 - The timeline calls a drawing "Drawing", with a number when the note shows several.
 
 ### Prove these first

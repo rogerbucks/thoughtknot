@@ -49,7 +49,7 @@ function build(svg, posed, first) {
       return line;
     }),
   );
-  return { all: [[...first.values()], ...later], flips: [] };
+  return { all: [[...first.values()], ...later], flips: [], joints: posed.joints };
 }
 
 export function clearPoses(state) {

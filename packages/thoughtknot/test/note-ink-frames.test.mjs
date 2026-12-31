@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { framesIn, readFrame } from '../web/ink-frames.js';
+import { longOf } from '../web/ink-joints.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -13,9 +14,9 @@ const at = (x, y, more = {}) => ({
 });
 
 /** A drawing of two lines, at 10 and 40 from the top of an item of 100 by 50, open in the full view. */
-async function open(t) {
+async function open(t, strokes = [0.2, 0.8].map(line)) {
   const fx = await openRealScreen(t, 'jobs');
-  const body = { target_id: 'gate', anchor_space: 'element', strokes: [line(0.2), line(0.8)], kept: { as: 'card', w: 100 } }; // prettier-ignore
+  const body = { target_id: 'gate', anchor_space: 'element', strokes, kept: { as: 'card', w: 100 } }; // prettier-ignore
   const { ink_node: ink } = await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
   await fx.ws.load();
   const find = (name) => fx.all().find((el) => el.classList.contains(name));
@@ -112,6 +113,13 @@ test('drawing, rubbing out, looks and Delete are for the frame on the paper', as
   await fx.press('full-wide-10');
   const [row] = await fx.views(`owner_id=app:drawing&target_container_id=${fx.ink.id}`);
   assert.deepEqual(readFrame(row).lines.map(({ width }) => width), [10, 10, 10]); // prettier-ignore
+  // Its panels are about the lines of this frame.
+  await fx.press('full-style');
+  // Two lines are 10 wide there, and one of the drawing itself is 2.
+  assert.equal(fx.byKey('pen-width').getAttribute('aria-valuetext'), '10');
+  await fx.press('full-align');
+  assert.equal(fx.byKey('order-front'), undefined);
+  await fx.press('full-align');
 
   // A line in frame 1 is one of the flip-book from then on.
   await fx.press('frame-1');
@@ -199,4 +207,59 @@ test('a flip shows one frame at a time, with other effects on it, and its settin
   assert.equal((await saved())[3], 'back');
   await pick('way', 'both');
   assert.deepEqual((await saved()).slice(4), [true]);
+});
+
+test('joints: a press adds one in every frame, and a dragged hand bends the arm', async (t) => {
+  const straight = { ...line(0.8), path_json: [[0, 0.8], [1, 0.8]] }; // prettier-ignore
+  const fx = await open(t, [line(0.2), straight]);
+  await fx.press('full-frames');
+  await fx.press('frame-joints');
+  await fx.pull([50, 10], [50, 10]);
+  const { joints } = await fx.part();
+  assert.deepEqual(Object.values(joints.bends), [[0.5]]);
+  await fx.press('frame-joints');
+  // It is a hundred long and stays that.
+  await fx.pull([95, 10], [55, 10]);
+  const [, [bent]] = await fx.frames();
+  assert.deepEqual(bent, [10, 50, 10]);
+  assert.deepEqual((await fx.frames())[0], [FLAT[0], [40, 40]], 'only this pose');
+  // Without a drag: the bend itself, with the arrow keys.
+  await fx.pull([15, 18], [15, 18]);
+  await fx.press('frame-grip-end');
+  fx.find('tk-ink-paper').focus();
+  await fx.key('ArrowRight', { shiftKey: true });
+  await fx.press('frame-1');
+  assert.ok((await fx.frames())[1][0][1] < 50);
+  // Half way to the bent pose the arm is as long as in both.
+  await fx.press('frame-play');
+  await rest(100);
+  const tl = fx.ws.inner().timeline;
+  tl.halt();
+  await fx.press(fx.all().find((el) => el.dataset.k?.startsWith('tl-chip-')).dataset.k);
+  await fx.press('tl-flip-smooth');
+  tl.halt();
+  tl.jump(50);
+  const arms = fx.all().filter((el) => el.classList.contains('is-tl-part'));
+  const long = Math.max(...arms.map((el) => longOf(el.getAttribute('points').split(' ').map((one) => one.split(',').map(Number))))); // prettier-ignore
+  assert.ok(Math.abs(long - 100) < 1, String(long));
+  await fx.press('tl-frames');
+  // A straight line of two points bends too, also in frame 1.
+  await fx.press('frame-joints');
+  await fx.pull([30, 40], [30, 40]);
+  await fx.press('frame-joints');
+  await fx.pull([95, 40], [75, 40]);
+  assert.deepEqual([(await fx.frames())[0][1].length, (await fx.frames())[1][1]], [3, [40, 40]]);
+  // A dot has a button too, that takes it off.
+  await fx.press('frame-joints');
+  await fx.press('joint-bend-1');
+  assert.deepEqual(Object.values((await fx.part()).joints.bends)[0], []);
+  const [, kept] = Object.values((await fx.part()).joints.bends);
+  await fx.press('joint-find');
+  assert.equal(Object.values((await fx.part()).joints.bends).flat().length, 2, 'the corners in both frames');
+  assert.deepEqual(Object.values((await fx.part()).joints.bends)[1], kept, 'one that was added by hand stays');
+  // A drag moves the paper, and is no press.
+  await fx.pull([15, 40], [40, 40]);
+  assert.equal(Object.values((await fx.part()).joints.bends).flat().length, 2);
+  await fx.pull([200, 10], [200, 10]);
+  assert.match(fx.said(), /away from its ends/);
 });

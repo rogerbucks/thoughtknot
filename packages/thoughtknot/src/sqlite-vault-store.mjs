@@ -12,6 +12,7 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { atVersion, needNewest, savedAs } from './core-repo-several.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { OWN_NOTE, asOwn, ownInside, unsaid } from './own-notes.mjs';
+import { seenCitations } from './seen-citations.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { assertNotBehind } from './deleted-records.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
@@ -155,11 +156,13 @@ export class SqliteVaultStore {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
       const who = collection === 'relations' ? ONLY_USER : '';
+      const seenBefore = collection === 'relations' ? seenCitations(studioDb.db) : null;
       for (const r of studioDb.db
         .prepare(`SELECT *${who} FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`)
         .all()) {
         const m = atVersion(mapper(r), r.rev);
-        out.push(m);
+        const seenBy = seenBefore?.(r);
+        out.push(seenBy ? { ...m, seen_by_user: seenBy } : m);
         seen.add(m.id);
       }
     }

@@ -51,6 +51,7 @@ export function draw(f) {
     const points = [...f.ring, f.ring[0]].map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
     addLineTo(f.now, { points, width: 1.5 / f.zoom, color: 'currentColor', pen: {} }).classList.add('tk-ink-ghost');
   }
+  f.marks?.();
   const its = picked(f);
   f.box.hidden = its.length === 0 || Boolean(f.shown);
   if (f.box.hidden) return;
