@@ -49,9 +49,13 @@ async function start(t) {
   const { csrf } = await signIn.json();
   const ask = (at, { headers = {}, ...more } = {}) =>
     fetch(`${base}${at}`, { ...more, headers: { cookie, 'x-thoughtknot-csrf': csrf, ...headers } });
-  const add = async (buf, name, { type = 'application/octet-stream', at = RESEARCH } = {}) => {
+  const add = async (buf, name, { type = 'application/octet-stream', at = RESEARCH, id = null } = {}) => {
     const headers = { 'content-type': type, 'x-thoughtknot-name': encodeURIComponent(name) };
-    const r = await ask(`${at}/files?topic=garden`, { method: 'POST', headers, body: buf });
+    const r = await ask(`${at}/files?topic=garden${id ? `&id=${encodeURIComponent(id)}` : ''}`, {
+      method: 'POST',
+      headers,
+      body: buf,
+    });
     return { status: r.status, ...(await r.json()) };
   };
   const filesIn = (zone) =>
@@ -137,6 +141,17 @@ test('a sound plays in parts, and what can carry a script is only saved', async 
     const r = await fx.ask(`${RESEARCH}/files/${item.id}`);
     assert.match(r.headers.get('content-disposition'), /^attachment/, name);
   }
+});
+
+test('a file that is sent again with the same id is stored once, and never takes the place of another item', async (t) => {
+  const app = await start(t);
+  const one = Buffer.from('one file');
+  const first = await app.add(one, 'One.txt', { id: 'node-a1' });
+  const again = await app.add(one, 'One.txt', { id: 'node-a1' });
+  assert.deepEqual([first.node.id, again.node.id, again.node.rev], ['node-a1', 'node-a1', first.node.rev]);
+  assert.equal((await app.add(Buffer.from('another'), 'Two.txt', { id: 'node-a1' })).status, 409);
+  assert.equal((await app.add(one, 'One.txt', { id: '../x' })).status, 400);
+  assert.equal(app.filesIn('research').length, 1);
 });
 
 test('an empty file and one without an item are refused', async (t) => {

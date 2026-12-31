@@ -1,6 +1,7 @@
 // Photos, sounds, videos and other files in a note (#3345): adding them, and where each one is read from. The server
 // keeps a file sealed with its item, and only the user can add or open one.
 
+import { newId } from './note-timeline-data.js';
 import { createDoors, undoThis } from './note-screen-undo.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { unsent } from './unsent-files.js';
@@ -46,8 +47,8 @@ export function whyNot({ name, type = '', size = 0 }) {
 export const isForPrivate = (base) => base.endsWith('/private');
 
 /** Sends a file. The sign says so while it is on its way, and closing the page asks first. */
-async function keep(base, door, file, { topic, context_id }, { doc = globalThis.document, saving = null } = {}) {
-  const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}) });
+async function keep(base, door, file, { topic, context_id, id }, { doc = globalThis.document, saving = null } = {}) {
+  const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}), ...(id ? { id } : {}) });
   const isSent = unsent.begin(doc, { isPrivate: isForPrivate(base) });
   const key = {};
   saving?.typed(key, { isSlow: true });
@@ -59,8 +60,13 @@ async function keep(base, door, file, { topic, context_id }, { doc = globalThis.
   }
 }
 
-/** A refusal stays one, however often it is sent. When nothing answers, or the server has a fault, it can work later. */
-const canWorkLater = (err) => !err.status || err.status >= 500;
+/** The user is signed out, or Private is locked. */
+const CLOSED = [401, 403, 423];
+/**
+ * A refusal stays one, however often it is sent. When nothing answers, the server has a fault or the user has to sign in
+ * again, it can work later.
+ */
+const canWorkLater = (err) => !err.status || err.status >= 500 || CLOSED.includes(err.status);
 
 /** A file that is kept and has no place. Adding it again would make a second item. */
 const LOOSE = 'It is kept, but it is not in the note. Find it under "Not in any note".';
@@ -133,9 +139,13 @@ async function addAll(ctx, plan, base, more) {
       continue;
     }
     let node = null;
+    // The same each time it is sent, so that one whose answer got lost isn't stored twice.
+    if (file) item.fileId ??= newId('node');
     try {
       if (file) setStatus(`Adding "${file.name}"...`);
-      ({ node } = file ? await keep(base, door, file, nodePayload, ctx) : await post('nodes', nodePayload));
+      ({ node } = file
+        ? await keep(base, door, file, { ...nodePayload, id: item.fileId }, ctx)
+        : await post('nodes', nodePayload));
       isKept = true;
       if (inheritedTags?.length > 0) await post(`nodes/${encodeURIComponent(node.id)}/tags`, { tags: inheritedTags });
       await post('placements', { ...placementPayload, child_id: node.id });

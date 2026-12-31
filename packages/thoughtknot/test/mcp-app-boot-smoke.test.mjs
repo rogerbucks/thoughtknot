@@ -15,7 +15,7 @@ import * as privateLock from '../web/private-lock.js';
 import { allResearch } from '../web/common-words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
-import { createUnsent } from '../web/unsent-files.js';
+import { coverPage, createUnsent } from '../web/unsent-files.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -598,7 +598,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};
-  Object.assign(ctx, privateLock, { unsent: createUnsent() });
+  Object.assign(ctx, privateLock, { unsent: createUnsent(), coverPage });
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
@@ -659,6 +659,45 @@ test('after private notes were closed, the page opens where the user was and say
   const ended = await bootWebApp(indexHtml, answer, { kept: kept('ended') });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.match(ended.byId.get('status-strip').textContent, /signed out/);
+});
+
+test('at the press on Lock, private notes go out of sight before a slow file is stored', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  let unlocked = true;
+  const asked = [];
+  let refuses = false;
+  const answer = async (url) => {
+    const isLock = String(url).endsWith('/api/host/vault/lock');
+    if (isLock) asked.push(url);
+    if (isLock && refuses) return { ok: false, status: 500, json: async () => ({ error: 'The disk is full.' }) };
+    if (isLock) unlocked = false;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ records: [], privateVault: { initialised: true, unlocked } }),
+    };
+  };
+  const { byId, state, ctx } = await bootWebApp(indexHtml, answer, {
+    first: answer,
+    language: { connect: async () => {} },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const covers = () => ctx.document.body.children.filter((el) => el.className === 'tk-closing').length;
+  assert.equal(state.privateStatus.unlocked, true);
+  // In Research nothing private is on the screen, so nothing is hidden.
+  Object.assign(state, { zone: 'private', authenticated: true });
+  refuses = true;
+  await byId.get('btn-vault-lock').onclick();
+  assert.deepEqual([covers(), asked.length], [0, 1], 'it is shown again when it could not be locked');
+  assert.match(byId.get('status-strip').textContent, /disk is full/);
+  refuses = false;
+  const isSent = ctx.unsent.begin(ctx.document, { isPrivate: true });
+  const locking = byId.get('btn-vault-lock').onclick();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual([covers(), asked.length], [1, 1], 'it is hidden, and still waits for the file');
+  isSent();
+  await locking;
+  assert.deepEqual([covers(), asked.length], [0, 2]);
 });
 
 test('a late answer for one vault does not show in the other', async () => {

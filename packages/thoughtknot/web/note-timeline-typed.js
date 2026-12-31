@@ -70,6 +70,8 @@ function hold(ctx, one, why) {
     why,
     again: () => {
       const draft = draftOf(ctx, one);
+      // It can be saved or let go of while others before it in the line are being saved.
+      if (!draft) return false;
       // The user has read what it was changed to, and wants their own.
       draft.seen = draft.theirs;
       return saveTyped(ctx, one);
@@ -89,7 +91,10 @@ export function restoreTyped(ctx, base, { note, what, id, words, from }, why) {
 /** Saves it, and resolves to whether it is. What can't be saved stays, and says why. */
 async function saveTyped(ctx, one) {
   const { what, id, note } = one;
-  const { words } = draftOf(ctx, one);
+  const waiting = draftOf(ctx, one);
+  const { words } = waiting;
+  // Only a change that is said in the line now counts as read.
+  delete waiting.theirs;
   const kind = KINDS[what];
   const mine = kind.clean(words);
   let why = null;

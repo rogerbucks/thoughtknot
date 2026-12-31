@@ -10,9 +10,9 @@ const say = wordsFor('unsent-files', {
   title: 'Not stored yet',
   notStored: '"{name}" is not stored yet. {why}',
   closed:
-    'A recording from Private is not stored yet, and Private is closed. Open ThoughtKnot in another tab, sign in and unlock Private there. Then press Try again here.',
+    'A file from Private is not stored yet, and Private is closed. Open ThoughtKnot in another tab, sign in and unlock Private there. Then press Try again here.',
   sending: 'Storing "{name}"...',
-  sendingPrivate: 'Storing a recording from Private...',
+  sendingPrivate: 'Storing a file from Private...',
   again: 'Try again',
   save: 'Save to this device',
   saved: 'There is a copy on this device now.',
@@ -21,10 +21,39 @@ const say = wordsFor('unsent-files', {
   notSaved: 'It was not saved to this device. {why}',
   drop: 'Throw away',
   sure: 'Yes, throw it away',
+  lock: 'Locking Private. What is on its way is stored first.',
+  signOut: 'Signing out. What is on its way is stored first.',
 });
 
 /** Two presses closer together than this are one, for a finger that taps twice. */
 const SAME_PRESS_MS = 600;
+
+/** What the button says that throws something away, once it was pressed. */
+export const sureWords = () => say('sure');
+
+/**
+ * What a press on a button that throws something away means: 'ask' the first time, 'throw' the next, and 'same' for the
+ * second click of a double-click. `one.isSure` holds when it asked.
+ */
+export function pressToThrow(one, ev) {
+  if (one.isSure) return ev?.detail > 1 || Date.now() - one.isSure < SAME_PRESS_MS ? 'same' : 'throw';
+  one.isSure = Date.now();
+  return 'ask';
+}
+
+/** A key that is held down is one press. */
+export const oncePerPress = (button) => (button.onkeydown = (ev) => ev.repeat && ev.preventDefault());
+
+/**
+ * Hides the page at once while locking Private or signing out waits for a file. `why` is 'lock' or 'signOut'. Gives what
+ * takes the cover off. What is under it is hidden in web/save-sign.css.
+ */
+export function coverPage(doc, why) {
+  const cover = mk(doc, 'div', 'tk-closing', say(why));
+  cover.setAttribute('role', 'status');
+  doc.body.append(cover);
+  return () => cover.remove();
+}
 
 /** An older browser doesn't know the word, and then an open dialog counts as one. */
 const isModal = (dialog) => {
@@ -129,8 +158,7 @@ export function createUnsent() {
       const b = mk(doc, 'button', 'tk-unsent-button', words);
       Object.assign(b, { type: 'button', onclick: run });
       b.dataset.k = `unsent-${key}`;
-      // A key that is held down is one press.
-      b.onkeydown = (ev) => ev.repeat && ev.preventDefault();
+      oncePerPress(b);
       return b;
     };
     if (isSending) {
@@ -150,11 +178,9 @@ export function createUnsent() {
       button('drop', one.isSure ? say('sure') : say('drop'), (ev) => {
         // A recording is nowhere else, so one press by accident doesn't lose it.
         if (one.isSaved || !isOnly) return letGo(one);
-        // The second click of a double-click is the same press.
-        if (one.isSure && (ev?.detail > 1 || Date.now() - one.isSure < SAME_PRESS_MS)) return;
-        if (one.isSure) return letGo(one);
-        one.isSure = Date.now();
-        redraw(one, 'drop');
+        const means = pressToThrow(one, ev);
+        if (means === 'throw') letGo(one);
+        if (means === 'ask') redraw(one, 'drop');
       }),
     );
     el.append(words);
