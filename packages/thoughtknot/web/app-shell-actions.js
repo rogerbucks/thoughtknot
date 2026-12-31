@@ -105,7 +105,7 @@ function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOver
   startPlainSigns(doc);
   // Asking before the user is signed in would open the sign-in window a second time.
   const offer = () => {
-    if (!isReady()) return void setTimeout(offer, 1000);
+    if (!isReady() || prefs().isSettled?.() === false) return void setTimeout(offer, 1000);
     welcome.offer().catch(() => {});
   };
   if (isReady && prefs()) offer();

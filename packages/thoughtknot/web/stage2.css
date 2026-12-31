@@ -342,24 +342,24 @@ p.tk-mm-text {
   gap: 6px;
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid transparent;
-  background: rgba(30, 41, 59, 0.6);
-  color: #cbd5e1;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-well);
+  color: var(--tk-ink);
   cursor: pointer;
 }
 
 .tk-tab-btn.active {
-  background: rgba(56, 189, 248, 0.18);
-  border-color: rgba(56, 189, 248, 0.55);
-  color: #f8fafc;
+  background: var(--tk-brand);
+  border-color: var(--tk-brand);
+  color: var(--tk-on-brand);
 }
 
 .tk-tab-badge {
   font-size: 11px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #f59e0b;
-  color: #0f172a;
+  background: var(--tk-card);
+  color: var(--tk-ink);
   font-weight: 700;
 }
 

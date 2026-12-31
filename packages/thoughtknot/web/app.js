@@ -532,6 +532,7 @@ async function loadTopicData() {
   state.comments = comments.records || [];
   renderAll();
   void keeping?.forms.load();
+  void keeping?.look.load();
 }
 
 function itemRect(item, idx = 0) {
