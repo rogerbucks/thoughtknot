@@ -1,0 +1,118 @@
+/* The picker of layouts, and the lanes of a board (#3488). Start and end only, and colours by name. */
+
+.tk-note-screen .tk-lay-find {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+
+.tk-lay-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+}
+
+.tk-note-screen .tk-lay-kinds .tk-nm-row {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--tk-border);
+  font-size: 14px;
+}
+
+.tk-note-screen .tk-lay-kinds .tk-nm-row.is-on {
+  border-color: var(--tk-brand);
+}
+
+.tk-lay-kinds .tk-i {
+  display: none;
+}
+
+.tk-lay {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(104px * var(--tk-text-scale, 1)), 1fr));
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.tk-note-screen .tk-lay .tk-lay-one {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 1px solid transparent;
+  text-align: center;
+}
+
+.tk-note-screen .tk-lay .tk-lay-one.is-on {
+  border-color: var(--tk-brand);
+}
+
+.tk-lay-one .tk-nm-label {
+  font-size: 14px;
+}
+
+.tk-lay-one .tk-nm-hint {
+  margin: 0;
+  font-size: 12px;
+  text-align: center;
+}
+
+.tk-lay-one .tk-i {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.tk-lay-pic {
+  order: -1;
+  width: 64px;
+  max-width: 100%;
+  height: 44px;
+  fill: var(--tk-muted);
+}
+
+.is-on > .tk-lay-pic {
+  order: -1;
+  fill: var(--tk-brand);
+}
+
+/* A board has no box that scrolls sideways, so that a drawing over it stays with its items. */
+.layout-body-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: calc(8px * var(--tk-space, 1));
+  align-items: start;
+}
+
+.tk-lane {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--tk-space, 1));
+  min-width: 0;
+  padding: 4px 8px 8px;
+  border-radius: 10px;
+  background: var(--tk-well);
+}
+
+.tk-lane > .tk-slot {
+  min-width: 0;
+}
+
+.tk-lane.is-empty {
+  min-height: 96px;
+}
+
+/* The lane for what has no value is there to take it off, so an empty one shows only while an item is in the hand. */
+.tk-lane.is-empty.is-rest:not(.is-dragging *, :only-child) {
+  display: none;
+}
+
+.tk-lane:has(> .tk-g-head.is-drop-into) {
+  outline: 2px solid var(--tk-brand);
+}

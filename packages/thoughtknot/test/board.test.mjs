@@ -1,0 +1,161 @@
+// Requirements: container_layouts
+// The picker of layouts, and the board (#3488).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { layoutName, suggest } from '../web/layout-picker.js';
+import { groupsOf } from '../web/note-groups.js';
+import { CONTAINER_LAYOUTS } from '../src/mcp-container-tools-schema.mjs';
+import { hasLayout } from '../web/layout-registry.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const CORE = '/api/core/research';
+const rest = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
+const post = (fx, path, body) => fx.api(`${CORE}${path}`, { method: 'POST', body });
+
+/** The note "jobs" as a board, with a stage on the gate. */
+async function openBoard(t, { isPlain = false } = {}) {
+  const fx = await openRealScreen(t, 'jobs');
+  if (!isPlain) {
+    const choices = ['To do', 'Doing', 'Done'].map((name) => ({ name }));
+    const { field } = await post(fx, '/fields', { name: 'Stage', kind: 'choice', choices });
+    fx.stage = field;
+    const set = { [field.id]: field.choices[0].id };
+    await post(fx, '/fields/values', {
+      changes: [{ node_id: 'gate', expected_rev: fx.repo.getNode('gate').rev, set }],
+    });
+  }
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'board' });
+  await fx.ws.load();
+  await rest();
+  fx.lanes = () =>
+    fx
+      .all()
+      .filter((el) => el.dataset.lane !== undefined)
+      .map((el) => [
+        el.attrs['aria-label'],
+        el.children.slice(1).map((slot) => slot.children[0].dataset.nodeId).join(), // prettier-ignore
+      ]);
+  fx.lane = (name) => fx.all().find((el) => el.dataset.lane !== undefined && el.attrs['aria-label'] === name);
+  fx.item = (id) => fx.all().find((el) => el.dataset.nodeId === id);
+  fx.valueOf = (id) => JSON.parse(fx.repo.getNode(id).properties_json)[fx.stage.key];
+  fx.drag = async (id, to) => {
+    await fx.point('pointerdown', fx.item(id));
+    await fx.point('pointermove', to, { clientX: 40, clientY: 40 });
+    const label = fx.all().find((el) => el.className === 'tk-drag-say')?._text;
+    await fx.point('pointerup', to, { clientX: 40, clientY: 40 });
+    await rest();
+    return label;
+  };
+  return fx;
+}
+
+test('a board has a lane for each choice of its first field, also the ones that are empty', async (t) => {
+  const fx = await openBoard(t);
+  assert.deepEqual(fx.lanes(), [
+    ['To do', 'gate'],
+    ['Doing', ''],
+    ['Done', ''],
+    ['No Stage', 'seeds'],
+  ]);
+  assert.match(fx.words(fx.byKey('chip-group')), /Lanes by Stage/);
+  assert.equal(fx.byKey('chip-group-off'), undefined, 'a board always has lanes');
+  assert.deepEqual(
+    fx.db.db.prepare("SELECT count(*) AS n FROM view_overrides WHERE owner_id = 'app:options'").get().n,
+    0,
+  );
+});
+
+test('letting go in a lane sets the field, also in an empty one, and Undo puts it back', async (t) => {
+  const fx = await openBoard(t);
+  assert.equal(await fx.drag('gate', fx.lane('Doing')), 'Set Stage to Doing');
+  assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
+  assert.deepEqual(fx.lanes()[1], ['Doing', 'gate']);
+  assert.equal(await fx.drag('gate', fx.lane('No Stage')), 'Clear Stage');
+  assert.equal(fx.valueOf('gate') ?? null, null);
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
+});
+
+test('without such a field the lanes are the tags, and an item with two is in both', async (t) => {
+  const fx = await openBoard(t, { isPlain: true });
+  assert.deepEqual(fx.lanes(), [['No tags', 'gate,seeds']]);
+  await post(fx, '/nodes/gate/tags', { tags: ['soon', 'cheap'] });
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual(fx.lanes(), [
+    ['#cheap', 'gate'],
+    ['#soon', 'gate'],
+    ['No tags', 'seeds'],
+  ]);
+  assert.equal(await fx.drag('seeds', fx.lane('#soon')), 'Add #soon');
+  assert.deepEqual(fx.lanes()[1], ['#soon', 'gate,seeds']);
+});
+
+test('other lanes can be chosen, and a lane folds', async (t) => {
+  const fx = await openBoard(t);
+  await fx.press('chip-group');
+  await fx.press('group-by-tags');
+  await rest();
+  assert.deepEqual(fx.lanes(), [['No tags', 'gate,seeds']]);
+  await fx.press('group-none');
+  await rest();
+  assert.equal(fx.lanes().length, 4, 'automatic again');
+  await fx.click(fx.all(fx.lane('No Stage')).find((el) => el.className === 'tk-g-fold'));
+  assert.deepEqual(fx.lanes().at(-1), ['No Stage', '']);
+});
+
+test('yes and no are two lanes, and what is worked out by the tick box has no empty one', () => {
+  const ready = { id: 'ready', name: 'Ready', kind: 'yesno', settings: {} };
+  const names = (field, nodes) => groupsOf({ field, part: null }, nodes, { hasEmpty: true }).map((group) => group.name);
+  assert.deepEqual(names(ready, []), ['Yes', 'No', 'No Ready']);
+  assert.deepEqual(groupsOf({ field: ready, part: null }, []), []);
+});
+
+const tiles = (fx, start) => fx.all().filter((el) => el.classList.contains('tk-lay-one') && el.dataset.k.startsWith(start)).map((el) => el.dataset.k.slice(start.length)); // prettier-ignore
+const type = (fx, words, key = null) => {
+  const box = fx.byKey('find-layout');
+  box.value = words;
+  box.oninput();
+  if (key) box.onkeydown({ key, preventDefault() {} });
+};
+
+test('the picker knows other words, and Enter takes the first', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  await fx.press('layout');
+  assert.equal(tiles(fx, 'layout-').length, 8);
+  type(fx, 'kanban');
+  assert.deepEqual(tiles(fx, 'layout-'), ['board']);
+  type(fx, 'zebra');
+  assert.match(fx.panel('layout'), /No layout matches\./);
+  type(fx, 'excel', 'Enter');
+  await rest();
+  assert.ok(fx.byKey('layout-table').classList.contains('is-on'));
+  type(fx, '');
+  await fx.press('kind-Numbers');
+  assert.deepEqual(tiles(fx, 'layout-'), ['table', 'chart']);
+  await fx.press('layout');
+  await fx.press('layout');
+  assert.equal(tiles(fx, 'layout-').length, 8, 'it opens with all of them again');
+});
+
+test('the layouts that suit the items come first, with the reason', () => {
+  const field = (id, kind) => ({ id, key: id, name: id, kind, settings: {}, choices: [] });
+  const items = (values, tags = []) =>
+    values.map((held, i) => ({ id: `n${i}`, role: 'element', kind: 'note', properties_json: { ...held, tags } }));
+  const ctx = (fields, edges = []) => ({ coreBase: () => '', local: { fields, edges, blankFields: new Map() } });
+  const costs = [1, 2, 3].map((Cost) => ({ Cost }));
+  assert.deepEqual(suggest(ctx([field('Cost', 'money')]), items(costs)), [['table', 'amounts'], ['chart', 'amounts']]); // prettier-ignore
+  assert.deepEqual(suggest(ctx([field('Cost', 'money')]), items(costs.slice(1))), []);
+  assert.deepEqual(suggest(ctx([]), items([{}, {}], ['todo'])), [['board', 'things to do']]);
+  const edges = [[0, 1], [1, 2], [2, 0]].map(([a, b]) => ({ from_id: `n${a}`, to_id: `n${b}` })); // prettier-ignore
+  assert.deepEqual(suggest(ctx([], edges), items([{}, {}, {}])), [['spatial', 'links']]);
+});
+
+test('every layout can be drawn, and assistants can use it', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const all = tiles(fx, 'layout-');
+  for (const mode of all) assert.ok(hasLayout(mode), mode);
+  assert.deepEqual([...CONTAINER_LAYOUTS].sort(), all.sort());
+  assert.equal(layoutName('from-a-newer-app'), 'List');
+});

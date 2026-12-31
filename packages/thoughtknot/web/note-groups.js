@@ -9,7 +9,7 @@ import { extractNodeTags } from './tags-ui.js';
 /** Tags are not a field, but a note can be grouped by them. An item with two tags is in both groups. */
 export const TAGS = Object.freeze({ id: 'tags', name: 'Tags', kind: 'tags' });
 /** The layouts that can show headings between their items. */
-export const GROUPED_LAYOUTS = Object.freeze(['table', 'flow', 'grid']);
+export const GROUPED_LAYOUTS = Object.freeze(['table', 'flow', 'grid', 'board']);
 const MOST_VALUES = 8;
 const BANDS = 5;
 
@@ -71,14 +71,22 @@ function placer(field, part, nodes) {
   };
 }
 
+/** The groups of a field that can be told without looking at the items. */
+function everyPlace(field) {
+  if (field.kind === 'choice') return field.choices.map(({ id, name }, at) => ({ key: id, name, at, value: id }));
+  if (field.kind !== 'yesno' || field === CHECKED) return [];
+  return [true, false].map((value, at) => ({ key: String(at), name: value ? 'Yes' : 'No', at, value }));
+}
+
 const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const compare = (a, b) => (typeof a === 'string' ? words.compare(a, b) : a - b);
 
 /**
  * The groups of these items, in order, each with its items in the order they came. What doesn't fit the field comes after
- * the others, and what has nothing comes last.
+ * the others, and what has nothing comes last. With `hasEmpty` the choices that no item has are there too, and the group
+ * for none, so that an item can be put in them.
  */
-export function groupsOf({ field, part }, nodes, { isDown = false } = {}) {
+export function groupsOf({ field, part }, nodes, { isDown = false, hasEmpty = false } = {}) {
   const placesOf = placer(field, part, nodes);
   const found = new Map();
   const none = [];
@@ -90,10 +98,13 @@ export function groupsOf({ field, part }, nodes, { isDown = false } = {}) {
       found.get(place.key).nodes.push(node);
     }
   }
+  for (const place of hasEmpty ? everyPlace(field) : [])
+    if (!found.has(place.key)) found.set(place.key, { ...place, nodes: [] });
   const groups = [...found.values()].sort((a, b) => {
     if (a.at === null || b.at === null) return Number(a.at === null) - Number(b.at === null);
     return isDown ? compare(b.at, a.at) : compare(a.at, b.at);
   });
-  if (none.length > 0) groups.push({ key: '', name: field === TAGS ? 'No tags' : `No ${field.name}`, nodes: none });
+  if (none.length > 0 || (hasEmpty && field !== CHECKED))
+    groups.push({ key: '', name: field === TAGS ? 'No tags' : `No ${field.name}`, nodes: none });
   return groups.map(({ at: _at, ...group }) => group);
 }

@@ -6,7 +6,7 @@ import { boxOf } from './item-size.js';
 import { hasFormula, rawOf } from './note-fields-data.js';
 import { TAGS } from './note-groups.js';
 import { counted, saveMany, setOnMany } from './note-many.js';
-import { groupOf, groupsIn } from './note-options.js';
+import { groupedBy, groupsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { extractNodeTags } from './tags-ui.js';
 
@@ -17,6 +17,9 @@ const holder = (el) => el.parentElement?.closest(ITEM) ?? null;
 function headAt(from, under) {
   const head = under.closest('.tk-g-row, .tk-g-head');
   if (head && head.closest(ITEM)?.dataset.nodeId === from) return head;
+  // Anywhere in a lane is in that lane, also where it has no item.
+  const lane = under.closest('.tk-lane');
+  if (lane && lane.closest(ITEM)?.dataset.nodeId === from) return lane.children[0];
   let el = under.closest(ITEM);
   while (el && holder(el)?.dataset.nodeId !== from) el = holder(el);
   if (!el) return null;
@@ -84,7 +87,7 @@ function retag(ctx, what, group, isAdded) {
 
 /** What letting go in a group does, in words. `run` is null when it can't go there, and then `say` tells why. */
 export function dropInLane(ctx, what, { group }, isAdded) {
-  const by = groupOf(ctx, what.from);
+  const by = groupedBy(ctx, what.from);
   if (!by) return null;
   const { nodes } = what;
   const why = whyNot(by, group, nodes);

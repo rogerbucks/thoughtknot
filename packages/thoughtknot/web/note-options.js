@@ -3,7 +3,7 @@
 // renaming one changes nothing here.
 
 import { compareNumbers } from './exact-decimals.js';
-import { isNumberKind } from './field-values.js';
+import { canHaveFields, formulaOf, isNumberKind } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
 import { readRoles, readTheme } from './note-theme-values.js';
@@ -188,6 +188,15 @@ export function groupOf(ctx, id) {
   return { field, part: partsFor(field).some(([part]) => part === group.part) ? group.part : null };
 }
 
+/** The lanes of a board that has none chosen: the first field with set choices that its items have, or else their tags. */
+function usualLanes(ctx, nodes) {
+  const field = fieldsFor(ctx, nodes.filter(canHaveFields)).find((f) => f.kind === 'choice' && !formulaOf(f));
+  return { field: field ?? TAGS, part: null };
+}
+
+/** What the items on the screen are grouped by now, also where a board chose that by itself. */
+export const groupedBy = (ctx, id) => ctx.local.itemsIn.get(id)?.by ?? groupOf(ctx, id);
+
 /** Items that were just made or added stay in sight until another one is chosen, also when a filter would hide them. */
 const isNew = ({ local }, id) => local.newItems.has(id);
 
@@ -257,14 +266,14 @@ export function inOrder(ctx, id, places, nodesById) {
 }
 
 /** The places under their headings. What is in a folded group is not drawn, so it doesn't count as showing either. */
-function inGroups(ctx, id, by, places, nodesById) {
+function inGroups(ctx, id, by, places, nodesById, hasEmpty) {
   const placeOf = new Map(places.map((p) => [p.child_id, p]));
   const own = [...places].sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
   const nodes = own.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const [first] = sortOf(ctx, id);
   const isDown = Boolean(first?.down) && first.field === by.field;
   const drawn = [];
-  const groups = groupsOf(by, nodes, { isDown }).map((group) => {
+  const groups = groupsOf(by, nodes, { isDown, hasEmpty }).map((group) => {
     const key = `${triedKey(ctx, id)}|${by.field.id}|${by.part}|${group.key}`;
     const isFolded = ctx.local.foldedGroups.has(key) && !group.nodes.some((node) => isInHand(ctx, node.id));
     const from = drawn.length;
@@ -291,7 +300,6 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
     holdNone(ctx);
   }
   local.arrangedIn = local.activeContainerId;
-  if (local.noteOptions.length === 0 && local.triedOptions.size === 0) return placementsByParent;
   const next = new Map(placementsByParent);
   for (const id of insideOf(local.activeContainerId, placementsByParent)) {
     const places = placementsByParent.get(id);
@@ -305,15 +313,16 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
 
 /** The places of one note as it asks for them, in one layout. What it leaves out is kept in `itemsIn`. */
 export function arrangeNote(ctx, id, { places, nodesById, layout }) {
+  const isBoard = layout === 'board';
   const { sort, filter, colours, group } = optionsOf(ctx, id);
-  if (sort.length + filter.rules.length + colours.length === 0 && !group) return places;
+  if (sort.length + filter.rules.length + colours.length === 0 && !group && !isBoard) return places;
   const ordered = sort.length > 0 && layout !== 'spatial' ? inOrder(ctx, id, places, nodesById) : places;
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
-  const by = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;
-  const grouped = by && inGroups(ctx, id, by, left, nodesById);
-  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups });
+  const by = GROUPED_LAYOUTS.includes(layout) ? (groupOf(ctx, id) ?? (isBoard ? usualLanes(ctx, nodes) : null)) : null;
+  const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard);
+  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by });
   return grouped?.places ?? left;
 }
 

@@ -1,7 +1,7 @@
 // Ink Anywhere: ink_strokes + annotates (anchor_space: 'element' | 'container') with visibility toggles (#3115 Slice 4).
 // Cleanly preserves container-anchored ink when switching to non-spatial layouts (never deletes or corrupts strokes).
 
-const NON_SPATIAL_LAYOUTS = new Set(['columns', 'grid', 'flow', 'tabs', 'table', 'chart']);
+const NON_SPATIAL_LAYOUTS = new Set(['columns', 'grid', 'flow', 'tabs', 'table', 'chart', 'board']);
 
 /** Computes tight bounding box { min_x, min_y, max_x, max_y } for an array of [x, y] or { x, y } points. */
 export function computeStrokeBounds(points = []) {
