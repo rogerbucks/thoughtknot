@@ -60,24 +60,26 @@
     display: contents;
   }
 
-  & .tk-md:has(img) > :has(img) {
+  /* Each part is named by its class. With only :has() here the browser works out the styles of the whole page again at each
+     change of a text, anywhere. */
+  & .tk-md:has(img) > .tk-md-part:has(img) {
     order: -1;
     margin: 0 0 8px;
   }
 
-  & .tk-md:has(img) > :has(img) ~ :has(img),
-  & .tk-md:has(img) > :not(:has(img)) ~ :not(:has(img)) {
+  & .tk-md:has(img) > .tk-md-part:has(img) ~ .tk-md-part:has(img),
+  & .tk-md:has(img) > .tk-md-part:not(:has(img)) ~ .tk-md-part:not(:has(img)) {
     display: none;
   }
 
-  & .tk-md > :not(:has(img)) {
+  & .tk-md > .tk-md-part:not(:has(img)) {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
   }
 
-  & .tk-md:not(:has(img)) > :nth-child(n + 4) {
+  & .tk-md:not(:has(img)) > .tk-md-part:nth-child(n + 4) {
     display: none;
   }
 
