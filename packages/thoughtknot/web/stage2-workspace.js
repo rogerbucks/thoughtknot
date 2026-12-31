@@ -1,5 +1,4 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
-// Integrates Layouts, Chrome/Overrides, Inspector, Slash, Ink, Timelines, UXIN A/B/C/E, Altitude & Derived Media.
 
 import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
@@ -20,6 +19,7 @@ import {
 } from './stage2-fallback.js';
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
 import { ALL_AREAS } from './research-scope.js';
+import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
@@ -372,7 +372,6 @@ export function createStage2Workspace({
     load: () => loadStage(ctx),
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
     render: () => renderStage(ctx),
-    /** A long note is drawn in several steps. */
     isDrawn: () => !local.renderer?._queue.length,
     setDetails: (open) => ctx.setDetails(open),
     openSlashPalette: () => ctx.slashPalette.open('/'),
@@ -380,6 +379,7 @@ export function createStage2Workspace({
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
     api: ctx.api,
+    unsavedIn: (base) => unsavedIn(local, base),
     getRootNodeId: () => local.rootNodeId,
     getActiveContainerId: () => local.activeContainerId,
     getNodes: () => local.nodes,
