@@ -11,7 +11,7 @@ import { readSpaceKey } from './space-keys.mjs';
 import { listFor } from './space-list.mjs';
 import { backupNotesPath } from './space-traces.mjs';
 import { openSpace } from './spaces.mjs';
-import { listVaultBackups } from './vault-backup.mjs';
+import { hasSameFiles, listVaultBackups } from './vault-backup.mjs';
 
 const TIERS = Object.freeze({ research: 'tier2_research', private: 'tier1_private' });
 /** Go into each backup, so that it can be opened and put back without the folder that it came from. */
@@ -72,8 +72,9 @@ export function checkPrivateCopy({ configDir, code, keyRing }) {
 }
 
 /** Whether the newest copy has all that is there now, is still whole, and opens with the key that is inside it. */
-function isUnchanged(app, dir, newest, isSame) {
-  if (!newest || !isSame(newest.manifest) || wasOpened(path.join(dir, newest.name)) === false) return false;
+function isUnchanged(app, root, { dir, newest, isSame }) {
+  if (!newest || !isSame(newest.manifest) || !hasSameFiles(root, newest.manifest)) return false;
+  if (wasOpened(path.join(dir, newest.name)) === false) return false;
   const at = path.join(dir, newest.name);
   try {
     return verifyVaultBackup(at, { keyProvider: keyInside(at, app), allowMissingFiles: true }).verified;
@@ -131,7 +132,7 @@ export function backUpSpace(app, entry, { backupRoot, keep = 30, now = new Date(
     const seq = db.changeSeq();
     const last = newestOf(dir, TIERS.research);
     const isSame = (manifest) => isSameRestore(manifest) && manifest.space.change_seq === seq;
-    if (!isUnchanged(app, dir, last, isSame)) snapshots.push(copy('research', db));
+    if (!isUnchanged(app, root, { dir, newest: last, isSame })) snapshots.push(copy('research', db));
 
     const files = spacePaths(root);
     const hasPrivate = entry.holds.includes('private') && fs.existsSync(path.join(root, 'private', '.vault-key.json'));
@@ -142,7 +143,7 @@ export function backUpSpace(app, entry, { backupRoot, keep = 30, now = new Date(
       const [sha, keySha] = [files.private, path.join(root, 'private', '.vault-key.json')].map(sha256File);
       const isSamePrivate = (manifest) =>
         isSameRestore(manifest) && manifest.db_sha256 === sha && manifest.vault_key_sha256 === keySha;
-      if (!isUnchanged(app, dir, newestOf(dir, TIERS.private), isSamePrivate)) {
+      if (!isUnchanged(app, root, { dir, newest: newestOf(dir, TIERS.private), isSame: isSamePrivate })) {
         const changed = copyWhileLocked(root, () => snapshots[snapshots.push(copy('private', null)) - 1]);
         if (changed) return { ...done, snapshots: snapshots.slice(0, -1), ok: false, reason: changed.reason };
       }

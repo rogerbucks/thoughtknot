@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { backupVault } from '../../../scripts/plugin-backup.mjs';
+import { ResearchBlobStore } from '../src/blob-store.mjs';
 import { sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
@@ -182,6 +183,24 @@ test('a file that is missing is named, and a link to the first folder is the sam
   const { status, summary } = JSON.parse(made.stdout);
   assert.equal(status, 'WARN');
   assert.match(summary, new RegExp(`Left out: ${a} \\(1 missing file`));
+});
+
+test('an attachment that is gone leaves a gap and not an end to the backups, and one that is back is copied', (t) => {
+  const { app, a, rootOf, run } = threeSpaces(t);
+  const blobs = new ResearchBlobStore(path.join(rootOf(a), 'blobs'));
+  const { sha256, blobId } = blobs.put(Buffer.from('eggs'), { mime: 'text/plain', ext: 'txt' });
+  const space = openSpace({ ...app, code: a });
+  const { id } = space.db.db.prepare('SELECT id FROM nodes LIMIT 1').get();
+  new CoreRepository(space.db).attachBlobToNode(id, blobId);
+  space.close();
+  const file = path.join(rootOf(a), 'blobs', 'research', sha256.slice(0, 2), `${sha256}.txt`);
+  fs.renameSync(file, `${rootOf(a)}/away`);
+  const first = byCode(run(1))[a];
+  assert.deepEqual([first.ok, first.state, first.missingFiles], [true, 'copied', 1]);
+  assert.equal(byCode(run(2))[a].state, 'unchanged');
+  fs.renameSync(`${rootOf(a)}/away`, file);
+  const back = byCode(run(3))[a];
+  assert.deepEqual([back.ok, back.state, back.missingFiles], [true, 'copied', 0]);
 });
 
 test('the job and the install back up all of them, and the install names one that fails', (t) => {

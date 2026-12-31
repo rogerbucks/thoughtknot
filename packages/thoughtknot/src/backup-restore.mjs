@@ -68,10 +68,30 @@ export function queryReferencedBlobShas(studioDb) {
 /** `missing` is every file a record needs and the backup lacks; `lost` leaves out those already gone at backup time. */
 function findMissingStoredFiles(handle, manifest) {
   const held = manifest.stored_files || {};
-  const missing = queryStoredFileRefs(handle).filter((rel) => !held[rel] && !held[`${rel}${SEALED_SUFFIX}`]);
+  const missing = [
+    ...queryStoredFileRefs(handle).filter((rel) => !held[rel] && !held[`${rel}${SEALED_SUFFIX}`]),
+    ...findMissingBlobs(readBlobRefs(handle), manifest.blob_files, manifest.privacy_tier === 'tier1_private'),
+  ];
   const known = new Set(manifest.missing_stored_files || []);
   return { missing, lost: missing.filter((rel) => !known.has(rel)) };
 }
+
+/** The attachments that a record needs and `blobFiles` lacks, named like a missing file. */
+export function findMissingBlobs(rows, blobFiles, isPrivate) {
+  const names = Object.keys(blobFiles || {});
+  return rows
+    .filter(({ blob_id: id, sha256: sha }) =>
+      isPrivate ? !names.includes(`${id}.enc`) : !names.some((name) => name.startsWith(`${sha.slice(0, 2)}/${sha}.`)),
+    )
+    .map(({ blob_id: id, sha256: sha }) =>
+      isPrivate ? `blobs/private/${id}` : `blobs/research/${sha.slice(0, 2)}/${sha}`,
+    );
+}
+
+export const readBlobRefs = (handle) =>
+  handle.db
+    .prepare('SELECT DISTINCT b.blob_id, b.sha256 FROM blobs b INNER JOIN node_blobs nb ON nb.blob_id = b.blob_id')
+    .all();
 
 function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMissingFiles }) {
   const isPrivate = manifest.privacy_tier === 'tier1_private';
@@ -103,18 +123,6 @@ function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMi
         throw new Refusal('corrupt', 'Backup manifest referenced_blob_sha256 does not match DB node_blobs.');
       }
     }
-    const rows = handle.db
-      .prepare('SELECT DISTINCT b.blob_id, b.sha256 FROM blobs b INNER JOIN node_blobs nb ON nb.blob_id = b.blob_id')
-      .all();
-    const blobKeys = Object.keys(manifest.blob_files || {});
-    for (const r of rows) {
-      const expectedMatch = isPrivate
-        ? blobKeys.includes(`${r.blob_id}.enc`)
-        : blobKeys.some((k) => k.startsWith(`${r.sha256.slice(0, 2)}/${r.sha256}.`));
-      if (!expectedMatch) {
-        throw new Refusal('corrupt', `Referenced blob ${r.blob_id} is missing from backup blobs/.`);
-      }
-    }
     const { missing, lost } = findMissingStoredFiles(handle, manifest);
     if (lost.length > 0 && !allowMissingFiles) {
       throw new Refusal('corrupt', `Backup is missing ${lost.length} file(s) that records depend on.`);
@@ -123,7 +131,7 @@ function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMi
       code: code ?? null,
       integrityOk: true,
       fkViolations: 0,
-      referencedBlobCount: rows.length,
+      referencedBlobCount: readBlobRefs(handle).length,
       missingStoredFiles: missing,
     };
   } finally {

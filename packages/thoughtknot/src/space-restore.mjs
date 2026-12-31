@@ -8,7 +8,7 @@ import { IN_USE, takeForRestore } from './safe-restore.mjs';
 import { Refusal } from './schema.mjs';
 import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, spacePaths } from './space-files.mjs';
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
-import { tryAlone } from './space-locks.mjs';
+import { PLACE_LOCK, tryAlone } from './space-locks.mjs';
 import { mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
 import { tellSpace } from './spaces.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
@@ -199,7 +199,7 @@ export function guardPlace(app, target) {
     release,
     check({ manifest, deep }) {
       const code = manifest.space?.code ?? deep?.code ?? null;
-      const isUsed = isRealFolder(to) && fs.readdirSync(to).length > 0;
+      const isUsed = isRealFolder(to) && fs.readdirSync(to).some((name) => !name.startsWith(PLACE_LOCK));
       // The other half of the same workspace may be there already. Only one beside the first has this file.
       const there = isUsed && fs.existsSync(spacePaths(to).about) ? readSpaceFile(to).code : null;
       const isBeside = Object.keys(manifest.space?.files ?? {}).length > 0;
