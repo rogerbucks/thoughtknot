@@ -22,6 +22,16 @@ export function fieldsOfFormula(stored) {
   return [...own, ...inside];
 }
 
+/** Whether stored text can be read as a formula, with fields that are there. */
+export function canWork(stored, fields) {
+  try {
+    return fieldsOfFormula(stored).every((id) => fields.some((f) => f.id === id));
+  } catch (err) {
+    if (err instanceof FormulaError) return false;
+    throw err;
+  }
+}
+
 /** Refuses formulas that go round in a circle. It looks at the notes as they were just written, before that is kept. */
 export function refuseLoops(db, fields, cells) {
   const read = db.prepare(`SELECT n.* FROM nodes n JOIN placements p ON p.child_id = n.id

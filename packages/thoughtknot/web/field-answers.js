@@ -1,7 +1,8 @@
 // The answers of formulas on the notes of this screen (#3346). The screen and the server work them out with this. A book
 // is opened with the notes as they are now, and each answer is worked out once, when it is first asked for.
 
-import { Mistake, NOT_A, canHaveFields, takesFormula } from './field-values.js';
+import { Fraction } from './exact-fractions.js';
+import { Mistake, NOT_A, canHaveFields, isNumberKind, takesFormula } from './field-values.js';
 import { FormulaError, isFormula, parseFormula, shownFormula } from './formula-parse.js';
 import { fail, runSteps, toRaw, toWork } from './formula-run.js';
 
@@ -17,6 +18,8 @@ export function openBook({ fields, readProps, insideOf }) {
     byId: new Map(fields.map((f) => [f.id, f])),
     insideOf,
     answers: new Map(),
+    /** What an answer was before it was rounded to be shown. */
+    exact: new Map(),
     steps: new Map(),
     running: new Set(),
   };
@@ -32,9 +35,18 @@ const storedIn = (book, node, field) => {
   return Object.hasOwn(props, field.key) ? props[field.key] : null;
 };
 
+/** The value of a field for another formula. Money counts as it is shown, and any other answer before it was rounded. */
+function readExact(book, node, field) {
+  const shown = answer(book, node, field);
+  const exact = book.exact.get(`${node.id}|${field.id}`);
+  return exact instanceof Fraction && isNumberKind(field.kind) && field.kind !== 'money' && !(shown instanceof Mistake)
+    ? exact
+    : toWork(field, shown);
+}
+
 function work(book, node, field, stored) {
   const find = (id) => book.byId.get(id) ?? fail('A field in this formula is no longer there.');
-  const read = (one, id) => toWork(find(id), answer(book, one, find(id)));
+  const read = (one, id) => readExact(book, one, find(id));
   const inside = (id) => {
     const field = find(id);
     const nodes = book.insideOf(node) ?? fail('Not all the items inside could be read, so they are not added up.');
@@ -54,7 +66,9 @@ function work(book, node, field, stored) {
   };
   // Many rows can have the same formula.
   if (!book.steps.has(stored)) book.steps.set(stored, parseFormula(stored));
-  return toRaw(field, runSteps(book.steps.get(stored), { own: (id) => read(node, id), inside }));
+  const value = runSteps(book.steps.get(stored), { own: (id) => read(node, id), inside });
+  book.exact.set(`${node.id}|${field.id}`, value);
+  return toRaw(field, value);
 }
 
 /** What a field of a note says. A formula gives its answer, or the Mistake in it. */

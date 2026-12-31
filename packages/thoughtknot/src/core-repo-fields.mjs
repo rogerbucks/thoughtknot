@@ -6,6 +6,7 @@ import { FIELD_KINDS, guessKind, isCurrency, isEmptyValue, readValue, takesFormu
 import { isFormula, shownFormula } from '../web/formula-parse.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
+import { canWork } from './core-repo-formulas.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -279,9 +280,13 @@ export function tryKind(db, id, { kind, currency = null }) {
   const as = { kind, choices, settings: { ...field.settings, ...(currency ? { currency } : {}) } };
   // A formula goes on working in every kind that takes one. In the others it would only be text.
   const wasFormula = (value) => takesFormula(field) && isFormula(value);
-  const fits = (value) => (wasFormula(value) ? takesFormula(as) : readValue(as, value).fits);
-  const misfits = values.filter(({ value }) => !fits(value));
   const fields = listFields(db);
+  // Text such as =2*3 is worked out from then on, when it can be read.
+  const fits = (value) => {
+    if (takesFormula(as) && isFormula(value)) return canWork(value, fields);
+    return !wasFormula(value) && readValue(as, value).fits;
+  };
+  const misfits = values.filter(({ value }) => !fits(value));
   const said = (value) => (wasFormula(value) ? shownFormula(value, fields) : String(value));
   const examples = misfits.slice(0, 5).map((m) => ({ node_id: m.id, title: m.title, value: said(m.value) }));
   return { used: values.length, misfits: misfits.length, examples, choices };

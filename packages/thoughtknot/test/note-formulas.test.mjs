@@ -113,6 +113,27 @@ test('what was typed in a cell goes along to the panel, and what was refused the
   assert.equal(fx.byKey('formula-text').value, '=777');
 });
 
+test('a formula that has no answer yet keeps its field in sight', async (t) => {
+  const fx = await openTable(t);
+  await fx.type('gate', 'Cost', '=[Due]-[Due]');
+  const { field } = await fx.api('/api/core/research/fields', {
+    method: 'POST',
+    body: { name: 'Plot', kind: 'number' },
+  });
+  await fx.api('/api/core/research/fields/values', {
+    method: 'POST',
+    body: {
+      changes: [
+        { node_id: 'jobs', expected_rev: fx.repo.getNode('jobs').rev, set: { [field.id]: '=[Cost]*2' } },
+        { node_id: 'seeds', expected_rev: fx.repo.getNode('seeds').rev, set: { [field.id]: '=[Cost]*2' } },
+      ],
+    },
+  });
+  await fx.ws.load();
+  assert.match(fx.byKey(`value-${field.id}`).getAttribute('aria-label'), /^Plot: no answer/);
+  assert.ok(fx.byKey(`head-jobs|${field.id}`), 'and its column');
+});
+
 test('formulas are pasted, sorted and filtered by their answers', async (t) => {
   const fx = await openTable(t);
   await fx.paste(fx.cell('gate', 'Cost'), '=5*2\n=A1+1');

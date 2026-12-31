@@ -151,6 +151,12 @@ function drawFormula(ctx, view) {
   box.onblur = (ev) => {
     if (!ev?.relatedTarget || !body.contains(ev.relatedTarget)) void save({ isLeaving: true });
   };
+  // Pressing a button leaves the box where it is. Some browsers would say that it was left.
+  const stay = (ev) => {
+    if (ev.target.closest?.('button')) ev.preventDefault();
+  };
+  body.onpointerdown = stay;
+  body.onmousedown = stay;
   const row = mk(doc, 'div', 'tk-fx-do');
   row.append(barButton(doc, { key: 'formula-save', label: 'Save the formula', text: 'Save', run: () => void save() }));
   if (isThere) {

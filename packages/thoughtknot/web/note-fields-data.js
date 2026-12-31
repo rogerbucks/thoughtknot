@@ -57,7 +57,7 @@ export function blanksOf(ctx, nodeId) {
 
 /** The fields that any of these notes has, by name. A start and an end stand before their duration. */
 export function fieldsFor(ctx, nodes) {
-  const has = (node, f) => blanksOf(ctx, node.id).has(f.id) || !isEmptyValue(rawOf(node, f));
+  const has = (node, f) => blanksOf(ctx, node.id).has(f.id) || !isEmptyValue(storedOf(node, f));
   const here = ctx.local.fields.filter((f) => nodes.some((node) => has(node, f)));
   const linked = new Map();
   for (const f of here.filter((one) => one.kind === 'duration')) {

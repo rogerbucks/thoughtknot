@@ -149,6 +149,9 @@ test('what is inside is added up, and says how many do not fit', () => {
 test('a formula can use another, and one that needs its own answer says so', () => {
   assert.equal(run('=[Cost]+1', { Cost: '=[id-Unit]*2', Unit: 4 }), '9');
   assert.match(run('=[Cost]+1', { Cost: '=[id-Out]*2' }), /circle/);
+  assert.equal(run('=[Unit]*3', { Unit: '=1/3' }), '1', 'nothing is rounded on the way');
+  assert.equal(run('=[Cost]*3', { Cost: '=1/3' }), '0.99', 'money is, because it is paid as it is shown');
+  assert.equal(run('=SUM(inside [Rate])', {}, { inside: [{ Rate: '=1/3' }, { Rate: '=1/3' }, { Rate: '=1/3' }] }), '1');
   let deep = '1';
   for (let i = 0; i < 39; i += 1) deep = `(${deep})`;
   assert.equal(run(`=${deep}`), '1');
@@ -248,6 +251,14 @@ test('dates that work each other out take no formula, and another kind says what
   await put('gate', { [ids.Total]: '=[Price]*2' });
   const as = (kind) => fx.api(`${HERE}/fields/${ids.Total}/try?kind=${kind}&currency=AUD`);
   assert.equal((await as('money')).misfits, 0);
+  await put('gate', { [ids.Owner]: '=2*3' });
+  await put('seeds', { [ids.Owner]: '=[Nope]' });
+  const text = await fx.api(`${HERE}/fields/${ids.Owner}/try?kind=number`);
+  assert.deepEqual(
+    text.examples.map((e) => e.value),
+    ['=[Nope]'],
+    'the other one is worked out from then on',
+  );
   assert.deepEqual(
     (await as('choice')).examples.map((e) => e.value),
     ['=[Price]*2'],
