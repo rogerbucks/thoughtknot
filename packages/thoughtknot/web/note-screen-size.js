@@ -1,6 +1,7 @@
 // Choosing how big an item is (#3398): by its corner, from the Size menu, and with Alt, Shift and the arrow keys. A
 // size on a narrow screen is kept apart, so it changes nothing on a wide one. Each is one step of Undo.
 
+import { isShownInWords } from './note-embed-line.js';
 import {
   ACROSS,
   HEIGHT,
@@ -42,7 +43,7 @@ export const CHOICES = Object.freeze({ wide: [...NAMES.keys()], middle: [6, 8, A
 
 export const elOf = ({ ui }, { nodes, from }) =>
   [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])].find(
-    (el) => el.dataset.nodeId === nodes[0].id && holderOf(el) === from,
+    (el) => el.dataset.nodeId === nodes[0].id && holderOf(el) === from && !isShownInWords(el),
   );
 
 /** The place of an item as it is now. One that an area only lists has none, and shows as one without a size. */

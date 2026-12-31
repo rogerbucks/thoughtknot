@@ -12,6 +12,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-screen.css',
   'note-fields.css',
   'note-table.css',
+  'note-embed.css',
   'note-timeline.css',
   'note-theme.css',
   'note-show.css',
