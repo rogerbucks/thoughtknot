@@ -61,7 +61,7 @@ test('an order says the place in the list, and other settings say their values',
   });
   const said = (parts) => {
     const box = makeFakeDoc().createElement('div');
-    box.append(...drawParts(makeFakeDoc(), { parts, more: 0 }));
+    box.append(...drawParts({ doc: makeFakeDoc() }, { parts, more: 0 }));
     const words = (el) => [el.textContent, ...(el.children ?? []).map(words)].filter(Boolean).join(' ');
     return words(box);
   };
@@ -141,7 +141,7 @@ test('a movement says when it ran before and after, also when it is new or gone'
       return el;
     };
     const words = (el) => [el.textContent, ...(el.children ?? []).map(words)].filter(Boolean).join(' ');
-    return drawParts(doc, { parts: partsOf(v, id), more: 0 })
+    return drawParts({ doc }, { parts: partsOf(v, id), more: 0 })
       .map(words)
       .join(' ');
   };
@@ -202,7 +202,7 @@ test('settings of a note say the names of fields and choices, never what the app
   assert.doesNotMatch(JSON.stringify([partsOf(v, 'first'), partsOf(v, 'next')]), /field-|later|x-1|"v"/);
   const doc = makeFakeDoc();
   const box = doc.createElement('div');
-  box.append(...drawParts(doc, { parts: partsOf(v, 'next'), more: 0 }));
+  box.append(...drawParts({ doc }, { parts: partsOf(v, 'next'), more: 0 }));
   assert.deepEqual(
     box.querySelectorAll('.tk-look-dot').map((dot) => dot.dataset.color),
     ['pink'],
@@ -263,7 +263,7 @@ test('the picture shows after, before, or the change with a line from the old pl
     return el;
   };
   const box = doc.createElement('div');
-  box.append(...drawParts(doc, { parts: partsOf(v, 'two'), more: 0, uses: 3 }));
+  box.append(...drawParts({ doc }, { parts: partsOf(v, 'two'), more: 0, uses: 3 }));
   const words = (el) => [el.textContent, ...(el.children ?? []).map(words)].filter(Boolean).join(' ');
   const all = (cls) => box.querySelectorAll(`.${cls}`);
   const key = (k) => box.querySelectorAll('.tk-nb').find((one) => one.dataset.k === k);

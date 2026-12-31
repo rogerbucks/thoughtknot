@@ -4,12 +4,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { addToNote, capture, fileUrl, whyNot } from '../web/note-files.js';
+import { openHistory } from '../web/note-history.js';
+import { addToNote, capture, fileUrl, replaceFile, replaceRow, whyNot } from '../web/note-files.js';
 import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
 import { buildCapturePlan, extractCaptureItems } from '../web/uxin-capture-and-tabs.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 import { PAGE_WORDS } from './page-words.mjs';
+
+async function until(isTrue) {
+  for (let i = 0; i < 200 && !isTrue(); i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.ok(isTrue(), String(isTrue));
+}
 
 const HERE = '/api/core/research';
 const MB = 1024 * 1024;
@@ -42,7 +48,7 @@ test('files that are dropped are kept with their items in one step of Undo, and 
       ctx,
       ctx.local.nodes.find((n) => n.id === first.id),
     ),
-    `${HERE}/files/${first.id}`,
+    `${HERE}/files/${first.id}?v=${JSON.parse(first.representations).original.slice(6, 22)}`,
   );
   await fx.click(fx.toastButton('Undo'));
   assert.equal(inGarden(fx).length, 0);
@@ -63,7 +69,7 @@ test('the address of a file names the workspace of the page', (t) => {
   t.after(() => delete globalThis.__TK_SPACE__);
   const ctx = { coreBase: () => '/api/core/research', userApi: () => () => {} };
   const node = { id: 'a', representations: '{"original":"media/x"}' };
-  assert.equal(fileUrl(ctx, node), '/s/abcdefghijkl/api/core/research/files/a');
+  assert.equal(fileUrl(ctx, node), '/s/abcdefghijkl/api/core/research/files/a?v=x');
 });
 
 test('a file is shown as what it is, and one that can carry a script is only saved', () => {
@@ -250,4 +256,32 @@ test("the New Note box in an assistant's window says that a file can't be added 
   const box = openBox({ onSave: () => assert.fail('nothing was added') });
   await box.choose([file('Quote.pdf', 'application/pdf', '%PDF-1.7')]);
   assert.match(box.said(), /1 file was not added\. Only a picture up to 256 KB can be added here\./);
+});
+
+test('the user puts another file in the place of one, and History shows both and opens each', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const ctx = fx.ws.inner();
+  await capture(ctx, planFor([photo()]));
+  const [first] = inGarden(fx);
+  const rows = { appendChild: (row) => (rows.row = row) };
+  replaceRow(ctx, rows, { node: first, key: 'item-replace-file', run: (fn) => fn() });
+  assert.match(fx.words(rows.row), /Replace the file/);
+  replaceRow(ctx, { appendChild: () => assert.fail('a note has no file') }, { node: fx.repo.getNode('diary') });
+  await replaceFile(ctx, first, file('Tune.mp3', 'audio/mpeg', 'ID3'));
+  assert.match(fx.said(), /The file was not replaced\. This item is a photo, and "Tune\.mp3" is not/);
+  await replaceFile(ctx, first, file('New.png', 'image/png', '\x89PNG\r\n\x1a\nother'));
+  const now = fx.repo.getNode(first.id);
+  assert.notEqual(now.representations, first.representations);
+  assert.equal(now.title, 'Raised beds', 'the item keeps its name');
+  const urls = [first, now].map((node) => fileUrl(ctx, node));
+  assert.notEqual(...urls);
+  await openHistory(ctx, { node: now });
+  await until(() => /Replaced the file of "Raised beds"/.test(fx.panel('history')));
+  const isRow = (el) => el.classList.contains('tk-hist-head') && /Replaced the file/.test(fx.words(el));
+  await fx.click(fx.all().find(isRow));
+  await until(() => /The file before: PNG.*The new file: PNG/s.test(fx.panel('history')));
+  const links = fx.all().filter((el) => el.classList.contains('tk-file-open'));
+  assert.deepEqual(links.map((el) => el.href), urls); // prettier-ignore
+  await fx.click(fx.toastButton('Undo'));
+  assert.equal(fx.repo.getNode(first.id).representations, first.representations);
 });

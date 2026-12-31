@@ -1,6 +1,7 @@
 // The history of everything, or of one item (#3509): what changed, who did it, when and why. One change is open at a
 // time, with one thing to do: put the old one back.
 
+import { drawFiles } from './file-versions.js';
 import { drawLook, saysLook } from './note-change-looks.js';
 import { drawDataOf } from './note-data-bin.js';
 import { inWords } from './note-fields-data.js';
@@ -84,7 +85,9 @@ function drawResults(doc, field, { items, same, more }) {
 }
 
 /** The words of one part, with what a rule in it comes to. */
-function drawPart(doc, part) {
+function drawPart(ctx, part) {
+  const { doc } = ctx;
+  if (part.file) return drawFiles(ctx, part.file);
   if (part.isLook) return drawLook(doc, part);
   const { was, now, field, raw, results, same } = part;
   const words = raw ? [raw.was, raw.now].map((one) => valueIn(field, one)) : [was, now];
@@ -98,16 +101,17 @@ function drawPart(doc, part) {
 }
 
 /** What changed, part by part. The name of a part shows when there are more, or when it is not the words. */
-export function drawParts(doc, { parts, more, uses = 0 }) {
+export function drawParts(ctx, { parts, more, uses = 0 }) {
+  const { doc } = ctx;
   const out = [];
   const isLook = parts.length > 0 && parts.every((one) => one.isLook && !saysLook(one));
   if (isLook) return [mk(doc, 'p', 'tk-nm-note', say('look'))];
   for (const part of parts) {
     const { name, title, was, now } = part;
-    if (!was && !now && !saysLook(part)) continue;
+    if (!was && !now && !part.file && !saysLook(part)) continue;
     const names = [title && parts.some((one) => one.title !== title) ? title : null, name].filter(Boolean);
     if (parts.length > 1 || name !== 'Words') out.push(mk(doc, 'h3', 'tk-nm-head', names.join(': ')));
-    out.push(...drawPart(doc, part));
+    out.push(...drawPart(ctx, part));
   }
   // One look can show in many places.
   if (uses > 1) out.push(mk(doc, 'p', 'tk-nm-note', say('uses', { count: uses })));
@@ -125,7 +129,7 @@ function drawOpened(ctx, state, one) {
   const { doc, screen } = ctx;
   const box = mk(doc, 'div', 'tk-hist-more');
   box.id = `tk-hist-${state.open.replace(/[^a-z0-9]/gi, '-')}`;
-  box.append(...drawParts(doc, one));
+  box.append(...drawParts(ctx, one));
   if (one.tables) box.append(drawDataOf(ctx, one.step));
   box.append(mk(doc, 'p', 'tk-nm-note', one.why ? say('why', one) : say('noReason')));
   if (['me', 'window'].includes(one.by) && !one.why) box.lastChild.remove();

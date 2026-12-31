@@ -253,6 +253,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.load-folder',
   },
   {
+    id: 'replaceFile',
+    title: 'Put a newer file in the place of an old one',
+    also: 'replace update swap new version photo picture sound video document earlier old file history back',
+    steps: [
+      'Select the file in the note, open its menu and press Replace the file.',
+      'Choose the newer file. The name, the comments and the links of the item stay.',
+      'To see or put back the earlier one, press History of this in the same menu.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'exportAll',
     title: 'Save a copy of everything',
     also: 'export download take out archive zip markdown csv leave move files my notes note',

@@ -247,7 +247,7 @@ function drawChange(ctx, state, one) {
   const isUntraced = about.isOld && about.ofAll.length === 0 && parts.some((part) => part.name === 'Words' && part.now);
   return [
     mk(doc, 'p', 'tk-rev-title', one.label),
-    ...drawParts(doc, { ...one, parts }),
+    ...drawParts(ctx, { ...one, parts }),
     ...also,
     ...drawWhy(doc, one, known.length > 0),
     ...known,

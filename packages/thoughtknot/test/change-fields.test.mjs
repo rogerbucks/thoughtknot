@@ -17,7 +17,7 @@ const step = (txId) => ({ ...ME, txId });
 const partsOf = (v, id) => listHistory(v.db, {}).changes.find((one) => one.step === id).parts;
 const said = (el) => [el.textContent, ...(el.children ?? []).map(said)].filter(Boolean).join(' ');
 const words = (parts) =>
-  drawParts(makeFakeDoc(), { parts, more: 0 })
+  drawParts({ doc: makeFakeDoc() }, { parts, more: 0 })
     .map((el) => said(el).replace(/\s+/g, ' ').trim())
     .join(' | ');
 

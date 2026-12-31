@@ -43,7 +43,7 @@ function drawOne(ctx, one) {
   const name = one.state === 'changed' ? title : say(one.state, { title });
   const head = mk(doc, 'h3', 'tk-since-name', name);
   head.dir = 'auto';
-  box.append(head, ...drawParts(doc, { parts: one.parts, more: 0 }));
+  box.append(head, ...drawParts(ctx, { parts: one.parts, more: 0 }));
   if (one.why) box.append(mk(doc, 'p', 'tk-nm-note', say('why', one)));
   if (one.at) box.append(mk(doc, 'p', 'tk-nm-note', say('who', { who: whoMade(one), when: region().moment(one.at) })));
   box.append(...drawKnown(ctx, { note: one, parts: one.parts }));
@@ -56,7 +56,7 @@ function drawWaiting(ctx, waiting) {
   const box = mk(doc, 'section', 'tk-since-waiting');
   box.append(mk(doc, 'h3', 'tk-nm-head', say('waiting')), mk(doc, 'p', 'tk-nm-note', say('waitingHint')));
   for (const one of waiting) {
-    box.append(mk(doc, 'p', 'tk-bin-title', one.title || say('untitled')), ...drawParts(doc, { ...one, more: 0 }));
+    box.append(mk(doc, 'p', 'tk-bin-title', one.title || say('untitled')), ...drawParts(ctx, { ...one, more: 0 }));
   }
   box.append(button(doc, 'review', say('review'), () => void openReview(ctx)));
   return [box];
