@@ -27,7 +27,7 @@ const say = wordsFor('workspace-assistants', {
   cannot: "Can't use it",
   change: 'Change {name}',
   copied: 'Copied.',
-  copy: 'Copy',
+  copy: 'Copy the key',
   days: 'Works for',
   day: '{count} days',
   ends: 'until {when}',
