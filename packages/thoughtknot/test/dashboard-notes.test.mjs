@@ -86,6 +86,8 @@ test('the notes that changed last count what is in them, and are not topics, gro
   make('area-by-assistant', 9, { kind: 'topic' });
   make('mission', 9, { kind: 'mission' });
   make('kept-mission', 9, { kind: 'missions' });
+  make('mission-line', 9, { role: 'element', kind: 'text' });
+  put('mission-line', 'mission');
   make('group', 1, { kind: 'section' });
   make('tool-group', 9, { kind: 'sections' });
   make('long', 1);

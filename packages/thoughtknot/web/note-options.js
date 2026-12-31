@@ -12,6 +12,7 @@ import { ownGroups, readOwnBoxes } from './note-box-sets.js';
 import { asStored, doneLast, readKnown } from './note-done.js';
 import { readGround, readRoles, readTheme, readTones } from './note-theme-values.js';
 import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
+import { holdLeftOut } from './item-place.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
 import { resolveEffectiveView } from './view-overrides.js';
 import { wordsFor } from './words.js';
@@ -326,7 +327,13 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
     if (!places) continue;
     const override = id === local.activeContainerId ? local.activeOverride : null;
     const layout = resolveEffectiveView(nodesById.get(id), override).layout_mode;
-    next.set(id, arrangeNote(ctx, id, { places, nodesById, layout }));
+    const shown = arrangeNote(ctx, id, { places, nodesById, layout });
+    next.set(id, shown);
+    const isShown = new Set(layout === 'spatial' ? shown : places);
+    holdLeftOut(
+      id,
+      places.filter((p) => !isShown.has(p)),
+    );
   }
   return next;
 }
