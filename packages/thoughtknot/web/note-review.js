@@ -6,7 +6,7 @@ import { drawParts, focusKey, openHistory, whoMade } from './note-history.js';
 import { drawConfidence, drawEvidence, drawNoTrace } from './note-evidence.js';
 import { canLink, copyLink, reviewSpot } from './note-link.js';
 import { writerLine } from './note-reasons-view.js';
-import { nameOfPart, reasonsFor } from './note-reasons.js';
+import { nameOfPart, reasonsFor, reasonsOf } from './note-reasons.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { go, refresh } from './note-screen-undo.js';
 import { region } from './region.js';
@@ -178,27 +178,46 @@ function drawClash(ctx, state, one) {
   return [mk(doc, 'p', 'tk-rev-title', say('two', { title: one.note.title })), pair, ...drawWhy(doc, one)];
 }
 
-/** What the note itself says of how it got to these words: why, and where from. The rest is beside the note. */
-export function drawKnown(ctx, one) {
-  const { doc } = ctx;
+/** The parts of a reason that stand in the review. The last two show as what the app found, and in the change itself. */
+const KNOWN_PARTS = ['why', 'from', 'quote', 'tag', 'words'];
+
+/**
+ * What the note says of how it got to these words. `isOld`: only of the words that were there before. The app looked up
+ * the source of those, so what it found says nothing of the new ones.
+ */
+function knownOf(one) {
   // The note may not be on the screen, so its reasons come with the change.
   const node = { id: one.note.id, content_json: { reasons: one.note.reasons ?? {} } };
   const parts = one.parts ?? [];
-  const ofNew = reasonsFor(
-    node,
-    parts.map(({ now }) => ({ now })),
+  const cameWith = new Set(parts.map(({ reason }) => reason?.id));
+  const ofNew = new Set(
+    reasonsFor(
+      node,
+      parts.map(({ now }) => ({ now })),
+    ).map(({ id }) => id),
   );
-  // What was known of the old words helps only while nothing is said of the new ones.
-  const known = (ofNew.length > 0 ? ofNew : reasonsFor(node, parts)).filter(
-    (reason) => reason.why || reason.from || reason.quote,
-  );
-  const reasons = known.slice(0, MOST_KNOWN);
-  const found = reasons.map((reason) => one.note.evidence?.[reason.id]);
-  const boxes = reasons.map((reason, i) => {
+  const says = (reason) => KNOWN_PARTS.slice(0, 4).some((part) => reason[part]);
+  const all = reasonsOf(node).filter(says);
+  const isNew = ({ id }) => ofNew.has(id) || cameWith.has(id);
+  const known = all.filter(isNew);
+  const isOld = known.length === 0;
+  const reasons = isOld ? reasonsFor(node, parts).filter(says) : known;
+  const ofAll = all.filter((reason) => !reason.words);
+  return { reasons, isOld, ofNew, ofAll, shown: reasons.slice(0, MOST_KNOWN) };
+}
+
+/** Why, where from, and what the app found there. The rest is beside the note. */
+export function drawKnown(ctx, one, { reasons, isOld, ofNew, shown } = knownOf(one)) {
+  const { doc } = ctx;
+  const foundFor = ({ id }) => (isOld ? undefined : one.note.evidence?.[id]);
+  const boxes = shown.map((reason) => {
     const box = mk(doc, 'section', 'tk-rev-reason');
     const by = one.note.writers?.[reason.id] ?? { by: 'unknown' };
     box.append(writerLine(doc, by, { isAll: true }));
-    for (const part of ['why', 'from', 'quote'].filter((key) => reason[key])) {
+    // With one reason about what changed it is plain which words it is about.
+    const isPlain = shown.length === 1 && (isOld || ofNew.has(reason.id));
+    const names = [...(isPlain ? [] : ['words']), 'why', 'from', 'quote'];
+    for (const part of names.filter((key) => reason[key])) {
       const line = mk(doc, 'div', 'tk-rev-known');
       line.append(
         mk(doc, 'span', 'tk-bin-hint', nameOfPart(part)),
@@ -206,10 +225,10 @@ export function drawKnown(ctx, one) {
       );
       box.append(line);
     }
-    box.append(...drawEvidence(doc, found[i]));
+    box.append(...drawEvidence(doc, foundFor(reason)));
     return box;
   });
-  return [...boxes, ...(reasons.length > 1 ? drawConfidence(doc, found) : [])];
+  return [...boxes, ...(reasons.length > 1 ? drawConfidence(doc, reasons.map(foundFor)) : [])];
 }
 
 function drawChange(ctx, state, one) {
@@ -219,16 +238,20 @@ function drawChange(ctx, state, one) {
   acts.append(button(doc, 'keep', say('keep'), () => void keep(ctx, state, [one]), 'is-main'));
   if (one.can_undo) acts.append(button(doc, 'undo', say('no'), () => void takeBack(ctx, state, one)));
   const also = one.others?.length > 0 ? [mk(doc, 'p', 'tk-nm-note', say('also', { count: one.others.length }))] : [];
-  const known = drawKnown(ctx, one);
-  // A new reason stands below, whole and with what the app found of its source.
-  const parts = one.parts.filter((part) => !(part.isReason && !part.was && known.length > 0));
+  const about = knownOf(one);
+  const known = drawKnown(ctx, one, about);
+  // What stands below with what the app found is not said twice. All else of a new reason stays here.
+  const below = new Set(about.shown.map(({ id }) => id));
+  const isBelow = ({ was, reason }) => reason && !was && below.has(reason.id) && KNOWN_PARTS.includes(reason.part);
+  const parts = one.parts.filter((part) => !isBelow(part));
+  const isUntraced = about.isOld && about.ofAll.length === 0 && parts.some((part) => part.name === 'Words' && part.now);
   return [
     mk(doc, 'p', 'tk-rev-title', one.label),
     ...drawParts(doc, { ...one, parts }),
     ...also,
     ...drawWhy(doc, one, known.length > 0),
     ...known,
-    ...(known.length === 0 && one.parts.some((part) => !part.isLook) ? [drawNoTrace(doc)] : []),
+    ...(isUntraced ? [drawNoTrace(doc)] : []),
     acts,
   ];
 }

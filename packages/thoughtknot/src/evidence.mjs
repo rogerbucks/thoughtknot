@@ -32,17 +32,54 @@ const parse = (raw) => {
   }
 };
 
-/** Words as they are compared: the same with other quotes, spaces, marks of Markdown or letters written in two ways. */
+const OPENS = String.raw`(?<![\p{L}\p{N}*_~])`;
+const CLOSES = String.raw`(?![\p{L}\p{N}*_~])`;
+/** Words between stars, lines or waves. A star between two numbers is no markup. */
+const MARKED = ['*', '_', '~'].map(
+  (sign) => new RegExp(`${OPENS}[${sign}]{1,3}(?=\\S)([^${sign}\\n]+)(?<=\\S)[${sign}]{1,3}${CLOSES}`, 'gu'),
+);
+
+/** The words of a text as someone reads them, without its Markdown. Marks can stand inside each other. */
+function read(text) {
+  let out = text
+    .replace(/!?\[([^\][\n]*)\]\([^()\s]*\)/g, '$1')
+    .replace(/^[ \t]*(?:>[ \t]?)*(?:(?:#{1,6}|[-*+]|\d{1,3}[.)])[ \t]+)?/gm, '')
+    .replace(/^\|.*\|[ \t]*$/gm, (row) => row.replaceAll('|', ' '))
+    .replace(/`([^`\n]+)`/g, '$1');
+  for (let i = 0; i < 2; i += 1) for (const sign of MARKED) out = out.replace(sign, '$1');
+  return out;
+}
+
+/** Words as they are compared: the same with other quotes, spaces, Markdown or letters written in two ways. */
 const plain = (text) =>
-  text
+  read(text)
     .normalize('NFKC')
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”„]/g, '"')
     .replace(/[‐‑–—]/g, '-')
-    .replace(/\u00ad|[*_`#>|]/g, '')
+    .replace(/\u00ad/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
+
+/** Some scripts put no space between words, so there a quote can start anywhere. */
+const JOINS = /^(?![\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}])[\p{L}\p{N}\p{M}]$/u;
+const isJoined = (a, b) => JOINS.test(a) && JOINS.test(b);
+
+/** Whether these words stand in a text on their own. "500 a year" is not in "1,500 a year". */
+function says(text, words) {
+  const [first, last] = [[...words][0], [...words].at(-1)];
+  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
+    const [before, after] = [text.slice(Math.max(0, at - 2), at), text.slice(at + words.length, at + words.length + 2)];
+    const isCut =
+      isJoined([...before].at(-1) ?? '', first) ||
+      isJoined(last, [...after][0] ?? '') ||
+      (/\d/.test(first) && /(?:\d[.,]|[<>≤≥±−-])$/.test(before)) ||
+      (/\d/.test(last) && /^(?:[.,]\d|%)/.test(after));
+    if (!isCut) return true;
+  }
+  return false;
+}
 
 function textsIn(value, out = []) {
   if (typeof value === 'string') out.push(value);
@@ -86,9 +123,9 @@ function outcomeOf(reason, sourceOf, own) {
   const words = given.length < FEWEST_LETTERS ? '' : given;
   const about = ({ id, title }) => ({ source: { id, title } });
   if (!words) return { state: 'unquoted', ...about(sources[0]) };
-  const checked = sources.find((one) => one.now.includes(words) && one.checked?.includes(words));
+  const checked = sources.find((one) => says(one.now, words) && one.checked && says(one.checked, words));
   if (checked) return { state: 'confirmed', ...about(checked) };
-  const found = sources.find((one) => one.now.includes(words));
+  const found = sources.find((one) => says(one.now, words));
   if (found) return { state: 'found', ...about(found) };
   const cut = sources.find((one) => one.isCut);
   return { state: cut ? 'cut' : 'missing', ...about(cut ?? sources[0]) };

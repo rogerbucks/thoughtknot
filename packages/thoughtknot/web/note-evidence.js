@@ -66,6 +66,8 @@ export async function askEvidence(ctx, ids, again) {
   const found = await ctx
     .userApi()(`${ctx.coreBase()}/places/evidence`, { method: 'POST', body })
     .catch(() => null);
+  // The next time that the note is drawn it asks again.
+  if (!found && why.askedFor === key) why.askedOf = null;
   if (!found || ctx.local.nodes !== nodes || why.askedFor !== key) return;
   if (JSON.stringify(found.notes) === JSON.stringify(why.evidence)) return;
   why.evidence = found.notes;

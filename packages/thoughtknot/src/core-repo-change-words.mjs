@@ -75,7 +75,8 @@ function partOf(column, { path, was, now }) {
     name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column],
     ...words,
     isLook: false,
-    ...(isReason ? { isReason } : {}),
+    // Which part of which reason, so a screen that shows the reason whole can leave it out here.
+    ...(isReason && path.length > 1 ? { reason: { id: path[1], part: path[2] ?? null } } : {}),
   };
 }
 
@@ -88,7 +89,8 @@ function eachOnce(found) {
   const kept = new Map();
   for (const { key, isRule, ...part } of found) {
     if (key && !isRule && others.has(words(part, NAMES[key] ?? part.name))) continue;
-    const own = key ? [key, isRule ?? false] : part.isLook ? [part.name, part.look ?? null] : null;
+    const look = part.isLook ? [part.name, part.look ?? null] : null;
+    const own = key ? [key, isRule ?? false] : (part.reason ?? look);
     const id = words(part, own);
     if (!kept.has(id)) kept.set(id, part);
   }

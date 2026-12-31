@@ -115,3 +115,36 @@ test('looking up a source never leaves the vault that the note is in', async (t)
   assert.equal(listReview(v.db).count, 0);
   assert.deepEqual(calls, []);
 });
+
+test('words are found as someone reads them, and never inside another word or number', async (t) => {
+  const { v, explain } = garden(t);
+  const lines = [
+    'It is unsafe for children, and costs 1,500 euros a year. Growth was >50% in 2026. A bed is 2*3 metres.',
+    'See [the guide](https://example.com/a_b) first, then **water _all_ of it**.',
+    '1. Dig a hole',
+    '2. Put the `rose` in',
+    '| Month | Task |',
+    '玫瑰喜欢充足的阳光和沙质土壤。',
+  ];
+  await v.change('guide', { content_json: { note: lines.join('\n') } });
+  const cases = [
+    ['safe for children', 'missing'],
+    ['unsafe for children', 'found'],
+    ['500 euros a year', 'missing'],
+    ['1,500 euros a year', 'found'],
+    ['50% in 2026', 'missing'],
+    ['costs 1,500 euros a year. Growth was >50', 'missing'],
+    ['Growth was >50% in 2026', 'found'],
+    ['23 metres.', 'missing'],
+    ['See the guide first, then water all of it', 'found'],
+    ['See [the guide](https://example.com/a_b) first', 'found'],
+    ['Dig a hole Put the rose in', 'found'],
+    ['喜欢充足的阳光和沙质', 'found'],
+  ];
+  await explain(cases.map(([quote]) => ({ why: 'x', from, quote })));
+  const found = evidenceIn(v.db, { notes: ['plan'] }).notes.plan;
+  assert.deepEqual(
+    cases.map(([quote], i) => [quote, found[`r${i}`].state]),
+    cases,
+  );
+});

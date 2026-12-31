@@ -124,3 +124,50 @@ test('nobody but the user can read what waits or decide it', async (t) => {
     await assert.rejects(fx.assistant(`/api/core/research/${at}`, options));
   assert.equal((await fx.assistant('/api/core/research/steps')).waiting, undefined);
 });
+
+test('all of a new reason shows, and "no source" only when the note names none', async (t) => {
+  /** What the review says after an assistant wrote this in a note. */
+  const see = async (note, reasons) => {
+    const fx = await open(t, []);
+    writingAs({ kind: 'assistant', name: 'Sara' }, () => {
+      const node = fx.repo.getNode('gate');
+      const content_json = { ...JSON.parse(node.content_json), note, reasons };
+      fx.repo.updateNode('gate', node.rev, { content_json }, ai);
+    });
+    await fx.ws.load();
+    await fx.press('review');
+    return fx.panel('review');
+  };
+  const text = await see('Paint it green', {
+    a: { words: 'Paint it green', why: 'It lasts longer', affects: 'The fence has to match' },
+    b: { why: 'All of the garden is green', ruled_out: 'Blue fades in the sun' },
+    ...Object.fromEntries(['c', 'd', 'e'].map((id) => [id, { words: 'green', why: `Reason ${id}` }])),
+  });
+  for (const said of [
+    'It lasts longer',
+    'The fence has to match',
+    'All of the garden',
+    'Blue fades',
+    'Reason c',
+    'Reason e',
+  ]) {
+    assert.match(text, new RegExp(said));
+  }
+  assert.equal(text.split('It lasts longer').length, 2, 'and once');
+  assert.match(text, /Confidence: low/, 'over all of them');
+  assert.doesNotMatch(text, /No source was given for these words/);
+
+  const ofAll = { a: { why: 'x', from: 'The packet' } };
+  assert.doesNotMatch(
+    await see('Sow in March', ofAll),
+    /No source was given for these words/,
+    'a reason about all of it counts',
+  );
+  assert.match(await see('It rained', {}), /No source was given for these words/);
+});
+
+test('a new name is no claim that needs a source', async (t) => {
+  const fx = await open(t, [['gate', 'Green gate']]);
+  await fx.press('review');
+  assert.doesNotMatch(fx.panel('review'), /No source was given/);
+});
