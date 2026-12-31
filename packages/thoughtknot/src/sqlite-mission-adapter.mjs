@@ -258,7 +258,8 @@ export class StudioSqliteCoordinator {
     const keyProvider = this._keyProvider;
     this.researchDb = keyProvider.openDb?.() ?? openResearchDb({ dbPath, keyProvider, readonly: this.readOnly });
     this.researchRepo = new CoreRepository(this.researchDb);
-    if (this.ownerRole === 'server') goOnEmptying(this.researchDb);
+    // The app's window in Antigravity has no server beside it. The other owners are commands, which end soon.
+    if (this.ownerRole === 'server' || this.ownerRole === 'mcp') goOnEmptying(this.researchDb);
     this.missionAdapter = this.disableMission
       ? null
       : new SqliteMissionAdapter({ studioDb: this.researchDb, repo: this.researchRepo, vaultRoot: this.vaultRoot });

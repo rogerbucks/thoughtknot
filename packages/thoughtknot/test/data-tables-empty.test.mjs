@@ -4,20 +4,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { finishEmptying } from '../src/core-data-clean.mjs';
-import { isEmptying, largeOf, markGoing } from '../src/core-data-empty.mjs';
-import { emptyBin, endEmptying } from '../src/core-repo-bin-empty.mjs';
+import { isEmptying, jobsIn, largeOf, markGoing } from '../src/core-data-empty.mjs';
+import { emptyBin, endEmptying, goOnEmptying } from '../src/core-repo-bin-empty.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { showNode } from '../src/core-repo-bin.mjs';
 import { runDualTierBackup } from '../src/backup-run.mjs';
 import { dataTable } from '../src/core-data-store.mjs';
 import { exportCanonicalBundle } from '../src/exit-hatch.mjs';
+import { DATA_TABLES, guardChanges } from '../src/leave-out-views.mjs';
+import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { createVaultBackup } from '../src/vault-backup.mjs';
+import { openResearchDb } from '../src/sqlite-engine.mjs';
 import { MAC, start } from './data-tables-fixture.mjs';
 
 const dirsOf = (fx) => ({ zoneDir: fx.dir, blobsDir: fx.dir });
 const bin = (fx) => listBin(fx.db);
 const empty = (fx, asAt = bin(fx).as_at) => emptyBin(fx.db, { asAt, ...dirsOf(fx) }, MAC);
-const history = (fx) => fx.db.db.prepare('SELECT changes_json FROM data_changes').pluck().all().join('\n');
+/** Everything that says a value: the history, and the rows of the tables, also the hidden ones. */
+const history = ({ db: { db } }) => {
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'ds\\_%' ESCAPE '\\'");
+  const rows = tables.pluck().all().flatMap((name) => db.prepare(`SELECT * FROM ${name}`).all()); // prettier-ignore
+  return [...db.prepare('SELECT changes_json FROM data_changes').pluck().all(), JSON.stringify(rows)].join('\n');
+};
 const removeColumn = (fx, column) =>
   fx.send({ op: 'remove_column', table: fx.id, column: fx.col(column), as_at: fx.last() });
 /** Marks as `emptyBin` does and stops there, as when the app is closed right after. */
@@ -257,4 +266,93 @@ test('what an entry added in one part and changed in the next counts once', (t) 
   empty(fx);
   endEmptying(fx.db, dirsOf(fx));
   assert.equal(fx.undo(entry).left_out, 119);
+});
+
+/** A vault with values that are marked to go, as when the app was closed right after the Bin was emptied. */
+function marked(t, count = 2) {
+  const fx = start(t);
+  fx.make(['Item'], Array.from({ length: count }, (_, i) => [`zebra ${i}`])); // prettier-ignore
+  fx.remove(Array.from({ length: count - 1 }, (_, i) => i + 1));
+  markOnly(fx);
+  assert.match(history(fx), /zebra 0/);
+  return fx;
+}
+const isCleared = (fx) => !isEmptying(fx.db.db) && !/zebra 0/.test(history(fx));
+async function until(isSo) {
+  const end = Date.now() + 10_000;
+  while (!isSo() && Date.now() < end) await new Promise((done) => setTimeout(done, 10));
+  assert.ok(isSo());
+}
+const open = (t, fx, ownerRole) => {
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot: fx.dir, ownerRole, keyProvider: fx.keyProvider });
+  t.after(() => coordinator.close());
+  return coordinator;
+};
+
+test('a backup that an assistant asks for holds nothing of it either', async (t) => {
+  const fx = marked(t);
+  const coordinator = open(t, fx, 'cli');
+  assert.equal(isCleared(fx), false, 'a command does not start on it');
+  const handler = createStudioMcpHandler({ vaultRoot: fx.dir, coordinator, configPath: path.join(fx.dir, 'c.json') });
+  t.after(() => handler.close());
+  const params = { name: 'thoughtknot_backup_now', arguments: {} };
+  const { result } = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+  assert.ok(!result.isError, JSON.stringify(result));
+  assert.ok(isCleared(fx));
+  const root = path.join(fx.dir, 'backups');
+  const [name] = fs.readdirSync(root);
+  const copy = openResearchDb({
+    dbPath: path.join(root, name, 'research.sqlite'),
+    keyProvider: fx.keyProvider,
+    readonly: true,
+  });
+  t.after(() => copy.close());
+  assert.doesNotMatch(history({ db: copy }), /zebra 0/);
+  assert.equal(isEmptying(copy.db), false);
+});
+
+test('a connection that may not touch data tables sets none aside as damaged', (t) => {
+  const fx = marked(t);
+  const own = fx.db.openAnother({ readonly: false });
+  t.after(() => own.close());
+  guardChanges(own.db, [DATA_TABLES], fx.db);
+  assert.throws(() => finishEmptying(own, () => {}), { code: 'not_found' });
+  assert.deepEqual([jobsIn(fx.db.db).tables.length, jobsIn(fx.db.db).aside], [1, []]);
+  endEmptying(own, dirsOf(fx));
+  assert.ok(isCleared(fx));
+});
+
+for (const role of ['server', 'mcp'])
+  test(`what is left of an emptying goes by itself when the ${role} starts again`, async (t) => {
+    const fx = marked(t, 3000);
+    open(t, fx, role);
+    assert.equal(isEmptying(fx.db.db), true);
+    await until(() => isCleared(fx));
+    assert.equal(fx.rows().length, 1);
+  });
+
+test('it goes on after the call that asked for it has closed its connection', async (t) => {
+  const fx = marked(t, 3000);
+  const own = fx.db.openAnother({ readonly: true });
+  goOnEmptying(own, dirsOf(fx));
+  own.close();
+  await until(() => isCleared(fx));
+});
+
+test('a journal that another program was reading is cleared later', (t) => {
+  const fx = marked(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const reader = fx.db.openAnother({ readonly: true });
+  reader.db.exec('BEGIN');
+  reader.db.prepare('SELECT COUNT(*) FROM nodes').get();
+  const size = () => fs.statSync(path.join(fx.dir, 'research.sqlite-wal')).size;
+  endEmptying(fx.db, dirsOf(fx));
+  assert.ok(isCleared(fx) && size() > 0);
+  goOnEmptying(fx.db, dirsOf(fx));
+  t.mock.timers.tick(30);
+  assert.ok(size() > 0);
+  reader.db.exec('COMMIT');
+  reader.close();
+  t.mock.timers.tick(5000);
+  assert.equal(size(), 0);
 });

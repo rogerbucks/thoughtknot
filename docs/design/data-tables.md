@@ -323,7 +323,8 @@ Each screen comes to the browser and the Antigravity app together.
   last few orders, so the next page of 200,000 rows takes a thousandth of a second. A question that takes over 5 seconds stops.
 - `src/core-data-empty.mjs` marks all that goes in one transaction, and from then on neither Put back nor Undo brings it back.
   `src/core-data-clean.mjs` then clears the table and its history in short steps, with a pause in between. What is left to do is
-  kept with the vault, so it carries on after a restart. A backup or an export finishes it first.
+  kept with the vault, so it carries on after a restart. A backup or an export finishes it first. The app's own
+  connection does this, also when the call came over one where data tables can't be touched.
 - Whole tables with over 5,000 rows or 1 MB between them go the same way, and their notes go last.
 - A table in which something was removed after the user opened the Bin, or that was put back since, is left for the next time.
 - A damaged table is set aside, so that it holds up no other, and is tried again when the Bin is next emptied.

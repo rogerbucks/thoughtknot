@@ -130,8 +130,10 @@ export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false, reado
 
 /** Managed SQLite3MC connection for a single privacy tier with change watermarks and clean lock/close. */
 export class StudioSqliteDb {
-  constructor({ db, dbPath, privacyTier, subkeys, release = null }) {
+  constructor({ db, dbPath, privacyTier, subkeys, release = null, openedFrom = null }) {
     this.db = db;
+    /** The connection that this one was made beside. It stays when this one closes, and nothing is left out in it. */
+    this.openedFrom = openedFrom;
     this._release = release;
     this.dbPath = path.resolve(dbPath);
     this.privacyTier = privacyTier;
@@ -152,7 +154,7 @@ export class StudioSqliteDb {
     const db = openEncryptedSqlite(this.dbPath, dbKeyHex, { readonly });
     if (!readonly) guardBaselines(db);
     const subkeys = { dbKeyHex, blobKey, blobIdKey, zeroize() {} };
-    return new StudioSqliteDb({ db, dbPath: this.dbPath, privacyTier: this.privacyTier, subkeys });
+    return new StudioSqliteDb({ db, dbPath: this.dbPath, privacyTier: this.privacyTier, subkeys, openedFrom: this });
   }
 
   isOpen() {

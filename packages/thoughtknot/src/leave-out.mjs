@@ -146,6 +146,8 @@ async function onItsOwn({ studioDb, vaultRoot, readonly, prepare }, run) {
   }
 }
 
+const IS_NAME = /^(?:title|name|label)$|(?:_title|_name|Title|Name)$/;
+const QUOTES = ['""', '“”', '‘’', "''"];
 /** The answer to a change, or null when it tells something of what is left out. */
 function checked(answer, { refs, titles, db, said, fromView }) {
   const isSeen = (_key, one) => fromView.has(one);
@@ -153,8 +155,13 @@ function checked(answer, { refs, titles, db, said, fromView }) {
   if (hasPart(answer, isRef, (key, one) => OWN_WORDS.includes(key) || isSeen(key, one))) return null;
   // A title such as "Car" is also in the words of other notes, and then it tells nothing.
   const own = (text) => text.replace(/ → HTTP \d{3}$/, '');
-  const inText = (text) => (title) => own(text).includes(title) && !said.includes(title) && !isTextOf(db, title);
-  if (hasPart(answer, (one) => typeof one === 'string' && titles.some(inText(one)), isSeen)) return null;
+  const isIn = (text, key, { title, isTable }) => {
+    // A table is often called by one everyday word, such as "saved", which the app says too. Then only a name counts.
+    if (!isTable || /\s/.test(title.trim())) return own(text).includes(title);
+    return (text === title && IS_NAME.test(key)) || QUOTES.some(([a, b]) => text.includes(`${a}${title}${b}`));
+  };
+  const inText = (text, key) => (one) => isIn(text, key, one) && !said.includes(one.title) && !isTextOf(db, one.title);
+  if (hasPart(answer, (one, key) => typeof one === 'string' && titles.some(inText(one, key)), isSeen)) return null;
   const find = db.prepare('SELECT properties_json, content_json FROM nodes WHERE id = ?');
   const seen = [];
   const next = asSeen(answer, { get: (id) => (seen.push(find.get(id)), seen.at(-1)) });

@@ -342,12 +342,23 @@ const removeTable =
     removeWaitingFiles(studioDb, dirs);
   };
 
+/**
+ * The connection that clears what is marked. A call that goes without something, such as an assistant's, has one of its own
+ * where that can't be touched, and which closes when the call ends. What the user removed goes in any case.
+ */
+const clearerOf = (studioDb) => {
+  const { openedFrom: main } = studioDb;
+  return main?.isOpen() && !main.db.readonly ? main : studioDb;
+};
+const clear = (how, studioDb, dirs = foldersOf(studioDb)) => {
+  const own = clearerOf(studioDb);
+  how(own, removeTable(own, dirs));
+};
+
 /** Goes on with what an emptying of the Bin marked and didn't finish, such as after a restart. */
-export const goOnEmptying = (studioDb, dirs = foldersOf(studioDb)) =>
-  carryOnEmptying(studioDb, removeTable(studioDb, dirs));
+export const goOnEmptying = (studioDb, dirs) => clear(carryOnEmptying, studioDb, dirs);
 /** Finishes it now. A backup or an export must not hold what the user removed for good. */
-export const endEmptying = (studioDb, dirs = foldersOf(studioDb)) =>
-  finishEmptying(studioDb, removeTable(studioDb, dirs));
+export const endEmptying = (studioDb, dirs) => clear(finishEmptying, studioDb, dirs);
 
 /**
  * Empties the bin of everything that was in it at `asAt`, which comes from the list the user was shown. An item stays if a
@@ -364,10 +375,10 @@ export function emptyBin(studioDb, { asAt, zoneDir, blobsDir }, rawCtx = {}) {
       const items = itemsInBin(db).filter(({ last }) => (last?.rev_id ?? 0) <= asAt);
       return removeItems(db, items, { asAt, blobsDir }, log);
     });
-    clearLog(studioDb.db);
+    clearLog(clearerOf(studioDb).db);
     return result;
   });
-  startEmptying(studioDb, removeTable(studioDb, dirs));
+  clear(startEmptying, studioDb, dirs);
   goOnEmptying(studioDb, dirs);
   const emptying = isEmptying(studioDb.db) ? { emptying: true } : {};
   return { ...out, ...emptying, files_left: removeWaitingFiles(studioDb, dirs) };

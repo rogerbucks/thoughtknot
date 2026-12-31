@@ -525,6 +525,7 @@ test('every tool answers an AI without Finance as if there were no finance recor
 
 const TABLE_WORD = 'wombat';
 const USER = { actorKind: 'human', actorId: 'device-mac' };
+const APP_WORDS = ['Saved', 'saved', 'preview', 'Proposed', 'proposed', 'ok', 'written', 'at', 'version'];
 /** A data table of the user with everything that can hang on it, and one in the Bin. */
 function fillTables(store, { researchDb, researchRepo: repo }) {
   let sent = 0;
@@ -545,6 +546,8 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
   };
   const [kept, binned] = ['one', 'two'].map((name) => make(`Prices ${TABLE_WORD} ${name}`));
   change({ op: 'remove_rows', table: kept, rows: [1] });
+  // Words that the app says itself, and that no note has.
+  for (const title of APP_WORDS) change({ op: 'create_table', as: 't', title, columns: [{ as: 'a', name: 'Item' }] });
   repo.holdPaste({ paste: 'paste-0001', part: 1, rows: [[TABLE_WORD]], parts: 2, about: TABLE_WORD }, USER);
   repo.createEdge({ id: 'to-table', from_id: 'plain', to_id: kept, kind: 'related' }, USER);
   repo.createPlacement({ id: 'in-holder', parent_id: 'holder', child_id: kept, order_idx: 9 }, USER);
@@ -627,7 +630,7 @@ test('every tool answers an assistant as if there were no data tables, and chang
     return { nodes: nodes.filter((n) => n.kind === 'dataset'), datasets, changes, pastes };
   };
   const before = tables();
-  assert.equal(before.nodes.length, 2);
+  assert.equal(before.nodes.length, 2 + APP_WORDS.length);
   const calls = callsFor(ids);
   const answers = await everyAnswer(full, clock, { calls });
   assert.deepEqual(tables(), before, 'a tool changed a data table');

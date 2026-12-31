@@ -358,8 +358,14 @@ export const readRefs = (db, { isByRow }) =>
       .pluck()
       .all(),
   );
+/** The titles of what is left out. `isTable` is for one that only data tables have. */
 export const readTitles = (db) =>
-  db.prepare(`SELECT DISTINCT title FROM main.nodes WHERE id IN (${OUT}) AND title <> ''`).pluck().all();
+  db
+    .prepare(
+      `SELECT title, MIN(LOWER(kind) = 'dataset') AS isTable FROM main.nodes
+       WHERE id IN (${OUT}) AND title <> '' GROUP BY title`,
+    )
+    .all();
 
 /** Whether a text is in a record that this connection can see. */
 export const isTextOf = (db, text) =>
