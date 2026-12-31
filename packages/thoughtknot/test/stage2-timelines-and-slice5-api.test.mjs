@@ -19,6 +19,7 @@ async function startTestServer() {
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
   const accessSecret = 'slice5-test-secret-0123456789';
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot: path.join(dir, 'vault'),
     configDir: path.join(dir, 'config'),
     accessSecret,

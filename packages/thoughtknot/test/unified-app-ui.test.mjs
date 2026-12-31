@@ -364,6 +364,7 @@ test('/studio HTTP route serves unified Stage 2–4 UI and /api/thoughtknot/rpc 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-unified-srv-'));
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
   const { server, accessSecret } = createStudioServer({
+    spaces: null,
     vaultRoot: dir,
     configDir: path.join(dir, '.cfg'),
     autoLockMs: 0,

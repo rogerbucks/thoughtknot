@@ -224,6 +224,11 @@ function httpGet(targetUrl, { ca = null, timeoutMs = 15_000 } = {}) {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
+        const goesTo = res.headers.location ?? '';
+        // The page of a workspace has an address of its own on the same server.
+        if (res.statusCode === 302 && goesTo.startsWith('/s/') && !u.pathname.startsWith('/s/')) {
+          return void resolve(httpGet(new URL(goesTo, u).href, { ca, timeoutMs }));
+        }
         resolve({
           status: res.statusCode || 0,
           headers: res.headers,

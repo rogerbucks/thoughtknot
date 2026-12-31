@@ -29,6 +29,7 @@ async function start(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-media-'));
   const vaultRoot = path.join(dir, 'vault');
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot,
     configDir: path.join(dir, 'config'),
     accessSecret: SECRET,

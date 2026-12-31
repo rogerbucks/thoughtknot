@@ -29,6 +29,7 @@ async function startTestServer() {
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
   const accessSecret = 'tags-focus-secret-0123456789';
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot: path.join(dir, 'vault'),
     configDir: path.join(dir, 'config'),
     accessSecret,
