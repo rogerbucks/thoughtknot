@@ -30,6 +30,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'find',
   },
   {
+    id: 'document',
+    title: 'Read a note as one page',
+    also: 'document page report article contents headings numbers print read',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Document.',
+      'Each group is a heading. With three or more, a list of contents comes first.',
+      'To number the headings, press Layout and look under On the page.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'layout',
     title: 'Change how notes are laid out',
     also: 'layout view grid list map table columns chart arrange look note notes',
@@ -146,11 +158,11 @@ export const HELP_TOPICS = Object.freeze([
   },
   {
     id: 'bigger',
-    title: 'Make the words bigger',
-    also: 'text size font large zoom read see eyes accessibility contrast note notes',
+    title: 'Change the size of words, and the corners',
+    also: 'bigger smaller round square corner look design text size font large zoom read see eyes accessibility contrast note notes',
     steps: [
       'Open Settings, then Appearance.',
-      'Choose a Text size.',
+      'Choose a Text size, and how round the Corners are.',
       'Accessibility view, below it, has stronger colours and bigger buttons.',
     ],
     run: 'app.settings',

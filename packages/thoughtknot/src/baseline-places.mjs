@@ -52,7 +52,10 @@ function isTakenByAssistant(db, id) {
 
 const isGone = (db, row) => !row || (row.deleted_at !== null && !isTakenByAssistant(db, row.id));
 
-const ITEM = ['child_id', 'x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'];
+const ITEM = [
+  ...['child_id', 'x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'],
+  ...['properties_json', 'frozen_snapshot_id'],
+];
 const sameItems = (a, b) =>
   a.length === b.length && a.every((one, i) => ITEM.every((key) => (one[key] ?? null) === (b[i][key] ?? null)));
 
@@ -150,7 +153,8 @@ function saysTheSame(a, b) {
   if (!sameNote(a.node, b.node, true) || !sameItems(placesOf(a), placesOf(b))) return false;
   if (!a.items.every((one, i) => sameNote(one.node, b.items[i].node, true))) return false;
   if (canonicalJson(a.answers) !== canonicalJson(b.answers)) return false;
-  const lines = (one) => canonicalJson((one.strokes ?? []).map(({ stroke_id: id, path_json: path }) => [id, path]));
+  const look = ({ stroke_id: id, path_json: path, color, width }) => [id, path, color ?? null, width ?? null];
+  const lines = (one) => canonicalJson((one.strokes ?? []).map(look));
   return lines(a) === lines(b) && a.items.every((one, i) => lines(one) === lines(b.items[i]));
 }
 

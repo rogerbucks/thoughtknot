@@ -65,7 +65,8 @@ export function slugifyStem(filename) {
 export function atomicWriteBuffer(filePath, buf, mode) {
   ensureDir(path.dirname(filePath), mode === 0o600 ? 0o700 : 0o755);
   const tmp = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
-  fs.writeFileSync(tmp, buf, { mode });
+  // On the disk before it takes the place of the old one, so a power cut can't leave a file that is cut short.
+  fs.writeFileSync(tmp, buf, { mode, flush: true });
   fs.renameSync(tmp, filePath);
 }
 

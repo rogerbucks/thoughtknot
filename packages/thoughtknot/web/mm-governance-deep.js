@@ -613,7 +613,7 @@
         wrap.setAttribute('role', 'region');
         wrap.setAttribute('aria-label', `${gdState.explorerKey} records`);
         wrap.style.cssText =
-          'overflow-x:auto;max-height:380px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
+          'overflow-x:auto;max-height:380px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:calc(10px * var(--tk-corner, 1));';
         const tbl = mk('table', 'mm-table');
         const thead = document.createElement('thead');
         const hr = document.createElement('tr');
@@ -639,7 +639,7 @@
       } else {
         const pre = mk('pre', 'mm-mono', JSON.stringify(val, null, 2).slice(0, 12000));
         pre.style.cssText =
-          'max-height:360px;overflow:auto;background:var(--mm-well);padding:10px;border-radius:10px;margin:0;';
+          'max-height:360px;overflow:auto;background:var(--mm-well);padding:10px;border-radius:calc(10px * var(--tk-corner, 1));margin:0;';
         card.appendChild(pre);
       }
     }

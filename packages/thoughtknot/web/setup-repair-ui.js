@@ -25,7 +25,7 @@
   function renderIssueCard(doc, issue) {
     const card = mk(doc, 'div', 'mm-well');
     card.style.cssText =
-      'padding:10px 12px;border-radius:10px;border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:4px;';
+      'padding:10px 12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:4px;';
     card.appendChild(mk(doc, 'strong', '', issue.title || issue.code));
     card.appendChild(mk(doc, 'p', 'mm-sub', issue.detail || ''));
     if (issue.foundPath) {
@@ -94,7 +94,7 @@
     if (!hostApiAvailable) {
       const note = mk(doc, 'div', 'mm-well');
       note.style.cssText =
-        'padding:10px 12px;border-radius:10px;border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:6px;';
+        'padding:10px 12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:6px;';
       note.appendChild(mk(doc, 'strong', '', 'Run repair on your local ThoughtKnot host'));
       note.appendChild(
         mk(
@@ -112,7 +112,7 @@
       if (status.canMigrate && typeof onMigrate === 'function') {
         const migCard = mk(doc, 'div', 'mm-well');
         migCard.style.cssText =
-          'padding:12px;border-radius:10px;border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
+          'padding:12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
         migCard.appendChild(mk(doc, 'strong', '', '1. Migrate legacy data (recommended)'));
         migCard.appendChild(
           mk(
@@ -145,7 +145,7 @@
       if (typeof onPointFolder === 'function') {
         const ptrCard = mk(doc, 'div', 'mm-well');
         ptrCard.style.cssText =
-          'padding:12px;border-radius:10px;border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
+          'padding:12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
         ptrCard.appendChild(mk(doc, 'strong', '', 'Point to existing folder'));
         ptrCard.appendChild(mk(doc, 'p', 'mm-sub', 'Save an existing vault folder path into thoughtknot.json.'));
         const row = mk(doc, 'div');
@@ -182,7 +182,7 @@
       if (typeof onStartFresh === 'function') {
         const freshCard = mk(doc, 'div', 'mm-well');
         freshCard.style.cssText =
-          'padding:12px;border-radius:10px;border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
+          'padding:12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
         freshCard.appendChild(mk(doc, 'strong', '', 'Start fresh'));
         const lbl = mk(doc, 'label', 'mm-sub');
         lbl.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer;';

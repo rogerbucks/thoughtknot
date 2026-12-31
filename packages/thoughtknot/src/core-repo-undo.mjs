@@ -255,7 +255,7 @@ function act(studioDb, kind, { step, pick = null, seen = null }, rawCtx) {
       if (newest ? newest.rev_id <= reachOf(db) : !last) {
         throw new Refusal('not_found', 'That change is no longer in the change log.');
       }
-      return undoing(() => run(db, ctx, { step, kind, entries, pick, seen }));
+      return undoing(kind, () => run(db, ctx, { step, kind, entries, pick, seen }));
     }).result;
   } catch (err) {
     if (err instanceof Stop) return err.result;

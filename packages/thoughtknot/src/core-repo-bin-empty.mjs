@@ -261,6 +261,17 @@ export function removeWaitingFiles(studioDb, { zoneDir, blobsDir }) {
   }).result;
 }
 
+/**
+ * Has a stored file removed unless something uses it. Called before the file is written, so one that never got its item,
+ * even after a crash, goes the next time that files are removed. Returns what to call once its item is there.
+ */
+export function removeUnlessUsed(studioDb, rel) {
+  const name = nameOf(rel);
+  const change = (names) => studioDb.writeImmediate((db) => keepWaiting(db, names(waiting(db))));
+  change((names) => [...names, name]);
+  return () => void change((names) => names.filter((other) => other !== name));
+}
+
 /** Whether a job that runs by itself would bring back something the user removed for good. */
 function wasEmptied(db, collection, id) {
   return Boolean(

@@ -30,8 +30,8 @@ export function writingAs({ kind, name, why, job }, fn) {
 /** For what the app reads in by itself. Nobody typed it, also when the user started it. An assistant that did is named. */
 export const readingIn = (fn) => (whoWrites().kind === 'assistant' ? fn() : writingAs({ kind: 'tool' }, fn));
 
-/** Runs `fn` as the same writer, who takes a change back or puts it back again. */
-export const undoing = (fn) => calls.run(Object.freeze({ ...whoWrites(), isUndo: true }), fn);
+/** Runs `fn` as the same writer, who takes a change back ('undo') or puts it back again ('redo'). */
+export const undoing = (undoes, fn) => calls.run(Object.freeze({ ...whoWrites(), undoes }), fn);
 
 export const whoWrites = () => calls.getStore() ?? NOT_NAMED;
 

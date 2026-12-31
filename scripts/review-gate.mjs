@@ -38,6 +38,7 @@ export const RISKY = {
     `${SRC}secret-prompt.mjs`,
     `${SRC}blob-store.mjs`,
     `${SRC}stored-files*`,
+    `${SRC}media-files.mjs`,
     // The list of workspaces, their keys and the wall between them (#3553).
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
@@ -93,6 +94,7 @@ export const RISKY = {
     `${WEB}timeline-engine.js`,
     `${WEB}note-column.js`,
     `${WEB}note-export.js`,
+    `${WEB}note-files.js`,
     `${WEB}note-copy.js`,
     `${WEB}note-markdown.js`,
     `${WEB}note-picture.js`,

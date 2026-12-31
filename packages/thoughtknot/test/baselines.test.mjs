@@ -1,6 +1,7 @@
 // proves: baselines
 // What the user stands behind stays as it was until they look again, and so does every place that shows it (#3457).
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -205,6 +206,60 @@ test('an undo of taking the tick off accepts nothing that waited, or came since'
   assert.equal(v.says('plan'), 'plan, Its roses, extra');
   user(() => undoStep(v.db, { step: lastStep(v.db) }, ME));
   assert.deepEqual([v.says('plan'), v.show('plan').is_waiting], ['plan, roses', true]);
+});
+
+test('undo and redo of ticks accept nothing that waits', async (t) => {
+  const v = openVault(t);
+  for (const id of ['plan', 'roses', 'extra']) v.add(id);
+  v.put('plan', 'roses');
+  const both = () => [v.says('plan'), v.show('plan').is_waiting];
+  const add = (child) =>
+    v.tool('thoughtknot_propose_placements', { parent_id: 'plan', placements: [{ child_id: child }] });
+  v.tick('plan');
+  const untick = () => {
+    const { fingerprint } = withFingerprint(v.repo.getNode('plan'));
+    user(() => uncheckItems(v.db, { noteId: 'plan', items: [{ id: 'plan', fingerprint }] }));
+    return lastStep(v.db);
+  };
+  const off = untick();
+  user(() => undoStep(v.db, { step: off }, ME));
+  assert.deepEqual(both(), ['plan, roses', false]);
+  user(() => redoStep(v.db, { step: off }, ME));
+  assert.deepEqual([v.show('plan').baseline_at, v.says('plan')], [null, 'plan, roses'], 'it is off again');
+  await v.change('roses', { title: 'Its roses' });
+  user(() => undoStep(v.db, { step: off }, ME));
+  assert.deepEqual(both(), ['plan, roses', true], 'and what came while it was off waits');
+
+  v.type('plan', 'My plan');
+  v.tick('plan');
+  const second = lastStep(v.db);
+  assert.deepEqual(both(), ['My plan, Its roses', false]);
+  await add('extra');
+  user(() => undoStep(v.db, { step: second }, ME));
+  assert.deepEqual(both(), ['My plan, Its roses', true], 'what the user typed counts, and the new item waits');
+  user(() => redoStep(v.db, { step: second }, ME));
+  assert.deepEqual(both(), ['My plan, Its roses', true]);
+});
+
+test('a stroke that came while the tick was off waits, and a frozen place says that only the look is newer', async (t) => {
+  const v = openVault(t);
+  v.add('sketch', { role: 'element', kind: 'ink', content_json: {} });
+  for (const id of ['plan', 'roses']) v.add(id);
+  v.put('plan', 'roses');
+  user(() => v.repo.createInkStrokes([stroke('one')]));
+  v.tick('sketch');
+  const { fingerprint } = withFingerprint(v.repo.getNode('sketch'));
+  user(() => uncheckItems(v.db, { noteId: 'sketch', items: [{ id: 'sketch', fingerprint }] }));
+  const off = lastStep(v.db);
+  await v.ask('POST', '/ink-strokes', { strokes: [stroke('two')] });
+  assert.equal(v.db.db.prepare('SELECT COUNT(*) FROM ink_strokes').pluck().get(), 2);
+  user(() => undoStep(v.db, { step: off }, ME));
+  assert.deepEqual([v.show('sketch').strokes?.length, v.show('sketch').is_waiting], [1, true]);
+
+  const { kept } = user(() => freezePlace(v.db, 'plan', ME));
+  assert.equal(v.show('plan', kept).is_newer, false);
+  user(() => updatePlacement(v.db, 'p-plan-roses', 1, { properties_json: { size: 'big' } }));
+  assert.equal(v.show('plan', kept).is_newer, true);
 });
 
 test('an item is held again after the note that it is in was ticked again', async (t) => {
@@ -454,7 +509,7 @@ test('what the app reads in by itself is not what the user typed, also when they
 
 test('the app says who writes: the user in the browser, and nobody for a feed or the inbox', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-base-web-'));
-  const secret = 'made-up-secret-0123456789';
+  const secret = crypto.randomUUID();
   const paths = { vaultRoot: path.join(dir, 'vault'), configDir: path.join(dir, 'config') };
   const app = createStudioServer({ ...paths, accessSecret: secret, researchKeyHex: KEY, dbPollMs: 0 });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));

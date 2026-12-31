@@ -1098,7 +1098,7 @@ test('each route is open or closed to assistants by choice', () => {
   const found = [...new Set([...words].map((m) => m[1] ?? m[2]))];
   assert.ok(found.length > 20);
   // Let assistants in through OPEN_TO_ASSISTANTS once that is safe. Otherwise add the route here.
-  const closed = ['api', 'bin', 'checks', 'groups', 'reminders', 'drafts', 'typing-key', 'tables', 'places'];
+  const closed = ['api', 'bin', 'checks', 'groups', 'reminders', 'drafts', 'typing-key', 'tables', 'files', 'places'];
   assert.deepEqual(
     found.filter((word) => OPEN_TO_ASSISTANTS.has(word) === closed.includes(word)),
     [],

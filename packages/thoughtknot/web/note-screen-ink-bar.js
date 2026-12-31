@@ -5,17 +5,18 @@ import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
 import { inColour, ownColour } from './ink-pens.js';
 import { inkStyleButton } from './note-pens.js';
+import { addingButtons, countOf, joinButton, moreButton } from './note-ink-join.js';
+import { splitFirst } from './note-ink-split.js';
 import { tidyFirst } from './note-tidy.js';
 import { openFull } from './note-screen-ink-full.js';
 import {
-  changeEach,
   letGoOfInk,
   linesOn,
   pickInk,
   pickedLines,
   remove,
   rowOf,
-  save,
+  saveEach,
   whenSaved,
 } from './note-screen-ink-pick.js';
 import { plainWords } from './note-words.js';
@@ -23,10 +24,7 @@ import { plainWords } from './note-words.js';
 const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 const recolor = (ctx, name) =>
-  whenSaved(ctx, () => {
-    const lines = changeEach(ctx, inColour(INK_COLORS[name]));
-    return save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines }, `The drawing is ${name} now.`);
-  });
+  whenSaved(ctx, () => saveEach(ctx, inColour(INK_COLORS[name]), `The drawing is ${name} now.`));
 
 /** The buttons for a selected drawing. */
 export function inkButtons(ctx) {
@@ -38,17 +36,29 @@ export function inkButtons(ctx) {
     const done = () => ((ink.isRubbing = false), ctx.drawMarks());
     return [say, barButton(doc, { key: 'ink-rubbed', label: 'Done', text: 'Done', run: done })];
   }
+  if (ink.isAdding) return addingButtons(ctx);
   const now = colorOf(pickedLines(ctx).map(({ id }) => ownColour(rowOf(local, id))));
   const dots = inkDots(doc, { now, run: (name) => void recolor(ctx, name) });
   const rub = () => ((ink.isRubbing = true), ctx.drawMarks());
+  const isMany = ink.also.length > 0;
+  // What is about the lines of one drawing waits until there is one.
+  const own = isMany
+    ? [joinButton(ctx)]
+    : [
+        tidyFirst(ctx, openFull),
+        splitFirst(ctx, openFull),
+        barButton(doc, { key: 'ink-rub', label: 'Erase part of it', iconName: 'rub', run: rub }),
+        barButton(doc, { key: 'ink-full', label: 'Full view', iconName: 'open', run: () => void openFull(ctx) }),
+        ...linkButton(ctx, 'ink-link', () => copyLink(ctx, local.activeContainerId, ink.picked)),
+      ];
+  const gone = isMany ? 'Delete the drawings' : 'Delete the drawing';
   return [
+    ...(isMany ? [countOf(ctx)] : []),
     ...dots,
     inkStyleButton(ctx, 'ink-style'),
-    tidyFirst(ctx, openFull),
-    barButton(doc, { key: 'ink-rub', label: 'Erase part of it', iconName: 'rub', run: rub }),
-    barButton(doc, { key: 'ink-full', label: 'Full view', iconName: 'open', run: () => void openFull(ctx) }),
-    ...linkButton(ctx, 'ink-link', () => copyLink(ctx, local.activeContainerId, ink.picked)),
-    barButton(doc, { key: 'ink-delete', label: 'Delete the drawing', iconName: 'bin', run: () => remove(ctx) }),
+    ...own,
+    moreButton(ctx),
+    barButton(doc, { key: 'ink-delete', label: gone, iconName: 'bin', run: () => remove(ctx) }),
     barButton(doc, {
       key: 'ink-close',
       label: 'Unselect',
