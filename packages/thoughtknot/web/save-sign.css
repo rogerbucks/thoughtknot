@@ -1,0 +1,74 @@
+/* The sign beside the title that says whether everything is saved (#3497). */
+.tk-save {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.tk-save-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tk-muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tk-save-sign:hover {
+  background: var(--tk-well);
+}
+
+.tk-save-sign:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-save-sign svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tk-save-sign[data-state='offline'],
+.tk-save-sign[data-state='failed'] {
+  color: var(--tk-ink);
+  font-weight: 650;
+}
+
+.tk-save-sign[data-state='offline'] svg {
+  stroke: var(--tk-warn);
+}
+
+.tk-save-sign[data-state='failed'] svg {
+  stroke: var(--tk-risk);
+}
+
+.tk-save-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On a phone the title needs the room, so only the mark stays while all is well. Its name is still spoken. */
+@container note-screen (max-width: 700px) {
+  .tk-save-sign:is([data-state='saved'], [data-state='saving']) .tk-save-word {
+    display: none;
+  }
+}

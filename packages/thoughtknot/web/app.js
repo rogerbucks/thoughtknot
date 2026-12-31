@@ -1759,6 +1759,7 @@ el.authForm.onsubmit = async (ev) => {
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     await api('/api/host/vault/lock', { method: 'POST' });
+    stage2Workspace?.forgetKey('private');
     setStatus('Private vault locked (key and in-memory search index cleared).');
     await loadZone();
     return;

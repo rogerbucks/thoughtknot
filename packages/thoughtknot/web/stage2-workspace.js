@@ -355,6 +355,8 @@ export function createStage2Workspace({
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
     render: () => renderStage(ctx),
     inner: () => ctx,
+    /** For a vault that was just locked: its key must not stay in memory. */
+    forgetKey: (zone) => ctx.kept.forget(zone),
     /** A long note is drawn in several steps. */
     isDrawn: () => !local.renderer?._queue.length,
     setDetails: (open) => ctx.setDetails(open),

@@ -2090,3 +2090,9 @@
     justify-content: space-between;
   }
 }
+
+/* Why something is not saved, when only the user can settle it (#3497). */
+.tk-note-why {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
