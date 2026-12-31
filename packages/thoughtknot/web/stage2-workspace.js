@@ -52,6 +52,7 @@ import {
   renderFocusSection,
   renderTimelineSection,
   runSlash,
+  searchAll,
 } from './stage2-workspace-actions.js';
 import {
   buildQuickLookSummary,
@@ -323,6 +324,7 @@ export function createStage2Workspace({
     openNote: (id, { back = false } = {}) => openNote(ctx, id, back),
     backTo: () => backTo(ctx),
     saveTitle: (id, title) => saveTitle(ctx, id, title),
+    searchAll: (words) => searchAll(ctx, words),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
     onFilterByTag: (tag) => (
       (local.focusFilter = {

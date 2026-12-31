@@ -73,6 +73,14 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
   });
 }
 
+/** Puts words in the search of all notes, which keeps its other settings. */
+export function searchAll(ctx, q) {
+  if (!q.trim()) return;
+  ctx.local.searchParams = normalizeSearchParams({ ...ctx.local.searchParams, q });
+  ctx.local.searchQuery = q;
+  ctx.renderStage();
+}
+
 export function renderFocusSection(ctx) {
   const { doc, ui, local, renderStage } = ctx;
   if (ctx.onAreaChange) {
