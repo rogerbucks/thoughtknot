@@ -1,6 +1,6 @@
 // Putting items inside another note, and taking them up a level (#3369). A move takes the old place away and makes a new
 // one, so the item itself never changes. Each is one entry in the change log, and either all of it is saved or none.
-import { detectPlacementCycle } from './core-constraints.mjs';
+import { MAP_FIELDS, detectPlacementCycle } from './core-constraints.mjs';
 import { changeDrawing } from './core-repo-drawings.mjs';
 import { asShown, change, isNote, joinedTo, keptOf, nodeRow, readPlaces } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
@@ -292,7 +292,6 @@ export function arrangeItems(repo, input, rawCtx) {
 }
 
 /** What a size may change, and on a map the place too. Null is back to an automatic one. */
-const MAP_FIELDS = Object.freeze({ x: [0, 1e6], y: [0, 1e6], w: [1, 1e4], h: [1, 1e4] });
 const SIZE_FIELDS = new Set(['col_span', 'row_span', 'properties_json', ...Object.keys(MAP_FIELDS)]);
 
 const isOnMap = (patch) =>
@@ -301,7 +300,15 @@ const isOnMap = (patch) =>
     return n === null || (Number.isFinite(n) && n >= least && n <= most);
   });
 
-function readSize(patch) {
+/** The map sends every item that has to stay where it shows. One that is too far out must not stop the others. */
+function pulledIn(patch) {
+  if (!isPlainObject(patch)) return patch;
+  const far = ['x', 'y'].filter((key) => Number.isFinite(patch[key]) && patch[key] > MAP_FIELDS[key][1]);
+  return { ...patch, ...Object.fromEntries(far.map((key) => [key, MAP_FIELDS[key][1]])) };
+}
+
+function readSize(sent) {
+  const patch = pulledIn(sent);
   const { col_span: across = 1, row_span: down = 1, properties_json: props = {} } = patch ?? {};
   const isSpan = (n) => Number.isInteger(n) && n >= 1 && n <= 12;
   const isValid = isPlainObject(patch) && Object.keys(patch).every((key) => SIZE_FIELDS.has(key));
