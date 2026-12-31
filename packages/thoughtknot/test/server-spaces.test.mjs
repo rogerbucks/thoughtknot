@@ -487,6 +487,14 @@ test('private notes that are missing or from another workspace are not opened, a
   fs.copyFileSync(a.files.private, b.files.private);
   fs.copyFileSync(key(a), key(b));
   await isShut(b);
+
+  const firstRoot = path.join(on.home, 'vault');
+  fs.mkdirSync(path.join(firstRoot, 'private'), { recursive: true });
+  fs.copyFileSync(a.files.private, path.join(firstRoot, 'private.sqlite'));
+  fs.copyFileSync(key(a), path.join(firstRoot, 'private', '.vault-key.json'));
+  const own = await on.page(on.first);
+  const unlock = () => own.at('/api/host/vault/unlock', { method: 'POST', body: { passphrase: PASSPHRASE } });
+  await isShut({ ...own, unlock, read: () => own.at('/api/core/private/nodes') });
   fs.rmSync(a.files.private);
   await isShut(a);
   assert.equal(fs.existsSync(a.files.private), false);
@@ -496,7 +504,8 @@ test('files in a new workspace are encrypted, and no tool answers with words of 
   const { app, page } = await start(t);
   const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
   const b = await page(createSpace({ ...app, name: 'Client B', kind: 'client' }).code);
-  const { id } = (await a.write('Secret mangoalpha')).json.node;
+  // A search says its own word back, so what must not be in an answer is another word of the same note.
+  const { id } = (await a.write('Secret mangoalpha pearbravo')).json.node;
   const body = { title: 'Page mangoalpha', url: 'https://example.com/mangoalpha', text: 'Words mangoalpha' };
   const kept = await a.at('/api/zones/research/references/capture', { method: 'POST', body });
   assert.equal(kept.status, 201, kept.text);
@@ -515,10 +524,23 @@ test('files in a new workspace are encrypted, and no tool answers with words of 
   for (const file of files.filter((one) => fs.statSync(one).isFile())) {
     assert.equal(fs.readFileSync(file).includes('mangoalpha'), false, file);
   }
-  const args = { id, note: id, query: 'mango', collection: 'items', where: [], path: `/api/core/research/nodes/${id}` };
+  const args = {
+    id,
+    note: id,
+    query: 'mangoalpha',
+    where: [],
+    path: `/nodes/${id}`,
+  };
   for (const name of NEW_SPACE_TOOLS) {
-    const { text } = await b.tool(name, args);
-    assert.doesNotMatch(text, /mangoalpha/, name);
+    for (const more of [{}, { collection: 'items' }, { query: 'kind:note limit:20', grammar: 'kv_v1' }]) {
+      const { text } = await b.tool(name, { ...args, ...more });
+      assert.doesNotMatch(text, /pearbravo/, name);
+    }
+  }
+  for (const name of ['search', 'core_request', 'core_query']) {
+    const query = name === 'core_query' ? 'kind:note limit:20' : args.query;
+    const { text } = await a.tool(`thoughtknot_${name}`, { ...args, query, grammar: 'kv_v1' });
+    assert.match(text, /pearbravo/, `the same call in its own workspace finds it: ${name}`);
   }
 });
 
@@ -546,19 +568,35 @@ test('no address of the core API answers with words of another workspace, or cha
   const { app, page, first } = await start(t);
   const a = await page(first);
   const b = await page(createSpace({ ...app, name: 'Client B', kind: 'client' }).code);
-  const { node } = (await a.write('Secret mangoalpha')).json;
+  const { node } = (await a.write('Secret mangoalpha pearbravo')).json;
   const { id } = node;
   const before = (await a.at(`/api/core/research/nodes/${id}`)).text;
   const routes = coreRoutes(id);
   assert.ok(routes.length > 40, `only ${routes.length} addresses found`);
-  const body = { id, node_id: id, target_id: id, src_id: id, dst_id: id, ids: [id], q: 'mango', query: 'mango' };
+  const body = {
+    id,
+    node_id: id,
+    target_id: id,
+    src_id: id,
+    dst_id: id,
+    ids: [id],
+    q: 'mangoalpha',
+    query: 'mangoalpha',
+  };
   Object.assign(body, { table: 'nodes', expected_rev: node.rev, title: 'Changed by B' });
+  const urlOf = (route) => `/api/core/research${route}`;
+  const asked = `?id=${id}&q=mangoalpha&node_id=${id}`;
+  const own = await Promise.all(routes.map((route) => a.at(urlOf(route) + asked)));
+  assert.ok(own.filter(({ text }) => text.includes('pearbravo')).length > 3, 'the same calls find it in its own');
+  let answered = 0;
   for (const route of routes) {
     for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
-      const url = `/api/core/research${route}${method === 'GET' ? `?id=${id}&q=mango&node_id=${id}` : ''}`;
+      const url = urlOf(route) + (method === 'GET' ? asked : '');
       const res = await b.at(url, method === 'GET' ? {} : { method, body });
-      assert.doesNotMatch(res.text, /mangoalpha/, `${method} ${route}`);
+      assert.doesNotMatch(res.text, /pearbravo/, `${method} ${route}`);
+      if (res.status < 300) answered += 1;
     }
   }
+  assert.ok(answered > 20, `only ${answered} calls got as far as an answer`);
   assert.equal((await a.at(`/api/core/research/nodes/${id}`)).text, before);
 });

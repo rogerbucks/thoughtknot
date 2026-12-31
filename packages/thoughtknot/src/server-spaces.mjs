@@ -280,6 +280,14 @@ export class SpaceBundles {
     }
   }
 
+  /** Private notes with the code of another workspace came here by a mixed-up copy. Those from before have no code. */
+  checkFirstPrivate() {
+    const code = this.first.coordinator.privateDb.meta()[CODE_KEY];
+    if (code && code !== this.firstCode) {
+      throw needsRepair('private', 'These are the private notes of another workspace.');
+    }
+  }
+
   /** Locks the private notes of every workspace but the one with this store. */
   lockOthers(store) {
     for (const { store: other } of [this.first, ...[...this.open.values()].map((bundle) => bundle.parts)]) {

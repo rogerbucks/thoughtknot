@@ -153,7 +153,7 @@ function createServerStores({
   appSettings,
   autoLockMs,
   fetchImpl,
-  onOpening,
+  privateHooks,
 }) {
   const coordinator = new StudioSqliteCoordinator({
     vaultRoot: resolvedVaultRoot,
@@ -170,7 +170,7 @@ function createServerStores({
     coordinator.researchDb && !httpSqlCipher
       ? new SqliteVaultStore(resolvedVaultRoot, { coordinator, autoLockMs })
       : new VaultStore(resolvedVaultRoot, { autoLockMs, keepIndexOpen: true });
-  wirePrivateSqliteLifecycle(store, coordinator, { onOpening });
+  wirePrivateSqliteLifecycle(store, coordinator, privateHooks);
   return { coordinator, store, sqlcipherAdapter: sqlcipher || httpSqlCipher || coordinator.missionAdapter || null };
 }
 
@@ -210,7 +210,10 @@ export function createStudioServer({
     appSettings,
     autoLockMs,
     fetchImpl,
-    onOpening: () => deps.spaces?.lockOthers(store),
+    privateHooks: {
+      onOpening: () => deps.spaces?.lockOthers(store),
+      onOpened: () => deps.spaces?.checkFirstPrivate(),
+    },
   });
   const runtime = serverRuntime();
   const problems = createProblemLog({ configDir: appSettings.configDir, runtime });
