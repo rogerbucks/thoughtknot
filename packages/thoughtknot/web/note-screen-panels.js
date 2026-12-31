@@ -11,6 +11,7 @@ import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
+import { commentsRow } from './note-screen-comments.js';
 import { groupRow } from './note-screen-group.js';
 import { linkRow } from './note-link.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -188,6 +189,8 @@ export function renderMoreTop(ctx, body, view) {
     spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
     magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
     allMiniRows(ctx, body, { note: activeNode, run });
+    const remarks = commentsRow(ctx, activeNode, 'note-comments');
+    if (remarks) body.appendChild(menuRow(doc, remarks));
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
@@ -217,6 +220,9 @@ export function renderMoreTop(ctx, body, view) {
     removeRows(ctx, body, { node: activeNode, place, from: placedIn, target: 'note', run });
   }
   body.appendChild(menuHeading(doc, 'Everything else'));
+  body.appendChild(
+    menuRow(doc, { key: 'more-to-do', label: 'Still to do', hint: 'in all notes', run: () => ctx.openToDos() }),
+  );
   body.appendChild(menuRow(doc, { key: 'more-loose', label: 'Not in any note', run: () => ctx.openList('loose') }));
   body.appendChild(menuRow(doc, { key: 'more-bin', label: 'Bin', run: () => ctx.openList('bin') }));
   body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
@@ -258,6 +264,8 @@ export function renderItemPanel(
     const hint = 'then press others';
     body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
   }
+  const remarks = commentsRow(ctx, node, 'item-comments');
+  if (remarks) body.appendChild(menuRow(doc, remarks));
   marksRow(ctx, body, node, 'item-marks');
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));

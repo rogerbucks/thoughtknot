@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -422,6 +423,43 @@ test('/mcp/external enforces auth, Origin, methods, scoping, batch/body bounds, 
     await new Promise((resolve) => srv.server.close(resolve));
     dirs.cleanup();
   }
+});
+
+test('a token that is taken back stops at once, and another program can not bring it back', async (t) => {
+  const dirs = makeTempDirs('tk-ext-back-');
+  const accessSecret = 'host-secret-value-12345';
+  const options = { vaultRoot: dirs.vaultRoot, configDir: dirs.configDir, accessSecret, researchKeyHex: TEST_KEY };
+  const srv = createStudioServer({ ...options, dbPollMs: 0 });
+  t.after(async () => {
+    await new Promise((done) => srv.server.close(done));
+    dirs.cleanup();
+  });
+  await new Promise((done) => srv.server.listen(0, '127.0.0.1', done));
+  const mine = new ExternalMcpTokenStore({ configDir: dirs.configDir });
+  const send = (token, whenHalf) =>
+    new Promise((resolve, reject) => {
+      const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const at = { host: '127.0.0.1', port: srv.server.address().port, path: '/mcp/external', method: 'POST', headers };
+      const req = http.request(at, (res) => res.resume().on('end', () => resolve(res.statusCode)));
+      req.on('error', reject);
+      req.write('[{"jsonrpc":"2.0","id":1,');
+      setTimeout(() => {
+        whenHalf();
+        req.end('"method":"tools/list"}]');
+      }, 150);
+    });
+
+  const one = mine.mintToken({ clientId: 'one', topics: ['topic-a'] });
+  assert.equal(await send(one.token, () => {}), 200);
+  assert.equal(await send(one.token, () => mine.revokeToken(one.record.id)), 401);
+
+  // The last use is not written again within a minute, so a write by the server can't undo one by the command line.
+  const two = mine.mintToken({ clientId: 'two', topics: ['topic-a'] });
+  const file = path.join(dirs.configDir, EXTERNAL_TOKENS_FILENAME);
+  assert.ok(mine.verifyToken(two.token));
+  const before = fs.statSync(file).ino;
+  assert.ok(mine.verifyToken(two.token));
+  assert.equal(fs.statSync(file).ino, before);
 });
 
 test('host-only /api/host/external-tokens routes require session + CSRF and manage lifecycle', async () => {

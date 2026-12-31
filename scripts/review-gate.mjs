@@ -37,6 +37,9 @@ export const RISKY = {
     `${SRC}secret-prompt.mjs`,
     `${SRC}blob-store.mjs`,
     `${SRC}stored-files*`,
+    // The list of workspaces, their keys and the wall between them (#3553).
+    `${SRC}space-*`,
+    `${SRC}spaces.mjs`,
     `${SRC}app-settings.mjs`,
     `${SRC}tls-setup.mjs`,
   ],
