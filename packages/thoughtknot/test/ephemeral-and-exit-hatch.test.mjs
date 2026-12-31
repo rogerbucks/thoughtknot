@@ -81,6 +81,30 @@ test('Ephemeral Surface 3-tier protection runs fixed-point BFS Strong promotion,
     assert.equal(repo.getNode('ephem-med').expires_at, null);
     assert.equal(repo.getNode('ephem-weak'), null);
     assert.equal(repo.getNode('ephem-weak', { includeDeleted: true }).deleted_at, DAY31);
+
+    // The history holds everything the sweep did, with what was there before.
+    const last = (id) =>
+      studioDb.db.prepare('SELECT * FROM revisions WHERE record_id = ? ORDER BY rev_id DESC LIMIT 1').get(id);
+    const paused = last('ephem-med');
+    assert.deepEqual([paused.actor_kind, paused.record_rev], ['system', repo.getNode('ephem-med').rev]);
+    assert.deepEqual(
+      JSON.parse(paused.diff_json).map((d) => [d.path, d.after]),
+      [
+        ['/bin_state', 'paused_linked'],
+        ['/expires_at', null],
+      ],
+    );
+    const view = { target_container_id: 'saved-root', persistence: 'ephemeral' };
+    const old = repo.createViewOverride({ ...view, id: 'view-old', owner_id: 'one' }, { now: DAY0 });
+    closeEphemeralSurface(studioDb, { table: 'view_overrides', id: old.id, now: DAY0 });
+    const pinned = { ...view, id: 'view-pinned', owner_id: 'two', deltas_json: { pinned: true } };
+    repo.createViewOverride(pinned, { now: DAY0 });
+    const again = sweepEphemeralSurfaces(studioDb, { now: DAY31 });
+    assert.deepEqual(
+      [again.prunedOverrides, again.promotedOverrides.map((o) => o.id)],
+      [['view-old'], ['view-pinned']],
+    );
+    assert.deepEqual([last('view-old').op, last('view-pinned').op], ['delete', 'update']);
   } finally {
     studioDb.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -154,6 +178,24 @@ test('Canonical Interchange Bundle achieves dbA -> bundle -> dbB exact hash pari
     fs.writeFileSync(at, JSON.stringify({ ...older, bundle_sha256: sha256Canonical(older) }));
     importCanonicalBundle(bundleBDir, dbB, { blobStore: blobsB });
     assert.equal(dbB.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 2);
+
+    // A column name becomes part of a statement, so an unknown one is refused, also when the sums are right.
+    const refused = (table, change, message) => {
+      const bad = path.join(dir, `bundle-bad-${table}`);
+      fs.cpSync(bundleADir, bad, { recursive: true });
+      const file = path.join(bad, 'tables', `${table}.jsonl`);
+      const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map(JSON.parse);
+      fs.writeFileSync(file, `${rows.map((row) => JSON.stringify(change(row))).join('\n')}\n`);
+      const { bundle_sha256: _old, ...sums } = JSON.parse(fs.readFileSync(path.join(bad, 'manifest.json'), 'utf8'));
+      sums.table_hashes[table] = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+      const signed = { ...sums, bundle_sha256: sha256Canonical(sums) };
+      fs.writeFileSync(path.join(bad, 'manifest.json'), JSON.stringify(signed));
+      assert.throws(() => importCanonicalBundle(bad, dbB, { blobStore: blobsB }), message);
+      assert.equal(dbB.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 2);
+    };
+    refused('nodes', (row) => ({ ...row, 'title) --': 1 }), /Unexpected column "title\) --"/);
+    const columns = [{ col: 'c_1, c_2', header: 'Place', type: 'TEXT' }];
+    refused('datasets', (row) => ({ ...row, columns_json: JSON.stringify(columns) }), /Unexpected column name/);
 
     // Tampered table file is rejected fail-closed.
     fs.appendFileSync(path.join(bundleADir, 'tables', 'nodes.jsonl'), '\n');

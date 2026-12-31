@@ -1,0 +1,337 @@
+---
+title: 'Data: tables in a container or a note, and how they are changed'
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Not built. The design passed its adversarial review
+issue: '#3542, #3541, #3459, #3457, #3521, #3349'
+scope: the two kinds of table, sets of linked tables, using them elsewhere, the requests that change them, history and storage
+---
+
+# Data: tables in a container or a note
+
+A container or a note can hold tables and the links between them. The rest of the app reads that set as a data source, or
+shows it inside a note. For when it ships, see the [roadmap](roadmap.md).
+
+## Decisions
+
+| Decision | By |
+|---|---|
+| A container can hold tables and the relationships between them, as a data source or embedded. So can a note | Roger |
+| The user can easily make new tables, and so can an assistant | Roger |
+| Tables, columns and rows are added and removed by requests that the app carries out, and each one is in History | Roger |
+| The database part gets its own adversarial review, on the design and on the built change | Roger |
+| An assistant never sends a database command | Claude, as a safety rule |
+| Everything marked _Proposed_ below | Claude. Roger tries it in 🟠 TEST |
+
+## Two kinds of table _(Proposed)_
+
+| | Note table | Data table |
+|---|---|---|
+| A row is | A note, with its own links, files and comments | Plain values |
+| Good for | Suppliers, jobs, decisions, risks | Prices, bank lines, readings, lookup lists |
+| Stored as | Notes in a note with the Table layout (#3346) | A table of its own in the same vault |
+
+These names are for this page. On screen both are a **table**.
+
+- **The app picks, not the user and not an assistant.** Add, Table makes a note table, as in #3541. A paste or import of more
+  than 1,000 rows makes a data table. The same goes for a table that an assistant makes.
+- **Both have the same actions on a row and the same kinds of column**, links to another table included.
+- Comment or Attach on a plain row gives that row a note, in the same step of Undo. **The values stay in the row**, and the
+  note reads them from there. Removing the row takes its note to the Bin, and both come back together. Emptying only the note
+  from the Bin leaves the row as it is.
+- **A note table that grows past 1,000 rows keeps working.** It offers the change once.
+- **Changing over** a whole table says first what would be left out, such as comments. Links from other tables are changed to
+  the new rows in the same step. It is one step of Undo. A data table of more than 1,000 rows can't become notes.
+
+## A set of tables
+
+- The set is whatever tables are placed in the container or note. There is no separate schema to set up or name.
+- One table can be placed in several sets. It is one table, not copies. **Take out of this note** and **Delete everywhere**
+  stay two different actions, as they are for notes.
+- Two tables in one set can have the same name. The screen then shows a number after one of them. That number is only a
+  label in that place, and no name is changed.
+- A table is only linked to, placed in, shown in or read by something in the same vault. There can be several vaults, and
+  nothing here counts on there being one. When the user tries to link across two, the app says why it can't.
+- Where a table is shown without the ones it links to, linked names still show and open.
+
+### Links between tables _(Proposed)_
+
+- A link is a column of the kind **Row from another table**, such as Supplier in Prices. It holds the row's id and shows its
+  name, so renaming a supplier changes nothing in Prices.
+- Each table has one column that names its rows. It is the first one until the user picks another.
+- Typing in a link cell searches the other table, and offers "Add Acme" when there is none. When two rows are called Acme,
+  both are offered with what tells them apart.
+- **Allow several** makes a third table with two link columns, without the user seeing it. It belongs to the table with that
+  column, and goes to the Bin and comes back with it. The same pair can't be in it twice, also after Put back.
+- Making a text column a link matches names first, and shows how many match, how many don't and how many are unclear. The
+  other way writes the names as text. Both are in History cell by cell. **Undoing either one also converts the cells that were filled
+  since**, and logs them, so a row number never shows as a value.
+- A link cell holds the table and the row, so it never points into another table.
+- Both kinds of table can link to both kinds. On a note, the link is a field of the same kind.
+- The Map layout draws its lines from the link columns, so it can't disagree with the data. Links may go in a circle.
+- Removing a row that others use says how many first. The cell then reads "Acme (in the Bin)", and is right again when the
+  row is put back. Nothing else is ever removed along with it.
+
+## Pasting and importing _(Proposed)_
+
+- The table is made at once. One line says what was understood, with one way to fix it: "First row used as headings. Dates
+  read as day/month. 4 values don't fit. **Change** · **Undo**".
+- Dates and numbers are read by the user's region (#3465). It asks only when a value can be read in two ways and nothing in
+  the column settles it.
+- A value that fits is stored without a region: plain digits, and dates as `2026-04-03`. So it reads the same everywhere.
+- Gaps are shown: "12 empty cells came from merged cells. **Fill down**". Where the clipboard doesn't tell, it only says that
+  there are gaps.
+- The pasted text is kept until the user closes that line, so **Change** reads it again from the start.
+- A misfit is marked, and is never read as a number later without asking. Changing a text column to numbers or dates asks how
+  to read them, and is in History cell by cell.
+- Codes with a zero in front stay text. One odd value doesn't turn a column of numbers into text.
+- A value that doesn't fit is kept as it was typed. A total says how many values it left out.
+- When it looks like a table that is there, adding to that one is offered first.
+- **A large paste arrives in parts, and shows only when all of it is in.** Until then it waits in a holding place. If it stops
+  halfway, the user is asked to carry on or to drop it. Nothing of it counts in any total before that.
+
+## Requests
+
+Everything that changes a table is one of these. The screen, an import and an assistant all use the same list.
+
+| Request | Goes back by |
+|---|---|
+| `create_table` | Moving the table to the Bin |
+| `add_column`, `remove_column`, `put_back_column` | Hiding or showing the column |
+| `change_column` | The earlier value of each setting that changed: name, kind, place, and each choice by itself |
+| `add_rows`, `remove_rows`, `put_back_rows` | Hiding or showing those rows |
+| `change_rows` | The earlier value of each cell that changed |
+| `note_for_row` | Taking the note off the row |
+
+Removing a whole table uses the same Bin as any note.
+
+- **All or nothing.** Everything in one call is saved, or none of it, and it is one step of Undo.
+- **Sent twice counts once.** Each call has a `request_id`, which counts for that caller only. A repeat changes nothing, also
+  when that change was undone since. It gets the counts and row numbers again, never values, and only for what the caller can
+  read now. The same id with other content is refused.
+- A later request in one call can use a table or column that an earlier one makes, by a short name given in the call.
+- Rows show in the order they were added, until the user sorts them.
+- **Removing hides.** The Bin lists "3 rows from Suppliers" and "Column Cost from Prices", each with **Put back**. Emptying it
+  says what still uses them.
+- **Changing a column's kind changes no value**, except to or from a link, and from text that has to be read in a region's way.
+  One that doesn't fit is kept and shown as text, as fields do.
+- When the name of a new column is taken by one that shows, the user is asked, and an assistant gets that column back.
+- `add_rows` can name a column that has to be unique, such as a code. A row that is there already is then reported, not added
+  again.
+
+### Several at once
+
+This is the rule of #3521, for cells.
+
+| What happens | Result |
+|---|---|
+| Different cells, also of one row | Both are saved |
+| The same cell, by the user and an assistant | The user's value stands, whichever came first. The assistant's is in History as a clash |
+| The same cell, by two assistants | The first one stands until the user picks. The second is in History as a clash |
+| The same cell, by the user on two devices | The screen asks which to use |
+
+- Each changed cell says which value it started from. That is checked inside the transaction, against the vault.
+- A clash never stops the rest of the call. The answer lists each one with the value that is there.
+- **The settings of a column follow the same four rules**, each setting and each choice by itself. So two who each add a
+  choice both keep it.
+- Each cell names its column by id and by the version of its kind. When that column can't be used any more, or its kind
+  changed, the call is refused and says which one it named.
+- **Removing says what it read.** An assistant can't remove a row or column that the user changed since. The answer lists it,
+  and the rest is removed.
+- **Typing in a row that was just removed loses nothing.** The screen keeps the words and offers **Put back**. An assistant's
+  words for it are a clash.
+- When the vault is busy, the answer is "Busy, try again", which is safe because of the `request_id`.
+
+### Undo
+
+- Undo changes only what that request changed. What someone changed since is found cell by cell.
+- **When others built on it, the user is asked**, with the count: "60 cells you filled in go too." An assistant is refused.
+  That goes for a table, column or rows that were added, and for cells.
+- A row or column remembers which change removed it. Undoing another change never brings it back. Undoing a Put back restores
+  that earlier mark, so the removal can be undone after it.
+- An edit to a row that is in the Bin now is left out of the undo, and the count says so. The same goes for a column. An
+  earlier name that is taken now gets a number.
+- Undo knows only `batch` entries of drawings today. It learns these in step 1.
+- When part of a change can't go back, because it was emptied from the Bin, Undo does the rest and says so.
+
+### Assistants
+
+- An assistant can send every request in the list, through one tool. It names tables and columns, and the app checks each
+  request and does the work.
+- **The tool waits until baselines (#3457) cover data tables.** What an assistant changes is then new until the user keeps it,
+  and other notes and totals use the last kept values, and say so.
+- The table says so where it happens: "Research assistant changed 400 rows. **Look** · **Keep all** · **Undo**", with a mark on
+  each row that is not only a colour. It also says "2 not changed, because you had edited them".
+- In an hour, one connection can remove 100 rows and 3 columns and blank 1,000 cells at most. The app counts this itself, so
+  naming another job doesn't start it again. Only the user puts removed things back.
+- Its name, reason and job are in each entry, as #3457 says.
+
+#### What an assistant never learns
+
+- **A table that it can't read does not exist for it.** It gets the same "not found" as for a wrong id, with no name and no
+  count. The one exception is the line "Something is hidden here" in a text (#3459).
+- **What it may see is worked out first.** Filters, sorting, groups, totals, counts, labels of links and formulas then run on
+  only that. A link to a row that is hidden, removed or never there looks the same each time.
+- It never sees removed rows or columns, in the table, in Undo or in any history. The log routes give an assistant nothing
+  about data tables. One reader made for them comes with the tool.
+- That goes for every answer: a taken name, a refused column, a repeated `request_id`, a similar table that is suggested. At
+  a limit it only hears "Limit reached".
+- Every route for data tables refuses an assistant from the first day. So does every older route and tool that could rename,
+  change or remove a note of kind `dataset`. The tool opens them one at a time, each with a test.
+- Restricted outside assistants get no access to data tables.
+- Row numbers have gaps, so it can tell that something was removed, but not what. This is accepted.
+
+## Using a set elsewhere
+
+| Use | What it does |
+|---|---|
+| Embedded | The stored line of #3459, `[Shown here: table](tk:note/ID?as=table)`, with the table's own id |
+| Data source | Any layout, chart or calculation reads rows from it, in the way #3349 describes |
+
+- There is one way to read: a request with columns, filters, sort, groups, totals and a page. It is checked against the
+  table's own columns and is never database code.
+- Values are compared and added with the same code as fields, with exact decimals. The database's own number conversion is
+  never used, because it reads `1,234.50` as 1.
+- A place Follows or is Frozen by the rule in #3457.
+
+## History
+
+- **One request is one line**, such as "Added 4,120 rows to Prices", with who, when, why and the job. It opens the cells a
+  page at a time.
+- The change log (`revisions`) gets a small `batch` entry with the counts. What changed goes in a table of its own,
+  `data_changes`, in parts of 1 MB at most. So Undo, tidying and lists never load the cells.
+
+| Every change is made of | What is kept |
+|---|---|
+| Rows shown, rows hidden | The row numbers that really changed, as ranges, and what had hidden them before |
+| Cells | Before and after |
+| Columns | Before and after of each setting |
+| Note of a row | Before and after |
+| Clashes | The value that was not used, marked so. Going back skips it |
+
+- Rows that were added need no copy of their values. **Any earlier state is worked out from now, going back.** Undo,
+  baselines and "What's changed since" all use that one piece of code.
+- Going back through a very long history shows its progress. A checkpoint is kept for every 50 MB of changes. It holds
+  values, so it goes with the table and is cleaned when the Bin is emptied.
+- Tidying never joins or drops these entries.
+- **Emptying the Bin is where history ends for what was emptied.** The values go from the table and from `data_changes`,
+  clashes included. What was removed after the user opened the Bin stays.
+- **What a Frozen place or a baseline still shows is kept** when the Bin is emptied, and the Bin says how many. This is the rule
+  that notes have today.
+- A baseline of a data table is a point in its history with a fingerprint. An assistant that reads one doesn't get rows or
+  columns that were removed since.
+
+## How a data table is stored _(Proposed)_
+
+The engine has a start on this, never used by a screen: a `datasets` list, and a real table named `ds_…` for each one.
+
+- The table is a note of kind `dataset`, so its name, place, Bin, privacy and links work as for any note. Its row in
+  `datasets` holds the columns. Its rows are in its `ds_…` table.
+- **A database update is needed.** It only adds: `next_row_id` and `next_col` on `datasets`, the `data_changes` table, and a
+  holding place for large pastes. An older app can still open the vault, but no longer exports or imports it, so it can't
+  lose what it doesn't know. The upgrade makes its usual copy first.
+- `data_changes` and the holding place belong to their row in `datasets` and go with it (`ON DELETE CASCADE`). So an older app
+  that empties the Bin leaves nothing behind.
+- **Numbers are never used again**, for rows and for columns. The two counters only go up, and are exported.
+  They start above the highest number in the table and in its history.
+- **One function makes every table and column name for a command**, and accepts only `ds_…` and `c_1`, `c_2` and so on. It is
+  used on every read, write and import. What anyone types is only ever a value. Import also checks the column names of every
+  other table in the file.
+- Each row has a `rev`, `note_id`, and `hidden_by`, the change that removed it. Columns have the same mark in `columns_json`.
+- There is an index on the rows that show and on each link column, and `data_changes` has one by table.
+- Every value is stored as text: exact digits, a plain date, or as typed when it doesn't fit. Empty text and no value are
+  different.
+- **Columns are never dropped.** Dropping one locks the vault for seconds. Emptying first marks all
+  that goes, in one transaction, and from then on it can't come back. Then it blanks the values, the name and the choices, and
+  cleans `data_changes`, in small steps that carry on after a restart. Each step wipes what it frees, as emptying does today.
+  A backup or export finishes this first.
+- `note_id` never stops an older app from emptying that note.
+- `ds_…` tables from before are rebuilt in this form, each in one transaction and before anything is read from or written to it. The same
+  happens to those in an older export.
+- A new table, its note and its place are one transaction.
+
+### Export and import
+
+- Written, checked and read line by line, because the log can be larger than memory.
+- Rows go with their `rev` and `hidden_by`, columns keep their own numbers, and empty text stays apart from no value.
+- A spreadsheet export marks text that starts with `=`, `+`, `-` or `@` as text, headings too. The full export doesn't.
+
+### Limits
+
+| What | Limit |
+|---|---|
+| Cells in a table | 5 million: 200,000 rows of 25 columns |
+| Rows in a table | 200,000, with those in the Bin. Emptied ones don't count |
+| Size of a table | 100 MB, so that a paste or its Undo never locks the vault for long |
+| Columns | 128 that show, and 500 ever made |
+| One cell | 10,000 characters |
+| One call | 5,000 rows and 2 MB. A larger paste goes through the holding place |
+| Data tables in a vault | 500 |
+| Made by one connection in a day | 10 tables and 50,000 rows |
+
+At a limit, the app tells the user what fits before anything is saved, and never cuts a value short. When rows in the Bin are
+what fills it: "20,000 removed rows still count. **Remove them for good** to make room." That is for this table only, and asks first.
+
+Reading goes on from the last row that was seen, not by counting from the start. A read that takes over five seconds stops and
+says so.
+
+## On a phone, and read aloud
+
+- A phone shows the name and two columns. A row opens as a list of its values.
+- Headings, and the place in the table such as "row 40 of 4,120", are read aloud. It works at 200% text size.
+
+## Order of work
+
+| Step | What | Seen by the user |
+|---|---|---|
+| 1 | The database update, the requests, history, Undo, and export and import | No |
+| 2 | The Bin for rows and columns, reading with filters and totals, and the routes, closed to assistants | No |
+| 3 | A data table on screen, in a note and in a container, with paste and import, and a row that becomes a note | Yes |
+| 4 | Link columns, and the Map of a set | Yes |
+| 5 | As a source for layouts and embeds, with baselines, Follows and Frozen | Yes |
+| 6 | The assistant's tool, after its privacy review | Yes |
+| 7 | Changing over a whole table | Yes |
+
+Each screen comes to the browser and the Antigravity app together.
+
+### Notes for the build
+
+From the reviewers, for the step that each belongs to.
+
+- `note_for_row` twice at once gives the second caller the note that is there.
+- A repeated `request_id` also says which cells clashed.
+- An assistant that removes what another assistant changed is told so.
+- A unique column is checked by `change_rows` and `put_back_rows` too.
+- Removing rows with notes, or changing over a table, is one entry for all those notes. A table in the Bin takes the notes of
+  its rows along. When a note is also shown elsewhere, the app says so first.
+- What the user saw in the Bin is compared with the last time a row was hidden, not with an earlier mark.
+- When a column goes or changes kind while someone types in it, the words stay on the screen.
+- **Change** after a paste keeps, or asks about, cells that were edited since. The kept pasted text is cleaned when the Bin is
+  emptied or rows are removed for good.
+- Changing over also changes links in rows and notes that are in the Bin.
+- Step 5 raises the oldest app that can open the vault, because an older one doesn't know what a Frozen place still needs.
+
+## Reviews
+
+Separate reviewers try to break the database part twice: the design before the code is written, and the built change before
+it merges. They cover database design, data safety, privacy and security, history and undo, several people and assistants at
+once, speed and size, and everyday use. Serious findings are fixed and checked again. This is on top of the review of the
+ship.
+
+## Done when
+
+- The user makes a data table from a paste of 10,000 rows, and one Undo takes it back.
+- A paste that stops halfway leaves nothing in the table, and a call that is sent twice counts once.
+- A removed row or column comes back with its values, also after other changes and from the Bin.
+- Every request shows in History with who and when, and an earlier state can be worked out exactly.
+- Two changes at the same time never lose either, and the user's value stands.
+- Undo by one never takes the work of another without asking.
+- Export and import give back the same rows, removed ones and history included, also with a log larger than memory.
+- An older app opens the upgraded vault, and refuses to export it.
+- Tests show that a private or removed table, row or column never reaches an assistant, by name, count, filter, link, history
+  or refusal.
+- A made-up import file with a false column name is refused.
+- Emptying the Bin leaves none of the removed values in the vault, except what a Frozen place or a baseline still shows, and never locks it for more than half a second.
+- The same with an older app that empties the Bin of the upgraded vault.
+- An amount or date pasted in German or Australian style gives the same total everywhere.
+- A table made with Add and one made from a paste can both link to another table.
+- Each screen works on a phone, at 200% text size and with a screen reader.
+- A table of 100,000 rows of 10 columns opens in under one second.
