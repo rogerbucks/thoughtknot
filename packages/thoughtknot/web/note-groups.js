@@ -1,7 +1,7 @@
 // Items of a note under headings, by the values of a field (#3346): which groups there are, and what is in each.
 
 import { compareNumbers } from './exact-decimals.js';
-import { NAME, CHECKED, PARTS, keyFor } from './note-rules.js';
+import { NAME, CHECKED, keyFor, partsOf } from './note-rules.js';
 import { dateOf } from './field-values.js';
 import { inWords, rawOf } from './note-fields-data.js';
 import { extractNodeTags } from './tags-ui.js';
@@ -45,8 +45,8 @@ const MOST_VALUES = 8;
 const BANDS = 5;
 
 export const partsFor = (field) => {
-  if (field.kind === 'date') return [[null, words('monthYear')], ...PARTS.date];
-  return field.kind === 'text' ? [[null, words('all')], ...PARTS.text] : [];
+  if (field.kind === 'date') return [[null, words('monthYear')], ...partsOf('date')];
+  return field.kind === 'text' ? [[null, words('all')], ...partsOf('text')] : [];
 };
 
 /** A round step that makes about five bands of a range: 1, 2 or 5 with noughts. */

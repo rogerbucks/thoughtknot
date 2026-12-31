@@ -123,6 +123,13 @@ export function computeFieldDiffs(before, after, fields = null) {
   return diffs;
 }
 
+/** The text of a column that holds JSON. */
+export function toJsonStr(val, fallback = '{}') {
+  if (val === undefined) return fallback;
+  if (val === null) return null;
+  return typeof val === 'string' ? val : canonicalJson(val);
+}
+
 /** Applies (or reverses) field diffs deterministically onto a copy of a record object. */
 export function applyFieldDiffs(record, diffs, { reverse = false } = {}) {
   const out = { ...(record || {}) };

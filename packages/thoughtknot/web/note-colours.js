@@ -6,14 +6,19 @@ import { coloursOf, itemsIn } from './note-options.js';
 import { CHECKED, NAME, kindOf, needs, ruleWords, shadesOf, testOf } from './note-rules.js';
 import { mk } from './note-screen-menus.js';
 import { showLooks } from './note-theme.js';
+import { wordsFor } from './words.js';
 
-/** Each colour with its name and its mark. */
-export const COLOURS = Object.freeze({
-  red: ['Red', '▲'],
-  yellow: ['Yellow', '◆'],
-  green: ['Green', '●'],
-  blue: ['Blue', '■'],
+const say = wordsFor('noteColours', {
+  red: 'Red',
+  yellow: 'Yellow',
+  green: 'Green',
+  blue: 'Blue',
+  marked: '{colour}: {rule}',
 });
+
+/** Each colour with its mark. */
+export const COLOURS = Object.freeze({ red: '▲', yellow: '◆', green: '●', blue: '■' });
+export const colourName = (colour) => say(colour);
 
 /** What a rule can colour, besides the field: the words it looks for are only there in a rule about words. */
 export const canMarkWords = (rule) =>
@@ -40,9 +45,8 @@ export function hitsFor(ctx, id) {
 }
 
 function markOf(doc, { rule }) {
-  const [name, sign] = COLOURS[rule.colour];
-  const mark = mk(doc, 'span', 'tk-r-mark', sign);
-  const words = `${name}: ${ruleWords(rule)}`;
+  const mark = mk(doc, 'span', 'tk-r-mark', COLOURS[rule.colour]);
+  const words = say('marked', { colour: say(rule.colour), rule: ruleWords(rule) });
   mark.dataset.rule = rule.colour;
   mark.title = words;
   mark.setAttribute('role', 'img');
