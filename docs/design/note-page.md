@@ -15,22 +15,22 @@ put to him in full, or came later. Nothing here changes a stored note.
 
 ## Decisions
 
-| Decision                                                                                          | By                              |
-| ------------------------------------------------------------------------------------------------- | ------------------------------- |
-| A drawing is part of a note, one more kind of media, and not a layer of its own                   | Roger                           |
-| A note can hold anything, from one line to a whole plan, and any media can go in it | Roger, on Claude's proposal |
-| The **note** is the main idea, not a page. A page is only one way to show it | Roger |
-| **Canvas** and **Document** are two views of the same note. Changing the view changes nothing stored      | Roger, on Claude's proposal     |
-| Text is treated as copy in some views, with its own size and wrapping, and as a graphic in others | Roger                           |
-| Two kinds of text, **Writing** and **Lettering**, with one button to swap them                    | Roger, on Claude's proposal     |
-| Themes set the look of each role, pens and sizes included, and any property can be overridden     | Roger                           |
-| Lines, arrows, pens, formats and shapes can move, and link with animations                        | Roger                           |
-| Movement comes in two kinds: a **moving style** and an **animation** | Roger, on Claude's proposal |
-| A blank note is ready to type in, at page width. The same words also show on an endless canvas | Roger |
-| To-dos and comments go inside a note, to mark what to think through or fix | Roger |
-| A note opens in the view that was used last | Roger, on Claude's proposal |
-| Right-to-left and top-to-bottom writing are both in the plan. Top-to-bottom English is for later | Roger |
-| Anything in a note can be sized and turned, notes inside it too | Roger |
+| Decision                                                                                             | By                          |
+| ---------------------------------------------------------------------------------------------------- | --------------------------- |
+| A drawing is part of a note, one more kind of media, and not a layer of its own                      | Roger                       |
+| A note can hold anything, from one line to a whole plan, and any media can go in it                  | Roger, on Claude's proposal |
+| The **note** is the main idea, not a page. A page is only one way to show it                         | Roger                       |
+| **Canvas** and **Document** are two views of the same note. Changing the view changes nothing stored | Roger, on Claude's proposal |
+| Text is treated as copy in some views, with its own size and wrapping, and as a graphic in others    | Roger                       |
+| Two kinds of text, **Writing** and **Lettering**, with one button to swap them                       | Roger, on Claude's proposal |
+| Themes set the look of each role, pens and sizes included, and any property can be overridden        | Roger                       |
+| Lines, arrows, pens, formats and shapes can move, and link with animations                           | Roger                       |
+| Movement comes in two kinds: a **moving style** and an **animation**                                 | Roger, on Claude's proposal |
+| A blank note is ready to type in, at page width. The same words also show on an endless canvas       | Roger                       |
+| To-dos and comments go inside a note, to mark what to think through or fix                           | Roger                       |
+| A note opens in the view that was used last                                                          | Roger, on Claude's proposal |
+| Right-to-left and top-to-bottom writing are both in the plan. Top-to-bottom English is for later     | Roger                       |
+| Anything in a note can be sized and turned, notes inside it too                                      | Roger                       |
 
 ## What a note is
 
@@ -41,10 +41,10 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - **It can hold other notes.** The same note can be shown in several places. It is one note, not copies, so a change shows
   everywhere.
 
-| Where a note shows  | How it looks                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| In a list of notes  | One line                                                                                 |
-| Inside another note | One line, a card with its first lines, or all of it. Opening it goes into the note itself |
+| Where a note shows  | How it looks                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| In a list of notes  | One line                                                                                              |
+| Inside another note | One line, a card with its first lines, or all of it. Opening it goes into the note itself             |
 | Opened              | List, Document or Canvas, beside the note's other layouts (Board, Calendar, Table and so on in #3337) |
 
 - A note opens in the view that was used last. A new note opens as a Document.
@@ -63,11 +63,11 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 
 ## Canvas and Document
 
-|                 | Canvas                           | Document                                    |
-| --------------- | -------------------------------- | ------------------------------------------- |
-| Place           | Anywhere on the canvas           | One after another, in reading order         |
-| Moving          | Drag, with magnets               | Earlier and Later                           |
-| Getting closer  | Zoom, which magnifies everything | Reading size, which changes only Writing    |
+|                | Canvas                           | Document                                 |
+| -------------- | -------------------------------- | ---------------------------------------- |
+| Place          | Anywhere on the canvas           | One after another, in reading order      |
+| Moving         | Drag, with magnets               | Earlier and Later                        |
+| Getting closer | Zoom, which magnifies everything | Reading size, which changes only Writing |
 
 - **List** shows each object as one line, in the same order.
 - Every object has a place in the **reading order**. Until the user sets it, it is worked out from the canvas: top to
@@ -102,10 +102,10 @@ Roger asked to put a view, a table and the like inside the text. The details are
   list, and Enter picks. Add does the same.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
   belongs to the place, and the values to the original.
-- **Live** to start with. A change made in it changes the original, and every other place that shows it. **Freeze a copy**
-  keeps it as it is, with its date. **Live** brings it back up to date.
-- **Stored as one short line** in the Markdown, which points to the original by its id. Where it is not supported, that
-  line stays as readable text.
+- **Live** to start with. A change made in it changes the original, and every other place that shows it. A place can
+  also keep a copy as it was on a date, and go back to following. The words for that are being decided in #3457.
+- **Stored as one short line** in the Markdown, a paragraph of its own: `[Shown here: table](tk:note/ID?as=table)`. Its
+  words are always the same for a view. Where it is not supported, that line stays as readable text.
 - **Exported** as a plain table, a picture or a link.
 - **No loops.** A note that would show itself shows one line that opens it.
 - If the original is deleted, its place says so and offers to bring it back.
@@ -116,20 +116,24 @@ This is a rule, not a proposal.
 
 - Private (Tier 1) content never reaches an assistant or a cloud tool through an embed. It sees only that something is
   hidden, without a title, a kind or a count.
-- A frozen copy is as private as its original, and stays so if the original is deleted or made less private.
+- A copy kept that way is as private as its original, and stays so if the original is deleted or made less private.
+- To an assistant that can't read the original, the line is `[Something is hidden here](tk:hidden)`. The same goes for
+  every such copy, and for an original that was deleted. An assistant can't save text with that line in it.
+- An answer to an assistant never holds what an embed shows, also when it may read the original. It asks for that note
+  itself.
 - A saved filter shows an assistant only what that assistant may already see.
 - The stored line has an id and a view in it, and never a title or a value.
 - A test for each of these passes before embeds ship.
 
 ## To-dos and comments
 
-|                      | To-do                                         | Comment                                     |
-| -------------------- | --------------------------------------------- | ------------------------------------------- |
-| What it is           | A line of the note that can be ticked         | A remark about words or an object           |
-| How to add one       | `[] ` or `/todo` at the start of a line, or the button | Pick words or an object, then Comment |
-| Where it is kept     | In the words, as `- [ ]`                      | Beside the note, never in its words         |
-| Where it shows       | In its place, and in one **Still to do** list | As a pin, and in the side panel             |
-| How it ends          | Ticked                                        | Resolved. It can be opened again            |
+|                  | To-do                                                  | Comment                               |
+| ---------------- | ------------------------------------------------------ | ------------------------------------- |
+| What it is       | A line of the note that can be ticked                  | A remark about words or an object     |
+| How to add one   | `[] ` or `/todo` at the start of a line, or the button | Pick words or an object, then Comment |
+| Where it is kept | In the words, as `- [ ]`                               | Beside the note, never in its words   |
+| Where it shows   | In its place, and in one **Still to do** list          | As a pin, and in the side panel       |
+| How it ends      | Ticked                                                 | Resolved. It can be opened again      |
 
 - A comment can also be a to-do. That is how to mark "think this through" on words without changing them.
 - The app already draws `- [ ]` as a box that cannot be ticked, and already has a comments type. Both are built on, not
@@ -143,13 +147,14 @@ This is a rule, not a proposal.
   record from a to-do and links the two. From then on the record holds whether it is done, and the box in the note shows
   that. So one thing is never open in one place and done in another.
 
-### What takes the check off a note _(Proposed)_
+### To-dos and comments in a checked note _(Proposed)_
 
-| Change                                | By the user      | By an assistant            |
-| ------------------------------------- | ---------------- | -------------------------- |
-| Comment, reply or resolve             | Check stays      | Check stays. Marked as theirs |
-| Tick or untick a to-do                | Check stays      | Becomes a proposal         |
-| Add, reword or remove a to-do         | As for any words | As for any words           |
+How a note is checked or locked, and the words for it, are being decided in #3457. These hold whichever way that goes:
+
+- A comment, reply or resolve never counts as a change to the note. One by an assistant is marked as theirs.
+- The user's own tick changes nothing about the check.
+- An assistant's tick, also by finishing the linked record, counts as a change that the user has not seen yet.
+- Adding, rewording or removing a to-do counts as any change of words.
 
 ## Which way it reads
 
@@ -165,12 +170,12 @@ This is a rule, not a proposal.
 
 ## Size, turn and flip
 
-| Change       | One object                                            | A note inside a note                                    |
-| ------------ | ----------------------------------------------------- | ------------------------------------------------------- |
-| Drag a corner | Pictures and Lettering scale. Writing wraps          | **Rearranges it**: the box changes and what is in it wraps |
-|              |                                                       | **Scales it all**: everything in it grows together       |
-| Turn         | Any angle, with a small pull at 0, 90, 180 and 270. Shift goes in steps of 15 | As one. What is in it keeps its own angles |
-| Flip         | Drawings, photos and videos. Labels move but their words are never mirrored | No |
+| Change        | One object                                                                    | A note inside a note                                       |
+| ------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Drag a corner | Pictures and Lettering scale. Writing wraps                                   | **Rearranges it**: the box changes and what is in it wraps |
+|               |                                                                               | **Scales it all**: everything in it grows together         |
+| Turn          | Any angle, with a small pull at 0, 90, 180 and 270. Shift goes in steps of 15 | As one. What is in it keeps its own angles                 |
+| Flip          | Drawings, photos and videos. Labels move but their words are never mirrored   | No                                                         |
 
 - Several things turn as one, around the middle of them all.
 - Writing stays upright. It is swapped to Lettering to turn it.
@@ -181,13 +186,13 @@ This is a rule, not a proposal.
 
 ## Writing and Lettering
 
-|                      | Writing (copy)                    | Lettering (graphic)                                   |
-| -------------------- | --------------------------------- | ----------------------------------------------------- |
-| Dragging its corner  | Makes the box wider. Words wrap   | Makes the words bigger                                |
-| Line breaks          | Fit the space                     | Stay where the user put them                          |
-| In Document          | The reading size, full width      | Its own look, upright. It shrinks if it would not fit |
-| Size comes from      | Its role: Heading, Body, Caption  | Its own size                                          |
-| Turning              | No                                | Yes, on Canvas                                        |
+|                     | Writing (copy)                   | Lettering (graphic)                                   |
+| ------------------- | -------------------------------- | ----------------------------------------------------- |
+| Dragging its corner | Makes the box wider. Words wrap  | Makes the words bigger                                |
+| Line breaks         | Fit the space                    | Stay where the user put them                          |
+| In Document         | The reading size, full width     | Its own look, upright. It shrinks if it would not fit |
+| Size comes from     | Its role: Heading, Body, Caption | Its own size                                          |
+| Turning             | No                               | Yes, on Canvas                                        |
 
 1. The words are stored apart from their look. Each view lays out the same words.
 2. Lettering is real text: it can be searched, copied, edited and read aloud. It is never stored as a picture.
@@ -215,14 +220,21 @@ last one that says something wins:
 - Every theme meets 4.5:1 for words and 3:1 for lines, in light and dark. Colour is never the only sign of a meaning.
 - Chalkboard (#3190) becomes one of these themes.
 
+**Where it is kept.** A note's theme and role changes are with its other options (`theme` and `roles`). The style of an
+item is with its place in the note (`properties_json.style`), beside its size, so the same item can look different in
+another note. None of it is in the note itself, so it doesn't count as a change to the note. No database update is needed.
+
+**First version.** Plain, Chalkboard, Notebook, Blueprint and Lively. They set headings, words and boxes. The roles for
+pens, captions and Lettering come with those parts.
+
 ## Movement
 
-|               | Moving style                                     | Animation                                            |
-| ------------- | ------------------------------------------------ | ---------------------------------------------------- |
-| What it is    | Part of the look, like colour or width           | An event with a start and an end                     |
-| When it runs  | All the time, in a loop                          | At its moment on the timeline                        |
-| Set in        | The style panel, a pen or a theme                | The timeline                                         |
-| Rules         | This page                                        | [ink-effects.md](ink-effects.md), #3402              |
+|              | Moving style                           | Animation                               |
+| ------------ | -------------------------------------- | --------------------------------------- |
+| What it is   | Part of the look, like colour or width | An event with a start and an end        |
+| When it runs | All the time, in a loop                | At its moment on the timeline           |
+| Set in       | The style panel, a pen or a theme      | The timeline                            |
+| Rules        | This page                              | [ink-effects.md](ink-effects.md), #3402 |
 
 - **Lines:** _Flow_ runs the dashes along the line, _Arrows_ sends arrowheads along it, _Wobble_ looks redrawn by hand,
   and _Pulse_ fades in and out.
@@ -238,17 +250,16 @@ last one that says something wins:
 
 Each part is its own issue, reaches TEST first, and lands in the Antigravity app and the browser app together.
 
-| Ship | Parts                                                                                                                  |
-| ---- | ---------------------------------------------------------------------------------------------------------------------- |
-| 2    | Search in a note (#3437)                                                                                               |
+| Ship | Parts                                                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 2    | Search in a note (#3437)                                                                                                             |
 | 3    | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document, pens, roles and themes (#3380, part 5) |
-| 4    | Placing things between paragraphs (#3459), footnotes and merged cells (#3456), size, turn and flip (#3455)              |
-| 5    | Moving styles, and their link to the timeline (#3402)                                                                  |
-| 6    | Top to bottom (#3454)                                                                                                  |
+| 4    | Placing things between paragraphs (#3459), footnotes and merged cells (#3456), size, turn and flip (#3455)                           |
+| 5    | Moving styles, and their link to the timeline (#3402)                                                                                |
+| 6    | Top to bottom (#3454)                                                                                                                |
 
 ## Still to settle
 
-- Where the note's theme, role changes, reading order and hand-made changes are stored. Only one open pull request at a
+- Where the reading order is stored. Only one open pull request at a
   time may add a database update.
 - What an older version of the app shows for a drawing that has a place in the note.
-- Which themes ship first, and which part of #3380 has to come before them.

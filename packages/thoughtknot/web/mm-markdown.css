@@ -97,7 +97,7 @@ html[data-theme='dark'] {
 .tk-md-ul,
 .tk-md-ol {
   margin: 0.45em 0;
-  padding-left: 1.35em;
+  padding-inline-start: 1.35em;
 }
 
 .tk-md-ul li,
@@ -105,9 +105,26 @@ html[data-theme='dark'] {
   margin: 0.18em 0;
 }
 
+/* A list or a table starts at the side of its first words. Each item in it is still read in its own direction (#3454). */
+.tk-md-ul li,
+.tk-md-ol li,
+.tk-md-task > span,
+.tk-md-table th,
+.tk-md-table td {
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
+
+/* Code and links keep their own order in a line that is read from the right. */
+.tk-md-inline-code,
+.tk-md-link {
+  unicode-bidi: isolate;
+}
+
 .tk-md-task {
   list-style: none;
-  margin-left: -1.1em;
+  margin-inline-start: -1.1em;
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -127,9 +144,10 @@ html[data-theme='dark'] {
 .tk-md-quote {
   margin: 0.6em 0;
   padding: 6px 10px;
-  border-left: 3px solid var(--tk-brand);
+  border-inline-start: 3px solid var(--tk-brand);
   background: var(--tk-well);
-  border-radius: 0 6px 6px 0;
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
   color: var(--tk-ink);
 }
 
@@ -175,7 +193,6 @@ html[data-theme='dark'] {
 }
 
 .tk-md-table th {
-  text-align: left;
   font-size: 11px;
   font-weight: 700;
   color: var(--tk-muted);

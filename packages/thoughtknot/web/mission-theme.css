@@ -320,3 +320,93 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* The themes that a note can have (#3380). How they are used is in `note-theme.css`. */
+.tk-note-screen {
+  --look-pink: light-dark(#a3264f, #f9b4cf);
+  --look-yellow: light-dark(#7a4f00, #f7e08a);
+  --look-green: light-dark(#28602e, #a8e6b4);
+  --look-blue: light-dark(#1f5290, #a5d8f7);
+  --look-violet: light-dark(#6d28d9, #d8c2ff);
+}
+
+.look-chalk {
+  color-scheme: dark;
+  --tk-base: #25402f;
+  --tk-card: #1d3527;
+  --tk-well: #2b4a37;
+  --tk-border: #5b7a66;
+  --tk-line: #a9bfae;
+  --tk-ink: #f4f6ef;
+  --tk-muted: #c3d3c6;
+  --tk-brand: #f7e08a;
+  --tk-on-brand: #1d3527;
+  --tk-sys: #8fe3d3;
+  --tk-ok: #a8e6b4;
+  --tk-warn: #fbd38d;
+  --tk-risk: #ffb3bd;
+  --tk-note-bg: #3a4a2a;
+  --tk-note-border: #d9b93b;
+  --tk-on-risk: #1d3527;
+  --tk-tok-kw: #bfdbfe;
+  --tk-tok-str: #a7f3d0;
+  --tk-tok-num: #fed7aa;
+  --tk-tok-cm: #cbd5e1;
+  --tk-tok-fn: #e9d5ff;
+  --tk-tok-op: #e2e8f0;
+  --tk-tok-attr: #fecdd3;
+}
+
+.look-notebook {
+  color-scheme: light;
+  --tk-base: #f6ecd9;
+  --tk-card: #fffaf0;
+  --tk-well: #efe2c8;
+  --tk-border: #cdb893;
+  --tk-line: #7a6242;
+  --tk-ink: #3b2a1a;
+  --tk-muted: #6b5540;
+  --tk-brand: #8a3b12;
+  --tk-on-brand: #ffffff;
+  --tk-sys: #0b5f58;
+  --tk-ok: #0a5f45;
+  --tk-warn: #8a4306;
+  --tk-risk: #a31233;
+  --tk-note-bg: #fff3cf;
+  --tk-note-border: #a8730a;
+  --tk-on-risk: #fffaf0;
+  --tk-tok-kw: #1d4ed8;
+  --tk-tok-str: #065f46;
+  --tk-tok-num: #9a3412;
+  --tk-tok-cm: #475569;
+  --tk-tok-fn: #6d28d9;
+  --tk-tok-op: #334155;
+  --tk-tok-attr: #9f1239;
+}
+
+.look-blueprint {
+  color-scheme: dark;
+  --tk-base: #123a6b;
+  --tk-card: #0f3060;
+  --tk-well: #1a4a85;
+  --tk-border: #5f8fc9;
+  --tk-line: #a7c6ea;
+  --tk-ink: #ffffff;
+  --tk-muted: #c4dcf7;
+  --tk-brand: #9be1ff;
+  --tk-on-brand: #0f3060;
+  --tk-sys: #8ff0e0;
+  --tk-ok: #b2f2c0;
+  --tk-warn: #ffe08a;
+  --tk-risk: #ffc2cc;
+  --tk-note-bg: #24456b;
+  --tk-note-border: #ffd866;
+  --tk-on-risk: #0f3060;
+  --tk-tok-kw: #bfdbfe;
+  --tk-tok-str: #a7f3d0;
+  --tk-tok-num: #fed7aa;
+  --tk-tok-cm: #cbd5e1;
+  --tk-tok-fn: #e9d5ff;
+  --tk-tok-op: #e2e8f0;
+  --tk-tok-attr: #fecdd3;
+}

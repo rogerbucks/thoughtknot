@@ -162,6 +162,7 @@ const PARTS = [
   [/^title$|^name$/, 'Title', true],
   [/\.(?:text|body|summary|description|why|blocks|markdown|content)\b/, 'Words', true],
   [/^(?:x|y|col|order_idx|tab_order)$/, 'Place', false],
+  [/^properties_json\.style\b|^deltas_json\.(?:theme|roles)\b/, 'Style', false],
   [/^(?:w|h|col_span|row_span)$|^properties_json\.look\b/, 'Size', false],
 ];
 const lastName = (part) => part.split('.').at(-1).replaceAll('_', ' ');
