@@ -9,7 +9,7 @@ export const HEIGHT = Object.freeze({ least: 60, most: 4000 });
 /** From what width a note is narrow or middling, in its own pixels. A note inside another goes by its own width. */
 const NARROW = 560;
 const MIDDLE = 900;
-/** How much more room it takes to go back up, or a scroll bar that comes and goes would keep changing the sizes. */
+/** A little more room than before is not enough to go back up, or a scroll bar that comes and goes would keep changing it. */
 const SLACK = 24;
 /** The least that shrinking to fit makes of an item. Below that nobody can read it, so it scrolls as well. */
 const LEAST = 0.3;
@@ -17,8 +17,10 @@ const { max, min, round } = Math;
 
 const looks = new WeakMap();
 const fitted = new WeakMap();
+const rooms = new WeakMap();
 const opened = new Set();
 const scrolled = new Map();
+const unhidden = new Set();
 let watcher = null;
 
 const isHeight = (h) => Number.isFinite(h) && h > 0;
@@ -39,7 +41,7 @@ const parse = (raw) => {
 /** The size of a place, without anything that can't be read. `across` is null for one that keeps its older size. */
 export function lookOf(place) {
   const { look } = parse(place?.properties_json);
-  const { across, height, over, narrow } = look && typeof look === 'object' ? look : {};
+  const { across, height, over, narrow, mini } = look && typeof look === 'object' ? look : {};
   const span = max(1, Number(place?.col_span) || 1);
   // Something that knows quarters only, such as an older app, can have changed the width since.
   const isIts = partsOf(across) && (place.col_span === undefined || nearest(across) === span);
@@ -47,10 +49,12 @@ export function lookOf(place) {
     across: isIts ? across : min(ACROSS, span * PER_SPAN),
     height: heightOf(height),
     over: overOf(over),
+    mini: mini === true,
     narrow: {
       across: partsOf(narrow?.across),
       height: heightOf(narrow?.height, false),
       over: overOf(narrow?.over),
+      hide: narrow?.hide === true,
     },
   };
 }
@@ -59,7 +63,13 @@ export function lookOf(place) {
 export function sizePatch(place, change, isNarrow) {
   const props = parse(place.properties_json);
   const was = props.look && typeof props.look === 'object' ? props.look : {};
-  const next = { ...was, ...(isNarrow ? { narrow: { ...was.narrow, ...change } } : change) };
+  // Showing only the title goes for every width.
+  const { mini, ...size } = change;
+  const next = {
+    ...was,
+    ...(isNarrow ? { narrow: { ...was.narrow, ...size } } : size),
+    ...('mini' in change ? { mini } : {}),
+  };
   const clean = (one) => Object.fromEntries(Object.entries(one).filter(([, value]) => value !== null));
   if (next.narrow) next.narrow = clean(next.narrow);
   if (next.narrow && Object.keys(next.narrow).length === 0) delete next.narrow;
@@ -89,15 +99,16 @@ export const boxOf = (el) => (isFixed(slotOf(el)) ? slotOf(el) : el).getBounding
 
 /**
  * How much room a note has. A drawing on it that was made before sizes came keeps the columns it was drawn over: one on
- * a phone, and otherwise four. `was` is what it had until now.
+ * a phone, and otherwise four. `was` is the width and room it had until now.
  */
 export function tierOf(frame, was = null) {
   const old = frame.closest?.('.had-columns');
   if (old) return old.classList.contains('is-one-wide') ? 'narrow' : 'wide';
   const width = [...frame.children].find((el) => el.classList.contains('tk-container-body'))?.clientWidth;
-  const from = (least, isBelow) => width >= least + (isBelow ? SLACK : 0);
-  if (!width || from(MIDDLE, ['middle', 'narrow'].includes(was))) return 'wide';
-  return from(NARROW, was === 'narrow') ? 'middle' : 'narrow';
+  if (!width) return 'wide';
+  const roomFor = (n) => (n >= MIDDLE ? 'wide' : n >= NARROW ? 'middle' : 'narrow');
+  const isLittleMore = was && width > was.width && width - was.width <= SLACK;
+  return isLittleMore && roomFor(width - SLACK) === was.room ? was.room : roomFor(width);
 }
 
 /** Whether too much inside shrinks. A map or a chart is one picture, and so it does unless the user wants it to scroll. */
@@ -163,17 +174,48 @@ function fill(slot) {
   fitted.set(slot, key());
 }
 
+const isLeftOut = (slot, tier) =>
+  tier === 'narrow' &&
+  looks.get(slot).look.narrow.hide &&
+  !unhidden.has(slot.parentElement.parentElement.dataset.nodeId);
+
+/** Says how many items are left out because there is little room, and shows them for now when pressed. */
+function sayLeftOut(body, tier) {
+  const frame = body.parentElement;
+  const { nodeId } = frame.dataset;
+  const slots = tier === 'narrow' ? [...body.children].filter((slot) => looks.get(slot)?.look.narrow.hide) : [];
+  let b = [...frame.children].find((el) => el.classList.contains('tk-left-out'));
+  if (slots.length === 0) return void b?.remove();
+  if (!b) {
+    b = (frame.ownerDocument ?? globalThis.document).createElement('button');
+    b.type = 'button';
+    b.className = 'tk-left-out';
+    b.dataset.k = `left-out-${nodeId}`;
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      if (!unhidden.delete(nodeId)) unhidden.add(nodeId);
+      sizeAll([body]);
+    };
+    frame.append(b);
+  }
+  const many = slots.length === 1 ? '1 item' : `${slots.length} items`;
+  b.textContent = unhidden.has(nodeId) ? `Hide ${many} again` : `${many} hidden on narrow screens. Show`;
+}
+
 /** Gives an item the size that is kept for it, as it shows with this much room. */
 function apply(slot, tier, mode) {
   const { look, place } = looks.get(slot);
   const isGrid = mode === 'grid';
-  const height = heightIn(look, tier);
+  // One that shows only its title is as high as that.
+  const isShut = slot.classList.contains('is-mini') || itemOf(slot)?.classList.contains('is-folded');
+  const height = isShut ? null : heightIn(look, tier);
   const px = isHeight(height) ? height : null;
   const set = (name, value) => slot.style.setProperty?.(name, value);
   if (isGrid) {
     set('--tk-across', String(acrossIn(look, tier)));
     set('--tk-down', String(tier === 'narrow' ? 1 : max(1, Number(place.row_span) || 1)));
   }
+  slot.classList.toggle('is-left-out', isLeftOut(slot, tier));
   slot.classList.toggle('is-row-high', isGrid && height === 'row');
   slot.classList.toggle('has-height', px !== null);
   if (px !== null) return void set('--tk-height', `${px}px`);
@@ -199,14 +241,17 @@ export const SIZED = Object.freeze(['flow', 'grid', 'columns']);
  */
 export function sizeAll(bodies) {
   const all = bodies.filter((body) => SIZED.includes(modeOf(body)) && body.parentElement);
-  const tiers = all.map((body) => tierOf(body.parentElement, body.dataset.room));
-  all.forEach((body, i) => sizeItems(body, tiers[i]));
+  for (const body of all) {
+    rooms.set(body, { room: tierOf(body.parentElement, rooms.get(body)), width: body.clientWidth });
+  }
+  for (const body of all) sizeItems(body, rooms.get(body).room);
 }
 
 function sizeItems(body, tier) {
   const mode = modeOf(body);
   body.dataset.room = tier;
   for (const slot of body.children) if (looks.has(slot)) apply(slot, tier, mode);
+  sayLeftOut(body, tier);
 }
 
 /** Shows an item in a size that is not saved, while the user is still choosing. */
@@ -232,7 +277,7 @@ export function keepSizes(root) {
     new ResizeObserver((seen) => {
       for (const { target } of seen) {
         const isBody = target.classList.contains('tk-container-body');
-        if (isBody && tierOf(target.parentElement, target.dataset.room) !== target.dataset.room) sizeAll([target]);
+        if (isBody && tierOf(target.parentElement, rooms.get(target)) !== target.dataset.room) sizeAll([target]);
         const slot = isBody ? null : target.classList.contains('tk-slot') ? target : slotOf(target);
         if (slot) fill(slot);
       }

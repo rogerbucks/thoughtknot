@@ -68,7 +68,9 @@ export function listShowing(treeHost) {
   const ids = new Set();
   for (const el of treeHost.querySelectorAll?.('[data-node-id]') || []) {
     const folded = el.classList?.contains('is-folded');
-    if (folded || el.closest?.('.tk-focus-hidden') || el.getClientRects?.().length === 0) continue;
+    // One that shows only its title was not seen.
+    const isMini = el.parentElement?.classList?.contains('is-mini');
+    if (folded || isMini || el.closest?.('.tk-focus-hidden') || el.getClientRects?.().length === 0) continue;
     ids.add(el.dataset.nodeId);
   }
   return ids;

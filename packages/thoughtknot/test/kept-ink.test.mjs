@@ -144,6 +144,25 @@ test('an arrow and its head are one drawing, and quick marks on two items are tw
   assert.deepEqual([(await linesNow(fx, 'gate')).length, (await linesNow(fx, 'seeds')).length], [2, 1]);
 });
 
+test('a note keeps the columns it had under a drawing from before sizes came, and under what is drawn beside it', async (t) => {
+  for (const isOld of [false, true]) {
+    const fx = await open(t, 'jobs');
+    const kept = { as: 'page', w: 200, layout: 'flow' };
+    if (isOld) await drawOn(fx, { target_id: 'jobs', anchor_space: 'container', kept });
+    const had = new Set(await linesNow(fx, 'jobs'));
+    await fx.ws.load();
+    fx.press('pen');
+    lay(fx, ['gate', 'seeds']);
+    await pullPen(fx, [20, 20], [90, 190]);
+    await rest();
+    const id = (await linesNow(fx, 'jobs')).find((one) => !had.has(one));
+    assert.equal(keptOf(fx.repo.getNode(id)).sized, isOld ? undefined : true);
+    await fx.ws.load();
+    const root = fx.all().find((el) => el.classList.contains('is-root'));
+    assert.equal(root.classList.contains('had-columns'), isOld);
+  }
+});
+
 test('an item can be let change shape, and Undo keeps it again', async (t) => {
   const fx = await open(t, 'jobs');
   const { ink_node: ink } = await drawOn(fx, { target_id: 'gate', kept: CARD });

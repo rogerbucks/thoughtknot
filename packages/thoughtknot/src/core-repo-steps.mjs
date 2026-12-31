@@ -85,6 +85,14 @@ const isSize = (rows) => {
   return last?.op === 'update' && !rows.some((r) => r.table_name === 'nodes') && diffOf(last)?.every(isIts);
 };
 
+/** Showing only the title of an item is kept with its size, and has a name of its own. */
+function sizeWords(rows) {
+  const props = diffOf(lastPlace(rows)).find((d) => d.path === '/properties_json');
+  const isMini = (raw) => JSON.parse(raw || '{}').look?.mini === true;
+  if (!props || isMini(props.before) === isMini(props.after)) return 'Resized';
+  return isMini(props.after) ? 'Minimised' : 'Showed in full';
+}
+
 function describeRows(db, rows) {
   const find = (table, op) => rows.find((r) => r.table_name === table && r.op === op);
   const entry = rows[0].tx_id;
@@ -116,7 +124,7 @@ function describeRows(db, rows) {
     [made, 'Added'],
     [find('placements', 'insert') && find('placements', 'delete'), 'Moved'],
     [isOrder(rows) && lastPlace(rows), 'Moved'],
-    [isSize(rows) && lastPlace(rows), 'Resized'],
+    [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
     [line && node && readRow(db, 'nodes', node.record_id)?.kind === 'ink' && line, 'Moved a drawing on'],

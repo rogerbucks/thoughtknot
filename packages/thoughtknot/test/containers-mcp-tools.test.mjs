@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { listPlacements } from '../src/core-repo-crud.mjs';
+import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
 import { computeConfirmDigest } from '../src/core-repo.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
@@ -390,6 +390,29 @@ test('refuses Tier 1 private/, official trust status, duplicate children, and de
     assert.equal(demote.result.isError, undefined);
     assert.equal(h.repo.getNode('ctr-off').trust_status, 'not checked');
     assert.equal(h.repo.getNode('ctr-off').verified_at, null);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('an assistant can set the properties of its own place, but not the size that the user chose', async () => {
+  const h = makeHarness('tk-ctr-size-');
+  try {
+    h.repo.createNode({ id: 'item', role: 'element', kind: 'note', title: 'Item', topic: 't1' });
+    h.repo.createNode({ id: 'box', role: 'container', kind: 'note', title: 'Box', topic: 't1' });
+    const put = (n, properties) =>
+      h.call(n, 'thoughtknot_propose_placements', { parent_id: 'box', placements: [{ child_id: 'item', properties }] });
+    const propsNow = () => {
+      const [place] = listPlacements(h.coord.researchDb, { parentId: 'box' });
+      return { place, props: JSON.parse(place.properties_json) };
+    };
+    await put(1, { mine: 1, look: { across: 12 } });
+    assert.deepEqual([propsNow().props.mine, propsNow().props.look], [1, undefined]);
+    const { place, props } = propsNow();
+    const patch = { properties_json: { ...props, look: { across: 4 } } };
+    updatePlacement(h.coord.researchDb, place.id, place.rev, patch, { actorKind: 'human' });
+    await put(2, { mine: 2, look: { across: 12 } });
+    assert.deepEqual([propsNow().props.mine, propsNow().props.look], [2, { across: 4 }]);
   } finally {
     h.cleanup();
   }

@@ -172,25 +172,44 @@
 .layout-body-flow {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--tk-space, 1));
 }
 
 .layout-body-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
+  gap: calc(10px * var(--tk-space, 1));
 }
 
 .layout-body-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 10px;
+  gap: calc(10px * var(--tk-space, 1));
 }
 
 .layout-body-grid > .tk-slot {
   grid-row: span var(--tk-down, 1);
   grid-column: span var(--tk-across, 3);
   min-width: 0;
+}
+
+/* Only the title, and left out where there is little room (#3398) */
+.tk-slot.is-mini > .tk-element > :not(:first-child),
+.tk-slot.is-left-out {
+  display: none;
+}
+
+.tk-left-out {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px dashed var(--tk-border, rgba(148, 163, 184, 0.4));
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* As high as its row, or as high as the user set (#3398) */

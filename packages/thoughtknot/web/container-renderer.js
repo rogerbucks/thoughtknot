@@ -11,6 +11,7 @@ import {
   renderTableLayout,
   sizeSpatialFrame,
 } from './container-render-views.js';
+import { foldLeaf } from './item-fold.js';
 import { sizeAll, sizeSlot } from './item-size.js';
 import { getLayout } from './layout-registry.js';
 import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
@@ -146,12 +147,12 @@ function mountChild(
   if (!child) return;
   const childPath = `${parentPath}/${placement.id}`;
   const slot = mk(doc, 'div', 'tk-slot');
+  parentEl.appendChild(slot);
   sizeSlot(slot, placement);
   if (spatialBox) placeSpatialSlot(slot, spatialBox);
   const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
   if (mapMode) {
     slot.appendChild(renderEmbeddedMapElement(doc, { mode: mapMode, childNode: child, placement, callbacks }));
-    parentEl.appendChild(slot);
     return;
   }
   const step = classifyTraversalNode({
@@ -173,7 +174,6 @@ function mountChild(
       stateRef.mirrorCount += 1;
       mountContainer(ctx, slot, child.id, { depth, placementPath: childPath, ancestorIds, readOnly: true });
     }
-    parentEl.appendChild(slot);
     return;
   }
   if (step.kind === 'dag_diamond') {
@@ -181,7 +181,6 @@ function mountChild(
     Object.assign(chip, { type: 'button' }).dataset.chipFor = child.id;
     chip.onclick = () => callbacks.onJumpToNode?.(child.id);
     slot.appendChild(chip);
-    parentEl.appendChild(slot);
     return;
   }
   if (child.role === 'container') {
@@ -209,8 +208,9 @@ function mountChild(
         callbacks,
       }),
     );
+    const toggle = () => callbacks.onToggleCollapse?.(childPath);
+    foldLeaf(doc, slot, { place: placement, title: child.title, isShut: ctx.collapsedIds.has(childPath), toggle });
   }
-  parentEl.appendChild(slot);
 }
 
 function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorIds, readOnly }) {
