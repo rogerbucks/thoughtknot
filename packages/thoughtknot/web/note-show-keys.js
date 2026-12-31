@@ -50,7 +50,7 @@ export function bindShow(ctx) {
       const way = WAYS[ev.key];
       if (!way && !['Escape', 'Home'].includes(ev.key)) return;
       ev.preventDefault();
-      if (ev.key === 'Escape' && isDrawing(ctx)) ctx.toggleDraw();
+      if (ev.key === 'Escape' && isDrawing(ctx)) ctx.inkController.dropStroke() || ctx.toggleDraw();
       else if (ev.key === 'Escape') ctx.show.stop();
       else if (ev.key === 'Home') ctx.show.go(0);
       else if (!ev.repeat) ctx.show.step(way);

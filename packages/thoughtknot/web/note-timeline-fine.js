@@ -3,6 +3,7 @@
 // in the note.
 
 import { boxElOf } from './item-size.js';
+import { isInHand, stopDrawing } from './note-pen-off.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { TINTS, clock, lookAt, makeLook, tintName } from './note-timeline-fx.js';
 import { wordsFor } from './words.js';
@@ -51,10 +52,12 @@ const WAYS = Object.freeze([
 ]);
 
 /** Turns dragging on or off, with a button for each direction for people who can't drag. */
-function moveButtons({ doc }, tl, item) {
+function moveButtons(ctx, tl, item) {
+  const { doc } = ctx;
   const { dx, dy } = placeAt(tl.data.cues, item.id, tl.now());
   const flip = () => {
     tl.halt();
+    if (!tl.isMoving) stopDrawing(ctx);
     tl.isMoving = !tl.isMoving;
     tl.redraw();
   };
@@ -90,13 +93,14 @@ export function withDrag(overrides, dragged) {
 }
 
 /** Lets the chosen item be dragged while "Move it" is on. Everything else on the page works as it always does. */
-export function bindMoving({ ui, local }, tl) {
+export function bindMoving(ctx, tl) {
+  const { ui, local } = ctx;
   const host = ui.scroll;
   if (!host?.addEventListener) return;
   let drag = null;
   let swallows = false;
   const chosen = (ev) => {
-    if (!tl.isMoving || !tl.isFine || !local.timelineOpen || !tl.data || tl.data.days) return null;
+    if (!tl.isMoving || !tl.isFine || !local.timelineOpen || !tl.data || tl.data.days || isInHand(ctx)) return null;
     const item = tl.chosenItem();
     // A drawing has no element of its own to drag.
     return item?.el?.contains(ev.target) ? item : null;
@@ -117,7 +121,12 @@ export function bindMoving({ ui, local }, tl) {
       // The page can be zoomed, and then a pixel under the pointer is not one of the note.
       const zoom = around.getBoundingClientRect().width / around.offsetWidth || 1;
       const from = placeAt(tl.data.cues, item.id, tl.now());
-      drag = { item, from, zoom, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, isDrag: false };
+      drag = { item, from, zoom, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, isDrag: false, isOff: false };
+      tl.letGo = () => {
+        drag.isOff = true;
+        tl.dragged = null;
+        tl.paint();
+      };
       host.setPointerCapture?.(ev.pointerId);
     },
     true,
@@ -127,6 +136,7 @@ export function bindMoving({ ui, local }, tl) {
     (ev) => {
       if (ev.pointerId !== drag?.pointer) return;
       take(ev);
+      if (drag.isOff) return;
       const [x, y] = [ev.clientX - drag.x, ev.clientY - drag.y];
       if (!drag.isDrag && Math.hypot(x, y) < SLIP) return;
       drag.isDrag = true;
@@ -139,11 +149,12 @@ export function bindMoving({ ui, local }, tl) {
   const stop = async (ev) => {
     if (ev.pointerId !== drag?.pointer) return;
     take(ev);
-    const { item, isDrag } = drag;
+    const { item, isDrag, isOff } = drag;
     const { dragged } = tl;
     drag = null;
+    tl.letGo = null;
     swallows = true;
-    if (isDrag && ev.type === 'pointerup') {
+    if (isDrag && !isOff && ev.type === 'pointerup') {
       const { dx, dy } = dragged;
       await moveTo(
         tl,

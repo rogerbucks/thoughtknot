@@ -205,7 +205,6 @@
     };
 
     const activateCanvas = () => setSubMode(subMode);
-
     /** Lays the notes over the screen, which is at the same place afterwards. */
     const showOverlay = () => {
       if (!els.notesOverlayDialog) return;
@@ -369,6 +368,7 @@
       hideCanvasChrome,
       setSubMode,
       getSubMode: () => subMode,
+      getNotes: () => stage2Ws,
       loadNotes: () => ensureStage2()?.load(),
       getCachedNodes: () => stage2Ws?.getNodes?.() ?? [],
       getCachedPlacements: () => stage2Ws?.getPlacements?.() ?? [],

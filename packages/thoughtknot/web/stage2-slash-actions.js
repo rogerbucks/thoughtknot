@@ -5,20 +5,37 @@ import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
 import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { allResearch } from './common-words.js';
+import { allResearch, newTitle } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('slashActions', {
+  mediaFile: 'Untitled media',
+  mediaHint: 'Attach or drop media here.',
+  notLoaded: "That note can't be shown: there are more notes than this screen can load, or it is in the Bin.",
+  notHere: 'That note is not here. It may be in the Bin.',
+  notAdded: 'That could not be added.',
+  added: 'Added "{name}".',
+  newTab: 'New Tab',
+  onlyYou: 'only you can do this, in ThoughtKnot itself.',
+  chooseInNote: 'Choose an item in this note first.',
+  choose: 'Choose an item first.',
+  tabBeside: 'The tab is now beside the others.',
+  sized: 'Size changed to {columns} by {rows}.',
+  thisItem: 'This item',
+  archived: '"{name}" is now archived.',
+  isNow: '"{name}" is now {state}.',
+  noEarlier: '"{name}" has no earlier version.',
+  wentBack: '"{name}" is back to the version before.',
+  openFirst: 'Open an area or a note first.',
+  kept: 'A copy of this note as it is now has been kept.',
+});
+
+const nameOf = (node) => node.title || say('thisItem');
 
 function starterContent(kind) {
-  if (kind === 'media')
-    return { filename: 'Untitled media', blocks: [{ type: 'rich_text', text: 'Attach or drop media here.' }] };
+  if (kind === 'media') return { filename: say('mediaFile'), blocks: [{ type: 'rich_text', text: say('mediaHint') }] };
   if (kind === 'data') return { fields: { key: 'value' } };
   return {};
-}
-
-function starterTitle(kind, overrideTitle = null) {
-  if (overrideTitle) return overrideTitle;
-  if (kind === 'section') return 'New group';
-  const label = kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : 'Item';
-  return `New ${label}`;
 }
 
 function isMirroredIdeateItem(node) {
@@ -101,9 +118,7 @@ export function pickRootNodeId(nodes = [], preferredTopic = '') {
 export function sayIfNotOpen({ local, doc, hostEl }) {
   if (!local.cannotOpen) return;
   local.cannotOpen = false;
-  const message = local.isCut?.nodes
-    ? "That note can't be shown: there are more notes than this screen can load, or it is in the Bin."
-    : 'That note is not here. It may be in the Bin.';
+  const message = local.isCut?.nodes ? say('notLoaded') : say('notHere');
   showUndoToast({ doc, hostEl, message, durationMs: 10_000 });
 }
 
@@ -258,7 +273,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   const activeContainer = whereToAdd(local, action.into);
   const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
-  const nodeTitle = starterTitle(kind, title);
+  const nodeTitle = title || newTitle(kind);
   const { nodePayload, inheritedTags } = applyFocusFilterToCreate(
     {
       role,
@@ -274,7 +289,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   const out = await api(`${coreBase()}/nodes`, { method: 'POST', body: nodePayload });
   const createdId = out?.node?.id || out?.id;
   if (!createdId) {
-    setStatus('That could not be added.');
+    setStatus(say('notAdded'));
     return null;
   }
   if (inheritedTags.length > 0) {
@@ -308,7 +323,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   Object.assign(local, { selectedNodeId: createdId, bringIntoView: createdId });
   if (kind === 'section') local.nameNext = createdId;
   await loadStage();
-  setStatus(`Added "${nodeTitle}".`);
+  setStatus(say('added', { name: nodeTitle }));
   return createdId;
 }
 
@@ -319,7 +334,7 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
   // Some jobs are the user's alone, and an assistant's window has no way to ask for them.
   const asUser = (url, opts) => {
     const userApi = ctx.userApi ? ctx.userApi() : api;
-    if (!userApi) throw new Error('only you can do this, in ThoughtKnot itself.');
+    if (!userApi) throw new Error(say('onlyYou'));
     return userApi(url, opts);
   };
   return {
@@ -335,61 +350,68 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
     create_element: (a) => createSlashNode(ctx, a, 'element', { title: a.title || null }),
     create_container: (a) => createSlashNode(ctx, a, 'container'),
     tab_add: () =>
-      createSlashNode(ctx, { kind: 'note', default_layout: 'flow' }, 'container', { title: 'New Tab', tabOrder: true }),
+      createSlashNode(ctx, { kind: 'note', default_layout: 'flow' }, 'container', {
+        title: say('newTab'),
+        tabOrder: true,
+      }),
     tab_tearoff: async () => {
       const p = findRealPlacement(local, local.activeContainerId, local.selectedNodeId);
-      if (!p) return void setStatus('Choose an item in this note first.');
+      if (!p) return void setStatus(say('chooseInNote'));
       await api(`${coreBase()}/placements/${encodeURIComponent(p.id)}`, {
         method: 'PATCH',
         body: { expected_rev: p.rev, patch: { col: 1 } },
       });
       await loadStage();
-      setStatus('The tab is now beside the others.');
+      setStatus(say('tabBeside'));
     },
     set_span: async (a) => {
       const p = findRealPlacement(local, local.activeContainerId, local.selectedNodeId);
-      if (!p) return void setStatus('Choose an item in this note first.');
+      if (!p) return void setStatus(say('chooseInNote'));
       await api(`${coreBase()}/placements/${encodeURIComponent(p.id)}`, {
         method: 'PATCH',
         body: { expected_rev: p.rev, patch: { col_span: a.col_span, row_span: a.row_span } },
       });
       await loadStage();
-      setStatus(`Size changed to ${a.col_span} by ${a.row_span}.`);
+      setStatus(say('sized', { columns: a.col_span, rows: a.row_span }));
     },
     set_lifecycle: async (a) => {
       const n = activeNode();
-      if (!n) return void setStatus('Choose an item first.');
+      if (!n) return void setStatus(say('choose'));
       await api(`${coreBase()}/nodes/${encodeURIComponent(n.id)}`, {
         method: 'PATCH',
         body: { expected_rev: n.rev, patch: { lifecycle_status: a.lifecycle_status } },
       });
       await loadStage();
-      setStatus(`"${n.title || 'This item'}" is now ${a.lifecycle_status}.`);
+      setStatus(
+        a.lifecycle_status === 'archived'
+          ? say('archived', { name: nameOf(n) })
+          : say('isNow', { name: nameOf(n), state: a.lifecycle_status }),
+      );
     },
     revert_revision: async () => {
       const n = activeNode();
-      if (!n) return void setStatus('Choose an item first.');
+      if (!n) return void setStatus(say('choose'));
       const out = await api(`${coreBase()}/revisions?table_name=nodes&record_id=${encodeURIComponent(n.id)}&limit=5`);
       const prev = (out?.revisions || []).find((r) => r.record_rev < n.rev);
       const targetRevId = prev?.rev_id ?? prev?.id;
       if (targetRevId === undefined || targetRevId === null) {
-        return void setStatus(`"${n.title || 'This item'}" has no earlier version.`);
+        return void setStatus(say('noEarlier', { name: nameOf(n) }));
       }
       await asUser(`${coreBase()}/revisions/revert`, {
         method: 'POST',
         body: { record_id: n.id, target_rev_id: targetRevId },
       });
       await loadStage();
-      setStatus(`"${n.title || 'This item'}" is back to the version before.`);
+      setStatus(say('wentBack', { name: nameOf(n) }));
     },
     freeze_snapshot: async () => {
       if (!local.activeContainerId) return;
-      if (isAllAreas(local.activeContainerId)) return void setStatus('Open an area or a note first.');
+      if (isAllAreas(local.activeContainerId)) return void setStatus(say('openFirst'));
       await asUser(`${coreBase()}/snapshots`, {
         method: 'POST',
         body: { freeze: true, root_node_id: local.activeContainerId },
       });
-      setStatus('A copy of this note as it is now has been kept.');
+      setStatus(say('kept'));
     },
     promote_surface: async () => {
       const n = activeNode();

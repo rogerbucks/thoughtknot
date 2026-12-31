@@ -265,6 +265,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.export-all',
   },
   {
+    id: 'present',
+    title: 'Show a note as slides',
+    also: 'present presentation slides slideshow deck powerpoint talk full screen show note notes',
+    steps: [
+      'Open the note and press Present at the top. On a phone it is under Tools.',
+      'Go on with the arrow keys or the buttons at the foot. Each part of the note is a slide.',
+      'Press Esc to stop.',
+    ],
+    at: ['notes'],
+    run: 'note.present',
+  },
+  {
     id: 'hierarchy',
     title: 'Show what belongs under what',
     also: 'hierarchy tree org chart family outline organisation parent child',
@@ -354,7 +366,7 @@ export const HELP_TOPICS = Object.freeze([
     also: 'how we got here reason source evidence companion side by side explain where from',
     steps: [
       'Open the note. The reasons are beside it, and on a phone you press Why? under the words.',
-      'Press a line to see its reason, or press a reason to see its line.',
+      'Press a line to see its reason, or press a reason to see its line. Confirmed means that its exact words are in a source that you checked.',
       'To add one, press More, then Add a reason. More also has where to show them, or to turn them off.',
     ],
     at: ['notes'],
@@ -533,7 +545,8 @@ export const readTopics = (keys) =>
 /* eslint-enable thoughtknot/words-in-a-list */
 
 /** What a question asks about, without the words that every question has, such as “how do I”. */
-const ASKING = /^(?:how|do|does|did|i|is|are|it|can|could|where|what|why|when|which|me|you|get|want|need|there)$/i;
+const ASKING =
+  /^(?:how|do|does|did|i|is|are|it|can|could|where|what|why|when|which|me|you|get|want|need|there|make|a|an|the|my)$/i;
 export function askedFor(query) {
   const all = query.trim().split(/\s+/);
   const rest = all.filter((word) => !ASKING.test(word.replace(/\W+$/, '')));

@@ -14,6 +14,7 @@ const say = wordsFor('to-do', {
   again: 'To do again.',
   changed: 'The words of the note have changed since.',
   comment: 'comment',
+  covers: 'These are the to-dos in your words, and comments to act on. The items of a Checklist are not here.',
   done: 'Done.',
   failed: 'The list could not be opened: {why}',
   first: 'The first {count}, from the notes changed last.',
@@ -39,7 +40,7 @@ function toDoAt(text, at) {
 }
 
 /** Ticks a to-do, or takes the tick off. `words` is what was on the screen, so another to-do is never ticked. */
-export function tickToDo(ctx, { id, part, at, words = null, isDone }) {
+export function tickToDo(ctx, { id, part, at, words = null, isDone, stays = false }) {
   let isSent = false;
   const make = (marks) => {
     const node = nodeOf(ctx.local, id);
@@ -62,7 +63,7 @@ export function tickToDo(ctx, { id, part, at, words = null, isDone }) {
     isSent = true;
     return { content_json: withWords(node, part, next), change };
   };
-  return saveMarks(ctx, id, make, say(isDone ? 'done' : 'again')).then(() => {
+  return saveMarks(ctx, id, make, say(isDone ? 'done' : 'again'), { stays }).then(() => {
     // Nothing was sent, so the box goes back to what the note says.
     if (!isSent) return ctx.renderStage();
     return ctx.onChecked?.().catch(() => {});
@@ -141,8 +142,11 @@ async function plan(ctx, note, { part, at, words }) {
   }
   await ctx.loadStage();
   await ctx.onChecked?.().catch(() => {});
-  await openToDos(ctx, screen);
+  await showAgain(ctx, screen);
 }
+
+/** Shows what is left after a change, unless the user closed the list while it was saved. They may be typing by now. */
+const showAgain = (ctx, screen) => (screen.panels.current() === 'to-do' ? openToDos(ctx, screen) : null);
 
 function rowOf(ctx, screen, note, one) {
   const { doc, local } = ctx;
@@ -155,8 +159,8 @@ function rowOf(ctx, screen, note, one) {
   box.onchange = async () => {
     box.disabled = true;
     if (one.comment) await ctx.settleComment(one.comment);
-    else await tickToDo(ctx, { id: note.id, ...one, isDone: true });
-    await openToDos(ctx, screen);
+    else await tickToDo(ctx, { id: note.id, ...one, isDone: true, stays: true });
+    await showAgain(ctx, screen);
   };
   const words = mk(doc, 'span', '', one.words);
   words.setAttribute('dir', 'auto');
@@ -208,6 +212,7 @@ export async function openToDos(ctx, screen) {
       parts.push(head, list);
     }
     if (count === 0) parts.push(note(say('how')));
+    parts.push(note(say('covers')));
   } catch (err) {
     parts.push(note(say('failed', { why: err.message })));
   }

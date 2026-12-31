@@ -2,7 +2,7 @@
 // Arrows, sketches and big rings, and the shape that what they are on keeps for them (#3382).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boxRound, isBeside, keptOf, mostlyOn, pictureItem } from '../web/kept-ink.js';
+import { boxRound, fitKept, isBeside, keptOf, mostlyOn, pictureItem } from '../web/kept-ink.js';
 import { bindInkSurfacePointers, createGlobalInkController } from '../web/ink-anywhere.js';
 import { hiddenInk, looseLinks, readInk, saveInk, waitsForPen } from '../web/note-screen-ink.js';
 import { picturesOf } from '../web/note-screen-pictures.js';
@@ -206,6 +206,32 @@ test('while it is presented, a note that keeps its width fits the page whole, an
       assert.deepEqual([over(), slot.classList.contains('is-wide')], [before, true]);
     }
   }
+});
+
+test('while it is presented, an item with a drawing fits its place whole, and one on another slide waits', async (t) => {
+  const fx = await open(t, 'jobs');
+  await drawOn(fx, { target_id: 'gate', kept: CARD });
+  await fx.ws.load();
+  t.after(() => fx.ws.inner().show.stop());
+  const gate = () => fx.all().find((el) => el.dataset?.nodeId === 'gate');
+  const zoom = () => Number(gate().style.zoom);
+  const size = (room) =>
+    Object.defineProperty(gate().parentElement, 'clientWidth', { configurable: true, value: room });
+  size(100);
+  fitKept(fx.ws.inner().ui.treeHost);
+  const before = zoom();
+  assert.ok(before > 0.25);
+  await fx.press('present');
+  await fx.press('present-tour');
+  size(100);
+  fitKept(fx.ws.inner().ui.treeHost);
+  assert.equal(zoom(), 0.25);
+  size(0);
+  fitKept(fx.ws.inner().ui.treeHost);
+  assert.equal(zoom(), 0.25, 'without room it is left as it was');
+  size(100);
+  fx.ws.inner().show.stop();
+  assert.equal(zoom(), before);
 });
 
 test('an item can be let change shape, and Undo keeps it again', async (t) => {

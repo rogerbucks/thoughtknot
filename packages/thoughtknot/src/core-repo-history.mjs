@@ -28,9 +28,14 @@ const WHO = Object.freeze({
   assistant: "r.actor_kind = 'ai' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'",
   app: "r.actor_kind IN ('importer', 'system')",
 });
-/** A dated copy that a place was frozen on is no change by itself. The place that shows it is. */
+/**
+ * A dated copy that a place was frozen on is no change by itself. The place that shows it is. The app also keeps a copy of
+ * its own of what an assistant changed (`journal`), which nobody wrote.
+ */
 const SHOWN =
   "r.table_name NOT IN ('steps', 'clashes', 'reviews', 'snapshots') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'" +
+  " AND NOT (r.table_name = 'nodes' AND EXISTS" +
+  " (SELECT 1 FROM nodes own WHERE own.id = r.record_id AND own.kind = 'journal'))" +
   // A call to a data table that changed nothing, and what is left of a table that is being removed for good.
   " AND NOT (r.table_name = 'datasets' AND r.op = 'batch' AND COALESCE(json_extract(r.diff_json, '$.still'), 0) = 1)" +
   " AND NOT (r.table_name IN ('datasets', 'nodes') AND r.record_id IN (SELECT value FROM json_each(@going)))" +

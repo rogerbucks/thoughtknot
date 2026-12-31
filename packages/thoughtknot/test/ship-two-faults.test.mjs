@@ -1,0 +1,94 @@
+// Requirements: container_layouts
+// Small faults of the note screen that were found while trying Ship 2 (#3337).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { isPainting, togglePainter } from '../web/note-theme-painter.js';
+import { askedFor } from '../web/help-topics.js';
+import { openRealScreen as open } from './note-screen-fixture.mjs';
+
+test('the painter and the pen are never in hand at once', async (t) => {
+  const fx = await open(t);
+  const ctx = fx.ws.inner();
+  const now = () => [isPainting(ctx), Boolean(ctx.inkController.getState().drawMode)];
+  togglePainter(ctx, { style: {} });
+  assert.deepEqual(now(), [true, false]);
+  await fx.press('pen');
+  assert.deepEqual(now(), [false, true]);
+  togglePainter(ctx, { style: {} });
+  assert.deepEqual(now(), [true, false]);
+});
+
+test('a layout that is called what was typed comes first, and Enter takes it', async (t) => {
+  const fx = await open(t);
+  await fx.press('layout');
+  const find = fx.all().find((el) => el.classList.contains('tk-lay-find'));
+  const first = () => {
+    const tile = fx.all().find((el) => el.classList.contains('tk-lay-one'));
+    return tile.dataset.k;
+  };
+  for (const [typed, id] of [
+    ['board', 'layout-board'],
+    ['Dash', 'layout-dashboard'],
+    ['moodboard', 'layout-gallery'],
+  ]) {
+    find.value = typed;
+    find.oninput();
+    assert.equal(first(), id, typed);
+  }
+});
+
+test('Enter on an item paints it, and the painter leaves the other keys alone', async (t) => {
+  const fx = await open(t, 'jobs');
+  const ctx = fx.ws.inner();
+  togglePainter(ctx, { style: { bold: true } });
+  const target = fx.all().find((el) => el.dataset.nodeId === 'gate');
+  await fx.pressKey('a', { target });
+  assert.equal(isPainting(ctx), true);
+  await fx.pressKey('Enter', { target });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(isPainting(ctx), false);
+  assert.match(fx.db.db.prepare("SELECT properties_json AS p FROM placements WHERE id = 'jobs>gate'").get().p, /bold/);
+});
+
+test('a layout that has no place for a drawing on an item says so', async (t) => {
+  const fx = await open(t, 'jobs');
+  const ctx = fx.ws.inner();
+  const said = [];
+  ctx.setStatus = (text) => said.push(text);
+  await fx.press('layout');
+  await fx.press('layout-table');
+  assert.deepEqual(
+    said.filter((text) => /drawing/i.test(text)),
+    [],
+    'nothing to say without a drawing',
+  );
+  ctx.hiddenInk = (id, items, mode) => (mode === 'table' ? 2 : 0);
+  ctx.local.nodes.find((n) => n.id === 'jobs').default_layout = 'grid';
+  await fx.press('layout');
+  await fx.press('layout-table');
+  assert.match(said.join(), /2 lines of drawings/);
+});
+
+test('a question about slides or a table finds what it is about', () => {
+  assert.equal(askedFor('How do I make a table?'), 'table?');
+  assert.equal(askedFor('make'), 'make');
+});
+
+test('a value that was stored while its answer got lost is not said to be changed by someone else', async (t) => {
+  const fx = await open(t, 'jobs');
+  const ctx = fx.ws.inner();
+  const { api } = ctx;
+  let isLost = true;
+  ctx.api = async (url, opts) => {
+    const out = await api(url, opts);
+    if (opts?.method !== 'PATCH' || !isLost) return out;
+    isLost = false;
+    throw new Error('no answer');
+  };
+  const from = fx.repo.getNode('jobs').title;
+  await ctx.saveTitle('jobs', 'Once', from);
+  assert.equal(fx.repo.getNode('jobs').title, 'Once', 'it did arrive');
+  await fx.ws.load();
+  await ctx.saveTitle('jobs', 'Twice', from);
+  assert.equal(fx.repo.getNode('jobs').title, 'Twice');
+});

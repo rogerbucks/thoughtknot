@@ -29,7 +29,7 @@ import {
 import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { wordsFor } from './words.js';
-import { createCardName } from './card-name.js';
+import { createNewCards } from './new-cards.js';
 import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
 import { createRecover } from './private-recover.js';
@@ -228,7 +228,10 @@ const isAtWork = watchWork({
   changes,
   unsaved: () => unsavedInResearch(),
 });
-const unsavedInResearch = () => stage2Workspace?.unsavedIn('/api/core/research/') ?? [];
+const unsavedInResearch = () => [
+  ...(stage2Workspace?.unsavedIn('/api/core/research/') ?? []),
+  ...newCards.wordsIn('research'),
+];
 const privateNotes = keepPrivateIn({
   view: window,
   isPrivateOpen: () => state.zone === 'private',
@@ -239,6 +242,7 @@ const privateNotes = keepPrivateIn({
   // The one time that the recovery key is shown.
   stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
   unsaved: unsavedInResearch,
+  letGo: (zone) => newCards.forget(zone),
   isAtWork: () => unsent.isBusy() || isAtWork(),
   files: () => unsent.allOver(),
 });
@@ -275,7 +279,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
-    document.body.classList.remove('is-note-screen');
+    markNoteScreen();
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
     privateNotes.ended();
@@ -715,20 +719,29 @@ function renderInk() {
   }
 }
 
-/** A new note is not among the others until it is stored. */
-function withNewCard(items) {
-  const rec = cardName.of();
-  return rec && !items.some((one) => one.id === rec.id) ? [...items, rec] : items;
-}
-
-const cardName = createCardName({ doc: document, save: (rec, name) => void nameNewNote(rec, name) });
-const renderCanvas = () => cardName.during(drawCanvas);
+const newCards = createNewCards({
+  doc: document,
+  view: window,
+  zoneOf: () => state.zone,
+  find: (id) => state.items.find((one) => one.id === id),
+  store: storeNew,
+  async rename(now, name) {
+    const next = { ...now, name, rev: (now.rev || 0) + 1 };
+    await putRecord('items', next);
+    Object.assign(now, next);
+  },
+  saving: () => keeping?.saving,
+  tell: (what, words) => setStatus(sayCanvas(what, words)),
+  draw: renderAll,
+});
+const renderCanvas = () => newCards.names.during(drawCanvas);
 
 function drawCanvas() {
   el.nodeLayer.textContent = '';
   const rects = new Map();
-  const cards = withNewCard(onCanvas(state.items));
-  if (cards.length === 0 && state.boardels.length === 0 && state.authenticated) el.nodeLayer.append(emptyCanvas());
+  const cards = onCanvas(newCards.addTo(state.items));
+  if (cards.length === 0 && onCanvas(state.boardels).length === 0 && state.authenticated)
+    el.nodeLayer.append(emptyCanvas());
   cards.forEach((item, idx) => {
     const r = itemRect(item, idx);
     rects.set(item.id, r);
@@ -758,12 +771,14 @@ function drawCanvas() {
     metaEl.append(trustEl, kindEl);
     card.append(titleEl, metaEl);
 
+    el.nodeLayer.appendChild(card);
+    newCards.names.place(item.id, titleEl);
+    // One that is not stored yet can't be moved or linked. It can only get its name.
+    if (item.isWaiting) return;
     card.addEventListener('pointerdown', (ev) => onNodePointerDown(ev, item, r, card));
     card.addEventListener('dblclick', () => {
       if (state.tool === 'select') void openRecord('items', item);
     });
-    el.nodeLayer.appendChild(card);
-    cardName.place(item.id, titleEl);
   });
 
   renderEdges(rects);
@@ -859,7 +874,7 @@ const sayCanvas = wordsFor('whiteboard', {
   added: 'New note. Type its name.',
   named: 'Added "{name}".',
   failed: 'The note was not added. {why}',
-  notNamed: 'The name was not saved. {why}',
+  notNamed: 'The name "{name}" was not saved. Press Enter in it to try again, or empty it to let it go. {why}',
   empty: 'Nothing is on this whiteboard yet. Press + Note to begin.',
   elsewhere: 'Everything you have written is in Notes.',
   open: 'Open Notes',
@@ -903,20 +918,17 @@ async function createNoteAt(x, y) {
     properties: { display_keys: ['summary'] },
     spans: [],
   };
-  const { undoStack } = state;
-  // The cursor is in it before it is stored, so nothing that is typed gets lost.
-  cardName.start(rec);
   state.selectedId = id;
   setTool('select');
+  const isStored = newCards.begin(rec);
   renderAll();
-  setStatus(sayCanvas('added'));
-  storing.set(id, storeNew(rec, undoStack));
-  await storing.get(id).then(renderCanvas, (err) => setStatus(sayCanvas('failed', { why: err.message })));
+  await isStored;
 }
 
-/** Stores a new note. `undoStack` is the one of the vault that it was made in. */
-async function storeNew(rec, undoStack) {
+async function storeNew(rec) {
   const { id } = rec;
+  // Undo belongs to the vault that the note was made in.
+  const { undoStack } = state;
   await putRecord('items', { ...rec });
   if (undoStack !== state.undoStack) return;
   if (!state.items.some((one) => one.id === id)) state.items.push(rec);
@@ -925,37 +937,6 @@ async function storeNew(rec, undoStack) {
     undo: () => deleteRecord('items', id),
     redo: () => putRecord('items', { ...rec, rev: 1 }),
   });
-}
-
-/** The notes that are on their way to the server for the first time. */
-const storing = new Map();
-
-/** The name goes with the note, so Undo takes back both at once. */
-async function nameNewNote(rec, name) {
-  const { zone, undoStack } = state;
-  try {
-    await storing.get(rec.id)?.catch(() => {
-      // The first time it did not arrive, so it goes again, with its name.
-      if (zone !== state.zone) return null;
-      rec.name = name ?? rec.name;
-      return storeNew(rec, undoStack);
-    });
-    storing.delete(rec.id);
-    const now = state.items.find((one) => one.id === rec.id);
-    if (zone !== state.zone) return;
-    if (name && now && now.name !== name) {
-      const next = { ...now, name, rev: (now.rev || 0) + 1 };
-      await putRecord('items', next);
-      Object.assign(now, next);
-      setStatus(sayCanvas('named', { name }));
-    }
-  } catch (err) {
-    if (zone !== state.zone) return;
-    // The words stay in their box, for the next try.
-    if (name) cardName.start(rec, name);
-    setStatus(sayCanvas('notNamed', { why: err.message }));
-  }
-  renderAll();
 }
 
 async function createConnector(fromId, toId) {
@@ -1837,6 +1818,7 @@ function showZone(nextZone, { isStill = false } = {}) {
     syncPublisherView({ skipStage2Load: true });
     // Notes put their own details in the panel, also when they are not on the screen.
     if (state.surface !== 'stage2') renderInspector();
+    void newCards.sendAgain();
   });
 }
 
@@ -2048,8 +2030,10 @@ async function finishAuthSignIn(res) {
 /** The notes and the screen that is chosen, once the user is signed in. */
 async function openHere() {
   await loadZone();
-  syncPublisherView({ skipStage2Load: true });
+  // The Publisher view is only drawn by this. A record that lies over a screen stays where it is.
+  showSurface({ skipStage2Load: true });
   if (state.surface === 'stage2') await stage2Workspace?.load();
+  await newCards.sendAgain();
 }
 
 function openAuthDialog() {
@@ -2107,7 +2091,7 @@ el.btnAuth.onclick = async () => {
     await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
-    document.body.classList.remove('is-note-screen');
+    markNoteScreen();
     space.signedIn('');
     if (state.events) state.events.close();
     el.btnAuth.textContent = '🔑 Sign In';
@@ -2663,9 +2647,17 @@ function renderResearchLens() {
   el.researchWrap.appendChild(qCard);
 }
 
-function syncPublisherView({ skipStage2Load = false } = {}) {
-  // Another screen was chosen, so the record that lay over the last one goes.
+/** On a phone this leaves only the notes. Before the user has signed in there are none, nor a button to sign in. */
+const markNoteScreen = () =>
+  document.body.classList.toggle('is-note-screen', state.surface === 'stage2' && state.authenticated);
+
+/** Another screen was chosen, so the record that lay over the last one goes. */
+function syncPublisherView(how) {
   closeRecordPage();
+  showSurface(how);
+}
+
+function showSurface({ skipStage2Load = false } = {}) {
   if (!el.publisherWrap) return;
   const isPub = state.surface === 'publisher';
   const isStage2 = state.surface === 'stage2';
@@ -2676,8 +2668,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
-  // On a phone that leaves only the notes, and before the user has signed in there are none, nor a button to sign in.
-  document.body.classList.toggle('is-note-screen', isStage2 && state.authenticated);
+  markNoteScreen();
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);
@@ -2827,6 +2818,7 @@ keeping = createPageKeeping({
   tell: setStatus,
 });
 document.getElementById('save-sign-slot')?.append(keeping.makeSign());
+keeping.saving.onBack(() => newCards.sendAgain());
 keeping.forms.onReopen((name) => {
   const [, col, ...id] = name.split('/');
   const found = (state[col] ?? []).find((one) => one.id === id.join('/'));

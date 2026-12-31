@@ -364,7 +364,7 @@ test('a file from before files were kept says that only its name is there', asyn
   assert.deepEqual(
     cards.map(fx.words).map((words) => words.trim().replace(/\s+/g, ' ')),
     [
-      '📎 bed.jpg · image/jpeg · 2930 KB Only the name was kept, not the file. Keep your original.',
+      '📎 bed.jpg · image/jpeg · 2,930 KB Only the name was kept, not the file. Keep your original.',
       '📎 quote.pdf · application/pdf Only the name was kept, not the file. Keep your original.',
     ],
   );

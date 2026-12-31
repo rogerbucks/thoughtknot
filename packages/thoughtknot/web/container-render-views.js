@@ -8,9 +8,28 @@ import { editTitle } from './note-screen-menus.js';
 import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
+import { itemCount, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('containerViews', { jump: 'Jump ↑' });
+const say = wordsFor('containerViews', {
+  jump: 'Jump ↑',
+  whatIsIn: 'What is in {name}',
+  kept: 'A canvas, kept as it was.',
+  canvas: 'A canvas with {items}.',
+  emptyCanvas: 'An empty canvas.',
+  openCanvas: 'Open the canvas',
+  keep: 'Keep it as it is now',
+  isChecked: 'checked',
+  summary: 'Summary',
+  notes: 'Notes',
+});
+/** The columns that every table has, by the names that they are stored under. */
+const sayColumn = wordsFor('containerColumns', {
+  title: 'Title',
+  kind: 'Type',
+  lifecycle_status: 'State',
+  trust_status: 'Checked',
+});
 
 /** Lets the user type in the title of an item. The words are kept from the first key, so a reload can't lose them. */
 export function typeTitle(title, node, callbacks) {
@@ -61,7 +80,7 @@ export function renderExpander(doc, { node, isShut, toggle }) {
   const button = mk(doc, 'button', 'tk-expander', isShut ? '▸' : '▾');
   button.type = 'button';
   button.setAttribute('aria-expanded', String(!isShut));
-  button.setAttribute('aria-label', `What is in ${node.title || 'Untitled'}`);
+  button.setAttribute('aria-label', say('whatIsIn', { name: node.title || untitled() }));
   if (isShut) Object.assign(button.dataset, { quicklookType: 'collapsed_container', quicklookId: node.id });
   button.onclick = (ev) => {
     ev.stopPropagation();
@@ -73,7 +92,7 @@ export function renderExpander(doc, { node, isShut, toggle }) {
 /** A map inside another note: an item with its name, how much is on it and a button that opens it. */
 export function renderEmbeddedMapElement(doc, { mode, childNode, placement, count = 0, callbacks }) {
   const { id } = childNode;
-  const name = childNode.title || 'Untitled';
+  const name = childNode.title || untitled();
   const button = (cls, text, run) => {
     const b = mk(doc, 'button', cls, text);
     b.type = 'button';
@@ -96,13 +115,13 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, coun
   const isFrozen = mode === 'frozen_preview';
   const head = mk(doc, 'div', 'tk-element-head');
   head.append(mk(doc, 'div', 'tk-element-title', name));
-  const held = `${count} ${count === 1 ? 'item' : 'items'}`;
-  const words = isFrozen ? 'A canvas, kept as it was.' : count > 0 ? `A canvas with ${held}.` : 'An empty canvas.';
+  const holds = () => (count > 0 ? say('canvas', { items: itemCount(count) }) : say('emptyCanvas'));
+  const words = isFrozen ? say('kept') : holds();
   const foot = mk(doc, 'div', 'tk-map-preview-foot');
-  foot.append(button('btn-tiny', 'Open the canvas', open));
+  foot.append(button('btn-tiny', say('openCanvas'), open));
   if (!isFrozen && callbacks.onFreezeSnapshot) {
     const freeze = () => callbacks.onFreezeSnapshot({ rootNodeId: id, placement });
-    foot.append(button('btn-tiny', 'Keep it as it is now', freeze));
+    foot.append(button('btn-tiny', say('keep'), freeze));
   }
   box.append(head, mk(doc, 'p', 'tk-element-body', words), foot);
   box.onclick = (ev) => {
@@ -116,19 +135,13 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, coun
   return box;
 }
 
-const COLUMN_NAMES = Object.freeze({
-  title: 'Title',
-  kind: 'Type',
-  lifecycle_status: 'State',
-  trust_status: 'Checked',
-});
-
 /** A plain table, for a place that has no note screen around it. */
 export function renderTableLayout(doc, layoutData, { callbacks }) {
   const table = mk(doc, 'table', 'tk-layout-table');
   const thead = mk(doc, 'thead');
   const headRow = mk(doc, 'tr');
-  for (const col of layoutData.columns) headRow.appendChild(mk(doc, 'th', '', COLUMN_NAMES[col] || col));
+  for (const col of layoutData.columns)
+    headRow.appendChild(mk(doc, 'th', '', sayColumn.has(col) ? sayColumn(col) : col));
   thead.appendChild(headRow);
   table.appendChild(thead);
   const tbody = mk(doc, 'tbody');
@@ -139,7 +152,7 @@ export function renderTableLayout(doc, layoutData, { callbacks }) {
     for (const col of layoutData.columns) {
       const td = mk(doc, 'td');
       const val = col in (row.node || {}) ? row.node[col] : (row.props[col] ?? '');
-      td.textContent = col === 'trust_status' && val === 'official' ? 'checked' : String(val ?? '');
+      td.textContent = col === 'trust_status' && val === 'official' ? say('isChecked') : String(val ?? '');
       tr.appendChild(td);
     }
     tbody.appendChild(tr);
@@ -247,7 +260,7 @@ export function renderLeafElement(
   };
   if (allowDirectEdit) {
     el.tabIndex = 0;
-    el.setAttribute('aria-label', node.title || 'Untitled');
+    el.setAttribute('aria-label', node.title || untitled());
     el.ondblclick = (ev) => {
       // In the title, a double-click picks a word to change.
       const onControl = ev.target?.closest?.('button, a, summary, input, audio, video');
@@ -306,7 +319,7 @@ export function extractContainerLeadInfo(node) {
     ['summary', summary],
     ['note', note === summary ? '' : note],
   ].filter(([, words]) => words);
-  return { label: summary ? 'Summary' : 'Notes', text, parts };
+  return { label: say(summary ? 'summary' : 'notes'), text, parts };
 }
 
 /** Renders a collapsible, DOM-safe lead body block above a container's placed children. */
