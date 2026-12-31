@@ -4,15 +4,24 @@ import fs from 'node:fs';
 import { Refusal } from './schema.mjs';
 
 const CHUNK = 1024 * 1024;
+const START = 16;
+const CIPHER = 'aes-256-ctr';
 
-/** Writes each text as a line. Returns the sum of the file and how many lines it has. */
-export function writeLines(file, lines, mode) {
+/** A key that is only ever in memory, for files that nobody but this run may read. The sums find a changed file. */
+export const newKey = () => crypto.randomBytes(32);
+
+/** Writes each text as a line. Returns the sum of the lines and how many there are. With a `key` the file can't be read without it. */
+export function writeLines(file, lines, mode, key = null) {
   const hash = crypto.createHash('sha256');
   const fd = fs.openSync(file, 'w', mode);
   let [count, size, waiting] = [0, 0, []];
+  const start = key && crypto.randomBytes(START);
+  const cipher = key && crypto.createCipheriv(CIPHER, key, start);
+  if (key) fs.writeSync(fd, start);
   const flush = () => {
-    const buf = Buffer.from(waiting.join(''), 'utf8');
-    hash.update(buf);
+    const plain = Buffer.from(waiting.join(''), 'utf8');
+    hash.update(plain);
+    const buf = cipher ? cipher.update(plain) : plain;
     for (let at = 0; at < buf.length;) at += fs.writeSync(fd, buf, at);
     [size, waiting] = [0, []];
   };
@@ -30,31 +39,34 @@ export function writeLines(file, lines, mode) {
   return { sha256: hash.digest('hex'), count };
 }
 
-function* chunksOf(file) {
+function* chunksOf(file, key) {
   const fd = fs.openSync(file, 'r');
   try {
+    const start = Buffer.alloc(START);
+    if (key) fs.readSync(fd, start, 0, START, null);
+    const decipher = key && crypto.createDecipheriv(CIPHER, key, start);
     for (;;) {
       const buf = Buffer.allocUnsafe(CHUNK);
       const n = fs.readSync(fd, buf, 0, CHUNK, null);
       if (n === 0) return;
-      yield buf.subarray(0, n);
+      yield decipher ? decipher.update(buf.subarray(0, n)) : buf.subarray(0, n);
     }
   } finally {
     fs.closeSync(fd);
   }
 }
 
-export function sumOfFile(file) {
+export function sumOfFile(file, key = null) {
   const hash = crypto.createHash('sha256');
-  for (const chunk of chunksOf(file)) hash.update(chunk);
+  for (const chunk of chunksOf(file, key)) hash.update(chunk);
   return hash.digest('hex');
 }
 
 /** The lines of a file that are not empty. Refuses at the end when the file is not the one with this sum. */
-export function* readLines(file, { sha256, name }) {
+export function* readLines(file, { sha256, name, key = null }) {
   const hash = crypto.createHash('sha256');
   let rest = [];
-  for (const chunk of chunksOf(file)) {
+  for (const chunk of chunksOf(file, key)) {
     hash.update(chunk);
     let from = 0;
     for (let at = chunk.indexOf(10); at >= 0; at = chunk.indexOf(10, from)) {
