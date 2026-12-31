@@ -84,7 +84,11 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
 
   // A panel is filled again when it opens, because it may have been left on a list inside it, such as notes to choose.
   const screen = { run: null, host, lastView: null, fill: {} };
-  const onChange = (key) => screen.fill[key]?.();
+  // These two also when they close, because the actions of the app press the rows in them.
+  const onChange = (key, closed) => {
+    if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
+    hintNoteKeys(ctx);
+  };
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
     layout: panels.add('layout', 'Layout'),
