@@ -446,8 +446,8 @@
 }
 
 .tk-tl-band:nth-of-type(even) {
-  bottom: 6px;
-  opacity: 0.6;
+  top: 2px;
+  bottom: auto;
 }
 
 .tk-tl-dot {
