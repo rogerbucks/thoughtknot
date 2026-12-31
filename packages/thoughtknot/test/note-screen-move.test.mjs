@@ -220,5 +220,6 @@ test('something added at the end of a long note is brought into view', async (t)
   await fx.press('add');
   await fx.press('add-text');
   await wait();
-  assert.deepEqual(seen, [fx.inside('garden').at(-1)]);
+  // The box for its words is brought into view too, and has no id.
+  assert.deepEqual(seen.filter(Boolean), [fx.inside('garden').at(-1)]);
 });

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isPrivateKeyMissing } from './crypto-vault.mjs';
+import { noteJobFailure } from './job-problems.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
@@ -192,6 +193,7 @@ function parseCliArgs(argv) {
   const opts = {
     command: 'backup',
     vault: '',
+    configDir: '',
     backupRoot: '',
     from: '',
     to: '',
@@ -218,6 +220,7 @@ function parseCliArgs(argv) {
     const a = argv[i];
     if (a === '--vault') opts.vault = takeOptValue(argv, i++, '--vault');
     else if (a.startsWith('--vault=')) opts.vault = a.slice('--vault='.length);
+    else if (a === '--config-dir') opts.configDir = takeOptValue(argv, i++, '--config-dir');
     else if (a === '--backup-root') opts.backupRoot = takeOptValue(argv, i++, '--backup-root');
     else if (a.startsWith('--backup-root=')) opts.backupRoot = a.slice('--backup-root='.length);
     else if (a === '--backup-dir') opts.backupRoot = takeOptValue(argv, i++, '--backup-dir');
@@ -259,7 +262,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const opts = parseCliArgs(argv);
   if (opts.help) {
     console.log(
-      'Usage: node src/backup-cli.mjs [backup | verify --from <dir> | restore --from <dir> --to <dir> [--force]] [--recovery-key] [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--backup-dir <dir>] [--backup-root <dir>] [--json] [--quiet]',
+      'Usage: node src/backup-cli.mjs [backup | verify --from <dir> | restore --from <dir> --to <dir> [--force]] [--recovery-key] [--once] [--keep 30] [--launchd-plist] [--interval-seconds 21600] [--vault <dir>] [--config-dir <dir>] [--backup-dir <dir>] [--backup-root <dir>] [--json] [--quiet]',
     );
     return 0;
   }
@@ -326,7 +329,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   );
   const exitCode = privateWalSkipped || keyMissing ? 1 : 0;
   const next = keyMissing
-    ? 'Put private/.vault-key.json back from an older backup of the private notes. Those backups are kept.'
+    ? 'Put private/.vault-key.json back from any older copy of the vault folder. Backups of the private notes hold it too, and none is deleted.'
     : out.results.research?.skipped
       ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
       : privateWalSkipped
@@ -353,6 +356,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const code = runBackupCli();
     if (code) process.exitCode = code;
   } catch (err) {
+    // A person who started it has just seen it fail.
+    if (process.argv.includes('--once')) noteJobFailure('backup', 'making a backup', err);
     printReport({
       status: 'FAIL',
       exitCode: 1,

@@ -73,6 +73,18 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'hierarchy',
+    title: 'Show what belongs under what',
+    also: 'hierarchy tree org chart family outline organisation parent child',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Hierarchy.',
+      'It starts from the links between them. Drag one onto another to put it under that one.',
+      'Press the small button beside an item to fold away what is under it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'draw',
     title: 'Draw on your notes',
     also: 'pen ink sketch handwriting picture note notes',
@@ -168,6 +180,17 @@ export const HELP_TOPICS = Object.freeze([
       'It says what failed and where. It never says what you wrote.',
     ],
     run: 'app.problem',
+  },
+  {
+    id: 'check',
+    title: 'Is everything working?',
+    also: 'check test health working backup database job watcher broken safe',
+    steps: [
+      'Press Check my app, here or in Settings.',
+      'Each line says Works, Needs you or Not tested.',
+      'A line that needs you says what to do.',
+    ],
+    run: 'app.check',
   },
   {
     id: 'safe',

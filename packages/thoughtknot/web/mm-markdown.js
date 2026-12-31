@@ -254,6 +254,20 @@
     return codeEl;
   }
 
+  /** Where bold ends. When italic words end at the same place there are three stars, and the last two are for bold. */
+  function endOfBold(src, from) {
+    const close = src.indexOf('**', from);
+    const isThree = close > -1 && src[close + 2] === '*' && src[close + 3] !== '*';
+    // The first of the three is for italic only when italic is open in here.
+    return isThree && src.slice(from, close).split('*').length % 2 === 0 ? close + 1 : close;
+  }
+
+  /** Where italic ends. Bold words inside it have signs of their own, which are skipped. */
+  function endOfItalic(src, from) {
+    for (let i = src.indexOf('*', from); i > -1; i = src.indexOf('*', i + 2)) if (src[i + 1] !== '*') return i;
+    return -1;
+  }
+
   /** The footnotes of the text that is being drawn: what each says, and the ones that were pointed to, in that order. */
   let footnotes = null;
 
@@ -396,7 +410,7 @@
 
       // 3. Bold **text**
       if (ch === '*' && src[i + 1] === '*') {
-        const close = src.indexOf('**', i + 2);
+        const close = endOfBold(src, i + 2);
         if (close > i + 2) {
           flush();
           const strong = mk(doc, 'strong', 'tk-md-strong');
@@ -422,7 +436,7 @@
 
       // 5. Italic *text*
       if (ch === '*' && src[i + 1] !== '*') {
-        const close = src.indexOf('*', i + 1);
+        const close = endOfItalic(src, i + 1);
         if (close > i + 1 && src[i + 1] !== ' ' && src[close - 1] !== ' ') {
           flush();
           const em = mk(doc, 'em', 'tk-md-em');
@@ -684,6 +698,8 @@
             box.type = 'checkbox';
             box.disabled = true;
             box.checked = checked;
+            // Where the letter of the tick is in the text, for the screen where it can be ticked (#3452).
+            if (box.dataset) box.dataset.at = String(starts[i] + at + tm.indices[1][0]);
             if (typeof box.setAttribute === 'function') {
               box.setAttribute('type', 'checkbox');
               box.setAttribute('disabled', 'disabled');

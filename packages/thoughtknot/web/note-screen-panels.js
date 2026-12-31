@@ -11,6 +11,7 @@ import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
+import { commentsRow } from './note-screen-comments.js';
 import { groupRow } from './note-screen-group.js';
 import { linkRow } from './note-link.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -23,6 +24,8 @@ import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
 import { themeRow } from './note-theme-panel.js';
 import { isAllAreas } from './research-scope.js';
+import { createThing } from './note-screen-add.js';
+import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -47,6 +50,7 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
     choose: (mode) => ctx.applyTemporaryOverride({ layout_mode: mode }),
   });
   more.textContent = '';
+  if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   more.appendChild(menuHeading(doc, 'Tidy up the map'));
   for (const [kind, label] of TIDY) {
     more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
@@ -184,6 +188,8 @@ export function renderMoreTop(ctx, body, view) {
     spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
     magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
     allMiniRows(ctx, body, { note: activeNode, run });
+    const remarks = commentsRow(ctx, activeNode, 'note-comments');
+    if (remarks) body.appendChild(menuRow(doc, remarks));
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
@@ -213,6 +219,9 @@ export function renderMoreTop(ctx, body, view) {
     removeRows(ctx, body, { node: activeNode, place, from: placedIn, target: 'note', run });
   }
   body.appendChild(menuHeading(doc, 'Everything else'));
+  body.appendChild(
+    menuRow(doc, { key: 'more-to-do', label: 'Still to do', hint: 'in all notes', run: () => ctx.openToDos() }),
+  );
   body.appendChild(menuRow(doc, { key: 'more-loose', label: 'Not in any note', run: () => ctx.openList('loose') }));
   body.appendChild(menuRow(doc, { key: 'more-bin', label: 'Bin', run: () => ctx.openList('bin') }));
   body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
@@ -254,6 +263,8 @@ export function renderItemPanel(
     const hint = 'then press others';
     body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
   }
+  const remarks = commentsRow(ctx, node, 'item-comments');
+  if (remarks) body.appendChild(menuRow(doc, remarks));
   marksRow(ctx, body, node, 'item-marks');
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
@@ -261,6 +272,8 @@ export function renderItemPanel(
   const inNote = place?.parent_id || ctx.local.activeContainerId;
   // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {
+    const el = ctx.ui.treeHost.querySelector?.('.is-selected');
+    treeRows(ctx, body, { el, node, from: inNote, run, create: createThing });
     moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
     groupRow(ctx, body, { node, target: 'item', run });
     historyRows(ctx, body, { node, target: 'item', run });

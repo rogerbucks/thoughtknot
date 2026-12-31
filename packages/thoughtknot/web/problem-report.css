@@ -56,3 +56,68 @@
   min-height: 24px;
   cursor: pointer;
 }
+
+/* Check my app (#3534). The window itself looks like the help, in app-help.css. */
+.tk-check p {
+  margin: 0;
+}
+
+.tk-check-hint {
+  color: var(--tk-muted);
+}
+
+.tk-check .tk-check-said {
+  margin-block: 12px;
+  font-weight: 600;
+}
+
+.tk-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-check-line {
+  display: flex;
+  gap: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-check-line .tk-i {
+  flex: none;
+  margin-top: 2px;
+  color: var(--tk-muted);
+}
+
+.tk-check-line.is-fix .tk-i {
+  color: var(--tk-risk);
+}
+
+.tk-check-words {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-check-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.tk-check-state {
+  color: var(--tk-muted);
+}
+
+.is-fix .tk-check-state {
+  color: var(--tk-risk);
+  font-weight: 600;
+}
+
+.tk-check [aria-disabled='true'] {
+  opacity: 0.6;
+}
