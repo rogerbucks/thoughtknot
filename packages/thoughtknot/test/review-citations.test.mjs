@@ -5,6 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { withFingerprint } from '../src/core-repo-checks.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
+import { citeReference } from '../src/references.mjs';
 import { start } from './folder-load-fixture.mjs';
 import { PAGE_WORDS } from './page-words.mjs';
 
@@ -79,7 +80,9 @@ test('what the user cites does not wait, and the source that they cite still doe
   save('items', 'note', DECISIONS.accepted);
   save('sources', 'found', { title: 'Found by an assistant' }, byAi);
   save('relations', 'mine', { from: 'items/note', to: 'sources/found', kind: 'cites' });
-  assert.deepEqual(waiting(), ['found']);
+  save('sources', 'own', { title: 'Saved by the user' });
+  save('relations', 'both', { from: 'items/note', to: 'sources/own', kind: 'cites' });
+  assert.deepEqual(waiting(), ['found'], 'a source that the user saved and cited is not new to them');
   cite('sly');
   save('relations', 'sly', { seen_by_user: 'decided', properties: { seen_by_user: 'decided' } }, byAi);
   assert.deepEqual(waiting(), ['found', 'sly', 'sly-page'], 'an assistant can not say that the user saw it');
@@ -164,4 +167,18 @@ test('an assistant that sends a checked citation back as it was listed changes n
   const after = store.get('research', 'relations', 'first');
   assert.equal(after.trust_status, 'official');
   assert.equal(after.rev, listed.rev, 'it was not saved again');
+});
+
+test('the same citation again says nothing new', async (t) => {
+  const { app, save, waiting, byAi } = await open(t);
+  save('sources', 'page', { title: 'Page' }, byAi);
+  const sent = { referenceId: 'page', targetCollection: 'items', targetId: 'note', source: 'watcher_artefact' };
+  const { store } = app.srv;
+  citeReference(store, { ...sent, quote: 'Prune in June' });
+  save('items', 'note', DECISIONS.accepted);
+  assert.deepEqual(waiting(), []);
+  const again = citeReference(store, { ...sent, quote: 'Prune in June' });
+  assert.deepEqual([again.status, again.relation.rev, waiting()], ['cited', 1, []]);
+  citeReference(store, { ...sent, quote: 'Prune in July' });
+  assert.equal(waiting().length, 2, 'other words are new');
 });

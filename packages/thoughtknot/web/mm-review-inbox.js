@@ -1236,14 +1236,14 @@
       const fromKey = String(rel.from || '');
       const toKey = String(rel.to || '');
       // The user's own note never waited, so nothing cited on it was counted when they decided about it.
-      const seen = ownNotes.has(fromKey) && rel.seen_by_user !== 'made' ? null : rel.seen_by_user;
+      const seen = ownNotes.has(fromKey) && rel.seen_by_user === 'decided' ? null : rel.seen_by_user;
       if (!parents.has(fromKey) || !(parents.get(fromKey) || seen)) continue;
       foldedEdgeIds.add(rel.id);
       foldedEdgeCount += 1;
       if (!foldedEdgesByParent[fromKey]) foldedEdgesByParent[fromKey] = [];
       foldedEdgesByParent[fromKey].push(rel);
       // A source that the user only linked to can still be one that they never looked at.
-      const isSeen = parents.get(fromKey) || seen === 'decided';
+      const isSeen = parents.get(fromKey) || seen === 'decided' || seen === 'own';
       if (isSeen && toKey.startsWith('sources/')) foldedSourceIds.add(toKey.slice('sources/'.length));
     }
     return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount, citationTitle };
