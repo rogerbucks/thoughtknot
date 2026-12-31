@@ -126,6 +126,9 @@ test('words are found as someone reads them, and never inside another word or nu
     '| Month | Task |',
     "Rent was 1 500 pounds, food 2\u202f400 dollars and fuel 1'300 francs. Wages rose > 40 percent, to −\u00a0700 kroner.",
     'In 2026 600 people came. The fee – 80 crowns – is low.',
+    'Paid in room 12',
+    '300 people came. Total -> 900 euros a year, or 30 % less.',
+    '| Rose | 12 | 250 grams each spring |',
     '玫瑰喜欢充足的阳光和沙质土壤。',
   ];
   await v.change('guide', { content_json: { note: lines.join('\n') } });
@@ -144,6 +147,11 @@ test('words are found as someone reads them, and never inside another word or nu
     ['Rent was 1', 'missing'],
     ['40 percent, to', 'missing'],
     ['700 kroner.', 'missing'],
+    ['300 people came', 'found'],
+    ['250 grams each spring', 'found'],
+    ['900 euros a year', 'found'],
+    ['900 euros a year, or 30', 'missing'],
+    ['1,500 pounds, food', 'found'],
     ['600 people came', 'found'],
     ['80 crowns – is low', 'found'],
     ['23 metres.', 'missing'],

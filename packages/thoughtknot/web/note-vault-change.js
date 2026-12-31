@@ -1,6 +1,7 @@
 // Goes from the notes of one vault to those of the other. Everything that is about the notes of the first one is closed
 // and let go of at once, so the screen is empty until the notes of the other one are there.
 
+import { leaveTables } from './data-table-model.js';
 import { stopDrawing } from './note-pen-off.js';
 import { whenReleased } from './note-fields-data.js';
 import { settle } from './note-screen-ink-pick.js';
@@ -23,7 +24,7 @@ const say = wordsFor('note-vault-change', {
  * way, and choices about the screen itself. Anything new is let go of unless it is named here.
  */
 const STAYS = new Set([
-  ...['unsaved', 'fieldDrafts', 'formulaDrafts', 'blankFields', 'toDoDrafts', 'ownWrites'],
+  ...['unsaved', 'fieldDrafts', 'formulaDrafts', 'blankFields', 'toDoDrafts', 'ownWrites', 'dataTables'],
   ...['optionsSaved', 'timelineSaved', 'inkVisibility', 'inspectorTab', 'detailsOpen', 'pens', 'ink', 'hl', 'find'],
 ]);
 
@@ -34,6 +35,7 @@ function clearLocal({ local, ownParts }) {
     if (key in fresh) local[key] = fresh[key];
     else delete local[key];
   }
+  leaveTables(local);
   const { queue, saving, isSaving, waiting } = local.ink;
   clearTimeout(local.ink.resting);
   Object.assign(local.ink, fresh.ink, { queue, saving, isSaving, waiting });

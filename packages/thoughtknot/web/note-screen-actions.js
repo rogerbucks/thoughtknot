@@ -137,6 +137,7 @@ export const ITEM_ACTIONS = Object.freeze([
   ['comment', 'Comment on it', 'remark annotate discuss reply', 'item-comments'],
   ['used', 'Where it is used', 'links places', 'item-used'],
   ['link', 'Copy link to this item', 'share address url', 'item-link'],
+  ['export', 'Save the table as a file', 'csv export download data', 'item-export', { isUserOnly: true }],
   ['archive', 'Archive', 'put away', 'item-archive', { isRisky: true }],
   ['delete', 'Delete', 'remove bin ungroup', 'item-bar-delete', { isRisky: true, keys: ['backspace', 'delete'] }],
 ]);

@@ -1489,9 +1489,10 @@
   font-size: 16px;
 }
 
+/* Under the bar of the note, which is higher with bigger words. note-screen-item.js says how high it is now. */
 .tk-note-screen .tk-undo-toast {
   position: absolute;
-  top: 72px;
+  top: calc(var(--note-bar, 60px) + 12px);
   bottom: auto;
   z-index: 28;
   border-color: var(--tk-border);
@@ -2415,6 +2416,27 @@
   font-size: 15px;
   text-align: center;
   white-space: nowrap;
+}
+
+/* With large text the buttons take a second line. */
+.tk-find-row + .tk-find-row {
+  flex-wrap: wrap;
+}
+
+.tk-find-data:not([hidden]) {
+  padding: 0 8px;
+}
+
+.tk-note-screen .tk-find-data .tk-nb {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+
+.tk-find-note {
+  color: var(--tk-muted);
+  font-size: 14px;
 }
 
 .is-finding .tk-note-item.is-foot {

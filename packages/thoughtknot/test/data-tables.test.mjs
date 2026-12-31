@@ -423,3 +423,44 @@ test('a table from before is made again when the vault opens, with all its digit
   const add = { op: 'add_rows', table: 'old', columns: [{ id: 'c_1', kind_rev: 1 }], rows: [['new']] };
   assert.deepEqual(repo.changeData({ request_id: 'after-that', requests: [add] }, MAC).answers[0].rows, [[8, 8]]);
 });
+
+test('choices keep the order that they are put in, however often', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a']]);
+  const change = (changes) => fx.one({ op: 'change_column', table: fx.id, column: 'c_1', changes });
+  change([{ what: 'kind', to: 'choice', was: 'text' }, ...['A', 'B', 'C'].map((to) => ({ what: 'choice', to, was: null }))]); // prettier-ignore
+  const names = () => fx.read().columns[0].choices.map((c) => c.name).join(''); // prettier-ignore
+  const move = (name, to) => change([{ what: 'choice_place', id: fx.choice('c_1', name), to: to && fx.choice('c_1', to), was: name }]); // prettier-ignore
+  move('C', 'A');
+  assert.equal(names(), 'CAB');
+  move('C', null);
+  assert.equal(names(), 'ABC');
+  assert.equal(move('A', 'B').changed, 0, 'it is there already');
+  for (let n = 0; n < 70; n += 1) {
+    const [, middle, last] = names();
+    move(last, middle);
+    assert.equal(names(), `A${last}${middle}`);
+  }
+  assert.throws(() => change([{ what: 'choice_place', id: 'choice-000000000000', to: null, was: 'A' }]), {
+    code: 'not_found',
+  });
+  const { entry } = fx.send({ op: 'change_column', table: fx.id, column: 'c_1', changes: [{ what: 'choice_place', id: fx.choice('c_1', 'A'), to: null, was: 'A' }] }); // prettier-ignore
+  assert.equal(names().at(-1), 'A');
+  fx.undo(entry);
+  assert.equal(names()[0], 'A');
+});
+
+test('cells that said a choice in words follow when it is renamed, and Undo takes that back', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['red'], [' Red '], ['blue'], ['red']]);
+  fx.remove([4]);
+  const change = (changes) => fx.send({ op: 'change_column', table: fx.id, column: 'c_1', changes });
+  change([{ what: 'kind', to: 'choice', was: 'text' }, { what: 'choice', to: 'Red', was: null }]); // prettier-ignore
+  assert.deepEqual(fx.rows().map(([, value]) => value), ['red', ' Red ', 'blue']); // prettier-ignore
+  const id = fx.choice('c_1', 'Red');
+  const { entry } = change([{ what: 'choice', id, to: 'Crimson', was: 'Red' }]);
+  assert.deepEqual(fx.rows().map(([, value]) => value), [id, id, 'blue']); // prettier-ignore
+  assert.equal(fx.undo(entry).status, 'done');
+  assert.deepEqual(fx.rows().map(([, value]) => value), ['red', ' Red ', 'blue']); // prettier-ignore
+  assert.equal(fx.read().columns[0].choices[0].name, 'Red');
+});

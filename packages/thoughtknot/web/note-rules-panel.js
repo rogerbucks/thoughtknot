@@ -80,7 +80,7 @@ const say = wordsFor('noteRulesPanel', {
   colours: 'Colours',
 });
 
-function picker(doc, { key, label, value, options, save }) {
+export function picker(doc, { key, label, value, options, save }) {
   const pick = mk(doc, 'select', 'tk-o-pick');
   pick.dataset.k = key;
   pick.setAttribute('aria-label', label);
@@ -160,7 +160,7 @@ function valuePart(ctx, rule, { key, name, label, put }) {
 }
 
 /** One rule: its field, what is asked of it, and the value. */
-function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
+export function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
   const { doc } = ctx;
   const { field, part, op } = rule;
   const box = mk(doc, 'div', 'tk-o-box');

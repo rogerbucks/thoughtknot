@@ -308,6 +308,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'data-table',
+    title: 'Bring in a large table',
+    also: 'data spreadsheet excel csv file import paste rows columns numbers list note notes',
+    steps: [
+      'In a note, type / and choose New table. Paste the cells there, or press Choose a file.',
+      'Check what the app understood, and press Make the table.',
+      'Press a heading to sort, filter or add up. Press Undo if it is not right.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'text-table',
     title: 'Join cells in a table of text',
     also: 'merge merged cells split table rows columns words note notes',
