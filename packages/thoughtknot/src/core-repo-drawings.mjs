@@ -11,7 +11,7 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { softDeleteEdge, softDeleteInkStroke, updateInkStroke } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
-import { putOnWords, readKept } from './core-repo-multimedia-ink.mjs';
+import { keepAnchors, putOnWords, readKept } from './core-repo-multimedia-ink.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -128,10 +128,10 @@ function cut(joined, ctx, line, parts, looks) {
  * Changes lines of one drawing. Each of `lines` has an `id` and the `rev` that the screen has of it, and then: `path`,
  * its points in the order they were drawn, with `ref_w` and `ref_h` when they are in another measure; `color` and `width`; or `parts`, what is left of it after rubbing out, none
  * for all of it. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
- * of its lines. Everything is saved, or nothing.
+ * of its lines. Without it, `anchors` says which items of the note it is on. Everything is saved, or nothing.
  */
 export function changeDrawing(repo, body, rawCtx) {
-  const { drawing, lines, place } = body;
+  const { drawing, lines, place, anchors } = body;
   if (typeof drawing !== 'string' || !Array.isArray(lines) || lines.length === 0 || lines.length > MAX_LINES) {
     throw new Refusal('schema', `drawing and 1 to ${MAX_LINES} lines are required.`);
   }
@@ -172,6 +172,8 @@ export function changeDrawing(repo, body, rawCtx) {
         );
     }
     if (place) put(db, joined, ctx, drawing, place);
+    // An older app moves the lines and does not know that they go along with the items, so then they no longer do.
+    else if (anchors !== undefined || lines.some(({ path }) => path)) keepAnchors(joined, drawing, anchors ?? [], ctx);
     const left = db.prepare(
       'SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq ASC, stroke_id ASC',
     );

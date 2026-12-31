@@ -32,6 +32,7 @@ import {
   sha256Canonical,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
+import { partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';
@@ -174,9 +175,10 @@ export class CoreRepository {
 
   queryNodes(query, grammar, opts = {}) {
     const compiled = validateDeclarativeQuery(query, grammar, { ...opts, privacyTier: this.privacyTier });
+    const part = partAfter(opts.after, compiled.orderSql);
     return this.studioDb.db
-      .prepare(`SELECT * FROM nodes WHERE ${compiled.whereSql} ${compiled.orderSql} LIMIT ? OFFSET ?`)
-      .all(...compiled.params, compiled.limit, opts.offset || 0);
+      .prepare(`SELECT * FROM nodes WHERE ${compiled.whereSql}${part.where} ${part.order} LIMIT ?`)
+      .all(...compiled.params, ...part.params, compiled.limit);
   }
 
   updateNode(id, expectedRev, patch, rawCtx = {}) {

@@ -1,8 +1,8 @@
 // Comments on a note or on its words (#3453): the pin on what has one, and the panel to write, answer and resolve them.
 // A comment is kept beside the note. Nothing here changes the words of the note.
 
+import { findBy } from './list-index.js';
 import { barButton, mk } from './note-screen-menus.js';
-import { readMarks } from './note-screen-highlights.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
 import { hasParts, plainWords } from './note-words.js';
@@ -51,17 +51,11 @@ export function canComment(ctx, node) {
   return (node.privacy_tier === 'tier1_private') === (ctx.getZone() === 'private');
 }
 
-const readComments = async (ctx) => (await ctx.api(`${ctx.coreBase()}/comments`)).comments ?? [];
+export const readComments = async (ctx) => (await ctx.api(`${ctx.coreBase()}/comments`)).comments ?? [];
 
-/** What is kept beside the words of the notes: highlights, drawings, places of comments, and the comments. */
-export async function readBeside(ctx) {
-  const [marks, comments] = await Promise.all([readMarks(ctx), readComments(ctx)]);
-  return { marks, comments };
-}
-
-export const commentsOn = (local, id) => (local.comments ?? []).filter((one) => one.node_id === id && !one.reply_to);
+export const commentsOn = (local, id) => findBy(local.comments, 'node_id', id).filter((one) => !one.reply_to);
 const openOn = (local, id) => commentsOn(local, id).filter((one) => one.is_open);
-const repliesTo = (local, id) => local.comments.filter((one) => one.reply_to === id);
+const repliesTo = (local, id) => findBy(local.comments, 'reply_to', id);
 const placeOf = (local, id) => (local.marks ?? []).find((one) => one.comment === id && one.place) ?? null;
 
 /** The button that says how many there are. It stands on an item, and beside the name of the open note. */

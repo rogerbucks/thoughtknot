@@ -5,7 +5,7 @@ import { setOptions, optionsOf } from './note-options.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { elOf, placeNow, sizable } from './note-screen-size.js';
 import { lookAround, saveStyle } from './note-theme.js';
-import { ROLES, THEMES, changed, lookFrom, ownOf } from './note-theme-values.js';
+import { NONE, ROLES, THEMES, changed, lookFrom, ownOf } from './note-theme-values.js';
 import { isPainting, togglePainter } from './note-theme-painter.js';
 
 const NEEDS_COLOUR = ['plain', 'stripes', 'hatch', 'dots', 'grid'];
@@ -91,7 +91,7 @@ const refill = (ctx, panel, fill) => {
 function fillTheme(ctx) {
   const { doc, local } = ctx;
   const id = local.activeContainerId;
-  const { theme, roles, allRoles } = optionsOf(ctx, id);
+  const { theme, roles } = optionsOf(ctx, id);
   const set = (change) => setOptions(ctx, id, () => change);
   refill(ctx, 'theme', (body) => {
     const list = mk(doc, 'div', 'tk-look-themes');
@@ -108,7 +108,8 @@ function fillTheme(ctx) {
       list.append(row);
     }
     body.append(list, menuHeading(doc, 'Change in this note'));
-    const save = (change) => set({ roles: changed(allRoles, change) });
+    // From what is stored by then, because the change before this one may still be on its way.
+    const save = (change) => setOptions(ctx, id, ({ allRoles }) => ({ roles: changed(allRoles, change) }));
     fillRoles(ctx, body, {
       base: lookFrom({ theme, roles: {} }),
       own: roles,
@@ -117,7 +118,7 @@ function fillTheme(ctx) {
       again: () => fillTheme(ctx),
     });
     if (Object.keys(roles).length > 0) {
-      const run = () => set({ roles: {} });
+      const run = () => save(NONE);
       body.append(
         menuRow(doc, { key: 'theme-reset', label: 'Back to the theme', hint: 'all changes in this note', run }),
       );
@@ -144,7 +145,8 @@ function fillStyle(ctx, what) {
   const el = elOf(ctx, what);
   if (!el) return;
   const around = lookAround(ctx, el);
-  const own = ownOf(placeNow(ctx, what.from, what.nodes[0].id));
+  const owns = what.nodes.map((node) => ownOf(placeNow(ctx, what.from, node.id)));
+  const [own] = owns;
   const save = async (change) => {
     try {
       await ctx.asStep(() => saveStyle(ctx, { what, el: elOf(ctx, what) }, change));
@@ -162,8 +164,8 @@ function fillStyle(ctx, what) {
       };
       body.append(menuRow(doc, { key: 'style-paint', label: 'Copy to other items', hint: 'then press them', run }));
     }
-    if (Object.keys(own).length > 0) {
-      const run = () => save(null);
+    if (owns.some((one) => Object.keys(one).length > 0)) {
+      const run = () => save(NONE);
       body.append(
         menuRow(doc, { key: 'style-reset', label: 'Back to the theme', hint: 'all changes to this item', run }),
       );

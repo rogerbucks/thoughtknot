@@ -7,7 +7,7 @@ import { arrange, createMemory, createPalette, nameKeys } from '../web/app-palet
 import { SHELL_ACTIONS, startShell } from '../web/app-shell-actions.js';
 import { hintKeys, listKeys, startShortcuts } from '../web/app-shortcuts.js';
 import { MATCHERS, SIGNALS, createSearch, isNear } from '../web/palette-search.js';
-import { actionSource, noteSource, readAll, searchWords } from '../web/palette-sources.js';
+import { actionSource, noteSource, searchWords } from '../web/palette-sources.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { sayIfNotOpen } from '../web/stage2-slash-actions.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -194,6 +194,24 @@ test('notes are found by the words in them, but not in a part that is marked pri
   assert.equal(reads, 2);
 });
 
+test('of notes that match as well, the last changed ones are shown', async () => {
+  const nodes = Array.from({ length: 30 }, (_, i) => ({
+    id: `n${String(i).padStart(2, '0')}`,
+    role: 'element',
+    kind: 'note',
+    title: `Garden ${i}`,
+    updated_at: `2026-01-${String(((i * 7) % 30) + 1).padStart(2, '0')}T00:00:00Z`,
+  }));
+  const source = noteSource({ read: async () => ({ nodes }), open() {} });
+  await source.find('g');
+  const shown = createSearch().rank(await source.find('garden'), 'garden');
+  const newest = nodes.toSorted((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  assert.deepEqual(
+    shown.map(({ id }) => id),
+    newest.map(({ id }) => `note:${id}`),
+  );
+});
+
 test('it stays shut over another window, and keys are named for the keyboard', () => {
   const palette = createPalette({ doc: makeDoc(), canOpen: () => false });
   palette.addSource(actionSource(createActionList()));
@@ -289,7 +307,7 @@ test('the list of keys leaves out what this window can never do, and a button na
 });
 
 /** The shell on a page with these windows open, and what a key does there. The first in `ids` is the first in the page. */
-function shell(ids, { letters = null, over = null, isLeft = false } = {}) {
+function shell(ids, { letters = null, over = null, isLeft = false, says = '', notes = null } = {}) {
   const heard = { true: [], false: [] };
   const doc = makeDoc();
   doc.body = doc.createElement('body');
@@ -304,17 +322,35 @@ function shell(ids, { letters = null, over = null, isLeft = false } = {}) {
   const done = [];
   const list = createActionList();
   list.set('note', [
-    { id: 'del', scope: 'note', group: 'G', label: 'Delete', keys: ['backspace'], run: () => void done.push('del') },
+    {
+      id: 'del',
+      scope: 'note',
+      group: 'G',
+      label: 'Delete',
+      keys: ['backspace'],
+      run: () => {
+        done.push('del');
+        if (says) throw new Error(says);
+      },
+    },
   ]);
   const storage = { getItem: () => letters, setItem() {} };
-  startShell({ doc, setStatus() {}, readNotes() {}, openNote() {}, storage }, list);
+  doc.querySelector = (query) => (query === '.tk-note-screen' ? notes : null);
+  const said = [];
+  const host = {
+    setStatus: (words) => said.push(words),
+    readNotes() {},
+    openNote() {},
+    isOverNotes: () => Boolean(notes),
+  };
+  startShell({ doc, storage, ...host }, list);
   const isTaken = (key, more = {}) => {
     const ev = { key, code: '', target: {}, defaultPrevented: false, stopImmediatePropagation() {}, ...more };
     ev.preventDefault = () => (ev.defaultPrevented = true);
     for (const fn of [...heard.true, ...heard.false]) if (!ev.defaultPrevented) fn(ev);
     return ev.defaultPrevented;
   };
-  return { isTaken, done, root: doc.documentElement };
+  return { isTaken, done, said, root: doc.documentElement };
 }
 
 test('no key reaches the notes under another window, wherever that window is in the page', () => {
@@ -333,31 +369,21 @@ test('no key reaches the notes under another window, wherever that window is in 
   assert.deepEqual(done, ['del'], 'it works in the notes themselves');
 });
 
+test('what an action says shows in the notes while they lie over the page', async () => {
+  const notes = makeDoc().createElement('div');
+  for (const at of [notes, null]) {
+    const { isTaken, said } = shell([], { says: 'Not now.', notes: at });
+    assert.ok(isTaken('Backspace'));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(said, at ? [] : ['That did not work: Not now.']);
+  }
+  assert.equal(notes.children[0].children[0].textContent, 'That did not work: Not now.');
+});
+
 test('/ is off with the one-letter keys', () => {
   assert.equal(shell([], { letters: 'off' }).isTaken('/'), false);
   assert.ok(shell([]).isTaken('/'));
   assert.ok(shell([]).isTaken('/', { shiftKey: true }), 'some keyboards need Shift for it');
-});
-
-test('every note is read, past the most that one request gives', async () => {
-  const vault = Array.from({ length: 2300 }, (_, i) => ({ id: `n${i}` }));
-  const asked = [];
-  const all = await readAll(async (page) => {
-    asked.push(page);
-    const { limit, offset } = Object.fromEntries(new URLSearchParams(page));
-    return { nodes: vault.slice(Number(offset), Number(offset) + Number(limit)) };
-  });
-  assert.equal(all.length, 2300);
-  assert.deepEqual(asked, ['limit=1000&offset=0', 'limit=1000&offset=1000', 'limit=1000&offset=2000']);
-});
-
-test('the server gives the notes after an offset', async (t) => {
-  const fx = await openRealScreen(t);
-  const ids = async (page) => (await fx.api(`/api/core/research/nodes?${page}`)).nodes.map(({ id }) => id);
-  const all = await ids('limit=1000');
-  assert.ok(all.length > 4);
-  assert.deepEqual([...(await ids('limit=3')), ...(await ids('limit=1000&offset=3'))], all);
-  assert.deepEqual(await ids('limit=1000&offset=-1'), all);
 });
 
 test('an open panel and the full view of a drawing keep the keys', () => {
@@ -439,5 +465,5 @@ test('a note that is not among those loaded says so, in the notes themselves', a
   const doc = makeDoc();
   const hostEl = doc.createElement('div');
   sayIfNotOpen({ doc, hostEl, local: { cannotOpen: true, isCut: { nodes: true } } });
-  assert.match(hostEl.children[0].children[0].textContent, /newest 1,000/);
+  assert.match(hostEl.children[0].children[0].textContent, /can load, or it is in the Bin/);
 });

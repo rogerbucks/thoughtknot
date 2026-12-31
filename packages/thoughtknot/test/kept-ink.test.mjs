@@ -4,15 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boxRound, isBeside, keptOf, mostlyOn, pictureItem } from '../web/kept-ink.js';
 import { bindInkSurfacePointers, createGlobalInkController } from '../web/ink-anywhere.js';
-import {
-  hiddenInk,
-  looseLinks,
-  readInk,
-  saveInk,
-  waitsForPen,
-  withDrawings,
-  withInkLinks,
-} from '../web/note-screen-ink.js';
+import { hiddenInk, looseLinks, readInk, saveInk, waitsForPen } from '../web/note-screen-ink.js';
 import { picturesOf } from '../web/note-screen-pictures.js';
 import { createStage2LocalState } from '../web/stage2-fallback.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
@@ -458,16 +450,7 @@ test('nothing on the screen moves while the pen is down', async () => {
   assert.deepEqual([ctx.loads, waitsForPen(ctx), ctx.local.ink.isOwed], [0, true, true]);
 });
 
-test('drawings are read apart when there are more notes than fit in one answer', async () => {
-  const ctx = {
-    coreBase: () => HERE,
-    api: async (url) => ({ nodes: url.includes('kind=ink') ? [{ id: 'a' }, { id: 'b' }] : [] }),
-  };
-  const read = async (most) => (await withDrawings(ctx, [{ id: 'a' }], most)).map((one) => one.id);
-  assert.deepEqual([await read(2), await read(1)], [['a'], ['a', 'b']]);
-});
-
-test('every line is read, and every link of a drawing, however many there are', async () => {
+test('every line is read, however many there are', async () => {
   const lines = Array.from({ length: 6001 }, (_, i) => i);
   const asked = [];
   const ctx = {
@@ -475,13 +458,10 @@ test('every line is read, and every link of a drawing, however many there are', 
     api: async (url) => {
       asked.push(url);
       const at = new URL(url, 'http://x').searchParams;
-      if (url.includes('/edges')) return { edges: [{ id: 'a' }, { id: 'b' }] };
       const from = Number(at.get('offset') ?? 0);
       return { ink_strokes: lines.slice(from, from + Number(at.get('limit'))) };
     },
   };
   assert.deepEqual(await readInk(ctx), lines);
   assert.equal(asked.length, 3);
-  const links = async (most) => (await withInkLinks(ctx, [{ id: 'a' }], most)).map((one) => one.id);
-  assert.deepEqual([await links(2), await links(1)], [['a'], ['a', 'b']]);
 });

@@ -209,7 +209,7 @@ test('the warning about a shared note is given again the next time the note is o
 test('a list that can not hold everything says that some may be missing', () => {
   const local = { nodes: [], edges: [], placements: [] };
   assert.equal(partNote(local), '');
-  assert.match(partNote({ ...local, edges: Array(1000).fill({}) }), /some may be missing/);
+  assert.match(partNote({ ...local, isCut: { nodes: false, edges: true } }), /some may be missing/);
 });
 
 test('a search result says where it is when another item has its name', () => {
@@ -235,10 +235,14 @@ test('a search result says where it is when another item has its name', () => {
   );
 });
 
-test('in a very large vault the list and the Add panel both say that some may be missing', async (t) => {
+test('every link is counted, and the list and the Add panel both say when a vault is too large for that', async (t) => {
   const fx = await open(t);
   for (let i = 0; i < 1000; i += 1) link(fx, `many-${i}`, 'gate', 'seeds', `kind_${i}`);
   await fx.ws.load();
+  await fx.press('note-used');
+  assert.doesNotMatch(fx.panel('used'), /some may be missing/);
+  fx.ws.inner().local.isCut = { nodes: true };
+  await fx.press('note-used');
   await fx.press('note-used');
   assert.match(fx.panel('used'), /some may be missing/);
   await fx.press('add');

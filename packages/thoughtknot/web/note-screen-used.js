@@ -1,6 +1,7 @@
 // Where an item is used, and telling apart items that share a name (#3359). Links are stored by id, so a name is only a
 // label and two items may have the same one.
 
+import { findBy } from './list-index.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 
 /** Links that the app draws for itself. They are not something the user linked. */
@@ -15,10 +16,9 @@ const nameOf = (text) =>
     .toLowerCase();
 const isItem = (node) => Boolean(node) && !node.deleted_at && !node._virtual && !NOT_ITEMS.has(node.kind);
 
-/** The most that the screen reads at once. Past it, a count or a look for a name may miss something, so it says so. */
-const MOST = { nodes: 1000, edges: 1000, placements: 2000 };
+/** A vault can hold more than the screen reads. Then a count or a look for a name may miss something, so it says so. */
 export const partNote = (local) =>
-  Object.entries(MOST).some(([list, most]) => (local[list] || []).length >= most)
+  Object.values(local.isCut ?? {}).some(Boolean)
     ? 'You have more notes or links than are checked here, so some may be missing.'
     : '';
 
@@ -48,16 +48,16 @@ export const isGroup = (node) => node?.kind === 'section' && node.role === 'cont
 
 /** The live places an item has. A research grouping only points at things, so being in one is not a place. */
 export function placesOf(local, id) {
-  return local.placements.filter((p) => {
-    if (p.deleted_at || p.child_id !== id) return false;
-    const parent = local.nodes.find((n) => n.id === p.parent_id);
+  return findBy(local.placements, 'child_id', id).filter((p) => {
+    if (p.deleted_at) return false;
+    const [parent] = findBy(local.nodes, 'id', p.parent_id);
     return !parent || (!parent.deleted_at && parent.kind !== 'grouping');
   });
 }
 
 export const holdersOf = (local, id) =>
   [...new Set(placesOf(local, id).map((p) => p.parent_id))]
-    .map((one) => local.nodes.find((n) => n.id === one))
+    .map((one) => findBy(local.nodes, 'id', one)[0])
     .filter(Boolean);
 
 /** Says where an item is, so two with the same name can be told apart. */
@@ -119,12 +119,12 @@ export const tellApartIfNeeded = (local, node) =>
 /** The notes an item is shown in, and its links in both directions. */
 export function usesOf(local, id) {
   const item = (one) => {
-    const node = local.nodes.find((n) => n.id === one);
+    const [node] = findBy(local.nodes, 'id', one);
     return isItem(node) ? node : null;
   };
   const links = (from, to) =>
-    (local.edges || [])
-      .filter((e) => !e.deleted_at && !NOT_LINKS.has(e.kind) && e[from] === id && e[to] !== id)
+    findBy(local.edges, from, id)
+      .filter((e) => !e.deleted_at && !NOT_LINKS.has(e.kind) && e[to] !== id)
       .map((e) => ({ kind: e.kind, node: item(e[to]) }))
       .filter((l) => l.node);
   const shownIn = holdersOf(local, id);
@@ -222,7 +222,7 @@ export function markUsed(ctx) {
   for (const el of ui.treeHost.querySelectorAll?.('[data-node-id]') || []) {
     const id = el.dataset.nodeId;
     const head = [...(el.children || [])].find((c) => /tk-(?:element|container)-head/.test(c.className || ''));
-    const node = head && id !== local.activeContainerId ? local.nodes.find((n) => n.id === id) : null;
+    const node = head && id !== local.activeContainerId ? findBy(local.nodes, 'id', id)[0] : null;
     if (!isItem(node)) continue;
     const uses = usesOf(local, id);
     if (uses.count === 0) continue;
