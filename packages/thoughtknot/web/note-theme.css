@@ -160,6 +160,10 @@
   font-size: calc(13px * var(--look-body-size, 1));
 }
 
+.tk-note-screen .tk-md.tk-md-compact {
+  font-size: calc(12.5px * var(--look-body-size, 1));
+}
+
 .tk-note-screen .tk-note-page .tk-md {
   font-size: calc(16px * var(--look-body-size, 1));
 }

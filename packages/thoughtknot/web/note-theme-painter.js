@@ -5,10 +5,11 @@ import { ITEM } from './note-screen-pick.js';
 import { sizable } from './note-screen-size.js';
 import { undoThis } from './note-screen-undo.js';
 import { saveStyle } from './note-theme.js';
-import { USUAL } from './note-theme-values.js';
+import { NONE } from './note-theme-values.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const TWICE_MS = 500;
+const STOPS = 'A press beside the items stops, and so does Esc.';
 
 export const isPainting = ({ local }) => Boolean(local.painter);
 
@@ -21,7 +22,7 @@ function stop(ctx) {
 }
 
 /** Every property, so that what the first item doesn't have is taken off the other one. */
-const wholeOf = (style) => ({ ...Object.fromEntries(Object.keys(USUAL).map((key) => [key, null])), ...style });
+const wholeOf = (style) => ({ ...NONE, ...style });
 
 async function paint(ctx, el) {
   const { painter } = ctx.local;
@@ -48,13 +49,16 @@ export function togglePainter(ctx, { style }) {
     const isTwice = !local.painter.stays && Date.now() - local.painter.since < TWICE_MS;
     if (!isTwice) return stop(ctx);
     local.painter.stays = true;
-    return void ctx.setStatus('Press each item that should look the same. Esc stops.');
+    return void ctx.setStatus(`Press each item that should look the same. ${STOPS}`);
   }
   const press = (ev) => {
     const el = ev.target?.closest?.(ITEM);
     ev.preventDefault?.();
     ev.stopPropagation?.();
-    if (ev.type === 'click' && el && !el.classList.contains('is-root')) void paint(ctx, el);
+    if (ev.type !== 'click') return;
+    // The only way out on a touch screen.
+    if (!el || el.classList.contains('is-root')) stop(ctx);
+    else void paint(ctx, el);
   };
   const key = (ev) => {
     if (ev.key !== 'Escape') return;
@@ -71,6 +75,6 @@ export function togglePainter(ctx, { style }) {
   };
   local.painter = { style, since: Date.now(), stays: false, isBusy: false, end };
   hostEl.classList.add('is-painting');
-  ctx.setStatus('Press the item that should look the same. Esc stops.');
+  ctx.setStatus(`Press the item that should look the same. ${STOPS}`);
   ctx.drawItemBar();
 }
