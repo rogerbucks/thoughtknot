@@ -52,5 +52,6 @@ export function inkBody({ local }, drawing, [dx, dy]) {
     ]);
     return { id, rev, path };
   });
-  return { drawing, lines };
+  // A line that was added elsewhere since would stay behind, so then nothing is moved.
+  return { drawing, whole: true, lines };
 }
