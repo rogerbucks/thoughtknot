@@ -6,6 +6,7 @@ import { createHelp, helpWords } from './app-help.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
 import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
+import { createExportAll } from './export-all.js';
 import { createFolderLoad } from './folder-load.js';
 import { lessAction, startLess } from './less-on-screen.js';
 import { icon } from './note-screen-menus.js';
@@ -241,7 +242,19 @@ export function startShell(host, list = appActions) {
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
   const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
   const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones });
-  list.set('shell', [...own, folderLoad.action, area, find, theme, lessAction(), ...problems, keysAction, helpAction]);
+  const copyAll = createExportAll({ doc, api: host.api });
+  list.set('shell', [
+    ...own,
+    folderLoad.action,
+    copyAll.action,
+    area,
+    find,
+    theme,
+    lessAction(),
+    ...problems,
+    keysAction,
+    helpAction,
+  ]);
   followNoteLinks(doc, openNote, setStatus);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.

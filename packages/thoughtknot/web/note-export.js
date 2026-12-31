@@ -1,48 +1,14 @@
 // Saves a table as a file that any spreadsheet opens (#3346). The file is made here, from what is on the screen, and only
 // the user can ask for it: no AI tool can start it, and the server never hears of it.
 
-import { Mistake, canHaveFields, isEmptyValue, readValue } from './field-values.js';
+import { Mistake, canHaveFields, isEmptyValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
 import { filterOf, itemsIn } from './note-options.js';
-import { CHECKED, NAME } from './note-rules.js';
+import { NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { tableText } from './table-text.js';
 
-/** Marks the text as UTF-8, or some spreadsheets show wrong letters. */
-const UTF8 = '\uFEFF';
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** Text that starts like this would be run as a formula by a spreadsheet, so it gets the mark that says it is text. */
-const asText = (text) => (/^\s*[=+\-@]|^[\t\r]/.test(text) ? `'${text}` : text);
-const quoted = (text) => (/[",;\r\n\t]/.test(text) || text.trim() !== text ? `"${text.replaceAll('"', '""')}"` : text);
-
-function headOf({ name, kind, settings }) {
-  if (kind === 'money') return `${name} (${settings.currency})`;
-  if (kind === 'percent') return `${name} (%)`;
-  if (kind === 'duration') return `${name} (days)`;
-  return name;
-}
-
-/** The value itself and not how it is shown, so that a spreadsheet can go on working with it. */
-export function cellText(node, col) {
-  if (col === NAME) return asText(node.title || 'Untitled');
-  if (col === CHECKED) return node.trust_status === 'official' ? 'Yes' : 'No';
-  if (!canHaveFields(node)) return '';
-  const raw = rawOf(node, col);
-  if (raw instanceof Mistake || isEmptyValue(raw)) return '';
-  const { fits, value } = readValue(col, raw);
-  if (!fits) return asText(String(raw));
-  if (col.kind === 'yesno') return value ? 'Yes' : 'No';
-  if (col.kind === 'choice') return asText(col.choices.find((c) => c.id === value).name);
-  return col.kind === 'text' ? asText(String(value)) : String(value);
-}
-
-export function tableText({ cols, nodes }) {
-  const lines = [
-    cols.map((col) => asText(headOf(col))),
-    ...nodes.map((node) => cols.map((col) => cellText(node, col))),
-  ];
-  return `${UTF8}${lines.map((line) => line.map(quoted).join(',')).join('\r\n')}\r\n`;
-}
 
 /** What is not in the file, in words. */
 export function leftOut(ctx, { note, cols, nodes, own }) {

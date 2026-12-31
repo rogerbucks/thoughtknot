@@ -298,6 +298,26 @@ export class PrivateKeyRing {
     });
   }
 
+  /** Asks for the passphrase again while the notes are open. A wrong one counts as it does when they are opened. */
+  async checkPassphraseAsync(passphrase) {
+    return this._serializeAsync(async () => {
+      this._checkBackoff();
+      if (!this.isUnlocked()) throw new Refusal('locked', 'Private notes are locked.');
+      const meta = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
+      const params = meta.params || SCRYPT_PARAMS;
+      const passKey = await deriveKeyAsync(passphrase, Buffer.from(meta.salt, 'base64'), params);
+      try {
+        unsealBuffer(meta.wrappedMaster, passKey, '_vault', 'master').fill(0);
+      } catch {
+        this._recordFailure();
+        throw new Refusal('auth', 'Incorrect passphrase.');
+      } finally {
+        passKey.fill(0);
+      }
+      this._failures = 0;
+    });
+  }
+
   unlockWithRecoveryKey(recoveryKey) {
     this._checkBackoff();
     if (!this.isInitialised()) throw new Refusal('not_initialised', 'Private vault has not been initialised yet.');

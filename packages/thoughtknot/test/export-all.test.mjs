@@ -1,0 +1,335 @@
+// A copy of everything as ordinary files (#3590), from the real server, and what comes back when it is loaded again.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { createRun } from '../web/folder-load-run.js';
+import { createField } from '../src/core-repo-fields.mjs';
+import { setFieldValues } from '../src/core-repo-field-values.mjs';
+import { readZipEntries } from '../src/zip-read.mjs';
+import { createZip } from '../src/zip-write.mjs';
+import { linkTo, safeName } from '../src/export-names.mjs';
+import { PASS, sha, start } from './folder-load-fixture.mjs';
+
+const PNG = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from('made-up picture')]);
+const HUMAN = { actorKind: 'human', actorId: 'human', now: '2027-01-01T00:00:00.000Z' };
+const words = (text) => ({ blocks: [{ type: 'rich_text', text }] });
+
+function readZip(app, buf) {
+  const file = path.join(app.dir, 'copy.zip');
+  fs.writeFileSync(file, buf);
+  return new Map([...readZipEntries(file)].map(({ name, data }) => [name.slice(name.indexOf('/') + 1), data]));
+}
+
+async function copyOf(app, zone = 'research') {
+  const { id, status } = await app.send('/exports/start', { passphrase: PASS }, zone);
+  assert.equal(status, 201);
+  const at = `/api/core/${zone}/exports/${id}`;
+  const r = await app.ask(at);
+  assert.equal(r.status, 200);
+  const files = readZip(app, Buffer.from(await r.arrayBuffer()));
+  const how = await (await app.ask(`${at}/state`)).json();
+  assert.equal(how.state, 'done');
+  return { files, how, name: r.headers.get('content-disposition'), at };
+}
+
+async function addFile(app, name, buf, zone = 'research') {
+  const headers = { 'x-thoughtknot-name': encodeURIComponent(name), 'content-type': 'application/octet-stream' };
+  const r = await app.ask(`/api/core/${zone}/files?topic=garden`, { method: 'POST', headers, body: buf });
+  return (await r.json()).node;
+}
+
+/** A vault with some of everything that a user can make. */
+async function fill(app, zone = 'research') {
+  const repo = zone === 'private' ? app.coordinator.privateRepo : app.coordinator.researchRepo;
+  const record = { id: 'garden', name: 'Garden', role: 'container', rev: 1 };
+  app.srv.store.save({ zone, collection: 'topics', id: 'garden', record, source: 'host', confirmedByHost: true });
+  const add = (id, title, text, more = {}) =>
+    repo.createNode(
+      { id, title, topic: 'garden', role: 'element', kind: 'note', content_json: words(text), ...more },
+      HUMAN,
+    );
+  const box = { role: 'container', kind: 'container' };
+  let n = 0;
+  const put = (parent_id, child_id) =>
+    repo.createPlacement({ id: `p${n++}`, parent_id, child_id, order_idx: n }, HUMAN);
+  add('beds', 'Beds: north/south', 'All the beds', box);
+  add('jobs', 'Jobs', '', { ...box, content_json: {}, default_layout: 'table' });
+  add(
+    'rose',
+    'Rose',
+    'See [the jobs](tk:note/jobs), [Tulip?](tk:note/tulip) and [gone](tk:note/nothing).\n\n```\n[x](tk:note/tulip)\n```',
+  );
+  add('tulip', 'What is a "tulip"?', '---\nA line across comes first\n---\nback to [Rose](tk:note/rose)');
+  add('plan1', 'Plan', 'One');
+  add('plan2', 'plan', 'Two');
+  add('job', 'Fix the gate', 'Bring tools', { properties_json: { tags: ['spring', 'fence'] } });
+  add('old', 'Old idea', '', { content_json: { note: 'From before' } });
+  const photo = await addFile(app, 'Gate photo.png', PNG, zone);
+  add(
+    'show',
+    'Shows things',
+    `Look:\n[Shown here: card](tk:note/${photo.id}?as=card)\n[Shown here: card](tk:note/rose?as=card)\nEnd`,
+  );
+  for (const id of ['beds', 'jobs', 'show']) put('garden', id);
+  for (const id of ['rose', 'tulip', 'plan1', 'plan2', photo.id]) put('beds', id);
+  put('jobs', 'job');
+  // In two notes, and notes that hold each other.
+  put('jobs', 'rose');
+  add('a', 'Round A', 'a', box);
+  add('b', 'Round B', 'b', box);
+  put('a', 'b');
+  put('b', 'a');
+  const field = (name, kind, more = {}) => createField(repo.studioDb, { name, kind, ...more }, HUMAN);
+  const cost = field('Cost', 'money', { settings: { currency: 'AUD' } });
+  const owner = field('Owner', 'text');
+  const set = { [(cost.field ?? cost).id]: 420.5, [(owner.field ?? owner).id]: '=Ann' };
+  setFieldValues(repo, { changes: [{ node_id: 'job', expected_rev: repo.getNode('job').rev, set }] }, HUMAN);
+  repo.createEdge(
+    { id: 'e1', from_id: 'rose', to_id: 'job', kind: 'depends_on', properties_json: { why: 'because' } },
+    HUMAN,
+  );
+  add('gone1', 'In the bin', 'Never in the copy');
+  repo.softDeleteNode('gone1', HUMAN);
+  return { photo, repo };
+}
+
+test('everything comes out as files, with links between them', async (t) => {
+  const app = await start(t);
+  const { photo, repo } = await fill(app);
+  repo.createNode({ id: 'ink1', title: 'Drawing', topic: 'garden', role: 'element', kind: 'ink' }, HUMAN);
+  repo.createEdge({ id: 'on1', from_id: 'ink1', to_id: 'rose', kind: 'annotates', anchor_space: 'element' }, HUMAN);
+  const line = { stroke_id: 's1', ink_node_id: 'ink1', seq: 1, color: '"><script>', width: 2, ref_w: 200, ref_h: 100 };
+  const box = { coord_unit: 'norm', min_x: 0, min_y: 0, max_x: 1, max_y: 1 };
+  app.coordinator.researchDb.writeImmediate((db) => {
+    const row = { ...line, ...box, path_json: '[[0,0],[0.5,1],[1,0.5]]', created_at: HUMAN.now };
+    const keys = Object.keys(row);
+    db.prepare(`INSERT INTO ink_strokes (${keys}) VALUES (${keys.map(() => '?')})`).run(...Object.values(row));
+  });
+  const { files, how, name } = await copyOf(app);
+  assert.match(decodeURIComponent(name), /attachment; .*ThoughtKnot Research \d{4}-\d\d-\d\d\.zip$/);
+  const text = (at) => files.get(at)?.toString('utf8');
+  assert.deepEqual([...files.keys()].filter((at) => at.startsWith('Notes/')).sort(), [
+    'Notes/Garden/Beds north south/Beds north south.md',
+    'Notes/Garden/Beds north south/Gate photo.png',
+    'Notes/Garden/Beds north south/Plan.md',
+    'Notes/Garden/Beds north south/Rose (drawing).svg',
+    'Notes/Garden/Beds north south/Rose.md',
+    'Notes/Garden/Beds north south/What is a tulip.md',
+    'Notes/Garden/Beds north south/plan (2).md',
+    'Notes/Garden/Jobs/Fix the gate.md',
+    'Notes/Garden/Jobs/Jobs.md',
+    'Notes/Garden/Old idea.md',
+    'Notes/Garden/Round A/Round A.md',
+    'Notes/Garden/Round A/Round B.md',
+    'Notes/Garden/Shows things.md',
+  ]);
+  assert.equal(
+    text('Notes/Garden/Beds north south/Rose.md'),
+    'See [the jobs](../Jobs/Jobs.md), [Tulip?](What%20is%20a%20tulip.md) and [gone](tk:note/nothing).\n\n```\n[x](tk:note/tulip)\n```',
+  );
+  assert.match(
+    text('Notes/Garden/Beds north south/What is a tulip.md'),
+    /^---\ntitle: "What is a \\"tulip\\"\?"\n---\n\n---\nA line/,
+  );
+  assert.equal(
+    text('Notes/Garden/Jobs/Fix the gate.md'),
+    '---\ntags: [fence, spring]\nCost: 420.5\nOwner: "=Ann"\n---\n\nBring tools',
+  );
+  assert.equal(
+    text('Notes/Garden/Shows things.md'),
+    'Look:\n![Gate photo](Beds%20north%20south/Gate%20photo.png)\n![[Garden/Beds north south/Rose]]\nEnd',
+  );
+  assert.deepEqual(files.get('Notes/Garden/Beds north south/Gate photo.png'), PNG);
+  const svg = text('Notes/Garden/Beds north south/Rose (drawing).svg');
+  assert.match(svg, /viewBox="-2 -2 204 104"/);
+  assert.doesNotMatch(svg, /<script/);
+
+  // A spreadsheet must not run what a note says.
+  assert.equal(text('Tables/Jobs.csv').split('\r\n')[1], "Fix the gate,420.5,'=Ann");
+  assert.match(
+    text('Lists/Links.csv'),
+    /Notes\/Garden\/Beds north south\/Rose\.md,Notes\/Garden\/Jobs\/Fix the gate\.md,depends_on,,because/,
+  );
+  assert.match(text('Lists/All notes.csv'), /Rose\.md,Rose,note,[^\r]*Notes\/Garden\/Jobs\/Jobs\.md/);
+  assert.match(text('Read me first.txt'), /NOT PROTECTED/);
+  for (const [at, buf] of files) assert.doesNotMatch(`${at}${buf}`, /Never in the copy|In the bin/);
+
+  // Each file is on the list with what it holds.
+  const listed = text('Lists/All files.csv').trim().split('\r\n').slice(1);
+  assert.equal(listed.length, files.size - 2);
+  for (const row of listed) {
+    const [, at, size, hash] = /^"?(.*?)"?,(\d+),([0-9a-f]{64})$/.exec(row);
+    assert.deepEqual([files.get(at).length, sha(files.get(at))], [Number(size), hash]);
+  }
+  const { notes, files: held, drawings, tables, gone } = how.counts;
+  assert.deepEqual({ notes, held, drawings, tables, gone }, { notes: 12, held: 1, drawings: 1, tables: 1, gone: 1 });
+  assert.deepEqual(how.missing, []);
+
+  // One that can't be read is named, and the rest is there.
+  const { original } = JSON.parse(app.coordinator.researchRepo.getNode(photo.id).representations);
+  fs.rmSync(path.join(app.srv.store.zoneDir('research'), original));
+  const again = await copyOf(app);
+  assert.deepEqual(again.how.missing, ['Notes/Garden/Beds north south/Gate photo.png']);
+  assert.match(again.files.get('Read me first.txt').toString(), /could not be read:\n.*Gate photo\.png/);
+  assert.equal(again.files.size, files.size - 1);
+});
+
+test('the Notes folder loads into an empty vault, and a copy of that is the same', async (t) => {
+  const [one, two] = [await start(t), await start(t)];
+  await fill(one);
+  const { files } = await copyOf(one);
+  const own = [...files].filter(([at]) => at.startsWith('Notes/'));
+  const picked = own.map(([at, buf]) => {
+    const file = new globalThis.File([buf], at.split('/').at(-1), { lastModified: 1e12 });
+    return Object.defineProperty(file, 'webkitRelativePath', { value: at });
+  });
+  const api = async (at, { method = 'GET', body, file } = {}) => {
+    const headers = file
+      ? { 'content-type': file.type, 'x-thoughtknot-name': encodeURIComponent(file.name) }
+      : { 'content-type': 'application/json' };
+    const r = await two.ask(at, { method, headers, body: file ?? (body && JSON.stringify(body)) });
+    const data = await r.json();
+    if (!r.ok) throw Object.assign(new Error(data.error), { status: r.status });
+    return data;
+  };
+  const run = createRun({ api, zone: 'research', picked, say: (why) => why });
+  await run.check();
+  const end = await run.load();
+  assert.deepEqual([end.loaded, end.refused, end.lost], [own.length, [], 0]);
+
+  const { nodes } = await two.read('/nodes?limit=1000');
+  const by = (title) => nodes.find((n) => n.title === title && n.role === 'element');
+  const said = (title) => JSON.parse(by(title).content_json).blocks[0].text;
+  assert.equal(
+    said('Rose'),
+    `See [the jobs](tk:note/${by('Jobs').id}), [Tulip?](tk:note/${by('What is a "tulip"?').id}) and [gone](tk:note/nothing).\n\n\`\`\`\n[x](tk:note/tulip)\n\`\`\``,
+  );
+  assert.equal(
+    said('What is a "tulip"?'),
+    `---\nA line across comes first\n---\nback to [Rose](tk:note/${by('Rose').id})`,
+  );
+  assert.equal(
+    said('Shows things'),
+    `Look:\n[Shown here: card](tk:note/${by('Gate photo').id}?as=card)\n[Shown here: card](tk:note/${by('Rose').id}?as=card)\nEnd`,
+  );
+  assert.deepEqual(JSON.parse(by('Fix the gate').properties_json).tags, ['fence', 'spring']);
+  assert.deepEqual([said('Plan'), said('plan')], ['One', 'Two'], 'a name that was taken comes back as it was');
+
+  // The words, titles, tags, pictures and folders again, from the vault that it was loaded in.
+  const back = await copyOf(two);
+  const inFolder = new Map([...back.files].map(([at, buf]) => [at.replace('Notes/General/Notes/', 'Notes/'), buf]));
+  for (const [at, buf] of own.filter(([name]) => !/Fix the gate|plan/i.test(name))) {
+    assert.equal(inFolder.get(at)?.toString('latin1').replace('General/Notes/', ''), buf.toString('latin1'), at);
+  }
+});
+
+test('a private copy needs the open vault, and stops when it is locked', async (t) => {
+  const app = await start(t, 'private');
+  const ask = { passphrase: PASS };
+  assert.equal((await app.send('/exports/start', ask)).status, 403);
+  app.srv.store.keyRing.init(PASS);
+  await fill(app, 'private');
+  const wrong = await app.send('/exports/start', { passphrase: 'not the right one at all' });
+  assert.deepEqual([wrong.status, wrong.code], [403, 'wrong_key']);
+  const { files, at } = await copyOf(app, 'private');
+  assert.ok(files.has('Notes/Garden/Old idea.md'));
+  assert.match(files.get('Read me first.txt').toString(), /Private part/);
+  assert.equal((await app.ask(at)).status, 409, 'a ticket is good for one download');
+  // Only the private notes know of it, with the time and nothing else.
+  const logged = (db) => db.db.prepare("SELECT * FROM revisions WHERE table_name = 'exports'").all();
+  assert.deepEqual(
+    logged(app.coordinator.privateDb).map((row) => row.diff_json),
+    ['{}'],
+  );
+  assert.deepEqual(logged(app.coordinator.researchDb), []);
+
+  // A ticket from before a lock is of no use after it.
+  const old = await app.send('/exports/start', ask);
+  app.srv.store.keyRing.lock();
+  app.srv.store.keyRing.unlockWithPassphrase(PASS);
+  assert.equal((await app.ask(`/api/core/private/exports/${old.id}`)).status, 404);
+
+  // Large enough that it can't be sent before the lock, because nobody reads it.
+  await addFile(app, 'Large.bin', Buffer.alloc(20 * 1024 * 1024, 7), 'private');
+  const { id } = await app.send('/exports/start', ask);
+  const slow = await app.ask(`/api/core/private/exports/${id}`);
+  assert.equal((await app.send('/exports/start', ask)).status, 409);
+  app.srv.store.keyRing.lock();
+  const got = [];
+  await assert.rejects(async () => {
+    for await (const part of slow.body) got.push(part);
+  });
+  assert.equal(
+    Buffer.concat(got).includes(Buffer.from('PK\x05\x06')),
+    false,
+    'half a copy can not be opened as a whole one',
+  );
+  assert.equal((await app.ask(`/api/core/private/exports/${id}/state`)).status, 403);
+  assert.equal((await app.send('/exports/start', {}, 'research')).status, 201, 'and the next one can start');
+
+  const other = await app.send('/exports/start', {}, 'research');
+  const stopped = await app.send(`/exports/${other.id}/stop`, {}, 'research');
+  assert.equal(stopped.state, 'failed');
+  assert.equal((await app.ask(`/api/core/research/exports/${other.id}`)).status, 409, 'a stopped copy does not start');
+
+  for (let i = 0; i < 5; i += 1) {
+    if (i === 0) app.srv.store.keyRing.unlockWithPassphrase(PASS);
+    await app.send('/exports/start', { passphrase: `wrong number ${i} of them` });
+  }
+  assert.equal((await app.send('/exports/start', ask)).status, 429, 'wrong ones count as they do when unlocking');
+});
+
+test('only the session that asked for a copy gets it, and never an assistant', async (t) => {
+  const app = await start(t);
+  await fill(app);
+  const { id } = await app.send('/exports/start', {});
+  const at = `/api/core/research/exports/${id}`;
+  assert.equal((await fetch(new URL(at, `http://127.0.0.1:${app.srv.server.address().port}`))).status, 403);
+  const signIn = await app.ask('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ secret: app.srv.accessSecret }),
+  });
+  const cookie = signIn.headers.get('set-cookie').split(';')[0];
+  assert.equal((await app.ask(at, { headers: { cookie } })).status, 404);
+  assert.equal((await app.ask(at.replace('research', 'private'))).status, 403);
+  const { dispatchMcpCoreRequest } = await import('../src/mcp-core-dispatch.mjs');
+  for (const isAppWindow of [false, true]) {
+    for (const [method, where] of [
+      ['POST', '/exports/start'],
+      ['POST', '/exports/check'],
+      ['GET', `/exports/${id}`],
+    ]) {
+      const ctx = { isAppWindow, coordinator: app.coordinator, store: app.srv.store };
+      const said = await dispatchMcpCoreRequest(1, { method, path: where, body: {} }, ctx);
+      assert.ok([403, 404].includes(said.result.structuredContent.status), `${where} ${isAppWindow}`);
+    }
+  }
+  for (const headers of [{ range: 'bytes=0-9' }, { 'sec-purpose': 'prefetch' }]) {
+    assert.equal((await app.ask(at, { headers })).status, 403);
+  }
+  assert.equal((await app.ask(at, { method: 'HEAD' })).ok, false);
+  const both = await Promise.all([app.ask(at), app.ask(at)]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], 'the ticket still works for the user, once');
+});
+
+test('names work on every disk, and links lead from one to the other', () => {
+  assert.equal(safeName('  ..a/b:c*?  '), 'a b c');
+  assert.equal(safeName('???'), 'Untitled');
+  assert.equal(safeName('CON'), '_CON');
+  assert.ok(Buffer.byteLength(safeName('漢'.repeat(200))) <= 180);
+  assert.equal(linkTo('A/B/x.md', 'A/C (1)/50% y.md'), '../C%20%281%29/50%25%20y.md');
+  assert.equal(linkTo('x.md', 'x.md'), 'x.md');
+});
+
+test('a ZIP with more files than the old form can count is read back', async (t) => {
+  const app = await start(t);
+  const parts = [];
+  const zip = createZip((buf) => void parts.push(Buffer.from(buf)));
+  for (let i = 0; i < 66_000; i += 1) await zip.add(`f/${i}`, Buffer.from(i % 1000 ? '' : `n${i}`));
+  await zip.end();
+  const files = readZip(app, Buffer.concat(parts));
+  assert.equal(files.size, 66_000);
+  assert.equal(files.get('65000').toString(), 'n65000');
+});

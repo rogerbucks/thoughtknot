@@ -20,6 +20,7 @@ const ICONS = Object.freeze({
   options: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   more: 'M5 11v2h2v-2zM11 11v2h2v-2zM17 11v2h2v-2z',
   add: 'M12 5v14M5 12h14',
+  save: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   close: 'M6 6l12 12M18 6L6 18',
   edit: 'M5 7V5h12v2M11 5v14M8 19h6',
   rub: 'M9 19h11M5 14l9-9 6 6-8 8H9l-4-5zM9 10l6 6',
