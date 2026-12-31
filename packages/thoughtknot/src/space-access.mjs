@@ -151,14 +151,16 @@ export function withoutConnection(list, id) {
 
 /**
  * Which levels a workspace takes, and the kinds of work where it is stricter. A connection that no longer fits keeps its
- * place in the list and gets nothing.
+ * place in the list and gets nothing. Without `jobs` those stay as they are.
  */
-export function withLevelsOf(list, code, levels, jobs = {}) {
-  if (!areLevels(levels) || !areJobs(jobs))
+export function withLevelsOf(list, code, levels, jobs = null) {
+  if (!areLevels(levels) || !areJobs(jobs ?? {}))
     throw new Refusal('schema', 'Pick which connections this workspace accepts.');
   if (!list.spaces.some((one) => one.code === code)) throw new Refusal('not_found', 'There is no such workspace.');
   return {
     ...list,
-    spaces: list.spaces.map((one) => (one.code === code ? { ...one, levels: [...levels], jobs: { ...jobs } } : one)),
+    spaces: list.spaces.map((one) =>
+      one.code === code ? { ...one, levels: [...levels], jobs: { ...(jobs ?? one.jobs) } } : one,
+    ),
   };
 }

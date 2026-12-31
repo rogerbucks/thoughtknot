@@ -213,6 +213,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
   kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. The door is built; assistants
   are connected to it in the next part of step 3.
+- **The app's page goes only to a trusted plugin,** never to a token, because the page holds the pass of the app's window. A click
+  there needs no OK, but the pass gives nothing that the user said no to, and no finance without a yes.
 - With several, the tools end in `_in`, such as `thoughtknot_search_in`, and `thoughtknot_workspaces` lists the workspaces.
 
 This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says where every connection's limits end.

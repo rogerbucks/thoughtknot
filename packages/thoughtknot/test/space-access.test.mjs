@@ -133,7 +133,8 @@ test('one from outside is never secure, and a setting that is not known is refus
   }
   change((now) => withLevelsOf(withJobs(now, id, { finance: 'yes' }), a, ['trusted'], { write: 'no' }));
   assert.deepEqual(findOne(list().connections, id).jobs, { finance: 'yes' });
-  assert.deepEqual(list().spaces.find((one) => one.code === a).jobs, { write: 'no' });
+  change((now) => withLevelsOf(now, a, ['secure', 'trusted']));
+  assert.deepEqual(list().spaces.find((one) => one.code === a).jobs, { write: 'no' }, 'they stay when not named');
 });
 
 test('one with only private notes, or that is not ready, is given to nobody', (t) => {
