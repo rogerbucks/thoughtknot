@@ -84,6 +84,15 @@ test('what the window beside an assistant saved is told apart from what the user
   // The same tools in the user's own browser, where they signed in.
   await save({ id: 'lilies', name: 'Lilies' }, { isSignedIn: true });
   assert.equal(newest(), 'me');
+  const inWindow = listHistory(v.db, { by: 'window' }).changes.length;
+  const core = (method, path, body) => v.rpc('tools/call', { name: 'thoughtknot_core_request', arguments: { method, path, body } }, { isSignedIn: true }); // prettier-ignore
+  await core('PATCH', '/nodes/roses', { expected_rev: 2, patch: { title: 'White' } });
+  assert.equal(v.repo.getNode('roses').title, 'White');
+  assert.equal(newest({ by: 'me' }), 'me');
+  assert.match(listHistory(v.db, { by: 'me' }).changes[0].label, /White/);
+  await core('POST', '/comments', { node_id: 'roses', body: 'Lovely' });
+  assert.equal(listComments(v.db).comments[0]?.by, 'you');
+  assert.equal(listHistory(v.db, { by: 'window' }).changes.length, inWindow);
 });
 
 test('an assistant is always shown as one, whatever it calls itself', () => {

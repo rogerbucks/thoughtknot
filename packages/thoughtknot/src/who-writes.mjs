@@ -5,6 +5,9 @@ import { revInEtag } from './rev-etag.mjs';
 
 /** The name in the change log of the user's window beside an assistant. */
 export const APP_WINDOW = 'app-window';
+/** The same tools in the user's own browser, where they signed in. It has the same rights, and only the user can be it. */
+export const SIGNED_IN = `${APP_WINDOW}/signed-in`;
+export const windowName = () => (whoWrites().isSignedIn ? SIGNED_IN : APP_WINDOW);
 
 const calls = new AsyncLocalStorage();
 const NOT_NAMED = Object.freeze({ kind: null, name: null, why: null, job: null });
