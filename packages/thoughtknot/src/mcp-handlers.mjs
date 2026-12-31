@@ -13,6 +13,7 @@ import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
 import { tellStyle } from './language-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
+import { createAppCheck } from './app-check.mjs';
 import { createProblemLog } from './problem-log.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
@@ -255,6 +256,17 @@ export function createStudioMcpHandler({
     ? false
     : Boolean(sqlcipher || httpSqlCipher || sqliteMission || hasExplicitSqlCipherConfig({ userCfg, appSettings }));
 
+  const checkApp = isExt
+    ? null
+    : createAppCheck({
+        vaultRoot: resolvedVaultRoot,
+        coordinator: activeCoordinator,
+        store,
+        problems,
+        runtime,
+        part: 'plugin',
+      });
+
   const actingOn = (store) => {
     const ensureStarterTopic = (topicId = 'workspace-main') => {
       const existing = store.get(ZONE, 'topics', topicId);
@@ -314,6 +326,7 @@ export function createStudioMcpHandler({
     appAddress: runtime.appAddress,
     fetchImpl,
     problems,
+    checkApp,
     clipboard,
     scope: activeScope,
     auditWriter,

@@ -95,11 +95,12 @@ export const RISKY = {
     `${WEB}note-picture.js`,
     `${WEB}note-words.js`,
     `${WEB}note-page.js`,
+    `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],
   // It must never hold what a note says, and no assistant may read it (#3533).
-  'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`],
+  'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
   // It can run anything a screen offers, deleting included (#3425).
   'the list of actions': [

@@ -55,13 +55,16 @@ const say = wordsFor('layouts', {
   schedule: 'Schedule',
   scheduleHint: 'bars from start to end',
   scheduleWords: 'gantt project plan bars roadmap dates',
+  hierarchy: 'Hierarchy',
+  hierarchyHint: 'what is under what',
+  hierarchyWords: 'org chart tree family outline organisation',
 });
 
 /** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
 const KINDS = Object.freeze({
   arrange: ['flow', 'columns', 'grid', 'tabs'],
   plan: ['board', 'calendar', 'schedule'],
-  think: ['spatial'],
+  think: ['spatial', 'hierarchy'],
   numbers: ['table', 'chart'],
 });
 
@@ -76,6 +79,7 @@ const PICTURES = Object.freeze({
     '2,2,60,5,2,10,11,10,14,10,11,10,26,10,11,10,38,10,11,10,51,10,11,10,2,22,11,10,14,22,11,10,26,22,11,10,38,22,11,10,51,22,11,10,2,34,11,8,14,34,11,8',
   schedule: '2,4,24,7,14,14,20,7,24,24,26,7,40,34,20,7',
   spatial: '3,4,22,12,38,2,22,12,18,26,24,14,25,10,13,2,30,14,2,12',
+  hierarchy: '23,2,18,9,2,18,16,8,24,18,16,8,46,18,16,8,13,34,14,8,37,34,14,8,31,11,2,7',
   table: '2,2,60,7,2,12,18,6,23,12,39,6,2,21,18,6,23,21,39,6,2,30,18,6,23,30,39,6',
   chart: '2,4,44,8,2,17,28,8,2,30,56,8',
 });
@@ -129,6 +133,7 @@ export function suggest(ctx, nodes) {
     dated > 2 && ['calendar', say('dates')],
     dated > 2 && fields.some(({ kind }) => kind === 'duration') && ['schedule', say('lasting')],
     links.length > 2 && ['spatial', say('links')],
+    links.length > 2 && ['hierarchy', say('links')],
   ];
   return found.filter(Boolean).slice(0, MOST);
 }

@@ -222,7 +222,7 @@ const type = (fx, words, key = null) => {
 test('the picker knows other words, and Enter takes the first', async (t) => {
   const fx = await openRealScreen(t, 'jobs');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 10);
+  assert.equal(tiles(fx, 'layout-').length, 11);
   type(fx, 'kanban');
   assert.deepEqual(tiles(fx, 'layout-'), ['board']);
   type(fx, 'zebra');
@@ -235,7 +235,7 @@ test('the picker knows other words, and Enter takes the first', async (t) => {
   assert.deepEqual(tiles(fx, 'layout-'), ['table', 'chart']);
   await fx.press('layout');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 10, 'it opens with all of them again');
+  assert.equal(tiles(fx, 'layout-').length, 11, 'it opens with all of them again');
 });
 
 test('the layouts that suit the items come first, with the reason', () => {
@@ -256,7 +256,10 @@ test('the layouts that suit the items come first, with the reason', () => {
   ]);
   assert.deepEqual(suggest(ctx([]), items([{}, {}], ['todo'])), [['board', 'things to do']]);
   const edges = [[0, 1], [1, 2], [2, 0]].map(([a, b]) => ({ from_id: `n${a}`, to_id: `n${b}` })); // prettier-ignore
-  assert.deepEqual(suggest(ctx([], edges), items([{}, {}, {}])), [['spatial', 'links']]);
+  assert.deepEqual(suggest(ctx([], edges), items([{}, {}, {}])), [
+    ['spatial', 'links'],
+    ['hierarchy', 'links'],
+  ]);
 });
 
 test('every layout can be drawn, and assistants can use it', async (t) => {
