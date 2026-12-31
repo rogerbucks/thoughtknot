@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { createRun } from '../web/folder-load-run.js';
-import { createField } from '../src/core-repo-fields.mjs';
+import { createField, listFields } from '../src/core-repo-fields.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { readZipEntries } from '../src/zip-read.mjs';
 import { createZip } from '../src/zip-write.mjs';
@@ -200,16 +200,32 @@ test('what is marked private in a research note is in no file of the copy, where
     { note: 'hush11' },
   );
   put('m6', 'note', { blocks: [open('Seen last')] }, { parts: [{ privacy_tier: 'private', text: 'hush12' }] });
+  put('m9', 'note', {
+    blocks: [{ type: 'image', src: `data:image/png;base64,${PNG.toString('base64')}`, filename: 'IMG_1.png' }],
+  });
   put('m7', 'note', { blocks: [{ type: 'image', src: 'https://x.test/private/hush13.png' }] });
+  // The whole note, with a tag, a field and a title that say too much.
+  const cost = listFields(app.coordinator.researchDb.db).find((one) => one.name === 'Cost');
+  repo.createNode({ id: 'm8', title: 'hush15', topic: 'garden', role: 'element', kind: 'note' }, HUMAN);
+  const set = { [cost.id]: 98765 };
+  setFieldValues(repo, { changes: [{ node_id: 'm8', expected_rev: repo.getNode('m8').rev, set }] }, HUMAN);
+  const { properties_json: held } = repo.getNode('m8');
+  repo.createPlacement({ id: 'pm8', parent_id: 'jobs', child_id: 'm8', order_idx: 9 }, HUMAN);
+  app.coordinator.researchDb.writeImmediate((db) => {
+    const given = { ...JSON.parse(held), privacy_tier: 'private', tags: ['hush16'], _legacy_id: 'hush17' };
+    db.prepare('UPDATE nodes SET properties_json = ? WHERE id = ?').run(JSON.stringify(given), 'm8');
+    db.prepare("INSERT INTO node_tags (node_id, tag, created_at) VALUES ('m8', 'hush18', '2027')").run();
+  });
   const why = { why: 'Seen why', part: { privacy_tier: 'private', x: 'hush14' } };
   repo.createEdge({ id: 'e2', from_id: 'm1', to_id: 'm2', kind: 'depends_on', properties_json: why }, HUMAN);
   const { files, how } = await copyOf(app);
   const all = [...files].map(([at, buf]) => `${at}\n${buf}`).join('\n');
-  assert.deepEqual(all.match(/hush\d\d/g), null);
+  assert.deepEqual(all.match(/hush\d\d|98765/g), null);
   for (const seen of ['Seen here', 'Seen inside', 'Seen last', 'Seen why', 'From before'])
     assert.ok(all.includes(seen), seen);
-  assert.equal(how.counts.locked, 8);
-  assert.match(files.get('Read me first.txt').toString(), /marked private: 8/);
+  assert.ok(files.has('Notes/Garden/IMG_1.png'));
+  assert.equal(how.counts.locked, 9);
+  assert.match(files.get('Read me first.txt').toString(), /marked private: 9/);
   const item = { locked: 1, content: { blocks: [open('Seen here')] } };
   assert.deepEqual([maySay(item, 'Seen'), maySay(item, 'hush'), maySay({ content: {} }, 'hush')], [true, false, true]);
 });
@@ -282,6 +298,9 @@ test('a private copy needs the open vault, and stops when it is locked', async (
     ['{}'],
   );
   assert.deepEqual(logged(app.coordinator.researchDb), []);
+
+  const { changes } = await (await app.ask('/api/core/private/history')).json();
+  assert.equal(changes.filter((one) => one.label === 'Saved a copy of everything' && !one.can).length, 1);
 
   // A ticket from before a lock is of no use after it.
   const old = await app.send('/exports/start', ask);

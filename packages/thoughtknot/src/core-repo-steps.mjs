@@ -238,6 +238,7 @@ function madeWay(row, last, verb) {
 
 /** Says what a change was, such as `Moved "Gate"`. */
 export function describeEntry(db, rows) {
+  if (rows[0]?.table_name === 'exports') return { label: 'Saved a copy of everything', node: null };
   const [verb, row] = wordsFor(db, rows);
   const node = nodeOf(db, row);
   const isMain = (r) => r.table_name === row.table_name && r.op === row.op && !madeWay(r, row, verb);
@@ -283,7 +284,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews') ORDER BY rev_id ASC`,
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews', 'exports') ORDER BY rev_id ASC`,
     )
     .all(Math.max(from, rows.at(-1)?.rev_id ?? 0));
   const all = [...rows, ...added];

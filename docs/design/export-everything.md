@@ -13,19 +13,19 @@ Issue #3590, second half. The user takes all their notes out of ThoughtKnot as o
 
 One folder, `ThoughtKnot Research 2026-12-31` or `ThoughtKnot Private 2026-12-31`, with:
 
-| Part                | Holds                                                                                                                                           |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Notes/`            | Each note as Markdown, in folders as in the app, with its files next to it. This folder can go back in with [Load a folder](folder-load.md)      |
-| `Tables/`           | Each group of notes with fields, and each data table, as CSV                                                                                    |
-| `Lists/`            | All notes, links, comments, highlights, timelines, fields, other records, and every file with its size and SHA-256, as CSV                       |
-| `Read me first.txt` | What it is, the counts, what is missing, and how to bring it back                                                                               |
+| Part                | Holds                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Notes/`            | Each note as Markdown, in folders as in the app, with its files next to it. This folder can go back in with [Load a folder](folder-load.md) |
+| `Tables/`           | Each group of notes with fields, and each data table, as CSV                                                                                |
+| `Lists/`            | All notes, links, comments, highlights, timelines, fields, other records, and every file with its size and SHA-256, as CSV                  |
+| `Read me first.txt` | What it is, the counts, what is missing, and how to bring it back                                                                           |
 
 - The words of a note stay as they are. A link to a note becomes a link to its file, and a photo or file shows as in other Markdown apps.
 - The block at the top of a note has its tags and fields, and its title when a file can't have that name.
 - A note that holds others becomes a folder. When it has words of its own, they are in a note of the same name in that folder.
 - A drawing becomes an SVG picture next to its note.
 
-Not in it: older versions, the bin, frozen copies, how things are laid out, settings and keys. A backup has those. What is marked private in a research note stays out, and is counted: a part, a part inside another, or the whole note. So do words that only that part has, in an older field, a highlight or the quote of a comment (`src/export-private.mjs`).
+Not in it: older versions, the bin, frozen copies, how things are laid out, settings and keys. A backup has those. What is marked private in a research note stays out, and is counted: a part, a part inside another, or the whole note, which leaves only an empty note called "Marked private" in its place. A sum over such a note is left out too. So do words that only that part has, in an older field, a highlight or the quote of a comment (`src/export-private.mjs`).
 
 ## Rules
 
@@ -36,7 +36,7 @@ Not in it: older versions, the bin, frozen copies, how things are laid out, sett
 - **Nothing is written to disk by the server**, and nothing is kept by the browser's cache.
 - **Names are safe on every disk.** No path leads out of the folder, and no two differ only in capitals.
 - **A cell that a spreadsheet could run is made text.** A plain negative number stays a number.
-- **The private notes log that a copy was made, and when.** The research copy reads only the research notes, and says nothing of private ones.
+- **The private notes log that a copy was made, and when.** History shows it. The research copy reads only the research notes, and says nothing of private ones.
 
 ## What does not survive coming back
 

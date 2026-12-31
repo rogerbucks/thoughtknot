@@ -47,7 +47,7 @@ export function wordsOf(node) {
   const other = [];
   for (const block of Array.isArray(content.blocks) ? content.blocks : []) {
     const { type, text, src, map_id: map } = block ?? {};
-    const name = plain(block?.caption || block?.alt || block?.title || block?.filename || 'Picture');
+    const called = String(block?.caption || block?.alt || block?.title || block?.filename || 'Picture');
     const [, mime, data] = typeof src === 'string' ? (PICTURE.exec(src) ?? []) : [];
     if (type === 'data') {
       const own = isPlainObject(block.fields) ? block.fields : isPlainObject(block.data) ? block.data : {};
@@ -56,11 +56,11 @@ export function wordsOf(node) {
     } else if (typeof text === 'string') parts.push(lines(text));
     else if (type === 'map_chip' && map) parts.push(`[Canvas](tk:note/${map})`);
     else if (data) {
-      pictures.push({ name, mime: mime ?? '', buf: Buffer.from(data, 'base64') });
+      pictures.push({ name: called, mime: mime ?? '', buf: Buffer.from(data, 'base64') });
       parts.push({ picture: pictures.length - 1 });
     } else if (/^https?:\/\//i.test(src ?? '') && URL.canParse(src)) {
       const url = new URL(src).href.replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'));
-      parts.push(`${type === 'image' ? '!' : ''}[${name}](${url})`);
+      parts.push(`${type === 'image' ? '!' : ''}[${plain(called)}](${url})`);
     } else other.push(block);
   }
   if (other.length > 0) kept.blocks = other;

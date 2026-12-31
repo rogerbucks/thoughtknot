@@ -36,12 +36,18 @@ const textIn = (value) => {
   return value !== null && typeof value === 'object' ? Object.values(value).flatMap(textIn) : [];
 };
 
+/** Fields are read from the text of a note, so that is without the closed parts too. */
+const asText = ({ props, content }) => ({
+  properties_json: JSON.stringify(props),
+  content_json: JSON.stringify(content),
+});
+
 /** An item of a research vault as it may go out. `locked` is how many parts stayed behind, and `isClosed` that all did. */
 export function openItem(item) {
   const { props, content } = item;
   if (item.privacy_tier === 'tier1_private' || isMarked(props) || isMarked(content)) {
-    const bare = { props: pick(props, PLACE), content: pick(content, ['id']), representations: '{}' };
-    return { ...item, ...bare, locked: 1, isClosed: true };
+    const bare = { title: 'Marked private', props: pick(props, PLACE), content: pick(content, ['id']) };
+    return { ...item, ...bare, ...asText(bare), representations: '{}', locked: 1, isClosed: true };
   }
   const count = { n: 0 };
   const open = { props: without(props, count), content: without(content, count) };
@@ -52,7 +58,7 @@ export function openItem(item) {
       delete open.props[key];
     }
   }
-  return { ...item, ...open, locked: count.n };
+  return count.n > 0 ? { ...item, ...open, ...asText(open), locked: count.n } : { ...item, locked: 0 };
 }
 
 /** Whether words that a comment or a highlight kept from this item may be told: not when only a closed part has them. */

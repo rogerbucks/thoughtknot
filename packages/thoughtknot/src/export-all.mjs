@@ -14,6 +14,7 @@ import { isPlainObject } from './schema.mjs';
 import { isStoredFileRel, readStoredFile } from './stored-files.mjs';
 import { createZip } from './zip-write.mjs';
 
+const PICTURE_ENDING = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|heic)$/i;
 const two = (n) => String(n).padStart(2, '0');
 const dayOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const ofObject = (raw) => (isPlainObject(raw) ? raw : {});
@@ -109,9 +110,20 @@ function drawingFiles(items, named, db) {
 
 /** The tags of each note. Some are only with the note itself, and not in the table that search uses. */
 function tagsOf(notes, db) {
-  const tags = new Map(notes.map(({ id, props }) => [id, new Set(Array.isArray(props.tags) ? props.tags : [])]));
+  const open = notes.filter((one) => !one.isClosed);
+  const tags = new Map(open.map(({ id, props }) => [id, new Set(Array.isArray(props.tags) ? props.tags : [])]));
   for (const { node_id: id, tag } of db.prepare('SELECT node_id, tag FROM node_tags').all()) tags.get(id)?.add(tag);
   return new Map([...tags].map(([id, set]) => [id, [...set].map(String).sort()]));
+}
+
+/** Formulas read the notes as they go out. A sum of a note that stays behind can't be worked out. */
+function openBookOf(db, fields, byId) {
+  const book = bookOf(db, fields);
+  const insideOf = (node) => {
+    const inside = book.insideOf(node)?.map((one) => byId.get(one.id) ?? one);
+    return inside && !inside.some((one) => one.isClosed) ? inside : null;
+  };
+  return { ...book, insideOf };
 }
 
 /** Everything that goes in, in order, as `{ path, date, buf }`, with the numbers that the user is shown. */
@@ -120,7 +132,7 @@ export function planExport(vault) {
   const { db } = studioDb;
   const items = readItems(studioDb);
   const fields = listFields(db);
-  openBook(bookOf(db, fields));
+  openBook(openBookOf(db, fields, items.byId));
   const tags = tagsOf(items.notes, db);
   const named = namePaths(items, db);
   const { placements, places, take, words, pathOf } = named;
@@ -135,7 +147,11 @@ export function planExport(vault) {
     const parts = about.parts.map((part) => {
       if (typeof part === 'string') return pointAtFiles(part, path, (id) => pathOf.get(id)?.isFolder ? null : (pathOf.get(id) ?? null), left); // prettier-ignore
       const picture = about.pictures[part.picture];
-      const file = take(dir, safeName(picture.name, 'Picture'), ENDINGS[picture.mime] ?? '');
+      const file = take(
+        dir,
+        safeName(picture.name.replace(PICTURE_ENDING, ''), 'Picture'),
+        ENDINGS[picture.mime] ?? '',
+      );
       entries.push({ path: inNotes(joinPath(dir, file)), date: node.updated_at, buf: () => picture.buf, isFile: true });
       return `![${file.replace(/\.[^.]+$/, '')}](${linkTo('', file)})`;
     });
@@ -196,8 +212,8 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
     const at = own ? own.slice(0, Math.max(0, own.lastIndexOf('/'))) : dir;
     const alsoIn = [...new Set(holders.get(node.id) ?? [])].filter((id) => byId.has(id) && places.get(id).own !== at);
     const { tags: _tags, ...props } = node.props;
-    const details = { ...words.get(node.id).kept, ...props };
-    if (node.kind !== collectionOf(node)) details.type = collectionOf(node);
+    const details = node.isClosed ? {} : { ...words.get(node.id).kept, ...props };
+    if (!node.isClosed && node.kind !== collectionOf(node)) details.type = collectionOf(node);
     return { node, path: said(node.id), title, tags: tags.get(node.id) ?? [], alsoIn: alsoIn.map(said), details };
   });
   const comments = lists.comments(studioDb, said, items.byId);
