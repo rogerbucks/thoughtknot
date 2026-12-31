@@ -1,7 +1,17 @@
 // The bar for a selected drawing on the note screen, and the list of the drawings in a note (#3382).
 
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { changeEach, letGoOfInk, linesOn, pickInk, pickedLines, remove, rowOf, save } from './note-screen-ink-pick.js';
+import {
+  changeEach,
+  letGoOfInk,
+  linesOn,
+  pickInk,
+  pickedLines,
+  remove,
+  rowOf,
+  save,
+  whenSaved,
+} from './note-screen-ink-pick.js';
 import { plainWords } from './note-words.js';
 
 export const INK_COLORS = Object.freeze({
@@ -14,11 +24,10 @@ export const INK_COLORS = Object.freeze({
 const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 const recolor = (ctx, name) =>
-  save(
-    ctx,
-    { drawing: ctx.local.ink.picked, whole: true, lines: changeEach(ctx, { color: INK_COLORS[name] }) },
-    `The drawing is ${name} now.`,
-  );
+  whenSaved(ctx, () => {
+    const lines = changeEach(ctx, { color: INK_COLORS[name] });
+    return save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines }, `The drawing is ${name} now.`);
+  });
 
 /** The buttons for a selected drawing. */
 export function inkButtons(ctx) {

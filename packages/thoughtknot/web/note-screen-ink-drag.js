@@ -34,9 +34,7 @@ function onKey(ctx, ev) {
   const by = { '+': 1.1, '=': 1.1, '-': 1 / 1.1 }[ev.key];
   if (dx === undefined && !by) {
     if (ev.key !== 'Delete' && ev.key !== 'Backspace') return false;
-    clearTimeout(ink.resting);
-    ink.resting = null;
-    if (!ink.isSaving) void remove(ctx);
+    void remove(ctx);
     return true;
   }
   // The last move is still being saved. The page may not scroll instead.

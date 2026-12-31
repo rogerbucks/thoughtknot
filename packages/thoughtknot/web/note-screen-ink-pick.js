@@ -5,10 +5,11 @@
 import { boxOf, moved, readLines } from './drawn-lines.js';
 import { normalizePointsToBounds } from './ink-anywhere.js';
 import { keptOf } from './kept-ink.js';
-import { placeOnWords } from './note-screen-ink.js';
+import { placeOnWords, putOnWords } from './note-screen-ink.js';
 import { drawLines, placePicture } from './note-screen-pictures.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { boxesOf } from './word-ink.js';
 
 const SHOWN_MS = 10_000;
 const AROUND = 8;
@@ -84,14 +85,43 @@ function widen(local, { copies }, on) {
   return { ...on, start: was.place.start, end: was.place.end, words: was.words };
 }
 
+/** The words that the selected drawing is on where it was picked, with the box of them that is nearest to `points`. */
+function wordsOf(ctx, lines, points) {
+  const { local, doc } = ctx;
+  const el = lines[0].el.closest?.('[data-words]');
+  const isIt = ({ drawing, node_id: id, place }) =>
+    drawing === local.ink.picked && id === lines[0].from && place?.part === el.dataset.words;
+  const mark = el && (local.marks ?? []).find(isIt);
+  if (!mark) return null;
+  const { left, right, top, bottom } = boxOf([{ points }]);
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  const far = (one) => Math.abs(one.top + one.height / 2 - y);
+  const [at] = boxesOf(doc, el, mark.place.start, mark.place.end).sort((a, b) => far(a) - far(b));
+  const isBy = at && far(at) <= at.height && x > at.left - at.height && x < at.left + at.width + at.height;
+  return isBy ? { mark, el, at } : null;
+}
+
+/** What is left of a ring after a part was erased stays on its words for as long as it is by them. */
+function stayOnWords(ctx, lines, points) {
+  const found = wordsOf(ctx, lines, points);
+  if (!found) return null;
+  const { mark, el } = found;
+  const { part, start, end } = mark.place;
+  return putOnWords(ctx, { id: mark.node_id, el, part, start, end, words: mark.words }, points);
+}
+
 /** What lines are on when they are where they are now, for the server. A single ring or line can be on words. */
 function placeFor(ctx, lines) {
   const { local } = ctx;
   const drawing = local.ink.picked;
   const link = linkOf(local, drawing, lines[0]?.from);
   if (!link) return null;
-  const words = lines.length === 1 ? placeOnWords(ctx, lines[0].points, (on) => widen(local, lines[0], on)) : null;
-  const found = words ?? placePicture(ctx, lines.length === 1 ? lines[0].points : lines.flatMap((one) => one.points));
+  const points = lines.flatMap((one) => one.points);
+  const words =
+    lines.length === 1
+      ? placeOnWords(ctx, points, (on) => widen(local, lines[0], on))
+      : stayOnWords(ctx, lines, points);
+  const found = words ?? placePicture(ctx, points);
   if (!found) return null;
   const { target, kept, on = null } = found;
   const from = link.to_id;
@@ -200,5 +230,16 @@ export function settle(ctx) {
   return ink.draft ? saveLines(ctx, draftNow(ctx), 'Drawing moved.') : null;
 }
 
+/** Does something with the selected drawing once the last change of it is saved. */
+export async function whenSaved(ctx, run) {
+  const { ink } = ctx.local;
+  if (ink.resting) void settle(ctx);
+  if (ink.isSaving) await ink.saving;
+  if (ink.picked && !ink.isSaving) await run();
+}
+
 export const remove = (ctx) =>
-  save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines: changeEach(ctx, { parts: [] }) }, 'Drawing deleted.');
+  whenSaved(ctx, () => {
+    const body = { drawing: ctx.local.ink.picked, whole: true, lines: changeEach(ctx, { parts: [] }) };
+    return save(ctx, body, 'Drawing deleted.');
+  });

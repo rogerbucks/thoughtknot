@@ -181,13 +181,15 @@ export function keepOn(ctx, el) {
   const isPage = el === frameOf(ui);
   const holds = canHoldItems(nodeOf(local, targetId));
   const layout = isPage && holds ? ctx.screen.lastView.eff.layout_mode : null;
+  // A note without items has no tab.
+  const tab = layout === 'tabs' ? tabOf(local, targetId) : null;
   const thin = isPage && Boolean(ui.phoneBar.offsetParent);
   const size = sizeOf(el);
   const kept = {
     as: isPage ? 'page' : 'card',
     w: size.width,
     ...(layout ? { layout } : {}),
-    ...(layout === 'tabs' ? { tab: tabOf(local, targetId) } : {}),
+    ...(tab ? { tab } : {}),
     ...(thin ? { thin } : {}),
   };
   const anchorSpace = isPage && holds ? 'container' : 'element';

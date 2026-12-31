@@ -186,6 +186,25 @@ test('a drawing over a tab shows on that tab only, and the note says where it is
   assert.equal(drawn(), 1);
 });
 
+test('a drawing on a note with tabs but no items is kept', async (t) => {
+  const fx = await open(t);
+  fx.repo.createNode({
+    id: 'bare',
+    role: 'container',
+    kind: 'note',
+    title: 'Bare',
+    topic: 'garden',
+    default_layout: 'tabs',
+  });
+  await fx.ws.load();
+  await fx.ws.focusContainer('bare');
+  fx.press('pen');
+  lay(fx, []);
+  await pullPen(fx, [20, 20], [90, 90]);
+  await rest();
+  assert.equal((await linesNow(fx, 'bare')).length, 1);
+});
+
 test('the way to a drawing on a card selects that card', async (t) => {
   const fx = await open(t, 'gate');
   await drawOn(fx, { target_id: 'gate', kept: CARD });

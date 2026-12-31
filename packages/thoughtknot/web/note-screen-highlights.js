@@ -114,6 +114,7 @@ export async function highlightChosen(ctx) {
 }
 
 export function pickMark(ctx, id) {
+  ctx.drawings?.letGo();
   Object.assign(ctx.local.hl, { picked: id, chosen: null, placing: null, isSizing: false });
   ctx.drawMarks();
 }

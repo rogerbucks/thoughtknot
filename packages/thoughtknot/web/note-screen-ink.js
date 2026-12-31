@@ -121,9 +121,12 @@ export function findWords(ctx, points) {
 /** Puts a stroke on the words that it is on, or on what `widen` makes of them. Null when it is on none. */
 export function placeOnWords(ctx, points, widen = (on) => on) {
   const found = findWords(ctx, points);
-  if (!found) return null;
+  return found ? putOnWords(ctx, widen(found), points) : null;
+}
+
+/** Keeps a stroke by these words, which are a part of the text of `el`. */
+export function putOnWords(ctx, { id, el, ...on }, points) {
   const { local, ui, doc } = ctx;
-  const { id, el, ...on } = widen(found);
   // One long word can be on two lines, and then the stroke is by one of its parts.
   const y = points.reduce((sum, point) => sum + point[1], 0) / points.length;
   const far = (one) => Math.abs(one.top + one.height / 2 - y);

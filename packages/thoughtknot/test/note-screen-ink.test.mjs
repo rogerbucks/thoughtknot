@@ -230,3 +230,32 @@ test('a drawing from before they kept their shape is in the list of its note', a
   await fx.press('more-marks').catch(() => fx.press('note-marks'));
   assert.ok(fx.byKey(`ink-pick-${ink.id}`));
 });
+
+test('Delete right after an arrow key deletes, and two quick colours both count', async (t) => {
+  const fx = await open(t);
+  await fx.clickOn();
+  put(fx, 20);
+  fx.press('ink-blue');
+  fx.press('ink-green');
+  await rest(80);
+  assert.equal((await fx.lines())[0].color, '#22c55e');
+  await key(fx, 'ArrowRight');
+  await key(fx, 'Delete');
+  await rest(80);
+  assert.equal((await fx.lines()).length, 0);
+});
+
+test('choosing a highlight lets go of the drawing', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('gate', fx.repo.getNode('gate').rev, { content_json: { note: 'Fix the hinge.' } });
+  const add = [{ id: 'mark-one-000', part: 'note', start: 8, end: 13, color: 'yellow', words: 'hinge' }];
+  await fx.api(`${HERE}/marks?by=another-one`, { method: 'POST', body: { node_id: 'gate', expected_rev: 2, add } });
+  await fx.ws.load();
+  await fx.select('gate');
+  await fx.press('item-marks');
+  const row = fx.byKey('mark-mark-one-000');
+  await fx.clickOn();
+  assert.equal(isPicked(fx), true);
+  await fx.click(row);
+  assert.equal(isPicked(fx), false);
+});
