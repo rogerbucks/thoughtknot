@@ -4,6 +4,24 @@
 import { hasNoArea } from './research-scope.js';
 import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
 import { allResearch } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('focusFilter', {
+  showingAllItems: { one: 'Showing the only item', other: 'Showing all {count} items' },
+  hops: { one: '+{count} hop', other: '+{count} hops' },
+  filteredShowing: 'Filtered to {filters} · showing {shown} of {total}',
+  focusFilter: 'Focus Filter',
+  researchArea: 'Research area',
+  filterTag: 'Filter by #tag…',
+  addFocusTag: 'Add focus tag',
+  relatedMatterHops: 'Related matter hops',
+  noHops: '0 hops (direct)',
+  showingFiltered: 'Showing {shown} of {total} — filtered',
+  items: { one: '{count} item', other: '{count} items' },
+  peekingAll: 'Peeking all',
+  peekAllAlt: 'Peek all (Alt)',
+  clear: 'Clear',
+});
 
 export const FOCUS_HOP_OPTIONS = Object.freeze([0, 1, 2, 3]);
 
@@ -155,14 +173,18 @@ export function applyFocusFilterToCreate(nodePayload = {}, activeFilter = null) 
 
 /** Builds the live Focus Filter counter label (`Showing X of Y — filtered`). */
 export function formatFocusSummary(evaluation) {
-  if (!evaluation?.active) return `Showing all ${evaluation?.totalCount ?? 0} items`;
+  if (!evaluation?.active) return say('showingAllItems', { count: evaluation?.totalCount ?? 0 });
   const parts = [];
   if (evaluation.filter.topic) parts.push(`topic:${evaluation.filter.topic}`);
   if (evaluation.filter.context_id) parts.push(`context:${evaluation.filter.context_id}`);
   if (evaluation.filter.kind) parts.push(`kind:${evaluation.filter.kind}`);
   for (const t of evaluation.filter.tags) parts.push(`#${t}`);
-  if (evaluation.filter.hops > 0) parts.push(`+${evaluation.filter.hops} hop${evaluation.filter.hops > 1 ? 's' : ''}`);
-  return `Filtered to ${parts.join(' · ')} · showing ${evaluation.visibleCount} of ${evaluation.totalCount}`;
+  if (evaluation.filter.hops > 0) parts.push(say('hops', { count: evaluation.filter.hops }));
+  return say('filteredShowing', {
+    filters: parts.join(' · '),
+    shown: evaluation.visibleCount,
+    total: evaluation.totalCount,
+  });
 }
 
 /** Fills the research area picker. Areas are { id, label } or plain ids. */
@@ -197,17 +219,17 @@ export function renderFocusFilterRibbon({
     `tk-focus-ribbon${evaluation?.active ? ' is-active' : ''}${peekingAll ? ' is-peeking' : ''}`,
   );
   bar.setAttribute('role', 'region');
-  bar.setAttribute('aria-label', 'Focus Filter');
+  bar.setAttribute('aria-label', say('focusFilter'));
 
   const topicSel = mk(doc, 'select', 'tk-stage2-select');
-  topicSel.setAttribute('aria-label', 'Research area');
+  topicSel.setAttribute('aria-label', say('researchArea'));
   fillAreaSelect(doc, topicSel, topics, f.topic);
   topicSel.onchange = () => callbacks.onChangeFilter?.({ ...f, topic: topicSel.value || null });
 
   const tagInput = mk(doc, 'input', 'tk-tag-input');
   tagInput.type = 'text';
-  tagInput.placeholder = 'Filter by #tag…';
-  tagInput.setAttribute('aria-label', 'Add focus tag');
+  tagInput.placeholder = say('filterTag');
+  tagInput.setAttribute('aria-label', say('addFocusTag'));
   tagInput.onkeydown = (ev) => {
     if (ev.key !== 'Enter') return;
     ev.preventDefault();
@@ -218,9 +240,9 @@ export function renderFocusFilterRibbon({
   };
 
   const hopSel = mk(doc, 'select', 'tk-stage2-select');
-  hopSel.setAttribute('aria-label', 'Related matter hops');
+  hopSel.setAttribute('aria-label', say('relatedMatterHops'));
   for (const h of FOCUS_HOP_OPTIONS) {
-    const opt = mk(doc, 'option', '', h === 0 ? '0 hops (direct)' : `+${h} hop${h > 1 ? 's' : ''}`);
+    const opt = mk(doc, 'option', '', h === 0 ? say('noHops') : say('hops', { count: h }));
     opt.value = String(h);
     hopSel.appendChild(opt);
   }
@@ -237,8 +259,8 @@ export function renderFocusFilterRibbon({
   }
 
   const counterText = evaluation?.active
-    ? `Showing ${evaluation.visibleCount} of ${evaluation.totalCount} — filtered`
-    : `${evaluation?.totalCount ?? 0} items`;
+    ? say('showingFiltered', { shown: evaluation.visibleCount, total: evaluation.totalCount })
+    : say('items', { count: evaluation?.totalCount ?? 0 });
   const pill = mk(doc, 'span', `tk-focus-pill${evaluation?.active ? ' is-filtered' : ''}`, counterText);
   pill.title = formatFocusSummary(evaluation);
   bar.appendChild(pill);
@@ -248,14 +270,14 @@ export function renderFocusFilterRibbon({
       doc,
       'button',
       `btn-tiny${peekingAll ? ' active' : ''}`,
-      peekingAll ? 'Peeking all' : 'Peek all (Alt)',
+      peekingAll ? say('peekingAll') : say('peekAllAlt'),
     );
     peekBtn.type = 'button';
     peekBtn.onclick = () => callbacks.onTogglePeekAll?.();
     bar.appendChild(peekBtn);
     // With only an area chosen there is nothing to clear: the area is changed in its own picker.
     if (evaluation.canClear !== false) {
-      const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
+      const clearBtn = mk(doc, 'button', 'btn-tiny', say('clear'));
       clearBtn.type = 'button';
       clearBtn.onclick = () => callbacks.onClearFilter?.();
       bar.appendChild(clearBtn);

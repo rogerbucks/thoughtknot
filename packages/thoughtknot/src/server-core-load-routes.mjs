@@ -7,6 +7,7 @@ import { Refusal, isPlainObject } from './schema.mjs';
 import { decoded, readFileBody } from './server-core-file-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { loadingOwn } from './who-writes.mjs';
 
 /** The list of a large folder: 20,000 files with long paths. */
 const MOST_BYTES = 16 * 1024 * 1024;
@@ -40,11 +41,25 @@ export async function handleCoreLoadRoutes({ req, res, method, rest, store, zone
   if (rest === '/loads/files') {
     const about = { ...aboutFile(req), said: req.headers['content-type'] };
     const buf = await readFileBody(req);
-    return (void sendJson(res, 201, addFile({ store, zone, repo }, about, buf)), true);
+    return (
+      void sendJson(
+        res,
+        201,
+        loadingOwn(() => addFile({ store, zone, repo }, about, buf)),
+      ),
+      true
+    );
   }
   const step = Object.hasOwn(STEPS, rest) ? STEPS[rest] : null;
   if (!step) return false;
   const body = await readJsonBody(req, MOST_BYTES);
   if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
-  return (void sendJson(res, 200, step(repo, body)), true);
+  return (
+    void sendJson(
+      res,
+      200,
+      loadingOwn(() => step(repo, body)),
+    ),
+    true
+  );
 }

@@ -32,7 +32,8 @@ const say = wordsFor('exportAll', {
   drawings: { one: '{count} drawing, as a picture', other: '{count} drawings, as pictures' },
   tables: { one: '{count} table, as CSV', other: '{count} tables, as CSV' },
   comments: { one: '{count} comment, in a list', other: '{count} comments, in a list' },
-  leftOut: 'Not in it: older versions, the bin, and how things are laid out. Your backups have those.',
+  leftOut:
+    'Not in it: older versions, the bin, and how things are laid out. Your backups have those. Words that you are still typing are not in it either, so save them first.',
   marked: {
     one: 'Also not in it: {count} part of a research note that is marked private.',
     other: 'Also not in it: {count} parts of research notes that are marked private.',

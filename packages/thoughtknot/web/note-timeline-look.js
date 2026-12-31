@@ -42,7 +42,7 @@ export function looksOf(root, overrides, lit = null) {
         move: isMoved ? `${ov.dx ?? 0}px ${ov.dy ?? 0}px` : 'none',
         size: (ov.scale ?? 1) === 1 ? 'none' : String(ov.scale),
         light: Number(ov.highlight ?? 0),
-        tint: Object.hasOwn(TINTS, ov.fill ?? '') ? ov.fill : 'none',
+        tint: TINTS.includes(ov.fill) ? ov.fill : 'none',
         ink: ov.stroke_progress ?? null,
       });
       if (ov.spot > 0 && ov.target_node_id !== lit) spots.push([el, ov.spot]);

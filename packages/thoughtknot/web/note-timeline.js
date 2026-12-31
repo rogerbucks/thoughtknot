@@ -20,6 +20,18 @@ import { fillSettings } from './note-timeline-settings.js';
 import { bindSounds, soundsFor } from './note-timeline-sounds.js';
 import { TimelinePlayer } from './timeline-engine.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTimeline', {
+  nothingHappensYet: 'Nothing happens yet. Choose an item, then what it does.',
+  onlyYouCan: '{message} Only you can keep it, in ThoughtKnot.',
+  thereAlreadyMoment: 'There is already a moment here.',
+  moment: 'Moment {number}',
+  momentAdded: 'Moment added.',
+  timeline: 'Timeline',
+  start: 'Start',
+  timelineAdded: 'Timeline added.',
+});
 
 const ITEM = '[data-node-id]';
 /** Two times this near each other are the same one to the user. */
@@ -140,9 +152,7 @@ function createTimeline(ctx) {
     if (!tl.data) return;
     const end = until ?? lengthOf(tl.data);
     if (end <= 0 && tl.inner.turns().length === 0)
-      return void ctx.setStatus(
-        tl.data.days ? allDays(tl.data.days) : 'Nothing happens yet. Choose an item, then what it does.',
-      );
+      return void ctx.setStatus(tl.data.days ? allDays(tl.data.days) : say('nothingHappensYet'));
     if (tl.now() >= end - 1) {
       // Also a sound that is still running on after the end begins again.
       tl.sounds.hush();
@@ -195,21 +205,22 @@ function createTimeline(ctx) {
     tl.halt();
     const isDone = await changeTimeline(ctx, tl.noteId, make);
     if (!isDone || !message) return isDone;
-    const said = tl.data?.isTried ? `${message} Only you can keep it, in ThoughtKnot.` : message;
+    const said = tl.data?.isTried ? say('onlyYouCan', { message }) : message;
     showUndoToast({ doc, hostEl: ctx.hostEl, message: said, onUndo: tl.data?.isTried ? null : undoThis(ctx) });
     return isDone;
   };
   tl.addMoment = () => {
     const at = Math.round(tl.now());
-    if (tl.data.moments.some((m) => Math.abs(m.at - at) < 300))
-      return void ctx.setStatus('There is already a moment here.');
+    if (tl.data.moments.some((m) => Math.abs(m.at - at) < 300)) return void ctx.setStatus(say('thereAlreadyMoment'));
     const id = newId('m');
     tl.picked = { kind: 'moment', id };
     const see = firstInSight(ctx);
     void tl
       .change(
-        (now) => ({ set: { moments: [...now.moments, { id, at, name: `Moment ${now.moments.length + 1}`, see }] } }),
-        'Moment added.',
+        (now) => ({
+          set: { moments: [...now.moments, { id, at, name: say('moment', { number: now.moments.length + 1 }), see }] },
+        }),
+        say('momentAdded'),
       )
       .then(() => {
         const name = ctx.hostEl.querySelector?.('[data-k="tl-moment-name"]');
@@ -251,7 +262,7 @@ function drawPanel(ctx) {
     if (!tl.data) return;
     if (!local.timelineOpen) return void host.append(renderClosed(ctx, tl));
     const panel = mk(doc, 'section', `tk-tl${tl.isDetails ? ' has-details' : ''}`);
-    panel.setAttribute('aria-label', 'Timeline');
+    panel.setAttribute('aria-label', say('timeline'));
     const rows = renderRows(ctx, tl);
     const edit = (tl.data.days ? renderDays : renderEdit)(ctx, tl);
     const item = tl.data.days && tl.chosenItem();
@@ -279,9 +290,9 @@ export function openTimeline(ctx, isOpen) {
   local.timelineOpen = isOpen;
   Object.assign(tl, { picked: null, isMoving: false, chosen: local.selectedNodeId });
   if (isOpen && !tl.data) {
-    const add = { id: newId('track'), name: 'Timeline' };
-    const moments = [{ id: newId('m'), at: 0, name: 'Start' }];
-    return tl.change((now) => (now ? null : { add, set: { unit: 'sec', moments } }), 'Timeline added.');
+    const add = { id: newId('track'), name: say('timeline') };
+    const moments = [{ id: newId('m'), at: 0, name: say('start') }];
+    return tl.change((now) => (now ? null : { add, set: { unit: 'sec', moments } }), say('timelineAdded'));
   }
   drawPanel(ctx);
   tl.paint();

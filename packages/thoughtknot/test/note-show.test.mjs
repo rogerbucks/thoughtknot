@@ -1,6 +1,7 @@
 // Requirements: #3345
 // Presenting a note by the moments of its timeline and as a tour, by keyboard, by touch and by itself.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { fitIn } from '../web/note-show-view.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -47,6 +48,16 @@ async function withMoments(t) {
   const key = (name) => fx.pressKey(name, { ctrlKey: false });
   return Object.assign(fx, { at, key, player: fx.ws.inner().timeline.player });
 }
+
+test('the note itself is not among what is hidden while it is presented', async (t) => {
+  const fx = await withMoments(t);
+  let at = fx.ws.inner().ui.scroll;
+  while (at.parentNode !== fx.hostEl) at = at.parentNode;
+  const css = fs.readFileSync(new URL('../web/note-show.css', import.meta.url), 'utf8');
+  const [, kept] = /\.tk-note-screen\.is-show\s*> :not\(([^)]*)\)/.exec(css);
+  const names = kept.split(',').map((one) => one.trim().slice(1));
+  assert.ok(names.some((name) => at.classList.contains(name)), at.className); // prettier-ignore
+});
 
 test('Moments shows the whole note, then plays from one moment to the next, by keyboard', async (t) => {
   const fx = await withMoments(t);

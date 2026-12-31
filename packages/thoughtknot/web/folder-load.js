@@ -5,6 +5,7 @@ import { createRun, undoLoad } from './folder-load-run.js';
 import { mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { createStepWindow } from './step-window.js';
+import { typedOn } from './typed-on.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('folderLoad', {
@@ -79,7 +80,10 @@ const say = wordsFor('folderLoad', {
   elsewhere: 'This screen shows only Research. To see these, open ThoughtKnot in the browser and choose Private.',
   undo: 'Undo this load',
   undone: { one: '{count} item is in the bin.', other: '{count} items are in the bin.' },
-  kept: { one: '{count} stays, because you worked on it:', other: '{count} stay, because you worked on them:' },
+  kept: {
+    one: '{count} stays, because you worked on it or a note links to it:',
+    other: '{count} stay, because you worked on them or a note links to them:',
+  },
   undoAll: 'Move these to the bin too',
   undoFailed: 'Not all of it was undone: {why} Press Undo again.',
 
@@ -97,9 +101,17 @@ const MOST_LISTED = 200;
 
 /**
  * `api` calls the local page, and is null in the Antigravity app. `openNote(id, zone)` opens the
- * note for the folder. `zones` are the parts of the vault that this app can show.
+ * note for the folder. `zones` are the parts of the vault that this app can show. `typing(zone)` gives what the user typed
+ * in this browser and has not saved.
  */
-export function createFolderLoad({ doc, api = null, openNote, setStatus = () => {}, zones = ['research'] }) {
+export function createFolderLoad({
+  doc,
+  api = null,
+  openNote,
+  setStatus = () => {},
+  zones = ['research'],
+  typing = async () => [],
+}) {
   let zone = null;
   let run = null;
   let progress = null;
@@ -310,7 +322,9 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
   async function undoIt(load, all = false) {
     const update = showWork('undoing', null);
     try {
-      const { removed, kept } = await undoLoad({ api, zone, load, all, onProgress: update });
+      const at = zone;
+      const typed = all ? [] : typedOn(await typing(at));
+      const { removed, kept } = await undoLoad({ api, zone: at, load, all, typed, onProgress: update });
       const list = mk(doc, 'ul', 'tk-load-list');
       list.append(...kept.slice(0, MOST_LISTED).map(({ title }) => mk(doc, 'li', '', title)));
       show(
