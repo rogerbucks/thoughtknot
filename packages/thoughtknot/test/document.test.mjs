@@ -137,4 +137,8 @@ test('the headings of a field are in the list as well, with what is under them o
   await rest(100);
   assert.deepEqual(fx.contents(), ['1 Not checked', '1.1 soil', '1.1.1 tests', '1.2 water']);
   assert.deepEqual(fx.numbers(), ['1', '1.1', '1.1.1', '1.2']);
+  await setGroup(fx.ws.inner(), 'soil', { field: { id: 'checked' } });
+  await rest(100);
+  const inside = ['1.1.1 Not checked', '1.1.1.1 tests'];
+  assert.deepEqual(fx.contents(), ['1 Not checked', '1.1 soil', ...inside, '1.2 water']);
 });

@@ -11,7 +11,6 @@ import {
   changeColumns,
   changeSort,
   columnsOf,
-  directions,
   moved,
   optionsOf,
   saveOptions,
@@ -21,6 +20,7 @@ import {
 } from './note-options.js';
 import { fillColours, fillFilter, fillGroup } from './note-rules-panel.js';
 import { CHECKED, NAME, PARTS } from './note-rules.js';
+import { PLACE, directions, isPlaced } from './note-sort.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 
 const TABS = Object.freeze([
@@ -205,7 +205,7 @@ function fillSort(ctx, note, { eff }) {
   const change = (fn) => void changeSort(ctx, note.id, fn);
   if (eff.layout_mode === 'spatial') {
     box.append(
-      mk(doc, 'p', 'tk-nm-note', 'A map keeps its items where you put them. Sorting shows in the other layouts.'),
+      mk(doc, 'p', 'tk-nm-note', 'A canvas keeps its items where you put them. Sorting shows in the other layouts.'),
     );
   }
   for (const [i, rule] of rules.entries()) {
@@ -229,7 +229,11 @@ function fillSort(ctx, note, { eff }) {
     box.append(row);
   }
   if (rules.length === 0) box.append(mk(doc, 'p', 'tk-nm-note', 'Items are in the order you put them.'));
-  const rest = [NAME, ...local.fields, CHECKED].filter((f) => !rules.some((rule) => rule.field.id === f.id));
+  const hasPlaces =
+    eff.layout_mode === 'spatial' || local.placements.some((p) => p.parent_id === note.id && isPlaced(p));
+  const rest = [NAME, ...(hasPlaces ? [PLACE] : []), ...local.fields, CHECKED].filter(
+    (f) => !rules.some((rule) => rule.field.id === f.id),
+  );
   box.append(menuHeading(doc, rules.length === 0 ? 'Sort by' : 'Then by'));
   for (const field of rest) {
     const run = () => change((all) => [...all, { field, part: null, down: false }]);

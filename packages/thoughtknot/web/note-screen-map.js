@@ -3,8 +3,8 @@
 // one step of Undo. Dragging is in `note-screen-map-drag.js`.
 
 import { boxAt, makeWay, spread, stepTo } from './item-map.js';
-import { spotOf } from './item-place.js';
-import { placeFor } from './item-size.js';
+import { sizeInColumn, spotOf } from './item-place.js';
+import { placeFor, sizePatch } from './item-size.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
 import { alongWith, inkBody, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -50,7 +50,7 @@ async function whenDrawn({ local }) {
 export async function mapNow(ctx, id) {
   await whenDrawn(ctx);
   const body = mapFor(ctx, id);
-  if (!body) throw new Error('This note is no longer a map.');
+  if (!body) throw new Error('This note is no longer a canvas.');
   return body;
 }
 
@@ -65,8 +65,9 @@ export function changesOn(ctx, body, own) {
     const { l, t } = spotOf(slot);
     const isKept = place && place.x === l && place.y === t;
     const key = keyOf(slot);
-    // An older app or an import can have put it over the edge.
-    const patch = { ...(isKept ? {} : { x: max(0, round(l)), y: max(0, round(t)) }), ...own.get(key) };
+    const inColumn = sizeInColumn(placeFor(slot));
+    const size = Object.keys(inColumn).length > 0 ? sizePatch(place ?? {}, inColumn, false) : {};
+    const patch = { ...(isKept ? {} : { x: round(l), y: round(t), ...size }), ...own.get(key) };
     if (Object.keys(patch).length === 0) return [];
     // With the version that is on the screen, so that a change since is not lost.
     // What an area lists has no place that is stored, so it has no version either.
@@ -168,12 +169,12 @@ export function mapRows(ctx, body, { target, nodes, places, from }) {
   if (!map || !slotsOf(map).some((slot) => nodes.some((n) => n.id === idIn(slot)))) return;
   const seg = mk(doc, 'div', 'tk-nm-seg');
   seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Move on the map');
+  seg.setAttribute('aria-label', 'Move on the canvas');
   for (const [way, label] of WAYS) {
     const run = () => nudge(ctx, () => ({ nodes, places, from }), way, STEP.menu);
     seg.appendChild(menuRow(doc, { key: `${target}-map-${way}`, label, run }));
   }
-  body.append(menuHeading(doc, 'Move on the map'), seg);
+  body.append(menuHeading(doc, 'Move on the canvas'), seg);
 }
 
 /** The items of a map, those that a drawing holds together as one. */
@@ -202,7 +203,7 @@ function spreadGroups(groups, by) {
   const done = [];
   const out = [];
   for (const i of order) {
-    const [dx, dy] = [max(0, wanted[i].l) - around[i].l, max(0, wanted[i].t) - around[i].t];
+    const [dx, dy] = [wanted[i].l - around[i].l, wanted[i].t - around[i].t];
     // A drawing can go round an item that it does not hold, and then the two can come together.
     out[i] = makeWay(
       all[i].map((o) => ({ l: o.l + dx, t: o.t + dy, r: o.r + dx, b: o.b + dy })),

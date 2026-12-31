@@ -3,8 +3,8 @@
 
 export const CONTAINER_LAYOUT_LABELS = Object.freeze({
   flow: 'Flow',
-  spatial: 'Map',
-  map: 'Map',
+  spatial: 'Canvas',
+  map: 'Canvas',
   columns: 'Columns',
   grid: 'Grid',
   tabs: 'Tabs',
@@ -17,7 +17,7 @@ export const CONTAINER_LAYOUT_OPTIONS = Object.freeze([
   ['columns', 'Columns'],
   ['grid', 'Grid'],
   ['tabs', 'Tabs'],
-  ['spatial', 'Map'],
+  ['spatial', 'Canvas'],
   ['table', 'Table'],
   ['chart', 'Chart'],
 ]);

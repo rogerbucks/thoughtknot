@@ -2,7 +2,7 @@
 // all layouts is in `note-screen-size.js`.
 
 import { MAP, pullSize } from './item-map.js';
-import { mapSizeOf, spotOf } from './item-place.js';
+import { mapSizeOf, sizeInColumn, spotOf } from './item-place.js';
 import { isSmall, lookOf, placeFor, sizePatch, slotOf, trySizes } from './item-size.js';
 import { optionsOf } from './note-options.js';
 import { NEAR, drawLines } from './note-screen-map-drag.js';
@@ -104,7 +104,7 @@ export async function saveMapSize(ctx, what, change, message) {
     .filter((slot) => ids.includes(idIn(slot)))
     .map((slot) => {
       // An item can be in the note twice, and each place keeps what is its own.
-      const patch = sizePatch(storedFor(ctx, slot) ?? {}, change, false);
+      const patch = sizePatch(storedFor(ctx, slot) ?? {}, { ...sizeInColumn(placeFor(slot)), ...change }, false);
       own.set(keyOf(slot), patch);
       return [slot, { ...placeFor(slot), ...patch }];
     });

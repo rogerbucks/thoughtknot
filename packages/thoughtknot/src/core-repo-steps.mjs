@@ -3,6 +3,16 @@
 import { isPenChange, regrouped } from './core-repo-drawing-parts.mjs';
 import { DRAWING_OWNER } from './core-constraints.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
+import {
+  STAMPS,
+  isFirstPlace,
+  isMapMove,
+  isOrder,
+  isSize,
+  lastPlace,
+  sizeWords,
+  spaced,
+} from './core-repo-steps-places.mjs';
 import { drawingOf } from './core-repo-undo-ink.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
 import { UNDO_REACH } from './core-revisions.mjs';
@@ -28,8 +38,6 @@ const isKnown = (r) =>
     (r.op === 'batch' && r.table_name === 'ink_strokes') ||
     (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/'))));
 
-/** A save that changed nothing still has a new version and time. */
-const STAMPS = new Set(['/rev', '/updated_at', '/updated_by_kind']);
 const saysSomething = (r) => r.op !== 'update' || diffOf(r).some((d) => !STAMPS.has(d.path) && d.before !== d.after);
 
 /**
@@ -73,55 +81,6 @@ function isRubbedOut(row) {
   const had = new Set(was.map(String));
   const isOn = (at) => had.has(String(at)) || was.some((to, i) => i > 0 && isBetween(at, was[i - 1], to));
   return now.length <= was.length && now.slice(1, -1).every((at) => had.has(String(at))) && now.every(isOn);
-}
-
-const lastPlace = (rows) => rows.findLast((r) => r.table_name === 'placements');
-/** Whether items were put in another order. The ones that made room for them, or got a place first, come before them. */
-const isOrder = (rows) => {
-  const last = lastPlace(rows);
-  return last?.op === 'update' && diffOf(last)?.some((d) => d.path === '/order_idx' && d.before !== d.after);
-};
-
-/**
- * Whether items were given a size. One that had no place in its note gets one first. On a map an item can make way, so
- * a size can come with another place.
- */
-const isSize = (rows) => {
-  const last = lastPlace(rows);
-  if (last?.op !== 'update' || rows.some((r) => r.table_name === 'nodes')) return false;
-  const paths = diffOf(last).flatMap((d) => (STAMPS.has(d.path) || d.before === d.after ? [] : [d.path]));
-  const isIts = (path) => /^\/(?:w|h|col_span|row_span|properties_json)$/.test(path);
-  return paths.every((path) => isIts(path) || /^\/[xy]$/.test(path)) && (paths.length === 0 || paths.some(isIts));
-};
-
-/** Whether items of a map were moved. A drawing over them can have moved along, and items without a place got one. */
-const isMapMove = (rows) => {
-  const last = lastPlace(rows);
-  const isTo = (d) => ['/x', '/y'].includes(d.path) && d.before !== d.after;
-  return (
-    last?.op === 'update' &&
-    !rows.some((r) => r.table_name === 'nodes' && r.op === 'insert') &&
-    diffOf(last)?.some(isTo)
-  );
-};
-
-/** The options of a map whose items were spread or brought together. One at its edge stays where it was. */
-const spaced = (rows) =>
-  rows.some((r) => r.table_name === 'placements' && r.op === 'update' && diffOf(r).some((d) => d.path === '/x')) &&
-  rows.find((r) => r.table_name === 'view_overrides');
-
-/** Showing only the title of an item is kept with its size, and has a name of its own. */
-function sizeWords(rows) {
-  const slides = (raw) => JSON.stringify(JSON.parse(raw || '{}').slide ?? null);
-  const isMini = (raw) => JSON.parse(raw || '{}').look?.mini === true;
-  // Some of the items can have been that way already, so any of the rows can say it.
-  const all = rows
-    .flatMap((r) => (r.table_name === 'placements' && r.op === 'update' ? diffOf(r) : []))
-    .filter((d) => d.path === '/properties_json');
-  if (all.some((d) => slides(d.before) !== slides(d.after))) return 'Changed the slides of';
-  const props = all.find((d) => isMini(d.before) !== isMini(d.after));
-  if (!props) return 'Resized';
-  return isMini(props.after) ? 'Minimised' : 'Showed in full';
 }
 
 /** Moments and what the playhead runs on are kept beside the note, under the name of the timeline (#3345). */
@@ -173,6 +132,7 @@ function describeRows(db, rows) {
     [has('name') && field, 'Renamed the field'],
     [field, 'Changed the field'],
     [spaced(rows), 'Changed the space between items of'],
+    [isFirstPlace(lastPlace(rows)) && lastPlace(rows), 'Placed'],
     [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
     [isMapMove(rows) && lastPlace(rows), 'Moved'],
     regrouped(rows),
@@ -256,6 +216,7 @@ function drawnOn(db, node) {
  */
 function madeWay(row, last, verb) {
   if (row === last || row.table_name !== 'placements' || row.op !== 'update') return false;
+  if (isFirstPlace(row)) return true;
   const changed = diffOf(row).filter((d) => !STAMPS.has(d.path) && d.before !== d.after);
   const isPlace = changed.every(({ path }) => path === '/x' || path === '/y');
   return isPlace && (verb !== 'Moved' || changed.every((d) => d.before === null));

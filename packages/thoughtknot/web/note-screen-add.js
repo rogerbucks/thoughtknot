@@ -205,7 +205,7 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   const where = canKeep ? 'from this device' : 'only in ThoughtKnot itself';
   row('add-media', 'Photo, sound or file', where, () => run(() => void chooseFiles(ctx)), !canKeep);
   row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
-  row('add-map', 'Map', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
+  row('add-map', 'Canvas', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
   row('add-tab', 'Tab', null, make('tab_add', {}));
   // A plain note shows no items, so there is nothing to change over time.
   if (!inAll && canHoldItems(ctx.screen?.lastView?.activeNode))

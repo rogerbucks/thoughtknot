@@ -66,16 +66,9 @@ export function dropOnMap(ctx, what, drag, under) {
   const { boxes, others, lead } = known;
   const [w, h] = [lead.r - lead.l, lead.b - lead.t];
   const { zoom, at, box } = boxOn(body, drag.copy.place(drag.x, drag.y), w, h);
-  const [left, top] = [min(...boxes.map((o) => o.l)), min(...boxes.map((o) => o.t))];
-  /** No part of what moves can go over the left or the top of the map. */
-  const inside = (one) => boxAt(max(one.l, lead.l - left), max(one.t, lead.t - top), w, h);
   const hasMagnets = !drag.isFree && optionsOf(ctx, note.id).magnets;
   const page = min(body.clientWidth, ctx.ui.scroll.clientWidth / zoom);
-  const pulled = hasMagnets
-    ? pullTo(inside(box), others, { page, near: NEAR / zoom })
-    : { box: inside(box), lines: [] };
-  const lines = inside(pulled.box).l === pulled.box.l && inside(pulled.box).t === pulled.box.t ? pulled.lines : [];
-  const to = inside(pulled.box);
+  const { box: to, lines } = hasMagnets ? pullTo(box, others, { page, near: NEAR / zoom }) : { box, lines: [] };
   const [dx, dy] = [round(to.l - lead.l), round(to.t - lead.t)];
   const wanted = boxes.map((o) => ({ l: o.l + dx, t: o.t + dy, r: o.r + dx, b: o.b + dy }));
   // Nothing is ever put on top of something else.
@@ -84,8 +77,7 @@ export function dropOnMap(ctx, what, drag, under) {
   const spotsNow = (moving, rest) => {
     const now = moving.map(spotOf);
     const i = max(0, moving.map(keyOf).indexOf(known.key));
-    const x = max(lead.l + dx - now[i].l, -min(...now.map((o) => o.l)));
-    const y = max(lead.t + dy - now[i].t, -min(...now.map((o) => o.t)));
+    const [x, y] = [lead.l + dx - now[i].l, lead.t + dy - now[i].t];
     return clear(
       now.map((o) => ({ l: o.l + x, t: o.t + y, r: o.r + x, b: o.b + y })),
       rest,

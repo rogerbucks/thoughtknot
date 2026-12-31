@@ -12,7 +12,6 @@ import {
   changeSort,
   clearFilterOf,
   coloursOf,
-  directions,
   filterOf,
   groupOf,
   groupedBy,
@@ -21,6 +20,7 @@ import {
   sortOf,
 } from './note-options.js';
 import { CHECKED, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
+import { directions } from './note-sort.js';
 import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
