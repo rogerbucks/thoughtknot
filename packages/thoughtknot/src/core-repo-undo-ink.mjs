@@ -145,3 +145,15 @@ export function addedAs(table, row, id) {
   if (table === 'placements') return row.parent_id === id ? 'an item inside it' : 'a place in another note';
   return { spans: 'a highlight', view_overrides: 'a saved view', ink_strokes: 'a line' }[table] ?? 'a timeline';
 }
+
+/** Stops an assistant from taking back what someone else has changed since. */
+export function refuseOthers(db, ctx, table, id, after) {
+  if (ctx.actorKind === 'human') return;
+  const byOthers = db.prepare(
+    `SELECT 1 FROM revisions WHERE table_name = ? AND record_id = ? AND rev_id > ?
+      AND NOT (actor_kind = ? AND actor_id IS ?) LIMIT 1`,
+  );
+  if (byOthers.get(table, id, after, ctx.actorKind, ctx.actorId)) {
+    throw new CannotUndo('Someone else has changed it since.');
+  }
+}
