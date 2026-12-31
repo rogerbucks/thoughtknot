@@ -73,7 +73,8 @@ function createShow(ctx) {
   };
   /** By itself, the next stop comes after a while, and after the last one it ends or starts again. */
   const goOn = () => {
-    if (!show.isAuto || show.isPaused) return wait(0, null);
+    // Nothing moves away under the pen.
+    if (!show.isAuto || show.isPaused || isDrawing(ctx)) return wait(0, null);
     const isLast = show.at >= stopsOf(ctx).length;
     if (isLast && !show.isLoop) return wait(0, null);
     return wait(STAY[show.how], () => show.go(isLast ? 0 : show.at + 1));
@@ -159,6 +160,7 @@ function createShow(ctx) {
   };
   const begin = () => {
     unfold();
+    ctx.timeline.paint();
     leaveOut(ctx, show.isOnlyChecked);
     if (show.how === 'slides') show.slides = readSlides(ctx, show.own);
     show.go(0, { isQuick: true });
@@ -219,10 +221,13 @@ function createShow(ctx) {
     if (show.how === 'slides') planAgain();
     show.at = Math.min(show.at, stopsOf(ctx).length);
     settle(true);
+    // The pen was taken up or put down.
+    if (show.isInked !== isDrawing(ctx) && !player.playing) goOn();
+    show.isInked = isDrawing(ctx);
   };
   /** The notes on the page: the open one, and those inside it. */
   show.holders = () =>
-    new Set([...(ui.treeHost.querySelectorAll?.('.tk-container[data-node-id]') ?? [])].map((el) => el.dataset.nodeId));
+    new Set([...(ui.treeHost.querySelectorAll?.('.tk-container') ?? [])].map((el) => el.dataset.nodeId));
   show.draw = () => drawBar(ctx, stopsOf(ctx));
   return show;
 }

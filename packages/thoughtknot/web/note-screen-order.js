@@ -95,8 +95,8 @@ export function orderFor(ctx, frame, ids) {
   return isOther ? null : (spotFor(ctx, frame, { after: ids[0] }, ids).order ?? null);
 }
 
-/** Changes the order of items in the note they are in. */
-export async function putInOrder(ctx, { nodes, places, from }, frame, spot) {
+/** Changes the order of items in the note they are in. `kept` is what else changes with their places in the same step. */
+export async function putInOrder(ctx, { nodes, places, from, kept }, frame, spot) {
   const { doc, hostEl } = ctx;
   const ids = nodes.map((n) => n.id);
   const shown = shownIn(frame);
@@ -108,6 +108,7 @@ export async function putInOrder(ctx, { nodes, places, from }, frame, spot) {
     places: places.map(({ id, rev }) => ({ id, rev })),
     items: ids.filter((id) => !placed.has(id)),
     ...spotFor(ctx, frame, spot, ids),
+    ...(kept?.length > 0 ? { kept } : {}),
   };
   const isSorted = sortOf(ctx, from).length > 0;
   if (isSorted) body.sorted = sortedBy(ctx, from);

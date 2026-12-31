@@ -10,20 +10,26 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
 
-/** Saves a choice for items of one note, all of them or none. */
-async function saveChoice(ctx, places, change, message = null) {
+const withChoice = (places, change) =>
+  places.map((place) => ({ id: place.id, rev: place.rev, patch: choicePatch(place, change) }));
+
+/** Saves a choice for items, all of them or none, in one step of Undo. They can be in several notes. */
+async function saveChoice(ctx, places, change, message) {
   const { doc, hostEl } = ctx;
-  const body = {
-    in: places[0].parent_id,
-    places: places.map((place) => ({ id: place.id, rev: place.rev, patch: choicePatch(place, change) })),
-  };
+  const [first, ...others] = [...new Set(places.map((p) => p.parent_id))].map((id) => ({
+    in: id,
+    places: withChoice(
+      places.filter((p) => p.parent_id === id),
+      change,
+    ),
+  }));
+  const body = { ...first, ...(others.length > 0 ? { others } : {}) };
   try {
     await ctx.userApi()(`${ctx.coreBase()}/groups/size`, { method: 'POST', body });
   } finally {
     // What is on the screen may be out of date, so the next try starts from what is there now.
     await ctx.loadStage();
   }
-  if (!message) return;
   await ctx.onChecked().catch(() => {});
   showUndoToast({ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx), message });
 }
@@ -94,11 +100,10 @@ async function moveSlide(ctx, way) {
   const from = units[0].place.parent_id;
   // They stay two slides, also where only the room had made them two.
   const firsts = [units[0], other[0]].map((u) => u.place).filter((place) => choiceOf(place).starts !== 1);
-  if (firsts.length > 0) await saveChoice(ctx, firsts, { starts: 1 });
-  await whenDrawn(ctx);
+  const kept = withChoice(firsts, { starts: 1 });
   const frame = [...ui.treeHost.querySelectorAll('[data-node-id]')].find((el) => el.dataset.nodeId === from);
   const nodes = units.map((u) => local.nodes.find((n) => n.id === u.id));
-  const what = { from, nodes, places: units.map((u) => placeIn(local, from, u.id)) };
+  const what = { from, nodes, places: units.map((u) => u.place), kept };
   // The order goes by all items, also those that the slide put out of the way.
   clearSlide(ctx);
   try {
@@ -129,7 +134,9 @@ export function slideRows(ctx, body) {
     row('join', 'Join with the slide before', () =>
       saveChoice(ctx, [places[0]], { starts: -1 }, 'Joined with the slide before.'),
     );
-  if (places.length > 0 && !slide.isWhole && !show.own?.isTabs) {
+  // A column or a tab has its place in the note, which is not changed from here.
+  const canMove = places.length > 0 && !slide.isWhole && units.every((u) => u.lane === undefined && !u.isTab);
+  if (canMove) {
     if (besides(show, -1)) row('earlier', 'Move earlier', () => moveSlide(ctx, -1));
     if (besides(show, 1)) row('later', 'Move later', () => moveSlide(ctx, 1));
   }
@@ -138,11 +145,6 @@ export function slideRows(ctx, body) {
   const root = ctx.local.placements.filter((p) => !p.deleted_at && choiceOf(p).skip && show.holders().has(p.parent_id));
   if (root.length > 0) {
     const words = root.length === 1 ? 'Bring back 1 skipped item' : `Bring back ${root.length} skipped items`;
-    row('unskip', words, async () => {
-      for (const id of new Set(root.map((p) => p.parent_id))) {
-        const now = ctx.local.placements.filter((p) => p.parent_id === id && root.some((one) => one.id === p.id));
-        await saveChoice(ctx, now, { skip: false }, 'Skipped items are back.');
-      }
-    });
+    row('unskip', words, () => saveChoice(ctx, root, { skip: false }, 'Skipped items are back.'));
   }
 }

@@ -79,7 +79,9 @@ export function planSlides(note, { most, edges = [] }) {
       push();
       const inside = planSlides(kids, { most, edges });
       const isOne = inside.length === 1 && !inside[0].isWhole;
-      return void slides.push(...inside.map((s) => ({ ...s, around: unit, of: s.of ?? (isOne ? unit : null) })));
+      return void slides.push(
+        ...inside.map((s) => ({ ...s, around: s.around ?? unit, of: s.of ?? (isOne ? unit : null) })),
+      );
     }
     const isNew = now.length > 0 && (now.at(-1).heading !== unit.heading || now.at(-1).lane !== unit.lane);
     if (starts === 1 || isNew || unit.isOwn || now.at(-1)?.isOwn || (now.length > 0 && heightOf([...now, unit]) > most))

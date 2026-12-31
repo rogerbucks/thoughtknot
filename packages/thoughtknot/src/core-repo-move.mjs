@@ -264,9 +264,10 @@ export function moveItems(repo, input, rawCtx) {
 /**
  * Changes the order of items in their note. They keep the order they have among themselves. `isLanes` says that the
  * note shows in columns, each with an order of its own. `sorted` is the row of options that sort the note, which ends.
+ * `kept` changes what is kept with some of the places in the same step, as `resizeItems` does.
  */
 export function arrangeItems(repo, input, rawCtx) {
-  const { in: id, columns = false } = input;
+  const { in: id, columns = false, kept = [] } = input;
   if (typeof id !== 'string') throw new Refusal('schema', 'in is required.');
   const { places, items } = readMoved(input);
   const { spot, order } = readSpot(input);
@@ -278,6 +279,7 @@ export function arrangeItems(repo, input, rawCtx) {
     if (!note) throw new Refusal('not_found', `Node not found: ${id}`);
     readPlaces(db, note, places);
     refusePlaced(db, note, items);
+    changeKept(db, ctx, note, kept);
     if (input.sorted) changeOptions(db, ctx, note, input.sorted, { sort: [] });
     countAgain(db, ctx, note);
     if (order) keepOrder(repo, db, ctx, note, order, Boolean(columns));
@@ -318,6 +320,16 @@ function readSize(sent) {
   return { ...patch, ...(patch.properties_json ? { properties_json: JSON.stringify(props) } : {}) };
 }
 
+/** Changes what is kept with places of one note. The caller has checked that the user may. */
+function changeKept(db, ctx, note, places) {
+  if (!note || !Array.isArray(places) || !places.every(isPlainObject))
+    throw new Refusal('schema', 'places are not valid.');
+  for (const row of readPlaces(db, note, places)) {
+    const { patch } = places.find((p) => p.id === row.id);
+    change(db, ctx, 'placements', row, readSize(patch));
+  }
+}
+
 /** Keeps how much space is between the items of a note, beside its other options. `id` and `rev` are of the row it has. */
 function saveSpace(repo, db, ctx, note, { id = null, rev, v, space }) {
   if (!Number.isFinite(space) || space <= 0 || space > 10) throw new Refusal('schema', 'The space is not valid.');
@@ -335,12 +347,13 @@ function saveSpace(repo, db, ctx, note, { id = null, rev, v, space }) {
  * Gives items of one note a size, all of them or none. Each has its own `patch`, because other things are kept beside
  * the size. On a map that includes where they are. `items` have no place yet, because an area lists them, and get one to
  * keep the size with: where they show when `order` says so, and otherwise at the end. `drawings` move along, each as
- * `changeDrawing` takes it, and `options` has the new space between the items.
+ * `changeDrawing` takes it, and `options` has the new space between the items. `others` are places in other notes that
+ * change in the same step, as a list of `{ in, places }`.
  */
 export function resizeItems(repo, input, rawCtx) {
-  const { in: id, places = [], items = [], drawings = [], options = null, columns = false } = input;
+  const { in: id, places = [], items = [], drawings = [], others = [], options = null, columns = false } = input;
   if (typeof id !== 'string') throw new Refusal('schema', 'in is required.');
-  const isList = [places, items, drawings].every((list) => Array.isArray(list) && list.every(isPlainObject));
+  const isList = [places, items, drawings, others].every((list) => Array.isArray(list) && list.every(isPlainObject));
   if (!isList || (options !== null && !isPlainObject(options))) throw new Refusal('schema', 'places are required.');
   const loose = items.map((one) => one.item);
   if (readMoved({ places, items: loose }, MAX_ORDERED).items.length !== loose.length) {
@@ -363,6 +376,7 @@ export function resizeItems(repo, input, rawCtx) {
     const isLast = (one) => input.last !== undefined && [one.id, one.item].includes(input.last);
     const all = [...places, ...items].sort((a, b) => isLast(a) - isLast(b));
     for (const one of all) change(db, ctx, 'placements', placeOf(live, one), readSize(one.patch));
+    for (const one of others) changeKept(db, ctx, nodeRow(db, String(one.in)), one.places);
     for (const one of drawings) changeDrawing(joinedTo(repo, db), one, ctx);
     if (options) saveSpace(repo, db, ctx, note, options);
     return { count: places.length + items.length };

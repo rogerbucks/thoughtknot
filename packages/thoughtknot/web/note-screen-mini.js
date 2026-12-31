@@ -9,6 +9,14 @@ import { saveSize, sizable } from './note-screen-size.js';
 
 const placeIdIn = (path) => path.slice(path.lastIndexOf('/') + 1);
 
+/** The notes that show in another layout than their own for now. Tabs show one at a time, and slides need them all. */
+export function layoutsNow({ local, show }, activeNode) {
+  const tabs = show?.how === 'slides' ? local.nodes.filter((node) => node.default_layout === 'tabs') : [];
+  const now = new Map(tabs.map(({ id }) => [id, { layout_mode: 'flow' }]));
+  if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
+  return now;
+}
+
 /** Which items show as only their title: those that are kept so, except where the arrow says otherwise for now. */
 export function shutIn({ local, show }, activeNode, eff) {
   const byId = new Map(local.nodes.map((node) => [node.id, node]));

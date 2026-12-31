@@ -55,11 +55,17 @@ function readNote(ctx, frame, isTabs = false) {
     ...span([slotOf(el) ?? el]),
     heading: headings.get(slotOf(el) ?? el),
     lane: isLanes ? (place?.col ?? 0) : undefined,
-    isOwn: isTabs || isGroup(node),
-    note: node?.role === 'container' && !el.classList.contains('is-folded') ? readNote(ctx, el) : null,
+    isTab: isTabs,
+    isOwn: isTabs || isGroup(node) || node?.default_layout === 'tabs',
+    note:
+      node?.role === 'container' && !el.classList.contains('is-folded')
+        ? readNote(ctx, el, node.default_layout === 'tabs')
+        : null,
     frame: el,
   }));
   if (isLanes) units.sort((a, b) => a.lane - b.lane);
+  const nth = ({ place }) => place?.tab_order ?? place?.order_idx ?? 0;
+  if (isTabs) units.sort((a, b) => nth(a) - nth(b));
   const own = [...frame.children].filter(
     (el) => LEAD.some((name) => el.classList.contains(name)) && isSeen(el) && el.offsetHeight > 4,
   );

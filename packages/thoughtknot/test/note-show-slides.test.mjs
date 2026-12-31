@@ -103,6 +103,24 @@ test('the user can start a slide, keep an item with the one before, and skip one
   );
 });
 
+test('what follows a group inside a group is not in the same place as that group', () => {
+  const inner = note('inner', [['x', 100]]);
+  const outer = note('outer', [
+    ['inner', 140, { isOwn: true, note: inner }],
+    ['y', 100],
+    ['z', 100, {}, { starts: 1 }],
+  ]);
+  const slides = planSlides(note('Plan', [['outer', 400, { isOwn: true, note: outer }]]), { most: MOST });
+  assert.deepEqual(
+    slides.map((s) => [s.units[0].id, s.around.id]),
+    [
+      ['x', 'inner'],
+      ['y', 'outer'],
+      ['z', 'outer'],
+    ],
+  );
+});
+
 test('columns and headings each start a slide, and a map is shown whole and then by its parts', () => {
   const lanes = note(
     'Plan',
@@ -200,6 +218,153 @@ test('slides are presented on the real screen, a slide is skipped and brought ba
   await fx.pressKey('Escape', { ctrlKey: false });
   assert.equal(show.isOn(), false);
   assert.equal(fx.all().filter((el) => /is-show-(?:away|bare)/.test(el.className)).length, 0);
+});
+
+const HERE = '/api/core/research';
+/** Slides on the real screen, after `set` has changed the notes. */
+async function withSlides(t, set = async () => {}) {
+  const fx = await openRealScreen(t);
+  const change = (id, patch, table = 'nodes') =>
+    fx.api(`${HERE}/${table}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { expected_rev: 1, patch } });
+  await set({ change, fx });
+  await fx.ws.load();
+  const { show } = fx.ws.inner();
+  t.after(() => show.stop());
+  const start = async () => {
+    await fx.press('present');
+    await fx.press('present-slides');
+    await until(() => show.slides.length > 0);
+  };
+  const seen = () => show.slides.map((s) => s.units.flatMap((u) => (u.place ? [u.id] : [])).join()).filter(Boolean);
+  const choice = (id) => choiceOf(fx.ws.getPlacements().find((p) => p.id === id));
+  /** Goes to the slide of an item and opens the settings. */
+  const at = async (id) => {
+    show.go(show.slides.findIndex((s) => s.units.some((u) => u.id === id)));
+    if (fx.ws.inner().screen.panels.current() !== 'present') await fx.press('show-set');
+  };
+  const has = (key) => Boolean(fx.byKey(`present-${key}`));
+  return Object.assign(fx, { show, start, seen, choice, at, has });
+}
+
+test('a slide moves, and joins the one before, each in one step of Undo', async (t) => {
+  const fx = await withSlides(t);
+  await fx.start();
+  await fx.at('jobs');
+  await fx.press('present-split');
+  await until(() => fx.seen().length === 2);
+  assert.deepEqual([fx.choice('garden>jobs').starts, fx.choice('garden>diary').starts], [0, 1]);
+  await fx.at('diary');
+  assert.deepEqual([fx.has('earlier'), fx.has('later'), fx.has('join')], [true, false, true]);
+  await fx.press('present-earlier');
+  await until(() => fx.seen()[0] === 'diary');
+  assert.deepEqual(fx.seen(), ['diary', 'jobs']);
+  assert.equal(fx.choice('garden>jobs').starts, 1);
+  await fx.click(fx.toastButton('Undo'));
+  await until(() => fx.seen()[0] === 'jobs');
+  assert.deepEqual([fx.choice('garden>jobs').starts, fx.choice('garden>diary').starts], [0, 1]);
+  await fx.at('diary');
+  await fx.press('present-join');
+  await until(() => fx.seen().length === 1);
+  assert.equal(fx.choice('garden>diary').starts, -1);
+  await fx.click(fx.toastButton('Undo'));
+  await until(() => fx.seen().length === 2);
+});
+
+test('a column is a slide and keeps its items, so it has no buttons to move it', async (t) => {
+  const fx = await withSlides(t, async ({ change }) => {
+    await change('garden', { default_layout: 'columns' });
+    await change('garden>diary', { col: 1 }, 'placements');
+  });
+  await fx.start();
+  assert.deepEqual(fx.seen(), ['jobs', 'diary']);
+  await fx.at('diary');
+  assert.deepEqual([fx.has('skip'), fx.has('earlier'), fx.has('later')], [true, false, false]);
+});
+
+test('each tab is a slide in the order of the tabs, also in a note inside, and Stop shows one tab again', async (t) => {
+  for (const id of ['garden', 'jobs']) {
+    const fx = await withSlides(t, async ({ change }) => {
+      await change(id, { default_layout: 'tabs' });
+      if (id !== 'jobs') return;
+      await change('jobs>gate', { tab_order: 2 }, 'placements');
+      await change('jobs>seeds', { tab_order: 1 }, 'placements');
+    });
+    const onPage = () => fx.all().flatMap((el) => (el.dataset.nodeId ? [el.dataset.nodeId] : []));
+    const [first, last] = id === 'jobs' ? ['seeds', 'gate'] : ['jobs', 'diary'];
+    assert.equal(onPage().includes(last), false);
+    await fx.start();
+    await until(() => fx.seen().includes(last));
+    assert.deepEqual(fx.seen(), id === 'jobs' ? [first, last, 'diary'] : ['gate,seeds', last]);
+    await fx.at(last);
+    assert.deepEqual([fx.has('earlier'), fx.has('later')], [false, false]);
+    fx.show.stop();
+    await until(() => !onPage().includes(last));
+    assert.equal(onPage().includes(first), true);
+  }
+});
+
+test('an item that is kept as its title shows in full, and skipped items of several notes come back in one step', async (t) => {
+  const fx = await withSlides(t, async ({ change }) => {
+    await change('garden>jobs', { properties_json: { look: { mini: true } } }, 'placements');
+    await change('garden>diary', { properties_json: { slide: { skip: true } } }, 'placements');
+    await change('jobs>gate', { properties_json: { slide: { skip: true } } }, 'placements');
+  });
+  const jobs = () => fx.all().find((el) => el.dataset.nodeId === 'jobs' && !el.classList.contains('is-root'));
+  assert.equal(jobs().classList.contains('is-folded'), true);
+  await fx.start();
+  await until(() => !jobs().classList.contains('is-folded'));
+  await fx.at('jobs');
+  await fx.press('present-unskip');
+  const isBack = (skip) => ['garden>diary', 'jobs>gate'].every((id) => fx.choice(id).skip === skip);
+  await until(() => isBack(false));
+  await fx.click(fx.toastButton('Undo'));
+  await until(() => isBack(true));
+  fx.show.stop();
+  await until(() => jobs().classList.contains('is-folded'));
+});
+
+test('slides do not go on by themselves while the pen is on', async (t) => {
+  const fx = await withSlides(t, ({ change }) =>
+    change('garden>diary', { properties_json: { slide: { starts: 1 } } }, 'placements'),
+  );
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.reset();
+  await fx.start();
+  fx.show.go(0);
+  const ctx = fx.ws.inner();
+  await fx.press('show-pen');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  fx.show.set({ isAuto: true });
+  t.mock.timers.tick(60_000);
+  assert.equal(fx.show.at, 0);
+  ctx.inkController.toggleDrawMode(false);
+  fx.show.again();
+  t.mock.timers.tick(8000);
+  assert.equal(fx.show.at, 1);
+  fx.show.go(0);
+  ctx.inkController.toggleDrawMode(true);
+  fx.show.again();
+  t.mock.timers.tick(60_000);
+  assert.equal(fx.show.at, 0);
+  t.mock.timers.reset();
+});
+
+test('the looks of the timeline are not on slides', async (t) => {
+  const fx = await withSlides(t, async ({ fx: { api } }) => {
+    const post = (at, body) => api(`${HERE}${at}`, { method: 'POST', body });
+    await post('/timelines', { id: 'tour', container_id: 'garden', name: 'Tour' });
+    const props_json = { fx: { v: 1, id: 'f', name: 'appear' }, opacity: 0 };
+    const row = { track_id: 'tour', target_node_id: 'diary', at_ms: 1000, duration_ms: 0, props_json };
+    await post('/timeline-cues/change', {
+      create: [row, { ...row, duration_ms: 800, props_json: { ...props_json, opacity: 1 } }],
+    });
+  });
+  const ctx = fx.ws.inner();
+  ctx.local.timelineOpen = true;
+  ctx.timeline.paint();
+  assert.equal(ctx.timeline.shown.size, 1);
+  await fx.start();
+  assert.equal(ctx.timeline.shown.size, 0);
 });
 
 test('the menu of an item says what it does on slides, and changes it', async (t) => {
