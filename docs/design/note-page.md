@@ -161,8 +161,12 @@ The **baseline** of a note is the version that the user stands behind (#3457). F
 ## Which way it reads
 
 - Each paragraph takes its direction from its own words, so Arabic, Hebrew, Persian and Urdu read right to left without a
-  setting, also beside English. The user can set it by hand.
-- A note takes its direction from its first words. Its list, boxes, pins and reading order then go from the right.
+  setting, also beside English.
+- A note takes its direction from its first words. Its list, boxes, pins and reading order then go from the right. Items
+  on a map stay where they were put.
+- The user can set it by hand, under **Reads** in the menu of a note or a text: By its words, From the left or From the
+  right. By hand is for all of its words. It is kept beside the note, so it takes no check off and adds no hidden signs to
+  the words.
 - **Top to bottom** is a setting for a text, for Chinese, Japanese and Korean (columns from the right) and Mongolian
   (columns from the left).
 - English from top to bottom is for later. No common language is written from the bottom up today, so there is no rule for

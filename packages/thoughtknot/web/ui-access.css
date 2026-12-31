@@ -95,6 +95,27 @@ html[data-tk-big-text] .tk-note-title {
   overflow-wrap: anywhere;
 }
 
+html[data-tk-big-text] .tk-nm-top {
+  flex-wrap: wrap;
+}
+
+html[data-tk-big-text] .tk-nm-top > button {
+  flex: none;
+}
+
+/* On a phone the name of a note gets a row of its own, because the buttons beside it leave no room for it. */
+@container note-screen (max-width: 700px) {
+  html[data-tk-big-text] .tk-note-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  html[data-tk-big-text] .tk-note-where {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+
 html[data-tk-big-text] kbd {
   height: auto !important;
 }
