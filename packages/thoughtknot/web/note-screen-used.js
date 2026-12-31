@@ -61,6 +61,17 @@ export const holdersOf = (local, id) =>
     .map((one) => findBy(local.nodes, 'id', one)[0])
     .filter(Boolean);
 
+/** The note that an item is shown in. A group is a part of a note, so it is the one around the group. */
+export function noteAround(local, id, holder = holdersOf(local, id)[0]) {
+  const seen = new Set();
+  let at = holder;
+  while (isGroup(at) && !seen.has(at.id)) {
+    seen.add(at.id);
+    at = holdersOf(local, at.id)[0] ?? at;
+  }
+  return at;
+}
+
 /** Says where an item is, so two with the same name can be told apart. */
 export function whereItIs(local, id) {
   const [holder] = holdersOf(local, id);
@@ -190,8 +201,9 @@ export function reveal({ local }, holder, id) {
 function goTo(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
   const { local } = ctx;
   if (!holder) return void ctx.openNote(id);
-  if (holder.id !== local.activeContainerId) ctx.openNote(holder.id);
-  reveal(ctx, holder.id, id);
+  const note = noteAround(local, id, holder);
+  if (note.id !== local.activeContainerId) ctx.openNote(note.id);
+  reveal(ctx, note.id, id);
   Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
   ctx.renderStage();
 }
