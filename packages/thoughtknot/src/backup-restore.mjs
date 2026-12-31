@@ -7,7 +7,7 @@ import path from 'node:path';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { Refusal, isSafeRelPath } from './schema.mjs';
-import { openPrivateDb, openResearchDb, zeroizeSidecars } from './sqlite-engine.mjs';
+import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
 
 const SHA_CHUNK_BYTES = 64 * 1024;
@@ -201,7 +201,54 @@ export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = n
   };
 }
 
-/** Verifies and restores a backup snapshot into a target vault root (blobs and wrapped key first, then DB). */
+/**
+ * Puts every file in place, as one step that is undone if any part of it fails. All of them are copied first. What they
+ * replace, with the newest changes that a database keeps in a file beside it, moves to a folder next to the vault and
+ * stays there. Returns that folder, or '' when nothing was replaced.
+ */
+function swapFilesIn(vaultRoot, files) {
+  const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
+  const staging = path.join(vaultRoot, `.restoring-${id}`);
+  const replaced = `${vaultRoot}.replaced-${id}`;
+  const moved = [];
+  const placed = [];
+  const move = (from, to) => {
+    fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+    fs.renameSync(from, to);
+  };
+  try {
+    for (const { from, rel, mode = 0o600 } of files) {
+      copyFileAtomic(from, path.join(staging, rel), { mode, dirMode: 0o700 });
+    }
+    for (const { rel } of files) {
+      const beside = rel.endsWith('.sqlite') ? ['-wal', '-shm', '-journal'].map((end) => rel + end) : [];
+      for (const old of [rel, ...beside]) {
+        if (!fs.existsSync(path.join(vaultRoot, old))) continue;
+        move(path.join(vaultRoot, old), path.join(replaced, old));
+        moved.push(old);
+      }
+    }
+    for (const { rel, dirMode = 0o700 } of files) {
+      fs.mkdirSync(path.dirname(path.join(vaultRoot, rel)), { recursive: true, mode: dirMode });
+      fs.renameSync(path.join(staging, rel), path.join(vaultRoot, rel));
+      placed.push(rel);
+    }
+  } catch (err) {
+    try {
+      for (const rel of placed) fs.rmSync(path.join(vaultRoot, rel), { force: true });
+      for (const old of moved) fs.renameSync(path.join(replaced, old), path.join(vaultRoot, old));
+      fs.rmSync(replaced, { recursive: true, force: true });
+    } catch {
+      err.message += ` The files from before are in ${replaced}.`;
+    }
+    throw err;
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
+  return moved.length ? replaced : '';
+}
+
+/** Verifies and restores a backup snapshot into a target vault root. Blobs only add, so they go first. */
 export function restoreVaultBackup(
   snapshotDir,
   targetVaultRoot,
@@ -235,22 +282,13 @@ export function restoreVaultBackup(
   const restoredBlobs = copyTreeImmutable(srcBlobs, dstBlobs, { fileMode, dirMode });
 
   const storedFiles = Object.keys(manifest.stored_files || {});
-  for (const rel of storedFiles) {
-    const dest = path.join(absTarget, tierSubdir, rel);
-    copyFileAtomic(path.join(absSnap, tierSubdir, rel), dest, { mode: 0o600, dirMode: 0o700 });
-  }
-
-  let restoredVaultKey = false;
-  if (manifest.vault_key_file) {
-    const srcKey = path.join(absSnap, manifest.vault_key_file);
-    const dstKey = path.join(absTarget, manifest.vault_key_file);
-    copyFileAtomic(srcKey, dstKey, { mode: 0o600, dirMode: 0o700 });
-    fs.chmodSync(path.dirname(dstKey), 0o700);
-    restoredVaultKey = true;
-  }
-
-  zeroizeSidecars(targetDbPath);
-  copyFileAtomic(path.join(absSnap, manifest.db_file), targetDbPath, { mode: fileMode, dirMode });
+  const keyFile = manifest.vault_key_file || '';
+  const replacedDir = swapFilesIn(absTarget, [
+    ...storedFiles.map((rel) => ({ from: path.join(absSnap, tierSubdir, rel), rel: path.join(tierSubdir, rel) })),
+    ...(keyFile ? [{ from: path.join(absSnap, keyFile), rel: keyFile }] : []),
+    { from: path.join(absSnap, manifest.db_file), rel: manifest.db_file, mode: fileMode, dirMode },
+  ]);
+  if (keyFile) fs.chmodSync(path.dirname(path.join(absTarget, keyFile)), 0o700);
 
   return {
     restored: true,
@@ -260,6 +298,7 @@ export function restoreVaultBackup(
     restoredBlobCount: Object.keys(restoredBlobs).length,
     restoredStoredFileCount: storedFiles.length,
     missingStoredFiles: verification.deep?.missingStoredFiles || manifest.missing_stored_files || [],
-    restoredVaultKey,
+    restoredVaultKey: Boolean(keyFile),
+    replacedDir,
   };
 }

@@ -280,7 +280,7 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     printReport({
       status: 'OK',
       exitCode: 0,
-      summary: `Restored ${out.privacyTier} snapshot to ${out.dbPath}: blobs=${out.restoredBlobCount}, files=${out.restoredStoredFileCount}, missing_files=${out.missingStoredFiles.length}, vault_key=${out.restoredVaultKey}.`,
+      summary: `Restored ${out.privacyTier} snapshot to ${out.dbPath}: blobs=${out.restoredBlobCount}, files=${out.restoredStoredFileCount}, missing_files=${out.missingStoredFiles.length}, vault_key=${out.restoredVaultKey}.${out.replacedDir ? ` The files it replaced are kept in ${out.replacedDir}.` : ''}`,
       next: 'Open the restored vault in ThoughtKnot and verify records before replacing any live vault.',
       data: out,
       json: opts.json,

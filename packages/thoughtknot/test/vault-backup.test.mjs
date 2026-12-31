@@ -161,3 +161,48 @@ test('Tier 1 private backup supports both unlocked snapshot and locked closed-ci
     fs.rmSync(dstVault, { recursive: true, force: true });
   }
 });
+
+test('restoring over a vault keeps what it replaces, and puts it back when a step fails (#3435)', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-restore-over-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const keyProvider = new EnvKeyProvider({ keyHex: TEST_KEY });
+  const [live, vault, snap] = ['live', 'vault', 'snap'].map((name) => path.join(tmp, name));
+  const titles = (dir) => {
+    const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
+    try {
+      return db.db
+        .prepare('SELECT title FROM nodes ORDER BY title')
+        .all()
+        .map((row) => row.title);
+    } finally {
+      db.close();
+    }
+  };
+  const db = openResearchDb({ dbPath: path.join(live, 'research.sqlite'), keyProvider });
+  const add = (title) =>
+    new CoreRepository(db).createNode({ id: title, role: 'element', kind: 'note', title, topic: 't1' });
+  add('old');
+  createVaultBackup({ vaultRoot: live, backupDir: snap, tier: 'tier2_research', studioDb: db });
+  add('newest');
+  // As after a power cut: the newest note is only in the file beside the database.
+  fs.cpSync(live, vault, { recursive: true });
+  db.close();
+  assert.ok(fs.statSync(path.join(vault, 'research.sqlite-wal')).size > 0);
+  const files = () => fs.readdirSync(vault).map((name) => [name, fs.statSync(path.join(vault, name)).size]);
+  const before = files();
+
+  const rename = fs.renameSync;
+  const failing = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (from.includes('.restoring-') && to === path.join(vault, 'research.sqlite')) throw new Error('disk full');
+    return rename(from, to);
+  });
+  assert.throws(() => restoreVaultBackup(snap, vault, { overwrite: true, keyProvider }), /disk full/);
+  failing.mock.restore();
+  assert.deepEqual(files(), before);
+  assert.deepEqual(fs.readdirSync(tmp).sort(), ['live', 'snap', 'vault']);
+
+  const { replacedDir } = restoreVaultBackup(snap, vault, { overwrite: true, keyProvider });
+  assert.deepEqual(titles(vault), ['old']);
+  assert.deepEqual(titles(replacedDir), ['newest', 'old']);
+  assert.equal(restoreVaultBackup(snap, path.join(tmp, 'new'), { keyProvider }).replacedDir, '');
+});
