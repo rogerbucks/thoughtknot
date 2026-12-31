@@ -6,26 +6,69 @@ import { totalOver } from './field-answers.js';
 import { isFormula } from './formula-parse.js';
 import { inWords } from './note-fields-data.js';
 import { CHECKED, keyFor } from './note-rules.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
 
-const COUNTS = Object.freeze({ count: 'Filled in', different: 'Different values' });
+const say = wordsFor('noteTotals', {
+  sum: 'Sum',
+  average: 'Average',
+  middle: 'Middle',
+  lowest: 'Lowest',
+  highest: 'Highest',
+  earliest: 'Earliest',
+  latest: 'Latest',
+  yes: 'Percent yes',
+  checked: 'Percent checked',
+  filled: 'Filled in',
+  different: 'Different values',
+  formula: 'Formula',
+  days: { one: '{shown} day', other: '{shown} days' },
+});
+/** The same totals inside a sentence, with what they come to. */
+const sayTotal = wordsFor('noteTotalsInWords', {
+  sum: 'sum {total}',
+  average: 'average {total}',
+  middle: 'middle {total}',
+  lowest: 'lowest {total}',
+  highest: 'highest {total}',
+  earliest: 'earliest {total}',
+  latest: 'latest {total}',
+  yes: 'percent yes {total}',
+  checked: 'percent checked {total}',
+  filled: 'filled in {total}',
+  different: 'different values {total}',
+  formula: 'formula {total}',
+});
+
+/** Which totals each kind of field has, with the key of the name of each. */
+const COUNTS = Object.freeze({ count: 'filled', different: 'different' });
 const TOTALS = Object.freeze({
-  number: { sum: 'Sum', average: 'Average', middle: 'Middle', lowest: 'Lowest', highest: 'Highest', ...COUNTS },
-  date: { lowest: 'Earliest', highest: 'Latest', ...COUNTS },
-  yesno: { ticked: 'Percent yes', ...COUNTS },
-  checked: { ticked: 'Percent checked' },
+  number: { sum: 'sum', average: 'average', middle: 'middle', lowest: 'lowest', highest: 'highest', ...COUNTS },
+  date: { lowest: 'earliest', highest: 'latest', ...COUNTS },
+  yesno: { ticked: 'yes', ...COUNTS },
+  checked: { ticked: 'checked' },
   other: COUNTS,
 });
 
-/** The totals that make sense for a field, by name. */
-export function totalsFor(field) {
+function keysFor(field) {
   if (field === CHECKED) return TOTALS.checked;
   return isNumberKind(field.kind) ? TOTALS.number : (TOTALS[field.kind] ?? TOTALS.other);
 }
 
+/** The totals that make sense for a field, by name. */
+export const totalsFor = (field) =>
+  Object.fromEntries(Object.entries(keysFor(field)).map(([kind, key]) => [kind, say(key)]));
+
+/** The name of one total. A formula has no name of its own. */
+export const totalName = (field, kind) => say(keysFor(field)[kind] ?? 'formula');
+
+/** A total as it is said in a sentence, such as "sum 12". */
+export const totalInWords = (field, kind, total) => sayTotal(keysFor(field)[kind] ?? 'formula', { total });
+
 /** Which total a field has. Money adds up until the user says otherwise. */
 export function totalKind(totals, field) {
   const kind = Object.hasOwn(totals, field.id) ? totals[field.id] : field.kind === 'money' ? 'sum' : null;
-  return isFormula(kind) || Object.hasOwn(totalsFor(field), kind) ? kind : null;
+  return isFormula(kind) || Object.hasOwn(keysFor(field), kind) ? kind : null;
 }
 
 function digitsFor(field, values) {
@@ -66,13 +109,13 @@ export function totalOf(field, kind, items, fields = []) {
   const filled = keys.filter(([, key]) => key.rank !== 2);
   const fits = keys.filter(([, key]) => key.rank === 0);
   const leftOut = filled.length - fits.length;
-  if (kind === 'count') return { text: String(filled.length), leftOut: 0 };
+  if (kind === 'count') return { text: region().number(filled.length), leftOut: 0 };
   if (kind === 'different')
-    return { text: String(new Set(filled.map(([node]) => same(field, node))).size), leftOut: 0 };
+    return { text: region().number(new Set(filled.map(([node]) => same(field, node))).size), leftOut: 0 };
   if (kind === 'ticked') {
     if (nodes.length === 0) return { text: '', leftOut };
     const yes = fits.filter(([, key]) => key.value === 0).length;
-    return { text: `${over(String(yes * 100), String(nodes.length), 0)}%`, leftOut };
+    return { text: region().percentOf100(over(String(yes * 100), String(nodes.length), 0)), leftOut };
   }
   if (fits.length === 0) return { text: '', leftOut };
   if (field.kind === 'date') {
@@ -86,6 +129,7 @@ export function totalOf(field, kind, items, fields = []) {
   );
   // An average of days need not be a whole number, and a sum can be more than one item may hold.
   const isShown = readValue(field, total).fits;
-  const text = isShown ? inWords(field, total) : `${total}${field.kind === 'duration' ? ' days' : ''}`;
+  const inDays = () => say('days', { count: Number(total), shown: region().number(total) });
+  const text = isShown ? inWords(field, total) : field.kind === 'duration' ? inDays() : total;
   return { text, leftOut, size: Number(total) };
 }

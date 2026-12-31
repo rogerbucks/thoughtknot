@@ -9,17 +9,33 @@ import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options
 import { LANED, makeLanes, ownBody } from './note-lanes.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
-import { totalKind, totalOf, totalsFor } from './note-totals.js';
+import { totalInWords, totalKind, totalName, totalOf, totalsFor } from './note-totals.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
 
-const NOT_ALL = 'No total, because not all rows are loaded';
-const rowsWord = (n) => `${n} ${n === 1 ? 'row' : 'rows'}`;
+const say = wordsFor('noteGroupTotals', {
+  notAll: 'No total, because not all rows are loaded',
+  rows: { one: '{count} row', other: '{count} rows' },
+  rowsLeft: { one: '{left} of {count} row', other: '{left} of {count} rows' },
+  leftOut: { one: '{count} row left out', other: '{count} rows left out' },
+  countedOnce: 'each counted once',
+  notLoaded: 'not all loaded',
+  of: '{name}: {total}',
+  ofNothing: 'of nothing',
+  named: '{name} {total}',
+  totalOf: 'Total of {name}',
+  total: 'Total',
+  none: 'None',
+  change: 'Change your formula',
+  own: 'Your own formula',
+});
 
 function totalText(ctx, noteId, field, nodes) {
   const kind = totalKind(optionsOf(ctx, noteId).totals, field);
   if (!kind) return null;
-  const name = totalsFor(field)[kind] ?? 'Formula';
+  const name = totalName(field, kind);
   // A total of only a part would look right and be wrong.
-  if (isShort(ctx, noteId)) return { kind, name, text: '', leftOut: 0, why: NOT_ALL };
+  if (isShort(ctx, noteId)) return { kind, name, text: '', leftOut: 0, why: say('notAll') };
   return { kind, name, ...totalOf(field, kind, countedIn(ctx, noteId, nodes), ctx.local.fields) };
 }
 
@@ -31,7 +47,7 @@ function foldButton(ctx, noteId, group) {
   b.dataset.k = `group-${noteId}|${group.key}`;
   b.setAttribute('aria-expanded', String(!group.isFolded));
   b.append(icon(doc, group.isFolded ? 'closed' : 'opened'), mk(doc, 'span', 'tk-g-name', group.name));
-  b.append(mk(doc, 'span', 'tk-g-count', String(group.nodes.length)));
+  b.append(mk(doc, 'span', 'tk-g-count', region().number(group.nodes.length)));
   b.onclick = (ev) => {
     ev?.stopPropagation?.();
     if (group.isFolded) local.foldedGroups.delete(group.id);
@@ -78,7 +94,9 @@ export function headGroups(ctx, id, body, groups) {
     head.dataset.group = group.key;
     head.append(foldButton(ctx, id, group));
     const totals = fields.map((field) => [field, totalText(ctx, id, field, group.nodes)]).filter(([, t]) => t?.text);
-    const words = totals.map(([field, { name, text }]) => `${field.name}: ${name.toLowerCase()} ${text}`);
+    const words = totals.map(([field, { kind, text }]) =>
+      say('of', { name: field.name, total: totalInWords(field, kind, text) }),
+    );
     if (words.length > 0) head.append(mk(doc, 'span', 'tk-g-totals', words.join(' · ')));
     body.insertBefore(head, slots[group.from] ?? null);
   }
@@ -112,7 +130,7 @@ function openTotal(ctx, { note, nodes, col, button }) {
       const run = () => void setTotal(ctx, note.id, col.id, kind ?? 'none');
       body.append(menuRow(doc, { key: `total-${kind ?? 'none'}`, label, hint, checked: now === kind, run }));
     };
-    row(null, 'None', null);
+    row(null, say('none'), null);
     for (const [kind, label] of Object.entries(totalsFor(col)))
       row(kind, label, isShort(ctx, note.id) ? '' : totalOf(col, kind, countedIn(ctx, note.id, nodes)).text);
     const mine = isFormula(now);
@@ -127,7 +145,7 @@ function openTotal(ctx, { note, nodes, col, button }) {
         button,
         set,
       });
-    const label = mine ? 'Change your formula' : 'Your own formula';
+    const label = say(mine ? 'change' : 'own');
     body.append(menuRow(doc, { key: 'total-formula', label, checked: mine, run }));
   };
   screen.panels.open('total', button);
@@ -139,12 +157,11 @@ function totalCell(table, note, nodes, col) {
   const total = totalText(ctx, note.id, col, nodes);
   const td = mk(doc, 'td', table.isNumber(col) ? 'is-number' : '');
   if (isFixed) {
-    if (total) td.append(mk(doc, 'span', 'tk-t-title', `${total.name} ${total.text}`));
+    if (total) td.append(mk(doc, 'span', 'tk-t-title', say('named', { name: total.name, total: total.text })));
     return { td };
   }
-  const label = total
-    ? `${col.name}: ${total.name.toLowerCase()} ${total.text || total.why || 'of nothing'}`
-    : `Total of ${col.name}`;
+  const said = total && totalInWords(col, total.kind, total.text || total.why || say('ofNothing'));
+  const label = total ? say('of', { name: col.name, total: said }) : say('totalOf', { name: col.name });
   const b = barButton(doc, { key: `total-${note.id}|${col.id}`, label, menu: true, cls: 'tk-g-total' });
   b.onclick = (ev) => {
     ev?.stopPropagation?.();
@@ -153,11 +170,11 @@ function totalCell(table, note, nodes, col) {
   b.dataset.panel = 'total';
   b.dataset.each = '1';
   if (total) b.append(mk(doc, 'span', 'tk-g-kind', total.name), mk(doc, 'b', '', total.text || '–'));
-  else b.append(mk(doc, 'span', 'tk-g-kind', 'Total'));
+  else b.append(mk(doc, 'span', 'tk-g-kind', say('total')));
   td.append(b);
   // A value that doesn't fit is not zero, so the total says that it is not in it.
   if (total?.why) td.append(mk(doc, 'span', 'tk-t-why', total.why));
-  if (total?.leftOut > 0) td.append(mk(doc, 'span', 'tk-t-why', `${rowsWord(total.leftOut)} left out`));
+  if (total?.leftOut > 0) td.append(mk(doc, 'span', 'tk-t-why', say('leftOut', { count: total.leftOut })));
   return { td, b };
 }
 
@@ -168,8 +185,8 @@ export function drawFoot(table, note, nodes) {
   const tr = mk(doc, 'tr');
   const count = leftIn(ctx, note.id);
   const isTwice = (groupsIn(ctx, note.id) ?? []).reduce((sum, group) => sum + group.nodes.length, 0) > nodes.length;
-  const words = count ? `${count.left} of ${rowsWord(count.all)}` : rowsWord(nodes.length);
-  const more = [isTwice && 'each counted once', isShort(ctx, note.id) && 'not all loaded'].filter(Boolean);
+  const words = count ? say('rowsLeft', { left: count.left, count: count.all }) : say('rows', { count: nodes.length });
+  const more = [isTwice && say('countedOnce'), isShort(ctx, note.id) && say('notLoaded')].filter(Boolean);
   const first = mk(doc, 'th', 'tk-g-rows', [words, ...more].join(', '));
   first.setAttribute('scope', 'row');
   tr.append(first);

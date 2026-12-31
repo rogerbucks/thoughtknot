@@ -7,6 +7,7 @@ import { noteAsMarkdown, notInMarkdown, wholeAsMarkdown } from '../web/note-mark
 import { fillIn, printNote, putMediaIn, sharpness } from '../web/note-picture.js';
 import { writeEmbed } from '../web/note-embed-line.js';
 import { makeFakeDoc } from './fake-dom.mjs';
+import { useRegion } from '../web/region.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 import { openTable, settle } from './note-table-fixture.mjs';
 
@@ -133,6 +134,20 @@ test('the user saves Markdown where they choose, and a private note says that th
   assert.deepEqual(out.types[0].accept, { 'text/markdown': ['.md'] });
   assert.ok(out.text.startsWith('# garden'));
   assert.match(fx.said(), /Saved garden\.md/);
+
+  // The panel closes because the copy was saved, whatever language says so.
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  useRegion({}, { languages: ['en-XA'] });
+  const { panels } = fx.ws.inner().screen;
+  await fx.press('more');
+  await fx.press('more-copy');
+  await fx.press('copy-text');
+  assert.ok(panels.current());
+  await fx.press('copy-do');
+  await settle();
+  assert.match(fx.said(), /\[Šávéd garden\.md/);
+  assert.equal(panels.current(), null);
+  useRegion({}, { languages: ['en-AU'] });
 
   fx.ws.inner().getZone = () => 'private';
   await fx.press('more');
