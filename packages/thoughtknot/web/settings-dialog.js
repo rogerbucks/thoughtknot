@@ -513,18 +513,21 @@
     card.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Keyboard Shortcuts'));
     const grid = mk(doc, 'div', 'tk-settings-shortcuts');
     for (const [label, keys] of [
-      ['Open Settings', '⌘, / Ctrl+,'],
       ['Search Settings', '/ or ⌘K'],
-      ['Cycle Theme Mode', '⌥⇧T'],
       ['Switch Tabs', '← ↑ → ↓'],
       ['Clear Search / Close', 'Esc'],
-      ['UI Zoom', '⌘+ / ⌘− / ⌘0'],
     ]) {
       const item = mk(doc, 'div', 'tk-settings-shortcut-item');
       item.append(mk(doc, 'span', '', label), mk(doc, 'kbd', '', keys));
       grid.appendChild(item);
     }
     card.appendChild(grid);
+    if (window.__TK_ALL_SHORTCUTS__) {
+      const all = mk(doc, 'button', 'mm-icon-btn', 'All shortcuts, and one-letter keys on or off');
+      all.type = 'button';
+      all.onclick = () => window.__TK_ALL_SHORTCUTS__();
+      card.appendChild(all);
+    }
     tagSearchable(card, {
       tabId: 'general',
       section: 'Keyboard',

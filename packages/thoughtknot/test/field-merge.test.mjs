@@ -221,7 +221,8 @@ test('answers follow the value that stays, and a rule keeps its choice', async (
   await merge(a, b, [{ ...(await look(a, b)).clashes[0], keep: 'into' }]);
   assert.equal(props('gate').Total, 2);
   assert.equal(fx.repo.getNode('gate').trust_status, 'not checked', 'it says something else now');
-  assert.doesNotMatch(JSON.stringify(props('gate')), /1234/);
+  // Without the ids of fields, which are random and can have these numbers in them.
+  assert.doesNotMatch(JSON.stringify(props('gate')).replaceAll(/field-[\da-f-]+/g, 'field'), /1234/);
   await step('undo');
   assert.deepEqual(props('gate'), before);
   const c = await make('C', 'choice', { choices: [{ id: 'x', name: 'Done' }] });
