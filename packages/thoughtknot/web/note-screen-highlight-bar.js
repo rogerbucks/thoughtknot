@@ -236,7 +236,9 @@ function draw(ctx, done) {
   const usable = (mark) => mark && ctx.canEditWords(local.nodes.find((n) => n.id === mark.node_id)) && mark;
   const placing = usable(markBy(local, hl.placing));
   const isOpen = placing && placing.node_id === local.activeContainerId;
-  const picked = usable(markBy(local, hl.picked));
+  let picked = usable(markBy(local, hl.picked));
+  // Another note was opened, so it is not on the screen any more.
+  if (picked?.place && shownMark(ctx, picked.id).length === 0) picked = hl.picked = null;
   // While it is being saved it is not in the list yet, and then it stays picked.
   if (!isOpen) hl.placing = null;
   let buttons = [];

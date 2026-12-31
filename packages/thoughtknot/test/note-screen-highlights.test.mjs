@@ -154,6 +154,17 @@ test('one that lost its words is never drawn in a wrong place, and is put back b
   assert.equal(fx.byKey('marks-lost'), undefined);
 });
 
+test('opening another note lets go of the highlight', async (t) => {
+  const fx = await open(t);
+  await select(fx, 'soil');
+  await fx.press('hl-make');
+  assert.ok(buttons(fx).includes('hl-remove'));
+  await fx.ws.focusContainer('jobs');
+  assert.deepEqual(buttons(fx), []);
+  await fx.ws.focusContainer('diary');
+  assert.deepEqual([shown(fx), buttons(fx)], [['yellow soil'], []]);
+});
+
 test('when saving fails nothing is drawn, and the reason is shown', async (t) => {
   const fx = await open(t);
   await select(fx, 'soil');

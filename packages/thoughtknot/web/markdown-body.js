@@ -5,8 +5,11 @@ const drawn = new WeakMap();
 export const piecesOf = (el) => drawn.get(el) || [];
 export const keepPieces = (el, pieces) => void drawn.set(el, pieces);
 
-/** Builds a note body element from Markdown. Never parses HTML: raw tags in the text stay visible as text. */
-export function renderMarkdownBody(doc, text, className = '') {
+/**
+ * Builds a note body element from Markdown. Never parses HTML: raw tags in the text stay visible as text. `from` is where
+ * the text starts in the words as they are stored, when blank space before it is left out.
+ */
+export function renderMarkdownBody(doc, text, className = '', from = 0) {
   const source = String(text ?? '');
   const md = globalThis.window?.__TK_MARKDOWN__;
   const pieces = [];
@@ -14,7 +17,7 @@ export function renderMarkdownBody(doc, text, className = '') {
     const el = md.renderMarkdown(source, {
       document: doc,
       compact: true,
-      onText: (node, at) => pieces.push({ node, at }),
+      onText: (node, at) => pieces.push({ node, at: from + at }),
     });
     keepPieces(el, pieces);
     el.className = [el.className, className].filter(Boolean).join(' ');
@@ -23,7 +26,7 @@ export function renderMarkdownBody(doc, text, className = '') {
   const p = doc.createElement('p');
   if (className) p.className = className;
   p.textContent = source;
-  keepPieces(p, p.firstChild ? [{ node: p.firstChild, at: 0 }] : []);
+  keepPieces(p, p.firstChild ? [{ node: p.firstChild, at: from }] : []);
   return p;
 }
 

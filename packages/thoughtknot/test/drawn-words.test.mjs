@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { dragTo, drawMarks, placeOfRange, spotAt, stepBy, wordsIn } from '../web/drawn-words.js';
+import { renderContainerLeadBody } from '../web/container-render-views.js';
 import { piecesOf, renderMarkdownBody } from '../web/markdown-body.js';
-import { plainWords } from '../web/note-words.js';
+import { plainWords, readWords } from '../web/note-words.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
 const TEXT = [
@@ -91,6 +92,22 @@ test('each piece of text that is drawn is known by its place in the stored words
       pieces.map((piece) => piece.at),
       pieces.map((piece) => piece.at).toSorted((a, b) => a - b),
     );
+  }
+});
+
+test('blank space before a summary or a note is counted, though it is not drawn', (t) => {
+  const { doc } = draw(t, '');
+  for (const blank of ['\n\n', '\r\n  ', '']) {
+    const node = { content_json: { summary: `${blank}Turn the *soil* twice.`, note: `${blank}Then water it.` } };
+    const drawn = renderContainerLeadBody(doc, node).querySelectorAll('.tk-container-lead-text');
+    assert.equal(drawn.length, 2);
+    for (const el of drawn) {
+      const text = readWords(node, el.dataset.words);
+      assert.ok(piecesOf(el).length > 0);
+      for (const { node: piece, at: start } of piecesOf(el)) {
+        assert.equal(text.slice(start, start + piece.textContent.length), piece.textContent);
+      }
+    }
   }
 });
 
