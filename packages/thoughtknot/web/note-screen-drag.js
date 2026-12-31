@@ -21,6 +21,13 @@ import { canTakeItems } from './note-screen-used.js';
 import { isInLinks } from './note-links.js';
 import { isOnHill } from './note-measures.js';
 import { isInTree } from './note-tree.js';
+import { itemCount, untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenDrag', {
+  dragHint: 'Drag between items, or hold over a note',
+  hold: 'Hold: {what}',
+});
 
 const HOLD_MS = 350;
 const COPY_WIDTH = 340;
@@ -28,7 +35,6 @@ const COPY_WIDTH = 340;
 const SLIP = { mouse: 6, touch: 10 };
 const EDGE = 48;
 const STEP = 10;
-const HINT = 'Drag between items, or hold over a note';
 
 /** What is dragged when this item is: all the selected ones if it is one of them, and otherwise the item alone. */
 export function whatIsAt(ctx, el) {
@@ -128,8 +134,10 @@ export function bindDragging(ctx) {
       target.el.classList.add('is-drop-into', ...(isReady ? ['is-ready'] : []));
     if (spot?.lit && now === at) spot.lit.classList.add('is-drop-into', 'is-ready');
     label.textContent =
-      now?.say ?? drag.refused ?? (choice && !choice.run ? choice.say : choice ? `Hold: ${choice.say}` : HINT);
-    hint.textContent = now && !isReady && choice?.run ? `Hold: ${choice.say}` : '';
+      now?.say ??
+      drag.refused ??
+      (choice && !choice.run ? choice.say : choice ? say('hold', { what: choice.say }) : say('dragHint'));
+    hint.textContent = now && !isReady && choice?.run ? say('hold', { what: choice.say }) : '';
     drawSpot(ctx, line, spot && !spot.lit && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
     drawLines(ctx, isOnMap ? onMap : null);
@@ -198,7 +206,7 @@ export function bindDragging(ctx) {
     doc.getSelection?.()?.removeAllRanges();
     const chip = mk(doc, 'div', 'tk-drag-chip');
     chip.setAttribute('aria-hidden', 'true');
-    const name = what.nodes.length === 1 ? what.nodes[0].title || 'Untitled' : `${what.nodes.length} items`;
+    const name = what.nodes.length === 1 ? what.nodes[0].title || untitled() : itemCount(what.nodes.length);
     const label = mk(doc, 'span', 'tk-drag-say');
     const hint = mk(doc, 'span', 'tk-drag-hint');
     chip.append(mk(doc, 'span', 'tk-drag-name', name), label, hint);

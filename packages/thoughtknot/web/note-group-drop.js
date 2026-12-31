@@ -15,6 +15,29 @@ import { CHECKED, NAME } from './note-rules.js';
 import { dropInBox } from './note-boxes.js';
 import { dropInTree, treeUnder } from './note-tree.js';
 import { extractNodeTags } from './tags-ui.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteGroupDrop', {
+  changeName: 'Change its name to move it',
+  useTick: 'Use the tick box to move it',
+  workedOut: '{name} is worked out by a formula',
+  noFields: 'This has no fields',
+  workedOutHere: '{name} is worked out by a formula here',
+  byPart: 'This goes by a part of {name}',
+  notOneValue: '"{name}" is not one value',
+  noDate: 'It has no date yet',
+  add: 'Add #{tag}',
+  takeOff: 'Take off #{old}',
+  takeOffHere: 'Take off #{old} where it is',
+  swap: 'Add #{tag}, take off #{old}',
+  swapHere: 'Add #{tag}, take off #{old} where it is',
+  keepsTags: 'It keeps its tags',
+  done: '{what}: done on {items}.',
+  cleared: 'Cleared {name} on {items}.',
+  clear: 'Clear {name}',
+  didSet: 'Set {name} to {value} on {items}.',
+  set: 'Set {name} to {value}',
+});
 
 const ITEM = '[data-node-id]';
 const holder = (el) => el.parentElement?.closest(ITEM) ?? null;
@@ -65,16 +88,16 @@ function dateIn(raw, { year, month }) {
 
 /** Why an item can't be put in this group, or nothing when it can. */
 function whyNot({ field, part }, group, nodes) {
-  if (field === NAME) return 'Change its name to move it';
-  if (field === CHECKED) return 'Use the tick box to move it';
+  if (field === NAME) return say('changeName');
+  if (field === CHECKED) return say('useTick');
   if (field === TAGS) return null;
-  if (formulaOf(field)) return `${field.name} is worked out by a formula`;
-  if (nodes.some((node) => !canHaveFields(node))) return 'This has no fields';
-  if (nodes.some((node) => hasFormula(node, field))) return `${field.name} is worked out by a formula here`;
+  if (formulaOf(field)) return say('workedOut', { name: field.name });
+  if (nodes.some((node) => !canHaveFields(node))) return say('noFields');
+  if (nodes.some((node) => hasFormula(node, field))) return say('workedOutHere', { name: field.name });
   if (group.key === '') return null;
-  if (part && part !== 'month') return `This goes by a part of ${field.name}`;
-  if (group.value === undefined) return `"${group.name}" is not one value`;
-  if (part === 'month' && nodes.some((node) => dayOf(rawOf(node, field)) === null)) return 'It has no date yet';
+  if (part && part !== 'month') return say('byPart', { name: field.name });
+  if (group.value === undefined) return say('notOneValue', { name: group.name });
+  if (part === 'month' && nodes.some((node) => dayOf(rawOf(node, field)) === null)) return say('noDate');
   return null;
 }
 
@@ -82,14 +105,15 @@ function whyNot({ field, part }, group, nodes) {
 function retag(ctx, what, group, isAdded) {
   const { nodes, lane } = what;
   const isGoing = (node) => !isAdded && lane !== '' && extractNodeTags(node).includes(lane);
-  // Of selected items from other groups, no tag goes that the label doesn't name.
-  const where = nodes.every(isGoing) ? '' : ' where it is';
   const add = group.key === '' ? null : group.key;
-  const say = [add && `Add #${add}`, !isAdded && lane !== '' && `${add ? 'take' : 'Take'} off #${lane}${where}`]
-    .filter(Boolean)
-    .join(', ');
+  const old = isAdded || lane === '' ? null : lane;
   // Without a tag to put on or take off, nothing would happen.
-  if (!say) return { say: 'It keeps its tags', run: null };
+  if (!add && !old) return { say: say('keepsTags'), run: null };
+  // Of selected items from other groups, no tag goes that the label doesn't name.
+  const isHere = !nodes.every(isGoing);
+  let words = say('add', { tag: add });
+  if (old && add) words = say(isHere ? 'swapHere' : 'swap', { tag: add, old });
+  else if (old) words = say(isHere ? 'takeOffHere' : 'takeOff', { old });
   const save = async () => {
     for (const node of nodes) {
       const url = `${ctx.coreBase()}/nodes/${encodeURIComponent(node.id)}/tags`;
@@ -97,7 +121,7 @@ function retag(ctx, what, group, isAdded) {
       if (isGoing(node)) await ctx.api(`${url}/${encodeURIComponent(lane)}`, { method: 'DELETE' });
     }
   };
-  return { say, run: () => saveMany(ctx, save, `${say}: done on ${counted(nodes.length)}.`) };
+  return { say: words, run: () => saveMany(ctx, save, say('done', { what: words, items: counted(nodes.length) })) };
 }
 
 /** A board that chose its lanes by itself keeps them once it is used, also when the last value goes. */
@@ -127,14 +151,14 @@ export function dropInLane(ctx, what, lane, isAdded) {
       // An emptied field stays with its items, as when it is emptied by hand.
       for (const { id } of nodes) blanksOf(ctx, id).add(field.id);
       await keepLanes(ctx, what.from, field);
-      return setOnMany(ctx, nodes, field, () => null, `Cleared ${field.name} on ${how}.`);
+      return setOnMany(ctx, nodes, field, () => null, say('cleared', { name: field.name, items: how }));
     };
-    return { say: `Clear ${field.name}`, run };
+    return { say: say('clear', { name: field.name }), run };
   }
   const valueFor = (node) => (field.kind === 'date' ? dateIn(rawOf(node, field), group.value) : group.value);
   const run = async () => {
     await keepLanes(ctx, what.from, field);
-    return setOnMany(ctx, nodes, field, valueFor, `Set ${field.name} to ${group.name} on ${how}.`);
+    return setOnMany(ctx, nodes, field, valueFor, say('didSet', { name: field.name, value: group.name, items: how }));
   };
-  return { say: `Set ${field.name} to ${group.name}`, run };
+  return { say: say('set', { name: field.name, value: group.name }), run };
 }

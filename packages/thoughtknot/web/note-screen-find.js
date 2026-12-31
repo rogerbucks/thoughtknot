@@ -6,6 +6,22 @@ import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 import { isBehind } from './note-screen-undo.js';
 import { allWords, plainWords } from './note-words.js';
 import { normalizeSearchParams } from './search-filter-ui.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenFind', {
+  searchNote: 'Search this note',
+  hidden: { one: '+{count} hidden', other: '+{count} hidden' },
+  whyHidden: 'Items that are folded, in another tab or filtered out have a match too',
+  matchCapitals: 'Match capitals',
+  matchCase: 'Aa',
+  showOnlyMatches: 'Show only the matches',
+  onlyMatches: 'Only matches',
+  previousMatch: 'Previous match',
+  nextMatch: 'Next match',
+  searchAllNotes: 'Search all notes',
+  allNotes: 'All notes',
+  closeSearch: 'Close search',
+});
 
 const ALL = 'tk-find';
 const NOW = 'tk-find-now';
@@ -142,22 +158,22 @@ export function createFind(ctx, screen) {
 
   const bar = ui.findBar;
   bar.setAttribute('role', 'search');
-  bar.setAttribute('aria-label', 'Search this note');
+  bar.setAttribute('aria-label', say('searchNote'));
   bar.hidden = true;
   const input = mk(doc, 'input', 'tk-find-words');
-  Object.assign(input, { type: 'search', placeholder: 'Search this note', autocomplete: 'off', spellcheck: false });
-  input.setAttribute('aria-label', 'Search this note');
+  Object.assign(input, { type: 'search', placeholder: say('searchNote'), autocomplete: 'off', spellcheck: false });
+  input.setAttribute('aria-label', say('searchNote'));
   input.dataset.k = 'find-words';
   const count = mk(doc, 'span', 'tk-find-count');
   count.setAttribute('role', 'status');
 
-  const say = () => {
+  const showCount = () => {
     if (!find.query.trim()) return void (count.textContent = '');
     const options = { capitals: find.capitals };
     const seen = new Set([...ranges.map(idOf), ...writtenIn(ctx).map((el) => el.dataset.nodeId)]);
     const unseen = countUnseen(local, local.activeContainerId, seen, find.query, options);
-    count.textContent = `${ranges.length > 0 ? `${at + 1}/` : ''}${ranges.length}${unseen > 0 ? ` +${unseen} hidden` : ''}`;
-    count.title = unseen > 0 ? 'Items that are folded, in another tab or filtered out have a match too' : '';
+    count.textContent = `${ranges.length > 0 ? `${at + 1}/` : ''}${ranges.length}${unseen > 0 ? ` ${say('hidden', { count: unseen })}` : ''}`;
+    count.title = unseen > 0 ? say('whyHidden') : '';
   };
 
   const goTo = (next, { isMoving = true } = {}) => {
@@ -165,7 +181,7 @@ export function createFind(ctx, screen) {
     const now = ranges[at] ?? null;
     paint(doc, ranges, now);
     if (now && isMoving) now.startContainer.parentElement.scrollIntoView({ block: 'center', inline: 'nearest' });
-    say();
+    showCount();
   };
 
   /** Looks again. The match that the user was at stays the one, where it is still there. */
@@ -193,8 +209,13 @@ export function createFind(ctx, screen) {
   };
 
   const toggles = {
-    capitals: barButton(doc, { key: 'find-capitals', label: 'Match capitals', text: 'Aa', pressed: false }),
-    only: barButton(doc, { key: 'find-only', label: 'Show only the matches', text: 'Only matches', pressed: false }),
+    capitals: barButton(doc, {
+      key: 'find-capitals',
+      label: say('matchCapitals'),
+      text: say('matchCase'),
+      pressed: false,
+    }),
+    only: barButton(doc, { key: 'find-only', label: say('showOnlyMatches'), text: say('onlyMatches'), pressed: false }),
   };
   for (const [key, button] of Object.entries(toggles)) {
     button.onclick = () => {
@@ -237,7 +258,7 @@ export function createFind(ctx, screen) {
     close({ refocus: false });
     Object.assign(input, { value: '' });
     find.query = '';
-    say();
+    showCount();
   };
 
   input.oninput = () => {
@@ -280,15 +301,15 @@ export function createFind(ctx, screen) {
   main.append(
     input,
     count,
-    barButton(doc, { key: 'find-back', label: 'Previous match', iconName: 'up', run: () => step(-1) }),
-    barButton(doc, { key: 'find-next', label: 'Next match', iconName: 'down', run: () => step(1) }),
+    barButton(doc, { key: 'find-back', label: say('previousMatch'), iconName: 'up', run: () => step(-1) }),
+    barButton(doc, { key: 'find-next', label: say('nextMatch'), iconName: 'down', run: () => step(1) }),
   );
   const more = mk(doc, 'div', 'tk-find-row');
   more.append(
     toggles.capitals,
     toggles.only,
-    barButton(doc, { key: 'find-all', label: 'Search all notes', text: 'All notes', run: everywhere }),
-    barButton(doc, { key: 'find-close', label: 'Close search', iconName: 'close', run: () => close() }),
+    barButton(doc, { key: 'find-all', label: say('searchAllNotes'), text: say('allNotes'), run: everywhere }),
+    barButton(doc, { key: 'find-close', label: say('closeSearch'), iconName: 'close', run: () => close() }),
   );
   bar.append(main, more);
   return { open, close, forget, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
@@ -297,7 +318,7 @@ export function createFind(ctx, screen) {
 /** The button that opens it. */
 export function findButton(ctx, screen, props) {
   const b = barButton(ctx.doc, {
-    label: 'Search this note',
+    label: say('searchNote'),
     iconName: 'search',
     pressed: Boolean(ctx.local.find?.isOpen),
     run: () => screen.find.toggle(),

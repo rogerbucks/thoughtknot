@@ -5,21 +5,44 @@ import { fileName, openExport, saveFile, warnAndList } from './note-export.js';
 import { noteAsMarkdown, notInMarkdown, wholeAsMarkdown } from './note-markdown.js';
 import { pictureOf, printNote } from './note-picture.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
 
-const KINDS = Object.freeze({
-  print: [
-    'Print or PDF',
-    'Print',
-    'On paper, or choose "Save as PDF" in the window that opens. Drawings and colours come too.',
-  ],
-  text: ['Markdown', 'Save the file', 'Text with headings, fields and links that any notes app or editor opens.'],
-  picture: [
-    'Image',
-    'Save the image',
-    'One picture of the whole note, as it looks now. Drawings and colours come too.',
-  ],
+const say = wordsFor('noteCopy', {
+  printPdf: 'Print or PDF',
+  print: 'Print',
+  printHow: 'On paper, or choose "Save as PDF" in the window that opens. Drawings and colours come too.',
+  markdown: 'Markdown',
+  saveFile: 'Save the file',
+  textHow: 'Text with headings, fields and links that any notes app or editor opens.',
+  image: 'Image',
+  saveImage: 'Save the image',
+  imageHow: 'One picture of the whole note, as it looks now. Drawings and colours come too.',
+  folded: 'what is folded, minimised, in another tab or hidden by a filter',
+  longWords: 'the end of long words in the boxes of a canvas',
+  pageDrawings: 'drawings on the page as a whole, which are not on an item',
+  soundVideo: 'sound and video',
+  links: 'links that can be pressed, and words that can be copied',
+  noPrint: 'This window can’t print. Open the note in the browser app, or save it as an image.',
+  note: 'Note',
+  saved: 'Saved {name}.',
+  savedWithout: {
+    one: 'Saved {name}. One photo is only a name in it.',
+    other: 'Saved {name}. {count} photos are only a name in it.',
+  },
+  noNote: 'There is no note here now.',
+  tableCsv: 'Table (CSV)',
+  copyNotMade: 'The copy was not made. {message}',
+  saveWithoutProtection: 'Save without protection',
+  printSaveCopy: 'Print or save a copy',
+  pdfMarkdownImage: 'PDF, Markdown, image',
 });
-const HOW_SEEN = 'what is folded, minimised, in another tab or hidden by a filter';
+
+/** Each kind of copy, with the keys of its name, its button and what it is good for. */
+const KINDS = Object.freeze({
+  print: ['printPdf', 'print', 'printHow'],
+  text: ['markdown', 'saveFile', 'textHow'],
+  picture: ['image', 'saveImage', 'imageHow'],
+});
 
 const noteOf = ({ local }) => local.nodes.find((n) => n.id === local.activeContainerId);
 const layoutOf = (ctx) => ctx.screen.lastView?.layoutMode ?? 'flow';
@@ -29,37 +52,38 @@ function notOnPage(ctx, kind) {
   const has = (what) => Boolean(ctx.ui.treeHost.querySelector?.(what));
   const isMap = has('.layout-body-spatial > .tk-slot');
   return [
-    HOW_SEEN,
-    isMap && 'the end of long words in the boxes of a canvas',
-    ctx.ui.inkSvg?.children?.length > 0 && 'drawings on the page as a whole, which are not on an item',
-    has('video, audio, iframe') && 'sound and video',
-    kind === 'picture' && 'links that can be pressed, and words that can be copied',
+    say('folded'),
+    isMap && say('longWords'),
+    ctx.ui.inkSvg?.children?.length > 0 && say('pageDrawings'),
+    has('video, audio, iframe') && say('soundVideo'),
+    kind === 'picture' && say('links'),
   ].filter(Boolean);
 }
 
+/** Makes the copy. Gives what to say about it, and whether it was saved. Null when there is nothing to say. */
 async function make(ctx, kind) {
   const note = noteOf(ctx);
   if (kind === 'print') {
     if (await printNote(ctx)) return null;
-    return 'This window can’t print. Open the note in the browser app, or save it as an image.';
+    return { said: say('noPrint'), isSaved: false };
   }
   if (kind === 'text') {
-    const name = fileName(note.title, 'md', 'Note');
+    const name = fileName(note.title, 'md', say('note'));
     const { text } = await wholeAsMarkdown(ctx, note, layoutOf(ctx));
-    return (await saveFile(ctx, name, () => text, { label: 'Markdown', type: 'text/markdown' }))
-      ? `Saved ${name}.`
+    return (await saveFile(ctx, name, () => text, { label: say('markdown'), type: 'text/markdown' }))
+      ? { said: say('saved', { name }), isSaved: true }
       : null;
   }
-  const name = fileName(note.title, 'png', 'Note');
+  const name = fileName(note.title, 'png', say('note'));
   let missing = 0;
   const draw = async () => {
     const made = await pictureOf(ctx);
     missing = made.missing;
     return made.blob;
   };
-  if (!(await saveFile(ctx, name, draw, { label: 'Image', type: 'image/png' }))) return null;
-  const lost = missing > 0 ? ` ${missing === 1 ? 'One photo is' : `${missing} photos are`} only a name in it.` : '';
-  return `Saved ${name}.${lost}`;
+  if (!(await saveFile(ctx, name, draw, { label: say('image'), type: 'image/png' }))) return null;
+  const said = missing > 0 ? say('savedWithout', { name, count: missing }) : say('saved', { name });
+  return { said, isSaved: true };
 }
 
 function fillCopy(ctx, state) {
@@ -68,22 +92,22 @@ function fillCopy(ctx, state) {
   const had = doc.activeElement?.dataset?.k;
   body.textContent = '';
   const note = noteOf(ctx);
-  if (!note || !ctx.userApi()) return void body.append(mk(doc, 'p', 'tk-nm-note', 'There is no note here now.'));
+  if (!note || !ctx.userApi()) return void body.append(mk(doc, 'p', 'tk-nm-note', say('noNote')));
   const kinds = mk(doc, 'div', 'tk-nm-seg');
-  for (const [kind, [label]] of Object.entries(KINDS)) {
+  for (const [kind, [name]] of Object.entries(KINDS)) {
     const run = () => {
       state.kind = kind;
       fillCopy(ctx, state);
     };
-    kinds.append(menuRow(doc, { key: `copy-${kind}`, label, checked: state.kind === kind, run }));
+    kinds.append(menuRow(doc, { key: `copy-${kind}`, label: say(name), checked: state.kind === kind, run }));
   }
   if (local.shownTable?.note.id === note.id && layoutOf(ctx) === 'table') {
     const run = () => openExport(ctx, screen.moreButton());
-    kinds.append(menuRow(doc, { key: 'copy-table', label: 'Table (CSV)', run }));
+    kinds.append(menuRow(doc, { key: 'copy-table', label: say('tableCsv'), run }));
   }
   const { kind } = state;
-  const [, words, what] = KINDS[kind];
-  body.append(kinds, mk(doc, 'p', 'tk-nm-note', what));
+  const [, button, how] = KINDS[kind];
+  body.append(kinds, mk(doc, 'p', 'tk-nm-note', say(how)));
   const made = kind === 'text' ? noteAsMarkdown(ctx, note, layoutOf(ctx)) : null;
   warnAndList(ctx, body, made ? notInMarkdown(ctx, made) : notOnPage(ctx, kind));
   if (made?.unknown.length > 0 && !state.hasAsked) {
@@ -96,16 +120,16 @@ function fillCopy(ctx, state) {
     if (state.isBusy) return;
     state.isBusy = true;
     try {
-      const said = await make(ctx, kind);
-      if (said) ctx.setStatus(said);
-      if (said?.startsWith('Saved')) screen.panels.close();
+      const made = await make(ctx, kind);
+      if (made) ctx.setStatus(made.said);
+      if (made?.isSaved) screen.panels.close();
     } catch (err) {
-      ctx.setStatus(`The copy was not made. ${err.message}`);
+      ctx.setStatus(say('copyNotMade', { message: err.message }));
     } finally {
       state.isBusy = false;
     }
   };
-  const text = ctx.getZone() === 'private' && kind !== 'print' ? 'Save without protection' : words;
+  const text = ctx.getZone() === 'private' && kind !== 'print' ? say('saveWithoutProtection') : say(button);
   const row = mk(doc, 'div', 'tk-fx-do');
   row.append(barButton(doc, { key: 'copy-do', label: text, text, cls: 'is-main', run: () => void run() }));
   body.append(row);
@@ -121,5 +145,5 @@ export function copyRow(ctx, body) {
     screen.fill.copy = () => fillCopy(ctx, state);
     screen.panels.open('copy', screen.moreButton());
   };
-  body.append(menuRow(doc, { key: 'more-copy', label: 'Print or save a copy', hint: 'PDF, Markdown, image', run }));
+  body.append(menuRow(doc, { key: 'more-copy', label: say('printSaveCopy'), hint: say('pdfMarkdownImage'), run }));
 }

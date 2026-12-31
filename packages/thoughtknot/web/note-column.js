@@ -6,6 +6,11 @@ import { formulaSign } from './note-formula-panel.js';
 import { openColumn } from './note-options-panel.js';
 import { WIDTH, optionsOf, setWidth, sortOf } from './note-options.js';
 import { icon, mk, panelButton } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteColumn', {
+  addColumn: 'Add a column',
+});
 
 const zoomOf = (th) => th.currentCSSZoom ?? 1;
 const widthOf = (th) => (th?.getBoundingClientRect?.().width || WIDTH.usual) / (th ? zoomOf(th) : 1);
@@ -125,7 +130,7 @@ export function drawHeads(table, note, nodes, { canAdd }) {
     tr.append(th);
   }
   if (canAdd) {
-    const add = panelButton(ctx.screen, doc, 'add-column', 'options', { label: 'Add a column', iconName: 'add' });
+    const add = panelButton(ctx.screen, doc, 'add-column', 'options', { label: say('addColumn'), iconName: 'add' });
     const open = add.onclick;
     add.onclick = (ev) => {
       ui.showOptions('fields');

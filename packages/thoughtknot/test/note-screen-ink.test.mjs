@@ -279,6 +279,7 @@ test('a colour, and deleting it with a key, are each one step', async (t) => {
   await fx.clickOn();
   await fx.press('ink-blue');
   assert.equal((await fx.lines())[0].color, '#3b82f6');
+  assert.match(fx.said(), /Colour of the drawing: Blue\./);
   await fx.pressKey('Delete', { ctrlKey: false });
   await rest();
   assert.deepEqual([(await fx.lines()).length, isPicked(fx)], [0, false]);

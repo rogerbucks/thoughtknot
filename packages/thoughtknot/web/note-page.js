@@ -14,7 +14,33 @@ import { canTakeItems, describeNamesake, noteAround } from './note-screen-used.j
 import { isAllAreas } from './research-scope.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
-import { allResearch } from './common-words.js';
+import { allResearch, untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('notePage', {
+  nothingMatchesFilter: 'Nothing here matches the filter of this note.',
+  clearFilter: 'Clear the filter',
+  nothingMatches: 'Nothing here matches.',
+  noWords: 'There are no words in this note yet.',
+  noItems: 'There are no items in this note yet. Add some, or drop them here.',
+  nothingYet: 'Nothing is in this note yet. Add words, photos or notes, or drop them here.',
+  addToNote: 'Add to this note',
+  add: 'Add',
+  cannotHold: "This can't hold other items.",
+  openNoteFirst: 'Open a note first, then add it there.',
+  gone: 'That note is no longer here. Copy the words if you still need them.',
+  copied: 'Copied.',
+  copyHand: 'Copy this by hand: {title}',
+  notSaved: 'Not saved: {what}',
+  titleNotSaved: 'Not saved: "{title}"',
+  trySaveAgain: 'Try to save again',
+  tryAgain: 'Try again',
+  copyWords: 'Copy the words',
+  copy: 'Copy',
+  letGo: 'Let go of {what}',
+  letGoWords: 'Let go of the words',
+  discard: 'Discard',
+});
 
 /** Whether a note is one that holds others. A plain note becomes one when the first item is put in it. */
 export const canHoldItems = (node) => node?.role !== 'element';
@@ -85,36 +111,32 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   const isMore = (el) => !el.classList.contains('tk-fields') || el.querySelector('input, select, textarea');
   const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');
-  const say = (text) => box.appendChild(mk(doc, 'p', '', text));
+  const line = (text) => box.appendChild(mk(doc, 'p', '', text));
   const own = leftIn(ctx, activeNode.id);
   if (own?.all > 0) {
-    say('Nothing here matches the filter of this note.');
+    line(say('nothingMatchesFilter'));
     const run = () => void clearFilterOf(ctx, activeNode.id);
     box.appendChild(
-      barButton(doc, { key: 'none-clear-own', label: 'Clear the filter', text: 'Clear the filter', run }),
+      barButton(doc, { key: 'none-clear-own', label: say('clearFilter'), text: say('clearFilter'), run }),
     );
   } else if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
-    say('Nothing here matches.');
+    line(say('nothingMatches'));
     if (shown.canClear !== false) {
       box.appendChild(
-        barButton(doc, { key: 'none-clear', label: 'Clear the filter', text: 'Clear the filter', run: onClearFilter }),
+        barButton(doc, { key: 'none-clear', label: say('clearFilter'), text: say('clearFilter'), run: onClearFilter }),
       );
     }
   } else if (!canHoldItems(activeNode)) {
     if (hasOwn || offerWriting(ctx, activeNode)) return;
-    say('There are no words in this note yet.');
+    line(say('noWords'));
   } else {
     const canWrite = !hasOwn && offerWriting(ctx, activeNode);
-    say(
-      hasOwn || canWrite
-        ? 'There are no items in this note yet. Add some, or drop them here.'
-        : 'Nothing is in this note yet. Add words, photos or notes, or drop them here.',
-    );
+    line(hasOwn || canWrite ? say('noItems') : say('nothingYet'));
     box.appendChild(
       barButton(doc, {
         key: 'none-add',
-        label: 'Add to this note',
-        text: 'Add',
+        label: say('addToNote'),
+        text: say('add'),
         iconName: 'add',
         cls: 'is-main',
         run: (el) => ctx.screen.panels.open('add', el),
@@ -138,7 +160,7 @@ export function acceptDrops(ctx, onCapture) {
       return takes ? { containerId: node.id, defaultTopic: node.topic || undefined } : null;
     },
     onCapture,
-    onRefused: () => ctx.setStatus(open() ? "This can't hold other items." : 'Open a note first, then add it there.'),
+    onRefused: () => ctx.setStatus(open() ? say('cannotHold') : say('openNoteFirst')),
   });
 }
 
@@ -153,7 +175,7 @@ export const renderUnsaved = (ctx) =>
     return isHere ? renderOneUnsaved(ctx, key, it) : [];
   });
 
-const GONE = 'That note is no longer here. Copy the words if you still need them.';
+const gone = () => say('gone');
 const short = (words) => (words.length > 80 ? `${words.slice(0, 80)}...` : words);
 
 function renderOneUnsaved(ctx, key, unsaved) {
@@ -170,7 +192,7 @@ function renderOneUnsaved(ctx, key, unsaved) {
     // Read the note again first, because its version may be what was out of date.
     await ctx.loadStage();
     if (!unsaved.edit) return void (await ctx.saveTitle(unsaved.id, unsaved.title));
-    if (!local.nodes.some((n) => n.id === unsaved.id)) return void ctx.setStatus(GONE);
+    if (!local.nodes.some((n) => n.id === unsaved.id)) return void ctx.setStatus(gone());
     if (local.activeContainerId !== unsaved.id) ctx.openNote(unsaved.id);
     // The line goes once the words are in a box again, and not before.
     if (!(await ctx.editWords(unsaved.id, { from: unsaved }))) return;
@@ -181,12 +203,17 @@ function renderOneUnsaved(ctx, key, unsaved) {
   const copy = async () => {
     try {
       await globalThis.navigator.clipboard.writeText(unsaved.title);
-      ctx.setStatus('Copied.');
+      ctx.setStatus(say('copied'));
     } catch {
-      ctx.setStatus(`Copy this by hand: ${unsaved.title}`);
+      ctx.setStatus(say('copyHand', { title: unsaved.title }));
     }
   };
-  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: ${unsaved.what ?? `"${short(unsaved.title)}"`}`);
+  const words = mk(
+    doc,
+    'span',
+    'tk-note-unsaved',
+    unsaved.what ? say('notSaved', { what: unsaved.what }) : say('titleNotSaved', { title: short(unsaved.title) }),
+  );
   words.setAttribute('role', 'alert');
   words.title = unsaved.why;
   return [
@@ -194,8 +221,8 @@ function renderOneUnsaved(ctx, key, unsaved) {
     ...ctx.reasonOf(unsaved),
     barButton(doc, {
       key: `unsaved-again-${which}`,
-      label: 'Try to save again',
-      text: 'Try again',
+      label: say('trySaveAgain'),
+      text: say('tryAgain'),
       run: () => void again(),
     }),
     // A line has no words to copy.
@@ -204,15 +231,15 @@ function renderOneUnsaved(ctx, key, unsaved) {
       : [
           barButton(doc, {
             key: `unsaved-copy-${which}`,
-            label: 'Copy the words',
-            text: 'Copy',
+            label: say('copyWords'),
+            text: say('copy'),
             run: () => void copy(),
           }),
         ]),
     barButton(doc, {
       key: `unsaved-drop-${which}`,
-      label: `Let go of ${unsaved.what ?? 'the words'}`,
-      text: 'Discard',
+      label: unsaved.what ? say('letGo', { what: unsaved.what }) : say('letGoWords'),
+      text: say('discard'),
       run: drop,
     }),
   ];
@@ -227,7 +254,7 @@ export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
   if (step && step.to === local.activeContainerId) {
     if (isAllAreas(step.from)) return { id: step.from, title: allResearch() };
     const from = local.nodes.find((n) => n.id === step.from && !n.deleted_at);
-    if (from) return { id: from.id, title: from.title || 'Untitled' };
+    if (from) return { id: from.id, title: from.title || untitled() };
   }
   // It was opened from another screen, so going back goes there.
   if (local.cameFrom?.id === local.activeContainerId) return { title: local.cameFrom.title, run: local.cameFrom.run };
@@ -301,17 +328,17 @@ export async function saveTitle(ctx, id, title, from = null) {
     // What was kept for it is not tried again. The user can copy it, or let it go.
     const waits = local.unsaved.get(key);
     if (waits) {
-      waits.why = GONE;
-      ctx.titleIsNotSaved(id, from, title, GONE, zone);
+      waits.why = gone();
+      ctx.titleIsNotSaved(id, from, title, gone(), zone);
     }
-    return void ctx.setStatus(GONE);
+    return void ctx.setStatus(gone());
   }
   const was = from ?? node.title ?? '';
   try {
     await ctx.asStep(async () => {
       // A change that this one waited for can have given the note a new version.
       const now = local.nodes.find((n) => n.id === id);
-      if (!now) throw new Error(GONE);
+      if (!now) throw new Error(gone());
       if (now.title === title) {
         ctx.titleIsSaved(id, zone);
         return void (local.unsaved.delete(key) && ctx.renderStage());
