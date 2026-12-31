@@ -108,7 +108,7 @@ node packages/thoughtknot/src/stored-files-cli.mjs open --source <sources id> --
 # Seal plain research files left by earlier versions: reports first, changes files only with --apply
 node packages/thoughtknot/src/stored-files-cli.mjs seal
 
-# Count checked notes, and any whose check needs a look: reads only, prints numbers only
+# Count checked notes, any whose check needs a look, and anything marked private: reads only, prints numbers only
 node packages/thoughtknot/src/check-count-cli.mjs
 
 # Disposable migration & Canonical Bundle parity rehearsal (never mutates the source DB)
