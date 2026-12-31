@@ -2,6 +2,7 @@
 // no square brackets at hand, so pressing a field puts it in. What the formula is for is in `note-formula-jobs.js`.
 
 import { inWords } from './note-fields-data.js';
+import { formulaHint } from './note-typed.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 
 /** Says that a value is worked out, or that it was typed over a formula. */
@@ -86,7 +87,7 @@ function drawFormula(ctx, makeJob) {
     said.textContent = wrong
       ? `${wrong}${on ? ` That is${on}.` : ''}`
       : isEmpty
-        ? `Such as ${job.example}`
+        ? [`Such as ${job.example}.`, formulaHint()].filter(Boolean).join(' ')
         : `Answer: ${inWords(job.field, out.answer) || 'empty'}${on}`;
     shapeHost.textContent = '';
     shapeHost.append(...shapes(ctx, job, () => show()));
