@@ -230,6 +230,14 @@ test('the layouts that suit the items come first, with the reason', () => {
   const costs = [1, 2, 3].map((Cost) => ({ Cost }));
   assert.deepEqual(suggest(ctx([field('Cost', 'money')]), items(costs)), [['table', 'amounts'], ['chart', 'amounts']]); // prettier-ignore
   assert.deepEqual(suggest(ctx([field('Cost', 'money')]), items(costs.slice(1))), []);
+  const dated = [{ Due: '2027-01-02' }, { Due: '2027-01-03' }, { Due: '2027-01-04' }];
+  assert.deepEqual(suggest(ctx([field('Due', 'date')]), items(dated)), [['calendar', 'dates']]);
+  assert.deepEqual(suggest(ctx([field('Due', 'date')]), items(dated.slice(1))), []);
+  const lasting = dated.map((one) => ({ ...one, Takes: 2 }));
+  assert.deepEqual(suggest(ctx([field('Due', 'date'), field('Takes', 'duration')]), items(lasting)), [
+    ['calendar', 'dates'],
+    ['schedule', 'start and end'],
+  ]);
   assert.deepEqual(suggest(ctx([]), items([{}, {}], ['todo'])), [['board', 'things to do']]);
   const edges = [[0, 1], [1, 2], [2, 0]].map(([a, b]) => ({ from_id: `n${a}`, to_id: `n${b}` })); // prettier-ignore
   assert.deepEqual(suggest(ctx([], edges), items([{}, {}, {}])), [['spatial', 'links']]);

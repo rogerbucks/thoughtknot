@@ -127,6 +127,38 @@ test('another date can be chosen for a note, and it is kept', async (t) => {
   assert.deepEqual([fx.inDay(on(10)), fx.inDay(on(11))], [['gate'], ['seeds']], 'the date that most of them have');
 });
 
+test('a filter does not change which date it goes by, and a used date stays', async (t) => {
+  const fx = await openDated(t, 'calendar');
+  const { field } = await post(fx, '/fields', { name: 'Due', kind: 'date' });
+  fx.fields.Due = field;
+  await fx.set('seeds', { Due: on(20), Start: on(11) });
+  const rules = [{ field: field.id, op: 'filled' }];
+  const options = (deltas) => ({
+    ...{ target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved' },
+    deltas_json: { v: 1, ...deltas },
+  });
+  await fx.api(`${CORE}/view-overrides`, { method: 'POST', body: options({ filter: { any: false, rules } }) });
+  await fx.draw();
+  assert.deepEqual([fx.item('gate'), fx.inDay(on(11))], [undefined, ['seeds']], 'by Start, as most of them all are');
+  assert.equal(await fx.drag('seeds', fx.day(on(12))), `Set Start to ${region().day(on(12))}`);
+  assert.deepEqual([fx.valueOf('seeds'), fx.valueOf('seeds', 'Due')], [on(12), on(20)]);
+  assert.deepEqual(fx.inDay(on(12)), ['seeds']);
+  await fx.set('gate', { Start: null });
+  await fx.set('seeds', { Start: null });
+  await fx.draw();
+  assert.match(fx.words(fx.byKey('chip-group')), /By Start/);
+});
+
+test('a new date gets a name that no other field has', async (t) => {
+  const fx = await openDated(t, 'calendar', { blank: true });
+  await post(fx, '/fields', { name: 'date', kind: 'text' });
+  await fx.draw();
+  await fx.press('dates-add');
+  await rest(150);
+  const { fields } = await fx.api(`${CORE}/fields`);
+  assert.deepEqual(fields.map((f) => f.name).sort(), ['Date 2', 'date']);
+});
+
 test('in a schedule a bar goes by as many days as it is dragged, and its end goes along', async (t) => {
   const fx = await openDated(t, 'schedule', { linked: true });
   assert.match(fx.words(fx.byKey('chip-group')), /From Start, with End/);
@@ -148,6 +180,35 @@ test('in a schedule a bar goes by as many days as it is dragged, and its end goe
     [fx.valueOf('gate'), fx.valueOf('gate', 'End'), fx.valueOf('gate', 'Duration')],
     [on(12), on(14), 3],
   );
+  // Another one is selected too, which has no date yet.
+  await fx.set('seeds', { Duration: 5 });
+  await fx.draw();
+  for (const id of ['gate', 'seeds'])
+    fx.item(id)
+      .closest('.tk-tree-host')
+      .dispatch('click', { target: fx.item(id), shiftKey: true });
+  assert.ok(fx.item('gate').classList.contains('is-picked') && fx.item('seeds').classList.contains('is-picked'));
+  const bar = fx.all().find((el) => el.classList.contains('tk-sch-time'));
+  bar.getBoundingClientRect = time.getBoundingClientRect;
+  const said = await fx.drag('gate', bar, [at(12), at(13)]);
+  assert.equal(said, `Set Start to ${region().day(on(13))}`);
+  assert.deepEqual([fx.valueOf('gate'), fx.valueOf('seeds'), fx.valueOf('seeds', 'Duration')], [on(13), null, 5]);
+});
+
+test('a length that is no number of days is kept, and counts as one day', async (t) => {
+  const fx = await openDated(t, 'schedule');
+  const { field } = await post(fx, '/fields', { name: 'Takes', kind: 'duration' });
+  const dates = { start: fx.fields.Start.id, end: field.id };
+  const options = { target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved' };
+  await fx.api(`${CORE}/view-overrides`, { method: 'POST', body: { ...options, deltas_json: { v: 1, dates } } });
+  const store = async (days) => {
+    const raw = JSON.stringify({ [fx.fields.Start.key]: on(10), [field.key]: days });
+    fx.db.db.prepare("UPDATE nodes SET properties_json = ? WHERE id = 'gate'").run(raw);
+    await fx.draw();
+    return fx.item('gate').attrs['aria-label'];
+  };
+  assert.match(await store('4 days'), /4 days$/);
+  assert.match(await store(1_000_000_000), /1 day$/);
 });
 
 test('a formula or something without fields is refused, and says why', async (t) => {

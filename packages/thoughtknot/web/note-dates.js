@@ -1,13 +1,13 @@
 // The dates of the items of a note, for a calendar and a schedule (#3488): which fields they come from, what month
 // shows, and what letting go on a day does.
 
-import { canHaveFields, dateOf, dayOf, formulaOf } from './field-values.js';
+import { canHaveFields, dateOf, dayOf, formulaOf, readValue } from './field-values.js';
 import { boxOf } from './item-size.js';
 import { monthFor, monthOf, renderCalendarLayout, renderScheduleLayout } from './layout-dates.js';
 import { makeField } from './note-field-add.js';
 import { fieldsFor, hasFormula, rawOf } from './note-fields-data.js';
 import { counted, setAllOnMany } from './note-many.js';
-import { optionsOf, saveOptions, setOptions } from './note-options.js';
+import { itemsIn, optionsOf, saveOptions, setOptions } from './note-options.js';
 import { menuHeading, menuRow } from './note-screen-menus.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -70,10 +70,13 @@ export function datesOf(ctx, id, nodes) {
   return { start, end: own ?? link?.end ?? null, link };
 }
 
+/** What is no number of days is kept as it is, and counts as one. */
+const lengthOf = ({ fits, value }) => (fits && value !== null ? Number(value) : 1);
+
 /** How many days an item takes. One without an end, or with an end before its start, takes one. */
 function daysOf(node, { end }, start) {
   if (!end || start === null || !canHaveFields(node)) return 1;
-  const days = isLength(end) ? Number(rawOf(node, end)) : (dayIn(node, end) ?? start) - start + 1;
+  const days = isLength(end) ? lengthOf(readValue(end, rawOf(node, end))) : (dayIn(node, end) ?? start) - start + 1;
   return Number.isFinite(days) && days >= 1 ? Math.ceil(days) : 1;
 }
 
@@ -85,18 +88,33 @@ const itemsWith = (dates, places, nodesById) =>
     return [{ node, placement, start, days: daysOf(node, dates, start) }];
   });
 
-const nodesIn = ({ local }, id) => {
+/** All items of a note, also those that its filter leaves out, so that filtering never changes which date it goes by. */
+const nodesIn = (ctx, id) => {
+  const { local } = ctx;
+  const all = itemsIn(ctx, id);
+  if (all.length > 0) return all;
   const ids = new Set(local.placements.filter((p) => p.parent_id === id && !p.deleted_at).map((p) => p.child_id));
   return local.nodes.filter((node) => ids.has(node.id));
 };
 
 const keyOf = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
+/** A name for a new date that no other field has. */
+function freeName(fields) {
+  const taken = new Set(fields.map((f) => f.name.trim().toLowerCase()));
+  let name = say('field');
+  for (let i = 2; taken.has(name.toLowerCase()); i += 1) name = `${say('field')} ${i}`;
+  return name;
+}
+
 /** Draws the items of a note by their dates. */
 export function renderDates(ctx, note, { mode, items: places }, nodesById) {
   const { doc, local } = ctx;
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
-  const dates = datesOf(ctx, note.id, nodes);
+  const all = nodesIn(ctx, note.id);
+  const dates = datesOf(ctx, note.id, all.length > 0 ? all : nodes);
+  // Letting go changes the dates that are on the screen.
+  local.datesIn.set(note.id, dates);
   const items = itemsWith(dates, places, nodesById);
   const months = local.monthIn;
   const show = (month) => {
@@ -106,7 +124,7 @@ export function renderDates(ctx, note, { mode, items: places }, nodesById) {
   // One step of Undo, so that a field that was not meant goes with one press.
   const add = () =>
     ctx.screen.run(async () => {
-      const field = await makeField(ctx, { name: say('field'), kind: 'date' });
+      const field = await makeField(ctx, { name: freeName(local.fields), kind: 'date' });
       await saveOptions(ctx, note.id, () => ({ dates: { start: field.id, end: null } }));
     });
   const callbacks = {
@@ -188,28 +206,41 @@ function startAt(node, { start, end, link }, day) {
   return [...set, [end, dateOf(until + day - was)]];
 }
 
+/** A note that chose its date by itself keeps it once it is used, or a move could make it go by another one. */
+async function keepDates(ctx, id, start) {
+  const { dates } = optionsOf(ctx, id);
+  if (dates.start !== start.id) await saveOptions(ctx, id, () => ({ dates: { ...dates, start: start.id } }));
+}
+
 /** What letting go on a day does, in words. `run` is null when it can't go there, and then `say` tells why. */
 export function dropOnDay(ctx, what, { day, by }) {
-  const { nodes, from } = what;
-  const dates = datesOf(ctx, from, nodesIn(ctx, from));
+  const { from } = what;
+  const dates = ctx.local.datesIn.get(from);
+  if (!dates?.start) return null;
   const { start, end, link } = dates;
-  if (!start) return null;
+  // Those without a date can't be some days later. They stay as they are.
+  const nodes = by === undefined ? what.nodes : what.nodes.filter((node) => dayIn(node, start) !== null);
   const moved = by === undefined ? [start] : [start, ...(end?.kind === 'date' && link?.end !== end ? [end] : [])];
   const why = moved.map((field) => whyNot(field, nodes)).find(Boolean);
   if (why) return { say: why, run: null };
   const items = counted(nodes.length);
   const { name } = start;
+  const save = async (setFor, message) => {
+    await keepDates(ctx, from, start);
+    return setAllOnMany(ctx, nodes, setFor, message);
+  };
   if (by !== undefined) {
     const how = say(by > 0 ? 'moveOne' : 'moveBack', { count: Math.abs(by) });
     const one = nodes.length === 1 ? dayIn(nodes[0], start) : null;
     const label = one === null ? how : say('set', { name, day: region().day(dateOf(one + by)) });
-    const setFor = (node) => startAt(node, dates, dayIn(node, start) === null ? null : dayIn(node, start) + by);
-    return { say: label, run: () => setAllOnMany(ctx, nodes, setFor, say('didMove', { items, how })) };
+    // One that has lost its date since stays without.
+    const setFor = (node) => (dayIn(node, start) === null ? [] : startAt(node, dates, dayIn(node, start) + by));
+    return { say: label, run: () => save(setFor, say('didMove', { items, how })) };
   }
   const setFor = (node) => startAt(node, dates, day);
   const text = day === null ? null : region().day(dateOf(day));
   const said = day === null ? say('didClear', { name, items }) : say('didSet', { name, day: text, items });
-  const run = () => setAllOnMany(ctx, nodes, setFor, said);
+  const run = () => save(setFor, said);
   return { say: day === null ? say('clear', { name }) : say('set', { name, day: text }), run };
 }
 
