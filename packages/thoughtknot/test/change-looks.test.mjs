@@ -165,6 +165,8 @@ test('a movement can be played only while its item is still in the note, and whe
   assert.deepEqual([playOf('slow'), playOf('now')], [{ note: 'map', see: 'rose' }, null]);
   v.db.db.prepare("UPDATE placements SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE child_id = 'rose'").run();
   assert.equal(playOf('slow'), null);
+  v.db.db.prepare("UPDATE nodes SET kind = 'topics' WHERE id = 'map'").run();
+  assert.deepEqual(playOf('slow'), { note: 'map', see: 'rose' }, 'the page of a topic lists what is in no note');
 });
 
 test('the old place counts the items that were there then', (t) => {

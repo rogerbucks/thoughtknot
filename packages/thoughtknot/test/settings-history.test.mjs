@@ -187,7 +187,7 @@ test('what can be put back is, also when another value of the same save is not k
   const labels = async () => (await app.list()).map(({ label }) => label);
   await app.save({ settings: { fastmailMailbox: 'zz-2' } });
   const { setWorkflow } = await import('../src/workflow.mjs');
-  for (const way of ['check', 'straight']) setWorkflow(app.coordinator.researchDb, way);
+  for (const way of ['check', 'straight', 'check']) setWorkflow(app.coordinator.researchDb, way);
   const parts = async () => (await app.list()).map(said);
   const saidBefore = await parts();
   const before = await labels();
