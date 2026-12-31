@@ -4,6 +4,7 @@
 import { findBy } from './list-index.js';
 import { embedIdsIn, isShownInWords } from './note-embed-line.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { region } from './region.js';
 
 /** Links that the app draws for itself. They are not something the user linked. */
 const NOT_LINKS = new Set(['annotates', 'at_altitude']);
@@ -98,9 +99,7 @@ function firstWords(node) {
 }
 
 function dayOf(node) {
-  const day = new Date(node.created_at || node.updated_at || '');
-  if (Number.isNaN(day.getTime())) return '';
-  return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return region().dayOfInstant(node.created_at || node.updated_at);
 }
 
 /** Where an item is, and what else sets it apart when another with its name is there too. */

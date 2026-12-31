@@ -73,8 +73,8 @@ function createShow(ctx) {
   };
   /** By itself, the next stop comes after a while, and after the last one it ends or starts again. */
   const goOn = () => {
-    // Nothing moves away under the pen.
-    if (!show.isAuto || show.isPaused || isDrawing(ctx)) return wait(0, null);
+    // Nothing moves away under the pen, or while a choice is made about what is shown.
+    if (!show.isAuto || show.isPaused || isDrawing(ctx) || screen.panels.current()) return wait(0, null);
     const isLast = show.at >= stopsOf(ctx).length;
     if (isLast && !show.isLoop) return wait(0, null);
     return wait(STAY[show.how], () => show.go(isLast ? 0 : show.at + 1));
@@ -115,7 +115,7 @@ function createShow(ctx) {
     if (next < 0 || next > stopsOf(ctx).length) return;
     show.go(next, { isPlayed: way > 0 });
   };
-  show.afterPlaying = () => show.isOn() && !player.playing && goOn();
+  show.resume = () => show.isOn() && !player.playing && goOn();
   show.pause = (isPaused) => {
     show.isPaused = isPaused;
     if (isPaused && player.playing) ctx.timeline.halt();

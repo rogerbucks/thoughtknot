@@ -247,7 +247,23 @@
     closeDrawer({ restoreFocus: false });
   }
 
+  /** Asked for once the app is connected and the user is signed in, which the first snapshot shows. */
+  function askLanguage() {
+    window.__TK_LANGUAGE__?.connect({
+      call: async (change) => {
+        const res = await callTool('thoughtknot_app_language', change);
+        if (res?.isError) throw new Error(res.content?.[0]?.text || 'No answer from ThoughtKnot.');
+        return res?.structuredContent;
+      },
+      redraw: () => {
+        renderAll();
+        stage2Host?.reloadIfActive?.();
+      },
+    });
+  }
+
   function applySnapshot(snap) {
+    askLanguage();
     if (!snap || typeof snap !== 'object') return;
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
     if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = SCOPE.ALL_AREAS;
@@ -2240,6 +2256,7 @@
     openNote: (id) => stage2Host?.openContainer(id),
     leaveNotes: () => stage2Host?.closeNotesOverlay(),
     isOverNotes: () => Boolean(stage2Host?.isOverlayOpen()),
+    isReady: () => Boolean(state.runtime && !state.setupStatus?.needsSetup),
   });
   if (el.btnFloatingNote) el.btnFloatingNote.onclick = () => floatingNoteComposer?.open();
   if (el.btnOverlayNewNote) el.btnOverlayNewNote.onclick = () => floatingNoteComposer?.open();
