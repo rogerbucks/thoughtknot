@@ -3,7 +3,8 @@
 
 const AREAS = new Set(['topic', 'topics', 'grouping']);
 /** Containers that are not notes. Any other is one, such as a canvas or a page. */
-const NOT_NOTES = new Set(['section', 'sections', 'mission', 'missions']);
+const MISSIONS = new Set(['mission', 'missions']);
+const NOT_NOTES = new Set(['section', 'sections', ...MISSIONS]);
 const WORDS = new Set(['note', 'text', 'items']);
 /** What can be a note of its own. A titled group is only ever a part, and a topic is where notes are. */
 const canBeNote = ({ role, kind }) =>
@@ -18,6 +19,15 @@ function climber(db) {
   );
   const above = db.prepare('SELECT parent_id FROM placements WHERE child_id = ? AND deleted_at IS NULL').pluck();
   const known = new Map();
+  /** A line of a mission is not a note by itself. A note with items of its own still is one there. */
+  const isInMission = (id, seen = new Set()) =>
+    above.all(id).some((up) => {
+      if (seen.has(up)) return false;
+      seen.add(up);
+      const holder = read.get(up);
+      return Boolean(holder) && (MISSIONS.has(holder.kind) || isInMission(up, seen));
+    });
+  const isNote = (node) => canBeNote(node) && (node.role === 'container' || !isInMission(node.id));
   return function notesOf(id) {
     if (known.has(id)) return known.get(id);
     // Two notes can be in each other. The second time round there is nothing more to find.
@@ -26,7 +36,7 @@ function climber(db) {
     if (!node || AREAS.has(node.kind)) return [];
     // A loaded folder holds notes, as a folder does. What came from one file is a note of its own.
     const found = node.is_loaded && canBeNote(node) ? [] : [...new Set(above.all(id).flatMap(notesOf))];
-    if (found.length === 0 && canBeNote(node)) found.push(node);
+    if (found.length === 0 && isNote(node)) found.push(node);
     known.set(id, found);
     return found;
   };

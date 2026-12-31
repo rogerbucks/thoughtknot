@@ -2,7 +2,7 @@
 // shows what they lined up with. With Ctrl or Command held there are no magnets.
 
 import { boxAt, freeSpot, makeWay, pullTo } from './item-map.js';
-import { spotOf } from './item-place.js';
+import { leftOutOn, spotOf } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
 import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
@@ -49,8 +49,8 @@ function mapUnder(ctx, what, under) {
 function startOf(ctx, what, { note, body }, el) {
   if (note.id !== what.from) {
     const boxes = what.nodes.map((_, i) => boxAt(i * STAGGER, i * STAGGER, 230, 110));
-    const others = [...body.children].map(spotOf).filter(Boolean);
-    return { boxes, others, lead: boxes[0], moving: [] };
+    const seen = [...body.children].map(spotOf).filter(Boolean);
+    return { boxes, seen, others: [...seen, ...leftOutOn(body)], lead: boxes[0], moving: [] };
   }
   const found = movingOn(
     ctx,
@@ -58,7 +58,9 @@ function startOf(ctx, what, { note, body }, el) {
     what.nodes.map((n) => n.id),
   );
   const lead = found.moving.find((slot) => slot.contains(el));
-  return lead ? { ...found, boxes: found.moving.map(spotOf), lead: spotOf(lead), key: keyOf(lead) } : null;
+  // The magnets don't pull to what a filter leaves out, because nobody can see why.
+  const seen = found.others.filter((box) => !box.isLeftOut);
+  return lead ? { ...found, seen, boxes: found.moving.map(spotOf), lead: spotOf(lead), key: keyOf(lead) } : null;
 }
 
 /** What letting go on a map does, with the lines to show and where the item would be on the screen. */
@@ -70,12 +72,12 @@ export function dropOnMap(ctx, what, drag, under) {
   const known = drag.maps.get(body) ?? startOf(ctx, what, found, drag.el);
   if (!known) return null;
   drag.maps.set(body, known);
-  const { boxes, others, lead } = known;
+  const { boxes, seen, others, lead } = known;
   const [w, h] = [lead.r - lead.l, lead.b - lead.t];
   const { zoom, at, box } = boxOn(body, drag.copy.place(drag.x, drag.y), w, h);
   const hasMagnets = !drag.isFree && optionsOf(ctx, note.id).magnets;
   const page = min(body.clientWidth, ctx.ui.scroll.clientWidth / zoom);
-  const { box: to, lines } = hasMagnets ? pullTo(box, others, { page, near: NEAR / zoom }) : { box, lines: [] };
+  const { box: to, lines } = hasMagnets ? pullTo(box, seen, { page, near: NEAR / zoom }) : { box, lines: [] };
   const [dx, dy] = [round(to.l - lead.l), round(to.t - lead.t)];
   const wanted = boxes.map((o) => ({ l: o.l + dx, t: o.t + dy, r: o.r + dx, b: o.b + dy }));
   // Nothing is ever put on top of something else.
