@@ -510,10 +510,9 @@
       }
     };
     const toSvgPt = (ev) => {
-      const r = svg.getBoundingClientRect();
-      const sx = r.width ? 360 / r.width : 1;
-      const sy = r.height ? 110 / r.height : 1;
-      return [Math.round((ev.clientX - r.left) * sx), Math.round((ev.clientY - r.top) * sy)];
+      // The pad keeps its proportions, so there can be room beside what it shows. Only the browser knows how much.
+      const { a, d, e, f } = svg.getScreenCTM();
+      return [Math.round((ev.clientX - e) / a), Math.round((ev.clientY - f) / d)];
     };
     svg.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
@@ -1065,6 +1064,7 @@
     parseTagsInput,
     normalizeDataFields,
     buildMixedMediaNotePayload,
+    createInkPad,
     saveNewNote,
     filterContextualNotes,
     renderInlineNotesSection,
