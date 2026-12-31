@@ -5,10 +5,12 @@ import { mergeObject, parse } from './core-repo-undo-merge.mjs';
 import { isPlainObject } from './schema.mjs';
 
 /**
- * The settings whose parts are each set by themselves: the zoom for each size of screen, the numbers that a layout goes
- * by, and how links are shown. Any other is one choice, taken whole.
+ * The settings that are one choice, taken whole. The parts of any other are each set by themselves, such as the width of
+ * one column or the zoom for one size of screen, and can come from different windows.
  */
-const IN_PARTS = new Set(['zoom', 'measures', 'linked']);
+const WHOLE = new Set(['group', 'filter', 'matrix']);
+const partsOf = (one, other) =>
+  Object.keys(one).filter((key) => !WHOLE.has(key) && isPlainObject(one[key]) && isPlainObject(other[key]));
 const OWNERS = new Set(['app:options', 'app:timeline']);
 
 /** Whether a row holds the settings of a note or of its timeline. There is one of each. */
@@ -21,8 +23,7 @@ export const hasSettings = (row) => OWNERS.has(row.owner_id);
 export function withoutFirst(first, now, out) {
   const [then, current] = [first, now].map((raw) => parse(raw ?? ''));
   if (!then || !current) return null;
-  // Each part can come from another window.
-  const parts = [...IN_PARTS].filter((key) => isPlainObject(then[key]) && isPlainObject(current[key]));
+  const parts = partsOf(then, current);
   // The number of the way of storing stays.
   const before = { ...Object.fromEntries(parts.map((key) => [key, {}])), v: current.v };
   const next = mergeObject({ before, after: { ...then, v: current.v }, now: current }, ['deltas_json'], out);
@@ -48,7 +49,6 @@ export function withOther(db, row) {
   if (!mine || !theirs) return { other, deltas_json: other.deltas_json };
   const [older, newer] = String(row.updated_at) > String(other.updated_at) ? [theirs, mine] : [mine, theirs];
   const next = { ...older, ...newer };
-  for (const key of IN_PARTS)
-    if (isPlainObject(older[key]) && isPlainObject(newer[key])) next[key] = { ...older[key], ...newer[key] };
+  for (const key of partsOf(older, newer)) next[key] = { ...older[key], ...newer[key] };
   return { other, deltas_json: canonicalJson(next) };
 }

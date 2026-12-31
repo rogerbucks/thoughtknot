@@ -102,3 +102,11 @@ test('an item without an id is one of those with its name', () => {
   const first = open([{ id: 'g3', needs: ['Paint'] }], { goals })();
   assert.deepEqual([first.links, first.asks.length], [0, 2]);
 });
+
+test('an action without an id is one of those with its name too, and is found when it is the only one', () => {
+  const nowItems = [{ title: 'Hire a cook' }, { title: 'Open the shop' }, { title: 'Buy pans' }];
+  const needs = (name) => open([{ id: 'g3', needs: [name] }], { nowItems })();
+  const [shared, alone] = [needs('Hire a cook'), needs('Buy pans')];
+  assert.deepEqual([shared.links, shared.asks.length], [0, 3]);
+  assert.deepEqual([alone.links, alone.asks.length], [1, 0]);
+});

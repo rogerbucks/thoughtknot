@@ -559,7 +559,8 @@
         if (extra) {
           const nid = addNode(extra.store, extra.kind, extra.rec, extra.baseCol);
           indexName(nodeMap.get(nid));
-          return nid;
+          const isSure = hasOwnId({ rec: extra.rec, id: clean });
+          if (isSure || !idsByName.get(str.toLowerCase())?.has(nid)) return nid;
         }
         const ids = [...(idsByName.get(str.toLowerCase()) ?? [])];
         if (ids.length > 1) {

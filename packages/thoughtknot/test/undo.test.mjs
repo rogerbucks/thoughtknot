@@ -877,14 +877,31 @@ for (const owner of ['app:options', 'app:timeline']) {
   });
 }
 
-test('numbers that were chosen in two windows are kept side by side (#3464)', async (t) => {
-  const { fx, options, make } = await zoomFirst(t, 'app:options', { measures: { hill: 'field-a' } });
+test('settings with parts keep what each window chose, and one choice is never split (#3464)', async (t) => {
+  const mine = {
+    widths: { a: 100 },
+    links: { isOff: true },
+    measures: { hill: 'a' },
+    group: { field: 'a', part: 'year' },
+  };
+  const theirs = { widths: { b: 200 }, links: { unwanted: ['x'] }, measures: { items: ['x'] }, group: { field: 'b' } };
+  const { fx, options, make } = await zoomFirst(t, 'app:options', mine);
   await fx.mac.go('undo');
-  await make(fx.phone, { measures: { items: ['gate'] } });
+  await make(fx.phone, theirs);
   assert.equal((await fx.mac.go('redo')).status, 'done');
-  assert.deepEqual(options(), [{ v: 1, measures: { hill: 'field-a', items: ['gate'] } }]);
+  const both = {
+    widths: { a: 100, b: 200 },
+    links: { isOff: true, unwanted: ['x'] },
+    measures: { hill: 'a', items: ['x'] },
+  };
+  assert.deepEqual(options(), [{ v: 1, ...both, group: { field: 'b' } }]);
+});
+
+test('undo of a first width leaves the widths that another window set since (#3464)', async (t) => {
+  const { fx, options, change } = await zoomFirst(t, 'app:options', { widths: { a: 100 } });
+  await change(fx.phone, { widths: { a: 100, b: 200 } });
   assert.equal((await fx.mac.go('undo')).status, 'done');
-  assert.deepEqual(options(), [{ v: 1, measures: { items: ['gate'] } }]);
+  assert.deepEqual(options(), [{ v: 1, widths: { b: 200 } }]);
 });
 
 test('settings that were taken off go again with redo, also what was set in between (#3464)', async (t) => {
