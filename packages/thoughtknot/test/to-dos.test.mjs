@@ -149,8 +149,10 @@ test('Plan this makes a Now record, and from then on a tick on either one is on 
   assert.equal(statusOf(fx, id), 'done');
   setStatus(fx, id, 'in_progress');
   assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
-  setStatus(fx, id, 'done');
+  setStatus(fx, id, 'shipped');
   assert.match(fx.repo.getNode('diary').content_json, /\[x\] prune/);
+  setStatus(fx, id, 'archived', AI);
+  assert.match(fx.repo.getNode('diary').content_json, /\[x\] prune/, 'putting it away leaves the tick');
 });
 
 test('a record that is finished leaves the check of the note, and an assistant can not finish it', async (t) => {

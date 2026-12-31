@@ -4,10 +4,11 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
+import { commentsOn } from './core-repo-bin-versions.mjs';
 import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
-import { CannotUndo, PATH, drawingOf, needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
-import { isSpot } from './core-repo-undo-ink.mjs';
+import { CannotUndo, PATH, isSpot, needsNoLaterMove, needsOnePlace } from './core-repo-undo-ink.mjs';
+import { addedAs, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
@@ -285,23 +286,16 @@ function takeBackRow(db, ctx, revision, out) {
   }
 }
 
-/** What a row is to the user, for saying what was added to an item. The app adds the altitude links by itself. */
-function addedAs(table, row, id) {
-  // The link to a drawing says that there is one, and the words it is on are a part of it.
-  if (row.kind === 'at_altitude' || (table === 'spans' && drawingOf(row))) return null;
-  if (table === 'edges') return row.kind === 'annotates' ? 'a drawing' : 'a link';
-  if (table === 'placements') return row.parent_id === id ? 'an item inside it' : 'a place in another note';
-  return { spans: 'a highlight', view_overrides: 'a saved view', ink_strokes: 'a line' }[table] ?? 'a timeline';
-}
-
-/** The live rows of other tables that hang on an item, such as its drawings, links and places. */
-const rowsOn = (db, id) =>
-  Object.entries(TABLES).flatMap(([table, { ends, noMark }]) => {
+/** The live rows that hang on an item, such as its drawings, links, places and comments. */
+const rowsOn = (db, { id }) => [
+  ...commentsOn(db, { id }).map((row) => ({ table: 'nodes', row, key: row.id })),
+  ...Object.entries(TABLES).flatMap(([table, { ends, noMark }]) => {
     if (ends.length === 0) return [];
     const sql = `SELECT * FROM ${table} WHERE (${ends.map((end) => `${end} = ?`).join(' OR ')})${noMark ? '' : ' AND deleted_at IS NULL'}`;
     const rows = db.prepare(sql).all(...ends.map(() => id));
     return rows.flatMap((row) => (isSpot(row) ? [] : [{ table, row, key: row[TABLES[table].pk] }]));
-  });
+  }),
+];
 
 /**
  * Undoing an item that was added, or put back, moves it to the bin. What was written in it or put on it since would go
@@ -311,7 +305,7 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   const last = revisions.findLast((r) => r.table_name === 'nodes' && r.record_id === node.id);
   if (!last) return;
   const until = revisions.at(-1).rev_id;
-  const on = rowsOn(db, node.id);
+  const on = rowsOn(db, node);
   refuseOthers(db, ctx, 'nodes', node.id, last.rev_id);
   for (const { table, key } of on) refuseOthers(db, ctx, table, key, until);
   const ask = (part, was = 'Not there yet') =>

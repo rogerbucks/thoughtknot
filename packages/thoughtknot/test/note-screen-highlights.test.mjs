@@ -108,6 +108,30 @@ test('selected words are highlighted, recoloured and cleared, each with Undo', a
   assert.equal(JSON.parse(fx.repo.getNode('diary').content_json).note, TEXT);
 });
 
+test('a highlight under a comment is reached first, and the next press opens the comment', async (t) => {
+  const fx = await open(t);
+  await select(fx, 'soil');
+  await fx.press('hl-make');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  const place = { part: 'note', start: TEXT.indexOf('the soil'), end: TEXT.indexOf('the soil') + 8, words: 'the soil' };
+  const body = { node_id: 'diary', body: 'How deep?', place };
+  await fx.api('/api/core/research/comments', { method: 'POST', body });
+  await fx.ws.load();
+  await wait(50);
+  const covered = () => fx.all().find((el) => el.dataset.marks?.includes(' '));
+  covered()
+    .closest('.tk-tree-host')
+    .dispatch('click', { target: covered(), preventDefault() {}, stopImmediatePropagation() {} });
+  await wait(50);
+  assert.ok(buttons(fx).includes('hl-green'), 'its colour can be changed');
+  covered()
+    .closest('.tk-tree-host')
+    .dispatch('click', { target: covered(), preventDefault() {}, stopImmediatePropagation() {} });
+  await wait(50);
+  await wait(50);
+  assert.equal(fx.ws.inner().screen.panels.current(), 'comments');
+});
+
 test('the keys highlight too, and Escape lets go', async (t) => {
   const fx = await open(t);
   await select(fx, 'soil');

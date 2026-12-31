@@ -16,7 +16,9 @@ const FROM_RIGHT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\
 /** Where bold and italic end when they are in each other. mm-markdown.js has the same two rules. */
 function endOfBold(src, from) {
   const close = src.indexOf('**', from);
-  return close > -1 && src[close + 2] === '*' && src[close + 3] !== '*' ? close + 1 : close;
+  const isThree = close > -1 && src[close + 2] === '*' && src[close + 3] !== '*';
+  // The first of the three is for italic only when italic is open in here.
+  return isThree && src.slice(from, close).split('*').length % 2 === 0 ? close + 1 : close;
 }
 function endOfItalic(src, from) {
   for (let i = src.indexOf('*', from); i > -1; i = src.indexOf('*', i + 2)) if (src[i + 1] !== '*') return i;
