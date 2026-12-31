@@ -23,6 +23,7 @@ import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
 import { bindTidy, tidyButton } from './note-tidy.js';
 import { alignButton } from './note-align.js';
+import { turnHandle } from './note-turn.js';
 import { inkStyleButton } from './note-pens.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
 import { frameOf, sizeOf } from './note-screen-pictures.js';
@@ -282,7 +283,10 @@ function build(ctx) {
   f.paper = el('tk-ink-paper', middleEl);
   f.paper.tabIndex = 0;
   f.paper.setAttribute('role', 'group');
-  f.paper.setAttribute('aria-label', 'Drawing. Arrow keys move it, plus and minus zoom, Delete deletes it.');
+  f.paper.setAttribute(
+    'aria-label',
+    'Drawing. Arrow keys move it, plus and minus zoom, comma and full stop turn it, Delete deletes it.',
+  );
   f.sheet = el('tk-ink-sheet', f.paper);
   f.layer = el('tk-ink-layer', f.sheet);
   f.now = doc.createElementNS(SVG, 'svg');
@@ -291,6 +295,8 @@ function build(ctx) {
   f.layer.append(f.now);
   f.box = el('tk-ink-box', f.sheet);
   f.corner = el('tk-ink-corner', f.box, 'span');
+  f.handle = turnHandle(doc);
+  f.box.append(f.handle);
   f.nav = createContainerNavBar({
     ...{ doc, label: 'Drawing', placement: 'inline', hints: [] },
     onZoomIn: () => zoomBy(f, 'in'),

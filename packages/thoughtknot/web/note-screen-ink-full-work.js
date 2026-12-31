@@ -1,9 +1,10 @@
 // Presses, keys and saving in the full view of a drawing (#3382).
 
-import { boxOf, growth, lineAt, moved, rubMore, sized, stretched, turned } from './drawn-lines.js';
+import { boxOf, growth, lineAt, moved, rubMore, sized, stretched } from './drawn-lines.js';
 import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js';
 import { inColour } from './ink-pens.js';
 import { magnetsFor } from './note-align.js';
+import { angleOf, turnDrag, turnKey, turnNow } from './note-turn.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
 
@@ -44,7 +45,7 @@ export function put(f, lines, message) {
 
 /** Saves what the arrow keys or Tidy did, before anything else happens. */
 export function flush(f) {
-  if (f.isMoved) return commit(f, f.tidy?.message ?? 'Drawing moved.');
+  if (f.isMoved) return commit(f, f.tidy?.message ?? (f.isMoved === 'turned' ? 'Drawing turned.' : 'Drawing moved.'));
   f.tidy = null;
   return f.ctx.local.ink.saving;
 }
@@ -100,7 +101,7 @@ export async function change(f, key, value) {
     top: () => moved(its, 0, value - top),
     width: () => stretched(its, value / (right - left), 1),
     height: () => stretched(its, 1, value / (bottom - top)),
-    turn: () => turned(its, value),
+    turn: () => turnNow(f.ctx, its, value - angleOf(f, its), f),
   }[key]();
   swap(f, f.lines, next);
   await commit(
@@ -164,6 +165,33 @@ function drag(f, ev, { line = null, isSize = false }) {
       }
       swap(f, all, []);
       f.tools();
+    },
+  };
+}
+
+/** Turns what is selected, with the handle under its box. */
+function turn(f, ev) {
+  const all = f.lines;
+  const toLines = (at) => placeOf(f, at.clientX, at.clientY);
+  const job = turnDrag(f.ctx, f.handle, picked(f), ev, { f, toLines });
+  let isTurned = false;
+  return {
+    isEdit: true,
+    move(at) {
+      if (!isTurned && Math.hypot(at.clientX - ev.clientX, at.clientY - ev.clientY) < 4) return;
+      isTurned = true;
+      const { lines, turning } = job.move(at);
+      f.turning = turning;
+      swap(f, all, lines);
+    },
+    end(isKept) {
+      job.stop();
+      f.turning = null;
+      if (isKept && isTurned) {
+        draw(f);
+        return void commit(f, 'Drawing turned.');
+      }
+      swap(f, all, []);
     },
   };
 }
@@ -247,6 +275,7 @@ function startOf(f, ev) {
   if (f.mode === 'split') {
     return splitter(f, ev, { onNote, reach: ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch });
   }
+  if (f.handle.contains(ev.target)) return turn(f, ev);
   if (f.corner.contains(ev.target)) return drag(f, ev, { isSize: true });
   const at = placeOf(f, ev.clientX, ev.clientY);
   const line = lineAt(f.lines, at, (ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch) / f.zoom);
@@ -359,13 +388,14 @@ function press(f, ev) {
   if (ev.key === 'Delete' || ev.key === 'Backspace') return (void erase(f), true);
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   // The screen under this view has shortcuts of one letter, and what they open could not be seen.
-  if (dx === undefined) return ev.key.length === 1;
+  const by = turnKey(ev.key);
+  if (dx === undefined && !by) return ev.key.length === 1;
   if (isBusy(f)) return true;
   // A move is a change of its own, or it would count as a part of the tidying.
   if (f.tidy) return (void Promise.resolve(flush(f)).then(() => press(f, ev)), true);
-  const by = ev.shiftKey ? 10 : 1;
-  swap(f, f.lines, moved(picked(f), dx * by, dy * by));
-  f.isMoved = true;
+  const far = ev.shiftKey ? 10 : 1;
+  swap(f, f.lines, by ? turnNow(f.ctx, picked(f), by, f) : moved(picked(f), dx * far, dy * far));
+  f.isMoved = by ? 'turned' : true;
   clearTimeout(f.resting);
   f.resting = setTimeout(() => void flush(f), REST_MS);
   return true;

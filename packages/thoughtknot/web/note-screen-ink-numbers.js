@@ -2,6 +2,7 @@
 
 import { boxOf } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
+import { angleOf } from './note-turn.js';
 
 const FIELDS = Object.freeze({
   left: 'Left',
@@ -32,7 +33,7 @@ export function numbers(doc, run) {
 /** Fills in how the selected lines are now. A line without width or height has none to change. */
 export function readNumbers(f, lines) {
   const { left, top, right, bottom } = boxOf(lines);
-  const all = { left, top, width: right - left, height: bottom - top, turn: 0, thick: lines[0].width };
+  const all = { left, top, width: right - left, height: bottom - top, turn: angleOf(f, lines), thick: lines[0].width };
   for (const input of f.numbers.querySelectorAll('input')) {
     const key = input.dataset.k.replace('full-n-', '');
     input.value = String(Math.round(all[key] * 10) / 10);

@@ -33,7 +33,7 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Width, colour, strength, line, tip, texture and ends             | Under the words, and a brush that gets thicker when pressed harder                       |
 | As I draw, for new lines on the note                             | As I draw for a line that is added in the full view                                      |
-| Split with a loop or a press, picking several drawings, Join, Line up and magnets | Merging closed shapes                                                 |
+| Split with a loop or a press, picking several drawings, Join, Line up and magnets, Turn and flip | Merging closed shapes |
 | Saved pens, kept on each device                                  | Pens shared by devices, or chosen by a theme                                             |
 | Style for a selected drawing, or for one line in the full view   | Double-click opens the panel too. For now it opens the full view, and Style is one press |
 | The newest drawing is selected when the user presses Stop        | Selected when the pen lifts, joining near lines, Keep apart, and locking                 |
@@ -131,6 +131,19 @@ Keys 1 to 9 choose a pen while drawing.
   view with the other lines. A thin line shows what it lined up with. The pull is 6 pixels on the screen at any zoom.
 - Ctrl or ⌘ does without them for one drag. **Magnets** in the menu of the note turns them off for that note.
 
+## Turn and flip
+
+- A drawing that is selected has a **handle** on a short line under or above its box. Dragging it turns the drawing, with a
+  pull of 4 degrees to each quarter turn. Shift goes in steps of 15, and Ctrl or ⌘ does without the pull.
+- **Line up and turn** has 15 and 90 degrees to each side, the angle as a number, **Upright**, and Flip left to right or top
+  to bottom. The comma and the full stop turn by 15 degrees, and with Shift by one.
+- Several drawings turn and flip as one. **Upright** puts each of them upright round its own middle.
+- The lines themselves turn, round the middle of the smallest circle that holds them, so turning back brings them back to
+  where they were. How far a drawing is turned is stored with it, and goes along to a part that is split off.
+- **A drawing shows turned in every view**, also in Document, because it belongs on what it was drawn over. A line that is
+  picked in the full view turns too, and has no angle of its own.
+- Each is one step of Undo.
+
 ## Keys and icons
 
 | Key     | Does             | Key | Does       |
@@ -139,6 +152,7 @@ Keys 1 to 9 choose a pen while drawing.
 | V       | Select           | T   | Tidy       |
 | E       | Erase            | ⌘G  | Join       |
 | [ and ] | Thinner, thicker | ⇧⌘G | Split      |
+| , and . | Turn left, right |     |            |
 
 - Keys go through the app's one list of shortcuts (#3425), which settles any clash.
 - Icons come from one openly licensed set, Lucide (ISC licence). Each has a name for screen readers.
