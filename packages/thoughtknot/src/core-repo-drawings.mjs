@@ -14,8 +14,10 @@ import { endPlaces } from './core-repo-marks.mjs';
 import { growParts } from './core-repo-ink-parts.mjs';
 import { splitOff, takeIn } from './core-repo-drawing-parts.mjs';
 import { frontsOf, keepFronts } from './core-repo-ink-fronts.mjs';
+import { carryFrames } from './core-repo-ink-frames.mjs';
 import { keepFirsts } from './core-repo-ink-first.mjs';
 import { keepAnchors, keepPens, putOnWords, readKept } from './core-repo-multimedia-ink.mjs';
+import { pointsOf } from '../web/ink-first.js';
 import { penOf } from '../web/ink-pens.js';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -98,7 +100,7 @@ function put(db, joined, ctx, drawing, place) {
   if (on) putOnWords(joined, target, drawing, on, ctx);
 }
 
-function boundsOf(path) {
+export function boundsOf(path) {
   const isPath = Array.isArray(path) && path.length >= 2;
   if (!isPath || !path.every((at) => Array.isArray(at) && at.length >= 2 && at.every(Number.isFinite))) {
     throw new Refusal('schema', 'A line must be a list of two points or more.');
@@ -126,6 +128,20 @@ function beforeOf(line, { path, was, thick = line.width, looks }) {
     throw new Refusal('schema', 'first_path must have as many points as path, with a first_width of more than 0.');
   }
   return { ...line, path_json: boundsOf(was).path_json, width: thick, ...measureOf(looks) };
+}
+
+/** Where the lines were before a change that is for the first frame of a flip-book only, or null for any other change. */
+function poseOf({ pose, lines }) {
+  if (pose !== true) return null;
+  const its = lines.filter(({ path, pose_path: was }) => was !== undefined && path !== undefined);
+  return new Map(
+    its.map(({ id, path, pose_path: was, ref_w: width, ref_h: height }) => {
+      if (!Array.isArray(path) || was?.length !== path.length || !(width > 0 && height > 0)) {
+        throw new Refusal('schema', 'pose_path must have as many points as path, with a ref_w and ref_h.');
+      }
+      return [id, pointsOf({ ...boundsOf(was), ref_w: width, ref_h: height })];
+    }),
+  );
 }
 
 /** Cuts a line, and gives the ids of its new parts. The ids of the lines around it say where the parts can go. */
@@ -171,7 +187,8 @@ function regroup(db, joined, ctx, { from, lines, split, take }) {
  * of its lines. Without it, `anchors` says which items of the note it is on. Everything is saved, or nothing.
  *
  * `split` makes these lines a drawing of their own first, and `rest` has the anchors of what stays. `take` has the other
- * drawings whose lines come into this one first, and then `lines` has those too. `made` has the new parts of each line.
+ * drawings whose lines come into this one first, and then `lines` has those too. `pose` says that this is for the first
+ * frame of a flip-book only. `made` has the new parts of each line.
  */
 export function changeDrawing(repo, body, rawCtx) {
   const { drawing: from, lines, place, anchors, split, take, rest } = body;
@@ -197,6 +214,8 @@ export function changeDrawing(repo, body, rawCtx) {
     const all = db.prepare('SELECT count(*) AS n FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL');
     const { drawing, isMoved } = regroup(db, joined, ctx, { from, lines, split, take });
     if (split && rest !== undefined) keepAnchors(joined, from, rest, ctx);
+    // Unless this is a pose of its own, the later frames go along.
+    const carry = carryFrames(db, joined, drawing, new Set(lines.map(({ id }) => id)), poseOf(body));
     // A line that the screen does not know of would stay behind.
     if ((place || body.whole === true) && all.get(drawing).n !== lines.length) {
       throw new Refusal('conflict', 'This drawing was changed since.');
@@ -215,6 +234,7 @@ export function changeDrawing(repo, body, rawCtx) {
       first,
       first_path: was,
       first_width: thick,
+      pose_path: _pose,
       ...looks
     } of lines) {
       const rev = isMoved(id) ? seen + 1 : seen;
@@ -256,6 +276,7 @@ export function changeDrawing(repo, body, rawCtx) {
     keepFronts(joined, db, drawing, { front: body.front, fronts }, ctx);
     growParts(joined, db, made, ctx);
     keepFirsts(joined, db, drawing, firsts, ctx);
+    carry?.(ctx);
     if (place) put(db, joined, ctx, drawing, place);
     // An older app moves the lines and does not know that they go along with the items, so then they no longer do.
     else if (anchors !== undefined || lines.some(({ path }) => path)) keepAnchors(joined, drawing, anchors ?? [], ctx);

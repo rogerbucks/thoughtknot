@@ -79,6 +79,8 @@ export function save(ctx, body, message, at = '/ink/change') {
   ink.isSaving = true;
   // Undo of a split goes back to the drawing it was split from. A part that is deleted does not.
   if ([body].flat().some(({ lines }) => lines?.every(({ parts }) => parts?.length === 0))) ink.cameFrom = null;
+  // With the frames of a flip-book open, a change of the drawing is one of its first pose.
+  const isPose = Boolean(ink.full?.book) && at === '/ink/change';
   // Several things about a line can be set one after the other.
   const stays = ['ink', 'neat', 'align'].includes(ctx.screen.panels?.current());
   const done = ctx.screen.run(
@@ -86,8 +88,9 @@ export function save(ctx, body, message, at = '/ink/change') {
       try {
         let said;
         for (const one of [body].flat()) {
-          const asked = typeof one === 'function' ? one(said) : one;
-          said = await ctx.userApi()(`${ctx.coreBase()}${at}`, { method: 'POST', body: asked });
+          const { to = at, ...asked } = typeof one === 'function' ? one(said) : one;
+          const sent = isPose ? { ...asked, pose: true } : asked;
+          said = await ctx.userApi()(`${ctx.coreBase()}${to}`, { method: 'POST', body: sent });
           // The part that was split off is the one to go on with. Undo brings back the drawing it came from.
           if (asked.split) Object.assign(ink, { picked: said.drawing, cameFrom: asked.drawing, copy: 0, last: null });
           if (asked.take) Object.assign(ink, { picked: said.drawing, also: [], copy: 0, last: null });
@@ -213,6 +216,7 @@ function bodyOf(ctx, lines, frame) {
     ...{ id: line.id, rev: line.rev, path: pathOf(line), width: wide(line), ref_w: size.width, ref_h: size.height },
     ...(line.first ? { first: line.first } : {}),
     ...(line.was ? { first_path: pathOf(line.was), first_width: wide(line.was) } : {}),
+    ...(line.before ? { pose_path: pathOf(line.before) } : {}),
   }));
   const { drawing, turn } = lines[0];
   return { drawing, lines: changed, place: { ...found.place, ...(turn === undefined ? {} : { turn }) } };
@@ -232,11 +236,11 @@ export function saveLines(ctx, lines, message, frame = null) {
 
 /**
  * Adds a line to the selected drawing. `line` is by its place on the screen, and `lines` are the ones there now. Null
- * when it could not be added.
+ * when it could not be added. `more` is what is asked for after that, in the same step.
  */
-export const addLine = (ctx, line, lines, frame) => {
+export const addLine = (ctx, line, lines, frame, more = []) => {
   const body = upright(frame, () => bodyWith(ctx, line, lines, frame));
-  return body && save(ctx, body, say('lineAdded'), '/ink/annotate');
+  return body && save(ctx, [body, ...more], say('lineAdded'), '/ink/annotate');
 };
 
 function bodyWith(ctx, line, lines, frame) {

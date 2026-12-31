@@ -46,6 +46,7 @@ export function bindPaint(ctx, tl) {
         cues: isShown ? tl.playing() : null,
         parts: tl.data?.parts,
         groups: tl.data?.groups,
+        poses: tl.data?.poses,
         ms: when ?? 0,
         ...ink,
       }),

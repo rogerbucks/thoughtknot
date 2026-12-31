@@ -527,7 +527,7 @@ The storage rules in #3337, section 15, apply. The oldest app that can open the 
 | The first version of a tidied stroke                         | A saved `view_overrides` row for the ink item, with owner `app:drawing`, by stroke id                                           |
 | Tidied or moved strokes                                      | The stroke's own `ink_strokes` row, through `core-repo-drawings.mjs`                                                            |
 | Frame 1                                                      | Ordinary strokes in the drawing                                                                                                 |
-| Later frames                                                 | Ordinary strokes in one more ink item, which has **no** `annotates` link                                                        |
+| Later frames                                                 | A saved `view_overrides` row for the ink item for each frame, with owner `app:drawing` and the name `frame/` and its id         |
 | Photos, text, video and sound                                | The items the note already holds. Nothing about them is copied                                                                  |
 
 This replaces the earlier plan in #3345 of one row per stroke with `stroke_progress`. One row per effect is needed because
@@ -545,9 +545,10 @@ an effect shares its time between strokes, so adding a stroke to a part must not
    `app:timeline` row, because a titled group can't hold part of a drawing. When a group changes from one to the other, its
    new id replaces the old one in its effects and clip, in the same step of Undo. What it looks like and how it plays
    doesn't change.
-4. **Later frames in an older app.** An older app draws ink only through its `annotates` link. Without one, later frames
-   don't show there, and frame 1 does. So the vault doesn't need to refuse older apps. Deleting the drawing takes its
-   frames with it, and emptying the bin clears them.
+4. **Later frames are not ink of their own.** The first plan was one more ink item without an `annotates` link. A row beside
+   the drawing does more with less: deleting the drawing, Undo, copies and emptying the bin take the frames along without a
+   rule of their own, and lists, search and AI tools never see them. An older app shows frame 1 and leaves the rest alone.
+   So the vault doesn't need to refuse older apps. Only the user can change these rows.
 5. **The first version of a stroke** is not put in the ink item's `properties_json`, because that text is indexed for search and
    thousands of numbers would fill it.
 6. **Colours.** Strokes keep their hex colour, as now. When a drawing's colours follow the theme, a hex that is one of the
@@ -556,7 +557,8 @@ an effect shares its time between strokes, so adding a stroke to a part must not
 7. **Older ink.** Each stroke drawn on a note before drawings were joined up is an ink item of its own. Such strokes can be
    picked together as a part. Sketches in a quick note need ids for their strokes first (#3345).
 8. **A stroke that is deleted.** It leaves its parts, frames, fills and order. Its effects stay while the part has any strokes,
-   and Undo brings it all back. When its middle is rubbed out, the new pieces join the same parts and frames.
+   and Undo brings it all back. When its middle is rubbed out, the new pieces join the same parts. With frames, that is for
+   the frame on the paper only, because each pose is drawn by itself.
 
 ### What the code does today
 
@@ -638,6 +640,16 @@ strokes and My order came after that. Several in one bar came last.
   What joins or leaves the group goes along at the same moment. Taking the group apart plays the inside once.
   The clip can be dragged. Its speed, rounds and pause are in the panel. Not built yet: dragging the end of a clip, the
   second speed of Loop, and folding the rows of a group away. The Safari and Firefox engines have not been tried.
+- **Frames** (`web/ink-frames.js`, `web/note-ink-frames.js`, `src/core-repo-frames.mjs`) are made in the full view of a drawing.
+  A part has `frames`, the ids of its later frames in order. A line of a frame has its place, width, colour and pen, and
+  `limb`: the id of the same line in the first frame that has it. Every change goes through `POST /ink/frames`, as one step of
+  Undo. With the frames open, a change of frame 1 is for that pose only. On the note, moving or restyling the whole drawing
+  takes the later frames along, and moving one line of it does not. All the lines of a flip-book stay in one drawing, so
+  Split needs all or none of them, and Tidy and Split wait until its frames are closed.
+  Dragging near an end moves that end. **Whole line**, **Its start** and **Its end** do the same for the arrow keys.
+- **Flip** is `kind: 'flip'` with `way`, `back`, `speed` and `smooth`, and is called **Play the frames** on the screen. It is
+  there only for a drawing with frames, on all of the flip-book, and then Change shape is not. `duration_ms` is one round.
+  A flip that is about to start again goes on smoothly from its last pose to its first. Joints are not built yet.
 - The timeline calls a drawing "Drawing", with a number when the note shows several.
 
 ### Prove these first

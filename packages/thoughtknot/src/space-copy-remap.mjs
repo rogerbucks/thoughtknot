@@ -1,6 +1,7 @@
 // The rows of copied notes as they are written in the other workspace (#3553, step 8): ids that are free there, links that
 // lead to the copies, and plain words where a link led to a note that stays.
 import crypto from 'node:crypto';
+import { DRAWING_OWNER } from './core-constraints.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { isPlainObject } from './schema.mjs';
 import { withKeysThere, withoutChoices } from './space-copy-fields.mjs';
@@ -304,6 +305,8 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
     ...view,
     ...first,
     id: ids.get(view.id),
+    // The first version of a tidied line has the id of that line as its name.
+    name: view.owner_id === DRAWING_OWNER ? (ids.get(view.name) ?? view.name) : view.name,
     target_container_id: ids.get(view.target_container_id),
     deltas_json: json(view.deltas_json, undefined, (value) => withoutChoices(value, fields.unusedChoices) ?? {}),
     updated_at: now,
