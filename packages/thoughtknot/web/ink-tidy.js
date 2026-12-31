@@ -69,9 +69,10 @@ function cornersOf(points, slack) {
   return [...cornersOf(points.slice(0, at + 1), slack).slice(0, -1), ...cornersOf(points.slice(at), slack)];
 }
 
-/** Sides that are nearly level or upright become so. */
-function levelled(corners) {
+/** Sides that are nearly level or upright become so. The ends of a shape that is closed are one corner, and stay that. */
+function levelled(corners, isShut = false) {
   const out = corners.map(([x, y]) => [x, y]);
+  if (isShut) out[0] = out[out.length - 1] = [0, 1].map((n) => (corners[0][n] + corners.at(-1)[n]) / 2);
   for (let i = 1; i < out.length; i++) {
     const [a, b] = [out[i - 1], out[i]];
     const way = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]));
@@ -140,7 +141,7 @@ function straighten(points) {
   const corners = isClosed(points)
     ? [...cornersOf(points.slice(0, far + 1), slack).slice(0, -1), ...cornersOf(points.slice(far), slack)]
     : cornersOf(points, slack);
-  return corners.length > SIDES + 1 ? points : onto(points, levelled(corners));
+  return corners.length > SIDES + 1 ? points : onto(points, levelled(corners, isClosed(points, NO_GAP)));
 }
 
 const turnOf = (points) =>

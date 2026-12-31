@@ -86,6 +86,14 @@ test('only a path can be tidied, and the first versions are in no list of views 
   assert.doesNotMatch(fx.repo.getNode(fx.ink.id).properties_json ?? '', /tidied|first/);
 });
 
+test('a tidied drawing that comes back from the bin has its first versions', async (t) => {
+  const fx = await open(t);
+  await fx.change(0, { path: NEAT, first: 'keep' });
+  fx.repo.softDeleteNode(fx.ink.id, { actorKind: 'human' });
+  await fx.post('/bin/put-back', { id: fx.ink.id });
+  assert.deepEqual((await fx.now()).points, px(ROUGH));
+});
+
 test('emptying the bin takes the first versions too', async (t) => {
   const fx = await open(t);
   await fx.change(0, { path: NEAT, first: 'keep' });

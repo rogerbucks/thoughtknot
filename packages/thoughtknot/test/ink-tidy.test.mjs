@@ -84,6 +84,19 @@ test('pens of 3, 5 and 7 all become 5, and halfway there at half', () => {
   assert.deepEqual([widths(1), widths(0.5)], [[5, 5, 5], [4, 5, 6]]); // prettier-ignore
 });
 
+test('Straighten keeps the ends of a closed shape together', () => {
+  const box = (gap) => along([[0, 0], [200, 9], [193, 118], [-6, 108], [gap, gap]]); // prettier-ignore
+  for (const gap of [0, 1]) {
+    for (const amount of [0.9, 1]) {
+      const rough = line('a', box(gap));
+      const [was, now] = [rough, tidy('straighten', [rough], { amount })[0]].map(({ points }) =>
+        Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]),
+      );
+      assert.ok(now <= was * (1 - amount) + 1e-6, `${was} became ${now}`);
+    }
+  }
+});
+
 test('Straighten makes nearly level sides level, and leaves a curl alone', () => {
   const [{ points }] = tidy('straighten', [HOUSE[2]], { amount: 1 });
   assert.ok(span(points, 1) < 0.01);

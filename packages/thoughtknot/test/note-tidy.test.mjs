@@ -141,3 +141,18 @@ test('the panel goes when the full view closes, and My drawing says when it coul
   fx.full().close();
   assert.equal(ctx.screen.panels.current(), null);
 });
+
+test('a first version of a line that an older app rubbed a part out of is not offered', async (t) => {
+  const fx = await open(t);
+  await fx.tap('neat-straighten');
+  await fx.tap('neat-keep');
+  const [{ stroke_id: id, rev }] = await fx.lines();
+  const patch = { path_json: '[[0,0.04],[0.5,0.04],[0.6,0.05]]' };
+  await fx.api(`${HERE}/ink-strokes/${id}`, { method: 'PATCH', body: { expected_rev: rev, patch } });
+  await fx.ws.load();
+  await rest();
+  await fx.tap('neat-back');
+  const [cut, whole] = (await fx.lines()).map((one) => JSON.parse(one.path_json).length);
+  assert.deepEqual([cut, whole], [3, 21]);
+  assert.equal((await fx.wobble())[1], 2, 'the other line does come back');
+});

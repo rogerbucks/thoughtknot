@@ -45,10 +45,16 @@ const AT_ONCE = 1000;
 const SEVERAL = ['lineUp', 'evenPen'];
 const again = (f) => f.ctx.screen.panels.current() === PANEL && fillTidy(f.ctx);
 
+/** The first version of a line. One from before a part was rubbed out in an older app is not of this line any more. */
+function keptOf(f, line) {
+  const kept = f.firsts?.get(line.id);
+  return kept?.tidied.points.length === line.points.length ? kept : undefined;
+}
+
 /** The line as it was first drawn, where it is now. Undefined for one that was never tidied. */
 function firstOf(f, line) {
   const was = f.tidy?.all.find(({ id }) => id === line.id) ?? line;
-  const kept = f.firsts?.get(line.id);
+  const kept = keptOf(f, was);
   if (kept) return { ...was, ...firstNow(kept, was) };
   return was === line ? undefined : was;
 }
@@ -102,7 +108,7 @@ async function goBack(f) {
   if (f.ctx.local.ink.isSaving) return;
   if (!(await f.readFirst())) return void f.ctx.setStatus(say('noBack'));
   const back = picked(f).flatMap((line) => {
-    const kept = f.firsts.get(line.id);
+    const kept = keptOf(f, line);
     return kept ? [{ ...line, ...firstNow(kept, line), first: 'back' }] : [];
   });
   if (back.length > 0) {
