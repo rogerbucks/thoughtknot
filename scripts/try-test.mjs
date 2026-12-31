@@ -134,7 +134,7 @@ export async function stopTest(testHome) {
 }
 
 /** Starts the version, and waits until its own page answers. */
-async function start(versionDir, testHome, port) {
+export async function start(versionDir, testHome, port) {
   const log = path.join(testHome, 'server.log');
   const out = fs.openSync(log, 'w', 0o600);
   const child = spawn(process.execPath, [SERVE, versionDir, testHome, String(port)], {

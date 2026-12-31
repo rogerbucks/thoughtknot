@@ -74,6 +74,10 @@ function searchLists(id, args, { store, startFeedRefresh: start }) {
 function runAction(id, args, ctx) {
   const { store } = ctx;
   if (args.action === 'refresh') {
+    // This also turns the lists on, so they are fetched again every few hours from then on.
+    if (!ctx.isAppWindow) {
+      throw new Refusal('forbidden', 'A person starts the download in ThoughtKnot, under References, Security list.');
+    }
     queueFeeds(store);
     (ctx.startFeedRefresh || startFeedRefresh)(store.coordinator.vaultRoot);
     return okRes(id, 'The download has started.', { lists: describeFeeds(store) });

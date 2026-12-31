@@ -1,5 +1,5 @@
 // App-only MCP write tool handlers (save, restore, delete) for Tier 2 research (#3213).
-import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
+import { Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertValidTargetParent, upsertAutoItemPlacement } from './placement-auto.mjs';
 import { assertLiveMissionWrite, readLiveOrLocalGet } from './sqlcipher-adapter.mjs';
 import { APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
@@ -12,6 +12,22 @@ const okRes = (id, text, structuredContent) => ({
 
 function resolveWriteActor(ctx) {
   return ctx.actorKind === 'human' ? 'human' : 'ai';
+}
+
+/** Without the window's pass, these tools were called by an assistant, so what they save is an assistant's. */
+const sourceOf = (ctx) => (ctx.isAppWindow ? 'mcp_app' : 'ai');
+
+const labelOf = (record) =>
+  [record?.trust_status, record?.status].find((label) => TRUST_LABELS.includes(label)) ?? 'not checked';
+
+/** Only the user says how far something can be trusted. An assistant may send back the label that is there. */
+function assertLabelsFrom(before, record) {
+  const had = labelOf(before);
+  for (const label of [record.trust_status, record.status]) {
+    if (TRUST_LABELS.includes(label) && label !== 'not checked' && label !== had) {
+      throw new Refusal('trust', `Only the user can mark something "${label}".`);
+    }
+  }
 }
 
 async function handleAppSaveTool(id, args, ctx) {
@@ -29,6 +45,7 @@ async function handleAppSaveTool(id, args, ctx) {
   if (incomingOfficial && !alreadyOfficial) {
     throw new Refusal('trust', 'Confirm official records in the local ThoughtKnot host bar (127.0.0.1:8787).');
   }
+  if (!ctx.isAppWindow) assertLabelsFrom(before, rec);
   if (LIVE_MISSION_STORES.includes(col)) assertLiveMissionWrite(col, sqlcipherAdapter, ctx.sqlcipherConfigured);
   if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
     const { id: recId, etag: recEtag, store: _st, rev: _rev, ...patchBody } = rec;
@@ -69,7 +86,7 @@ async function handleAppSaveTool(id, args, ctx) {
   if (explicitParentId)
     assertValidTargetParent(store, { zone: ZONE, parentId: explicitParentId, childId: String(rec.id) });
   else if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
-  store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: 'mcp_app' });
+  store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: sourceOf(ctx) });
   if (col === 'items' && (rec.topic || explicitParentId)) {
     upsertAutoItemPlacement(store, {
       zone: ZONE,
@@ -79,7 +96,7 @@ async function handleAppSaveTool(id, args, ctx) {
       x: rec.x,
       y: rec.y,
       orderIdx: args.order_idx ?? rec.order_idx,
-      source: 'mcp_app',
+      source: sourceOf(ctx),
       ensureStarterTopic,
     });
   }
@@ -109,9 +126,10 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
         ? await readLiveOrLocalGet(ctx, ZONE, ver.collection, ver.recordId)
         : store.get(ZONE, ver.collection, ver.recordId);
     const restored = { ...ver.before, rev: Math.max(Number(current?.rev || 0), Number(ver.before.rev || 0)) + 1 };
-    if (restored.trust_status === 'official' || restored.status === 'official') {
+    const label = labelOf(restored);
+    if (label === 'official' || (!ctx.isAppWindow && label !== labelOf(current))) {
       restored.trust_status = 'not checked';
-      if (restored.status === 'official') restored.status = 'not checked';
+      if (TRUST_LABELS.includes(restored.status)) restored.status = 'not checked';
       delete restored.verifiedAt;
       delete restored.verified_at;
     }
@@ -158,7 +176,13 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
         await collectSnapshot(after.topic || null),
       );
     }
-    store.save({ zone: ZONE, collection: ver.collection, id: ver.recordId, record: restored, source: 'mcp_app' });
+    store.save({
+      zone: ZONE,
+      collection: ver.collection,
+      id: ver.recordId,
+      record: restored,
+      source: sourceOf(ctx),
+    });
     recordJournal({
       collection: ver.collection,
       recordId: ver.recordId,
@@ -203,7 +227,7 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
       return okRes(id, `Deleted ${col}/${delId} from encrypted SQLCipher.`, await collectSnapshot());
     }
     const before = store.get(ZONE, col, String(args.id || ''));
-    store.delete(ZONE, col, String(args.id || ''));
+    store.delete(ZONE, col, String(args.id || ''), { actorKind: ctx.isAppWindow ? 'human' : 'ai' });
     // A link or a place is not in the bin, and the older file-based store has none, so the last version is kept here.
     if (before && (!store.isSqliteBacked || ['relations', 'placements'].includes(col)))
       recordJournal({
