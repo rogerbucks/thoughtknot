@@ -1,5 +1,6 @@
 // The history of the settings that one device keeps for itself (#3509).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { createDeviceHistory, deviceHistory } from '../web/device-history.js';
 import { openHistory } from '../web/note-history.js';
@@ -76,6 +77,38 @@ test('an old setting is put back as a change of its own, but not over a later on
   assert.equal(page.prefs.getPrefs().textSize, undefined, 'the usual size, also when that changes later');
   assert.equal(history.putBack(history.list()[0].step), true, 'and that can be put back too');
   assert.equal(page.prefs.getPrefs().textSize, 1.3);
+});
+
+test('a change made in another tab can be put back here, and what else that tab changed stays', () => {
+  const { page, history } = open();
+  const other = makePage();
+  other.kept = page.kept;
+  const there = createDeviceHistory({ ...other.given, storage: () => page.storage });
+  there.watch();
+  other.set('textSize', 1.3);
+  other.set('corners', 'round');
+  page.storage.setItem('tk-studio:ui-prefs', JSON.stringify(other.prefs.getPrefs()));
+  const [, size] = history.list();
+  assert.equal(history.putBack(size.step), true);
+  const now = page.prefs.getPrefs();
+  assert.deepEqual([now.textSize, now.corners], [undefined, 'round']);
+  assert.equal(history.list().length, 3);
+  assert.deepEqual(said(history.list()[0]), [['Text size', '130%', 'The usual']]);
+});
+
+test('the page follows its settings before any note is read, also when it makes them late', (t) => {
+  const page = makePage();
+  const was = globalThis.window;
+  t.after(() => (globalThis.window = was));
+  globalThis.window = { localStorage: page.storage };
+  const own = createDeviceHistory();
+  own.watch();
+  globalThis.window.__TK_UI_PREFS__ = page.prefs;
+  own.watch();
+  page.set('textSize', 1.3);
+  assert.equal(own.list().length, 1);
+  const app = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
+  assert.match(app, /\nbindSettingsScreen\(.*\);\nkeeping\.look\.watch\(\);/, 'right after the settings are made');
 });
 
 test('it keeps the newest 200, and a window or a list that keeps nothing does no harm', () => {

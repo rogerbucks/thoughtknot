@@ -48,6 +48,8 @@ const say = wordsFor('deviceHistory', {
 });
 
 const KEY = 'tk-studio:device-history';
+/** Where web/ui-access.js keeps the settings themselves. */
+const PREFS_KEY = 'tk-studio:ui-prefs';
 const MOST = 200;
 /** One press can change several settings, and a size is often pressed a few times. Each of these is one change. */
 const [ONE_PRESS_MS, SAME_SETTING_MS] = [1500, 60_000];
@@ -165,11 +167,21 @@ export function createDeviceHistory({
       own = [...both.values()].filter((one) => one.was !== one.now);
     }
     if (own.length > 0) {
-      const id = globalThis.crypto.randomUUID();
+      // A page that is not on a secure address has no `randomUUID`.
+      const id = `${now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
       all.push({ id, at: new Date(now()).toISOString(), changes: own, ...(isBack && { isBack }) });
     }
     write(all);
   }
+
+  /** The settings as another tab left them, when this one has older ones. */
+  const newest = () => {
+    try {
+      return { ...prefs().getPrefs(), ...JSON.parse(storage()?.getItem(PREFS_KEY) ?? '{}') };
+    } catch {
+      return prefs().getPrefs();
+    }
+  };
 
   return {
     /** Safe to call again. The page can make its display settings after this one is made. */
@@ -188,11 +200,17 @@ export function createDeviceHistory({
     /** Puts the settings of one change back. False when one of them was changed again since, or it is not there now. */
     putBack(step) {
       const one = read().find(({ id }) => `device/${id}` === step);
-      const here = prefs()?.getPrefs?.();
-      if (!one || !here || one.changes.some(({ key, now }) => valueOf(here, key) !== now)) return false;
+      if (!one || !prefs()?.usePrefs) return false;
+      const here = newest();
+      if (one.changes.some(({ key, now }) => valueOf(here, key) !== now)) return false;
       isBack = true;
+      // What another tab changed is in the history already.
+      last = here;
       try {
-        prefs().usePrefs(Object.fromEntries(one.changes.map(({ key, was }) => [key, was ?? undefined])));
+        prefs().usePrefs({
+          ...here,
+          ...Object.fromEntries(one.changes.map(({ key, was }) => [key, was ?? undefined])),
+        });
       } finally {
         isBack = false;
       }
