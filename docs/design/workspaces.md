@@ -103,12 +103,10 @@ The rules that the rest depends on.
 
 They are unlocked in one workspace at a time. The app has one queue for this:
 
-1. Check the passphrase for B. If it is wrong, nothing else happens.
-2. The unlock box has said: "This locks private notes in Personal". Windows on A save, and confirm it.
-3. Lock A, then open B. If A doesn't confirm in time, B stays locked and the app says why.
-
-The server's part is built: the check, and locking the others before it opens. Asking the windows on A to save comes with the
-screens (step 6). Until then, what is typed there and not saved may be lost when A locks.
+1. The windows on A are asked to save, or to keep what is typed locked in the browser until A opens again, and say when they have (`src/space-save-first.mjs`). Nothing is locked yet.
+2. If one doesn't answer within three seconds, B stays locked and the app says why. Pressing the button again goes on without it.
+3. Check the passphrase for B. If it is wrong, A stays open.
+4. Lock A, then open B. The windows on A say that their private notes are closed.
 
 Signing out, sleep and stopping the app lock every workspace. Only that, the automatic lock and the user do so.
 

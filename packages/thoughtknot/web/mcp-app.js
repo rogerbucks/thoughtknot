@@ -3434,6 +3434,11 @@
           el.hostVaultTitle.textContent = isInit ? 'Unlock Private Vault' : 'Initialise Private Vault';
         if (el.hostVaultSubmit) el.hostVaultSubmit.textContent = isInit ? 'Unlock' : 'Initialise';
         if (el.hostVaultDialog && !el.hostVaultDialog.open) el.hostVaultDialog.showModal();
+        void window.__TK_STAGE2_MODULES__?.['./private-one-open.js']?.sayWhatLocks({
+          doc: document,
+          title: el.hostVaultTitle,
+          api: window.__tkHostApi,
+        });
       };
     }
     if (el.hostVaultCancel && el.hostVaultDialog) {

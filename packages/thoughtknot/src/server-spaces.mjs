@@ -17,7 +17,7 @@ const NEW_SPACE_ROUTE =
 
 /** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
 const NEW_SPACE_PRIVATE_ROUTE =
-  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
+  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock|saved)$)/;
 
 /** The two pages, and the other ways to write their addresses. */
 const PAGES = Object.freeze({ '/': '/', '/index.html': '/', '/app': '/app', '/app/': '/app' });
@@ -62,13 +62,15 @@ export async function routeInSpace(ctx, space, route) {
   }
   const { code } = space;
   if (pathname !== '/api/status' && !SPACE_ROUTE.test(pathname)) throw new Refusal('not_found', 'Unknown API route.');
-  const answer = (parts, entry) => {
+  const answer = async (parts, entry) => {
     const isFirst = code === spaces.firstCode;
     const isBuilt =
       NEW_SPACE_ROUTE.test(pathname) || (entry.holds.includes('private') && NEW_SPACE_PRIVATE_ROUTE.test(pathname));
     if (!isFirst && !isBuilt) {
       throw new Refusal('unavailable', 'This does not work in a new workspace yet.');
     }
+    if (await spaces.saveFirst.hears(ctx, parts)) return undefined;
+    await spaces.saveFirst.before(ctx, parts);
     return route({
       ...ctx,
       ...parts,

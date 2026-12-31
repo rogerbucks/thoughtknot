@@ -637,6 +637,41 @@ test('private notes are open in one workspace at a time, and a wrong passphrase 
   assert.equal(on.spaces.open.size, 0, 'signing out locks every workspace');
 });
 
+test('windows with open private notes save first, and one that does not answer is named once', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  const b = await withPrivate(on, 'Other', 'mangobravo');
+  assert.deepEqual(on.spaces.openPrivateCodes(), [b.code]);
+  const seen = await on.listen(b.code);
+  const saved = (page, id, by) => page.at('/api/host/vault/saved', { method: 'POST', body: { id, by } });
+  const idNow = async (from = 0) => {
+    const found = () => /"save-now","id":"([^"]+)"/.exec(seen.text.slice(from))?.[1];
+    await until(found, 'the window was not asked');
+    return found();
+  };
+  let isDone = false;
+  const opening = a.unlock().finally(() => (isDone = true));
+  const id = await idNow();
+  assert.equal((await b.read()).status, 200, 'it is still open meanwhile');
+  await saved(a, id, 'window');
+  assert.equal(isDone, false, 'another workspace can not say it');
+  await saved(b, id, 'window');
+  assert.equal((await opening).status, 200);
+  assert.equal((await b.read()).status, 403);
+
+  // This one does not answer.
+  const other = await on.listen(a.code);
+  on.spaces.saveFirst.waitMs = 50;
+  const refused = await b.unlock();
+  assert.equal(refused.status, 409);
+  assert.match(refused.json.error, /press the button again/);
+  assert.doesNotMatch(refused.text, /Mine/);
+  assert.equal((await a.read()).status, 200);
+  assert.ok(other.text.includes('save-now'));
+  assert.equal((await b.unlock()).status, 200);
+  assert.equal((await a.read()).status, 403);
+});
+
 test('a workspace opens its private notes with the recovery key, also without its key file', async (t) => {
   const on = await start(t);
   const a = await withPrivate(on, 'Mine', 'mangoalpha');

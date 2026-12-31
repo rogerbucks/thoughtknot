@@ -24,7 +24,7 @@ function backupOf(notes, { code, first }) {
   return { at, goodAt, ok, missingFiles, unsealedFiles };
 }
 
-const viewOf = (entry, names, notes, asks, isOther) => ({
+const viewOf = (entry, { names, notes, asks, openCodes }, isOther) => ({
   code: entry.code,
   // One that can't be read is null, and the screen says so.
   name: names.get(entry.code) ?? null,
@@ -36,6 +36,7 @@ const viewOf = (entry, names, notes, asks, isOther) => ({
   backup: backupOf(notes, entry),
   // Its key is wrapped by an app key that this Mac doesn't have.
   needsKey: isOther,
+  isPrivateOpen: openCodes.includes(entry.code),
   asks: asks.filter(({ code }) => code === entry.code).length,
 });
 
@@ -46,7 +47,7 @@ function hasOtherKey(app, list, entry) {
 }
 
 /** All workspaces, for the signed-in user. */
-export function listForScreen({ app, list }) {
+export function listForScreen({ app, list, openCodes = [] }) {
   const appKey = requireAppKey(app.keyStore, list.appKeyId);
   try {
     const names = readSpaceNames(list, appKey);
@@ -55,7 +56,9 @@ export function listForScreen({ app, list }) {
     return {
       isOn: true,
       isKeySaved: isKeySaved(app, list),
-      spaces: list.spaces.map((entry) => viewOf(entry, names, notes, asks, hasOtherKey(app, list, entry))),
+      spaces: list.spaces.map((entry) =>
+        viewOf(entry, { names, notes, asks, openCodes }, hasOtherKey(app, list, entry)),
+      ),
       looks: { colours: COLOURS, symbols: SYMBOLS },
     };
   } finally {
@@ -99,7 +102,10 @@ export async function handleSpaceScreens(ctx) {
   }
   const { app } = spaces;
   const answer = (status = 200, more = {}) =>
-    sendJson(res, status, { ...listForScreen({ app, list: spaces.list() }), ...more });
+    sendJson(res, status, {
+      ...listForScreen({ app, list: spaces.list(), openCodes: spaces.openPrivateCodes() }),
+      ...more,
+    });
   if (await handleMend(ctx, answer)) return true;
   const fault = faultOf(spaces);
   if (fault) {

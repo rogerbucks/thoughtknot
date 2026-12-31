@@ -30,6 +30,8 @@ import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
+import { sayWhatLocks } from './private-one-open.js';
+import { createSaveNow } from './save-now.js';
 import { createRecover } from './private-recover.js';
 import { isNote, recordWords, showAsPage } from './record-page.js';
 import { spaceTag } from './space-name.js';
@@ -343,6 +345,7 @@ function connectEvents() {
     } catch {
       return;
     }
+    if (evt?.type === 'save-now') return void saveNow(evt).catch(() => {});
     refreshStatus().catch(() => {});
     if (evt && (evt.type === 'save' || evt.type === 'delete') && evt.zone === state.zone && !state.activeStroke) {
       loadTopicData().catch(() => {});
@@ -2056,6 +2059,7 @@ el.btnVaultLock.onclick = async () => {
   el.vaultTitle.textContent = state.privateStatus.initialised ? 'Unlock Private Vault' : 'Initialise Private Vault';
   el.vaultSubmit.textContent = state.privateStatus.initialised ? 'Unlock' : 'Initialise';
   el.vaultDialog.showModal();
+  void sayWhatLocks({ doc: document, title: el.vaultTitle, api });
 };
 
 el.vaultPass.addEventListener('input', () => setVaultError(''));
@@ -2693,6 +2697,15 @@ keeping = createPageKeeping({
   getZone: () => state.zone,
   ping: () => request(`/api/core/${state.zone}/tags?limit=1`),
   tell: setStatus,
+});
+const saveNow = createSaveNow({
+  doc: document,
+  saving: keeping.saving,
+  finish: async () => {
+    await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
+    await changes.allSent();
+  },
+  tell: (body) => request('/api/host/vault/saved', { method: 'POST', body }),
 });
 document.getElementById('save-sign-slot')?.append(keeping.makeSign());
 keeping.forms.onReopen((name) => {
