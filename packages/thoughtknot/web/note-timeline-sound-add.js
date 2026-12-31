@@ -7,7 +7,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { buildCapturePlan } from './uxin-capture-and-tabs.js';
 import { clock } from './note-timeline-fx.js';
 import { region } from './region.js';
-import { unsent } from './unsent-files.js';
+import { oncePerPress, pressToThrow, sureWords, unsent } from './unsent-files.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('timeline-record', {
@@ -30,6 +30,8 @@ const MOST_MS = 60 * 60_000;
 const MOST_BYTES = 45 * 1024 * 1024;
 /** How often a recording for Private asks for something there, so that it doesn't lock while the user speaks. */
 const AWAKE_MS = 15_000;
+/** How long the button that throws a recording away asks if that is meant. */
+const ASKS_MS = 6000;
 
 /** Some regions write a date with slashes, and the name of a file begins after its last one. */
 export const voiceName = (date) => say('name', { when: region().moment(date) }).replace(/[\\/]/g, '-');
@@ -81,15 +83,39 @@ function showBar({ doc, hostEl }, tl) {
     text: lasts(recording),
     run: recording.keep,
   });
-  const drop = barButton(doc, {
-    key: 'tl-recording-drop',
-    label: say('cancel'),
-    iconName: 'bin',
-    run: recording.cancel,
-  });
-  bar.append(mk(doc, 'span', 'tk-tl-recording-dot'), keep, drop);
+  /** It is nowhere else, so one press by accident doesn't lose it. */
+  const asked = { isSure: 0 };
+  let drop = null;
+  const drawDrop = () => {
+    const hadFocus = drop && doc.activeElement === drop;
+    const next = barButton(doc, {
+      key: 'tl-recording-drop',
+      label: asked.isSure ? sureWords() : say('cancel'),
+      ...(asked.isSure ? { text: sureWords() } : { iconName: 'bin' }),
+    });
+    next.onclick = (ev) => {
+      const means = pressToThrow(asked, ev);
+      if (means === 'throw') recording.cancel();
+      if (means === 'ask') drawDrop();
+    };
+    oncePerPress(next);
+    if (drop) drop.replaceWith(next);
+    drop = next;
+    if (hadFocus) next.focus();
+    return next;
+  };
+  bar.append(mk(doc, 'span', 'tk-tl-recording-dot'), keep, drawDrop());
   hostEl.append(bar);
-  return { remove: () => bar.remove(), said: keep.querySelector?.('.tk-nb-text') };
+  return {
+    remove: () => bar.remove(),
+    said: keep.querySelector?.('.tk-nb-text'),
+    /** The user didn't mean it, and goes on. */
+    calm() {
+      if (!asked.isSure || Date.now() - asked.isSure < ASKS_MS) return;
+      asked.isSure = 0;
+      drawDrop();
+    },
+  };
 }
 
 /** Records from the microphone until the user stops it. `tl.recording` is there for as long as it runs. */
@@ -140,6 +166,7 @@ export async function recordVoice(ctx, tl, add) {
     const isMuch = Date.now() - from > MOST_MS || size > MOST_BYTES;
     // The microphone is never on where nothing on the screen says so.
     if (isMuch || isAway(ctx.hostEl)) return tl.recording.keep();
+    bar.calm();
     const b = ctx.screen.body.sounds.querySelector?.('[data-k="tl-sound-record"] .tk-nm-label');
     for (const el of [b, bar.said]) if (el) el.textContent = lasts(tl.recording);
   }, 1000);

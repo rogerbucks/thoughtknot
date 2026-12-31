@@ -261,7 +261,16 @@ test('a voice is recorded into the note where it was started, and a refused micr
   const added = [];
   await recordVoice(mine, tl, (node) => added.push(node));
   assert.ok(tl.recording);
-  tl.recording.cancel();
+  const bin = () => fx.byKey('tl-recording-drop');
+  assert.equal(bin().getAttribute('aria-label'), 'Stop without keeping it');
+  bin().onclick({ detail: 1 });
+  // The second click of a double-click, and a key that is held down, are the same press.
+  bin().onclick({ detail: 2 });
+  assert.ok(tl.recording, 'one press by accident loses nothing');
+  assert.equal(bin().getAttribute('aria-label'), 'Yes, throw it away');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
+  bin().onclick({ detail: 1 });
+  t.mock.timers.reset();
   await until(() => said.some((words) => /Nothing was kept/.test(words)));
   assert.equal(tl.recording, null);
   assert.equal(tracks[0].isStopped, true, 'the microphone is off');

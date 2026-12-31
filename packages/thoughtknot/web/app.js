@@ -15,7 +15,7 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
-import { unsent } from './unsent-files.js';
+import { coverPage, unsent } from './unsent-files.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -215,6 +215,12 @@ function pushHistory(entry) {
 const changes = changesOnTheirWay();
 /** How long locking or signing out waits for a recording to be stored. After that it stays in the page, to send again. */
 const STORE_FIRST_MS = 20_000;
+/** What is private goes out of sight at the press, however long storing takes. Gives what shows the page again. */
+function coverPrivate(why) {
+  if (state.zone !== 'private') return () => {};
+  unsent.privateIs(false);
+  return coverPage(document, why);
+}
 const isAtWork = watchWork({
   doc: document,
   panel: el.inspectorBody,
@@ -1982,6 +1988,7 @@ if (el.authPasskeyBtn) {
 
 el.btnAuth.onclick = async () => {
   if (state.authenticated) {
+    const uncover = coverPrivate('signOut');
     await unsent.finish(STORE_FIRST_MS);
     await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
@@ -1992,6 +1999,7 @@ el.btnAuth.onclick = async () => {
     unsent.privateIs(false);
     setStatus('Signed out.');
     privateNotes.ended();
+    uncover();
     void window.__TK_REMINDERS__?.refresh();
     return;
   }
@@ -2029,12 +2037,21 @@ el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     // What was recorded or typed just before the press is saved first.
     setStatus('Locking Private...');
-    await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
-    await changes.allSent();
-    await api('/api/host/vault/lock', { method: 'POST' });
-    keeping?.forget('private');
-    setStatus('Private vault locked (key and in-memory search index cleared).');
-    await loadZone();
+    const uncover = coverPrivate('lock');
+    try {
+      await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
+      await changes.allSent();
+      await api('/api/host/vault/lock', { method: 'POST' });
+      keeping?.forget('private');
+      setStatus('Private vault locked (key and in-memory search index cleared).');
+      await loadZone();
+    } catch (err) {
+      // It is still open, and the page says so.
+      await refreshStatus().catch(() => {});
+      return void setStatus(err.message);
+    } finally {
+      uncover();
+    }
     // Its reminders go from the screen with it.
     void window.__TK_REMINDERS__?.refresh();
     return;

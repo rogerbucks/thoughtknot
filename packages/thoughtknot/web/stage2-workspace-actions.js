@@ -254,7 +254,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,
     fileUrl: (node) => fileUrl(ctx, node),
-    onDropCapture: (plan) => capture(ctx, plan),
+    onDropCapture: (plan, more) => capture(ctx, plan, undefined, more),
     onTearOffTab: async (plan) => {
       if (String(plan.placementId || '').startsWith('virtual-root-')) return;
       await ctx.asStep(() =>

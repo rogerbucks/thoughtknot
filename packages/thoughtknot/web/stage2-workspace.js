@@ -347,7 +347,7 @@ export function createStage2Workspace({
     },
   });
   ctx.quickLook.bindHost(ui.treeHost);
-  acceptDrops(ctx, (plan) => capture(ctx, plan));
+  acceptDrops(ctx, (plan, more) => capture(ctx, plan, undefined, more));
   bindPeekAllKeyboard({
     isActive: () => isFocusFilterActive(local.focusFilter),
     onPeekChange: (peeking) => {
