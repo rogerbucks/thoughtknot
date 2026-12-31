@@ -7,6 +7,7 @@ import Database from 'better-sqlite3-multiple-ciphers';
 import { guardBaselines, settleBaselines } from './baseline-guard.mjs';
 import { deriveSubkeys, parseHexKey } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
+import { checkBeforeSave } from './space-recheck.mjs';
 import {
   applyMigrations,
   assertKnownSchemaVersion,
@@ -177,6 +178,7 @@ export class StudioSqliteDb {
 
   /** Runs a mutating callback inside BEGIN IMMEDIATE and atomically bumps vault_meta.change_seq. */
   writeImmediate(fn) {
+    checkBeforeSave();
     if (this._closed) throw new Refusal('locked', 'Database handle is closed.');
     this.db.exec('BEGIN IMMEDIATE');
     try {

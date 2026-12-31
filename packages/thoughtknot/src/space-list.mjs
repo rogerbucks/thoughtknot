@@ -5,7 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { LEVELS } from './ai-levels.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { areConnections, areJobs, areLevels, openConnection, withConnectionOn } from './space-access.mjs';
+import {
+  areConnections,
+  areJobs,
+  areLevels,
+  openConnection,
+  outsideConnection,
+  withConnectionOn,
+} from './space-access.mjs';
 import {
   LIST_SEEN_KEY,
   assertSpaceCode,
@@ -153,9 +160,15 @@ function saveList(app, { number: before = 0, ...unsealed }) {
 }
 
 /** Makes the first list, or makes it again. Then no assistant has anything, not even as before. Inside withListLock. */
-export function startSpaceList(app, { appKeyId, spaces, rebuiltAt = null, seen = 0 }) {
+export function startSpaceList(
+  app,
+  { appKeyId, spaces, rebuiltAt = null, seen = 0, tokensBefore = [], plugin = null },
+) {
   if (readSpaceList(app)) throw new Refusal('already_exists', 'There is already a list of workspaces.');
-  const connections = [openConnection(spaces.find((s) => s.first).code, { isOn: rebuiltAt === null })];
+  const { code } = spaces.find((s) => s.first);
+  const isOn = rebuiltAt === null;
+  const connections = [openConnection(code, { isOn }), outsideConnection(code, { isOn, before: tokensBefore })];
+  if (plugin) connections.push(plugin);
   return saveList(app, { format: LIST_FORMAT, number: seen, appKeyId, rebuiltAt, connections, spaces });
 }
 

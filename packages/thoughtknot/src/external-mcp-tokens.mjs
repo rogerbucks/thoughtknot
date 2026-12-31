@@ -338,6 +338,13 @@ export class ExternalMcpTokenStore {
     return JSON.stringify(rec.scopeConfig) === scopeConfig;
   }
 
+  /** The tokens that work now, in the form that `verifyToken` gives. */
+  allGood(now = Date.now()) {
+    this._loadIfChanged();
+    const all = this._records.filter((rec) => !rec.revokedAt && !(rec.expiresAt && Date.parse(rec.expiresAt) <= now));
+    return all.map((rec) => ({ record: rec, tokenHash: rec.tokenHash, scopeConfig: JSON.stringify(rec.scopeConfig) }));
+  }
+
   listTokens() {
     this._loadIfChanged();
     return this._records.map(toPublicTokenRecord);

@@ -6,6 +6,7 @@ import { assertUtcZ, canonicalJson, computeFieldDiffs, nowUtcZ } from './core-re
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { isInkEffect } from '../web/ink-effect.js';
 
 export const ALLOWED_CUE_PROPS = new Set([
   'visible',
@@ -20,6 +21,7 @@ export const ALLOWED_CUE_PROPS = new Set([
   'dy',
   'spot',
   'fx',
+  'ink',
 ]);
 
 const CUE_EDITABLE = new Set([
@@ -96,6 +98,9 @@ export function normalizeCuePropsJson(raw) {
     throw new Refusal('schema', 'timeline_cues.props_json.visible must be a boolean.');
   }
   if ('fx' in obj) checkFx(obj.fx);
+  if ('ink' in obj && !isInkEffect(obj.ink)) {
+    throw new Refusal('schema', 'timeline_cues.props_json.ink is not an effect that this version knows.');
+  }
   return canonicalJson(obj);
 }
 

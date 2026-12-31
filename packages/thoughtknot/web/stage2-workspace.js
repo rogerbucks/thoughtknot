@@ -37,7 +37,9 @@ import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
 import { readPlacesAgain } from './note-embed-places.js';
 import { readEverything } from './note-load.js';
+import { createSaveState, isOffline } from './save-state.js';
 import { placeItemBar } from './note-screen-item.js';
+import { catchUp } from './note-screen-keep.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
 import { afterChoosing, afterItems, showTimeline } from './note-timeline.js';
@@ -184,9 +186,10 @@ function renderStage(ctx) {
         drawInNotes(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         showSizes(ctx);
+        // Lines can need room before the start as well, so the view is held after them.
+        showLinks(ctx);
         holdView(ctx);
         showOrder(ctx);
-        showLinks(ctx);
         drawMinimap(ctx);
         afterItems(ctx);
         placeItemBar(ctx, ctx.screen);
@@ -229,8 +232,11 @@ async function loadStage(ctx) {
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx);
     sayIfNotOpen(ctx);
+    void catchUp(ctx);
   } catch (err) {
     if (isLate()) return;
+    // The sign says so, and the notes that were read before are still here.
+    if (isOffline(err) && local.nodes.length > 0) return;
     if (isStage2UnavailableError(err)) {
       local.renderer?.cancel();
       setStage2ChromeHidden(ctx.ui, true);
@@ -261,6 +267,11 @@ export function createStage2Workspace({
 }) {
   const local = createStage2LocalState();
   const ui = {};
+  const findUser = host.userApi || (() => api);
+  // Anything small will do, to see whether there is an answer.
+  const ping = () => (findUser() ?? api)(`/api/core/${encodeURIComponent(getZone())}/tags?limit=1`);
+  const saving = host.saving ?? createSaveState({ ping });
+  const listened = saving.listen(api);
   const ctx = {
     doc,
     hostEl,
@@ -274,7 +285,8 @@ export function createStage2Workspace({
     getStepInSetting,
     onBackToIdeate,
     coreBase: () => `/api/core/${encodeURIComponent(getZone())}`,
-    ...createDoors({ api, userApi: host.userApi || (() => api) }),
+    saving,
+    ...createDoors({ api: listened, userApi: () => saving.listen(findUser()) }),
     checkUrl: host.checkUrl || (() => ''),
     onChecked: host.onChecked || (async () => {}),
     inkController: null,
@@ -349,6 +361,8 @@ export function createStage2Workspace({
     },
     render: () => renderStage(ctx),
     inner: () => ctx,
+    /** For a vault that was just locked: its key must not stay in memory. */
+    forgetKey: (zone) => ctx.kept.forget(zone),
     /** A long note is drawn in several steps. */
     isDrawn: () => !local.renderer?._queue.length,
     setDetails: (open) => ctx.setDetails(open),

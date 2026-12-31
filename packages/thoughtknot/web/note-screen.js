@@ -8,6 +8,7 @@ import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
+import { openReview, reviewButton } from './note-review.js';
 import { backTo, canHoldItems } from './note-page.js';
 import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
@@ -27,6 +28,7 @@ import {
   mk,
   panelButton,
 } from './note-screen-menus.js';
+import { bindKeeping } from './note-screen-keep.js';
 import { PANELS } from './note-screen-titles.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
@@ -142,11 +144,13 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
   ctx.openToDos = () => openToDos(ctx, screen);
+  ctx.showReview = (given) => openReview(ctx, given);
   ctx.setDetails = (open) => {
     local.detailsOpen = Boolean(open);
     host.onToggleDetails?.(local.detailsOpen);
     if (screen.lastView) ctx.renderStage();
   };
+  bindKeeping(ctx, host);
   bindUndoKeys(ctx);
   bindTimeline(ctx);
   createPresenting(ctx, screen, add);
@@ -177,9 +181,9 @@ function renderTitle(ctx, view) {
   // Another note is open now, so the warning is given again when the user comes back.
   if (ctx.local.warnedAbout !== activeNode.id) ctx.local.warnedAbout = null;
   title.onfocus = () => warnShared(ctx, activeNode);
-  editTitle(title, activeNode.title || 'Untitled', (next, was = activeNode.title ?? '') =>
-    onEditTitle(activeNode.id, next, was),
-  );
+  const { id, title: from } = activeNode;
+  const onType = (words) => (words ? ctx.titleIsTyped(id, from ?? '', words) : ctx.titleIsLeft(id));
+  editTitle(title, from || 'Untitled', (next, was = from ?? '') => onEditTitle(id, next, was), onType);
   return title;
 }
 
@@ -207,6 +211,8 @@ function renderTopBar(ctx, screen, view) {
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
   const pin = commentPin(ctx, view.activeNode.id);
   if (pin) where.append(pin);
+  const waiting = reviewButton(ctx);
+  if (waiting) where.append(waiting);
   const right = mk(doc, 'div', 'tk-note-tools');
   const holds = canHoldItems(view.activeNode);
   const forItems = [
@@ -226,7 +232,7 @@ function renderTopBar(ctx, screen, view) {
       ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
   );
-  ui.toolbar.append(where, right);
+  ui.toolbar.append(where, ctx.saveSign, right);
   if (host.onClose) {
     ui.toolbar.appendChild(
       barButton(doc, {

@@ -19,11 +19,8 @@ import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { ExternalMcpTokenStore } from './external-mcp-tokens.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { getRuntimeInfo, readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
-import {
-  clearExternalMcpHandlerCache,
-  handleExternalMcpRoute,
-  handleExternalTokenHostRoutes,
-} from './server-external-mcp.mjs';
+import { clearExternalMcpHandlerCache } from './external-callers.mjs';
+import { handleExternalMcpRoute, handleExternalTokenHostRoutes } from './server-external-mcp.mjs';
 import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
 import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs';
 import { OmlxClient } from './omlx-client.mjs';
@@ -46,6 +43,7 @@ import {
   timingSafeEqualStr,
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
+import { markOfToken } from './space-access.mjs';
 import { SpaceBundles, broadcasterTo, csrfFor, readSpaceAddress, routeInSpace } from './server-spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
@@ -53,6 +51,7 @@ import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { loadTlsOptions } from './tls-setup.mjs';
 import { VaultStore } from './vault-store.mjs';
 import { keepFeedsFresh } from './feed-refresh.mjs';
+import { keepReminding } from './reminder-notices.mjs';
 import { handleWatcherRoutes, startWatcherScheduler } from './watcher-daemon.mjs';
 
 function isAllowedHostHeader(hostHeader) {
@@ -145,6 +144,16 @@ async function dispatchRequest(req, res, deps) {
 }
 
 const serverRuntime = () => getRuntimeInfo({ devMode: process.env.THOUGHTKNOT_DEV === '1' });
+
+/** For the first list of workspaces. With a damaged file no token works, and the app still starts. */
+function tokensBefore(externalTokens) {
+  try {
+    return externalTokens.allGood().map(markOfToken);
+  } catch (err) {
+    if (err instanceof Refusal) return [];
+    throw err;
+  }
+}
 
 function createServerStores({
   resolvedVaultRoot,
@@ -264,7 +273,7 @@ export function createStudioServer({
   };
   // Workspaces need the encrypted database. They stay off in the app until step 9 of docs/design/workspaces.md.
   if (spacesAt && coordinator.researchDb) {
-    const app = { ...spacesAt, configDir: appSettings.configDir };
+    const app = { ...spacesAt, configDir: appSettings.configDir, tokensBefore: () => tokensBefore(externalTokens) };
     const first = { vaultRoot: resolvedVaultRoot, store, coordinator };
     deps.spaces = new SpaceBundles({
       app,
@@ -344,23 +353,23 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const port = Number(process.env.THOUGHTKNOT_PORT || '8787');
   const host = process.env.THOUGHTKNOT_BIND_HOST || '127.0.0.1';
   const vaultRoot = resolveDefaultVaultRoot(os.homedir());
-  const explicitSecret = process.env.THOUGHTKNOT_SESSION_SECRET || '';
+  const accessSecret = process.env.THOUGHTKNOT_SESSION_SECRET || undefined;
   // First, so that a start that fails is noted too.
   createProblemLog({ configDir: resolveConfigDir(), runtime: serverRuntime() }).watchProcess();
-  const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret || undefined });
+  const { server, store, coordinator, protocol } = createStudioServer({ vaultRoot, accessSecret });
 
   const stopFeeds = keepFeedsFresh(store);
+  server.on('close', keepReminding(coordinator));
   const shutdown = () => {
     stopFeeds();
     store.lockPrivate();
     server.close(() => process.exit(0));
   };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, shutdown);
 
   server.listen(port, host, () => {
     console.log(`ThoughtKnot listening on ${protocol}://${host}:${port} (vault: ${vaultRoot})`);
-    if (!explicitSecret)
+    if (!accessSecret)
       console.log('One-time session access code generated (set THOUGHTKNOT_SESSION_SECRET to configure).');
   });
 }

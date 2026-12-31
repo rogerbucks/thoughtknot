@@ -10,6 +10,7 @@ import { TAGS } from './note-groups.js';
 import { counted, saveMany, setOnMany } from './note-many.js';
 import { groupOf, groupedBy, groupsIn, optionsOf, saveOptions } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
+import { dropInBox } from './note-boxes.js';
 import { dropInTree, treeUnder } from './note-tree.js';
 import { extractNodeTags } from './tags-ui.js';
 
@@ -106,6 +107,7 @@ export function dropInLane(ctx, what, lane, isAdded) {
   if (!group) return dropOnDay(ctx, what, lane);
   const by = what.box ? lanesIn(what.box)?.by : groupedBy(ctx, what.from);
   if (!by) return null;
+  if (by.layout) return dropInBox(ctx, what, by, group);
   const { nodes } = what;
   const why = whyNot(by, group, nodes);
   if (why) return { say: why, run: null };

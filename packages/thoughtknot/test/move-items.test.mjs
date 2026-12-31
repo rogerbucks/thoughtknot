@@ -149,7 +149,7 @@ test('adding something to a plain note opens it up, and one Undo closes it again
   const fx = await open(t);
   await post(fx, '/placements', { parent_id: 'gate', child_id: 'diary' });
   assert.deepEqual([fx.repo.getNode('gate').role, fx.inside('gate')], ['container', ['diary']]);
-  assert.equal((await step(fx, 'undo')).label, 'Added "diary"');
+  assert.equal((await step(fx, 'undo')).label, 'Added "diary" to "gate"');
   assert.deepEqual([fx.repo.getNode('gate').role, fx.inside('gate')], ['element', []]);
 });
 

@@ -6,7 +6,7 @@ import { openTotalFormula } from './note-formula-jobs.js';
 import { isShownInWords } from './note-embed-line.js';
 import { fieldsFor, isShort } from './note-fields-data.js';
 import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
-import { makeLanes, ownBody } from './note-lanes.js';
+import { LANED, makeLanes, ownBody } from './note-lanes.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { totalKind, totalOf, totalsFor } from './note-totals.js';
@@ -82,7 +82,7 @@ export function headGroups(ctx, id, body, groups) {
     if (words.length > 0) head.append(mk(doc, 'span', 'tk-g-totals', words.join(' · ')));
     body.insertBefore(head, slots[group.from] ?? null);
   }
-  if (body.classList.contains('layout-body-board')) makeLanes(doc, body);
+  if (LANED.some((mode) => body.classList.contains(`layout-body-${mode}`))) makeLanes(doc, body);
 }
 
 /** Puts the headings between the items of the layouts that are not a table. */

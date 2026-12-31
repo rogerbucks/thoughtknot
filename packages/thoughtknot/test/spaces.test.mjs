@@ -402,7 +402,10 @@ test('the list can be made again from the folders, without access for assistants
   assert.deepEqual(byCode.get(lost.code).holds, ['research', 'private']);
   assert.deepEqual(
     list.connections.map((one) => [one.kind, one.isOn]),
-    [['open', false]],
+    [
+      ['open', false],
+      ['outside', false],
+    ],
   );
   assert.equal(readSpaceNames(list, keyStore.find()).get(client.code), 'Client A');
   assert.equal(fs.readdirSync(configDir).filter((f) => f.startsWith('spaces.damaged-')).length, 1);

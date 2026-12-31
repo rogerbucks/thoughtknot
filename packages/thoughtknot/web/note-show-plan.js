@@ -5,7 +5,23 @@
 
 const KEY = 'slide';
 /** Layouts that show items one after the other. Any other is a picture, and shows whole. */
-const FLOWS = new Set(['flow', 'grid', 'columns', 'board', 'list', 'gallery', 'main', 'document', 'fold', 'checklist']);
+const FLOWS = new Set([
+  'flow',
+  'grid',
+  'columns',
+  'board',
+  'list',
+  'gallery',
+  'main',
+  'document',
+  'fold',
+  'checklist',
+  'flashcards',
+  'steps',
+  'pyramid',
+  'boxes',
+  'matrix',
+]);
 
 const parse = (raw) => {
   try {

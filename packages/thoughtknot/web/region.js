@@ -47,13 +47,26 @@ function localeOf(tag) {
   }
 }
 
-const isZone = (zone) => {
+export const isZone = (zone) => {
   try {
     return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone }));
   } catch {
     return false;
   }
 };
+
+const clocks = new Map();
+/** The day and the time on the clock in a time zone, for working with: `2027-01-05` and `18:00`. Never shown. */
+export function clockAt(instant, zone) {
+  if (!clocks.has(zone)) {
+    const two = '2-digit';
+    const shape = { year: 'numeric', month: two, day: two, hour: two, minute: two, hourCycle: 'h23' };
+    clocks.set(zone, new Intl.DateTimeFormat('en-CA', { ...shape, ...(zone && { timeZone: zone }) }));
+  }
+  const parts = clocks.get(zone).formatToParts(instant);
+  const get = (type) => parts.find((one) => one.type === type).value;
+  return { day: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
+}
 
 /** The saved settings with everything that is not a real choice left out, so an old or damaged file still opens. */
 export function cleanRegion(saved) {
@@ -205,6 +218,12 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     return at ? dayText(at, style, { ...zone }) : '';
   };
 
+  /** A text cut into words, spaces and signs, also in a language without spaces. Null where the browser can't. */
+  const splitWords = (text) =>
+    typeof Intl.Segmenter === 'function'
+      ? [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)].map((one) => one.segment)
+      : null;
+
   /** Today in the user's time zone, as `2026-12-31`. */
   const today = (now = new Date()) => {
     const parts = kept(
@@ -286,6 +305,7 @@ export function makeRegion(saved = {}, device = deviceNow()) {
       }),
     day,
     dayOfInstant,
+    splitWords,
     today,
     time,
     moment,

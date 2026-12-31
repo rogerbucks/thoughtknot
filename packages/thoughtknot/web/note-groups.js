@@ -31,7 +31,16 @@ export const TAGS = Object.freeze({
   },
 });
 /** The layouts that can show headings between their items. */
-export const GROUPED_LAYOUTS = Object.freeze(['table', 'flow', 'document', 'grid', 'board']);
+export const GROUPED_LAYOUTS = Object.freeze([
+  'table',
+  'flow',
+  'document',
+  'grid',
+  'board',
+  'gallery',
+  'fold',
+  'checklist',
+]);
 const MOST_VALUES = 8;
 const BANDS = 5;
 
@@ -110,10 +119,14 @@ const compare = (a, b) => (typeof a === 'string' ? region().compare(a, b) : a - 
 /**
  * The groups of these items, in order, each with its items in the order they came. What doesn't fit the field comes after
  * the others, and what has nothing comes last. With `hasEmpty` the choices that no item has are there too, and the group
- * for none, so that an item can be put in them.
+ * for none, so that an item can be put in them. A layout with boxes of its own says itself which there are.
  */
-export function groupsOf({ field, part }, nodes, { isDown = false, hasEmpty = false } = {}) {
-  const placesOf = placer(field, part, nodes);
+export function groupsOf(
+  { field, part, every, none: noneName, placesOf: own },
+  nodes,
+  { isDown = false, hasEmpty = false } = {},
+) {
+  const placesOf = own ?? placer(field, part, nodes);
   const found = new Map();
   const none = [];
   for (const node of nodes) {
@@ -124,7 +137,7 @@ export function groupsOf({ field, part }, nodes, { isDown = false, hasEmpty = fa
       found.get(place.key).nodes.push(node);
     }
   }
-  for (const place of hasEmpty ? everyPlace(field) : [])
+  for (const place of hasEmpty ? (every ?? everyPlace(field)) : [])
     if (!found.has(place.key)) found.set(place.key, { ...place, nodes: [] });
   const groups = [...found.values()].sort((a, b) => {
     if (a.at === null || b.at === null) return Number(a.at === null) - Number(b.at === null);
@@ -133,7 +146,7 @@ export function groupsOf({ field, part }, nodes, { isDown = false, hasEmpty = fa
   if (none.length > 0 || (hasEmpty && field !== CHECKED))
     groups.push({
       key: '',
-      name: field === TAGS ? words('noTags') : words('without', { name: field.name }),
+      name: noneName ?? (field === TAGS ? words('noTags') : words('without', { name: field.name })),
       nodes: none,
     });
   return groups.map(({ at: _at, ...group }) => group);

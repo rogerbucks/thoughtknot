@@ -68,6 +68,10 @@ export const RISKY = {
     `${SRC}core-constraints.mjs`,
     `${SRC}core-security.mjs`,
     `${SRC}server-core-*`,
+    `${SRC}typing-key.mjs`,
+    `${SRC}kept-drafts.mjs`,
+    `${SRC}reminders.mjs`,
+    `${SRC}reminder-notices.mjs`,
     `${SRC}working-autorules.mjs`,
     `${SRC}sqlcipher-adapter.mjs`,
   ],
@@ -103,6 +107,12 @@ export const RISKY = {
     `${WEB}note-picture.js`,
     `${WEB}note-words.js`,
     `${WEB}note-page.js`,
+    `${WEB}save-state.js`,
+    `${WEB}save-sign.js`,
+    `${WEB}kept-typing.js`,
+    `${WEB}kept-form.js`,
+    `${WEB}vault-typing.js`,
+    `${WEB}page-keeping.js`,
     // Which layout the note opens in, kept as soon as it is picked.
     `${WEB}note-layout-keep.js`,
     // Moves many items at once.
@@ -111,6 +121,13 @@ export const RISKY = {
     `${WEB}note-screen-lines.js`,
     `${WEB}note-screen-lines-away.js`,
     `${WEB}note-tree.js`,
+    // Ticks things off, and puts flashcards aside.
+    `${WEB}note-done.js`,
+    `${WEB}note-cards.js`,
+    `${WEB}note-read-layouts.js`,
+    // Puts items in boxes, and sets the two fields of a matrix.
+    `${WEB}note-boxes.js`,
+    `${WEB}note-box-sets.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],

@@ -3,17 +3,25 @@
 // gives itself. Only a hash of the secret is kept.
 import crypto from 'node:crypto';
 import { ANSWERS, JOBS, LEVELS } from './ai-levels.mjs';
+import { normalizeTtlDays } from './external-mcp-tokens.mjs';
+import { resolveMcpScope } from './mcp-scope.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { isSpaceCode } from './space-files.mjs';
 
 /** A connection comes from outside the app, so it is never 'secure'. That is only for a model that the app starts. */
 const CONNECTION_LEVELS = Object.freeze(['trusted', 'untrusted']);
-/** 'plugin' is the Antigravity plugin, 'token' an outside assistant, 'open' every one that shows no secret. */
-const KINDS = Object.freeze(['plugin', 'token', 'open']);
+/**
+ * 'plugin' is the Antigravity plugin and 'token' an outside assistant. Two are one line for many: 'open' is every one that
+ * shows no secret, and 'outside' every token of the file from before there were workspaces.
+ */
+const KINDS = Object.freeze(['plugin', 'token', 'open', 'outside']);
+const FOR_MANY = Object.freeze(['open', 'outside']);
 const SECRET = /^tk_con_[0-9a-f]{48}$/;
 const HASH = /^[0-9a-f]{64}$/;
 const ID = /^con-[0-9a-f]{12}$/;
 const MAX_NAME = 80;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const hashOf = (secret) => crypto.createHash('sha256').update(secret, 'utf8').digest('hex');
 const newId = () => `con-${crypto.randomBytes(6).toString('hex')}`;
@@ -40,17 +48,53 @@ export function openConnection(firstCode, { isOn }) {
   };
 }
 
+/** The tokens from before keep the first workspace too. `before` marks those that were there at the update. */
+export function outsideConnection(firstCode, { isOn, before }) {
+  const line = { ...openConnection(firstCode, { isOn }), kind: 'outside', level: 'untrusted' };
+  return { ...line, before: [...new Set(before)] };
+}
+
+/** Says that a token of the old file is the same one, with the same limits. */
+export const markOfToken = ({ record, tokenHash, scopeConfig }) => hashOf(`${record.id} ${tokenHash} ${scopeConfig}`);
+
+/** The topics and types of record that the user picked for a token. */
+export function scopeOf({ id, scope }) {
+  const { topics, collections, allowPropose, allowCreateTopics, topicPrefix } = scope ?? {};
+  return resolveMcpScope({
+    profile: 'external-research',
+    topics,
+    collections,
+    allowPropose,
+    allowCreateTopics,
+    topicPrefix,
+    clientId: id,
+  });
+}
+
+function hasGoodLimits(one) {
+  if (one.kind === 'outside') return one.level === 'untrusted' && isListOf(one.before, (mark) => HASH.test(mark));
+  if (one.kind !== 'token') return true;
+  if (!isPlainObject(one.scope) || !(one.expiresAt === null || Number.isFinite(Date.parse(one.expiresAt))))
+    return false;
+  try {
+    return Boolean(scopeOf(one));
+  } catch {
+    return false;
+  }
+}
+
 function isGoodConnection(one) {
   return (
     isPlainObject(one) &&
     ID.test(one.id) &&
     KINDS.includes(one.kind) &&
     typeof one.name === 'string' &&
-    (one.kind === 'open' ? one.secretHash === null : HASH.test(one.secretHash)) &&
+    (FOR_MANY.includes(one.kind) ? one.secretHash === null : HASH.test(one.secretHash)) &&
     isLevel(one.level) &&
     areJobs(one.jobs) &&
     typeof one.isOn === 'boolean' &&
-    isListOf(one.spaces, isSpaceCode)
+    isListOf(one.spaces, isSpaceCode) &&
+    hasGoodLimits(one)
   );
 }
 
@@ -59,7 +103,7 @@ export function areConnections(all) {
     Array.isArray(all) &&
     all.every(isGoodConnection) &&
     new Set(all.map((one) => one.id)).size === all.length &&
-    all.filter((one) => one.kind === 'open').length <= 1
+    FOR_MANY.every((kind) => all.filter((one) => one.kind === kind).length <= 1)
   );
 }
 
@@ -71,7 +115,7 @@ const takes = (entry, connection) =>
   connection.spaces.includes(entry.code);
 
 /** Finds who is asking. `secret` is null for one that shows none. Every "no" is the same null. */
-export function findConnection(list, secret) {
+export function findConnection(list, secret, now = Date.now()) {
   if (secret === null) return list.connections.find((one) => one.kind === 'open' && one.isOn) ?? null;
   if (typeof secret !== 'string' || !SECRET.test(secret)) return null;
   const given = Buffer.from(hashOf(secret), 'hex');
@@ -79,7 +123,8 @@ export function findConnection(list, secret) {
   for (const one of list.connections) {
     if (one.secretHash && crypto.timingSafeEqual(Buffer.from(one.secretHash, 'hex'), given)) found = one;
   }
-  return found?.isOn ? found : null;
+  const isOver = found?.expiresAt && Date.parse(found.expiresAt) <= now;
+  return found?.isOn && !isOver ? found : null;
 }
 
 /** The workspaces that a connection may use now. */
@@ -99,15 +144,43 @@ function changeOne(list, id, change) {
   return { ...list, connections: list.connections.map((one) => (one === before ? after : one)) };
 }
 
-/** Adds a connection without any workspace. The secret is given back once and is kept nowhere. */
-export function withNewConnection(list, { kind, name: rawName, level = 'untrusted' }) {
+/**
+ * Adds a connection without any workspace. The secret is given back once and is kept nowhere. A token also needs `scope`,
+ * the topics that it may read, and works for `ttlDays`.
+ */
+export function withNewConnection(
+  list,
+  { kind, name: rawName, level = 'untrusted', scope, ttlDays, now = Date.now() },
+) {
   if (kind !== 'plugin' && kind !== 'token') throw new Refusal('schema', 'Pick what kind of connection it is.');
   if (!isLevel(level)) throw new Refusal('schema', 'Pick how far you trust it.');
   const name = typeof rawName === 'string' ? rawName.replace(/\s+/g, ' ').trim() : '';
   if (!name || name.length > MAX_NAME || /\p{C}/u.test(name)) throw new Refusal('schema', 'A connection needs a name.');
   const secret = `tk_con_${crypto.randomBytes(24).toString('hex')}`;
   const connection = { id: newId(), kind, name, secretHash: hashOf(secret), level, jobs: {}, spaces: [], isOn: true };
+  if (kind === 'token') {
+    const { topicList, collectionList, allowPropose, allowCreateTopics, topicPrefix } = scopeOf({
+      ...connection,
+      scope,
+    });
+    connection.scope = {
+      topics: [...topicList],
+      collections: [...collectionList],
+      allowPropose,
+      allowCreateTopics,
+      topicPrefix,
+    };
+    const days = normalizeTtlDays(ttlDays);
+    connection.expiresAt = days === null ? null : new Date(now + days * DAY_MS).toISOString();
+  }
   return { list: { ...list, connections: [...list.connections, connection] }, connection, secret };
+}
+
+/** The Antigravity plugin at the update: it has what it had before, now with a secret of its own. */
+export function newPluginConnection(firstCode) {
+  const about = { kind: 'plugin', name: 'Antigravity', level: 'trusted' };
+  const { connection, secret } = withNewConnection({ connections: [] }, about);
+  return { connection: { ...connection, spaces: [firstCode] }, secret };
 }
 
 export function withSpaceGiven(list, id, code) {
@@ -118,8 +191,9 @@ export function withSpaceGiven(list, id, code) {
   }
   return changeOne(list, id, (one) => {
     if (one.spaces.includes(code)) return one;
-    if (one.kind === 'open')
-      throw new Refusal('precondition', 'Connections without a secret only have the first workspace.');
+    if (FOR_MANY.includes(one.kind) && !entry.first) {
+      throw new Refusal('precondition', 'This connection can only have the first workspace.');
+    }
     if (one.kind === 'token' && one.spaces.length > 0) {
       throw new Refusal('precondition', 'A token is for one workspace. Make another token for this one.');
     }
@@ -135,7 +209,12 @@ export const withSpaceTaken = (list, id, code) =>
 
 export function withLevel(list, id, level) {
   if (!isLevel(level)) throw new Refusal('schema', 'Pick how far you trust it.');
-  return changeOne(list, id, (one) => ({ ...one, level }));
+  return changeOne(list, id, (one) => {
+    if (one.kind === 'outside' && level !== 'untrusted') {
+      throw new Refusal('precondition', 'Tokens from before stay untrusted. Make a new one instead.');
+    }
+    return { ...one, level };
+  });
 }
 
 export function withJobs(list, id, jobs) {
