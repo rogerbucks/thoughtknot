@@ -51,7 +51,7 @@ const same = (field, node) => {
 
 /**
  * One total over some items, each counted once. `leftOut` is how many have a value that doesn't fit the field: it is not
- * in the total, and it is never taken for zero. The text is empty when there is nothing to add up.
+ * in the total, and it is never taken for zero. `size` is there for a number. The text is empty when there is nothing to add up.
  */
 export function totalOf(field, kind, items, fields = []) {
   const nodes = [...new Set(items)].filter((node) => field === CHECKED || canHaveFields(node));
@@ -85,5 +85,6 @@ export function totalOf(field, kind, items, fields = []) {
   );
   // An average of days need not be a whole number, and a sum can be more than one item may hold.
   const isShown = readValue(field, total).fits;
-  return { text: isShown ? inWords(field, total) : `${total}${field.kind === 'duration' ? ' days' : ''}`, leftOut };
+  const text = isShown ? inWords(field, total) : `${total}${field.kind === 'duration' ? ' days' : ''}`;
+  return { text, leftOut, size: Number(total) };
 }

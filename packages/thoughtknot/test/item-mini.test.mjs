@@ -87,8 +87,12 @@ test('everything is made small in one step, and other layouts show it in full', 
   assert.equal(isSmall(fx, 'jobs'), false);
   await fx.press('layout');
   await fx.press('layout-grid');
-  await fx.pressKey('z');
-  await rest();
+  await rest(120);
+  // Each layout is a step of its own.
+  for (let i = 0; i < 3; i += 1) {
+    await fx.pressKey('z');
+    await rest(60);
+  }
   assert.equal(stored(fx), before);
 });
 
