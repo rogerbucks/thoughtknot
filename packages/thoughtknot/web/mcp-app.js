@@ -3446,6 +3446,7 @@
       doc: document,
       api: window.__tkHostApi,
       onOpened: () => refreshHostStatus(),
+      isResearchOnly: true,
       tell: setStatus,
     });
     const showRecoverButton = el.hostVaultDialog ? recover?.addTo(el.hostVaultDialog, 'mm-icon-btn') : null;

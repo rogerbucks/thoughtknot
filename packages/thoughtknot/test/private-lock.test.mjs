@@ -95,6 +95,19 @@ test('it also does when the session ends, because the server then says nothing a
   assert.match(afterPrivate(view).said, /signed out/);
 });
 
+test('signing out empties the page at once, also when only Research was open and the user was busy', async () => {
+  const view = makeView();
+  const notes = watch(view, { isPrivateOpen: () => false, unsaved: () => ['Water the beans'] });
+  notes.signedOut();
+  assert.deepEqual(view.shown(), ['dialog'], 'only the words that could not be saved');
+  const [title] = view.document.body.children[0].children;
+  assert.equal(title.textContent, 'You are signed out');
+  view.document.body.children[0].close();
+  await rest();
+  assert.equal(view.reloads, 1);
+  assert.match(afterPrivate(view).said, /your notes are closed/);
+});
+
 test('words from Research that could not be saved are shown before the page starts again', async () => {
   const view = makeView();
   const notes = watch(view, { unsaved: () => ['Water the beans', 'Order seeds'] });
@@ -236,8 +249,10 @@ test('the browser app tells it of every read, change and end, and clears Private
   assert.match(app, /privateNotes\.wasRead\(\)\) void refreshStatus\(\)/);
   assert.match(app, /evs\.onopen = evs\.onerror = \(\) => void refreshStatus\(\)/);
   assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/host\/vault\/lock'/);
-  assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/auth\/logout'/);
-  assert.match(app, /setStatus\('Signed out\.'\);\s+privateNotes\.ended\(\);/);
+  // Whatever is open, and not only Private.
+  assert.match(app, /unsent\.cover\(document, 'signOut'\);\s+await stage2Workspace\?\.leaveVault\(\);/);
+  assert.match(app, /await changes\.allSent\(\);\s+try \{\s+await api\('\/api\/auth\/logout'/);
+  assert.match(app, /privateNotes\.signedOut\(\);\s+uncover\(\);/);
   assert.match(
     app,
     /closeRecordPage\(\);\s+[^\n]*\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,

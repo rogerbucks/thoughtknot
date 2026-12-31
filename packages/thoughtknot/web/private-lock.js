@@ -47,7 +47,7 @@ export function keepPrivateIn({
     for (const el of [...body.children]) if (el !== dialog) el.remove();
     if (dialog) await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
     // The words first: a recording can wait for as long as Private is closed.
-    if (words.length > 0) await showWords(view.document, words);
+    if (words.length > 0) await showWords(view.document, words, why);
     await isStored;
     view.location.reload();
   }
@@ -81,14 +81,19 @@ export function keepPrivateIn({
     /** The session is over, so the server says no more about the vault. */
     ended() {
       letGo('private');
-      if (isInPage) why = 'ended';
+      if (isInPage && why !== 'signedOut') why = 'ended';
       check();
+    },
+    /** The user pressed Sign Out. Nothing may stay on the screen for who comes next, from Research either. */
+    signedOut() {
+      why = 'signedOut';
+      if (!isGoing) void startAgain();
     },
   };
 }
 
 /** The words that could not be saved, for the user to copy. Resolves when they are done. */
-function showWords(doc, words) {
+function showWords(doc, words, why) {
   const make = (tag, text = '') => Object.assign(doc.createElement(tag), { textContent: text });
   const dialog = make('dialog');
   dialog.className = 'host-dialog';
@@ -105,7 +110,9 @@ function showWords(doc, words) {
   box.style.width = '100%';
   done.style.minHeight = '44px';
   dialog.append(
-    Object.assign(make('h3', 'Your private notes are closed'), { id: 'unsaved-words-title' }),
+    Object.assign(make('h3', why === 'signedOut' ? 'You are signed out' : 'Your private notes are closed'), {
+      id: 'unsaved-words-title',
+    }),
     make('p', 'These words from Research could not be saved. Copy what you still need.'),
     box,
     foot,
@@ -167,6 +174,7 @@ export function changesOnTheirWay({ maxMs = 3000, quietMs = 1000 } = {}) {
 const WORDS = {
   locked: 'The private vault is locked, so its notes are closed.',
   ended: 'You are signed out, so your private notes are closed.',
+  signedOut: 'You are signed out, so your notes are closed.',
 };
 
 /** What to say and what to open, once after the page started again. */
