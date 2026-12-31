@@ -10,6 +10,7 @@ import {
   timingSafeEqualStr,
 } from './http-guards.mjs';
 import { runIntake } from './intake.mjs';
+import { languageSettings, withStyleNote } from './language-settings.mjs';
 import { getRuntimeInfo } from './mcp-html.mjs';
 import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
@@ -66,6 +67,11 @@ async function handleHostSettingsRoutes(ctx) {
     if (!isPlainObject(body)) throw new Refusal('schema', 'Settings payload must be a JSON object.');
     const isHttps = isTrustedHttpsRequest(req);
     sendJson(res, 200, { ...appSettings.applyUpdate(body), tlsEnabled: isHttps });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/language') {
+    if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+    sendJson(res, 200, languageSettings(appSettings.configDir, await readJsonBody(req)));
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/settings/test-connection') {
@@ -339,7 +345,7 @@ export async function handleSqlCipherRoutes({ req, res, method, pathname, url, s
   return false;
 }
 
-export async function handleAiRoutes({ req, res, method, pathname, url, omlx }) {
+export async function handleAiRoutes({ req, res, method, pathname, url, omlx, appSettings }) {
   if (method === 'GET' && pathname === '/api/ai/models') {
     const models = await omlx.listModels({ privacyTier: tierForZone(url.searchParams.get('zone') || 'research') });
     sendJson(res, 200, { models });
@@ -359,7 +365,7 @@ export async function handleAiRoutes({ req, res, method, pathname, url, omlx }) 
   if (method === 'POST' && pathname === '/api/ai/chat') {
     const body = await readJsonBody(req);
     const out = await omlx.chat({
-      messages: body.messages || [],
+      messages: withStyleNote(body.messages || [], appSettings),
       model: body.model,
       privacyTier: tierForZone(body.zone || 'research'),
     });

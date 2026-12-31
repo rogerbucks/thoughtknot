@@ -17,8 +17,12 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-timeline.css',
   'note-theme.css',
   'note-show.css',
+  'note-copy.css',
   'note-ink-full.css',
+  'note-pens.css',
   'app-palette.css',
+  'app-help.css',
+  'less-on-screen.css',
 ]);
 
 // The files the Antigravity app starts from. Every other module is found by following their imports, so a new file needs
@@ -29,6 +33,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'research-scope.js',
   'ink-anywhere.js',
   'app-shell-actions.js',
+  'language-settings.js',
   'stage2-workspace.js',
 ]);
 

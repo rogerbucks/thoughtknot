@@ -1,6 +1,7 @@
 // Presses, keys and saving in the full view of a drawing (#3382).
 
 import { boxOf, growth, lineAt, moved, rubMore, sized, stretched, turned } from './drawn-lines.js';
+import { inColour } from './ink-pens.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
 
@@ -47,9 +48,16 @@ async function dress(f, how, message) {
   await flush(f);
   if (isBusy(f)) return;
   const { picked: drawing } = f.ctx.local.ink;
-  await save(f.ctx, { drawing, lines: each(f, how), whole: !f.only }, message);
+  const lines = typeof how === 'function' ? how(each(f, {})) : each(f, how);
+  await save(f.ctx, { drawing, lines, whole: !f.only }, message);
 }
-export const recolor = (f, name, color) => dress(f, { color }, `It is ${name} now.`);
+/** Gives what is selected another pen. `how` gets the lines that change. */
+export const restyle = (f, how, message) => dress(f, how, message);
+export const recolor = (f, name, color) => {
+  const pens = new Map(f.lines.map(({ id, pen }) => [id, pen]));
+  const how = (all) => all.map((line) => ({ ...line, ...inColour(color, pens.get(line.id)) }));
+  return dress(f, how, `It is ${name} now.`);
+};
 export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
 export async function erase(f) {
   if (!f.only) return dress(f, { parts: [] }, 'Drawing deleted.');
@@ -271,8 +279,10 @@ export function bindPaper(f) {
 function keepIn(f, ev) {
   const { activeElement: now } = f.ctx.doc;
   const isStop = (el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
-  const all = [...f.root.querySelectorAll('button, input, [tabindex]')].filter(isStop);
-  const isOut = !f.root.contains(now);
+  // The panel for the look of a line is open over it, and comes last.
+  const holders = [f.root, ...[...f.ctx.hostEl.querySelectorAll('.tk-nm')].filter((one) => !one.hidden)];
+  const all = holders.flatMap((one) => [...one.querySelectorAll('button, input, [tabindex]')]).filter(isStop);
+  const isOut = !holders.some((one) => one.contains(now));
   if (!isOut && now !== (ev.shiftKey ? all[0] : all.at(-1))) return false;
   (ev.shiftKey ? all.at(-1) : all[0])?.focus();
   return true;

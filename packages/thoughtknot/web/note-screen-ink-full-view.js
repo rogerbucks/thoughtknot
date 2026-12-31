@@ -1,10 +1,10 @@
 // How the full view of a drawing shows: the lines, the box round them, and the zoom (#3382).
 
 import { clampZoom, stepZoom } from './container-nav-bar.js';
+import { addLineTo } from './ink-line.js';
 import { boxOf } from './drawn-lines.js';
 import { readNumbers } from './note-screen-ink-numbers.js';
 
-const SVG = 'http://www.w3.org/2000/svg';
 const [LEAST, MOST] = [0.25, 8];
 export const AROUND = 8;
 const px = (n) => `${n.toFixed(1)}px`;
@@ -14,14 +14,14 @@ export const picked = (f) => (f.only ? f.lines.filter(({ id }) => id === f.only)
 
 /** Draws the lines and the box round the ones that are selected. */
 export function draw(f) {
-  const { doc } = f.ctx;
   f.now.textContent = '';
-  for (const { points, width, color } of f.live ? [...f.lines, f.live] : f.lines) {
-    const line = doc.createElementNS(SVG, 'polyline');
-    line.setAttribute('points', points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '));
-    line.setAttribute('stroke', color);
-    line.setAttribute('stroke-width', String(width));
-    f.now.append(line);
+  for (const { points, width, color, pen } of f.live ? [...f.lines, f.live] : f.lines) {
+    addLineTo(f.now, {
+      points: points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '),
+      width,
+      color,
+      pen,
+    });
   }
   const its = picked(f);
   f.box.hidden = its.length === 0;

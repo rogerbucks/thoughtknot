@@ -19,8 +19,9 @@ import {
   setGroup,
   sortOf,
 } from './note-options.js';
-import { CHECKED, MONTHS, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
+import { CHECKED, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { region } from './region.js';
 
 function picker(doc, { key, label, value, options, save }) {
   const pick = mk(doc, 'select', 'tk-o-pick');
@@ -77,7 +78,10 @@ function valuePart(ctx, rule, { key, name, label, put }) {
   const save = (next) => put({ [name]: next });
   const options = {
     choice: () => rule.field.choices.map((c) => [c.id, c.name]),
-    month: () => MONTHS.map((month, i) => [String(i + 1), month]),
+    month: () =>
+      region()
+        .months()
+        .map((month, i) => [String(i + 1), month]),
   }[kind]?.();
   if (!options) return valueBox(ctx, { key, draft: `${rule.id}|${name}`, kind, label, value, save });
   return picker(ctx.doc, { key, label, value, options: [['', 'Choose'], ...options], save });

@@ -4,6 +4,7 @@
 
 import { boxOf, isBy, moved, readLines } from './drawn-lines.js';
 import { buildObjectAttachedInkPayload, normalizePointsToBounds } from './ink-anywhere.js';
+import { showLine } from './ink-line.js';
 import { keptOf } from './kept-ink.js';
 import { placeOnWords, putOnWords } from './note-screen-ink.js';
 import { anchorsWith, drawLines, frameOf, gone, keepOn, placePicture } from './note-screen-pictures.js';
@@ -59,22 +60,27 @@ export function save(ctx, body, message, at = '/ink/change') {
   const { doc, hostEl, local } = ctx;
   const { ink } = local;
   ink.isSaving = true;
-  const done = ctx.screen.run(async () => {
-    try {
-      await ctx.userApi()(`${ctx.coreBase()}${at}`, { method: 'POST', body });
-    } finally {
-      await ctx.loadStage();
-      Object.assign(ink, { isSaving: false, draft: null });
-      showAgain(ctx);
-    }
-    showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
-  });
+  // Several things about a line can be set one after the other.
+  const stays = ctx.screen.panels?.current() === 'ink';
+  const done = ctx.screen.run(
+    async () => {
+      try {
+        await ctx.userApi()(`${ctx.coreBase()}${at}`, { method: 'POST', body });
+      } finally {
+        await ctx.loadStage();
+        Object.assign(ink, { isSaving: false, draft: null });
+        showAgain(ctx);
+      }
+      showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
+    },
+    { stays },
+  );
   ink.saving = done;
   return done;
 }
 
 function showAgain(ctx) {
-  for (const { el } of linesOn(ctx)) el.style.visibility = '';
+  for (const { el } of linesOn(ctx)) showLine(el, true);
   ctx.drawMarks();
 }
 
@@ -201,7 +207,7 @@ export function addLine(ctx, line, lines, frame) {
   points = points.map(([x, y]) => [x - dx / size.width, y - dy / size.height]);
   const payload = buildObjectAttachedInkPayload({
     ...{ targetId: link.to_id, anchorSpace: link.anchor_space, points, size },
-    ...{ rect: { left: 0, top: 0, width: 1, height: 1 }, color: line.color, width: line.width },
+    ...{ rect: { left: 0, top: 0, width: 1, height: 1 }, color: line.color, width: line.width, pen: line.pen },
   });
   const was = lines.map((one) => one.points);
   const on = isOn ? null : anchorsWith(ctx, drawing, frame, { lines: [...was, line.points], was });
@@ -246,7 +252,7 @@ export function show(ctx, lines) {
   const { left, top } = ui.stageBody.getBoundingClientRect();
   Object.assign(local.ink, { draft: lines, draftAt: [left, top] });
   drawLines(ctx, lines);
-  for (const { el } of linesOn(ctx, local.ink.picked)) el.style.visibility = 'hidden';
+  for (const { el } of linesOn(ctx, local.ink.picked)) showLine(el, false);
   if (lines.length > 0) placeBox(ctx, lines);
   ui.markBar.style.visibility = 'hidden';
 }
@@ -274,7 +280,7 @@ function placeBox({ ui }, lines) {
 export function drawnAgain(ctx) {
   const { ink } = ctx.local;
   if (!ink.picked) return;
-  if (ink.draft) for (const { el } of linesOn(ctx, ink.picked)) el.style.visibility = 'hidden';
+  if (ink.draft) for (const { el } of linesOn(ctx, ink.picked)) showLine(el, false);
   if (!ink.isHeld) ctx.drawMarks();
 }
 
@@ -301,7 +307,8 @@ export function drawPickedInk(ctx) {
   // The screen was drawn again before the arrow keys rested.
   if (is && ink.draft && !ink.isHeld) show(ctx, draftNow(ctx));
   else if (is) placeBox(ctx, ink.draft ?? lines);
-  ink.full?.refresh();
+  if (ink.full) ink.full.refresh();
+  else ctx.inkStyleAgain?.();
   return is;
 }
 
@@ -309,7 +316,7 @@ export function letGoOfInk(ctx) {
   const { ink } = ctx.local;
   if (ink.resting) void settle(ctx);
   // A drag that is let go of leaves the lines where they were.
-  if (ink.draft && !ink.isSaving) for (const { el } of linesOn(ctx)) el.style.visibility = '';
+  if (ink.draft && !ink.isSaving) for (const { el } of linesOn(ctx)) showLine(el, true);
   Object.assign(ink, { picked: null, isRubbing: false, ...(ink.isSaving ? {} : { draft: null }) });
 }
 

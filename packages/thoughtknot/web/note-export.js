@@ -23,7 +23,7 @@ function headOf({ name, kind, settings }) {
 }
 
 /** The value itself and not how it is shown, so that a spreadsheet can go on working with it. */
-function cellText(node, col) {
+export function cellText(node, col) {
   if (col === NAME) return asText(node.title || 'Untitled');
   if (col === CHECKED) return node.trust_status === 'official' ? 'Yes' : 'No';
   if (!canHaveFields(node)) return '';
@@ -64,27 +64,39 @@ export function leftOut(ctx, { note, cols, nodes, own }) {
   return [...parts, 'the text of the items, pictures, drawings, links, totals and colours'].filter(Boolean);
 }
 
-const fileName = (title) => {
-  const name = (title || 'Table').replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/^[\s.]+|[\s.]+$/g, '');
-  return `${name.slice(0, 80) || 'Table'}.csv`;
+export const fileName = (title, ending = 'csv', usual = 'Table') => {
+  const name = (title || usual).replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/^[\s.]+|[\s.]+$/g, '');
+  return `${name.slice(0, 80) || usual}.${ending}`;
 };
 
 /** Asks where to put the file, or hands it to the browser's downloads where it can't be asked. False when the user stopped. */
-async function saveFile(ctx, name, text) {
+/** Saves a file where the user chooses. `make` can take a while, so the place is asked for first, while the press counts. */
+export async function saveFile(ctx, name, make, { label = 'Table', type = 'text/csv' } = {}) {
   const view = ctx.doc.defaultView ?? globalThis;
   if (view.showSaveFilePicker && view.self === view.top) {
     try {
-      const types = [{ description: 'Table', accept: { 'text/csv': ['.csv'] } }];
-      const out = await (await view.showSaveFilePicker({ suggestedName: name, types })).createWritable();
-      await out.write(text);
-      await out.close();
+      const types = [{ description: label, accept: { [type]: [name.slice(name.lastIndexOf('.'))] } }];
+      const place = await view.showSaveFilePicker({ suggestedName: name, types });
+      try {
+        const data = await make();
+        const out = await place.createWritable();
+        await out.write(data);
+        await out.close();
+      } catch (err) {
+        // The browser made an empty file when the place was chosen.
+        if ((await place.getFile?.())?.size === 0) await place.remove?.();
+        throw err;
+      }
       return true;
     } catch (err) {
       if (err.name === 'AbortError') return false;
       throw err;
     }
   }
-  const url = view.URL.createObjectURL(new view.Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const data = await make();
+  const url = view.URL.createObjectURL(
+    new view.Blob([data], { type: type.startsWith('text/') ? `${type};charset=utf-8` : type }),
+  );
   const link = mk(ctx.doc, 'a');
   link.href = url;
   link.download = name;
@@ -92,6 +104,23 @@ async function saveFile(ctx, name, text) {
   // The browser reads it a moment later.
   setTimeout(() => view.URL.revokeObjectURL(url), 10_000);
   return true;
+}
+
+/** Says that the copy of a private note is not protected, and what is not in the copy. */
+export function warnAndList(ctx, body, left) {
+  const { doc } = ctx;
+  if (ctx.getZone() === 'private') {
+    const text =
+      'This note is private, and the file will not be protected. Anyone, or any assistant, who can read your files can read it. Keep it out of folders that an assistant works in.';
+    const warn = mk(doc, 'p', 'tk-x-warn', text);
+    warn.setAttribute('role', 'alert');
+    body.append(warn);
+  }
+  if (left.length === 0) return;
+  body.append(mk(doc, 'p', 'tk-nm-note', 'Not in the file:'));
+  const list = mk(doc, 'ul', 'tk-x-left');
+  list.append(...left.map((text) => mk(doc, 'li', '', text)));
+  body.append(list);
 }
 
 function drawExport(ctx) {
@@ -104,21 +133,11 @@ function drawExport(ctx) {
   const isPrivate = ctx.getZone() === 'private';
   const what = `${count(nodes.length, 'row')} and ${count(cols.length, 'column')}, in the order on the screen. Any spreadsheet opens it.`;
   body.append(mk(doc, 'p', 'tk-nm-note', what));
-  if (isPrivate) {
-    const text =
-      'This note is private, and the file will not be protected. Anyone, or any assistant, who can read your files can read it. Keep it out of folders that an assistant works in.';
-    const warn = mk(doc, 'p', 'tk-x-warn', text);
-    warn.setAttribute('role', 'alert');
-    body.append(warn);
-  }
-  body.append(mk(doc, 'p', 'tk-nm-note', 'Not in the file:'));
-  const list = mk(doc, 'ul', 'tk-x-left');
-  list.append(...leftOut(ctx, table).map((text) => mk(doc, 'li', '', text)));
-  body.append(list);
+  warnAndList(ctx, body, leftOut(ctx, table));
   const run = async () => {
     try {
       const name = fileName(note.title);
-      if (!(await saveFile(ctx, name, tableText(table)))) return;
+      if (!(await saveFile(ctx, name, () => tableText(table)))) return;
       screen.panels.close();
       ctx.setStatus(`Saved ${name}.`);
     } catch (err) {

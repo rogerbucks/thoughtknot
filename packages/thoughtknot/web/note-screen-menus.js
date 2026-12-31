@@ -210,11 +210,12 @@ export function createPanels({ doc, hostEl, onChange = null }) {
   };
   const close = ({ refocus = true } = {}) => {
     if (!openKey) return;
+    const closed = openKey;
     panels.get(openKey).hidden = true;
     openKey = null;
     syncButtons();
     if (refocus) findKey(hostEl, anchorKey)?.focus?.();
-    onChange?.(null);
+    onChange?.(null, closed);
   };
   const open = (key, anchor) => {
     if (openKey) close({ refocus: false });
