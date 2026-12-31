@@ -367,7 +367,7 @@ const ROUTE_HANDLERS = [
   ...MORE_ROUTES,
 ];
 
-export async function handleCoreRoutes({ req, res, method, pathname, url, coordinator, store }) {
+export async function handleCoreRoutes({ req, res, method, pathname, url, coordinator, store, space = null }) {
   const m = /^\/api\/core\/(research|private)(\/.*)$/.exec(pathname);
   if (!m) return false;
   const { studioDb, repo } = resolveZoneCore(coordinator, m[1]);
@@ -375,7 +375,8 @@ export async function handleCoreRoutes({ req, res, method, pathname, url, coordi
     /^[a-z0-9-]{8,64}$/i.test(url.searchParams.get(key) || '') ? url.searchParams.get(key) : null;
   const isUndone = (entry) => method !== 'GET' && wasUndone(studioDb.db, entry);
   Object.assign(req, { _device: named('by'), _step: named('step'), _isUndone: isUndone });
-  const vault = { store, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev };
+  const isFirstSpace = space?.isFirst ?? true;
+  const vault = { store, isFirstSpace, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev };
   for (const fn of ROUTE_HANDLERS) if (await fn({ req, res, method, rest: m[2], url, ...vault })) return true;
   return false;
 }

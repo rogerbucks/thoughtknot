@@ -5,6 +5,7 @@ import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
 import { inColour, ownColour } from './ink-pens.js';
 import { inkStyleButton } from './note-pens.js';
+import { alignButton } from './note-align.js';
 import { addingButtons, countOf, joinButton, moreButton } from './note-ink-join.js';
 import { splitFirst } from './note-ink-split.js';
 import { tidyFirst } from './note-tidy.js';
@@ -57,6 +58,7 @@ export function inkButtons(ctx) {
     ...dots,
     inkStyleButton(ctx, 'ink-style'),
     ...own,
+    alignButton(ctx, 'ink-align'),
     moreButton(ctx),
     barButton(doc, { key: 'ink-delete', label: gone, iconName: 'bin', run: () => remove(ctx) }),
     barButton(doc, {

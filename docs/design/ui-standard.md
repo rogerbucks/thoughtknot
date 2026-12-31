@@ -77,6 +77,16 @@ the old ones alone before then. A new screen says Topic, never Area.
   button, write `50%`.
 - A corner set from a script needs it by hand: `calc(10px * var(--tk-corner, 1))`. A test refuses a fixed one.
 
+## 2e. Lettering and icons
+
+- The base look uses the lettering of the device. The user can pick Arbux in Settings. Never name a font in a style: use
+  `var(--font)` or `var(--mono)`.
+- The base look has plain icons, which are lines in the colour of the words. A new part uses `icon()` from
+  `web/note-screen-menus.js`.
+- An emoji at the start of an older button, heading or label is drawn as a plain icon by `web/plain-signs.js`. The user can
+  bring the emoji back in Settings. A new one needs a line there, and a test looks for it.
+- An emoji that a user typed in a note is never changed.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.

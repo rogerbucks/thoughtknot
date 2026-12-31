@@ -234,6 +234,12 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     ctx.unkeep(zone, titleOf(id));
     saving.saved(titleOf(id));
   };
+  /** Nothing new was typed in it. A title that could not be saved before still waits, and stays kept. */
+  ctx.titleIsLeft = (id) => {
+    const waits = local.unsaved.get(`${ctx.coreBase()}/${id}`);
+    if (!waits) return ctx.titleIsSaved(id);
+    ctx.titleIsNotSaved(id, waits.from, waits.title, waits.why, ctx.getZone());
+  };
   ctx.titleIsNotSaved = (id, from, title, why, zone) => {
     void ctx.keep(zone, titleOf(id), { kind: 'title', id, title, from });
     if (!isOffline({ message: why })) saving.refused(titleOf(id), why);

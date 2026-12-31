@@ -324,7 +324,9 @@ export function createReminders({ doc, host, setStatus, now = Date.now, storage 
     list.append(...[...all].sort((a, b) => a.due - b.due).map(listRow));
     const foot = mk(doc, 'div', 'tk-help-do');
     if (!all.some((one) => one.kind === 'review')) {
-      foot.append(button(say('review'), 'tk-less-btn', () => ask({ kind: 'review' }, { isBack: true })));
+      foot.append(
+        button(say('review'), 'tk-less-btn', () => ask({ kind: 'review', vault: 'research' }, { isBack: true })),
+      );
     }
     body.append(list, foot);
   }

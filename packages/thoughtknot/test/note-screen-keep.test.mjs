@@ -182,6 +182,33 @@ test('a title that was being typed is saved the next time, unless it was changed
   }
 });
 
+test('a title that could not be saved still waits after its box is pressed and left', async (t) => {
+  const fx = await start(t);
+  const type_ = (words) => {
+    const title = fx.byKey('title');
+    title.textContent = words;
+    title.oninput();
+    title.onblur();
+  };
+  fx.before = refuse;
+  type_('Allotment');
+  await until(() => sign(fx) === 'Not saved', 'it is refused');
+  const title = fx.byKey('title');
+  title.onfocus();
+  title.onblur();
+  await wait();
+  assert.equal(sign(fx), 'Not saved');
+  title.textContent = 'Something el';
+  title.oninput();
+  title.textContent = title.textContent && fx.repo.getNode('garden').title;
+  title.onblur();
+  await wait(50);
+  assert.equal(sign(fx), 'Not saved');
+  await close(fx);
+  const again = await open(t, 'garden', { from: fx });
+  await until(() => again.repo.getNode('garden').title === 'Allotment', 'and is saved when the app opens again');
+});
+
 test('what was typed for a field is saved the next time, and after a lost connection', async (t) => {
   const fx = await start(t);
   const cost = createField(fx.db, { name: 'Plot', kind: 'text' }, { actorKind: 'human', actorId: 'human' });

@@ -8,6 +8,7 @@ import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
 import { lessAction, startLess } from './less-on-screen.js';
 import { icon } from './note-screen-menus.js';
+import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -100,6 +101,7 @@ function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOver
   const button = doc.getElementById('btnHelp');
   if (button) button.onclick = () => help.open();
   if (globalThis.window?.__TK_UI_PREFS__) startLess(common);
+  startPlainSigns(doc);
   // Asking before the user is signed in would open the sign-in window a second time.
   const offer = () => {
     if (!isReady()) return void setTimeout(offer, 1000);

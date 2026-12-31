@@ -121,6 +121,10 @@ MEANINGS.privateBackup = {
     'The last one, made {when}, has changed since then or is not complete.',
     'Lock your private notes. The next automatic backup then makes a new one.',
   ],
+  'no-key': [
+    'No new one is made, because the key file of your private notes is missing.',
+    'Put the file .vault-key.json back in the vault’s private folder, from any older copy of that folder.',
+  ],
 };
 /** The same for every line. */
 const ANYWHERE = {

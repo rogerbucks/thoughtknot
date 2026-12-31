@@ -3262,7 +3262,7 @@
     const renderHostBar = () => {
       if (el.hostAuthBtn) el.hostAuthBtn.textContent = hostState.signedIn ? 'Sign Out' : 'Sign In';
       if (el.hostVaultBtn) {
-        el.hostVaultBtn.hidden = !hostState.signedIn;
+        el.hostVaultBtn.hidden = !hostState.signedIn || hostState.privateStatus.isOff === true;
         if (hostState.signedIn) {
           el.hostVaultBtn.textContent = hostState.privateStatus.unlocked
             ? 'Private Unlocked'

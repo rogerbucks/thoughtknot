@@ -37,7 +37,11 @@ export const joinPicked = (ctx) =>
     if (ink.also.length === 0) return null;
     const lines = pickedLines(ctx);
     const its = pickedDrawings(ink);
-    const order = [...new Set(linesOn(ctx).map(({ drawing }) => drawing))].filter((id) => its.includes(id));
+    // Those that came with one import have the same time, and then it goes by where they are.
+    const madeAt = (id) => ctx.local.nodes.find((node) => node.id === id)?.created_at ?? '';
+    const order = [...new Set(linesOn(ctx).map(({ drawing }) => drawing))]
+      .filter((id) => its.includes(id))
+      .sort((a, b) => Date.parse(madeAt(a)) - Date.parse(madeAt(b)) || 0);
     const [into, ...take] = order;
     lines.sort((a, b) => order.indexOf(a.drawing) - order.indexOf(b.drawing));
     const body = bodyFor(

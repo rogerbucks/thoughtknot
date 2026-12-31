@@ -40,6 +40,7 @@ export function spacePaths(root) {
     about: path.join(root, 'space.json'),
     key: path.join(root, 'space-key.json'),
     research: path.join(root, 'research.sqlite'),
+    private: path.join(root, 'private.sqlite'),
     beingMade: path.join(root, '.being-made'),
   };
 }

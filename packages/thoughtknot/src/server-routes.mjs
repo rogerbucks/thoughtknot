@@ -39,7 +39,10 @@ export async function handlePublicAuthRoutes(ctx) {
   if (method === 'POST' && pathname === '/api/auth/logout') {
     const cookies = parseCookies(req.headers.cookie);
     // Only a signed-in person can lock the vault this way; a stranger's logout request changes nothing.
-    if (sessions.delete(cookies[SESSION_COOKIE])) store.lockPrivate();
+    if (sessions.delete(cookies[SESSION_COOKIE])) {
+      store.lockPrivate();
+      ctx.spaces?.lockOthers(store);
+    }
     const isHttps = isTrustedHttpsRequest(req);
     const secureAttr = isHttps ? '; Secure' : '';
     sendJson(
@@ -358,7 +361,7 @@ export async function handleAiRoutes({ req, res, method, pathname, url, omlx, ap
       imageDataUrl: body.imageDataUrl,
       hint: body.hint || '',
       model: body.model,
-      privacyTier: tierForZone(body.zone || 'research'),
+      privacyTier: tierForZone(body.zone),
     });
     sendJson(res, 200, out);
     return true;
@@ -368,7 +371,7 @@ export async function handleAiRoutes({ req, res, method, pathname, url, omlx, ap
     const out = await omlx.chat({
       messages: withStyleNote(body.messages || [], appSettings),
       model: body.model,
-      privacyTier: tierForZone(body.zone || 'research'),
+      privacyTier: tierForZone(body.zone),
     });
     sendJson(res, 200, out);
     return true;

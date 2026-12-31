@@ -29,6 +29,9 @@
     uiZoom: 1,
   });
 
+  // Not picked, so web/ui-access.js uses the base look.
+  const BASE_LOOK = Object.freeze({ textSize: undefined, corners: undefined, letters: undefined, signs: undefined });
+
   const TYPO_PRESETS = Object.freeze({
     'crisp-day': { fontSize: 13, fontWeight: 400, headWeight: 700, smallSize: 12, smallWeight: 600 },
     'anti-glare': { fontSize: 13, fontWeight: 450, headWeight: 700, smallSize: 12, smallWeight: 600 },
@@ -151,7 +154,7 @@
         applyPrefs();
       },
       resetDefaults: () => {
-        Object.assign(prefs, DEFAULT_UI_PREFS, { textSize: undefined, corners: undefined });
+        Object.assign(prefs, DEFAULT_UI_PREFS, BASE_LOOK);
         applyPrefs();
       },
       subscribe: (fn) => {
@@ -353,6 +356,20 @@
         hint: 'Square, slightly rounded or round',
         keywords: 'corner round rounded square radius shape button card pill look',
       });
+      tagSearchable(access.letters, {
+        tabId: 'appearance',
+        section: 'Theme & Mode',
+        label: 'Lettering',
+        hint: 'Standard or Arbux',
+        keywords: 'font typeface letters lettering arbux system standard look',
+      });
+      tagSearchable(access.signs, {
+        tabId: 'appearance',
+        section: 'Theme & Mode',
+        label: 'Icons',
+        hint: 'Plain or colour emoji',
+        keywords: 'icon emoji picture plain colour color symbol look',
+      });
       tagSearchable(access.access, {
         tabId: 'appearance',
         section: 'Accessibility',
@@ -360,7 +377,7 @@
         hint: 'Stronger contrast, focus ring, bigger buttons, words beside icons',
         keywords: 'wcag a11y contrast focus target icon labels vision motor keyboard',
       });
-      hostEl.append(access.text, access.corners, access.access);
+      hostEl.append(access.text, access.corners, access.letters, access.signs, access.access);
     }
     const less = window.__TK_LESS__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
     if (less) {
@@ -484,7 +501,7 @@
     hostEl.appendChild(slotsCard);
 
     const typoCard = mk(doc, 'div', 'tk-settings-card');
-    typoCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', `Arbux Typography (${side.toUpperCase()} side)`));
+    typoCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', `Typography (${side.toUpperCase()} side)`));
     const preRow = mk(doc, 'div', 'tk-settings-chips');
     for (const pid of Object.keys(TYPO_PRESETS)) {
       const b = mk(doc, 'button', 'tk-settings-chip', pid.replace('-', ' '));
@@ -532,7 +549,7 @@
     tagSearchable(typoCard, {
       tabId: 'appearance',
       section: 'Typography',
-      label: 'Arbux Typography Presets & Weights',
+      label: 'Typography Presets & Weights',
       hint: 'Body size, body weight, heading weight, small size, small weight per side',
       keywords: 'font typography size weight arbux crisp reading compact heading body text',
     });

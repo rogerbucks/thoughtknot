@@ -166,6 +166,35 @@ test('the clock of the Mac follows the region, also back to that of the device',
   assert.deepEqual(sent.slice(1), [{ zone: null }]);
 });
 
+test('the review inbox is reminded of in Research, also while Private is on the screen', async () => {
+  const doc = makeFakeDoc();
+  doc.getElementById = () => null;
+  doc.body = doc.createElement('body');
+  const make = doc.createElement;
+  doc.createElement = (tag) => {
+    const el = make.call(doc, tag);
+    return tag === 'dialog'
+      ? Object.assign(el, { showModal: () => (el.open = true), close: () => (el.open = false) })
+      : el;
+  };
+  const asked = [];
+  const remind = async (vault, body) => {
+    if (body) asked.push([vault, body.add?.kind]);
+    return { reminders: [], ...(vault === 'research' && { settings: { ...ON, isQuiet: false }, is_mac: false }) };
+  };
+  const host = { remind, vaults: () => ['research', 'private'], vault: () => 'private' };
+  const { open } = createReminders({ doc, host, setStatus() {}, now: () => NOW });
+  const all = (el = doc.body) => [el, ...el.children.flatMap((c) => all(c))];
+  await open();
+  all()
+    .find((el) => /review inbox/.test(el._text) && el.onclick)
+    .onclick();
+  await all()
+    .find((el) => el.dataset.k === 'hour')
+    .onclick();
+  assert.deepEqual(asked, [['research', 'review']]);
+});
+
 test('a private reminder shows its words only in the private notes, also in a notice of the browser', async () => {
   const doc = makeFakeDoc();
   doc.getElementById = () => null;

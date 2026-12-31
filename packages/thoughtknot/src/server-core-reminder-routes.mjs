@@ -5,7 +5,7 @@ import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
-export async function handleCoreReminderRoutes({ req, res, method, rest, studioDb, actorCtxFrom }) {
+export async function handleCoreReminderRoutes({ req, res, method, rest, studioDb, isFirstSpace, actorCtxFrom }) {
   if (rest !== '/reminders' || !['GET', 'POST'].includes(method)) return false;
   const { actorKind, actorId } = actorCtxFrom(req);
   if (!isByAppWindow(actorId)) assertActorAllowed(actorKind, { privileged: true });
@@ -21,6 +21,8 @@ export async function handleCoreReminderRoutes({ req, res, method, rest, studioD
   }
   const reminders = listReminders(studioDb);
   // The settings are for both vaults, and are kept in the one that is always open.
-  const more = isPrivate ? {} : { settings: readSettings(studioDb.db), is_mac: process.platform === 'darwin' };
+  // The Mac's own notices are for the first workspace only (src/server.mjs). In another one the browser shows them.
+  const isMac = isFirstSpace && process.platform === 'darwin';
+  const more = isPrivate ? {} : { settings: readSettings(studioDb.db), is_mac: isMac };
   return (void sendJson(res, 200, { reminders, ...more }), true);
 }

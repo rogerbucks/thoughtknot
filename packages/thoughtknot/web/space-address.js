@@ -34,6 +34,8 @@
 
   globalThis.__TK_SPACE__ = Object.freeze({
     code,
+    /** Known after the first answer of /api/status. */
+    isFirst: () => isFirst,
     /** Where a request goes. What belongs to the whole app keeps its address. */
     at: (url) => (isOwn(url) || url === '/api/status' ? base : '') + url,
     token,
