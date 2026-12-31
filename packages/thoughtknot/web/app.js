@@ -18,7 +18,6 @@ import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './pri
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
-  ALL_AREAS_LABEL,
   areaLabel,
   buildAreaOptions,
   hasNoArea,
@@ -31,6 +30,7 @@ import { bindSettingsScreen } from './settings-view.js';
 import { startShell } from './app-shell-actions.js';
 import { createRecover } from './private-recover.js';
 import { createStage2Workspace } from './stage2-workspace.js';
+import { allResearch } from './common-words.js';
 
 const state = {
   authenticated: false,
@@ -427,7 +427,7 @@ async function loadZone() {
   if (zone !== state.zone) return;
   const active = state.topics.find((t) => t.id === state.researchScope);
   const label = state.zone === 'private' ? 'Private' : 'Research';
-  const topicLabel = active ? areaLabel(active) : ALL_AREAS_LABEL;
+  const topicLabel = active ? areaLabel(active) : allResearch();
   setStatus(`Connected to ${label} vault · ${topicLabel} (${state.items.length} notes).`);
 }
 

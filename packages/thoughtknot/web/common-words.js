@@ -1,0 +1,34 @@
+// Words that many screens share (#3470), each in one place, so that a name can change everywhere at once.
+import { wordsFor } from './words.js';
+
+const say = wordsFor('common', {
+  untitled: 'Untitled',
+  items: { one: '{count} item', other: '{count} items' },
+  allResearch: 'All research',
+  general: 'General',
+});
+
+/** The groups that actions are in. An action names its group in English, and that name is changed only when it is drawn. */
+const sayGroup = wordsFor('actionGroups', {
+  'Go to': 'Go to',
+  Make: 'Make',
+  View: 'View',
+  App: 'App',
+  Anywhere: 'Anywhere',
+  'This note': 'This note',
+  'The selected item': 'The selected item',
+  'Review inbox': 'Review inbox',
+  'Used lately': 'Used lately',
+  'Put away': 'Put away',
+});
+/** The name of a group of actions as the user reads it. */
+export const groupName = (group) => (sayGroup.has(group) ? sayGroup(group) : group);
+
+/** The name of a note that has none. */
+export const untitled = () => say('untitled');
+/** Such as "3 items". */
+export const itemCount = (count) => say('items', { count });
+/** Every topic together. Roger chose Topic as the word for what screens still call an area (31 Dec 2026). */
+export const allResearch = () => say('allResearch');
+/** The topic that is there from the start. */
+export const generalTopic = () => say('general');

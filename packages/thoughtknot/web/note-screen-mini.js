@@ -6,6 +6,15 @@ import { menuRow } from './note-screen-menus.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { canPick } from './note-screen-pick.js';
 import { saveSize, sizable } from './note-screen-size.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenMini', {
+  onlyTitle: 'only the title',
+  minimise: 'Minimise',
+  showFull: 'Show in full',
+  minimiseEverything: 'Minimise everything',
+  showEverythingFull: 'Show everything in full',
+});
 
 const placeIdIn = (path) => path.slice(path.lastIndexOf('/') + 1);
 
@@ -50,14 +59,14 @@ function rowsFor(ctx, body, it, { key, run, words }) {
     body.append(
       menuRow(ctx.doc, { key: `${key}-${name}`, label, hint, run: () => run(() => setMini(ctx, it, isMini)) }),
     );
-  if (looks.some(({ mini }) => !mini)) row('mini', words[0], 'only the title', true);
+  if (looks.some(({ mini }) => !mini)) row('mini', words[0], say('onlyTitle'), true);
   if (looks.some(({ mini }) => mini)) row('full', words[1], null, false);
 }
 
 /** In the menu of an item, or of several that are selected. */
 export function miniRows(ctx, body, { el, what = null, key, run }) {
   const it = sizable(ctx, el);
-  if (it) rowsFor(ctx, body, what ? { ...it, what } : it, { key, run, words: ['Minimise', 'Show in full'] });
+  if (it) rowsFor(ctx, body, what ? { ...it, what } : it, { key, run, words: [say('minimise'), say('showFull')] });
 }
 
 /** In the menu of the open note, for all of its items that show. */
@@ -69,5 +78,5 @@ export function allMiniRows(ctx, body, { note, run }) {
   if (els.length === 0) return;
   const nodes = els.map((el) => local.nodes.find((n) => n.id === el.dataset.nodeId)).filter(Boolean);
   const it = { ...sizable(ctx, els[0]), what: { nodes, places: [], from: note.id } };
-  rowsFor(ctx, body, it, { key: 'all', run, words: ['Minimise everything', 'Show everything in full'] });
+  rowsFor(ctx, body, it, { key: 'all', run, words: [say('minimiseEverything'), say('showEverythingFull')] });
 }

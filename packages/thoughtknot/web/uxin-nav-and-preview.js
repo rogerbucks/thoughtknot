@@ -1,5 +1,22 @@
 // UXIN A (Spatial Minimap + Breadcrumb Trail) & UXIN B (Spacebar / Hover Quick-Look Preview) (#3115 Slice 5).
 // Zero-dependency ES module. Auto-hides breadcrumbs/minimap at root; never crosses Tier 1 -> Tier 2 boundary.
+import { wordsFor } from './words.js';
+
+const say = wordsFor('uxinNavAndPreview', {
+  spatialMinimap: 'Small map of the canvas',
+  oneWayRef: 'One-Way Ref · {tier}',
+  targetNode: 'Target Node: {id}',
+  snapshotHash: 'Snapshot Hash: {hash}',
+  localTierStub: 'Local Tier 1 stub only — zero live Tier 2 lookup.',
+  collapsedContainer: 'Collapsed Container',
+  mapPreview: '🗺️ Map Preview',
+  parentMirror: '↩ Parent Mirror',
+  notChecked: 'not checked',
+  quickLookPreview: 'Quick-Look preview',
+  moreItems: { one: '+ {count} more item', other: '+ {count} more items' },
+  unknown: 'unknown',
+  none: 'none',
+});
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -98,7 +115,7 @@ export function renderSpatialMinimap({ doc = globalThis.document, targetEl, mode
   svg.setAttribute('height', String(model.height));
   svg.setAttribute('viewBox', `0 0 ${model.width} ${model.height}`);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Small map of the canvas');
+  svg.setAttribute('aria-label', say('spatialMinimap'));
 
   for (const r of model.rects) {
     const rect = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -145,11 +162,11 @@ export function buildQuickLookSummary({ targetType, node, nodesById = new Map(),
     return {
       targetType: 'external_ref',
       title: node.title || ref.target_node_id || node.id,
-      badge: `One-Way Ref · ${ref.target_tier || 'tier2_research'}`,
+      badge: say('oneWayRef', { tier: ref.target_tier || 'tier2_research' }),
       lines: [
-        `Target Node: ${ref.target_node_id || 'unknown'}`,
-        `Snapshot Hash: ${ref.snapshot_hash ? `${String(ref.snapshot_hash).slice(0, 16)}…` : 'none'}`,
-        'Local Tier 1 stub only — zero live Tier 2 lookup.',
+        say('targetNode', { id: ref.target_node_id || say('unknown') }),
+        say('snapshotHash', { hash: ref.snapshot_hash ? `${String(ref.snapshot_hash).slice(0, 16)}…` : say('none') }),
+        say('localTierStub'),
       ],
       childCount: 0,
     };
@@ -157,9 +174,9 @@ export function buildQuickLookSummary({ targetType, node, nodesById = new Map(),
   const kids = placementsByParent.get(node.id) || [];
   const childTitles = kids.slice(0, 6).map((p) => nodesById.get(p.child_id)?.title || p.child_id);
   const badgeMap = {
-    collapsed_container: 'Collapsed Container',
-    map_chip: '🗺️ Map Preview',
-    parent_link: '↩ Parent Mirror',
+    collapsed_container: say('collapsedContainer'),
+    map_chip: say('mapPreview'),
+    parent_link: say('parentMirror'),
   };
   return {
     targetType,
@@ -168,7 +185,7 @@ export function buildQuickLookSummary({ targetType, node, nodesById = new Map(),
     lines:
       childTitles.length > 0
         ? childTitles
-        : [`${node.kind} · ${node.default_layout || 'flow'} · ${node.trust_status || 'not checked'}`],
+        : [`${node.kind} · ${node.default_layout || 'flow'} · ${node.trust_status || say('notChecked')}`],
     childCount: kids.length,
   };
 }
@@ -181,7 +198,7 @@ export function createQuickLookController({ doc = globalThis.document, hostEl, r
   const popover = mk(doc, 'aside', 'tk-quicklook-popover');
   popover.hidden = true;
   popover.setAttribute('role', 'dialog');
-  popover.setAttribute('aria-label', 'Quick-Look preview');
+  popover.setAttribute('aria-label', say('quickLookPreview'));
   if (hostEl) hostEl.appendChild(popover);
 
   let timer = null;
@@ -199,7 +216,7 @@ export function createQuickLookController({ doc = globalThis.document, hostEl, r
     const ul = mk(doc, 'ul', 'tk-ql-list');
     for (const line of summary.lines) ul.appendChild(mk(doc, 'li', '', line));
     if (summary.childCount > summary.lines.length) {
-      ul.appendChild(mk(doc, 'li', 'muted', `+ ${summary.childCount - summary.lines.length} more item(s)`));
+      ul.appendChild(mk(doc, 'li', 'muted', say('moreItems', { count: summary.childCount - summary.lines.length })));
     }
     popover.appendChild(ul);
     popover.hidden = false;

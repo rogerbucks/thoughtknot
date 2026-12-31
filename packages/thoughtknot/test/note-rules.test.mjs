@@ -199,6 +199,12 @@ test('a percentage in a filter is kept without its sign, so it can be changed as
   await type(fx, 'filter-0-value', '25,5 %');
   assert.match(JSON.stringify(saved(fx)), /"25\.5"/);
   assert.equal(fx.byKey('filter-0-value').value, '25,5');
+  // A filter from before that rule still holds its sign.
+  fx.db.db.prepare('UPDATE view_overrides SET deltas_json = replace(deltas_json, \'"25.5"\', \'"25.5 %"\')').run();
+  await fx.ws.load();
+  await settle();
+  assert.match(JSON.stringify(saved(fx)), /"25\.5 %"/);
+  assert.equal(fx.byKey('filter-0-value').value, '25,5');
 });
 
 test('several filters go together by all or by any', async (t) => {

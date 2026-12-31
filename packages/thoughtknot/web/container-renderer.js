@@ -7,6 +7,7 @@ import {
   renderContainerLeadBody,
   renderEmbeddedMapElement,
   renderExpander,
+  renderJump,
   renderLeafElement,
   renderTabStrip,
   renderTableLayout,
@@ -19,6 +20,7 @@ import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
 import { editTitle } from './note-screen-menus.js';
 import { isGroup } from './note-screen-used.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
 
 export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);
@@ -235,7 +237,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   );
   frame.dataset.nodeId = nodeId;
   frame.setAttribute('role', 'group');
-  frame.setAttribute('aria-label', node.title || 'Untitled');
+  frame.setAttribute('aria-label', node.title || untitled());
   frame.dataset.placementPath = placementPath;
   const head = mk(doc, 'header', 'tk-container-head');
   if (chrome === 'unbounded' && !group) head.appendChild(mk(doc, 'span', 'tk-drag-handle', '⋮⋮'));
@@ -269,12 +271,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
       onCapture: callbacks.onDropCapture,
     });
   }
-  if (readOnly) {
-    const jump = mk(doc, 'button', 'btn-tiny', 'Jump ↑');
-    jump.type = 'button';
-    jump.onclick = () => callbacks.onJumpToNode?.(node.id);
-    head.appendChild(jump);
-  }
+  if (readOnly) head.appendChild(renderJump(doc, () => callbacks.onJumpToNode?.(node.id)));
   frame.appendChild(head);
   frame.onclick = (ev) => {
     ev.stopPropagation();

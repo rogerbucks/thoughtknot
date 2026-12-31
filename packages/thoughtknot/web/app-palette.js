@@ -2,6 +2,7 @@
 // ordered from palette-search.js. It remembers which actions were used, by id, on this device. It never keeps a name or
 // a word from a note.
 
+import { groupName } from './common-words.js';
 import { createSearch } from './palette-search.js';
 import { icon, isMac, mk } from './note-screen-menus.js';
 
@@ -184,7 +185,7 @@ export function createPalette({
     ui.rows = rows.map((one, i) => {
       if (!isAsked && !step && one.group !== group) {
         group = one.group;
-        const title = mk(doc, 'div', 'tk-palette-group', group);
+        const title = mk(doc, 'div', 'tk-palette-group', groupName(group));
         title.setAttribute('role', 'presentation');
         list.append(title);
       }
@@ -194,7 +195,7 @@ export function createPalette({
       if (one.off) row.setAttribute('aria-disabled', 'true');
       row.append(icon(doc, one.icon || 'closed'));
       row.append(mk(doc, 'span', 'tk-palette-title', one.step ? `${one.title} …` : one.title));
-      const hint = one.off || (isAsked && !step ? one.group : null);
+      const hint = one.off || (isAsked && !step ? groupName(one.group) : null);
       if (hint) row.append(mk(doc, 'span', 'tk-palette-hint', hint));
       if (one.keys && !one.off) row.append(drawKeys(doc, one.keys));
       row.onclick = () => void choose(i);
