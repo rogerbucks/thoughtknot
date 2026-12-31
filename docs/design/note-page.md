@@ -1,32 +1,55 @@
 ---
-title: 'Notes: one page, any object. Design rules'
-status: direction agreed by Roger on 31 December 2026, mock-up in progress (not built)
+title: 'Notes: any content, shown in many ways. Design rules'
+status: approved by Roger on 31 December 2026, with the parts marked Proposed still open (not built)
 issue: '#3337, #3380, #3402'
-scope: how a note shows its objects as a canvas or a document, kinds of text, themes with overrides, and movement
+scope: what a note is, the ways to show one, kinds of text, themes with overrides, and movement
 ---
 
-# One page, any object
+# Notes: any content, shown in many ways
 
-How a note becomes one page of objects, seen as a canvas or as a document, with text that wraps or scales, themes, and
-moving styles. The note screen's own spec is #3337. Themes across the whole app are #3380. The timeline is #3345 and
+What a note is, and the ways to show one, with text that wraps or scales, themes, and moving styles. The note screen's own spec is #3337. Themes across the whole app are #3380. The timeline is #3345 and
 [ink-effects.md](ink-effects.md).
 
-**Status, 31 Dec 2026.** Roger agreed the direction. The details marked _Proposed_ are Claude's, and are settled on a
-mock-up before any app code changes. Nothing here changes a stored note.
+**Status, 31 Dec 2026.** Roger approved this, and Claude's recommendations with it. What is still marked _Proposed_ was not
+put to him in full, or came later. Nothing here changes a stored note.
 
 ## Decisions
 
 | Decision                                                                                          | By                              |
 | ------------------------------------------------------------------------------------------------- | ------------------------------- |
 | A drawing is part of a note, one more kind of media, and not a layer of its own                   | Roger                           |
-| A note is one page of objects, and any media can be put on it                                     | Roger, on Claude's proposal     |
-| The same objects show as **Canvas** or **Document**. Changing the view changes nothing stored      | Roger, on Claude's proposal     |
+| A note can hold anything, from one line to a whole plan, and any media can go in it | Roger, on Claude's proposal |
+| The **note** is the main idea, not a page. A page is only one way to show it | Roger |
+| **Canvas** and **Document** are two views of the same note. Changing the view changes nothing stored      | Roger, on Claude's proposal     |
 | Text is treated as copy in some views, with its own size and wrapping, and as a graphic in others | Roger                           |
 | Two kinds of text, **Writing** and **Lettering**, with one button to swap them                    | Roger, on Claude's proposal     |
 | Themes set the look of each role, pens and sizes included, and any property can be overridden     | Roger                           |
 | Lines, arrows, pens, formats and shapes can move, and link with animations                        | Roger                           |
-| Movement comes in two kinds: a **moving style** and an **animation**                              | Claude, told to Roger. Proposed |
-| A mock-up comes first. The app changes after Roger has judged it                                  | Roger                           |
+| Movement comes in two kinds: a **moving style** and an **animation** | Roger, on Claude's proposal |
+| A blank note is ready to type in, at page width. The same words also show on an endless canvas | Roger |
+| To-dos and comments go inside a note, to mark what to think through or fix | Roger |
+| A note opens in the view that was used last | Roger, on Claude's proposal |
+| Right-to-left and top-to-bottom writing are both in the plan. Top-to-bottom English is for later | Roger |
+| Anything in a note can be sized and turned, notes inside it too | Roger |
+
+## What a note is
+
+A note is what is in it, and its links. It is not a page, a screen or a file.
+
+- **It can be one line.** Its first words are its name. Nothing else is needed, and no layout is chosen for it.
+- **It can grow.** Add a line, a photo or a drawing, and it is still the same note.
+- **It can hold other notes.** The same note can be shown in several places. It is one note, not copies, so a change shows
+  everywhere.
+
+| Where a note shows  | How it looks                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| In a list of notes  | One line                                                                                 |
+| Inside another note | One line, a card with its first lines, or all of it. Opening it goes into the note itself |
+| Opened              | List, Document or Canvas, beside the note's other layouts (Board, Calendar, Table and so on in #3337) |
+
+- A note opens in the view that was used last. A new note opens as a Document.
+- Its name is its first heading, or its first words when it has none. Moving other things on the canvas never renames it.
+- A nested note shown in full inside another shows the notes in it as one line each, so nothing nests without end.
 
 ## Objects
 
@@ -42,14 +65,92 @@ mock-up before any app code changes. Nothing here changes a stored note.
 
 |                 | Canvas                           | Document                                    |
 | --------------- | -------------------------------- | ------------------------------------------- |
-| Place           | Anywhere on the page             | One after another, in reading order         |
+| Place           | Anywhere on the canvas           | One after another, in reading order         |
 | Moving          | Drag, with magnets               | Earlier and Later                           |
 | Getting closer  | Zoom, which magnifies everything | Reading size, which changes only Writing    |
-| Starts on _(Proposed)_ | Computer                  | Phone                                       |
 
+- **List** shows each object as one line, in the same order.
 - Every object has a place in the **reading order**. Until the user sets it, it is worked out from the canvas: top to
   bottom, then left to right. Changing it never moves anything on the canvas. Screen readers and Document use it.
 - Every layout keeps the reading order, and treats every kind of object alike.
+
+- The canvas has no edges. It grows on every side, and **See all of it** brings everything into view.
+
+## Typing
+
+- **A new note opens ready to type.** No title comes first, and no kind of item has to be picked.
+- Enter starts the next paragraph, and Shift+Enter a new line in the same one. Backspace at the start joins it to the one
+  before. The arrow keys go from one paragraph to the next.
+- In Document, a press below the last line carries on from there. On the canvas, a double press on empty space starts
+  words at that spot.
+- Paragraphs are as wide as the page. On the canvas they keep that width in one column, and what is below makes room.
+
+### Text is Markdown underneath _(Proposed)_
+
+- The user sees formatted words, not Markdown signs. What they type (`# `, `- `, `[] `) formats as they type.
+- Markdown is what is stored, as it is today, so a note stays readable anywhere.
+- New features are added one at a time, each with its own sign in the text. Footnotes are `[^1]`.
+- **Nothing is lost.** What a version of the app does not know stays in the note as readable text, unchanged when saved.
+- A table with merged cells does not fit in Markdown. It is an object of its own, with a simpler Markdown copy for export.
+  This is agreed with the tables work (#3346) before it is built.
+
+## To-dos and comments
+
+|                      | To-do                                         | Comment                                     |
+| -------------------- | --------------------------------------------- | ------------------------------------------- |
+| What it is           | A line of the note that can be ticked         | A remark about words or an object           |
+| How to add one       | `[] ` or `/todo` at the start of a line, or the button | Pick words or an object, then Comment |
+| Where it is kept     | In the words, as `- [ ]`                      | Beside the note, never in its words         |
+| Where it shows       | In its place, and in one **Still to do** list | As a pin, and in the side panel             |
+| How it ends          | Ticked                                        | Resolved. It can be opened again            |
+
+- A comment can also be a to-do. That is how to mark "think this through" on words without changing them.
+- The app already draws `- [ ]` as a box that cannot be ticked, and already has a comments type. Both are built on, not
+  replaced.
+- A comment keeps to its words when they move. If they are deleted, it stays with the object and shows the old words.
+
+### One list of things to do _(Proposed)_
+
+- **Still to do** is a view over every note. It stores nothing of its own.
+- _Now_, _Issues_ and _Plans_ stay as they are, for planned work with a due date or priority. **Plan this** makes a Now
+  record from a to-do and links the two. From then on the record holds whether it is done, and the box in the note shows
+  that. So one thing is never open in one place and done in another.
+
+### What takes the check off a note _(Proposed)_
+
+| Change                                | By the user      | By an assistant            |
+| ------------------------------------- | ---------------- | -------------------------- |
+| Comment, reply or resolve             | Check stays      | Check stays. Marked as theirs |
+| Tick or untick a to-do                | Check stays      | Becomes a proposal         |
+| Add, reword or remove a to-do         | As for any words | As for any words           |
+
+## Which way it reads
+
+- Each paragraph takes its direction from its own words, so Arabic, Hebrew, Persian and Urdu read right to left without a
+  setting, also beside English. The user can set it by hand.
+- A note takes its direction from its first words. Its list, boxes, pins and reading order then go from the right.
+- **Top to bottom** is a setting for a text, for Chinese, Japanese and Korean (columns from the right) and Mongolian
+  (columns from the left).
+- English from top to bottom is for later. No common language is written from the bottom up today, so there is no rule for
+  it.
+- New styles use start and end, never left and right. A test stops new left and right rules in the note's styles.
+- The app's own menus stay as they are until the app has those languages.
+
+## Size, turn and flip
+
+| Change       | One object                                            | A note inside a note                                    |
+| ------------ | ----------------------------------------------------- | ------------------------------------------------------- |
+| Drag a corner | Pictures and Lettering scale. Writing wraps          | **Rearranges it**: the box changes and what is in it wraps |
+|              |                                                       | **Scales it all**: everything in it grows together       |
+| Turn         | Any angle, with a small pull at 0, 90, 180 and 270. Shift goes in steps of 15 | As one. What is in it keeps its own angles |
+| Flip         | Drawings, photos and videos. Labels move but their words are never mirrored | No |
+
+- Several things turn as one, around the middle of them all.
+- Writing stays upright. It is swapped to Lettering to turn it.
+- Marks, labels and comments go with the object.
+- Turning shows on Canvas only. Document keeps everything upright. Flipping shows in both.
+- **Reset** brings back the size and angle from before the first change, and Undo covers each step.
+- Sizes and angles can also be typed, and changed with the keyboard.
 
 ## Writing and Lettering
 
@@ -57,9 +158,9 @@ mock-up before any app code changes. Nothing here changes a stored note.
 | -------------------- | --------------------------------- | ----------------------------------------------------- |
 | Dragging its corner  | Makes the box wider. Words wrap   | Makes the words bigger                                |
 | Line breaks          | Fit the space                     | Stay where the user put them                          |
-| In Document          | The reading size, full width      | Its own look. It shrinks if it would not fit          |
+| In Document          | The reading size, full width      | Its own look, upright. It shrinks if it would not fit |
 | Size comes from      | Its role: Heading, Body, Caption  | Its own size                                          |
-| Turning              | No                                | Yes                                                   |
+| Turning              | No                                | Yes, on Canvas                                        |
 
 1. The words are stored apart from their look. Each view lays out the same words.
 2. Lettering is real text: it can be searched, copied, edited and read aloud. It is never stored as a picture.
@@ -73,7 +174,7 @@ One theme system for the whole app, not one for screens and one for notes. A loo
 last one that says something wins:
 
 1. **The app's theme**, light or dark (`web/mission-theme.css`).
-2. **The note's theme**, if it has one. It covers the page, not the app's bars and menus.
+2. **The note's theme**, if it has one. It covers the note, not the app's bars and menus.
 3. **The role in this note**: Heading, Body, Caption, Lettering, Pen, Marker, Highlighter, Flow pen or Box.
 4. **The object**, for only the properties changed on it by hand.
 
@@ -83,7 +184,7 @@ last one that says something wins:
   [ink-effects.md](ink-effects.md).
 - Changing a role changes every object with that role in the note, except where it was changed by hand.
 - The format painter copies the changes made by hand, so the target keeps following its theme for the rest.
-- A theme can set colours, sizes, pen widths, line texture, fills, corners, the page behind and movement.
+- A theme can set colours, sizes, pen widths, line texture, fills, corners, the background and movement.
 - Every theme meets 4.5:1 for words and 3:1 for lines, in light and dark. Colour is never the only sign of a meaning.
 - Chalkboard (#3190) becomes one of these themes.
 
@@ -105,6 +206,19 @@ last one that says something wins:
 - One button pauses all movement in the note. It starts paused when the device is set to reduce motion. Nothing flashes
   more than three times a second. Prints and pictures of the note are still.
 - A moving style never changes the points of a line, or their order.
+
+## Build order
+
+Each part is its own issue, reaches TEST first, and lands in the Antigravity app and the browser app together.
+
+1. Typing straight on, and reading direction for each paragraph. Direction comes first because every later part draws text.
+2. Pens and roles: the role names, and storing only what was changed by hand (#3380, part 5).
+3. To-dos, then comments.
+4. Drawings as items, with List, Document and Canvas as views of one note.
+5. Size, turn and flip, with Writing and Lettering.
+6. Themes for a note, then moving styles.
+7. Top-to-bottom writing, footnotes, and tables with merged cells.
+8. Animate, with the link from the timeline to moving styles (#3402).
 
 ## Still to settle
 

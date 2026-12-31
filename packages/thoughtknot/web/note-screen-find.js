@@ -5,6 +5,7 @@ import { ITEM } from './note-screen-pick.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 import { isBehind } from './note-screen-undo.js';
 import { firstWords, plainWords, readWords } from './note-words.js';
+import { normalizeSearchParams } from './search-filter-ui.js';
 
 const ALL = 'tk-find';
 const NOW = 'tk-find-now';
@@ -228,7 +229,11 @@ export function createFind(ctx, screen) {
   const everywhere = () => {
     const { query } = find;
     close({ refocus: false });
-    ctx.searchAll(query);
+    if (query.trim()) {
+      local.searchParams = normalizeSearchParams({ ...local.searchParams, q: query });
+      local.searchQuery = query;
+      ctx.renderStage();
+    }
     screen.panels.open('search', screen.findButton());
   };
   const main = mk(doc, 'div', 'tk-find-row');
