@@ -19,8 +19,9 @@ Fri 1 Jan    2  Layouts and presenting
 Sat 2 Jan    3  Writing, pens and media
 Sun 3 Jan    4  Notes inside notes, and baselines
 Mon 4 Jan    5  Animate and paint
-Tue 5 Jan    6  Review of assistant changes
+Tue 5 Jan    6  Review and History
 Wed 6 Jan    7  Help, offline, reminders, languages
+Thu 7 Jan    8  Themes and finishing touches
 ```
 
 | Ship | Holds |
@@ -30,10 +31,11 @@ Wed 6 Jan    7  Help, offline, reminders, languages
 | 3 | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document (#3337), pens and chalk (#3495), storing photos, sound, video and files (#3503), language settings and what AI is told (#3467, #3469) |
 | 4 | Placing things in the text (#3459), footnotes and merged cells (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468), links to an exact spot in a note (#3507). Baselines, Follows, Frozen, and a record of who changed what (#3457) |
 | 5 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345) |
-| 6 | The review screen, with links to a change or a baseline, the companion note and its history, and "What's changed since this was frozen" (#3457), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
+| 6 | Review and History only (#3457): the review, one change at a time, the companion note, "What's changed since this was frozen", and links to a change or a baseline. **History** on every note, element, drawing and view: what changed, who, when and why, at any time |
 | 7 | First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499), right-to-left menus (#3471), the first languages (#3472) |
+| 8 | The rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
 
-## After Ship 7
+## After Ship 8
 
 No dates yet.
 
@@ -50,6 +52,6 @@ Not decided. Don't build these as if they were.
 - Whether the language settings are right as drawn. Claude recommends that the note to AI starts off (#3467, #3469).
 - The first languages. Claude recommends Arabic, German and Japanese, each checked by a fluent person (#3472).
 - Whether a picked layout saves straight away (#3337).
-- The mock-up of the review screen, which shows one change at a time (#3457, Ship 6). The part in Ship 4 can start.
+- How the review screen looks. Showing one change at a time is agreed, and Roger sees a mock-up before it is built (#3457, Ship 6). The part in Ship 4 can start.
 - Whether assistants may read finances (#3349).
 - Whether watchers show public alerts that mention passwords (#3350).
