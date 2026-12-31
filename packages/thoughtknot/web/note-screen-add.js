@@ -4,6 +4,7 @@ import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { namesakes, partNote, tellApart, whereItIs } from './note-screen-used.js';
+import { openTimeline } from './note-timeline.js';
 import { isAllAreas } from './research-scope.js';
 import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -179,6 +180,8 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
   row('add-map', 'Map', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
   row('add-tab', 'Tab', null, make('tab_add', {}));
+  if (!inAll)
+    row('add-timeline', 'Timeline', 'change how items look over time', () => run(() => openTimeline(ctx, true)));
   row(
     'add-have',
     'Something you already have',

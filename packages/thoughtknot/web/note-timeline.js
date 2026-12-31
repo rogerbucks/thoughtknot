@@ -1,0 +1,359 @@
+// The timeline of a note (#3345): a panel under the note where the user picks a time, an item, and what it does. It
+// changes how items look while the playhead moves, never the note. This file holds the panel and plays it. The strip for
+// editing is in note-timeline-edit.js, and the ruler and rows are in note-timeline-rows.js.
+
+import { barButton, icon, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
+import { isBehind, undoThis } from './note-screen-undo.js';
+import { UNITS, changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './note-timeline-data.js';
+import { renderEdit } from './note-timeline-edit.js';
+import { clock } from './note-timeline-fx.js';
+import { showLooks } from './note-timeline-look.js';
+import { moveHeads, renderRows, spanOf } from './note-timeline-rows.js';
+import { PLAYBACK_SPEEDS, TimelinePlayer } from './timeline-engine.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const ITEM = '[data-node-id]';
+/** Two times this near each other are the same one to the user. */
+const NEAR = 20;
+
+const isCalm = ({ doc }) => Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+const titleOf = (ctx, id) => ctx.local.nodes.find((n) => n.id === id)?.title || 'Untitled';
+
+/** The item that is chosen on the page, when it is one that can have effects. */
+function chosenItem(ctx) {
+  const { local, ui } = ctx;
+  const id = local.selectedNodeId;
+  if (!id || id === local.activeContainerId) return null;
+  const el = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])].find((one) => one.dataset.nodeId === id);
+  return el ? { id, title: titleOf(ctx, id), el } : null;
+}
+
+/** Moves the note so that the item a moment is about can be seen. */
+function showMoment(ctx, moment) {
+  const all = moment?.see ? [...(ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? [])] : [];
+  const el = all.find((one) => one.dataset.nodeId === moment.see);
+  el?.scrollIntoView?.({ block: 'nearest', behavior: isCalm(ctx) ? 'auto' : 'smooth' });
+}
+
+const lastMoment = (moments, ms) => moments.findLast((m) => m.at <= ms + NEAR) ?? null;
+
+/** What the time says: seconds, or how many moments have been reached. */
+function timeWords({ unit, moments }, ms) {
+  if (unit !== 'click') return clock(ms, { tenths: true });
+  return `${moments.filter((m) => m.at <= ms + NEAR).length} of ${moments.length}`;
+}
+
+/** Everything the parts of the panel can ask for. There is one for each note screen. */
+function createTimeline(ctx) {
+  const { doc, local } = ctx;
+  const tl = {
+    noteId: null,
+    data: null,
+    picked: null,
+    isFine: false,
+    isDetails: false,
+    shown: new Set(),
+    seen: null,
+    isHeld: false,
+  };
+  const player = new TimelinePlayer();
+  tl.player = player;
+  tl.now = () => player.currentTimeMs;
+  tl.timeWords = (ms) => timeWords(tl.data, ms);
+  tl.chosenItem = () => chosenItem(ctx);
+  tl.redraw = () => drawPanel(ctx);
+
+  const paint = () => {
+    const isOn = local.timelineOpen && tl.data;
+    showLooks(ctx.ui.treeHost, isOn ? player.snapshot().evaluation.overrides : null, tl.shown);
+    if (isOn) moveHeads(ctx, tl);
+    // The buttons of the chosen item go where the item is, once it stands still.
+    if (!player.playing) ctx.followItem?.();
+  };
+  tl.paint = paint;
+  let wasPlaying = false;
+  player.subscribe(() => {
+    paint();
+    if (player.playing && tl.data) {
+      const moment = lastMoment(tl.data.moments, tl.now());
+      if (moment && moment.id !== tl.seen) showMoment(ctx, moment);
+      tl.seen = moment?.id ?? null;
+    }
+    if (wasPlaying !== player.playing) {
+      wasPlaying = player.playing;
+      if (tl.data) drawPanel(ctx);
+    }
+  });
+
+  tl.halt = () => {
+    if (player.playing) player.pause();
+  };
+  /** Goes to a time and stays there. */
+  tl.jump = (ms, { see = null } = {}) => {
+    tl.halt();
+    player.seek(Math.max(0, Math.round(ms)));
+    tl.seen = lastMoment(tl.data?.moments ?? [], tl.now())?.id ?? null;
+    if (see) showMoment(ctx, see);
+  };
+  /** Plays on from here to the end, or only as far as `until`. */
+  tl.play = (until = null) => {
+    if (!tl.data) return;
+    const end = until ?? lengthOf(tl.data);
+    if (end <= 0) return void ctx.setStatus('Nothing happens yet. Choose an item, then what it does.');
+    if (tl.now() >= end - 1) player.seek(0);
+    player.isCalm = isCalm(ctx);
+    player.stops = until === null && tl.data.unit === 'click' ? tl.data.moments.map((m) => m.at) : [];
+    player.until = end;
+    player.play();
+  };
+  tl.toggle = () => (player.playing ? player.pause() : tl.play());
+  /** The moment before or after this time. */
+  tl.step = (by) => {
+    const { moments } = tl.data;
+    const next = by > 0 ? moments.find((m) => m.at > tl.now() + NEAR) : moments.findLast((m) => m.at < tl.now() - NEAR);
+    if (by > 0 && next && tl.data.unit === 'click') return tl.play();
+    tl.jump(next?.at ?? (by > 0 ? lengthOf(tl.data) : 0), { see: next });
+    tl.redraw();
+  };
+  tl.pick = (picked) => {
+    tl.picked = picked;
+    tl.redraw();
+  };
+  /** Saves a change, then says so with Undo beside it. */
+  tl.change = async (make, message = null) => {
+    tl.halt();
+    const isDone = await changeTimeline(ctx, tl.noteId, make);
+    if (!isDone || !message) return isDone;
+    const said = tl.data?.isTried ? `${message} Only you can keep it, in ThoughtKnot.` : message;
+    showUndoToast({ doc, hostEl: ctx.hostEl, message: said, onUndo: tl.data?.isTried ? null : undoThis(ctx) });
+    return isDone;
+  };
+  tl.addMoment = () => {
+    const at = Math.round(tl.now());
+    if (tl.data.moments.some((m) => Math.abs(m.at - at) < 300))
+      return void ctx.setStatus('There is already a moment here.');
+    const id = newId('m');
+    tl.picked = { kind: 'moment', id };
+    const see = firstInSight(ctx);
+    void tl
+      .change(
+        (now) => ({ set: { moments: [...now.moments, { id, at, name: `Moment ${now.moments.length + 1}`, see }] } }),
+        'Moment added.',
+      )
+      .then(() => {
+        const name = ctx.hostEl.querySelector?.('[data-k="tl-moment-name"]');
+        name?.focus?.();
+        name?.select?.();
+      });
+  };
+  return tl;
+}
+
+/** The first item that can be seen, for a moment that is made now. */
+function firstInSight({ ui }) {
+  const top = ui.scroll.getBoundingClientRect?.().top ?? 0;
+  const all = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])];
+  const el = all.find((one) => {
+    if (one.classList.contains('is-root')) return false;
+    const { top: at, height } = one.getBoundingClientRect();
+    return at + height > top + 60;
+  });
+  return el?.dataset.nodeId ?? null;
+}
+
+function renderHead(ctx, tl) {
+  const { doc, screen } = ctx;
+  const head = mk(doc, 'div', 'tk-tl-head');
+  const button = (props) => barButton(doc, props);
+  const isPlaying = tl.player.playing;
+  const time = mk(doc, 'span', 'tk-tl-time', timeWords(tl.data, tl.now()));
+  const gear = panelButton(screen, doc, 'tl-set', 'timeline', { label: 'Timeline settings', iconName: 'options' });
+  head.append(
+    button({ key: 'tl-back', label: 'Moment before', iconName: 'back', cls: 'tk-tl-wide', run: () => tl.step(-1) }),
+    button({
+      key: 'tl-play',
+      label: isPlaying ? 'Pause' : 'Play',
+      iconName: isPlaying ? 'pause' : 'play',
+      cls: 'is-main',
+      run: () => tl.toggle(),
+    }),
+    button({ key: 'tl-next', label: 'Next moment', iconName: 'closed', cls: 'tk-tl-wide', run: () => tl.step(1) }),
+    time,
+    button({
+      key: 'tl-add-moment',
+      label: 'Add a moment at the playhead',
+      text: 'Moment',
+      iconName: 'add',
+      run: () => tl.addMoment(),
+    }),
+    mk(doc, 'span', 'tk-tl-gap'),
+    gear,
+    button({
+      key: 'tl-details',
+      label: tl.isDetails ? 'Back to the simple view' : 'Show every row and dot',
+      text: 'Details',
+      iconName: 'list',
+      pressed: tl.isDetails,
+      run: () => {
+        tl.isDetails = !tl.isDetails;
+        tl.redraw();
+      },
+    }),
+    button({ key: 'tl-close', label: 'Close the timeline', iconName: 'close', run: () => openTimeline(ctx, false) }),
+  );
+  return head;
+}
+
+function fillSettings(ctx, tl) {
+  const { doc, screen, local } = ctx;
+  const body = screen.body.timeline;
+  body.textContent = '';
+  if (!tl.data) return;
+  body.append(menuHeading(doc, 'The playhead runs on'));
+  for (const [unit, label, hint] of UNITS) {
+    const run = () => void tl.change(() => ({ set: { unit } }));
+    body.append(menuRow(doc, { key: `tl-unit-${unit}`, label, hint, checked: tl.data.unit === unit, run }));
+  }
+  const speeds = mk(doc, 'div', 'tk-nm-seg');
+  for (const speed of PLAYBACK_SPEEDS) {
+    const run = () => {
+      tl.player.setSpeed(speed);
+      fillSettings(ctx, tl);
+    };
+    speeds.append(
+      menuRow(doc, { key: `tl-speed-${speed}`, label: `${speed}×`, checked: tl.player.speed === speed, run }),
+    );
+  }
+  const off = () =>
+    screen.run(async () => {
+      local.timelineOpen = false;
+      await tl.change((now) => now && { remove: true }, 'Timeline taken off.');
+    });
+  const hint = 'the note stays as it is';
+  body.append(
+    menuHeading(doc, 'Speed'),
+    speeds,
+    menuRow(doc, { key: 'tl-remove', label: 'Take the timeline off', hint, run: off }),
+  );
+}
+
+/** The thin bar that opens a closed timeline again. */
+function renderClosed(ctx, tl) {
+  const { doc } = ctx;
+  const bar = mk(doc, 'button', 'tk-tl-bar');
+  bar.type = 'button';
+  bar.dataset.k = 'tl-open';
+  const { moments } = tl.data;
+  const long = clock(lengthOf(tl.data));
+  const count = moments.length === 1 ? '1 moment' : `${moments.length} moments`;
+  bar.append(icon(doc, 'play'), mk(doc, 'b', '', 'Timeline'), mk(doc, 'span', 'tk-tl-hint', `${long} long, ${count}`));
+  bar.append(mk(doc, 'span', 'tk-tl-open', 'Open'));
+  bar.onclick = () => openTimeline(ctx, true);
+  return bar;
+}
+
+/** Keeps the round buttons above the panel. */
+function liftButtons({ ui, hostEl }) {
+  const lift = () => hostEl.style.setProperty?.('--tk-foot', `${ui.timelineHost.offsetHeight || 0}px`);
+  lift();
+  if (ui.timelineSize || typeof ResizeObserver !== 'function') return;
+  ui.timelineSize = new ResizeObserver(lift);
+  ui.timelineSize.observe(ui.timelineHost);
+}
+
+function drawPanel(ctx) {
+  const { doc, ui, hostEl, local, screen, timeline: tl } = ctx;
+  // What is being dragged stays the same element until it is let go.
+  if (tl.isHeld) return;
+  const host = ui.timelineHost;
+  host.hidden = !tl.data;
+  const old = host.querySelector?.('.tk-tl-rows');
+  const top = old?.scrollTop ?? 0;
+  keepFocus(doc, hostEl, () => {
+    host.textContent = '';
+    if (!tl.data) return;
+    if (!local.timelineOpen) return void host.append(renderClosed(ctx, tl));
+    const panel = mk(doc, 'section', `tk-tl${tl.isDetails ? ' has-details' : ''}`);
+    panel.setAttribute('aria-label', 'Timeline');
+    const rows = renderRows(ctx, tl);
+    panel.append(renderHead(ctx, tl), renderEdit(ctx, tl), rows);
+    host.append(panel);
+    rows.scrollTop = top;
+    moveHeads(ctx, tl);
+  });
+  if (screen.panels.current() === 'timeline') fillSettings(ctx, tl);
+  liftButtons(ctx);
+}
+
+/** Opens or closes the panel. Closed, the note looks as it always does. */
+export function openTimeline(ctx, isOpen) {
+  const { local, timeline: tl } = ctx;
+  tl.halt();
+  local.timelineOpen = isOpen;
+  tl.picked = null;
+  if (isOpen && !tl.data) {
+    const add = { id: newId('track'), name: 'Timeline' };
+    const moments = [{ id: newId('m'), at: 0, name: 'Start' }];
+    return tl.change((now) => (now ? null : { add, set: { unit: 'sec', moments } }), 'Timeline added.');
+  }
+  drawPanel(ctx);
+  tl.paint();
+  return Promise.resolve();
+}
+
+export const readTimelines = (ctx) => fetchTimelines(ctx);
+
+/** Brings the panel up to date with the note, each time it is drawn. */
+export function showTimeline(ctx, note, canHold) {
+  const { local, timeline: tl } = ctx;
+  if (tl.noteId !== note.id) {
+    tl.halt();
+    // The timeline of another note starts at its own beginning, and closed.
+    if (tl.noteId) local.timelineOpen = false;
+    Object.assign(tl, { noteId: note.id, picked: null, isFine: false, seen: null });
+    tl.player.currentTimeMs = 0;
+  }
+  tl.data = note._virtual || !canHold ? null : timelineOf(ctx, note.id);
+  // It can be undone while it plays, and then there is no end to stop at.
+  if (!tl.data) tl.halt();
+  tl.player.cues = tl.data?.cues ?? [];
+  // The playhead can go past the end, because that is where the next effect may have to be.
+  tl.player.lengthMs = tl.data ? spanOf(tl.data) : 0;
+  tl.player.isCalm = isCalm(ctx);
+  ctx.screen.fill.timeline = () => fillSettings(ctx, tl);
+  drawPanel(ctx);
+}
+
+/** Puts the looks back after the items were drawn again. */
+export function afterItems(ctx) {
+  ctx.timeline.shown.clear();
+  ctx.timeline.paint();
+  if (ctx.local.timelineOpen) drawPanel(ctx);
+}
+
+/** The panel is about the item that is chosen. */
+export function afterChoosing(ctx) {
+  const { local, timeline: tl } = ctx;
+  if (!tl?.data || !local.timelineOpen) return;
+  if (tl.chosen !== local.selectedNodeId) tl.picked = null;
+  tl.chosen = local.selectedNodeId;
+  drawPanel(ctx);
+}
+
+/** Space plays and pauses while the timeline is open and nothing else wants the key. */
+export function bindTimeline(ctx) {
+  const { doc, hostEl, ui, local } = ctx;
+  ctx.timeline = createTimeline(ctx);
+  doc.addEventListener?.('keydown', (ev) => {
+    if (ev.key !== ' ' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.defaultPrevented) return;
+    if (!local.timelineOpen || !ctx.timeline.data || ctx.screen?.panels.current() || isBehind(doc, hostEl)) return;
+    if (!hostEl.getClientRects?.().length) return;
+    const at = doc.activeElement;
+    const isItem = Boolean(at?.dataset?.nodeId);
+    const isFree = !at || isItem || at === doc.body || at === ui.scroll || at.dataset?.k === 'tl-ruler';
+    if (!isFree) return;
+    ev.preventDefault();
+    ctx.timeline.toggle();
+  });
+}

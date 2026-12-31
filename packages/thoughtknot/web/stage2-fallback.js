@@ -45,9 +45,6 @@ export function createStage2LocalState() {
     focusFilter: null,
     peekingAll: false,
     searchQuery: '',
-    timelineDrawerOpen: false,
-    player: null,
-    lastRecordedState: null,
     renderer: null,
     leftAt: new Map(),
     returnTop: null,
@@ -66,6 +63,10 @@ export function createStage2LocalState() {
     foldedGroups: new Set(),
     formulaDrafts: new Map(),
     triedOptions: new Map(),
+    timelineOpen: false,
+    timelineSets: [],
+    timelineSaved: Promise.resolve(),
+    triedTimelines: new Map(),
   };
 }
 

@@ -1,0 +1,89 @@
+// Shows the look of a timeline at a time, on the items as they are on the page (#3345). Everything is in properties of its
+// own that a stylesheet reads, so the note keeps its own look and gets it back when they are taken away.
+
+import { TINTS } from './note-timeline-fx.js';
+
+const ITEM = '[data-node-id]';
+/** What is left of the other items while one has the whole spotlight. */
+const DIMMED = 0.75;
+const PLAIN = Object.freeze({ opacity: 1, move: 'none', size: 'none', light: 0, tint: 'none', ink: null });
+
+const itemsOf = (root) => [...(root.querySelectorAll?.(ITEM) ?? [])].filter((el) => !el.classList.contains('is-root'));
+const around = (el) => el.parentElement?.closest?.(ITEM) ?? null;
+
+/** The items beside one that has the spotlight, and beside every note around it. Each is dimmed once, with what is in it. */
+function others(items, target) {
+  return items.filter((el) => {
+    if (el.contains(target) || target.contains(el)) return false;
+    const outer = around(el);
+    return !outer || outer.classList.contains('is-root') || outer.contains(target);
+  });
+}
+
+/** How each item on the page looks, by its element. Items that look as always are left out. */
+export function looksOf(root, overrides) {
+  const items = itemsOf(root);
+  const looks = new Map();
+  const change = (el, next) => looks.set(el, { ...PLAIN, ...looks.get(el), ...next });
+  const spots = [];
+  for (const ov of overrides.values()) {
+    if (ov.target_stroke_id || ov.target_span_id) continue;
+    for (const el of items.filter((one) => one.dataset.nodeId === ov.target_node_id)) {
+      const isMoved = Boolean(ov.dx || ov.dy);
+      change(el, {
+        opacity: ov.visible === false ? 0 : (ov.opacity ?? 1),
+        move: isMoved ? `${ov.dx ?? 0}px ${ov.dy ?? 0}px` : 'none',
+        size: (ov.scale ?? 1) === 1 ? 'none' : String(ov.scale),
+        light: Number(ov.highlight ?? 0),
+        tint: Object.hasOwn(TINTS, ov.fill ?? '') ? ov.fill : 'none',
+        ink: ov.stroke_progress ?? null,
+      });
+      if (ov.spot > 0) spots.push([el, ov.spot]);
+    }
+  }
+  for (const [target, amount] of spots) {
+    for (const el of others(items, target)) {
+      const now = looks.get(el)?.opacity ?? 1;
+      change(el, { opacity: Number((now * (1 - DIMMED * amount)).toFixed(4)) });
+    }
+  }
+  return looks;
+}
+
+/** The lines drawn on an item itself, in the order they were drawn. */
+export const inkOn = (el) =>
+  [...(el.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing && line.closest(ITEM) === el);
+
+const isNear = (a, b) => Math.abs(a - b) < 1e-6;
+
+/** Draws the lines one after the other, as a pen does. */
+function drawInk(el, part) {
+  const lines = inkOn(el);
+  for (const [i, line] of lines.entries()) {
+    const own = part === null ? 1 : Math.min(1, Math.max(0, part * lines.length - i));
+    line.classList.toggle('is-tl-drawn', own < 1);
+    if (own < 1) line.setAttribute('pathLength', '1');
+    else line.removeAttribute('pathLength');
+    line.style.setProperty?.('--tl-left', String(isNear(own, 0) ? 1.1 : 1 - own));
+  }
+}
+
+const VARS = Object.freeze({ opacity: '--tl-opacity', move: '--tl-move', size: '--tl-size', light: '--tl-light' });
+
+/** Puts the looks on the page. `shown` holds the items that had one, so that the others lose theirs. */
+export function showLooks(root, overrides, shown) {
+  const looks = overrides ? looksOf(root, overrides) : new Map();
+  for (const el of shown) {
+    if (looks.has(el)) continue;
+    shown.delete(el);
+    delete el.dataset.tl;
+    el.removeAttribute?.('data-tl');
+    drawInk(el, null);
+  }
+  for (const [el, look] of looks) {
+    shown.add(el);
+    el.setAttribute('data-tl', look.tint);
+    for (const [key, name] of Object.entries(VARS)) el.style.setProperty?.(name, String(look[key]));
+    drawInk(el, look.ink);
+  }
+}
