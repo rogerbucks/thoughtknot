@@ -3,7 +3,7 @@
 
 import { canHaveFields, formulaOf } from './field-values.js';
 import { makeField } from './note-field-add.js';
-import { hasFormula, rawOf, saveField } from './note-fields-data.js';
+import { draftKey, hasFormula, rawOf, saveField } from './note-fields-data.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-done', {
@@ -48,7 +48,14 @@ export async function setDone(ctx, node, value) {
   if (!fieldNow(ctx) && other) return void ctx.setStatus(say('taken', { name: other.name }));
   try {
     if (!fieldNow(ctx)) await makeField(ctx, { name: say('name'), kind: 'yesno' });
-    await saveField(ctx, node.id, fieldNow(ctx), value ? 'yes' : 'no');
+    const field = fieldNow(ctx);
+    await saveField(ctx, node.id, field, value ? 'yes' : 'no');
+    // The field itself does not show here, so why it could not be saved is said, and not kept for later.
+    const key = draftKey(ctx, node, field);
+    const { why, isClash } = ctx.local.fieldDrafts.get(key) ?? {};
+    if (!why || isClash) return;
+    ctx.local.fieldDrafts.delete(key);
+    ctx.setStatus(why);
   } catch (err) {
     await ctx.loadStage();
     ctx.setStatus(err.message);

@@ -427,15 +427,15 @@ test('a broken list is not read again for each request, and a passing fault is',
   const { app, spaces } = await start(t);
   let asked = 0;
   let answer = () => null;
-  spaces.app = { ...app, keyStore: { find: () => ((asked += 1), answer()) } };
+  spaces.reader.app = { ...app, keyStore: { find: () => ((asked += 1), answer()) } };
   const tryList = (code) => {
-    spaces._seen = spaces._seen?.err ? spaces._seen : null;
+    spaces.reader.seen = spaces.reader.seen?.err ? spaces.reader.seen : null;
     assert.throws(() => spaces.list(), { code });
   };
   tryList('needs_repair');
   tryList('needs_repair');
   assert.equal(asked, 1, 'a missing app key is remembered');
-  spaces._seen.at = 0;
+  spaces.reader.seen.at = 0;
   answer = () => {
     throw new Refusal('unavailable', 'The Keychain is locked.');
   };
