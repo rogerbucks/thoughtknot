@@ -110,12 +110,13 @@ export async function handleHostRoutes(ctx) {
     const isHttps = isTrustedHttpsRequest(req);
     sendJson(res, 200, {
       ok: true,
+      ...(ctx.space ? { space: ctx.space } : {}),
       csrf: sess.csrf,
       tlsEnabled: isHttps,
       runtime: getRuntimeInfo({ devMode: process.env.THOUGHTKNOT_DEV === '1', hotReload: false }),
       sqlcipherConfigured: Boolean(sqlcipherAdapter),
       setupStatus: typeof getSetupStatus === 'function' ? getSetupStatus() : { needsSetup: false, issues: [] },
-      privateVault: store.keyRing?.status() ?? null,
+      privateVault: store.keyRing?.status() ?? { initialised: false, unlocked: false, isOff: true },
       research: store.summary('research'),
       private: store.summary('private'),
       pendingConfirms: store.listPendingConfirms().length,

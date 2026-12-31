@@ -7,8 +7,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
-import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES } from '../src/server-spaces.mjs';
+import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE } from '../src/server-spaces.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
 import { changeSpaceState, listPath, runAlone } from '../src/space-list.mjs';
@@ -16,6 +18,7 @@ import { tryAlone } from '../src/space-locks.mjs';
 import { createSpace } from '../src/spaces.mjs';
 
 const KEY = crypto.randomBytes(32).toString('hex');
+const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const ACCESS_CODE = crypto.randomUUID();
 
 /** Starts the web app on a free port and signs in. */
@@ -291,4 +294,101 @@ test('with a damaged list the app starts, and no notes are shown or made', async
   }
   assert.equal((await ask('/api/status')).status, 200);
   assert.equal(fs.readFileSync(listPath(path.join(home, 'config')), 'utf8'), '{}');
+});
+
+test('an address from before opens the first workspace, and links from a new one name it', async (t) => {
+  const { app, ask, page, first } = await start(t);
+  for (const [from, to] of [
+    ['/app?note=abc&at=def', `/s/${first}/app?note=abc&at=def`],
+    ['/', `/s/${first}/`],
+  ]) {
+    const res = await ask(from);
+    assert.deepEqual([res.status, res.headers.get('location')], [302, to]);
+    assert.equal((await ask(to)).status, 200);
+  }
+  const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
+  assert.deepEqual((await a.at('/api/status')).json.space, { isFirst: false });
+  assert.deepEqual((await (await page(first)).at('/api/status')).json.space, { isFirst: true });
+  const { id } = (await a.write('Linked')).json.node;
+  const link = (await a.tool('thoughtknot_link', { note: id })).text;
+  assert.match(link, new RegExp(`/s/${a.code}/app\\?note=${id}`));
+});
+
+/** web/space-address.js on a page with this address. */
+function addressOn(pathname, answer = {}) {
+  const asked = [];
+  const code = fs.readFileSync(path.join(WEB, 'space-address.js'), 'utf8');
+  const fetchOnPage = async (url) => {
+    asked.push(url);
+    return { ok: true, json: async () => ({ csrf: `token of ${url}`, ...answer }) };
+  };
+  const world = vm.createContext({ location: { pathname }, fetch: fetchOnPage });
+  vm.runInContext(code, world);
+  return { space: world.__TK_SPACE__, asked };
+}
+
+test('a page sends requests for notes to its own workspace, and each with the right token', async () => {
+  const { space, asked } = addressOn('/s/abcdefghijkl/app', { space: { isFirst: false } });
+  assert.equal(
+    space.at('/api/core/research/nodes?x=/api/ai/chat'),
+    '/s/abcdefghijkl/api/core/research/nodes?x=/api/ai/chat',
+  );
+  assert.equal(space.at('/api/events'), '/s/abcdefghijkl/api/events');
+  assert.equal(space.at('/api/status'), '/s/abcdefghijkl/api/status');
+  assert.equal(space.at('/api/auth/logout'), '/api/auth/logout');
+  assert.equal(await space.token('/api/zones/research/search'), 'token of /s/abcdefghijkl/api/status');
+  assert.equal(await space.token('/api/host/settings'), 'token of /api/status');
+  await space.token('/api/thoughtknot/rpc');
+  assert.equal(asked.length, 2, 'each is asked for once');
+  space.signedIn('new');
+  assert.equal(await space.token('/api/host/settings'), 'new');
+  assert.equal(space.page('/app'), '/s/abcdefghijkl/app');
+  assert.equal(space.key('kept'), 'kept@abcdefghijkl');
+
+  const first = addressOn('/s/abcdefghijkl/app', { space: { isFirst: true } }).space;
+  await first.token('/api/events');
+  assert.equal(first.page('/app'), '/app');
+});
+
+test('a page without a workspace in its address works as before', async () => {
+  const { space, asked } = addressOn('/app');
+  assert.equal(space.at('/api/core/research/nodes'), '/api/core/research/nodes');
+  assert.equal(await space.token('/api/core/research/nodes'), 'token of /api/status');
+  assert.deepEqual(asked, ['/api/status']);
+  assert.deepEqual([space.page('/app'), space.key('kept')], ['/app', 'kept']);
+});
+
+test('the page and the server agree on what belongs to a workspace, and no screen asks past the rule', () => {
+  const read = (file) => fs.readFileSync(path.join(WEB, file), 'utf8');
+  assert.ok(read('space-address.js').includes(String(SPACE_ROUTE)));
+  // These may ask by themselves: the rule itself, and signing in, which is for the whole app.
+  const may = new Set(['space-address.js', 'passkey-client.js', 'sw.js', 'app.js', 'note-picture.js']);
+  for (const file of fs.readdirSync(WEB).filter((name) => /\.(js|html)$/.test(name) && !may.has(name))) {
+    assert.doesNotMatch(read(file), /\bfetch\(|new EventSource\(|sendBeacon\(/, file);
+  }
+  assert.equal(read('app.js').match(/\bfetch\(|new EventSource\(/g).length, 2);
+  assert.equal(read('app.js').match(/(?:\bfetch|new EventSource)\(space\.at\(/g).length, 2);
+});
+
+test("a new workspace doesn't see the mail settings of the first one", async (t) => {
+  const { app, page, first, appSettings } = await start(t);
+  appSettings.updateSettings({ fastmailMailbox: 'Mango mail', watcherAllowedEmails: ['me@example.com'] });
+  const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
+  const snapshot = async (here) => (await here.tool('thoughtknot_app_snapshot')).text;
+  assert.match(await snapshot(await page(first)), /Mango mail/);
+  assert.doesNotMatch(await snapshot(a), /Mango mail|me@example|api\.fastmail/);
+});
+
+test('a problem at the start that passes does not need a new start of the app', async (t) => {
+  const before = await start(t);
+  await before.stop();
+  const alone = tryAlone(before.app.configDir, before.first);
+  const { ask, spaces } = await start(t, { home: before.home });
+  const notes = `/s/${before.first}/api/core/research/nodes`;
+  assert.equal((await ask(notes)).status, 503);
+  alone();
+  spaces._triedAt = 0;
+  spaces.look();
+  assert.equal((await ask(notes)).status, 200);
+  assert.equal(tryAlone(before.app.configDir, before.first), null, 'it is held now');
 });

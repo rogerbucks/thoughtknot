@@ -33,7 +33,6 @@ import { createStage2Workspace } from './stage2-workspace.js';
 
 const state = {
   authenticated: false,
-  csrf: '',
   zone: 'research',
   surface: 'canvas',
   presetId: 'tufte-doc',
@@ -79,6 +78,9 @@ const state = {
   undoStack: [],
   redoStack: [],
 };
+
+const space = globalThis.__TK_SPACE__;
+document.getElementById('link-unified-app')?.setAttribute('href', space.page('/app'));
 
 const el = {
   zoneSelect: document.getElementById('zone-select'),
@@ -224,10 +226,10 @@ async function api(url, options = {}) {
 async function request(url, { method = 'GET', body, signal } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
-  if (method !== 'GET' && method !== 'HEAD' && state.csrf) {
-    headers['x-thoughtknot-csrf'] = state.csrf;
+  if (method !== 'GET' && method !== 'HEAD' && url !== '/api/auth/login') {
+    headers['x-thoughtknot-csrf'] = await space.token(url);
   }
-  const res = await fetch(url, {
+  const res = await fetch(space.at(url), {
     method,
     credentials: 'same-origin',
     headers,
@@ -298,7 +300,7 @@ function makeId(prefix) {
 
 function connectEvents() {
   if (state.events) state.events.close();
-  const evs = new EventSource('/api/events');
+  const evs = new EventSource(space.at('/api/events'));
   evs.onmessage = (msg) => {
     let evt;
     try {
@@ -318,8 +320,8 @@ function connectEvents() {
 
 async function refreshStatus() {
   const st = await api('/api/status');
+  space.saw(st);
   state.authenticated = true;
-  if (st.csrf) state.csrf = st.csrf;
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
@@ -1711,7 +1713,7 @@ function setAuthError(msg) {
 
 async function finishAuthSignIn(res) {
   state.authenticated = true;
-  state.csrf = res.csrf || '';
+  space.signedIn(res.csrf);
   window.__TK_PASSKEYS__?.abortConditionalSignIn();
   el.authDialog.returnValue = '';
   if (el.authDialog.open) el.authDialog.close();
@@ -1772,7 +1774,7 @@ el.btnAuth.onclick = async () => {
     await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
-    state.csrf = '';
+    space.signedIn('');
     if (state.events) state.events.close();
     el.btnAuth.textContent = 'Sign In';
     setStatus('Signed out.');

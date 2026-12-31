@@ -23,7 +23,7 @@ export const canLink = (ctx) => ctx.coreBase() === '/api/core/research' && Boole
 export function addressOf(ctx, noteId, at = null) {
   const { origin } = ctx.userApi() ? (globalThis.location ?? {}) : {};
   const note = /^https?:/.test(origin ?? '')
-    ? `${origin}/app?note=${encodeURIComponent(noteId)}`
+    ? `${origin}${globalThis.__TK_SPACE__?.page('/app') ?? '/app'}?note=${encodeURIComponent(noteId)}`
     : ctx.checkUrl(noteId);
   return note && at && at !== noteId ? `${note}&at=${encodeURIComponent(at)}` : note;
 }
