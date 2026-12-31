@@ -24,6 +24,7 @@ import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { drawInk } from './note-embed-ink.js';
 import { renderPivot } from './note-pivot.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
+import { offerInItems } from './note-screen-write.js';
 import { openSince } from './note-since.js';
 import { ITEM } from './note-screen-pick.js';
 import { picturesOf } from './note-screen-pictures.js';
@@ -430,6 +431,7 @@ export function fillEmbeds(ctx, root = ctx.ui.treeHost) {
 /** What goes in the notes once their items are drawn. */
 export function drawInNotes(ctx) {
   fillEmbeds(ctx);
+  offerInItems(ctx);
   showRules(ctx);
   showGroups(ctx);
   showReadLayouts(ctx);

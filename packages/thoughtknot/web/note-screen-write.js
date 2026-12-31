@@ -1,6 +1,7 @@
 // A note with nothing in it is ready to be written in (#3451): the place for its words has the cursor, no title or kind
 // has to come first, and its first words become its name.
 
+import { isFixed } from './note-embed-line.js';
 import { mk } from './note-screen-menus.js';
 import { firstWords, plainWords } from './note-words.js';
 import { wordsFor } from './words.js';
@@ -8,6 +9,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteScreenWrite', {
   startTyping: 'Start typing',
   startTypingNote: 'Start typing in this note',
+  addWords: 'Add words…',
 });
 
 const ITEM = '[data-node-id]';
@@ -59,4 +61,26 @@ export function offerWriting(ctx, node) {
   if (isForWords && local.writeNext === node.id) setTimeout(() => place.isConnected && start(), 0);
   local.writeNext = null;
   return true;
+}
+
+/** Items that show only a name, wherever their note puts them. */
+const NAMES_ONLY = '.tk-mini, .tk-map-preview, .is-mini, .is-folded';
+
+/**
+ * The place for the first words of each item that has nothing in it (#3698). One press starts them. The item itself is
+ * what the keyboard stops at, and Enter there does the same, so the place is no stop of its own.
+ */
+export function offerInItems(ctx) {
+  const { doc, local, ui } = ctx;
+  const byId = new Map(local.nodes.map((node) => [node.id, node]));
+  for (const body of ui.treeHost.querySelectorAll?.('.tk-mm-unified') ?? []) {
+    const el = body.children.length === 0 && body.closest(ITEM);
+    if (!el || el.classList.contains('is-root') || body.closest(NAMES_ONLY) || isFixed(el)) continue;
+    const node = byId.get(el.dataset.nodeId);
+    if (!node || !['note', 'text'].includes(node.kind ?? 'note') || !ctx.canEditWords(node)) continue;
+    const place = mk(doc, 'div', 'tk-write-here');
+    place.dataset.words = firstWords(node);
+    place.dataset.hint = say('addWords');
+    body.append(place);
+  }
 }

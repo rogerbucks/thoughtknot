@@ -671,6 +671,18 @@
   content: attr(data-hint);
 }
 
+/* In an item it is one line, and still enough for a finger. */
+.tk-mm-unified > .tk-write-here {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-inline: 0;
+}
+
+/* Nobody can type on paper or on a slide. */
+:is(.tk-copy, .is-show) .tk-write-here {
+  display: none;
+}
+
 /* Lines that are too long are hard to read, so the words of the open note are as wide as a page. */
 .tk-container.is-root > :is(.tk-write-here, .tk-edit),
 .tk-container.is-root > .tk-note-page :is([data-words], .tk-edit),

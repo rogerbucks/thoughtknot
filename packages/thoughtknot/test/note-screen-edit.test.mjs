@@ -173,6 +173,27 @@ test('a note with no words has a place to type them, and keeps the name it was g
   assert.equal(fx.repo.getNode('gate').title, 'gate');
 });
 
+test('an item with nothing in it has a place to press for its first words, and others do not (#3698)', async (t) => {
+  const fx = await start(t, 'jobs');
+  const placeIn = (id) => itemOf(fx, id).querySelector('.tk-write-here');
+  assert.equal(placeIn('gate').dataset.hint, 'Add words…');
+  const target = placeIn('gate');
+  target.closest('.tk-tree-host').dispatch('click', { target });
+  await wait(320);
+  assert.ok(box(fx), 'one press is enough, without selecting it first');
+  type(fx, 'The hinge is loose.');
+  await done(fx);
+  assert.equal(stored(fx, 'gate').note, 'The hinge is loose.');
+  assert.equal(placeIn('gate'), null);
+});
+
+test('no place is offered beside an assistant, or in an item that has words', async (t) => {
+  const fx = await start(t);
+  assert.equal(itemOf(fx, 'diary').querySelector('.tk-write-here'), null);
+  const other = await start(t, 'jobs', { assistant: true });
+  assert.equal(itemOf(other, 'gate').querySelector('.tk-write-here'), null);
+});
+
 test('a new note opens ready to type, and its first words are its name', async (t) => {
   const fx = await start(t, 'garden');
   await fx.press('add');

@@ -464,7 +464,9 @@ export function bindEditing(ctx) {
     const el = drawn.closest(ITEM);
     const id = el?.dataset.nodeId;
     const isOpen = id === local.activeContainerId;
-    if ((!isOpen && local.selectedNodeId !== id) || isFixed(el)) return;
+    // An empty place is there for one thing, so it does not have to be selected first.
+    const isEmpty = drawn.classList.contains('tk-write-here');
+    if ((!isOpen && !isEmpty && local.selectedNodeId !== id) || isFixed(el)) return;
     if (!canEditWords(ctx, nodeOf(local, id)) || String(doc.getSelection?.() ?? '')) return;
     const at = spotOf(doc, drawn, ev);
     const part = drawn.dataset.words;
