@@ -501,7 +501,7 @@ export const HELP_TOPICS = Object.freeze([
   },
   {
     id: 'set-up-private',
-    title: 'Set up my private vault',
+    title: 'Set up a locked vault',
     also: 'private lock start new passphrase recovery key vault notes first',
     steps: [
       'Press Set up Private at the top.',
