@@ -1,6 +1,7 @@
 // The strip of a timeline where it is edited in three steps: pick a time, pick an item, and pick what it does (#3345). A
 // chosen moment or change of look shows its own settings here.
 
+import { takesIn } from './ink-effect.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { effectsIn, endOf } from './note-timeline-data.js';
 import {
@@ -19,6 +20,8 @@ import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } fr
 import { moveCues, moveMoment } from './note-timeline-rows.js';
 
 const NUDGE = 100;
+/** The least that one run of an ink effect takes. */
+const LEAST_RUN = 100;
 
 /** The items of the open note itself, for choosing one from a list. */
 function itemsHere({ local }) {
@@ -254,8 +257,11 @@ function renderCue(ctx, tl, effect, cue) {
     const at = Math.round(tl.now());
     const { track_id, target_node_id, duration_ms, easing, props } = cue;
     const { create } = makeLook({ track: { id: track_id }, cues: [] }, target_node_id, at, withoutName(props));
-    const long = Math.min(duration_ms, at);
-    const own = { ...create[0], easing, duration_ms: long, at_ms: at - long };
+    // It is complete at the playhead. Ink can go several times, and `duration_ms` is one of those.
+    const runs = duration_ms > 0 ? takesIn({ duration_ms }, props) / duration_ms : 1;
+    const fits = Math.min(duration_ms, Math.floor(at / runs));
+    const long = props.ink ? Math.max(LEAST_RUN, fits) : fits;
+    const own = { ...create[0], easing, duration_ms: long, at_ms: Math.max(0, at - Math.round(long * runs)) };
     void tl.change(() => ({ cues: { create: [own] } }), `Copied to ${clock(at)}.`);
   };
   return row(

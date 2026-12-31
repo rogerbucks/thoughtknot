@@ -154,4 +154,34 @@ test('a drawing can be chosen from the list, is offered only what is for ink, an
     ],
   );
   assert.equal(fx.all().some((el) => /waiting/.test(el.textContent)), false); // prettier-ignore
+  // In Details, its dot chooses the drawing and the change, with its settings.
+  const { local } = fx.ws.inner();
+  assert.equal(local.ink.picked, null);
+  if (!fx.all().some((el) => el.dataset.k?.startsWith('tl-c-'))) await fx.press('tl-details');
+  await rest();
+  await fx.click(fx.all().find((el) => el.dataset.k?.startsWith('tl-c-')));
+  await rest();
+  assert.deepEqual([local.ink.picked, local.selectedNodeId ?? null], [drawing, null]);
+  assert.ok(fx.byKey('tl-ink-edge'));
+});
+
+test('a copy of an effect that goes several times ends at the playhead, and one at the start still shows', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  await fx.press('tl-fx-draw');
+  await rest(60);
+  const [first] = await fx.cues();
+  const props_json = JSON.stringify({ ink: { v: 1, kind: 'on', repeat: 2, back: true } });
+  fx.db.db.prepare('UPDATE timeline_cues SET props_json = ? WHERE id = ?').run(props_json, first.id);
+  await fx.ws.load();
+  await fx.tl.load?.();
+  for (const at of [2000, 0]) {
+    fx.tl.pick({ kind: 'cue', id: first.id });
+    fx.tl.jump(at);
+    await fx.press('tl-copy');
+    await rest(60);
+  }
+  const [late, early] = (await fx.cues()).filter((cue) => cue.id !== first.id).sort((a, b) => b.duration_ms - a.duration_ms); // prettier-ignore
+  assert.deepEqual([late.at_ms, late.duration_ms], [0, 500]);
+  assert.deepEqual([early.at_ms, early.duration_ms], [0, 100]);
 });

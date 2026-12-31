@@ -189,6 +189,7 @@ function maskFor(doc, line, mask, widest) {
     const part = doc.createElementNS(SVG_NS, 'polyline');
     const grey = Math.round(much * 255);
     part.setAttribute('points', pieceOf(line.getAttribute('points'), from, to));
+    part.setAttribute('fill', 'none');
     part.setAttribute('stroke', `rgb(${grey} ${grey} ${grey})`);
     part.setAttribute('stroke-width', String(width));
     if (line.getAttribute('vector-effect')) part.setAttribute('vector-effect', line.getAttribute('vector-effect'));

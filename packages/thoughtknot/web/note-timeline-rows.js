@@ -261,9 +261,11 @@ function renderBar(ctx, tl, effect, { lane, span, title }) {
   return [bar, ...dots];
 }
 
-/** Chooses a change of look, its item, and the time when it is complete. */
-export function pickCue(ctx, tl, effect, cue) {
-  if (ctx.local.selectedNodeId !== effect.target) ctx.selectItem?.(effect.target);
+/** Chooses a change of look, its item or drawing, and the time when it is complete. */
+export async function pickCue(ctx, tl, effect, cue) {
+  const { selectedNodeId, ink } = ctx.local;
+  // The change is chosen after that, because choosing another drawing lets go of it.
+  if (![selectedNodeId, ink.picked].includes(effect.target)) await choose(ctx, effect.target);
   tl.jump(endOf(cue));
   tl.pick({ kind: 'cue', id: cue.id });
 }

@@ -97,6 +97,9 @@ test('Restyle changes colour, thickness and strength, and says when all of a str
   isAbout(look.strength, 0.75, 'strength');
   assert.deepEqual(styleAt(even, 'B', 500, own), [{ color: own, width: 1, strength: 1 }]);
   const sharp = styleAt(plan([{ ...style, edge: 'sharp', pace: 'steady' }]), 'A', 500, own);
+  // What keeps its colour has the very same one, so that it can go on following the theme.
+  assert.ok(sharp.at(-1).color === own);
+  assert.ok(styleAt(plan([{ ...style, color: 'own' }]), 'A', 500, own)[0].color === own);
   assert.deepEqual([sharp[10].width, sharp[50].width], [3, 1]);
   check(even, [[500, 1, 1]]);
   assert.deepEqual(own, [0, 0, 0]);

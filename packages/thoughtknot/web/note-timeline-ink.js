@@ -31,7 +31,7 @@ export function pickedDrawing(ctx) {
 }
 
 /** Chooses an item or a drawing, from a list or a row. */
-export const choose = (ctx, id) => (isInk(ctx, id) ? void pickInk(ctx, id) : ctx.selectItem?.(id));
+export const choose = (ctx, id) => (isInk(ctx, id) ? pickInk(ctx, id) : ctx.selectItem?.(id));
 
 /** The drawings on these items. */
 export const drawingsOn = ({ local }, ids) =>

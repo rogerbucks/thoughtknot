@@ -163,6 +163,12 @@ export function showingAt({ passes, first, isCalm }, id, ms) {
   return shows;
 }
 
+/** A colour on its way to another one. Where nothing changes it is the very same one, so that it can be told. */
+function mixed(from, to, by) {
+  if (!to || by === 0 || from === to) return from;
+  return by === 1 ? to : from.map((n, k) => n + (to[k] - n) * by);
+}
+
 /**
  * How each piece of a stroke looks at a time: its `color` as three numbers, how many times as wide it is, and how strong.
  * `own` is the colour that the stroke has. The answer is one look when all of it is the same.
@@ -180,7 +186,7 @@ export function styleAt({ passes, isCalm }, id, ms, own) {
       const by = progress(i);
       const mix = (a, b) => a + (b - a) * by;
       looks[i] = {
-        color: to ? was.color.map((n, k) => mix(n, to[k])) : was.color,
+        color: mixed(was.color, to, by),
         width: mix(was.width, width),
         strength: mix(was.strength, strength),
       };
