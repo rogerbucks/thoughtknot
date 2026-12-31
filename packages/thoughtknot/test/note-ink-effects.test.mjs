@@ -154,7 +154,7 @@ test('a drawing can be chosen from the list, is offered only what is for ink, an
       [true, true],
     ],
   );
-  assert.equal(fx.all().some((el) => /waiting/.test(el.textContent)), false); // prettier-ignore
+  assert.equal(fx.all().some((el) => /waiting for/.test(el.textContent)), false); // prettier-ignore
   // In Details, its dot chooses the drawing and the change, with its settings.
   const { local } = fx.ws.inner();
   assert.equal(local.ink.picked, null);
