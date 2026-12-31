@@ -61,6 +61,13 @@ test('a backup is never put over notes that something has open', async (t) => {
   assert.throws(open, { code: 'unavailable' });
   release();
 
+  // Also into a folder where the notes are gone.
+  const empty = path.join(home, 'empty');
+  const letGo = takeForRestore(empty);
+  const early = { dbPath: path.join(empty, 'research.sqlite'), keyProvider: new EnvKeyProvider({ keyHex }) };
+  assert.throws(() => openResearchDb(early), { code: 'unavailable' });
+  letGo();
+
   const done = restore();
   assert.equal(done.exitCode, 0, done.summary);
   const after = open();

@@ -31,10 +31,13 @@ function isOpenElsewhere(file, run) {
   }
 }
 
-/** Takes the notes in this folder for a restore, or refuses. Returns the function that lets go. */
+/**
+ * Takes a folder for a restore, or refuses. It is made when it is not there yet, so that nobody opens it half-way.
+ * Returns the function that lets go.
+ */
 export function takeForRestore(vaultRoot, { run = spawnSync } = {}) {
   const there = DATABASES.map((name) => path.join(vaultRoot, name)).filter((file) => fs.existsSync(file));
-  if (!there.length) return () => {};
+  fs.mkdirSync(vaultRoot, { recursive: true, mode: 0o700 });
   const release = tryPlaceAlone(vaultRoot);
   if (!release) throw new Refusal('unavailable', IN_USE);
   try {
