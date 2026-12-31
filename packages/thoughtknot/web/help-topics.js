@@ -66,6 +66,30 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'lines',
+    title: 'See how things on a canvas are linked',
+    also: 'lines links arrows connections connect connectors route network relation missing linked canvas map',
+    steps: [
+      'Open a note that shows as a canvas. A line goes between items on it that are linked, dashed until the link is checked. Items inside a group have none.',
+      'Press a line to see what it stands for. Drag it to lead it another way, and press Automatic to give it back.',
+      'Under the toolbar it says how many linked items are not here. Press that to add them. Layout can hide all lines.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'tidy',
+    title: 'Tidy up a canvas',
+    also: 'tidy auto layout arrange align line up distribute space spacing grid cluster hierarchy mess untangle canvas map',
+    steps: [
+      'Open a note that shows as a canvas, press Layout and look under Tidy up the canvas.',
+      'Choose a way. Items keep their size, and drawings go along with what they are over.',
+      'To tidy only some, select them first. Undo puts everything back.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'board',
     title: 'Sort things into lanes on a board',
     also: 'kanban lanes status stage drag move tasks to do doing done trello plan',
@@ -95,6 +119,18 @@ export const HELP_TOPICS = Object.freeze([
     also: 'nest folder container group move organise organize note notes',
     steps: ['Open the note that will hold it.', 'Press Add.', 'Name a new note, or find one you already have.'],
     at: ['notes'],
+  },
+  {
+    id: 'loadFolder',
+    title: 'Bring in notes and files you already have',
+    also: 'import load upload folder obsidian markdown word excel photos existing move copy',
+    steps: [
+      'Press Load a folder, say where it goes, and choose the folder on your computer.',
+      'Look at the list of what will come in, and press Load. Your own files stay as they are.',
+      'To take it all out again, open Load a folder and press Undo this load.',
+    ],
+    at: [''],
+    run: 'app.load-folder',
   },
   {
     id: 'hierarchy',
@@ -214,6 +250,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.settings',
   },
   {
+    id: 'remind',
+    title: 'Get a reminder',
+    also: 'remind nudge notify alert bell later snooze quiet time to-do todo note notes',
+    steps: [
+      'In your notes, press More, then Still to do. On a phone, press Tools first.',
+      'Press the bell beside a to-do, and choose when.',
+      'Quiet time holds reminders back. It is in Reminders and quiet time.',
+    ],
+    run: 'app.reminders',
+  },
+  {
     id: 'keys',
     title: 'Use the keyboard',
     also: 'shortcuts keys hotkeys note notes',
@@ -260,6 +307,16 @@ export const HELP_TOPICS = Object.freeze([
       'Make a backup in Settings, under Vault.',
     ],
     run: 'app.settings',
+  },
+  {
+    id: 'forgot',
+    title: 'I forgot a passphrase',
+    also: 'recovery key lost password reset locked unlock vault',
+    steps: [
+      'In the browser app, press Unlock Private, then Use the recovery key.',
+      'Give the recovery key from when you set up private notes, and a new passphrase.',
+      'Without the passphrase and the recovery key, nobody can open them.',
+    ],
   },
 ]);
 

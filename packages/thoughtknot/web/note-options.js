@@ -5,6 +5,7 @@
 import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
+import { readLinks } from './canvas-links.js';
 import { readRoles, readTheme } from './note-theme-values.js';
 import { CHECKED, NAME, PARTS, testOf } from './note-rules.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
@@ -86,6 +87,7 @@ function tidy(raw) {
     dates: { start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
     tree: tidyTree(tree),
     pivot: tidyPivot(pivot),
+    links: readLinks(raw.links),
     hasNumbers: raw.hasNumbers === true,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
@@ -328,9 +330,10 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const isBoard = layout === 'board';
   const { sort, filter, colours, group } = optionsOf(ctx, id);
   if (sort.length + filter.rules.length + colours.length === 0 && !group && !isBoard) return places;
-  // A canvas has only its reading order.
-  const isSorted = layout === 'spatial' ? sort[0]?.field === PLACE.id : sort.length > 0;
-  const ordered = isSorted ? inOrder(ctx, id, places, nodesById) : places;
+  const sorted = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : places;
+  // A canvas draws its items in no other order than by their places. It can still say which one they are read in.
+  const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;
+  const order = sorted.map((p) => p.child_id);
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
@@ -338,7 +341,7 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
     ? (groupOf(ctx, id) ?? (isBoard ? usualLanes(ctx, id, nodes) : null))
     : null;
   const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard);
-  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by });
+  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by, order });
   return grouped?.places ?? left;
 }
 

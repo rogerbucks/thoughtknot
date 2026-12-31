@@ -536,7 +536,10 @@ test('an assistant reads nothing about a data table in the change log, and the u
   const { db, repo } = start(t);
   const make = { op: 'create_table', as: 'prices', title: 'Prices', columns: [{ as: 'c', name: 'Secret column' }] };
   const fill = { op: 'add_rows', table: '$prices', columns: ['$c'], rows: [['12.50']] };
-  const sheet = repo.changeData({ request_id: 'secret-table', requests: [make, fill] }).answers[0].table;
+  const sheet = repo.changeData(
+    { request_id: 'secret-table', requests: [make, fill] },
+    { actorKind: 'human', actorId: 'test' },
+  ).answers[0].table;
   const mine = repo.listRevisions({ recordId: sheet }).map((r) => r.table_name);
   assert.deepEqual(mine, ['nodes', 'datasets']);
   const ctx = { coordinator: { researchDb: db, researchRepo: repo } };

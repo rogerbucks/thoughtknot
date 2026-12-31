@@ -4,6 +4,7 @@
 import { Mistake, isEmptyValue } from './field-values.js';
 import { dataOf, extractUnifiedBlocks, formatDataValue, isMediaBlockPrivacyBlocked } from './multimedia-block-view.js';
 import { readEmbed } from './note-embed-line.js';
+import { isLive, learnPlaces, placeNow, screenOf } from './note-embed-places.js';
 import { fieldsFor, inWords, nameFields, rawOf } from './note-fields-data.js';
 import { columnsOf, inOrder, matching } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
@@ -129,15 +130,25 @@ function withShown(job, text, inside) {
     .trim();
 }
 
-function shownPlace(job, { id, as }, inside) {
-  const { ctx, raw, left, zone } = job;
-  const node = raw.nodesById.get(id);
+function shownPlace(given, { id, as, kept }, inside) {
+  const got = placeNow(given.ctx, { id, kept });
+  // One that shows another version than the note has now is copied as it shows.
+  // Only the places on the screen are known from the start.
+  const isUnknown = !given.isOld && !inside.includes(id) && Boolean(given.ctx.userApi()) && (!got || Boolean(got.why));
+  if (isUnknown) given.unknown.push({ id, kept });
+  const isOther = Boolean(got?.node) && !isLive(got);
+  const ctx = isOther ? screenOf(given.ctx, got) : given.ctx;
+  const job = isOther ? { ...given, ctx, raw: buildMaps(ctx.local), isOld: true } : given;
+  const { raw, left, zone } = job;
+  const node = (kept && !isOther && !given.isOld) || got?.state === 'gone' ? null : raw.nodesById.get(id);
   if (!node || node.deleted_at) {
-    left.gone += 1;
+    // One that is still to be asked for is not known to be gone.
+    if (!isUnknown) left.gone += 1;
     return '*Something that was shown here is not there now.*';
   }
   const name = `**${plain(nameOf(node))}**`;
-  if (inside.includes(id) || inside.length > DEEPEST_SHOWN) return name;
+  // As on the page, where an older version has only the names of what is shown inside it.
+  if (given.isOld || inside.includes(id) || inside.length > DEEPEST_SHOWN) return name;
   if (as !== 'card') {
     const items = itemsOf(ctx, node, 'table', raw, left);
     if (items.length === 0) return name;
@@ -156,7 +167,7 @@ export function noteAsMarkdown(ctx, root, layoutMode) {
   const raw = buildMaps(local);
   const maps = buildScopedMaps(local, raw.nodesById, raw.placementsByParent);
   const left = { filtered: 0, files: 0, locked: 0, tables: 0, repeats: 0, gone: 0 };
-  const job = { ctx, raw, left, zone: ctx.getZone() };
+  const job = { ctx, raw, left, zone: ctx.getZone(), unknown: [] };
   const seen = new Set();
   const parts = [];
   const add = (node, depth) => {
@@ -195,7 +206,18 @@ export function noteAsMarkdown(ctx, root, layoutMode) {
     for (const item of items) add(item, depth + 1);
   };
   add(root, 1);
-  return { text: `${parts.filter(Boolean).join('\n\n')}\n`, left, ids: seen };
+  return { text: `${parts.filter(Boolean).join('\n\n')}\n`, left, ids: seen, unknown: job.unknown };
+}
+
+const MOST_ROUNDS = 10;
+/** The same, after asking what the places show that are not on the screen. One can have others in its words. */
+export async function wholeAsMarkdown(ctx, root, layoutMode) {
+  for (let i = 0; i < MOST_ROUNDS; i += 1) {
+    const made = noteAsMarkdown(ctx, root, layoutMode);
+    if (made.unknown.length === 0) return made;
+    await learnPlaces(ctx, made.unknown);
+  }
+  return noteAsMarkdown(ctx, root, layoutMode);
 }
 
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

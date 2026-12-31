@@ -158,7 +158,10 @@ function makeTable(repo, names) {
   const make = { op: 'create_table', as: 't', title: 'Prices', columns };
   const refs = names.map((_, i) => `$c${i}`);
   const fill = { op: 'add_rows', table: '$t', columns: refs, rows: [names.map(() => 'Rose')] };
-  return repo.changeData({ request_id: 'a-table-to-test', requests: [make, fill] }).answers[0].table;
+  return repo.changeData(
+    { request_id: 'a-table-to-test', requests: [make, fill] },
+    { actorKind: 'human', actorId: 'test' },
+  ).answers[0].table;
 }
 
 test('a column name in the vault that is not one of ours never becomes part of a command', () => {
@@ -177,13 +180,19 @@ test('a column name in the vault that is not one of ours never becomes part of a
       n += 1;
       const why = /Unsafe column/;
       const add = { op: 'add_rows', table: id, columns: [{ id: 'c_1', kind_rev: 1 }], rows: [['x']] };
-      assert.throws(() => repo.readData(id), why);
-      assert.throws(() => repo.changeData({ request_id: `not-safe-${n}`, requests: [add] }), why);
+      assert.throws(() => repo.readData(id, {}, { actorKind: 'human', actorId: 'test' }), why);
+      assert.throws(
+        () =>
+          repo.changeData({ request_id: `not-safe-${n}`, requests: [add] }, { actorKind: 'human', actorId: 'test' }),
+        why,
+      );
       assert.throws(() => exportCanonicalBundle(db, path.join(dir, 'bundle')), why);
     }
     // A gap in the numbers is fine.
     put([good[0], good[2]]);
-    assert.deepEqual(repo.readData(id).rows, [{ row: 1, c_1: 'Rose', c_3: 'Rose' }]);
+    assert.deepEqual(repo.readData(id, {}, { actorKind: 'human', actorId: 'test' }).rows, [
+      { row: 1, c_1: 'Rose', c_3: 'Rose' },
+    ]);
   } finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });

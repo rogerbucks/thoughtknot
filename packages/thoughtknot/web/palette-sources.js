@@ -5,6 +5,13 @@
 import { fieldWords, isOpenBlock } from './note-words.js';
 import { safeObj } from './note-screen-used.js';
 import { ORDERS, readByParts } from './read-by-parts.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('paletteSources', {
+  find: 'Find “{query}” {place}',
+  here: 'Here',
+  notes: 'Notes',
+});
 
 const ITEM = 'note.item';
 
@@ -65,8 +72,8 @@ export const hereSource = ({ nameOf, look }) => ({
       ? [
           {
             id: 'here',
-            title: `Find “${query.trim()}” ${nameOf()}`,
-            group: 'Here',
+            title: words('find', { query: query.trim(), place: nameOf() }),
+            group: words('here'),
             icon: 'search',
             isLast: true,
             run: () => look(query.trim()),
@@ -121,7 +128,7 @@ export function noteSource({ read, open }) {
         id: `note:${node.id}`,
         title: node.title,
         words: searchWords(node),
-        group: 'Notes',
+        group: words('notes'),
         icon: 'open',
         run: () => open(node.id),
       }));

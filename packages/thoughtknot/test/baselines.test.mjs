@@ -28,6 +28,7 @@ import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { runWatcher } from '../src/watcher-engine.mjs';
 import { readingIn, whoWrites, writingAs } from '../src/who-writes.mjs';
+import { readFirst } from './read-first.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 const KEY = 'c3'.repeat(32);
@@ -128,10 +129,14 @@ test('each tool that an assistant can write a note with leaves the baseline', as
   await v.tool('thoughtknot_propose_container', { id: 'beds', topic: 'garden', title: 'Beds', kind: 'section' });
   v.tick('tulips', 'beds');
   const record = { id: 'tulips', topic: 'garden', name: 'Tulips!', note: 'June' };
-  const out = await v.tool('thoughtknot_propose_record', { collection: 'items', id: 'tulips', record });
-  assert.equal(out.isError, true, 'a whole record can’t replace a ticked note yet');
-  await v.tool('thoughtknot_propose_container', { id: 'beds', topic: 'garden', title: 'Beds!', kind: 'section' });
-  assert.deepEqual([v.repo.getNode('tulips').title, v.repo.getNode('beds').title], ['Tulips', 'Beds!']);
+  const whole = { collection: 'items', id: 'tulips', record };
+  assert.equal((await v.tool('thoughtknot_propose_record', whole)).isError, true, 'it has to read the note first');
+  const read = (args) => readFirst(v.db.db, args);
+  const out = await v.tool('thoughtknot_propose_record', read(whole));
+  assert.equal(out.isError, undefined, JSON.stringify(out.content));
+  const beds = { id: 'beds', topic: 'garden', title: 'Beds!', kind: 'section' };
+  await v.tool('thoughtknot_propose_container', read(beds));
+  assert.deepEqual([v.repo.getNode('tulips').title, v.repo.getNode('beds').title], ['Tulips!', 'Beds!']);
   assert.deepEqual([v.says('tulips'), v.says('beds')], ['Tulips', 'Beds']);
   await v.tool('thoughtknot_app_delete', { collection: 'items', id: 'tulips' });
   assert.equal(v.repo.getNode('tulips'), null);

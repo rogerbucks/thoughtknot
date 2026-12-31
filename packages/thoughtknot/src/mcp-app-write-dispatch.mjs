@@ -3,6 +3,8 @@ import { Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertValidTargetParent, upsertAutoItemPlacement } from './placement-auto.mjs';
 import { assertLiveMissionWrite, readLiveOrLocalGet } from './sqlcipher-adapter.mjs';
 import { placeItem } from './core-repo-move.mjs';
+import { needNewest, startOf, versionOf } from './core-repo-several.mjs';
+import { isMerged, whoWrites } from './who-writes.mjs';
 import { resolveVaultNodeId } from './sqlite-vault-links.mjs';
 import { APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 
@@ -62,9 +64,11 @@ async function handleAppSaveTool(id, args, ctx) {
     throw new Refusal('trust', 'Confirm official records in the local ThoughtKnot host bar (127.0.0.1:8787).');
   }
   if (!ctx.isAppWindow) assertLabelsFrom(before, rec);
+  const start = before && versionOf(before) ? startOf(String(rec.id)) : undefined;
   if (LIVE_MISSION_STORES.includes(col)) assertLiveMissionWrite(col, sqlcipherAdapter, ctx.sqlcipherConfigured);
   if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
-    const { id: recId, etag: recEtag, store: _st, rev: _rev, ...patchBody } = rec;
+    const { id: recId, etag: ownEtag, store: _st, rev: _rev, ...patchBody } = rec;
+    const recEtag = start === undefined ? ownEtag : `rev:${start}`;
     const actorKind = resolveWriteActor(ctx, args);
     const safeId = isSafeId(String(recId)) ? String(recId) : null;
     const reason = String(args.reason || `${recEtag ? 'Updated' : 'Created'} ${col}/${recId} from ThoughtKnot`);
@@ -75,6 +79,7 @@ async function handleAppSaveTool(id, args, ctx) {
           id: String(recId),
           patch: patchBody,
           expectedEtag: String(recEtag),
+          isRevStated: start !== undefined,
           reason,
           actorKind,
         })
@@ -103,7 +108,7 @@ async function handleAppSaveTool(id, args, ctx) {
   if (explicitParentId && !plainNote)
     assertValidTargetParent(store, { zone: ZONE, parentId: explicitParentId, childId: String(rec.id) });
   else if (!explicitParentId && col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
-  store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: sourceOf(ctx) });
+  const saved = store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: sourceOf(ctx) });
   if (plainNote) putInPlainNote(plainNote, String(rec.id), ctx);
   else if (col === 'items' && (rec.topic || explicitParentId)) {
     upsertAutoItemPlacement(store, {
@@ -124,7 +129,7 @@ async function handleAppSaveTool(id, args, ctx) {
     recordId: String(rec.id),
     action: before ? 'update' : 'create',
     before,
-    after: rec,
+    after: isMerged() ? saved.record : rec,
     summary,
   });
   return okRes(id, `Saved ${col}/${rec.id}.`, await collectSnapshot(rec.topic || null));
@@ -143,6 +148,15 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
       sqlcipherAdapter && isLiveMission
         ? await readLiveOrLocalGet(ctx, ZONE, ver.collection, ver.recordId)
         : store.get(ZONE, ver.collection, ver.recordId);
+    if (current && versionOf(current)) {
+      // An older version replaces all of the note, so nothing that came after it may be missed.
+      const { starts } = whoWrites();
+      // The version is of the record, so that is what a refusal has to name.
+      const name = `${ver.collection}/${ver.recordId}`;
+      starts?.set(name, starts.get(ver.id) ?? null);
+      needNewest(current, name);
+      starts?.set(ver.recordId, versionOf(current));
+    }
     const restored = { ...ver.before, rev: Math.max(Number(current?.rev || 0), Number(ver.before.rev || 0)) + 1 };
     const label = labelOf(restored);
     if (label === 'official' || (!ctx.isAppWindow && label !== labelOf(current))) {

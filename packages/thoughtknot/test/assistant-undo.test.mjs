@@ -16,6 +16,7 @@ import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { APP_URI } from '../src/mcp-html.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
+import { readFirst } from './read-first.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -113,7 +114,7 @@ function openVault(t) {
   const ask = (method, params) => handler.handleRequest({ jsonrpc: '2.0', id: 1, method, params });
   const attempt = async (name, args) => (await ask('tools/call', { name, arguments: args })).result;
   const call = async (name, args) => {
-    const { result, error } = await ask('tools/call', { name, arguments: args });
+    const { result, error } = await ask('tools/call', { name, arguments: readFirst(db, args) });
     assert.ok(result && !result.isError && result.structuredContent?.ok !== false, JSON.stringify(error ?? result));
     return result;
   };
@@ -335,7 +336,8 @@ test('an assistant brings back an older version without the label it had', async
   await call('thoughtknot_app_save', roses({ rev: 6, trust_status: 'not checked' }));
   const older = vault.store.list('research', 'journal').find((v) => v.before?.trust_status === 'working');
   const labelNow = () => vault.store.get('research', 'items', 'roses').trust_status ?? 'not checked';
-  await vault.call('thoughtknot_app_restore', { versionId: older.id });
+  const { rev } = vault.repo.getNode('roses');
+  await vault.call('thoughtknot_app_restore', { versionId: older.id, started_from: rev });
   assert.equal(labelNow(), 'not checked');
   await call('thoughtknot_app_restore', { versionId: older.id });
   assert.equal(labelNow(), 'working');

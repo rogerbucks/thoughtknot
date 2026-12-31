@@ -3,13 +3,14 @@
 // On a map it goes anywhere (`note-screen-map-drag.js`).
 // The menus do the same.
 
-import { isShownInWords, placeAround } from './note-embed-line.js';
+import { isFixed, isShownInWords, placeAround } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 import { dayGrabbed } from './note-dates.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { free, hold } from './note-screen-hold.js';
+import { linesAlong } from './note-screen-lines.js';
 import { drawLines, dropOnMap } from './note-screen-map-drag.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
@@ -30,7 +31,7 @@ const HINT = 'Drag between items, or hold over a note';
 export function whatIsAt(ctx, el) {
   const { local } = ctx;
   // Its place is a line of the words, which moves with them.
-  if (isShownInWords(el)) return null;
+  if (isShownInWords(el) || isFixed(el)) return null;
   const from = holderOf(el);
   const id = el.dataset.nodeId;
   const { picked } = local;
@@ -119,6 +120,7 @@ export function bindDragging(ctx) {
     drawSpot(ctx, line, spot && !spot.lit && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
     drawLines(ctx, isOnMap ? onMap : null);
+    linesAlong(ctx, isOnMap ? onMap.moved : null);
     drag.shown = isOnMap ? onMap.shown : copy?.place(x, y);
     copy?.go(drag.shown);
     const box = hostEl.getBoundingClientRect();
@@ -217,6 +219,7 @@ export function bindDragging(ctx) {
     drag = null;
     for (const el of [chip, line, copy?.box]) el?.remove();
     drawLines(ctx, null);
+    linesAlong(ctx, null);
     if (go && copy) {
       const [left, top] = shown;
       holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));

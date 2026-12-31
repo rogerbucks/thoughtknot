@@ -18,8 +18,22 @@ process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 useRegion({}, { languages: ['en-AU'] });
 const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-/** garden > (jobs > (gate, seeds), diary); allotment > diary. */
-export async function openRealScreen(t, at = 'garden', { assistant = false, bridge = false, area = false } = {}) {
+/** The storage of a browser, which is still there when the app is opened again. */
+export function makeStorage() {
+  const kept = new Map();
+  return {
+    kept,
+    get length() {
+      return kept.size;
+    },
+    key: (i) => [...kept.keys()][i] ?? null,
+    getItem: (name) => kept.get(name) ?? null,
+    setItem: (name, text) => void kept.set(name, text),
+    removeItem: (name) => void kept.delete(name),
+  };
+}
+
+export function makeVault(t, { area = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-remove-'));
   const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
   const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
@@ -42,7 +56,18 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     ['allotment', 'diary'],
   ].entries())
     repo.createPlacement({ id: `${parent_id}>${child_id}`, parent_id, child_id, order_idx: i, col_span: 2 });
+  return { db, repo, dir };
+}
 
+/** garden > (jobs > (gate, seeds), diary); allotment > diary. */
+export async function openRealScreen(
+  t,
+  at = 'garden',
+  { assistant = false, bridge = false, area = false, from = null } = {},
+) {
+  // `from` is another screen: its vault and browser, opened again.
+  const { db, repo, dir } = from ?? makeVault(t, { area });
+  const storage = from?.storage ?? makeStorage();
   // Files are kept beside the vault, without a key here.
   const store = { vaultRoot: dir, isSqliteBacked: false, zoneDir: (zone) => path.join(dir, zone) };
   const refreshed = [];
@@ -62,7 +87,13 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
       let [status, text] = [200, ''];
       const res = { writeHead: (code) => ((status = code), res), end: (part = '') => (text += part) };
       const coordinator = { researchDb: db, researchRepo: repo };
-      await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator, store });
+      try {
+        await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator, store });
+      } catch (err) {
+        // On a busy computer the screen can still be reading when its test is over. It gets no answer any more.
+        if (/connection is not open/.test(err.message)) return new Promise(() => {});
+        throw err;
+      }
       if (method === 'PATCH' && fx.afterChange) {
         const next = fx.afterChange;
         fx.afterChange = null;
@@ -88,6 +119,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
     api: serve(!assistant && !bridge),
     host: {
+      storage,
       userApi: () => (assistant ? null : serve(true)),
       checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
       onChecked: async () => refreshed.push(1),
@@ -142,6 +174,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     assistant: serve(false),
     db,
     repo,
+    storage,
     doc,
     hostEl,
     all,

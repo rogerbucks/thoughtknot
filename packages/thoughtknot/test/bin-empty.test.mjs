@@ -520,6 +520,7 @@ test('the message can name each folder that holds a copy', (t) => {
   for (const dir of [
     path.join(vault, 'backups', 'one'),
     path.join(home, '.thoughtknot', 'release-backups', 'release-1'),
+    path.join(home, '.thoughtknot', 'practice', 'kept-1'),
   ])
     fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(vault, 'backups', 'one', 'backup-manifest.json'), '{}');
@@ -530,6 +531,7 @@ test('the message can name each folder that holds a copy', (t) => {
     '~/.thoughtknot/vault',
     '~/.thoughtknot/vault/.legacy-rollback',
     '~/.thoughtknot/release-backups',
+    '~/.thoughtknot/practice',
   ]);
   assert.equal(
     foldersWithBackups(vault, { home, temp: home }).length,

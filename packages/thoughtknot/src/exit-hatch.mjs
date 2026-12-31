@@ -12,6 +12,8 @@ import { DATASET_TABLE_RE } from './core-repo-dataset-columns.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
 import { assertWholeSchemaKnown, getLatestSchemaVersion } from './sqlite-migrations.mjs';
+import { isDraftKey } from './kept-drafts.mjs';
+import { TYPING_KEY } from './typing-key.mjs';
 import { writingAs } from './who-writes.mjs';
 
 export const BUNDLE_FORMAT_VERSION = 2;
@@ -62,8 +64,8 @@ function readBlobFromStore(blobStore, blobRow) {
   return blobStore.get(blobRow.sha256, { ext });
 }
 
-function* linesOf(rows) {
-  for (const row of rows.iterate()) yield canonicalJson(row);
+function* linesOf(rows, goes) {
+  for (const row of rows.iterate()) if (goes(row)) yield canonicalJson(row);
 }
 
 /** Exports an encrypted SQLite3MC database to a deterministic Canonical Interchange Bundle directory. */
@@ -92,10 +94,10 @@ function writeBundle(studioDb, outDir, blobStore) {
 
   const datasetHashes = {};
   for (const { name, orderBy } of CANONICAL_TABLES) {
+    const rows = studioDb.db.prepare(`SELECT * FROM ${name} ORDER BY ${orderBy}`);
     // The count of changes is left out, so that a vault filled from this export gives the same export again.
-    const only = name === 'vault_meta' ? "WHERE key <> 'change_seq'" : '';
-    const rows = studioDb.db.prepare(`SELECT * FROM ${name} ${only} ORDER BY ${orderBy}`);
-    const { sha256, count } = writeLines(path.join(tablesDir, `${name}.jsonl`), linesOf(rows), fileMode);
+    const goes = ({ key }) => name !== 'vault_meta' || !(key === 'change_seq' || key === TYPING_KEY || isDraftKey(key));
+    const { sha256, count } = writeLines(path.join(tablesDir, `${name}.jsonl`), linesOf(rows, goes), fileMode);
     tableHashes[name] = sha256;
     rowCounts[name] = count;
   }
@@ -202,10 +204,11 @@ function verifyBundleFiles(absIn, manifest, blobStore, optionalMissingTables = n
 /** A vault keeps its own format details, because its tables stay as they are whatever format the bundle came from. */
 const describesFormat = (key) =>
   key === 'schema_version' || key === 'oldest_reader_version' || key.startsWith('migration_checksum_');
+const staysHere = (key) => describesFormat(key) || key === TYPING_KEY || isDraftKey(key);
 
 function clearImportedMeta(db) {
   for (const { key } of db.prepare('SELECT key FROM vault_meta').all()) {
-    if (key !== 'change_seq' && !describesFormat(key)) db.prepare('DELETE FROM vault_meta WHERE key = ?').run(key);
+    if (key !== 'change_seq' && !staysHere(key)) db.prepare('DELETE FROM vault_meta WHERE key = ?').run(key);
   }
 }
 
@@ -268,7 +271,7 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
       let cols = null;
       let stmt = null;
       for (const row of rowsOf(name)) {
-        if (name === 'vault_meta' && describesFormat(row.key)) continue;
+        if (name === 'vault_meta' && staysHere(row.key)) continue;
         if (!stmt) {
           cols = columnsToFill(db, name, row);
           stmt = db.prepare(`INSERT INTO ${name} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`);

@@ -6,10 +6,12 @@ import { createHelp, helpWords } from './app-help.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
 import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
+import { createFolderLoad } from './folder-load.js';
 import { lessAction, startLess } from './less-on-screen.js';
 import { icon } from './note-screen-menus.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
+import { createReminders, remindersAction } from './reminders.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
 
@@ -108,6 +110,30 @@ function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOver
   };
   if (isReady && prefs()) offer();
   return { help, welcome };
+}
+
+/** Where this browser keeps small choices, or null where the window has no storage. */
+function storageOf({ storage = null }) {
+  try {
+    return storage ?? globalThis.window?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** A link in the words of a note to another note opens it (#3589). Before the note's own keys and clicks, which would edit. */
+function followNoteLinks(doc, openNote, setStatus) {
+  doc.addEventListener?.(
+    'click',
+    (ev) => {
+      const link = ev.target?.closest?.('a[data-note]');
+      if (!link) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      Promise.resolve(openNote(link.dataset.note)).catch((err) => setStatus(err.message));
+    },
+    true,
+  );
 }
 
 /** Starts the palette. `host` gives how to read and open notes, and how to leave the notes that lie over a screen. */
@@ -221,10 +247,41 @@ export function startShell(host, list = appActions) {
     icon: 'details',
     run: () => help.open(),
   };
+  const reminders = host.reminders
+    ? createReminders({
+        doc,
+        setStatus,
+        host: {
+          isReady: host.isReady,
+          openNote: (id) => openNote(id),
+          openReview: () => list.run('go.review'),
+          ...host.reminders,
+        },
+        storage: storageOf(host),
+      })
+    : null;
+  if (reminders) {
+    if (globalThis.window) globalThis.window.__TK_REMINDERS__ = reminders;
+    reminders.start();
+  }
+  const remind = reminders ? [remindersAction(() => reminders.open())] : [];
   const screenNow = () =>
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
   const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
-  list.set('shell', [...own, area, find, theme, lessAction(), ...problems, keysAction, helpAction]);
+  const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones });
+  list.set('shell', [
+    ...remind,
+    ...own,
+    folderLoad.action,
+    area,
+    find,
+    theme,
+    lessAction(),
+    ...problems,
+    keysAction,
+    helpAction,
+  ]);
+  followNoteLinks(doc, openNote, setStatus);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {
@@ -235,10 +292,7 @@ export function startShell(host, list = appActions) {
   };
   // On a phone the screens have no buttons in reach, so they are what it is opened for most.
   const firstGroup = () => (globalThis.window?.matchMedia?.('(max-width: 700px)').matches ? 'Go to' : null);
-  let { storage = null } = host;
-  try {
-    storage ??= globalThis.window?.localStorage;
-  } catch {}
+  const storage = storageOf(host);
   const palette = usePalette(createPalette({ doc, setStatus, canOpen, storage, firstGroup }));
   palette.addSource(actionSource(list));
   const guide = startGuide({ ...host, setStatus, list, palette });

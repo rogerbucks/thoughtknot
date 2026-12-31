@@ -1,0 +1,79 @@
+/* The lines between linked items on a canvas (#3609) */
+
+.tk-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tk-links path {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.tk-link-way {
+  stroke: var(--tk-muted);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+}
+
+.tk-link.is-checked > .tk-link-way {
+  stroke-dasharray: none;
+}
+
+.tk-links .tk-link-heads {
+  fill: var(--tk-muted);
+}
+
+.tk-links .tk-link-press {
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.tk-link:hover > .tk-link-way,
+.tk-link.is-on > .tk-link-way {
+  stroke: var(--tk-brand);
+  stroke-width: 2.5px;
+}
+
+.tk-links .tk-link:is(:hover, .is-on) > .tk-link-heads {
+  fill: var(--tk-brand);
+}
+
+/* One that is chosen can be dragged by touch, so it does not scroll the page. */
+.tk-link.is-on > .tk-link-press {
+  touch-action: none;
+  cursor: move;
+}
+
+/* A slide shows some of the items, and drawing goes over all of them. */
+.is-show:has(.is-show-away) .tk-links {
+  display: none;
+}
+
+.tk-line-away {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 8px;
+}
+
+.tk-line-away-words {
+  display: flex;
+  flex: 1 1 140px;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-line-away-words > .tk-nm-hint {
+  margin: 0;
+  text-align: start;
+}

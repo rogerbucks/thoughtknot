@@ -5,6 +5,7 @@ import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { copyRow } from './note-copy.js';
 import { openExport } from './note-export.js';
+import { remindRow } from './note-remind.js';
 import { sizeRow } from './note-screen-size.js';
 import { slideRow } from './note-slide-choices.js';
 import { magnetRow } from './note-screen-map.js';
@@ -31,15 +32,9 @@ import { canvasRows } from './note-screen-canvas.js';
 import { documentRows } from './note-document.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
-import { applyAutoLayout } from './stage2-workspace-actions.js';
+import { linesSwitch } from './note-screen-line-panel.js';
+import { tidyMap, tidyWays } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-
-const TIDY = Object.freeze([
-  ['hierarchy', 'From the top down'],
-  ['cluster', 'Linked items together'],
-  ['tidy_grid', 'In a grid'],
-  ['align_distribute', 'Line up and space out'],
-]);
 
 export { layoutName };
 
@@ -56,10 +51,16 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   if (eff.layout_mode === 'document') documentRows(ctx, more, activeNode);
-  if (eff.layout_mode === 'spatial') canvasRows(ctx, more, activeNode);
-  more.appendChild(menuHeading(doc, 'Tidy up the canvas'));
-  for (const [kind, label] of TIDY) {
-    more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
+  if (eff.layout_mode === 'spatial') {
+    canvasRows(ctx, more, activeNode);
+    linesSwitch(ctx, more, activeNode);
+  }
+  // Only what shows as a canvas has places to tidy up.
+  if (eff.layout_mode !== 'spatial' || !ctx.userApi()) return;
+  const { title, ways } = tidyWays(ctx, activeNode.id);
+  more.appendChild(menuHeading(doc, title));
+  for (const { kind, label, hint } of ways) {
+    more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, hint, run: () => run(() => tidyMap(ctx, kind)) }));
   }
 }
 
@@ -109,7 +110,7 @@ function actOn(ctx, target, type, action = {}) {
   const { local } = ctx;
   const before = local.selectedNodeId;
   if (target === 'note') local.selectedNodeId = null;
-  const done = createSlashHandlers(ctx, applyAutoLayout)[type](action);
+  const done = createSlashHandlers(ctx, tidyMap)[type](action);
   if (target === 'note') local.selectedNodeId = before;
   return done;
 }
@@ -200,6 +201,7 @@ export function renderMoreTop(ctx, body, view) {
     if (remarks) body.appendChild(menuRow(doc, remarks));
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
+    remindRow(ctx, body, { node: activeNode, key: 'note-remind', run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
     linkRow(ctx, body, { node: activeNode, key: 'note-link', run });
     // Only the user can keep a copy, so an assistant's window does not offer it.
@@ -276,6 +278,7 @@ export function renderItemPanel(
   if (remarks) body.appendChild(menuRow(doc, remarks));
   marksRow(ctx, body, node, 'item-marks');
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
+  remindRow(ctx, body, { node, key: 'item-remind', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   linkRow(ctx, body, { node, key: 'item-link', run });
   const inNote = place?.parent_id || ctx.local.activeContainerId;

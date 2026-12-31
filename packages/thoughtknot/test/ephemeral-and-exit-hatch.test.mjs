@@ -160,7 +160,7 @@ test('Canonical Interchange Bundle achieves dbA -> bundle -> dbB exact hash pari
           },
         ],
       },
-      { now: DAY0 },
+      { now: DAY0, actorKind: 'human', actorId: 'test' },
     );
     const table = dbA.db.prepare('SELECT table_name FROM datasets').pluck().get();
 

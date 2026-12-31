@@ -4,6 +4,9 @@ import { CURRENCIES, REGIONS, REGION_CHOICES, makeRegion, region, timeZones, use
 import { shownLanguage, wordsFor } from './words.js';
 
 const say = wordsFor('language', {
+  languageRegionFormat: 'language region format locale',
+  examplePreview: 'example preview',
+  aiAssistantClaude: 'ai assistant claude gemini local model culture time zone privacy',
   formats: 'Language and formats',
   about: 'Automatic follows this device. A change alters what you see, and never what is stored.',
   automatic: '{value} (automatic)',
@@ -203,7 +206,7 @@ function row(key, choices, automatic, hint = '') {
     select.setAttribute('aria-describedby', about.id);
     line.append(about);
   }
-  return search(line, say('formats'), say(key), 'language region format locale');
+  return search(line, say('formats'), say(key), say('languageRegionFormat'));
 }
 
 /** Each choice is shown as the user would see it, so nobody has to know what `dmy` or `latn` means. */
@@ -289,7 +292,7 @@ function sampleCard(at) {
     list.append(el('dt', '', say(key)), value);
   }
   node.append(list);
-  return search(node, say('sample'), say('sample'), 'example preview');
+  return search(node, say('sample'), say('sample'), say('examplePreview'));
 }
 
 function aiCard() {
@@ -318,7 +321,7 @@ function aiCard() {
     node.append(el('p', 'tk-settings-hint', say(on ? 'sent' : 'notSent')), quote);
   }
   node.append(el('p', 'tk-settings-hint', say('never')));
-  return search(node, say('ai'), say('aiOn'), 'ai assistant claude gemini local model culture time zone privacy');
+  return search(node, say('ai'), say('aiOn'), say('aiAssistantClaude'));
 }
 
 function draw(message = '') {
@@ -353,4 +356,4 @@ export function renderSettings(host, { doc, tagSearchable, tell, drawn }) {
 
 useRegion(remembered());
 markLanguage();
-window.__TK_LANGUAGE__ = { connect, renderSettings };
+window.__TK_LANGUAGE__ = { connect, renderSettings, isRead: () => isLoaded };

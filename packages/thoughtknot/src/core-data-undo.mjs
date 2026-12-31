@@ -2,6 +2,7 @@
 // found cell by cell and shown to the user, and so is what others filled in on rows and columns that would go.
 import { Writers, entriesBack, getSetting, isSame, itemsBack, lastEntry, stateAfter } from './core-data-log.mjs';
 import { LIMITS, dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
+import { without } from './core-data-rows.mjs';
 import { TableWork, isDataEntry } from './core-data-work.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
@@ -181,14 +182,9 @@ class TakingBack {
   hideAdded() {
     const { work, entry } = this;
     // Those that it removed again itself are gone already.
-    const goes = joinRanges(
-      entry.added.flatMap(([from, to]) => {
-        const out = [];
-        for (let row = from; row <= to; row += 1)
-          if ((entry.marks.get(row)?.[1] ?? null) === null) out.push([row, row]);
-        return out;
-      }),
-    );
+    const isGone = (row) => (entry.marks.get(row)?.[1] ?? null) !== null;
+    const own = [...entry.marks.keys()].filter((row) => isInRanges(entry.added, row) && isGone(row));
+    const goes = without(entry.added, own.sort((a, b) => a - b)); // prettier-ignore
     this.left += this.leftOf(goes, work.mark(goes, null, work.revId, 'rows_removed'));
   }
 

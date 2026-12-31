@@ -78,7 +78,7 @@ function changedByUser(work, asAt) {
 }
 
 /** Ranges without some of their rows. Both are in order. */
-function without(ranges, rows) {
+export function without(ranges, rows) {
   let next = 0;
   return ranges.flatMap(([from, to]) => {
     const out = [];

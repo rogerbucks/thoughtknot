@@ -9,6 +9,7 @@ import {
   topicInScope,
   uniformScopeRefusal,
 } from './mcp-scope.mjs';
+import { DATA_TOOL_MAX_BATCH as MAX_BATCH } from './mcp-data-tools-schema.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const EXTRA_URL_FIELDS = ['src', 'source_url', 'media_url'];
@@ -173,4 +174,24 @@ export function applyExternalProposalScope(candidate, { scope, col, recId, raw, 
     next.classification = { ...next.classification, goal_ids: [] };
   }
   return stampExternalProvenance(next, scope);
+}
+
+/** One record, or a list of them. */
+export function extractProposalInputs(args) {
+  const hasSingle = args.record !== undefined;
+  const hasBatch = args.records !== undefined;
+  if (hasSingle === hasBatch) {
+    throw new Refusal('schema', 'Provide either record (single) or records (batch up to 50), not both or neither.');
+  }
+  if (hasBatch) {
+    if (!Array.isArray(args.records) || args.records.length === 0) {
+      throw new Refusal('schema', 'records must be a non-empty array.');
+    }
+    if (args.records.length > MAX_BATCH) {
+      throw new Refusal('schema', `Batch limit exceeded: max ${MAX_BATCH} records per call.`);
+    }
+    return { mode: 'batch', items: args.records };
+  }
+  if (!isPlainObject(args.record)) throw new Refusal('schema', 'record must be a plain object.');
+  return { mode: 'single', items: [args.id !== undefined ? { ...args.record, id: args.id } : args.record] };
 }

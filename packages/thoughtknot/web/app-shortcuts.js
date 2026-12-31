@@ -1,6 +1,7 @@
 // The shortcut keys that no screen reads itself, the list of all of them, and their hints on buttons (#3425). What each
 // key does is in the list of actions, so a new action needs only its `keys`.
 
+import { groupName } from './common-words.js';
 import { drawKeys, nameKeys } from './app-palette.js';
 import { icon, mk } from './note-screen-menus.js';
 
@@ -131,10 +132,10 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
       const asked = input.value.trim().toLowerCase();
       body.textContent = '';
       for (const { group, rows } of listKeys(list.every(), hasReview)) {
-        const found = rows.filter(({ label }) => `${group} ${label}`.toLowerCase().includes(asked));
+        const found = rows.filter(({ label }) => `${groupName(group)} ${label}`.toLowerCase().includes(asked));
         if (found.length === 0) continue;
         const part = mk(doc, 'section', '');
-        part.append(mk(doc, 'h3', 'tk-palette-group', group));
+        part.append(mk(doc, 'h3', 'tk-palette-group', groupName(group)));
         for (const { label, keys } of found) {
           const row = mk(doc, 'div', 'tk-keys-row');
           row.append(mk(doc, 'span', '', label), ...keys.map((one) => drawKeys(doc, one)));

@@ -231,6 +231,8 @@
     };
   }
 
+  const makeNoteId = () => `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
   function buildMixedMediaNotePayload({
     id = '',
     title = '',
@@ -265,7 +267,7 @@
     }
     if (Object.keys(cleanFields).length > 0) allowedBlocks.push({ type: 'data', fields: cleanFields });
 
-    const noteId = id || 'note-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    const noteId = id || makeNoteId();
     const ctx = context || {
       mode: 'screen',
       lens: 'dashboard',
@@ -546,19 +548,35 @@
   /**
    * Stores a new note once, in the note it was made for or else in its area (#3518).
    * If that note can't take it, the area does, so that the words are never lost, and `isInArea` says so.
+   * When the answer to an earlier try was lost, the note is there already, and gets the words as they are now. One that
+   * someone changed since is left as it is, and these words become a note of their own.
    */
   async function saveNewNote({ itemRecord }, callTool) {
-    const save = async (place) => {
+    const isStale = (err) => /^Stale save/.test(err?.message || '');
+    const send = async (place) => {
       const res = await callTool('thoughtknot_app_save', { collection: 'items', record: itemRecord, ...place });
       // Beside an assistant, a refusal can come back as an answer. The words then stay in the box.
       if (res?.isError) throw new Error(res.content?.[0]?.text || 'The note was not saved.');
       return res;
     };
+    const save = async (place) => {
+      try {
+        return await send(place);
+      } catch (err) {
+        if (!isStale(err)) throw err;
+      }
+      const { structuredContent: snap } = await callTool('thoughtknot_app_snapshot', { topic: itemRecord.topic });
+      const same = (snap?.items ?? []).filter((one) => one.id === itemRecord.id);
+      const stored = Math.max(0, ...same.map((one) => Number(one.rev) || 0));
+      if (stored > 0 && stored <= itemRecord.rev) itemRecord.rev = stored + 1;
+      else Object.assign(itemRecord, { id: makeNoteId(), rev: 1 });
+      return send(place);
+    };
     const parentId = itemRecord.context_container_id;
     if (!parentId) return { res: await save(), isInArea: false };
     try {
       return { res: await save({ parent_id: parentId }), isInArea: false };
-    } catch (_err) {
+    } catch {
       return { res: await save(), isInArea: true };
     }
   }
@@ -573,6 +591,7 @@
     onSave,
     onOpenAllNotes,
     onStatus = () => {},
+    keeping = null,
     fileCheck = () => null,
   }) {
     if (!dialogEl) return null;
@@ -585,8 +604,14 @@
       inkStrokes: [],
       inkOpen: false,
       ctxEditOpen: false,
+      // The note keeps its id when a save that got no answer is sent again, so it is never saved twice.
+      noteId: '',
+      rev: 1,
       isSaving: false,
+      /** Files that were added before the app closed. Only their names could be kept. */
+      missing: [],
     };
+    let form = null;
     const q = (sel) => dialogEl.querySelector(sel);
     const els = {
       ctxChip: q('#fnContextChip'),
@@ -620,6 +645,13 @@
         containers: getAvailableContainers(),
         override: state.contextOverride,
       });
+    };
+
+    /** Where the note was started, which is not where the user is when it is opened again. */
+    const contextToKeep = () => {
+      const { mode, topic, lens, containerId } = currentCtx();
+      if (state.contextOverride) return state.contextOverride;
+      return mode === 'detached' ? { mode } : { mode: 'manual', topic, lens, containerId };
     };
 
     const setFeedback = (msg, isWarn = false) => {
@@ -681,6 +713,7 @@
         rm.onclick = () => {
           state.attachments.splice(idx, 1);
           renderAttachments();
+          form?.typed();
         };
         chip.appendChild(rm);
         els.attachList.appendChild(chip);
@@ -700,6 +733,7 @@
         kInp.setAttribute('aria-label', 'Field name');
         kInp.oninput = () => {
           row.key = kInp.value;
+          form?.typed();
         };
         const vInp = mk(doc, 'input');
         vInp.type = 'text';
@@ -708,6 +742,7 @@
         vInp.setAttribute('aria-label', 'Field value');
         vInp.oninput = () => {
           row.value = vInp.value;
+          form?.typed();
         };
         const rm = mk(doc, 'button', 'mm-icon-btn', '×');
         rm.type = 'button';
@@ -715,6 +750,7 @@
         rm.onclick = () => {
           state.fields.splice(idx, 1);
           renderFields();
+          form?.typed();
         };
         line.append(kInp, vInp, rm);
         els.fieldsList.appendChild(line);
@@ -726,6 +762,7 @@
       () => state.inkStrokes,
       (next) => {
         state.inkStrokes = next;
+        form?.typed();
         if (els.btnInk) els.btnInk.classList.toggle('active', state.inkOpen || next.length > 0);
       },
     );
@@ -756,6 +793,7 @@
         state.attachments.push(att);
       }
       renderAttachments();
+      form?.typed();
       if (oversized > 0) {
         setFeedback(
           `${oversized === 1 ? 'One file was' : `${oversized} files were`} not added. Only a picture up to 256 KB can be added here. Open ThoughtKnot itself to add other files.`,
@@ -775,6 +813,9 @@
       state.inkStrokes = [];
       state.inkOpen = false;
       state.ctxEditOpen = false;
+      state.noteId = '';
+      state.rev = 1;
+      state.missing = [];
       if (els.title) els.title.value = '';
       if (els.body) els.body.value = '';
       if (els.tags) els.tags.value = '';
@@ -805,9 +846,9 @@
       if (isOn) setFeedback('Saving. You can close this box, and it goes on.');
     };
 
-    const handleSave = async () => {
-      if (state.isSaving) return;
-      const payload = buildMixedMediaNotePayload({
+    const readPayload = () =>
+      buildMixedMediaNotePayload({
+        id: state.noteId,
         title: els.title?.value || '',
         body: els.body?.value || '',
         tags: els.tags?.value || '',
@@ -817,33 +858,114 @@
         context: currentCtx(),
         activeZone: getActiveZone(),
       });
-      if (!payload.hasContent) {
+
+    const aboutMissing = () =>
+      state.missing.length > 0
+        ? `Add again before you save, because only words are kept: ${state.missing.join(', ')}`
+        : '';
+
+    const send = async () => {
+      state.noteId ||= makeNoteId();
+      const payload = readPayload();
+      const { itemRecord } = payload;
+      itemRecord.rev = state.rev;
+      let failed;
+      lock(true);
+      try {
+        ({ failed = [] } = (await onSave?.(payload)) || {});
+      } catch (err) {
+        setFeedback('');
+        throw err;
+      } finally {
+        // The next try goes to the same note.
+        Object.assign(state, { noteId: itemRecord.id, rev: itemRecord.rev });
+        lock(false);
+      }
+      if (payload.blockedCount > 0) {
+        onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
+      }
+      resetForm();
+      form?.restart();
+      // The note is there and a file is not, so this stays until the user has read it.
+      if (failed.length > 0) {
+        const words = `The note is saved, but not all of its files. ${failed.join(' ')}`;
+        if (!dialogEl.open) onStatus(words);
+        return setFeedback(words, true);
+      }
+      if (dialogEl.open) dialogEl.close('saved');
+    };
+
+    const handleSave = async () => {
+      if (state.isSaving) return;
+      if (!readPayload().hasContent) {
         setFeedback('Add note text, an attachment, a sketch, or a data field before saving.', true);
         return;
       }
-      lock(true);
       try {
-        const { failed = [] } = (await onSave?.(payload)) || {};
-        if (payload.blockedCount > 0) {
-          onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
-        }
-        resetForm();
-        // The note is there and a file is not, so this stays until the user has read it.
-        if (failed.length > 0) {
-          const words = `The note is saved, but not all of its files. ${failed.join(' ')}`;
-          if (!dialogEl.open) onStatus(words);
-          return setFeedback(words, true);
-        }
-        if (dialogEl.open) dialogEl.close('saved');
+        await (form ? form.save() : send());
       } catch (err) {
         const words = `Could not save note: ${err?.message || err}`;
         setFeedback(words, true);
         // Everything is still in the box, and only this says so to someone who has closed it.
         if (!dialogEl.open) onStatus(`${words} It is still in the New Note box, so you can try again.`);
-      } finally {
-        lock(false);
       }
     };
+
+    /** What the note holds besides its words, as plain data. Where it belongs only matters once there is something in it. */
+    const extra = {
+      read: () => {
+        const { fields, inkStrokes, rev } = state;
+        // A file itself can't be kept with the words, only its name.
+        const attachments = state.attachments.filter((one) => !one.file);
+        const added = state.attachments.filter((one) => one.file).map((one) => one.filename);
+        const missing = [...new Set([...state.missing, ...added])];
+        const hasWords = [els.title, els.body, els.tags].some((box) => box?.value);
+        if (!hasWords && ![fields, state.attachments, inkStrokes, missing].some((list) => list.length > 0)) return null;
+        // Known before the first try, so that a try the app did not live to see the end of is not made twice.
+        state.noteId ||= makeNoteId();
+        return {
+          fields,
+          attachments,
+          missing,
+          inkStrokes,
+          noteId: state.noteId,
+          rev,
+          contextOverride: contextToKeep(),
+        };
+      },
+      write: (kept) => {
+        const { fields = [], attachments = [], inkStrokes = [], noteId = '', rev = 1, missing = [] } = kept ?? {};
+        Object.assign(state, { fields, attachments, inkStrokes, noteId, rev, missing });
+        state.contextOverride = kept?.contextOverride ?? null;
+        state.inkOpen = inkStrokes.length > 0;
+        inkPad.wrap.hidden = !state.inkOpen;
+        inkPad.redraw();
+        renderAttachments();
+        renderFields();
+        syncCtxChip();
+        // It must not be saved by itself without them.
+        return missing.length === 0;
+      },
+    };
+    const words = [
+      { key: 'title', label: 'Title', control: els.title },
+      { key: 'body', label: 'Note', control: els.body },
+      { key: 'tags', label: 'Tags', control: els.tags },
+    ].filter((one) => one.control);
+    const host = q('.tk-fn-body');
+    if (keeping && host) {
+      form = keeping.forms.open({
+        name: 'new-note',
+        title: 'New Note',
+        host,
+        fields: words,
+        extra,
+        isNew: true,
+        save: send,
+        isShown: () => Boolean(dialogEl.open),
+      });
+      q('.tk-fn-head-left')?.append(keeping.makeSign());
+    }
 
     if (els.ctxChip)
       els.ctxChip.onclick = () => {
@@ -918,12 +1040,13 @@
 
     return {
       open: (overrideInput = null) => {
+        // What is still in it was started somewhere, and stays there.
         if (!state.isSaving) {
-          state.contextOverride = overrideInput || null;
+          if (!form || extra.read() === null) state.contextOverride = overrideInput || null;
           state.ctxEditOpen = false;
           syncCtxOptions();
           syncCtxChip();
-          setFeedback('');
+          setFeedback(aboutMissing(), true);
         }
         if (!dialogEl.open && typeof dialogEl.showModal === 'function') dialogEl.showModal();
         els.body?.focus?.();

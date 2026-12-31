@@ -14,6 +14,17 @@ import { barButton, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { canTakeItems } from './note-screen-used.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTable', {
+  yes: 'Yes',
+  this: 'This {why}.',
+  addRow: 'Add a row',
+  newRow: 'New row',
+  table: 'Table',
+  tablePressEnter: 'Table. Press Enter or an arrow to go in, and Escape to come out.',
+});
 
 const DOUBLE_MS = 250;
 const edits = new WeakMap();
@@ -23,8 +34,8 @@ export const editRow = (tr) => edits.get(tr)?.();
 
 /** What a cell shows, and why when that doesn't fit its field. */
 function readCell(ctx, node, col) {
-  if (col === NAME) return { text: node.title || 'Untitled' };
-  if (col === CHECKED) return { text: node.trust_status === 'official' ? 'Yes' : '' };
+  if (col === NAME) return { text: node.title || untitled() };
+  if (col === CHECKED) return { text: node.trust_status === 'official' ? say('yes') : '' };
   if (!canHaveFields(node)) return { text: '' };
   const draft = ctx.local.fieldDrafts.get(draftKey(ctx, node, col));
   if (draft?.why) return { text: typedWords(col, draft.text), why: draft.why };
@@ -35,7 +46,7 @@ function readCell(ctx, node, col) {
     text,
     isWorked: text !== '' && hasFormula(node, col),
     isWaiting: Boolean(waitingFormula(node, col)),
-    why: readValue(col, raw).fits ? '' : `This ${NOT_A[col.kind] ?? NOT_A.text}.`,
+    why: readValue(col, raw).fits ? '' : say('this', { why: NOT_A[col.kind] ?? NOT_A.text }),
   };
 }
 
@@ -199,8 +210,8 @@ function newRowButton(table, note) {
   const run = () => ctx.screen.run(() => ctx.addThing('create_element', { kind: 'note', into: note.id }, after));
   return barButton(ctx.doc, {
     key: isOpen ? 'new-row' : `new-row-${note.id}|${firstCopy}`,
-    label: 'Add a row',
-    text: 'New row',
+    label: say('addRow'),
+    text: say('newRow'),
     iconName: 'add',
     cls: 'tk-t-new-row',
     run,
@@ -227,7 +238,7 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCo
   table.next = (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how);
   const grid = mk(doc, 'table', 'tk-t');
   grid.setAttribute('role', 'grid');
-  grid.setAttribute('aria-label', note.title || 'Table');
+  grid.setAttribute('aria-label', note.title || say('table'));
   // When every column has a width of its own, none is left to take up the rest of the room.
   if (cols.every((col) => table.widths[col.id])) grid.className += ' is-sized';
   const canAdd = !readOnly && !note._virtual && note.id === local.activeContainerId;
@@ -250,7 +261,7 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCo
   wrap.tabIndex = 0;
   wrap.dataset.k = `table-${note.id}${firstCopy > 0 ? `|${firstCopy}` : ''}`;
   wrap.setAttribute('role', 'group');
-  wrap.setAttribute('aria-label', 'Table. Press Enter or an arrow to go in, and Escape to come out.');
+  wrap.setAttribute('aria-label', say('tablePressEnter'));
   wrap.onkeydown = (ev) => {
     if (ev.target !== wrap || !['Enter', 'ArrowDown', 'ArrowRight'].includes(ev.key)) return;
     ev.preventDefault();

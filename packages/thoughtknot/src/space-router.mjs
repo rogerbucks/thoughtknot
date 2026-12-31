@@ -1,0 +1,236 @@
+// The one door for assistants when there are several workspaces (#3553, docs/design/workspaces.md, "Assistants"). For each
+// message it asks again who is calling, which workspaces that connection has, and whether it may do this kind of work.
+// Only then does it hand the message to the tools of one workspace. A refusal is given before anything is opened.
+import { jobsToAsk, mayDo } from './ai-levels.mjs';
+import { ONLY_FOR_THE_WINDOW, kindOfWork } from './ai-tool-jobs.mjs';
+import { SERVER_INFO } from './mcp-html.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { findConnection, requireSpaceFor, spacesFor } from './space-access.mjs';
+
+const LIST_TOOL = 'thoughtknot_workspaces';
+/** With several workspaces the tools have other names, so an older app refuses them and saves nothing in the wrong one. */
+const SUFFIX = '_in';
+const REFUSED = "This connection can't do that.";
+const NEEDS_OK = "This needs the user's OK.";
+const SAY_WHICH = `Say which workspace with "in". ${LIST_TOOL} lists them.`;
+/** Until each workspace has its own workflow (step 6). */
+const ONLY_READING = 'This workspace can only be read for now.';
+/** Something that each tool could be asked, to see whether the connection could use it at all. */
+const SAMPLE = Object.freeze({ collection: 'items', targetCollection: 'items', path: '/nodes', query: '' });
+const NAMES_A_TOOL = /\b(?:thoughtknot_[a-z_]+|open_thoughtknot)\b/g;
+
+const words = (text) => text.split(' ').map((word) => `thoughtknot_${word}`);
+const textOf = (text) => ({ content: [{ type: 'text', text }] });
+const answerTo = (msg, result) => ({ jsonrpc: '2.0', id: msg.id, result });
+const refuse = (msg, text) => answerTo(msg, { isError: true, ...textOf(text) });
+
+const aiOf = (connection) => ({ origin: 'connection', level: connection.level, jobs: connection.jobs });
+
+/**
+ * Whether this connection may do this in this workspace. Returns what has to be left out of the answer, or throws. Finance
+ * in the way of a search is not asked about: it is left out unless the user said yes to it.
+ */
+export function checkWork(connection, entry, tool, args) {
+  const kind = kindOfWork(tool, args);
+  if (!kind) throw new Refusal('forbidden', REFUSED);
+  const { action, jobs, mayMeet } = kind;
+  const ai = aiOf(connection);
+  const answer = mayDo(ai, { action, jobs }, entry);
+  if (answer === 'ask') {
+    throw Object.assign(new Refusal('forbidden', NEEDS_OK), { jobs: jobsToAsk(ai, { action, jobs }, entry) });
+  }
+  if (answer !== 'yes') throw new Refusal('forbidden', REFUSED);
+  if (action === 'change' && !entry.first) throw new Refusal('forbidden', ONLY_READING);
+  return { action, leaveOut: mayMeet.filter((job) => mayDo(ai, { action, jobs: [...jobs, job] }, entry) !== 'yes') };
+}
+
+/** Whether a tool is in the list of this connection: one that is always refused is not shown. */
+function isOfUse(connection, entry, tool) {
+  const kind = kindOfWork(tool, SAMPLE);
+  if (!kind || (kind.action === 'change' && !entry.first)) return false;
+  return mayDo(aiOf(connection), kind, entry) !== 'no';
+}
+
+/**
+ * The app's window beside an assistant comes with the plugin. Its page holds the pass, so a connection that gets the page
+ * can act as the window. Only one that the user trusts gets it, and never a token.
+ */
+const hasWindow = ({ connection, isPlain }) => isPlain && connection.kind !== 'token' && connection.level === 'trusted';
+
+/** What the window's own tools do. The others change notes. */
+const WINDOW_READS = ['thoughtknot_app_snapshot', 'thoughtknot_app_language', 'thoughtknot_problem'];
+const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key');
+
+/** For what `kindOfWork` doesn't know: a tool of the window, or a route that only the window uses, such as the Bin. */
+function kindOfClick(tool) {
+  if (tool === 'thoughtknot_core_request') {
+    return { action: 'change', jobs: ['research', 'write', 'tables', 'upkeep'] };
+  }
+  if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
+  if (WINDOW_READS.includes(tool)) return { action: 'read', jobs: ['research'] };
+  return { action: 'change', jobs: ['research', WINDOW_UPKEEP.includes(tool) ? 'upkeep' : 'write'] };
+}
+
+/**
+ * The same for a call with the window's pass. A click there needs no OK, but the pass proves nothing, so it gives nothing
+ * that the user said no to, and no finance without a yes.
+ */
+function checkWindow(connection, entry, tool, args) {
+  const kind = kindOfWork(tool, args) ?? kindOfClick(tool);
+  if (!kind) throw new Refusal('forbidden', REFUSED);
+  const ai = aiOf(connection);
+  if (mayDo(ai, kind, entry) === 'no') throw new Refusal('forbidden', REFUSED);
+  if (jobsToAsk(ai, kind, entry).includes('finance')) throw new Refusal('forbidden', NEEDS_OK);
+  const hasFinance = mayDo(ai, { action: 'read', jobs: ['finance'] }, entry) === 'yes';
+  return { action: kind.action, leaveOut: hasFinance ? [] : ['finance'] };
+}
+
+const withSuffix = (text) => text.replace(NAMES_A_TOOL, (name) => name + SUFFIX);
+/** Every hint in a schema that names a tool, at any depth. */
+const hintsIn = (part) => {
+  if (Array.isArray(part)) return part.map(hintsIn);
+  if (!isPlainObject(part)) return part;
+  return Object.fromEntries(
+    Object.entries(part).map(([key, value]) => [
+      key,
+      key === 'description' && typeof value === 'string' ? withSuffix(value) : hintsIn(value),
+    ]),
+  );
+};
+
+/** The same tool, with its other name and a place to say which workspace. */
+function toolIn(tool) {
+  const schema = isPlainObject(tool.inputSchema) ? hintsIn(tool.inputSchema) : { type: 'object' };
+  const { _meta, ...rest } = tool;
+  return {
+    ...rest,
+    name: tool.name + SUFFIX,
+    description: withSuffix(tool.description ?? ''),
+    inputSchema: {
+      ...schema,
+      properties: {
+        in: { type: 'string', description: `The code of the workspace, from ${LIST_TOOL}.` },
+        ...schema.properties,
+      },
+      required: ['in', ...(schema.required ?? [])],
+    },
+  };
+}
+
+const THE_LIST_TOOL = Object.freeze({
+  name: LIST_TOOL,
+  title: 'List the workspaces',
+  description: 'The workspaces that this connection can use. Every other tool needs the code of one, as "in".',
+  inputSchema: { type: 'object', properties: {} },
+  annotations: { readOnlyHint: true },
+});
+
+/**
+ * `readList` gives the sealed list as it is now, or throws. `nameOf` gives the name of a workspace. `run(entry, fn)` calls
+ * `fn` with the tools of one workspace: `{ handleRequest, canLeaveOut }`, and holds the workspace until it is done.
+ */
+export function createSpaceRouter({ readList, nameOf, run }) {
+  /** Read for every message, because the user can change it at any time. */
+  const look = (secret) => {
+    const list = readList();
+    const connection = findConnection(list, secret);
+    const spaces = connection ? spacesFor(list, connection) : [];
+    // With only the first workspace, or a token that is for one, everything is as it was before there were more.
+    const isPlain = spaces.length === 1 && (spaces[0].first || connection.kind === 'token');
+    return { list, connection, spaces, isPlain };
+  };
+
+  /** All workspaces have the same tools, so one that can't be opened now doesn't hide the others. */
+  async function askFirstThatOpens(spaces, msg) {
+    for (const [at, entry] of spaces.entries()) {
+      try {
+        return await run(entry, (tools) => tools.handleRequest(msg));
+      } catch (err) {
+        if (!(err instanceof Refusal) || at === spaces.length - 1) throw err;
+      }
+    }
+    return null;
+  }
+
+  async function listTools(msg, seen) {
+    const { connection, spaces, isPlain } = seen;
+    if (spaces.length === 0) return answerTo(msg, { tools: [] });
+    const answer = await askFirstThatOpens(spaces, msg);
+    const all = answer?.result?.tools;
+    if (!Array.isArray(all)) return answer;
+    const isShown = ({ name }) => spaces.some((entry) => isOfUse(connection, entry, name));
+    if (isPlain) {
+      // The app's own window finds its tools in the same list.
+      const tools = all.filter((tool) => isShown(tool) || (hasWindow(seen) && ONLY_FOR_THE_WINDOW.includes(tool.name)));
+      return { ...answer, result: { ...answer.result, tools } };
+    }
+    // The app's window comes to these workspaces with the screens (step 6).
+    const tools = all.filter((tool) => tool.name !== 'open_thoughtknot' && isShown(tool)).map(toolIn);
+    return { ...answer, result: { ...answer.result, tools: [THE_LIST_TOOL, ...tools] } };
+  }
+
+  /** Which workspace and which tool a call is for. */
+  function readCall({ params }, { list, connection, spaces, isPlain }) {
+    const { name, arguments: given } = isPlainObject(params) ? params : {};
+    if (typeof name !== 'string') throw new Refusal('schema', REFUSED);
+    const args = isPlainObject(given) ? { ...given } : {};
+    if (isPlain) return { entry: spaces[0], name, args };
+    if (!name.endsWith(SUFFIX)) throw new Refusal('not_found', REFUSED);
+    const { in: code, ...rest } = args;
+    if (code === undefined) throw new Refusal('schema', SAY_WHICH);
+    return { entry: requireSpaceFor(list, connection, code), name: name.slice(0, -SUFFIX.length), args: rest };
+  }
+
+  async function call(msg, seen, { isWindow }) {
+    const { connection, spaces, isPlain } = seen;
+    if (spaces.length === 0) return refuse(msg, REFUSED);
+    if (!isPlain && msg.params?.name === LIST_TOOL) {
+      const workspaces = spaces.map((entry) => ({ in: entry.code, name: nameOf(entry) }));
+      const text = workspaces.map((one) => `${one.name}: ${one.in}`).join('\n');
+      return answerTo(msg, { ...textOf(text), structuredContent: { workspaces } });
+    }
+    const { entry, name, args } = readCall(msg, seen);
+    // The app's window has its own tools. It says who it is, and the tools check that again.
+    const isOwn = hasWindow(seen) && isWindow(args);
+    const { action, leaveOut } = (isOwn ? checkWindow : checkWork)(connection, entry, name, args);
+    // Without this right, the window's pass must not reach the tools.
+    if (!isOwn) delete args.window_pass;
+    const inner = { ...msg, params: { ...msg.params, name, arguments: args } };
+    const answer = await run(entry, (tools) => {
+      if (!leaveOut.every((job) => tools.canLeaveOut?.includes(job))) throw new Refusal('forbidden', REFUSED);
+      return tools.handleRequest(inner, { givenName: connection.name || null, leaveOut });
+    });
+    const { result } = answer ?? {};
+    if (isPlain || action !== 'change' || !Array.isArray(result?.content) || result.isError) return answer;
+    const where = { type: 'text', text: `Saved in ${nameOf(entry)}.` };
+    return { ...answer, result: { ...result, content: [where, ...result.content] } };
+  }
+
+  /** `isWindow` says whether the arguments carry the pass of the app's own window. */
+  return async function handleRequest(msg, { secret = null, isWindow = () => false } = {}) {
+    if (!isPlainObject(msg)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
+    if (msg.id === undefined || msg.id === null) return null;
+    try {
+      const seen = look(secret);
+      if (msg.method === 'tools/call') return await call(msg, seen, { isWindow });
+      if (msg.method === 'tools/list') return await listTools(msg, seen);
+      const isPage = String(msg.method).startsWith('resources/');
+      if (seen.isPlain && (!isPage || hasWindow(seen)))
+        return await run(seen.spaces[0], (tools) => tools.handleRequest(msg));
+      if (msg.method === 'ping') return answerTo(msg, {});
+      if (msg.method === 'initialize') {
+        const protocolVersion = msg.params?.protocolVersion || '2024-11-05';
+        const capabilities = { tools: { listChanged: true } };
+        return answerTo(msg, { protocolVersion, capabilities, serverInfo: SERVER_INFO });
+      }
+      return { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } };
+    } catch (err) {
+      if (!(err instanceof Refusal)) throw err;
+      // What is wrong with the list, a key or a folder is for the user, not for an assistant.
+      const isForIt = ['forbidden', 'not_found', 'schema'].includes(err.code);
+      const text = isForIt ? err.message : 'This is not available now.';
+      if (msg.method === 'tools/call') return refuse(msg, text);
+      return { jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: text } };
+    }
+  };
+}

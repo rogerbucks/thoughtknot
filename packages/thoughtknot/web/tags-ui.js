@@ -1,5 +1,12 @@
 // Zero-dependency System-wide Tags UI & helpers (#3116).
 // Renders clutter-free tag chips with inline autocomplete and tag creation across all elements and containers.
+import { wordsFor } from './words.js';
+
+const say = wordsFor('tagsUi', {
+  removeTag: 'Remove tag {tag}',
+  addTag: '+ add #tag…',
+  addTag2: 'Add tag',
+});
 
 const SAFE_TAG_RE = /^[a-z0-9][a-z0-9._:/-]{0,63}$/;
 
@@ -69,7 +76,7 @@ export function renderTagChips({ doc = globalThis.document, tags = [], readOnly 
     if (!readOnly && typeof onRemoveTag === 'function') {
       const rm = mk(doc, 'button', 'tk-tag-rm', '×');
       rm.type = 'button';
-      rm.setAttribute('aria-label', `Remove tag ${tag}`);
+      rm.setAttribute('aria-label', say('removeTag', { tag }));
       rm.onclick = (ev) => {
         ev.stopPropagation();
         onRemoveTag(tag);
@@ -107,8 +114,8 @@ export function renderTagEditor({
     const listId = `tk-tag-dl-${node.id}`;
     const input = mk(doc, 'input', 'tk-tag-input');
     input.type = 'text';
-    input.placeholder = '+ add #tag…';
-    input.setAttribute('aria-label', 'Add tag');
+    input.placeholder = say('addTag');
+    input.setAttribute('aria-label', say('addTag2'));
     input.setAttribute('list', listId);
 
     const datalist = mk(doc, 'datalist');

@@ -15,6 +15,7 @@ import { getRuntimeInfo } from './mcp-html.mjs';
 import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
+import { handlePrivateVaultRoutes } from './server-private-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
 export { SESSION_COOKIE, issueSessionCookie, parseCookies, timingSafeEqualStr };
@@ -137,24 +138,7 @@ export async function handleHostRoutes(ctx) {
     req.on('close', () => sseClients.delete(res));
     return true;
   }
-  if (method === 'POST' && pathname === '/api/host/vault/init') {
-    const body = await readJsonBody(req);
-    const result = await store.keyRing.initAsync(body.passphrase);
-    sendJson(res, 200, { ...result, status: store.keyRing.status() });
-    return true;
-  }
-  if (method === 'POST' && pathname === '/api/host/vault/unlock') {
-    const body = await readJsonBody(req);
-    const status = body.recoveryKey
-      ? store.keyRing.unlockWithRecoveryKey(body.recoveryKey)
-      : await store.keyRing.unlockWithPassphraseAsync(body.passphrase);
-    sendJson(res, 200, { status });
-    return true;
-  }
-  if (method === 'POST' && pathname === '/api/host/vault/lock') {
-    sendJson(res, 200, { status: store.lockPrivate() });
-    return true;
-  }
+  if (await handlePrivateVaultRoutes({ req, res, method, pathname, store })) return true;
   if (method === 'GET' && pathname === '/api/host/confirms') {
     sendJson(res, 200, { pending: store.listPendingConfirms() });
     return true;

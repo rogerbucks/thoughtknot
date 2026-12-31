@@ -8,10 +8,16 @@ import { drawInkOn } from './note-screen-ink.js';
 import { keepPieces } from './markdown-body.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 import { readWords } from './note-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenEditMarks', {
+  tooLong: 'A highlight can be on 20,000 letters at most.',
+  highlight: 'Highlight',
+  selectWordsHighlight: 'Select the words to highlight first.',
+});
 
 /** The server keeps no longer ones. */
 const MAX_WORDS = 20_000;
-const TOO_LONG = 'A highlight can be on 20,000 letters at most.';
 const placeName = (place) => (place ? `${place.part}:${place.start}-${place.end}` : '');
 /** A drawing on words moves with them as a highlight does, but only the highlight button leaves it alone. */
 const markOf = ({ id, color, place, drawing, comment, plan, box }) => ({
@@ -129,7 +135,7 @@ export function marksToSave(edit, words) {
   const { key: part, kept, marks, saved, isEnding } = edit;
   const now = marks.list();
   const fits = now.filter(({ start, end }) => end - start <= MAX_WORDS);
-  edit.refused = fits.length < now.length ? TOO_LONG : '';
+  edit.refused = fits.length < now.length ? say('tooLong') : '';
   const add = [];
   const change = [];
   for (const { id, start, end, color, drawing, comment, plan } of fits) {
@@ -169,16 +175,16 @@ export function bindBoxMarks(ctx, edit, onChange) {
   const { box } = edit;
   let chosen = null;
   let signs = null;
-  const props = { key: 'mark-highlight', label: 'Highlight', iconName: 'highlight', pressed: false };
+  const props = { key: 'mark-highlight', label: say('highlight'), iconName: 'highlight', pressed: false };
   const press = () => {
     const { selectionStart: start, selectionEnd: end, value } = box;
     box.focus({ preventScroll: true });
     if (box.readOnly) return;
     const words = value.slice(start, end);
-    if (!words.trim()) return void ctx.setStatus('Select the words to highlight first.');
+    if (!words.trim()) return void ctx.setStatus(say('selectWordsHighlight'));
     const from = start + words.length - words.trimStart().length;
     const to = start + words.trimEnd().length;
-    if (to - from > MAX_WORDS) return void ctx.setStatus(TOO_LONG);
+    if (to - from > MAX_WORDS) return void ctx.setStatus(say('tooLong'));
     if (edit.marks.isOn(from, to)) edit.marks.clear(from, to, ctx.newStep);
     else edit.marks.add({ id: ctx.newStep(), start: from, end: to, color: ctx.local.hl.color });
     onChange();

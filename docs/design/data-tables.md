@@ -302,12 +302,21 @@ Each screen comes to the browser and the Antigravity app together.
 - A column that was removed still counts for the size of the table, as rows in the Bin do, until it is emptied.
 - An export has one file of lines for each data table, `datasets/ds_….jsonl`, because a file with commas can't tell empty text
   from no value. Older exports with commas are still read.
+- A paste in the holding place belongs to who sent it, not to a table, so making a table and filling it is one step of Undo.
+  It is listed and dropped by its id. A paste that was used leaves one row, so a part that comes late is not kept.
+- A call that changed nothing is in the log, so that its repeat is known, but it is no step of Undo.
+- A cell of a choice column holds the id of the choice, so the choice can be renamed.
+- Undo compares the state before and after the whole call. What is agreed to is asked again if the table changed since.
 - Checkpoints are not written yet. Going back over 2,000 changes takes under a tenth of a second.
 
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.
 
+- Step 2: before any table can be made through a route, each older route and tool that takes any note hides and refuses notes
+  of kind `dataset` for assistants.
+- Step 2: emptying the Bin goes in small steps, so that it never holds the vault for long.
+- Step 3: choices can be put in another order, and made from the values that a column has.
 - `note_for_row` twice at once gives the second caller the note that is there.
 - A repeated `request_id` also says which cells clashed.
 - An assistant that removes what another assistant changed is told so.

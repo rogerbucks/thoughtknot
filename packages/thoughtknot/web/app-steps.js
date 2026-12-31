@@ -1,5 +1,11 @@
 // First steps that the welcome, the help and Less on screen can all take (#3496, #3499). Each presses what the user
 // would press, so nothing here changes a note by itself.
+import { wordsFor } from './words.js';
+
+const say = wordsFor('appSteps', {
+  yourNotesDid: 'Your notes did not open. Try again.',
+  openNoteHolds: 'Open a note that holds other notes first.',
+});
 
 const TRIES = 40;
 const EACH = 100;
@@ -19,7 +25,7 @@ export async function until(isReady, tries = TRIES) {
 export async function startNote(list) {
   if (list.can('app.new-note')) return list.run('app.new-note');
   if (!list.can('note.add')) await list.run('go.notes');
-  return (await until(() => list.can('note.add'))) ? list.run('note.add') : 'Your notes did not open. Try again.';
+  return (await until(() => list.can('note.add'))) ? list.run('note.add') : say('yourNotesDid');
 }
 
 /** The Layout button, or its row in Tools on a phone. */
@@ -41,7 +47,7 @@ export async function startLayout({ doc, list, openNote, holder }) {
     if (list.can('go.notes')) await list.run('go.notes');
     if (!(await until(() => list.can('note.layout'), 15)) && holder) await openNote(holder);
   }
-  if (!(await until(() => list.can('note.layout')))) return 'Open a note that holds other notes first.';
+  if (!(await until(() => list.can('note.layout')))) return say('openNoteHolds');
   layoutButton(doc).click();
   return '';
 }

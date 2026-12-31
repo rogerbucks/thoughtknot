@@ -10,9 +10,11 @@ import {
   parseDetail,
   summarizeSection,
   validateCandidateMedia,
+  extractProposalInputs,
 } from './mcp-data-tools-helpers.mjs';
 import { repeatsCheckedRecord } from './checked-records.mjs';
-import { DATA_MCP_TOOLS, DATA_TOOL_MAX_BATCH as MAX_BATCH } from './mcp-data-tools-schema.mjs';
+import { startOf, versionOf } from './core-repo-several.mjs';
+import { DATA_MCP_TOOLS } from './mcp-data-tools-schema.mjs';
 import { formatDerivedText, formatTypesText } from './mcp-text-format.mjs';
 import { isCollectionAllowed } from './mcp-scope.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
@@ -34,25 +36,6 @@ const genId = (col, ctx) =>
     ? String(ctx.makeId(col))
     : `${col}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 
-function extractProposalInputs(args) {
-  const hasSingle = args.record !== undefined;
-  const hasBatch = args.records !== undefined;
-  if (hasSingle === hasBatch) {
-    throw new Refusal('schema', 'Provide either record (single) or records (batch up to 50), not both or neither.');
-  }
-  if (hasBatch) {
-    if (!Array.isArray(args.records) || args.records.length === 0) {
-      throw new Refusal('schema', 'records must be a non-empty array.');
-    }
-    if (args.records.length > MAX_BATCH) {
-      throw new Refusal('schema', `Batch limit exceeded: max ${MAX_BATCH} records per call.`);
-    }
-    return { mode: 'batch', items: args.records };
-  }
-  if (!isPlainObject(args.record)) throw new Refusal('schema', 'record must be a plain object.');
-  return { mode: 'single', items: [args.id !== undefined ? { ...args.record, id: args.id } : args.record] };
-}
-
 async function prepareProposalItem(raw, { col, args, ctx, isLiveMission, restoredSet, trustedSet }) {
   if (!isPlainObject(raw)) throw new Refusal('schema', 'Each record must be a plain object.');
   if (raw.zone !== undefined && raw.zone !== ZONE) {
@@ -72,6 +55,8 @@ async function prepareProposalItem(raw, { col, args, ctx, isLiveMission, restore
       : ctx.store.get(ZONE, col, recId)
     : null;
   assertExternalProposalRefs(scope, col, raw, existing, ctx.store);
+  // Before anything of a list is saved, so that it is saved whole or not at all.
+  const start = existing && versionOf(existing) ? startOf(recId) : undefined;
   let candidate = { ...(existing || {}), ...raw, id: recId, trust_status: 'not checked', source: 'ai' };
   delete candidate.verifiedAt;
   delete candidate.verified_at;
@@ -93,7 +78,14 @@ async function prepareProposalItem(raw, { col, args, ctx, isLiveMission, restore
     source: 'ai',
     stored: existing,
   });
-  return { recId, existing, checked, changedFields: Object.keys(raw), rawEtag: raw.etag ? String(raw.etag) : null };
+  return {
+    recId,
+    existing,
+    start,
+    checked,
+    changedFields: Object.keys(raw),
+    rawEtag: raw.etag ? String(raw.etag) : null,
+  };
 }
 
 async function commitProposalItem(item, { col, reason, ctx, isLiveMission, restoredSet }) {
@@ -107,7 +99,8 @@ async function commitProposalItem(item, { col, reason, ctx, isLiveMission, resto
   }
   if (sqlcipherAdapter && isLiveMission) {
     const { id: _id, etag: _etag, store: _store, rev: _rev, ...body } = item.checked;
-    const expectedEtag = item.rawEtag || item.existing?.etag || null;
+    const isRevStated = item.start !== undefined;
+    const expectedEtag = isRevStated ? `rev:${item.start}` : item.rawEtag || item.existing?.etag || null;
     const saved = expectedEtag
       ? await sqlcipherAdapter.patch({
           zone: ZONE,
@@ -115,6 +108,7 @@ async function commitProposalItem(item, { col, reason, ctx, isLiveMission, resto
           id: item.recId,
           patch: body,
           expectedEtag,
+          isRevStated,
           reason: entryReason,
           actorKind: 'ai',
         })

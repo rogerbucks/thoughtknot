@@ -119,7 +119,9 @@ export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false, reado
     if (code === 'SQLITE_FULL' || /database or disk is full/i.test(msg)) {
       throw new Refusal('unavailable', `Database or disk is full while opening SQLite database: ${msg || code}`);
     }
-    throw new Refusal('auth', `Failed to open encrypted SQLite database: ${msg || 'invalid key'}`);
+    const refusal = new Refusal('auth', `Failed to open encrypted SQLite database: ${msg || 'invalid key'}`);
+    // For who has to know a wrong key from another fault, such as a file that is in use.
+    throw Object.assign(refusal, { isWrongKey: code === 'SQLITE_NOTADB' });
   }
 }
 

@@ -228,7 +228,7 @@ test('Declarative query validator bans raw SQL, enforces allowlist/LIMIT/privacy
     const call = { request_id: 'make-table-1', requests: [{ op: 'create_table', title: 'Bank' }] };
     assert.throws(() => repo.changeData(call, { actorKind: 'ai' }), /Privileged write requires actor_kind "human"/);
     assert.throws(() => repo.holdPaste({}, { actorKind: 'ai' }), /Privileged write requires actor_kind "human"/);
-    assert.equal(repo.changeData(call).repeated, false);
+    assert.equal(repo.changeData(call, { actorKind: 'human', actorId: 'test' }).repeated, false);
   } finally {
     studioDb.close();
     fs.rmSync(dir, { recursive: true, force: true });

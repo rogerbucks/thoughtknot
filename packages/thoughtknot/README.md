@@ -93,6 +93,7 @@ node packages/thoughtknot/src/app-settings.mjs show
 
 ```sh
 # Dual-tier encrypted SQLCipher backup (research.sqlite read-only + locked private.sqlite ciphertext)
+# Keeps the newest 30, and before them one a day for a month and one a month for a year
 node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path/to/backups --json
 
 # Verify a snapshot manifest, DB/blob SHA-256 hashes, and SQLite integrity
@@ -119,6 +120,23 @@ node packages/thoughtknot/src/recovery-key.mjs show
 # Import a legacy JSON ThoughtKnot backup
 node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --vault /path/to/vault --zone research --dry-run
 ```
+
+### Practise a restore
+
+Do this once before you rely on your backups, and now and then after. In your own Terminal window:
+
+```sh
+npm run practise-restore
+```
+
+It restores the newest backup into a new folder in `~/.thoughtknot/practice`, opens the copy as the app would, and reads
+every file in it. Then it compares the counts of notes, drawings, files and history with the ones that were written down when
+the backup was made. It says PASS, FAIL, or ALMOST with what to put right, such as a backup that is too old. It only reads your vault and your backups, it prints counts and no words, and
+nothing leaves the Mac. Press Return at the end to remove the copy.
+
+Add `-- --recovery-key` once, and type the key from your password manager. That proves the key you would need on a new Mac.
+Add `-- --from <folder>` for a backup on another disk, or one that came back from Arq. Private notes are copied and checked,
+but not opened, because that needs your passphrase.
 
 ### Going back after a format change
 
@@ -152,7 +170,14 @@ A backup is only proven once it has opened without this Mac's Keychain. Do this 
 5. Put the key in that account's Keychain: `recovery-key.mjs store --vault ~/drill-vault`.
 6. Open the vault, compare the record count, and open one attachment:
    `stored-files-cli.mjs open --vault ~/drill-vault --source <sources id> --to ~/Desktop/drill.eml`.
-7. Delete the drill vault and the exported attachment.
+7. Private notes have a passphrase and a recovery key of their own. If you have private notes, open the drill vault in the
+   browser app, press **Unlock Private**, then **Use the recovery key**. Give the key that was shown when you set up
+   private notes, and any new passphrase. It changes only the drill vault.
+8. Delete the drill vault and the exported attachment.
+
+**Forgot the passphrase of your private notes, or lost `private/.vault-key.json`?** Do step 7 in your own vault. The key
+is tried on your notes first, so a wrong key changes nothing. Without the passphrase and the recovery key, private notes
+can't be opened by anyone.
 
 ## MCP Server & MCP App (Tier 2 Research Only)
 
@@ -202,6 +227,11 @@ hot-reload state.
   jobs to that release and restart them. Sign in to the web page again afterwards. If the web service doesn't come up, the
   old release is put back and the command fails. `plugin:status` shows what each job runs from. `--no-restart` leaves the
   jobs alone, and so does any `--releases-dir` other than the default.
+  Then the new version tests itself (`src/release-check.mjs`): the app answers and shows its page, and the vault opens, is in
+  the right format and can be read. That changes nothing. If it fails, the version before is put back and started, and the
+  message says why. Only after `--no-way-back` can the version before be unable to open the vault. Then nothing goes back:
+  ThoughtKnot is stopped, and the message names the backup and "Going back after a format change". For the other checks,
+  such as backups and watchers, open "Check my app" afterwards.
   While the web service is stopped, both commands first take an encrypted backup of both databases and their files, and
   check it. If that fails, or it is unclear which vault is live, nothing is updated. A web service started by a small
   launch script works too: only the script's start line changes. The last 10 are kept in `~/.thoughtknot/release-backups/`, on the same disk
