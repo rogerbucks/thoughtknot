@@ -107,7 +107,8 @@ function cardOf(db, step) {
   const isBeside = rows.some((one) => one.table_name === 'nodes' && clash.get(one.record_id, one.record_rev));
   return {
     ...{ step, label, at: row.recorded_at, by: writerOf(row), who: row.agent_name, why: row.why, job: row.job },
-    note: node?.id && !node.deleted_at && node.title !== undefined ? { id: node.id, title: node.title } : null,
+    // A field has a name too, and is no note that can be opened.
+    note: node?.role && !node.deleted_at ? { id: node.id, title: node.title } : null,
     undone: isUndone,
     beside: isBeside,
     can: rows.some((one) => one.rev_id > reachOf(db)) && (isDeletion || canTakeBack(rows)),

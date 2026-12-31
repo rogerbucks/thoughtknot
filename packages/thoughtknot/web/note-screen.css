@@ -2580,6 +2580,127 @@
   overflow-wrap: anywhere;
 }
 
+/* A change of the look, as a picture: what moved, and where from. */
+.tk-look-views,
+.tk-look-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 10px;
+}
+
+.tk-look-moves {
+  flex-direction: column;
+}
+
+.tk-note-screen .tk-look-views .tk-nb,
+.tk-note-screen .tk-look-moves .tk-nb {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+
+.tk-note-screen .tk-look-moves .tk-nb {
+  justify-content: flex-start;
+  height: auto;
+  text-align: start;
+  white-space: normal;
+}
+
+.tk-look-stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--shape);
+  margin: 4px 10px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+}
+
+.tk-look-box {
+  position: absolute;
+  inset-block-start: var(--at-y);
+  inset-inline-start: var(--at-x);
+  box-sizing: border-box;
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  padding: 2px 4px;
+  border: 1px solid var(--tk-border);
+  border-radius: 4px;
+  background: var(--tk-card);
+  color: var(--tk-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.tk-look-box.is-moved {
+  border-color: var(--tk-brand);
+  color: var(--tk-ink);
+}
+
+.tk-look-box.is-chosen {
+  border-width: 2px;
+}
+
+.tk-look-box.is-old {
+  border: 2px dashed var(--tk-risk);
+  background: none;
+}
+
+.tk-look-number {
+  margin-inline-end: 4px;
+  font-weight: 700;
+}
+
+.tk-look-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tk-look-line line {
+  stroke: var(--tk-risk);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.tk-look-said,
+.tk-look-timing {
+  margin: 4px 10px;
+  overflow-wrap: anywhere;
+}
+
+.tk-look-bar {
+  height: 10px;
+  margin-block: 2px 6px;
+  border: 1px solid var(--tk-border);
+  border-radius: 5px;
+}
+
+.tk-look-bar span {
+  display: block;
+  width: max(6px, var(--long));
+  height: 100%;
+  margin-inline-start: var(--from);
+  border-radius: 5px;
+  background: var(--tk-brand);
+}
+
+.tk-look-bar.is-old span {
+  background: var(--tk-muted);
+}
+
+.tk-look-colour {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 6px;
+  border: 1px solid var(--tk-border);
+  border-radius: 50%;
+  background: var(--colour);
+}
+
 /* What to choose stays in sight, however long the list is. */
 .tk-since-acts {
   position: sticky;

@@ -1,0 +1,103 @@
+// What a change did to the fields of a note and to a rule (#3457), in the names and the values that the user knows.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setFieldValues } from '../src/core-repo-field-values.mjs';
+import { changeField, createField } from '../src/core-repo-fields.mjs';
+import { listHistory } from '../src/core-repo-history.mjs';
+import { listReview } from '../src/core-repo-review.mjs';
+import { writingAs } from '../src/who-writes.mjs';
+import { drawParts } from '../web/note-history.js';
+import { ME, openVault, user } from './baseline-vault.mjs';
+import { makeFakeDoc } from './fake-dom.mjs';
+
+const step = (txId) => ({ ...ME, txId });
+const partsOf = (v, id) => listHistory(v.db, {}).changes.find((one) => one.step === id).parts;
+const said = (el) => [el.textContent, ...(el.children ?? []).map(said)].filter(Boolean).join(' ');
+const words = (parts) =>
+  drawParts(makeFakeDoc(), { parts, more: 0 })
+    .map((el) => said(el).replace(/\s+/g, ' ').trim())
+    .join(' | ');
+
+function jobs(t) {
+  const v = openVault(t);
+  const make = (input) => user(() => createField(v.db, input, ME));
+  const cost = make({ name: 'Cost', kind: 'money', settings: { currency: 'AUD' } });
+  const days = make({ name: 'Days', kind: 'number' });
+  const fill = (txId, id, set, ctx = {}) =>
+    setFieldValues(
+      v.repo,
+      { changes: [{ node_id: id, expected_rev: v.repo.getNode(id).rev, set }] },
+      { ...step(txId), ...ctx },
+    );
+  for (const id of ['gate', 'roof', 'pond']) v.add(id);
+  return { v, make, cost, days, fill: (...given) => user(() => fill(...given)), asAi: fill };
+}
+
+test('values show under the name of their field and the way the user writes them', (t) => {
+  const { v, make, cost, days, fill } = jobs(t);
+  const choices = [
+    { id: 'c1', name: 'To do' },
+    { id: 'c2', name: 'Done' },
+  ];
+  const state = make({ name: 'State', kind: 'choice', choices });
+  fill('one', 'gate', { [cost.id]: 1, [days.id]: 1, [state.id]: 'c1' });
+  fill('two', 'gate', { [cost.id]: 2, [days.id]: 2, [state.id]: 'c2' });
+  const parts = partsOf(v, 'two');
+  assert.deepEqual(
+    parts.map((one) => one.name).toSorted(),
+    ['Cost', 'Days', 'State'],
+    'also when both went from 1 to 2',
+  );
+  const text = words(parts);
+  assert.match(text, /Removed: A\$1 End of change. Added: A\$2 End/);
+  assert.match(text, /To do.*Done/);
+  assert.doesNotMatch(text, /c1|c2|field-/);
+});
+
+test('a rule on one note shows as it was typed, then its result, or that the result is the same', (t) => {
+  const { v, cost, days, fill, asAi } = jobs(t);
+  fill('days', 'gate', { [days.id]: 4 });
+  fill('first', 'gate', { [cost.id]: '=[Days]*10' });
+  v.tick('gate');
+  const ai = { kind: 'assistant', name: 'Sara', why: 'The price went up' };
+  writingAs(ai, () => asAi('more', 'gate', { [cost.id]: '=[Days]*12' }, { actorKind: 'ai', actorId: 'mcp' }));
+  const [card] = listReview(v.db).changes;
+  assert.deepEqual(
+    card.parts.map(({ name, was, now }) => [name, was, now]),
+    [
+      ['Rule for Cost', '=[Days]*10', '=[Days]*12'],
+      ['Cost', '40', '48'],
+    ],
+  );
+  fill('same', 'gate', { [cost.id]: '=[Days]*3*4' });
+  assert.match(words(partsOf(v, 'same')), /The result stays the same: A\$48/);
+});
+
+test('a rule for every note shows what it comes to on each, until it is changed again', (t) => {
+  const { v, make, cost, days, fill } = jobs(t);
+  fill('a', 'gate', { [cost.id]: 10, [days.id]: 2 });
+  fill('b', 'roof', { [cost.id]: 0, [days.id]: 5 });
+  const total = make({ name: 'Total', kind: 'money', settings: { currency: 'AUD', formula: '=[Cost]*[Days]' } });
+  const change = (txId, rev, formula) =>
+    user(() => changeField(v.db, total.id, rev, { settings: { currency: 'AUD', formula } }, step(txId)));
+  change('rule', 1, '=[Cost]*[Days]*2');
+  const [part, ...others] = partsOf(v, 'rule');
+  assert.deepEqual(
+    [part.name, part.was, part.now, others],
+    ['Rule for Total', '=[Cost]*[Days]', '=[Cost]*[Days]*2', []],
+  );
+  assert.deepEqual(part.results, { items: [{ title: 'gate', raw: { was: '20', now: '40' } }], more: 0, same: 1 });
+  const text = words([part]);
+  assert.match(text, /gate.*A\$20 .*A\$40/);
+  assert.match(text, /stays the same on 1 note/);
+
+  change('again', 2, '=[Cost]+[Days]');
+  assert.equal(partsOf(v, 'rule')[0].results, undefined, 'an old rule no longer says results of today');
+  assert.equal(partsOf(v, 'again')[0].results.items.length, 2);
+  user(() => changeField(v.db, days.id, days.rev, { name: 'Time' }, step('name')));
+  assert.equal(listHistory(v.db, {}).changes[0].note, null, 'a field can not be opened as a note');
+  assert.deepEqual(
+    partsOf(v, 'name').map(({ name, was, now }) => [name, was, now]),
+    [['Field', 'Days', 'Time']],
+  );
+});
