@@ -3,7 +3,7 @@
 
 const AREAS = new Set(['topic', 'topics', 'grouping']);
 /** Other lists keep records in the same table, such as missions, and those are not notes. */
-const NOTES = new Set(['note', 'items', 'text', 'page', 'container', 'row_note']);
+const NOTES = new Set(['note', 'items', 'text', 'page', 'pages', 'container', 'containers', 'row_note']);
 const WORDS = new Set(['note', 'text', 'items']);
 /** What can be a note of its own. A titled group is only ever a part, and a topic is where notes are. */
 const canBeNote = ({ role, kind }) => (role === 'container' ? NOTES.has(kind) : role === 'element' && WORDS.has(kind));

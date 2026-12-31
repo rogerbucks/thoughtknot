@@ -125,4 +125,15 @@ test('the notes that changed last count what is in them, and are not topics, gro
   put('alpha-line', 'alpha');
   change('alpha-line', 10);
   assert.deepEqual((await read()).slice(0, 2), ['alpha', 'long']);
+
+  // A page and a container keep the list that they came from as well, and their lines are not notes.
+  for (const [id, kind, list] of [
+    ['paper', 'page', 'pages'],
+    ['box', 'container', 'containers'],
+  ]) {
+    make(id, 1, { kind, properties_json: { _legacy_collection: list } });
+    make(`${id}-line`, 11, { role: 'element', kind: 'text' });
+    put(`${id}-line`, id);
+  }
+  assert.deepEqual((await read()).slice(0, 2).sort(), ['box', 'paper']);
 });
