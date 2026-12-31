@@ -67,6 +67,10 @@ test('words that hold a sign of a table, and cells past the last heading, are ke
   assert.match(writeTable(table), /\| a \\\| b \| more \|/);
   const typed = { ...table, cells: table.cells.map((one, i) => (i === 1 ? { ...one, text: 'two\nlines' } : one)) };
   assert.match(writeTable(typed), /\| A \| two lines \|/);
+  for (const text of ['a\\', 'C:\\new', '\\|', '\\\\|x|', '|']) {
+    const odd = { ...table, cells: table.cells.map((one, i) => (i === 1 ? { ...one, text } : one)) };
+    assert.deepEqual(read(writeTable(odd)).cells, odd.cells, `${text} comes back as it was typed`);
+  }
 });
 
 test('joined cells are drawn as one, and a sign that belongs to no cell shows as words', () => {

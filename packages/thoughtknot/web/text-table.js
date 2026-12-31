@@ -33,10 +33,9 @@ export function writeTable({ height, width, aligns, cells }, { plain = false } =
   const rows = Array.from({ length: height }, () => Array(width).fill(''));
   for (const { r, c, h, w, text } of cells) {
     if (!plain) for (let down = 0; down < h; down += 1) rows[r + down].fill(down > 0 ? ABOVE : BESIDE, c, c + w);
-    rows[r][c] = text
-      .replace(/\s*\n\s*/g, ' ')
-      .trim()
-      .replace(/\|/g, '\\|');
+    // Only `\|` means something in a cell. Every other backslash is one that the user typed, and stays as it is.
+    const words = text.replace(/\s*\n\s*/g, ' ').trim();
+    rows[r][c] = words.split('|').join('\\|');
   }
   const line = (all) => `| ${all.join(' | ')} |`;
   const marks = Array.from({ length: width }, (_, c) => LINES[aligns[c]] ?? LINES.left);
