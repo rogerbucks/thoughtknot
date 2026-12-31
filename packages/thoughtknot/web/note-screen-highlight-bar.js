@@ -12,6 +12,7 @@ import {
   shownMark,
   wordsAround,
 } from './note-screen-highlights.js';
+import { free, hold } from './note-screen-hold.js';
 import { drawInkOn, inkIn } from './note-screen-ink.js';
 import { inkButtons } from './note-screen-ink-bar.js';
 import { drawPickedInk } from './note-screen-ink-pick.js';
@@ -194,6 +195,7 @@ function makeHandle(ctx, side) {
     ev.preventDefault();
     ev.stopPropagation();
     hl.isHeld = true;
+    hold(ctx);
     // The handle hangs under the words, so what counts is the place it is the end of.
     const end = endOf(its, side);
     const by = { x: ev.clientX - end.x, y: ev.clientY - (end.bottom - end.height / 2) };
@@ -219,13 +221,23 @@ function makeHandle(ctx, side) {
     if (!drag) return;
     const { mark, to } = stop();
     const isNew = to && (to.start !== mark.place.start || to.end !== mark.place.end);
-    if (isNew) void moveMark(ctx, mark.id, () => ({ part: mark.place.part, ...to }));
-    else follow(ctx);
+    if (!isNew) follow(ctx);
+    void free(ctx, isNew ? () => moveMark(ctx, mark.id, () => ({ part: mark.place.part, ...to })) : null);
   });
-  handle.addEventListener('pointercancel', () => {
+  const giveUp = () => {
     if (drag) stop();
     follow(ctx);
-  });
+    void free(ctx);
+  };
+  handle.addEventListener('pointercancel', giveUp);
+  // Nothing else may act on Escape while the handle is held.
+  const onEscape = (ev) => {
+    if (!drag || ev.key !== 'Escape') return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    giveUp();
+  };
+  doc.addEventListener?.('keydown', onEscape, true);
   handle.addEventListener('keydown', (ev) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
     if (!by || !hl.picked) return;

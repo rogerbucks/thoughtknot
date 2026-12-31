@@ -229,3 +229,38 @@ test('it stays open when the note takes several steps to draw, as on a slow comp
   await fx.fill('left', 8);
   assert.deepEqual((await fx.points())[0][0], [8, 0]);
 });
+
+test('Esc during a drag puts the drawing back, and letting go saves nothing', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  const before = await fx.points();
+  const paper = fx.find('tk-ink-paper');
+  paper.dispatch('pointerdown', { ...at(50, 10), target: paper });
+  paper.dispatch('pointermove', at(80, 40));
+  assert.equal(await fx.key('Escape'), true);
+  paper.dispatch('pointerup', at(80, 40));
+  await rest();
+  assert.deepEqual([await fx.points(), fx.isOpen()], [before, true]);
+  assert.equal((await fx.lines())[0].rev, 1);
+  await fx.key('Escape');
+  await rest();
+  assert.equal(fx.isOpen(), false, 'the next one goes back');
+});
+
+test('Esc in a number saves what was typed', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  const input = fx.byKey('full-n-width');
+  const paper = fx.find('tk-ink-paper');
+  // A browser says that a number has changed when its box loses the focus.
+  paper.focus = () => {
+    if (fx.doc.activeElement === input) input.onchange();
+    fx.doc.activeElement = paper;
+  };
+  fx.doc.activeElement = input;
+  input.value = '50';
+  await fx.key('Escape');
+  await rest();
+  assert.equal(fx.isOpen(), true);
+  assert.equal(Math.max(...(await fx.points())[0].map(([x]) => x)), 50);
+});

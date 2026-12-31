@@ -7,6 +7,7 @@ import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
+import { free, hold } from './note-screen-hold.js';
 import { drawLines, dropOnMap } from './note-screen-map-drag.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
@@ -188,17 +189,18 @@ export function bindDragging(ctx) {
       (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from,
     );
     for (const one of lifted) one.classList.add('is-lifted');
+    hold(ctx);
     drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };
     hostEl.setPointerCapture?.(id);
     aim();
     scrollAtEdge();
   };
 
-  /** Ends the press or the drag, and gives back what letting go would have done. */
+  /** Ends the press or the drag, and does what letting go does now if it `isKept`. */
   const end = (isKept = false) => {
     clearTimeout(press?.timer);
     press = null;
-    if (!drag) return null;
+    if (!drag) return;
     const { timer, frame, chip, line, copy, lifted, what, shown } = drag;
     const go = isKept ? chosen()?.run : null;
     clearTimeout(timer);
@@ -216,7 +218,7 @@ export function bindDragging(ctx) {
     // The browser still sends a press for the button or finger that was let go. It is not meant for what is there.
     swallow = true;
     setTimeout(() => (swallow = false), HOLD_MS);
-    return go;
+    void free(ctx, go ? () => ctx.screen.run(go) : null);
   };
 
   const start = (ev) => {
@@ -259,8 +261,7 @@ export function bindDragging(ctx) {
   const letGo = (ev) => {
     if ((drag || press)?.id !== ev.pointerId) return;
     if (drag?.isStale) aim();
-    const go = end(true);
-    if (go) ctx.screen.run(go);
+    end(true);
   };
 
   const keys = (ev) => {

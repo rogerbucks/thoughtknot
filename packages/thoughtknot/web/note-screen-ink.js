@@ -4,6 +4,7 @@ import { bindInkSurfacePointers, commitObjectInk, createGlobalInkController } fr
 import { keptOf } from './kept-ink.js';
 import { canHoldItems } from './note-page.js';
 import { allMarksOf } from './note-screen-highlights.js';
+import { isHolding } from './note-screen-hold.js';
 import { ITEM } from './note-screen-pick.js';
 import {
   drawLive,
@@ -174,9 +175,10 @@ async function showSaved(ctx) {
   else lines.forEach((one) => one?.remove());
 }
 
-/** Nothing moves under the pen: a change of the screen waits until the stroke ends, or the drag of a drawing. */
-export function waitsForPen({ local: { ink } }) {
-  ink.isOwed = ink.isDown || ink.isHeld || Boolean(ink.full?.isMoved);
+/** Nothing moves under the pen: a change of the screen waits until the stroke ends, or a drag, or a title is typed. */
+export function waitsForPen(ctx) {
+  const { ink } = ctx.local;
+  ink.isOwed = ink.isDown || ink.isHeld || Boolean(ink.full?.isMoved) || isHolding(ctx);
   return ink.isOwed;
 }
 
@@ -233,27 +235,48 @@ function tellKept(ctx, target, wasFixed) {
   showUndoToast({ doc, hostEl, message, more: ctx.userApi() ? more : [] });
 }
 
+/** Lines that could not be saved stay where they were drawn, until they are saved or the user lets go of them. */
+function keepUnsaved(ctx, stroke, line, why) {
+  const { local, coreBase } = ctx;
+  const key = `${coreBase()}/lines`;
+  const lines = [...(local.unsaved.get(key)?.lines ?? []), { stroke, line, note: local.activeContainerId }];
+  line?.classList?.add('is-unsaved');
+  const each = (run) => lines.filter((one) => one.line).forEach(run);
+  local.unsaved.set(key, {
+    ...{ lines, step: 'lines', why, what: lines.length === 1 ? 'the line you drew' : `${lines.length} lines you drew` },
+    again: () => {
+      local.unsaved.delete(key);
+      each((one) => one.line.classList?.remove('is-unsaved'));
+      return Promise.all(lines.map((one) => saveInk(ctx, one.stroke, one.line)));
+    },
+    // They have a place only on the note that they were drawn on.
+    show: () => each(({ line: el, note }) => (el.style.display = local.activeContainerId === note ? '' : 'none')),
+    drop: () => each((one) => one.line.remove()),
+  });
+  local.ink.isOwed = true;
+}
+
 /**
  * Saves a stroke, after those before it. The screen is only drawn again when the pen is up, so that nothing moves under
  * a stroke.
  */
-export function saveInk(ctx, stroke) {
+export function saveInk(ctx, stroke, line = ctx.local.ink.live) {
   const { local } = ctx;
   const { ink } = local;
-  const line = ink.live;
   ink.isDown = false;
   const { target_id: target, anchor_space: anchorSpace, kept, on, last } = stroke;
   const wasFixed = picturesOf(local, target).some(({ kept }) => kept.as === 'card' && !kept.free);
   ink.waiting += 1;
   ink.queue = ink.queue.then(async () => {
     try {
-      return await ctx.asStep(() => save(ctx, stroke));
+      const id = await ctx.asStep(() => save(ctx, stroke));
+      ink.unseen.push(line);
+      return id;
     } catch (err) {
-      ctx.setStatus(`The drawing was not saved: ${err.message}`);
+      keepUnsaved(ctx, stroke, line, err.message);
       return null;
     } finally {
       ink.waiting -= 1;
-      ink.unseen.push(line);
     }
   });
   const saved = ink.queue;

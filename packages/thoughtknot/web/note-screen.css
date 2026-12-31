@@ -1479,6 +1479,7 @@
 }
 
 .holds-shape.is-wide {
+  min-height: var(--tk-ink-foot, 0);
   overflow-x: auto;
 }
 
@@ -1492,6 +1493,11 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
+}
+
+/* A line that is not saved yet. */
+.tk-live-ink .is-unsaved {
+  stroke-dasharray: 6 6;
 }
 
 .tk-kept-ink polyline,

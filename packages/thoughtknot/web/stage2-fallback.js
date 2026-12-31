@@ -27,6 +27,7 @@ export function createStage2LocalState() {
       resting: null,
       began: 0,
     },
+    isHolding: false,
     timelines: [],
     timelineCues: [],
     tags: [],

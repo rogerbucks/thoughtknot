@@ -157,12 +157,15 @@ const short = (words) => (words.length > 80 ? `${words.slice(0, 80)}...` : words
 function renderOneUnsaved(ctx, key, unsaved) {
   const { doc, local } = ctx;
   // A note can have more than one, when saving fails again.
-  const which = unsaved.edit?.step ?? unsaved.id;
+  const which = unsaved.step ?? unsaved.edit?.step ?? unsaved.id;
+  unsaved.show?.();
   const drop = () => {
     local.unsaved.delete(key);
+    unsaved.drop?.();
     ctx.renderStage();
   };
   const again = async () => {
+    if (unsaved.again) return void (await unsaved.again());
     // Read the note again first, because its version may be what was out of date.
     await ctx.loadStage();
     if (!unsaved.edit) return void (await ctx.saveTitle(unsaved.id, unsaved.title));
@@ -179,7 +182,7 @@ function renderOneUnsaved(ctx, key, unsaved) {
       ctx.setStatus(`Copy this by hand: ${unsaved.title}`);
     }
   };
-  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: "${short(unsaved.title)}"`);
+  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: ${unsaved.what ?? `"${short(unsaved.title)}"`}`);
   words.setAttribute('role', 'alert');
   words.title = unsaved.why;
   return [
@@ -190,13 +193,23 @@ function renderOneUnsaved(ctx, key, unsaved) {
       text: 'Try again',
       run: () => void again(),
     }),
+    // A line has no words to copy.
+    ...(unsaved.what
+      ? []
+      : [
+          barButton(doc, {
+            key: `unsaved-copy-${which}`,
+            label: 'Copy the words',
+            text: 'Copy',
+            run: () => void copy(),
+          }),
+        ]),
     barButton(doc, {
-      key: `unsaved-copy-${which}`,
-      label: 'Copy the words',
-      text: 'Copy',
-      run: () => void copy(),
+      key: `unsaved-drop-${which}`,
+      label: `Let go of ${unsaved.what ?? 'the words'}`,
+      text: 'Discard',
+      run: drop,
     }),
-    barButton(doc, { key: `unsaved-drop-${which}`, label: 'Let go of the words', text: 'Discard', run: drop }),
   ];
 }
 
