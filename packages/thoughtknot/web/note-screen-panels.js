@@ -4,7 +4,7 @@ import { embedRows } from './note-embed-menu.js';
 import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { copyRow } from './note-copy.js';
-import { openExport } from './note-export.js';
+import { dataExportRow, openExport } from './note-export.js';
 import { remindRow } from './note-remind.js';
 import { sizeRow } from './note-screen-size.js';
 import { slideRow } from './note-slide-choices.js';
@@ -290,6 +290,7 @@ export function renderMoreTop(ctx, body, view) {
       );
     }
     copyRow(ctx, body);
+    dataExportRow(ctx, body, { node: activeNode, key: 'more-export', button: ctx.screen.moreButton });
     if (ctx.userApi() && view.layoutMode === 'table' && local.shownTable?.note.id === activeNode.id) {
       const open = () => openExport(ctx, ctx.screen.moreButton());
       const label = say('saveTableFile');
@@ -356,6 +357,7 @@ export function renderItemPanel(
   remindRow(ctx, body, { node, key: 'item-remind', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   linkRow(ctx, body, { node, key: 'item-link', run });
+  dataExportRow(ctx, body, { node, key: 'item-export', button });
   const inNote = place?.parent_id || ctx.local.activeContainerId;
   // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {

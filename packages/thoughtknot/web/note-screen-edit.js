@@ -34,7 +34,7 @@ const PAUSE_MS = 900;
 const SHOWN_MS = 10_000;
 /** How long a press on a selected item waits, in case it is the first of a double one. */
 const DOUBLE_MS = 280;
-const NO_WORDS = new Set(['external_ref', 'grouping', 'ink', 'altitude_band', 'journal', 'section']);
+const NO_WORDS = new Set(['dataset', 'external_ref', 'grouping', 'ink', 'altitude_band', 'journal', 'section']);
 const CONTROL = 'a, button, summary, select, input, textarea, audio, video';
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 

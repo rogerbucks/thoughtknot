@@ -121,7 +121,12 @@ export function showUndoToast({
     toast.appendChild(b);
   }
   hostEl.appendChild(toast);
-  if (durationMs > 0) timer = setTimeout(dismiss, durationMs);
+  // It stays while the user is in it, or the focus would be lost.
+  const leave = () => {
+    if (toast.contains?.(doc.activeElement)) timer = setTimeout(leave, durationMs);
+    else dismiss();
+  };
+  if (durationMs > 0) timer = setTimeout(leave, durationMs);
   return { toast, dismiss };
 }
 

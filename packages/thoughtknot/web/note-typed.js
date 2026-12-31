@@ -55,7 +55,7 @@ function readNumber(typed, signs) {
   return { ...read, text: (text.slice(0, run.index) + read.plain + text.slice(run.index + run[0].length)).trim() };
 }
 
-const fullYear = (text) => {
+export const fullYear = (text) => {
   if (text.length !== 2) return Number(text);
   // 26 is this century, and 87 is the last one.
   const now = new Date().getFullYear();

@@ -5,7 +5,8 @@ import { Mistake, canHaveFields, isEmptyValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
 import { filterOf, itemsIn } from './note-options.js';
 import { NAME } from './note-rules.js';
-import { barButton, mk } from './note-screen-menus.js';
+import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { aboutData, dataAsCsv } from './data-table-export.js';
 import { tableText } from './table-text.js';
 import { wordsFor } from './words.js';
 
@@ -31,6 +32,7 @@ const say = wordsFor('noteExport', {
   fileNotSaved: 'The file was not saved. {message}',
   saveWithoutProtection: 'Save without protection',
   saveFile: 'Save the file',
+  saveTable: 'Save the table as a file',
 });
 
 /** What is not in the file, in words. */
@@ -110,28 +112,45 @@ export function warnAndList(ctx, body, left) {
   body.append(list);
 }
 
-function drawExport(ctx) {
-  const { doc, local, screen } = ctx;
-  const body = screen.body.export;
-  body.textContent = '';
-  const table = local.shownTable;
-  if (!table || !ctx.userApi()) return void body.append(mk(doc, 'p', 'tk-nm-note', say('noTable')));
+/** The table that shows, as this screen has it. */
+function shownFile(ctx) {
+  const table = ctx.local.shownTable;
+  if (!table) return null;
   const { note, cols, nodes } = table;
-  const isPrivate = ctx.getZone() === 'private';
   const what = say('inOrder', {
     rows: say('rows', { count: nodes.length }),
     columns: say('columns', { count: cols.length }),
   });
-  body.append(mk(doc, 'p', 'tk-nm-note', what));
-  warnAndList(ctx, body, leftOut(ctx, table));
+  return { title: note.title, what, left: leftOut(ctx, table), make: () => tableText(table) };
+}
+
+const dataFile = async (ctx, node) => ({
+  ...(await aboutData(ctx, node.id)),
+  title: node.title,
+  make: () => dataAsCsv(ctx, node.id),
+});
+
+function drawExport(ctx, file) {
+  const { doc, screen } = ctx;
+  const body = screen.body.export;
+  body.textContent = '';
+  if (!file || !ctx.userApi()) return void body.append(mk(doc, 'p', 'tk-nm-note', say('noTable')));
+  const isPrivate = ctx.getZone() === 'private';
+  body.append(mk(doc, 'p', 'tk-nm-note', file.what));
+  warnAndList(ctx, body, file.left);
+  let isBusy = false;
   const run = async () => {
+    if (isBusy) return;
+    isBusy = true;
     try {
-      const name = fileName(note.title);
-      if (!(await saveFile(ctx, name, () => tableText(table)))) return;
+      const name = fileName(file.title);
+      if (!(await saveFile(ctx, name, file.make))) return;
       screen.panels.close();
       ctx.setStatus(say('saved', { name }));
     } catch (err) {
       ctx.setStatus(say('fileNotSaved', { message: err.message }));
+    } finally {
+      isBusy = false;
     }
   };
   const text = isPrivate ? say('saveWithoutProtection') : say('saveFile');
@@ -142,6 +161,24 @@ function drawExport(ctx) {
 
 export function openExport(ctx, button) {
   const { screen } = ctx;
-  screen.fill.export = () => drawExport(ctx);
+  screen.fill.export = () => drawExport(ctx, shownFile(ctx));
   screen.panels.open('export', button);
+}
+
+/** The same for a data table (#3542), whose rows are read when the file is made. */
+export async function openDataExport(ctx, node, button) {
+  const { screen } = ctx;
+  try {
+    const file = await dataFile(ctx, node);
+    screen.fill.export = () => drawExport(ctx, file);
+    screen.panels.open('export', button);
+  } catch (err) {
+    ctx.setStatus(err.message);
+  }
+}
+
+export function dataExportRow(ctx, body, { node, key, button }) {
+  if (node.kind !== 'dataset' || !ctx.userApi()) return;
+  const run = () => void openDataExport(ctx, node, button());
+  body.append(menuRow(ctx.doc, { key, label: say('saveTable'), hint: 'CSV', run }));
 }

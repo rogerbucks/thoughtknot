@@ -2367,6 +2367,27 @@
   white-space: nowrap;
 }
 
+/* With large text the buttons take a second line. */
+.tk-find-row + .tk-find-row {
+  flex-wrap: wrap;
+}
+
+.tk-find-data:not([hidden]) {
+  padding: 0 8px;
+}
+
+.tk-note-screen .tk-find-data .tk-nb {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+
+.tk-find-note {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
 .is-finding .tk-note-item.is-foot {
   bottom: 78px;
 }

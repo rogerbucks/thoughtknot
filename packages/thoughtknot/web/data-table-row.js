@@ -1,0 +1,104 @@
+// The panel of a row of a data table (#3542): every value of it, one under the other, for a table with many columns or a
+// narrow screen. With several rows marked, it says how many and removes them.
+
+import { rowAt, rowsSeen } from './data-table-model.js';
+import { openPanel } from './data-table-filter.js';
+import { LONGEST } from './data-table-edit.js';
+import { change, draftOf, inBox, isPick, readCell, saveCell, toStore } from './data-table-save.js';
+import { readValue } from './field-values.js';
+import { makeBox } from './note-fields.js';
+import { menuRow, mk } from './note-screen-menus.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('dataRow', {
+  row: 'Row {n}',
+  many: { one: '{count} row is marked.', other: '{count} rows are marked.' },
+  remove: { one: 'Remove this row', other: 'Remove {count} rows' },
+  removed: { one: 'Removed {count} row. It is in the Bin.', other: 'Removed {count} rows. They are in the Bin.' },
+  hint: 'Hold Shift and press another row number to mark all the rows between.',
+  gone: 'This row is not in the table now.',
+  moved: 'The table changed meanwhile, so those rows are not marked now. Mark them again.',
+});
+
+/** Neighbours as one range, so that a request for many rows stays short. */
+function asRanges(rows) {
+  const ranges = [];
+  for (const row of [...rows].sort((a, b) => a - b)) {
+    const last = ranges.at(-1);
+    if (last && last[1] === row - 1) last[1] = row;
+    else ranges.push([row, row]);
+  }
+  return ranges;
+}
+
+/** Removes the rows that were marked when the panel was opened: `id` alone, or all from one place to another. */
+async function remove(view, { id, range }) {
+  const { ctx, model } = view;
+  ctx.screen.panels.close();
+  const isMany = range[0] !== range[1];
+  if (isMany && !model.range?.every((i) => range.includes(i))) return void ctx.setStatus(say('moved'));
+  const seen = isMany ? await rowsSeen(ctx, model, ...range) : [{ row: id }];
+  if (!seen) return;
+  model.range = null;
+  const rows = asRanges(seen.map(({ row }) => row));
+  await change(ctx, model, [{ op: 'remove_rows', table: model.id, rows }], say('removed', { count: seen.length }));
+}
+
+function valueLine(view, row, field) {
+  const { ctx, model } = view;
+  const { doc } = ctx;
+  const line = mk(doc, 'label', 'tk-f-row');
+  line.append(mk(doc, 'span', '', field.name));
+  const draft = draftOf(model, row.row, field);
+  const raw = draft ? draft.value : row[field.id];
+  const { text, why } = readCell(field, raw);
+  if (view.isFixed) line.append(mk(doc, 'p', 'tk-nm-note', text || '–'));
+  else {
+    const { fits, empty } = readValue(field, raw);
+    const isText = field.kind === 'date' && !fits && !empty;
+    const { box } = makeBox(doc, isText ? { kind: 'text' } : field, inBox(field, raw), fits || empty);
+    const stored = box.value;
+    box.dataset.k = `data-value-${row.row}-${field.id}`;
+    box.maxLength = LONGEST;
+    box.setAttribute('aria-label', field.name);
+    const save = () => {
+      box.dataset.typed = '';
+      if (box.value === stored) return;
+      const out = toStore(field, box.value);
+      if (out.unsure) ctx.setStatus(out.unsure);
+      const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+      if (out.value !== was) void saveCell(ctx, model, { row: row.row, field, was, value: out.value });
+    };
+    box.oninput = () => (box.dataset.typed = '1');
+    if (isPick(field)) box.onchange = save;
+    box.onblur = save;
+    line.append(box);
+  }
+  if (why ?? draft?.why) line.append(mk(doc, 'p', 'tk-f-why', draft?.why ?? why));
+  return line;
+}
+
+export function openRow(view, button) {
+  const { ctx, model } = view;
+  const { doc } = ctx;
+  const range = [Math.min(...model.range), Math.max(...model.range)];
+  const count = range[1] - range[0] + 1;
+  // Rows can move while the panel is open, so it stays with the row that was pressed.
+  const id = rowAt(model, range[0])?.row;
+  const find = () => [...model.pages.values()].flat().find((one) => one.row === id);
+  const fill = (body) => {
+    if (count > 1) body.append(mk(doc, 'p', 'tk-nm-note', say('many', { count })));
+    else {
+      const row = find();
+      if (!row) return void body.append(mk(doc, 'p', 'tk-nm-note', say('gone')));
+      body.append(mk(doc, 'p', 'tk-nm-note', say('row', { n: region().number(range[0] + 1) })));
+      body.append(...model.fields.map((field) => valueLine(view, row, field)));
+    }
+    if (view.isFixed) return;
+    const run = () => void remove(view, { id, range });
+    body.append(menuRow(doc, { key: 'data-rows-off', label: say('remove', { count }), run }));
+    if (count === 1) body.append(mk(doc, 'p', 'tk-nm-note', say('hint')));
+  };
+  openPanel(view, 'data-row', button, fill, { isFresh: count > 1 });
+}

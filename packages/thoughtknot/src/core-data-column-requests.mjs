@@ -96,6 +96,45 @@ export function putBackColumn(run, work, { column: id }) {
   return { column: column.col, put_back: true, name: column.header };
 }
 
+/** A choice in another place: before the one that is named, or last. */
+function moveChoice(work, column, id, before) {
+  const choice = choiceFor(column, id ?? null, '');
+  const others = liveChoices(column).filter((c) => c !== choice);
+  if (choice.gone) throw new Refusal('not_found', 'That choice is not there. Read the table again.');
+  const at = before === null ? others.length : others.findIndex((c) => c.id === before);
+  if (at < 0) throw new Refusal('not_found', 'That choice is not there. Read the table again.');
+  const list = others.toSpliced(at, 0, choice);
+  const low = list[at - 1]?.place ?? list[at + 1]?.place - 2;
+  const high = list[at + 1]?.place ?? low + 2;
+  const place = (low + high) / 2;
+  if (choice.place > low && choice.place < high)
+    return [`choice/${choice.id}`, getSetting(column, `choice/${choice.id}`)];
+  if (place > low && place < high) return [`choice/${choice.id}`, { name: choice.name, place }];
+  // There is no number left in between, so the others get a new one.
+  const set = list.map((c, i) => [`choice/${c.id}`, { name: c.name, place: i + 1 }]);
+  work.setColumn(column, set.filter((_, i) => i !== at), null); // prettier-ignore
+  return set[at];
+}
+
+/**
+ * Cells that say a choice in words, from when the column was text, get its id once it is renamed, so that they follow. Until
+ * then they show the same. Without this, they would keep the old name, which is no choice any more.
+ */
+function followRename(work, column, id, was) {
+  const { col } = column;
+  const isIt = (text) => text !== null && text !== id && text.trim().toLowerCase() === was.toLowerCase();
+  const all = work.db.prepare(`SELECT DISTINCT ${col} FROM ${work.table} WHERE hidden_by IS NULL`).pluck().all();
+  const rowsWith = work.db.prepare(`SELECT row_id FROM ${work.table} WHERE ${col} = ? AND hidden_by IS NULL`).pluck();
+  const done = new Set();
+  for (const text of all.filter(isIt)) {
+    for (const row of rowsWith.all(text)) {
+      work.setCells(row, [[col, text, id]]);
+      done.add(row);
+    }
+  }
+  if (done.size > 0) work.edited(done, new Set([col]));
+}
+
 /** One thing to change, as a path and what it becomes. */
 function readChange(run, work, column, change) {
   if (!isPlainObject(change)) throw new Refusal('schema', 'Each change says what, to and was.');
@@ -107,7 +146,10 @@ function readChange(run, work, column, change) {
     return ['currency', to];
   }
   if (what === 'place') return ['place', placeBefore(run, work, to, column)];
-  if (what !== 'choice') throw new Refusal('schema', 'what is one of name, kind, currency, place and choice.');
+  if (what === 'choice_place') return moveChoice(work, column, id, to ?? null);
+  if (what !== 'choice') {
+    throw new Refusal('schema', 'what is one of name, kind, currency, place, choice and choice_place.');
+  }
   if (to === null) return [`choice/${choiceFor(column, id ?? null, '').id}`, null];
   const [{ name }] = firstChoices([to]);
   const choice = choiceFor(column, id, name);
@@ -138,7 +180,9 @@ export function changeColumn(run, work, { column: ref, changes }) {
     const now = structuredClone(getSetting(column, path));
     if (isSame(now, to)) continue;
     let result = 'done';
-    if (!saysNow(path, now, change.was)) {
+    // Where the user puts a column is where it goes, whatever place it had meanwhile.
+    const isPlaced = change.what === 'place' && work.isUser;
+    if (!isPlaced && !saysNow(path, now, change.was)) {
       const writer = work.isUser ? work.writerOf(`${column.col}/${path}`) : null;
       result = writer && !writer.isUser ? 'yours' : work.isUser ? 'ask' : 'theirs';
       const wins = result === 'yours';
@@ -151,6 +195,8 @@ export function changeColumn(run, work, { column: ref, changes }) {
       throw new Refusal('conflict', `There is a column called "${to}" already. Use another name.`);
     }
     work.setColumn(column, [[path, to]]);
+    if (path.startsWith('choice/') && column.kind === 'choice' && now && to && now.name !== to.name)
+      followRename(work, column, path.slice(7), now.name);
     answer.changed += 1;
     // A new choice gets its id here, and the caller needs it to change it again.
     if (path.startsWith('choice/')) answer.choices.push(path.slice(7));

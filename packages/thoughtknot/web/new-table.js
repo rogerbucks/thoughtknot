@@ -2,9 +2,21 @@
 // is offered first, so that the same facts don't end up in two places.
 
 import { isAlike } from './new-table-data.js';
+import {
+  NOTE_COLUMNS,
+  NOTE_ROWS,
+  bigRows,
+  fileRows,
+  readFile,
+  readPaste,
+  readingNow,
+  sayMade,
+  saysOf,
+  sendBig,
+} from './new-table-big.js';
 import { readColumn, readFor } from './new-table-paste.js';
 import { usualCurrency } from './note-field-add.js';
-import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { keepFocus, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { tellApart } from './note-screen-used.js';
 import { readCells } from './note-table-edit.js';
@@ -13,8 +25,6 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
 const MOST_ALIKE = 5;
-const MOST_ROWS = 1000;
-const MOST_COLUMNS = 40;
 const LONGEST_NAME = 80;
 const SHOWN_MS = 10_000;
 
@@ -22,7 +32,7 @@ const say = wordsFor('newTable', {
   name: 'Name the table',
   hint: 'You can also paste a table here from a spreadsheet.',
   make: 'Make the table',
-  makeNamed: 'New table: {name}',
+  makeNamed: 'Make the table {name}',
   makeAnother: 'Make another',
   alike: 'You already have a table like this',
   open: 'Open it',
@@ -35,7 +45,6 @@ const say = wordsFor('newTable', {
   copied: '{columns} and {rows} to put in it.',
   columns: { one: '{count} column', other: '{count} columns' },
   rows: { one: '{count} row', other: '{count} rows' },
-  tooBig: 'That is too much to paste at once. A new table takes up to {rows} rows and {columns} columns.',
   made: 'Made "{title}".',
 });
 
@@ -113,7 +122,8 @@ function firstColumns({ local }) {
  * Makes a table and gives its note. It goes in the note `into`, or in none when it is for the words of one, and then
  * `topic` is its area. An empty table starts with one row, ready to be typed in.
  */
-export async function makeTable(ctx, { title, copied = null, into = null, topic }) {
+export async function makeTable(ctx, { title, copied = null, big = null, into = null, topic }) {
+  if (big) return { firstRow: null, ...(await big.job.make({ into, topic })) };
   const plan = copied ? planCopied(ctx, copied) : { columns: firstColumns(ctx), rows: [[say('row')]] };
   const { columns, rows, unsure = '' } = plan;
   const body = {
@@ -139,14 +149,26 @@ export function startTable(ctx, rowId) {
   ctx.renderStage();
 }
 
-async function addTable(ctx, { title, copied }) {
+/** The panel again, with what was read before, so that it can be read another way. */
+function openAgain(ctx, given) {
+  const { screen, hostEl } = ctx;
+  screen.panels.open('add', hostEl.querySelector?.('[data-k="add"]'));
+  renderNewTable(ctx, screen.body.add, screen.run, { given });
+}
+
+async function addTable(ctx, { title, copied, big }) {
   const { doc, hostEl, local } = ctx;
-  const { table, firstRow, unsure } = await makeTable(ctx, { title, copied, into: whereToAdd(local)?.id ?? null });
+  const into = whereToAdd(local)?.id ?? null;
+  const made = await makeTable(ctx, { title, copied, big, into });
+  const { table, firstRow, unsure } = made;
   local.newItems?.clear();
   local.newItems?.add(table.id);
   Object.assign(local, { selectedNodeId: table.id, bringIntoView: table.id });
   await ctx.loadStage();
   startTable(ctx, firstRow);
+  const isNew = (el) => el.dataset.k?.startsWith(`data-${table.id}|`);
+  if (big) [...(hostEl.querySelectorAll?.('.tk-dt') ?? [])].find(isNew)?.focus({ preventScroll: true });
+  if (big) return void (await sayMade(ctx, made, big, (given) => openAgain(ctx, given)));
   const message = [say('made', { title: table.title }), unsure].filter(Boolean).join(' ');
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
 }
@@ -155,7 +177,7 @@ async function addTable(ctx, { title, copied }) {
  * The panel: a name, tables like it, and one press. `make` is for a table that goes somewhere else than in the note, `use`
  * for what choosing one that is there does, and `not` is the note that can't be chosen.
  */
-export function renderNewTable(ctx, body, run, { make = addTable, use = null, not = null } = {}) {
+export function renderNewTable(ctx, body, run, { make = addTable, use = null, not = null, given = null } = {}) {
   const { doc } = ctx;
   body.textContent = '';
   const input = mk(doc, 'input', 'tk-nm-input');
@@ -166,10 +188,39 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
   told.setAttribute('aria-live', 'polite');
   const list = mk(doc, 'div', 'tk-nm-list');
   let copied = null;
+  const state = { big: null, why: null, sent: null, isIn: false };
   let isAnyAlike = false;
-  const go = () => run(() => make(ctx, { title: input.value.trim(), copied }));
-  const draw = () => {
+  const goBig = async () => {
+    const { big } = state;
+    big.onPart = (part, parts) => {
+      state.sent = parts > 1 && part < parts ? [part + 1, parts] : null;
+      if (state.sent) told.textContent = saysOf(state);
+    };
+    Object.assign(state, { why: null, isIn: false });
     list.textContent = '';
+    told.textContent = readingNow();
+    try {
+      const title = input.value.trim();
+      await sendBig(ctx, big, title);
+      state.isIn = true;
+      await ctx.asStep(() => make(ctx, { title, big }));
+      // The focus is in the new table by now.
+      if (body.contains(told)) ctx.screen.panels.close({ refocus: false });
+    } catch (err) {
+      Object.assign(state, { why: err.message, sent: null });
+      draw();
+    }
+  };
+  const go = () => (state.big ? goBig() : run(() => make(ctx, { title: input.value.trim(), copied })));
+  const draw = () => keepFocus(doc, list, fill);
+  const fill = () => {
+    list.textContent = '';
+    files.hidden = Boolean(state.big || copied);
+    if (state.big) {
+      told.textContent = saysOf(state);
+      list.append(...bigRows(ctx, state, { go, draw }));
+      if (state.why) return;
+    }
     const name = input.value.trim();
     const alike = name ? tablesLike(ctx, name).filter((node) => node.id !== not) : [];
     isAnyAlike = alike.length > 0;
@@ -191,22 +242,49 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
     if (isAnyAlike) list.querySelector?.('button')?.focus?.();
     else void go();
   };
+  /** What was read: rows for a note table, or for a data table when there are more. */
+  const take = async (reading) => {
+    told.textContent = readingNow();
+    try {
+      const out = await reading;
+      if (out.name && !input.value) input.value = out.name;
+      if (out.copied) takeSmall(out.copied);
+      else {
+        copied = null;
+        Object.assign(state, { big: { found: out.found }, why: null });
+        if (out.found.name && !input.value) input.value = out.found.name;
+      }
+      draw();
+      // The button for a file is gone now, and what comes next is making the table.
+      if (doc.activeElement !== input) list.querySelector?.('[data-k="table-make"]')?.focus?.();
+    } catch (err) {
+      told.textContent = err.message;
+    }
+  };
+  const files = fileRows(ctx, { onFile: (file) => take(readFile(file)) });
   input.onpaste = (ev) => {
-    const found = readCopied(ev.clipboardData?.getData('text/plain') ?? '');
+    const text = ev.clipboardData?.getData('text/plain') ?? '';
+    const found = readCopied(text);
     if (!found) return;
     ev.preventDefault();
-    if (found.rows.length > MOST_ROWS || found.heads.length > MOST_COLUMNS + 1) {
-      told.textContent = say('tooBig', { rows: MOST_ROWS, columns: MOST_COLUMNS + 1 });
-      return;
-    }
+    if (found.rows.length > NOTE_ROWS || found.heads.length > NOTE_COLUMNS) return void take(readPaste(text));
+    takeSmall(found);
+    draw();
+  };
+  const takeSmall = (found) => {
     copied = found;
+    state.big = null;
     const sizes = { columns: found.heads.length, rows: found.rows.length };
     told.textContent = say('copied', {
       columns: say('columns', { count: sizes.columns }),
       rows: say('rows', { count: sizes.rows }),
     });
   };
+  if (given) {
+    input.value = given.title;
+    state.big = { found: given.found };
+  }
   draw();
-  body.append(input, told, list);
+  body.append(input, told, list, files);
   input.focus?.();
 }

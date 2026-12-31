@@ -1,6 +1,6 @@
 // Undo and redo for data tables (#3542). It changes only what that request changed. A value that was changed since is
 // found cell by cell and shown to the user, and so is what others filled in on rows and columns that would go.
-import { asWords, liveChoices } from './core-data-choices.mjs';
+import { asWords, choiceBack, liveChoices, wasChoiceTouched } from './core-data-choices.mjs';
 import { Writers, getSetting, isSame, itemsBack } from './core-data-log.mjs';
 import { LIMITS, dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { askAboutLater, isBy, some } from './core-data-undo-asks.mjs';
@@ -212,9 +212,12 @@ class TakingBack {
 
   /** The names of choices that come back, worked out against those that this leaves alone. */
   choices(column, changes) {
-    const own = new Set(changes.map(([path]) => path.slice(7)));
+    // One that only got another place keeps the name it has now, unless it was removed since and comes back with this.
+    const isBack = (path, before) => before && !getSetting(column, path);
+    const renamed = changes.filter(([path, [before, after]]) => before?.name !== after?.name || isBack(path, before));
+    const own = new Set(renamed.map(([path]) => path.slice(7)));
     const taken = new Set(liveChoices(column).filter((c) => !own.has(c.id)).map((c) => nameKey(c.name))); // prettier-ignore
-    for (const [, was] of changes) if (was[0]) was[0] = { ...was[0], name: freeOf(was[0].name, taken) };
+    for (const [, was] of renamed) if (was[0]) was[0] = { ...was[0], name: freeOf(was[0].name, taken) };
   }
 
   /** Money always has a currency, so a change that would leave it without one is left out. */
@@ -231,9 +234,14 @@ class TakingBack {
     const { work, entry } = this;
     const now = structuredClone(getSetting(column, path));
     const goes = entry.goneColumns.has(column.col);
-    const value = path === 'name' && !goes ? (this.names.get(column.col) ?? before) : before;
+    const isChoice = path.startsWith('choice/') && Boolean(before && after && now);
+    const value = isChoice
+      ? choiceBack(before, after, now)
+      : path === 'name' && !goes
+        ? (this.names.get(column.col) ?? before)
+        : before;
     if (isSame(now, value)) return;
-    if (!isSame(now, after)) {
+    if (isChoice ? wasChoiceTouched(before, after, now) : !isSame(now, after)) {
       if (goes) return;
       const part = `${column.header}, ${PARTS[path.split('/')[0]]}`;
       const words = { was: settingWords(path, before, false), now: settingWords(path, now, true) };
