@@ -421,11 +421,54 @@ test('a window that is behind does not bring a deleted note back over a newer ch
   assert.deepEqual([words(), listBin(db).count], ['undo', 0]);
 });
 
-test('an older version comes back when that is asked for: from a backup, in full', (t) => {
+test('a new name or words from another screen count as newer, although the record keeps its number', (t) => {
+  const { store, repo } = start(t);
+  const record = { id: 'gate', name: 'Gate', topic: 'garden', note: 'old', rev: 1 };
+  const save = (more = {}) =>
+    store.save({ zone: 'research', collection: 'items', id: 'gate', record: { ...record, ...more }, source: 'page' });
+  const change = (patch) => repo.updateNode('gate', repo.getNode('gate').rev, patch);
+  save();
+  change({ title: 'Front gate' });
+  store.delete('research', 'items', 'gate');
+  for (const more of [{}, { rev: 2 }]) assert.throws(() => save(more), /newer copy of this/);
+  assert.equal(
+    store.save({ zone: 'research', collection: 'items', id: 'gate', record, source: 'restore' }).status,
+    'saved',
+  );
+  change({ content_json: { ...JSON.parse(repo.getNode('gate').content_json), note: 'newer' } });
+  store.delete('research', 'items', 'gate');
+  assert.throws(() => save({ rev: 2 }), /newer copy of this/);
+  assert.equal(save({ note: 'newer', rev: 2 }).status, 'saved', 'an undo of the deletion says the same');
+});
+
+test('a reference that was deleted can be captured again', (t) => {
+  const { store } = start(t);
+  const capture = () =>
+    captureReference(store, {
+      title: 'Leaflet',
+      bodyText: 'Water weekly',
+      topic: 'garden',
+      zone: 'research',
+      source: 'http_reference_capture',
+    });
+  capture();
+  const [{ id }] = store.list('research', 'sources');
+  store.save({
+    zone: 'research',
+    collection: 'sources',
+    id,
+    record: { ...store.get('research', 'sources', id), note: 'Read it', rev: 5 },
+  });
+  store.delete('research', 'sources', id);
+  capture();
+  assert.ok(store.get('research', 'sources', id));
+});
+
+test('an older version comes back from a backup, and the rest of the backup too', (t) => {
   const { store } = start(t);
   const record = { id: 'gate', name: 'Gate', topic: 'garden', note: 'old', rev: 1, properties: { b: 1, a: [2] } };
-  const save = (more, how = {}) =>
-    store.save({ zone: 'research', collection: 'items', id: 'gate', record: { ...record, ...more }, ...how });
+  const save = (more) =>
+    store.save({ zone: 'research', collection: 'items', id: 'gate', record: { ...record, ...more } });
   save({});
   // The same words, with their parts in another order, are not an older version.
   store.delete('research', 'items', 'gate');
@@ -438,10 +481,6 @@ test('an older version comes back when that is asked for: from a backup, in full
   assert.equal(applyBackupImport(store, backup, { zone: 'research' }).counts.added, 2);
   assert.equal(store.get('research', 'items', 'gate').note, 'old');
   assert.ok(store.get('research', 'items', 'shed'));
-  save({ note: 'newest', rev: 3 });
-  store.delete('research', 'items', 'gate');
-  save({}, { source: 'mcp_app', bringsBack: true });
-  assert.equal(store.get('research', 'items', 'gate').note, 'old');
 });
 
 test('the message can name each folder that holds a copy', (t) => {

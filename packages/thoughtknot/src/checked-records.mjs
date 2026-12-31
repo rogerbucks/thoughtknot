@@ -1,7 +1,7 @@
 // When a check stays and when it goes. Only the user checks; changing what a checked record says takes its check away,
 // while moving it, or sending it back unchanged, leaves the check alone.
 import { canonicalJson } from './core-repo-helpers.mjs';
-import { REV_CHECKED_COLLECTIONS, Refusal, TRUST_LABELS, ensureThreeLayerMeta, isPlainObject } from './schema.mjs';
+import { TRUST_LABELS, ensureThreeLayerMeta, isPlainObject } from './schema.mjs';
 
 const BOOKKEEPING = ['rev', 'control', 'trust_status', 'verifiedAt', 'verified_at'];
 const POSITION = ['x', 'y', 'w', 'h'];
@@ -36,15 +36,8 @@ function sameWords(a, b, ignored = []) {
   return words(a) === words(b);
 }
 
-/**
- * A window can be behind: the record was changed and then deleted elsewhere. Saving its old copy would bring the record
- * back without the newer words, so that is refused. An undo sends a higher number, or the same words again.
- */
-export function assertNotBehind(collection, record, deleted) {
-  if (!REV_CHECKED_COLLECTIONS.has(collection) || typeof deleted.rev !== 'number' || record.rev > deleted.rev) return;
-  if (sameWords(record, deleted, COLUMN_COPIES)) return;
-  throw new Refusal('aborted', 'There is a newer copy of this than the one you have open. Load it again first.');
-}
+/** The same, for a record and one that was read from its row, which has copies of the row's columns. */
+export const saysTheSame = (record, read) => sameWords(record, read, COLUMN_COPIES);
 
 /** Whether a stored column still says the same. A live list keeps its record inside its properties. */
 export function sameColumn(name, before, after) {
