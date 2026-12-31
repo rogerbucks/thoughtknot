@@ -1,5 +1,6 @@
 // The bar for a selected drawing on the note screen, and the list of the drawings in a note (#3382).
 
+import { copyLink, linkButton } from './note-link.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
 import { openFull } from './note-screen-ink-full.js';
@@ -41,6 +42,7 @@ export function inkButtons(ctx) {
     ...dots,
     barButton(doc, { key: 'ink-rub', label: 'Erase part of it', iconName: 'rub', run: rub }),
     barButton(doc, { key: 'ink-full', label: 'Full view', iconName: 'open', run: () => void openFull(ctx) }),
+    ...linkButton(ctx, 'ink-link', () => copyLink(ctx, local.activeContainerId, ink.picked)),
     barButton(doc, { key: 'ink-delete', label: 'Delete the drawing', iconName: 'bin', run: () => remove(ctx) }),
     barButton(doc, {
       key: 'ink-close',

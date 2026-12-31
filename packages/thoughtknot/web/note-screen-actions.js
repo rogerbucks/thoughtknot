@@ -62,6 +62,7 @@ export const NOTE_ACTIONS = Object.freeze([
   ['full-screen', 'Full screen', 'big maximise', 'more-fullscreen'],
   ['edit', 'Edit the words of this note', 'write change text', 'note-edit'],
   ['used', 'Where this note is used', 'links places', 'note-used'],
+  ['link', 'Copy link to this note', 'share address url', 'note-link'],
   ['freeze', 'Freeze a copy', 'snapshot keep', 'more-freeze', { isUserOnly: true }],
   ['export', 'Save the table as a file', 'csv export download', 'more-export', { isUserOnly: true }],
   ['archive', 'Archive this note', 'put away', 'note-archive', { isRisky: true }],
@@ -82,6 +83,7 @@ export const ITEM_ACTIONS = Object.freeze([
   ['later', 'Move later', 'order down right', 'item-order-later', { keys: ['alt+arrowdown'], isHandled: true }],
   ['select', 'Select several', 'pick many', 'item-pick', { isUserOnly: true }],
   ['used', 'Where it is used', 'links places', 'item-used'],
+  ['link', 'Copy link to this item', 'share address url', 'item-link'],
   ['archive', 'Archive', 'put away', 'item-archive', { isRisky: true }],
   ['delete', 'Delete', 'remove bin ungroup', 'item-bar-delete', { isRisky: true, keys: ['backspace', 'delete'] }],
 ]);
@@ -110,6 +112,7 @@ const PICTURES = Object.freeze({
   earlier: 'up',
   later: 'down',
   used: 'link',
+  link: 'link',
   span: 'size',
   theme: 'style',
   style: 'style',
