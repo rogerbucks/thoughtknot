@@ -24,6 +24,37 @@ function safeJson(raw, fallback = {}) {
   }
 }
 
+const bandLinks = new WeakMap();
+/** What is linked to an altitude band. Worked out once for each list of links, because every item asks. */
+function bandLinksOf(edges) {
+  if (!bandLinks.has(edges)) {
+    const links = edges.filter((e) => !e.deleted_at && e.kind === 'at_altitude');
+    bandLinks.set(
+      edges,
+      Map.groupBy(links, (e) => e.from_id),
+    );
+  }
+  return bandLinks.get(edges);
+}
+
+const depths = new WeakMap();
+/** How deep each item is under the root. Worked out once for each list of placements. */
+function depthsUnder(rootNodeId, placements) {
+  const known = depths.get(placements);
+  if (known?.rootNodeId === rootNodeId) return known.byId;
+  const byParent = Map.groupBy(
+    placements.filter((p) => !p.deleted_at),
+    (p) => p.parent_id,
+  );
+  // A list that is added to while it is walked, so the nearest place of an item comes first.
+  const byId = new Map([[rootNodeId, 0]]);
+  for (const [id, depth] of byId) {
+    for (const { child_id: child } of byParent.get(id) || []) if (!byId.has(child)) byId.set(child, depth + 1);
+  }
+  depths.set(placements, { rootNodeId, byId });
+  return byId;
+}
+
 /** Resolves a node's altitude from an explicit at_altitude edge or falls back to root-computed depth. */
 export function resolveAltitudeForNode({
   nodeId,
@@ -32,13 +63,9 @@ export function resolveAltitudeForNode({
   edges = [],
   placements = [],
 }) {
-  const explicitEdge = edges.find(
-    (e) =>
-      !e.deleted_at &&
-      e.from_id === nodeId &&
-      e.kind === 'at_altitude' &&
-      nodesById.get(e.to_id)?.kind === 'altitude_band',
-  );
+  const explicitEdge = bandLinksOf(edges)
+    .get(nodeId)
+    ?.find((e) => nodesById.get(e.to_id)?.kind === 'altitude_band');
   if (explicitEdge) {
     const band = nodesById.get(explicitEdge.to_id);
     const props = safeJson(band.properties_json);
@@ -50,31 +77,7 @@ export function resolveAltitudeForNode({
       scale: props.scale || 'default',
     };
   }
-  let depth = 0;
-  if (rootNodeId && rootNodeId !== nodeId) {
-    const byParent = new Map();
-    for (const p of placements) {
-      if (p.deleted_at) continue;
-      if (!byParent.has(p.parent_id)) byParent.set(p.parent_id, []);
-      byParent.get(p.parent_id).push(p.child_id);
-    }
-    const visited = new Set([rootNodeId]);
-    const queue = [{ id: rootNodeId, d: 0 }];
-    while (queue.length > 0 && visited.size < 2000) {
-      const { id, d } = queue.shift();
-      for (const childId of byParent.get(id) || []) {
-        if (childId === nodeId) {
-          depth = d + 1;
-          queue.length = 0;
-          break;
-        }
-        if (!visited.has(childId)) {
-          visited.add(childId);
-          queue.push({ id: childId, d: d + 1 });
-        }
-      }
-    }
-  }
+  const depth = rootNodeId ? (depthsUnder(rootNodeId, placements).get(nodeId) ?? 0) : 0;
   const band = DEFAULT_ALTITUDE_BANDS[Math.min(3, depth)] || DEFAULT_ALTITUDE_BANDS[3];
   return {
     source: 'depth_fallback',

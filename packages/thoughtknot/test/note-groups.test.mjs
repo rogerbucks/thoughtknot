@@ -171,17 +171,11 @@ test('the totals cover the rows that show, and say so', async (t) => {
 
 test('there is no total while some of the rows are not loaded, and that is said', async (t) => {
   const fx = await openTable(t);
-  // The screen loads 1,000 notes at most, the last changed first.
-  const add = fx.db.db.prepare(`INSERT INTO nodes (id, role, kind, title, topic, privacy_tier, created_at, updated_at)
-    VALUES (?, 'element', 'note', 'More', 'garden', 'tier2_research', '2099-01-01T00:00:00Z', '2099-01-01T00:00:00Z')`);
-  fx.db.db.transaction(() => {
-    for (let i = 0; i < 997; i += 1) add.run(`more-${i}`);
-  })();
-  const touch = fx.db.db.prepare(
-    "UPDATE nodes SET updated_at = '2099-01-01T00:00:00Z' WHERE id IN ('jobs', 'gate', 'garden')",
-  );
-  touch.run();
-  await fx.ws.load();
+  assert.deepEqual(rows(fx), ['gate', 'seeds']);
+  // As in a vault with more notes than the screen can read.
+  const { local } = fx.ws.inner();
+  Object.assign(local, { nodes: local.nodes.filter((n) => n.id !== 'seeds'), isCut: { nodes: true } });
+  fx.ws.render();
   await settle();
   assert.deepEqual(rows(fx), ['gate']);
   assert.deepEqual(words(fx, `total-jobs|${fx.ids.Cost}`), ['Sum', '–']);

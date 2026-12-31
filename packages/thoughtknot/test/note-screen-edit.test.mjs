@@ -2,6 +2,7 @@
 // Changing the words of a note where they are read, pressed on the real screen (#3374).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { findBy } from '../web/list-index.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -66,6 +67,8 @@ test('everything typed in one go is one step of Undo, however often it was saved
     type(fx, words);
     await wait(950);
     assert.equal(stored(fx, 'diary').note, words, 'saved soon after the typing stops');
+    const [found] = findBy(fx.ws.inner().local.nodes, 'id', 'diary');
+    assert.equal(JSON.parse(found.content_json).note, words, 'and what is looked up is what was saved');
   }
   type(fx, 'Week two. Rain again.');
   await done(fx);

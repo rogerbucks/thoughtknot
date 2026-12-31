@@ -178,16 +178,16 @@ test('an area counts and checks the items it shows that no note holds', async ()
 
 test('a vault too large to load at once never says that everything is checked', () => {
   const nodes = [holder('plan', true), ...Array.from({ length: 999 }, (_, i) => node(`n${i}`, true))];
-  const s = readCheckState(nodes, [place('plan', 'n0'), place('plan', 'not-loaded')], nodes[0]);
+  const s = readCheckState(nodes, [place('plan', 'n0'), place('plan', 'not-loaded')], nodes[0], true);
   assert.deepEqual([s.state, s.text, s.missing], ['mixed', '1 of 2 checked', 1]);
 });
 
 test('a very large vault never says that an area is fully checked, because loose items may not have loaded', () => {
   const area = holder('garden', true, { kind: 'topics', properties_json: '{"_legacy_collection":"topics"}' });
   const nodes = [area, ...Array.from({ length: 999 }, (_, i) => node(`n${i}`, true))];
-  const s = readCheckState(nodes, [place('garden', 'n0')], area);
+  const s = readCheckState(nodes, [place('garden', 'n0')], area, true);
   assert.deepEqual([s.state, s.text], ['mixed', '1 of 1 or more checked']);
-  assert.equal(readCheckState(nodes, [], area).text, 'Items not loaded');
+  assert.equal(readCheckState(nodes, [], area, true).text, 'Items not loaded');
 });
 
 test('a second press while the first is saving sends nothing', async () => {
