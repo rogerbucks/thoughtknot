@@ -2491,7 +2491,7 @@
   display: none;
 }
 
-.has-reasons > :is(.tk-note-floats, .tk-find, .tk-minimap-host) {
+.has-reasons > :is(.tk-note-floats, .tk-find, .tk-minimap-host, .tk-pen-bar) {
   margin-inline-end: 340px;
 }
 
