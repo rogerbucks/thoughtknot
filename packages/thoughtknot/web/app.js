@@ -13,7 +13,7 @@ import {
   renderContainersAndNarrativesSection,
   renderNoteContainerActions,
 } from './containers-ui.js';
-import { afterPrivate, keepPrivateIn } from './private-lock.js';
+import { afterPrivate, changesOnTheirWay, keepPrivateIn } from './private-lock.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -202,18 +202,14 @@ const privateNotes = keepPrivateIn({
   isPrivateOpen: () => state.zone === 'private',
   isInNotes: () => state.surface === 'stage2',
 });
-/** Changes on their way to the server. */
-const saving = new Set();
+const changes = changesOnTheirWay();
 
 async function api(url, options = {}) {
   const answer = request(url, options);
-  if (!options.method || options.method === 'GET') return answer;
-  saving.add(answer);
-  try {
-    return await answer;
-  } finally {
-    saving.delete(answer);
-  }
+  if (options.method && options.method !== 'GET') return changes.send(answer);
+  const data = await answer;
+  if (/^\/api\/(core|zones)\/private\//.test(url) && privateNotes.wasRead()) void refreshStatus().catch(() => {});
+  return data;
 }
 
 async function request(url, { method = 'GET', body, signal } = {}) {
@@ -1514,14 +1510,10 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   }
 };
 
-/** Resolves when what was typed is saved, or after two seconds. */
-const savedInTime = () =>
-  Promise.race([Promise.allSettled([...saving]), new Promise((resolve) => setTimeout(resolve, 2000))]);
-
 el.zoneSelect.onchange = () => {
   const prevZone = state.zone;
   const nextZone = el.zoneSelect.value;
-  if (prevZone === 'private' && nextZone !== 'private' && privateNotes.leave(savedInTime())) return;
+  if (prevZone === 'private' && nextZone !== 'private' && privateNotes.leave(changes.allSaved())) return;
   if (prevZone !== nextZone && (prevZone !== 'private' || state.privateStatus.unlocked)) {
     saveZoneSnapshot(prevZone);
   }

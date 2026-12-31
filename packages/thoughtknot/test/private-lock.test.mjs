@@ -9,7 +9,7 @@ import test from 'node:test';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
-import { afterPrivate, keepPrivateIn } from '../web/private-lock.js';
+import { afterPrivate, changesOnTheirWay, keepPrivateIn } from '../web/private-lock.js';
 
 function makeView() {
   const kept = new Map();
@@ -71,6 +71,32 @@ test('going to Research empties the screen at once, and waits for what was typed
   assert.equal(afterPrivate(view).said, null);
 });
 
+test('notes that were read count as open, also when another window opened the vault', async () => {
+  const view = makeView();
+  const notes = watch(view);
+  notes.tell({ unlocked: false });
+  assert.equal(notes.wasRead(), true, 'news, so the page asks for the state');
+  assert.equal(notes.wasRead(), false);
+  notes.tell({ unlocked: false });
+  await rest();
+  assert.equal(view.reloads, 1);
+});
+
+test('the wait for changes covers one that is sent after another, and has an end', async () => {
+  const changes = changesOnTheirWay({ restMs: 40, maxMs: 5000 });
+  const done = [];
+  const save = (name) => changes.send(new Promise((resolve) => setTimeout(() => resolve(done.push(name)), 60)));
+  void save('first').then(() => setTimeout(() => void save('second'), 5));
+  await changes.allSaved();
+  assert.deepEqual(done, ['first', 'second']);
+  const refused = changes.send(Promise.reject(new Error('refused')));
+  await assert.rejects(refused, /refused/);
+  await changes.allSaved();
+  const stuck = changesOnTheirWay({ restMs: 5, maxMs: 60 });
+  void stuck.send(new Promise(() => {}));
+  await stuck.allSaved();
+});
+
 test('notes in Research stay when the private vault locks, and a browser that keeps nothing still starts again', async () => {
   const view = makeView();
   let isPrivate = false;
@@ -93,8 +119,10 @@ test('the browser app tells it of every change, of the end of a session, and of 
   const app = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
   assert.match(app, /state\.privateStatus = st\.privateVault;\s+privateNotes\.tell\(st\.privateVault\);/);
   assert.match(app, /data\.code === 'auth'[^}]*privateNotes\.ended\(\);/);
+  assert.match(app, /return changes\.send\(answer\);/);
+  assert.match(app, /privateNotes\.wasRead\(\)\) void refreshStatus\(\)/);
   assert.match(app, /evs\.onopen = evs\.onerror = \(\) => void refreshStatus\(\)/);
-  assert.match(app, /prevZone === 'private' && nextZone !== 'private' && privateNotes\.leave\(/);
+  assert.match(app, /prevZone === 'private' && nextZone !== 'private' && privateNotes\.leave\(changes\.allSaved\(\)\)/);
   assert.match(app, /setStatus\('Signed out\.'\);[^}]*window\.location\.reload\(\);/);
 });
 
