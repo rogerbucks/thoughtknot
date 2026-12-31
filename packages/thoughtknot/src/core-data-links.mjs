@@ -186,14 +186,19 @@ export class RowNames {
       if (!this.hasLink(column, value)) return isRef(value) ? (this.about(value).name ?? value) : value;
       return asNames(value, (ref) => this.about(ref).name);
     }
+    if (!hasRef(value)) {
+      const whole = this.fittedOne(column, value, at);
+      if (isRef(whole)) return whole;
+    }
     // Each line by itself. One with several names becomes links when all of them do, or else it stays as it was typed.
-    const to = partsOf(value).flatMap((one) => {
+    const to = (column.settings.several ? value.split('\n') : partsOf(value)).flatMap((one) => {
       const whole = this.fittedOne(column, one, at);
       if (isRef(whole) || !column.settings.several) return [whole];
       const names = namesIn(choiceWords(column, one)).map((name) => this.fittedOne(column, name, at));
       return names.length > 1 && names.every(isRef) ? names : [whole];
     });
     if (to.length === 1) return to[0];
+    if (!to.some(isRef)) return hasRef(value) ? to.join('\n') : value;
     const all = cellOf(to);
     // Links are longer than most names.
     return all.length > LIMITS.cell && !hasRef(value) ? value : all;

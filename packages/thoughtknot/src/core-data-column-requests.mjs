@@ -241,7 +241,7 @@ export function changeColumn(run, work, { column: ref, changes }) {
     else if (path === 'names') setNaming(work, column);
     else if (path === 'several') {
       work.setColumn(column, [[path, to]]);
-      refit(run, work, column);
+      if (to) refit(run, work, column);
     } else work.setColumn(column, [[path, to]]);
     if (path.startsWith('choice/') && column.kind === 'choice' && now && to && now.name !== to.name)
       followRename(work, column, path.slice(7), now.name);

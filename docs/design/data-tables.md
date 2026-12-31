@@ -442,9 +442,10 @@ Each screen comes to the browser and the Antigravity app together.
 - `several` is a setting of a link column. In the cell each link has a line of its own, and words that name no row come after
   them, marked as before.
 - Turning it on makes links of the words that are there. The whole is looked up first, so a name with a comma in it stays one
-  name. Then a line is split at `;`, or at commas when there is none. It becomes links only when every name in it has a row, or
-  else it stays exactly as it was typed.
-- Turning it off changes no cell. One that has several keeps them, and its box still shows them all.
+  name. Then each line is looked at by itself. It is split at `;`, or at commas when there is none. It becomes links only
+  when every name in it has a row, or else it stays exactly as it was typed.
+- Turning it off changes no cell. One that has several keeps them, and its box still shows them all. So does one that several
+  links are pasted into, because nothing that is pasted should go missing.
 - As text, or in a file, the names have commas between them, or `;` when one of them has a comma. As text it is a line for each
   when one of them has a `;`.
 - The box only looks for the next one. Leaving it puts in what is the name of one row, and says so when it isn't. Only in an

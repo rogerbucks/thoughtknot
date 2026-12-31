@@ -1,6 +1,9 @@
 // Several links in one cell of a data table (#3542).
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import test from 'node:test';
+import { listBin } from '../src/core-repo-bin-lists.mjs';
+import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { linksBetween, usersOf } from '../src/core-data-links-read.mjs';
 import { dataOfStep } from '../src/core-data-history.mjs';
 import { dataTable } from '../src/core-data-store.mjs';
@@ -119,6 +122,10 @@ test('a row that is in the Bin or gone says so beside the others, and Undo leave
   assert.throws(() => fx.set(1, `${fx.refs(3)}\n${refTo(fx.people, 99)}`, fx.refs(3)), /not there/);
   fx.set(1, fx.refs(3, 1), fx.refs(3));
   assert.deepEqual(fx.said(), ['Cy, Ann (in the Bin)']);
+  const { entry } = fx.send({ op: 'change_rows', table: fx.id, columns: [fx.col('c_2')], rows: [{ row: 1, set: [fx.refs(2)], was: [fx.refs(3, 1)] }] }); // prettier-ignore
+  emptyBin(fx.db, { asAt: listBin(fx.db).as_at, zoneDir: path.dirname(fx.db.dbPath), blobsDir: '/none' }, MAC);
+  fx.undo(entry);
+  assert.deepEqual(fx.raw(), [fx.refs(3)]);
 });
 
 test('rows can not get their names from each other by way of several links', (t) => {
@@ -148,11 +155,13 @@ test('the history names the links, and never half of one', (t) => {
   fx.set(1, fx.refs(1, 2, 3, 4, 5, 6, 7), 'Ann');
   const [{ cells, links }] = dataOfStep(fx.db, fx.last).tables;
   assert.equal(linkWords(new Map(Object.entries(links)), cells[0].now), 'Person 1, Person 2, Person 3, Person 4, Person 5, …'); // prettier-ignore
+  fx.set(1, `${fx.refs(1)}\n${'x'.repeat(2000)}`, fx.refs(1, 2, 3, 4, 5, 6, 7));
+  assert.ok(dataOfStep(fx.db, fx.last).tables[0].cells[0].now.length < 450);
 });
 
 test('words beside links are kept as they were typed', (t) => {
   const fx = jobs(t, [['Dig', 'Ann, paid 1,200'], ['Mow', 'Ann\nline two\nline two']]); // prettier-ignore
-  assert.deepEqual(fx.raw(), ['Ann, paid 1,200', 'Ann\nline two\nline two']);
+  assert.deepEqual(fx.raw(), ['Ann, paid 1,200', `${fx.refs(1)}\nline two\nline two`]);
   fx.set(1, `${fx.refs(1)}\npaid 1,200, x, x`, 'Ann, paid 1,200');
   assert.equal(fx.raw()[0], `${fx.refs(1)}\npaid 1,200, x, x`);
 });
@@ -193,4 +202,17 @@ test('names that are made of names stay short, and are read once', (t) => {
   const { links } = fx.read();
   assert.ok(Date.now() - began < 1000);
   assert.ok(Object.values(links).every(({ name }) => (name ?? '').length <= 301));
+});
+
+test('a new row is linked beside words that name no row, and turning several off changes no cell', (t) => {
+  const fx = jobs(t, [['Dig', 'Nobody'], ['Mow', 'Late']]); // prettier-ignore
+  const rows = [{ row: 1, set: ['Nobody\nNew'], was: ['Nobody'] }];
+  const names = [{ id: 'c_1', kind_rev: 1 }];
+  fx.send([
+    { op: 'add_rows', table: fx.people, columns: names, rows: [['New'], ['Late']] },
+    { op: 'change_rows', table: fx.id, columns: [fx.col('c_2')], rows },
+  ]);
+  assert.deepEqual(fx.raw(), [`${fx.refs(4)}\nNobody`, 'Late']);
+  fx.several(false);
+  assert.deepEqual(fx.raw(), [`${fx.refs(4)}\nNobody`, 'Late']);
 });

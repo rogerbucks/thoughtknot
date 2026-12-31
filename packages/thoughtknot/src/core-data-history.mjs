@@ -5,7 +5,7 @@ import { shownColumns } from './core-data-log.mjs';
 import { goneUpTo, isGoing, readable } from './core-data-empty.mjs';
 import { isEmptied, isShown } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
-import { hasRef, refsIn } from '../web/row-links.js';
+import { cellOf, isRef, partsOf, refsIn } from '../web/row-links.js';
 import { rowsOfEntry } from './core-repo-steps.mjs';
 
 /** What the user sees of a change. The rest of a long one is only counted. */
@@ -14,13 +14,14 @@ const MOST_TABLES = 10;
 const LETTERS = 300;
 const FEW_LINKS = 5;
 const cut = (value) => (typeof value === 'string' && value.length > LETTERS ? `${value.slice(0, LETTERS)}…` : value);
-/** Of several links in a cell the first are named. Cutting one in two would leave its code. */
-const short = (value) =>
-  refsIn(value).length > FEW_LINKS
-    ? [...refsIn(value).slice(0, FEW_LINKS), '…'].join('\n')
-    : hasRef(value)
-      ? value
-      : cut(value);
+/** Of several links in a cell the first are named, and the words beside them are cut. A link cut in two would leave its code. */
+const short = (value) => {
+  const refs = refsIn(value);
+  if (refs.length > FEW_LINKS) return [...refs.slice(0, FEW_LINKS), '…'].join('\n');
+  if (refs.length === 0) return cut(value);
+  const words = partsOf(value).filter((one) => !isRef(one)).join('\n'); // prettier-ignore
+  return cellOf([...refs, ...(words ? [cut(words)] : [])]);
+};
 
 /** What an entry changed, the first first. It stops being read once there is enough to show. */
 function* items(db, id, revId) {
