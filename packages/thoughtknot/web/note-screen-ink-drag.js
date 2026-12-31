@@ -217,9 +217,9 @@ export function bindPickedInk(ctx) {
   doc.addEventListener?.(
     'keydown',
     (ev) => {
-      if (local.ink.full) return void local.ink.full.onKey(ev);
-      if (!isForMoving(ev)) settleFirst();
       const isElsewhere = !hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ev.defaultPrevented;
+      if (local.ink.full) return void (isElsewhere || local.ink.full.onKey(ev));
+      if (!isForMoving(ev)) settleFirst();
       const at = doc.activeElement;
       if (isElsewhere || ctx.screen?.panels.current() || (at !== box && at !== doc.body && at !== ui.scroll)) return;
       if (!onKey(ctx, ev)) return;

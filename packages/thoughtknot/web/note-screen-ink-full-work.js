@@ -285,7 +285,8 @@ function press(f, ev) {
   if (zoom) return (void zoomBy(f, zoom), true);
   if (ev.key === 'Delete' || ev.key === 'Backspace') return (void erase(f), true);
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
-  if (dx === undefined) return false;
+  // The screen under this view has shortcuts of one letter, and what they open could not be seen.
+  if (dx === undefined) return ev.key.length === 1;
   if (isBusy(f)) return true;
   const by = ev.shiftKey ? 10 : 1;
   swap(f, f.lines, moved(picked(f), dx * by, dy * by));

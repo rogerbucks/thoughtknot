@@ -47,7 +47,8 @@ export function change(db, ctx, table, row, patch, op = 'update') {
 /** Puts places in the order the screen shows them in. */
 export function asShown({ default_layout: layout }, places) {
   const lane = (p) => (layout === 'columns' ? (p.col ?? 0) : layout === 'tabs' ? (p.tab_order ?? p.order_idx) : 0);
-  return [...places].sort((a, b) => lane(a) - lane(b) || a.order_idx - b.order_idx || (a.id < b.id ? -1 : 1));
+  const next = (p) => (layout === 'tabs' ? 0 : p.order_idx);
+  return [...places].sort((a, b) => lane(a) - lane(b) || next(a) - next(b) || (a.id < b.id ? -1 : 1));
 }
 
 /** Reads the places to group, in the order they show. One that changed or moved since it was read stops everything. */

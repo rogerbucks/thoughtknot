@@ -1,20 +1,24 @@
-// Dragging an item onto a note to put it inside, by mouse, pen and touch (#3369). Hold still over the note for a third of
-// a second, and a label says what letting go will do. Letting go sooner puts the item back. The menus do the same.
+// Dragging an item by mouse, pen and touch. Between two others it changes the order, and a line shows where it goes
+// (#3398). Held still over a note for a third of a second, it goes inside (#3369). A label says what letting go will do.
+// The menus do the same.
 
+import { holdPlaces } from './note-screen-glide.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
 import { canPick, CONTROL, holderOf, ITEM, placeOf } from './note-screen-pick.js';
+import { drawSpot, dropAt, isAtEdge, spotUnder } from './note-screen-spot.js';
 import { canTakeItems } from './note-screen-used.js';
 
 const HOLD_MS = 350;
+const COPY_WIDTH = 340;
 /** How far the pointer may slip before a press is a drag, or on a touch screen before it is a scroll. */
 const SLIP = { mouse: 6, touch: 10 };
 const EDGE = 48;
 const STEP = 10;
-const HINT = 'Hold over a note to put it inside';
+const HINT = 'Drag between items, or hold over a note';
 
 /** What is dragged when this item is: all the selected ones if it is one of them, and otherwise the item alone. */
-function whatIsAt(ctx, el) {
+export function whatIsAt(ctx, el) {
   const { local } = ctx;
   const from = holderOf(el);
   const id = el.dataset.nodeId;
@@ -31,20 +35,46 @@ function whatIsAt(ctx, el) {
  * The note under the pointer, or else the one that holds what is under it. The bar at the top stands for the open note,
  * which may show no free space of its own to let go on.
  */
-function noteUnder(ctx, what, x, y) {
-  const { doc, local, ui } = ctx;
-  const under = doc.elementFromPoint?.(x, y);
+function noteUnder(ctx, what, at, under) {
+  const { local, ui } = ctx;
   const isBar = ui.toolbar.contains(under);
-  if (!isBar && !ui.treeHost.contains(under)) return null;
+  if (!under || (!isBar && !ui.treeHost.contains(under))) return null;
   const open = local.nodes.find((n) => n.id === local.activeContainerId);
   if (isBar) return what.from !== open?.id && canTakeItems(ctx, open) ? { el: ui.toolbar, note: open } : null;
   for (let el = under.closest(ITEM); el; el = el.parentElement?.closest(ITEM)) {
     const { nodeId } = el.dataset;
     if (nodeId === what.from || what.nodes.some((n) => n.id === nodeId)) return null;
     const note = local.nodes.find((n) => n.id === nodeId);
-    if (canTakeItems(ctx, note)) return { el, note };
+    if (canTakeItems(ctx, note) && !isAtEdge(ctx, el, at)) return { el, note };
   }
   return null;
+}
+
+/** The item itself follows the pointer, without what tells the page which one it is. */
+function copyOf(ctx, el, x, y) {
+  const { left, top, width, height } = el.getBoundingClientRect();
+  const zoom = Number(ctx.ui.treeHost.style.zoom) || 1;
+  const copy = el.cloneNode(true);
+  for (const one of [copy, ...copy.querySelectorAll('*')]) {
+    for (const name of ['id', 'data-node-id', 'data-k', 'tabindex', 'autoplay', 'contenteditable']) {
+      one.removeAttribute(name);
+    }
+  }
+  const box = mk(ctx.doc, 'div', 'tk-drag-copy tk-tree-host');
+  box.setAttribute('aria-hidden', 'true');
+  box.inert = true;
+  // No wider than a card, so that it doesn't cover the place it is going to.
+  const across = Math.min(width, COPY_WIDTH);
+  Object.assign(box.style, { width: `${across / zoom}px`, zoom: String(zoom) });
+  box.append(copy);
+  const by = [Math.min(x - left, across - 16), y - top];
+  const start = [x - by[0], top];
+  const go = ([toX, toY]) => {
+    const at = ctx.hostEl.getBoundingClientRect();
+    box.style.transform = `translate(${(toX - at.left) / zoom}px, ${(toY - at.top) / zoom}px)`;
+  };
+  go(start);
+  return { box, height, place: (toX, toY) => [toX - by[0], toY - by[1]], go };
 }
 
 export function bindDragging(ctx) {
@@ -53,14 +83,24 @@ export function bindDragging(ctx) {
   let drag = null;
   let swallow = false;
 
+  /** What letting go does now: what is under the pointer after a hold, and otherwise the place between two items. */
+  const chosen = () => {
+    const { held, choice, spot, at } = drag;
+    return held && choice?.run ? choice : spot && !spot.isDeeper ? at : null;
+  };
+
   /** Shows where the item would go, and what letting go does now. */
   const draw = () => {
-    const { chip, label, held, target, choice, x, y } = drag;
+    const { chip, label, hint, line, copy, held, target, choice, spot, at, x, y } = drag;
     const isReady = held && Boolean(choice?.run);
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
-    if (choice?.run) target.el.classList.add('is-drop-into', ...(isReady ? ['is-ready'] : []));
-    label.textContent = !choice ? HINT : isReady || !choice.run ? choice.say : `Hold: ${choice.say}`;
-    chip.classList.toggle('is-ready', isReady);
+    if (choice?.run && (isReady || !at?.run)) target.el.classList.add('is-drop-into', ...(isReady ? ['is-ready'] : []));
+    const now = chosen();
+    label.textContent = now?.say ?? (choice && !choice.run ? choice.say : choice ? `Hold: ${choice.say}` : HINT);
+    hint.textContent = now && !isReady && choice?.run ? `Hold: ${choice.say}` : '';
+    drawSpot(ctx, line, spot && now && (now === at || spot.isDeeper) ? spot : null);
+    chip.classList.toggle('is-ready', Boolean(now?.run));
+    copy?.go(copy.place(x, y));
     const box = hostEl.getBoundingClientRect();
     const left = Math.min(x - box.left + 14, box.width - chip.offsetWidth - 8);
     // Above a finger, which would hide it, and below a mouse pointer.
@@ -70,7 +110,8 @@ export function bindDragging(ctx) {
   };
 
   const aim = () => {
-    const target = noteUnder(ctx, drag.what, drag.x, drag.y);
+    const under = doc.elementFromPoint?.(drag.x, drag.y);
+    const target = noteUnder(ctx, drag.what, drag, under);
     if (target?.note.id !== drag.target?.note.id) {
       clearTimeout(drag.timer);
       drag.held = false;
@@ -81,8 +122,12 @@ export function bindDragging(ctx) {
         }, HOLD_MS);
       }
     }
-    drag.target = target;
-    drag.choice = target && dropOn(ctx, drag.what, target.note, drag.alt);
+    const spot = spotUnder(ctx, drag.what, drag, under);
+    const at = spot && dropAt(ctx, drag.what, spot, drag.alt);
+    // Held over a note that shows its items, it goes to the exact place in it.
+    const isIn = at && spot.isDeeper && spot.note === target?.note;
+    const choice = isIn ? at : target && dropOn(ctx, drag.what, target.note, drag.alt);
+    Object.assign(drag, { target, choice, spot: at?.run ? spot : null, at });
     draw();
   };
 
@@ -109,37 +154,46 @@ export function bindDragging(ctx) {
     chip.setAttribute('aria-hidden', 'true');
     const name = what.nodes.length === 1 ? what.nodes[0].title || 'Untitled' : `${what.nodes.length} items`;
     const label = mk(doc, 'span', 'tk-drag-say');
-    chip.append(mk(doc, 'span', 'tk-drag-name', name), label);
-    hostEl.appendChild(chip);
+    const hint = mk(doc, 'span', 'tk-drag-hint');
+    chip.append(mk(doc, 'span', 'tk-drag-name', name), label, hint);
+    const line = mk(doc, 'div', 'tk-drop-line');
+    line.hidden = true;
+    const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, x, y) : null;
+    hostEl.append(...(copy ? [copy.box] : []), line, chip);
     hostEl.classList.add('is-dragging');
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = [...ui.treeHost.querySelectorAll(ITEM)].filter(
       (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from,
     );
     for (const one of lifted) one.classList.add('is-lifted');
-    drag = { what, id, isTouch, x, y, alt, chip, label, lifted, target: null, choice: null, held: false };
+    drag = { what, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {} };
     hostEl.setPointerCapture?.(id);
     aim();
     scrollAtEdge();
   };
 
   /** Ends the press or the drag, and gives back what letting go would have done. */
-  const end = () => {
+  const end = (isKept = false) => {
     clearTimeout(press?.timer);
     press = null;
     if (!drag) return null;
-    const { timer, frame, chip, lifted, held, choice } = drag;
+    const { timer, frame, chip, line, copy, lifted, what, x, y } = drag;
+    const go = isKept ? chosen()?.run : null;
     clearTimeout(timer);
     globalThis.cancelAnimationFrame?.(frame);
     drag = null;
-    chip.remove();
+    for (const el of [chip, line, copy?.box]) el?.remove();
+    if (go && copy) {
+      const [left, top] = copy.place(x, y);
+      holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
+    }
     hostEl.classList.remove('is-dragging');
     for (const el of lifted) el.classList.remove('is-lifted');
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
     // The browser still sends a press for the button or finger that was let go. It is not meant for what is there.
     swallow = true;
     setTimeout(() => (swallow = false), HOLD_MS);
-    return held ? choice?.run : null;
+    return go;
   };
 
   const start = (ev) => {
@@ -177,7 +231,7 @@ export function bindDragging(ctx) {
 
   const letGo = (ev) => {
     if ((drag || press)?.id !== ev.pointerId) return;
-    const go = end();
+    const go = end(true);
     if (go) ctx.screen.run(go);
   };
 
@@ -207,7 +261,7 @@ export function bindDragging(ctx) {
   on(doc, 'keydown', keys);
   on(doc, 'keyup', keys);
   // Leaving the window hides where it was let go. Losing the focus inside it is no reason to stop.
-  on(doc.defaultView || {}, 'blur', end, false);
+  on(doc.defaultView || {}, 'blur', () => end(), false);
   on(
     ui.treeHost,
     'dragstart',

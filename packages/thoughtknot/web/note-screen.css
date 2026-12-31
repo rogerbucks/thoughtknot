@@ -398,6 +398,36 @@
   pointer-events: none;
 }
 
+.tk-drag-copy {
+  position: absolute;
+  z-index: 38;
+  top: 0;
+  left: 0;
+  max-height: 60vh;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--tk-base);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.tk-drop-line {
+  position: absolute;
+  z-index: 39;
+  border-radius: 2px;
+  background: var(--tk-brand);
+  pointer-events: none;
+}
+
+.tk-drag-hint {
+  opacity: 0.8;
+}
+
+.tk-drag-hint:empty {
+  display: none;
+}
+
 .tk-drag-chip.is-ready .tk-drag-say {
   font-weight: 700;
 }

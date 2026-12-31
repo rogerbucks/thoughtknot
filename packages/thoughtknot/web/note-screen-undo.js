@@ -1,6 +1,7 @@
 // Undo and redo on the note screen (#3359): the keys, two rows in the menu, the button in each message, and the list of
 // recent changes. What can be undone is read from the change log, so it is still there after closing the app.
 
+import { holdPlaces } from './note-screen-glide.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -97,6 +98,7 @@ function describeDone(kind, out) {
 }
 
 async function refresh(ctx) {
+  holdPlaces(ctx);
   await ctx.loadStage();
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
   await ctx.onChecked().catch(() => {});
@@ -166,6 +168,8 @@ const lastName = (part) => part.split('.').at(-1).replaceAll('_', ' ');
 /** Both versions of what changed since, side by side. Nothing is written until one is chosen. */
 function askWhich(ctx, kind, { label, parts, seen, step, after }) {
   const { doc, screen } = ctx;
+  // The question would lie under the full view of a drawing.
+  ctx.local.ink?.full?.close();
   const body = screen.body.pick;
   body.textContent = '';
   body.append(mk(doc, 'p', 'tk-nm-note', `This has changed since: ${label}. Which version do you want?`));
