@@ -230,6 +230,5 @@ export function assertCanHoldView(db, noteId, ownerId) {
   if (ownerId !== 'app:options') return;
   const own = 'SELECT id FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
   const row = db.prepare(own).get(noteId, ownerId);
-  if (row)
-    throw new Refusal('conflict', `This note has options already. Change them with PATCH /view-overrides/${row.id}.`);
+  if (row) throw new Refusal('conflict', `This note has options already (${row.id}). Change those.`);
 }

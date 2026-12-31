@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { isWindowPass, windowPass } from '../src/app-window.mjs';
+import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { listChanges, undoStep } from '../src/core-repo-undo.mjs';
 import { describeFeeds } from '../src/feed-refresh.mjs';
@@ -405,6 +406,9 @@ test('an assistant can not put an item out of the user’s reach, by any way of 
   }
   assert.deepEqual(vault.showing(), before);
   await vault.call(...patch('/placements/shed>rake', { x: 1e6, y: -20, w: 1e4 }));
+  // What the user has out there already can still be changed in other ways.
+  updatePlacement(vault.researchDb, 'shed>spade', 1, { x: 3e6 });
+  await vault.call(...core('PATCH', '/placements/shed>spade', { expected_rev: 2, patch: { order_idx: 4 } }));
 });
 
 test('only the window turns on the public lists', async (t) => {
