@@ -72,7 +72,10 @@ export function hiddenInk(local, activeId, items, layoutMode) {
 }
 
 /** Draws the pictures, when the items are all there. */
-export const drawAllPictures = (ctx, layoutMode) => drawPictures(ctx, layoutMode, isShown(ctx.local));
+export function drawAllPictures(ctx, layoutMode) {
+  ctx.drawings?.offer();
+  drawPictures(ctx, layoutMode, isShown(ctx.local));
+}
 
 const placeOf = (local, id) => {
   const link = local.edges.find((edge) => edge.from_id === id && edge.kind === 'annotates' && !edge.deleted_at);

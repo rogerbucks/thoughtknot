@@ -1,20 +1,252 @@
 // ThoughtKnot — Authentic Mission Map Executive UI + Canvas/Ink + Publisher + Research.
 // Disk-backed hot-reload, zero innerHTML, 100%-width floating cards. A record opens as a page over them.
 (function () {
+  // The name of a mailbox at the mail service, so it stays as it is.
+  // eslint-disable-next-line thoughtknot/words-in-a-list
+  const DEFAULT_MAILBOX = 'References';
+  const say = window.__TK_WORDS__.wordsFor('mcpApp', {
+    allStores: 'All Stores',
+    working: 'Working · Trusted',
+    testMark: 'v{version} · TEST, sample notes',
+    devMark: 'v{version} · dev',
+    testTitle: 'TEST · ThoughtKnot',
+    setupNeeded: '⚠ Setup Required',
+    setupNeededHow: 'Setup & Repair required before opening your notes',
+    sqlcipherOffline: '⚠ SQLCipher Offline',
+    sqlcipherOfflineHow: 'SQLCipher is configured but offline',
+    localOnly: '⚠ Local workspace',
+    localOnlyHow: 'SQLCipher daemon disconnected — using the local workspace',
+    vaultLive: 'SQLCipher AES-256 · Live',
+    vaultOffline: 'SQLCipher Offline',
+    vaultOfflineWhy: 'SQLCipher Offline — {reason}',
+    vaultLocal: 'Local workspace (disconnected)',
+    snapshots: '{vault} · Snapshots: {number} · Latest: {latest}',
+    none: 'none',
+    isConfigured: '{service}: Configured ✓',
+    isNotSet: '{service}: Not set',
+    omlxKeySet: 'oMLX: Key set ✓',
+    omlxLocal: 'oMLX: Local',
+    mailbox: 'Mailbox: {name}',
+    review: '💬 Review ({number})',
+    toReviewSnoozed: {
+      one: '{count} actionable cluster · {snoozed} snoozed',
+      other: '{count} actionable clusters · {snoozed} snoozed',
+    },
+    toReview: { one: '{count} actionable review cluster', other: '{count} actionable review clusters' },
+    history: '🕒 History ({number})',
+    counts: '{vault} · {goals} · {outcomes} · {risks} · {issues} · {glossary}',
+    live: 'Live encrypted SQLCipher',
+    offlineWhy: 'SQLCipher Offline ({reason})',
+    localTier: 'Local Tier 2',
+    goals: { one: '{count} goal', other: '{count} goals' },
+    outcomes: { one: '{count} outcome', other: '{count} outcomes' },
+    risks: { one: '{count} risk', other: '{count} risks' },
+    issues: { one: '{count} issue', other: '{count} issues' },
+    glossary: '{number} glossary',
+    tufteDoc: 'Tufte Doc (Margin Notes)',
+    magazine: '2-Col Magazine Wrap',
+    executiveGrid: 'Executive Grid',
+    hill: 'Shape Up Progress Hill',
+    hillHow: 'Figuring things out (left) → Making it happen (right) · Click any dot to inspect',
+    inspectGoal: 'Inspect goal {name}',
+    workBackHow: 'Trace prerequisites backwards from active goals to today.',
+    workBack: '⏪ Work-Back Plan',
+    hillInkSaved: 'Saved Ink-on-Hill stroke.',
+    addRecord: '+ Add Record',
+    newRecord: 'New {kind}',
+    noneInTopic: 'No records in this topic yet. Select a store above to add one.',
+    noneInStore: 'No records in this store yet. Click "+ Add Record" above to create one.',
+    store: 'Store',
+    titleName: 'Title / Name',
+    statusOwner: 'Status / Owner',
+    summaryDetail: 'Summary / Detail',
+    inspect: 'Inspect {store} {name}',
+    tableRecords: 'Table of records',
+    curatedPage: 'Curated Page',
+    pickPage: 'Curated Publisher page',
+    livePage: 'Live View (auto)',
+    privatePart: '🔒 Private dependency — open in Local PWA',
+    owner: 'Owner: {owner}',
+    inkPoints: { one: 'Canvas Ink ({count} pt)', other: 'Canvas Ink ({count} pts)' },
+    inkStrokes: { one: 'Canvas Ink ({count} stroke)', other: 'Canvas Ink ({count} strokes)' },
+    item: 'Item',
+    trustStatus: 'Trust / Status',
+    emptyPage: 'No resolved blocks on this curated page yet.',
+    target: 'Target: {date}',
+    monthly: 'Monthly: {monthly}',
+    amount: 'Amount: {amount}',
+    oneOff: 'One-off: {amount}',
+    openQuestion: 'Open research question',
+    nothingToPublish:
+      'No publishable records in this context yet. Add records or switch Context above to Full Mission.',
+    loading: 'Loading your notes…',
+    queue: 'Research Queue ({open} Open) & Findings ({findings})',
+    queueOf: 'Research Queue ({open} / {most} Open) & Findings ({findings})',
+    addQuestion: '+ Add Question',
+    questionsFull: 'Max 12 open questions reached.',
+    newQuestion: 'New research question…',
+    noQuestions: 'No research questions or findings yet. Add a question above or sketch on Canvas & Ink.',
+    question: 'Question',
+    inspectQuestion: 'Inspect question {name}',
+    finding: 'Finding',
+    inspectFinding: 'Inspect finding {name}',
+    questionsTable: 'Research questions and findings table',
+    checking: 'Running local oMLX semantic check…',
+    checked: 'Local semantic check finished.',
+    newSignal: 'New Signal…',
+    newComment: 'New {kind}…',
+    promotedSignal: 'Promoted signal to note {noteId} (not checked).',
+    accepted: 'Accepted {collection}/{id} as my link.',
+    markedWorking: 'Marked {collection}/{id} as Working · Trusted (expires {date}).',
+    needsHost: 'Official promotion requires the local ThoughtKnot host bar (Confirm dialog).',
+    waitsForConfirm: 'Pending confirmation created — click "Confirm" in the host bar to mark official.',
+    needsConfirm: 'Local host Confirm dialog required to mark {collection}/{id} official.',
+    queueFailed: 'Official confirm queue failed: {reason}',
+    grouped: {
+      one: 'Grouped {collection}/{id} with {count} similar record.',
+      other: 'Grouped {collection}/{id} with {count} similar records.',
+    },
+    groupFailed: 'Group failed: {reason}',
+    dismissed: 'Dismissed {collection}/{id} (reversible in Handled).',
+    dismissFailed: 'Dismiss failed: {reason}',
+    backInInbox: 'Restored {collection}/{id} to Review Inbox.',
+    restoreFailed: 'Restore failed: {reason}',
+    unsnoozed: 'Unsnoozed {collection}/{id} back to Review Inbox.',
+    snoozed: 'Snoozed {collection}/{id} until {date}.',
+    snoozedAgain: 'Snoozed {collection}/{id} until {date} (snoozed {times}× — consider deciding or dismissing).',
+    snoozeFailed: 'Snooze failed: {reason}',
+    undidReview: 'Undid last review action.',
+    reviewInbox: 'Review Inbox',
+    noInbox: 'Review Inbox module not loaded.',
+    versions: 'Version History & Semantic Diffs',
+    noVersions: 'Edits made in this session appear here with field-level diffs and 1-click forward-logged Restore.',
+    restoreThis: '↩ Restore Prior Version',
+    restoredInVault: 'Restored {collection}/{recordId} in SQLCipher.',
+    restored: 'Restored {collection}/{recordId}.',
+    pickTarget: 'Click target card to connect.',
+    relatesTo: 'relates to',
+    preview: 'Formatted Preview',
+    nothingYet: 'Nothing to preview yet.',
+    expiresHow: 'Expires (optional, fades to archive)',
+    expires: 'Expires',
+    save: '💾 Save to SQLCipher',
+    saved: 'Saved {collection}/{id} cleanly.',
+    saveFailed: 'Save failed: {reason}',
+    delete: 'Delete',
+    deleteAsk: 'Delete record?',
+    deleteAskHow: 'Delete {collection}/{id}? You can put it back from the Bin.',
+    deleted: 'Deleted {collection}/{id}.',
+    deleteFailed: 'Delete failed: {reason}',
+    converted: 'Converted "{name}" to {layout} container.',
+    convertedAndAdded: 'Converted "{name}" to {layout} container and added element.',
+    convertFailed: 'Convert to container failed: {reason}',
+    addedTo: 'Added element to container "{name}".',
+    addFailed: 'Add element failed: {reason}',
+    annotation: 'Change as Meant / Annotation',
+    annotationHow: 'Describe the intended change, reader note (ℹ), or action (⚡)…',
+    annotated: 'Added {kind} annotation on {id}.',
+    addNote: '+ ℹ Note',
+    addAction: '+ ⚡ Action',
+    addProposal: '+ ✎ Proposal',
+    kind: 'Kind',
+    attachedNotes: 'Attached Notes',
+    noNotes: 'No contextual notes attached to this record yet.',
+    adding: 'Adding "{name}"...',
+    savedNote: 'Saved note "{name}".',
+    savedInTopic: 'Saved note "{name}" in its topic, because the note it was for can’t hold it.',
+    omitted: {
+      one: '{saved} {count} Tier 1 attachment was left out.',
+      other: '{saved} {count} Tier 1 attachments were left out.',
+    },
+    workBackAdded: 'Added work-back proposal to Now (not checked).',
+    moved: 'Moved {name} → {place}.',
+    added: 'Added "{title}" to {place}.',
+    prioritised: 'Prioritised {name} → {place}.',
+    finance: '💳 Finance',
+    financeHow: 'Add your first spend line, asset, or contract to power cashflow and net-equity rollups.',
+    addOngoing: '+ Ongoing Spend',
+    addOneOff: '+ One-Off Spend',
+    addAsset: '+ Asset',
+    addContract: '+ Contract',
+    decided: 'Logged decision "{title}".',
+    decisionStatus: 'Updated decision status → {status}.',
+    screenNotes: 'Notes on this Screen',
+    savedSettings: 'Saved settings',
+    test: 'Test',
+    testOne: 'Test {label} connection',
+    cancel: 'Cancel',
+    cancelOne: 'Cancel {label} connection test',
+    testingOne: 'Testing {label} connection',
+    waiting: 'Waiting for startup… {seconds}s / {most}s',
+    testing: 'Testing… {seconds}s',
+    connected: '{label} connected.',
+    testOneFailed: '{label} test failed.',
+    testCancelled: 'Connection test cancelled.',
+    testFailed: 'Test failed: {reason}',
+    keySet: 'Key set ✓',
+    local: 'Local',
+    startupWait: '{address} · Startup wait: {seconds}s',
+    configured: 'Configured ✓',
+    notSet: 'Not set',
+    savedUseTest: '{message} Use Test under Connectors to check it.',
+    savedAndAccepted: '{message} Fastmail accepted it.',
+    signInCancelled: 'Sign-in cancelled.',
+    signOut: '🚪 Sign Out',
+    signIn: '🔑 Sign In',
+    privateUnlocked: '🔓 Private Unlocked',
+    unlockPrivate: '🔓 Unlock Private',
+    setUpPrivate: '🔒 Set up Private',
+    confirms: '✅ Confirm ({number})',
+    signedOut: 'Signed out.',
+    lockedPrivate: 'Private vault locked (key and in-memory search index cleared).',
+    signInAgain: 'Sign in again to open your private notes.',
+    passphraseShort: 'Passphrase must be at least 14 characters.',
+    nowUnlocked: 'Private vault unlocked.',
+    didNotWork: 'That did not work.',
+    confirmed: 'Confirmed {collection}/{id} as official.',
+    confirmFailed: 'Confirm failed: {reason}',
+    notConfirmed: 'Cancelled official promotion for {collection}/{id}.',
+    customPreset: 'Custom Preset ({presetId})',
+    backingUp: 'Running encrypted SQLCipher VACUUM INTO backup…',
+    backedUp: {
+      one: 'Encrypted backup saved: {name} ({count} snapshot).',
+      other: 'Encrypted backup saved: {name} ({count} snapshots).',
+    },
+    backupFailed: 'Backup failed: {reason}',
+    topicFailed: 'Could not change the topic: {reason}',
+    drafted: 'Drafted Mission items from official research.',
+    attached: 'Attached "{label}" to chat.',
+    lassoEmpty: 'No ink strokes inside lasso box.',
+    fromInk: 'Extracted from Ink ({id})',
+    goalFromInk: 'Spawned Goal linked to raw ink {id} (raw ink untouched).',
+    canvas: 'Quick Ideate Canvas',
+    legendSelect: 'Select / move nodes',
+    legendAdd: 'Add note on click',
+    legendConnect: 'Connect From → To',
+    legendInk: 'Freehand Ink',
+    legendLasso: 'Lasso → Spawn Goal',
+    hintPan: 'Scroll or drag to pan canvas',
+    hintZoom: '⌘/Ctrl + scroll to zoom',
+    hintReset: 'Click % to reset 100%',
+    hintFit: 'Fit frames notes in view',
+    hintFull: '⤢ Full screen · Esc to exit',
+  });
+
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const TYPE_REG = window.__TK_TYPE_REGISTRY__ || null;
   const VIEW_REG = window.__TK_VIEW_REGISTRY__ || null;
   const SCOPE = window.__TK_RESEARCH_SCOPE__;
   const getViewList = () => (VIEW_REG ? VIEW_REG.listViews() : []);
-  const STORE_META = TYPE_REG
-    ? [
-        ['all', 'All Stores'],
-        ...TYPE_REG.listTypes({ liveMission: true })
-          .slice()
-          .sort((a, b) => (a.liveOrder ?? 999) - (b.liveOrder ?? 999))
-          .map((d) => [d.id, d.icon + ' ' + d.label]),
-      ]
-    : [['all', 'All Stores']];
+  const storeChoices = () =>
+    TYPE_REG
+      ? [
+          ['all', say('allStores')],
+          ...TYPE_REG.listTypes({ liveMission: true })
+            .slice()
+            .sort((a, b) => (a.liveOrder ?? 999) - (b.liveOrder ?? 999))
+            .map((d) => [d.id, d.icon + ' ' + d.label]),
+        ]
+      : [['all', say('allStores')]];
 
   const state = {
     lens: 'dashboard',
@@ -237,7 +469,7 @@
 
   function formatTrustLabel(val) {
     const s = String(val || 'not checked').trim();
-    return s.toLowerCase() === 'working' ? 'Working · Trusted' : s;
+    return s.toLowerCase() === 'working' ? say('working') : s;
   }
 
   function formatExpiryCue(rec) {
@@ -353,10 +585,10 @@
     if (el.appVersionBadge && state.runtime && state.runtime.version) {
       const rt = state.runtime;
       const isTest = rt.mode === 'test';
-      const mark = isTest ? ' · TEST, sample notes' : rt.mode === 'dev' ? ' · dev' : '';
-      el.appVersionBadge.textContent = `v${rt.version}${mark}`;
+      const mark = isTest ? 'testMark' : rt.mode === 'dev' ? 'devMark' : null;
+      el.appVersionBadge.textContent = mark ? say(mark, { version: rt.version }) : `v${rt.version}`;
       el.appVersionBadge.className = mark ? 'mm-badge warn' : 'mm-badge';
-      if (isTest) document.title = 'TEST · ThoughtKnot';
+      if (isTest) document.title = say('testTitle');
       const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
       if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
       if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
@@ -369,91 +601,84 @@
     if (el.dbBadge) {
       el.dbBadge.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
       if (state.setupStatus?.needsSetup) {
-        el.dbBadge.textContent = '⚠ Setup Required';
+        el.dbBadge.textContent = say('setupNeeded');
         el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = 'Setup & Repair required before opening your notes';
+        el.dbBadge.title = say('setupNeededHow');
       } else if (sqlcipherOffline) {
-        el.dbBadge.textContent = '⚠ SQLCipher Offline';
+        el.dbBadge.textContent = say('sqlcipherOffline');
         el.dbBadge.className = 'mm-badge risk';
-        el.dbBadge.title = state.sqlcipherError || 'SQLCipher is configured but offline';
+        el.dbBadge.title = state.sqlcipherError || say('sqlcipherOfflineHow');
       } else if (!state.sqlcipherConnected) {
-        el.dbBadge.textContent = '⚠ Local workspace';
+        el.dbBadge.textContent = say('localOnly');
         el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = 'SQLCipher daemon disconnected — using the local workspace';
+        el.dbBadge.title = say('localOnlyHow');
       }
     }
     if (el.settingsAlertDot) {
       el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
     const vaultConn = state.sqlcipherConnected
-      ? 'SQLCipher AES-256 · Live'
+      ? say('vaultLive')
       : sqlcipherOffline
-        ? 'SQLCipher Offline' + (state.sqlcipherError ? ' — ' + state.sqlcipherError : '')
-        : 'Local workspace (disconnected)';
-    const vaultSnapInfo = state.backupStatus
-      ? ' · Snapshots: ' + (state.backupStatus.count || 0) + ' · Latest: ' + (state.backupStatus.latest || 'none')
-      : '';
+        ? say(state.sqlcipherError ? 'vaultOfflineWhy' : 'vaultOffline', { reason: state.sqlcipherError })
+        : say('vaultLocal');
+    const vaultLine = state.backupStatus ? withSnapshots(vaultConn, state.backupStatus) : vaultConn;
     if (el.settingsVaultMeta) {
-      el.settingsVaultMeta.textContent = vaultConn + vaultSnapInfo;
+      el.settingsVaultMeta.textContent = vaultLine;
     }
     if (el.settingsAppMeta && snap.appSettingsStatus) {
       const as = snap.appSettingsStatus;
-      const fm = as.fastmailConfigured ? 'Fastmail: Configured ✓' : 'Fastmail: Not set';
-      const ox = as.omlxConfigured ? 'oMLX: Key set ✓' : 'oMLX: Local';
+      const fm = as.fastmailConfigured
+        ? say('isConfigured', { service: FASTMAIL })
+        : say('isNotSet', { service: FASTMAIL });
+      const ox = as.omlxConfigured ? say('omlxKeySet') : say('omlxLocal');
       const parts = [ox, fm];
       if (as.sqlcipherUrl || as.sqlcipherConfigured) {
-        parts.push(as.sqlcipherConfigured ? 'SQLCipher: Configured ✓' : 'SQLCipher: Not set');
+        parts.push(
+          as.sqlcipherConfigured
+            ? say('isConfigured', { service: 'SQLCipher' })
+            : say('isNotSet', { service: 'SQLCipher' }),
+        );
       }
-      parts.push(`Mailbox: ${as.fastmailMailbox || 'References'}`);
+      parts.push(say('mailbox', { name: as.fastmailMailbox || DEFAULT_MAILBOX }));
       el.settingsAppMeta.textContent = parts.join(' · ');
     }
     syncConnectionRows(snap.appSettingsStatus);
     if (settingsCtrl) settingsCtrl.refreshReadOnlyStatus();
     if (el.btnBackup) {
-      el.btnBackup.title = vaultConn + vaultSnapInfo;
+      el.btnBackup.title = vaultLine;
     }
 
     const { reviewSummary, openReviewCount } = readReviewCount();
     if (el.btnReview) {
-      el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';
+      el.btnReview.textContent = say('review', { number: openReviewCount });
       el.btnReview.title =
         reviewSummary && reviewSummary.snoozedCount > 0
-          ? openReviewCount +
-            ' actionable cluster' +
-            (openReviewCount === 1 ? '' : 's') +
-            ' · ' +
-            reviewSummary.snoozedCount +
-            ' snoozed'
-          : openReviewCount + ' actionable review cluster' + (openReviewCount === 1 ? '' : 's');
+          ? say('toReviewSnoozed', { count: openReviewCount, snoozed: reviewSummary.snoozedCount })
+          : say('toReview', { count: openReviewCount });
     }
-    if (el.btnHistory) el.btnHistory.textContent = '🕒 History (' + state.journal.length + ')';
+    if (el.btnHistory) el.btnHistory.textContent = say('history', { number: state.journal.length });
 
     syncPresetOptions();
     renderAll();
+    const offline = state.sqlcipherError ? say('offlineWhy', { reason: state.sqlcipherError }) : say('vaultOffline');
     setStatus(
-      (state.sqlcipherConnected
-        ? 'Live encrypted SQLCipher · '
-        : sqlcipherOffline
-          ? 'SQLCipher Offline' + (state.sqlcipherError ? ' (' + state.sqlcipherError + ')' : '') + ' · '
-          : 'Local Tier 2 · ') +
-        getStoreList('goals').length +
-        ' goals · ' +
-        getStoreList('outcomes').length +
-        ' outcomes · ' +
-        getStoreList('risks').length +
-        ' risks · ' +
-        getStoreList('issues').length +
-        ' issues · ' +
-        getStoreList('glossary').length +
-        ' glossary',
+      say('counts', {
+        vault: state.sqlcipherConnected ? say('live') : sqlcipherOffline ? offline : say('localTier'),
+        goals: say('goals', { count: getStoreList('goals').length }),
+        outcomes: say('outcomes', { count: getStoreList('outcomes').length }),
+        risks: say('risks', { count: getStoreList('risks').length }),
+        issues: say('issues', { count: getStoreList('issues').length }),
+        glossary: say('glossary', { number: getStoreList('glossary').length }),
+      }),
     );
   }
 
   function syncPresetOptions() {
     const builtins = [
-      ['tufte-doc', 'Tufte Doc (Margin Notes)'],
-      ['magazine-brief', '2-Col Magazine Wrap'],
-      ['dashboard-grid', 'Executive Grid'],
+      ['tufte-doc', say('tufteDoc')],
+      ['magazine-brief', say('magazine')],
+      ['dashboard-grid', say('executiveGrid')],
     ];
     const seen = new Set(builtins.map((b) => b[0]));
     el.presetSelect.textContent = '';
@@ -476,10 +701,8 @@
   function buildHillChartCard(goals) {
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
-    head.appendChild(mk('h2', '', 'Shape Up Progress Hill'));
-    head.appendChild(
-      mk('span', 'mm-sub', 'Figuring things out (left) → Making it happen (right) · Click any dot to inspect'),
-    );
+    head.appendChild(mk('h2', '', say('hill')));
+    head.appendChild(mk('span', 'mm-sub', say('hillHow')));
     card.appendChild(head);
 
     const wrap = mk('div', 'mm-hill-wrap');
@@ -550,7 +773,7 @@
       c.setAttribute('stroke', 'var(--tk-card)');
       c.setAttribute('stroke-width', '2');
       c.style.cursor = 'pointer';
-      makeAct(c, `Inspect goal ${g.title || g.name || g.id}`, () => openRecord('goals', g));
+      makeAct(c, say('inspectGoal', { name: g.title || g.name || g.id }), () => openRecord('goals', g));
       svg.appendChild(c);
 
       const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -562,7 +785,7 @@
       tx.setAttribute('font-weight', '600');
       tx.textContent = String(g.title || g.name || g.id).slice(0, 18);
       tx.style.cursor = 'pointer';
-      makeAct(tx, `Inspect goal ${g.title || g.name || g.id}`, () => openRecord('goals', g));
+      makeAct(tx, say('inspectGoal', { name: g.title || g.name || g.id }), () => openRecord('goals', g));
       svg.appendChild(tx);
     });
 
@@ -579,8 +802,8 @@
 
     if (state.lens === 'mission' && window.__TK_WORKBACK__) {
       const wbBar = mk('div', 'mm-card wb-strategy-bar');
-      wbBar.appendChild(mk('span', 'mm-sub', 'Trace prerequisites backwards from active goals to today.'));
-      const wbBtn = mk('button', 'mm-icon-btn active', '⏪ Work-Back Plan');
+      wbBar.appendChild(mk('span', 'mm-sub', say('workBackHow')));
+      const wbBtn = mk('button', 'mm-icon-btn active', say('workBack'));
       wbBtn.type = 'button';
       wbBtn.onclick = () => {
         state.lens = 'plan';
@@ -632,7 +855,7 @@
                 record: { id: uid('hill-ink'), topic: state.activeTopic, kind: 'ink', pts, rev: 1 },
               }).then((res) => {
                 applySnapshot(res.structuredContent);
-                setStatus('Saved Ink-on-Hill stroke.');
+                setStatus(say('hillInkSaved'));
               });
             },
           }),
@@ -661,7 +884,7 @@
     const tblCard = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const storeBar = mk('div', 'mm-icon-group');
-    for (const [key, label] of STORE_META) {
+    for (const [key, label] of storeChoices()) {
       const cnt = key === 'all' ? '' : ' (' + getStoreList(key).length + ')';
       const b = mk('button', 'mm-icon-btn' + (state.missionStore === key ? ' active' : ''), label + cnt);
       b.type = 'button';
@@ -673,7 +896,7 @@
     }
     head.appendChild(storeBar);
     if (state.missionStore !== 'all') {
-      const addBtn = mk('button', 'mm-icon-btn active', '+ Add Record');
+      const addBtn = mk('button', 'mm-icon-btn active', say('addRecord'));
       addBtn.type = 'button';
       addBtn.onclick = async () => {
         const id = uid(state.missionStore.slice(0, 3));
@@ -682,7 +905,7 @@
           : {
               id,
               topic: state.activeTopic,
-              title: 'New ' + state.missionStore.replace(/_/g, ' '),
+              title: say('newRecord', { kind: state.missionStore.replace(/_/g, ' ') }),
               status: 'active',
               trust_status: 'not checked',
               rev: 1,
@@ -704,20 +927,13 @@
     const rows = keysToShow.flatMap((k) => getStoreList(k).map((r) => [k, r]));
 
     if (rows.length === 0) {
-      tblCard.appendChild(
-        mk(
-          'p',
-          'mm-sub',
-          state.missionStore === 'all'
-            ? 'No records in this topic yet. Select a store above to add one.'
-            : 'No records in this store yet. Click "+ Add Record" above to create one.',
-        ),
-      );
+      tblCard.appendChild(mk('p', 'mm-sub', state.missionStore === 'all' ? say('noneInTopic') : say('noneInStore')));
     } else {
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Store', 'Title / Name', 'Status / Owner', 'Summary / Detail']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('store'), say('titleName'), say('statusOwner'), say('summaryDetail')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
 
@@ -747,13 +963,15 @@
         tr.appendChild(c2);
         tr.appendChild(c3);
         tr.appendChild(c4);
-        makeAct(tr, `Inspect ${st} ${rec.title || rec.name || rec.term || rec.vendor || rec.id}`, () =>
-          openRecord(st, rec),
+        makeAct(
+          tr,
+          say('inspect', { store: st, name: rec.title || rec.name || rec.term || rec.vendor || rec.id }),
+          () => openRecord(st, rec),
         );
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      tblCard.appendChild(wrapTableScroll(tbl, 'Table of records'));
+      tblCard.appendChild(wrapTableScroll(tbl, say('tableRecords')));
     }
     stack.appendChild(tblCard);
     root.appendChild(stack);
@@ -867,16 +1085,16 @@
     const card = mk('section', 'mm-card');
     if (topicPages.length > 0) {
       const pageBar = mk('div', 'tk-pub-page-bar tk-pub-edit-chrome');
-      const lbl = mk('label', 'mm-sub', 'Curated Page ');
+      const lbl = mk('label', 'mm-sub', `${say('curatedPage')} `);
       const sel = document.createElement('select');
-      sel.setAttribute('aria-label', 'Curated Publisher page');
+      sel.setAttribute('aria-label', say('pickPage'));
       for (const p of topicPages) {
         const opt = mk('option', '', p.title || p.id);
         opt.value = p.id;
         opt.selected = activePage && activePage.id === p.id;
         sel.appendChild(opt);
       }
-      const liveOpt = mk('option', '', 'Live View (auto)');
+      const liveOpt = mk('option', '', say('livePage'));
       liveOpt.value = '__live__';
       liveOpt.selected = !activePage;
       sel.appendChild(liveOpt);
@@ -930,7 +1148,7 @@
         sec.appendChild(mkMarkdown(prose, 'tk-pub-prose'));
       }
       if (rec.private_ref_id) {
-        sec.appendChild(mk('div', 'tk-pub-private-stub', '🔒 Private dependency — open in Local PWA'));
+        sec.appendChild(mk('div', 'tk-pub-private-stub', say('privatePart')));
       }
       const notes = state.comments.filter((c) => c.itemId === rec.id);
       if (notes.length > 0 || activePresetId === 'tufte-doc') {
@@ -938,7 +1156,7 @@
         for (const n of notes)
           rail.appendChild(mk('div', 'tk-pub-note', (NOTE_ICON[n.kind] || 'ℹ') + ' ' + (n.body || '')));
         if (notes.length === 0 && (metaNote || rec.owner)) {
-          rail.appendChild(mk('div', 'tk-pub-note', 'ℹ ' + (metaNote || 'Owner: ' + rec.owner)));
+          rail.appendChild(mk('div', 'tk-pub-note', 'ℹ ' + (metaNote || say('owner', { owner: rec.owner }))));
         }
         sec.appendChild(rail);
       }
@@ -962,8 +1180,8 @@
           'h4',
           'tk-pub-block-title',
           singleStroke
-            ? singleStroke.name || singleStroke.title || 'Canvas Ink (' + singleStroke.pts.length + ' pts)'
-            : 'Canvas Ink (' + inkStrokes.length + ' strokes)',
+            ? singleStroke.name || singleStroke.title || say('inkPoints', { count: singleStroke.pts.length })
+            : say('inkStrokes', { count: inkStrokes.length }),
         ),
       );
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1023,7 +1241,7 @@
           const tbl = mk('table', 'tk-pub-table');
           const thead = document.createElement('thead');
           const hr = document.createElement('tr');
-          for (const col of ['Store', 'Item', 'Trust / Status']) hr.appendChild(mk('th', '', col));
+          for (const col of [say('store'), say('item'), say('trustStatus')]) hr.appendChild(mk('th', '', col));
           thead.appendChild(hr);
           tbl.appendChild(thead);
           const tbody = document.createElement('tbody');
@@ -1056,7 +1274,7 @@
         }
       }
       if (flow.children.length === 0) {
-        flow.appendChild(mk('p', 'mm-sub', 'No resolved blocks on this curated page yet.'));
+        flow.appendChild(mk('p', 'mm-sub', say('emptyPage')));
       }
     } else {
       if (ctx === 'dashboard') {
@@ -1078,7 +1296,11 @@
       if (ctx === 'plan' || ctx === 'all') {
         for (const s of getStoreList('schedule')) {
           appendRecordBlock('schedule', s, {
-            metaNote: s.target_date ? 'Target: ' + s.target_date : s.owner ? 'Owner: ' + s.owner : '',
+            metaNote: s.target_date
+              ? say('target', { date: formats().day(s.target_date) })
+              : s.owner
+                ? say('owner', { owner: s.owner })
+                : '',
           });
         }
         for (const n of getStoreList('now')) appendRecordBlock('now', n);
@@ -1086,11 +1308,15 @@
       if (ctx === 'finance' || ctx === 'all') {
         for (const sp of getStoreList('spend_ongoing')) {
           appendRecordBlock('spend_ongoing', sp, {
-            metaNote: sp.monthly ? 'Monthly: ' + sp.monthly : sp.amount ? 'Amount: ' + sp.amount : '',
+            metaNote: sp.monthly
+              ? say('monthly', { monthly: sp.monthly })
+              : sp.amount
+                ? say('amount', { amount: sp.amount })
+                : '',
           });
         }
         for (const sp of getStoreList('spend_one_off')) {
-          appendRecordBlock('spend_one_off', sp, { metaNote: sp.amount ? 'One-off: ' + sp.amount : '' });
+          appendRecordBlock('spend_one_off', sp, { metaNote: sp.amount ? say('oneOff', { amount: sp.amount }) : '' });
         }
         for (const c of getStoreList('contracts')) appendRecordBlock('contracts', c);
         for (const a of getStoreList('assets')) appendRecordBlock('assets', a);
@@ -1105,7 +1331,7 @@
           appendRecordBlock('questions', q, {
             title: q.question || q.id,
             badge: q.priority || 'medium',
-            body: q.answer || 'Open research question',
+            body: q.answer || say('openQuestion'),
           });
         }
         if (ctx === 'research') {
@@ -1114,13 +1340,7 @@
       }
 
       if (flow.children.length === 0) {
-        flow.appendChild(
-          mk(
-            'p',
-            'mm-sub',
-            'No publishable records in this context yet. Add records or switch Context above to Full Mission.',
-          ),
-        );
+        flow.appendChild(mk('p', 'mm-sub', say('nothingToPublish')));
       }
     }
 
@@ -1172,7 +1392,7 @@
       stack.appendChild(
         ctrUi.renderContainersAndNarrativesSection({
           doc: document,
-          loading: isReading ? 'Loading your notes…' : null,
+          loading: isReading ? say('loading') : null,
           containers: topicContainers,
           areaName: scopeLabel(),
           areaNameOf: SCOPE.isAllAreas(state.researchScope)
@@ -1190,22 +1410,29 @@
     const openQs = state.questions.filter((q) => !q.answer);
     // The limit of 12 is for each area, so All research shows no limit and checks the area it saves to.
     const openInArea = openQs.filter((q) => SCOPE.inScope(q, state.activeTopic)).length;
-    const limitText = SCOPE.isAllAreas(state.researchScope) ? ' Open' : ' / 12 Open';
     const head = mk('div', 'mm-section-head');
     head.appendChild(
-      mk('h2', '', 'Research Queue (' + openQs.length + limitText + ') & Findings (' + state.items.length + ')'),
+      mk(
+        'h2',
+        '',
+        say(SCOPE.isAllAreas(state.researchScope) ? 'queue' : 'queueOf', {
+          open: openQs.length,
+          most: 12,
+          findings: state.items.length,
+        }),
+      ),
     );
-    const addQ = mk('button', 'mm-icon-btn active', '+ Add Question');
+    const addQ = mk('button', 'mm-icon-btn active', say('addQuestion'));
     addQ.type = 'button';
     addQ.onclick = async () => {
       if (openInArea >= 12) {
-        setStatus('Max 12 open questions reached.');
+        setStatus(say('questionsFull'));
         return;
       }
       const id = uid('q');
       const res = await callTool('thoughtknot_app_save', {
         collection: 'questions',
-        record: { id, topic: state.activeTopic, question: 'New research question…', priority: 'medium', rev: 1 },
+        record: { id, topic: state.activeTopic, question: say('newQuestion'), priority: 'medium', rev: 1 },
       });
       applySnapshot(res.structuredContent);
     };
@@ -1213,25 +1440,23 @@
     card.appendChild(head);
 
     if (state.questions.length === 0 && state.items.length === 0) {
-      card.appendChild(
-        mk('p', 'mm-sub', 'No research questions or findings yet. Add a question above or sketch on Canvas & Ink.'),
-      );
+      card.appendChild(mk('p', 'mm-sub', say('noQuestions')));
     } else {
       const tbl = mk('table', 'mm-table');
       const tbody = document.createElement('tbody');
       for (const q of state.questions) {
         const tr = document.createElement('tr');
-        tr.appendChild(mk('td', '', 'Question'));
+        tr.appendChild(mk('td', '', say('question')));
         tr.appendChild(mk('td', '', q.question || q.id));
         const c3 = document.createElement('td');
         c3.appendChild(mk('span', 'mm-badge warn', q.priority || 'medium'));
         tr.appendChild(c3);
-        makeAct(tr, `Inspect question ${q.question || q.id}`, () => openRecord('questions', q));
+        makeAct(tr, say('inspectQuestion', { name: q.question || q.id }), () => openRecord('questions', q));
         tbody.appendChild(tr);
       }
       for (const it of state.items) {
         const tr = document.createElement('tr');
-        tr.appendChild(mk('td', '', 'Finding'));
+        tr.appendChild(mk('td', '', say('finding')));
         tr.appendChild(mk('td', '', it.name || it.id));
         const c3 = document.createElement('td');
         const trustRaw = it.trust_status || 'not checked';
@@ -1241,11 +1466,11 @@
           mk('span', 'mm-badge ' + badgeTone(trustRaw), expiryCue ? `${trustLbl} · ${expiryCue}` : trustLbl),
         );
         tr.appendChild(c3);
-        makeAct(tr, `Inspect finding ${it.name || it.id}`, () => openRecord('items', it));
+        makeAct(tr, say('inspectFinding', { name: it.name || it.id }), () => openRecord('items', it));
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapTableScroll(tbl, 'Research questions and findings table'));
+      card.appendChild(wrapTableScroll(tbl, say('questionsTable')));
     }
     stack.appendChild(card);
     root.appendChild(stack);
@@ -1338,7 +1563,7 @@
           ? async (summary) => {
               if (reviewSemanticState.running) return;
               reviewSemanticState.running = true;
-              reviewSemanticState.statusNote = 'Running local oMLX semantic check…';
+              reviewSemanticState.statusNote = say('checking');
               renderAll();
               const incoming = []
                 .concat((summary && summary.openSignals) || [])
@@ -1360,7 +1585,7 @@
               reviewSemanticState.running = false;
               reviewSemanticState.findings = Array.isArray(out.findings) ? out.findings : [];
               reviewSemanticState.statusNote = out.note || '';
-              setStatus(reviewSemanticState.statusNote || 'Local semantic check finished.');
+              setStatus(reviewSemanticState.statusNote || say('checked'));
               renderAll();
             }
           : null,
@@ -1372,7 +1597,7 @@
             record: {
               id,
               topic: state.activeTopic,
-              title: 'New Signal…',
+              title: say('newSignal'),
               channel: 'manual',
               status: 'open',
               summary: '',
@@ -1394,7 +1619,7 @@
               itemId: targetId,
               kind,
               status: 'open',
-              body: 'New ' + kind + '…',
+              body: say('newComment', { kind }),
               assignee: '',
               rev: 1,
             },
@@ -1421,7 +1646,7 @@
             record: Object.assign({}, sig, { status: 'resolved', promoted_to: noteId, rev: (sig.rev || 0) + 1 }),
           });
           applySnapshot(res.structuredContent);
-          setStatus('Promoted signal to note ' + noteId + ' (not checked).');
+          setStatus(say('promotedSignal', { noteId }));
         },
         onDismissSignal: async (sig) => {
           const res = await callTool('thoughtknot_app_save', {
@@ -1435,7 +1660,7 @@
           if (next.status === 'not checked') next.status = 'my link';
           const res = await callTool('thoughtknot_app_save', { collection, record: next });
           applySnapshot(res.structuredContent);
-          setStatus('Accepted ' + collection + '/' + rec.id + ' as my link.');
+          setStatus(say('accepted', { collection, id: rec.id }));
         },
         onMarkWorkingNeedsCheck: async (collection, rec) => {
           const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -1447,13 +1672,11 @@
           if (next.status === 'not checked') next.status = 'working';
           const res = await callTool('thoughtknot_app_save', { collection, record: next });
           applySnapshot(res.structuredContent);
-          setStatus(
-            'Marked ' + collection + '/' + rec.id + ' as Working · Trusted (expires ' + expiresAt.slice(0, 10) + ').',
-          );
+          setStatus(say('markedWorking', { collection, id: rec.id, date: formats().day(expiresAt.slice(0, 10)) }));
         },
         onRequestOfficialConfirm: async (collection, rec) => {
           if (typeof window.__tkHostApi !== 'function') {
-            setStatus('Official promotion requires the local ThoughtKnot host bar (Confirm dialog).');
+            setStatus(say('needsHost'));
             return;
           }
           const next = Object.assign({}, rec, { trust_status: 'official', rev: (rec.rev || 0) + 1 });
@@ -1469,12 +1692,12 @@
               await window.__TK_REFRESH_HOST_STATUS__();
             }
             if (resp && resp.status === 'confirm_required') {
-              setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
+              setStatus(say('waitsForConfirm'));
               return;
             }
-            setStatus('Local host Confirm dialog required to mark ' + collection + '/' + rec.id + ' official.');
+            setStatus(say('needsConfirm', { collection, id: rec.id }));
           } catch (err) {
-            setStatus('Official confirm queue failed: ' + (err?.message || err));
+            setStatus(say('queueFailed', { reason: err?.message || err }));
           }
         },
         onGroupReviewItem: async (collection, rec, matches) => {
@@ -1495,9 +1718,9 @@
           try {
             const res = await callTool('thoughtknot_app_save', { collection, record: next });
             applySnapshot(res.structuredContent);
-            setStatus('Grouped ' + collection + '/' + rec.id + ' with ' + merged.length + ' similar record(s).');
+            setStatus(say('grouped', { collection, id: rec.id, count: merged.length }));
           } catch (err) {
-            setStatus('Group failed: ' + (err?.message || err));
+            setStatus(say('groupFailed', { reason: err?.message || err }));
           }
         },
         onDismissNeedsCheck: async (collection, rec) => {
@@ -1515,9 +1738,9 @@
           try {
             const res = await callTool('thoughtknot_app_save', { collection, record: next });
             applySnapshot(res.structuredContent);
-            setStatus('Dismissed ' + collection + '/' + rec.id + ' (reversible in Handled).');
+            setStatus(say('dismissed', { collection, id: rec.id }));
           } catch (err) {
-            setStatus('Dismiss failed: ' + (err?.message || err));
+            setStatus(say('dismissFailed', { reason: err?.message || err }));
           }
         },
         onRestoreNeedsCheck: async (collection, rec) => {
@@ -1535,9 +1758,9 @@
           try {
             const res = await callTool('thoughtknot_app_save', { collection, record: next });
             applySnapshot(res.structuredContent);
-            setStatus('Restored ' + collection + '/' + rec.id + ' to Review Inbox.');
+            setStatus(say('backInInbox', { collection, id: rec.id }));
           } catch (err) {
-            setStatus('Restore failed: ' + (err?.message || err));
+            setStatus(say('restoreFailed', { reason: err?.message || err }));
           }
         },
         onResolveComment: async (c) => {
@@ -1565,14 +1788,14 @@
             const res = await callTool('thoughtknot_app_save', { collection, record: next });
             applySnapshot(res.structuredContent);
             if (isUnsnooze) {
-              setStatus('Unsnoozed ' + collection + '/' + rec.id + ' back to Review Inbox.');
+              setStatus(say('unsnoozed', { collection, id: rec.id }));
             } else {
-              const untilLabel = String(info.snoozed_until).slice(0, 10);
-              const nudge = nextCount >= 3 ? ' (snoozed ' + nextCount + '× — consider deciding or dismissing)' : '';
-              setStatus('Snoozed ' + collection + '/' + rec.id + ' until ' + untilLabel + nudge + '.');
+              const date = formats().day(String(info.snoozed_until).slice(0, 10));
+              const said = { collection, id: rec.id, date, times: nextCount };
+              setStatus(say(nextCount >= 3 ? 'snoozedAgain' : 'snoozed', said));
             }
           } catch (err) {
-            setStatus('Snooze failed: ' + (err?.message || err));
+            setStatus(say('snoozeFailed', { reason: err?.message || err }));
           }
         },
         onRerender: () => renderAll(),
@@ -1590,7 +1813,7 @@
             lastSnap = res.structuredContent;
           }
           if (lastSnap) applySnapshot(lastSnap);
-          setStatus('Undid last review action.');
+          setStatus(say('undidReview'));
         },
         onOpenRecord: (collection, rec) => openRecord(collection, rec),
       });
@@ -1598,25 +1821,19 @@
       return;
     }
     const card = mk('section', 'mm-card');
-    card.appendChild(mk('h2', '', 'Review Inbox'));
-    card.appendChild(mk('p', 'mm-sub', 'Review Inbox module not loaded.'));
+    card.appendChild(mk('h2', '', say('reviewInbox')));
+    card.appendChild(mk('p', 'mm-sub', say('noInbox')));
     root.appendChild(card);
   }
 
   function renderHistoryLens(root) {
     const card = mk('section', 'mm-card');
-    card.appendChild(mk('h2', '', 'Version History & Semantic Diffs'));
+    card.appendChild(mk('h2', '', say('versions')));
     const st6 = window.__TK_STAGE6__;
     if (st6) card.appendChild(st6.renderHistoryControlsBar());
     const visibleJournal = st6 ? st6.filterJournalByPreset(state.journal) : state.journal;
     if (visibleJournal.length === 0) {
-      card.appendChild(
-        mk(
-          'p',
-          'mm-sub',
-          'Edits made in this session appear here with field-level diffs and 1-click forward-logged Restore.',
-        ),
-      );
+      card.appendChild(mk('p', 'mm-sub', say('noVersions')));
     }
     for (const v of visibleJournal) {
       const box = mk('div', 'tk-pub-card');
@@ -1640,7 +1857,7 @@
         }
       }
       if (v.before) {
-        const rb = mk('button', 'mm-icon-btn', '↩ Restore Prior Version');
+        const rb = mk('button', 'mm-icon-btn', say('restoreThis'));
         rb.style.marginTop = '8px';
         rb.onclick = async () => {
           try {
@@ -1656,17 +1873,19 @@
               const res = await callTool('thoughtknot_app_save', {
                 collection: v.collection,
                 record: restored,
+                // This is kept in the history of the record.
+                // eslint-disable-next-line thoughtknot/words-in-a-list
                 reason: `Restored ${v.collection}/${v.recordId} from ${v.id}`,
               });
               applySnapshot(res.structuredContent);
-              setStatus(`Restored ${v.collection}/${v.recordId} in SQLCipher.`);
+              setStatus(say('restoredInVault', { collection: v.collection, recordId: v.recordId }));
             } else {
               const res = await callTool('thoughtknot_app_restore', { versionId: v.id });
               applySnapshot(res.structuredContent);
-              setStatus(`Restored ${v.collection}/${v.recordId}.`);
+              setStatus(say('restored', { collection: v.collection, recordId: v.recordId }));
             }
           } catch (err) {
-            setStatus('Restore failed: ' + (err?.message || err));
+            setStatus(say('restoreFailed', { reason: err?.message || err }));
           }
         };
         box.appendChild(rb);
@@ -1728,7 +1947,7 @@
         if (state.tool === 'connect') {
           if (!state.connectFrom) {
             state.connectFrom = item.id;
-            setStatus('Click target card to connect.');
+            setStatus(say('pickTarget'));
           } else if (state.connectFrom !== item.id) {
             const from = state.connectFrom;
             state.connectFrom = null;
@@ -1739,7 +1958,7 @@
                 topic: state.activeTopic,
                 from,
                 to: item.id,
-                label: 'relates to',
+                label: say('relatesTo'),
                 trust_status: 'not checked',
                 routing_mode: 'auto_orthogonal',
                 rev: 1,
@@ -1885,13 +2104,13 @@
   function buildMarkdownPreview(textarea, initialText) {
     const details = mk('details', 'tk-md-preview-details');
     details.open = Boolean(String(initialText || '').trim());
-    details.appendChild(mk('summary', '', 'Formatted Preview'));
+    details.appendChild(mk('summary', '', say('preview')));
     const preview = mk('div', 'tk-md-preview');
     const sync = () => {
       preview.textContent = '';
       const text = String(textarea.value || '');
       if (!text.trim()) {
-        preview.appendChild(mk('span', 'mm-sub', 'Nothing to preview yet.'));
+        preview.appendChild(mk('span', 'mm-sub', say('nothingYet')));
         return;
       }
       if (window.__TK_MARKDOWN__ && typeof window.__TK_MARKDOWN__.renderMarkdown === 'function') {
@@ -1909,7 +2128,9 @@
   }
 
   const makeRecord = (col, id, topic) =>
-    TYPE_REG ? TYPE_REG.buildDefaultRecord(col, { id, topic }) : { id, topic, title: 'New ' + col, rev: 1 };
+    TYPE_REG
+      ? TYPE_REG.buildDefaultRecord(col, { id, topic })
+      : { id, topic, title: say('newRecord', { kind: col }), rev: 1 };
 
   let opening = 0;
   /** A note opens in the note screen, front and centre. Anything else opens as a page of its fields (#3675). */
@@ -2022,7 +2243,7 @@
     const hasTrustControl = bindings.some((b) => b.key === 'trust_status');
     const hasExpiresControl = bindings.some((b) => b.key === 'expires_at');
     if ((hasTrustControl || rec.trust_status === 'working' || rec.expires_at) && !hasExpiresControl) {
-      const expWrap = mk('label', '', 'Expires (optional, fades to archive)');
+      const expWrap = mk('label', '', say('expiresHow'));
       const expRow = mk('div', 'mm-icon-group');
       const expInput = mk('input');
       expInput.type = 'date';
@@ -2043,7 +2264,7 @@
       bindings.push({
         wrap: expWrap,
         key: 'expires_at',
-        label: 'Expires',
+        label: say('expires'),
         control: expInput,
         read: () => {
           const v = expInput.value.trim();
@@ -2055,7 +2276,7 @@
     }
 
     const row = mk('div', 'mm-icon-group');
-    const bSave = mk('button', 'mm-icon-btn active', '💾 Save to SQLCipher');
+    const bSave = mk('button', 'mm-icon-btn active', say('save'));
     bSave.type = 'button';
     let base = rec;
     /** The values that are stored now, as they would stand in the boxes. */
@@ -2109,18 +2330,18 @@
           await window.__TK_REFRESH_HOST_STATUS__();
         }
         if (resp?.status === 'confirm_required') {
-          setStatus('Pending confirmation created — click "Confirm" in the host bar to mark official.');
+          setStatus(say('waitsForConfirm'));
           return;
         }
         const snapRes = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic });
         applySnapshot(snapRes.structuredContent);
-        setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+        setStatus(say('saved', { collection, id: rec.id }));
         return;
       }
       const res = await callTool('thoughtknot_app_save', { collection, record: next });
       closeThis();
       applySnapshot(res.structuredContent);
-      setStatus('Saved ' + collection + '/' + rec.id + ' cleanly.');
+      setStatus(say('saved', { collection, id: rec.id }));
     };
     const form = forms?.open({
       // One that is not stored is in no list, so its name has what it takes to make it again.
@@ -2139,18 +2360,18 @@
       try {
         await (form ? form.save() : saveDrawer());
       } catch (err) {
-        setStatus('Save failed: ' + (err?.message || err));
+        setStatus(say('saveFailed', { reason: err?.message || err }));
       }
     };
-    const bDel = mk('button', 'mm-icon-btn danger', 'Delete');
+    const bDel = mk('button', 'mm-icon-btn danger', say('delete'));
     bDel.type = 'button';
     bDel.onclick = async () => {
       const confirmFn = window.__TK_CONFIRM__;
       if (typeof confirmFn === 'function') {
         const ok = await confirmFn({
-          title: 'Delete record?',
-          message: `Delete ${collection}/${rec.id}? You can put it back from the Bin.`,
-          confirmLabel: 'Delete',
+          title: say('deleteAsk'),
+          message: say('deleteAskHow', { collection, id: rec.id }),
+          confirmLabel: say('delete'),
           danger: true,
         });
         if (!ok) return;
@@ -2163,9 +2384,9 @@
         state.selected = null;
         forms?.forget(`record/${collection}/${rec.id}`);
         applySnapshot(res.structuredContent);
-        setStatus('Deleted ' + collection + '/' + rec.id + '.');
+        setStatus(say('deleted', { collection, id: rec.id }));
       } catch (err) {
-        setStatus('Delete failed: ' + (err?.message || err));
+        setStatus(say('deleteFailed', { reason: err?.message || err }));
       }
     };
     row.appendChild(bSave);
@@ -2219,10 +2440,13 @@
                     const refreshed = state.items.find((x) => x.id === target.id) || promoted;
                     openForm('items', refreshed);
                     setStatus(
-                      `Converted "${target.name || target.id}" to ${ctrUi.formatContainerLayoutLabel(layoutMode)} container${childId ? ' and added element' : ''}.`,
+                      say(childId ? 'convertedAndAdded' : 'converted', {
+                        name: target.name || target.id,
+                        layout: ctrUi.formatContainerLayoutLabel(layoutMode),
+                      }),
                     );
                   } catch (err) {
-                    setStatus('Convert to container failed: ' + (err?.message || err));
+                    setStatus(say('convertFailed', { reason: err?.message || err }));
                   }
                 }
               : null,
@@ -2234,9 +2458,9 @@
               const list = Array.isArray(state[collection]) ? state[collection] : [];
               const refreshed = list.find((x) => x.id === target.id) || target;
               openForm(collection, refreshed);
-              setStatus(`Added element to container "${target.name || target.title || target.id}".`);
+              setStatus(say('addedTo', { name: target.name || target.title || target.id }));
             } catch (err) {
-              setStatus('Add element failed: ' + (err?.message || err));
+              setStatus(say('addFailed', { reason: err?.message || err }));
             }
           },
           onOpenContainer: (target) => {
@@ -2249,10 +2473,10 @@
 
     // Stage 6: Change-as-Meant / Annotation Quick-Box on the page of a record
     const sep = mk('div', 'tp-section');
-    sep.appendChild(mk('div', 'tp-title', 'Change as Meant / Annotation'));
+    sep.appendChild(mk('div', 'tp-title', say('annotation')));
     const intentInp = mk('textarea');
     intentInp.rows = 2;
-    intentInp.placeholder = 'Describe the intended change, reader note (ℹ), or action (⚡)…';
+    intentInp.placeholder = say('annotationHow');
     // Which button was pressed, so that a save that is sent again later is of the same kind.
     const kindInp = { value: '' };
     let intentId = uid('ann');
@@ -2281,13 +2505,13 @@
         intentForm?.restart();
       }
       applySnapshot(res.structuredContent);
-      setStatus('Added ' + kind + ' annotation on ' + rec.id + '.');
+      setStatus(say('annotated', { kind, id: rec.id }));
     };
     const intentRow = mk('div', 'mm-icon-group');
     for (const [kind, lbl] of [
-      ['note', '+ ℹ Note'],
-      ['action', '+ ⚡ Action'],
-      ['proposal', '+ ✎ Proposal'],
+      ['note', say('addNote')],
+      ['action', say('addAction')],
+      ['proposal', say('addProposal')],
     ]) {
       const ab = mk('button', 'mm-icon-btn', lbl);
       ab.type = 'button';
@@ -2297,7 +2521,7 @@
         try {
           await (intentForm ? intentForm.save() : saveIntent());
         } catch (err) {
-          setStatus('Save failed: ' + (err?.message || err));
+          setStatus(say('saveFailed', { reason: err?.message || err }));
         }
       };
       intentRow.appendChild(ab);
@@ -2310,8 +2534,8 @@
       title: String(rec.title || rec.name || rec.question || rec.term || rec.id),
       host: sep,
       fields: [
-        { key: 'body', label: 'Change as Meant / Annotation', control: intentInp },
-        { key: 'kind', label: 'Kind', control: kindInp },
+        { key: 'body', label: say('annotation'), control: intentInp },
+        { key: 'kind', label: say('kind'), control: kindInp },
       ],
       // It keeps its id when it is sent again, also after the app was closed, so it is never there twice.
       extra: {
@@ -2353,8 +2577,8 @@
       fnMod.renderInlineNotesSection({
         doc: document,
         notes: attached,
-        title: 'Attached Notes',
-        emptyText: 'No contextual notes attached to this record yet.',
+        title: say('attachedNotes'),
+        emptyText: say('noNotes'),
         activeZone: 'research',
         compact: true,
         onOpenNote: (n) => openRecord('items', n),
@@ -2425,7 +2649,7 @@
   const keepsFiles = () => typeof window.__tkHostApi === 'function' && Boolean(noteFiles());
   const addFiles = async (note, files) => {
     if (files.length === 0) return [];
-    const onFile = (file) => setStatus(`Adding "${file.name}"...`);
+    const onFile = (file) => setStatus(say('adding', { name: file.name }));
     return noteFiles().addToNote({ door: window.__tkHostApi, base: '/api/core/research', note, onFile }, files);
   };
 
@@ -2451,9 +2675,8 @@
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);
           }
           if (stage2Host) stage2Host.reloadIfActive();
-          setStatus(
-            `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its topic, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
-          );
+          const saved = say(isInArea ? 'savedInTopic' : 'savedNote', { name: payload.itemRecord.name });
+          setStatus(payload.blockedCount > 0 ? say('omitted', { saved, count: payload.blockedCount }) : saved);
           return { failed };
         },
         onOpenAllNotes: () => openNotesOverlay(),
@@ -2685,7 +2908,7 @@
                   },
                 });
                 applySnapshot(res.structuredContent);
-                setStatus('Added work-back proposal to Now (not checked).');
+                setStatus(say('workBackAdded'));
               },
             }),
           );
@@ -2729,7 +2952,7 @@
                 const next = Object.assign({}, rec, patch, { rev: (rec.rev || 0) + 1 });
                 callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
                   applySnapshot(res.structuredContent);
-                  setStatus('Moved ' + (rec.title || rec.name || rec.id) + ' → ' + targetLabel + '.');
+                  setStatus(say('moved', { name: rec.title || rec.name || rec.id, place: targetLabel }));
                 });
               },
               onAddCard: (title, patch, targetLabel) => {
@@ -2746,7 +2969,7 @@
                   record: Object.assign(base, patch && typeof patch === 'object' ? patch : {}),
                 }).then((res) => {
                   applySnapshot(res.structuredContent);
-                  setStatus('Added "' + title + '" to ' + targetLabel + '.');
+                  setStatus(say('added', { title, place: targetLabel }));
                 });
               },
             }),
@@ -2773,7 +2996,7 @@
                 const next = Object.assign({}, rec, { impact, effort, rev: (rec.rev || 0) + 1 });
                 callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
                   applySnapshot(res.structuredContent);
-                  setStatus('Prioritised ' + (rec.title || rec.name || rec.id) + ' → ' + label + '.');
+                  setStatus(say('prioritised', { name: rec.title || rec.name || rec.id, place: label }));
                 });
               },
             }),
@@ -2842,16 +3065,14 @@
         getStoreList('contracts').length > 0;
       if (!hasFinanceRows) {
         const emptyCard = mk('section', 'mm-card');
-        emptyCard.appendChild(mk('h2', '', '💳 Finance'));
-        emptyCard.appendChild(
-          mk('p', 'mm-sub', 'Add your first spend line, asset, or contract to power cashflow and net-equity rollups.'),
-        );
+        emptyCard.appendChild(mk('h2', '', say('finance')));
+        emptyCard.appendChild(mk('p', 'mm-sub', say('financeHow')));
         const addRow = mk('div', 'mm-icon-group');
         for (const [col, lbl] of [
-          ['spend_ongoing', '+ Ongoing Spend'],
-          ['spend_one_off', '+ One-Off Spend'],
-          ['assets', '+ Asset'],
-          ['contracts', '+ Contract'],
+          ['spend_ongoing', say('addOngoing')],
+          ['spend_one_off', say('addOneOff')],
+          ['assets', say('addAsset')],
+          ['contracts', say('addContract')],
         ]) {
           const btn = mk('button', 'mm-icon-btn active', lbl);
           btn.type = 'button';
@@ -2895,14 +3116,14 @@
                   },
                 }).then((res) => {
                   applySnapshot(res.structuredContent);
-                  setStatus('Logged decision "' + title + '".');
+                  setStatus(say('decided', { title }));
                 });
               },
               onChangeStatus: (rec, nextStatus) => {
                 const next = Object.assign({}, rec, { status: nextStatus, rev: (rec.rev || 0) + 1 });
                 callTool('thoughtknot_app_save', { collection: 'decisions', record: next }).then((res) => {
                   applySnapshot(res.structuredContent);
-                  setStatus('Updated decision status → ' + nextStatus + '.');
+                  setStatus(say('decisionStatus', { status: nextStatus }));
                 });
               },
             }),
@@ -2955,14 +3176,14 @@
                 },
               }).then((res) => {
                 applySnapshot(res.structuredContent);
-                setStatus('Logged decision "' + title + '".');
+                setStatus(say('decided', { title }));
               });
             },
             onChangeStatus: (rec, nextStatus) => {
               const next = Object.assign({}, rec, { status: nextStatus, rev: (rec.rev || 0) + 1 });
               callTool('thoughtknot_app_save', { collection: 'decisions', record: next }).then((res) => {
                 applySnapshot(res.structuredContent);
-                setStatus('Updated decision status → ' + nextStatus + '.');
+                setStatus(say('decisionStatus', { status: nextStatus }));
               });
             },
           }),
@@ -3084,7 +3305,7 @@
         const strip = fnMod.renderInlineNotesSection({
           doc: document,
           notes: screenNotes,
-          title: 'Notes on this Screen',
+          title: say('screenNotes'),
           activeZone: 'research',
           onOpenNote: (n) => openRecord('items', n),
           onAddNote: () => floatingNoteComposer?.open(),
@@ -3108,12 +3329,16 @@
     }
   }
 
+  const withSnapshots = (vault, { count, latest }) =>
+    say('snapshots', { vault, number: count || 0, latest: latest || say('none') });
+
+  const formats = () => window.__TK_REGION__.region();
+  const toolButton = (name) => $('tool' + name[0].toUpperCase() + name.slice(1));
+
   function setTool(t) {
     state.tool = t;
     state.connectFrom = null;
-    ['Select', 'Note', 'Connect', 'Ink', 'Lasso'].forEach((k) =>
-      $('tool' + k).classList.toggle('active', k.toLowerCase() === t),
-    );
+    ['select', 'note', 'connect', 'ink', 'lasso'].forEach((k) => toolButton(k).classList.toggle('active', k === t));
     el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
   }
 
@@ -3154,9 +3379,12 @@
       renderAll();
     };
   }
+  // The name of a service is the same in every language.
+  // eslint-disable-next-line thoughtknot/words-in-a-list
+  const FASTMAIL = 'Fastmail';
   const CONN_DEFS = [
     { key: 'omlx', label: 'oMLX', startupAware: true },
-    { key: 'fastmail', label: 'Fastmail', startupAware: false },
+    { key: 'fastmail', label: FASTMAIL, startupAware: false },
     { key: 'sqlcipher', label: 'SQLCipher', startupAware: false },
   ];
   const connRows = new Map();
@@ -3169,23 +3397,23 @@
       const head = mk('div', 'conn-test-head');
       const meta = mk('div', 'conn-test-meta');
       const name = mk('span', 'conn-test-name', def.label);
-      const badge = mk('span', 'mm-sub conn-test-badge', 'Saved settings');
+      const badge = mk('span', 'mm-sub conn-test-badge', say('savedSettings'));
       meta.append(name, badge);
       const actions = mk('div', 'conn-test-actions');
-      const testBtn = mk('button', 'tp-chip conn-test-btn', 'Test');
+      const testBtn = mk('button', 'tp-chip conn-test-btn', say('test'));
       testBtn.type = 'button';
-      testBtn.setAttribute('aria-label', `Test ${def.label} connection`);
-      const cancelBtn = mk('button', 'tp-chip conn-test-btn', 'Cancel');
+      testBtn.setAttribute('aria-label', say('testOne', { label: def.label }));
+      const cancelBtn = mk('button', 'tp-chip conn-test-btn', say('cancel'));
       cancelBtn.type = 'button';
       cancelBtn.hidden = true;
-      cancelBtn.setAttribute('aria-label', `Cancel ${def.label} connection test`);
+      cancelBtn.setAttribute('aria-label', say('cancelOne', { label: def.label }));
       actions.append(testBtn, cancelBtn);
       head.append(meta, actions);
 
       const progRow = mk('div', 'conn-test-prog-row');
       progRow.hidden = true;
       const progress = mk('progress', 'conn-test-progress');
-      progress.setAttribute('aria-label', `Testing ${def.label} connection`);
+      progress.setAttribute('aria-label', say('testingOne', { label: def.label }));
       const elapsed = mk('span', 'mm-sub conn-test-elapsed', '');
       progRow.append(progress, elapsed);
 
@@ -3222,8 +3450,8 @@
           const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
           elapsed.textContent =
             def.startupAware && entry.waitSec > 0
-              ? `Waiting for startup… ${sec}s / ${entry.waitSec}s`
-              : `Testing… ${sec}s`;
+              ? say('waiting', { seconds: sec, most: entry.waitSec })
+              : say('testing', { seconds: sec });
         };
         tick();
         const timer = setInterval(tick, 1000);
@@ -3236,7 +3464,9 @@
                 signal: ctrl.signal,
               })
             : (await callTool('thoughtknot_test_connection', { connector: def.key }))?.structuredContent;
-          const msg = res?.message || (res?.ok ? `${def.label} connected.` : `${def.label} test failed.`);
+          const msg =
+            res?.message ||
+            (res?.ok ? say('connected', { label: def.label }) : say('testOneFailed', { label: def.label }));
           statusEl.textContent = msg;
           if (res?.ok) statusEl.className = 'mm-sub conn-test-status is-ok';
           else if (res?.state === 'not_configured' || res?.state === 'cancelled') {
@@ -3247,7 +3477,7 @@
           setStatus(msg);
         } catch (err) {
           const cancelled = err?.name === 'AbortError';
-          const msg = cancelled ? 'Connection test cancelled.' : `Test failed: ${err?.message || err}`;
+          const msg = cancelled ? say('testCancelled') : say('testFailed', { reason: err?.message || err });
           statusEl.textContent = msg;
           statusEl.className = cancelled ? 'mm-sub conn-test-status is-warn' : 'mm-sub conn-test-status is-err';
           setStatus(msg);
@@ -3268,18 +3498,21 @@
     const omlx = connRows.get('omlx');
     if (omlx) {
       omlx.waitSec = Number.isFinite(Number(as.omlxStartupWaitSec)) ? Number(as.omlxStartupWaitSec) : 30;
-      omlx.badge.textContent = as.omlxConfigured ? 'Key set ✓' : 'Local';
-      omlx.badge.title = `${as.omlxUrl || 'http://127.0.0.1:8080/v1'} · Startup wait: ${omlx.waitSec}s`;
+      omlx.badge.textContent = as.omlxConfigured ? say('keySet') : say('local');
+      omlx.badge.title = say('startupWait', {
+        address: as.omlxUrl || 'http://127.0.0.1:8080/v1',
+        seconds: omlx.waitSec,
+      });
     }
     const fm = connRows.get('fastmail');
     if (fm) {
-      fm.badge.textContent = as.fastmailConfigured ? 'Configured ✓' : 'Not set';
-      fm.badge.title = `Mailbox: ${as.fastmailMailbox || 'References'}`;
+      fm.badge.textContent = as.fastmailConfigured ? say('configured') : say('notSet');
+      fm.badge.title = say('mailbox', { name: as.fastmailMailbox || DEFAULT_MAILBOX });
     }
     const sc = connRows.get('sqlcipher');
     if (sc) {
       sc.row.hidden = !(as.sqlcipherUrl || as.sqlcipherConfigured);
-      sc.badge.textContent = as.sqlcipherConfigured ? 'Configured ✓' : 'Not set';
+      sc.badge.textContent = as.sqlcipherConfigured ? say('configured') : say('notSet');
       sc.badge.title = as.sqlcipherUrl || '';
     }
   }
@@ -3313,9 +3546,9 @@
     if (snap?.structuredContent) applySnapshot(snap.structuredContent);
     const test = await callTool('thoughtknot_test_connection', { connector: 'fastmail' }).catch(() => null);
     const check = test?.structuredContent;
-    if (!check) return { ok: true, message: `${out.message} Use Test under Connectors to check it.` };
+    if (!check) return { ok: true, message: say('savedUseTest', { message: out.message }) };
     return check.ok
-      ? { ok: true, message: `${out.message} Fastmail accepted it.` }
+      ? { ok: true, message: say('savedAndAccepted', { message: out.message }) }
       : { ok: false, message: `${out.message} ${check.message}` };
   }
 
@@ -3342,7 +3575,7 @@
                 await window.__TK_PASSKEYS__.openNativeAuthDialog();
                 await settingsCtrl?.reloadHost();
               } catch (err) {
-                setStatus(err?.message || 'Sign-in cancelled.');
+                setStatus(err?.message || say('signInCancelled'));
               }
             }
           : null,
@@ -3364,21 +3597,21 @@
       el.hostVaultError.hidden = !msg;
     };
     const renderHostBar = () => {
-      if (el.hostAuthBtn) el.hostAuthBtn.textContent = hostState.signedIn ? '🚪 Sign Out' : '🔑 Sign In';
+      if (el.hostAuthBtn) el.hostAuthBtn.textContent = hostState.signedIn ? say('signOut') : say('signIn');
       if (el.hostVaultBtn) {
         el.hostVaultBtn.hidden = !hostState.signedIn || hostState.privateStatus.isOff === true;
         if (hostState.signedIn) {
           el.hostVaultBtn.textContent = hostState.privateStatus.unlocked
-            ? '🔓 Private Unlocked'
+            ? say('privateUnlocked')
             : hostState.privateStatus.initialised || hostState.privateStatus.keyMissing
-              ? '🔓 Unlock Private'
-              : '🔒 Set up Private';
+              ? say('unlockPrivate')
+              : say('setUpPrivate');
         }
       }
       if (el.hostConfirmsBtn) {
         const n = hostState.pendingConfirms.length;
         el.hostConfirmsBtn.hidden = !hostState.signedIn || n === 0;
-        el.hostConfirmsBtn.textContent = `✅ Confirm (${n})`;
+        el.hostConfirmsBtn.textContent = say('confirms', { number: n });
       }
     };
     const refreshHostStatus = async () => {
@@ -3431,7 +3664,7 @@
           renderHostBar();
           renderAll();
           uncover?.();
-          setStatus('Signed out.');
+          setStatus(say('signedOut'));
           return;
         }
         if (window.__TK_PASSKEYS__?.openNativeAuthDialog) {
@@ -3442,7 +3675,7 @@
               applySnapshot(r.structuredContent),
             );
           } catch (err) {
-            setStatus(err?.message || 'Sign-in cancelled.');
+            setStatus(err?.message || say('signInCancelled'));
           }
         }
       };
@@ -3472,13 +3705,13 @@
           // A recording is stored first, or stays in the page to send again.
           await window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.finish(20_000, { isPrivate: true });
           await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
-          setStatus('Private vault locked (key and in-memory search index cleared).');
+          setStatus(say('lockedPrivate'));
           await refreshHostStatus();
           return;
         }
         // The file may have been put back since the last look.
         if (hostState.privateStatus.keyMissing) await refreshHostStatus();
-        if (!hostState.signedIn) return void setStatus('Sign in again to open your private notes.');
+        if (!hostState.signedIn) return void setStatus(say('signInAgain'));
         if (hostState.privateStatus.keyMissing) return void recover?.open({ isKeyFileLost: true });
         if (!hostState.privateStatus.initialised) return void privateSetup?.open();
         setVaultErr('');
@@ -3505,7 +3738,7 @@
         setVaultErr('');
         const passphrase = el.hostVaultPass ? el.hostVaultPass.value : '';
         if (passphrase.length < 14) {
-          setVaultErr('Passphrase must be at least 14 characters.');
+          setVaultErr(say('passphraseShort'));
           el.hostVaultPass?.focus();
           return;
         }
@@ -3513,9 +3746,9 @@
           await window.__tkHostApi('/api/host/vault/unlock', { method: 'POST', body: { passphrase } });
           el.hostVaultDialog?.close();
           await refreshHostStatus();
-          setStatus('Private vault unlocked.');
+          setStatus(say('nowUnlocked'));
         } catch (err) {
-          setVaultErr(err?.message || 'That did not work.');
+          setVaultErr(err?.message || say('didNotWork'));
         }
       };
     }
@@ -3541,9 +3774,9 @@
           await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
             applySnapshot(r.structuredContent),
           );
-          setStatus(`Confirmed ${first.collection}/${first.id} as official.`);
+          setStatus(say('confirmed', { collection: first.collection, id: first.id }));
         } catch (err) {
-          setStatus(`Confirm failed: ${err?.message || err}`);
+          setStatus(say('confirmFailed', { reason: err?.message || err }));
         }
       };
     }
@@ -3559,7 +3792,7 @@
           .catch(() => {});
         el.hostConfirmDialog?.close();
         await refreshHostStatus();
-        setStatus(`Cancelled official promotion for ${first.collection}/${first.id}.`);
+        setStatus(say('notConfirmed', { collection: first.collection, id: first.id }));
       };
     }
     void refreshHostStatus();
@@ -3567,8 +3800,8 @@
   }
   initHostAuthBar();
 
-  ['Select', 'Note', 'Connect', 'Ink', 'Lasso'].forEach((k) => {
-    $('tool' + k).onclick = () => setTool(k.toLowerCase());
+  ['select', 'note', 'connect', 'ink', 'lasso'].forEach((k) => {
+    toolButton(k).onclick = () => setTool(k);
   });
 
   el.btnCloseDrawer.onclick = () => closeDrawer();
@@ -3592,7 +3825,7 @@
         id: pid,
         preset_id: pid,
         topic: state.activeTopic,
-        name: 'Custom Preset (' + state.presetId + ')',
+        name: say('customPreset', { presetId: state.presetId }),
         version: '1.0.0',
         grid: { columns: 2, gap: '18px', max_width: '1200px', margin_rail: false },
         rev: 1,
@@ -3625,24 +3858,24 @@
   }
   el.btnBackup.onclick = async () => {
     el.btnBackup.disabled = true;
-    setStatus('Running encrypted SQLCipher VACUUM INTO backup…');
+    setStatus(say('backingUp'));
     try {
       const res = await callTool('thoughtknot_backup_now', {});
       const st = res?.structuredContent?.backupStatus;
       if (st) {
         state.backupStatus = st;
         const conn = state.sqlcipherConnected
-          ? 'SQLCipher AES-256 · Live'
+          ? say('vaultLive')
           : state.sqlcipherConfigured
-            ? 'SQLCipher Offline' + (state.sqlcipherError ? ' — ' + state.sqlcipherError : '')
-            : 'Local workspace (disconnected)';
-        const summary = conn + ' · Snapshots: ' + (st.count || 0) + ' · Latest: ' + (st.latest || 'none');
+            ? say(state.sqlcipherError ? 'vaultOfflineWhy' : 'vaultOffline', { reason: state.sqlcipherError })
+            : say('vaultLocal');
+        const summary = withSnapshots(conn, st);
         el.btnBackup.title = summary;
         if (el.settingsVaultMeta) el.settingsVaultMeta.textContent = summary;
       }
-      setStatus('Encrypted backup saved: ' + (st?.latest || 'ok') + ' (' + (st?.count || 1) + ' snapshots).');
+      setStatus(say('backedUp', { name: st?.latest || 'ok', count: st?.count || 1 }));
     } catch (e) {
-      setStatus('Backup failed: ' + (e.message || e));
+      setStatus(say('backupFailed', { reason: e.message || e }));
     } finally {
       el.btnBackup.disabled = false;
     }
@@ -3662,7 +3895,7 @@
         applySnapshot(r.structuredContent);
         stage2Host?.reloadIfActive?.();
       })
-      .catch((err) => setStatus('Could not change the topic: ' + (err?.message || err)));
+      .catch((err) => setStatus(say('topicFailed', { reason: err?.message || err })));
   }
   el.topicSelect.onchange = () => void setResearchScope(el.topicSelect.value);
   el.btnDraftMission.onclick = () => {
@@ -3671,7 +3904,7 @@
       .then((res) => {
         state.lens = 'mission';
         applySnapshot(res.structuredContent);
-        setStatus('Drafted Mission items from official research.');
+        setStatus(say('drafted'));
       });
   };
   el.btnAttach.onclick = async () => {
@@ -3679,7 +3912,7 @@
     const rec = state.selected?.rec;
     const label = rec ? 'ThoughtKnot: ' + (rec.title || rec.name || rec.id) : 'ThoughtKnot';
     await window.__tkStudioAttach(label, JSON.stringify(rec || { goals: getStoreList('goals').length }, null, 2));
-    setStatus('Attached "' + label + '" to chat.');
+    setStatus(say('attached', { label }));
   };
 
   el.stage.onclick = (ev) => {
@@ -3693,7 +3926,7 @@
         id: uid('note'),
         topic: state.activeTopic,
         kind: 'note',
-        name: 'New Note',
+        name: window.__TK_WORDS__.newTitle('note'),
         note: '',
         trust_status: 'not checked',
         x,
@@ -3749,7 +3982,7 @@
           b.pts.some(([px, py]) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h),
       );
       if (!hit) {
-        setStatus('No ink strokes inside lasso box.');
+        setStatus(say('lassoEmpty'));
         return;
       }
       const gid = uid('goal');
@@ -3758,7 +3991,7 @@
         record: {
           id: gid,
           topic: state.activeTopic,
-          title: 'Extracted from Ink (' + hit.id + ')',
+          title: say('fromInk', { id: hit.id }),
           status: 'active',
           trust_status: 'not checked',
           spans: [
@@ -3775,7 +4008,7 @@
       setTool('select');
       state.lens = 'mission';
       applySnapshot(res.structuredContent);
-      setStatus('Spawned Goal linked to raw ink ' + hit.id + ' (raw ink untouched).');
+      setStatus(say('goalFromInk', { id: hit.id }));
       return;
     }
     if (!state.stroke || state.stroke.length < 2) {
@@ -3794,7 +4027,7 @@
 
   if (el.stage && window.__TK_CONTAINER_NAV__?.attachContainerNav) {
     window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
-      label: 'Quick Ideate Canvas',
+      label: say('canvas'),
       contentEl: el.nodes,
       onZoomChange: (z) => {
         const val = z === 1 ? '' : `scale(${z})`;
@@ -3807,19 +4040,13 @@
         }
       },
       legend: [
-        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: 'Select / move nodes' },
-        { kind: 'badge', symbol: '+', color: '#10b981', label: 'Add note on click' },
-        { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: 'Connect From → To' },
-        { kind: 'badge', symbol: '✏', color: '#e11d48', label: 'Freehand Ink' },
-        { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: 'Lasso → Spawn Goal' },
+        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
+        { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
+        { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: say('legendConnect') },
+        { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
+        { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: say('legendLasso') },
       ],
-      hints: [
-        'Scroll or drag to pan canvas',
-        '⌘/Ctrl + scroll to zoom',
-        'Click % to reset 100%',
-        'Fit frames notes in view',
-        '⤢ Full screen · Esc to exit',
-      ],
+      hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
     });
   }
 

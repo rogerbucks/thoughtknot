@@ -143,7 +143,7 @@ function cardOf(db, step) {
     undone: isUndone,
     beside: isBeside,
     can: rows.some((one) => one.rev_id > reachOf(db)) && (isDeletion || canTakeBack(rows)),
-    // Settings are put back in their own way (settings-back.mjs).
+    // Settings are put back in their own way (settings-save.mjs).
     setting: isSettings(rows[0]) ? { can: valuesOf(rows) !== null } : null,
     // The cells are read when the user opens the change.
     tables: rows.some(isDataEntry),

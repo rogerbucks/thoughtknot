@@ -19,7 +19,7 @@ export function inScope(rec, scope) {
 export function areaLabel(topic) {
   if (!topic) return '';
   const name = topic.name || topic.title || '';
-  if (topic.id === 'workspace-main' && (!name || name === 'Main Studio')) return generalTopic();
+  if (topic.id === 'workspace-main' && (!name || name === 'General' || name === 'Main Studio')) return generalTopic();
   return name || topic.id;
 }
 

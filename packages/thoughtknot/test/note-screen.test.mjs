@@ -7,6 +7,7 @@ import { STAGE2_CSS_FILES, stage2JsModules } from '../src/mcp-stage2-bundle.mjs'
 import { listLayouts } from '../web/layout-registry.js';
 import { listExistingToAdd, listHolders } from '../web/note-screen-add.js';
 import { whereItIs } from '../web/note-screen-used.js';
+import { useRegion } from '../web/region.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -71,6 +72,32 @@ async function openScreen(id, { nodes = NODES, load = true, host = {} } = {}) {
   const byClass = (name) => all().filter((el) => el.classList.contains(name));
   return { ws, hostEl, calls, notes, all, byKey, byClass };
 }
+
+test('the parts that are made once get their names again when the user chooses another language', async (t) => {
+  t.after(() => useRegion({}));
+  const fx = await openScreen('c-root');
+  const names = () =>
+    fx
+      .all()
+      .filter((el) => /\btk-(?:nm|note-bar|note-phone|pen-bar)\b(?!-)/.test(el.className))
+      .map((el) => el.getAttribute('aria-label'));
+  const before = names();
+  assert.ok(before.includes('Pens') && before.includes('Layout'), String(before));
+  fx.byKey('layout').onclick({ stopPropagation() {} });
+  useRegion({ language: 'en-XA' });
+  await fx.ws.load();
+  // The made-up language puts its words in brackets.
+  assert.deepEqual(
+    names().filter((name) => !name?.startsWith('[')),
+    [],
+  );
+  assert.equal(names().length, before.length);
+  assert.deepEqual(
+    fx.byClass('tk-nm-title').filter((el) => !el.textContent.startsWith('[')),
+    [],
+  );
+  assert.equal(fx.byClass('tk-nm-layout')[0].hidden, false, 'an open panel stays open');
+});
 
 test('every control of the old bars has a place in the note screen', async () => {
   const fx = await openScreen('c-jobs');

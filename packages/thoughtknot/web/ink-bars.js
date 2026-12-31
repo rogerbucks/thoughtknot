@@ -63,16 +63,17 @@ export function addTo(effect, made) {
   return { create: [{ ...made, ...placeIn(effect, ink.kind), props_json }] };
 }
 
-/** Makes a bar longer or shorter, and every start and length in it in proportion. Null when one would be too short. */
+/** Makes a bar longer or shorter, and every start and length in it in proportion. Null when nothing can get shorter. */
 export function stretch(effect, by) {
   const long = effect.end - effect.at;
   const times = (long + by) / long;
   const next = effect.cues.map((cue) => ({
     cue,
     at_ms: effect.at + Math.round((cue.at_ms - effect.at) * times),
-    duration_ms: Math.round(cue.duration_ms * times),
+    duration_ms: Math.max(LEAST, Math.round(cue.duration_ms * times)),
   }));
-  if (!(times > 0) || next.some((one) => one.duration_ms < LEAST)) return null;
+  const isSame = next.every((one) => one.at_ms === one.cue.at_ms && one.duration_ms === one.cue.duration_ms);
+  if (!(times > 0) || isSame) return null;
   return { update: next.map(({ cue, ...patch }) => change(cue, patch)) };
 }
 

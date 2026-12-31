@@ -40,6 +40,14 @@ test('an effect of two parts starts where the other one ends, whichever part was
   assert.ok([none.b1, none.b2].every(({ at_ms, props_json: { ink } }) => at_ms === undefined && !('follows' in ink)));
 });
 
+test('it follows all of an effect, whichever part of that is the last one by then', () => {
+  const cues = [cue('a1', 0, null, 'a'), cue('a2', 0, null, 'a'), cue('b', 1000, by('after', 'a1'))];
+  const { b } = saved(cues, move('a2', { duration_ms: 3000 }));
+  assert.deepEqual([b.at_ms, b.props_json.ink.follows], [3000, by('after', 'a2')]);
+  const left = saved([cue('a1', 0, null, 'a'), { ...cue('a2', 0, null, 'a'), duration_ms: 500 }, cue('b', 1000, by('after', 'a1'))], { delete: [{ id: 'a1', expected_rev: 1 }] }); // prettier-ignore
+  assert.deepEqual([left.b.at_ms, left.b.props_json.ink.follows], [500, by('after', 'a2')]);
+});
+
 test('one that is moved by hand, a copy, and one whose leader is gone follow nothing', () => {
   const cues = [cue('a', 0), cue('b', 1000, by('after', 'a'))];
   const { b } = saved(cues, move('b', { at_ms: 1700 }));

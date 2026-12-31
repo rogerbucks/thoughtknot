@@ -72,8 +72,10 @@ export async function changeFastmailKey({
         message: 'That does not look like a Fastmail token. Your saved Fastmail key is unchanged.',
       };
     }
-    savingSettings(studioDb, { group: 'app', read: () => ({}), keys: ['fastmailToken'] }, () =>
-      appSettings.setSecret('fastmailToken', key),
+    savingSettings(
+      studioDb,
+      { group: 'app', read: () => ({}), keys: ({ isFailed }) => (isFailed ? [] : ['fastmailToken']) },
+      () => appSettings.setSecret('fastmailToken', key),
     );
     return { ok: true, state: 'saved', message: 'New Fastmail key saved.' };
   } finally {
