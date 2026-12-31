@@ -3,7 +3,7 @@
 import { DRAWING_OWNER } from './core-constraints.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
 import { drawingOf } from './core-repo-undo-ink.mjs';
-import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
+import { TABLES, diffOf, isFirstPlace, readRow } from './core-repo-undo-rows.mjs';
 import { UNDO_REACH } from './core-revisions.mjs';
 
 export const STEPS = 'steps';
@@ -91,16 +91,6 @@ const isSize = (rows) => {
   const paths = diffOf(last).flatMap((d) => (STAMPS.has(d.path) || d.before === d.after ? [] : [d.path]));
   const isIts = (path) => /^\/(?:w|h|col_span|row_span|properties_json)$/.test(path);
   return paths.every((path) => isIts(path) || /^\/[xy]$/.test(path)) && (paths.length === 0 || paths.some(isIts));
-};
-
-/**
- * Whether an item got its first place on a canvas, from the column that items stand in before that (#3528). It keeps the
- * size it had there, so moving and sizing one look the same, and both have a name that is true for either.
- */
-const isFirstPlace = (row) => {
-  if (row?.table_name !== 'placements' || row.op !== 'update') return false;
-  const changed = new Map(diffOf(row).flatMap((d) => (d.before === d.after ? [] : [[d.path, d]])));
-  return changed.get('/x')?.before === null && changed.has('/w') && changed.has('/properties_json');
 };
 
 /** Whether items of a map were moved. A drawing over them can have moved along, and items without a place got one. */
