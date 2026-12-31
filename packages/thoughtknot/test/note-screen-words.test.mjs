@@ -226,3 +226,11 @@ test('it is put on a line of its own, and buttons leave its line as it is', () =
   assert.equal(mark('bold', text, 0, text.length).words, `**One**\n${SHOWN}\n**two**`);
   assert.equal(mark('list', text, 0, text.length).words, `- One\n${SHOWN}\n- two`);
 });
+
+test('Enter at the start of a line moves the line down as it is, with an empty one above it', () => {
+  assert.equal(entered('- [x] |Done thing'), '- [ ] \n- [x] |Done thing');
+  assert.equal(entered('- [ ] a\n- [x] |b'), '- [ ] a\n- [ ] \n- [x] |b');
+  assert.equal(entered('# |Title'), '\n\n# |Title');
+  assert.equal(entered('- |one'), '- \n- |one');
+  assert.equal(entered('1. |one'), '1. \n2. |one');
+});

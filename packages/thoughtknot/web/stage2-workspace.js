@@ -24,7 +24,7 @@ import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere,
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
-import { shutIn } from './note-screen-mini.js';
+import { layoutsNow, shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
 import { isTyping } from './note-screen-edit.js';
 import { glide } from './note-screen-glide.js';
@@ -173,7 +173,7 @@ function renderStage(ctx) {
     inkStrokes: local.inkStrokes,
     inkVisible: Boolean(inkSummary.globalVisible && inkSummary.containerVisible),
     activeZone: ctx.getZone(),
-    overridesByContainer: local.activeOverride ? new Map([[activeNode.id, local.activeOverride]]) : new Map(),
+    overridesByContainer: layoutsNow(ctx, activeNode),
     activeTabByContainer: local.activeTabByContainer,
     collapsedIds: shutIn(ctx, activeNode, eff),
     unrolledMirrorPaths: local.unrolledMirrorPaths,
@@ -223,9 +223,10 @@ async function loadStage(ctx) {
   const { local, setStatus } = ctx;
   try {
     const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
+    const base = ctx.coreBase();
     const all = await readEverything(ctx);
-    // One that was asked for later has shown newer notes already.
-    if (turn < ctx.shown) return;
+    // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
+    if (turn < ctx.shown || base !== ctx.coreBase()) return;
     ctx.shown = turn;
     Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
