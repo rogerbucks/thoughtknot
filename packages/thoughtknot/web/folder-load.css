@@ -1,0 +1,137 @@
+/* The window that loads a folder (#3589). It looks like the help, in app-help.css. */
+.tk-load p {
+  margin: 0 0 12px;
+}
+
+.tk-load .tk-load-lead {
+  font-weight: 600;
+}
+
+.tk-load .tk-load-hint,
+.tk-load-why {
+  color: var(--tk-muted);
+}
+
+.tk-load .tk-load-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tk-load-where {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tk-load-where legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.tk-load-zone,
+.tk-load-tick {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 44px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.tk-load-zone {
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+}
+
+.tk-load-zone:has(:checked) {
+  border-color: var(--tk-brand);
+  box-shadow: inset 0 0 0 1px var(--tk-brand);
+}
+
+.tk-load-zone input,
+.tk-load-tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--tk-brand);
+}
+
+.tk-load-zone .tk-load-hint {
+  display: block;
+}
+
+.tk-load-tick {
+  padding-block: 10px;
+}
+
+.tk-load-group {
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-load-group summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.tk-load-list {
+  max-height: 240px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.tk-load-list li {
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.tk-load-why {
+  display: block;
+}
+
+.tk-load-sums {
+  margin: 0 0 12px;
+  padding-inline-start: 20px;
+}
+
+.tk-load-bar {
+  width: 100%;
+  accent-color: var(--tk-brand);
+}
+
+.tk-load-head {
+  margin: 24px 0 8px;
+  font-size: 1em;
+}
+
+.tk-load-past {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 8px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-load-past p {
+  margin: 0;
+}
+
+/* The buttons stay in sight under a long list. */
+.tk-load .tk-help-do {
+  position: sticky;
+  bottom: 0;
+  padding-block: 8px;
+  background: var(--tk-card);
+}

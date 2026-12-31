@@ -2552,10 +2552,15 @@ startShell({
   setStatus,
   api,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
-  openNote: (id) => {
+  openNote: (id, zone = state.zone) => {
+    if (zone !== state.zone) {
+      el.zoneSelect.value = zone;
+      el.zoneSelect.onchange();
+    }
     el.btnViewStage2?.click();
     return stage2Workspace?.focusContainer(id);
   },
+  zones: ['research', 'private'],
   isOverNotes: () => state.surface === 'stage2',
   isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),
 });
