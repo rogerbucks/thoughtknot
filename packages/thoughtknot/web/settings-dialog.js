@@ -377,6 +377,17 @@
       });
       hostEl.append(help);
     }
+    const problems = window.__TK_PROBLEMS__?.settingsCard?.();
+    if (problems) {
+      tagSearchable(problems, {
+        tabId: 'appearance',
+        section: 'Help',
+        label: 'Copy problem report',
+        hint: 'Copy what went wrong, to send to whoever helps you',
+        keywords: 'bug error fault crash broken log support troubleshoot fix',
+      });
+      hostEl.append(problems);
+    }
 
     const pairsCard = mk(doc, 'div', 'tk-settings-card');
     pairsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Quick Theme Pairs'));
