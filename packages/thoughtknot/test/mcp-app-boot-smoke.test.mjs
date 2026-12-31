@@ -1165,6 +1165,13 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   assert.equal(byId.get('drawer').hidden, true, 'another screen closes the page');
   const [first] = all(byId.get('lensStage')).find((el) => el.className === 'mm-dash-grid').children;
   assert.match(collectText(first), /Latest notes/, 'the notes come first on the Dashboard (#3754)');
+
+  byId.get('lensResearch').click();
+  const before = opened.length;
+  press('Inspect finding Clay soil');
+  byId.get('lensDashboard').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(opened.length, before, 'a slow answer opens nothing over another screen');
 });
 
 test('the browser app opens on Notes, and does not count the notes of one screen as all of them', async () => {

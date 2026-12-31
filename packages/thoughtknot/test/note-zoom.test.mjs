@@ -153,6 +153,18 @@ test('while the wheel turns or two fingers move only the picture is stretched, a
   assert.ok(Math.abs(zoomOf(fx) - was * 1.5) < 0.01);
 });
 
+test('a pinch that Safari on a Mac tells of zooms once, when it is over', async (t) => {
+  const fx = await openRealScreen(t);
+  const pinch = (name, scale) => scrollOf(fx).dispatch(name, { clientX: 50, clientY: 40, scale, preventDefault() {} });
+  pinch('gesturestart', 1);
+  pinch('gesturechange', 1.3);
+  pinch('gesturechange', 1.5);
+  assert.equal(zoomOf(fx), 1);
+  assert.match(treeOf(fx).style.transform, /scale\(1\.5\)/);
+  pinch('gestureend', 1.5);
+  assert.deepEqual([zoomOf(fx), treeOf(fx).style.transform], [1.5, '']);
+});
+
 test('a letter in the search over all notes draws the list again and not the note, unless that has tabs', async (t) => {
   const fx = await openRealScreen(t);
   const type = async (text) => {
