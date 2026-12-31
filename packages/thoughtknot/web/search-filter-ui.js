@@ -2,7 +2,9 @@
 // Provides case-sensitivity toggle (Aa), element-type filter pills, progressive field parameters,
 // Research Grouping scoping (#3119), and explicit Focus Filter awareness (#3117).
 
+import { renderHits } from './search-hits.js';
 import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
+import { gather, holdersIn, keepWanted, oneByOne, picksPieces } from './whats-listed.js';
 
 export const ELEMENT_TYPE_OPTIONS = Object.freeze([
   { id: 'note', label: 'Note' },
@@ -49,6 +51,7 @@ export function normalizeSearchParams(raw = null) {
       kinds: [],
       fields: ['title', 'body', 'tags', 'properties'],
       trustStatus: '',
+      pieces: false,
       expanded: false,
     };
   }
@@ -66,6 +69,7 @@ export function normalizeSearchParams(raw = null) {
     kinds,
     fields: rawFields.length > 0 ? rawFields : ['title', 'body', 'tags', 'properties'],
     trustStatus: String(raw.trustStatus || ''),
+    pieces: Boolean(raw.pieces),
     expanded: Boolean(raw.expanded),
   };
 }
@@ -106,44 +110,67 @@ function matchesNodeKind(node, selectedKinds) {
   return !innerKind || NOTE_COMPAT_KINDS.has(innerKind);
 }
 
+/** Where in an item the words are. */
+function fieldsWith(n, p, words) {
+  const has = (val) => (p.caseSensitive ? String(val || '') : String(val || '').toLowerCase()).includes(words);
+  const texts = {
+    title: () => n.title,
+    body: () => extractBody(n),
+    tags: () => extractNodeTags(n).map(normalizeClientTag).join(' '),
+    properties: () => n.properties_json,
+  };
+  return Object.keys(texts).filter((field) => p.fields.includes(field) && has(texts[field]()));
+}
+
+/** One result: what is listed, and what was found inside it or which notes it is in. */
+const toResult = ({ node, own, inside, places }, p) => ({
+  node,
+  matchedFields: own?.matchedFields || [],
+  foundInside: p.q.trim() || !own ? inside : [],
+  pieces: p.pieces ? inside : [],
+  places,
+  onlyInside: !own,
+});
+
 /**
  * Evaluates Stage 3 Search & Filter client-side over loaded nodes.
- * Respects case sensitivity, element types, fields, active Research Grouping, and Focus Filter.
+ * Respects case sensitivity, element types, fields, active Research Grouping, and Focus Filter. What is listed for a
+ * match follows whats-listed.js: the words and the filters count for a note and for anything inside it.
  */
-export function evaluateClientSearch({ nodes = [], params = null, focusEvaluation = null, groupingMemberIds = null }) {
+export function evaluateClientSearch({
+  nodes = [],
+  placements = [],
+  edges = [],
+  params = null,
+  focusEvaluation = null,
+  groupingMemberIds = null,
+}) {
   const p = normalizeSearchParams(params);
   const active = isSearchActive(p);
   const needle = p.q.trim();
   const qNorm = p.caseSensitive ? needle : needle.toLowerCase();
-  const norm = (val) => (p.caseSensitive ? String(val || '') : String(val || '').toLowerCase());
 
   const eligible = nodes.filter((n) => !n.deleted_at && n.kind !== 'altitude_band');
-  const scoped = groupingMemberIds ? eligible.filter((n) => groupingMemberIds.has(n.id)) : eligible;
+  const isWanted = (n) =>
+    (!groupingMemberIds || groupingMemberIds.has(n.id)) &&
+    (!p.trustStatus || n.trust_status === p.trustStatus) &&
+    (p.kinds.length === 0 || matchesNodeKind(n, p.kinds));
 
-  const preFocusMatches = [];
-  for (const n of scoped) {
-    if (p.trustStatus && n.trust_status !== p.trustStatus) continue;
-    if (p.kinds.length > 0 && !matchesNodeKind(n, p.kinds)) continue;
-    if (needle) {
-      const matchedFields = [];
-      if (p.fields.includes('title') && norm(n.title).includes(qNorm)) matchedFields.push('title');
-      if (p.fields.includes('body') && norm(extractBody(n)).includes(qNorm)) matchedFields.push('body');
-      if (p.fields.includes('tags')) {
-        const tagStr = extractNodeTags(n).map(normalizeClientTag).join(' ');
-        if (norm(tagStr).includes(qNorm)) matchedFields.push('tags');
-      }
-      if (p.fields.includes('properties') && norm(n.properties_json).includes(qNorm)) matchedFields.push('properties');
-      if (matchedFields.length === 0) continue;
-      preFocusMatches.push({ node: n, matchedFields });
-    } else {
-      preFocusMatches.push({ node: n, matchedFields: [] });
-    }
+  // With no words to look for, only what the filters ask for is a match.
+  const found = [];
+  for (const node of needle ? eligible : eligible.filter(isWanted)) {
+    const matchedFields = needle ? fieldsWith(node, p, qNorm) : [];
+    if (!needle || matchedFields.length > 0) found.push({ node, matchedFields });
   }
+  const list = active && !picksPieces(p.kinds) ? gather : oneByOne;
+  const entries = list(found, active ? holdersIn({ nodes, placements, edges }) : () => []);
+  const preFocusMatches = needle ? keepWanted(entries, isWanted) : entries;
 
   const focusConstrained = Boolean(focusEvaluation?.active);
-  const finalMatches = focusConstrained
-    ? preFocusMatches.filter(({ node }) => focusEvaluation.hopByNodeId?.has(node.id))
-    : preFocusMatches;
+  const inFocus = (node) => focusEvaluation.hopByNodeId?.has(node.id);
+  const finalMatches = (focusConstrained ? keepWanted(preFocusMatches, inFocus) : preFocusMatches).map((entry) =>
+    toResult(entry, p),
+  );
 
   return {
     active,
@@ -204,7 +231,8 @@ function buildSearchControls(doc, row, p, evaluation, callbacks) {
   caseBtn.setAttribute('aria-pressed', p.caseSensitive ? 'true' : 'false');
   caseBtn.onclick = () => callbacks.onChangeParams?.({ ...p, caseSensitive: !p.caseSensitive });
 
-  const activeFilterCount = p.kinds.length + (p.trustStatus ? 1 : 0) + (p.fields.length < 4 ? 1 : 0);
+  const activeFilterCount =
+    p.kinds.length + (p.trustStatus ? 1 : 0) + (p.fields.length < 4 ? 1 : 0) + (p.pieces ? 1 : 0);
   const moreBtn = mk(
     doc,
     'button',
@@ -267,6 +295,18 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
       fieldGroup.appendChild(pill);
     }
 
+    const forced = picksPieces(p.kinds);
+    const piecesOn = forced || p.pieces;
+    const piecesBtn = mk(doc, 'button', `tk-filter-pill${piecesOn ? ' active' : ''}`, 'Pieces');
+    piecesBtn.type = 'button';
+    piecesBtn.disabled = forced;
+    piecesBtn.title = forced
+      ? 'On, because you picked a type that goes inside notes'
+      : 'Also list the matching photos, drawings and other pieces inside each note';
+    piecesBtn.setAttribute('aria-pressed', piecesOn ? 'true' : 'false');
+    piecesBtn.onclick = () => callbacks.onChangeParams?.({ ...p, pieces: !p.pieces });
+    fieldGroup.appendChild(piecesBtn);
+
     const trustSel = mk(doc, 'select', 'tk-stage2-select');
     trustSel.setAttribute('aria-label', 'Trust status filter');
     for (const [val, lbl] of [
@@ -289,19 +329,7 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
   }
 
   if (evaluation?.active && evaluation.matches.length > 0) {
-    const hits = mk(doc, 'div', 'tk-search-hits');
-    for (const m of evaluation.matches.slice(0, 8)) {
-      const hitBtn = mk(
-        doc,
-        'button',
-        'tk-search-hit-chip',
-        `${m.node.title || m.node.id} (${[m.node.kind, callbacks.tellApart?.(m.node)].filter(Boolean).join(', ')})`,
-      );
-      hitBtn.type = 'button';
-      hitBtn.onclick = () => callbacks.onJumpToNode?.(m.node.id);
-      hits.appendChild(hitBtn);
-    }
-    wrap.appendChild(hits);
+    wrap.appendChild(renderHits(doc, evaluation.matches, callbacks));
   }
 }
 

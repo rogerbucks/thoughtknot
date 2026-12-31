@@ -85,6 +85,7 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
           collection: args.collection || null,
           goalId: args.goalId || null,
           limit: args.limit || 20,
+          pieces: args.pieces === true,
         });
     return okRes(id, formatSearchText(query, results), { zone: ZONE, count: results.length, results });
   }

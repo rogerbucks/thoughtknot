@@ -34,7 +34,8 @@ export const THOUGHTKNOT_TOOLS = [
   {
     name: 'thoughtknot_search',
     title: 'Search ThoughtKnot Research',
-    description: 'Full-text search across Tier 2 research notes, links, OCR text, and goals.',
+    description:
+      'Full-text search across Tier 2 research notes, links, OCR text, and goals. A photo, drawing, label or group inside one note is found through that note, which names it in found_inside.',
     inputSchema: {
       type: 'object',
       required: ['query'],
@@ -43,6 +44,7 @@ export const THOUGHTKNOT_TOOLS = [
         collection: { type: 'string' },
         goalId: { type: 'string' },
         limit: { type: 'integer', minimum: 1, maximum: 50 },
+        pieces: { type: 'boolean', description: 'Also list the matching pieces inside each note, after it.' },
       },
     },
   },

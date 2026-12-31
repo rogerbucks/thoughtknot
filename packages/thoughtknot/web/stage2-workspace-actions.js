@@ -17,7 +17,7 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from './timeline-engine.js';
 import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
-import { canTakeItems, isGroup, tellApartIfNeeded } from './note-screen-used.js';
+import { canTakeItems, isGroup, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.ui.groupingsHost) {
@@ -108,6 +108,8 @@ export function renderFocusSection(ctx) {
 
   const searchEval = evaluateClientSearch({
     nodes: local.nodes,
+    placements: local.placements,
+    edges: local.edges,
     params: local.searchParams || { q: local.searchQuery || '' },
     focusEvaluation: scoped.evaluation,
     groupingMemberIds,
@@ -124,11 +126,15 @@ export function renderFocusSection(ctx) {
         local.searchQuery = local.searchParams.q;
         renderStage();
       },
-      onJumpToNode: (id) => {
-        local.selectedNodeId = id;
+      // A piece is shown in the note it was found through. A drawing has no box of its own, so its note opens.
+      onJumpToNode: (id, holderId = null) => {
+        if (holderId && holderId !== local.activeContainerId) ctx.openNote(holderId);
+        const isDrawing = holderId && local.nodes.find((n) => n.id === id)?.kind === 'ink';
+        if (!isDrawing) local.selectedNodeId = id;
+        if (holderId && !isDrawing) Object.assign(local, { bringIntoView: id, returnTop: null });
         renderStage();
       },
-      tellApart: (node) => tellApartIfNeeded(local, node),
+      tellApart: (node) => tellApartIfNeeded(local, node) || whereItIs(local, node.id),
     },
   });
 

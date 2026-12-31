@@ -311,6 +311,7 @@ export function runScopedSearch(store, zone, query, args, scope) {
     limit: Math.min(Math.max(limit * 3, 50), 100),
     allowedCollections: scope.collectionList,
     allowedTopics: effectiveTopicList(scope, store),
+    pieces: args.pieces === true,
   });
   return raw
     .map((r) => sanitizeSearchHit(r, scope, store))

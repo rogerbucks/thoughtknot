@@ -335,6 +335,11 @@ export function sanitizeSearchHit(hit, scope, store = null) {
     status: String(hit.status || 'not checked'),
     snippet: cleanSnippet,
     rank: hit.rank,
+    // The search has already left out what this scope can't see.
+    ...(hit.found_inside
+      ? { found_inside: hit.found_inside, found_count: hit.found_count, only_inside: hit.only_inside }
+      : {}),
+    ...(hit.in_notes ? { in_notes: hit.in_notes } : {}),
   };
 }
 
