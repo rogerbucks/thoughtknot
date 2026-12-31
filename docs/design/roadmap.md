@@ -13,8 +13,8 @@ date or a ship elsewhere differs, this page wins.
 - Every ship reaches 🟠 TEST first, with made-up notes. The dates below are for TEST, 6 PM Brisbane time.
 - 🟢 PROD comes later, and only when Roger says so. See [SHIPPING.md](../agents/SHIPPING.md).
 - A ship leaves on time. What is late or unfinished goes into the next one.
-- **Coding does not wait for Roger to approve a mock-up.** He reviews each ship in TEST, and what he wants changed goes into
-  the next one. A mock-up is an optional preview. His OK is still needed before PROD, and before anything that can't be undone.
+- **Coding does not wait for Roger to approve a mock-up.** Roger reviews each ship in TEST, and what needs to change goes into
+  the next one. A mock-up is an optional preview. Roger's OK is still needed before PROD, and before anything that can't be undone.
 
 ```text
 Thu 31 Dec   1  Tables and maps            in TEST
@@ -26,7 +26,7 @@ Tue 5 Jan    6  Movement, help, offline, reminders
 Wed 6 Jan    7  Languages and finishing touches
 Thu 7 Jan    8  Reliability
 Fri 8 Jan    9  Data
-Sat 9 Jan   10  Vaults
+Sat 9 Jan   10  Workspaces
 ```
 
 | Ship | Holds |
@@ -40,7 +40,7 @@ Sat 9 Jan   10  Vaults
 | 7 | Right-to-left menus (#3471), the first languages (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
 | 8 | Reliability: checks on a Mac and in Safari's engine (#3535), a health check after an install that goes back a version if it fails (#3536), a practice restore on a copy (#3537), speed limits (#3538) |
 | 9 | Data (#3542): a container or a note holds tables and the links between them. Other notes use the set as a data source, or show it in their text. Every table, column and row that is added or removed is in History |
-| 10 | Vaults (#3553): several separate vaults for different purposes, each with research notes, private notes or both, and its own workflow. The name may still change |
+| 10 | Workspaces (#3553): separate, walled-off groups for different purposes, each with research notes, private notes or both, and its own workflow. Screens call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) |
 
 ## Later
 
