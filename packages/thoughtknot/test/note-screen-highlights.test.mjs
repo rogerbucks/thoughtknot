@@ -154,6 +154,25 @@ test('one that lost its words is never drawn in a wrong place, and is put back b
   assert.equal(fx.byKey('marks-lost'), undefined);
 });
 
+test('one on words that are not drawn as such, as in a table, can still be removed', async (t) => {
+  const fx = await open(t);
+  await select(fx, 'soil');
+  await fx.press('hl-make');
+  await fx.press('hl-close');
+  const { renderMarkdown } = globalThis.window.__TK_MARKDOWN__;
+  globalThis.window.__TK_MARKDOWN__ = {
+    renderMarkdown: (words, how) => renderMarkdown(words, { ...how, onText: () => {} }),
+  };
+  await fx.ws.load();
+  assert.deepEqual(shown(fx), []);
+  await fx.press('note-marks');
+  await fx.click(fx.all().find((el) => el.dataset.k?.startsWith('mark-') && el.classList.contains('tk-nm-row')));
+  assert.ok(buttons(fx).includes('hl-remove') && !buttons(fx).includes('hl-size'));
+  await fx.press('hl-remove');
+  const { marks } = await fx.api('/api/core/research/marks');
+  assert.deepEqual([marks, buttons(fx)], [[], []]);
+});
+
 test('opening another note lets go of the highlight', async (t) => {
   const fx = await open(t);
   await select(fx, 'soil');

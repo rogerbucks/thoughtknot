@@ -286,6 +286,22 @@ test('one that was taken off is saved at once, and can come back', async (t) => 
   assert.deepEqual(await stored(fx), ['pink soil']);
 });
 
+test('one taken off while it is being saved does not stay behind', async (t) => {
+  const fx = await open(t, []);
+  chooseIn(fx, 'new');
+  await fx.click(fx.byKey('mark-highlight'));
+  fx.after = (method) => {
+    if (method !== 'POST') return;
+    fx.after = null;
+    chooseIn(fx, 'new');
+    keyIn(fx, 'h', { shiftKey: true });
+  };
+  await wait(950);
+  assert.deepEqual(behind(fx), []);
+  await done(fx);
+  assert.deepEqual(await stored(fx), []);
+});
+
 test('when the answer to a save gets lost, nothing is doubled or forgotten', async (t) => {
   const fx = await open(t);
   over(fx, 'Turn', 'Dig');

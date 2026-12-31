@@ -33,7 +33,8 @@ export function takeMarks(ctx, edit, all, text) {
   for (const one of all) {
     const { id, place, seen, words, color } = one;
     const at = placeName(place);
-    const isKnown = kept.has(id) || here.has(id);
+    // One that was taken off while it was on its way is known too, or it would stay there.
+    const isKnown = kept.has(id) || here.has(id) || sent.has(id);
     const isOurs = sent.get(id) === at && (here.get(id)?.color ?? color) === color;
     const isSame = kept.get(id)?.seen === seen || isOurs;
     if (isKnown && !isSame && place && place.part !== key) {
