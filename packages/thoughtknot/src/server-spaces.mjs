@@ -4,11 +4,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
+import { wirePrivateSqliteLifecycle } from './private-lifecycle.mjs';
 import { Refusal } from './schema.mjs';
-import { isSpaceCode } from './space-files.mjs';
+import { CODE_KEY, isSpaceCode, needsRepair, spacePaths } from './space-files.mjs';
 import { findSpace, listPath, requireSpaceList, settleSpaceStates } from './space-list.mjs';
 import { holdSpace } from './space-locks.mjs';
-import { adoptFirstSpace, clearHalfMadeSpaces, openSpace } from './spaces.mjs';
+import { adoptFirstSpace, clearHalfMadeSpaces, openSpace, writeCode } from './spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 
@@ -22,21 +23,28 @@ export const SPACE_ROUTE =
 
 /** What works in a new workspace so far. Private notes, files, watchers and backup follow in later steps. */
 const NEW_SPACE_ROUTE =
-  /^\/api\/(?:status$|events$|core\/research\/|zones\/research\/(?:search|rebuild-index|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
+  /^\/api\/(?:status$|events$|core\/research\/|zones\/research\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
+
+/** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
+const NEW_SPACE_PRIVATE_ROUTE =
+  /^\/api\/(?:core\/private\/|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|lock)$)/;
 
 const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${word}`));
 export const NEW_SPACE_TOOLS = tools(
-  'app_delete app_language app_restore app_save app_snapshot cite_reference compose_page core_query core_request get get_derived ' +
+  'app_delete app_language app_restore app_save app_snapshot capture_reference cite_reference compose_page core_query core_request get get_derived ' +
     'link list list_action list_types make_table propose_container propose_note propose_page propose_placements ' +
     'propose_record search workback_plan workback_propose_steps',
 ).add('open_thoughtknot');
 /** These use the first workspace's mail, files or backups, or belong to the whole app. */
 export const NOT_IN_NEW_SPACES = tools(
-  'backup_now backup_status capture_reference change_fastmail_key draft_mission intake_run list_watchers ' +
+  'backup_now backup_status change_fastmail_key draft_mission intake_run list_watchers ' +
     'problem propose_connector run_watcher save_watcher search_lists test_connection',
 );
 
 const noSpace = () => new Refusal('not_found', 'There is no workspace at this address.');
+
+/** The two pages, and the other ways to write their addresses. */
+const PAGES = Object.freeze({ '/': '/', '/index.html': '/', '/app': '/app', '/app/': '/app' });
 
 /**
  * Takes /s/CODE off the address and returns the code, or null when there is none. A page without a code is the first
@@ -45,7 +53,8 @@ const noSpace = () => new Refusal('not_found', 'There is no workspace at this ad
 export function readSpaceAddress(spaces, { method, url, res }) {
   const found = /^\/s\/([^/]*)(\/.*)?$/.exec(url.pathname);
   if (found) url.pathname = found[2] ?? '/';
-  const isPage = url.pathname === '/app' || url.pathname === '/';
+  const isPage = Object.hasOwn(PAGES, url.pathname);
+  if (isPage) url.pathname = PAGES[url.pathname];
   if (found) {
     if (!isPage && !url.pathname.startsWith('/api/')) throw new Refusal('not_found', 'Not found.');
     return { code: found[1] };
@@ -89,9 +98,15 @@ const HIDDEN_SETTINGS = Object.freeze({
   watcherAllowedEmails: [],
 });
 /** The app's settings without the mail, alerts and old database of the first workspace. None is set means none. */
-function settingsForNew(appSettings) {
+export function settingsForNew(appSettings) {
+  // A save from here would write those blanks over the first workspace's settings.
+  const refuse = () => {
+    throw new Refusal('unavailable', 'Settings are changed in the first workspace.');
+  };
   return Object.assign(Object.create(appSettings), {
     getSettings: () => ({ ...appSettings.getSettings(), ...HIDDEN_SETTINGS }),
+    updateSettings: refuse,
+    applyUpdate: refuse,
     getSecret: (name) => (name === 'omlxApiKey' ? appSettings.getSecret(name) : ''),
     listSecretStatus() {
       const all = appSettings.listSecretStatus();
@@ -100,12 +115,40 @@ function settingsForNew(appSettings) {
   });
 }
 
+/**
+ * Private notes are open in one workspace at a time (`lockOthers`). Their database is only made together with their key,
+ * and has the workspace's code in it like the research one.
+ */
+function wirePrivate(space, store, coordinator, lockOthers) {
+  const dbPath = spacePaths(space.root).private;
+  let isThere = false;
+  wirePrivateSqliteLifecycle(store, coordinator, {
+    onOpening({ isNew }) {
+      isThere = fs.existsSync(dbPath);
+      if (!isThere && !isNew) throw needsRepair('private', 'The private notes of this workspace are missing.');
+      lockOthers(store);
+    },
+    onOpened() {
+      const { privateDb } = coordinator;
+      const code = privateDb.meta()[CODE_KEY];
+      if (code === space.code) return;
+      const isEmpty = !privateDb.db.prepare('SELECT 1 FROM nodes LIMIT 1').get();
+      if (code || (isThere && !isEmpty)) {
+        throw needsRepair('private', 'These are the private notes of another workspace.');
+      }
+      writeCode(privateDb, space.code);
+    },
+  });
+}
+
 /** Everything that one new workspace needs, made from its open database. `close` throws all of it away. */
-function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs }) {
+function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers }) {
   // The database is open already and was checked, so no key is handed on.
   const keyProvider = { openDb: () => space.db };
   const coordinator = new StudioSqliteCoordinator({ vaultRoot: space.root, keyProvider });
-  const store = new SqliteVaultStore(space.root, { coordinator, disablePrivate: true });
+  const hasPrivate = space.entry.holds.includes('private');
+  const store = new SqliteVaultStore(space.root, { coordinator, autoLockMs, disablePrivate: !hasPrivate });
+  if (hasPrivate) wirePrivate(space, store, coordinator, lockOthers);
   const getSetupStatus = () => ({ needsSetup: false, issues: [] });
   const pageBase = `/s/${space.code}`;
   const shared = { pageBase, problems, omlx, settingsStore: settingsForNew(appSettings), fetchImpl };
@@ -142,6 +185,7 @@ function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs })
       endAll(sseClients);
       unsubscribe();
       coordinator.stopDataVersionPolling();
+      store.lockPrivate();
       rpc.close();
       store.close();
       space.close();
@@ -154,7 +198,7 @@ export class SpaceBundles {
   constructor({ app, first, shared, closeAfterMs = CLOSE_AFTER_MS, lookEveryMs = LOOK_EVERY_MS }) {
     this.app = app;
     this.first = first;
-    this.shared = shared;
+    this.shared = { ...shared, lockOthers: (store) => this.lockOthers(store) };
     this.closeAfterMs = closeAfterMs;
     this.open = new Map();
     this._seen = null;
@@ -188,12 +232,14 @@ export class SpaceBundles {
   list() {
     const stat = fs.statSync(listPath(this.app.configDir), { bigint: true, throwIfNoEntry: false });
     const mark = stat && `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
-    if (!mark || this._seen?.mark !== mark) {
+    // What is wrong may be put right without a change of the file, such as an app key that is back.
+    const isStale = this._seen?.err && Date.now() - this._seen.at >= START_AGAIN_MS;
+    if (!mark || isStale || this._seen?.mark !== mark) {
       try {
         this._seen = { mark, list: requireSpaceList(this.app) };
       } catch (err) {
         // A Keychain that was locked can be open the next time, with the same file.
-        this._seen = { mark: err.code === 'needs_repair' ? mark : null, err };
+        this._seen = { mark: err.code === 'needs_repair' ? mark : null, err, at: Date.now() };
       }
     }
     if (this._seen.err) throw this._seen.err;
@@ -206,7 +252,7 @@ export class SpaceBundles {
     if (!isSpaceCode(code)) throw noSpace();
     const entry = findSpace(this.list(), code);
     if (entry.state !== 'ready') throw new Refusal('unavailable', "This workspace can't be opened now.");
-    if (entry.first) return fn(this.first);
+    if (entry.first) return fn(this.first, entry);
     let bundle = this.open.get(code);
     if (bundle && bundle.restores !== entry.restores) {
       this._drop(code, bundle);
@@ -224,7 +270,7 @@ export class SpaceBundles {
     }
     bundle.running += 1;
     try {
-      return await fn(bundle.parts);
+      return await fn(bundle.parts, entry);
     } finally {
       bundle.running -= 1;
       bundle.usedAt = Date.now();
@@ -232,10 +278,18 @@ export class SpaceBundles {
     }
   }
 
+  /** Locks the private notes of every workspace but the one with this store. */
+  lockOthers(store) {
+    for (const { store: other } of [this.first, ...[...this.open.values()].map((bundle) => bundle.parts)]) {
+      if (other !== store && other.keyRing?.isUnlocked()) other.lockPrivate();
+    }
+  }
+
   /** Nobody new gets this bundle. A request that is running finishes first. */
   _drop(code, bundle) {
     this.open.delete(code);
     bundle.leaving = true;
+    bundle.parts.store.lockPrivate();
     endAll(bundle.parts.sseClients);
     if (bundle.running === 0) bundle.close();
   }
@@ -254,7 +308,8 @@ export class SpaceBundles {
     }
     for (const [code, bundle] of this.open) {
       const entry = list?.spaces.find((s) => s.code === code);
-      const isIdle = bundle.running === 0 && bundle.parts.sseClients.size === 0;
+      const { sseClients, store } = bundle.parts;
+      const isIdle = bundle.running === 0 && sseClients.size === 0 && !store.keyRing?.isUnlocked();
       const isOld = isIdle && Date.now() - bundle.usedAt >= this.closeAfterMs;
       if (isOld || entry?.state !== 'ready' || entry.restores !== bundle.restores) this._drop(code, bundle);
     }
@@ -284,9 +339,11 @@ export async function routeInSpace(ctx, space, route) {
   }
   const { code } = space;
   if (pathname !== '/api/status' && !SPACE_ROUTE.test(pathname)) throw new Refusal('not_found', 'Unknown API route.');
-  return spaces.run(code, (parts) => {
+  return spaces.run(code, (parts, entry) => {
     const isFirst = code === spaces.firstCode;
-    if (!isFirst && !NEW_SPACE_ROUTE.test(pathname)) {
+    const isBuilt =
+      NEW_SPACE_ROUTE.test(pathname) || (entry.holds.includes('private') && NEW_SPACE_PRIVATE_ROUTE.test(pathname));
+    if (!isFirst && !isBuilt) {
       throw new Refusal('unavailable', 'This does not work in a new workspace yet.');
     }
     return route({

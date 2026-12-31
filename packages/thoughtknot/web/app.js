@@ -344,6 +344,7 @@ async function refreshStatus() {
     el.appVersionBadge.title = tip.join(' · ');
     el.appVersionBadge.hidden = false;
   }
+  el.btnVaultLock.hidden = state.privateStatus.isOff === true;
   el.btnVaultLock.textContent = state.privateStatus.unlocked
     ? 'Lock Private Now'
     : state.privateStatus.initialised || state.privateStatus.keyMissing
@@ -394,9 +395,12 @@ async function loadZone() {
     state.boardels = [];
     renderAll();
     const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Initialise Private';
-    const msg = state.privateStatus.initialised
-      ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
-      : state.privateStatus.keyMissing || `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
+    const msg = state.privateStatus.isOff
+      ? 'This workspace has no private notes.'
+      : state.privateStatus.initialised
+        ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
+        : state.privateStatus.keyMissing ||
+          `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
     setStatus(msg);
     return;
   }

@@ -127,6 +127,18 @@ test('what deletes is never first, and never under what was used lately', () => 
   assert.deepEqual(shown, ['Used lately: plan', 'Item: edit', 'Go to: go', 'Put away: del']);
 });
 
+test('the first workspace starts with what was kept before there were more, and another does not', (t) => {
+  const old = JSON.stringify({ recent: ['a'], counts: { a: 1 } });
+  const storage = { getItem: (key) => (key === 'tk-studio:palette' ? old : null), setItem() {} };
+  let isFirst = false;
+  globalThis.__TK_SPACE__ = { key: (name) => `${name}@abc`, isFirst: () => isFirst };
+  t.after(() => delete globalThis.__TK_SPACE__);
+  assert.deepEqual(createMemory(storage).read().recent, []);
+  const memory = createMemory(storage);
+  isFirst = true;
+  assert.deepEqual(memory.read().recent, ['a'], 'known only after the page has asked');
+});
+
 test('only the ids of actions are kept, and a broken or closed store does no harm', () => {
   const kept = new Map();
   const storage = { getItem: (key) => kept.get(key), setItem: (key, value) => kept.set(key, value) };
