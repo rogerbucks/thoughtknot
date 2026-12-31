@@ -19,8 +19,8 @@ const say = wordsFor('keeping', {
 
 const KEEP_EVERY_MS = 250;
 const zoneOf = (base) => base.split('/').at(-1);
-/** The vault in a key that starts with its address, as those of fields do. */
-const zoneIn = (key) => /^\/api\/core\/([^/]+)\//.exec(key)?.[1] ?? null;
+/** The vault in a key, which starts with its address. Another one may be open by the time that a save fails. */
+const zoneIn = (key) => key.split('/')[3];
 
 /** What is needed to go on with these words another time, as plain data. */
 function snapshot({ id, key, node, saved, first, step, box, marks, kept, sent, removed }) {
@@ -43,20 +43,19 @@ class KeptDrafts extends Map {
     super.set(key, value);
   }
 
-  /** `zone` is the vault it was typed in, for a key that does not say so. Another one may be open by now. */
-  set(key, value, zone = zoneIn(key) ?? this.ctx?.getZone()) {
+  set(key, value) {
     super.set(key, value);
     if (!this.ctx) return this;
     const id = `${this.kind}/${key}`;
-    void this.ctx.keep(zone, id, { kind: this.kind, key, value });
+    void this.ctx.keep(zoneIn(key), id, { kind: this.kind, key, value });
     this.ofBox?.(id, value);
     return this;
   }
 
-  delete(key, zone = zoneIn(key) ?? this.ctx?.getZone()) {
+  delete(key) {
     if (!super.delete(key)) return false;
     const id = `${this.kind}/${key}`;
-    void this.ctx.kept.drop(zone, id);
+    void this.ctx.kept.drop(zoneIn(key), id);
     if (this.ofBox) this.ctx.saving.saved(id);
     return true;
   }

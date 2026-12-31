@@ -106,12 +106,16 @@ function toast(ctx, message) {
   showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, onUndo: undoThis(ctx), durationMs: 10_000 });
 }
 
+/** Private and research are separate here too, so words from one are never shown as the other's. */
+const draftOf = (ctx, key) => `${ctx.coreBase()}/${key}`;
+
 /** The box for new words. What was typed in it is still there after the panel was closed by accident. */
 function writeBox(ctx, { key, label, words = '', isFirst = false, extra = [], send, cancel = null }) {
   const { doc, local } = ctx;
+  const kept = draftOf(ctx, key);
   const form = mk(doc, 'form', 'tk-say');
   const box = mk(doc, 'textarea', 'tk-nm-input');
-  Object.assign(box, { value: local.drafts.get(key) ?? words, placeholder: label, rows: 2, maxLength: MAX_LETTERS });
+  Object.assign(box, { value: local.drafts.get(kept) ?? words, placeholder: label, rows: 2, maxLength: MAX_LETTERS });
   box.setAttribute('aria-label', label);
   box.setAttribute('dir', 'auto');
   box.dataset.k = `say-${key}`;
@@ -122,14 +126,13 @@ function writeBox(ctx, { key, label, words = '', isFirst = false, extra = [], se
     if (go.disabled) return;
     go.disabled = true;
     const draft = box.value;
-    const zone = ctx.getZone();
-    local.drafts.delete(key, zone);
+    local.drafts.delete(kept);
     if (await send(draft.trim())) return;
-    local.drafts.set(key, draft, zone);
+    local.drafts.set(kept, draft);
     fill(ctx);
   };
   box.addEventListener('input', () => {
-    local.drafts.set(key, box.value);
+    local.drafts.set(kept, box.value);
     sync();
   });
   box.addEventListener('keydown', (ev) => {
@@ -233,7 +236,7 @@ function remark(ctx, one) {
     };
     const cancel = () => {
       at.changing = null;
-      local.drafts.delete(`change-${one.id}`);
+      local.drafts.delete(draftOf(ctx, `change-${one.id}`));
       fill(ctx);
     };
     const props = { key: `change-${one.id}`, label: say('change'), words: one.body, isFirst: true, send, cancel };

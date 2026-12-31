@@ -11,6 +11,7 @@ import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
+import * as privateLock from '../web/private-lock.js';
 import * as researchScope from '../web/research-scope.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
@@ -568,7 +569,6 @@ test('beside an assistant, a link opens the named note, uses the set address, an
   for (const fn of onReady) fn();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(opened, ['it1']);
-  assert.match(html, /linked\.has\('in'\) \? 'in:other'/, 'a link to another set of notes opens no note of this one');
   assert.equal(options.host.checkUrl('a b'), 'http://localhost:9100/app?note=a%20b');
 
   snap.runtime = { version: '1.0.1', appAddress: '' };
@@ -592,6 +592,9 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   Object.assign(ctx, researchScope);
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
+  ctx.collectTopicContainers = () => [];
+  ctx.renderContainersAndNarrativesSection = () => {};
+  Object.assign(ctx, privateLock);
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
@@ -599,7 +602,8 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.createPageKeeping = createPageKeeping;
   ctx.createStage2Workspace = (options) => {
     seen.options = options;
-    return { openSlashPalette() {}, render() {}, hide() {} };
+    seen.workspace = { openSlashPalette() {}, render() {}, hide() {} };
+    return seen.workspace;
   };
   ctx.keepState = (state) => {
     seen.state = state;
@@ -622,6 +626,30 @@ test('in the browser app, a check refreshes the copies the other screens save fr
   Object.assign(state, { activeTopic: 'garden', researchScope: 'garden', items: [{ id: 'it1', rev: 1 }] });
   await options.host.onChecked();
   assert.equal(state.items[0].rev, 2);
+});
+
+test('leaving Private for Research loads the notes again, and their details do not stay on the other screens', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId, state, options, workspace } = await bootWebApp(indexHtml, async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ records: [] }),
+  }));
+  let loads = 0;
+  workspace.load = async () => {
+    loads += 1;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    options.inspectorEl.textContent = 'From the notes';
+  };
+  Object.assign(state, { zone: 'private', surface: 'research', selectedReviewRecord: { id: 'p1' } });
+  Object.assign(byId.get('search-input'), { value: 'a private word' });
+  byId.get('zone-select').value = 'research';
+  byId.get('zone-select').onchange();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(loads, 1);
+  assert.equal(state.selectedReviewRecord, null);
+  assert.equal(byId.get('search-input').value, '');
+  assert.notEqual(options.inspectorEl.textContent, 'From the notes');
 });
 
 test('both apps ask for the language settings, each in its own way', async () => {

@@ -109,6 +109,15 @@ test('cells pasted from a spreadsheet are one step of Undo, and say what did not
   assert.equal(fx.props('gate').Cost, 420.5);
 });
 
+test('a pasted column with a date the other way round leaves out the ones that could be either', async (t) => {
+  const fx = await open(t);
+  fx.cell('gate', 'Due').focus();
+  await fx.paste(fx.cell('gate', 'Due'), '3/4/2027\r\n5/13/2027\r\n');
+  assert.equal(fx.props('gate').Due, '2027-02-01');
+  assert.equal(fx.props('seeds').Due, '2027-05-13');
+  assert.match(fx.said(), /“5\/13\/2027” is not in your date order, so dates such as “3\/4\/2027” were left out/);
+});
+
 test('copied text is read as rows and cells', () => {
   assert.deepEqual(readCells('a\tb\nc\t\n'), [
     ['a', 'b'],

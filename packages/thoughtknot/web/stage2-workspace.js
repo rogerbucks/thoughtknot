@@ -19,6 +19,7 @@ import {
 } from './stage2-fallback.js';
 import { buildScopedMaps, sayIfNotOpen, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
 import { ALL_AREAS } from './research-scope.js';
+import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
@@ -372,6 +373,7 @@ export function createStage2Workspace({
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
     api: ctx.api,
+    unsavedIn: (base) => unsavedIn(local, base),
     getRootNodeId: () => local.rootNodeId,
     getActiveContainerId: () => local.activeContainerId,
     getNodes: () => local.nodes,

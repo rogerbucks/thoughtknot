@@ -161,3 +161,36 @@
     flex: 1;
   }
 }
+
+/* The first drawing, over the one that was tidied. */
+.tk-ink-now .tk-ink-ghost {
+  stroke-dasharray: 5 4;
+  color: var(--tk-brand);
+}
+
+/* The words that explain them are for a wider screen. Here the drawing needs the room. */
+@container note-screen (max-width: 700px) {
+  .tk-tidy-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7em, 1fr));
+    gap: 4px;
+    padding: 0 4px;
+  }
+
+  .tk-note-screen .tk-tidy-options .tk-nm-row {
+    justify-content: center;
+    border: 1px solid var(--tk-border);
+  }
+
+  .tk-tidy-options .tk-nm-hint,
+  .tk-tidy-options .tk-i {
+    display: none;
+  }
+}
+
+/* Over the full view it leaves room to see the drawing. */
+@container note-screen (max-width: 700px) {
+  .has-ink-full .tk-nm-ink {
+    max-height: 56% !important;
+  }
+}

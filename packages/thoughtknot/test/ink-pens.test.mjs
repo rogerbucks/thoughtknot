@@ -2,6 +2,7 @@
 // The pen of a line: kept with its drawing, chosen on the note screen, and changed afterwards (#3337, #3495).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { renderInkOverlay } from '../web/ink-anywhere.js';
 import { givePens, penOf, withPens } from '../web/ink-pens.js';
 import { colourOf } from '../web/ink-style.js';
 import { commonLook, isFaint } from '../web/note-pens.js';
@@ -72,7 +73,7 @@ test('parts of a line keep its pen, one part can get another, and Undo gives all
   const parts = [[[0, 0], [0.25, 0]], [[0.75, 0], [1, 0]]]; // prettier-ignore
   await fx.change(0, { parts });
   assert.deepEqual(await fx.pens(), [CHALK, CHALK, {}, {}]);
-  await fx.change(1, { pen: {} });
+  await fx.change(1, { pen: null });
   assert.deepEqual(await fx.pens(), [CHALK, {}, {}, {}], 'only that part');
   await fx.change(0, { parts: [] });
   assert.deepEqual(await fx.pens(), [{}, {}, {}]);
@@ -208,4 +209,63 @@ test('only Stop selects what was drawn last. A search that ends the drawing keep
     await rest(150);
     assert.equal(Boolean(fx.byKey('ink-delete')), picked, end);
   }
+});
+
+test('As I draw starts on Free, is kept with the pen, and changes the line that is stored', async (t) => {
+  const fx = await open(t, [line(0)]);
+  await fx.press('pen');
+  await fx.press('pen-look');
+  assert.equal(fx.byKey('pen-way-free').getAttribute('aria-pressed'), 'true');
+  await fx.press('pen-way-straight');
+  const { inkController: pen, local } = fx.ws.inner();
+  const gate = fx.all().find((el) => el.dataset.nodeId === 'gate');
+  const drawn = [[20, 25], [40, 45], [60, 22], [100, 26]]; // prettier-ignore
+  pen.beginStroke({ targetEl: gate, fallbackContainerId: 'jobs', openSpace: 'container', x: 20, y: 25 });
+  for (const at of drawn.slice(1)) pen.appendPoint(...at);
+  const { strokes } = pen.endStroke();
+  await local.ink.newest;
+  const heights = (path) => new Set(path.map(([, y]) => y)).size;
+  assert.deepEqual([heights(strokes[0].path_json), heights(strokes[0].first_path)], [1, 4]);
+  assert.equal(createPens({ getItem: () => '{"list":[{"id":"a","color":"#111111","width":3,"way":"odd"}]}' }).now().way, 'free'); // prettier-ignore
+});
+
+test('two devices that each change another setting both count, and a line that comes back has its own pen', async (t) => {
+  const fx = await open(t, [line(0, { pen: CHALK }), line(0.5, { pen: CHALK }), line(0.6)]);
+  const [{ stroke_id: id, rev }] = await fx.lines();
+  for (const pen of [{ tip: 'brush' }, { dash: 'dash' }]) {
+    await fx.post('/ink/change', { drawing: fx.drawing, lines: [{ id, rev, pen }] });
+  }
+  assert.deepEqual((await fx.pens())[0], { ...CHALK, tip: 'brush', dash: 'dash' });
+  const other = await open(t, [line(0, { pen: CHALK }), line(0.5, { pen: CHALK }), line(0.6)]);
+  const [{ stroke_id: gone }] = await other.lines();
+  await other.change(0, { parts: [] });
+  await other.change(0, { pen: null });
+  assert.deepEqual(penOf(other.props(), gone), CHALK);
+  assert.deepEqual(await other.pens(), [{}, {}]);
+});
+
+test('over a whole page the look waits for a size, and is drawn again after another one', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const { ui, ...ctx } = fx.ws.inner();
+  const svg = fx.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = [[0.1, 0.1], [0.5, 0.4], [0.9, 0.1]]; // prettier-ignore
+  const stroke = { path_json: path, color: '#111111', width: 4, pen: { grain: 'chalk' } };
+  const looks = (width, height) => {
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width, height });
+    renderInkOverlay({ doc: fx.doc, svgEl: svg, visibleStrokes: [{ stroke }] });
+    return svg.querySelectorAll('.tk-ink-look').length;
+  };
+  assert.deepEqual([looks(0, 0), looks(400, 300)], [0, 1]);
+  let drawn = 0;
+  const inner = fx.ws.inner();
+  Object.assign(inner, { renderStage: () => (drawn += 1) });
+  const was = ui.inkSvg;
+  ui.inkSvg = fx.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ctx.lookAgain();
+  ui.inkSvg = svg;
+  ctx.lookAgain();
+  ctx.lookAgain();
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  assert.equal(drawn, 1, 'once, when the size rests, and never without a look');
+  ui.inkSvg = was;
 });

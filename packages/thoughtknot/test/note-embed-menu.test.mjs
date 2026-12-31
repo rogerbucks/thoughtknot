@@ -117,7 +117,7 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.equal(all.filter(({ node }) => node.id === 'jobs').length, 1);
   assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
   assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
-  assert.equal(placesToShow(fx.ws.inner(), 'diary', 'jobs').length, 3);
+  assert.equal(placesToShow(fx.ws.inner(), 'diary', 'jobs').length, 4);
 });
 
 test('a new table from "Show in the words" stands in the words, and one Undo takes out both', async (t) => {

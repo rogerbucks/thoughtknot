@@ -221,12 +221,12 @@ test('a save that fails after another vault was opened keeps the words in the va
   ctx.titleIsNotSaved('n', 'Old', 'New', 'Failed to fetch', 'private');
   ctx.local.fieldDrafts.set('/api/core/private/n/f', { text: '4' });
   ctx.local.fieldDrafts.delete('/api/core/private/n/f');
-  ctx.local.drafts.set('new-n', 'Hello', 'private');
+  ctx.local.drafts.set('/api/core/private/new-n', 'Hello');
   assert.deepEqual(kept, [
     ['private', 'title/n'],
     ['private', 'field//api/core/private/n/f'],
     ['drop', 'private', 'field//api/core/private/n/f'],
-    ['private', 'comment/new-n'],
+    ['private', 'comment//api/core/private/new-n'],
   ]);
 });
 
