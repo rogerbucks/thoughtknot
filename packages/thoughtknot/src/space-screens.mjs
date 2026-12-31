@@ -57,7 +57,10 @@ export function listForScreen({ app, list, openCodes = [], privateNames = [], ex
   try {
     const names = new Map([...readSpaceNames(list, appKey), ...privateNames]);
     const notes = readBackupNotes(app.configDir);
-    const asks = [...openAsks(app, list), ...(externalTokens ? openOldTokens(externalTokens, list) : [])];
+    const asks = [
+      ...openAsks(app, list, externalTokens),
+      ...(externalTokens ? openOldTokens(externalTokens, list) : []),
+    ];
     return {
       isOn: true,
       isKeySaved: isKeySaved(app, list),

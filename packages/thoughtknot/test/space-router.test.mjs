@@ -5,6 +5,7 @@ import { ONLY_FOR_THE_WINDOW } from '../src/ai-tool-jobs.mjs';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
 import { Refusal } from '../src/schema.mjs';
 import {
+  findConnection,
   openConnection,
   withJobs,
   withLevel,
@@ -20,17 +21,18 @@ const [FIRST, A, B] = ['firstfirst12', 'aaaaaaaaaaa1', 'bbbbbbbbbbb1'];
 const NAMES = { [FIRST]: 'My notes', [A]: 'Client A', [B]: 'Client B' };
 
 /** Three workspaces with made-up tools that say which workspace they are of, and keep what they were asked. */
-function door({ canLeaveOut = ['finance'] } = {}) {
+function door({ canLeaveOut = ['finance'], find, world: given } = {}) {
   const entry = (code) => ({
     ...{ code, first: code === FIRST, state: 'ready', holds: ['research'], jobs: {} },
     levels: ['trusted', 'secure', ...(code === FIRST ? ['untrusted'] : [])],
   });
-  const world = {
+  const world = given ?? {
     list: { connections: [openConnection(FIRST, { isOn: true })], spaces: [FIRST, A, B].map(entry) },
     ran: [],
     read: 0,
   };
   const handle = createSpaceRouter({
+    find,
     readList: () => {
       world.read += 1;
       if (world.fault) throw world.fault;
@@ -152,7 +154,7 @@ test('a change of access counts for the next message', async () => {
   assert.equal((await search()).isError, false);
   world.list = withLevelsOf(world.list, A, ['secure']);
   assert.equal((await search()).isError, true);
-  world.list = withLevelsOf(world.list, A, ['trusted'], { research: 'no' });
+  world.list = withSpaceGiven(withLevelsOf(world.list, A, ['trusted'], { research: 'no' }), id, A);
   assert.equal((await search()).isError, true);
   world.list = withLevelsOf(world.list, A, ['trusted'], {});
   assert.equal((await search()).isError, false);
@@ -175,6 +177,17 @@ test('what one with several workspaces saves is checked by the user first', asyn
   );
 });
 
+test('one that was started for only one of its workspaces is still checked first', async () => {
+  const world = door();
+  const { secret } = world.connect({}, A, B);
+  const find = (list, given) => {
+    const one = findConnection(list, given);
+    return one && { ...one, spaces: [A], hasOthers: true };
+  };
+  await door({ find, world }).call(secret, 'thoughtknot_propose_note_in', { ...NOTE, in: A });
+  assert.equal(world.ran.at(-1).isChecked, true);
+});
+
 test('each kind of work is checked, in a new workspace too', async () => {
   const world = door();
   const { id, secret } = world.connect({}, FIRST, A);
@@ -190,8 +203,10 @@ test('each kind of work is checked, in a new workspace too', async () => {
   assert.equal((await call('thoughtknot_propose_note', NOTE, A)).isError, false);
   assert.match((await call('thoughtknot_made_up', {})).text, /can't do that/);
 
-  world.list = withLevel(withSpaceTaken(world.list, id, A), id, 'untrusted');
-  const names = (await world.tools(secret)).map((tool) => tool.name);
+  world.list = withLevel(world.list, id, 'untrusted');
+  assert.deepEqual(await world.tools(secret), [], 'without topics of its own it would read everything');
+  const reader = world.connect({ kind: 'token', level: 'untrusted' }, FIRST);
+  const names = (await world.tools(reader.secret)).map((tool) => tool.name);
   assert.ok(names.includes('thoughtknot_search'));
   assert.ok(!names.includes('thoughtknot_app_save'));
   assert.ok(!names.includes('thoughtknot_run_watcher') && !names.includes('thoughtknot_make_table'));
@@ -229,7 +244,9 @@ test("the window's own tools need its pass, and work only where nothing changed"
   const isWindow = ({ window_pass: pass }) => pass === 'good';
   for (const name of ONLY_FOR_THE_WINDOW) {
     assert.equal((await world.call(null, name, { window_pass: 'bad' }, { isWindow })).isError, true, name);
-    assert.equal((await world.call(null, name, { window_pass: 'good' }, { isWindow })).isError, false, name);
+    const { text } = await world.call(null, name, { window_pass: 'good' }, { isWindow });
+    const isUpkeep = /test_connection|change_fastmail_key/.test(name);
+    assert.match(text, isUpkeep ? /needs the user's OK/ : /^from /, name);
   }
   const { secret } = world.connect({}, FIRST, A);
   world.ran.length = 0;
@@ -273,7 +290,8 @@ test('the pass of the window gives nothing that the user said no to', async () =
   const world = door();
   const { id } = world.list.connections[0];
   const click = (name, args) => world.call(null, name, { ...args, window_pass: 'x' }, { isWindow: () => true });
-  assert.equal((await click('thoughtknot_run_watcher')).isError, false, 'a click is the OK');
+  assert.match((await click('thoughtknot_run_watcher')).text, /needs the user's OK/, 'the assistant can have the pass');
+  assert.equal((await click('thoughtknot_backup_now')).isError, false, 'a backup changes nothing in the notes');
   assert.match((await click('thoughtknot_list', { collection: 'contracts' })).text, /needs the user's OK/);
   const note = { method: 'POST', path: '/nodes', body: { title: 'Look at the contracts' } };
   assert.equal((await click('thoughtknot_core_request', note)).isError, false, 'a word in a note is not finance');
@@ -281,12 +299,7 @@ test('the pass of the window gives nothing that the user said no to', async () =
   await click('thoughtknot_app_snapshot');
   assert.deepEqual(world.ran.at(-1).how.leaveOut, ['finance']);
   world.list = withJobs(world.list, id, { write: 'no', upkeep: 'no', finance: 'yes' });
-  for (const name of [
-    'thoughtknot_app_save',
-    'thoughtknot_backup_now',
-    'thoughtknot_run_watcher',
-    'thoughtknot_list_action',
-  ]) {
+  for (const name of ['thoughtknot_app_save', 'thoughtknot_run_watcher', 'thoughtknot_list_action']) {
     assert.equal((await click(name)).isError, true, name);
   }
   await click('thoughtknot_app_snapshot');

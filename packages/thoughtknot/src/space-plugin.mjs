@@ -61,7 +61,7 @@ class PluginDoor {
       const entry = list.spaces.find((space) => space.code === code);
       return Boolean(entry) && realPlace(rootOf(entry, this.app.spacesRoot)) === named;
     };
-    return { ...one, spaces: one.spaces.filter(isNamed) };
+    return { ...one, spaces: one.spaces.filter(isNamed), hasOthers: spacesFor(list, one).length > 1 };
   }
 
   nameOf({ code }) {

@@ -5,6 +5,20 @@ import { markOfToken, withOldToken } from './space-access.mjs';
 
 const lineIn = (list) => list.connections.find(({ kind }) => kind === 'outside');
 
+function allGood(externalTokens) {
+  try {
+    return externalTokens.allGood();
+  } catch (err) {
+    // Their file can't be read, so none of them works, and there is nothing to ask.
+    if (err instanceof Refusal) return [];
+    throw err;
+  }
+}
+
+/** The name of the one with this mark, or null when it doesn't work any more. */
+export const nameOfOldToken = (externalTokens, mark) =>
+  allGood(externalTokens).find((one) => markOfToken(one) === mark)?.record.clientId ?? null;
+
 /** Those that work now and may suggest notes. `answer` is 'keep', 'ask', or null while the user has not said. */
 function read(externalTokens, list) {
   const line = lineIn(list);
@@ -13,15 +27,7 @@ function read(externalTokens, list) {
     if (!line.before.includes(mark)) return 'ask';
     return line.kept?.includes(mark) ? 'keep' : null;
   };
-  let good;
-  try {
-    good = externalTokens.allGood();
-  } catch (err) {
-    // Their file can't be read, so none of them works, and there is nothing to ask.
-    if (err instanceof Refusal) return [];
-    throw err;
-  }
-  return good
+  return allGood(externalTokens)
     .filter(({ record }) => record.scopeConfig.allowPropose)
     .map((one) => {
       const mark = markOfToken(one);

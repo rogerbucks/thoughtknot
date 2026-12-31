@@ -11,6 +11,7 @@ import { assertFilesThere, copyFiles } from './space-copy-files.mjs';
 import { GENERAL, collect, printOf, topicNode, topicsIn, whatCanGo } from './space-copy-read.mjs';
 import { knownIn, newIds, rowsThere } from './space-copy-remap.mjs';
 import { COPIED } from './space-files.mjs';
+import { spacesFor } from './space-access.mjs';
 import { findSpace } from './space-list.mjs';
 import { writingAs } from './who-writes.mjs';
 
@@ -91,9 +92,13 @@ export function lookAtCopy(spaces, code, what) {
   );
 }
 
-/** The topics to pick from in a workspace. */
-export const topicsThere = (spaces, code, zone) =>
-  spaces.run(code, (parts) => topicsIn(sideOf(parts, code, zone).raw), { mayUpdate: true });
+/** The topics to pick from in a workspace, and the assistants that can read what is put there. */
+export async function lookThere(spaces, code, zone) {
+  const topics = await spaces.run(code, (parts) => topicsIn(sideOf(parts, code, zone).raw), { mayUpdate: true });
+  const list = spaces.list();
+  const canRead = (one) => zone === 'research' && one.isOn && spacesFor(list, one).some((entry) => entry.code === code);
+  return { topics, readers: list.connections.filter(canRead).map(({ kind, name }) => ({ kind, name })) };
+}
 
 function topicFor(to, topic) {
   const id = topic === undefined || topic === null ? GENERAL : String(topic);

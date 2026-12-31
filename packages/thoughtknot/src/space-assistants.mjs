@@ -3,6 +3,7 @@
 // passkey or access code again. What takes something away does not.
 import { CEILINGS, JOBS, STARTING_JOBS } from './ai-levels.mjs';
 import { askAgain, requireAgain } from './ask-again.mjs';
+import { clearExternalMcpHandlerCache } from './external-callers.mjs';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import {
@@ -19,7 +20,7 @@ import {
 } from './space-access.mjs';
 import { dropAsk, readAsks } from './space-asks.mjs';
 import { findSpace } from './space-list.mjs';
-import { oldTokens, sayOldToken } from './space-old-tokens.mjs';
+import { nameOfOldToken, oldTokens, sayOldToken } from './space-old-tokens.mjs';
 import { changeAccess } from './spaces.mjs';
 
 const ROUTE = '/api/host/assistants';
@@ -51,18 +52,20 @@ const viewOf = (one) => ({
 });
 
 /** The questions that are open. Those that the user said yes to are not. */
-export const openAsks = (app, list) =>
+export const openAsks = (app, list, externalTokens) =>
   readAsks(app.configDir, list)
     .map((ask) => {
       const one = list.connections.find(({ id }) => id === ask.id);
-      return { ...ask, jobs: ask.jobs.filter((job) => !hasOkay(one, ask.code, job)) };
+      const jobs = ask.jobs.filter((job) => !hasOkay({ ...one, tokenMark: ask.mark }, ask.code, job));
+      // On the line for tokens from before, the card says which one asks.
+      return { ...ask, jobs, ...(ask.mark ? { name: nameOfOldToken(externalTokens, ask.mark) } : {}) };
     })
-    .filter((ask) => ask.jobs.length > 0);
+    .filter((ask) => ask.jobs.length > 0 && ask.name !== null);
 
 const viewAll = ({ app }, list, externalTokens) => ({
   assistants: list.connections.map(viewOf),
   accepts: Object.fromEntries(list.spaces.map(({ code, levels }) => [code, levels])),
-  asks: openAsks(app, list),
+  asks: openAsks(app, list, externalTokens),
   fromBefore: oldTokens(externalTokens, list),
 });
 
@@ -84,9 +87,14 @@ function give(list, id, { code, isAccepted }) {
 const ACTIONS = Object.freeze({
   give: { isMore: () => true, run: give },
   take: { isMore: () => false, run: (list, id, { code }) => withSpaceTaken(list, id, findSpace(list, code).code) },
+  // Without topics of its own, one on this Mac would read all of a workspace, so it is trusted or it is off.
   level: {
     isMore: ({ level }, body) => body.level === 'trusted' && level !== 'trusted',
-    run: (list, id, { level }) => withLevel(list, id, level),
+    run(list, id, { level }) {
+      if (findOne(list, id).kind !== 'token')
+        throw new Refusal('precondition', 'This one is always trusted. If you do not trust it, turn it off.');
+      return withLevel(list, id, level);
+    },
   },
   job: {
     isMore: (one, { job, answer }) => ORDER.indexOf(answer) > ORDER.indexOf(jobsOf(one)[job]?.now ?? 'no'),
@@ -107,7 +115,7 @@ const ACTIONS = Object.freeze({
   // Only what it asked for, and only the kinds that are on the card that the user saw.
   allow: {
     isMore: () => true,
-    run: (list, id, { code, jobs }) => withOkay(list, id, { code, jobs }),
+    run: (list, id, { code, jobs, mark }) => withOkay(list, id, { code, jobs, mark }),
   },
   refuse: { isMore: () => false, run: null },
 });
@@ -115,8 +123,9 @@ const ACTIONS = Object.freeze({
 /** What the passkey is asked for: this request, to the letter. So an answer can't be used for something else. */
 const purposeOf = (id, action, body) => JSON.stringify([id, action, body]);
 
-function assertAsked({ app }, list, id, { code, jobs }) {
-  const ask = readAsks(app.configDir, list).find((one) => one.id === id && one.code === code);
+function assertAsked({ app }, list, id, { code, jobs, mark }) {
+  const isIt = (one) => one.id === id && one.code === code && one.mark === mark;
+  const ask = readAsks(app.configDir, list).find(isIt);
   const isSame = Array.isArray(jobs) && jobs.length > 0 && jobs.every((job) => ask?.jobs.includes(job));
   if (!isSame) throw new Refusal('conflict', 'It does not ask for this any more.');
 }
@@ -143,7 +152,7 @@ function makeOne(app, body) {
 }
 
 export async function handleAssistantScreens(ctx) {
-  const { req, res, method, pathname, spaces, externalTokens } = ctx;
+  const { req, res, method, pathname, spaces, externalTokens, externalMcpHandlers } = ctx;
   if (pathname !== ROUTE && !pathname.startsWith(`${ROUTE}/`)) return false;
   if (!spaces) throw new Refusal('not_found', 'There is one workspace here.');
   if (spaces.fault) throw spaces.fault;
@@ -175,6 +184,7 @@ export async function handleAssistantScreens(ctx) {
   if (id === 'before' && action === 'say') {
     const change = (fn) => changeAccess(app, fn);
     const after = isQuestion ? list : sayOldToken({ externalTokens, change }, list, body);
+    if (!isQuestion) clearExternalMcpHandlerCache(externalMcpHandlers, body.token);
     sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
     return true;
   }
@@ -194,7 +204,9 @@ export async function handleAssistantScreens(ctx) {
     return run(now, id, body);
   };
   const after = run ? changeAccess(app, change) : list;
-  if (action === 'allow' || action === 'refuse') dropAsk(app.configDir, id, findSpace(list, body.code).code);
+  if (action === 'allow' || action === 'refuse') dropAsk(app.configDir, id, findSpace(list, body.code).code, body.mark);
+  // The tools of one that lost something stay ready for nobody.
+  clearExternalMcpHandlerCache(externalMcpHandlers, id);
   sendJson(res, 200, viewAll(spaces, after, externalTokens));
   return true;
 }

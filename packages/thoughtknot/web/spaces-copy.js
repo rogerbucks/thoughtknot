@@ -2,6 +2,7 @@
 // docs/design/workspaces.md, "Copying or moving"). The notes are copied and checked first. Only then the original can go in
 // the Bin, so at every moment they are in at least one of the two.
 import { mk } from './note-screen-menus.js';
+import { region } from './region.js';
 import { mark } from './space-name.js';
 import { legacyIdOf } from './stage2-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -55,6 +56,9 @@ const say = wordsFor('workspace-copy', {
   older: 'old versions',
   openThere: 'Open it there',
   private: 'Private notes',
+  readers: { one: '{names} can read that workspace.', other: '{names} can read that workspace.' },
+  open: 'Assistants on this Mac without a key',
+  outside: 'Outside assistants from before',
   research: 'Research notes',
   row: 'To another workspace',
   rowHint: 'Copy or move',
@@ -163,8 +167,14 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
   async function drawHow(what, to) {
     const { isMove = false, ...picked } = what;
     const zones = to.holds.filter((zone) => zone === 'research' || to.isPrivateOpen);
-    const topicsOf = async (zone) =>
-      (await api(`/api/host/spaces/${to.code}/copies/topics`, { method: 'POST', body: { zone } })).topics;
+    const readers = text('');
+    readers.setAttribute('role', 'status');
+    const topicsOf = async (zone) => {
+      const there = await api(`/api/host/spaces/${to.code}/copies/topics`, { method: 'POST', body: { zone } });
+      const names = there.readers.map(({ kind, name }) => (['open', 'outside'].includes(kind) ? say(kind) : name));
+      readers.textContent = names.length ? say('readers', { count: names.length, names: region().list(names) }) : '';
+      return there.topics;
+    };
     const [look, topics] = await Promise.all([post('/look', picked), topicsOf(zones[0])]);
     const { goes, stays, notChecked } = look;
     const label = mk(doc, 'label', 'tk-space-label', say('into'));
@@ -224,6 +234,7 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       stays.links > 0 ? text(say('linksBecome'), 'tk-space-hint') : null,
       stays.alsoUsedHere > 0 ? text(say('alsoHere', { count: stays.alsoUsedHere }), 'tk-space-hint') : null,
       notChecked > 0 ? text(say('notChecked', { count: notChecked }), 'tk-space-hint') : null,
+      readers,
       form(run),
     );
     win.focusFirst();

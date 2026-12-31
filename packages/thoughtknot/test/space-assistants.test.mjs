@@ -98,8 +98,7 @@ test('giving an assistant more asks who it is again, and taking away does not', 
   assert.deepEqual(one(await ask(`${at}/take`, { code: a }), plugin.id).spaces, [first]);
   assert.equal(one(await ask(`${at}/off`, {}), plugin.id).isOn, false);
   assert.equal((await ask(`${at}/on`, {})).json.code, 'ask_again');
-  assert.equal(one(await ask(`${at}/level`, { level: 'untrusted' }), plugin.id).level, 'untrusted');
-  assert.equal((await ask(`${at}/level`, { level: 'trusted' })).json.code, 'ask_again');
+  assert.equal((await ask(`${at}/level`, { level: 'untrusted' })).status, 428, 'it has no topics to be limited to');
   assert.equal(one(await ask(`${at}/remove`, {}), plugin.id), undefined);
   const open = all.json.assistants.find(({ kind }) => kind === 'open');
   assert.equal((await ask(`${ROUTE}/${open.id}/remove`, {})).status, 428);
@@ -241,4 +240,20 @@ test('the user is asked once about each outside assistant from before that can s
   assert.match((await suggest('kept')).text, /not checked/);
   assert.match((await suggest('asks')).text, /OK/);
   assert.equal((await suggest('gone')).status, 401);
+
+  // An OK is for the one on the card, not for all of them.
+  await say('kept', 'ask');
+  await suggest('kept');
+  const { asks, assistants } = (await ask(ROUTE)).json;
+  assert.deepEqual(asks.map(({ name }) => name).sort(), ['asks', 'kept']);
+  const { mark, id } = asks.find(({ name }) => name === 'kept');
+  assert.equal(assistants.find((each) => each.id === id).kind, 'outside');
+  const allow = (more) => ask(`${ROUTE}/${id}/allow`, { code: first, jobs: ['write'], ...more, proof });
+  assert.equal((await allow({})).status, 409);
+  assert.equal((await allow({ mark })).json.asks.length, 1);
+  assert.match((await suggest('kept')).text, /not checked/);
+  assert.match((await suggest('asks')).text, /OK/);
+
+  const minted = await ask('/api/host/external-tokens', { clientId: 'New', topics: ['workspace-main'] });
+  assert.equal(minted.status, 428, 'only the screen that asks who the user is makes a new one');
 });

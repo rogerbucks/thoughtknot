@@ -266,6 +266,9 @@ test('a new outside assistant opens the workspace to strangers only after the sc
     const told = dialog.querySelectorAll('p').find((one) => /lets in one that you don't/.test(one.textContent));
     assert.equal(told.hidden, !isTold);
     await submit();
+    assert.equal(sent.length, 0, 'the user picks what it may read');
+    dialog.querySelectorAll('input').find((one) => one.type === 'checkbox').checked = true;
+    await submit();
     assert.equal(sent.at(-1)[1].isAccepted, isTold ? true : undefined);
   }
 });
@@ -382,11 +385,11 @@ test('the name stands beside a title only when there is more than one, and follo
 
 /** The app behind the copy screens. `bad` is what it refuses, by the end of the address. */
 const copying =
-  ({ bad = {}, asks = false, missing = 0 } = {}) =>
+  ({ bad = {}, asks = false, missing = 0, readers = [] } = {}) =>
   (action, body) => {
     if (bad[action]) throw bad[action];
     if (action === '/bin' && missing > 0 && !body.isSure) return { asks: 'files' };
-    if (action === '/topics') return { topics: [{ id: 'workspace-main', title: 'General' }] };
+    if (action === '/topics') return { topics: [{ id: 'workspace-main', title: 'General' }], readers };
     if (action === '/look') {
       return {
         goes: { notes: 1, items: 4, files: 2 },
@@ -461,6 +464,12 @@ test('a file that could not be read keeps the original here until the user says 
   await press('Put the original in the Bin anyway');
   assert.equal(sent('/bin').at(-1).isSure, true);
   assert.match(read(), /Moved to Client A.*undo this until you close/);
+});
+
+test('a copy says which assistants can read it there', async () => {
+  const readers = [{ kind: 'plugin', name: 'Antigravity' }, { kind: 'outside', name: '' }]; // prettier-ignore
+  const { read } = await toCopy({ readers });
+  assert.match(read(), /Antigravity and Outside assistants from before can read that workspace/);
 });
 
 test('a changed copy is not thrown away without asking, and unsaved words stop a copy', async () => {

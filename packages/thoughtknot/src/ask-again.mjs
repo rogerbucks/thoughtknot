@@ -31,11 +31,12 @@ export async function requireAgain(ctx, what, proof, { canUseCode = true, minAge
       if (err instanceof Refusal) throw new Refusal('ask_again', err.message);
       throw err;
     }
-    // Whoever is at an open window could add one of their own first.
-    if (found.registeredAt >= ctx.sess.startedAt) {
+    // Whoever is at an open window could add one of their own first. One without a date counts as new.
+    const madeAt = found.registeredAt > 0 ? found.registeredAt : Infinity;
+    if (madeAt >= ctx.sess.startedAt) {
       throw new Refusal('ask_again', 'This passkey is new. Sign out, sign in again, and try once more.');
     }
-    if (Date.now() - found.registeredAt < minAgeMs) throw new Refusal('ask_again', younger);
+    if (Date.now() - madeAt < minAgeMs) throw new Refusal('ask_again', younger);
     return;
   }
   if (!canUseCode) throw new Refusal('ask_again', 'This needs your passkey.');

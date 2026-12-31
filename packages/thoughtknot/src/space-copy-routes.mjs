@@ -3,7 +3,7 @@
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { broadcasterTo } from './space-bundle.mjs';
-import { binOriginal, copyNotes, lookAtCopy, topicsThere, undoCopy } from './space-copy.mjs';
+import { binOriginal, copyNotes, lookAtCopy, lookThere, undoCopy } from './space-copy.mjs';
 
 const ROUTE = /^\/api\/host\/spaces\/([^/]+)\/copies(?:\/(look|topics|bin|undo))?$/;
 
@@ -20,7 +20,7 @@ async function tell(spaces, code) {
 const ACTIONS = Object.freeze({
   look: { run: (spaces, code, body) => lookAtCopy(spaces, code, body) },
   topics: {
-    run: async (spaces, code, { zone = 'research' }) => ({ topics: await topicsThere(spaces, code, zone) }),
+    run: (spaces, code, { zone = 'research' }) => lookThere(spaces, code, zone),
   },
   copy: { run: copyNotes, changes: true },
   bin: { run: binOriginal, changes: true },

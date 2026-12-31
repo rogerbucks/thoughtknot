@@ -59,6 +59,7 @@ const say = wordsFor('workspace-assistants', {
   tables: 'Make tables',
   take: 'Take it away',
   topics: 'Topics it may read',
+  topicFirst: 'Pick at least one topic that it may read.',
   trust: 'How far do you trust it?',
   trusted: 'Trusted',
   trustedHint: 'You know it, such as Claude or Antigravity. It never sees private notes.',
@@ -163,14 +164,15 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
         if (!one || !space) return null;
         const card = mk(doc, 'section', 'tk-space-ask');
         const list = region().list(ask.jobs.map((job) => inWords(job)));
-        const title = mk(doc, 'strong', '', say('askJob', { name: nameOfOne(one), jobs: list }));
-        const body = { code: ask.code, jobs: ask.jobs };
+        const title = mk(doc, 'strong', '', say('askJob', { name: ask.name ?? nameOfOne(one), jobs: list }));
+        const which = { code: ask.code, ...(ask.mark ? { mark: ask.mark } : {}) };
+        const body = { ...which, jobs: ask.jobs };
         card.append(
           title,
           mk(doc, 'small', '', say('askIn', { name: nameOf(space) })),
           row(
             button(say('allow'), 'tk-less-btn is-main', act(`/${ask.id}/allow`, body, after, 'allowed')),
-            button(say('notNow'), 'tk-less-btn', act(`/${ask.id}/refuse`, { code: ask.code }, after)),
+            button(say('notNow'), 'tk-less-btn', act(`/${ask.id}/refuse`, which, after)),
           ),
         );
         return card;
@@ -299,7 +301,8 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
     if (!one) return back();
     const again = () => drawOne(id, back);
     const parts = [];
-    if (one.kind !== 'outside') {
+    // One on this Mac has no topics of its own, so it is trusted, or it is off.
+    if (one.kind === 'token') {
       const trust = trustPick(one.level);
       trust.box.onchange = () => act(`/${id}/level`, { level: trust.value() }, again)();
       parts.push(trust.box);
@@ -357,10 +360,10 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
     trust.box.onchange();
     const box = mk(doc, 'fieldset', 'tk-space-pick');
     box.append(mk(doc, 'legend', '', say('topics')));
-    const boxes = topics.map(({ id, title }, at) => {
+    const boxes = topics.map(({ id, title }) => {
       const line = mk(doc, 'label', 'tk-space-look');
       const check = mk(doc, 'input');
-      Object.assign(check, { type: 'checkbox', value: id, checked: at === 0 });
+      Object.assign(check, { type: 'checkbox', value: id, checked: false });
       line.append(check, mk(doc, 'span', 'tk-space-words', title ?? say('mainTopic')));
       box.append(line);
       return check;
@@ -375,6 +378,11 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
     const until = mk(doc, 'label', 'tk-space-label', say('days'));
     until.append(days);
     const make = async () => {
+      if (!boxes.some((one) => one.checked)) {
+        tell(say('topicFirst'));
+        boxes[0].focus();
+        return;
+      }
       const level = trust.value();
       const body = {
         name: input.value,
