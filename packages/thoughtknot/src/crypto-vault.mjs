@@ -174,6 +174,17 @@ export class PrivateKeyRing {
     this._resetTimer();
   }
 
+  /** A new key can't open private notes that are there already, and it would take the place of the old one in backups. */
+  _assertCanInit() {
+    if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
+    if (fs.existsSync(path.join(this.privateRoot, '..', 'private.sqlite'))) {
+      throw new Refusal(
+        'precondition',
+        'You have private notes, but their key file is missing. Put private/.vault-key.json back from a backup. Nothing was changed.',
+      );
+    }
+  }
+
   _finishInit(passKey, salt) {
     if (this.isInitialised()) {
       passKey.fill(0);
@@ -211,7 +222,7 @@ export class PrivateKeyRing {
   }
 
   init(passphrase) {
-    if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
+    this._assertCanInit();
     const salt = crypto.randomBytes(SALT_BYTES);
     const passKey = deriveKeySync(passphrase, salt, SCRYPT_PARAMS);
     return this._finishInit(passKey, salt);
@@ -219,7 +230,7 @@ export class PrivateKeyRing {
 
   async initAsync(passphrase) {
     return this._serializeAsync(async () => {
-      if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
+      this._assertCanInit();
       const salt = crypto.randomBytes(SALT_BYTES);
       const passKey = await deriveKeyAsync(passphrase, salt, SCRYPT_PARAMS);
       return this._finishInit(passKey, salt);

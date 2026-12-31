@@ -242,12 +242,18 @@ function findRealPlacement(local, parentId, childId) {
   );
 }
 
-async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
-  const { local, api, coreBase, setStatus, loadStage } = ctx;
-  const openId = local.activeContainerId || local.rootNodeId;
+/** The note that something new goes in: the open one, or `into`. */
+export function whereToAdd(local, into = null) {
+  const openId = into || local.activeContainerId || local.rootNodeId;
   // All research holds nothing itself, so what is added there goes in General.
   const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);
-  const activeContainer = local.nodes.find(isAllAreas(openId) ? general : (n) => n.id === openId) || null;
+  return local.nodes.find(isAllAreas(openId) ? general : (n) => n.id === openId) || null;
+}
+
+/** With `into` in the action it goes in that note, and otherwise in the open one. */
+async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
+  const { local, api, coreBase, setStatus, loadStage } = ctx;
+  const activeContainer = whereToAdd(local, action.into);
   const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
   const nodeTitle = starterTitle(kind, title);

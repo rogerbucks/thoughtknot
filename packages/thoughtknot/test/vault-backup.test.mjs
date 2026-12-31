@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { runDualTierBackup } from '../src/backup-cli.mjs';
 import { PrivateBlobStore, ResearchBlobStore } from '../src/blob-store.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { PrivateKeyRing } from '../src/crypto-vault.mjs';
@@ -239,4 +240,11 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
   assert.deepEqual(titles(vault), ['old']);
   assert.deepEqual(titles(replacedDir), ['newest', 'old']);
   assert.equal(restoreVaultBackup(snap, path.join(tmp, 'new'), { keyProvider }).replacedDir, '');
+});
+
+test('a backup of a vault folder that is not there fails, and makes no folder', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bak-none-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.throws(() => runDualTierBackup({ vaultRoot: path.join(root, 'gone') }), /vault folder is missing/);
+  assert.deepEqual(fs.readdirSync(root), []);
 });
