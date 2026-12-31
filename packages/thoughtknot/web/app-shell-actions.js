@@ -8,6 +8,7 @@ import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
 import { lessAction, startLess } from './less-on-screen.js';
 import { icon } from './note-screen-menus.js';
+import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
@@ -246,7 +247,10 @@ export function startShell(host, list = appActions) {
     reminders.start();
   }
   const remind = reminders ? [remindersAction(() => reminders.open())] : [];
-  list.set('shell', [...remind, ...own, area, find, theme, lessAction(), keysAction, helpAction]);
+  const screenNow = () =>
+    isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
+  const problem = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
+  list.set('shell', [...remind, ...own, area, find, theme, lessAction(), problem, keysAction, helpAction]);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {

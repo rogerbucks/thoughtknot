@@ -173,7 +173,16 @@
     if (typeof window.__tkStudioCallTool !== 'function') throw new Error('MCP bridge not connected yet.');
     // Says that this is the user's window and not an assistant (src/app-window.mjs).
     const pass = window.__TK_WINDOW_PASS__;
-    return window.__tkStudioCallTool(name, pass ? { ...args, window_pass: pass } : args || {});
+    const isWrite =
+      name === 'thoughtknot_core_request' ? (args?.method || 'GET') !== 'GET' : /_app_(?!snap)/.test(name);
+    try {
+      const answer = await window.__tkStudioCallTool(name, pass ? { ...args, window_pass: pass } : args || {});
+      window.__TK_PROBLEMS__?.saw(answer, isWrite);
+      return answer;
+    } catch (err) {
+      window.__TK_PROBLEMS__?.saw(err, isWrite);
+      throw err;
+    }
   }
 
   // What is saved, and the keeping of what is typed (#3497).
@@ -2352,6 +2361,9 @@
   window.__TK_STAGE2_MODULES__?.['./app-shell-actions.js']?.startShell({
     doc: document,
     setStatus,
+    // There is none in the Antigravity app, which has only tools.
+    api: typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null,
+    callTool,
     readNotes: (page) => stage2Host?.coreApi(`/nodes?${page}`),
     openNote: (id) => stage2Host?.openContainer(id),
     leaveNotes: () => stage2Host?.closeNotesOverlay(),

@@ -54,6 +54,19 @@ at a time. The app offers it to everyone in the same words, and never because of
 A new feature that someone can miss gets a topic in `web/help-topics.js` in the same pull request: a title in the words
 people use, two or three short steps, and other words they may type. Help opens from every screen and needs no connection.
 
+## 2c. Words for places
+
+Agreed with Roger on 31 December 2026.
+
+| Word              | Means                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| **Workspace**     | A walled-off group with its own files, key and backup, such as one for each client        |
+| **Topic**         | What notes and containers are about, inside a workspace. The code already calls it `topic` |
+| **Private vault** | The locked part of a workspace, for private notes. An assistant never reads it            |
+
+Until Ship 10 (#3553), some screens still say Area or Workspace for a topic. That ship changes the labels together, so leave
+the old ones alone before then. A new screen says Topic, never Area.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.
