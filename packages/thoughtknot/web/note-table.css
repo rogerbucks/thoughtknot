@@ -169,6 +169,29 @@
   vertical-align: top;
 }
 
+.tk-t-tick {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  border: 2px solid var(--tk-muted);
+  border-radius: 6px;
+  color: var(--tk-card);
+}
+
+.tk-t-tick.is-on {
+  border-color: var(--tk-ok);
+  background: var(--tk-ok);
+}
+
+.tk-t-tick .tk-i {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
 .tk-t-cell[aria-invalid='true'] .tk-fx:has(+ .tk-t-text:empty) {
   display: none;
 }

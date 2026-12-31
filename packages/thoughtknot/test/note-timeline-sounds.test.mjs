@@ -221,6 +221,7 @@ test('a file that this browser can’t play stays in the note, and is not put on
 
 test('a voice is recorded into the note where it was started, and a refused microphone is said in words', async (t) => {
   const { fx, ctx, tl } = await withTimeline(t);
+  t.after(() => tl.recording?.cancel());
   const said = [];
   const tracks = [{ stop: () => (tracks[0].isStopped = true) }];
   let options = null;
@@ -261,7 +262,21 @@ test('a voice is recorded into the note where it was started, and a refused micr
   const added = [];
   await recordVoice(mine, tl, (node) => added.push(node));
   assert.ok(tl.recording);
-  tl.recording.cancel();
+  const bin = () => fx.byKey('tl-recording-drop');
+  assert.equal(bin().getAttribute('aria-label'), 'Stop without keeping it');
+  bin().onclick({ detail: 1 });
+  // The second click of a double-click, and a key that is held down, are the same press.
+  bin().onclick({ detail: 2 });
+  assert.ok(tl.recording, 'one press by accident loses nothing');
+  assert.equal(bin().getAttribute('aria-label'), 'Yes, throw it away');
+  // The panel has the same button, and it asks as well.
+  await fx.press('tl-sounds');
+  assert.match(fx.byKey('tl-sound-cancel').children[0]._text, /Yes, throw it away/);
+  fx.byKey('tl-sound-cancel').onclick({ detail: 1 });
+  assert.ok(tl.recording);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
+  bin().onclick({ detail: 1 });
+  t.mock.timers.reset();
   await until(() => said.some((words) => /Nothing was kept/.test(words)));
   assert.equal(tl.recording, null);
   assert.equal(tracks[0].isStopped, true, 'the microphone is off');

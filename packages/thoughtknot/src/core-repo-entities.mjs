@@ -9,17 +9,12 @@ import {
   assertNonEmptyString,
   assertValidPlacement,
 } from './core-constraints.mjs';
-import { assertHex64, canonicalJson, computeConfirmDigest, sha256Canonical } from './core-repo-helpers.mjs';
+import { assertHex64, canonicalJson, computeConfirmDigest, sha256Canonical, toJsonStr } from './core-repo-helpers.mjs';
 import { joinOptions } from './core-repo-note-options.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { keepMarkOut } from './marked-private.mjs';
 import { Refusal, validateSpan } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
-
-function toJsonStr(val, fallback = '{}') {
-  if (val === undefined) return fallback;
-  if (val === null) return null;
-  return typeof val === 'string' ? val : canonicalJson(val);
-}
 
 function logNew(db, ctx, tableName, recordId, row) {
   logRevision(db, {
@@ -39,6 +34,7 @@ export function createEdgeRecord(studioDb, input, ctx) {
   assertNonEmptyString(input?.from_id, 'from_id');
   assertNonEmptyString(input?.to_id, 'to_id');
   assertNonEmptyString(input?.kind, 'kind');
+  keepMarkOut(studioDb, input);
   const id = input.id || `edge-${crypto.randomUUID()}`;
   const trustStatus = input.trust_status || 'not checked';
   if (trustStatus !== 'not checked') assertActorAllowed(ctx.actorKind, { privileged: true });
@@ -108,6 +104,7 @@ export function createEdgeRecord(studioDb, input, ctx) {
 export function createPlacementRecord(studioDb, input, ctx) {
   assertNonEmptyString(input?.parent_id, 'parent_id');
   assertNonEmptyString(input?.child_id, 'child_id');
+  keepMarkOut(studioDb, input);
   const id = input.id || `place-${crypto.randomUUID()}`;
   const row = {
     id,

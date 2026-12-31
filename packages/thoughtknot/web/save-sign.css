@@ -179,3 +179,21 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
   outline: 2px solid var(--tk-brand);
   outline-offset: 2px;
 }
+
+/* Locking Private and signing out can wait for a file. Nothing under it can be read or reached meanwhile. */
+.tk-closing {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--tk-surface, Canvas);
+  color: var(--tk-ink, CanvasText);
+  text-align: center;
+}
+
+body:has(> .tk-closing) > :not(.tk-closing, .tk-unsent),
+body:has(> .tk-closing) > :not(.tk-closing, .tk-unsent) * {
+  visibility: hidden !important;
+}

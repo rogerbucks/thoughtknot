@@ -1,0 +1,38 @@
+// A record that says it is private has no place in the research notes, which assistants can read. This refuses the mark,
+// wherever it is in the record.
+import { Refusal, isPlainObject } from './schema.mjs';
+
+const PRIVATE = /^\s*(?:tier1_private|private|tier1)\s*$/i;
+
+function holdsMark(value) {
+  if (Array.isArray(value)) return value.some(holdsMark);
+  if (!isPlainObject(value)) return false;
+  return PRIVATE.test(String(value.privacy_tier ?? '')) || Object.values(value).some(holdsMark);
+}
+
+/** Whether a record, or a column of one that holds JSON, is marked private anywhere in it. */
+export function isMarkedPrivate(value) {
+  if (typeof value !== 'string') return holdsMark(value);
+  if (!value.includes('privacy_tier')) return false;
+  try {
+    return holdsMark(JSON.parse(value));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Refuses a mark that is new. One that was let in before may stay, so that the user can still change that note, take the
+ * mark off, or delete it.
+ */
+export function refuseMark(next, before = []) {
+  if (!next.some(isMarkedPrivate) || before.some(isMarkedPrivate)) return;
+  throw new Refusal('privacy', 'This is marked private, so it can’t go in the research notes. Add it to Private.');
+}
+
+/** The same for a link, or a place in a note. */
+export function keepMarkOut({ privacyTier }, next, before = {}) {
+  if (privacyTier === 'tier1_private') return;
+  const parts = ({ privacy_tier, properties_json, anchor_json }) => [{ privacy_tier }, properties_json, anchor_json];
+  refuseMark(parts(next), parts(before));
+}

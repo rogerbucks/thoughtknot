@@ -229,8 +229,13 @@ test('what is marked private in a research note is in no file of the copy, where
   put('c8', 'comments', said);
   put('c9', 'comments', { ...said, itemId: 'm2', body: 'Seen said', text: 'Seen said' });
   repo.createEdge({ id: 'e8', from_id: 'm8', to_id: 'm2', kind: 'x', properties_json: { why: 'hush21' } }, HUMAN);
-  const marked = { privacy_tier: 'private', why: 'hush23' };
-  repo.createEdge({ id: 'e9', from_id: 'm1', to_id: 'm2', kind: 'hush24', properties_json: marked }, HUMAN);
+  // A mark on a link is refused now, so it goes in the same way as the ones above.
+  const link = (id, kind, props) => {
+    repo.createEdge({ id, from_id: 'm1', to_id: 'm2', kind }, HUMAN);
+    const setLink = 'UPDATE edges SET properties_json = ? WHERE id = ?';
+    app.coordinator.researchDb.writeImmediate((db) => db.prepare(setLink).run(JSON.stringify(props), id));
+  };
+  link('e9', 'hush24', { privacy_tier: 'private', why: 'hush23' });
   app.coordinator.researchDb.writeImmediate((db) => {
     db.prepare("INSERT INTO timeline_tracks (id, container_id, name) VALUES ('t1', 'm2', 'Seen steps')").run();
     const cue = "INSERT INTO timeline_cues (id, track_id, target_node_id, props_json) VALUES ('q1', 't1', 'm2', ?)";
@@ -250,8 +255,7 @@ test('what is marked private in a research note is in no file of the copy, where
   };
   sheet('d8', 'hush22');
   sheet('d9', 'Seen row');
-  const why = { why: 'Seen why', part: { privacy_tier: 'private', x: 'hush14' } };
-  repo.createEdge({ id: 'e2', from_id: 'm1', to_id: 'm2', kind: 'depends_on', properties_json: why }, HUMAN);
+  link('e2', 'depends_on', { why: 'Seen why', part: { privacy_tier: 'private', x: 'hush14' } });
   const { files, how } = await copyOf(app);
   const all = [...files].map(([at, buf]) => `${at}\n${buf}`).join('\n');
   assert.deepEqual(all.match(/hush\d\d|98765|99185/g), null);

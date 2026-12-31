@@ -83,6 +83,7 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 ## Typing
 
 - **A new note opens ready to type.** No title comes first, and no kind of item has to be picked.
+- An item with nothing in it says **Add words…**, and one press there starts them (#3698).
 - Enter starts the next paragraph, and Shift+Enter a new line in the same one. Backspace at the start joins it to the one
   before. The arrow keys go from one paragraph to the next.
 - In Document, a press below the last line carries on from there. On the canvas, a double press on empty space starts

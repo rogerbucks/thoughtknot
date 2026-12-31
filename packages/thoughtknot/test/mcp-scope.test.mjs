@@ -1112,6 +1112,7 @@ test('each route is open or closed to assistants by choice', () => {
     'loads',
     'exports',
     'places',
+    'reasons',
     'review',
     'history',
   ];
