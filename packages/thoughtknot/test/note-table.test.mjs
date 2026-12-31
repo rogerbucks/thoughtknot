@@ -607,3 +607,38 @@ test('a value of a note in the Bin says so in words, and is saved once the note 
   assert.equal(fx.props('gate')[field.key], rusty);
   assert.deepEqual([next.ws.inner().saving.state(), next.storage.kept.size], ['saved', 0]);
 });
+
+test('a number or a date that was still being typed waits for the user when the app opens again', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  const at = (name) => `/api/core/research/gate/${fx.ids[name]}`;
+  local.fieldDrafts.set(at('Cost'), { text: '7', from: '420.5' });
+  local.fieldDrafts.set(at('Due'), { text: '1/3/20', from: '2027-02-01' });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  const { saving, local: there } = next.ws.inner();
+  for (let i = 0; i < 50 && saving.state() !== 'failed'; i += 1) await settle();
+  await settle();
+  assert.match(there.fieldDrafts.get(at('Due')).why, /still typing "1\/3\/20" in Due/);
+  assert.deepEqual([fx.props('gate').Cost, fx.props('gate').Due], [420.5, '2027-02-01']);
+  assert.equal(next.storage.kept.size, 2);
+  const cell = next.byKey(`cell-gate|${fx.ids.Cost}`);
+  await fx.key(cell, 'F2');
+  await fx.key(next.byKey(`box-cell-gate|${fx.ids.Cost}`), 'Enter');
+  assert.equal(fx.props('gate').Cost, 7, 'Enter says that it is done');
+});
+
+test('words typed for a note that goes while the app is open can still be copied', async (t) => {
+  const fx = await open(t);
+  const { local, saving } = fx.ws.inner();
+  fx.cell('gate', 'Owner').focus();
+  await fx.key(fx.cell('gate', 'Owner'), 'E');
+  const box = fx.box('gate', 'Owner');
+  box.value = 'Elsa';
+  box.oninput();
+  local.nodes = local.nodes.filter((n) => n.id !== 'gate');
+  await fx.key(box, 'Escape');
+  assert.ok(fx.all().some((el) => /^Not saved: "Elsa"/.test(el._text)));
+  assert.deepEqual([saving.state(), fx.storage.kept.size], ['failed', 1]);
+});

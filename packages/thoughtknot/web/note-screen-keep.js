@@ -16,9 +16,12 @@ const say = wordsFor('keeping', {
   fieldGone: 'That field is no longer here. Copy the words if you still need them.',
   notYet: 'Not saved yet. {why}',
   waiting: 'Waiting to be saved.',
+  unfinished: 'You were still typing "{words}" in {field}. Press Enter in its box to use it.',
   caughtUp: { one: 'What you typed earlier is saved now.', other: '{count} changes you typed earlier are saved now.' },
 });
 
+/** Half of one of these is another value, such as 4 of 420. So only the user can say that it is done. */
+const EXACT = ['number', 'money', 'percent', 'duration', 'date'];
 const KEEP_EVERY_MS = 250;
 const LOOK_AGAIN_MS = 60_000;
 const zoneOf = (base) => base.split('/').at(-1);
@@ -108,7 +111,7 @@ async function bringBack(ctx, base) {
       const isTried = data.value.why && !isOffline({ message: data.value.why });
       local.fieldDrafts.restore(
         data.key,
-        isTried ? data.value : { ...data.value, why: say('waiting'), isWaiting: true },
+        isTried ? data.value : { ...data.value, why: say('waiting'), isWaiting: true, wasOpen: !data.value.why },
       );
     } else if (data.kind === 'comment' && !local.drafts.has(data.key)) {
       local.drafts.restore(data.key, data.value);
@@ -161,6 +164,7 @@ function showLost(ctx, key, id, draft) {
     await saveField(ctx, id, fieldNow(), draft.text, draft.from ?? null);
   };
   local.fieldDrafts.take(key);
+  void ctx.keep(zoneIn(key), name, { kind: 'field', key, value: { text: draft.text, from: draft.from } });
   const title = field ? typedWords(field, draft.text) : draft.text;
   local.unsaved.set(key, { id, step: key.split('/').slice(-2).join('-'), title, why: why(), again, drop });
   saving.refused(name, why());
@@ -193,6 +197,12 @@ async function saveWaiting(ctx, base) {
       continue;
     }
     if (!isWaiting(draft)) continue;
+    if (draft.wasOpen && EXACT.includes(field.kind)) {
+      const why = say('unfinished', { words: draft.text, field: field.name });
+      local.fieldDrafts.set(key, { text: draft.text, from: draft.from, why, isClash: true });
+      tried += 1;
+      continue;
+    }
     await saveField(ctx, id, field, draft.text, draft.from ?? null);
     count += Number(!local.fieldDrafts.has(key));
   }
@@ -248,7 +258,12 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     if (value.isHalf) void ctx.unkeep(zoneIn(key), `field/${key}`);
     else void ctx.keep(zoneIn(key), `field/${key}`, { kind: 'field', key, value });
   };
+  ctx.valueIsLost = (key, id, draft) => {
+    showLost(ctx, key, id, draft);
+    ctx.renderStage();
+  };
   ctx.cellIsLeft = (key) => {
+    if (local.unsaved.has(key)) return;
     const draft = local.fieldDrafts.get(key);
     if (draft) return void local.fieldDrafts.set(key, draft);
     ctx.unkeep(zoneIn(key), `field/${key}`);
