@@ -1,0 +1,103 @@
+// How we got here (#3457): the reasons of a note, pressed on the real screen.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
+import { writingAs } from '../src/who-writes.mjs';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const ai = { actorKind: 'ai', actorId: 'mcp' };
+const wait = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Waits for something that is saved in the background. */
+async function until(isTrue) {
+  for (let i = 0; i < 100 && !isTrue(); i += 1) await wait(20);
+}
+
+/** Diary says two things, and has a reason for one of them and one for all of it. */
+async function open(t, options) {
+  const fx = await openRealScreen(t, 'garden', options);
+  const reasons = {
+    a: { why: 'You asked for it' },
+    b: { words: 'Feed **every** 6 weeks', why: 'The guide says so', from: 'Rose guide', ruled_out: 'Each month' },
+    c: { words: 'Gone now', why: 'It was there' },
+    d: 'not a reason',
+  };
+  const content = { note: 'Water twice a week. Feed every 6 weeks.', reasons };
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: content });
+  fx.hostEl.clientWidth = 1200;
+  await fx.ws.load();
+  await wait();
+  const { click } = fx;
+  const press = async (key) => {
+    await click(fx.byKey(key));
+    await wait();
+  };
+  const side = () => fx.all().find((el) => el.classList.contains('tk-note-reasons'));
+  const saved = () => JSON.parse(fx.repo.getNode('diary').content_json);
+  return Object.assign(fx, { press, side, saved });
+}
+
+test('the reasons show beside the note, in its order, and what is no reason is left out', async (t) => {
+  const fx = await open(t);
+  assert.equal(fx.side().hidden, false);
+  const text = fx.words(fx.side());
+  assert.match(text, /diary.*You asked for it.*Feed every 6 weeks.*The guide says so.*Rose guide/s);
+  assert.match(text, /Gone now.*These words are no longer in the note/s);
+  assert.doesNotMatch(text, /not a reason/);
+  await fx.press('why-hide');
+  assert.equal(fx.side().hidden, true, 'one press turns them off');
+  await fx.press('why-where-inside');
+  assert.equal(fx.side().hidden, true);
+  assert.doesNotMatch(fx.words(fx.hostEl), /The guide says so/);
+  await fx.press('why-b');
+  assert.match(fx.words(fx.hostEl), /The guide says so/, 'inside the note it opens under its words');
+  await fx.press('why-where-beside');
+  assert.equal(fx.side().hidden, false);
+});
+
+test('the user changes a reason, takes one out and adds one, and the words of the note stay', async (t) => {
+  const fx = await open(t);
+  const { note } = fx.saved();
+  await fx.press('why-change-b');
+  fx.byKey('reason-why').value = 'The new guide says so';
+  await fx.press('reason-save');
+  await until(() => fx.saved().reasons.b.why !== 'The guide says so');
+  assert.equal(fx.saved().reasons.b.why, 'The new guide says so');
+  assert.equal(fx.saved().reasons.b.ruled_out, 'Each month', 'the rest of it stays');
+  await fx.press('why-remove-a');
+  await until(() => !fx.saved().reasons.a);
+  assert.deepEqual(Object.keys(fx.saved().reasons), ['b', 'c', 'd']);
+  await fx.press('note-reason');
+  assert.equal(fx.byKey('reason-save').disabled, true, 'a reason says why');
+  fx.byKey('reason-why').value = 'All of it is about roses';
+  fx.byKey('reason-why').dispatch('input');
+  await fx.press('reason-save');
+  await until(() => fx.repo.getNode('garden').rev > 1);
+  assert.ok(Object.values(JSON.parse(fx.repo.getNode('garden').content_json).reasons).length === 1);
+  assert.equal(fx.saved().note, note);
+});
+
+test("an assistant's window shows them, and has no way to change them", async (t) => {
+  const fx = await open(t, { assistant: true });
+  assert.match(fx.words(fx.side()), /The guide says so/);
+  for (const key of ['why-change-b', 'why-remove-b', 'why-add', 'note-reason']) assert.equal(fx.byKey(key), undefined);
+});
+
+test('the review shows what the note says of the words that changed, and not its other reasons', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const reasons = { a: { words: 'Water daily', why: 'It is hot' }, b: { words: 'Prune', why: 'It is July' } };
+  const set = (note) =>
+    fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note, reasons } }, ai);
+  writingAs({ kind: 'owner' }, () => {
+    set('Water weekly.\n\nPrune.');
+    const { id, fingerprint } = withFingerprint(fx.repo.getNode('diary'));
+    checkItems(fx.db, { noteId: 'garden', items: [{ id, fingerprint }] });
+  });
+  writingAs({ kind: 'assistant', name: 'Sara' }, () => set('Water daily.\n\nPrune.'));
+  await fx.ws.load();
+  await fx.press('review');
+  await wait(100);
+  assert.match(fx.panel('review'), /Water.*daily.*It is hot/s);
+  assert.doesNotMatch(fx.panel('review'), /No reason was given/);
+  assert.doesNotMatch(fx.panel('review'), /It is July/);
+});

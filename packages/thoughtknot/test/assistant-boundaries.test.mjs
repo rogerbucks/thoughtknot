@@ -1283,3 +1283,50 @@ test('an assistant gets a link to a spot, with codes only, and one answer for wh
   assert.match(JSON.stringify(asked), /no longer in the note/);
   assert.deepEqual(app.research().nodes, before, 'the notes stay as they were');
 });
+
+test('the reasons of a note stay with it, and one that names what an assistant can not read is left out', async (t) => {
+  const app = openApp(t, { fill: fillPrivate });
+  const content = () => JSON.parse(app.research().nodes.find((n) => n.id === 'bulbs').content_json);
+  const given = [
+    { words: 'Plant in May', why: 'The guide says so', from: '[Tulips](tk:note/tulips)', ruled_out: 'Pots' },
+    { why: 'Asked for it' },
+  ];
+  const args = { id: 'bulbs', name: 'Bulbs', note: 'Plant in May' };
+  await app.call('thoughtknot_propose_note', { ...args, reasons: given });
+  const [first, whole] = Object.values(content().reasons);
+  assert.deepEqual([first, whole], given);
+
+  // One for the same words takes the place of the first, the others stay, and a change of the words alone keeps them.
+  const from = () => app.research().nodes.find((n) => n.id === 'bulbs').rev;
+  const again = [{ words: 'Plant in May', why: 'It is cooler then' }];
+  await app.call('thoughtknot_propose_note', { ...args, started_from: from(), reasons: again });
+  await app.call('thoughtknot_propose_note', { ...args, started_from: from(), note: 'Plant in May or June' });
+  assert.deepEqual(Object.values(content().reasons), [again[0], whole]);
+
+  // The user writes one that names a note this assistant can't read.
+  const record = { ...content(), id: 'bulbs' };
+  const secret = { why: 'Because of the aardvark', from: '[Plan](tk:note/only-private)' };
+  put(app.store, 'research', 'items', { ...record, rev: from() + 1, reasons: { ...record.reasons, mine: secret } });
+  for (const [name, more] of [
+    ['thoughtknot_get', { collection: 'items', id: 'bulbs' }],
+    ['thoughtknot_list', { collection: 'items' }],
+    ['thoughtknot_search', { query: 'aardvark' }],
+    ['thoughtknot_app_snapshot', {}],
+    ['thoughtknot_core_request', { method: 'GET', path: '/nodes/bulbs' }],
+    ['thoughtknot_core_request', { method: 'GET', path: '/revisions' }],
+  ]) {
+    const text = JSON.stringify(await app.call(name, more)).replace('"query":"aardvark"', '');
+    assert.doesNotMatch(text, /because of the|only-private|"mine"/i, `${name} ${more.path ?? ''}`);
+  }
+  const read = JSON.stringify(await app.call('thoughtknot_get', { collection: 'items', id: 'bulbs' }));
+  assert.match(read, /It is cooler then/, 'the others are read as before');
+  const { mine: _mine, ...others } = content().reasons;
+  const body = { expected_rev: from(), patch: { content_json: { ...content(), reasons: others } } };
+  const left = await app.call('thoughtknot_core_request', { method: 'PATCH', path: '/nodes/bulbs', body });
+  assert.match(JSON.stringify(left), /they stay/, 'it can not take that one out either');
+
+  for (const bad of ['no', [{ words: 'Plant' }], [{ why: 4 }], [{ why: 'x'.repeat(4001) }]]) {
+    const out = await app.call('thoughtknot_propose_note', { ...args, started_from: from(), reasons: bad });
+    assert.equal(out.result.isError, true, JSON.stringify(bad).slice(0, 40));
+  }
+});

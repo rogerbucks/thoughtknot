@@ -1,4 +1,5 @@
 // MCP tool schemas and enum constants for Tier 2 container and placement proposals (#3263).
+import { REASONS_SCHEMA } from './reasons.mjs';
 
 export const CONTAINER_KINDS = Object.freeze(['container', 'topic', 'page', 'note', 'section', 'mission', 'grouping']);
 export const CONTAINER_LAYOUTS = Object.freeze([
@@ -70,6 +71,7 @@ export const CONTAINER_MCP_TOOLS = Object.freeze([
         title: { type: 'string', description: 'Display title for the container.' },
         summary: { type: 'string', description: 'Optional summary text.' },
         note: { type: 'string', description: 'Optional note body text.' },
+        reasons: REASONS_SCHEMA,
         topic: { type: 'string', description: 'Workspace topic id (defaults to "workspace-main").' },
         default_layout: {
           type: 'string',

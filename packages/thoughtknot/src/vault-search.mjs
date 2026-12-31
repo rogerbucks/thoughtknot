@@ -2,7 +2,14 @@
 import { gather, keepWanted, oneByOne, picksPieces } from '../web/whats-listed.js';
 import { maybePiece, readHolders } from './core-repo-listed.mjs';
 import { plainSnippet, showsPlaces } from './embed-privacy.mjs';
+import { withoutReasons } from './reasons.mjs';
 import { rowCollection, sanitizeFts } from './sqlite-vault-helpers.mjs';
+
+/** The words around a match. A reason can name what this assistant may not read, so none is quoted here. */
+function snippetOf({ content_json: raw, _snippet: found }, query) {
+  const said = withoutReasons(raw);
+  return said !== raw || showsPlaces(raw) ? plainSnippet(said, query) : found || '';
+}
 
 const COLLECTION =
   "COALESCE(json_extract(n.properties_json,'$._legacy_collection'),json_extract(n.properties_json,'$._mission_store'),n.kind)";
@@ -89,7 +96,7 @@ export function searchVault(
     ...nameOf(node),
     topic: node.topic,
     status: node.trust_status || 'not checked',
-    snippet: showsPlaces(match.content_json) ? plainSnippet(match.content_json, rawQuery) : match._snippet || '',
+    snippet: snippetOf(match, rawQuery),
     rank: match._rank,
   });
   const notesOf = new Map();

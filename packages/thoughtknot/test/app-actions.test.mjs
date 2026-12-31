@@ -76,7 +76,7 @@ test('every action of the note screen has its control, and no two share a key', 
   const fx = await open(t);
   await fx.select('diary');
   // These are there only for a table, for an item in a note with an order, in the Antigravity app, with
-  // reminders, while the timeline is open, and for a drawing that is picked.
+  // reminders, on a wide screen, while the timeline is open, and for a drawing that is picked.
   const sometimes = new Set([
     'add-note',
     'more-export',
@@ -86,6 +86,7 @@ test('every action of the note screen has its control, and no two share a key', 
     'tl-play',
     'tl-add-moment',
     'note-remind',
+    'why-where-beside',
     'ink-join',
     'full-split',
     'ink-split',
