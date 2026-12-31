@@ -49,7 +49,6 @@ No dates yet.
 
 Not decided. Build what does not depend on the answer, and keep the choice easy to change.
 
-- Whether the language settings are right as drawn. Claude recommends that the note to AI starts off (#3467, #3469).
 - The first languages. Claude recommends Arabic, German and Japanese, each checked by a fluent person (#3472).
 - Whether a picked layout saves straight away (#3337).
 - Whether assistants may read finances (#3349).
