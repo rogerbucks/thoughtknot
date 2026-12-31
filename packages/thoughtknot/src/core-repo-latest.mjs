@@ -20,13 +20,20 @@ function climber(db) {
   const above = db.prepare('SELECT parent_id FROM placements WHERE child_id = ? AND deleted_at IS NULL').pluck();
   const known = new Map();
   /** A line of a mission is not a note by itself. A note with items of its own still is one there. */
-  const isInMission = (id, seen = new Set()) =>
-    above.all(id).some((up) => {
-      if (seen.has(up)) return false;
-      seen.add(up);
-      const holder = read.get(up);
-      return Boolean(holder) && (MISSIONS.has(holder.kind) || isInMission(up, seen));
-    });
+  const isInMission = (id, seen = new Set()) => {
+    const holders = above
+      .all(id)
+      .map((up) => [up, read.get(up)])
+      .filter(([, one]) => one);
+    // One that is in a topic as well is a note there.
+    return (
+      holders.length > 0 &&
+      holders.every(([up, holder]) => {
+        if (seen.has(up)) return false;
+        return MISSIONS.has(holder.kind) || isInMission(up, new Set([...seen, up]));
+      })
+    );
+  };
   const isNote = (node) => canBeNote(node) && (node.role === 'container' || !isInMission(node.id));
   return function notesOf(id) {
     if (known.has(id)) return known.get(id);
