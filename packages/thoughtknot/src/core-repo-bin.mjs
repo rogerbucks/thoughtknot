@@ -209,6 +209,7 @@ function hideWithAll(db, node, ctx) {
     hide(db, ctx, NODES, gone, entry);
   }
   const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry, id: node.id }), [
+    'parent_id',
     'child_id',
     'from',
     'of',

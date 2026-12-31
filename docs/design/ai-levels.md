@@ -109,7 +109,9 @@ ask or no. The strictest of these counts:
 - **A record in the research notes that is marked private.** New ones are refused there. One from before is left out for every
   assistant in the same way as finance, with its comments, its links and the frozen copies that hold it, and no answer says so.
   A link or a place with the mark is left out too. The user still sees all of it, and it's open again once the user takes the
-  mark off.
+  mark off. Entries of its history that hold the mark stay out.
+- **What it can still tell:** that a note can't go inside another one, when a hidden place would make that a circle. Adding
+  an item where a hidden place already has it makes a second place, which the user sees beside the first.
 - **Data tables,** until there is a tool for them (docs/design/data-tables.md).
 - `src/only-for-user.mjs` says what these are. No one is asked about them, so there is no setting.
 
