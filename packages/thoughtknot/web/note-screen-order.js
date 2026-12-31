@@ -41,6 +41,7 @@ const IN_ORDER = [
   'checklist',
   'steps',
   'pyramid',
+  'cycle',
 ];
 
 export const placeIn = (local, holder, id) =>

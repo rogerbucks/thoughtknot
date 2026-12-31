@@ -1,0 +1,336 @@
+/* Cycle, Cause and effect and Overlap (#3646). Start and end only, and no fixed heights on what holds words. */
+
+/* One after the other, with an arrow to the next. What says that it starts again comes last. */
+.layout-body-cycle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+
+  &:not(.is-ring) > .tk-slot,
+  &.is-ring[data-room='narrow'] > .tk-slot {
+    position: relative;
+  }
+
+  & > .tk-slot::after {
+    content: '';
+    position: absolute;
+    inset-block-end: -16px;
+    inset-inline-start: calc(50% - 5px);
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border: solid var(--tk-muted);
+    border-width: 0 2px 2px 0;
+    pointer-events: none;
+    transform: rotate(45deg);
+  }
+
+  & > .tk-slot:only-of-type:last-child::after,
+  & > .tk-cycle-arrow {
+    display: none;
+  }
+}
+
+.tk-cycle-again {
+  padding: 8px 12px;
+  border: 2px dashed var(--tk-border);
+  border-radius: 10px;
+  color: var(--tk-ink);
+  font-weight: 600;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  text-align: center;
+}
+
+/* The ring. Each item and each arrow knows its angle. */
+.layout-body-cycle.is-ring:is([data-room='wide'], [data-room='middle']:not(.is-many)) {
+  --tk-box: calc(180px * var(--tk-text-scale, 1));
+  --tk-rx: min(calc(50% - var(--tk-box) / 2), calc(1px * var(--tk-reach) * var(--tk-text-scale, 1)));
+  --tk-ry: calc(1px * var(--tk-high) * var(--tk-text-scale, 1));
+
+  display: block;
+  position: relative;
+  height: calc(2 * var(--tk-ry) + 72px * var(--tk-text-scale, 1));
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block-start: calc(50% - var(--tk-ry));
+    inset-inline-start: calc(50% - var(--tk-rx));
+    box-sizing: border-box;
+    width: calc(2 * var(--tk-rx));
+    height: calc(2 * var(--tk-ry));
+    border: 2px solid var(--tk-border);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  & > :is(.tk-slot, .tk-cycle-arrow) {
+    position: absolute;
+    inset-block-start: calc(50% + var(--tk-sin) * var(--tk-ry));
+    inset-inline-start: calc(50% + var(--tk-cos) * var(--tk-rx));
+  }
+
+  & > .tk-slot {
+    width: var(--tk-box);
+    translate: -50% -50%;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  & > .tk-cycle-arrow {
+    display: block;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    border: solid var(--tk-muted);
+    border-width: 2px 2px 0 0;
+    pointer-events: none;
+    translate: -50% -50%;
+    transform: rotate(calc(var(--tk-turn) + 45deg));
+  }
+
+  &:dir(rtl) > :is(.tk-slot, .tk-cycle-arrow) {
+    translate: 50% -50%;
+  }
+
+  &:dir(rtl) > .tk-cycle-arrow {
+    transform: scaleX(-1) rotate(calc(var(--tk-turn) + 45deg));
+  }
+
+  /* The middle is the same from both sides, and its words can run another way than the note. */
+  & > .tk-cycle-again {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    max-width: calc(2 * var(--tk-rx) - var(--tk-box) - 24px);
+    border: 0;
+    translate: -50% -50%;
+  }
+}
+
+/* Causes. With little room the groups stand under what they lead to. */
+.layout-body-fishbone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(8px * var(--tk-space, 1));
+
+  &[data-room]:not([data-room='narrow']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  & > :is(.is-rest, .tk-effect) {
+    grid-column: 1 / -1;
+  }
+
+  & > .tk-spine {
+    display: none;
+  }
+}
+
+.tk-effect {
+  align-self: center;
+  padding: 12px;
+  border: 2px solid var(--tk-brand);
+  border-radius: 10px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font-weight: 600;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  overflow-wrap: anywhere;
+}
+
+.layout-body-fishbone[data-room='wide']:not(.is-large) {
+  --tk-rib: 40px;
+
+  grid-template-rows: auto auto auto auto;
+  grid-template-columns: repeat(var(--tk-cols), minmax(0, 1fr)) minmax(0, calc(170px * var(--tk-text-scale, 1)));
+  gap: 0;
+
+  & > .tk-effect {
+    grid-area: 2 / -2 / 3 / -1;
+  }
+
+  /* The line that leads there, with its arrow. */
+  & > .tk-spine {
+    display: block;
+    position: relative;
+    grid-area: 2 / 1 / 3 / -2;
+    align-self: center;
+    height: 4px;
+    margin-inline-end: 6px;
+    background: var(--tk-muted);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block-start: -4px;
+      inset-inline-end: 0;
+      box-sizing: border-box;
+      width: 12px;
+      height: 12px;
+      border: solid var(--tk-muted);
+      border-width: 4px 4px 0 0;
+      transform: rotate(45deg);
+    }
+
+    &:dir(rtl)::after {
+      transform: rotate(-135deg);
+    }
+  }
+
+  & > .tk-lane:not(.is-rest) {
+    position: relative;
+    grid-column: var(--tk-column);
+    padding-inline-end: calc(var(--tk-rib) + 8px);
+    border-radius: 0;
+    background: none;
+
+    /* A thin slanted line, as high as the group is. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      width: var(--tk-rib);
+      background: linear-gradient(
+        to top right,
+        transparent calc(50% - 1.5px),
+        var(--tk-muted) calc(50% - 1px),
+        var(--tk-muted) calc(50% + 1px),
+        transparent calc(50% + 1.5px)
+      );
+      pointer-events: none;
+    }
+  }
+
+  & > .is-above {
+    grid-row: 1;
+  }
+
+  & > .is-below {
+    grid-row: 3;
+  }
+
+  & > .is-below::after,
+  &:dir(rtl) > .is-above::after {
+    scale: -1 1;
+  }
+
+  &:dir(rtl) > .is-below::after {
+    scale: 1;
+  }
+
+  & > .tk-lane.is-rest {
+    grid-row: 4;
+    margin-block-start: 16px;
+  }
+}
+
+/* Overlap. With little room each way to have the tags is a box of its own. */
+.layout-body-overlap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(8px * var(--tk-space, 1));
+
+  & > .tk-shape {
+    display: none;
+  }
+}
+
+.layout-body-overlap[data-room]:not([data-room='narrow']) {
+  & > .is-rest {
+    grid-column: 1 / -1;
+  }
+
+  &:is([data-set='2'], [data-set='3']) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+
+    & > .tk-lane:not(.is-rest) {
+      z-index: 1;
+      min-height: 120px;
+      padding: 24px 20px;
+      background: none;
+    }
+
+    & > .is-rest {
+      margin-block-start: 16px;
+    }
+
+    & > .tk-shape {
+      display: block;
+      border: 2px solid var(--tk-shape);
+      border-radius: 72px;
+      background: color-mix(in srgb, var(--tk-shape) 12%, transparent);
+      pointer-events: none;
+    }
+  }
+
+  & > [data-shape='0'] {
+    --tk-shape: var(--tk-brand);
+
+    grid-area: 1 / 1 / 2 / 3;
+  }
+
+  & > [data-shape='1'] {
+    --tk-shape: var(--tk-ok);
+
+    grid-area: 1 / 2 / 2 / 4;
+  }
+
+  & > [data-shape='2'] {
+    --tk-shape: var(--tk-warn);
+
+    grid-area: 2 / 1 / 4 / 4;
+  }
+
+  &[data-set='3'] > :is([data-shape='0'], [data-shape='1']) {
+    grid-row: 1 / 3;
+  }
+
+  & > [data-lane='0'] {
+    grid-area: 1 / 1;
+  }
+
+  & > [data-lane='0+1'] {
+    grid-area: 1 / 2;
+  }
+
+  & > [data-lane='1'] {
+    grid-area: 1 / 3;
+  }
+
+  & > [data-lane='0+2'] {
+    grid-area: 2 / 1;
+  }
+
+  & > [data-lane='0+1+2'] {
+    grid-area: 2 / 2;
+  }
+
+  & > [data-lane='1+2'] {
+    grid-area: 2 / 3;
+  }
+
+  & > [data-lane='2'] {
+    grid-area: 3 / 1 / 4 / 4;
+  }
+}
+
+/* What is in no group stands beside each other, because there can be much of it. */
+:is(.layout-body-fishbone, .layout-body-overlap)[data-room]:not([data-room='narrow']) > .tk-lane.is-rest {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(220px * var(--tk-text-scale, 1))), 1fr));
+  align-items: start;
+
+  &.is-empty:not(.is-dragging *) {
+    display: none;
+  }
+
+  & > .tk-g-head {
+    grid-column: 1 / -1;
+  }
+}

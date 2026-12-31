@@ -143,6 +143,9 @@ for (const [mode, label] of [
   ['boxes', 'Named boxes'],
   ['matrix', 'Matrix'],
   ['pyramid', 'Pyramid'],
+  ['cycle', 'Cycle'],
+  ['fishbone', 'Cause and effect'],
+  ['overlap', 'Overlap'],
 ]) {
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }
