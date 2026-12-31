@@ -211,3 +211,81 @@ test('the player stops where it should with a sound on, and the sound stops ther
   player.tick(16);
   assert.deepEqual([player.playing, player.currentTimeMs, audioEl.paused, audioEl.currentTime], [false, 2000, true, 2]);
 });
+
+const inkRow = (ink, more = {}) => ({
+  track_id: 'tour',
+  target_node_id: 'diary',
+  at_ms: 1000,
+  duration_ms: 2000,
+  props_json: effect('fx-i', 'draw', { ink }),
+  ...more,
+});
+
+test('an effect on ink is one row, and only what can be read in full is stored', async (t) => {
+  const fx = await withTimeline(t);
+  const good = { v: 1, kind: 'style', color: 'pink', width: 2, edge: 'faded', repeat: 3, back: true };
+  const { cues } = await post(fx, '/timeline-cues/change', { create: [inkRow(good)] });
+  assert.deepEqual(JSON.parse(cues[0].props_json).ink, good);
+  const bad = [
+    null,
+    [],
+    'on',
+    { kind: 'on' },
+    { v: 2, kind: 'on' },
+    { v: 1, kind: 'melt' },
+    { v: 1, kind: 'on', color: 'pink' },
+    { v: 1, kind: 'on', edge: 'constructor' },
+    { v: 1, kind: 'on', amount: 0 },
+    { v: 1, kind: 'on', amount: '1' },
+    { v: 1, kind: 'on', repeat: 21 },
+    { v: 1, kind: 'on', repeat: 1.5 },
+    { v: 1, kind: 'on', back: 1 },
+    { v: 1, kind: 'style', color: 'url(#x)' },
+    { v: 1, kind: 'on', note: 'words' },
+  ];
+  for (const ink of bad) {
+    await assert.rejects(post(fx, '/timeline-cues/change', { create: [inkRow(ink)] }), /ink/, JSON.stringify(ink));
+  }
+  assert.equal((await cuesOf(fx)).length, 1);
+});
+
+test('an effect on ink goes and comes back with its item, and none is left when the bin is emptied', async (t) => {
+  const fx = await withTimeline(t);
+  await post(fx, '/timeline-cues/change', { create: [inkRow({ v: 1, kind: 'on' })] });
+  const [before] = await cuesOf(fx);
+  const { undo } = await fx.api(`${HERE}/steps`);
+  await post(fx, '/steps/undo', { step: undo.step });
+  assert.equal((await cuesOf(fx)).length, 0);
+  const { redo } = await fx.api(`${HERE}/steps`);
+  await post(fx, '/steps/redo', { step: redo.step });
+  const [again] = await cuesOf(fx);
+  assert.deepEqual([again.id, again.props_json], [before.id, before.props_json]);
+  await fx.api(`${HERE}/nodes/diary`, { method: 'PATCH', body: { expected_rev: 1, patch: { title: 'Changed' } } });
+  assert.deepEqual(await cuesOf(fx), [again], 'a change to the item leaves it alone');
+  await post(fx, '/nodes/diary', {}, 'DELETE');
+  assert.equal((await cuesOf(fx)).length, 0);
+  await post(fx, '/bin/put-back', { id: 'diary' });
+  assert.equal((await cuesOf(fx))[0].props_json, before.props_json);
+  await post(fx, '/nodes/diary', {}, 'DELETE');
+  await post(fx, '/bin/empty', { as_at: (await fx.api(`${HERE}/bin`)).as_at });
+  assert.equal((await fx.api(`${HERE}/timelines`)).timelines[0].waiting, 0, 'nothing is left that waits');
+});
+
+test('an assistant can change nothing of an effect on ink, or of what is kept beside the timeline', async (t) => {
+  const fx = await withTimeline(t);
+  const [cue] = (await post(fx, '/timeline-cues/change', { create: [inkRow({ v: 1, kind: 'on' })] })).cues;
+  const asked = [
+    ['/timeline-cues/change', 'POST', { create: [inkRow({ v: 1, kind: 'off' })] }],
+    ['/timeline-cues/change', 'POST', { delete: [{ id: cue.id, expected_rev: 1 }] }],
+    [`/timeline-cues/${cue.id}`, 'PATCH', { expected_rev: 1, patch: { props_json: {} } }],
+    [
+      '/view-overrides',
+      'POST',
+      { target_container_id: 'garden', owner_id: 'app:timeline', persistence: 'saved', deltas_json: { v: 1 } },
+    ],
+  ];
+  for (const [at, method, body] of asked) {
+    await assert.rejects(fx.assistant(`${HERE}${at}`, { method, body }), `${method} ${at} was let through`);
+  }
+  assert.deepEqual(await cuesOf(fx), [cue]);
+});

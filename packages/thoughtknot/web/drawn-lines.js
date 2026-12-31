@@ -169,9 +169,14 @@ function through([ax, ay], [bx, by], [cx, cy]) {
 export function middleOf(lines) {
   const all = lines.flatMap(({ points }) => points);
   const isIn = (c, at) => c && hypot(at[0] - c.x, at[1] - c.y) <= c.r * (1 + 1e-9) + 1e-9;
-  // Points that follow each other are looked at far apart, because in their own order it would take much longer.
-  const step = [7919, 104729].find((n) => all.length % n !== 0);
-  const mixed = all.map((_, i) => all[(i * step) % all.length]);
+  // Looked at in a mixed order, because in their own it could take very long. It is the same one each time.
+  const mixed = [...all];
+  let seed = 1;
+  for (let i = mixed.length - 1; i > 0; i -= 1) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor((seed / 4294967296) * (i + 1));
+    [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
+  }
   let circle = null;
   mixed.forEach((a, i) => {
     if (isIn(circle, a)) return;

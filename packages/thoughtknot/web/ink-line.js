@@ -77,6 +77,9 @@ export function showLine(line, isShown) {
   line.style.visibility = visibility;
   const el = looks.get(line)?.el;
   if (el) el.style.visibility = visibility;
+  // What an effect shows for it goes along.
+  const effect = (el ?? line).nextElementSibling;
+  if (effect?.classList.contains('is-ink-effect')) effect.style.visibility = visibility;
 }
 
 export function removeLine(line) {
@@ -84,13 +87,20 @@ export function removeLine(line) {
   line.remove();
 }
 
-/** A line with the same look that no tool knows of, right after it. */
-export function copyLine(line, className) {
+/**
+ * A line with the same look that no tool knows of, right after it or `into` a group. It can have other points, a colour
+ * of its own, and be so many times as wide.
+ */
+export function copyLine(line, className, { points = null, color = null, width = 1, into = null } = {}) {
   const copy = line.cloneNode();
   for (const name of ['data-drawing', 'data-line']) copy.removeAttribute(name);
   copy.setAttribute('class', className);
+  if (points) copy.setAttribute('points', points);
+  if (color) copy.setAttribute('stroke', color);
+  if (width !== 1) copy.setAttribute('stroke-width', String(Number(copy.getAttribute('stroke-width')) * width));
   const look = looks.get(line);
-  (look?.el ?? line).after(copy);
-  if (look) givePen(copy, look.pen, look);
+  if (into) into.appendChild(copy);
+  else (look?.el ?? line).after(copy);
+  if (look) givePen(copy, color ? { ...look.pen, tone: undefined } : look.pen, look);
   return copy;
 }
