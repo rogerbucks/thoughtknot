@@ -15,7 +15,7 @@ import {
   getLatestSchemaVersion,
   rebuildTableWithForeignKeysOff,
 } from './sqlite-migrations.mjs';
-import { settleRestore } from './swap-files.mjs';
+import { BEING_PUT_BACK, settleRestore } from './swap-files.mjs';
 
 export { applyMigrations, getLatestSchemaVersion, rebuildTableWithForeignKeysOff };
 
@@ -261,11 +261,11 @@ export class StudioSqliteDb {
 /** Keeps a restore away from these notes until the function that it returns is called. */
 function holdNotes(dbPath, { readonly = false, mode = 0o755 }) {
   const root = path.dirname(dbPath);
-  settleRestore(root, { readonly });
+  settleRestore(root);
   if (readonly) return null;
   fs.mkdirSync(root, { recursive: true, mode });
   const release = holdPlace(root);
-  if (!release) throw new Refusal('unavailable', 'A backup of these notes is being put back. Try again in a moment.');
+  if (!release) throw new Refusal('unavailable', BEING_PUT_BACK);
   return release;
 }
 
