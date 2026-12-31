@@ -10,6 +10,10 @@ function mk(doc, tag, cls, text) {
   return n;
 }
 
+/** A dropped, pasted or attached file is not stored yet. The New Note box says the same before it saves. */
+export const ONLY_THE_NAME = 'Only the name was kept, not the file. Keep your original.';
+export const ONLY_THE_NAMES = 'Only the names were kept, not the files. Keep your originals.';
+
 /** UXIN C: Extracts normalized capture items from a DragEvent/ClipboardEvent DataTransfer object. */
 export function extractCaptureItems(dataTransfer) {
   if (!dataTransfer) return [];
@@ -80,15 +84,17 @@ export function buildCapturePlan({
         order_idx: Date.now() + idx,
         ...(dropCoords ? { x: Math.round(dropCoords.x + idx * 24), y: Math.round(dropCoords.y + idx * 24) } : {}),
       },
-      derivedPayload: item.needsDerived
-        ? {
-            kind: 'text',
-            title: item.derivedKind === 'transcript' ? `Transcript · ${item.title}` : `OCR · ${item.title}`,
-            extractor: item.derivedKind === 'transcript' ? 'local_transcript' : 'local_ocr',
-            derived_kind: item.derivedKind,
-            content_json: { text: `Pending local ${item.derivedKind} extraction for ${item.title}.` },
-          }
-        : null,
+      // Without the file there is nothing to read the words from.
+      derivedPayload:
+        item.needsDerived && item.content_json?.src
+          ? {
+              kind: 'text',
+              title: item.derivedKind === 'transcript' ? `Transcript · ${item.title}` : `OCR · ${item.title}`,
+              extractor: item.derivedKind === 'transcript' ? 'local_transcript' : 'local_ocr',
+              derived_kind: item.derivedKind,
+              content_json: { text: `Pending local ${item.derivedKind} extraction for ${item.title}.` },
+            }
+          : null,
     };
   });
 }

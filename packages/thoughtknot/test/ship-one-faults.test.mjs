@@ -7,7 +7,8 @@ import { listPlacements } from '../src/core-repo-crud.mjs';
 import { buildMaps } from '../web/stage2-scope.js';
 import { buildScopedMaps } from '../web/stage2-slash-actions.js';
 import { notLoaded } from '../web/note-screen-subline.js';
-import { renderContainerTree } from '../web/container-renderer.js';
+import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
+import { leaveNew } from '../web/note-options.js';
 import { reveal } from '../web/note-screen-used.js';
 import { ALL_AREAS } from '../web/research-scope.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -232,19 +233,48 @@ test('one press on a map inside a note selects it, and Enter opens it', async (t
   assert.ok(!fx.all().some((el) => el.className.startsWith('tk-edit')));
 });
 
-test('a map inside a note counts what its own filter hides', () => {
-  const [garden, beds] = ['garden', 'beds'].map((id) => ({ id, role: 'container', kind: 'note', title: id }));
-  const doc = makeFakeDoc();
-  const targetEl = doc.createElement('div');
-  const placementsByParent = new Map([
-    ['garden', [{ id: 'p', parent_id: 'garden', child_id: 'beds' }]],
-    ['beds', [{ id: 'q', parent_id: 'beds', child_id: 'kale' }]],
-  ]);
-  const nodesById = new Map([garden, { ...beds, default_layout: 'spatial' }].map((node) => [node.id, node]));
-  const callbacks = { countIn: (id) => (id === 'beds' ? 5 : 0) };
-  renderContainerTree({ doc, targetEl, rootNodeId: 'garden', nodesById, placementsByParent, callbacks });
-  const words = (el) => [el._text, ...el.children.map(words)].join(' ');
-  assert.match(words(targetEl), /A map with 5 items\./);
+/** Keeps a filter on a note that leaves only what has `value` in its name. */
+const keepFilter = (fx, id, value) =>
+  post(fx, '/view-overrides', {
+    target_container_id: id,
+    owner_id: 'app:options',
+    deltas_json: { v: 1, filter: { any: false, rules: [{ field: 'name', op: 'has', value }] } },
+  });
+
+test('a map inside a note counts what its own filter hides', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.createNode({
+    id: 'plot',
+    role: 'container',
+    kind: 'map',
+    title: 'Plot',
+    topic: 'garden',
+    default_layout: 'spatial',
+  });
+  fx.repo.createPlacement({ parent_id: 'garden', child_id: 'plot', order_idx: 90 });
+  for (const child_id of ['gate', 'seeds', 'diary']) fx.repo.createPlacement({ parent_id: 'plot', child_id });
+  await keepFilter(fx, 'plot', 'gate');
+  await fx.ws.load();
+  await rest();
+  const map = fx.all().find((el) => el.dataset.nodeId === 'plot');
+  assert.match(fx.words(map), /A map with 3 items\./);
+});
+
+test('a note that was shown because of what is in it stays while that is chosen', async () => {
+  const place = (parent_id, child_id) => ({ parent_id, child_id });
+  const local = {
+    placements: [place('garden', 'bed'), place('bed', 'row'), place('row', 'pea'), place('garden', 'kale')],
+    newItems: new Set(['bed', 'row', 'pea', 'mint']),
+    changedRow: null,
+    activeContainerId: 'garden',
+    triedOptions: new Map(),
+    noteOptions: [],
+  };
+  const ctx = { local, coreBase: () => '' };
+  await leaveNew(ctx, 'pea');
+  assert.deepEqual([...local.newItems], ['bed', 'row', 'pea']);
+  await leaveNew(ctx, 'kale');
+  assert.deepEqual([...local.newItems], []);
 });
 
 test('a title that is changed again after a failed save is saved, and not called changed elsewhere', async (t) => {
@@ -306,4 +336,46 @@ test('a search result on another tab, or in a group there, opens that tab', asyn
   await fx.click(found);
   await rest();
   assert.deepEqual([openTitle(fx), isShown('diary')], ['garden', true]);
+});
+
+test('a dropped file says that only its name was kept, when it is dropped and on its card', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const frame = () => fx.all().find((el) => el.dataset.nodeId === 'garden' && el.className.startsWith('tk-container'));
+  const drop = async (...files) => {
+    frame().dispatch('drop', { dataTransfer: { files, types: ['Files'], getData: () => '' } });
+    await rest();
+  };
+  await drop({ name: 'bed.jpg', type: 'image/jpeg', size: 3_000_000 }, { name: 'quote.pdf', type: 'application/pdf' });
+  assert.match(fx.said(), /Only the names were kept, not the files\. Keep your originals\./);
+  const cards = fx.all().filter((el) => el.className === 'tk-mm-name-only');
+  assert.deepEqual(
+    cards.map(fx.words).map((words) => words.trim().replace(/\s+/g, ' ')),
+    [
+      '📎 bed.jpg · image/jpeg · 2930 KB Only the name was kept, not the file. Keep your original.',
+      '📎 quote.pdf · application/pdf Only the name was kept, not the file. Keep your original.',
+    ],
+  );
+  assert.doesNotMatch(fx.words(fx.hostEl), /Pending|OCR/);
+  await fx.click(fx.toastButton('Undo'));
+  await rest();
+  assert.equal(fx.inside('garden').length, 2);
+  await drop({ name: 'bird.mp3', type: 'audio/mpeg', size: 9000 });
+  assert.match(fx.said(), /Only the name was kept, not the file\. Keep your original\./);
+});
+
+test('a picture or a sound that is there is shown as before', () => {
+  const shown = (content_json) => {
+    const node = { id: 'n', role: 'element', kind: 'media', title: 'Bed', content_json };
+    return renderUnifiedMultimediaBody({ doc: makeFakeDoc(), node });
+  };
+  const src = 'data:image/png;base64,AAAA';
+  for (const held of [
+    { filename: 'bed.png', mime: 'image/png', src },
+    { blocks: [{ type: 'image', filename: 'bed.png', src }] },
+    { blocks: [{ type: 'file', filename: 'quote.pdf', path: 'sources/quote.pdf' }] },
+    { blocks: [{ type: 'audio', title: 'Bird', src: 'https://example.com/bird.mp3' }] },
+  ])
+    assert.equal([...shown(held).querySelectorAll('.tk-mm-name-only')].length, 0, JSON.stringify(held));
+  const lost = shown({ blocks: [{ type: 'audio', filename: 'bird.mp3', mime: 'audio/mpeg', src: '' }] });
+  assert.equal([...lost.querySelectorAll('.tk-mm-name-only')].length, 1);
 });
