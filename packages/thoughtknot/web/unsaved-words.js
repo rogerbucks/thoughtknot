@@ -3,7 +3,7 @@
 
 /** `base` is where that vault is, such as /api/core/research/. */
 export function unsavedIn(local, base) {
-  const { unsaved, drafts = [], fieldDrafts = [], formulaDrafts = [], timelineTyping = [] } = local;
+  const { unsaved, drafts = [], reasonDrafts = [], fieldDrafts = [], formulaDrafts = [], timelineTyping = [] } = local;
   const all = [
     // Titles and text, and a line that was drawn, which has a name instead of words.
     ...[...unsaved].map(([key, it]) => [key, it.what ?? it.title]),
@@ -13,6 +13,8 @@ export function unsavedIn(local, base) {
     ...[...timelineTyping].flatMap(([key, it]) => (unsaved.has(key) ? [] : [[key, it.words]])),
     // Comments.
     ...drafts,
+    // Reasons.
+    ...[...reasonDrafts].flatMap(([key, it]) => (unsaved.has(key) ? [] : [[key, Object.values(it.boxes).join(' / ')]])),
   ];
   return all.flatMap(([key, words]) => (key.startsWith(base) && String(words ?? '').trim() ? [String(words)] : []));
 }
