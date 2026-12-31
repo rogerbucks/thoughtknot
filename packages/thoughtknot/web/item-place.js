@@ -10,6 +10,8 @@ const { max } = Math;
 
 const starts = new WeakMap();
 const boxes = new WeakMap();
+const blocks = new WeakMap();
+const followers = new WeakMap();
 const isNumber = (n) => typeof n === 'number';
 
 /** Where an item of a map shows, in the map's own pixels. */
@@ -30,8 +32,23 @@ export function sizeOnMap(slot, { w, h }, isShut) {
   return px;
 }
 
+/** Says which items of a map make way together: lists of their boxes. An item can be in two, and then all of those do. */
+export function holdBlocks(note, lists) {
+  const all = new Map();
+  lists.forEach((list, i) => {
+    const same = new Set(list.map((slot) => all.get(slot)).filter((n) => n !== undefined));
+    for (const [slot, n] of all) if (same.has(n)) all.set(slot, i);
+    for (const slot of list) all.set(slot, i);
+  });
+  blocks.set(note, all);
+}
+
+/** Runs each time the items of this note got their places on a map. */
+export const whenPlaced = (note, run) => followers.set(note, run);
+
 /** Puts every item in its place. All are measured before any is moved. `first` are being changed, and stay. */
 export function placeOnMap(body, slots, placeOf, first = []) {
+  const block = blocks.get(body.parentElement);
   const all = slots.map((slot) => {
     const { x, y } = placeOf(slot);
     if (!starts.has(slot))
@@ -45,7 +62,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
     const natural = slot.firstElementChild?.offsetHeight || slot.offsetHeight || 0;
     const height = isOpen ? Math.min(natural, SHORT) : slot.offsetHeight || 0;
     const box = boxAt(isNumber(x) ? x : left, isNumber(y) ? y : top, slot.offsetWidth || MAP.width, height);
-    return { ...box, isPlaced: isNumber(x) && isNumber(y), isFirst: first.includes(slot) };
+    return { ...box, isPlaced: isNumber(x) && isNumber(y), isFirst: first.includes(slot), block: block?.get(slot) };
   });
   const at = settle(all);
   slots.forEach((slot, i) => {
@@ -56,4 +73,5 @@ export function placeOnMap(body, slots, placeOf, first = []) {
   // The items are placed freely, so they give the note no size of their own.
   body.parentElement.style.minWidth = `${max(0, ...at.map((box) => box.r)) + PAD}px`;
   body.style.minHeight = `${max(360, ...at.map((box) => box.b + PAD))}px`;
+  followers.get(body.parentElement)?.();
 }

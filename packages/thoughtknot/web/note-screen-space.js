@@ -1,9 +1,13 @@
 // How much room there is between the items of a note (#3398). It is one of the note's own options.
 
+import { holdBlocks } from './item-place.js';
 import { SIZED, keepSizes } from './item-size.js';
+import { followItems } from './kept-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { SPACE, optionsOf, setOptions } from './note-options.js';
-import { mapFor, spaceMap } from './note-screen-map.js';
+import { isMap, mapFor, spaceMap } from './note-screen-map.js';
+import { blocksOn } from './note-screen-map-ink.js';
+import { frameOf } from './note-screen-pictures.js';
 
 const CHOICES = Object.freeze([
   [0.5, 'Close'],
@@ -20,7 +24,11 @@ export function showSizes(ctx) {
   for (const body of treeHost.querySelectorAll?.('.tk-container-body') ?? []) {
     show(body, optionsOf(ctx, body.parentElement?.dataset.nodeId).space);
   }
+  const root = frameOf(ctx.ui);
+  if (root) holdBlocks(root, isMap(root) ? blocksOn(ctx, root) : []);
   keepSizes(treeHost);
+  // The items are where they belong only now.
+  followItems(treeHost);
   // A note that shows whole is fitted again, now that all of it is there.
   ctx.screen?.zoom?.again();
 }
@@ -28,8 +36,8 @@ export function showSizes(ctx) {
 function fillSpace(ctx, body, note) {
   const { doc, ui } = ctx;
   const { space } = optionsOf(ctx, note.id);
-  const isMap = Boolean(mapFor(ctx, note.id));
-  const save = (value) => (isMap ? spaceMap(ctx, note, value) : setOptions(ctx, note.id, () => ({ space: value })));
+  const save = (value) =>
+    mapFor(ctx, note.id) ? spaceMap(ctx, note, value) : setOptions(ctx, note.id, () => ({ space: value }));
   const seg = mk(doc, 'div', 'tk-nm-seg is-spaces');
   for (const [value, label] of CHOICES) {
     seg.append(menuRow(doc, { key: `space-${value}`, label, checked: space === value, run: () => save(value) }));

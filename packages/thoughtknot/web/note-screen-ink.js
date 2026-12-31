@@ -148,8 +148,8 @@ export function putOnWords(ctx, { id, el, ...on }, points) {
 export function placeStroke(ctx, points) {
   const more = goesOnWith(ctx, points, ctx.local.ink.began);
   if (more) {
-    const { rect, size, last } = more;
-    return { target: { targetId: last.target, anchorSpace: last.anchorSpace, rect, size }, kept: last.kept, last };
+    const { rect, size, last, kept } = more;
+    return { target: { targetId: last.target, anchorSpace: last.anchorSpace, rect, size }, kept, last };
   }
   return placeOnWords(ctx, points) ?? placePicture(ctx, points);
 }
