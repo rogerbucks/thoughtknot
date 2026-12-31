@@ -368,3 +368,34 @@ test('the title of an item that is half typed is there after the page starts aga
   const again = await open(t, 'garden', { from: fx });
   await until(() => again.repo.getNode('diary').title === 'Tulips red', 'the title is saved');
 });
+
+test('a half-written reason is back the next time, and its words can be copied when the note is gone', async (t) => {
+  const fx = await start(t);
+  const key = '/api/core/research/diary/new';
+  fx.ws.inner().local.reasonDrafts.set(key, { noteId: 'diary', id: null, newId: 'own-1', boxes: { why: 'It rains' } });
+  await until(() => fx.storage.kept.size === 1, 'it is kept');
+  await close(fx);
+  const again = await open(t, 'garden', { from: fx });
+  const { local, screen } = again.ws.inner();
+  await until(() => local.reasonDrafts.size === 1, 'it is back');
+  assert.equal(sign(again), 'Not saved yet');
+  again.byKey('save-sign').onclick();
+  assert.equal(again.byKey('reason-why').value, 'It rains');
+  screen.panels.close();
+  const { nodes } = local;
+  local.nodes = nodes.filter((n) => n.id !== 'diary');
+  again.byKey('save-sign').onclick();
+  assert.match(again.words(again.hostEl), /It rains.*That note is no longer here/s);
+  const other = '/api/core/research/garden/new';
+  local.reasonDrafts.set(other, { noteId: 'garden', id: null, newId: 'own-2', boxes: { why: 'It is hot' } });
+  again.byKey('save-sign').onclick();
+  assert.equal(again.byKey('reason-why').value, 'It is hot', 'the lost one does not stand in its way');
+  again.byKey('reason-let-go').onclick();
+  screen.panels.close();
+  await local.unsaved.get(key).again();
+  assert.equal(again.byKey('reason-why').value, 'It rains', 'the note is back, so it can be saved there');
+  assert.equal(local.unsaved.size, 0);
+  again.byKey('reason-let-go').onclick();
+  await until(() => again.storage.kept.size === 0, 'it is let go');
+  assert.equal(sign(again), 'Saved');
+});

@@ -6,6 +6,7 @@ import {
   PARTS,
   canExplain,
   nameOfPart,
+  openWaitingReason,
   partWith,
   reasonsOf,
   removeReason,
@@ -396,6 +397,7 @@ export function whereRow(ctx, body) {
 
 export function bindReasons(ctx, add) {
   const { doc, ui, hostEl, local } = ctx;
+  ctx.showWaiting = () => openWaitingReason(ctx);
   add('reasons', 'tk-note-reasons', ui.middle).hidden = true;
   ui.reasons.setAttribute('role', 'complementary');
   ui.reasons.setAttribute('aria-label', say('title'));

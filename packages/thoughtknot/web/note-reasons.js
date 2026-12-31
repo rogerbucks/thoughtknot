@@ -2,6 +2,7 @@
 // baseline and its privacy. This reads and changes them. Where they show is in note-reasons-view.js.
 
 import { addressOf } from './note-link.js';
+import { backAgain, draftKey, keepReason, letGoOf, openWaiting } from './note-reason-drafts.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
@@ -29,8 +30,9 @@ const say = wordsFor('reasons', {
   ruled_out: 'What was ruled out',
 });
 
-/** The parts of a reason in the order that they are read. The first two show at once. */
+/** The parts of a reason in the order that they are read. The first ones show at once. */
 export const PARTS = Object.freeze(['why', 'from', 'matters', 'affects', 'ruled_out']);
+const FIRST = 2;
 export const nameOfPart = (part) => say(part);
 
 const NOT_ON = new Set(['ink', 'comments', 'journal', 'altitude_band', 'grouping']);
@@ -80,7 +82,12 @@ async function save(ctx, { noteId, id, reason }) {
   return true;
 }
 
-export const removeReason = (ctx, { noteId, id }) => save(ctx, { noteId, id, reason: null });
+export async function removeReason(ctx, { noteId, id }) {
+  const key = draftKey(ctx, noteId, id);
+  const isGone = await save(ctx, { noteId, id, reason: null });
+  if (isGone) letGoOf(ctx, key);
+  return isGone;
+}
 
 /** An address of a note of the user's own becomes a link by its name, which keeps its privacy. */
 function withLinks(ctx, text) {
@@ -105,44 +112,79 @@ function fieldOf(ctx, { key, name, hint = '', value = '', rows = 2 }) {
   return { label, box };
 }
 
-/** Opens the panel to write a reason, or to change the one that is given. */
-export function writeReason(ctx, node, { one = null, words = '' } = {}) {
-  const { doc, screen } = ctx;
-  const body = screen.body.why;
-  body.textContent = '';
+/** The boxes of the panel, with what the user typed in them before, if that was not saved. */
+function drawBoxes(ctx, body, { one, words, typed }) {
+  const { doc } = ctx;
+  const start = { ...one, words: one?.words ?? words };
   const boxes = new Map();
   const add = (key, { to = body, ...given }) => {
-    const { label, box } = fieldOf(ctx, { key, value: one?.[key] ?? '', ...given });
+    const { label, box } = fieldOf(ctx, { key, value: typed[key] ?? start[key] ?? '', ...given });
     boxes.set(key, box);
     to.append(label);
   };
-  body.append(mk(doc, 'p', 'tk-nm-note', say('addTo', { title: node.title || say('untitled') })));
   add('why', { name: say('why'), rows: 3 });
   add('from', { name: say('from'), hint: say('fromHint') });
-  add('words', { name: say('forWords'), hint: say('forWordsHint'), value: one?.words ?? words });
+  add('words', { name: say('forWords'), hint: say('forWordsHint') });
   const more = mk(doc, 'details', 'tk-why-more');
   const top = mk(doc, 'summary', '', say('more'));
   top.dataset.k = 'reason-more';
   more.append(top);
-  more.open = PARTS.slice(2).some((part) => one?.[part]);
-  for (const part of PARTS.slice(2)) add(part, { name: say(part), rows: 1, to: more });
+  more.open = PARTS.slice(FIRST).some((part) => one?.[part] || typed[part]);
+  for (const part of PARTS.slice(FIRST)) add(part, { name: say(part), rows: 1, to: more });
+  body.append(more);
+  const changed = () => [...boxes].filter(([key, box]) => box.value !== (start[key] ?? ''));
+  return { boxes, changed: () => Object.fromEntries(changed().map(([key, box]) => [key, box.value])) };
+}
+
+/** Opens the panel to write a reason, or to change the one that is given. */
+export function writeReason(ctx, node, { one = null, words = '' } = {}) {
+  const { doc, screen } = ctx;
+  const { reasonDrafts } = ctx.local;
+  const body = screen.body.why;
+  body.textContent = '';
+  const key = draftKey(ctx, node.id, one?.id);
+  const draft = reasonDrafts.get(key);
+  // The same id until it is saved, so a second press after a lost answer adds no second reason.
+  const newId = draft?.newId ?? `own-${ctx.newStep()}`;
+  body.append(mk(doc, 'p', 'tk-nm-note', say('addTo', { title: node.title || say('untitled') })));
+  if (draft) {
+    const letGo = () => (letGoOf(ctx, key), writeReason(ctx, node, { one, words }));
+    body.append(backAgain(ctx, letGo));
+  }
+  const { boxes, changed } = drawBoxes(ctx, body, { one, words, typed: draft?.boxes ?? {} });
   const press = async () => {
     if (go.disabled) return;
     go.disabled = true;
-    const said = [...boxes].map(([key, box]) => [key, box.value.trim()]).filter(([, text]) => text);
-    const reason = Object.fromEntries(said.map(([key, text]) => [key, key === 'words' ? text : withLinks(ctx, text)]));
-    const id = one?.id ?? `own-${ctx.newStep()}`;
-    if (await save(ctx, { noteId: node.id, id, reason })) screen.panels.close();
-    else sync();
+    const said = [...boxes].map(([part, box]) => [part, box.value.trim()]).filter(([, text]) => text);
+    const reason = Object.fromEntries(said.map(([part, text]) => [part, part === 'words' ? text : withLinks(ctx, text)])); // prettier-ignore
+    const typed = () => JSON.stringify(reasonDrafts.get(key)?.boxes);
+    const sent = typed();
+    const isSaved = await save(ctx, { noteId: node.id, id: one?.id ?? newId, reason });
+    // What was typed since then is not saved, so it stays where it is.
+    if (!isSaved || typed() !== sent) return sync();
+    letGoOf(ctx, key);
+    // By now another panel can be open, or this one for another reason.
+    if (screen.panels.current() === 'why' && screen.whyKey === key) screen.panels.close();
   };
   const go = barButton(doc, { key: 'reason-save', label: say('save'), text: say('save'), run: () => void press(), cls: 'is-main' }); // prettier-ignore
   const sync = () => (go.disabled = !boxes.get('why').value.trim());
-  boxes.get('why').addEventListener('input', sync);
+  const typing = () => {
+    keepReason(ctx, key, { noteId: node.id, id: one?.id ?? null, newId, boxes: changed() });
+    sync();
+  };
+  for (const box of boxes.values()) box.addEventListener('input', typing);
   sync();
-  body.append(more, go);
+  body.append(go);
+  screen.whyKey = key;
   screen.panels.open('why', screen.moreButton());
   boxes.get('why').focus?.();
 }
+
+/** Opens a reason that is typed and not saved, for the sign. False when there is none. */
+export const openWaitingReason = (ctx) =>
+  openWaiting(ctx, (node, id) =>
+    writeReason(ctx, node, { one: id && (reasonsOf(node).find((one) => one.id === id) ?? { id, noteId: node.id }) }),
+  );
 
 export function reasonRow(ctx, body, { node, key }) {
   if (!canExplain(ctx, node)) return;
