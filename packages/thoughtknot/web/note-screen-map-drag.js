@@ -1,7 +1,7 @@
 // Dragging items on a map (#3398). They go anywhere, and magnets pull them gently into line with the others. A thin line
 // shows what they lined up with. With Ctrl or Command held there are no magnets.
 
-import { boxAt, freeSpot, makeWay, pullTo } from './item-map.js';
+import { boxAt, freeSpots, pullTo } from './item-map.js';
 import { leftOutOn, spotOf } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
@@ -80,14 +80,13 @@ export function dropOnMap(ctx, what, drag, under) {
   const { box: to, lines } = hasMagnets ? pullTo(box, seen, { page, near: NEAR / zoom }) : { box, lines: [] };
   const [dx, dy] = [round(to.l - lead.l), round(to.t - lead.t)];
   const wanted = boxes.map((o) => ({ l: o.l + dx, t: o.t + dy, r: o.r + dx, b: o.b + dy }));
-  // Nothing is ever put on top of something else.
-  const clear = (all, rest) => (all.length === 1 ? [freeSpot(all[0], rest)] : makeWay(all, rest));
   /** The items go to where they were let go, and to what is there by then. */
   const spotsNow = (moving, rest) => {
     const now = moving.map(spotOf);
     const i = max(0, moving.map(keyOf).indexOf(known.key));
     const [x, y] = [lead.l + dx - now[i].l, lead.t + dy - now[i].t];
-    return clear(
+    // Nothing is ever put on top of something else.
+    return freeSpots(
       now.map((o) => ({ l: o.l + x, t: o.t + y, r: o.r + x, b: o.b + y })),
       rest,
     );
@@ -104,7 +103,7 @@ export function dropOnMap(ctx, what, drag, under) {
       }
     : dropOn(ctx, what, note, drag.alt, () => ({
         at: Object.fromEntries(
-          clear(wanted, others).map((o, i) => [what.nodes[i].id, { x: round(o.l), y: round(o.t) }]),
+          freeSpots(wanted, others).map((o, i) => [what.nodes[i].id, { x: round(o.l), y: round(o.t) }]),
         ),
       }));
   if (!choice?.run) return null;

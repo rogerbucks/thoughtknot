@@ -182,7 +182,7 @@ function stepFrom(moving, others, [dx, dy], by, far) {
 
 const wayOf = (way) => WAYS.find(([key]) => key === way).slice(1);
 
-/** Moves items one step, after as many at once as `farOf` says from where they are. Presses that come quickly are done one after the other. */
+/** Moves items one step, after as many at once as `farOf` says from where they are. Less than none is to stay. Presses that come quickly are done one after the other. */
 export function nudge(ctx, readWhat, way, by = STEP.key, farOf = () => 0) {
   const { local } = ctx;
   const go = () =>
@@ -190,11 +190,16 @@ export function nudge(ctx, readWhat, way, by = STEP.key, farOf = () => 0) {
       await whenDrawn(ctx);
       const what = readWhat();
       if (!what || !mapFor(ctx, what.from)) return;
+      let isThere = false;
       const isDone = await moveOnMap(ctx, what, (moving, others) => {
-        const boxes = stepFrom(moving, others, wayOf(way), by, farOf(moving));
+        const far = farOf(moving);
+        isThere = far < 0;
+        if (isThere) return null;
+        const boxes = stepFrom(moving, others, wayOf(way), by, far);
         if (boxes) holdPlaces(ctx);
         return boxes;
       });
+      if (isThere) return;
       if (!isDone) return void ctx.setStatus?.(say(`noRoom_${way}`));
       const now = mapFor(ctx, what.from);
       const slot = now && slotsOf(now).find((one) => idIn(one) === what.nodes[0].id);
@@ -225,7 +230,7 @@ export function holdNudge(ctx, readWhat, way) {
       clearTimeout(held.timer);
       local.holding = null;
       for (const slot of held.slots) slot.style.translate = '';
-      return held.goal && nudge(ctx, readWhat, way, STEP.key, (moving) => max(0, held.far(moving) - 1));
+      return held.goal && nudge(ctx, readWhat, way, STEP.key, (moving) => held.far(moving) - 1);
     },
   });
   clearTimeout(held.timer);

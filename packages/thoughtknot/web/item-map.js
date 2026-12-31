@@ -137,22 +137,25 @@ export function pullSize(me, others, near = 6) {
   return { box: at, lines };
 }
 
-/** The free place nearest to where an item was let go. */
-export function freeSpot(box, others) {
-  if (isFree(box, others)) return box;
-  const [w, h] = [box.r - box.l, box.b - box.t];
-  const xs = others.flatMap((o) => [o.r + GAP, o.l - GAP - w]);
-  const ys = others.flatMap((o) => [o.b + GAP, o.t - GAP - h]);
-  const spots = [...xs.map((x) => [x, box.t]), ...ys.map((y) => [box.l, y])];
+/** The free place nearest to where items were let go. Several stay as they are to each other. */
+export function freeSpots(boxes, others) {
+  const by = ([x, y]) => boxes.map(({ l, t, r, b }) => ({ l: l + x, t: t + y, r: r + x, b: b + y }));
+  const isClear = (now) => now.every((box) => isFree(box, others));
+  if (isClear(boxes)) return boxes;
+  const pairs = boxes.flatMap((box) => others.map((o) => [box, o]));
+  const xs = [...new Set(pairs.flatMap(([box, o]) => [o.r + GAP - box.l, o.l - GAP - box.r]))];
+  const ys = [...new Set(pairs.flatMap(([box, o]) => [o.b + GAP - box.t, o.t - GAP - box.b]))];
   const best = (list) =>
     list
-      .sort((a, b) => hypot(a[0] - box.l, a[1] - box.t) - hypot(b[0] - box.l, b[1] - box.t))
-      .map(([x, y]) => boxAt(x, y, w, h))
-      .find((one) => isFree(one, others));
-  // Beside one and below another is only tried where one step aside is not enough. Below everything is always free.
-  const corners = () => best(others.length > 60 ? [] : xs.flatMap((x) => ys.map((y) => [x, y])));
-  return best(spots) ?? corners() ?? boxAt(box.l, max(...others.map((o) => o.b)) + GAP, w, h);
+      .sort((a, b) => hypot(...a) - hypot(...b))
+      .map(by)
+      .find(isClear);
+  // Beside one and below another is only tried where one step aside is not enough. Further down is always free.
+  const corners = () => best(pairs.length > 60 ? [] : xs.flatMap((x) => ys.map((y) => [x, y])));
+  return best([...xs.map((x) => [x, 0]), ...ys.map((y) => [0, y])]) ?? corners() ?? makeWay(boxes, others);
 }
+
+export const freeSpot = (box, others) => freeSpots([box], others)[0];
 
 /** Items that go together are moved down as far as they have to, so that none is on top of another. */
 export function makeWay(boxes, others) {
