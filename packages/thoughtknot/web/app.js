@@ -228,8 +228,12 @@ async function api(url, options = {}) {
   return data;
 }
 
-async function request(url, { method = 'GET', body, signal } = {}) {
+async function request(url, { method = 'GET', body, file, signal } = {}) {
   const headers = {};
+  if (file) {
+    headers['content-type'] = file.type || 'application/octet-stream';
+    headers['x-thoughtknot-name'] = encodeURIComponent(file.name);
+  }
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && method !== 'HEAD' && url !== '/api/auth/login') {
     headers['x-thoughtknot-csrf'] = await space.token(url);
@@ -238,7 +242,7 @@ async function request(url, { method = 'GET', body, signal } = {}) {
     method,
     credentials: 'same-origin',
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
     signal,
   });
   const data = await res.json().catch(() => ({}));

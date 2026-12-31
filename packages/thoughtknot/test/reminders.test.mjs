@@ -166,6 +166,38 @@ test('the clock of the Mac follows the region, also back to that of the device',
   assert.deepEqual(sent.slice(1), [{ zone: null }]);
 });
 
+test('a private reminder shows its words only in the private notes, also in a notice of the browser', async () => {
+  const doc = makeFakeDoc();
+  doc.getElementById = () => null;
+  doc.body = doc.createElement('body');
+  doc.hidden = true;
+  const notices = [];
+  class Notification {
+    static permission = 'granted';
+    constructor(_title, { body }) {
+      notices.push(body);
+    }
+  }
+  doc.defaultView = { isSecureContext: true, Notification, navigator: {} };
+  let vault = 'research';
+  const one = { id: 'a', due: NOW - HOUR, kind: 'note', node_id: 'n', title: 'Clinic visit' };
+  const remind = async (from) => ({
+    reminders: from === 'private' ? [one] : [],
+    ...(from === 'research' && { settings: { ...ON, isQuiet: false }, is_mac: false }),
+  });
+  const host = { remind, vaults: () => ['research', 'private'], vault: () => vault };
+  const { refresh } = createReminders({ doc, host, setStatus() {}, now: () => NOW, storage: { getItem: () => 'on' } });
+  const words = (el = doc.body) => [el._text, ...el.children.map((c) => words(c))].join(' ');
+  await refresh();
+  assert.match(words(), /A private reminder/);
+  assert.ok(!words().includes('Clinic'));
+  assert.equal(notices.length, 1);
+  assert.ok(!notices[0].includes('Clinic'), notices[0]);
+  vault = 'private';
+  await refresh();
+  assert.match(words(), /Clinic visit/);
+});
+
 test('only the user and the window of the app can use them', async (t) => {
   const { db, repo } = makeVault(t);
   const ask = async (as, body) => {

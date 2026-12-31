@@ -56,7 +56,7 @@ export function makeVault(t, { area = false } = {}) {
     ['allotment', 'diary'],
   ].entries())
     repo.createPlacement({ id: `${parent_id}>${child_id}`, parent_id, child_id, order_idx: i, col_span: 2 });
-  return { db, repo };
+  return { db, repo, dir };
 }
 
 /** garden > (jobs > (gate, seeds), diary); allotment > diary. */
@@ -66,8 +66,10 @@ export async function openRealScreen(
   { assistant = false, bridge = false, area = false, from = null } = {},
 ) {
   // `from` is another screen: its vault and browser, opened again.
-  const { db, repo } = from ?? makeVault(t, { area });
+  const { db, repo, dir } = from ?? makeVault(t, { area });
   const storage = from?.storage ?? makeStorage();
+  // Files are kept beside the vault, without a key here.
+  const store = { vaultRoot: dir, isSqliteBacked: false, zoneDir: (zone) => path.join(dir, zone) };
   const refreshed = [];
   /** `before` runs before each request, and throwing in it is a server that can't be reached. */
   /** `afterChange` runs once, after the next edit is saved and before the screen hears of it. */
@@ -75,16 +77,17 @@ export async function openRealScreen(
   /** The real routes, as the user or as an assistant. */
   const serve =
     (user) =>
-    async (at, { method = 'GET', body } = {}) => {
+    async (at, { method = 'GET', body, file } = {}) => {
       await fx.before?.(method, at);
-      const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
-      Object.assign(req, { method, headers: {} }, user ? {} : { _trustedActorKind: 'ai' });
+      const req = Readable.from(file ? [file.bytes] : body ? [Buffer.from(JSON.stringify(body))] : []);
+      const headers = file ? { 'content-type': file.type, 'x-thoughtknot-name': encodeURIComponent(file.name) } : {};
+      Object.assign(req, { method, headers }, user ? {} : { _trustedActorKind: 'ai' });
       const url = new URL(at, 'http://127.0.0.1');
       if (url.searchParams.get('by')) fx.device = url.searchParams.get('by');
       let [status, text] = [200, ''];
       const res = { writeHead: (code) => ((status = code), res), end: (part = '') => (text += part) };
       const coordinator = { researchDb: db, researchRepo: repo };
-      await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator });
+      await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator, store });
       if (method === 'PATCH' && fx.afterChange) {
         const next = fx.afterChange;
         fx.afterChange = null;

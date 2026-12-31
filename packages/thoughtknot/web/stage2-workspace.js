@@ -22,6 +22,7 @@ import { ALL_AREAS } from './research-scope.js';
 import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
+import { capture } from './note-files.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { arriveAtSpot } from './note-link.js';
 import { drawInNotes } from './note-embed.js';
@@ -38,13 +39,7 @@ import { catchUp } from './note-screen-keep.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
 import { afterChoosing, afterItems, showTimeline } from './note-timeline.js';
-import {
-  buildMaps,
-  handleDropCapture,
-  makeTreeCallbacks,
-  renderFocusSection,
-  runSlash,
-} from './stage2-workspace-actions.js';
+import { buildMaps, makeTreeCallbacks, renderFocusSection, runSlash } from './stage2-workspace-actions.js';
 import {
   buildQuickLookSummary,
   computeBreadcrumbTrail,
@@ -345,7 +340,7 @@ export function createStage2Workspace({
     },
   });
   ctx.quickLook.bindHost(ui.treeHost);
-  acceptDrops(ctx, (plan) => ctx.asStep(() => handleDropCapture(ctx, plan)));
+  acceptDrops(ctx, (plan) => capture(ctx, plan));
   bindPeekAllKeyboard({
     isActive: () => isFocusFilterActive(local.focusFilter),
     onPeekChange: (peeking) => {

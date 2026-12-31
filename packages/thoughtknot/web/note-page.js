@@ -293,9 +293,17 @@ export async function saveTitle(ctx, id, title, from = null) {
   const { local } = ctx;
   const key = unsavedKey(ctx, id);
   const node = local.nodes.find((n) => n.id === id);
-  if (!node) return void ctx.setStatus(GONE);
-  const was = from ?? node.title ?? '';
   const zone = ctx.getZone();
+  if (!node) {
+    // What was kept for it is not tried again. The user can copy it, or let it go.
+    const waits = local.unsaved.get(key);
+    if (waits) {
+      waits.why = GONE;
+      ctx.titleIsNotSaved(id, from, title, GONE, zone);
+    }
+    return void ctx.setStatus(GONE);
+  }
+  const was = from ?? node.title ?? '';
   try {
     await ctx.asStep(async () => {
       // A change that this one waited for can have given the note a new version.

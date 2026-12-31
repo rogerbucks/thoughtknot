@@ -56,7 +56,7 @@ async function close(fx) {
   const { holding } = fx.ws.inner().local;
   // The browser does this for a window that is gone.
   for (const letGo of holding.values()) letGo();
-  await wait(5);
+  await wait(50);
 }
 
 test('the connection drops while typing: it says so, and saves by itself when there is one again', async (t) => {
@@ -224,11 +224,34 @@ test('another window leaves alone a field, a title and a comment that wait in th
   const { fieldDrafts, drafts, unsaved } = beside.ws.inner().local;
   assert.deepEqual([fieldDrafts.size, drafts.size, unsaved.size], [0, 0, 0]);
   assert.notEqual(beside.repo.getNode('diary').title, 'Log');
-  // The first one closes, and the next look finds them.
+  // (Locks are of the whole browser, so each test here has a field of its own.) The first one closes, and the next look finds them.
   for (const letGo of ctx.local.holding.values()) letGo();
   await wait();
   await beside.ws.load();
   await until(() => drafts.size === 1 && beside.repo.getNode('diary').title === 'Log', 'they are taken over');
+});
+
+test('what can never be saved by itself says why when the app opens again, and is not tried for ever', async (t) => {
+  const fx = await start(t);
+  const ctx = fx.ws.inner();
+  ctx.local.fieldDrafts.set('/api/core/research/diary/size', { text: 'four', why: 'That is not a number.' });
+  await until(() => fx.storage.kept.size === 1, 'it is kept');
+  await close(fx);
+  const again = await open(t, 'garden', { from: fx });
+
+  await until(() => sign(again) === 'Not saved', 'the sign says so');
+  assert.equal(again.ws.inner().saving.why(), 'That is not a number.');
+
+  const gone = await start(t);
+  gone.ws.inner().titleIsNotSaved('not-there', 'Old', 'New', 'Failed to fetch', 'research');
+  await until(() => gone.storage.kept.size === 1, 'it is kept');
+  await close(gone);
+  const later = await open(t, 'garden', { from: gone });
+  await until(() => sign(later) === 'Not saved', 'a title of a note that is gone too');
+  const [one] = later.ws.inner().local.unsaved.values();
+  assert.match(one.why, /no longer here|gone/i);
+  one.drop();
+  assert.equal(sign(later), 'Saved');
 });
 
 test('a save that fails after another vault was opened keeps the words in the vault they belong to', async (t) => {

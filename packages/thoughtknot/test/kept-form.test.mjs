@@ -175,6 +175,20 @@ test('when the record was changed somewhere else, both versions are there and th
   assert.equal(page.sign(), 'saved');
 });
 
+test('one change of someone else can be kept without losing what was typed beside it', async (t) => {
+  const page = openPage(makeVault(t));
+  const values = { title: 'Gate', body: 'Green' };
+  const panel = page.form(note(values));
+  panel.type('title', 'Garden gate');
+  panel.type('body', 'Blue');
+  values.body = 'Red';
+  await assert.rejects(panel.form.save(), /Choose/);
+  press(panel.notice, 'Keep theirs');
+  await panel.form.save();
+  assert.deepEqual(page.sent, [{ title: 'Garden gate', body: 'Red' }]);
+  assert.equal(page.sign(), 'saved');
+});
+
 test('words from both versions can be put together, and saved', async (t) => {
   const page = openPage(makeVault(t));
   const values = { title: 'Gate', body: 'Green' };

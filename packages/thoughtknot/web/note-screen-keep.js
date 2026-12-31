@@ -18,6 +18,7 @@ const say = wordsFor('keeping', {
 });
 
 const KEEP_EVERY_MS = 250;
+const LOOK_AGAIN_MS = 60_000;
 const zoneOf = (base) => base.split('/').at(-1);
 /** The vault in a key, which starts with its address. Another one may be open by the time that a save fails. */
 const zoneIn = (key) => key.split('/')[3];
@@ -76,6 +77,9 @@ async function bringBack(ctx, base) {
     // Another window is typing in it, and saves it by itself. It is looked at again, in case that window closes.
     if (await kept.isHeld(zone, name)) {
       local.broughtBack.delete(zone);
+      clearTimeout(local.lookingAgain);
+      local.lookingAgain = setTimeout(() => ctx.coreBase() === base && void catchUp(ctx), LOOK_AGAIN_MS);
+      local.lookingAgain?.unref?.();
       continue;
     }
     local.broughtBack.add(`${zone}/${name}`);
@@ -99,7 +103,9 @@ async function bringBack(ctx, base) {
     } else if (data.kind === 'comment' && !local.drafts.has(data.key)) {
       local.drafts.restore(data.key, data.value);
     }
-    if (data.kind !== 'comment') ctx.saving.typed(name, { isSlow: true });
+    const isRefused = data.kind === 'field' && data.value.why && !isOffline({ message: data.value.why });
+    if (isRefused) ctx.saving.refused(name, data.value.why);
+    else if (data.kind !== 'comment') ctx.saving.typed(name, { isSlow: true });
   }
 }
 

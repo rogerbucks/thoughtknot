@@ -52,12 +52,14 @@ const HTTP_BRIDGE_JS = `${fs.readFileSync(path.join(WEB_DIR, 'space-address.js')
       const csrf = await space.token(url);
       const method = (opts && opts.method) || 'GET';
       const headers = { 'x-thoughtknot-csrf': csrf };
+      const file = opts && opts.file;
       if (opts && opts.body !== undefined) headers['content-type'] = 'application/json';
+      if (file) Object.assign(headers, { 'content-type': file.type || 'application/octet-stream', 'x-thoughtknot-name': encodeURIComponent(file.name) });
       const r = await fetch(space.at(url), {
         method,
         credentials: 'same-origin',
         headers,
-        body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        body: file || (opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
         signal: opts && opts.signal,
       });
       const data = await r.json().catch(() => ({}));
@@ -112,6 +114,7 @@ export function statusForRefusal(code) {
     return 403;
   if (code === 'rate_limited') return 429;
   if (code === 'not_found') return 404;
+  if (code === 'too_big') return 413;
   if (code === 'aborted' || code === 'already_exists' || code === 'conflict' || code === 'reload') return 409;
   if (code === 'precondition') return 428;
   if (code === 'confirm_required') return 202;

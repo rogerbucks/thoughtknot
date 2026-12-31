@@ -10,6 +10,7 @@ const say = wordsFor('saving', {
   letGo: 'Let it go',
   clash: '{label} was changed somewhere else. You typed: {words}',
   useMine: 'Use mine',
+  useTheirs: 'Keep theirs',
   elsewhere: 'It was changed somewhere else. Choose which words to keep.',
   openIt: '"{title}" is not saved yet.',
   isLost: 'This can’t be opened here',
@@ -90,7 +91,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
 
   /**
    * Looks after one form. `fields` is a list of `{ key, label, control }`. `extra` reads and writes what is not in a
-   * control. `latest` gets the values that are stored now. `save` saves, and is given the keys that the user changed, and
+   * control, and gives false when something was lost, so that the user has to see it before it is saved. `latest` gets the values that are stored now. `save` saves, and is given the keys that the user changed, and
    * `hasMore`, which says whether anything was typed since it began. Then the form has to stay as it is.
    * A form with `isNew` makes something, so there is nothing that it could have been changed from.
    * `isShown` says whether the user can see the form, for one that stays in the page when it is closed.
@@ -194,7 +195,14 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
           keepNow();
           drawNotice();
         };
-        row.append(mk('span', '', say('clash', { label: field.label, words: String(now) })), mine);
+        const theirs = mk('button', 'mm-icon-btn', say('useTheirs'));
+        theirs.type = 'button';
+        theirs.onclick = () => {
+          delete clashes[key];
+          keepNow();
+          if (forms.has(at)) drawNotice();
+        };
+        row.append(mk('span', '', say('clash', { label: field.label, words: String(now) })), mine, theirs);
         notice.append(row);
       }
       const go = mk('button', 'mm-icon-btn', say('letGo'));
@@ -229,7 +237,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
         if (isNew || isSame) write(f, one.now);
         else clashes[f.key] = one;
       }
-      if (entry.extra) extra?.write(entry.extra);
+      const isWhole = !entry.extra || extra?.write(entry.extra) !== false;
       clearTimeout(timer);
       if (Object.keys(read()).length === 0 && isEmpty(entry.extra)) {
         // While it is on its way, it is not known yet that it was saved.
@@ -239,7 +247,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       saving.unsaved(signKey(at));
       if (unsettled().length > 0) saving.refused(signKey(at), say('elsewhere'));
       drawNotice();
-      if (!entry.isAsked || unsettled().length > 0) return;
+      if (!entry.isAsked || !isWhole || unsettled().length > 0) return;
       const again = () => run().catch(() => {});
       if (saving.state() === 'offline') entry.again = again;
       else void again();

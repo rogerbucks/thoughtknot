@@ -12,6 +12,7 @@ import { embedPlace, keepLanesOf } from './note-embed-line.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
 import { renderDates } from './note-dates.js';
+import { showDocument } from './note-document.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { drawInk } from './note-embed-ink.js';
@@ -334,6 +335,7 @@ export function drawInNotes(ctx) {
   fillEmbeds(ctx);
   showRules(ctx);
   showGroups(ctx);
+  showDocument(ctx);
 }
 
 /** The place for one line, filled, or null when the line is ordinary text. `within` is the note whose words they are. */

@@ -2222,6 +2222,14 @@
         { key: 'body', label: 'Change as Meant / Annotation', control: intentInp },
         { key: 'kind', label: 'Kind', control: kindInp },
       ],
+      // It keeps its id when it is sent again, also after the app was closed, so it is never there twice.
+      extra: {
+        read: () => (intentInp.value ? { intentId, tries } : null),
+        write: (one) => {
+          intentId = one?.intentId ?? uid('ann');
+          tries = one?.tries ?? 0;
+        },
+      },
       save: saveIntent,
       isShown: () => !el.drawer.hidden && state.selected?.rec === rec,
     });
@@ -2315,6 +2323,15 @@
     }
   };
 
+  // Files go through the user's own door, which an assistant's window doesn't have.
+  const noteFiles = () => window.__TK_STAGE2_MODULES__?.['./note-files.js'];
+  const keepsFiles = () => typeof window.__tkHostApi === 'function' && Boolean(noteFiles());
+  const addFiles = async (note, files) => {
+    if (files.length === 0) return [];
+    const onFile = (file) => setStatus(`Adding "${file.name}"...`);
+    return noteFiles().addToNote({ door: window.__tkHostApi, base: '/api/core/research', note, onFile }, files);
+  };
+
   const floatingNoteComposer = window.__TK_FLOATING_NOTE__
     ? window.__TK_FLOATING_NOTE__.createFloatingNoteComposer({
         doc: document,
@@ -2327,8 +2344,11 @@
         getAvailableTopics: () => state.topics,
         getActiveZone: () => 'research',
         keeping,
+        fileCheck: () => (keepsFiles() ? noteFiles().whyNot : null),
         onSave: async (payload) => {
           const { res, isInArea } = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool);
+          const { id, topic } = payload.itemRecord;
+          const failed = await addFiles({ id, topic }, payload.files || []);
           if (res?.structuredContent) applySnapshot(res.structuredContent);
           if (el.drawer && !el.drawer.hidden && state.selected) {
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);
@@ -2337,6 +2357,7 @@
           setStatus(
             `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its area, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
           );
+          return { failed };
         },
         onOpenAllNotes: () => openNotesOverlay(),
         onStatus: setStatus,
