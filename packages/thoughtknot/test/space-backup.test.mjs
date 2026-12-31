@@ -240,6 +240,13 @@ test('the job and the install back up all of them, and the install names one tha
 
 test('private notes that are unlocked while they are copied are not kept as a copy', (t) => {
   const { b, openPrivate, run, copiesOf } = threeSpaces(t);
+  const hiddenCopies = () => copiesOf(b).filter((name) => name.startsWith('private-'));
+  run(1);
+  const before = hiddenCopies();
+  assert.equal(before.length, 1);
+  const first = openPrivate();
+  new CoreRepository(first).createNode({ role: 'element', kind: 'note', title: 'wren', topic: 'workspace-main' });
+  first.close();
   const { copyFileSync } = fs;
   t.mock.method(fs, 'copyFileSync', (from, ...rest) => {
     copyFileSync(from, ...rest);
@@ -248,13 +255,10 @@ test('private notes that are unlocked while they are copied are not kept as a co
     new CoreRepository(hidden).createNode({ role: 'element', kind: 'note', title: 'owl', topic: 'workspace-main' });
     hidden.close();
   });
-  const done = byCode(run())[b];
+  const done = byCode(run(2, { keep: 1 }))[b];
   assert.equal(done.ok, false);
   assert.match(done.reason, /while they were copied/);
-  assert.deepEqual(
-    copiesOf(b).filter((name) => name.startsWith('private-')),
-    [],
-  );
+  assert.deepEqual(hiddenCopies(), before, 'and it costs no older one');
 });
 
 test('private notes that were not closed cleanly are a problem at once, and the job looks at the right settings', (t) => {

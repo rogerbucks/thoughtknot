@@ -14,7 +14,7 @@ import { EnvKeyProvider, PrivateKeyRing, deriveSubkeys } from '../src/key-ring.m
 import { backUpSpaces, checkPrivateCopy, spaceBackupDir, wasOpened } from '../src/space-backup.mjs';
 import { CODE_KEY, LIST_SEEN_KEY, spacePaths, spaceRoot } from '../src/space-files.mjs';
 import { appPlaces, readSpaceKey } from '../src/space-keys.mjs';
-import { withNewConnection, withSpaceGiven } from '../src/space-access.mjs';
+import { withLevelsOf, withNewConnection, withSpaceGiven } from '../src/space-access.mjs';
 import { archiveSpace, checkSpace, reopenSpace, updateSpace } from '../src/space-care.mjs';
 import { changeSpaceState, findSpace, listPath, requireSpaceList, settleSpaceStates } from '../src/space-list.mjs';
 import { holdSpace } from '../src/space-locks.mjs';
@@ -371,7 +371,14 @@ test('archiving takes every assistant away, and needs a backup first', (t) => {
   assert.throws(() => archiveSpace(app, a, { backupRoot }));
   assert.equal(entryOf(a).state, 'ready');
   fs.renameSync(`${key}.away`, key);
+  // The job can keep more than usual. Archiving takes none of them.
+  const dir = spaceBackupDir(backupRoot, a);
+  const [one] = fs.readdirSync(dir).filter((name) => name.startsWith('research-'));
+  for (let i = 10; i < 45; i += 1)
+    fs.cpSync(path.join(dir, one), path.join(dir, `${one.slice(0, -2)}${i}`), { recursive: true });
+  const kept = fs.readdirSync(dir).length;
   archiveSpace(app, a, { backupRoot });
+  assert.equal(fs.readdirSync(dir).length, kept + 1);
   reopenSpace(app, a);
   assert.equal(
     requireSpaceList(app).connections.some((one) => one.spaces.includes(a)),
@@ -392,6 +399,12 @@ test('only an update opens an older format, and it needs the workspace alone', a
   older.close();
 
   assert.throws(() => openSpace({ ...app, code: a, mayNote: true }), { code: 'precondition' });
+  // It hears of a newer list as it is, or an older copy of the list could give back what is taken away here.
+  changeAccess(app, (list) => withLevelsOf(list, a, ['secure']));
+  const look = openSpace({ ...app, code: a, readonly: true, anyFormat: true });
+  assert.equal(Number(look.db.meta()[LIST_SEEN_KEY]), requireSpaceList(app).number);
+  assert.ok(Number(look.db.meta().schema_version) < getLatestSchemaVersion());
+  look.close();
   const release = holdSpace(app.configDir, a);
   await assert.rejects(updateSpace(app, a, { waitMs: 100 }), /still using/);
   assert.equal(entryOf(a).state, 'ready');

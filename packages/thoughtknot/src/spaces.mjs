@@ -247,16 +247,17 @@ function openChecked({ dbPath, masterKey, code, readonly, mayUpdate, anyFormat }
     look.close();
   }
   if (meta[CODE_KEY] !== code) throw needsRepair('code', 'These are the notes of another workspace.');
-  const isOldGood = mayUpdate || (readonly && anyFormat);
+  const isOldGood = mayUpdate || anyFormat;
   if (!isOldGood && Number(meta.schema_version) < getLatestSchemaVersion()) {
     throw new Refusal('precondition', 'Open this workspace in the browser first. It has to be updated.');
   }
-  return openOrRepair(() => openResearchDb({ dbPath, masterKey, readonly }));
+  return openOrRepair(() => openResearchDb({ dbPath, masterKey, readonly, isAsItIs: anyFormat }));
 }
 
 /**
  * Opens the research notes of one workspace and holds it until `close`. `firstKeys` is the key provider of today's
- * notes. Only the first workspace may use it. With `anyFormat` one that still has to be updated can be read, for a backup.
+ * notes. Only the first workspace may use it. With `anyFormat` one that still has to be updated opens as it is, for a
+ * backup or to note the number of the list.
  * Only the web app `mayNote` the number of a newer list. `isAlone` is for the job that shut the workspace (space-care.mjs).
  */
 export function openSpace({ firstKeys, code, ...rest }) {
@@ -319,7 +320,7 @@ export function openSpace({ firstKeys, code, ...rest }) {
 export function tellSpace(app, code) {
   if (findSpace(requireSpaceList(app), code).first) return;
   try {
-    openSpace({ ...app, code, mayNote: true, isArchivedToo: true }).close();
+    openSpace({ ...app, code, mayNote: true, anyFormat: true, isArchivedToo: true }).close();
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
   }
