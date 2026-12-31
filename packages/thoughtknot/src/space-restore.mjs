@@ -10,7 +10,7 @@ import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, s
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
 import { PLACE_LOCK, tryAlone } from './space-locks.mjs';
 import { mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
-import { tellSpace } from './spaces.mjs';
+import { assertRealSpacesRoot, tellSpace } from './spaces.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
 
 const TIERS = Object.freeze({ research: 'tier2_research', private: 'tier1_private' });
@@ -129,6 +129,9 @@ export async function restoreSpace(
     try {
       // From a restore that a crash stopped. Only copies are in it.
       fs.rmSync(made, { recursive: true, force: true });
+      // On a new disk, the folder of all of them can be gone too.
+      fs.mkdirSync(app.spacesRoot, { recursive: true, mode: 0o700 });
+      assertRealSpacesRoot(app);
       fs.mkdirSync(made, { mode: 0o700 });
       for (const half of entry.holds) if (!picked[half]) keepHalf(half, root, made);
       for (const [, copy] of copies) {

@@ -4,7 +4,7 @@ import { NOT_A, isNumberKind, readValue } from './field-values.js';
 import { boxesText } from './note-box-sets.js';
 import { COLOURS, canMarkWords } from './note-colours.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
-import { datesText, fillDates, isDated } from './note-dates.js';
+import { datesText, fillDates, goesByDates } from './note-dates.js';
 import { GROUPED_LAYOUTS, TAGS, partsFor } from './note-groups.js';
 import {
   changeColours,
@@ -292,7 +292,7 @@ export function fillGroup(ctx, note, layout) {
   const box = ui.groupPart;
   box.textContent = '';
   if (layout === 'pivot') return void box.append(mk(doc, 'p', 'tk-nm-note', PIVOT));
-  if (isDated(layout)) return void fillDates(ctx, note, layout, box);
+  if (goesByDates(layout)) return void fillDates(ctx, note, layout, box);
   const now = groupOf(ctx, note.id);
   if (!GROUPED_LAYOUTS.includes(layout)) {
     box.append(mk(doc, 'p', 'tk-nm-note', 'Groups show in Table, List, Document, Grid and Board.'));
@@ -369,7 +369,7 @@ export function renderChips(ctx, { activeNode: { id }, eff }) {
   // Which boxes there are is chosen with the layout.
   if (group?.layout && group.layout === eff.layout_mode)
     chips.push(chip(ctx, { tab: 'boxes', panel: 'layout', ...boxesText(group) }));
-  const dates = isDated(eff.layout_mode) ? datesText(ctx, id, eff.layout_mode) : null;
+  const dates = goesByDates(eff.layout_mode) ? datesText(ctx, id, eff.layout_mode) : null;
   if (dates) chips.push(chip(ctx, { tab: 'group', label: 'Dates', text: dates }));
   const colours = coloursOf(ctx, id).filter((rule) => testOf(rule, []) && COLOURS[rule.colour]);
   if (colours.length > 0) {

@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import '../web/words.js';
 
 const WEB_DIR = path.resolve(new URL('../web', import.meta.url).pathname);
 const SRC_DIR = path.resolve(new URL('../src', import.meta.url).pathname);
@@ -72,6 +73,7 @@ function makeFakeElement(tag = 'div') {
 function loadChromeA11y() {
   const code = readWeb('mm-chrome.js');
   const win = {
+    __TK_WORDS__: globalThis.__TK_WORDS__,
     localStorage: { getItem: () => '{}', setItem() {} },
     matchMedia: () => ({ matches: false }),
     addEventListener() {},

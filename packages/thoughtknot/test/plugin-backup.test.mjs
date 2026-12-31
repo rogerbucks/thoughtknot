@@ -104,6 +104,12 @@ test('a failed attempt leaves nothing behind, and only a good one removes the ol
   assert.equal(sets().length, 10);
   assert.deepEqual([sets().includes(old[0]), sets().includes(old[1])], [false, true]);
   assert.ok(fs.existsSync(path.join(options.backupDir, 'my-own-folder')));
+
+  // From when the clock was ahead. The new set is the first by name, and it stays.
+  for (let i = 10; i < 20; i += 1) fs.mkdirSync(path.join(options.backupDir, `release-209901${i}T000000000Z`));
+  const { snapshots } = backupVault(REPO_ROOT, options);
+  assert.ok(snapshots.every((dir) => fs.existsSync(dir)));
+  assert.equal(sets().length, 10);
 });
 
 test('backupVault copes with thousands of files, and reports a private file it had to leave out', (t) => {

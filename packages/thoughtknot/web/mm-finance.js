@@ -2,6 +2,75 @@
 // Faithful DOM-safe (zero innerHTML) port of Mission Map's Finance views, wired to the 3-mode ∑ Proof Inspector.
 // Zero hardcoded personal numbers, names, or currency assumptions: 100% driven from snap.derived.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmFinance', {
+    closingOut: '{month}: Closing {closing} · Out {out}',
+    cashMonths: 'Monthly Closing Cash Profile ({count} months)',
+    outflowMonths: 'Monthly Outflow Profile ({count} months)',
+    monthlyClosingCash: 'Monthly Closing Cash Profile',
+    close: '✕ Close',
+    m: '{from} → {to} ({count}m)',
+    noMonths: 'No months',
+    cashflowSpendTimeline: '💳 Cashflow & Spend Timeline · {spanLabel}',
+    clickAnyMonth: 'Click any month to inspect itemized bills',
+    closingCashBalance: 'Closing Cash Balance',
+    monthlyOutflows: 'Monthly Outflows',
+    crunchMonths: { one: '⚠️ {count} crunch month', other: '⚠️ {count} crunch months' },
+    noCrunchMonths: 'No crunch months in window',
+    closingCash: 'Closing Cash',
+    outflows: 'Outflows',
+    baseline: 'Δ Baseline',
+    collapseAll: 'Collapse All',
+    expandAllBills: 'Expand All Bills',
+    allM: 'All ({count}m)',
+    windowCash: 'Window Cash In',
+    windowOngoingOut: 'Window Ongoing Out',
+    windowOneOff: 'Window One-Off Out',
+    endWindowCash: 'End-of-Window Cash',
+    monthlyOutflowProfile2: 'Monthly Outflow Profile (Ongoing + One-Off)',
+    cashOutflowChart: 'Cash & Outflow Chart',
+    cash: 'Cash In',
+    outflowOngoingOne: 'Outflow (Ongoing + One-Off)',
+    today: 'Today',
+    toggleCashVs: 'Toggle Cash vs Outflow mode above',
+    ctrlScrollZoom: '⌘/Ctrl + scroll to zoom',
+    clickReset: 'Click % to reset 100%',
+    fullScreenShows: '⤢ Full screen shows all months',
+    fullScreenM: '⤢ Full Screen ({count}m)',
+    showingFirstBars: 'Showing first 18 bars above · click ⤢ Full Screen to see all {count} months; full table below.',
+    monthlyCashflowProjection: 'Monthly cashflow projection',
+    month: 'Month',
+    type: 'Type',
+    ongoing: 'Ongoing',
+    oneOff: 'One-Off',
+    totalOut: 'Total Out',
+    vsBaseline: 'Δ vs Baseline',
+    milestonePhase: 'Milestone / Phase',
+    ongoingOutflows: 'Ongoing Outflows',
+    oneOffOutflows: 'One-Off Outflows',
+    cashInflows: 'Cash Inflows',
+    other: 'Other',
+    balanceSheetAssets: '🏦 Balance Sheet · Assets, Debt & Net Equity ({currency})',
+    netEquity: 'Net Equity {amount}',
+    grossAssets: 'Gross Assets',
+    totalDebtResidual: 'Total Debt / Residual',
+    netEquity2: 'Net Equity',
+    category: 'Category',
+    count: 'Count',
+    grossValue: 'Gross Value',
+    debtResidual: 'Debt / Residual',
+    assets: '{category} assets',
+    assetsBalanceSheet: 'Assets balance sheet',
+    contractsPaymentTerms: '📄 Contracts & Payment Terms ({count})',
+    contracts: 'Contracts',
+    status: 'Status',
+    monthlyCapexRange: 'Monthly / Capex Range',
+    expiring: '{count} expiring',
+    active: 'Active',
+    milestone: 'Milestone',
+    contracts2: '{category} contracts',
+    contractsRollup: 'Contracts rollup',
+  });
+
   const finState = {
     scenarioId: 'base',
     yearFilter: 'all',
@@ -69,7 +138,16 @@
       col.style.cssText =
         'display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;';
       const evText = r.event || r.milestone || '';
-      col.title = `${r.month}: Closing ${fmtMoney(r.closing_cash, currency)} · Out ${fmtMoney(r.total_out, currency)}${evText ? ' · ' + evText : ''}`;
+      col.title = [
+        say('closingOut', {
+          month: r.month,
+          closing: fmtMoney(r.closing_cash, currency),
+          out: fmtMoney(r.total_out, currency),
+        }),
+        evText,
+      ]
+        .filter(Boolean)
+        .join(' · ');
       const bar = mk('div');
       bar.style.cssText = `width:100%;max-width:30px;height:${hPct}%;background:${barCol};border-radius:calc(4px * var(--tk-corner, 1)) calc(4px * var(--tk-corner, 1)) 0 0;opacity:${r.kind === 'actual' ? 1 : 0.78};border:${r.month === todayM ? '2px solid var(--mm-ink)' : 'none'};`;
       const lbl = mk('span', 'mm-mono', String(r.month || '').slice(2));
@@ -91,14 +169,8 @@
     }
     dlg.textContent = '';
     const hdr = mk('div', 'mm-section-head');
-    hdr.appendChild(
-      mk(
-        'h2',
-        '',
-        `${mode === 'cash' ? 'Monthly Closing Cash Profile' : 'Monthly Outflow Profile'} (${rows.length} months)`,
-      ),
-    );
-    const cls = mk('button', 'mm-icon-btn', '✕ Close');
+    hdr.appendChild(mk('h2', '', say(mode === 'cash' ? 'cashMonths' : 'outflowMonths', { count: rows.length })));
+    const cls = mk('button', 'mm-icon-btn', say('close'));
     cls.type = 'button';
     cls.onclick = () => dlg.close();
     hdr.appendChild(cls);
@@ -137,13 +209,19 @@
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
     const hLeft = mk('div');
-    const spanLabel = rows.length ? `${rows[0].month} → ${rows[rows.length - 1].month} (${rows.length}m)` : 'No months';
-    hLeft.appendChild(mk('h2', '', `💳 Cashflow & Spend Timeline · ${spanLabel}`));
+    const spanLabel = rows.length
+      ? say('m', { from: rows[0].month, to: rows[rows.length - 1].month, count: rows.length })
+      : say('noMonths');
+    hLeft.appendChild(mk('h2', '', say('cashflowSpendTimeline', { spanLabel })));
     hLeft.appendChild(
       mk(
         'div',
         'mm-sub',
-        `${finState.chartMode === 'cash' ? 'Closing Cash Balance' : 'Monthly Outflows'} · ${crunchCount ? `⚠️ ${crunchCount} crunch month(s)` : 'No crunch months in window'} · Click any month to inspect itemized bills`,
+        [
+          say(finState.chartMode === 'cash' ? 'closingCashBalance' : 'monthlyOutflows'),
+          crunchCount ? say('crunchMonths', { count: crunchCount }) : say('noCrunchMonths'),
+          say('clickAnyMonth'),
+        ].join(' · '),
       ),
     );
     head.appendChild(hLeft);
@@ -164,26 +242,26 @@
       };
       ctrls.appendChild(b);
     }
-    const bCash = mk('button', 'mm-icon-btn' + (finState.chartMode === 'cash' ? ' active' : ''), 'Closing Cash');
+    const bCash = mk('button', 'mm-icon-btn' + (finState.chartMode === 'cash' ? ' active' : ''), say('closingCash'));
     bCash.type = 'button';
     bCash.onclick = () => {
       finState.chartMode = 'cash';
       onRerender();
     };
-    const bOut = mk('button', 'mm-icon-btn' + (finState.chartMode === 'outflow' ? ' active' : ''), 'Outflows');
+    const bOut = mk('button', 'mm-icon-btn' + (finState.chartMode === 'outflow' ? ' active' : ''), say('outflows'));
     bOut.type = 'button';
     bOut.onclick = () => {
       finState.chartMode = 'outflow';
       onRerender();
     };
-    const bDelta = mk('button', 'mm-icon-btn' + (finState.showBaselineDelta ? ' active' : ''), 'Δ Baseline');
+    const bDelta = mk('button', 'mm-icon-btn' + (finState.showBaselineDelta ? ' active' : ''), say('baseline'));
     bDelta.type = 'button';
     bDelta.onclick = () => {
       finState.showBaselineDelta = !finState.showBaselineDelta;
       onRerender();
     };
     const allOpen = rows.length > 0 && rows.every((r) => finState.expandedMonths[r.month]);
-    const bExp = mk('button', 'mm-icon-btn', allOpen ? 'Collapse All' : 'Expand All Bills');
+    const bExp = mk('button', 'mm-icon-btn', allOpen ? say('collapseAll') : say('expandAllBills'));
     bExp.type = 'button';
     bExp.onclick = () => {
       for (const r of rows) finState.expandedMonths[r.month] = !allOpen;
@@ -198,7 +276,7 @@
     const bAllYr = mk(
       'button',
       'mm-icon-btn' + (finState.yearFilter === 'all' ? ' active' : ''),
-      `All (${allRows.length}m)`,
+      say('allM', { count: allRows.length }),
     );
     bAllYr.type = 'button';
     bAllYr.onclick = () => {
@@ -220,11 +298,11 @@
     // 4 KPI Wells
     const wells = mk('div', 'mm-wells');
     const kpiDefs = [
-      ['Window Cash In', fmtMoney(totIn, currency), 'var(--mm-ok)', null],
-      ['Window Ongoing Out', fmtMoney(totOng, currency), 'var(--mm-brand)', null],
-      ['Window One-Off Out', fmtMoney(totOne, currency), 'var(--mm-warn)', null],
+      [say('windowCash'), fmtMoney(totIn, currency), 'var(--mm-ok)', null],
+      [say('windowOngoingOut'), fmtMoney(totOng, currency), 'var(--mm-brand)', null],
+      [say('windowOneOff'), fmtMoney(totOne, currency), 'var(--mm-warn)', null],
       [
-        'End-of-Window Cash',
+        say('endWindowCash'),
         endCash != null ? fmtMoney(endCash, currency) : '—',
         endCash != null && endCash < 25000 ? 'var(--mm-warn)' : 'var(--mm-ok)',
         'kpi-cash-floor',
@@ -247,50 +325,35 @@
     const chTop = mk('div', 'mm-section-head');
     chTop.style.marginBottom = '0';
     chTop.appendChild(
-      mk(
-        'strong',
-        '',
-        finState.chartMode === 'cash' ? 'Monthly Closing Cash Profile' : 'Monthly Outflow Profile (Ongoing + One-Off)',
-      ),
+      mk('strong', '', finState.chartMode === 'cash' ? say('monthlyClosingCash') : say('monthlyOutflowProfile2')),
     );
     const chartEl = buildBarChart(rows, finState.chartMode, todayM, currency, false);
     const cnav = window.__TK_CONTAINER_NAV__;
     if (cnav && typeof cnav.attachContainerNav === 'function') {
       cnav.attachContainerNav(chWell, {
-        label: 'Cash & Outflow Chart',
+        label: say('cashOutflowChart'),
         mountEl: chTop,
         viewportEl: chWell,
         contentEl: chartEl,
         placement: 'inline',
         onToggleFullscreen: () => openFullscreenChart(rows, finState.chartMode, todayM, currency),
         legend: [
-          { kind: 'dot', color: 'var(--tk-ok)', label: 'Cash In' },
-          { kind: 'dot', color: 'var(--tk-warn)', label: 'Outflow (Ongoing + One-Off)' },
-          { kind: 'dot', color: 'var(--tk-brand)', label: 'Closing Cash' },
-          { kind: 'line', color: 'var(--tk-sys)', label: 'Today' },
+          { kind: 'dot', color: 'var(--tk-ok)', label: say('cash') },
+          { kind: 'dot', color: 'var(--tk-warn)', label: say('outflowOngoingOne') },
+          { kind: 'dot', color: 'var(--tk-brand)', label: say('closingCash') },
+          { kind: 'line', color: 'var(--tk-sys)', label: say('today') },
         ],
-        hints: [
-          'Toggle Cash vs Outflow mode above',
-          '⌘/Ctrl + scroll to zoom',
-          'Click % to reset 100%',
-          '⤢ Full screen shows all months',
-        ],
+        hints: [say('toggleCashVs'), say('ctrlScrollZoom'), say('clickReset'), say('fullScreenShows')],
       });
     } else {
-      const bFs = mk('button', 'tl-ctrl-btn', `⤢ Full Screen (${rows.length}m)`);
+      const bFs = mk('button', 'tl-ctrl-btn', say('fullScreenM', { count: rows.length }));
       bFs.type = 'button';
       bFs.onclick = () => openFullscreenChart(rows, finState.chartMode, todayM, currency);
       chTop.appendChild(bFs);
     }
     chWell.append(chTop, chartEl);
     if (rows.length > 18) {
-      chWell.appendChild(
-        mk(
-          'div',
-          'mm-sub',
-          `Showing first 18 bars above · click ⤢ Full Screen to see all ${rows.length} months; full table below.`,
-        ),
-      );
+      chWell.appendChild(mk('div', 'mm-sub', say('showingFirstBars', { count: rows.length })));
     }
     card.appendChild(chWell);
 
@@ -298,15 +361,23 @@
     const tblWrap = mk('div', 'mm-table-scroll');
     tblWrap.tabIndex = 0;
     tblWrap.setAttribute('role', 'region');
-    tblWrap.setAttribute('aria-label', 'Monthly cashflow projection');
+    tblWrap.setAttribute('aria-label', say('monthlyCashflowProjection'));
     tblWrap.style.cssText =
       'overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:calc(10px * var(--tk-corner, 1));';
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    const cols = ['Month', 'Type', 'Cash In', 'Ongoing', 'One-Off', 'Total Out', 'Closing Cash'];
-    if (finState.showBaselineDelta) cols.push('Δ vs Baseline');
-    cols.push('Milestone / Phase');
+    const cols = [
+      say('month'),
+      say('type'),
+      say('cash'),
+      say('ongoing'),
+      say('oneOff'),
+      say('totalOut'),
+      say('closingCash'),
+    ];
+    if (finState.showBaselineDelta) cols.push(say('vsBaseline'));
+    cols.push(say('milestonePhase'));
     for (const h of cols) hr.appendChild(mk('th', '', h));
     thead.appendChild(hr);
     tbl.appendChild(thead);
@@ -374,9 +445,9 @@
         const g3 = mk('div');
         g3.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:8px;';
         for (const [grp, gLabel, gCol] of [
-          ['ongoing', 'Ongoing Outflows', 'var(--mm-brand)'],
-          ['one_off', 'One-Off Outflows', 'var(--mm-warn)'],
-          ['in', 'Cash Inflows', 'var(--mm-ok)'],
+          ['ongoing', say('ongoingOutflows'), 'var(--mm-brand)'],
+          ['one_off', say('oneOffOutflows'), 'var(--mm-warn)'],
+          ['in', say('cashInflows'), 'var(--mm-ok)'],
         ]) {
           const gItems = mItems.filter((it) => it.kind === grp);
           if (!gItems.length) continue;
@@ -414,7 +485,7 @@
     const totals = assets.totals || {};
     const catMap = {};
     for (const a of assets.items) {
-      const c = a.category || 'Other';
+      const c = a.category || say('other');
       if (!catMap[c]) catMap[c] = [];
       catMap[c].push(a);
     }
@@ -423,10 +494,12 @@
     card.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
-    head.appendChild(mk('h2', '', `🏦 Balance Sheet · Assets, Debt & Net Equity (${currency})`));
+    head.appendChild(mk('h2', '', say('balanceSheetAssets', { currency })));
     if (totals.net_equity != null) {
       const badge = mk('span', 'mm-badge ok');
-      badge.appendChild(proofVal('kpi-net-equity', `Net Equity ${fmtMoney(totals.net_equity, currency)}`));
+      badge.appendChild(
+        proofVal('kpi-net-equity', say('netEquity', { amount: fmtMoney(totals.net_equity, currency) })),
+      );
       head.appendChild(badge);
     }
     card.appendChild(head);
@@ -434,9 +507,9 @@
     if (totals.gross_value != null) {
       const wells = mk('div', 'mm-wells');
       for (const [lbl, val, col] of [
-        ['Gross Assets', fmtMoney(totals.gross_value, currency), 'var(--mm-brand)'],
-        ['Total Debt / Residual', fmtMoney(totals.total_debt, currency), 'var(--mm-risk)'],
-        ['Net Equity', fmtMoney(totals.net_equity, currency), 'var(--mm-ok)'],
+        [say('grossAssets'), fmtMoney(totals.gross_value, currency), 'var(--mm-brand)'],
+        [say('totalDebtResidual'), fmtMoney(totals.total_debt, currency), 'var(--mm-risk)'],
+        [say('netEquity2'), fmtMoney(totals.net_equity, currency), 'var(--mm-ok)'],
       ]) {
         const w = mk('div', 'mm-well');
         w.style.cursor = 'default';
@@ -453,7 +526,7 @@
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Category', 'Count', 'Gross Value', 'Debt / Residual', 'Net Equity'])
+    for (const h of [say('category'), say('count'), say('grossValue'), say('debtResidual'), say('netEquity2')])
       hr.appendChild(mk('th', '', h));
     thead.appendChild(hr);
     tbl.appendChild(thead);
@@ -501,13 +574,13 @@
           stbody.appendChild(str);
         }
         stbl.appendChild(stbody);
-        dtd.appendChild(wrapScroll(stbl, `${cat} assets`));
+        dtd.appendChild(wrapScroll(stbl, say('assets', { category: cat })));
         dtr.appendChild(dtd);
         tbody.appendChild(dtr);
       }
     }
     tbl.appendChild(tbody);
-    card.appendChild(wrapScroll(tbl, 'Assets balance sheet'));
+    card.appendChild(wrapScroll(tbl, say('assetsBalanceSheet')));
     return card;
   }
 
@@ -517,19 +590,20 @@
     const currency = contracts.currency || 'AUD';
     const catMap = {};
     for (const c of contracts.items) {
-      const cat = c.category || 'Other';
+      const cat = c.category || say('other');
       if (!catMap[cat]) catMap[cat] = [];
       catMap[cat].push(c);
     }
 
     const card = mk('section', 'mm-card');
     card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-    card.appendChild(mk('h2', '', `📄 Contracts & Payment Terms (${contracts.items.length})`));
+    card.appendChild(mk('h2', '', say('contractsPaymentTerms', { count: contracts.items.length })));
 
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Category', 'Contracts', 'Status', 'Monthly / Capex Range']) hr.appendChild(mk('th', '', h));
+    for (const h of [say('category'), say('contracts'), say('status'), say('monthlyCapexRange')])
+      hr.appendChild(mk('th', '', h));
     thead.appendChild(hr);
     tbl.appendChild(thead);
 
@@ -548,13 +622,15 @@
       const tr = document.createElement('tr');
       tr.append(mk('td', '', `${isOpen ? '▾' : '▸'} ${cat}`), mk('td', 'mm-mono', String(list.length)));
       const cSt = document.createElement('td');
-      cSt.appendChild(mk('span', 'mm-badge ' + (expN ? 'warn' : 'ok'), expN ? `${expN} expiring` : 'Active'));
+      cSt.appendChild(
+        mk('span', 'mm-badge ' + (expN ? 'warn' : 'ok'), expN ? say('expiring', { count: expN }) : say('active')),
+      );
       const annualSum = list.reduce((s, c) => s + (Number(c.cost) || 0), 0);
       const rangeText = mMax
         ? `${fmtMoney(mMin, currency)}–${fmtMoney(mMax, currency)}/mo`
         : annualSum
           ? `${fmtMoney(annualSum, currency)}/yr`
-          : 'Milestone';
+          : say('milestone');
       tr.append(cSt, mk('td', 'mm-mono', rangeText));
       tr.onclick = () => {
         finState.expandedContractCats[cat] = !isOpen;
@@ -574,20 +650,20 @@
           const terms = c.payment_terms || {};
           str.append(
             mk('td', '', `${c.title || c.id} (${c.counterparty || c.vendor || '—'})`),
-            mk('td', 'mm-sub', `${c.start_date || '—'} → ${c.end_date || 'Ongoing'}`),
+            mk('td', 'mm-sub', `${c.start_date || '—'} → ${c.end_date || say('ongoing')}`),
             mk('td', 'mm-sub', terms.cadence || terms.due_rule || '—'),
             mk('td', 'mm-mono', c.status || 'active'),
           );
           stbody.appendChild(str);
         }
         stbl.appendChild(stbody);
-        dtd.appendChild(wrapScroll(stbl, `${cat} contracts`));
+        dtd.appendChild(wrapScroll(stbl, say('contracts2', { category: cat })));
         dtr.appendChild(dtd);
         tbody.appendChild(dtr);
       }
     }
     tbl.appendChild(tbody);
-    card.appendChild(wrapScroll(tbl, 'Contracts rollup'));
+    card.appendChild(wrapScroll(tbl, say('contractsRollup')));
     return card;
   }
 

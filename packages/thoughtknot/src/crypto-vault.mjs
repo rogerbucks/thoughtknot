@@ -32,7 +32,7 @@ function deriveKeySync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
   });
 }
 
-function deriveKeyAsync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
+export function deriveKeyAsync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
   validatePassphrase(passphrase);
   return new Promise((resolve, reject) => {
     crypto.scrypt(

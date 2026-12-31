@@ -10,6 +10,7 @@ import {
   needsRepair,
   newSpaceCode,
   readSpaceFile,
+  realPlace,
   spacePaths,
 } from './space-files.mjs';
 import { appKeyId, findOrMakeAppKey, readSpaceKey, sealSpaceName } from './space-keys.mjs';
@@ -70,6 +71,10 @@ const entryOf = (spaces, { state, format, ...about }, { restores }) => ({
   ...(format ? { format } : {}),
 });
 
+/** The code that the first workspace in this folder had in the list from before. */
+const oldCodeOf = ({ first }, root) =>
+  typeof first?.root === 'string' && realPlace(first.root) === realPlace(root) ? first.code : null;
+
 /**
  * `db` is the research database that the web app has open in `vaultRoot`. Returns the list, and the folders that need a
  * look because they are not a workspace, or are a second copy of one. One that is known but has no folder is in the list for
@@ -85,10 +90,10 @@ export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, ...app }) {
       const traces = readTraces(app);
       let code = db.meta()[CODE_KEY];
       if (code !== undefined && !isSpaceCode(code)) throw needsRepair('code', 'The first workspace has a wrong code.');
-      // The first notes can be from a backup from before there were workspaces.
-      if (!code) writeCode(db, (code = newSpaceCode()));
-      const name = sealSpaceName(appKey, code, FIRST_NAME);
       const root = path.resolve(vaultRoot);
+      // The first notes can be from a backup from before there were workspaces. Their later backups have the old code.
+      if (!code) writeCode(db, (code = oldCodeOf(traces, root) ?? newSpaceCode()));
+      const name = sealSpaceName(appKey, code, FIRST_NAME);
       const spaces = [newSpaceEntry(null, { code, first: true, root, name, holds: [...SPACE_HOLDS] })];
       const odd = [];
       let seen = Math.max(listSeenBy(db), traces.number);

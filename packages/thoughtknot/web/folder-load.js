@@ -2,8 +2,9 @@
 // the loading. Nothing is stored before the user agrees to the list. See docs/design/folder-load.md.
 
 import { createRun, undoLoad } from './folder-load-run.js';
-import { icon, mk } from './note-screen-menus.js';
+import { mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { createStepWindow } from './step-window.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('folderLoad', {
@@ -94,37 +95,17 @@ const MOST_LISTED = 200;
  * note for the folder. `zones` are the parts of the vault that this app can show.
  */
 export function createFolderLoad({ doc, api = null, openNote, setStatus = () => {}, zones = ['research'] }) {
-  let ui = null;
-  let opener = null;
   let zone = null;
   let run = null;
   let progress = null;
-  /** What Close does now. While it loads, that is to stop it first. */
-  let busy = null;
-
-  const button = (label, cls, act) => {
-    const b = mk(doc, 'button', cls, label);
-    b.type = 'button';
-    b.onclick = act;
-    return b;
-  };
-  const main = (label, act) => button(label, 'tk-less-btn is-main', act);
-  const plain = (label, act) => button(label, 'tk-less-btn', act);
-  const row = (...buttons) => {
-    const el = mk(doc, 'div', 'tk-help-do');
-    el.append(...buttons.filter(Boolean));
-    return el;
-  };
-  const text = (words, cls = '') => mk(doc, 'p', cls, words);
-
-  /** Shows one step. The title keeps the focus, so that a screen reader says where the user is. */
-  const show = (...parts) => {
-    busy = null;
-    progress = null;
-    ui.said.textContent = '';
-    ui.step.replaceChildren(...parts.filter(Boolean));
-    if (ui.dialog.open) ui.title.focus();
-  };
+  const win = createStepWindow({
+    doc,
+    title: say('title'),
+    close: say('close'),
+    onOpen: () => showStart(),
+    onClose: () => (run = null),
+  });
+  const { show, main, plain, row, text, tell, open } = win;
 
   /** One line of a list with a number, which opens to show the names. */
   const group = (key, paths, hint = null) => {
@@ -146,22 +127,14 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
   };
 
   const showWork = (key, stop) => {
-    const bar = mk(doc, 'progress', 'tk-load-bar');
-    bar.setAttribute('aria-label', say('title'));
-    const line = text('');
-    show(line, bar, stop && row(plain(say('stop'), stop)));
-    busy = stop ?? (() => {});
-    let told = 0;
     progress = { at: 0, of: 0 };
-    return ({ at, of }) => {
-      Object.assign(progress, { at, of });
-      Object.assign(bar, { max: Math.max(1, of), value: at });
-      line.textContent = say(key, { at, of });
-      // A screen reader says it now and then, not for each file.
-      if (Date.now() - told < 5000) return;
-      told = Date.now();
-      ui.said.textContent = line.textContent;
-    };
+    const now = progress;
+    const update = win.showWork({
+      label: say('title'),
+      words: (step) => say(key, step),
+      stop: stop && { label: say('stop'), run: stop },
+    });
+    return ({ at, of }) => update(Object.assign(now, { at, of }));
   };
 
   const whereNow = () => say(zone);
@@ -195,7 +168,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
 
   const showStart = () => {
     run = null;
-    if (!api) return show(text(say('onlyWeb')), row(main(say('close'), () => ui.dialog.close())));
+    if (!api) return show(text(say('onlyWeb')), row(main(say('close'), win.close)));
     const input = mk(doc, 'input');
     Object.assign(input, { type: 'file', multiple: true, hidden: true, webkitdirectory: true });
     if (
@@ -207,28 +180,23 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
     const choose = main(say('choose'), () => input.click());
     choose.disabled = true;
     const past = mk(doc, 'div', 'tk-load-pasts');
-    const set = mk(doc, 'fieldset', 'tk-load-where');
-    set.append(mk(doc, 'legend', '', say('where')));
     zone = null;
-    for (const value of ['research', 'private']) {
-      const label = mk(doc, 'label', 'tk-load-zone');
-      const radio = mk(doc, 'input');
-      Object.assign(radio, { type: 'radio', name: 'tk-load-zone', value });
-      radio.onchange = async () => {
-        zone = value;
-        choose.disabled = true;
-        const isOpen = await showLoads(past);
-        if (zone === value) choose.disabled = isOpen === false;
-      };
-      const words = mk(doc, 'span');
-      words.append(mk(doc, 'strong', '', say(value)), mk(doc, 'span', 'tk-load-hint', say(`${value}Hint`)));
-      label.append(radio, words);
-      set.append(label);
-    }
+    const pick = async (value) => {
+      zone = value;
+      choose.disabled = true;
+      const isOpen = await showLoads(past);
+      if (zone === value) choose.disabled = isOpen === false;
+    };
+    const set = win.choices({
+      legend: say('where'),
+      name: 'tk-load-zone',
+      options: ['research', 'private'].map((value) => ({ value, label: say(value), hint: say(`${value}Hint`) })),
+      pick: (value) => void pick(value),
+    });
     input.onchange = () => {
       const picked = [...input.files];
       input.value = '';
-      if (picked.length === 0) return void (ui.said.textContent = say('empty'));
+      if (picked.length === 0) return void tell(say('empty'));
       void checkIt(picked);
     };
     show(text(say('intro')), set, input, row(choose), text(say('chooseHint'), 'tk-load-hint'), past);
@@ -305,7 +273,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
       text(err.isStop ? say('stopped', { at, of }) : say('failed', { at, of, why: err.message }), 'tk-load-lead'),
       row(
         main(say('goOn'), () => void goOn()),
-        plain(say('close'), () => ui.dialog.close()),
+        plain(say('close'), win.close),
       ),
     );
   }
@@ -317,8 +285,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
     sums.append(...[line('cameIn', loaded), line('here', here), line('left_out', changed)].filter(Boolean));
     const at = zone;
     const go = () => {
-      ui.dialog.close();
-      opener = null;
+      win.leave();
       void openNote(root, at);
     };
     show(
@@ -330,7 +297,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
       !zones.includes(at) && text(say('elsewhere')),
       row(zones.includes(at) && main(say('open'), go), loaded > 0 && plain(say('undo'), () => void undoIt(load))),
     );
-    ui.said.textContent = say('all', { count: total });
+    tell(say('all', { count: total }));
   }
 
   async function undoIt(load, all = false) {
@@ -343,55 +310,13 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
         text(say('undone', { count: removed }), 'tk-load-lead'),
         kept.length > 0 && text(say('kept', { count: kept.length })),
         kept.length > 0 && list,
-        row(
-          main(say('close'), () => ui.dialog.close()),
-          kept.length > 0 && plain(say('undoAll'), () => void undoIt(load, true)),
-        ),
+        row(main(say('close'), win.close), kept.length > 0 && plain(say('undoAll'), () => void undoIt(load, true))),
       );
       setStatus(say('undone', { count: removed }));
     } catch (err) {
       show(text(say('undoFailed', { why: err.message })), row(main(say('undo'), () => void undoIt(load, all))));
     }
   }
-
-  const build = () => {
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-load');
-    dialog.setAttribute('aria-label', say('title'));
-    const close = () => (busy ? busy() : dialog.close());
-    const shut = button('', 'tk-palette-close', close);
-    shut.setAttribute('aria-label', say('close'));
-    shut.append(icon(doc, 'close'));
-    const title = mk(doc, 'h2', 'tk-help-title', say('title'));
-    title.tabIndex = -1;
-    const said = mk(doc, 'p', 'tk-load-said');
-    said.setAttribute('role', 'status');
-    const step = mk(doc, 'div', 'tk-load-step');
-    const body = mk(doc, 'div', 'tk-help-body');
-    body.append(title, step, said);
-    dialog.append(shut, body);
-    dialog.addEventListener('cancel', (ev) => {
-      if (!busy) return;
-      ev.preventDefault();
-      busy();
-    });
-    // The screen under it has keys of its own, and they may not hear these.
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dialog.addEventListener('close', () => {
-      run = null;
-      if (opener?.isConnected) opener.focus?.();
-    });
-    doc.body.append(dialog);
-    ui = { dialog, title, step, said };
-  };
-
-  const open = () => {
-    if (!ui) build();
-    if (ui.dialog.open) return;
-    opener = doc.activeElement;
-    ui.dialog.showModal();
-    showStart();
-    ui.title.focus();
-  };
 
   const action = {
     id: 'app.load-folder',

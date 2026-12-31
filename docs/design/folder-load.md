@@ -31,6 +31,7 @@ Issue #3589. The user brings a folder that they already have into ThoughtKnot, i
 | `![[photo.jpg]]` on a line of its own | The photo, shown there, with its own words under it |
 | A link that leads nowhere             | Stays in the words, and is counted                                        |
 | `#tag` and `tags:` at the top         | A tag, when the app can use it. It also stays in the words                |
+| `title:` at the top                   | The name of the note, instead of the name of the file                     |
 | The rest of the block at the top      | A block at the end of the note                                            |
 | Hidden and system files, empty files  | Refused, with the reason                                                  |
 
@@ -38,7 +39,7 @@ An empty folder is not brought in, because the browser does not tell about it.
 
 ## Where it is
 
-- `web/folder-load.js` is the window, `web/folder-load-run.js` the steps, and `web/folder-read.js` reads links and tags.
+- `web/folder-load.js` is the window, with steps from `web/step-window.js`, `web/folder-load-run.js` the steps, and `web/folder-read.js` reads links and tags.
 - `src/server-core-load-routes.mjs` has the routes, `src/folder-load-items.mjs` matches files with items, `src/folder-load.mjs` writes, and `src/folder-load-undo.mjs` undoes.
 - The list of loads is in the note for the folder, so there is no new table.
 - Links from a loaded folder don't wait in Review, because the user wrote them.

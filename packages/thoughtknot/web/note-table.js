@@ -165,6 +165,28 @@ function bindCell(table, cell) {
   };
 }
 
+/** One cell, ready to be read and changed. */
+export function drawCell(table, { node, col, copy, hits, isLost }) {
+  const isNumber = isNumberKind(col.kind);
+  const looks = { 'is-number': isNumber, 'is-name': col === NAME, 'is-short': isNumber || col.kind === 'date' };
+  const td = mk(table.ctx.doc, 'td', ['tk-t-cell', ...Object.keys(looks).filter((one) => looks[one])].join(' '));
+  const cell = { td, node, col, copy, hits, isFirst: col === NAME, isLost };
+  sizeCell(td, table.widths[col.id]);
+  td.tabIndex = -1;
+  td.setAttribute('role', 'gridcell');
+  td.dataset.k = keyOf(cell);
+  bindCell(table, cell);
+  fillCell(table, cell);
+  return cell;
+}
+
+/** What the cells of a table do with each other, wherever they stand. */
+export const cellMoves = (table) => ({
+  fill: (cell) => fillCell(table, cell),
+  choose: (cell) => choose(table, cell),
+  next: (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how),
+});
+
 function drawRow(table, node) {
   const { ctx, cols } = table;
   const { doc } = ctx;
@@ -175,20 +197,8 @@ function drawRow(table, node) {
   const isLost = (field) => !cols.includes(field);
   const copy = table.copies.get(node.id) ?? table.firstCopy;
   table.copies.set(node.id, copy + 1);
-  const cells = cols.map((col) => {
-    const isNumber = isNumberKind(col.kind);
-    const looks = { 'is-number': isNumber, 'is-name': col === NAME, 'is-short': isNumber || col.kind === 'date' };
-    const td = mk(doc, 'td', ['tk-t-cell', ...Object.keys(looks).filter((one) => looks[one])].join(' '));
-    const cell = { td, node, col, copy, hits, isFirst: col === NAME, isLost };
-    sizeCell(td, table.widths[col.id]);
-    td.tabIndex = -1;
-    td.setAttribute('role', 'gridcell');
-    td.dataset.k = keyOf(cell);
-    bindCell(table, cell);
-    fillCell(table, cell);
-    tr.append(td);
-    return cell;
-  });
+  const cells = cols.map((col) => drawCell(table, { node, col, copy, hits, isLost }));
+  tr.append(...cells.map(({ td }) => td));
   edits.set(tr, () => {
     const last = cells.find((cell) => keyOf(cell) === ctx.local.lastCell && !cell.col.isFixed);
     startCell(table, last ?? cells[0]);
@@ -233,9 +243,7 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCo
   table.drawers = new Map(cols.map((col) => [col, drawerFor(ctx, note.id, col, whole.length > 0 ? whole : own)]));
   table.hitsOf = hitsFor(ctx, note.id);
   table.isNumber = (col) => isNumberKind(col.kind);
-  table.fill = (cell) => fillCell(table, cell);
-  table.choose = (cell) => choose(table, cell);
-  table.next = (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how);
+  Object.assign(table, cellMoves(table));
   const grid = mk(doc, 'table', 'tk-t');
   grid.setAttribute('role', 'grid');
   grid.setAttribute('aria-label', note.title || say('table'));

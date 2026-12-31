@@ -5,6 +5,89 @@
 //   - Governance: 4 Cashflow Gates, 6 Issues, 6 Scenario Assumptions, 6 People, System Probes + Backup Matrix + Repo Stats
 //   - Option C: Generic Derived Data Explorer (auto-renders ANY key in snap.derived so future JSON files appear automatically)
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmGovernanceDeep', {
+    outcomeSpecsScorecard: '🎯 Outcome Specs Scorecard ({count} Floors & Targets)',
+    all: 'All ({count})',
+    requiredFloors: 'Required Floors ({count})',
+    desiredTargets: 'Desired Targets ({count})',
+    watchRisk: 'Watch / At Risk',
+    code: 'Code',
+    kind: 'Kind',
+    outcomeSpec: 'Outcome Spec',
+    threshold: 'Threshold',
+    current: 'Current',
+    status: 'Status',
+    flexLever: 'Flex Lever',
+    governanceTable: 'Governance table',
+    liveSituationsActive: '📌 Live Situations ({active} Active · {dormant} Dormant)',
+    whatIfLevers: '🎛 {count} What-If Levers',
+    inspect: 'Inspect',
+    active: 'Active',
+    dormant: 'Dormant',
+    trigger: 'Trigger: {summary}',
+    lever: 'Lever',
+    group: 'Group',
+    parameter: 'Parameter',
+    default: 'Default',
+    confirmed: 'Confirmed',
+    impactNote: 'Impact Note',
+    assumed: 'Assumed',
+    activeWorkspacesLive: '📡 Active Workspaces ({workspaces}) & Live Threads ({threads})',
+    tierLocalNotice: '🔒 Tier-1 Local Notice ({count})',
+    thread: 'Thread',
+    state: 'State',
+    tags: 'Tags',
+    updated: 'Updated',
+    attentionExceptions: '🚨 Attention & Exceptions ({count})',
+    programDependencies: '🔗 Program Dependencies ({count})',
+    dependency: 'Dependency',
+    needs: 'Needs',
+    unlocks: 'Unlocks',
+    owner: 'Owner',
+    projectTolerances: '📏 Project Tolerances ({count})',
+    dimension: 'Dimension',
+    allowed: 'Allowed',
+    escalationTrigger: 'Escalation Trigger',
+    cashflowDecisionGates: '🚧 Cashflow & Decision Gates ({count})',
+    stage: 'Stage',
+    gate: 'Gate',
+    window: 'Window',
+    budgetNote: 'Budget Note',
+    openIssuesLog: '🔥 Open Issues Log ({count})',
+    issue: 'Issue',
+    severity: 'Severity',
+    impactResolution: 'Impact & Resolution',
+    scenarioAssumptions: '📐 Scenario Assumptions ({count})',
+    base: 'Base',
+    stress: 'Stress',
+    lean: 'Lean',
+    impact: 'Impact',
+    yes: 'Yes',
+    peopleResponsibilities: '👥 People & Responsibilities ({count})',
+    person: 'Person',
+    relationship: 'Relationship',
+    rolesMissionsContracts: 'Roles / Missions / Contracts',
+    notes: 'Notes',
+    systemHealthLive: '🛡 System Health, Live Probes, Backups & Repos',
+    githubRepos: 'GitHub Repos',
+    publicRepos: 'Public Repos',
+    privateRepos: 'Private Repos',
+    localOnlyDev: 'Local-Only Dev',
+    branchDirty: '{branch} ({count} dirty)',
+    present: 'present',
+    missing: 'missing',
+    storeAsset: 'Store / Asset',
+    location: 'Location',
+    hostLoss: 'Host Loss',
+    toolExit: 'Tool Exit',
+    backupSnapshots: 'Backup snapshots',
+    derivedDataExplorer: '🔍 Derived Data Explorer ({count} Live Datasets)',
+    autoDiscoversEvery: 'Auto-discovers every key from GET /v1/derived — future JSON files appear here automatically',
+    filterRows: 'Filter {count} rows in {dataset}…',
+    records: '{dataset} records',
+    showingFirstMatching: 'Showing first 100 of {count} matching rows.',
+  });
+
   const gdState = {
     specFilter: 'all', // 'all' | 'required' | 'desired' | 'attention'
     showParamCatalog: false,
@@ -77,13 +160,19 @@
 
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
-    head.appendChild(mk('h2', '', `🎯 Outcome Specs Scorecard (${specs.length} Floors & Targets)`));
+    head.appendChild(mk('h2', '', say('outcomeSpecsScorecard', { count: specs.length })));
     const filters = mk('div', 'mm-icon-group');
     for (const [k, lbl] of [
-      ['all', `All (${specs.length})`],
-      ['required', `Required Floors (${sum.required_count || specs.filter((s) => s.kind === 'required').length})`],
-      ['desired', `Desired Targets (${sum.desired_count || specs.filter((s) => s.kind === 'desired').length})`],
-      ['attention', 'Watch / At Risk'],
+      ['all', say('all', { count: specs.length })],
+      [
+        'required',
+        say('requiredFloors', { count: sum.required_count || specs.filter((s) => s.kind === 'required').length }),
+      ],
+      [
+        'desired',
+        say('desiredTargets', { count: sum.desired_count || specs.filter((s) => s.kind === 'desired').length }),
+      ],
+      ['attention', say('watchRisk')],
     ]) {
       const b = mk('button', 'mm-icon-btn' + (gdState.specFilter === k ? ' active' : ''), lbl);
       b.type = 'button';
@@ -109,7 +198,15 @@
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Code', 'Kind', 'Outcome Spec', 'Threshold', 'Current', 'Status', 'Flex Lever'])
+    for (const h of [
+      say('code'),
+      say('kind'),
+      say('outcomeSpec'),
+      say('threshold'),
+      say('current'),
+      say('status'),
+      say('flexLever'),
+    ])
       hr.appendChild(mk('th', '', h));
     thead.appendChild(hr);
     tbl.appendChild(thead);
@@ -134,7 +231,7 @@
       tbody.appendChild(tr);
     }
     tbl.appendChild(tbody);
-    card.appendChild(wrapScroll(tbl, 'Governance table'));
+    card.appendChild(wrapScroll(tbl, say('governanceTable')));
     return card;
   }
 
@@ -151,12 +248,12 @@
     card.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
-    head.appendChild(mk('h2', '', `📌 Live Situations (${active.length} Active · ${dormant.length} Dormant)`));
+    head.appendChild(mk('h2', '', say('liveSituationsActive', { active: active.length, dormant: dormant.length })));
     if (params.length) {
       const btn = mk(
         'button',
         'mm-icon-btn' + (gdState.showParamCatalog ? ' active' : ''),
-        `🎛 ${params.length} What-If Levers`,
+        say('whatIfLevers', { count: params.length }),
       );
       btn.type = 'button';
       btn.onclick = () => {
@@ -174,23 +271,23 @@
       top.style.marginBottom = '0';
       const titleWrap = mk('div', 'mm-icon-group');
       titleWrap.appendChild(mk('strong', '', `${s.icon || '📌'} ${s.title || s.id}`));
-      titleWrap.appendChild(proofVal(s.id, 'Inspect'));
+      titleWrap.appendChild(proofVal(s.id, say('inspect')));
       top.appendChild(titleWrap);
       top.appendChild(
         mk(
           'span',
           'mm-badge ' + badgeCls(s.severity || (s.active ? 'warn' : 'ok')),
-          s.active ? s.severity || 'Active' : 'Dormant',
+          s.active ? s.severity || say('active') : say('dormant'),
         ),
       );
       box.appendChild(top);
       if (s.summary) box.appendChild(mk('div', 'mm-sub', s.summary));
-      if (s.trigger_summary) box.appendChild(mk('div', 'mm-mono', `Trigger: ${s.trigger_summary}`));
+      if (s.trigger_summary) box.appendChild(mk('div', 'mm-mono', say('trigger', { summary: s.trigger_summary })));
       if (Array.isArray(s.levers) && s.levers.length) {
         const lRow = mk('div', 'mm-icon-group');
         for (const lv of s.levers.slice(0, 4)) {
           lRow.appendChild(
-            mk('span', 'mm-badge brand', typeof lv === 'string' ? lv : lv.label || lv.title || lv.id || 'Lever'),
+            mk('span', 'mm-badge brand', typeof lv === 'string' ? lv : lv.label || lv.title || lv.id || say('lever')),
           );
         }
         box.appendChild(lRow);
@@ -202,7 +299,8 @@
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Group', 'Parameter', 'Default', 'Confirmed', 'Impact Note']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('group'), say('parameter'), say('default'), say('confirmed'), say('impactNote')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -210,7 +308,7 @@
         const tr = document.createElement('tr');
         const cConf = document.createElement('td');
         cConf.appendChild(
-          mk('span', 'mm-badge ' + (p.confirmed ? 'ok' : 'warn'), p.confirmed ? 'Confirmed' : 'Assumed'),
+          mk('span', 'mm-badge ' + (p.confirmed ? 'ok' : 'warn'), p.confirmed ? say('confirmed') : say('assumed')),
         );
         tr.append(
           mk('td', 'mm-sub', p.group_label || p.group || '—'),
@@ -222,7 +320,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
     }
     return card;
   }
@@ -239,10 +337,12 @@
     card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
-    head.appendChild(mk('h2', '', `📡 Active Workspaces (${projects.length}) & Live Threads (${threads.length})`));
+    head.appendChild(
+      mk('h2', '', say('activeWorkspacesLive', { workspaces: projects.length, threads: threads.length })),
+    );
     const t1 = orch.tier1_mailbox_notice;
     if (t1 && t1.unread_count) {
-      head.appendChild(mk('span', 'mm-badge risk', `🔒 Tier-1 Local Notice (${t1.unread_count})`));
+      head.appendChild(mk('span', 'mm-badge risk', say('tierLocalNotice', { count: t1.unread_count })));
     }
     card.appendChild(head);
 
@@ -250,7 +350,7 @@
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Thread', 'State', 'Tags', 'Updated']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('thread'), say('state'), say('tags'), say('updated')]) hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -267,7 +367,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
     }
     return card;
   }
@@ -279,7 +379,7 @@
     if (excs.length) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
-      card.appendChild(mk('h2', '', `🚨 Attention & Exceptions (${excs.length})`));
+      card.appendChild(mk('h2', '', say('attentionExceptions', { count: excs.length })));
       const bar = mk('div', 'mm-icon-group');
       for (const ex of excs) {
         bar.appendChild(mk('span', 'mm-badge ' + badgeCls(ex.severity), `${ex.label || ex.kind}`));
@@ -293,11 +393,12 @@
     if (deps.length) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-      card.appendChild(mk('h2', '', `🔗 Program Dependencies (${deps.length})`));
+      card.appendChild(mk('h2', '', say('programDependencies', { count: deps.length })));
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Dependency', 'Needs', 'Unlocks', 'Owner', 'Status']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('dependency'), say('needs'), say('unlocks'), say('owner'), say('status')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -315,7 +416,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
       frag.appendChild(card);
     }
 
@@ -323,11 +424,11 @@
     if (tols.length) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-      card.appendChild(mk('h2', '', `📏 Project Tolerances (${tols.length})`));
+      card.appendChild(mk('h2', '', say('projectTolerances', { count: tols.length })));
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Dimension', 'Allowed', 'Current', 'Status', 'Escalation Trigger'])
+      for (const h of [say('dimension'), say('allowed'), say('current'), say('status'), say('escalationTrigger')])
         hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
@@ -346,7 +447,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
       frag.appendChild(card);
     }
     return frag;
@@ -361,11 +462,12 @@
     if (gates.length) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-      card.appendChild(mk('h2', '', `🚧 Cashflow & Decision Gates (${gates.length})`));
+      card.appendChild(mk('h2', '', say('cashflowDecisionGates', { count: gates.length })));
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Stage', 'Gate', 'Window', 'Status', 'Budget Note', 'Unlocks']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('stage'), say('gate'), say('window'), say('status'), say('budgetNote'), say('unlocks')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -386,7 +488,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
       frag.appendChild(card);
     }
 
@@ -394,11 +496,12 @@
     if (issues.length) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-      card.appendChild(mk('h2', '', `🔥 Open Issues Log (${issues.length})`));
+      card.appendChild(mk('h2', '', say('openIssuesLog', { count: issues.length })));
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Issue', 'Severity', 'Status', 'Owner', 'Impact & Resolution']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('issue'), say('severity'), say('status'), say('owner'), say('impactResolution')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -418,7 +521,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
       frag.appendChild(card);
     }
 
@@ -426,18 +529,21 @@
     if (scenAssump.length) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-      card.appendChild(mk('h2', '', `📐 Scenario Assumptions (${scenAssump.length})`));
+      card.appendChild(mk('h2', '', say('scenarioAssumptions', { count: scenAssump.length })));
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Parameter', 'Base', 'Stress', 'Lean', 'Confirmed', 'Impact']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('parameter'), say('base'), say('stress'), say('lean'), say('confirmed'), say('impact')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
       for (const a of scenAssump) {
         const tr = document.createElement('tr');
         const cC = document.createElement('td');
-        cC.appendChild(mk('span', 'mm-badge ' + (a.confirmed ? 'ok' : 'warn'), a.confirmed ? 'Yes' : 'Assumed'));
+        cC.appendChild(
+          mk('span', 'mm-badge ' + (a.confirmed ? 'ok' : 'warn'), a.confirmed ? say('yes') : say('assumed')),
+        );
         tr.append(
           mk('td', '', a.parameter || a.id),
           mk('td', 'mm-mono', String(a.base ?? '—')),
@@ -449,7 +555,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
       frag.appendChild(card);
     }
 
@@ -457,11 +563,11 @@
     if (ppl.length) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
-      card.appendChild(mk('h2', '', `👥 People & Responsibilities (${ppl.length})`));
+      card.appendChild(mk('h2', '', say('peopleResponsibilities', { count: ppl.length })));
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Person', 'Relationship', 'Status', 'Roles / Missions / Contracts', 'Notes'])
+      for (const h of [say('person'), say('relationship'), say('status'), say('rolesMissionsContracts'), say('notes')])
         hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
@@ -482,7 +588,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Governance table'));
+      card.appendChild(wrapScroll(tbl, say('governanceTable')));
       frag.appendChild(card);
     }
 
@@ -493,14 +599,14 @@
     if (Object.keys(probes).length || backups.length || rStats) {
       const card = mk('section', 'mm-card');
       card.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
-      card.appendChild(mk('h2', '', '🛡 System Health, Live Probes, Backups & Repos'));
+      card.appendChild(mk('h2', '', say('systemHealthLive')));
       if (rStats) {
         const wells = mk('div', 'mm-wells');
         for (const [lbl, val] of [
-          ['GitHub Repos', rStats.total_github || 0],
-          ['Public Repos', rStats.public_count || 0],
-          ['Private Repos', rStats.private_count || 0],
-          ['Local-Only Dev', rStats.local_only_count || 0],
+          [say('githubRepos'), rStats.total_github || 0],
+          [say('publicRepos'), rStats.public_count || 0],
+          [say('privateRepos'), rStats.private_count || 0],
+          [say('localOnlyDev'), rStats.local_only_count || 0],
         ]) {
           const w = mk('div', 'mm-well');
           w.style.cursor = 'default';
@@ -516,8 +622,10 @@
           const detail =
             v &&
             (v.branch
-              ? `${v.branch}${v.dirty_count ? ` (${v.dirty_count} dirty)` : ''}`
-              : v.status || (v.exists ? 'present' : 'missing'));
+              ? v.dirty_count
+                ? say('branchDirty', { branch: v.branch, count: v.dirty_count })
+                : v.branch
+              : v.status || say(v.exists ? 'present' : 'missing'));
           pBar.appendChild(mk('span', 'mm-badge ' + (ok ? 'ok' : 'warn'), `${k}: ${detail}`));
         }
         card.appendChild(pBar);
@@ -526,7 +634,8 @@
         const btbl = mk('table', 'mm-table');
         const thead = document.createElement('thead');
         const hr = document.createElement('tr');
-        for (const h of ['Store / Asset', 'Location', 'Host Loss', 'Tool Exit']) hr.appendChild(mk('th', '', h));
+        for (const h of [say('storeAsset'), say('location'), say('hostLoss'), say('toolExit')])
+          hr.appendChild(mk('th', '', h));
         thead.appendChild(hr);
         btbl.appendChild(thead);
         const tbody = document.createElement('tbody');
@@ -541,7 +650,7 @@
           tbody.appendChild(tr);
         }
         btbl.appendChild(tbody);
-        card.appendChild(wrapScroll(btbl, 'Backup snapshots'));
+        card.appendChild(wrapScroll(btbl, say('backupSnapshots')));
       }
       frag.appendChild(card);
     }
@@ -560,14 +669,8 @@
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
     const hL = mk('div');
-    hL.appendChild(mk('h2', '', `🔍 Derived Data Explorer (${keys.length} Live Datasets)`));
-    hL.appendChild(
-      mk(
-        'div',
-        'mm-sub',
-        'Auto-discovers every key from GET /v1/derived — future JSON files appear here automatically',
-      ),
-    );
+    hL.appendChild(mk('h2', '', say('derivedDataExplorer', { count: keys.length })));
+    hL.appendChild(mk('div', 'mm-sub', say('autoDiscoversEvery')));
     head.appendChild(hL);
     card.appendChild(head);
 
@@ -598,7 +701,7 @@
         const inp = document.createElement('input');
         inp.type = 'search';
         inp.dataset.tkSearchId = 'gov-explorer';
-        inp.placeholder = `Filter ${rows.length} rows in ${gdState.explorerKey}…`;
+        inp.placeholder = say('filterRows', { count: rows.length, dataset: gdState.explorerKey });
         inp.value = gdState.explorerQuery;
         inp.oninput = () => {
           gdState.explorerQuery = inp.value;
@@ -611,7 +714,7 @@
         const wrap = mk('div', 'mm-table-scroll');
         wrap.tabIndex = 0;
         wrap.setAttribute('role', 'region');
-        wrap.setAttribute('aria-label', `${gdState.explorerKey} records`);
+        wrap.setAttribute('aria-label', say('records', { dataset: gdState.explorerKey }));
         wrap.style.cssText =
           'overflow-x:auto;max-height:380px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:calc(10px * var(--tk-corner, 1));';
         const tbl = mk('table', 'mm-table');
@@ -635,7 +738,7 @@
         wrap.appendChild(tbl);
         card.appendChild(wrap);
         if (filtered.length > 100)
-          card.appendChild(mk('div', 'mm-sub', `Showing first 100 of ${filtered.length} matching rows.`));
+          card.appendChild(mk('div', 'mm-sub', say('showingFirstMatching', { count: filtered.length })));
       } else {
         const pre = mk('pre', 'mm-mono', JSON.stringify(val, null, 2).slice(0, 12000));
         pre.style.cssText =

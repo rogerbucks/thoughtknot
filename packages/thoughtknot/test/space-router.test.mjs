@@ -181,13 +181,24 @@ test('each kind of work is checked, and a new workspace can only be read', async
 
 test('finance that comes along is left out, and tools that can not leave it out are not used', async () => {
   const world = door();
-  const { id, secret } = world.connect({}, A, B);
+  const { id, secret } = world.connect({}, FIRST, A, B);
   const search = (where = world) => where.call(secret, 'thoughtknot_search_in', { query: 'x', in: A });
   await search();
   assert.deepEqual(world.ran.at(-1).how, { givenName: 'Antigravity', leaveOut: ['finance'] });
   world.list = withJobs(world.list, id, { finance: 'yes' });
   await search();
   assert.deepEqual(world.ran.at(-1).how.leaveOut, []);
+
+  // "contracts" in a note or a search is only a word. A finance record that has it is still left out.
+  world.list = withJobs(world.list, id, { finance: 'no' });
+  for (const args of [
+    { path: '/search?q=contracts' },
+    { method: 'PATCH', path: '/nodes/n1', body: { patch: { title: 'Sign the contracts' } } },
+  ]) {
+    const { isError, text } = await world.call(secret, 'thoughtknot_core_request_in', { ...args, in: FIRST });
+    assert.equal(isError, false, text);
+    assert.deepEqual(world.ran.at(-1).how.leaveOut, ['finance']);
+  }
 
   const old = door({ canLeaveOut: null });
   const other = old.connect({}, A, B);
