@@ -9,6 +9,7 @@ import { CoreRepository } from '../src/core-repo.mjs';
 import { createResearchKeyProvider } from '../src/key-ring.mjs';
 import { handleCoreRoutes } from '../src/server-core-routes.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
+import { asOwner } from '../src/who-writes.mjs';
 import { useRegion } from '../web/region.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -87,8 +88,9 @@ export async function openRealScreen(
       let [status, text] = [200, ''];
       const res = { writeHead: (code) => ((status = code), res), end: (part = '') => (text += part) };
       const coordinator = { researchDb: db, researchRepo: repo };
+      const route = user ? asOwner(handleCoreRoutes) : handleCoreRoutes;
       try {
-        await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator, store });
+        await route({ req, res, method, pathname: url.pathname, url, coordinator, store });
       } catch (err) {
         // On a busy computer the screen can still be reading when its test is over. It gets no answer any more.
         if (/connection is not open/.test(err.message)) return new Promise(() => {});

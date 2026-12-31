@@ -1,0 +1,262 @@
+// The history of everything, or of one item (#3509): what changed, who did it, when and why. One change is open at a
+// time, with one thing to do: put the old one back.
+
+import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
+import { go } from './note-screen-undo.js';
+import { region } from './region.js';
+import { drawTracked } from './track-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('history', {
+  again: 'Do it again',
+  all: 'All',
+  app: 'ThoughtKnot',
+  assistant: 'An assistant',
+  assistants: 'Assistants',
+  back: 'Put the old one back',
+  beside: 'Someone else had changed the same words first. The other version is kept beside the note.',
+  drawing: 'Drawings',
+  elsewhere: 'Only you can see this, so it opens in ThoughtKnot and not beside an assistant.',
+  failed: 'The history could not be opened: {why}',
+  field: 'Fields',
+  filter: 'Filter',
+  find: 'Find a change',
+  forJob: 'Part of: {job}',
+  hint: 'who, when and why',
+  kind: 'What changed',
+  label: 'History',
+  layout: 'Layout',
+  loading: 'Getting the history.',
+  look: 'Only the look or the place changed.',
+  me: 'You',
+  more: 'Show older changes',
+  moreParts: { one: 'And {count} more part.', other: 'And {count} more parts.' },
+  movement: 'Movement',
+  noReason: 'No reason was given.',
+  none: 'No changes yet.',
+  notFound: 'No change fits that.',
+  ofNote: 'History of {title}',
+  ofThis: 'History of this',
+  old: 'This is too old to put back from here. Open the note to change it.',
+  open: 'Open {title}',
+  today: 'Today',
+  undone: 'Taken back.',
+  untitled: 'Untitled',
+  who: 'Who changed it',
+  why: 'Why: {why}',
+  words: 'Words and notes',
+});
+
+const WAIT_MS = 300;
+
+/** Who made a change, by name when it is known. */
+export const whoMade = ({ by, who }) => who || say(by === 'me' ? 'me' : by === 'app' ? 'app' : 'assistant');
+
+/** What changed, part by part. The name of a part shows when there are more, or when it is not the words. */
+export function drawParts(doc, { parts, more }) {
+  const out = [];
+  const isLook = parts.length > 0 && parts.every((one) => one.isLook && !one.was && !one.now);
+  if (isLook) return [mk(doc, 'p', 'tk-nm-note', say('look'))];
+  for (const { name, title, was, now } of parts) {
+    if (!was && !now) continue;
+    const names = [title && parts.some((one) => one.title !== title) ? title : null, name].filter(Boolean);
+    if (parts.length > 1 || name !== 'Words') out.push(mk(doc, 'h3', 'tk-nm-head', names.join(': ')));
+    out.push(drawTracked(doc, was, now));
+  }
+  if (more > 0) out.push(mk(doc, 'p', 'tk-nm-note', say('moreParts', { count: more })));
+  return out;
+}
+
+// `by` is taken: each request to the server names the screen that it comes from with it.
+const urlOf = (ctx, { note, words, by, kind }, before) => {
+  const given = Object.entries({ note, words, who: by, kind, before }).filter(([, value]) => value);
+  return `${ctx.coreBase()}/history?${new URLSearchParams(given)}`;
+};
+
+function drawOpened(ctx, state, one) {
+  const { doc, screen } = ctx;
+  const box = mk(doc, 'div', 'tk-hist-more');
+  box.id = `tk-hist-${state.open.replace(/[^a-z0-9]/gi, '-')}`;
+  box.append(...drawParts(doc, one), mk(doc, 'p', 'tk-nm-note', one.why ? say('why', one) : say('noReason')));
+  if (one.by === 'me' && !one.why) box.lastChild.remove();
+  if (one.beside) box.append(mk(doc, 'p', 'tk-nm-note', say('beside')));
+  if (one.job) box.append(mk(doc, 'p', 'tk-nm-note', say('forJob', one)));
+  const kind = one.undone ? 'redo' : 'undo';
+  const again = () => (screen.panels.current() === 'history' ? load(ctx, state) : null);
+  const press = () => go(ctx, kind, { step: one.step }).then(again);
+  const row = mk(doc, 'div', 'tk-rev-acts');
+  // Nothing in the note changed, so there is nothing to put back.
+  const isNothing = one.beside && one.parts.length === 0;
+  if (one.can && !isNothing) {
+    const text = say(one.undone ? 'again' : 'back');
+    row.append(
+      barButton(doc, { key: 'history-back', label: `${text}: ${one.label}`, text, cls: 'is-main', run: press }),
+    );
+  } else if (!isNothing) box.append(mk(doc, 'p', 'tk-nm-note', say('old')));
+  if (one.note) {
+    const text = say('open', { title: one.note.title || say('untitled') });
+    const open = () => screen.run(() => ctx.openNote(one.note.id));
+    row.append(barButton(doc, { key: 'history-note', label: text, text, run: open }));
+  }
+  box.append(row);
+  return box;
+}
+
+function rowOf(ctx, state, one) {
+  const { doc } = ctx;
+  const li = mk(doc, 'li', 'tk-hist-row');
+  const isOpen = state.open === one.step;
+  const hint = `${whoMade(one)}, ${region().time(one.at)}.${one.undone ? ` ${say('undone')}` : ''}`;
+  const b = mk(doc, 'button', 'tk-nm-row tk-hist-head');
+  b.type = 'button';
+  b.dataset.k = `history-${one.step}`;
+  b.setAttribute('aria-expanded', String(isOpen));
+  const words = mk(doc, 'span', 'tk-bin-words');
+  words.append(mk(doc, 'span', 'tk-bin-title', one.label), mk(doc, 'span', 'tk-bin-hint', hint));
+  b.append(words);
+  b.onclick = () => {
+    state.open = isOpen ? null : one.step;
+    draw(ctx, state);
+  };
+  li.append(b);
+  if (isOpen) li.append(drawOpened(ctx, state, one));
+  return li;
+}
+
+function choices(ctx, state, { title, field, options }) {
+  const { doc } = ctx;
+  const seg = mk(doc, 'div', 'tk-nm-seg tk-hist-seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', title);
+  for (const [value, label] of options) {
+    const run = () => {
+      state[field] = value;
+      void load(ctx, state);
+    };
+    const at = value ?? 'all';
+    seg.append(menuRow(doc, { key: `history-${field}-${at}`, label, checked: state[field] === value, run }));
+  }
+  return [mk(doc, 'h3', 'tk-nm-head', title), seg];
+}
+
+const WHO = [
+  [null, 'all'],
+  ['me', 'me'],
+  ['assistant', 'assistants'],
+];
+const KINDS = [[null, 'all'], ...['words', 'layout', 'drawing', 'field', 'movement'].map((one) => [one, one])];
+
+/** The search box stays the same one while the list under it changes, so typing goes on. */
+function drawTop(ctx, state) {
+  const { doc } = ctx;
+  const find = mk(doc, 'input', 'tk-nm-input');
+  find.type = 'search';
+  find.placeholder = say('find');
+  find.setAttribute('aria-label', say('find'));
+  find.dataset.k = 'history-find';
+  find.oninput = () => {
+    clearTimeout(state.timer);
+    state.words = find.value.trim();
+    state.timer = setTimeout(() => void load(ctx, state), WAIT_MS);
+  };
+  const filter = mk(doc, 'div', 'tk-hist-filter');
+  const isOn = () => state.by !== null || state.kind !== null;
+  const fill = () => {
+    filter.textContent = '';
+    const flip = () => {
+      state.isFiltering = !state.isFiltering;
+      fill();
+      filter.querySelector?.('[data-k="history-filter"]')?.focus?.();
+    };
+    const button = menuRow(doc, { key: 'history-filter', label: say('filter'), checked: isOn(), run: flip });
+    button.removeAttribute('aria-pressed');
+    button.setAttribute('aria-expanded', String(Boolean(state.isFiltering)));
+    filter.append(button);
+    if (!state.isFiltering) return;
+    const named = (list) => list.map(([value, key]) => [value, say(key)]);
+    filter.append(
+      ...choices(ctx, state, { title: say('who'), field: 'by', options: named(WHO) }),
+      ...choices(ctx, state, { title: say('kind'), field: 'kind', options: named(KINDS) }),
+    );
+  };
+  state.fillFilter = fill;
+  fill();
+  return [find, filter];
+}
+
+/** Puts focus back on the control that had it. The name of a change has signs that a selector can't have. */
+export function focusKey(root, key) {
+  const found = key && [...(root.querySelectorAll?.('[data-k]') ?? [])].find((one) => one.dataset.k === key);
+  found?.focus?.();
+  return Boolean(found);
+}
+
+function draw(ctx, state) {
+  const { doc, screen } = ctx;
+  const { list, changes, next } = state;
+  const focused = doc.activeElement?.dataset?.k;
+  list.textContent = '';
+  const isAny = state.words || state.by || state.kind;
+  if (changes.length === 0) list.append(mk(doc, 'p', 'tk-nm-note', say(isAny ? 'notFound' : 'none')));
+  let day = null;
+  let ul = null;
+  for (const one of changes) {
+    const its = region().dayOfInstant(one.at);
+    if (its !== day) {
+      day = its;
+      ul = mk(doc, 'ul', 'tk-bin-list');
+      const isToday = its === region().dayOfInstant(new Date());
+      list.append(mk(doc, 'h3', 'tk-nm-head', isToday ? say('today') : its), ul);
+    }
+    ul.append(rowOf(ctx, state, one));
+  }
+  if (next)
+    list.append(menuRow(doc, { key: 'history-more', label: say('more'), run: () => void load(ctx, state, next) }));
+  focusKey(list, focused);
+  screen.panels.holdFocus();
+}
+
+async function load(ctx, state, before = null) {
+  const { doc } = ctx;
+  const turn = (state.turn = (state.turn ?? 0) + 1);
+  state.fillFilter?.();
+  try {
+    const out = await ctx.userApi()(urlOf(ctx, state, before));
+    // Something else was typed or chosen since.
+    if (turn !== state.turn) return;
+    state.changes = before ? [...state.changes, ...out.changes] : out.changes;
+    state.next = out.next;
+    draw(ctx, state);
+  } catch (err) {
+    if (turn !== state.turn) return;
+    state.list.textContent = '';
+    state.list.append(mk(doc, 'p', 'tk-nm-note', say('failed', { why: err.message })));
+  }
+}
+
+/** Opens the history of everything, or of one item. `open` is the change to start at. */
+export async function openHistory(ctx, { node = null, open = null } = {}) {
+  const { doc, screen } = ctx;
+  const body = screen.body.history;
+  body.textContent = '';
+  if (!ctx.userApi()) {
+    const url = ctx.checkUrl(ctx.local.activeContainerId);
+    renderElsewhere(doc, body, { text: say('elsewhere'), url, key: 'history-open' });
+    return void screen.panels.open('history', screen.moreButton());
+  }
+  const list = mk(doc, 'div', 'tk-hist-list');
+  list.append(mk(doc, 'p', 'tk-nm-note', say('loading')));
+  const state = { note: node?.id ?? null, words: '', by: null, kind: null, open, changes: [], next: null, list };
+  if (node) body.append(mk(doc, 'p', 'tk-nm-note', say('ofNote', { title: node.title || say('untitled') })));
+  body.append(...drawTop(ctx, state), list);
+  screen.panels.open('history', screen.moreButton());
+  await load(ctx, state);
+}
+
+/** The row that opens it, in the menu of the app or of one item. */
+export function historyRow(ctx, body, { key, node = null }) {
+  if (node?._virtual) return;
+  const label = say(node ? 'ofThis' : 'label');
+  const hint = node ? null : say('hint');
+  body.appendChild(menuRow(ctx.doc, { key, label, hint, run: () => void openHistory(ctx, { node }) }));
+}

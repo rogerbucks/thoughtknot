@@ -203,7 +203,31 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Undo a mistake',
     also: 'back wrong revert changes history redo note notes',
     steps: ['In your notes, press {undo}.', 'Or press More, then Undo. On a phone, press Tools first.'],
-    run: 'note.changes',
+    run: 'note.history',
+  },
+  {
+    id: 'history',
+    title: 'See who changed something, and why',
+    also: 'history log versions earlier assistant ai audit when put back old one',
+    steps: [
+      'In your notes, press More, then History. On a phone, press Tools first.',
+      'Press a change to see who made it, when and why.',
+      'Press Put the old one back if you want it the way it was.',
+    ],
+    at: ['notes'],
+    run: 'note.history',
+  },
+  {
+    id: 'changes',
+    title: 'Check what an assistant changed',
+    also: 'review approve accept reject baseline waiting tracked changes two versions',
+    steps: [
+      'Open your notes, and press Review. The button shows when a note you ticked was changed.',
+      'Read one change at a time, and press Keep or Undo it.',
+      'Until you decide, every other place that uses the note shows what you ticked.',
+    ],
+    at: ['notes'],
+    run: 'note.review',
   },
   {
     id: 'bin',
