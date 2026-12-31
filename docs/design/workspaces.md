@@ -188,6 +188,10 @@ An assistant reaches a workspace only if the user gave it, and only its research
   answers "Saved in Client A". There is no tool to switch, because two jobs in one connection would change each other's. The tools then have other names, so an older version of the app refuses them and doesn't save in the first workspace.
 - **An assistant isn't told that others exist.** Not by name, number, error, path, link, history, backup list, repair notice or
   time taken. One that it wasn't given and one that isn't there get the same answer.
+- **Each connection has a level,** and each workspace says which levels it accepts. Roger asked on 31 December 2026 to keep
+  secure, trusted and untrusted AI apart. The security work defines the levels and what each may do. A connection without a
+  level counts as untrusted. The user has to give the workspace **and** the workspace has to accept the level. Both are checked in the router,
+  and both are in the sealed list. No level ever reaches private notes through a tool (rule 6).
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
   before a change is saved.
 - **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
