@@ -100,7 +100,7 @@ test('selected words are highlighted, recoloured and cleared, each with Undo', a
   assert.ok(buttons(fx).includes('hl-green'), 'it is picked, so its colour can be changed');
   await fx.press('hl-green');
   assert.deepEqual(shown(fx), ['green the soil']);
-  assert.match(fx.said(), /green now/);
+  assert.match(fx.said(), /highlight: Green/);
   await fx.press('hl-remove');
   assert.deepEqual([shown(fx), buttons(fx)], [[], []]);
   await fx.click(fx.toastButton('Undo'));

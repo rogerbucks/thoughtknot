@@ -5,26 +5,13 @@
 import { renderHits } from './search-hits.js';
 import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
 import { gather, holdersIn, keepWanted, oneByOne, picksPieces } from './whats-listed.js';
+import { say } from './search-filter-words.js';
 
-export const ELEMENT_TYPE_OPTIONS = Object.freeze([
-  { id: 'note', label: 'Note' },
-  { id: 'comment', label: 'Comment' },
-  { id: 'reference', label: 'Reference' },
-  { id: 'risk', label: 'Risk' },
-  { id: 'goal', label: 'Goal' },
-  { id: 'map', label: 'Map' },
-  { id: 'ink', label: 'Ink' },
-  { id: 'media', label: 'Media' },
-  { id: 'data', label: 'Data' },
-  { id: 'grouping', label: 'Grouping' },
+/** The types and the parts of an item to search in, as they are stored. Each has its name in the list above. */
+const TYPES = Object.freeze([
+  ...['note', 'comment', 'reference', 'risk', 'goal', 'map', 'ink', 'media', 'data', 'grouping'],
 ]);
-
-export const SEARCH_FIELD_OPTIONS = Object.freeze([
-  { id: 'title', label: 'Title' },
-  { id: 'body', label: 'Body' },
-  { id: 'tags', label: 'Tags' },
-  { id: 'properties', label: 'Fields' },
-]);
+const PARTS = Object.freeze(['title', 'body', 'tags', 'properties']);
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -225,9 +212,9 @@ function restoreSearchFocus(input, saved) {
 }
 
 function buildSearchControls(doc, row, p, evaluation, callbacks) {
-  const caseBtn = mk(doc, 'button', `btn-tiny tk-case-toggle${p.caseSensitive ? ' active' : ''}`, 'Aa');
+  const caseBtn = mk(doc, 'button', `btn-tiny tk-case-toggle${p.caseSensitive ? ' active' : ''}`, say('matchCase'));
   caseBtn.type = 'button';
-  caseBtn.title = p.caseSensitive ? 'Case-sensitive search (on)' : 'Case-insensitive search (default)';
+  caseBtn.title = p.caseSensitive ? say('caseSensitiveSearch') : say('caseInsensitiveSearch');
   caseBtn.setAttribute('aria-pressed', p.caseSensitive ? 'true' : 'false');
   caseBtn.onclick = () => callbacks.onChangeParams?.({ ...p, caseSensitive: !p.caseSensitive });
 
@@ -237,7 +224,7 @@ function buildSearchControls(doc, row, p, evaluation, callbacks) {
     doc,
     'button',
     `btn-tiny${p.expanded || activeFilterCount > 0 ? ' active' : ''}`,
-    activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filters',
+    activeFilterCount > 0 ? say('filtersOn', { count: activeFilterCount }) : say('filters'),
   );
   moreBtn.type = 'button';
   moreBtn.setAttribute('aria-expanded', p.expanded ? 'true' : 'false');
@@ -245,9 +232,8 @@ function buildSearchControls(doc, row, p, evaluation, callbacks) {
 
   row.append(caseBtn, moreBtn);
   if (evaluation?.active) {
-    const countLabel = `${evaluation.count} match${evaluation.count === 1 ? '' : 'es'}`;
-    row.appendChild(mk(doc, 'span', 'tk-search-count', countLabel));
-    const clearBtn = mk(doc, 'button', 'btn-tiny', 'Clear');
+    row.appendChild(mk(doc, 'span', 'tk-search-count', say('matches', { count: evaluation.count })));
+    const clearBtn = mk(doc, 'button', 'btn-tiny', say('clear'));
     clearBtn.type = 'button';
     clearBtn.onclick = () => callbacks.onChangeParams?.({ ...normalizeSearchParams(null), expanded: p.expanded });
     row.appendChild(clearBtn);
@@ -257,9 +243,9 @@ function buildSearchControls(doc, row, p, evaluation, callbacks) {
       doc,
       'span',
       'tk-search-focus-badge',
-      `Constrained by Focus Filter (${evaluation.count} of ${evaluation.totalBeforeFocus})`,
+      say('constrainedFocusFilter', { count: evaluation.count, total: evaluation.totalBeforeFocus }),
     );
-    badge.title = 'Results are also filtered by the active Focus Filter.';
+    badge.title = say('resultsAlsoFiltered');
     row.appendChild(badge);
   }
 }
@@ -268,28 +254,28 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
   if (p.expanded) {
     const panel = mk(doc, 'div', 'tk-search-pills');
     const typeGroup = mk(doc, 'div', 'tk-pill-group');
-    typeGroup.appendChild(mk(doc, 'span', 'tk-pill-label', 'Type:'));
-    for (const opt of ELEMENT_TYPE_OPTIONS) {
-      const on = p.kinds.includes(opt.id);
-      const pill = mk(doc, 'button', `tk-filter-pill${on ? ' active' : ''}`, opt.label);
+    typeGroup.appendChild(mk(doc, 'span', 'tk-pill-label', say('types')));
+    for (const type of TYPES) {
+      const on = p.kinds.includes(type);
+      const pill = mk(doc, 'button', `tk-filter-pill${on ? ' active' : ''}`, say(type));
       pill.type = 'button';
       pill.setAttribute('aria-pressed', on ? 'true' : 'false');
       pill.onclick = () => {
-        const nextKinds = on ? p.kinds.filter((k) => k !== opt.id) : [...p.kinds, opt.id];
+        const nextKinds = on ? p.kinds.filter((k) => k !== type) : [...p.kinds, type];
         callbacks.onChangeParams?.({ ...p, kinds: nextKinds });
       };
       typeGroup.appendChild(pill);
     }
 
     const fieldGroup = mk(doc, 'div', 'tk-pill-group');
-    fieldGroup.appendChild(mk(doc, 'span', 'tk-pill-label', 'Fields:'));
-    for (const f of SEARCH_FIELD_OPTIONS) {
-      const on = p.fields.includes(f.id);
-      const pill = mk(doc, 'button', `tk-filter-pill${on ? ' active' : ''}`, f.label);
+    fieldGroup.appendChild(mk(doc, 'span', 'tk-pill-label', say('searchIn')));
+    for (const part of PARTS) {
+      const on = p.fields.includes(part);
+      const pill = mk(doc, 'button', `tk-filter-pill${on ? ' active' : ''}`, say(part));
       pill.type = 'button';
       pill.setAttribute('aria-pressed', on ? 'true' : 'false');
       pill.onclick = () => {
-        const next = on ? p.fields.filter((x) => x !== f.id) : [...p.fields, f.id];
+        const next = on ? p.fields.filter((x) => x !== part) : [...p.fields, part];
         if (next.length > 0) callbacks.onChangeParams?.({ ...p, fields: next });
       };
       fieldGroup.appendChild(pill);
@@ -297,24 +283,22 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
 
     const forced = picksPieces(p.kinds);
     const piecesOn = forced || p.pieces;
-    const piecesBtn = mk(doc, 'button', `tk-filter-pill${piecesOn ? ' active' : ''}`, 'Pieces');
+    const piecesBtn = mk(doc, 'button', `tk-filter-pill${piecesOn ? ' active' : ''}`, say('pieces'));
     piecesBtn.type = 'button';
     piecesBtn.disabled = forced;
-    piecesBtn.title = forced
-      ? 'On, because you picked a type that goes inside notes'
-      : 'Also list the matching photos, drawings and other pieces inside each note';
+    piecesBtn.title = forced ? say('becauseYouPicked') : say('alsoListMatching');
     piecesBtn.setAttribute('aria-pressed', piecesOn ? 'true' : 'false');
     piecesBtn.onclick = () => callbacks.onChangeParams?.({ ...p, pieces: !p.pieces });
     fieldGroup.appendChild(piecesBtn);
 
     const trustSel = mk(doc, 'select', 'tk-stage2-select');
-    trustSel.setAttribute('aria-label', 'Trust status filter');
+    trustSel.setAttribute('aria-label', say('trustStatusFilter'));
     for (const [val, lbl] of [
-      ['', 'Any trust'],
-      ['official', 'Official'],
-      ['working', 'Working · Trusted'],
-      ['my link', 'My link'],
-      ['not checked', 'Not checked'],
+      ['', say('anyTrust')],
+      ['official', say('official')],
+      ['working', say('workingTrusted')],
+      ['my link', say('myLink')],
+      ['not checked', say('notChecked')],
     ]) {
       const opt = mk(doc, 'option', '', lbl);
       opt.value = val;
@@ -328,10 +312,7 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
     wrap.appendChild(panel);
   }
 
-  if (evaluation?.active && callbacks.isCut?.())
-    wrap.appendChild(
-      mk(doc, 'p', 'tk-nm-note', 'There are more notes than this screen can load. Only those are searched.'),
-    );
+  if (evaluation?.active && callbacks.isCut?.()) wrap.appendChild(mk(doc, 'p', 'tk-nm-note', say('thereMoreNotes')));
   if (evaluation?.active && evaluation.matches.length > 0) {
     wrap.appendChild(renderHits(doc, evaluation.matches, callbacks));
   }
@@ -360,13 +341,13 @@ export function renderSearchFilterBar({
 
   wrap.className = `tk-search-bar${evaluation?.active ? ' is-active' : ''}`;
   wrap.setAttribute('role', 'search');
-  wrap.setAttribute('aria-label', 'Search and filter workspace');
+  wrap.setAttribute('aria-label', say('searchFilterWorkspace'));
 
   input.type = 'search';
   input.setAttribute('data-first', '1');
   if (input.value !== p.q) input.value = p.q;
-  input.placeholder = activeGrouping ? `Search in "${activeGrouping.title}"…` : 'Search title, body, tags, fields…';
-  input.setAttribute('aria-label', 'Search query');
+  input.placeholder = activeGrouping ? say('searchInside', { title: activeGrouping.title }) : say('searchTitleBody');
+  input.setAttribute('aria-label', say('searchQuery'));
   input.oninput = () => callbacks.onChangeParams?.({ ...p, q: input.value });
 
   if (reusing) {

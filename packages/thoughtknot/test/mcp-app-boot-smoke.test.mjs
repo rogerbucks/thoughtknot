@@ -13,7 +13,7 @@ import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import * as privateLock from '../web/private-lock.js';
 import { allResearch } from '../web/common-words.js';
-import * as cardName from '../web/card-name.js';
+import * as newCards from '../web/new-cards.js';
 import { wordsFor } from '../web/words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
@@ -595,7 +595,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage, cardName, { allResearch, wordsFor });
+  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, wordsFor });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
@@ -629,7 +629,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.fetch = first;
   vm.runInContext(fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8'), ctx);
   const run = new vm.Script(
-    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, nameNewNote });\n})()`,
+    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, newCards });\n})()`,
     {
       filename: 'web-app-boot.js',
     },
@@ -1133,24 +1133,31 @@ test('a new note on the whiteboard is stored, named, undone at once, and kept wh
 
   await calls.createNoteAt(100, 100);
   assert.equal(state.items.length, 1);
-  const [note] = state.items;
-  await calls.nameNewNote(note, 'Made-up plan');
+  const type = async (words) => {
+    const { names } = calls.newCards;
+    const rec = names.of();
+    const title = makeFakeElement();
+    names.place(rec.id, title);
+    title.children[0].value = words;
+    names.end();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  await type('Made-up plan');
   assert.equal(state.items[0].name, 'Made-up plan');
-  assert.equal(puts.at(-1).name ?? puts.at(-1).record?.name, 'Made-up plan');
+  assert.equal(puts.at(-1).name, 'Made-up plan');
   assert.equal(state.undoStack.length, 1, 'the note and its name are one step');
+  assert.equal(calls.newCards.isBusy(), false);
 
   isDown = true;
   await calls.createNoteAt(400, 400);
-  const second = state.items.find((one) => one.id !== note.id) ?? null;
-  assert.equal(second, null, 'what is not stored is not among the notes');
-
-  const lost = { id: state.selectedId, topic: 'made-up', name: 'New note', x: 0, y: 0 };
-  await calls.nameNewNote(lost, 'Typed offline');
-  assert.match([...byId.values()].map((el) => el.textContent).join(' '), /"Typed offline" was not saved/);
+  await type('Typed offline');
+  assert.equal(state.items.length, 1, 'what is not stored is not among the notes');
+  assert.equal(calls.newCards.addTo(state.items)[1].name, 'Typed offline', 'and it stays on the whiteboard');
+  assert.match(byId.get('status-strip').textContent, /"Typed offline" was not saved/);
+  assert.equal(calls.newCards.isBusy(), true, 'closing the page asks first');
 
   isDown = false;
-  const again = { id: state.selectedId, topic: 'made-up', name: 'New note', x: 0, y: 0 };
-  await calls.nameNewNote(again, 'Typed offline');
-  assert.equal(state.items.length, 2);
-  assert.equal(state.items[1].name, 'Typed offline', 'the next try takes the note and its name');
+  await calls.newCards.sendAgain();
+  assert.equal(state.items[1].name, 'Typed offline');
+  assert.equal(calls.newCards.isBusy(), false);
 });

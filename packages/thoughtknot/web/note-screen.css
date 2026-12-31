@@ -1320,7 +1320,7 @@
 @container note-screen (max-width: 1000px) {
   .tk-note-path,
   .tk-note-bar .tk-nc:not(.has-new) .tk-nb-text,
-  .tk-note-tools .tk-nb:not(.is-main) .tk-nb-text {
+  .tk-note-tools .tk-nb:not(.is-main, .tk-less-only) .tk-nb-text {
     display: none;
   }
 

@@ -26,6 +26,7 @@ const say = wordsFor('noteFormulaPanel', {
   save: 'Save',
   saveFormula: 'Save the formula',
   keep: 'Keep {value}',
+  keepEmpty: 'Keep it empty',
   removeFormula: 'Remove the formula',
   remove: 'Remove',
   youCanUse: 'You can use + - * / and brackets, and SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and IF.',
@@ -193,9 +194,8 @@ function drawFormula(ctx, makeJob) {
       screen.panels.close();
       void job.remove();
     };
-    const [label, text] = job.isWaiting
-      ? [say('keep', { value: job.isWaiting }), say('keep', { value: job.isWaiting })]
-      : [say('removeFormula'), say('remove')];
+    const keep = job.typedOver ? say('keep', { value: job.typedOver }) : say('keepEmpty');
+    const [label, text] = job.isWaiting ? [keep, keep] : [say('removeFormula'), say('remove')];
     row.append(barButton(doc, { key: 'formula-remove', label, text, run: remove }));
   }
   show();

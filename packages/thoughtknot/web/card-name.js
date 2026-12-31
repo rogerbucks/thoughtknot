@@ -58,5 +58,20 @@ export function createCardName({ doc, save }) {
     if (open) open.isMoving = false;
   }
 
-  return { start, place, during, end, of: () => open?.rec ?? null };
+  return {
+    start,
+    place,
+    during,
+    end,
+    of: () => open?.rec ?? null,
+    words: () => open?.box.value.trim() ?? '',
+    /** Takes away a box that waits for the user, without saving what is in it. */
+    takeBack() {
+      if (!open?.isWaiting) return;
+      open.box.remove();
+      open = null;
+    },
+    /** Whether the user is in the box of this note. One that waits for them is not in use. */
+    isUsed: (id) => open?.rec.id === id && !open.isWaiting,
+  };
 }

@@ -17,6 +17,7 @@ const say = wordsFor('noteThemePainter', {
   pressItemShould: 'Press the item that should look the same. A press beside the items stops, and so does Esc.',
 });
 
+const isHeading = (el) => el.classList.contains('tk-container-title');
 const TWICE_MS = 500;
 
 export const isPainting = ({ local }) => Boolean(local.painter);
@@ -72,8 +73,9 @@ export function togglePainter(ctx, { style }) {
   };
   const key = (ev) => {
     // Enter and Space on an item do what a press on it does. On a button they stay the button's own.
-    const isPress = ['Enter', ' '].includes(ev.key) && ev.target?.closest?.(ITEM) === ev.target;
-    const on = isPress ? (ev.target ?? null) : null;
+    const el = ['Enter', ' '].includes(ev.key) ? ev.target?.closest?.(ITEM) : null;
+    // A group has the focus on its heading.
+    const on = el && (el === ev.target || (el.classList.contains('is-group') && isHeading(ev.target))) ? el : null;
     if (ev.key !== 'Escape' && !on) return;
     ev.preventDefault();
     ev.stopPropagation();

@@ -3400,12 +3400,18 @@
           // The notes go out of sight at the press, however long storing takes.
           const uncover = files?.unsent.cover(document, 'signOut');
           await files?.unsent.finish(20_000);
+          const notes = stage2Host?.getNotes?.();
+          await notes?.leaveVault();
           await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
           hostState.signedIn = false;
           hostState.privateStatus = { initialised: false, unlocked: false };
           window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
           hostState.pendingConfirms = [];
           clearSessionData();
+          // The open note goes as well, and is read again after the next sign-in.
+          stage2Host?.closeNotesOverlay();
+          notes?.enterVault();
+          areNotesRead = false;
           renderHostBar();
           renderAll();
           uncover?.();

@@ -8,12 +8,38 @@ import { aimAt, itemsOfNote, leaveOut, letGo, lightUp } from './note-show-view.j
 import { clearSlide, readSlides, showSlide } from './note-show-slides.js';
 import { slideRows } from './note-slide-choices.js';
 import { lengthOf } from './note-timeline-data.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
 
-const HOW = Object.freeze({
-  slides: ['Slides', 'made from the layout of the note'],
-  moments: ['Moments', 'plays the timeline from one moment to the next'],
-  tour: ['Tour', 'the whole note, then each item in turn'],
+const say = wordsFor('noteShow', {
+  slides: 'Slides',
+  slidesHint: 'made from the layout of the note',
+  moments: 'Moments',
+  momentsHint: 'plays the timeline from one moment to the next',
+  tour: 'Tour',
+  tourHint: 'the whole note, then each item in turn',
+  stopOf: '{at} of {all}',
+  go: 'Go on',
+  pause: 'Pause',
+  stopDrawing: 'Stop drawing',
+  draw: 'Draw',
+  back: 'Back',
+  next: 'Next',
+  startAgain: 'Start again',
+  howPresent: 'How to present',
+  stopPresenting: 'Stop presenting',
+  stop: 'Stop',
+  moves: 'It moves on',
+  eachPress: 'At each press',
+  clickSwipeSpace: 'a click, a swipe, Space or an arrow',
+  itself: 'By itself',
+  youCanPause: 'you can pause it',
+  startAgainAfter: 'Start again after the end',
+  onlyCheckedItems: 'Only checked items',
+  present: 'Present',
+  presenting: 'Presenting',
 });
+
 /** How long each stop stays when it goes on by itself. */
 const STAY = Object.freeze({ slides: 8000, moments: 2500, tour: 5000 });
 /** A moment ends just before the next one, so nothing of that one shows yet. */
@@ -22,7 +48,7 @@ const JUST_BEFORE = 20;
 const isCalm = ({ doc }) => Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /** The ways this note can be presented. */
-export const waysOf = (ctx) => Object.keys(HOW).filter((how) => how !== 'moments' || ctx.timeline?.data);
+export const waysOf = (ctx) => ['slides', 'moments', 'tour'].filter((how) => how !== 'moments' || ctx.timeline?.data);
 
 /** The stops after the first one, which is the whole note, or the first slide. */
 function stopsOf(ctx) {
@@ -257,35 +283,41 @@ function drawBar(ctx, stops) {
   const button = (props) => barButton(doc, props);
   const active = doc.activeElement?.dataset?.k;
   const isLast = show.at >= stops.length && !show.isLoop;
-  const count = mk(doc, 'span', 'tk-show-count', `${show.at + 1} of ${all}`);
+  const count = mk(doc, 'span', 'tk-show-count', say('stopOf', { at: show.at + 1, all }));
   count.setAttribute('aria-live', 'polite');
   const isSlides = show.how === 'slides';
   const { name } = stops[show.at - 1] ?? {};
   if (name) count.title = name;
   const pause = button({
     key: 'show-pause',
-    label: show.isPaused ? 'Go on' : 'Pause',
+    label: show.isPaused ? say('go') : say('pause'),
     iconName: show.isPaused ? 'play' : 'pause',
     run: () => show.pause(!show.isPaused),
   });
   const drawing = isDrawing(ctx);
   const pen = button({
     key: 'show-pen',
-    label: drawing ? 'Stop drawing' : 'Draw',
+    label: drawing ? say('stopDrawing') : say('draw'),
     iconName: 'pen',
     pressed: drawing,
     run: () => ctx.toggleDraw(),
   });
   ui.showBar.textContent = '';
   ui.showBar.append(
-    button({ key: 'show-back', label: 'Back', iconName: 'back', run: () => show.step(-1) }),
+    button({ key: 'show-back', label: say('back'), iconName: 'back', run: () => show.step(-1) }),
     count,
-    button({ key: 'show-next', label: 'Next', iconName: 'closed', cls: 'is-main', run: () => show.step(1) }),
+    button({ key: 'show-next', label: say('next'), iconName: 'closed', cls: 'is-main', run: () => show.step(1) }),
     ...(show.isAuto ? [pause] : []),
-    button({ key: 'show-restart', label: 'Start again', iconName: 'restart', run: () => show.go(0) }),
+    button({ key: 'show-restart', label: say('startAgain'), iconName: 'restart', run: () => show.go(0) }),
     ...(ctx.inkController ? [pen] : []),
-    panelButton(screen, doc, 'show-set', 'present', { label: 'How to present', iconName: 'options' }),
-    button({ key: 'show-stop', label: 'Stop presenting', text: 'Stop', iconName: 'close', run: () => show.stop() }),
+    panelButton(screen, doc, 'show-set', 'present', { label: say('howPresent'), iconName: 'options' }),
+    button({
+      key: 'show-stop',
+      label: say('stopPresenting'),
+      text: say('stop'),
+      iconName: 'close',
+      run: () => show.stop(),
+    }),
   );
   for (const [key, isOff] of [
     ['show-back', show.at === 0],
@@ -293,7 +325,7 @@ function drawBar(ctx, stops) {
   ])
     ui.showBar.querySelector?.(`[data-k="${key}"]`)?.setAttribute('aria-disabled', String(isOff));
   if (active?.startsWith('show-')) ui.showBar.querySelector?.(`[data-k="${active}"]`)?.focus?.();
-  const own = local.nodes.find((n) => n.id === show.noteId)?.title || 'Untitled';
+  const own = local.nodes.find((n) => n.id === show.noteId)?.title || untitled();
   ui.showTitle.hidden = show.at > 0 && !isSlides;
   ui.showTitle.textContent = (isSlides && show.slides[show.at]?.title) || own;
   screen.panels.syncButtons();
@@ -315,27 +347,31 @@ function fillPresent(ctx) {
       screen.panels.close({ refocus: false });
       return show.start(how);
     };
-    row(how, HOW[how][0], isOn ? show.how === how : undefined, run, HOW[how][1]);
+    row(how, say(how), isOn ? show.how === how : undefined, run, say(`${how}Hint`));
   }
-  body.present.append(menuHeading(doc, 'It moves on'));
-  row('press', 'At each press', !show.isAuto, () => show.set({ isAuto: false }), 'a click, a swipe, Space or an arrow');
-  row('auto', 'By itself', show.isAuto, () => show.set({ isAuto: true }), 'you can pause it');
-  row('loop', 'Start again after the end', show.isLoop, () => show.set({ isLoop: !show.isLoop }));
-  row('checked', 'Only checked items', show.isOnlyChecked, () => show.set({ isOnlyChecked: !show.isOnlyChecked }));
+  body.present.append(menuHeading(doc, say('moves')));
+  row('press', say('eachPress'), !show.isAuto, () => show.set({ isAuto: false }), say('clickSwipeSpace'));
+  row('auto', say('itself'), show.isAuto, () => show.set({ isAuto: true }), say('youCanPause'));
+  row('loop', say('startAgainAfter'), show.isLoop, () => show.set({ isLoop: !show.isLoop }));
+  row('checked', say('onlyCheckedItems'), show.isOnlyChecked, () => show.set({ isOnlyChecked: !show.isOnlyChecked }));
   if (show.how === 'slides') slideRows(ctx, body.present);
   if (had?.startsWith('present-')) body.present.querySelector?.(`[data-k="${had}"]`)?.focus?.();
 }
 
 /** The button for it. On a phone it is a row in Tools. */
 export const presentButton = (ctx, screen) =>
-  panelButton(screen, ctx.doc, 'present', 'present', { label: 'Present', text: 'Present', iconName: 'present' });
+  panelButton(screen, ctx.doc, 'present', 'present', {
+    label: say('present'),
+    text: say('present'),
+    iconName: 'present',
+  });
 
 export function createPresenting(ctx, screen, add) {
   const { ui } = ctx;
   add('showTitle', 'tk-show-title').hidden = true;
   add('showBar', 'tk-show-bar').hidden = true;
   ui.showBar.setAttribute('role', 'toolbar');
-  ui.showBar.setAttribute('aria-label', 'Presenting');
+  ui.showBar.setAttribute('aria-label', say('presenting'));
   screen.fill.present = () => fillPresent(ctx);
   ctx.screen ??= screen;
   ctx.show = createShow(ctx);

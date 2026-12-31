@@ -26,6 +26,15 @@ import { readWords } from './note-words.js';
 import { isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { boxesOf, canBeOnWords, drawWordInk, linesOf, wordsNear, wordsUnder } from './word-ink.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenInk', {
+  keepsShape: '"{title}" keeps its shape for this drawing.',
+  letChangeShape: 'Let it change shape',
+  linesYouDrew: { one: 'the line you drew', other: '{count} lines you drew' },
+  openNoteArea: 'Open a note or an area to draw. All research can not hold drawings.',
+});
 
 /** Drawings from before this was kept have no box, so they are round their words as they are round a square. */
 const WHOLE = [0, 0, 1, 1];
@@ -223,8 +232,8 @@ function tellKept(ctx, target, wasFixed) {
   const { doc, hostEl, local } = ctx;
   const its = picturesOf(local, target).filter(({ kept }) => kept.as === 'card' && !kept.free);
   if (wasFixed || its.length === 0) return;
-  const message = `"${nodeOf(local, target)?.title || 'Untitled'}" keeps its shape for this drawing.`;
-  const more = [{ label: 'Let it change shape', run: () => letChange(ctx, its) }];
+  const message = say('keepsShape', { title: nodeOf(local, target)?.title || untitled() });
+  const more = [{ label: say('letChangeShape'), run: () => letChange(ctx, its) }];
   showUndoToast({ doc, hostEl, message, more: ctx.userApi() ? more : [] });
 }
 
@@ -256,7 +265,7 @@ function keepUnsaved(ctx, one, key, why) {
     );
   };
   local.unsaved.set(key, {
-    ...{ lines, step: 'lines', why, what: lines.length === 1 ? 'the line you drew' : `${lines.length} lines you drew` },
+    ...{ lines, step: 'lines', why, what: say('linesYouDrew', { count: lines.length }) },
     again,
     // They have a place only on the note that they were drawn on, and private ones never show in research.
     show: (isHere) =>
@@ -330,7 +339,7 @@ export function bindInk(ctx) {
     canStart: (ev) => {
       const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
       if (!isAllAreas(id)) return true;
-      ctx.setStatus('Open a note or an area to draw. All research can not hold drawings.');
+      ctx.setStatus(say('openNoteArea'));
       return false;
     },
   });
