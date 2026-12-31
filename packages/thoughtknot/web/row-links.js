@@ -1,5 +1,6 @@
 // A cell of a data table that points to a row of another table (#3542). It holds the table and the number of the row, so it
-// follows when that row gets another name. The screen and the server both read it with this.
+// follows when that row gets another name. A column can allow several, and then each has a line of its own in the cell. The
+// screen and the server both read it with this.
 
 import { wordsFor } from './words.js';
 
@@ -20,12 +21,44 @@ export function readRef(value) {
   return found && Number.isSafeInteger(row) ? { table: found[1], row } : null;
 }
 export const isRef = (value) => readRef(value) !== null;
+/** The links in a cell. Words that name no row can stand beside them. */
+export const refsIn = (value) =>
+  typeof value === 'string' && value.includes('tk-row:') ? value.split('\n').filter(isRef) : [];
+export const hasRef = (value) => refsIn(value).length > 0;
+/** The parts of a cell: each link, and what else there is. A value without a link is one part. */
+export const partsOf = (value) => (hasRef(value) ? value.split('\n') : [value]);
+/** A cell with these parts, each of them once and the links first. */
+export const cellOf = (parts) => {
+  const all = [...new Set(parts)];
+  return [...all.filter(isRef), ...all.filter((one) => !isRef(one))].join('\n') || null;
+};
+/** Whether a cell has links and nothing else, or is empty. */
+export const isAllRefs = (value) => value === null || partsOf(value).every(isRef);
+
+/** Several names in one line. When one has a comma in it, they are kept apart by another sign. */
+export const joined = (names) => names.join(names.some((name) => /[,،、;]/.test(name)) ? '; ' : ', ');
+/** The names in a line of words. */
+export const namesIn = (words) =>
+  words
+    .split(/[;\n]/.test(words) ? /[;\n]/ : /[,،、]/)
+    .map((one) => one.trim())
+    .filter(Boolean);
+/** What a cell of links becomes as words. `nameOf` gives the name of a row, and one without a name keeps its number. */
+export function asNames(value, nameOf) {
+  const parts = partsOf(value);
+  if (parts.length === 1) return nameOf(value) ?? value;
+  return joined(parts.map((one) => (isRef(one) ? (nameOf(one) ?? `#${readRef(one).row}`) : one)));
+}
+
 /** Whether a cell is a link. Outside a column of links, text that only looks like one is what the user typed. */
 export const isLinkIn = ({ kind, links }, value) =>
-  isRef(value) && (kind === 'link' || (Boolean(links) && !links.get(value)?.no_table));
+  hasRef(value) && (kind === 'link' || (Boolean(links) && refsIn(value).some((ref) => !links.get(ref)?.no_table)));
 
 /** What such a cell says. `links` is what the server sent along: the name of each row, and whether it is in the Bin. */
 export function linkWords(links, value) {
+  return joined(partsOf(value).map((one) => (isRef(one) ? wordsOf(links, one) : one)));
+}
+function wordsOf(links, value) {
   const found = links?.get(value);
   if (!found) return say('notRead');
   if (found.state === 'gone') return say('gone');

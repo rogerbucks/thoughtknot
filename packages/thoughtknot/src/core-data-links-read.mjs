@@ -4,7 +4,7 @@ import { isGoing, liveTables } from './core-data-empty.mjs';
 import { RowNames, isLinkTo, nameKey } from './core-data-links.mjs';
 import { asRanges, isInRanges, isShown } from './core-data-store.mjs';
 import { Refusal } from './schema.mjs';
-import { isRef, readRef, refTo } from '../web/row-links.js';
+import { isRef, readRef, refTo, refsIn } from '../web/row-links.js';
 
 const HINTS = 2;
 
@@ -86,7 +86,7 @@ export function linksToBin(db) {
     for (const { col } of columns.filter((c) => isShown(c) && c.kind === 'link')) {
       const read = `SELECT ${col} AS value, COUNT(*) AS n FROM ${table} WHERE hidden_by IS NULL AND ${col} IS NOT NULL GROUP BY 1`;
       for (const { value, n } of db.prepare(read).iterate())
-        if (isRef(value) && names.about(value).state === 'bin') count += n;
+        if (refsIn(value).some((ref) => names.about(ref).state === 'bin')) count += n;
     }
   }
   return count;
@@ -114,15 +114,19 @@ export function usersOf(db, { table, rows = null }, isGone = false, counts = () 
     const isOwn = id === table;
     // A row that goes too is not left with an empty place.
     if (isOwn && ranges === null) continue;
-    const where = size <= FEW ? `${col} IN (SELECT value FROM json_each(?))` : `${col} IS NOT NULL`;
-    const read = db.prepare(`SELECT row_id AS row, ${col} AS value FROM ${name} WHERE hidden_by IS NULL AND ${where}`);
+    const some = `SELECT row_id AS row, ${col} AS value FROM ${name} WHERE hidden_by IS NULL AND ${col}`;
+    // A cell with several links is not found by the index.
+    const few = `${some} IN (SELECT value FROM json_each(?)) UNION ALL ${some} GLOB 'tk-row:*' || char(10) || '*'`;
+    const read = db.prepare(size <= FEW ? few : `${some} IS NOT NULL`);
     let count = 0;
     const first = [];
     for (const { row, value } of read.iterate(...(size <= FEW ? [JSON.stringify(refs)] : []))) {
-      const ref = readRef(value);
-      if (ref?.table !== table || (ranges && !isInRanges(ranges, ref.row))) continue;
       if (isOwn && isInRanges(ranges, row)) continue;
-      if (!counts({ id, row, col, value })) continue;
+      const isOne = (ref) => {
+        const to = readRef(ref);
+        return to.table === table && (!ranges || isInRanges(ranges, to.row)) && counts({ id, row, col, value, ref });
+      };
+      if (!refsIn(value).some(isOne)) continue;
       count += 1;
       if (first.length < NAMED) first.push(row);
     }

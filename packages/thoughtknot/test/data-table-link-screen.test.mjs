@@ -213,3 +213,35 @@ test('what is saved for a box: the row that was picked, or the words', () => {
   assert.equal(fromPick({ box, stored: ' Acme ' }), null);
   assert.equal(fromPick({ box, stored: '', picked: { ref: 'x', name: 'Acme' } }).value, 'x');
 });
+
+test('where several are allowed, Enter puts one in and waits for the next, and pressing it takes it out', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  const change = { what: 'several', to: true, was: null };
+  await fx.ask([{ op: 'change_column', table: fx.id, column: { id: 'c_2', kind_rev: 2 }, changes: [change] }]);
+  await fx.ws.load();
+  await settle();
+  const ref = (...rows) => rows.map((row) => `tk-row:${fx.firms}:${row}`).join('\n');
+  let box = await edit(fx, 0, 'Cable');
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(box.value, '');
+  assert.deepEqual(options(fx).slice(0, 2), ['Acme | Chosen. Press to take it out', 'Cable | Chosen. Press to take it out']); // prettier-ignore
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(fx.text(0, 'Firm'), 'Acme, Cable');
+  assert.equal((await fx.read()).at(0).c_2, ref(1, 4));
+  // The arrow keys come to those that are in it first.
+  box = await edit(fx, 0);
+  await fx.key(box, 'ArrowDown');
+  await fx.key(box, 'Enter');
+  await settle();
+  await fx.key(box, 'Escape');
+  await settle();
+  assert.equal((await fx.read()).at(0).c_2, ref(4));
+  // What was typed to find one goes with Escape, and the links stay.
+  box = await edit(fx, 0, 'xyz');
+  await fx.key(box, 'Escape');
+  await settle();
+  assert.equal((await fx.read()).at(0).c_2, ref(4));
+});

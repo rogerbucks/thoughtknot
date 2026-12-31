@@ -4,7 +4,7 @@ import { needNames } from './core-data-links.mjs';
 import { LIMITS, asRanges, isInRanges, sizeOf } from './core-data-store.mjs';
 import { entriesBack, isByUser, itemsBack, lastEntry } from './core-data-log.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { isRef } from '../web/row-links.js';
+import { cellOf, hasRef, isAllRefs, refsIn } from '../web/row-links.js';
 
 /** `at` says which value it is, such as `Row 3, value 2`. */
 export function checkValue(value, at) {
@@ -63,7 +63,7 @@ export function addRows(run, work, { columns, rows, unique }) {
 
 /** How many words in columns of links are no name of a row, for the caller to say. */
 const noRow = (cols, cells) => {
-  const count = cells.filter(([i, value]) => cols[i].kind === 'link' && value !== null && !isRef(value)).length;
+  const count = cells.filter(([i, value]) => cols[i].kind === 'link' && !isAllRefs(value)).length;
   return count > 0 ? { no_row: count } : {};
 };
 
@@ -150,6 +150,15 @@ function settle(work, { row, column, now, was, set }, canHave) {
   return { row, column: col, result, by: whose(work, writer), now: work.names.read(column, wins ? set : now) };
 }
 
+/** Where a cell can have several links and two changed them, both are done: what each added is there, and what each took is not. */
+function together({ kind, settings }, { now, was, set }) {
+  if (kind !== 'link' || !settings.several || ![now, was, set].every(isAllRefs)) return undefined;
+  const [is, had, wants] = [now, was, set].map(refsIn);
+  const kept = is.filter((ref) => wants.includes(ref) || !had.includes(ref));
+  const both = cellOf([...kept, ...wants.filter((ref) => !had.includes(ref))]);
+  return both === null || both.length <= LIMITS.cell ? both : undefined;
+}
+
 /** Who had changed it, for the question on the screen. */
 export function whose({ ctx, isUser }, writer) {
   if (!isUser) return undefined;
@@ -168,10 +177,10 @@ export function changeRows(run, work, { columns, rows, unique }) {
   );
   const only = unique === undefined || unique === null ? null : run.columnOf(work, unique);
   const named = new Map(cols.map((column) => [column, []]));
-  const answer = { changed: 0, clashes: [], removed: [], missing: [], already: [] };
+  const answer = { changed: 0, clashes: [], merged: [], removed: [], missing: [], already: [] };
   // All of them before the first is saved, so that a table that links to itself is read once.
   const stored = changes.map(({ row, set, was }) =>
-    set.map((value, i) => (value === was[i] ? value : work.stored(cols[i], value, row))),
+    set.map((value, i) => (value === was[i] ? value : work.stored(cols[i], value, row, was[i]))),
   );
   for (const [at, { row, set: typed, was }] of changes.entries()) {
     const there = work.row(row);
@@ -194,12 +203,18 @@ export function changeRows(run, work, { columns, rows, unique }) {
       const holder = column === only ? work.holderOf(only, set, row) : null;
       if (holder !== null) answer.already.push([row, holder]);
       if (!work.names.isSame(column, now, was[i])) {
+        const both = column === only ? undefined : together(column, { now, was: was[i], set });
+        if (both !== undefined) {
+          if (both !== now) cells.push([col, now, both]);
+          answer.merged.push(row);
+          return;
+        }
         const clash = settle(work, { row, column, now, was: was[i], set }, holder === null);
         answer.clashes.push(clash);
         if (clash.result === 'yours') cells.push([col, now, set]);
       } else if (holder === null) cells.push([col, now, set]);
     });
-    for (const [col, , set] of cells) if (isRef(set)) named.get(work.column(col)).push({ row });
+    for (const [col, , set] of cells) if (hasRef(set)) named.get(work.column(col)).push({ row });
     work.setCells(row, cells);
     answer.changed += cells.length;
   }

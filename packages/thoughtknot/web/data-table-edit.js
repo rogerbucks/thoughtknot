@@ -19,9 +19,9 @@ import {
   toStore,
 } from './data-table-save.js';
 import { readerOf } from './data-table-kinds.js';
-import { fromPick, linkBox, stays } from './data-table-pick.js';
+import { fromPick, linkBox, noteNames, stays } from './data-table-pick.js';
 import { asText, withoutMark } from './table-text.js';
-import { isRef } from './row-links.js';
+import { hasRef, isRef } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataEdit', {
@@ -86,6 +86,10 @@ export function openBox(view, td, { i, row, field }) {
   // It is used once the box is there, and it can only be pressed then.
   const onPick = (next) => finish(next ?? [i, model.fields.indexOf(field)]);
   const pick = field.kind === 'link' ? linkBox(ctx, field, raw, { onPick }) : null;
+  if (pick?.chosen) {
+    if (edit.chosen) Object.assign(pick, { chosen: edit.chosen, picked: { isMany: true } });
+    pick.onChange = () => Object.assign(edit, { chosen: pick.chosen, text: pick.box.value });
+  }
   const { box, isDate, isLong } = pick ?? makeBox(doc, isText ? { kind: 'text' } : field, value, fits || empty);
   const stored = box.value;
   // What stood there when typing began, also when somebody changes it meanwhile.
@@ -106,6 +110,8 @@ export function openBox(view, td, { i, row, field }) {
     isDone = true;
     box.onblur = null;
     pick?.close();
+    // Those that were picked stay, and what was only typed to find one goes.
+    if (isEscape && pick?.chosen && (hasRef(raw) || pick.picked)) box.value = stored;
     model.edit = null;
     const isHalf = isDate && isHalfDate(box);
     if (isHalf) ctx.setStatus(say('half', { name: field.name }));
@@ -113,15 +119,15 @@ export function openBox(view, td, { i, row, field }) {
     // What was refused before stays as it is until something else is typed, or Enter says to use it after all.
     const isKept = isUntouched && !(draft && again);
     const out = pick ? (fromPick(pick) ?? { value: raw }) : toStore(field, box.value);
-    if (out.name) model.links.set(out.value, { name: out.name });
+    noteNames(model, out);
     view.fill(i, field);
     if (next) view.go(...next);
     const letGo = () => ctx.saving?.saved(signKey(model, row.row, field));
     if (isKept) return void (draft || letGo());
     // Typing in a link is looking for a row, so Escape leaves all as it was.
     const isBack = isEscape && isRef(raw) && !pick?.picked;
-    const use = ({ value, name }) => {
-      model.links.set(value, { name });
+    const use = ({ value, names }) => {
+      noteNames(model, { names });
       if (value !== raw) void saveCell(ctx, model, { row: row.row, field, was: edit.was.raw ?? null, value });
     };
     if (pick && (isBack || stays(ctx, field, raw, pick, use))) return void (draft || letGo());
@@ -132,7 +138,14 @@ export function openBox(view, td, { i, row, field }) {
       letGo();
       return void view.fill(i, field);
     }
-    void saveCell(ctx, model, { row: row.row, field, was: was ?? null, value: out.value, before: out.before });
+    void saveCell(ctx, model, {
+      row: row.row,
+      field,
+      was: was ?? null,
+      value: out.value,
+      before: out.before,
+      added: out.added,
+    });
   };
   edit.finish = finish;
   box.oninput = () => {
@@ -223,7 +236,7 @@ export function copyCells({ ctx, model }, ev) {
     const draft = draftOf(model, row.row, field);
     const raw = draft ? draft.value : row[field.id];
     // In this app a link stays a link to that very row.
-    if (isOwn && isRef(raw)) return raw;
+    if (isOwn && hasRef(raw)) return quoted(raw);
     const { text, why } = readCell(field, raw);
     // What doesn't fit its column can be any words.
     return quoted(mark(text, Boolean(why) || ['text', 'choice', 'link'].includes(field.kind)));

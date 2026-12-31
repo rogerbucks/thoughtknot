@@ -8,7 +8,7 @@ import { askAboutLater, isBy, some } from './core-data-undo-asks.mjs';
 import { PARTS, cellsOf, readEntry, rowsOf, settingWords } from './core-data-undo-entry.mjs';
 import { takeBackNotes } from './core-data-notes.mjs';
 import { without } from './core-data-rows.mjs';
-import { isRef } from '../web/row-links.js';
+import { cellOf, hasRef, isRef, partsOf, refsIn } from '../web/row-links.js';
 import { TableWork, isDataEntry, nameKey } from './core-data-work.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
@@ -24,7 +24,13 @@ function wasBoth({ made, set }, column) {
 
 /** Whether a cell still says what it said. A link where there were words is something that the user picked. */
 const isUntouched = (names, column, now, then) =>
-  now === then || (!isRef(now) && !isRef(then) && names.isSame(column, now, then));
+  now === then || (!hasRef(now) && !hasRef(then) && names.isSame(column, now, then));
+
+/** A link to a row that was removed for good says less than what is there now, so that one stays away. */
+function withoutGone(names, value, now) {
+  const isGone = (one) => isRef(one) && names.about(one).state === 'gone' && !refsIn(now).includes(one);
+  return hasRef(value) ? cellOf(partsOf(value).filter((one) => !isGone(one))) : value;
+}
 
 class TakingBack {
   constructor(work, entry, out, revId) {
@@ -74,9 +80,9 @@ class TakingBack {
         .prepare(
           `SELECT DISTINCT json_extract(c.value, '$.col') FROM data_changes, json_each(changes_json) c
            WHERE dataset_id = ? AND rev_id > ? AND rev_id < ? AND kind = 'change'
-             AND (instr(changes_json, '"kind"') OR instr(changes_json, '"table"'))
+             AND (instr(changes_json, '"kind"') OR instr(changes_json, '"table"') OR instr(changes_json, '"several"'))
              AND json_extract(c.value, '$.t') = 'col' AND EXISTS (SELECT 1 FROM json_each(c.value, '$.set') s
-               WHERE json_extract(s.value, '$[0]') IN ('kind', 'table'))`,
+               WHERE json_extract(s.value, '$[0]') IN ('kind', 'table', 'several'))`,
         )
         .pluck()
         .all(id, this.revId, revId),
@@ -151,7 +157,7 @@ class TakingBack {
 
   isConverted(col) {
     const set = this.entry.columns.get(col)?.set;
-    return Boolean(set?.has('kind') || set?.has('table'));
+    return ['kind', 'table', 'several'].some((path) => set?.has(path));
   }
 
   /** Puts the cells of one row back, each as `[col, before, after]`. The row is read and written once. */
@@ -180,13 +186,11 @@ class TakingBack {
       // The column can have become a link since, or it was one then.
       const at = { table: work.id, row: number, col };
       const fit = (value) => (this.convertedSince.has(col) ? work.names.fitted(column, value, at) : value);
-      const before = fit(was);
+      const all = fit(was);
+      const before = now === null ? all : withoutGone(work.names, all, now);
+      if (before !== all) this.left += 1;
+      if (before === null && all !== null) continue;
       if (now === before) continue;
-      // A link to a row that was removed for good says less than what is there.
-      if (now !== null && isRef(before) && work.names.about(before).state === 'gone') {
-        this.left += 1;
-        continue;
-      }
       if (![after, fit(after)].some((then) => isUntouched(work.names, column, now, then))) {
         // Its row or column goes, with what was put in it since. The user was asked about that already.
         if (entry.goneColumns.has(col) || isInRanges(entry.goneRows, number)) continue;

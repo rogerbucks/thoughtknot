@@ -5,13 +5,22 @@ import { shownColumns } from './core-data-log.mjs';
 import { goneUpTo, isGoing, readable } from './core-data-empty.mjs';
 import { isEmptied, isShown } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
+import { hasRef, refsIn } from '../web/row-links.js';
 import { rowsOfEntry } from './core-repo-steps.mjs';
 
 /** What the user sees of a change. The rest of a long one is only counted. */
 const MOST = 30;
 const MOST_TABLES = 10;
 const LETTERS = 300;
-const short = (value) => (typeof value === 'string' && value.length > LETTERS ? `${value.slice(0, LETTERS)}…` : value);
+const FEW_LINKS = 5;
+const cut = (value) => (typeof value === 'string' && value.length > LETTERS ? `${value.slice(0, LETTERS)}…` : value);
+/** Of several links in a cell the first are named. Cutting one in two would leave its code. */
+const short = (value) =>
+  refsIn(value).length > FEW_LINKS
+    ? [...refsIn(value).slice(0, FEW_LINKS), '…'].join('\n')
+    : hasRef(value)
+      ? value
+      : cut(value);
 
 /** What an entry changed, the first first. It stops being read once there is enough to show. */
 function* items(db, id, revId) {
@@ -23,7 +32,7 @@ function* items(db, id, revId) {
     yield* JSON.parse(one.changes_json);
 }
 
-const SAID = new Set(['name', 'kind', 'currency', 'names', 'table']);
+const SAID = new Set(['name', 'kind', 'currency', 'names', 'table', 'several']);
 
 /** One setting that changed, as what it was called before and after. */
 function settingOf(column, [path, was, now], titleOf) {

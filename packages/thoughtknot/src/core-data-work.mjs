@@ -11,7 +11,7 @@ import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { choiceReader } from './core-data-choices.mjs';
 import { readValue } from '../web/field-values.js';
-import { isRef } from '../web/row-links.js';
+import { hasRef } from '../web/row-links.js';
 
 /** What the log calls an entry of a data table. */
 export const DATA = 'datasets';
@@ -108,7 +108,7 @@ export class TableWork {
     return free;
   }
 
-  makeColumn({ name, kind, currency, table, choices, place }) {
+  makeColumn({ name, kind, currency, table, several, choices, place }) {
     const number = Math.max(this.next.col, ...this.columns.map((c) => columnNumber(c.col) + 1));
     if (number > LIMITS.columns)
       throw new Refusal('precondition', `A table can have ${LIMITS.columns} columns in all.`);
@@ -117,7 +117,11 @@ export class TableWork {
     }
     const column = {
       ...{ col: `c_${number}`, header: name, type: 'TEXT', kind, kind_rev: 1, place },
-      ...{ settings: { ...(currency ? { currency } : {}), ...(table ? { table } : {}) }, choices, hidden_by: null },
+      ...{
+        settings: { ...(currency ? { currency } : {}), ...(table ? { table } : {}), ...(several ? { several } : {}) },
+        choices,
+        hidden_by: null,
+      },
     };
     this.next.col = number + 1;
     this.columns.push(column);
@@ -247,7 +251,7 @@ export class TableWork {
   /** What two values are compared by. 1.50 and 1.5 are the same amount. */
   keyOf(column, value) {
     if (value === null) return null;
-    if (isRef(value) && column.kind === 'link') return value;
+    if (hasRef(value) && column.kind === 'link') return value;
     if (column.kind === 'choice') return this.names.words(column, value).trim().toLowerCase() || null;
     const { kind, settings } = column;
     const read = readValue({ kind, settings }, this.names.words(column, value));
@@ -276,9 +280,9 @@ export class TableWork {
   }
 
   /** What is stored for a value: the id of a choice, the row that a link goes to, or the value as it was typed. */
-  stored(column, value, row = null) {
+  stored(column, value, row = null, was = null) {
     const at = row === null ? null : { table: this.id, row, col: column.col };
-    if (column.kind === 'link' || isRef(value)) return this.names.stored(column, value, at);
+    if (column.kind === 'link' || hasRef(value)) return this.names.stored(column, value, at, was);
     if (column.kind !== 'choice') return value;
     if (!this.readers.has(column.col)) this.readers.set(column.col, choiceReader(column));
     return this.readers.get(column.col)(value);

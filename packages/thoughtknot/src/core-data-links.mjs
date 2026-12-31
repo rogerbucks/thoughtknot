@@ -1,10 +1,11 @@
 // Links from one data table to another (#3542). A column of the kind `link` names its table, and each cell holds the table and
-// the number of a row, so it never points into another table. What it says is the name of that row now.
+// the number of a row, so it never points into another table. What it says is the name of that row now. With `several` a cell
+// can hold more than one of them.
 import { asWords as choiceWords, asRead as choiceRead } from './core-data-choices.mjs';
 import { goneUpTo, isGoing, readable } from './core-data-empty.mjs';
-import { namingColumn } from './core-data-store.mjs';
+import { LIMITS, namingColumn } from './core-data-store.mjs';
 import { Refusal } from './schema.mjs';
-import { isRef, readRef, refTo } from '../web/row-links.js';
+import { asNames, cellOf, hasRef, isRef, joined, namesIn, partsOf, readRef, refTo, refsIn } from '../web/row-links.js';
 
 /** Two names that only differ in capitals are the same name. */
 export const nameKey = (name) => name.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -71,28 +72,37 @@ export class RowNames {
     return ref !== null && (column.kind === 'link' || this.table(ref.table) !== null);
   }
 
+  hasLink(column, value) {
+    return refsIn(value).some((ref) => this.isLink(column, ref));
+  }
+
   nameIn(column, value, step) {
     if (value === null || !column) return null;
-    if (this.isLink(column, value)) return this.about(value, step).name ?? null;
+    if (this.hasLink(column, value)) {
+      const names = partsOf(value).map((one) => (isRef(one) ? this.about(one, step).name : one));
+      return joined(names.filter(Boolean)) || null;
+    }
     return choiceWords(column, value).replace(/\s+/g, ' ').trim() || null;
   }
 
   /** A value in words, for a message, a file or a comparison. */
   words(column, value) {
-    if (!this.isLink(column, value)) return choiceWords(column, value);
-    const { name, state } = this.about(value);
-    if (state === 'gone') return 'A row that was removed for good';
-    return name ?? `Row ${readRef(value).row}`;
+    if (!this.hasLink(column, value)) return choiceWords(column, value);
+    const wordsOf = (ref) => {
+      const { name, state } = this.about(ref);
+      return state === 'gone' ? 'A row that was removed for good' : (name ?? `Row ${readRef(ref).row}`);
+    };
+    return joined(partsOf(value).map((one) => (isRef(one) ? wordsOf(one) : one)));
   }
 
   /** Whether two values say the same. Two rows with one name are still two rows. */
   isSame(column, a, b) {
-    return a === b || (!(isRef(a) && isRef(b)) && this.words(column, a) === this.words(column, b));
+    return a === b || (!(hasRef(a) && hasRef(b)) && this.words(column, a) === this.words(column, b));
   }
 
   /** A value as a reader gets it. What a link says goes beside it, see `linksIn`. */
   read(column, value) {
-    return isRef(value) ? value : choiceRead(column, value);
+    return hasRef(value) ? value : choiceRead(column, value);
   }
 
   /** The rows of a table that show, by their name. */
@@ -126,13 +136,27 @@ export class RowNames {
    */
   isRound(value, at) {
     if (!at || this.table(at.table)?.first?.col !== at.col) return false;
-    const seen = new Set();
-    for (let ref = readRef(value); ref;) {
-      const key = refTo(ref.table, ref.row);
-      if ((ref.table === at.table && ref.row === at.row) || seen.has(key)) return true;
-      seen.add(key);
-      const data = this.table(ref.table);
-      ref = data?.first?.kind === 'link' ? readRef(data.read.get(ref.row)?.name ?? null) : null;
+    const own = refTo(at.table, at.row);
+    // What is still to be looked at. A row that is open is on the way to this one, and one that two rows get a name from is
+    // no circle.
+    const open = new Set();
+    const done = new Set();
+    const next = refsIn(value).map((ref) => [ref, true]);
+    while (next.length > 0) {
+      const [ref, isIn] = next.pop();
+      if (!isIn) {
+        open.delete(ref);
+        done.add(ref);
+        continue;
+      }
+      if (ref === own || open.has(ref)) return true;
+      if (done.has(ref)) continue;
+      open.add(ref);
+      next.push([ref, false]);
+      const { table, row } = readRef(ref);
+      const data = this.table(table);
+      if (data?.first?.kind !== 'link') continue;
+      next.push(...refsIn(data.read.get(row)?.name ?? null).map((one) => [one, true]));
     }
     return false;
   }
@@ -144,8 +168,23 @@ export class RowNames {
    */
   fitted(column, value, at = null) {
     if (value === null) return null;
+    if (column.kind !== 'link') {
+      if (!this.hasLink(column, value)) return isRef(value) ? (this.about(value).name ?? value) : value;
+      return asNames(value, (ref) => this.about(ref).name);
+    }
+    const isList = partsOf(value).length > 1;
+    const whole = isList ? value : this.fittedOne(column, value, at);
+    if (isRef(whole) || !(isList || column.settings.several)) return whole;
+    // Words that name no row as a whole can be several names.
+    const names = (words) => (column.settings.several ? namesIn(words) : [words]);
+    const parts = partsOf(whole).flatMap((one) => (isRef(one) ? [one] : names(choiceWords(column, one))));
+    const to = parts.map((one) => this.fittedOne(column, one, at));
+    const out = cellOf([...to.filter(isRef), joined([...new Set(to.filter((one) => !isRef(one)))])].filter(Boolean));
+    return hasRef(out) && out.length <= LIMITS.cell ? out : whole;
+  }
+
+  fittedOne(column, value, at) {
     const ref = readRef(value);
-    if (column.kind !== 'link') return ref ? (this.about(value).name ?? value) : value;
     const { table } = column.settings;
     if (ref?.table === table) return value;
     const name = ref ? this.about(value).name : choiceWords(column, value);
@@ -155,12 +194,13 @@ export class RowNames {
     return to && !this.isRound(to, at) ? to : ref ? name : value;
   }
 
-  /** What to store for a value that a caller sent. A link has to go to a row that is there. */
-  stored(column, value, at = null) {
-    if (value !== null && column.kind === 'link' && readRef(value)?.table === column.settings.table) {
-      if (this.about(value).state === 'gone')
-        throw new Refusal('not_found', 'The row that this points to is not there.');
-      if (this.isRound(value, at)) throw new Refusal('precondition', ROUND);
+  /** What to store for a value that a caller sent. A new link has to go to a row that is there. `was` is what it had. */
+  stored(column, value, at = null, was = null) {
+    const had = new Set(refsIn(was));
+    for (const ref of column.kind === 'link' ? refsIn(value) : []) {
+      if (had.has(ref) || readRef(ref).table !== column.settings.table) continue;
+      if (this.about(ref).state === 'gone') throw new Refusal('not_found', 'The row that this points to is not there.');
+      if (this.isRound(ref, at)) throw new Refusal('precondition', ROUND);
     }
     return this.fitted(column, value, at);
   }
@@ -170,10 +210,12 @@ export class RowNames {
 export function linksIn(names, values) {
   const out = {};
   for (const value of values) {
-    if (!isRef(value) || out[value]) continue;
-    // Without a table it may only look like a link, which the kind of its column tells.
-    const isLost = names.table(readRef(value).table) === null;
-    out[value] = isLost ? { state: 'gone', no_table: true } : names.about(value);
+    for (const ref of refsIn(value)) {
+      if (out[ref]) continue;
+      // Without a table it may only look like a link, which the kind of its column tells.
+      const isLost = names.table(readRef(ref).table) === null;
+      out[ref] = isLost ? { state: 'gone', no_table: true } : names.about(ref);
+    }
   }
   return Object.keys(out).length > 0 ? { links: out } : {};
 }
@@ -183,7 +225,8 @@ export function targetOf(names, { kind, settings }) {
   if (kind !== 'link') return {};
   const data = names.table(settings.table);
   const state = !data ? { state: 'gone' } : data.isInBin ? { state: 'bin' } : {};
-  return { link: { table: settings.table, title: data?.title ?? null, ...state } };
+  const several = settings.several ? { several: true } : {};
+  return { link: { table: settings.table, title: data?.title ?? null, ...several, ...state } };
 }
 
 /** The table that a new link goes to. It is one of the same vault, and may be the table itself. */

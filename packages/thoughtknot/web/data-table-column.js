@@ -22,6 +22,7 @@ import { bigSend, valuesOf } from './data-table-big.js';
 import { readerOf } from './data-table-kinds.js';
 import { nowOf, reload, waysOf } from './data-table-model.js';
 import { change, nameColumn, sayDone, undoable } from './data-table-save.js';
+import { asNames } from './row-links.js';
 import { CURRENCIES, region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -34,6 +35,10 @@ const say = wordsFor('dataColumn', {
   kind: 'Kind',
   currency: 'Currency',
   names: 'Names the rows',
+  several: 'Allow several',
+  severalHint: 'more than one link in a cell',
+  severalNow: '{name} can now have several links in a cell.',
+  severalOff: '{name} now takes one link in a cell. A cell that has several keeps them.',
   namesHint: 'links to a row show this',
   namesNow: '{name} now names the rows.',
   width: 'Width',
@@ -81,7 +86,7 @@ async function readAsKind(view, field, next) {
   const { ctx, model } = view;
   // A choice is stored by its id, and what it says is its name.
   const names = new Map(field.kind === 'choice' ? field.choices.map(({ id, name }) => [id, name]) : []);
-  const says = (value) => names.get(value) ?? field.links.get(value)?.name ?? value;
+  const says = (value) => names.get(value) ?? asNames(value, (ref) => field.links.get(ref)?.name);
   const isWords = ['text', 'choice', 'link'].includes(field.kind);
   const all = (await valuesOf(ctx, model, field)).filter((one) => one[field.id] !== null);
   const rows = [];
@@ -153,6 +158,17 @@ async function setKind(view, field, kind, to = null) {
   }
 }
 
+/** Whether a cell can have more than one link. Each press changes it over. */
+function severalRow(view, field) {
+  const isOn = field.link.several === true;
+  const run = () => {
+    const words = say(isOn ? 'severalOff' : 'severalNow', field);
+    void setColumn(view, field, [{ what: 'several', to: !isOn, was: isOn }], words);
+  };
+  const row = { key: 'data-several', label: say('several'), hint: say('severalHint'), checked: isOn, run };
+  return menuRow(view.ctx.doc, row);
+}
+
 function kindRows(view, field, body, back) {
   const { ctx, model } = view;
   const { doc } = ctx;
@@ -172,6 +188,7 @@ function kindRows(view, field, body, back) {
     const hint = kind === 'link' && field.link ? field.link.title || untitled() : undefined;
     kinds.append(menuRow(doc, { key: `data-kind-${kind}`, label, hint, checked: field.kind === kind, run }));
   }
+  if (field.kind === 'link') return [kinds, severalRow(view, field)];
   if (field.kind !== 'money') return [kinds];
   const pick = mk(doc, 'select', 'tk-o-pick');
   pick.dataset.k = 'data-currency';

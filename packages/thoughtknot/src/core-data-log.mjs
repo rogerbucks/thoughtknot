@@ -133,7 +133,7 @@ export function lastEntry(db, datasetId, before = undefined) {
 }
 
 /** The table of a link, and whether the column names the rows, are settings as the currency is. */
-const IN_SETTINGS = new Set(['currency', 'table', 'names']);
+const IN_SETTINGS = new Set(['currency', 'table', 'names', 'several']);
 
 /** One setting of a column, by its path: `name`, `kind`, `place`, `hidden_by`, one of those, or `choice/<id>`. */
 export function getSetting(column, path) {
@@ -284,7 +284,7 @@ export const shownColumns = (columns) => {
     .sort((a, b) => a.place - b.place || a.col.localeCompare(b.col))
     .map(({ col, header, kind, kind_rev, place, settings, choices }) => ({
       ...(col === first?.col ? { names: true } : {}),
-      ...(kind === 'link' ? { table: settings.table } : {}),
+      ...(kind === 'link' ? { table: settings.table, ...(settings.several ? { several: true } : {}) } : {}),
       id: col,
       name: header,
       kind,

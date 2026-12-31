@@ -8,10 +8,10 @@ import { LONGEST } from './data-table-edit.js';
 import { change, draftOf, inBox, isPick, readCell, saveCell, toStore } from './data-table-save.js';
 import { readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
-import { apart, askLinks, fromPick, goToRow, linkBox, nameOfLink, stays } from './data-table-pick.js';
+import { apart, askLinks, fromPick, goToRow, linkBox, nameOfLink, noteNames, stays } from './data-table-pick.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
-import { readRef } from './row-links.js';
+import { readRef, refsIn } from './row-links.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -118,9 +118,9 @@ function valueLine(view, row, field) {
   const draft = draftOf(model, row.row, field);
   const raw = draft ? draft.value : row[field.id];
   const { text, why } = readCell(field, raw);
-  const to = readRef(raw);
-  const isThere = to && field.kind === 'link' && !field.links.get(raw)?.state;
-  const open = isThere && openLink(ctx, to, nameOfLink(field, raw), `${row.row}-${field.id}`);
+  const refs = refsIn(raw);
+  const states = refs.map((ref) => field.links?.get(ref)?.state);
+  const there = field.kind === 'link' ? refs.filter((_, i) => !states[i]) : [];
   if (view.isFixed) line.append(mk(doc, 'p', 'tk-nm-note', text || '–'));
   else {
     const { fits, empty } = readValue(field, raw);
@@ -131,19 +131,27 @@ function valueLine(view, row, field) {
     box.dataset.k = `data-value-${row.row}-${field.id}`;
     box.maxLength = LONGEST;
     box.setAttribute('aria-label', field.name);
+    if (pick) pick.onChange = () => (box.dataset.typed = '1');
     const save = () => {
       box.dataset.typed = '';
       pick?.close();
       if (box.value === stored && !pick?.picked) return;
       const use = (out) => {
-        if (out.name) model.links.set(out.value, { name: out.name });
+        noteNames(model, out);
         if (out.unsure) ctx.setStatus(out.unsure);
         const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
         if (out.value !== was)
-          void saveCell(ctx, model, { row: row.row, field, was, value: out.value, before: out.before });
+          void saveCell(ctx, model, {
+            row: row.row,
+            field,
+            was,
+            value: out.value,
+            before: out.before,
+            added: out.added,
+          });
       };
       if (pick && stays(ctx, field, raw, pick, use)) box.value = stored;
-      else use(pick ? fromPick(pick) : toStore(field, box.value));
+      else use(pick ? (fromPick(pick) ?? { value: raw ?? null }) : toStore(field, box.value));
     };
     box.oninput = () => {
       box.dataset.typed = '1';
@@ -156,8 +164,8 @@ function valueLine(view, row, field) {
         // The first Escape closes the list and leaves the link as it was. The next one closes the panel.
         ev.preventDefault();
         ev.stopPropagation();
-        if (to) box.value = stored;
-        box.dataset.typed = box.value === stored ? '' : '1';
+        if (refs.length > 0 || pick.picked) box.value = stored;
+        box.dataset.typed = box.value === stored && !pick.picked ? '' : '1';
         pick.close();
       };
     }
@@ -166,11 +174,13 @@ function valueLine(view, row, field) {
     box.onblur = () => setTimeout(save);
     line.append(box, ...(pick ? [pick.list, pick.told] : []));
   }
-  if (to && field.links?.get(raw)?.state === 'bin') line.append(mk(doc, 'p', 'tk-nm-note', say('inBin')));
-  if (open) {
+  if (states.includes('bin')) line.append(mk(doc, 'p', 'tk-nm-note', say('inBin')));
+  for (const [i, ref] of there.entries()) {
+    const key = `${row.row}-${field.id}${i > 0 ? `-${i}` : ''}`;
+    const open = openLink(ctx, readRef(ref), nameOfLink(field, ref), key);
     const hint = mk(doc, 'p', 'tk-nm-note');
     line.append(open);
-    void apart(ctx, field, raw).then((text) => {
+    void apart(ctx, field, ref).then((text) => {
       hint.textContent = text;
       if (text) open.after(hint);
     });
