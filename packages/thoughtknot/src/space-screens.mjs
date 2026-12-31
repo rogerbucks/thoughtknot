@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { handleAssistantScreens, openAsks } from './space-assistants.mjs';
+import { handleSpaceCopies } from './space-copy-routes.mjs';
 import { readBackupNotes } from './space-backup.mjs';
 import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
 import { faultOf, handleMend } from './space-mend.mjs';
@@ -121,6 +122,7 @@ export async function handleSpaceScreens(ctx) {
     sendJson(res, 200, { isOn: true, spaces: [], fault: { part: fault.part, message: fault.message } });
     return true;
   }
+  if (await handleSpaceCopies(ctx)) return true;
   if (pathname === ROUTE && method === 'GET') {
     answer();
     return true;

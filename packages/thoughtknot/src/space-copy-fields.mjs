@@ -1,0 +1,150 @@
+// The fields of notes that are copied to another workspace (#3553, step 8). Each workspace has its own list of fields, so one
+// with the same name and kind is used there, and else it is made.
+import { FORMULAS } from '../web/field-cells.js';
+import { formulaOf } from '../web/field-values.js';
+import { fieldsOfFormula } from './core-repo-formulas.mjs';
+import { changeField, createField, listFields } from './core-repo-fields.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+const needsOf = (field) => {
+  const { start, end } = field.settings;
+  const formula = formulaOf(field);
+  return [start, end, ...(formula ? fieldsOfFormula(formula) : [])].filter(Boolean);
+};
+
+/** The fields that these rows use: by a value, by a formula, or by the way a note is shown. */
+export function fieldsUsed(db, { nodes, view_overrides: views }) {
+  const fields = listFields(db);
+  const byId = new Map(fields.map((field) => [field.id, field]));
+  const keys = new Set();
+  const asked = [];
+  for (const node of nodes) {
+    const props = JSON.parse(node.properties_json || '{}');
+    for (const key of [...Object.keys(props), ...Object.keys(props[FORMULAS] ?? {})]) keys.add(key);
+    for (const one of Object.values(props[FORMULAS] ?? {})) if (one?.text) asked.push(...fieldsIn(one.text));
+  }
+  const shown = [...views.map((view) => view.deltas_json), ...nodes.map((node) => node.properties_json)].join('\n');
+  for (const [id] of shown.matchAll(/field-[0-9a-f-]{24,36}/g)) asked.push(id);
+  const used = new Map();
+  const take = (field) => {
+    if (!field || used.has(field.id)) return;
+    used.set(field.id, field);
+    for (const id of needsOf(field)) take(byId.get(id));
+  };
+  for (const field of fields) if (keys.has(field.key)) take(field);
+  for (const id of asked) take(byId.get(id));
+  // What another one needs comes before it.
+  return [...used.values()].sort(
+    (a, b) => Number(needsOf(a).length > 0) - Number(needsOf(b).length > 0) || depth(a, byId) - depth(b, byId),
+  );
+}
+
+function fieldsIn(formula) {
+  try {
+    return fieldsOfFormula(formula);
+  } catch {
+    // One that can't be read has no answer in the original either.
+    return [];
+  }
+}
+
+function depth(field, byId, seen = new Set()) {
+  if (!field || seen.has(field.id)) return 0;
+  const more = needsOf(field).map((id) => depth(byId.get(id), byId, new Set([...seen, field.id])));
+  return more.length > 0 ? 1 + Math.max(...more) : 0;
+}
+
+const swapIds = (text, ids) =>
+  text.replace(/\[([^[\]]*)\]/g, (whole, id) => (ids.has(id) ? `[${ids.get(id)}]` : whole));
+
+/** A field there that means the same: its name, its kind, its currency, and a formula or none. */
+function twinOf(field, there, ids) {
+  const twin = there.find((one) => same(one.name, field.name));
+  if (!twin || twin.kind !== field.kind) return null;
+  if ((twin.settings.currency ?? null) !== (field.settings.currency ?? null)) return null;
+  const [mine, theirs] = [formulaOf(field), formulaOf(twin)];
+  return (mine ? swapIds(mine, ids) : null) === (theirs ?? null) ? twin : null;
+}
+
+function freeName(name, there) {
+  const isTaken = (one) => there.some((field) => same(field.name, one));
+  if (!isTaken(name)) return name;
+  for (let n = 2; ; n += 1) {
+    const next = `${name.slice(0, 72)} (${n})`;
+    if (!isTaken(next)) return next;
+  }
+}
+
+/** The choices of a field there, with those that it did not have, and the id there of each choice. */
+function joinChoices(field, twin) {
+  const choices = [...twin.choices];
+  const ids = new Map();
+  for (const choice of field.choices) {
+    let found = choices.find((one) => same(one.name, choice.name));
+    if (!found) {
+      const isTaken = choices.some((one) => same(one.id, choice.id));
+      found = { id: isTaken ? choice.name : choice.id, name: choice.name };
+      choices.push(found);
+    }
+    if (found.id !== choice.id) ids.set(choice.id, found.id);
+  }
+  return { choices, ids, isMore: choices.length > twin.choices.length };
+}
+
+/** Settings of a new field. Dates that are linked to a length there already stay as they are, and this one is not linked. */
+function make(joined, field, name, { ids, ctx }) {
+  const { formula, start, end, ...rest } = field.settings;
+  const settings = { ...rest };
+  if (formula) settings.formula = swapIds(formula, ids);
+  const base = { name, kind: field.kind, choices: field.choices };
+  if (!start || !ids.has(start) || !ids.has(end)) return createField(joined, { ...base, settings }, ctx);
+  try {
+    return createField(joined, { ...base, settings: { ...settings, start: ids.get(start), end: ids.get(end) } }, ctx);
+  } catch (err) {
+    if (!(err instanceof Refusal)) throw err;
+    return createField(joined, { ...base, settings }, ctx);
+  }
+}
+
+/** Finds or makes each field there, inside the open transaction. Returns how to write what a note holds. */
+export function bringFields(joined, fields, ctx) {
+  const ids = new Map();
+  const keys = new Map();
+  const choices = new Map();
+  let made = 0;
+  for (const field of fields) {
+    const there = listFields(joined.db);
+    const twin = twinOf(field, there, ids);
+    let found = twin;
+    if (twin && field.kind === 'choice') {
+      const more = joinChoices(field, twin);
+      if (more.isMore) found = changeField(joined, twin.id, twin.rev, { choices: more.choices }, ctx);
+      choices.set(field.key, more.ids);
+    }
+    if (!found) {
+      found = make(joined, field, freeName(field.name, there), { ids, ctx });
+      made += 1;
+    }
+    ids.set(field.id, found.id);
+    keys.set(field.key, found.key);
+  }
+  return { ids, keys, choices, made };
+}
+
+/** The values of a note under the keys that its fields have there. */
+export function withKeysThere(props, { ids, keys, choices }) {
+  if (!isPlainObject(props)) return props;
+  const out = {};
+  for (const [key, value] of Object.entries(props)) {
+    if (key === FORMULAS && isPlainObject(value)) {
+      out[key] = Object.fromEntries(
+        Object.entries(value).map(([name, one]) => [
+          keys.get(name) ?? name,
+          typeof one?.text === 'string' ? { ...one, text: swapIds(one.text, ids) } : one,
+        ]),
+      );
+    } else out[keys.get(key) ?? key] = choices.get(key)?.get(value) ?? value;
+  }
+  return out;
+}

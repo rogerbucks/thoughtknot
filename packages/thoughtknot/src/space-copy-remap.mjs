@@ -1,0 +1,221 @@
+// The rows of copied notes as they are written in the other workspace (#3553, step 8): ids that are free there, links that
+// lead to the copies, and plain words where a link led to a note that stays.
+import crypto from 'node:crypto';
+import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
+import { isPlainObject } from './schema.mjs';
+import { withKeysThere } from './space-copy-fields.mjs';
+import { GENERAL, legacyIdOf, readInner } from './space-copy-read.mjs';
+import { rowCollection } from './sqlite-vault-helpers.mjs';
+
+const PKS = Object.freeze({
+  placements: 'id',
+  edges: 'id',
+  spans: 'span_id',
+  ink_strokes: 'stroke_id',
+  timeline_tracks: 'id',
+  timeline_cues: 'id',
+  view_overrides: 'id',
+  snapshots: 'id',
+});
+
+/** An id for each row that is free there. A note keeps its own when nothing there has it, also not in the Bin. */
+export function newIds(db, rows) {
+  const ids = new Map();
+  const nodeThere = db.prepare(
+    `SELECT 1 FROM nodes WHERE id IN (@id, @legacy, @long) OR json_extract(properties_json, '$._legacy_id') = @legacy LIMIT 1`,
+  );
+  for (const node of rows.nodes) {
+    const legacy = legacyIdOf(node);
+    const long = `vs-${rowCollection(node)}-${legacy}`.slice(0, 127);
+    const isTaken = nodeThere.get({ id: node.id, legacy, long });
+    const next = isTaken ? crypto.randomUUID() : null;
+    ids.set(legacy, next ?? legacy);
+    ids.set(node.id, next ?? node.id);
+  }
+  for (const [table, pk] of Object.entries(PKS)) {
+    const there = db.prepare(`SELECT 1 FROM ${table} WHERE ${pk} = ?`);
+    for (const row of rows[table]) {
+      const id = row[pk];
+      if (!ids.has(id)) ids.set(id, there.get(id) ? crypto.randomUUID() : id);
+    }
+  }
+  return ids;
+}
+
+const NAMES_AN_ID = /(?:^|_)(?:ids?|ref|refs|topic|from|to)$|Ids?$/;
+/** A short id can be an ordinary word as well, so that one counts only where an id belongs. */
+const isCode = (text) => text.length >= 12 && /\d/.test(text);
+
+const LINE = /\[([^[\]\n]*)\]\(tk:note\/([A-Za-z0-9_.:-]+)(\?[^)\s]*)?\)/g;
+const ADDRESS = String.raw`(?:https?:\/\/[^\s\/()<>"']+)?(?:\/s\/([A-Za-z0-9_-]+))?\/app\?note=([^&\s)"'<>]+)(?:&at=([^&\s)"'<>]+))?`;
+const NAMED_LINK = new RegExp(String.raw`\[([^[\]\n]*)\]\((${ADDRESS})\)`, 'g');
+const BARE_LINK = new RegExp(ADDRESS, 'g');
+
+/** Makes the function that writes one text. `isOurs` tells whether a note is, or was, in the workspace it comes from. */
+function textWriter({ ids, from, to, isOurs }) {
+  const toCopy = (all, code, rawId, at) => {
+    const id = decodeURIComponent(rawId);
+    if (code ? code !== from.code : !isOurs(id)) return all;
+    // A private note has no address.
+    if (!ids.has(id) || to.zone === 'private') return null;
+    const spot = at ? `&at=${encodeURIComponent(ids.get(decodeURIComponent(at)) ?? decodeURIComponent(at))}` : '';
+    const origin = /^https?:\/\/[^/]+/.exec(all)?.[0] ?? '';
+    return `${origin}/s/${to.code}/app?note=${encodeURIComponent(ids.get(id))}${spot}`;
+  };
+  const line = (all, label, id, more = '') => {
+    if (!ids.has(id)) return label.startsWith('Shown here') ? 'Something was shown here in the original.' : label;
+    const query = more.replace(/kept=([A-Za-z0-9_.:-]+)/, (whole, kept) => `kept=${ids.get(kept) ?? kept}`);
+    return `[${label}](tk:note/${ids.get(id)}${query})`;
+  };
+  return (text) => {
+    if (!text.includes('tk:note/') && !text.includes('/app?note=')) return text;
+    return text
+      .replace(LINE, line)
+      .replace(NAMED_LINK, (all, label, url, ...parts) => {
+        const next = toCopy(url, ...parts);
+        return next === null ? label : `[${label}](${next})`;
+      })
+      .replace(BARE_LINK, (all, ...parts) => toCopy(all, ...parts) ?? '(a link to a note in another place)');
+  };
+}
+
+/** Writes any value: ids and names of files by the map, and links in words. JSON inside a text is written too. */
+function valueWriter(names, writeText) {
+  const write = (value, key = '') => {
+    if (typeof value === 'string') {
+      const next = names.get(value);
+      if (next !== undefined && (isCode(value) || NAMES_AN_ID.test(key))) return next;
+      const inner = readInner(value);
+      return inner === undefined ? writeText(value) : sameUnless(value, inner, write(inner));
+    }
+    if (Array.isArray(value)) return value.map((one) => write(one, key));
+    if (!isPlainObject(value)) return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([name, one]) => [isCode(name) ? (names.get(name) ?? name) : name, write(one, name)]),
+    );
+  };
+  return write;
+}
+
+/** Text that nothing changed in stays the very same, so its order and spaces do too. */
+const sameUnless = (text, before, after) =>
+  canonicalJson(before) === canonicalJson(after) ? text : JSON.stringify(after);
+
+/** Every row as it is written there. `files` has the new name of each file, and `fields` comes from bringFields. */
+export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, wholeTopic, from, to, isOurs, now, tier }) {
+  const names = new Map([...ids, ...fields.ids, ...files]);
+  const writeText = textWriter({ ids, from, to, isOurs });
+  const write = valueWriter(names, writeText);
+  const json = (text, change = (value) => value) => {
+    if (typeof text !== 'string') return text;
+    const before = JSON.parse(text);
+    return sameUnless(text, before, change(write(before)));
+  };
+  const id = (old) => (old === null || old === undefined ? null : (ids.get(old) ?? null));
+  const topic = wholeTopic === null || wholeTopic === GENERAL ? topicTo : (ids.get(wholeTopic) ?? topicTo);
+  const inTopic = (value) => (isPlainObject(value) && typeof value.topic === 'string' ? { ...value, topic } : value);
+  const props = (text) => json(text, (value) => inTopic(withKeysThere(value, fields)));
+  const content = (text) =>
+    json(text, (value) => {
+      const next = inTopic(value);
+      return isPlainObject(next?.properties) ? { ...next, properties: withKeysThere(next.properties, fields) } : next;
+    });
+  const first = { rev: 1 };
+  const out = {};
+  out.nodes = rows.nodes.map((node) => {
+    // What an assistant changed since the tick is in these words, so the copy has no tick.
+    const isUnseen = waiting.has(node.id) && node.trust_status === 'official';
+    return {
+      ...node,
+      ...first,
+      ...(isUnseen ? { trust_status: 'not checked', verified_at: null } : {}),
+      id: ids.get(node.id),
+      topic,
+      context_id: id(node.context_id),
+      privacy_tier: tier,
+      representations: json(node.representations),
+      content_json: content(node.content_json),
+      properties_json: props(node.properties_json),
+    };
+  });
+  out.snapshots = rows.snapshots
+    .map((copy) => {
+      const payload = write(JSON.parse(copy.payload_json));
+      const root = id(copy.root_node_id) ?? id(rows.placements.find((p) => p.frozen_snapshot_id === copy.id)?.child_id);
+      return {
+        ...copy,
+        id: ids.get(copy.id),
+        root_node_id: root,
+        as_at_rev_id: 0,
+        basis_hash: sha256Canonical(payload),
+        payload_json: canonicalJson(payload),
+      };
+    })
+    .filter((copy) => copy.root_node_id !== null);
+  out.placements = rows.placements.map((place) => ({
+    ...place,
+    ...first,
+    id: ids.get(place.id),
+    parent_id: ids.get(place.parent_id),
+    child_id: ids.get(place.child_id),
+    frozen_snapshot_id: id(place.frozen_snapshot_id),
+    properties_json: json(place.properties_json),
+  }));
+  out.edges = rows.edges.map((edge) => ({
+    ...edge,
+    ...first,
+    id: ids.get(edge.id),
+    from_id: ids.get(edge.from_id),
+    to_id: ids.get(edge.to_id),
+    from_sub_id: write(edge.from_sub_id, 'id'),
+    to_sub_id: write(edge.to_sub_id, 'id'),
+    anchor_json: json(edge.anchor_json),
+    properties_json: json(edge.properties_json, inTopic),
+  }));
+  out.node_tags = rows.node_tags.map((tag) => ({ ...tag, node_id: ids.get(tag.node_id) }));
+  out.node_goals = rows.node_goals.map((goal) => ({ node_id: ids.get(goal.node_id), goal_id: ids.get(goal.goal_id) }));
+  out.spans = rows.spans.map((span) => ({
+    ...span,
+    span_id: ids.get(span.span_id),
+    node_id: ids.get(span.node_id),
+    blob_id: null,
+    source_file: files.get(span.source_file) ?? span.source_file,
+    locator_json: json(span.locator_json),
+  }));
+  out.ink_strokes = rows.ink_strokes.map((stroke) => ({
+    ...stroke,
+    ...first,
+    stroke_id: ids.get(stroke.stroke_id),
+    ink_node_id: ids.get(stroke.ink_node_id),
+  }));
+  out.timeline_tracks = rows.timeline_tracks.map((track) => ({
+    ...track,
+    ...first,
+    id: ids.get(track.id),
+    container_id: ids.get(track.container_id),
+    audio_node_id: id(track.audio_node_id),
+  }));
+  // A cue for a stroke or for words that are gone has nothing to show.
+  const isThere = (old) => old === null || ids.has(old);
+  out.timeline_cues = rows.timeline_cues
+    .filter((cue) => isThere(cue.target_stroke_id) && isThere(cue.target_span_id))
+    .map((cue) => ({
+      ...cue,
+      ...first,
+      id: ids.get(cue.id),
+      track_id: ids.get(cue.track_id),
+      target_node_id: ids.get(cue.target_node_id),
+      target_stroke_id: id(cue.target_stroke_id),
+      target_span_id: id(cue.target_span_id),
+      props_json: json(cue.props_json),
+    }));
+  out.view_overrides = rows.view_overrides.map((view) => ({
+    ...view,
+    ...first,
+    id: ids.get(view.id),
+    target_container_id: ids.get(view.target_container_id),
+    deltas_json: json(view.deltas_json),
+    updated_at: now,
+  }));
+  return out;
+}
