@@ -127,3 +127,51 @@ test('an assistant’s window zooms, and keeps nothing', async (t) => {
   assert.equal(zoomOf(fx), 1.5);
   assert.deepEqual(optionsIn(fx), []);
 });
+
+test('while the wheel turns or two fingers move only the picture is stretched, and the note is zoomed once after', async (t) => {
+  const fx = await openRealScreen(t);
+  const tree = treeOf(fx);
+  const at = { clientX: 50, clientY: 40, preventDefault() {} };
+  const turn = (more) => scrollOf(fx).dispatch('wheel', { ...at, ...more });
+  for (let i = 0; i < 3; i += 1) turn({ ctrlKey: true, deltaY: -20 });
+  assert.equal(zoomOf(fx), 1);
+  const [, scale] = tree.style.transform.match(/scale\((.+)\)/);
+  assert.ok(Number(scale) > 1.2, scale);
+  await rest(260);
+  assert.deepEqual([zoomOf(fx), tree.style.transform], [Number(scale), '']);
+  // Scrolling on is the end of it as well.
+  turn({ ctrlKey: true, deltaY: 60 });
+  turn({ deltaY: 60 });
+  assert.equal(tree.style.transform, '');
+  const was = zoomOf(fx);
+  assert.ok(was < Number(scale));
+  const fingers = (far) => ({ ...at, touches: [at, { clientX: 50 + far, clientY: 40 }] });
+  scrollOf(fx).dispatch('touchstart', fingers(100));
+  scrollOf(fx).dispatch('touchmove', fingers(150));
+  assert.equal(zoomOf(fx), was);
+  scrollOf(fx).dispatch('touchend', { ...at, touches: [] });
+  assert.ok(Math.abs(zoomOf(fx) - was * 1.5) < 0.01);
+});
+
+test('a letter in the search over all notes draws the list again and not the note, unless that has tabs', async (t) => {
+  const fx = await openRealScreen(t);
+  const type = async (text) => {
+    const input = fx.all().find((el) => el.getAttribute?.('aria-label') === 'Search query');
+    Object.assign(input, { value: text });
+    input.oninput();
+    await rest(0);
+  };
+  const root = () => fx.all().find((el) => el.classList.contains('is-root'));
+  const old = root();
+  await type('seeds');
+  assert.match(fx.panel('search'), /seeds/);
+  await rest(360);
+  assert.ok(root() === old);
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'tabs' });
+  await fx.ws.load();
+  const tabs = root();
+  await type('gate');
+  assert.ok(root() === tabs, 'not yet');
+  await rest(360);
+  assert.ok(root() !== tabs);
+});
