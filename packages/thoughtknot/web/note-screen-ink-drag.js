@@ -6,6 +6,7 @@ import { mk } from './note-screen-menus.js';
 import { drawingsIn, inkRows } from './note-screen-ink-bar.js';
 import { drawingMagnets } from './note-align.js';
 import { turnDrag, turnHandle, turnNow } from './note-turn.js';
+import { areLettersOff } from './letter-keys.js';
 import { orderKey, reorder } from './note-ink-order.js';
 import { turnKey } from './note-turn-rows.js';
 import { bindLoop, joinPicked, pickAlso } from './note-ink-join.js';
@@ -50,9 +51,10 @@ function onKey(ctx, ev) {
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   if (isEnter) return (void openFull(ctx), true);
   const by = { '+': 1.1, '=': 1.1, '-': 1 / 1.1 }[ev.key];
-  const way = orderKey(ev.key);
+  const key = areLettersOff(ctx.doc) ? '' : ev.key;
+  const way = orderKey(key);
   if (way) return (void reorder(ctx, way), true);
-  const turn = turnKey(ev.key);
+  const turn = turnKey(key);
   if (dx === undefined && !by && !turn) {
     if (ev.key !== 'Delete' && ev.key !== 'Backspace') return false;
     void remove(ctx);

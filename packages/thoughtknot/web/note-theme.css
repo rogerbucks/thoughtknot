@@ -39,6 +39,84 @@
   background-attachment: local;
 }
 
+/* Without a box of its own, a note would have its own colours for words on what the note round it has behind them. */
+.has-theme.chrome-unbounded {
+  background-color: var(--tk-base);
+}
+
+/* What is behind a note (#3401). It goes over what the theme has there, and a fade is as long as the whole note. */
+.has-theme.look-ground {
+  background: var(--look-top);
+}
+
+.has-theme.look-fade {
+  background: linear-gradient(var(--look-top), var(--look-bottom)) local var(--look-top);
+}
+
+.look-top-sky {
+  --look-top: var(--look-paint-sky);
+}
+
+.look-bottom-sky {
+  --look-bottom: var(--look-paint-sky);
+}
+
+.look-top-grass {
+  --look-top: var(--look-paint-grass);
+}
+
+.look-bottom-grass {
+  --look-bottom: var(--look-paint-grass);
+}
+
+.look-top-soil {
+  --look-top: var(--look-paint-soil);
+}
+
+.look-bottom-soil {
+  --look-bottom: var(--look-paint-soil);
+}
+
+.look-top-sunny {
+  --look-top: var(--look-paint-sunny);
+}
+
+.look-bottom-sunny {
+  --look-bottom: var(--look-paint-sunny);
+}
+
+.look-top-rose {
+  --look-top: var(--look-paint-rose);
+}
+
+.look-bottom-rose {
+  --look-bottom: var(--look-paint-rose);
+}
+
+.look-top-lilac {
+  --look-top: var(--look-paint-lilac);
+}
+
+.look-bottom-lilac {
+  --look-bottom: var(--look-paint-lilac);
+}
+
+.look-top-grey {
+  --look-top: var(--look-paint-grey);
+}
+
+.look-bottom-grey {
+  --look-bottom: var(--look-paint-grey);
+}
+
+.look-top-paper {
+  --look-top: var(--look-paint-paper);
+}
+
+.look-bottom-paper {
+  --look-bottom: var(--look-paint-paper);
+}
+
 /* Each item starts from the plain look, or it would take the changes of the item that it is in. */
 .tk-note-screen [data-node-id] {
   --look-head: initial;
@@ -168,17 +246,17 @@
   font-size: calc(16px * var(--look-body-size, 1));
 }
 
-/* A colour rule of the note goes over the fill, because it says something. */
+/* A colour rule of the note goes over the fill, because it says something. So does a background of its own. */
 .tk-note-screen :is(.tk-element, .tk-container:not(.is-root, .chrome-unbounded)) {
-  &[data-look-box-fill='none']:not(.tk-r-tint) {
+  &[data-look-box-fill='none']:not(.tk-r-tint, .has-theme) {
     background: none;
   }
 
-  &[data-look-box-fill='plain'] {
+  &[data-look-box-fill='plain']:not(.look-ground) {
     background-color: color-mix(in srgb, var(--look-tint) 9%, var(--tk-card));
   }
 
-  &[data-look-box-fill='stripes']:not(.tk-r-tint) {
+  &[data-look-box-fill='stripes']:not(.tk-r-tint, .look-ground) {
     background-image: repeating-linear-gradient(
       135deg,
       color-mix(in srgb, var(--look-tint) 14%, transparent) 0 10px,
@@ -186,7 +264,7 @@
     );
   }
 
-  &[data-look-box-fill='hatch']:not(.tk-r-tint) {
+  &[data-look-box-fill='hatch']:not(.tk-r-tint, .look-ground) {
     background-image: repeating-linear-gradient(
       135deg,
       color-mix(in srgb, var(--look-tint) 26%, transparent) 0 1px,
@@ -194,12 +272,12 @@
     );
   }
 
-  &[data-look-box-fill='dots']:not(.tk-r-tint) {
+  &[data-look-box-fill='dots']:not(.tk-r-tint, .look-ground) {
     background-image: radial-gradient(color-mix(in srgb, var(--look-tint) 28%, transparent) 1.5px, transparent 2px);
     background-size: 12px 12px;
   }
 
-  &[data-look-box-fill='grid']:not(.tk-r-tint) {
+  &[data-look-box-fill='grid']:not(.tk-r-tint, .look-ground) {
     background-image:
       linear-gradient(color-mix(in srgb, var(--look-tint) 20%, transparent) 1px, transparent 1px),
       linear-gradient(90deg, color-mix(in srgb, var(--look-tint) 20%, transparent) 1px, transparent 1px);

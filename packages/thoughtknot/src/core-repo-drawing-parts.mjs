@@ -7,7 +7,8 @@ import { moveFirsts } from './core-repo-ink-first.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
 import { partOfCue, sortEffects } from './core-repo-ink-parts.mjs';
 import { keepPens } from './core-repo-multimedia-ink.mjs';
-import { createTimelineCue, updateTimelineCue } from './core-repo-timeline-cues.mjs';
+import { createTimelineCue, deleteTimelineCue, updateTimelineCue } from './core-repo-timeline-cues.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
 import { diffOf } from './core-repo-undo-rows.mjs';
 import { penOf } from '../web/ink-pens.js';
 import { Refusal } from './schema.mjs';
@@ -44,6 +45,22 @@ function effectsOf(db, drawing) {
   const all = db.prepare('SELECT * FROM timeline_cues WHERE target_node_id = ? AND target_stroke_id IS NULL');
   const { parts = [], whole = [] } = Object.groupBy(all.all(drawing), (cue) => (partOfCue(cue) ? 'parts' : 'whole'));
   return { parts, whole };
+}
+
+/** What an effect does and when. The name of it is not in here, because a copy has another one. */
+function sayingOf({ id: _id, rev: _rev, target_node_id: _target, props_json: raw, ...cue }) {
+  const { fx, ...props } = JSON.parse(raw || '{}');
+  return canonicalJson({ ...cue, props, fx: fx ? { ...fx, id: null } : null });
+}
+
+/** A part that was split and is whole again has each of its effects twice. One of them stays. */
+function endDoubles(db, joined, ctx, drawing) {
+  const seen = new Set();
+  for (const cue of effectsOf(db, drawing).parts) {
+    const saying = sayingOf(cue);
+    if (seen.has(saying)) deleteTimelineCue(joined.studioDb, cue.id, ctx);
+    seen.add(saying);
+  }
 }
 
 /** The effects on a part go where its lines went. Gives those that are about lines in both drawings now. */
@@ -125,6 +142,7 @@ export function takeIn(db, joined, ctx, drawing, others) {
     moveEffects(db, joined, ctx, { from: other, to: drawing });
     endPlaces(db, ctx, other);
   }
+  endDoubles(db, joined, ctx, drawing);
   keepStack(joined, db, drawing, stack, ctx);
 }
 

@@ -38,7 +38,9 @@ say('steps', { count: 3 });
   `scripts/words-to-move.mjs` (#3470). Take a file off when its words have moved, and never add one.
 - Ask for words each time something is drawn, not once when the file loads, because the user can change the language.
 - Words that several screens share, such as "Untitled", are in `web/common-words.js`.
-- Only what is shown is translated. A name that the app stores or compares stays in English.
+- Only what is shown is translated. A name that the app compares or looks for stays in English. A name that is
+  the user's from then on, such as a new field, a moment or the name of a timeline, is made in the user's language and
+  stays as it is when the language changes.
 - Leave room: German and Finnish words can be 40% longer. Never fix the width of a button to its English words.
 
 ## What the user can set

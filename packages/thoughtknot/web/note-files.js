@@ -6,14 +6,29 @@ import { createDoors, undoThis } from './note-screen-undo.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { unsent } from './unsent-files.js';
 import { buildCapturePlan, showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('note-files', { elsewhere: 'Something you added to your other notes was not saved. Add it there again.' }); // prettier-ignore
+const say = wordsFor('noteFiles', {
+  elsewhere: 'Something you added to your other notes was not saved. Add it there again.',
+  photoTooBig: '"{name}" is {size} MB. A photo can be up to {most} MB.',
+  soundTooBig: '"{name}" is {size} MB. A sound can be up to {most} MB.',
+  videoTooBig: '"{name}" is {size} MB. A video can be up to {most} MB.',
+  fileTooBig: '"{name}" is {size} MB. A file can be up to {most} MB.',
+  emptyFolder: '"{name}" is empty, or it is a folder.',
+  notAdded: '"{name}" was not added. {reason}',
+  notPlaced: '"{name}" was not added. {reason} It is kept, but it is not in the note. Find it under "Not in any note".',
+  added: 'Added "{name}".',
+  addedItems: { one: 'Added {count} item.', other: 'Added {count} items.' },
+  onlyInApp: 'Photos, sounds and other files can only be added in ThoughtKnot itself.',
+  adding: 'Adding "{name}"...',
+  openNoteFirst: 'Open a note first, then add it there.',
+});
 
 const MB = 1024 * 1024;
 /** As in src/media-files.mjs, which has the last word. Saying it here saves sending a file that is refused. */
-const MOST = Object.freeze({ image: ['A photo', 25], audio: ['A sound', 50], video: ['A video', 100] });
-const OTHER = Object.freeze(['A file', 25]);
+const MOST = Object.freeze({ image: ['photoTooBig', 25], audio: ['soundTooBig', 50], video: ['videoTooBig', 100] });
+const OTHER = Object.freeze(['fileTooBig', 25]);
 /** Kinds that the server doesn't know, so they are kept as any other file. */
 const NOT_SHOWN =
   /^image\/(?:svg|tiff|bmp)|^audio\/(?:midi|(?:x-)?aiff|amr|x-ms)|^video\/(?:(?:x-)?(?:avi|msvideo|flv)|x-ms|mpeg|mp2t)/;
@@ -38,9 +53,9 @@ export function fileUrl(ctx, node) {
 
 /** Why a file can't be kept, or null. */
 export function whyNot({ name, type = '', size = 0 }) {
-  if (size === 0) return `"${name}" is empty, or it is a folder.`;
-  const [what, most] = (!NOT_SHOWN.test(type) && MOST[type.split('/')[0]]) || OTHER;
-  return size > most * MB ? `"${name}" is ${Math.ceil(size / MB)} MB. ${what} can be up to ${most} MB.` : null;
+  if (size === 0) return say('emptyFolder', { name });
+  const [tooBig, most] = (!NOT_SHOWN.test(type) && MOST[type.split('/')[0]]) || OTHER;
+  return size > most * MB ? say(tooBig, { name, size: Math.ceil(size / MB), most }) : null;
 }
 
 /** Whether what is kept at this address is private. */
@@ -68,8 +83,8 @@ const CLOSED = [401, 403, 423];
  */
 const canWorkLater = (err) => !err.status || err.status >= 500 || CLOSED.includes(err.status);
 
-/** A file that is kept and has no place. Adding it again would make a second item. */
-const LOOSE = 'It is kept, but it is not in the note. Find it under "Not in any note".';
+/** Why a file is not in the note. One that is kept has no place, and adding it again would make a second item. */
+const failure = (name, reason, isKept) => say(isKept ? 'notPlaced' : 'notAdded', { name, reason });
 
 /**
  * Keeps files as items in a note that was just made, as one step of Undo. Says in words which ones are not there, and
@@ -91,7 +106,7 @@ export async function addToNote({ door: api, base, note, onFile = () => {} }, fi
       kept = (await keep(base, door, file, { topic: note.topic || 'inbox' })).node;
       await door(`${base}/placements`, { method: 'POST', body: { parent_id: note.id, child_id: kept.id } });
     } catch (err) {
-      failed.push(`"${file.name}" was not added. ${err.message}${kept ? ` ${LOOSE}` : ''}`);
+      failed.push(failure(file.name, err.message, Boolean(kept)));
     }
   }
   return failed;
@@ -113,7 +128,7 @@ async function addAll(ctx, plan, base, more) {
   const { isOnly = false, onMade = () => {} } = more;
   const isUser = Boolean(ctx.userApi());
   if (plan.some((item) => item.file) && !isUser) {
-    return void setStatus('Photos, sounds and other files can only be added in ThoughtKnot itself.');
+    return void setStatus(say('onlyInApp'));
   }
   // A large file takes a while, and nothing else has to wait for it. All of it is one step of Undo.
   const step = ctx.newStep();
@@ -142,7 +157,7 @@ async function addAll(ctx, plan, base, more) {
     // The same each time it is sent, so that one whose answer got lost isn't stored twice.
     if (file) item.fileId ??= newId('node');
     try {
-      if (file) setStatus(`Adding "${file.name}"...`);
+      if (file) setStatus(say('adding', { name: file.name }));
       ({ node } = file
         ? await keep(base, door, file, { ...nodePayload, id: item.fileId }, ctx)
         : await post('nodes', nodePayload));
@@ -152,8 +167,7 @@ async function addAll(ctx, plan, base, more) {
       made.push(node);
     } catch (err) {
       const isHeld = file && !node && (isOnly || canWorkLater(err)) && hold(item, err.message);
-      if (!isHeld)
-        failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
+      if (!isHeld) failed.push(failure(file?.name ?? nodePayload.title, err.message, Boolean(node)));
     }
   }
   const isHere = base === ctx.coreBase();
@@ -166,7 +180,8 @@ async function addAll(ctx, plan, base, more) {
     return made;
   }
   if (made.length + failed.length === 0) return made;
-  const added = made.length === 1 ? `Added "${made[0].title || 'Untitled'}".` : `Added ${made.length} items.`;
+  const added =
+    made.length === 1 ? say('added', { name: made[0].title || untitled() }) : say('addedItems', { count: made.length });
   showUndoToast({
     doc,
     hostEl,
@@ -183,7 +198,7 @@ async function addAll(ctx, plan, base, more) {
 export function chooseFiles(ctx) {
   const { doc, local } = ctx;
   const note = whereToAdd(local);
-  if (!note) return void ctx.setStatus('Open a note first, then add it there.');
+  if (!note) return void ctx.setStatus(say('openNoteFirst'));
   const input = doc.createElement('input');
   input.type = 'file';
   input.multiple = true;

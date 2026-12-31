@@ -9,6 +9,7 @@ import { showLooks } from './note-theme.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteColours', {
+  filtered: 'Filtered: {left} of {all}',
   red: 'Red',
   yellow: 'Yellow',
   green: 'Green',
@@ -151,7 +152,7 @@ export function showRules(ctx) {
     const id = el.dataset.nodeId;
     const count = local.itemsIn.get(id);
     const body = count?.left !== undefined && id !== local.activeContainerId && !isShownInWords(el) && ownBody(el);
-    if (body) body.before(mk(doc, 'p', 'tk-r-left', `Filtered: ${count.left} of ${count.nodes.length}`));
+    if (body) body.before(mk(doc, 'p', 'tk-r-left', say('filtered', { left: count.left, all: count.nodes.length })));
     const holder = el.parentElement?.closest('[data-node-id]')?.dataset.nodeId;
     if (el.tagName === 'TR' || isShownInWords(el) || !holder || !byId.has(id)) continue;
     // What shows a note in the words has coloured its own.

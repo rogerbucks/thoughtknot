@@ -13,13 +13,26 @@ import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { placesOf } from './note-screen-used.js';
 import { isAllAreas } from './research-scope.js';
 import { linesOf } from './word-ink.js';
+import { quoted } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenPictures', {
+  inside: { one: '{count} drawing inside', other: '{count} drawings inside' },
+  drawings: { one: '{count} drawing', other: '{count} drawings' },
+  onTab: { one: '{count} drawing on {tab}', other: '{count} drawings on {tab}' },
+  inLayout: { one: '{count} drawing in {layout}', other: '{count} drawings in {layout}' },
+  onCard: { one: '{count} drawing on its card', other: '{count} drawings on its card' },
+  show: 'Show {what}',
+  letItemsMove: 'Let the items move freely',
+  letChangeShape: 'Let it change shape',
+  didNotWork: 'That did not work: {message}',
+});
 
 /** Strokes made this soon after each other, in milliseconds, and this close, in pixels, are one picture. */
 const SOON = 1200;
 const CLOSE = 60;
 const ITEM = '[data-node-id]';
 const SVG = 'http://www.w3.org/2000/svg';
-const count = (n) => `${n} ${n === 1 ? 'drawing' : 'drawings'}`;
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 
 /** The drawings that are on words, and so not pictures, even when their words are gone. */
@@ -120,7 +133,8 @@ export function drawPictures(ctx, layoutMode, isShown) {
     const onCard = all.filter(({ kept }) => kept.as === 'card');
     if (onCard.length > 0) items.push(heldBy(local, el, onCard, 'card'));
     const inside = all.length - onCard.length;
-    if (inside > 0 && el.tagName === 'ARTICLE') el.append(mk(doc, 'p', 'tk-ink-inside', `${count(inside)} inside`));
+    if (inside > 0 && el.tagName === 'ARTICLE')
+      el.append(mk(doc, 'p', 'tk-ink-inside', say('inside', { count: inside })));
   }
   drawKeptInk(items);
 }
@@ -144,12 +158,15 @@ export function picturesElsewhere(ctx, { activeNode, eff }, layoutName) {
     const [{ kept }] = its;
     const { layout, tab } = kept.as === 'card' ? {} : kept;
     const [place] = placesOf(local, id);
-    const inTab = tab && layout === eff.layout_mode ? `on "${nodeOf(local, tab)?.title || 'Untitled'}"` : null;
-    const text = `${count(its.length)} ${inTab ?? (layout ? `in ${layoutName(layout)}` : 'on its card')}`;
+    const isOnTab = tab && layout === eff.layout_mode;
+    const count = its.length;
+    let text = say('onCard', { count });
+    if (isOnTab) text = say('onTab', { count, tab: quoted(nodeOf(local, tab)) });
+    else if (layout) text = say('inLayout', { count, layout: layoutName(layout) });
     const show = layout
       ? () => {
           if (tab) local.activeTabByContainer.set(id, tab);
-          if (inTab) ctx.renderStage();
+          if (isOnTab) ctx.renderStage();
           else ctx.applyTemporaryOverride({ layout_mode: layout });
         }
       : () => {
@@ -158,7 +175,7 @@ export function picturesElsewhere(ctx, { activeNode, eff }, layoutName) {
           Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
           ctx.renderStage();
         };
-    return barButton(doc, { key: `ink-${key || 'card'}`, label: `Show ${text}`, text, run: show });
+    return barButton(doc, { key: `ink-${key || 'card'}`, label: say('show', { what: text }), text, run: show });
   });
 }
 
@@ -170,9 +187,11 @@ export function shapeRow(ctx, body, { node, as, key, layoutMode, run }) {
   );
   if (its.length === 0 || !ctx.userApi()) return;
   const free = its.every(({ kept }) => kept.free);
-  const label = as === 'page' && canHoldItems(node) ? 'Let the items move freely' : 'Let it change shape';
+  const label = as === 'page' && canHoldItems(node) ? say('letItemsMove') : say('letChangeShape');
   const flip = () => run(() => saveChange(ctx, its, !free).then(ctx.loadStage));
-  body.appendChild(menuRow(doc, { key, label, hint: count(its.length), checked: free, run: flip }));
+  body.appendChild(
+    menuRow(doc, { key, label, hint: say('drawings', { count: its.length }), checked: free, run: flip }),
+  );
 }
 
 /** Lets what these pictures are on change shape, from the message that says it does not. */
@@ -181,7 +200,7 @@ export async function letChange(ctx, pictures) {
     await ctx.asStep(() => saveChange(ctx, pictures, true));
     await ctx.loadStage();
   } catch (err) {
-    ctx.setStatus(`That did not work: ${err.message}`);
+    ctx.setStatus(say('didNotWork', { message: err.message }));
   }
 }
 

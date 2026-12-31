@@ -27,6 +27,7 @@ import { reviewRow } from './note-review.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
+import { groundRow } from './note-ground.js';
 import { themeRow } from './note-theme-panel.js';
 import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
@@ -136,6 +137,7 @@ export function renderLookSection(ctx, body, { eff }) {
   const { doc } = ctx;
   body.textContent = '';
   themeRow(ctx, body);
+  groundRow(ctx, body);
   const group = (title, field, options) => {
     body.appendChild(menuHeading(doc, title));
     const seg = mk(doc, 'div', 'tk-nm-seg');

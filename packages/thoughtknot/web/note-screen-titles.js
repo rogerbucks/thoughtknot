@@ -30,6 +30,7 @@ export const PANELS = Object.freeze({
   space: 'Spacing',
   style: 'Style',
   theme: 'Theme',
+  ground: 'Background',
   pen: 'Pen',
   ink: 'Style of the line',
   neat: 'Tidy',

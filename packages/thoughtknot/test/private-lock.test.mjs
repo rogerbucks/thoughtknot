@@ -10,6 +10,7 @@ import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
 import { handleCoreTypingRoutes } from '../src/server-core-typing-routes.mjs';
+import { PASS, start } from './folder-load-fixture.mjs';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from '../web/private-lock.js';
 import { unsavedIn } from '../web/unsaved-words.js';
 
@@ -294,6 +295,29 @@ test('Private stays open while its typing key is asked for, as a recording does,
   assert.equal(store.keyRing.isUnlocked(), true);
   for (let i = 0; i < 40 && store.keyRing.isUnlocked(); i += 1) await rest(50);
   await assert.rejects(ask('private'), /locked/);
+});
+
+test('Private locks by itself while an assistant keeps saving in Research and a page is open, and not while the user works in it', async (t) => {
+  const app = await start(t, 'private');
+  const ring = app.srv.store.keyRing;
+  ring.autoLockMs = 600;
+  const page = async () => {
+    for (const at of ['/api/status', '/api/host/confirms', '/api/core/private/reminders']) await app.ask(at);
+  };
+  await ring.initAsync(PASS);
+  const node = { role: 'element', kind: 'items', topic: 'garden' };
+  for (let i = 0; i < 10; i += 1) {
+    assert.equal((await app.send('/nodes', { ...node, id: `mine-${i}`, title: 'Mine' })).status, 201);
+    await rest(100);
+  }
+  assert.equal(ring.isUnlocked(), true, 'the user works in it');
+  const from = Date.now();
+  for (let i = 0; ring.isUnlocked() && Date.now() - from < 5000; i += 1) {
+    await app.send('/nodes', { ...node, id: `note-${i}`, title: 'Note' }, 'research');
+    await page();
+    await rest(50);
+  }
+  assert.equal(ring.isUnlocked(), false);
 });
 
 test('words that are not saved are shown before the page waits for a recording', async () => {

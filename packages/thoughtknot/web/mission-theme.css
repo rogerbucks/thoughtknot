@@ -554,3 +554,86 @@ html[data-theme='dark'] {
   --tk-tok-op: var(--app-tok-op);
   --tk-tok-attr: var(--app-tok-attr);
 }
+
+/* A note that stays light or dark, whatever the app has (#3401). It goes over the colours of a theme. */
+.look-always-light {
+  color-scheme: light;
+  --tk-base: var(--tk-base-light);
+  --tk-card: var(--tk-card-light);
+  --tk-well: var(--tk-well-light);
+  --tk-border: var(--tk-border-light);
+  --tk-line: var(--tk-line-light);
+  --tk-ink: var(--tk-ink-light);
+  --tk-muted: var(--tk-muted-light);
+  --tk-brand: var(--tk-brand-light);
+  --tk-on-brand: var(--tk-on-brand-light);
+  --tk-sys: var(--tk-sys-light);
+  --tk-ok: var(--tk-ok-light);
+  --tk-warn: var(--tk-warn-light);
+  --tk-risk: var(--tk-risk-light);
+  --tk-on-risk: var(--tk-on-risk-light);
+  --tk-note-bg: var(--tk-note-bg-light);
+  --tk-note-border: var(--tk-note-border-light);
+  --tk-tok-kw: #1d4ed8;
+  --tk-tok-str: #065f46;
+  --tk-tok-num: #9a3412;
+  --tk-tok-cm: #475569;
+  --tk-tok-fn: #6d28d9;
+  --tk-tok-op: #334155;
+  --tk-tok-attr: #9f1239;
+}
+
+.look-always-dark {
+  color-scheme: dark;
+  --tk-base: var(--tk-base-dark);
+  --tk-card: var(--tk-card-dark);
+  --tk-well: var(--tk-well-dark);
+  --tk-border: var(--tk-border-dark);
+  --tk-line: var(--tk-line-dark);
+  --tk-ink: var(--tk-ink-dark);
+  --tk-muted: var(--tk-muted-dark);
+  --tk-brand: var(--tk-brand-dark);
+  --tk-on-brand: var(--tk-on-brand-dark);
+  --tk-sys: var(--tk-sys-dark);
+  --tk-ok: var(--tk-ok-dark);
+  --tk-warn: var(--tk-warn-dark);
+  --tk-risk: var(--tk-risk-dark);
+  --tk-on-risk: var(--tk-on-risk-dark);
+  --tk-note-bg: var(--tk-note-bg-dark);
+  --tk-note-border: var(--tk-note-border-dark);
+  --tk-tok-kw: #93c5fd;
+  --tk-tok-str: #6ee7b7;
+  --tk-tok-num: #fdba74;
+  --tk-tok-cm: #94a3b8;
+  --tk-tok-fn: #d8b4fe;
+  --tk-tok-op: #cbd5e1;
+  --tk-tok-attr: #fda4af;
+}
+
+/* On a paint, the app's own colours for words stand out a little more. Those of Chalkboard, Notebook and Blueprint do already. */
+.look-ground.look-app-words {
+  --tk-muted: light-dark(
+    color-mix(in srgb, var(--tk-muted-light) 80%, black),
+    color-mix(in srgb, var(--tk-muted-dark) 80%, white)
+  );
+  --tk-brand: light-dark(
+    color-mix(in srgb, var(--tk-brand-light) 85%, black),
+    color-mix(in srgb, var(--tk-brand-dark) 85%, white)
+  );
+  --tk-ok: light-dark(
+    color-mix(in srgb, var(--tk-ok-light) 85%, black),
+    color-mix(in srgb, var(--tk-ok-dark) 85%, white)
+  );
+  --tk-warn: light-dark(
+    color-mix(in srgb, var(--tk-warn-light) 80%, black),
+    color-mix(in srgb, var(--tk-warn-dark) 80%, white)
+  );
+  --tk-risk: light-dark(
+    color-mix(in srgb, var(--tk-risk-light) 60%, black),
+    color-mix(in srgb, var(--tk-risk-dark) 60%, white)
+  );
+  --tk-sys: light-dark(
+    color-mix(in srgb, var(--tk-sys-light) 85%, black),
+    color-mix(in srgb, var(--tk-sys-dark) 85%, white)
+  );
+}
