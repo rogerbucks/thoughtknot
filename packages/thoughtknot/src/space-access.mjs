@@ -21,6 +21,8 @@ const HASH = /^[0-9a-f]{64}$/;
 const ID = /^con-[0-9a-f]{12}$/;
 const MAX_NAME = 80;
 
+/** The longest that one OK from a card lasts. */
+export const OKAY_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const hashOf = (secret) => crypto.createHash('sha256').update(secret, 'utf8').digest('hex');
@@ -71,6 +73,22 @@ export function scopeOf({ id, scope }) {
   });
 }
 
+/** An OK for some kinds of work in one workspace, until a time. */
+const isOkay = (one) =>
+  isPlainObject(one) &&
+  isSpaceCode(one.code) &&
+  isListOf(one.jobs, (job) => JOBS.includes(job)) &&
+  typeof one.until === 'string' &&
+  Number.isFinite(Date.parse(one.until));
+
+/** Whether the user said yes on a card to this kind of work, and it still counts. */
+export const hasOkay = ({ okays = [] }, code, job, now = Date.now()) =>
+  okays.some(({ code: where, jobs, until }) => {
+    const left = Date.parse(until) - now;
+    // One that lasts longer than it can is from a clock that was wrong.
+    return where === code && jobs.includes(job) && left > 0 && left <= OKAY_MS;
+  });
+
 function hasGoodLimits(one) {
   if (one.kind === 'outside') return one.level === 'untrusted' && isListOf(one.before, (mark) => HASH.test(mark));
   if (one.kind !== 'token') return true;
@@ -94,6 +112,7 @@ function isGoodConnection(one) {
     areJobs(one.jobs) &&
     typeof one.isOn === 'boolean' &&
     isListOf(one.spaces, isSpaceCode) &&
+    (one.okays === undefined || (Array.isArray(one.okays) && one.okays.every(isOkay))) &&
     hasGoodLimits(one)
   );
 }
@@ -205,7 +224,11 @@ export function withSpaceGiven(list, id, code) {
 }
 
 export const withSpaceTaken = (list, id, code) =>
-  changeOne(list, id, (one) => ({ ...one, spaces: one.spaces.filter((other) => other !== code) }));
+  changeOne(list, id, (one) => {
+    const { okays = [], ...rest } = one;
+    const left = okays.filter((okay) => okay.code !== code);
+    return { ...rest, spaces: one.spaces.filter((other) => other !== code), ...(left.length ? { okays: left } : {}) };
+  });
 
 export const withSpaceTakenFromAll = (list, code) =>
   list.connections.reduce((next, { id }) => withSpaceTaken(next, id, code), list);
@@ -223,6 +246,18 @@ export function withLevel(list, id, level) {
 export function withJobs(list, id, jobs) {
   if (!areJobs(jobs)) throw new Refusal('schema', 'Pick what this connection may do.');
   return changeOne(list, id, (one) => ({ ...one, jobs: { ...jobs } }));
+}
+
+/** Says yes for an hour to what a connection asked for in one workspace. Those that are over are cleared. */
+export function withOkay(list, id, { code, jobs, now = Date.now() }) {
+  if (!isListOf(jobs, (job) => JOBS.includes(job)) || jobs.length === 0) {
+    throw new Refusal('schema', 'Pick what this connection may do.');
+  }
+  return changeOne(list, id, (one) => {
+    if (!one.spaces.includes(code)) throw new Refusal('not_found', 'This connection has no access any more.');
+    const okays = (one.okays ?? []).filter(({ until }) => Date.parse(until) > now);
+    return { ...one, okays: [...okays, { code, jobs, until: new Date(now + OKAY_MS).toISOString() }] };
+  });
 }
 
 export const withConnectionOn = (list, id, isOn) => changeOne(list, id, (one) => ({ ...one, isOn: isOn === true }));

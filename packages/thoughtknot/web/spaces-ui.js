@@ -2,12 +2,14 @@
 // bar. Pressing it opens a window with all of them. Only in the browser: a pane of an assistant has no `api`.
 
 import { icon, mk } from './note-screen-menus.js';
+import { createAssistants } from './spaces-assistants.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('workspaces', {
   add: 'New workspace',
   archive: 'Archive',
+  asks: '{name}. An assistant asks for your OK.',
   archived: 'Archived',
   archivedNow: '{name} is archived. No assistant can use it.',
   archiveHint:
@@ -136,14 +138,17 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   chip.dataset.k = 'space';
   chip.setAttribute('aria-haspopup', 'dialog');
   chip.onclick = () => void open();
+  const hasAsks = () => all.some((one) => one.asks > 0);
 
   function drawChip() {
     const one = here();
     chip.hidden = !one;
     if (!one) return;
     chip.textContent = '';
-    chip.append(mark(doc, one), mk(doc, 'span', 'tk-space-name', nameOf(one)), icon(doc, 'opened'));
-    chip.title = say('switchTo', { name: nameOf(one) });
+    chip.append(mark(doc, one), mk(doc, 'span', 'tk-space-name', nameOf(one)));
+    if (hasAsks()) chip.append(icon(doc, 'bell'));
+    chip.append(icon(doc, 'opened'));
+    chip.title = say(hasAsks() ? 'asks' : 'switchTo', { name: nameOf(one) });
     chip.setAttribute('aria-label', chip.title);
   }
   function take(answer) {
@@ -178,6 +183,22 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
       ui.dialog.removeAttribute('aria-busy');
     }
   }
+  /** Waits for an answer inside something that `attempt` runs. Closing the window is no answer. */
+  async function question(draw) {
+    isBusy = false;
+    ui.dialog.removeAttribute('aria-busy');
+    let stop;
+    try {
+      return await new Promise((resolve) => {
+        stop = () => resolve(null);
+        ui.dialog.addEventListener('close', stop);
+        draw(resolve);
+      });
+    } finally {
+      ui.dialog.removeEventListener('close', stop);
+      isBusy = true;
+    }
+  }
   /** Another workspace is another page, so nothing of this one stays in memory. */
   const switchTo = (one, isSure = false) => {
     if (one.code === here()?.code) return void ui.dialog.close();
@@ -206,14 +227,14 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     main.append(mark(doc, one), words);
     main.disabled = isShut;
     if (one.code === here()?.code) main.setAttribute('aria-current', 'page');
-    const more = button('', 'tk-less-btn is-icon', () => drawOne(one.code));
-    more.setAttribute('aria-label', say('change', { name: nameOf(one) }));
-    more.title = more.getAttribute('aria-label');
-    more.append(icon(doc, 'more'));
-    row.append(main, more);
+    row.append(
+      main,
+      moreButton(say('change', { name: nameOf(one) }), () => drawOne(one.code)),
+    );
     return row;
   }
   function drawAll() {
+    const cards = hasAsks() ? assistants.cards(drawAll) : [];
     const list = mk(doc, 'div', 'tk-space-list');
     const fill = (typed = '') => {
       const wanted = typed.trim().toLocaleLowerCase();
@@ -234,7 +255,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     fill();
     const foot = mk(doc, 'div', 'tk-help-do');
     foot.append(button(say('add'), 'tk-less-btn is-main', drawNew));
-    show(say('title'), null, find, list, mk(doc, 'p', 'tk-space-hint', say('walls')), foot);
+    show(say('title'), null, ...cards, find, list, mk(doc, 'p', 'tk-space-hint', say('walls')), foot);
     (find ?? ui.body.querySelector('[aria-current], .tk-space-open'))?.focus();
   }
 
@@ -251,10 +272,11 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
 
   // --- A new one ---
 
-  function nameField(value) {
-    const label = mk(doc, 'label', 'tk-space-label', say('name'));
+  const nameField = (value) => field(say('name'), value);
+  function field(title, value, type = 'text') {
+    const label = mk(doc, 'label', 'tk-space-label', title);
     const input = mk(doc, 'input', 'tk-space-field');
-    Object.assign(input, { type: 'text', value, maxLength: 80, autocomplete: 'off' });
+    Object.assign(input, { type, value, maxLength: 80, autocomplete: 'off' });
     label.append(input);
     return { label, input };
   }
@@ -335,6 +357,9 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     const isShut = one.state === 'archived';
     if (!one.isFirst && !isShut)
       more.append(button(say('backups'), 'tk-less-btn', () => void attempt(() => drawBackups(one))));
+    if (!isShut && one.holds.includes('research')) {
+      more.append(button(assistants.title(), 'tk-less-btn', () => openAssistants(one.code)));
+    }
     if (isShut) more.append(button(say('reopen'), 'tk-less-btn', act('reopen', 'reopened')));
     else if (one.state === 'ready') more.append(button(say('archive'), 'tk-less-btn', act('archive', 'archivedNow')));
     show(
@@ -347,6 +372,22 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     input.focus();
     return undefined;
   }
+
+  const openAssistants = (code) => void attempt(() => assistants.open(code, () => drawOne(code)));
+  const moreButton = (words, run) => {
+    const more = button('', 'tk-less-btn is-icon', run);
+    more.setAttribute('aria-label', words);
+    more.title = words;
+    more.append(icon(doc, 'more'));
+    return more;
+  };
+  const win = { button, pick, form, field, show, attempt, question, moreButton };
+  Object.assign(win, {
+    tell: (text) => tell(text),
+    focusBack: () => ui.back.focus(),
+    focusFirst: () => (ui.body.querySelector('button') ?? ui.back).focus(),
+  });
+  const assistants = createAssistants({ doc, api, win, nameOf, spaces: () => all, onChange: refresh });
 
   async function drawBackups(one) {
     let found = { research: [], private: [] };
@@ -429,6 +470,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     opener = doc.activeElement;
     try {
       if (!(await refresh())) return;
+      if (hasAsks()) await assistants.read();
     } catch (err) {
       setStatus(say('failed', { why: err.message }));
       return;
@@ -463,5 +505,9 @@ export function startSpaces({ doc, api, setStatus, saving }) {
     await spaces.refresh().catch(() => (isRead = false));
   };
   doc.defaultView?.addEventListener?.('tk-signed-in', () => void read());
+  // An assistant that needs an OK says so to the user, who then comes here.
+  doc.addEventListener?.('visibilitychange', () => {
+    if (isRead && !doc.hidden) void spaces.refresh().catch(() => {});
+  });
   return spaces;
 }

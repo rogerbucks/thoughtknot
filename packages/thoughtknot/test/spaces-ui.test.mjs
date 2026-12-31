@@ -14,12 +14,18 @@ const line = (code, name, more = {}) => ({
   symbol: 'circle',
   state: 'ready',
   isFirst: code === HERE,
+  holds: ['research'],
   backup: null,
   ...more,
 });
 
 /** The window, with a pretend app behind it that remembers what it was asked. */
-async function opened({ spaces = [line(HERE, 'My notes'), line(THERE, 'Client A')], saving, fail = null } = {}) {
+async function opened({
+  spaces = [line(HERE, 'My notes'), line(THERE, 'Client A')],
+  saving,
+  fail = null,
+  assistants,
+} = {}) {
   const doc = makeFakeDoc();
   const { createElement } = doc;
   doc.createElement = (tag) => {
@@ -36,6 +42,7 @@ async function opened({ spaces = [line(HERE, 'My notes'), line(THERE, 'Client A'
   const [asked, went] = [[], []];
   const answer = { isOn: true, spaces, looks: { colours: ['blue', 'red'], symbols: ['circle', 'star'] } };
   const api = async (url, { body } = {}) => {
+    if (url.startsWith('/api/host/assistants')) return assistants(url, body);
     if (body) asked.push([url, body]);
     if (fail && body) throw new Error(fail);
     if (url.endsWith('/backups')) {
@@ -130,6 +137,59 @@ test('going back to a backup asks first, and only the first workspace has no suc
   assert.match(read(), /Put back the notes from/);
   await press('Use this one');
   assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/restore`, { research: 'r1' }]]);
+});
+
+/** The window with one assistant, and an app that wants to know who it is when an assistant gets more. */
+async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE] } = {}) {
+  const jobs = Object.fromEntries(
+    ['write', 'tables', 'finance', 'upkeep'].map((job) => [job, { now: 'ask', most: 'yes' }]),
+  );
+  const one = { id: 'con-1', kind: 'plugin', name: 'Antigravity', level: 'trusted', isOn: true, spaces: given, jobs };
+  const view = { assistants: [one], accepts: { [HERE]: ['trusted'], [THERE]: accepts }, asks };
+  const sent = [];
+  const assistants = (url, body) => {
+    if (!body) return view;
+    sent.push([url.replace('/api/host/assistants', ''), body]);
+    return body.isQuestion ? { again: null, isNeeded: !/take|off|refuse/.test(url) } : view;
+  };
+  const spaces = [line(HERE, 'My notes', { asks: asks.length }), line(THERE, 'Client A')];
+  return { ...(await opened({ spaces, assistants })), sent };
+}
+
+test('letting an assistant in asks who it is, says what it means, and stopping changes nothing', async () => {
+  const { press, submit, read, field, sent } = await withAssistants({ accepts: [] });
+  await press('Change Client A');
+  await press('Assistants');
+  assert.match(read(), /No assistant can use this workspace/);
+  await press('Let it in: Antigravity');
+  assert.match(read(), /takes only assistants that you trust.*carry words from one to the other/);
+  await press('Let it in');
+  assert.match(read(), /Is it you\?/);
+  await press('Back');
+  assert.match(read(), /Assistants in Client A/);
+  assert.deepEqual(
+    sent.map(([, body]) => body.isQuestion),
+    [true],
+  );
+  await press('Let it in: Antigravity');
+  await press('Let it in');
+  field(0).value = 'my code';
+  await submit();
+  const about = { code: THERE, isAccepted: true };
+  assert.deepEqual(sent.at(-1), ['/con-1/give', { ...about, proof: { secret: 'my code' } }]);
+  assert.match(read(), /Saved\./);
+});
+
+test('what an assistant asks is a card at the top, and saying no needs no code', async () => {
+  const asks = [{ id: 'con-1', code: HERE, jobs: ['finance'], at: 1 }];
+  const { ui, press, read, sent } = await withAssistants({ asks });
+  assert.match(ui.chip.getAttribute('aria-label'), /asks for your OK/);
+  assert.match(read(), /Antigravity asks to use finance In My notes/);
+  await press('Allow for one hour');
+  assert.match(read(), /Is it you\?/);
+  await press('Back');
+  await press('Not now');
+  assert.equal(sent.at(-1)[0], '/con-1/refuse');
 });
 
 test('each line says what matters most about its workspace', () => {

@@ -43,7 +43,7 @@ export function issueSessionCookie(req, res, sessions, extraPayload = {}) {
   sweepAndCapMap(sessions, MAX_SESSIONS, (entry) => !entry || entry.expiresAt <= now);
   const sid = crypto.randomBytes(24).toString('hex');
   const csrf = crypto.randomBytes(24).toString('hex');
-  sessions.set(sid, { csrf, expiresAt: now + SESSION_TTL_MS, live: new Set() });
+  sessions.set(sid, { csrf, startedAt: now, expiresAt: now + SESSION_TTL_MS, live: new Set() });
   const isHttps = isTrustedHttpsRequest(req);
   const secureAttr = isHttps ? '; Secure' : '';
   sendJson(

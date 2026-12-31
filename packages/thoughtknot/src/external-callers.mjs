@@ -5,6 +5,7 @@ import { createScopedCoordinatorView, createScopedStoreView } from './external-v
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
 import { findConnection, markOfToken, scopeOf } from './space-access.mjs';
+import { noteAsk } from './space-asks.mjs';
 import { createSpaceRouter } from './space-router.mjs';
 
 const MAX_CACHED_HANDLERS = 64;
@@ -95,7 +96,7 @@ function findOutside(list, secret, externalTokens, options) {
   }
   const line = list.connections.find((one) => one.kind === 'outside' && one.isOn);
   const old = line && oldToken(externalTokens, secret, options);
-  return old ? { ...line, ...old, mayPropose: line.before.includes(old.mark) } : null;
+  return old ? { ...line, ...old, lineId: line.id, mayPropose: line.before.includes(old.mark) } : null;
 }
 
 function callerInSpaces(ctx, secret) {
@@ -119,6 +120,7 @@ function callerInSpaces(ctx, secret) {
     find,
     // A token is for one workspace, so it never asks for names.
     nameOf: () => null,
+    onAsk: (ask) => noteAsk(spaces.app.configDir, ask),
     run: (entry, fn, connection) =>
       spaces.run(entry.code, ({ vaultRoot, store, coordinator }) => {
         const open = { vaultRoot, store, coordinator, auditWriter, problems };

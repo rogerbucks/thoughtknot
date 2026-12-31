@@ -249,6 +249,18 @@
     return verifyLoginResponse(payload.challengeId, serializeCredential(cred), serverRpId);
   }
 
+  /** Answers a question of src/ask-again.mjs with the passkey. Null when the user said no, or this browser can't. */
+  async function answerAgain({ challengeId, options }) {
+    if (!hasWebAuthn()) return null;
+    abortConditionalSignIn();
+    try {
+      const cred = await navigator.credentials.get({ publicKey: parseRequestOptions(options) });
+      return cred ? { challengeId, response: serializeCredential(cred) } : null;
+    } catch {
+      return null;
+    }
+  }
+
   async function registerPasskey({ apiCall, name = '' }) {
     const caps = await getPasskeyCapabilities();
     if (!caps.supported) throw new Error('This browser does not support WebAuthn passkeys.');
@@ -614,6 +626,7 @@
     abortConditionalSignIn,
     startConditionalSignIn,
     signInWithPasskey,
+    answerAgain,
     registerPasskey,
     formatPasskeyDate,
     mountPasskeyManager,

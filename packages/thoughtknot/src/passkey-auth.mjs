@@ -86,7 +86,8 @@ export class PasskeyAuthService {
     };
   }
 
-  async createLoginOptions(req) {
+  /** `kind` keeps an answer to one question from being used for another. */
+  async createLoginOptions(req, kind = 'login') {
     const ctx = resolveWebAuthnContext(req);
     if (!ctx.supported) throw new Refusal('schema', ctx.reason);
     const options = await generateAuthenticationOptions({
@@ -99,13 +100,13 @@ export class PasskeyAuthService {
       expectedOrigin: ctx.origin,
       expectedRpId: ctx.rpId,
       expectedUserVerification: 'required',
-      kind: 'login',
+      kind,
     });
     return { challengeId, options };
   }
 
-  async verifyLogin({ challengeId, response }) {
-    const stored = this._consumeChallenge(challengeId, 'login');
+  async verifyLogin({ challengeId, response }, kind = 'login') {
+    const stored = this._consumeChallenge(challengeId, kind);
     if (!isPlainObject(response) || typeof response.id !== 'string' || !response.id) {
       throw new Refusal('schema', 'Invalid passkey authentication response.');
     }
@@ -132,7 +133,7 @@ export class PasskeyAuthService {
     if (!verification.verified) throw new Refusal('auth', 'Passkey verification failed.');
     this.store.recordUse(cred.id, verification.authenticationInfo.newCounter);
     this._optionsLimiter.reset();
-    return { verified: true, credentialId: cred.id };
+    return { verified: true, credentialId: cred.id, registeredAt: cred.registeredAt };
   }
 
   async createRegistrationOptions(req) {

@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
+import { handleAssistantScreens, openAsks } from './space-assistants.mjs';
 import { readBackupNotes } from './space-backup.mjs';
 import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
 import { requireAppKey } from './space-keys.mjs';
@@ -20,7 +21,7 @@ function backupOf(notes, { code, first }) {
   return { at, goodAt, ok, missingFiles, unsealedFiles };
 }
 
-const viewOf = (entry, names, notes) => ({
+const viewOf = (entry, names, notes, asks) => ({
   code: entry.code,
   // One that can't be read is null, and the screen says so.
   name: names.get(entry.code) ?? null,
@@ -30,6 +31,7 @@ const viewOf = (entry, names, notes) => ({
   symbol: entry.symbol,
   state: entry.state,
   backup: backupOf(notes, entry),
+  asks: asks.filter(({ code }) => code === entry.code).length,
 });
 
 /** All workspaces, for the signed-in user. */
@@ -38,9 +40,10 @@ export function listForScreen({ app, list }) {
   try {
     const names = readSpaceNames(list, appKey);
     const notes = readBackupNotes(app.configDir);
+    const asks = openAsks(app, list);
     return {
       isOn: true,
-      spaces: list.spaces.map((entry) => viewOf(entry, names, notes)),
+      spaces: list.spaces.map((entry) => viewOf(entry, names, notes, asks)),
       looks: { colours: COLOURS, symbols: SYMBOLS },
     };
   } finally {
@@ -68,7 +71,9 @@ function folderFor(app, code) {
   return folder ? path.dirname(path.dirname(folder)) : null;
 }
 
-export async function handleSpaceScreens({ req, res, method, pathname, spaces }) {
+export async function handleSpaceScreens(ctx) {
+  const { req, res, method, pathname, spaces } = ctx;
+  if (await handleAssistantScreens(ctx)) return true;
   if (pathname !== ROUTE && !pathname.startsWith(`${ROUTE}/`)) return false;
   if (!spaces) {
     if (method !== 'GET' || pathname !== ROUTE) throw new Refusal('not_found', 'There is one workspace here.');
