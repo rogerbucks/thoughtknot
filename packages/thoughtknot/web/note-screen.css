@@ -213,7 +213,7 @@
 }
 
 .tk-note-changed:not(:first-child) {
-  margin-left: 16px;
+  margin-inline-start: 16px;
 }
 
 /* The note itself */
@@ -248,9 +248,9 @@
 }
 
 .tk-container.is-root > .tk-container-body {
-  margin-left: 0;
-  padding-left: 0;
-  border-left: 0;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
 
 .tk-container.is-root > .tk-container-head {
@@ -561,6 +561,21 @@
   }
 }
 
+/* Names and typed words are read in the direction of their own first letter (#3454). */
+.tk-note-screen
+  :is(
+    .tk-note-title,
+    .tk-container-title,
+    .tk-element-title,
+    .tk-edit-box,
+    .tk-edit-back,
+    .tk-edit-was,
+    .tk-edit-theirs
+  ) {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
 /* Words that are being changed where they are read (#3374) */
 .tk-edit {
   display: flex;
@@ -579,7 +594,7 @@
 }
 
 .tk-edit > [data-k='edit-done'] {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .tk-edit-was {
@@ -660,7 +675,7 @@
   flex-basis: 100%;
   margin: 0;
   padding: 8px 12px;
-  border-left: 3px solid var(--tk-brand);
+  border-inline-start: 3px solid var(--tk-brand);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -786,7 +801,7 @@
 /* Floating parts */
 .tk-note-floats {
   position: absolute;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 16px;
   z-index: 30;
   display: flex;
@@ -810,7 +825,7 @@
 
 .tk-note-zoom {
   position: absolute;
-  left: 16px;
+  inset-inline-start: 16px;
   bottom: 16px;
   z-index: 29;
 }
@@ -884,7 +899,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 4px 0 14px;
+  padding-block: 4px 0;
+  padding-inline: 14px 4px;
 }
 
 .tk-nm-title {
@@ -923,7 +939,7 @@
   color: var(--tk-ink);
   font: inherit;
   font-size: 15px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -942,19 +958,19 @@
 }
 
 .tk-nm-row .tk-i {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .tk-nm-hint {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--tk-muted);
   font-size: 14px;
   font-weight: 400;
-  text-align: right;
+  text-align: end;
 }
 
 .tk-nm-hint + .tk-i {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .tk-nm-seg {
@@ -984,7 +1000,7 @@
 }
 
 .tk-nm-seg .tk-nm-row .tk-i {
-  margin-left: 0;
+  margin-inline-start: 0;
   width: 16px;
   height: 16px;
 }
@@ -1069,7 +1085,7 @@
 }
 
 .tk-nm-search .tk-search-hit-chip {
-  text-align: left;
+  text-align: start;
 }
 
 /* Phone */
@@ -1101,7 +1117,7 @@
   }
 
   .tk-note-zoom {
-    left: 10px;
+    inset-inline-start: 10px;
     bottom: 84px;
   }
 
@@ -1139,8 +1155,8 @@
   }
 
   .tk-note-screen .tk-undo-toast {
-    right: 10px;
-    left: 10px;
+    inset-inline-end: 10px;
+    inset-inline-start: 10px;
     transform: none;
     justify-content: space-between;
   }
@@ -1237,7 +1253,7 @@
 /* A panel opens at the right, so a message moves to the left of it. */
 @media (min-width: 1001px) {
   .tk-note-screen:has(.tk-nm:not([hidden])) .tk-undo-toast {
-    left: 16px;
+    inset-inline-start: 16px;
     max-width: calc(100% - 510px);
     transform: none;
   }
@@ -1254,7 +1270,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 4px 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px 4px;
   border-top: 1px solid var(--tk-border);
 }
 
@@ -1413,7 +1430,7 @@
   gap: 3px;
   min-width: 34px;
   min-height: 24px;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 0 6px;
   border-radius: 8px;
   color: var(--tk-muted);
@@ -1435,7 +1452,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
-  text-align: left;
+  text-align: start;
 }
 
 /* Rings and underlines lie over their words, and are drawn again when the words move (#3382). */
@@ -1581,5 +1598,6 @@
 .tk-note-screen .tk-slot > .tk-element .tk-expander {
   min-width: 44px;
   min-height: 44px;
-  margin: -10px -14px -10px -16px;
+  margin-block: -10px;
+  margin-inline: -16px -14px;
 }
