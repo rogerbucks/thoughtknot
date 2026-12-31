@@ -14,6 +14,7 @@ const ROOTS = '#lensStage, #research-wrap';
 const WHOLE = '#btnReview.active, #lensPublisher.active, #btn-view-review.active, #btn-view-publisher.active';
 
 const say = wordsFor('less', {
+  search: 'focus calm quiet simple fewer busy adhd overwhelmed declutter one at a time',
   title: 'Less on screen',
   hint: 'One next step and one part of a screen at a time. Show everything brings the rest back.',
   off: 'Off',
@@ -236,8 +237,12 @@ export const lessAction = () => ({
   id: 'app.less',
   scope: 'app',
   group: 'View',
-  label: say('title'),
-  words: 'focus calm quiet simple fewer busy adhd overwhelmed declutter one at a time',
+  get label() {
+    return say('title');
+  },
+  get words() {
+    return say('search');
+  },
   icon: 'options',
   state: () => (prefs()?.setPref ? { off: '' } : null),
   choices: () => [

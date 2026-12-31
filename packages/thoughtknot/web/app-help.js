@@ -8,6 +8,7 @@ import { createSearch } from './palette-search.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('help', {
+  didNotWork: 'That did not work: {message}',
   title: 'Help',
   find: 'What do you want to do?',
   close: 'Close',
@@ -55,7 +56,7 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
       const why = await run();
       if (typeof why === 'string' && why) setStatus(why);
     } catch (err) {
-      setStatus(`That did not work: ${err.message}`);
+      setStatus(say('didNotWork', { message: err.message }));
     }
   };
 

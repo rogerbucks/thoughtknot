@@ -7,9 +7,17 @@ import { undoThis } from './note-screen-undo.js';
 import { saveStyle } from './note-theme.js';
 import { NONE } from './note-theme-values.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteThemePainter', {
+  nowHasSame: '"{title}" now has the same style.',
+  notChanged: 'That was not changed. {message}',
+  pressEachItem: 'Press each item that should look the same. A press beside the items stops, and so does Esc.',
+  pressItemShould: 'Press the item that should look the same. A press beside the items stops, and so does Esc.',
+});
 
 const TWICE_MS = 500;
-const STOPS = 'A press beside the items stops, and so does Esc.';
 
 export const isPainting = ({ local }) => Boolean(local.painter);
 
@@ -35,10 +43,10 @@ async function paint(ctx, el) {
   const what = { ...it.what, nodes: [node] };
   try {
     await ctx.asStep(() => saveStyle(ctx, { what, el }, wholeOf(painter.style)));
-    const message = `"${node.title || 'Untitled'}" now has the same style.`;
+    const message = say('nowHasSame', { title: node.title || untitled() });
     showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, onUndo: undoThis(ctx) });
   } catch (err) {
-    ctx.setStatus(`That was not changed. ${err.message}`);
+    ctx.setStatus(say('notChanged', { message: err.message }));
   }
   painter.isBusy = false;
 }
@@ -49,7 +57,7 @@ export function togglePainter(ctx, { style }) {
     const isTwice = !local.painter.stays && Date.now() - local.painter.since < TWICE_MS;
     if (!isTwice) return stop(ctx);
     local.painter.stays = true;
-    return void ctx.setStatus(`Press each item that should look the same. ${STOPS}`);
+    return void ctx.setStatus(say('pressEachItem'));
   }
   const press = (ev) => {
     const el = ev.target?.closest?.(ITEM);
@@ -75,6 +83,6 @@ export function togglePainter(ctx, { style }) {
   };
   local.painter = { style, since: Date.now(), stays: false, isBusy: false, end };
   hostEl.classList.add('is-painting');
-  ctx.setStatus(`Press the item that should look the same. ${STOPS}`);
+  ctx.setStatus(say('pressItemShould'));
   ctx.drawItemBar();
 }

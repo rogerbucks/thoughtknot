@@ -1,6 +1,6 @@
 // Zero-dependency compact top-right container navigation bar (zoom / % / fit / full screen / key).
 import {
-  DEFAULT_NAV_HINTS,
+  defaultNavHints,
   buildKeyPopover,
   clampZoom,
   computeContainerFitScale,
@@ -32,7 +32,7 @@ export function createContainerNavBar({
   initialZoom = 1,
   isFullscreen = false,
   legend = [],
-  hints = DEFAULT_NAV_HINTS,
+  hints = defaultNavHints(),
   metaText = '',
   onZoomIn,
   onZoomOut,
@@ -302,11 +302,11 @@ export function attachContainerNav(containerEl, options = {}) {
   return nav;
 }
 
-export { DEFAULT_NAV_HINTS, clampZoom, stepZoom, computeContainerFitScale };
+export { defaultNavHints, clampZoom, stepZoom, computeContainerFitScale };
 
 if (typeof window !== 'undefined') {
   window.__TK_CONTAINER_NAV__ = {
-    DEFAULT_NAV_HINTS,
+    defaultNavHints,
     clampZoom,
     stepZoom,
     computeContainerFitScale,

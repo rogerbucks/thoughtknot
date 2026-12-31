@@ -48,7 +48,8 @@ function valueBox(ctx, { key, draft, field, label, value: stored, save }) {
   const isNumber = isNumberKind(field.kind);
   const { doc, local } = ctx;
   const box = mk(doc, 'input', 'tk-nm-input tk-o-value');
-  const value = isNumber ? numberShown(stored, signsOf(field)) : stored;
+  const kept = isNumber ? readValue(field, stored) : { fits: false };
+  const value = isNumber ? numberShown(kept.fits && !kept.empty ? String(kept.value) : stored, signsOf(field)) : stored;
   box.type = isDate ? 'date' : 'text';
   if (isNumber) box.inputMode = 'decimal';
   box.placeholder = isNumber ? 'number' : 'words';

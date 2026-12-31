@@ -1,8 +1,9 @@
 // Zero-dependency Focus Filter engine, 0-3 hop traversal, auto-attach on create & always-visible UX (#3117).
 // Approved UX: tinted viewport border + sticky scope ribbon + live X of Y pill + hold-Alt / 1-click Peek all.
 
-import { ALL_AREAS_LABEL, hasNoArea } from './research-scope.js';
+import { hasNoArea } from './research-scope.js';
 import { extractNodeTags, normalizeClientTag } from './tags-ui.js';
+import { allResearch } from './common-words.js';
 
 export const FOCUS_HOP_OPTIONS = Object.freeze([0, 1, 2, 3]);
 
@@ -170,7 +171,7 @@ function fillAreaSelect(doc, sel, topics, active) {
   for (const t of topics) if (t) areas.set(t.id || t, t.label || t.id || t);
   if (active && !areas.has(active)) areas.set(active, active);
   const sorted = [...areas].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-  for (const [value, label] of [['', ALL_AREAS_LABEL], ...sorted]) {
+  for (const [value, label] of [['', allResearch()], ...sorted]) {
     const opt = mk(doc, 'option', '', label);
     opt.value = value;
     sel.appendChild(opt);

@@ -6,9 +6,30 @@ import { dateOf } from './field-values.js';
 import { inWords, rawOf } from './note-fields-data.js';
 import { extractNodeTags } from './tags-ui.js';
 import { region } from './region.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('noteGroups', {
+  tags: 'Tags',
+  monthYear: 'Month and year',
+  all: 'All of it',
+  under: '{from} to under {to}',
+  doesNotFit: 'Does not fit {name}',
+  checked: 'Checked',
+  notChecked: 'Not checked',
+  yes: 'Yes',
+  no: 'No',
+  noTags: 'No tags',
+  without: 'No {name}',
+});
 
 /** Tags are not a field, but a note can be grouped by them. An item with two tags is in both groups. */
-export const TAGS = Object.freeze({ id: 'tags', name: 'Tags', kind: 'tags' });
+export const TAGS = Object.freeze({
+  id: 'tags',
+  kind: 'tags',
+  get name() {
+    return words('tags');
+  },
+});
 /** The layouts that can show headings between their items. */
 export const GROUPED_LAYOUTS = Object.freeze([
   'table',
@@ -24,8 +45,8 @@ const MOST_VALUES = 8;
 const BANDS = 5;
 
 export const partsFor = (field) => {
-  if (field.kind === 'date') return [[null, 'Month and year'], ...PARTS.date];
-  return field.kind === 'text' ? [[null, 'All of it'], ...PARTS.text] : [];
+  if (field.kind === 'date') return [[null, words('monthYear')], ...PARTS.date];
+  return field.kind === 'text' ? [[null, words('all')], ...PARTS.text] : [];
 };
 
 /** A round step that makes about five bands of a range: 1, 2 or 5 with noughts. */
@@ -46,7 +67,11 @@ function numberGroups(field, part, nodes) {
   const step = stepFor(Number(sorted.at(-1)) - Number(sorted[0]));
   return (value) => {
     const from = Math.floor(Number(value) / step) * step;
-    return { key: String(from), name: `${say(String(from))} to under ${say(String(from + step))}`, at: from };
+    return {
+      key: String(from),
+      name: words('under', { from: say(String(from)), to: say(String(from + step)) }),
+      at: from,
+    };
   };
 }
 
@@ -60,11 +85,12 @@ function placer(field, part, nodes) {
   return (node) => {
     const { rank, value } = keyFor(node, field, part);
     if (rank === 2) return [];
-    if (rank === 1) return [{ key: 'misfit', name: `Does not fit ${field.name}`, at: null }];
+    if (rank === 1) return [{ key: 'misfit', name: words('doesNotFit', { name: field.name }), at: null }];
     if (byNumber) return [byNumber(value)];
-    if (field === CHECKED) return [{ key: String(value), name: value === 0 ? 'Checked' : 'Not checked', at: value }];
+    if (field === CHECKED)
+      return [{ key: String(value), name: value === 0 ? words('checked') : words('notChecked'), at: value }];
     if (field.kind === 'yesno')
-      return [{ key: String(value), name: value === 0 ? 'Yes' : 'No', at: value, value: value === 0 }];
+      return [{ key: String(value), name: value === 0 ? words('yes') : words('no'), at: value, value: value === 0 }];
     if (field.kind === 'choice') {
       const { id, name } = field.choices[value];
       return [{ key: id, name, at: value, value: id }];
@@ -85,7 +111,7 @@ function placer(field, part, nodes) {
 function everyPlace(field) {
   if (field.kind === 'choice') return field.choices.map(({ id, name }, at) => ({ key: id, name, at, value: id }));
   if (field.kind !== 'yesno' || field === CHECKED) return [];
-  return [true, false].map((value, at) => ({ key: String(at), name: value ? 'Yes' : 'No', at, value }));
+  return [true, false].map((value, at) => ({ key: String(at), name: value ? words('yes') : words('no'), at, value }));
 }
 
 const compare = (a, b) => (typeof a === 'string' ? region().compare(a, b) : a - b);
@@ -114,6 +140,10 @@ export function groupsOf({ field, part }, nodes, { isDown = false, hasEmpty = fa
     return isDown ? compare(b.at, a.at) : compare(a.at, b.at);
   });
   if (none.length > 0 || (hasEmpty && field !== CHECKED))
-    groups.push({ key: '', name: field === TAGS ? 'No tags' : `No ${field.name}`, nodes: none });
+    groups.push({
+      key: '',
+      name: field === TAGS ? words('noTags') : words('without', { name: field.name }),
+      nodes: none,
+    });
   return groups.map(({ at: _at, ...group }) => group);
 }

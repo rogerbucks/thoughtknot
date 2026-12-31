@@ -1,12 +1,26 @@
 // Pure zoom/fit math, capability checks, roving-tabindex fallback, and Key (i) popover builder.
+import { wordsFor } from './words.js';
 
-export const DEFAULT_NAV_HINTS = Object.freeze([
-  'Drag or scroll to pan',
-  '⌘/Ctrl + scroll to zoom',
-  'Click % to reset 100%',
-  'Fit frames content in view',
-  '⤢ Full screen · Esc to exit',
-]);
+const say = wordsFor('containerNavBarCore', {
+  dragScrollPan: 'Drag or scroll to pan',
+  ctrlScrollZoom: '⌘/Ctrl + scroll to zoom',
+  clickReset: 'Click % to reset 100%',
+  fitFramesContent: 'Fit frames content in view',
+  fullScreenEsc: '⤢ Full screen · Esc to exit',
+  keyNavigationHelp: '{label} key and navigation help',
+  labelKey: '{label} Key',
+  closeKey: 'Close key',
+  key: 'Key',
+  navigate: 'Navigate',
+});
+
+export const defaultNavHints = () => [
+  say('dragScrollPan'),
+  say('ctrlScrollZoom'),
+  say('clickReset'),
+  say('fitFramesContent'),
+  say('fullScreenEsc'),
+];
 
 export function clampZoom(k, min = 0.25, max = 3) {
   const n = Number(k);
@@ -119,13 +133,13 @@ export function buildKeyPopover(doc, { popId, label, metaText, legend, hints, on
   pop.id = popId;
   pop.setAttribute('popover', 'auto');
   pop.setAttribute('role', 'region');
-  pop.setAttribute('aria-label', `${label} key and navigation help`);
+  pop.setAttribute('aria-label', say('keyNavigationHelp', { label }));
   const head = mk(doc, 'div', 'tk-cnav-pop-head');
-  head.appendChild(mk(doc, 'span', 'tk-cnav-pop-title', `${label} Key`));
+  head.appendChild(mk(doc, 'span', 'tk-cnav-pop-title', say('labelKey', { label })));
   if (metaText) head.appendChild(mk(doc, 'span', 'tk-cnav-pop-meta', metaText));
   const closeBtn = mk(doc, 'button', 'tk-cnav-pop-close', '✕');
   closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', 'Close key');
+  closeBtn.setAttribute('aria-label', say('closeKey'));
   closeBtn.onclick = (e) => {
     e.stopPropagation();
     onClose();
@@ -135,7 +149,7 @@ export function buildKeyPopover(doc, { popId, label, metaText, legend, hints, on
 
   if (Array.isArray(legend) && legend.length > 0) {
     const sec = mk(doc, 'div', 'tk-cnav-pop-section');
-    sec.appendChild(mk(doc, 'div', 'tk-cnav-pop-label', 'Key'));
+    sec.appendChild(mk(doc, 'div', 'tk-cnav-pop-label', say('key')));
     const ul = mk(doc, 'ul', 'tk-cnav-legend-list');
     for (const item of legend) {
       const li = mk(doc, 'li', 'tk-cnav-legend-item');
@@ -158,9 +172,9 @@ export function buildKeyPopover(doc, { popId, label, metaText, legend, hints, on
     pop.appendChild(sec);
   }
 
-  const hintList = Array.isArray(hints) && hints.length > 0 ? hints : DEFAULT_NAV_HINTS;
+  const hintList = Array.isArray(hints) && hints.length > 0 ? hints : defaultNavHints();
   const hSec = mk(doc, 'div', 'tk-cnav-pop-section');
-  hSec.appendChild(mk(doc, 'div', 'tk-cnav-pop-label', 'Navigate'));
+  hSec.appendChild(mk(doc, 'div', 'tk-cnav-pop-label', say('navigate')));
   const hUl = mk(doc, 'ul', 'tk-cnav-hints-list');
   for (const h of hintList) hUl.appendChild(mk(doc, 'li', '', h));
   hSec.appendChild(hUl);
