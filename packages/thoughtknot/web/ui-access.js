@@ -135,7 +135,7 @@
     const on = prefs.access === true;
     toggle('data-tk-access', on);
     watchButtons(on);
-    if ((on || prefs.accessOffered) && offer) closeOffer();
+    if (offer && (prefs.access !== undefined || prefs.accessOffered)) closeOffer();
   }
 
   function readSaved() {
@@ -145,6 +145,12 @@
     } catch {
       return {};
     }
+  }
+
+  /** The choices to show now. Where the browser keeps nothing, only the page still has them. */
+  function current() {
+    const live = window.__TK_UI_PREFS__;
+    return live?.isKeptHere?.() === false ? live.getPrefs() : readSaved();
   }
 
   function closeOffer() {
@@ -265,12 +271,12 @@
   window.__TK_ACCESS__ = { apply, keeper, settingsCards, deviceScale };
   apply(readSaved());
   const ready = () => {
-    apply(readSaved());
+    apply(current());
     maybeOffer();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(ready));
   else setTimeout(ready);
   window.matchMedia?.('(prefers-contrast: more)').addEventListener?.('change', maybeOffer);
   // The text size on the device can change while the app is open.
-  document.addEventListener('visibilitychange', () => document.hidden || apply(readSaved()));
+  document.addEventListener('visibilitychange', () => document.hidden || apply(current()));
 })();

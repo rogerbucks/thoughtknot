@@ -7,6 +7,7 @@ const AT = '/api/core/research/look';
 export function createKeptLook({ api, prefs }) {
   let loading = null;
   let isLoaded = false;
+  let hasFailed = false;
   /** What the vault has, as text, and what the window started with. */
   let kept = '';
   let start = null;
@@ -42,6 +43,7 @@ export function createKeptLook({ api, prefs }) {
       prefs().keptInVault(true);
       if (mine.length) await send();
     } catch {
+      hasFailed = true;
       prefs().keptInVault(false);
     } finally {
       loading = null;
@@ -52,16 +54,19 @@ export function createKeptLook({ api, prefs }) {
   const watch = () => {
     if (start || !prefs()) return;
     start = prefs().getPrefs();
-    prefs().subscribe(() => isLoaded && void send());
+    prefs().subscribe(() => {
+      if (isLoaded) void send();
+      else if (hasFailed) void load();
+    });
   };
+
+  /** Once the vault answers. Safe to call again: after a failure it tries once more, and so does the next change. */
+  function load() {
+    watch();
+    if (isLoaded || prefs()?.isKeptHere?.() !== false) return Promise.resolve();
+    loading ??= read();
+    return loading;
+  }
   watch();
-  return {
-    /** Once the vault answers. Safe to call again: after a failure it tries once more. */
-    load: () => {
-      watch();
-      if (isLoaded || prefs()?.isKeptHere?.() !== false) return Promise.resolve();
-      loading ??= read();
-      return loading;
-    },
-  };
+  return { load };
 }

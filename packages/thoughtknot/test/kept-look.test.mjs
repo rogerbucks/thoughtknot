@@ -35,29 +35,43 @@ const serve =
 
 /** A window with the real display choices. Without `storage` it may keep nothing. */
 function openWindow(api, storage = null, file = 'mm-chrome.js') {
-  const root = { style: { setProperty() {} }, setAttribute() {}, removeAttribute() {}, append() {}, appendChild() {} };
+  const [style, marks, heard] = [new Map(), new Set(), []];
+  const root = {
+    style: { setProperty: (name, value) => style.set(name, value) },
+    setAttribute: (name) => marks.add(name),
+    removeAttribute: (name) => marks.delete(name),
+    append() {},
+    appendChild() {},
+  };
   const said = { hidden: true };
+  const body = { offer: null, prepend: (el) => (body.offer = el) };
   const document = {
     documentElement: root,
     readyState: 'loading',
-    createElement: () => ({ style: {}, setAttribute() {}, remove() {} }),
+    body,
+    createElement: () => {
+      const el = { style: {}, setAttribute() {}, append() {}, remove: () => el === body.offer && (body.offer = null) };
+      return el;
+    },
     getElementById: () => null,
     querySelectorAll: (q) => (q === '.tk-look-lost' ? [said] : []),
-    addEventListener() {},
+    addEventListener: (name, run) => heard.push([name, run]),
   };
   const window = {
     ...PAGE_WORDS,
     addEventListener() {},
+    matchMedia: (query) => ({ matches: query.includes('contrast'), addEventListener() {} }),
     get localStorage() {
       if (!storage) throw new Error('SecurityError');
       return storage;
     },
   };
-  const context = vm.createContext({ window, document, console, MutationObserver, setTimeout() {} });
+  const context = vm.createContext({ window, document, console, MutationObserver, setTimeout: (run) => run() });
   for (const one of ['ui-access.js', file]) vm.runInContext(read(one), context);
   context.__TK_SETTINGS_DIALOG__?.getUiPrefs();
   const prefs = window.__TK_UI_PREFS__;
-  return { prefs, said, look: createKeptLook({ api, prefs: () => prefs }) };
+  const fire = (name) => heard.forEach(([one, run]) => one === name && run({}));
+  return { prefs, said, style, marks, fire, body, look: createKeptLook({ api, prefs: () => prefs }) };
 }
 
 class MutationObserver {
@@ -128,6 +142,7 @@ test('when the vault does not answer, the window knows that nothing is kept, and
   await page.look.load();
   assert.deepEqual([page.prefs.isKept(), page.prefs.isSettled(), page.said.hidden], [false, true, false]);
   page.prefs.setPref('corners', 'round');
+  await settled();
   net.isDown = false;
   await page.look.load();
   assert.deepEqual([page.prefs.isKept(), page.said.hidden], [true, true]);
@@ -141,6 +156,48 @@ test('when the vault does not answer, the window knows that nothing is kept, and
   await settled();
   assert.equal(page.prefs.isKept(), true);
   assert.equal((await serve(vault)(AT)).look.corners, 'square');
+});
+
+test('hiding the window and showing it again leaves the look as the user chose it', async (t) => {
+  const vault = makeVault(t);
+  await serve(vault)(AT, { method: 'POST', body: { look: { textSize: 1.5, access: true, corners: 'round' } } });
+  const page = openWindow(serve(vault));
+  await page.look.load();
+  const seen = () => [
+    page.style.get('--tk-text-scale'),
+    page.style.get('--tk-corner'),
+    page.marks.has('data-tk-access'),
+  ];
+  assert.deepEqual(seen(), ['1.5', '1', true]);
+  page.fire('visibilitychange');
+  assert.deepEqual(seen(), ['1.5', '1', true]);
+});
+
+test('the offer of more contrast goes away for someone who already chose', async (t) => {
+  const vault = makeVault(t);
+  await serve(vault)(AT, { method: 'POST', body: { look: { access: false } } });
+  const page = openWindow(serve(vault));
+  page.fire('DOMContentLoaded');
+  assert.ok(page.body.offer, 'it is shown while nothing is known');
+  await page.look.load();
+  assert.equal(page.body.offer, null);
+});
+
+test('a change after a failed start is kept without waiting for anything else', async (t) => {
+  const vault = makeVault(t);
+  const net = { isDown: true };
+  const page = openWindow(serve(vault, net));
+  await page.look.load();
+  net.isDown = false;
+  page.prefs.setPref('corners', 'round');
+  await settled();
+  assert.equal(page.prefs.isKept(), true);
+  assert.equal((await serve(vault)(AT)).look.corners, 'round');
+});
+
+test('both pages ask for the look, and the welcome waits for it', () => {
+  for (const file of ['app.js', 'mcp-app.js']) assert.match(read(file), /keeping\?\.look\.load\(\)/, file);
+  assert.match(read('app-shell-actions.js'), /isSettled\?\.\(\) === false\) return void setTimeout\(offer/);
 });
 
 test('a window with storage asks the vault for nothing', async (t) => {
