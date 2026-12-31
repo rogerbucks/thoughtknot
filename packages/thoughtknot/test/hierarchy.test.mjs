@@ -33,12 +33,13 @@ async function openTree(t, { layout = 'hierarchy' } = {}) {
   fx.order = () =>
     fx.repo.listPlacements?.({ parent_id: 'firm' })?.map((p) => p.child_id) ??
     fx.db.db.prepare("SELECT child_id FROM placements WHERE parent_id = 'firm' ORDER BY order_idx").all().map((p) => p.child_id); // prettier-ignore
-  fx.drag = async (id, to, { at = 0.5 } = {}) => {
+  fx.drag = async (id, to, { at = 0.5, hold = 0 } = {}) => {
     if (to.getBoundingClientRect) to.getBoundingClientRect = () => ({ left: 0, right: 200, width: 200, top: 0, bottom: 100, height: 100 }); // prettier-ignore
     const by = { clientX: 50, clientY: at * 100 };
     await fx.point('pointerdown', fx.item(id), { clientX: 0, clientY: 200 });
     await fx.point('pointermove', to, { clientX: 50, clientY: 180 });
     await fx.point('pointermove', to, by);
+    if (hold) await rest(hold);
     const label = fx.all().find((el) => el.className === 'tk-drag-say')?._text;
     await fx.point('pointerup', to, by);
     await rest(80);
@@ -195,4 +196,34 @@ test('what an area lists without a place has its links, and can be moved and ord
   await fx.press('item-tree-earlier');
   await rest(80);
   assert.ok(lines().indexOf('elm') < was.indexOf('elm'), `${was} became ${lines()}`);
+});
+
+test('holding over an item does what letting go at once does, and never takes it out of the note', async (t) => {
+  const fx = await openTree(t);
+  assert.equal(await fx.drag('eve', fx.item('dee'), { hold: 450 }), 'Put under dee');
+  assert.deepEqual(fx.tree(), [['ana', ['ben', ['cy', [['dee', ['eve']]]]]]]);
+  assert.match(await fx.drag('cy', fx.item('dee'), { hold: 450 }), /under itself/);
+  assert.equal(fx.order().length, 5);
+});
+
+test('Earlier goes past the one that shows before it, not one that a filter leaves out', async (t) => {
+  const fx = await openTree(t);
+  for (const id of ['ben', 'cy', 'dee', 'eve']) {
+    await fx.select(id);
+    await fx.press('item-more');
+    if (fx.byKey('item-tree-top')) await fx.press('item-tree-top');
+    await rest(80);
+  }
+  const rules = [{ field: 'name', part: null, op: 'hasnot', value: 'dee' }];
+  await fx.api(`/api/core/research/view-overrides/${fx.ws.inner().local.noteOptions[0].id}`, {
+    method: 'PATCH',
+    body: { expected_rev: fx.ws.inner().local.noteOptions[0].rev, patch: { deltas_json: { ...JSON.parse(fx.ws.inner().local.noteOptions[0].deltas_json), filter: { any: false, rules } } } }, // prettier-ignore
+  });
+  await fx.ws.load();
+  assert.deepEqual(fx.tree(), ['ana', 'ben', 'cy', 'eve']);
+  await fx.select('eve');
+  await fx.press('item-more');
+  await fx.press('item-tree-earlier');
+  await rest(80);
+  assert.deepEqual(fx.tree(), ['ana', 'ben', 'eve', 'cy']);
 });

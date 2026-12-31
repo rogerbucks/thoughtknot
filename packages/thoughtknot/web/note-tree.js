@@ -189,10 +189,14 @@ async function putUnder(ctx, from, nodes, { above, after, before }, what) {
   showUndoToast({ doc, hostEl, message: say('done', { what }), onUndo: undoThis(ctx), durationMs: SHOWN_MS });
 }
 
+/** Whether the pointer is in the hierarchy that these are in. A hold does nothing else there than letting go at once. */
+export const isInTree = (what, under) =>
+  Boolean(what.from) && under?.closest?.('.tk-tree')?.closest('[data-node-id]')?.dataset.nodeId === what.from;
+
 /** The hierarchy under the pointer: an item to go under, one to go beside, or free space for the top. */
 export function treeUnder(ctx, what, under, { x, y }) {
-  const tree = under?.closest('.tk-tree');
-  if (!tree || tree.closest('[data-node-id]')?.dataset.nodeId !== what.from) return null;
+  if (!isInTree(what, under)) return null;
+  const tree = under.closest('.tk-tree');
   const ids = what.nodes.map((n) => n.id);
   const { up } = treeOf(ctx, what.from);
   const item = under.closest('.tk-mini') ?? under.closest('.tk-tree-line')?.querySelector('.tk-mini');
@@ -279,7 +283,8 @@ export function treeRows(ctx, body, { el, node, from, run, create }) {
     row('beside', say('addBeside'), add(up.get(node.id) ?? null));
   }
   // What a drop beside another one does.
-  const beside = idsIn(ctx, from).filter((id) => (up.get(id) ?? null) === (up.get(node.id) ?? null));
+  // Not one that a filter leaves out, because then nothing would seem to happen.
+  const beside = (local.treeItems.get(from) ?? []).filter((id) => (up.get(id) ?? null) === (up.get(node.id) ?? null));
   const at = beside.indexOf(node.id);
   const step = (key, by, way) => {
     const next = ctx.local.nodes.find((n) => n.id === by);
