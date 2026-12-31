@@ -331,3 +331,17 @@ test('on dates the way a note inside runs can be chosen, and nothing is left of 
   await ws.load();
   assert.deepEqual([tl().data, sounds], [null, null]);
 });
+
+test('an item that was moved out of the note inside is no longer changed by its timeline', async (t) => {
+  const fx = await start(t);
+  await fx.press('tl-open');
+  fx.tl().jump(200);
+  assert.ok(fx.look('peas'));
+  const { placements } = await fx.api(`${HERE}/placements?parent_id=beds`);
+  const { id, rev } = placements.find((p) => p.child_id === 'peas');
+  await fx.api(`${HERE}/placements/${id}`, { method: 'DELETE', body: { expected_rev: rev } });
+  await post(fx, 'placements', { parent_id: 'garden', child_id: 'peas', order_idx: 95 });
+  await fx.ws.load();
+  fx.tl().jump(200);
+  assert.equal(fx.look('peas'), undefined);
+});

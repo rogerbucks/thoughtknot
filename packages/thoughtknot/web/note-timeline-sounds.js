@@ -4,7 +4,7 @@
 import { fileUrl } from './note-files.js';
 import { isAway } from './note-show-keys.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { newId, withSound, withoutSound } from './note-timeline-data.js';
+import { lengthOf, newId, withSound, withoutSound } from './note-timeline-data.js';
 import { clock } from './note-timeline-fx.js';
 import { createSounds, heardFor } from './note-timeline-sound.js';
 import { addFiles, lasts, lengthOfFile, placeOf, recordVoice } from './note-timeline-sound-add.js';
@@ -47,6 +47,8 @@ const say = wordsFor('timeline-sounds', {
 });
 const STEP = 500;
 const LOOK_MS = 250;
+/** How often the sounds of a note inside that repeats are played at most. */
+const MOST_TIMES = 500;
 
 const nodeOf = ({ local }, id) => local.nodes.find((n) => n.id === id);
 
@@ -274,12 +276,20 @@ function drawSounds(ctx, tl) {
   }
 }
 
-/** What is heard: the sounds of the timeline itself, or without any those of the first note inside that keeps in step. */
+/** What is heard: the sounds of the timeline itself, or without any those of the first note inside that runs along. */
 export function heardIn(data) {
   if (!data) return [];
   if (data.sounds.length > 0) return data.sounds;
-  const one = data.inner?.find(({ how, data: its }) => how === 'follow' && its.sounds.length > 0);
-  return one ? one.data.sounds.map((sound) => ({ ...sound, at: sound.at + one.at })) : [];
+  const one = data.inner?.find(({ how, data: its }) => ['follow', 'loop'].includes(how) && its.sounds.length > 0);
+  if (!one) return [];
+  const times = one.how === 'loop' ? Math.max(1, Math.ceil((lengthOf(data) - one.at) / one.long)) : 1;
+  // Each time round has an id of its own, and one element plays them all.
+  return Array.from({ length: Math.min(times, MOST_TIMES) }, (_, i) =>
+    one.data.sounds.map((sound) => {
+      const at = sound.at + one.at + i * (one.long ?? 0);
+      return i === 0 ? { ...sound, at } : { ...sound, at, id: `${sound.id}#${i}`, of: sound.id };
+    }),
+  ).flat();
 }
 
 /** Plays the sounds of one timeline: that of the open note, or of a note inside it. */
@@ -288,7 +298,7 @@ export function soundsFor(ctx, { player, halt, isOnClicks, onQuiet = () => {} })
   let words = null;
   const kept = new Map();
   /** A video plays where it is in the note, and a sound from an element of its own. */
-  function elementOf({ id, nodeId }) {
+  function elementOf({ id: own, of: id = own, nodeId }) {
     const node = nodeOf(ctx, nodeId);
     const url = node && fileUrl(ctx, node);
     if (!url) return null;
@@ -349,7 +359,7 @@ export function soundsFor(ctx, { player, halt, isOnClicks, onQuiet = () => {} })
     show(data) {
       const all = heardIn(data);
       for (const [id, { el }] of kept) {
-        if (all.some((one) => one.id === id)) continue;
+        if (all.some((one) => (one.of ?? one.id) === id)) continue;
         kept.delete(id);
         el.pause();
         el.removeAttribute('src');

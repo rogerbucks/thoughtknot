@@ -119,7 +119,6 @@ export const WORDS_TO_MOVE = [
   'note-timeline-ink.js',
   'note-timeline-inner.js',
   'note-timeline-paint.js',
-  'note-timeline-press.js',
   'note-timeline-rows.js',
   'note-timeline-settings.js',
   'note-timeline-sounds.js',
