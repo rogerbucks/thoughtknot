@@ -26,7 +26,7 @@ const say = wordsFor('slashActions', {
   isNow: '"{name}" is now {state}.',
   noEarlier: '"{name}" has no earlier version.',
   wentBack: '"{name}" is back to the version before.',
-  openFirst: 'Open an area or a note first.',
+  openFirst: 'Open a topic or a note first.',
   kept: 'A copy of this note as it is now has been kept.',
 });
 

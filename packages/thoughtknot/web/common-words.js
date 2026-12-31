@@ -5,6 +5,7 @@ const say = wordsFor('common', {
   untitled: 'Untitled',
   items: { one: '{count} item', other: '{count} items' },
   allResearch: 'All research',
+  allNotes: 'All notes',
   general: 'General',
   quoted: '"{name}"',
 });
@@ -42,7 +43,7 @@ export const untitled = () => say('untitled');
 /** Such as "3 items". */
 export const itemCount = (count) => say('items', { count });
 /** Every topic together. Roger chose Topic as the word for what screens still call an area (31 Dec 2026). */
-export const allResearch = () => say('allResearch');
+export const allResearch = () => say(globalThis.__TK_SPACE__?.isPrivateOnly?.() ? 'allNotes' : 'allResearch');
 /** The topic that is there from the start. */
 export const generalTopic = () => say('general');
 
@@ -64,6 +65,7 @@ export const newTitle = (kind) =>
     ? sayNew(kind)
     : sayNew('other', { kind: kind.charAt(0).toUpperCase() + kind.slice(1) });
 
-/** Whether the app gave this title, in English or in the language of now, so that the first words can take its place. */
+/** Whether the app gave this title, in any language, because it is stored in the one it was made in, so that the first words can take its place. */
 export const isGivenTitle = (title) =>
-  ['', 'Untitled', 'New Note', 'New Text', untitled(), newTitle('note'), newTitle('text')].includes(title);
+  ['', untitled(), newTitle('note'), newTitle('text')].includes(title) ||
+  [say.everywhere('untitled'), sayNew.everywhere('note'), sayNew.everywhere('text')].flat().includes(title);

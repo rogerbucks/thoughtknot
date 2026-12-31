@@ -206,13 +206,13 @@ test('Fix 4: Private Vault form uses novalidate and visible #vault-error alert f
 
 test('Fix 5: Successful loadZone updates status strip after sign-in', () => {
   const appJs = readWeb('app.js');
-  assert.match(appJs, /Connected to \$\{label\} vault/);
+  assert.match(appJs, /\$\{label\} notes ·/);
 });
 
-test('Fix 6: Private locked status message matches Initialise Private vs Unlock Private button label', () => {
+test('Fix 6: Private locked status message matches Set up Private vs Unlock Private button label', () => {
   const appJs = readWeb('app.js');
-  assert.match(appJs, /state\.privateStatus\.initialised\s*\?\s*'Unlock Private'\s*:\s*'Initialise Private'/);
-  assert.match(appJs, /Private vault is not initialised yet\. Use "\$\{actionLabel\}"/);
+  assert.match(appJs, /state\.privateStatus\.initialised\s*\?\s*'Unlock Private'\s*:\s*'Set up Private'/);
+  assert.match(appJs, /Private vault is not set up yet\. Use "\$\{actionLabel\}"/);
   assert.match(appJs, /Private vault is locked\. Use "\$\{actionLabel\}"/);
 });
 

@@ -9,6 +9,12 @@ import { buildLanguageJs } from '../src/mcp-stage2-bundle.mjs';
 import { REGION_CHOICES, cleanRegion, makeRegion, region, useRegion } from '../web/region.js';
 import { groupName, isGivenTitle, newTitle } from '../web/common-words.js';
 import { commandLabel, filterSlashCommands, parseSlashCommand } from '../web/slash-commands.js';
+
+import { parseFormula } from '../web/formula-parse.js';
+import { runSteps, toRaw } from '../web/formula-run.js';
+import { ROLES, THEMES, lookName } from '../web/note-theme-values.js';
+import { formulaTyped } from '../web/note-typed.js';
+import { totalOf } from '../web/note-totals.js';
 import { lessAction } from '../web/less-on-screen.js';
 import { addTranslation, shownLanguage, translationFaults, wordsFor } from '../web/words.js';
 
@@ -164,6 +170,66 @@ test('something new gets its name in the language of the user, and the app knows
   useRegion({}, { languages: ['en-XA'] });
   assert.match(newTitle('note'), /^\[Ñéw/);
   assert.ok(isGivenTitle(newTitle('note')) && isGivenTitle('New Note'));
+});
+
+test('a name that the app gave in another language is still known as one', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  addTranslation('nl', { 'newTitles.note': 'Nieuwe notitie' });
+  useRegion({ language: 'nl' });
+  assert.equal(newTitle('note'), 'Nieuwe notitie');
+  useRegion({ language: 'fr' });
+  assert.ok(isGivenTitle('Nieuwe notitie') && isGivenTitle('New Note') && !isGivenTitle('Boodschappen'));
+});
+
+test('what is wrong with a formula is said in the language of the user, and an answer that is kept is not', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const wrong = (work) => {
+    try {
+      return work();
+    } catch (err) {
+      return err.message ?? err.why;
+    }
+  };
+  const said = () => [
+    wrong(() => parseFormula('=SUM(')),
+    wrong(() => parseFormula('=1/0') && runSteps(parseFormula('=1/0'), {})),
+    wrong(() => toRaw({ name: 'Out', kind: 'number' }, 'words')),
+  ];
+  assert.match(said()[2], /^This works out to words, and Out holds numbers\.$/);
+  useRegion({}, { languages: ['en-XA'] });
+  for (const text of said()) assert.match(text, /^\[.*·\]$/);
+  assert.equal(toRaw({ name: 'Out', kind: 'text' }, true), 'Yes');
+});
+
+test('where a semicolon stands between values, a formula without one asks for it', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const missing = () => formulaTyped('=SUM(2 3)', []);
+  assert.throws(
+    missing,
+    /^FormulaError: A comma or a closing bracket is missing before 3\.$|A comma or a closing bracket/,
+  );
+  useRegion({}, { languages: ['de-DE'] });
+  assert.throws(missing, /A semicolon or a closing bracket is missing before/);
+});
+
+test('every theme, role and choice has a name', () => {
+  const keys = Object.values(ROLES).flatMap((role) =>
+    Object.values(role.sets ?? {}).flatMap(([what, choices]) => [what, ...choices.map(([, name]) => name)]),
+  );
+  assert.ok(keys.length > 30);
+  for (const key of [...Object.keys(THEMES), ...Object.keys(ROLES), ...keys]) assert.ok(lookName(key), key);
+});
+
+test('a count goes to an assistant as a plain number too, because its text is written the way of the user', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  useRegion({}, { languages: ['de-DE'] });
+  const field = { id: 'f', key: 'name', name: 'Name', kind: 'text', choices: [], settings: {} };
+  const rows = Array.from({ length: 1200 }, (_, i) => ({
+    id: `r${i}`,
+    role: 'note',
+    properties_json: { name: `n${i}` },
+  }));
+  assert.deepEqual(totalOf(field, 'count', rows), { text: '1.200', leftOut: 0, size: 1200 });
 });
 
 test('a slash command is typed the same in every language, and says what it does in the language of the user', (t) => {

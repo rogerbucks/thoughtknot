@@ -308,6 +308,28 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'column',
+    title: 'Rename a column',
+    also: 'rename column field table heading name change kind',
+    steps: [
+      'In a table, press the heading of the column.',
+      'Press Rename, type the new name and press Enter.',
+      'The name changes on every note that has this field. Name and Checked keep theirs.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'data-table',
+    title: 'Bring in a large table',
+    also: 'data spreadsheet excel csv file import paste rows columns numbers list note notes',
+    steps: [
+      'In a note, type / and choose New table. Paste the cells there, or press Choose a file.',
+      'Check what the app understood, and press Make the table.',
+      'Press a heading to sort, filter or add up. Press Undo if it is not right.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'text-table',
     title: 'Join cells in a table of text',
     also: 'merge merged cells split table rows columns words note notes',
@@ -495,9 +517,19 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'On your own computer, in an encrypted file.',
       'Private notes have a passphrase of their own, and never reach an assistant.',
-      'Make a backup in Settings, under Vault.',
+      'Make a backup in Settings, under Workspace and backup.',
     ],
     run: 'app.settings',
+  },
+  {
+    id: 'set-up-private',
+    title: 'Set up a locked vault',
+    also: 'private lock start new passphrase recovery key vault notes first',
+    steps: [
+      'Press Set up Private at the top.',
+      'Choose a passphrase, and type it twice.',
+      'Save the recovery key in your password manager. You see it only this once.',
+    ],
   },
   {
     id: 'forgot',

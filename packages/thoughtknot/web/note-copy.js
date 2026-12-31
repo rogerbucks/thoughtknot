@@ -20,6 +20,7 @@ const say = wordsFor('noteCopy', {
   folded: 'what is folded, minimised, in another tab or hidden by a filter',
   longWords: 'the end of long words in the boxes of a canvas',
   pageDrawings: 'drawings on the page as a whole, which are not on an item',
+  tableRows: 'the rows of a data table that are not in sight',
   soundVideo: 'sound and video',
   links: 'links that can be pressed, and words that can be copied',
   noPrint: 'This window can’t print. Open the note in the browser app, or save it as an image.',
@@ -55,6 +56,7 @@ function notOnPage(ctx, kind) {
     say('folded'),
     isMap && say('longWords'),
     ctx.ui.inkSvg?.children?.length > 0 && say('pageDrawings'),
+    has('.tk-dt') && say('tableRows'),
     has('video, audio, iframe') && say('soundVideo'),
     kind === 'picture' && say('links'),
   ].filter(Boolean);

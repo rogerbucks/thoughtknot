@@ -3,19 +3,68 @@
 // paste/drop/picker, inline Ink sketch, key-value data fields, tags), inline contextual note
 // rendering, and Tier 1/Tier 2 privacy enforcement with zero innerHTML.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('newNote', {
+    dashboard: 'Dashboard',
+    review: 'Review',
+    history: 'History',
+    general: 'General',
+    unattached: 'Unattached',
+    context: 'Context',
+    sketch: 'Sketch Note',
+    quick: 'Quick Note',
+    contextual: 'Contextual Notes',
+    addNote: '+ Note',
+    hidden: '🔒 Tier 1 hidden',
+    inkTitle: 'Inline Ink Sketch',
+    undo: '↩ Undo',
+    clear: 'Clear',
+    inkPad: 'Inline ink sketch pad',
+    kb: '{size} KB',
+    blocked: '(Tier 1 blocked)',
+    remove: 'Remove {name}',
+    attachment: 'attachment',
+    fieldName: 'Field name',
+    value: 'Value',
+    fieldValue: 'Field value',
+    removeField: 'Remove data field',
+    tooBig: {
+      one: '{count} file was not added. Only a picture up to {size} KB can be added here. Open ThoughtKnot itself to add other files.',
+      other:
+        '{count} files were not added. Only a picture up to {size} KB can be added here. Open ThoughtKnot itself to add other files.',
+    },
+    flagged: {
+      one: '{count} Tier 1 private file flagged and will be omitted from Tier 2 save.',
+      other: '{count} Tier 1 private files flagged and will be omitted from Tier 2 save.',
+    },
+    saving: 'Saving. You can close this box, and it goes on.',
+    addAgain: 'Add again before you save, because only words are kept: {files}',
+    savedWithout: {
+      one: 'Saved note (omitted {count} Tier 1 private attachment).',
+      other: 'Saved note (omitted {count} Tier 1 private attachments).',
+    },
+    notAllFiles: 'The note is saved, but not all of its files. {reasons}',
+    empty: 'Add note text, an attachment, a sketch, or a data field before saving.',
+    notSaved: 'Could not save note: {reason}',
+    stillHere: 'It is still in the New Note box, so you can try again.',
+    title: 'Title',
+    note: 'Note',
+    tags: 'Tags',
+    newNote: 'New Note',
+  });
+
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const MAX_INLINE_IMAGE_BYTES = 262144;
   function getLensLabels() {
     const reg = window.__TK_VIEW_REGISTRY__;
     if (reg && typeof reg.getLensLabels === 'function') return reg.getLensLabels();
-    return { dashboard: 'Dashboard', review: 'Review', history: 'History' };
+    return { dashboard: say('dashboard'), review: say('review'), history: say('history') };
   }
 
   function lensDisplayLabel(id) {
     const labels = getLensLabels();
     if (id && labels[id]) return labels[id];
     const s = String(id || '').trim();
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Dashboard';
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : say('dashboard');
   }
 
   function mk(doc, tag, cls, text) {
@@ -63,8 +112,8 @@
 
   function topicLabelFor(topicId, topics = []) {
     const found = (Array.isArray(topics) ? topics : []).find((t) => t && t.id === topicId);
-    if (found) return found.id === 'workspace-main' && !found.name ? 'General' : found.name || found.id;
-    return topicId === 'workspace-main' ? 'General' : topicId || 'General';
+    if (found) return found.id === 'workspace-main' && !found.name ? say('general') : found.name || found.id;
+    return topicId === 'workspace-main' ? say('general') : topicId || say('general');
   }
 
   function matchContainerId(topicId, containers = []) {
@@ -97,7 +146,7 @@
         targetId: null,
         targetLabel: null,
         containerId: null,
-        label: 'Unattached',
+        label: say('unattached'),
       };
     }
     if (override && override.mode === 'manual') {
@@ -147,8 +196,8 @@
   }
 
   function formatContextChipLabel(ctx) {
-    if (!ctx || ctx.mode === 'detached') return '📍 Unattached';
-    return `📍 ${shortLabel(ctx.label || ctx.topic || ctx.lens || 'Context', 34)}`;
+    if (!ctx || ctx.mode === 'detached') return `📍 ${say('unattached')}`;
+    return `📍 ${shortLabel(ctx.label || ctx.topic || ctx.lens || say('context'), 34)}`;
   }
 
   function parseTagsInput(raw) {
@@ -280,7 +329,7 @@
       cleanTitle ||
       shortLabel(cleanBody, 48) ||
       shortLabel(files[0]?.name, 48) ||
-      (cleanStrokes.length > 0 ? 'Sketch Note' : 'Quick Note');
+      say(cleanStrokes.length > 0 ? 'sketch' : 'quick');
     const nowIso = new Date().toISOString();
     const hasContent = Boolean(
       cleanTitle ||
@@ -367,7 +416,7 @@
   function renderInlineNotesSection({
     doc = globalThis.document,
     notes = [],
-    title = 'Contextual Notes',
+    title = say('contextual'),
     emptyText = '',
     activeZone = 'research',
     compact = false,
@@ -378,7 +427,7 @@
     const head = mk(doc, 'div', 'tk-inline-notes-head');
     head.appendChild(mk(doc, 'span', 'tk-inline-notes-title', `✎ ${title} (${notes.length})`));
     if (typeof onAddNote === 'function') {
-      const addBtn = mk(doc, 'button', 'mm-icon-btn', '+ Note');
+      const addBtn = mk(doc, 'button', 'mm-icon-btn', say('addNote'));
       addBtn.type = 'button';
       addBtn.onclick = () => onAddNote();
       head.appendChild(addBtn);
@@ -405,7 +454,7 @@
       if (attachCnt > 0) meta.appendChild(mk(doc, 'span', 'mm-badge', `📎 ${attachCnt}`));
       if (inkCnt > 0) meta.appendChild(mk(doc, 'span', 'mm-badge', `✒ ${inkCnt}`));
       if (fieldCnt > 0) meta.appendChild(mk(doc, 'span', 'mm-badge', `{} ${fieldCnt}`));
-      if (blocked > 0) meta.appendChild(mk(doc, 'span', 'mm-badge warn', '🔒 Tier 1 hidden'));
+      if (blocked > 0) meta.appendChild(mk(doc, 'span', 'mm-badge warn', say('hidden')));
       for (const tg of Array.isArray(n.tags) ? n.tags.slice(0, 3) : [])
         meta.appendChild(mk(doc, 'span', 'mm-badge brand', `#${tg}`));
       if (meta.children.length > 0) card.appendChild(meta);
@@ -482,17 +531,17 @@
     const wrap = mk(doc, 'div', 'tk-note-ink-wrap');
     wrap.hidden = true;
     const bar = mk(doc, 'div', 'tk-note-ink-bar');
-    bar.appendChild(mk(doc, 'span', 'mm-sub', 'Inline Ink Sketch'));
-    const undoBtn = mk(doc, 'button', 'mm-icon-btn', '↩ Undo');
+    bar.appendChild(mk(doc, 'span', 'mm-sub', say('inkTitle')));
+    const undoBtn = mk(doc, 'button', 'mm-icon-btn', say('undo'));
     undoBtn.type = 'button';
-    const clearBtn = mk(doc, 'button', 'mm-icon-btn', 'Clear');
+    const clearBtn = mk(doc, 'button', 'mm-icon-btn', say('clear'));
     clearBtn.type = 'button';
     bar.append(undoBtn, clearBtn);
 
     const svg = doc.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'tk-note-ink-pad');
     svg.setAttribute('viewBox', '0 0 360 110');
-    svg.setAttribute('aria-label', 'Inline ink sketch pad');
+    svg.setAttribute('aria-label', say('inkPad'));
     let activePts = null;
 
     const redraw = () => {
@@ -675,7 +724,7 @@
           els.ctxTopicSel.appendChild(o);
         }
         if (els.ctxTopicSel.children.length === 0) {
-          const o = mk(doc, 'option', '', 'General');
+          const o = mk(doc, 'option', '', say('general'));
           o.value = 'workspace-main';
           els.ctxTopicSel.appendChild(o);
         }
@@ -700,15 +749,15 @@
       state.attachments.forEach((att, idx) => {
         const blocked = isMediaBlockPrivacyBlocked(att, { activeZone });
         const chip = mk(doc, 'span', `mm-badge${blocked ? ' warn' : ''}`);
-        const sizeKb = att.size ? ` · ${Math.max(1, Math.round(att.size / 1024))} KB` : '';
+        const sizeKb = att.size ? ` · ${say('kb', { size: Math.max(1, Math.round(att.size / 1024)) })}` : '';
         chip.appendChild(
           doc.createTextNode(
-            `${blocked ? '🔒 ' : '📎 '}${shortLabel(att.filename || att.name, 26)}${sizeKb}${blocked ? ' (Tier 1 blocked)' : ''} `,
+            `${blocked ? '🔒 ' : '📎 '}${shortLabel(att.filename || att.name, 26)}${sizeKb}${blocked ? ` ${say('blocked')}` : ''} `,
           ),
         );
         const rm = mk(doc, 'button', 'tk-fn-chip-rm', '×');
         rm.type = 'button';
-        rm.setAttribute('aria-label', `Remove ${att.filename || 'attachment'}`);
+        rm.setAttribute('aria-label', say('remove', { name: att.filename || say('attachment') }));
         rm.onclick = () => {
           state.attachments.splice(idx, 1);
           renderAttachments();
@@ -727,25 +776,25 @@
         const line = mk(doc, 'div', 'tk-fn-field-row');
         const kInp = mk(doc, 'input');
         kInp.type = 'text';
-        kInp.placeholder = 'Field name';
+        kInp.placeholder = say('fieldName');
         kInp.value = row.key;
-        kInp.setAttribute('aria-label', 'Field name');
+        kInp.setAttribute('aria-label', say('fieldName'));
         kInp.oninput = () => {
           row.key = kInp.value;
           form?.typed();
         };
         const vInp = mk(doc, 'input');
         vInp.type = 'text';
-        vInp.placeholder = 'Value';
+        vInp.placeholder = say('value');
         vInp.value = row.value;
-        vInp.setAttribute('aria-label', 'Field value');
+        vInp.setAttribute('aria-label', say('fieldValue'));
         vInp.oninput = () => {
           row.value = vInp.value;
           form?.typed();
         };
         const rm = mk(doc, 'button', 'mm-icon-btn', '×');
         rm.type = 'button';
-        rm.setAttribute('aria-label', 'Remove data field');
+        rm.setAttribute('aria-label', say('removeField'));
         rm.onclick = () => {
           state.fields.splice(idx, 1);
           renderFields();
@@ -794,14 +843,11 @@
       renderAttachments();
       form?.typed();
       if (oversized > 0) {
-        setFeedback(
-          `${oversized === 1 ? 'One file was' : `${oversized} files were`} not added. Only a picture up to 256 KB can be added here. Open ThoughtKnot itself to add other files.`,
-          true,
-        );
+        setFeedback(say('tooBig', { count: oversized, size: MAX_INLINE_IMAGE_BYTES / 1024 }), true);
       } else if (refused.length > 0) {
         setFeedback(refused.join(' '), true);
       } else if (blocked > 0) {
-        setFeedback(`${blocked} Tier 1 private file(s) flagged and will be omitted from Tier 2 save.`, true);
+        setFeedback(say('flagged', { count: blocked }), true);
       }
     };
 
@@ -842,7 +888,7 @@
       ];
       for (const one of typed) if (one) one.disabled = isOn;
       for (const one of [els.attachList, els.fieldsList, els.inkSlot, els.ctxEditor]) if (one) one.inert = isOn;
-      if (isOn) setFeedback('Saving. You can close this box, and it goes on.');
+      if (isOn) setFeedback(say('saving'));
     };
 
     const readPayload = () =>
@@ -858,10 +904,7 @@
         activeZone: getActiveZone(),
       });
 
-    const aboutMissing = () =>
-      state.missing.length > 0
-        ? `Add again before you save, because only words are kept: ${state.missing.join(', ')}`
-        : '';
+    const aboutMissing = () => (state.missing.length > 0 ? say('addAgain', { files: state.missing.join(', ') }) : '');
 
     const send = async () => {
       state.noteId ||= makeNoteId();
@@ -881,13 +924,13 @@
         lock(false);
       }
       if (payload.blockedCount > 0) {
-        onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
+        onStatus(say('savedWithout', { count: payload.blockedCount }));
       }
       resetForm();
       form?.restart();
       // The note is there and a file is not, so this stays until the user has read it.
       if (failed.length > 0) {
-        const words = `The note is saved, but not all of its files. ${failed.join(' ')}`;
+        const words = say('notAllFiles', { reasons: failed.join(' ') });
         if (!dialogEl.open) onStatus(words);
         return setFeedback(words, true);
       }
@@ -897,16 +940,16 @@
     const handleSave = async () => {
       if (state.isSaving) return;
       if (!readPayload().hasContent) {
-        setFeedback('Add note text, an attachment, a sketch, or a data field before saving.', true);
+        setFeedback(say('empty'), true);
         return;
       }
       try {
         await (form ? form.save() : send());
       } catch (err) {
-        const words = `Could not save note: ${err?.message || err}`;
+        const words = say('notSaved', { reason: err?.message || err });
         setFeedback(words, true);
         // Everything is still in the box, and only this says so to someone who has closed it.
-        if (!dialogEl.open) onStatus(`${words} It is still in the New Note box, so you can try again.`);
+        if (!dialogEl.open) onStatus(`${words} ${say('stillHere')}`);
       }
     };
 
@@ -947,15 +990,15 @@
       },
     };
     const words = [
-      { key: 'title', label: 'Title', control: els.title },
-      { key: 'body', label: 'Note', control: els.body },
-      { key: 'tags', label: 'Tags', control: els.tags },
+      { key: 'title', label: say('title'), control: els.title },
+      { key: 'body', label: say('note'), control: els.body },
+      { key: 'tags', label: say('tags'), control: els.tags },
     ].filter((one) => one.control);
     const host = q('.tk-fn-body');
     if (keeping && host) {
       form = keeping.forms.open({
         name: 'new-note',
-        title: 'New Note',
+        title: say('newNote'),
         host,
         fields: words,
         extra,

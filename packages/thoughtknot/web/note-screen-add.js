@@ -59,8 +59,8 @@ const say = wordsFor('noteScreenAdd', {
   timeline: 'Timeline',
   changeHowItems: 'change how items look over time',
   somethingYouAlready: 'Something you already have',
-  openAreaFirst: 'open an area first',
-  newItemsGo: 'New items go in the General area.',
+  openAreaFirst: 'open a topic first',
+  newItemsGo: 'New items go in the General topic.',
   addedNamed: 'Added {name}.',
   addedStays: 'Added {name}. It is still everywhere else it was.',
 });

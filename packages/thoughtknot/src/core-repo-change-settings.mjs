@@ -1,6 +1,6 @@
 // The settings of a note, an item or a timeline that a change touched, in words that the user knows (#3457). Only the ones
 // that have words here say their values. Everything else, such as what a newer app keeps, only says that the look changed.
-import { ROLES, THEMES } from '../web/note-theme-values.js';
+import { ROLES, THEMES, lookName } from '../web/note-theme-values.js';
 import { leaves, parse } from './core-repo-change-values.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
@@ -38,7 +38,7 @@ const SETTINGS = {
   magnets: ['Magnets', onOff],
   hasNumbers: ['Numbers', onOff],
   way: ['Reading direction', oneOf(WAYS)],
-  theme: ['Theme', (value) => (isText(value) && Object.hasOwn(THEMES, value) ? THEMES[value].name : '')],
+  theme: ['Theme', (value) => (isText(value) && Object.hasOwn(THEMES, value) ? lookName(value) : '')],
   unit: ['Runs on', oneOf(UNITS)],
   starts: ['Starts', oneOf(STARTS)],
   moments: ['Moments', (value) => joined(listOf(value).map((one) => (isText(one?.name) ? one.name : '')))],
@@ -83,11 +83,15 @@ function roleParts(was, now) {
     const set = Object.hasOwn(ROLES, role ?? '') && Object.hasOwn(ROLES[role].sets, key) ? ROLES[role].sets[key] : null;
     if (!set) return plain();
     const [name, choices] = set;
-    const [from, to] = [a, b].map((value) => choices.find(([one]) => one === value)?.[1] ?? '');
+    const nameOf = (value) => {
+      const choice = choices.find(([one]) => one === value);
+      return choice ? lookName(choice[1]) : '';
+    };
+    const [from, to] = [nameOf(a), nameOf(b)];
     if (from === to) return plain();
     const isColour = key === 'color';
     const look = isColour ? { look: { kind: 'colour', was: from ? a : null, now: to ? b : null } } : {};
-    return part(`${ROLES[role].name}: ${name}`, from, to, look);
+    return part(`${lookName(role)}: ${lookName(name)}`, from, to, look);
   });
 }
 

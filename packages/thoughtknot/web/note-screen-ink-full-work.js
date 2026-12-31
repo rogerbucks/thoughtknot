@@ -11,6 +11,20 @@ import { upright } from './item-turn.js';
 import { turnKey } from './note-turn-rows.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('inkFullWork', {
+  resized: 'Drawing resized.',
+  turned: 'Drawing turned.',
+  moved: 'Drawing moved.',
+  partErased: 'Part of the drawing erased.',
+  colour: 'It is {colour} now.',
+  thickness: 'Thickness changed.',
+  deleted: 'Drawing deleted.',
+  partDeleted: 'Part deleted.',
+  linesDeleted: 'Lines deleted.',
+  lineDeleted: 'Line deleted.',
+});
 
 /** How close to a line a press has to be, and how wide the eraser is, in pixels on the screen. */
 const REACH = { mouse: 7, touch: 14 };
@@ -49,7 +63,7 @@ export function put(f, lines, message) {
 
 /** Saves what the arrow keys or Tidy did, before anything else happens. */
 export function flush(f) {
-  if (f.isMoved) return commit(f, f.tidy?.message ?? (f.isMoved === 'turned' ? 'Drawing turned.' : 'Drawing moved.'));
+  if (f.isMoved) return commit(f, f.tidy?.message ?? say(f.isMoved === 'turned' ? 'turned' : 'moved'));
   f.tidy = null;
   return f.ctx.local.ink.saving;
 }
@@ -80,13 +94,13 @@ async function dress(f, how, message) {
 }
 /** Gives what is selected another pen. `how` has only what changes. */
 export const restyle = (f, how, message) => dress(f, how, message);
-export const recolor = (f, name, color) => dress(f, inColour(color), `It is ${name} now.`);
-export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
+export const recolor = (f, name, color) => dress(f, inColour(color), say('colour', { colour: name }));
+export const thicken = (f, width) => dress(f, { width }, say('thickness'));
 export async function erase(f) {
-  if (f.picks.length === 0) return dress(f, { parts: [] }, 'Drawing deleted.');
+  if (f.picks.length === 0) return dress(f, { parts: [] }, say('deleted'));
   await flush(f);
   if (isBusy(f)) return null;
-  const message = f.loop ? 'Part deleted.' : f.picks.length > 1 ? 'Lines deleted.' : 'Line deleted.';
+  const message = say(f.loop ? 'partDeleted' : f.picks.length > 1 ? 'linesDeleted' : 'lineDeleted');
   if (f.loop) return rubbed(f, { ...loopRubbed(f), message });
   const left = f.lines.filter(({ id }) => !f.picks.includes(id));
   return rubbed(f, { lines: each(f, { parts: [] }), left, was: f.lines, message });
@@ -108,10 +122,7 @@ export async function change(f, key, value) {
     turn: () => turnNow(f.ctx, its, value - angleOf(f, its), f),
   }[key]();
   swap(f, f.lines, next);
-  await commit(
-    f,
-    { turn: 'Drawing turned.', left: 'Drawing moved.', top: 'Drawing moved.' }[key] ?? 'Drawing resized.',
-  );
+  await commit(f, say({ turn: 'turned', left: 'moved', top: 'moved' }[key] ?? 'resized'));
 }
 
 /** A drag of the paper itself, and a press on it that lets go of one line. */
@@ -159,7 +170,7 @@ function drag(f, ev, { line = null, isSize = false }) {
     },
     end(isKept) {
       magnets?.stop();
-      if (isKept && far >= 4) return void commit(f, isSize ? 'Drawing resized.' : 'Drawing moved.');
+      if (isKept && far >= 4) return void commit(f, say(isSize ? 'resized' : 'moved'));
       if (!isKept) f.picks = f.loop || !was.some((id) => !all.some((one) => one.id === id)) ? was : [];
       else if (line && all.length > 1 && !f.loop) {
         const others = was.filter((id) => id !== line.id);
@@ -193,7 +204,7 @@ function turn(f, ev) {
       f.turning = null;
       if (isKept && isTurned) {
         draw(f);
-        return void commit(f, 'Drawing turned.');
+        return void commit(f, say('turned'));
       }
       swap(f, all, []);
     },
@@ -251,7 +262,7 @@ function rub(f, ev) {
       const lines = changed.map(({ line, parts }) => {
         return { id: line.id, rev: line.rev, parts: parts.map((points) => backTo(line, points)) };
       });
-      void rubbed(f, { lines, left: f.lines, was: all, message: 'Part of the drawing erased.' });
+      void rubbed(f, { lines, left: f.lines, was: all, message: say('partErased') });
     },
   };
 }

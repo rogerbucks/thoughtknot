@@ -16,14 +16,14 @@ const SALT_BYTES = 32;
 const MIN_PASSPHRASE_LENGTH = 14;
 const VERIFY_TEXT = 'thoughtknot-vault-key-check-v1';
 
-function validatePassphrase(passphrase) {
+export function assertPassphrase(passphrase) {
   if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE_LENGTH) {
     throw new Refusal('auth', `Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`);
   }
 }
 
 function deriveKeySync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
-  validatePassphrase(passphrase);
+  assertPassphrase(passphrase);
   return crypto.scryptSync(passphrase, saltBuf, KEY_BYTES, {
     N: params.N,
     r: params.r,
@@ -33,7 +33,7 @@ function deriveKeySync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
 }
 
 export function deriveKeyAsync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
-  validatePassphrase(passphrase);
+  assertPassphrase(passphrase);
   return new Promise((resolve, reject) => {
     crypto.scrypt(
       passphrase,
@@ -338,7 +338,7 @@ export class PrivateKeyRing {
   async recoverAsync(recoveryKey, newPassphrase, opens) {
     return this._serializeAsync(async () => {
       this._checkBackoff();
-      validatePassphrase(newPassphrase);
+      assertPassphrase(newPassphrase);
       const masterKey = Buffer.from(String(recoveryKey || '').replace(/[^a-fA-F0-9]/g, ''), 'hex');
       try {
         const isSame = masterKey.length === KEY_BYTES && this._isKeyFileOf(masterKey);

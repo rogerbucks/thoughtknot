@@ -28,7 +28,7 @@ const say = wordsFor('noteScreenMove', {
   findName: 'Find by name',
   findNote: 'Find a note',
   noOther: 'There is no other note that can take it.',
-  researchArea: 'a research area',
+  researchArea: 'a topic',
   more: { one: '{count} more. Type a name to narrow it down.', other: '{count} more. Type a name to narrow it down.' },
   putRow: 'Put inside...',
   anotherNote: 'another note',

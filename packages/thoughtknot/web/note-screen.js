@@ -44,6 +44,7 @@ import { bindReasons } from './note-reasons-view.js';
 import { bindPens, drawPenBar } from './note-pens.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { spaceTag } from './space-name.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -215,7 +216,7 @@ function renderTopBar(ctx, screen, view) {
     b.onclick = () => onNavigate(crumb.id);
     ui.breadcrumbHost.append(b, mk(doc, 'span', 'tk-crumb-sep', '/'));
   }
-  where.append(ui.breadcrumbHost, renderTitle(ctx, view));
+  where.append(ui.breadcrumbHost, renderTitle(ctx, view), spaceTag(doc));
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
   const pin = commentPin(ctx, view.activeNode.id);
   if (pin) where.append(pin);

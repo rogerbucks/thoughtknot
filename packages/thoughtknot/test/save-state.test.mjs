@@ -151,6 +151,26 @@ test('a removal comes after the write that was still going on', async () => {
   assert.equal(storage.kept.size, 0);
 });
 
+test('what waits in one workspace is never written over by another', async (t) => {
+  const storage = makeStorage();
+  const [mine, other] = [newKey(), newKey()];
+  const at = (code, key) => {
+    globalThis.__TK_SPACE__ = code ? { key: (name) => `${name}@${code}` } : undefined;
+    return createKeptTyping({ storage, readKey: () => key, locks: null });
+  };
+  t.after(() => delete globalThis.__TK_SPACE__);
+  // From before the address had a code in it.
+  await at('', mine).put('research', 'new', { words: 'before' });
+  const elsewhere = at('bbb', other);
+  assert.deepEqual(await elsewhere.all('research'), []);
+  await elsewhere.put('research', 'new', { words: 'theirs' });
+  const here = at('aaa', mine);
+  assert.deepEqual(await here.all('research'), [{ id: 'new', data: { words: 'before' } }]);
+  assert.equal(storage.kept.size, 2, 'it moved, and there is no second one');
+  await here.drop('research', 'new');
+  assert.deepEqual(await at('bbb', other).all('research'), [{ id: 'new', data: { words: 'theirs' } }]);
+});
+
 test('a full or missing storage is not an error', async () => {
   const full = { ...makeStorage(), setItem: () => assert.fail('QuotaExceededError') };
   assert.equal(await createKeptTyping({ storage: full, readKey: newKey, locks: null }).put('research', 'a', {}), false);

@@ -1,0 +1,192 @@
+// What the screens ask about assistants (#3553, step 6): which one may use which workspace, how far it is trusted, and the
+// cards for what it asked. Only for the signed-in user of the browser. What gives an assistant more asks for the user's
+// passkey or access code again. What takes something away does not.
+import { CEILINGS, JOBS, STARTING_JOBS } from './ai-levels.mjs';
+import { askAgain, requireAgain } from './ask-again.mjs';
+import { Refusal } from './schema.mjs';
+import { readJsonBody, sendJson } from './server-static.mjs';
+import {
+  hasOkay,
+  withConnectionOn,
+  withJobs,
+  withLevel,
+  withLevelsOf,
+  withNewConnection,
+  withOkay,
+  withSpaceGiven,
+  withSpaceTaken,
+  withoutConnection,
+} from './space-access.mjs';
+import { dropAsk, readAsks } from './space-asks.mjs';
+import { findSpace } from './space-list.mjs';
+import { changeAccess } from './spaces.mjs';
+
+const ROUTE = '/api/host/assistants';
+/** The kinds of work that a connection from outside can ever get, except to read, which is what giving it means. */
+const SETTINGS = JOBS.filter((job) => job !== 'private' && job !== 'research');
+const MAIN_TOPIC = 'workspace-main';
+const ORDER = ['no', 'ask', 'yes'];
+/** Those that are one line for many. The user can't remove them, only turn them off. */
+const FOR_MANY = ['open', 'outside'];
+
+const jobsOf = ({ level, jobs }) =>
+  Object.fromEntries(
+    SETTINGS.map((job) => {
+      const most = CEILINGS[level][job];
+      const now = jobs[job] ?? STARTING_JOBS[level][job];
+      return [job, { now: ORDER[Math.min(ORDER.indexOf(now), ORDER.indexOf(most))], most }];
+    }),
+  );
+
+const viewOf = (one) => ({
+  id: one.id,
+  kind: one.kind,
+  name: one.name,
+  level: one.level,
+  isOn: one.isOn,
+  spaces: one.spaces,
+  jobs: jobsOf(one),
+  ...(one.kind === 'token' ? { topics: one.scope.topics, expiresAt: one.expiresAt } : {}),
+});
+
+/** The questions that are open. Those that the user said yes to are not. */
+export const openAsks = (app, list) =>
+  readAsks(app.configDir, list)
+    .map((ask) => {
+      const one = list.connections.find(({ id }) => id === ask.id);
+      return { ...ask, jobs: ask.jobs.filter((job) => !hasOkay(one, ask.code, job)) };
+    })
+    .filter((ask) => ask.jobs.length > 0);
+
+const viewAll = ({ app }, list) => ({
+  assistants: list.connections.map(viewOf),
+  accepts: Object.fromEntries(list.spaces.map(({ code, levels }) => [code, levels])),
+  asks: openAsks(app, list),
+});
+
+const findOne = (list, id) => {
+  const one = list.connections.find((each) => each.id === id);
+  if (!one) throw new Refusal('not_found', 'This connection is not there any more.');
+  return one;
+};
+
+/** Gives a workspace. One that doesn't take this level yet is opened to it only when the user said so. */
+function give(list, id, { code, isAccepted }) {
+  const { level } = findOne(list, id);
+  const { levels } = findSpace(list, code);
+  const open = isAccepted === true && !levels.includes(level) ? withLevelsOf(list, code, [...levels, level]) : list;
+  return withSpaceGiven(open, id, code);
+}
+
+/** What the user can do with one connection. `isMore` says whether it gives the assistant something. */
+const ACTIONS = Object.freeze({
+  give: { isMore: () => true, run: give },
+  take: { isMore: () => false, run: (list, id, { code }) => withSpaceTaken(list, id, findSpace(list, code).code) },
+  level: {
+    isMore: ({ level }, body) => body.level === 'trusted' && level !== 'trusted',
+    run: (list, id, { level }) => withLevel(list, id, level),
+  },
+  job: {
+    isMore: (one, { job, answer }) => ORDER.indexOf(answer) > ORDER.indexOf(jobsOf(one)[job]?.now ?? 'no'),
+    run(list, id, { job, answer }) {
+      if (!SETTINGS.includes(job)) throw new Refusal('schema', 'Pick what this connection may do.');
+      return withJobs(list, id, { ...findOne(list, id).jobs, [job]: answer });
+    },
+  },
+  on: { isMore: () => true, run: (list, id) => withConnectionOn(list, id, true) },
+  off: { isMore: () => false, run: (list, id) => withConnectionOn(list, id, false) },
+  remove: {
+    isMore: () => false,
+    run(list, id) {
+      if (FOR_MANY.includes(findOne(list, id).kind)) throw new Refusal('precondition', 'Turn this one off instead.');
+      return withoutConnection(list, id);
+    },
+  },
+  // Only what it asked for, and only the kinds that are on the card that the user saw.
+  allow: {
+    isMore: () => true,
+    run: (list, id, { code, jobs }) => withOkay(list, id, { code, jobs }),
+  },
+  refuse: { isMore: () => false, run: null },
+});
+
+/** What the passkey is asked for: this request, to the letter. So an answer can't be used for something else. */
+const purposeOf = (id, action, body) => JSON.stringify([id, action, body]);
+
+function assertAsked({ app }, list, id, { code, jobs }) {
+  const ask = readAsks(app.configDir, list).find((one) => one.id === id && one.code === code);
+  const isSame = Array.isArray(jobs) && jobs.length > 0 && jobs.every((job) => ask?.jobs.includes(job));
+  if (!isSame) throw new Refusal('conflict', 'It does not ask for this any more.');
+}
+
+/** The topics to pick from. The one that every note starts in has no record of its own until it is changed. */
+const topicsOf = (spaces, code) =>
+  spaces.run(code, ({ store }) => {
+    const found = store.list('research', 'topics').map(({ id, title, name }) => ({ id, title: title || name || id }));
+    const hasMain = found.some(({ id }) => id === MAIN_TOPIC);
+    return hasMain ? found : [{ id: MAIN_TOPIC, title: null }, ...found];
+  });
+
+/** Makes a token for an outside assistant, with one workspace. Its secret is in this answer and nowhere else. */
+function makeOne(app, body) {
+  const { name, level = 'untrusted', topics, days = 30, code } = body;
+  let made = null;
+  const list = changeAccess(app, (before) => {
+    // What it may do is asked for each kind of work, so it is not also limited here.
+    const scope = { topics, allowPropose: true };
+    made = withNewConnection(before, { kind: 'token', name, level, scope, ttlDays: days });
+    return give(made.list, made.connection.id, body);
+  });
+  return { list, code, id: made.connection.id, secret: made.secret };
+}
+
+export async function handleAssistantScreens(ctx) {
+  const { req, res, method, pathname, spaces } = ctx;
+  if (pathname !== ROUTE && !pathname.startsWith(`${ROUTE}/`)) return false;
+  if (!spaces) throw new Refusal('not_found', 'There is one workspace here.');
+  if (spaces.fault) throw spaces.fault;
+  const { app } = spaces;
+  const list = spaces.list();
+  const [id, action, ...rest] = pathname.slice(ROUTE.length + 1).split('/');
+  if (method === 'GET' && !id) {
+    sendJson(res, 200, viewAll(spaces, list));
+    return true;
+  }
+  if (method === 'GET' && id === 'topics' && rest.length === 0) {
+    const { code } = findSpace(list, action);
+    sendJson(res, 200, { topics: await topicsOf(spaces, code) });
+    return true;
+  }
+  if (method !== 'POST' || rest.length > 0) throw new Refusal('not_found', 'Unknown API route.');
+  const { proof, isQuestion, ...body } = await readJsonBody(req);
+  if (!id) {
+    const what = purposeOf('new', 'new', body);
+    if (isQuestion) {
+      sendJson(res, 200, { again: await askAgain(ctx, what), isNeeded: true });
+      return true;
+    }
+    await requireAgain(ctx, what, proof);
+    const { list: after, ...made } = makeOne(app, body);
+    sendJson(res, 201, { ...viewAll(spaces, after), ...made });
+    return true;
+  }
+  if (!Object.hasOwn(ACTIONS, action ?? '')) throw new Refusal('not_found', 'Unknown API route.');
+  const { isMore, run } = ACTIONS[action];
+  const what = purposeOf(id, action, body);
+  const needsProof = isMore(findOne(list, id), body);
+  if (isQuestion) {
+    sendJson(res, 200, { again: needsProof ? await askAgain(ctx, what) : null, isNeeded: needsProof });
+    return true;
+  }
+  if (action === 'allow') assertAsked(spaces, list, id, body);
+  if (needsProof) await requireAgain(ctx, what, proof);
+  // The list can have changed while the user was asked, so what counts as more is looked at again.
+  const change = (now) => {
+    if (!needsProof && isMore(findOne(now, id), body)) throw new Refusal('conflict', 'It was just changed. Try again.');
+    return run(now, id, body);
+  };
+  const after = run ? changeAccess(app, change) : list;
+  if (action === 'allow' || action === 'refuse') dropAsk(app.configDir, id, findSpace(list, body.code).code);
+  sendJson(res, 200, viewAll(spaces, after));
+  return true;
+}

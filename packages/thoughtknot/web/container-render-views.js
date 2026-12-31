@@ -81,6 +81,8 @@ export function renderExpander(doc, { node, isShut, toggle }) {
   button.type = 'button';
   button.setAttribute('aria-expanded', String(!isShut));
   button.setAttribute('aria-label', say('whatIsIn', { name: node.title || untitled() }));
+  // The name of the note stands beside it, so Accessibility view writes no words there.
+  button.dataset.tkNoWords = '';
   if (isShut) Object.assign(button.dataset, { quicklookType: 'collapsed_container', quicklookId: node.id });
   button.onclick = (ev) => {
     ev.stopPropagation();
@@ -224,7 +226,9 @@ export function renderLeafElement(
   if (altBadge) titleRow.appendChild(altBadge);
   el.appendChild(titleRow);
 
-  if (UNIFIED_BLOCK_KINDS.has(node.kind || 'note')) {
+  if (node.kind === 'dataset' && callbacks.renderData) {
+    el.appendChild(callbacks.renderData(node, { readOnly, nth: placement?.id }));
+  } else if (UNIFIED_BLOCK_KINDS.has(node.kind || 'note')) {
     el.appendChild(
       renderUnifiedMultimediaBody({
         doc,
