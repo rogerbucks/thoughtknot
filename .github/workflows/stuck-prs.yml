@@ -50,8 +50,10 @@ jobs:
           for pr in $(gh api "repos/$REPO/pulls?state=open&per_page=100" --paginate --jq '.[] | "\(.number):\(.auto_merge != null and (.draft | not))"'); do
             n=${pr%%:*}
             auto=${pr#*:}
-            state=$(gh api "repos/$REPO/pulls/$n" --jq '.mergeable_state')
-            if [ "$state" = unknown ]; then sleep 10; state=$(gh api "repos/$REPO/pulls/$n" --jq '.mergeable_state'); fi
+            # a conflict is read from `mergeable`, because the state of a draft may say only that it is a draft
+            read_state='if .mergeable == false then "dirty" elif .mergeable == null then "unknown" else .mergeable_state end'
+            state=$(gh api "repos/$REPO/pulls/$n" --jq "$read_state")
+            if [ "$state" = unknown ]; then sleep 10; state=$(gh api "repos/$REPO/pulls/$n" --jq "$read_state"); fi
             labelled=$(gh api "repos/$REPO/issues/$n/labels" --jq 'any(.[]; .name == "merge-conflict")')
             flagged=$(gh api "repos/$REPO/issues/$n/labels" --jq 'any(.[]; .name == "checks-missing")')
             sha=$(gh api "repos/$REPO/pulls/$n" --jq '.head.sha')

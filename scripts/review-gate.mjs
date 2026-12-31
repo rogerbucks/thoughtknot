@@ -55,7 +55,13 @@ export const RISKY = {
   ],
   // These used to wait only because each new screen file was listed in src/mcp-stage2-bundle.mjs. That list is gone
   // (#3384), and the review had found faults here that damaged a note's words, so they wait by name.
-  'the note screen': [`${WEB}note-screen*`, `${WEB}note-words.js`, `${WEB}note-page.js`, `${WEB}moving-marks.js`],
+  'the note screen': [
+    `${WEB}note-screen*`,
+    `${WEB}note-words.js`,
+    `${WEB}note-page.js`,
+    `${WEB}moving-marks.js`,
+    `${WEB}drawn-words.js`,
+  ],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
 };
 
