@@ -103,6 +103,18 @@ html[data-tk-big-text] .tk-settings-search {
   padding-inline-start: 56px;
 }
 
+/* The bars at the foot of a phone go sideways, so that no word lies over the next one. */
+@container note-screen (max-width: 700px) {
+  html[data-tk-big-text] :is(.tk-note-item, .tk-note-phone) {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  html[data-tk-big-text] :is(.tk-note-item, .tk-note-phone) .tk-nb {
+    flex: 1 0 auto;
+  }
+}
+
 .tk-access-offer {
   display: flex;
   flex-wrap: wrap;

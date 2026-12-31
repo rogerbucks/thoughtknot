@@ -1,0 +1,185 @@
+/* Less on screen (#3499). It only hides. `on` is the small view, and `all` is after Show everything was pressed. */
+.tk-less-only,
+[data-tk-less='on'] [data-tk-part-off] {
+  display: none !important;
+}
+
+[data-tk-less] .tk-less-only {
+  display: inline-flex !important;
+}
+
+[data-tk-less='on'] .tk-less-fewer,
+[data-tk-less='all'] .tk-less-all {
+  display: none;
+}
+
+/* The page around the notes. Sign in, a vault to unlock, a change to confirm and a warning always stay. */
+[data-tk-less='on'] .mm-nav-tabs,
+[data-tk-less='on'] #appVersionBadge,
+[data-tk-less='on'] #btnReview,
+[data-tk-less='on'] #btnAttach,
+[data-tk-less='on'] #themeMenuBtn:not(:has(#settingsAlertDot:not([hidden]))),
+[data-tk-less='on'] .mm-header-card .ui-zoom-ctrl,
+[data-tk-less='on'] .mm-status-bar span + span,
+[data-tk-less='on'] .floating-action-stack,
+[data-tk-less='on'] .mm-dash-strip,
+[data-tk-less='on'] #globalInkBar,
+[data-tk-less='on'] #globalInkOverlay:not(.drawing) {
+  display: none !important;
+}
+
+[data-tk-less='on'] .mm-dash-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The browser app. */
+[data-tk-less='on'] #app-version-badge,
+[data-tk-less='on'] #zone-select,
+[data-tk-less='on'] #search-input,
+[data-tk-less='on'] #btn-settings,
+[data-tk-less='on'] #link-unified-app,
+[data-tk-less='on'] .workspace:not(:has(#search-results > li)) .sidebar,
+[data-tk-less='on'] body:not(.is-note-details) .inspector:not(:has(#inspector-body > :not(.muted))),
+[data-tk-less='on'] .canvas-toolbar > :not(#tool-note, #btn-undo, #btn-delete-selected) {
+  display: none !important;
+}
+
+[data-tk-less='on'] .is-note-screen .canvas-toolbar {
+  display: none;
+}
+
+[data-tk-less='on'] body:not(.is-note-screen) .workspace {
+  display: flex;
+}
+
+[data-tk-less='on'] body:not(.is-note-screen) .stage {
+  flex: 1;
+}
+
+[data-tk-less='on'] body:not(.is-note-screen) :is(.sidebar, .inspector) {
+  flex: 0 1 310px;
+}
+
+/* The note screen. A filter that is on, and a warning, are in the line under the toolbar, so that line stays. */
+[data-tk-less='on'] .tk-note-tools > :not([data-k='add'], .tk-less-only),
+[data-tk-less='on'] .tk-note-phone > :is([data-k='p-pen']:not([aria-pressed='true']), [data-k='p-more']),
+[data-tk-less='on'] .tk-note-floats > [data-k='pen']:not([aria-pressed='true']),
+[data-tk-less='on'] .tk-note-screen:not(.is-note-zoomed) .tk-note-zoom,
+[data-tk-less='on'] .tk-minimap-host,
+[data-tk-less='on'] .tk-altitude-pill,
+[data-tk-less='on'] .tk-note-screen .tk-used,
+[data-tk-less='on'] .tk-note-item > :is([data-k='item-details'], [data-k='item-style'], [data-k='item-paint']) {
+  display: none !important;
+}
+
+/* On a phone the bar of an item takes the place of the one with this button. */
+@container note-screen (min-width: 700.02px) {
+  .tk-note-item > .tk-less-only {
+    display: none !important;
+  }
+}
+
+/* The next step. */
+.tk-less-bar {
+  position: fixed;
+  z-index: 80;
+  inset: auto 0 max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin-inline: auto;
+  padding: 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.27);
+}
+
+/* The notes in the browser app have a button of their own, and the welcome says what is next. */
+.is-note-screen .tk-less-bar,
+[data-tk-welcome] .tk-less-bar {
+  display: none;
+}
+
+.tk-less-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tk-less-btn:hover {
+  background: var(--tk-well);
+}
+
+.tk-less-btn.is-main {
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-weight: 600;
+}
+
+.tk-less-btn.is-icon {
+  padding: 4px;
+}
+
+.tk-less-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tk-less-btn .tk-i {
+  width: 20px;
+  height: 20px;
+}
+
+.tk-less-part {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Room for the bar under the last part. */
+[data-tk-less] :is(.mm-wrap, #research-wrap) {
+  padding-bottom: 88px;
+}
+
+@media (max-width: 700px) {
+  /* The screens are out of sight, so the way to all of them comes back. */
+  [data-tk-less='on'] .mm-header-card .tk-palette-open {
+    display: inline-flex;
+  }
+
+  .tk-less-part {
+    order: -1;
+    flex: 1 1 100%;
+    justify-content: space-between;
+    text-align: center;
+  }
+
+  html:is([data-tk-big-text], [data-tk-access]) .tk-less-part {
+    flex-wrap: wrap;
+  }
+
+  html:is([data-tk-big-text], [data-tk-access]) .tk-less-part span {
+    order: -1;
+    flex: 1 1 100%;
+  }
+
+  [data-tk-less] :is(.mm-wrap, #research-wrap) {
+    padding-bottom: 148px;
+  }
+}

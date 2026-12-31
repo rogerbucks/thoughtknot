@@ -354,6 +354,28 @@
       });
       hostEl.append(access.text, access.access);
     }
+    const less = window.__TK_LESS__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
+    if (less) {
+      tagSearchable(less, {
+        tabId: 'appearance',
+        section: 'Accessibility',
+        label: 'Less on screen',
+        hint: 'One next step and one part of a screen at a time',
+        keywords: 'focus calm quiet simple busy adhd overwhelmed declutter',
+      });
+      hostEl.append(less);
+    }
+    const help = window.__TK_HELP__?.settingsCard();
+    if (help) {
+      tagSearchable(help, {
+        tabId: 'appearance',
+        section: 'Help',
+        label: 'Help and welcome',
+        hint: 'Open help, or show the welcome again',
+        keywords: 'how to guide tour tutorial learn start support',
+      });
+      hostEl.append(help);
+    }
 
     const pairsCard = mk(doc, 'div', 'tk-settings-card');
     pairsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Quick Theme Pairs'));

@@ -42,7 +42,8 @@ export function listKeys(actions, hasReview = false) {
 export function hintKeys(button, keys) {
   if (!button || !keys?.length || button.getAttribute('aria-keyshortcuts')) return;
   const said = nameKeys(keys[0]).map((press) => press.join(' '));
-  button.title = `${button.title || button.getAttribute('aria-label') || button.textContent.trim()} (${said.join(' then ')})`;
+  const own = button.querySelector?.('.tk-nm-label') ?? button;
+  button.title = `${button.title || button.getAttribute('aria-label') || own.textContent.trim()} (${said.join(' then ')})`;
   // There is no way to say G and then F there, so a screen reader hears it from the hint.
   if (!keys[0].includes(' ')) {
     const names = { mod: 'Control', shift: 'Shift', alt: 'Alt', backspace: 'Backspace' };
