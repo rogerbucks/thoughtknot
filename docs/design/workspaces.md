@@ -149,6 +149,8 @@ Today one key in the Keychain opens the research database. Every new workspace g
   is never shown in the Antigravity pane. The user types one part back to confirm. The passkey check is a new one, for this
   request alone, with touch or the password. The answer is never cached or logged, and leaves the screen after a minute. Someone
   who signed in with the access code alone uses Terminal.
+- **Only a passkey that is at least a day old shows it in the browser.** Who knows the access code can add a passkey, so a new one
+  proves no more than the code. The terminal command always works.
 - The two recovery keys have different names and a short check mark, so they can't be mistaken for each other.
 - **The app key has an id,** written in the list and in every wrap. Only the web app makes it, under a lock, once, and never over
   one that is there. "Can't read the Keychain" is not "there is no key".

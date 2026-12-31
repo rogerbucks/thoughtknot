@@ -300,6 +300,11 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
     const { label, input } = field(say('name'), '');
     input.required = true;
     const trust = trustPick('untrusted');
+    const isStranger = () => !now.accepts[code]?.includes(trust.value());
+    const stranger = mk(doc, 'p', '', say('strangerHint', { space: nameOf(findSpace(code)) }));
+    trust.box.onchange = () => (stranger.hidden = !isStranger());
+    stranger.setAttribute('role', 'status');
+    trust.box.onchange();
     const box = mk(doc, 'fieldset', 'tk-space-pick');
     box.append(mk(doc, 'legend', '', say('topics')));
     const boxes = topics.map(({ id, title }, at) => {
@@ -327,12 +332,13 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange, askP
         code,
         days: Number(days.value) || 30,
         topics: boxes.filter((one) => one.checked).map((one) => one.value),
-        ...(now.accepts[code]?.includes(level) ? {} : { isAccepted: true }),
+        // Only when the screen said that it opens the workspace to more than it takes now.
+        ...(stranger.hidden ? {} : { isAccepted: true }),
       };
       const made = await send('', body, back);
       if (made) drawSecret(made.secret, back);
     };
-    show(say('new'), back, hint(say('newHint')), form([label, trust.box, box, until], make, say('make')));
+    show(say('new'), back, hint(say('newHint')), form([label, trust.box, stranger, box, until], make, say('make')));
     input.focus();
   }
 

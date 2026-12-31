@@ -125,6 +125,12 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   let isKeySaved = true;
   /** While the window shows something that is shown only once, a press beside it or Escape doesn't close it. */
   let isHeld = false;
+  /** A page that lets go of its private notes keeps only a window that is held (`stays` in app.js). */
+  function hold(on) {
+    isHeld = on;
+    ui.dialog.classList.toggle('is-held', on);
+    ui.shut.hidden = on;
+  }
   /** One with only private notes has no name on the screen while it is locked, so it is told apart by a number. */
   const nameOf = (one) => {
     if (one.name) return one.name;
@@ -221,6 +227,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     ui.title.textContent = title;
     ui.back.hidden = !back;
     ui.back.onclick = back;
+    ui.shut.hidden = isHeld;
     ui.body.textContent = '';
     ui.body.append(...parts.filter(Boolean));
     tell('');
@@ -344,10 +351,16 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     kind.box.onchange();
     const make = async () => {
       const body = { name: input.value, kind: kind.value() };
-      const made = await post('', isPrivate() ? { ...body, passphrase: pass.input.value } : body);
+      // Private notes open in one workspace at a time, so this can lock those of this page before the key is here.
+      hold(isPrivate());
+      let made = {};
+      try {
+        made = await post('', isPrivate() ? { ...body, passphrase: pass.input.value } : body);
+      } finally {
+        if (!made.recoveryKey) hold(false);
+      }
       pass.input.value = '';
-      if (made.recoveryKey) return drawKeyOnce(made);
-      return switchTo({ code: made.code });
+      return made.recoveryKey ? drawKeyOnce(made) : switchTo({ code: made.code });
     };
     show(say('add'), drawAll, form([label, kind.box, pass.label], make, say('make')));
     input.focus();
@@ -358,13 +371,11 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     const foot = mk(doc, 'div', 'tk-help-do');
     foot.append(
       button(say('keySaved'), 'tk-less-btn is-main', () => {
-        isHeld = false;
+        hold(false);
         switchTo({ code, isPrivateOnly: true });
       }),
     );
     show(say('private'), null, mk(doc, 'p', '', say('keyShown')), mk(doc, 'code', 'tk-space-code', recoveryKey), foot);
-    isHeld = true;
-    ui.shut.hidden = true;
     foot.firstChild.focus();
   }
 
