@@ -242,11 +242,17 @@ function renderClosed(ctx, tl) {
 
 /** Keeps the round buttons above the panel. */
 function liftButtons({ ui, hostEl }) {
-  const lift = () => hostEl.style.setProperty?.('--tk-foot', `${ui.timelineHost.offsetHeight || 0}px`);
+  const bottomOf = (el) => el.getBoundingClientRect?.().bottom ?? 0;
+  const lift = () => {
+    hostEl.style.setProperty?.('--tk-foot', `${ui.timelineHost.offsetHeight || 0}px`);
+    // On a phone there is a row of buttons under it.
+    const under = ui.timelineHost.offsetHeight ? bottomOf(hostEl) - bottomOf(ui.timelineHost) : 0;
+    hostEl.style.setProperty?.('--tl-under', `${Math.max(0, Math.round(under))}px`);
+  };
   lift();
   if (ui.timelineSize || typeof ResizeObserver !== 'function') return;
   ui.timelineSize = new ResizeObserver(lift);
-  ui.timelineSize.observe(ui.timelineHost);
+  for (const el of [ui.timelineHost, ui.phoneBar, hostEl]) if (el) ui.timelineSize.observe(el);
 }
 
 function drawPanel(ctx) {

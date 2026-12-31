@@ -447,7 +447,7 @@
 
 .tk-tl-press.is-playing {
   top: auto;
-  bottom: calc(var(--tk-foot, 0px) + 16px);
+  bottom: calc(var(--tk-foot, 0px) + var(--tl-under, 0px) + 16px);
 }
 
 .tk-note-screen .tk-tl-press .tk-nb {

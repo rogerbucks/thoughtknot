@@ -85,3 +85,18 @@ test('at the end the note is itself again, also when the panel is opened or anot
   await fx.press('tl-open');
   assert.deepEqual([player.playing, player.currentTimeMs, isSeen(fx, 'tl-press-hold')], [false, 0, false]);
 });
+
+test('the first click plays from the start, wherever the panel left the playhead', async (t) => {
+  const fx = await start(t);
+  await fx.choose('press');
+  const { player } = fx.tl();
+  player.seek(300);
+  await fx.close();
+  await fx.press('tl-press');
+  assert.ok(player.playing && player.currentTimeMs < 200, `it began at ${player.currentTimeMs}`);
+  player.seek(400);
+  await fx.press('tl-press-hold');
+  await fx.press('tl-press');
+  assert.ok(player.playing && player.currentTimeMs >= 400, 'after a pause it goes on from there');
+  fx.tl().halt();
+});
