@@ -18,7 +18,8 @@
   });
 
   const CONFLICT_PENALTIES = Object.freeze({
-    contradiction: -25,
+    // Which of the two is wrong is not known until the user has looked, so it lowers neither (#3573).
+    contradiction: 0,
     stale_source: -15,
     date_clash: -15,
     budget_collision: -15,
@@ -405,6 +406,8 @@
     return t === str(rec.id) || t === recRef(col, rec) || t.endsWith('/' + str(rec.id));
   }
 
+  const DISAGREES = /contradict|conflict|dispute/i;
+
   function pushConflict(list, seenLines, opts) {
     const line = formatConflictLine(opts.kindLabel, opts.reason, opts.incomingLabel, opts.existingLabel);
     if (seenLines.has(line)) return;
@@ -432,17 +435,16 @@
 
     for (const rel of relations) {
       const relKind = `${rel.kind || ''} ${rel.type || ''} ${rel.label || ''}`;
-      if (!/contradict|conflict|dispute/i.test(relKind)) continue;
+      if (!DISAGREES.test(relKind)) continue;
       let peerRef = '';
       if (matchesRef(rel.from, col, rec)) peerRef = str(rel.to);
       else if (matchesRef(rel.to, col, rec)) peerRef = str(rel.from);
       if (!peerRef) continue;
       const peer = byId.get(peerRef) || byId.get(peerRef.split('/').pop());
-      if (peer && !isTrustedPeer(peer.rec)) continue;
       pushConflict(out, seen, {
         kind: 'contradiction',
         kindLabel: 'Contradiction',
-        reason: str(rel.why || 'disputes trusted record'),
+        reason: str(rel.why || `disputes ${peer && !isTrustedPeer(peer.rec) ? 'another' : 'trusted'} record`),
         incomingLabel: recTitle(rec),
         existingLabel: peer ? recTitle(peer.rec) : peerRef,
         existingRef: peer ? peer.ref : peerRef,
@@ -459,6 +461,20 @@
         incomingLabel: recTitle(rec),
         existingLabel: peer ? recTitle(peer.rec) : er,
         existingRef: peer ? peer.ref : er,
+      });
+    }
+
+    // The other one can be the one that says so.
+    for (const p of peers) {
+      const named = [...arr(p.rec.conflict_with), ...arr(p.rec.conflicts_with)];
+      if (p.ref === selfRef || !named.some((ref) => matchesRef(ref, col, rec))) continue;
+      pushConflict(out, seen, {
+        kind: 'contradiction',
+        kindLabel: 'Contradiction',
+        reason: 'another record says that it conflicts',
+        incomingLabel: recTitle(rec),
+        existingLabel: recTitle(p.rec),
+        existingRef: p.ref,
       });
     }
 
@@ -1054,12 +1070,14 @@
   }
 
   function scoreConflicts(conflicts) {
-    const rawPenalty = conflicts.reduce((sum, c) => sum + (CONFLICT_PENALTIES[c.kind] || -10), 0);
+    const rawPenalty = conflicts.reduce((sum, c) => sum + (CONFLICT_PENALTIES[c.kind] ?? -10), 0);
     const delta = clamp(rawPenalty, -45, 0);
+    const isOpen = conflicts.some((c) => c.kind === 'contradiction');
+    const until = isOpen ? ' A contradiction lowers neither side until you have checked it.' : '';
     const explanation =
       conflicts.length === 0
         ? 'No conflicts detected.'
-        : `${conflicts.length} ${conflicts.length === 1 ? 'conflict' : 'conflicts'} found (${conflicts.map((c) => c.kindLabel).join(', ')}).`;
+        : `${conflicts.length} ${conflicts.length === 1 ? 'conflict' : 'conflicts'} found (${conflicts.map((c) => c.kindLabel).join(', ')}).${until}`;
     return { key: 'conflicts', label: 'Conflict penalty', delta, min: -45, max: 0, explanation };
   }
 
@@ -1345,7 +1363,44 @@
     return alerts;
   }
 
+  /**
+   * The records that the user trusts and that something disagrees with, each with what does (#3573). `found` is what was
+   * found on the others already. Nothing here changes a record or its score.
+   */
+  function collectDisagreements({ found = [], context = {} } = {}) {
+    const peers = flattenContextRecords(context);
+    const byRef = new Map(
+      peers.flatMap((p) => [
+        [str(p.rec.id), p],
+        [p.ref, p],
+      ]),
+    );
+    const at = (ref) => byRef.get(str(ref)) || byRef.get(str(ref).split('/').pop());
+    const marks = new Map();
+    const mark = (one, by, reason) => {
+      if (!one || !by || one === by || !isTrustedPeer(one.rec) || key(one.rec.lifecycle_status) === 'archived') return;
+      if (!marks.has(one.ref)) marks.set(one.ref, { collection: one.col, rec: one.rec, by: new Map() });
+      const others = marks.get(one.ref).by;
+      if (!others.has(by.ref)) others.set(by.ref, { collection: by.col, rec: by.rec, title: recTitle(by.rec), reason });
+    };
+    for (const { collection, rec, conflicts } of found) {
+      const by = { col: collection, rec, ref: recRef(collection, rec) };
+      for (const c of conflicts || []) if (c && c.kind === 'contradiction') mark(at(c.existingRef), by, c.reason);
+    }
+    // Two that the user trusts can disagree as well, and then both are marked.
+    for (const rel of Array.isArray(context.relations) ? context.relations : []) {
+      if (!DISAGREES.test(`${rel.kind || ''} ${rel.type || ''} ${rel.label || ''}`)) continue;
+      const [from, to] = [at(rel.from), at(rel.to)];
+      if (from && to && isTrustedPeer(from.rec) && isTrustedPeer(to.rec)) {
+        mark(to, from, str(rel.why));
+        mark(from, to, str(rel.why));
+      }
+    }
+    return [...marks.values()].map((one) => ({ ...one, by: [...one.by.values()] }));
+  }
+
   window.__TK_REVIEW_SCORING__ = {
+    collectDisagreements,
     CONFLICT_LINE_MAX_CHARS: CONFLICT_LINE_MAX,
     FACTOR_RANGES,
     hasDisallowedHiddenChars,

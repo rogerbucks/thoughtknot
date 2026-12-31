@@ -131,9 +131,8 @@ the user which evidence against it is left out, on the user's own screen. A copi
 
 ### What the code does today (31 December 2026)
 
-`web/mm-review-scoring.js` takes 25 points off the note under review when it contradicts a trusted note. The trusted note gets no
-mark until the other one is trusted too. So a disagreement counts against the note that disagrees. **Fix in Ship 5:** mark
-both notes, and lower neither until the disagreement is checked. The screens have no button that makes a `contradicts` link.
+A disagreement marks both notes in the Review list and lowers neither (step 1, Ship 5). A note that the user trusts is listed there with
+what disagrees with it, and its check and score stay. The screens have no button that makes a `contradicts` link.
 
 ## Assistants
 

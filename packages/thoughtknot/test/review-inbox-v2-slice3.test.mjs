@@ -128,7 +128,7 @@ test('Review Inbox v2 Slice 3: confidence score clamping, bands, factor breakdow
   });
   assert.ok(low.score >= 0 && low.score <= 39);
   assert.equal(low.band, 'Low');
-  assert.equal(low.factors.find((f) => f.key === 'conflicts').delta, -45);
+  assert.equal(low.factors.find((f) => f.key === 'conflicts').delta, -12, 'only for having no source');
 
   const medRec = {
     id: 'med-1',
@@ -512,4 +512,49 @@ test('Review Inbox v2 Slice 3: inbox routing, preserved summary keys, html scrip
   ]) {
     assert.ok(renderBlock.includes(field), `renderReviewInbox call missing ${field}`);
   }
+});
+
+test('a disagreement marks both notes, lowers neither, and changes nothing (#3573)', () => {
+  const { scoring, inbox } = loadScoringAndInbox({ withWorkback: false });
+  const context = {
+    items: [
+      { id: 'ticked', title: 'Prune in June', trust_status: 'official' },
+      { id: 'other', title: 'Prune in August', trust_status: 'official' },
+      { id: 'new', title: 'Never prune', trust_status: 'not checked' },
+    ],
+    relations: [
+      {
+        id: 'r1',
+        from: 'items/new',
+        to: 'items/ticked',
+        kind: 'contradicts',
+        why: 'new study',
+        trust_status: 'my link',
+      },
+      { id: 'r2', from: 'items/other', to: 'items/ticked', kind: 'contradicts', trust_status: 'my link' },
+    ],
+  };
+  const before = JSON.stringify(context);
+  const [ticked, , fresh] = context.items;
+  for (const rec of [ticked, fresh]) {
+    const said = scoring.scoreReviewRecord({ collection: 'items', rec, context, nowMs: FIXED_NOW });
+    const plain = scoring.scoreReviewRecord({
+      collection: 'items',
+      rec,
+      context: { ...context, relations: [] },
+      nowMs: FIXED_NOW,
+    });
+    assert.ok(
+      said.conflicts.some((c) => c.kind === 'contradiction'),
+      rec.id,
+    );
+    assert.equal(said.factors.find((f) => f.key === 'conflicts').delta, 0);
+    assert.ok(said.score >= plain.score, rec.id);
+  }
+  const { disagreements } = inbox.computeInboxSummary({ ...context, nowMs: FIXED_NOW });
+  const named = Object.fromEntries(
+    Array.from(disagreements, (d) => [d.rec.id, Array.from(d.by, (b) => b.rec.id).sort()]),
+  );
+  assert.deepEqual(named, { ticked: ['new', 'other'], other: ['ticked'] });
+  assert.equal(JSON.stringify(context), before);
 });

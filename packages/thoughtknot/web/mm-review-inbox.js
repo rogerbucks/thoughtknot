@@ -1075,6 +1075,12 @@
       }
     }
 
+    const disagreements =
+      scorer?.collectDisagreements?.({
+        found: activeEntries.map(({ collection, rec, conflicts }) => ({ collection, rec, conflicts })),
+        context: scoringContext || {},
+      }) ?? [];
+
     snoozedItems.sort((a, b) => (a.snoozedUntilMs || 0) - (b.snoozedUntilMs || 0));
     const clusters = buildClusters(activeEntries, groupBy);
     const actionableClusterCount = clusters.reduce((sum, c) => sum + c.units.length, 0);
@@ -1085,6 +1091,7 @@
       needsCheck,
       openComments,
       workingConflictAlerts,
+      disagreements,
       totalOpen: openSignals.length + needsCheck.length + openComments.length + workingConflictAlerts.length,
       foldedEdgeCount,
       foldedEdgesByParent,
@@ -1825,6 +1832,32 @@
     box.hidden = false;
   }
 
+  /** What the user trusts and something disagrees with (#3573). It is only shown: its check and its score stay. */
+  function renderDisagreements(card, { disagreements = [] }, onOpenRecord) {
+    if (disagreements.length === 0) return;
+    const box = mk('section', 'mm-rv-disagreements');
+    setAttr(box, 'aria-label', 'Something disagrees with these');
+    box.appendChild(mk('h3', '', 'Something disagrees with these'));
+    box.appendChild(mk('p', 'mm-sub', 'You trust them, and nothing about them was changed. Look at both sides.'));
+    for (const { collection, rec, by } of disagreements) {
+      const row = mk('div', 'mm-rv-disagreement');
+      const link = (at, one, text) => {
+        const b = mk('button', 'mm-rv-conflict-link', text);
+        b.type = 'button';
+        b.onclick = () => onOpenRecord && onOpenRecord(at, one);
+        return b;
+      };
+      row.appendChild(link(collection, rec, titleFor(collection, rec)));
+      for (const other of by) {
+        row.appendChild(mk('span', 'mm-sub', 'and'));
+        row.appendChild(link(other.collection, other.rec, other.title));
+        if (other.reason) row.appendChild(mk('span', 'mm-sub', `(${other.reason})`));
+      }
+      box.appendChild(row);
+    }
+    card.appendChild(box);
+  }
+
   function renderHeaderControls(card, summary, activeMode, activeGroupBy, opts) {
     const head = mk('div', 'mm-section-head');
     const titleWrap = mk('div');
@@ -2412,6 +2445,7 @@
     setAttr(card, 'aria-label', 'Review Inbox');
     renderHeaderControls(card, summary, activeMode, activeGroupBy, opts);
     void showChanges(card, opts);
+    renderDisagreements(card, summary, onOpenRecord);
     if (opts.semanticCheckStatus) {
       card.appendChild(mk('p', 'mm-sub mm-rv-omlx-status', String(opts.semanticCheckStatus)));
     }
