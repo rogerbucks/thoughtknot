@@ -28,10 +28,14 @@ function boxFor(ctx, els) {
 }
 
 /** The heading that an item is under, where a field groups the items. */
-function headingsIn(body) {
+export function headingsIn(body) {
   const found = new Map();
   let now;
-  for (const one of body?.children ?? []) {
+  // On a board they are in lanes.
+  const all = [...(body?.children ?? [])].flatMap((one) =>
+    one.dataset?.lane === undefined ? [one] : [...one.children],
+  );
+  for (const one of all) {
     if (one.classList.contains('tk-g-head')) now = one.querySelector?.('.tk-g-name')?.textContent;
     else found.set(one, now);
   }
