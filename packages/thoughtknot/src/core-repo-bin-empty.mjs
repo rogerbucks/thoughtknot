@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { dropOldPastes } from './core-data-paste.mjs';
 import { itemsInBin } from './core-repo-bin-lists.mjs';
 import { namesOf, versionFinder } from './core-repo-bin-versions.mjs';
 import { EMPTIED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
@@ -328,6 +329,7 @@ export function emptyBin(studioDb, { asAt, zoneDir, blobsDir }, rawCtx = {}) {
       const blobIds = new Set(nodes.flatMap((n) => media.all(n.id).map((r) => r.blob_id)));
       const files = filesNamedBy(db, nodes);
       if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => removeNodes(db, nodes, log));
+      dropOldPastes(db, log.recordedAt);
       const fields = removeDeletedFields(db, asAt, log);
       if (nodes.length + fields > 0) {
         // The search index keeps words of removed rows until its parts are merged.

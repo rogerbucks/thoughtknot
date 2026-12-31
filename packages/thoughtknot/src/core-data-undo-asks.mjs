@@ -1,0 +1,111 @@
+// What Undo asks before it takes something along that came later in a data table (#3542): rows and columns that others
+// filled in, and what was put in a table that would go to the Bin.
+import crypto from 'node:crypto';
+import { entriesBack, isSame, lastEntry, stateAfter } from './core-data-log.mjs';
+import { dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
+import { isDataEntry } from './core-data-work.mjs';
+import { CannotUndo } from './core-repo-undo-ink.mjs';
+
+export const some = (n, one, many = `${one}s`) => (n > 0 ? [`${n.toLocaleString('en')} ${n === 1 ? one : many}`] : []);
+export const isBy = (ctx, kind, id) => kind === ctx.actorKind && id === ctx.actorId;
+
+/** An assistant can't take back what someone else has built on. */
+function refuseOthers(db, ctx, id, range) {
+  if (ctx.actorKind === 'human') return;
+  for (const { actor_kind: kind, actor_id: by } of entriesBack(db, id, range)) {
+    if (!isBy(ctx, kind, by)) throw new CannotUndo('Someone else has changed it since.');
+  }
+}
+
+/** The user agrees to what is there now, so `stamp`, which is different when that is, is part of what they agree to. */
+const askSince = (out, node, stamp, words) =>
+  out.clashes.push({
+    ...{ path: 'added_since', was: 'Not there yet', now: words.join(', ') },
+    ...{ table: 'nodes', id: `${node.id}@${stamp}`, node: node.id, title: node.title },
+  });
+
+/** Before a table that was added goes to the bin: what was put in it since. */
+export function askAboutTable(db, ctx, node, revisions, out) {
+  const data = dataTable(db, node.id);
+  if (!data) return;
+  const own = revisions.findLast((r) => isDataEntry(r) && r.record_id === node.id);
+  const revId = own?.rev_id ?? revisions.at(-1).rev_id;
+  const state = stateAfter(db, data, revId);
+  if (state.later === 0) return;
+  refuseOthers(db, ctx, node.id, { after: revId });
+  const showing = db
+    .prepare(`SELECT COUNT(*) FROM ${data.table} WHERE hidden_by IS NULL AND row_id BETWEEN ? AND ?`)
+    .pluck();
+  const rows = joinRanges(state.added).reduce((sum, range) => sum + showing.get(...range), 0);
+  const cells = changedSince(db, data, state, () => true);
+  const shown = data.columns.filter(isShown);
+  const columns = shown.filter((c) => !state.columns.has(c.col)).length;
+  const settings = shown.filter((c) => state.columns.has(c.col) && isChanged(c, state)).length;
+  const words = [...some(rows, 'row'), ...some(columns, 'column'), ...some(cells, 'cell')];
+  words.push(...some(settings, 'changed column'));
+  if (words.length > 0) askSince(out, node, lastEntry(db, node.id), words);
+}
+
+/** Whether a setting of a column is different now, other than where the column is. */
+function isChanged(column, state) {
+  const { kind_rev: _a, place: _b, ...now } = column;
+  const { kind_rev: _c, place: _d, ...then } = state.columns.get(column.col) ?? {};
+  return !isSame(now, then);
+}
+
+/**
+ * How many cells that show say something else than they did then. `goes` picks the cells, by row and column, and `see`
+ * gets each one. A row is read once, because reading one with long values takes time.
+ */
+function changedSince(db, { table, columns }, state, goes, see = () => {}) {
+  const cols = columns.filter((c) => isShown(c) && state.cells.has(c.col)).map((c) => c.col);
+  if (cols.length === 0) return 0;
+  const added = joinRanges(state.added);
+  const rows = new Set(cols.flatMap((col) => [...state.cells.get(col).keys()]));
+  const read = db.prepare(`SELECT hidden_by, ${cols.join(', ')} FROM ${table} WHERE row_id = ?`);
+  let count = 0;
+  for (const row of rows) {
+    if (isInRanges(added, row)) continue;
+    const now = read.get(row);
+    if (!now || now.hidden_by !== null) continue;
+    for (const col of cols) {
+      const then = state.cells.get(col);
+      if (!then.has(row) || then.get(row) === now[col] || !goes(row, col)) continue;
+      see(`${row}/${col}`, now[col]);
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** Asks before rows and columns go that hold something from later. */
+export function askAboutLater(db, ctx, work, revId, { goneRows, goneColumns }, out) {
+  if (goneRows.length === 0 && goneColumns.size === 0) return;
+  const state = stateAfter(db, work, revId, work.revId);
+  if (state.later === 0) return;
+  const seen = crypto.createHash('sha256');
+  const see = (...what) => seen.update(JSON.stringify(what));
+  let cells = changedSince(db, work, state, (row, col) => goneColumns.has(col) || isInRanges(goneRows, row), see);
+  let settings = 0;
+  for (const column of work.columns.filter((c) => goneColumns.has(c.col) && isShown(c))) {
+    const filled = db
+      .prepare(
+        `SELECT row_id, ${column.col} FROM ${work.table}
+         WHERE hidden_by IS NULL AND ${column.col} IS NOT NULL AND row_id BETWEEN ? AND ?`,
+      )
+      .raw();
+    for (const range of joinRanges(state.added)) {
+      for (const [row, value] of filled.iterate(...range)) {
+        see(`${row}/${column.col}`, value);
+        cells += 1;
+      }
+    }
+    if (isChanged(column, state)) {
+      see(column);
+      settings += 1;
+    }
+  }
+  if (cells + settings === 0) return;
+  refuseOthers(db, ctx, work.id, { after: revId, before: work.revId });
+  askSince(out, work, seen.digest('hex'), [...some(cells, 'cell'), ...some(settings, 'changed column')]);
+}

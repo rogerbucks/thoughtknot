@@ -2,9 +2,8 @@
 // reversible field diffs, safe declarative query validation, and hybrid datasets DDL.
 
 import crypto from 'node:crypto';
-import { DATASET_COLUMN_TYPES, DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
-import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
-import { assertActorAllowed } from './sqlite-engine.mjs';
+import { DATASET_COLUMN_TYPES, DATASET_TABLE_RE } from './core-repo-dataset-columns.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
 import { getQueryableFieldKeys } from './type-registry.mjs';
 
 const UTC_Z_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
@@ -298,86 +297,4 @@ export function buildDatasetSchema(tableName, rawColumns) {
     }
     return { col: `c_${idx + 1}`, header: header.trim(), type: rawType };
   });
-}
-
-/** Creates a hybrid dataset table ds_<id> with synthetic c_1..c_n columns (human actor required; AI DDL banned). */
-export function createDatasetTable(
-  studioDb,
-  { datasetId, tableName, columns, actorKind = 'human', actorId = 'human', source = 'host', now = nowUtcZ(), logRev },
-) {
-  assertActorAllowed(actorKind, { privileged: true });
-  if (!isSafeId(datasetId)) throw new Refusal('schema', `Invalid datasetId: ${String(datasetId)}`);
-  assertUtcZ(now, 'now');
-  const mapped = buildDatasetSchema(tableName, columns);
-  const colDdl = mapped.map((c) => `${c.col} ${c.type}`).join(', ');
-  const columnsJson = canonicalJson(mapped);
-  const txId = crypto.randomUUID();
-
-  return studioDb.writeImmediate((db) => {
-    db.exec(`CREATE TABLE ${tableName} (row_id INTEGER PRIMARY KEY, ${colDdl})`);
-    db.prepare(
-      'INSERT INTO datasets (dataset_id, table_name, columns_json, schema_rev, created_at) VALUES (?, ?, ?, 1, ?)',
-    ).run(datasetId, tableName, columnsJson, now);
-    if (logRev) {
-      logRev(db, {
-        txId,
-        entryKind: 'snapshot',
-        recordRev: 1,
-        tableName: 'datasets',
-        recordId: datasetId,
-        op: 'insert',
-        diff: { table_name: tableName, columns: mapped },
-        recordedAt: now,
-        source,
-        actorKind,
-        actorId,
-      });
-    }
-    return { dataset_id: datasetId, table_name: tableName, columns: mapped, schema_rev: 1, created_at: now };
-  }).result;
-}
-
-/** Inserts bulk rows into a registered ds_<id> table and logs 1 batch revision row. */
-export function insertDatasetRows(
-  studioDb,
-  { datasetId, rows, actorKind = 'importer', actorId = 'importer', source = 'import', now = nowUtcZ(), logRev },
-) {
-  assertActorAllowed(actorKind);
-  if (!Array.isArray(rows) || rows.length === 0) throw new Refusal('schema', 'rows must be a non-empty array.');
-  assertUtcZ(now, 'now');
-  const reg = studioDb.db.prepare('SELECT * FROM datasets WHERE dataset_id = ?').get(datasetId);
-  if (!reg) throw new Refusal('not_found', `Dataset not found: ${datasetId}`);
-  const cols = readDatasetColumns(reg);
-  const colNames = cols.map((c) => c.col);
-  const placeholders = colNames.map(() => '?').join(', ');
-  const txId = crypto.randomUUID();
-
-  return studioDb.writeImmediate((db) => {
-    const stmt = db.prepare(`INSERT INTO ${reg.table_name} (${colNames.join(', ')}) VALUES (${placeholders})`);
-    const rowIds = [];
-    for (const row of rows) {
-      const vals = cols.map((c, i) => {
-        if (Array.isArray(row)) return row[i] ?? null;
-        return row[c.col] !== undefined ? row[c.col] : (row[c.header] ?? null);
-      });
-      const info = stmt.run(...vals);
-      rowIds.push(Number(info.lastInsertRowid));
-    }
-    if (logRev) {
-      logRev(db, {
-        txId,
-        entryKind: 'diff',
-        recordRev: reg.schema_rev,
-        tableName: reg.table_name,
-        recordId: datasetId,
-        op: 'batch',
-        diff: { inserted_count: rowIds.length, first_row_id: rowIds[0], last_row_id: rowIds.at(-1) },
-        recordedAt: now,
-        source,
-        actorKind,
-        actorId,
-      });
-    }
-    return { tableName: reg.table_name, inserted: rowIds.length, rowIds };
-  }).result;
 }

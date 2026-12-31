@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rebuildOldTables } from '../src/core-data-store.mjs';
 import { openEncryptedSqlite } from '../src/sqlite-engine.mjs';
 import { listMigrations } from '../src/sqlite-migrations.mjs';
 
@@ -362,6 +363,36 @@ export function addBaselines(db) {
   });
 }
 
+/** What a data table from before says once it is made again in the form of format 10. No value is lost. */
+export const SHEET_NOW = Object.freeze({
+  'datasets/sheet': {
+    columns_json: JSON.stringify([
+      {
+        ...{ col: 'c_1', header: 'Cost', type: 'TEXT', kind: 'number', kind_rev: 1, place: 1 },
+        ...{ settings: {}, choices: [], hidden_by: null },
+      },
+    ]),
+  },
+  'ds_sheet/1': { c_1: '0.1' },
+});
+
+/** The changes of data tables, and a paste that is not all in, came with format 10. */
+export function addDataTables(db) {
+  rebuildOldTables(db);
+  db.prepare("UPDATE ds_sheet SET note_id = 'plain', hidden_by = 11, rev = 2 WHERE row_id = 1").run();
+  insertRows(db, {
+    data_changes: [
+      { dataset_id: 'sheet', rev_id: 11, part: 0, changes_json: '[{"t":"marks","rows":[[1,1,null,11]]}]' },
+    ],
+    data_pastes: [
+      {
+        ...{ dataset_id: 'sheet', paste_id: 'paste-01', part: 1, actor_kind: 'human', actor_id: 'human' },
+        ...{ kept_at: DAY, row_count: 1, parts: 2, about: 'Prices', rows_json: '[["7"]]' },
+      },
+    ],
+  });
+}
+
 /** Fills a vault that is already open. The rows with no home in an older format are added when the table exists. */
 export function fillVault(db, tier) {
   db.exec('CREATE TABLE ds_sheet (row_id INTEGER PRIMARY KEY, "c_1" REAL)');
@@ -372,6 +403,7 @@ export function fillVault(db, tier) {
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'fields'").get()) addFieldRows(db);
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'baselines'").get()) addBaselines(db);
   if (db.prepare("SELECT 1 FROM pragma_table_info('revisions') WHERE name = 'why'").get()) addWhoAndWhy(db);
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'data_changes'").get()) addDataTables(db);
 }
 
 /** Writes a vault exactly as the first version of the app left it, with a row in every table it had. */
