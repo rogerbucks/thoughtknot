@@ -77,7 +77,7 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   if (!isEmpty) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');
-  const isMore = (el) => !el.classList.contains('tk-fields') || el.querySelector('input, select');
+  const isMore = (el) => !el.classList.contains('tk-fields') || el.querySelector('input, select, textarea');
   const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');
   const say = (text) => box.appendChild(mk(doc, 'p', '', text));

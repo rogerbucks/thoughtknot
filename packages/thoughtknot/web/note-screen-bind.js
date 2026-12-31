@@ -1,6 +1,7 @@
 // Everything on the note screen that is done on the items themselves, by mouse, touch or keyboard. The order matters,
 // because each of these hears of a press before the next one does.
 
+import { watchPresses } from './note-fields-data.js';
 import { bindDragging } from './note-screen-drag.js';
 import { bindEditing } from './note-screen-edit.js';
 import { bindHighlights } from './note-screen-highlight-bar.js';
@@ -8,6 +9,7 @@ import { bindKeys } from './note-screen-keys.js';
 import { bindPicking } from './note-screen-pick.js';
 
 export function bindWork(ctx) {
+  watchPresses(ctx);
   // First, so that letting go of a dragged item does not select anything.
   bindDragging(ctx);
   // Before editing, because a press on a highlight is for the highlight.

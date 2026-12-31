@@ -16,6 +16,14 @@ function findShown({ ui, local }, id) {
   return pressed || all.find((x) => holderOf(x) === local.selectedIn) || all[0] || null;
 }
 
+/** In a table the bar stands at the foot, because beside a row it would lie on top of the next one. */
+function placeBar(ctx, el) {
+  const isRow = el.tagName === 'TR';
+  ctx.ui.itemBar.classList.toggle('is-row', isRow);
+  if (isRow) Object.assign(ctx.ui.itemBar.style, { top: '', left: '', visibility: '' });
+  else placeBeside(ctx, el);
+}
+
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
 export function placeItemBar(ctx, screen) {
   const { doc, ui, local, hostEl } = ctx;
@@ -74,7 +82,7 @@ export function placeItemBar(ctx, screen) {
               label: 'Edit the words',
               text: 'Edit',
               iconName: 'edit',
-              run: () => ctx.editWords(id, { el }),
+              run: () => (el.tagName === 'TR' ? ctx.editRow(id) : ctx.editWords(id, { el })),
             }),
             'Enter',
           ),
@@ -104,13 +112,13 @@ export function placeItemBar(ctx, screen) {
     local.bringIntoView = null;
     el.scrollIntoView?.({ block: 'center' });
   }
-  placeBeside(ctx, el);
+  placeBar(ctx, el);
   nameGroup(ctx, node, el, naming === id);
 }
 
 export function followItem(ctx) {
   const id = ctx.local.selectedNodeId;
   const el = id && !ctx.ui.itemBar.hidden ? ctx.ui.treeHost.querySelector?.('.is-selected') : null;
-  if (el) placeBeside(ctx, el);
+  if (el) placeBar(ctx, el);
   ctx.followMark?.();
 }

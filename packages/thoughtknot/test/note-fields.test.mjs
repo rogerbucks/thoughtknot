@@ -369,3 +369,71 @@ test('the first name of a choice can be used again after it was renamed', async 
   );
   assert.equal(choices[0].id, 'Small');
 });
+
+test('a name that is left by pressing a kind is saved, and so is the kind', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'text');
+  await fx.press(`field-${fx.id('Plot')}`);
+  const [box, kind] = [fx.byKey('field-name'), fx.byKey('kind-number')];
+  box.focus();
+  box.value = 'Bed';
+  box.oninput();
+  await fx.pressKey('', { type: 'pointerdown' });
+  box.blur();
+  await settle();
+  assert.ok(fx.byKey('kind-number') === kind, 'the button that is pressed is still there');
+  await fx.pressKey('', { type: 'pointerup' });
+  await fx.click(kind);
+  await settle();
+  const [field] = await fx.readFields();
+  assert.deepEqual([field.name, field.kind], ['Bed', 'number']);
+  assert.ok(!/changed since/.test(fx.panel('field')));
+});
+
+test('a choice that is renamed and then moved keeps its new name', async (t) => {
+  const fx = await open(t);
+  await fx.add('Size', 'choice');
+  for (const name of ['Large', 'Small']) await fx.typeIn('choice-new', name);
+  const up = fx.byKey('choice-up-1');
+  const box = fx.byKey('choice-1');
+  box.value = 'Tiny';
+  box.oninput();
+  box.onblur();
+  await fx.click(up);
+  await settle();
+  const [{ choices }] = await fx.readFields();
+  assert.deepEqual(
+    choices.map((c) => c.name),
+    ['Tiny', 'Large'],
+  );
+});
+
+test('a name that is refused after the panel was closed is still reported', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'text');
+  await fx.add('Bed', 'text');
+  await fx.press(`field-${fx.id('Plot')}`);
+  const box = fx.byKey('field-name');
+  box.value = 'Bed';
+  box.oninput();
+  box.onblur();
+  await fx.press(`field-${fx.id('Plot')}`);
+  await settle();
+  assert.ok(!fx.isOpen('field'));
+  assert.match(fx.said(), /That was not changed\./);
+});
+
+test('leaving a value that does not fit keeps the focus on what comes next', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  await fx.add('Owner', 'text');
+  const box = fx.box('Plot');
+  box.focus();
+  box.value = 'abc';
+  box.oninput();
+  box.blur();
+  fx.box('Owner').focus();
+  await settle();
+  assert.match(fx.why(), /"abc" is not/);
+  assert.ok(fx.doc.activeElement === fx.box('Owner'));
+});

@@ -13,7 +13,7 @@ import {
 import { renderFocusFilterRibbon } from '../web/focus-filter.js';
 import { isMediaBlockPrivacyBlocked, renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
 import { renderSearchFilterBar } from '../web/search-filter-ui.js';
-import { makeTreeCallbacks, renderFocusSection } from '../web/stage2-workspace-actions.js';
+import { renderFocusSection } from '../web/stage2-workspace-actions.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 
 function makeWorkspaceFixture(zone = 'private') {
@@ -287,50 +287,6 @@ test('Fix 4: multimedia-block-view renders data blocks via renderDataFieldsGrid'
   assert.equal(dataBlocks[0].querySelector('.tk-mm-data-title').textContent, 'Summary');
   assert.ok(dataBlocks[0].querySelectorAll('.tk-mm-field-val').some((d) => d.textContent === '{"env":"local"}'));
   assert.equal(dataBlocks[2].querySelector('.tk-mm-data-title').textContent, 'Inline');
-});
-
-test('Fix 5: onEditCell safely parses object, malformed, array, null, and JSON string properties_json', async () => {
-  const patches = [];
-  const nodes = [
-    { id: 'n-obj', rev: 1, properties_json: { owner: 'Alice' } },
-    { id: 'n-bad', rev: 2, properties_json: '{not valid json' },
-    { id: 'n-arr', rev: 3, properties_json: '[1, 2, 3]' },
-    { id: 'n-null', rev: 4, properties_json: null },
-    { id: 'n-str', rev: 5, properties_json: '{"role":"lead"}' },
-  ];
-  const nodesById = new Map(nodes.map((n) => [n.id, n]));
-  const cbs = makeTreeCallbacks(
-    {
-      local: {
-        activeContainerId: 'c-1',
-        activeTabByContainer: new Map(),
-        collapsedIds: new Set(),
-        unrolledMirrorPaths: new Set(),
-        steppedInIds: new Set(),
-      },
-      api: async (url, opts) => (patches.push({ url, body: opts.body }), { ok: true }),
-      asStep: (fn) => fn(),
-      coreBase: () => '/api/core/research',
-      setStatus: () => {},
-      loadStage: async () => {},
-      renderStage: () => {},
-      renderInspector: () => {},
-    },
-    nodesById,
-    { id: 'c-1' },
-  );
-
-  await cbs.onEditCell('n-obj', 'status', 'done');
-  await cbs.onEditCell('n-bad', 'status', 'fixed');
-  await cbs.onEditCell('n-arr', 'status', 'clean');
-  await cbs.onEditCell('n-null', 'status', 'new');
-  await cbs.onEditCell('n-str', 'status', 'ok');
-
-  assert.deepEqual(patches[0].body.patch.properties_json, { owner: 'Alice', status: 'done' });
-  assert.deepEqual(patches[1].body.patch.properties_json, { status: 'fixed' });
-  assert.deepEqual(patches[2].body.patch.properties_json, { status: 'clean' });
-  assert.deepEqual(patches[3].body.patch.properties_json, { status: 'new' });
-  assert.deepEqual(patches[4].body.patch.properties_json, { role: 'lead', status: 'ok' });
 });
 
 test('Guards: edited web files stay <= 390 lines and contain zero unsafe HTML/eval sinks', () => {

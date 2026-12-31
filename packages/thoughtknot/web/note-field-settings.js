@@ -3,7 +3,7 @@
 
 import { FIELD_KINDS, isCurrency } from './field-values.js';
 import { usualCurrency } from './note-field-add.js';
-import { currencySign, noteOf, takeOff } from './note-fields-data.js';
+import { currencySign, noteOf, takeOff, whenReleased } from './note-fields-data.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -14,21 +14,29 @@ const at = (ctx, id) => `${ctx.coreBase()}/fields/${encodeURIComponent(id)}`;
 
 /** Runs a change and draws the panel again. What went wrong is said in the panel, where the user is looking. */
 async function change(ctx, view, fn) {
+  const { ask } = view;
   view.why = '';
+  await whenReleased(ctx);
   try {
     await ctx.asStep(async () => {
       await fn();
       await ctx.loadStage();
     });
-    view.ask = null;
+    // A question that came up in the meantime stays.
+    if (view.ask === ask) view.ask = null;
   } catch (err) {
     view.why = err.message;
+    if (!view.isOpen()) ctx.setStatus(`That was not changed. ${err.message}`);
   }
   view.draw();
 }
 
-const patchField = (ctx, field, patch) =>
-  ctx.userApi()(at(ctx, field.id), { method: 'PATCH', body: { expected_rev: field.rev, patch } });
+/** Changes the field as it is by now: leaving a box can have saved something just before a button was pressed. */
+function patchField(ctx, { id }, change) {
+  const now = ctx.local.fields.find((f) => f.id === id);
+  if (!now) throw new Error('That field is no longer there.');
+  return ctx.userApi()(at(ctx, id), { method: 'PATCH', body: { expected_rev: now.rev, patch: change(now) } });
+}
 
 function textRow(ctx, view, { key, label, value, save, upper = false, isBare = false }) {
   const { doc } = ctx;
@@ -66,8 +74,8 @@ function textRow(ctx, view, { key, label, value, save, upper = false, isBare = f
 async function pickKind(ctx, view, field, kind) {
   if (kind === field.kind) return;
   const currency = kind === 'money' ? (field.settings.currency ?? usualCurrency(ctx.local.fields)) : null;
-  const settings = currency ? { settings: { ...field.settings, currency } } : {};
-  const apply = () => change(ctx, view, () => patchField(ctx, field, { kind, ...settings }));
+  const patch = ({ settings }) => ({ kind, ...(currency ? { settings: { ...settings, currency } } : {}) });
+  const apply = () => change(ctx, view, () => patchField(ctx, field, patch));
   try {
     const query = new URLSearchParams({ kind, ...(currency ? { currency } : {}) });
     const out = await ctx.userApi()(`${at(ctx, field.id)}/try?${query}`);
@@ -113,7 +121,9 @@ function renderAsk(ctx, view, field) {
 function renderChoices(ctx, view, field) {
   const { doc } = ctx;
   const box = mk(doc, 'div', 'tk-f-choices');
-  const save = (choices) => void change(ctx, view, () => patchField(ctx, field, { choices }));
+  const save = (next) =>
+    void change(ctx, view, () => patchField(ctx, field, ({ choices }) => ({ choices: next(choices) })));
+  const isIt = (one) => (c) => c.id === one.id;
   box.append(menuHeading(doc, 'Choices, lowest first'));
   for (const [i, one] of field.choices.entries()) {
     const row = mk(doc, 'div', 'tk-f-choice');
@@ -122,28 +132,33 @@ function renderChoices(ctx, view, field) {
       label: `Choice ${i + 1}`,
       isBare: true,
       value: one.name,
-      save: (name) => save(field.choices.with(i, { ...one, name })),
+      save: (name) => save((all) => all.map((c) => (isIt(one)(c) ? { ...c, name } : c))),
     });
     const up = barButton(doc, {
       key: `choice-up-${i}`,
       label: `Move ${one.name} up`,
       text: 'Up',
-      run: () => save(field.choices.with(i - 1, one).with(i, field.choices[i - 1])),
+      run: () =>
+        save((all) => {
+          const was = all.findIndex(isIt(one));
+          return was < 1 ? all : all.with(was - 1, all[was]).with(was, all[was - 1]);
+        }),
     });
     up.disabled = i === 0;
     const drop = barButton(doc, {
       key: `choice-drop-${i}`,
       label: `Remove ${one.name}`,
       iconName: 'close',
-      run: () => save(field.choices.toSpliced(i, 1)),
+      run: () => save((all) => all.filter((c) => !isIt(one)(c))),
     });
     row.append(input, up, drop);
     box.append(row);
   }
   const add = (name) => {
     // A choice keeps its id when it is renamed, so its first name can be taken as an id and still be free as a name.
-    const isTaken = field.choices.some((c) => c.id.toLowerCase() === name.toLowerCase());
-    save([...field.choices, isTaken ? { id: `${name.slice(0, 40)}-${Date.now().toString(36)}`, name } : { name }]);
+    const isTaken = (all) => all.some((c) => c.id.toLowerCase() === name.toLowerCase());
+    const id = `${name.slice(0, 40)}-${Date.now().toString(36)}`;
+    save((all) => [...all, isTaken(all) ? { id, name } : { name }]);
   };
   box.append(textRow(ctx, view, { key: 'choice-new', label: 'Add a choice', value: '', save: add }));
   return box;
@@ -172,11 +187,12 @@ function renderDates(ctx, view, field) {
     pick.onchange = () => {
       const next = { ...now, [part]: pick.value };
       view.dates = next;
-      const { start: _start, end: _end, ...rest } = field.settings;
       // One of the two says nothing yet, so it is saved once both are chosen, or neither.
       if (Boolean(next.start) !== Boolean(next.end)) return void view.draw();
-      const settings = next.start ? { ...rest, ...next } : rest;
-      void change(ctx, view, () => patchField(ctx, field, { settings })).then(() => (view.dates = null));
+      const patch = ({ settings: { start: _start, end: _end, ...rest } }) => ({
+        settings: next.start ? { ...rest, ...next } : rest,
+      });
+      void change(ctx, view, () => patchField(ctx, field, patch)).then(() => (view.dates = null));
     };
     row.append(mk(doc, 'span', '', label), pick);
     box.append(row);
@@ -204,7 +220,7 @@ function drawField(ctx, screen, view) {
   if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
   const isUser = Boolean(ctx.userApi());
   if (isUser) {
-    const rename = (name) => void change(ctx, view, () => patchField(ctx, field, { name }));
+    const rename = (name) => void change(ctx, view, () => patchField(ctx, field, () => ({ name })));
     body.append(textRow(ctx, view, { key: 'field-name', label: 'Name', value: field.name, save: rename }));
     body.append(menuHeading(doc, 'Kind'));
     const kinds = mk(doc, 'div', 'tk-f-kinds');
@@ -220,8 +236,8 @@ function drawField(ctx, screen, view) {
       const { currency } = field.settings;
       const save = (code) => {
         if (isCurrency(code)) {
-          const settings = { ...field.settings, currency: code };
-          return void change(ctx, view, () => patchField(ctx, field, { settings }));
+          const patch = ({ settings }) => ({ settings: { ...settings, currency: code } });
+          return void change(ctx, view, () => patchField(ctx, field, patch));
         }
         view.why = 'A currency has three letters, such as AUD.';
         return view.draw();
@@ -256,13 +272,13 @@ function drawField(ctx, screen, view) {
 /** Opens the panel under the name of the field, or closes it when it is open there. */
 export function openFieldPanel(ctx, screen, { nodeId, fieldId, button }) {
   const view = { nodeId, fieldId, ask: null, why: '', dates: null, typed: new Map() };
+  view.isOpen = () => screen.panels.current() === 'field' && ctx.local.openField === fieldId;
   view.draw = () => {
-    if (screen.panels.current() !== 'field') return;
+    if (!view.isOpen()) return;
     keepFocus(ctx.doc, ctx.hostEl, () => drawField(ctx, screen, view));
     screen.panels.holdFocus();
   };
-  const isOpen = screen.panels.current() === 'field' && ctx.local.openField === fieldId;
-  if (isOpen) return void screen.panels.close();
+  if (view.isOpen()) return void screen.panels.close();
   ctx.local.openField = fieldId;
   screen.fill.field = () => drawField(ctx, screen, view);
   screen.panels.open('field', button);

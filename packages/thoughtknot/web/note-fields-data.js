@@ -23,12 +23,10 @@ export function blanksOf(ctx, nodeId) {
   return blankFields.get(key);
 }
 
-/** The fields to show on a note, by name. A start and an end stand before their duration. */
-export function fieldsOn(ctx, node) {
-  const { fields } = ctx.local;
-  const blanks = blanksOf(ctx, node.id);
-  const has = (f) => blanks.has(f.id) || !isEmptyValue(rawOf(node, f));
-  const here = fields.filter(has);
+/** The fields that any of these notes has, by name. A start and an end stand before their duration. */
+export function fieldsFor(ctx, nodes) {
+  const has = (node, f) => blanksOf(ctx, node.id).has(f.id) || !isEmptyValue(rawOf(node, f));
+  const here = ctx.local.fields.filter((f) => nodes.some((node) => has(node, f)));
   const linked = new Map();
   for (const f of here.filter((one) => one.kind === 'duration')) {
     for (const [i, id] of [f.settings.start, f.settings.end].entries()) if (id) linked.set(id, [f, i]);
@@ -41,6 +39,35 @@ export function fieldsOn(ctx, node) {
     .map((f) => [f, ...place(f)])
     .sort((a, b) => a[1].localeCompare(b[1]) || a[2] - b[2])
     .map(([f]) => f);
+}
+
+export const fieldsOn = (ctx, node) => fieldsFor(ctx, [node]);
+
+/**
+ * Resolves once no mouse button or finger is down and the focus is where it is going. Saving draws the note again, and a press that has begun on something
+ * would come to nothing if that were replaced before it ends.
+ */
+export function whenReleased({ local }) {
+  return local.press ?? new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+export function watchPresses({ doc, local }) {
+  let lift = null;
+  const on = (type, fn) => doc.addEventListener?.(type, fn, true);
+  on('pointerdown', () => {
+    lift?.();
+    local.press = new Promise((resolve) => (lift = resolve));
+  });
+  const end = () => {
+    const done = lift;
+    lift = null;
+    // The click comes just after the button is let go.
+    setTimeout(() => {
+      if (!lift) local.press = null;
+      done?.();
+    }, 0);
+  };
+  for (const type of ['pointerup', 'pointercancel']) on(type, end);
 }
 
 /** What stands in the box for a stored value. */
@@ -130,6 +157,7 @@ async function setValue(ctx, id, field, value) {
 /** Saves what was typed, unless it says the same as what is stored. */
 export async function saveField(ctx, id, field, typed) {
   const { local } = ctx;
+  await whenReleased(ctx);
   const node = noteOf(ctx, id);
   if (!node) return void ctx.setStatus('That note is no longer here.');
   const key = draftKey(ctx, node, field);

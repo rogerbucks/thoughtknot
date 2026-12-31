@@ -305,8 +305,8 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
       activeTabId: activeTabByContainer.get(nodeId) || null,
       searchQuery,
     });
-    if (computed.mode === 'table')
-      return void body.appendChild(renderTableLayout(doc, computed, { callbacks, readOnly }));
+    const own = computed.mode === 'table' && callbacks.renderTable?.(node, computed, { readOnly });
+    if (computed.mode === 'table') return void body.appendChild(own || renderTableLayout(doc, computed, { callbacks }));
     if (computed.mode === 'chart') return void body.appendChild(renderChartLayout(doc, computed, { callbacks }));
     if (computed.mode === 'tabs') {
       return renderTabsBody(ctx, body, computed, { node, depth, placementPath, ancestorIds, layoutMode, readOnly });

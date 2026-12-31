@@ -71,7 +71,8 @@ const COLUMN_NAMES = Object.freeze({
   trust_status: 'Checked',
 });
 
-export function renderTableLayout(doc, layoutData, { callbacks, readOnly }) {
+/** A plain table, for a place that has no note screen around it. */
+export function renderTableLayout(doc, layoutData, { callbacks }) {
   const table = mk(doc, 'table', 'tk-layout-table');
   const thead = mk(doc, 'thead');
   const headRow = mk(doc, 'tr');
@@ -86,14 +87,7 @@ export function renderTableLayout(doc, layoutData, { callbacks, readOnly }) {
     for (const col of layoutData.columns) {
       const td = mk(doc, 'td');
       const val = col in (row.node || {}) ? row.node[col] : (row.props[col] ?? '');
-      if (!readOnly && (col === 'title' || col in row.props)) {
-        const inp = mk(doc, 'input', 'tk-table-input');
-        inp.value = String(val ?? '');
-        inp.onchange = () => callbacks.onEditCell?.(row.node.id, col, inp.value);
-        td.appendChild(inp);
-      } else {
-        td.textContent = col === 'trust_status' && val === 'official' ? 'checked' : String(val ?? '');
-      }
+      td.textContent = col === 'trust_status' && val === 'official' ? 'checked' : String(val ?? '');
       tr.appendChild(td);
     }
     tbody.appendChild(tr);

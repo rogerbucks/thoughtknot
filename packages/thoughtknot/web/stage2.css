@@ -294,20 +294,6 @@ p.tk-mm-text {
   text-align: left;
 }
 
-.tk-table-input {
-  width: 100%;
-  background: transparent;
-  border: 1px solid transparent;
-  color: inherit;
-  padding: 2px 4px;
-}
-
-.tk-table-input:focus-visible {
-  border-color: var(--tk-brand, #38bdf8);
-  outline: 2px solid var(--tk-brand, #38bdf8);
-  outline-offset: 2px;
-}
-
 .tk-chart-bars {
   display: flex;
   flex-direction: column;

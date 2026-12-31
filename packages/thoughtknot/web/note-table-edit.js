@@ -1,0 +1,205 @@
+// Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
+
+import { canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { makeBox } from './note-fields.js';
+import { draftKey, noteOf, rawOf, saveField, shownValue, whenReleased } from './note-fields-data.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+
+export const keyOf = ({ node, col }) => `cell-${node.id}|${col.id}`;
+const isName = (col) => col.id === 'name';
+const canChange = ({ node, col }) => !col.isFixed && (isName(col) || canHaveFields(node));
+
+/** The box in a cell. What is typed is kept beside it, so it is still there after the note is drawn again. */
+export function openCell(table, cell) {
+  const { ctx } = table;
+  const { doc, local } = ctx;
+  const { td, node, col } = cell;
+  const edit = local.cellEdit;
+  const value = isName(col) ? node.title || '' : shownValue(col, rawOf(node, col));
+  const draft = isName(col) ? null : local.fieldDrafts.get(draftKey(ctx, node, col));
+  const fits = isName(col) || readValue(col, rawOf(node, col)).fits;
+  // A date that was typed over, or that can't be read as one, is put right as text.
+  const isText = isName(col) || (col.kind === 'date' && (edit.isTyped || draft?.why));
+  const { box, isPick, isDate, isLong } = makeBox(doc, isText ? { kind: 'text' } : col, value, fits);
+  // What the box makes of the value, so that only what is typed counts as a change.
+  const stored = box.value;
+  box.value = edit.text ?? draft?.text ?? stored;
+  edit.text = box.value;
+  box.classList.add('tk-t-box');
+  box.setAttribute('aria-label', `${col.name}, ${node.title || 'Untitled'}`);
+  box.dataset.k = `box-${keyOf(cell)}`;
+  td.classList.add('is-editing');
+  td.append(box);
+  let isDone = false;
+  const finish = (next = null) => {
+    if (isDone) return;
+    isDone = true;
+    box.onblur = null;
+    local.cellEdit = null;
+    // A date that is only half typed says nothing, and must not clear the one that is stored.
+    const isHalf = isDate && box.validity?.badInput;
+    if (isHalf) ctx.setStatus(`${col.name} was not changed, because the date was not complete.`);
+    const typed = isHalf ? stored : box.value;
+    // What was refused before stays as it is until something else is typed.
+    const isSame = !isHalf && draft?.text === typed;
+    if (!isSame && !isName(col)) local.fieldDrafts.delete(draftKey(ctx, node, col));
+    table.fill(cell);
+    if (next) table.choose(next);
+    if (!isSame) void save(ctx, cell, typed, stored);
+  };
+  box.oninput = () => (edit.text = box.value);
+  box.onchange = () => {
+    edit.text = box.value;
+    if (isPick) finish(cell);
+  };
+  box.onblur = () => finish();
+  for (const type of ['onclick', 'ondblclick']) box[type] = (ev) => ev.stopPropagation();
+  box.onkeydown = (ev) => {
+    ev.stopPropagation();
+    if (ev.isComposing || !['Escape', 'Enter', 'Tab'].includes(ev.key)) return;
+    // In a text of several lines, Shift and Enter makes another one.
+    if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
+    ev.preventDefault();
+    // Escape saves too, so typing is never lost.
+    if (ev.key === 'Escape') finish(cell);
+    else if (ev.key === 'Enter') finish(table.next(cell, 0, ev.shiftKey ? -1 : 1) ?? cell);
+    else finish(table.next(cell, ev.shiftKey ? -1 : 1, 0, { wraps: true }) ?? cell);
+  };
+  return box;
+}
+
+/** Starts changing a cell, with what is in it or with the first letter that was typed over it. */
+export function startCell(table, cell, letter = null) {
+  const { ctx } = table;
+  const { local } = ctx;
+  if (!canChange(cell)) {
+    const why = cell.col.isFixed ? 'Open the item to check it.' : "This item can't have fields.";
+    return void ctx.setStatus(why);
+  }
+  const isPick = ['choice', 'yesno'].includes(cell.col.kind);
+  // A letter doesn't say which choice is meant, so it only opens the list.
+  const isTyped = letter !== null && !isPick;
+  local.cellEdit = { key: keyOf(cell), text: isTyped ? letter : null, isTyped };
+  table.fill(cell);
+  const box = cell.td.querySelector('.tk-t-box');
+  box.focus();
+  if (!isPick && box.type !== 'date') box.setSelectionRange?.(isTyped ? box.value.length : 0, box.value.length);
+}
+
+async function save(ctx, { node, col }, typed, stored) {
+  if (!isName(col)) {
+    if (typed !== stored) await saveField(ctx, node.id, col, typed);
+    return;
+  }
+  const title = typed.trim();
+  if (!title || title === stored) return;
+  await whenReleased(ctx);
+  await ctx.saveTitle(node.id, title);
+}
+
+export function clearCell(table, cell) {
+  const { ctx } = table;
+  if (cell.col.isFixed || !canHaveFields(cell.node)) return;
+  if (isName(cell.col)) return void ctx.setStatus('An item keeps its name. Type a new one over it.');
+  const hadDraft = ctx.local.fieldDrafts.delete(draftKey(ctx, cell.node, cell.col));
+  if (hadDraft) table.fill(cell);
+  void save(ctx, cell, '', shownValue(cell.col, rawOf(cell.node, cell.col)));
+}
+
+/** The rows and cells of copied text. A cell in quotes can hold a new line, a tab, or two quotes for one. */
+export function readCells(text) {
+  const rows = [[]];
+  const pattern = /(?:"((?:[^"]|"")*)"(?=[\t\n]|$)|([^\t\n]*))(\t|\n|$)/gy;
+  const all = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
+  while (pattern.lastIndex <= all.length) {
+    const [, quoted, plain, end] = pattern.exec(all);
+    rows.at(-1).push(quoted === undefined ? plain : quoted.replaceAll('""', '"'));
+    if (!end) break;
+    if (end === '\n') rows.push([]);
+  }
+  return rows;
+}
+
+const THOUSANDS = /\d{1,3}(?:,\d{3})+(?![\d,])/;
+/** What a pasted value means. A choice goes by the name it has now, and not by one it had before. */
+function readPasted(col, text) {
+  if (isNumberKind(col.kind)) return text.replace(THOUSANDS, (n) => n.replaceAll(',', ''));
+  const name = text.trim().toLowerCase();
+  return (col.kind === 'choice' && col.choices.find((c) => c.name.toLowerCase() === name)?.id) || text;
+}
+
+/** Sorts what was copied into what to save, and how many cells can't take their value. */
+function planPaste(table, start, copied) {
+  const plan = { titles: [], values: new Map(), count: 0, refused: 0, outside: 0 };
+  for (const [y, line] of copied.entries()) {
+    for (const [x, text] of line.entries()) {
+      const cell = table.next(start, x, y);
+      if (!cell) plan.outside += 1;
+      else if (!canChange(cell)) plan.refused += 1;
+      else if (isName(cell.col)) {
+        if (!text.trim()) plan.refused += 1;
+        else plan.titles.push([cell.node.id, text.trim()]);
+      } else {
+        const value = readPasted(cell.col, text);
+        if (!readValue(cell.col, value).fits) plan.refused += 1;
+        else {
+          const set = plan.values.get(cell.node.id) ?? {};
+          set[cell.col.id] = isEmptyValue(value) ? null : value;
+          plan.values.set(cell.node.id, set);
+          plan.count += 1;
+        }
+      }
+    }
+  }
+  plan.count += plan.titles.length;
+  return plan;
+}
+
+const cellCount = (n) => (n === 1 ? '1 cell' : `${n} cells`);
+
+function pasteMessage({ count, refused, outside }) {
+  const words = [`Pasted ${cellCount(count)}.`];
+  if (refused > 0) words.push(`${cellCount(refused)} left as before, because the value doesn't fit there.`);
+  if (outside > 0) words.push(`${cellCount(outside)} fell outside the table. Add rows or fields first.`);
+  return words.join(' ');
+}
+
+/** Pastes from the chosen cell to the right and down, as one step of Undo. */
+export function pasteCells(table, start, ev) {
+  const { ctx } = table;
+  const { doc, hostEl, local } = ctx;
+  const text = ev.clipboardData?.getData('text/plain') ?? '';
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (!text) return;
+  const plan = planPaste(table, start, readCells(text));
+  if (plan.count === 0) return void ctx.setStatus(`Nothing was pasted. ${pasteMessage(plan).replace(/^.*?\. ?/, '')}`);
+  return ctx
+    .asStep(async () => {
+      const revs = new Map();
+      for (const [id, title] of plan.titles) {
+        const { rev } = noteOf(ctx, id);
+        const url = `${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`;
+        const out = await ctx.api(url, { method: 'PATCH', body: { expected_rev: rev, patch: { title } } });
+        revs.set(id, out.node.rev);
+      }
+      const changes = [...plan.values].map(([id, set]) => ({
+        node_id: id,
+        expected_rev: revs.get(id) ?? noteOf(ctx, id).rev,
+        set,
+      }));
+      if (changes.length > 0) await ctx.api(`${ctx.coreBase()}/fields/values`, { method: 'POST', body: { changes } });
+      for (const [id, set] of plan.values) {
+        for (const field of Object.keys(set)) local.fieldDrafts.delete(draftKey(ctx, { id }, { id: field }));
+      }
+      await ctx.loadStage();
+      showUndoToast({ doc, hostEl, message: pasteMessage(plan), onUndo: undoThis(ctx), durationMs: SHOWN_MS });
+    })
+    .catch(async (err) => {
+      await ctx.loadStage();
+      ctx.setStatus(`That could not all be pasted. ${err.message}`);
+    });
+}

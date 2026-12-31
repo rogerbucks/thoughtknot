@@ -60,6 +60,7 @@ export const RISKY = {
   'the note screen': [
     `${WEB}note-screen*`,
     `${WEB}note-field*`,
+    `${WEB}note-table*`,
     `${WEB}note-words.js`,
     `${WEB}note-page.js`,
     `${WEB}moving-marks.js`,

@@ -5,6 +5,7 @@ import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from '
 import { computeAutoLayout } from './layout-registry.js';
 import { nameFields } from './note-fields-data.js';
 import { renderFieldRow } from './note-fields.js';
+import { renderNoteTable } from './note-table.js';
 import { canHoldItems } from './note-page.js';
 import { isAllAreas } from './research-scope.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
@@ -17,16 +18,6 @@ import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
 import { canTakeItems, isGroup, tellApartIfNeeded } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-
-function safePropsObj(raw) {
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
-  try {
-    const p = JSON.parse(raw || '{}');
-    return p && typeof p === 'object' && !Array.isArray(p) ? p : {};
-  } catch {
-    return {};
-  }
-}
 
 function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.ui.groupingsHost) {
   const { doc, local, api, coreBase, setStatus, loadStage, renderStage } = ctx;
@@ -303,14 +294,6 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     if (opens && id !== local.activeContainerId) return void ctx.openNote(id);
     ctx.selectItem(id);
   };
-  const patchNode = async (id, patch) => {
-    const n = nodesById.get(id);
-    if (!n) return;
-    await ctx.asStep(() =>
-      api(`${coreBase()}/nodes/${encodeURIComponent(id)}`, { method: 'PATCH', body: { expected_rev: n.rev, patch } }),
-    );
-    await loadStage();
-  };
   return {
     renderFields: (node) => renderFieldRow(ctx, node),
     nameFields: (node, values, how) => nameFields(ctx, node, values, how),
@@ -330,15 +313,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       renderStage();
     },
     onEditTitle: (id, title) => ctx.saveTitle(id, title),
-    onEditCell: (id, field, value) => {
-      const n = nodesById.get(id);
-      if (!n) return;
-      const patch =
-        field === 'title'
-          ? { title: value }
-          : { properties_json: { ...safePropsObj(n.properties_json), [field]: value } };
-      return patchNode(id, patch);
-    },
+    renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
     // Only the user can keep a copy, so an assistant's window does not offer it.
     onFreezeSnapshot:
       ctx.userApi?.() &&
