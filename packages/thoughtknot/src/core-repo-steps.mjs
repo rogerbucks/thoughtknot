@@ -50,14 +50,23 @@ function wordsFor(db, all) {
   return describeRows(db, rows);
 }
 
-/** Whether a part of a line is left, which is what rubbing out does. The points between its new ends were there before. */
+/** Whether a point is on the straight line between two others, give or take the rounding of it. */
+function isBetween([x, y], [ax, ay], [bx, by]) {
+  const long = Math.hypot(bx - ax, by - ay);
+  return Math.abs(Math.hypot(x - ax, y - ay) + Math.hypot(bx - x, by - y) - long) < long * 1e-3;
+}
+
+/**
+ * Whether a part of a line is left, which is what rubbing out does. The points between its new ends were there before,
+ * and an end that is new is on the line.
+ */
 function isRubbedOut(row) {
   const path = diffOf(row)?.find((d) => d.path === '/path_json');
   if (!path) return false;
   const [was, now] = [path.before, path.after].map((raw) => JSON.parse(raw));
   const had = new Set(was.map(String));
-  const isPart = now.length < was.length && now.slice(1, -1).every((at) => had.has(String(at)));
-  return isPart && (now.length > 2 || had.has(String(now[0])) || had.has(String(now.at(-1))));
+  const isOn = (at) => had.has(String(at)) || was.some((to, i) => i > 0 && isBetween(at, was[i - 1], to));
+  return now.length <= was.length && now.slice(1, -1).every((at) => had.has(String(at))) && now.every(isOn);
 }
 
 function describeRows(db, rows) {

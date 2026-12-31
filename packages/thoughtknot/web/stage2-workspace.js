@@ -9,13 +9,7 @@ import {
   isFocusFilterActive,
   normalizeFocusFilter,
 } from './focus-filter.js';
-import {
-  bindInkSurfacePointers,
-  createGlobalInkController,
-  fetchInkForTarget,
-  renderWorkspaceInk,
-  updateNodeBlocks,
-} from './ink-anywhere.js';
+import { fetchInkForTarget, renderWorkspaceInk, updateNodeBlocks } from './ink-anywhere.js';
 import { renderLinkedInspector } from './linked-inspector.js';
 import { createSlashPalette } from './slash-commands.js';
 import {
@@ -25,13 +19,13 @@ import {
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
-import { ALL_AREAS, isAllAreas } from './research-scope.js';
+import { ALL_AREAS } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
-import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
+import { acceptDrops, arrive, backTo, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
-import { hiddenWordInk, looseLinks, placeOnWords, saveInk } from './note-screen-ink.js';
+import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen, withDrawings } from './note-screen-ink.js';
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
@@ -94,7 +88,7 @@ function renderEmptyScreen(ctx) {
 
 function renderStage(ctx) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
-  if (isTyping(ctx)) return;
+  if (isTyping(ctx) || waitsForPen(ctx)) return;
   setStage2ChromeHidden(ui, false);
   local.renderer?.cancel();
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
@@ -157,7 +151,7 @@ function renderStage(ctx) {
     eff,
     shown,
     areaName: areaNameOf(ctx),
-    hiddenInk: inkSummary.preservedHiddenCount + hiddenWordInk(local, activeNode.id, childPlacements, eff.layout_mode),
+    hiddenInk: inkSummary.preservedHiddenCount + hiddenInk(local, activeNode.id, childPlacements, eff.layout_mode),
     onNavigate: (id) => ctx.openNote(id, { back: true }),
     onEditTitle: (id, title) => void ctx.saveTitle(id, title),
     onClearFilter: () => clearFilter(ctx),
@@ -192,6 +186,7 @@ function renderStage(ctx) {
           onClearFilter: () => clearFilter(ctx),
         });
         applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
+        drawAllPictures(ctx, eff.layout_mode);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);
       },
@@ -231,7 +226,7 @@ async function loadStage(ctx) {
       ctx.readSteps(ctx),
     ]);
     Object.assign(local, {
-      nodes: n.nodes || [],
+      nodes: await withDrawings(ctx, n.nodes || [], 1000),
       placements: p.placements || [],
       edges: e.edges || [],
       viewOverrides: v.view_overrides || [],
@@ -325,24 +320,7 @@ export function createStage2Workspace({
     },
   };
   ctx.screen = createNoteScreen(ctx, hostEl, host);
-  ctx.inkController = createGlobalInkController({
-    onCommitStroke: (p) => saveInk(ctx, p),
-    placeOnWords: (points) => placeOnWords(ctx, points),
-  });
-  bindInkSurfacePointers({
-    surfaceEl: ui.stageBody,
-    inkController: ctx.inkController,
-    getContainerId: () => local.activeContainerId || local.rootNodeId,
-    // A plain note has no layout that could move its words, so a drawing on it always shows.
-    getSpace: () => (canHoldItems(local.nodes.find((n) => n.id === local.activeContainerId)) ? 'container' : 'element'),
-    // All research is not a stored record, so ink needs a card, a page or an area to belong to.
-    canStart: (ev) => {
-      const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
-      if (!isAllAreas(id)) return true;
-      ctx.setStatus('Open a note or an area to draw. All research can not hold drawings.');
-      return false;
-    },
-  });
+  bindInk(ctx);
   ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void ctx.asStep(() => runSlash(ctx, cmd)) });
   ctx.quickLook = createQuickLookController({
     doc,

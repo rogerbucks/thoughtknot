@@ -157,12 +157,16 @@ export function resolveInkTargetFromElement(targetEl, fallbackContainerId, surfa
 }
 
 /** Normalizes client pointer points into clamped [0..1] target-local coordinates so Ink moves cleanly with its target. */
-export function normalizePointsToBounds(points = [], rect = { left: 0, top: 0, width: 100, height: 100 }) {
+export function normalizePointsToBounds(
+  points = [],
+  rect = { left: 0, top: 0, width: 100, height: 100 },
+  clamp = true,
+) {
   const w = Math.max(1, Number(rect?.width) || 100);
   const h = Math.max(1, Number(rect?.height) || 100);
   const left = Number(rect?.left) || 0;
   const top = Number(rect?.top) || 0;
-  const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+  const clamp01 = (v) => (!Number.isFinite(v) ? 0 : clamp ? Math.min(1, Math.max(0, v)) : v);
   return points.map((pt) => {
     const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt.x);
     const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt.y);
@@ -176,12 +180,13 @@ export function buildObjectAttachedInkPayload({
   anchorSpace = 'element',
   points = [],
   rect = null,
+  size = null, // How big the target is without zoom, when a line may also go over its edge.
   color = '#facc15',
   width = 2.5,
   page = null,
 }) {
   if (!targetId) throw new Error('targetId is required to build object-attached Ink payload.');
-  const normPts = rect ? normalizePointsToBounds(points, rect) : points;
+  const normPts = rect ? normalizePointsToBounds(points, rect, !size) : points;
   const bounds = computeStrokeBounds(normPts);
   return {
     target_id: targetId,
@@ -191,8 +196,8 @@ export function buildObjectAttachedInkPayload({
         seq: 1,
         coord_unit: rect ? 'norm' : 'px',
         page,
-        ref_w: rect ? Math.round(rect.width || 0) : null,
-        ref_h: rect ? Math.round(rect.height || 0) : null,
+        ref_w: rect ? (size?.width ?? Math.round(rect.width || 0)) : null,
+        ref_h: rect ? (size?.height ?? Math.round(rect.height || 0)) : null,
         ...bounds,
         path_json: normPts,
         color,
@@ -218,10 +223,15 @@ export function updateNodeBlocks(api, coreBase, nodeId, body) {
 /** Binds pointer events so Global Ink Review anchors strokes to cards/containers. */
 export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerId, getSpace, canStart = () => true }) {
   if (!surfaceEl || typeof surfaceEl.addEventListener !== 'function') return () => {};
+  let pen = null;
   const onDown = (ev) => {
     if (!inkController?.getState().drawMode) return;
     ev.preventDefault?.();
-    if (!canStart(ev)) return;
+    // A second finger or a palm is not the pen.
+    if (pen !== null || !canStart(ev)) return;
+    pen = ev.pointerId ?? 0;
+    // So that letting go outside the note also ends the stroke.
+    surfaceEl.setPointerCapture?.(pen);
     inkController.beginStroke({
       targetEl: ev.target,
       surfaceEl,
@@ -231,14 +241,21 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
       y: ev.clientY ?? 0,
     });
   };
-  const onMove = (ev) =>
-    inkController?.getState().drawMode && inkController.appendPoint(ev.clientX ?? 0, ev.clientY ?? 0);
-  const onUp = () => inkController?.endStroke();
+  const isPen = (ev) => pen !== null && (ev.pointerId ?? pen) === pen;
+  const onMove = (ev) => {
+    if (isPen(ev) && inkController?.getState().drawMode) inkController.appendPoint(ev.clientX ?? 0, ev.clientY ?? 0);
+  };
+  const onUp = (ev) => {
+    if (!isPen(ev)) return;
+    pen = null;
+    inkController?.endStroke();
+  };
   const handlers = [
     ['pointerdown', onDown],
     ['pointermove', onMove],
     ['pointerup', onUp],
     ['pointercancel', onUp],
+    ['lostpointercapture', onUp],
   ];
   for (const [e, fn] of handlers) surfaceEl.addEventListener(e, fn);
   return () => handlers.forEach(([e, fn]) => surfaceEl.removeEventListener?.(e, fn));
@@ -266,7 +283,12 @@ export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlace
 }
 
 /** Cross-cutting Global Ink Review controller (#3121). */
-export function createGlobalInkController({ onCommitStroke = null, onStateChange = null, placeOnWords = null } = {}) {
+export function createGlobalInkController({
+  onCommitStroke = null,
+  onStateChange = null,
+  placeStroke = null,
+  onDraft = null,
+} = {}) {
   const state = {
     drawMode: false,
     color: '#facc15',
@@ -296,23 +318,26 @@ export function createGlobalInkController({ onCommitStroke = null, onStateChange
       if (!state.drawMode) return false;
       state.activeTarget = resolveInkTargetFromElement(targetEl, fallbackContainerId, surfaceEl, openSpace);
       state.draftPoints = [[x, y]];
+      onDraft?.(state.draftPoints, state);
       return true;
     },
     appendPoint(x, y) {
       if (!state.drawMode || !state.activeTarget) return;
       state.draftPoints.push([x, y]);
+      onDraft?.(state.draftPoints, state);
     },
     endStroke() {
       if (!state.activeTarget || state.draftPoints.length < 2) {
+        if (state.activeTarget) onDraft?.(null, state);
         state.activeTarget = null;
         state.draftPoints = [];
         return null;
       }
-      const { target, on } = placeOnWords?.(state.draftPoints) || {};
-      const { targetId, anchorSpace, rect } = target || state.activeTarget;
+      const { target, ...more } = placeStroke?.(state.draftPoints) || {};
+      const { targetId, anchorSpace, rect, size } = target || state.activeTarget;
       const { color, width, draftPoints: points } = state;
-      const payload = buildObjectAttachedInkPayload({ targetId, anchorSpace, points, rect, color, width });
-      if (on) payload.on = on;
+      const payload = buildObjectAttachedInkPayload({ targetId, anchorSpace, points, rect, size, color, width });
+      Object.assign(payload, more);
       state.activeTarget = null;
       state.draftPoints = [];
       onCommitStroke?.(payload);

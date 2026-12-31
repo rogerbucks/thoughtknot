@@ -21,6 +21,7 @@ import {
   panelButton,
 } from './note-screen-menus.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
+import { picturesElsewhere } from './note-screen-pictures.js';
 import { bindUndoKeys } from './note-screen-undo.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -255,7 +256,7 @@ function renderSubline(ctx, view) {
   const { doc, ui } = ctx;
   const { shown, eff, onClearFilter, onKeepView, activeNode } = view;
   ui.subline.textContent = '';
-  const parts = [...renderUnsaved(ctx), ...lostMarks(ctx, activeNode)];
+  const parts = [...renderUnsaved(ctx), ...lostMarks(ctx, activeNode), ...picturesElsewhere(ctx, view, layoutName)];
   if (shown?.active) {
     const f = shown.filter || {};
     const tags = (f.tags || []).map((t) => `#${t}`).join(' ');
@@ -369,7 +370,8 @@ export function renderNoteScreen(ctx, screen, view) {
     renderFloats(ctx, screen);
     renderLayoutPanel(ctx, screen.body.layout, { eff: view.eff, run: screen.run });
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });
-    const more = { run: screen.run, activeNode: view.activeNode, nav: ui.nav, place, placedIn };
+    const { activeNode, eff } = view;
+    const more = { run: screen.run, activeNode, nav: ui.nav, place, placedIn, layoutMode: eff.layout_mode };
     Object.assign(screen.fill, {
       add: () => drawAdd(ctx, screen),
       more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { followMarks } from '../web/moving-marks.js';
-import { hiddenWordInk, looseLinks } from '../web/note-screen-ink.js';
+import { hiddenInk, looseLinks } from '../web/note-screen-ink.js';
 import { stretch, wordsUnder } from '../web/word-ink.js';
 
 /** Two lines of three words, each 40 wide and 16 high, with 8 between them and 24 from line to line. */
@@ -120,7 +120,7 @@ test('a drawing on words is not drawn over that item too, but it is over another
 });
 
 test('lines on words count as hidden in a table and when drawings are off', () => {
-  const count = (layout, more = {}) => hiddenWordInk({ ...LOCAL, ...more }, 'garden', [{ child_id: 'diary' }], layout);
+  const count = (layout, more = {}) => hiddenInk({ ...LOCAL, ...more }, 'garden', [{ child_id: 'diary' }], layout);
   assert.deepEqual([count('grid'), count('table')], [0, 2]);
   assert.equal(count('grid', { inkVisibility: { globalVisible: false, containerVisible: {} } }), 2);
 });
