@@ -6,6 +6,7 @@ import { isFormula } from './formula-parse.js';
 import { makeBox } from './note-fields.js';
 import { draftKey, fieldsFor, inWords, noteOf, readTyped } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -28,13 +29,16 @@ export async function saveMany(ctx, save, message) {
 export function setAllOnMany(ctx, nodes, setFor, message) {
   const save = async () => {
     const touched = [];
-    const changes = nodes.map(({ id }) => {
+    // One that has nothing to change since is left out, and the others go on.
+    const changes = nodes.flatMap(({ id }) => {
       const now = noteOf(ctx, id);
       const pairs = setFor(now);
+      if (pairs.length === 0) return [];
       touched.push(...pairs.map(([field]) => draftKey(ctx, now, field)));
       const set = Object.fromEntries(pairs.map(([field, value]) => [field.id, value]));
       return { node_id: id, expected_rev: now.rev, set };
     });
+    if (changes.length === 0) return;
     await ctx.api(`${ctx.coreBase()}/fields/values`, { method: 'POST', body: { changes } });
     for (const key of touched) ctx.local.fieldDrafts.delete(key);
   };
@@ -73,7 +77,9 @@ export function fillSetMany(ctx, body, readNodes) {
   const draw = (field) => {
     value.textContent = '';
     if (!field) return;
-    const { box } = makeBox(doc, field, '', true);
+    const { box, isPick } = makeBox(doc, field, '', true);
+    const reading = isPick ? null : readingLine(doc, field, box);
+    if (reading) box.oninput = reading.show;
     box.className = 'tk-nm-input';
     box.dataset.k = 'set-value';
     box.setAttribute('aria-label', field.name);
@@ -99,6 +105,7 @@ export function fillSetMany(ctx, body, readNodes) {
     };
     value.append(
       box,
+      ...(reading ? [reading.line] : []),
       why,
       menuRow(doc, { key: 'set-go', label: `Set on ${how}`, run: set }),
       menuRow(doc, { key: 'set-clear', label: `Clear on ${how}`, run: () => send('') }),

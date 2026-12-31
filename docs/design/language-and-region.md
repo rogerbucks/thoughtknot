@@ -62,7 +62,32 @@ It starts from the device, and each setting can be changed alone and put back to
   beside the app's other settings on the computer (`language.json`), so the Antigravity app and the browser app share them.
   An assistant can't read or change them (#3467).
 - A screen sends only the setting that was changed, so an older window never brings back what the other app changed.
-- What a person types in a box is still read the old way, so an open box shows the plain form until #3468.
+
+## What the user types
+
+Only the browser reads what is typed or pasted by the user's format (`web/note-typed.js`, #3468). It hands on the plain form,
+which is all that the server, formulas and assistants know.
+
+| Typed or pasted | Read as |
+|---|---|
+| `1.234,5` where the comma is for decimals | 1234.5 |
+| `1.5` in that same place | Refused, with how to write it. A full stop there is for thousands, so nothing is guessed |
+| `3/4/2027` | 3 April or 4 March, by the user's date order. `2026-12-31` is always read |
+| `31/12/2569` with the Buddhist calendar | 31 December 2026 |
+| `3 de abril de 2027`, or any date copied from the app | 3 April 2027. The one exception is a Hebrew date with its numbers in letters |
+| `31/12/26` where the year comes first | 26 December 2031, and the app says so |
+| `3 April 202`, `10:11:12`, `10-11 April` | Refused |
+| `=ROUND([Cost]*1,5; 2)` | Where the comma is for decimals, a semicolon stands between values, as in spreadsheets. Commas of both kinds in one formula are refused |
+
+- Something that means another thing in another country shows how it is read beside the box, before it is saved. After a
+  paste, the message gives the first one, with Undo.
+- Some places write money with other signs than numbers: in English in Germany, `€1,234.50` beside `1.234,5`. Money boxes
+  use the money signs, and an amount that could be either shows how it is read.
+- An open box shows the user's own decimal sign and no thousands. One that is opened and left alone is not saved.
+- The browser's own date box follows the browser. When the app is set another way, the date stands beside it in words.
+- A new table that is pasted is read in the same way (`web/new-table-paste.js`). A column that can't all be read as one
+  kind stays text, and so does one with codes such as `0412`.
+- CSV files stay in the plain form.
 
 ## Telling an AI
 

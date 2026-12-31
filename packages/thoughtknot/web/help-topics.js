@@ -73,6 +73,18 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'hierarchy',
+    title: 'Show what belongs under what',
+    also: 'hierarchy tree org chart family outline organisation parent child',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Hierarchy.',
+      'It starts from the links between them. Drag one onto another to put it under that one.',
+      'Press the small button beside an item to fold away what is under it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'draw',
     title: 'Draw on your notes',
     also: 'pen ink sketch handwriting picture note notes',
@@ -128,6 +140,17 @@ export const HELP_TOPICS = Object.freeze([
       'Open Settings, then Appearance.',
       'Choose a Text size.',
       'Accessibility view, below it, has stronger colours and bigger buttons.',
+    ],
+    run: 'app.settings',
+  },
+  {
+    id: 'language',
+    title: 'Write dates and numbers my way',
+    also: 'language region format date day month number comma decimal money currency time zone clock calendar units ai culture note notes',
+    steps: [
+      'Open Settings, then Language & Region.',
+      'Change what you like. It shows at once, and nothing stored changes.',
+      'To let AI know how you write, turn on Tell AI my language and formats.',
     ],
     run: 'app.settings',
   },

@@ -217,7 +217,8 @@ test('words that are typed while it is being saved are not taken as saved', asyn
   answer();
   await last;
   assert.deepEqual(asked[1], ['Garden gate, north', false], 'and it does not clash with itself');
-  assert.equal(page.sign(), 'saved');
+  panel.controls.title.dispatch('change', {});
+  await until(() => page.sign() === 'saved', 'leaving the box changes nothing');
 });
 
 test('what was typed for something that is gone does not wait for ever', async (t) => {

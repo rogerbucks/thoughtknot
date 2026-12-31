@@ -188,6 +188,15 @@ function row(key, choices, automatic, hint = '') {
   select.value = saved;
   select.onchange = () => void save({ region: { [key]: select.value || null } });
   line.append(label, select);
+  // A closed box can't wrap its words, so large text shows a long choice below it as well.
+  const root = place.doc.documentElement;
+  const scale = (root && Number(window.getComputedStyle?.(root).getPropertyValue('--tk-text-scale'))) || 1;
+  const chosen = saved ? known.find(([value]) => value === saved)[1] : say('automatic', { value: automatic });
+  if (scale > 1.2 && scale * chosen.length > 36) {
+    const whole = el('p', 'tk-settings-hint', chosen);
+    whole.setAttribute('aria-hidden', 'true');
+    line.append(whole);
+  }
   if (hint) {
     const about = el('p', 'tk-settings-hint', hint);
     about.id = `${id}-hint`;

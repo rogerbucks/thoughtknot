@@ -258,7 +258,8 @@ export class StudioSqliteCoordinator {
     if (this.researchDb && this.researchDb.isOpen()) return this.researchDb;
     if (!this._keyProvider) return null;
     const dbPath = path.join(this.vaultRoot, 'research.sqlite');
-    this.researchDb = openResearchDb({ dbPath, keyProvider: this._keyProvider, readonly: this.readOnly });
+    const keyProvider = this._keyProvider;
+    this.researchDb = keyProvider.openDb?.() ?? openResearchDb({ dbPath, keyProvider, readonly: this.readOnly });
     this.researchRepo = new CoreRepository(this.researchDb);
     this.missionAdapter = this.disableMission
       ? null

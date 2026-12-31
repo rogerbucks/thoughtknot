@@ -40,6 +40,7 @@ export const RISKY = {
     // The list of workspaces, their keys and the wall between them (#3553).
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
+    `${SRC}server-spaces.mjs`,
     `${SRC}app-settings.mjs`,
     `${SRC}tls-setup.mjs`,
   ],
@@ -105,6 +106,7 @@ export const RISKY = {
     `${WEB}kept-form.js`,
     `${WEB}vault-typing.js`,
     `${WEB}page-keeping.js`,
+    `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],

@@ -66,6 +66,19 @@ test('one value is set on all selected rows, in one step of Undo', async (t) => 
   assert.deepEqual([fx.props('gate').Cost, fx.props('seeds').Cost], [420.5, undefined]);
 });
 
+test('a value for many shows how it is read before it is set', async (t) => {
+  const fx = await openTable(t);
+  await pickBoth(fx);
+  choose(fx, 'Cost');
+  const box = fx.byKey('set-value');
+  box.value = '1,250';
+  box.oninput();
+  assert.match(fx.panel('set'), /= 1250/);
+  await fx.press('set-go');
+  await settle();
+  assert.equal(fx.props('seeds').Cost, 1250);
+});
+
 test('a value that does not fit says why and changes nothing, and Clear empties the field on all', async (t) => {
   const fx = await openTable(t);
   await pickBoth(fx);

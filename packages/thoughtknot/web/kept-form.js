@@ -148,7 +148,7 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       const values = read();
       const more = extra?.read() ?? null;
       if (Object.keys(values).length === 0 && isEmpty(more)) {
-        if (forms.has(at)) forget(zone, name);
+        forget(zone, name);
         notice.hidden = true;
         return;
       }
@@ -165,7 +165,6 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       void store(zone, name, entry);
     };
     const typed = () => {
-      if (saved) isMore = true;
       letGoOf ??= kept.hold(zone, `form/${name}`);
       saving.unsaved(signKey(at));
       clearTimeout(timer);
@@ -256,14 +255,15 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       const entry = forms.get(at);
       if (entry) entry.isAsked = true;
       saving.typed(signKey(at), { isSlow: true });
-      isMore = false;
       saved = (async () => {
         try {
           if (await findClashes()) throw new Error(say('elsewhere'));
           if (getZone() !== zone) throw Object.assign(new Error(say('elsewhere')), { isOffline: true });
           sent = Object.fromEntries(fields.map((f) => [f.key, readFrom(f.control)]));
+          isMore = false;
           const out = await save({ changed: changed(), hasMore: () => isMore });
           clashes = {};
+          start = sent;
           if (isMore) {
             // As it is stored: spaces at the end, for one, may be gone.
             start = { ...sent, ...(await latest?.().catch(() => null)) };
@@ -300,20 +300,30 @@ export function createFormKeeper({ doc, saving, kept, getZone, confirm = null })
       return saved;
     }
 
-    const listen = (control) => {
-      control.addEventListener?.('input', typed);
-      control.addEventListener?.('change', typed);
+    // A browser also says "change" when the box is only left, and then nothing new was typed.
+    const changedIn = (field) => {
+      if (saved && readFrom(field.control) !== sent[field.key]) isMore = true;
+      typed();
     };
-    for (const f of fields) listen(f.control);
+    const listen = (field) => {
+      field.control.addEventListener?.('input', () => changedIn(field));
+      field.control.addEventListener?.('change', () => changedIn(field));
+    };
+    for (const f of fields) listen(f);
     const handle = {
       isShown,
       save: run,
       /** Something changed that is not in a control. */
-      typed,
+      typed: () => {
+        if (saved) isMore = true;
+        typed();
+      },
       putBack,
       /** The form was emptied for the next one. */
       restart: () => {
         start = Object.fromEntries(fields.map((f) => [f.key, readFrom(f.control)]));
+        sent = start;
+        isMore = false;
         clashes = {};
         notice.hidden = true;
       },

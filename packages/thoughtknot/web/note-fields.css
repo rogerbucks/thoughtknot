@@ -88,6 +88,22 @@
   color: var(--tk-muted);
 }
 
+/* How a date or number is read, while it is typed. */
+.tk-reading {
+  flex: 1 1 100%;
+  display: block;
+  padding: 0 12px 8px;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+}
+
+.tk-reading[hidden] {
+  display: none;
+}
+
 /* Panels */
 .tk-f-kinds {
   display: flex;

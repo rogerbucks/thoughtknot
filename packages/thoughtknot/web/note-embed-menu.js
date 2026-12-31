@@ -79,9 +79,10 @@ const hintOf = ({ local }, { node, as }) => [say(as), tellApartIfNeeded(local, n
 const areaOf = ({ local }, noteId) => local.nodes.find((n) => n.id === noteId)?.topic;
 
 async function newTableHere(ctx, noteId, wanted, use) {
-  const { table, firstRow } = await makeTable(ctx, { ...wanted, topic: areaOf(ctx, noteId) });
+  const { table, firstRow, unsure } = await makeTable(ctx, { ...wanted, topic: areaOf(ctx, noteId) });
   await use(table);
   startTable(ctx, firstRow);
+  if (unsure) ctx.setStatus(unsure);
 }
 
 /** What was typed after "/" as a new table: null, or its name. "table suppliers" is one called "suppliers". */

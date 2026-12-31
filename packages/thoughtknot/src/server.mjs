@@ -44,6 +44,7 @@ import {
   timingSafeEqualStr,
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
+import { SpaceBundles, broadcasterTo, csrfFor, routeInSpace, splitSpacePath } from './server-spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
@@ -81,7 +82,7 @@ function checkOriginAndHost(req, method) {
   }
 }
 
-function requireSession(req, method, sessions) {
+function requireSession(req, method, sessions, spaceCode) {
   const sid = parseCookies(req.headers.cookie)[SESSION_COOKIE];
   const sess = sid ? sessions.get(sid) : null;
   if (!sess || sess.expiresAt <= Date.now()) {
@@ -89,11 +90,24 @@ function requireSession(req, method, sessions) {
     throw new Refusal('auth', 'Session sign-in required.');
   }
   if (method !== 'GET' && method !== 'HEAD') {
-    if (!timingSafeEqualStr(String(req.headers['x-thoughtknot-csrf'] || ''), sess.csrf)) {
+    if (!timingSafeEqualStr(String(req.headers['x-thoughtknot-csrf'] || ''), csrfFor(sess, spaceCode))) {
       throw new Refusal('auth', 'Missing or invalid CSRF token.');
     }
   }
   return sess;
+}
+
+async function routeSignedIn(ctx) {
+  if (await handleProblemRoutes(ctx)) return;
+  if (await handleHostRoutes(ctx)) return;
+  if (await handleExternalTokenHostRoutes(ctx)) return;
+  if (await handleSetupRoutes(ctx)) return;
+  if (await handleCoreRoutes(ctx)) return;
+  if (await handleZoneAndRpcRoutes(ctx)) return;
+  if (await handleWatcherRoutes(ctx)) return;
+  if (await handleSqlCipherRoutes(ctx)) return;
+  if (await handleAiRoutes(ctx)) return;
+  sendJson(ctx.res, 404, { error: 'Unknown API route.' });
 }
 
 async function dispatchRequest(req, res, deps) {
@@ -109,23 +123,17 @@ async function dispatchRequest(req, res, deps) {
     } catch {
       throw new Refusal('schema', 'Malformed request URL or Host header.');
     }
+    const space = deps.spaces ? splitSpacePath(url.pathname) : null;
+    if (space) url.pathname = space.rest;
     const pathname = url.pathname;
+    if (space && pathname !== '/app' && !pathname.startsWith('/api/')) throw new Refusal('not_found', 'Not found.');
     if (serveStaticOrStudio(method, pathname, res)) return;
     const ctx = { req, res, method, pathname, url, ...deps };
-    if (await handlePublicAuthRoutes(ctx)) return;
-    if (await handleExternalMcpRoute(ctx)) return;
-    ctx.sess = requireSession(req, method, deps.sessions);
+    if (!space && (await handlePublicAuthRoutes(ctx))) return;
+    if (!space && (await handleExternalMcpRoute(ctx))) return;
+    ctx.sess = requireSession(req, method, deps.sessions, space?.code);
     isSignedIn = true;
-    if (await handleProblemRoutes(ctx)) return;
-    if (await handleHostRoutes(ctx)) return;
-    if (await handleExternalTokenHostRoutes(ctx)) return;
-    if (await handleSetupRoutes(ctx)) return;
-    if (await handleCoreRoutes(ctx)) return;
-    if (await handleZoneAndRpcRoutes(ctx)) return;
-    if (await handleWatcherRoutes(ctx)) return;
-    if (await handleSqlCipherRoutes(ctx)) return;
-    if (await handleAiRoutes(ctx)) return;
-    sendJson(res, 404, { error: 'Unknown API route.' });
+    await (deps.spaces ? routeInSpace(ctx, space, routeSignedIn) : routeSignedIn(ctx));
   } catch (err) {
     const mapped = err instanceof Refusal ? err : translateSqliteConstraintError(err);
     if (mapped) {
@@ -210,6 +218,7 @@ export function createStudioServer({
   startWatchers = false,
   watcherPollMs = 60_000,
   fetchImpl = globalThis.fetch,
+  spaces: spacesAt = null,
 } = {}) {
   const resolvedVaultRoot = path.resolve(vaultRoot);
   const vaultExistedBeforeBoot = fs.existsSync(resolvedVaultRoot);
@@ -246,16 +255,7 @@ export function createStudioServer({
   const sseClients = new Set();
   const sessions = new Map();
   const loginLimiter = createLoginRateLimiter();
-  const broadcastSse = (evt) => {
-    const payload = `data: ${JSON.stringify(evt)}\n\n`;
-    for (const res of sseClients) {
-      try {
-        res.write(payload);
-      } catch {
-        sseClients.delete(res);
-      }
-    }
-  };
+  const broadcastSse = broadcasterTo(sseClients);
 
   const unsubscribe = store.onChange((evt) => {
     coordinator.mirrorVaultChange(evt, store);
@@ -284,6 +284,12 @@ export function createStudioServer({
     loginLimiter,
     fetchImpl,
   };
+  // Workspaces need the encrypted database. They stay off in the app until step 9 of docs/design/workspaces.md.
+  if (spacesAt && coordinator.researchDb) {
+    const app = { ...spacesAt, configDir: appSettings.configDir };
+    const first = { vaultRoot: resolvedVaultRoot, store, coordinator };
+    deps.spaces = new SpaceBundles({ app, first, shared: { appSettings, omlx, problems, fetchImpl, dbPollMs } });
+  }
   const watcherScheduler = startWatchers
     ? startWatcherScheduler({
         store,
@@ -308,11 +314,13 @@ export function createStudioServer({
     coordinator,
     sessions,
     externalMcpHandlers,
+    spaces: deps.spaces,
   });
   return {
     server,
     store,
     coordinator,
+    spaces: deps.spaces ?? null,
     appSettings,
     problems,
     externalTokens,
@@ -324,11 +332,12 @@ export function createStudioServer({
 
 function wireServerClose(
   server,
-  { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions, externalMcpHandlers },
+  { sseClients, watcherScheduler, unsubscribe, store, coordinator, sessions, externalMcpHandlers, spaces },
 ) {
   const closeSseClients = () => {
     for (const client of sseClients) client.end();
     sseClients.clear();
+    spaces?.endLiveUpdates();
   };
   const origClose = server.close.bind(server);
   server.close = (cb) => {
@@ -340,6 +349,7 @@ function wireServerClose(
     watcherScheduler?.stop();
     unsubscribe();
     clearExternalMcpHandlerCache(externalMcpHandlers);
+    spaces?.close();
     store.lockPrivate();
     coordinator.close();
     store.close();
@@ -352,19 +362,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const port = Number(process.env.THOUGHTKNOT_PORT || '8787');
   const host = process.env.THOUGHTKNOT_BIND_HOST || '127.0.0.1';
   const vaultRoot = resolveDefaultVaultRoot(os.homedir());
-  const explicitSecret = process.env.THOUGHTKNOT_SESSION_SECRET || '';
+  const accessSecret = process.env.THOUGHTKNOT_SESSION_SECRET || undefined;
   // First, so that a start that fails is noted too.
   createProblemLog({ configDir: resolveConfigDir(), runtime: serverRuntime() }).watchProcess();
-  const { server, store, coordinator, protocol } = createStudioServer({
-    vaultRoot,
-    accessSecret: explicitSecret || undefined,
-  });
+  const { server, store, coordinator, protocol } = createStudioServer({ vaultRoot, accessSecret });
 
   const stopFeeds = keepFeedsFresh(store);
-  const stopReminding = keepReminding(coordinator);
+  server.on('close', keepReminding(coordinator));
   const shutdown = () => {
     stopFeeds();
-    stopReminding();
     store.lockPrivate();
     server.close(() => process.exit(0));
   };
@@ -373,7 +379,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   server.listen(port, host, () => {
     console.log(`ThoughtKnot listening on ${protocol}://${host}:${port} (vault: ${vaultRoot})`);
-    if (!explicitSecret)
+    if (!accessSecret)
       console.log('One-time session access code generated (set THOUGHTKNOT_SESSION_SECRET to configure).');
   });
 }

@@ -115,7 +115,7 @@ export async function handleHostRoutes(ctx) {
       runtime: getRuntimeInfo({ devMode: process.env.THOUGHTKNOT_DEV === '1', hotReload: false }),
       sqlcipherConfigured: Boolean(sqlcipherAdapter),
       setupStatus: typeof getSetupStatus === 'function' ? getSetupStatus() : { needsSetup: false, issues: [] },
-      privateVault: store.keyRing.status(),
+      privateVault: store.keyRing?.status() ?? null,
       research: store.summary('research'),
       private: store.summary('private'),
       pendingConfirms: store.listPendingConfirms().length,
