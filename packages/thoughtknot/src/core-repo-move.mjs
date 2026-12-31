@@ -310,8 +310,8 @@ const isOnMap = (patch) =>
 /** The map sends every item that has to stay where it shows. One that is too far out must not stop the others. */
 function pulledIn(patch) {
   if (!isPlainObject(patch)) return patch;
-  const far = ['x', 'y'].filter((key) => Number.isFinite(patch[key]) && patch[key] > MAP_FIELDS[key][1]);
-  return { ...patch, ...Object.fromEntries(far.map((key) => [key, MAP_FIELDS[key][1]])) };
+  const within = (key, [least, most] = MAP_FIELDS[key]) => [key, Math.min(most, Math.max(least, patch[key]))];
+  return { ...patch, ...Object.fromEntries(['x', 'y'].filter((key) => Number.isFinite(patch[key])).map((key) => within(key))) }; // prettier-ignore
 }
 
 function readSize(sent) {

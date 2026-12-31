@@ -3,7 +3,7 @@
 // size in another note. What an older version of the app knows, `col_span`, is kept as close to it as it can be.
 
 import { bodyOf, slotsOf } from './note-lanes.js';
-import { mapSizeOf, placeOnMap, sizeOnMap, spotOf } from './item-place.js';
+import { goOnInColumn, mapSizeOf, placeOnMap, sizeOnMap, spotOf, standIn } from './item-place.js';
 
 /** A grid has twelve parts across. That makes a quarter, a third, a half and two thirds. */
 export const ACROSS = 12;
@@ -223,6 +223,7 @@ function apply(slot, tier, mode) {
   const { look, place } = looks.get(slot);
   const isGrid = mode === 'grid';
   const isMap = mode === 'spatial';
+  if (isMap) standIn(place, slot.parentElement);
   // One that shows only its title is as high as that.
   const isShut = isSmall(itemOf(slot), slot);
   const height = isShut || isMap ? null : heightIn(look, tier);
@@ -294,7 +295,11 @@ export function trySizes(list) {
   const body = bodyOf(list[0]?.[0]);
   if (!body) return;
   const at = list.map(([slot]) => (isMapBody(body) ? spotOf(slot) : null));
-  list.forEach(([slot, place], i) => sizeSlot(slot, at[i] ? { ...place, x: at[i].l, y: at[i].t } : place));
+  list.forEach(([slot, place], i) => {
+    const next = at[i] ? { ...place, x: at[i].l, y: at[i].t } : place;
+    goOnInColumn(placeFor(slot), next);
+    sizeSlot(slot, next);
+  });
   trying.set(
     body,
     list.map(([slot]) => slot),

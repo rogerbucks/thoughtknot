@@ -92,8 +92,11 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - Markdown is what is stored, as it is today, so a note stays readable anywhere.
 - New features are added one at a time, each with its own sign in the text. Footnotes are `[^1]`.
 - **Nothing is lost.** What a version of the app does not know stays in the note as readable text, unchanged when saved.
-- A table with merged cells does not fit in Markdown. It is an object of its own, with a simpler Markdown copy for export.
-  This is agreed with the tables work (#3346) before it is built.
+- **Cells of a table can be joined** across and down. It stays a Markdown table in the words, so highlights, history, Undo
+  and links work as for any other words. The joined cell keeps its words in its first place. In the other places it takes,
+  `{<}` belongs to the cell before it and `{^}` to the one above. An older version shows these signs and keeps them.
+- A press on a table opens it in a window, where its cells are typed in and joined. A copy as Markdown is a simple table,
+  with empty places instead of the signs. Items with fields are another kind of table, whose rows are notes.
 
 ## Placing things between paragraphs
 
@@ -194,6 +197,8 @@ The **baseline** of a note is the version that the user stands behind (#3457). F
 - Writing stays upright. It is swapped to Lettering to turn it.
 - Marks, labels and comments go with the object.
 - Turning shows on Canvas only. Document keeps everything upright. Flipping shows in both.
+- A drawing turns with its own lines and shows the same in every view, because it belongs on what it was drawn over. See
+  [pen-styles.md](pen-styles.md), "Turn and flip".
 - **Reset** brings back the size and angle from before the first change, and Undo covers each step.
 - Sizes and angles can also be typed, and changed with the keyboard.
 

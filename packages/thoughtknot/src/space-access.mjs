@@ -1,0 +1,137 @@
+// Which assistant may use which workspace (#3553, docs/design/workspaces.md, "Assistants"). It is kept in the sealed list,
+// and only the signed-in user changes it. An assistant is known by a secret that the app gave it, not by the name it
+// gives itself. Only a hash of the secret is kept.
+import crypto from 'node:crypto';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { isSpaceCode } from './space-files.mjs';
+
+/** From the most to the least trusted. What is not known counts as nothing at all. */
+export const AI_LEVELS = Object.freeze(['secure', 'trusted', 'untrusted']);
+/** 'plugin' is the Antigravity plugin, 'token' an outside assistant, 'open' every one that shows no secret. */
+const KINDS = Object.freeze(['plugin', 'token', 'open']);
+const SECRET = /^tk_con_[0-9a-f]{48}$/;
+const HASH = /^[0-9a-f]{64}$/;
+const ID = /^con-[0-9a-f]{12}$/;
+const MAX_NAME = 80;
+
+const hashOf = (secret) => crypto.createHash('sha256').update(secret, 'utf8').digest('hex');
+const newId = () => `con-${crypto.randomBytes(6).toString('hex')}`;
+const isListOf = (all, isGood) => Array.isArray(all) && all.every(isGood) && new Set(all).size === all.length;
+const isLevel = (level) => AI_LEVELS.includes(level);
+
+export const areLevels = (levels) => isListOf(levels, isLevel);
+
+/** Those that show no secret keep the first workspace, as before there were more. They never get another one. */
+export function openConnection(firstCode, { isOn }) {
+  return { id: newId(), kind: 'open', name: '', secretHash: null, level: 'trusted', spaces: [firstCode], isOn };
+}
+
+function isGoodConnection(one) {
+  return (
+    isPlainObject(one) &&
+    ID.test(one.id) &&
+    KINDS.includes(one.kind) &&
+    typeof one.name === 'string' &&
+    (one.kind === 'open' ? one.secretHash === null : HASH.test(one.secretHash)) &&
+    isLevel(one.level) &&
+    typeof one.isOn === 'boolean' &&
+    isListOf(one.spaces, isSpaceCode)
+  );
+}
+
+export function areConnections(all) {
+  return (
+    Array.isArray(all) &&
+    all.every(isGoodConnection) &&
+    new Set(all.map((one) => one.id)).size === all.length &&
+    all.filter((one) => one.kind === 'open').length <= 1
+  );
+}
+
+/** Whether a workspace takes this connection now. Its level is asked each time, because either side can change. */
+const takes = (entry, connection) =>
+  entry.state === 'ready' &&
+  entry.holds.includes('research') &&
+  entry.levels.includes(connection.level) &&
+  connection.spaces.includes(entry.code);
+
+/** Finds who is asking. `secret` is null for one that shows none. Every "no" is the same null. */
+export function findConnection(list, secret) {
+  if (secret === null) return list.connections.find((one) => one.kind === 'open' && one.isOn) ?? null;
+  if (typeof secret !== 'string' || !SECRET.test(secret)) return null;
+  const given = Buffer.from(hashOf(secret), 'hex');
+  let found = null;
+  for (const one of list.connections) {
+    if (one.secretHash && crypto.timingSafeEqual(Buffer.from(one.secretHash, 'hex'), given)) found = one;
+  }
+  return found?.isOn ? found : null;
+}
+
+/** The workspaces that a connection may use now. */
+export const spacesFor = (list, connection) => list.spaces.filter((entry) => takes(entry, connection));
+
+/** One that wasn't given and one that isn't there get the same answer. */
+export function requireSpaceFor(list, connection, code) {
+  const entry = spacesFor(list, connection).find((one) => one.code === code);
+  if (!entry) throw new Refusal('not_found', 'There is no such workspace.');
+  return entry;
+}
+
+function changeOne(list, id, change) {
+  const before = list.connections.find((one) => one.id === id);
+  if (!before) throw new Refusal('not_found', 'This connection is not there any more.');
+  const after = change(before);
+  return { ...list, connections: list.connections.map((one) => (one === before ? after : one)) };
+}
+
+/** Adds a connection without any workspace. The secret is given back once and is kept nowhere. */
+export function withNewConnection(list, { kind, name: rawName, level = 'untrusted' }) {
+  if (kind !== 'plugin' && kind !== 'token') throw new Refusal('schema', 'Pick what kind of connection it is.');
+  if (!isLevel(level)) throw new Refusal('schema', 'Pick how far you trust it.');
+  const name = typeof rawName === 'string' ? rawName.replace(/\s+/g, ' ').trim() : '';
+  if (!name || name.length > MAX_NAME || /\p{C}/u.test(name)) throw new Refusal('schema', 'A connection needs a name.');
+  const secret = `tk_con_${crypto.randomBytes(24).toString('hex')}`;
+  const connection = { id: newId(), kind, name, secretHash: hashOf(secret), level, spaces: [], isOn: true };
+  return { list: { ...list, connections: [...list.connections, connection] }, connection, secret };
+}
+
+export function withSpaceGiven(list, id, code) {
+  const entry = list.spaces.find((one) => one.code === code);
+  if (!entry) throw new Refusal('not_found', 'There is no such workspace.');
+  if (!entry.holds.includes('research')) {
+    throw new Refusal('precondition', 'A workspace with only private notes is never given to an assistant.');
+  }
+  return changeOne(list, id, (one) => {
+    if (one.spaces.includes(code)) return one;
+    if (one.kind === 'open')
+      throw new Refusal('precondition', 'Connections without a secret only have the first workspace.');
+    if (one.kind === 'token' && one.spaces.length > 0) {
+      throw new Refusal('precondition', 'A token is for one workspace. Make another token for this one.');
+    }
+    if (!entry.levels.includes(one.level)) {
+      throw new Refusal('precondition', 'This workspace does not accept a connection that you trust this far.');
+    }
+    return { ...one, spaces: [...one.spaces, code] };
+  });
+}
+
+export const withSpaceTaken = (list, id, code) =>
+  changeOne(list, id, (one) => ({ ...one, spaces: one.spaces.filter((other) => other !== code) }));
+
+export function withLevel(list, id, level) {
+  if (!isLevel(level)) throw new Refusal('schema', 'Pick how far you trust it.');
+  return changeOne(list, id, (one) => ({ ...one, level }));
+}
+
+export const withConnectionOn = (list, id, isOn) => changeOne(list, id, (one) => ({ ...one, isOn: isOn === true }));
+
+export function withoutConnection(list, id) {
+  return { ...changeOne(list, id, (one) => one), connections: list.connections.filter((one) => one.id !== id) };
+}
+
+/** Which levels a workspace takes. A connection that no longer fits keeps its place in the list and gets nothing. */
+export function withLevelsOf(list, code, levels) {
+  if (!areLevels(levels)) throw new Refusal('schema', 'Pick which connections this workspace accepts.');
+  if (!list.spaces.some((one) => one.code === code)) throw new Refusal('not_found', 'There is no such workspace.');
+  return { ...list, spaces: list.spaces.map((one) => (one.code === code ? { ...one, levels: [...levels] } : one)) };
+}

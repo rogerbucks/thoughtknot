@@ -98,7 +98,7 @@ export function renderSpatialMinimap({ doc = globalThis.document, targetEl, mode
   svg.setAttribute('height', String(model.height));
   svg.setAttribute('viewBox', `0 0 ${model.width} ${model.height}`);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Spatial minimap');
+  svg.setAttribute('aria-label', 'Small map of the canvas');
 
   for (const r of model.rects) {
     const rect = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');

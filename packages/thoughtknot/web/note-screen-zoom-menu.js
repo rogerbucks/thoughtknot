@@ -24,7 +24,7 @@ function keep(ctx, zoom, id, value) {
 export function fillZoom(ctx, screen, zoom) {
   const { doc, ui } = ctx;
   const { by, how } = zoom.now();
-  const { activeNode } = screen.lastView;
+  const { activeNode, eff } = screen.lastView;
   const body = screen.body.zoom;
   const kind = screenKind(ctx);
   const kept = keptFor(ctx, activeNode.id);
@@ -38,7 +38,10 @@ export function fillZoom(ctx, screen, zoom) {
   body.textContent = '';
   body.append(
     menuHeading(doc, `Now ${percent(by)}`),
-    row('fit', 'Fit everything', () => zoom.fit(), { hint: '1', checked: how === 'fit' }),
+    row('fit', eff.layout_mode === 'spatial' ? 'See all of it' : 'Fit everything', () => zoom.fit(), {
+      hint: '1',
+      checked: how === 'fit',
+    }),
     row('wide', 'Fit to the width', () => zoom.fit('wide'), { hint: '2', checked: how === 'wide' }),
     ...(hasPicked ? [row('item', 'Zoom to what is selected', zoom.item, { hint: '3', checked: how === 'item' })] : []),
     sizes,

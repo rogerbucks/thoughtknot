@@ -21,6 +21,7 @@ export const RISKY = {
     `${SRC}core-repo*`,
     `${SRC}core-revisions.mjs`,
     `${SRC}who-writes.mjs`,
+    `${SRC}baseline*`,
     `${SRC}checked-records.mjs`,
     `${SRC}exit-hatch.mjs`,
     `${SRC}embed-privacy.mjs`,
@@ -42,6 +43,7 @@ export const RISKY = {
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
     `${SRC}server-spaces.mjs`,
+    `${SRC}space-access.mjs`,
     `${SRC}private-lifecycle.mjs`,
     `${SRC}app-settings.mjs`,
     `${SRC}tls-setup.mjs`,
@@ -102,6 +104,8 @@ export const RISKY = {
     `${WEB}note-page.js`,
     // Which layout the note opens in, kept as soon as it is picked.
     `${WEB}note-layout-keep.js`,
+    // Moves many items at once.
+    `${WEB}note-screen-map-tidy.js`,
     `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,

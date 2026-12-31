@@ -5,7 +5,7 @@ import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('align', {
-  button: 'Line up',
+  button: 'Line up, turn and flip',
   each: 'Line up with each other',
   page: 'Line up with the page',
   even: 'Same room between them',

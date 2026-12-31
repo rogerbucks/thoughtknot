@@ -12,7 +12,8 @@ import { Refusal, isPlainObject } from './schema.mjs';
 
 const UNIFIED_MEDIA_KINDS = new Set(['note', 'text', 'comment', 'data', 'media']);
 const VALID_BLOCK_TYPES = new Set(['rich_text', 'text', 'image', 'file', 'audio', 'video', 'data', 'map_chip']);
-const MAX_KEPT_WIDTH = 100_000;
+/** A canvas goes a million to each side, and what it is in comes on top of that. */
+const MOST = 2_100_000;
 const PRIVATE_PATH_FIELDS = ['src', 'url', 'path', 'href'];
 
 function safeJson(raw, fallback = {}) {
@@ -173,9 +174,11 @@ const isAnchors = (on) =>
       one.id !== '' &&
       one.id.length <= 200 &&
       (one.place === undefined || (typeof one.place === 'string' && one.place !== '' && one.place.length <= 200)) &&
-      [one.x, one.y].every((n) => Number.isFinite(n) && Math.abs(n) <= 1_000_000),
+      [one.x, one.y].every((n) => Number.isFinite(n) && Math.abs(n) <= MOST),
   );
 
+const isStart = (at) =>
+  Array.isArray(at) && at.length === 2 && at.every((n) => Number.isInteger(n) && Math.abs(n) <= MOST);
 const anchorOf = ({ id, place, x, y }) => ({ id, ...(place ? { place } : {}), x, y });
 
 /** Keeps which items a drawing on a whole note is on from now on. None makes it stay where it was drawn. */
@@ -207,7 +210,7 @@ function addAnchors(repo, inkNode, more, ctx) {
 /**
  * How what a picture is on keeps its shape: `as` an item or a page, as wide as `w`, and for a page the `layout` it had.
  * `thin` is a page with its items under each other, as a grid has on a phone. `on` has the items that the picture goes
- * over, and where they were in the note.
+ * over, and where they were in the note. `start` is where a canvas started in it, and `col` how wide its column was.
  */
 export function readKept(kept) {
   if (kept === undefined || kept === null) return null;
@@ -216,15 +219,17 @@ export function readKept(kept) {
     ['card', 'page'].includes(kept.as) &&
     Number.isFinite(kept.w) &&
     kept.w > 0 &&
-    kept.w <= MAX_KEPT_WIDTH &&
+    kept.w <= MOST &&
     (kept.layout === undefined || /^[a-z_]{1,40}$/.test(kept.layout)) &&
     (kept.tab === undefined || (typeof kept.tab === 'string' && kept.tab !== '' && kept.tab.length <= 200)) &&
     (kept.on === undefined || isAnchors(kept.on)) &&
+    (kept.start === undefined || isStart(kept.start)) &&
+    (kept.col === undefined || (Number.isInteger(kept.col) && kept.col > 0 && kept.col <= 1e4)) &&
     ['thin', 'sized'].every((key) => kept[key] === undefined || typeof kept[key] === 'boolean');
   if (!isRight) throw new Refusal('schema', 'kept must say what the drawing is on, and how wide that is.');
-  const { as, w, layout, tab, thin, sized } = kept;
+  const { as, w, layout, tab, thin, sized, start, col } = kept;
   const on = kept.on?.map(anchorOf);
-  const said = Object.entries({ layout, tab, thin, sized, on }).filter(([, value]) => value);
+  const said = Object.entries({ layout, tab, thin, sized, on, start, col }).filter(([, value]) => value);
   return { as, w, ...Object.fromEntries(said) };
 }
 

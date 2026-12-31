@@ -56,7 +56,10 @@ const objectOf = (raw) => (typeof raw === 'string' ? JSON.parse(raw || '{}') : (
  * only that link goes, so one that is on another note as well stays there. The words it was on let go of it.
  */
 function put(db, joined, ctx, drawing, place) {
-  const { from, target_id: to, anchor_space: space, on, kept } = place;
+  const { from, target_id: to, anchor_space: space, on, kept, turn } = place;
+  if (turn !== undefined && !(Number.isFinite(turn) && Math.abs(turn) <= 180)) {
+    throw new Refusal('schema', 'turn must be from -180 to 180.');
+  }
   const target = typeof to === 'string' && to !== drawing ? joined.getNode(to) : null;
   if (!target) throw new Refusal('not_found', 'What the drawing goes on is not there any more.');
   if (!['element', 'container'].includes(space))
@@ -73,11 +76,17 @@ function put(db, joined, ctx, drawing, place) {
     joined.createEdge({ from_id: drawing, to_id: to, kind: 'annotates', anchor_space: space, anchor_json: null }, ctx);
   }
   const node = joined.getNode(drawing);
-  const { kept: _was, ...others } = objectOf(node.properties_json);
+  const { kept: _was, turn: turnedBy, ...others } = objectOf(node.properties_json);
+  // How far the lines are turned. One that is upright has nothing.
+  const angle = turn ?? turnedBy;
   const shape = readKept(kept);
   const free = isPlainObject(kept) && kept.free === true;
   const now = {
-    properties_json: { ...others, ...(shape ? { kept: { ...shape, ...(free ? { free } : {}) } } : {}) },
+    properties_json: {
+      ...others,
+      ...(angle ? { turn: angle } : {}),
+      ...(shape ? { kept: { ...shape, ...(free ? { free } : {}) } } : {}),
+    },
     content_json: { ...objectOf(node.content_json), target_id: to, anchor_space: space },
   };
   const isSame = Object.entries(now).every(([key, value]) => isDeepStrictEqual(objectOf(node[key]), value));

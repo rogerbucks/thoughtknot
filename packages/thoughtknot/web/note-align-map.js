@@ -6,7 +6,6 @@ import { spotOf } from './item-place.js';
 import { alignRows, alignWords as say, messageFor } from './note-align-rows.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { groupsOn, idIn, keyOf, mapFor, mapNow, saveOnMap } from './note-screen-map.js';
-import { inkBody } from './note-screen-map-ink.js';
 
 const { abs, max, min, round } = Math;
 const has =
@@ -42,19 +41,14 @@ export function alignOnMap(ctx, from, ids, how) {
     const own = new Map();
     const side = isRow ? 'l' : 't';
     const order = its.map((_, i) => i).sort((a, b) => around(boxes[a])[side] - around(boxes[b])[side]);
-    const drawings = [];
     for (const i of order) {
-      const [dx, dy] = by[i];
-      const { l, t } = around(boxes[i]);
-      const [x, y] = [max(dx, -l), max(dy, -t)];
+      const [x, y] = by[i];
       const wanted = boxes[i].map((o) => ({ l: o.l + x, t: o.t + y, r: o.r + x, b: o.b + y }));
       const now = (isRow ? makeWayAcross : makeWay)(wanted, done);
       done.push(...now);
       its[i].slots.forEach((slot, j) => own.set(keyOf(slot), { x: round(now[j].l), y: round(now[j].t) }));
-      const moved = [round(now[0].l) - boxes[i][0].l, round(now[0].t) - boxes[i][0].t];
-      drawings.push(...its[i].drawings.map((drawing) => inkBody(ctx, drawing, moved)));
     }
     holdPlaces(ctx);
-    await saveOnMap(ctx, body, own, { message: messageFor(how), drawings });
+    await saveOnMap(ctx, body, own, { message: messageFor(how) });
   });
 }

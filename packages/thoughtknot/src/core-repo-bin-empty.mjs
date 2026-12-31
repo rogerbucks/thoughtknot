@@ -40,6 +40,7 @@ function filesInUse(db) {
     add(filesOf(node));
   }
   for (const { payload_json: text } of db.prepare('SELECT payload_json FROM snapshots').iterate()) add(filesIn(text));
+  for (const { node_json: text } of db.prepare('SELECT node_json FROM baselines').iterate()) add(filesIn(text));
   for (const { diff_json: text } of db.prepare(`SELECT diff_json FROM revisions WHERE ${LOG_WITH_FILES}`).iterate()) {
     add(filesIn(text));
   }
@@ -57,7 +58,11 @@ function filesNamedBy(db, nodes) {
     `SELECT diff_json AS text FROM revisions WHERE table_name = 'nodes' AND record_id ${theirs} AND (${LOG_WITH_FILES})`,
   );
   const frozen = db.prepare(`SELECT payload_json AS text FROM snapshots WHERE root_node_id ${theirs}`);
-  return [...nodes.flatMap(filesOf), ...[...log.all(ids), ...frozen.all(ids)].flatMap((row) => filesIn(row.text))];
+  const kept = db.prepare(`SELECT node_json AS text FROM baselines WHERE node_id ${theirs}`);
+  return [
+    ...nodes.flatMap(filesOf),
+    ...[...log.all(ids), ...frozen.all(ids), ...kept.all(ids)].flatMap((row) => filesIn(row.text)),
+  ];
 }
 
 /** Each item, the drawings that this same deletion took with it, and every version the app kept of them. */

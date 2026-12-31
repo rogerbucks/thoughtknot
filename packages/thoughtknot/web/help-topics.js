@@ -44,11 +44,35 @@ export const HELP_TOPICS = Object.freeze([
   {
     id: 'layout',
     title: 'Change how notes are laid out',
-    also: 'layout view grid list map table columns chart arrange look note notes',
+    also: 'layout view grid list canvas map table columns chart arrange look note notes',
     steps: [
       'Open a note that holds other notes.',
-      'Press Layout, the button that says List, Grid or Map. On a phone, press Tools first.',
+      'Press Layout, the button that says List, Grid or Canvas. On a phone, press Tools first.',
       'Choose one. The note keeps it, and Undo goes back to the one before.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'canvas',
+    title: 'Put things anywhere on a canvas',
+    also: 'canvas map whiteboard infinite endless free place reading order see all zoom mindmap',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Canvas.',
+      'Drag items anywhere. It has no edges. To see all of it, press Fit.',
+      'To see or change the order it is read in, press Layout and look under Reading order.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'tidy',
+    title: 'Tidy up a canvas',
+    also: 'tidy auto layout arrange align line up distribute space spacing grid cluster hierarchy mess untangle canvas map',
+    steps: [
+      'Open a note that shows as a canvas, press Layout and look under Tidy up the canvas.',
+      'Choose a way. Items keep their size, and drawings go along with what they are over.',
+      'To tidy only some, select them first. Undo puts everything back.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -114,6 +138,17 @@ export const HELP_TOPICS = Object.freeze([
     ],
     at: ['notes'],
     run: 'layout',
+  },
+  {
+    id: 'text-table',
+    title: 'Join cells in a table of text',
+    also: 'merge merged cells split table rows columns words note notes',
+    steps: [
+      'While you type in a note, type / and choose Table for text.',
+      'To change it later, press the table. It opens in a window.',
+      'Press a cell, then Join across or Join down. Split takes it back.',
+    ],
+    at: ['notes'],
   },
   {
     id: 'undo',

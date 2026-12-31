@@ -119,6 +119,76 @@ test('Line up works on several drawings, and says when there is nothing to do', 
   assert.deepEqual((await fx.points())[0][0], [12, 0], 'it was one step');
 });
 
+test('an item that is a part of a pixel higher than it is drawn does not make a drawing go up', async (t) => {
+  const fx = await open(t);
+  await fx.clickOn();
+  await fx.drag(fx.box(), 0, 30, { ctrlKey: true });
+  const gate = fx.all().find((one) => one.dataset.nodeId === 'gate');
+  Object.assign(gate, { offsetWidth: 100, offsetHeight: 50 });
+  const high = async () => JSON.parse((await fx.lines())[0].path_json)[0][1];
+  const was = await high();
+  await fx.pressKey('.', { ctrlKey: false });
+  gate.getBoundingClientRect = () => ({ left: 10, top: 20, right: 110, bottom: 70.4, width: 100, height: 50.4 });
+  await rest(800);
+  await fx.pressKey(',', { ctrlKey: false });
+  await rest(800);
+  // It is read to a tenth of a pixel, which is 0.002 here. It would have been 0.005 at least.
+  assert.ok(Math.abs((await high()) - was) < 0.002, `${await high()} ${was}`);
+});
+
+test('the handle turns a drawing, with a pull to a quarter turn, and Undo turns it back', async (t) => {
+  const fx = await open(t);
+  await fx.clickOn();
+  const angle = () => fx.byKey('turn-angle').value;
+  // The line lies flat with its middle at 60, 20. From below it to the left of it is a quarter turn to the right.
+  const turn = async (to, more = {}) => {
+    const handle = fx.find('tk-ink-turn');
+    const gate = fx.all().find((one) => one.dataset.nodeId === 'gate');
+    gate.getBoundingClientRect = () => ({ left: 10, top: 20, right: 110, bottom: 70, width: 100, height: 50 });
+    fx.box().dispatch('pointerdown', { ...ON, clientX: 60, clientY: 70, target: handle });
+    const end = { ...ON, ...more, clientX: to[0], clientY: to[1] };
+    fx.box().dispatch('pointermove', end);
+    fx.box().dispatch('pointerup', end);
+    await rest(60);
+  };
+  await turn([10, 21]);
+  assert.deepEqual(await fx.points(), [[[50, -50], [50, 0], [50, 50]]]); // prettier-ignore
+  assert.match(fx.said(), /turned/);
+  await fx.press('ink-align');
+  assert.equal(angle(), '90');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  await fx.pressKey('z');
+  await rest(60);
+  assert.deepEqual((await fx.points())[0][0], [0, 0]);
+  await fx.press('ink-align');
+  assert.equal(angle(), '0');
+  assert.equal(fx.byKey('turn-upright').disabled, true);
+});
+
+test('keys, buttons and a number turn it as one, Upright puts it back, and Flip mirrors it', async (t) => {
+  const fx = await open(t);
+  await fx.clickOn();
+  await fx.pressKey('.', { ctrlKey: false });
+  await fx.pressKey('.', { ctrlKey: false });
+  await fx.pressKey('<', { ctrlKey: false, shiftKey: true });
+  await rest(800);
+  await fx.press('ink-align');
+  const input = () => fx.byKey('turn-angle');
+  assert.equal(input().value, '29');
+  await fx.press('turn-by90');
+  await rest(60);
+  assert.equal(input().value, '119');
+  Object.assign(input(), { value: '-90' }).onchange();
+  await rest(60);
+  assert.deepEqual([input().value, (await fx.points())[0][0]], ['-90', [50, 50]]);
+  await fx.press('turn-down');
+  await rest(60);
+  assert.deepEqual([input().value, (await fx.points())[0][0]], ['90', [50, -50]]);
+  await fx.press('turn-upright');
+  await rest(60);
+  assert.deepEqual([input().value, (await fx.points())[0]], ['0', [[0, 0], [50, 0], [100, 0]]]); // prettier-ignore
+});
+
 test('a press that hardly moves saves nothing', async (t) => {
   const fx = await open(t);
   await fx.clickOn();

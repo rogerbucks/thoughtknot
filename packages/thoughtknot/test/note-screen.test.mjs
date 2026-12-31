@@ -87,7 +87,7 @@ test('every control of the old bars has a place in the note screen', async () =>
     wanted.filter((key) => !fx.byKey(key)),
     [],
   );
-  assert.equal(fx.all().filter((el) => el.dataset.k?.startsWith('tidy-')).length, 4);
+  assert.equal(fx.all().filter((el) => el.dataset.k?.startsWith('tidy-')).length, 0, 'only a canvas can be tidied');
 });
 
 test('one toolbar and one set of zoom buttons, however many notes are inside', async () => {

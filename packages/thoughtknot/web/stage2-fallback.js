@@ -75,6 +75,8 @@ export function createStage2LocalState() {
     datesIn: new Map(),
     lookFor: new Map(),
     treeItems: new Map(),
+    showsOrder: new Set(),
+    beforeCalm: null,
     pivotAt: new Map(),
     foldedGroups: new Set(),
     wantEmbed: null,

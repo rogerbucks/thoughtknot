@@ -2,14 +2,13 @@
 // for everyone who opens it, and it is kept beside the note, so changing it takes no check off. Fields go by their id, so
 // renaming one changes nothing here.
 
-import { compareNumbers } from './exact-decimals.js';
-import { canHaveFields, formulaOf, isNumberKind } from './field-values.js';
+import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
 import { readRoles, readTheme } from './note-theme-values.js';
-import { CHECKED, NAME, PARTS, keyFor, testOf } from './note-rules.js';
+import { CHECKED, NAME, PARTS, testOf } from './note-rules.js';
+import { PLACE, compareKeys, keysFor } from './note-sort.js';
 import { resolveEffectiveView } from './view-overrides.js';
-import { region } from './region.js';
 
 const OWNER = 'app:options';
 const VERSION = 1;
@@ -42,9 +41,10 @@ const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
 /** The zoom that a note opens at, for each kind of screen: a number, or 'fit' to show all of it. */
+/** As small as a canvas gets, in `note-screen-zoom.js`. */
 const tidyZoom = (zoom) =>
   Object.fromEntries(
-    Object.entries(zoom).filter(([, by]) => by === 'fit' || (Number.isFinite(by) && by >= 0.25 && by <= 3)),
+    Object.entries(zoom).filter(([, by]) => by === 'fit' || (Number.isFinite(by) && by >= 0.05 && by <= 3)),
   );
 
 /** How a hierarchy stands: which way it goes, and what is under what where the user chose that. */
@@ -160,26 +160,9 @@ export function columnsOf(ctx, note, nodes) {
   return [...new Set(columns)].map((id) => byId.get(id)).filter(Boolean);
 }
 
-/** What the two directions are called for a field, the usual one first. */
-export function directions(field, part = null) {
-  if (part === 'number' || isNumberKind(field.kind) || field.kind === 'choice') return ['Low to high', 'High to low'];
-  if (part === 'month') return ['January first', 'December first'];
-  if (field.kind === 'date') return ['Earliest first', 'Latest first'];
-  if (field.kind === 'yesno') return ['Yes first', 'No first'];
-  return ['A to Z', 'Z to A'];
-}
-
-function compareKeys(a, b, isDown) {
-  if (a.rank !== b.rank || a.rank === 2) return a.rank - b.rank;
-  let by = a.value - b.value;
-  if (a.isExact) by = compareNumbers(a.value, b.value);
-  else if (a.isText) by = region().compare(a.value, b.value);
-  return isDown ? -by : by;
-}
-
 /** The rules of one list whose field is still there, with that field in place of its id. */
-function withFields(ctx, rules) {
-  const byId = new Map([NAME, CHECKED, ...ctx.local.fields].map((f) => [f.id, f]));
+function withFields(ctx, rules, more = []) {
+  const byId = new Map([NAME, CHECKED, ...more, ...ctx.local.fields].map((f) => [f.id, f]));
   return rules
     .map((rule) => ({ ...rule, field: byId.get(rule.field) }))
     .filter((rule) => rule.field)
@@ -190,7 +173,11 @@ function withFields(ctx, rules) {
 }
 
 export const sortOf = (ctx, id) =>
-  withFields(ctx, optionsOf(ctx, id).sort).map(({ field, part, down }) => ({ field, part, down: down === true }));
+  withFields(ctx, optionsOf(ctx, id).sort, [PLACE]).map(({ field, part, down }) => ({
+    field,
+    part,
+    down: down === true,
+  }));
 
 export function filterOf(ctx, id) {
   const { any, rules } = optionsOf(ctx, id).filter;
@@ -270,10 +257,10 @@ export function inOrder(ctx, id, places, nodesById) {
   const rules = sortOf(ctx, id);
   if (rules.length === 0) return places;
   const own = [...places].sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
+  const keysOf = keysFor(rules, own, nodesById.get(id)?.title);
   const keyed = own.map((place) => {
-    const node = nodesById.get(place.child_id);
-    const keys = rules.map(({ field, part }) => (node ? keyFor(node, field, part) : { rank: 2 }));
-    return { place, keys, isNew: isNew(ctx, place.child_id) };
+    const { child_id: item } = place;
+    return { place, keys: keysOf(place, nodesById.get(item)), isNew: isNew(ctx, item) };
   });
   keyed.sort((a, b) => {
     if (a.isNew !== b.isNew) return a.isNew - b.isNew;
@@ -341,7 +328,10 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const isBoard = layout === 'board';
   const { sort, filter, colours, group } = optionsOf(ctx, id);
   if (sort.length + filter.rules.length + colours.length === 0 && !group && !isBoard) return places;
-  const ordered = sort.length > 0 && layout !== 'spatial' ? inOrder(ctx, id, places, nodesById) : places;
+  const sorted = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : places;
+  // A canvas draws its items in no other order than by their places. It can still say which one they are read in.
+  const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;
+  const order = sorted.map((p) => p.child_id);
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
@@ -349,7 +339,7 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
     ? (groupOf(ctx, id) ?? (isBoard ? usualLanes(ctx, id, nodes) : null))
     : null;
   const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard);
-  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by });
+  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by, order });
   return grouped?.places ?? left;
 }
 
