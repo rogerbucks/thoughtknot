@@ -13,7 +13,7 @@ import {
   renderContainersAndNarrativesSection,
   renderNoteContainerActions,
 } from './containers-ui.js';
-import { saidLocked, watchLock } from './private-lock.js';
+import { afterPrivate, keepPrivateIn } from './private-lock.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -197,7 +197,26 @@ function pushHistory(entry) {
   updateHistoryButtons();
 }
 
-async function api(url, { method = 'GET', body, signal } = {}) {
+const privateNotes = keepPrivateIn({
+  view: window,
+  isPrivateOpen: () => state.zone === 'private',
+  isInNotes: () => state.surface === 'stage2',
+});
+/** Changes on their way to the server. */
+const saving = new Set();
+
+async function api(url, options = {}) {
+  const answer = request(url, options);
+  if (!options.method || options.method === 'GET') return answer;
+  saving.add(answer);
+  try {
+    return await answer;
+  } finally {
+    saving.delete(answer);
+  }
+}
+
+async function request(url, { method = 'GET', body, signal } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && method !== 'HEAD' && state.csrf) {
@@ -214,6 +233,7 @@ async function api(url, { method = 'GET', body, signal } = {}) {
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
     el.btnAuth.textContent = 'Sign In';
+    privateNotes.ended();
     openAuthDialog();
   }
   if (!res.ok && res.status !== 202) {
@@ -286,18 +306,16 @@ function connectEvents() {
     }
   };
   // After sleep, or a lost connection, the vault can have locked without a message.
-  evs.onopen = () => void refreshStatus().catch(() => {});
+  evs.onopen = evs.onerror = () => void refreshStatus().catch(() => {});
   state.events = evs;
 }
-
-const onVaultState = watchLock({ view: window, isPrivateOpen: () => state.zone === 'private' });
 
 async function refreshStatus() {
   const st = await api('/api/status');
   state.authenticated = true;
   if (st.csrf) state.csrf = st.csrf;
   state.privateStatus = st.privateVault;
-  onVaultState(st.privateVault);
+  privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
   el.btnAuth.textContent = 'Sign Out';
 
@@ -1496,9 +1514,14 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   }
 };
 
+/** Resolves when what was typed is saved, or after two seconds. */
+const savedInTime = () =>
+  Promise.race([Promise.allSettled([...saving]), new Promise((resolve) => setTimeout(resolve, 2000))]);
+
 el.zoneSelect.onchange = () => {
   const prevZone = state.zone;
   const nextZone = el.zoneSelect.value;
+  if (prevZone === 'private' && nextZone !== 'private' && privateNotes.leave(savedInTime())) return;
   if (prevZone !== nextZone && (prevZone !== 'private' || state.privateStatus.unlocked)) {
     saveZoneSnapshot(prevZone);
   }
@@ -2536,12 +2559,15 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
+// A browser can put back what was chosen before the page started again.
+el.zoneSelect.value = state.zone;
+const next = afterPrivate(window);
 loadZone()
   .then(() => {
     connectEvents();
-    const said = saidLocked(window);
-    if (said) setStatus(said);
+    if (next.isInNotes) el.btnViewStage2?.click();
+    if (next.said) setStatus(next.said);
   })
   .catch(() => {
-    setStatus('Sign in with your ThoughtKnot access code to open the vault.');
+    setStatus(next.said ?? 'Sign in with your ThoughtKnot access code to open the vault.');
   });

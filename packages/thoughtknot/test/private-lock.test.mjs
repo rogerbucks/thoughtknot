@@ -9,11 +9,12 @@ import test from 'node:test';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
-import { saidLocked, watchLock } from '../web/private-lock.js';
+import { afterPrivate, keepPrivateIn } from '../web/private-lock.js';
 
 function makeView() {
   const kept = new Map();
-  const view = { reloads: 0, document: { documentElement: { hidden: false } } };
+  const view = { reloads: 0, emptied: 0 };
+  view.document = { body: { replaceChildren: () => (view.emptied += 1) } };
   view.location = { reload: () => (view.reloads += 1) };
   view.sessionStorage = {
     getItem: (key) => kept.get(key) ?? null,
@@ -22,41 +23,78 @@ function makeView() {
   };
   return view;
 }
+const rest = () => new Promise((resolve) => setTimeout(resolve, 0));
+const watch = (view, more = {}) => keepPrivateIn({ view, isPrivateOpen: () => true, ...more });
 
-test('the page hides and starts again when the vault locks while its notes are open, and says so once', () => {
+test('the page empties and starts again when the vault locks while its notes are open, and says so once', async () => {
   const view = makeView();
-  const tell = watchLock({ view, isPrivateOpen: () => true });
-  tell({ unlocked: false });
-  tell({ unlocked: true });
-  tell({ unlocked: true });
-  assert.equal(view.reloads, 0, 'it was not locked while open');
-  tell({ unlocked: false });
-  assert.deepEqual([view.reloads, view.document.documentElement.hidden], [1, true]);
-  assert.match(saidLocked(view), /locked/);
-  assert.equal(saidLocked(view), null);
+  const notes = watch(view, { isInNotes: () => true });
+  notes.tell({ unlocked: false });
+  notes.tell({ unlocked: true });
+  notes.tell({ unlocked: true });
+  assert.equal(view.emptied, 0, 'it was not locked while open');
+  notes.tell({ unlocked: false });
+  notes.ended();
+  assert.equal(view.emptied, 1);
+  await rest();
+  assert.equal(view.reloads, 1);
+  const { said, isInNotes } = afterPrivate(view);
+  assert.match(said, /locked/);
+  assert.equal(isInNotes, true);
+  assert.deepEqual(afterPrivate(view), { said: null, isInNotes: false });
 });
 
-test('notes in Research stay when the private vault locks, and a browser that keeps nothing still starts again', () => {
+test('it also does when the session ends, because the server then says nothing about the vault', async () => {
+  const view = makeView();
+  const notes = watch(view);
+  notes.ended();
+  assert.equal(view.emptied, 0, 'nothing private was open');
+  notes.tell({ unlocked: true });
+  notes.ended();
+  await rest();
+  assert.equal(view.reloads, 1);
+  assert.match(afterPrivate(view).said, /signed out/);
+});
+
+test('going to Research empties the screen at once, and waits for what was typed to be saved', async () => {
+  const view = makeView();
+  const notes = watch(view);
+  assert.equal(notes.leave(Promise.resolve()), false, 'the vault was never open');
+  notes.tell({ unlocked: true });
+  let saved;
+  assert.equal(notes.leave(new Promise((resolve) => (saved = resolve))), true);
+  await rest();
+  assert.deepEqual([view.emptied, view.reloads], [1, 0]);
+  saved();
+  await rest();
+  assert.equal(view.reloads, 1);
+  assert.equal(afterPrivate(view).said, null);
+});
+
+test('notes in Research stay when the private vault locks, and a browser that keeps nothing still starts again', async () => {
   const view = makeView();
   let isPrivate = false;
-  const tell = watchLock({ view, isPrivateOpen: () => isPrivate });
-  tell({ unlocked: true });
-  tell({ unlocked: false });
-  assert.equal(view.reloads, 0);
+  const notes = watch(view, { isPrivateOpen: () => isPrivate });
+  notes.tell({ unlocked: true });
+  notes.tell({ unlocked: false });
+  assert.equal(view.emptied, 0);
   isPrivate = true;
   view.sessionStorage.setItem = view.sessionStorage.getItem = () => {
     throw new Error('refused');
   };
-  tell({ unlocked: true });
-  tell({ unlocked: false });
+  notes.tell({ unlocked: true });
+  notes.tell({ unlocked: false });
+  await rest();
   assert.equal(view.reloads, 1);
-  assert.equal(saidLocked(view), null);
+  assert.equal(afterPrivate(view).said, null);
 });
 
-test('the browser app asks after every change of state, after a lost connection, and starts again on signing out', () => {
+test('the browser app tells it of every change, of the end of a session, and of going to Research', () => {
   const app = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
-  assert.match(app, /state\.privateStatus = st\.privateVault;\s+onVaultState\(st\.privateVault\);/);
-  assert.match(app, /evs\.onopen = \(\) => void refreshStatus\(\)/);
+  assert.match(app, /state\.privateStatus = st\.privateVault;\s+privateNotes\.tell\(st\.privateVault\);/);
+  assert.match(app, /data\.code === 'auth'[^}]*privateNotes\.ended\(\);/);
+  assert.match(app, /evs\.onopen = evs\.onerror = \(\) => void refreshStatus\(\)/);
+  assert.match(app, /prevZone === 'private' && nextZone !== 'private' && privateNotes\.leave\(/);
   assert.match(app, /setStatus\('Signed out\.'\);[^}]*window\.location\.reload\(\);/);
 });
 
