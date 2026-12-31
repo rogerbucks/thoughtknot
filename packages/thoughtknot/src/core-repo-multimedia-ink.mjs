@@ -99,7 +99,7 @@ export function updateNodeMultimediaBlocks(
   return repo.updateNode(nodeId, rev, { content_json: nextContent }, rawCtx);
 }
 
-function normalizeInkStrokes(inkNodeId, rawStrokes) {
+function normalizeInkStrokes(inkNodeId, rawStrokes, last = 0) {
   return rawStrokes.map((s, idx) => {
     const pts = Array.isArray(s.path_json) ? s.path_json : Array.isArray(s.points) ? s.points : [];
     let minX = Infinity;
@@ -118,7 +118,7 @@ function normalizeInkStrokes(inkNodeId, rawStrokes) {
     if (!Number.isFinite(minX)) minX = minY = maxX = maxY = 0;
     return {
       ink_node_id: inkNodeId,
-      seq: Number.isInteger(s.seq) ? s.seq : idx + 1,
+      seq: Number.isInteger(s.seq) ? s.seq : last + idx + 1,
       coord_unit: s.coord_unit || 'norm',
       page: s.page ?? null,
       ref_w: s.ref_w ?? null,
@@ -194,7 +194,9 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
       );
     }
 
-    const strokeIds = txRepo.createInkStrokes(normalizeInkStrokes(inkNode.id, rawStrokes), txCtx);
+    // Lines that are added to a drawing come after the ones it has, also after those that Undo can bring back.
+    const { last } = db.prepare('SELECT MAX(seq) AS last FROM ink_strokes WHERE ink_node_id = ?').get(inkNode.id);
+    const strokeIds = txRepo.createInkStrokes(normalizeInkStrokes(inkNode.id, rawStrokes, last ?? 0), txCtx);
     // The words it is drawn on, when it is a ring, a line under them or a line through them.
     const on = input.on ? putOnWords(txRepo, target, inkNode.id, input.on, txCtx) : {};
     return { ink_node: inkNode, edge, stroke_ids: strokeIds, ...on };

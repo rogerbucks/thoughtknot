@@ -203,7 +203,7 @@ function takeBackFields(db, ctx, revision, row, out) {
   const diff = diffOf(revision);
   const check = checkBefore(db, ctx, revision, row, diff);
   const clashes = [];
-  const patch = takeBackPath(row, diff, clashes);
+  const patch = takeBackPath(db, revision, row, diff, clashes);
   for (const d of diff) {
     const field = d.path.slice(1);
     if (PATH.includes(field) || BY_THE_APP.has(field) || !Object.hasOwn(row, field)) continue;

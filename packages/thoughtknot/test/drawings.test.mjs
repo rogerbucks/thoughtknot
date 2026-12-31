@@ -208,6 +208,59 @@ test('a line that was cut again since is not made whole under its newer parts', 
   assert.equal((await lines(fx)).length, 3);
 });
 
+test('a line that was cut after a move, or after a cut that was done again, is not made whole either', async (t) => {
+  const at = (from, to, y = 0.2) => [from, to].map((x) => [x, y]);
+  const nextStep = async (fx) => (await fx.api(`${HERE}/steps?${by}`)).undo.step;
+  const moved = await draw(t);
+  await moved.change(1, { path: at(0, 0.5, 0.9) });
+  const first = await nextStep(moved);
+  await moved.change(1, { parts: [at(0, 0.1, 0.9), at(0.4, 0.5, 0.9)] });
+  assert.equal((await post(moved, '/steps/undo', { step: first })).status, 'stuck');
+  const again = await draw(t);
+  await again.change(1, { parts: [at(0, 0.2), at(0.3, 0.5)] });
+  await step(again, 'undo');
+  await step(again, 'redo');
+  const cut = await nextStep(again);
+  await again.change(2, { parts: [at(0.3, 0.35), at(0.45, 0.5)] });
+  assert.equal((await post(again, '/steps/undo', { step: cut })).status, 'stuck');
+  for (let n = 0; n < 2; n += 1) await step(again, 'undo');
+  assert.equal((await lines(again)).length, 3);
+});
+
+test('making a line smaller is not called rubbing out, and leaving its middle is', async (t) => {
+  const fx = await draw(t);
+  await fx.change(0, { path: [0, 1, 2, 3, 4, 5].map((i) => [i / 20, 0.1]) });
+  assert.equal(await step(fx, 'undo'), 'Changed a drawing on "diary"');
+  await fx.change(0, { parts: [[1, 2, 3, 4].map((i) => [i / 10, 0.1])] });
+  assert.equal(await step(fx, 'undo'), 'Rubbed out ink on "diary"');
+});
+
+test('lines that are added to a drawing come after the ones it has', async (t) => {
+  const fx = await draw(t);
+  const { seq: _, ...more } = line(9);
+  await post(fx, '/ink/annotate', { target_id: 'diary', ink_node_id: fx.drawing, strokes: [more, more] });
+  assert.deepEqual(
+    (await lines(fx)).map((one) => one.seq),
+    [1, 2, 3, 4, 5],
+  );
+});
+
+test('a drawing keeps the box that its words had, whatever words it is moved to', async (t) => {
+  const box = [0.1, 0.2, 0.3, 0.05];
+  const fx = await draw(t, { on: { ...on('soil'), box } });
+  const [ring] = (await read(fx)).drawings;
+  assert.deepEqual(ring.box, box);
+  const change = [{ id: ring.id, seen: ring.seen, part: 'note', start: 15, end: 20, words: 'Water' }];
+  const out = await post(fx, '/marks', { node_id: 'diary', expected_rev: rev(fx), change });
+  assert.deepEqual([out.drawings[0].words, out.drawings[0].box], ['Water', box]);
+  const bad = {
+    target_id: 'diary',
+    strokes: [line(1)],
+    on: { ...on('soil', 14), id: 'ring-00002', box: [0, 0, 0, 1] },
+  };
+  await assert.rejects(post(fx, '/ink/annotate', bad), /box must be/);
+});
+
 test('undoing an older move asks one question, and the line reaches as far as its points', async (t) => {
   const fx = await draw(t);
   await fx.change(0, {
@@ -248,6 +301,12 @@ test('a drawing that is on two notes only leaves the one whose words went', asyn
   assert.deepEqual([await count('diary'), await count('seeds')], [0, 3]);
   await step(fx, 'undo');
   assert.deepEqual([await count('diary'), await count('seeds'), (await read(fx)).drawings.length], [3, 3, 1]);
+  // One that lies in another note is there too.
+  fx.db.db.prepare("UPDATE edges SET deleted_at = 'now' WHERE to_id = 'seeds'").run();
+  fx.repo.createPlacement({ parent_id: 'jobs', child_id: fx.drawing, order_idx: 9 });
+  const [{ seen: now }] = (await read(fx)).drawings;
+  await post(fx, '/marks', { node_id: 'diary', expected_rev: rev(fx), remove: [{ id, seen: now }] });
+  assert.equal(fx.db.db.prepare('SELECT COUNT(*) AS n FROM ink_strokes WHERE deleted_at IS NULL').get().n, 3);
 });
 
 test('a drawing that was rubbed out can be drawn on other words, and is on one place only', async (t) => {
