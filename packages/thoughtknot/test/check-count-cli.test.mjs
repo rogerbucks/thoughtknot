@@ -50,10 +50,14 @@ test('the count sorts checks by who gave them, and leaves the vault as it was', 
   );
   db.exec("DELETE FROM revisions WHERE record_id = 'unknown'");
 
+  db.prepare(
+    "UPDATE nodes SET properties_json = json_set(properties_json, '$.privacy_tier', 'private') WHERE title = ?",
+  ).run('Zanzibar plain');
   const before = dumpVault(db);
   const text = count();
   assert.match(text, /Notes: 7, of which checked: 3/);
-  for (const line of [/^A\..*: 1$/m, /^B\..*: 2$/m, /^C\..*: 1$/m, /^D\..*: 1$/m]) assert.match(text, line);
+  for (const line of [/^A\..*: 1$/m, /^B\..*: 2$/m, /^C\..*: 1$/m, /^D\..*: 1$/m, /^E\..*: 1$/m])
+    assert.match(text, line);
   assert.match(text, /some notes need a look/);
   assert.doesNotMatch(text, /Zanzibar|garden/);
   assert.deepEqual(dumpVault(db), before);

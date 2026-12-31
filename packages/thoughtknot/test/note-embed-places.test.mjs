@@ -52,6 +52,22 @@ const tick = ({ db, repo }, ...ids) => {
   assert.deepEqual(asUser(() => checkItems(db, { noteId: ids[0], items })).changed, []);
 };
 
+test('an empty item shown in the words has a place for its first words, but not in an older version (#3698)', async (t) => {
+  const asList = (fx) => fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'list' });
+  const places = (fx) =>
+    fx
+      .box()
+      .querySelectorAll('.tk-write-here')
+      .map((el) => el.dataset.hint);
+  const fx = await open(t, line('jobs'), { before: asList });
+  assert.deepEqual(places(fx), ['Add words…'], 'also when it came after the rest of the screen');
+  tick(fx, 'jobs', 'gate', 'seeds');
+  await fx.change('gate', { title: 'Its gate' }, fx.assistant);
+  await fx.reload();
+  assert.ok(fx.box().classList.contains('is-fixed'));
+  assert.deepEqual(places(fx), []);
+});
+
 test("an assistant's change to what the user checked waits, and nothing can be changed in the older version", async (t) => {
   const fx = await open(t, line('jobs', 'table'), { before: (fx) => tick(fx, 'jobs', 'gate', 'seeds') });
   assert.equal(fx.box().classList.contains('is-fixed'), false, 'what is the same as the note is changed right here');

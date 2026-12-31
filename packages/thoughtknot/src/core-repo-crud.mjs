@@ -6,14 +6,15 @@ import { assertMayWriteView, assertWithinReach } from './core-constraints.mjs';
 import {
   assertHex64,
   assertUtcZ,
-  canonicalJson,
   computeConfirmDigest,
   computeFieldDiffs,
   nowUtcZ,
+  toJsonStr,
 } from './core-repo-helpers.mjs';
 import { partAfter } from './core-repo-parts.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { assertMayFreeze } from './core-repo-frozen.mjs';
+import { keepMarkOut } from './marked-private.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -71,12 +72,6 @@ const INK_STROKE_EDITABLE = new Set([
   'width',
 ]);
 const JSON_FIELDS = new Set(['properties_json', 'anchor_json', 'deltas_json', 'path_json']);
-
-function toJsonStr(val, fallback = '{}') {
-  if (val === undefined) return fallback;
-  if (val === null) return null;
-  return typeof val === 'string' ? val : canonicalJson(val);
-}
 
 function normCtx(raw = {}) {
   const actorKind = raw.actorKind || 'human';
@@ -149,6 +144,7 @@ export function updatePlacement(studioDb, id, expectedRev, patch, rawCtx = {}) {
   if (!existing) throw new Refusal('not_found', `Placement not found: ${id}`);
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on placements/${id}.`);
   const updates = pickPatch(patch, PLACEMENT_EDITABLE, 'placements');
+  keepMarkOut(studioDb, updates, existing);
   // The size of an item is for the user to choose.
   if ('properties_json' in updates && sizeIn(updates) !== sizeIn(existing)) {
     assertActorAllowed(ctx.actorKind, { privileged: true });
@@ -210,6 +206,7 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
   if (!existing) throw new Refusal('not_found', `Edge not found: ${id}`);
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on edges/${id}.`);
   const updates = pickPatch(patch, EDGE_EDITABLE, 'edges');
+  keepMarkOut(studioDb, updates, existing);
   if ('trust_status' in updates && updates.trust_status !== existing.trust_status) {
     assertActorAllowed(ctx.actorKind, { privileged: true });
     if (updates.trust_status === 'official') {

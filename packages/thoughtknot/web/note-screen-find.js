@@ -232,6 +232,13 @@ export function createFind(ctx, screen) {
     input.select?.();
   };
   const step = (by) => goTo(at + by);
+  /** Another vault is opened, and the words that were looked for go as well. */
+  const forget = () => {
+    close({ refocus: false });
+    Object.assign(input, { value: '' });
+    find.query = '';
+    say();
+  };
 
   input.oninput = () => {
     find.query = input.value;
@@ -284,7 +291,7 @@ export function createFind(ctx, screen) {
     barButton(doc, { key: 'find-close', label: 'Close search', iconName: 'close', run: () => close() }),
   );
   bar.append(main, more);
-  return { open, close, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
+  return { open, close, forget, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
 }
 
 /** The button that opens it. */

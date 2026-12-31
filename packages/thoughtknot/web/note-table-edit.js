@@ -16,6 +16,7 @@ import {
   textOf,
   whenReleased,
 } from './note-fields-data.js';
+import { CHECKED } from './note-rules.js';
 import { howRead, readLocal, readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -147,14 +148,13 @@ export function openCell(table, cell) {
 export function startCell(table, cell, letter = null) {
   const { ctx } = table;
   const { local } = ctx;
+  // A letter doesn't say yes or no, so only a press, Enter or Space changes the tick.
+  if (cell.col === CHECKED) return void (letter === null && ctx.toggleRow(cell.node));
   if (formulaOf(cell.col)) {
     // Every row has the same formula, so it is changed for all of them.
     return void openFieldFormula(ctx, { nodes: [cell.node], fieldId: cell.col.id, button: cell.td });
   }
-  if (!canChange(cell)) {
-    const why = cell.col.isFixed ? 'Open the item to check it.' : "This item can't have fields.";
-    return void ctx.setStatus(why);
-  }
+  if (!canChange(cell)) return void ctx.setStatus("This item can't have fields.");
   const isPick = ['choice', 'yesno'].includes(cell.col.kind);
   // A letter doesn't say which choice is meant, so it only opens the list.
   const isTyped = letter !== null && (!isPick || (letter === '=' && takesFormula(cell.col)));

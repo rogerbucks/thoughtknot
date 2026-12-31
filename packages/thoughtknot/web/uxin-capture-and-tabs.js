@@ -136,7 +136,7 @@ export function bindDropAndPasteCapture({
   onRefused = null,
 }) {
   if (!containerEl) return;
-  const capture = (ev, transfer, dropCoords) => {
+  const capture = (ev, transfer, { dropCoords = null, isOnly = false } = {}) => {
     const items = extractCaptureItems(transfer);
     if (items.length === 0) return;
     ev.preventDefault();
@@ -144,7 +144,7 @@ export function bindDropAndPasteCapture({
     const target = getTarget();
     if (!target) return void onRefused?.();
     const activeFocusFilter = getFocusFilter?.() || null;
-    onCapture?.(buildCapturePlan({ ...target, items, activeFocusFilter, dropCoords }));
+    onCapture?.(buildCapturePlan({ ...target, items, activeFocusFilter, dropCoords }), { isOnly });
   };
   const isTyping = ({ target }) => target?.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target?.tagName);
   // Text can be dragged within a text box. A file can't go in one, and the browser would leave the app to open it.
@@ -170,11 +170,13 @@ export function bindDropAndPasteCapture({
       return;
     }
     const rect = containerEl.getBoundingClientRect?.() || { left: 0, top: 0 };
-    capture(ev, ev.dataTransfer, { x: (ev.clientX || 0) - rect.left, y: (ev.clientY || 0) - rect.top });
+    const dropCoords = { x: (ev.clientX || 0) - rect.left, y: (ev.clientY || 0) - rect.top };
+    capture(ev, ev.dataTransfer, { dropCoords });
   });
   containerEl.addEventListener('paste', (ev) => {
     if (isTyping(ev)) return;
-    capture(ev, ev.clipboardData);
+    // A picture that was copied can be nowhere else.
+    capture(ev, ev.clipboardData, { isOnly: true });
   });
 }
 

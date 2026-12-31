@@ -1,10 +1,14 @@
 // Photos, sounds, videos and other files in a note (#3345): adding them, and where each one is read from. The server
 // keeps a file sealed with its item, and only the user can add or open one.
 
+import { newId } from './note-timeline-data.js';
 import { createDoors, undoThis } from './note-screen-undo.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { unsent } from './unsent-files.js';
 import { buildCapturePlan, showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-files', { elsewhere: 'Something you added to your other notes was not saved. Add it there again.' }); // prettier-ignore
 
 const MB = 1024 * 1024;
 /** As in src/media-files.mjs, which has the last word. Saying it here saves sending a file that is refused. */
@@ -43,8 +47,8 @@ export function whyNot({ name, type = '', size = 0 }) {
 export const isForPrivate = (base) => base.endsWith('/private');
 
 /** Sends a file. The sign says so while it is on its way, and closing the page asks first. */
-async function keep(base, door, file, { topic, context_id }, { doc = globalThis.document, saving = null } = {}) {
-  const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}) });
+async function keep(base, door, file, { topic, context_id, id }, { doc = globalThis.document, saving = null } = {}) {
+  const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}), ...(id ? { id } : {}) });
   const isSent = unsent.begin(doc, { isPrivate: isForPrivate(base) });
   const key = {};
   saving?.typed(key, { isSlow: true });
@@ -56,8 +60,13 @@ async function keep(base, door, file, { topic, context_id }, { doc = globalThis.
   }
 }
 
-/** A refusal stays one, however often it is sent. When nothing answers, or the server has a fault, it can work later. */
-const canWorkLater = (err) => !err.status || err.status >= 500;
+/** The user is signed out, or Private is locked. */
+const CLOSED = [401, 403, 423];
+/**
+ * A refusal stays one, however often it is sent. When nothing answers, the server has a fault or the user has to sign in
+ * again, it can work later.
+ */
+const canWorkLater = (err) => !err.status || err.status >= 500 || CLOSED.includes(err.status);
 
 /** A file that is kept and has no place. Adding it again would make a second item. */
 const LOOSE = 'It is kept, but it is not in the note. Find it under "Not in any note".';
@@ -113,10 +122,10 @@ async function addAll(ctx, plan, base, more) {
   const made = [];
   const failed = [];
   let isKept = false;
-  /** It stays in the page, for the user to send again. */
+  /** It stays in the page, for the user to send again. Not what was dropped in Private when that is closed by now. */
   const hold = (item, why) => {
     const again = () => addAll(ctx, [item], base, more);
-    unsent.hold({ doc, file: item.file, why, isOnly, isPrivate: isForPrivate(base), saving, again });
+    return unsent.hold({ doc, file: item.file, why, isOnly, isPrivate: isForPrivate(base), saving, again });
   };
   for (const item of plan) {
     const { file, nodePayload, placementPayload, inheritedTags } = item;
@@ -130,22 +139,32 @@ async function addAll(ctx, plan, base, more) {
       continue;
     }
     let node = null;
+    // The same each time it is sent, so that one whose answer got lost isn't stored twice.
+    if (file) item.fileId ??= newId('node');
     try {
       if (file) setStatus(`Adding "${file.name}"...`);
-      ({ node } = file ? await keep(base, door, file, nodePayload, ctx) : await post('nodes', nodePayload));
+      ({ node } = file
+        ? await keep(base, door, file, { ...nodePayload, id: item.fileId }, ctx)
+        : await post('nodes', nodePayload));
       isKept = true;
       if (inheritedTags?.length > 0) await post(`nodes/${encodeURIComponent(node.id)}/tags`, { tags: inheritedTags });
       await post('placements', { ...placementPayload, child_id: node.id });
       made.push(node);
     } catch (err) {
-      if (file && !node && (isOnly || canWorkLater(err))) hold(item, err.message);
-      else failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
+      const isHeld = file && !node && (isOnly || canWorkLater(err)) && hold(item, err.message);
+      if (!isHeld)
+        failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
     }
   }
   const isHere = base === ctx.coreBase();
   if (isHere) for (const { id } of made) local.newItems.add(id);
   if (isKept) await ctx.loadStage();
   setStatus('');
+  // The names are of the other vault, and only its own screen shows them.
+  if (base !== ctx.coreBase()) {
+    if (failed.length > 0) setStatus(say('elsewhere'));
+    return made;
+  }
   if (made.length + failed.length === 0) return made;
   const added = made.length === 1 ? `Added "${made[0].title || 'Untitled'}".` : `Added ${made.length} items.`;
   showUndoToast({

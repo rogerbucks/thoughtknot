@@ -176,7 +176,7 @@ function showLost(ctx, key, id, draft) {
 /** Saves what is waiting in this vault, one after the other. Something that is refused stays, for the user to decide. */
 async function saveWaiting(ctx, base) {
   const { local } = ctx;
-  const isAway = () => ctx.saving.state() === 'offline';
+  const isAway = () => ctx.saving.state() === 'offline' || ctx.coreBase() !== base;
   let count = 0;
   let tried = 0;
   for (const [key, one] of [...local.unsaved]) {
@@ -209,6 +209,7 @@ async function saveWaiting(ctx, base) {
     await saveField(ctx, id, field, draft.text, draft.from ?? null);
     count += Number(!local.fieldDrafts.has(key));
   }
+  if (ctx.coreBase() !== base) return;
   // What was refused is on the screen from now on, with the reason.
   if (count === 0) return void (tried > 0 && ctx.renderStage());
   await ctx.loadStage();
@@ -218,7 +219,11 @@ async function saveWaiting(ctx, base) {
 /** Goes on with whatever is left, after the notes could be read. */
 export function catchUp(ctx) {
   const base = ctx.coreBase();
-  if (ctx.local.catchingUp) return ctx.local.catchingUp;
+  // The one that is going on can be about the other vault.
+  const again = () => (base === ctx.coreBase() && base !== at ? catchUp(ctx) : null);
+  const at = ctx.local.catchingUpAt;
+  if (ctx.local.catchingUp) return ctx.local.catchingUp.then(again);
+  ctx.local.catchingUpAt = base;
   const run = async () => {
     await bringBack(ctx, base);
     if (ctx.coreBase() === base && ctx.saving.state() !== 'offline') await saveWaiting(ctx, base);
@@ -237,7 +242,7 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     return door ? (await door(`/api/core/${zone}/typing-key`)).key : null;
   };
   ctx.kept = kept ?? createOwnTyping(createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) }));
-  Object.assign(local, { broughtBack: new Set(), catchingUp: null });
+  Object.assign(local, { broughtBack: new Set(), catchingUp: null, catchingUpAt: null });
   /** Another window leaves it alone from now on, until it is saved or this window closes. */
   ctx.hold = (zone, id) => ctx.kept.hold(zone, id);
   ctx.keep = async (zone, id, data) => {

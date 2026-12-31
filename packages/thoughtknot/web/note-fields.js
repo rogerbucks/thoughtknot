@@ -1,7 +1,8 @@
 // The fields under a note's title, such as Cost or Due, filled in where they are read (#3346). A value is saved when the
 // user leaves it or presses Enter. One that can't be saved stays on screen, with the reason beside it.
 
-import { NOT_A, canHaveFields, formulaOf, isNumberKind, readValue } from './field-values.js';
+import { canHaveFields, formulaOf, isNumberKind, readValue } from './field-values.js';
+import { thisIsNotFit } from './field-words.js';
 import { renderAddField } from './note-field-add.js';
 import { openFieldPanel } from './note-field-settings.js';
 import { openFieldFormula, openFormula } from './note-formula-jobs.js';
@@ -24,6 +25,30 @@ import {
 } from './note-fields-data.js';
 import { barButton, mk, panelButton } from './note-screen-menus.js';
 import { readingLine } from './note-typed.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteFields', {
+  notSet: 'Not set',
+  notChoice: '"{value}" is not a choice',
+  yes: 'Yes',
+  no: 'No',
+  notChangedBecause: '{name} was not changed, because the date was not complete.',
+  renameChangeRemove: '{name}: rename, change or remove',
+  changeFormula: '{name}: {value}. Change the formula',
+  changeNoAnswer: '{name}: no answer. Change the formula',
+  empty: 'Empty',
+  noAnswer: 'No answer',
+  somethingTypedOver: '{name}: something was typed over its formula. Choose which one to keep',
+  typedOverFormula: 'Typed over a formula',
+  days: { one: 'day', other: 'days' },
+  fields: 'Fields',
+  showFewer: 'Show fewer',
+  more: '{count} more',
+  showFewerFields: 'Show fewer fields',
+  showMoreFields: { one: 'Show {count} more field', other: 'Show {count} more fields' },
+  addFieldSuch: 'Add a field, such as a cost or a start date',
+  field: 'Field',
+});
 
 /** With more than this, the rest fold away, so that the words of the note stay in sight. */
 const SHOWN = 6;
@@ -37,16 +62,16 @@ function choiceBox(doc, options, value, misfit) {
     one.selected = id === value;
     box.append(one);
   };
-  option('', 'Not set');
-  if (misfit) option(value, `"${value}" is not a choice`);
+  option('', say('notSet'));
+  if (misfit) option(value, say('notChoice', { value }));
   for (const { id, name } of options) option(id, name);
   box.value = value;
   return box;
 }
 
-const YES_NO = [
-  { id: 'yes', name: 'Yes' },
-  { id: 'no', name: 'No' },
+const yesNo = () => [
+  { id: 'yes', name: say('yes') },
+  { id: 'no', name: say('no') },
 ];
 
 function textBox(doc, field, value) {
@@ -68,7 +93,7 @@ function textBox(doc, field, value) {
 /** The control for one value. A date that can't be read as one is shown as text, so it can be put right. */
 export function makeBox(doc, field, value, fits) {
   if (field.kind === 'choice') return { box: choiceBox(doc, field.choices, value, !fits), isPick: true };
-  if (field.kind === 'yesno') return { box: choiceBox(doc, YES_NO, value, !fits), isPick: true };
+  if (field.kind === 'yesno') return { box: choiceBox(doc, yesNo(), value, !fits), isPick: true };
   if (field.kind !== 'date' || !fits) return textBox(doc, field, value);
   const box = mk(doc, 'input', 'tk-f-in');
   box.type = 'date';
@@ -117,7 +142,7 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate, reading }
     if (isDate && box.validity?.badInput) {
       fieldDrafts.delete(key);
       box.value = saved;
-      return void ctx.setStatus(`${field.name} was not changed, because the date was not complete.`);
+      return void ctx.setStatus(say('notChangedBecause', { name: field.name }));
     }
     commit(how);
   };
@@ -141,7 +166,7 @@ function frameOf(ctx, node, field) {
   wrap.setAttribute('role', 'group');
   wrap.setAttribute('aria-label', field.name);
   const name = panelButton(screen, doc, `field-${field.id}`, 'field', {
-    label: `${field.name}: rename, change or remove`,
+    label: say('renameChangeRemove', { name: field.name }),
     text: field.name,
     cls: 'tk-f-name',
     run: (el) => openFieldPanel(ctx, screen, { nodeId: node.id, fieldId: field.id, button: el }),
@@ -158,8 +183,8 @@ function renderAnswer(ctx, node, field) {
   const { fits } = readValue(field, raw);
   const text = fits ? inWords(field, raw) : '';
   const b = panelButton(screen, doc, `value-${field.id}`, 'formula', {
-    label: `${field.name}: ${text || 'no answer'}. Change the formula`,
-    text: text || (fits ? 'Empty' : 'No answer'),
+    label: text ? say('changeFormula', { name: field.name, value: text }) : say('changeNoAnswer', { name: field.name }),
+    text: text || (fits ? say('empty') : say('noAnswer')),
     cls: 'tk-f-answer',
     run: (button) =>
       formulaOf(field)
@@ -177,8 +202,8 @@ function renderAnswer(ctx, node, field) {
 function renderAsk(ctx, node, field) {
   const { doc, screen } = ctx;
   const b = panelButton(screen, doc, `value-ask-${field.id}`, 'formula', {
-    label: `${field.name}: something was typed over its formula. Choose which one to keep`,
-    text: 'Typed over a formula',
+    label: say('somethingTypedOver', { name: field.name }),
+    text: say('typedOverFormula'),
     cls: 'tk-f-answer',
     run: (button) => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button }),
   });
@@ -212,10 +237,10 @@ function renderOne(ctx, node, field) {
   if (field.kind === 'money') wrap.append(unit(currencySign(field.settings.currency)));
   wrap.append(box);
   if (field.kind === 'percent') wrap.append(unit('%'));
-  if (field.kind === 'duration') wrap.append(unit(box.value === '1' ? 'day' : 'days'));
+  if (field.kind === 'duration') wrap.append(unit(say('days', { count: Number(box.value) })));
   if (waitingFormula(node, field)) wrap.append(renderAsk(ctx, node, field));
   if (made.reading) wrap.append(made.reading.line);
-  const why = draft?.why ?? (fits || draft ? '' : `This ${NOT_A[field.kind] ?? NOT_A.text}.`);
+  const why = draft?.why ?? (fits || draft ? '' : thisIsNotFit(field.kind));
   if (why) {
     const note = mk(doc, 'p', 'tk-f-why', why);
     note.id = `tk-why-${field.id}`;
@@ -233,7 +258,7 @@ export function renderFieldRow(ctx, node) {
   const { doc, local, screen } = ctx;
   const row = mk(doc, 'div', 'tk-fields');
   row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', 'Fields');
+  row.setAttribute('aria-label', say('fields'));
   // Pressing in the row is about the field, and not about the note around it.
   for (const type of ['onclick', 'ondblclick']) row[type] = (ev) => ev.stopPropagation();
   const here = fieldsOn(ctx, node);
@@ -241,8 +266,8 @@ export function renderFieldRow(ctx, node) {
   const shown = isLong && !local.allFields ? here.slice(0, SHOWN) : here;
   row.append(...shown.map((f) => renderOne(ctx, node, f)));
   if (isLong) {
-    const text = local.allFields ? 'Show fewer' : `${here.length - SHOWN} more`;
-    const label = local.allFields ? 'Show fewer fields' : `Show ${here.length - SHOWN} more fields`;
+    const text = local.allFields ? say('showFewer') : say('more', { count: here.length - SHOWN });
+    const label = local.allFields ? say('showFewerFields') : say('showMoreFields', { count: here.length - SHOWN });
     const run = () => {
       local.allFields = !local.allFields;
       ctx.renderStage();
@@ -258,8 +283,8 @@ export function renderFieldRow(ctx, node) {
   };
   row.append(
     panelButton(screen, doc, 'add-field', 'add-field', {
-      label: 'Add a field, such as a cost or a start date',
-      text: 'Field',
+      label: say('addFieldSuch'),
+      text: say('field'),
       iconName: 'add',
       cls: 'tk-f-add',
     }),

@@ -1,7 +1,8 @@
 // The table of a note (#3346). Each row is an item and each column a field, read and changed where it stands. The table is
 // one stop for Tab. Enter or an arrow goes in, Tab and the arrows go from cell to cell, and Escape comes back out.
 
-import { Mistake, NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { Mistake, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { thisIsNotFit } from './field-words.js';
 import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawFoot, groupRow } from './note-groups-view.js';
 import { drawerFor } from './note-looks.js';
@@ -10,7 +11,7 @@ import { formulaSign } from './note-formula-panel.js';
 import { draftKey, inWords, hasFormula, rawOf, typedWords, waitingFormula } from './note-fields-data.js';
 import { columnsOf, groupsIn, itemsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
-import { barButton, mk } from './note-screen-menus.js';
+import { barButton, icon, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { canTakeItems } from './note-screen-used.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
@@ -19,7 +20,7 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteTable', {
   yes: 'Yes',
-  this: 'This {why}.',
+  no: 'No',
   addRow: 'Add a row',
   newRow: 'New row',
   table: 'Table',
@@ -32,10 +33,12 @@ const edits = new WeakMap();
 /** From the bar of a chosen row: changes the cell that was used last there, or else its name. */
 export const editRow = (tr) => edits.get(tr)?.();
 
+const isChecked = (node) => node.trust_status === 'official';
+
 /** What a cell shows, and why when that doesn't fit its field. */
 function readCell(ctx, node, col) {
   if (col === NAME) return { text: node.title || untitled() };
-  if (col === CHECKED) return { text: node.trust_status === 'official' ? say('yes') : '' };
+  if (col === CHECKED) return { text: say(isChecked(node) ? 'yes' : 'no') };
   if (!canHaveFields(node)) return { text: '' };
   const draft = ctx.local.fieldDrafts.get(draftKey(ctx, node, col));
   if (draft?.why) return { text: typedWords(col, draft.text), why: draft.why };
@@ -46,8 +49,17 @@ function readCell(ctx, node, col) {
     text,
     isWorked: text !== '' && hasFormula(node, col),
     isWaiting: Boolean(waitingFormula(node, col)),
-    why: readValue(col, raw).fits ? '' : say('this', { why: NOT_A[col.kind] ?? NOT_A.text }),
+    why: readValue(col, raw).fits ? '' : thisIsNotFit(col.kind),
   };
+}
+
+/** A tick box beside the word, which only a screen reader still gets. */
+function drawTick(doc, node, words) {
+  const box = mk(doc, 'span', `tk-t-tick${isChecked(node) ? ' is-on' : ''}`);
+  box.setAttribute('aria-hidden', 'true');
+  if (isChecked(node)) box.append(icon(doc, 'check'));
+  words.classList.add('is-unseen');
+  return box;
 }
 
 /** Fills a cell with its value, or with a box when it is being changed. */
@@ -66,10 +78,12 @@ function fillCell(table, cell) {
   const words = mk(doc, 'span', 'tk-t-text', text);
   // The sign says that this is worked out. What it is worked out from shows when the cell is changed.
   if (isWorked || isWaiting) td.append(formulaSign(doc, { isWaiting }));
+  const draw = why ? null : table.drawers.get(col);
+  if (col === CHECKED && !draw) td.append(drawTick(doc, node, words));
   td.append(words);
   if (cell.hits.length > 0) colourCell(doc, cell, words);
   // After the mark of a colour rule, so that the mark never moves or shortens what is drawn.
-  if (!why) table.drawers.get(col)?.(node, words);
+  draw?.(node, words);
   if (!why) return;
   td.setAttribute('aria-invalid', 'true');
   td.append(mk(doc, 'span', 'tk-t-why', why));
@@ -130,14 +144,18 @@ function onCellKey(table, cell, ev) {
     if (next) choose(table, next);
     return;
   }
-  if (ev.key === ' ') return void (take(), ctx.openNote(cell.node.id));
+  const isTick = cell.col === CHECKED;
+  if (ev.key === ' ' && !isTick) return void (take(), ctx.openNote(cell.node.id));
+  // A key that is held down would turn the tick on and off again.
+  if (isTick && [' ', 'Enter'].includes(ev.key) && (take(), table.isFixed || ev.repeat)) return;
   if (table.isFixed) return;
+  if (ev.key === ' ') return void startCell(table, cell);
   if (ev.key === 'Enter' || ev.key === 'F2') return void (take(), startCell(table, cell));
   if (ev.key === 'Delete' || ev.key === 'Backspace') return void (take(), clearCell(table, cell));
   if (ev.key.length === 1) return void (take(), startCell(table, cell, ev.key));
 }
 
-/** One press chooses a cell, a second changes it, and a double press opens the item. */
+/** One press chooses a cell, a second changes it, and a double press opens the item, or changes its tick. */
 function bindCell(table, cell) {
   const { ctx } = table;
   const { td, node } = cell;
@@ -157,6 +175,7 @@ function bindCell(table, cell) {
   td.ondblclick = (ev) => {
     ev.stopPropagation();
     clearTimeout(waiting);
+    if (cell.col === CHECKED && !table.isFixed) return void startCell(table, cell);
     if (ctx.local.cellEdit?.key !== keyOf(cell)) ctx.openNote(node.id);
   };
   td.onkeydown = (ev) => {

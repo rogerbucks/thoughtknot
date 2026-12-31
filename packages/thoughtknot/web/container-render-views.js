@@ -4,12 +4,24 @@ import { renderAltitudeBadge, renderExternalRefCard } from './altitude-and-media
 import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
 import { drawSketch } from './note-sketch.js';
 import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { editTitle } from './note-screen-menus.js';
 import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('containerViews', { jump: 'Jump ↑' });
+
+/** Lets the user type in the title of an item. The words are kept from the first key, so a reload can't lose them. */
+export function typeTitle(title, node, callbacks) {
+  const was = node.title ?? '';
+  editTitle(
+    title,
+    node.title || node.id,
+    (next, before = was) => callbacks.onEditTitle?.(node.id, next, before),
+    (words) => callbacks.onTypeTitle?.(node.id, was, words),
+  );
+}
 
 /** The way from a copy of an item to the item itself. */
 export function renderJump(doc, run) {
@@ -192,10 +204,7 @@ export function renderLeafElement(
   const titleEl = mk(doc, 'div', 'tk-element-title', node.title || node.id);
   const allowDirectEdit = !readOnly && (!stepInOnDoubleClick || steppedIn);
   if (allowDirectEdit) {
-    titleEl.contentEditable = 'true';
-    titleEl.onblur = () => {
-      if (titleEl.textContent !== node.title) callbacks.onEditTitle?.(node.id, titleEl.textContent || '');
-    };
+    typeTitle(titleEl, node, callbacks);
   }
   titleRow.appendChild(titleEl);
   const altBadge = renderAltitudeBadge(doc, altitude);

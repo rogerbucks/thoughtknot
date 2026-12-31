@@ -10,9 +10,9 @@ const say = wordsFor('unsent-files', {
   title: 'Not stored yet',
   notStored: '"{name}" is not stored yet. {why}',
   closed:
-    'A recording from Private is not stored yet, and Private is closed. Open ThoughtKnot in another tab, sign in and unlock Private there. Then press Try again here.',
+    'A file from Private is not stored yet, and Private is closed. Open ThoughtKnot in another tab, sign in and unlock Private there. Then press Try again here.',
   sending: 'Storing "{name}"...',
-  sendingPrivate: 'Storing a recording from Private...',
+  sendingPrivate: 'Storing a file from Private...',
   again: 'Try again',
   save: 'Save to this device',
   saved: 'There is a copy on this device now.',
@@ -21,10 +21,28 @@ const say = wordsFor('unsent-files', {
   notSaved: 'It was not saved to this device. {why}',
   drop: 'Throw away',
   sure: 'Yes, throw it away',
+  lock: 'Locking Private. What is on its way is stored first.',
+  signOut: 'Signing out. What is on its way is stored first.',
 });
 
 /** Two presses closer together than this are one, for a finger that taps twice. */
 const SAME_PRESS_MS = 600;
+
+/** What the button says that throws something away, once it was pressed. */
+export const sureWords = () => say('sure');
+
+/**
+ * What a press on a button that throws something away means: 'ask' the first time, 'throw' the next, and 'same' for the
+ * second click of a double-click. `one.isSure` holds when it asked.
+ */
+export function pressToThrow(one, ev) {
+  if (one.isSure) return ev?.detail > 1 || Date.now() - one.isSure < SAME_PRESS_MS ? 'same' : 'throw';
+  one.isSure = Date.now();
+  return 'ask';
+}
+
+/** A key that is held down is one press. */
+export const oncePerPress = (button) => (button.onkeydown = (ev) => ev.repeat && ev.preventDefault());
 
 /** An older browser doesn't know the word, and then an open dialog counts as one. */
 const isModal = (dialog) => {
@@ -41,6 +59,8 @@ export function createUnsent() {
   /** What could not be sent. */
   const held = new Set();
   let isPrivateOpen = true;
+  /** While the page is covered, private names are not shown, whatever the server says about Private. */
+  let isCovered = false;
   let bar = null;
   let watcher = null;
   let view = null;
@@ -48,6 +68,7 @@ export function createUnsent() {
   let look = async () => {};
 
   const ask = (ev) => ev.preventDefault();
+  const isHidden = ({ isPrivate }) => isPrivate && (isCovered || !isPrivateOpen);
   const isBusy = () => going.size + held.size > 0;
 
   /** Closing the page asks first for as long as something is not stored. */
@@ -123,14 +144,13 @@ export function createUnsent() {
   function row(one) {
     const { doc, file, why, isPrivate, isOnly, isSending } = one;
     const el = mk(doc, 'div', 'tk-unsent-one');
-    const isClosed = isPrivate && !isPrivateOpen;
+    const isClosed = isHidden(one);
     const about = { name: file.name, why };
     const button = (key, words, run) => {
       const b = mk(doc, 'button', 'tk-unsent-button', words);
       Object.assign(b, { type: 'button', onclick: run });
       b.dataset.k = `unsent-${key}`;
-      // A key that is held down is one press.
-      b.onkeydown = (ev) => ev.repeat && ev.preventDefault();
+      oncePerPress(b);
       return b;
     };
     if (isSending) {
@@ -150,11 +170,9 @@ export function createUnsent() {
       button('drop', one.isSure ? say('sure') : say('drop'), (ev) => {
         // A recording is nowhere else, so one press by accident doesn't lose it.
         if (one.isSaved || !isOnly) return letGo(one);
-        // The second click of a double-click is the same press.
-        if (one.isSure && (ev?.detail > 1 || Date.now() - one.isSure < SAME_PRESS_MS)) return;
-        if (one.isSure) return letGo(one);
-        one.isSure = Date.now();
-        redraw(one, 'drop');
+        const means = pressToThrow(one, ev);
+        if (means === 'throw') letGo(one);
+        if (means === 'ask') redraw(one, 'drop');
       }),
     );
     el.append(words);
@@ -179,20 +197,34 @@ export function createUnsent() {
   }
 
   /** The sign beside the title says no more about it than its row does. */
-  function tellSign({ saving, key, file, why, isPrivate }) {
-    saving?.refused(key, isPrivate && !isPrivateOpen ? say('closed') : say('notStored', { name: file.name, why }));
+  function tellSign(one) {
+    const { saving, key, file, why } = one;
+    saving?.refused(key, isHidden(one) ? say('closed') : say('notStored', { name: file.name, why }));
   }
 
-  /** Keeps a file that could not be sent. `again` sends it, and `isOnly` says that it is nowhere else. */
+  /** What is said about the files from Private, after that can have changed. */
+  function tellPrivate() {
+    for (const one of held) {
+      if (!one.isPrivate) continue;
+      tellSign(one);
+      redraw(one);
+    }
+  }
+
+  /**
+   * Keeps a file that could not be sent, and gives whether it did. `again` sends it, and `isOnly` says that it is
+   * nowhere else.
+   */
   function hold({ doc, file, why, isPrivate = false, isOnly = false, saving = null, again }) {
     // The user still has what was dropped. Nothing private stays in the page when Private is closed.
-    if (isPrivate && !isPrivateOpen && !isOnly) return;
+    if (isPrivate && !isPrivateOpen && !isOnly) return false;
     const one = { doc, file, why, isPrivate, isOnly, saving, again, key: {} };
     held.add(one);
     tellSign(one);
     update(doc);
     show(doc);
     redraw(one);
+    return true;
   }
 
   /** Something that begins now. Gives what to call when it is over. */
@@ -234,11 +266,23 @@ export function createUnsent() {
       if (isOpen === isPrivateOpen) return;
       isPrivateOpen = isOpen;
       for (const one of [...held]) if (!isOpen && one.isPrivate && !one.isOnly) letGo(one);
-      for (const one of held) {
-        if (!one.isPrivate) continue;
-        tellSign(one);
-        redraw(one);
-      }
+      tellPrivate();
+    },
+    /**
+     * Hides the page at once while locking Private or signing out waits for a file. `why` is 'lock' or 'signOut'. Gives
+     * what takes the cover off. What is under it is hidden in web/save-sign.css.
+     */
+    cover(doc, why) {
+      const el = mk(doc, 'div', 'tk-closing', say(why));
+      el.setAttribute('role', 'status');
+      doc.body.append(el);
+      isCovered = true;
+      tellPrivate();
+      return () => {
+        el.remove();
+        isCovered = false;
+        tellPrivate();
+      };
     },
     /** Resolves when nothing is left. Recordings are ended first. */
     async allOver() {

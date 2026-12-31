@@ -12,12 +12,12 @@ import {
   renderTabStrip,
   renderTableLayout,
   sizeSpatialFrame,
+  typeTitle,
 } from './container-render-views.js';
 import { foldLeaf } from './item-fold.js';
 import { sizeAll, sizeSlot } from './item-size.js';
 import { getLayout } from './layout-registry.js';
 import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
-import { editTitle } from './note-screen-menus.js';
 import { isGroup } from './note-screen-used.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
 import { untitled } from './common-words.js';
@@ -246,9 +246,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   const title = mk(doc, group ? 'h3' : 'span', 'tk-container-title', node.title || node.id);
   if (group) asGroupHeading(title, { depth, select: () => callbacks.onSelect?.(node.id) });
   else if (!readOnly && !node._virtual && (!stepInOnDoubleClick || steppedIn)) {
-    editTitle(title, node.title || node.id, (next, was = node.title ?? '') =>
-      callbacks.onEditTitle?.(node.id, next, was),
-    );
+    typeTitle(title, node, callbacks);
   }
   head.appendChild(title);
   const cAlt = renderAltitudeBadge(

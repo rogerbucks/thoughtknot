@@ -6,6 +6,7 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenUndo', {
+  left: 'You went to your other notes before this was saved.',
   keptNow: 'Kept as it is now.',
   redo: 'Redo',
   nothingUndo: 'Nothing to undo.',
@@ -68,10 +69,11 @@ function deviceName() {
  * The ways to reach the server. A change goes through the user's own door where there is one, so the change log names
  * the user. Every change also names this device, and the ones made inside `asStep` are undone together.
  */
-export function createDoors({ api, userApi }) {
+export function createDoors({ api, userApi, getZone = () => null }) {
   const device = deviceName();
   let step = null;
   let wrote = false;
+  let zone = null;
   let last = Promise.resolve();
   const isChange = (opts) => Boolean(opts?.method) && opts.method !== 'GET';
   const named = (url, opts, given = null) => {
@@ -80,11 +82,16 @@ export function createDoors({ api, userApi }) {
     const marks = `by=${device}${mine && isChange(opts) ? `&step=${mine}` : ''}`;
     return `${url}${url.includes('?') ? '&' : '?'}${marks}`;
   };
+  /** What was begun in one vault is never written in the other, whatever it waited for. */
+  const checked = (door) => async (url, opts) => {
+    if (isChange(opts) && step && zone !== getZone()) throw new Error(say('left'));
+    return door(named(url, opts), opts);
+  };
   const user = () => {
     const door = userApi();
-    return door && ((url, opts) => door(named(url, opts), opts));
+    return door && checked(door);
   };
-  const door = () => user() ?? ((url, opts) => api(named(url, opts), opts));
+  const door = () => user() ?? checked(api);
   /** Resolves once the action that is being saved has finished. */
   const settled = () => (step && wrote ? Promise.race([last, pause(WAIT_MS)]) : Promise.resolve());
   return {
@@ -93,7 +100,10 @@ export function createDoors({ api, userApi }) {
     newStep: newName,
     /** For changes that go on for a while, such as typing: they share a step, and nothing else has to wait for them. */
     inOwnStep: (name) => (url, opts) => userApi()(named(url, opts, name), opts),
+    /** Whether an action is going on. */
+    isSaving: () => step !== null,
     async asStep(fn) {
+      const begunIn = getZone();
       // Another action that is still going finishes first, so that each has a step of its own. One that never ends, or
       // that has nothing to save yet, is not waited for.
       while (step) {
@@ -103,7 +113,7 @@ export function createDoors({ api, userApi }) {
         if (step === held) step = null;
       }
       const mine = newName();
-      [step, wrote] = [mine, false];
+      [step, wrote, zone] = [mine, false, begunIn];
       const done = Promise.resolve().then(fn);
       last = done.catch(() => {});
       try {
@@ -115,12 +125,15 @@ export function createDoors({ api, userApi }) {
     settled,
     /** Reads what can be undone and redone here. A failure only means that nothing is offered. */
     async readSteps(ctx) {
-      ctx.steps = await door()(`${ctx.coreBase()}/steps${step ? `?step=${step}` : ''}`).catch(() => ({}));
+      const base = ctx.coreBase();
+      const steps = await door()(`${base}/steps${step ? `?step=${step}` : ''}`).catch(() => ({}));
+      if (base === ctx.coreBase()) ctx.steps = steps;
     },
   };
 }
 
-function describeDone(kind, out) {
+/** What Undo or Redo did, for the message after it. */
+export function describeDone(kind, out) {
   const words = [say(kind === 'undo' ? 'undone' : 'doneAgain', { label: out.label })];
   if (out.waiting > 0) words.push(say('waiting', { count: out.waiting }));
   if (out.stayed > 0) words.push(say('stayed', { count: out.stayed }));
@@ -162,6 +175,7 @@ async function takeStep(ctx, kind, { step, after = null, stuck = null, ...more }
 
 /** One at a time, in the order they were pressed. Without a step it takes the next one, as the log is by then. */
 export function go(ctx, kind, given = null) {
+  const base = ctx.coreBase();
   const run = async () => {
     try {
       // Strokes and moves are saved one after the other, and the last one is the one to take back.
@@ -171,6 +185,8 @@ export function go(ctx, kind, given = null) {
       await ctx.local.optionsSaved;
       await ctx.settled();
       if (!given) await ctx.readSteps(ctx);
+      // It was pressed for the notes of the other vault.
+      if (base !== ctx.coreBase()) return;
       const input = given ?? (ctx.steps[kind] && { step: ctx.steps[kind].step });
       if (input) await takeStep(ctx, kind, input);
       else ctx.setStatus(kind === 'undo' ? say('nothingUndo') : say('nothingRedo'));

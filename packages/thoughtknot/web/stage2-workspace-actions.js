@@ -225,6 +225,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       renderStage();
     },
     onEditTitle: (...title) => ctx.saveTitle(...title),
+    onTypeTitle: (id, from, words) => (words ? ctx.titleIsTyped(id, from, words) : ctx.titleIsLeft(id)),
     drawLayout: (node, data) => {
       if (data.mode === 'hierarchy') return renderTree(ctx, node, data, nodesById);
       if (isMeasured(data.mode)) return renderMeasures(ctx, node, data, nodesById);
@@ -254,7 +255,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,
     fileUrl: (node) => fileUrl(ctx, node),
-    onDropCapture: (plan) => capture(ctx, plan),
+    onDropCapture: (plan, more) => capture(ctx, plan, undefined, more),
     onTearOffTab: async (plan) => {
       if (String(plan.placementId || '').startsWith('virtual-root-')) return;
       await ctx.asStep(() =>
