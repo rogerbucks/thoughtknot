@@ -223,12 +223,13 @@ function areaNameOf(ctx) {
 
 async function loadStage(ctx) {
   const { local, setStatus } = ctx;
+  const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
+  const base = ctx.coreBase();
+  // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
+  const isLate = () => turn < ctx.shown || base !== ctx.coreBase();
   try {
-    const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
-    const base = ctx.coreBase();
     const all = await readEverything(ctx);
-    // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
-    if (turn < ctx.shown || base !== ctx.coreBase()) return;
+    if (isLate()) return;
     ctx.shown = turn;
     Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
@@ -236,6 +237,7 @@ async function loadStage(ctx) {
     sayIfNotOpen(ctx);
     void catchUp(ctx);
   } catch (err) {
+    if (isLate()) return;
     // The sign says so, and the notes that were read before are still here.
     if (isOffline(err) && local.nodes.length > 0) return;
     if (isStage2UnavailableError(err)) {

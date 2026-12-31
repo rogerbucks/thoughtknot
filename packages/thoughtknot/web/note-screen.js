@@ -1,8 +1,10 @@
 // The note screen: one toolbar, a bar for the selected item, and a bottom bar on a phone (#3352).
 // Every control of the old stacked bars lives in one of the panels here.
 
+import { helpWords } from './app-help.js';
 import { openPalette } from './app-palette.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
+import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
@@ -87,7 +89,11 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
 
   // A panel is filled again when it opens, because it may have been left on a list inside it, such as notes to choose.
   const screen = { run: null, host, lastView: null, fill: {} };
-  const onChange = (key) => screen.fill[key]?.();
+  // These two also when they close, because the actions of the app press the rows in them.
+  const onChange = (key, closed) => {
+    if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
+    hintNoteKeys(ctx);
+  };
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
     layout: panels.add('layout', 'Layout'),
@@ -240,6 +246,7 @@ function renderTopBar(ctx, screen, view) {
   right.append(
     ...(holds ? forItems : []),
     panelButton(screen, doc, 'more', 'more', { label: 'More', iconName: 'more' }),
+    everythingButton(doc, 'everything'),
     ...(screen.canHoldHere()
       ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
@@ -291,12 +298,19 @@ function renderFloats(ctx, screen) {
       run: () => openPalette() || screen.find.toggle(),
     }),
     panelButton(screen, doc, 'p-more', 'more', { label: 'Tools', text: 'Tools', iconName: 'tools' }),
+    everythingButton(doc, 'p-everything'),
   );
 }
 
+/** Help lies over the notes, so it is in their own menu too. */
+const helpItem = () => {
+  const help = globalThis.window?.__TK_HELP__;
+  return help ? [{ label: helpWords().title, wide: true, run: () => help.open() }] : [];
+};
+
 function renderMenu(ctx, screen, view) {
   const { doc, ui } = ctx;
-  const items = screen.host.menu?.() || [];
+  const items = [...(screen.host.menu?.() || []), ...helpItem()];
   const fill = (target, prefix, list) => {
     for (const [i, it] of list.entries()) {
       target.appendChild(
