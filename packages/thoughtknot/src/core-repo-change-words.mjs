@@ -7,6 +7,7 @@ import { fileOf } from './file-versions.mjs';
 import { layoutPart, looksOfRows } from './core-repo-change-looks.mjs';
 import { readRow } from './core-repo-undo-rows.mjs';
 import { isPlainObject } from './schema.mjs';
+import { isSettings, settingParts } from './settings-log.mjs';
 
 const MOST_PARTS = 12;
 const MOST_LETTERS = 1200;
@@ -158,6 +159,7 @@ function placeParts(db, row) {
 }
 
 function rowParts(db, row) {
+  if (isSettings(row)) return settingParts(row);
   if (PLACES.has(row.table_name)) return placeParts(db, row);
   if (row.table_name === 'ink_strokes') return [{ name: 'Drawing', was: '', now: '', isLook: false }];
   if (row.table_name === 'fields') return fieldRowParts(db, row);

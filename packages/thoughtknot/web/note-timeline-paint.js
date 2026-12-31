@@ -18,7 +18,9 @@ export function bindPaint(ctx, tl) {
   const paint = () => {
     const how = ctx.show?.how;
     const isOn =
-      (local.timelineOpen || tl.isPressed || how === 'moments') && !['tour', 'slides'].includes(how) && tl.data;
+      (local.timelineOpen || tl.isPressed || ['moments', 'effects'].includes(how)) &&
+      !['tour', 'slides'].includes(how) &&
+      tl.data;
     const isShown = isOn && !tl.isAside;
     tl.inkId = local.ink.picked;
     tl.inkState = inkStateOf(local.ink);
@@ -37,7 +39,7 @@ export function bindPaint(ctx, tl) {
     const skip = new Set([
       ...tl.inner.showInk(isInner, ms, ink),
       ...showInk(stageBody, tl.ink, {
-        cues: isShown ? player.cues : null,
+        cues: isShown ? (tl.moving?.cues ?? player.cues) : null,
         parts: tl.data?.parts,
         ms: tl.now(),
         ...ink,
@@ -47,6 +49,7 @@ export function bindPaint(ctx, tl) {
     showLooks(treeHost, isInner ? tl.inner.looks(own, ms) : null, tl.shown, more);
     showPicked(ctx, Boolean(isShown && isStill && local.timelineOpen));
     if (isOn) moveHeads(ctx, tl);
+    tl.placeBox();
     // The buttons of the chosen item go where the item is, once it stands still.
     if (!player.playing) ctx.followItem?.();
   };
@@ -58,7 +61,7 @@ export function bindPaint(ctx, tl) {
     paint();
   };
   tl.afterInk = () => {
-    if (tl.inkState === inkStateOf(local.ink)) return;
+    if (tl.inkState === inkStateOf(local.ink)) return void tl.placeBox();
     const isOther = tl.inkId !== local.ink.picked;
     if (isOther) tl.lines = null;
     paint();

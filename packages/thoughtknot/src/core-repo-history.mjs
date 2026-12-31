@@ -5,6 +5,7 @@ import { isDataEntry } from './core-data-work.mjs';
 import { DELETED, isPartOfRow } from './core-repo-bin.mjs';
 import { partsOfRows } from './core-repo-change-words.mjs';
 import { canTakeBack, describeEntry, reachOf, rowsOfEntry, wasUndone } from './core-repo-steps.mjs';
+import { isSettings, valuesOf } from './settings-log.mjs';
 import { BY_SIGNED_IN, isBySignedIn } from './who-writes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
@@ -19,6 +20,7 @@ const KINDS = Object.freeze({
   field: ['fields'],
   table: ['datasets'],
   movement: ['timeline_tracks', 'timeline_cues'],
+  setting: ['settings', 'workflow'],
 });
 const WHO = Object.freeze({
   me: `(${BY_SIGNED_IN}
@@ -141,6 +143,8 @@ function cardOf(db, step) {
     undone: isUndone,
     beside: isBeside,
     can: rows.some((one) => one.rev_id > reachOf(db)) && (isDeletion || canTakeBack(rows)),
+    // Settings are put back in their own way (settings-back.mjs).
+    setting: isSettings(rows[0]) ? { can: valuesOf(rows) !== null } : null,
     // The cells are read when the user opens the change.
     tables: rows.some(isDataEntry),
     ...partsOfRows(db, rows),

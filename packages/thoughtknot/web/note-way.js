@@ -44,7 +44,7 @@ export function showWays(ctx, some = ctx.ui.treeHost.querySelectorAll?.(ITEM) ??
   // What scrolls, zooms or can be wider than the screen starts from the left, or its far side could not be reached.
   scroll?.setAttribute('dir', 'ltr');
   // What is in it goes with the page, until a note has a way of its own.
-  if (isFromRight(scroll)) for (const el of treeHost.children) el.setAttribute('dir', 'rtl');
+  if (isFromRight(scroll)) for (const el of treeHost.children) if (!el.dataset.way) el.setAttribute('dir', 'rtl');
   const byId = new Map(ctx.local.nodes.map((node) => [node.id, node]));
   for (const el of some) {
     const node = byId.get(el.dataset.nodeId);

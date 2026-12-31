@@ -76,6 +76,8 @@ const ALSO = Object.freeze({
     "keyOf(fx, 'tl-e-'), 'ArrowRight'",
     "dots.at(-1), 'ArrowRight'",
   ],
+  'note-ink-way.js': ["byKey('tl-ink-way')"],
+  'note-ink-move-box.js': ["['+', '.', '.']) press(key)", "['size', '2']"],
   'note-timeline-fine.js': ["press('tl-move-right')"],
   'note-screen-highlight-bar.js': ["press('hl-end1')"],
   'note-screen-ink-drag.js': ["pressKey('ArrowRight'"],

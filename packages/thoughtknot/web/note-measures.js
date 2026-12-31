@@ -103,7 +103,7 @@ export function measuresOf(ctx, id, nodes = nodesIn(ctx, id)) {
     ...{ across, up },
     size:
       find('size') ?? used.find(({ kind }) => kind === 'money') ?? used.find((f) => !isPercent(f)) ?? used[0] ?? null,
-    hill: percents.find((field) => field.id === kept.hill) ?? used.find(isPercent) ?? named ?? percents[0] ?? null,
+    hill: percents.find((field) => field.id === kept.hill) ?? used.find(isPercent) ?? named ?? null,
   };
 }
 

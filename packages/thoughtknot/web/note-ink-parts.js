@@ -2,7 +2,7 @@
 // a press on one of its lines picks that line. More presses add lines, in the order that the effect can use. The same
 // can be done with the numbered buttons in the panel. Without any of this an effect is about the whole drawing.
 
-import { MOST_LINES, partFor, partsInUse } from './ink-parts.js';
+import { MOST_LINES, partFor, partsInUse, partsNamed } from './ink-parts.js';
 import { linesOn } from './note-ink-effects.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { newId } from './note-timeline-data.js';
@@ -17,6 +17,8 @@ const say = wordsFor('ink-parts', {
   hint: 'Press lines on the page, or their numbers, in the order you want.',
   count: { one: '{count} line', other: '{count} lines' },
   gone: 'its lines are gone',
+  into: 'Into lines',
+  intoOne: 'Turn into line {number}',
 });
 
 /** The ids of the lines of a drawing, in the order they were drawn. */
@@ -90,14 +92,65 @@ export function renderLines(ctx, drawing) {
   return box;
 }
 
+/** The id of the part with these lines, and what else to save when it is a new one. */
+function partOf(data, lines) {
+  const { id, parts } = partFor(data.deltas.parts, lines, newId);
+  if (!parts) return { id };
+  const used = partsNamed([{ part: id }, ...data.cues.map((cue) => parseCueProps(cue.props_json).ink)]);
+  return { id, set: { parts: partsInUse(parts, used) } };
+}
+
 /** Puts new effects on the lines that are picked. Gives what else to save for that. */
 export function onPicked(data, create, lines) {
   if (lines.length === 0) return { create };
-  const { id, parts } = partFor(data.deltas.parts, lines, newId);
-  const its = create.map((cue) => ({ ...cue, props_json: { ...cue.props_json, ink: { ...cue.props_json.ink, part: id } } })); // prettier-ignore
-  if (!parts) return { create: its };
-  const used = new Set([id, ...data.cues.map((cue) => parseCueProps(cue.props_json).ink?.part)]);
-  return { create: its, set: { parts: partsInUse(parts, used) } };
+  const { id, set } = partOf(data, lines);
+  const on = ({ props_json, ...cue }) => ({
+    ...cue,
+    props_json: { ...props_json, ink: { ...props_json.ink, part: id } },
+  });
+  return { create: create.map(on), ...(set && { set }) };
+}
+
+const linesOf = (ctx, part) => ctx.timeline.data.parts.get(part)?.lines ?? [];
+
+/** The other lines of its drawing that ink could turn into. None when it is all of the drawing, or on an item. */
+export function othersOf(ctx, cue) {
+  const { part } = cue.props.ink;
+  if (!part || ctx.local.ink.picked !== cue.target_node_id) return [];
+  const own = linesOf(ctx, part);
+  return lineIds(ctx, cue.target_node_id).filter((id) => !own.includes(id));
+}
+
+/** Buttons for the lines that ink turns into. */
+export function renderInto(ctx, cue) {
+  const { doc, timeline: tl } = ctx;
+  const all = lineIds(ctx, cue.target_node_id);
+  const now = linesOf(ctx, cue.props.ink.to);
+  const run = (id) => {
+    const lines = now.includes(id) ? now.filter((one) => one !== id) : [...now, id];
+    void tl.change((data) => {
+      const own = data.cues.find((one) => one.id === cue.id);
+      if (!own) return null;
+      const { ink, ...props } = parseCueProps(own.props_json);
+      const { to: _to, ...rest } = ink;
+      const part = lines.length > 0 ? partOf(data, lines) : null;
+      const props_json = { ...props, ink: part ? { ...rest, to: part.id } : rest };
+      const update = [{ id: own.id, expected_rev: own.rev, patch: { props_json } }];
+      return { cues: { update }, ...(part?.set && { set: part.set }) };
+    });
+  };
+  const box = mk(doc, 'div', 'tk-tl-choices tk-tl-lines');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', say('into'));
+  box.append(
+    mk(doc, 'span', 'tk-tl-label', say('into')),
+    ...othersOf(ctx, cue).map((id) => {
+      const number = all.indexOf(id) + 1;
+      const words = { label: say('intoOne', { number }), text: String(number) };
+      return barButton(doc, { key: `tl-into-${number}`, ...words, pressed: now.includes(id), run: () => run(id) });
+    }),
+  );
+  return box;
 }
 
 /** What an effect is about, for its button: nothing for the whole drawing. */

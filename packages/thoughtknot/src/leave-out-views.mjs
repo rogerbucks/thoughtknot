@@ -5,7 +5,16 @@ import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
 import { guardUntold } from './letting-go.mjs';
-import { DATA_KINDS, DATA_TABLES, MARKED, hasTable, isOnlyForUser, listMarked, stampOf } from './only-for-user.mjs';
+import {
+  DATA_KINDS,
+  DATA_TABLES,
+  MARKED,
+  hasTable,
+  isOnlyForUser,
+  listMarked,
+  listMarkedHistory,
+  stampOf,
+} from './only-for-user.mjs';
 import { Refusal } from './schema.mjs';
 
 const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: DATA_KINDS, [MARKED]: [] });
@@ -81,7 +90,8 @@ export const ROWS = Object.freeze({
     `(table_name = 'reviews' AND NOT EXISTS (SELECT 1 FROM temp.left_out l WHERE 'note/' || l.id = revisions.record_id)
       AND NOT EXISTS (SELECT 1 FROM main.revisions o
         WHERE o.tx_id = revisions.record_id AND o.record_id IN (${OUT})))`,
-  ].join(' OR ')}) AND NOT ${hasTotal('diff_json')}`,
+  ].join(' OR ')}) AND NOT ${hasTotal('diff_json')}
+    AND CAST(rev_id AS TEXT) NOT IN (SELECT id FROM temp.left_out_revisions)`,
 });
 
 const holdsOne = (column) =>
@@ -153,6 +163,7 @@ const LISTS = Object.freeze({
   left_out_refs: ['ref'],
   left_out_ties: ['id'],
   left_out_untold: ['id'],
+  left_out_revisions: ['id'],
   left_out_copies: ['id'],
   left_out_fields: ['id'],
   left_out_kept: ['key', 'is_its_own'],
@@ -169,12 +180,14 @@ function listLeftOut(db, jobs, from = null, before = null) {
     const columns = [`${key} TEXT PRIMARY KEY`, ...more.map((one) => `${one} INTEGER`)];
     db.exec(`CREATE TEMP TABLE ${name} (${columns.join(', ')}) WITHOUT ROWID`);
   }
+  if (jobs.includes(MARKED)) listMarkedHistory(db, from ?? { db });
   if (!from) return makeLists(db, jobs);
   if (!madeFor.has(from)) madeFor.set(from, new Map());
   const made = madeFor.get(from);
   const known = made.get(jobs.join());
   if (known?.stamp === before && stampOf(from) === before) {
     for (const [name, rows] of Object.entries(known.lists)) {
+      if (name === 'left_out_revisions') continue;
       const cells = LISTS[name].map((_, i) => `json_extract(value, '$[${i}]')`);
       db.prepare(`INSERT INTO temp.${name} SELECT ${cells.join(', ')} FROM json_each(?)`).run(rows);
     }

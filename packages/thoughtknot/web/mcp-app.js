@@ -1915,9 +1915,10 @@
   /** A note opens in the note screen, front and centre. Anything else opens as a page of its fields (#3675). */
   async function openRecord(collection, rec) {
     const nth = (opening += 1);
+    const { lens } = state;
     const isInNotes = collection === 'items' && stage2Host && (await PAGE?.isNote(collection, rec, stage2Host.coreApi));
-    // Another one was pressed meanwhile.
-    if (nth !== opening) return;
+    // Another one was pressed, or another screen was chosen meanwhile.
+    if (nth !== opening || lens !== state.lens) return;
     if (!isInNotes) return openForm(collection, rec);
     // It can be pressed on the page of another record, which must not stay under it.
     closeDrawer({ restoreFocus: false });
@@ -1941,9 +1942,8 @@
     opening += 1;
     // Notes lie over everything else, so they step aside, and come back afterwards.
     if (stage2Host?.isOverlayOpen()) {
-      const id = collection === 'items' && stage2Host.getSubMode() === 'stage2' ? rec.id : null;
       stage2Host.closeNotesOverlay();
-      reopenNote = id ? () => stage2Host.openContainer(id) : () => stage2Host.openNotesOverlay();
+      reopenNote = () => stage2Host.openNotesOverlay({ isBack: true });
     }
     const active = document.activeElement;
     if (el.drawer.hidden && active && (!el.drawer.contains || !el.drawer.contains(active))) {

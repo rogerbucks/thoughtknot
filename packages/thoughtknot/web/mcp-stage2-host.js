@@ -217,7 +217,9 @@
       if (!els.notesOverlayDialog.open) els.notesOverlayDialog.showModal?.();
     };
 
-    const openNotesOverlay = () => {
+    /** `isBack` is for notes that only stepped aside. Otherwise there is no screen to go back to. */
+    const openNotesOverlay = ({ isBack = false } = {}) => {
+      if (!isBack) stage2Ws?.forgetWay?.();
       stopInk();
       activateCanvas();
       showOverlay();
@@ -265,9 +267,8 @@
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) await stage2Ws.load();
         return;
       } catch (err) {
-        if (err?.status !== 503 && err?.code !== 'unavailable') {
+        if (err?.status !== 503 && err?.code !== 'unavailable')
           return void setStatus(say('notSaved', { reason: err?.message || err }));
-        }
       }
       // Graceful fallback when SQLite3MC Core key is not configured: save to Tier 2 boardels.
       const id = 'ink-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
@@ -340,7 +341,6 @@
         }
         syncOverlay();
         // Whichever way the notes were left, the screen under them shows what was changed.
-        stage2Ws?.forgetWay?.();
         if (stage2Ws) void readAgain().catch(() => {});
       });
     }

@@ -53,6 +53,16 @@
   background: linear-gradient(var(--look-top), var(--look-bottom)) local var(--look-top);
 }
 
+.has-theme.look-ground.tk-r-tint {
+  --tint: color-mix(in srgb, var(--rule) calc(var(--strength, 1) * 22%), transparent);
+
+  background-image: linear-gradient(var(--tint) 0 0);
+}
+
+.has-theme.look-fade.tk-r-tint {
+  background-image: linear-gradient(var(--tint) 0 0), linear-gradient(var(--look-top), var(--look-bottom));
+}
+
 .look-top-sky {
   --look-top: var(--look-paint-sky);
 }

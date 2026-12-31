@@ -601,6 +601,8 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};
+  ctx.listPlaceableElements = () => [];
+  ctx.renderNoteContainerActions = () => makeFakeElement();
   Object.assign(ctx, privateLock, { unsent: createUnsent() });
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
@@ -1004,7 +1006,7 @@ test('browser app: a note pressed in Research opens in the note screen, and Back
     ...{ ok: true, status: 200 },
     json: async () => (/\/nodes\/f1$/.test(url) ? { node: { id: 'f1' } } : { records: [] }),
   });
-  const { byId, state, calls, workspace } = await bootWebApp(indexHtml, answer);
+  const { byId, ctx, state, calls, workspace, options } = await bootWebApp(indexHtml, answer);
   const opened = [];
   let ended = 0;
   Object.assign(workspace, {
@@ -1035,6 +1037,27 @@ test('browser app: a note pressed in Research opens in the note screen, and Back
   calls.showFields('questions', { id: 'q1', question: 'Which tomato?' });
   byId.get('btn-view-review').click();
   assert.deepEqual([state.surface, state.isRecordPage], ['review', false], 'another screen closes the page');
+
+  const late = calls.openRecord('items', { id: 'f1' });
+  byId.get('btn-view-canvas').click();
+  await late;
+  assert.deepEqual([opened.length, state.surface], [1, 'canvas'], 'a slow answer opens nothing over another screen');
+  state.items = [{ id: 'f1', name: 'Clay soil', topic: 'garden' }];
+  state.selectedId = 'f1';
+  byId.get('btn-open-note').click();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual([opened.length, opened[1][0]], [2, 'f1']);
+
+  workspace.getActiveContainerId = () => 'f1';
+  const rows = options.host.menu();
+  Object.assign(state, { activeTopic: null });
+  // The boxes are made as the page opens, so they are not among the ids of the file.
+  const inPage = (id, from = byId.get('inspector-body')) =>
+    from.id === id ? from : (from.children ?? []).reduce((found, one) => found ?? inPage(id, one), null);
+  ctx.document.getElementById = (id) => byId.get(id) ?? inPage(id);
+  await rows.find((row) => row.label === 'All fields of this note').run();
+  assert.equal(state.isRecordPage, true);
+  assert.equal(inPage('ins-name').value, 'Clay soil');
 });
 
 test('Antigravity app: a finding opens in the note screen and a question as a page, and neither at the side (#3675)', async () => {
@@ -1052,8 +1075,11 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
     new vm.Script(script, { filename: `mcp-app-front-${i}.js` }).runInContext(ctx);
   }
   const opened = [];
+  let made = null;
+  let forgot = 0;
   win.__TK_STAGE2_WORKSPACE__ = {
-    createStage2Workspace: () => ({
+    createStage2Workspace: (given) => ({
+      ...((made = given), { getActiveContainerId: () => 'f1', forgetWay: () => (forgot += 1) }),
       api: async () => ({ node: { id: 'f1' } }),
       load: async () => {},
       focusContainer: (...args) => opened.push(args),
@@ -1070,6 +1096,16 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   press('Inspect finding Clay soil');
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual([opened[0][0], opened[0][2].title, byId.get('drawer').hidden], ['f1', 'Research', true]);
+  // Its fields lie over the screen, and Back returns to the note as it was, with the same way out.
+  await made.host.menu().find((row) => row.label === 'All fields of this note').run(); // prettier-ignore
+  assert.equal(byId.get('drawer').hidden, false);
+  byId.get('btnCloseDrawer').click();
+  assert.deepEqual([byId.get('notesOverlayDialog').open, opened.length, forgot], [true, 1, 0]);
+  byId.get('notesOverlayDialog').close();
+  win.__TK_OPEN_NOTES_OVERLAY__();
+  assert.equal(forgot, 1, 'opened by its button, the notes have no screen to go back to');
+  byId.get('notesOverlayDialog').close();
+
   press('Inspect question Which tomato?');
   assert.equal(byId.get('drawer').hidden, false);
   assert.match(byId.get('insHead').textContent, /Which tomato/);
