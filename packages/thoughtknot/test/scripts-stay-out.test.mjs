@@ -70,7 +70,7 @@ test('both pages of a workspace run only scripts that the server knows', async (
     assert.deepEqual(rules['base-uri'], ["'none'"], page);
     assert.deepEqual(rules['frame-ancestors'], ["'none'"], page);
     for (const from of rules['script-src']) assert.match(from, /^'(?:self|sha256-[\w+/=]+)'$/, page);
-    const inline = html.match(/<script>/g)?.length ?? 0;
+    const inline = html.match(/<script>/gi)?.length ?? 0;
     assert.equal(rules['script-src'].length - 1, inline, page);
   }
 });
