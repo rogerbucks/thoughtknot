@@ -124,12 +124,19 @@ export function createMockOmlxClient() {
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
   };
-  return new OmlxClient({
+  const client = new OmlxClient({
     baseUrl: 'http://127.0.0.1:8080/v1',
     defaultModel: 'mock-vision-v1',
     visionModel: 'mock-vision-v1',
     fetchImpl: mockFetch,
   });
+  return {
+    // This makes the answer up here and sends nothing, so it may be asked about a private picture too.
+    ocrDrawing: async ({ privacyTier, ...rest }) => ({
+      ...(await client.ocrDrawing({ ...rest, privacyTier: 'tier2_research' })),
+      privacyTier,
+    }),
+  };
 }
 
 function uniqueSealedId(dir, baseId) {

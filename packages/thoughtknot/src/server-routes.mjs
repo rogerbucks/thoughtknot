@@ -361,7 +361,7 @@ export async function handleAiRoutes({ req, res, method, pathname, url, omlx, ap
       imageDataUrl: body.imageDataUrl,
       hint: body.hint || '',
       model: body.model,
-      privacyTier: tierForZone(body.zone || 'research'),
+      privacyTier: tierForZone(body.zone),
     });
     sendJson(res, 200, out);
     return true;
@@ -371,7 +371,7 @@ export async function handleAiRoutes({ req, res, method, pathname, url, omlx, ap
     const out = await omlx.chat({
       messages: withStyleNote(body.messages || [], appSettings),
       model: body.model,
-      privacyTier: tierForZone(body.zone || 'research'),
+      privacyTier: tierForZone(body.zone),
     });
     sendJson(res, 200, out);
     return true;

@@ -16,11 +16,25 @@ const line = (value, limit) => {
   return [...text].slice(0, limit).join('').trim() || null;
 };
 
-/** Runs `fn`, and everything it waits for, as this writer. `kind` is 'assistant' or 'window'. */
+/**
+ * Runs `fn`, and everything it waits for, as this writer. `kind` is
+ * 'owner' for the signed-in user, 'window' for their window in Antigravity, 'assistant', 'tool' for a feed
+ * or an inbox that the app reads by itself, or 'copy' for a vault that is
+ * filled from a copy of itself.
+ */
 export function writingAs({ kind, name, why, job }, fn) {
   const who = { kind, name: line(name, LIMITS.name), why: line(why, LIMITS.why), job: line(job, LIMITS.job) };
   return calls.run(Object.freeze(who), fn);
 }
+
+/** A route for the signed-in user. What it saves is theirs, unless a row says that something else made it. */
+export const asOwner = (route) => (ctx) => writingAs({ kind: 'owner' }, () => route(ctx));
+
+/** For what the app reads in by itself. Nobody typed it, also when the user started it. An assistant that did is named. */
+export const readingIn = (fn) => (whoWrites().kind === 'assistant' ? fn() : writingAs({ kind: 'tool' }, fn));
+
+/** Runs `fn` as the same writer, who takes a change back ('undo') or puts it back again ('redo'). */
+export const undoing = (undoes, fn) => calls.run(Object.freeze({ ...whoWrites(), undoes }), fn);
 
 export const whoWrites = () => calls.getStore() ?? NOT_NAMED;
 

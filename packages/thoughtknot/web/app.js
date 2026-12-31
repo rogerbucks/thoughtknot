@@ -81,6 +81,8 @@ const state = {
 
 const space = globalThis.__TK_SPACE__;
 document.getElementById('link-unified-app')?.setAttribute('href', space.page('/app'));
+/** What `loadTopicData` fills. */
+const LOADED = Object.keys(state).filter((key) => Array.isArray(state[key]) && !/Stack$|^pendingConfirms$/.test(key));
 
 const el = {
   zoneSelect: document.getElementById('zone-select'),
@@ -408,7 +410,9 @@ async function loadZone() {
     setStatus(msg);
     return;
   }
-  const tRes = await api(`/api/zones/${state.zone}/collections/topics`);
+  const zone = state.zone;
+  const tRes = await api(`/api/zones/${zone}/collections/topics`);
+  if (zone !== state.zone) return;
   state.topics = tRes.records || [];
   if (state.topics.length === 0) {
     const starter = { id: 'workspace-main', name: 'General', rev: 1 };
@@ -426,10 +430,11 @@ async function loadZone() {
 
 async function loadTopicData() {
   if (!state.activeTopic) return;
+  const zone = state.zone;
   const scope = state.researchScope;
   const q = isAllAreas(scope) ? '' : `?field=topic&value=${encodeURIComponent(scope)}`;
   const scoped = (res) => (res.records || []).filter((r) => inScope(r, scope));
-  const opt = (col) => api(`/api/zones/${state.zone}/collections/${col}`).catch(() => ({ records: [] }));
+  const opt = (col) => api(`/api/zones/${zone}/collections/${col}`).catch(() => ({ records: [] }));
   const [
     items,
     rels,
@@ -456,9 +461,9 @@ async function loadTopicData() {
     files,
     comments,
   ] = await Promise.all([
-    api(`/api/zones/${state.zone}/collections/items${q}`),
-    api(`/api/zones/${state.zone}/collections/relations${q}`),
-    api(`/api/zones/${state.zone}/collections/boardels${q}`),
+    api(`/api/zones/${zone}/collections/items${q}`),
+    api(`/api/zones/${zone}/collections/relations${q}`),
+    api(`/api/zones/${zone}/collections/boardels${q}`),
     opt('pages'),
     opt('containers'),
     opt('sections'),
@@ -481,6 +486,8 @@ async function loadTopicData() {
     opt('files'),
     opt('comments'),
   ]);
+  // The user went to the other vault while this was on its way, and it must not be shown or saved there.
+  if (zone !== state.zone) return;
   state.items = items.records || [];
   state.relations = rels.records || [];
   state.boardels = boardels.records || [];
@@ -1530,6 +1537,12 @@ el.zoneSelect.onchange = () => {
     saveZoneSnapshot(prevZone);
   }
   state.zone = nextZone;
+  // Nothing of the one can be drawn, sent or saved as part of the other while the new notes load.
+  if (prevZone !== nextZone) {
+    for (const list of LOADED) state[list] = [];
+    state.derived = null;
+    state.selectedReviewRecord = null;
+  }
   if (nextZone === 'private' && !state.privateStatus.unlocked) {
     state.activeTopic = null;
     state.selectedId = null;
@@ -1539,6 +1552,7 @@ el.zoneSelect.onchange = () => {
     restoreZoneSnapshot(nextZone);
   }
   updateHistoryButtons();
+  renderAll();
   const isLoaded = loadZone();
   if (prevZone !== 'private' || nextZone === 'private') return;
   // These are not drawn again by themselves.

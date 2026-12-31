@@ -41,10 +41,15 @@ export function kindOfFile(buf, said = '') {
   if (at('GIF87a') || at('GIF89a')) return is('image', 'image/gif', '.gif');
   if (at('RIFF') && at('WEBP', 8)) return is('image', 'image/webp', '.webp');
   if (at('RIFF') && at('WAVE', 8)) return is('audio', 'audio/wav', '.wav');
-  if (at('ftyp', 4)) return is(...(FTYP[ascii(buf, 8, 12)] ?? ['video', 'video/mp4', '.mp4']));
-  // The same box holds sounds and videos, and only the browser that made it says which.
+  // The same box can hold a sound or a video, and then only the browser that made it says which.
+  const isSound = said.startsWith('audio/');
+  if (at('ftyp', 4)) {
+    const own = FTYP[ascii(buf, 8, 12)];
+    if (own) return is(...own);
+    return isSound ? is('audio', 'audio/mp4', '.m4a') : is('video', 'video/mp4', '.mp4');
+  }
   if (at('\x1a\x45\xdf\xa3')) {
-    return said.startsWith('audio/') ? is('audio', 'audio/webm', '.webm') : is('video', 'video/webm', '.webm');
+    return isSound ? is('audio', 'audio/webm', '.webm') : is('video', 'video/webm', '.webm');
   }
   if (at('OggS'))
     return said.startsWith('video/') ? is('video', 'video/ogg', '.ogv') : is('audio', 'audio/ogg', '.ogg');
