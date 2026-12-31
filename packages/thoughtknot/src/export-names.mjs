@@ -26,12 +26,16 @@ export function safeName(title, usual = 'Untitled') {
 /** Gives each name in a folder once. Most disks take "Plan" and "plan" for the same name. */
 export function createNames() {
   const taken = new Map();
+  // The last number that a name got, or a folder with thousands of the same name would take minutes.
+  const last = new Map();
   return (dir, name, ending = '') => {
     if (!taken.has(dir)) taken.set(dir, new Set());
     const names = taken.get(dir);
     const key = (n) => `${name}${n > 1 ? ` (${n})` : ''}${ending}`;
-    let n = 1;
+    const one = `${dir}/${key(1)}`.normalize('NFC').toLowerCase();
+    let n = (last.get(one) ?? 0) + 1;
     while (names.has(key(n).normalize('NFC').toLowerCase())) n += 1;
+    last.set(one, n);
     names.add(key(n).normalize('NFC').toLowerCase());
     return key(n);
   };

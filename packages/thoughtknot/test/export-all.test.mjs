@@ -8,7 +8,7 @@ import { createField, listFields } from '../src/core-repo-fields.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { readZipEntries } from '../src/zip-read.mjs';
 import { createZip } from '../src/zip-write.mjs';
-import { linkTo, safeName } from '../src/export-names.mjs';
+import { createNames, linkTo, safeName } from '../src/export-names.mjs';
 import { maySay } from '../src/export-private.mjs';
 import { PASS, sha, start } from './folder-load-fixture.mjs';
 
@@ -216,16 +216,36 @@ test('what is marked private in a research note is in no file of the copy, where
     db.prepare('UPDATE nodes SET properties_json = ? WHERE id = ?').run(JSON.stringify(given), 'm8');
     db.prepare("INSERT INTO node_tags (node_id, tag, created_at) VALUES ('m8', 'hush18', '2027')").run();
   });
+  repo.createNode({ id: 'ink8', title: 'hush19', topic: 'garden', role: 'element', kind: 'ink' }, HUMAN);
+  repo.createEdge({ id: 'on8', from_id: 'ink8', to_id: 'm8', kind: 'annotates', anchor_space: 'element' }, HUMAN);
+  const said = { itemId: 'm8', body: 'hush20', text: 'hush20', status: 'open' };
+  put('c8', 'comments', said);
+  put('c9', 'comments', { ...said, itemId: 'm2', body: 'Seen said', text: 'Seen said' });
+  repo.createEdge({ id: 'e8', from_id: 'm8', to_id: 'm2', kind: 'x', properties_json: { why: 'hush21' } }, HUMAN);
+  const sheet = (id, word) => {
+    put(id, 'dataset', id === 'd8' ? { privacy_tier: 'private' } : {});
+    app.coordinator.researchDb.writeImmediate((db) => {
+      db.exec(`CREATE TABLE ds_${id} (row_id INTEGER PRIMARY KEY, c_1 TEXT)`);
+      db.prepare(`INSERT INTO ds_${id} (c_1) VALUES (?)`).run(word);
+      const columns = JSON.stringify([{ col: 'c_1', header: 'Word', type: 'TEXT' }]);
+      const row = [id, `ds_${id}`, columns, HUMAN.now];
+      db.prepare('INSERT INTO datasets (dataset_id, table_name, columns_json, created_at) VALUES (?, ?, ?, ?)').run(
+        row,
+      );
+    });
+  };
+  sheet('d8', 'hush22');
+  sheet('d9', 'Seen row');
   const why = { why: 'Seen why', part: { privacy_tier: 'private', x: 'hush14' } };
   repo.createEdge({ id: 'e2', from_id: 'm1', to_id: 'm2', kind: 'depends_on', properties_json: why }, HUMAN);
   const { files, how } = await copyOf(app);
   const all = [...files].map(([at, buf]) => `${at}\n${buf}`).join('\n');
   assert.deepEqual(all.match(/hush\d\d|98765/g), null);
-  for (const seen of ['Seen here', 'Seen inside', 'Seen last', 'Seen why', 'From before'])
+  for (const seen of ['Seen here', 'Seen inside', 'Seen last', 'Seen why', 'Seen said', 'Seen row', 'From before'])
     assert.ok(all.includes(seen), seen);
   assert.ok(files.has('Notes/Garden/IMG_1.png'));
-  assert.equal(how.counts.locked, 9);
-  assert.match(files.get('Read me first.txt').toString(), /marked private: 9/);
+  assert.equal(how.counts.locked, 12);
+  assert.match(files.get('Read me first.txt').toString(), /marked private: 12/);
   const item = { locked: 1, content: { blocks: [open('Seen here')] } };
   assert.deepEqual([maySay(item, 'Seen'), maySay(item, 'hush'), maySay({ content: {} }, 'hush')], [true, false, true]);
 });
@@ -370,6 +390,27 @@ test('only the session that asked for a copy gets it, and never an assistant', a
   assert.equal((await app.ask(at, { method: 'HEAD' })).ok, false);
   const both = await Promise.all([app.ask(at), app.ask(at)]);
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], 'the ticket still works for the user, once');
+});
+
+test('no name leads out of the folder, and thousands of the same name are quick', async (t) => {
+  const app = await start(t);
+  const { repo, photo } = await fill(app);
+  const { original } = JSON.parse(repo.getNode(photo.id).representations);
+  const held = JSON.stringify({ representations: { original, '/../../../x': original } });
+  app.coordinator.researchDb.writeImmediate((db) =>
+    db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'old'").run(held),
+  );
+  const { files } = await copyOf(app);
+  assert.deepEqual(
+    [...files.keys()].filter((at) => /\.\.|\/\//.test(at)),
+    [],
+  );
+  await assert.rejects(createZip(() => {}).add('a/../../b', PNG), /not safe/);
+  const take = createNames();
+  const from = Date.now();
+  for (let i = 0; i < 20_000; i += 1) take('', 'Untitled', '.md');
+  assert.equal(take('', 'untitled', '.md'), 'untitled (20001).md');
+  assert.ok(Date.now() - from < 2000);
 });
 
 test('names work on every disk, and links lead from one to the other', () => {

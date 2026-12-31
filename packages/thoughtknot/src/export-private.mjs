@@ -42,12 +42,18 @@ const asText = ({ props, content }) => ({
   content_json: JSON.stringify(content),
 });
 
+/** What is left of an item that stays behind: that there is one, and where. */
+function closedItem(item) {
+  const props = pick(item.props, PLACE);
+  const bare = { title: 'Marked private', props, content: pick(item.content, ['id']) };
+  return { ...item, ...bare, ...asText(bare), representations: '{}', locked: 1, isClosed: true };
+}
+
 /** An item of a research vault as it may go out. `locked` is how many parts stayed behind, and `isClosed` that all did. */
-export function openItem(item) {
+function openItem(item) {
   const { props, content } = item;
   if (item.privacy_tier === 'tier1_private' || isMarked(props) || isMarked(content)) {
-    const bare = { title: 'Marked private', props: pick(props, PLACE), content: pick(content, ['id']) };
-    return { ...item, ...bare, ...asText(bare), representations: '{}', locked: 1, isClosed: true };
+    return closedItem(item);
   }
   const count = { n: 0 };
   const open = { props: without(props, count), content: without(content, count) };
@@ -59,6 +65,18 @@ export function openItem(item) {
     }
   }
   return count.n > 0 ? { ...item, ...open, ...asText(open), locked: count.n } : { ...item, locked: 0 };
+}
+
+/** The items of a research vault as they may go out. What was drawn or said on a note that stays behind stays with it. */
+export function openItems(items, db) {
+  const open = items.map(openItem);
+  const closed = new Set(open.filter((one) => one.isClosed).map((one) => one.id));
+  if (closed.size === 0) return open;
+  const drawn = db.prepare("SELECT from_id, to_id FROM edges WHERE kind = 'annotates' AND deleted_at IS NULL").all();
+  const on = new Set(drawn.filter((edge) => closed.has(edge.to_id)).map((edge) => edge.from_id));
+  const isOnClosed = ({ id, kind, content }) =>
+    (kind === 'ink' && on.has(id)) || (kind === 'comments' && closed.has(content.itemId));
+  return open.map((one) => (!one.isClosed && isOnClosed(one) ? closedItem(one) : one));
 }
 
 /** Whether words that a comment or a highlight kept from this item may be told: not when only a closed part has them. */

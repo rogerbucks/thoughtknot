@@ -1,7 +1,7 @@
 // Where each note goes in a copy of everything (#3590). A note that holds others becomes a folder. One that is in several
 // notes goes in the one nearest the top, and the list of all notes says where else it was.
 import { createNames, joinPath, safeName } from './export-names.mjs';
-import { openItem } from './export-private.mjs';
+import { openItems } from './export-private.mjs';
 
 const parse = (text) => JSON.parse(text || '{}');
 /** Deeper than this, a path gets too long for some disks and apps. */
@@ -15,11 +15,11 @@ export const collectionOf = (node) => node.props._legacy_collection ?? node.prop
 
 /** Every live item, with what it holds read from its text, by what becomes of it. Research has nothing marked private. */
 export function readItems({ db, privacyTier }) {
-  const all = db
+  const read = db
     .prepare("SELECT * FROM nodes WHERE deleted_at IS NULL AND persistence = 'saved' ORDER BY rowid")
     .all()
-    .map((row) => ({ ...row, props: parse(row.properties_json), content: parse(row.content_json) }))
-    .map((one) => (privacyTier === 'tier1_private' ? one : openItem(one)));
+    .map((row) => ({ ...row, props: parse(row.properties_json), content: parse(row.content_json) }));
+  const all = privacyTier === 'tier1_private' ? read : openItems(read, db);
   const what = (one) => {
     if (NOT_NOTES.has(one.kind)) return one.kind;
     return one.role === 'lens' || OWN.has(collectionOf(one)) ? 'own' : 'notes';

@@ -51,7 +51,7 @@ function namePaths(items, db) {
       const isOwn = what === 'original';
       const ending = isOwn ? cameAs(node) : what === 'proposals' ? '.json' : '.txt';
       const bare = isOwn && wanted.toLowerCase().endsWith(ending.toLowerCase()) ? wanted.slice(0, wanted.length - ending.length) : wanted; // prettier-ignore
-      const path = joinPath(dir, take(dir, isOwn ? bare || wanted : `${wanted} (${what})`, ending));
+      const path = joinPath(dir, take(dir, isOwn ? bare || wanted : `${wanted} (${safeName(what)})`, ending));
       files.push({ node, path, rel });
       if (isOwn) pathOf.set(node.id, { path, isNote: false });
     }
@@ -204,7 +204,8 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
     const csv = lists.tableOf([...new Set(nodes)], fields);
     if (csv) tables.push(text('Tables', places.get(id).wanted, () => csv));
   }
-  for (const { title, make } of lists.dataTables(db)) tables.push(text('Tables', safeName(title, 'Table'), make));
+  for (const { title, make } of lists.dataTables(db, items.byId))
+    tables.push(text('Tables', safeName(title, 'Table'), make));
 
   const holders = placesIn(placements);
   const rows = items.notes.map((node) => {
@@ -220,10 +221,10 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
   const own = [...items.own, ...items.comments.filter((one) => !comments.ids.has(one.id))];
   const more = [
     ['All notes', lists.allNotes(rows)],
-    ['Links', lists.links(studioDb, said)],
+    ['Links', lists.links(studioDb, said, items.byId)],
     ['Comments', comments.text],
     ['Highlights', lists.highlights(studioDb, said, items.byId)],
-    ['Timelines', lists.timelines(db, said)],
+    ['Timelines', lists.timelines(db, said, items.byId)],
     ['Fields', lists.fieldList(fields)],
     ['Other records', lists.otherRecords(own)],
   ];
@@ -235,6 +236,7 @@ const readMe = ({
   day,
   counts,
   missing,
+  lost,
 }) => `This is a copy of everything in the ${zone === 'private' ? 'Private' : 'Research'} part of ThoughtKnot, made on ${day}.
 
 IT IS NOT PROTECTED. Anyone who has these files can read them. Delete the copy when you no longer need it.${
@@ -249,7 +251,7 @@ To bring the notes into ThoughtKnot again, choose Load a folder and pick the Not
 
 In this copy
   Notes: ${counts.notes}
-  Photos and files: ${counts.files - missing.length}
+  Photos and files: ${counts.files - lost}
   Drawings: ${counts.drawings}
   Tables: ${counts.tables}
   Comments: ${counts.comments}
@@ -271,13 +273,14 @@ export async function runExport(vault, { write, assertOpen, onProgress = () => {
   const { entries, counts } = planExport(vault);
   const zip = createZip(write);
   const [all, missing] = [[], []];
+  let lost = 0;
   let at = 0;
   const add = async (path, buf, date, isPacked = false) => {
     assertOpen();
     await zip.add(`${top}/${path}`, buf, { date, isPacked });
     all.push([path, buf.length, sha256Hex(buf)]);
   };
-  for (const { path, date, buf: make, isStored } of entries) {
+  for (const { path, date, buf: make, isStored, isFile } of entries) {
     assertOpen();
     let buf = null;
     try {
@@ -287,14 +290,21 @@ export async function runExport(vault, { write, assertOpen, onProgress = () => {
       assertOpen();
     }
     if (buf) await add(path, buf, new Date(date ?? now), isStored);
-    else missing.push(path);
+    else {
+      missing.push(path);
+      if (isFile) lost += 1;
+    }
     // The opened copy of a file is not left lying in memory.
     if (isStored) buf?.fill(0);
     at += 1;
     onProgress({ at, of: entries.length });
   }
   await add('Lists/All files.csv', Buffer.from(lists.allFiles(all) ?? ''), now);
-  await add('Read me first.txt', Buffer.from(readMe({ zone: vault.zone, day: dayOf(now), counts, missing })), now);
+  await add(
+    'Read me first.txt',
+    Buffer.from(readMe({ zone: vault.zone, day: dayOf(now), counts, missing, lost })),
+    now,
+  );
   assertOpen();
   await zip.end();
   return { counts, missing, sent: all.length };

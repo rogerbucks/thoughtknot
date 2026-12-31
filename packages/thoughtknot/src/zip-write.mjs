@@ -114,6 +114,8 @@ export function createZip(write) {
   return {
     /** Adds a file. `isPacked` is for one that is small already, such as a photo. */
     async add(path, buf, { date = new Date(), isPacked = false } = {}) {
+      // Whatever made the name, it may not lead out of the folder that the ZIP is opened in.
+      if (/[\\\0]|^\/|(?:^|\/)\.\.?(?:\/|$)/.test(path)) throw new Error('A name in the copy is not safe.');
       const small = isPacked || buf.length === 0 ? null : await deflate(buf);
       const isSmaller = small !== null && small.length < buf.length;
       const data = isSmaller ? small : buf;

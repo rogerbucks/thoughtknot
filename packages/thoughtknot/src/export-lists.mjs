@@ -41,7 +41,8 @@ export const otherRecords = (own) =>
     own.map((one) => [one.title, one.kind, one.created_at, one.updated_at, one.content, one.props]),
   );
 
-export function links({ db, privacyTier }, pathOf) {
+export function links({ db, privacyTier }, pathOf, byId) {
+  const isShown = (id) => pathOf(id) && !byId.get(id)?.isClosed;
   const open = privacyTier === 'tier1_private' ? (one) => one : (one) => openPart(one) ?? {};
   // What a drawing is on is said by where its file is.
   const rows = db
@@ -53,7 +54,7 @@ export function links({ db, privacyTier }, pathOf) {
   return list(
     ['From', 'To', 'Kind', 'Label', 'Why', 'Direction', 'Checked', 'Made', 'Details'],
     rows
-      .filter((e) => pathOf(e.from_id) && pathOf(e.to_id))
+      .filter((e) => isShown(e.from_id) && isShown(e.to_id))
       .map((e) => {
         const { label, why, ...rest } = open(JSON.parse(e.properties_json || '{}'));
         const details = Object.keys(rest).length > 0 ? rest : '';
@@ -87,13 +88,14 @@ export function highlights(studioDb, pathOf, byId) {
   );
 }
 
-export function timelines(db, pathOf) {
-  const rows = db
+export function timelines(db, pathOf, byId) {
+  const all = db
     .prepare(
       `SELECT c.*, t.name, t.container_id FROM timeline_cues c JOIN timeline_tracks t ON t.id = c.track_id
        WHERE t.deleted_at IS NULL ORDER BY t.rowid, c.at_ms, c.rowid`,
     )
     .all();
+  const rows = all.filter((c) => !byId.get(c.container_id)?.isClosed);
   return list(
     ['In', 'Timeline', 'Starts after (ms)', 'Lasts (ms)', 'Step', 'Item', 'What changes'],
     rows.map((c) => [
@@ -130,14 +132,15 @@ export function tableOf(nodes, fields) {
 }
 
 /** The data tables, which are read when their turn comes because they can be large. */
-export function dataTables(db) {
+export function dataTables(db, byId) {
   const all = db
     .prepare(
       `SELECT d.*, n.title FROM datasets d JOIN nodes n ON n.id = d.dataset_id
        WHERE n.deleted_at IS NULL ORDER BY d.created_at, d.dataset_id`,
     )
     .all();
-  return all.map((reg) => ({
+  const open = all.filter((reg) => byId.has(reg.dataset_id) && !byId.get(reg.dataset_id).isClosed);
+  return open.map((reg) => ({
     title: reg.title,
     make: () => {
       const columns = readDatasetColumns(reg).filter((c) => (c.hidden_by ?? null) === null);
