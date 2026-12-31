@@ -5,7 +5,7 @@ import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
 import { guardUntold } from './letting-go.mjs';
-import { DATA_TABLES, MARKED, hasTable, isMarkedNode, listMarked, stampOf } from './only-for-user.mjs';
+import { DATA_TABLES, MARKED, hasTable, isOnlyForUser, listMarked, stampOf } from './only-for-user.mjs';
 import { Refusal } from './schema.mjs';
 
 const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: ['dataset'], [MARKED]: [] });
@@ -152,6 +152,7 @@ const LISTS = Object.freeze({
   left_out: ['id'],
   left_out_refs: ['ref'],
   left_out_ties: ['id'],
+  left_out_untold: ['id'],
   left_out_copies: ['id'],
   left_out_fields: ['id'],
   left_out_kept: ['key', 'is_its_own'],
@@ -187,9 +188,20 @@ function listLeftOut(db, jobs, from = null, before = null) {
 /** Lists what is left out: the records, the frozen copies that hold one, and the fields that only they have. */
 function makeLists(db, jobs) {
   const types = typesFor(jobs);
-  db.exec(`INSERT INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', types)}`);
-  if (jobs.includes(MARKED)) listMarked(db);
-  addWhatBelongs(db, types);
+  const addTypes = (some) =>
+    db.exec(`INSERT OR IGNORE INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', some)}`);
+  // First what no assistant gets, with all that belongs to it.
+  const untold = typesFor(jobs.filter((job) => isOnlyForUser([job])));
+  if (jobs.some((job) => isOnlyForUser([job]))) {
+    addTypes(untold);
+    if (jobs.includes(MARKED)) listMarked(db);
+    addWhatBelongs(db, untold);
+    db.exec(`INSERT INTO temp.left_out_untold ${OUT}`);
+  }
+  if (types.length > untold.length) {
+    addTypes(types);
+    addWhatBelongs(db, types);
+  }
   listKept(db, types);
   db.exec(
     `INSERT OR IGNORE INTO temp.left_out_copies SELECT id FROM main.snapshots WHERE ${holdsOne('payload_json')} OR ${hasTotal('payload_json')}`,
@@ -207,7 +219,7 @@ function makeLists(db, jobs) {
 }
 
 const typesFor = (jobs) => {
-  if (jobs.length === 0 || !jobs.every((job) => Object.hasOwn(TYPES, job)))
+  if (!jobs.every((job) => Object.hasOwn(TYPES, job)))
     throw new Refusal('forbidden', 'That kind of work can not be left out.');
   return jobs.flatMap((job) => TYPES[job]);
 };
@@ -268,26 +280,21 @@ export function guardChanges(db, jobs, from = null) {
   const types = typesFor(jobs);
   listLeftOut(db, jobs, from, from && stampOf(from));
   const isTie = (id) => `${id} IN (SELECT id FROM temp.left_out_ties)`;
-  // What no assistant is told of. The note that holds it can still be deleted (letting-go.mjs).
-  const isUntold = [
-    ...(jobs.includes(DATA_TABLES) ? [isOfType('n', TYPES[DATA_TABLES])] : []),
-    ...(jobs.includes(MARKED) ? [isMarkedNode(db)] : []),
-  ].join(' OR ');
-  const untold =
-    isUntold &&
-    db.prepare(
-      `SELECT 1 WHERE ${isTie('@id')} OR EXISTS (SELECT 1 FROM main.nodes n WHERE id = @id AND (${isUntold}))`,
-    );
-  guardUntold(db, (id) => Boolean(isUntold && untold.get({ id })));
+  const UNTOLD = 'SELECT id FROM temp.left_out_untold';
+  const untold = db.prepare(`SELECT @id IN (${UNTOLD}) OR ${isTie('@id')}`).pluck();
+  guardUntold(db, (id) => Boolean(untold.get({ id })));
   db.function('refuse_left_out', () => {
     throw new Refusal('not_found', NOT_THERE);
   });
   const isOut = (...columns) => columns.map((column) => `${column} IN (${OUT})`).join(' OR ');
+  // The note that holds what no assistant is told of can still be deleted, and then that goes along (letting-go.mjs).
+  const unlessGoing = (test, ids) =>
+    `CASE is_letting_go() WHEN 1 THEN ${ids.map((id) => `(${isOut(id)} AND ${id} NOT IN (${UNTOLD}))`).join(' OR ')} ELSE ${test} END`;
   const refuse = (name, when, table, test) =>
     db.exec(`CREATE TEMP TRIGGER "left_out_${table}_${name}" BEFORE ${when} ON main."${table}"
       WHEN ${test} BEGIN SELECT refuse_left_out(); END`);
   refuse('add', 'INSERT', 'nodes', isOfType('NEW', types));
-  refuse('change', 'UPDATE', 'nodes', `${isOut('OLD.id')} OR ${isOfType('NEW', types)}`);
+  refuse('change', 'UPDATE', 'nodes', `${unlessGoing(isOut('OLD.id'), ['OLD.id'])} OR ${isOfType('NEW', types)}`);
   refuse('remove', 'DELETE', 'nodes', isOut('OLD.id'));
   // A comment or a link that is a record says in its words what it is on.
   const isOnOne = `LOWER(NEW.kind) IN (${quoted(ABOUT_ANOTHER.filter((kind) => kind !== 'journal'))})
@@ -324,11 +331,8 @@ export function guardChanges(db, jobs, from = null) {
     if (!hasTable(db, table)) continue;
     const [was, is] = ['OLD', 'NEW'].map((row) => {
       const ends = columns.map((column) => `${row}.${column}`);
-      if (!['edges', 'placements'].includes(table)) return `(${isOut(...ends)})`;
-      const isHidden = `(${isOut(...ends)} OR ${isTie(`${row}.id`)})`;
-      if (!isUntold) return isHidden;
-      const onUntold = `EXISTS (SELECT 1 FROM main.nodes n WHERE n.id IN (${ends.join(', ')}) AND (${isUntold}))`;
-      return `(${isHidden} AND NOT (is_letting_go() AND (${isTie(`${row}.id`)} OR ${onUntold})))`;
+      const isTied = ['edges', 'placements'].includes(table) ? ` OR ${isTie(`${row}.id`)}` : '';
+      return `(${unlessGoing(isOut(...ends) + isTied, ends)})`;
     });
     refuse('add', 'INSERT', table, is);
     refuse('remove', 'DELETE', table, was);

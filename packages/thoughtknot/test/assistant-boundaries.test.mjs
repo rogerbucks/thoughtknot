@@ -579,7 +579,7 @@ async function answersTheSame(t, { fillMore, hidden, words }) {
     db.exec(
       "DELETE FROM datasets; DELETE FROM revisions WHERE record_id = 'sheet'; DELETE FROM nodes WHERE id = 'sheet'",
     );
-    for (const id of ['holder', 'linked']) {
+    for (const id of ['holder', 'linked', 'kid']) {
       coordinator.researchRepo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, USER);
       coordinator.researchRepo.createPlacement({ id: `in-${id}-all`, parent_id: 'everything', child_id: id }, USER);
     }
@@ -662,7 +662,7 @@ function fillMarked(store, { researchDb, researchRepo: repo }) {
     assert.equal(db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(value, id).changes, 1);
   const make = (id, title = `Diary ${TABLE_WORD} ${id}`) =>
     repo.createNode(
-      { id, role: 'element', kind: 'items', title, topic: 'garden', content_json: { text: title } },
+      { id, role: 'container', kind: 'items', title, topic: 'garden', content_json: { text: title } },
       USER,
     );
   const [kept, binned] = ['diary', 'old-diary'];
@@ -672,8 +672,15 @@ function fillMarked(store, { researchDb, researchRepo: repo }) {
   repo.createEdge({ id: 'to-diary', from_id: 'plain', to_id: kept, kind: 'related' }, USER);
   repo.createEdge({ id: 'from-linked', from_id: 'linked', to_id: kept, kind: 'related' }, USER);
   addComment(repo, { node_id: kept, body: `Ask about ${TABLE_WORD}` }, USER);
-  repo.createEdge({ id: 'own-mark', from_id: 'linked', to_id: 'plain', kind: 'supports' }, USER);
-  repo.createPlacement({ id: 'own-place', parent_id: 'holder', child_id: 'plain' }, USER);
+  repo.createEdge({ id: 'own-mark', from_id: 'plain', to_id: 'kid', kind: 'supports' }, USER);
+  repo.createEdge({ id: 'gone-mark', from_id: 'linked', to_id: 'plain', kind: 'supports' }, USER);
+  repo.createPlacement({ id: 'own-place', parent_id: 'everything', child_id: 'plain' }, USER);
+  // One that is only in a marked note goes with it, and an ordinary note can have a link to that one, or a marked comment.
+  make('sub-diary');
+  repo.createPlacement({ id: 'in-diary', parent_id: kept, child_id: 'sub-diary' }, USER);
+  repo.createEdge({ id: 'to-sub', from_id: 'linked', to_id: 'sub-diary', kind: 'related' }, USER);
+  const { id: said } = addComment(repo, { node_id: 'linked', body: TABLE_WORD }, USER);
+  mark('nodes', said, 'content_json', JSON.stringify({ ...JSON.parse(repo.getNode(said).content_json), ...MARK }));
   const frozen = { nodes: [{ ...repo.getNode('plain'), content_json: JSON.stringify({ text: TABLE_WORD, ...MARK }) }] };
   repo.createSnapshot({ id: 'frozen', rootNodeId: 'everything', payload: { nodes: [repo.getNode(kept)] } });
   repo.createSnapshot({ id: 'frozen-too', rootNodeId: 'everything', payload: frozen });
@@ -683,16 +690,49 @@ function fillMarked(store, { researchDb, researchRepo: repo }) {
   mark('nodes', 'third', 'content_json', JSON.stringify({ blocks: [{ text: TABLE_WORD, privacy_tier: ' Private ' }] }));
   mark('nodes', 'fourth', 'content_json', JSON.stringify({ properties: { privacy_tier: 'TIER1' } }));
   mark('nodes', 'fifth', 'content_json', '{"privacy\\u005ftier":"\\u0070rivate"}');
-  mark('edges', 'own-mark', 'properties_json', JSON.stringify({ label: TABLE_WORD, ...MARK }));
-  mark('placements', 'own-place', 'properties_json', JSON.stringify({ label: TABLE_WORD, ...MARK }));
+  const own = JSON.stringify({ label: TABLE_WORD, ...MARK });
+  for (const id of ['own-mark', 'gone-mark']) mark('edges', id, 'properties_json', own);
+  mark('placements', 'own-place', 'properties_json', own);
   return { kept, binned };
 }
 
 test('every tool answers an assistant as if nothing were marked private, and changes none of it', async (t) => {
-  const hidden = (app) => app.research().nodes.filter((n) => /[Dd]iary|third|fourth|fifth/.test(n.id));
-  const { full, ids } = await answersTheSame(t, { fillMore: fillMarked, hidden, words: /wombat/ });
+  // Not those that go with a note that a tool deletes.
+  const isKept = ({ id }) => /^(?:.*diary|third|fourth|fifth|own-mark|own-place|in-everything)$/.test(id);
+  const hidden = (app) => {
+    const { nodes, edges, placements } = app.research();
+    return [nodes, edges, placements].map((rows) => rows.filter(isKept));
+  };
+  const { full, ids, before } = await answersTheSame(t, { fillMore: fillMarked, hidden, words: /wombat/ });
   // The user still has all of it, also in the app's own window.
   assert.equal(full.coordinator.researchRepo.getNode(ids.kept).title, `Diary ${TABLE_WORD} ${ids.kept}`);
+  assert.deepEqual(
+    before.map((rows) => rows.length),
+    [6, 2, 3],
+  );
+});
+
+test('an assistant that deletes a note is not told of what moves out of it through a marked place', async (t) => {
+  const { call, coordinator } = openApp(t);
+  const { researchDb, researchRepo: repo } = coordinator;
+  for (const id of ['top', 'mid', 'kid', 'open-kid'])
+    repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, USER);
+  for (const [id, parent_id, child_id] of [
+    ['a', 'top', 'mid'],
+    ['b', 'mid', 'kid'],
+    ['c', 'mid', 'open-kid'],
+  ])
+    // prettier-ignore
+    repo.createPlacement({ id, parent_id, child_id }, USER);
+  researchDb.db.prepare("UPDATE placements SET properties_json = ? WHERE id = 'b'").run(JSON.stringify(MARK));
+  const ask = async (args) => (await call('thoughtknot_core_request', args)).result.structuredContent.data;
+  const out = await ask({ method: 'DELETE', path: '/nodes/mid' });
+  assert.deepEqual([out.moved, out.inside], [[{ parent_id: 'top', child_id: 'open-kid' }], ['open-kid']]);
+  assert.doesNotMatch(JSON.stringify(await ask({ path: '/placements?parent_id=top' })), /"kid"/);
+  const inTop = researchDb.db
+    .prepare("SELECT child_id FROM placements WHERE parent_id = 'top' AND deleted_at IS NULL ORDER BY child_id")
+    .pluck();
+  assert.deepEqual(inTop.all(), ['kid', 'open-kid'], 'for the user both moved up');
 });
 
 test('no tool shows or finds the value of a deleted field, in the note, its history or a frozen copy', async (t) => {

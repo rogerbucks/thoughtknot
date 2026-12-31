@@ -9,9 +9,10 @@ export function guardUntold(db, isUntold) {
   db.function('is_letting_go', { deterministic: false }, () => Number(state.isOn));
 }
 
-export function letGo(db, fn) {
+/** `fn` deletes the note `id`. That one can't be something that the assistant isn't told of. */
+export function letGo(db, id, fn) {
   const state = guarded.get(db);
-  if (!state) return fn();
+  if (!state || state.isUntold(id)) return fn();
   state.isOn = true;
   try {
     return fn();

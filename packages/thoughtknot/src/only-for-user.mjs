@@ -74,12 +74,6 @@ export function hasMarked(from) {
   return has;
 }
 
-/** A condition on `n`, a row of nodes. */
-export function isMarkedNode(db) {
-  learnMark(db);
-  return PLACES.nodes.map((column) => isMarked(`n.${column}`)).join(' OR ');
-}
-
 /** What is in this vault that no assistant gets, for one call. */
 export const onlyForUser = (from, args) => [
   ...(needsWithoutTables(from.db, args) ? [DATA_TABLES] : []),
