@@ -165,8 +165,16 @@ test('a private recording is not named or saved while Private is closed, and a d
   files.hold({ ...one, file: voice('Diary.webm'), isOnly: true });
   files.hold({ ...one, file: voice('Scan.pdf') });
   assert.match(page.words(), /Diary.*Anyone who can use the device.*Scan/s);
-  files.privateIs(false);
+  // While the page is covered, also when the server says again that Private is open.
+  const uncover = files.cover(page.doc, 'lock');
+  files.privateIs(true);
   assert.doesNotMatch(page.words(), /Diary|Scan/);
+  assert.doesNotMatch(saving.why(), /Diary|Scan/);
+  uncover();
+  assert.match(page.words(), /Diary.*Scan/s, 'nothing is let go of when it could not be locked');
+  files.privateIs(false);
+  assert.equal(files.hold({ ...one, file: voice('Late.pdf') }), false, 'it says that it did not keep this one');
+  assert.doesNotMatch(page.words(), /Diary|Scan|Late/);
   assert.match(page.words(), /file from Private is not stored yet/);
   assert.match(saving.why(), /^A file from Private/, 'the sign does not name it either');
   assert.equal(Boolean(page.button('save')), false);

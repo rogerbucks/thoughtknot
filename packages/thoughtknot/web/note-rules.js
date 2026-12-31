@@ -5,18 +5,92 @@ import { compareNumbers } from './exact-decimals.js';
 import { dayOf, exactNumber, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
 import { region } from './region.js';
+import { wordsFor } from './words.js';
 
-export const NAME = Object.freeze({ id: 'name', name: 'Name', kind: 'text' });
-export const CHECKED = Object.freeze({ id: 'checked', name: 'Checked', kind: 'yesno', isFixed: true });
-
-/** The parts of a value to go by, besides all of it. */
-export const PARTS = Object.freeze({
-  date: [['month', 'Month']],
-  text: [
-    ['word', 'First word'],
-    ['number', 'Number in it'],
-  ],
+const say = wordsFor('noteRules', {
+  name: 'Name',
+  checked: 'Checked',
+  month: 'Month',
+  word: 'First word',
+  number: 'Number in it',
 });
+/** What can be asked of a value, as it stands in a list to pick from. */
+const sayAsk = wordsFor('ruleAsks', {
+  has: 'contains',
+  hasnot: 'does not contain',
+  exactly: 'is exactly',
+  starts: 'starts with',
+  filled: 'is filled in',
+  empty: 'is empty',
+  over: 'is over',
+  under: 'is under',
+  least: 'is at least',
+  most: 'is at most',
+  between: 'is between',
+  is: 'is',
+  isnot: 'is not',
+  week: 'is in the next 7 days',
+  after: 'is after',
+  before: 'is before',
+  on: 'is on',
+  yes: 'is yes',
+  no: 'is not yes',
+  top: 'is in the top {top}',
+  low: 'is in the lowest {top}',
+  above: 'is above average',
+  shade: 'shades from low to high',
+  twice: 'appears twice',
+});
+/** The same as whole sentences. `name` is the field. */
+const sayRule = wordsFor('ruleWords', {
+  has: '{name} contains {value}',
+  hasnot: '{name} does not contain {value}',
+  exactly: '{name} is exactly {value}',
+  starts: '{name} starts with {value}',
+  filled: '{name} is filled in',
+  empty: '{name} is empty',
+  over: '{name} is over {value}',
+  under: '{name} is under {value}',
+  least: '{name} is at least {value}',
+  most: '{name} is at most {value}',
+  between: '{name} is between {value} and {to}',
+  is: '{name} is {value}',
+  isnot: '{name} is not {value}',
+  week: '{name} is in the next 7 days',
+  after: '{name} is after {value}',
+  before: '{name} is before {value}',
+  on: '{name} is on {value}',
+  yes: '{name} is yes',
+  no: '{name} is not yes',
+  top: '{name} is in the top {top}',
+  low: '{name} is in the lowest {top}',
+  above: '{name} is above average',
+  shade: '{name} shades from low to high',
+  twice: '{name} appears twice',
+  month: '{name} (month)',
+  word: '{name} (first word)',
+  number: '{name} (number in it)',
+});
+
+export const NAME = Object.freeze({
+  id: 'name',
+  kind: 'text',
+  get name() {
+    return say('name');
+  },
+});
+export const CHECKED = Object.freeze({
+  id: 'checked',
+  kind: 'yesno',
+  isFixed: true,
+  get name() {
+    return say('checked');
+  },
+});
+
+const PARTS = Object.freeze({ date: ['month'], text: ['word', 'number'] });
+/** The parts of a value of this kind to go by, besides all of it, with their names. */
+export const partsOf = (kind) => (PARTS[kind] ?? []).map((part) => [part, say(part)]);
 
 const NOTHING = Object.freeze({ rank: 2 });
 
@@ -46,51 +120,30 @@ export function keyFor(node, field, part = null) {
 }
 
 const FILLED = [
-  ['filled', 'is filled in', 0],
-  ['empty', 'is empty', 0],
+  ['filled', 0],
+  ['empty', 0],
 ];
-/** For each kind of value: what can be asked of it, in words, and how many values that takes. */
+/** For each kind of value: what can be asked of it, how many values that takes, and its words where they differ. */
 const OPS = Object.freeze({
-  text: [
-    ['has', 'contains', 1],
-    ['hasnot', 'does not contain', 1],
-    ['is', 'is exactly', 1],
-    ['starts', 'starts with', 1],
-    ...FILLED,
-  ],
-  number: [
-    ['over', 'is over', 1],
-    ['under', 'is under', 1],
-    ['least', 'is at least', 1],
-    ['most', 'is at most', 1],
-    ['between', 'is between', 2],
-    ['is', 'is', 1],
-    ...FILLED,
-  ],
-  choice: [['is', 'is', 1], ['isnot', 'is not', 1], ['least', 'is at least', 1], ['most', 'is at most', 1], ...FILLED],
-  date: [
-    ['week', 'is in the next 7 days', 0],
-    ['over', 'is after', 1],
-    ['under', 'is before', 1],
-    ['between', 'is between', 2],
-    ['is', 'is on', 1],
-    ...FILLED,
-  ],
-  month: [['is', 'is', 1], ['isnot', 'is not', 1], ...FILLED],
+  text: [['has', 1], ['hasnot', 1], ['is', 1, 'exactly'], ['starts', 1], ...FILLED],
+  number: [['over', 1], ['under', 1], ['least', 1], ['most', 1], ['between', 2], ['is', 1], ...FILLED],
+  choice: [['is', 1], ['isnot', 1], ['least', 1], ['most', 1], ...FILLED],
+  date: [['week', 0], ['over', 1, 'after'], ['under', 1, 'before'], ['between', 2], ['is', 1, 'on'], ...FILLED],
+  month: [['is', 1], ['isnot', 1], ...FILLED],
   yesno: [
-    ['yes', 'is yes', 0],
-    ['no', 'is not yes', 0],
+    ['yes', 0],
+    ['no', 0],
   ],
 });
 const TOP = 3;
 const COLOUR_OPS = Object.freeze({
   number: [
-    ['top', `is in the top ${TOP}`, 0],
-    ['low', `is in the lowest ${TOP}`, 0],
-    ['above', 'is above average', 0],
-    ['shade', 'shades from low to high', 0],
+    ['top', 0],
+    ['low', 0],
+    ['above', 0],
+    ['shade', 0],
   ],
-  text: [['twice', 'appears twice', 0]],
+  text: [['twice', 0]],
 });
 
 /** What a rule compares: the kind of its field, or of the part it looks at. */
@@ -100,13 +153,13 @@ export function kindOf(field, part = null) {
   return Object.hasOwn(OPS, field.kind) ? field.kind : 'text';
 }
 
-export const opsFor = (field, part, { forColour = false } = {}) => {
-  const kind = kindOf(field, part);
-  return [...OPS[kind], ...((forColour && COLOUR_OPS[kind]) || [])];
-};
+const opsOf = (kind, forColour) => [...OPS[kind], ...((forColour && COLOUR_OPS[kind]) || [])];
+/** What can be asked of a field, with the words for it. */
+export const opsFor = (field, part, { forColour = false } = {}) =>
+  opsOf(kindOf(field, part), forColour).map(([op, , word = op]) => [op, sayAsk(word, { top: TOP })]);
 
-const opOf = (rule) => opsFor(rule.field, rule.part, { forColour: true }).find(([op]) => op === rule.op);
-export const needs = (rule) => opOf(rule)?.[2] ?? 0;
+const opOf = (rule) => opsOf(kindOf(rule.field, rule.part), true).find(([op]) => op === rule.op);
+export const needs = (rule) => opOf(rule)?.[1] ?? 0;
 
 /** One value of a rule, ready to compare, or null while it is not a value of that kind. */
 function wanted({ field, part }, text) {
@@ -206,7 +259,7 @@ const shortDate = (text) => region().day(text);
 export function ruleWords(rule) {
   const { field, part } = rule;
   const kind = kindOf(field, part);
-  const say = (text) => {
+  const read = (text) => {
     if (!text) return '…';
     if (kind === 'choice') return field.choices.find((c) => c.id === text)?.name ?? '…';
     if (kind === 'month') return region().months()[Number(text) - 1] ?? '…';
@@ -217,7 +270,9 @@ export function ruleWords(rule) {
     }
     return kind === 'date' ? shortDate(text) : text;
   };
-  const about = part ? ` (${PARTS[field.kind].find(([one]) => one === part)[1].toLowerCase()})` : '';
-  const values = [rule.value, rule.to].slice(0, needs(rule)).map(say);
-  return [`${field.name}${about}`, opOf(rule)?.[1], values.join(' and ')].filter(Boolean).join(' ');
+  const name = part ? sayRule(part, { name: field.name }) : field.name;
+  const found = opOf(rule);
+  if (!found) return name;
+  const [op, , word = op] = found;
+  return sayRule(word, { name, value: read(rule.value), to: read(rule.to), top: TOP });
 }

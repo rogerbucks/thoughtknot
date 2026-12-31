@@ -6,7 +6,7 @@ import { lastEntry, shownColumns } from './core-data-log.mjs';
 import { dataTable } from './core-data-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { groupsOf } from '../web/note-groups.js';
-import { PARTS, keyFor, opsFor, testOf } from '../web/note-rules.js';
+import { keyFor, opsFor, partsOf, testOf } from '../web/note-rules.js';
 import { compareKeys } from '../web/note-sort.js';
 import { totalOf, totalsFor } from '../web/note-totals.js';
 import { cleanRegion, inRegion } from '../web/region.js';
@@ -53,7 +53,7 @@ function readQuery(raw, columns) {
     throw new Refusal('not_found', `Column not found: ${typeof id === 'string' ? id.slice(0, 100) : typeof id}`);
   };
   const partOf = (field, part = null) => {
-    if (part === null || PARTS[field.kind]?.some(([one]) => one === part)) return part;
+    if (part === null || partsOf(field.kind).some(([one]) => one === part)) return part;
     throw new Refusal('schema', `"${field.name}" has no such part.`);
   };
   const by = (one) => {

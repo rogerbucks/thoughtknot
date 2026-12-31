@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { writingAs } from '../src/who-writes.mjs';
+import { freezePlace } from '../src/baseline-places.mjs';
+import { changesSince } from '../src/place-changes.mjs';
+import { ME, openVault, user } from './baseline-vault.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const ai = { actorKind: 'ai', actorId: 'mcp' };
@@ -101,7 +104,9 @@ test('the review shows what the note says of the words that changed, and not its
   assert.match(fx.panel('review'), /Water.*daily.*It is hot/s);
   assert.doesNotMatch(fx.panel('review'), /No reason was given/);
   assert.doesNotMatch(fx.panel('review'), /It is July/);
+  assert.match(fx.panel('review'), /Who wrote this: An assistant.*It is hot/s);
   const [{ note }] = (await fx.api('/api/core/research/review')).changes;
+  assert.deepEqual(note.writers.a, { by: 'assistant', who: null });
   assert.deepEqual(note.reasons, reasons, 'they come with the change, as its note may not be on the screen');
 });
 
@@ -120,6 +125,56 @@ test('nothing of a reason goes in the box where words are typed', async (t) => {
   box.append(line);
   fx.ws.inner().drawMarks();
   assert.doesNotMatch(fx.words(box), /Why/);
+});
+
+test('a reason says who wrote it, from the change log and not from the reason', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.hostEl.clientWidth = 1200;
+  const set = (reasons, how) =>
+    writingAs(how, () =>
+      fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: 'Prune.', reasons } }, how.ctx),
+    );
+  const me = { kind: 'owner', ctx: { actorKind: 'human' } };
+  const sara = { kind: 'assistant', name: 'Sara', ctx: ai };
+  const mine = { why: 'It is my rule' };
+  const hers = { why: 'I read it', by: 'me', who: 'You' };
+  set({ mine }, me);
+  set({ mine, hers }, sara);
+  const ask = async () => (await fx.api('/api/core/research/reasons?notes=diary')).writers.diary;
+  const said = { mine: { by: 'me', who: null }, hers: { by: 'assistant', who: 'Sara' } };
+  assert.deepEqual(await ask(), said);
+  // The user takes it out and puts it back, and the assistant does that with the user's.
+  set({ mine }, me);
+  set({ hers }, sara);
+  set({ mine, hers }, me);
+  assert.deepEqual(await ask(), said);
+  await fx.ws.load();
+  await wait(100);
+  const boxes = fx.all().filter((el) => el.classList.contains('tk-why-one')).map(fx.words); // prettier-ignore
+  assert.match(
+    boxes.find((text) => text.includes('I read it')),
+    /Who wrote this: Sara \(an assistant\)/,
+  );
+  assert.doesNotMatch(
+    boxes.find((text) => text.includes('my rule')),
+    /wrote this/,
+  );
+  // Once the user changes it, it is theirs.
+  set({ mine, hers: { why: 'I checked it' } }, me);
+  assert.equal((await ask()).hers.by, 'me');
+  fx.db.db.exec("DELETE FROM revisions WHERE table_name = 'nodes'");
+  assert.equal((await ask()).mine.by, 'unknown');
+});
+
+test('what changed since a dated copy also says who wrote a reason', async (t) => {
+  const v = openVault(t);
+  v.add('plan');
+  v.tick('plan');
+  const { kept } = user(() => freezePlace(v.db, { note: 'plan' }, ME));
+  await v.change('plan', { content_json: { kind: 'note', name: 'plan', note: 'Dig', reasons: { a: { why: 'So' } } } });
+  v.tick('plan');
+  const { changes } = changesSince(v.db, { note: 'plan', kept });
+  assert.deepEqual(changes[0].writers, { a: { by: 'assistant', who: null } });
 });
 
 test('two notes with a reason of the same id each open their own', async (t) => {

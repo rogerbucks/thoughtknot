@@ -5,6 +5,8 @@ import test from 'node:test';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { listPlacements } from '../src/core-repo-crud.mjs';
 import { describeDeleted, describeEmptied } from '../web/note-screen-bin.js';
+import { describeDone } from '../web/note-screen-undo.js';
+import { useRegion } from '../web/region.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 test('Take out leaves an item in its other notes, and Undo puts it back as it was', async (t) => {
@@ -91,6 +93,9 @@ test('the Bin says where each item was and puts it back', async (t) => {
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds']);
   const old = { title: 'x', deleted_at: '2026-12-01T00:00:00.000Z', complete: false, was_in: [], held: 0 };
   assert.match(describeDeleted(old), /Only the item itself can come back/);
+  const wasIn = (...titles) => describeDeleted({ ...old, was_in: titles.map((title) => ({ title })) });
+  assert.match(wasIn('a', 'b'), /^From a and b\./);
+  assert.match(wasIn('a', 'b', 'c'), /^From a, b and others\./);
 });
 
 test('emptying the Bin needs a second press on another button, and says what still holds the items', async (t) => {
@@ -112,6 +117,7 @@ test('emptying the Bin needs a second press on another button, and says what sti
   assert.equal(fx.toastButton('Undo'), undefined);
   assert.equal(fx.db.db.prepare("SELECT count(*) AS n FROM nodes WHERE id = 'jobs'").get().n, 0);
   const words = describeEmptied({ removed: 3, kept: 1, media_kept: 1, files_left: 2 });
+  assert.match(describeEmptied({ removed: 1, kept: 2 }), /2 items stayed, .* still shows them\./);
   assert.match(words, /3 items removed.*1 item stayed.*1 of their photos.*may need it.*2 files could not/);
 });
 
@@ -153,4 +159,24 @@ test('an area offers no Delete of itself, and says why an item of its own can no
   await fx.select('jobs');
   assert.ok(fx.byKey('note-take-out').disabled);
   assert.ok(fx.byKey('note-delete'));
+});
+
+test('Undo says how many items stay where the user put them', () => {
+  const said = (stayed) => describeDone('undo', { label: 'Move', stayed });
+  assert.match(said(1), /1 item stays where you put it\.$/);
+  assert.match(said(2), /2 items stay where you put them\.$/);
+});
+
+test('Delete has the same picture in every language', async (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const picture = async (language) => {
+    useRegion({}, { languages: [language] });
+    const fx = await open(t);
+    await fx.select('diary');
+    const paths = (el) => [el.getAttribute?.('d'), ...(el.children ?? []).flatMap(paths)].filter(Boolean);
+    return paths(fx.byKey('item-bar-delete'));
+  };
+  const here = await picture('en-AU');
+  assert.ok(here.length > 0);
+  assert.deepEqual(await picture('en-XA'), here);
 });

@@ -5,6 +5,7 @@ import { createRun, undoLoad } from './folder-load-run.js';
 import { mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { createStepWindow } from './step-window.js';
+import { typedOn } from './typed-on.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('folderLoad', {
@@ -17,6 +18,11 @@ const say = wordsFor('folderLoad', {
   researchHint: 'Assistants that you allow can read these.',
   private: 'Private',
   privateHint: 'Locked with your passphrase. No assistant can read these.',
+  originals:
+    'The original files are still in your folder, not locked. Anyone who can open that folder can read them. Check your notes here first, then move or delete the originals yourself.',
+  originalsSome:
+    'The original files are still in your folder, not locked. Anyone who can open that folder can read them. Some files did not come in, so keep those: your folder has the only copy. Move or delete the others yourself, once you have checked your notes here.',
+  originalsStay: 'Only the copy in ThoughtKnot is locked. The original files stay in your folder as they are.',
   choose: 'Choose a folder',
   chooseHint: 'You see what will come in before anything is stored.',
   locked: 'Your private notes are locked. Unlock them first, then load the folder.',
@@ -74,7 +80,10 @@ const say = wordsFor('folderLoad', {
   elsewhere: 'This screen shows only Research. To see these, open ThoughtKnot in the browser and choose Private.',
   undo: 'Undo this load',
   undone: { one: '{count} item is in the bin.', other: '{count} items are in the bin.' },
-  kept: { one: '{count} stays, because you worked on it:', other: '{count} stay, because you worked on them:' },
+  kept: {
+    one: '{count} stays, because you worked on it or a note links to it:',
+    other: '{count} stay, because you worked on them or a note links to them:',
+  },
   undoAll: 'Move these to the bin too',
   undoFailed: 'Not all of it was undone: {why} Press Undo again.',
 
@@ -92,9 +101,17 @@ const MOST_LISTED = 200;
 
 /**
  * `api` calls the local page, and is null in the Antigravity app. `openNote(id, zone)` opens the
- * note for the folder. `zones` are the parts of the vault that this app can show.
+ * note for the folder. `zones` are the parts of the vault that this app can show. `typing(zone)` gives what the user typed
+ * in this browser and has not saved.
  */
-export function createFolderLoad({ doc, api = null, openNote, setStatus = () => {}, zones = ['research'] }) {
+export function createFolderLoad({
+  doc,
+  api = null,
+  openNote,
+  setStatus = () => {},
+  zones = ['research'],
+  typing = async () => [],
+}) {
   let zone = null;
   let run = null;
   let progress = null;
@@ -241,6 +258,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
       changedGroup,
       changedGroup && box,
       group('refused', refused),
+      zone === 'private' && text(say('originalsStay')),
       row(start, plain(say('other'), showStart)),
     );
   }
@@ -294,6 +312,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
       group('refused', refused),
       group('suspects', suspects, say('suspectsHint')),
       lost > 0 && text(say('lost', { count: lost }), 'tk-load-hint'),
+      at === 'private' && text(say(refused.length > 0 || changed > 0 ? 'originalsSome' : 'originals')),
       !zones.includes(at) && text(say('elsewhere')),
       row(zones.includes(at) && main(say('open'), go), loaded > 0 && plain(say('undo'), () => void undoIt(load))),
     );
@@ -303,7 +322,9 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
   async function undoIt(load, all = false) {
     const update = showWork('undoing', null);
     try {
-      const { removed, kept } = await undoLoad({ api, zone, load, all, onProgress: update });
+      const at = zone;
+      const typed = all ? [] : typedOn(await typing(at));
+      const { removed, kept } = await undoLoad({ api, zone: at, load, all, typed, onProgress: update });
       const list = mk(doc, 'ul', 'tk-load-list');
       list.append(...kept.slice(0, MOST_LISTED).map(({ title }) => mk(doc, 'li', '', title)));
       show(

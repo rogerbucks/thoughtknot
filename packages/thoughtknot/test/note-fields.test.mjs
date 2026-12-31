@@ -110,7 +110,7 @@ test('half a word survives the note being drawn again, with the caret where it w
 test('the Dates set is linked: the end moves with the start, and one that is too early is refused', async (t) => {
   const fx = await open(t);
   await fx.press('add-field');
-  await fx.press('set-Dates');
+  await fx.press('set-dates');
   await settle();
   await fx.readFields();
   await fx.fill('Start', '2027-02-01');
@@ -124,13 +124,13 @@ test('the Dates set is linked: the end moves with the start, and one that is too
   assert.equal(fx.box('End').value, '2027-02-01', 'what was typed stays');
   assert.match(fx.why(), /start/i);
   await fx.press('add-field');
-  assert.ok(!fx.byKey('set-Dates'), 'a set that is here is not offered again');
+  assert.ok(!fx.byKey('set-dates'), 'a set that is here is not offered again');
 });
 
 test('adding a set is one step of Undo, and it never takes over a name that means something else', async (t) => {
   const fx = await open(t);
   await fx.press('add-field');
-  await fx.press('set-Risk');
+  await fx.press('set-risk');
   await settle();
   await fx.readFields();
   assert.deepEqual(
@@ -144,7 +144,7 @@ test('adding a set is one step of Undo, and it never takes over a name that mean
   assert.deepEqual(fx.props(), { Impact: 'High' });
   await fx.add('Done', 'text');
   await fx.press('add-field');
-  await fx.press('set-Task');
+  await fx.press('set-task');
   await settle();
   assert.match(fx.said(), /"Done" is text here/);
   assert.equal((await fx.readFields()).length, 3);
@@ -245,6 +245,20 @@ test('a value goes on top of a change to another part of the note, and not over 
   assert.ok(fx.why());
 });
 
+test('a value that was cleared elsewhere while the user types is said to be cleared', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  await fx.fill('Plot', '4');
+  Object.assign(fx.box('Plot'), { value: '5' });
+  fx.box('Plot').oninput();
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { properties_json: {} });
+  fx.box('Plot').onblur();
+  await settle();
+  const [draft] = fx.ws.inner().local.fieldDrafts.values();
+  assert.equal(draft.why, 'This was cleared while you were typing.');
+  assert.ok(fx.all().some((el) => el._text === 'Keep "nothing"'));
+});
+
 test('half a word that is saved after the value changed elsewhere asks which one to keep', async (t) => {
   const fx = await open(t);
   await fx.add('Plot', 'number');
@@ -318,7 +332,7 @@ test('Enter in the panel saves once, and half a word there survives the panel be
 test('clearing one of three linked values says what else was cleared, and Undo puts both back', async (t) => {
   const fx = await open(t);
   await fx.press('add-field');
-  await fx.press('set-Dates');
+  await fx.press('set-dates');
   await settle();
   await fx.readFields();
   await fx.fill('Start', '2027-02-01');
@@ -362,7 +376,7 @@ test('the Dates set makes a date that was deleted, and links a duration that is 
   const fx = await open(t);
   await fx.add('Duration', 'duration');
   await fx.press('add-field');
-  await fx.press('set-Dates');
+  await fx.press('set-dates');
   await settle();
   await fx.readFields();
   const settings = () => fx.fields().find((f) => f.name === 'Duration').settings;
@@ -371,7 +385,7 @@ test('the Dates set makes a date that was deleted, and links a duration that is 
   await fx.press('field-delete');
   await settle();
   await fx.press('add-field');
-  await fx.press('set-Dates');
+  await fx.press('set-dates');
   await settle();
   await fx.readFields();
   assert.ok(fx.box('End'));

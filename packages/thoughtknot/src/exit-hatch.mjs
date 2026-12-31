@@ -68,16 +68,20 @@ function* linesOf(rows, goes) {
   for (const row of rows.iterate()) if (goes(row)) yield canonicalJson(row);
 }
 
-/** Exports an encrypted SQLite3MC database to a deterministic Canonical Interchange Bundle directory. */
-export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {}) {
+/**
+ * Exports an encrypted SQLite3MC database to a deterministic Canonical Interchange Bundle directory. With a `key` its rows
+ * can't be read without it, for a bundle that is only a check. It has the same sums, and holds no stored files.
+ */
+export function exportCanonicalBundle(studioDb, outDir, { blobStore = null, key = null } = {}) {
+  if (key && blobStore) throw new Refusal('schema', 'A bundle with a key holds no stored files.');
   assertWholeSchemaKnown(studioDb.db);
   if (!studioDb.db.readonly) rebuildOldTables(studioDb.db);
   endEmptying(studioDb);
   // One moment for all files, also when another program saves something in between.
-  return studioDb.db.transaction(() => writeBundle(studioDb, outDir, blobStore)).deferred();
+  return studioDb.db.transaction(() => writeBundle(studioDb, outDir, blobStore, key)).deferred();
 }
 
-function writeBundle(studioDb, outDir, blobStore) {
+function writeBundle(studioDb, outDir, blobStore, key) {
   const absOut = path.resolve(outDir);
   const tablesDir = path.join(absOut, 'tables');
   const datasetsDir = path.join(absOut, 'datasets');
@@ -98,13 +102,13 @@ function writeBundle(studioDb, outDir, blobStore) {
     const rows = studioDb.db.prepare(`SELECT * FROM ${name} ORDER BY ${orderBy}`);
     // The count of changes is left out, so that a vault filled from this export gives the same export again.
     const goes = ({ key }) => name !== 'vault_meta' || !(key === 'change_seq' || isOfThisCopy(key));
-    const { sha256, count } = writeLines(path.join(tablesDir, `${name}.jsonl`), linesOf(rows, goes), fileMode);
+    const { sha256, count } = writeLines(path.join(tablesDir, `${name}.jsonl`), linesOf(rows, goes), fileMode, key);
     tableHashes[name] = sha256;
     rowCounts[name] = count;
   }
   for (const { dataset_id: id } of studioDb.db.prepare('SELECT dataset_id FROM datasets ORDER BY table_name').all()) {
     const { table, lines } = linesOfData(studioDb.db, id);
-    datasetHashes[table] = writeLines(path.join(datasetsDir, `${table}.jsonl`), lines, fileMode).sha256;
+    datasetHashes[table] = writeLines(path.join(datasetsDir, `${table}.jsonl`), lines, fileMode, key).sha256;
   }
 
   const blobHashes = {};
@@ -161,13 +165,13 @@ function upcastBundleManifest(manifest) {
 }
 
 /** Checks each file of a bundle against its sum, and says how to read them. Nothing is changed before all are right. */
-function verifyBundleFiles(absIn, manifest, blobStore, optionalMissingTables = new Set()) {
+function verifyBundleFiles(absIn, manifest, { blobStore, key, optionalMissingTables }) {
   const files = new Map();
-  const add = (key, rel, sha256, missing) => {
+  const add = (id, rel, sha256, missing) => {
     const file = path.join(absIn, rel);
     if (!fs.existsSync(file)) throw new Refusal('corrupt', missing);
-    if (sumOfFile(file) !== sha256) throw new Refusal('corrupt', `Hash mismatch on ${rel}.`);
-    files.set(key, { file, sha256, name: rel });
+    if (sumOfFile(file, key) !== sha256) throw new Refusal('corrupt', `Hash mismatch on ${rel}.`);
+    files.set(id, { file, sha256, name: rel, key });
   };
   for (const { name } of CANONICAL_TABLES) {
     const rel = `tables/${name}.jsonl`;
@@ -222,7 +226,7 @@ function columnsToFill(db, name, row) {
 }
 
 /** Verifies manifest hashes and imports a Canonical Interchange Bundle into a target StudioSqliteDb. */
-export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } = {}) {
+export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null, key = null } = {}) {
   assertWholeSchemaKnown(studioDb.db);
   const absIn = path.resolve(bundleDir);
   const manifestPath = path.join(absIn, 'manifest.json');
@@ -253,7 +257,7 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
   if (Number(manifest.schema_version) < 7) optionalMissingTables.add('fields');
   if (Number(manifest.schema_version) < 9) optionalMissingTables.add('baselines');
   if (Number(manifest.schema_version) < 10) for (const name of FORMAT_10) optionalMissingTables.add(name);
-  const { files, rowsOf } = verifyBundleFiles(absIn, upcasted, blobStore, optionalMissingTables);
+  const { files, rowsOf } = verifyBundleFiles(absIn, upcasted, { blobStore, key, optionalMissingTables });
 
   const load = (db) => {
     // Drop existing dataset tables before clearing registry.

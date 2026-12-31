@@ -8,6 +8,7 @@ import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
 import { createExportAll } from './export-all.js';
 import { createFolderLoad } from './folder-load.js';
+import { createKeptTyping } from './kept-typing.js';
 import { lessAction, startLess } from './less-on-screen.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
@@ -326,7 +327,9 @@ export function startShell(host, list = appActions) {
   const screenNow = () =>
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
   const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
-  const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones });
+  const readKey = async (zone) => (await host.api(`/api/core/${zone}/typing-key`)).key;
+  const typing = (zone) => createKeptTyping({ readKey }).all(zone);
+  const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones, typing });
   const copyAll = createExportAll({ doc, api: host.api });
   list.set('shell', [
     ...remind,

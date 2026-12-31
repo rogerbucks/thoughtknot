@@ -36,6 +36,27 @@ test('research takes no record that is marked private, wherever the mark is', as
   assert.throws(() => change('open', { content_json: { text: 'y', ...MARK } }), REFUSED);
 });
 
+test('research takes no link or place that is marked private', async (t) => {
+  const v = openVault(t);
+  v.add('beds');
+  v.add('roses');
+  const marked = { properties_json: { more: MARK } };
+  const link = { from_id: 'beds', to_id: 'roses', kind: 'relates' };
+  const place = { parent_id: 'beds', child_id: 'roses' };
+  for (const more of [marked, MARK]) {
+    assert.throws(() => user(() => v.repo.createEdge({ ...link, ...more }, ME)), REFUSED);
+    assert.throws(() => user(() => v.repo.createPlacement({ ...place, ...more }, ME)), REFUSED);
+  }
+  const made = {
+    edges: user(() => v.repo.createEdge({ ...link, id: 'link' }, ME)),
+    placements: user(() => v.repo.createPlacement({ ...place, id: 'place' }, ME)),
+  };
+  for (const [table, { id, rev }] of Object.entries(made)) {
+    const out = await v.ask('PATCH', `/${table}/${id}`, { expected_rev: rev, patch: marked });
+    assert.match(JSON.stringify(out), REFUSED, table);
+  }
+});
+
 test('a copy that is loaded leaves out what is marked private, and says why', (t) => {
   const v = openVault(t);
   const store = new SqliteVaultStore(v.vaultRoot, { coordinator: v.coordinator, autoLockMs: 0 });
@@ -73,8 +94,11 @@ test('an assistant that changes something without naming a topic leaves it in it
     assert.equal(topicOf(`new-${id}`), 'workspace-main');
   }
   const link = { id: 'link', from: 'beds', to: 'roses' };
-  const store = () => v.tool('thoughtknot_get', { collection: 'relations', id: 'link' });
   await v.tool('thoughtknot_propose_connector', { ...link, topic: 'garden' });
-  await v.tool('thoughtknot_propose_connector', { ...link, label: 'holds' });
-  assert.match(JSON.stringify(await store()), /garden/);
+  const edge = () => v.db.db.prepare('SELECT * FROM edges WHERE deleted_at IS NULL').get();
+  const { rev } = edge();
+  const out = await v.tool('thoughtknot_propose_connector', { ...link, label: 'holds', started_from: rev });
+  assert.ok(!out.isError, JSON.stringify(out));
+  const { topic, label } = JSON.parse(edge().properties_json);
+  assert.deepEqual([topic, label], ['garden', 'holds']);
 });

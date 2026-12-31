@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateOf, dayOf } from '../web/field-values.js';
+import { notFit } from '../web/field-words.js';
 import { NAME, CHECKED, opsFor, ruleWords, shadesOf, testOf } from '../web/note-rules.js';
 import { region, useRegion } from '../web/region.js';
 import { openTable, settle } from './note-table-fixture.mjs';
@@ -94,6 +95,16 @@ test('a rule is said in plain words', () => {
     ruleWords({ field: day, part: 'month', op: 'is', value: '2' }),
     `day (month) is ${region().months()[1]}`,
   );
+  const said = (rule) => ruleWords({ part: null, ...rule });
+  assert.equal(said({ field: day, op: 'week' }), 'day is in the next 7 days');
+  assert.equal(said({ field: cost, op: 'top' }), 'cost is in the top 3');
+  assert.equal(said({ field: cost, op: 'gone' }), 'cost');
+});
+
+test('two values that do not fit are said in one sentence', () => {
+  assert.equal(notFit('number', 'abc'), '"abc" is not a number.');
+  assert.equal(notFit('date', 'a', 'b'), '"a" or "b" is not a date.');
+  assert.equal(notFit('a-newer-kind', 'x'), '"x" is not text.');
 });
 
 const rows = (fx) =>
