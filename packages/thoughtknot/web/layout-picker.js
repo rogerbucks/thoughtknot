@@ -179,9 +179,9 @@ const PICTURES = Object.freeze({
   chart: '2,4,44,8,2,17,28,8,2,30,56,8',
 });
 
-const ALL = Object.values(KINDS).flat();
+export const LAYOUTS = Object.freeze(Object.values(KINDS).flat());
 /** A layout from a newer app shows as a list. */
-export const layoutName = (mode) => say(ALL.includes(mode) ? mode : 'flow');
+export const layoutName = (mode) => say(LAYOUTS.includes(mode) ? mode : 'flow');
 
 function picture(doc, id) {
   const boxes = PICTURES[id].split(',');

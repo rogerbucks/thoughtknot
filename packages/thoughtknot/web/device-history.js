@@ -50,6 +50,10 @@ const say = wordsFor('deviceHistory', {
 const KEY = 'tk-studio:device-history';
 /** Where web/ui-access.js keeps the settings themselves. */
 const PREFS_KEY = 'tk-studio:ui-prefs';
+/** These are left out of what the browser keeps while they are the usual ones. */
+const USUAL = Object.freeze(
+  Object.fromEntries(['textSize', 'corners', 'letters', 'signs', 'access', 'less'].map((key) => [key, undefined])),
+);
 const MOST = 200;
 /** One press can change several settings, and a size is often pressed a few times. Each of these is one change. */
 const [ONE_PRESS_MS, SAME_SETTING_MS] = [1500, 60_000];
@@ -177,7 +181,8 @@ export function createDeviceHistory({
   /** The settings as another tab left them, when this one has older ones. */
   const newest = () => {
     try {
-      return { ...prefs().getPrefs(), ...JSON.parse(storage()?.getItem(PREFS_KEY) ?? '{}') };
+      const kept = JSON.parse(storage()?.getItem(PREFS_KEY) ?? 'null');
+      return { ...prefs().getPrefs(), ...(kept && { ...USUAL, ...kept }) };
     } catch {
       return prefs().getPrefs();
     }

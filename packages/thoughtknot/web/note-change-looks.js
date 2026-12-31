@@ -19,6 +19,8 @@ const say = wordsFor('changedLooks', {
   down: 'moved down',
   downLeft: 'moved down and left',
   downRight: 'moved down and right',
+  goneFields: 'Not shown on the items any more: {names}. The values are kept.',
+  someFields: 'Only some of these still show: {names}. The values are kept.',
   gone: 'back in the list, with no place of its own',
   left: 'moved left',
   more: { one: 'And {count} more.', other: 'And {count} more.' },
@@ -207,11 +209,19 @@ function drawColour(doc, { was, now }, words) {
   return [line, drawTracked(doc, words.was, words.now)];
 }
 
+/** The fields that don't show any more. A picture of amounts or days still shows the ones it goes by. */
+function drawGone(doc, { gone, isSome }) {
+  if (!gone?.length) return [];
+  const names = region().list(gone);
+  return [mk(doc, 'p', 'tk-look-said', isSome ? say('someFields', { names }) : say('goneFields', { names }))];
+}
+
 const KINDS = {
-  layout: (doc, { was, now }) => {
-    const [a, b] = [was, now].map((one) => (one ? layoutName(one) : say('auto')));
-    return [drawTracked(doc, a, b)];
+  layout: (doc, look) => {
+    const [a, b] = [look.was, look.now].map((one) => (one ? layoutName(one) : say('auto')));
+    return [drawTracked(doc, a, b), ...drawGone(doc, look)];
   },
+  columns: (doc, look, { was, now }) => [drawTracked(doc, was, now), ...drawGone(doc, look)],
   places: drawPlaces,
   order: drawOrder,
   timing: drawTiming,
