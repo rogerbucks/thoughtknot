@@ -355,6 +355,65 @@
   outline-offset: 2px;
 }
 
+/* An item with a height of its own shows the line round what is seen of it. */
+.tk-note-screen .tk-slot.has-height > :is(.is-picked, .is-selected) {
+  outline: none;
+}
+
+.tk-note-screen .tk-slot.has-height:has(> :is(.is-picked, .is-selected)) {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+/* The corner to make an item larger or smaller with. A press on it shows the sizes. */
+.tk-sizer {
+  position: absolute;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.tk-sizer.is-down {
+  cursor: ns-resize;
+}
+
+.tk-sizer[hidden] {
+  display: none;
+}
+
+.tk-sizer::before {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--tk-card);
+  border-radius: 6px;
+  background: var(--tk-brand);
+  content: '';
+}
+
+.tk-sizer:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -6px;
+  border-radius: 12px;
+}
+
+@container note-screen (min-width: 701px) {
+  .is-sizing .tk-note-item {
+    visibility: hidden !important;
+  }
+}
+
+.is-sizing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* An item that is being dragged onto a note (#3369) */
 .tk-note-screen.is-dragging {
   cursor: grabbing;
@@ -856,6 +915,16 @@
   padding: 0 4px;
 }
 
+.tk-nm-seg.is-widths {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.tk-note-screen .tk-nm-seg.is-widths .tk-nm-row {
+  padding: 0 6px;
+  font-size: 14px;
+}
+
 .tk-note-screen .tk-nm-seg .tk-nm-row {
   justify-content: center;
   border: 1px solid var(--tk-border);
@@ -1006,16 +1075,6 @@
     min-height: 50px;
     padding: 2px 6px;
     font-size: 13px;
-  }
-
-  /* Four cards across are too thin to read on a phone. */
-  .tk-container:not(.keeps-columns) > .layout-body-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tk-container:not(.keeps-columns) > .layout-body-grid > .tk-slot {
-    grid-column: auto !important;
-    grid-row: auto !important;
   }
 
   .tk-note-screen .tk-undo-toast {
@@ -1360,15 +1419,6 @@
 
 .holds-shape.is-wide {
   overflow-x: auto;
-}
-
-.is-one-wide > .layout-body-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.is-one-wide > .layout-body-grid > .tk-slot {
-  grid-column: auto !important;
-  grid-row: auto !important;
 }
 
 .tk-kept-ink,

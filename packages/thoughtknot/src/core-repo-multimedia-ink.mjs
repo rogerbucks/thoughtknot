@@ -149,10 +149,11 @@ export function readKept(kept) {
     kept.w <= MAX_KEPT_WIDTH &&
     (kept.layout === undefined || /^[a-z_]{1,40}$/.test(kept.layout)) &&
     (kept.tab === undefined || (typeof kept.tab === 'string' && kept.tab !== '' && kept.tab.length <= 200)) &&
-    (kept.thin === undefined || typeof kept.thin === 'boolean');
+    ['thin', 'sized'].every((key) => kept[key] === undefined || typeof kept[key] === 'boolean');
   if (!isRight) throw new Refusal('schema', 'kept must say what the drawing is on, and how wide that is.');
-  const { as, w, layout, tab, thin } = kept;
-  return { as, w, ...(layout ? { layout } : {}), ...(tab ? { tab } : {}), ...(thin ? { thin } : {}) };
+  const { as, w, layout, tab, thin, sized } = kept;
+  const said = Object.entries({ layout, tab, thin, sized }).filter(([, value]) => value);
+  return { as, w, ...Object.fromEntries(said) };
 }
 
 /** A picture is drawn in the measure of what it is on, so a line can only be added to it there. */

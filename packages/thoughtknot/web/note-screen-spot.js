@@ -1,5 +1,6 @@
 // Where a dragged item would go between others (#3398): which note, beside which of its items, and on which side of it.
 
+import { boxOf } from './item-size.js';
 import { isGroup } from './note-screen-used.js';
 import { isInOrder, itemsOf, putInOrder, spotFor, wouldMove } from './note-screen-order.js';
 import { dropOn } from './note-screen-move.js';
@@ -19,7 +20,7 @@ function measured({ ui }, frame, kept) {
   const at = `${ui.scroll.scrollTop},${ui.scroll.scrollLeft}`;
   if (kept.at !== at) Object.assign(kept, { at, frames: new Map() });
   if (!kept.frames.has(frame)) {
-    const list = itemsOf(frame).map((el) => ({ el, box: el.getBoundingClientRect() }));
+    const list = itemsOf(frame).map((el) => ({ el, box: boxOf(el) }));
     kept.frames.set(frame, { list, width: frame.getBoundingClientRect().width });
   }
   return kept.frames.get(frame);

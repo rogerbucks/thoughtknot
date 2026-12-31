@@ -7,6 +7,7 @@ import { buildOptions, fillOptions } from './note-options-panel.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems } from './note-page.js';
+import { bindSizer } from './note-screen-size.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
 import { bindWork } from './note-screen-bind.js';
 import { renderCheckBox } from './note-screen-check.js';
@@ -98,7 +99,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   bindWork(ctx);
   ui.stageBody.appendChild(ui.inkSvg);
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
+  doc.defaultView?.addEventListener?.('resize', () => followItem(ctx));
   add('itemBar', 'tk-note-item');
+  bindSizer(ctx);
   add('minimapHost', 'tk-minimap-host');
   add('zoomHost', 'tk-note-zoom');
   add('floats', 'tk-note-floats');
@@ -134,6 +137,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     marks: panels.add('marks', 'Highlights and drawings'),
     'add-field': panels.add('add-field', 'Add a field'),
     field: panels.add('field', 'Field'),
+    size: panels.add('size', 'Size'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
     formula: panels.add('formula', 'Formula'),

@@ -191,12 +191,15 @@ test('an item of a note inside the open one is taken out of the note it was pres
   assert.deepEqual([fx.inside('jobs'), fx.inside('garden').includes('gate')], [['seeds'], true]);
 });
 
-test('Across is one of the sizes in a grid', async (t) => {
+test('full width is one of the sizes in a grid', async (t) => {
   const fx = await open(t);
+  const make = fx.doc.createElement;
+  fx.doc.createElement = (...given) => Object.assign(make(...given), { clientWidth: 1190 });
   fx.repo.updateNode('garden', 1, { default_layout: 'grid' });
   await fx.ws.load();
   await fx.select('diary');
-  await fx.press('size-4x1');
+  await fx.press('item-size');
+  await fx.press('size-across-12');
   const { col_span, row_span } = listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === 'diary');
   assert.deepEqual([col_span, row_span], [4, 1]);
 });

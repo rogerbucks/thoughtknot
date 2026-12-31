@@ -129,12 +129,24 @@ export function listPlacements(studioDb, { parentId = null, childId = null, limi
     .all(...params, cap);
 }
 
+const sizeIn = ({ properties_json: raw }) => {
+  try {
+    return JSON.stringify(JSON.parse(raw)?.look);
+  } catch {
+    return undefined;
+  }
+};
+
 export function updatePlacement(studioDb, id, expectedRev, patch, rawCtx = {}) {
   const ctx = normCtx(rawCtx);
   const existing = studioDb.db.prepare('SELECT * FROM placements WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new Refusal('not_found', `Placement not found: ${id}`);
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on placements/${id}.`);
   const updates = pickPatch(patch, PLACEMENT_EDITABLE, 'placements');
+  // The size of an item is for the user to choose.
+  if ('properties_json' in updates && sizeIn(updates) !== sizeIn(existing)) {
+    assertActorAllowed(ctx.actorKind, { privileged: true });
+  }
   const cols = Object.keys(updates);
   if (cols.length === 0) return existing;
   const next = { ...existing, ...updates, rev: existing.rev + 1 };

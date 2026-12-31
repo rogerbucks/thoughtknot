@@ -1,6 +1,8 @@
 // Items glide to where they go when their order changes, and back when that is undone (#3398). With reduced motion on,
 // they are simply there.
 
+import { boxOf, slotOf } from './item-size.js';
+
 const ITEM = '[data-node-id]';
 const GLIDE_MS = 220;
 const keyOf = (el) => `${el.parentElement.closest(ITEM)?.dataset.nodeId}>${el.dataset.nodeId}`;
@@ -12,7 +14,7 @@ function placesNow({ ui }) {
   const view = ui.scroll.getBoundingClientRect();
   const at = new Map();
   for (const el of ui.treeHost.querySelectorAll(ITEM)) {
-    const { left, top, bottom, height } = el.getBoundingClientRect();
+    const { left, top, bottom, height } = boxOf(el);
     const isNear = bottom > view.top - view.height && top < view.bottom + view.height;
     if (isNear && height > 0 && el.tagName !== 'TR') at.set(keyOf(el), { el, x: left - root.left, y: top - root.top });
   }
@@ -52,7 +54,9 @@ export function glide(ctx) {
     const [outX, outY] = moved.get(el.parentElement.closest(ITEM)) ?? [0, 0];
     const [dx, dy] = [(by[0] - outX) / zoom, (by[1] - outY) / zoom];
     if (Math.hypot(dx, dy) < 1) continue;
-    const run = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
+    // The box around an item with a height of its own would cut it off.
+    const box = slotOf(el)?.classList.contains('has-height') ? slotOf(el) : el;
+    const run = box.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
       duration: GLIDE_MS,
       easing: 'cubic-bezier(0.2, 0, 0, 1)',
     });

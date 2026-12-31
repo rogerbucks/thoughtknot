@@ -52,6 +52,8 @@ function heldBy(local, el, pictures, as) {
   // A grid has one column on a phone, and it had one when it was drawn on there.
   el.classList.toggle('is-one-wide', Boolean(fixed?.kept.thin));
   el.classList.toggle('keeps-columns', Boolean(fixed && !fixed.kept.thin));
+  // Items had other widths before they had sizes of their own.
+  el.classList.toggle('had-columns', Boolean(fixed && !fixed.kept.sized));
   return {
     el,
     w: fixed?.kept.w ?? null,
@@ -188,6 +190,8 @@ export function keepOn(ctx, el) {
   const kept = {
     as: isPage ? 'page' : 'card',
     w: size.width,
+    // Beside a drawing from before sizes came, it is drawn over the older columns as well.
+    ...(el.closest('.had-columns') ? {} : { sized: true }),
     ...(layout ? { layout } : {}),
     ...(tab ? { tab } : {}),
     ...(thin ? { thin } : {}),

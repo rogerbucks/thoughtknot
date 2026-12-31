@@ -1,6 +1,7 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
 import { openExport } from './note-export.js';
+import { sizeRow } from './note-screen-size.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { groupRow } from './note-screen-group.js';
@@ -222,26 +223,7 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
       menuRow(doc, { key: 'item-check', label: 'Checked', checked, run: () => run(() => toggleOne(ctx, node)) }),
     );
   }
-  if (placement && eff.layout_mode === 'grid') {
-    body.appendChild(menuHeading(doc, 'Size'));
-    const seg = mk(doc, 'div', 'tk-nm-seg');
-    for (const [label, cols, rows] of [
-      ['Normal', 1, 1],
-      ['Wide', 2, 1],
-      ['Large', 2, 2],
-      ['Across', 4, 1],
-    ]) {
-      seg.appendChild(
-        menuRow(doc, {
-          key: `size-${cols}x${rows}`,
-          label,
-          checked: (placement.col_span || 1) === cols && (placement.row_span || 1) === rows,
-          run: () => run(() => actOn(ctx, 'item', 'set_span', { col_span: cols, row_span: rows })),
-        }),
-      );
-    }
-    body.appendChild(seg);
-  }
+  sizeRow(ctx, body, 'item');
   if (placement && eff.layout_mode === 'tabs') {
     body.appendChild(
       menuRow(doc, {

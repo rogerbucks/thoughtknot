@@ -22,8 +22,8 @@ const at = (x, y, more = {}) => ({
   ...{ clientX: x + 170, clientY: y + 180, pointerId: 1, pointerType: 'mouse', button: 0, ...more },
 });
 
-async function open(t, options) {
-  const fx = await openRealScreen(t, 'jobs', options);
+async function open(t, options, note = 'jobs') {
+  const fx = await openRealScreen(t, note, options);
   const body = { target_id: 'gate', anchor_space: 'element', strokes: [LINE], kept: { as: 'card', w: 100 } };
   const { ink_node: ink } = await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
   await fx.ws.load();
@@ -213,4 +213,19 @@ test('a question from Undo closes the view, which would lie over it', async (t) 
   await rest();
   assert.equal(fx.isOpen(), false);
   assert.ok(fx.byKey('pick-now'));
+});
+
+test('it stays open when the note takes several steps to draw, as on a slow computer', async (t) => {
+  // The item that is drawn on is in a note inside the open one, so it comes in a later step.
+  const fx = await open(t, {}, 'garden');
+  await fx.press('ink-full');
+  await rest(20);
+  // Every look at the clock is 9 ms later, so each step draws one thing.
+  let clock = globalThis.performance.now();
+  t.mock.method(globalThis.performance, 'now', () => (clock += 9));
+  await fx.fill('left', 5);
+  await rest();
+  assert.equal(fx.isOpen(), true);
+  await fx.fill('left', 8);
+  assert.deepEqual((await fx.points())[0][0], [8, 0]);
 });

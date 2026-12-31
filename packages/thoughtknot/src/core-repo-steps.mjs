@@ -78,6 +78,13 @@ const isOrder = (rows) => {
   return last?.op === 'update' && diffOf(last)?.some((d) => d.path === '/order_idx' && d.before !== d.after);
 };
 
+/** Whether items were given a size. One that had no place in its note gets one first. */
+const isSize = (rows) => {
+  const last = lastPlace(rows);
+  const isIts = (d) => /^\/(?:w|h|col_span|row_span|properties_json)$/.test(d.path) || STAMPS.has(d.path);
+  return last?.op === 'update' && !rows.some((r) => r.table_name === 'nodes') && diffOf(last)?.every(isIts);
+};
+
 function describeRows(db, rows) {
   const find = (table, op) => rows.find((r) => r.table_name === table && r.op === op);
   const entry = rows[0].tx_id;
@@ -109,6 +116,7 @@ function describeRows(db, rows) {
     [made, 'Added'],
     [find('placements', 'insert') && find('placements', 'delete'), 'Moved'],
     [isOrder(rows) && lastPlace(rows), 'Moved'],
+    [isSize(rows) && lastPlace(rows), 'Resized'],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
     [line && node && readRow(db, 'nodes', node.record_id)?.kind === 'ink' && line, 'Moved a drawing on'],
