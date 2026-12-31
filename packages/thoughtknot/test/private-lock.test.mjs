@@ -95,6 +95,19 @@ test('it also does when the session ends, because the server then says nothing a
   assert.match(afterPrivate(view).said, /signed out/);
 });
 
+test('signing out empties the page at once, also when only Research was open and the user was busy', async () => {
+  const view = makeView();
+  const notes = watch(view, { isPrivateOpen: () => false, unsaved: () => ['Water the beans'] });
+  notes.signedOut();
+  assert.deepEqual(view.shown(), ['dialog'], 'only the words that could not be saved');
+  const [title] = view.document.body.children[0].children;
+  assert.equal(title.textContent, 'You are signed out');
+  view.document.body.children[0].close();
+  await rest();
+  assert.equal(view.reloads, 1);
+  assert.match(afterPrivate(view).said, /your notes are closed/);
+});
+
 test('words from Research that could not be saved are shown before the page starts again', async () => {
   const view = makeView();
   const notes = watch(view, { unsaved: () => ['Water the beans', 'Order seeds'] });
@@ -162,8 +175,13 @@ test('what counts as being at work: a save, the panel, words that are not saved,
   const field = makeEl('input');
   panel.heard.input({ target: field });
   assert.equal(isAtWork(), true, 'typed and left, but not saved');
-  field.isConnected = false;
+  Object.assign(field, { type: 'text', value: 'Order seeds' });
+  const box = Object.assign(makeEl('input'), { type: 'checkbox', value: 'on' });
+  panel.heard.input({ target: box });
+  assert.deepEqual(isAtWork.typedWords(), ['Order seeds'], 'signing out shows these to copy');
+  for (const el of [field, box]) el.isConnected = false;
   assert.equal(isAtWork(), false, 'the panel was drawn again');
+  assert.deepEqual(isAtWork.typedWords(), []);
   words = ['Water the beans'];
   assert.equal(isAtWork(), true);
   words = [];
@@ -198,6 +216,13 @@ test('words not saved in one vault are never listed with those of the other', ()
   ]);
   assert.deepEqual(unsavedIn(local, research).at(-1), 'How deep?');
   assert.deepEqual(unsavedIn(local, own), ['Private title', 'Private cost', 'Private comment']);
+  // One line for a new to-do.
+  local.toDoDrafts = new Map([
+    [`${research}jobs`, 'Buy string'],
+    [`${own}jobs`, 'Private job'],
+  ]);
+  assert.deepEqual(unsavedIn(local, research).slice(4), ['Buy string']);
+  assert.equal(unsavedIn(local, own).at(-1), 'Private job');
 });
 
 test('the recovery key stays until its dialog is closed, and a browser that keeps nothing still starts again', async () => {
@@ -236,8 +261,12 @@ test('the browser app tells it of every read, change and end, and clears Private
   assert.match(app, /privateNotes\.wasRead\(\)\) void refreshStatus\(\)/);
   assert.match(app, /evs\.onopen = evs\.onerror = \(\) => void refreshStatus\(\)/);
   assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/host\/vault\/lock'/);
-  assert.match(app, /await changes\.allSent\(\);\s+await api\('\/api\/auth\/logout'/);
-  assert.match(app, /setStatus\('Signed out\.'\);\s+privateNotes\.ended\(\);/);
+  // Whatever is open, and not only Private.
+  assert.match(app, /unsent\.cover\(document, 'signOut'\);\s+await stage2Workspace\?\.leaveVault\(\);/);
+  assert.match(app, /await changes\.allSent\(\);\s+try \{\s+await api\('\/api\/auth\/logout'/);
+  assert.match(app, /privateNotes\.signedOut\(\);\s+uncover\(\);/);
+  assert.match(app, /if \(state\.authenticated\) \{\s+uncover\(\);\s+return void setStatus\(err\.message\);/);
+  assert.match(app, /unsaved: \(\) => \[[^\]]*isAtWork\.typedWords\(\)/);
   assert.match(
     app,
     /closeRecordPage\(\);\s+[^\n]*\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,

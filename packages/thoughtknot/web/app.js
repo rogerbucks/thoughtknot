@@ -240,7 +240,7 @@ const privateNotes = keepPrivateIn({
   }),
   // The one time that a recovery key is shown.
   stays: () => privateSetup.showsKey(),
-  unsaved: unsavedInResearch,
+  unsaved: () => [...unsavedInResearch(), ...(state.zone === 'research' ? isAtWork.typedWords() : [])],
   letGo: (zone) => newCards.forget(zone),
   isAtWork: () => unsent.isBusy() || isAtWork(),
   files: () => unsent.allOver(),
@@ -1791,6 +1791,7 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   }
 };
 
+let zoneLoaded = null;
 /** Shows the notes of the vault that is chosen by now, in place of those of the other one. */
 function showZone(nextZone, { isStill = false } = {}) {
   const prevZone = state.zone;
@@ -1815,6 +1816,7 @@ function showZone(nextZone, { isStill = false } = {}) {
   updateHistoryButtons();
   renderAll();
   const isLoaded = loadZone();
+  zoneLoaded = isLoaded.catch(() => {});
   void window.__TK_REMINDERS__?.refresh();
   if (prevZone === nextZone) return;
   closeRecordPage();
@@ -2094,20 +2096,29 @@ if (el.authPasskeyBtn) {
 
 el.btnAuth.onclick = async () => {
   if (state.authenticated) {
-    const uncover = coverPrivate('signOut');
+    // Everything goes from the screen at the press. What was typed or recorded is saved first.
+    const uncover = unsent.cover(document, 'signOut');
+    await stage2Workspace?.leaveVault();
     await unsent.finish(STORE_FIRST_MS);
     await changes.allSent();
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    try {
+      await api('/api/auth/logout', { method: 'POST' });
+    } catch (err) {
+      // Still signed in, and the page says so. It is over when the server says that the session had ended.
+      if (state.authenticated) {
+        uncover();
+        return void setStatus(err.message);
+      }
+    }
     state.authenticated = false;
     markNoteScreen();
     space.signedIn('');
     if (state.events) state.events.close();
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
-    setStatus('Signed out.');
-    privateNotes.ended();
+    // This empties the page and starts it again. Words that could not be saved are shown on it first.
+    privateNotes.signedOut();
     uncover();
-    void window.__TK_REMINDERS__?.refresh();
     return;
   }
   openAuthDialog();
@@ -2137,6 +2148,18 @@ el.authForm.onsubmit = async (ev) => {
   }
 };
 
+/** Shows the private notes right after they were set up, so that the next note is one of them. */
+async function openNewPrivate() {
+  await refreshStatus();
+  if (state.zone === 'private') return openUnlocked();
+  // One that is under way goes first.
+  await isChangingZone;
+  el.zoneSelect.value = 'private';
+  await el.zoneSelect.onchange();
+  // What the set-up says comes after what this says.
+  await zoneLoaded;
+}
+
 /** The note screen waits on its own for a vault that was locked. */
 async function openUnlocked() {
   await loadZone();
@@ -2147,7 +2170,7 @@ const recover = createRecover({ doc: document, api, onOpened: () => openUnlocked
 const privateSetup = createPrivateSetup({
   doc: document,
   api,
-  onOpened: () => openUnlocked(),
+  onOpened: () => openNewPrivate(),
   tell: setStatus,
 });
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');

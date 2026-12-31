@@ -3406,7 +3406,15 @@
           const notes = stage2Host?.getNotes?.();
           await notes?.leaveVault();
           await files?.unsent.finish(20_000);
-          await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
+          try {
+            await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true });
+          } catch (err) {
+            // Still signed in, and the page says so, unless the session had ended already.
+            if (err.code !== 'auth') {
+              uncover?.();
+              return void setStatus(err.message);
+            }
+          }
           hostState.signedIn = false;
           hostState.privateStatus = { initialised: false, unlocked: false };
           window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
@@ -3446,6 +3454,7 @@
       doc: document,
       api: window.__tkHostApi,
       onOpened: () => refreshHostStatus(),
+      isResearchOnly: true,
       tell: setStatus,
     });
     const showRecoverButton = el.hostVaultDialog ? recover?.addTo(el.hostVaultDialog, 'mm-icon-btn') : null;
