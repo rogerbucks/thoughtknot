@@ -108,6 +108,12 @@ function createTimeline(ctx) {
     if (player.playing) player.pause();
     tl.isHalting = false;
   };
+  /** Pauses everything where it is, also a note inside that has its turn. */
+  tl.rest = () => {
+    if (!tl.inner.turn) return tl.halt();
+    tl.sounds.hold(tl.now());
+    if (tl.inner.isPlaying()) tl.inner.toggleTurn();
+  };
   /** Goes on to a later time at once. What is heard runs on, and what would have begun on the way begins. */
   tl.skipTo = (ms) => {
     const from = tl.now();

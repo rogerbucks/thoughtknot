@@ -226,9 +226,10 @@ test('presenting runs a turn at a later moment once, also when it is the last on
   show.step(1);
   await until(() => tl().inner.turn === 'beds');
   show.pause(true);
-  assert.equal(tl().isRunning(), false);
+  assert.deepEqual([tl().isRunning(), tl().inner.turn], [false, 'beds'], 'it waits where it is');
   show.pause(false);
-  assert.equal(await oneTurn(tl), 500, 'a turn that was paused comes again');
+  assert.equal(tl().isRunning(), true);
+  assert.equal(await oneTurn(tl), 500);
 });
 
 test('with a play button on the note, a turn plays, can wait, and is not lost when the note is drawn again', async (t) => {
@@ -309,13 +310,15 @@ test('a held key moves where the note inside begins at each press, also before t
 
 test('on dates the way a note inside runs can be chosen, and nothing is left of one that is gone', async (t) => {
   const fx = await start(t);
-  const { tl, press, ws, byKey } = fx;
+  const { tl, press, ws } = fx;
   const own = { owner_id: 'app:timeline', persistence: 'saved' };
-  await post(fx, 'view-overrides', { target_container_id: 'garden', ...own, deltas_json: { v: 1, unit: 'date', inner: { beds: { how: 'press' } } } }); // prettier-ignore
+  await post(fx, 'view-overrides', { target_container_id: 'garden', ...own, deltas_json: { v: 1, unit: 'date' } });
   await ws.load();
   await press('tl-open');
   ws.inner().selectItem('beds');
-  assert.ok(byKey('tl-inner-press'));
+  assert.equal(isSeen(fx, 'tl-press-beds'), false, 'not before it is chosen');
+  await press('tl-inner-press');
+  await until(() => isSeen(fx, 'tl-press-beds'));
   await press('tl-close');
   await fx.api(`${HERE}/timelines/track-beds`, { method: 'DELETE', body: {} });
   await ws.load();

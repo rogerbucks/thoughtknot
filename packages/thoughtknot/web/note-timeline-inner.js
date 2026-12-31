@@ -62,9 +62,12 @@ export function readInner(ctx, outer) {
     const chosen = [how, own, 'press'].find((one) => ways.includes(one));
     // Without a timeline around it, or in one that runs on dates, only one that was made for a click has its own button.
     const hasButton = own === 'press' || how === 'press';
-    if (outer ? outer.days && chosen === 'press' && !hasButton : own !== 'press') return [];
+    if (!outer && !hasButton) return [];
+    // It is still in the list, or the panel could never offer the button.
+    const isQuiet = Boolean(outer?.days) && chosen === 'press' && !hasButton;
     const title = ctx.local.nodes.find((n) => n.id === id)?.title || say('untitled');
-    return [{ id, title, data, long, how: outer ? chosen : 'press', at: Number.isFinite(at) && at >= 0 ? at : 0 }];
+    const from = Number.isFinite(at) && at >= 0 ? at : 0;
+    return [{ id, title, data, long, how: outer ? chosen : 'press', at: from, isQuiet }];
   });
 }
 
@@ -195,7 +198,7 @@ export function createInner(ctx, tl, makeSounds) {
   function drawButtons() {
     for (const el of placesOf(ctx)) {
       const id = el.dataset.nodeId;
-      const one = all.find((each) => each.id === id && each.how === 'press');
+      const one = all.find((each) => each.id === id && each.how === 'press' && !each.isQuiet);
       const box = [...(el.children ?? [])].find((child) => child.classList?.contains('tk-tl-press'));
       if (!one) {
         box?.remove();
@@ -332,7 +335,7 @@ export function renderInnerChoice({ doc }, tl, item) {
       text: nameOf(how),
       cls: 'tk-tl-fx',
     };
-    list.append(barButton(doc, { ...words, pressed: one.how === how, run }));
+    list.append(barButton(doc, { ...words, pressed: one.how === how && !one.isQuiet, run }));
   }
   // On dates it is on the same day, wherever it begins.
   if (one.how !== 'press' && !tl.data.days) {

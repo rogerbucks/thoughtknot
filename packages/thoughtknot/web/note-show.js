@@ -125,8 +125,10 @@ function createShow(ctx) {
   show.pause = (isPaused) => {
     show.isPaused = isPaused;
     // A sound can still run on while the playhead waits.
-    if (isPaused) ctx.timeline.halt();
+    if (isPaused) ctx.timeline.rest();
     if (isPaused) wait(0, null);
+    // A note inside goes on with its turn.
+    else if (ctx.timeline.inner.turn) ctx.timeline.inner.toggleTurn();
     // Something that was halfway plays to its end.
     else if (show.how === 'moments' && stop() && (player.currentTimeMs < stop().to - 1 || isDue())) {
       ctx.timeline.playTo(stop().to);
