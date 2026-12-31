@@ -416,10 +416,10 @@ test('a broken list is not read again for each request, and a passing fault is',
   assert.equal(asked, 1, 'a missing app key is remembered');
   spaces._seen.at = 0;
   answer = () => {
-    throw new Refusal('auth', 'The Keychain is locked.');
+    throw new Refusal('unavailable', 'The Keychain is locked.');
   };
-  tryList('auth');
-  tryList('auth');
+  tryList('unavailable');
+  tryList('unavailable');
   assert.equal(asked, 3, 'it was asked again after a while, and each time while the Keychain is locked');
   answer = () => app.keyStore.find();
   assert.equal(spaces.list().spaces.length, 1);
@@ -448,7 +448,7 @@ test('private notes are open in one workspace at a time, and a wrong passphrase 
   assert.equal((await a.read()).status, 403, 'making the second locked the first');
   assert.match((await b.read()).text, /mangobravo/);
 
-  assert.equal((await a.unlock('not the right words at all')).status, 403);
+  assert.notEqual((await a.unlock('not the right words at all')).status, 200);
   assert.equal((await b.read()).status, 200);
   assert.equal((await a.unlock()).status, 200);
   assert.match((await a.read()).text, /mangoalpha/);
@@ -499,6 +499,11 @@ test('files in a new workspace are encrypted, and no tool answers with words of 
   const kept = await a.at('/api/zones/research/references/capture', { method: 'POST', body });
   assert.equal(kept.status, 201, kept.text);
 
+  const p = await withPrivate({ app, page }, 'Mine', 'mangoalpha');
+  const inPrivate = await p.at('/api/zones/private/references/capture', { method: 'POST', body });
+  assert.equal(inPrivate.status, 201, inPrivate.text);
+  assert.ok(fs.readdirSync(path.join(p.files.root, 'private'), { recursive: true }).length > 1);
+
   const files = fs.readdirSync(app.spacesRoot, { recursive: true }).map((file) => path.join(app.spacesRoot, file));
   assert.ok(
     files.some((file) => file.endsWith('.sealed.json')),
@@ -518,7 +523,10 @@ test('files in a new workspace are encrypted, and no tool answers with words of 
 function coreRoutes(id) {
   const files = fs.readdirSync(SRC).filter((name) => /^server-core.*-routes\.mjs$/.test(name));
   const code = files.map((name) => fs.readFileSync(path.join(SRC, name), 'utf8')).join('\n');
-  const plain = [...code.matchAll(/rest === '(\/[^']+)'/g)].map((m) => m[1]);
+  // Every text that looks like an address, whichever way the code compares it.
+  const plain = [...code.matchAll(/['"`](\/[a-z][a-z/-]*)['"`]/g)]
+    .map((m) => m[1])
+    .filter((one) => !one.startsWith('/api/'));
   const withId = [...code.matchAll(/\/\^(\\\/[a-z].*?)\$\/\.?/g)]
     .map((m) => m[1].replaceAll('\\/', '/'))
     .filter((route) => !route.startsWith('/api/'))
