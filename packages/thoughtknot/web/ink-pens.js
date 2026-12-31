@@ -39,6 +39,12 @@ export function withPens(properties, ids, changes) {
   };
 }
 
+/** The colour that a line shows in, when it is one of its own. */
+export const ownColour = (line) => (line?.pen?.tone ? undefined : line?.color);
+
+/** What makes a line another colour. One of its own takes the place of a colour of the theme. */
+export const inColour = (color, pen) => ({ color, pen: { ...pen, tone: 'own' } });
+
 /** The lines with their pens, for drawing them. */
 export function givePens(strokes, nodes) {
   const styled = new Map();

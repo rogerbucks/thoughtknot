@@ -165,3 +165,47 @@ test('the pens show while the user draws, a number chooses one, and a change of 
   await fx.press('pen');
   assert.equal(bar().hidden, true);
 });
+
+test('the colour dots change a line with a colour of the theme too, here and in the full view', async (t) => {
+  const fx = await open(t, [line(0, { pen: CHALK }), line(0.02, { pen: CHALK })]);
+  const looks = async () => (await fx.lines()).map((one) => one.color);
+  await fx.pick();
+  await fx.press('ink-pink');
+  await rest();
+  assert.deepEqual([await looks(), await fx.pens()], [['#ec4899', '#ec4899'], [1, 2].map(() => ({ grain: 'chalk' }))]);
+  await fx.undo();
+  await fx.ws.load();
+  await fx.press('ink-full');
+  await rest();
+  await fx.press('full-blue');
+  await rest();
+  assert.deepEqual([await looks(), await fx.pens()], [['#3b82f6', '#3b82f6'], [1, 2].map(() => ({ grain: 'chalk' }))]);
+});
+
+test('Tab goes from the full view to the Style panel that is open over it, and stays there', async (t) => {
+  const fx = await open(t, [line(0)]);
+  await fx.pick();
+  await fx.press('ink-full');
+  await rest();
+  await fx.press('full-style');
+  const inside = fx.byKey('pen-tone-green');
+  for (const el of fx.all()) el.getClientRects = () => [1];
+  inside.focus();
+  await fx.pressKey('Tab', { ctrlKey: false });
+  assert.equal(fx.doc.activeElement, inside, 'the browser takes it to the next one');
+});
+
+test('only Stop selects what was drawn last. A search that ends the drawing keeps the keys', async (t) => {
+  for (const [end, picked] of [
+    ['pen', true],
+    ['search', false],
+  ]) {
+    // prettier-ignore
+    const fx = await open(t, [line(0)]);
+    await fx.press('pen');
+    fx.ws.inner().local.ink.newest = Promise.resolve(fx.drawing);
+    await fx.press(end);
+    await rest(150);
+    assert.equal(Boolean(fx.byKey('ink-delete')), picked, end);
+  }
+});

@@ -5,6 +5,7 @@
 import { createContainerNavBar } from './container-nav-bar.js';
 import { boxOf } from './drawn-lines.js';
 import { penOn } from './ink-line.js';
+import { inColour, ownColour } from './ink-pens.js';
 import { colorOf, inkDots } from './note-screen-ink-dots.js';
 import { draw, middle, picked, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { bindPaper, change, erase, flush, recolor, restyle, thicken } from './note-screen-ink-full-work.js';
@@ -165,11 +166,11 @@ function looks(f) {
   const { doc } = f.ctx;
   const isPen = f.mode === 'pen';
   const its = picked(f);
-  const now = isPen ? f.pen.color : colorOf(its.map((one) => one.color));
+  const now = isPen ? ownColour(f.pen) : colorOf(its.map(ownColour));
   const set = (what) => (Object.assign(f.pen, what), tools(f));
   const dots = inkDots(doc, {
     ...{ now, start: 'full' },
-    run: (name, color) => (isPen ? set({ color }) : void recolor(f, name, color)),
+    run: (name, color) => (isPen ? set(inColour(color, f.pen.pen)) : void recolor(f, name, color)),
   });
   const wide = Object.entries(WIDTHS).map(([label, width]) => {
     const pressed = isPen ? f.pen.width === width : its.every((one) => Math.abs(one.width - width) < 0.05);
@@ -189,7 +190,6 @@ function build(ctx) {
   const el = (cls, parent, tag = 'div') => parent.appendChild(mk(doc, tag, cls));
   const root = mk(doc, 'div', 'tk-ink-full');
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', 'Full view of the drawing');
   const f = { ctx, root, zoom: 1, mode: 'select', only: null, live: null, isMoved: false, resting: null };
   f.head = el('tk-note-bar', root);
@@ -219,7 +219,7 @@ function build(ctx) {
   f.foot.setAttribute('aria-label', 'Drawing');
   f.numbers = numbers(doc, (key, value) => void change(f, key, value));
   // Nothing under it takes a press or the focus.
-  // The panel for the look of a line opens over it.
+  // The panel for the look of a line opens over it. That is outside this one, so it is not said to be modal.
   const under = [...hostEl.children].filter((one) => !one.inert && !one.classList.contains('tk-nm'));
   for (const one of under) one.inert = true;
   hostEl.append(root);

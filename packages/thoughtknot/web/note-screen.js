@@ -264,7 +264,7 @@ function renderFloats(ctx, screen) {
     label: drawing ? 'Stop drawing' : 'Draw',
     iconName: 'pen',
     pressed: drawing,
-    run: () => ctx.toggleDraw(),
+    run: () => ctx.toggleDraw(undefined, { picks: true }),
   };
   ui.floats.textContent = '';
   ui.floats.append(

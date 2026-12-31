@@ -2,6 +2,7 @@
 
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
+import { inColour, ownColour } from './ink-pens.js';
 import { inkStyleButton } from './note-pens.js';
 import { openFull } from './note-screen-ink-full.js';
 import {
@@ -21,7 +22,10 @@ const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 const recolor = (ctx, name) =>
   whenSaved(ctx, () => {
-    const lines = changeEach(ctx, { color: INK_COLORS[name] });
+    const lines = changeEach(ctx, {}).map((line) => ({
+      ...line,
+      ...inColour(INK_COLORS[name], rowOf(ctx.local, line.id)?.pen),
+    }));
     return save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines }, `The drawing is ${name} now.`);
   });
 
@@ -35,7 +39,7 @@ export function inkButtons(ctx) {
     const done = () => ((ink.isRubbing = false), ctx.drawMarks());
     return [say, barButton(doc, { key: 'ink-rubbed', label: 'Done', text: 'Done', run: done })];
   }
-  const now = colorOf(pickedLines(ctx).map(({ id }) => rowOf(local, id)?.color));
+  const now = colorOf(pickedLines(ctx).map(({ id }) => ownColour(rowOf(local, id))));
   const dots = inkDots(doc, { now, run: (name) => void recolor(ctx, name) });
   const rub = () => ((ink.isRubbing = true), ctx.drawMarks());
   return [

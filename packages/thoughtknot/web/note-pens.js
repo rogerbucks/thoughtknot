@@ -117,6 +117,16 @@ export function isFaint(color, ground) {
   return Math.max(a, b) / Math.min(a, b) < SEEN;
 }
 
+/** The colour behind the lines: that of the first thing round them that has one. */
+function groundOf({ doc, ui }) {
+  const styleOf = doc.defaultView?.getComputedStyle;
+  for (let el = styleOf ? ui.treeHost : null; el; el = el.parentElement) {
+    const { backgroundColor } = styleOf(el);
+    if (!/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor)) return backgroundColor;
+  }
+  return '';
+}
+
 const same = (all) => (new Set(all).size === 1 ? all[0] : null);
 
 /** What these lines have in common. What they differ in is null. */
@@ -173,9 +183,9 @@ function colourRow(ctx, { now, set }) {
     menuHeading(doc, say('fixed')),
     row(say('fixed'), [...own, pick]),
   ];
-  const { stageBody, scroll } = ctx.ui;
-  const ground = doc.defaultView?.getComputedStyle?.(scroll ?? stageBody)?.backgroundColor;
-  if (isOwn && now.color && isFaint(now.color, ground)) {
+  // A highlighter is faint on purpose.
+  const isLight = (now.pen.strength ?? 1) < 0.6;
+  if (isOwn && now.color && !isLight && isFaint(now.color, groundOf(ctx))) {
     const warn = mk(doc, 'p', 'tk-nm-note tk-pen-warn', say('faint'));
     warn.setAttribute('role', 'status');
     out.push(warn);
@@ -415,11 +425,14 @@ export function bindPens(ctx, screen) {
   screen.fill.ink = () => fillInk(ctx);
   ctx.inkStyleAgain = () => inkStyleAgain(ctx);
   const { toggleDraw } = ctx;
-  ctx.toggleDraw = (isOn) => {
+  // Only Stop selects what was drawn. A search or a presentation ends the drawing too, and takes the keys.
+  ctx.toggleDraw = (isOn, { picks = false } = {}) => {
     const { drawMode } = ctx.inkController.getState();
     if (isOn === drawMode) return;
     toggleDraw();
-    if (drawMode) void pickNewest(ctx);
+    if (!drawMode) return;
+    if (picks) void pickNewest(ctx);
+    else local.ink.newest = null;
   };
   doc.addEventListener?.('keydown', (ev) => {
     const isPlain = !ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.defaultPrevented && /^[1-9]$/.test(ev.key);
