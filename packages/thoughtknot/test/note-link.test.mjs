@@ -170,6 +170,42 @@ test('the link of an item opens its note with the item selected, also after it w
   assert.deepEqual([fx.ws.getActiveContainerId(), chosen()], ['diary', 'gate']);
 });
 
+test('a link stays in the note it names when the item is deeper in it, or in other notes too', async (t) => {
+  const { fx, follow, chosen } = await onScreen(t);
+  const start = 'http://127.0.0.1:1/app?note=';
+  fx.repo.createNode({ id: 'other', role: 'container', kind: 'note', title: 'Other', topic: 'garden' });
+  fx.repo.createPlacement({ id: 'also', parent_id: 'other', child_id: 'gate', order_idx: 0 });
+  await follow(`${start}other&at=gate`);
+  assert.deepEqual([fx.ws.getActiveContainerId(), chosen()], ['other', 'gate']);
+  await follow(`${start}garden&at=gate`);
+  assert.deepEqual([fx.ws.getActiveContainerId(), chosen()], ['garden', 'gate']);
+});
+
+test('a note that was added can be undone after a link to it was copied, without a question about it', async (t) => {
+  const { fx } = await start(t);
+  const words = 'Only these words.';
+  const note = {
+    id: 'fresh',
+    role: 'element',
+    kind: 'note',
+    title: 'Fresh',
+    topic: 'garden',
+    content_json: { note: words },
+  };
+  const step = 'step/00000001';
+  await fx.api(`${HERE}/nodes?${by}&step=${step}`, { method: 'POST', body: note });
+  const body = { node_id: 'fresh', part: 'note', start: 0, end: words.length, words };
+  await fx.api(`${HERE}/spots?${by}`, { method: 'POST', body });
+  const { undo } = await fx.api(`${HERE}/steps?${by}`);
+  const out = await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step: undo.step } });
+  assert.doesNotMatch(JSON.stringify(out), /highlight/);
+  assert.ok(fx.repo.getNode('fresh')?.deleted_at ?? true);
+  assert.equal(
+    (await fx.api(`${HERE}/nodes`)).nodes.some((n) => n.id === 'fresh'),
+    false,
+  );
+});
+
 test('the link of a note opens it, and an unknown spot says so and changes nothing', async (t) => {
   const { fx, copied, follow, chosen } = await onScreen(t);
   await fx.press('more');
@@ -193,11 +229,33 @@ test('the link of some words lights them up, and says what they were when they c
   assert.doesNotMatch(copied[0], /paint|shed/i);
   await follow(copied[0]);
   assert.deepEqual(litWords(), [SECOND]);
+  await fx.ws.load();
+  assert.deepEqual(litWords(), [SECOND, SECOND], 'also after the note is drawn again');
+  await fx.pressKey('Shift');
+  await fx.ws.load();
+  assert.equal(litWords().length, 2, 'until the next key');
   const now = SECOND.replace('twice', 'once');
   fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: TEXT.replace(SECOND, now) } });
   await follow(copied[0]);
   assert.equal(litWords().at(-1), now);
   assert.match(fx.said(), /changed since the link was made.*Paint the shed twice/);
+});
+
+test('words that the view does not show are said to be there, and are not gone to later', async (t) => {
+  const { fx, copied, follow, litWords } = await onScreen(t, 'diary');
+  const { id } = await fx.api(`${HERE}/spots?${by}`, {
+    method: 'POST',
+    body: { node_id: 'diary', part: 'note', start: 0, end: FIRST.length, words: FIRST },
+  });
+  assert.deepEqual(copied, []);
+  const { ui } = fx.ws.inner();
+  const find = ui.treeHost.querySelectorAll;
+  ui.treeHost.querySelectorAll = (what) => (what === '[data-words]' ? [] : find.call(ui.treeHost, what));
+  await follow(`http://127.0.0.1:1/app?note=diary&at=${id}`);
+  assert.match(fx.said(), /this view does not show them/);
+  ui.treeHost.querySelectorAll = find;
+  await fx.ws.load();
+  assert.deepEqual(litWords(), []);
 });
 
 test('where the browser does not copy, the address is shown', async (t) => {

@@ -298,6 +298,7 @@ export function createStudioMcpHandler({
     sqlcipherAdapter,
     sqlcipherConfigured,
     appSettings,
+    appAddress: runtime.appAddress,
     fetchImpl,
     scope: activeScope,
     auditWriter,

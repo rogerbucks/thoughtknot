@@ -2,6 +2,7 @@
 // and no words. An item, a drawing or a highlight has a code already. Words get one when a link to them is made.
 
 import { spotAt } from './drawn-words.js';
+import { itemsWithin } from './note-screen-find.js';
 import { goToMark, markBy } from './note-screen-highlights.js';
 import { pickInk } from './note-screen-ink-pick.js';
 import { barButton, menuRow } from './note-screen-menus.js';
@@ -73,26 +74,52 @@ function paint({ doc }, range) {
   else CSS.highlights.delete(LIT);
 }
 
-/** Lights the words up until the next press or key. Nothing moves, so it is the same with less movement. */
-function light(ctx, { node_id: id, place }) {
-  const { doc, local, ui } = ctx;
+/** Where the words are on the screen, or null when nothing on it shows them. */
+function rangeOf({ doc, ui }, { node_id: id, place }) {
   const all = [...(ui.treeHost.querySelectorAll?.('[data-words]') ?? [])];
   const body = all.find((el) => el.dataset.words === place.part && el.closest(ITEM)?.dataset.nodeId === id);
   const [a, b] = body ? [spotAt(body, place.start), spotAt(body, place.end)] : [];
-  if (!a || !b) return false;
+  if (!a || !b) return null;
   const range = doc.createRange();
   range.setStart(a.node, a.offset);
   range.setEnd(b.node, b.offset);
-  local.lit = { id, place };
-  paint(ctx, range);
-  a.node.parentElement?.scrollIntoView?.({ block: 'center' });
+  return { range, el: a.node.parentElement };
+}
+
+/** From here on the words are lit up each time the note is drawn, until the next press or key. */
+function startLight(ctx, spot) {
+  const { doc, local } = ctx;
+  const names = ['pointerdown', 'keydown'];
+  local.lit?.stop();
   const stop = () => {
-    for (const name of ['pointerdown', 'keydown']) doc.removeEventListener?.(name, stop, true);
+    for (const name of names) doc.removeEventListener?.(name, stop, true);
     local.lit = null;
     paint(ctx, null);
   };
-  for (const name of ['pointerdown', 'keydown']) doc.addEventListener(name, stop, true);
-  return true;
+  for (const name of names) doc.addEventListener(name, stop, true);
+  local.lit = { spot, stop, isShown: false };
+}
+
+/** Lights the words up, and goes there the first time. Nothing moves, so it is the same with less movement. */
+function light(ctx) {
+  const { lit, renderer } = ctx.local;
+  // A long note is drawn in several steps, and this comes again once all of it is there.
+  if (!lit || renderer?._queue.length > 0) return;
+  const found = rangeOf(ctx, lit.spot);
+  paint(ctx, found?.range);
+  if (lit.isShown) return;
+  lit.isShown = true;
+  if (found) return void found.el?.scrollIntoView?.({ block: 'center' });
+  lit.stop();
+  if (lit.spot.state === 'same') say(ctx, 'The words of this link are in this note, but this view does not show them.');
+}
+
+/** Goes to an item. The note that is open stays open when the item is anywhere in it. */
+function goToIn(ctx, id) {
+  const { local } = ctx;
+  const open = nodeOf(ctx, local.activeContainerId);
+  const isIn = open && itemsWithin(local, open.id).some((one) => one.id === id);
+  goToItem(ctx, id, isIn ? open : undefined);
 }
 
 async function goToWords(ctx, at) {
@@ -104,22 +131,15 @@ async function goToWords(ctx, at) {
     return say(ctx, err.message);
   }
   const { node_id: id, state, place, was } = spot;
+  if (state !== 'same') {
+    const what =
+      state === 'gone' ? 'The words of this link were taken out.' : 'These words changed since the link was made.';
+    say(ctx, `${what}${was ? ` They were: "${plainWords(was, 160)}"` : ''}`);
+  }
+  if (place) startLight(ctx, spot);
   // The words can be on an item in the note, or on one that was moved to another note.
-  if (id !== local.activeContainerId) goToItem(ctx, id);
-  if (place) local.spotToLight = spot;
-  lightSpot(ctx);
-  if (state === 'same') return;
-  const told = was ? ` They were: "${plainWords(was, 160)}"` : '';
-  say(
-    ctx,
-    `${state === 'gone' ? 'The words of this link were taken out.' : 'These words changed since the link was made.'}${told}`,
-  );
-}
-
-/** A long note is drawn in several steps, so this is tried again once all of it is there. */
-function lightSpot(ctx) {
-  const { local } = ctx;
-  if (local.spotToLight && light(ctx, local.spotToLight)) local.spotToLight = null;
+  if (id !== local.activeContainerId) goToIn(ctx, id);
+  light(ctx);
 }
 
 /** After the note is drawn: goes to the spot that the opened link names. */
@@ -127,13 +147,13 @@ export function arriveAtSpot(ctx) {
   const { local } = ctx;
   const at = local.wantSpot;
   local.wantSpot = null;
-  if (!at || local.cannotOpen) return void lightSpot(ctx);
+  if (!at || local.cannotOpen) return void light(ctx);
   const node = nodeOf(ctx, at);
   if (node && at === local.activeContainerId) return;
   // Not in the middle of drawing, because going there draws the note again.
   void Promise.resolve().then(() => {
     if (node?.kind === 'ink') return void goToDrawing(ctx, at);
-    if (node) return void goToItem(ctx, at);
+    if (node) return void goToIn(ctx, at);
     const mark = markBy(local, at);
     if (mark) return void goToMark(ctx, mark);
     void goToWords(ctx, at);

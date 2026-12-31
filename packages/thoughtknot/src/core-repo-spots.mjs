@@ -106,6 +106,35 @@ export function findSpot(spot, parts) {
   return findBetween(spot, parts) ?? { state: 'gone', place: null };
 }
 
+/** Whether a line shows something of another note. An assistant may not be told what that is, so it can't link to it. */
+function isOnShown(text, start, end) {
+  const next = text.indexOf('\n', end);
+  return /tk:|\[Shown here: /i.test(text.slice(text.lastIndexOf('\n', start) + 1, next < 0 ? text.length : next));
+}
+
+/** Every place where an assistant's words are in a note. */
+export function findWords(node, words, privacyTier) {
+  const found = [];
+  for (const [part, text] of partsOf(node, privacyTier)) {
+    for (let start = text.indexOf(words); start >= 0 && found.length < 2; start = text.indexOf(words, start + 1)) {
+      const end = start + words.length;
+      if (!isOnShown(text, start, end)) found.push({ part, start, end });
+    }
+  }
+  return found;
+}
+
+/** Whether a highlight, or a spot that has a link, is on a note. */
+export const hasPlace = ({ db }, id, nodeId) =>
+  Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM spans WHERE span_id = ? AND node_id = ? AND deleted_at IS NULL
+        AND (json_type(locator_json, '$.spot') = 'object' OR json_type(locator_json, '$.mark') = 'object')`,
+      )
+      .get(id, nodeId),
+  );
+
 /**
  * Keeps the place of some words and gives its code. The same words get the same code, so a link can be copied again.
  * An assistant may do this too: it changes nothing that the user sees, and says nothing that the note does not.
@@ -120,6 +149,9 @@ export function makeSpot(repo, { node_id: nodeId, part, start, end, words, id },
     const node = joined.getNode(nodeId);
     if (!node || node.deleted_at) throw new Refusal('not_found', 'This note is not there.');
     const parts = partsOf(node, studioDb.privacyTier);
+    if (ctx.actorKind !== 'human' && isOnShown(parts.get(String(part)) ?? '', Number(start), Number(end))) {
+      throw new Refusal('conflict', 'These words are no longer in the note.');
+    }
     const { ink, ...lines } = JSON.parse(placeIn(parts, { part, start, end, words }, LINKED));
     const { drawing: _, ...spot } = ink;
     const old = db
