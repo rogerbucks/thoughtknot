@@ -44,7 +44,6 @@ export const RISKY = {
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
     `${SRC}server-spaces.mjs`,
-    `${SRC}space-access.mjs`,
     `${SRC}private-lifecycle.mjs`,
     `${SRC}app-settings.mjs`,
     `${SRC}tls-setup.mjs`,
@@ -107,6 +106,9 @@ export const RISKY = {
     `${WEB}note-layout-keep.js`,
     // Moves many items at once.
     `${WEB}note-screen-map-tidy.js`,
+    `${WEB}note-screen-line-panel.js`,
+    `${WEB}note-screen-lines.js`,
+    `${WEB}note-screen-lines-away.js`,
     `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,

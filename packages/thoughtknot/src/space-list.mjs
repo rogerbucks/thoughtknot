@@ -3,8 +3,9 @@
 // `app` is { configDir, spacesRoot, keyStore }: where the list and the folders are, and who keeps the app key.
 import fs from 'node:fs';
 import path from 'node:path';
+import { LEVELS } from './ai-levels.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { AI_LEVELS, areConnections, areLevels, openConnection, withConnectionOn } from './space-access.mjs';
+import { areConnections, areJobs, areLevels, openConnection, withConnectionOn } from './space-access.mjs';
 import {
   LIST_SEEN_KEY,
   assertSpaceCode,
@@ -47,7 +48,8 @@ function isGoodEntry(entry) {
     entry.holds.length > 0 &&
     entry.holds.every((held) => SPACE_HOLDS.includes(held)) &&
     Number.isInteger(entry.restores) &&
-    areLevels(entry.levels)
+    areLevels(entry.levels) &&
+    areJobs(entry.jobs)
   );
 }
 
@@ -118,18 +120,24 @@ export function checkListNumber(list, db, { mayNote }) {
   const seen = listSeenBy(db);
   if (list.number < seen) throw needsRepair('list', 'This list of workspaces is an older copy.');
   if (list.number === seen || !mayNote) return;
-  db.writeImmediate((raw) =>
-    raw
-      .prepare(
-        'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-      )
-      .run(LIST_SEEN_KEY, String(list.number)),
-  );
+  try {
+    db.writeImmediate((raw) =>
+      raw
+        .prepare(
+          'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        )
+        .run(LIST_SEEN_KEY, String(list.number)),
+    );
+  } catch (err) {
+    // A busy database learns it the next time that the list is read. The list itself is saved.
+    if (!String(err?.code).startsWith('SQLITE_BUSY')) throw err;
+  }
 }
 
 /**
  * Call it inside withListLock. The list before this change is kept beside it. The number only goes up. It starts from the
- * clock, so a list that is made again is newer than all before it, also when they can't be read.
+ * clock, so a list that is made again is newer than all before it, also when they can't be read. With `app.db`, the
+ * database of the first workspace, that one knows the number at once.
  */
 function saveList(app, { number: before = 0, ...unsealed }) {
   const { configDir } = app;
@@ -140,6 +148,7 @@ function saveList(app, { number: before = 0, ...unsealed }) {
   const last = readSpaceList(app);
   if (last) writeJsonSafely(lastGoodPath(configDir), last);
   writeJsonSafely(listPath(configDir), list);
+  if (app.db) checkListNumber(list, app.db, { mayNote: true });
   return list;
 }
 
@@ -151,7 +160,7 @@ export function startSpaceList(app, { appKeyId, spaces, rebuiltAt = null, seen =
 }
 
 /** Puts a damaged list aside, never deletes it. A good one stays, and is refused. Call it inside withListLock. */
-export function setAsideDamagedList(app, { newAppKey = false, seen = 0 } = {}) {
+export function setAsideDamagedList(app, { newAppKey = false, isOlder = false, seen = 0 } = {}) {
   const { configDir } = app;
   const setAside = () => fs.renameSync(listPath(configDir), path.join(configDir, `spaces.damaged-${Date.now()}.json`));
   let good;
@@ -163,7 +172,7 @@ export function setAsideDamagedList(app, { newAppKey = false, seen = 0 } = {}) {
     setAside();
     return;
   }
-  if (good && good.number < seen) return void setAside();
+  if (good && (isOlder || good.number < seen)) return void setAside();
   if (good) throw new Refusal('already_exists', 'There is already a list of workspaces.');
 }
 
@@ -173,9 +182,12 @@ export function addToSpaceList(app, entry) {
   return saveList(app, { ...list, spaces: [...list.spaces, entry] });
 }
 
-/** Changes who may use what. `change` is one of the functions in space-access.mjs. Only for the signed-in user. */
-export function changeAccess(app, change) {
-  return withListLock(app.configDir, () => saveList(app, change(requireSpaceList(app))));
+/** Use changeAccess in spaces.mjs, which also tells the databases. */
+export function saveAccess(app, change) {
+  return withListLock(app.configDir, () => {
+    const before = requireSpaceList(app);
+    return { before, after: saveList(app, change(before)) };
+  });
 }
 
 /** Picks the first colour and symbol that the latest ones don't have, so two beside each other never look the same. */
@@ -198,7 +210,8 @@ export function newSpaceEntry(list, { code, holds, name, first = false, root }) 
     lastBackupAt: null,
     dueAt: null,
     // The first one takes who it took before. A new one takes no outside assistant until the user says so.
-    levels: first ? [...AI_LEVELS] : AI_LEVELS.filter((level) => level !== 'untrusted'),
+    levels: first ? [...LEVELS] : LEVELS.filter((level) => level !== 'untrusted'),
+    jobs: {},
   };
 }
 

@@ -188,6 +188,13 @@ export function waitUntilUp(ctx, job, folder) {
   }, START_MS);
 }
 
+/** Where the web service listens, such as `127.0.0.1:8787`, or ''. */
+export function addressOf(ctx, job) {
+  const pid = pidOf(describe(ctx, job));
+  const listed = pid ? ctx.tryRun('lsof', ['-nP', '-a', '-p', pid, '-iTCP', '-sTCP:LISTEN']) : '';
+  return (/(\S+:\d+) \(LISTEN\)/.exec(listed || '')?.[1] ?? '').replace(/^\*:/, '127.0.0.1:');
+}
+
 function pointAt(ctx, job, releaseDir, { kind, file, args, lines }) {
   // Not named *.plist, so launchd never loads a half-written copy.
   const tmp = `${file}.tmp-${process.pid}`;
@@ -209,13 +216,14 @@ function pointAt(ctx, job, releaseDir, { kind, file, args, lines }) {
   }
 }
 
-function plan(ctx, releaseDir, evenOff) {
+function plan(ctx, releaseDir, evenOff, wake) {
   const moves = [];
   const report = [];
   for (const job of JOBS) {
     if (!fs.existsSync(plistPath(ctx, job))) continue;
     const off = describe(ctx, job) === null;
-    if (off && !evenOff) {
+    const isWoken = off && !evenOff && wake.includes(job.label);
+    if (off && !evenOff && !isWoken) {
       report.push({ name: job.name, label: job.label, result: 'off' });
       continue;
     }
@@ -230,7 +238,7 @@ function plan(ctx, releaseDir, evenOff) {
       report.push({ name: job.name, label: job.label, result: 'left alone' });
       continue;
     }
-    moves.push({ job, target, folder: target.folder, original: fs.readFileSync(target.file), off });
+    moves.push({ job, target, folder: target.folder, original: fs.readFileSync(target.file), off, isWoken });
   }
   return { moves, report };
 }
@@ -243,9 +251,10 @@ export function waitUntilIdle(ctx, job) {
 
 function putBack(ctx, touched) {
   const broken = [];
-  for (const { job, target, folder, original, off } of touched) {
+  for (const { job, target, folder, original, off, isWoken } of touched) {
     try {
       fs.writeFileSync(target.file, original);
+      if (isWoken) stopJob(ctx, job);
       if (off) continue;
       waitUntilIdle(ctx, job);
       reload(ctx, job);
@@ -257,17 +266,40 @@ function putBack(ctx, touched) {
   return broken;
 }
 
+/** For a vault that the version before can't open: nothing may run, and the new release stays for the way back. */
+function stopAll(ctx, moves) {
+  const stillOn = [];
+  for (const { job, off, isWoken } of moves) {
+    if (off && !isWoken) continue;
+    try {
+      stopJob(ctx, job);
+    } catch {
+      stillOn.push(job.label);
+    }
+  }
+  return stillOn.length ? ` ${stillOn.join(', ')} did not stop: check it by hand.` : '';
+}
+
 /**
  * Points every job that is on at `releaseDir` and restarts it. If one fails, all of them go back to where they ran
  * before, and this throws. `backup` runs while the web service is stopped, because that locks the private vault and
  * nothing is half-written. If it throws, nothing moves. `evenOff` also points a job that is off, and leaves it off.
+ * `wake` has the labels of jobs that an earlier failure stopped, and that start again now.
+ * `check` gets the address of the new web service, and throws if the release does not work. `canGoBack` says whether the
+ * release in a folder can still open the vault once the new one has started.
  */
-export function moveServices(releaseDir, ctx = launchdContext(), backup = () => null, { evenOff = false } = {}) {
-  const { moves, report } = plan(ctx, releaseDir, evenOff);
+export function moveServices(
+  releaseDir,
+  ctx = launchdContext(),
+  backup = () => null,
+  { evenOff = false, wake = [], check = () => null, canGoBack = () => true } = {},
+) {
+  const { moves, report } = plan(ctx, releaseDir, evenOff, wake);
   for (const { job, off } of moves) if (!off) waitUntilIdle(ctx, job);
   const touched = [];
   let started = false;
   let saved = null;
+  let checked;
   const takeBackup = () => {
     saved = backup();
   };
@@ -278,7 +310,7 @@ export function moveServices(releaseDir, ctx = launchdContext(), backup = () => 
   try {
     if (moves[0]?.job.name !== 'web') takeBackup();
     for (const move of moves) {
-      if (move.off) {
+      if (move.off && !move.isWoken) {
         touched.push(move);
         pointAt(ctx, move.job, releaseDir, move.target);
         report.push({ name: move.job.name, label: move.job.label, result: 'moved, still off' });
@@ -290,21 +322,36 @@ export function moveServices(releaseDir, ctx = launchdContext(), backup = () => 
       reload(ctx, move.job, () => {
         // The job points at the new release only once the backup is safe.
         if (move.job.name === 'web') takeBackup();
-        started = true;
         pointAt(ctx, move.job, releaseDir, move.target);
       });
+      started = true;
       if (move.job.name === 'web' && !waitUntilUp(ctx, move.job, releaseDir)) {
         throw new Error('The web service did not come up on the new release.');
       }
+      // Before the other jobs move, so that a backup or a watcher never runs from a release that does not work.
+      if (move.job.name === 'web') checked = check(addressOf(ctx, move.job));
       report.push({ name: move.job.name, label: move.job.label, result: 'restarted', from: move.folder });
     }
+    if (checked === undefined) checked = check('');
   } catch (err) {
+    const copy = saved?.snapshots.length ? ` Your vault's backup is in ${saved.snapshots.join(' and ')}.` : '';
+    if (started && touched.some(({ folder }) => !canGoBack(folder))) {
+      const left = stopAll(ctx, moves);
+      const why = 'The version before can’t open the vault any more, so ThoughtKnot is stopped and nothing went back.';
+      const how = 'See "Going back after a format change" in packages/thoughtknot/README.md.';
+      throw Object.assign(new Error(`${err.message} ${why}${left}${copy} ${how}`, { cause: err }), {
+        releaseInUse: true,
+        releaseStarted: true,
+        stopped: moves.filter(({ off, isWoken }) => !off || isWoken).map(({ job }) => job.label),
+      });
+    }
     const broken = putBack(ctx, touched);
     const after = broken.length
       ? `Putting the old release back also failed for ${broken.join(', ')}: check it by hand.`
-      : 'The old release is back and running.';
+      : touched.length && touched.every(({ off }) => off)
+        ? 'The jobs point at the release before again, and are still off.'
+        : 'The old release is back and running.';
     // A job that could not go back may still run from the new release, so its folder has to stay.
-    const copy = saved?.snapshots.length ? ` Your vault's backup is in ${saved.snapshots.join(' and ')}.` : '';
     throw Object.assign(new Error(`${err.message} ${after}${copy}`, { cause: err }), {
       releaseInUse: broken.length > 0,
       releaseStarted: started,
@@ -312,5 +359,5 @@ export function moveServices(releaseDir, ctx = launchdContext(), backup = () => 
   } finally {
     for (const signal of SIGNALS) process.off(signal, ignore);
   }
-  return { services: report, backup: saved };
+  return { services: report, backup: saved, checked };
 }

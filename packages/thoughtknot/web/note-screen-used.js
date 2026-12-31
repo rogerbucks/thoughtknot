@@ -8,6 +8,8 @@ import { region } from './region.js';
 
 /** Links that the app draws for itself. They are not something the user linked. */
 const NOT_LINKS = new Set(['annotates', 'at_altitude']);
+/** A link between two items that the user made, or an assistant proposed. */
+export const isLink = (edge) => !edge.deleted_at && !NOT_LINKS.has(edge.kind);
 const NOT_ITEMS = new Set(['grouping', 'ink', 'altitude_band', 'journal']);
 const FIRST_WORDS = 32;
 const counted = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -16,7 +18,7 @@ const nameOf = (text) =>
   String(text ?? '')
     .trim()
     .toLowerCase();
-const isItem = (node) => Boolean(node) && !node.deleted_at && !node._virtual && !NOT_ITEMS.has(node.kind);
+export const isItem = (node) => Boolean(node) && !node.deleted_at && !node._virtual && !NOT_ITEMS.has(node.kind);
 
 /** A vault can hold more than the screen reads. Then a count or a look for a name may miss something, so it says so. */
 export const partNote = (local) =>
@@ -148,7 +150,7 @@ export function usesOf(local, id) {
   };
   const links = (from, to) =>
     findBy(local.edges, from, id)
-      .filter((e) => !e.deleted_at && !NOT_LINKS.has(e.kind) && e[to] !== id)
+      .filter((e) => isLink(e) && e[to] !== id)
       .map((e) => ({ kind: e.kind, node: item(e[to]) }))
       .filter((l) => l.node);
   const shownIn = holdersOf(local, id);

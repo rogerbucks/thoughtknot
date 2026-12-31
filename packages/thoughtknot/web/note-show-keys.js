@@ -1,6 +1,11 @@
 // The keys, presses and swipes of a presentation (#3337, section 12).
 
 import { isBehind, readUndoKey } from './note-screen-undo.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteShowKeys', {
+  slideStartDrawing: 'On a slide, start drawing on an item.',
+});
 
 /** An item of the note, but not the note itself. */
 const ITEM = '[data-node-id]:not(.is-root)';
@@ -65,7 +70,7 @@ export function bindShow(ctx) {
         if (isDrawing(ctx) && type !== 'wheel') {
           const isLoose = ctx.show.how === 'slides' && !ev.target.closest?.(ITEM);
           if (!isLoose) return;
-          if (type === 'pointerdown') ctx.setStatus('On a slide, start drawing on an item.');
+          if (type === 'pointerdown') ctx.setStatus(say('slideStartDrawing'));
         }
         ev.stopImmediatePropagation();
         if (type === 'pointerdown') [from, isSwipe] = [{ x: ev.clientX, y: ev.clientY }, false];

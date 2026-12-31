@@ -112,6 +112,10 @@ that only goes up, so an older copy can't bring a level back.
 - The line "Connections without a secret" becomes trusted, because the Antigravity plugin uses it today. **So does any other
   program on this Mac that connects without one,** until each has its own secret. The app says this beside the line.
 - Today's outside connections become untrusted, with the topics they have.
+- **Those tokens can still propose notes in the first workspace** until the "Ask me" cards are there (workspaces, step 6). What
+  they propose is saved as not checked, as today. This is for writing only, never tables, upkeep or finance. A token that is
+  made or changed after the update starts at "Ask me" like any other. This is not built yet: it comes when tokens are
+  connected to the door (workspaces, step 3).
 - **Finance starts at "Ask me" for trusted AI.** The app asks once, at the update, for each AI that is there. Until it is answered,
   the finance screens in the Antigravity pane say "Open ThoughtKnot to allow Finance".
 
