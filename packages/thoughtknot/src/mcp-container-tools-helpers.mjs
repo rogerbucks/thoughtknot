@@ -7,6 +7,7 @@ import { canonicalJson } from './core-repo-helpers.mjs';
 import { isOthersPlace, startOf } from './core-repo-several.mjs';
 import { CoreRepository } from './core-repo.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
+import { toldOf } from './letting-go.mjs';
 import { withReasons } from './reasons.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { noteSaved } from './who-writes.mjs';
@@ -139,9 +140,10 @@ function writePlacementRow(db, { existing, parentId, item: sent, now, txId }) {
 }
 
 export function applyPlacementsTx(db, { parentId, entries, mode, now, txId }) {
-  const rows = db
+  const places = db
     .prepare('SELECT * FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx ASC, id ASC')
     .all(parentId);
+  const rows = toldOf(db, places, ['child_id']);
   const byChild = new Map();
   for (const r of rows) {
     if (!byChild.has(r.child_id)) byChild.set(r.child_id, []);
