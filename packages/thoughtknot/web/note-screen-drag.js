@@ -3,7 +3,7 @@
 // On a map it goes anywhere (`note-screen-map-drag.js`).
 // The menus do the same.
 
-import { isShownInWords } from './note-embed-line.js';
+import { isShownInWords, placeAround } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 import { dayGrabbed } from './note-dates.js';
@@ -38,7 +38,7 @@ export function whatIsAt(ctx, el) {
   const places = ids.map((one) => placeOf(local, from, one)).filter(Boolean);
   // An area lists some items that have no place in it. Those are moved one at a time.
   const isWhole = nodes.length === ids.length && (places.length === ids.length || ids.length === 1);
-  return isWhole && canMove(ctx, nodes) ? { nodes, places, from } : null;
+  return isWhole && canMove(ctx, nodes) ? { nodes, places, from, box: placeAround(el, from) } : null;
 }
 
 /**

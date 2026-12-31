@@ -1,6 +1,7 @@
 // Shows the colour rules of a note on its items (#3346). A colour always comes with its own mark, so it never stands alone.
 
 import { isShownInWords } from './note-embed-line.js';
+import { ownBody } from './note-lanes.js';
 import { coloursOf, itemsIn } from './note-options.js';
 import { CHECKED, NAME, kindOf, needs, ruleWords, shadesOf, testOf } from './note-rules.js';
 import { mk } from './note-screen-menus.js';
@@ -144,11 +145,7 @@ export function showRules(ctx) {
   for (const el of ui.treeHost.querySelectorAll?.('[data-node-id]') ?? []) {
     const id = el.dataset.nodeId;
     const count = local.itemsIn.get(id);
-    const body =
-      count?.left !== undefined &&
-      id !== local.activeContainerId &&
-      !isShownInWords(el) &&
-      el.querySelector('.tk-container-body');
+    const body = count?.left !== undefined && id !== local.activeContainerId && !isShownInWords(el) && ownBody(el);
     if (body) body.before(mk(doc, 'p', 'tk-r-left', `Filtered: ${count.left} of ${count.nodes.length}`));
     const holder = el.parentElement?.closest('[data-node-id]')?.dataset.nodeId;
     if (el.tagName === 'TR' || isShownInWords(el) || !holder || !byId.has(id)) continue;

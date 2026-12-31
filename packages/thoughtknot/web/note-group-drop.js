@@ -3,6 +3,7 @@
 
 import { canHaveFields, dayOf, formulaOf } from './field-values.js';
 import { boxOf } from './item-size.js';
+import { lanesIn, placeAround } from './note-embed-line.js';
 import { dayUnder, dropOnDay } from './note-dates.js';
 import { blanksOf, hasFormula, rawOf } from './note-fields-data.js';
 import { TAGS } from './note-groups.js';
@@ -37,8 +38,11 @@ export function laneUnder(ctx, what, under, x) {
   const day = dayUnder(what, under, x);
   if (day) return day;
   if (!under || what.lane === null || !ctx.ui.treeHost.contains(under)) return null;
+  // The same note can be a board in the words and something else below them.
+  if (placeAround(under, what.from) !== (what.box ?? null)) return null;
   const head = headAt(what.from, under);
-  const group = head && groupsIn(ctx, what.from)?.find((one) => one.key === head.dataset.group);
+  const groups = what.box ? lanesIn(what.box)?.groups : groupsIn(ctx, what.from);
+  const group = head && groups?.find((one) => one.key === head.dataset.group);
   if (!group || group.key === what.lane) return null;
   return { group, lit: head.closest('.tk-lane'), box: boxOf(head), isWide: false, isAfter: true, isDeeper: false };
 }
@@ -98,7 +102,7 @@ async function keepLanes(ctx, id, field) {
 export function dropInLane(ctx, what, lane, isAdded) {
   const { group } = lane;
   if (!group) return dropOnDay(ctx, what, lane);
-  const by = groupedBy(ctx, what.from);
+  const by = what.box ? lanesIn(what.box)?.by : groupedBy(ctx, what.from);
   if (!by) return null;
   const { nodes } = what;
   const why = whyNot(by, group, nodes);

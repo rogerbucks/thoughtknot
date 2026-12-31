@@ -6,7 +6,7 @@ import { renderChartLayout, renderLeafElement } from './container-render-views.j
 import { getLayout } from './layout-registry.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
-import { embedPlace } from './note-embed-line.js';
+import { embedPlace, keepLanesOf } from './note-embed-line.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { showRules } from './note-colours.js';
 import { headGroups, showGroups } from './note-groups-view.js';
@@ -161,9 +161,10 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded });
   box.append(drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) }), ...shown);
   if (view !== VIEWS.table && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
-  if (before) local.itemsIn.set(node.id, before);
   // An item that is dragged asks for its lanes later.
-  else if (as !== 'board') local.itemsIn.delete(node.id);
+  if (as === 'board') keepLanesOf(box, local.itemsIn.get(node.id));
+  if (before) local.itemsIn.set(node.id, before);
+  else local.itemsIn.delete(node.id);
   box.onclick = (ev) => {
     ev.stopPropagation();
     // One press chooses it, also when it holds others, because its menu is the only way to change how it is shown.

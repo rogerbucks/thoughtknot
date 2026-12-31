@@ -6,7 +6,7 @@ import { openTotalFormula } from './note-formula-jobs.js';
 import { isShownInWords } from './note-embed-line.js';
 import { fieldsFor, isShort } from './note-fields-data.js';
 import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
-import { makeLanes } from './note-lanes.js';
+import { makeLanes, ownBody } from './note-lanes.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { totalKind, totalOf, totalsFor } from './note-totals.js';
 
@@ -91,8 +91,8 @@ export function showGroups(ctx) {
     if (isShownInWords(el)) continue;
     const id = el.dataset.nodeId;
     const groups = groupsIn(ctx, id);
-    const body = groups && el.querySelector('.tk-container-body');
-    if (!body || body.closest('[data-node-id]') !== el || body.classList.contains('layout-body-table')) continue;
+    const body = groups && ownBody(el);
+    if (!body || body.classList.contains('layout-body-table')) continue;
     headGroups(ctx, id, body, groups);
   }
 }

@@ -286,3 +286,22 @@ test('a board stands in the words with its lanes, and letting go in another lane
   assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[stage.key], stage.choices[1].id);
   assert.deepEqual(seen(), [['To do'], ['Done', 'gate'], ['No Stage', 'seeds']]);
 });
+
+test('a board in the words changes nothing about the other places where that note or its own note is drawn', async (t) => {
+  const fx = await open(t, [line('jobs', 'board'), line('jobs', 'table')], {
+    before: async ({ api, repo }) => {
+      const body = { parent_id: 'diary', child_id: 'jobs' };
+      await api('/api/core/research/placements', { method: 'POST', body });
+      await api('/api/core/research/placements', { method: 'POST', body: { ...body, child_id: 'seeds' } });
+      repo.updateNode('jobs', repo.getNode('jobs').rev, { default_layout: 'grid' });
+      repo.updateNode('diary', repo.getNode('diary').rev, { default_layout: 'board' });
+    },
+  });
+  const [board, table] = fx.boxes();
+  assert.ok(board.querySelectorAll('.tk-lane').length > 0);
+  assert.equal(table.querySelectorAll('.tk-g-row').length, 0, 'the table has no groups of its own');
+  const bodies = fx.all().filter((el) => el.classList.contains('tk-container-body') && el.parentElement !== board);
+  const of = (id) => bodies.find((el) => el.parentElement.dataset.nodeId === id);
+  assert.ok(of('diary').querySelectorAll('.tk-lane').length > 0, 'the open board has its lanes');
+  assert.equal(of('jobs').querySelectorAll('.tk-g-head').length, 0, 'the same note as an item has no headings');
+});
